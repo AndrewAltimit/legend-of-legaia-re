@@ -63,7 +63,7 @@ SHA256SUMS</code></pre>
     command-line-tools/
         README.txt              every tool, one line each
         legaia-engine           the engine: launcher, play-window, every subcommand
-        asset-viewer  legaia-extract  legaia-patcher  asset  tim  tmd  vab  ...</code></pre>
+        asset-viewer  legaia-extract  legaia-mod  legaia-patcher  asset  tim  tmd  vab  ...</code></pre>
   <h3 id="launcher">One engine, two ways in</h3>
   <p><code>Legend of Legaia</code> on Linux and Windows is a small launcher stub that starts <code>command-line-tools/legaia-engine</code> with the same arguments; a lone file argument (from "Open with", or a drop on the icon) becomes <code>--open &lt;file&gt;</code>. One copy of the engine serves both the game and the command line.</p>
   <p>The stub and Explorer's <em>Play</em> button find the engine by walking up to four folders above the running program, which also covers a plain <code>cargo build</code> and a macOS bundle.</p>

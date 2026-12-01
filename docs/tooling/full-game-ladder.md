@@ -2175,7 +2175,13 @@ the bag and its own spell list give it:
   no more than the foe's worst round so far. The foe can act first, and a
   duellist has nobody behind it: Gala met Che at 681 HP left with 1017 of her
   own, swung into the special unguarded (797 off her, her string dealt
-  nothing), swung again at 220, and Che's plain hit came first.
+  nothing), swung again at 220, and Che's plain hit came first. The empty
+  string is Che's block, retail's rule: Che carries a block entry, a granted
+  first beat leaves him holding the block pose with the reaction window up,
+  and the later beats are blocked while it holds
+  ([block roll](../subsystems/battle-formulas.md#block-roll)). Traced on the
+  same duel under `LEGAIA_DIAG_BLOCKS`, a twelve-hit string lands one beat
+  (`106`) between two granted blocks and their holds.
 - **Spells before the bag.** Under three fifths of its HP it casts the
   healing spell it knows that restores the most and that it can pay for
   (Spoon, 270 HP for 45 MP, for all three duellists), and opens the bag once

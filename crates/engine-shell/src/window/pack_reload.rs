@@ -181,6 +181,7 @@ impl PlayWindowApp {
         }
         let launch = ExpansionLaunch {
             pack: pack_path,
+            stack: Vec::new(),
             map: None,
             spawn: String::new(),
             watch: false,
@@ -321,6 +322,7 @@ mod tests {
         let mut r = PackReload {
             launch: ExpansionLaunch {
                 pack: dir.clone(),
+                stack: Vec::new(),
                 map: None,
                 spawn: String::new(),
                 watch: true,

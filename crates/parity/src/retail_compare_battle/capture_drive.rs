@@ -2044,6 +2044,28 @@ impl RetailBattle {
             && matches!(self.span_gate, SpanGate::Age { .. })
     }
 
+    /// A party seat's attack on a monster, driven by pad
+    /// ([`Self::party_spare`]): which body the strike shots frame is the
+    /// target's, so a run that reached the phase on another monster frames
+    /// another fight.
+    pub fn party_target_steerable(&self) -> bool {
+        matches!(self.seed_plan(), SeedPlan::Action { seat, .. } if seat < 3)
+            && self.queued_category == 3
+            && (3..8).contains(&self.target_code)
+            && self.action_victims().is_empty()
+    }
+
+    /// Whether a run's acting seat stands on the capture's target
+    /// (`active_target` in engine slots).
+    pub fn party_target_matches(&self, active_target: u8) -> bool {
+        !self.party_target_steerable()
+            || active_target
+                == legaia_engine_capture::battle_drive::engine_seat(
+                    self.target_code,
+                    self.party_count.clamp(1, 3),
+                )
+    }
+
     /// The monster slots a monster strike's capture holds on their idle
     /// clip, besides the striker (`ActionSteer::idle_bystanders`): the turn
     /// retail stands on finds them idle, so the replay's does. The party's
@@ -2088,7 +2110,8 @@ impl RetailBattle {
                 queued: self.queued_action,
                 spare: !self.action_victims().is_empty()
                     || !self.party_wipe_victims().is_empty()
-                    || self.party_spirit_round(),
+                    || self.party_spirit_round()
+                    || (self.party_spare && self.party_target_steerable()),
                 absorbed: if seat < 3 { self.absorbed_seru } else { 0 },
                 end: self.engine_span_gate(),
                 style: Some(self.cam_style),

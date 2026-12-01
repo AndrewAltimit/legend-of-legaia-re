@@ -54,6 +54,7 @@ pub const MAX_WAVE_ARRIVALS: u16 = 64;
 
 /// The `battle.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct BattleSection {
     /// Derived monsters by local key.
@@ -75,6 +76,7 @@ pub struct BattleSection {
 /// In TOML a bare integer is [`Stat::Set`] and `{ mul = 1.5 }` is
 /// [`Stat::Scale`].
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Stat {
     /// The value itself.
@@ -100,6 +102,7 @@ impl Stat {
 
 /// One item a monster drops or a thief steals, with its chance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ItemChance {
     /// A retail item or a pack item ([`crate::items::ItemRef`]).
@@ -116,6 +119,7 @@ pub struct ItemChance {
 /// `x2` defence and `x5/4` attack, a random encounter `x7/4` defence) exactly
 /// as it does for a retail record.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct MonsterDef {
     /// The retail monster this one is built on (a [`DiscRef::Monster`]).
@@ -166,6 +170,7 @@ pub struct MonsterDef {
 /// A slot in a formation: a pack monster by key, or a retail monster as it
 /// is on the disc.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum MonsterRef {
     /// A key into [`BattleSection::monsters`].
@@ -178,6 +183,7 @@ pub enum MonsterRef {
 /// optionally further [`waves`](Self::waves) that take the freed monster
 /// seats in the same battle.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct FormationDef {
     /// Banner label.
@@ -210,6 +216,7 @@ pub struct FormationDef {
 /// stage = { scene = "jou", index = 1, tint = [150, 110, 170] }
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct BattleStageRef {
     /// The CDNAME block the stage stream lives in.
@@ -241,6 +248,7 @@ impl BattleStageRef {
 
 /// When a wave's monsters take their seats.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum WaveArrival {
     /// All at once, when every monster standing is down.
@@ -253,6 +261,7 @@ pub enum WaveArrival {
 
 /// One wave after a formation's first.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct WaveDef {
     /// The wave's monsters. A `wipe` wave seats them together (at most
@@ -310,6 +319,7 @@ impl BattleSection {
 
 /// One weighted entry of an encounter override.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct WeightedFormation {
     /// A key into [`BattleSection::formations`].
@@ -324,6 +334,7 @@ fn one() -> u32 {
 
 /// What one scene rolls while the pack is active.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct EncounterOverride {
     /// The scene's CDNAME name (`rikuroa`).
@@ -344,6 +355,7 @@ pub struct EncounterOverride {
 
 /// One item reward, `count` of it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ItemReward {
     /// A retail item or a pack item ([`crate::items::ItemRef`]).
@@ -358,6 +370,7 @@ fn one_u8() -> u8 {
 
 /// A named boss: a formation plus how the fight is staged and paid.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct BossDef {
     /// A key into [`BattleSection::formations`].
@@ -787,6 +800,7 @@ impl crate::validate::SectionRules for BattleSection {
                             s,
                             crate::cutscene::Step::Battle { .. }
                                 | crate::cutscene::Step::Boss { .. }
+                                | crate::cutscene::Step::Warp { .. }
                         )
                     })
                 });
@@ -794,7 +808,7 @@ impl crate::validate::SectionRules for BattleSection {
                     cx.error(
                         &format!("bosses.{key}.{field}"),
                         format!(
-                            "cutscene {c:?} starts a fight of its own; the boss's fight follows it"
+                            "cutscene {c:?} starts a fight or a warp of its own; the boss's fight follows it"
                         ),
                     );
                 }

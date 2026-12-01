@@ -44,8 +44,9 @@ const STEP_KINDS = {
   unlock: [],
   battle: [{ k: 'formation', t: 'ref', kind: 'formation', label: 'Formation' }],
   boss: [{ k: 'boss', t: 'ref', kind: 'boss', label: 'Boss' }],
-  give_item: [{ k: 'item', t: 'itemid', label: 'Item' }, { k: 'count', t: 'int', label: 'Count' }],
-  take_item: [{ k: 'item', t: 'itemid', label: 'Item' }, { k: 'count', t: 'int', label: 'Count' }],
+  warp: [{ k: 'to', t: 'warpto', label: 'Leave for', hint: 'ends the cutscene, as a map exit leads' }, { k: 'then', t: 'oref', kind: 'cutscene', label: 'Then play', hint: 'a cutscene once arrived' }],
+  give_item: [{ k: 'item', t: 'anyitemid', label: 'Item', hint: 'retail or pack' }, { k: 'count', t: 'int', label: 'Count' }],
+  take_item: [{ k: 'item', t: 'anyitemid', label: 'Item', hint: 'retail or pack' }, { k: 'count', t: 'int', label: 'Count' }],
   gold: [{ k: 'amount', t: 'int', label: 'Gold', hint: 'negative takes' }],
   give_card: [{ k: 'card', t: 'ref', kind: 'card', label: 'Card' }],
   start_quest: [{ k: 'quest', t: 'ref', kind: 'quest', label: 'Quest' }],
@@ -77,7 +78,8 @@ function makeStep(ctx, kind) {
       case 'bgm': s[f.k] = { kind: 'bgm', id: 0 }; break;
       case 'sound': s[f.k] = { kind: 'sfx', id: 0x21 }; break;
       case 'music': s[f.k] = { kind: 'silence' }; break;
-      case 'itemid': s[f.k] = 1; break;
+      case 'itemid': case 'anyitemid': s[f.k] = 1; break;
+      case 'warpto': s[f.k] = { kind: 'map', map: first('map'), spawn: '' }; break;
       case 'text': s[f.k] = ''; break;
       default: break;
     }
@@ -165,6 +167,37 @@ function stepField(ctx, cs, step, spec, path) {
         const a = h('select', {}, ...ids.map((id) => h('option', { value: id, selected: id === f.actor }, id)));
         a.addEventListener('change', () => { f.actor = a.value; ctx.changed(); });
         box.append(a);
+      }
+      return wrap(box);
+    }
+    case 'warpto': {
+      // A map exit's target: a pack map at a spawn, or a retail scene at a
+      // field-grid tile (docs/formats/expansion-pack-maps.md, exits).
+      const to = step.to || (step.to = { kind: 'map', map: '', spawn: '' });
+      const kind = h('select', {}, h('option', { value: 'map', selected: to.kind === 'map' }, 'a pack map'), h('option', { value: 'retail', selected: to.kind === 'retail' }, 'a retail scene'));
+      kind.addEventListener('change', () => {
+        step.to = kind.value === 'map'
+          ? { kind: 'map', map: ctx.ids('map')[0] || '', spawn: '' }
+          : { kind: 'retail', scene: { kind: 'scene', name: 'town01' }, tile: null, facing: 0 };
+        ctx.changed(true);
+      });
+      const box = h('div', { class: 'xw-row2' }, kind);
+      if (to.kind === 'map') {
+        const maps = ctx.ids('map');
+        const m = h('select', {}, ...maps.map((id) => h('option', { value: id, selected: id === to.map }, id)));
+        if (to.map && !maps.includes(to.map)) m.append(h('option', { value: to.map, selected: true }, `${to.map} (not in the pack)`));
+        m.addEventListener('change', () => { to.map = m.value; ctx.changed(); });
+        const sp = h('input', { type: 'text', value: to.spawn || '', placeholder: 'spawn (first if empty)' });
+        sp.addEventListener('input', () => { to.spawn = sp.value.trim(); ctx.changed(); });
+        box.append(m, sp);
+      } else {
+        const sc = h('input', { type: 'text', value: (to.scene && to.scene.name) || '', placeholder: 'scene (town01)' });
+        sc.addEventListener('input', () => { to.scene = { kind: 'scene', name: sc.value.trim() }; ctx.changed(); });
+        const t = h('input', { type: 'text', value: tileText(to.tile), placeholder: 'x,z (the doors\' seat if empty)' });
+        t.addEventListener('change', () => { to.tile = t.value.trim() ? parseTile(t.value.trim()) : null; ctx.changed(); });
+        const fc = h('input', { type: 'number', min: 0, max: 7, value: to.facing || 0, title: 'facing 0..7' });
+        fc.addEventListener('change', () => { to.facing = parseInt(fc.value, 10) || 0; ctx.changed(); });
+        box.append(sc, t, fc);
       }
       return wrap(box);
     }

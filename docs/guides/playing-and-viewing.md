@@ -85,8 +85,11 @@ not.
 | Esc | leave the Controls or Recent page, or quit |
 
 While a file is dragged over the window, the help box says what dropping it
-will do: use it as the disc, play with it as an expansion pack, or load the
-saves on it as a memory card.
+will do: use it as the disc, play with it as an expansion pack, load the
+saves on it as a memory card, or continue a session save. A dropped `.lgsf`
+(the *Export session* file of the game's Tools page or the play page's
+export) is checked and held for the next *Play*, which starts the game on it
+past the title screen; `Delete` on *Play* forgets it.
 
 If the launcher's window cannot open at all (usually a graphics driver with
 nothing the game can draw through, or a remote desktop session), a message box
@@ -255,6 +258,7 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Display | Aspect: 4:3, 16:9, 16:10, 21:9, Match window (`--aspect`) | `legaia-options.toml` | - | Match window |
 | Display | Resolution: Window, Native 240p, 2x, 3x, 4x (`--render-scale`) | `legaia-options.toml` | - | Window |
 | Display | Pillarbox cutscenes (`--pillarbox-cutscenes`) | `legaia-options.toml` | - | off |
+| Display | UI layout: Original, Wide, Wide Large (`--ui-layout`) | `legaia-options.toml` | - | Wide Large |
 | Display | Menu colours (System, Light, Dark) | `legaia-options.toml` | - | System |
 | Display | Camera distance (retail, far, farther) | `legaia-options.toml` | `T` | far |
 | Display | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |
@@ -463,7 +467,10 @@ pack map you stand on that the new pack does not carry; its maps then head
 the `F12` Scenes page, and `End` reloads it. The `F12` panel's Tools page does the same
 from a controller: its *Memory card 2* row steps through the cards the
 launcher remembers and the card files in the saves folder, Cross inserts the
-picked one, and *No card* takes the card out. `LEGAIA_ENGINE_CONFIG_DIR` and
+picked one, and *No card* takes the card out. Its *Memory card 1* row does the
+same for port 1, the page's port-1 swap: the picked card stands in for the
+window's own `memcard1.mcr` for the session, and *Own card* puts that back.
+`LEGAIA_ENGINE_CONFIG_DIR` and
 `LEGAIA_ENGINE_DATA_DIR` override the two directories. Every subcommand below
 behaves exactly as before; the launcher only answers the no-argument case.
 
@@ -512,7 +519,9 @@ controller its platform's gamepad backend sees, and works with the keyboard
 alone when none is connected.
 
 Every button can be moved: *Key Config* (Select on the pause menu's Options
-screen, on both hosts) and the launcher's *Controls* page take a controller
+screen, on both hosts), the launcher's *Controls* page and the play page's
+*Rebind keys and buttons* list (in its Controls card, with or without a game
+running; a row's *Change* waits for a key or a controller button) take a controller
 button on a row waiting for its key, as above, and the change is saved with
 the keys (the browser keeps it in the same browser storage as its keys). The
 reset (*All keys and buttons back to default*, the play page's *Reset keys and
@@ -741,10 +750,23 @@ picture fills the window's (or the browser window's) own shape, and a 4:3
 window looks as it always did. `4:3` is the original picture; `16:9`,
 `16:10` and `21:9` fix the shape. The widening is horizontal-plus - the same
 height of the world, more of it at the sides - in the field, in battle, on
-the world map and in the 3D minigames, cutscenes included. Menus, the HUD,
-dialog boxes and text keep their 4:3 shape in the middle of the screen;
-fades, flashes and tints cover the whole picture; the title, movies and the
-menu backdrops sit in the middle with black at the sides.
+the world map and in the 3D minigames, cutscenes included. Fades, flashes
+and tints cover the whole picture; the title, movies and the menu backdrops
+sit in the middle with black at the sides.
+
+*UI layout* decides where the HUD, the dialogue boxes, the menus and the
+shops go in the wider picture. **Wide Large**, the default, moves the outer
+battle party panels to the screen's sides, the command trail to the top left
+and the target name to the top right, spreads the field party readout across
+the top, takes dialogue boxes to the top or bottom edge, parts the pause
+menu's and the shops' two columns, and draws all of it a quarter larger,
+pixel-sharp (the menus and shops only on a screen tall enough for them, such
+as a 1080p one). **Wide** does the same at the original size. **Original**
+keeps everything in the middle 4:3 picture, as on a PlayStation. The
+launcher's help box, the `F12` panel and the play page show a small picture
+of each choice. On a 4:3 picture all three look the same. A modder can
+rewrite the presets with a `ui_layout.toml` file
+([expansion packs](making-expansion-packs.md#ui-layout)).
 
 *Resolution* is separate: *Window* draws at the window's size, *Native 240p*
 at the PlayStation's 240 lines at the chosen shape (426x240 at 16:9), and
@@ -764,7 +786,7 @@ and the two particle bursts, chosen by the battle and its first monster)
 play in the middle with black beside them.
 On a window narrower than a fixed shape the desktop window stops the view at
 its edges where the browser page letterboxes it. *Original game only*
-(`--retail`) draws 4:3.
+(`--retail`) draws 4:3 with the Original layout.
 
 The browser play page answers the same keys from the same table, with the
 canvas focused: each moves the matching control under the canvas, and `F1`
@@ -774,7 +796,7 @@ frame rate in place of the mesh count. Every presentation toggle sits in one
 description and whether it is a port enhancement or a piece of retail's own
 drawing; the panel opens with the same *Look and feel* choice as the
 desktop's first row (Enhanced, Original, Custom), and also carries the
-Retail-faithful switch and a **Reset to defaults** button for the panel's
+Original game only switch and a **Reset to defaults** button for the panel's
 settings.
 
 A handful of keys are development hand-triggers rather than player controls:
@@ -1016,7 +1038,7 @@ in the strip under the canvas on the browser play page, fullscreen included.
 
 On the browser play page fishing starts where the game starts it: a fishing
 spot's own script hands over through the field VM's minigame warp, as on the
-console - the page has no launcher button of its own. Cross or Square casts, holding Cross reels and holding Square reels
+console; the Battle tools panel's Minigame list warps straight in, as the window's `L` key does. Cross or Square casts, holding Cross reels and holding Square reels
 harder, and Circle or L2 goes back to the shore - the same pad the field controller reads, because the driver is
 the shared per-frame fishing tick rather than a per-host input handler. Points
 bank into the world's persistent pool, so they survive leaving and re-entering,
@@ -1327,13 +1349,14 @@ tower's entrance) the reload waits, saying so once, and goes in by itself when
 you are back on the map, so a cutscene always plays to its end.
 
 **In the browser**, the sample pack is built in: once the disc is up, the play page's
-*Expansion pack* panel (its button is in the row above the picture) lists it
+*Mods* panel (its button is in the row above the picture) lists it
 first, and its *Enable* button loads it; *Back to title* then opens the title
 screen with it. The page fetches
 the pack tree the site serves (`packs/sample.json`, regenerated from
 `packs/sample/` on every site build) and the engine bundles it, so it is
 always the site's current version and is never copied into the browser's
-library. The same panel loads any other `.lxpack`. While a pack is active, the
+library. The same panel loads any other `.lxpack` (dropping one anywhere on
+the page works too, [installing-mods.md](installing-mods.md)). While a pack is active, the
 Scenes list opens with a section under the pack's name listing its maps; a
 click walks straight onto one, as a retail scene's row does. The
 packs you install stay in the browser's pack library, listed with their cover,

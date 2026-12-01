@@ -67,8 +67,10 @@ and a browser; nothing is installed.
    The 3D view is the map the way the engine builds it; **Fullscreen** (`F11`)
    takes it edge to edge.
 8. **Export and share.** **Save .lxpack** writes the bundle (`Ctrl+S`).
-   Anyone with their own disc opens it on the play page (*Load expansion*)
-   or in the native port with `--expansion`. **Share** sets a cover,
+   Anyone with their own disc drops it on the play page or the launcher
+   ([installing-mods.md](installing-mods.md)), or passes it to the native
+   port with `--expansion`; [contributing-mods.md](contributing-mods.md) is
+   the checklist for sharing it. **Share** sets a cover,
    compares against an older `.lxpack` for a changelog and a version bump,
    downloads the editable sources as a zip and adds the pack to the play
    page's library. The **Files** tab gives each TOML file on its own, for a
@@ -127,6 +129,33 @@ unique within their kind across the pack. A file under `assets/` must be a
 PNG, glTF, Ogg, WAV or text file - nothing taken from the disc
 ([the rule](../formats/expansion-pack.md#the-no-disc-bytes-rule)).
 
+### UI layout
+
+A pack can rearrange the widescreen HUD: put a `ui_layout.toml` in its
+`assets/` folder. Under `[wide]` and `[wide_large]` (the *Wide* and *Wide
+Large* presets; *Original* is the PlayStation's layout and cannot be
+changed), each group you name - `battle`, `field_hud`, `dialogue`, `menu` or
+`shop` - replaces the game's own rules for it; the groups you leave out keep
+theirs. A rule claims the screen elements whose centre lies in its `region`
+(`[x, y, w, h]` on the 320x240 picture) and places them by an anchor (`h`:
+`left`, `centre`, `right`; `v`: `top`, `middle`, `bottom`), a `pull` toward
+the screen edge, an `offset` and a `scale`. The file is read when the pack
+loads; one with a misspelt key is reported in the log, with the line it is
+on, and left out. The same file works for a single session with
+`play-window --ui-layout-file`, which refuses to start on such a file. Every field is
+described in [the renderer notes](../subsystems/renderer-port.md#ui-layout-presets).
+
+```toml
+# The battle HUD down the left edge in Wide Large.
+[wide_large.battle]
+join = "overlap"
+[[wide_large.battle.rules]]
+name = "everything-left"
+h = "left"
+v = "middle"
+scale = 1.25
+```
+
 ## Check and bundle from the command line
 
 ```
@@ -141,6 +170,12 @@ None of these reads a disc, so they range-check coordinates without
 confirming them; the engine and the workbench check them against a real
 disc. Play it with `legaia-engine play-window --disc <image> --expansion
 my-pack`, adding `--map <id>` to walk straight onto a map.
+
+For a pack kept as text - written by hand or with a coding agent, with
+cutscenes as readable event scripts, `file:line` diagnostics, JSON Schemas
+and a headless run against your disc - use the
+[modding SDK](modding-sdk.md) (`legaia-mod`); it builds the same
+`.lxpack`.
 
 ## Things that catch people out
 

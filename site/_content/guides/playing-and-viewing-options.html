@@ -32,6 +32,7 @@
       <tr><td>Aspect</td><td>Widescreen: more of the world at the sides, menus and text kept 4:3. Match window fills the window.</td><td>Match window</td><td>-</td></tr>
       <tr><td>Resolution</td><td>Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it.</td><td>Window</td><td>-</td></tr>
       <tr><td>Pillarbox cutscenes</td><td>Play scripted scenes at 4:3 with black bars while the rest of the game stays widened. The bars ease in as a scene starts and out after.</td><td>off</td><td>-</td></tr>
+      <tr><td>UI layout</td><td>The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger.</td><td>Wide Large</td><td>-</td></tr>
       <tr><td>Menu colours</td><td>The colours of the launcher, the game's settings and Legaia Explorer: System (follow your desktop), Light or Dark.</td><td>System</td><td>-</td></tr>
       <tr><td>Camera distance</td><td>How far the field camera sits behind your character: retail, far or farther. Retail is the original framing.</td><td>far</td><td><kbd>T</kbd></td></tr>
       <tr><td>PlayStation pixel look</td><td>The PlayStation's own 320x240 picture, magnified, with its wobbling vertices and dithering. Off draws clean edges.</td><td>off</td><td>-</td></tr>
@@ -156,7 +157,7 @@
   <p>The help box names the original's value under a row that departs from it (<em>Not as in the original game (Off).</em>), and a changed row's default note carries it too (<em>Default: On (Delete). Original: Off.</em>). The window, time-of-day and volume rows have no original counterpart and keep their plain colours. The original values are the ones <em>Original game only</em> plays with.</p>
 
   <h3 id="original-game-only">What <em>Original game only</em> changes</h3>
-  <p><em>Original game only</em> starts the game retail-faithful (<code>play-window --retail</code>): every enhancement off for that session, the saved options untouched. The rows it overrides read <em>Original</em> while it is on. It is the one switch for a run that looks and moves as the PlayStation game does, and the browser play page's <strong>Retail-faithful</strong> switch applies the same pin.</p>
+  <p><em>Original game only</em> starts the game retail-faithful (<code>play-window --retail</code>): every enhancement off for that session, the saved options untouched. The rows it overrides read <em>Original</em> while it is on. It is the one switch for a run that looks and moves as the PlayStation game does, and the browser play page's <strong>Original game only</strong> switch applies the same pin.</p>
   <p>Beyond the enhancement rows, it restores the original's pacing. Each row below is something the default mode changes without changing the game's speed:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -219,7 +220,8 @@
   </figure>
   <script src="../js/wipe-compare.js"></script>
   <ul class="bullets">
-    <li>Menus, the HUD, dialog boxes and text keep their 4:3 shape in the middle; fades, flashes and tints cover the whole picture; the title, movies and menu backdrops sit in the middle with black at the sides.</li>
+    <li>The menus keep their 4:3 shape in the middle; fades, flashes and tints cover the whole picture; the title, movies and menu backdrops sit in the middle with black at the sides.</li>
+    <li><em>UI layout</em> places the HUD and the dialogue boxes in the wider picture. <strong>Wide Large</strong>, the default, moves the outer battle party panels to the screen's sides, the command trail to the top left and the target name to the top right, spreads the field party readout across the top, takes dialogue boxes to the top or bottom edge, parts the pause menu's and the shops' two columns, and draws all of it a quarter larger, pixel-sharp (the menus and shops only on a screen tall enough for them, such as a 1080p one). <strong>Wide</strong> does the same at the original size; <strong>Original</strong> keeps everything in the middle 4:3 picture. The launcher's help box, the <code>F12</code> panel and the play page show a picture of each choice; on a 4:3 picture all three look the same.</li>
     <li><em>Resolution</em> is separate: <em>Window</em>, <em>Native 240p</em> (426x240 at 16:9), 2x, 3x or 4x, magnified to the window (<code>--render-scale</code>). The PlayStation pixel look always draws its native 240 lines, widened too.</li>
     <li><em>Pillarbox cutscenes</em> (off by default) plays scripted field scenes at 4:3, the bars easing in and out.</li>
     <li>The battle-entry shatter breaks up the whole widened picture, fog sheets drift on past the old screen edge, and darkness and tint overlays cover the sides.</li>
@@ -286,6 +288,7 @@
     <li><strong>The play page's other debug controls:</strong> <em>Effect outlines</em>, <em>Party</em>, <em>Battle music</em>, <em>Teach the lead</em> (a spell), and <em>Story flag</em> (<a href="playing-and-viewing.html#debug-flags">below</a>).</li>
     <li><strong><em>GameShark file</em>:</strong> <code>--cheat-file</code>'s path, or <code>legaia-codes.txt</code> in the settings folder. The play page's box is a text field; a window has none.</li>
     <li><strong><em>Memory card 2</em>:</strong> the card in the save screen's second port, picked from the launcher's remembered cards and the saves folder. It is the play page's card insert (<a href="playing-and-viewing.html#memory-cards">card 2</a>).</li>
+    <li><strong><em>Memory card 1</em>:</strong> another card file in place of the window's own card in the first port, for the session; <em>Own card</em> puts it back. The play page's port-1 swap.</li>
     <li><strong><em>Expansion pack</em>:</strong> the launcher's remembered pack and every installed or shipped one; Cross loads the picked one in place of the pack playing, as dropping a pack on the window does. It is the play page's pack library. A fight, a movie, a menu, a room, a scene still settling or a pack map the new pack does not carry refuses it; <kbd>End</kbd> then reloads the new pack.</li>
     <li><strong><em>Export session</em>:</strong> the game as it stands, written as <code>session_&lt;scene&gt;_NNN.lgsf</code> in the saves folder. It is the play page's button, and a file the page imports and <code>--resume-save</code> lands (<a href="playing-and-viewing.html#session-files">session files</a>).</li>
     <li><strong><em>Copy report</em>:</strong> what a bug report needs (version, system, scene, settings and the end of the log, no game data) on the clipboard, or in <code>legaia-report.txt</code> in the saves folder where there is no clipboard.</li>
@@ -310,7 +313,7 @@
   <div class="callout callout-warn"><p class="callout-title">In a multiplayer session the panel is the Keys page alone</p><p>The other players would stall on a held game, so in a room <kbd>F12</kbd> shows the Keys page only and takes no pad input.</p></div>
 
   <h3 id="panel-browser">The same switches on the browser play page</h3>
-  <p>Every presentation toggle sits in one <strong>Visual enhancements</strong> panel under the canvas. Each row names its key, a one-line description and whether it is a port enhancement or a piece of retail's own drawing. The panel opens with the same <em>Look and feel</em> choice as the desktop's first row (Enhanced, Original, Custom), and also carries the Retail-faithful switch and a <strong>Reset to defaults</strong> button for the panel's settings.</p>
+  <p>Every presentation toggle sits in one <strong>Visual enhancements</strong> panel under the canvas. Each row names its key, a one-line description and whether it is a port enhancement or a piece of retail's own drawing. The panel opens with the same <em>Look and feel</em> choice as the desktop's first row (Enhanced, Original, Custom), and also carries the Original game only switch and a <strong>Reset to defaults</strong> button for the panel's settings.</p>
 </section>
 
 <section class="doc-section" id="see-also">

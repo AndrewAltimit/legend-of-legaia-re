@@ -3141,7 +3141,7 @@ rendered frame from each host compares those
 Three asymmetries are deliberate:
 
 - **`set_psx_mode`** (vertex snap + 15-bit dither) is opt-in and defaults off
-  on both hosts; the page's "PSX rasterisation" box drives its own GLSL twin
+  on both hosts; the page's "PlayStation pixel look" box drives its own GLSL twin
   (`setPsxMode`).
 - **`set_dynamic_lighting`**'s shadow maps are pixel-identical when off; the
   page draws its own (`setDynShadows`, the "Lamp shadows" box), and the rest
@@ -3177,7 +3177,7 @@ axes, so each knob states both:
 
 | Knob | Renderer default | Play hosts | Which side is retail | Gates |
 |---|---|---|---|---|
-| `Renderer::set_psx_mode` | off | off (`--psx-render`, `LEGAIA_PSX_RENDER=1`, the page's "PSX rasterisation" box) | *on* | vertex snap, GTE register limits, field draw order by ordering-table link, 15-bit dither, and nothing else |
+| `Renderer::set_psx_mode` | off | off (`--psx-render`, `LEGAIA_PSX_RENDER=1`, the page's "PlayStation pixel look" box) | *on* | vertex snap, GTE register limits, field draw order by ordering-table link, 15-bit dither, and nothing else |
 | `Renderer::set_semi_blend` | on | on | *on* | ABE semi-transparency; independent of `psx_mode` |
 | `Renderer::set_dynamic_lighting` | off | on (`I`, `--no-dynamic-lighting`, the page's "Enhanced lighting" box) | *off*, pixel-identical | enhanced lighting: mood, point lights, emissives, glow |
 | `Renderer::set_dyn_shadows` | on | on (`Y`, `--no-dyn-shadows`, "Lamp shadows") | inert while dynamic lighting is off | the point-light shadow maps only |

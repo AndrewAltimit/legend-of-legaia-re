@@ -38,6 +38,7 @@
       "web-minigames",
       "web-patcher",
       "web-expansion",
+      "mod-sdk",
       "asset-viewer",
       "explorer",
       "patcher",
@@ -754,6 +755,7 @@
    "track": "patcher",
    "scope": "The play-as-Delilas mod above the <code>party-swap</code> kernels: the orchestrator that writes the swapped battle and field models onto a disc, plus the arts reskin, movesets, signature attacks and their cast route, effects, voices and the duel field scene.",
    "dependents": [
+    "engine-session",
     "patcher",
     "web-patcher"
    ],
@@ -839,6 +841,8 @@
    "dependents": [
     "delilas-challenge",
     "delilas-party",
+    "engine-session",
+    "engine-shell",
     "patcher",
     "retail-exec",
     "texture-replace",
@@ -1279,6 +1283,7 @@
     "engine-screens",
     "engine-session",
     "engine-shell",
+    "engine-ui",
     "engine-world-views",
     "parity",
     "render-kernels",
@@ -2185,6 +2190,7 @@
     "engine-session",
     "engine-shell",
     "engine-world-views",
+    "mod-sdk",
     "parity",
     "web-minigames",
     "web-play"
@@ -2253,7 +2259,8 @@
    "scope": "The two per-actor motion VMs: <code>motion_vm</code> (<code>FUN_8003774C</code>, pursue / patrol / face-target) and <code>ambient_motion</code> (<code>FUN_80038158</code>, scripted motion over MAN tail-section 1).",
    "dependents": [
     "engine-core",
-    "engine-field"
+    "engine-field",
+    "parity"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-motion-vm/README.md"
   },
@@ -2647,6 +2654,8 @@
     "actor-formats",
     "art",
     "container-formats",
+    "delilas-party",
+    "disc-patch",
     "engine-audio",
     "engine-battle",
     "engine-battle-hud",
@@ -2707,6 +2716,7 @@
     "look_and_feel",
     "mode_trace",
     "native",
+    "party_override",
     "party_spec",
     "quick_save",
     "run_rules",
@@ -2723,6 +2733,7 @@
    "scope": "The game session both play hosts run: <code>BootSession</code> (scene host + per-frame order) and the <code>AudioDirector</code>, generic over the audio output (<code>AudioSink</code>). No wgpu / winit, so it builds for <code>wasm32</code>; the native file-system policy (open from a path, CD-XA off a disc image) is its <code>native</code> module.",
    "dependents": [
     "engine-shell",
+    "mod-sdk",
     "parity",
     "web-minigames",
     "web-play"
@@ -2736,6 +2747,7 @@
     "app-theme",
     "art",
     "container-formats",
+    "disc-patch",
     "engine-audio",
     "engine-battle",
     "engine-battle-hud",
@@ -2895,6 +2907,7 @@
     "engine-shell",
     "engine-title",
     "engine-world-views",
+    "mod-sdk",
     "parity",
     "render-kernels",
     "web-minigames",
@@ -2939,6 +2952,7 @@
    "package": "legaia-engine-ui",
    "deps": [
     "engine-battle-vm",
+    "engine-camera",
     "engine-expansion",
     "engine-modes",
     "expansion-format",
@@ -2950,7 +2964,6 @@
     "ui-formats"
    ],
    "dev_deps": [
-    "engine-camera",
     "engine-field",
     "mednafen",
     "ram-image"
@@ -2983,7 +2996,8 @@
     "shop_screen",
     "slot_cabinet",
     "slot_paylines",
-    "text_lines"
+    "text_lines",
+    "ui_layout"
    ],
    "band": "kernels",
    "track": "engine",
@@ -3162,11 +3176,13 @@
     "mesh_catalog",
     "modes",
     "npc_postures",
+    "party",
     "progression",
     "quest",
     "refs",
     "share",
     "spells",
+    "stack",
     "terrain",
     "terrain_rules",
     "validate",
@@ -3188,6 +3204,7 @@
     "engine-shell",
     "engine-ui",
     "engine-world-views",
+    "mod-sdk",
     "web-expansion",
     "web-minigames",
     "web-play"
@@ -3704,6 +3721,42 @@
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/minigame-formats/README.md"
   },
+  "mod-sdk": {
+   "package": "legaia-mod-sdk",
+   "deps": [
+    "engine-mode",
+    "engine-session",
+    "engine-system",
+    "expansion-format",
+    "release-version",
+    "web-expansion"
+   ],
+   "dev_deps": [
+    "engine-audio"
+   ],
+   "bins": [
+    "legaia-mod"
+   ],
+   "lib": true,
+   "modules": [
+    "build",
+    "config",
+    "diag",
+    "event",
+    "locate",
+    "project",
+    "reference",
+    "run",
+    "schema",
+    "templates",
+    "unpack"
+   ],
+   "band": "hosts",
+   "track": "patcher",
+   "scope": "The modding SDK: text-first mod projects (pack TOML plus event scripts) scaffolded, checked with file:line diagnostics, built, unpacked, schema'd and run headless against the player's disc.",
+   "dependents": [],
+   "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/mod-sdk/README.md"
+  },
   "netplay": {
    "package": "legaia-netplay",
    "deps": [
@@ -3810,6 +3863,7 @@
     "engine-menus",
     "engine-minigames",
     "engine-mode",
+    "engine-motion-vm",
     "engine-save-state",
     "engine-scene",
     "engine-scene-host",
@@ -4163,6 +4217,7 @@
     "mdt",
     "mednafen",
     "mes",
+    "mod-sdk",
     "netplay",
     "patcher",
     "prot",
@@ -4805,6 +4860,7 @@
    "track": "engine",
    "scope": "The site's expansion workbench as wasm exports: disc pickers and coordinate resolver, pack JSON in / validation / <code>.lxpack</code> out, the XP, dialogue and map previews over the engine's own kernels. An rlib in the engine layer.",
    "dependents": [
+    "mod-sdk",
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-expansion/README.md"

@@ -211,7 +211,7 @@ fn only_the_overworlds_are_reseated_and_town01_is_byte_identical() {
 /// wall tile, and the player seated there could not take a single step.
 ///
 /// The rescue is opt-in precisely because it is wrong for the *authored*
-/// seats on the plain [`legaia_engine_core::world::World::seat_player_at_tile`]:
+/// seats on the plain [`legaia_engine_core::world::World::seat_player_on_arrival_tile`]:
 /// a door tile is a gap in a wall, so its walk-on band reads as closed and a
 /// nudge would land the arrival off its own trigger.
 #[test]

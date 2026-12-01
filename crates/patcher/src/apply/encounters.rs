@@ -123,6 +123,10 @@ pub enum EncounterScope {
 /// of the per-scene seeding used by [`randomize_encounters`].
 const SCOPED_SHUFFLE_NONCE: u64 = 0x5343_4F50_4544_0001; // "SCOPED\0\1"
 
+/// Group-key base for a scene the kingdom table does not name (its entry index
+/// is or-ed in): disjoint from the World group `0` and the kingdom tags.
+const UNTAGGED_SCENE_GROUP: u64 = 1 << 32;
+
 /// Randomize scene encounters with a pool [`EncounterScope`] wider than a single
 /// scene. `Scene` scope delegates to [`randomize_encounters`] unchanged.
 ///
@@ -163,7 +167,7 @@ pub fn randomize_encounters_scoped(
             .cdname()
             .context("read CDNAME.TXT for kingdom-scoped encounters")?;
         Some(crate::kingdom::KingdomMap::from_cdname(&cdname).context(
-            "CDNAME.TXT is missing the map01/map02 kingdom anchors; \
+            "CDNAME.TXT names none of the kingdom overworlds (map01/map02/map03); \
                  use --encounter-scope world instead",
         )?)
     } else {
@@ -171,7 +175,9 @@ pub fn randomize_encounters_scoped(
     };
 
     // Pass 1: locate every scene and assign it a group key (0 = the single
-    // World group; otherwise the kingdom's tag). Scenes are kept so their MAN is
+    // World group; otherwise the kingdom's tag). A scene the kingdom table does
+    // not name gets a group of its own, so it keeps to its own monsters and
+    // donates none - never a guessed kingdom. Scenes are kept so their MAN is
     // only decompressed once.
     struct Located {
         idx: usize,
@@ -183,8 +189,11 @@ pub fn randomize_encounters_scoped(
         let entry = patcher
             .read_entry(idx)
             .with_context(|| format!("read PROT entry {idx}"))?;
-        let group = match kingdom_map {
-            Some(km) => km.kingdom_for_extraction_index(idx).seed_tag(),
+        let group = match &kingdom_map {
+            Some(km) => match km.kingdom_for_extraction_index(idx) {
+                Some(k) => k.seed_tag(),
+                None => UNTAGGED_SCENE_GROUP | idx as u64,
+            },
             None => 0,
         };
         for scene in scene_carriers(&entry, idx) {
@@ -474,23 +483,27 @@ pub fn monster_power_table(patcher: &DiscPatcher) -> Result<crate::encounter::Mo
     ))
 }
 
-/// Record each locatable scene's **native** combat-power baseline (mean random
-/// monster power), keyed by PROT entry index. Read **before** any encounter edit
-/// so the baseline is the area's authored difficulty, not the post-randomization
-/// monsters - see [`encounter::SceneEncounters::baseline_power`].
+/// Record each MAN carrier's **native** combat-power baseline (mean random
+/// monster power), keyed by `(PROT entry index, MAN offset)`. Read **before**
+/// any encounter edit so the baseline is the area's authored difficulty, not the
+/// post-randomization monsters - see [`encounter::SceneEncounters::baseline_power`].
+///
+/// Both carriers count: the v12-family dungeons (Mt. Rikuroa among them) carry
+/// their encounter table only as a streaming-chunk MAN, so a bundle-only sweep
+/// left exactly those dungeons outside the solo-strong rule.
 fn solo_strong_baselines(
     patcher: &DiscPatcher,
     table: &crate::encounter::MonsterPowerTable,
-) -> Result<std::collections::HashMap<usize, u32>> {
+) -> Result<std::collections::HashMap<(usize, usize), u32>> {
     let mut out = std::collections::HashMap::new();
     for idx in 0..patcher.entry_count() {
         let entry = patcher
             .read_entry(idx)
             .with_context(|| format!("read PROT entry {idx}"))?;
-        if let Some(scene) = SceneEncounters::locate(&entry, idx)
-            && let Some(base) = scene.baseline_power(table)
-        {
-            out.insert(idx, base);
+        for scene in scene_carriers(&entry, idx) {
+            if let Some(base) = scene.baseline_power(table) {
+                out.insert((idx, scene.man_offset), base);
+            }
         }
     }
     Ok(out)
@@ -498,43 +511,44 @@ fn solo_strong_baselines(
 
 /// Enforce the solo-strong rule across every scene as a post-pass over the
 /// **already-randomized** scenes: collapse any random formation whose strongest
-/// monster clears `cfg.threshold_pct`% of that scene's pre-saved native baseline
-/// down to that lone monster. Decoupled from how the ids were assigned (Scene /
-/// Kingdom / World, Shuffle / Random), so it composes with every encounter mode.
+/// monster clears `cfg.threshold_pct`% of that carrier's pre-saved native
+/// baseline down to that lone monster. Decoupled from how the ids were assigned
+/// (Scene / Kingdom / World, Shuffle / Random), so it composes with every
+/// encounter mode. Walks both MAN carriers, like every other encounter pass.
 /// Returns the number of formations collapsed, id bytes zeroed, and any scene
 /// whose collapsed MAN no longer re-packs (left untouched).
 fn enforce_solo_strong_encounters(
     patcher: &mut DiscPatcher,
     table: &crate::encounter::MonsterPowerTable,
-    baselines: &std::collections::HashMap<usize, u32>,
+    baselines: &std::collections::HashMap<(usize, usize), u32>,
     cfg: SoloStrongConfig,
 ) -> Result<(usize, usize, Vec<usize>)> {
     let mut collapsed = 0;
     let mut zeroed = 0;
     let mut skipped = Vec::new();
-    for idx in 0..patcher.entry_count() {
-        let Some(&baseline) = baselines.get(&idx) else {
-            continue;
-        };
+    let entries: std::collections::BTreeSet<usize> = baselines.keys().map(|&(i, _)| i).collect();
+    for idx in entries {
         let entry = patcher
             .read_entry(idx)
             .with_context(|| format!("read PROT entry {idx}"))?;
-        let Some(mut scene) = SceneEncounters::locate(&entry, idx) else {
-            continue;
-        };
-        let (c, z) = scene.enforce_solo_strong(table, baseline, cfg.threshold_pct);
-        if c == 0 {
-            continue;
-        }
-        match scene.repack() {
-            Some(stream) => {
-                patcher
-                    .patch_prot_entry(idx, scene.man_offset as u64, &stream)
-                    .with_context(|| format!("write scene {idx} MAN (solo-strong)"))?;
-                collapsed += c;
-                zeroed += z;
+        for mut scene in scene_carriers(&entry, idx) {
+            let Some(&baseline) = baselines.get(&(idx, scene.man_offset)) else {
+                continue;
+            };
+            let (c, z) = scene.enforce_solo_strong(table, baseline, cfg.threshold_pct);
+            if c == 0 {
+                continue;
             }
-            None => skipped.push(idx),
+            match scene.repack() {
+                Some(stream) => {
+                    patcher
+                        .patch_prot_entry(idx, scene.man_offset as u64, &stream)
+                        .with_context(|| format!("write scene {idx} MAN (solo-strong)"))?;
+                    collapsed += c;
+                    zeroed += z;
+                }
+                None => skipped.push(idx),
+            }
         }
     }
     Ok((collapsed, zeroed, skipped))

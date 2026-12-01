@@ -147,7 +147,14 @@ impl PlayWindowApp {
         // walkable frame. Two halves: the plate + label / numeral cells
         // sample the system-UI atlas and ride the sprite slot below, the
         // names ride the glyph layer here.
-        let field_hud_draws = self.field_party_hud_draws(w, h);
+        let mut field_hud_draws = self.field_party_hud_draws(w, h);
+        {
+            // The widescreen UI layout (`legaia_engine_ui::ui_layout`): the
+            // party readout's plates and names move as one family.
+            use legaia_engine_ui::ui_layout::UiGroup;
+            let f = &mut field_hud_draws;
+            self.apply_ui_layout(UiGroup::FieldHud, w, h, &mut [&mut f.sprites, &mut f.text]);
+        }
         // The shop-family overlay (shop / prize / inn / banners), built
         // once and read by both the text pass and the chrome sprite pass.
         let screens = self.shop_overlay_frame(w, h);
@@ -161,15 +168,18 @@ impl PlayWindowApp {
                 self.save_menu.is_some(),
             )
         });
-        let mut hud = self.build_hud(w, h, &screens, venue.as_ref());
+        let (mut hud, hud_groups) = self.build_hud(w, h, &screens, venue.as_ref());
         hud.extend(field_hud_draws.text.iter().copied());
         // Post-battle spoils panel. The XP / gold / drops a victory
         // credits used to land with no on-screen acknowledgement at all
         // (`World::battle.last_rewards` had no reader outside its own
         // declaration); this is the shared `engine-ui` builder both hosts
         // draw. Suppressed while a boot-UI panel owns the frame.
+        let mut spoils_range = 0..0;
         if !self.boot_ui.is_active() {
+            let start = hud.len();
             hud.extend(self.battle_spoils_draws(w, h));
+            spoils_range = start..hud.len();
             hud.extend(self.encounter_hint_draws(w, h));
             // The field overlay's passive-ability badge column, floated
             // over the player's head (`FUN_801d095c`). Shares the scene
@@ -239,55 +249,113 @@ impl PlayWindowApp {
         // The post-battle report's two framed windows (level-up above,
         // spoils below). Same atlas, and mutually exclusive with the
         // boot/menu chrome.
-        if !self.boot_ui.is_active() {
-            save_chrome_draw_vec.extend(self.battle_spoils_chrome_sprite_draws(w, h));
-        }
-        save_chrome_draw_vec.extend(self.field_menu_chrome_sprite_draws(w, h));
+        let mut spoils_chrome = if self.boot_ui.is_active() {
+            Vec::new()
+        } else {
+            self.battle_spoils_chrome_sprite_draws(w, h)
+        };
+        let mut menu_chrome = self.field_menu_chrome_sprite_draws(w, h);
         // The run rules screens' windows (the New Game rules, the Boss Rush
         // intermission and result): boot states of their own, so nothing
         // above shares the frame with them.
-        save_chrome_draw_vec.extend(self.run_rules_chrome_sprite_draws(w, h));
-        // The shop-family overlay's sprites: the gold shop / prize
-        // exchange window frames and atlas markers, and the fallback
-        // panel's gold frame - the same frame `build_hud` drew the texts
-        // of.
-        save_chrome_draw_vec.extend(screens.sprites);
+        let run_rules_chrome = self.run_rules_chrome_sprite_draws(w, h);
         // Dialog-window chrome (gradient fill + gold frame + hand
         // cursors) shares the system-UI atlas slot; a dialog box
         // and the boot/menu chrome are mutually exclusive states.
-        save_chrome_draw_vec.extend(self.dialog_chrome_sprite_draws(w, h));
+        let mut dialog_chrome = self.dialog_chrome_sprite_draws(w, h);
         // The fishing venue's panels (the hub menu, the tackle list, the
         // no-lure line, the prize list and its two dialogs) in the class-0
         // frame of style 0x44, and their hand cursors, under the text layer
         // that draws their text.
-        if let (Some(menu), Some(venue)) = (self.save_menu.as_ref(), venue.as_ref()) {
-            save_chrome_draw_vec.extend(legaia_engine_screens::venue_chrome_sprites(
-                &venue.chrome,
-                &menu.rects,
-                w,
-                h,
-            ));
-        }
+        let venue_chrome = match (self.save_menu.as_ref(), venue.as_ref()) {
+            (Some(menu), Some(venue)) => {
+                legaia_engine_screens::venue_chrome_sprites(&venue.chrome, &menu.rects, w, h)
+            }
+            _ => Vec::new(),
+        };
         // Name-entry window chrome (grid + name-field filigree
         // windows + hand cursor) shares the same atlas slot.
-        save_chrome_draw_vec.extend(self.name_entry_chrome_sprite_draws(w, h));
+        let name_entry_chrome = self.name_entry_chrome_sprite_draws(w, h);
         // Battle HUD chrome (party-strip + plaque lozenges and the
         // gold HP / green MP label cells) comes out of the same
         // atlas; battle and the boot/menu chrome never coexist. Drawn
         // first of the three battle surfaces so the prompt box and the
         // command chips below layer over the readout, not under it.
-        save_chrome_draw_vec.extend(self.battle_chrome_sprite_draws(w, h));
+        let mut battle_chrome = self.battle_chrome_sprite_draws(w, h);
         // Sparring-tutorial prompt box: the same window skin, framed at
         // the rect the retail emitter registers the prompt with. In
         // battle, so it cannot coexist with the boot/menu chrome above.
-        save_chrome_draw_vec.extend(self.battle_tutorial_chrome_sprite_draws(w, h));
+        battle_chrome.extend(self.battle_tutorial_chrome_sprite_draws(w, h));
         // Arts command-input chrome (direction chips + D-pad, the
         // pennant input bar, the AP plate). Also system-UI-atlas
         // sampled, and mutually exclusive with every state above -
         // it only draws inside a battle. Coexists with the prompt box
         // above: retail shows the drill's instruction window over the
         // chips it is describing.
-        save_chrome_draw_vec.extend(self.arts_input_chrome_sprite_draws(w, h));
+        battle_chrome.extend(self.arts_input_chrome_sprite_draws(w, h));
+        // The widescreen UI layout (`legaia_engine_ui::ui_layout`): each
+        // family's texts and chrome placed together, so a window's frame and
+        // its glyphs move as one element. *Original* leaves every list as
+        // the builders made it.
+        {
+            use legaia_engine_ui::ui_layout::UiGroup;
+            let (battle_text, rest) = hud.split_at_mut(hud_groups.battle.end);
+            let battle_text = &mut battle_text[hud_groups.battle.clone()];
+            let _ = rest;
+            self.apply_ui_layout(
+                UiGroup::Battle,
+                w,
+                h,
+                &mut [&mut battle_chrome, battle_text],
+            );
+            // The post-battle report's framed windows place like dialogue
+            // windows: centred, grown from the nearer edge.
+            self.apply_ui_layout(
+                UiGroup::Dialogue,
+                w,
+                h,
+                &mut [&mut spoils_chrome, &mut hud[spoils_range.clone()]],
+            );
+            self.apply_ui_layout(
+                UiGroup::Dialogue,
+                w,
+                h,
+                &mut [&mut dialog_chrome, &mut hud[hud_groups.dialogue.clone()]],
+            );
+            // The pause menu by window: its open windows off the menu window
+            // table, so a window's pieces and glyphs move together.
+            if !hud_groups.menu.is_empty() || !menu_chrome.is_empty() {
+                let windows = self.pause_menu_windows(w, h);
+                self.apply_ui_layout_windows(
+                    UiGroup::Menu,
+                    w,
+                    h,
+                    &mut [&mut menu_chrome, &mut hud[hud_groups.menu.clone()]],
+                    &windows,
+                );
+            }
+        }
+        save_chrome_draw_vec.extend(spoils_chrome);
+        save_chrome_draw_vec.extend(menu_chrome);
+        save_chrome_draw_vec.extend(run_rules_chrome);
+        // The shop-family overlay's sprites: the gold shop / prize
+        // exchange window frames and atlas markers, and the fallback
+        // panel's gold frame - the same frame `build_hud` drew the texts
+        // of.
+        // The shop family by window, as the pause menu (its windows abut).
+        let mut shop_sprites = screens.sprites;
+        self.apply_ui_layout_windows(
+            legaia_engine_ui::ui_layout::UiGroup::Shop,
+            w,
+            h,
+            &mut [&mut shop_sprites, &mut hud[hud_groups.shop.clone()]],
+            &screens.windows,
+        );
+        save_chrome_draw_vec.extend(shop_sprites);
+        save_chrome_draw_vec.extend(dialog_chrome);
+        save_chrome_draw_vec.extend(venue_chrome);
+        save_chrome_draw_vec.extend(name_entry_chrome);
+        save_chrome_draw_vec.extend(battle_chrome);
         // Opening-cutscene "It was the Seru." caption: the opdeene baked TIM
         // (`World::cutscene.caption`) blitted centered and faded
         // (`cutscene_caption_alpha`) over the gap between the two narration

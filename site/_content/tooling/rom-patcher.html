@@ -871,6 +871,8 @@
 
     <div class="rom-row rom-actions">
       <button id="rom-run" class="rom-button">Patch &amp; download</button>
+      <button id="rom-ppf" type="button" class="rom-button rom-button-ghost" hidden
+              title="Only the bytes this run changed, as a PPF patch: no game data, so it is the file to share. The port's launcher and play page play it over your own disc, and emulators apply it too.">Download the patch (.ppf) to share</button>
     </div>
     <div id="rom-progress" class="rom-progress" hidden>
       <div class="rom-progress-track" role="progressbar" aria-labelledby="rom-progress-label" aria-valuemin="0" aria-valuemax="100">
@@ -882,7 +884,7 @@
     <pre id="rom-summary" class="rom-summary"></pre>
   </div>
 
-  <p class="note"><strong>Two files download:</strong> the patched <code>.bin</code> and a matching <code>.cue</code>. Keep them together and point your emulator at the <code>.cue</code>. A full disc is ~470&nbsp;MB, so patching needs a desktop browser with enough RAM. The patched image contains Sony data - it is for your own local play, <strong>do not redistribute it</strong>; to share a run, share the seed (or a PPF from the <a href="randomizer.html#cli">CLI</a>).</p>
+  <p class="note"><strong>Two files download:</strong> the patched <code>.bin</code> and a matching <code>.cue</code>. Keep them together and point your emulator at the <code>.cue</code>. A full disc is ~470&nbsp;MB, so patching needs a desktop browser with enough RAM. The patched image contains Sony data - it is for your own local play, <strong>do not redistribute it</strong>; to share a run, share the seed, or press <em>Download the patch (.ppf) to share</em> after the run: the patch holds only the changed bytes, and others play it over their own disc (<a href="../guides/installing-mods.html#disc-patches">installing mods</a>).</p>
 </section>
 
 <section class="doc-section" id="trouble">
@@ -1250,6 +1252,7 @@
 
 <script src="../js/rom-cache.js"></script>
 <script src="../js/disc-info.js"></script>
+<script src="../js/play-disc-patch.js"></script>
 <script type="module" src="../js/rom-patcher-page-controls.js"></script>
 <script type="module" src="../js/rom-patcher-presets.js"></script>
 <script type="module" src="../js/rom-patcher-table-editors.js"></script>

@@ -19,7 +19,8 @@ use crate::session::{BootConfig, BootSession};
 mod xa_disc;
 
 pub use xa_disc::{
-    XaDiscSource, read_arts_shout_bank, read_battle_xa_clip_bank, read_xa_channel_span,
+    XaDiscSource, read_arts_shout_bank, read_arts_shout_bank_with, read_battle_xa_clip_bank,
+    read_battle_xa_clip_bank_with, read_xa_channel_span,
 };
 
 /// The session over the native cpal output.
@@ -34,6 +35,23 @@ pub type NativeAudioDirector = AudioDirector<AudioOut>;
 enum SceneSource<'a> {
     Extracted(&'a Path),
     Disc(&'a Path),
+    /// A disc image whose boot files a pack's `party.toml` rewrites in
+    /// memory first.
+    PartyDisc(
+        &'a Path,
+        &'a legaia_expansion_format::party::PartySection,
+        Option<&'a Path>,
+    ),
+}
+
+impl SceneSource<'_> {
+    /// The disc image on the file system, when the source is one.
+    fn disc_path(&self) -> Option<&Path> {
+        match self {
+            SceneSource::Disc(p) | SceneSource::PartyDisc(p, _, _) => Some(p),
+            SceneSource::Extracted(_) => None,
+        }
+    }
 }
 
 /// The native constructors: a session over the cpal output.
@@ -69,6 +87,31 @@ impl BootSession<AudioOut> {
             Ok(AudioOut::detached(legaia_engine_audio::SPU_INTERNAL_RATE))
         })
     }
+
+    /// [`Self::open_disc`] with a pack's `party.toml` applied to the boot
+    /// files ([`crate::party_override`]); an inactive section is a plain
+    /// [`Self::open_disc`]. `detached` opens the device-less output; `cache`
+    /// is the [`crate::party_override::PartyCache`] root, `None` to run the
+    /// pass every time.
+    pub fn open_disc_with_party(
+        disc_bin: &Path,
+        cfg: &BootConfig,
+        party: &legaia_expansion_format::party::PartySection,
+        detached: bool,
+        cache: Option<&Path>,
+    ) -> Result<Self> {
+        let open = move || {
+            if detached {
+                Ok(AudioOut::detached(legaia_engine_audio::SPU_INTERNAL_RATE))
+            } else {
+                AudioOut::new()
+            }
+        };
+        if !party.is_active() {
+            return Self::open_with_source(SceneSource::Disc(disc_bin), cfg, open);
+        }
+        Self::open_with_source(SceneSource::PartyDisc(disc_bin, party, cache), cfg, open)
+    }
 }
 
 impl<S: AudioSink> BootSession<S> {
@@ -79,35 +122,69 @@ impl<S: AudioSink> BootSession<S> {
         cfg: &BootConfig,
         open_audio: impl FnOnce() -> Result<S>,
     ) -> Result<Self> {
-        let scus = read_scus(&source);
+        let mut scus = read_scus(&source);
+        let mut xa_overlay: Option<crate::party_override::XaOverlay> = None;
         let host = match source {
             SceneSource::Extracted(root) => SceneHost::open_extracted(root)
                 .with_context(|| format!("open extracted dir {}", root.display()))?,
             SceneSource::Disc(path) => SceneHost::open_disc(path)
                 .with_context(|| format!("open disc image {}", path.display()))?,
+            SceneSource::PartyDisc(path, party, cache) => {
+                let image = std::fs::read(path)
+                    .with_context(|| format!("read disc image {}", path.display()))?;
+                let t = std::time::Instant::now();
+                let (boot, cached) = match cache {
+                    Some(root) => crate::party_override::PartyCache {
+                        root: root.to_path_buf(),
+                    }
+                    .get_or_apply(image, party)?,
+                    None => (
+                        crate::party_override::apply_party_image(image, party)?,
+                        false,
+                    ),
+                };
+                log::info!(
+                    "party.toml: {} in {} ms ({} XA file(s) rewritten)",
+                    if cached { "cached pass" } else { "pass" },
+                    t.elapsed().as_millis(),
+                    boot.xa.files.len()
+                );
+                for n in &boot.notes {
+                    log::info!("party.toml: {n}");
+                }
+                scus = Some(boot.scus);
+                xa_overlay = Some(boot.xa);
+                SceneHost::from_prot_bytes(boot.prot, boot.cdname.as_deref())?
+            }
         };
         #[allow(unused_mut)]
         let mut session = Self::from_host(host, scus.as_deref(), cfg, open_audio)?;
+        // A party boot stages its shouts against its own (rewritten) executable.
+        let scus_for_xa = xa_overlay.as_ref().and(scus);
         apply_env_world_toggles(&mut session.host.world.toggles);
         // Demux + decode the arts-voice shout banks (XA2/XA4/XA6) and the
         // SCUS cue tables. Disc-image boots only (channel demux needs the
         // raw CD-XA subheaders). Best-effort - an absent bank leaves arts
         // silent.
-        if let (SceneSource::Disc(path), Some(director)) = (&source, session.bgm.as_mut()) {
-            match read_arts_shout_bank(path) {
+        if let (Some(path), Some(director)) = (source.disc_path(), session.bgm.as_mut()) {
+            let shouts = match scus_for_xa.as_deref() {
+                Some(exe) => xa_disc::read_arts_shout_bank_with(path, exe, xa_overlay.as_ref()),
+                None => read_arts_shout_bank(path),
+            };
+            match shouts {
                 Some(bank) => director.set_shout_bank(bank),
                 None => log::warn!("arts-voice shout bank not staged"),
             }
             // The battle's one-shot clips (`XA27` stings, `XA30` grunts) -
             // the melee kernel's two sound sites.
-            match read_battle_xa_clip_bank(path) {
+            match xa_disc::read_battle_xa_clip_bank_with(path, xa_overlay.as_ref()) {
                 Some(bank) => director.set_xa_clip_bank(bank),
                 None => log::warn!("battle CD-XA clip bank not staged"),
             }
             // The cast voices (fifteen files) are not decoded here: the
             // director stages one channel span from the disc the first time
             // a cast names it.
-            let n = director.set_xa_lazy_source(path);
+            let n = director.set_xa_lazy_source_with(path, xa_overlay.as_ref());
             if n == 0 {
                 log::warn!("no XA<n>.XA files resolved; cast voices stay silent");
             }
@@ -277,6 +354,11 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             &mut toggles.battle_census_retail_culls,
         ),
         (
+            "LEGAIA_BATTLE_FLOOR_WALK",
+            &mut toggles.battle_floor_walk_whole,
+        ),
+        ("LEGAIA_BATTLE_LEAF_PARTY", &mut toggles.battle_leaf_party),
+        (
             "LEGAIA_BATTLE_DERIVED_FRAME_COST",
             &mut toggles.battle_derived_frame_cost,
         ),
@@ -383,10 +465,12 @@ fn read_scus(source: &SceneSource<'_>) -> Option<Vec<u8>> {
             .ok()?
             .read("SCUS_942.54")
             .ok(),
-        SceneSource::Disc(path) => legaia_engine_scene::vfs::DiscVfs::open(path)
-            .ok()?
-            .read("SCUS_942.54")
-            .ok(),
+        SceneSource::Disc(path) | SceneSource::PartyDisc(path, _, _) => {
+            legaia_engine_scene::vfs::DiscVfs::open(path)
+                .ok()?
+                .read("SCUS_942.54")
+                .ok()
+        }
     }
 }
 

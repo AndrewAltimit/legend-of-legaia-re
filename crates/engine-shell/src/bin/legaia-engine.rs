@@ -533,6 +533,8 @@ fn main() -> Result<()> {
             no_widescreen,
             render_scale,
             pillarbox_cutscenes,
+            ui_layout,
+            ui_layout_file,
             retail,
             learn_spell,
             set_flag,
@@ -561,7 +563,18 @@ fn main() -> Result<()> {
             cheat_noclip,
             cheat_travel,
         } => cmd_play_window(
-            &scene,
+            &{
+                // The session's layout file, installed before the window
+                // opens (`ui_layout::install_layout_file`).
+                if let Some(path) = ui_layout_file.as_deref() {
+                    let text = std::fs::read_to_string(path)
+                        .map_err(|e| anyhow::anyhow!("read {}: {e}", path.display()))?;
+                    let file = legaia_engine_ui::ui_layout::LayoutFile::from_toml(&text)
+                        .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
+                    legaia_engine_ui::ui_layout::install_layout_file(Some(file));
+                }
+                scene
+            },
             &extracted_root,
             disc.as_deref(),
             !no_audio,
@@ -611,7 +624,8 @@ fn main() -> Result<()> {
                             },
                             render_scale,
                         )
-                        .with_pillarbox(pillarbox_cutscenes),
+                        .with_pillarbox(pillarbox_cutscenes)
+                        .with_ui_layout(ui_layout),
                     ..window::LaunchFidelity::retail()
                 }
             } else {
@@ -672,7 +686,8 @@ fn main() -> Result<()> {
                             },
                             render_scale,
                         )
-                        .with_pillarbox(pillarbox_cutscenes),
+                        .with_pillarbox(pillarbox_cutscenes)
+                        .with_ui_layout(ui_layout),
                 }
             },
             window::DebugSeeds::from_args(&learn_spell, &set_flag, resume_save)?

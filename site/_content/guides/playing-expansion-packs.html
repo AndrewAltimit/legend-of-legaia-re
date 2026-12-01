@@ -7,7 +7,7 @@
 <section class="doc-section" id="desktop" data-doc="-">
   <h2>On the desktop</h2>
   <ol class="steps steps-vertical">
-    <li><b>Pick the pack</b><span>The launcher's <em>Expansion pack...</em> button steps through the packs it finds - the sample pack, which the release archive carries in its <code>packs/</code> folder, and any you drop in the <code>packs/</code> folder of your saves folder - and past the last one opens a file dialog for an <code>.lxpack</code> file or the <code>pack.toml</code> inside a pack folder. Dropping either on the window works too.</span></li>
+    <li><b>Pick the pack</b><span>The launcher's <em>Expansion pack...</em> button steps through the packs it finds - the sample pack, which the release archive carries in its <code>packs/</code> folder, and any you drop in the <code>packs/</code> folder of your saves folder - and past the last one opens a file dialog for an <code>.lxpack</code> file or the <code>pack.toml</code> inside a pack folder. Dropping either on the window works too, and an <code>.lxpack</code> from elsewhere (a download) is copied into the <code>packs/</code> folder, so it keeps working once the download is gone.</span></li>
     <li><b>It is checked</b><span>The launcher runs the same validator the game does. A pack with errors is refused and the help box lists the first few; a good one shows on the button by its short name (<em>Pack: Sample</em>), with its full name, version and authors in the help box.</span></li>
     <li><b>Play</b><span>New Game and Continue now play with the pack. The choice is remembered (<code>expansion = "..."</code> in <code>launcher.toml</code>); <em>Delete</em> or a right-click on the button goes back to no pack.</span></li>
   </ol>
@@ -24,14 +24,14 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
 <section class="doc-section" id="browser" data-doc="-">
   <h2>In the browser</h2>
   <p>On the <a href="../play.html">play page</a>, load your disc first: a pack activates against it. Every visit starts with no pack - New Game and the Scene picker are the game as it shipped.</p>
-  <p>Packs are experimental and incomplete, so one is turned on only from the <strong>Expansion pack</strong> panel, opened by its button in the row above the picture. The panel lists the sample pack the site serves first and takes any other <code>.lxpack</code>, and a row's <em>Enable</em> loads it.</p>
+  <p>Packs are experimental and incomplete, so one is turned on only from the <strong>Mods</strong> panel, opened by its button in the row above the picture. The panel lists the sample pack the site serves first and takes any other <code>.lxpack</code> - picked, or dropped anywhere on the page - and a row's <em>Enable</em> loads it. The same panel plays a <code>.ppf</code> disc patch under the pack (<a href="installing-mods.html">installing mods</a>).</p>
   <p>While a pack is on:</p>
   <ul class="bullets">
     <li>the Scenes list opens with a section under the pack's name, marked experimental, listing its maps and custom game modes, and a click walks you straight onto one;</li>
     <li>New Game plays with the pack: <em>Back to title</em> (in the panel, or in the row under the picture) leaves the running game for the title card, asking first;</li>
     <li><em>Disable</em> goes back to the game as it shipped.</li>
   </ul>
-  <p>Installed packs stay in the page's pack library, each with its cover, version and authors; a pack that needs a pack you have not installed, or conflicts with one you have, says so under its row (one pack plays at a time).</p>
+  <p>Installed packs stay in the page's pack library, each with its cover, version and authors; a pack that needs a pack you have not installed, or conflicts with one you have, says so under its row. Several packs can be on at once: each <em>Enable</em> adds one, an enabled row's <em>Up</em> / <em>Down</em> set the order, and a set whose packs define the same thing is refused with each clash named (<a href="installing-mods.html#several">several mods at once</a>).</p>
   <p>The <a href="../tooling/expansion-workbench.html">expansion workbench</a>'s <em>Play pack</em> button installs the pack it is editing in that library and opens the play page on it; <code>End</code> on the play page reloads the library's copy in place.</p>
   <p class="callout callout-tip">The browser takes the bundled <code>.lxpack</code> form only. A pack kept as a folder becomes one with <code>asset expansion bundle</code>, or on the workbench (load the folder, <em>Save .lxpack</em>).</p>
 </section>

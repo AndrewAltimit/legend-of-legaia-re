@@ -56,6 +56,7 @@ pub fn fallback_panel_draws(
     if let Some(shop) = menu.shop_session.as_ref() {
         let (origin, scale) = ui::pause_menu::stage_transform(surface_w, surface_h);
         let ctx = ss::ShopScreenCtx {
+            hand_bob: (0, 0),
             font,
             rects: ui::pause_menu::MenuRects::new(inputs.table),
             chrome: inputs.chrome,
@@ -69,6 +70,7 @@ pub fn fallback_panel_draws(
         // `FUN_801D5510` animated, `li a1,0x1` at `0x801D56D0`).
         crate::pause_screens::bob_painter_hands(
             &mut [&mut win.marks, &mut win.toast_marks],
+            &[],
             inputs.world,
         );
         out.windows.texts.extend(win.texts);

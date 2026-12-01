@@ -57,7 +57,7 @@ A step list can also be written inline, one step per line: `steps = [ { do = "wa
 
 ## Steps
 
-Each step is a table whose `do` key names it. Frames are display frames, 60 a second. A step that can take time (`move`, `camera`, `camera_reset`, `fade`) takes `wait = false` to start and let the next step run at once.
+Each step is a table whose `do` key names it; the [modding SDK](../guides/modding-sdk.md)'s event scripts write the same steps one per line. Frames are display frames, 60 a second. A step that can take time (`move`, `camera`, `camera_reset`, `fade`) takes `wait = false` to start and let the next step run at once.
 
 | `do` | Fields | What it does |
 |---|---|---|
@@ -83,7 +83,8 @@ Each step is a table whose `do` key names it. Frames are display frames, 60 a se
 | `start_track` / `join` | `track` | Starts a named track; waits for one to finish. |
 | `lock` / `unlock` | - | Holds or frees the player midway. |
 | `battle` / `boss` | `formation` / `boss` | Ends the cutscene on a `battle.toml` fight. |
-| `give_item` / `take_item` | `item`, `count` | A retail item. |
+| `warp` | `to`, `then` | Ends the cutscene and leaves the way a map exit does: `{ kind = "map", map, spawn }` or `{ kind = "retail", scene, tile, facing }` ([exits](expansion-pack-maps.md)); `then` plays a cutscene once the player has arrived. |
+| `give_item` / `take_item` | `item`, `count` | A retail id or a pack item key ([item references](expansion-pack-items.md#item-references)). |
 | `gold` | `amount` | Gives (or takes) gold. |
 | `give_card` | `card` | A `cards.toml` card. |
 | `start_quest` | `quest` | Starts a quest (its start line and fight follow as usual). |
@@ -155,19 +156,20 @@ Errors stop the pack loading; warnings do not.
 | A line, formation, boss, quest or card that does not exist | error |
 | `on_choice` on a line with no menu, or more labels than options | error |
 | A jump to a label the track does not define, or a label defined twice | error |
-| A step no flow reaches (past a `goto`, `end` or fight with no label) | error |
+| A step no flow reaches (past a `goto`, `end`, `warp` or fight with no label) | error |
 | A loop that never waits a frame | error |
 | `start_track` / `join` of a track that does not exist | error |
 | A `face` with both or neither of `facing` / `toward`; a facing past `7` | error |
 | A zoom outside `0.25..=4`, a pitch outside `-60..=60`, more than ten minutes in one step, a shake over 64 | error |
 | A track no `start_track` starts | warning |
 | A hook naming a cutscene that does not exist, or an arrival cutscene bound to another map | error |
-| A boss `intro` or `outro` that starts a fight of its own | error |
+| A boss `intro` or `outro` that starts a fight or a warp of its own | error |
+| A `warp` to a map or spawn the pack lacks, or to a retail target an exit could not take; a `then` that does not exist or plays on another map | error |
 | A `banner` line past 40 characters | warning |
 
 ## Gaps
 
 - The field draws the party leader only, so the other party members cannot be moved.
 - The path round a wall is the collision grid's: a prop with no wall bits under it (a pack prop the map gives no wall) is walked through.
-- A cutscene plays on one scene: a scene change ends it, so there is no step that changes map midway.
+- A cutscene plays on one scene: a scene change ends it, so a `warp` is always its last step; its `then` (or the next map's arrival cutscenes) carries the scene on.
 - `clip` on the player names a clip base of the party bank (idle, walk, run, ...), not a free animation.

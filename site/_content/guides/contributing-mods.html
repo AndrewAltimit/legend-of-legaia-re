@@ -1,0 +1,85 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; contributing a mod</div>
+  <h1>Contributing a mod</h1>
+  <p class="lede">You made something - a pack, a randomizer preset, a translation, a retexture - and want others to play it. This page is what to share for each kind of mod, the one thing a shared mod must never contain, and how a pack names the game content it uses without carrying any of it. Players install what you share with <a href="installing-mods.html">installing mods</a>.</p>
+</header>
+
+<section class="doc-section" id="rule" data-doc="the-one-rule-no-game-data">
+  <h2>The one rule: no game data</h2>
+  <p>Nothing you share may contain bytes from the disc. The game belongs to Sony; every player supplies their own copy, and a mod is only ever the <em>difference</em> from it or <em>new</em> content beside it. Never share:</p>
+  <ul class="bullets">
+    <li>a disc image, patched or not (<code>.bin</code>, <code>.cue</code>, <code>.iso</code>, <code>.chd</code>, ...);</li>
+    <li>files extracted from the disc (<code>extracted/</code>, <code>PROT.DAT</code>, <code>SCUS_942.54</code>, <code>.tim</code>, <code>.tmd</code>, <code>.vab</code>, <code>.seq</code>, <code>.str</code>, <code>.xa</code>, ...);</li>
+    <li>a texture, model, sound or movie exported from the disc, as a PNG, glTF, WAV or anything else - even resized, recoloured or re-encoded;</li>
+    <li>the game's text pasted into your own files, beyond what a translation pack keys on by position.</li>
+  </ul>
+  <p class="callout callout-warn">What you share instead names disc content by <strong>coordinate</strong> - where it sits on the disc - and the player's own disc supplies the bytes. Every format below is built that way and the tools refuse the obvious mistakes, but the checks guard against accidents, not every case: what is in your files is your responsibility.</p>
+</section>
+
+<section class="doc-section" id="what-to-share" data-doc="what-to-share-for-each-kind">
+  <h2>What to share for each kind</h2>
+  <table>
+    <thead><tr><th>Kind</th><th>Share</th><th>Made with</th></tr></thead>
+    <tbody>
+      <tr><td>Expansion pack</td><td>The <code>.lxpack</code> bundle</td><td>The expansion workbench, the modding SDK (<code>legaia-mod</code>), or <code>asset expansion bundle</code></td></tr>
+      <tr><td>Randomizer run</td><td>The seed and options, or the <code>.ppf</code></td><td>The ROM patcher, or <code>legaia-patcher randomize --patch</code></td></tr>
+      <tr><td>Translation</td><td>The stripped language pack (<code>.yaml</code>), or the <code>.ppf</code></td><td>The ROM patcher, or <code>legaia-patcher translate strip</code> / <code>import --patch</code></td></tr>
+      <tr><td>Retexture</td><td>The texture pack (<code>.pack.json</code>), or the <code>.ppf</code></td><td>The ROM patcher's <em>Texture replacement</em> section, or <code>legaia-patcher tim-replace --patch</code></td></tr>
+    </tbody>
+  </table>
+  <p>A <code>.ppf</code> disc patch holds only the bytes that changed, so it is safe to share and plays in the port (launcher and play page) and in emulators. The ROM patcher offers it after a run (<em>Download the patch (.ppf) to share</em>); every <code>legaia-patcher</code> subcommand that edits the disc takes <code>--patch &lt;file&gt;</code>. Prefer the source form (seed, <code>.yaml</code>, <code>.pack.json</code>) where you can: it can be reviewed, re-applied after an update, and combined with other options in one run.</p>
+</section>
+
+<section class="doc-section" id="packs" data-doc="expansion-packs">
+  <h2>Expansion packs</h2>
+  <p>A pack is a folder of TOML files plus your own assets, bundled into one <code>.lxpack</code> to share.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Make it</b><span>in the <a href="../tooling/expansion-workbench.html">expansion workbench</a> (<a href="making-expansion-packs.html">making a pack</a>), or from text files with <a href="modding-sdk.html">the modding SDK</a>: <code>legaia-mod</code> compiles a source folder, event scripts included, to an <code>.lxpack</code> and opens one back into source. The format is <a href="../formats/expansion-pack.html">expansion packs</a>.</span></li>
+    <li><b>Fill in the manifest</b><span><code>pack.toml</code>: a lowercase <code>id</code> that stays the same forever (saves key on it), a <code>version</code> you raise on every release, your <code>authors</code>, a <code>description</code> and a <code>license</code>. A pack that builds on another names it in <code>requires</code> (<code>"other_pack@^1"</code>); one that cannot run beside another names it in <code>conflicts</code>. Players can turn several packs on at once: a pack that builds on yours must <code>requires</code> it to replace any of your content, or the set is refused as a clash (<a href="installing-mods.html#several">several mods at once</a>). Prefix your content ids with something of your own (<code>harbor_...</code>) so they do not collide with another pack's.</span></li>
+    <li><b>Check it</b><span><code>asset expansion validate &lt;dir&gt;</code> runs the validator the engine runs; the workbench re-runs it after every edit with your disc resolving each coordinate. A pack with an error does not load.</span></li>
+    <li><b>Bundle it</b><span><code>asset expansion bundle &lt;dir&gt; --out &lt;id&gt;.lxpack</code>, or the workbench's <em>Save .lxpack</em>. Bundling refuses a pack that fails validation.</span></li>
+    <li><b>Test it</b><span>Drop the <code>.lxpack</code> on the launcher or the play page, or run <code>legaia-engine play-window --expansion &lt;dir&gt; --map &lt;id&gt; --expansion-watch</code> to walk onto a map and reload on every save.</span></li>
+    <li><b>Share it</b><span>Post the <code>.lxpack</code> anywhere. For a one-click link, host the file where other pages may read it (a static site, or a raw-file URL on a code host) and share <code>play.html?pack=&lt;url&gt;</code> on this site: the play page offers the pack when the link opens.</span></li>
+  </ol>
+
+  <h3 id="coordinates">How a pack names disc content</h3>
+<pre><code>boss_model = { kind = "monster", id = 77 }            # monster record 77
+arena      = { kind = "scene", name = "town01" }      # a scene by its CDNAME name
+mesh       = { kind = "tmd", prot = 874, index = 3 }  # TMD object 3 in PROT entry 874
+music      = { kind = "bgm", id = 12 }                # a sound-test track</code></pre>
+  <p>The engine resolves each coordinate against the player's disc when the pack loads, and the workbench resolves them against yours while you edit, so a typo shows up as an error rather than a missing model in game. PROT numbers are <em>extraction</em> indices (the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>). Every kind and its range: <a href="../formats/expansion-pack.html#disc-references">disc references</a>.</p>
+
+  <h3 id="assets">What may go in a pack's assets</h3>
+  <p>Only your own work, in open formats: <code>png</code>, <code>gltf</code> / <code>glb</code>, <code>ogg</code>, <code>wav</code> and text. Each file must really be what its extension says, may not start like a disc format, and stays under the size budgets. A file named like a disc file or a retail format is refused anywhere in the pack, and so is anything executable: a pack is data only, and nothing in it ever runs (<a href="../formats/expansion-pack.html#the-no-disc-bytes-rule">the no-disc-bytes rule</a>, <a href="../formats/expansion-pack.html#sharing-and-trust">sharing and trust</a>).</p>
+
+  <h3 id="versions">Releasing a new version</h3>
+  <p>Keep the <code>id</code>, raise the <code>version</code>, and say what changed; the workbench's <em>Share</em> compares against your previous <code>.lxpack</code> for a changelog and a version bump. A player who installs the new bundle replaces the old one, and a save made with the old version keeps whatever still exists in the new one (<a href="../formats/expansion-pack.html#save-compatibility">save compatibility</a>).</p>
+</section>
+
+<section class="doc-section" id="patches" data-doc="disc-patches">
+  <h2>Disc patches</h2>
+  <ul class="bullets">
+    <li><strong>Randomizer runs.</strong> The seed plus the option list reproduces the patch byte for byte for anyone with the same disc. Share that, or the <code>.ppf</code> (<a href="../tooling/randomizer.html">the randomizer reference</a>).</li>
+    <li><strong>Translations.</strong> Share the language pack after <code>translate strip</code> (the ROM patcher's <em>Make a shareable pack</em> button): only your lines, keyed by disc position, none of the English (<a href="translating.html">translating the game</a>).</li>
+    <li><strong>Retextures.</strong> Share the texture pack the ROM patcher exports: your images plus a fingerprint of each texture they replace, never the original pixels. Do not share the PNGs you exported from the disc to paint over.</li>
+    <li><strong>Hand edits</strong> (<code>monster-block</code>, <code>tim-replace</code>, ...) are shared as the <code>.ppf</code> their <code>--patch</code> option writes.</li>
+  </ul>
+  <p>Every patch targets the USA disc (<code>SCUS-94254</code>), and the tools refuse other builds by default. Say so wherever you post a patch.</p>
+</section>
+
+<section class="doc-section" id="project" data-doc="contributing-to-the-project-itself">
+  <h2>Contributing to the project itself</h2>
+  <p>A mod you would like shipped with the project - a pack beside the sample pack, a translation among the shipped languages, a randomizer option - is welcome as a pull request. The same rule applies there with no exceptions: no Sony bytes in the repository, and disc-dependent tests skip without a disc. The repository's README covers building and the checks a change must pass.</p>
+</section>
+
+<section class="doc-section" id="next" data-doc="related">
+  <h2>Related</h2>
+  <div class="see-also">
+    <span class="see-also-label">Guides</span>
+    <a href="installing-mods.html">Installing and using mods</a>
+    <a href="making-expansion-packs.html">Making a pack</a>
+    <a href="modding-sdk.html">The modding SDK</a>
+    <a href="../formats/expansion-pack.html">The pack format</a>
+    <a href="modding-and-translation.html">Modding and translation</a>
+  </div>
+</section>

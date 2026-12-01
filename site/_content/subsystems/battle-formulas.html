@@ -223,6 +223,7 @@ Spirit stance &times;3/2 (defender), Art slot 0x11 &times;3/2 (attacker), Curse 
 block passives &times;3/2 or forced ties, guard-disable status: s0 = s1
 blocked = s0 &lt; s1</code></pre>
   <p>A defender with no block clip draws nothing. A blocked hit forces the juggle counter back to 1.</p>
+  <p>The roll runs the other way too: a monster with a block clip blocks a party member's swings and art beats, and once it holds its block pose the later beats are blocked while the reaction window stays up, so one blocked first beat can empty a whole string (Che Delilas does, in the Nivora duel).</p>
   <aside class="callout callout-provenance">
     <p class="callout-title">Measured against retail</p>
     <p>A breakpoint probe on the roll reads both sides, the seed and the verdict on every hit. Fed the same seeds, the port's verdicts match retail's on every hit of three recorded fights: Nova's five swings on Gala, Gaza's four Astral Slash beats on Vahn, and Vahn's two rolls on the Ropeway monster.</p>

@@ -155,3 +155,64 @@ fn slide_symmetric_dead_end_adds_no_slide() {
     assert!(w.field_tile_is_wall(px, cz), "candidate centre is a wall");
     assert_eq!(w.resolve_field_slide(0x4000, px, pz), 0x4000); // no slide bit
 }
+
+// ---- the free-angle generalisation (`resolve_field_slide_vector`) --------
+
+/// The `slide_z_minus_blocked_slides_toward_open_x_minus` wall: the row
+/// ahead walled from the player's X onward, the X- side open.
+fn walled_ahead_x_plus_side() -> (World, i16, i16) {
+    let (px, pz) = (1985i16, 1984i16);
+    let mut w = open_field();
+    for x in (px..=px + 160).step_by(16) {
+        set_wall(&mut w, x, pz - 62);
+    }
+    (w, px, pz)
+}
+
+#[test]
+fn slide_vector_turns_a_near_cardinal_onto_the_resolved_diagonal() {
+    let (w, px, pz) = walled_ahead_x_plus_side();
+    // Due Z-, and leaning a few degrees either way: each is a Z- press, and
+    // each turns onto Z- | X- whichever way it leaned.
+    for lean in [0.0f32, 0.2, -0.2, 0.4] {
+        let (v, bits, _) = w.resolve_field_slide_vector((lean, -1.0), px, pz);
+        assert_eq!(bits, 0xC000, "lean {lean}");
+        assert_eq!(v, (-1.0, -1.0), "lean {lean}");
+    }
+}
+
+#[test]
+fn slide_vector_passes_a_diagonal_press_through() {
+    // Past 22.5 degrees the eight-way decode reads a diagonal, which retail
+    // never resolves: the vector walks as it is.
+    let (w, px, pz) = walled_ahead_x_plus_side();
+    let (v, bits, _) = w.resolve_field_slide_vector((0.5, -1.0), px, pz);
+    assert_eq!((v, bits), ((0.5, -1.0), 0x6000));
+}
+
+#[test]
+fn slide_vector_leaves_a_clear_cardinal_alone() {
+    let w = open_field();
+    let (v, bits, heading) = w.resolve_field_slide_vector((0.1, -1.0), 1985, 1984);
+    assert_eq!((v, bits), ((0.1, -1.0), 0x6000));
+    assert_eq!(
+        heading,
+        ((0.1f32.atan2(-1.0) / std::f32::consts::TAU * 4096.0).round() as i32 & 0xFFF) as i16
+    );
+}
+
+#[test]
+fn slide_vector_agrees_with_the_mask_resolver_on_the_cardinals() {
+    // A unit cardinal resolves to exactly the mask the retail resolver
+    // returns for that cardinal.
+    let (w, px, pz) = walled_ahead_x_plus_side();
+    for (v, mask) in [
+        ((0.0f32, -1.0f32), 0x4000u16),
+        ((0.0, 1.0), 0x1000),
+        ((1.0, 0.0), 0x2000),
+        ((-1.0, 0.0), 0x8000),
+    ] {
+        let (_, bits, _) = w.resolve_field_slide_vector(v, px, pz);
+        assert_eq!(bits, w.resolve_field_slide(mask, px, pz) & 0xF000, "{v:?}");
+    }
+}

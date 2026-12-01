@@ -68,7 +68,7 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
   <h3 id="modes">Two modes, and how a frame is stepped</h3>
   <p>Each scene runs in two modes:</p>
   <ul class="bullets">
-    <li><code>retail</code> ticks the page&rsquo;s own Retail-faithful and PSX rasterisation boxes (a 320x240 canvas);</li>
+    <li><code>retail</code> ticks the page&rsquo;s own Original game only and PlayStation pixel look boxes (a 320x240 canvas);</li>
     <li><code>enhanced</code> is a fresh browser profile&rsquo;s defaults.</li>
   </ul>
   <p>The scene is entered and the page&rsquo;s animation loop stopped in one task, so no frame runs on the wall clock. Each frame is then the page&rsquo;s own single step: <code>PlayView.step()</code>, then <code>_frame()</code>, which runs one sim tick and resyncs the sim clock.</p>

@@ -82,6 +82,7 @@ mod text_balloon_box;
 pub mod text_lines;
 mod tile_board_prompt;
 mod title_save;
+pub mod ui_layout;
 mod world_map_labels;
 
 pub use battle_hud::*;
@@ -116,6 +117,60 @@ pub struct TextDraw {
 /// blending. Sharing the shape keeps call-sites readable while a single host
 /// pipeline services both.
 pub type SpriteDraw = TextDraw;
+
+/// Split a one-to-one 16 x 16 draw of the cursor primitive `FUN_8002B994`
+/// into the texels retail's quad shows: `(texels 0..15 from x + 1, texel
+/// column 0 at x)`.
+///
+/// The primitive's `POLY_FT4` spans 16 pixels (`x` to `x + 0x10`) but only 15
+/// texels (`u0` to `u0 + 0xF`, `addiu v1,t0,0xf` at `0x8002BBF4`), while its
+/// `v` span is the full 16. The rasteriser steps `u` by 15/16 a pixel from
+/// `u0`, so pixel `0` samples texel `0` and pixel `i` (1..=15) texel `i - 1`:
+/// the sprite stands one pixel right of a one-to-one draw, its texel column
+/// `0` shows twice and its last column never shows (measured: the Items
+/// screen's hand on `menu_items_conc_retail` stands one pixel right of the
+/// one-to-one draw on every row). The hand's column `0` carries outline
+/// texels, so the second draw is not empty.
+///
+/// A draw whose source is not 16 texels wide, or whose destination is not a
+/// whole multiple of it, comes back unchanged with no second draw.
+pub fn cursor_prim_texel_span(d: SpriteDraw) -> (SpriteDraw, Option<SpriteDraw>) {
+    if d.src.2 != 16 || d.dst.2 == 0 || !d.dst.2.is_multiple_of(16) {
+        return (d, None);
+    }
+    let px = d.dst.2 / 16;
+    let body = SpriteDraw {
+        src: (d.src.0, d.src.1, 15, d.src.3),
+        dst: (d.dst.0 + px as i32, d.dst.1, d.dst.2 - px, d.dst.3),
+        ..d
+    };
+    let edge = SpriteDraw {
+        src: (d.src.0, d.src.1, 1, d.src.3),
+        dst: (d.dst.0, d.dst.1, px, d.dst.3),
+        ..d
+    };
+    (body, Some(edge))
+}
+
+/// [`cursor_prim_texel_span`] over the draws `marked` names in `sprites`,
+/// each edge column drawn straight after its body; answers the old-to-new
+/// index map so the caller can keep its marks.
+pub fn cursor_prim_texel_spans(sprites: &mut Vec<SpriteDraw>, marked: &[usize]) -> Vec<usize> {
+    let mut out = Vec::with_capacity(sprites.len() + marked.len());
+    let mut map = Vec::with_capacity(sprites.len());
+    for (i, d) in sprites.drain(..).enumerate() {
+        map.push(out.len());
+        if marked.contains(&i) {
+            let (body, edge) = cursor_prim_texel_span(d);
+            out.push(body);
+            out.extend(edge);
+        } else {
+            out.push(d);
+        }
+    }
+    *sprites = out;
+    map
+}
 
 /// One sprite request emitted by the World->sprite-batch glue. Holds the
 /// renderer-agnostic shape of "draw glyph from this atlas page at this

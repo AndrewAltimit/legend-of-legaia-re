@@ -58,7 +58,12 @@ impl PlayWindowApp {
         let Some(entry) = self.session.host.world.party.name_entry.as_ref() else {
             return Vec::new();
         };
-        let view = self.name_entry_view(entry);
+        let mut view = self.name_entry_view(entry);
+        // The hand's mode-1 bob, off the shared cursor timer.
+        view.hand_bob = legaia_engine_screens::field_screens::name_entry_hand_bob(
+            &self.session.host.world,
+            &view,
+        );
         let (stage_origin, stage_scale) = self.save_select_stage(surface_w, surface_h);
         legaia_engine_ui::name_entry_chrome_sprite_draws_for(
             &assets.rects,

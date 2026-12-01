@@ -492,6 +492,7 @@ fn sections(pack: &ExpansionPack) -> Vec<(String, &dyn SectionRules)> {
         ("audio.toml".into(), &pack.audio),
         ("arts.toml".into(), &pack.arts),
         ("spells.toml".into(), &pack.spells),
+        ("party.toml".into(), &pack.party),
     ];
     for (name, map) in &pack.maps {
         out.push((format!("maps/{name}.toml"), map));

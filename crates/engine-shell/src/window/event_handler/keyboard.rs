@@ -106,6 +106,23 @@ impl PlayWindowApp {
         } else {
             WindowSetup::DEFAULT_SCALE
         });
+        // A capture of a window of any shape (a widescreen layout on a
+        // 1080-line surface): `LEGAIA_SCREENSHOT_WINDOW=WxH`, scripted runs
+        // only, logical pixels.
+        if !persisted
+            && let Some((w, h)) = std::env::var("LEGAIA_SCREENSHOT_WINDOW")
+                .ok()
+                .and_then(|v| {
+                    let (w, h) = v.trim().split_once('x')?;
+                    Some((w.parse::<f64>().ok()?, h.parse::<f64>().ok()?))
+                })
+        {
+            return WindowSetup {
+                logical_size: (w, h),
+                fullscreen,
+                position: None,
+            };
+        }
         WindowSetup::scaled(scale, fullscreen)
     }
 

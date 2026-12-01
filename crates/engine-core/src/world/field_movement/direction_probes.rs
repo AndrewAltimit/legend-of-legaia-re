@@ -218,6 +218,85 @@ impl World {
         out
     }
 
+    /// The free-angle sibling of [`Self::resolve_field_slide`]: resolve the
+    /// world-space walk vector `(wx, wz)` at `(x, z)` the way retail resolves
+    /// the d-pad mask it would have quantised to. Returns the vector to walk,
+    /// its sign bits and its heading.
+    ///
+    /// Retail resolves only the four cardinals; a pure diagonal passes
+    /// through, its two per-axis steps resolving each axis on its own
+    /// (`FUN_80046494`). The generalisation keeps that split by the same
+    /// boundary the eight-way decode draws:
+    ///
+    /// - a vector within 22.5 degrees of an axis is a **cardinal press**:
+    ///   the axis's bit goes through the retail resolver. Clear, the vector
+    ///   walks as it is. Blocked with a slide side, the vector turns onto the
+    ///   diagonal of the axis and the side the sweep picked - what the
+    ///   resolved mask walks - whichever way the small lean pointed; a
+    ///   symmetric dead end (no side) leaves the vector alone, and the
+    ///   per-axis step stops it as retail's does.
+    /// - any other vector is a **diagonal press**: it passes through, and the
+    ///   per-axis step ([`Self::advance_with_collision_vector`]) slides it
+    ///   along a wall by committing the free axis alone.
+    ///
+    /// The step that walks the result runs the walk's own probes, so the
+    /// resolve only ever picks among moves the collision then allows: it
+    /// cannot carry the player off the mesh.
+    ///
+    /// REF: FUN_80046494
+    pub fn resolve_field_slide_vector(
+        &self,
+        (wx, wz): (f32, f32),
+        x: i16,
+        z: i16,
+    ) -> ((f32, f32), u16, i16) {
+        let bits_of = |wx: f32, wz: f32| -> u16 {
+            let mut b = 0u16;
+            if wz > f32::EPSILON {
+                b |= 0x1000;
+            } else if wz < -f32::EPSILON {
+                b |= 0x4000;
+            }
+            if wx > f32::EPSILON {
+                b |= 0x2000;
+            } else if wx < -f32::EPSILON {
+                b |= 0x8000;
+            }
+            b
+        };
+        let heading_of = |wx: f32, wz: f32| -> i16 {
+            ((wx.atan2(wz) / std::f32::consts::TAU * 4096.0).round() as i32 & 0x0FFF) as i16
+        };
+        let unchanged = ((wx, wz), bits_of(wx, wz), heading_of(wx, wz));
+        // tan(22.5 degrees): the eight-way decode's cardinal / diagonal edge.
+        const CARDINAL_SLOPE: f32 = 0.414_213_57;
+        let (ax, az) = (wx.abs(), wz.abs());
+        let cardinal = if az > 0.0 && ax <= az * CARDINAL_SLOPE {
+            if wz > 0.0 { 0x1000 } else { 0x4000 }
+        } else if ax > 0.0 && az <= ax * CARDINAL_SLOPE {
+            if wx > 0.0 { 0x2000 } else { 0x8000 }
+        } else {
+            return unchanged;
+        };
+        let resolved = self.resolve_field_slide(cardinal, x, z);
+        let side = resolved & !cardinal & 0xF000;
+        if side == 0 {
+            return unchanged;
+        }
+        let unit = |b: u16, pos: u16, neg: u16| -> f32 {
+            if b & pos != 0 {
+                1.0
+            } else if b & neg != 0 {
+                -1.0
+            } else {
+                0.0
+            }
+        };
+        let rx = unit(resolved, 0x2000, 0x8000);
+        let rz = unit(resolved, 0x1000, 0x4000);
+        ((rx, rz), resolved & 0xF000, heading_of(rx, rz))
+    }
+
     /// Retail's actor-collision direction test: from the CURRENT position
     /// `(x, z)`, take the three probe points of `FIELD_ACTOR_PROBES` row
     /// `dir` (same `(x + dx, z - dz)` convention as the wall probes) and
@@ -469,6 +548,32 @@ impl World {
     /// at its own index, where its actor sits in the list. The late-seated
     /// tail is not modelled. The retail differential `interact_probe` pins
     /// the last-hit rule.
+    /// The compass point (`FIELD_FACING_PROBES` index) the action button's
+    /// probe takes for a player facing `heading` (`+0x26`).
+    ///
+    /// Retail truncates: `(+0x26 & 0xFFF) >> 9` (`0x801D081C` /
+    /// `0x801D0828`, then the `0x801F2254` table), which the port's
+    /// half-turn heading convention reads as `((h + 0x800) & 0xFFF) >> 9`.
+    /// The retail walk only ever writes a heading on a `0x200` step, so the
+    /// truncation never bites there. Free-angle movement writes any angle,
+    /// and a heading a few degrees east of an axis truncates onto the
+    /// diagonal beside it: the probe point swings up to 45 degrees off the
+    /// player's facing and misses the person straight ahead (walking up to
+    /// Tetsu from the south under `town01`'s follow camera faces `1945` and
+    /// probes north-east). Under [`crate::world::FieldLocomotion::precise_movement`]
+    /// the heading rounds to the nearest compass point instead; off, the
+    /// retail truncation is unchanged.
+    ///
+    /// REF: FUN_801d01b0 (`0x801D0810..0x801D0848`)
+    pub(crate) fn facing_probe_sector(&self, heading: i16) -> usize {
+        let round = if self.locomotion.precise_movement {
+            0x100
+        } else {
+            0
+        };
+        (((i32::from(heading) + 0x800 + round) & 0xfff) >> 9) as usize
+    }
+
     pub fn field_interact_probe_slot(&self) -> Option<u8> {
         self.field_interact_probe_hit().map(|(slot, _)| slot)
     }
@@ -483,7 +588,7 @@ impl World {
         }
         let ms = &self.actors[slot].move_state;
         let (x, z) = (ms.world_x, ms.world_z);
-        let sector = (((ms.render_26 as i32 + 0x800) & 0xfff) >> 9) as usize;
+        let sector = self.facing_probe_sector(ms.render_26);
         let (dx, dz) = FIELD_FACING_PROBES[sector];
         let px = x.saturating_add(dx) as i32;
         let pz = z.saturating_sub(dz) as i32;

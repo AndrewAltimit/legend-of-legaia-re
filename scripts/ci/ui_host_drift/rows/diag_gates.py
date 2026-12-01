@@ -31,6 +31,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes the priced GPU cost of each drawn battle frame to a CSV; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_ROOT_PICK",
+        "additive": False,
+        "note": "prints which walked-back camera root the retail-compare image child picked; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_CAST_VRAM_AT",
         "additive": False,
         "note": "writes the battle VRAM at one tick beside a cast recording; draws nothing",

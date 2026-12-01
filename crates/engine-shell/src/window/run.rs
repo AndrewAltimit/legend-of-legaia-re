@@ -574,25 +574,48 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
         debug_seeds,
         record_to,
     } = launch;
-    // The session, its launch switches and its scene.
-    let mut session = match disc {
-        Some(disc) if audio_detached => NativeSession::open_disc_detached_audio(
+    // The session, its launch switches and its scene. A pack with a
+    // `party.toml` rewrites the boot files before anything loads
+    // (`legaia_engine_session::party_override`), so it boots through its own
+    // constructor; the pack itself still activates below.
+    let pack_party = debug_seeds
+        .expansion
+        .as_ref()
+        .and_then(|l| l.load().ok())
+        .map(|p| p.party)
+        .filter(legaia_expansion_format::party::PartySection::is_active);
+    let mut session = match (disc, pack_party.as_ref()) {
+        (Some(disc), Some(pack_party)) => NativeSession::open_disc_with_party(
             disc,
             &legaia_engine_session::BootConfig {
                 scene: scene.to_string(),
                 enable_audio,
             },
+            pack_party,
+            audio_detached,
+            crate::launcher::data_dir()
+                .map(|d| legaia_engine_session::party_override::cache_dir_in(&d))
+                .as_deref(),
         )?,
-        None if audio_detached && extracted_root.join("PROT.DAT").exists() => {
-            NativeSession::open_extracted_detached_audio(
-                extracted_root,
+        (disc, _) => match disc {
+            Some(disc) if audio_detached => NativeSession::open_disc_detached_audio(
+                disc,
                 &legaia_engine_session::BootConfig {
                     scene: scene.to_string(),
                     enable_audio,
                 },
-            )?
-        }
-        _ => crate::host_setup::open_boot_session(scene, enable_audio, extracted_root, disc)?,
+            )?,
+            None if audio_detached && extracted_root.join("PROT.DAT").exists() => {
+                NativeSession::open_extracted_detached_audio(
+                    extracted_root,
+                    &legaia_engine_session::BootConfig {
+                        scene: scene.to_string(),
+                        enable_audio,
+                    },
+                )?
+            }
+            _ => crate::host_setup::open_boot_session(scene, enable_audio, extracted_root, disc)?,
+        },
     };
     // A capture child replays a recorded fight whose seeds stand on the
     // recording drive's short capture-band hold

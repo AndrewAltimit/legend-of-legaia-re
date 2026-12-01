@@ -102,6 +102,7 @@ fn the_shop_root_window_matches() {
             let at = legaia_engine_ui::menu::window_painters::PainterRect::new(wx, wy, w, h);
             let log = rig.run(ROOT, at);
             let ctx = legaia_engine_ui::shop_screen::ShopScreenCtx {
+                hand_bob: (0, 0),
                 font: &rig.font,
                 rects,
                 chrome: Some(&chrome),
@@ -131,8 +132,20 @@ fn the_shop_root_window_matches() {
                 "{what}: the composed picker's text"
             );
             let hand = hands(&log)[0];
+            // The hand is drawn as the primitive's 15-texel quad shows it
+            // (`cursor_prim_texel_span`): the body one pixel right of the
+            // call, texel column 0 on the call's own column.
             let seats: Vec<(i32, i32)> = port.sprites.iter().map(|s| (s.dst.0, s.dst.1)).collect();
-            assert_eq!(seats, vec![(hand.x, hand.y)], "{what}: the composed hand");
+            assert_eq!(
+                seats,
+                vec![(hand.x + 1, hand.y), (hand.x, hand.y)],
+                "{what}: the composed hand"
+            );
+            assert_eq!(
+                port.sprites.iter().map(|s| s.src.2).collect::<Vec<_>>(),
+                vec![15, 1],
+                "{what}: the hand's texel span"
+            );
             composed += 1;
         }
         greyed += u32::from(!sellable);

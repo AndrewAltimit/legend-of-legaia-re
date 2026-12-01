@@ -108,7 +108,25 @@ pub fn name_entry_view<'a>(
         prompts,
         char_index: entry.char_index,
         line: entry.line as u8,
+        hand_bob: (0, 0),
     }
+}
+
+/// The name entry hand's idle bob this frame: its mode-`1` call
+/// ([`legaia_engine_ui::name_entry_hand_call`]) steps kind `0`'s shared
+/// timer (`World::pause_hand_bob`), so a moved hand starts its bob over and
+/// a standing one runs on. `(0, 0)` with no hand.
+pub fn name_entry_hand_bob(world: &World, view: &NameEntryView<'_>) -> (i32, i32) {
+    let Some((x, y)) = legaia_engine_ui::name_entry_hand_call(view) else {
+        return (0, 0);
+    };
+    world
+        .pause_hand_bob(&[legaia_engine_dialog::cursor_sprite::HandCall {
+            x: x as i16,
+            y: y as i16,
+            mode: 1,
+        }])
+        .unwrap_or((0, 0))
 }
 
 /// Atlas sources the field party HUD samples, held by the host.

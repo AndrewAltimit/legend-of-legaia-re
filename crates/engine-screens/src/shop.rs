@@ -602,6 +602,36 @@ pub fn shop_slide_offsets(
         .collect()
 }
 
+/// The gold shop's windows on screen this frame as UI layout elements: each
+/// window of the phase's set (or still sliding out) at its slide's origin
+/// and its descriptor home, frame border included. The Point Card toast is
+/// left out: it overlaps the list at home and would weld the list to the
+/// centre; its draws join as an element of their own when it is up.
+pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::WindowElement> {
+    let menu = inputs.menu;
+    let mut ids: Vec<usize> = menu.shop_slides().iter().map(|(id, _)| *id).collect();
+    if ids.is_empty()
+        && let Some(phase) = menu.shop_screen_phase()
+    {
+        ids = legaia_engine_menus::shop::shop_screen_windows(phase, false);
+    }
+    let offsets = shop_slide_offsets(inputs.table, &menu.shop_slide_motion());
+    let rects = ui::pause_menu::MenuRects::new(inputs.table);
+    ids.into_iter()
+        .map(|id| {
+            let (x, y, w, h) = rects.frame_rect(id);
+            let (dx, dy) = offsets
+                .iter()
+                .find(|(i, _)| *i == id)
+                .map_or((0, 0), |(_, o)| *o);
+            ui::ui_layout::WindowElement {
+                drawn: [x + dx, y + dy, w, h],
+                home: [x, y, w, h],
+            }
+        })
+        .collect()
+}
+
 /// Frames the buy list's windows stand home before the list takes the pad
 /// ([`gold_shop_screen`]'s buy-list entry).
 const BUY_LIST_LIVE_AFTER: u8 = 2;
@@ -663,7 +693,8 @@ pub fn gold_shop_screen(
     }
     let windows: Vec<usize> = slides.iter().map(|(id, _)| *id).collect();
     let (origin, scale) = ui::pause_menu::stage_transform(surface_w, surface_h);
-    let ctx = ss::ShopScreenCtx {
+    let mut ctx = ss::ShopScreenCtx {
+        hand_bob: (0, 0),
         font: inputs.font,
         rects: ui::pause_menu::MenuRects::new(inputs.table),
         chrome: inputs.chrome,
@@ -804,19 +835,6 @@ pub fn gold_shop_screen(
     let l = &world.menu.shop_labels;
     let (equipped, cannot_equip) = (l.equipped.plain(), l.cannot_equip.plain());
     let stats = l.stat_labels.clone().map(|s| s.plain());
-    let view = ss::ShopScreenView {
-        windows: &windows,
-        picker: Some(picker),
-        list: Some(list),
-        party: &party,
-        compare_labels: ss::ShopCompareLabels {
-            equipped: &equipped,
-            cannot_equip: &cannot_equip,
-            stats: [&stats[0], &stats[1], &stats[2]],
-        },
-    };
-    let mut groups = ss::shop_screen_groups(&ctx, &view);
-
     // The per-window painters (vendor plate, purse, item info, the quantity
     // steppers, the sell detail, the recipient list, the toast).
     let mut win = shop_window_draws(
@@ -832,6 +850,51 @@ pub fn gold_shop_screen(
     let (recip_text, recip_marks) = recipient_window_draws(inputs);
     win.texts.extend(recip_text);
     win.marks.extend(recip_marks);
+    // Every shop hand is kind `0` of `FUN_8002B994`: the picker's and the
+    // list's in mode `1` while their window has the pad (the cursor word's
+    // `0x1000` bit clear), the painters' in the mode each call passes. One
+    // timer steps over the frame's calls, so a moved hand starts its bob
+    // over and a standing one runs on.
+    let picker_mode = u8::from(phase == P::Root && !exiting);
+    let before: Vec<legaia_engine_dialog::cursor_sprite::HandCall> = [
+        ss::shop_picker_hand_call(&ctx, &picker).map(|c| (c, picker_mode)),
+        ss::shop_list_hand_call(&ctx, &list).map(|c| (c, 1)),
+    ]
+    .into_iter()
+    .flatten()
+    .map(
+        |((x, y), mode)| legaia_engine_dialog::cursor_sprite::HandCall {
+            x: x as i16,
+            y: y as i16,
+            mode,
+        },
+    )
+    .collect();
+    let animated = crate::pause_screens::bob_painter_hands(
+        &mut [&mut win.marks, &mut win.toast_marks],
+        &before,
+        world,
+    );
+    // The picker and list hands draw through `hand` with one bob: only one
+    // of them is up on a frame, and a still picker takes none.
+    ctx.hand_bob = if before.iter().any(|c| c.mode == 1) {
+        animated
+    } else {
+        (0, 0)
+    };
+    let view = ss::ShopScreenView {
+        windows: &windows,
+        picker: Some(picker),
+        list: Some(list),
+        party: &party,
+        compare_labels: ss::ShopCompareLabels {
+            equipped: &equipped,
+            cannot_equip: &cannot_equip,
+            stats: [&stats[0], &stats[1], &stats[2]],
+        },
+    };
+    let mut groups = ss::shop_screen_groups(&ctx, &view);
+
     let marks = ss::shop_marker_draws(&ctx, &win.marks, &win.pictograms);
     groups.push((
         None,

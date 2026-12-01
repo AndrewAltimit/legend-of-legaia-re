@@ -201,6 +201,11 @@
         const vals = gp.buttons.map((b) => (b.pressed ? 1 : (b.value || 0)));
         const held = new Set();
         vals.forEach((v, i) => { if (v > 0.5) held.add(i); });
+        /* An out-of-game rebind wait has the controllers: nothing reaches
+         * the game while it is open, and the button that made the bind
+         * stays out until let go (`captureBlocks`). */
+        if (captureHeld) { st.held = held; continue; }
+        captureBlocks(gp, vals, held);
         /* A button held through a rebind stays out until let go
          * (`swallowHeldPads`). */
         if (st.swallow) {
@@ -229,8 +234,13 @@
     let pads = [];
     try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
     for (const gp of pads) {
-      if (!gp || !gp.connected) continue;
+      if (!gp || !gp.connected || captureHeld) continue;
+      const vals = gp.buttons.map((b) => (b.pressed ? 1 : (b.value || 0)));
+      const held = new Set();
+      vals.forEach((v, i) => { if (v > 0.5) held.add(i); });
+      captureBlocks(gp, vals, held);
       gp.buttons.forEach((b, i) => {
+        if (!vals[i]) return;
         const name = names[i];
         if (name && (b.pressed || b.value > press)) out.add(name);
       });
@@ -304,6 +314,58 @@
     for (const name of released) { held.delete('Gamepad:' + name); changed = true; }
     return changed;
   };
+  /* A rebind wait outside the game (the play page's *Rebind keys and
+   * buttons* list): `legaiaPadCaptureStart` notes what every controller
+   * holds as the wait opens, and each `legaiaPadCapturePoll` answers the
+   * first button pressed since, as its capture name (`Pad<i>` on a
+   * standard-mapped pad, `Raw<i>` otherwise:
+   * `legaia_engine_system::gamepad::capture_name`), or `null`. A button
+   * held as the wait opens counts once let go and pressed again. */
+  let captureHeld = null;
+  /* The capture names held when a wait ended (the bind's own press among
+   * them): each stays out of the fold until released. */
+  let captureSwallow = new Set();
+  function captureBlocks(gp, vals, held) {
+    if (!captureSwallow.size) return;
+    const prefix = gp.mapping === 'standard' ? 'Pad' : 'Raw';
+    for (const name of Array.from(captureSwallow)) {
+      if (!name.startsWith(prefix)) continue;
+      const i = parseInt(name.slice(prefix.length), 10);
+      if (held.has(i)) { vals[i] = 0; held.delete(i); } else captureSwallow.delete(name);
+    }
+  }
+  function captureNow() {
+    const out = new Set();
+    let pads = [];
+    try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
+    for (const gp of pads) {
+      if (!gp || !gp.connected) continue;
+      const prefix = gp.mapping === 'standard' ? 'Pad' : 'Raw';
+      gp.buttons.forEach((b, i) => { if (b.pressed) out.add(prefix + i); });
+    }
+    return out;
+  }
+  window.legaiaPadCaptureStart = () => { captureHeld = captureNow(); };
+  window.legaiaPadCapturePoll = () => {
+    if (!captureHeld) return null;
+    const now = captureNow();
+    let hit = null;
+    for (const name of now) if (!captureHeld.has(name)) { hit = name; break; }
+    captureHeld = now;
+    if (hit) {
+      captureHeld = null;
+      captureSwallow = now;
+    }
+    return hit;
+  };
+  /* A wait called off (Esc, the list closed): the controllers go back to
+   * the game, what is held now staying out until let go. */
+  window.legaiaPadCaptureEnd = () => {
+    if (!captureHeld) return;
+    captureSwallow = captureNow();
+    captureHeld = null;
+  };
+
   /* A page that clears its `held` set (focus loss) forgets the pad too, so
    * a still-held button re-enters as a fresh press rather than a stuck one
    * (`StandardGamepad::reset`, the native window's focus rule). */

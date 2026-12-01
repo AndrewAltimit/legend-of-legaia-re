@@ -135,7 +135,7 @@ impl World {
         };
         let ms = &actor.move_state;
         let (x, z) = (i32::from(ms.world_x), i32::from(ms.world_z));
-        let sector = (((i32::from(ms.render_26) + 0x800) & 0xfff) >> 9) as usize;
+        let sector = self.facing_probe_sector(ms.render_26);
         // The probe point is 64 units ahead; a pack tile is wider, so look a
         // full tile ahead to reach the next one.
         let (dx, dz) = super::config::FIELD_FACING_PROBES[sector];

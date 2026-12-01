@@ -726,7 +726,28 @@ The retail comparison seats each kind's timer from the state
 (`0x801C6010 + kind*4`, taken back by the display lag), since a timer counts
 from the call's arrival, which the seed's drive does not replay
 (`retail_cursor_timers`, `LEGAIA_SEAT_CURSOR_TIMERS`,
-`World::seat_pause_cursor_timers`).
+`World::seat_pause_cursor_timers`). Battle states take the same seat: the
+item and magic windows' hand is the list kernel's mode-`1` call on the same
+kind-`0` timer.
+
+The primitive's quad is 16 pixels wide but spans only 15 texels: `u0` to
+`u0 + 0xF` (`addiu v1,t0,0xf` at `0x8002BBF4`) over `x` to `x + 0x10`, while
+`v` spans the full 16. Stepping `u` by 15/16 a pixel, pixel `0` samples texel
+`0` and pixel `i` texel `i - 1`, so every hand and pager triangle stands one
+pixel right of a one-to-one draw, its texel column `0` shows twice and its
+last column never shows. The hand's column `0` carries outline texels.
+Port: `engine-ui::cursor_prim_texel_span` splits each marked draw into the
+body (texels `0..15` from `x + 1`) and the doubled edge column;
+`bob_pause_hands` applies it after the bob, and the battle item and magic
+windows draw their hand the same way. Measured on `menu_items_conc_retail`:
+the Items hand matches retail pixel for pixel, against a one-pixel offset on
+every row before. The other `FUN_8002B994` calls take it too: the shop's
+hands, the dialogue picker hand and page mark, the tile-board prompt
+(`jal` at `0x801EFF48`), the name entry's grid and confirm hands
+(`0x801E6C48`, `0x801F0A5C`) and the sparring box's page mark. Two hands go
+through other routines and stay one to one: the fishing venues' cursor is
+widget record `0x4E` through `FUN_8002C488`, and the save-select hand is
+pinned off the framebuffer.
 
 **Pager (id 27, `FUN_801D30A4`)** - the folded submenu id picks the label
 ("Condition" for the status page; Skills / Magic / Moves for ids 1..3) at

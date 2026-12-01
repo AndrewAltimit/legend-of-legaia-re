@@ -242,6 +242,25 @@ impl World {
         {
             p.cflags = (p.cflags & !3) | (bits & 3);
         }
+        // And on the object's channel, the copy another script's `B1` / `B2`
+        // writes through: a door a state holds open is shut by the record
+        // that shuts it (`B2 <id> 00`), which moves only bits its copy has.
+        for c in self.object_bind_channels_mut(record) {
+            c.ctx.flags = (c.ctx.flags & !3) | (bits & 3);
+        }
+    }
+
+    /// The object-bind channels of placed-object record `record`: the
+    /// contexts a cross-context target byte `record` resolves to
+    /// (`FUN_8003C83C`, `ctx[+0x50] == target`).
+    fn object_bind_channels_mut(
+        &mut self,
+        record: usize,
+    ) -> impl Iterator<Item = &mut legaia_engine_field::field_channels::FieldChannel> {
+        self.field_vm
+            .channels
+            .iter_mut()
+            .filter(move |c| c.object_bind && usize::from(c.ctx.script_id) == record)
     }
 
     /// Capture alignment: write a placed object's clip cursor and control
@@ -258,6 +277,7 @@ impl World {
         flags: u16,
         rate: i16,
     ) {
+        let mut seeded = false;
         for p in self
             .props
             .bank
@@ -269,6 +289,15 @@ impl World {
             p.anim.flags = flags;
             if rate != 0 {
                 p.anim.rate = rate;
+            }
+            seeded = true;
+        }
+        // The object's channel holds the same `+0x62` word for the scripts
+        // that write it cross-context (`AB` / `AC <id> <bit>`, which carry
+        // only the bits their copy moves).
+        if seeded {
+            for c in self.object_bind_channels_mut(record) {
+                c.ctx.local_flags = flags;
             }
         }
         // A placement's actor (an NPC, a party member a cutscene poses)
@@ -407,7 +436,7 @@ impl World {
         let slot = self.player_actor_slot? as usize;
         let actor = self.actors.get(slot).filter(|a| a.active)?;
         let ms = &actor.move_state;
-        let sector = (((ms.render_26 as i32 + 0x800) & 0xfff) >> 9) as usize;
+        let sector = self.facing_probe_sector(ms.render_26);
         let (dx, dz) = FIELD_FACING_PROBES[sector];
         let px = ms.world_x.saturating_add(dx) as i32;
         let pz = ms.world_z.saturating_sub(dz) as i32;
@@ -1264,6 +1293,7 @@ impl World {
         let Some(prop) = self.props.bank.props.get_mut(&anchor) else {
             return;
         };
+        let changed_local = prop.anim.flags ^ ctx.local_flags;
         prop.anim.flags = ctx.local_flags;
         if ctx.field_6a != 0 {
             prop.anim.rate = ctx.field_6a;
@@ -1271,17 +1301,38 @@ impl World {
         // The collision layer reads `+0x10 & 3` live
         // ([`Self::prop_collider_exempt`]): an opened door stops blocking, and
         // a door its record closes again (`32 00`) blocks again.
+        let changed = prop.cflags ^ ctx.flags;
         prop.cflags = ctx.flags;
+        let Some(key) = self.object_key_at_anchor(anchor) else {
+            return;
+        };
+        let Some(ch) = self
+            .field_vm
+            .channels
+            .iter_mut()
+            .find(|c| c.object_bind && c.placement_index == key)
+        else {
+            return;
+        };
+        // Retail has one `+0x10` word per actor: the bits the record moved
+        // land on the object's bind channel too, the copy another script's
+        // cross-context `B1` / `B2 <id> <bit>` writes through
+        // ([`Self::poke_channel_cflag`], which carries only the bits it
+        // changes). Left on the prop alone, a door's own `31 00` stayed
+        // invisible to the channel, so the `B2 00 00` that shuts it again
+        // (`town01` `P2[15]` behind a house exit, `P2[6]` as the hunters'
+        // return ends) cleared a bit the channel never had and moved
+        // nothing: Vahn's front door drew shut and stood walk-through, its
+        // touch skipped by the `+0x10 & 3` filter.
+        ch.ctx.flags = (ch.ctx.flags & !changed) | (ctx.flags & changed);
+        // The same for the clip-control word `+0x62`: the swing's own
+        // `2C 07` / `2C 01` / `2B 03` are what the closing `AB 00 07` (play
+        // back) has to move, or the door stays drawn open.
+        ch.ctx.local_flags =
+            (ch.ctx.local_flags & !changed_local) | (ctx.local_flags & changed_local);
         // A record's own `31 03` retires the object: its draw leaves with the
         // hidden-record set, which reads the channel.
-        if ctx.flags & legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT != 0
-            && let Some(key) = self.object_key_at_anchor(anchor)
-            && let Some(ch) = self
-                .field_vm
-                .channels
-                .iter_mut()
-                .find(|c| c.object_bind && c.placement_index == key)
-        {
+        if ctx.flags & legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT != 0 {
             ch.ctx.flags |= legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT;
         }
     }
@@ -2068,6 +2119,141 @@ mod tests {
         assert!(w.poke_channel_cflag(0xB2, 0x00, 0));
         assert!(!w.props.bank.props[&anchor].collision_exempt());
         assert!(w.field_actor_point_blocked(1088, 11456));
+    }
+
+    /// A door a retail seat stands open (`seed_object_prop_exempt`, the
+    /// walk film and retail-compare seats) is shut by the record that shuts
+    /// it: the seat lands on the object's channel too, so `B2 00 00` finds the
+    /// bit. A clip seat does the same for the `+0x62` word `AB 00 07` moves.
+    #[test]
+    fn a_seated_open_door_is_shut_by_another_script() {
+        use legaia_engine_scene::field_env::ANIM_REVERSE;
+        let mut w = World::new();
+        let anchor = (37, 24);
+        w.props.bank.props.insert(
+            anchor,
+            PropAnimState {
+                anim: PropAnim::spawned(1, 4, false, 0),
+                program: PropProgram::default(),
+                world: (4864, 3208),
+                collider: (4832, 3168),
+                record: 0,
+                record_body: std::sync::Arc::new(vec![0x00, 0x00, 0x21]),
+                parked_pc: 2,
+                cflags: 0,
+            },
+        );
+        w.install_object_binds(&[legaia_engine_field::man_field_scripts::ObjectScriptBind {
+            key_tile: anchor,
+            ..legaia_engine_field::man_field_scripts::ObjectScriptBind::at(0, (4864, 3208))
+        }]);
+        w.field_vm
+            .channels
+            .push(legaia_engine_field::field_channels::FieldChannel {
+                placement_index: 0,
+                ctx: FieldCtx {
+                    script_id: 0,
+                    local_flags: ANIM_REVERSE,
+                    ..FieldCtx::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: true,
+                object_bind: true,
+            });
+        w.seed_object_prop_exempt(0, 1);
+        w.seed_object_prop_clip(0, 1, 3, 0x0008, 8);
+        assert!(w.props.bank.props[&anchor].collision_exempt());
+        assert_eq!(w.field_vm.channels[0].ctx.local_flags, 0x0008);
+        assert!(w.poke_channel_cflag(0xB2, 0x00, 0));
+        assert!(!w.props.bank.props[&anchor].collision_exempt());
+        let before = w.field_vm.channels[0].ctx.local_flags;
+        w.field_vm.channels[0].ctx.local_flags |= ANIM_REVERSE;
+        w.poke_object_prop_words(0, (before, before | ANIM_REVERSE), (0, 0));
+        assert_ne!(w.props.bank.props[&anchor].anim.flags & ANIM_REVERSE, 0);
+    }
+
+    /// A door that opened itself is shut by another script's `B2 <door> 00`.
+    /// The door's touch runs its own `31 00` (and the swing's `2C 07`), and
+    /// the record that shuts it - `town01` `P2[15]` behind a house exit -
+    /// writes the same `+0x10` / `+0x62` words through the extended prefix
+    /// (`0x801DE8A8` resolves the target into `s5`; `0x31` / `0x32` at
+    /// `0x801DED9C` / `0x801DEDD8`, `0x2B` at `0x801DED04` all work on `s5`).
+    /// Kept on the prop alone, the door's own bits never reached the copy the
+    /// shutting write diffs against, and the door stood walk-through.
+    #[test]
+    fn another_script_shuts_a_door_that_opened_itself() {
+        use legaia_engine_scene::field_env::ANIM_REVERSE;
+        let mut w = World::new();
+        w.install_field_player(0);
+        let anchor = (37, 24);
+        let record = vec![
+            0x00, 0x00, // header
+            0x2C, 0x07, // LFlag.Clear bit 7 (play forward)
+            0x31, 0x00, // CFlag.Set bit 0 (stop blocking)
+            0x21, // end of interaction
+        ];
+        w.props.bank.props.insert(
+            anchor,
+            PropAnimState {
+                anim: PropAnim {
+                    flags: ANIM_REVERSE,
+                    ..PropAnim::spawned(1, 4, false, 0)
+                },
+                program: PropProgram::default(),
+                world: (4864, 3208),
+                collider: (4832, 3168),
+                record: 0,
+                record_body: std::sync::Arc::new(record),
+                parked_pc: 2,
+                cflags: 0,
+            },
+        );
+        w.props.colliders.push(crate::world::FieldPropCollider {
+            anchor: Some(anchor),
+            center: (4832, 3168),
+            live: (4864, 3208),
+            moving_box: false,
+            interact: false,
+            solid: true,
+        });
+        w.install_object_binds(&[legaia_engine_field::man_field_scripts::ObjectScriptBind {
+            key_tile: anchor,
+            ..legaia_engine_field::man_field_scripts::ObjectScriptBind::at(0, (4864, 3208))
+        }]);
+        w.field_vm
+            .channels
+            .push(legaia_engine_field::field_channels::FieldChannel {
+                placement_index: 0,
+                ctx: FieldCtx {
+                    script_id: 0,
+                    local_flags: ANIM_REVERSE,
+                    world_x: 4864,
+                    world_z: 3208,
+                    ..FieldCtx::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: true,
+                object_bind: true,
+            });
+        assert!(w.field_actor_point_blocked(4832, 3168));
+        assert!(w.start_prop_interaction(anchor));
+        for _ in 0..4 {
+            w.step_prop_interaction();
+        }
+        assert!(w.props.bank.props[&anchor].collision_exempt());
+        assert!(!w.field_actor_point_blocked(4832, 3168));
+        // The shutting record: `AB 00 07` (play back), `B2 00 00`.
+        let before = w.field_vm.channels[0].ctx.local_flags;
+        assert_eq!(before & ANIM_REVERSE, 0, "the channel saw the swing");
+        w.field_vm.channels[0].ctx.local_flags |= ANIM_REVERSE;
+        w.poke_object_prop_words(0, (before, before | ANIM_REVERSE), (0, 0));
+        assert!(w.poke_channel_cflag(0xB2, 0x00, 0));
+        let door = &w.props.bank.props[&anchor];
+        assert!(!door.collision_exempt(), "cflags {:#x}", door.cflags);
+        assert_ne!(door.anim.flags & ANIM_REVERSE, 0);
+        assert!(w.field_actor_point_blocked(4832, 3168));
     }
 
     /// A prop whose record parks itself (`23 7F 7F`) leaves the collision

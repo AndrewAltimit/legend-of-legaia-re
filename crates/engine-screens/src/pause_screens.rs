@@ -1179,11 +1179,20 @@ fn item_detail_stats(detail: Option<&ps::ItemDetailText>) -> Vec<ui::PauseDetail
 /// positions, in call order); a mode-`4` call bobs off the play clock
 /// `0x80084570`. The offset table is `0x80073D78`, four vsyncs an entry,
 /// mirrored in X for kind `3`.
+///
+/// Last, each marked sprite is drawn as the texels the primitive's 15-texel
+/// quad shows (`PauseMenuDraws::cursor_prim_texels`), with or without a
+/// world.
 pub fn bob_pause_hands(mut draws: PauseMenuDraws, world: Option<&World>) -> PauseMenuDraws {
+    if let Some(w) = world {
+        bob_marked_cursors(&mut draws, w);
+    }
+    draws.cursor_prim_texels();
+    draws
+}
+
+fn bob_marked_cursors(draws: &mut PauseMenuDraws, w: &World) {
     use legaia_engine_dialog::cursor_sprite::{HandCall, clocked_pose};
-    let Some(w) = world else {
-        return draws;
-    };
     let calls: Vec<(usize, HandCall)> = draws
         .hands
         .iter()
@@ -1199,7 +1208,7 @@ pub fn bob_pause_hands(mut draws: PauseMenuDraws, world: Option<&World>) -> Paus
         })
         .collect();
     if calls.is_empty() {
-        return draws;
+        return;
     }
     let counter = w.play_vsync_counter();
     let clocked = |kind: usize| {
@@ -1216,28 +1225,36 @@ pub fn bob_pause_hands(mut draws: PauseMenuDraws, world: Option<&World>) -> Paus
         4 => clocked(h.kind),
         _ => (0, 0),
     });
-    draws
 }
 
 /// [`bob_pause_hands`] over painter marks still in stage pixels: the shop's
 /// windows hand their hands back as `PainterSprite`s (`sprite` `0` the hand,
 /// `variant` the mode its call passes), drawn after this moves them.
+/// `before` are the frame's other kind-`0` calls, made ahead of the marks'
+/// (the shop's picker and list hands), stepped with them; the answer is the
+/// bob a mode-`1` call takes this frame.
 pub fn bob_painter_hands(
     groups: &mut [&mut Vec<ui::menu::window_painters::PainterSprite>],
+    before: &[legaia_engine_dialog::cursor_sprite::HandCall],
     world: &World,
-) {
-    let calls: Vec<legaia_engine_dialog::cursor_sprite::HandCall> = groups
+) -> (i32, i32) {
+    let calls: Vec<legaia_engine_dialog::cursor_sprite::HandCall> = before
         .iter()
-        .flat_map(|g| g.iter())
-        .filter(|m| m.sprite == 0)
-        .map(|m| legaia_engine_dialog::cursor_sprite::HandCall {
-            x: m.x as i16,
-            y: m.y as i16,
-            mode: m.variant,
-        })
+        .copied()
+        .chain(
+            groups
+                .iter()
+                .flat_map(|g| g.iter())
+                .filter(|m| m.sprite == 0)
+                .map(|m| legaia_engine_dialog::cursor_sprite::HandCall {
+                    x: m.x as i16,
+                    y: m.y as i16,
+                    mode: m.variant,
+                }),
+        )
         .collect();
     if calls.is_empty() {
-        return;
+        return (0, 0);
     }
     let p = legaia_engine_dialog::cursor_sprite::clocked_pose(
         legaia_engine_dialog::cursor_sprite::KIND_HAND,
@@ -1257,6 +1274,7 @@ pub fn bob_painter_hands(
         m.x += dx;
         m.y += dy;
     }
+    animated
 }
 
 /// The kind-4 kernel's blink gate on the frame word retail reads

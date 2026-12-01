@@ -1,0 +1,210 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; <a href="expansion-packs.html">expansion packs</a> &middot; modding SDK</div>
+  <h1>The modding SDK</h1>
+  <p class="lede"><code>legaia-mod</code> builds a mod for the port from a directory of text files - the <a href="../formats/expansion-pack.html">expansion-pack</a> TOML a pack is made of, plus readable event scripts - so a mod can be written in any editor, kept in git, and written or iterated by a coding agent, with no workbench in the loop. It compiles to the same <code>.lxpack</code> the <a href="../tooling/expansion-workbench.html">expansion workbench</a> exports and every host loads, and opens any <code>.lxpack</code> back into source.</p>
+</header>
+
+<section class="doc-section" id="start" data-doc="from-nothing-to-a-working-pack">
+  <h2>From nothing to a working pack</h2>
+  <p>A release archive carries <code>legaia-mod</code> in <code>command-line-tools/</code>, beside <code>legaia-engine</code>; from source, <code>cargo build --release -p legaia-mod-sdk</code> builds it.</p>
+<pre><code>cargo build --release -p legaia-mod-sdk         # target/release/legaia-mod
+legaia-mod new my-harbor --template event      # a project, schemas and AGENTS.md
+legaia-mod validate my-harbor                  # every problem as file:line
+legaia-mod build my-harbor                     # my-harbor/build/&lt;id&gt;-&lt;version&gt;.lxpack
+legaia-mod run my-harbor --disc game.bin       # played headless against your disc
+legaia-engine play-window --disc game.bin --expansion my-harbor/build/my_harbor-0.1.0.lxpack</code></pre>
+  <p>Each template is one of the committed example mods, and a test builds every one clean (and, with a disc, resolves and runs each in the engine):</p>
+  <table>
+    <thead><tr><th>Template</th><th>Example</th><th>What it shows</th></tr></thead>
+    <tbody>
+      <tr><td><code>event</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/harbor-quest"><code>packs/examples/harbor-quest</code></a></td><td>A map, an NPC, a quest offered in a scripted talk, an ambush, a reward, a warp</td></tr>
+      <tr><td><code>party</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/delilas-road"><code>packs/examples/delilas-road</code></a></td><td>Playing as the Delilas siblings (<code>party.toml</code>), with a quest of its own</td></tr>
+      <tr><td><code>tuning</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/hard-mode"><code>packs/examples/hard-mode</code></a></td><td>A harder game in one <code>progression.toml</code></td></tr>
+      <tr><td><code>minimal</code></td><td>-</td><td>A manifest and nothing else</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="doc-section" id="project" data-doc="a-project">
+  <h2>A project</h2>
+<pre><code>pack.toml            the manifest (required)
+battle.toml ...      the section files of the pack format
+maps/&lt;id&gt;.toml       one file per map
+assets/...           your own PNG, glTF, Ogg, WAV, text
+events/*.event       event scripts: compiled into cutscenes.toml (source only)
+mod.toml             SDK settings (source only)
+AGENTS.md            the rules for coding agents (source only)
+schema/, build/      generated: JSON Schemas, built bundles</code></pre>
+  <p>Everything in the pack layout goes into the bundle as written; the source-only files never do, so a shared <code>.lxpack</code> holds only the data the <a href="../formats/expansion-pack.html">format</a> defines and no script reaches a player. <code>mod.toml</code> holds <code>[build] out</code> (where bundles go) and <code>[disc_patch]</code> (<a href="#characters">character mods</a>).</p>
+</section>
+
+<section class="doc-section" id="commands" data-doc="commands">
+  <h2>Commands</h2>
+  <table>
+    <thead><tr><th>Command</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td><code>new &lt;dir&gt; [--template T] [--id ID] [--name N]</code></td><td>Writes a project from a template, with its schemas and <code>AGENTS.md</code></td></tr>
+      <tr><td><code>validate [dir | .lxpack] [--disc BIN] [--strict] [--json]</code></td><td>Compiles and checks; exits non-zero on an error</td></tr>
+      <tr><td><code>build [dir] [-o FILE] [--emit-dir DIR] [--disc BIN] [--strict] [--json]</code></td><td><code>validate</code>, then writes the <code>.lxpack</code></td></tr>
+      <tr><td><code>unpack &lt;.lxpack | dir&gt; -o DIR [--keep-toml]</code></td><td>A pack back into a project, cutscenes as event script</td></tr>
+      <tr><td><code>schema [-o DIR]</code></td><td>A JSON Schema per source file</td></tr>
+      <tr><td><code>reference events | files</code></td><td>The event verbs, or every source file's top-level keys</td></tr>
+      <tr><td><code>run [dir] --disc BIN [--frames N] [--json]</code></td><td>Loads the pack into the engine headless and plays it</td></tr>
+      <tr><td><code>patch-disc [dir] --disc BIN --out-dir DIR [--print]</code></td><td>Applies <code>[disc_patch]</code> to a copy of the disc</td></tr>
+    </tbody>
+  </table>
+  <h3>Diagnostics</h3>
+  <p>Every problem prints as <code>file:line:column: severity: message [field]</code>, and <code>--json</code> prints the same list as JSON. The line is the one that wrote the problem: a script step, the <code>on</code> line that hooked a cutscene, or the TOML key the validator's field path names. Without <code>--disc</code> a coordinate is range-checked only; with it, each one is resolved against your disc by the same resolver the workbench uses.</p>
+  <h3>Schemas</h3>
+  <p><code>legaia-mod schema</code> writes one JSON Schema per source file, generated from the parser's own types, with each key's description taken from the format's documentation. The templates open every TOML file with a taplo <code>#:schema</code> line, which gives completion and checking in editors with a TOML language server.</p>
+  <h3>Running headless and unpacking</h3>
+  <p><code>run</code> boots the engine on your disc (a New Game in Rim Elm, no audio), activates the built pack, enters every map at every spawn and plays every cutscene to its end, paging dialogue and taking each menu's first option; each check says what the cutscene ended on. <code>unpack</code> writes a pack's files as they are and each cutscene as event script, when that script compiles back to exactly the same steps; the whole sample pack converts.</p>
+</section>
+
+<section class="doc-section" id="events" data-doc="event-scripts">
+  <h2>Event scripts</h2>
+  <p>An event script is the readable form of <a href="../formats/expansion-pack-cutscenes.html"><code>cutscenes.toml</code></a>: one step per line, the same steps, compiled through the format's own types.</p>
+<pre><code>cutscene harbor_master_talk {
+    map harbor
+    on talk harbor_master
+
+    face harbor_master toward=player
+    if quest harbor_bell goto thanks
+    say "Raiders came off the water\nlast night." speaker="Harbour master"
+    ask "Will you drive them off?" "Leave it to us." -&gt; accept "Not now." -&gt; refuse
+    label accept
+    set_flag harbor_accepted
+    start_quest harbor_bell
+    end
+    label refuse
+    say "Then keep clear of the east end."
+    end
+    label thanks
+    say "The docks are quiet again."
+}</code></pre>
+  <p>A line is a verb, its values in order, then <code>key=value</code> pairs; a value is TOML or a bare word, read as a string. <code>#</code> starts a comment.</p>
+  <h3>Blocks and properties</h3>
+  <table>
+    <thead><tr><th>Line</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>cutscene &lt;id&gt; {</code> ... <code>}</code></td><td>One cutscene</td></tr>
+      <tr><td><code>track &lt;name&gt; {</code> ... <code>}</code></td><td>A named track inside it, run by <code>start_track</code></td></tr>
+      <tr><td><code>title "..."</code></td><td>The journal title</td></tr>
+      <tr><td><code>map &lt;id&gt;</code></td><td>The pack map it plays on: its actors and tiles are that map's</td></tr>
+      <tr><td><code>skippable false</code></td><td>Start never skips it (default <code>true</code> once seen)</td></tr>
+      <tr><td><code>lock_player false</code></td><td>The player walks while it runs</td></tr>
+      <tr><td><code>letterbox true</code></td><td>Cinematic bars</td></tr>
+    </tbody>
+  </table>
+  <h3>Hooks: what plays it</h3>
+  <table>
+    <thead><tr><th>Line</th><th>Compiles to</th></tr></thead>
+    <tbody>
+      <tr><td><code>on talk &lt;npc&gt;</code></td><td>The NPC's <code>cutscene</code></td></tr>
+      <tr><td><code>on arrive [repeat] [requires={...}]</code></td><td>The map's <code>enter_cutscenes</code> entry</td></tr>
+      <tr><td><code>on zone [c0, r0, c1, r1] [once] [press] [id=...] [requires={...}]</code></td><td>A trigger zone on the map playing it</td></tr>
+      <tr><td><code>on quest_start &lt;quest&gt;</code></td><td>The quest's <code>start_cutscene</code></td></tr>
+      <tr><td><code>on quest_complete &lt;quest&gt;</code></td><td>The quest's <code>complete_cutscene</code></td></tr>
+    </tbody>
+  </table>
+  <h3>Steps</h3>
+  <table>
+    <thead><tr><th>Verb</th><th>In order</th><th>As <code>key=value</code></th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>wait</code></td><td><code>frames</code></td><td>-</td><td>Wait <code>frames</code> display frames (60 a second).</td></tr>
+      <tr><td><code>say</code></td><td><code>line</code></td><td><code>on_choice</code></td><td>Show a dialog.toml line, or inline text in quotes, and wait for it to close.</td></tr>
+      <tr><td><code>move</code></td><td><code>actor</code></td><td><code>to</code> <code>path</code> <code>speed</code> <code>run</code> <code>clip</code> <code>wait</code></td><td>Walk an actor to a tile or along tiles.</td></tr>
+      <tr><td><code>face</code></td><td><code>actor</code></td><td><code>facing</code> <code>toward</code></td><td>Turn an actor to a compass sector 0..8 or toward another actor.</td></tr>
+      <tr><td><code>clip</code></td><td><code>actor</code> <code>clip</code></td><td><code>frames</code></td><td>Play an animation clip on an actor.</td></tr>
+      <tr><td><code>teleport</code></td><td><code>actor</code> <code>tile</code></td><td><code>facing</code></td><td>Put an actor on a tile at once.</td></tr>
+      <tr><td><code>show</code></td><td><code>npc</code></td><td><code>tile</code></td><td>Bring a hidden pack NPC on.</td></tr>
+      <tr><td><code>hide</code></td><td><code>npc</code></td><td>-</td><td>Take a pack NPC off the map.</td></tr>
+      <tr><td><code>camera</code></td><td>-</td><td><code>focus</code> <code>yaw</code> <code>pitch</code> <code>zoom</code> <code>frames</code> <code>wait</code></td><td>Move the camera; <code>tile=[c, r]</code> or <code>actor=id</code> sets the focus.</td></tr>
+      <tr><td><code>camera_reset</code></td><td><code>frames</code></td><td><code>wait</code></td><td>Ease the camera back to the follow camera.</td></tr>
+      <tr><td><code>shake</code></td><td><code>amplitude</code> <code>frames</code></td><td>-</td><td>Shake the camera.</td></tr>
+      <tr><td><code>fade</code></td><td><code>to</code> <code>frames</code></td><td><code>wait</code></td><td>Fade the screen to black, white or clear.</td></tr>
+      <tr><td><code>flash</code></td><td><code>color</code> <code>frames</code></td><td>-</td><td>A flash of colour that dies out.</td></tr>
+      <tr><td><code>banner</code></td><td><code>line</code></td><td>-</td><td>A title across the lower screen (a line id or inline text).</td></tr>
+      <tr><td><code>tint</code></td><td><code>color</code> <code>frames</code></td><td><code>mode</code></td><td>Hold a colour over the frame; [0, 0, 0] clears it.</td></tr>
+      <tr><td><code>set_flag</code></td><td><code>flag</code></td><td>-</td><td>Raise a pack flag.</td></tr>
+      <tr><td><code>clear_flag</code></td><td><code>flag</code></td><td>-</td><td>Clear a pack flag.</td></tr>
+      <tr><td><code>counter</code></td><td><code>counter</code> <code>add</code></td><td>-</td><td>Add to a pack counter.</td></tr>
+      <tr><td><code>label</code></td><td><code>name</code></td><td>-</td><td>A place to jump to.</td></tr>
+      <tr><td><code>goto</code></td><td><code>label</code></td><td>-</td><td>Jump to a label.</td></tr>
+      <tr><td><code>branch</code></td><td>-</td><td><code>requires</code> <code>counter</code> <code>at_least</code> <code>goto</code> <code>otherwise</code></td><td>Jump when a gate holds; <code>if ... goto</code> is the readable form.</td></tr>
+      <tr><td><code>start_track</code></td><td><code>track</code></td><td>-</td><td>Start a named track beside this one.</td></tr>
+      <tr><td><code>join</code></td><td><code>track</code></td><td>-</td><td>Wait for a named track to finish.</td></tr>
+      <tr><td><code>lock</code></td><td>-</td><td>-</td><td>Lock the player.</td></tr>
+      <tr><td><code>unlock</code></td><td>-</td><td>-</td><td>Unlock the player while the cutscene goes on.</td></tr>
+      <tr><td><code>battle</code></td><td><code>formation</code></td><td>-</td><td>End the cutscene and fight a battle.toml formation.</td></tr>
+      <tr><td><code>boss</code></td><td><code>boss</code></td><td>-</td><td>End the cutscene and fight a battle.toml boss.</td></tr>
+      <tr><td><code>warp</code></td><td>-</td><td><code>to</code> <code>then</code></td><td>End the cutscene and leave: <code>warp map &lt;id&gt; [spawn]</code> or <code>warp scene &lt;name&gt; [x z]</code>; <code>then=</code> plays a cutscene on arrival.</td></tr>
+      <tr><td><code>give_item</code></td><td><code>item</code> <code>count</code></td><td>-</td><td>Give an item: a retail id or a pack item key.</td></tr>
+      <tr><td><code>take_item</code></td><td><code>item</code> <code>count</code></td><td>-</td><td>Take an item: a retail id or a pack item key.</td></tr>
+      <tr><td><code>gold</code></td><td><code>amount</code></td><td>-</td><td>Give (or, negative, take) gold.</td></tr>
+      <tr><td><code>give_card</code></td><td><code>card</code></td><td>-</td><td>Give a cards.toml card.</td></tr>
+      <tr><td><code>start_quest</code></td><td><code>quest</code></td><td>-</td><td>Start a quests.toml quest.</td></tr>
+      <tr><td><code>sfx</code></td><td><code>id</code></td><td>-</td><td>Play a sound effect by its table id.</td></tr>
+      <tr><td><code>bgm</code></td><td><code>bgm</code></td><td>-</td><td>Switch the music to a sound-test track (<code>bgm 12</code>).</td></tr>
+      <tr><td><code>sound</code></td><td><code>sound</code></td><td>-</td><td>Play a retail cue or a pack sound.</td></tr>
+      <tr><td><code>music</code></td><td><code>music</code></td><td><code>fade</code></td><td>Cross-fade to a retail cue, a pack track or silence.</td></tr>
+      <tr><td><code>music_release</code></td><td>-</td><td>-</td><td>Hand the music back to the map.</td></tr>
+      <tr><td><code>end</code></td><td>-</td><td>-</td><td>End the cutscene here.</td></tr>
+    </tbody>
+  </table>
+  <h3>Readable forms</h3>
+  <table>
+    <thead><tr><th>Write</th><th>Compiles to</th></tr></thead>
+    <tbody>
+      <tr><td><code>say "text"</code> / <code>banner "text"</code></td><td>A generated <code>dialog.toml</code> line (<code>&lt;cutscene&gt;_&lt;n&gt;</code>, or <code>id=</code>), with <code>speaker=</code>; <code>\n</code> breaks a row</td></tr>
+      <tr><td><code>ask "Q?" "A" -&gt; label "B" -&gt; label</code></td><td>A line with a two- to four-option menu and a <code>say</code> jumping per option; <code>-&gt; continue</code> goes on</td></tr>
+      <tr><td><code>if &lt;cond&gt; [and &lt;cond&gt;] goto L [else M]</code></td><td>A <code>branch</code></td></tr>
+      <tr><td><code>warp map &lt;id&gt; [spawn] [then=&lt;cutscene&gt;]</code></td><td><code>warp</code> to a pack map, the next cutscene played on arrival</td></tr>
+      <tr><td><code>warp scene &lt;name&gt; [x z] [facing=N]</code></td><td><code>warp</code> to a retail scene at a field-grid tile</td></tr>
+      <tr><td><code>camera tile=[c, r]</code> / <code>camera actor=id</code></td><td><code>camera</code> with that <code>focus</code></td></tr>
+      <tr><td><code>nowait</code>, <code>run</code></td><td><code>wait = false</code>, <code>run = true</code></td></tr>
+      <tr><td><code>bgm 12</code></td><td><code>bgm = { kind = "bgm", id = 12 }</code></td></tr>
+    </tbody>
+  </table>
+  <p>A condition is <code>flag X</code>, <code>not flag X</code>, <code>quest Q</code> (completed), <code>story_flag N</code>, <code>not story_flag N</code>, <code>boss B</code>, <code>not boss B</code>, <code>level &gt;= N</code> or <code>counter C &gt;= N</code>.</p>
+  <h3>What events can and cannot do</h3>
+  <p>They can show dialogue and menus, branch on pack flags, counters, completed quests, beaten bosses, retail story flags and party level, give and take retail and pack items, gold and cards, start quests, walk and turn actors, move the camera, fade, flash, tint and shake the screen, play sounds and music, start a fight or a boss, and leave for another map or a retail scene.</p>
+  <p>They cannot write a retail story flag or run field-VM bytecode: a pack's cutscenes run on the engine's own sequencer. They cannot move the other party members: the field draws the leader only, so there is no follower to move (pack NPCs and a retail scene's placements move with <code>move</code>). A cutscene plays on one scene, so <code>warp</code> is always its last step; its <code>then=</code> names the cutscene that carries the scene on after arrival. There is no general scripting: each step is a fixed verb.</p>
+</section>
+
+<section class="doc-section" id="characters" data-doc="character-mods">
+  <h2>Character mods</h2>
+  <p>A pack's <a href="../formats/expansion-pack.html#party-toml"><code>party.toml</code></a> dresses the heroes in other models, and the engine applies it when it boots with the pack: the play-as-Delilas swap runs over the boot files in memory, from your own disc, writing nothing to it.</p>
+<pre><code>moves = "hybrid"            # or "delilas": the whole arts kit from the sibling
+
+[[slots]]
+hero = "vahn"
+wears = { kind = "monster", id = 162 }   # Gi
+name = "Gi"
+# ... noa wearing 164 (Lu), gala wearing 163 (Che)</code></pre>
+  <p>The heroes wear the siblings in the field and in battle, with their names on a new game, victory poses, grunts, signature art and save portraits. In the native port the voices come too (the rewritten XA banks replace the disc's), matching the patcher's swap, and the pass is cached after the first boot. The play page keeps the disc's XA banks. <code>arts_voice</code> picks the arts shouts; <code>wears</code> takes monsters 162, 163 and 164, and the three heroes swap together.</p>
+  <p><code>mod.toml</code>'s <code>[disc_patch]</code> still declares the patcher's swap for a patched disc image (for an emulator), and <code>legaia-mod patch-disc --disc game.bin --out-dir DIR</code> applies it to a copy (never the disc's own directory).</p>
+</section>
+
+<section class="doc-section" id="agents" data-doc="rules-for-agents">
+  <h2>Rules for agents</h2>
+  <p><code>legaia-mod new</code> writes these into the project as <code>AGENTS.md</code>:</p>
+  <ul>
+    <li>No bytes from the game disc, ever: no extracted files, no decompressed data, no text or tables copied out of the game. Name disc content by coordinate (<code>{ kind = "monster", id = 12 }</code>, <code>{ kind = "scene", name = "town01" }</code>, <code>{ kind = "npc", scene = "town01", index = 10 }</code>); the engine reads it from the player's own disc.</li>
+    <li>Files under <code>assets/</code> are your own work: PNG, glTF, Ogg, WAV or text.</li>
+    <li>Edit the source files (<code>pack.toml</code>, the section TOML files, <code>maps/</code>, <code>events/*.event</code>, <code>mod.toml</code>), never the built <code>.lxpack</code>.</li>
+    <li>Loop: edit, run <code>legaia-mod validate</code>, fix every diagnostic at the <code>file:line</code> it names, repeat until it reports 0 errors. Use <code>--json</code> to read diagnostics programmatically.</li>
+    <li><code>legaia-mod schema</code> writes a JSON Schema for every file into <code>schema/</code>; <code>legaia-mod reference events</code> lists every event verb and its keys.</li>
+    <li>With the player's disc available, <code>legaia-mod validate --disc &lt;bin&gt;</code> checks every coordinate against it and <code>legaia-mod run --disc &lt;bin&gt;</code> plays the pack headless; a check that fails names what did not resolve or did not finish.</li>
+    <li>Ids are lowercase <code>[a-z0-9_]</code>; a dialogue row is at most 36 characters.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also" data-doc="see-also">
+  <h2>See also</h2>
+  <ul>
+    <li><a href="../formats/expansion-pack.html">Expansion-pack format</a> - every section file the SDK builds.</li>
+    <li><a href="../formats/expansion-pack-cutscenes.html">Cutscenes</a> - the steps an event script compiles to.</li>
+    <li><a href="making-expansion-packs.html">Making an expansion pack</a> - the same packs in the browser workbench.</li>
+  </ul>
+</section>

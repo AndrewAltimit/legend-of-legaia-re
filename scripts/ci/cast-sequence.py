@@ -2017,6 +2017,18 @@ def main() -> int:
             return 0 if not os.environ.get("LEGAIA_DISC_BIN") else 1
     if a.retail_only:
         return 0
+    # The engine stage seeds its child from the recording state's RAM (the
+    # frame-cost ring, the guard stance, the in-flight push), each read through
+    # `pcsxr-state`. Without it every read returns `None` and the child runs on
+    # its fallbacks with no error: the enemy films recorded so read `.03` to
+    # `.10` under the image table (`korb2_aluru_cannon` `.849` for `.949`), the
+    # opening pass priced on the lead-in's table and the first sixteen frames
+    # a step slow. Refuse rather than measure that.
+    if not a.score_only and not (REPO / "target" / PROFILE / "pcsxr-state").exists():
+        print(f"[engine] FAILED: target/{PROFILE}/pcsxr-state is not built, and the child's state seeds "
+              f"read through it: cargo build -p psx-pcsx-redux --profile {PROFILE} --bin pcsxr-state "
+              "(or run without --no-build)")
+        return 1
     if not a.score_only and not run_engine(a, out):
         return 1
     if not (out / "retail" / "meta.csv").exists():

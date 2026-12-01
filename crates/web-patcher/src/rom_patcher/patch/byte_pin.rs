@@ -188,13 +188,13 @@ fn cases() -> Vec<(&'static str, PatchOptions<'static>)> {
 const PINS: &[(&str, &str, &str)] = &[
     (
         "everything",
-        "ec15f8c60d3b3e170ce610f3fb4fac7c84fbbffc76e110216b127f5fe39e47ba",
-        "f776466b48092b8d827358e99aa24a9fc20049730555998255e69e8eb4bd0159",
+        "3311652ea242d11f02b3aae4803bd9d295d656aee5d5a5be12e8653576152e2a",
+        "45064b8a433be8e45fcc5cf72d0d8a4b3251f30db8bdcc6f988140283885ab8b",
     ),
     (
         "challenge",
-        "a87655274ce2a26b107bd55f17204783c3a74c394cf064717fb79d28b54324c7",
-        "59835c643a25ca64f04ae2e8f628ef4f00f9b5460899cfad7101208237e4b400",
+        "762f628706acfabc4c593ecc79107dd18b146f99b94706e637e034bbc246a08e",
+        "cae0e1b8bbbd1c85dc9cbe2f2da2e62c81d2b97e06daebc4b542a5400c6c1e80",
     ),
     (
         "party",

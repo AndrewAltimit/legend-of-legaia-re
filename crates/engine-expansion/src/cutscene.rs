@@ -25,6 +25,7 @@ use std::sync::Arc;
 use legaia_expansion_format::cutscene::{
     CameraFocus, CutsceneDef, FadeTo, STEP_BUDGET, Step, TintMode, labels,
 };
+use legaia_expansion_format::map::ExitTarget;
 use legaia_expansion_format::quest::Prerequisites;
 use legaia_expansion_format::refs::DiscRef;
 
@@ -104,11 +105,11 @@ pub enum Command {
         add: i64,
     },
     GiveItem {
-        item: u8,
+        item: legaia_expansion_format::items::ItemRef,
         count: u32,
     },
     TakeItem {
-        item: u8,
+        item: legaia_expansion_format::items::ItemRef,
         count: u32,
     },
     Gold(i64),
@@ -129,6 +130,9 @@ pub enum Command {
     /// The cutscene ends on this fight; the world starts it once the
     /// cutscene is gone.
     Fight(Fight),
+    /// The cutscene ends on this exit; the host takes it once the cutscene
+    /// is gone, as it takes a map exit.
+    Warp(ExitTarget, Option<String>),
 }
 
 /// The fight a cutscene ends on.
@@ -1025,12 +1029,16 @@ impl CutsceneRun {
                 out.push(Command::Fight(Fight::Boss(boss.clone())));
                 self.end();
             }
+            Step::Warp { to, then } => {
+                out.push(Command::Warp(to.clone(), then.clone()));
+                self.end();
+            }
             Step::GiveItem { item, count } => out.push(Command::GiveItem {
-                item: *item,
+                item: item.clone(),
                 count: *count,
             }),
             Step::TakeItem { item, count } => out.push(Command::TakeItem {
-                item: *item,
+                item: item.clone(),
                 count: *count,
             }),
             Step::Gold { amount } => out.push(Command::Gold(*amount)),
@@ -1069,6 +1077,9 @@ pub struct CutsceneRuntime {
     pub said: Option<String>,
     /// A fight the run ended on, started once the run is gone.
     pub fight: Option<Fight>,
+    /// An exit the run ended on (`warp`), taken by the host once the run is
+    /// gone.
+    pub warp: Option<(ExitTarget, Option<String>)>,
     /// The run was skipped and is waiting for Start to be let go before it
     /// ends, so the press that skipped it does not open the menu.
     pub awaiting_release: bool,
@@ -1272,6 +1283,33 @@ steps = [
         );
         assert!(at(&Command::SetFlag("refused".into())).is_none());
         assert!(r.finished);
+    }
+
+    #[test]
+    fn a_warp_ends_the_run_on_its_exit() {
+        let text = r#"
+[cutscenes.c]
+steps = [
+  { do = "set_flag", flag = "left" },
+  { do = "warp", to = { kind = "map", map = "deck", spawn = "stairs" } },
+  { do = "set_flag", flag = "never" },
+]
+"#;
+        let mut r = CutsceneRun::new("c", def(text), false);
+        let log = run(&mut r, &Env::default(), 100);
+        assert!(r.finished);
+        assert!(log.iter().any(|(_, c)| *c
+            == Command::Warp(
+                ExitTarget::Map {
+                    map: "deck".into(),
+                    spawn: "stairs".into(),
+                },
+                None
+            )));
+        assert!(
+            !log.iter()
+                .any(|(_, c)| *c == Command::SetFlag("never".into()))
+        );
     }
 
     #[test]

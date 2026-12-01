@@ -79,6 +79,10 @@
 /* The key list is a reference read beside the game: capped so opening it
    leaves the picture on screen under it. */
 .play-dock-panels > .play-keys-card { max-height: min(60vh, 34rem); overflow-y: auto; }
+#play-expansion-card h4 { margin: 0.9rem 0 0.35rem; font-size: 0.95rem; }
+.play-mods-line { margin: 0 0 0.4rem; font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-muted); }
+/* A file dragged anywhere over the page: the whole page takes the drop. */
+body.play-drop-hover .play-shell { outline: 2px dashed var(--accent, #d8b04a); outline-offset: 4px; }
 /* Expansion packs are the port's own, still-moving feature: every place
  * the page offers one says so. */
 .play-experimental {
@@ -376,7 +380,7 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
              calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * var(--play-aspect, 4 / 3)));
   max-width: none;
 }
-/* PSX rasterisation sizes the wrap to a whole multiple of the 320 x 240 stage
+/* PlayStation pixel look sizes the wrap to a whole multiple of the 320 x 240 stage
    in device pixels (`fitPixelExact`), and the picture is the canvas's content
    box, so the border that would take a pixel off each side goes. */
 .play-canvas-wrap.is-pixel-exact .play-canvas { border: 0; }
@@ -417,6 +421,9 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
 }
 .play-keys kbd.is-held { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 .play-keys span { font-size: 0.76rem; color: var(--text-muted); }
+.play-rebind { margin: 0 0 0.6rem; }
+.play-rebind summary { cursor: pointer; font-size: 0.85em; color: var(--text); margin-bottom: 0.4rem; }
+.play-rebind-rows button { margin-left: 0.5rem; font-size: 0.72rem; padding: 0.05rem 0.4rem; }
 
 .play-scene-search {
   width: 100%; background: var(--bg-code); color: var(--text);
@@ -511,6 +518,11 @@ div.play-vis-head { cursor: default; }
 .play-vis-tag.is-enh { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .play-vis-tag.is-retail { color: var(--ok); border-color: var(--ok-line); background: var(--ok-soft); }
 .play-vis-desc { margin: 0.25rem 0 0; font-size: 0.74rem; color: var(--text-muted); line-height: 1.45; }
+.play-ui-layout-picker { display: flex; gap: 0.35rem; margin: 0.35rem 0 0; }
+.play-ui-layout-picker button { flex: 1 1 0; min-width: 0; max-width: 128px; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 3px; background: none; border: 1px solid var(--border); color: var(--text-muted); font: inherit; font-size: 0.7rem; line-height: 1.2; cursor: pointer; }
+.play-ui-layout-picker button:hover { border-color: var(--accent); }
+.play-ui-layout-picker button[aria-checked="true"] { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
+.play-ui-layout-picker canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; }
 /* The long form of a row's description. It used to be the row's `title`,
    which a touch screen never shows; it is text one tap away instead. */
 .play-vis-more { margin-top: 0.3rem; font-size: 0.74rem; color: var(--text-muted); line-height: 1.5; }
@@ -549,6 +561,7 @@ div.play-vis-head { cursor: default; }
 .play-lib-dep { color: var(--text-muted); }
 .play-lib-dep.is-bad { color: #d84b4b; }
 .play-lib-dep.is-warn { color: var(--warn); }
+.play-lib-set { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.3rem; }
 .play-lib-actions { display: flex; gap: 0.3rem; }
 .play-lib-actions button { font-size: 0.72rem; padding: 0.15rem 0.45rem; background: var(--bg-card); color: var(--text); border: 1px solid var(--border); cursor: pointer; }
 .play-lib-actions button:hover { border-color: var(--accent); }
@@ -572,6 +585,7 @@ div.play-vis-head { cursor: default; }
 <script src="js/play-report.js"></script>
 <script src="js/load-progress.js"></script>
 <script src="js/play-disc.js"></script>
+<script src="js/play-disc-patch.js"></script>
 <script src="js/legaia-saves.js"></script>
 -->
 <header class="page-header">
@@ -628,7 +642,7 @@ div.play-vis-head { cursor: default; }
       <button class="play-dock-btn" type="button" data-panel="saves" aria-expanded="false" aria-controls="play-saves-card"
               title="Export the running session, or import a .lgsf / memory-card save.">Saves</button>
       <button class="play-dock-btn" type="button" data-panel="expansion" aria-expanded="false" aria-controls="play-expansion-card"
-              title="Install and enable an expansion pack (experimental, incomplete).">Expansion pack</button>
+              title="Your mods: install and enable an expansion pack (experimental, incomplete), or play a disc patch (.ppf). Dropping either anywhere on the page works too.">Mods</button>
       <button class="play-dock-btn" type="button" data-panel="keys" aria-expanded="false" aria-controls="play-keys-card"
               title="The keyboard and controller bindings, the stick dead zone and the key reset.">Controls</button>
     </div>
@@ -652,7 +666,9 @@ div.play-vis-head { cursor: default; }
       </div>
 
       <div class="play-card" id="play-expansion-card" data-panel="expansion" hidden>
-        <h3>Expansion pack <span class="play-experimental">experimental, incomplete</span></h3>
+        <h3>Mods</h3>
+        <p class="play-mods-line" id="play-mods-line" aria-live="polite">No mods: the game as it shipped.</p>
+        <h4>Expansion pack <span class="play-experimental">experimental, incomplete</span></h4>
         <label class="play-save-import">Install another pack (.lxpack, or drop one on this card)
           <input type="file" id="expansion-import" accept=".lxpack" disabled>
         </label>
@@ -664,6 +680,15 @@ div.play-vis-head { cursor: default; }
                   title="Leave the running game for the title card, where New Game and Continue play with the pack now enabled (or with none).">Back to title</button>
         </div>
         <div class="play-save-status" id="expansion-status" aria-live="polite">Load a disc first. Off by default. Expansion packs are experimental and incomplete: enabling one adds its maps and custom game modes to the Scenes list, and New Game and Continue play with it.</div>
+        <h4>Disc patch</h4>
+        <label class="play-save-import">Play a disc patch (.ppf: a randomizer seed, a translation, a texture edit)
+          <input type="file" id="disc-patch-import" accept=".ppf">
+        </label>
+        <div class="play-btn-row">
+          <button id="disc-patch-remove" type="button" disabled
+                  title="Play your disc without the patch again (the disc reloads).">Remove patch</button>
+        </div>
+        <div class="play-save-status" id="disc-patch-status" aria-live="polite">No patch. A patch is laid over your disc as it is read: nothing is written, and it is gone when you leave the page. It stacks with an expansion pack. <a href="guides/installing-mods.html#disc-patches">About disc patches</a>.</div>
       </div>
 
       <div class="play-card play-keys-card" id="play-keys-card" data-panel="keys" hidden>
@@ -677,6 +702,11 @@ div.play-vis-head { cursor: default; }
           </label>
         </div>
         <p class="play-pad-line">Controller: <span id="play-pad-status">No controller (press a button on one)</span></p>
+        <details class="play-rebind" id="play-rebind">
+          <summary title="Bind each button to a key or a controller button, with or without a game running (the desktop launcher's Controls page; in game, the pause menu's Key Config does the same). Remembered for your next visit.">Rebind keys and buttons</summary>
+          <p class="play-pad-line" id="play-rebind-status" aria-live="polite">Change a row, then press a key or a controller button. Esc cancels.</p>
+          <div class="play-keys play-rebind-rows" id="play-rebind-rows"></div>
+        </details>
         <div class="play-keys" id="play-keys">
           <kbd data-key="ArrowUp">&uarr;&darr;&larr;&rarr;</kbd><span>Walk (camera-relative)</span>
           <kbd data-key="KeyW">W A S D</kbd><span>Walk, same as the arrows</span>
@@ -698,7 +728,7 @@ div.play-vis-head { cursor: default; }
           <kbd>F11</kbd><span>Fullscreen on / off, as the Fullscreen button</span>
           <kbd>Touch</kbd><span>On-screen pad over the picture: the Touch pad button shows or hides it</span>
           <kbd>Pad</kbd><span>A controller plays by position (bottom Cross, right Circle, left Square, top Triangle); the left stick walks. Every connected pad drives the player</span>
-          <kbd>Pad rebind</kbd><span>Pause menu, Options, Select: Key Config takes a key or a controller button on each row</span>
+          <kbd>Pad rebind</kbd><span>Rebind keys and buttons above, any time; in game, Pause menu, Options, Select: Key Config does the same</span>
           <!-- The host hotkeys, listed from the engine's own table
                (`host_hotkeys_json`) once a runtime is up. -->
         </div>
@@ -739,9 +769,9 @@ div.play-vis-head { cursor: default; }
           <button id="play-fullscreen" class="btn-accent" type="button" title="Present the viewport full screen (F11; Esc to exit)">&#9974; Fullscreen</button>
           <button id="play-touch-pad" type="button" aria-pressed="false"
                   title="Show or hide the on-screen pad (D-pad, face buttons, shoulders, Start and Select) for a touch screen. Shown by default on a phone or tablet; remembered.">Touch pad</button>
-          <label class="play-volume" title="Output level: the whole mix, music, sound effects, voices and movies (the window's Master volume; Music and SFX below set the two buses)">
-            &#9834; <input type="range" id="play-volume" min="0" max="10" step="0.5" value="1">
-            <span id="play-volume-value">1x</span>
+          <label class="play-volume" title="Master volume, 0-100%: the whole mix, music, sound effects, voices and movies (the desktop's Master volume row, same scale and default, persisted with the other options). Music and SFX below set the two buses.">
+            &#9834; <input type="range" id="play-volume" min="0" max="100" step="5" value="25">
+            <span id="play-volume-value">25%</span>
           </label>
           <label class="play-dev-menu"
                  title="Overlay the retail developer menu on the running scene (the native window's LEGAIA_DEV_MENU opt-in). Edits your own session only; off every page load by design - nothing in a link or in storage can carry it.">
@@ -756,7 +786,7 @@ div.play-vis-head { cursor: default; }
             <input type="checkbox" id="play-diag-rows"> Diagnostics
           </label>
           <label class="play-dev-menu"
-                 title="Free-angle movement (on by default): the movement vector follows the camera azimuth at full angular resolution instead of retail's quantised 8-way remap (the native window's R toggle, persisted like its other options). Simulation knob - off keeps the retail decode, and Retail-faithful forces it off.">
+                 title="Free-angle movement (on by default): the movement vector follows the camera azimuth at full angular resolution instead of retail's quantised 8-way remap (the native window's R toggle, persisted like its other options). Simulation knob - off keeps the retail decode, and Original game only forces it off.">
             <input type="checkbox" id="play-precise-move" checked> Free-angle movement
           </label>
           <label class="play-dev-menu"
@@ -801,14 +831,14 @@ div.play-vis-head { cursor: default; }
               </select>
             </label>
             <label class="play-dev-menu">
-              <input type="checkbox" id="play-retail-mode"> Retail-faithful (all enhancements off; your settings kept)
+              <input type="checkbox" id="play-retail-mode"> Original game only (all enhancements off; your settings kept)
             </label>
             <button id="play-visuals-reset" type="button">Reset to defaults</button>
           </div>
           <details class="play-vis-more play-vis-more-actions"><summary>What these three controls do</summary>
             <ul>
-              <li><strong>Look and feel.</strong> The desktop launcher's and the game window's F12 first row, over the same preset (legaia_engine_session::look_and_feel). Enhanced: every setting on this page that changes how the game looks or plays back on the port's choices (the sound levels stay yours). Original: as on a PlayStation - Retail-faithful plus PSX rasterisation. Custom: any other mix; picking it from Original goes back to the mix you left.</li>
-              <li><strong>Retail-faithful.</strong> Retail-faithful (the native --retail): every enhancement off - the scene-entry pulse, smart monsters, overworld markers, the saved-chain Arts list and the ledge-hop landing guard off, the battle kernels on retail's own, and every engine-only option pinned to retail (enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, 4/8-way movement, no flash slew, retail tile windows). Your own settings are not overwritten, and the box is remembered for your next visit, as the launcher remembers its Retail row; untick to get your settings back.</li>
+              <li><strong>Look and feel.</strong> The desktop launcher's and the game window's F12 first row, over the same preset (legaia_engine_session::look_and_feel). Enhanced: every setting on this page that changes how the game looks or plays back on the port's choices (the sound levels stay yours). Original: as on a PlayStation - Original game only plus PlayStation pixel look. Custom: any other mix; picking it from Original goes back to the mix you left.</li>
+              <li><strong>Original game only.</strong> Original game only (the native --retail): every enhancement off - the scene-entry pulse, smart monsters, overworld markers, the saved-chain Arts list and the ledge-hop landing guard off, the battle kernels on retail's own, and every engine-only option pinned to retail (enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, 4/8-way movement, no flash slew, retail tile windows). Your own settings are not overwritten, and the box is remembered for your next visit, as the launcher remembers its Retail row; untick to get your settings back.</li>
               <li><strong>Reset to defaults.</strong> Put every setting in this panel back to the port's shipped defaults (stored like your other options).</li>
             </ul>
           </details>
@@ -861,10 +891,10 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>Dissolve walls and roofs between the camera and your character to a see-through dither so you can always spot yourself (the native window's default-on occlusion-fade enhancement, F4 on both, persisted; retail relies on authored camera framing instead). Presentation only - the simulation never changes.</p></details>
             </li>
             <li class="play-vis-row">
-              <label class="play-vis-head"><input type="checkbox" id="play-entry-pulse" checked> <span class="play-vis-name">Entry pulse</span>
+              <label class="play-vis-head"><input type="checkbox" id="play-entry-pulse" checked> <span class="play-vis-name">Living ground pulse</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Keeps a few scenes&rsquo; living-flesh ground rolling, which retail leaves still. Applies at the next scene entry.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Scene-entry pulse: the rolling vertex-morph envelope over the morph packs retail never arms at entry (the Juggernaut's flesh ground in Rim Elm). On by default, as on the native window; untick for the native --no-entry-pulse (the desktop launcher's Living ground pulse row), which draws those scenes static as retail does. Takes effect at the next scene entry; Retail-faithful holds it off.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Scene-entry pulse: the rolling vertex-morph envelope over the morph packs retail never arms at entry (the Juggernaut's flesh ground in Rim Elm). On by default, as on the native window; untick for the native --no-entry-pulse (the desktop launcher's Living ground pulse row), which draws those scenes static as retail does. Takes effect at the next scene entry; Original game only holds it off.</p></details>
             </li>
             <li class="play-vis-row">
               <div class="play-vis-head"><span class="play-vis-name">Camera distance</span> <kbd>T</kbd>
@@ -874,16 +904,16 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>Cycle the follow camera's distance preset (retail, far, farther) - the native window's T key, persisted with the other options. Framing only - the simulation never changes.</p></details>
             </li>
             <li class="play-vis-row">
-              <label class="play-vis-head"><input type="checkbox" id="play-psx-render"> <span class="play-vis-name">PSX rasterisation</span>
+              <label class="play-vis-head"><input type="checkbox" id="play-psx-render"> <span class="play-vis-name">PlayStation pixel look</span>
                 <span class="play-vis-tag is-retail">Retail look</span></label>
               <p class="play-vis-desc">The PS1&rsquo;s own 320&times;240 picture: chunky pixels, wobbling vertices and 15-bit colour dither. Off draws a clean image.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>PSX rasterisation: draw the whole frame at the PS1's own 320x240 and magnify it with square pixels, snap every vertex to that pixel grid (the PS1's integer screen coordinates - the vertex jitter) and dither each shaded pixel down to 15-bit colour with the PSX 4x4 matrix (the native window's --psx-render). Off draws the clean render at the canvas resolution; presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>PlayStation pixel look: draw the whole frame at the PS1's own 320x240 and magnify it with square pixels, snap every vertex to that pixel grid (the PS1's integer screen coordinates - the vertex jitter) and dither each shaded pixel down to 15-bit colour with the PSX 4x4 matrix (the native window's --psx-render). Off draws the clean render at the canvas resolution; presentation only.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-integer-scale"> <span class="play-vis-name">Pixel-exact scaling</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
-              <p class="play-vis-desc">Keeps the picture at a whole multiple of 320&times;240, so every pixel is one size. PSX rasterisation always does.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Pixel-exact scaling: show the clean picture only at the largest whole multiple of 320x240 device pixels the page offers, the rest left as letterbox, so every stage pixel of the menus and text is one size (OptionsState::integer_scale, the native window's launcher row of the same name, persisted with the other options). PSX rasterisation is whole-step either way; off, a clean picture stretches to the layout.</p></details>
+              <p class="play-vis-desc">Keeps the picture at a whole multiple of 320&times;240, so every pixel is one size. PlayStation pixel look always does.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Pixel-exact scaling: show the clean picture only at the largest whole multiple of 320x240 device pixels the page offers, the rest left as letterbox, so every stage pixel of the menus and text is one size (OptionsState::integer_scale, the native window's launcher row of the same name, persisted with the other options). PlayStation pixel look is whole-step either way; off, a clean picture stretches to the layout.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-view-aspect">
@@ -895,7 +925,7 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Aspect</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Widescreen: more of the world shows at the sides; menus, the HUD and text keep their 4:3 shape in the middle. 4:3 is the original picture.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, while the HUD, menus and text stay in the centred 4:3 picture. Match window takes the browser window's own shape. Retail-faithful pins 4:3.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, while the HUD, menus and text stay in the centred 4:3 picture. Match window takes the browser window's own shape. Original game only pins 4:3.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-render-scale">
@@ -907,7 +937,7 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Resolution</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
               <p class="play-vis-desc">How many pixels the picture is drawn with: the page&rsquo;s own size, or the PS1&rsquo;s 240 lines and whole steps of it.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>The internal render resolution (OptionsState::render_scale, the native window's Resolution row): Window draws at the page's own size; Native is the PlayStation's 240 lines at the chosen aspect (426x240 at 16:9), and 2x / 3x / 4x whole steps of it. PSX rasterisation always draws its native 240 lines.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>The internal render resolution (OptionsState::render_scale, the native window's Resolution row): Window draws at the page's own size; Native is the PlayStation's 240 lines at the chosen aspect (426x240 at 16:9), and 2x / 3x / 4x whole steps of it. PlayStation pixel look always draws its native 240 lines.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-pillarbox-cutscenes"> <span class="play-vis-name">Pillarbox cutscenes</span>
@@ -916,13 +946,24 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>Pillarbox cutscenes (OptionsState::pillarbox_cutscenes, the native window's row of the same name): while a script owns the field shot, black bars ease in over the widened sides so the scene plays at 4:3, and ease out when it lets go. Off, the default, keeps cutscenes widened.</p></details>
             </li>
             <li class="play-vis-row">
-              <label class="play-vis-head"><input type="checkbox" id="play-retail-view-window" checked> <span class="play-vis-name">Retail tile crop</span>
+              <label class="play-vis-head"><select id="play-ui-layout">
+                <option value="wide-large">Wide Large</option>
+                <option value="wide">Wide</option>
+                <option value="original">Original</option>
+              </select> <span class="play-vis-name">UI layout</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Where the HUD, dialogue boxes, menus and shops sit in widescreen: Wide moves them to the screen&rsquo;s edges, Wide Large also draws them a quarter larger, Original keeps the 4:3 layout. On a 4:3 picture every choice is the original.</p>
+              <div class="play-ui-layout-picker" id="play-ui-layout-picker" role="radiogroup" aria-label="UI layout presets"></div>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows, the post-battle report, the pause menu and the shops. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large scales by a whole number of pixels so text stays crisp. Dialogue boxes snap to the top or bottom edge; the pause menu's and the shops' columns part toward the edges, and under Wide Large draw a quarter larger where the screen is tall enough. Original game only pins Original. The pictures are drawn from the presets' own rules.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><input type="checkbox" id="play-retail-view-window" checked> <span class="play-vis-name">Original ground culling</span>
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Draws only the ground tiles the PS1 camera would see, so scenery behind the camera stays out of shot. Off draws the whole map.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Retail's visible-tile crop: draw only the terrain tiles the PS1's camera window covers, the window widened to match when the camera sits further back (far / farther); a dragged, tilted or zoomed camera draws the whole walk area the player stands in, never another area of the map (the retail_view_window option, persisted like the native config). Off draws the whole scene.</p></details>
             </li>
             <li class="play-vis-row">
-              <label class="play-vis-head"><input type="checkbox" id="play-retail-static-window" checked> <span class="play-vis-name">Retail object window</span>
+              <label class="play-vis-head"><input type="checkbox" id="play-retail-static-window" checked> <span class="play-vis-name">Original prop culling</span>
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Hides props outside the camera&rsquo;s area as the PS1 does. Off draws every prop in the map.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Retail static-object windowing: placed objects outside the camera's tile window are not drawn (the retail_static_window option, persisted like the native config). Off draws every placement.</p></details>
@@ -933,75 +974,83 @@ div.play-vis-head { cursor: default; }
           <summary>Gameplay tweaks</summary>
           <div class="play-btn-row">
             <label class="play-dev-menu"
-                   title="Smooth motion: the field and battle cameras, your character's walk, the townsfolk and cutscene walkers, and the L1 map screen move every frame; the original steps them 15 to 30 times a second (the desktop launcher's Smooth motion row; play-window --no-smooth-motion turns it off). Presentation only - the game plays the same. Retail-faithful holds it off. Remembered for your next visit.">
+                   title="Smooth motion: the field and battle cameras, your character's walk, the townsfolk and cutscene walkers, and the L1 map screen move every frame; the original steps them 15 to 30 times a second (the desktop launcher's Smooth motion row; play-window --no-smooth-motion turns it off). Presentation only - the game plays the same. Original game only holds it off. Remembered for your next visit.">
               <input type="checkbox" id="play-smooth-motion" checked> Smooth motion
             </label>
             <label class="play-dev-menu"
-                   title="Instant controls: on the field and the world map your character answers a button on the frame you press it; the original acts on it a frame late, so a very short tap can go unread (the launcher's Instant controls row; play-window --no-instant-controls turns it off). Retail-faithful holds it off. Remembered for your next visit.">
+                   title="Instant controls: on the field and the world map your character answers a button on the frame you press it; the original acts on it a frame late, so a very short tap can go unread (the launcher's Instant controls row; play-window --no-instant-controls turns it off). Original game only holds it off. Remembered for your next visit.">
               <input type="checkbox" id="play-instant-controls" checked> Instant controls
             </label>
             <label class="play-dev-menu"
-                   title="Skip loading pauses: no black holds around the pause menu, shops, doors and the end of a battle, which the original waits through while the disc loads (the launcher's Skip loading pauses row; play-window --load-pauses plays them). Retail-faithful plays them. Remembered for your next visit.">
+                   title="Skip loading pauses: no black holds around the pause menu, shops, doors and the end of a battle, which the original waits through while the disc loads (the launcher's Skip loading pauses row; play-window --load-pauses plays them). Original game only plays them. Remembered for your next visit.">
               <input type="checkbox" id="play-skip-load-pauses" checked> Skip loading pauses
             </label>
             <label class="play-dev-menu"
-                   title="Now and then a capturable Seru spawns shiny: +35% stats, and once caught its magic deals +35% damage (the patcher's --shiny-seru; the desktop launcher's Shiny Seru row, play-window --no-shiny-seru turns it off). Not retail; Retail-faithful holds it off. Starts on the engine's default.">
+                   title="Now and then a capturable Seru spawns shiny: +35% stats, and once caught its magic deals +35% damage (the patcher's --shiny-seru; the desktop launcher's Shiny Seru row, play-window --no-shiny-seru turns it off). Not retail; Original game only holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-shiny-seru"> Shiny Seru
             </label>
             <label class="play-dev-menu"
-                   title="A successful escape banks 5% of the fled fight's EXP into every party member (the patcher's --flee-exp; play-window --flee-exp). Not retail; Retail-faithful holds it off.">
+                   title="A successful escape banks 5% of the fled fight's EXP into every party member (the patcher's --flee-exp; play-window --flee-exp). Not retail; Original game only holds it off.">
               <input type="checkbox" id="play-flee-exp"> Run-away EXP
             </label>
             <label class="play-dev-menu"
-                   title="Jette's Absolute Fortress keeps its random battles and its Door of Light on a save that left the Floating Castle with under a minute on the clock (the patcher's --fortress-encounter-fix; play-window --no-fortress-encounter-fix turns it off). A healthy save plays the same either way; Retail-faithful holds it off. Starts on the engine's default.">
+                   title="Jette's Absolute Fortress keeps its random battles and its Door of Light on a save that left the Floating Castle with under a minute on the clock (the patcher's --fortress-encounter-fix; play-window --no-fortress-encounter-fix turns it off). A healthy save plays the same either way; Original game only holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-fortress-fix"> Fortress battles fix
             </label>
             <label class="play-dev-menu"
-                   title="A spar with Tetsu fought before Mei measures Vahn still counts, so talking to Tetsu afterwards brings the hunters home; in the original the story cannot go on (play-window --no-tetsu-spar-fix turns it off). A game played in the original order plays the same either way; Retail-faithful holds it off. Starts on the engine's default.">
+                   title="A spar with Tetsu fought before Mei measures Vahn still counts, so talking to Tetsu afterwards brings the hunters home; in the original the story cannot go on (play-window --no-tetsu-spar-fix turns it off). A game played in the original order plays the same either way; Original game only holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-tetsu-spar-fix"> Tetsu spar order fix
             </label>
             <label class="play-dev-menu"
-                   title="The Point Card and the Lippian Flute can only be aimed at monsters; in the original one Left from the first monster can step onto the ally your last item targeted, and a Point Card spent there freezes the fight (play-window --no-enemy-item-cursor-fix turns it off). Retail-faithful holds it off. Starts on the engine's default.">
+                   title="The Point Card and the Lippian Flute can only be aimed at monsters; in the original one Left from the first monster can step onto the ally your last item targeted, and a Point Card spent there freezes the fight (play-window --no-enemy-item-cursor-fix turns it off). Original game only holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-enemy-item-cursor-fix"> Enemy items aim at enemies
             </label>
             <label class="play-dev-menu"
-                   title="Elemental jewels, guards and All Guard protect against the boss cinematic casts (Xain, Cort, the Delilas trio), which retail lets through (the patcher's --jewel-fix; play-window --jewel-fix). Not retail; Retail-faithful holds it off.">
+                   title="Elemental jewels, guards and All Guard protect against the boss cinematic casts (Xain, Cort, the Delilas trio), which retail lets through (the patcher's --jewel-fix; play-window --jewel-fix). Not retail; Original game only holds it off.">
               <input type="checkbox" id="play-jewel-fix"> Boss casts respect jewels
             </label>
             <label class="play-dev-menu"
-                   title="Stops the retail battle softlock where a party member's HP readout stops short of their live HP and the battle waits on it forever, the camera circling (play-window --no-hp-readout-guard turns it off). A port fix with no patcher twin; Retail-faithful holds it off. Starts on the engine's default.">
+                   title="Stops the retail battle softlock where a party member's HP readout stops short of their live HP and the battle waits on it forever, the camera circling (play-window --no-hp-readout-guard turns it off). A port fix with no patcher twin; Original game only holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-hp-readout-guard"> Battle freeze guard
             </label>
             <label class="play-dev-menu"
-                   title="After Iota's attack, a monster turned to stone stands back at full size; the original leaves it shrunk to a sliver (play-window --no-stone-scale-fix turns it off). A fix of an original oversight; Retail-faithful holds it off. Starts on the engine's default.">
+                   title="After Iota's attack, a monster turned to stone stands back at full size; the original leaves it shrunk to a sliver (play-window --no-stone-scale-fix turns it off). A fix of an original oversight; Original game only holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-stone-scale-fix"> Stoned foes keep their size
             </label>
             <label class="play-dev-menu"
-                   title="Walking into the Bio Castle on the Drake overworld from any side takes you through its door; the original opens that door from the west side only (play-window --no-bio-castle-approach turns it off). An enhancement; Retail-faithful holds it off. Starts on the engine's default.">
+                   title="Walking into the Bio Castle on the Drake overworld from any side takes you through its door; the original opens that door from the west side only (play-window --no-bio-castle-approach turns it off). An enhancement; Original game only holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-bio-castle-approach"> Bio Castle from any side
             </label>
             <label class="play-dev-menu"
-                   title="A character healed in battle by an item, a Grail or a healing spell shows the amount over them in green. The original throws no number for a heal and only counts the HP figure up (play-window --heal-numerals turns it on). Off by default; Retail-faithful holds it off.">
+                   title="A character healed in battle by an item, a Grail or a healing spell shows the amount over them in green. The original throws no number for a heal and only counts the HP figure up (play-window --heal-numerals turns it on). Off by default; Original game only holds it off.">
               <input type="checkbox" id="play-heal-numerals"> Heal numbers
             </label>
             <label class="play-dev-menu"
-                   title="Now and then a won battle also grants one random piece of equipment, on top of the normal drop (a 5% roll; the patcher's --equipment-drops; play-window --equipment-drops). Not retail; Retail-faithful holds it off.">
+                   title="Now and then a won battle also grants one random piece of equipment, on top of the normal drop (a 5% roll; the patcher's --equipment-drops; play-window --equipment-drops). Not retail; Original game only holds it off.">
               <input type="checkbox" id="play-bonus-drop"> Bonus equipment drops
             </label>
             <label class="play-dev-menu"
-                   title="The pause menu's Save row works in every scene, not only on the world map and at save points as in the original (play-window --save-anywhere). Not retail; Retail-faithful holds it off.">
+                   title="The pause menu's Save row works in every scene, not only on the world map and at save points as in the original (play-window --save-anywhere). Not retail; Original game only holds it off.">
               <input type="checkbox" id="play-save-anywhere"> Save anywhere
             </label>
             <label class="play-dev-menu"
-                   title="A faster, platformer-style walk in towns and dungeons: momentum, Square to jump (and again in mid-air), R2 to dash, the run button to sprint (play-window --action-movement). Not retail; Retail-faithful holds it off.">
+                   title="A faster, platformer-style walk in towns and dungeons: momentum, Square to jump (and again in mid-air), R2 to dash, the run button to sprint (play-window --action-movement). Not retail; Original game only holds it off.">
               <input type="checkbox" id="play-action-movement"> Action movement
+            </label>
+            <label class="play-dev-menu"
+                   title="Monsters aim single-target attacks at the weakest living party member instead of retail's uniform random pick (the desktop launcher's Smarter monsters row, play-window --smart-monsters). Not retail; the random stream is unchanged; Original game only holds it off.">
+              <input type="checkbox" id="play-smart-monsters"> Smarter monsters
+            </label>
+            <label class="play-dev-menu"
+                   title="The Arts command opens the port's saved-chain list instead of retail's per-press directional input (the native --arts-saved-list, the launcher's Saved-chain Arts list row). Not retail; Original game only holds it off. Remembered for your next visit.">
+              <input type="checkbox" id="play-arts-saved-list"> Saved-chain Arts list
             </label>
           </div>
         </details>
         <details class="play-battle-tools" id="play-battle-tuning">
           <summary>Battle tuning</summary>
           <div class="play-btn-row">
-            <label title="Multiplies every monster's EXP reward (the patcher's --exp-scale; play-window --exp-rate). 1x is retail; Retail-faithful holds it at 1x.">
+            <label title="Multiplies every monster's EXP reward (the patcher's --exp-scale; play-window --exp-rate). 1x is retail; Original game only holds it at 1x.">
               EXP rate
               <select id="play-exp-rate">
                 <option value="1000">1x</option>
@@ -1012,7 +1061,7 @@ div.play-vis-head { cursor: default; }
                 <option value="500">0.5x</option>
               </select>
             </label>
-            <label title="Multiplies every monster's HP / MP / ATK / UDF / LDF / INT / SPD; EXP, gold and drops stay retail (a uniform --enemy-stat-scale; play-window --enemy-stat-scale). 1x is retail; Retail-faithful holds it at 1x.">
+            <label title="Multiplies every monster's HP / MP / ATK / UDF / LDF / INT / SPD; EXP, gold and drops stay retail (a uniform --enemy-stat-scale; play-window --enemy-stat-scale). 1x is retail; Original game only holds it at 1x.">
               Enemy strength
               <select id="play-enemy-stats">
                 <option value="1000">1x</option>
@@ -1026,7 +1075,7 @@ div.play-vis-head { cursor: default; }
               </select>
             </label>
             <label title="Multiplies how many hits monsters land with their standard attacks by dividing each attack's AGL price; a monster keeps at least one hit (the patcher's --enemy-attack-count; play-window --enemy-attack-count). 1x is retail.">
-              Enemy attacks
+              Enemy attack count
               <select id="play-enemy-attacks">
                 <option value="1000">1x</option>
                 <option value="1500">1.5x</option>
@@ -1035,7 +1084,7 @@ div.play-vis-head { cursor: default; }
                 <option value="500">0.5x</option>
               </select>
             </label>
-            <label title="AP the Spirit command charges into the gauge; 32 is retail, negative drains it (the patcher's --spirit-ap; play-window --spirit-ap). Retail-faithful holds 32.">
+            <label title="AP the Spirit command charges into the gauge; 32 is retail, negative drains it (the patcher's --spirit-ap; play-window --spirit-ap). Original game only holds 32.">
               Spirit AP
               <select id="play-spirit-ap">
                 <option value="32">32</option>
@@ -1048,7 +1097,7 @@ div.play-vis-head { cursor: default; }
                 <option value="-32">-32</option>
               </select>
             </label>
-            <label title="AP a party member gains per 100% of max HP an enemy hit takes; 100 is retail, negative drains it (the patcher's --damage-ap; play-window --damage-ap). Retail-faithful holds 100.">
+            <label title="AP a party member gains per 100% of max HP an enemy hit takes; 100 is retail, negative drains it (the patcher's --damage-ap; play-window --damage-ap). Original game only holds 100.">
               AP from damage
               <select id="play-damage-ap">
                 <option value="100">100</option>
@@ -1060,7 +1109,7 @@ div.play-vis-head { cursor: default; }
                 <option value="-100">-100</option>
               </select>
             </label>
-            <label title="One catch chance for every capturable Seru; Original keeps each Seru's own (the patcher's --seru-catch-rate; play-window --seru-catch-rate). Retail-faithful holds Original.">
+            <label title="One catch chance for every capturable Seru; Original keeps each Seru's own (the patcher's --seru-catch-rate; play-window --seru-catch-rate). Original game only holds Original.">
               Seru catch rate
               <select id="play-seru-catch-rate">
                 <option value="-1">Original</option>
@@ -1081,10 +1130,6 @@ div.play-vis-head { cursor: default; }
             </label>
             <button id="play-party-apply" type="button">Apply party</button>
             <label class="play-dev-menu"
-                   title="Monsters aim single-target attacks at the weakest living party member instead of retail's uniform random pick (the desktop launcher's Smarter monsters row, play-window --smart-monsters). Not retail; the random stream is unchanged; Retail-faithful holds it off.">
-              <input type="checkbox" id="play-smart-monsters"> Smart monsters
-            </label>
-            <label class="play-dev-menu"
                    title="Debug: outline every battle effect sprite so a spawn stays visible when its texture is not resident (the native window's LEGAIA_DIAG_FX). Retail draws no outline.">
               <input type="checkbox" id="play-fx-outline"> Effect outlines
             </label>
@@ -1099,10 +1144,6 @@ div.play-vis-head { cursor: default; }
             <label class="play-dev-menu"
                    title="Pace voiced battle frames (summons, item and Spirit lines, arts shouts) on PCSX-Redux's CD timing, which the retail captures were recorded on, instead of a console's (the native LEGAIA_BATTLE_CD_TIMING=pcsx-redux). Off plays at hardware pacing. Lasts for this session only.">
               <input type="checkbox" id="play-battle-pcsx-cd-timing"> PCSX-Redux battle voice pacing
-            </label>
-            <label class="play-dev-menu"
-                   title="The Arts command opens the port's saved-chain list instead of retail's per-press directional input (the native --arts-saved-list, the launcher's Saved-chain Arts list row). Not retail; Retail-faithful holds it off. Remembered for your next visit.">
-              <input type="checkbox" id="play-arts-saved-list"> Saved-chain Arts list
             </label>
             <label title="Walk straight into a minigame from this scene, through the same door warp a casino, arena or fishing-spot door arms (the native L / O / B / M / K keys); Dance how-to opens the tutorial floor (the native U key). Start leaves it.">
               Minigame
@@ -1336,7 +1377,7 @@ div.play-vis-head { cursor: default; }
       world at the sides, while menus, the HUD and text keep their 4:3 shape in the middle. Fades and
       tints cover the whole picture; the title and movies sit in the middle with black beside them.
       <em>Resolution</em> picks how many pixels it is drawn with, and <em>Pillarbox cutscenes</em>
-      plays scripted scenes at 4:3. Retail-faithful draws 4:3.</li>
+      plays scripted scenes at 4:3. Original game only draws 4:3.</li>
     <li><strong>Where it shows its 4:3 roots.</strong> The battle-entry shatter breaks up the whole
       widened picture and fog sheets drift on past the old screen edge, but some rooms end just past
       the 4:3 edge and show the darkness beyond them at the sides, and the battle entries a few fights
@@ -1736,7 +1777,44 @@ div.play-vis-head { cursor: default; }
     });
   }
 
+  /* The disc as picked (or cached), before any patch: a patch chosen or
+   * removed later reloads from it. */
+  let baseDisc = null;
+  /* The disc patch (js/play-disc-patch.js) laid over every load:
+   * `{ name, patch }`, or null. Session-only, as a pack is: every visit
+   * starts with the disc as it is. */
+  let discPatch = null;
+
+  /* The pack the player had on when a patch change reloads the disc: the
+   * new session turns it back on (`expansionDiscReady`). */
+  let carryPack = null;
+
   async function load(file) {
+    carryPack = baseDisc && expansionBytes && lastExpansionInfo && lastExpansionInfo.ok
+      ? { bytes: expansionBytes, name: (lastExpansionInfo.pack && lastExpansionInfo.pack.name) || 'the pack' }
+      : null;
+    baseDisc = file;
+    const blob = file instanceof Blob ? file : file && file.blob;
+    if (!discPatch || !window.LegaiaDiscPatch) return loadDisc(file);
+    if (!(blob instanceof Blob)) {
+      discPatchMsg(`${discPatch.name} was not applied: this disc source cannot take a patch.`, true);
+      return loadDisc(file);
+    }
+    statusEl.textContent = `Applying ${discPatch.name}…`;
+    let patched;
+    try {
+      patched = await window.LegaiaDiscPatch.apply(blob, discPatch.patch);
+    } catch (e) {
+      discPatchMsg(`${discPatch.name} was not applied: ${e && e.message ? e.message : e}`, true);
+      discPatch = null;
+      renderModsLine();
+      return loadDisc(file);
+    }
+    discPatchMsg(`Playing with ${discPatch.name}${discPatch.patch.description ? ` (${discPatch.patch.description})` : ''}, laid over ${file.name || 'your disc'}. Remove patch goes back to the disc as it is.`);
+    return loadDisc(new File([patched], file.name || 'disc.bin'));
+  }
+
+  async function loadDisc(file) {
     statusEl.textContent = 'Loading the engine…';
     const prog = LoadProgress.create(statusEl);
     try {
@@ -1774,7 +1852,7 @@ div.play-vis-head { cursor: default; }
       if (typeof window.__playListHotkeys === 'function') window.__playListHotkeys(runtime);
       if (typeof window.__playApplyDevMenu === 'function') window.__playApplyDevMenu();
       /* The option boxes reflect the engine's persisted options - after the
-       * page's session switches (Retail-faithful pins them) are applied; the
+       * page's session switches (Original game only pins them) are applied; the
        * battle tools are session-only and start at the engine defaults. */
       if (typeof window.__playSyncAfterRuntime === 'function') window.__playSyncAfterRuntime(false);
       setSaveUi(true);
@@ -1854,6 +1932,7 @@ div.play-vis-head { cursor: default; }
     expansionUnloadBtn.disabled = !ok;
     const title = document.getElementById('play-scene-title');
     if (title) title.textContent = ok ? `Scenes + ${pickerPack.name}` : 'Scenes';
+    if (typeof window.__playRenderModsLine === 'function') window.__playRenderModsLine();
   }
 
   /* The engine's answer to the last load (`load_expansion`'s JSON). */
@@ -1925,6 +2004,16 @@ div.play-vis-head { cursor: default; }
     expansionInput.disabled = false;
     expansionMsg('Off: the game as it shipped. Enable a pack above to add its maps and custom game modes to the Scenes list (experimental, incomplete).');
     if (packLibrary) packLibrary.render();
+    renderModsLine();
+    /* A patch change reloaded the disc under a pack the player had on. */
+    if (carryPack) {
+      const keep = carryPack;
+      carryPack = null;
+      loadExpansionBytes(keep.bytes, keep.name);
+      renderModsLine();
+      return;
+    }
+    installPackFromUrl();
     /* Nothing enables a pack on its own: every visit starts off, and only
      * the card's Enable turns one on. A hand-off that names one - the
      * workbench's Play in browser, the custom game modes page's Play in 3D
@@ -2014,6 +2103,8 @@ div.play-vis-head { cursor: default; }
     runtime: () => runtime,
     load: (bytes, from) => { loadExpansionBytes(bytes, from); return lastExpansionInfo; },
     status: expansionMsg,
+    /* The last pack of a set turned off: the card's Disable. */
+    unload: () => expansionUnloadBtn.click(),
     mount: document.getElementById('expansion-library'),
   }) : null;
 
@@ -2063,6 +2154,143 @@ div.play-vis-head { cursor: default; }
     }
     expansionMsg('Off: the game as it shipped. The pack\'s progress stays in your saves.');
   });
+
+  /* ---------------- disc patch + the Mods line ---------------- */
+
+  const discPatchInput = document.getElementById('disc-patch-import');
+  const discPatchRemove = document.getElementById('disc-patch-remove');
+  const discPatchStatus = document.getElementById('disc-patch-status');
+  const modsLine = document.getElementById('play-mods-line');
+
+  function discPatchMsg(text, bad) {
+    discPatchStatus.textContent = text;
+    discPatchStatus.classList.toggle('is-error', !!bad);
+  }
+
+  /* One line naming every active mod, the launcher's Pack / disc rows in
+   * one place. */
+  function renderModsLine() {
+    const parts = [];
+    let pack = null;
+    try { pack = runtime ? JSON.parse(runtime.expansion_info_json()).pack : null; } catch (e) { pack = null; }
+    if (pack && pack.id) parts.push(`expansion pack ${pack.name || pack.id} ${pack.version || ''}`.trim());
+    if (discPatch) parts.push(`disc patch ${discPatch.name}`);
+    modsLine.textContent = parts.length ? `Active: ${parts.join(' + ')}.` : 'No mods: the game as it shipped.';
+    discPatchRemove.disabled = !discPatch;
+  }
+  window.__playRenderModsLine = renderModsLine;
+
+  /* A patch picked or dropped: parse it, then reload the disc under it when
+   * one is up (asking first if a game is running). */
+  async function setDiscPatch(bytes, name) {
+    let patch;
+    try {
+      patch = window.LegaiaDiscPatch.parse(bytes);
+    } catch (e) {
+      discPatchMsg(`${name} is not a disc patch this page can play: ${e && e.message ? e.message : e}`, true);
+      return;
+    }
+    if (baseDisc && view && !window.confirm(`Restart on your disc with ${name}? The running game ends (export a save first to keep it).`)) {
+      discPatchMsg(`${name} was not applied.`);
+      return;
+    }
+    discPatch = { name, patch };
+    renderModsLine();
+    if (baseDisc) {
+      await load(baseDisc);
+    } else {
+      discPatchMsg(`${name} is ready: it is laid over your disc when you load it.`);
+    }
+  }
+
+  discPatchInput.addEventListener('change', async () => {
+    const f = discPatchInput.files && discPatchInput.files[0];
+    discPatchInput.value = '';
+    if (f) await setDiscPatch(new Uint8Array(await f.arrayBuffer()), f.name);
+  });
+
+  discPatchRemove.addEventListener('click', async () => {
+    if (!discPatch) return;
+    if (baseDisc && view && !window.confirm('Restart on your disc without the patch? The running game ends (export a save first to keep it).')) return;
+    const name = discPatch.name;
+    discPatch = null;
+    renderModsLine();
+    discPatchMsg(`Removed ${name}: the disc as it is.`);
+    if (baseDisc) await load(baseDisc);
+  });
+
+  /* Drop a mod, a save or a disc anywhere on the page: routed by what it
+   * is, as the launcher routes a drop on its window. The expansion card's
+   * own drop handles a pack dropped on it. */
+  (function () {
+    const show = (on) => document.body.classList.toggle('play-drop-hover', on);
+    document.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return;
+      e.preventDefault();
+      show(true);
+    });
+    document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) show(false); });
+    document.addEventListener('drop', async (e) => {
+      show(false);
+      if (e.defaultPrevented) return;
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      e.preventDefault();
+      const name = f.name || '';
+      const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+      if (/\.lxpack$/i.test(name)) {
+        setDockPanel('expansion');
+        if (expansionInput.disabled) { expansionMsg('Load your disc first, then drop the pack again: a pack plays over your disc.', true); return; }
+        await expansionInstall(new Uint8Array(await f.arrayBuffer()), name);
+      } else if (window.LegaiaDiscPatch && window.LegaiaDiscPatch.looksLikePatch(name, head)) {
+        setDockPanel('expansion');
+        await setDiscPatch(new Uint8Array(await f.arrayBuffer()), name);
+      } else if (/\.(lgsf|mcr|mcd|srm|gme|mcs)$/i.test(name)) {
+        setDockPanel('saves');
+        const ext = (name.match(/\.(mcr|mcd|srm|gme|mcs)$/i) || [])[1];
+        importSaveBytes(new Uint8Array(await f.arrayBuffer()), {
+          name: name.replace(/\.[^.]+$/, ''), format: ext ? ext.toLowerCase() : null,
+        });
+      } else {
+        try { await RomCache.put(f); } catch (err) { /* plays uncached */ }
+        await load(f);
+      }
+    });
+  })();
+
+  /* `?pack=<url>`: a link that hands the player a pack hosted elsewhere
+   * (a release download, a raw file on a code host that allows it). It is
+   * installed only after the player says yes, and only once the disc is up;
+   * the host must allow the page to read it (CORS). */
+  let packUrlAsked = false;
+  async function installPackFromUrl() {
+    const raw = new URLSearchParams(location.search).get('pack');
+    if (!raw || !packLibrary || packUrlAsked) return;
+    packUrlAsked = true;
+    let url;
+    try { url = new URL(raw, document.baseURI); } catch (e) { expansionMsg(`The link's pack address is not a URL: ${raw}`, true); return; }
+    if (url.protocol !== 'https:' && url.origin !== location.origin) {
+      expansionMsg('The link names a pack on a plain-http address; only https links are opened.', true);
+      return;
+    }
+    setDockPanel('expansion');
+    if (!window.confirm(`This link offers an expansion pack from ${url.host}:\n\n${url.href}\n\nInstall it in this browser and turn it on? A pack is data only, checked before it loads; it never contains game data.`)) {
+      expansionMsg('The linked pack was not installed.');
+      return;
+    }
+    expansionMsg(`Fetching the pack from ${url.host} ...`);
+    let bytes;
+    try {
+      const res = await fetch(url.href);
+      if (!res.ok) throw new Error(`the server answered ${res.status}`);
+      bytes = new Uint8Array(await res.arrayBuffer());
+    } catch (e) {
+      expansionMsg(`The pack could not be fetched from ${url.host} (${e && e.message ? e.message : e}). The host may not allow other sites to read it: download the .lxpack and drop it here instead.`, true);
+      return;
+    }
+    const file = decodeURIComponent(url.pathname.split('/').pop() || 'pack.lxpack');
+    await expansionInstall(bytes, file);
+  }
 
   /* Read a named ISO file's raw Mode2/2352 sectors off the disc. Resolves to
    * `null` when no disc is up or the file is absent or unreadable. */
@@ -3615,7 +3843,7 @@ div.play-vis-head { cursor: default; }
     note.className = 'play-card-note';
     note.innerHTML = 'Save at a save point (or from the world map\'s pause menu) to write into '
       + 'the inserted card, and <b>Continue</b> / <b>Load</b> to read a save off it. Slot 1 starts '
-      + 'with this browser\'s own card; import an emulator card above (<b>.mcr / .gme / .mcs</b>) '
+      + 'with this browser\'s own card; import an emulator card above (<b>.mcr / .mcd / .srm / .gme / .mcs</b>) '
       + 'to use yours. Export when you want to carry it back to your emulator.';
     cardRackEl.appendChild(note);
   }
@@ -3759,45 +3987,40 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
 
-  /* BGM volume. The engine's SPU mixer feeds a WebAudio `GainNode` inside
-   * `WebAudioOut`; `audio_set_gain` is the live handle on it, in SLIDER
-   * units - the site's master trim (`window.LEGAIA_MASTER_TRIM`, applied
-   * once inside `WebAudioOut::set_gain`) is WASM-side, so this page never
-   * holds the loudness number. The slider's
-   * HTML `value` is the same number the engine parks at `audio_init`
-   * (`BGM_DEFAULT_GAIN`), so the control starts where the audio actually is
-   * instead of jumping on first drag. Re-applied whenever the runtime is
-   * rebuilt (a WASM trap makes a fresh instance at the default). */
+  /* Master volume: `OptionsState::master_volume`, 0-100 percent (default
+   * 25), the desktop's Master volume row on the same scale and in the same
+   * options store, so the engine owns and persists it and the slider only
+   * writes through and mirrors it back. The engine parks the output node at
+   * that level itself (`play_page_gain`: the mix at pct / 100, the site
+   * trim `window.LEGAIA_MASTER_TRIM` folded in WASM-side). This page holds
+   * only the site-wide sound switch over it (`audio_set_output_on`).
+   * Re-applied whenever the runtime is rebuilt (a WASM trap makes a fresh
+   * instance). */
   const volEl    = document.getElementById('play-volume');
   const volValEl = document.getElementById('play-volume-value');
-  /* Remembered as the window's launcher remembers its master volume; this
-   * slider's scale is the page's own, so it keeps a store of its own. */
-  const VOLUME_KEY = 'legaia.play-volume';
-  try {
-    const stored = parseFloat(localStorage.getItem(VOLUME_KEY));
-    if (stored >= 0 && stored <= parseFloat(volEl.max)) {
-      volEl.value = String(stored);
-      volValEl.textContent = stored === 0 ? 'mute' : `${stored}x`;
-    }
-  } catch (e) { /* the default level */ }
+  function showVolume() {
+    const v = parseInt(volEl.value, 10);
+    volValEl.textContent = v === 0 ? 'mute' : `${v}%`;
+  }
   function applyVolume() {
-    const v = parseFloat(volEl.value);
-    volValEl.textContent = v === 0 ? 'mute' : `${v}x`;
     /* The site-wide sound toggle (js/audio-toggle.js) gates every other
      * browser audio path - the minigames page's BGM and cues, the media
-     * browser, the arts viewer. This page's engine output was the one that
-     * ignored it, so muting the site here left the scene's music playing.
-     * A mute is a zero on the same output node the slider drives; the
-     * slider keeps its own value, so un-muting restores the level. */
+     * browser, the arts viewer. A mute is a zero on the engine's output
+     * node; the master volume keeps its value, so un-muting restores it. */
     const on = !window.LegaiaSound || window.LegaiaSound.isSoundOn();
     const rt = window.__playRuntime;
-    if (rt && typeof rt.audio_set_gain === 'function') {
-      try { rt.audio_set_gain(on ? v : 0); } catch (e) { /* audio not up yet */ }
+    if (!rt) return;
+    try {
+      if (typeof rt.master_volume === 'function') volEl.value = String(rt.master_volume());
+    } catch (e) { /* the default level */ }
+    showVolume();
+    if (typeof rt.audio_set_output_on === 'function') {
+      try { rt.audio_set_output_on(on); } catch (e) { /* audio not up yet */ }
     }
   }
   volEl.addEventListener('input', () => {
-    try { localStorage.setItem(VOLUME_KEY, volEl.value); } catch (e) { /* this session only */ }
-    applyVolume();
+    showVolume();
+    rtCall('set_master_volume', parseInt(volEl.value, 10));
   });
   window.__playApplyVolume = applyVolume;
   /* One mute on this page: the Sound button and the engine's stored master
@@ -3857,7 +4080,7 @@ div.play-vis-head { cursor: default; }
   seeThroughEl.addEventListener('change', () => { applySeeThrough(); canvas.focus(); });
   window.__playApplySeeThrough = applySeeThrough;
 
-  /* The native window's render toggles: PSX rasterisation
+  /* The native window's render toggles: PlayStation pixel look
    * (--psx-render, remembered with the launch switches) and enhanced lighting (`I` + `F8`'s
    * time of day + `Y`'s lamp shadows, all persisted engine options - the
    * boxes reflect the stored values once a runtime is up). Presentation
@@ -3872,6 +4095,64 @@ div.play-vis-head { cursor: default; }
   const viewAspectEl = document.getElementById('play-view-aspect');
   const renderScaleEl = document.getElementById('play-render-scale');
   const pillarboxEl = document.getElementById('play-pillarbox-cutscenes');
+  const uiLayoutEl = document.getElementById('play-ui-layout');
+  const uiLayoutPickerEl = document.getElementById('play-ui-layout-picker');
+  /* The UI layout picker: one schematic preview per preset, drawn from the
+   * presets' own rules (`LegaiaRuntime::ui_layout_previews_json`, the rects
+   * the window's launcher and F12 panel draw), beside the select it mirrors.
+   * Built once a runtime is up. */
+  let uiLayoutPreviews = null;
+  function drawUiLayoutPicker() {
+    const rt = window.__playRuntime;
+    if (!uiLayoutPreviews && rt && typeof rt.ui_layout_previews_json === 'function') {
+      try { uiLayoutPreviews = JSON.parse(rt.ui_layout_previews_json()); } catch (e) {}
+    }
+    if (!uiLayoutPreviews) return;
+    if (!uiLayoutPickerEl.childElementCount) {
+      const ink = (c) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${c[3]})`;
+      for (const p of uiLayoutPreviews.presets) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.dataset.layout = p.label;
+        const cv = document.createElement('canvas');
+        const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
+        cv.width = 112 * dpr;
+        cv.height = 63 * dpr;
+        const g = cv.getContext('2d');
+        g.fillStyle = ink(uiLayoutPreviews.ground);
+        g.fillRect(0, 0, cv.width, cv.height);
+        for (const r of p.rects) {
+          const x0 = Math.round(r.rect[0] * cv.width), y0 = Math.round(r.rect[1] * cv.height);
+          const x1 = Math.round((r.rect[0] + r.rect[2]) * cv.width);
+          const y1 = Math.round((r.rect[1] + r.rect[3]) * cv.height);
+          g.fillStyle = ink(r.ink);
+          g.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+        }
+        const name = document.createElement('span');
+        name.textContent = p.title;
+        b.append(cv, name);
+        b.addEventListener('click', () => {
+          uiLayoutEl.value = p.label;
+          applyUiLayout();
+        });
+        uiLayoutPickerEl.append(b);
+      }
+    }
+    for (const b of uiLayoutPickerEl.children) {
+      b.setAttribute('aria-checked', b.dataset.layout === uiLayoutEl.value ? 'true' : 'false');
+    }
+  }
+  function applyUiLayout() {
+    const rt = window.__playRuntime;
+    if (rt && typeof rt.set_ui_layout === 'function') {
+      try {
+        rt.set_ui_layout_session('');
+        rt.set_ui_layout(uiLayoutEl.value);
+      } catch (e) {}
+    }
+    drawUiLayoutPicker();
+  }
   /* Widescreen's rows (the window's Aspect / Resolution / Pillarbox
    * cutscenes): the runtime persists them, the view sizes its canvas from
    * them, and the canvas column takes the view's shape. */
@@ -3901,7 +4182,7 @@ div.play-vis-head { cursor: default; }
         if (typeof rt.set_integer_scale === 'function') rt.set_integer_scale(!!integerScaleEl.checked);
       } catch (e) {}
     }
-    /* PSX rasterisation is a remembered launch switch (the launcher's PSX
+    /* PlayStation pixel look is a remembered launch switch (the launcher's PSX
      * rendering row): the runtime stores it, the view draws it. */
     if (rt && typeof rt.set_psx_render === 'function') {
       try { rt.set_psx_render(!!psxRenderEl.checked); } catch (e) {}
@@ -3915,7 +4196,7 @@ div.play-vis-head { cursor: default; }
     showQualitySteps(view.qualitySteps());
     fitPixelExact();
   }
-  /* PSX rasterisation draws the frame at the native 320 x 240 and the browser
+  /* PlayStation pixel look draws the frame at the native 320 x 240 and the browser
    * magnifies it with square pixels. Stretched to whatever width the layout
    * gives the stage, that magnification is a non-whole number of device pixels
    * per stage pixel, so stage pixels come out one or two device pixels apart in
@@ -4013,6 +4294,8 @@ div.play-vis-head { cursor: default; }
           viewAspectEl.value = rt.view_aspect();
           renderScaleEl.value = rt.render_scale();
           pillarboxEl.checked = !!rt.pillarbox_cutscenes();
+          if (typeof rt.ui_layout === 'function') uiLayoutEl.value = rt.ui_layout();
+          drawUiLayoutPicker();
           if (view && view.setViewAspect) {
             view.setViewAspect(viewAspectEl.value);
             view.setRenderScale(renderScaleEl.value);
@@ -4027,6 +4310,7 @@ div.play-vis-head { cursor: default; }
   viewAspectEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
+  uiLayoutEl.addEventListener('change', () => { applyUiLayout(); canvas.focus(); });
   dynLightEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   timeOfDayEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   dynShadowsEl.addEventListener('change', () => {
@@ -4154,7 +4438,7 @@ div.play-vis-head { cursor: default; }
 
   /* The native launch switches the page throws at runtime
    * (crates/web-play/src/play_toggles.rs) and the two persisted retail
-   * tile-window options. Retail-faithful pins the engine options for the
+   * tile-window options. Original game only pins the engine options for the
    * session without storing them, then mirrors the pinned values into the
    * boxes above and turns the page's own enhancements off. */
   const retailModeEl = document.getElementById('play-retail-mode');
@@ -4357,11 +4641,11 @@ div.play-vis-head { cursor: default; }
   window.__playApplyPageToggles = applyPageToggles;
 
   /* After a runtime is built (disc load) or rebuilt (trap recovery): the
-   * page's session switches go first, because Retail-faithful pins the
+   * page's session switches go first, because Original game only pins the
    * engine options - every box mirrored before that would show the stored
    * values the pin has just overridden. Then every box mirrors the engine.
    * `reapply` (recovery) first re-sends the boxes' session edits to the
-   * fresh runtime, except while Retail-faithful holds: the boxes then show
+   * fresh runtime, except while Original game only holds: the boxes then show
    * the pinned values, and writing them would persist retail over the
    * player's own settings. */
   function syncAfterRuntime(reapply) {
@@ -4468,11 +4752,11 @@ div.play-vis-head { cursor: default; }
   });
   window.__playSyncLookAndFeel = syncLookAndFeel;
 
-  /* Visual enhancements panel: Reset to defaults. Retail-faithful is a
+  /* Visual enhancements panel: Reset to defaults. Original game only is a
    * session pin over the stored options, so it is released first - the
    * reset then lands on the player's own settings
    * (`reset_visual_options` -> `OptionsState::reset_visual_enhancements`).
-   * PSX rasterisation and the entry pulse are session switches the page
+   * PlayStation pixel look and the entry pulse are session switches the page
    * holds, so their shipped defaults (off / on) are set here. */
   document.getElementById('play-visuals-reset').addEventListener('click', () => {
     if (view) view.restoreQuality();
@@ -4534,15 +4818,101 @@ div.play-vis-head { cursor: default; }
    * running view re-reads the table through its revision counter. */
   document.getElementById('play-keys-reset').addEventListener('click', () => {
     const rt = window.__playRuntime;
-    if (!rt || typeof rt.pad_bindings_reset !== 'function') {
-      saveMsg('Load a disc before resetting the keys.', true);
+    if (rt && typeof rt.pad_bindings_reset === 'function') {
+      try { rt.pad_bindings_reset(); } catch (e) { console.warn('pad_bindings_reset', e); }
+      if (typeof window.legaiaSyncPadBindings === 'function') window.legaiaSyncPadBindings(rt);
+    } else if (wasm && typeof wasm.pad_bindings_reset === 'function') {
+      try { wasm.pad_bindings_reset(); } catch (e) { console.warn('pad_bindings_reset', e); }
+    } else {
+      saveMsg('Open the rebind list or load a disc before resetting the keys.', true);
       return;
     }
-    try { rt.pad_bindings_reset(); } catch (e) { console.warn('pad_bindings_reset', e); }
-    if (typeof window.legaiaSyncPadBindings === 'function') window.legaiaSyncPadBindings(rt);
+    if (rebindEl.open) renderRebindRows();
     saveMsg('Keys and controller buttons reset to the defaults.');
     canvas.focus();
   });
+  /* Rebind keys and buttons, before or during a game: the launcher's
+   * Controls page on the web. The rows and the bind are the engine's
+   * (`pad_rebind_rows_json`, `pad_rebind`: the Key Config's own session and
+   * swap rule, persisted in the bindings store), free functions of the wasm
+   * module, so no disc or runtime is needed. A key press is its
+   * `KeyboardEvent.code`; a controller press is its capture name (`Pad<i>`
+   * on a standard-mapped pad, `Raw<i>` otherwise). */
+  const rebindEl = document.getElementById('play-rebind');
+  const rebindRowsEl = document.getElementById('play-rebind-rows');
+  const rebindStatusEl = document.getElementById('play-rebind-status');
+  let rebindWaiting = null;
+  async function rebindModule() {
+    if (!wasm) wasm = await LegaiaWasm.load();
+    return (wasm && typeof wasm.pad_rebind_rows_json === 'function') ? wasm : null;
+  }
+  async function renderRebindRows() {
+    const mod = await rebindModule();
+    if (!mod) {
+      rebindStatusEl.textContent = 'This build of the page cannot rebind outside the game.';
+      return;
+    }
+    let rows = [];
+    try { rows = JSON.parse(mod.pad_rebind_rows_json()); } catch (e) { rows = []; }
+    rebindRowsEl.textContent = '';
+    rows.forEach((r, i) => {
+      const k = document.createElement('kbd');
+      k.textContent = [r.key, r.pad].filter(Boolean).join(' · ') || 'unbound';
+      const label = document.createElement('span');
+      label.textContent = r.button;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Change';
+      btn.addEventListener('click', () => beginRebind(i, r.button));
+      label.appendChild(btn);
+      rebindRowsEl.append(k, label);
+    });
+  }
+  function finishRebind(press) {
+    const w = rebindWaiting;
+    rebindWaiting = null;
+    window.removeEventListener('keydown', onRebindKey, true);
+    /* The controllers go back to the game (a key ended the wait, or Esc);
+     * a pad press that made the bind is already held out until let go. */
+    if (typeof window.legaiaPadCaptureEnd === 'function') window.legaiaPadCaptureEnd();
+    if (!w) return;
+    if (press === null) {
+      rebindStatusEl.textContent = 'Cancelled.';
+      return;
+    }
+    let line = '';
+    try { line = wasm.pad_rebind(w.row, press); } catch (e) { line = String(e); }
+    rebindStatusEl.textContent = line;
+    const rt = window.__playRuntime;
+    if (rt && typeof window.legaiaSyncPadBindings === 'function') window.legaiaSyncPadBindings(rt);
+    renderRebindRows();
+  }
+  function onRebindKey(e) {
+    if (!rebindWaiting) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    finishRebind(e.code === 'Escape' ? null : e.code);
+  }
+  function pollRebindPad() {
+    if (!rebindWaiting) return;
+    const name = typeof window.legaiaPadCapturePoll === 'function' ? window.legaiaPadCapturePoll() : null;
+    if (name) { finishRebind(name); return; }
+    requestAnimationFrame(pollRebindPad);
+  }
+  function beginRebind(row, button) {
+    rebindWaiting = { row };
+    rebindStatusEl.textContent = `Press a key or a controller button for ${button}. Esc cancels.`;
+    window.addEventListener('keydown', onRebindKey, true);
+    /* Through pad-bindings.js, the page's one controller reader, which
+     * keeps every controller from the game while the wait is open and holds
+     * the bind's own press out of it until released, so a bind made with a
+     * controller mid-game never plays as a button. */
+    if (typeof window.legaiaPadCaptureStart === 'function') {
+      window.legaiaPadCaptureStart();
+      requestAnimationFrame(pollRebindPad);
+    }
+  }
+  rebindEl.addEventListener('toggle', () => { if (rebindEl.open) renderRebindRows(); });
   document.getElementById('play-force-battle').addEventListener('click', () => {
     const rt = window.__playRuntime;
     if (!rt || typeof rt.debug_force_battle !== 'function') return;

@@ -116,6 +116,12 @@ pub struct LauncherSettings {
     /// as it shipped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expansion: Option<PathBuf>,
+    /// More packs played with [`Self::expansion`] as one set, in the
+    /// player's order (the Mods page): each rides as another `--expansion`,
+    /// and the game orders the set by `requires`
+    /// (`legaia_expansion_format::stack`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub expansion_stack: Vec<PathBuf>,
     /// An emulator memory card (`.mcr` / `.mcd` / `.gme` / `.mcs`) mounted
     /// in the save screen's second card port, passed to the game as
     /// `--card`: the player's saves from another emulator, loaded and saved
@@ -155,6 +161,24 @@ impl LauncherSettings {
     pub fn remember_disc(&mut self, path: &Path) {
         self.disc = Some(path.to_path_buf());
         self.note_recent_disc(path);
+    }
+
+    /// The packs to play with, in the player's order: [`Self::expansion`]
+    /// then [`Self::expansion_stack`].
+    pub fn enabled_packs(&self) -> Vec<PathBuf> {
+        self.expansion
+            .iter()
+            .chain(&self.expansion_stack)
+            .cloned()
+            .collect()
+    }
+
+    /// Set the packs to play with, in order (the first is
+    /// [`Self::expansion`]).
+    pub fn set_enabled_packs(&mut self, packs: Vec<PathBuf>) {
+        let mut it = packs.into_iter();
+        self.expansion = it.next();
+        self.expansion_stack = it.collect();
     }
 
     /// Put `path` at the head of [`Self::recent_discs`] without making it
@@ -881,9 +905,9 @@ pub fn play_args_with(info: &DiscInfo, settings: &LauncherSettings) -> Vec<std::
     let mut args = play_args(info);
     // The pack is the player's own choice of content, not a port switch, so
     // it rides with `--retail` too.
-    if let Some(pack) = &settings.expansion {
+    for pack in settings.enabled_packs() {
         args.push("--expansion".into());
-        args.push(pack.clone().into_os_string());
+        args.push(pack.into_os_string());
     }
     // The memory card is the player's own saves: it rides with `--retail`
     // too.
@@ -1026,6 +1050,30 @@ pub fn is_card_file(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| CARD_EXTENSIONS.iter().any(|c| c.eq_ignore_ascii_case(e)))
+}
+
+/// Whether `path` names an exported session save (`.lgsf`, the file the
+/// play window's *Export session* writes and `--resume-save` reads) by its
+/// extension.
+pub fn is_session_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("lgsf"))
+}
+
+/// Check a session save the launcher was handed: it parses as an LGSF file
+/// and names the scene it resumes in, so `--resume-save` can land it without
+/// `--scene`. Answers that scene.
+pub fn inspect_session(path: &Path) -> std::result::Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("cannot read it ({e})"))?;
+    let (_, resume) = legaia_save::SaveFile::parse_with_resume(&bytes).map_err(|e| {
+        log::info!("launcher: {}: {e:#}", path.display());
+        String::from("not a session save the game wrote")
+    })?;
+    if resume.scene.is_empty() {
+        return Err("it names no scene to resume in".into());
+    }
+    Ok(resume.scene)
 }
 
 /// A memory card the launcher checked ([`inspect_card`]).
@@ -1179,6 +1227,10 @@ pub struct ExpansionInfo {
     pub errors: Vec<String>,
     /// How many warnings the validator raised.
     pub warnings: usize,
+    /// The party the pack plays as (`party.toml`), as the line a library
+    /// shows before boot (`Plays as Gi (Vahn), ...`); `None` for the retail
+    /// party.
+    pub party: Option<String>,
 }
 
 impl ExpansionInfo {
@@ -1270,6 +1322,11 @@ pub fn inspect_expansion(path: &Path) -> std::result::Result<ExpansionInfo, Stri
             ),
             Err(_) => Default::default(),
         };
+    let party = pack
+        .as_ref()
+        .ok()
+        .and_then(|p| p.party.summary())
+        .map(|s| s.line);
     let mut errors = errors;
     if let Err(e) = pack
         && errors.is_empty()
@@ -1289,6 +1346,7 @@ pub fn inspect_expansion(path: &Path) -> std::result::Result<ExpansionInfo, Stri
         cover,
         errors,
         warnings,
+        party,
     })
 }
 
@@ -1393,6 +1451,274 @@ fn resolve_in(id: &str, dir: &Path) -> Option<PathBuf> {
         .map(|i| i.path)
 }
 
+/// Install the `.lxpack` bundle at `bundle` (checked by
+/// [`inspect_expansion`] as `id`) into the packs folder `dir` as
+/// `<id>.lxpack`, so it stays playable after the download is moved or
+/// deleted and the Expansion button lists it. A newer copy of the same pack
+/// replaces the older one. A bundle already in one of `installed_dirs`, or a
+/// pack folder (a creator's working copy, read where it is so their edits
+/// show), is left where it is: `Ok(None)`. Returns the installed path.
+pub fn install_pack_bundle(
+    bundle: &Path,
+    id: &str,
+    dir: &Path,
+    installed_dirs: &[PathBuf],
+) -> std::result::Result<Option<PathBuf>, String> {
+    let is_bundle = bundle.is_file()
+        && bundle
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("lxpack"));
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let here = canon(bundle);
+    if !is_bundle
+        || installed_dirs
+            .iter()
+            .any(|d| here.parent() == Some(canon(d).as_path()))
+        || !legaia_expansion_format::manifest::is_valid_pack_id(id)
+    {
+        return Ok(None);
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    let dest = dir.join(format!("{id}.lxpack"));
+    let part = dir.join(format!("{id}.lxpack.part"));
+    std::fs::copy(bundle, &part)
+        .and_then(|_| std::fs::rename(&part, &dest))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&part);
+            format!("could not copy the pack into {}: {e}", dir.display())
+        })?;
+    Ok(Some(dest))
+}
+
+/// Check that the packs at `paths` (in the player's order) play together:
+/// [`legaia_expansion_format::stack::compose`] over their trees. The report's
+/// `order` is the load order; its `errors` say why they cannot play together.
+pub fn check_pack_set(paths: &[PathBuf]) -> legaia_expansion_format::stack::StackReport {
+    let mut trees = Vec::new();
+    for p in paths {
+        match legaia_expansion_format::read_files(p) {
+            Ok(t) => trees.push(t),
+            Err(e) => {
+                return legaia_expansion_format::stack::StackReport {
+                    errors: vec![format!("{}: {e:#}", p.display())],
+                    ..Default::default()
+                };
+            }
+        }
+    }
+    match legaia_expansion_format::stack::compose(trees) {
+        Ok((_, r)) | Err(r) => r,
+    }
+}
+
+/// Delete an installed pack (an `.lxpack` file or a pack folder) from the
+/// packs folder `dir`. A pack anywhere else - the copy the game ships with, a
+/// creator's working folder - is not this launcher's to delete.
+pub fn remove_installed_pack(path: &Path, dir: &Path) -> std::result::Result<(), String> {
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    if canon(path).parent() != Some(canon(dir).as_path()) {
+        return Err(format!(
+            "{} is not in the packs folder; only installed packs are removed here",
+            path.display()
+        ));
+    }
+    let r = if path.is_dir() {
+        std::fs::remove_dir_all(path)
+    } else {
+        std::fs::remove_file(path)
+    };
+    r.map_err(|e| format!("could not remove {}: {e}", path.display()))
+}
+
+/// A patched disc copy in the patched-discs folder ([`patched_dir`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatchedCopy {
+    /// The `.cue` the launcher plays.
+    pub cue: PathBuf,
+    /// The image beside it.
+    pub bin: PathBuf,
+    /// The image's size in bytes.
+    pub bytes: u64,
+}
+
+/// Every patched copy in `dir` (a `.cue` with its `.bin`), by name. Leftover
+/// `.part` files from an interrupted copy are listed too, as copies with no
+/// cue of their own, so they can be cleaned up.
+pub fn patched_copies(dir: &Path) -> Vec<PatchedCopy> {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut out: Vec<PatchedCopy> = Vec::new();
+    for e in rd.flatten() {
+        let p = e.path();
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+        if ext.eq_ignore_ascii_case("bin") || ext.eq_ignore_ascii_case("part") {
+            let cue = if ext.eq_ignore_ascii_case("bin") {
+                p.with_extension("cue")
+            } else {
+                p.clone()
+            };
+            let bytes = e.metadata().map(|m| m.len()).unwrap_or(0);
+            out.push(PatchedCopy { cue, bin: p, bytes });
+        }
+    }
+    out.sort_by(|a, b| a.cue.cmp(&b.cue));
+    out
+}
+
+/// Delete one patched copy: its image and its cue. Only files inside `dir`.
+pub fn remove_patched_copy(copy: &PatchedCopy, dir: &Path) -> std::result::Result<(), String> {
+    for p in [&copy.bin, &copy.cue] {
+        if p.parent() != Some(dir) {
+            return Err(format!("{} is not in {}", p.display(), dir.display()));
+        }
+    }
+    std::fs::remove_file(&copy.bin)
+        .map_err(|e| format!("could not remove {}: {e}", copy.bin.display()))?;
+    if copy.cue != copy.bin {
+        let _ = std::fs::remove_file(&copy.cue);
+    }
+    Ok(())
+}
+
+/// `bytes` in the units a player reads (`470 MB`, `1.4 GB`).
+pub fn size_label(bytes: u64) -> String {
+    let mb = bytes as f64 / 1_048_576.0;
+    if mb >= 1024.0 {
+        format!("{:.1} GB", mb / 1024.0)
+    } else {
+        format!("{:.0} MB", mb.max(1.0))
+    }
+}
+
+/// The folder [`apply_disc_patch`] writes patched disc copies into:
+/// `patched/` under the data directory ([`data_dir`]).
+pub fn patched_dir() -> Option<PathBuf> {
+    data_dir().map(|d| d.join(PATCHED_DIR))
+}
+
+/// [`patched_dir`]'s name under the data directory.
+pub const PATCHED_DIR: &str = "patched";
+
+/// The largest disc patch [`apply_disc_patch`] reads: a randomizer seed with
+/// every option on is tens of megabytes, so anything far past that is not a
+/// patch for this disc.
+const DISC_PATCH_MAX: u64 = 256 << 20;
+
+/// Whether `path` is a disc patch the launcher applies: a `.ppf` file, or
+/// any file opening with the PPF magic.
+pub fn is_disc_patch_file(path: &Path) -> bool {
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("ppf"))
+    {
+        return path.is_file();
+    }
+    let mut head = [0u8; 3];
+    std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok()
+        && &head == b"PPF"
+}
+
+/// The disc a dropped patch goes onto: the chosen disc, unless it is itself
+/// a patched copy in `patched_dir` - then the newest remembered disc
+/// outside that folder that still `validate`s, so a second seed goes onto
+/// the original and not onto the first seed's copy. `None` when there is no
+/// unpatched disc to start from.
+pub fn disc_patch_base(
+    settings: &LauncherSettings,
+    patched_dir: Option<&Path>,
+    validate: impl Fn(&Path) -> std::result::Result<DiscInfo, DiscProblem>,
+) -> Option<DiscInfo> {
+    let patched = |p: &Path| patched_dir.is_some_and(|d| p.starts_with(d));
+    settings
+        .disc
+        .iter()
+        .map(PathBuf::as_path)
+        .chain(settings.other_recent_discs())
+        .filter(|p| !patched(p))
+        .find_map(|p| validate(p).ok())
+}
+
+/// Apply the PPF disc patch at `ppf_path` onto a copy of `base` (an
+/// unpatched USA disc that [`validate_disc`] accepted), written to
+/// `out_dir/<patch name>.bin` with a `.cue` beside it, and check the result
+/// the way any chosen disc is checked. The original image is only read.
+/// An earlier copy made from a patch of the same name is replaced.
+/// Returns the patched disc (its `.cue`), or why it could not be made.
+pub fn apply_disc_patch(
+    base: &DiscInfo,
+    ppf_path: &Path,
+    out_dir: &Path,
+) -> std::result::Result<DiscInfo, String> {
+    let size = std::fs::metadata(ppf_path)
+        .map_err(|e| format!("could not read {}: {e}", ppf_path.display()))?
+        .len();
+    if size > DISC_PATCH_MAX {
+        return Err(format!(
+            "{} is {} MB, far larger than any patch for this disc",
+            ppf_path.display(),
+            size >> 20
+        ));
+    }
+    let ppf = std::fs::read(ppf_path)
+        .map_err(|e| format!("could not read {}: {e}", ppf_path.display()))?;
+    let parsed = legaia_disc_patch::ppf::parse_ppf3(&ppf).map_err(|e| format!("{e:#}"))?;
+    let base_len = std::fs::metadata(&base.bin)
+        .map_err(|e| format!("could not read the disc {}: {e}", base.bin.display()))?
+        .len();
+    if parsed.end() > base_len {
+        return Err(
+            "the patch writes past the end of your disc image: it was made for a different disc"
+                .into(),
+        );
+    }
+    let stem = ppf_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "patched".into());
+    let stem: String = stem
+        .chars()
+        .map(|c| {
+            if c.is_control() || "/\\:*?\"<>|".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    std::fs::create_dir_all(out_dir)
+        .map_err(|e| format!("could not create {}: {e}", out_dir.display()))?;
+    let bin = out_dir.join(format!("{stem}.bin"));
+    let part = out_dir.join(format!("{stem}.bin.part"));
+    let cue = out_dir.join(format!("{stem}.cue"));
+    let fail = |why: String| {
+        let _ = std::fs::remove_file(&part);
+        why
+    };
+    std::fs::copy(&base.bin, &part).map_err(|e| {
+        fail(format!(
+            "could not copy the disc into {} ({e}); is the drive full?",
+            out_dir.display()
+        ))
+    })?;
+    legaia_disc_patch::ppf::apply_ppf3_to_file(&part, &ppf).map_err(|e| fail(format!("{e:#}")))?;
+    std::fs::rename(&part, &bin)
+        .map_err(|e| fail(format!("could not write {}: {e}", bin.display())))?;
+    let cue_text =
+        format!("FILE \"{stem}.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n");
+    std::fs::write(&cue, cue_text)
+        .map_err(|e| format!("could not write {}: {e}", cue.display()))?;
+    validate_disc(&cue).map_err(|p| {
+        format!(
+            "the patched copy does not start as a Legend of Legaia (USA) disc ({p}); the \
+             patch was likely made for another disc"
+        )
+    })
+}
+
 const SPIRIT_AP_RETAIL: i16 = legaia_engine_core::world::SPIRIT_AP_RETAIL;
 const DAMAGE_AP_RETAIL: i16 = legaia_engine_core::world::DAMAGE_AP_RETAIL;
 const SCALE_RETAIL: u16 = legaia_engine_core::world::SCALE_RETAIL;
@@ -1435,6 +1761,9 @@ pub enum OptionRow {
     RenderScale,
     /// Scripted scenes at 4:3 while the rest is widened.
     PillarboxCutscenes,
+    /// Where the HUD, dialogue and menus sit in widescreen
+    /// (`OptionsState::ui_layout`).
+    UiLayout,
     Theme,
     EnhancedLighting,
     TimeOfDay,
@@ -1487,7 +1816,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 53] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 54] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
@@ -1495,6 +1824,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 53] = [
     (None, OptionRow::Aspect),
     (None, OptionRow::RenderScale),
     (None, OptionRow::PillarboxCutscenes),
+    (None, OptionRow::UiLayout),
     (None, OptionRow::Theme),
     (None, OptionRow::CameraDistance),
     (None, OptionRow::PsxRender),
@@ -1653,6 +1983,7 @@ impl OptionRow {
             Self::Aspect => "Aspect",
             Self::RenderScale => "Resolution",
             Self::PillarboxCutscenes => "Pillarbox cutscenes",
+            Self::UiLayout => "UI layout",
             Self::Theme => "Menu colours",
             Self::EnhancedLighting => "Enhanced lighting",
             Self::TimeOfDay => "Time of day",
@@ -1730,6 +2061,10 @@ impl OptionRow {
             Self::PillarboxCutscenes => {
                 "Play scripted scenes at 4:3 with black bars while the rest of the game \
                  stays widened. The bars ease in as a scene starts and out after."
+            }
+            Self::UiLayout => {
+                "The HUD, menus and boxes in widescreen: kept 4:3, moved out to \
+                 the edges, or moved and drawn larger."
             }
             Self::Theme => {
                 "The colours of the launcher, the game's settings and Legaia Explorer: \
@@ -1973,6 +2308,7 @@ impl OptionRow {
             Self::Aspect => aspect_label(opts.view_aspect).to_string(),
             Self::RenderScale => render_scale_label(opts.render_scale).to_string(),
             Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
+            Self::UiLayout => opts.ui_layout.title().to_string(),
             Self::EnhancedLighting => on_off(opts.enhanced_lighting),
             Self::TimeOfDay => capitalise(&opts.lighting_time_of_day),
             Self::LampShadows => on_off(opts.light_shadows),
@@ -2152,6 +2488,7 @@ impl OptionRow {
             Self::Aspect => opts.view_aspect = o.view_aspect,
             Self::RenderScale => opts.render_scale = o.render_scale,
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes = o.pillarbox_cutscenes,
+            Self::UiLayout => opts.ui_layout = o.ui_layout,
             Self::EnhancedLighting => opts.enhanced_lighting = o.enhanced_lighting,
             Self::TimeOfDay => opts.lighting_time_of_day = o.lighting_time_of_day,
             Self::LampShadows => opts.light_shadows = o.light_shadows,
@@ -2227,6 +2564,7 @@ impl OptionRow {
             Self::Aspect => opts.view_aspect = opts.view_aspect.stepped(dir),
             Self::RenderScale => opts.render_scale = opts.render_scale.stepped(dir),
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes ^= true,
+            Self::UiLayout => opts.ui_layout = opts.ui_layout.stepped(dir),
             Self::Theme => opts.ui_theme = opts.ui_theme.stepped(dir),
             Self::WindowSize => {
                 let (lo, hi) = WINDOW_SCALES;
@@ -2597,6 +2935,171 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A patch goes onto the chosen disc, or - when that is a patched copy -
+    /// onto the newest remembered disc outside the patched folder.
+    #[test]
+    fn a_disc_patch_goes_onto_the_unpatched_disc() {
+        let patched = Path::new("/data/patched");
+        let mut s = LauncherSettings::default();
+        assert_eq!(disc_patch_base(&s, Some(patched), |p| Ok(ok_info(p))), None);
+        s.remember_disc(Path::new("/g/retail.cue"));
+        let base = disc_patch_base(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
+        assert_eq!(base.path, Path::new("/g/retail.cue"));
+        s.remember_disc(Path::new("/data/patched/seed1.cue"));
+        let base = disc_patch_base(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
+        assert_eq!(base.path, Path::new("/g/retail.cue"), "not the seed's copy");
+        // A remembered original that no longer validates is skipped.
+        let none = disc_patch_base(&s, Some(patched), |p| {
+            Err(DiscProblem::Missing(p.to_path_buf()))
+        });
+        assert_eq!(none, None);
+    }
+
+    /// A downloaded bundle is copied into the packs folder by its id; one
+    /// already there, and a pack folder, stay where they are.
+    #[test]
+    fn a_pack_bundle_installs_into_the_packs_folder() {
+        let dl = tempfile::tempdir().unwrap();
+        let packs = tempfile::tempdir().unwrap();
+        let bundle = dl.path().join("Harbor Tales v2.lxpack");
+        std::fs::write(&bundle, b"bundle").unwrap();
+        let dirs = vec![packs.path().to_path_buf()];
+        let got = install_pack_bundle(&bundle, "harbor_tales", packs.path(), &dirs)
+            .unwrap()
+            .expect("installed");
+        assert_eq!(got, packs.path().join("harbor_tales.lxpack"));
+        assert_eq!(std::fs::read(&got).unwrap(), b"bundle");
+        assert_eq!(
+            install_pack_bundle(&got, "harbor_tales", packs.path(), &dirs).unwrap(),
+            None,
+            "already installed"
+        );
+        let folder = dl.path().join("work");
+        std::fs::create_dir(&folder).unwrap();
+        assert_eq!(
+            install_pack_bundle(&folder, "work", packs.path(), &dirs).unwrap(),
+            None,
+            "a folder is read in place"
+        );
+    }
+
+    /// A PPF dropped on the launcher lands as a checked patched copy, the
+    /// original untouched; a patch past the disc's end is refused.
+    /// Disc-gated; the copy is a scratch file.
+    #[test]
+    fn a_disc_patch_applies_to_a_copy() {
+        let Some(bin) = std::env::var_os("LEGAIA_DISC_BIN").filter(|v| !v.is_empty()) else {
+            eprintln!("[skip] LEGAIA_DISC_BIN not set");
+            return;
+        };
+        use legaia_disc_patch::ppf::{PatchRun, write_ppf3};
+        let base = validate_disc(Path::new(&bin)).expect("the disc validates");
+        let before = std::fs::metadata(&base.bin).unwrap().modified().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        // One byte in sector 0's user data: harmless to the file system.
+        let ppf_path = dir.path().join("seed 7.ppf");
+        let ppf = write_ppf3(
+            "t",
+            &[PatchRun {
+                offset: 24 + 100,
+                bytes: vec![0x5A],
+            }],
+        );
+        std::fs::write(&ppf_path, ppf).unwrap();
+        assert!(is_disc_patch_file(&ppf_path));
+        let out = dir.path().join("patched");
+        let info = apply_disc_patch(&base, &ppf_path, &out).expect("applied");
+        assert_eq!(info.path, out.join("seed 7.cue"));
+        let mut b = [0u8; 1];
+        use std::io::{Read, Seek, SeekFrom};
+        let mut f = std::fs::File::open(&info.bin).unwrap();
+        f.seek(SeekFrom::Start(124)).unwrap();
+        f.read_exact(&mut b).unwrap();
+        assert_eq!(b[0], 0x5A);
+        assert_eq!(
+            std::fs::metadata(&base.bin).unwrap().modified().unwrap(),
+            before
+        );
+        let len = std::fs::metadata(&base.bin).unwrap().len();
+        let past = dir.path().join("past.ppf");
+        std::fs::write(
+            &past,
+            write_ppf3(
+                "t",
+                &[PatchRun {
+                    offset: len,
+                    bytes: vec![1],
+                }],
+            ),
+        )
+        .unwrap();
+        let e = apply_disc_patch(&base, &past, &out).unwrap_err();
+        assert!(e.contains("different disc"), "{e}");
+        assert!(!out.join("past.bin").exists());
+    }
+
+    /// The patched folder lists each copy with its size (a leftover `.part`
+    /// too) and removes one with its cue; nothing outside the folder goes.
+    #[test]
+    fn patched_copies_list_and_remove_inside_their_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        std::fs::write(d.join("seed 1.bin"), vec![0u8; 3000]).unwrap();
+        std::fs::write(d.join("seed 1.cue"), b"FILE").unwrap();
+        std::fs::write(d.join("seed 2.bin.part"), vec![0u8; 10]).unwrap();
+        let copies = patched_copies(d);
+        assert_eq!(copies.len(), 2);
+        assert_eq!(copies[0].bytes, 3000);
+        assert_eq!(copies[0].cue, d.join("seed 1.cue"));
+        remove_patched_copy(&copies[0], d).unwrap();
+        assert!(!d.join("seed 1.bin").exists() && !d.join("seed 1.cue").exists());
+        remove_patched_copy(&copies[1], d).unwrap();
+        assert!(patched_copies(d).is_empty());
+        let other = tempfile::tempdir().unwrap();
+        let stray = PatchedCopy {
+            cue: other.path().join("x.cue"),
+            bin: other.path().join("x.bin"),
+            bytes: 0,
+        };
+        assert!(remove_patched_copy(&stray, d).is_err());
+        assert_eq!(size_label(466_714_416), "445 MB");
+        assert_eq!(size_label(3 * 466_714_416), "1.3 GB");
+    }
+
+    /// An installed pack is removed from the packs folder; one elsewhere is
+    /// refused.
+    #[test]
+    fn only_installed_packs_are_removed() {
+        let packs = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let p = packs.path().join("a.lxpack");
+        std::fs::write(&p, b"x").unwrap();
+        let q = elsewhere.path().join("b.lxpack");
+        std::fs::write(&q, b"x").unwrap();
+        assert!(remove_installed_pack(&q, packs.path()).is_err());
+        assert!(q.exists());
+        remove_installed_pack(&p, packs.path()).unwrap();
+        assert!(!p.exists());
+    }
+
+    /// A pack set rides as repeated `--expansion`, in order.
+    #[test]
+    fn a_pack_set_rides_as_repeated_expansion_flags() {
+        let info = ok_info(Path::new("/g/l.bin"));
+        let mut s = LauncherSettings::default();
+        s.set_enabled_packs(vec!["/p/a.lxpack".into(), "/p/b.lxpack".into()]);
+        let a = play_args_with(&info, &s);
+        let flags: Vec<_> = a
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| *x == "--expansion")
+            .map(|(i, _)| a[i + 1].clone())
+            .collect();
+        assert_eq!(flags, ["/p/a.lxpack", "/p/b.lxpack"]);
+        let text = toml::to_string(&s).unwrap();
+        assert_eq!(toml::from_str::<LauncherSettings>(&text).unwrap(), s);
     }
 
     fn ok_info(p: &Path) -> DiscInfo {
@@ -3120,6 +3623,33 @@ mod tests {
         assert!(inspect_card(&dir.path().join("gone.mcr")).is_err());
     }
 
+    /// A dropped `.lgsf` is a session save; the launcher takes one only when
+    /// it parses and names the scene `--resume-save` lands in.
+    #[test]
+    fn session_files_are_recognised_and_need_a_scene() {
+        assert!(is_session_file(Path::new("/s/run.LGSF")));
+        assert!(!is_session_file(Path::new("/s/run.mcr")));
+        let dir = tempfile::tempdir().unwrap();
+        let sf = legaia_save::SaveFile::default();
+        let with_scene = dir.path().join("a.lgsf");
+        let resume = legaia_save::SaveResume {
+            scene: "town01".into(),
+            location: String::new(),
+        };
+        std::fs::write(&with_scene, sf.write_with_resume(&resume)).unwrap();
+        assert_eq!(inspect_session(&with_scene).as_deref(), Ok("town01"));
+        let bare = dir.path().join("b.lgsf");
+        std::fs::write(&bare, sf.write_with_resume(&Default::default())).unwrap();
+        assert!(inspect_session(&bare).unwrap_err().contains("no scene"));
+        let junk = dir.path().join("c.lgsf");
+        std::fs::write(&junk, b"not a save").unwrap();
+        assert!(
+            inspect_session(&junk)
+                .unwrap_err()
+                .contains("not a session save")
+        );
+    }
+
     /// A chosen file names a pack as a bundle, a folder or its manifest; the
     /// committed sample pack inspects clean.
     #[test]
@@ -3358,6 +3888,7 @@ mod tests {
             Aspect => "play-view-aspect",
             RenderScale => "play-render-scale",
             PillarboxCutscenes => "play-pillarbox-cutscenes",
+            UiLayout => "play-ui-layout",
             // The page's Look and feel selector, over the same shared preset.
             Preset => "play-look-and-feel",
             Fullscreen => "play-fullscreen",

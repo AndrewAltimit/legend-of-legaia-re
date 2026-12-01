@@ -42,6 +42,7 @@ pub const MAX_SPELLS: usize = 63;
 
 /// The `spells.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct SpellSection {
     /// Pack spells by key.
@@ -50,6 +51,7 @@ pub struct SpellSection {
 
 /// Who a spell lands on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum TargetShape {
     OneEnemy,
@@ -60,6 +62,7 @@ pub enum TargetShape {
 
 /// One pack spell.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SpellDef {
     /// The Magic menu's name.
@@ -121,6 +124,7 @@ impl SpellDef {
 
 /// How a pack spell is learned.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct SpellLearn {
     /// The pack monster (`battle.toml`) whose capture teaches it, the way a

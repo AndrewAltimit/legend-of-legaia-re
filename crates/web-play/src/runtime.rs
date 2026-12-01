@@ -45,31 +45,24 @@ pub use frame_ticks::FrameTicksReport;
 pub use options::OPTIONS_STORAGE_KEY;
 pub(crate) use options::load_persisted_options;
 
-/// Default BGM output gain for the play page, parked on
-/// [`legaia_engine_audio::WebAudioOut`]'s post-mixer `GainNode` at
-/// [`LegaiaRuntime::audio_init`] and retunable live through
-/// [`LegaiaRuntime::audio_set_gain`].
-///
-/// In page-slider units: the slider's HTML `value` must stay equal to this
-/// constant so the control starts where the audio actually is (`1` = "1x").
-#[cfg(target_arch = "wasm32")]
-const BGM_DEFAULT_GAIN: f32 = 1.0;
-
-/// The play page's output level under its volume slider: every slider
-/// position sounds at this fraction of the gain it names, on top of the
-/// site trim [`legaia_engine_audio::webaudio::WEB_MASTER_TRIM`]. The slider
-/// keeps its range and labels; the page was simply too loud at "1x". Only
-/// this page's output node carries it - the parity oracles never open a
-/// `WebAudioOut`, and the minigames page and viewer keep the site trim alone.
+/// The output-node gain for the master volume `pct` (`OptionsState::
+/// master_volume`, `0..=100` percent, the desktop's Master volume row and
+/// store): the finished mix sounds at `pct / 100`, as on the desktop
+/// (`AudioSink::set_master_volume`). `WebAudioOut::set_gain` applies the
+/// site trim [`legaia_engine_audio::webaudio::WEB_MASTER_TRIM`] itself, so
+/// the value handed it is divided by the trim here; the default `25` lands
+/// the page at the trim's own level, the minigames page's.
 #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
-pub(crate) const PLAY_PAGE_GAIN_SCALE: f32 = 0.5;
-
-/// The output-node gain for a page-slider value ([`PLAY_PAGE_GAIN_SCALE`]
-/// applied; the site trim follows inside `WebAudioOut::set_gain`).
-#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
-pub(crate) fn play_page_gain(slider: f32) -> f32 {
-    slider * PLAY_PAGE_GAIN_SCALE
+pub(crate) fn play_page_gain(pct: u8) -> f32 {
+    let pct = pct.min(legaia_engine_menus::options::MASTER_VOLUME_MAX);
+    f32::from(pct) / 100.0 / SITE_TRIM
 }
+
+/// The site trim `WebAudioOut::set_gain` applies to whatever it is handed:
+/// engine-audio's `WEB_MASTER_TRIM` (its `webaudio` module is private and
+/// wasm32-only, so the value is mirrored here; `site/js/layout.js`'s
+/// `LEGAIA_MASTER_TRIM` is the third copy of the same `0.25`).
+const SITE_TRIM: f32 = 0.25;
 
 /// Bridge object the play page instantiates once. Holds a `World` +
 /// `MenuRuntime` for the disc-free path, and - once `load_disc` has run - a
@@ -387,6 +380,12 @@ pub struct LegaiaRuntime {
     /// cue table (`DAT_80078C1C`). `None` on a PROT.DAT-only load - the
     /// battle render then takes the half-turn / indoor-grey fallbacks.
     pub(crate) scus: Option<Vec<u8>>,
+    /// The disc's `CDNAME.TXT` as the session was installed with it, kept so
+    /// a pack's `party.toml` can re-install the boot files it rewrites.
+    pub(crate) cdname_text: Option<String>,
+    /// The `party.toml` the installed boot files carry, if a pack's rewrote
+    /// them ([`legaia_engine_session::party_override`]).
+    pub(crate) party_applied: Option<legaia_expansion_format::party::PartySection>,
     /// The field VM opened a menu-overlay screen on this tick (the poll in
     /// [`Self::tick_frame`] took its first step), so
     /// [`Self::play_shop_after_tick`] skips its step - the native window's
@@ -406,6 +405,11 @@ pub struct LegaiaRuntime {
     /// BGM sequencer feeds - one mixer, as on hardware.
     #[cfg(target_arch = "wasm32")]
     pub(crate) audio_out: Option<std::sync::Arc<WebAudioOut>>,
+    /// The page's site-wide sound switch (`LegaiaSound`, `js/audio-toggle.js`):
+    /// off holds the output node at zero whatever the master volume reads
+    /// ([`Self::audio_set_output_on`]).
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) page_output_on: bool,
     /// The parsed `SCUS_942.54` equipment stat-bonus table
     /// (`DAT_80074F68`), kept for the shop's retail descriptor windows:
     /// the sell-detail panel's passive chain reads the equip record's `+5`
@@ -571,11 +575,15 @@ impl LegaiaRuntime {
             summon_actor_slot: None,
             precise_movement_override: None,
             scus: None,
+            cdname_text: None,
+            party_applied: None,
             shop_opened_this_tick: false,
             sfx: Default::default(),
             game_over: None,
             #[cfg(target_arch = "wasm32")]
             audio_out: None,
+            #[cfg(target_arch = "wasm32")]
+            page_output_on: true,
             bgm_handoff_pending: false,
             page_toggles: Default::default(),
             persisted_switches: Default::default(),
@@ -747,11 +755,14 @@ impl LegaiaRuntime {
 
 #[cfg(test)]
 mod play_gain_tests {
-    /// Every slider value sounds at half the gain it names; mute stays mute.
+    /// The page sounds at the desktop's scale: `pct / 100` of the mix once
+    /// the site trim inside `WebAudioOut::set_gain` is applied.
     #[test]
-    fn slider_values_play_at_half_gain() {
-        assert_eq!(super::play_page_gain(0.0), 0.0);
-        assert_eq!(super::play_page_gain(1.0), 0.5);
-        assert_eq!(super::play_page_gain(10.0), 5.0);
+    fn master_volume_plays_at_the_desktop_scale() {
+        let trim = super::SITE_TRIM;
+        assert_eq!(super::play_page_gain(0), 0.0);
+        assert!((super::play_page_gain(25) * trim - 0.25).abs() < 1e-6);
+        assert!((super::play_page_gain(100) * trim - 1.0).abs() < 1e-6);
+        assert_eq!(super::play_page_gain(200), super::play_page_gain(100));
     }
 }

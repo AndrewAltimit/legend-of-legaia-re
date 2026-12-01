@@ -18,7 +18,7 @@
     <dt>Writer</dt><dd><code>ExpansionPack::to_files</code>, <code>bundle::write_bundle</code>.</dd>
     <dt>Validator</dt><dd><code>validate::validate</code>, <code>validate::validate_files</code>.</dd>
     <dt>Sharing</dt><dd><code>share::import_bundle</code> (the import gates), <code>diff::diff_packs</code> (two versions compared).</dd>
-    <dt>CLI</dt><dd><code>asset expansion validate / bundle / unbundle / info / diff</code>, <code>legaia-engine packs</code>.</dd>
+    <dt>CLI</dt><dd><code>asset expansion validate / bundle / unbundle / info / diff</code>, <code>legaia-engine packs</code>, the <a href="../guides/modding-sdk.html">modding SDK</a>'s <code>legaia-mod</code>.</dd>
     <dt>Crate</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/README.md" target="_blank" rel="noopener"><code>legaia_expansion_format</code></a> is the parser; the runtime that applies a pack is <code>legaia_engine_expansion</code>.</dd>
   </dl>
   <aside class="callout callout-tip">
@@ -44,6 +44,7 @@
   audio.toml         music tracks, sounds, music picks
   arts.toml          Tactical Arts and their chains
   spells.toml        Seru magic
+  party.toml         heroes wearing other models
   maps/
     &lt;id&gt;.toml        one custom map per file; the file stem is the map id
   assets/...         the modder's own files (art, models, sound, text)
@@ -122,24 +123,19 @@ version = "0.1.0"</code></pre>
   </ul>
 
   <h3 id="one-active-pack">One active pack</h3>
-  <aside class="callout callout-warn">
-    <p class="callout-title">Dependencies are checked, not acted on</p>
-    <p>The engine plays <strong>one pack at a time</strong>: activating a pack (<code>World::activate_expansion</code>) replaces the active one. So <code>requires</code> and <code>conflicts</code> are checked and shown, never acted on.</p>
-    <p>A pack another pack requires is not loaded beside it, and a key qualified with another pack's id (<code>base:thing</code>) resolves to nothing at runtime (<code>ItemKey::resolve</code>).</p>
-  </aside>
-  <p>Layering several packs is a design, not yet a feature, because every runtime seat assumes one pack. These are the rules it would follow:</p>
+  <p>The runtime activates <strong>one pack</strong>: <code>World::activate_expansion</code> replaces the active one, and every runtime seat holds that one pack. Several packs play at once by being composed into one pack <strong>before</strong> activation: <code>stack::compose</code> orders the members, merges their file trees, and the parser, validator and activation read the result like any pack. One pack passes through unchanged. Every host composes the same way: <code>play-window</code> with <code>--expansion</code> given more than once, the launcher's Mods page, and the play page's library (<code>expansion_set_check</code> / <code>expansion_set_bundle</code>).</p>
+  <p><strong>Load order</strong> is the <code>requires</code> graph's topological order, ties broken by the order the player lists the packs. A requirement missing from the set or at the wrong version, a cycle, or a <code>conflicts</code> entry naming another member refuses the set before anything activates.</p>
   <table>
-    <thead><tr><th>What a pack adds</th><th>Why two packs collide</th><th>Rule under layering</th></tr></thead>
+    <thead><tr><th>What two packs both carry</th><th>Result</th></tr></thead>
     <tbody>
-      <tr><td>Its own content (monsters, quests, cards, maps, items, arts)</td><td>Never by id: each id is namespaced by its pack</td><td>Kept side by side; a <code>pack:</code> reference resolves against the pack it names</td></tr>
-      <tr><td>Allocated id spaces (formations and tracks from <code>0xE000</code>, queue bytes from <code>0x33</code>, the five aliased item ids)</td><td>Each pack numbers from the same base</td><td>Numbered per pack at activation, in load order, through an indirection the save block records</td></tr>
-      <tr><td>Overrides of retail coordinates (encounter cells, a retail monster or boss, a retail scene's entrance, shop stock)</td><td>Two packs can override the same coordinate</td><td>An error, unless the later pack <code>requires</code> the earlier: then the later wins, as an explicit patch over it</td></tr>
-      <tr><td>Global settings (the XP curve and multipliers, mode music, the starting party)</td><td>There is one of each</td><td>The last pack in load order that sets one wins, with a warning naming the pack it overrides</td></tr>
-      <tr><td>Progress (the save's <code>LXP1</code> block, its tail records)</td><td>Written for the one active pack</td><td>One block per pack id; the save already keeps a pack's block dormant when that pack is not loaded</td></tr>
+      <tr><td>A content id (<code>[lines.x]</code>), an array entry with the same <code>id</code>, a map file, an asset with other bytes</td><td>A clash that refuses the set, naming both packs, unless the later pack <code>requires</code> the earlier: then the later wins, with a warning</td></tr>
+      <tr><td>A setting (a value, or a section table of values such as <code>[xp_curve]</code>)</td><td>The later pack wins whole, with a warning</td></tr>
+      <tr><td>Arrays of tables (<code>[[cards]]</code>)</td><td>Kept side by side, in load order</td></tr>
+      <tr><td>A party override (<code>party.toml</code>)</td><td>One per set: the last carrier in load order gives it, and each one dropped is named</td></tr>
     </tbody>
   </table>
-  <p>Load order would be the <code>requires</code> graph's topological order, ties broken by the order the player lists the packs, with a cycle or an active <code>conflicts</code> refusing the set before anything activates.</p>
-  <p>What it costs is the runtime: the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat and the save block each hold one pack today, and each would hold a merged view in load order instead.</p>
+  <p>Merged, the members share one namespace, so <code>base:thing</code> is rewritten to <code>thing</code> and resolves. The merged manifest is the first pack's, with the names joined and <code>requires</code> / <code>conflicts</code> cleared, so a set's save progress sits in the first pack's <code>LXP1</code> block and its allocated id spaces are numbered once.</p>
+  <p>Composition detects a clash only where two packs use the same id or path; two overrides of one retail coordinate under different ids are both kept, and the validator on the merged tree reports what it catches. Per-pack progress blocks and per-pack id spaces remain open.</p>
 </section>
 
 <section class="doc-section" id="content-ids-and-namespacing" data-doc="content-ids-and-namespacing">
@@ -229,6 +225,7 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
       <tr><td><code>audio.toml</code></td><td><code>AudioSection</code></td><td><code>audio</code></td><td><code>track</code>, <code>sound</code></td><td><a href="expansion-pack-audio.html">audio</a></td></tr>
       <tr><td><code>arts.toml</code></td><td><code>ArtSection</code></td><td><code>arts</code></td><td><code>art</code>, <code>art_chain</code></td><td><a href="expansion-pack-arts.html">arts</a></td></tr>
       <tr><td><code>spells.toml</code></td><td><code>SpellSection</code></td><td><code>spells</code></td><td><code>spell</code></td><td><a href="expansion-pack-arts.html#spellstoml">spells</a></td></tr>
+      <tr><td><code>party.toml</code></td><td><code>PartySection</code></td><td><code>party</code></td><td>none</td><td><a href="#party-toml">below</a></td></tr>
       <tr><td><code>maps/&lt;id&gt;.toml</code></td><td><code>MapDef</code></td><td><code>map</code></td><td><code>map</code>, the pack-wide NPC ids</td><td><a href="expansion-pack-maps.html">maps</a></td></tr>
     </tbody>
   </table>
@@ -246,6 +243,17 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
     <li><strong>spells.toml</strong> - new Seru magic that casts as a retail Seru spell with the pack's MP, power, element, target shape and rider, learned by capturing a pack monster.</li>
     <li><strong>maps/&lt;id&gt;.toml</strong> - one custom map per file, the file stem its id: a tile grid with walls and floor tiers laid over a retail base scene, props, NPCs borrowed from retail placements, spawns, exits, trigger and encounter zones, and the entrances that lead into the map from the retail game. It references <code>formation</code>, <code>boss</code>, <code>line</code>, <code>quest</code>, the <code>items.toml</code> shops and the <code>cards.toml</code> dealers.</li>
   </ul>
+
+  <h3 id="party-toml">party.toml</h3>
+  <p>Who the party is: each slot names a hero (<code>vahn</code>, <code>noa</code>, <code>gala</code>) and the monster record whose model the hero <code>wears</code>, by coordinate, with an optional new-game <code>name</code> (at most 9 characters). <code>moves</code> (<code>hybrid</code> or <code>delilas</code>) and <code>che_hammer</code> pick how much of the arts kit the worn model brings.</p>
+<pre><code>moves = "hybrid"
+
+[[slots]]
+hero = "vahn"
+wears = { kind = "monster", id = 162 }   # Gi Delilas
+name = "Gi"
+# ... a slot each for noa and gala</code></pre>
+  <p>The transform is the play-as-Delilas swap, measured on the three siblings' rigs, so only monsters 162 (Gi), 163 (Che) and 164 (Lu) are accepted, each worn once, with a slot for each hero; <code>arts_voice</code> (<code>original</code>, <code>adjusted</code>, <code>removed</code>) picks what the arts shout banks carry. It works at boot and writes nothing to the player's disc. The native window runs the swap over the whole disc image in memory, voice banks included (the rewritten XA files are read in place of the disc's), and caches the pass under its data directory so only the first boot pays for it. The play page runs it over the three files it holds, skipping the XA banks, and re-installs the session when the pack loads (the game in progress ends, as with a new disc). A pack library shows the party before boot (<code>share::PackSummary::party</code>).</p>
 
   <h3 id="cards-toml">cards.toml</h3>
   <p>Trading cards, the boosters they come in, the dealers that sell them and the rules that hand them out.</p>

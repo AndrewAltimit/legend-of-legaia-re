@@ -1,0 +1,13 @@
+#:schema schema/mod.schema.json
+# SDK settings: never bundled, never read by the engine.
+[build]
+out = "build"
+
+# The same swap as a patched disc image, for an emulator: party.toml
+# already swaps the party when the port boots with the pack. This patch
+# (Gi on Vahn, Lu on Noa, Che on Gala) writes it onto a copy of the
+# player's disc made with `legaia-mod patch-disc`.
+[disc_patch]
+delilas_party = "gi,lu,che"
+delilas_moves = "hybrid"
+delilas_arts_voice = "original"

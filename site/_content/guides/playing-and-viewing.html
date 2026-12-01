@@ -76,7 +76,7 @@
     <li><strong>Otherwise you pick one.</strong> <em>Choose disc...</em> opens the system file dialog, and so does <kbd>Ctrl</kbd>+<kbd>O</kbd>. Dragging the <code>.bin</code> (or <code>.cue</code>) onto the window works as well, and so does typing or pasting (<kbd>Ctrl</kbd>+<kbd>V</kbd>) its path and pressing <kbd>Enter</kbd>.</li>
     <li><strong>A disc that passes is remembered.</strong> It is written to <code>launcher.toml</code> in the platform's config directory (<a href="#config-saves">where your files live</a>). The next start shows it ready with <em>Play</em> focused, so <kbd>Enter</kbd> starts the game. <em>Change disc...</em> picks another one.</li>
   </ol>
-  <p>While a file is dragged over the window, the help box says what dropping it will do: use it as the disc, play with it as an expansion pack, or load the saves on it as a memory card.</p>
+  <p>While a file is dragged over the window, the help box says what dropping it will do: use it as the disc, play with it as an expansion pack, load the saves on it as a memory card, or continue a session save. A dropped <code>.lgsf</code> (the <em>Export session</em> file of the game's Tools page or the play page's export) is held for the next <em>Play</em>, which starts the game on it past the title screen; <kbd>Delete</kbd> on <em>Play</em> forgets it.</p>
 
   <h3 id="disc-check">What the disc check accepts and refuses</h3>
   <p>The chosen image is checked before it is accepted, through the same reader the game boots from. To pass, all of these hold:</p>
@@ -357,7 +357,7 @@
   <h3 id="launcher-keys">Changing the keys</h3>
   <p>Every key and every controller button can be moved, from three places that edit the same table:</p>
   <ul class="bullets">
-    <li><strong>The launcher's <em>Controls</em> page</strong>, before the game has started.</li>
+    <li><strong>The launcher's <em>Controls</em> page</strong>, before the game has started; on the play page, the Controls card's <em>Rebind keys and buttons</em> list, with or without a game running.</li>
     <li><strong>The in-game <em>Key Config</em> screen</strong>: Select on the pause menu's Options screen, on both hosts.</li>
     <li><strong>The <code>config</code> command</strong>, from a terminal (<a href="#config-command">below</a>).</li>
   </ul>
@@ -430,7 +430,7 @@
   <h4 id="card-in-game">While the game runs</h4>
   <ul class="bullets">
     <li><strong>Drop a card file on the game window</strong> and it swaps into card 2 for the rest of the session. The notice line names it, or says the file is not a card. The launcher's remembered card is left as it was.</li>
-    <li><strong>From a controller,</strong> the <kbd>F12</kbd> panel's Tools page has a <em>Memory card 2</em> row. It steps through the cards the launcher remembers and the card files in the saves folder; Cross inserts the picked one, and <em>No card</em> takes the card out.</li>
+    <li><strong>From a controller,</strong> the <kbd>F12</kbd> panel's Tools page has a <em>Memory card 2</em> row. It steps through the cards the launcher remembers and the card files in the saves folder; Cross inserts the picked one, and <em>No card</em> takes the card out. A <em>Memory card 1</em> row does the same for port 1, <em>Own card</em> putting the window's own card back.</li>
   </ul>
 
   <h3 id="quick-save">Quick save and quick load</h3>
@@ -613,7 +613,7 @@
   </div>
   <p>The <kbd>F12</kbd> panel's Tools page starts each from a controller. While a minigame is up, the port's own status readout and key hints (which button attacks, how to quit) sit <strong>outside</strong> the game picture, so the game's own chrome never covers them: in the window's title bar in <code>play-window</code>, and in the strip under the canvas on the browser play page, fullscreen included.</p>
   <h3 id="fishing">Fishing</h3>
-  <p>On the browser play page fishing starts where the game starts it: a fishing spot's own script hands over through the field VM's minigame warp, as on the console. The page has no launcher button of its own.</p>
+  <p>On the browser play page fishing starts where the game starts it: a fishing spot's own script hands over through the field VM's minigame warp, as on the console. The Battle tools panel's Minigame list also warps straight in, as the window's <kbd>L</kbd> key does.</p>
   <div class="table-wrap">
   <table class="compact narrow">
     <thead><tr><th>Button</th><th>Does</th></tr></thead>

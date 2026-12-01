@@ -1,0 +1,11 @@
+#:schema schema/pack.schema.json
+# The character-mod example: play as Gi, Lu and Che (party.toml), with the
+# story beat that goes with it.
+id = "delilas_road"
+name = "The Delilas Road"
+short_name = "Delilas Road"
+version = "0.1.0"
+authors = ["Legaia port contributors"]
+description = "An example mod: the party played as the Delilas siblings, with a small quest of its own."
+license = "MIT OR Unlicense"
+tags = ["example", "party"]

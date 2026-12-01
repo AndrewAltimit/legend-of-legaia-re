@@ -20,6 +20,112 @@ impl PlayWindowApp {
         self.options_state.view_aspect
     }
 
+    /// The session's UI layout preset: `--ui-layout`, else the persisted
+    /// option (*Original* while `--retail` pins it). A scripted run draws
+    /// *Original* unless the flag names one, like the 4:3 view above.
+    pub(super) fn ui_layout(&self) -> legaia_engine_camera::widescreen::UiLayoutPreset {
+        if let Some(p) = self.window_launch.ui_layout {
+            return p;
+        }
+        if self.scripted_run() {
+            return legaia_engine_camera::widescreen::UiLayoutPreset::Original;
+        }
+        self.options_state.ui_layout
+    }
+
+    /// The frame the UI layout places this frame's 2D lists in on a
+    /// `(w, h)` target: the 3D view's current width, the pillarbox ease
+    /// included, so a held cutscene draws its boxes inside its bars.
+    pub(super) fn ui_layout_frame(
+        &self,
+        w: u32,
+        h: u32,
+    ) -> legaia_engine_ui::ui_layout::LayoutFrame {
+        let (wide, _) = super::geometry::scene_viewport_for(w, h, self.view_aspect());
+        let view_w = match (wide, super::geometry::stage_viewport_for(w, h)) {
+            (Some(wide), Some(stage)) if self.pillarbox_blend > 0.0 => {
+                widescreen::pillarbox_rect(wide, stage, self.pillarbox_blend)
+                    .0
+                    .2
+            }
+            (Some(wide), _) => wide.2,
+            (None, _) => w,
+        };
+        legaia_engine_ui::ui_layout::LayoutFrame::new(w, h, view_w)
+    }
+
+    /// Place `layers` (one surface family's draw lists) by the session's UI
+    /// layout preset (`legaia_engine_ui::ui_layout`).
+    pub(super) fn apply_ui_layout(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        w: u32,
+        h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+    ) {
+        let preset = self.ui_layout();
+        if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
+            return;
+        }
+        self.sync_pack_ui_layout();
+        let frame = self.ui_layout_frame(w, h);
+        legaia_engine_ui::ui_layout::apply(preset, group, &frame, layers);
+    }
+
+    /// [`Self::apply_ui_layout`] with the elements named: the window-placed
+    /// families (`ui_layout::apply_windows`).
+    pub(super) fn apply_ui_layout_windows(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        w: u32,
+        h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        windows: &[legaia_engine_ui::ui_layout::WindowElement],
+    ) {
+        let preset = self.ui_layout();
+        if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
+            return;
+        }
+        self.sync_pack_ui_layout();
+        let frame = self.ui_layout_frame(w, h);
+        legaia_engine_ui::ui_layout::apply_windows(preset, group, &frame, layers, windows);
+    }
+
+    /// Keep the active expansion pack's `assets/ui_layout.toml` installed
+    /// (`ui_layout::sync_pack_layout`, a no-op while the pack is unchanged).
+    fn sync_pack_ui_layout(&self) {
+        let pack = self.session.host.world.expansion.pack.as_ref();
+        legaia_engine_ui::ui_layout::sync_pack_layout(
+            pack.map_or(0, |p| std::sync::Arc::as_ptr(p) as usize),
+            pack.and_then(|p| {
+                p.assets
+                    .get(legaia_engine_ui::ui_layout::LayoutFile::PACK_ASSET)
+                    .map(Vec::as_slice)
+            }),
+        );
+    }
+
+    /// The pause menu's open windows this frame, for the UI layout: each
+    /// window on the walker's list at its live origin and its descriptor
+    /// home (`pause_menu::MenuRects::pause_windows`).
+    pub(super) fn pause_menu_windows(
+        &self,
+        w: u32,
+        h: u32,
+    ) -> Vec<legaia_engine_ui::ui_layout::WindowElement> {
+        self.menu_ctx(w, h).rects.pause_windows()
+    }
+
+    /// The pause menu (any screen but Save, whose screen is the save
+    /// select's) owns the frame: the UI layout's menu rules apply.
+    pub(super) fn pause_menu_screen_up(&self) -> bool {
+        use legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession;
+        matches!(
+            &self.boot_ui,
+            BootUiState::FieldMenu { sub } if !matches!(sub, Some(FieldMenuSubsession::Save(_)))
+        )
+    }
+
     /// The session's render scale: `--render-scale`, else the persisted
     /// option; a scripted run draws at the window unless the flag names one.
     pub(super) fn render_scale(&self) -> RenderScale {

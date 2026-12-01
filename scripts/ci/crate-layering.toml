@@ -13,7 +13,7 @@
 #             "takes nothing but X" carries it.
 #
 # "Engine-layer" means every crates/engine-*, plus render-kernels, parity, retail-exec,
-# asset-viewer, explorer, web-expansion, web-minigames, web-play and web-viewer. Format, tool and patcher crates are outside
+# asset-viewer, explorer, mod-sdk, web-expansion, web-minigames, web-play and web-viewer. Format, tool and patcher crates are outside
 # the layer: any kernel crate may depend on them, and none of them may depend
 # on an engine-layer crate.
 #
@@ -73,8 +73,9 @@ deps = ["engine-camera", "engine-system", "engine-vm"]
 
 [crates.engine-ui]
 role = "renderer-agnostic draw-list builders"
-deps = ["engine-battle-vm", "engine-expansion", "engine-modes", "render-kernels"]
-dev = ["engine-camera", "engine-field"]
+# engine-camera: the widescreen choices (`UiLayoutPreset`) the UI layout places by.
+deps = ["engine-battle-vm", "engine-camera", "engine-expansion", "engine-modes", "render-kernels"]
+dev = ["engine-field"]
 
 [crates.engine-effects]
 role = "World-free effect kernels"

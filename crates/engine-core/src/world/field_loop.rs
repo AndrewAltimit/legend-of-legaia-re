@@ -1022,11 +1022,33 @@ impl World {
     /// rescued one. Callers naming a *derived* tile - the
     /// `LEGAIA_START_TILE` debug seat, an encounter region's AABB centre -
     /// want [`World::seat_player_at_tile_rescued`] instead.
-    pub fn seat_player_at_tile(&mut self, tile_x: u8, tile_z: u8) {
+    ///
+    /// The arrival leaves the region box alone: the destination's entry
+    /// latched it at this same seat ([`World::seat_player_at_tile`] is the
+    /// seat that re-latches).
+    pub fn seat_player_on_arrival_tile(&mut self, tile_x: u8, tile_z: u8) {
         self.seat_player_at_tile_inner(tile_x, tile_z, false);
     }
 
-    /// [`World::seat_player_at_tile`] with a bounded wall rescue: a tile the
+    /// [`World::seat_player_on_arrival_tile`] for a seat no door wrote - a
+    /// driver or test placing the player mid-scene. The tile is taken
+    /// exactly, and the seat latches the region box and re-plans the
+    /// windowed object list at the new tile, as
+    /// [`World::seat_player_at_tile_rescued`] and [`World::debug_seat_player`]
+    /// do. Without the latch the box stayed on wherever the player stood
+    /// before: a New Game seated from Vahn's house into the village kept the
+    /// house's box, so the actor cull (`FUN_801D79E8`) dropped every village
+    /// placement from the collision candidates and the player walked through
+    /// Tetsu.
+    pub fn seat_player_at_tile(&mut self, tile_x: u8, tile_z: u8) {
+        self.seat_player_at_tile_inner(tile_x, tile_z, false);
+        if self.mode == SceneMode::Field {
+            self.refresh_field_regions();
+            self.recentre_field_window_on_player();
+        }
+    }
+
+    /// [`World::seat_player_on_arrival_tile`] with a bounded wall rescue: a tile the
     /// walkability grid marks closed is nudged to the nearest open sub-cell
     /// ([`World::nearest_standable_seat`]), and past that radius the
     /// coordinate is returned unchanged.
@@ -1035,7 +1057,7 @@ impl World {
     /// there is no walk-on band to miss and landing inside a wall blocks
     /// every direction of [`World::step_field_locomotion`] with nothing on
     /// screen to explain it. Never use it on an op-`0x3F` arrival: see
-    /// [`World::seat_player_at_tile`] for why a door tile reads as a wall.
+    /// [`World::seat_player_on_arrival_tile`] for why a door tile reads as a wall.
     ///
     /// The seat is a placement no door wrote, so it latches the region box
     /// and re-plans the windowed object list at the new tile, as

@@ -1,0 +1,52 @@
+[package]
+name = "legaia-mod-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The modding SDK: text-first mod projects (expansion-pack TOML plus readable event scripts) built, checked, unpacked and run headless by the `legaia-mod` command."
+# tests/integration.rs gathers every tests/*.rs into one binary.
+autotests = false
+
+[lib]
+name = "legaia_mod_sdk"
+path = "src/lib.rs"
+
+[[bin]]
+name = "legaia-mod"
+path = "src/bin/legaia-mod.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+# The command-line binary: its argument parser, the disc-backed resolver
+# (`validate --disc`) and the headless engine run (`run`).
+cli = [
+    "dep:clap",
+    "dep:legaia-release-version",
+    "dep:legaia-web-expansion",
+    "dep:legaia-engine-session",
+    "dep:legaia-engine-mode",
+    "dep:legaia-engine-system",
+]
+
+[dependencies]
+anyhow.workspace = true
+legaia-expansion-format = { workspace = true, features = ["schema"] }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml = { workspace = true, features = ["display"] }
+clap = { workspace = true, optional = true, features = ["env"] }
+legaia-release-version = { workspace = true, optional = true }
+legaia-web-expansion = { workspace = true, optional = true }
+legaia-engine-session = { workspace = true, optional = true }
+legaia-engine-mode = { workspace = true, optional = true }
+legaia-engine-system = { workspace = true, optional = true }
+
+[dev-dependencies]
+legaia-engine-session.workspace = true
+legaia-engine-audio.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"

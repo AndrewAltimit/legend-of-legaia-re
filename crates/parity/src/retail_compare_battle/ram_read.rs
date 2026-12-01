@@ -1112,7 +1112,7 @@ impl RetailBattle {
             ACTOR_TABLE + u32::from(active_actor.min(7)) * 4,
         ))
         .filter(|&p| in_ram(p));
-        let (displayed_cam_live, displayed_ghost_pose) = {
+        let (displayed_cam_live, displayed_ghost_pose, displayed_cam_alt) = {
             let passes = tween_passes_back(
                 action_state,
                 game_anchors::u16_at(ram, ctx + 0x6DA),
@@ -1194,6 +1194,65 @@ impl RetailBattle {
             // share took it to `2233`).
             let unarmed_setup = game_anchors::u8_at(ram, ctx + 6) == 0xFF
                 && PRE_SEED_STATES.contains(&action_state);
+            // The re-armed framing's own walk back, and the pose on the oldest
+            // pass's upper root where it has one (`displayed_cam_live_alt`).
+            let plain_walk = |steps: &[u8], alt: bool| {
+                let walk_arm = walk_arm_prior_end(ram, ctx);
+                let prior = walk_arm.unwrap_or_else(|| {
+                    let summon = summon_route_prior_end(ram, ctx, action_state);
+                    let pull_in = strike_pull_in_prior_end(ram, ctx);
+                    std::array::from_fn(|k| summon[k].or(pull_in[k]))
+                });
+                let shift = {
+                    let mut shift = walker_end_shift(ram, ctx)
+                        .or_else(|| arrival_end_shift_confirmed(ram, ctx))
+                        .unwrap_or([0; 9]);
+                    shift[1] = walk_heading(ram, ctx)
+                        .map(|h| h.end_shift)
+                        .or_else(|| clip_clock_end_shift(ram, ctx))
+                        .unwrap_or(shift[1]);
+                    shift
+                };
+                let low = displayed_cam_live_steps(
+                    ram,
+                    ctx,
+                    steps,
+                    confirmed,
+                    prior,
+                    shift,
+                    walk_arm.is_some(),
+                );
+                let high = alt
+                    .then(|| {
+                        displayed_cam_live_alt(
+                            ram,
+                            ctx,
+                            steps,
+                            confirmed,
+                            prior,
+                            shift,
+                            walk_arm.is_some(),
+                        )
+                    })
+                    .flatten();
+                (low, high)
+            };
+            // Only the magic band's framing (`0x29..=0x2E`, case `0xA` re-armed
+            // every pass) carries the second root to the image child.
+            let plain = displayed_module_drift_live(ram, ctx, action_state, &steps).is_none()
+                && action_state != CAPTURE_FADE_STATE
+                && !module_shot
+                && !unarmed_setup
+                && !chain_terminator_pass(
+                    ram,
+                    ctx,
+                    action_state,
+                    steps.first().copied().unwrap_or(1),
+                )
+                && !module_rearms;
+            let displayed_alt = (plain && (0x29..=0x2E).contains(&action_state))
+                .then(|| plain_walk(&steps, true).1)
+                .flatten();
             let walk = |steps: &[u8]| {
                 if let Some(p) = displayed_module_drift_live(ram, ctx, action_state, steps) {
                     p
@@ -1221,29 +1280,7 @@ impl RetailBattle {
                     // The arm's shot divisor is the builder's `0xC`.
                     displayed_cam_live_steps(ram, ctx, steps, true, [None; 9], [0; 9], false)
                 } else {
-                    let walk_arm = walk_arm_prior_end(ram, ctx);
-                    displayed_cam_live_steps(
-                        ram,
-                        ctx,
-                        steps,
-                        confirmed,
-                        walk_arm.unwrap_or_else(|| {
-                            let summon = summon_route_prior_end(ram, ctx, action_state);
-                            let pull_in = strike_pull_in_prior_end(ram, ctx);
-                            std::array::from_fn(|k| summon[k].or(pull_in[k]))
-                        }),
-                        {
-                            let mut shift = walker_end_shift(ram, ctx)
-                                .or_else(|| arrival_end_shift_confirmed(ram, ctx))
-                                .unwrap_or([0; 9]);
-                            shift[1] = walk_heading(ram, ctx)
-                                .map(|h| h.end_shift)
-                                .or_else(|| clip_clock_end_shift(ram, ctx))
-                                .unwrap_or(shift[1]);
-                            shift
-                        },
-                        walk_arm.is_some(),
-                    )
+                    plain_walk(steps, false).0
                 }
             };
             let mut shown = walk(&steps);
@@ -1287,7 +1324,10 @@ impl RetailBattle {
                 walk(&further_steps),
                 further_vsyncs,
             );
-            (shown, ghost)
+            // The second root only where the shown pose is the plain walk's
+            // own (no later rule moved it).
+            let alt = displayed_alt.filter(|_| shown == plain_walk(&steps, false).0);
+            (shown, ghost, alt)
         };
         Ok(Self {
             party_count,
@@ -1468,6 +1508,7 @@ impl RetailBattle {
                 .collect(),
             recent_steps: recent_pass_steps(ram),
             displayed_cam_live,
+            displayed_cam_alt,
             displayed_ghost_pose,
             displayed_cam_end: {
                 // The endpoints the displayed frame's own pass chased, where
@@ -1604,6 +1645,7 @@ impl RetailBattle {
             strike_cursor: game_anchors::u8_at(ram, ctx + 0x15),
             strike_stream_steer: false,
             strike_aim_steer: false,
+            party_spare: false,
             round_pin: true,
             pose_seat: false,
             approach_terms: (

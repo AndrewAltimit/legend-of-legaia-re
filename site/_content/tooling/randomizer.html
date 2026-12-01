@@ -242,7 +242,7 @@
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>--encounters</td><td>shuffle / random / none</td><td>Shuffle conserves the scope-wide monster census.</td></tr>
-      <tr><td>--encounter-scope</td><td>scene (default) / kingdom / world</td><td>Kingdoms are read off <code>CDNAME.TXT</code>, anchored on the three overworld maps.</td></tr>
+      <tr><td>--encounter-scope</td><td>scene (default) / kingdom / world</td><td>A scene's kingdom is the one whose leg of the story it is played in.</td></tr>
       <tr><td>--no-solo-strong-encounters</td><td>toggle</td><td>Opts out of the solo pass (on by default).</td></tr>
       <tr><td>--solo-strong-threshold</td><td>percent, default 200</td><td>A pack whose strongest member exceeds this share of the area's norm collapses to one enemy.</td></tr>
     </tbody>
@@ -250,7 +250,8 @@
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier C</a> (script operand). Formations are <a href="../formats/encounter.html">encounter records</a> <code>[3 reserved][u8 count][u8 ids]</code> inside the scene MAN; monster id bytes are rewritten and the stream recompressed. Both MAN carriers are walked (bundle MAN and raw streaming chunk), so the v12-family dungeons are covered.</p>
     <p><strong>Boss protection.</strong> A formation is random only if some region with a non-zero encounter rate reaches it; formations the script starts by index (bosses, story fights) stay byte-identical and never enter a donor pool. An explicit id guard pins Gimard, whose tutorial formation a rate&gt;0 region happens to span.</p>
-    <p><strong>Solo-strong pass.</strong> Each monster is scored by its combat-stat budget; each scene's baseline is the mean of its <em>original</em> random monsters. Any multi-monster random formation whose strongest member clears the threshold is cut to that monster alone (same-size: count set to 1, rest zeroed). Wider scopes work because the battle loader streams any monster's slot by id on demand.</p>
+    <p><strong>Kingdoms.</strong> The partition is a table keyed by CDNAME label, resolved against the disc at run time. Block order is not kingdom order: Mt. Rikuroa, East Voz Forest, Zeto's Dungeon and the Ancient Wind Cave are Drake scenes filed after <code>map01</code>, and the Fire Path, Mt. Letona and the Sky Gardens are Sebucus scenes filed after <code>map02</code>. Every scene an overworld's door leads to carries the earliest such overworld's kingdom; the late-story returns to Drake ground (Rim Elm under the Juggernaut, the Rim Elm revisit, the endings) count with Karisto. A disc test holds the table to the overworld doors and checks that no area draws a monster native only to a later kingdom.</p>
+    <p><strong>Solo-strong pass.</strong> Each monster is scored by its combat-stat budget; each area's baseline is the mean of its <em>original</em> random monsters, taken per MAN carrier so the streaming-only dungeons (Mt. Rikuroa among them) are covered too. Any multi-monster random formation whose strongest member clears the threshold is cut to that monster alone (same-size: count set to 1, rest zeroed). Wider scopes work because the battle loader streams any monster's slot by id on demand.</p>
   </div></details>
 </section>
 

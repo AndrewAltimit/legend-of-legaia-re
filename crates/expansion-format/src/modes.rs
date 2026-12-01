@@ -50,6 +50,7 @@ use crate::refs::DiscRef;
 
 /// The `modes.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ModeSection {
     pub poker: Vec<PokerTable>,
@@ -81,6 +82,7 @@ impl ModeSection {
 
 /// AI seat strength.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum AiTier {
     Novice,
@@ -91,6 +93,7 @@ pub enum AiTier {
 
 /// What a table's chips are worth.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Currency {
     #[default]
@@ -100,6 +103,7 @@ pub enum Currency {
 
 /// A Texas Hold'em table.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PokerTable {
     pub id: String,
@@ -141,6 +145,7 @@ pub struct PokerTable {
 /// players = [{ npc = "gambler", think = 3, fold = 5, all_in = 4 }]
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PokerTableLayout {
     /// Map-local tile the table is centred over.
@@ -221,6 +226,7 @@ impl Default for PokerTable {
 
 /// A trading-card duel opponent.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct CardDuel {
     pub id: String,
@@ -260,6 +266,7 @@ pub struct CardDuel {
 /// sfx = { place = { kind = "sfx", id = 32 }, flip = { kind = "sound", id = "card_flip" } }
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DuelTable {
     /// Map-local tile the board is centred over.
@@ -326,6 +333,7 @@ pub const DEFAULT_CHAIR_HEIGHT: u16 = 34;
 /// base scene's ANM bundle, the [`crate::map::NpcDef::clip`] numbering).
 /// A clip left out keeps the NPC's idle.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DuelSeatNpc {
     /// The map NPC id (`[[npcs]]` of the duel's map).
@@ -356,6 +364,7 @@ pub struct DuelSeatNpc {
 /// A duel table's playing surface: one texture rectangle of the map's base
 /// scene VRAM, tiled once per board cell.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DuelSurface {
     /// GP0 texpage word (TSB) of the texture.
@@ -371,6 +380,7 @@ pub struct DuelSurface {
 /// pack's own (`{ kind = "sound", id = "..." }`, `audio.toml`). Each
 /// defaults to a menu cue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DuelSfx {
     /// A card dealt or lifted from the hand.
@@ -401,6 +411,7 @@ impl Default for DuelSfx {
 
 /// A mini-golf course.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct GolfCourse {
     pub id: String,
@@ -426,6 +437,7 @@ pub struct GolfCourse {
 
 /// What a map tile plays as on a golf hole.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum GolfSurface {
     #[default]
@@ -440,6 +452,7 @@ pub enum GolfSurface {
 
 /// One hole as a tile grid, or as a region of the course's map.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct GolfHole {
     pub par: u8,
@@ -477,6 +490,7 @@ impl Default for GolfHole {
 /// A checkpoint race: a closed circuit run for laps, or a sprint run once
 /// from start to finish through checkpoint gates.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct RaceTrack {
     pub id: String,
@@ -551,6 +565,7 @@ pub const OVERWORLD_SCENES: [&str; 3] = ["map01", "map02", "map03"];
 
 /// A race course's shape.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RaceCourse {
     /// A closed loop run for laps; passing the first point closes a lap.
@@ -564,6 +579,7 @@ pub enum RaceCourse {
 /// driving over it and uses it with Triangle; it comes back
 /// [`Self::respawn`] frames later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct RacePickup {
     pub kind: RacePickupKind,
@@ -586,6 +602,7 @@ impl Default for RacePickup {
 
 /// What a power-up does when used.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RacePickupKind {
     /// A long burst at boost speed.
@@ -617,6 +634,7 @@ impl RacePickupKind {
 
 /// A prop a hider may become.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PropDef {
     pub id: String,
@@ -628,6 +646,7 @@ pub struct PropDef {
 
 /// A static decoy prop placed in the arena.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DecoyPlacement {
     pub prop: String,
@@ -637,6 +656,7 @@ pub struct DecoyPlacement {
 
 /// A prop-hunt arena and its round rules.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PropHuntArena {
     pub id: String,
@@ -707,6 +727,7 @@ impl Default for PropHuntArena {
 /// boosters = ["mistborn"]
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PartyNight {
     pub id: String,
@@ -741,6 +762,7 @@ pub struct PartyNight {
 /// 2nd / 1st / 3rd left to right as the camera sees them, with the top
 /// three's party leaders standing on them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PartyPodium {
     /// The pack map the podium stands on.
@@ -777,6 +799,7 @@ impl Default for PartyNight {
 
 /// How a party night orders its rounds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum PartyOrder {
     #[default]
@@ -787,6 +810,7 @@ pub enum PartyOrder {
 /// One round of a party night: instance `mode`, cut short. A knob that does
 /// not fit the instance's kind is a validation error.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PartyRound {
     /// The instance (`[[poker]]`, `[[card_duels]]`, `[[golf]]`, `[[races]]`
@@ -813,6 +837,7 @@ pub struct PartyRound {
 
 /// What a final place wins. Each player's own game grants its own prize.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PartyPrize {
     /// 1-based final place; tied players share it.

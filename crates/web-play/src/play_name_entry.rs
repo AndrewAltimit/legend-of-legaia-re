@@ -178,11 +178,14 @@ impl LegaiaRuntime {
         let Some(assets) = self.menu_assets.as_ref() else {
             return CLOSED.to_string();
         };
-        let view = name_entry_view(
+        let mut view = name_entry_view(
             entry,
             h.world.frame,
             h.world.tables.name_entry_prompts.as_ref(),
         );
+        // The hand's mode-1 bob, off the shared cursor timer (the window's
+        // `name_entry_chrome_sprite_draws` does the same).
+        view.hand_bob = legaia_engine_screens::field_screens::name_entry_hand_bob(&h.world, &view);
         let (origin, scale) = crate::play_menu::stage_transform(surface_w, surface_h);
 
         let mut texts = ui::name_entry_draws_for(assets.font_ref(), &view);

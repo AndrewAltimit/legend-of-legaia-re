@@ -273,6 +273,13 @@ pub struct DelilasPartyOptions {
     /// flag opts into. Che only: Gi's welded blade-fist stays replaced
     /// (its reach is what caused the catalogued Spirit-charge streak).
     pub keep_che_hammer: bool,
+    /// Skip every pass that reads or writes an `XA/*.XA` file (the shout,
+    /// grunt, bark and fanfare banks and their sibling fills): the run has
+    /// no XA files, as the runtime party override's disc of `PROT.DAT`,
+    /// `SCUS_942.54` and `CDNAME.TXT` has not. The `monster.snd` victory
+    /// clips (PROT 0891) then take each sibling's bank voice, and the SPU
+    /// battle grunts splice as ever.
+    pub skip_xa: bool,
 }
 
 /// Replace every word-boundary occurrence of `from` in `text` with `to`.

@@ -1865,8 +1865,9 @@ pub(super) fn cell_fx_displayed_phase(
         .map(|i| game_anchors::i16_at(ram, buf + i * 2))
         .collect();
     let pc = usize::try_from(game_anchors::i16_at(ram, n + 0x70)).ok()?;
-    let walked = cycler_displayed_adds(
+    let walked = cycler_displayed_adds_flagged(
         &words,
+        &|f| Some(retail_system_flag(ram, f)),
         pc,
         k,
         [fx.h_add, fx.s_add, fx.v_add],
@@ -1883,6 +1884,14 @@ pub(super) fn cell_fx_displayed_phase(
         }),
         None => (k >= lag).then_some(idle),
     }
+}
+
+/// System flag `f` as retail holds it: bit `0x80 >> (f & 7)` of byte
+/// `f >> 3` of the bank at `0x80085758` (`FUN_8003CE64`, the move VM's ext
+/// branches' flag query).
+fn retail_system_flag(ram: &[u8], f: i16) -> bool {
+    let byte = game_anchors::u8_at(ram, 0x8008_5758 + (u32::from(f as u16) >> 3));
+    byte & (0x80 >> (f & 7)) != 0
 }
 
 /// The palettes the live mode-3 cyclers captured with op `0x2C`, by rect: the
@@ -2105,6 +2114,13 @@ enum CyclerOp {
     Add([i16; 3]),
     /// `0x2E h s v`: the three velocities, `<< 3`.
     Vel([i16; 3]),
+    /// `0x2F 0x1E off d`: `d` added in place to the program word `off + 4`
+    /// past the op (the move VM's ext sub-op `0x1E`), here always one of a
+    /// later `0x2B`'s operands - a strobe that steps its own hue.
+    Bump { target: usize, d: i16 },
+    /// `0x2F 0x13 | 0x14 flag delta` on the side the state's flag falls
+    /// through: a no-op the walk steps over.
+    Pass,
 }
 
 /// The infinite loop a cycler idles in, decoded from its record (`words`,
@@ -2113,8 +2129,14 @@ enum CyclerOp {
 /// `0x4000` never-retire bit and its loop-back (`0x19` / `0x1B`), as
 /// `(word index, op)`, with the loop-back's index. `None` when a word before
 /// the loop-back is an op outside the cycler set
-/// (`0x09 / 0x2B / 0x2C / 0x2D / 0x2E`, the loop pair, `0x08`).
-fn cycler_loop(words: &[i16]) -> Option<(Vec<(usize, CyclerOp)>, usize)> {
+/// (`0x09 / 0x2B / 0x2C / 0x2D / 0x2E`, the loop pair, `0x08`), or the ext
+/// ops [`CyclerOp::Bump`] and [`CyclerOp::Pass`]. `flag` answers a system flag
+/// for the ext branches `0x2F 0x13 | 0x14`, `None` when the caller cannot; a
+/// branch the flag takes is not read either.
+fn cycler_loop(
+    words: &[i16],
+    flag: &dyn Fn(i16) -> Option<bool>,
+) -> Option<(Vec<(usize, CyclerOp)>, usize)> {
     let arg3 = |i: usize| -> Option<[i16; 3]> {
         Some([*words.get(i + 1)?, *words.get(i + 2)?, *words.get(i + 3)?])
     };
@@ -2143,6 +2165,26 @@ fn cycler_loop(words: &[i16]) -> Option<(Vec<(usize, CyclerOp)>, usize)> {
                 i += 4;
             }
             0x2C if body.is_none() => i += 5,
+            0x2F if body.is_some() => {
+                let op = match *words.get(i + 1)? {
+                    // `buffer[pc + off + 4] += d` (`0x801D3E18..`), size 4.
+                    0x1E => CyclerOp::Bump {
+                        target: i + usize::try_from(*words.get(i + 2)?).ok()? + 4,
+                        d: *words.get(i + 3)?,
+                    },
+                    // Taken on a set flag (0x13) or a clear one (0x14).
+                    sub @ (0x13 | 0x14) => {
+                        let set = flag(*words.get(i + 2)?)?;
+                        if set == (sub == 0x13) {
+                            return None;
+                        }
+                        CyclerOp::Pass
+                    }
+                    _ => return None,
+                };
+                body.as_mut()?.push((i, op));
+                i += 4;
+            }
             0x18 | 0x1A if body.is_none() => {
                 if *words.get(i + 1)? as u16 & 0x4000 == 0 {
                     return None;
@@ -2183,7 +2225,30 @@ pub fn cycler_displayed_adds(
     step: u8,
     lag: i32,
 ) -> Option<[i16; 3]> {
-    let (body, back_at) = cycler_loop(words)?;
+    cycler_displayed_adds_flagged(words, &|_| None, pc, k, adds, vel, step, lag)
+}
+
+/// [`cycler_displayed_adds`] for a program whose loop may branch on a system
+/// flag (`flag`, as [`cycler_loop`] takes it) and bump its own operands.
+///
+/// A bump is undone on the program words the walk keeps, so a set reads the
+/// operand its last run wrote: `koin3`'s laser strobe (`2F 1E 1 0x60, 2B h 0 0,
+/// 09 1, 2B 0 0 -256, 09 1, 2F 13 0x4F3 -6`) steps its hue `0x60` a pass and
+/// blacks the cell between, so the frame two ticks behind a dark RAM tick is
+/// lit at the hue one bump below the record's.
+#[allow(clippy::too_many_arguments)]
+pub fn cycler_displayed_adds_flagged(
+    words: &[i16],
+    flag: &dyn Fn(i16) -> Option<bool>,
+    pc: usize,
+    k: i32,
+    adds: [i16; 3],
+    vel: [i16; 3],
+    step: u8,
+    lag: i32,
+) -> Option<[i16; 3]> {
+    let (body, back_at) = cycler_loop(words, flag)?;
+    let mut words = words.to_vec();
     let len = body.len();
     if len == 0 || !body.iter().any(|(_, op)| matches!(op, CyclerOp::Wait(_))) {
         return None;
@@ -2239,6 +2304,11 @@ pub fn cycler_displayed_adds(
                             a[ch] -= i32::from(d[ch]);
                         }
                     }
+                    CyclerOp::Bump { target, d } => {
+                        let w = words.get_mut(target)?;
+                        *w = w.wrapping_sub(d);
+                    }
+                    CyclerOp::Pass => {}
                     CyclerOp::Vel(_) => {
                         // The velocity before: the previous op that set it.
                         let mut p = prev(c);
@@ -2256,6 +2326,8 @@ pub fn cycler_displayed_adds(
                         // velocity moves.
                         let mut p = prev(c);
                         let mut between = [0i32; 3];
+                        // Bumps run since that set, on its own operands.
+                        let mut bumped: Vec<(usize, i16)> = Vec::new();
                         loop {
                             match body[p].1 {
                                 CyclerOp::Set(_) => break,
@@ -2264,18 +2336,23 @@ pub fn cycler_displayed_adds(
                                         between[ch] += i32::from(d[ch]);
                                     }
                                 }
+                                CyclerOp::Bump { target, d } => bumped.push((target, d)),
                                 _ => {}
                             }
                             p = prev(p);
                         }
-                        let CyclerOp::Set(old) = body[p].1 else {
-                            unreachable!()
-                        };
+                        let at = body[p].0;
                         for ch in 0..3 {
                             if channel_moves(ch, &v) {
                                 return None;
                             }
-                            a[ch] = i32::from(old[ch]) + between[ch];
+                            let mut old = *words.get(at + 1 + ch)?;
+                            for &(t, d) in &bumped {
+                                if t == at + 1 + ch {
+                                    old = old.wrapping_sub(d);
+                                }
+                            }
+                            a[ch] = i32::from(old) + between[ch];
                         }
                     }
                 }

@@ -63,17 +63,91 @@
   <p>While a script owns the field shot, the widened view eases back to 4:3 with black bars, and widens again after. The rest of the game stays widened.</p>
   <p class="provenance"><code>OptionsState::pillarbox_cutscenes</code>, default off. <code>--pillarbox-cutscenes</code> turns it on for the session; the Pillarbox cutscenes row of the launcher and the play page.</p>
 
+  <h4 id="knob-ui-layout">UI layout: the HUD in widescreen</h4>
+  <p>Where the battle HUD, the field party readout and the message windows sit in a widened frame. <strong>Original</strong> keeps retail's layout in the centred 4:3 column; <strong>Wide</strong> anchors it to the frame's edges (the outer battle panels to the frame's sides, the command trail to the top left, the target name to the top right, the readout's plates spread across the top); <strong>Wide Large</strong> does the same and draws the HUD, the dialogue boxes and the battle windows a quarter larger, by a whole number of pixels so text stays crisp. Dialogue boxes are taken to the top or bottom edge, and the pause menu's and the shops' two columns part toward the edges (a quarter larger too under Wide Large, on a screen tall enough for them). The pictures below are drawn from the presets' own rules, as the launcher's, the <code>F12</code> panel's and the play page's pickers draw them (<a href="renderer-port.html#ui-layout-presets">renderer-port: UI layout presets</a>).</p>
+  <svg class="ui-layout-presets" viewBox="0 0 768 159" style="width:100%;height:auto;max-width:768px;display:block;margin:0.75rem 0" role="img" aria-label="The three UI layout presets on a 16:9 frame: Original keeps a dialogue window and the three battle panels in the middle 4:3 column; Wide moves the outer panels to the sides at the same size; Wide Large also draws the window and panels a quarter larger">
+    <g transform="translate(0,0)">
+      <rect width="240" height="135" fill="#1a2133"/>
+      <rect x="30.1" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
+      <rect x="209.4" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
+      <rect x="52.6" y="4.5" width="134.9" height="24.8" fill="#5c4fa8"/>
+      <rect x="60.4" y="10.1" width="84.3" height="3.9" fill="#e0e0f5"/>
+      <rect x="60.4" y="18.0" width="106.8" height="3.9" fill="#e0e0f5"/>
+      <rect x="34.0" y="92.3" width="57.3" height="27.0" fill="#4554c7"/>
+      <rect x="91.3" y="92.3" width="57.3" height="27.0" fill="#4554c7"/>
+      <rect x="148.7" y="92.3" width="57.3" height="27.0" fill="#4554c7"/>
+      <rect x="37.4" y="95.6" width="33.7" height="3.9" fill="#e0e0f5"/>
+      <rect x="37.4" y="103.5" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="37.4" y="111.4" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="94.7" y="95.6" width="33.7" height="3.9" fill="#e0e0f5"/>
+      <rect x="94.7" y="103.5" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="94.7" y="111.4" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="152.0" y="95.6" width="33.7" height="3.9" fill="#e0e0f5"/>
+      <rect x="152.0" y="103.5" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="152.0" y="111.4" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <text x="120.0" y="152" text-anchor="middle" fill="currentColor" font-size="13">Original</text>
+    </g>
+    <g transform="translate(264,0)">
+      <rect width="240" height="135" fill="#1a2133"/>
+      <rect x="30.1" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
+      <rect x="209.4" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
+      <rect x="52.6" y="4.5" width="134.9" height="24.8" fill="#5c4fa8"/>
+      <rect x="60.4" y="10.1" width="84.3" height="3.9" fill="#e0e0f5"/>
+      <rect x="60.4" y="18.0" width="106.8" height="3.9" fill="#e0e0f5"/>
+      <rect x="3.9" y="92.3" width="57.3" height="27.0" fill="#4554c7"/>
+      <rect x="91.3" y="92.3" width="57.3" height="27.0" fill="#4554c7"/>
+      <rect x="178.7" y="92.3" width="57.3" height="27.0" fill="#4554c7"/>
+      <rect x="7.3" y="95.6" width="33.7" height="3.9" fill="#e0e0f5"/>
+      <rect x="7.3" y="103.5" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="7.3" y="111.4" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="94.7" y="95.6" width="33.7" height="3.9" fill="#e0e0f5"/>
+      <rect x="94.7" y="103.5" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="94.7" y="111.4" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="182.1" y="95.6" width="33.7" height="3.9" fill="#e0e0f5"/>
+      <rect x="182.1" y="103.5" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <rect x="182.1" y="111.4" width="49.5" height="3.9" fill="#e0e0f5"/>
+      <text x="120.0" y="152" text-anchor="middle" fill="currentColor" font-size="13">Wide</text>
+    </g>
+    <g transform="translate(528,0)">
+      <rect width="240" height="135" fill="#1a2133"/>
+      <rect x="30.1" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
+      <rect x="209.4" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
+      <rect x="35.7" y="5.6" width="168.6" height="30.9" fill="#5c4fa8"/>
+      <rect x="45.5" y="12.7" width="105.4" height="4.9" fill="#e0e0f5"/>
+      <rect x="45.5" y="22.5" width="133.5" height="4.9" fill="#e0e0f5"/>
+      <rect x="4.9" y="98.4" width="71.7" height="33.8" fill="#4554c7"/>
+      <rect x="84.2" y="98.4" width="71.7" height="33.8" fill="#4554c7"/>
+      <rect x="163.4" y="98.4" width="71.7" height="33.8" fill="#4554c7"/>
+      <rect x="9.1" y="102.7" width="42.2" height="4.9" fill="#e0e0f5"/>
+      <rect x="9.1" y="112.5" width="61.8" height="4.9" fill="#e0e0f5"/>
+      <rect x="9.1" y="122.3" width="61.8" height="4.9" fill="#e0e0f5"/>
+      <rect x="88.4" y="102.7" width="42.2" height="4.9" fill="#e0e0f5"/>
+      <rect x="88.4" y="112.5" width="61.8" height="4.9" fill="#e0e0f5"/>
+      <rect x="88.4" y="122.3" width="61.8" height="4.9" fill="#e0e0f5"/>
+      <rect x="167.6" y="102.7" width="42.2" height="4.9" fill="#e0e0f5"/>
+      <rect x="167.6" y="112.5" width="61.8" height="4.9" fill="#e0e0f5"/>
+      <rect x="167.6" y="122.3" width="61.8" height="4.9" fill="#e0e0f5"/>
+      <text x="120.0" y="152" text-anchor="middle" fill="currentColor" font-size="13">Wide Large</text>
+    </g>
+  </svg>
+  <ul class="bullets">
+    <li>A preset is data: per screen family, rules of an anchor, a pull toward the frame's edge and a scale over a stage region, placing whole elements (a window with its text) rather than single quads.</li>
+    <li>A modder's <code>ui_layout.toml</code> (<code>--ui-layout-file</code>, or a pack's <code>assets/ui_layout.toml</code>) replaces any group's rules (<a href="../guides/making-expansion-packs.html#ui-layout">how</a>).</li>
+    <li>On a 4:3 picture every preset is the original; <code>pin_retail</code> and every scripted run pin Original unless <code>--ui-layout</code> names one.</li>
+  </ul>
+  <p class="provenance"><code>OptionsState::ui_layout</code> (<code>legaia_engine_ui::ui_layout</code>). <strong>Wide Large</strong> on both hosts. <code>--ui-layout original|wide|wide-large</code>; the UI layout row of the launcher, the <code>F12</code> panel and the play page.</p>
+
   <h4 id="knob-psx-rasterisation">PlayStation pixel look (PSX rasterisation)</h4>
   <p>Strict PlayStation rasterisation at the display's own 320&times;240, magnified nearest-neighbour: the retail vertex snap, the GTE register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). This is the one knob whose <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>
-  <p class="provenance"><code>Renderer::set_psx_mode</code> + <code>set_native_resolution</code>. Off. <code>--psx-render</code> or <code>LEGAIA_PSX_RENDER=1</code>; the window's <code>F12</code> <em>PlayStation pixel look</em> row; the "PSX rasterisation" checkbox on the browser play page.</p>
+  <p class="provenance"><code>Renderer::set_psx_mode</code> + <code>set_native_resolution</code>. Off. <code>--psx-render</code> or <code>LEGAIA_PSX_RENDER=1</code>; the window's <code>F12</code> <em>PlayStation pixel look</em> row; the "PlayStation pixel look" checkbox on the browser play page.</p>
 
   <h4 id="knob-semi-blend">Semi-transparency blend</h4>
   <p>Retail's ABE semi-transparency blending (ABE is the PlayStation GPU's "alpha blend enable" bit on a primitive). On because it <em>is</em> retail.</p>
   <p class="provenance"><code>Renderer::set_semi_blend</code>, default <strong>on</strong>.</p>
 
-  <h4 id="knob-entry-pulse">Entry pulse</h4>
+  <h4 id="knob-entry-pulse">Living ground pulse</h4>
   <p>The scene-entry VDF pulse: a rolling vertex-morph envelope over the packs it is authored for - jou's flesh ground, Rim Elm's shoreline. Every other scene keeps retail's still geometry (<a href="field-ambient-fx.html#morphs">field ambient effects: strip cycling and vertex morphs</a>). Scenes whose morph retail itself arms are unaffected either way.</p>
-  <p class="provenance"><code>World::toggles.entry_pulse_enabled</code>. On; off under <code>--retail</code> and the page's Retail-faithful. <code>--no-entry-pulse</code> disables; the launcher's "Living ground pulse" row; the "Entry pulse" checkbox on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.entry_pulse_enabled</code>. On; off under <code>--retail</code> and the page's Original game only. <code>--no-entry-pulse</code> disables; the launcher's and the browser play page's "Living ground pulse" row.</p>
 
   <h4 id="knob-reduce-flashing">Reduce flashing: the photosensitivity guard</h4>
   <p>Slew-limits the applied luminance channels of the ambient palette cyclers - the animations that rewrite colour-table (CLUT) cells every frame (<a href="field-ambient-fx.html#guard">field ambient effects: photosensitivity guard</a>). Retail's koin3 dance floor strobes bright / black at 15 Hz, far past the 3-flashes-per-second guideline, so the safe presentation is the default; off restores the retail-exact palette steps.</p>
@@ -84,7 +158,7 @@
 
   <h4 id="knob-free-angle-movement">Free-angle movement</h4>
   <p>Free-angle locomotion instead of retail's 4 / 8-way quantisation of the d-pad (<a href="field-locomotion.html">field locomotion: movement compass and precise movement</a>).</p>
-  <p><code>--retail</code>, the page's Retail-faithful box and <code>pin_retail</code> force the retail decode. Headless sessions, oracles, walk films, the ladder and <code>retail-compare</code> keep the <code>World</code> default, which is off.</p>
+  <p><code>--retail</code>, the page's Original game only box and <code>pin_retail</code> force the retail decode. Headless sessions, oracles, walk films, the ladder and <code>retail-compare</code> keep the <code>World</code> default, which is off.</p>
   <p class="provenance"><code>World::locomotion.precise_movement</code>, persisted as <code>OptionsState::precise_movement</code> (file key <code>free_angle_movement</code>). <strong>On</strong> in <code>play-window</code> and on the browser play page; off in the <code>World</code> default. Key <code>R</code>; the "Free-angle movement" row and checkbox.</p>
 
   <h4 id="knob-action-movement">Action movement</h4>
@@ -167,12 +241,12 @@
 
   <h4 id="knob-static-window">Original prop culling: the retail static-object window</h4>
   <p>Retail's windowed static-object list (<code>FUN_801D7B50</code>): a <code>.MAP</code> placement the sub-area window sweep owns draws only while the camera's latched region box holds it. On because it is retail, and because the props it leaves out are other rooms' scenery. Off draws every placement for the whole map (<a href="field-locomotion.html">field locomotion</a>).</p>
-  <p class="provenance"><code>OptionsState::retail_static_window</code> &rarr; <code>StaticObjectWindow::retail_windowing</code>. <strong>On</strong>. The launcher's "Original prop culling" row; the page's "Retail object window" box.</p>
+  <p class="provenance"><code>OptionsState::retail_static_window</code> &rarr; <code>StaticObjectWindow::retail_windowing</code>. <strong>On</strong>. The launcher's and the page's "Original prop culling" row.</p>
 
   <h4 id="knob-view-window">Original ground culling: the visible-tile crop</h4>
   <p>Retail's visible-tile crop: the field ground and decoration cells are drawn only inside the camera's tile window clipped to the walk region (<code>crates/engine-scene/src/field_view_window.rs</code>, <a href="../formats/encounter.html#view-window">encounter format: the scratchpad window <code>0x1F8003E8..EB</code></a>).</p>
   <p>The window is retail's at retail framing (so the comparison corpus's frames are cropped), a widened one under a distance preset alone, and the walk region alone under a re-aimed view or <code>F3</code>. <a href="#the-visible-tile-crop-follows-the-framing">The visible-tile crop follows the framing</a> has the policy.</p>
-  <p class="provenance"><code>OptionsState::retail_view_window</code> &rarr; <code>World::toggles.view_window_crop</code>. <strong>On</strong>. The launcher's "Original ground culling" row; the page's "Retail tile crop" box.</p>
+  <p class="provenance"><code>OptionsState::retail_view_window</code> &rarr; <code>World::toggles.view_window_crop</code>. <strong>On</strong>. The launcher's and the page's "Original ground culling" row.</p>
 
   <h4 id="knob-ground-drop">Field ground drop</h4>
   <p>Off retail's vantage (the default <code>Far</code> preset, the drag / tilt / zoom knobs, <code>F3</code>), and under the clean rasteriser at any vantage, a flat field ground cell is depth-tested as the floor eight units lower instead of in retail's ordering-table bucket, so faces buried under it stay hidden (<a href="renderer.html">renderer: off retail's vantage the floor is depth-tested a few units lower</a>).</p>
@@ -192,7 +266,7 @@
 
   <h4 id="knob-smart-monsters">Smarter monsters</h4>
   <p>A monster's single-target attack goes to the lowest-HP living party member instead of retail's uniform random pick. The faithful pick is still rolled in full, so the random-number stream is unchanged (<a href="battle-round-loop.html">battle round loop</a>). Not retail.</p>
-  <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's Smarter monsters row; the "Smart monsters" checkbox on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's and the browser play page's Smarter monsters row.</p>
 
   <h4 id="knob-world-map-markers">Overworld markers</h4>
   <p>A post over each place on the overworld: cyan at a portal, green at an NPC, red at an encounter zone (<a href="world-map.html">world map</a>). A port debug overlay; the stand-in marker drawn when the leader's mesh is missing is not gated by it. Not retail.</p>
@@ -351,7 +425,7 @@
   <p class="provenance"><code>OptionsState::bgm_volume</code> / <code>sfx_volume</code> (<code>legaia-options.toml</code> keys). Default <code>8</code> / <code>8</code> = unity. The launcher's Music volume and Sound effects volume rows; the play page's Music and SFX sliders. Retail's own options screen has no row for them.</p>
 
   <h4 id="knob-master-volume">Master volume</h4>
-  <p>Engine-only overall output level, <code>0..=100</code> percent of the mixer output, applied to the finished mix (XA voice and movie audio included) by <code>AudioSink::set_master_volume</code>. The native window and launcher apply it; the browser play page has its own output slider (<a href="audio.html">audio</a>). <code>F2</code> mutes on both hosts (<code>OptionsState::muted</code>).</p>
+  <p>Engine-only overall output level, <code>0..=100</code> percent of the mixer output, applied to the finished mix (XA voice and movie audio included) by <code>AudioSink::set_master_volume</code>. Both hosts apply and remember it on one scale: the launcher row and <code>F12</code> natively, the play page's master slider (<a href="audio.html">audio</a>). <code>F2</code> mutes on both hosts (<code>OptionsState::muted</code>).</p>
   <p class="provenance"><code>OptionsState::master_volume</code> (<code>legaia-options.toml</code> key; launcher row). Default <code>25</code> (percent).</p>
 
   <h4 id="knob-mono">Mono output</h4>
@@ -367,7 +441,7 @@
   <p>One key writes the running game to a single slot and another lands it again, on both play hosts. It is a port enhancement with no retail counterpart. The slot holds an engine session save - an <a href="engine.html#the-lgsf-save-format">LGSF</a> file with its resume trailer, the file the <code>F12</code> Tools page and the play page's <em>Export session</em> write - and a load lands it the way a dropped or imported save lands. The two hosts differ only in where the slot lives: the native window's saves folder (<code>quicksave.lgsf</code>), the page's browser save store.</p>
   <p>A press is refused, with a notice saying why, in these cases (<code>quick_refusal</code>):</p>
   <ul class="bullets">
-    <li>in the original-game mode (<code>--retail</code>, the page's Retail-faithful), where no port feature reaches the game;</li>
+    <li>in the original-game mode (<code>--retail</code>, the page's Original game only), where no port feature reaches the game;</li>
     <li>in an ironman run, whose one save is the card's autosave;</li>
     <li>in a multiplayer room, and during a movie;</li>
     <li>with the pause menu open, or on another host screen (game over, the run-rules and Boss Rush screens, a naming prompt);</li>
@@ -446,7 +520,7 @@
     <li><strong>A beat that takes the camera first.</strong> Publishing the view only while the follow camera was active left any such beat with no crop and no cull for its whole length. <code>rikuroa</code>'s summit beat (<code>P2[48]</code>) reached on the arrival tick drew scenery from the slopes below the summit around the Genesis Tree and every scripted actor wherever it stood, and a glide staged while a hand-back snap was pending dropped the view mid-beat. <code>web-play/tests/rikuroa_summit_page.rs</code> pins the crop over the whole beat.</li>
     <li><strong>A shot is cropped by the window its record wrote.</strong> A window written by the entry script after the record was the wrong one: <code>town01</code>'s establishing pan hid most of Rim Elm until the entry script's install slice was moved ahead of the arrival record (<a href="cutscene.html">cutscene: the entry script's install slice runs before an arrival record</a>).</li>
     <li><strong>A scripted shot crops even when its focus leaves the latched box.</strong> The follow camera lifts the crop there, because a port-side seat can leave its focus where retail's box would not be; a shot has no such seat, and retail's cell passes and cull test the box it stands on. The New Game opening opens on that case: <code>opdeene</code> <code>P2[18]</code> aims its first shot at focus tile <code>(84, 95)</code>, past the box <code>(33, 0)..(73, 67)</code> its player moves latched, and the record's window reaches no cell the box holds. Retail draws only the crawl until the <code>+0x2B8</code> shot re-aims at the player (a per-vsync film from <code>title_attract</code> through New Game, and the box, window and focus of a state saved in the shot). Lifted, the crop drew pack mesh <code>37</code>'s panels from the map's far side as the opening fade lifted. Pinned by <code>engine-session/tests/opdeene_first_shot_crop_disc.rs</code>.</li>
-    <li><strong>A seat no door wrote latches the region box at its tile.</strong> <code>World::debug_seat_player</code> (the page's debug seat, <code>LEGAIA_SEAT</code>) and <code>World::seat_player_at_tile_rescued</code> (<code>LEGAIA_START_TILE</code>) do so. A seat that kept the entry's box left the focus outside it, which lifts the crop, so a reproduction through either drew the whole map.</li>
+    <li><strong>A seat no door wrote latches the region box at its tile.</strong> <code>World::debug_seat_player</code> (the page's debug seat, <code>LEGAIA_SEAT</code>), <code>World::seat_player_at_tile_rescued</code> (<code>LEGAIA_START_TILE</code>) and <code>World::seat_player_at_tile</code> (the drivers' and tests' mid-scene seat) do so. Only a door arrival, <code>World::seat_player_on_arrival_tile</code>, keeps the box its destination's entry latched. A seat that kept the entry's box left the focus outside it, which lifts the crop, so a reproduction through either drew the whole map.</li>
   </ul>
 
   </section>

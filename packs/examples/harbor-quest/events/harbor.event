@@ -1,0 +1,69 @@
+# The harbour's story, as event script. `legaia-mod build` compiles each
+# cutscene into cutscenes.toml (and each quoted line into dialog.toml);
+# `legaia-mod reference` lists every verb.
+
+# Talking to the harbour master. Which conversation plays depends on how
+# far the quest has gone.
+cutscene harbor_master_talk {
+    map harbor
+    on talk harbor_master
+
+    face harbor_master toward=player
+    if quest harbor_bell goto thanks
+    if flag harbor_accepted goto waiting
+    camera actor=harbor_master zoom=0.8 frames=20
+    say "Raiders came off the water\nlast night. They are still\non the docks." speaker="Harbour master"
+    ask "Will you drive them off?" "Leave it to us." -> accept "Not now." -> refuse
+    label accept
+    set_flag harbor_accepted
+    start_quest harbor_bell
+    say "Thank you. They hide by\nthe east bollards."
+    camera_reset frames=20
+    end
+    label refuse
+    say "Then keep clear of the east end."
+    camera_reset frames=20
+    end
+    label waiting
+    say "The raiders are by the\neast bollards."
+    end
+    label thanks
+    say "The docks are quiet again.\nThank you."
+}
+
+# Stepping onto the east end once the quest is taken springs the ambush.
+cutscene dock_ambush {
+    map harbor
+    on zone [11, 3, 12, 6] once requires={ flags = ["harbor_accepted"] }
+
+    shake 6 20
+    say "Raiders! Out from behind\nthe bollards!"
+    battle dock_ambush
+}
+
+# The quest's completion: a reward on top of the quest's own gold.
+cutscene harbor_reward {
+    on quest_complete harbor_bell
+
+    say "You found a raider's stash:\ntwo salt tonics."
+    give_item salt_tonic 2
+}
+
+# The boat at the east edge: press Cross beside it to sail home.
+cutscene boat_home {
+    map harbor
+    on zone [13, 5, 13, 5] press
+
+    ask "Take the boat back to Rim Elm?" "Yes." -> sail "No." -> continue
+    end
+    label sail
+    fade black 30
+    warp scene town01 20 44 facing=4 then=home_again
+}
+
+# Played once the boat has landed in Rim Elm: the scene carries on across
+# the change of scene (`then=` on the warp above). No `map`: it plays on
+# whatever field the player arrives in.
+cutscene home_again {
+    say "The boat bumps against\nRim Elm's jetty."
+}

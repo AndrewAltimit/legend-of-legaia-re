@@ -51,6 +51,7 @@ pub fn prize_window_draws(
     let (text, marks, pict) = px::prize_exchange_draws_for(inputs.font, table, &view);
     let (origin, scale) = ui::pause_menu::stage_transform(surface_w, surface_h);
     let ctx = ss::ShopScreenCtx {
+        hand_bob: (0, 0),
         font: inputs.font,
         rects: ui::pause_menu::MenuRects::new(Some(table)),
         chrome: inputs.chrome,

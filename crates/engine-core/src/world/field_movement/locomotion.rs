@@ -280,13 +280,18 @@ impl World {
         // clip base, the heading, the diagonal speed cut and the step all see
         // the perpendicular bit a wall adds: a player skidding along a wall
         // turns into the skid and takes the diagonal's quarter off. The precise
-        // free-angle path keeps its own vector step and does not resolve.
-        let (dir_bits, heading) = if !self.locomotion.precise_movement && dir_bits != 0 {
+        // free-angle path resolves its vector through the same probes
+        // ([`Self::resolve_field_slide_vector`]) and turns into its skid too.
+        let (precise, dir_bits, heading) = if let Some((v, _, _)) = precise {
+            let ms = &self.actors[slot].move_state;
+            let (rv, rbits, rh) = self.resolve_field_slide_vector(v, ms.world_x, ms.world_z);
+            (Some((rv, rbits, rh)), rbits, rh)
+        } else if !self.locomotion.precise_movement && dir_bits != 0 {
             let ms = &self.actors[slot].move_state;
             let resolved = self.resolve_field_slide(dir_bits, ms.world_x, ms.world_z);
-            (resolved, Self::heading_of_direction_mask(resolved))
+            (None, resolved, Self::heading_of_direction_mask(resolved))
         } else {
-            (dir_bits, heading)
+            (None, dir_bits, heading)
         };
         // The clip base (`_DAT_8007BDD8`) the settle tail strides into the
         // player's clip: idle, walk or run off this frame's direction and base

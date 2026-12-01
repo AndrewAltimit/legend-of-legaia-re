@@ -79,11 +79,26 @@ impl LegaiaRuntime {
             audio.set_bus_volumes(self.options_state.bgm_volume, self.options_state.sfx_volume);
             audio.set_downmix(self.options_state.downmix_mono);
         }
+        #[cfg(target_arch = "wasm32")]
+        self.apply_output_gain();
         // The simulation knobs (precise movement, Field Move default, reduce
         // flashing, the battle options, the tile windows, the ground fog) and
         // the follow-camera distance preset, through the session step both
         // hosts also re-assert on every tick (`BootSession::apply_option_knobs`).
         self.apply_option_knobs();
+    }
+
+    /// Park the audio output node at the master volume, or zero under the
+    /// page's site-wide sound switch ([`Self::audio_set_output_on`]).
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn apply_output_gain(&self) {
+        if let Some(out) = self.audio_out.as_ref() {
+            out.set_gain(if self.page_output_on {
+                super::play_page_gain(self.options_state.master_volume)
+            } else {
+                0.0
+            });
+        }
     }
 
     /// [`legaia_engine_session::BootSession::apply_option_knobs`] over the

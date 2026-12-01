@@ -390,6 +390,24 @@ pub fn battle_hud_frame_draws(
     draws
 }
 
+/// The idle bob of the item / magic window's hand this frame: the list
+/// kernel calls the cursor primitive in mode `1` while the list has the pad
+/// (`FUN_8002B994(0, 1, WX - 6, row_y)` at `0x80032FB4`), so the hand bobs
+/// off kind `0`'s timer, the one the pause screens' hands share
+/// (`World::pause_hand_bob`; the timer is global in retail). A call at a new
+/// spot - a new row, a window still sliding - starts the bob over.
+fn battle_list_hand_bob(w: &World, call: Option<(i32, i32)>) -> (i32, i32) {
+    let Some((x, y)) = call else {
+        return (0, 0);
+    };
+    w.pause_hand_bob(&[legaia_engine_dialog::cursor_sprite::HandCall {
+        x: x as i16,
+        y: y as i16,
+        mode: 1,
+    }])
+    .unwrap_or((0, 0))
+}
+
 /// The battle HUD's chrome sprites (strip + plaque lozenges, gold `HP` / green
 /// `MP` label cells), the battle item window's frames, and the command menu's
 /// chip plates + D-pad glyph when a menu is up - surface pixels, for the
@@ -434,9 +452,9 @@ pub fn battle_chrome_sprite_draws(
             &model,
             crate::battle_item_window_slide(w),
             |frame| {
-                legaia_engine_ui::battle_item_ui::battle_item_window_sprites(
-                    rects, frame, origin, scale,
-                )
+                use legaia_engine_ui::battle_item_ui as biu;
+                let bob = battle_list_hand_bob(w, biu::battle_item_hand_call(frame));
+                biu::battle_item_window_sprites(rects, frame, origin, scale, bob)
             },
         ));
     }
@@ -450,9 +468,9 @@ pub fn battle_chrome_sprite_draws(
             &model,
             crate::battle_spell_window_slide(w),
             |frame| {
-                legaia_engine_ui::battle_item_ui::battle_spell_window_sprites(
-                    rects, frame, origin, scale,
-                )
+                use legaia_engine_ui::battle_item_ui as biu;
+                let bob = battle_list_hand_bob(w, biu::battle_spell_hand_call(frame));
+                biu::battle_spell_window_sprites(rects, frame, origin, scale, bob)
             },
         ));
     }

@@ -1,0 +1,3 @@
+#:schema schema/mod.schema.json
+[build]
+out = "build"

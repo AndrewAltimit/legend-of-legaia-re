@@ -427,12 +427,13 @@
       <tr><td><a href="engine-knobs.html#knob-ambient-occlusion">Ambient occlusion</a></td><td>Contact shadows from a depth + normal pre-pass</td><td><strong>on</strong></td><td><code>Home</code>; <code>--no-ssao</code></td><td>off</td></tr>
       <tr><td><a href="engine-knobs.html#knob-ground-fog">Ground fog</a></td><td>A drifting mist bank characters part</td><td>off (maturing)</td><td><code>F9</code>; <code>--no-volumetric-fog</code></td><td>off</td></tr>
       <tr><td><a href="engine-knobs.html#knob-bloom">Bloom</a></td><td>Bright pixels bleed a soft glow</td><td>off</td><td><code>F10</code></td><td>off</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-aspect">Aspect</a> (widescreen)</td><td>The 3D view widens; HUD stays in the 4:3 column</td><td><strong>Match window</strong></td><td><code>--aspect</code>, <code>--no-widescreen</code></td><td>4:3</td></tr>
+      <tr><td><a href="engine-knobs.html#knob-aspect">Aspect</a> (widescreen)</td><td>The 3D view widens; menus stay in the 4:3 column</td><td><strong>Match window</strong></td><td><code>--aspect</code>, <code>--no-widescreen</code></td><td>4:3</td></tr>
       <tr><td><a href="engine-knobs.html#knob-resolution">Resolution</a></td><td>Internal render resolution</td><td>Window</td><td><code>--render-scale</code></td><td>unchanged</td></tr>
       <tr><td><a href="engine-knobs.html#knob-pillarbox-cutscenes">Pillarbox cutscenes</a></td><td>Scripted field shots ease back to 4:3 with bars</td><td>off</td><td><code>--pillarbox-cutscenes</code></td><td>moot at 4:3</td></tr>
+      <tr><td><a href="engine-knobs.html#knob-ui-layout">UI layout</a></td><td>HUD, dialogue, menus and shops anchored to the wide frame, optionally larger</td><td><strong>Wide Large</strong></td><td><code>--ui-layout</code></td><td>Original</td></tr>
       <tr><td><a href="engine-knobs.html#knob-psx-rasterisation">PlayStation pixel look</a> (PSX rasterisation)</td><td>Native 320&times;240, vertex snap, dither: on is the retail look</td><td>off (clean)</td><td><code>--psx-render</code></td><td>unchanged</td></tr>
       <tr><td><a href="engine-knobs.html#knob-semi-blend">Semi-transparency blend</a></td><td>Retail's blend arithmetic</td><td><strong>on</strong> (it is retail)</td><td>-</td><td>on</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-entry-pulse">Entry pulse</a> (Living ground pulse)</td><td>A rolling vertex morph at scene entry</td><td>on</td><td><code>--no-entry-pulse</code></td><td>off</td></tr>
+      <tr><td><a href="engine-knobs.html#knob-entry-pulse">Living ground pulse</a></td><td>A rolling vertex morph at scene entry</td><td>on</td><td><code>--no-entry-pulse</code></td><td>off</td></tr>
       <tr><td><a href="engine-knobs.html#knob-reduce-flashing">Reduce flashing</a></td><td>Slew-limits strobing palette animations</td><td><strong>on</strong></td><td>-</td><td>off</td></tr>
     </tbody>
   </table>
@@ -527,7 +528,7 @@
     <thead><tr><th>Knob</th><th>What it changes</th><th>Default</th><th>Key, where to set it</th></tr></thead>
     <tbody>
       <tr><td><a href="engine-knobs.html#knob-volume">Music / sound-effect level</a></td><td>Two engine-only mixer buses</td><td><code>8</code> / <code>8</code> (the retail mix)</td><td>Launcher rows, play page sliders, <code>bgm_volume</code> / <code>sfx_volume</code> in the options file</td></tr>
-      <tr><td><a href="engine-knobs.html#knob-master-volume">Master volume</a></td><td>Overall output level of the native window</td><td><code>25</code> (percent)</td><td>Launcher row, <code>master_volume</code> in the options file; the page has its own slider; <code>F2</code> mutes</td></tr>
+      <tr><td><a href="engine-knobs.html#knob-master-volume">Master volume</a></td><td>Overall output level, both hosts</td><td><code>25</code> (percent)</td><td>Launcher row and the page's master slider, <code>master_volume</code> in each options store; <code>F2</code> mutes</td></tr>
       <tr><td><a href="engine-knobs.html#knob-mono">Mono output</a></td><td>Folds the finished mix to mono</td><td>off</td><td>Launcher and play page row, <code>downmix_mono</code></td></tr>
       <tr><td><a href="engine-knobs.html#knob-pause-unfocused">Pause when not focused</a></td><td>Holds the game while its window or tab is not in front</td><td>off</td><td>Launcher and play page row, <code>pause_on_focus_loss</code></td></tr>
       <tr><td><a href="engine-knobs.html#knob-quick-save">Quick save / quick load</a></td><td>One key writes the running game to one slot; another lands it</td><td>available; off in retail mode</td><td><code>PgUp</code> / <code>PgDn</code></td></tr>

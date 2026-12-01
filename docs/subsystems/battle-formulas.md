@@ -184,7 +184,10 @@ frame than retail.
 <a id="a-zero-damage-enemy-strike-is-a-block-keyed-on-the-swings-own-power-byte"></a>
 
 A monster's ordinary attack that leaves a party member untouched is a **block**,
-not a to-hit miss.
+not a to-hit miss. The roll runs the other way too: a monster with a block
+entry blocks a party member's swings and art beats, and a first beat it blocks
+can empty a whole string through the held pose described below (Che Delilas
+does, in the Nivora duel).
 
 ```text
 runs only if defender[+0x1F3] != 0 (has a block entry)          // 0x801EC5BC

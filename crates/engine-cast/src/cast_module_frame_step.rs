@@ -1527,6 +1527,11 @@ pub const CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     // map01_green_slime_divide
     (0x50, 2, 59, 2),
     (0x50, 3, 0, 2),
+    // vozz_gizam_water_column
+    (0x54, 5, 28, 3),
+    (0x54, 7, 0, 4),
+    (0x54, 7, 7, 3),
+    (0x54, 7, 13, 2),
     // garmel_zeto_pre_call_wave__55
     (0x55, 3, 13, 2),
     // tunnelc_xain_terio_punch
@@ -1544,6 +1549,8 @@ pub const CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     (0x7A, 15, 52, 3),
     (0x7A, 15, 64, 2),
     // nivora_duel_pre_plasma_strike__7B
+    (0x7B, 7, 0, 3),
+    (0x7B, 7, 3, 4),
     (0x7B, 9, 0, 2),
     (0x7B, 9, 2, 3),
     (0x7B, 9, 5, 4),
@@ -1559,6 +1566,14 @@ pub const CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     // chitei2_cort_pre_mystic_shield__AC
     (0xAC, 5, 34, 3),
     (0xAC, 5, 43, 2),
+    // rugi_rogue_pre_element_change__AF
+    (0xAF, 1, 0, 3),
+    (0xAF, 1, 20, 4),
+    (0xAF, 1, 57, 3),
+    // rugi_rogue_pre_rogue_wind__B0
+    (0xB0, 1, 1, 3),
+    (0xB0, 1, 4, 4),
+    (0xB0, 50, 16, 3),
     // rugi_rogue_pre_rogue_thunder__B1
     (0xB1, 1, 0, 3),
     (0xB1, 1, 4, 4),
@@ -1566,6 +1581,9 @@ pub const CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     (0xB1, 100, 17, 3),
     (0xB1, 102, 32, 4),
     (0xB1, 102, 35, 3),
+    // rugi_rogue_pre_rogue_flame__B2
+    (0xB2, 1, 1, 3),
+    (0xB2, 1, 4, 4),
     // chitei2_cort_pre_mystic_circle__B7
     (0xB7, 4, 0, 3),
     (0xB7, 4, 14, 4),

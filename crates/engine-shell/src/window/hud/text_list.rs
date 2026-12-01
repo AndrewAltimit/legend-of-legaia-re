@@ -362,15 +362,20 @@ impl PlayWindowApp {
         h: u32,
         screens: &legaia_engine_screens::ShopOverlayFrame,
         venue: Option<&legaia_engine_screens::FishingVenueScreen>,
-    ) -> Vec<TextDraw> {
+    ) -> (Vec<TextDraw>, HudGroupRanges) {
         let Some(atlas) = &self.font_atlas else {
-            return Vec::new();
+            return (Vec::new(), HudGroupRanges::default());
         };
         let _ = atlas;
+        let mut ranges = HudGroupRanges::default();
         // Boot UI is fullscreen - when active, suppress every other HUD layer
         // and just render the active panel (title screen / save-select).
         if self.boot_ui.is_active() {
-            return self.boot_ui_draws(w, h);
+            let out = self.boot_ui_draws(w, h);
+            if self.pause_menu_screen_up() {
+                ranges.menu = 0..out.len();
+            }
+            return (out, ranges);
         }
         let white = [1.0f32, 1.0, 1.0, 1.0];
         let dim = [0.7f32, 0.85, 1.0, 1.0];
@@ -785,6 +790,7 @@ impl PlayWindowApp {
         // `legaia_engine_screens` frame) plus the field's own stage windows,
         // scaled through the one stage transform both hosts share.
         let mut stage = screens.stage_texts.clone();
+        ranges.shop = out.len()..out.len() + stage.len();
         stage.extend(self.field_window_stage_draws());
         if !stage.is_empty() {
             // The shared kernel by its own name rather than through the
@@ -820,6 +826,7 @@ impl PlayWindowApp {
         // page's call too), in surface pixels; then the sparring tutorial's
         // rows and Koru's timed-fight strip, which sit in the 320x240 stage
         // and go through the stage transform the window chrome uses.
+        let battle_start = out.len();
         out.extend(legaia_engine_screens::battle_screens::battle_text_draws(
             &self.battle_screen_inputs(),
             self.encounter_banner.as_ref().map(|(_, l)| l.as_str()),
@@ -836,6 +843,7 @@ impl PlayWindowApp {
             legaia_engine_ui::scale_stage_text_draws(&mut draws, stage_origin, stage_scale);
             out.extend(draws);
         }
+        ranges.battle = battle_start..out.len();
         // Level-up + Seru-capture messages: retail's framed top-of-screen
         // banner outside battle, or the loose pens on a chrome-less run -
         // the shared frame decides (`legaia_engine_screens::banner_stage_draws`).
@@ -886,6 +894,7 @@ impl PlayWindowApp {
             let mut draws = self.field_message_frame(w, h).stage_texts;
             let (stage_origin, stage_scale) = self.save_select_stage(w, h);
             legaia_engine_ui::scale_stage_text_draws(&mut draws, stage_origin, stage_scale);
+            ranges.dialogue = out.len()..out.len() + draws.len();
             out.extend(draws);
         }
         // Opt-in developer menu: its row list draws over everything else.
@@ -901,8 +910,23 @@ impl PlayWindowApp {
             legaia_engine_ui::scale_stage_text_draws(&mut dev, stage_origin, stage_scale);
             out.extend(dev);
         }
-        out
+        (out, ranges)
     }
+}
+
+/// Where [`PlayWindowApp::build_hud`]'s text list holds each surface family
+/// the UI layout places (`legaia_engine_ui::ui_layout::UiGroup`), so the
+/// overlay pass can place them with their chrome sprites.
+#[derive(Debug, Clone, Default)]
+pub(in crate::window) struct HudGroupRanges {
+    /// The battle HUD's texts.
+    pub battle: std::ops::Range<usize>,
+    /// The field message layer's texts.
+    pub dialogue: std::ops::Range<usize>,
+    /// The pause menu's texts (the whole list while it owns the frame).
+    pub menu: std::ops::Range<usize>,
+    /// The shop family's texts.
+    pub shop: std::ops::Range<usize>,
 }
 
 /// Quarter steps a fitted plate scales by ([`fit_draws_into`]).

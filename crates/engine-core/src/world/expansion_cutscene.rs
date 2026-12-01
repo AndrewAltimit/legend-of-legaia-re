@@ -432,17 +432,11 @@ impl World {
                 self.expansion_notify(QuestEvent::CounterAdd { counter, add })
             }
             Command::GiveItem { item, count } => {
-                let _ = self.party.inventory.add(item, count.min(99) as u8);
-            }
-            Command::TakeItem { item, count } => {
-                let held = self.party.inventory.get(&item).copied().unwrap_or(0);
-                let left = u32::from(held).saturating_sub(count) as u8;
-                if left == 0 {
-                    self.party.inventory.remove(&item);
-                } else {
-                    self.party.inventory.insert(item, left);
+                if !self.grant_item_ref(&item, count.min(99) as u8) {
+                    log::warn!("expansion: cutscene item {item} was not given");
                 }
             }
+            Command::TakeItem { item, count } => self.take_item_ref(&item, count),
             Command::Gold(n) => {
                 self.party.money = (i64::from(self.party.money) + n).clamp(0, 9_999_999) as i32;
             }
@@ -499,6 +493,7 @@ impl World {
             }
             Command::Lock(_) => {}
             Command::Fight(f) => self.expansion.cutscene.fight = Some(f),
+            Command::Warp(t, then) => self.expansion.cutscene.warp = Some((t, then)),
         }
     }
 

@@ -17,7 +17,7 @@ A pack carries **no bytes from the disc**. Every disc asset it uses is named by 
 | Writer | `ExpansionPack::to_files`, `bundle::write_bundle` |
 | Validator | `validate::validate`, `validate::validate_files` |
 | Sharing | `share::import_bundle` (the import gates), `diff::diff_packs` (versions compared) |
-| CLI | `asset expansion validate / bundle / unbundle / info / diff`, `legaia-engine packs` |
+| CLI | `asset expansion validate / bundle / unbundle / info / diff`, `legaia-engine packs`, the [modding SDK](../guides/modding-sdk.md)'s `legaia-mod` |
 
 ## Layout
 
@@ -36,6 +36,7 @@ items.toml         items, equipment, sets and shops
 audio.toml         music tracks, sounds, music picks
 arts.toml          Tactical Arts and their chains
 spells.toml        Seru magic
+party.toml         heroes wearing other models
 maps/<id>.toml     one custom map per file; the file stem is the map id
 assets/...         the modder's own files (art, models, sound, text)
 README.md, LICENSE, LICENSE.md, LICENSE.txt, CHANGELOG.md
@@ -104,17 +105,20 @@ The play page's pack library runs that check on every installed pack against the
 
 ### One active pack
 
-The engine plays **one pack at a time**: activating a pack (`World::activate_expansion`) replaces the active one. So `requires` and `conflicts` are checked and shown, never acted on: a pack another pack requires is not loaded beside it, and a key qualified with another pack's id (`base:thing`) resolves to nothing at runtime (`ItemKey::resolve`). Layering several packs is a design, not yet a feature, because every runtime seat assumes one pack:
+The runtime activates **one pack**: `World::activate_expansion` replaces the active one, and every runtime seat (the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat, the save block) holds that one pack. Several packs play at once by being composed into one pack **before** activation: `stack::compose` takes the members' file trees, orders them, merges them into one tree, and the parser, validator and activation read that tree like any pack. One pack is passed through unchanged. Every host composes the same way: `play-window` with `--expansion` given more than once, the launcher's Mods page (which passes the set that way), and the play page's library (`LegaiaRuntime::expansion_set_check` / `expansion_set_bundle`).
 
-| What a pack adds | Why two packs collide | Rule under layering |
-|---|---|---|
-| Its own content (monsters, quests, cards, maps, items, arts) | Never by id: each id is namespaced by its pack | Kept side by side; a `pack:` reference resolves against the pack it names |
-| Allocated id spaces (formations and tracks from `0xE000`, queue bytes from `0x33`, the five aliased item ids) | Each pack numbers from the same base | Numbered per pack at activation, in load order, through an indirection the save block records |
-| Overrides of retail coordinates (encounter cells, a retail monster or boss, a retail scene's entrance, shop stock) | Two packs can override the same coordinate | An error, unless the later pack `requires` the earlier: then the later wins, as an explicit patch over it |
-| Global settings (the XP curve and multipliers, mode music, the starting party) | There is one of each | The last pack in load order that sets one wins, with a warning naming the pack it overrides |
-| Progress (the save's `LXP1` block, its tail records) | Written for the one active pack | One block per pack id; the save already keeps a pack's block dormant when that pack is not loaded |
+**Load order** is the `requires` graph's topological order, ties broken by the order the player lists the packs. A requirement missing from the set or at the wrong version, a cycle, or a `conflicts` entry naming another member refuses the set before anything activates, each reason named.
 
-Load order would be the `requires` graph's topological order, ties broken by the order the player lists the packs, with a cycle or an active `conflicts` refusing the set before anything activates. What it costs is the runtime: the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat and the save block each hold one pack today, and each would hold a merged view in load order instead.
+| What two packs both carry | Result |
+|---|---|
+| A content id (a table under a section key: `[lines.x]`, `[sounds.x]`), an array entry with the same `id`, a map file, an asset with other bytes | A clash that refuses the set, naming both packs and the id, unless the later pack `requires` the earlier: then the later wins, with a warning |
+| A setting (a value, or a section table of values such as `[xp_curve]`) | The later pack in load order wins whole, with a warning naming the pack it overrides |
+| Arrays of tables (`[[cards]]`, `[[rewards]]`) | Kept side by side, in load order |
+| A party override (`party.toml`) | One per set: the last carrier in load order gives it, and each one dropped is named (*only one party applies: b's party.toml replaces a's*) |
+
+Merged, the members share one namespace, so a reference qualified with a member's id (`base:thing`, or a pack's own `sample:thing`) is rewritten to the bare id and resolves. The merged manifest is the first pack's in load order, with the members' names joined and their authors; its `requires` and `conflicts` are cleared, having been checked. A save made with a set therefore keeps its pack progress in the first pack's `LXP1` block, and a set's allocated id spaces (formations and tracks from `0xE000`, queue bytes from `0x33`) are numbered once, for the merged pack.
+
+What composition does not do: it detects a clash only where the two packs use the same id or path. Two packs overriding the same retail coordinate under different ids (two encounter overrides of one cell) are both kept, and the validator, which runs on the merged tree, reports what it catches of that. Per-pack progress blocks and per-pack id spaces, the rest of the layering design, remain open.
 
 ## Content ids and namespacing
 
@@ -168,6 +172,7 @@ Each content section is a TOML file whose type lives in its own module of `legai
 | `audio.toml` | `AudioSection` | `audio` |
 | `arts.toml` | `ArtSection` | `arts` |
 | `spells.toml` | `SpellSection` | `spells` |
+| `party.toml` | `PartySection` | `party` |
 | `maps/<id>.toml` | `MapDef` | `map` |
 
 ### battle.toml
@@ -318,6 +323,33 @@ The pack's own music tracks and sounds (WAV / Ogg Vorbis under `assets/`, with l
 ### arts.toml and spells.toml
 
 New Tactical Arts, played with the hero's own retail art clips under the pack's power bytes, damage percent, element and status rider; chains that end a turn's arts in a pack finisher; and new Seru magic that casts as a retail Seru spell with the pack's MP, power, element, target shape and rider, learned by capturing a pack monster. Declare `art`, `art_chain` and `spell` ids. Reference: [`expansion-pack-arts.md`](expansion-pack-arts.md).
+
+### party.toml
+
+Who the party is: each slot names a hero (`vahn`, `noa`, `gala`) and the monster record whose model the hero `wears`, by coordinate, with an optional new-game `name` (at most 9 characters). `moves` (`hybrid`, the default, or `delilas`) and `che_hammer` pick how much of the arts kit the worn model brings. Declares no ids.
+
+```toml
+moves = "hybrid"
+
+[[slots]]
+hero = "vahn"
+wears = { kind = "monster", id = 162 }   # Gi Delilas
+name = "Gi"
+# ... a slot each for noa and gala
+```
+
+The transform behind it is the play-as-Delilas swap ([`randomizer-delilas.md`](../tooling/randomizer-delilas.md#delilas-party-swap)), measured on the three siblings' rigs, so the validator takes only monsters 162 (Gi), 163 (Che) and 164 (Lu), each worn once, and a slot for each of the three heroes; anything else is an error. 
+
+`arts_voice` (`original`, the default, `adjusted` or `removed`) picks what the arts shout banks carry, as the patcher's `--delilas-arts-voice` does.
+
+The section works at **boot**, through `legaia_engine_session::party_override`, and nothing is written to the player's disc:
+
+- **Native** (`NativeSession::open_disc_with_party`): the swap runs over the whole disc image in memory, every pass included, so the result is the patcher's `--delilas-party` down to the XA voice banks: the XA files the pass rewrote (the grunt, bark and fanfare banks the sibling voices fill) come back as an overlay the audio staging reads in place of the disc's. The pass is cached under the data directory (`party-cache/`, keyed by a hash of the whole disc image, the section and the engine version, the two newest kept), so only the first boot with a disc and party pays for it.
+- **Browser** (the play page): the swap runs over a disc assembled from the three files the page holds (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT`) and skips the XA passes. Every PROT edit lands; the XA banks stay as on the disc. The session re-installs over the rewritten files when the pack loads, the game in progress ends as with a new disc, and the load's warnings say so.
+
+Every PROT edit of the swap lands on both: battle and field models, the duel monsters wearing the heroes, victory poses and clips, the SPU grunts, the signature art and its cast route, the save portraits, the sibling-name dialogue, the new-game names. A loaded save keeps the names stored in it.
+
+A pack library shows the party before boot: `share::PackSummary::party` (`PartySection::summary`) carries a one-line `Plays as Gi (Vahn), ...`, each hero with what they wear, and `applies_at_boot`.
 
 ### maps/&lt;id&gt;.toml
 

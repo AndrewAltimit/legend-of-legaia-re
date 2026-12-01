@@ -1,0 +1,4 @@
+# Built bundles, generated schemas and `legaia-mod run`'s party cache (the
+# player's own disc files, rewritten - never committed).
+*/build/
+*/schema/

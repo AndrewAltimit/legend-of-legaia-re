@@ -10,6 +10,12 @@
 
 [![A tour of the project: the native port, the minigames, menus and movies, the New Game setup, Legaia Explorer, the browser port and viewers, the game-data pages, the documentation maps and the expansion workbench](site/img/teaser-poster-play.jpg)](https://andrewaltimit.github.io/legend-of-legaia-re/assets/teaser.mp4)
 
+**Widescreen, on by default:** horizontal-plus, with the menus and text kept 4:3.
+
+![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides and the HUD in the same place](site/img/widescreen-wipe.webp)
+
+The [project site](https://andrewaltimit.github.io/legend-of-legaia-re/#status) has the same footage under a slider you drag between the two.
+
 This repository is code and documentation only. **You bring the disc**: nothing Sony owns is committed or distributed, and everything browser-side reads your image locally in the tab - it is never uploaded. See [You bring the disc](#you-bring-the-disc).
 
 ## What you can do with it
@@ -90,10 +96,6 @@ Download the archive for your platform from the [Releases page](https://github.c
 
 The game starts with the port's enhancements on: widescreen (horizontal-plus, menus and text kept 4:3; [what it widens and where it shows its 4:3 roots](docs/guides/playing-and-viewing.md#widescreen)), enhanced lighting, ambient occlusion, see-through walls and free-angle movement among them. To play it as it shipped, set the launcher's first row, *Look and feel*, to *Original* (or pass `--retail` to `legaia-engine play-window`); each enhancement also has its own launcher row and in-game key ([the full list](docs/guides/playing-and-viewing.md#options)).
 
-![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides and the HUD in the same place](site/img/widescreen-wipe.webp)
-
-The [project site](https://andrewaltimit.github.io/legend-of-legaia-re/#status) has the same footage under a slider you drag between the two.
-
 | Platform | Archive |
 |---|---|
 | Linux x86_64 (glibc 2.28+) | `legaia-tools-<version>-x86_64-unknown-linux-gnu.tar.gz` |
@@ -162,6 +164,8 @@ Every binary answers `--help`, and `legaia-engine --help` groups its subcommands
 - [Getting started](docs/guides/getting-started.md) - from a release archive to an extracted disc, and every tool at a glance.
 - [Playing and viewing](docs/guides/playing-and-viewing.md) - controls, enhancement toggles, cheats, minigames, saves, the browser build.
 - [Extracting assets](docs/guides/extracting-assets.md) - textures, models, audio, movies, data tables.
+- [Installing and using mods](docs/guides/installing-mods.md) - expansion packs and disc patches, on the desktop and in the browser.
+- [Contributing a mod](docs/guides/contributing-mods.md) - what to share for each kind of mod, and what never to include.
 - [Modding and translation](docs/guides/modding-and-translation.md) - randomizer, manual edits, texture replacement, saves.
 - [Translating](docs/guides/translating.md) - a language pack, step by step.
 
@@ -228,8 +232,8 @@ Top of the stack first. Every crate name links its README.
 
 - **Hosts and front ends.** The programs people run. Each one is a thin shell over the crates below. \
   [`engine-shell`](crates/engine-shell/README.md), [`web-viewer`](crates/web-viewer/README.md), [`web-play-bundle`](crates/web-play-bundle/README.md), [`web-play`](crates/web-play/README.md), [`web-minigames`](crates/web-minigames/README.md),
-  [`web-patcher`](crates/web-patcher/README.md), [`web-expansion`](crates/web-expansion/README.md), [`asset-viewer`](crates/asset-viewer/README.md), [`explorer`](crates/explorer/README.md), [`patcher`](crates/patcher/README.md),
-  [`extract`](crates/extract/README.md), [`asset`](crates/asset/README.md)
+  [`web-patcher`](crates/web-patcher/README.md), [`web-expansion`](crates/web-expansion/README.md), [`mod-sdk`](crates/mod-sdk/README.md), [`asset-viewer`](crates/asset-viewer/README.md), [`explorer`](crates/explorer/README.md),
+  [`patcher`](crates/patcher/README.md), [`extract`](crates/extract/README.md), [`asset`](crates/asset/README.md)
 - **Session, presentation, tools.** What both play hosts share above the simulation: the game session, the screens, the renderer, the audio stack and netplay; plus the tools that step a World from outside. \
   [`engine-session`](crates/engine-session/README.md), [`engine-screens`](crates/engine-screens/README.md), [`engine-render`](crates/engine-render/README.md), [`engine-audio`](crates/engine-audio/README.md), [`engine-export`](crates/engine-export/README.md),
   [`parity`](crates/parity/README.md), [`retail-exec`](crates/retail-exec/README.md), [`engine-capture`](crates/engine-capture/README.md), [`netplay`](crates/netplay/README.md), [`engine-netplay`](crates/engine-netplay/README.md)

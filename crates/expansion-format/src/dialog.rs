@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 
 /// The `dialog.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DialogSection {
     /// Every line, keyed by its pack-unique id (`[lines.<id>]`).
@@ -39,6 +40,7 @@ pub struct DialogSection {
 
 /// One dialogue line.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DialogLine {
     /// Who says it. Metadata for journals and tools; the box itself shows
@@ -52,6 +54,7 @@ pub struct DialogLine {
 
 /// One menu option.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DialogChoice {
     /// The option's label.

@@ -174,8 +174,85 @@ pub fn bundle_pack_tree(
     legaia_expansion_format::bundle::write_bundle(&files)
 }
 
+/// Several `.lxpack` bundles (in the player's order) as the one bundle the
+/// engine activates for them: each passes the import gates
+/// (`share::import_bundle`), then `legaia_expansion_format::stack::compose`
+/// orders them by `requires` and merges them. One bundle comes back as it
+/// went in. The report says the load order, the overrides, and - on
+/// failure - why the set cannot play together.
+pub fn compose_bundles(
+    bundles: &[Vec<u8>],
+) -> Result<
+    (Vec<u8>, legaia_expansion_format::stack::StackReport),
+    legaia_expansion_format::stack::StackReport,
+> {
+    use legaia_expansion_format::stack::{StackReport, compose};
+    if let [one] = bundles {
+        return match legaia_expansion_format::share::import_bundle(one) {
+            Ok(i) => Ok((
+                one.clone(),
+                StackReport {
+                    order: vec![i.summary.id.clone()],
+                    ..Default::default()
+                },
+            )),
+            Err(e) => Err(StackReport {
+                errors: vec![e.message],
+                ..Default::default()
+            }),
+        };
+    }
+    let mut trees = Vec::new();
+    for (n, b) in bundles.iter().enumerate() {
+        match legaia_expansion_format::share::import_bundle(b) {
+            Ok(i) => trees.push(i.files),
+            Err(e) => {
+                return Err(StackReport {
+                    errors: vec![format!("pack {}: {}", n + 1, e.message)],
+                    ..Default::default()
+                });
+            }
+        }
+    }
+    let (files, report) = compose(trees)?;
+    match legaia_expansion_format::bundle::write_bundle(&files) {
+        Ok(bytes) => Ok((bytes, report)),
+        Err(e) => Err(StackReport {
+            errors: vec![format!("{e:#}")],
+            ..report
+        }),
+    }
+}
+
+fn js_bundles(bundles: &js_sys::Array) -> Vec<Vec<u8>> {
+    bundles
+        .iter()
+        .map(|b| js_sys::Uint8Array::new(&b).to_vec())
+        .collect()
+}
+
 #[wasm_bindgen]
 impl LegaiaRuntime {
+    /// [`compose_bundles`]' report for the page's Mods list, with no disc
+    /// and nothing activated: `{ ok, order: [ids], errors: [..], warnings:
+    /// [..] }` for the `.lxpack` bytes in `bundles`, in the player's order.
+    pub fn expansion_set_check(bundles: js_sys::Array) -> String {
+        let r = match compose_bundles(&js_bundles(&bundles)) {
+            Ok((_, r)) | Err(r) => r,
+        };
+        json!({ "ok": r.ok(), "order": r.order, "errors": r.errors, "warnings": r.warnings })
+            .to_string()
+    }
+
+    /// The one bundle [`Self::load_expansion`] plays for a set of packs
+    /// ([`compose_bundles`]); an error naming every clash when the set
+    /// cannot play together.
+    pub fn expansion_set_bundle(bundles: js_sys::Array) -> Result<Vec<u8>, JsValue> {
+        compose_bundles(&js_bundles(&bundles))
+            .map(|(b, _)| b)
+            .map_err(|r| JsValue::from_str(&r.errors.join("; ")))
+    }
+
     /// [`bundle_pack_tree`] for the page: `paths[i]` names the file whose
     /// bytes are `data[i]` (a `Uint8Array`). Needs no disc; the bundle is
     /// checked when [`Self::load_expansion`] loads it.
@@ -210,6 +287,17 @@ impl LegaiaRuntime {
     /// the pack is not activated (and any pack already active stays).
     pub fn load_expansion(&mut self, bytes: &[u8]) -> String {
         self.load_expansion_core(bytes)
+    }
+
+    /// The party the installed boot files carry, as the summary a library
+    /// shows (`legaia_expansion_format::party::PartySummary`), or `null` for
+    /// the retail party. A pack whose `party` differs re-installs the disc
+    /// when it loads ([`Self::load_expansion`]); the Mods panel can compare
+    /// this with the pack's own `summary.party` (from
+    /// [`Self::expansion_bundle_info`]) to say so before the player loads it.
+    pub fn installed_party_json(&self) -> String {
+        serde_json::to_string(&self.party_applied.as_ref().and_then(|p| p.summary()))
+            .unwrap_or_else(|_| "null".into())
     }
 
     /// What a pack library lists for `.lxpack` bytes, read through every
@@ -325,6 +413,20 @@ impl LegaiaRuntime {
         if !errors.is_empty() {
             return info_json(Some(&pack), &errors, &warnings);
         }
+        // A `party.toml` rewrites the boot files: the session re-installs
+        // over them before the pack activates (the game in progress goes, as
+        // with a new disc).
+        let mut warnings = warnings;
+        if pack.party.is_active() {
+            match self.install_party(&pack.party) {
+                Ok(true) => warnings.push(
+                    "party.toml: the disc was re-installed with the pack's party; enter the game again"
+                        .into(),
+                ),
+                Ok(false) => {}
+                Err(e) => return info_json(Some(&pack), &[format!("party.toml: {e}")], &warnings),
+            }
+        }
         let Some(host) = self.scene_host.host_mut() else {
             return info_json(
                 Some(&pack),
@@ -428,6 +530,43 @@ mod tests {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packs/sample");
         let files = legaia_expansion_format::read_files(std::path::Path::new(dir)).expect("read");
         legaia_expansion_format::bundle::write_bundle(&files).expect("bundle")
+    }
+
+    fn tiny_bundle(id: &str, extra: &str, dialog: &str) -> Vec<u8> {
+        let mut f = legaia_expansion_format::PackFiles::new();
+        f.insert(
+            "pack.toml".into(),
+            format!("id = \"{id}\"\nname = \"{id}\"\nversion = \"1.0.0\"\n{extra}").into_bytes(),
+        );
+        f.insert("dialog.toml".into(), dialog.as_bytes().to_vec());
+        legaia_expansion_format::bundle::write_bundle(&f).expect("bundle")
+    }
+
+    /// The page's pack set: an add-on that requires the sample pack loads
+    /// after it whatever the listed order and the merged bundle passes the
+    /// import gates; a pack redefining a sample line is refused by name.
+    #[test]
+    fn a_pack_set_composes_into_one_importable_bundle() {
+        let sample = sample_pack_bundle();
+        let addon = tiny_bundle(
+            "addon",
+            "requires = [\"sample\"]\n",
+            "[lines.addon_hi]\ntext = \"hi\"\n",
+        );
+        let (bytes, r) = compose_bundles(&[addon, sample.clone()]).expect("composes");
+        assert_eq!(r.order, ["sample", "addon"]);
+        let i = legaia_expansion_format::share::import_bundle(&bytes).expect("imports");
+        assert_eq!(i.summary.id, "sample");
+        let clash = tiny_bundle("clash", "", "[lines.guide_intro]\ntext = \"x\"\n");
+        let r = compose_bundles(&[sample.clone(), clash]).unwrap_err();
+        assert!(
+            r.errors[0].contains("sample and clash both define"),
+            "{:?}",
+            r.errors
+        );
+        // One pack comes back as it went in.
+        let (one, _) = compose_bundles(std::slice::from_ref(&sample)).unwrap();
+        assert_eq!(one, sample);
     }
 
     /// The page's built-in sample pack: every file of the pack folder (README

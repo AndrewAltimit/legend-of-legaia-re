@@ -26,6 +26,10 @@ nothing in this crate embeds game data.
 | `nivora_field` | The duel field scene rebuilt with the mapped heroes' field rigs (the disc adapter over the `legaia-party-swap` kernel of the same name). |
 | `delilas_cast` | Routing a swapped hero's signature art into the retail enemy cast module: the SCUS queue hook, the staged caves and the word edits in cast modules 958 / 959 / 960. |
 
+The same pass runs at boot for an expansion pack's `party.toml`
+(`legaia-engine-session`'s `party_override`), over an in-memory disc of the
+boot files with `DelilasPartyOptions::skip_xa` set.
+
 The full mechanism reference is
 [`docs/tooling/randomizer-delilas.md`](../../docs/tooling/randomizer-delilas.md#delilas-party-swap).
 

@@ -3,7 +3,7 @@
 //! canvas widening the screen-primitive pass keeps its 4:3 column in, and
 //! the per-frame pillarbox term.
 
-use legaia_engine_camera::widescreen::{RenderScale, ViewAspect};
+use legaia_engine_camera::widescreen::{RenderScale, UiLayoutPreset, ViewAspect};
 use wasm_bindgen::prelude::*;
 
 use crate::runtime::LegaiaRuntime;
@@ -57,6 +57,78 @@ impl LegaiaRuntime {
         self.options_state.pillarbox_cutscenes
     }
 
+    /// The UI layout preset (`OptionsState::ui_layout`, the window's *UI
+    /// layout* row): `original`, `wide` or `wide-large`. An unknown label is
+    /// ignored. Persisted with the other options.
+    pub fn set_ui_layout(&mut self, label: &str) {
+        if let Some(p) = UiLayoutPreset::from_label(label)
+            && self.options_state.ui_layout != p
+        {
+            self.options_state.ui_layout = p;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// A session-only UI layout preset (not persisted) over the stored one:
+    /// the page's `?ui-layout=` override, or `original` for an automated
+    /// browser. An empty label lifts it; an unknown one is ignored.
+    pub fn set_ui_layout_session(&mut self, label: &str) {
+        if label.trim().is_empty() {
+            self.page_toggles.ui_layout_override = None;
+        } else if let Some(p) = UiLayoutPreset::from_label(label) {
+            self.page_toggles.ui_layout_override = Some(p);
+        }
+    }
+
+    /// A layout file's TOML (`ui_layout.toml`, the window's
+    /// `--ui-layout-file`) whose rules replace the Wide and Wide Large
+    /// presets' for the session; an empty string lifts it. Returns the parse
+    /// error, empty on success. An active expansion pack's own file is laid
+    /// over it.
+    pub fn set_ui_layout_file(&mut self, text: &str) -> String {
+        if text.trim().is_empty() {
+            legaia_engine_ui::ui_layout::install_layout_file(None);
+            return String::new();
+        }
+        match legaia_engine_ui::ui_layout::LayoutFile::from_toml(text) {
+            Ok(f) => {
+                legaia_engine_ui::ui_layout::install_layout_file(Some(f));
+                String::new()
+            }
+            Err(e) => e,
+        }
+    }
+
+    /// The persisted UI layout preset's label (`original` while
+    /// Retail-faithful pins it).
+    pub fn ui_layout(&self) -> String {
+        self.options_state.ui_layout.label().to_string()
+    }
+
+    /// Every UI layout preset with its schematic preview, for the page's
+    /// picker: `[{ "label", "title", "rects": [{ "part", "rect", "ink" }] }]`
+    /// (`legaia_engine_ui::ui_layout::preset_thumbnail`; `rect` is
+    /// `[x, y, w, h]` as fractions of a 16:9 frame, `ink` RGBA 0..1), plus
+    /// the frame's `ground` ink. The window's pickers draw the same rects.
+    pub fn ui_layout_previews_json(&self) -> String {
+        use legaia_engine_ui::ui_layout::{PREVIEW_GROUND, preset_thumbnail};
+        let presets: Vec<serde_json::Value> = [
+            UiLayoutPreset::Original,
+            UiLayoutPreset::Wide,
+            UiLayoutPreset::WideLarge,
+        ]
+        .into_iter()
+        .map(|p| {
+            let rects: Vec<serde_json::Value> = preset_thumbnail(p)
+                .into_iter()
+                .map(|r| serde_json::json!({ "part": r.part, "rect": r.rect, "ink": r.part.ink() }))
+                .collect();
+            serde_json::json!({ "label": p.label(), "title": p.title(), "rects": rects })
+        })
+        .collect();
+        serde_json::json!({ "ground": PREVIEW_GROUND, "presets": presets }).to_string()
+    }
+
     /// The canvas the page draws the view into: `[width, height, widen]`
     /// for aspect `label` on a `window_w x window_h` browser window at
     /// `lines` lines (`legaia_engine_camera::widescreen::page_canvas`, the
@@ -86,6 +158,81 @@ impl LegaiaRuntime {
         };
     }
 
+    /// Place `layers` (one surface family's draw lists, surface pixels on
+    /// the `surface_w x surface_h` canvas) by the UI layout preset
+    /// (`legaia_engine_ui::ui_layout`), in [`Self::ui_layout_frame`].
+    pub(crate) fn apply_ui_layout(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        surface_w: u32,
+        surface_h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+    ) {
+        if let Some((preset, frame)) = self.ui_layout_frame(surface_w, surface_h) {
+            legaia_engine_ui::ui_layout::apply(preset, group, &frame, layers);
+        }
+    }
+
+    /// The session's preset and the frame it places in on the canvas, `None`
+    /// under *Original*. The canvas is the view, except while *Pillarbox
+    /// cutscenes* holds a scripted shot at 4:3: then the frame is the 4:3
+    /// column between the bars (the window's eased `pillarbox_rect`; the
+    /// page eases only the bars, so the boxes move in at the hold's first
+    /// frame).
+    fn ui_layout_frame(
+        &self,
+        surface_w: u32,
+        surface_h: u32,
+    ) -> Option<(UiLayoutPreset, legaia_engine_ui::ui_layout::LayoutFrame)> {
+        let preset = self
+            .page_toggles
+            .ui_layout_override
+            .unwrap_or(self.options_state.ui_layout);
+        if preset == UiLayoutPreset::Original {
+            return None;
+        }
+        // The active expansion pack's `assets/ui_layout.toml`, the window's
+        // rule (`ui_layout::sync_pack_layout`, a no-op while unchanged).
+        let pack = self
+            .scene_host
+            .host()
+            .and_then(|h| h.world.expansion.pack.as_ref());
+        legaia_engine_ui::ui_layout::sync_pack_layout(
+            pack.map_or(0, |p| std::sync::Arc::as_ptr(p) as usize),
+            pack.and_then(|p| {
+                p.assets
+                    .get(legaia_engine_ui::ui_layout::LayoutFile::PACK_ASSET)
+                    .map(Vec::as_slice)
+            }),
+        );
+        let (w, h) = (surface_w.max(1), surface_h.max(1));
+        let view_w = if self.page_toggles.pillarbox_held {
+            let (_, scale) = legaia_engine_ui::pause_menu::stage_transform(w, h);
+            legaia_engine_ui::BOOT_UI_STAGE_W * scale
+        } else {
+            w
+        };
+        Some((
+            preset,
+            legaia_engine_ui::ui_layout::LayoutFrame::new(w, h, view_w),
+        ))
+    }
+
+    /// [`Self::apply_ui_layout`] with the elements named: the window-placed
+    /// families (`ui_layout::apply_windows`: the pause menu, the shops).
+    pub(crate) fn apply_ui_layout_windows(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        surface_w: u32,
+        surface_h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        windows: &[legaia_engine_ui::ui_layout::WindowElement],
+    ) {
+        if let Some((preset, frame)) = self.ui_layout_frame(surface_w, surface_h) {
+            legaia_engine_ui::ui_layout::apply_windows(preset, group, &frame, layers, windows);
+        }
+    }
+
     /// Whether *Pillarbox cutscenes* holds this frame at 4:3: the option is
     /// on and a scripted shot owns the field frame
     /// (`legaia_engine_screens::view_frame::cutscene_pillarboxed`, the terms
@@ -93,12 +240,15 @@ impl LegaiaRuntime {
     /// margins; the projection is horizontal-plus, so the column between
     /// them is the 4:3 view.
     pub fn play_cutscene_pillarboxed(&mut self) -> bool {
-        if !self.options_state.pillarbox_cutscenes {
-            return false;
-        }
-        let cutscene = self.cutscene_owns_frame();
-        self.scene_host.host().is_some_and(|h| {
-            legaia_engine_screens::view_frame::cutscene_pillarboxed(&h.world, cutscene)
-        })
+        let held = self.options_state.pillarbox_cutscenes && {
+            let cutscene = self.cutscene_owns_frame();
+            self.scene_host.host().is_some_and(|h| {
+                legaia_engine_screens::view_frame::cutscene_pillarboxed(&h.world, cutscene)
+            })
+        };
+        // The UI layout places the frame's boxes inside the bars while they
+        // hold (`apply_ui_layout`), as the window's eased rect does.
+        self.page_toggles.pillarbox_held = held;
+        held
     }
 }

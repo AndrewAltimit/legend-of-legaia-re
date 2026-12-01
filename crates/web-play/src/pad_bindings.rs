@@ -233,6 +233,74 @@ pub fn pad_bindings_reset() {
     }
 }
 
+/// The rebind rows the page's Controls card lists before a game runs, the
+/// launcher's Controls page on the web: `[{"button","key","pad"}]` in the
+/// Key Config's order (`KeyRebindSession`), the fourteen rows a pad has
+/// (L3 / R3 left out, as the launcher leaves them). `key` is the key name
+/// (`"Z"`), `pad` the controller button's label; either is empty unbound.
+#[wasm_bindgen]
+pub fn pad_rebind_rows_json() -> String {
+    let session = legaia_engine_menus::key_rebind::KeyRebindSession::new(live_mapping());
+    let rows: Vec<serde_json::Value> = session
+        .rows()
+        .iter()
+        .take(PAGE_REBIND_ROWS)
+        .map(|r| serde_json::json!({ "button": r.button.name(), "key": r.key, "pad": r.pad }))
+        .collect();
+    serde_json::Value::Array(rows).to_string()
+}
+
+/// The rebind rows the page lists: the Key Config's rows less L3 / R3.
+const PAGE_REBIND_ROWS: usize = 14;
+
+/// Bind row `row` (of [`pad_rebind_rows_json`]) to `press` - a
+/// `KeyboardEvent.code` (`"KeyZ"`) or a controller capture name (`"Pad3"`,
+/// `legaia_engine_system::gamepad::capture_name`) - through the Key
+/// Config's own session, under its swap rule (a key another button had
+/// hands that button this one's old key), then adopt and persist the table
+/// ([`store_mapping`]). Works with or without a game running. Answers the
+/// line the page shows.
+#[wasm_bindgen]
+pub fn pad_rebind(row: u8, press: &str) -> String {
+    use legaia_engine_menus::key_rebind::{KeyRebindEvent, KeyRebindInput, KeyRebindSession};
+    if usize::from(row) >= PAGE_REBIND_ROWS {
+        return "No such row.".to_string();
+    }
+    let name = if legaia_engine_system::gamepad::parse_capture_name(press).is_some() {
+        press.to_string()
+    } else {
+        match legaia_engine_system::input::key_name_for_dom_code(press) {
+            Some(n) => n.to_string(),
+            None => {
+                return "That key cannot be bound. The page binds the arrows, Z X A S C D E \
+                        V Q W, 1, 2, Enter, Space and Right Shift."
+                    .to_string();
+            }
+        }
+    };
+    let mut session = KeyRebindSession::new(live_mapping());
+    session.begin_bind(row);
+    let events = session.tick(KeyRebindInput {
+        key_pressed: Some(name),
+        ..Default::default()
+    });
+    for e in events {
+        if let KeyRebindEvent::Bound {
+            button,
+            key,
+            evicted,
+        } = e
+        {
+            store_mapping(session.mapping());
+            return match evicted {
+                Some(old) if old != key => format!("{}: {key} (was {old}).", button.name()),
+                _ => format!("{}: {key}.", button.name()),
+            };
+        }
+    }
+    "Nothing was bound.".to_string()
+}
+
 /// The engine's default keyboard layout as `{ "<KeyboardEvent.code>": <bit> }`.
 ///
 /// Bits are the PSX digital-pad masks
@@ -433,5 +501,37 @@ mod tests {
         assert_eq!(obj.get("Cross").and_then(|b| b.as_u64()), Some(0x4000));
         assert_eq!(obj.get("Square").and_then(|b| b.as_u64()), Some(0x8000));
         assert_eq!(obj.get("Select").and_then(|b| b.as_u64()), Some(0x0001));
+    }
+}
+
+#[cfg(test)]
+mod page_rebind_tests {
+    use super::*;
+
+    /// The page's rebind rows bind through the Key Config's swap rule and
+    /// land in the live table; a code the game has no name for is refused.
+    #[test]
+    fn a_page_rebind_lands_in_the_live_table_under_the_swap_rule() {
+        pad_bindings_reset();
+        let rows: Vec<serde_json::Value> =
+            serde_json::from_str(&pad_rebind_rows_json()).expect("rows");
+        assert_eq!(rows.len(), PAGE_REBIND_ROWS);
+        assert_eq!(rows[0]["button"], "Cross");
+        let was = rows[0]["key"].as_str().unwrap().to_string();
+        // V is Square's: Cross takes it and Square gets Cross's old key.
+        let line = pad_rebind(0, "KeyV");
+        assert_eq!(line, format!("Cross: V (was {was})."));
+        use legaia_engine_system::input::PadButton;
+        assert_eq!(
+            live_mapping().pad_button_for_key("V"),
+            Some(PadButton::Cross)
+        );
+        assert_eq!(
+            live_mapping().pad_button_for_key(&was),
+            Some(PadButton::Square)
+        );
+        assert!(pad_rebind(0, "NotAKey").starts_with("That key cannot be bound"));
+        assert_eq!(pad_rebind(40, "KeyJ"), "No such row.");
+        pad_bindings_reset();
     }
 }

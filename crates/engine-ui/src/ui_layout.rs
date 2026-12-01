@@ -1,0 +1,1472 @@
+//! Widescreen UI layout presets: where the HUD, the dialogue boxes and the
+//! menus sit in a frame wider than 4:3.
+//!
+//! An enhancement, not retail. Every 2D surface lays out in the 320x240
+//! stage (`pause_menu::stage_transform`), and a widened view keeps that stage
+//! as a centred 4:3 column (`legaia_engine_camera::widescreen`). A layout
+//! preset moves finished draws out of that column: it does not change any
+//! builder, so the retail placement stays the single source of every pen and
+//! [`UiLayoutPreset::Original`] is the builders' output untouched.
+//!
+//! A preset is data: per [`UiGroup`], an ordered list of [`LayoutRule`]s.
+//! A rule claims the elements whose centre falls in its stage `region`, and
+//! places them by an anchor (the stage's left / centre / right edge, its
+//! top / middle / bottom row), a pull toward the wide frame's edge, a stage-pixel
+//! offset and a scale about the anchor. Hosts call [`apply`] on a surface's
+//! draw lists after the builders ran, with the [`LayoutFrame`] the frame's 3D
+//! view spans.
+//!
+//! **Elements.** A rule moves whole elements, never single quads: the draws
+//! of every list handed to one [`apply`] are joined into an element where
+//! their rects overlap (a window's 9-slice pieces under its glyphs; the
+//! battle roster panels, which abut without overlapping, stay three). A quad
+//! as large as most of the stage (a backdrop or a full-screen wash) joins
+//! nothing and never moves.
+//!
+//! **Scale.** A rule's scale is resolved to a whole number of surface pixels
+//! per stage pixel, so glyphs and chrome stay pixel-crisp: at stage scale 4 a
+//! quarter larger is exactly 5; where no whole step lies near the asked scale
+//! (stage scale 1 or 2 at a quarter larger) the element keeps the stage's.
+//! Each rule's elements are nudged back inside the frame if the scale pushed
+//! them past an edge.
+//!
+//! **Narrow frames.** On a frame that adds less than [`MIN_EXTRA`] stage
+//! pixels each side (4:3, a window just wider) every preset is the original.
+
+use crate::TextDraw;
+use legaia_engine_camera::widescreen::UiLayoutPreset;
+use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
+
+/// The stage the builders lay out in.
+const STAGE_W: f32 = 320.0;
+const STAGE_H: f32 = 240.0;
+
+/// Below this many extra stage pixels on each side of the 4:3 column a preset
+/// draws the original layout: there is no room worth rearranging into.
+pub const MIN_EXTRA: f32 = 16.0;
+
+/// The share of the smaller of two overlapping quads their overlap must
+/// cover for [`Join::Overlap`] to join them.
+const OVERLAP_SHARE: f32 = 0.25;
+
+/// How much of the stage a quad must cover (both ways) to count as a
+/// backdrop that joins no element.
+const BACKDROP_FRACTION: f32 = 0.6;
+
+/// Which family of surfaces a draw list belongs to: each has its own rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum UiGroup {
+    /// The battle HUD: party panels and bar, breadcrumb and plaques, the
+    /// command ring and arts input, the item and magic windows.
+    Battle,
+    /// The field party readout.
+    FieldHud,
+    /// Framed message windows: field dialogue (the reading box, balloons,
+    /// choice windows, notices) and the post-battle report.
+    Dialogue,
+    /// The pause menu and its screens.
+    Menu,
+    /// The shop family: the gold shops, the prize exchange, the coin
+    /// counter.
+    Shop,
+}
+
+/// A rule's horizontal anchor: which stage edge its elements hold to, and
+/// which way the wide frame pulls them. Anchors are the stage's, not the
+/// region's, so two rules that share an anchor keep their elements' relative
+/// placement exactly (an item window and the panel under it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum HAnchor {
+    /// The stage's left edge, pulled toward the frame's left edge.
+    Left,
+    /// The stage's centre, kept centred.
+    #[default]
+    Centre,
+    /// The stage's right edge, pulled toward the frame's right edge.
+    Right,
+}
+
+/// A rule's vertical anchor: the stage row a scale grows from (row 0, 120
+/// or 240).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum VAnchor {
+    Top,
+    #[default]
+    Middle,
+    Bottom,
+}
+
+/// One placement rule.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LayoutRule {
+    /// A name for diagnostics and for modders reading a spec.
+    pub name: String,
+    /// Stage rect `[x, y, w, h]` an element's centre must fall in. It may
+    /// reach past the stage, so an element sliding in from off screen keeps
+    /// its rule.
+    pub region: [i32; 4],
+    /// The smallest element `[w, h]` (stage pixels) the rule claims.
+    pub min_size: [i32; 2],
+    pub h: HAnchor,
+    pub v: VAnchor,
+    /// How far toward the frame's edge a [`HAnchor::Left`] / `Right` rule
+    /// moves, as a fraction of the extra width on that side (`1` = the
+    /// region keeps its 4:3 margin from the wide frame's edge).
+    pub pull: f32,
+    /// The pull while the frame has no room for the rule's scale (it then
+    /// draws at the stage's): a scaled pair of columns parts to the edges
+    /// so the larger windows clear each other, the unscaled pair need not.
+    /// `None` keeps [`Self::pull`].
+    pub pull_unscaled: Option<f32>,
+    /// Stage-pixel offset after the pull.
+    pub offset: [i32; 2],
+    /// Move the rule's elements vertically so their edge on the anchor's
+    /// side ([`VAnchor::Top`] / `Bottom`) stands this many stage pixels
+    /// from the frame's edge (a message window taken to the top or bottom
+    /// of the picture). `None` leaves the vertical place to the anchor.
+    pub snap: Option<i32>,
+    /// Scale about the anchor (resolved to whole surface pixels).
+    pub scale: f32,
+}
+
+impl Default for LayoutRule {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            region: [-1000, -1000, 2320, 2240],
+            min_size: [0, 0],
+            h: HAnchor::Centre,
+            v: VAnchor::Middle,
+            pull: 1.0,
+            pull_unscaled: None,
+            offset: [0, 0],
+            snap: None,
+            scale: 1.0,
+        }
+    }
+}
+
+impl LayoutRule {
+    fn named(name: &str, region: [i32; 4], h: HAnchor, v: VAnchor, scale: f32) -> Self {
+        Self {
+            name: name.to_string(),
+            region,
+            h,
+            v,
+            scale,
+            ..Self::default()
+        }
+    }
+
+    fn min(mut self, w: i32, h: i32) -> Self {
+        self.min_size = [w, h];
+        self
+    }
+
+    fn pull(mut self, pull: f32) -> Self {
+        self.pull = pull;
+        self
+    }
+
+    fn snap(mut self, margin: i32) -> Self {
+        self.snap = Some(margin);
+        self
+    }
+
+    fn pull_unscaled(mut self, pull: f32) -> Self {
+        self.pull_unscaled = Some(pull);
+        self
+    }
+
+    fn claims(&self, bbox: [f32; 4]) -> bool {
+        let [x0, y0, x1, y1] = bbox;
+        let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        let [rx, ry, rw, rh] = self.region.map(|v| v as f32);
+        cx >= rx
+            && cx < rx + rw
+            && cy >= ry
+            && cy < ry + rh
+            && x1 - x0 >= self.min_size[0] as f32
+            && y1 - y0 >= self.min_size[1] as f32
+    }
+
+    /// The anchor point in stage pixels.
+    fn anchor(&self) -> (f32, f32) {
+        let ax = match self.h {
+            HAnchor::Left => 0.0,
+            HAnchor::Centre => STAGE_W / 2.0,
+            HAnchor::Right => STAGE_W,
+        };
+        let ay = match self.v {
+            VAnchor::Top => 0.0,
+            VAnchor::Middle => STAGE_H / 2.0,
+            VAnchor::Bottom => STAGE_H,
+        };
+        (ax, ay)
+    }
+}
+
+/// Which quads join into one element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Join {
+    /// Quads that overlap over a quarter of the smaller one: windows that
+    /// abut or whose borders cross by a row stay apart (the battle roster
+    /// panels, the item window over them), and a window's own pieces join
+    /// through its glyphs and its fill.
+    #[default]
+    Overlap,
+    /// Quads whose rects overlap or share an edge: a 9-slice window's
+    /// pieces join even with no glyph over them (an empty choice window),
+    /// while windows a pixel apart stay apart. Window art whose border has
+    /// transparent margin abuts its neighbour exactly, so a composition of
+    /// such windows joins whole.
+    Touch,
+}
+
+/// One group's rules and how its quads join.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GroupRules {
+    pub join: Join,
+    pub rules: Vec<LayoutRule>,
+    /// Drop the group's scale, every rule at once, on a frame not tall
+    /// enough for it (a stage-high menu screen on a surface no taller).
+    /// Off for a group whose elements slide in from past the stage's edge
+    /// (the battle HUD), which would drop it for its glides.
+    pub fit_height: bool,
+}
+
+/// A preset's rules, per group. Deserialisable, so a layout can be written
+/// as data; [`LayoutSpec::builtin`] holds the shipped presets.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LayoutSpec {
+    pub battle: GroupRules,
+    pub field_hud: GroupRules,
+    pub dialogue: GroupRules,
+    pub menu: GroupRules,
+    pub shop: GroupRules,
+}
+
+impl LayoutSpec {
+    /// The rules for `group`.
+    pub fn group(&self, group: UiGroup) -> &GroupRules {
+        match group {
+            UiGroup::Battle => &self.battle,
+            UiGroup::FieldHud => &self.field_hud,
+            UiGroup::Dialogue => &self.dialogue,
+            UiGroup::Menu => &self.menu,
+            UiGroup::Shop => &self.shop,
+        }
+    }
+
+    /// The shipped spec of `preset` (empty for [`UiLayoutPreset::Original`]).
+    pub fn builtin(preset: UiLayoutPreset) -> &'static LayoutSpec {
+        static ORIGINAL: OnceLock<LayoutSpec> = OnceLock::new();
+        static WIDE: OnceLock<LayoutSpec> = OnceLock::new();
+        static WIDE_LARGE: OnceLock<LayoutSpec> = OnceLock::new();
+        match preset {
+            UiLayoutPreset::Original => ORIGINAL.get_or_init(LayoutSpec::default),
+            UiLayoutPreset::Wide => WIDE.get_or_init(|| wide_spec(1.0)),
+            UiLayoutPreset::WideLarge => WIDE_LARGE.get_or_init(|| wide_spec(LARGE_SCALE)),
+        }
+    }
+}
+
+/// How much larger *Wide Large* draws the HUD, dialogue and battle windows.
+pub const LARGE_SCALE: f32 = 1.25;
+
+/// The margin, in stage pixels, between a message window and the frame's
+/// top or bottom edge once its rule snaps it there.
+const DIALOGUE_MARGIN: i32 = 6;
+
+/// How far the pause menu's columns part, as a fraction of the extra width
+/// on each side.
+const MENU_PULL: f32 = 0.45;
+
+/// The edge-anchored spec at `k` (1 = *Wide*). Stage coordinates are the
+/// builders' own: see `battle_hud_layout` (roster panels at y 164, the
+/// active bar at y 188, plaques and tabs on row 8), `field_party_hud` and the
+/// dialogue windows.
+fn wide_spec(k: f32) -> LayoutSpec {
+    use HAnchor::*;
+    use VAnchor::*;
+    // Far bounds so an element sliding in from off screen keeps its rule.
+    const FAR: i32 = 1000;
+    let battle = GroupRules {
+        join: Join::Overlap,
+        fit_height: false,
+        rules: vec![
+            // The top row: the breadcrumb trail and the acting member's plaque
+            // on the left, the target plaque (right-aligned to 312) on the
+            // right.
+            LayoutRule::named("top-left", [-FAR, -FAR, FAR + 200, FAR + 30], Left, Top, k),
+            LayoutRule::named("top-right", [200, -FAR, FAR, FAR + 30], Right, Top, k),
+            // The outer roster panels (102x48 each) to the frame's sides,
+            // growing from the stage's middle row like everything below, so
+            // they stay level with the middle panel.
+            LayoutRule::named("panel-left", [-FAR, 140, FAR + 140, FAR], Left, Middle, k)
+                .min(90, 40),
+            LayoutRule::named("panel-right", [180, 140, FAR, FAR], Right, Middle, k).min(90, 40),
+            // Everything else - the middle panel, the active-member bar and
+            // its AP plate, the command ring and round prompt, the item and
+            // magic windows over the panels, the intro names, the enemy
+            // target strip - scales about the stage centre as one
+            // composition, so windows that abut in retail still abut.
+            LayoutRule::named("centre", [-FAR, -FAR, 2 * FAR, 2 * FAR], Centre, Middle, k),
+        ],
+    };
+    let field_hud = GroupRules {
+        join: Join::Touch,
+        fit_height: false,
+        rules: vec![
+            // The readout's member plates, spread like the battle panels; the
+            // row drops to the bottom while the player stands under it.
+            LayoutRule::named("left", [-FAR, -FAR, FAR + 120, FAR + 120], Left, Top, k),
+            LayoutRule::named("right", [200, -FAR, FAR, FAR + 120], Right, Top, k),
+            LayoutRule::named("top", [-FAR, -FAR, 2 * FAR, FAR + 120], Centre, Top, k),
+            LayoutRule::named("low-left", [-FAR, 120, FAR + 120, FAR], Left, Bottom, k),
+            LayoutRule::named("low-right", [200, 120, FAR, FAR], Right, Bottom, k),
+            LayoutRule::named("low", [-FAR, 120, 2 * FAR, FAR], Centre, Bottom, k),
+        ],
+    };
+    let dialogue = GroupRules {
+        join: Join::Touch,
+        fit_height: false,
+        rules: vec![
+            // Windows in the top half grow down from the top edge, windows in
+            // the bottom half up from the bottom, so a box and its choice window
+            // keep their spacing.
+            // Both presets also take the windows out to the frame's edge,
+            // a margin from it, clearing the middle of the picture.
+            LayoutRule::named("upper", [-FAR, -FAR, 2 * FAR, FAR + 120], Centre, Top, k)
+                .snap(DIALOGUE_MARGIN),
+            LayoutRule::named("lower", [-FAR, 120, 2 * FAR, FAR], Centre, Bottom, k)
+                .snap(DIALOGUE_MARGIN),
+        ],
+    };
+    // The pause menu, placed by window (`apply_windows`, the open windows
+    // off the menu window table): its screens are two columns - the command
+    // list, tabs and small panels on the left, the lists and the status page
+    // on the right - that part toward the frame's edges with a gap between
+    // them. A window spanning most of the stage (the Equip page's main
+    // window, the options list) keeps the centre. *Wide Large* draws them a
+    // quarter larger, parted fully to the edges, where the surface is tall
+    // enough for a stage-high screen at that scale (a 1080-line window
+    // holds 4.5 stage steps), and at the stage's scale otherwise.
+    let (menu_pull, menu_scale) = if k > 1.0 { (1.0, k) } else { (MENU_PULL, 1.0) };
+    let menu = GroupRules {
+        join: Join::Touch,
+        fit_height: true,
+        rules: vec![
+            LayoutRule::named(
+                "wide-window",
+                [-FAR, -FAR, 2 * FAR, 2 * FAR],
+                Centre,
+                Middle,
+                menu_scale,
+            )
+            .min(200, 0),
+            LayoutRule::named(
+                "left-column",
+                [-FAR, -FAR, FAR + 160, 2 * FAR],
+                Left,
+                Middle,
+                menu_scale,
+            )
+            .pull(menu_pull)
+            .pull_unscaled(MENU_PULL),
+            LayoutRule::named(
+                "right-column",
+                [160, -FAR, FAR, 2 * FAR],
+                Right,
+                Middle,
+                menu_scale,
+            )
+            .pull(menu_pull)
+            .pull_unscaled(MENU_PULL),
+        ],
+    };
+    // The shops are the pause menu's two columns again (the vendor plate
+    // and the party or command window on the left, the purse, the list and
+    // the item panel on the right), placed by window like it.
+    let shop = GroupRules {
+        join: Join::Touch,
+        rules: menu.rules.clone(),
+        fit_height: true,
+    };
+    LayoutSpec {
+        battle,
+        field_hud,
+        dialogue,
+        menu,
+        shop,
+    }
+}
+
+/// The surface a frame's 2D lists were built for, and how much wider than
+/// the stage its 3D view is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LayoutFrame {
+    /// The stage's top-left on the surface and its whole-pixel scale
+    /// (`pause_menu::stage_transform`).
+    pub origin: (i32, i32),
+    pub scale: u32,
+    /// Stage pixels the view adds on each side of the 4:3 column.
+    pub extra: f32,
+    /// Stage-pixel bounds the elements stay in: `[left, top, right, bottom]`.
+    bounds: [f32; 4],
+}
+
+impl LayoutFrame {
+    /// The frame for a `surface_w x surface_h` surface whose 3D view is
+    /// `view_w` surface pixels wide, centred on the stage (the window's
+    /// widened scene rect; the play page's whole canvas).
+    pub fn new(surface_w: u32, surface_h: u32, view_w: u32) -> Self {
+        let (origin, scale) = crate::pause_menu::stage_transform(surface_w, surface_h);
+        let s = scale.max(1) as f32;
+        let stage_w = STAGE_W * s;
+        let extra = ((view_w as f32 - stage_w) / (2.0 * s)).max(0.0);
+        // Never past the surface, whatever the view says.
+        let left = (-extra).max(-(origin.0 as f32) / s);
+        let right = (STAGE_W + extra).min((surface_w as f32 - origin.0 as f32) / s);
+        let top = (-(origin.1 as f32) / s).min(0.0);
+        let bottom = ((surface_h as f32 - origin.1 as f32) / s).max(STAGE_H);
+        Self {
+            origin,
+            scale: scale.max(1),
+            extra,
+            bounds: [left, top, right, bottom],
+        }
+    }
+
+    /// Whether the frame has room to rearrange into ([`MIN_EXTRA`]).
+    pub fn is_wide(&self) -> bool {
+        self.extra >= MIN_EXTRA
+    }
+}
+
+/// A modder's layout file: replacement rules for the revamped presets,
+/// written as TOML (`ui_layout.toml`) in the [`LayoutSpec`] shape. Each
+/// preset's table may name any of the groups; a group it names replaces
+/// that group's shipped rules whole, a group it leaves out keeps them.
+/// Original has no entry: it is the retail layout and stays one.
+///
+/// ```toml
+/// [wide.battle]
+/// join = "overlap"
+/// [[wide.battle.rules]]
+/// name = "everything-left"
+/// h = "left"
+/// v = "middle"
+/// scale = 1.0
+/// ```
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LayoutFile {
+    pub wide: SpecPatch,
+    #[serde(alias = "wide-large")]
+    pub wide_large: SpecPatch,
+}
+
+/// One preset's replacement groups in a [`LayoutFile`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SpecPatch {
+    pub battle: Option<GroupRules>,
+    pub field_hud: Option<GroupRules>,
+    pub dialogue: Option<GroupRules>,
+    pub menu: Option<GroupRules>,
+    pub shop: Option<GroupRules>,
+}
+
+impl SpecPatch {
+    fn over(&self, base: &LayoutSpec) -> LayoutSpec {
+        let pick = |p: &Option<GroupRules>, b: &GroupRules| p.clone().unwrap_or_else(|| b.clone());
+        LayoutSpec {
+            battle: pick(&self.battle, &base.battle),
+            field_hud: pick(&self.field_hud, &base.field_hud),
+            dialogue: pick(&self.dialogue, &base.dialogue),
+            menu: pick(&self.menu, &base.menu),
+            shop: pick(&self.shop, &base.shop),
+        }
+    }
+}
+
+impl LayoutFile {
+    /// The pack asset an expansion pack carries its layout in
+    /// (`assets/ui_layout.toml`).
+    pub const PACK_ASSET: &'static str = "ui_layout.toml";
+
+    /// Parse a layout file's TOML.
+    pub fn from_toml(text: &str) -> Result<Self, String> {
+        toml::from_str(text).map_err(|e| e.to_string())
+    }
+}
+
+/// The revamped presets' specs after the installed layout files.
+#[derive(Debug, Clone)]
+struct LayoutSet {
+    wide: LayoutSpec,
+    wide_large: LayoutSpec,
+}
+
+/// The installed layout files: the session's (`--ui-layout-file`, the
+/// page's) and the active expansion pack's, keyed by the pack's identity.
+#[derive(Default)]
+struct Installed {
+    file: Option<LayoutFile>,
+    pack: Option<(usize, LayoutFile)>,
+    pack_key: usize,
+    effective: Option<std::sync::Arc<LayoutSet>>,
+}
+
+fn installed() -> &'static std::sync::RwLock<Installed> {
+    static I: OnceLock<std::sync::RwLock<Installed>> = OnceLock::new();
+    I.get_or_init(Default::default)
+}
+
+impl Installed {
+    fn rebuild(&mut self) {
+        let files: Vec<&LayoutFile> = self
+            .file
+            .iter()
+            .chain(self.pack.as_ref().map(|(_, f)| f))
+            .collect();
+        self.effective = (!files.is_empty()).then(|| {
+            let mut set = LayoutSet {
+                wide: LayoutSpec::builtin(UiLayoutPreset::Wide).clone(),
+                wide_large: LayoutSpec::builtin(UiLayoutPreset::WideLarge).clone(),
+            };
+            for f in files {
+                set.wide = f.wide.over(&set.wide);
+                set.wide_large = f.wide_large.over(&set.wide_large);
+            }
+            std::sync::Arc::new(set)
+        });
+    }
+}
+
+/// Install (or with `None` lift) the session's layout file. The pack's, when
+/// one is active, is laid over it.
+pub fn install_layout_file(file: Option<LayoutFile>) {
+    if let Ok(mut i) = installed().write() {
+        i.file = file;
+        i.rebuild();
+    }
+}
+
+/// Keep the active expansion pack's layout installed: `key` names the pack
+/// (`0` for none; a host passes its `Arc`'s address) and `asset` its
+/// [`LayoutFile::PACK_ASSET`] bytes. A no-op while the key is unchanged, so
+/// a host may call it every frame. A file that does not parse is reported
+/// once and ignored.
+pub fn sync_pack_layout(key: usize, asset: Option<&[u8]>) {
+    if installed()
+        .read()
+        .map(|i| i.pack_key == key)
+        .unwrap_or(true)
+    {
+        return;
+    }
+    let pack = asset.and_then(|b| {
+        let text = String::from_utf8_lossy(b);
+        match LayoutFile::from_toml(&text) {
+            Ok(f) => Some((key, f)),
+            Err(e) => {
+                log::warn!("expansion pack {}: {e}", LayoutFile::PACK_ASSET);
+                None
+            }
+        }
+    });
+    if let Ok(mut i) = installed().write() {
+        i.pack_key = key;
+        i.pack = pack;
+        i.rebuild();
+    }
+}
+
+fn with_spec<R>(preset: UiLayoutPreset, f: impl FnOnce(&LayoutSpec) -> R) -> R {
+    let custom = installed().read().ok().and_then(|i| i.effective.clone());
+    match (custom, preset) {
+        (Some(set), UiLayoutPreset::Wide) => f(&set.wide),
+        (Some(set), UiLayoutPreset::WideLarge) => f(&set.wide_large),
+        _ => f(LayoutSpec::builtin(preset)),
+    }
+}
+
+/// Place the draws of `layers` (one surface's lists of `group`, back to
+/// front, already in surface pixels) by `preset`'s rules (the shipped
+/// rules under any installed layout file). A no-op for
+/// [`UiLayoutPreset::Original`] and on a frame that is not wide.
+pub fn apply(
+    preset: UiLayoutPreset,
+    group: UiGroup,
+    frame: &LayoutFrame,
+    layers: &mut [&mut [TextDraw]],
+) {
+    if preset == UiLayoutPreset::Original {
+        return;
+    }
+    with_spec(preset, |spec| apply_spec(spec, group, frame, layers));
+}
+
+/// Union-find root with path halving.
+fn root(parent: &mut [usize], mut i: usize) -> usize {
+    while parent[i] != i {
+        parent[i] = parent[parent[i]];
+        i = parent[i];
+    }
+    i
+}
+
+/// Every draw's stage rect `[x0, y0, x1, y1]` by `(layer, index)`, leaving
+/// out backdrop-sized quads.
+fn stage_items(frame: &LayoutFrame, layers: &[&mut [TextDraw]]) -> Vec<(usize, usize, [f32; 4])> {
+    let s = frame.scale as f32;
+    let (ox, oy) = (frame.origin.0 as f32, frame.origin.1 as f32);
+    let mut items = Vec::new();
+    for (li, layer) in layers.iter().enumerate() {
+        for (di, d) in layer.iter().enumerate() {
+            let x0 = (d.dst.0 as f32 - ox) / s;
+            let y0 = (d.dst.1 as f32 - oy) / s;
+            let r = [x0, y0, x0 + d.dst.2 as f32 / s, y0 + d.dst.3 as f32 / s];
+            let backdrop = r[2] - r[0] >= STAGE_W * BACKDROP_FRACTION
+                && r[3] - r[1] >= STAGE_H * BACKDROP_FRACTION;
+            if !backdrop {
+                items.push((li, di, r));
+            }
+        }
+    }
+    items
+}
+
+fn union(a: Option<[f32; 4]>, b: [f32; 4]) -> [f32; 4] {
+    match a {
+        None => b,
+        Some(u) => [
+            u[0].min(b[0]),
+            u[1].min(b[1]),
+            u[2].max(b[2]),
+            u[3].max(b[3]),
+        ],
+    }
+}
+
+/// [`apply`] with an explicit spec.
+pub fn apply_spec(
+    spec: &LayoutSpec,
+    group: UiGroup,
+    frame: &LayoutFrame,
+    layers: &mut [&mut [TextDraw]],
+) {
+    let GroupRules { join, rules, .. } = spec.group(group);
+    let touch = *join == Join::Touch;
+    if rules.is_empty() || !frame.is_wide() {
+        return;
+    }
+    let items = stage_items(frame, layers);
+    if items.is_empty() {
+        return;
+    }
+    // Join overlapping rects into elements: a sweep over x.
+    let n = items.len();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&a, &b| items[a].2[0].total_cmp(&items[b].2[0]));
+    let mut parent: Vec<usize> = (0..n).collect();
+    for (oi, &a) in order.iter().enumerate() {
+        let ra = items[a].2;
+        for &b in &order[oi + 1..] {
+            let rb = items[b].2;
+            if rb[0] > ra[2] || (!touch && rb[0] >= ra[2]) {
+                break;
+            }
+            let joined = if touch {
+                // Overlapping, or sharing an edge along some length.
+                rb[1] <= ra[3] && ra[1] <= rb[3] && rb[2] >= ra[0] && {
+                    let ox = rb[2].min(ra[2]) - rb[0].max(ra[0]);
+                    let oy = rb[3].min(ra[3]) - rb[1].max(ra[1]);
+                    ox > 0.0 || oy > 0.0
+                }
+            } else {
+                // Overlapping over a real share of the smaller quad: a glyph
+                // on its window, a frame strip on its fill - not two windows
+                // whose borders cross by a row.
+                let ox = rb[2].min(ra[2]) - rb[0].max(ra[0]);
+                let oy = rb[3].min(ra[3]) - rb[1].max(ra[1]);
+                let area = |r: [f32; 4]| (r[2] - r[0]) * (r[3] - r[1]);
+                ox > 0.0 && oy > 0.0 && ox * oy >= OVERLAP_SHARE * area(ra).min(area(rb))
+            };
+            if joined {
+                let (pa, pb) = (root(&mut parent, a), root(&mut parent, b));
+                if pa != pb {
+                    parent[pa] = pb;
+                }
+            }
+        }
+    }
+    // Elements are the union-find roots; each claims by its own bounds.
+    let mut bbox: Vec<Option<[f32; 4]>> = vec![None; n];
+    for (i, item) in items.iter().enumerate() {
+        let r = root(&mut parent, i);
+        bbox[r] = Some(union(bbox[r], item.2));
+    }
+    let elem_of: Vec<Option<usize>> = (0..n).map(|i| Some(root(&mut parent, i))).collect();
+    place(rules, false, frame, layers, &items, &elem_of, &bbox, &bbox);
+}
+
+/// One element a host names for [`apply_windows`]: a window as drawn this
+/// frame and where it stands at rest, both stage rects `[x, y, w, h]` (the
+/// frame, border included).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WindowElement {
+    /// Where the window is drawn this frame (its live origin mid-slide):
+    /// each draw belongs to the smallest window holding its centre.
+    pub drawn: [i32; 4],
+    /// Its descriptor's home rect: what the rules claim by, so a sliding
+    /// window keeps its rule.
+    pub home: [i32; 4],
+}
+
+/// How far outside every window a draw may sit and still belong to the
+/// nearest one (a hand cursor left of its row), in stage pixels.
+const WINDOW_REACH: f32 = 24.0;
+
+/// [`apply`] with the elements named by the host instead of joined from the
+/// draws: the pause menu's open windows off the menu window table, so a
+/// window's frame, fill, glyphs and hand move together however its pieces
+/// abut. Draws in no listed window join where they overlap or share an
+/// edge: a cursor-sized one rides with the nearest window in reach, any
+/// other is an element of its own.
+pub fn apply_windows(
+    preset: UiLayoutPreset,
+    group: UiGroup,
+    frame: &LayoutFrame,
+    layers: &mut [&mut [TextDraw]],
+    windows: &[WindowElement],
+) {
+    if preset == UiLayoutPreset::Original {
+        return;
+    }
+    with_spec(preset, |spec| {
+        apply_windows_spec(spec, group, frame, layers, windows)
+    });
+}
+
+/// [`apply_windows`] with an explicit spec.
+pub fn apply_windows_spec(
+    spec: &LayoutSpec,
+    group: UiGroup,
+    frame: &LayoutFrame,
+    layers: &mut [&mut [TextDraw]],
+    windows: &[WindowElement],
+) {
+    let rules = &spec.group(group).rules;
+    let fit_height = spec.group(group).fit_height;
+    if rules.is_empty() || !frame.is_wide() {
+        return;
+    }
+    let items = stage_items(frame, layers);
+    let rect = |r: [i32; 4]| {
+        let [x, y, w, h] = r.map(|v| v as f32);
+        [x, y, x + w, y + h]
+    };
+    let drawn: Vec<[f32; 4]> = windows.iter().map(|w| rect(w.drawn)).collect();
+    // Windows that overlap at home move as one (the Equip page's list under
+    // its main window): each takes its group's element, claimed by the
+    // group's bounds, so no draw in the overlap can land in the other.
+    let homes: Vec<[f32; 4]> = windows.iter().map(|w| rect(w.home)).collect();
+    let mut group: Vec<usize> = (0..windows.len()).collect();
+    for a in 0..homes.len() {
+        for b in a + 1..homes.len() {
+            let (ra, rb) = (homes[a], homes[b]);
+            if rb[0].max(ra[0]) < rb[2].min(ra[2]) && rb[1].max(ra[1]) < rb[3].min(ra[3]) {
+                let (ga, gb) = (root(&mut group, a), root(&mut group, b));
+                if ga != gb {
+                    group[ga] = gb;
+                }
+            }
+        }
+    }
+    let window_elem: Vec<usize> = (0..windows.len()).map(|i| root(&mut group, i)).collect();
+    let mut claim: Vec<Option<[f32; 4]>> = vec![None; windows.len()];
+    for (i, h) in homes.iter().enumerate() {
+        claim[window_elem[i]] = Some(union(claim[window_elem[i]], *h));
+    }
+    let centre = |r: [f32; 4]| ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+    let area = |d: &[f32; 4]| (d[2] - d[0]) * (d[3] - d[1]);
+    // A draw whose centre is in a window belongs to the smallest such.
+    let mut elem_of: Vec<Option<usize>> = items
+        .iter()
+        .map(|it| {
+            let (cx, cy) = centre(it.2);
+            drawn
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| cx >= d[0] && cx < d[2] && cy >= d[1] && cy < d[3])
+                .min_by(|a, b| area(a.1).total_cmp(&area(b.1)))
+                .map(|(i, _)| window_elem[i])
+        })
+        .collect();
+    // The rest join among themselves where they overlap or share an edge (a
+    // window the walker does not list); a cluster no larger than a cursor
+    // within reach of a window rides with it, any other is its own element.
+    let rest: Vec<usize> = (0..items.len()).filter(|&i| elem_of[i].is_none()).collect();
+    let mut parent: Vec<usize> = (0..rest.len()).collect();
+    for a in 0..rest.len() {
+        for b in a + 1..rest.len() {
+            let (ra, rb) = (items[rest[a]].2, items[rest[b]].2);
+            let ox = rb[2].min(ra[2]) - rb[0].max(ra[0]);
+            let oy = rb[3].min(ra[3]) - rb[1].max(ra[1]);
+            if ox >= 0.0 && oy >= 0.0 && (ox > 0.0 || oy > 0.0) {
+                let (pa, pb) = (root(&mut parent, a), root(&mut parent, b));
+                if pa != pb {
+                    parent[pa] = pb;
+                }
+            }
+        }
+    }
+    let mut cluster_box: Vec<Option<[f32; 4]>> = vec![None; rest.len()];
+    for a in 0..rest.len() {
+        let r = root(&mut parent, a);
+        cluster_box[r] = Some(union(cluster_box[r], items[rest[a]].2));
+    }
+    let mut cluster_elem: Vec<Option<usize>> = vec![None; rest.len()];
+    for (r, b) in cluster_box.iter().enumerate() {
+        let Some(b) = *b else { continue };
+        let small = b[2] - b[0] <= WINDOW_REACH && b[3] - b[1] <= WINDOW_REACH;
+        let (cx, cy) = centre(b);
+        let near = drawn
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let dx = (d[0] - cx).max(cx - d[2]).max(0.0);
+                let dy = (d[1] - cy).max(cy - d[3]).max(0.0);
+                (i, dx.max(dy))
+            })
+            .filter(|(_, dist)| *dist <= WINDOW_REACH)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i);
+        cluster_elem[r] = match (small, near) {
+            (true, Some(w)) => Some(window_elem[w]),
+            _ => {
+                claim.push(Some(b));
+                Some(claim.len() - 1)
+            }
+        };
+    }
+    for a in 0..rest.len() {
+        let r = root(&mut parent, a);
+        elem_of[rest[a]] = cluster_elem[r];
+    }
+    // The content each window's rule keeps inside the frame: what it draws.
+    let mut content: Vec<Option<[f32; 4]>> = vec![None; claim.len()];
+    for (it, e) in items.iter().zip(&elem_of) {
+        if let Some(e) = *e {
+            content[e] = Some(union(content[e], it.2));
+        }
+    }
+    place(
+        rules, fit_height, frame, layers, &items, &elem_of, &claim, &content,
+    );
+}
+
+/// Place each item by the rule its element's `claim` box matches, keeping
+/// each rule's elements' `content` inside the frame.
+#[allow(clippy::too_many_arguments)]
+fn place(
+    rules: &[LayoutRule],
+    fit_height: bool,
+    frame: &LayoutFrame,
+    layers: &mut [&mut [TextDraw]],
+    items: &[(usize, usize, [f32; 4])],
+    elem_of: &[Option<usize>],
+    claim: &[Option<[f32; 4]>],
+    content: &[Option<[f32; 4]>],
+) {
+    let mut element_rule: Vec<Option<usize>> = vec![None; claim.len()];
+    let mut rule_bounds: Vec<Option<[f32; 4]>> = vec![None; rules.len()];
+    for (e, c) in claim.iter().enumerate() {
+        let (Some(c), Some(b)) = (c, content[e]) else {
+            continue;
+        };
+        if let Some(ri) = rules.iter().position(|r| r.claims(*c)) {
+            element_rule[e] = Some(ri);
+            rule_bounds[ri] = Some(union(rule_bounds[ri], b));
+        }
+    }
+    let unscaled = fit_height
+        && rules
+            .iter()
+            .zip(&rule_bounds)
+            .any(|(rule, b)| b.is_some_and(|u| !Place::scale_fits(rule, u, frame)));
+    // Each rule's placement: the anchor's surface position after the pull,
+    // the offset and the nudge, and the whole-pixel scale.
+    let places: Vec<Option<Place>> = rules
+        .iter()
+        .zip(&rule_bounds)
+        .map(|(rule, bounds)| bounds.map(|u| Place::of(rule, u, frame, unscaled)))
+        .collect();
+    for (it, e) in items.iter().zip(elem_of) {
+        let Some(ri) = e.and_then(|e| element_rule[e]) else {
+            continue;
+        };
+        let Some(p) = places[ri] else { continue };
+        let (li, di, _) = *it;
+        let d = &mut layers[li][di];
+        let x0 = p.map_x(d.dst.0, frame);
+        let x1 = p.map_x(d.dst.0 + d.dst.2 as i32, frame);
+        let y0 = p.map_y(d.dst.1, frame);
+        let y1 = p.map_y(d.dst.1 + d.dst.3 as i32, frame);
+        let keep =
+            |a: i32, b: i32, was: u32| -> u32 { if was == 0 { 0 } else { (b - a).max(1) as u32 } };
+        d.dst = (x0, y0, keep(x0, x1, d.dst.2), keep(y0, y1, d.dst.3));
+    }
+}
+
+/// One rule's resolved placement.
+#[derive(Debug, Clone, Copy)]
+struct Place {
+    /// The anchor's surface offset from the stage origin before and after.
+    from: (i32, i32),
+    to: (i32, i32),
+    /// Surface pixels per stage pixel over the stage scale.
+    k: f32,
+}
+
+impl Place {
+    /// Whether `rule`'s scale fits `content`'s height in the frame (the
+    /// width is the nudge's: an element sliding in from the side must not
+    /// drop the scale for its frames).
+    fn scale_fits(rule: &LayoutRule, content: [f32; 4], frame: &LayoutFrame) -> bool {
+        let k = whole_step_scale(frame.scale, rule.scale) as f32 / frame.scale as f32;
+        let [_, t, _, b] = frame.bounds;
+        k <= 1.0 || (content[3] - content[1]) * k <= b - t
+    }
+
+    /// `unscaled`: the group's scale is dropped for want of room.
+    fn of(rule: &LayoutRule, content: [f32; 4], frame: &LayoutFrame, unscaled: bool) -> Self {
+        let s = frame.scale as f32;
+        let [l, t, r, b] = frame.bounds;
+        let mut k = whole_step_scale(frame.scale, rule.scale) as f32 / s;
+        let mut pull = rule.pull;
+        // A scale the frame has no room for (a menu column as tall as the
+        // stage on a surface no taller) is dropped for the whole group, so a
+        // composition scales as one, with the pull each rule asks for at its
+        // stage scale.
+        if unscaled && k > 1.0 {
+            k = 1.0;
+            pull = rule.pull_unscaled.unwrap_or(rule.pull);
+        }
+        let (ax, ay) = rule.anchor();
+        let pull = pull.clamp(0.0, 1.0) * frame.extra;
+        let mut tx =
+            ax + match rule.h {
+                HAnchor::Left => -pull,
+                HAnchor::Centre => 0.0,
+                HAnchor::Right => pull,
+            } + rule.offset[0] as f32;
+        let mut ty = ay + rule.offset[1] as f32;
+        if let Some(m) = rule.snap {
+            let m = m as f32;
+            match rule.v {
+                VAnchor::Top => ty += m - (ty + (content[1] - ay) * k),
+                VAnchor::Bottom => ty += (STAGE_H - m) - (ty + (content[3] - ay) * k),
+                VAnchor::Middle => {}
+            }
+        }
+        // Keep the scaled content inside the frame.
+        let nudge = |lo: f32, hi: f32, a: f32, at: f32, c0: f32, c1: f32| -> f32 {
+            let (n0, n1) = (at + (c0 - a) * k, at + (c1 - a) * k);
+            if n1 - n0 > hi - lo {
+                at - (n0 + n1) / 2.0 + (lo + hi) / 2.0
+            } else if n0 < lo {
+                at + lo - n0
+            } else if n1 > hi {
+                at - (n1 - hi)
+            } else {
+                at
+            }
+        };
+        tx = nudge(l, r, ax, tx, content[0], content[2]);
+        ty = nudge(t, b, ay, ty, content[1], content[3]);
+        Self {
+            from: ((ax * s).round() as i32, (ay * s).round() as i32),
+            to: ((tx * s).round() as i32, (ty * s).round() as i32),
+            k,
+        }
+    }
+
+    fn map_x(&self, x: i32, frame: &LayoutFrame) -> i32 {
+        let rel = x - frame.origin.0 - self.from.0;
+        frame.origin.0 + self.to.0 + (rel as f32 * self.k).round() as i32
+    }
+
+    fn map_y(&self, y: i32, frame: &LayoutFrame) -> i32 {
+        let rel = y - frame.origin.1 - self.from.1;
+        frame.origin.1 + self.to.1 + (rel as f32 * self.k).round() as i32
+    }
+}
+
+/// What a [`ThumbRect`] of a preset's preview stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThumbPart {
+    /// The 4:3 column's edges, for reference.
+    Column,
+    /// A battle roster panel.
+    Panel,
+    /// A framed dialogue window.
+    Window,
+    /// A line of text.
+    Text,
+}
+
+impl ThumbPart {
+    /// The ink both hosts' pickers draw the part in.
+    pub fn ink(self) -> [f32; 4] {
+        match self {
+            Self::Column => [1.0, 1.0, 1.0, 0.22],
+            Self::Window => [0.36, 0.31, 0.66, 1.0],
+            Self::Panel => [0.27, 0.33, 0.78, 1.0],
+            Self::Text => [0.88, 0.88, 0.96, 1.0],
+        }
+    }
+}
+
+/// The ground a preview's frame is filled with, under its parts.
+pub const PREVIEW_GROUND: [f32; 4] = [0.10, 0.13, 0.20, 1.0];
+
+/// One rect of a preset's schematic preview: `rect` is `[x, y, w, h]` as
+/// fractions of a 16:9 frame.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct ThumbRect {
+    pub part: ThumbPart,
+    pub rect: [f32; 4],
+}
+
+/// The preview's frame: 16:9 at stage scale 4, where *Wide Large*'s quarter
+/// is a whole step.
+const THUMB_SURFACE: (u32, u32) = (1708, 960);
+
+/// A schematic preview of `preset` on a 16:9 frame, back to front: the 4:3
+/// column's edges, a dialogue window with two lines of text at the top and
+/// the three battle roster panels at the bottom, each placed by the
+/// preset's own rules - so a preview cannot disagree with the layout. Both
+/// hosts' pickers draw it.
+pub fn preset_thumbnail(preset: UiLayoutPreset) -> Vec<ThumbRect> {
+    let (sw, sh) = THUMB_SURFACE;
+    let frame = LayoutFrame::new(sw, sh, sw);
+    let (o, s) = (frame.origin, frame.scale as i32);
+    let q = |x: i32, y: i32, w: i32, h: i32| TextDraw {
+        dst: (o.0 + x * s, o.1 + y * s, (w * s) as u32, (h * s) as u32),
+        src: (0, 0, 1, 1),
+        color: [1.0; 4],
+    };
+    let mut window = vec![q(40, 8, 240, 44)];
+    let mut window_text = vec![q(54, 18, 150, 7), q(54, 32, 190, 7)];
+    let mut panels: Vec<TextDraw> = [7, 109, 211].iter().map(|&x| q(x, 164, 102, 48)).collect();
+    let mut panel_text: Vec<TextDraw> = [7, 109, 211]
+        .iter()
+        .flat_map(|&x| {
+            [
+                q(x + 6, 170, 60, 7),
+                q(x + 6, 184, 88, 7),
+                q(x + 6, 198, 88, 7),
+            ]
+        })
+        .collect();
+    apply(
+        preset,
+        UiGroup::Dialogue,
+        &frame,
+        &mut [&mut window, &mut window_text],
+    );
+    apply(
+        preset,
+        UiGroup::Battle,
+        &frame,
+        &mut [&mut panels, &mut panel_text],
+    );
+    let norm = |d: &TextDraw| {
+        [
+            d.dst.0 as f32 / sw as f32,
+            d.dst.1 as f32 / sh as f32,
+            d.dst.2 as f32 / sw as f32,
+            d.dst.3 as f32 / sh as f32,
+        ]
+    };
+    let col_w = 1.0 / sw as f32 * s as f32;
+    let mut out = vec![
+        ThumbRect {
+            part: ThumbPart::Column,
+            rect: [o.0 as f32 / sw as f32, 0.0, col_w, 1.0],
+        },
+        ThumbRect {
+            part: ThumbPart::Column,
+            rect: [(o.0 + 320 * s) as f32 / sw as f32 - col_w, 0.0, col_w, 1.0],
+        },
+    ];
+    let mut push = |part, list: &[TextDraw]| {
+        out.extend(list.iter().map(|d| ThumbRect {
+            part,
+            rect: norm(d),
+        }))
+    };
+    push(ThumbPart::Window, &window);
+    push(ThumbPart::Text, &window_text);
+    push(ThumbPart::Panel, &panels);
+    push(ThumbPart::Text, &panel_text);
+    out
+}
+
+/// The whole surface-pixel step nearest `scale x k`, or the stage scale when
+/// the nearest step overshoots the asked scale by more than a tenth.
+pub fn whole_step_scale(scale: u32, k: f32) -> u32 {
+    let s = scale.max(1);
+    if !(k.is_finite() && k > 0.0) || (k - 1.0).abs() < 1e-3 {
+        return s;
+    }
+    let want = s as f32 * k;
+    let near = want.round().max(1.0);
+    let step = if near <= want * 1.1 && near >= want / 1.1 {
+        near
+    } else if k > 1.0 {
+        want.floor()
+    } else {
+        want.ceil()
+    };
+    (step.max(1.0)) as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dsts(d: &[TextDraw]) -> Vec<(i32, i32, u32, u32)> {
+        d.iter().map(|d| d.dst).collect()
+    }
+
+    fn quad(x: i32, y: i32, w: u32, h: u32) -> TextDraw {
+        TextDraw {
+            dst: (x, y, w, h),
+            src: (0, 0, 1, 1),
+            color: [1.0; 4],
+        }
+    }
+
+    /// Stage-pixel quad on a scale-`s` stage at `origin`.
+    fn stage_quad(origin: (i32, i32), s: i32, x: i32, y: i32, w: i32, h: i32) -> TextDraw {
+        quad(
+            origin.0 + x * s,
+            origin.1 + y * s,
+            (w * s) as u32,
+            (h * s) as u32,
+        )
+    }
+
+    #[test]
+    fn whole_steps() {
+        assert_eq!(whole_step_scale(4, 1.25), 5);
+        assert_eq!(whole_step_scale(3, 1.25), 4);
+        assert_eq!(whole_step_scale(2, 1.25), 2);
+        assert_eq!(whole_step_scale(1, 1.25), 1);
+        assert_eq!(whole_step_scale(6, 1.25), 8);
+        assert_eq!(whole_step_scale(5, 1.0), 5);
+    }
+
+    #[test]
+    fn original_and_narrow_frames_change_nothing() {
+        // 16:9 at stage scale 4: 1708 x 960.
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        assert!(frame.is_wide());
+        let o = frame.origin;
+        let mut draws = vec![
+            stage_quad(o, 4, 8, 8, 60, 20),
+            stage_quad(o, 4, 7, 164, 102, 48),
+        ];
+        let before = draws.clone();
+        apply(
+            UiLayoutPreset::Original,
+            UiGroup::Battle,
+            &frame,
+            &mut [&mut draws],
+        );
+        assert_eq!(dsts(&draws), dsts(&before));
+        // A 4:3 surface: every preset is the original.
+        let narrow = LayoutFrame::new(1280, 960, 1280);
+        assert!(!narrow.is_wide());
+        for p in UiLayoutPreset::ALL {
+            let mut d = before.clone();
+            apply(p, UiGroup::Battle, &narrow, &mut [&mut d]);
+            assert_eq!(dsts(&d), dsts(&before), "{p:?} on 4:3");
+        }
+    }
+
+    #[test]
+    fn wide_moves_top_left_to_the_frame_edge_and_keeps_its_margin() {
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let mut draws = vec![stage_quad(o, 4, 8, 8, 60, 20)];
+        apply(
+            UiLayoutPreset::Wide,
+            UiGroup::Battle,
+            &frame,
+            &mut [&mut draws],
+        );
+        // The 8-pixel stage margin now measured from the surface's edge.
+        assert_eq!(draws[0].dst, (8 * 4, 8 * 4, 60 * 4, 20 * 4));
+    }
+
+    #[test]
+    fn abutting_panels_stay_three_elements_and_spread() {
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let mut draws: Vec<TextDraw> = [7, 109, 211]
+            .iter()
+            .map(|&x| stage_quad(o, 4, x, 164, 102, 48))
+            .collect();
+        // A glyph over the left panel rides with it.
+        draws.push(stage_quad(o, 4, 12, 168, 6, 8));
+        apply(
+            UiLayoutPreset::Wide,
+            UiGroup::Battle,
+            &frame,
+            &mut [&mut draws],
+        );
+        let e = (frame.extra * 4.0).round() as i32;
+        assert_eq!(draws[0].dst.0, o.0 + 7 * 4 - e);
+        assert_eq!(draws[1].dst.0, o.0 + 109 * 4);
+        assert_eq!(draws[2].dst.0, o.0 + 211 * 4 + e);
+        assert_eq!(draws[3].dst.0 - draws[0].dst.0, 5 * 4);
+    }
+
+    #[test]
+    fn large_scales_in_whole_pixels_and_keeps_elements_together() {
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        // A window (two abutting halves under a glyph that spans both).
+        let mut sprites = vec![
+            stage_quad(o, 4, 40, 10, 120, 50),
+            stage_quad(o, 4, 160, 10, 120, 50),
+        ];
+        let mut texts = vec![stage_quad(o, 4, 150, 20, 20, 8)];
+        apply(
+            UiLayoutPreset::WideLarge,
+            UiGroup::Dialogue,
+            &frame,
+            &mut [&mut sprites, &mut texts],
+        );
+        // Scale 5 about the top-centre: no gap between the halves, and the
+        // window taken up to the top margin.
+        assert_eq!(sprites[0].dst.2, 600);
+        assert_eq!(sprites[0].dst.0 + sprites[0].dst.2 as i32, sprites[1].dst.0);
+        assert_eq!(sprites[0].dst.1, o.1 + DIALOGUE_MARGIN * 4);
+        assert_eq!(texts[0].dst.2, 100);
+    }
+
+    #[test]
+    fn touching_pieces_of_a_window_move_together() {
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        // One empty window's three abutting pieces in the top half, and a
+        // second window a pixel below it in the bottom half.
+        let mut draws = vec![
+            stage_quad(o, 4, 2, 10, 8, 40),
+            stage_quad(o, 4, 10, 10, 150, 40),
+            stage_quad(o, 4, 160, 10, 8, 40),
+            stage_quad(o, 4, 40, 160, 140, 60),
+        ];
+        apply(
+            UiLayoutPreset::WideLarge,
+            UiGroup::Dialogue,
+            &frame,
+            &mut [&mut draws],
+        );
+        // Scale 5 about the top-centre: the pieces still abut, at the top
+        // margin.
+        assert_eq!(draws[0].dst.0 + draws[0].dst.2 as i32, draws[1].dst.0);
+        assert_eq!(draws[1].dst.0 + draws[1].dst.2 as i32, draws[2].dst.0);
+        assert_eq!(draws[0].dst.1, o.1 + DIALOGUE_MARGIN * 4);
+        assert_eq!(draws[0].dst.3, 40 * 5);
+        // The lower window grows up from the bottom edge, to its margin.
+        assert_eq!(
+            draws[3].dst.1 + draws[3].dst.3 as i32,
+            o.1 + (240 - DIALOGUE_MARGIN) * 4
+        );
+    }
+
+    #[test]
+    fn backdrops_join_nothing_and_stay() {
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let mut draws = vec![
+            stage_quad(o, 4, 0, 0, 320, 240),
+            stage_quad(o, 4, 8, 8, 60, 20),
+        ];
+        let back = draws[0];
+        apply(
+            UiLayoutPreset::Wide,
+            UiGroup::Battle,
+            &frame,
+            &mut [&mut draws],
+        );
+        assert_eq!(draws[0].dst, back.dst);
+        assert_ne!(draws[1].dst.0, o.0 + 32);
+    }
+
+    #[test]
+    fn previews_follow_the_presets() {
+        let panel_x = |p| {
+            preset_thumbnail(p)
+                .into_iter()
+                .filter(|r| r.part == ThumbPart::Panel)
+                .map(|r| r.rect[0])
+                .collect::<Vec<_>>()
+        };
+        let window_w = |p| {
+            preset_thumbnail(p)
+                .into_iter()
+                .find(|r| r.part == ThumbPart::Window)
+                .map(|r| r.rect[2])
+                .unwrap()
+        };
+        let (orig, wide) = (
+            panel_x(UiLayoutPreset::Original),
+            panel_x(UiLayoutPreset::Wide),
+        );
+        assert!(
+            wide[0] < orig[0] && wide[2] > orig[2],
+            "Wide spreads the panels"
+        );
+        assert_eq!(wide[1], orig[1]);
+        assert_eq!(
+            window_w(UiLayoutPreset::Wide),
+            window_w(UiLayoutPreset::Original)
+        );
+        assert!(window_w(UiLayoutPreset::WideLarge) > window_w(UiLayoutPreset::Wide));
+        for p in UiLayoutPreset::ALL {
+            for r in preset_thumbnail(p) {
+                let [x, y, w, h] = r.rect;
+                assert!(
+                    x >= 0.0 && y >= 0.0 && x + w <= 1.0001 && y + h <= 1.0001,
+                    "{p:?} {r:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_layout_file_replaces_the_groups_it_names() {
+        let text = r#"
+            [wide.battle]
+            join = "overlap"
+            [[wide.battle.rules]]
+            name = "all-left"
+            h = "left"
+            v = "top"
+            scale = 1.0
+        "#;
+        let file = LayoutFile::from_toml(text).expect("parses");
+        let mut i = Installed {
+            file: Some(file),
+            ..Default::default()
+        };
+        i.rebuild();
+        let set = i.effective.expect("a custom set");
+        assert_eq!(set.wide.battle.rules.len(), 1);
+        assert_eq!(set.wide.battle.rules[0].name, "all-left");
+        // Groups the file leaves out keep the shipped rules.
+        let shipped = LayoutSpec::builtin(UiLayoutPreset::Wide);
+        assert_eq!(set.wide.dialogue, shipped.dialogue);
+        assert_eq!(
+            &set.wide_large,
+            LayoutSpec::builtin(UiLayoutPreset::WideLarge)
+        );
+        // The custom rule places by its own anchor.
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let mut d = vec![stage_quad(o, 4, 200, 100, 40, 20)];
+        apply_spec(&set.wide, UiGroup::Battle, &frame, &mut [&mut d]);
+        let e = (frame.extra * 4.0).round() as i32;
+        assert_eq!(d[0].dst.0, o.0 + 200 * 4 - e);
+        // A misspelled key is refused, not ignored.
+        assert!(LayoutFile::from_toml("[wide.batle]\njoin = \"overlap\"").is_err());
+    }
+
+    #[test]
+    fn menu_windows_part_whole_and_scale_only_where_there_is_room() {
+        let windows = [
+            WindowElement {
+                drawn: [16, 16, 120, 120],
+                home: [16, 16, 120, 120],
+            },
+            WindowElement {
+                drawn: [136, 16, 168, 196],
+                home: [136, 16, 168, 196],
+            },
+        ];
+        // Each window's fill as abutting 32-pixel tiles, as the menus draw.
+        let tiles = |o: (i32, i32), w: &WindowElement| -> Vec<TextDraw> {
+            let [x, y, ww, hh] = w.drawn;
+            (0..ww / 8)
+                .map(|i| stage_quad(o, 4, x + i * 8, y, 8, hh))
+                .collect()
+        };
+        // A surface exactly the stage's height: no room for a quarter more.
+        let tight = LayoutFrame::new(1708, 960, 1708);
+        let o = tight.origin;
+        let (mut a, mut b) = (tiles(o, &windows[0]), tiles(o, &windows[1]));
+        let (a0, b0) = (a.clone(), b.clone());
+        apply_windows(
+            UiLayoutPreset::WideLarge,
+            UiGroup::Menu,
+            &tight,
+            &mut [&mut a, &mut b],
+            &windows,
+        );
+        let shift = a[0].dst.0 - a0[0].dst.0;
+        assert!(shift < 0, "the left column parts left");
+        assert!(
+            a.iter()
+                .zip(&a0)
+                .all(|(n, w)| n.dst.0 - w.dst.0 == shift && n.dst.2 == w.dst.2)
+        );
+        assert!(b.iter().zip(&b0).all(|(n, w)| n.dst.0 - w.dst.0 == -shift));
+        // A 1080-line surface holds the scale.
+        let roomy = LayoutFrame::new(1920, 1080, 1920);
+        let o = roomy.origin;
+        let (mut a, mut b) = (tiles(o, &windows[0]), tiles(o, &windows[1]));
+        apply_windows(
+            UiLayoutPreset::WideLarge,
+            UiGroup::Menu,
+            &roomy,
+            &mut [&mut a, &mut b],
+            &windows,
+        );
+        assert_eq!(a[0].dst.2, 8 * 5, "a quarter larger");
+        let left_end = a.iter().map(|d| d.dst.0 + d.dst.2 as i32).max().unwrap();
+        let right_start = b.iter().map(|d| d.dst.0).min().unwrap();
+        assert!(left_end < right_start, "the columns clear each other");
+    }
+
+    #[test]
+    fn a_spec_round_trips_through_serde() {
+        let spec = LayoutSpec::builtin(UiLayoutPreset::WideLarge).clone();
+        let json = serde_json::to_string(&spec).unwrap();
+        let back: LayoutSpec = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, spec);
+        let partial: LayoutSpec =
+            serde_json::from_str(r#"{"battle":{"rules":[{"name":"x","h":"left","scale":1.5}]}}"#)
+                .unwrap();
+        assert_eq!(partial.battle.rules[0].h, HAnchor::Left);
+        assert_eq!(partial.battle.join, Join::Overlap);
+        assert!(partial.menu.rules.is_empty());
+    }
+}

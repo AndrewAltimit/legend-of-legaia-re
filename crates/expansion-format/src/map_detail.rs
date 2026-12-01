@@ -36,6 +36,7 @@ pub const MAX_DECORATIONS_PER_TILE: usize = 32;
 
 /// One decoration: a mesh standing on a tile, with no collision of its own.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DecorDef {
     /// Optional id, for the workbench.
@@ -70,6 +71,7 @@ pub struct DecorDef {
 /// the brush's index and the tile, so moving one brush never reshuffles
 /// another.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ScatterBrush {
     pub id: String,
@@ -126,6 +128,7 @@ pub struct ScatterBrush {
 /// to full by `e = 1.5`, so the edge of a clearing is a thinning, not a
 /// line.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Clearance {
     /// Tiles to the sides of and behind the walkable floor.
@@ -187,6 +190,7 @@ pub fn clearance_weight(
 /// `centre` is `density * (1 - d / radius) ^ falloff`, nothing past
 /// `radius`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Cluster {
     /// Map-local tile coordinates (fractional allowed); `None` is the
@@ -231,6 +235,7 @@ impl Default for ScatterBrush {
 
 /// One mesh of a [`ScatterBrush`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ScatterMesh {
     pub mesh: PropMesh,
@@ -262,6 +267,7 @@ impl Default for ScatterMesh {
 /// [`Self::every`] thins the run: a copy is placed where
 /// `(col + row + phase) % every == 0`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct EdgeDecor {
     pub id: String,
@@ -334,6 +340,7 @@ impl Default for EdgeDecor {
 /// With a `tile` the decal is placed once; with a `rect` it is a brush,
 /// scattered like a [`ScatterBrush`] at `density` a tile.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct DecalDef {
     pub id: String,
@@ -415,6 +422,7 @@ pub struct Decal {
 /// What a particle emitter throws ([`EmitterDef::kind`]); each kind is a
 /// preset of the emitter's other fields, any of which the file overrides.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ParticleKind {
     /// Glowing sparks rising and fading.
@@ -438,6 +446,7 @@ pub enum ParticleKind {
 /// function of `seed`, its index and the frame - no state, no random
 /// stream - so it is the same on both hosts and in every run.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct EmitterDef {
     pub id: String,
@@ -723,6 +732,7 @@ impl EmitterDef {
 
 /// An axis of a prop's own frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Axis {
     X,
@@ -740,6 +750,7 @@ pub enum Axis {
 /// fraction of the period (`0.25` starts a quarter cycle in), which is how a
 /// row of torches avoids flickering in step.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Animator {
     /// A full turn about `axis` every `period` frames; a negative period
@@ -804,6 +815,7 @@ impl Animator {
 /// The enhanced-lighting moods a map can ask for: the presets of
 /// `legaia_render_kernels::scene_lighting::LightingMood`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum MoodPreset {
     Day,
@@ -816,6 +828,7 @@ pub enum MoodPreset {
 /// none of this draws in the faithful mode (enhanced lighting off): the map
 /// then shows its baked texel colours, as a retail room does.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct MapLighting {
     /// The mood under the time-of-day setting `Auto`. `None` takes the base
@@ -827,6 +840,7 @@ pub struct MapLighting {
 
 /// A placed point light.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct LampDef {
     pub id: String,
@@ -872,6 +886,7 @@ impl Default for LampDef {
 /// A light carried by a prop: a [`LampDef`] that follows the prop's tile and
 /// offset, `height` above it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PropLight {
     pub color: [u8; 3],
@@ -902,6 +917,7 @@ impl Default for PropLight {
 /// One `32 x 32` cell of a texture page's `8 x 8` atlas through a palette:
 /// the three words a [`crate::map::Ground::Texture`] carries.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct AtlasCell {
     pub tpage: u8,
     pub clut: u16,
@@ -917,6 +933,7 @@ pub struct AtlasCell {
 ///
 /// `period` is frames per step (at least 1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MaterialFx {
     /// Palette cycling: rotate entries `start .. start + count` of palette
@@ -1034,6 +1051,7 @@ impl MaterialFx {
 /// tile regions, the system a retail scene's MAN section 4 drives
 /// (`docs/subsystems/field-ambient-fx.md`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct MapFog {
     pub regions: Vec<FogRegionDef>,
@@ -1041,6 +1059,7 @@ pub struct MapFog {
 
 /// One fog spawn region.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct FogRegionDef {
     /// Inclusive map-local tile rectangle.
@@ -1089,6 +1108,7 @@ pub const SURROUND_MAX_REACH: u8 = 16;
 /// backdrop = { tpage = 11, clut = 32523, tile = 38, height = 1024, distance = 2 }
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct SurroundDef {
     /// The drop's ground: one atlas cell a tile.
@@ -1148,6 +1168,7 @@ pub const SURROUND_REGION_MAX_DEPTH: u16 = 2048;
 /// fade = 4
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct SurroundRegion {
     /// Inclusive map-local tile rectangle.
@@ -1202,6 +1223,7 @@ pub const BACKDROP_MAX_HEIGHT: u16 = 4096;
 /// backdrop = { tpage = 11, clut = 32523, tile = 38, height = 1024, distance = 2, sides = "esw", shade = 96, fade = 0 }
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct BackdropDef {
     /// Texture page of the wall's atlas cell.
@@ -1275,6 +1297,7 @@ pub const CHAIN_MAX_WIDTH: u8 = 64;
 /// chain = { tpage = 28, clut = 32576, tile = 2, width = 6, shade = 72, items = ["lantern_hall"] }
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct CeilingDef {
     /// The ceiling's height above tier `0`, world units.
@@ -1304,6 +1327,7 @@ impl Default for CeilingDef {
 /// across from a hung item's top up to the ceiling, its four sides textured
 /// with one atlas cell.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ChainDef {
     /// Texture page of the chain's atlas cell.

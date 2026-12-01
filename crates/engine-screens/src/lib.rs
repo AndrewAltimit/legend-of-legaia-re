@@ -137,6 +137,9 @@ pub struct ShopOverlayFrame {
     pub sprites: Vec<SpriteDraw>,
     /// Stage-pixel level-up / Seru-capture banner rows (outside battle).
     pub banner_texts: Vec<TextDraw>,
+    /// The gold shop's windows on screen, for the UI layout
+    /// (`legaia_engine_ui::ui_layout::apply_windows`); empty without one.
+    pub windows: Vec<legaia_engine_ui::ui_layout::WindowElement>,
 }
 
 impl ShopOverlayFrame {
@@ -164,6 +167,7 @@ pub fn shop_overlay_frame(
         Some(screen) => {
             frame.stage_texts.extend(screen.texts);
             frame.sprites.extend(screen.sprites);
+            frame.windows = shop::gold_shop_windows(inputs);
         }
         None => {
             let fallback = fallback_panel_draws(inputs, surface_w, surface_h);

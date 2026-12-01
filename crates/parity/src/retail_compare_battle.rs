@@ -591,6 +591,11 @@ pub struct RetailBattle {
     /// [`Self::cam_tween`] with the live pose walked back to the frame the
     /// display shows ([`displayed_cam_live`]).
     pub displayed_cam_live: legaia_engine_camera::projection::BattleCamPose,
+    /// [`displayed_cam_live`] on the oldest pass's other exact root, where
+    /// the magic band's re-armed framing has one
+    /// (`camera_align::displayed_cam_live_alt`): the image child picks between
+    /// the two per component on its own forward replay.
+    pub displayed_cam_alt: Option<legaia_engine_camera::projection::BattleCamPose>,
     /// The pose the near-camera ghost pass read for that frame
     /// ([`displayed_ghost_pose`]).
     pub displayed_ghost_pose: legaia_engine_camera::projection::BattleCamPose,
@@ -713,6 +718,14 @@ pub struct RetailBattle {
     /// raises it only once no stream reached the phase on the targets the
     /// replay picked itself.
     pub strike_aim_steer: bool,
+    /// A party attack's other members commit Spirit on the replay
+    /// (`BattleDrive::Action`'s `spare`). Not a capture fact: the battle
+    /// search raises it only once no stream reached the phase with the
+    /// acting seat on the capture's target ([`Self::party_target_steerable`]):
+    /// the earlier members' replayed swings can strike down the monster
+    /// retail's harvest pool kept standing, and the seat's art then lands on
+    /// the next one.
+    pub party_spare: bool,
     /// A monster strike's drive pinned to the capture's round
     /// (`ActionSteer::round`). Not a capture fact: the battle search lowers
     /// it only once no stream reached the phase in the capture's round or

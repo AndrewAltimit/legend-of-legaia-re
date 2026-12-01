@@ -93,6 +93,44 @@ pub struct NameEntryView<'a> {
     /// (`engine-menus`' `NameEntryLine`). [`Self::confirming`] is the
     /// renderer's shape word, which lags it by a frame on the way in.
     pub line: u8,
+    /// The idle bob (stage pixels) the hand takes this frame. Every hand
+    /// here is a mode-`1` call of `FUN_8002B994` kind `0` while the screen
+    /// takes input (the grid's `a1 = (_DAT_8007BB94 == 1)` at
+    /// `0x801E6C2C..0x801E6C40`, the confirm's `li a1,0x1` at `0x801F0A40`),
+    /// so it bobs off the kind's shared timer, which the host steps with
+    /// [`name_entry_hand_call`]. `(0, 0)` draws it unmoved.
+    pub hand_bob: (i32, i32),
+}
+
+/// The stage position the name entry hands the cursor primitive this frame,
+/// `None` with no hand. Grid cell: `(cell_x - 0x10, cell_y - 2)` with the
+/// cell at `base + (col*15, 4 + row*14)`; control bar: the three label
+/// anchors at `x = base + {0, 112, 208} - 0x10, y = 189`; confirm: `x = 172`
+/// on the selected Yes/No row.
+pub fn name_entry_hand_call(view: &NameEntryView<'_>) -> Option<(i32, i32)> {
+    if view.line == 2 {
+        let row = if view.confirm_yes { 0 } else { 1 };
+        Some((
+            // `FUN_8002B994(0, 1, 0xAC, choice * 0xC + 0x26)`, `0x801F0A40`.
+            NAME_ENTRY_YES_PEN.0 - 0x20,
+            NAME_ENTRY_YES_PEN.1 + row * NAME_ENTRY_OPTION_PITCH,
+        ))
+    } else if view.confirming {
+        // Shape `4` with no prompt up: the call that seats the confirm.
+        None
+    } else if let Some((r, c)) = view.grid_cursor {
+        Some((
+            NAME_ENTRY_BASE.0 + c as i32 * NAME_ENTRY_COL_PITCH - 0x10,
+            NAME_ENTRY_BASE.1 + 4 + r as i32 * NAME_ENTRY_ROW_PITCH - 2,
+        ))
+    } else {
+        view.control_cursor.map(|i| {
+            (
+                NAME_ENTRY_BASE.0 + [0, 112, 208][i.min(2)] - 0x10,
+                NAME_ENTRY_CONTROL_Y - 2,
+            )
+        })
+    }
 }
 
 /// Build the name-entry overlay's [`TextDraw`]s in **stage pixels** (320x240
@@ -249,37 +287,15 @@ pub fn name_entry_chrome_sprite_draws_for(
         stage_scale,
     ));
 
-    // Hand cursor. Grid cell: `(cell_x - 0x10, cell_y - 2)` with the cell at
-    // `base + (col*15, 4 + row*14)`; control bar: the three label anchors at
-    // `x = base + {0, 112, 208} - 0x10, y = 189`; confirm: `x = 172` on the
-    // selected Yes/No row.
-    let hand = if view.line == 2 {
-        let row = if view.confirm_yes { 0 } else { 1 };
-        Some((
-            // `FUN_8002B994(0, 1, 0xAC, choice * 0xC + 0x26)`, `0x801F0A40`.
-            NAME_ENTRY_YES_PEN.0 - 0x20,
-            NAME_ENTRY_YES_PEN.1 + row * NAME_ENTRY_OPTION_PITCH,
-        ))
-    } else if view.confirming {
-        // Shape `4` with no prompt up: the call that seats the confirm.
-        None
-    } else if let Some((r, c)) = view.grid_cursor {
-        Some((
-            NAME_ENTRY_BASE.0 + c as i32 * NAME_ENTRY_COL_PITCH - 0x10,
-            NAME_ENTRY_BASE.1 + 4 + r as i32 * NAME_ENTRY_ROW_PITCH - 2,
-        ))
-    } else {
-        view.control_cursor.map(|i| {
-            (
-                NAME_ENTRY_BASE.0 + [0, 112, 208][i.min(2)] - 0x10,
-                NAME_ENTRY_CONTROL_Y - 2,
-            )
-        })
-    };
+    // Hand cursor ([`name_entry_hand_call`]), moved by the frame's bob.
+    let hand = name_entry_hand_call(view).map(|(x, y)| (x + view.hand_bob.0, y + view.hand_bob.1));
     if let Some((hx, hy)) = hand {
         let scale = stage_scale.max(1) as i32;
         let (_, _, w, h) = rects.cursor;
-        out.push(SpriteDraw {
+        // Both hands are `FUN_8002B994` (the grid's `jal` at `0x801E6C48`,
+        // the confirm's at `0x801F0A5C`): the 15-texel quad
+        // ([`crate::cursor_prim_texel_span`]).
+        let (body, edge) = crate::cursor_prim_texel_span(SpriteDraw {
             dst: (
                 stage_origin.0 + hx * scale,
                 stage_origin.1 + hy * scale,
@@ -289,6 +305,8 @@ pub fn name_entry_chrome_sprite_draws_for(
             src: rects.cursor,
             color: [1.0, 1.0, 1.0, 1.0],
         });
+        out.push(body);
+        out.extend(edge);
     }
     out
 }

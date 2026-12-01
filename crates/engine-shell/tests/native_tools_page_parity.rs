@@ -381,3 +381,47 @@ fn a_dropped_pack_loads_mid_session_and_its_maps_are_on_the_scenes_page() {
         w.notice()
     );
 }
+
+/// The Tools page's *Memory card 1* row swaps a card into port 1, as the
+/// page's port-1 insert does, and puts the window's own card back.
+#[test]
+fn a_card_file_takes_port_one_and_the_own_card_comes_back() {
+    let Some(disc) = disc() else { return };
+    let disc = std::path::Path::new(&disc);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let saves = dir.path().join("saves");
+    let mut w = HeadlessPlayWindow::open_in(disc, "town01", &saves).expect("open");
+    w.display_frame(0, 30);
+    let own = w.port_one_card_path().expect("the window's own card");
+    // A freshly formatted raw card beside it in the saves folder. The row
+    // lists the launcher's remembered cards ahead of the folder's, so it is
+    // stepped until it reaches this one.
+    std::fs::create_dir_all(&saves).expect("saves folder");
+    let other = saves.join("emulator.mcr");
+    let mut bytes = vec![0u8; 128 * 1024];
+    bytes[..2].copy_from_slice(b"MC");
+    std::fs::write(&other, &bytes).expect("write card");
+    let mut steps = 0;
+    while w.port_one_card_path().as_deref() != Some(other.as_path()) {
+        assert!(steps < 12, "the row never reached emulator.mcr");
+        w.tools_step("Memory card 1", 1).expect("the row");
+        let note = w
+            .tools_press("Memory card 1")
+            .expect("the row")
+            .expect("a note");
+        if w.port_one_card_path().as_deref() == Some(other.as_path()) {
+            assert!(note.starts_with("Memory card 1: emulator.mcr"), "{note}");
+        }
+        steps += 1;
+    }
+    // Back round to the own card: the pick before the first is it.
+    for _ in 0..steps {
+        w.tools_step("Memory card 1", -1).expect("the row");
+    }
+    let note = w
+        .tools_press("Memory card 1")
+        .expect("the row")
+        .expect("a note");
+    assert_eq!(note, "Memory card 1: the window's own card.");
+    assert_eq!(w.port_one_card_path(), Some(own));
+}

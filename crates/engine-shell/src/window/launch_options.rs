@@ -70,6 +70,10 @@ pub struct WindowLaunch {
     pub render_scale: Option<legaia_engine_camera::widescreen::RenderScale>,
     /// `--pillarbox-cutscenes`: hold scripted shots at 4:3 for the session.
     pub pillarbox_cutscenes: bool,
+    /// `--ui-layout`: the HUD / dialogue / menu layout preset for the
+    /// session (`OptionsState::ui_layout` otherwise; a scripted run's is
+    /// *Original*).
+    pub ui_layout: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
 }
 
 impl WindowLaunch {
@@ -87,7 +91,16 @@ impl WindowLaunch {
             aspect: None,
             render_scale: None,
             pillarbox_cutscenes: false,
+            ui_layout: None,
         }
+    }
+
+    /// With the `--ui-layout` override.
+    pub fn with_ui_layout(
+        self,
+        ui_layout: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
+    ) -> Self {
+        Self { ui_layout, ..self }
     }
 
     /// With `--pillarbox-cutscenes`.
@@ -273,6 +286,20 @@ pub struct ScreenshotConfig {
         legaia_engine_camera::projection::BattleCamPose,
         legaia_engine_camera::projection::BattleCamPose,
     )>,
+    /// `LEGAIA_BATTLE_CAM_ALIGN_ALT=<alt pose>;<RAM pose>`: the displayed
+    /// pose's other exact walk-back root and retail's RAM pose, for a magic
+    /// band capture whose oldest re-armed pass has two
+    /// (`legaia_engine_capture::camera_align::pick_displayed_roots` picks
+    /// between [`Self::battle_cam_align`]'s live pose and this one on the
+    /// replay's own passes). Set by the retail-compare image channel.
+    pub battle_cam_align_alt: Option<(
+        legaia_engine_camera::projection::BattleCamPose,
+        legaia_engine_camera::projection::BattleCamPose,
+    )>,
+    /// The replay's own battle framing poses, each a change from the one
+    /// before, newest last (at most four), for
+    /// [`Self::battle_cam_align_alt`]. Filled only while that is set.
+    pub cam_history: std::cell::RefCell<Vec<legaia_engine_camera::projection::BattleCamPose>>,
     /// `LEGAIA_BATTLE_CAM_ALIGN_DISPLAYED=<16 numbers>`: the displayed
     /// frame's live pose and the same endpoints, taken over
     /// [`Self::battle_cam_align`]'s live pose when the engine's glide heads
@@ -888,6 +915,11 @@ pub struct DebugSeeds {
 pub struct ExpansionLaunch {
     /// The pack: a directory or an `.lxpack` bundle.
     pub pack: std::path::PathBuf,
+    /// More packs played with it as one set (a repeated `--expansion`):
+    /// `legaia_expansion_format::stack::compose` orders them by `requires`
+    /// and merges them, refusing a set that cannot play together. Empty for
+    /// the one pack.
+    pub stack: Vec<std::path::PathBuf>,
     /// The map to boot into; `None` boots as without a pack (title screen,
     /// `--scene`) with the pack active.
     pub map: Option<String>,
@@ -905,10 +937,55 @@ impl ExpansionLaunch {
     /// A `pack` that is not a path names an installed pack by id, looked up
     /// an installed or bundled pack (`crate::launcher::resolve_pack`).
     pub fn load(&self) -> Result<legaia_expansion_format::ExpansionPack> {
+        let (files, label) = self.read_set()?;
+        legaia_expansion_format::ExpansionPack::from_files(&files)
+            .with_context(|| format!("--expansion {label}"))
+    }
+
+    /// The pack's file tree, or the set's merged tree when [`Self::stack`]
+    /// names more packs, with a label for errors. A set that cannot play
+    /// together is refused with every reason; its overrides are logged.
+    pub fn read_set(&self) -> Result<(legaia_expansion_format::PackFiles, String)> {
         let path = self.resolve_path()?;
-        legaia_expansion_format::read_files(&path)
-            .and_then(|files| legaia_expansion_format::ExpansionPack::from_files(&files))
-            .with_context(|| format!("--expansion {}", path.display()))
+        let base = legaia_expansion_format::read_files(&path)
+            .with_context(|| format!("--expansion {}", path.display()))?;
+        if self.stack.is_empty() {
+            return Ok((base, path.display().to_string()));
+        }
+        let dirs = crate::launcher::pack_dirs();
+        let mut trees = vec![base];
+        let mut labels = vec![path.display().to_string()];
+        for extra in &self.stack {
+            let p = crate::launcher::resolve_pack(extra, &dirs).with_context(|| {
+                format!(
+                    "--expansion {}: no such file or folder, and no installed or bundled pack has \
+                     that id",
+                    extra.display()
+                )
+            })?;
+            trees.push(
+                legaia_expansion_format::read_files(&p)
+                    .with_context(|| format!("--expansion {}", p.display()))?,
+            );
+            labels.push(p.display().to_string());
+        }
+        let label = labels.join(" + ");
+        match legaia_expansion_format::stack::compose(trees) {
+            Ok((files, report)) => {
+                log::info!(
+                    "expansion: pack set in load order: {}",
+                    report.order.join(", ")
+                );
+                for w in &report.warnings {
+                    log::warn!("expansion: {w}");
+                }
+                Ok((files, label))
+            }
+            Err(report) => anyhow::bail!(
+                "these packs cannot play together: {}",
+                report.errors.join("; ")
+            ),
+        }
     }
 
     /// The pack folder or `.lxpack` file `pack` names: a path, or the id of
@@ -934,9 +1011,7 @@ impl ExpansionLaunch {
     /// with an error is refused with its first lines, so the running pack
     /// stays (activation itself checks less).
     pub fn load_checked(&self) -> Result<legaia_expansion_format::ExpansionPack> {
-        let path = self.resolve_path()?;
-        let files = legaia_expansion_format::read_files(&path)
-            .with_context(|| format!("--expansion {}", path.display()))?;
+        let (files, label) = self.read_set()?;
         let issues = legaia_expansion_format::validate::validate_files(&files, None);
         let errors = legaia_expansion_format::share::error_lines(&issues);
         if !errors.is_empty() {
@@ -947,7 +1022,7 @@ impl ExpansionLaunch {
             anyhow::bail!("{}{more}", errors[0]);
         }
         legaia_expansion_format::ExpansionPack::from_files(&files)
-            .with_context(|| format!("--expansion {}", path.display()))
+            .with_context(|| format!("--expansion {label}"))
     }
 }
 
@@ -1053,15 +1128,19 @@ impl DebugSeeds {
 
     /// Attach the `--expansion` / `--map` / `--spawn` operands (clap makes
     /// `--map` need `--expansion`).
+    /// Several packs play as one set, the first named the base
+    /// ([`ExpansionLaunch::stack`]).
     pub fn with_expansion(
         mut self,
-        pack: Option<std::path::PathBuf>,
+        packs: Vec<std::path::PathBuf>,
         map: Option<String>,
         spawn: Option<String>,
     ) -> Result<Self> {
-        self.expansion = match (pack, map) {
+        let mut packs = packs.into_iter();
+        self.expansion = match (packs.next(), map) {
             (Some(pack), map) => Some(ExpansionLaunch {
                 pack,
+                stack: packs.collect(),
                 map,
                 spawn: spawn.unwrap_or_default(),
                 watch: false,
@@ -1314,6 +1393,16 @@ impl ScreenshotConfig {
             battle_cam_align: std::env::var("LEGAIA_BATTLE_CAM_ALIGN")
                 .ok()
                 .and_then(|v| legaia_engine_capture::camera_align::cam_align_from_env(&v)),
+            battle_cam_align_alt: std::env::var("LEGAIA_BATTLE_CAM_ALIGN_ALT")
+                .ok()
+                .and_then(|v| {
+                    let (a, r) = v.split_once(';')?;
+                    Some((
+                        legaia_engine_capture::camera_align::cam_pose_from_env(a)?,
+                        legaia_engine_capture::camera_align::cam_pose_from_env(r)?,
+                    ))
+                }),
+            cam_history: std::cell::RefCell::new(Vec::new()),
             cast_rand_seed: std::env::var("LEGAIA_CAST_RAND_SEED")
                 .ok()
                 .and_then(|v| legaia_engine_capture::cast_rand::cast_rand_seed_from_env(&v)),

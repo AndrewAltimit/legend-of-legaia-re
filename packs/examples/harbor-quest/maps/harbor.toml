@@ -1,0 +1,51 @@
+#:schema ../schema/map.schema.json
+# A 14 x 10 quay of Rim Elm turf, laid over town01's textures. The harbour
+# master stands mid-quay; the ambush zone and the boat are hooked from
+# events/harbor.event (`on zone`), so this file only places things.
+name = "Rim Elm Harbour"
+base = { scene = { kind = "scene", name = "town01" }, geometry = "none" }
+floor_heights = [0, 64]
+
+[tiles]
+origin = [16, 16]
+rows = [
+  "##############",
+  "#............#",
+  "#............#",
+  "#............#",
+  "#............#",
+  "..............",
+  "#............#",
+  "#............#",
+  "#............#",
+  "##############",
+]
+
+[tiles.legend]
+"." = { label = "quay", height = 0, ground = { kind = "texture", tpage = 12, clut = 32000, tile = 24 } }
+"#" = { label = "wall", walls = "all" }
+
+[[spawns]]
+id = "start"
+tile = [1, 5]
+facing = 2
+
+[[npcs]]
+id = "harbor_master"
+label = "Harbour master"
+model = { kind = "npc", scene = "town01", index = 10 }
+tile = [6, 3]
+facing = 0
+
+# In from Rim Elm behind the woodpile by the south gate, and back out the
+# west edge onto the same spot.
+[[entrances]]
+id = "from_rim_elm"
+scene = { kind = "scene", name = "town01" }
+rect = [17, 43, 18, 43]
+spawn = "start"
+
+[[exits]]
+id = "to_rim_elm"
+rect = [0, 5, 0, 5]
+to = { kind = "retail", scene = { kind = "scene", name = "town01" }, tile = [20, 44], facing = 4 }

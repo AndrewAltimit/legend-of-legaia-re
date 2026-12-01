@@ -371,14 +371,18 @@ pub fn apply_delilas_party_with(
         // the same XA20 channel the special-cue capture below excerpts,
         // so ordering the boost ahead of the capture makes the spliced
         // fanfare open audibly too (the pass-order law).
-        match crate::delilas_xa_voice::boost_cast_bed_intro(patcher) {
-            Ok(true) => report
-                .notes
-                .push("cast bed: Plasma Strike music advanced to open with the walk".into()),
-            Ok(false) => {}
-            Err(e) => report
-                .notes
-                .push(format!("cast bed: intro remaster skipped ({e:#})")),
+        // A disc-free run (the runtime party override, over a disc made of
+        // just PROT.DAT, SCUS and CDNAME) has no XA files: those passes skip.
+        if !options.skip_xa {
+            match crate::delilas_xa_voice::boost_cast_bed_intro(patcher) {
+                Ok(true) => report
+                    .notes
+                    .push("cast bed: Plasma Strike music advanced to open with the walk".into()),
+                Ok(false) => {}
+                Err(e) => report
+                    .notes
+                    .push(format!("cast bed: intro remaster skipped ({e:#})")),
+            }
         }
 
         // Sibling XA victory lines - captured off the still-retail
@@ -397,116 +401,122 @@ pub fn apply_delilas_party_with(
             }
         };
 
-        // The arts XA shout banks (XA2/XA4/XA6 - the character's VOICE
-        // on arts, item use and other callouts) have no sibling
-        // counterpart to splice (the Delilas only grunt), so hearing
-        // Vahn shout out of Gi's body is worse than silence: mute the
-        // swapped characters' banks. The cue still fires (routing
-        // untouched); the sectors decode to silence, and the spliced
-        // SPU grunts remain the audible voice.
-        // `original` arts-voice mode keeps the retail shouts: skip the
-        // mute entirely (the fill below leaves the banks untouched too).
-        if arts_voice != crate::delilas_voice_fx::ArtsVoiceMode::Original {
-            for (slot, file) in ["XA/XA2.XA", "XA/XA4.XA", "XA/XA6.XA"].iter().enumerate() {
-                let who = ["Vahn", "Noa", "Gala"][slot];
-                let n = patcher
-                    .silence_xa_file(file)
-                    .with_context(|| format!("mute {who} XA shout bank"))?;
-                report
-                    .notes
-                    .push(format!("{who}: XA shout bank muted ({n} sectors)"));
+        if !options.skip_xa {
+            // The arts XA shout banks (XA2/XA4/XA6 - the character's VOICE
+            // on arts, item use and other callouts) have no sibling
+            // counterpart to splice (the Delilas only grunt), so hearing
+            // Vahn shout out of Gi's body is worse than silence: mute the
+            // swapped characters' banks. The cue still fires (routing
+            // untouched); the sectors decode to silence, and the spliced
+            // SPU grunts remain the audible voice.
+            // `original` arts-voice mode keeps the retail shouts: skip the
+            // mute entirely (the fill below leaves the banks untouched too).
+            if arts_voice != crate::delilas_voice_fx::ArtsVoiceMode::Original {
+                for (slot, file) in ["XA/XA2.XA", "XA/XA4.XA", "XA/XA6.XA"].iter().enumerate() {
+                    let who = ["Vahn", "Noa", "Gala"][slot];
+                    let n = patcher
+                        .silence_xa_file(file)
+                        .with_context(|| format!("mute {who} XA shout bank"))?;
+                    report
+                        .notes
+                        .push(format!("{who}: XA shout bank muted ({n} sectors)"));
+                }
             }
-        }
 
-        // The SECOND voice cue: `XA30.XA` carries the party's normal-move
-        // grunt, one channel per character (Vahn 0, Noa 4, Gala 6 - see
-        // docs/subsystems/battle-action.md "Battle voice cues"). The
-        // battle-action input handler fires it on every ordinary swing -
-        // and a tactical art IS a chain of swings, so with only XA2/4/6
-        // muted the loudest Vahn line in an art still played. Mute the
-        // three hero channels; every other channel in the bank survives.
-        let n = patcher
-            .silence_xa_channels("XA/XA30.XA", &[0, 4, 6])
-            .context("mute party XA30 grunt channels")?;
-        report.notes.push(format!(
-            "party: XA30 grunt channels 0/4/6 muted ({n} sectors)"
-        ));
-
-        // The victory barks: the battle-event bark jukebox (the sound
-        // command byte `gp+0x9F4` dispatch in `FUN_8004E568`) resolves
-        // its char-keyed victory ids into `XA21.XA` - Vahn picks
-        // randomly between ids 0x1A2/0x1A3 (channels 2/3), with 0x1A4 /
-        // 0x1A6 / 0x1A7 (channels 4/6/7) as the sibling arms. The whole
-        // file is short bark reels (7-22 s per channel); it mutes whole.
-        // (`XA12.XA` is NOT touched: its only captured battle fire went
-        // through the NON-voice jingle path - id 0x0B, whole-channel dur
-        // - i.e. results music, not a hero line.)
-        let n = patcher
-            .silence_xa_file("XA/XA21.XA")
-            .context("mute battle bark bank XA21")?;
-        report
-            .notes
-            .push(format!("party: XA21 victory-bark bank muted ({n} sectors)"));
-
-        // The jukebox's two outlying arms point INTO the music files:
-        // id 0x19F = XA20 channel 7, id 0x1AF = XA22 channel 7 - the
-        // close-call ("barely won") victory barks. Both channels are
-        // short bark reels (12-17 s) interleaved beside 27-274 s music
-        // channels; only channel 7 mutes, the music is untouched.
-        for file in ["XA/XA20.XA", "XA/XA22.XA"] {
+            // The SECOND voice cue: `XA30.XA` carries the party's normal-move
+            // grunt, one channel per character (Vahn 0, Noa 4, Gala 6 - see
+            // docs/subsystems/battle-action.md "Battle voice cues"). The
+            // battle-action input handler fires it on every ordinary swing -
+            // and a tactical art IS a chain of swings, so with only XA2/4/6
+            // muted the loudest Vahn line in an art still played. Mute the
+            // three hero channels; every other channel in the bank survives.
             let n = patcher
-                .silence_xa_channels(file, &[7])
-                .with_context(|| format!("mute {file} bark channel 7"))?;
+                .silence_xa_channels("XA/XA30.XA", &[0, 4, 6])
+                .context("mute party XA30 grunt channels")?;
+            report.notes.push(format!(
+                "party: XA30 grunt channels 0/4/6 muted ({n} sectors)"
+            ));
+
+            // The victory barks: the battle-event bark jukebox (the sound
+            // command byte `gp+0x9F4` dispatch in `FUN_8004E568`) resolves
+            // its char-keyed victory ids into `XA21.XA` - Vahn picks
+            // randomly between ids 0x1A2/0x1A3 (channels 2/3), with 0x1A4 /
+            // 0x1A6 / 0x1A7 (channels 4/6/7) as the sibling arms. The whole
+            // file is short bark reels (7-22 s per channel); it mutes whole.
+            // (`XA12.XA` is NOT touched: its only captured battle fire went
+            // through the NON-voice jingle path - id 0x0B, whole-channel dur
+            // - i.e. results music, not a hero line.)
+            let n = patcher
+                .silence_xa_file("XA/XA21.XA")
+                .context("mute battle bark bank XA21")?;
             report
                 .notes
-                .push(format!("party: {file} bark channel 7 muted ({n} sectors)"));
-        }
+                .push(format!("party: XA21 victory-bark bank muted ({n} sectors)"));
 
-        // The FOURTH voice tier: the staged-event id space (id >= 0x100
-        // through `FUN_8004FCC8`; the anim materialiser `FUN_8004AD80`
-        // picks the id from an inline char-keyed table - Vahn 0x101,
-        // Noa 0x111, Gala 0x121). Two 8-channel banks per hero:
-        // Vahn = XA1 + XA27, Noa = XA3 + XA28, Gala = XA5 + XA29.
-        //
-        // These are NOT bare voice lines: XA1/3/5 are the Hyper / Super
-        // / Miracle **fanfare** banks and XA27/28/29 the Seru-magic
-        // fanfare streams - stereo cue beds carrying the hero's voice
-        // over a jingle. They follow `arts_voice` for the same reason
-        // the shout banks do, and `Original` leaves them alone entirely:
-        // a Hyper Art fires no shout from the XA2/4/6 pool, so muting
-        // its fanfare is the whole difference between a cue and silence.
-        if arts_voice != crate::delilas_voice_fx::ArtsVoiceMode::Original {
-            for (who, file) in [
-                ("Vahn", "XA/XA1.XA"),
-                ("Vahn", "XA/XA27.XA"),
-                ("Noa", "XA/XA3.XA"),
-                ("Noa", "XA/XA28.XA"),
-                ("Gala", "XA/XA5.XA"),
-                ("Gala", "XA/XA29.XA"),
-            ] {
+            // The jukebox's two outlying arms point INTO the music files:
+            // id 0x19F = XA20 channel 7, id 0x1AF = XA22 channel 7 - the
+            // close-call ("barely won") victory barks. Both channels are
+            // short bark reels (12-17 s) interleaved beside 27-274 s music
+            // channels; only channel 7 mutes, the music is untouched.
+            for file in ["XA/XA20.XA", "XA/XA22.XA"] {
                 let n = patcher
-                    .silence_xa_file(file)
-                    .with_context(|| format!("mute {who} staged-event bank {file}"))?;
+                    .silence_xa_channels(file, &[7])
+                    .with_context(|| format!("mute {file} bark channel 7"))?;
                 report
                     .notes
-                    .push(format!("{who}: {file} fanfare bank muted ({n} sectors)"));
+                    .push(format!("party: {file} bark channel 7 muted ({n} sectors)"));
             }
-        }
 
-        // Then give the silenced slots the siblings' REAL voices: their
-        // monster.snd grunts, XA-encoded over the muted channels. Must
-        // run after EVERY mute above (a later whole-file mute would
-        // erase the fill) and before the duel-bank splice below (which
-        // replaces the sibling banks' samples with the heroes').
-        let notes = crate::delilas_xa_voice::fill_hero_xa_voices(
-            patcher,
-            mapping,
-            &victory_lines,
-            arts_voice,
-            &hero_shouts,
-        )
-        .context("fill hero XA voice slots with sibling grunts")?;
-        report.notes.extend(notes);
+            // The FOURTH voice tier: the staged-event id space (id >= 0x100
+            // through `FUN_8004FCC8`; the anim materialiser `FUN_8004AD80`
+            // picks the id from an inline char-keyed table - Vahn 0x101,
+            // Noa 0x111, Gala 0x121). Two 8-channel banks per hero:
+            // Vahn = XA1 + XA27, Noa = XA3 + XA28, Gala = XA5 + XA29.
+            //
+            // These are NOT bare voice lines: XA1/3/5 are the Hyper / Super
+            // / Miracle **fanfare** banks and XA27/28/29 the Seru-magic
+            // fanfare streams - stereo cue beds carrying the hero's voice
+            // over a jingle. They follow `arts_voice` for the same reason
+            // the shout banks do, and `Original` leaves them alone entirely:
+            // a Hyper Art fires no shout from the XA2/4/6 pool, so muting
+            // its fanfare is the whole difference between a cue and silence.
+            if arts_voice != crate::delilas_voice_fx::ArtsVoiceMode::Original {
+                for (who, file) in [
+                    ("Vahn", "XA/XA1.XA"),
+                    ("Vahn", "XA/XA27.XA"),
+                    ("Noa", "XA/XA3.XA"),
+                    ("Noa", "XA/XA28.XA"),
+                    ("Gala", "XA/XA5.XA"),
+                    ("Gala", "XA/XA29.XA"),
+                ] {
+                    let n = patcher
+                        .silence_xa_file(file)
+                        .with_context(|| format!("mute {who} staged-event bank {file}"))?;
+                    report
+                        .notes
+                        .push(format!("{who}: {file} fanfare bank muted ({n} sectors)"));
+                }
+            }
+
+            // Then give the silenced slots the siblings' REAL voices: their
+            // monster.snd grunts, XA-encoded over the muted channels. Must
+            // run after EVERY mute above (a later whole-file mute would
+            // erase the fill) and before the duel-bank splice below (which
+            // replaces the sibling banks' samples with the heroes').
+            let notes = crate::delilas_xa_voice::fill_hero_xa_voices(
+                patcher,
+                mapping,
+                &victory_lines,
+                arts_voice,
+                &hero_shouts,
+            )
+            .context("fill hero XA voice slots with sibling grunts")?;
+            report.notes.extend(notes);
+        } else {
+            report
+                .notes
+                .push("voices: XA banks left as on the disc (no XA in this run)".into());
+        }
 
         // The FIFTH voice tier, and the one every XA sweep is blind to:
         // the ordinary victory pose's voice is an SPU sample streamed

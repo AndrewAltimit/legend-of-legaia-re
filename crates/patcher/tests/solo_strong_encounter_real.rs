@@ -14,7 +14,7 @@
 //!
 //! Skips + passes without `LEGAIA_DISC_BIN`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use legaia_disc_patch::disc::DiscPatcher;
 use legaia_patcher::apply::{self, EncounterScope, SoloStrongConfig};
@@ -28,61 +28,89 @@ fn load_disc() -> Option<Vec<u8>> {
     p.is_file().then(|| std::fs::read(&p).ok()).flatten()
 }
 
-/// The native combat-power baseline of every locatable scene, keyed by PROT entry
-/// index - read from the *original* disc, exactly as the apply path does.
-fn native_baselines(patcher: &DiscPatcher, table: &MonsterPowerTable) -> HashMap<usize, u32> {
+/// Every MAN carrier of one PROT entry: the bundle MAN and each streaming-chunk
+/// MAN. The v12-family dungeons (Mt. Rikuroa among them) carry only the latter,
+/// so a bundle-only walk would hold the option to a subset of the scenes.
+fn carriers(patcher: &DiscPatcher, idx: usize) -> Vec<SceneEncounters> {
+    let Ok(entry) = patcher.read_entry(idx) else {
+        return Vec::new();
+    };
+    let mut out: Vec<SceneEncounters> = SceneEncounters::locate(&entry, idx).into_iter().collect();
+    out.extend(SceneEncounters::locate_streaming_mans(&entry, idx));
+    out
+}
+
+/// The native combat-power baseline of every MAN carrier, keyed by `(PROT entry
+/// index, MAN offset)` - read from the *original* disc, exactly as the apply
+/// path does.
+fn native_baselines(
+    patcher: &DiscPatcher,
+    table: &MonsterPowerTable,
+) -> HashMap<(usize, usize), u32> {
     let mut out = HashMap::new();
     for idx in 0..patcher.entry_count() {
-        if let Some(scene) = patcher
-            .read_entry(idx)
-            .ok()
-            .and_then(|e| SceneEncounters::locate(&e, idx))
-            && let Some(b) = scene.baseline_power(table)
-        {
-            out.insert(idx, b);
+        for scene in carriers(patcher, idx) {
+            if let Some(b) = scene.baseline_power(table) {
+                out.insert((idx, scene.man_offset), b);
+            }
         }
     }
     out
 }
 
-/// Count the random formations (across all scenes) that are a *pack* (>= 2
+/// Count the random formations (across all carriers) that are a *pack* (>= 2
 /// monsters) and hold at least one monster whose combat power clears
-/// `threshold_pct`% of that scene's native baseline - the "strong pack" the
+/// `threshold_pct`% of that carrier's native baseline - the "strong pack" the
 /// option targets. `skip` are PROT entries to ignore (re-pack failures).
-fn strong_pack_count(
+/// Returns the total and the set of PROT entries holding one.
+fn strong_packs(
     patcher: &DiscPatcher,
     table: &MonsterPowerTable,
-    baselines: &HashMap<usize, u32>,
+    baselines: &HashMap<(usize, usize), u32>,
     threshold_pct: u16,
     skip: &[usize],
-) -> usize {
+) -> (usize, BTreeSet<usize>) {
     let mut n = 0;
-    for (&idx, &baseline) in baselines {
+    let mut entries = BTreeSet::new();
+    let idxs: BTreeSet<usize> = baselines.keys().map(|&(i, _)| i).collect();
+    for idx in idxs {
         if skip.contains(&idx) {
             continue;
         }
-        let Some(scene) = patcher
-            .read_entry(idx)
-            .ok()
-            .and_then(|e| SceneEncounters::locate(&e, idx))
-        else {
-            continue;
-        };
-        let threshold = (baseline as u64 * threshold_pct as u64) / 100;
-        for i in 0..scene.formation_count() {
-            if !scene.is_random_formation(i) {
+        for scene in carriers(patcher, idx) {
+            let Some(&baseline) = baselines.get(&(idx, scene.man_offset)) else {
                 continue;
-            }
-            let ids = scene.formation_ids(i);
-            if ids.len() < 2 {
-                continue;
-            }
-            if ids.iter().any(|&id| table.power_of(id) as u64 >= threshold) {
-                n += 1;
+            };
+            let threshold = (baseline as u64 * threshold_pct as u64) / 100;
+            for i in 0..scene.formation_count() {
+                if !scene.is_random_formation(i) {
+                    continue;
+                }
+                let ids = scene.formation_ids(i);
+                if ids.len() < 2 {
+                    continue;
+                }
+                if ids.iter().any(|&id| table.power_of(id) as u64 >= threshold) {
+                    n += 1;
+                    entries.insert(idx);
+                }
             }
         }
     }
-    n
+    (n, entries)
+}
+
+/// PROT entries whose only encounter carrier is a streaming-chunk MAN (no
+/// bundle MAN) - the scenes a bundle-only solo pass never reached.
+fn streaming_only_entries(patcher: &DiscPatcher) -> BTreeSet<usize> {
+    (0..patcher.entry_count())
+        .filter(|&idx| {
+            patcher.read_entry(idx).ok().is_some_and(|e| {
+                SceneEncounters::locate(&e, idx).is_none()
+                    && !SceneEncounters::locate_streaming_mans(&e, idx).is_empty()
+            })
+        })
+        .collect()
 }
 
 #[test]
@@ -115,10 +143,20 @@ fn solo_strong_collapses_strong_packs_on_disc() {
         None,
     )
     .expect("randomize (solo off)");
-    let strong_off = strong_pack_count(&off, &table, &baselines, pct, &rep_off.skipped);
+    let (strong_off, strong_off_entries) =
+        strong_packs(&off, &table, &baselines, pct, &rep_off.skipped);
     assert!(
         strong_off > 0,
         "World-scope random should produce at least one strong pack (else the test is vacuous)"
+    );
+    // Non-vacuous for the streaming carriers too: the bundle-only pass left
+    // these dungeons' strong packs standing.
+    let streaming_only = streaming_only_entries(&base);
+    assert!(
+        strong_off_entries
+            .iter()
+            .any(|i| streaming_only.contains(i)),
+        "expected a strong pack in a streaming-only dungeon with the option off"
     );
     assert_eq!(rep_off.solo_collapsed, 0, "solo off must not collapse");
 
@@ -137,7 +175,7 @@ fn solo_strong_collapses_strong_packs_on_disc() {
         rep_on.solo_collapsed > 0,
         "solo on should collapse at least one strong pack"
     );
-    let strong_on = strong_pack_count(&on, &table, &baselines, pct, &rep_on.skipped);
+    let (strong_on, _) = strong_packs(&on, &table, &baselines, pct, &rep_on.skipped);
     assert_eq!(
         strong_on, 0,
         "no multi-monster random formation may keep a monster >= {pct}% of its area's average"
@@ -155,8 +193,9 @@ fn solo_strong_collapses_strong_packs_on_disc() {
     }
     payload.truncate(psize);
     let archive = legaia_prot::archive::Archive::from_bytes(payload).unwrap();
-    let changed_idx = *baselines
+    let changed_idx = baselines
         .keys()
+        .map(|&(i, _)| i)
         .find(|i| !rep_on.skipped.contains(i))
         .unwrap();
     let disc_sector = prot_lba as u64 + archive.entries[changed_idx].start_lba as u64;

@@ -30,6 +30,7 @@ pub const XP_CAP: u32 = 9_999_999;
 
 /// The `progression.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ProgressionSection {
     /// Multiplier on every battle's summed EXP; `1.0` when left out.
@@ -51,6 +52,7 @@ pub struct ProgressionSection {
 
 /// The cumulative XP a character needs for each level.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum XpCurve {
     /// Retail's curve.
@@ -69,6 +71,7 @@ pub enum XpCurve {
 
 /// One band of [`XpCurve::Banded`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct XpBand {
     /// The first level whose step this band scales (`2..=99`).
@@ -78,6 +81,7 @@ pub struct XpBand {
 
 /// Which battles [`EnemyScaling`] applies to.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ScalingScope {
     /// The pack's own formations only.
@@ -91,6 +95,7 @@ pub enum ScalingScope {
 /// strongest present member adds `per_level` to a stat multiplier that tops
 /// out at `max_mul`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct EnemyScaling {
     #[serde(default = "default_from_level")]
@@ -115,6 +120,7 @@ fn default_max_mul() -> f64 {
 
 /// Items granted when a character first reaches `level`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LevelReward {
     pub level: u8,

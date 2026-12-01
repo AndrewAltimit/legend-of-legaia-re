@@ -1,0 +1,8 @@
+# A quest that starts by itself: grow the siblings to level 10.
+[[quests]]
+id = "siblings_road"
+title = "The Siblings' Road"
+description = "Gi, Lu and Che have left the ravine. Grow strong on the road."
+auto_start = true
+objectives = [{ kind = "reach_level", level = 10, text = "Reach level 10" }]
+rewards = { gold = 500 }

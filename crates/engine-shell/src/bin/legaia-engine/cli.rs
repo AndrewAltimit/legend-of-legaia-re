@@ -1395,9 +1395,13 @@ pub(crate) enum Cmd {
         /// runs: New Game, Continue and `--resume-save`
         /// all play with it (a save made on a pack map returns there). With
         /// `--map`, boot straight into one of its maps in place of the
-        /// `--scene` entry.
+        /// `--scene` entry. Repeat it to play several packs at once: they
+        /// load in `requires` order, ties in the order given, and a set
+        /// whose packs define the same thing (without one requiring the
+        /// other) is refused with each clash named
+        /// (`legaia_expansion_format::stack`).
         #[arg(long, value_name = "PATH|ID")]
-        expansion: Option<PathBuf>,
+        expansion: Vec<PathBuf>,
         /// Watch the `--expansion` pack (its folder, or the `.lxpack` file)
         /// and reload it in place whenever a file in it changes, the player
         /// kept where they stand on the map - edit the TOML in an editor and
@@ -1543,7 +1547,7 @@ pub(crate) enum Cmd {
         /// Start in PSX-faithful rasterisation: the whole frame drawn at the
         /// display's own 320x240 and magnified nearest-neighbour, with the
         /// vertex snap, the GPU's fill rule and 15-bit ordered dithering (the
-        /// play page's "PSX rasterisation" box; the `LEGAIA_PSX_RENDER=1`
+        /// play page's "PlayStation pixel look" box; the `LEGAIA_PSX_RENDER=1`
         /// environment switch does the same). Off by default - clean modern
         /// output at the window's resolution.
         #[arg(long, default_value_t = false)]
@@ -1583,6 +1587,21 @@ pub(crate) enum Cmd {
         /// Pillarbox cutscenes row; off by default).
         #[arg(long, default_value_t = false)]
         pillarbox_cutscenes: bool,
+        /// Where the HUD, dialogue boxes and menus sit in a widened view, for
+        /// this session: `original` (retail's layout in the centred 4:3
+        /// column), `wide` (anchored to the view's edges) or `wide-large`
+        /// (anchored and a quarter larger, the default). On a 4:3 view every
+        /// preset is the original. The launcher's UI layout row stores it.
+        /// A scripted run (`--screenshot`) draws `original` unless this is
+        /// given.
+        #[arg(long, value_name = "PRESET", value_parser = parse_ui_layout)]
+        ui_layout: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
+        /// A layout file (`ui_layout.toml`) whose rules replace the Wide and
+        /// Wide Large presets' for this session, group by group
+        /// (`legaia_engine_ui::ui_layout::LayoutFile`); an active expansion
+        /// pack's `assets/ui_layout.toml` is laid over it.
+        #[arg(long, value_name = "FILE")]
+        ui_layout_file: Option<PathBuf>,
         /// Run retail-faithful: every enhancement off (enhanced lighting and
         /// its shadows, bloom, ambient occlusion, the volumetric fog, the
         /// occlusion fade, the entry pulse), every gameplay tweak and fix held
@@ -2023,11 +2042,12 @@ mod locomotion_flag_tests {
                 ..
             } => assert_eq!(
                 (expansion, map.as_deref(), spawn.as_deref()),
-                (Some("packs/sample".into()), Some("m"), Some("s"))
+                (vec!["packs/sample".into()], Some("m"), Some("s"))
             ),
             other => panic!("parsed {other:?}"),
         }
         assert!(parse(&["--expansion", "packs/sample"]).is_ok());
+        assert!(parse(&["--expansion", "a", "--expansion", "b", "--map", "m"]).is_ok());
         assert!(parse(&["--expansion", "packs/sample", "--expansion-watch"]).is_ok());
         assert!(parse(&["--expansion-watch"]).is_err());
         assert!(parse(&["--map", "m"]).is_err());
@@ -2137,6 +2157,11 @@ mod launch_switch_table_tests {
 fn parse_view_aspect(s: &str) -> Result<legaia_engine_camera::widescreen::ViewAspect, String> {
     legaia_engine_camera::widescreen::ViewAspect::from_label(s)
         .ok_or_else(|| format!("`{s}`: expected 4:3, 16:9, 16:10, 21:9 or window"))
+}
+
+fn parse_ui_layout(s: &str) -> Result<legaia_engine_camera::widescreen::UiLayoutPreset, String> {
+    legaia_engine_camera::widescreen::UiLayoutPreset::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected original, wide or wide-large"))
 }
 
 fn parse_render_scale(s: &str) -> Result<legaia_engine_camera::widescreen::RenderScale, String> {

@@ -40,6 +40,7 @@ pub const BEAM_MAX_MOTES: u16 = 64;
 
 /// Which end of the shaft the light comes from.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum BeamProfile {
     /// Light from above: it fades in below the top, holds, and softens a
@@ -52,6 +53,7 @@ pub enum BeamProfile {
 
 /// One placed light beam.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct BeamDef {
     /// Optional name, for messages.

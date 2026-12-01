@@ -73,7 +73,7 @@ frames = 300</code></pre>
 
 <section class="doc-section" id="steps" data-doc="steps">
   <h2>Steps</h2>
-  <p>Each step is a table whose <code>do</code> key names it. Frames are display frames, 60 a second.</p>
+  <p>Each step is a table whose <code>do</code> key names it; the <a href="../guides/modding-sdk.html">modding SDK</a>'s event scripts write the same steps one per line. Frames are display frames, 60 a second.</p>
   <p>A step that can take time (<code>move</code>, <code>camera</code>, <code>camera_reset</code>, <code>fade</code>) takes <code>wait = false</code> to start and let the next step run at once; <code>wait</code> defaults to <code>true</code>.</p>
   <table>
     <thead><tr><th><code>do</code></th><th>Fields</th><th>What it does</th></tr></thead>
@@ -100,7 +100,8 @@ frames = 300</code></pre>
       <tr><td><code>start_track</code> / <code>join</code></td><td><code>track</code></td><td>Starts a named track; waits for one to finish.</td></tr>
       <tr><td><code>lock</code> / <code>unlock</code></td><td></td><td>Holds or frees the player midway.</td></tr>
       <tr><td><code>battle</code> / <code>boss</code></td><td><code>formation</code> / <code>boss</code></td><td>Ends the cutscene on a <code>battle.toml</code> fight.</td></tr>
-      <tr><td><code>give_item</code> / <code>take_item</code></td><td><code>item</code>, <code>count</code></td><td>A retail item; <code>count</code> defaults to <code>1</code>.</td></tr>
+      <tr><td><code>warp</code></td><td><code>to</code>, <code>then</code></td><td>Ends the cutscene and leaves the way a map exit does: <code>{ kind = "map", map, spawn }</code> or <code>{ kind = "retail", scene, tile, facing }</code>; <code>then</code> plays a cutscene once the player has arrived.</td></tr>
+      <tr><td><code>give_item</code> / <code>take_item</code></td><td><code>item</code>, <code>count</code></td><td>A retail id or a pack item key; <code>count</code> defaults to <code>1</code>.</td></tr>
       <tr><td><code>gold</code></td><td><code>amount</code></td><td>Gives (or takes) gold.</td></tr>
       <tr><td><code>give_card</code></td><td><code>card</code></td><td>A <code>cards.toml</code> card.</td></tr>
       <tr><td><code>start_quest</code></td><td><code>quest</code></td><td>Starts a quest (its start line and fight follow as usual).</td></tr>
@@ -210,14 +211,15 @@ frames = 300</code></pre>
       <tr><td>A line, formation, boss, quest or card that does not exist</td><td>error</td></tr>
       <tr><td><code>on_choice</code> on a line with no menu, or more labels than options</td><td>error</td></tr>
       <tr><td>A jump to a label the track does not define, or a label defined twice</td><td>error</td></tr>
-      <tr><td>A step no flow reaches (past a <code>goto</code>, <code>end</code> or fight with no label)</td><td>error</td></tr>
+      <tr><td>A step no flow reaches (past a <code>goto</code>, <code>end</code>, <code>warp</code> or fight with no label)</td><td>error</td></tr>
       <tr><td>A loop that never waits a frame</td><td>error</td></tr>
       <tr><td><code>start_track</code> / <code>join</code> of a track that does not exist</td><td>error</td></tr>
       <tr><td>A <code>face</code> with both or neither of <code>facing</code> / <code>toward</code>; a facing past <code>7</code></td><td>error</td></tr>
       <tr><td>A zoom outside <code>0.25..=4</code>, a pitch outside <code>-60..=60</code>, more than ten minutes in one step, a shake over 64</td><td>error</td></tr>
       <tr><td>A track no <code>start_track</code> starts</td><td>warning</td></tr>
       <tr><td>A hook naming a cutscene that does not exist, or an arrival cutscene bound to another map</td><td>error</td></tr>
-      <tr><td>A boss <code>intro</code> or <code>outro</code> that starts a fight of its own</td><td>error</td></tr>
+      <tr><td>A boss <code>intro</code> or <code>outro</code> that starts a fight or a warp of its own</td><td>error</td></tr>
+      <tr><td>A <code>warp</code> to a map or spawn the pack lacks, or to a retail target an exit could not take; a <code>then</code> that does not exist or plays on another map</td><td>error</td></tr>
       <tr><td>A <code>banner</code> line past 40 characters</td><td>warning</td></tr>
     </tbody>
   </table>
@@ -230,7 +232,7 @@ frames = 300</code></pre>
   <ul class="bullets">
     <li>The field draws the party leader only, so the other party members cannot be moved.</li>
     <li>The path round a wall is the collision grid's: a prop with no wall bits under it (a pack prop the map gives no wall) is walked through.</li>
-    <li>A cutscene plays on one scene: a scene change ends it, so there is no step that changes map midway.</li>
+    <li>A cutscene plays on one scene: a scene change ends it, so a <code>warp</code> is always its last step; its <code>then</code> (or the next map's arrival cutscenes) carries the scene on.</li>
     <li><code>clip</code> on the player names a clip base of the party bank (idle, walk, run, ...), not a free animation.</li>
   </ul>
   <div class="see-also"><span class="see-also-label">See also</span> <a href="expansion-pack.html">Pack format</a> &middot; <a href="expansion-pack-quests.html">Quests and dialogue</a> &middot; <a href="expansion-pack-battle.html">Battles</a> &middot; <a href="expansion-pack-audio.html">Audio</a> &middot; <a href="expansion-pack-maps.html">Maps</a> &middot; <a href="../subsystems/cutscene.html">Retail cutscenes</a> &middot; <a href="../guides/expansion-packs.html">Expansion packs hub</a></div>

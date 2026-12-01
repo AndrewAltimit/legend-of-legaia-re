@@ -117,6 +117,15 @@ pub struct PageToggles {
     /// geometry keeps the stage column inside it and stretches full-width
     /// washes (`screen_prim::build_geometry_widened`). `1.0` at 4:3.
     pub view_widen: f32,
+    /// A session-only UI layout preset over the persisted one: the page's
+    /// `?ui-layout=` URL override, and *Original* for an automated browser
+    /// that names none (the window's scripted-run rule), so a host-pair or
+    /// screenshot run compares the original layout unless it asks.
+    pub ui_layout_override: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
+    /// *Pillarbox cutscenes* held this frame's shot at 4:3, as the page's
+    /// last `play_cutscene_pillarboxed` answered: the UI layout's frame is
+    /// the 4:3 column while it holds.
+    pub pillarbox_held: bool,
 }
 
 impl Default for PageToggles {
@@ -136,6 +145,8 @@ impl Default for PageToggles {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),
             pacing: legaia_engine_session::session_switches::Pacing::default(),
             view_widen: 1.0,
+            ui_layout_override: None,
+            pillarbox_held: false,
         }
     }
 }
@@ -613,6 +624,23 @@ impl LegaiaRuntime {
     /// Whether [`Self::set_reduce_flashing`] is on.
     pub fn reduce_flashing(&self) -> bool {
         self.options_state.reduce_flashing
+    }
+
+    /// The master volume, `0..=100` percent (`OptionsState::master_volume`,
+    /// default 25), the desktop's Master volume row on the same scale and in
+    /// the same options store: the finished mix, voices and movies included,
+    /// sounds at `pct / 100`. Clamped, then persisted and applied.
+    pub fn set_master_volume(&mut self, pct: u8) {
+        let pct = pct.min(legaia_engine_menus::options::MASTER_VOLUME_MAX);
+        if self.options_state.master_volume != pct {
+            self.options_state.master_volume = pct;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// The master volume [`Self::set_master_volume`] sets.
+    pub fn master_volume(&self) -> u8 {
+        self.options_state.master_volume
     }
 
     /// The music bus level, `0..=10` (`OptionsState::bgm_volume`, 8 = the

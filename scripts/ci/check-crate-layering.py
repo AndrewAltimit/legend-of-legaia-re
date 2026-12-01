@@ -34,6 +34,7 @@ ENGINE_LAYER_EXTRA = {
     "retail-exec",
     "asset-viewer",
     "explorer",
+    "mod-sdk",
     "web-expansion",
     "web-minigames",
     "web-play",

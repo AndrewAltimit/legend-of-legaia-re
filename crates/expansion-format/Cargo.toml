@@ -18,3 +18,9 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["display"] }
+schemars = { workspace = true, optional = true }
+
+[features]
+# `schemars::JsonSchema` on every source type, for the mod SDK's `schema`
+# command. Off by default: the engine and the wasm bundle never need it.
+schema = ["dep:schemars"]

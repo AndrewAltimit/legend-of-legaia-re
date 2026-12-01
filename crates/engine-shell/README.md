@@ -78,7 +78,7 @@ authoritative list; the broad groups are:
 | Group | Subcommands | What they do |
 |---|---|---|
 | Scene inspection | `info`, `list-scenes`, `clut-trace`, `man-scripts`, `xa-cue`, `config dump-cutscene-map` | Headless reports on a scene's resolved asset chain / dropped CLUTs / MAN field-VM scripts / XA voice-cue slots, plus the CDNAME→`MV*` map as an editable TOML. |
-| Launch | *(no subcommand)* | The launcher screen: disc status and picker (native dialog, drag-and-drop, typed path), the enhancement options, the key table that rebinds keys, *Play* boots `play-window --boot-ui` in a child process. |
+| Launch | *(no subcommand)* | The launcher screen: disc status and picker (native dialog, drag-and-drop, typed path), mod installs (a dropped `.lxpack` copied into `packs/`, a dropped `.ppf` applied to a copy in `patched/`) and the Mods page (packs on in order, passed as repeated `--expansion`; patched copies with their removal), the enhancement options, the key table that rebinds keys, *Play* boots `play-window --boot-ui` in a child process. |
 | Launch | `launch --disc <bin>` | What the launcher's *Play* starts on that disc, with no screen; Legaia Explorer's *Play* runs it. |
 | Run | `play`, `play-window`, `play-str`, `record` | Boot a scene headless (`play`) or in a wgpu window (`play-window`); play an MDEC movie (`play-str`); capture pad input to a replay (`record`). |
 | Asset export | `export-glb` | Bake a scene (or `--all-scenes`) into textured world / NPC / animated-prop `.glb`s + a placement manifest for Unity/VRChat or Blender; `--items` exports every equipment item as animated item-alone / with-limb `.glb`s, `--party` the party's field forms as villager-shaped `.glb`s ([`docs/tooling/vrchat-world-export.md`](../../docs/tooling/vrchat-world-export.md)). |
@@ -146,8 +146,8 @@ ticking, so unmuting resumes mid-track in sync. The state persists in
 `legaia-options.toml` (the engine-only `muted` knob next to the retail
 options rows) and the HUD status line reflects it. The runtime toggles are
 function keys on purpose: a letter is a pad-bindable key name, so binding one
-to a toggle costs the player that pad button (`V` is Square in the default
-table, which is what an earlier mute binding took away).
+to a toggle costs the player that pad button (`V` is Square in the browser
+page's default table, which is what an earlier mute binding took away).
 
 `F11` or `Alt+Enter` toggles borderless fullscreen (`Enter` alone stays
 Start) and remembers it in `legaia-options.toml` beside the window size, a

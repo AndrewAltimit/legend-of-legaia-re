@@ -507,7 +507,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "page's PlayXa restated the native reader). Both stage each shout "
         "file through `xa_banks::install_shout_file`",
         "sites": {
-            "native": (NATIVE_XA_DISC, "read_arts_shout_bank"),
+            "native": (NATIVE_XA_DISC, "read_arts_shout_bank_with"),
             "web": ("crates/web-play/src/play_xa.rs", "play_xa_install"),
         },
         "mode": "symbols_all",
@@ -519,7 +519,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "width the retail read span divides by. Both stage each clip file "
         "through `xa_banks::install_clip_file`",
         "sites": {
-            "native": (NATIVE_XA_DISC, "read_battle_xa_clip_bank"),
+            "native": (NATIVE_XA_DISC, "read_battle_xa_clip_bank_with"),
             "web": ("crates/web-play/src/play_xa.rs", "play_xa_install"),
         },
         "mode": "symbols_all",

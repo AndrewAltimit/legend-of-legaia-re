@@ -579,6 +579,23 @@ engine verdict:
   and `P2[5]` re-seats it there with `A3 09 99 A8`, which does not turn it,
   so `kor5_p2_5_pre_raise` holds the walk's `0x400` where a resume of
   `P2[5]` kept the record's `0xC00` (`facing` `.947` to `1`).
+  A compass leg from a beat's seat lands on a literal as well: a beat that
+  seats a flat and walks it on with `B7` / `C1 <flat> b0 b1` (ops `0x37` /
+  `0x41`) moves it `rate * (b1 & 0x3F)` units (`0x80` / `0x40`) along the
+  axes compass index `b0 & 7` names, whatever the speed divisor
+  (`retail_compare::compass_leg_delta`). `koin3` `P2[5]` seats Noa (flat
+  `75`) with `CC 4B 51 30 66 ..` on `(6208, 13120)` and walks her one tile
+  west with `C1 4B 02 42`; the dance lesson runs over the suspended hall, so
+  `koin3_disco_king_points_box` holds her on `(6080, 13120)`, where a fresh
+  entry parks her off-map. Only a placement whose record head spawns it
+  parked takes a leg's landing: one the entry stands on the map walks there
+  on its own (`bylon` `P2[14]`, `geremi` `P2[1]`), and a seat would cut that
+  walk short. A heading that is the bearing a beat's face-at
+  leg (`CC <flat> 85|8E|8F lo hi <target>`) snaps onto between the two
+  standing actors is seated too (`retail_compare::face_at_heading`; the walk
+  kernel calls `FUN_80019B28` at `0x80037EB4`): the same beat turns the Disco
+  King toward Noa and her toward him, `0x12E` and `0x92E` (`npcs` `.917` to
+  `1`, `facing` `.938` to `1`, `image` `.696` to `.821`).
   A spawn under flags a probe has since lowered is the last of these. A
   capture made by loading a state inside a scene and clearing story flags
   there keeps every placement where its spawn section stood it under the
@@ -705,9 +722,20 @@ engine verdict:
     (`cycler_displayed_adds`): an add subtracted, a velocity or an absolute
     set restored from the program's previous op of the kind (a set only on a
     channel no velocity moves), each tick's integration undone with the
-    velocity in force on it.
+    velocity in force on it. Two extension ops are read too
+    (`cycler_displayed_adds_flagged`): `0x2F 0x1E`, which adds to one of the
+    program's own later operands, is undone on a copy of the program words, so
+    a set restores the operand its last run read; and `0x2F 0x13` / `0x14`,
+    the system-flag branches, are a no-op when the state's flag
+    (`0x80085758`, `FUN_8003CE64`) falls through.
+    `koin3`'s laser cell `(32, 507, 48, 1)` runs `2F 1E 1 0x60, 2B h 0 0,
+    09 1, 2B 0 0 -256, 09 1, 2F 13 0x4F3 -6`: the hue steps `0x60` a pass
+    and the cell goes black between. The RAM and the older buffer both hold
+    a black tick, while the frame on screen is lit at the hue one step below
+    the record's.
 
-  A cycler neither rule reads (an `0x2F` extension op, a counted loop) falls
+  A cycler neither rule reads (any other `0x2F` op, a branch its flag takes,
+  a counted loop) falls
   back on the nearest record left: the cells as the frame **after** the
   displayed one uploaded them (`retail_older_buffer_cell_rects`, in the
   `LEGAIA_SEAT_VRAM_RECTS` file, written after the engine's cycler output).
@@ -1116,6 +1144,13 @@ engine verdict:
   (`0x801C6004` / `0x801C6014`), taken back by the two-frame display lag,
   go to the child as `LEGAIA_SEAT_PAGE_MARK` (`retail_page_mark`) and are
   seated on the frame it captures (`World::seat_page_mark_frame`).
+
+  The hands' and pager triangles' bob is a timer of the same primitive
+  (`0x801C6010 + kind*4`, vsyncs since the call arrived where it stands).
+  A menu or battle state hands the child the four timers, taken back by the
+  display lag, as `LEGAIA_SEAT_CURSOR_TIMERS` (`retail_cursor_timers`), and
+  they are seated on the capture frame (`World::seat_pause_cursor_timers`):
+  the pause screens' hands and the battle item and magic windows' hand.
 
   The `cort_evolved_pre_battle` walls that still read differently are not
   a scroller's: they sample texture page `(512, 0)` through CLUT
@@ -1812,6 +1847,16 @@ drive as `ActionSteer::strike_aim`), so a strike the replay only ever aims at an
 member is scored at all: `battle_balden_verial_strike`'s replay aimed at Gala where
 retail's Verial walked to Noa, and `battle_ropeway_curry_devil_strike`'s at Noa
 for Vahn.
+
+A party attack has the twin miss. The replay plays the earlier members' swings of the
+capture's round again, and a harvest's raised pool kept retail's target standing
+where the replay's swings strike it down, so the acting seat's art lands on the next
+monster: `jou_gala_heavens_drop_strike_h6`'s Noa killed slot `3`, Gala's Heaven's Drop
+struck slot `5`, and its camera read `.850`. A run whose acting seat stands on another
+target than the capture's `+0x1DD` is kept only as a fallback, and the streams run
+again with the other members on Spirit (`RetailBattle::party_spare`, the drive's
+`spare`), the headless twin of the film's re-record. Both Heaven's Drop states then
+read `camera` `1.000`.
 
 A prompt capture's child runs past the seed's sample on purpose. The seed
 samples sixty ticks after the first prompt (`BATTLE_SETTLE_TICKS`), while
@@ -2563,6 +2608,16 @@ three Rogue strikes read `0.871` to `0.976` (Thunder), `0.918` to `0.981`
 (Flame) and `0.921` to `0.971` (Wind). A program the walk cannot follow (a
 loop, a variable-size op, a PC not past a wait) keeps the single-rate
 rewind.
+
+A part spinning on its wait keeps its current rates. The extension VM's
+spin-wait-until-flag idiom (`2F 13` / `2F 14` with a delta back onto the
+`WAIT_SET` before the PC) stands the part on that wait every pass, so its PC
+and its expired `+0x54` read the same however long it has spun, and the
+segment before the wait may have ended any number of passes ago. `rugi`
+`P2[72]`'s fly-in tube grows its radius `2` a vsync for `72` vsyncs, zeroes its
+rates and spins on `2F 13 0B FFFA`: rewound into the growth it drew at radius
+`128` where the RAM and retail's frame stand at `144`
+(`rugi_p2_72_flyin_crossing` `.871` to `.976`).
 
 ### A turning effect part's banks are a clock
 
@@ -5144,6 +5199,28 @@ increments after landing. The strike band read mixed (`battle_cave01_theeder_str
 up, `battle_noa_miracle_art_combo` and `battle_melee_hit_spark` down), so it
 stays out.
 
+**The oldest pass's two roots.** Undoing a re-armed pass undoes `inc = ceil(g /
+d)` with `step * inc` taken out of the gap, and the gap `w` the pass left admits
+every `inc` in `ceil(w / (d - step)) ..= floor((w + d - 1) / (d - step))`. On the
+oldest pass of a two-pass walk that range often holds two, each an exact
+predecessor, and nothing the state holds parts them: the older ordering table
+fits the pose one pass back, the tween table holds only the RAM's pass, and no
+floor packet of the displayed frame survives in either primitive pool.
+`battle_rugi_caruban_2_fire_breath_mid_cast`'s yaw admits `3562` (the walk's
+lower root) or `3565`, its pitch `22` or `19`. The image child replays the cast
+forward anyway, so it picks: the parent hands it the upper root and the RAM's
+pose (`LEGAIA_BATTLE_CAM_ALIGN_ALT`, `displayed_cam_live_alt`), and the child
+carries its own pose of two passes before the gate by the gap between the RAM's
+pose and its own at the gate, and takes for the pitch and the yaw the root that
+lands on, where the gate gap is within `8` units, the carried pose within `4` of
+a root and a unit nearer the upper (`pick_displayed_roots`). The eye and the
+focus keep the lower root: their roots part by a unit or two, and picked this
+way they read lower on two stills and higher on none. Both Caruban stills rise
+(`.940` to `.994`, `.951` to `.995`, the yaw `3565`); of the nineteen
+magic-band stills that carry a second root, no other moves.
+`battle_jou_orb_v3_grand_beam_mid_cast`'s replay carries its yaw to `68`
+against roots `47` / `44`, and keeps the lower.
+
 **Each pass on its own step.** The two passes the walk-back undoes need not
 share a step. The frame driver stores a duration of `0x2D0` hsyncs or more in
 the history as the `0x2BC` clamp but takes the step off the raw duration
@@ -6634,12 +6711,12 @@ What still parts the frames is not the fade. The engine's floor is black under
 a push retail's floor is still green under, so its cells are darker before the
 subtract: the strobe's phase.
 Retail's own two buffers - one game frame apart - agree on only `0.80` of
-the blocks: the floor's palette strobe and a spotlight beam (the CLUT-cell
-cycler parts on row `507`) that is on in the displayed frame and off in the
-drawn one. The cell values the seed installs are the RAM's, two game frames
-past the displayed frame's, and a strobe a move program re-keys every tick has
-no rewind. The engine frame agrees with the draw buffer on `0.84` and with the
-display on about `0.7`; the residual is that frame-to-frame strobe, a capture
+the blocks: the floor's palette strobe and the laser beams (the CLUT-cell
+cycler on `(32, 507)`) that are on in the displayed frame and off in the
+drawn one. The beams' cycler is walked back to the displayed frame
+([above](#the-seeding-model), `cycler_displayed_adds_flagged`). The floor's
+rows follow the leader, whose strobe the seed walks only as far as the RAM's
+pass allows, and what is left is that frame-to-frame strobe, a capture
 limit.
 
 The phase gate resumes record 6 and replays that staging, which puts the

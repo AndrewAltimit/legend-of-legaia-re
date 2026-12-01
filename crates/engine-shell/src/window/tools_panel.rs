@@ -53,6 +53,10 @@ pub(super) enum ToolRow {
     StoryFlag,
     /// Read and apply a GameShark code file (`--cheat-file`).
     GameShark,
+    /// The memory card in port 1: the window's own `memcard1.mcr`, or
+    /// another card file in its place; picked, then inserted. The page's
+    /// port-1 card swap.
+    MemoryCardOne,
     /// The memory card in port 2 (`--card`, or a card file dropped on the
     /// window); picked, then inserted.
     MemoryCard,
@@ -74,7 +78,7 @@ pub(super) enum ToolRow {
 }
 
 /// The rows: control, label, one line of help.
-pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 28] = [
+pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 29] = [
     (
         ToolRow::DevMenu,
         "Developer menu",
@@ -144,6 +148,11 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 28] = [
         ToolRow::GameShark,
         "GameShark file",
         "Cross: apply the --cheat-file codes, or legaia-codes.txt in the settings folder.",
+    ),
+    (
+        ToolRow::MemoryCardOne,
+        "Memory card 1",
+        "Left/Right pick, Cross insert: the window's own card, or another card file in its place.",
     ),
     (
         ToolRow::MemoryCard,
@@ -286,6 +295,8 @@ const CARD_PICKS_MAX: usize = 32;
 const CARD_LABEL_CHARS: usize = 24;
 /// What the memory-card row shows for an empty port.
 const NO_CARD: &str = "No card";
+/// The port-1 row's value for the window's own card.
+const OWN_CARD: &str = "Own card";
 
 /// The card files the memory-card row steps through: the mounted one, then
 /// the ones the launcher remembers, then every card file in `folders`, by
@@ -438,6 +449,12 @@ pub(super) struct ToolsPage {
     /// The memory-card row's pick: `0` is the empty port, `n` is
     /// `cards[n - 1]`.
     card: usize,
+    /// The port-1 row's pick: `0` is the window's own card, `n` is
+    /// `cards[n - 1]`.
+    card1: usize,
+    /// The window's own port-1 card file, noted on the first listing so it
+    /// is still known while another card stands in port 1.
+    own_card: Option<PathBuf>,
     /// The card files the memory-card row steps through, listed on the
     /// row's first press ([`card_picks`]); `None` until then.
     cards: Option<Vec<PathBuf>>,
@@ -547,6 +564,27 @@ impl PlayWindowApp {
                 ));
             }
             ToolRow::GameShark => return ToolValue::Press("Cross: apply"),
+            ToolRow::MemoryCardOne => {
+                // Before the first press the row names what port 1 holds.
+                let picked = match &page.cards {
+                    Some(cards) => page
+                        .card1
+                        .checked_sub(1)
+                        .and_then(|i| cards.get(i))
+                        .cloned(),
+                    None => self
+                        .port1_card
+                        .as_ref()
+                        .and_then(|c| c.path.clone())
+                        .filter(|p| {
+                            p.file_name() != Some(crate::launcher::PORT_ONE_CARD_FILE.as_ref())
+                        }),
+                };
+                return ToolValue::Pick(match picked {
+                    Some(path) => card_label(&path),
+                    None => OWN_CARD.to_string(),
+                });
+            }
             ToolRow::MemoryCard => {
                 // Before the first press the row names what port 2 holds.
                 let picked = match &page.cards {
@@ -585,11 +623,16 @@ impl PlayWindowApp {
     /// row does nothing.
     pub(super) fn tools_change(&mut self, dir: i8) {
         let (row, _, _) = TOOL_ROWS[self.tools_page.cursor];
-        if row == ToolRow::MemoryCard {
+        if matches!(row, ToolRow::MemoryCard | ToolRow::MemoryCardOne) {
             self.list_cards();
             let page = &mut self.tools_page;
             let n = page.cards.as_ref().map_or(0, Vec::len) as i32 + 1;
-            page.card = (page.card as i32 + i32::from(dir)).rem_euclid(n) as usize;
+            let pick = if row == ToolRow::MemoryCard {
+                &mut page.card
+            } else {
+                &mut page.card1
+            };
+            *pick = (*pick as i32 + i32::from(dir)).rem_euclid(n) as usize;
             page.note = (n == 1).then(|| {
                 "No card files found. Mount one in the launcher, or put it in the saves folder."
                     .to_string()
@@ -619,6 +662,7 @@ impl PlayWindowApp {
                 | ToolRow::StartBattle
                 | ToolRow::BackToTitle
                 | ToolRow::MemoryCard
+                | ToolRow::MemoryCardOne
                 | ToolRow::ExpansionPack
                 | ToolRow::ExportSession
                 | ToolRow::CopyReport
@@ -738,6 +782,18 @@ impl PlayWindowApp {
                     Some(path) => self.apply_codes_file(&path),
                     None => format!("No settings folder to find {DEFAULT_CODES_FILE} in."),
                 });
+            }
+            ToolRow::MemoryCardOne => {
+                self.list_cards();
+                let page = &self.tools_page;
+                let pick = page
+                    .card1
+                    .checked_sub(1)
+                    .and_then(|i| page.cards.as_ref()?.get(i))
+                    .cloned();
+                let own = self.tools_page.own_card.clone();
+                let note = self.mount_port_one_card(pick.as_deref(), own.as_deref());
+                self.tools_page.note = Some(note);
             }
             ToolRow::MemoryCard => {
                 self.list_cards();
@@ -985,7 +1041,13 @@ impl PlayWindowApp {
             return;
         }
         let mounted = self.card.as_ref().and_then(|c| c.path.clone());
-        let port_one = self.port1_card.as_ref().and_then(|c| c.path.clone());
+        let in_port_one = self.port1_card.as_ref().and_then(|c| c.path.clone());
+        if self.tools_page.own_card.is_none() {
+            self.tools_page.own_card = in_port_one
+                .clone()
+                .filter(|p| p.file_name() == Some(crate::launcher::PORT_ONE_CARD_FILE.as_ref()));
+        }
+        let port_one = self.tools_page.own_card.clone();
         let remembered: Vec<PathBuf> = crate::launcher::settings_path()
             .and_then(|f| crate::launcher::LauncherSettings::load(&f).ok())
             .map(|s| s.card.into_iter().chain(s.recent_cards).collect())
@@ -997,13 +1059,25 @@ impl PlayWindowApp {
             .map(Path::to_path_buf)
             .into_iter()
             .collect();
-        let cards = card_picks(
+        let mut cards = card_picks(
             mounted.as_deref(),
             &remembered,
             &folders,
             port_one.as_deref(),
         );
+        // A card already standing in for port 1's own stays on the list.
+        if let Some(p) = in_port_one
+            .as_ref()
+            .filter(|p| Some(*p) != port_one.as_ref())
+            && !cards.contains(p)
+        {
+            cards.insert(0, p.clone());
+        }
         self.tools_page.card = mounted
+            .and_then(|m| cards.iter().position(|p| *p == m))
+            .map_or(0, |i| i + 1);
+        self.tools_page.card1 = in_port_one
+            .filter(|p| Some(p) != port_one.as_ref())
             .and_then(|m| cards.iter().position(|p| *p == m))
             .map_or(0, |i| i + 1);
         self.tools_page.cards = Some(cards);

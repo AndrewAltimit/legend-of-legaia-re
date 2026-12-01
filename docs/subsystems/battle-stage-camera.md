@@ -1857,6 +1857,30 @@ the walk at `FLOOR_CLIP_WALK_MILLI` (`.16`) a primitive of the clipped body's dr
 (`LinkCount::floor_clip_walk`), outside the link count. Grade `disassembly` for the arm,
 `capture` for the price.
 
+That excess is the line's, over a census that still holds the body. The leaves' pricing
+(`leaf_frame_work`) drops a sinking body's objects and primitives instead, so it took the walk
+for the whole and priced a sink at almost nothing: Gala's Flying Knee on Rogue's bridge
+(`ropeway_gala_flying_knee_late`) rose `6` hblanks on the sink's first pass where retail rose
+past `0x2D0`, and the arts films' sink passes read `4` to `37` under retail with every clamped
+one priced under `0x2D0`. The retail interpreter prices the walk itself: states written inside
+three films' sinks (`LEGAIA_RAM_AT`, `retail-exec battle-cost --mode bodies`) put the Killer
+Bee's (`17` objects, `293` primitives) at `250k` cycles on the first pass, `164k` once it is
+wholly under the floor, against `95k` through the dispatcher before the sink. Against the
+census's corners on the paired pass - every corner on the kept side, some, none
+(`LinkCount::floor_clip_fates`, the slab `battle_actor_floor_clip` hands the hosts) - the walk
+reads `3771` cycles an object (`FUN_8001C204` `1610`, the renderer's set-up `2161`), `436` a
+primitive, `251` more for a primitive drawn whole and `556` for one the ring clip `FUN_80027F00`
+cuts, rms `3` hblanks over `47` frames of the Bee, a Theeder (`8`, `232`) and Slash Kick's
+target (`11`, `384`) (`derived_cost::floor_walk_cycles`). A body under the floor still
+costs its transforms. The leaves price the walk on that table
+(`WorldToggles::battle_floor_walk_whole`, on; `LEGAIA_BATTLE_FLOOR_WALK=0` keeps the excess),
+and the derived pricing takes it for its old mean of `445` and `740`. On the arts films the
+step agrees with retail's on `.977` of plain-run frames against `.971` (state `0x20` `.963`
+against `.951`), and on retail's own trajectory, clamped frames counted, `.989` against `.980`.
+Image and camera do not move (`.9655` / `.9654`, `1.03` px): the films' camera parts from
+retail's before their sink. Grade `capture` (runner) for the units, engine geometry for the
+fates.
+
 Over the `62` states the census reads `1.04` times retail's polygon count, median error
 `174` primitives, correlation `.91` (the window `.906`); what is left is mostly the still's
 engine frame standing a pass or an effect away from retail's. On a strike state
@@ -2087,7 +2111,7 @@ its own `10.3` hblanks and `11.6` a vblank the work spans
 | A shadow | a `24`-segment build and `24` linked quads, one object | engine geometry |
 | A kind-4 node | one build a frame, a segment a quad of its mesh, its quads linked | engine geometry, segments approximated |
 | A swept band | each packet at a linked triangle's price | engine count |
-| A floor-clipped body | its walked primitives at the mean of `445` and `740` | engine geometry |
+| A floor-clipped body | its objects, its primitives and their corners' fates on the walk's units (`floor_walk_cycles`) | engine geometry |
 | Move-VM parts | each live part's tick at the mean | engine count |
 | The walker | the branches its walks took since the last priced pass | engine count |
 | An art's `"ME"` decode | `parts * frames * 1162` cycles | engine count |
@@ -2236,6 +2260,24 @@ film sets move: arts `.9517` to `.9656` (Tri-Somersault `.817` to `.939`, Gala's
 to `.992` / `.994`, Vahn's Chain `.966` / `.982`, Dragon Fangs `.868` to `.890`), strikes
 `.9849` to `.9882` with none down (Kemaro `.897` to `.970`, Mush Mush `.897` to `.953`),
 enemy casts `.9620` to `.9634`.
+
+**A short party.** The leaves' constants stand on full parties, so their intercept holds three
+members' work that no counted unit carries: each seat's actor pass through the tick walk
+`FUN_8002519C`, its share of the frame driver `FUN_80046A20` and its HUD row in the template
+tick `FUN_8004DA00`. The retail interpreter reads those at `16231` / `11752` / `6969` cycles
+on a lone Vahn (`battle_rikuroa_party_vahn_chain_open`) and `34671` / `18446` / `9484` on a
+full party (`battle_jou_party_vahn_chain_open`), `13825` a member. Unpriced, every film of a
+one-member party read `11` to `12` hblanks over retail on its unloaded census frames, against
+`1.2` on full parties, and the Rikuroa Caruban fight crossed the `0x1FF` rung six passes ahead
+of retail's. The leaves take the empty seats off (`frame_clock::leaf_party_shortfall`,
+`WorldToggles::battle_leaf_party`, on; `LEGAIA_BATTLE_LEAF_PARTY=0` restores the full-party
+intercept). On the films of short parties it trades: the enemy casts' step agrees with
+retail's on `.945` of frames against `.929` (Blazing Slash's capture band `.94` against `.78`)
+and their camera reads `2.27` px against `2.33`, while the monster strikes fall `.996` to
+`.969` and Caruban's strike reads `.916` against `.940`: its frames straddle the `0x1FF` rung
+(retail `490..540`), and the full-party intercept had held one retail spike's sixteen-frame
+step. Image means move `.0005` or less. Grade `capture` (runner) for the cycles, `capture`
+(films) for the offset.
 
 <a id="the-knife-edge-on-retails-own-code"></a>
 

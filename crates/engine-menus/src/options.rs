@@ -336,6 +336,12 @@ pub struct OptionsState {
     /// widened (the *Pillarbox cutscenes* row). Off by default: widened
     /// everywhere.
     pub pillarbox_cutscenes: bool,
+    /// Where the HUD, dialogue boxes and menus sit in a widened frame
+    /// (`legaia_engine_camera::widescreen::UiLayoutPreset`; the *UI layout*
+    /// row, `--ui-layout`): retail's centred 4:3 layout, or a preset that
+    /// anchors them to the frame's edges. Default *Wide Large*; `pin_retail`
+    /// pins *Original*.
+    pub ui_layout: legaia_engine_camera::widescreen::UiLayoutPreset,
     /// How far, in percent of full deflection, a controller's left stick
     /// travels before it holds a d-pad direction (engine-only input choice,
     /// [`STICK_DEAD_ZONE_STEPS`]; default [`STICK_DEAD_ZONE_DEFAULT`], the
@@ -413,6 +419,7 @@ impl Default for OptionsState {
             view_aspect: legaia_engine_camera::widescreen::ViewAspect::MatchWindow,
             render_scale: legaia_engine_camera::widescreen::RenderScale::Window,
             pillarbox_cutscenes: false,
+            ui_layout: legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge,
         }
     }
 }
@@ -439,6 +446,7 @@ impl OptionsState {
         self.bloom = false;
         self.ssao = false;
         self.view_aspect = legaia_engine_camera::widescreen::ViewAspect::Original;
+        self.ui_layout = legaia_engine_camera::widescreen::UiLayoutPreset::Original;
     }
 
     // --- lane Q ---
@@ -464,6 +472,7 @@ impl OptionsState {
         self.view_aspect = d.view_aspect;
         self.render_scale = d.render_scale;
         self.pillarbox_cutscenes = d.pillarbox_cutscenes;
+        self.ui_layout = d.ui_layout;
     }
 
     /// The options screen's rows as the config words a save block carries.
@@ -518,6 +527,7 @@ impl OptionsState {
         }
         if knobs & WIDESCREEN != 0 {
             self.view_aspect = from.view_aspect;
+            self.ui_layout = from.ui_layout;
         }
     }
 
@@ -560,6 +570,9 @@ impl OptionsState {
         }
         if self.view_aspect != legaia_engine_camera::widescreen::ViewAspect::Original {
             out.push("view_aspect");
+        }
+        if self.ui_layout != legaia_engine_camera::widescreen::UiLayoutPreset::Original {
+            out.push("ui_layout");
         }
         out
     }
@@ -1419,7 +1432,7 @@ pub mod options_pin {
     pub const BLOOM: u32 = 1 << 24;
     /// `ssao`.
     pub const SSAO: u32 = 1 << 25;
-    /// `view_aspect` (widescreen).
+    /// `view_aspect` and `ui_layout` (widescreen).
     pub const WIDESCREEN: u32 = 1 << 26;
     /// Every knob [`super::OptionsState::pin_retail`] writes.
     pub const RETAIL: u32 = CAMERA_DISTANCE
@@ -1651,18 +1664,19 @@ mod tests {
                 "light_shadows",
                 "occlusion_fade",
                 "ssao",
-                "view_aspect"
+                "view_aspect",
+                "ui_layout"
             ]
         );
         o.retail_static_window = false;
         o.retail_view_window = false;
         o.volumetric_fog = true;
-        assert_eq!(o.retail_deviations().len(), 11);
-        o.bloom = true;
         assert_eq!(o.retail_deviations().len(), 12);
+        o.bloom = true;
+        assert_eq!(o.retail_deviations().len(), 13);
         // The render scale is the player's machine, like the window size.
         o.render_scale = legaia_engine_camera::widescreen::RenderScale::X2;
-        assert_eq!(o.retail_deviations().len(), 12);
+        assert_eq!(o.retail_deviations().len(), 13);
         let rows = (o.battle_camera, o.field_move, o.audio);
         o.pin_retail();
         assert!(o.retail_deviations().is_empty());

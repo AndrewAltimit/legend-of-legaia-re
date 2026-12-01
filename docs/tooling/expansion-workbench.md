@@ -1073,8 +1073,8 @@ conflicts, bytes, cover, installedAt }` and key `active` the active pack's id.
 Each row runs the format's dependency check against the rest of the library
 (`LegaiaRuntime::expansion_library_check`, over
 `manifest::check_dependencies`) and lists an unmet requirement and a conflict
-with an installed pack, the active one in red; the engine plays
-[one pack at a time](../formats/expansion-pack.md#one-active-pack). Installing (the file
+with an installed pack, the active one in red; several enabled packs play as
+one composed set ([one active pack](../formats/expansion-pack.md#one-active-pack)). Installing (the file
 input, or a drop on the expansion card) reads the bundle through the import
 gates with `LegaiaRuntime::expansion_bundle_info` / `expansion_bundle_cover`,
 replaces any version installed under the same id, and plays it; the list shows

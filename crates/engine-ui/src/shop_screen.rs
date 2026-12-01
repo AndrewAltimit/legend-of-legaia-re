@@ -181,6 +181,12 @@ pub struct ShopScreenCtx<'a> {
     pub chrome: Option<&'a SaveMenuAtlasRects>,
     pub origin: (i32, i32),
     pub scale: u32,
+    /// The idle bob (stage pixels) the list and picker hands take this
+    /// frame: both are mode-`1` calls of `FUN_8002B994` kind `0` while their
+    /// window has the pad, so they bob off the kind's shared timer, which the
+    /// host steps with the frame's calls ([`shop_list_hand_call`],
+    /// [`shop_picker_hand_call`]). `(0, 0)` draws them unmoved.
+    pub hand_bob: (i32, i32),
 }
 
 /// One shop frame: texts in stage pixels, sprites in surface pixels.
@@ -261,11 +267,17 @@ fn stage_sprite(ctx: &ShopScreenCtx<'_>, src: (u32, u32, u32, u32), at: (i32, i3
     }
 }
 
-/// The hand cursor at stage `at`: the atlas sprite, or a `>` glyph without
-/// the atlas.
+/// The hand cursor at stage `at`: the atlas sprite as the cursor
+/// primitive's 15-texel quad shows it ([`crate::cursor_prim_texel_span`]),
+/// or a `>` glyph without the atlas.
 fn hand(ctx: &ShopScreenCtx<'_>, at: (i32, i32), out: &mut ShopScreenDraws) {
     match ctx.chrome {
-        Some(r) => out.sprites.push(stage_sprite(ctx, r.cursor, at)),
+        Some(r) => {
+            let at = (at.0 + ctx.hand_bob.0, at.1 + ctx.hand_bob.1);
+            let (body, edge) = crate::cursor_prim_texel_span(stage_sprite(ctx, r.cursor, at));
+            out.sprites.push(body);
+            out.sprites.extend(edge);
+        }
         None => out.texts.extend(text_draws_for(
             &ctx.font.layout_ascii(">"),
             (at.0 + 4, at.1),
@@ -299,7 +311,10 @@ pub fn shop_marker_draws(
                 if m.sprite == 1 {
                     s.color = [1.0, 0.82, 0.35, 1.0];
                 }
-                out.sprites.push(s);
+                // The primitive's quad shows 15 texels over 16 pixels.
+                let (body, edge) = crate::cursor_prim_texel_span(s);
+                out.sprites.push(body);
+                out.sprites.extend(edge);
             }
             None => out.texts.extend(text_draws_for(
                 &ctx.font.layout_ascii(">"),
@@ -454,6 +469,34 @@ pub fn page_header_draws(
     out
 }
 
+/// The stage position the list kernel hands the cursor primitive while the
+/// list is browsed: `FUN_8002B994(0, mode, WX - 6, s5 + (cursor - top) *
+/// 0xE)` at `0x80032F84..0x80032FB4`, `s5` the pen line the kernel then
+/// writes the rows on (`sw s5,0x10(sp)` at `0x800335CC`), so the hand opens
+/// on its row's own line. `None` with no hand.
+pub fn shop_list_hand_call(ctx: &ShopScreenCtx<'_>, list: &ShopListView<'_>) -> Option<(i32, i32)> {
+    if !list.browsing || list.rows.is_empty() {
+        return None;
+    }
+    let (wx, wy, _, h) = ctx.rects.rect(list.kind.window());
+    let visible = list_visible_rows(h);
+    let cursor = list.cursor.min(list.rows.len() - 1);
+    let sel = cursor - cursor / visible * visible;
+    Some((wx - 6, list_row0_y(wy, h) + sel as i32 * SHOP_LIST_PITCH))
+}
+
+/// The picker hand's call, `FUN_8002B994(0, mode, WX, y)` on the row's own
+/// pen line (`move a3,s0` at `0x801D490C`); mode `1` unless the cursor word
+/// holds bit `0x1000` (`0x801D48F8..0x801D4900`). `None` with no hand.
+pub fn shop_picker_hand_call(
+    ctx: &ShopScreenCtx<'_>,
+    picker: &ShopPickerView<'_>,
+) -> Option<(i32, i32)> {
+    let (wx, wy, _, _) = ctx.rects.rect(WIN_SHOP_PICKER);
+    let i = picker.cursor.filter(|&i| i < picker.rows.len())?;
+    Some((wx, wy + i as i32 * SHOP_LIST_PITCH))
+}
+
 /// One page of a shop list in its window: PAGE header, rows, and - while
 /// browsing - the hand and the page triangles.
 pub fn shop_list_draws(ctx: &ShopScreenCtx<'_>, list: &ShopListView<'_>) -> ShopScreenDraws {
@@ -491,13 +534,8 @@ pub fn shop_list_draws(ctx: &ShopScreenCtx<'_>, list: &ShopListView<'_>) -> Shop
             .extend(digit_field(ctx.font, row.value, value_x, y, cells, color));
     }
 
-    if list.browsing {
-        let sel = list.cursor.min(list.rows.len() - 1) - top;
-        // `FUN_8002B994(0, mode, WX - 6, s5 + (cursor - top) * 0xE)` at
-        // `0x80032F84..0x80032FB4`: `s5` is the pen line the kernel then
-        // writes the rows on (`sw s5,0x10(sp)` at `0x800335CC`), so the hand
-        // opens on its row's own line.
-        hand(ctx, (wx - 6, row0 + sel as i32 * SHOP_LIST_PITCH), &mut out);
+    if let Some(at) = shop_list_hand_call(ctx, list) {
+        hand(ctx, at, &mut out);
     }
     // The page triangles: only while the list has the pad, and blink-gated
     // by the kernel on the frame word (`0x80084570 & 0x18`, drawn while
@@ -554,8 +592,7 @@ pub fn shop_picker_draws(ctx: &ShopScreenCtx<'_>, picker: &ShopPickerView<'_>) -
             shop_ink_color(*ink),
         ));
         if picker.cursor == Some(i) {
-            // `FUN_8002B994(0, mode, WX, y)`: the hand's quad opens on the
-            // row's own pen line (`move a3,s0` at `0x801D490C`).
+            // [`shop_picker_hand_call`]: the row's own pen line.
             hand(ctx, (wx, y), &mut out);
         }
     }
@@ -810,6 +847,7 @@ mod tests {
     fn slides_move_tagged_draws_with_their_window_lower_id_on_top() {
         let font = legaia_font::synthetic_for_tests();
         let ctx = ShopScreenCtx {
+            hand_bob: (0, 0),
             font: &font,
             rects: crate::pause_menu::MenuRects::new(None),
             chrome: None,

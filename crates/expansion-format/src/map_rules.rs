@@ -272,49 +272,59 @@ fn check_exits(m: &MapDef, cx: &mut Checker<'_>) {
                 "`locked_toast` with no `locked_line` shows nothing",
             );
         }
-        let at = format!("exits[{i}].to");
-        match &e.to {
-            ExitTarget::Retail {
-                scene,
-                tile,
-                facing,
-            } => {
-                if matches!(scene, DiscRef::Scene { .. }) {
-                    cx.disc_ref(&format!("{at}.scene"), scene);
-                } else {
-                    cx.error(
-                        &format!("{at}.scene"),
-                        format!("{scene} is not a scene ref"),
-                    );
-                }
-                if let Some([c, r]) = tile
-                    && (*c >= 128 || *r >= 128)
-                {
-                    cx.error(
-                        &format!("{at}.tile"),
-                        format!("tile ({c}, {r}) is off the 128 x 128 field grid"),
-                    );
-                }
-                if *facing >= 8 {
-                    cx.error(
-                        &format!("{at}.facing"),
-                        format!("facing {facing} is not a compass sector 0..8"),
-                    );
-                }
+        check_exit_target(cx, &format!("exits[{i}].to"), &e.to, Some(&own));
+    }
+}
+
+/// Check where an exit (or a cutscene's `warp` step) leads, at `at`; `own`
+/// is the map the exit stands on, when it stands on one.
+pub(crate) fn check_exit_target(
+    cx: &mut Checker<'_>,
+    at: &str,
+    target: &ExitTarget,
+    own: Option<&str>,
+) {
+    match target {
+        ExitTarget::Retail {
+            scene,
+            tile,
+            facing,
+        } => {
+            if matches!(scene, DiscRef::Scene { .. }) {
+                cx.disc_ref(&format!("{at}.scene"), scene);
+            } else {
+                cx.error(
+                    &format!("{at}.scene"),
+                    format!("{scene} is not a scene ref"),
+                );
             }
-            ExitTarget::Map { map, spawn } => {
-                if *map == own {
-                    cx.warning(&at, "the exit leads back into the same map");
-                }
-                cx.reference("map", map, &format!("{at}.map"));
-                if let Some(target) = cx.pack().maps.get(map)
-                    && target.spawn(spawn).is_none()
-                {
-                    cx.error(
-                        &format!("{at}.spawn"),
-                        format!("map `{map}` has no spawn {spawn:?}"),
-                    );
-                }
+            if let Some([c, r]) = tile
+                && (*c >= 128 || *r >= 128)
+            {
+                cx.error(
+                    &format!("{at}.tile"),
+                    format!("tile ({c}, {r}) is off the 128 x 128 field grid"),
+                );
+            }
+            if *facing >= 8 {
+                cx.error(
+                    &format!("{at}.facing"),
+                    format!("facing {facing} is not a compass sector 0..8"),
+                );
+            }
+        }
+        ExitTarget::Map { map, spawn } => {
+            if own == Some(map.as_str()) {
+                cx.warning(at, "the exit leads back into the same map");
+            }
+            cx.reference("map", map, &format!("{at}.map"));
+            if let Some(target) = cx.pack().maps.get(map)
+                && target.spawn(spawn).is_none()
+            {
+                cx.error(
+                    &format!("{at}.spawn"),
+                    format!("map `{map}` has no spawn {spawn:?}"),
+                );
             }
         }
     }

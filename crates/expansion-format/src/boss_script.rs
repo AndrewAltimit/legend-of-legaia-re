@@ -69,6 +69,7 @@ pub fn banner_text(line: &crate::dialog::DialogLine) -> String {
 
 /// Who a move aims at.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum TargetRule {
     /// A living party member at random (the retail physical pick).
@@ -85,6 +86,7 @@ pub enum TargetRule {
 
 /// A status a scripted monster can be immune to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum StatusName {
     Venom,
@@ -101,6 +103,7 @@ pub enum StatusName {
 /// or one of the monster's own turns) at which **any** of its set
 /// conditions holds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Trigger {
     /// The monster's HP is below this percent of its maximum (`1..=99`).
@@ -123,6 +126,7 @@ impl Trigger {
 
 /// One move a phase may pick: a swing of the base monster's own or a spell.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct MoveDef {
     /// The `n`th (0-based) swing of the base monster's attack list.
@@ -174,6 +178,7 @@ fn one() -> u32 {
 /// free monster seats, and `line` shows a banner. A phase with no `moves`
 /// keeps the moves of the phase before it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PhaseDef {
     /// When it begins; the first phase opens the fight and sets none.
@@ -225,6 +230,7 @@ pub struct PhaseDef {
 
 /// A phase's screen flash (`flash = { color = [255, 120, 40], frames = 30 }`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PhaseFlash {
     pub color: [u8; 3],
@@ -235,6 +241,7 @@ pub struct PhaseFlash {
 /// A phase's held battle tint (`tint = { color = [40, 0, 0], frames = 40 }`),
 /// added to the frame (a glow) or, with `mode = "subtract"`, taken off it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PhaseTint {
     pub color: [u8; 3],
@@ -261,6 +268,7 @@ fn tint_frames() -> u32 {
 
 /// The once-per-fight survival of a lethal blow.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LastStand {
     /// The dialog line shown as it holds on at 1 HP.
@@ -270,6 +278,7 @@ pub struct LastStand {
 
 /// A pack monster's script (`[monsters.<key>.script]`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct BossScript {
     /// The default targeting rule.

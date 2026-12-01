@@ -30,13 +30,14 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *Original game only*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS: [OptionRow; 52] = [
+pub(super) const SETTINGS_ROWS: [OptionRow; 53] = [
     OptionRow::Preset,
     OptionRow::Fullscreen,
     OptionRow::WholeStepScale,
     OptionRow::Aspect,
     OptionRow::RenderScale,
     OptionRow::PillarboxCutscenes,
+    OptionRow::UiLayout,
     OptionRow::Theme,
     OptionRow::CameraDistance,
     OptionRow::PsxRender,
@@ -782,7 +783,7 @@ impl PlayWindowApp {
     /// option pins (`OptionsPins::pin_retail`, what `--retail` sets at
     /// launch) and the shared launch switch set re-applied with retail
     /// flipped, which holds every port-only world switch off or gives each
-    /// back its launch value - the play page's Retail-faithful box, through
+    /// back its launch value - the play page's Original game only box, through
     /// the same two calls. Remembered for the launcher's next Play.
     pub(super) fn set_retail(&mut self, on: bool) {
         if on == self.retail_session() || self.launch_switches.is_none() {
@@ -992,7 +993,15 @@ impl PlayWindowApp {
         // The row's help in the controls' words of the device used last,
         // then the controls - or, in their place, what went wrong saving.
         let row = SETTINGS_ROWS[self.settings_cursor];
-        let help = wrap_lines(&self.panel_words(row.help()), WIDTH - 12, &width);
+        // The UI layout row shows its presets as pictures beside a shorter
+        // help: the picker's schematic previews (`ui_layout::preset_thumbnail`).
+        let (help_text, help_w) = if row == OptionRow::UiLayout {
+            let preview_w = self.push_ui_layout_previews(&mut out, (right, y));
+            (UI_LAYOUT_PANEL_HELP, WIDTH - 12 - preview_w - 6)
+        } else {
+            (row.help(), WIDTH - 12)
+        };
+        let help = wrap_lines(&self.panel_words(help_text), help_w, &width);
         for line in help.iter().take(HELP_LINES) {
             put(&mut out, line, (left, y), text);
             y += HELP_H;
@@ -1010,6 +1019,63 @@ impl PlayWindowApp {
         out
     }
 }
+
+impl PlayWindowApp {
+    /// The *UI layout* row's three preset previews, right-aligned to
+    /// `right` from row `top` in the help's band, the chosen one ringed in
+    /// the heading ink; returns the width they take.
+    fn push_ui_layout_previews(&self, out: &mut Vec<TextDraw>, (right, top): (i32, i32)) -> i32 {
+        use legaia_engine_camera::widescreen::UiLayoutPreset;
+        use legaia_engine_ui::ui_layout::{PREVIEW_GROUND, preset_thumbnail};
+        let Some(src) = self.battle_hud_solid_src() else {
+            return 0;
+        };
+        let h = HELP_LINES as i32 * HELP_H - 2;
+        let w = h * 16 / 9;
+        let gap = 4;
+        let presets = [
+            UiLayoutPreset::Original,
+            UiLayoutPreset::Wide,
+            UiLayoutPreset::WideLarge,
+        ];
+        let total = presets.len() as i32 * (w + gap) - gap;
+        let chosen = self.ui_layout();
+        let mut x = right - total;
+        for p in presets {
+            let ring = if p == chosen {
+                self.chrome().heading
+            } else {
+                self.chrome().rule
+            };
+            let mut quad = |dst: (i32, i32, i32, i32), color: [f32; 4]| {
+                if dst.2 > 0 && dst.3 > 0 {
+                    out.push(TextDraw {
+                        dst: (dst.0, dst.1, dst.2 as u32, dst.3 as u32),
+                        src,
+                        color,
+                    });
+                }
+            };
+            quad((x - 1, top - 1, w + 2, h + 2), ring);
+            quad((x, top, w, h), PREVIEW_GROUND);
+            for r in preset_thumbnail(p) {
+                let [rx, ry, rw, rh] = r.rect;
+                let x0 = x + (rx * w as f32).round() as i32;
+                let y0 = top + (ry * h as f32).round() as i32;
+                let x1 = x + ((rx + rw) * w as f32).round() as i32;
+                let y1 = top + ((ry + rh) * h as f32).round() as i32;
+                let color = r.part.ink();
+                quad((x0, y0, (x1 - x0).max(1), (y1 - y0).max(1)), color);
+            }
+            x += w + gap;
+        }
+        total
+    }
+}
+
+/// The *UI layout* row's help beside its previews: the launcher's sentence
+/// does not fit the narrower band, and the pictures say the rest.
+const UI_LAYOUT_PANEL_HELP: &str = "Where the HUD sits in a wide frame.";
 
 /// The session switch set's world switches in the stored layout the
 /// launcher's rows read.
@@ -1247,6 +1313,11 @@ mod tests {
                     assert!(lines.len() <= HELP_LINES, "{row:?}: {lines:?}");
                 }
             }
+            // The UI layout row's help beside its three previews.
+            let h = HELP_LINES as i32 * HELP_H - 2;
+            let previews = 3 * (h * 16 / 9) + 2 * 4;
+            let lines = wrap_lines(UI_LAYOUT_PANEL_HELP, WIDTH - 12 - previews - 6, &width);
+            assert!(lines.len() <= HELP_LINES, "{lines:?}");
             assert!(width(CONTROLS) <= WIDTH - 12, "{}", width(CONTROLS));
             let [a, b] = WIDEST_PAD_LABELS;
             let pad = pad_controls(&PAD_CONTROLS.replace("{square}", a), a, b);

@@ -62,6 +62,7 @@ pub const MAX_CHAIN_LINKS: usize = 6;
 
 /// The `arts.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct ArtSection {
     /// Pack arts by key.
@@ -73,6 +74,7 @@ pub struct ArtSection {
 
 /// One pack art.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ArtDef {
     /// Who performs it.
@@ -158,6 +160,7 @@ pub fn commands_string(bytes: &[u8]) -> String {
 
 /// One retail clip of a pack art.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SegmentDef {
     /// The retail art whose clip plays: its action constant (`0x1B..=0x32`)
@@ -175,6 +178,7 @@ pub struct SegmentDef {
 
 /// A retail art, by action constant or name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum RetailArt {
     Constant(u8),
@@ -217,6 +221,7 @@ pub fn art_character(c: Character) -> legaia_art::Character {
 /// One power byte: the raw art-record byte, or `U12`..`U28` / `L12`..`L28`
 /// (the facet the hit tests - upper or lower defence - and its multiplier).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum PowerDef {
     Byte(u8),
@@ -261,6 +266,7 @@ pub fn power_label(b: u8) -> Option<String> {
 
 /// A status a pack art or spell may inflict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Rider {
     pub status: Status,
@@ -270,6 +276,7 @@ pub struct Rider {
 
 /// When a pack art or spell becomes known: every set condition must hold.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct Learn {
     /// The character's own level must be at least this.
@@ -293,6 +300,7 @@ impl Learn {
 /// A chain: when one turn's arts end with [`Self::arts`], the finisher
 /// plays after them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ChainDef {
     pub character: Character,
@@ -305,6 +313,7 @@ pub struct ChainDef {
 
 /// One link of a chain.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum ArtLink {
     /// A retail art constant (`0x1B..=0x32`).

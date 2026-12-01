@@ -9,15 +9,16 @@
 //!
 //! Each check re-decodes the patched scene MANs straight off the patched image,
 //! so it validates the full decompress → mutate → recompress → write-back chain,
-//! plus the kingdom partition derived from the disc's own `CDNAME.TXT`. All
+//! plus the kingdom table resolved through the disc's own `CDNAME.TXT`. All
 //! tests skip + pass without `LEGAIA_DISC_BIN`.
 
 use std::collections::BTreeMap;
 
 use legaia_disc_patch::disc::DiscPatcher;
 use legaia_patcher::apply::{self, EncounterScope};
+use legaia_patcher::door::SceneDoors;
 use legaia_patcher::encounter::SceneEncounters;
-use legaia_patcher::kingdom::{Kingdom, KingdomMap};
+use legaia_patcher::kingdom::{Kingdom, KingdomMap, LATE_STORY_RETURNS, kingdom_for_label};
 use legaia_prot::cdname::{self, RAW_TOC_INDEX_OFFSET};
 use legaia_randomizer::drops::DropMode;
 use psx_iso::iso9660::find_file_in_image;
@@ -37,12 +38,17 @@ fn load_disc() -> Option<Vec<u8>> {
 /// about a subset of the scenes the randomizer actually rewrites: the
 /// v12-family dungeons carry their MAN as a streaming chunk, so ids donated
 /// into or out of them would read as ids appearing from nowhere / vanishing.
+///
+/// Only entries with at least one **random** formation count: a table of
+/// scripted fights alone (the fishing pond's `other1`) never enters a pool.
 fn scene_indices(patcher: &DiscPatcher) -> Vec<usize> {
     (0..patcher.entry_count())
         .filter(|&i| {
             patcher.read_entry(i).ok().is_some_and(|e| {
-                SceneEncounters::locate(&e, i).is_some()
-                    || !SceneEncounters::locate_streaming_mans(&e, i).is_empty()
+                SceneEncounters::locate(&e, i).is_some_and(|s| s.random_slot_count() > 0)
+                    || SceneEncounters::locate_streaming_mans(&e, i)
+                        .iter()
+                        .any(|s| s.random_slot_count() > 0)
             })
         })
         .collect()
@@ -86,7 +92,10 @@ fn scene_random_ids(patcher: &DiscPatcher, idx: usize) -> Vec<u8> {
 fn kingdom_pools(patcher: &DiscPatcher, km: &KingdomMap) -> BTreeMap<&'static str, Vec<u8>> {
     let mut pools: BTreeMap<&'static str, Vec<u8>> = BTreeMap::new();
     for idx in scene_indices(patcher) {
-        let k = km.kingdom_for_extraction_index(idx).as_str();
+        let k = km
+            .kingdom_for_extraction_index(idx)
+            .unwrap_or_else(|| panic!("encounter scene {idx} has no kingdom"))
+            .as_str();
         let pool = pools.entry(k).or_default();
         for id in scene_random_ids(patcher, idx) {
             if !pool.contains(&id) {
@@ -100,37 +109,66 @@ fn kingdom_pools(patcher: &DiscPatcher, km: &KingdomMap) -> BTreeMap<&'static st
     pools
 }
 
+/// The kingdom table against the disc's own overworld doors: every scene a
+/// kingdom overworld's `0x3F` door leads to is tagged with the **earliest**
+/// overworld that reaches it (the kingdom the player first walks into it
+/// from), apart from the named late-story returns to Drake ground. Every scene
+/// that carries a random encounter is tagged at all (an untagged one would fall
+/// back to its own monsters silently).
 #[test]
-fn kingdom_partition_matches_cdname_anchors() {
+fn kingdom_table_matches_overworld_doors() {
     let Some(original) = load_disc() else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
     let patcher = DiscPatcher::open(original).expect("open");
     let map = patcher.cdname().expect("disc carries CDNAME.TXT");
-    let km = KingdomMap::from_cdname(&map).expect("map01/map02 anchors present");
+    let km = KingdomMap::from_cdname(&map).expect("overworlds present");
 
-    // Resolve a scene NAME to its kingdom via the disc's own CDNAME indices.
-    let kingdom_of_name = |name: &str| -> Option<Kingdom> {
-        let (raw_start, _) = cdname::block_range_for_name(&map, name)?;
-        let ext = raw_start.checked_sub(RAW_TOC_INDEX_OFFSET)? as usize;
-        Some(km.kingdom_for_extraction_index(ext))
-    };
+    // Earliest overworld whose doors lead to each scene.
+    let mut earliest: BTreeMap<String, Kingdom> = BTreeMap::new();
+    for overworld in ["map01", "map02", "map03"] {
+        let hub = Kingdom::for_overworld(overworld).unwrap();
+        let (raw, _) = cdname::block_range_for_name(&map, overworld).expect("overworld block");
+        let first = (raw - RAW_TOC_INDEX_OFFSET) as usize;
+        let doors = (first..first + 4)
+            .find_map(|i| SceneDoors::locate(&patcher.read_entry(i).ok()?, i))
+            .unwrap_or_else(|| panic!("{overworld} MAN"));
+        for site in &doors.sites {
+            if Kingdom::for_overworld(&site.name).is_some() {
+                continue;
+            }
+            let e = earliest.entry(site.name.clone()).or_insert(hub);
+            *e = (*e).min(hub);
+        }
+    }
+    assert!(earliest.len() > 30, "too few overworld doors decoded");
+    for (scene, hub) in &earliest {
+        let tagged = kingdom_for_label(scene).unwrap_or_else(|| panic!("{scene} untagged"));
+        if LATE_STORY_RETURNS.contains(&scene.as_str()) {
+            assert!(tagged > *hub, "{scene} is listed as a late-story return");
+            continue;
+        }
+        assert_eq!(
+            tagged,
+            *hub,
+            "{scene}: the earliest overworld door into it is {}'s",
+            hub.as_str()
+        );
+    }
+    // The user-visible case: Mt. Rikuroa is a Drake dungeon.
+    assert_eq!(earliest.get("rikuroa"), Some(&Kingdom::Drake));
 
-    // Spot-check the boundary on names a human recognises: the opening town is
-    // Drake, the first block after map01 (garmel) is Sebucus, the first after
-    // map02 (tower) is Karisto, and the post-map03 dungeons (doman) are Karisto.
-    assert_eq!(kingdom_of_name("town01"), Some(Kingdom::Drake));
-    assert_eq!(kingdom_of_name("map01"), Some(Kingdom::Drake));
-    assert_eq!(kingdom_of_name("garmel"), Some(Kingdom::Sebucus));
-    assert_eq!(kingdom_of_name("map02"), Some(Kingdom::Sebucus));
-    assert_eq!(kingdom_of_name("tower"), Some(Kingdom::Karisto));
-    assert_eq!(kingdom_of_name("map03"), Some(Kingdom::Karisto));
-    assert_eq!(kingdom_of_name("doman"), Some(Kingdom::Karisto));
-
-    // All three kingdoms must actually host random encounters (non-vacuous).
-    let base = DiscPatcher::open(patcher.into_image()).expect("reopen");
-    let pools = kingdom_pools(&base, &km);
+    // Every encounter-bearing scene is tagged, and all three kingdoms host
+    // random encounters (non-vacuous).
+    for idx in scene_indices(&patcher) {
+        assert!(
+            km.kingdom_for_extraction_index(idx).is_some(),
+            "encounter scene {idx} ({:?}) has no kingdom",
+            km.label_for_extraction_index(idx)
+        );
+    }
+    let pools = kingdom_pools(&patcher, &km);
     for k in Kingdom::all() {
         let n = pools.get(k.as_str()).map(Vec::len).unwrap_or(0);
         assert!(
@@ -139,6 +177,113 @@ fn kingdom_partition_matches_cdname_anchors() {
             k.as_str()
         );
     }
+}
+
+/// The reported defect, end to end through the same call the CLI makes
+/// (`randomize_encounters_full`, solo-strong on by default): under `kingdom`
+/// scope, every area draws only from its own kingdom's native pool, so no
+/// scene ever gains a monster native only to a **later** kingdom. Mt. Rikuroa
+/// drew Nova / Nova Lv2 / High Gomboo from the Sebucus pool when the partition
+/// was keyed on CDNAME block order. Prints each area's kingdom and pool.
+#[test]
+fn kingdom_scope_never_draws_from_a_later_kingdom() {
+    let Some(original) = load_disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let base = DiscPatcher::open(original.clone()).expect("open");
+    let map = base.cdname().expect("CDNAME");
+    let km = KingdomMap::from_cdname(&map).expect("overworlds");
+    let pools = kingdom_pools(&base, &km);
+
+    // The earliest kingdom each monster is native to.
+    let mut first_kingdom: BTreeMap<u8, Kingdom> = BTreeMap::new();
+    for idx in scene_indices(&base) {
+        let k = km.kingdom_for_extraction_index(idx).unwrap();
+        for id in scene_random_ids(&base, idx) {
+            let e = first_kingdom.entry(id).or_insert(k);
+            *e = (*e).min(k);
+        }
+    }
+    for k in Kingdom::all() {
+        let labels: std::collections::BTreeSet<&str> = scene_indices(&base)
+            .into_iter()
+            .filter(|&i| km.kingdom_for_extraction_index(i) == Some(k))
+            .filter_map(|i| km.label_for_extraction_index(i))
+            .collect();
+        eprintln!(
+            "{}: scenes {:?}\n  pool {:?}",
+            k.as_str(),
+            labels,
+            pools.get(k.as_str())
+        );
+    }
+    let rikuroa: Vec<usize> = scene_indices(&base)
+        .into_iter()
+        .filter(|&i| km.label_for_extraction_index(i) == Some("rikuroa"))
+        .collect();
+    assert!(!rikuroa.is_empty(), "rikuroa carries encounters");
+
+    let solo = Some(apply::SoloStrongConfig::default());
+    for mode in [DropMode::Random, DropMode::Shuffle] {
+        for seed in [SEED, 12345] {
+            let mut patcher = DiscPatcher::open(original.clone()).expect("open");
+            let report = apply::randomize_encounters_full(
+                &mut patcher,
+                seed,
+                mode,
+                EncounterScope::Kingdom,
+                &[],
+                solo,
+            )
+            .expect("kingdom randomize");
+            assert!(report.scenes_changed > 0, "{mode:?} rewrote nothing");
+            for idx in scene_indices(&base) {
+                let k = km.kingdom_for_extraction_index(idx).unwrap();
+                let kpool = &pools[k.as_str()];
+                for id in scene_random_ids(&patcher, idx) {
+                    if id == 0 {
+                        continue; // a slot the solo-strong pass emptied
+                    }
+                    assert!(
+                        kpool.contains(&id),
+                        "{mode:?} seed {seed}: scene {idx} ({:?}, {}) drew id {id} from outside its kingdom",
+                        km.label_for_extraction_index(idx),
+                        k.as_str()
+                    );
+                    assert!(
+                        first_kingdom[&id] <= k,
+                        "{mode:?} seed {seed}: scene {idx} drew id {id}, native to a later kingdom",
+                    );
+                }
+            }
+            // Mt. Rikuroa keeps to Drake monsters.
+            for &idx in &rikuroa {
+                for id in scene_random_ids(&patcher, idx) {
+                    assert!(
+                        id == 0 || first_kingdom[&id] == Kingdom::Drake,
+                        "{mode:?} seed {seed}: Mt. Rikuroa drew non-Drake id {id}"
+                    );
+                }
+            }
+        }
+    }
+
+    // Determinism: a fixed seed reproduces the image.
+    let run = || {
+        let mut p = DiscPatcher::open(original.clone()).expect("open");
+        apply::randomize_encounters_full(
+            &mut p,
+            SEED,
+            DropMode::Random,
+            EncounterScope::Kingdom,
+            &[],
+            solo,
+        )
+        .expect("kingdom randomize");
+        p.into_image()
+    };
+    assert!(run() == run(), "kingdom scope must be deterministic");
 }
 
 #[test]
@@ -192,7 +337,7 @@ fn world_random_mixes_monsters_across_kingdoms() {
                 "scene {idx} id {id} outside world pool"
             );
         }
-        if km.kingdom_for_extraction_index(idx) == Kingdom::Drake
+        if km.kingdom_for_extraction_index(idx) == Some(Kingdom::Drake)
             && after.iter().any(|id| foreign.contains(id))
         {
             saw_foreign_in_drake = true;
@@ -240,7 +385,7 @@ fn kingdom_random_confines_monsters_to_their_kingdom() {
             continue;
         }
         let kpool = pools
-            .get(km.kingdom_for_extraction_index(idx).as_str())
+            .get(km.kingdom_for_extraction_index(idx).unwrap().as_str())
             .expect("kingdom pool");
         let orig_scene = scene_random_ids(&base, idx);
         let after = scene_random_ids(&patcher, idx);
@@ -397,7 +542,7 @@ fn kingdom_shuffle_preserves_per_kingdom_multiset() {
     let multiset = |patcher: &DiscPatcher| -> BTreeMap<&'static str, Vec<u8>> {
         let mut m: BTreeMap<&'static str, Vec<u8>> = BTreeMap::new();
         for &idx in &indices {
-            let k = km.kingdom_for_extraction_index(idx).as_str();
+            let k = km.kingdom_for_extraction_index(idx).unwrap().as_str();
             m.entry(k)
                 .or_default()
                 .extend(scene_random_ids(patcher, idx));

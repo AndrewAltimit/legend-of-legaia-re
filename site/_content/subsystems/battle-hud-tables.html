@@ -449,7 +449,7 @@ bit 6 set:    fb_y = 498 + ((b &amp; 0x3F) &gt;&gt; 2)
     <dt>Description window</dt>
     <dd>Same skin, x <code>8..=167</code>, y <code>122..=164</code>. It shows the highlighted item's info-window description in ink 7 on placement record <code>0x17</code>'s pen <code>(16, 132 - 2)</code>, a second line one <code>0xE</code> pitch down.</dd>
     <dt>Hand cursor</dt>
-    <dd>A 16x16 pointing-finger <code>POLY_FT4</code> (CLUT row 511 sub-palette 7), the <a href="field-menu.html#list-kernel">list kernel's</a> <code>FUN_8002B994(0, browsing, WX - 6, row_y)</code>: <code>x = 168</code> plus the bob table's <code>-2..2</code> (<code>167</code> on this capture), <code>y = 45 + 14*row</code> - row pitch 14.</dd>
+    <dd>A 16x16 pointing-finger <code>POLY_FT4</code> (CLUT row 511 sub-palette 7), the <a href="field-menu.html#list-kernel">list kernel's</a> <code>FUN_8002B994(0, browsing, WX - 6, row_y)</code>: <code>x = 168</code> plus the bob table's <code>-2..2</code> (<code>167</code> on this capture), <code>y = 45 + 14*row</code> - row pitch 14. The hand bobs off the pause hands' shared timer, and the quad spans 15 texels over 16 pixels, so the body stands one pixel right of the call.</dd>
     <dt>Rows</dt>
     <dd>Eight per page on the list kernel's node <code>(WX, WY, w, h) = (174, 36, 131, 120)</code> (read off the live node in the state; placement record <code>0x16</code>'s content box <code>(174, 38)</code>). The name is at <code>WX + 0xC</code> on the hand's own <code>row_y</code>, ink from <code>y = 47</code>; the bag count is in the three-cell number field at <code>WX + 0x6C</code>. Ink 7, ink 0 for a disabled row - its enable bit, not the hand.</dd>
     <dt>Header</dt>
