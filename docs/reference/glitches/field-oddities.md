@@ -69,7 +69,10 @@ those are is not known. That is why the entry stays partial.
    ```
 
    The two prints above it in the same routine sit behind `gp+0x3B8`, the development counter.
-   This one does not: it runs whenever the counter is non-zero.
+   This one does not: it runs whenever the counter is non-zero. The formatter has no gate of its
+   own either: `FUN_8001A068` reads no flag before its format loop, and its glyph emitter
+   `FUN_8001A374` tests only the primitive cursor `_DAT_1F8003A0` (`0x8001A380..0x8001A388`) and
+   a blank character, so the text draws on any machine that runs this code. Grade `disassembly`.
 2. The counter `0x8007B8A0` has three other references. Stage init `FUN_8001E1B4` clears it
    (`sh zero` at `0x8001E304`). The other two are a load and a store in the actor spawn
    `FUN_80020DE0`:
@@ -342,8 +345,6 @@ battle.
   a walked climb with random battles and a fought Golem. Terra's own actors, parts left by trigger
   records the replay skips, and actors the walked route leaves behind are all untested.
 - Why the count is 2 in every report and never 1 or 3.
-- The dev text formatter `FUN_8001A068` is not traced for a gate of its own. The recording shows
-  it drawing in an emulator; that it draws on a retail console rests on a relayed report.
 
 ## No encounters in Jette's Absolute Fortress
 
@@ -711,8 +712,13 @@ breakpoint at `0x801D2F84`, reach the exit, and read byte `0x8008575A` on the ov
 - The end-to-end observation: a played castle escape that finishes under 1:00 and a save that then
   shows the flag. A player's test confirms the outcome (no encounters, no Door of Light); the bit
   itself, `0x04` at save-block `+0x161A` in such a file, has not been read.
-- A native clear of flag `0x15` through a computed id is not excluded by the constant-id sweep;
-  none of the computed clear sites reads as touching it.
+- A native clear of flag `0x15` through a computed id is not excluded by the constant-id sweep.
+  The clear helper `FUN_8003CE34` has seven call sites in PROT 0897 whose id is not an immediate:
+  two take `0x10` (`0x801D2B04`, `0x801D2E64`), one is the script op's own arm (`0x801E35B8`), and
+  four read the id from data: an actor record's `+0x04` (`0x801D3E04`), a band loop off a base
+  (`0x801EF0B0`, `0x801EF120`) and the tile-descriptor record at `*0x8007B450` (`+0x07` at
+  `0x801EF60C`, `+0x02` at `0x801F0B8C`). Scanning those three data sources disc-wide for `0x15`
+  settles it.
 - The locked early visit is read from the scripts, not walked.
 - Whether the entrance scene is walked again once the collapse flag is set: after the closing
   cutscene, or on a later visit from the overworld.
@@ -821,6 +827,19 @@ The same arm clears flag `0x0E` one byte earlier (`0x8003B540`) with no conditio
 every re-entry of that kind, not only after a random battle; a scene change through a door takes
 the other side of the `0x8003B510` branch and leaves the water flags alone (read from the branch,
 not captured).
+
+Three code paths store `2` in the resume word, and so reach the clean-up on the next scene init:
+the battle frame driver `FUN_80046A20` when a battle ends (`0x80046E28`, taken only when the word
+is already non-zero), the minigame exit `FUN_80026018` that every mode-24 minigame tail-calls
+(`0x80026094`, unconditional), and the STR movie overlay PROT 0970 returning to the field
+(`0x801CEF18`, the resume arm: the one post-play arm that copies no scene name). A battle cast
+module in PROT 0969 copies its own value in at `0x801F6FF4`. Every other store writes `0` or `1`.
+So a minigame left in place or a movie that resumes the scene clears the two water flags too; a
+scripted fight is a battle and takes the first path. Both non-battle paths also raise the
+party-survived bit `0x8007BD60 |= 0x80` before they hand back (`0x800260AC`, `0x801CEA94`), so the
+arm takes its won-fight branch: flag 1 set, flag 0 cleared, never the game over. Grade
+`disassembly`. The port runs the same stores on both returns (`World::apply_warp_return_flags`,
+called from `World::minigame_return_warp` and the FMV resume hand-off).
 
 #### The two springs
 
@@ -939,8 +958,6 @@ watch on the byte catches the clear at `0x8003B568`.
 
 ### Open questions
 
-- Which other same-scene re-entries (`_DAT_8007B8B8 == 2`) besides a battle return reach the
-  clean-up, for example a scripted fight or a cutscene that resumes in place.
 - Which spring is on which side on screen: the placements give tiles, and the camera decides left
   and right.
 - Whether the colour is also visible in the water's texture.
@@ -1102,6 +1119,14 @@ rows; every other row survives:
 | `tunnelb`, Fire Path | Stone Lizard + two Warman | 134 | runaway copy |
 | `nilboa`, Nivora Ravine | two Amethyst + Neo Grude | 131 | bus error |
 | `nilboa`, Nivora Ravine | one Amethyst | 102 | runaway copy |
+| `dolk2`, Drake Castle after the boss (streamed MAN, PROT entry 70) | Drake Ghost + Gimard | 135 | bus error |
+
+The streamed MAN variants are evaluated the same way: `asset formation-census --random-rows` lists
+every rollable row of the bundle and streamed MANs alike, and the script's `--streamed-rows` run
+over the streamed ones (68 distinct formations in 11 carriers: `dolk2`, `rikuroa`, `rikuroa2`, `balden2`, `ropeway2`,
+`doman`, `taiku`, `taiku2`, `nilboa2`, `edbalden`, `eddoman`), each against its scene's own field
+data, predicts one more freeze, the `dolk2` row above. None of their edge rows flips to a freeze.
+Grade `inference` (the script's simulation, as for the bundle rows).
 
 Three rows sit within the fit's error of a sector boundary, where the neighbouring count gives the
 other answer:
@@ -1163,9 +1188,12 @@ climbing past `0x800740EC`. Escaping the same fight with Run returns to the fiel
 - Whether the party (members, equipment) moves the stager or the free block. Every capture used
   one party.
 - The `0xA8` slack is fitted, not traced to the node it stands for.
-- The world-map rows (Drake Kingdom, Gobu Gobu) assume the world map's field-back read is the same
-  as a field scene's; no world-map flute escape was captured.
-- Formations in the streamed MAN variants are not evaluated.
+- The world-map rows (Drake Kingdom, Gobu Gobu). The read is the same code on the world map: the
+  battle teardown in `SCUS_942.54` stages PROT 0978 whatever the mode, and `0x801F726C..0x801F7298`
+  reads from the entry in `0x80084540` with no scene-kind test (the one gate, `0x8007B8C2` at
+  `0x801F724C`, is the retail-disc flag, always 1). What is untested is the heap: that the world
+  map's battle leaves the stager at `0x800B9900` with the monster blocks directly below it. One
+  world-map flute escape with `fbr_sec` logged settles it.
 - Whether other summon-flute or item captions survive an escape the same way.
 
 ## Gaza 2 softlock

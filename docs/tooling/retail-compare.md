@@ -2246,7 +2246,13 @@ A walk-clip capture saved on the arrival itself, the cursor `ctx[+0x15]` still `
 Its walk start takes the RAM's counter as the arrival reading: the table on that pass is the approach's case 6, which `0x19` armed on its way out, not case 7's ladder, so `strike_passes_off_table` reads no pass count off it. Read off the ladder, `battle_nilboa_lucifer_strike`'s arrival came out `530`, the replay walked four passes from `z = 600` and reached the gate mid-glide from the earlier actor's framing (`camera` `.845`); retail's position ring `+0x4C` shows a 27-pass walk at `48` units a pass from `z = 1600`, the ring jumping `800` units back from its seat at the clip boundary before it (the cursor ring falls from `112` to `0` on that slot). Seated on the counter `568`, the replay's walk runs to retail's arrival reading and its camera lands on retail's (`camera` `.845` to `1.000`).
 A capture on the same arrival pass whose staged idle has already committed (cursor `0`, accumulator `0`, clip `0`) is not a walk-clock capture, but its counter is the walk's last reading too, where the accumulator rule adds the arrival pass and the loop's first (`RetailBattle::arrival_pass`).
 On that pass the table was armed before the body moved: the poll's case 6 runs ahead of the pass's anim tick, which cuts the walk clip and steps the attacker back off the arrival, and ahead of the pass's re-face. So the endpoint frames the attacker's position-ring slot `1`, not the RAM's live pair, on the heading the pass before left, which the table names (`counter - yaw`, plus the half turn on style bit 0): `battle_geremi_spikefish_strike`'s table ends on `(-188, 321)`, its ring slot `1`, where the RAM holds `(-219, 417)`.
-The headless framing endpoint is read with the attacker seated there (`RetailBattle::arrival_arm_snaps`), then the bodies stand on the RAM's ground. Placing the walk on the counter alone cost the states whose endpoint the step-back moved furthest (`battle_tunnela_mad_bird_strike` `.996` to `.981`, `battle_geremi_spikefish_strike` `.999` to `.989`); with the arm seat every arrival-pass strike in the corpus reads `camera` `1.000` (`battle_garmel_zeto_strike` `.988` to `1.000`). Case 6 frames the live pair itself, so the seat moves no body pair: seated through the body pair the replay's pose centroid put Gimard's endpoint `43` units off retail's.
+The headless framing endpoint is read with the attacker seated there (`RetailBattle::arrival_arm_snaps`), then the bodies stand on the RAM's ground.
+The arm read the counter the RAM holds (the poll drifts it in its prologue and arms after), and the probe may stand a rung on, so the endpoint takes the difference back (`battle_map01_hornet_strike`: `588` against `584`, `camera` `.993` to `1.000`).
+Its focus is the law's arm on that seat outright: carrying the replay's own
+endpoint by the snap's move kept wherever the replay's walk ended, which can
+stand off retail's ring slot across the walk (`battle_nilboa_lu_delilas_strike`
+`-14` where retail's slot reads `0`, and some forty arrival-pass strikes `9` to
+`15` units off on one axis); on the law's own arm the live focus is retail's. Placing the walk on the counter alone cost the states whose endpoint the step-back moved furthest (`battle_tunnela_mad_bird_strike` `.996` to `.981`, `battle_geremi_spikefish_strike` `.999` to `.989`); with the arm seat every arrival-pass strike in the corpus reads `camera` `1.000` (`battle_garmel_zeto_strike` `.988` to `1.000`). Case 6 frames the live pair itself, so the seat moves no body pair: seated through the body pair the replay's pose centroid put Gimard's endpoint `43` units off retail's.
 The displayed frame of such a capture stands two passes back on the walk, and each of those passes re-armed case 6 on the walker's live pair a ring stride further back: the arm of pass `k` back read ring slot `k + 1` (`arrival_end_shift`).
 Walked back against the RAM's endpoint alone, the frame stands short of a camera that was chasing the walk (`battle_map02_lip_kid_strike` draws focus `(255, 687)`, ring slot `1` its endpoint `(83, 224)`); walked back against the walker's slots it draws `(243, 657)`, and the near body that seemed a few pixels off sits on retail's. `image` rises `.890` to `.980` there, `battle_retona_lip_king_strike` `.904` to `1.000`, `battle_map02_death_wings_strike` `.888` to `.993`, `battle_deene_lapis_strike` `.897` to `.961`, `battle_garmel_zeto_strike` `.932` to `.990`; of the arrival-pass strikes only `battle_town01_queen_bee_strike` moves the other way, one block (`.998` to `.997`).
 The walk back steps those passes on the frame history's step, so it takes the shift only where the older ordering table's floor confirms that step (`arrival_end_shift_confirmed`): `battle_noaru_songi_strike` (history `3`, floor `4`) reads `.966` on the RAM's endpoint and `.945` on the walker's, and keeps the former.
@@ -5221,6 +5227,16 @@ magic-band stills that carry a second root, no other moves.
 `battle_jou_orb_v3_grand_beam_mid_cast`'s replay carries its yaw to `68`
 against roots `47` / `44`, and keeps the lower.
 
+No guard on the replay's landing parts the eye's and the focus's roots. Over
+the twenty-one magic-band stills that carry a second root they part by two or
+three units, inside what a replay lands on. Where the gate gap is zero the
+carried pose names the upper root twice, `battle_jou_orb_v3_grand_beam_mid_cast`'s
+TR z and `battle_rikuroa_caruban_fire_breath_mid_cast`'s TR y, and both read
+lower on it (`.998` to `.997`, `.999` to `.998`). The one still that reads higher
+on its upper eye and focus roots, `battle_nilboa_aluru_v2_aluru_cannon_mid_cast`
+(`.982` to `.985`), has its replay land on the lower focus x exactly. Taking
+every upper root instead costs the two Caruban stills `.02` each.
+
 **Each pass on its own step.** The two passes the walk-back undoes need not
 share a step. The frame driver stores a duration of `0x2D0` hsyncs or more in
 the history as the `0x2BC` clamp but takes the step off the raw duration
@@ -5361,6 +5377,48 @@ table the eye stood at depth `1965`, closer than any pose the seed's ease
 passed through; one pass back it stands at `2457`, and the frames read `.656`
 to `.744`.
 
+A walk-in body's walk that began inside the display lag crosses two such
+arms. The walk-in bodies store the yaw counter's `0x200` rung on arm 0 and
+frame case 6 there on a style arm 0 rolls (`ctx[+0xD] = rand() % 4`), where
+every later `0x70` pass stores `1` and frames half a turn round
+([cast-module](../subsystems/cast-module.md#capture-walk-in-bodies)). A
+capture whose counter stands within a rung of `0x200` is one pass past arm 0,
+so its frame on screen was drawn on the band entry's table: the walk back
+undoes the RAM's pass exactly, then runs on along the half-turned table where
+arm 0's may have framed the other side. `tunnelc_xain_pre_bloody_horns`'s film
+shows it. The pass its twin still holds (yaw `2991`, counter `514`) re-armed
+toward `3661`, arm 0's pass (counter `512`) toward `1612` (style `0`, `0x200`
+less the heading `2996`), and the frame on screen stood at `3105` on the
+`0x6F` table, where the walk back reads `2719`. There the image child keeps
+its own replay's pose and ghost bits (`RetailBattle::walk_entry_displayed`,
+`LEGAIA_BATTLE_CAM_OWN_DISPLAYED`), once the replay set out from retail's cast
+start (below). Set out from the seed's camera its band entry eases onto
+another pose (`battle_tunnelc_xain_bloody_horns_mid_cast`: yaw `3056` against
+retail's about `3100`), and that still keeps the walk back (`.854`; its own
+pose reads `.843`).
+
+**The cast's own start.** A mid-cast RAM does not hold the camera its cast set
+out from, and the band entry's ease (`0x28` to `0x6F`, re-armed every pass on
+`ceil(gap / 0xC)`) still carries that start a dozen passes on. A harvest run
+with `LEGAIA_SAVE_PRE` keeps the same run's state at the acting seat's `0x0A`,
+and the mid-cast scenario names it as its `cast_start_source`. The corpus reads
+that state's camera (`RetailObs::seat_cast_start`, the report's
+`cast_start_source` detail), and the image child stands its camera on it the
+first tick the caster sits in `0x0A` (`LEGAIA_BATTLE_CAM_START`). From
+`tunnelc_xain_pre_bloody_horns` the engine's cast film holds retail's camera to
+the unit through `0x6E`, `0x6F` and the walk's first passes, and
+`battle_tunnelc_xain_bloody_horns_2_mid_cast` reads `.766` to `.935`. The other
+paired stills (the enemy corpus's `*_pre_*` states beside their mid-casts)
+stand on the walk back's pose at the gate, so the seat moves none of them.
+The same harvest's Bull Charge pair (`tunnelc_xain_pre_bull_charge`) films to
+the unit through `0x6E`, `0x6F` and the capture band's first arms and names its
+source (`battle_tunnelc_xain_bull_charge_2_mid_cast` `1.000`). Its Terio Punch
+pair's film parts at `0x6E` on the frame step (the engine runs a step-`3` pass
+where retail runs `2`), so `battle_tunnelc_xain_terio_punch_2_mid_cast` (`.998`)
+names none. A recording is not byte-repeatable
+([PCSX-Redux](pcsx-redux-automation.md#a-recording-is-not-byte-repeatable-at-any-speed)),
+so a still with no pre-cast state of its own run cannot be given one.
+
 #### A caster's heading on a cast on itself
 
 The cast begin skips its facing store for a self target (`beq v0,t2` at `0x801E4350`), so a monster casting on itself keeps the heading its last turn left, and a module frames from it. The seed stands the caster on the capture's (`RetailBattle::seeded_facing`): `battle_nilboa_neo_grude_power_up_mid_cast` holds heading `0` on the Power Up shot's yaw `0x800 - facing`, where the replay stands at `2048` and frames the half-turn.
@@ -5442,10 +5500,29 @@ law rather than an eight-unit slack (`battle_jou_party_gala_chain_mid` `camera`
 `.979` to `1.000`, `battle_ropeway_party_gala_flying_knee_mid` `.981` to
 `1.000`).
 
-What the walk back cannot recover is the heading on the pass a target's hit
-reaction re-faced it: `battle_ropeway_party_gala_flying_knee_late` walks back to
-yaw `2143` where retail's frame stood at `2152`, and reads `.876` against the
-film pose's `.985`. Nor does it settle the pass steps where the history and the
+What the RAM cannot recover is the heading on the pass a target's hit
+reaction re-faced it: the rings keep no heading, so the target's ring slot from
+before the re-face decodes turned by the new one. An earlier state of the same
+strike still holds the old heading, and the scenario names it as its
+`strike_source`; the walk back decodes that slot on the source's heading where
+the source holds the target on the same clip record
+(`retail_compare_battle::with_earlier_headings`). From
+`battle_ropeway_party_gala_flying_knee_mid` the late capture's slot-`3` target
+pose decodes to `(28, -21)`, the retail film's, where the RAM's heading put it at
+`(24, -14)`, and the walk back lands on yaw `2149` (`2143` before; retail's frame
+stood at `2152`). The last three units were the attacker's side of the same
+store: of the ring pairings that rebuild both the heading the RAM's pass stored
+and the one its arm read, the walk back took the first within the slack, `(0,
+1)`, `2` off each, which reads `819` two passes back. The arm's heading is the
+table's own and exact, where the stored one depends on where in the pass the
+state was cut, so a pairing is ranked on the arm's heading first: `(1, 1)`
+rebuilds the arm's `807` exactly (the store `4` off) and reads the film's
+`822`. On it the walk back lands on `2152`, `image` `.877` to `.985`, and
+`battle_garmel_party_noa_lizard_tail_mid` reads `.983` to `.988`. The pairing is named by hand
+where a film confirms it: a target can turn between two states without a clip
+commit, and from `battle_garmel_party_noa_lizard_tail_open` the
+`battle_garmel_party_noa_lizard_tail_mid` walk back turns `73` units and reads
+`.983` to `.879`. Nor does it settle the pass steps where the history and the
 floor disagree (`battle_jou_party_vahn_chain_late`: steps read `3, 3`, the film
 ran `4, 3`, yaw `3198` against `3206`).
 

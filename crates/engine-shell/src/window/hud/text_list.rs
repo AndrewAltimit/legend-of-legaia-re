@@ -374,6 +374,15 @@ impl PlayWindowApp {
             let out = self.boot_ui_draws(w, h);
             if self.pause_menu_screen_up() {
                 ranges.menu = 0..out.len();
+            } else if self.pause_save_screen_up() {
+                // While menu windows slide to or from the Save screen they
+                // share the frame with it: the menu's rules place it all by
+                // window, as the page does. Settled, the screen is its own.
+                if self.pause_menu_windows(w, h).is_empty() {
+                    ranges.save = 0..out.len();
+                } else {
+                    ranges.menu = 0..out.len();
+                }
             }
             return (out, ranges);
         }
@@ -927,6 +936,9 @@ pub(in crate::window) struct HudGroupRanges {
     pub menu: std::ops::Range<usize>,
     /// The shop family's texts.
     pub shop: std::ops::Range<usize>,
+    /// The pause menu's Save / Load screen's texts (the whole list while it
+    /// owns the frame).
+    pub save: std::ops::Range<usize>,
 }
 
 /// Quarter steps a fitted plate scales by ([`fit_draws_into`]).

@@ -404,13 +404,17 @@ casts logged this way produced the table of pen positions above, with no X off t
 the common outcome logs X = 106 at Y = 150; the other (one cast in eight, reached in the capture by
 writing zero to `0x801F8534` at the load at `0x801F7964`) logs X = 127 at Y = 170.
 
+Id `0xFE` is the Point Card: state `0x3C`'s item leg tests the acting member's `+0x1DF == 0xFE`
+(`0x801E3C44..0x801E3C4C`) and sets the banner's X to `0x7C` (`0x801E3C50..0x801E3C58`), so the
+banner names a Point Card used in battle, the item whose strike spends the card's bank
+([item effect table](../../formats/item-effect-table.md)). Grade `disassembly`.
+
 "Points returned" goes through the HUD placement table, not `FUN_8003541C`, and is not captured:
 read the halfwords at `0x80076C10 + 0x722` / `+0x72A` while the banner is up and expect `0x007C`.
 
 ### Open questions
 
 - Why ten modules centre on 166 or 172. They do so on the Japanese disc as well, so it is not a localisation artefact; the intent is unknown.
-- Which in-game event produces id 0xFE and the "Points returned" banner (taken from the existing battle-action notes, not traced here).
 
 ## Super Art and Miracle finisher names are off-centre
 

@@ -1718,13 +1718,14 @@ fn party_strike_yaw_end_shift(ram: &[u8], ctx: u32, actor: u32, target: u32) -> 
     };
     // `(bearing(target body -> attacker live) + 0x800) & 0xFFF`, from
     // position-ring slot `o + k` onto the target's slot-`q + k` pose.
-    let stored = |o: u32, q: u32, k: u32| {
+    let stored_on = |o: u32, q: u32, k: u32, facing: Option<i32>| {
         let a = pos(o + k);
-        let t = super::framing_body::body_pair_on_ring_slot(ram, target, q + k)?;
+        let t = super::framing_body::body_pair_on_ring_slot_facing(ram, target, q + k, facing)?;
         Some(i32::from(
             bearing_12bit_approx(t[1], t[0], a[1], a[0]).wrapping_add(0x800) & 0xFFF,
         ))
     };
+    let stored = |o: u32, q: u32, k: u32| stored_on(o, q, k, None);
     // The heading the RAM's arm read is the table's own: case 7's yaw is
     // `ctx[+0x6DA] + 0x900 - heading`, half a turn on for an odd style
     // `ctx[+0xD]`, so the endpoint and the counter name it exactly.
@@ -1737,28 +1738,43 @@ fn party_strike_yaw_end_shift(ram: &[u8], ctx: u32, actor: u32, target: u32) -> 
     // both the heading the RAM's pass stored and the one its arm read.
     let facing = i32::from(game_anchors::u16_at(ram, actor + 0x46));
     let off = |h: i32, want: i32| ((h - want + 2048).rem_euclid(4096) - 2048).abs();
+    // The arm's heading is the table's own and exact, where the stored one
+    // depends on where in the pass the state was cut, so a pairing is ranked
+    // on the arm's heading first (`battle_ropeway_party_gala_flying_knee_late`:
+    // `(1, 1)` rebuilds the arm's `807` exactly and the store `4` off, and
+    // reads the film's `822` two passes back, where `(0, 1)`, `2` off each,
+    // reads `819`).
     let ((o, q), miss) = [(0u32, 1u32), (1, 1), (0, 0), (1, 2)]
         .into_iter()
         .filter_map(|(o, q)| {
-            let miss = off(stored(o, q, 0)?, facing).max(off(stored(o, q, 1)?, h1));
-            Some(((o, q), miss))
+            let arm = off(stored(o, q, 1)?, h1);
+            let store = off(stored(o, q, 0)?, facing);
+            Some(((o, q), arm.max(store), arm))
         })
-        .min_by_key(|&(_, d)| d)?;
+        .min_by_key(|&(_, d, arm)| (arm, d))
+        .map(|(p, d, _)| (p, d))?;
     // The pose decode turns each slot by the target's heading in the RAM: a
     // clip commit between the slots (a hit reaction re-facing the target)
     // leaves the older slot's pose turned wrong, and the rings keep no
     // heading to put it right (`battle_ropeway_party_gala_flying_knee_late`:
     // the target's slot-`3` pose decodes to `(24, -14)` where a retail film
-    // of the strike reads `(28, -21)`, a heading `21` off). The counter's
+    // of the strike reads `(28, -21)`, a heading `21` off). An earlier state
+    // of the same run that still holds the target on the older clip names
+    // the heading that slot stood on (`strike_source`,
+    // [`super::framing_body::earlier_heading`]); without one the counter's
     // drift is still exact, so that pass takes it and no turn.
     let record = |k: u32| game_anchors::u32_at(ram, target + super::ram_read::RING_RECORD + k * 4);
     if miss > HEADING_REBUILD_SLACK {
         return None;
     }
-    if record(q + 1) != record(q + 2) {
-        return Some(-drift);
-    }
-    let h2 = stored(o, q, 2)?;
+    let h2 = if record(q + 1) != record(q + 2) {
+        match super::framing_body::earlier_heading(target, record(q + 2)) {
+            Some(h) => stored_on(o, q, 2, Some(h))?,
+            None => return Some(-drift),
+        }
+    } else {
+        stored(o, q, 2)?
+    };
     let turn = (h1 - h2 + 2048).rem_euclid(4096) - 2048;
     Some(turn - drift)
 }

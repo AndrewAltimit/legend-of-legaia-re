@@ -1,0 +1,357 @@
+//! The widescreen UI layout presets on real screens: at every common
+//! widescreen size, every window, panel and plate a preset places stays
+//! inside the frame by `ui_layout::SAFE_MARGIN`, and no two that stand
+//! apart in the retail layout overlap once placed.
+//!
+//! The screens are the windows retail draws, as stage rects `[x, y, w, h]`
+//! (frame and border included): the pause menu's off the menu window table
+//! (`MENU_WINDOW_FALLBACK`, the descriptor rects grown by the 8-pixel
+//! border `MenuRects::pause_windows` adds), the battle HUD's, the field
+//! readout's, the dialogue box's and the shops' as the builders place them
+//! (measured off 4x Original captures of `play-window`). One quad stands for
+//! each window: the layout moves whole elements, so a window's pieces and
+//! glyphs land where its frame does.
+
+use legaia_engine_camera::widescreen::UiLayoutPreset;
+use legaia_engine_ui::TextDraw;
+use legaia_engine_ui::pause_menu::MENU_WINDOW_FALLBACK;
+use legaia_engine_ui::ui_layout::{
+    LayoutFrame, SAFE_MARGIN, UiGroup, WindowElement, apply, apply_windows,
+};
+use legaia_game_tables::menu_windows::window_ids as w;
+
+/// Surfaces the presets must fit: 16:9 at 720, 960 (the 4x capture), 1080,
+/// 1440 and 2160 lines; 21:9 at 960, 1080 and 1440; 16:10 at 960 and 1200;
+/// and a 1080p window less its decorations.
+const FRAMES: [(u32, u32); 11] = [
+    (1280, 720),
+    (1708, 960),
+    (1920, 1080),
+    (2560, 1440),
+    (3840, 2160),
+    (2240, 960),
+    (2560, 1080),
+    (3440, 1440),
+    (1536, 960),
+    (1920, 1200),
+    (1866, 1048),
+];
+
+/// How the host hands a screen to the layout.
+#[derive(Clone, Copy)]
+enum Kind {
+    /// `apply`: elements joined from the draws.
+    Joined,
+    /// `apply_windows`: elements named by window.
+    Windows,
+}
+
+struct Screen {
+    name: &'static str,
+    group: UiGroup,
+    kind: Kind,
+    rects: Vec<[i32; 4]>,
+}
+
+/// A pause-menu window's frame: its descriptor rect grown by the border.
+fn menu_window(id: usize) -> [i32; 4] {
+    let (_, (x, y, ww, hh)) = *MENU_WINDOW_FALLBACK
+        .iter()
+        .find(|(i, _)| *i == id)
+        .expect("a pinned window");
+    [x - 8, y - 8, ww + 16, hh + 16]
+}
+
+fn screens() -> Vec<Screen> {
+    let menu = |name, ids: &[usize], extra: &[[i32; 4]]| Screen {
+        name,
+        group: UiGroup::Menu,
+        kind: Kind::Windows,
+        rects: ids
+            .iter()
+            .map(|&i| menu_window(i))
+            .chain(extra.iter().copied())
+            .collect(),
+    };
+    // The battle roster's three panels (`battle_chrome::panel_seats`).
+    let panels = [[7, 164, 102, 48], [109, 164, 102, 48], [211, 164, 102, 48]];
+    // The breadcrumb trail on row 8: the round, the actor, the command.
+    let crumbs = [[8, 8, 50, 19], [61, 8, 41, 19], [104, 8, 62, 19]];
+    vec![
+        Screen {
+            name: "battle roster and round prompt",
+            group: UiGroup::Battle,
+            kind: Kind::Joined,
+            rects: panels
+                .iter()
+                .copied()
+                .chain([[96, 50, 51, 19], [154, 52, 14, 15], [173, 50, 51, 19]])
+                .collect(),
+        },
+        Screen {
+            name: "battle command ring",
+            group: UiGroup::Battle,
+            kind: Kind::Joined,
+            rects: vec![
+                crumbs[0],
+                crumbs[1],
+                [196, 28, 63, 19],
+                [152, 60, 63, 20],
+                [220, 62, 14, 15],
+                [240, 60, 63, 20],
+                [196, 92, 63, 20],
+                [208, 172, 103, 15],
+                [8, 188, 303, 20],
+            ],
+        },
+        Screen {
+            name: "battle item window",
+            group: UiGroup::Battle,
+            kind: Kind::Joined,
+            rects: crumbs
+                .iter()
+                .copied()
+                .chain([[166, 28, 147, 135], [8, 122, 158, 41]])
+                .chain(panels)
+                .collect(),
+        },
+        Screen {
+            name: "field party readout",
+            group: UiGroup::FieldHud,
+            kind: Kind::Joined,
+            rects: vec![[12, 9, 94, 42], [111, 9, 95, 42], [212, 9, 96, 42]],
+        },
+        Screen {
+            name: "dialogue box and choice",
+            group: UiGroup::Dialogue,
+            kind: Kind::Joined,
+            rects: vec![[30, 9, 259, 56], [30, 166, 259, 56], [224, 118, 72, 44]],
+        },
+        menu(
+            "pause root",
+            &[w::TOP_COMMAND_LIST, w::TOP_MONEY_TIME, w::TOP_INFO_PANEL],
+            &[],
+        ),
+        menu(
+            "items",
+            &[w::TAB_ITEMS, w::ITEMS_COMMAND, w::ITEMS_LIST, w::ITEMS_INFO],
+            // The info window's widget box below it (`FUN_8002C69C`).
+            &[[6, 156, 160, 56]],
+        ),
+        menu(
+            "magic",
+            &[w::TAB_MAGIC, w::MAGIC_LIST, w::MAGIC_CASTER, w::MAGIC_INFO],
+            &[],
+        ),
+        menu("equip", &[w::TAB_EQUIP, w::EQUIP_PARTY, w::EQUIP_MAIN], &[]),
+        menu(
+            "status",
+            &[
+                w::TAB_STATUS,
+                w::STATUS_PARTY_LIST,
+                w::STATUS_CONDITION,
+                w::STATUS_MAIN,
+                w::STATUS_SUMMARY,
+            ],
+            &[],
+        ),
+        menu("options", &[w::TAB_OPTIONS, w::OPTIONS_MAIN], &[]),
+        Screen {
+            // The Save tab, the location bar and the slot pills with their
+            // hand (the save select's composition, no card inserted).
+            name: "pause save screen",
+            group: UiGroup::Save,
+            kind: Kind::Joined,
+            rects: vec![[6, 4, 80, 29], [103, 4, 207, 29], [114, 96, 70, 32]],
+        },
+        Screen {
+            name: "gold shop",
+            group: UiGroup::Shop,
+            kind: Kind::Windows,
+            rects: vec![
+                [8, 9, 135, 18],
+                [194, 12, 119, 25],
+                [6, 38, 122, 174],
+                [130, 38, 183, 119],
+                [130, 158, 183, 54],
+            ],
+        },
+    ]
+}
+
+/// Lay `screen` out by `preset` on a `sw x sh` surface; each window's
+/// surface rect `[x0, y0, x1, y1]` before and after.
+fn place(screen: &Screen, preset: UiLayoutPreset, sw: u32, sh: u32) -> Vec<([i32; 4], [i32; 4])> {
+    let frame = LayoutFrame::new(sw, sh, sw);
+    let (o, s) = (frame.origin, frame.scale as i32);
+    let quad = |r: [i32; 4]| TextDraw {
+        dst: (
+            o.0 + r[0] * s,
+            o.1 + r[1] * s,
+            (r[2] * s) as u32,
+            (r[3] * s) as u32,
+        ),
+        src: (0, 0, 1, 1),
+        color: [1.0; 4],
+    };
+    // A window the menus draw is a 9-slice frame over a tiled fill, never
+    // one quad as large as a backdrop (which joins nothing and stays): the
+    // windows-kind screens draw each window as 32-pixel tiles.
+    let tiles = |r: [i32; 4]| -> Vec<[i32; 4]> {
+        let mut out = Vec::new();
+        let mut y = r[1];
+        while y < r[1] + r[3] {
+            let h = 32.min(r[1] + r[3] - y);
+            let mut x = r[0];
+            while x < r[0] + r[2] {
+                let w = 32.min(r[0] + r[2] - x);
+                out.push([x, y, w, h]);
+                x += w;
+            }
+            y += h;
+        }
+        out
+    };
+    let pieces: Vec<(usize, [i32; 4])> = screen
+        .rects
+        .iter()
+        .enumerate()
+        .flat_map(|(i, &r)| match screen.kind {
+            Kind::Joined => vec![(i, r)],
+            Kind::Windows => tiles(r).into_iter().map(|t| (i, t)).collect(),
+        })
+        .collect();
+    let mut draws: Vec<TextDraw> = pieces.iter().map(|&(_, r)| quad(r)).collect();
+    let before = draws.clone();
+    match screen.kind {
+        Kind::Joined => apply(preset, screen.group, &frame, &mut [&mut draws]),
+        Kind::Windows => {
+            let windows: Vec<WindowElement> = screen
+                .rects
+                .iter()
+                .map(|&r| WindowElement { drawn: r, home: r })
+                .collect();
+            apply_windows(preset, screen.group, &frame, &mut [&mut draws], &windows)
+        }
+    }
+    let corners = |d: &TextDraw| {
+        [
+            d.dst.0,
+            d.dst.1,
+            d.dst.0 + d.dst.2 as i32,
+            d.dst.1 + d.dst.3 as i32,
+        ]
+    };
+    // Each window's bounds over its pieces, before and after.
+    let mut out: Vec<Option<([i32; 4], [i32; 4])>> = vec![None; screen.rects.len()];
+    let grow = |u: [i32; 4], r: [i32; 4]| {
+        [
+            u[0].min(r[0]),
+            u[1].min(r[1]),
+            u[2].max(r[2]),
+            u[3].max(r[3]),
+        ]
+    };
+    for ((i, _), (b, a)) in pieces.iter().zip(before.iter().zip(&draws)) {
+        let (b, a) = (corners(b), corners(a));
+        out[*i] = Some(match out[*i] {
+            None => (b, a),
+            Some((ub, ua)) => (grow(ub, b), grow(ua, a)),
+        });
+    }
+    out.into_iter().flatten().collect()
+}
+
+fn overlaps(a: [i32; 4], b: [i32; 4]) -> bool {
+    a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+}
+
+#[test]
+fn every_preset_keeps_each_screen_inside_the_frame_and_apart() {
+    let mut failures = Vec::new();
+    for screen in screens() {
+        for &(sw, sh) in &FRAMES {
+            let frame = LayoutFrame::new(sw, sh, sw);
+            if !frame.is_wide() {
+                continue;
+            }
+            let margin = (SAFE_MARGIN * frame.scale as f32).floor() as i32;
+            for preset in [UiLayoutPreset::Wide, UiLayoutPreset::WideLarge] {
+                let placed = place(&screen, preset, sw, sh);
+                for (i, (_, r)) in placed.iter().enumerate() {
+                    if r[0] < margin
+                        || r[1] < margin
+                        || r[2] > sw as i32 - margin
+                        || r[3] > sh as i32 - margin
+                    {
+                        failures.push(format!(
+                            "{} {preset:?} {sw}x{sh}: window {i} {r:?} is past the safe margin",
+                            screen.name
+                        ));
+                    }
+                }
+                for a in 0..placed.len() {
+                    for b in a + 1..placed.len() {
+                        if !overlaps(placed[a].0, placed[b].0) && overlaps(placed[a].1, placed[b].1)
+                        {
+                            failures.push(format!(
+                                "{} {preset:?} {sw}x{sh}: windows {a} and {b} overlap ({:?} / {:?})",
+                                screen.name, placed[a].1, placed[b].1
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn wide_large_sits_between_wide_and_a_quarter_larger() {
+    // The battle roster at 1080p: Wide Large draws its panels larger than
+    // Wide's, and short of a quarter larger.
+    let screen = &screens()[0];
+    let width = |preset| {
+        let p = place(screen, preset, 1920, 1080);
+        p[0].1[2] - p[0].1[0]
+    };
+    let (wide, large) = (
+        width(UiLayoutPreset::Wide),
+        width(UiLayoutPreset::WideLarge),
+    );
+    assert!(large > wide, "{large} > {wide}");
+    assert!(
+        (large as f32) < wide as f32 * 1.2,
+        "{large} short of a quarter on {wide}"
+    );
+}
+
+#[test]
+fn original_moves_nothing() {
+    for screen in screens() {
+        for &(sw, sh) in &FRAMES {
+            for (before, after) in place(&screen, UiLayoutPreset::Original, sw, sh) {
+                assert_eq!(before, after, "{} {sw}x{sh}", screen.name);
+            }
+        }
+    }
+}
+
+/// The Items and Magic lists widen only where both screens still fit with
+/// the wider list: a column more on 21:9 under either wide preset, none on
+/// 16:9 or 16:10 (no room beside the left column), never under Original.
+#[test]
+fn list_windows_widen_only_where_both_screens_fit() {
+    use legaia_engine_ui::pause_menu::MenuRects;
+    let rects = MenuRects::new(None);
+    for &(sw, sh) in &FRAMES {
+        let frame = LayoutFrame::new(sw, sh, sw);
+        let cols = |p| rects.fitting_list_columns(p, &frame, 3);
+        assert_eq!(cols(UiLayoutPreset::Original), 1, "{sw}x{sh}");
+        let ultrawide = sw * 9 > sh * 20;
+        for p in [UiLayoutPreset::Wide, UiLayoutPreset::WideLarge] {
+            assert_eq!(cols(p), if ultrawide { 2 } else { 1 }, "{p:?} {sw}x{sh}");
+        }
+    }
+}

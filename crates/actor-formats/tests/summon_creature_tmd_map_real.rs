@@ -235,3 +235,34 @@ fn cast_record_stat_heads_are_their_own_bodies() {
         eprintln!("0x{spell:02X}: {head:?}");
     }
 }
+
+/// The cast record's `+0x1F` is the size the range law `FUN_8004E2F0` reads
+/// for the creature: slot 7 resolves through `0x801C9348[4]`, the pointer
+/// `FUN_801F19EC` installs on the streamed record. Captured
+/// (`scripts/pcsx-redux/forced_battle.py` on `battle_jou_theeder_v3_strike`):
+/// Zenoir's record reads `30` there, so its range test against a size-14
+/// Theeder sums to `(30 + 14) * 3 / 5 = 26` and answers in range under
+/// `26 * 16 = 416`; Gimard's reads `18` (sum `19`).
+#[test]
+fn cast_record_size_is_the_creatures_range_size() {
+    let Some(root) = root() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN / extracted absent");
+        return;
+    };
+    let summon = entry_bytes(&root, "0893_").expect("summon.dat entry 893");
+    let size = |spell: u8| {
+        summon_readef::cast_record_stats(&summon, spell)
+            .expect("stat head")
+            .size_class
+    };
+    for c in SUMMON_CREATURES {
+        eprintln!(
+            "0x{:02X} {:10} size {}",
+            c.spell_id,
+            c.name,
+            size(c.spell_id)
+        );
+    }
+    assert_eq!(size(0x86), 30, "Zenoir");
+    assert_eq!(size(0x81), 18, "Gimard");
+}

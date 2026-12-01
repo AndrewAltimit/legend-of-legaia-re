@@ -5,6 +5,8 @@
 #   - site/wasm/        -- the tool bundle (crates/web-viewer)
 #   - site/wasm/play/   -- the play bundle (crates/web-play-bundle), for the pages
 #                          scripts/ci/page-bundles.toml names
+#   - site/wasm/party/  -- the play page's party module (crates/web-party), loaded
+#                          only when a pack names a party; built with the play bundle
 #   - crates/*/pkg/     -- raw wasm-pack output of each
 #
 # Requirements: rustup target add wasm32-unknown-unknown; cargo install wasm-pack
@@ -102,6 +104,7 @@ if [[ "${ONLY}" != "play" ]]; then
 fi
 if [[ "${ONLY}" != "tool" ]]; then
     build_bundle play crates/web-play-bundle legaia_web_play_bundle "${REPO}/site/wasm/play"
+    build_bundle party crates/web-party legaia_web_party "${REPO}/site/wasm/party"
 fi
 
 # Re-stamp the pages: every page carries window.LEGAIA_WASM_V (the content version
@@ -110,4 +113,4 @@ fi
 # cached those bytes under the old key serves them stale on the next rebuild.
 python3 "${REPO}/site/_gen.py" >/dev/null
 
-echo "[build-wasm] done. site/wasm/ and site/wasm/play/ are in sync with their crates (pages re-stamped)."
+echo "[build-wasm] done. site/wasm/, site/wasm/play/ and site/wasm/party/ are in sync with their crates (pages re-stamped)."

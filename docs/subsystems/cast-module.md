@@ -2469,7 +2469,22 @@ the victim, calls `FUN_800319A8(0)` (`0x801F7BE0`) before it raises the readout 
 (`0x801F8104`), so retail's shatter runs with no attack name over it. The port kept
 `Vertical Hammer` up through arm 12. Grade `disassembly` + `capture`.
 
-**Stepping over the victim.** Arm 8 holds on `FUN_8004E2F0(7, victim)` (`0x801F7628`) while clip 2's root motion walks the creature on a fixed facing, and it has no other exit. The step is `speed * frame step * +0x21D / 8`: speed 255, step 4 and rate 4 go 510 units a pass, and a foe of `+0x1F = 14` answers in range only inside a window 448 across. So the creature can step clean over the window and walk off the stage for good, the action never ending. The port lets the poll pass on the first pass beyond the victim (`World::creature_ran_past`), a guard that reads false on any walk that lands. The arithmetic is retail's at the frame step the table measures; whether a retail fight has hung this way is [an open question](../reference/open-rev-eng-threads.md#zenoirs-walk-over-a-small-window).
+**Stepping over the victim.** Arm 8 holds on `FUN_8004E2F0(7, victim)`
+(`0x801F7628`) while clip 2's root motion walks the creature on a fixed
+facing, and it has no other exit. The step is `speed * frame step * +0x21D /
+8`: speed 255, step 4 and rate 4 go 510 units a pass. The range law reads slot
+7's size off `0x801C9348[4]`, the cast's streamed actor record `FUN_801F19EC`
+installs, so the window is `(creature + victim) * 3 / 5 * 16` units either
+side: Zenoir's record reads `30`, and against a Theeder (`+0x1F = 14`) the
+compare's sum reads `26`, a window of `416` either side, which a 510-unit
+stride cannot clear. Captured with the [forced-battle
+probe](../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+on `battle_jou_theeder_v3_strike` against each of the three Theeders and
+against one moved between two stride points: the poll returned `1254`, `744`,
+then `0` at `235`, and arm 8 exits every time. The port reads the same size
+(`World::creature_size_class`, from the cast record's `+0x1F`);
+`World::creature_ran_past` stays as a guard for a body with no record, read as
+size `0`. Grade `disassembly` + `capture`.
 
 The director `cast_module_camera::zenoir_direct` carries every arm's gate:
 
@@ -4244,6 +4259,15 @@ seats arm 2's ring on the caller's frame now, reached by the walk where its call
 node behind it (`SummonScene::seat_walk`); arms 0 and 1, which write the module's context,
 stay on the tick. Arm 21 of the `0x95` film reads `.996`. Grade `disassembly` + `capture`.
 
+Neither stager record stands before a part calls the stager. Arm 0's bowl `0x801F9450`
+(`FUN_80021B04(caller+0x14, caller+0x24, 0x801F9450, 0x1000)`) and arm 2's ring are seated
+by the stager alone, and its first arm-0 call comes from a part of arm 5. The port's pager
+seats every record of a creature module that no arm names, and it did not know these two
+as the stager's (`creature_stager_records`), so it stood the bowl's orange dome over the
+sky from arm 1 until a halt took it, where a `--retail-parts` recording first holds the
+bowl on arm 5. Arm 2 of the `0x95` film reads `1.000` for `.872` on both the plain and the
+`--retail-steps --rand-track` seats. Grade `disassembly` + `capture`.
+
 Juggernaut's last arm (28, `0x801F81D8`) zeroes the yaw ladder `ctx[+0x6DA]` on its way
 out (`sh zero,0x2(t3)` at `0x801F82CC`), so the Done band's case 6 frames the caster from
 `0`. Left at the body's value, the port's exit camera swung `222` yaw units a pass off
@@ -5503,6 +5527,27 @@ is the module's, moved with two kernels:
   across the `0x1000` wrap ends after its own arc whatever the live word
   reads: PROT 0962's arm-2 shot turns the yaw from `2484` onto `0x011`
   under arm 3's TR z drift and holds there.
+
+A **one-frame cut spends its arc exactly on a step-`1` pass.** Over one
+frame the builder's increment is the whole gap, so on a pass whose step is
+`1` the walker takes the arc to `0`, which `bgez` at `0x8002151C` does not
+count as landed: the task lives one more pass, adds the increment again and
+stores every lane back onto the endpoint, the angles because their arcs go
+negative and the translation and focus lanes because they stand at or past
+it. Whatever the next arm drifts onto a lane the cut moved is spent on that
+pass. PROT 0918's arm 0 cuts TR z onto `3276` and arm 1 adds `2 * scalar *
+step` from the next pass; a `0x90` recording holds `3276` on two vsyncs and
+climbs from the third, which the port reads row for row once the cut walks
+as the walker does. Over the 29 Seru films the rows whose camera parts from
+the recording's fall on eleven and rise on none (`0x90` `383` to `27`, Spoon's
+`0x91` `432` to `15`, Terra's `0x9F` `1299` to `658`), the image means level. On a step of `2` or more the first pass overshoots the arc
+and the task ends there. A module that stores the camera globals itself
+arms no task at all: PROT 0917's arms 3..6 and `0xC` and PROT 0928's arms 3
+and 4 write them with `sw` / `sh` and call no builder (arm 5's stores at
+`0x801F6FB4..0x801F6FD4`), so a drift after one of them stands. The port
+hands those directors' stores in as shots of `0` frames, which land at once
+and arm nothing; kept alive like a cut, Barra's arm-4 store spends the arm-5
+pull and its film reads `.938` for `.949`. Grade `disassembly` + `capture`.
 
 Port: `cast_module_camera` (`ModuleCountdown`, `ModuleFollow`; the shot itself,
 `ModuleShot`, is `battle_cam_script`'s) with one director per module. A director runs on the phase the body is about

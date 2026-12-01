@@ -254,6 +254,13 @@ pub(super) fn attack_short_step<H: BattleActionHost + ?Sized>(
     let slot = ctx.active_actor;
     let target = host.actor(slot).map(|a| a.active_target).unwrap_or(0);
     host.pose(slot, Pose::Idle);
+    // The case-6 arm (`jal 0x801D5854` at `0x801E3560`) runs ahead of the
+    // re-face (`sh v0,0x46(s3)` at `0x801E3588`), so this pass's framing
+    // reads the heading the pass before stored - on the arrival pass the
+    // walk's, not the turn onto the target that follows it.
+    if let Some(actor) = host.actor_mut(slot) {
+        actor.strike_arm_facing = Some(actor.facing_angle);
+    }
     update_attack_facing(host, slot, target);
     let range = host.range_check(slot, target);
     if range != 0 {

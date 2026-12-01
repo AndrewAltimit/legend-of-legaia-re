@@ -420,7 +420,7 @@ pub fn split_bank3_quads_kept(
     group_flags: &[u16],
     mut keep: impl FnMut(&[[f32; 3]; 4]) -> bool,
 ) {
-    use legaia_render_kernels::sprite_arm::{SplitVertex, subdivide_quad};
+    use legaia_render_kernels::sprite_arm::{SplitVertex, subdivide_quad_quad_wound};
     let is_quad = |ix: &[u32], k: usize| {
         let a = ix[k];
         ix.get(k..k + 6) == Some(&[a, a + 1, a + 2, a + 1, a + 3, a + 2][..])
@@ -480,7 +480,7 @@ pub fn split_bank3_quads_kept(
                 rgb: src.colors[a + c],
                 uv: src.uvs[a + c],
             });
-            for tri in subdivide_quad(corners) {
+            for tri in subdivide_quad_quad_wound(corners) {
                 for v in tri {
                     mesh.indices.push(mesh.positions.len() as u32);
                     mesh.positions.push(v.pos.map(f32::from));

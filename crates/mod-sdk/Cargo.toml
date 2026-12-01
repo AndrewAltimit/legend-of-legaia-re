@@ -25,6 +25,7 @@ cli = [
     "dep:legaia-release-version",
     "dep:legaia-web-expansion",
     "dep:legaia-engine-session",
+    "legaia-engine-session/party-override",
     "dep:legaia-engine-mode",
     "dep:legaia-engine-system",
 ]
@@ -44,7 +45,7 @@ legaia-engine-mode = { workspace = true, optional = true }
 legaia-engine-system = { workspace = true, optional = true }
 
 [dev-dependencies]
-legaia-engine-session.workspace = true
+legaia-engine-session = { workspace = true, features = ["party-override"] }
 legaia-engine-audio.workspace = true
 
 [[test]]

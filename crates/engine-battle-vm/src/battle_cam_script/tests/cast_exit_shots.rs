@@ -642,3 +642,43 @@ fn a_granted_flee_pulls_the_eye_in_every_pass_ahead_of_the_walk() {
     want.extend([-640, -704, -768, -832]);
     assert_eq!(seen, want);
 }
+
+/// PROT 0918's arm-0 cut over one frame on a step-`1` pass spends its angle
+/// arcs exactly, so the walker task lives a pass more and stores TR z back
+/// onto the cut's `3276` over arm 1's drift (`0x8002151C`; the `0x90` film
+/// holds `3276` two vsyncs where the drift starts on the second). A store
+/// stand-in (`frames` `0`) arms no task and keeps the drift.
+#[test]
+fn a_one_frame_cut_on_a_step_one_pass_spends_the_next_drift() {
+    let shot = ModuleShot {
+        angles: [0, 0x800, 0],
+        tr: [0, 0x600, 0x800],
+        focus: [0, 0, 0x400],
+        frames: 1,
+    };
+    for (frames, step, want) in [(1, 1, 3276.0), (0, 1, 3292.0), (1, 2, 3292.0)] {
+        let mut cam = BattleCamera::new(BattleCamPhase::Action, 0);
+        cam.set_frame_step(step);
+        cam.pose = BattleCamPose {
+            pitch: 3696.0,
+            yaw: 2709.0,
+            tr: [0.0, 2210.0, -794.0],
+            focus: [0.0, 0.0, 0.0],
+            roll: 0.0,
+        };
+        let (pose, raw_z) = shot.pose();
+        cam.arm_module_shot(pose, raw_z, frames);
+        // The arming pass's own camera step is the walker's first pass.
+        cam.step_module_shot();
+        assert_eq!(cam.pose.tr[2], 3276.0);
+        assert_eq!(cam.pose.yaw.rem_euclid(4096.0), 2048.0);
+        cam.drift_module(0, 0, 0, 16);
+        cam.step_module_shot();
+        assert_eq!(cam.pose.tr[2], want, "frames {frames} step {step}");
+        assert_eq!(cam.pose.yaw.rem_euclid(4096.0), 2048.0);
+        assert_eq!(cam.pose.pitch.rem_euclid(4096.0), 0.0);
+        cam.drift_module(0, 0, 0, 16);
+        cam.step_module_shot();
+        assert_eq!(cam.pose.tr[2], want + 16.0, "the task has ended");
+    }
+}

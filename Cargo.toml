@@ -93,6 +93,7 @@ members = [
     "crates/explorer",
     "crates/web-expansion",
     "crates/web-minigames",
+    "crates/web-party",
     "crates/web-patcher",
     "crates/web-play",
     "crates/web-play-bundle",
@@ -247,6 +248,7 @@ legaia-tmd = { path = "crates/tmd", default-features = false }
 psx-vab = { path = "crates/vab", default-features = false }
 legaia-web-expansion = { path = "crates/web-expansion" }
 legaia-web-minigames = { path = "crates/web-minigames" }
+legaia-web-party = { path = "crates/web-party" }
 legaia-web-patcher = { path = "crates/web-patcher" }
 legaia-web-play = { path = "crates/web-play" }
 legaia-web-viewer = { path = "crates/web-viewer" }

@@ -572,14 +572,16 @@ impl World {
     /// one step toward `victim`'s seat, and report arrival on the range poll
     /// retail's arm holds on - `FUN_8004E2F0(7, victim)` reading `0`. Retail
     /// turns the creature onto the victim every pass (`sh v0,0x46(s3)` at
-    /// `0x801F73C4`); the creature's own `+0x1F` reads `0` in the
-    /// `gimard_burning_attack` capture, so the size class is the victim's.
+    /// `0x801F73C4`). The range law reads the creature's size off its cast
+    /// record (`World::creature_size_class`, Gimard `18`), summed with the
+    /// victim's.
     fn summon_walk_to_victim(&mut self, slot: u8, victim: u8) -> bool {
         let Some(a) = self.actors.get(usize::from(slot)) else {
             return true;
         };
         let pos = (a.move_state.world_x, a.move_state.world_z);
-        if self.creature_range_metric(pos, 0, victim) == 0 {
+        let size = self.creature_size_class();
+        if self.creature_range_metric(pos, size, victim) == 0 {
             return true;
         }
         let (vx, vz) = self.battle_seat_of(usize::from(victim));
@@ -642,7 +644,7 @@ impl World {
             return true;
         };
         let pos = (a.move_state.world_x, a.move_state.world_z);
-        self.creature_range_metric(pos, 0, victim) == 0 || pos == (vx, vz)
+        self.creature_range_metric(pos, size, victim) == 0 || pos == (vx, vz)
     }
 
     /// Retire the summon creature: the seat goes inactive so both hosts

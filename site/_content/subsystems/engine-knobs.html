@@ -64,8 +64,8 @@
   <p class="provenance"><code>OptionsState::pillarbox_cutscenes</code>, default off. <code>--pillarbox-cutscenes</code> turns it on for the session; the Pillarbox cutscenes row of the launcher and the play page.</p>
 
   <h4 id="knob-ui-layout">UI layout: the HUD in widescreen</h4>
-  <p>Where the battle HUD, the field party readout and the message windows sit in a widened frame. <strong>Original</strong> keeps retail's layout in the centred 4:3 column; <strong>Wide</strong> anchors it to the frame's edges (the outer battle panels to the frame's sides, the command trail to the top left, the target name to the top right, the readout's plates spread across the top); <strong>Wide Large</strong> does the same and draws the HUD, the dialogue boxes and the battle windows a quarter larger, by a whole number of pixels so text stays crisp. Dialogue boxes are taken to the top or bottom edge, and the pause menu's and the shops' two columns part toward the edges (a quarter larger too under Wide Large, on a screen tall enough for them). The pictures below are drawn from the presets' own rules, as the launcher's, the <code>F12</code> panel's and the play page's pickers draw them (<a href="renderer-port.html#ui-layout-presets">renderer-port: UI layout presets</a>).</p>
-  <svg class="ui-layout-presets" viewBox="0 0 768 159" style="width:100%;height:auto;max-width:768px;display:block;margin:0.75rem 0" role="img" aria-label="The three UI layout presets on a 16:9 frame: Original keeps a dialogue window and the three battle panels in the middle 4:3 column; Wide moves the outer panels to the sides at the same size; Wide Large also draws the window and panels a quarter larger">
+  <p>Where the battle HUD, the field party readout and the message windows sit in a widened frame. <strong>Original</strong> keeps retail's layout in the centred 4:3 column; <strong>Wide</strong> anchors it to the frame's edges (the outer battle panels to the frame's sides, the command trail to the top left, the target name to the top right, the readout's plates spread across the top); <strong>Wide Large</strong> does the same and draws the HUD, the dialogue boxes and the battle windows an eighth larger (a whole number of pixels where one is close, so text stays crisp, else a half), and keeps every window a safe margin in from the frame's edges. Dialogue boxes are taken to the top or bottom edge, and the pause menu's and the shops' two columns part toward the edges (an eighth larger too under Wide Large, on a screen tall enough for them). The pictures below are drawn from the presets' own rules, as the launcher's, the <code>F12</code> panel's and the play page's pickers draw them (<a href="renderer-port.html#ui-layout-presets">renderer-port: UI layout presets</a>).</p>
+  <svg class="ui-layout-presets" viewBox="0 0 768 159" style="width:100%;height:auto;max-width:768px;display:block;margin:0.75rem 0" role="img" aria-label="The three UI layout presets on a 16:9 frame: Original keeps a dialogue window and the three battle panels in the middle 4:3 column; Wide moves the outer panels to the sides at the same size; Wide Large also draws the window and panels an eighth larger">
     <g transform="translate(0,0)">
       <rect width="240" height="135" fill="#1a2133"/>
       <rect x="30.1" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
@@ -91,9 +91,9 @@
       <rect width="240" height="135" fill="#1a2133"/>
       <rect x="30.1" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
       <rect x="209.4" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
-      <rect x="52.6" y="4.5" width="134.9" height="24.8" fill="#5c4fa8"/>
-      <rect x="60.4" y="10.1" width="84.3" height="3.9" fill="#e0e0f5"/>
-      <rect x="60.4" y="18.0" width="106.8" height="3.9" fill="#e0e0f5"/>
+      <rect x="52.6" y="3.4" width="134.9" height="24.8" fill="#5c4fa8"/>
+      <rect x="60.4" y="9.0" width="84.3" height="3.9" fill="#e0e0f5"/>
+      <rect x="60.4" y="16.9" width="106.8" height="3.9" fill="#e0e0f5"/>
       <rect x="3.9" y="92.3" width="57.3" height="27.0" fill="#4554c7"/>
       <rect x="91.3" y="92.3" width="57.3" height="27.0" fill="#4554c7"/>
       <rect x="178.7" y="92.3" width="57.3" height="27.0" fill="#4554c7"/>
@@ -112,21 +112,21 @@
       <rect width="240" height="135" fill="#1a2133"/>
       <rect x="30.1" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
       <rect x="209.4" y="0.0" width="0.6" height="135.0" fill="rgba(255,255,255,0.22)"/>
-      <rect x="35.7" y="5.6" width="168.6" height="30.9" fill="#5c4fa8"/>
-      <rect x="45.5" y="12.7" width="105.4" height="4.9" fill="#e0e0f5"/>
-      <rect x="45.5" y="22.5" width="133.5" height="4.9" fill="#e0e0f5"/>
-      <rect x="4.9" y="98.4" width="71.7" height="33.8" fill="#4554c7"/>
-      <rect x="84.2" y="98.4" width="71.7" height="33.8" fill="#4554c7"/>
-      <rect x="163.4" y="98.4" width="71.7" height="33.8" fill="#4554c7"/>
-      <rect x="9.1" y="102.7" width="42.2" height="4.9" fill="#e0e0f5"/>
-      <rect x="9.1" y="112.5" width="61.8" height="4.9" fill="#e0e0f5"/>
-      <rect x="9.1" y="122.3" width="61.8" height="4.9" fill="#e0e0f5"/>
-      <rect x="88.4" y="102.7" width="42.2" height="4.9" fill="#e0e0f5"/>
-      <rect x="88.4" y="112.5" width="61.8" height="4.9" fill="#e0e0f5"/>
-      <rect x="88.4" y="122.3" width="61.8" height="4.9" fill="#e0e0f5"/>
-      <rect x="167.6" y="102.7" width="42.2" height="4.9" fill="#e0e0f5"/>
-      <rect x="167.6" y="112.5" width="61.8" height="4.9" fill="#e0e0f5"/>
-      <rect x="167.6" y="122.3" width="61.8" height="4.9" fill="#e0e0f5"/>
+      <rect x="44.1" y="3.4" width="151.8" height="27.8" fill="#5c4fa8"/>
+      <rect x="53.0" y="9.7" width="94.8" height="4.5" fill="#e0e0f5"/>
+      <rect x="53.0" y="18.6" width="120.1" height="4.5" fill="#e0e0f5"/>
+      <rect x="4.5" y="95.3" width="64.5" height="30.4" fill="#4554c7"/>
+      <rect x="87.7" y="95.3" width="64.6" height="30.4" fill="#4554c7"/>
+      <rect x="171.0" y="95.3" width="64.5" height="30.4" fill="#4554c7"/>
+      <rect x="8.3" y="99.1" width="37.9" height="4.5" fill="#e0e0f5"/>
+      <rect x="8.3" y="108.0" width="55.6" height="4.5" fill="#e0e0f5"/>
+      <rect x="8.3" y="116.9" width="55.6" height="4.5" fill="#e0e0f5"/>
+      <rect x="91.5" y="99.1" width="38.1" height="4.5" fill="#e0e0f5"/>
+      <rect x="91.5" y="108.0" width="55.8" height="4.5" fill="#e0e0f5"/>
+      <rect x="91.5" y="116.9" width="55.8" height="4.5" fill="#e0e0f5"/>
+      <rect x="174.8" y="99.1" width="37.9" height="4.5" fill="#e0e0f5"/>
+      <rect x="174.8" y="108.0" width="55.6" height="4.5" fill="#e0e0f5"/>
+      <rect x="174.8" y="116.9" width="55.6" height="4.5" fill="#e0e0f5"/>
       <text x="120.0" y="152" text-anchor="middle" fill="currentColor" font-size="13">Wide Large</text>
     </g>
   </svg>
@@ -410,8 +410,9 @@
       <tr><td><code>field_cost_own_draw</code></td><td>A field frame priced off its own draw, re-priced once its scripts have run</td><td>on</td><td><code>LEGAIA_FIELD_COST_OWN_DRAW</code></td></tr>
       <tr><td><code>field_cost_hud</code></td><td>The field party HUD's panel in its frame's price</td><td>on</td><td><code>LEGAIA_FIELD_COST_HUD</code></td></tr>
       <tr><td><code>field_cost_irq_count</code></td><td>A frame's interrupts by the vblanks it spans</td><td>on</td><td><code>LEGAIA_FIELD_COST_IRQ_COUNT</code></td></tr>
-      <tr><td><code>field_cost_score_notes</code></td><td>The music score's note-ons in the vblanks a frame spans</td><td>off</td><td><code>LEGAIA_FIELD_COST_SCORE_NOTES</code></td></tr>
+      <tr><td><code>field_cost_score_notes</code></td><td>The music score's note-ons in the vblanks a frame spans</td><td>on</td><td><code>LEGAIA_FIELD_COST_SCORE_NOTES</code></td></tr>
       <tr><td><code>field_cost_sprite_near</code></td><td>Sprite parts priced by the draw walk's near reject and sheets</td><td>on</td><td><code>LEGAIA_FIELD_COST_SPRITE_NEAR</code></td></tr>
+      <tr><td><code>field_cost_sprite_vm</code></td><td>Sprite parts' ticks priced by their move-VM passes</td><td>on</td><td><code>LEGAIA_FIELD_COST_SPRITE_VM</code></td></tr>
       <tr><td><code>world_map_frame_cost</code></td><td>A kingdom overworld's frames priced off its own cost table; off pins step 3</td><td>on</td><td><code>LEGAIA_WORLD_MAP_FRAME_COST</code></td></tr>
     </tbody>
   </table>
@@ -422,7 +423,7 @@
   <h4 id="knob-volume">Music and sound-effect level</h4>
   <p>Engine-only music and sound-effect levels, <code>0..=10</code> linear with <code>8</code> the retail mix and <code>10</code> a 1.25x boost. Each SPU voice is tagged at key-on with the bus of whoever keyed it - a sequencer note is BGM, a cue is SFX - and scaled before the dry sum and the reverb send. XA voice and FMV audio ride neither bus.</p>
   <p>Both play hosts apply it, and at the default the mix is bit-identical to the single-bus one (<a href="audio.html">audio</a>).</p>
-  <p class="provenance"><code>OptionsState::bgm_volume</code> / <code>sfx_volume</code> (<code>legaia-options.toml</code> keys). Default <code>8</code> / <code>8</code> = unity. The launcher's Music volume and Sound effects volume rows; the play page's Music and SFX sliders. Retail's own options screen has no row for them.</p>
+  <p class="provenance"><code>OptionsState::bgm_volume</code> / <code>sfx_volume</code> (<code>legaia-options.toml</code> keys). Default <code>8</code> / <code>8</code> = unity. The launcher's Music volume and Sound effects volume rows; the play page's sliders of the same names. Retail's own options screen has no row for them.</p>
 
   <h4 id="knob-master-volume">Master volume</h4>
   <p>Engine-only overall output level, <code>0..=100</code> percent of the mixer output, applied to the finished mix (XA voice and movie audio included) by <code>AudioSink::set_master_volume</code>. Both hosts apply and remember it on one scale: the launcher row and <code>F12</code> natively, the play page's master slider (<a href="audio.html">audio</a>). <code>F2</code> mutes on both hosts (<code>OptionsState::muted</code>).</p>

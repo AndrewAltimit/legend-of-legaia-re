@@ -1164,7 +1164,7 @@ stops at the window's edges natively and is letterboxed on the page.
 launcher, the `F12` panel and the play page) picks where the HUD, the
 message windows, the pause menu and the shops sit in a widened frame: **Original** (retail's layout in the
 4:3 column), **Wide** (anchored to the frame's edges at the stage's scale)
-or **Wide Large** (anchored and a quarter larger, the default). The layer is
+or **Wide Large** (anchored and an eighth larger, the default). The layer is
 `legaia_engine_ui::ui_layout`; it moves finished draw lists and changes no
 builder, so every retail pen stays where it was traced and Original is the
 builders' output untouched.
@@ -1218,31 +1218,69 @@ part their two columns (the command list, tabs and small panels left; the
 lists, the party column and the status page right) toward the frame's edges
 by 0.45 of the extra width; a window spanning most of the stage (the Equip
 page's main window, the options list) keeps the centre. Under Wide Large they
-are drawn a quarter larger and parted fully to the edges, so the larger
-columns clear each other - but only where the surface is tall enough for a
-stage-high screen at that scale (a 1080-line window holds 4.5 stage steps;
-a surface exactly 240 lines a step does not): such a group (`fit_height`)
-drops its scale whole, and takes its unscaled pull, otherwise. The save
-screen keeps the save select's composition, and the arts chain editor, one
-large window, stays centred.
+are drawn an eighth larger and parted fully to the edges, so the larger
+columns clear each other - but only where the surface is tall enough for the
+whole screen at that scale inside the safe margin: such a group
+(`fit_height`) drops its scale whole, and takes its unscaled pull, otherwise.
+Its rules also move vertically as one, so a tab never parts from the window
+under it. The pause menu's Save and Load screen is its own group (`save`):
+the save select's slot pills, hand, block grid and slot panel point at each
+other across the stage, so it is not parted; Wide leaves it, and Wide Large
+scales it whole about the stage centre where it fits. The arts chain editor,
+one large window, keeps the centre and takes the menu's scale where it fits.
 
-**Whole pixels.** A rule's scale resolves to a whole number of surface
-pixels per stage pixel (`whole_step_scale`): at stage scale 4 a quarter
-larger is exactly 5, at 3 it is 4; where no whole step lies within a tenth of
-the asked scale (stage scale 1 or 2) the element keeps the stage's. Each
-rule's elements are nudged back inside the frame if the scale pushed them
-past an edge. The frame is the 3D view's current width, the pillarbox ease
+**Wider list windows.** Where the frame has room, the Items and Magic list
+windows (ids 15 and 18) grow a column: `MenuRects::with_list_columns`
+widens the descriptor rect by one list content width (`LIST_COLUMN_STRIDE`,
+132) a column, and each column draws one of the list kernel's 12-row pages,
+so a page shows 24 rows (`items_screen_model_paged`,
+`magic_screen_model_paged`). The kernel's navigation is unchanged: Up and
+Down wrap within a column, which is a kernel page, and Left and Right step a
+column. A host asks `MenuRects::fitting_list_columns` how many columns fit:
+both screens, with the list grown, laid out by the menu's rules
+(`ui_layout::windows_fit`), must stay inside the safe margin with no two
+windows overlapping. That gives a second column on 21:9; a 16:9 or 16:10
+frame has no room for one beside the left column, so the lists stay retail's
+there, and Original never widens. The widened list reaches past the stage,
+so the pause menu's stage clip (`clip_to_stage_with`) lets it through to the
+layout.
+
+**Scale steps.** A rule's scale resolves to surface pixels per stage pixel
+(`step_scale`): a whole number where one lies within 4 % of the asked scale,
+so glyphs stay pixel-crisp (an eighth larger is exactly 7 at stage scale 6
+and 9 at 8), else the nearest half (4.5 at stage scale 4, the 1080-line
+class; 3.5 at 3, the 720-line one), a tie going back to the stage's (stage
+scale 2 keeps 2). Wide Large is an eighth, not a quarter: a quarter larger
+ran the larger windows into each other and, on a 720-line screen, against
+the frame's edge.
+
+**The safe margin.** Each rule's elements are nudged back inside the frame
+if the scale or the pull pushed them past it, to `SAFE_MARGIN` (4 stage
+pixels) in from every edge, where an overscanning television or a rounded
+phone corner cannot cut them. `tests/ui_layout_fit.rs` in `engine-ui` lays
+the battle HUD, the field readout, the dialogue box, every pause screen and
+the gold shop out at 16:9, 21:9 and 16:10 from 720 to 2160 lines and asserts
+that every window stays inside the margin and no two windows apart in the
+retail layout overlap. The frame is the 3D view's current width, the pillarbox ease
 included on the window (the page takes the 4:3 column while its bars hold); on a frame less than 16 stage pixels wider than 4:3
 (a 4:3 view, a window just wider) every preset is the original.
 
 **What it leaves alone.** World-anchored overlays - the damage numerals,
 the passive badges over the player, the value readout's font fallback - keep
-their projected place. The title and save screens, the minigames and the
-F12 panel stay in the stage.
+their projected place. The title screen and its Continue save select, the
+minigames and the F12 panel stay in the stage. Message windows keep retail's
+width under every preset: no retail text surface wraps, so every line break
+in a dialogue is authored (a `0x7C` or a new `0x1F` line,
+[dialog-font](../formats/dialog-font.md#line-width-and-wrapping)), and the
+pager reveals and pages by those rows. A wider box would show the same rows
+beside empty space; using the width means re-breaking the authored text,
+rejoining rows across `0x7C` while keeping the name and item substitutions,
+the ink codes and the typewriter's per-row cap, which the layer does not
+do.
 
 **Layout files.** A `LayoutFile` (`ui_layout.toml`) gives a modder the
 rules: under `[wide]` and `[wide_large]`, any group it names
-(`battle`, `field_hud`, `dialogue`, `menu`, `shop`, each with `join`,
+(`battle`, `field_hud`, `dialogue`, `menu`, `shop`, `save`, each with `join`,
 `fit_height` and its `[[...rules]]`) replaces that group's shipped rules,
 and a group it leaves out keeps them; an unknown key is refused. Original
 has no entry. `--ui-layout-file FILE` and the page's `set_ui_layout_file`

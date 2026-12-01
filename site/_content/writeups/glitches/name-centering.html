@@ -275,11 +275,12 @@
 <p>The port draws every summon caption on its module's own pen, the shifted centres and the typed-in numbers alike, so the off-centre captions stay where retail puts them. <a href="../../reference/glossary.html#t-still-film">Cast films</a> of Gimard, Theeder, Nighto and Juggernaut put the port's glyph pixels on retail's columns. The one exception is Nighto's rarer outcome: the port does not roll that branch and always draws the module's first caption.</p>
 <h3>Verifying it</h3>
 <p>Log <code>a2</code> (string), <code>a3</code> (X) and the word at <code>sp+0x10</code> (Y) at <code>0x8003541C</code> across one cast of each summon; any X that is not 160 minus half the string width is on the lists here. Eight injected casts logged this way produced the table of pen positions above, with no X off the lists. For Nighto the common outcome logs X = 106 at Y = 150; the other (one cast in eight, reached in the capture by writing zero to <code>0x801F8534</code> at the load at <code>0x801F7964</code>) logs X = 127 at Y = 170.</p>
+<p>Id <code>0xFE</code> is the Point Card: the battle item step tests the acting member's item byte against <code>0xFE</code> (<code>0x801E3C4C</code>) before it places the banner, so "Points returned" names a Point Card used in battle.</p>
 <p>"Points returned" goes through the HUD placement table, not <code>FUN_8003541C</code>, and is not captured: read the halfwords at <code>0x80076C10 + 0x722</code> / <code>+0x72A</code> while the banner is up and expect <code>0x007C</code>.</p>
 <h3>Open questions</h3>
 <ul>
 <li>Why ten modules centre on 166 or 172. They do so on the Japanese disc as well, so it is not a localisation artefact; the intent is unknown.</li>
-<li>Which in-game event produces id 0xFE and the &quot;Points returned&quot; banner (taken from the existing battle-action notes, not traced here).</li>
+
 </ul>
 </section>
 <section class="doc-section" id="finisher-names">

@@ -90,6 +90,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
     <li>Each stage is reused until something it depends on changes, so an <code>--engine-only</code> with nothing changed goes straight to the score.</li>
     <li>The engine stage reads the recording state&rsquo;s RAM through <code>pcsxr-state</code> (the frame-cost ring, the guard stance) and refuses to run when that binary is not built; <code>--no-build</code> does not build it. Without those seeds the enemy films read <code>.03</code> to <code>.10</code> low.</li>
     <li>Two recordings of one cast are not byte-identical, in a window or not, because the emulator&rsquo;s SPU runs on wall-clock time and moves the game&rsquo;s adaptive frame step. A residual smaller than two retail runs differ from each other is noise.</li>
+    <li>A traced recording is not a scoring recording. A breakpoint-core flag stops the emulator on every hit and moves retail's own frames: a Mule (<code>0x9B</code>) recording with <code>--retail-parts --fx-spawns</code> enters arm 15 five vsyncs late and draws none of its words, so one engine film scores <code>.896</code> against it and <code>.988</code> against a plain recording. Read a traced recording's CSVs; score against one made without breakpoints.</li>
     <li>What holds across runs: the action-state and module-phase path, the HP columns, the sound cues and the game-frame count to within one.</li>
   </ul>
 </section>

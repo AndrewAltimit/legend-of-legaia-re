@@ -884,13 +884,13 @@ pub fn vram_mesh(d: &Decoded, scale: u16, colour: &ColourWord) -> legaia_tmd::me
         ) | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT;
         if colour.split_quads {
             // Handler bank 3's quad leaf (`FUN_80045BB4`): sixteen `GT3`s.
-            use legaia_render_kernels::sprite_arm::{SplitVertex, subdivide_quad};
+            use legaia_render_kernels::sprite_arm::{SplitVertex, subdivide_quad_quad_wound};
             let corners = std::array::from_fn(|c| SplitVertex {
                 pos: d.verts[p.verts[c]],
                 rgb: p.rgb[c],
                 uv: p.uvs[c],
             });
-            for tri in subdivide_quad(corners) {
+            for tri in subdivide_quad_quad_wound(corners) {
                 for v in tri {
                     mesh.indices.push(mesh.positions.len() as u32);
                     mesh.positions.push(v.pos.map(|c| f32::from(c) * k));

@@ -698,7 +698,13 @@ impl PlayWindowApp {
                     || (s == state
                         && (p > phase || (p == phase && w.battle_ctx.frame_timer <= word)))
             });
-        if rec.start.is_none() && at_arm && self.capture_gate_met() {
+        // `LEGAIA_DIAG_AUDIO_WAV_FROM_TICK=<tick>`: a state with no gate (a
+        // field state) opens the recording on the tick its still is taken.
+        let from_tick = std::env::var("LEGAIA_DIAG_AUDIO_WAV_FROM_TICK")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .is_some_and(|t| tick >= t);
+        if rec.start.is_none() && at_arm && (self.capture_gate_met() || from_tick) {
             use legaia_engine_audio::spu::VoiceBus;
             // The cue voices sounding at the gate. With
             // `LEGAIA_DIAG_AUDIO_WAV_FRESH=1` they leave the recording: they are
@@ -1209,7 +1215,7 @@ impl PlayWindowApp {
                 if fresh {
                     let _ = writeln!(
                         f,
-                        "tick,st7,phase,tris_linked,tris_off,tris_culled,quads_linked,quads_off,quads_culled,objects,bodies,body_objects,ghosts,ghost_objects,grid_cells,builds,segments,trails,floor_clip,stage_linked,stage_off,stage_culled,stage_near,body_linked,body_off,body_culled,body_near,fc_kept,fc_some,fc_none"
+                        "tick,st7,phase,tris_linked,tris_off,tris_culled,quads_linked,quads_off,quads_culled,objects,bodies,body_objects,ghosts,ghost_objects,grid_cells,builds,segments,trails,floor_clip,stage_linked,stage_off,stage_culled,stage_near,body_linked,body_off,body_culled,body_near,fc_kept,fc_some,fc_none,leaves"
                     );
                 }
                 let lc = &self.session.host.battle_link_last;
@@ -1226,7 +1232,7 @@ impl PlayWindowApp {
                 };
                 let _ = writeln!(
                     f,
-                    "{tick},{st},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    "{tick},{st},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                     w.casting.module_phase,
                     p.tris_linked,
                     p.tris_off_screen,
@@ -1249,6 +1255,12 @@ impl PlayWindowApp {
                     lc.floor_clip_fates[0],
                     lc.floor_clip_fates[1],
                     lc.floor_clip_fates[2],
+                    p.leaves
+                        .iter()
+                        .flatten()
+                        .map(u32::to_string)
+                        .collect::<Vec<_>>()
+                        .join(";"),
                 );
             }
         }

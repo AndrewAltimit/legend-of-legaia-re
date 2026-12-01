@@ -18,6 +18,7 @@
 //! | A setting (a value, or a section table of values such as `[xp_curve]`) | The later pack in load order wins whole, with a warning naming the pack it overrides |
 //! | Arrays of tables (`[[cards]]`, `[[rewards]]`) | Kept side by side, in load order |
 //! | A party override (`party.toml`) | One per set: the last carrier in load order gives it, and each one dropped is named |
+//! | The same game data under different ids: one scene's `[[encounters]]`, an art on the same arrows, overlapping entrances in one scene | A [`Clash`] by target: refused, unless the later pack `requires` the earlier (then its encounters replace the earlier's, entrances are both kept, an art input still refuses) |
 //!
 //! A reference qualified with a member's id (`base:thing`, or a pack's own
 //! `sample:thing`) is rewritten to the bare id, since every member's content
@@ -47,6 +48,61 @@ pub struct StackReport {
     /// Overrides the set plays with: a setting or an entry a later pack
     /// replaces.
     pub warnings: Vec<String>,
+    /// Two members aiming at the same game data under different ids
+    /// ([`Clash`]); each is also worded in `errors` or `warnings`.
+    pub clashes: Vec<Clash>,
+}
+
+/// Two members of a set that change the same thing in the game under
+/// different ids or files: the clash a by-id merge cannot see.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Clash {
+    /// What both change, worded for a player (`the encounters of scene
+    /// "town01"`).
+    pub target: String,
+    /// The pack earlier in load order, its entry, and the file holding it.
+    pub earlier: String,
+    pub earlier_entry: String,
+    pub earlier_file: String,
+    /// The pack later in load order, its entry, and the file holding it.
+    pub later: String,
+    pub later_entry: String,
+    pub later_file: String,
+    /// What the set does about it.
+    pub outcome: ClashOutcome,
+}
+
+/// How a [`Clash`] resolves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClashOutcome {
+    /// The set cannot play: the later pack does not require the earlier.
+    Refused,
+    /// The later pack requires the earlier and its entry replaces it.
+    LaterWins,
+    /// The later pack requires the earlier and both are kept (the engine
+    /// takes whichever it meets first).
+    BothKept,
+}
+
+impl Clash {
+    /// The clash as one line, the way `errors` / `warnings` word it.
+    pub fn line(&self) -> String {
+        match self.outcome {
+            ClashOutcome::Refused => format!(
+                "{} ({}) and {} ({}) both change {}",
+                self.earlier, self.earlier_entry, self.later, self.later_entry, self.target
+            ),
+            ClashOutcome::LaterWins => format!(
+                "{} ({}) replaces {} ({}) for {}",
+                self.later, self.later_entry, self.earlier, self.earlier_entry, self.target
+            ),
+            ClashOutcome::BothKept => format!(
+                "{} ({}) and {} ({}) both change {}; both are kept",
+                self.earlier, self.earlier_entry, self.later, self.later_entry, self.target
+            ),
+        }
+    }
 }
 
 impl StackReport {
@@ -100,7 +156,8 @@ pub fn compose(packs: Vec<PackFiles>) -> Result<(PackFiles, StackReport), StackR
     };
     report.order = members.iter().map(|m| m.manifest.id.clone()).collect();
     let ids: BTreeSet<String> = report.order.iter().cloned().collect();
-    let merged = merge(&members, &ids, &mut report);
+    let mut merged = merge(&members, &ids, &mut report);
+    target_clashes(&members, &mut merged, &mut report);
     if report.errors.is_empty() {
         Ok((merged, report))
     } else {
@@ -502,6 +559,230 @@ fn unqualify(v: &mut Value, ids: &BTreeSet<String>) {
     }
 }
 
+/// What kind of game data an [`Aim`] changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AimKind {
+    /// A `[[encounters]]` entry: what one scene (or pack table) rolls.
+    Encounters,
+    /// An art's arrows for one character.
+    ArtInput,
+    /// A map entrance: tiles of a retail scene that lead into a pack map.
+    Entrance,
+}
+
+/// One thing in the game a member changes, keyed by the thing rather than
+/// by the member's id for it.
+struct Aim {
+    member: usize,
+    kind: AimKind,
+    /// Two aims clash when their keys are equal (and, for an entrance, the
+    /// rectangles overlap).
+    key: String,
+    /// The thing, worded for a player.
+    target: String,
+    /// The member's own entry for it, and the file holding it.
+    entry: String,
+    file: String,
+    /// An entrance's field-grid rectangle.
+    rect: Option<[u8; 4]>,
+    /// The member's id for it (an art id, a map path), when it has one:
+    /// the same id in two members is the by-id merge's to resolve.
+    id: Option<String>,
+}
+
+fn parse_table(bytes: &[u8]) -> Option<Table> {
+    std::str::from_utf8(bytes).ok()?.parse::<Table>().ok()
+}
+
+/// The arrows of an art as the bank compares them: `L` / `R` / `U` / `D`,
+/// spaces and commas dropped.
+fn arrows(commands: &str) -> String {
+    commands
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != ',')
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
+}
+
+/// Every thing in the game member `k` changes that another pack could
+/// change under an id of its own.
+fn aims(k: usize, m: &Member) -> Vec<Aim> {
+    let mut out = Vec::new();
+    if let Some(t) = m.files.get("battle.toml").and_then(|b| parse_table(b))
+        && let Some(Value::Array(list)) = t.get("encounters")
+    {
+        for e in list {
+            if let Some(scene) = e.get("scene").and_then(Value::as_str) {
+                out.push(Aim {
+                    member: k,
+                    kind: AimKind::Encounters,
+                    key: format!("encounters:{scene}"),
+                    target: format!("the encounters of scene {scene:?}"),
+                    entry: "battle.toml [[encounters]]".into(),
+                    file: "battle.toml".into(),
+                    rect: None,
+                    id: None,
+                });
+            }
+        }
+    }
+    if let Some(t) = m.files.get("arts.toml").and_then(|b| parse_table(b))
+        && let Some(Value::Table(arts)) = t.get("arts")
+    {
+        for (id, a) in arts {
+            let cmds = arrows(a.get("commands").and_then(Value::as_str).unwrap_or(""));
+            if cmds.is_empty() {
+                continue;
+            }
+            let who = a.get("character").and_then(Value::as_str).unwrap_or("vahn");
+            out.push(Aim {
+                member: k,
+                kind: AimKind::ArtInput,
+                key: format!("art:{who}:{cmds}"),
+                target: format!("{who}'s arts input {cmds}"),
+                entry: format!("art {id:?}"),
+                file: "arts.toml".into(),
+                rect: None,
+                id: Some(id.clone()),
+            });
+        }
+    }
+    for (path, bytes) in &m.files {
+        if !path.starts_with("maps/") {
+            continue;
+        }
+        let Some(t) = parse_table(bytes) else {
+            continue;
+        };
+        let Some(Value::Array(list)) = t.get("entrances") else {
+            continue;
+        };
+        for e in list {
+            let scene = e
+                .get("scene")
+                .and_then(|s| s.get("name"))
+                .and_then(Value::as_str);
+            let rect: Option<Vec<u8>> = e.get("rect").and_then(Value::as_array).map(|r| {
+                r.iter()
+                    .filter_map(|v| v.as_integer().and_then(|i| u8::try_from(i).ok()))
+                    .collect()
+            });
+            let (Some(scene), Some(&[x0, z0, x1, z1])) = (scene, rect.as_deref()) else {
+                continue;
+            };
+            let eid = e.get("id").and_then(Value::as_str).unwrap_or("");
+            out.push(Aim {
+                member: k,
+                kind: AimKind::Entrance,
+                key: format!("entrance:{scene}"),
+                target: format!("scene {scene:?} tiles [{x0}, {z0}, {x1}, {z1}] (an entrance)"),
+                entry: if eid.is_empty() {
+                    format!("{path} entrance")
+                } else {
+                    format!("{path} entrance {eid:?}")
+                },
+                file: path.clone(),
+                rect: Some([x0, z0, x1, z1]),
+                id: Some(path.clone()),
+            });
+        }
+    }
+    out
+}
+
+fn rects_overlap(a: [u8; 4], b: [u8; 4]) -> bool {
+    let span = |p: u8, q: u8| (p.min(q), p.max(q));
+    let ((ax0, ax1), (az0, az1)) = (span(a[0], a[2]), span(a[1], a[3]));
+    let ((bx0, bx1), (bz0, bz1)) = (span(b[0], b[2]), span(b[1], b[3]));
+    ax0 <= bx1 && bx0 <= ax1 && az0 <= bz1 && bz0 <= az1
+}
+
+/// Find members that change the same game data under different ids (two
+/// encounter overrides of one scene, two arts on one input, two entrances
+/// on the same tiles), which the by-id merge keeps side by side. An
+/// unrelated pair refuses the set; when the later pack requires the
+/// earlier, an encounter override replaces the earlier one in `merged`, two
+/// entrances are both kept (with a warning), and an arts input still
+/// refuses, since the arts bank matches one art per input.
+fn target_clashes(members: &[Member], merged: &mut PackFiles, report: &mut StackReport) {
+    let mut by_key: BTreeMap<String, Vec<Aim>> = BTreeMap::new();
+    for (k, m) in members.iter().enumerate() {
+        for a in aims(k, m) {
+            by_key.entry(a.key.clone()).or_default().push(a);
+        }
+    }
+    let mut replaced_scenes: BTreeSet<String> = BTreeSet::new();
+    for aims in by_key.values() {
+        for (j, later) in aims.iter().enumerate() {
+            for earlier in &aims[..j] {
+                if earlier.member == later.member
+                    || (earlier.id.is_some() && earlier.id == later.id)
+                {
+                    continue;
+                }
+                if let (Some(a), Some(b)) = (earlier.rect, later.rect)
+                    && !rects_overlap(a, b)
+                {
+                    continue;
+                }
+                let (e, l) = (
+                    &members[earlier.member].manifest,
+                    &members[later.member].manifest,
+                );
+                let outcome = match (requires(l, &e.id), later.kind) {
+                    (false, _) | (true, AimKind::ArtInput) => ClashOutcome::Refused,
+                    (true, AimKind::Encounters) => ClashOutcome::LaterWins,
+                    (true, AimKind::Entrance) => ClashOutcome::BothKept,
+                };
+                let clash = Clash {
+                    target: later.target.clone(),
+                    earlier: e.id.clone(),
+                    earlier_entry: earlier.entry.clone(),
+                    earlier_file: earlier.file.clone(),
+                    later: l.id.clone(),
+                    later_entry: later.entry.clone(),
+                    later_file: later.file.clone(),
+                    outcome,
+                };
+                if outcome == ClashOutcome::LaterWins && later.kind == AimKind::Encounters {
+                    replaced_scenes.insert(later.key["encounters:".len()..].to_string());
+                }
+                if outcome == ClashOutcome::Refused {
+                    report.errors.push(clash.line());
+                } else {
+                    report.warnings.push(clash.line());
+                }
+                report.clashes.push(clash);
+            }
+        }
+    }
+    // A replaced encounter override: the merged array holds the members'
+    // entries in load order, so the scene's last entry is the winner's.
+    if !replaced_scenes.is_empty()
+        && let Some(mut t) = merged.get("battle.toml").and_then(|b| parse_table(b))
+        && let Some(Value::Array(list)) = t.get_mut("encounters")
+    {
+        let scene_of = |v: &Value| v.get("scene").and_then(Value::as_str).map(str::to_string);
+        let mut keep = vec![true; list.len()];
+        for (i, v) in list.iter().enumerate() {
+            if let Some(s) = scene_of(v).filter(|s| replaced_scenes.contains(s)) {
+                keep[i] = !list[i + 1..]
+                    .iter()
+                    .any(|w| scene_of(w).as_deref() == Some(s.as_str()));
+            }
+        }
+        let mut n = 0;
+        list.retain(|_| {
+            n += 1;
+            keep[n - 1]
+        });
+        merged.insert(
+            "battle.toml".into(),
+            toml::to_string(&t).unwrap_or_default().into_bytes(),
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -765,5 +1046,152 @@ mod tests {
         let c = pack("c", "", &[("dialog.toml", "[lines.hi]\ntext = \"x\"\n")]);
         let (out, _) = compose(vec![a, c]).unwrap();
         assert!(out.contains_key("party.toml"));
+    }
+
+    /// Two encounter overrides of one scene under no shared id: unrelated
+    /// packs are refused, naming the scene and both packs; when the later
+    /// requires the earlier, its override replaces the earlier one.
+    #[test]
+    fn two_encounter_overrides_of_one_scene_clash_by_target() {
+        let enc = |f: &str| {
+            format!(
+                "[[encounters]]\nscene = \"town01\"\nformations = [{{ formation = \"{f}\", weight = 1 }}]\n"
+            )
+        };
+        let a = pack("a", "", &[("battle.toml", &enc("fa"))]);
+        let b = pack("b", "", &[("battle.toml", &enc("fb"))]);
+        let r = compose(vec![a.clone(), b]).unwrap_err();
+        assert_eq!(r.clashes.len(), 1, "{:?}", r.clashes);
+        assert_eq!(r.clashes[0].outcome, ClashOutcome::Refused);
+        assert!(
+            r.errors
+                .iter()
+                .any(|e| e.contains("a (battle.toml [[encounters]]) and b")
+                    && e.contains("the encounters of scene \"town01\"")),
+            "{:?}",
+            r.errors
+        );
+        let b = pack("b", "requires = [\"a\"]\n", &[("battle.toml", &enc("fb"))]);
+        let (out, r) = compose(vec![a, b]).unwrap();
+        assert_eq!(r.clashes[0].outcome, ClashOutcome::LaterWins);
+        assert!(
+            r.warnings
+                .iter()
+                .any(|w| w.contains("b (battle.toml [[encounters]]) replaces a (battle.toml [[encounters]]) for the encounters")),
+            "{:?}",
+            r.warnings
+        );
+        let battle = text(&out, "battle.toml");
+        assert_eq!(battle.matches("town01").count(), 1, "{battle}");
+        assert!(
+            battle.contains("fb") && !battle.contains("\"fa\""),
+            "{battle}"
+        );
+        // Different scenes are no clash.
+        let c = pack(
+            "c",
+            "",
+            &[(
+                "battle.toml",
+                "[[encounters]]\nscene = \"town02\"\nformations = []\n",
+            )],
+        );
+        let a = pack("a", "", &[("battle.toml", &enc("fa"))]);
+        let (_, r) = compose(vec![a, c]).unwrap();
+        assert!(r.clashes.is_empty());
+    }
+
+    /// Two arts on one character's input clash whatever the requires
+    /// graph; another character's same arrows do not.
+    #[test]
+    fn two_arts_on_one_input_clash() {
+        let a = pack(
+            "a",
+            "",
+            &[(
+                "arts.toml",
+                "[arts.spin]\ncharacter = \"vahn\"\ncommands = \"L R U\"\n",
+            )],
+        );
+        let b = pack(
+            "b",
+            "requires = [\"a\"]\n",
+            &[(
+                "arts.toml",
+                "[arts.whirl]\ncharacter = \"vahn\"\ncommands = \"LRU\"\n",
+            )],
+        );
+        let r = compose(vec![a.clone(), b]).unwrap_err();
+        assert!(
+            r.errors.iter().any(|e| e.contains("vahn's arts input LRU")
+                && e.contains("art \"spin\"")
+                && e.contains("art \"whirl\"")),
+            "{:?}",
+            r.errors
+        );
+        let c = pack(
+            "c",
+            "",
+            &[(
+                "arts.toml",
+                "[arts.whirl]\ncharacter = \"noa\"\ncommands = \"LRU\"\n",
+            )],
+        );
+        assert!(compose(vec![a, c]).is_ok());
+    }
+
+    /// Entrances on overlapping tiles of one scene clash; apart, or in
+    /// another scene, they do not; under `requires` both are kept with a
+    /// warning.
+    #[test]
+    fn overlapping_entrances_clash() {
+        let map = |rect: &str, scene: &str| {
+            format!(
+                "[[entrances]]\nid = \"door\"\nscene = {{ kind = \"scene\", name = \"{scene}\" }}\nrect = {rect}\n"
+            )
+        };
+        let a = pack(
+            "a",
+            "",
+            &[("maps/am.toml", &map("[10, 10, 12, 12]", "town01"))],
+        );
+        let b = pack(
+            "b",
+            "",
+            &[("maps/bm.toml", &map("[12, 12, 14, 14]", "town01"))],
+        );
+        let r = compose(vec![a.clone(), b]).unwrap_err();
+        assert!(
+            r.errors
+                .iter()
+                .any(|e| e.contains("maps/am.toml entrance \"door\"")
+                    && e.contains("scene \"town01\" tiles")),
+            "{:?}",
+            r.errors
+        );
+        let apart = pack(
+            "b",
+            "",
+            &[("maps/bm.toml", &map("[13, 13, 14, 14]", "town01"))],
+        );
+        assert!(compose(vec![a.clone(), apart]).is_ok());
+        let elsewhere = pack(
+            "b",
+            "",
+            &[("maps/bm.toml", &map("[10, 10, 12, 12]", "town02"))],
+        );
+        assert!(compose(vec![a.clone(), elsewhere]).is_ok());
+        let b = pack(
+            "b",
+            "requires = [\"a\"]\n",
+            &[("maps/bm.toml", &map("[12, 12, 14, 14]", "town01"))],
+        );
+        let (_, r) = compose(vec![a, b]).unwrap();
+        assert_eq!(r.clashes[0].outcome, ClashOutcome::BothKept);
+        assert!(
+            r.warnings.iter().any(|w| w.ends_with("both are kept")),
+            "{:?}",
+            r.warnings
+        );
     }
 }

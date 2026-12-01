@@ -109,6 +109,12 @@ so the monsters still waiting lose exactly `p` turns, where `p` is the number of
 who acted before the flute. The picker `FUN_801DABA4` scans for the highest key
 (`0x801DAC88..0x801DAD08`, ties broken by a random draw), so the lost turns are the lowest keys.
 
+A member who is alive but cannot act (petrified, or carrying the captured bit `+0x16E & 4`) counts
+on both sides alike. The flute's `+1` loop tests HP only, and so does the bound: `ctx[+0x25]` is
+bumped only for a seat whose HP is zero while its key is unspent (`0x801DABD8` skips any living
+seat), so such a member stays in `P` exactly as it stays in `L` and moves the overshoot by
+nothing. Grade `disassembly`.
+
 Three consequences follow directly:
 
 - A flute used as the round's first action overshoots by zero. The rest of the party loses its
@@ -230,9 +236,34 @@ Gaza fight) hold `ctx[+0x287] = 4`, and a flute being used against an ordinary G
 holds 0. A state taken mid Ultra Charge holds the charge word at 1, one taken mid Final Crisis
 holds 0. States taken during Zeto's Call Wave and Big Wave hold his latch at 1 and 0.
 
+Both other directions were then captured with the
+[forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe),
+on retail states of the real fights: party speed held so that the order is seat 0, seat 1, the
+boss, seat 2, party HP restored at each round prompt, and seat 1's queued action rewritten to the
+Spikefish cast on one chosen round. No AI draw needed forcing.
+
+- **A discarded Ultra Charge pick.** `cort_evolved_card_first_menu` (fingerprint `5562a88a...`, the
+  retail executable at the evolved-Cort fight's first command input), `forced_battle.py
+  --arm-round 2 --inject 1:2:0x97:3` with a write watch on `0x801C8FE4`. Round 0: Cort picks Ultra
+  Charge on his own roll (flag 0 to 1) and casts it, MP 999 to 899. Round 1: Final Crisis (1 to 0),
+  cast, 899 to 799. Round 2: the flute plays, then Cort's AI arm runs in state `0x50` and picks
+  Ultra Charge again (`0x801EBAD4`, flag 0 to 1, queue `0xA5`); the turn cursor reaches 4 and the
+  round closes with no dispatch of seat 3, his MP still 799. Round 3: the arm reads the flag, takes
+  the Final Crisis arm at once (`0x801EBB14`, 1 to 0, queue `0xB4`) and Cort casts it, MP 799 to
+  699. No Ultra Charge played between rounds 1 and 3: a Final Crisis with no charge shown and no MP
+  spent on the charge.
+- **Van Saryu's one-shot.** `battle_jagaroom_van_saryu_strike` (fingerprint `81ed0171...`, the
+  real `jagaroom` fight), his HP written to 3000 of 13245 and his MP to 999 at the first round
+  prompt, `forced_battle.py --inject 1:2:0x97:3`. In state `0x50` after the flute his arm
+  (`0x801EBD30`) queues Jugger Power (`0xBA`) and stores the flag at `0x801EBDA8`, 0 to 1; the round
+  closes with no dispatch of seat 3. Over the four rounds that follow he is dispatched every round,
+  at a third of his HP or less with 999 MP, and picks attacks and Earthquake (`0x4A`) only; the flag
+  stays 1 and Jugger Power is never cast.
+
+Grade `capture` for both (poked speed, HP and MP; the flute cast injected).
+
 Not observed: Koru's own fight (the 255 countdown and the attacks that never land rest on the
-code and his record), the Ultra Charge direction of the discarded pick, and Van Saryu's
-one-shot.
+code and his record).
 
 ### The Japanese and French releases
 
@@ -305,23 +336,27 @@ generic pick takes over as it does in retail.
 | monster `0xB6` entries 5, 6 | PROT 0867 | Hit frame `0xC8`, cost `0xC8`, clips 64 / 30 frames | disc data |
 | `0x801C8FE4` | RAM | Shared one-word AI latch in the per-battle block `0x801C8FE0` (zeroed at `0x8005601C`): evolved Cort's charge, Van Saryu's one-shot, Rogue's element | disassembly, capture |
 | `0x801EBAD4` / `0x801EBB14` | PROT 0898 | Evolved Cort: charge flag `+1` on the Ultra Charge pick / `-1` on the Final Crisis pick | disassembly, capture |
-| `0x801EBDA8` | PROT 0898 | Van Saryu: one-shot flag `+1` on the Jugger Power pick | disassembly |
+| `0x801EBDA8` | PROT 0898 | Van Saryu: one-shot flag `+1` on the Jugger Power pick | disassembly, capture |
 | `0x801C8FF0 + seat * 4` | RAM | Two-step latch, set and cleared by the cast module (PROT 0946 `0x801F6CCC` / `0x801F6BEC`, PROT 0953 `0x801F6DD0` / `0x801F6C90`) | disassembly |
 | `0x801EB7CC..0x801EB81C` | PROT 0898 | Gi / Che / Lu: special when `round counter % 3 == 2` | disassembly |
 
 ### Scope
 
 Any fight with `ctx[+0x287]` set. On the disc that is every fight launched from a formation row
-whose first byte is non-zero: the two Piura, Caruban and Golem in Rikuroa, the Viguro pair, Zeto,
+whose first byte is non-zero: the two Piura in `cave01`, Caruban and the Golem in Rikuroa, the Viguro pair, Zeto,
 all three Songi, all three Berserkers, Van Saryu, Dohati, Xain, the Kemaro pair, the Puera fights
 and Zora in the Floating Castle, late Tetsu, both Gaza, Lu / Che / Gi, Koru, Rogue, Jette,
 Caruban $2 / $3 and both Cort forms. Lapis, the opening Tetsu, Queen Bee and Gold Face are not
 flagged, so there the flute simply flees.
 
+Decoded row by row (`asset formation-census extracted/PROT --flagged-rows`), the Rikuroa scenes
+`rikuroa` and `rikuroa2` each carry two flagged rows: row 16 is the Golem (id 128) and row 17
+Caruban (id 73). The two Piura rows are not Rikuroa's: they are `cave01` rows 10 (Red Piura, id 19)
+and 11 (Black Piura, id 20). Grade `disassembly` (decoded MAN sections).
+
 The skip is not Koru-specific; what differs per boss is what a lost or discarded turn costs.
 Each row is read from the boss's AI arm. The discarded-pick outcome is observed for evolved
-Cort's Final Crisis; the Ultra Charge direction and Van Saryu's row follow from the same
-store-inside-the-pick mechanism and are not captured.
+Cort in both directions and for Van Saryu ([above](#what-was-observed-in-play)).
 
 | Boss | Move | What a flute skip does |
 |---|---|---|
@@ -349,15 +384,6 @@ first: Koru acts.
 For a discarded pick, add a write watch on `0x801C8FE4` and a breakpoint on the action dispatch
 at `0x801E2CDC`: the word changes in state `0x50` and no dispatch for seat 3 follows before the
 round counter moves.
-
-### Open questions
-
-- A member who is alive but cannot act (petrified, or carrying the captured bit `+0x16E & 4`)
-  still counts in the flute's `+1` loop, which tests HP only. Whether such a member is also
-  removed from the round bound is not traced; it could move the overshoot by one.
-- The Ultra Charge direction of the discarded pick and Van Saryu's one-shot are not captured.
-- Of the flagged rows in Rikuroa, which belongs to which of Caruban, the Golem and the Piura is
-  not decoded; the monster ids come from the rows themselves.
 
 Related: [battle action state machine](../../subsystems/battle-action.md#the-turn-cursor-ctx0x1a),
 [cast modules](../../subsystems/cast-module.md),
@@ -398,8 +424,9 @@ else attack first all avoid it.
 The refusal was captured in a running game on a poked state: with the byte at 30 from the arts
 screen and the wearer nudged inside reach, the string-end check read 32 and went to recovery
 with no second pass, three rounds in a row, and zeroing the byte at that instant brought the
-second pass back. A refusal with no position nudge, and how often Noa or Gala reach it, are not
-measured.
+second pass back. It was then captured with nothing nudged: Gala wearing the Icon against Gaza,
+the round after Gaza's melee hit her, started in reach and was refused. A wearer's counterattack
+was captured too, doubled after a monster that came through the step.
 
 ### Mechanism
 
@@ -542,6 +569,8 @@ battle overlay; the Gobu Gobu state is retail apart from four data bytes.
 | Every store to the byte | A write breakpoint over `ctx + 0x14..0x17` through both fights, about sixty attacks, a monster's magic cast, manual and Auto entry | Only the four stores in the table above write `ctx + 0x16`. No summon, cast-module action or item use ran under the watch; for those the list rests on the reference sweep |
 | Battle setup | A save taken at the first prompt of the Gaza fight | `ctx + 0x14..0x17` read `00 00 00 00` |
 | The gauge store | Manual entry, both fights | Entering directional entry takes `ctx + 0x15` and `ctx + 0x16` to 30 every time; under "Auto" the byte keeps its old value |
+| The refusal, nothing nudged | Gaza 2 fight, Gala the wearer; see below | Round 4: Gaza steps up (`0x19`, clear) and strikes Gala. Round 5: the gauge stores 30, Gala reads range 0, takes `0x801E320C`, two strikes bump the byte to 32, `0x801E3A18` reads `0x20`: recovery, one string |
+| The wearer's counter | The same fight with Gaza acting first and the Counterattack bit added; see below | The latch `0x801F6970` is armed at Gaza's pick on Gala (`0x801DB050`); Gaza starts out of reach (`0x27A`) and clears the byte at `0x801E35B4`; the swap at `0x801E3664` makes Gala the attacker, `0x801E3A18` reads 0, the grant runs and the counter plays two passes |
 
 **How close an unassisted wearer gets.** With the position left alone, Vahn attacking the Gobu
 Gobu that had just hit him read range results of `0x150` to `0x181` against a threshold of
@@ -550,6 +579,19 @@ eleven the margin is smaller than his own `+43` bias, so Noa or Gala standing in
 would have been in reach; that is an inference from Vahn's margins, not a capture with them as
 the wearer. Against Gaza with three attackers every start was far out of reach (range results
 of 800 to 2260). A monster can start in reach as well and skip the clear, which was seen twice.
+
+**Gala as the wearer, nothing nudged.** The
+[forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+ran the Gaza 2 fight from `gaza2_card_first_menu` (fingerprint `40d6a9ac...`, the retail executable
+at the first command input, Vahn, Noa and Gala). Poked: the Icon bit on Gala's record
+(`0x80085024`, `0x121000` to `0x123000`; `0x12B000` adds Counterattack), the Speed pairs held so
+that Gala acts first (or, for the counter run, right after Gaza), party HP restored at each round
+prompt and Gaza's HP held at 12000 so the fight runs on. Vahn and Noa take Spirit; Gala types her
+string by hand every round (`--seat-ring SPIRIT,SPIRIT,ATTACK --arts ,,31`), so the gauge store
+runs every round. Positions are never written. Over three runs Gala's own turns read range results
+of `0x1D8` to `0x804` against her threshold on 25 turns and 0 on one, the turn after Gaza's melee
+had struck her, which is the refusal above; every other turn stepped up, cleared and doubled.
+Grade `capture` (poked ability bits, speed and HP; no position written).
 
 ### What the port does
 
@@ -573,8 +615,8 @@ retail's does, and the Auto command, which opens no entry, leaves the counter al
 | `0x801E31F4..0x801E3210` | PROT 0898 | State `0x14`: in reach goes straight to `0x1E` | disassembly, capture |
 | `0x801E3260` | PROT 0898 | Looks up the tag-`0x20` walk entry that selects the walk chain | disassembly |
 | `0x801E3548..0x801E3558` | PROT 0898 | State `0x18` into `0x1E`, no clear | disassembly |
-| `0x801E3664..0x801E36DC` | PROT 0898 | Counterattack swap | disassembly |
-| `0x801DAF74..0x801DB050` | PROT 0898 | Counter latch `0x801F6970`: armed only against a party seat with the Counterattack bit | disassembly |
+| `0x801E3664..0x801E36DC` | PROT 0898 | Counterattack swap | disassembly, capture |
+| `0x801DAF74..0x801DB050` | PROT 0898 | Counter latch `0x801F6970`: armed only against a party seat with the Counterattack bit | disassembly, capture |
 | `0x801EE0F8..0x801EE120`, `0x801EE954..0x801EE97C` | PROT 0898 | Damage kernel's carry test, `counter < 2` | disassembly, capture |
 | `0x8004E2F0` | SCUS | Range metric, `0` = in reach; party-on-monster test at `0x8004E344..0x8004E36C` | disassembly, capture |
 | `0x80078878` | SCUS | Reach bias per character: `+43`, `0`, `-53` | disc data |
@@ -610,9 +652,10 @@ most rounds that follow the opponent's melee.
 
 ### Open questions
 
-- A refusal with nothing nudged: the captured one needed the wearer moved 49 to 78 units.
-- How often a Noa or Gala wearer starts in reach. The estimate above comes from Vahn's margins.
-- The wearer's own counterattack and the one-byte wrap are read from the code, not captured.
+- How often a wearer starts in reach in a one-on-one fight. Gala against Gaza 2, with two members
+  on Spirit, started in reach on one turn in 26; a Muscle Dome course is not run.
+- A wearer's counter after a monster that started in reach (the single-pass branch), and the
+  one-byte wrap, are read from the code, not captured.
 
 Related: [the action queue](../../subsystems/battle-action-queue.md#the-war-god-icons-per-stage-bump),
 [the arts command gauge](../../subsystems/arts-command-gauge.md),

@@ -360,7 +360,7 @@ pub enum UiLayoutPreset {
     #[serde(rename = "wide")]
     Wide,
     /// [`Self::Wide`] with the HUD, dialogue boxes and battle windows drawn
-    /// a quarter larger: the enhanced port's default.
+    /// an eighth larger: the enhanced port's default.
     #[default]
     #[serde(rename = "wide-large")]
     WideLarge,

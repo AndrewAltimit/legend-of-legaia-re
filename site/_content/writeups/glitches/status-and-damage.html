@@ -116,7 +116,8 @@
   <h3>Verifying it</h3>
   <p>Count executions of <code>0x8004D0F4</code> while Noa uses either art in a random encounter: that is the number of flips, and <code>v0 &amp; 1 == 0</code> marks the ones that apply. Read <code>0x1F800393</code> in the same frames to see which row the run belongs to. A write watch on the target's <code>+0x16E</code> shows each Love You hit clearing <code>0x380</code> and a later flip restoring it.</p>
   <h3>Open questions</h3>
-  <ul><li>The frame step held while these two animations play, measured on a timing-accurate emulator or a console. Battle states in general hold 2, and 3 on a busy screen; no state inside either animation is on hand. Every possible value gives 10 or more.</li><li>A played confirmation, with the art entered from the arts menu instead of a rewritten queue.</li><li>Whether a strike that misses still opens the window.</li><li>Which piece of code raises <code>ctx +0x243</code> for a Super Art; the resulting speed is measured, its setter is not named.</li></ul>
+  <ul><li>The frame step held while these two animations play, measured on a timing-accurate emulator or a console. Battle states in general hold 2, and 3 on a busy screen; no state inside either animation is on hand. Every possible value gives 10 or more.</li><li>A played confirmation, with the art entered from the arts menu instead of a rewritten queue.</li></ul>
+  <p><code>ctx +0x243</code> is the committed clip's header byte <code>+0x87</code>, stored by <code>FUN_8004E13C</code> (<code>0x8004E2C0</code>), which the animation commit calls for any clip that carries it. A strike that misses on the limb-vs-height test still opens the window: the miss leaves through the exit that raises the strike counter (<code>0x801EC550</code>).</p>
   <p>Background: <a href="../../subsystems/battle.html">the battle hub page</a> (per-frame actor pass) and <a href="../../formats/art-data.html">art records</a>.</p>
 </section>
 
@@ -238,7 +239,8 @@
   <h3>Verifying it</h3>
   <p>In a boss fight cast a level-3 or higher fire spell and break on <code>0x801F43F0</code>: <code>v1</code> is the boosted base (135 for Zeto), <code>v0</code> the record value (108), the branch is not taken and <code>0x801F6960</code> stays zero. Write the record value into the actor's <code>+0x15A</code> and cast again: the debuff lands. On a Japanese disc the same break is <code>0x801F79BC</code>, where <code>a0</code> and <code>v0</code> are equal on the first cast.</p>
   <h3>Open questions</h3>
-  <ul><li>A boss debuff landing on a Japanese or PAL disc has not been watched in a running game.</li><li>Which target-byte value each player spell uses for group casts is not enumerated; the arms treat value 8 differently.</li></ul>
+  <ul><li>A boss debuff landing on a Japanese or PAL disc has not been watched in a running game.</li></ul>
+  <p>The test reads the caster's target byte: a party seat or <code>8</code> (the whole party) skips it, a monster seat compares that seat, and a cast on the whole enemy row (<code>9</code>) is decided by the first living monster alone.</p>
   <p>Background: <a href="../../subsystems/battle-formulas.html">battle formulas</a> (Seru-magic side effects) and <a href="../../subsystems/battle.html">the battle hub page</a> (the loader boost and its regional comparison).</p>
 </section>
 
@@ -295,10 +297,15 @@
   <p>The <a href="../../reference/glossary.html#t-port">port</a> reproduces the gap. Nighto&#x27;s verdict (<code>World::nighto_verdict</code>, feeding <code>seru_magic_ticks::nighto_outcome</code>) and Aluru&#x27;s (<code>World::draw_aluru_verdict</code>, feeding <code>cast_module_camera::aluru_kill_verdict</code>) treat the target as immune only when the fight is scripted and its catalog entry&#x27;s <code>MonsterDef::wide_texture_page</code> (record <code>+0x20</code>) is non-zero. The Berserkers&#x27; byte is zero, so both summons roll their ordinary kill chance against them.</p>
   <h3>Addresses</h3>
   <div class="table-wrap"><table><thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead><tbody><tr><td><code>record +0x20</code></td><td>PROT 0867, slot (id-1)*0x14000</td><td>Double-width texture flag, reused as the boss test</td><td>disc data</td></tr><tr><td><code>0x801C9348[slot-3]</code></td><td>RAM</td><td>Pointer to the target&#x27;s monster record</td><td>disassembly</td></tr><tr><td><code>0x801F6BF0, 0x801F6C18</code></td><td>PROT 0907</td><td>Nighto&#x27;s gate: scripted flag, then record +0x20</td><td>disassembly</td></tr><tr><td><code>0x801F6C28..0x801F6CC4</code></td><td>PROT 0907</td><td>Nighto&#x27;s roll; resist word 0x801F853C</td><td>disassembly</td></tr><tr><td><code>0x801F6CE4..0x801F6D28</code></td><td>PROT 0907</td><td>Extra one-in-three failure when Gala casts</td><td>disassembly</td></tr><tr><td><code>0x801F6B50..0x801F6B7C</code></td><td>PROT 0907</td><td>Outcome draw rand % 8 into 0x801F8534</td><td>disassembly</td></tr><tr><td><code>0x801F7E58</code></td><td>PROT 0907</td><td>Kill: HP set to zero</td><td>disassembly</td></tr><tr><td><code>0x801F7F50</code></td><td>PROT 0907</td><td>Confuse: status bits 0x380 set</td><td>disassembly</td></tr><tr><td><code>0x801F6D44, 0x801F6D70</code></td><td>PROT 0916</td><td>Aluru&#x27;s gate</td><td>disassembly</td></tr><tr><td><code>0x801F6DE4..0x801F6E1C</code></td><td>PROT 0916</td><td>Aluru&#x27;s roll; resist word 0x80209010</td><td>disassembly</td></tr><tr><td><code>0x801F7E14</code></td><td>PROT 0916</td><td>Kill: HP set to zero</td><td>disassembly</td></tr><tr><td><code>0x801F81F0..0x801F8230</code></td><td>PROT 0908</td><td>Zenoir&#x27;s gate plus the Berserker id list (shatter effect only)</td><td>disassembly, capture</td></tr><tr><td><code>0x801F87DC, 0x801F8814, 0x801F8438</code></td><td>PROT 0931</td><td>Jedo: flag test, kill store (flag clear), rolled damage (flag set)</td><td>disassembly; capture on a forced Lapis formation with an injected cast</td></tr><tr><td><code>ctx +0x287</code></td><td>RAM</td><td>Scripted-fight flag</td><td>disassembly</td></tr></tbody></table></div>
+  <h3>What was captured</h3>
+  <p>Both summons were cast on a Berserker in a running game (PCSX-Redux, US disc), in the real <code>teien</code> fight: the save state <code>teien_berserker_pre_spore_gas</code> (fingerprint <code>9b5e31f4...</code>), reached in play with three party members. Vahn&#x27;s queued action was rewritten to the summon at magic level 9 with his MP topped up, using the <a href="../../tooling/pcsx-redux-automation.html">forced-battle probe</a> (<code>forced_battle.py --state teien_berserker_pre_spore_gas --inject 0:2:0x8E:3 --learn 0:0x8E:9</code>, <code>0x85</code> for Nighto).</p>
+  <div class="table-wrap"><table><thead><tr><th>Summon</th><th>Scripted flag</th><th>Byte read at the test</th><th>What followed</th></tr></thead><tbody>
+    <tr><td>Aluru, level 9</td><td>4</td><td>0 (<code>0x801F6D78</code>)</td><td>The kill store at <code>0x801F7E14</code> ran: 1666 HP to 0, battle over</td></tr>
+    <tr><td>Nighto, level 9</td><td>4</td><td>0 (<code>0x801F6C20</code>)</td><td>The roll ran and landed; this cast&#x27;s outcome draw was a confuse, not the one-in-eight kill</td></tr>
+  </tbody></table></div>
   <h3>Verifying it</h3>
-  <p>In a Berserker fight break on <code>0x801F6C20</code> during a Nighto cast or <code>0x801F6D78</code> during an Aluru cast: <code>v0</code> reads 0 and execution continues into the random call. In the Zeto or Xain fight it reads 1 and the resist arm is taken. A level-9 Aluru should kill a Berserker on every cast.</p>
-  <h3>Open questions</h3>
-  <ul><li>Nighto and Aluru have not been cast on a Berserker in a running game; the result is read from the test and the three records.</li><li>Instant-death sources other than these two summons and Jedo are not surveyed.</li></ul>
+  <p>In the Zeto or Xain fight the same breakpoints read 1 at the test and the resist arm is taken.</p>
+  <p>A scan of every battle module for a direct HP-zero store finds one more player-side kill: the Lippian Flute, whose one-in-128 roll checks neither the scripted-fight flag nor the boss byte, so it can kill a Berserker or any other boss it is aimed at. The other stores are a monster's flee, the monster move Death Game, the summon creature's own teardown and the ordinary damage clamp.</p>
   <p>Background: <a href="../../subsystems/battle.html">the battle hub page</a> (monster record layout).</p>
 </section>
 
@@ -349,7 +356,7 @@
     <tr><td>19, 20</td><td>Red / Black Piura (tutorial)</td><td>0</td><td>would shatter and stay; Zenoir cannot be cast there</td></tr>
     <tr><td>77, 173, 174</td><td>Berserker</td><td>0</td><td>whole (the hand list)</td></tr>
     <tr><td><b>128</b></td><td><b>Golem</b> (Rikuroa)</td><td>0</td><td><b>shards stay lit</b></td></tr>
-    <tr><td><b>156</b></td><td><b>Puera</b> (lone row)</td><td>0</td><td><b>shards stay lit</b> (predicted, not run)</td></tr>
+    <tr><td><b>156</b></td><td><b>Puera</b> (lone row)</td><td>0</td><td><b>shards stay lit</b></td></tr>
     <tr><td>others</td><td>Zeto, Xain, Cort, Songi and the other bosses</td><td>1</td><td>whole</td></tr>
   </tbody></table></div>
   <h3>What else it affects</h3>
@@ -367,8 +374,9 @@
   <p>The <a href="../../reference/glossary.html#t-port">port</a>, the project's Rust engine, draws the shatter with the same per-triangle formula on both <a href="../../reference/glossary.html#t-host">hosts</a> (the native window and the browser page) through <code>legaia_render_kernels::shatter</code>, and runs Zenoir&#x27;s loop with the boss test and the Berserker list (<code>zenoir_shatter_pass</code>), so a Zenoir kill on the scripted lone Golem leaves the same lit shards. The field vanish uses the same renderer.</p>
   <h3>Verifying it</h3>
   <p>Kill the Rikuroa Golem with Zenoir: the shards should still be on screen, lit, after the fire has cleared. Break on <code>0x801F8254</code> to watch the store. In a Berserker fight the same breakpoint never fires.</p>
+  <p>The lone Puera was captured the same way with the <a href="../../tooling/pcsx-redux-automation.html">forced-battle probe</a> on <code>rim_elm_queen_bee_battle</code> (fingerprint <code>3d22fa5f...</code>): the formation row rewritten to a scripted lone Puera (<code>01 00 00 01 9C</code>), Zenoir injected, the Puera at 1 HP. The list test reads <code>0x9C</code> and the store runs; once the body&#x27;s colour has drained, the grey stamp at <code>0x800482DC</code> runs on every frame until the victory camera, and the purple and orange shards stay lit over the stage. A Golem run on the same settings repeats the Golem result.</p>
   <h3>Open questions</h3>
-  <ul><li>The lone Puera is predicted from the same code and record; it was not run.</li><li>The Golem capture is a forced formation in Rim Elm with an injected cast, not the real Rikuroa fight.</li></ul>
+  <ul><li>The Golem and Puera captures are forced formations in Rim Elm with an injected cast, not the real Rikuroa and Floating Castle fights.</li></ul>
   <p>Background: <a href="../../subsystems/renderer.html">the renderer page</a> (the shatter renderer), <a href="../../subsystems/cast-module.html">the cast-module page</a>.</p>
 </section>
 
@@ -379,7 +387,7 @@
     <dt>Cause</dt><dd>The texture byte is only read in scripted fights; eleven monsters that have it, Lapis among them, are never met in one.</dd>
     <dt>Where</dt><dd>Nighto <code>0x801F6BF0</code>, Aluru <code>0x801F6D44</code>: the scripted-fight test comes before the record is read</dd>
     <dt>Affects</dt><dd>Evil Fly, Death Wings, Demon Fly, the three Gizams, the three Giliums, the 999-HP Tetsu, Lapis</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code; not yet cast on an Evil Fly in a running game</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code, and captured in a running game on a forced formation with an injected cast</dd>
   </dl>
   <p>The note is right. Nighto and Aluru only look at record byte <code>+0x20</code> after they have checked that the fight is scripted. In any other fight they roll the kill chance without looking at the monster at all. The game has no &quot;boss&quot; field, and immunity needs both halves:</p>
   <div class="table-wrap"><table><thead><tr><th></th><th>Record +0x20 = 1</th><th>Record +0x20 = 0</th></tr></thead><tbody>
@@ -398,10 +406,8 @@
   </tbody></table></div>
   <p>The scripted-fight flag comes only from the formation row&#x27;s first header byte (<code>FUN_801DA51C</code>, <code>0x801DA5F8..0x801DA61C</code>).</p>
   <p>Counted by joining each monster record&#x27;s byte with a census of every formation row in every scene, split by the row&#x27;s header byte.</p>
-  <h3>Verifying it</h3>
-  <p>Cast a level-9 Aluru on an Evil Fly in a random encounter: it lands every time and the fly dies. A breakpoint on <code>0x801F6D44</code> shows the scripted-fight flag at 0, and execution never reaches the record read at <code>0x801F6D70</code>.</p>
-  <h3>Open questions</h3>
-  <ul><li>Not yet cast on an Evil Fly in a running game; the outcome is read from the code.</li></ul>
+  <h3>What was captured</h3>
+  <p>A level-9 Aluru on a lone Evil Fly in a running game: the <a href="../../tooling/pcsx-redux-automation.html">forced-battle probe</a> on <code>rim_elm_queen_bee_battle</code> (fingerprint <code>3d22fa5f...</code>) rewrote the formation row to an unscripted Evil Fly row (<code>00 00 00 01 01</code>, the header byte of every random encounter row) and Vahn&#x27;s queued action to Aluru. The test at <code>0x801F6D44</code> read the scripted-fight flag at 0, the record read at <code>0x801F6D70</code> never ran although the fly&#x27;s byte is 1, and the kill store at <code>0x801F7E14</code> took the fly from 82 HP to 0.</p>
   <h3>What the port does</h3>
   <p>The <a href="../../reference/glossary.html#t-port">port</a> reproduces it. <code>World::nighto_verdict</code> and <code>World::draw_aluru_verdict</code> test the scripted-fight flag before they read <code>MonsterDef::wide_texture_page</code>, so outside a scripted fight the byte is never consulted and the kill chance is rolled, as the <a href="#berserker-instant-death">Berserker section</a>&#x27;s port note describes.</p>
 </section>

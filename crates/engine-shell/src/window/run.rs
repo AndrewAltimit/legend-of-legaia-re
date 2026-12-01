@@ -772,6 +772,7 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     // The spell / seru display names off the boot SCUS, for the shop's Trade
     // row: read once here, as the browser play page reads them at disc load.
     app.ensure_seru_names();
+    app.boot_party = pack_party;
     app.pack_reload = debug_seeds
         .expansion
         .clone()

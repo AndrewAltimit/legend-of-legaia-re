@@ -43,5 +43,23 @@
     return promise;
   }
 
-  window.LegaiaWasm = { load: load };
+  /* The play page's party module (site/wasm/party/, crates/web-party): a
+   * pack's `party.toml` pass, which the play bundle does not link. Loaded on
+   * the first pack that names a party, never before. */
+  var partyPromise = null;
+  function loadParty() {
+    if (!partyPromise) {
+      var v = window.LEGAIA_PARTY_WASM_V || '0';
+      var stem = '../wasm/party/legaia_web_party';
+      var glue = new URL(stem + '.js?v=' + v, base).href;
+      var bin = new URL(stem + '_bg.wasm?v=' + v, base).href;
+      partyPromise = import(glue).then(function (mod) {
+        return mod.default({ module_or_path: bin }).then(function () { return mod; });
+      });
+      partyPromise.catch(function () { partyPromise = null; });
+    }
+    return partyPromise;
+  }
+
+  window.LegaiaWasm = { load: load, loadParty: loadParty };
 })();

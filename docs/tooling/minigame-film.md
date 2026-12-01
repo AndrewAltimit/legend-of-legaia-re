@@ -52,6 +52,13 @@ stock, chain, latch and miss counter too. The words the engine does not keep pas
 their phase (the READY counter after state 3, the song timer past its limit) are
 the columns that stay apart.
 
+The lamp beams ride along as `beam1` / `beam2`, the clip cursors `+0x68` of the hall's plain
+actors on clips 1 and 2 (`0x80082FFC`, `0x80081E44`, seated by the floor pass) against
+`HallProps`. Hands off from the READY state they agree on every game frame, wrapping `456 -> 0`
+on the same frame. They first read a pass behind: through the count-in the port stepped the
+marker tiles and the props on their own vsync count instead of on the hall frame the count-in
+runs, so the film paired retail's cursor `120` with the engine's `96` from the first frame on.
+
 ## What the hub film pins
 
 `--set hub` from `minigame_muscle_dome_retail_welcome`, hands off: the contest

@@ -40,7 +40,8 @@ Two channels per state:
            step is a measure of the emulated machine's frame cost, so this is
            the cast's sound with the two emulators' costs taken out. The step
            track opens on the state's own instant (a state inside the summon
-           sustain names it by its band word), and each battle ring cue keys
+           sustain names it by its band word, any other the capture's gate),
+           and each battle ring cue keys
            a frame step after its push, where retail's drain keys it.
            Harness-only: `cast` stays the engine's own clock
 
@@ -208,6 +209,7 @@ CAST_STEP_STATES = {
     "zenoir_summon_mid_cast": 1650,
     "theeder_summon_mid_cast": 1900,
     "evil_medallion_rage_battle": 800,
+    "gi_delilas_blazing_slash_mid_cast": 1300,
 }
 CAST_DONE_TAIL = 20
 CAST_RECORD_SECONDS = 40
@@ -536,9 +538,18 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         # after the pass that pushed it (`LEGAIA_DIAG_CAST_RING_AT_FRAME_END`); on
         # the engine's own steps that lag is on steps retail does not run.
         env["LEGAIA_DIAG_CAST_RING_AT_FRAME_END"] = "1"
+        # A track whose lines carry the frame's measured time (hblanks, the
+        # pacer's ring) keys each batch on the vsync its drain ran in instead.
+        env["LEGAIA_DIAG_CAST_RING_AT_FRAME_COST"] = "1"
         manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
         if (st := state_file(label, library, manifest)) and (at := band_instant(st)):
             env["LEGAIA_DIAG_CAST_STEP_ARM"] = at
+        else:
+            # The recording's frames open on the state, which the gate names.
+            # The child's default opening is the acting seat's cast begin
+            # (`0x28` / `0x3C`), which a party strike never enters: the
+            # Rage string ran its whole recording on the engine's own steps.
+            env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "gate"
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
     # The gate places a summon band's state at its arm's entry; the band word
     # places it inside the arm (`slippery_summon_mid_cast` stands `8` vsyncs into

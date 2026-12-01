@@ -852,6 +852,31 @@ fn minigame_return_warp_restores_scene_and_commits_winnings() {
     assert!(world.minigames.scene_backup.is_none(), "backup consumed");
 }
 
+/// The exit stores the field-entry word `2` and raises the party-survived bit
+/// (`FUN_80026018`, `0x80026094` / `0x800260AC`), so the field init's warp
+/// arm runs a won fight's flag stores: the Rogue's Tower water flags 29 / 30
+/// go under flag 28, flag 14 and the scripted-loss latch 0 are cleared and
+/// flag 1 is raised.
+#[test]
+fn minigame_return_warp_runs_the_warp_arm_flag_stores() {
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    world.active_scene_label = "sioro".to_string();
+    world.arm_minigame_warp();
+    world.mode = SceneMode::SlotMachine;
+    for f in [0, 14, 28, 29, 30] {
+        world.system_flag_set(f);
+    }
+    world.system_flag_clear(1);
+    world.minigame_return_warp();
+    assert!(world.system_flag_test(1));
+    assert!(world.system_flag_test(28));
+    for f in [0, 14, 29, 30] {
+        assert!(!world.system_flag_test(f), "flag {f} cleared");
+    }
+    assert!(!world.game_over);
+}
+
 /// The return lands in MAIN INIT's warp arm, the same field-back load a
 /// fight's end makes: the MAN installer's tail leaves its post-load pad hold
 /// and entry fade (`FUN_8003ADAC`), the field initialiser re-seeds the camera
@@ -1168,6 +1193,7 @@ fn the_hall_hook_copies_the_leader_and_sets_v() {
         scroll_fx: Vec::new(),
         cycler: Default::default(),
         prev_morph_weights: Vec::new(),
+        last_vm_ops: 0,
     });
     let mut host = crate::world::vm_hosts::MoveVmHostImpl {
         world: &mut world,

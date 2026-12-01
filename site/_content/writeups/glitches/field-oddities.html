@@ -220,12 +220,12 @@
   <p>Put an execute breakpoint on <code>0x80020E0C</code> and play the climb from the mountain entrance through the Golem, from a save made before the Golem tile (flag <code>0x284</code> clear) in Noa's opening chapter, with Terra following.</p>
   <p>A hit is a failed spawn: the caller's return address is at <code>sp+0x38</code> and <code>s1</code> is the template of the actor that did not get a slot. The word at <code>0x8007C348</code>, logged every frame, shows the load directly: <code>0x8E</code> is an empty pool, <code>-1</code> is exhaustion. That played, unpoked run is the one measurement still missing.</p>
   <p>Without a debugger, the recording gives the check: beat the Golem, dismiss both of Terra's boxes, and the text appears about a second later, before the screen fades; it is gone after the next battle.</p>
+  <p>The text formatter <code>FUN_8001A068</code> has no gate of its own: it reads no flag, and its glyph emitter tests only that a primitive buffer exists, so the message draws on any machine that runs this code.</p>
   <h3>Open questions</h3>
   <ul>
     <li>The failed spawn is not captured. The recording shows that two requests fail and when, not which caller made them.</li>
     <li>What makes a played run at least five actors heavier than the replay at the peak: Terra's own actors, parts left by trigger records the replay skips, and actors a walked route leaves behind are all untested.</li>
     <li>Why the count is 2 in every report and never 1 or 3.</li>
-    <li>The dev text formatter <code>FUN_8001A068</code> is not traced for a gate of its own. The recording shows it drawing in an emulator; that it draws on a retail console rests on a relayed report.</li>
   </ul>
 </section>
 <section class="doc-section" id="fortress-no-encounters">
@@ -569,7 +569,7 @@
 8003b560  _andi v0,v1,0xfb                  ; clear 0x04, flag 0x1D (green)
 8003b564  and  v0,v0,a3                     ; clear 0x02, flag 0x1E (blue)
 8003b568  sb   v0,0x1618(a2)</code></pre>
-  <p>The same arm clears flag <code>0x0E</code> one byte earlier with no condition. It runs on every re-entry of that kind, not only after a random battle; a scene change through a door takes the other side of the branch and leaves the water flags alone (read from the branch, not captured). The clean-up is an inline byte access through a base register pointed at byte 3, so a search for calls to the flag helpers, or for the byte's absolute address, does not find it.</p>
+  <p>The same arm clears flag <code>0x0E</code> one byte earlier with no condition. It runs on every re-entry of that kind, not only after a random battle; a scene change through a door takes the other side of the branch and leaves the water flags alone (read from the branch, not captured). Besides a battle's end (scripted fights included), two more paths store the value that selects the clean-up: the exit every minigame shares (<code>FUN_80026018</code>) and the movie overlay returning to the field, so leaving a minigame or a movie in place clears the two water flags as well. Both also mark the party as having survived first, so the return takes the won-fight branch; the port runs the same stores on both returns. The clean-up is an inline byte access through a base register pointed at byte 3, so a search for calls to the flag helpers, or for the byte's absolute address, does not find it.</p>
 
   <h3>What was captured</h3>
   <p>Probe <code>scripts/pcsx-redux/autorun_water_flag_clear.lua</code> on the catalogued Rogue's Tower state <code>rugi_field_card_boot</code>, a card-loaded endgame file whose byte reads <code>0x08</code>. <strong>Poked:</strong> the byte raised to <code>0x0E</code> and the step counter set to 1 once the state runs. The walk, the battle entry, the fight and the return are the game's own code; the fight was won by holding the monsters at 1 HP while Cross was pressed.</p>
@@ -629,7 +629,6 @@
 
   <h3>Still open</h3>
   <ul>
-    <li>Which other same-scene re-entries besides a battle return reach the clean-up, for example a scripted fight or a cutscene that resumes in place.</li>
     <li>Which spring is on which side on screen: the placements give tiles, and the camera decides left and right.</li>
     <li>Whether the colour is also visible in the water's texture.</li>
   </ul>
@@ -721,8 +720,10 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
       <tr><td><code>tunnelb</code>, Fire Path</td><td>Stone Lizard + two Warman</td><td>134</td><td>runaway copy</td></tr>
       <tr><td><code>nilboa</code>, Nivora Ravine</td><td>two Amethyst + Neo Grude</td><td>131</td><td>bus error</td></tr>
       <tr><td><code>nilboa</code>, Nivora Ravine</td><td>one Amethyst</td><td>102</td><td>runaway copy</td></tr>
+      <tr><td><code>dolk2</code>, Drake Castle after the boss (streamed MAN)</td><td>Drake Ghost + Gimard</td><td>135</td><td>bus error</td></tr>
     </tbody>
   </table>
+  <p>The streamed map variants were run the same way (68 distinct formations in 11 of them): one more freeze, Drake Ghost + Gimard in the post-boss Drake Castle, and no near-boundary row that flips.</p>
   <p>Three rows sit within the fit's error of a sector boundary, where the neighbouring count gives the other answer:</p>
   <ul>
     <li>Fire Path two Nova (117; 116 would freeze);</li>
@@ -755,8 +756,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   <ul>
     <li>Whether the party (members, equipment) moves the stager or the free block. Every capture used one party.</li>
     <li>The <code>0xA8</code> slack is fitted, not traced to the node it stands for.</li>
-    <li>The world-map rows (Drake Kingdom, Gobu Gobu) assume the world map's field-back read is the same as a field scene's; no world-map flute escape was captured.</li>
-    <li>Formations in the streamed MAN variants are not evaluated.</li>
+    <li>The world-map rows (Drake Kingdom, Gobu Gobu): the read is the same code on the world map, with no scene-kind test; what is untested is whether the world map's battle leaves the heap laid out the same way. One world-map flute escape with the sector count logged settles it.</li>
     <li>Whether other summon-flute or item captions survive an escape the same way.</li>
   </ul>
 </section>

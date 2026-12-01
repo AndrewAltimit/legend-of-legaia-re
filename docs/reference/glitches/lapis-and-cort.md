@@ -84,6 +84,16 @@ with its real maximum intact. On the second visit Lapis sees nobody with MP and 
 wave, an MP item now works because the maximum is no longer zero, and a restored caster who acts
 before Lapis's next turn can cast.
 
+Acting first is a key race, not a given. The round seeder `FUN_801DA780` gives Lapis
+`451 + rand() % 226 + 1` plus `(64800 - HP) >> 10`, so its key lies in `452..=740` (the unflagged
+fight applies no load boost to the record's speed 451). A party member with speed `S` keys at most
+`S + S / 2 + 1` plus a wounded bonus of `(max - HP) >> 4` at most, so a member whose best key stays
+under 452 (speed below about 260 at full HP) never outruns Lapis, and none outruns every Lapis roll
+short of speed 740. Speed Chain's
+First Attack passive (`+0xF4 & 0x20000`, key `+ 0x1000`) is the one sure way: its wearer acts
+before Lapis every round. Grade `disassembly` (the documented seeder,
+[battle-formulas.md](../../subsystems/battle-formulas.md#initiative-key-seeding-fun_801da780)).
+
 The cast that ends the fight is Jedo. Jedo's module has two outcomes chosen by the scripted-fight
 flag: on a flagged fight it deals rolled damage, on an unflagged one it sets every living enemy's
 HP to zero with no roll. The Lapis fight is unflagged ([next entry](#lapis-can-be-escaped-from)),
@@ -246,7 +256,6 @@ Still to check in a played game:
 ### Open questions
 
 - Whether the gate was meant to read maximum MP.
-- Whether the restored caster reliably acts before Lapis (speed 451) was not simulated.
 - The route as a whole (wave, escape, return, MP item, Jedo) has not been played through in one
   capture; the escape write-back and the MP item are disassembly only.
 
@@ -340,11 +349,13 @@ Lapis (speed 451), break at `0x801E458C` on that member's turn and read `+0x150`
 subtract and `0x10000 - price` after it. The same break on a Fatal Decision victim covers the
 second route.
 
-### Open questions
+### After the battle
 
-- What the character record keeps after the battle. The escape write-back copies `+0x150` to the
-  record's current MP; the record aggregator `FUN_80042558` clamps current MP to the maximum
-  (`0x80042CE4..0x80042D34`), but which battle-end path runs it was not traced.
+The record keeps no wrapped value past the field's return. The escape write-back copies `+0x150`
+to the record's current MP, and the field re-entry after any battle runs the scene init
+`FUN_8003AEB0`, which calls the record aggregator `FUN_80042558` unconditionally (`jal` at
+`0x8003B2B8`; no branch in the routine passes over it). The aggregator clamps current MP to the
+maximum (`0x80042CE4..0x80042D34`). Grade `disassembly`.
 
 ## Lapis can be escaped from
 
@@ -464,7 +475,7 @@ What the clear flag changes for Lapis, consumer by consumer:
 
 | Consumer of `ctx[+0x287]` | Effect on the Lapis fight | Evidence |
 |---|---|---|
-| Escape roll, `0x801E7B14` | The party can flee | disassembly |
+| Escape roll, `0x801E7B14` | The party can flee | disassembly, capture |
 | Jedo kill arm, `0x801F87D4` | Certain kill | disassembly, capture |
 | Nighto resist gate, `0x801F6BF0` | The kill and confuse rolls run despite record `+0x20 = 1` | disassembly |
 | Aluru resist gate, `0x801F6D44` | Same as Nighto: the kill roll runs | disassembly |
@@ -501,13 +512,16 @@ Observed in a fight forced from the disc row's bytes ([capture pedigree](#captur
 - Lapis's actor at `*(0x801C9370 + 0xC)` reads 680 / 1705 / 1726 / 1248 at `+0x158` / `+0x15C` /
   `+0x160` / `+0x168`.
 
-Still to check: choose Run in the Lapis fight and break at `0x801E7B14`. The prediction is
-`ctx[+0x287] = 0` and, on a winning roll, the success arm at `0x801E7B40`.
+- Run escapes. Vahn's queued action was rewritten to Run (category `5`) in the same forced fight
+  ([capture pedigree](#capture-pedigree)), with the
+  [forced-formation battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+  on `rim_elm_queen_bee_battle` (fingerprint `3d22fa5f...`): `forced_battle.py --row
+  0,0,0,1,0xA7,0,0,0 --inject 0:5:0:3:6`. On his first turn the escape routine `FUN_801E791C`
+  ran its roll (`0x801E7AFC`), the flag test at `0x801E7B14` read `ctx[+0x287] = 0`, the success
+  arm at `0x801E7B40` was taken, and the game left the battle mode for the field. Grade `capture`.
 
 ### Open questions
 
-- The escape itself was not driven in a capture; that it succeeds rests on the disassembly of the
-  roll and on the flag reading 0.
 - The fight was started by forcing the formation row, not by reaching Lapis on Mt. Dhini.
   Everything keyed on the row and on monster 167 is retail; the party and the stage are not.
 
@@ -708,8 +722,10 @@ only re-hit lockout in Mushura's run-over (`World::mushura_chase`, which skips a
 
 - Only Cort id `0xB4` (scene `chitei2`, formation row 13) while `0x8007BD84` is non-null: his first
   25000 HP. The Mystic Shield body is that word's only non-zero writer.
-- The cause is an all-zero reaction map, so a monster whose record supplies no reaction clips at
-  all would be hit the same way by these two summons. That set is not enumerated here.
+- The cause is an all-zero reaction map, and only the shield makes one: every one of the 186
+  monster records in the battle archive (PROT 0867) carries a tag-`2` or tag-`3` reaction clip,
+  so `FUN_80054CB0` never leaves a monster's map empty (`asset monster-archive --anim` over
+  every id). Grade `capture` (disc data).
 - Each extra hit runs the finisher's tail as well: summon spell experience, the Seru side-effect
   shave and the damage popup accrue per hit, 2 times for Theeder and 28 for the measured Mushura
   cast.
@@ -742,5 +758,4 @@ screen, give Mushura's count at the real frame delta.
 - A victim that is only flinched (no get-up clip) and is back on idle within 32 frames is hit
   again at Theeder's second crossing; whether that is intended is unknown. Cort, once unshielded,
   is knocked down and is not.
-- Which monster records, if any, carry an empty reaction map.
 - Mule's shield guard has not been seen to execute.

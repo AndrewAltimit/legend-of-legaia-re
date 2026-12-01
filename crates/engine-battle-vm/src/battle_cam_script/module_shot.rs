@@ -56,8 +56,26 @@ impl BattleCamera {
             // start from the pose the cut replaced.
             let mut g = Glide::linear(&mut from, target, raw_tr_z, 1, true);
             self.pose = from;
-            self.land(&g);
-            g.steps_left = Some(0);
+            // A builder cut over one frame on a step-`1` pass spends an angle
+            // lane's arc exactly: the walker lands a lane only once the arc
+            // goes negative (`bgez` at `0x8002151C`), so the task lives one
+            // more pass and stores every lane back onto the endpoint, which
+            // spends whatever drift the next arm adds to a lane the cut moved
+            // (PROT 0918's arm-1 TR z holds `3276` a pass more). The cut then
+            // walks as the walker does, its first pass on this tick's camera
+            // step. `frames == 0` is a director's stand-in for a direct
+            // global store (PROT 0917's arms 3..6 and `0xC`), which arms no
+            // walker task at all.
+            let step = f32::from(self.frame_step.max(1));
+            let exact = frames == 1
+                && (0..2).any(|k| g.rate[k] != 0.0 && g.angle_left[k] - g.rate[k] * step >= 0.0);
+            if exact {
+                g.steps_left = None;
+                g.per_vsync = true;
+            } else {
+                self.land(&g);
+                g.steps_left = Some(0);
+            }
             self.module_glide = Some(g);
             return;
         }
@@ -557,7 +575,9 @@ pub struct ModuleShot {
     pub tr: [i16; 3],
     /// `sp+0x30..0x34`: the focus trio, negated world position.
     pub focus: [i16; 3],
-    /// `a3`: the tween duration in display frames.
+    /// `a3`: the tween duration in display frames. `0` is no builder call
+    /// at all: a director's stand-in for a module that stores the camera
+    /// globals straight, which lands at once and arms no walker task.
     pub frames: u16,
 }
 

@@ -109,9 +109,9 @@
       <tr><td><code>+0x00</code></td><td>1</td><td><code>bones</code></td><td>Bone count = number of animated TMD objects; must equal the mesh's object count or the renderer skips the draw</td></tr>
       <tr><td><code>+0x01</code></td><td>1</td><td><code>gate</code></td><td>Bit 0 selects the scaled per-tick step <code>(rate*2 + div - 1) / div</code> <strong>and</strong> the sub-frame blend (<a href="#frame-blender">below</a>). Set per clip, not by record index</td></tr>
       <tr><td><code>+0x02</code></td><td>2</td><td><code>frames</code></td><td>Frame count (3..60 across the corpus)</td></tr>
-      <tr><td><code>+0x04</code></td><td>2</td><td><code>marker_1</code></td><td><code>0x080C</code> in every record; the value is confirmed, its meaning is unknown</td></tr>
+      <tr><td><code>+0x04</code></td><td>2</td><td><code>marker_1</code></td><td><code>0x080C</code> in every record; no field code reads it (the clip driver reads <code>+0</code>, <code>+1</code>, <code>+2</code>, <code>+6</code>; a read watch over a town walk sees no read)</td></tr>
       <tr><td><code>+0x06</code></td><td>1</td><td>step divisor</td><td>The scaled step's divisor: <code>0x02</code> / <code>0x04</code> in the field corpus</td></tr>
-      <tr><td><code>+0x07</code></td><td>1</td><td>(high byte)</td><td><code>0x00</code> in field bundles; <code>0x02</code> / <code>0x04</code> in the Baka Fighter bundle. Meaning unknown</td></tr>
+      <tr><td><code>+0x07</code></td><td>1</td><td>(high byte)</td><td><code>0x00</code> in field bundles; <code>0x02</code> / <code>0x04</code> in the Baka Fighter bundle. No field reader; meaning unknown</td></tr>
       <tr><td><code>+0x08</code></td><td>8 &times; bones &times; frames</td><td>entries</td><td>Frame-major 8-byte entries, <a href="#bone-entry">encoded as below</a></td></tr>
       <tr><td><code>end - 8</code></td><td>8</td><td>padding</td><td>Zero in every record</td></tr>
     </tbody>

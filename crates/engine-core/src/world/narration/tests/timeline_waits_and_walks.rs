@@ -818,3 +818,43 @@ fn a_player_tile_walk_frees_the_record_two_game_frames_after_it_lands() {
         "the record runs two game frames after the landing step"
     );
 }
+
+/// A timeline's `CD <id> ..` box test on a placement reads that actor's
+/// `+0x14` / `+0x18` (`FUN_8003C83C` resolves it into `s5`, the `0x4D` arm
+/// tests `s5`'s words): where the actor stands now, after the walks that
+/// moved it, not where its context was last seated.
+/// REF: FUN_801DE840 (case 0x4D), FUN_8003C83C
+#[test]
+fn a_timeline_box_test_reads_where_the_placement_walked_to() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let bc = vec![
+        0xCD, 0x05, 0x10, 0x10, 0x12, 0x12, 0x05, 0x00, // box (16..18, 16..18)
+        0x4A, 0xFF, 0x7F, // inside: wait here (pc 8)
+        0x4A, 0xFF, 0x7F, // outside: wait here (pc 11)
+    ];
+    let mut w = World::new();
+    w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
+    w.field_vm.channels = vec![FieldChannel {
+        placement_index: 5,
+        ctx: FieldCtx {
+            script_id: 5,
+            world_x: 0x40,
+            world_z: 0x40,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    // The placement has walked into the box since its context was seated.
+    w.npcs.positions.insert(5, (17 * 128 + 64, 17 * 128 + 64));
+    w.step_cutscene_timeline();
+    assert_eq!(
+        w.cutscene.timeline.as_ref().unwrap().pc,
+        8,
+        "the box test read the placement where it stands"
+    );
+}

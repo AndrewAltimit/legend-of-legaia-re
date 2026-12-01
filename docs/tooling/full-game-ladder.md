@@ -379,13 +379,13 @@ again; a party whose training ended at that dream walked on to Voz levels
 short and wiped on the Genesis Tree's fight.
 
 The **level target** is the anchors' own curve: each character's level in
-the anchor five milestones ahead, read only as far as every later anchor
+the anchor six milestones ahead (`LEVEL_LOOKAHEAD`), read only as far as every later anchor
 agrees with it (several chapter-1 anchors are other sessions), and leaving
-out the anchors outside the order check. Five ahead, because a party is
+out the anchors outside the order check. Six ahead, because a party is
 trained where the rests are, not inside the dungeon an anchor was saved in.
-Near the end of the spine the fifth milestone ahead carries no party (the
+Near the end of the spine the sixth milestone ahead carries no party (the
 ending's anchors are the debug credits), so the target is the furthest
-anchor within five that does: Biron's castle, levels 50..53, for the
+anchor within six that does: Biron's castle, levels 50..53, for the
 stretches from Jette's fortress on. Without it those stretches trained to
 nothing and the run met Songi in `noaru` at level 40.
 
@@ -396,6 +396,16 @@ Rogue's tower, Jette's fortress and Cort (`chitei2`, 50000 HP), and its
 boss band is already down when the run arrives: a party that left it at
 level 35 lost to Cort six times, one trained there to 41 beat him first
 time.
+
+That makes `conkram_past -> rogue_tower` the longest stretch of a part C
+run by far, and the reason is the target, not the engine. The party reaches
+`conc3` about fifteen levels under Biron's castle's 50..53 and trains the
+difference there, millions of frames of fights, where part B seeds the
+anchor's party and crosses the same stretch in a few seconds. Every outing leg aims at `conc2`'s fields through
+the north gate (28, 15), which `conc3` `P2[13]` holds shut: on each of its
+arms (`0x3E1` / `0x3E5` pick which) a guard or a growl turns the player back, so each
+leg stalls there (`a script on the walk carried it to the same spot`) and the
+fights are `conc3`'s own rolls on the way to the gate.
 
 **It opens the chests the retail run opened.** A placed chest (a
 partition-0 record that gives an item) whose flag an order-checked anchor

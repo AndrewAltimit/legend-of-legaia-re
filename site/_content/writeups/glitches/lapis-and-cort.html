@@ -185,10 +185,10 @@
     <li>On the return visit, break at <code>0x801EBC68</code>: <code>+0x150</code> reads 0, <code>+0x152</code> the real maximum, and the branch at <code>0x801EBC90</code> is taken.</li>
   </ul>
 
+  <p>Acting before Lapis is a race on the turn-order roll, not a given: Lapis rolls between 452 and 740 every round, so a member with under about 260 speed at full HP never outruns it and none outruns every roll. Speed Chain's First Attack is the one sure way.</p>
   <h3>Open questions</h3>
   <ul>
     <li>Whether the check was meant to read maximum MP. The code is equally consistent with a check written for the in-battle case, where both fields are zero after a wave.</li>
-    <li>Whether the restored caster reliably acts before Lapis (speed 451) was not simulated.</li>
     <li>The route as a whole (wave, flee, return, MP item, Jedo) has not been played through in one capture; the flee's save of current MP and the MP item rest on the code alone.</li>
   </ul>
 </section>
@@ -252,10 +252,8 @@
   <h3>Verifying it</h3>
   <p>Not captured. In the Lapis fight with a member holding MP: queue a spell for a member slower than Lapis (speed 451), break at <code>0x801E458C</code> on that member's turn and read <code>+0x150</code> as 0 before the subtract and <code>0x10000 - price</code> after it. The same break on a Fatal Decision victim covers the second route.</p>
 
-  <h3>Open questions</h3>
-  <ul>
-    <li>What the character record keeps after the battle. Fleeing copies current MP to the record, and the record routine <code>FUN_80042558</code> clamps current MP to the maximum (<code>0x80042CE4..0x80042D34</code>), but which battle-end path runs it was not traced.</li>
-  </ul>
+  <h3>After the battle</h3>
+  <p>The record keeps no wrapped value past the field's return. Fleeing copies current MP to the record, and the field re-entry after any battle runs the scene init <code>FUN_8003AEB0</code>, which calls the record routine <code>FUN_80042558</code> unconditionally (<code>0x8003B2B8</code>); it clamps current MP to the maximum.</p>
 </section>
 
 <section class="doc-section" id="lapis-can-be-escaped-from">
@@ -388,11 +386,10 @@
     <li><code>ctx[+0x287]</code> reads 0 for the whole fight; a flagged boss reads 4. The flags byte <code>0x8007BD60</code> is no use for this check: its bit <code>0x80</code> is cleared during setup in every fight.</li>
     <li>Lapis's actor at <code>*(0x801C9370 + 0xC)</code> reads 680 / 1705 / 1726 / 1248 at <code>+0x158</code> / <code>+0x15C</code> / <code>+0x160</code> / <code>+0x168</code>.</li>
   </ul>
-  <p>Still to check: choose Run in the Lapis fight and break at <code>0x801E7B14</code>. The prediction is <code>ctx[+0x287] = 0</code> and, on a winning roll, the success path at <code>0x801E7B40</code>.</p>
+  <p>Run escapes. In the same forced fight Vahn&#x27;s action was rewritten to Run with the <a href="../../tooling/pcsx-redux-automation.html">forced-battle probe</a> (<code>forced_battle.py --state rim_elm_queen_bee_battle --row 0,0,0,1,0xA7,0,0,0 --inject 0:5:0:3:6</code>; the state&#x27;s fingerprint is <code>3d22fa5f...</code>). On his first turn the escape roll ran, the flag test at <code>0x801E7B14</code> read <code>ctx[+0x287] = 0</code>, the success path at <code>0x801E7B40</code> was taken, and the game left the battle for the field.</p>
 
   <h3>Open questions</h3>
   <ul>
-    <li>The escape itself was not driven in a capture; that it succeeds rests on the code of the roll and on the flag reading 0.</li>
     <li>The fight was started by forcing the formation row, not by reaching Lapis on Mt. Dhini. Everything that depends on the row and on Lapis's own data is the real game; the party and the stage are not.</li>
   </ul>
 </section>
@@ -548,7 +545,7 @@
   <ul>
     <li>Mushura's hit count in the real fight. The measured 28 comes from a one-character party on another stage, and the count follows frame timing.</li>
     <li>A target that is only flinched (it has no get-up clip) and is back on idle within 32 frames is hit again at Theeder's second crossing; whether that is intended is unknown. Cort, once unshielded, is knocked down and is not.</li>
-    <li>Which monsters, if any, ship with no reaction clips.</li>
     <li>Mule's shield guard has not been seen to run.</li>
   </ul>
+  <p>No monster ships with an empty reaction map: every one of the 186 records in the battle archive carries a flinch clip (tag 2 or 3), so only the shield empties the map.</p>
 </section>

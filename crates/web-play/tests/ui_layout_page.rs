@@ -9,8 +9,8 @@
 //! 2. **Wide reaches the wide frame.** The outer roster panels leave the
 //!    centred 4:3 column for the canvas's corners; the quads keep their
 //!    sizes.
-//! 3. **Wide Large draws a quarter larger** in whole pixels (stage scale 4 to
-//!    5), still inside the canvas.
+//! 3. **Wide Large draws an eighth larger** (stage scale 4 to 4.5), inside
+//!    the canvas by the safe margin.
 //!
 //! No Sony bytes are asserted, only structural facts. Skips + passes when
 //! `LEGAIA_DISC_BIN` is unset.
@@ -112,11 +112,13 @@ fn presets_place_the_battle_hud_on_the_wide_canvas() {
     rt.set_ui_layout_session("wide-large");
     let large = sprites(&mut rt, WIDE);
     let area = |l: &[[f64; 4]]| l.iter().map(|r| r[2] * r[3]).sum::<f64>();
+    let ratio = area(&large) / area(&original);
     assert!(
-        area(&large) > area(&original) * 1.4,
-        "Wide Large draws the chrome a quarter larger each way"
+        ratio > 1.2 && ratio < 1.35,
+        "Wide Large draws the chrome an eighth larger each way ({ratio})"
     );
-    assert!(left(&large) >= 0.0 && right(&large) <= f64::from(WIDE.0));
+    let margin = f64::from(legaia_engine_ui::ui_layout::SAFE_MARGIN) * 4.0;
+    assert!(left(&large) >= margin && right(&large) <= f64::from(WIDE.0) - margin);
 
     // On a 4:3 canvas every preset is the original.
     assert_eq!(sprites(&mut rt, NARROW), original_narrow);

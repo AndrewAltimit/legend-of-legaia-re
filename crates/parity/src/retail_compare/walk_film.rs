@@ -316,7 +316,12 @@ impl WalkFilm {
             if world.toggles.field_frame_cost
                 && std::env::var_os("LEGAIA_RC_NO_COST_ANCHOR").is_none()
             {
-                anchor_cost = Some(anchor_level(&history, cursor, cost));
+                anchor_cost = Some(anchor_level(
+                    &history,
+                    cursor,
+                    cost,
+                    world.toggles.field_cost_score_notes,
+                ));
             }
         }
         let hold_first = seat_frame_phase(&mut session.host.world, retail.vsync_phase);
@@ -1137,18 +1142,27 @@ fn seat_npc_clip_ids(session: &mut NativeSession, retail: &RetailObs) {
 }
 
 /// The level a walk film anchors the frame-cost model on
-/// (`World::anchor_field_frame_cost`): the median of the ring's newest
-/// [`ANCHOR_SAMPLES`] samples under the `0x2BC` clamp, not the newest alone.
-/// One frame's time carries its own interrupts - a score's note burst, a CD
-/// completion - which the model prices as they come
-/// (`World::charge_score_vblank`), so a level taken off one sample counts a
-/// burst twice: `kor4_field_route_walk`'s newest reads `485` and the
-/// frames after the save `471..480`, `doman_field_card_boot`'s `449` and
-/// `438..449`. On the median the model stands on the scene's level:
-/// `doman`'s `rand()` run reads `118` of `139` where the newest sample's
-/// read `102`, and no other film of the ratchet moves. A harness seat;
-/// `LEGAIA_RC_ANCHOR_SAMPLES=1` takes the newest sample.
-fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32) -> i32 {
+/// (`World::anchor_field_frame_cost`): an order statistic of the ring's
+/// newest [`ANCHOR_SAMPLES`] samples under the `0x2BC` clamp, not the newest
+/// alone. One frame's time carries its own interrupts - a score's note
+/// burst, a CD completion - so a level taken off one sample counts a burst
+/// twice: `kor4_field_route_walk`'s newest reads `485` and the frames after
+/// the save `471..480`, `doman_field_card_boot`'s `449` and `438..449`.
+///
+/// With the score's note-ons priced (`WorldToggles::field_cost_score_notes`,
+/// `World::charge_score_vblank`) the model adds every burst as it comes, so
+/// the anchor is the frame with the fewest: the second lowest
+/// ([`ANCHOR_NOTES_RANK`]). Interrupts only lengthen a frame, and `kor4`'s
+/// median `483` sits `11` hblanks over the `472` its frames settle at once
+/// the save's CD read ends, which put its six-note vblank at vsync `167`
+/// past the `0x1FE` rung retail's stays under (`97` of `98` on the low
+/// anchor, `57` on the median). Without the term the bursts are the
+/// level's, and the anchor is the median: `doman`'s `rand()` run reads
+/// `118` of `139` there where the newest sample's read `102`.
+///
+/// A harness seat; `LEGAIA_RC_ANCHOR_SAMPLES=1` takes the newest sample, and
+/// `LEGAIA_RC_ANCHOR_RANK=<n>` another rank under the note term (a probe).
+fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32, score_notes: bool) -> i32 {
     let n: usize = std::env::var("LEGAIA_RC_ANCHOR_SAMPLES")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -1165,12 +1179,23 @@ fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32) -> i32 {
         return newest;
     }
     v.sort_unstable();
-    v[v.len() / 2]
+    let rank = if score_notes {
+        std::env::var("LEGAIA_RC_ANCHOR_RANK")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(ANCHOR_NOTES_RANK)
+    } else {
+        v.len() / 2
+    };
+    v[rank.min(v.len() - 1)]
 }
 
-/// How many of the ring's newest samples [`anchor_level`] takes the median
-/// of.
+/// How many of the ring's newest samples [`anchor_level`] reads.
 const ANCHOR_SAMPLES: usize = 8;
+
+/// The rank [`anchor_level`] takes, lowest first, when the model prices
+/// the score's note-ons itself.
+const ANCHOR_NOTES_RANK: usize = 1;
 
 #[cfg(test)]
 mod tests {
@@ -1234,9 +1259,20 @@ mod tests {
         let history = [
             473, 465, 474, 471, 478, 483, 473, 483, 474, 480, 479, 483, 485, 480, 486, 480,
         ];
-        assert_eq!(super::anchor_level(&history, 13, 485), 483);
+        assert_eq!(super::anchor_level(&history, 13, 485, false), 483);
         let mut clamped = history;
         clamped[12] = 0x2BC;
-        assert_eq!(super::anchor_level(&clamped, 13, 0x2BC), 480);
+        assert_eq!(super::anchor_level(&clamped, 13, 0x2BC, false), 480);
+    }
+
+    /// With the score's note-ons priced, the anchor is the ring's second
+    /// lowest recent sample: `kor4_field_route_walk`'s `474`, near the `472`
+    /// its frames settle at, where the median `483` counts the bursts twice.
+    #[test]
+    fn the_note_priced_anchor_is_a_low_sample() {
+        let history = [
+            473, 465, 474, 471, 478, 483, 473, 483, 474, 480, 479, 483, 485, 480, 486, 480,
+        ];
+        assert_eq!(super::anchor_level(&history, 13, 485, true), 474);
     }
 }

@@ -39,6 +39,9 @@ SETS = {
             ("pitch", 0x8007B790, "s16"), ("yaw", 0x8007B792, "s16"), ("roll", 0x8007B794, "s16"),
             ("eye_x", 0x800840B8, "s32"), ("eye_y", 0x800840BC, "s32"), ("eye_z", 0x800840C0, "s32"),
             ("dt", 0x1F800393, "u8"),
+            # The lamp beams' clip cursors: the hall's plain actors on clips
+            # 1 and 2 (the floor pass seats them at these nodes).
+            ("beam1", 0x80082FFC + 0x68, "s16"), ("beam2", 0x80081E44 + 0x68, "s16"),
         ],
         # The banner counter through READY, the GO! accumulator through its
         # fade, the lead-in count, then the song's game frames.

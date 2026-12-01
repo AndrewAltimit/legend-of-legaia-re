@@ -54,7 +54,7 @@ impl World {
         // A crawl a kill freed since the set was last in the world.
         Self::release_crawl_parents(&mut self.cutscene.crawl_released, &mut channels);
         self.field_vm.stepping_view = channels.clone();
-        let channel_pre_pos: Vec<(u16, u16)> = channels
+        let mut channel_pre_pos: Vec<(u16, u16)> = channels
             .iter()
             .map(|c| (c.ctx.world_x, c.ctx.world_z))
             .collect();
@@ -1469,6 +1469,19 @@ impl World {
                     // caller on its own frozen actor and the camera beats
                     // after the sweep never play.
                     channels[ci].ctx.flags &= !0x400;
+                    // The op reads the placement where it stands
+                    // ([`World::seat_ctx_on_live_npc`]).
+                    // A seat this slice already wrote is newer than the
+                    // live one and stays; the seat read is no move for the
+                    // slice-end write-through to carry.
+                    if !channels[ci].object_bind
+                        && (channels[ci].ctx.world_x, channels[ci].ctx.world_z)
+                            == channel_pre_pos[ci]
+                        && let Ok(slot) = u8::try_from(channels[ci].placement_index)
+                    {
+                        host.world.seat_ctx_on_live_npc(slot, &mut channels[ci].ctx);
+                        channel_pre_pos[ci] = (channels[ci].ctx.world_x, channels[ci].ctx.world_z);
+                    }
                     let before = (channels[ci].ctx.world_x, channels[ci].ctx.world_z);
                     if channels[ci].object_bind {
                         let key = channels[ci].placement_index;

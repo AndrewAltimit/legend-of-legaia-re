@@ -13,18 +13,29 @@
 //! - **Browser** ([`apply_party`]): over a disc assembled from the three
 //!   files the page holds (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT`), with
 //!   `skip_xa`: every PROT edit lands, and the XA banks stay as on the disc.
+//!   The play bundle does not link the pass: the page loads it as a module
+//!   of its own (`legaia-web-party`) when a pack asks for a party, and hands
+//!   the result to the runtime.
+//!
+//! The pass is the `party-override` feature; the types are always here.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+#[cfg(feature = "party-override")]
 use anyhow::{Context, Result, bail};
+#[cfg(feature = "party-override")]
 use legaia_delilas_party::delilas_party::{
     CastRoutePolicy, DelilasMoveMode, DelilasPartyOptions, PartyMapping, Sibling,
     apply_delilas_party_with,
 };
+#[cfg(feature = "party-override")]
 use legaia_delilas_party::delilas_voice_fx::ArtsVoiceMode;
+#[cfg(feature = "party-override")]
 use legaia_disc_patch::disc::{DiscPatcher, synth::synth_disc_files};
+#[cfg(feature = "party-override")]
 use legaia_expansion_format::party::{PartyMoves, PartySection, PartyVoice};
+#[cfg(feature = "party-override")]
 use sha2::{Digest, Sha256};
 
 /// The boot files after the override.
@@ -61,9 +72,11 @@ pub struct PartyBoot {
     pub notes: Vec<String>,
 }
 
+#[cfg(feature = "party-override")]
 /// The executable's name on the NA disc.
 const SCUS: &str = "SCUS_942.54";
 
+#[cfg(feature = "party-override")]
 fn sibling(id: u16) -> Result<Sibling> {
     Ok(match id {
         162 => Sibling::Gi,
@@ -73,6 +86,7 @@ fn sibling(id: u16) -> Result<Sibling> {
     })
 }
 
+#[cfg(feature = "party-override")]
 fn voice(v: PartyVoice) -> ArtsVoiceMode {
     match v {
         PartyVoice::Original => ArtsVoiceMode::Original,
@@ -81,6 +95,7 @@ fn voice(v: PartyVoice) -> ArtsVoiceMode {
     }
 }
 
+#[cfg(feature = "party-override")]
 /// Run the swap and the pack's names over `patcher`.
 fn run_pass(patcher: &mut DiscPatcher, party: &PartySection, skip_xa: bool) -> Result<Vec<String>> {
     let worn = party
@@ -136,6 +151,7 @@ fn run_pass(patcher: &mut DiscPatcher, party: &PartySection, skip_xa: bool) -> R
     Ok(notes)
 }
 
+#[cfg(feature = "party-override")]
 /// Apply `party` to the boot files the browser holds (`skip_xa`). `party`
 /// must have passed the validator (three heroes, each wearing a distinct
 /// sibling).
@@ -164,6 +180,7 @@ pub fn apply_party(
     Ok(PartyFiles { prot, scus, notes })
 }
 
+#[cfg(feature = "party-override")]
 /// The raw sectors of every XA file on `image`, keyed by bare file name.
 fn xa_files(image: &[u8]) -> BTreeMap<String, (u32, u32)> {
     psx_iso::image::walk_iso_source(image)
@@ -176,6 +193,7 @@ fn xa_files(image: &[u8]) -> BTreeMap<String, (u32, u32)> {
         .collect()
 }
 
+#[cfg(feature = "party-override")]
 fn raw_span(image: &[u8], lba: u32, sectors: u32) -> &[u8] {
     const RAW: usize = psx_iso::raw::SECTOR_SIZE;
     let a = (lba as usize * RAW).min(image.len());
@@ -183,6 +201,7 @@ fn raw_span(image: &[u8], lba: u32, sectors: u32) -> &[u8] {
     &image[a..b]
 }
 
+#[cfg(feature = "party-override")]
 /// Apply `party` to a whole disc image, every pass included: the boot files
 /// and the XA files the pass rewrote.
 pub fn apply_party_image(image: Vec<u8>, party: &PartySection) -> Result<PartyBoot> {
@@ -219,6 +238,7 @@ pub fn apply_party_image(image: Vec<u8>, party: &PartySection) -> Result<PartyBo
     })
 }
 
+#[cfg(feature = "party-override")]
 /// The on-disk cache of native party passes: one directory per disc and
 /// party (`<root>/<key>/`), holding the rewritten `PROT.DAT`, executable and
 /// XA files. The key hashes the whole disc image and the party section with
@@ -230,6 +250,7 @@ pub struct PartyCache {
     pub root: PathBuf,
 }
 
+#[cfg(feature = "party-override")]
 impl PartyCache {
     /// Entries kept; older ones are removed when a new one is stored.
     pub const KEEP: usize = 2;
@@ -319,6 +340,179 @@ impl PartyCache {
             log::warn!("party.toml: the pass was not cached ({e:#})");
         }
         Ok((boot, false))
+    }
+
+    /// A boot in this many reads the whole image again and checks the fast
+    /// key's answer against its hash ([`Self::get_or_apply_path`]).
+    pub const FULL_CHECK_EVERY: u32 = 16;
+
+    /// The index from fast keys to full keys, beside the entries (a dot
+    /// file, so [`Self::prune`] leaves it be).
+    const FAST_INDEX: &'static str = ".fast-keys.tsv";
+
+    /// The fast key for the disc at `path` booted with `party`: its path,
+    /// size and modification time instead of its bytes, so a cached boot
+    /// need not read and hash a whole disc image.
+    pub fn fast_key(path: &Path, meta: &std::fs::Metadata, party: &PartySection) -> String {
+        let mtime = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_nanos());
+        let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let mut h = Sha256::new();
+        h.update(canon.to_string_lossy().as_bytes());
+        h.update(meta.len().to_le_bytes());
+        h.update(mtime.to_le_bytes());
+        h.update(toml::to_string(party).unwrap_or_default().as_bytes());
+        h.update(legaia_expansion_format::manifest::ENGINE_VERSION.as_bytes());
+        h.finalize()[..16]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+
+    /// `fast key -> (full key, fast hits since the last full check)`.
+    fn read_fast_index(&self) -> BTreeMap<String, (String, u32)> {
+        let text = std::fs::read_to_string(self.root.join(Self::FAST_INDEX)).unwrap_or_default();
+        text.lines()
+            .filter_map(|l| {
+                let mut f = l.split('\t');
+                let fast = f.next()?.to_string();
+                let full = f.next()?.to_string();
+                let hits = f.next()?.parse().ok()?;
+                Some((fast, (full, hits)))
+            })
+            .collect()
+    }
+
+    /// Write the index back, keeping the rows whose entry is still there.
+    fn write_fast_index(&self, index: &BTreeMap<String, (String, u32)>) {
+        let text: String = index
+            .iter()
+            .filter(|(_, (full, _))| self.root.join(full).is_dir())
+            .map(|(fast, (full, hits))| format!("{fast}\t{full}\t{hits}\n"))
+            .collect();
+        if std::fs::create_dir_all(&self.root).is_ok() {
+            let _ = std::fs::write(self.root.join(Self::FAST_INDEX), text);
+        }
+    }
+
+    /// The pass for the disc image at `path` booted with `party`, read off
+    /// the disc only when it must be: a cached boot is found by the fast key
+    /// ([`Self::fast_key`]) without reading the image, and one boot in
+    /// [`Self::FULL_CHECK_EVERY`] (and every boot the fast key does not
+    /// know) reads and hashes it, so an image changed under the same size
+    /// and time is caught. The second value says whether it was cached.
+    pub fn get_or_apply_path(
+        &self,
+        path: &Path,
+        party: &PartySection,
+    ) -> Result<(PartyBoot, bool)> {
+        self.get_or_apply_path_with(path, party, apply_party_image)
+            .map(|(b, how)| (b, how != CacheUse::Miss))
+    }
+
+    fn get_or_apply_path_with(
+        &self,
+        path: &Path,
+        party: &PartySection,
+        apply: impl FnOnce(Vec<u8>, &PartySection) -> Result<PartyBoot>,
+    ) -> Result<(PartyBoot, CacheUse)> {
+        let meta = std::fs::metadata(path)
+            .with_context(|| format!("read disc image {}", path.display()))?;
+        let fast = Self::fast_key(path, &meta, party);
+        let mut index = self.read_fast_index();
+        if let Some((full, hits)) = index.get(&fast).cloned()
+            && hits + 1 < Self::FULL_CHECK_EVERY
+            && let Some(b) = self.load(&full)
+        {
+            index.insert(fast, (full, hits + 1));
+            self.write_fast_index(&index);
+            return Ok((b, CacheUse::Fast));
+        }
+        let image =
+            std::fs::read(path).with_context(|| format!("read disc image {}", path.display()))?;
+        let full = Self::key(&image, party);
+        let out = match self.load(&full) {
+            Some(b) => (b, CacheUse::Full),
+            None => {
+                let boot = apply(image, party)?;
+                if let Err(e) = self.store(&full, &boot) {
+                    log::warn!("party.toml: the pass was not cached ({e:#})");
+                }
+                (boot, CacheUse::Miss)
+            }
+        };
+        index.insert(fast, (full, 0));
+        self.write_fast_index(&index);
+        Ok(out)
+    }
+}
+
+/// How [`PartyCache::get_or_apply_path`] found a pass.
+#[cfg(feature = "party-override")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CacheUse {
+    /// By the fast key, the image not read.
+    Fast,
+    /// By the image's hash.
+    Full,
+    /// Not cached: the pass ran.
+    Miss,
+}
+
+#[cfg(all(test, feature = "party-override"))]
+mod cache_tests {
+    use super::*;
+
+    /// A boot the fast key knows reads no image; one in
+    /// `FULL_CHECK_EVERY` reads and hashes it again; a changed image (new
+    /// size or time) misses the fast key and is hashed.
+    #[test]
+    fn the_fast_key_skips_the_image_with_a_periodic_full_check() {
+        let dir = std::env::temp_dir().join(format!("legaia-party-fast-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let disc = dir.join("disc.bin");
+        std::fs::write(&disc, b"a disc image").unwrap();
+        let cache = PartyCache {
+            root: dir.join("cache"),
+        };
+        let party = PartySection::default();
+        let fake = |image: Vec<u8>, _: &PartySection| {
+            Ok(PartyBoot {
+                prot: image,
+                scus: b"exe".to_vec(),
+                cdname: None,
+                xa: XaOverlay::default(),
+                notes: vec!["ran".into()],
+            })
+        };
+        let never = |_: Vec<u8>, _: &PartySection| -> Result<PartyBoot> { bail!("ran again") };
+        let (b, how) = cache.get_or_apply_path_with(&disc, &party, fake).unwrap();
+        assert_eq!(
+            (b.prot.as_slice(), how),
+            (&b"a disc image"[..], CacheUse::Miss)
+        );
+        let mut uses = Vec::new();
+        for _ in 0..PartyCache::FULL_CHECK_EVERY {
+            let (b, how) = cache.get_or_apply_path_with(&disc, &party, never).unwrap();
+            assert_eq!(b.prot, b"a disc image");
+            uses.push(how);
+        }
+        let fulls = uses.iter().filter(|u| **u == CacheUse::Full).count();
+        assert_eq!(fulls, 1, "one full check in the run: {uses:?}");
+        assert_eq!(uses[0], CacheUse::Fast);
+        // Another image under the same path: a new size misses the fast
+        // key, and the hash finds no entry, so the pass runs.
+        std::fs::write(&disc, b"another disc image").unwrap();
+        let (b, how) = cache.get_or_apply_path_with(&disc, &party, fake).unwrap();
+        assert_eq!(
+            (b.prot.as_slice(), how),
+            (&b"another disc image"[..], CacheUse::Miss)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

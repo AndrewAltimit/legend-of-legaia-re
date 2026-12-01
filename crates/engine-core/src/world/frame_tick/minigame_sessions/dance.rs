@@ -270,13 +270,10 @@ impl World {
         }
         // Every body's clip runs every frame, count-in included: the clip
         // driver ticks each actor whatever state the dance is in. The song's
-        // own advance steps the marker tiles; through the count-in, this does:
-        // they are actors on the same lists.
+        // own advance steps the marker tiles and the hall's props; through
+        // the count-in the hall frame below does, on the frame it runs.
         if let Some(g) = self.minigames.dance.as_mut() {
             g.advance_body_clips(1);
-            if self.minigames.dance_countin.is_some() {
-                g.advance_step_markers(1);
-            }
         }
         // The pre-song count-in owns the frame while it runs: the beat clock
         // does not advance and no press is judged, which is retail's
@@ -309,6 +306,7 @@ impl World {
             self.minigames.dance_hall_frame = park_frame;
             if park_frame && let Some(g) = self.minigames.dance.as_mut() {
                 g.advance_idle_clips(legaia_engine_minigames::dance::HALL_FRAME_STEP);
+                g.advance_step_markers(legaia_engine_minigames::dance::HALL_FRAME_STEP);
             }
             self.step_dance_tutorial();
             return;
@@ -320,10 +318,15 @@ impl World {
         if let Some(mut ci) = self.minigames.dance_countin.take() {
             let step = ci.step();
             // The dancers' ticks run on every hall frame below state 10.
+            // The marker tiles and the hall's props are actors on the same
+            // lists and tick in the same frame (`FUN_801D4098`, `FUN_801D0640`):
+            // stepped by their own vsync count, they ran a pass behind the
+            // frame a retail film pairs them with.
             if step.ran
                 && let Some(g) = self.minigames.dance.as_mut()
             {
                 g.advance_idle_clips(legaia_engine_minigames::dance::HALL_FRAME_STEP);
+                g.advance_step_markers(legaia_engine_minigames::dance::HALL_FRAME_STEP);
             }
             if step.released
                 && let Some(g) = self.minigames.dance.as_mut()

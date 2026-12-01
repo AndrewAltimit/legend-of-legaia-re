@@ -9,8 +9,10 @@
 //! - the `town01` corner below the village's south-east lane (sub-cell
 //!   `(59, 59)`) where a press due west used to stop the free-angle walk
 //!   dead while the retail decode slid past it;
+//! - the same press under the action-movement model, which steers through
+//!   the same resolve;
 //! - a sweep that drives many headings into walls from wall-adjacent seats
-//!   across several scenes, under both decodes, asserting the player never
+//!   across several scenes, under both decodes and the action model, asserting the player never
 //!   stands on a wall sub-cell.
 //!
 //! Skips + passes when `LEGAIA_DISC_BIN` is unset or `extracted/` is missing.
@@ -126,6 +128,43 @@ fn a_free_angle_press_slides_round_the_town01_corner() {
     );
 }
 
+/// The action-movement model walks the same slide: its steering runs
+/// through `World::resolve_field_slide_vector` before its per-unit step, so
+/// the press west from the same corner slides past it too.
+#[test]
+fn an_action_movement_press_slides_round_the_town01_corner() {
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ missing");
+        return;
+    };
+    let Some(mut s) = field_session(&extracted, "town01") else {
+        eprintln!("[skip] town01 did not open into its field");
+        return;
+    };
+    s.host.world.toggles.action_movement = true;
+    seat(&mut s, (3800, 3824));
+    assert!(
+        s.host.world.field_dir_blocked(3800, 3824, 1),
+        "the seat is no longer against the corner; the case is not exercised"
+    );
+    let mut drove = false;
+    for _ in 0..90 {
+        hold(&mut s, 270.0);
+        drove |= s.host.world.action_movement_drove();
+        let (x, z) = player(&s);
+        assert!(
+            !s.host.world.field_tile_is_wall(x, z),
+            "the slide put the player on a wall sub-cell at ({x}, {z})"
+        );
+    }
+    assert!(drove, "the action model never took the player");
+    let (x, _) = player(&s);
+    assert!(
+        x < 3700,
+        "the action-movement press west stopped on the corner (x = {x})"
+    );
+}
+
 /// Every wall-adjacent open sub-cell of a scene, sampled on a stride.
 fn wall_seats(s: &NativeSession, stride: usize) -> Vec<(i16, i16)> {
     let w = &s.host.world;
@@ -164,11 +203,13 @@ fn free_angle_walks_into_walls_never_leave_the_mesh() {
         for &at in seats {
             for k in 0..24 {
                 let deg = k as f32 * 15.0 + 3.0;
-                for precise in [true, false] {
+                // The precise decode, the retail decode, the action model.
+                for (precise, action) in [(true, false), (false, false), (false, true)] {
                     if s.host.world.active_scene_label != label {
                         break;
                     }
                     s.host.world.locomotion.precise_movement = precise;
+                    s.host.world.toggles.action_movement = action;
                     seat(&mut s, at);
                     for f in 0..24 {
                         hold(&mut s, deg);
@@ -180,7 +221,7 @@ fn free_angle_walks_into_walls_never_leave_the_mesh() {
                         let (x, z) = player(&s);
                         assert!(
                             !s.host.world.field_tile_is_wall(x, z),
-                            "{scene} precise {precise}: from {at:?} at {deg} degrees, frame {f} \
+                            "{scene} precise {precise} action {action}: from {at:?} at {deg} degrees, frame {f} \
                              stands on a wall sub-cell at ({x}, {z})"
                         );
                     }

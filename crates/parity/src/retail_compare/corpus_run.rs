@@ -309,6 +309,9 @@ pub(super) fn run_one(
     if let Some(note) = retail.seat_source_staging(entry, scus) {
         report.detail.insert("staging_source".into(), note);
     }
+    if let Some(note) = retail.seat_cast_start(entry, scus) {
+        report.detail.insert("cast_start_source".into(), note);
+    }
     if let Some(pending) = &retail.pending_scene {
         report.detail.insert(
             "pending_scene".into(),

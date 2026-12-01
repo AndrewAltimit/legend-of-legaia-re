@@ -1,11 +1,13 @@
 //! The project templates `legaia-mod new` starts from: the committed
 //! example mods under `packs/examples/`, compiled in, plus a minimal one.
 
-/// A template: its name, a summary, and its files.
+/// A template: its name, a summary, its text files and its binary assets
+/// (the cover image).
 pub struct Template {
     pub name: &'static str,
     pub summary: &'static str,
     pub files: &'static [(&'static str, &'static str)],
+    pub assets: &'static [(&'static str, &'static [u8])],
 }
 
 /// Every template.
@@ -24,6 +26,7 @@ pub const TEMPLATES: &[Template] = &[
                 "Event scripts (`*.event`) go here; `legaia-mod reference` lists the verbs.\n",
             ),
         ],
+        assets: &[],
     },
     Template {
         name: "event",
@@ -62,6 +65,10 @@ pub const TEMPLATES: &[Template] = &[
                 include_str!("../../../packs/examples/harbor-quest/quests.toml"),
             ),
         ],
+        assets: &[(
+            "assets/cover.png",
+            include_bytes!("../../../packs/examples/harbor-quest/assets/cover.png"),
+        )],
     },
     Template {
         name: "party",
@@ -92,6 +99,10 @@ pub const TEMPLATES: &[Template] = &[
                 include_str!("../../../packs/examples/delilas-road/quests.toml"),
             ),
         ],
+        assets: &[(
+            "assets/cover.png",
+            include_bytes!("../../../packs/examples/delilas-road/assets/cover.png"),
+        )],
     },
     Template {
         name: "tuning",
@@ -114,6 +125,10 @@ pub const TEMPLATES: &[Template] = &[
                 include_str!("../../../packs/examples/hard-mode/progression.toml"),
             ),
         ],
+        assets: &[(
+            "assets/cover.png",
+            include_bytes!("../../../packs/examples/hard-mode/assets/cover.png"),
+        )],
     },
 ];
 

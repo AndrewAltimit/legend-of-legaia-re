@@ -612,6 +612,25 @@ impl World {
     }
 }
 
+impl World {
+    /// MAIN INIT's warp-arm flag stores for a field return that is not a
+    /// battle's end: the mode-24 minigame exit `FUN_80026018` and the STR
+    /// overlay's resume arm both store the field-entry word `2` and raise the
+    /// party-survived bit `DAT_8007BD60 |= 0x80` (`0x800260A4..0x800260AC`,
+    /// `0x801CEA90..0x801CEA94` in PROT 0970) before they hand back, so
+    /// `FUN_8003AEB0` runs the same stores a won fight gets: clear flag 14,
+    /// clear 29 / 30 under flag 28 (the Rogue's Tower water flags), set
+    /// flag 1, clear flag 0. The survived arm never reaches the game over.
+    // PORT: FUN_8003AEB0 (`0x8003B518..0x8003B60C`, the warp arm reached from
+    //       FUN_80026018 and PROT 0970's resume arm)
+    pub fn apply_warp_return_flags(&mut self) {
+        let _ = legaia_engine_battle::battle_return_flags::apply_battle_return_flags(
+            &mut WorldFlagBank(self),
+            true,
+        );
+    }
+}
+
 /// The world's system-flag bank as the back-from-battle arm sees it
 /// (`DAT_80085758`, MSB-first).
 struct WorldFlagBank<'a>(&'a mut World);

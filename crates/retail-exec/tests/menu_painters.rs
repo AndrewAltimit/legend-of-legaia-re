@@ -991,6 +991,7 @@ fn magic_view<'a>(
         phase: PauseMagicPhase::Caster,
         caster_cursor: 0,
         list_cursor: 0,
+        columns: 1,
         info,
         label_icons: true,
         text_cursor: false,

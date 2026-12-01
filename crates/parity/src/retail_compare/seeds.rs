@@ -1552,6 +1552,7 @@ pub fn retail_part_vm(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Amb
                 wait_timer: game_anchors::i16_at(ram, n + 0x54),
                 loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
                 field_5c: game_anchors::i16_at(ram, n + 0x5C),
+                pos: [0x14u32, 0x16, 0x18].map(|o| game_anchors::i16_at(ram, n + o)),
             })
         })
         .collect()
@@ -1579,6 +1580,7 @@ pub fn retail_emitters(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Am
                     wait_timer: h(0x54),
                     loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
                     field_5c: h(0x5C),
+                    pos: [h(0x14), h(0x16), h(0x18)],
                 },
                 pos: [h(0x14), h(0x16), h(0x18)],
                 levels: (h(0x90), h(0x92)),

@@ -583,6 +583,11 @@ pub fn creature_stager_records(entry: u32) -> &'static [u32] {
             0x801F_91A4,
         ],
         921 => &IOTA_VOLLEY_RECORDS,
+        // The bowl (arm 0) and the ring (arm 2): neither is seated before a
+        // part calls the stager, so neither stands at the pager. Seated
+        // there, the bowl's orange dome stood over the sky through arms 1
+        // and 2 until a halt took it.
+        923 => &[GILIUM_BOWL_RECORD, 0x801F_A414],
         928 => &[
             0x801F_93D0,
             0x801F_9424,

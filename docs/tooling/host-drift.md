@@ -1455,7 +1455,11 @@ off. `LEGAIA_SSAO_VIEW=1` draws the AO term alone on both sides. `wide169` and
 `wide219` draw the enhanced defaults widened: a scripted window and an automated
 page both hold 4:3 unless told, so the window takes `--aspect` and the page
 `?aspect=`, both at the `3x` render scale, which gives the two a 720-line target
-of the view's shape whatever the window's own size. `wide169_pillar` adds
+of the view's shape whatever the window's own size; both draw the Original UI
+layout, which a scripted window and an automated page hold unless told.
+`wide169_large` and `wide219_large` tell them (`--ui-layout wide-large`,
+`?ui-layout=wide-large`), so the battle HUD, the dialogue windows, the pause menu
+and the shops pair under the preset's rules. `wide169_pillar` adds
 *Pillarbox cutscenes* on both sides, for a scene a script frames (`door_beat`, the
 endings).
 
@@ -2411,7 +2415,7 @@ and the page's `menu_parity` / `title_backdrop_parity` Continue runs.
 | Seru-trade text | `seru_trade::trade_screen_text` |
 | save-select | `engine-screens::pause_screens::save_select_overlay_draws` over `SaveScreenFlow::overlay_model` and `engine-ui`'s `save_select_overlay_draws`, `title_band_sprites` + `TitleBandState` (page backdrop: `boot_title_backdrop_draws_json`) |
 | title card | `engine-screens::title_screens::title_band_state` (fade ramp, prompt, menu rows) and `title_menu_glyph_draws` (the no-title-art rows and their anchor); a host answers only which atlas is resident |
-| Options rows without a pause menu | the page's Reduce flashing box and Music / SFX sliders (`set_reduce_flashing`, `set_bgm_volume`, `set_sfx_volume`) are the native launcher's rows over the same `OptionsState` fields and store |
+| Options rows without a pause menu | the page's Reduce flashing box and Music volume / Sound effects volume sliders (`set_reduce_flashing`, `set_bgm_volume`, `set_sfx_volume`) are the native launcher's rows over the same `OptionsState` fields and store |
 | Load / New Game | `engine-scene-host::resume` (`resume_card_load`, `enter_new_game`), `engine-session::start_new_game_on` (the slate, the score hand-off and the landing check; a host hands in only its scene entry through `NewGameHost`), `TitleSession::for_front_end`, `SceneHost::current_resume` ([`save-screen.md`](../subsystems/save-screen.md#where-a-load-lands-and-when-continue-is-live)) |
 | card write | `engine-menu-runtime::card_write::write_save_into_card`, `MountedCard::persist` |
 | menu blips | `menu_cues::menu_edge_blip`; a blip is a one-cue batch (`SfxFireBatch::immediate`) and ages no other cue |

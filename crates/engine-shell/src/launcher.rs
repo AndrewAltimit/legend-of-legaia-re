@@ -3084,6 +3084,38 @@ mod tests {
         assert!(!p.exists());
     }
 
+    /// Two pack folders that override one scene's encounters under no
+    /// shared id: the set check the Mods page shows refuses them and names
+    /// the scene and both packs.
+    #[test]
+    fn the_set_check_names_a_clash_by_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut paths = Vec::new();
+        for id in ["a", "b"] {
+            let p = dir.path().join(id);
+            std::fs::create_dir(&p).unwrap();
+            std::fs::write(
+                p.join("pack.toml"),
+                format!("id = \"{id}\"\nname = \"{id}\"\nversion = \"1.0.0\"\n"),
+            )
+            .unwrap();
+            std::fs::write(
+                p.join("battle.toml"),
+                "[[encounters]]\nscene = \"town01\"\nformations = []\n",
+            )
+            .unwrap();
+            paths.push(p);
+        }
+        let r = check_pack_set(&paths);
+        assert!(!r.ok());
+        assert_eq!(r.clashes.len(), 1);
+        assert!(
+            r.errors[0].contains("the encounters of scene \"town01\""),
+            "{:?}",
+            r.errors
+        );
+    }
+
     /// A pack set rides as repeated `--expansion`, in order.
     #[test]
     fn a_pack_set_rides_as_repeated_expansion_flags() {
@@ -4012,6 +4044,45 @@ mod tests {
                     row.label()
                 );
             }
+        }
+    }
+
+    /// Every launcher row's label is the play page's label for its twin: the
+    /// visible text of the `<label>` or settings row (`<li>`) the control
+    /// sits in holds the row's label, so one setting reads the same on both
+    /// hosts.
+    #[test]
+    fn every_launcher_row_label_is_its_play_page_label() {
+        let page = include_str!("../../../site/_content/play.html");
+        for (_, row) in OPTION_ROWS {
+            let Some(id) = page_twin(row) else { continue };
+            let at = page.find(&format!("id=\"{id}\"")).expect("the twin");
+            let from = page[..at]
+                .rfind("<label")
+                .max(page[..at].rfind("<li"))
+                .unwrap_or(0);
+            let to = [page[at..].find("</label>"), page[at..].find("</li>")]
+                .into_iter()
+                .flatten()
+                .min()
+                .map_or(page.len(), |n| at + n);
+            // The visible text only: a title attribute naming the launcher's
+            // row is not the page's label.
+            let mut text = String::new();
+            let mut in_tag = false;
+            for c in page[from..to].chars() {
+                match c {
+                    '<' => in_tag = true,
+                    '>' => in_tag = false,
+                    c if !in_tag => text.push(c),
+                    _ => {}
+                }
+            }
+            assert!(
+                text.contains(row.label()),
+                "#{id} is not labelled {:?} on the play page",
+                row.label()
+            );
         }
     }
 

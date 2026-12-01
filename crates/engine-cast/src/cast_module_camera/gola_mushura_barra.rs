@@ -447,10 +447,12 @@ const BARRA_PULL: i32 = P << 7;
 pub fn barra_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) -> ArmDirection {
     let v = seats.victim;
     // The global TR z lands as stored: a raw TR z through the builder's
-    // prescale can miss it by a unit or two (arm 0xC's `0x42D3`).
+    // prescale can miss it by a unit or two (arm 0xC's `0x42D3`). A store
+    // arms no walker task (`frames` `0`): arm 5's `sw` / `sh` run at
+    // `0x801F6FB4..0x801F6FD4` with no builder call.
     let store = |pitch: i32, yaw: i32, tr: [i32; 3]| ArmDirection {
         tr_z_store: Some(tr[2]),
-        ..cut([pitch, yaw], [tr[0], tr[1], raw_tr_z(tr[2])], [0; 3], 1)
+        ..cut([pitch, yaw], [tr[0], tr[1], raw_tr_z(tr[2])], [0; 3], 0)
     };
     let depth = i32::from(seats.depth_raw as i16);
     // Arms 3 and 4 store TR z `0xFFFF` as a word (`sw` at `0x801F6E68` and

@@ -414,8 +414,8 @@ jobs:
       - name: Add wasm32 target
         run: rustup target add wasm32-unknown-unknown
 
-      - name: Build both wasm bundles' crates for wasm32
-        run: cargo build --release --target wasm32-unknown-unknown -p legaia-web-viewer -p legaia-web-play-bundle
+      - name: Build the wasm bundles' crates for wasm32
+        run: cargo build --release --target wasm32-unknown-unknown -p legaia-web-viewer -p legaia-web-play-bundle -p legaia-web-party
 
   # -- Disc-Gated Test Suite --------------------------------------------------
   disc-test:
@@ -538,7 +538,7 @@ jobs:
             echo "a page carries no bundle version" >&2
             exit 1
           fi
-          rm -f site/wasm/SOURCE_STAMP.json site/wasm/play/SOURCE_STAMP.json
+          rm -f site/wasm/SOURCE_STAMP.json site/wasm/play/SOURCE_STAMP.json site/wasm/party/SOURCE_STAMP.json
 
       # A re-run of this job runs inside the same workflow run, where the
       # earlier attempt's artifact still exists. With one fixed name the

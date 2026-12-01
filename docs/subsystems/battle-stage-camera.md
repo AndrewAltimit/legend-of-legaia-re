@@ -1241,6 +1241,15 @@ heading as `BattleActor::strike_arm_facing` and the camera inputs read it for
 the acting seat while the camera frames `0x1E` / `0x1F`
 (`ropeway_party_gala_flying_knee_mid`: `camera` `.981` to `.985`, `image`
 `.910` to `.952`).
+The approach poll `0x19` has the same order: its case 6 (`jal 0x801D5854` at
+`0x801E3560`) precedes the re-face (`sh v0,0x46(s3)` at `0x801E3588`) and the
+range poll that stores `0x1E`. On the arrival pass the camera therefore frames
+on the walk's heading, not the turn onto the target the pass then makes, and
+the port keeps that heading the same way while it frames `0x19` and the
+arrival's `0x1E`. `battle_nilboa_lu_delilas_strike` arms yaw `564` on counter
+`564` over the walk's `2048` where the RAM holds `2080` (`camera` `.992` to
+`1.000`), with `battle_cave01_theeder_strike` and
+`battle_jou_slippery_forced_strike` (`.998` / `.993` to `1.000`).
 
 Put together, case 7's yaw endpoint is `ctx[+0x6DA] + 0x900 - heading`, half a
 turn on for an odd style, where `heading` is what the pass before stored. PCSX-Redux
@@ -1570,7 +1579,7 @@ to `.837`, Bull Charge `.968` to `.956`. Grade `capture`. The line is timed on v
 runs out against the band's wall clock: retail's frames under it run past their step (Bloody
 Horns' arms 3 to 5 at seven vsyncs a step-`4` frame), the port's table arms at their step, and
 Bloody Horns' arm-2 line `0x158` ends before retail's arm 6 and some `100` ticks into the
-port's ([the open thread](../reference/open-rev-eng-threads.md#xains-frame-at-bloody-horns-band-entry)).
+port's ([the settled thread](../reference/re-settled-threads/battle.md#xains-frame-at-bloody-horns-band-entry)).
 
 A summon module's own voice clip does not. The module seeks the drive to the
 clip's file on an arm ahead of its cue ([CD-seek waits](../tooling/cast-sequence-oracle.md#cd-seek-waits)),
@@ -2276,8 +2285,141 @@ retail's on `.945` of frames against `.929` (Blazing Slash's capture band `.94` 
 and their camera reads `2.27` px against `2.33`, while the monster strikes fall `.996` to
 `.969` and Caruban's strike reads `.916` against `.940`: its frames straddle the `0x1FF` rung
 (retail `490..540`), and the full-party intercept had held one retail spike's sixteen-frame
-step. Image means move `.0005` or less. Grade `capture` (runner) for the cycles, `capture`
+step. Image means move `.0005` or less. The walker priced at its own cycles takes that spike back
+([below](#the-walker-at-its-own-cycles)). Grade `capture` (runner) for the cycles, `capture`
 (films) for the offset.
+
+<a id="the-walker-at-its-own-cycles"></a>
+
+**The walker at its own cycles.** The leaves price the effect pool at the flat `1.6` hblanks a live
+child, scaled with the move-VM parts by the fitted tick weight (`.426`). A retired child costs
+nothing there, and on a breath it is the dearest branch the walker takes: retiring a child zeroes
+its wait and count, but the advance loop tests the wait alone, so retail steps on through the
+`efect.dat` bytes after the batch ([what a pool child costs](#the-derived-table)). Inside
+Caruban's Fire Breath on a lone Vahn (a recording's state at vsync `132`, `retail-exec
+battle-cost --mode parts`) `506` overrun advances of seventeen retired children cost `75751`
+cycles, `35` hblanks of a `549`-hblank frame, while the census reads the runner's primitives within
+a few (`474` / `740` / `1203` triangles against `473` / `735` / `1209`). The flat price read the
+breath's flame frames `30` to `70` under retail's, and the `--retail-steps` film ran step `2` where
+retail ran `3` through most of the flame. Under `WorldToggles::battle_leaf_walker`
+(`LEGAIA_BATTLE_LEAF_WALKER=0` restores the flat price) the pool is priced by the branches the
+walker took since the last priced pass at the retail walker's own cycles
+(`frame_clock::leaf_walker_work`, `derived_cost::walker_cycles`), less the call and the one sweep
+every frame makes, which the leaves' base holds; the parts keep the fitted weight. These are
+instruction counts, not a weight, so nothing is fitted. On the recordings' own steps the model
+reads retail's step on the enemy films' passes `.987` to `.990` (`45` films; the `0x2B` band `.922`
+to `.952`, Caruban's breath `.731` to `.862`, Ironman's Jagged Earth `.989` to `.977`), the monster
+strikes' `.996` to `.998` (`65` films; twelve passes off retail's step to three, Caruban's strike
+`.973` to `1.0`, Frog's `.914` to `1.0`) and the arts' `.996` to `.997` (Noa's Chain `.939` to
+`1.0`, Heaven's Drop `.995` to `.986`). Caruban's strike is the short party's lost pass: its frame
+`527` that holds retail's step at `3` for sixteen frames is the walker's overrun advances landing
+on a heavy keyframe decode, which the full-party intercept had covered by pricing every frame high.
+The two films the walker costs are knife edges, and the walker's count is not what parts them.
+Run from states inside Ironman's Jagged Earth (`LEGAIA_RAM_AT`, `--hit-trace`), the retail walker
+costs `33.4k`, `45.7k`, `41.2k`, `36.8k` and `32.3k` cycles over the cast's last five priced frames
+(`0x2B` to `0x2E`) and the port's count prices `34.0k`, `46.3k`, `41.9k`, `37.4k` and `33.0k`. The
+pass that parts sits on the `0x1FF` rung: retail's `507`, the port's `512` with the walker, `500`
+with the flat price, which the leaves' base had read seven under. Heaven's Drop's `0x20` passes
+part the same way at `0x2D1`, where retail's ring clamps (`0x2BC`) and the port prices a few
+hblanks past the raw edge. Both are the fight's offset ([below](#a-fights-offset-is-the-price)),
+read one way by the flat price and the other by the walker's own.
+
+<a id="a-fights-offset-is-the-price"></a>
+
+**A fight's offset is the price, not the count.** On retail's own frame steps (`--retail-steps`,
+[the cost model on retail's trajectory](../tooling/cast-sequence-oracle.md#the-cost-model-on-retails-trajectory))
+the leaves' pricing reads `34` enemy films' unloaded census frames at rms `13.7` hblanks (each film
+weighted alike, Death Game's capture band left out), and that splits into an offset per fight
+(rms `8.8`, from `-12` to `+26`) and the frame-to-frame spread inside one (rms `10.4`). No census
+unit the leaves leave out reads the offset: the bodies, their objects, the ghosts' objects, the
+kind-4 builds, the near-floor drops and the party's size, fitted over the residual with each film
+held out in turn, read `14.0`.
+Zenoir's Fire Claw is the plainest case. Its opening `0x2B` shot costs `495..510` a frame on retail
+and the leaves price it `15` to `22` over, across the `0x1FF` rung. Run from the film's own
+state (`battle_garmel_zenoir_fire_claw_mid_cast`, `retail-exec battle-cost --mode parts`), the
+dispatcher's counts are the census's within a few primitives: `564` / `216` / `942` triangles linked, off
+screen and culled, `828` / `290` / `664` quads, `80` objects and two ghosts against the census's
+`568` / `214` / `940`, `827` / `289` / `666`, `80` and two. The runner's frame is `473` hblanks
+with interrupts out, `495` with them, retail's. So the offset is the per-unit price on this
+fight's mix, and the derived table, retail's own per-unit counts, reads it too (`+18`): its class
+means put the primitives `15000` cycles over the runner's leaves here (a kind-`19` bank-`2` quad
+links at `207` cycles against the class's `230`), and its fixed terms (the frame base, the body
+draws, the template tick) another `26000`. Grade `capture` (runner) for the counts, `capture`
+(films) for the offsets.
+
+<a id="what-the-leaves-fit-holds"></a>
+
+**What the leaves' fit holds.** Two terms retail's own leaf costs name were tried on the leaves'
+pricing and taken back, because each moves frames the fit had already priced. Each primitive priced
+on its own leaf over its class's mean (kind `17`'s quads link at `292` cycles against the class's
+`230`, kind `19`'s at `236`) raised the arts films' unloaded frames from `6.6` hblanks over retail
+to `10.2` on `--retail-steps` and took Tri-Somersault and Vahn's Chain off retail's step; the
+derived table read the same (`7.9` to `11.6`). Its fixed terms were measured beside the class
+means, so a per-leaf price needs them measured again with it. A ghost's kind-`18` / kind-`19`
+primitives priced on handler bank 2's leaves (`0x800457C4` / `0x80045988`, a quad `28` cycles under
+bank 1's) moved the arts' ghost frames from `3.2` hblanks under retail to `9.5` under, where
+Zenoir's ghost frames read over: the fitted ghost unit (`.717` a ghost draw) already holds the
+difference, and only on the average fight. Grade `capture`.
+
+<a id="retails-per-unit-cycles-against-the-fitted-leaves"></a>
+
+**Retail's per-unit cycles against the fitted leaves.** The fight's offset was the target of a
+re-measurement from the runner up. `retail-exec battle-cost --mode parts` over every retail battle
+state in the library (`459` states, five whole frames each, `2295` frames, interrupts out) prices
+each leaf as `derived_cost::LEAF_COSTS` does, to the cycle. The census now counts each primitive by
+the leaf that runs it (`PrimTally::leaves`, the `leaves` column of a film's `units.csv`): a kind's
+row by its group flags, and bank 2's kind-18 / kind-19 leaves for a body or ghost whose colour word
+carries `0x04000000` without `0x20000000`, the dispatcher's bank pick (`0x800434D8..0x800434E8`),
+with a shadow's quads on the kind-19 leaf. Many of the kind-18 / kind-19 primitives in the library
+run bank 2 (two in five, monsters' bodies among them), so a bank-2 term keyed on ghosts alone is the wrong count.
+On Zenoir's Fire Claw the census's per-leaf counts are the runner's within a few primitives.
+
+What it shows:
+
+- Priced at the class means the library's prims sit `4.7` hblanks under their own leaves' cycles
+  on the mean, `-13.8` to `+4.6` from the fifth to the ninety-fifth percentile: a real share of the
+  per-fight offset, and grounded.
+- The rest is not counts. With the runner's own cycles taken for the primitives, the grid, the
+  kind-4 builds, the template tick, the walker and the part ticks, the frame's remaining routines
+  (the frame driver, the tick walk, the body draws and their keyframe decodes, the dispatcher's
+  calls and groups, the list walks) fitted on the runner's own counts and held out by state read
+  rms `8.4` hblanks with an offset per state of `7.7`. The tick walk (`FUN_8002519C`, `13.2`
+  hblanks a frame, sd `3.4`) and the body draws (`FUN_80048A08`, `20.1`, sd `9.0`) carry most of it.
+- On the films' own steps (`--retail-steps`, `22` arts films, `65` strikes and `58` enemy casts;
+  each film weighted alike), the leaves' line reads rms `14.0` / `13.3` / `10.4` hblanks on arts,
+  enemy casts and strikes, the per-fight offset `9.1` / `8.4` / `5.9`. The runner's leaf prices with
+  the remaining terms fitted on the films, held out by film, read `24.4` / `12.9` / `11.1`, offset
+  `11.7` / `8.3` / `5.3`; held out by set they read `26.7` / `11.2` / `17.8` (pass-weighted). The
+  derived table with the runner's per-leaf prices in place of its class means reads arts `+9.4` /
+  `15.0` against the leaves' `+6.6` / `13.3`, its fixed terms having been measured beside the class
+  means.
+
+So the census's prices stay the leaves' fitted line: a runner-grounded table beats it on the enemy
+casts by a hblank and loses the arts and strikes. The Seru films' census-priced passes are too few
+outside their arm tables to read. Grade `capture` (runner) for the cycles and counts, `capture`
+(films) for the comparison.
+
+<a id="a-lines-frames-carry-the-offset"></a>
+
+**A module line's frames carry the fight's offset three times over.** Under a capture-band
+module's line the frame runs its work over the share the stop watch's polls leave. Held against
+fourteen `--cd-trace` recordings of the enemy films' lines (Lapis Wave, Clone, Call Wave, Neo Star
+Slash, Death Game, Curse All, Medusa's Glare, Kiss of Death, Thunder Needle, Blazing Slash, Megaton
+Press, Rogue Wind, Spore Gas, Gigaton Press; `1645` polled frames), each retail frame's cost (its
+`VSync` return to its CPU-done mark, `cd-poll-steps.py`'s window) over the census's work on the
+same state and arm reads `3.39` at the median, but `2.94` to `3.80` from film to film and `5.6` on
+Thunder Needle. Retail's own ratio, cost over cost less the CD interrupt spans, is `2.7` to `2.9`
+on every arm of Blazing Slash, so the spread is the census's work, not the polls: the per-fight
+offset ([above](#a-fights-offset-is-the-price)) multiplied by the poll share. The one-price line's
+work at the poll ratio reads those frames a median `.49` vsyncs short; the census's work at
+`3.39` reads them `.06` short, and as a film change it took Lapis Wave `.987` to `.997` and
+Blazing Slash `.929` to `.942` and lost Death Game (`.934` to `.896`, its dice rolling another
+arm and a cue lost), Call Wave and Spore Gas (`.976` and `.984` to `.952` and `.960`), so it is not
+the port's. Blazing Slash's arm `0x16` is this case: its line is the module's own (`1192` vsyncs,
+the `Pause` at retail's vsync `1229`, `14 + 1192 + 23`), the port's earlier arms run under it
+`93` vsyncs faster than retail's, and the line's end lands twenty passes into arm `0x16` where
+retail's lands four in. Gigaton Press's arm 4 is the same: `349` retail vsyncs, `297` engine
+ticks. Grade `capture`.
 
 <a id="the-knife-edge-on-retails-own-code"></a>
 
@@ -3266,6 +3408,20 @@ falling by more than `.002`. Most of what is left is the count itself: retail's 
 under a module line run `4.5` to `9` vsyncs from cast to cast against the median's `6`, so
 the second count still has vsyncs left at Koru's four casts (`7.2` to `8` a frame), whose
 settles stay loaded through `0x51`. Grade `capture`.
+
+Death Game's last line is the case the second count cannot read, because retail's own recordings
+of it disagree. The victim's line (clip `27`, span `90`) opens its read in arm 10 a few frames before
+the module ends. On three PCSX-Redux recordings of `battle_jou_puera_v3_death_game_mid_cast` with
+the film's arguments (the film's own, a plain one and a `--cd-trace` one) the load ends in the `0x71`
+frame: arm 10's last seven frames and `0x71` / `0x50` load, and the `0x51` settle runs its own cost
+(`585..687`, step `3`). On the traced one the stop watch sends its `Pause` from the CD interrupt (the
+`0x8003D764` completion just ahead of it) `44` vsyncs after the `CdlReadS`. On a fourth, a
+`--cd-trace` recording with the same state, arguments and outcome, the `Pause` comes `105` vsyncs
+after the `ReadS`, the span's `90` plus the read tail, and the settle loads through `0x51`. The engine reads the full span, as the fourth does, so its settle
+loads eight passes at step `4` where the film's runs `3`. The stop watch sends `Pause` only once a
+`GetlocL` reply passes the clip's end sector, so on three runs of four the head reached that sector
+about `60` vsyncs early; the `--cd-trace` log does not keep the replies that would show why. Until
+it does, no rule in the port's frame cost holds both readings. Grade `capture`.
 
 <a id="a-frames-cost-is-its-own-node-ticks"></a>
 

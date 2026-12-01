@@ -139,7 +139,7 @@ pub(super) fn columns(sub: MinigameSubId) -> Vec<&'static str> {
             "state", "counter", "go", "lead", "phase", "song", "score0", "score1", "score2",
             "gauge0", "gauge1", "gauge2", "tri0", "tri1", "tri2", "chain0", "chain1", "chain2",
             "latch0", "latcht0", "miss0", "banked1", "banked2", "camkey", "camtimer", "pitch",
-            "yaw", "roll", "eye_x", "eye_y", "eye_z",
+            "yaw", "roll", "eye_x", "eye_y", "eye_z", "beam1", "beam2",
         ],
         MinigameSubId::MuscleDome => vec![
             "arm",
@@ -245,6 +245,14 @@ fn dance_values(w: &legaia_engine_core::world::World) -> Vec<i64> {
             v.extend(p.eye.iter().map(|&e| i64::from(e)));
         }
         None => v.extend([-1; 6]),
+    }
+    // The lamp beams' clip cursors (`HallProps`, clips 1 and 2).
+    for clip in [1, 2] {
+        v.push(
+            g.hall_props()
+                .clip(clip)
+                .map_or(-1, |c| i64::from(c.cursor)),
+        );
     }
     v
 }

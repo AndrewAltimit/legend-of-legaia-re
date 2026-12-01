@@ -986,7 +986,7 @@ u32 **XP array at `+0x8`**, parallel to the id list `+0x13D` and the level bytes
 
 ```text
 // accrual: FUN_801DDB30 tail, summon attacker (slot 7, 0x801DE440) only, per hit
-if (_DAT_8007BAC0 != 0 || _DAT_8007BDB8 skip) gain = 0     // gate at 0x801DE450
+if (_DAT_8007BAC0 != 0 || _DAT_8007BDB8 != 0) gain = 0    // gates at 0x801DE450 / 0x801DE4E0
 else if (target_hp < 2)        gain = 0
 else if (damage < target_hp)   gain = damage * (single ? 12 : 4) / target_max_hp
 else                           gain = single ? 12 : 4      // killing hit: flat
@@ -1004,8 +1004,20 @@ if (level < 9 && threshold < xp)  level += 1               // strict compare, ca
 | `target_hp`, `target_max_hp` | defender `+0x14C`, `+0x14E` |
 | `single` | summon target byte `+0x1DD`: `< 8` single-target, `8` / `9` group |
 | spell slot | the live spell id `actor[+0x1DF]` found in the id list (bound `0x20`) |
-| `_DAT_8007BAC0` | the [special-battle word](#the-special-battle-words-readers); `_DAT_8007BDB8` is an unidentified second skip |
+| `_DAT_8007BAC0` | the [special-battle word](#the-special-battle-words-readers) |
+| `_DAT_8007BDB8` | a second skip that never fires: [its one writer zeroes it](#the-second-accrual-skip-is-never-raised) |
 | threshold table | 8 ascending u16 steps at SCUS `0x8007656C` (levels 1..=8) |
+
+#### The second accrual skip is never raised
+
+The accrual tail tests `_DAT_8007BDB8` after its spell-slot search
+(`lw v0,-0x4248(v0)` / `bne v0,zero,0x801DE60C` at `0x801DE4E0..0x801DE4E8`) and
+skips the gain when it is set. A sweep of `SCUS_942.54` and every overlay image and
+PROT entry for the word (literal, `lui` pair, `$gp` displacement `0xAA0`,
+materialised base plus displacement) finds one other reference: the battle
+init `FUN_80055B6C` zeroes it (`sw zero,0xAA0(gp)` at `0x80055BD0`). Nothing
+stores a non-zero value, so the word reads `0` in every fight and the skip
+is dead in retail; the port carries no model of it. Grade `disassembly`.
 
 The levelled byte is the magic-level input of the next cast's scale stage, so
 the loop is cast -> XP -> level -> stronger cast. Every damaging module strikes

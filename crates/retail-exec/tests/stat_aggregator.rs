@@ -127,3 +127,38 @@ fn the_port_rebuilds_a_record_byte_for_byte() {
         "{grants} grants, {revokes} revokes"
     );
 }
+
+/// The experience half of the Ra-Seru stash read: a worn final form grants
+/// its summon with the level **and** the experience parked in stash slot 0,
+/// Palma's. Retail's own code, run in RAM, inserts Meta with the stash's u32
+/// experience (`0x800432F8..0x80043380`) and its level byte, and the port
+/// lands on the same record.
+#[test]
+fn a_ra_seru_grant_carries_palma_s_stashed_experience() {
+    differential!(scus(AGGREGATOR));
+    let (Some(mut cpu), Some(scus)) = (scus_cpu(), scus()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let table = AccessoryPassiveTable::from_scus(&scus).expect("passive table");
+    let passives = AccessoryPassives::from_disc(&table);
+    let mut vahn = vec![0u8; STRIDE as usize];
+    vahn[0x199] = 0x09; // Ra-Seru Meta, final form
+    vahn[0x2B1..0x2B5].copy_from_slice(&[0x34, 0x12, 0x02, 0x00]);
+    vahn[0x2B5] = 7;
+    let records = [
+        vahn.clone(),
+        vec![0u8; STRIDE as usize],
+        vec![0u8; STRIDE as usize],
+    ];
+    let (retail, _) = run_retail(&mut cpu, &records);
+    let r = &retail[0];
+    assert_eq!(r[0x13C], 1, "one spell on the list");
+    assert_eq!(r[0x13D], 0x9E, "Meta");
+    assert_eq!(r[0x161], 7, "the stashed level");
+    let exp = u32::from_le_bytes(r[0x008..0x00C].try_into().unwrap());
+    assert_eq!(exp, 0x0002_1234, "the stashed experience");
+    let (port, _) = run_port(&vahn, &passives);
+    let d = diff_offsets(r, &port);
+    assert!(d.is_empty(), "{d:?}");
+}

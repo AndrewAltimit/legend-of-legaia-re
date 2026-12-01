@@ -122,26 +122,41 @@ impl<S: AudioSink> BootSession<S> {
         cfg: &BootConfig,
         open_audio: impl FnOnce() -> Result<S>,
     ) -> Result<Self> {
+        // A party boot replaces both (feature `party-override`).
+        #[cfg_attr(not(feature = "party-override"), allow(unused_mut))]
         let mut scus = read_scus(&source);
+        #[cfg_attr(not(feature = "party-override"), allow(unused_mut))]
         let mut xa_overlay: Option<crate::party_override::XaOverlay> = None;
         let host = match source {
             SceneSource::Extracted(root) => SceneHost::open_extracted(root)
                 .with_context(|| format!("open extracted dir {}", root.display()))?,
             SceneSource::Disc(path) => SceneHost::open_disc(path)
                 .with_context(|| format!("open disc image {}", path.display()))?,
+            #[cfg(not(feature = "party-override"))]
             SceneSource::PartyDisc(path, party, cache) => {
-                let image = std::fs::read(path)
-                    .with_context(|| format!("read disc image {}", path.display()))?;
+                let _ = cache;
+                anyhow::bail!(
+                    "party.toml ({}) over {}: this build has no party pass (feature `party-override`)",
+                    party.summary().map(|s| s.line).unwrap_or_default(),
+                    path.display()
+                )
+            }
+            #[cfg(feature = "party-override")]
+            SceneSource::PartyDisc(path, party, cache) => {
                 let t = std::time::Instant::now();
                 let (boot, cached) = match cache {
                     Some(root) => crate::party_override::PartyCache {
                         root: root.to_path_buf(),
                     }
-                    .get_or_apply(image, party)?,
-                    None => (
-                        crate::party_override::apply_party_image(image, party)?,
-                        false,
-                    ),
+                    .get_or_apply_path(path, party)?,
+                    None => {
+                        let image = std::fs::read(path)
+                            .with_context(|| format!("read disc image {}", path.display()))?;
+                        (
+                            crate::party_override::apply_party_image(image, party)?,
+                            false,
+                        )
+                    }
                 };
                 log::info!(
                     "party.toml: {} in {} ms ({} XA file(s) rewritten)",
@@ -358,6 +373,7 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             &mut toggles.battle_floor_walk_whole,
         ),
         ("LEGAIA_BATTLE_LEAF_PARTY", &mut toggles.battle_leaf_party),
+        ("LEGAIA_BATTLE_LEAF_WALKER", &mut toggles.battle_leaf_walker),
         (
             "LEGAIA_BATTLE_DERIVED_FRAME_COST",
             &mut toggles.battle_derived_frame_cost,
@@ -398,6 +414,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_FIELD_COST_SPRITE_NEAR",
             &mut toggles.field_cost_sprite_near,
+        ),
+        // Sprite parts' ticks priced by their move-VM passes
+        // (`WorldToggles::field_cost_sprite_vm`).
+        (
+            "LEGAIA_FIELD_COST_SPRITE_VM",
+            &mut toggles.field_cost_sprite_vm,
         ),
         // A kingdom overworld's frames priced
         // (`WorldToggles::world_map_frame_cost`).

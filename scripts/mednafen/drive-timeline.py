@@ -6,7 +6,8 @@ One CSV row per emulated frame: libetc's VSync counter, the battle context's mod
 action state `ctx[+0x07]`, the audio level `_DAT_8007B910`, and
 mednafen's own CD controller state (`DriveStatus`, `CurSector`, `SeekTarget`, `PSRCounter`,
 `PendingCommand`), the frame step, the main loop's frame counter and the cue ring's ids and
-countdowns. It is how long a summon module's seek-then-wait arms hold in retail, and
+countdowns, and the frame pacer's ring cursor `gp+0x440` with the newest frame time it stored
+(`DAT_80084098`, hblanks). It is how long a summon module's seek-then-wait arms hold in retail, and
 where the head stood before the seek. Numbers only: it changes nothing and gates nothing.
 Steps the emulator with mednafen's advance-frame and save-state keys through xdotool, as
 `scripts/mednafen/xa-start.py` does. See `docs/subsystems/audio.md`, "The cast channel".
@@ -16,8 +17,8 @@ Steps the emulator with mednafen's advance-frame and save-state keys through xdo
         --out zenoir.csv --steps-out captures/audio-pcm/zenoir_summon_mid_cast.steps
 
 `--steps-out` also writes the recording's own frame steps as a `LEGAIA_CAST_STEP_TRACK`
-(`state phase step`, one line per game frame, keyed off the frame counter `gp+0x480`):
-the `cast_steps` channel of `scripts/ci/audio-pcm.py` runs the engine's cast on them.
+(`state phase step cost`, one line per game frame, keyed off the frame counter `gp+0x480`;
+`cost` is the frame's measured time, the pacer's sample the next frame shows): the `cast_steps` channel of `scripts/ci/audio-pcm.py` runs the engine's cast on them.
 """
 
 import argparse
@@ -44,6 +45,8 @@ RING_TIMERS = 0x7C338  # DAT_8007C338[4], their countdowns (u32)
 FRAME_STEP = 0x393  # 0x1F800393 in the scratchpad, the frame step
 FRAME_COUNT = 0x7B798  # gp+0x480, the main loop's frame counter
 SILENT_INDEX = 0x1CE204  # _DAT_801CE204, the libsnd flush's history index: +1 a calc
+COST_RING = 0x84098  # DAT_80084098[16], each frame's time in hblanks (clamped to 0x2BC)
+COST_CURSOR = 0x7B758  # gp+0x440, the slot the next frame stores to
 CDC_VARS = ["DriveStatus", "CurSector", "SeekTarget", "PSRCounter", "PendingCommand",
             "PendingCommandCounter", "StatusAfterSeek"]
 
@@ -100,7 +103,15 @@ def row(path: Path) -> list | None:
             struct.unpack_from("<I", ram, DRIVE_STATE)[0], ram[ctx + 7],
             struct.unpack_from("<i", ram, DUCK_CELL)[0]] + anims + [var(b, v, max(cdc, 0)) for v in CDC_VARS] + \
         [moved, step, struct.unpack_from("<I", ram, FRAME_COUNT)[0]] + ring + \
-        [struct.unpack_from("<I", ram, SILENT_INDEX)[0]]
+        [struct.unpack_from("<I", ram, SILENT_INDEX)[0]] + cost_cols(ram)
+
+
+def cost_cols(ram: bytes) -> list:
+    """The pacer's cursor and the newest frame time it stored (`FUN_80016B6C`):
+    how long the frame that just ended ran, in hblanks, which is where its
+    drain keyed the ring's cues."""
+    cur = struct.unpack_from("<I", ram, COST_CURSOR)[0] & 0xF
+    return [cur, struct.unpack_from("<h", ram, COST_RING + 2 * ((cur - 1) & 0xF))[0]]
 
 
 ACTION_BANDS = (0x35, 0x36, 0x70)  # the module bands, where a step track keys the phase
@@ -114,7 +125,7 @@ def step_track(rows: list[list]) -> str:
     skipped."""
     seen, frames = set(), []
     for r in rows:
-        vsync, frame = r[0], r[-10]
+        vsync, frame = r[0], r[-12]
         if vsync in seen:
             continue
         seen.add(vsync)
@@ -123,10 +134,13 @@ def step_track(rows: list[list]) -> str:
         else:
             frames.append([frame, r, r])
     out = []
-    for _, first, last in frames:
-        state, step = first[4], last[-11]
+    for n, (_, first, last) in enumerate(frames):
+        state, step = first[4], last[-13]
         phase = first[1] if state in ACTION_BANDS else 0
-        out.append(f"{state} {phase} {step}\n")
+        # The frame's own time is the pacer's newest sample once the next
+        # frame has opened: the drain that keys its cues runs where it ends.
+        cost = f" {frames[n + 1][1][-1]}" if n + 1 < len(frames) else ""
+        out.append(f"{state} {phase} {step}{cost}\n")
     return "".join(out)
 
 
@@ -149,7 +163,7 @@ def main() -> int:
         return 1
     rows = [["vsync", "phase", "sideband", "drive_word", "action_state", "duck",
              "seat", "anim_current", "anim_queued", "anim_flags", "strike_cursor"] + CDC_VARS + ["ram_words_moved", "step", "frame"] + \
-        [f"id{n}" for n in range(4)] + [f"timer{n}" for n in range(4)] + ["silent_index"]]
+        [f"id{n}" for n in range(4)] + [f"timer{n}" for n in range(4)] + ["silent_index", "ring_cur", "frame_cost"]]
     with tempfile.TemporaryDirectory(prefix="drive-timeline-") as t:
         tmp = Path(t)
         stage, home = tmp / "disc", tmp / "home"

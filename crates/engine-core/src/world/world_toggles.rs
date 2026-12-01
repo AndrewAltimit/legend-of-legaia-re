@@ -242,6 +242,13 @@ pub struct WorldToggles {
     /// (`frame_clock::leaf_party_shortfall`). On by default; the session
     /// lowers it from `LEGAIA_BATTLE_LEAF_PARTY=0`.
     pub battle_leaf_party: bool,
+    /// Under [`Self::battle_census_retail_culls`], the effect pool priced by
+    /// the walker's branches at the retail walker's own cycles
+    /// (`frame_clock::leaf_walker_work`), retired children's overrun
+    /// advances among them, in place of the flat price a live child scaled
+    /// with the move-VM parts. On by default; the session lowers it from
+    /// `LEGAIA_BATTLE_LEAF_WALKER=0`.
+    pub battle_leaf_walker: bool,
     /// Which machine's CD response timing a battle frame's cost reads while a
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
@@ -374,10 +381,11 @@ pub struct WorldToggles {
     /// trigger `FUN_80066308`, so a burst lands whole in the frame that spans
     /// it ([`World::note_score_vsync`](super::World::note_score_vsync),
     /// [`field_frame_units::SCORE_NOTE_ON_CYCLES`](super::field_frame_units::SCORE_NOTE_ON_CYCLES)).
-    /// Off by default: the bursts land on retail's vsyncs, but the frames
-    /// around them price above retail's on the films that cross a rung on
-    /// one (`doman_field_card_boot`, `field_walled_collision_pin`), so a
-    /// burst steps them early. A timing model like
+    /// On by default, with [`Self::field_cost_sprite_vm`]: the bursts land
+    /// on retail's vsyncs, and with the sprite parts' ticks priced by their
+    /// passes the frames around them price at retail's, so a burst crosses
+    /// the rungs retail's do (`doman_field_card_boot` `139` of `139`). A
+    /// timing model like
     /// [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves it
     /// alone; the native session takes `LEGAIA_FIELD_COST_SCORE_NOTES=1` /
     /// `=0` over the default.
@@ -391,6 +399,14 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_NEAR=0` /
     /// `=1` over the default.
     pub field_cost_sprite_near: bool,
+    /// Under [`Self::derived_frame_cost`], price each sprite-arm part's tick
+    /// by its move-VM call: the waiting tick's own cycles plus a price a
+    /// pass of the dispatch loop its last tick ran, rather than one mean
+    /// that holds a running part's passes. On by default; a timing model like
+    /// [`Self::field_cost_sprite_near`], so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_VM=0` /
+    /// `=1` over the default.
+    pub field_cost_sprite_vm: bool,
     /// Price a kingdom overworld's frames (`map01..map03`) under the field
     /// model's law, off the overworld's own cost table: PROT 0901's sweep
     /// and ground emitter, the actor passes and the fog walk. On by default;
@@ -853,6 +869,7 @@ impl WorldToggles {
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
+            battle_leaf_walker: true,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,
@@ -865,8 +882,9 @@ impl WorldToggles {
             field_cost_prim_outcomes: true,
             field_cost_hud: true,
             field_cost_irq_count: true,
-            field_cost_score_notes: false,
+            field_cost_score_notes: true,
             field_cost_sprite_near: true,
+            field_cost_sprite_vm: true,
             world_map_frame_cost: true,
             fishing_frame_cost: true,
             battle_poly_window_count: false,

@@ -589,6 +589,27 @@ impl PlayWindowApp {
                 &snaps,
             );
         }
+        // The cast's own start: retail's camera at the acting seat's `0x0A`,
+        // off the capture's pre-cast state (`LEGAIA_BATTLE_CAM_START`), so
+        // the replay frames the cast on from where retail's did. HARNESS.
+        if let Some(sc) = self.screenshot.as_ref()
+            && let Some((slot, (live, _))) = sc.battle_cam_start
+            && !sc.cam_start_seated.get()
+            && self.session.host.world.mode == SceneMode::Battle
+            && self.session.host.world.battle_ctx.action_state == 0x0A
+            && self.session.host.world.battle_ctx.active_actor == slot
+            && let Some(cam) = self.session.host.world.battle.camera.as_mut()
+        {
+            sc.cam_start_seated.set(true);
+            if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
+                eprintln!(
+                    "cast start: tick {} {:?} -> {live:?}",
+                    self.tick_no,
+                    cam.framing_pose()
+                );
+            }
+            cam.stand_on_pose(live);
+        }
         // The replay's own framing, pass by pass, for the walk-back's root
         // pick below (`LEGAIA_BATTLE_CAM_ALIGN_ALT`). HARNESS.
         if let Some(sc) = self
@@ -618,6 +639,22 @@ impl PlayWindowApp {
             && self.capture_phase_met()
             && self.session.host.world.battle.camera.is_some()
         {
+            // The replay's own pose on this tick, for a retake that keeps it
+            // (`LEGAIA_BATTLE_CAM_OWN_DISPLAYED`). HARNESS.
+            let own_displayed = self
+                .screenshot
+                .as_ref()
+                .is_some_and(|sc| sc.battle_cam_own_displayed)
+                .then(|| {
+                    self.session
+                        .host
+                        .world
+                        .battle
+                        .camera
+                        .as_ref()
+                        .map(|c| c.framing_pose())
+                })
+                .flatten();
             // A magic-band capture whose oldest re-armed pass has two exact
             // roots: each component takes the one the replay's own passes
             // land nearer (`pick_displayed_roots`), the replay's gate pose
@@ -788,6 +825,18 @@ impl PlayWindowApp {
             {
                 cam.stand_on_pose(pose);
             }
+            // A walk that began inside the display lag: the displayed frame
+            // is the replay's own, not the walk back's
+            // (`RetailBattle::walk_entry_displayed`).
+            if let Some(pose) = own_displayed
+                && std::env::var_os("LEGAIA_DIAG_CAPTURE_TICK").is_some()
+                && let Some(cam) = self.session.host.world.battle.camera.as_mut()
+            {
+                if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
+                    eprintln!("own displayed: {pose:?}");
+                }
+                cam.stand_on_pose(pose);
+            }
             let ghost_pose = self.screenshot.as_ref().and_then(|sc| sc.battle_ghost_pose);
             let world = &mut self.session.host.world;
             // The near-camera ghost bits are derived from the pose, and the
@@ -820,6 +869,7 @@ impl PlayWindowApp {
                     None => world.refresh_battle_camera_ghost(),
                 }
             } else if let Some(pose) = ghost_pose
+                && own_displayed.is_none()
                 && (0x6E..=0x71).contains(&world.battle_ctx.action_state)
             {
                 // In the capture band only the near-camera test sets a bit

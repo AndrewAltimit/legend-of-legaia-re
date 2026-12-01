@@ -265,9 +265,10 @@ pub(in crate::world) fn step_on_resolved_channel(
     }
     if object {
         world.mirror_object_tick_bits(key, &mut ctx.local_flags);
-    } else if effect_op && let Some(&(x, z)) = slot.and_then(|s| world.npcs.positions.get(&s)) {
-        ctx.world_x = x as u16;
-        ctx.world_z = z as u16;
+    } else if let Some(s) = slot {
+        // Every op reads the placement where it stands, not only an ambient
+        // install ([`World::seat_ctx_on_live_npc`]).
+        world.seat_ctx_on_live_npc(s, &mut ctx);
     }
     let words = (ctx.local_flags, ctx.field_6a);
     let class_before = ctx.flags;

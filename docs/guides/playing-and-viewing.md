@@ -237,9 +237,10 @@ or left stick moves the focus and steps an option, Cross presses, Triangle is
 the right-click (an option a value back, the previous disc on *Choose
 disc...*), Square is `Delete` (an option back on its default, a remembered
 disc or card forgotten), Circle leaves the *Controls* or *Recent* page, Start
-plays a ready disc, and L1 / R1 page the option list. While the controller was
+plays a ready disc, L1 / R1 page the option list, and L2 / R2 move an
+enabled pack up or down the order on the *Mods* page. While the controller was
 pressed last, the help box names its buttons where the help says `Enter`,
-`Shift+Enter`, `Delete` or `Esc`. A held direction repeats, as a held arrow key
+`Shift+Enter`, `Shift+Up`, `Shift+Down`, `Delete` or `Esc`. A held direction repeats, as a held arrow key
 does. A controller also rebinds: on the *Controls* page Cross starts a row's
 wait and the next controller button takes it (see [Changing the keys](#changing-the-keys)).
 
@@ -759,9 +760,9 @@ shops go in the wider picture. **Wide Large**, the default, moves the outer
 battle party panels to the screen's sides, the command trail to the top left
 and the target name to the top right, spreads the field party readout across
 the top, takes dialogue boxes to the top or bottom edge, parts the pause
-menu's and the shops' two columns, and draws all of it a quarter larger,
-pixel-sharp (the menus and shops only on a screen tall enough for them, such
-as a 1080p one). **Wide** does the same at the original size. **Original**
+menu's and the shops' two columns, and draws all of it an eighth larger
+(the menus and shops only on a screen tall enough for them), always a little
+in from the screen's edges. **Wide** does the same at the original size. **Original**
 keeps everything in the middle 4:3 picture, as on a PlayStation. The
 launcher's help box, the `F12` panel and the play page show a small picture
 of each choice. On a 4:3 picture all three look the same. A modder can

@@ -187,8 +187,11 @@ impl World {
             SceneMode::Field
         };
         // The field entry it lands in is MAIN INIT's warp arm, which takes
-        // twenty seconds off a running escape clock (`0x8003B62C`).
+        // twenty seconds off a running escape clock (`0x8003B62C`), and
+        // whose flag stores run as for a won fight: the exit raises the
+        // party-survived bit before it hands back (`0x800260AC`).
         self.battle.escape_timer.field_return_penalty();
+        self.apply_warp_return_flags();
         // ... and is the same field-back load a fight's end makes: the
         // post-load hold, the entry fade, the window re-centre and the
         // camera-offset seed. A cabinet left by Start used to put the player

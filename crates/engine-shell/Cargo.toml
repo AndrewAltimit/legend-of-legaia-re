@@ -44,7 +44,8 @@ legaia-engine-menu-runtime.workspace = true
 legaia-engine-export.workspace = true
 legaia-engine-scene.workspace = true
 legaia-engine-audio.workspace = true
-legaia-engine-session.workspace = true
+# The native host runs a pack's `party.toml` pass itself.
+legaia-engine-session = { workspace = true, features = ["party-override"] }
 legaia-expansion-format.workspace = true
 legaia-disc-patch.workspace = true
 legaia-engine-screens.workspace = true

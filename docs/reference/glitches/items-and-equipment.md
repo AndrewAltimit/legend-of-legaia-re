@@ -2,9 +2,9 @@
 
 Five reported oversights in how the game handles items, stat boosts and equipment, each traced through the executable
 and overlays. Every claim here is read from instructions or decoded from disc bytes. One case, the Speed Elixir one,
-was also observed in a running game, captured on a poked state as its section describes, and so was the enemy-item
-one; the other three have not been run, and each section says which parts are proven and which are predictions that
-follow from the code. The USA build
+was also observed in a running game, captured on a poked state as its section describes, and so were the enemy-item
+one and, of the three found by this project, the Equip preview; the others have not been run, and each section says
+which parts are proven and which are predictions that follow from the code. The USA build
 is the one read throughout; the Elixir and coin-vendor sections also read the Japanese and French builds.
 
 Images and bases used on this page:
@@ -39,7 +39,7 @@ Shared anchors:
 
 ## Speed Elixirs and void turns (stat boost overflow)
 
-**Status:** explained (the freeze is not traced)
+**Status:** explained
 **Reported as:** stacking Speed Elixirs in battle makes the turn-order number go negative; the character stops getting
 turns and "void turns" appear, where the camera swings to a spot where nobody stands and nothing happens. A dead enemy
 can take a turn, and the game can freeze (community report).
@@ -67,8 +67,9 @@ few more close it again: once Speed is pinned at 65,535 the sum wraps all the wa
 and the character simply acts first.
 
 The mechanism is read from the instructions and was then observed in a running game, captured on a poked state: Speed
-or the turn-order number was written directly in an emulator, not reached by using Elixirs. The reported freeze has
-not been reproduced or traced.
+or the turn-order number was written directly in an emulator, not reached by using Elixirs. The freeze was reproduced
+the same way: a defeated enemy that had attacked before it fell is handed a void turn, replays its old attack, and
+waits for ever for a walk-in that never starts ([below](#the-freeze-a-fallen-enemys-replayed-attack)).
 
 ### Mechanism
 
@@ -125,6 +126,12 @@ not been reproduced or traced.
    the camera framing routine (`jal 0x801d5854` with the seat in `a0`). The unused seats of a short enemy row still
    have allocated, zero-filled actor records, so the camera frames an empty seat and the turn falls straight through
    to its end.
+7. **The freeze.** A defeated enemy's record is not zero-filled: its queue still holds the last action it took. The
+   seed state `0x0C` reads that category like any other, so a fallen enemy whose last action was an attack
+   (`+0x1DE = 3`) enters the approach (`0x14`) and the short step (`0x19`), which waits for the range metric
+   `FUN_8004E2F0` to read zero. The fallen body stages its walk clip (`+0x1DA = 1`) but never commits it: it stays on
+   clip 0, invisible (colour word 0, tint `0xFF`), where it fell, so the distance never closes and `0x19` never exits.
+   A fallen enemy that never acted holds category `0` and passes through like an empty seat.
 
 How Speed maps to the key, from the formula in step 2 (the wounded bonus and Speed Chain shift the edges slightly up,
 Slow halves the key):
@@ -224,7 +231,8 @@ with its `0xFFFF` ceiling, `seed_initiative` builds the key with 16-bit `wrappin
 keeps the mixed-sign compare (pinned by `a_key_of_0x8000_or_more_never_wins`), so the over-boosted character and the
 seats before it lose their turns as in retail. It does not reproduce the void turn: a draw that lands on a spent key
 makes `World::next_combatant_by_initiative` return `None`, and the battle loop closes the round there instead of
-dispatching the seat, so no empty slot, fallen enemy or fighter who has already acted is handed a turn.
+dispatching the seat, so no empty slot, fallen enemy or fighter who has already acted is handed a turn. The freeze
+therefore cannot happen in the port.
 
 ### Addresses
 
@@ -249,7 +257,7 @@ dispatching the seat, so no empty slot, fallen enemy or fighter who has already 
 | one turn per seated fighter, less the skipped | PROT 0898 | `0x801E679C..0x801E67E4`: the end-of-action gate bumps the turn cursor `ctx[+0x1A]` and continues the round while it is below `ctx[+0] + ctx[+1] - ctx[+0x25]` (party seats plus monster seats, less the fighters the order dropped without acting) | disassembly |
 | `0x801F69D0` | RAM | turns begun this round: zeroed at `0x801E2ABC` and `0x801E2E08`, incremented by the seed arm at `0x801E2C24..0x801E2C38`; its one read (`0x801E2B9C`) tests it against zero to pick the wait arm's camera yaw step, so it does not hand out turns | disassembly |
 | a defeated enemy taking a turn | - | the tie list admits any key-0 seat; not captured | community report |
-| the freeze | - | not reproduced, not traced | community report |
+| the freeze | PROT 0898 | a fallen enemy's void turn replays its last attack and holds in the short step `0x19` | capture (poked Speed and HP) |
 | `0x8004112C` | SCUS | class 6 arm (permanent stat-up); tier table `0x800151B0` | disassembly |
 | `0x80041178` | SCUS | tier 0 Life Water: record `+0x11C` `+16`, ceiling `0x270F` | disassembly |
 | `0x800411C4` | SCUS | tier 1 Power Water: `+0x124` `+4`, ceiling `0x3E7` | disassembly |
@@ -293,12 +301,32 @@ Intelligence), so it counts toward the same total as the Speed Elixir. The Power
 - The permanent items: set Vahn's stored ATK (`0x8008482C`) to `0x03E6` and use a Power Water. It reads back `0x03E7`,
   and at `0x03E7` the menu refuses the item.
 
+<a id="the-freeze-a-fallen-enemys-replayed-attack"></a>
+
+### The freeze: a fallen enemy's replayed attack
+
+Captured with the [forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe) on
+`battle_rugi_barra_strike` (fingerprint `0ec4d555...`, a random `rugi` fight against two Barra and a
+Slippery reached in play, three party members). Poked: party HP restored at each round prompt; the second Barra (seat
+4) set to 1 HP and killed by an injected Aluru on round 3, after it had attacked on rounds 1 and 2; seat 2's Speed
+pair held at `0x8000` from round 4. Command: `forced_battle.py --state battle_rugi_barra_strike --inject
+0:2:0x8E:4:1:3 --inject-poke s4+0x14C/2=1 --learn 0:0x8E:9 --hold-round 4 --hold s2+0x164/2=0x8000 --hold
+s2+0x166/2=0x8000`.
+
+From round 4 the party never acts; the turns go to seats 3, 5, the empty seat 6 (void turns that pass through) and,
+in round 5, to the fallen seat 4. Its queue still reads its last action, an attack on seat 2 (`+0x1DE = 3`,
+`+0x1DD = 2`). The turn runs `0x0C`, `0x14`, `0x19` and stops: `ctx[+0x07]` reads `0x19` for the remaining 12,000
+vsyncs of the run, the countdown `ctx[+0x6D8]` frozen at 6, the fallen Barra at 0 HP, colour word 0, clip 0 with
+the walk clip staged and never committed, about 1,700 units from its target. That is the reported freeze. Grade
+`capture` (poked Speed, HP and an injected kill).
+
+A first run that killed the same Barra before it had acted ran thirteen rounds with five void turns on its seat and
+seven on the empty one, and never stopped: its queue read category `0`.
+
 ### Open questions
 
-- The freeze. A battle with one enemy already defeated and a later-seated party member's Speed in the lock-out band
-  would show it: the action state byte `ctx[+0x07]` at the moment it stops advancing, and the fallen actor's
-  `+0x1DE` / `+0x1DF`, name the cause.
-- A played reproduction, with real Elixirs in place of written values.
+- A played reproduction, with real Elixirs in place of written values, and a fallen enemy whose last action was a
+  spell (its replayed cast was not run).
 
 ## Story equipment removal skips the re-check
 
@@ -423,8 +451,10 @@ The Muscle Dome's own equipment strip is a different case: it zeroes four slot b
 Duration: a scene change always clears it. The field scene is reloaded after a battle
 ([`battle-round-loop.md`](../../subsystems/battle-round-loop.md)), which bounds the stale bonus to one battle fought in
 the same scene visit; that bound rests on the linked page and is not re-read here. The in-field save screen swaps
-overlays without a scene init, so saving does not clear it. Whether closing the pause menu re-enters the scene init is
-not traced.
+overlays without a scene init, so saving does not clear it, and neither does the pause menu: an execution watch on
+`FUN_80042558` and on the scene init `FUN_8003AEB0` over a `town01` walk that opens the menu (game mode `0x16` / `0x17`)
+and closes it back to the field sees neither run, while the clip driver beside them, the control, runs every frame
+(`autorun_arena_read_watch.lua`, `LEGAIA_WATCH_EXECS`). Grade `capture`.
 
 ### Verifying it
 
@@ -435,7 +465,6 @@ that logs the return address shows which event finally clears it.
 
 ### Open questions
 
-- Whether closing the pause menu re-runs the scene init.
 - A capture showing the effect surviving a scene change would mean a second path is involved.
 
 ## Enemy items aimed at an ally
@@ -538,7 +567,11 @@ and `0x98` and nothing else.
 5. **Where the stale ally comes from.** The single-ally item arm seeds the cursor with the actor's own seat
    (`sb v1,0x1dd(v0)` at `0x801D19A0`). The target byte is set to `3` once at battle start (`0x801D87CC..0x801D87D8`).
    At a round boundary it is re-picked only when it names a dead seat (`0x801D8A00..0x801D8A54`), so a living ally
-   stays there from turn to turn and a dead one does not.
+   stays there from turn to turn and a dead one does not. A dead ally is stored within the command phase: the
+   single-ally cursor (phase `0x64`) steps `+0x1DD` over the party seats with no liveness test, and its cancel
+   (`0x801D2A1C..0x801D2A34`) only plays the cancel sound and returns to the item window (`0x3C`), leaving the byte on
+   the seat the cursor stood on. Open any one-ally item, step onto the fallen member, cancel, and pick the Point Card
+   or the Lippian Flute: the ring head is the dead ally. Grade `disassembly`.
 
 **Point Card.**
 
@@ -717,6 +750,33 @@ at a different angle in each frame. In the kill-on-self runs the user is the las
 character is followed by the party-defeat message and the title screen. The dead-ally rows were run with the user as
 the round's first fighter (seat 1 in that state) and once with a user who is not.
 
+<a id="a-member-left-standing-at-0-hp"></a>
+
+#### A member left standing at 0 HP
+
+The Lippian kill on a living ally that is not the last one standing leaves that member on their feet at 0 HP, and
+the rest of the fight was then run with the
+[forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe) on
+`gaza2_card_first_menu` (fingerprint `40d6a9ac...`, the retail executable at the Gaza 2 fight's first command input,
+three members). Poked: party Speed held so the order is seat 0, seat 1, Gaza, seat 2; living members' HP restored at
+each round prompt; seat 0's queue rewritten to the Lippian Flute on seat 2 and the kill roll forced at `0x801F6B18`
+(`--setreg 0x801F6B18:v0=0:1@29`). After the kill seat 2 reads HP 0, clip 0 (idle), tint 0 and the "Faint" tag on
+the HUD, and drops out of the turn order: its key is zeroed with the other fallen fighters' and it is never
+dispatched.
+
+| Run | What followed |
+|---|---|
+| Phoenix (`0x80`) from seat 1 on seat 2, the next round (`--inject 1:1:0x80:2:1:1`) | The applier's revive arm runs (`0x80040F58`, `0x800410D0`): HP 0 to 5215, the readout counts up to it, `+0x21C` 2 to 0, state `0x51` passes. Seat 2 takes its turns again from the next round. A revive item works on the standing member as on a fallen one |
+| No revive; Gaza picks Neo Star Slash (`0xA6`, target `8`, the whole party) | The cast hits the two living members and then holds in PROT 0960's arm 6 for the remaining 9,600 vsyncs of the run: arm 6 waits for every party seat to be back on idle or, at 0 HP, on the down clip `8` (`0x801F7404..0x801F7484`), and the standing member is on idle at 0 HP. The battle never resumes |
+| Control: the same fight with no kill, Neo Star Slash forced at Gaza's pick | Arm 6 passes in 230 vsyncs and the round goes on |
+
+So a monster's whole-party move still lands on the standing member's seat, and any move whose module waits for the
+party to settle (Neo Star Slash, Chaos Breath, Doomsday's arm `0x0C`, the
+[same walk](../../subsystems/cast-module.md#twelve-capture-class-bodies-with-full-ports)) hangs
+the battle. A single-target pick was not seen while the member stood. Grade `capture` (poked speed, HP and kill
+roll; the Lippian Flute and Phoenix injected): `forced_battle.py --state gaza2_card_first_menu --inject
+0:1:0x98:2:1:1 --inject 1:1:0x80:2:1:1 --setreg 0x801F6B18:v0=0:1@29`, the Phoenix inject dropped for the hang.
+
 ### Scope
 
 - The hang needs points in the bank and a living party target at the moment the card resolves. It is the same for a
@@ -741,9 +801,7 @@ Lippian Flute and press Left. A breakpoint at `0x801D2630` shows `v0` in `0..2`.
 
 ### Open questions
 
-- Whether a revive item works normally on a member left standing at 0 HP, and whether monsters still pick that seat.
-- How a dead ally comes to be the stored target at command time. The round-boundary pass replaces a dead target, so
-  it has to be stored by an ally cursor within the same command phase; that path is not traced.
+- Whether a monster's single-target pick can choose the standing member's seat.
 - The outcome matrix was observed on the USA release; other builds are unread.
 
 ## Coin vendor purchases past 99 (Japanese release)
@@ -978,10 +1036,15 @@ the flag and pays nothing, and every later full run pays no Icon.
 
 The tests overwrite in order, so the last missing flag decides: with all three missing the course runs 12 fights.
 
+Of the eleven scripts that set `0x382` (op `53 82`, `asset field-op-census --only 53 --context`), ten sit behind an
+`Exit` or `End flag setting` prompt in a developer warp menu (`conc` P1[47], `concnow`, `doman`, `bubu1`, `uru`,
+`uru2`, `kor5`, `conc2`, `conc3`, `jou`). The story sets it once, in `taiku` P2[16] at `+0x0021` (PROT 373), straight
+after `0x380`, so the 11-fight cut lasts until that Floating Castle scene. Grade `disassembly` (decoded scripts).
+
 | Flag | Course length while clear | Set by |
 |---|---|---|
 | `0x378` | 8 | `map03` P2[15] and scripts in nine other scenes |
-| `0x382` | 11 | scripts in eleven scenes, `conc` P1[47] among them |
+| `0x382` | 11 | `taiku` P2[16] (Zora's Floating Castle), the one story site; ten more are developer warp menus |
 | `0x471` | 12 | `chitei2` P1[0] only (Jette's Fortress), once `0x470` is set by a staged fight that precedes the Jette fight |
 
 The Icon is the only item the arena program grants. The dome's forfeit prize does not share the fault: its scene gives
@@ -998,8 +1061,9 @@ The counter-test: clear that bit, set `0x471`, win thirteen fights, and the item
 
 ### Open questions
 
-- Whether the party can leave Jette's Fortress between the setting of `0x471` and the Jette fight.
-- Which story beat sets `0x382` first in an ordinary playthrough.
+- Whether the party can leave Jette's Fortress between the setting of `0x471` and the Jette fight. The flag is set
+  by `chitei2`'s scene-entry script P1[0] at `+0x0151` once `0x470` is set, so the question is whether any exit of
+  `chitei2` is open between that staged fight and Jette; walking it from a save made inside the fortress answers it.
 
 ## The Throw Out confirm loses its count
 
@@ -1088,8 +1152,8 @@ Only a hover whose trial lowers a maximum: in practice an accessory row, since t
 passives. Being below the trial maximum already loses nothing. The shop's party compare column `FUN_801D4C28` runs the
 same trial dance per member, but it trial-equips only equipment-class pieces and none of those carries an HP or MP
 boost, so the shop does not clip. Evidence: the disassembly, and the retail routine run in the `crates/retail-exec`
-interpreter (`equip_candidates`), where browsing frames with a lowering trial clipped the record. Not yet observed on
-hardware or in an emulator.
+interpreter (`equip_candidates`), where browsing frames with a lowering trial clipped the record, and a capture in an
+emulator ([below](#what-was-captured-equip-hover)).
 
 ### In the port
 
@@ -1103,9 +1167,24 @@ Equip an HP-boosting accessory, heal to full and open Equip, then that accessory
 read the Status page: current HP is the unboosted maximum. In a debugger, put a write watch on `+0x106` of the
 character's record (Vahn: `0x8008480E`); it fires inside `FUN_80042558` at `0x80042CFC`, called from `0x801D9F68`.
 
-### Open questions
+<a id="what-was-captured-equip-hover"></a>
 
-Whether a console or emulator run shows the same, which the evidence above stops short of.
+### What was captured
+
+PCSX-Redux on the USA disc, from the catalogued state `menu_equip_candidates_conc_retail` (fingerprint `d2dbff5e...`:
+the pause menu's Equip candidate list over `conc`, Vahn, reached by pad from a memory-card boot). Poked: Vahn's first
+accessory byte (`0x800848A3`, record `+0x19B`) written to the Life Armband (`0xC1`, max HP +25%), and his current HP to
+9999 so that the next aggregator pass clamps it to the boosted maximum, which made him 2008 / 2008. The rest is pad
+input through the [forced-battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)'s
+`--pad` drive: Circle out of the weapon list, Down four times to the accessory row, Cross into its list, Up onto
+Remove, Circle twice to back out. Command: `forced_battle.py --state menu_equip_candidates_conc_retail --poke-at
+5:0x800848A3=0xC1 --poke-at 30:0x8008480E/2=9999 --pad 60:CIRCLE --pad 100:DOWN --pad 130:DOWN --pad 160:DOWN --pad
+190:DOWN --pad 230:CROSS --pad 270:UP --pad 310:CIRCLE --pad 350:CIRCLE --write 0x8008480E/2`.
+
+The one store into Vahn's current HP came on the frame the cursor reached Remove: `0x80042CFC`, returning to
+`0x801D9F70`, the aggregator call at `0x801D9F68`. Current HP went 2008 to 1607 there; the comparison column showed
+`2008 -> 1607`. After backing out with nothing equipped or removed the maximum read 2008 again and the current HP 1607.
+Grade `capture` (a poked accessory and HP).
 
 ## A win with only Terra standing pays her all ones
 

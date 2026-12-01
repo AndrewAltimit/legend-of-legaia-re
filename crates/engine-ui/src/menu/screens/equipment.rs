@@ -291,6 +291,7 @@ pub fn equip_screen_draws_for_with(
             (top / PAUSE_LIST_VISIBLE_ROWS) as u16 + 1,
             view.candidates.len().div_ceil(PAUSE_LIST_VISIBLE_ROWS) as u16,
             list_pen,
+            1,
         ));
         for (i, c) in view
             .candidates
@@ -408,6 +409,7 @@ pub fn equip_candidate_sprites_for(
         ),
         arrow_fallback,
         list_pen,
+        1,
         stage_origin,
         stage_scale,
     ));

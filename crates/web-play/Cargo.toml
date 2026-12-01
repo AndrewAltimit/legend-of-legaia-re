@@ -88,6 +88,9 @@ features = [
 ]
 
 [dev-dependencies]
+# The party pass the page runs in the party module (`legaia-web-party`): the
+# party page test runs it as the page does, between the two pack loads.
+legaia-engine-session = { workspace = true, features = ["party-override"] }
 # The battle-render ladder seats the intro init's parts as the shared arming does.
 legaia-engine-effects.workspace = true
 # Named only by the disc-gated tests that read PROT.DAT directly.

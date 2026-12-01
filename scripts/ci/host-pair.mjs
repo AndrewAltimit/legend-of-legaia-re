@@ -226,6 +226,12 @@ const MODES = {
    * both a 720-line target of the view's shape, whatever the native window's own size. */
   wide169: { native: ['--aspect', '16:9', '--render-scale', '3x'], query: 'aspect=16:9&render-scale=3x', boxes: [] },
   wide219: { native: ['--aspect', '21:9', '--render-scale', '3x'], query: 'aspect=21:9&render-scale=3x', boxes: [] },
+  /* The widened frames under the Wide Large UI layout. A scripted window and an automated page
+   * both draw the Original layout unless told, so both are told (`--ui-layout` /
+   * `?ui-layout=`): the battle HUD, the dialogue windows, the pause menu and the shops placed by
+   * the preset's rules on each host. */
+  wide169_large: { native: ['--aspect', '16:9', '--render-scale', '3x', '--ui-layout', 'wide-large'], query: 'aspect=16:9&render-scale=3x&ui-layout=wide-large', boxes: [] },
+  wide219_large: { native: ['--aspect', '21:9', '--render-scale', '3x', '--ui-layout', 'wide-large'], query: 'aspect=21:9&render-scale=3x&ui-layout=wide-large', boxes: [] },
   /* 16:9 with *Pillarbox cutscenes* on, for a scene a script frames (`door_beat`, the endings). */
   wide169_pillar: { native: ['--aspect', '16:9', '--render-scale', '3x', '--pillarbox-cutscenes'], query: 'aspect=16:9&render-scale=3x', boxes: ['play-pillarbox-cutscenes'] },
 };

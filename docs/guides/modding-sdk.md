@@ -33,7 +33,11 @@ example mods:
 | `tuning` | [`packs/examples/hard-mode`](../../packs/examples/hard-mode/README.md) | A harder game in one `progression.toml` |
 | `minimal` | - | A manifest and nothing else |
 
-A test builds every example clean on each change, and, with
+Each example carries a cover image (`assets/cover.png`, named by `cover` in
+its `pack.toml`), which a new project from its template starts with: replace
+it with your own. The examples' covers are original art drawn by
+`scripts/packs/example-covers.py`. A test builds every example clean (no
+warning, a missing cover included) on each change, and, with
 `LEGAIA_DISC_BIN` set, resolves each against the disc and runs each in the
 engine (`crates/mod-sdk/tests/examples.rs`).
 
@@ -68,12 +72,12 @@ apply unchanged.
 | Command | Does |
 |---|---|
 | `new <dir> [--template T] [--id ID] [--name N]` | Writes a project from a template, with its schemas and `AGENTS.md` |
-| `validate [dir \| .lxpack] [--disc BIN] [--strict] [--json]` | Compiles and checks; exits non-zero on an error |
+| `validate [dir \| .lxpack] [--disc BIN] [--with PACK]... [--strict] [--json]` | Compiles and checks; exits non-zero on an error. `--with` also checks the pack beside other packs ([sets](#checking-a-set-of-packs)) |
 | `build [dir] [-o FILE] [--emit-dir DIR] [--disc BIN] [--strict] [--json]` | `validate`, then writes the `.lxpack` |
 | `unpack <.lxpack \| dir> -o DIR [--keep-toml]` | A pack back into a project, cutscenes as event script |
 | `schema [-o DIR]` | A JSON Schema per source file |
 | `reference events \| files` | The event verbs, or every source file's top-level keys |
-| `run [dir] --disc BIN [--frames N] [--json]` | Loads the pack into the engine headless and plays it |
+| `run [dir] --disc BIN [--frames N] [--branches N] [--json]` | Loads the pack into the engine headless and plays it, down every menu branch |
 | `patch-disc [dir] --disc BIN --out-dir DIR [--print]` | Applies `[disc_patch]` to a copy of the disc |
 
 ### Diagnostics
@@ -90,6 +94,20 @@ Without `--disc` a coordinate is range-checked only (monster `1..=186`, PROT
 exists, the placement is there, the monster record is populated - by the
 same resolver the workbench uses.
 
+### Checking a set of packs
+
+`legaia-mod validate my-mod --with sample.lxpack --with other-pack/` checks
+the project beside packs it is meant to play with, the way the launcher and
+the play page compose a set: the load order, a missing `requires`, an active
+`conflicts`, the same id in two packs, and two packs changing the same game
+data under different ids - the encounters of one scene, an art on the same
+arrows, entrances on the same tiles
+([clashes by target](../formats/expansion-pack.md#clashes-by-target)). A
+clash that refuses the set is an error on the project's own file
+(`battle.toml: error: my_mod (battle.toml [[encounters]]) and sample ...
+both change the encounters of scene "chitei2"`); an override the set plays
+with is a warning.
+
 ### Schemas
 
 `legaia-mod schema` writes one JSON Schema per source file, generated from
@@ -104,10 +122,17 @@ checking in editors with a TOML language server.
 `run` boots the engine on the player's disc (a New Game standing in Rim
 Elm, no audio), activates the built pack, enters every map at every spawn,
 and plays every cutscene to its end on its own map, paging dialogue with
-Cross and picking each menu's first option. Each check reports what the
-cutscene ended on (`then in a battle`, `then in scene town01`); one that
-does not finish in `--frames` frames, a map that does not load, or an
-engine refusal fails the run.
+Cross. A cutscene with menus (`ask`) plays once per branch: first with
+every first option, then again from a fresh New Game for every other
+option of each menu it met, so `harbor_master_talk [2]` is the run that
+took the second option at the first menu. Menus past the eighth in one
+play take their first option, and `--branches N` (default 32) caps the
+plays per cutscene. Each check reports what the cutscene ended on and the
+options it took (`(options 2), stays on map harbor`, `then in a battle`);
+one that does not finish in `--frames` frames, a map that does not load,
+or an engine refusal fails the run. The last line is the coverage: how
+many cutscenes branch, how many branches were walked over how many menus
+and options, and how many the bound left unwalked.
 
 ### Unpacking
 

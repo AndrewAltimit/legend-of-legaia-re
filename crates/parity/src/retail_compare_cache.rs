@@ -178,6 +178,20 @@ impl ResultCache {
             }
             None => hash_str(&mut h, "no staging source"),
         }
+        match &entry.cast_start_source {
+            Some((emulator, source)) => {
+                hash_str(&mut h, emulator);
+                hash_file(&mut h, source).ok()?;
+            }
+            None => hash_str(&mut h, "no cast start source"),
+        }
+        match &entry.strike_source {
+            Some((emulator, source)) => {
+                hash_str(&mut h, emulator);
+                hash_file(&mut h, source).ok()?;
+            }
+            None => hash_str(&mut h, "no strike source"),
+        }
         match &entry.memory_card {
             Some(Ok(card)) => hash_file(&mut h, card).ok()?,
             other => hash_str(&mut h, &format!("{other:?}")),

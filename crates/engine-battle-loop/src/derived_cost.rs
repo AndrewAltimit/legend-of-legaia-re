@@ -283,6 +283,22 @@ mod tests {
     }
 
     /// A near-floor reject runs the leaf past the winding test.
+    /// Each kind takes its own row of the leaf table, and bank 2 swaps only
+    /// kinds 18 and 19.
+    #[test]
+    fn a_primitive_kind_picks_its_leaf_row() {
+        for kind in 12..=19u8 {
+            for bank2 in [false, true] {
+                let row = leaf_row(kind, bank2).unwrap();
+                assert_eq!(LEAF_COSTS[row].kind, kind);
+                let bank = if bank2 && kind >= 18 { 2 } else { 1 };
+                assert_eq!(LEAF_COSTS[row].bank, bank, "kind {kind} bank2 {bank2}");
+            }
+        }
+        assert_eq!(leaf_row(11, false), None);
+        assert_eq!(leaf_row(20, true), None);
+    }
+
     #[test]
     fn a_near_reject_costs_its_longer_path() {
         let winding = PrimTally {
@@ -400,12 +416,33 @@ pub struct PrimTally {
     /// priced on the near path ([`TRI_NEAR_CULLED_CYCLES`],
     /// [`QUAD_NEAR_CULLED_CYCLES`]).
     pub near_tris: u32,
+    /// The same primitives by the leaf that runs them, in [`LEAF_COSTS`]'
+    /// order, and by fate (linked, off screen, culled): what a per-leaf price
+    /// reads. A kind the table lacks is left out.
+    pub leaves: [[u32; 3]; 10],
+}
+
+/// The row of [`LEAF_COSTS`] that runs a primitive of `kind` (the group flags
+/// `>> 1`): bank 1's leaf, or bank 2's for a ghost's kinds 18 and 19 (its tint
+/// word sends the body to handler bank 2). `None` for a kind the table lacks.
+pub const fn leaf_row(kind: u8, bank2: bool) -> Option<usize> {
+    match kind {
+        12..=17 => Some(kind as usize - 12),
+        18 => Some(if bank2 { 7 } else { 6 }),
+        19 => Some(if bank2 { 9 } else { 8 }),
+        _ => None,
+    }
 }
 
 impl PrimTally {
     pub fn add(&mut self, o: &Self) {
         self.near_culled += o.near_culled;
         self.near_tris += o.near_tris;
+        for (a, b) in self.leaves.iter_mut().zip(o.leaves.iter()) {
+            for (x, y) in a.iter_mut().zip(b.iter()) {
+                *x += y;
+            }
+        }
         self.tris_linked += o.tris_linked;
         self.tris_off_screen += o.tris_off_screen;
         self.tris_culled += o.tris_culled;

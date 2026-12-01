@@ -69,6 +69,18 @@ pub(super) fn body_pair_at(ram: &[u8], actor: u32, cursor: u16) -> Option<[i16; 
 /// each pass's committed entry, so a slot older than a clip commit decodes on
 /// its own clip's stream rather than the one now playing.
 pub(super) fn body_pair_on_ring_slot(ram: &[u8], actor: u32, k: u32) -> Option<[i16; 2]> {
+    body_pair_on_ring_slot_facing(ram, actor, k, None)
+}
+
+/// [`body_pair_on_ring_slot`] turned by `facing` instead of the heading the
+/// RAM holds: a slot older than a re-face stood on the heading before it
+/// ([`earlier_heading`]).
+pub(super) fn body_pair_on_ring_slot_facing(
+    ram: &[u8],
+    actor: u32,
+    k: u32,
+    facing: Option<i32>,
+) -> Option<[i16; 2]> {
     let entry = game_anchors::u32_at(ram, actor + super::ram_read::RING_RECORD + k * 4);
     let cursor = game_anchors::u16_at(ram, actor + RING_CURSOR + k * 2);
     let at = actor + POSITION_RING + k * 8;
@@ -76,7 +88,57 @@ pub(super) fn body_pair_on_ring_slot(ram: &[u8], actor: u32, k: u32) -> Option<[
         game_anchors::u32_at(ram, at) as i32 as i16,
         game_anchors::u32_at(ram, at + 4) as i32 as i16,
     ];
-    body_pair_on(ram, actor, entry, cursor, live)
+    body_pair_on_facing(ram, actor, entry, cursor, live, facing)
+}
+
+thread_local! {
+    /// Each battle actor's heading `+0x46` and committed clip record
+    /// (slot `0` of `+0x234`) in an earlier state of the same run
+    /// ([`with_earlier_headings`]), keyed by the actor's address.
+    static EARLIER_HEADINGS: std::cell::RefCell<Vec<(u32, u32, i32)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Read a capture's observables with an earlier state of the same run's
+/// actor headings in scope, as `(actor, clip record, heading)`: the scenario's
+/// `strike_source`. A hit reaction re-faces its target, and the rings keep
+/// no heading, so the RAM alone cannot turn a slot older than the re-face;
+/// the earlier state still holds the heading that slot stood on. Outside the
+/// scope every reader takes the RAM's heading.
+pub fn with_earlier_headings<R>(headings: Vec<(u32, u32, i32)>, read: impl FnOnce() -> R) -> R {
+    let before = EARLIER_HEADINGS.with(|c| c.replace(headings));
+    let out = read();
+    EARLIER_HEADINGS.with(|c| c.replace(before));
+    out
+}
+
+/// The heading actor `actor` stood on in the earlier state of the run
+/// ([`with_earlier_headings`]) while it played clip record `record`: `None`
+/// outside the scope or where the earlier state had it on another clip.
+pub(super) fn earlier_heading(actor: u32, record: u32) -> Option<i32> {
+    EARLIER_HEADINGS.with(|c| {
+        c.borrow()
+            .iter()
+            .find(|&&(a, r, _)| a == actor && r == record)
+            .map(|&(_, _, h)| h)
+    })
+}
+
+/// Every pool actor's `(address, committed clip record, heading)` in a
+/// battle RAM image, for [`with_earlier_headings`].
+pub fn actor_headings(ram: &[u8]) -> Vec<(u32, u32, i32)> {
+    (0..8u32)
+        .filter_map(|s| {
+            let a = game_anchors::u32_at(ram, super::ACTOR_TABLE + s * 4);
+            in_ram(a).then(|| {
+                (
+                    a,
+                    game_anchors::u32_at(ram, a + super::ram_read::RING_RECORD),
+                    i32::from(game_anchors::i16_at(ram, a + 0x46)),
+                )
+            })
+        })
+        .collect()
 }
 
 /// [`body_pair_at`] on clip record `entry` and live pair `live`.
@@ -86,6 +148,18 @@ fn body_pair_on(
     entry: u32,
     cursor: u16,
     live: [i16; 2],
+) -> Option<[i16; 2]> {
+    body_pair_on_facing(ram, actor, entry, cursor, live, None)
+}
+
+/// [`body_pair_on`] turned by `facing` where given.
+fn body_pair_on_facing(
+    ram: &[u8],
+    actor: u32,
+    entry: u32,
+    cursor: u16,
+    live: [i16; 2],
+    facing: Option<i32>,
 ) -> Option<[i16; 2]> {
     let node = game_anchors::u32_at(ram, actor + 0x22C);
     if !in_ram(node) || !in_ram(entry) {
@@ -130,7 +204,7 @@ fn body_pair_on(
         }
     }
     let [cx, _, cz] = sum.map(|s| i32::from(s) / parts as i32);
-    let facing = i32::from(game_anchors::i16_at(ram, actor + 0x46));
+    let facing = facing.unwrap_or_else(|| i32::from(game_anchors::i16_at(ram, actor + 0x46)));
     if !(0..=0xFFF).contains(&facing) {
         return None;
     }
@@ -167,6 +241,23 @@ pub(super) fn displayed_framing_body(ram: &[u8], actor: u32) -> Option<[i16; 2]>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An earlier state's heading answers only inside its scope and only on
+    /// the clip record that state held the actor on
+    /// (`battle_ropeway_party_gala_flying_knee_late`'s target: idle record
+    /// `0x800B18AC` at heading `2592` in the `_mid` state, `2868` after the
+    /// hit re-faced it).
+    #[test]
+    fn an_earlier_heading_answers_on_its_own_clip_record_inside_its_scope() {
+        let actor = 0x800F_0000;
+        assert_eq!(earlier_heading(actor, 0x800B_18AC), None);
+        with_earlier_headings(vec![(actor, 0x800B_18AC, 2592)], || {
+            assert_eq!(earlier_heading(actor, 0x800B_18AC), Some(2592));
+            assert_eq!(earlier_heading(actor, 0x800B_5020), None, "another clip");
+            assert_eq!(earlier_heading(actor + 0x400, 0x800B_18AC), None);
+        });
+        assert_eq!(earlier_heading(actor, 0x800B_18AC), None, "out of scope");
+    }
 
     fn put(ram: &mut [u8], va: u32, bytes: &[u8]) {
         let o = (va & 0x1F_FFFF) as usize;

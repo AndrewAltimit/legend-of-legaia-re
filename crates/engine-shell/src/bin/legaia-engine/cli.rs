@@ -1590,7 +1590,7 @@ pub(crate) enum Cmd {
         /// Where the HUD, dialogue boxes and menus sit in a widened view, for
         /// this session: `original` (retail's layout in the centred 4:3
         /// column), `wide` (anchored to the view's edges) or `wide-large`
-        /// (anchored and a quarter larger, the default). On a 4:3 view every
+        /// (anchored and an eighth larger, the default). On a 4:3 view every
         /// preset is the original. The launcher's UI layout row stores it.
         /// A scripted run (`--screenshot`) draws `original` unless this is
         /// given.

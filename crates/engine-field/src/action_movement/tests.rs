@@ -399,3 +399,58 @@ fn a_scripted_input_stream_replays_bit_for_bit() {
     }
     assert_eq!(run(), run());
 }
+
+/// A terrain whose wall slide turns a press up (+Z) into the up-right skid.
+struct Skid(Tiles);
+
+impl ActionTerrain for Skid {
+    fn step_blocked(&mut self, x: i16, z: i16, dir: usize) -> bool {
+        self.0.step_blocked(x, z, dir)
+    }
+    fn floor_y(&mut self, x: i32, z: i32) -> i32 {
+        self.0.floor_y(x, z)
+    }
+    fn slide(&mut self, _x: i16, _z: i16, dir: (i32, i32)) -> (i32, i32) {
+        if dir.1 > 0 && dir.0.abs() < dir.1 / 2 {
+            (2896, 2896)
+        } else {
+            dir
+        }
+    }
+}
+
+/// A press into a wall walks the skid the terrain's slide turns it onto:
+/// the body moves along the wall, faces the skid and reports its mask.
+#[test]
+fn a_press_into_a_wall_walks_the_terrains_slide() {
+    let p = ActionParams::default();
+    let up = ActionInput {
+        stick: (0, STICK_FULL),
+        ..ActionInput::default()
+    };
+    let mut t = Skid(Tiles {
+        walls: (-4..16).map(|x| (x, 1)).collect(),
+        ..Tiles::default()
+    });
+    let mut b = ActionBody::at(64, 0, 64, 0);
+    let mut s = ActionStep::default();
+    for _ in 0..30 {
+        s = b.step(&p, &up, &mut t);
+    }
+    let (x, _, z) = b.unit_pos();
+    assert!(x > 128, "slid along the wall to x {x}");
+    assert!(z < 128, "the wall still holds z {z}");
+    assert_eq!(s.dir_bits, 0x1000 | 0x2000);
+    assert_eq!(s.heading, heading_of(2896, 2896));
+
+    // The default slide is no slide: the same press stops at the wall.
+    let mut t = Tiles {
+        walls: (-4..16).map(|x| (x, 1)).collect(),
+        ..Tiles::default()
+    };
+    let mut b = ActionBody::at(64, 0, 64, 0);
+    for _ in 0..30 {
+        b.step(&p, &up, &mut t);
+    }
+    assert_eq!(b.unit_pos().0, 64);
+}

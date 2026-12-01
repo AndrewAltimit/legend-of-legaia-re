@@ -81,6 +81,14 @@ The Incense part of the walk tick:
 
 The lines from `0x801D0D04` on run only on the tick that takes the window from 1 to 0.
 
+The notice actor releases the lock itself. Its template `0x8007065C` ticks `0x801F159C` in PROT
+0897, which drives the window through a state table at `0x801F33B4`; once the scene control
+block's window count `*0x801C6EA4 + 0x3E` reads 0 (the notice dismissed), it marks itself for
+removal (`+0x10 |= 8`), clears bit `0x8000` of `0x1F800394`, and, when `0x8007B450` is zero, clears
+the lock bit `0x80000` on the player at `*0x8007C364` (`0x801F1688..0x801F16A4`). With
+`0x8007B450` still set it parks `1` there instead and leaves the lock (`0x801F16A8`). Grade
+`disassembly`.
+
 The mover tests the lock too, but the branch does not stop movement:
 
 ```text
@@ -206,7 +214,6 @@ called from `0x801D2184`, and flag `0x470` stays clear.
   is not traced. `chitei2`'s region records allow the Door in every story group but one, and no
   script on the disc touches the Door bits (see the last section). A capture of `0x1F800394` after
   the skip, and of whether `FUN_801D9E1C` still reaches `0x801DA058`, would settle it.
-- The routine that releases the lock after the notice is not traced.
 - The out-of-bounds uses in the community reports are not matched to specific tiles.
 
 ## Incense carry-over into a new game
@@ -664,7 +671,12 @@ breakpoint at `0x801DA0C8` stops on the clear, with `s2` pointing at the matched
 
 - Whether the box was left allowed on purpose or kept a default byte nobody restricted.
 - Which of the three split characters can reach the box; the community report says Noa.
-- What the game does after a lone character leaves with `0x00D` set.
+- What the game does after a lone character leaves with `0x00D` set. The flag half is read from
+  the scripts (`asset field-op-census` over ops `50`, `60`, `70`, `78`): only Nivora reads or clears
+  `0x00D`. It is tested in `nilboa` `P1[0]` at `+0x00C2` and `P2[17]` at `+0x003C`, and cleared in
+  `nilboa` `P2[1]`, `P2[7]`, `P2[28]` and `nilboa2` `P1[14]`; no script elsewhere touches it, so a
+  lone character carries the flag unread until the ravine is entered again. What stays open is the
+  party roster on the overworld, which a walk from a save made during the split shows.
 
 ## Sparring with Tetsu before the measuring
 

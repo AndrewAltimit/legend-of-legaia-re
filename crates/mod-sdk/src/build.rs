@@ -383,3 +383,45 @@ fn place(issue: &validate::Issue, src: &PackFiles, origins: &OriginMap) -> Diagn
     }
     d
 }
+
+/// Check a built pack beside other packs it is meant to play with
+/// (`legaia-mod validate --with`): [`legaia_expansion_format::stack::compose`]
+/// over the set, the built pack listed first. A problem that refuses the
+/// set is an error, an override it plays with a warning. A clash that
+/// involves the built pack is placed on its own file; the rest on `pack
+/// set`.
+pub fn check_set(own: &PackFiles, others: Vec<PackFiles>) -> Vec<Diagnostic> {
+    use legaia_expansion_format::stack::{ClashOutcome, compose};
+    let own_id = ExpansionPack::from_files(own)
+        .map(|p| p.manifest.id)
+        .unwrap_or_default();
+    let mut set = vec![own.clone()];
+    set.extend(others);
+    let report = match compose(set) {
+        Ok((_, r)) | Err(r) => r,
+    };
+    let mut out = Vec::new();
+    let mut worded = BTreeSet::new();
+    for c in &report.clashes {
+        let line = c.line();
+        worded.insert(line.clone());
+        let file = if c.later == own_id {
+            c.later_file.clone()
+        } else if c.earlier == own_id {
+            c.earlier_file.clone()
+        } else {
+            "pack set".to_string()
+        };
+        out.push(match c.outcome {
+            ClashOutcome::Refused => Diagnostic::error(file, None, line),
+            _ => Diagnostic::warning(file, None, line),
+        });
+    }
+    for e in report.errors.iter().filter(|e| !worded.contains(*e)) {
+        out.push(Diagnostic::error("pack set", None, e.clone()));
+    }
+    for w in report.warnings.iter().filter(|w| !worded.contains(*w)) {
+        out.push(Diagnostic::warning("pack set", None, w.clone()));
+    }
+    out
+}

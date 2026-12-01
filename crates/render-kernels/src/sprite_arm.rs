@@ -154,6 +154,43 @@ pub fn subdivide_quad(c: [SplitVertex; 4]) -> Vec<[SplitVertex; 3]> {
     out
 }
 
+/// [`subdivide_quad`]'s sixteen triangles, each wound as the whole quad is.
+///
+/// The leaf culls once, on the quad: it runs `NCLIP` over packet corners
+/// `0..2` (`cop2 0x1400006` at `0x80045C38`) and splits only a quad that
+/// passes, so its sub-triangles are never culled one by one. Read as
+/// triangles in their emit order, the rim triangles `(1, 3, 4)` and
+/// `(2, 4, 5)` of every edge wind against the quad, and a host that culls
+/// per triangle drops them: a single-sided split quad drew as its inner
+/// diamond (Puera's card, arms 4 and 5 of `0x94`). Swapping a triangle's last
+/// two corners changes neither its pixels nor its interpolation, so a host
+/// that culls per triangle culls these exactly as the leaf culls the quad.
+pub fn subdivide_quad_quad_wound(c: [SplitVertex; 4]) -> Vec<[SplitVertex; 3]> {
+    let f = |v: &SplitVertex| v.pos.map(i64::from);
+    let normal = |a: [i64; 3], b: [i64; 3], d: [i64; 3]| {
+        let (u, v) = (
+            [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+            [d[0] - a[0], d[1] - a[1], d[2] - a[2]],
+        );
+        [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ]
+    };
+    let quad = normal(f(&c[0]), f(&c[1]), f(&c[2]));
+    subdivide_quad(c)
+        .into_iter()
+        .map(|mut t| {
+            let n = normal(f(&t[0]), f(&t[1]), f(&t[2]));
+            if n[0] * quad[0] + n[1] * quad[1] + n[2] * quad[2] < 0 {
+                t.swap(1, 2);
+            }
+            t
+        })
+        .collect()
+}
+
 /// One quad the `0x4000` sprite arm builds, in the part's model space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpriteArmQuad {
@@ -269,6 +306,30 @@ mod tests {
         let floor = ColourWord::from_words(0x7800_0080, 0x1000);
         assert!(floor.far_corner && !floor.links_at_far_corner());
         assert!(!ColourWord::from_words(0xC900_0000, 0x1000).links_at_far_corner());
+    }
+
+    /// Every split triangle winds as the quad it came from.
+    #[test]
+    fn a_split_quad_s_triangles_keep_the_quad_s_winding() {
+        let v = |x: i16, y: i16| SplitVertex {
+            pos: [x, y, 0],
+            rgb: [0x80; 3],
+            uv: [0, 0],
+        };
+        let c = [v(-64, -64), v(64, -64), v(-64, 64), v(64, 64)];
+        let z = |t: &[SplitVertex; 3]| {
+            let (a, b, d) = (t[0].pos, t[1].pos, t[2].pos);
+            (i32::from(b[0]) - i32::from(a[0])) * (i32::from(d[1]) - i32::from(a[1]))
+                - (i32::from(b[1]) - i32::from(a[1])) * (i32::from(d[0]) - i32::from(a[0]))
+        };
+        let raw = subdivide_quad(c);
+        assert!(
+            raw.iter().any(|t| z(t) < 0),
+            "the emit order mixes windings"
+        );
+        let wound = subdivide_quad_quad_wound(c);
+        assert_eq!(wound.len(), 16);
+        assert!(wound.iter().all(|t| z(t) > 0));
     }
 
     fn sv(x: i16, z: i16, g: u8, u: u8, v: u8) -> SplitVertex {

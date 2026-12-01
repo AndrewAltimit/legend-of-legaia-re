@@ -275,6 +275,9 @@ pub struct LinkScratch {
     /// under `WorldToggles::battle_derived_frame_cost` or
     /// `WorldToggles::battle_census_retail_culls`, set each count.
     retail_rules: bool,
+    /// The objects being counted are a ghost's, whose tint word sends the
+    /// body to handler bank 2 (`derived_cost::leaf_row`).
+    bank2: bool,
     /// Each drawn body's seat and tally this count, for
     /// `LEGAIA_DIAG_CENSUS_FATES`.
     bodies: Vec<(usize, PrimTally)>,
@@ -336,7 +339,7 @@ fn tally_object(
         scratch.clip.push([x, y, w]);
     }
     if scratch.retail_rules {
-        return tally_retail(obj, &scratch.clip, faces, offscreen_reject);
+        return tally_retail(obj, &scratch.clip, faces, offscreen_reject, scratch.bank2);
     }
     let clip = &scratch.clip;
     let mut t = PrimTally::default();
@@ -479,6 +482,7 @@ fn tally_retail(
     clip: &[[f32; 3]],
     faces: Faces,
     quad_off_screen: bool,
+    bank2: bool,
 ) -> PrimTally {
     let mut t = PrimTally::default();
     let corners: Vec<(i32, i32, i32)> = clip.iter().map(|&c| gte_corner(c)).collect();
@@ -555,6 +559,13 @@ fn tally_retail(
                 }
             }
         };
+        if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
+            t.leaves[row][match fate {
+                Fate::Linked => 0,
+                Fate::OffScreen => 1,
+                Fate::Culled => 2,
+            }] += 1;
+        }
         match (p.quad, fate) {
             (false, Fate::Linked) => t.tris_linked += 1,
             (false, Fate::OffScreen) => t.tris_off_screen += 1,
@@ -565,6 +576,14 @@ fn tally_retail(
         }
     }
     t
+}
+
+/// Whether a body drawn under colour word `word` runs handler bank 2: the
+/// dispatcher stages bank 2 (`0xA0`) for a word with `0x04000000` and without
+/// `0x20000000` (`0x800434D8..0x800434E8`), whose kind-18 / kind-19 leaves are
+/// `0x800457C4` / `0x80045988`.
+fn word_bank2(word: u32) -> bool {
+    word & 0x0400_0000 != 0 && word & 0x2000_0000 == 0
 }
 
 /// How a census primitive leaves its leaf.
@@ -822,6 +841,9 @@ pub fn battle_link_count(
             units.builds += 1;
             units.build_segments += legaia_engine_battle_loop::derived_cost::SHADOW_SEGMENTS;
             units.prims.quads_linked += SHADOW_COLUMNS;
+            // Its quads link on the kind-19 leaf (`0x80045584` on the
+            // retail runner's shadow objects).
+            units.prims.leaves[8][0] += SHADOW_COLUMNS;
             units.objects += 1;
         }
         let drawn = legaia_engine_world_views::battle_draws::battle_drawn_objects(
@@ -831,6 +853,7 @@ pub fn battle_link_count(
         );
         let rotate = a.battle_animation.is_some() || world.player_actor_slot == Some(i as u8);
         let bones = a.pose_frame.as_ref().map(|p| p.bone_outputs.as_slice());
+        scratch.bank2 = word_bank2(plan.draw_colour);
         let (nb, objects, tally) = count_body(
             mesh,
             bones,
@@ -840,6 +863,7 @@ pub fn battle_link_count(
             Faces::of_word(plan.nclip_mode()),
             scratch,
         );
+        scratch.bank2 = false;
         out.bodies += nb;
         units.bodies += 1;
         units.body_objects += objects;
@@ -896,6 +920,9 @@ pub fn battle_link_count(
             * rot
             * Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0));
         let drawn = g.drawn_objects(mesh.object_count());
+        scratch.bank2 = word_bank2(legaia_engine_battle::battle_afterimage::ghost_draw_word(
+            g.color,
+        ));
         let (n, objects, tally) = count_body(
             mesh,
             Some(&g.pose.bone_outputs),
@@ -905,6 +932,7 @@ pub fn battle_link_count(
             Faces::of_word(g.nclip_mode()),
             scratch,
         );
+        scratch.bank2 = false;
         out.ghosts += n;
         units.ghosts += 1;
         units.ghost_objects += objects;

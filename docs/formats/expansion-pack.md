@@ -118,7 +118,29 @@ The runtime activates **one pack**: `World::activate_expansion` replaces the act
 
 Merged, the members share one namespace, so a reference qualified with a member's id (`base:thing`, or a pack's own `sample:thing`) is rewritten to the bare id and resolves. The merged manifest is the first pack's in load order, with the members' names joined and their authors; its `requires` and `conflicts` are cleared, having been checked. A save made with a set therefore keeps its pack progress in the first pack's `LXP1` block, and a set's allocated id spaces (formations and tracks from `0xE000`, queue bytes from `0x33`) are numbered once, for the merged pack.
 
-What composition does not do: it detects a clash only where the two packs use the same id or path. Two packs overriding the same retail coordinate under different ids (two encounter overrides of one cell) are both kept, and the validator, which runs on the merged tree, reports what it catches of that. Per-pack progress blocks and per-pack id spaces, the rest of the layering design, remain open.
+### Clashes by target
+
+Two packs can change the same game data under ids of their own, which the by-id merge keeps side by side. After merging, `compose` keys what each member changes by the thing itself, not the id (`stack::Clash`, in the report's `clashes` as well as its errors or warnings):
+
+| Target | Key | When the later pack `requires` the earlier |
+|---|---|---|
+| `battle.toml` `[[encounters]]` | The `scene` (a retail scene or a pack table name) | The later override replaces the earlier one in the merged tree |
+| `arts.toml` art | The character and its arrows (`L R U` and `LRU` are one input) | Still refused: the arts bank matches one art per input |
+| A map's `[[entrances]]` | The retail scene, the rectangles overlapping | Both kept, with a warning: the engine takes the first map in id order on the shared tiles |
+
+An unrelated pair refuses the set, naming the target and both packs' entries (*a (battle.toml [[encounters]]) and b (battle.toml [[encounters]]) both change the encounters of scene "town01"*). Two arts with the same id are the by-id merge's, as are two copies of one map file. The launcher's Mods page and the play page's library show each clash on the packs it involves, and `legaia-mod validate --with <pack>` checks a project beside the packs it is meant to play with.
+
+What a pack adds beside retail data rather than over it stays side by side: quests given by the same retail NPC, card rewards on the same retail monster, spells built on the same base cast.
+
+### Per-pack state (design, not built)
+
+A set saves as one pack: its progress is the first member's `LXP1` block, and its allocated ids are numbered over the merged tree. So a save made with `base + addon` loaded with `base` alone adopts the add-on's flags and quests as `base`'s, a reorder that changes the first member parks the whole block dormant, and adding a member can renumber another's formations. The rest of the layering design closes that in three steps, each usable alone:
+
+1. **Ownership.** `compose` already knows which member set each merged path (its `owners` map). It writes that into the merged tree as a reserved `stack.toml`: the members in load order (`id`, `version`) and, per content kind, the owning member of each id. A pack that carries `stack.toml` itself is refused by the validator; only a composed tree has one. The xref model (`xref`) gives pack flags and counters, which have no definition, an owner too: the first member in load order that writes them.
+2. **Per-pack progress.** `quest_save` writes one `LXP1` block per member instead of one per set, each holding the quests, flags, counters, challenge records and tail records its member owns, under that member's id and version. The save layer's `LGXD` holds the list. On load each member adopts its own block by id whatever the order; a member not in the set keeps its block dormant exactly as a single pack's is today, and a new member starts fresh. A set save read by a build without per-member blocks sees the first block as today's single block.
+3. **Per-pack id spaces.** The numeric spaces (formations and pack tracks from `0xE000`, queue bytes from `0x33`) are allocated member by member in load order, each member's run starting where the previous one ended rounded up to a fixed stride, so adding a member at the end never renumbers the ones before it. Saves keep string keys, so the numbering is a runtime matter (logs, replays, netplay rooms that must agree), and both peers of a room compose the same set in the same order.
+
+The smallest useful slice is step 1 with the member list written into the save block as a tail record (`6 = set members`, `u16` count then `str` id and `str` version each), so a loaded save can name the set it was made with and say which member is missing, before any progress is split.
 
 ## Content ids and namespacing
 
@@ -345,7 +367,8 @@ The transform behind it is the play-as-Delilas swap ([`randomizer-delilas.md`](.
 The section works at **boot**, through `legaia_engine_session::party_override`, and nothing is written to the player's disc:
 
 - **Native** (`NativeSession::open_disc_with_party`): the swap runs over the whole disc image in memory, every pass included, so the result is the patcher's `--delilas-party` down to the XA voice banks: the XA files the pass rewrote (the grunt, bark and fanfare banks the sibling voices fill) come back as an overlay the audio staging reads in place of the disc's. The pass is cached under the data directory (`party-cache/`, keyed by a hash of the whole disc image, the section and the engine version, the two newest kept), so only the first boot with a disc and party pays for it.
-- **Browser** (the play page): the swap runs over a disc assembled from the three files the page holds (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT`) and skips the XA passes. Every PROT edit lands; the XA banks stay as on the disc. The session re-installs over the rewritten files when the pack loads, the game in progress ends as with a new disc, and the load's warnings say so.
+  A cached boot is found without reading the image: a fast key over the image's path, size and modification time maps to the full key (`PartyCache::get_or_apply_path`), and one boot in `FULL_CHECK_EVERY` (16), as well as any boot whose image the fast key does not know, reads and hashes the image again.
+- **Browser** (the play page): the swap runs over a disc assembled from the three files the page holds (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT`) and skips the XA passes. Every PROT edit lands; the XA banks stay as on the disc. The swap is a module of its own (`legaia-web-party`, `site/wasm/party/`) that the play bundle does not link: the pack's first load answers `party_needed`, the page fetches the module, runs the swap over the runtime's boot files and hands them back (`install_party_files`), and loads the pack again. The session re-installs over the rewritten files, the game in progress ends as with a new disc, and the load's warnings say so.
 
 Every PROT edit of the swap lands on both: battle and field models, the duel monsters wearing the heroes, victory poses and clips, the SPU grunts, the signature art and its cast route, the save portraits, the sibling-name dialogue, the new-game names. A loaded save keeps the names stored in it.
 

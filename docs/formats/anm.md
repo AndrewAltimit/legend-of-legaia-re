@@ -38,9 +38,9 @@ Record (a clip), `record_size = 16 + 8 * bones * frames`:
 | `+0x00` | 1 | bone count | Animated TMD objects; must equal the actor's object count | Confirmed |
 | `+0x01` | 1 | gate | Bit 0 selects the scaled step **and** the sub-frame blend | Confirmed |
 | `+0x02` | 2 | frame count | `3..60` across the corpus | Confirmed |
-| `+0x04` | 2 | marker | `0x080C` in every record | Confirmed (value); meaning Unknown |
+| `+0x04` | 2 | marker | `0x080C` in every record; no reader ([below](#the-header-words-nothing-reads)) | Confirmed (value); vestigial |
 | `+0x06` | 1 | step divisor | `0x02` / `0x04` in the field corpus | Confirmed |
-| `+0x07` | 1 | (high byte) | `0x00` in field bundles; `0x02` / `0x04` in the Baka Fighter bundle | Unknown |
+| `+0x07` | 1 | (high byte) | `0x00` in field bundles; `0x02` / `0x04` in the Baka Fighter bundle; no field reader ([below](#the-header-words-nothing-reads)) | Unknown (no reader) |
 | `+0x08` | `8 * bones * frames` | entries | Frame-major; [8-byte encoding](#per-bone-frame-8-byte-encoding) | Confirmed |
 | end - 8 | 8 | padding | Zero in every record | Confirmed |
 
@@ -176,6 +176,18 @@ The cursor `actor+0x68` is in **1/16-frame units**: `FUN_8001B964` poses from `f
 Scripts drive all of it through the field-VM ops `0x22 <id>` (SET_ANIM), `0x2B` / `0x2C` / `0x2D` (set / clear / spin on a bit of `actor+0x62`), `0x4C` nibble-4 sub-1 (the rate) and `0x4C` nibble-3 sub-5 / sub-6 (the two pose snaps). This is what swings a town's house doors open; see [`field-locomotion.md`](../subsystems/field-locomotion.md#the-door-swing-how-a-bind-script-drives-the-clip). Engine port: `legaia_engine_scene::field_env::PropAnim`.
 
 The driver reads four header bytes (`ghidra/scripts/funcs/800204f8.txt`): the bone count at clip `+0`, the gate at `+1`, the frame count at `+2` and the divisor at `+6`.
+
+### The header words nothing reads
+
+The clip driver `FUN_800204F8` reads the header's `+0`, `+1`, `+2` and `+6` and nothing else
+(`ghidra/scripts/funcs/800204f8.txt`), and the blender reads entries, not the header. A sweep of
+the dump corpus for any load off an actor's bound clip `+0x4C` finds no read of `+4`, `+5` or
+`+7`. A read watch agrees at run time: over the marker and high byte of the party bank's 23
+records and the first 20 of `town01`'s scene bank (`autorun_arena_read_watch.lua`,
+`LEGAIA_WATCH_RANGES`, `town01_field_card_boot` walked `1800` vsyncs), neither takes a read,
+while the divisor byte beside them, the control, is read `586` and `314` times on two of the
+records. So the marker is a constant no field code consults. The Baka Fighter bundle, whose
+high byte varies, was not watched. Grade `disassembly` + `capture`.
 
 ### The frame blender: two entries, one gate
 

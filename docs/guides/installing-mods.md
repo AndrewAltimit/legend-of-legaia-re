@@ -39,7 +39,8 @@ the help box says what dropping it will do.
 lists, top to bottom:
 
 - **Expansion packs on**, in your order, each with its place (*On 1*, *On 2*).
-  `Enter` turns one off; `Shift+Up` / `Shift+Down` moves it in the order.
+  `Enter` turns one off; `Shift+Up` / `Shift+Down` (L2 / R2 on a
+  controller) moves it in the order.
 - **Installed, off**: every other pack found. `Enter` turns one on, after the
   packs already on.
 - **Add a pack...** (a file dialog) and **Open packs folder** (made if it is not
@@ -192,6 +193,17 @@ translation workflow is [translating.md](translating.md).
   have not turned on, or whose `conflicts` names one you have, is refused the
   same way. How sets are merged:
   [one active pack](../formats/expansion-pack.md#one-active-pack).
+- **Clashes by what they change.** Two packs can also change the same part
+  of the game under names of their own: both set the encounters of one
+  scene, both put an art on the same arrows for one hero, or both put an
+  entrance on the same tiles. That clashes the same way, and the message
+  names the thing and both packs' entries: *a (battle.toml [[encounters]])
+  and b (battle.toml [[encounters]]) both change the encounters of scene
+  "town01"*. When the later pack `requires` the earlier, its encounters
+  replace the earlier pack's and two entrances are both kept (with a note);
+  two arts on one input always clash. On the play page the pack's row says
+  which pack it clashes with; on the Mods page a *Clash:* line does, and an
+  *Override:* line names what a pack replaces.
 - **One party per set.** When several packs on change who the party is
   (`party.toml`), the last of them in load order gives the party and the
   others' are dropped; the Mods page and the play page say which
@@ -204,12 +216,18 @@ in other models. Its row on the Mods page and the play page says whom you will
 play as (*Plays as Gi (Vahn), Lu (Noa), Che (Gala)*) before the game starts. The change is made to the game's boot files, from your own
 disc, as the game starts with the pack:
 
-- **Desktop:** it takes effect when the game starts with the pack on.
-  Switching packs inside a running game does not undo it: quit and start
-  again without the pack.
+- **Desktop:** it takes effect when the game starts with the pack on, and
+  the launcher starts every game with the party of the packs on then (the
+  original party when none has one). Inside a running game, a pack whose
+  party differs from the one the game started with is not loaded in place
+  (dropped on the window, or the `F12` Tools row): the notice says to quit
+  and start again.
 - **Browser:** enabling the pack asks first, then restarts the disc with the
-  new party, ending the game in progress ("enter the game again"). *Disable* and *End* do not undo it either: load the disc
-  again (or reload the page) for the original party.
+  new party, ending the game in progress ("enter the game again"). Turning
+  it off undoes it the same way: *Disable* (or a set without a party pack)
+  asks, then loads the disc again with the original party. A workbench hot
+  reload that adds, changes or drops `party.toml` does a full load the same
+  way.
 
 How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
 
@@ -235,7 +253,7 @@ How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
 | Add a pack | Drop it, or *Add a pack...* | Drop it anywhere, or *Install another pack* |
 | Where packs are kept | `packs/` in the saves folder | The browser's pack library |
 | Turn a pack off | `Enter` on its Mods row | *Disable* on its row |
-| Reorder packs | `Shift+Up` / `Shift+Down` | *Up* / *Down* |
+| Reorder packs | `Shift+Up` / `Shift+Down`, or L2 / R2 | *Up* / *Down* |
 | Remove a patched copy | `Delete` twice on its Mods row | No copy is made |
 | Add a disc patch | Drop it, or *Change disc...* | Drop it anywhere, or *Play a disc patch* |
 | How a patch is applied | A patched copy in `patched/` | Laid over the disc as it is read |
@@ -251,6 +269,8 @@ How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
 | *Needs id@version: not installed* | The pack builds on another pack | Install that pack too |
 | *These packs cannot play together: a and b both define ...* | Two packs define the same thing | Turn one off, or ask an author to `requires` the other |
 | *only one party applies: b's party.toml replaces a's* | Two packs change the party | Reorder them, or keep one on |
+| *a (...) and b (...) both change the encounters of scene ...* | Two packs change the same game data under different names | Turn one off, or ask an author to `requires` the other |
+| *the party changes (...); quit and start again* | A pack loaded into a running desktop game has another party | Quit to the launcher and start the game with that pack on |
 | *was made for a different disc* | The patch targets another disc or build | Use a patch made for the USA disc (`SCUS-94254`) |
 | *Choose your own Legend of Legaia (USA) disc first* | No unpatched disc is known yet | Choose your disc, then drop the patch again |
 | *The pack could not be fetched* | The site hosting it does not allow other pages to read it | Download the `.lxpack` and drop it on the page |

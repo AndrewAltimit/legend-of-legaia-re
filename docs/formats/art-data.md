@@ -77,10 +77,10 @@ Every entry in the battle action queue is one of these `0x00..0x32` values:
 | `0x03` | Attack |
 | `0x04` | Spirit |
 | `0x05` | Escape |
-| `0x06` | unidentified |
+| `0x06` | No party path stages it: across the disc the only immediate `6` stored into `+0x1DA` is three cast modules' own caster (PROT 0961 `0x801F6D58`, 0962 `0x801F6AEC` / `0x801F7748`, 0966 `0x801F6DE4`), and the reaction map takes tags `2..5` / `0xB` |
 | `0x07` | Faint Animation 1 |
 | `0x08` | Faint Animation 2 |
-| `0x09` | unidentified |
+| `0x09` | Summon invoke: state `0x32` stages it as it hands over to `0x33` (`li v0,0x9` / `sb v0,0x1DA(s3)` at `0x801E4A0C..0x801E4A14`) |
 | `0x0A` | Item / Magic Animation |
 | `0x0B` | Block Animation |
 | `0x0C` | Left |

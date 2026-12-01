@@ -141,3 +141,39 @@ fn the_swordie_slashes_land_from_the_cast_band_seam() {
         "a live victim takes the alternate reaction on every landing"
     );
 }
+
+/// The summon creature's range test sums its own cast record's `+0x1F` with
+/// the victim's: `FUN_8004E2F0(7, victim)` reads slot 7's record through
+/// `0x801C9348[4]`, the streamed actor record `FUN_801F19EC` installs. In the
+/// forced-battle captures on `battle_jou_theeder_v3_strike` the range
+/// compare's sum reads `26` for Zenoir (record `30`) against a size-14
+/// Theeder, so the walk lands once it is under `26 * 16 = 416` (it answered
+/// in range at 235 after passes at 1254 and 744). A creature read as size `0`
+/// had a window of `14 * 16 = 224`, which Zenoir's 510-unit stride could
+/// step clean over.
+#[test]
+fn the_summon_creatures_range_test_reads_its_cast_record_size() {
+    let mut world = module_code_world();
+    let mut theeder = legaia_engine_battle::monster_catalog::MonsterDef::new(27, "Theeder", 900, 0);
+    theeder.size_class = 14;
+    world.tables.monster_catalog.insert(theeder);
+    world.actors[1].battle_monster_id = Some(27);
+    world.actors[1].move_state.world_x = 0;
+    world.actors[1].move_state.world_z = 0;
+    world.actors[1].battle.seat = Some((0, 0));
+    let mut zenoir = legaia_engine_battle::monster_catalog::MonsterDef::new(0, "Zenoir", 100, 0);
+    zenoir.size_class = 30;
+    world.tables.summon_creatures.insert(0x86, zenoir);
+    world.casting.capture_spell = Some(0x86);
+    assert_eq!(world.creature_size_class(), 30);
+    // 300 units out: inside retail's 416, outside the size-0 window of 224.
+    let size = world.creature_size_class();
+    assert_eq!(world.creature_range_metric((0, -300), size, 1), 0);
+    assert_ne!(world.creature_range_metric((0, -300), 0, 1), 0);
+    // Out of every window the metric reports the distance, as retail's
+    // return does (the capture's 1254 and 744).
+    assert_ne!(world.creature_range_metric((0, -744), size, 1), 0);
+    // A cast with no summon body keeps size 0.
+    world.casting.capture_spell = Some(0x01);
+    assert_eq!(world.creature_size_class(), 0);
+}

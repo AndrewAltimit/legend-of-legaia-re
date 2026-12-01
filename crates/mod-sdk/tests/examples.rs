@@ -34,15 +34,9 @@ fn show(d: &[Diagnostic]) -> String {
 fn every_example_builds_without_errors_or_warnings() {
     for name in EXAMPLES {
         let out = build(&example(name), None);
-        // The examples carry no cover image (a PNG would not fit a text
-        // template); every other warning is a defect.
-        let rest: Vec<&Diagnostic> = out
-            .diagnostics
-            .iter()
-            .filter(|d| d.field != "cover")
-            .collect();
+        // Every warning is a defect (a missing cover included).
         assert!(
-            out.pack.is_some() && rest.is_empty(),
+            out.pack.is_some() && out.diagnostics.is_empty(),
             "{name}:\n{}",
             show(&out.diagnostics)
         );
@@ -105,11 +99,26 @@ fn each_template_is_its_example() {
             .keys()
             .filter(|p| !p.starts_with("build/") && !p.starts_with("schema/"))
             .collect();
-        let compiled: Vec<&str> = t.files.iter().map(|(p, _)| *p).collect();
+        let mut compiled: Vec<&str> = t
+            .files
+            .iter()
+            .map(|(p, _)| *p)
+            .chain(t.assets.iter().map(|(p, _)| *p))
+            .collect();
+        compiled.sort_unstable();
         assert_eq!(
             on_disk.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
             compiled,
             "template `{tname}` lists every file of packs/examples/{dir}"
+        );
+        // Each carries its cover, and the cover is the example's.
+        let cover = repo()
+            .join("packs/examples")
+            .join(dir)
+            .join("assets/cover.png");
+        assert_eq!(
+            t.assets,
+            &[("assets/cover.png", &std::fs::read(cover).unwrap()[..])]
         );
     }
     // A minimal project builds.
@@ -222,7 +231,7 @@ fn every_example_resolves_against_the_disc() {
     for name in EXAMPLES {
         let out = build(&example(name), Some(&cat));
         assert!(
-            out.pack.is_some() && out.diagnostics.iter().all(|d| d.field == "cover"),
+            out.pack.is_some() && out.diagnostics.is_empty(),
             "{name}:\n{}",
             show(&out.diagnostics)
         );
@@ -234,12 +243,15 @@ fn every_example_runs_headless_in_the_engine() {
     let Some(disc) = disc() else { return };
     for name in ["delilas-road", "hard-mode"] {
         let pack = Arc::new(build(&example(name), None).pack.expect("built"));
-        let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, None).expect("run");
+        let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, 32, None)
+            .expect("run")
+            .checks;
         assert!(checks.iter().all(|c| c.ok), "{name}: {checks:#?}");
     }
     let out = build(&example("harbor-quest"), None);
     let pack = Arc::new(out.pack.expect("built"));
-    let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, None).expect("run");
+    let report = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, 32, None).expect("run");
+    let checks = report.checks;
     let failed: Vec<String> = checks
         .iter()
         .filter(|c| !c.ok)
@@ -262,14 +274,31 @@ fn every_example_runs_headless_in_the_engine() {
         detail("dock_ambush").ends_with("then in a battle"),
         "{checks:#?}"
     );
-    // Every cutscene was played.
+    // Every cutscene was played, and each menu down every option: the
+    // harbour master's refusal and the boat's "No." are branches of their
+    // own.
     assert_eq!(
         checks
             .iter()
-            .filter(|c| c.what.starts_with("cutscene "))
+            .filter(|c| c.what.starts_with("cutscene ") && !c.what.contains('['))
             .count(),
         5,
         "{checks:#?}"
+    );
+    assert!(
+        detail("boat_home [2]").ends_with("stays on map harbor"),
+        "{checks:#?}"
+    );
+    assert!(
+        detail("harbor_master_talk [2]").contains("(options 2)"),
+        "{checks:#?}"
+    );
+    let c = &report.coverage;
+    assert_eq!((c.cutscenes, c.branching), (5, 2), "{c:?}");
+    assert_eq!(
+        (c.branches, c.menus, c.options, c.unwalked),
+        (7, 2, 4, 0),
+        "{c:?}"
     );
 }
 
@@ -338,4 +367,39 @@ fn the_party_pass_carries_the_sibling_voices_and_caches() {
     assert_eq!(again.xa, boot.xa);
     eprintln!("party pass: {first:?} first, {:?} cached", t.elapsed());
     let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// `validate --with`: a pack that overrides the sample pack's `chitei2`
+/// encounters under no shared id is refused beside it, the error placed on
+/// its own `battle.toml`; requiring the sample turns it into an override.
+#[test]
+fn a_set_check_finds_a_clash_by_target() {
+    let sample = read_dir_files(&repo().join("packs/sample")).expect("sample reads");
+    let pack = |requires: &str| {
+        let mut f = PackFiles::new();
+        f.insert(
+            "pack.toml".into(),
+            format!("id = \"cave\"\nname = \"Cave\"\nversion = \"1.0.0\"\n{requires}").into_bytes(),
+        );
+        f.insert(
+            "battle.toml".into(),
+            b"[[encounters]]\nscene = \"chitei2\"\nretail_weight = 1\nformations = []\n".to_vec(),
+        );
+        f
+    };
+    let d = legaia_mod_sdk::build::check_set(&pack(""), vec![sample.clone()]);
+    let clash = d
+        .iter()
+        .find(|d| d.message.contains("the encounters of scene \"chitei2\""))
+        .unwrap_or_else(|| panic!("{}", show(&d)));
+    assert!(clash.is_error() && clash.file == "battle.toml", "{clash}");
+    let d = legaia_mod_sdk::build::check_set(&pack("requires = [\"sample\"]\n"), vec![sample]);
+    assert!(d.iter().all(|d| !d.is_error()), "{}", show(&d));
+    assert!(
+        d.iter().any(|d| d
+            .message
+            .contains("cave (battle.toml [[encounters]]) replaces sample")),
+        "{}",
+        show(&d)
+    );
 }

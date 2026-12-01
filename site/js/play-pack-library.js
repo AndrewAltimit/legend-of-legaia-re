@@ -173,6 +173,10 @@
      * than two. */
     let enabled = [];
     let setReport = null;
+    /* The last set refused for a clash by target (two packs changing the
+     * same game data under different ids): its report's `clashes`, kept so
+     * the rows can name them until the next load. */
+    let refusedClashes = [];
     /* Bytes installed this visit, for a browser that keeps no storage. */
     const memBytes = {};
 
@@ -211,6 +215,7 @@
         }
         try { setReport = JSON.parse(Ctor.expansion_set_check(parts)); } catch (e) { setReport = null; }
         if (!setReport || !setReport.ok) {
+          refusedClashes = (setReport && setReport.clashes) || [];
           const errs = (setReport && setReport.errors) || ['the packs could not be read'];
           api.status(`These packs cannot play together: ${errs.slice(0, 3).join('; ')}. The packs that were on stay on.`, true);
           return false;
@@ -230,14 +235,17 @@
       let installed = null;
       try { installed = rt && typeof rt.installed_party_json === 'function' ? JSON.parse(rt.installed_party_json()) : null; } catch (e) { installed = null; }
       const line = (p) => (p && p.line) || 'the original party';
-      if (party && line(party) !== line(installed)
-        && !window.confirm(`${line(party)}: loading this re-installs the disc with that party and ends the game in progress (export a save first to keep it). Load it?`)) {
+      /* Back to the original party (a party pack left the set) re-installs
+       * the disc as well. */
+      if ((party || installed) && line(party) !== line(installed)
+        && !window.confirm(`${party ? line(party) : 'The original party'}: loading this re-installs the disc with that party and ends the game in progress (export a save first to keep it). Load it?`)) {
         api.status('Not loaded: the party would have changed.');
         return false;
       }
-      const info = api.load(bytes, from || names.join(' + '));
+      const info = await api.load(bytes, from || names.join(' + '));
       const ok = !!(info && info.ok);
       if (ok) {
+        refusedClashes = [];
         enabled = ids.slice();
         await setActive(ids[0]);
         if (setReport && setReport.warnings && setReport.warnings.length) {
@@ -311,10 +319,9 @@
     }
 
     /* One line per problem, worded for a player. */
-    function depLines(rep, byId) {
+    function depLines(rep, byId, id) {
       const out = [];
-      if (!rep) return out;
-      for (const pr of rep.problems || []) {
+      for (const pr of (rep && rep.problems) || []) {
         const id = String(pr.dep).split('@')[0];
         const name = byId[id] ? byId[id].name : id;
         if (pr.kind === 'missing') {
@@ -327,12 +334,31 @@
             : `Conflicts with ${name} ${pr.installed} (installed).` });
         }
       }
-      for (const u of rep.uses || []) {
+      for (const u of (rep && rep.uses) || []) {
         const id = String(u.dep).split('@')[0];
         const name = byId[id] ? byId[id].name : id;
         out.push({ text: enabled.includes(id)
           ? `Builds on ${name} ${u.installed}, which loads before it.`
           : `Builds on ${name} ${u.installed}: turn it on too, or this pack is refused.` });
+      }
+      /* Clashes by target: the set refused last, or the overrides the set
+       * that is on plays with. */
+      const clashes = refusedClashes.length ? refusedClashes : ((setReport && setReport.clashes) || []);
+      for (const c of clashes) {
+        if (c.earlier !== id && c.later !== id) continue;
+        const mine = c.later === id;
+        const other = mine ? c.earlier : c.later;
+        const name = byId[other] ? byId[other].name : other;
+        const entry = mine ? c.later_entry : c.earlier_entry;
+        if (c.outcome === 'refused') {
+          out.push({ bad: true, text: `Clashes with ${name}: both change ${c.target} (here: ${entry}). Turn one off.` });
+        } else if (c.outcome === 'later_wins') {
+          out.push({ warn: !mine, text: mine
+            ? `Replaces ${name}'s ${c.target}.`
+            : `${name} replaces this pack's ${c.target}.` });
+        } else {
+          out.push({ warn: true, text: `${name} also changes ${c.target}; both are kept.` });
+        }
       }
       return out;
     }
@@ -379,17 +405,25 @@
       const rec = await get(id);
       const ids = enabled.filter((x) => x !== id);
       if (!ids.length) {
-        if (typeof api.unload === 'function') api.unload();
+        if (typeof api.unload === 'function') await api.unload();
         enabled = [];
         setReport = null;
+        refusedClashes = [];
         await setActive(null);
-      } else {
-        await loadSet(ids);
+      } else if (!(await loadSet(ids))) {
+        await render();
+        return;
       }
-      /* The party a pack gave is in the installed boot files: only loading
-       * the disc again takes it out. */
+      /* The party a pack gave is in the installed boot files: the page
+       * loads the disc again to take it out (the unload asks first; a set
+       * that still loads re-installs it through the engine's answer). */
       if (rec && rec.party && rec.party.line) {
-        api.status(`${rec.name} is off. Its party (${rec.party.line}) stays until the disc is loaded again.`);
+        let still = null;
+        const rt = api.runtime();
+        try { still = rt && typeof rt.installed_party_json === 'function' ? JSON.parse(rt.installed_party_json()) : null; } catch (e) { still = null; }
+        api.status(still && still.line === rec.party.line
+          ? `${rec.name} is off. Its party (${rec.party.line}) stays until the disc is loaded again.`
+          : `${rec.name} is off, and the original party is back: enter the game again.`);
       }
       await render();
     }
@@ -483,7 +517,7 @@
           el('div', { class: 'play-lib-actions' },
             ...(isOn ? onButtons(p.id, p.name) : [el('button', { type: 'button', title: `Turn on ${p.name} beside any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => play(p.id) }, 'Enable')]),
             el('button', { type: 'button', title: `Remove ${p.name} from this browser (your saves keep its progress)`, onclick: () => drop(p.id, p.name) }, 'Remove')));
-        const lines = depLines(lastReport[p.id], byId);
+        const lines = depLines(lastReport[p.id], byId, p.id);
         if (p.party && p.party.line) {
           const dropped = isOn && setReport && (setReport.warnings || []).some((w) => w.startsWith('only one party applies') && w.endsWith(`replaces ${p.id}'s`));
           lines.unshift({ warn: dropped, text: dropped

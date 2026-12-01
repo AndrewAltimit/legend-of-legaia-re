@@ -6,4 +6,5 @@ version = "0.1.0"
 authors = ["Legaia port contributors"]
 description = "An example tuning mod: less EXP and gold, and every enemy growing with the party."
 license = "MIT OR Unlicense"
+cover = "assets/cover.png"
 tags = ["example", "tuning"]

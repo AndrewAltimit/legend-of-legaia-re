@@ -25,8 +25,8 @@ if ! rustup target list --installed | grep -q wasm32-unknown-unknown; then
     rustup target add wasm32-unknown-unknown
 fi
 
-echo "[check-wasm] cargo build --target wasm32-unknown-unknown of both bundles..."
-cargo build --release --target wasm32-unknown-unknown -p legaia-web-viewer -p legaia-web-play-bundle
+echo "[check-wasm] cargo build --target wasm32-unknown-unknown of the bundles..."
+cargo build --release --target wasm32-unknown-unknown -p legaia-web-viewer -p legaia-web-play-bundle -p legaia-web-party
 
 if [[ "${1:-}" == "--full" ]]; then
     if ! command -v wasm-pack >/dev/null 2>&1; then

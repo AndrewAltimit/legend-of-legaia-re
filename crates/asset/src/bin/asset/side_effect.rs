@@ -49,6 +49,75 @@ pub(crate) fn seru_side_effect_cmd(input: &Path, json: bool) -> Result<()> {
     Ok(())
 }
 
+/// `formation-census --flagged-rows`: every formation row whose scripted-fight
+/// header byte is non-zero, keyed by entry and row index. With `random`
+/// (`--random-rows`), every row a rate-`> 0` region can roll instead.
+pub(crate) fn formation_flagged_rows_cmd(input: &Path, random: bool) -> Result<()> {
+    use legaia_scene_formats::man_section;
+    let mut paths: Vec<_> = std::fs::read_dir(input)?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .collect();
+    paths.sort();
+    println!("entry  man row  header    ids");
+    for p in &paths {
+        let Ok(bytes) = std::fs::read(p) else {
+            continue;
+        };
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
+        for (m, man) in legaia_disc_audit::formation_census::scene_mans(&bytes)
+            .iter()
+            .enumerate()
+        {
+            let Ok(file) = man_section::parse(man) else {
+                continue;
+            };
+            let Some(body) = file.encounter_section_body(man) else {
+                continue;
+            };
+            let Ok(sec) = man_section::parse_encounter_section(body) else {
+                continue;
+            };
+            let mut rollable = vec![false; sec.formation_count as usize];
+            for r in man_section::region_records(body, &sec).flatten() {
+                if r.rate_increment == 0 {
+                    continue;
+                }
+                let base = r.formation_range_base as usize;
+                for slot in rollable
+                    .iter_mut()
+                    .skip(base)
+                    .take(r.formation_range_count as usize)
+                {
+                    *slot = true;
+                }
+            }
+            for (i, f) in man_section::formation_records(body, &sec).enumerate() {
+                let Some(f) = f else { continue };
+                let keep = if random {
+                    rollable.get(i).copied().unwrap_or(false)
+                } else {
+                    f.header_bytes[0] != 0
+                };
+                if f.monster_count == 0 || !keep {
+                    continue;
+                }
+                let n = usize::from(f.monster_count.min(4));
+                println!(
+                    "{:<24} {m:>2} {i:>3}  {:02X} {:02X} {:02X}  {:?}",
+                    name.as_deref().unwrap_or("?"),
+                    f.header_bytes[0],
+                    f.header_bytes[1],
+                    f.header_bytes[2],
+                    &f.monster_ids[..n]
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn formation_census_cmd(input: &Path, json: bool) -> Result<()> {
     let census = if input.is_dir() {
         let mut paths: Vec<_> = std::fs::read_dir(input)?
