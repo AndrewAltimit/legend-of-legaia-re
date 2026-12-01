@@ -145,6 +145,7 @@
       description: summary.description || '',
       requires: Array.isArray(summary.requires) ? summary.requires.slice() : [],
       conflicts: Array.isArray(summary.conflicts) ? summary.conflicts.slice() : [],
+      party: summary.party || null,
       bytes,
       cover: cover && cover.length ? cover : null,
       installedAt: Date.now(),
@@ -216,6 +217,24 @@
         }
         bytes = Ctor.expansion_set_bundle(parts);
       }
+      /* A party pack re-installs the disc as it loads: the one party that
+       * applies is the last carrier's in load order. Say so first when it
+       * changes the party the disc runs with. */
+      const order = setReport && setReport.order ? setReport.order : ids;
+      let party = null;
+      for (const id of order) {
+        const i = ids.indexOf(id);
+        const sum = i >= 0 ? inspect(parts[i]) : null;
+        if (sum && sum.ok && sum.summary.party) party = sum.summary.party;
+      }
+      let installed = null;
+      try { installed = rt && typeof rt.installed_party_json === 'function' ? JSON.parse(rt.installed_party_json()) : null; } catch (e) { installed = null; }
+      const line = (p) => (p && p.line) || 'the original party';
+      if (party && line(party) !== line(installed)
+        && !window.confirm(`${line(party)}: loading this re-installs the disc with that party and ends the game in progress (export a save first to keep it). Load it?`)) {
+        api.status('Not loaded: the party would have changed.');
+        return false;
+      }
       const info = api.load(bytes, from || names.join(' + '));
       const ok = !!(info && info.ok);
       if (ok) {
@@ -248,11 +267,12 @@
     /* A record installed before the library kept `requires` / `conflicts`:
      * read them off its bytes once (and store them). */
     async function backfill(p) {
-      if (Array.isArray(p.requires) && Array.isArray(p.conflicts)) return p;
+      if (Array.isArray(p.requires) && Array.isArray(p.conflicts) && p.party !== undefined) return p;
       const info = p.bytes ? inspect(p.bytes instanceof Uint8Array ? p.bytes : new Uint8Array(p.bytes)) : null;
       if (!info || !info.ok) return p;
       p.requires = info.summary.requires || [];
       p.conflicts = info.summary.conflicts || [];
+      p.party = info.summary.party || null;
       await put(p);
       return p;
     }
@@ -356,6 +376,7 @@
 
     /* A row's Disable: the set without `id` (none left: every pack off). */
     async function disable(id) {
+      const rec = await get(id);
       const ids = enabled.filter((x) => x !== id);
       if (!ids.length) {
         if (typeof api.unload === 'function') api.unload();
@@ -364,6 +385,11 @@
         await setActive(null);
       } else {
         await loadSet(ids);
+      }
+      /* The party a pack gave is in the installed boot files: only loading
+       * the disc again takes it out. */
+      if (rec && rec.party && rec.party.line) {
+        api.status(`${rec.name} is off. Its party (${rec.party.line}) stays until the disc is loaded again.`);
       }
       await render();
     }
@@ -458,6 +484,12 @@
             ...(isOn ? onButtons(p.id, p.name) : [el('button', { type: 'button', title: `Turn on ${p.name} beside any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => play(p.id) }, 'Enable')]),
             el('button', { type: 'button', title: `Remove ${p.name} from this browser (your saves keep its progress)`, onclick: () => drop(p.id, p.name) }, 'Remove')));
         const lines = depLines(lastReport[p.id], byId);
+        if (p.party && p.party.line) {
+          const dropped = isOn && setReport && (setReport.warnings || []).some((w) => w.startsWith('only one party applies') && w.endsWith(`replaces ${p.id}'s`));
+          lines.unshift({ warn: dropped, text: dropped
+            ? `${p.party.line} - not applied: a later pack's party is.`
+            : `${p.party.line}. Loading it re-installs the disc, so the party applies from the start.` });
+        }
         if (lines.length) {
           row.append(el('div', { class: 'play-lib-deps' }, ...lines.map((l) =>
             el('div', { class: 'play-lib-dep' + (l.bad ? ' is-bad' : l.warn ? ' is-warn' : '') }, l.text))));
