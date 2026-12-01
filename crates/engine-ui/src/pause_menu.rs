@@ -330,6 +330,21 @@ impl PauseMenuDraws {
         });
     }
 
+    /// Draw each marked sprite as the texels the cursor primitive's quad
+    /// shows ([`crate::cursor_prim_texel_span`]): the body one pixel right
+    /// and texel column `0` twice. The marks keep their stage positions
+    /// (the calls retail makes) and name the bodies. Run it once, after the
+    /// bob.
+    pub fn cursor_prim_texels(&mut self) {
+        let marked: Vec<usize> = self.hands.iter().map(|h| h.sprite).collect();
+        let map = crate::cursor_prim_texel_spans(&mut self.sprites, &marked);
+        for h in &mut self.hands {
+            if let Some(&i) = map.get(h.sprite) {
+                h.sprite = i;
+            }
+        }
+    }
+
     /// Move each marked sprite by the stage-pixel offset `bob` answers for
     /// it.
     pub fn bob_marks(&mut self, bob: impl Fn(&HandMark) -> (i32, i32)) {

@@ -989,6 +989,13 @@ pub(super) fn battle_image(
         let yaw = (i32::from(retail.camera.yaw) + ORBIT_YAW_PER_VSYNC * back).rem_euclid(4096);
         env.push(("LEGAIA_BATTLE_ORBIT_YAW", yaw.to_string()));
     }
+    // The item / magic window hand's bob phase on the displayed frame.
+    if let Some(t) = retail.cursor_timers {
+        env.push((
+            "LEGAIA_SEAT_CURSOR_TIMERS",
+            t.map(|v| v.to_string()).join(","),
+        ));
+    }
     // The effect palette an earlier action's cue group left swapped in.
     if let Some(x) = retail.cue_clut_source {
         env.push(("LEGAIA_SEAT_CUE_CLUT", x.to_string()));

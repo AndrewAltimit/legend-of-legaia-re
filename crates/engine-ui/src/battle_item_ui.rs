@@ -84,14 +84,17 @@ pub const DESC_WINDOW: (i32, i32, i32, i32) = (8, 122, 159, 42);
 /// list, `FUN_801D8DE8`'s table at `0x80076C10`) rests its content box at
 /// `(174, 38)`, `131 x 120`.
 pub const LIST_WX: i32 = 174;
-/// Hand-cursor seat for row 0 (16x16 sprite top-left). The kind-4 list
-/// kernel draws the hand `FUN_8002B994(0, browsing, WX - 6, row_y)`
-/// (`0x80032FB4`) on the row's own `row_y`, and the bob table `0x80073D78`
-/// adds `+2` in x for half of each 32-vsync period - the pause lists'
-/// `list_hand_pos` rule. The `y` is the packet-pinned row-0 seat (the
-/// `battle_item_window` capture holds the hand at `y = 45`; its `x = 167`
-/// is one bob step, `-1`, of the same `WX - 6`).
-pub const HAND_SEAT: (i32, i32) = (LIST_WX - 6 + 2, 45);
+/// Hand-cursor seat for row 0: the stage position the kind-4 list kernel
+/// passes the cursor primitive, `FUN_8002B994(0, mode, WX - 6, row_y)`
+/// (`0x80032FB4`), on the row's own `row_y`. The `y` is the packet-pinned
+/// row-0 seat (the `battle_item_window` capture holds the hand at `y = 45`;
+/// its `x = 167` is the same `WX - 6` one bob step, `-1`, along).
+///
+/// The idle bob is not in the seat: the call's mode is `1` while the list
+/// has the pad, and the bob table `0x80073D78` moves it off kind `0`'s timer
+/// ([`battle_item_window_sprites_bobbed`], fed by the play hosts' shared
+/// hand timer).
+pub const HAND_SEAT: (i32, i32) = (LIST_WX - 6, 45);
 /// List row pitch - packet-pinned (the hand moves 14 per Down press).
 pub const ROW_PITCH: i32 = 14;
 /// Rows one page shows (screenshot-read: eight rows fill the window).
@@ -285,6 +288,69 @@ pub fn battle_item_window_sprites(
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
+    battle_item_window_sprites_bobbed(rects, frame, stage_origin, stage_scale, (0, 0))
+}
+
+/// The stage position the item window hands the cursor primitive this
+/// frame: [`HAND_SEAT`] on the cursor's row, carried by the list window's
+/// slide. `None` when no hand is drawn (no cursor, or target select).
+pub fn battle_item_hand_call(frame: &BattleItemMenuFrame<'_>) -> Option<(i32, i32)> {
+    if frame.targets.is_some() {
+        return None;
+    }
+    let row = frame.cursor? % ROWS_PER_PAGE;
+    Some(list_hand_call(row, frame.slide.list))
+}
+
+/// [`battle_item_hand_call`] for the magic window.
+pub fn battle_spell_hand_call(frame: &BattleSpellMenuFrame<'_>) -> Option<(i32, i32)> {
+    let row = frame.cursor? % ROWS_PER_PAGE;
+    Some(list_hand_call(row, frame.slide.list))
+}
+
+fn list_hand_call(row: usize, slide: (i32, i32)) -> (i32, i32) {
+    (
+        HAND_SEAT.0 + slide.0,
+        HAND_SEAT.1 + row as i32 * ROW_PITCH + slide.1,
+    )
+}
+
+/// The list hand's sprite pair at `row`, moved by `bob` (stage pixels) and
+/// drawn as the texels the cursor primitive's 15-texel quad shows
+/// ([`crate::cursor_prim_texel_span`]).
+fn list_hand_sprites(
+    rects: &SaveMenuAtlasRects,
+    row: usize,
+    bob: (i32, i32),
+    list_origin: (i32, i32),
+    scale: i32,
+) -> impl Iterator<Item = SpriteDraw> {
+    let (_, _, w, h) = rects.cursor;
+    let d = scaled(
+        (
+            HAND_SEAT.0 + bob.0,
+            HAND_SEAT.1 + row as i32 * ROW_PITCH + bob.1,
+            w,
+            h,
+        ),
+        rects.cursor,
+        [1.0, 1.0, 1.0, 1.0],
+        list_origin,
+        scale,
+    );
+    let (body, edge) = crate::cursor_prim_texel_span(d);
+    std::iter::once(body).chain(edge)
+}
+
+/// [`battle_item_window_sprites`] with the hand moved by `bob`, the idle bob
+/// kind `0`'s timer gives the call ([`battle_item_hand_call`]) this frame.
+pub fn battle_item_window_sprites_bobbed(
+    rects: &SaveMenuAtlasRects,
+    frame: &BattleItemMenuFrame<'_>,
+    stage_origin: (i32, i32),
+    stage_scale: u32,
+    bob: (i32, i32),
+) -> Vec<SpriteDraw> {
     let scale = stage_scale.max(1) as i32;
     let mut out = Vec::with_capacity(64);
     let list_origin = shifted(stage_origin, frame.slide.list, scale);
@@ -313,14 +379,7 @@ pub fn battle_item_window_sprites(
     if frame.targets.is_none()
         && let Some(row) = frame.cursor.map(|c| c % ROWS_PER_PAGE)
     {
-        let (_, _, w, h) = rects.cursor;
-        out.push(scaled(
-            (HAND_SEAT.0, HAND_SEAT.1 + row as i32 * ROW_PITCH, w, h),
-            rects.cursor,
-            [1.0, 1.0, 1.0, 1.0],
-            list_origin,
-            scale,
-        ));
+        out.extend(list_hand_sprites(rects, row, bob, list_origin, scale));
     }
     out
 }
@@ -550,6 +609,18 @@ pub fn battle_spell_window_sprites(
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
+    battle_spell_window_sprites_bobbed(rects, frame, stage_origin, stage_scale, (0, 0))
+}
+
+/// [`battle_spell_window_sprites`] with the hand moved by `bob`
+/// ([`battle_spell_hand_call`]).
+pub fn battle_spell_window_sprites_bobbed(
+    rects: &SaveMenuAtlasRects,
+    frame: &BattleSpellMenuFrame<'_>,
+    stage_origin: (i32, i32),
+    stage_scale: u32,
+    bob: (i32, i32),
+) -> Vec<SpriteDraw> {
     let scale = stage_scale.max(1) as i32;
     let mut out = Vec::with_capacity(64);
     let list_origin = shifted(stage_origin, frame.slide.list, scale);
@@ -579,14 +650,7 @@ pub fn battle_spell_window_sprites(
         }
     }
     if let Some(row) = frame.cursor.map(|c| c % ROWS_PER_PAGE) {
-        let (_, _, w, h) = rects.cursor;
-        out.push(scaled(
-            (HAND_SEAT.0, HAND_SEAT.1 + row as i32 * ROW_PITCH, w, h),
-            rects.cursor,
-            [1.0, 1.0, 1.0, 1.0],
-            list_origin,
-            scale,
-        ));
+        out.extend(list_hand_sprites(rects, row, bob, list_origin, scale));
     }
     out
 }
@@ -773,22 +837,33 @@ mod tests {
         }
     }
 
-    /// The hand cursor rides the kernel's `WX - 6` plus the bob's `+2`, on
-    /// the packet-pinned row-0 `y = 45` and pitch: one Down press = 14
-    /// further, exactly the two captures.
+    /// The hand cursor's call is the kernel's `WX - 6` on the packet-pinned
+    /// row-0 `y = 45` and pitch: one Down press = 14 further, exactly the two
+    /// captures. The capture's `x = 167` is that call one bob step (`-1`)
+    /// along. The quad's 15 texels put the body one pixel right of the call
+    /// and texel column 0 on the call's own column.
     #[test]
     fn the_hand_cursor_sits_on_the_pinned_seat_and_pitch() {
         let r = rects();
         let all = rows(3);
-        let hand_at = |cursor: usize| {
-            let sprites = battle_item_window_sprites(&r, &frame(&all, cursor), (0, 0), 1);
-            let hand = sprites.last().unwrap();
-            assert_eq!(hand.src, r.cursor);
-            (hand.dst.0, hand.dst.1)
+        let hand_at = |cursor: usize, bob: (i32, i32)| {
+            let f = frame(&all, cursor);
+            let call = battle_item_hand_call(&f).unwrap();
+            let sprites = battle_item_window_sprites_bobbed(&r, &f, (0, 0), 1, bob);
+            let n = sprites.len();
+            let (body, edge) = (sprites[n - 2], sprites[n - 1]);
+            assert_eq!(
+                (body.src.0, body.src.1, body.src.2),
+                (r.cursor.0, r.cursor.1, 15)
+            );
+            assert_eq!((edge.src.0, edge.src.2), (r.cursor.0, 1));
+            assert_eq!(edge.dst.0 + 1, body.dst.0);
+            (call, (edge.dst.0, edge.dst.1))
         };
-        assert_eq!(hand_at(0), (170, 45));
-        assert_eq!(hand_at(1), (170, 59));
-        assert_eq!(hand_at(2), (170, 73));
+        assert_eq!(hand_at(0, (0, 0)), ((168, 45), (168, 45)));
+        assert_eq!(hand_at(1, (0, 0)), ((168, 59), (168, 59)));
+        assert_eq!(hand_at(2, (2, 0)), ((168, 73), (170, 73)));
+        assert_eq!(hand_at(0, (-1, 0)).1, (167, 45), "the capture's seat");
     }
 
     /// Rows page by eight and the header names the cursor's page.
@@ -805,6 +880,7 @@ mod tests {
         let sprites = battle_item_window_sprites(&r, &f9, (0, 0), 1);
         let hand = sprites.last().unwrap();
         assert_eq!(hand.dst.1, 45 + ROW_PITCH); // row 9 = page row 1
+        assert_eq!(battle_item_hand_call(&f9), Some((168, 45 + ROW_PITCH)));
         // An empty bag still has one page, like retail's PAGE 1/1 header.
         let empty = BattleItemMenuFrame {
             slide: Default::default(),
