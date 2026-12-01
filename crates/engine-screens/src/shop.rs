@@ -602,6 +602,36 @@ pub fn shop_slide_offsets(
         .collect()
 }
 
+/// The gold shop's windows on screen this frame as UI layout elements: each
+/// window of the phase's set (or still sliding out) at its slide's origin
+/// and its descriptor home, frame border included. The Point Card toast is
+/// left out: it overlaps the list at home and would weld the list to the
+/// centre; its draws join as an element of their own when it is up.
+pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::WindowElement> {
+    let menu = inputs.menu;
+    let mut ids: Vec<usize> = menu.shop_slides().iter().map(|(id, _)| *id).collect();
+    if ids.is_empty()
+        && let Some(phase) = menu.shop_screen_phase()
+    {
+        ids = legaia_engine_menus::shop::shop_screen_windows(phase, false);
+    }
+    let offsets = shop_slide_offsets(inputs.table, &menu.shop_slide_motion());
+    let rects = ui::pause_menu::MenuRects::new(inputs.table);
+    ids.into_iter()
+        .map(|id| {
+            let (x, y, w, h) = rects.frame_rect(id);
+            let (dx, dy) = offsets
+                .iter()
+                .find(|(i, _)| *i == id)
+                .map_or((0, 0), |(_, o)| *o);
+            ui::ui_layout::WindowElement {
+                drawn: [x + dx, y + dy, w, h],
+                home: [x, y, w, h],
+            }
+        })
+        .collect()
+}
+
 /// Frames the buy list's windows stand home before the list takes the pad
 /// ([`gold_shop_screen`]'s buy-list entry).
 const BUY_LIST_LIVE_AFTER: u8 = 2;

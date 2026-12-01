@@ -214,6 +214,27 @@ impl<'a> MenuRects<'a> {
         }
     }
 
+    /// Every window on the walker's list as a UI layout element
+    /// (`ui_layout::apply_windows`): its frame where it is drawn this frame
+    /// and at its descriptor home. Empty without a live list.
+    pub fn pause_windows(&self) -> Vec<crate::ui_layout::WindowElement> {
+        let Some(live) = self.live else {
+            return Vec::new();
+        };
+        let frame = |(x, y, w, h): (i32, i32, i32, i32)| [x - 8, y - 8, w + 16, h + 16];
+        live.iter()
+            .enumerate()
+            .filter_map(|(id, o)| {
+                let (lx, ly) = (*o)?;
+                let home = self.home_rect(id);
+                Some(crate::ui_layout::WindowElement {
+                    drawn: frame((lx, ly, home.2, home.3)),
+                    home: frame(home),
+                })
+            })
+            .collect()
+    }
+
     /// The window's live origin on the window list, `None` off it.
     pub fn live_origin(&self, id: usize) -> Option<(i32, i32)> {
         self.live.and_then(|l| l.get(id).copied().flatten())
