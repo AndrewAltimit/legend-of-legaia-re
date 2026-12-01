@@ -134,6 +134,26 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The battle HUD's tabs on a glide, for the UI layout
+    /// (`legaia_engine_screens::battle_screens::battle_layout_glides`, the
+    /// native window's call too).
+    pub(crate) fn battle_layout_glides(
+        &self,
+        assets: &crate::play_menu::PlayMenuAssets,
+        surface_w: u32,
+        surface_h: u32,
+    ) -> Vec<ui::ui_layout::Glide> {
+        self.battle_screen_inputs(assets)
+            .map(|inputs| {
+                legaia_engine_screens::battle_screens::battle_layout_glides(
+                    &inputs,
+                    surface_w.max(1),
+                    surface_h.max(1),
+                )
+            })
+            .unwrap_or_default()
+    }
+
     /// Battle overlay text draws in **surface pixels**: the HUD frame's text,
     /// the font fallback of the floating value readout, the diagnostic
     /// encounter banner and the player-driven submenus, or a Muscle Dome

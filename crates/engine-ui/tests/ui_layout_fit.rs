@@ -229,7 +229,11 @@ fn place(screen: &Screen, preset: UiLayoutPreset, sw: u32, sh: u32) -> Vec<([i32
             let windows: Vec<WindowElement> = screen
                 .rects
                 .iter()
-                .map(|&r| WindowElement { drawn: r, home: r })
+                .map(|&r| WindowElement {
+                    drawn: r,
+                    home: r,
+                    role: Default::default(),
+                })
                 .collect();
             apply_windows(preset, screen.group, &frame, &mut [&mut draws], &windows)
         }

@@ -72,6 +72,49 @@ impl PlayWindowApp {
         legaia_engine_ui::ui_layout::apply(preset, group, &frame, layers);
     }
 
+    /// [`Self::apply_ui_layout`] with the draws on a glide named
+    /// (`ui_layout::apply_glides`: the battle HUD's tabs walking to the
+    /// breadcrumb trail).
+    pub(super) fn apply_ui_layout_glides(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        w: u32,
+        h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        glides: &[legaia_engine_ui::ui_layout::Glide],
+    ) {
+        let preset = self.ui_layout();
+        if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
+            return;
+        }
+        self.sync_pack_ui_layout();
+        let frame = self.ui_layout_frame(w, h);
+        legaia_engine_ui::ui_layout::apply_glides(preset, group, &frame, layers, glides);
+    }
+
+    /// [`Self::apply_ui_layout_windows`] for lists clipped to the stage,
+    /// measured whole (`ui_layout::apply_windows_measured`: the pause
+    /// menu).
+    pub(super) fn apply_ui_layout_windows_measured(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        w: u32,
+        h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        measure: legaia_engine_ui::ui_layout::Measure<'_>,
+        windows: &[legaia_engine_ui::ui_layout::WindowElement],
+    ) {
+        let preset = self.ui_layout();
+        if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
+            return;
+        }
+        self.sync_pack_ui_layout();
+        let frame = self.ui_layout_frame(w, h);
+        legaia_engine_ui::ui_layout::apply_windows_measured(
+            preset, group, &frame, layers, measure, windows,
+        );
+    }
+
     /// [`Self::apply_ui_layout`] with the elements named: the window-placed
     /// families (`ui_layout::apply_windows`).
     pub(super) fn apply_ui_layout_windows(
@@ -105,15 +148,28 @@ impl PlayWindowApp {
         );
     }
 
-    /// The pause menu's open windows this frame, for the UI layout: each
-    /// window on the walker's list at its live origin and its descriptor
-    /// home (`pause_menu::MenuRects::pause_windows`).
+    /// The pause menu's windows this frame, for the UI layout: each window
+    /// on the walker's list, open or closing, at its live origin and its
+    /// descriptor home (`pause_menu::MenuRects::pause_windows_closing`).
     pub(super) fn pause_menu_windows(
         &self,
         w: u32,
         h: u32,
     ) -> Vec<legaia_engine_ui::ui_layout::WindowElement> {
-        self.menu_ctx(w, h).rects.pause_windows()
+        let (pending, closing) = match &self.boot_ui {
+            BootUiState::FieldMenu { sub } => {
+                legaia_engine_menu_runtime::field_menu_dispatch::pause_screen_carry(
+                    &self.session.host.world,
+                    self.session.field_menu.as_ref(),
+                    sub.as_ref(),
+                )
+                .unwrap_or_default()
+            }
+            _ => Default::default(),
+        };
+        self.menu_ctx(w, h)
+            .rects
+            .pause_windows_closing(&closing, pending)
     }
 
     /// Whether the pause menu's Save / Load screen owns the frame (the save

@@ -1181,8 +1181,11 @@ elements' relative placement exactly. The spec is
 serde data, so a layout can be written outside the code.
 
 **Elements.** The draws of one family - texts and chrome sprites in one call -
-join into elements where their rects overlap over a quarter of the smaller
-quad (the battle HUD, so window borders that cross by a row stay apart) or
+join into elements where their rects overlap over half of the smaller
+quad (the battle HUD, so window borders that cross by a row stay apart, and
+so do the panels sinking under the bar that rises through them, which a
+label overlapping the bar's plate by a quarter once chained into one
+element for the crossing) or
 also where they share an edge (the readout and the message windows, whose
 empty windows have no glyph over their pieces). So a window's 9-slice and its glyphs move
 as one, and the abutting roster panels (`7`, `109`, `211`, each 102 wide)
@@ -1192,20 +1195,44 @@ stay three. A quad covering most of the stage joins nothing and stays.
 exactly (their borders' transparent margin makes the visible gap), so joining
 their draws welds a whole screen. `apply_windows` takes the elements from the
 host instead: the pause menu's open windows off the menu window table
-(`MenuRects::pause_windows`, the walker's live list, each at its live origin
-and its descriptor home) and the gold shop's slide set
+(`MenuRects::pause_windows_closing`, the walker's live list, each at its live
+origin and its descriptor home) and the gold shop's slide set
 (`shop::gold_shop_windows`). A draw belongs to the smallest window holding
-its centre; windows that overlap at home move as one (the Equip page's list
-under its main window); draws in no listed window join among themselves, and
-a cursor-sized one rides with the nearest window. Rules claim a window by
-its home rect, so a sliding window keeps its rule.
+all of it, else the smallest holding its centre; windows that overlap at
+home move as one (the Equip page's list under its main window); draws in no
+listed window join among themselves, and a cursor-sized one rides with the
+nearest window. Rules claim a window by its home rect, so a sliding window
+keeps its rule.
+
+A screen change runs two screens at once: the windows the press closes slide
+out to their parks (the carry, `PauseScreenCarry`) while the new screen's
+slide in. Each window carries its role (`WindowRole`): the leaving screen is
+placed as its own composition, as it stood while it was up, and the open
+screen as its own, so neither moves the other where their windows overlap;
+the carry names its draws (`PauseScreenCarry::carried`, the head of each
+list), which the windows' rects alone cannot tell apart there. On the frame a
+press requests a screen the walker's list stands every window any screen's
+program creates on its park; those are `Parked`, part of the screen only
+where something is drawn in them, or their homes, joined, would take the
+menu for one stage-sized composition.
+
+What a screen's rules keep inside the frame is what its windows draw, each
+draw counted where its window rests and only as far as its window's frame:
+the composition is the same from a window's first slide frame to its last,
+and a hand bobbing past a list's edge moves nothing. The hosts clip the
+pause menu to the stage before placing it (a parked window must not show in
+the margins), so they hand the layout the lists before the clip as well
+(`apply_windows_measured`): measured clipped, a window sliding in from under
+the stage's edge grew its screen frame by frame, and a screen too tall for
+the larger scale at rest took it until the window had nearly landed.
 
 **The shipped presets.** In battle the outer roster panels take the frame's
 sides, the breadcrumb trail and the acting member's plaque take the top left
 and the target plaque the top right; everything else - the middle panel, the
 active-member bar and its AP plate, the command ring and round prompt, the
 item and magic windows over the panels, the intro names - scales about the
-stage centre as one composition, so the item window's description box still
+stage centre as one composition (layout rule names: `top-left`,
+`top-right`, `panel-left`, `panel-right`, `centre`), so the item window's description box still
 sits on the panels (its gradient is 1-pixel rows in 32-pixel tiles, pieces
 that only one shared anchor keeps together). The outer panels grow from the
 middle row too, level with the middle one. The field readout's plates spread like the roster panels.
@@ -1257,7 +1284,15 @@ the frame's edge.
 **The safe margin.** Each rule's elements are nudged back inside the frame
 if the scale or the pull pushed them past it, to `SAFE_MARGIN` (4 stage
 pixels) in from every edge, where an overscanning television or a rounded
-phone corner cannot cut them. The nudge measures only the part of a rule's
+phone corner cannot cut them. A rule with a rest box (`LayoutRule::keep`)
+keeps that box inside the frame instead of what it draws: the battle HUD's
+rules carry theirs (the panels at row 164, the centre's windows between the
+plaque row and the panels' foot), because its chips, panels and item and
+magic windows slide in and out in pieces, some of them already inside the
+stage while still moving - a command chip rising from the bottom-right
+corner as a battle menu opens moved the whole centre composition a dozen
+stage pixels up and back at every step through the menus. Otherwise the
+nudge measures only the part of a rule's
 content inside the stage: its rows always, and its columns too for the
 joined families (battle, field readout, message windows), whose builders lay
 out inside the stage at rest. What lies past the stage's edge is mid-slide (a
@@ -1266,6 +1301,19 @@ the side), so it slides through the placement as it slides through the
 stage, rather than holding at the frame's edge and pushing the rest of its
 rule along. The pause menu and the shops keep their columns, since a widened
 list window stands past the stage at rest.
+
+**Glides between rules.** A tab that glides from one rule's region into
+another's - the `Begin` (or `Run`) tab walking from the round prompt up to
+the breadcrumb trail, a chosen command's chip or item name flying from the
+ring or the item window onto the trail - would be placed by one rule and then
+the other, jumping sideways where it crossed. The battle HUD builder names
+each such glide (`BattleHudDraws::glides`, a `ui_layout::Glide`: where the
+tab is drawn, where the glide raised it, where it lands;
+`battle_screens::battle_layout_glides` hands them to both hosts), and
+`apply_glides` places its draws by the starting rule shifted toward the
+landing rule's place by how far along the glide it is: it leaves where the
+ring's rule draws it, lands where the trail's does, and moves one way
+between.
 
 An edge a snap or a nudge holds to a frame line is each axis's reference
 line: every draw of the rule maps by its offset from that edge, so the edge

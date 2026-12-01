@@ -90,6 +90,7 @@ pub fn battle_hud_draws_for(
 
     let mut text: Vec<TextDraw> = Vec::new();
     let mut sprites: Vec<SpriteDraw> = Vec::new();
+    let mut glides: Vec<crate::ui_layout::Glide> = Vec::new();
     // Solid rect in stage pixels (scaled into the surface).
     let stage_rect = |out: &mut Vec<TextDraw>, x: i32, y: i32, w: i32, h: i32, c: [f32; 4]| {
         if let Some(src) = frame.solid_src
@@ -826,6 +827,7 @@ pub fn battle_hud_draws_for(
             // The tab walks in from the prompt's `Begin` seat as the ring
             // opens (`frame.begin_tab_offset`).
             let (tab_dx, tab_dy) = frame.begin_tab_offset;
+            begin_tab_glide(&mut glides, frame);
             plate_run(
                 &mut text,
                 &mut sprites,
@@ -920,6 +922,18 @@ pub fn battle_hud_draws_for(
                 );
             }
             let label_w = font.layout_ascii(label).advance_x as i32;
+            let plate_w = interior(label_w, frame.third_tab_measured) + 2 * PLATE_CAP_W;
+            if let Some(((fx, fy), _, _)) = frame.third_tab_glide
+                && (dx, dy) != (0, 0)
+            {
+                // The record's pen is one cap right of the plate's edge.
+                let from = (fx - PLATE_CAP_W, PLAQUE_Y + fy - THIRD_TAB_RECORD_Y);
+                glides.push(crate::ui_layout::Glide {
+                    drawn: [tab_x + dx, PLAQUE_Y + dy, plate_w, PLATE_H],
+                    from: [from.0, from.1, plate_w, PLATE_H],
+                    to: [tab_x, PLAQUE_Y, plate_w, PLATE_H],
+                });
+            }
             plate_run(
                 &mut text,
                 &mut sprites,
@@ -960,6 +974,7 @@ pub fn battle_hud_draws_for(
         // stands alone (`party_basic_attack_vs_gobu_gobu`). The flee confirm
         // `0x32` stands `Run` on the same seat at the same width (record 4).
         let (tab_dx, tab_dy) = frame.begin_tab_offset;
+        begin_tab_glide(&mut glides, frame);
         plate_run(
             &mut text,
             &mut sprites,
@@ -1521,7 +1536,35 @@ pub fn battle_hud_draws_for(
         text.extend(text_draws_for(&layout, (ax, ay), popup_color));
     }
 
-    BattleHudDraws { text, sprites }
+    BattleHudDraws {
+        text,
+        sprites,
+        glides,
+    }
+}
+
+/// The `Begin` / `Run` tab's walk from the round prompt up to its trail
+/// seat, for the UI layout: the prompt is the HUD's centre, the trail its
+/// top-left corner.
+fn begin_tab_glide(glides: &mut Vec<crate::ui_layout::Glide>, frame: &BattleHudFrame<'_>) {
+    let (dx, dy) = frame.begin_tab_offset;
+    let (fx, fy) = frame.begin_tab_from;
+    if (dx, dy) == (0, 0) || (fx, fy) == (0, 0) {
+        return;
+    }
+    let rect = |ox: i32, oy: i32| {
+        [
+            BEGIN_TAB_X + ox,
+            BEGIN_TAB_Y + oy,
+            BEGIN_TAB_INTERIOR_W + 2 * PLATE_CAP_W,
+            PLATE_H,
+        ]
+    };
+    glides.push(crate::ui_layout::Glide {
+        drawn: rect(dx, dy),
+        from: rect(fx, fy),
+        to: rect(0, 0),
+    });
 }
 
 /// Cut the draws from index `from` on down to what the opaque rect `hole`

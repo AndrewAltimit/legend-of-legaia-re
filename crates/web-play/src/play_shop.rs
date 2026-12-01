@@ -488,7 +488,8 @@ impl LegaiaRuntime {
         // (the native window's grouping). *Original* changes nothing.
         {
             use ui::ui_layout::UiGroup;
-            self.apply_ui_layout(
+            let glides = self.battle_layout_glides(assets, surface_w, surface_h);
+            self.apply_ui_layout_glides(
                 UiGroup::Battle,
                 surface_w,
                 surface_h,
@@ -500,6 +501,7 @@ impl LegaiaRuntime {
                     &mut tutorial,
                     &mut arts_texts,
                 ],
+                &glides,
             );
             // The post-battle report places like dialogue windows.
             self.apply_ui_layout(

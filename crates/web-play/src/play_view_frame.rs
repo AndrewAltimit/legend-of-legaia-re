@@ -173,6 +173,22 @@ impl LegaiaRuntime {
         }
     }
 
+    /// [`Self::apply_ui_layout`] with the draws on a glide named
+    /// (`ui_layout::apply_glides`: the battle HUD's tabs walking to the
+    /// breadcrumb trail).
+    pub(crate) fn apply_ui_layout_glides(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        surface_w: u32,
+        surface_h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        glides: &[legaia_engine_ui::ui_layout::Glide],
+    ) {
+        if let Some((preset, frame)) = self.ui_layout_frame(surface_w, surface_h) {
+            legaia_engine_ui::ui_layout::apply_glides(preset, group, &frame, layers, glides);
+        }
+    }
+
     /// The session's preset and the frame it places in on the canvas, `None`
     /// under *Original*. The canvas is the view, except while *Pillarbox
     /// cutscenes* holds a scripted shot at 4:3: then the frame is the 4:3
@@ -245,6 +261,25 @@ impl LegaiaRuntime {
     ) {
         if let Some((preset, frame)) = self.ui_layout_frame(surface_w, surface_h) {
             legaia_engine_ui::ui_layout::apply_windows(preset, group, &frame, layers, windows);
+        }
+    }
+
+    /// [`Self::apply_ui_layout_windows`] for lists clipped to the stage,
+    /// measured whole (`ui_layout::apply_windows_measured`: the pause
+    /// menu).
+    pub(crate) fn apply_ui_layout_windows_measured(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        surface_w: u32,
+        surface_h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        measure: legaia_engine_ui::ui_layout::Measure<'_>,
+        windows: &[legaia_engine_ui::ui_layout::WindowElement],
+    ) {
+        if let Some((preset, frame)) = self.ui_layout_frame(surface_w, surface_h) {
+            legaia_engine_ui::ui_layout::apply_windows_measured(
+                preset, group, &frame, layers, measure, windows,
+            );
         }
     }
 
