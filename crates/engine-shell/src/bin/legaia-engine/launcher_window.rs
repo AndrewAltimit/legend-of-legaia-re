@@ -898,6 +898,10 @@ impl LauncherApp {
             (None, None) => None,
         }
         .filter(|m| !m.is_empty());
+        // A remembered pack set that cannot play says why on open.
+        if app.status.is_none() {
+            app.status = app.clash_status();
+        }
         match panel_env.as_deref() {
             Some("finder") => app.open_finder(),
             Some("card-finder") => app.open_finder_for(FinderTarget::Card),
@@ -1491,9 +1495,7 @@ impl LauncherApp {
         if self.panel == Panel::Mods && self.finder.is_none() {
             self.build_recent();
         }
-        if let Some(r) = self.set_report.as_ref().filter(|r| !r.ok()) {
-            let mut msg = vec![("These packs cannot play together:".to_string(), WARN)];
-            msg.extend(r.errors.iter().take(4).map(|e| (e.clone(), DIM)));
+        if let Some(msg) = self.clash_status() {
             self.status = Some(msg);
         }
     }
@@ -1936,6 +1938,19 @@ impl LauncherApp {
         self.recent = rows;
         self.recent_lines = lines;
         self.recent_scroll = 0;
+        // The page opened on a set that cannot play: say why at once.
+        if self.status.is_none() {
+            self.status = self.clash_status();
+        }
+    }
+
+    /// The help box's lines for an enabled set that cannot play, if it
+    /// cannot.
+    fn clash_status(&self) -> Option<Vec<Message>> {
+        let r = self.set_report.as_ref().filter(|r| !r.ok())?;
+        let mut msg = vec![("These packs cannot play together:".to_string(), WARN)];
+        msg.extend(r.errors.iter().take(4).map(|e| (e.clone(), DIM)));
+        Some(msg)
     }
 
     /// Why the remembered expansion pack cannot be played, if it cannot.

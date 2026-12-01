@@ -3030,6 +3030,68 @@ mod tests {
         assert!(!out.join("past.bin").exists());
     }
 
+    /// The patched folder lists each copy with its size (a leftover `.part`
+    /// too) and removes one with its cue; nothing outside the folder goes.
+    #[test]
+    fn patched_copies_list_and_remove_inside_their_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        std::fs::write(d.join("seed 1.bin"), vec![0u8; 3000]).unwrap();
+        std::fs::write(d.join("seed 1.cue"), b"FILE").unwrap();
+        std::fs::write(d.join("seed 2.bin.part"), vec![0u8; 10]).unwrap();
+        let copies = patched_copies(d);
+        assert_eq!(copies.len(), 2);
+        assert_eq!(copies[0].bytes, 3000);
+        assert_eq!(copies[0].cue, d.join("seed 1.cue"));
+        remove_patched_copy(&copies[0], d).unwrap();
+        assert!(!d.join("seed 1.bin").exists() && !d.join("seed 1.cue").exists());
+        remove_patched_copy(&copies[1], d).unwrap();
+        assert!(patched_copies(d).is_empty());
+        let other = tempfile::tempdir().unwrap();
+        let stray = PatchedCopy {
+            cue: other.path().join("x.cue"),
+            bin: other.path().join("x.bin"),
+            bytes: 0,
+        };
+        assert!(remove_patched_copy(&stray, d).is_err());
+        assert_eq!(size_label(466_714_416), "445 MB");
+        assert_eq!(size_label(3 * 466_714_416), "1.3 GB");
+    }
+
+    /// An installed pack is removed from the packs folder; one elsewhere is
+    /// refused.
+    #[test]
+    fn only_installed_packs_are_removed() {
+        let packs = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let p = packs.path().join("a.lxpack");
+        std::fs::write(&p, b"x").unwrap();
+        let q = elsewhere.path().join("b.lxpack");
+        std::fs::write(&q, b"x").unwrap();
+        assert!(remove_installed_pack(&q, packs.path()).is_err());
+        assert!(q.exists());
+        remove_installed_pack(&p, packs.path()).unwrap();
+        assert!(!p.exists());
+    }
+
+    /// A pack set rides as repeated `--expansion`, in order.
+    #[test]
+    fn a_pack_set_rides_as_repeated_expansion_flags() {
+        let info = ok_info(Path::new("/g/l.bin"));
+        let mut s = LauncherSettings::default();
+        s.set_enabled_packs(vec!["/p/a.lxpack".into(), "/p/b.lxpack".into()]);
+        let a = play_args_with(&info, &s);
+        let flags: Vec<_> = a
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| *x == "--expansion")
+            .map(|(i, _)| a[i + 1].clone())
+            .collect();
+        assert_eq!(flags, ["/p/a.lxpack", "/p/b.lxpack"]);
+        let text = toml::to_string(&s).unwrap();
+        assert_eq!(toml::from_str::<LauncherSettings>(&text).unwrap(), s);
+    }
+
     fn ok_info(p: &Path) -> DiscInfo {
         DiscInfo {
             path: p.to_path_buf(),
