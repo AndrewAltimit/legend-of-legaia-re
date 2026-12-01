@@ -53,6 +53,9 @@ fn pause_windows_slide_in_inside_the_stage_or_skip() {
     rt.load_disc(std::fs::read(&disc).expect("read disc"), String::new())
         .expect("load disc");
     rt.enter_field("town01").expect("enter town01");
+    // The original layout: the widescreen UI layout parts the menu's columns
+    // past the stage by design, and the slide's clip is what is pinned here.
+    rt.set_ui_layout_session("original");
     for _ in 0..60 {
         rt.play_frame_ticks(1, 0, 0).expect("tick");
     }
