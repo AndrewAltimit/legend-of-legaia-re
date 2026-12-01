@@ -10,6 +10,10 @@ The crate is [`crates/mod-sdk`](../../crates/mod-sdk/README.md).
 
 ## From nothing to a working pack
 
+A release archive carries `legaia-mod` in `command-line-tools/`, beside
+`legaia-engine`; from source, `cargo build --release -p legaia-mod-sdk`
+builds it.
+
 ```bash
 cargo build --release -p legaia-mod-sdk         # target/release/legaia-mod
 legaia-mod new my-harbor --template event      # a project, schemas and AGENTS.md

@@ -80,7 +80,7 @@ export LEGAIA_RELEASE_VERSION="$VERSION"
 
 CLI_BINS=(
     anm art asset cheat-tool disc-extract font-extract
-    gamedata-tool legaia-extract legaia-patcher lzs-decode mdec mdt
+    gamedata-tool legaia-extract legaia-mod legaia-patcher lzs-decode mdec mdt
     mednafen-state mes prot-extract save-tool seq tim tmd vab xa
 )
 GUI_BINS=(legaia-engine asset-viewer legaia-explorer)
@@ -617,6 +617,7 @@ python3 scripts/ci/third-party-licenses.py "${LICENSE_TARGETS[@]}" \
     printf '    asset-viewer    windowed viewer over legaia-extract output (textures, meshes,\n'
     printf '                    audio, scenes); with no arguments it browses ./extracted\n'
     printf 'Mod + translate\n'
+    printf '    legaia-mod      modding SDK: build an expansion pack from text, check it, run it\n'
     printf '    legaia-patcher  disc patcher: randomizer, "translate" language packs, manual edits\n'
     printf '    save-tool       memory-card and save-file inspector\n'
     printf '    gamedata-tool   curated game-data lookups (arts, items, enemies, shops)\n'
@@ -641,7 +642,7 @@ python3 scripts/ci/third-party-licenses.py "${LICENSE_TARGETS[@]}" \
     fi
     if [[ "$TARGET" == "x86_64-unknown-linux-gnu" ]]; then
         printf '\nRequires glibc %s or newer.\n' "$GLIBC_PIN"
-        printf 'legaia-engine and asset-viewer need ALSA (libasound.so.2) at\n'
+        printf 'legaia-engine, asset-viewer and legaia-mod need ALSA (libasound.so.2) at\n'
         printf 'runtime; every mainstream desktop Linux already ships it.\n'
     fi
 } > "$TOOLS/README.txt"

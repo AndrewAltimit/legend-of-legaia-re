@@ -2956,6 +2956,7 @@ dependencies = [
  "legaia-engine-session",
  "legaia-engine-system",
  "legaia-expansion-format",
+ "legaia-release-version",
  "legaia-web-expansion",
  "schemars",
  "serde",

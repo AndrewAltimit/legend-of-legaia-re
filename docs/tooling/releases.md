@@ -87,7 +87,7 @@ legaia-tools-<version>-<target>/
         README.txt              every tool, one line each
         legaia-engine           the engine: launcher, play-window, every subcommand
         asset-viewer
-        legaia-extract  legaia-patcher  asset  tim  tmd  vab  ...
+        legaia-extract  legaia-mod  legaia-patcher  asset  tim  tmd  vab  ...
 ```
 
 `Legend of Legaia` on Linux and Windows is the `legaia-launch` stub

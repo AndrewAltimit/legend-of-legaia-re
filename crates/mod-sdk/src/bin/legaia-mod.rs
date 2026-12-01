@@ -19,7 +19,7 @@ use legaia_mod_sdk::{reference, schema, templates, unpack};
 #[derive(Parser)]
 #[command(
     name = "legaia-mod",
-    version,
+    version = legaia_release_version::VERSION,
     about = "Build Legend of Legaia port mods from text: expansion-pack TOML plus event scripts.",
     after_help = "Guide: docs/guides/modding-sdk.md. Every diagnostic is `file:line:column: severity: message [field]`; `--json` prints them as JSON."
 )]

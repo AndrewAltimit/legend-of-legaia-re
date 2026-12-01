@@ -6,6 +6,7 @@
 
 <section class="doc-section" id="start" data-doc="from-nothing-to-a-working-pack">
   <h2>From nothing to a working pack</h2>
+  <p>A release archive carries <code>legaia-mod</code> in <code>command-line-tools/</code>, beside <code>legaia-engine</code>; from source, <code>cargo build --release -p legaia-mod-sdk</code> builds it.</p>
 <pre><code>cargo build --release -p legaia-mod-sdk         # target/release/legaia-mod
 legaia-mod new my-harbor --template event      # a project, schemas and AGENTS.md
 legaia-mod validate my-harbor                  # every problem as file:line

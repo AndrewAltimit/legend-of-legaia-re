@@ -22,6 +22,7 @@ default = ["cli"]
 # (`validate --disc`) and the headless engine run (`run`).
 cli = [
     "dep:clap",
+    "dep:legaia-release-version",
     "dep:legaia-web-expansion",
     "dep:legaia-engine-session",
     "dep:legaia-engine-mode",
@@ -36,6 +37,7 @@ serde.workspace = true
 serde_json.workspace = true
 toml = { workspace = true, features = ["display"] }
 clap = { workspace = true, optional = true, features = ["env"] }
+legaia-release-version = { workspace = true, optional = true }
 legaia-web-expansion = { workspace = true, optional = true }
 legaia-engine-session = { workspace = true, optional = true }
 legaia-engine-mode = { workspace = true, optional = true }
