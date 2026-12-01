@@ -45,8 +45,8 @@ const STEP_KINDS = {
   battle: [{ k: 'formation', t: 'ref', kind: 'formation', label: 'Formation' }],
   boss: [{ k: 'boss', t: 'ref', kind: 'boss', label: 'Boss' }],
   warp: [{ k: 'to', t: 'warpto', label: 'Leave for', hint: 'ends the cutscene, as a map exit leads' }, { k: 'then', t: 'oref', kind: 'cutscene', label: 'Then play', hint: 'a cutscene once arrived' }],
-  give_item: [{ k: 'item', t: 'itemid', label: 'Item' }, { k: 'count', t: 'int', label: 'Count' }],
-  take_item: [{ k: 'item', t: 'itemid', label: 'Item' }, { k: 'count', t: 'int', label: 'Count' }],
+  give_item: [{ k: 'item', t: 'anyitemid', label: 'Item', hint: 'retail or pack' }, { k: 'count', t: 'int', label: 'Count' }],
+  take_item: [{ k: 'item', t: 'anyitemid', label: 'Item', hint: 'retail or pack' }, { k: 'count', t: 'int', label: 'Count' }],
   gold: [{ k: 'amount', t: 'int', label: 'Gold', hint: 'negative takes' }],
   give_card: [{ k: 'card', t: 'ref', kind: 'card', label: 'Card' }],
   start_quest: [{ k: 'quest', t: 'ref', kind: 'quest', label: 'Quest' }],
@@ -78,7 +78,7 @@ function makeStep(ctx, kind) {
       case 'bgm': s[f.k] = { kind: 'bgm', id: 0 }; break;
       case 'sound': s[f.k] = { kind: 'sfx', id: 0x21 }; break;
       case 'music': s[f.k] = { kind: 'silence' }; break;
-      case 'itemid': s[f.k] = 1; break;
+      case 'itemid': case 'anyitemid': s[f.k] = 1; break;
       case 'warpto': s[f.k] = { kind: 'map', map: first('map'), spawn: '' }; break;
       case 'text': s[f.k] = ''; break;
       default: break;
