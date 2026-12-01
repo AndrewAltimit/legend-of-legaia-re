@@ -4244,6 +4244,15 @@ seats arm 2's ring on the caller's frame now, reached by the walk where its call
 node behind it (`SummonScene::seat_walk`); arms 0 and 1, which write the module's context,
 stay on the tick. Arm 21 of the `0x95` film reads `.996`. Grade `disassembly` + `capture`.
 
+Neither stager record stands before a part calls the stager. Arm 0's bowl `0x801F9450`
+(`FUN_80021B04(caller+0x14, caller+0x24, 0x801F9450, 0x1000)`) and arm 2's ring are seated
+by the stager alone, and its first arm-0 call comes from a part of arm 5. The port's pager
+seats every record of a creature module that no arm names, and it did not know these two
+as the stager's (`creature_stager_records`), so it stood the bowl's orange dome over the
+sky from arm 1 until a halt took it, where a `--retail-parts` recording first holds the
+bowl on arm 5. Arm 2 of the `0x95` film reads `1.000` for `.872` on both the plain and the
+`--retail-steps --rand-track` seats. Grade `disassembly` + `capture`.
+
 Juggernaut's last arm (28, `0x801F81D8`) zeroes the yaw ladder `ctx[+0x6DA]` on its way
 out (`sh zero,0x2(t3)` at `0x801F82CC`), so the Done band's case 6 frames the caster from
 `0`. Left at the body's value, the port's exit camera swung `222` yaw units a pass off
