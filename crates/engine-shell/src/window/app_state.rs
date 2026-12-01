@@ -820,6 +820,11 @@ pub(super) struct PlayWindowApp {
     pub(super) netplay: Option<super::netplay::NetHost>,
     /// The `--expansion` pack's hot reload (`End`, `--expansion-watch`).
     pub(super) pack_reload: Option<super::pack_reload::PackReload>,
+    /// The `party.toml` the session's boot files carry (`None`: the retail
+    /// party). A pack goes in while the game runs only when its party is
+    /// this one: the party is in the boot files, so a different one needs
+    /// a new start.
+    pub(super) boot_party: Option<legaia_expansion_format::party::PartySection>,
     /// The Multiplayer screen while no room is open (Tab, `--multiplayer`).
     pub(super) netplay_menu: Option<super::netplay::NetMenu>,
     /// The marquee's legend / blink counters.

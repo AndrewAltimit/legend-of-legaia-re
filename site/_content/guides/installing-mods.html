@@ -138,8 +138,8 @@
   <h2>Packs that change the party</h2>
   <p>A pack with a <code>party.toml</code> (such as a play-as-Delilas pack) dresses the heroes in other models; its row on the Mods page and the play page says whom you will play as (<em>Plays as Gi (Vahn), Lu (Noa), Che (Gala)</em>) before the game starts. The change is made to the game's boot files, from your own disc, as the game starts with the pack:</p>
   <ul class="bullets">
-    <li><strong>Desktop:</strong> it takes effect when the game starts with the pack on. Switching packs inside a running game does not undo it: quit and start again without the pack.</li>
-    <li><strong>Browser:</strong> enabling the pack asks first, then restarts the disc with the new party, ending the game in progress ("enter the game again"). <em>Disable</em> and <em>End</em> do not undo it either: load the disc again, or reload the page, for the original party.</li>
+    <li><strong>Desktop:</strong> it takes effect when the game starts with the pack on, and the launcher starts every game with the party of the packs on then (the original party when none has one). Inside a running game, a pack whose party differs from the one the game started with is not loaded in place (dropped on the window, or the <kbd>F12</kbd> Tools row): the notice says to quit and start again.</li>
+    <li><strong>Browser:</strong> enabling the pack asks first, then restarts the disc with the new party, ending the game in progress ("enter the game again"). Turning it off undoes it the same way: <em>Disable</em> (or a set without a party pack) asks, then loads the disc again with the original party. A workbench hot reload that adds, changes or drops <code>party.toml</code> does a full load the same way.</li>
   </ul>
   <p>How a pack does it: <a href="modding-sdk.html#characters">the modding SDK</a>.</p>
 </section>
@@ -184,6 +184,7 @@
       <tr><td><em>These packs cannot play together: a and b both define ...</em></td><td>Two packs define the same thing</td><td>Turn one off, or ask an author to <code>requires</code> the other</td></tr>
       <tr><td><em>only one party applies: b's party.toml replaces a's</em></td><td>Two packs change the party</td><td>Reorder them, or keep one on</td></tr>
       <tr><td><em>a (...) and b (...) both change the encounters of scene ...</em></td><td>Two packs change the same game data under different names</td><td>Turn one off, or ask an author to <code>requires</code> the other</td></tr>
+      <tr><td><em>the party changes (...); quit and start again</em></td><td>A pack loaded into a running desktop game has another party</td><td>Quit to the launcher and start the game with that pack on</td></tr>
       <tr><td><em>was made for a different disc</em></td><td>The patch targets another disc or build</td><td>Use a patch made for the USA disc (<code>SCUS-94254</code>)</td></tr>
       <tr><td><em>Choose your own Legend of Legaia (USA) disc first</em></td><td>No unpatched disc is known yet</td><td>Choose your disc, then drop the patch again</td></tr>
       <tr><td><em>The pack could not be fetched</em></td><td>The hosting site does not let other pages read it</td><td>Download the <code>.lxpack</code> and drop it on the page</td></tr>

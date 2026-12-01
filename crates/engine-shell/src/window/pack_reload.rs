@@ -221,6 +221,9 @@ impl PlayWindowApp {
             Ok(p) => std::sync::Arc::new(p),
             Err(e) => return PackReloadOutcome::Refused(format!("{e:#}")),
         };
+        if let Some(why) = party_change(self.boot_party.as_ref(), &pack.party) {
+            return PackReloadOutcome::Refused(why);
+        }
         let previous = self.session.host.world.expansion.pack.clone();
         if let Err(e) = self.session.host.activate_expansion_pack(pack.clone()) {
             // Activation leaves no pack on failure: put the running one back.
@@ -255,6 +258,32 @@ impl PlayWindowApp {
             ms: t0.elapsed().as_millis().min(u128::from(u32::MAX)) as u32,
         }
     }
+}
+
+/// Why a pack with party `next` cannot go in over a game that booted with
+/// `booted` (`None`: the retail party), if it cannot. The party is in the
+/// boot files (`party_override`), so a game keeps the party it started
+/// with: a pack that adds, drops or changes one is played from a new start,
+/// where the launcher boots the disc with that pack's party or the retail
+/// one.
+fn party_change(
+    booted: Option<&legaia_expansion_format::party::PartySection>,
+    next: &legaia_expansion_format::party::PartySection,
+) -> Option<String> {
+    let next = next.is_active().then_some(next);
+    if booted == next {
+        return None;
+    }
+    let line = |p: Option<&legaia_expansion_format::party::PartySection>| {
+        p.and_then(|p| p.summary())
+            .map(|s| s.line)
+            .unwrap_or_else(|| "the original party".into())
+    };
+    Some(format!(
+        "the party changes ({} -> {}); quit and start again to play it",
+        line(booted),
+        line(next)
+    ))
 }
 
 /// The file or folder name of `path`, for a notice.
@@ -306,6 +335,24 @@ fn collect(root: &Path, at: &Path, out: &mut Vec<(PathBuf, u64, Option<SystemTim
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A pack goes in over a running game only with the party it booted
+    /// with: the same party, or none over a retail boot.
+    #[test]
+    fn a_party_change_waits_for_a_new_start() {
+        use legaia_expansion_format::party::PartySection;
+        let retail = PartySection::default();
+        assert_eq!(party_change(None, &retail), None);
+        let gi: PartySection = toml::from_str(
+            "[[slots]]\nhero = \"vahn\"\nwears = { kind = \"monster\", id = 162 }\n",
+        )
+        .expect("a party");
+        assert!(gi.is_active());
+        assert_eq!(party_change(Some(&gi), &gi), None);
+        let why = party_change(Some(&gi), &retail).expect("dropping the party");
+        assert!(why.contains("the original party"), "{why}");
+        assert!(party_change(None, &gi).is_some(), "adding one");
+    }
 
     /// The signature moves with an edit, ignores an editor's scratch file,
     /// and the watcher reloads once the tree held still for one poll.

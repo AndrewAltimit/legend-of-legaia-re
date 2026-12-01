@@ -235,8 +235,10 @@
       let installed = null;
       try { installed = rt && typeof rt.installed_party_json === 'function' ? JSON.parse(rt.installed_party_json()) : null; } catch (e) { installed = null; }
       const line = (p) => (p && p.line) || 'the original party';
-      if (party && line(party) !== line(installed)
-        && !window.confirm(`${line(party)}: loading this re-installs the disc with that party and ends the game in progress (export a save first to keep it). Load it?`)) {
+      /* Back to the original party (a party pack left the set) re-installs
+       * the disc as well. */
+      if ((party || installed) && line(party) !== line(installed)
+        && !window.confirm(`${party ? line(party) : 'The original party'}: loading this re-installs the disc with that party and ends the game in progress (export a save first to keep it). Load it?`)) {
         api.status('Not loaded: the party would have changed.');
         return false;
       }
@@ -403,18 +405,25 @@
       const rec = await get(id);
       const ids = enabled.filter((x) => x !== id);
       if (!ids.length) {
-        if (typeof api.unload === 'function') api.unload();
+        if (typeof api.unload === 'function') await api.unload();
         enabled = [];
         setReport = null;
         refusedClashes = [];
         await setActive(null);
-      } else {
-        await loadSet(ids);
+      } else if (!(await loadSet(ids))) {
+        await render();
+        return;
       }
-      /* The party a pack gave is in the installed boot files: only loading
-       * the disc again takes it out. */
+      /* The party a pack gave is in the installed boot files: the page
+       * loads the disc again to take it out (the unload asks first; a set
+       * that still loads re-installs it through the engine's answer). */
       if (rec && rec.party && rec.party.line) {
-        api.status(`${rec.name} is off. Its party (${rec.party.line}) stays until the disc is loaded again.`);
+        let still = null;
+        const rt = api.runtime();
+        try { still = rt && typeof rt.installed_party_json === 'function' ? JSON.parse(rt.installed_party_json()) : null; } catch (e) { still = null; }
+        api.status(still && still.line === rec.party.line
+          ? `${rec.name} is off. Its party (${rec.party.line}) stays until the disc is loaded again.`
+          : `${rec.name} is off, and the original party is back: enter the game again.`);
       }
       await render();
     }

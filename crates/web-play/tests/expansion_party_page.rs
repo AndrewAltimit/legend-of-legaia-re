@@ -10,12 +10,13 @@
 use crate::runtime::LegaiaRuntime;
 
 fn delilas_road_bundle() -> Vec<u8> {
-    let dir = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../packs/examples/delilas-road"
-    );
+    example_bundle("delilas-road")
+}
+
+fn example_bundle(name: &str) -> Vec<u8> {
+    let dir = format!("{}/../../packs/examples/{name}", env!("CARGO_MANIFEST_DIR"));
     let files: legaia_expansion_format::PackFiles =
-        legaia_expansion_format::read_files(std::path::Path::new(dir))
+        legaia_expansion_format::read_files(std::path::Path::new(&dir))
             .expect("read")
             .into_iter()
             .filter(|(p, _)| legaia_expansion_format::is_known_path(p))
@@ -33,7 +34,7 @@ fn a_party_pack_reinstalls_the_disc_with_its_party() {
     };
     let mut rt = LegaiaRuntime::new();
     assert!(
-        rt.load_disc(std::fs::read(disc).expect("read the disc"), String::new())
+        rt.load_disc(std::fs::read(&disc).expect("read the disc"), String::new())
             .is_ok()
     );
     let t = std::time::Instant::now();
@@ -85,4 +86,23 @@ fn a_party_pack_reinstalls_the_disc_with_its_party() {
         !again["warnings"].to_string().contains("re-installed"),
         "{again}"
     );
+    // A pack with no party over the installed one (the Delilas pack turned
+    // off, or a hot reload that dropped its party.toml): the page is asked
+    // to load its disc again, which brings the retail party back.
+    let other: serde_json::Value =
+        serde_json::from_str(&rt.load_expansion_core(&example_bundle("hard-mode"))).unwrap();
+    assert_eq!(other["ok"], false, "{other}");
+    assert_eq!(other["party_restore"], true, "{other}");
+    assert!(
+        rt.load_disc(std::fs::read(&disc).expect("read the disc"), String::new())
+            .is_ok()
+    );
+    assert_eq!(rt.installed_party_json(), "null");
+    let v: serde_json::Value =
+        serde_json::from_str(&rt.load_expansion_core(&example_bundle("hard-mode"))).unwrap();
+    assert_eq!(v["ok"], true, "{v}");
+    rt.enter_field("town01").expect("enter Rim Elm");
+    let host = rt.scene_host.host().expect("a host");
+    let names: Vec<&str> = (0..3).map(|i| host.world.party_name(i)).collect();
+    assert_eq!(names, ["Vahn", "Noa", "Gala"]);
 }

@@ -377,7 +377,9 @@ impl LegaiaRuntime {
     }
 
     /// Drop the active expansion pack: the game as it shipped. Its progress
-    /// is kept dormant and written back into the next save.
+    /// is kept dormant and written back into the next save. A party the
+    /// pack installed stays in the boot files until the page loads its disc
+    /// again ([`Self::installed_party_json`] says whether one is in).
     pub fn unload_expansion(&mut self) {
         if let Some(host) = self.scene_host.host_mut() {
             host.world.deactivate_expansion();
@@ -465,6 +467,22 @@ impl LegaiaRuntime {
         // module and hands the files to `install_party_files`, then loads
         // the pack again.
         let mut warnings = warnings;
+        // Another party is in the boot files (an earlier pack's, or this
+        // pack's before an edit dropped or changed it): only the disc as it
+        // was loaded takes it out. The answer asks the page to load its disc
+        // again (`party_restore`), which installs the retail party, and then
+        // this pack again.
+        let wanted = pack.party.is_active().then_some(&pack.party);
+        if self.party_applied.is_some() && self.party_applied.as_ref() != wanted {
+            let mut v: serde_json::Value = serde_json::from_str(&info_json(
+                Some(&pack),
+                &["party.toml: another party is installed; the disc is loaded again first".into()],
+                &warnings,
+            ))
+            .unwrap_or_default();
+            v["party_restore"] = json!(true);
+            return v.to_string();
+        }
         if pack.party.is_active() {
             match self.party_install_needed(&pack.party) {
                 Ok(true) => {

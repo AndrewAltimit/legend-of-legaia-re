@@ -149,6 +149,7 @@ impl PlayWindowApp {
             slot_gpu: None,
             netplay: None,
             pack_reload: None,
+            boot_party: None,
             netplay_menu: None,
             slot_marquee_clock: Default::default(),
             slot_dots: Vec::new(),

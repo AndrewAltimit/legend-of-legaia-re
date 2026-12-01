@@ -1955,6 +1955,23 @@ div.play-vis-head { cursor: default; }
     }
   }
 
+  /* Take an installed party out of the boot files: install the disc as the
+   * player loaded it (with any disc patch) again, over the same runtime, as
+   * the party install itself does. The game in progress ends, as with a
+   * new disc. Empty on success, else why not. */
+  async function restoreRetailParty() {
+    if (!runtime || !disc) return 'the disc is not loaded';
+    try { await disc.loadInto(runtime); } catch (e) {
+      return `the disc did not load again (${e && e.message ? e.message : e})`;
+    }
+    return '';
+  }
+
+  /* Whether the boot files carry a pack's party. */
+  function partyInstalled() {
+    try { return !!(runtime && typeof runtime.installed_party_json === 'function' && JSON.parse(runtime.installed_party_json())); } catch (e) { return false; }
+  }
+
   /* The engine's answer to the last load (`load_expansion`'s JSON). A pack
    * with no party sets it before the first await, so a caller that reads it
    * straight after the call sees the outcome. */
@@ -1970,6 +1987,28 @@ div.play-vis-head { cursor: default; }
       lastExpansionInfo = { ok: false, errors: [String(e && e.message ? e.message : e)] };
       expansionMsg(`Could not load ${from}: ${e.message || e}`, true);
       return;
+    }
+    /* Another pack's party is in the boot files (or this pack's before an
+     * edit dropped or changed it): the disc as it was loaded puts the
+     * original party back, then the pack loads again - and installs its
+     * own party below, if it has one. */
+    let partyRestored = false;
+    if (!info.ok && info.party_restore) {
+      lastExpansionInfo = { ok: false, pending: true, errors: ['the original party is being put back'] };
+      expansionMsg(`Loading ${from}: putting the original party back...`);
+      const err = await restoreRetailParty();
+      if (err) {
+        lastExpansionInfo = { ok: false, errors: [err] };
+        expansionMsg(`${from} was not loaded: ${err}`, true);
+        expansionShow(null);
+        return;
+      }
+      partyRestored = true;
+      try { info = JSON.parse(runtime.load_expansion(bytes)); lastExpansionInfo = info; } catch (e) {
+        lastExpansionInfo = { ok: false, errors: [String(e && e.message ? e.message : e)] };
+        expansionMsg(`Could not load ${from}: ${e.message || e}`, true);
+        return;
+      }
     }
     if (!info.ok && info.party_needed && typeof runtime.install_party_files === 'function') {
       lastExpansionInfo = { ok: false, pending: true, errors: ['the party module is installing the pack\'s party'] };
@@ -1997,7 +2036,8 @@ div.play-vis-head { cursor: default; }
     const p = info.pack;
     const by = p.authors && p.authors.length ? ` by ${p.authors.join(', ')}` : '';
     const warn = info.warnings && info.warnings.length ? ` (${info.warnings.length} warning(s))` : '';
-    expansionMsg(`On: ${p.name} ${p.version}${by}${warn} - experimental and incomplete, still changing. Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.`);
+    const restored = partyRestored && !info.party_needed ? ' The original party is back: enter the game again.' : '';
+    expansionMsg(`On: ${p.name} ${p.version}${by}${warn}${restored} - experimental and incomplete, still changing. Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.`);
     expansionShow(info);
   }
 
@@ -2142,7 +2182,7 @@ div.play-vis-head { cursor: default; }
     load: async (bytes, from) => { await loadExpansionBytes(bytes, from); return lastExpansionInfo; },
     status: expansionMsg,
     /* The last pack of a set turned off: the card's Disable. */
-    unload: () => expansionUnloadBtn.click(),
+    unload: () => expansionUnload(),
     mount: document.getElementById('expansion-library'),
   }) : null;
 
@@ -2179,7 +2219,9 @@ div.play-vis-head { cursor: default; }
     });
   })();
 
-  expansionUnloadBtn.addEventListener('click', () => {
+  /* Every pack off. A party a pack installed is taken out too, by loading
+   * the disc again (asked first: the game in progress ends). */
+  async function expansionUnload() {
     if (!runtime) return;
     const onPackMap = !!activePackMap;
     try { runtime.unload_expansion(); } catch (e) { console.warn(e); }
@@ -2190,8 +2232,19 @@ div.play-vis-head { cursor: default; }
       supersedeStarts();
       if (view) { try { view.stop(); } catch (e) {} }
     }
-    expansionMsg('Off: the game as it shipped. The pack\'s progress stays in your saves.');
-  });
+    let partyNote = '';
+    if (partyInstalled()) {
+      if (window.confirm('Put the original party back? The disc loads again and the game in progress ends (export a save first to keep it).')) {
+        if (view) { try { supersedeStarts(); view.stop(); } catch (e) {} }
+        const err = await restoreRetailParty();
+        partyNote = err ? ` The pack's party stays: ${err}.` : ' The original party is back: enter the game again.';
+      } else {
+        partyNote = ' The pack\'s party stays until the disc is loaded again.';
+      }
+    }
+    expansionMsg(`Off: the game as it shipped. The pack's progress stays in your saves.${partyNote}`);
+  }
+  expansionUnloadBtn.addEventListener('click', () => { expansionUnload(); });
 
   /* ---------------- disc patch + the Mods line ---------------- */
 

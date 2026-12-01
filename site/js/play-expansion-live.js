@@ -64,6 +64,16 @@
         r = Object.assign({ reentered: false, map: null }, info || {});
       } else {
         try { r = v.reloadExpansion(bytes); } catch (e) { r = { ok: false, errors: [String(e && e.message ? e.message : e)] }; }
+        /* The edit changed the party (added, changed or dropped
+         * `party.toml`): the party is in the boot files, so the page's full
+         * load takes it - the disc re-installed, the game in progress
+         * ended - instead of a reload in place. */
+        if (!r.ok && (r.party_restore || r.party_needed)) {
+          const info = api.loadPack(bytes, from);
+          r = Object.assign({ reentered: false, map: null }, info || {});
+          r.totalMs = Math.round(performance.now() - t0);
+          return r;
+        }
         if (r.ok) {
           if (api.adopted) api.adopted(bytes);
           api.status(`Reloaded ${from}${r.reentered ? ` on ${r.map}` : ''} (${Math.round(performance.now() - t0)} ms).`);
