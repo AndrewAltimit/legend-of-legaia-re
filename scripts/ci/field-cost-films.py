@@ -176,7 +176,8 @@ def film_rows(label, vsyncs):
 
 def film_frames(label, out, vsyncs):
     """The retail film's game frames (a mode-3 vsync whose ring cursor moved), each with
-    the engine's price on the last game tick at or before it, in the film's first scene."""
+    the engine's price of the frame that push closes (its last vsync's row), in the
+    film's first scene."""
     eng, ring, _ = engine_side(out / label)
     if not eng:
         return None
@@ -188,7 +189,13 @@ def film_frames(label, out, vsyncs):
             continue
         if prev is not None and r["ring_cur"] != prev["ring_cur"]:
             v = int(r["vsync"])
-            e = next((eng[t] for t in range(v, max(v - 6, -1), -1) if t in eng and eng[t]["fired"] == "1"), None)
+            # The push at `v` stores the frame that just closed, whose price
+            # the engine row of its last vsync holds, a mid-frame revision
+            # (a score burst's charge, `World::charge_score_vblank`)
+            # included; the game tick that fires at `v` opens the next.
+            e = eng.get(v - 1)
+            if e is None or e["fired"] == "1":
+                e = next((eng[t] for t in range(v, max(v - 6, -1), -1) if t in eng and eng[t]["fired"] == "1"), None)
             if e is not None and e["scene"] == scene0 and int(e["cost"]) >= 0 and \
                     (int(e["dec_draws"]) or int(e["ground"]) or int(e["npcs"])):
                 frames.append((int(r["frame_cost"]), int(r["step"]), int(e["cost"])))
