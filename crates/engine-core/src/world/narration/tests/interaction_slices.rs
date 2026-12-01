@@ -896,3 +896,39 @@ fn player_aimed_class_bits_land_on_the_player() {
     w.install_field_player(0);
     assert_eq!(w.actors[0].move_state.flags & 0x0020_2000, 0);
 }
+
+/// A talk's `CD <id> ..` box test on another placement reads that actor
+/// where it stands (`FUN_8003C83C` into `s5`, the `0x4D` arm on `s5`'s
+/// `+0x14` / `+0x18`), not where its context was last seated.
+/// REF: FUN_801DE840 (case 0x4D), FUN_8003C83C
+#[test]
+fn a_talks_box_test_reads_where_the_named_placement_stands() {
+    let mut w = talk_world_with_target();
+    // Slot 2 stands at (900, 900), tile (6, 6); its context still holds 0.
+    run_talk(
+        &mut w,
+        vec![
+            0xCD, 0x26, 0x06, 0x06, 0x08, 0x08, 0x04, 0x00, 0x50, 0x10, 0x21,
+        ],
+    );
+    assert!(w.system_flag_test(0x010), "the box test read the live seat");
+    assert_eq!(w.npcs.positions.get(&2), Some(&(900, 900)));
+}
+
+/// A system-script op on a placement (`CC <id> ..`, run on the actor the id
+/// resolves to) reads the placement where it stands; a seat it only read is
+/// no move, so a wanderer's motion survives it.
+#[test]
+fn a_system_script_actor_op_leaves_a_walked_placement_where_it_stands() {
+    let mut w = talk_world_with_target();
+    // `CC 26 41 10 00 00 00`: the clip rate, a word op that moves nobody.
+    w.load_field_script_at(vec![0xCC, 0x26, 0x41, 0x10, 0x00, 0x00, 0x00, 0x21], 0);
+    w.step_field();
+    assert_eq!(w.npcs.positions.get(&2), Some(&(900, 900)));
+    let c = &w.field_vm.channels[1].ctx;
+    assert_eq!(
+        (c.world_x, c.world_z),
+        (900, 900),
+        "the context took the live seat"
+    );
+}

@@ -1489,7 +1489,8 @@ pub(in crate::world) fn is_resolved_actor_4c(sub: u8) -> bool {
 pub(in crate::world) fn npc_word_op_slot(world: &World, bytecode: &[u8], pc: usize) -> Option<u8> {
     let b = *bytecode.get(pc)?;
     let routed = match b & 0x7F {
-        0x22 | 0x23 | 0x2B..=0x2D => true,
+        // `4D` (the box test) reads `s5`'s `+0x14` / `+0x18` (case 0x4D).
+        0x22 | 0x23 | 0x2B..=0x2D | 0x4D => true,
         0x4C => bytecode
             .get(pc + 2)
             .is_some_and(|&sub| sub == 0xC3 || is_resolved_actor_4c(sub)),
@@ -1560,14 +1561,11 @@ pub(in crate::world) fn step_npc_word_op(
         };
     };
     let mut target_ctx = host.world.field_vm.channels[ci].ctx.clone();
-    // Op `34 3x` reads the actor's live `+0x14` / `+0x18`; a leg moves the
-    // drawn placement, not this context.
-    if b & 0x7F == 0x34
-        && let Some(&(x, z)) = host.world.npcs.positions.get(&slot)
-    {
-        target_ctx.world_x = x as u16;
-        target_ctx.world_z = z as u16;
-    }
+    // Every op reads the actor's live `+0x14` / `+0x18` (op `34 3x`'s
+    // install among them); a leg moves the drawn placement, not this
+    // context ([`World::seat_ctx_on_live_npc`]).
+    host.world.seat_ctx_on_live_npc(slot, &mut target_ctx);
+    let before = Some((target_ctx.world_x, target_ctx.world_z));
     // The port keeps a placement's legs in its own leg state, which the
     // caller has already tested (`World::npc_leg_in_flight`); a halt bit the
     // channel's context still carries from an earlier leg or acquire is not
@@ -1586,12 +1584,6 @@ pub(in crate::world) fn step_npc_word_op(
     host.world.field_vm.executing_channel = None;
     // A seat (`A3 <id> x z`, `CC <id> 51 x z ..`, `CC <id> C3`) lands on the
     // NPC's `+0x14` / `+0x18` at once, ending any leg it had in flight.
-    let before = host
-        .world
-        .field_vm
-        .channels
-        .get(ci)
-        .map(|c| (c.ctx.world_x, c.ctx.world_z));
     let reseat = b & 0x7F == 0x4C && id.bytecode.get(id.pc + 2) == Some(&0xC3);
     let effect_op = b & 0x7F == 0x34;
     if reseat || (!effect_op && before != Some((target_ctx.world_x, target_ctx.world_z))) {

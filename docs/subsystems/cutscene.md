@@ -2314,6 +2314,12 @@ spawned alongside a cutscene timeline in
 - The timeline's cross-context pokes run against the resolved channel context (the acquirer
   clears the target's halt bit - the poke from the owner is the resume signal). Scripted moves
   write through to `World::npcs.positions`, so the field render and interact probes follow.
+  The other way round, the op reads the placement where it stands: retail has one `+0x14` /
+  `+0x18` per actor, which its walks write and the op's `s5` reads, so a placement's walked,
+  wandered or eased position is taken onto its context before any op on it runs
+  (`World::seat_ctx_on_live_npc`; a seat the same slice already wrote stays). A `CD <id>` box
+  test from a timeline, a talk or a placement slice once read the seat the context last took
+  and missed an actor that had walked into the box.
 - A `0x4B` poke is not a clip cue: the arm writes the actor's VDF morph lanes (the sub-entry
   bytes at `+0xB0`, the ramp velocities at `+0xB8` / `+0xC8`) and never touches `+0x5C`, so it
   lands on `World::npcs.morphs`

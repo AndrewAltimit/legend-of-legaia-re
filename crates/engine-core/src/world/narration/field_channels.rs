@@ -115,6 +115,23 @@ impl World {
         std::iter::once(key).chain(instance)
     }
 
+    /// Seat a copy of placement `slot`'s context on where its actor stands.
+    /// Retail has one `+0x14` / `+0x18` per actor, which its walks write and
+    /// every op on it reads; the port keeps the live position in
+    /// [`crate::world::FieldNpcState::positions`] (the walk kernel, the
+    /// motion VM, the wander and the eases write there) and the context's
+    /// copy where a script last seated it. An op stepped on the context reads
+    /// the live one first; a placement with no surfaced position keeps its
+    /// context's seat.
+    ///
+    /// REF: FUN_801DE840 (`s5`'s `+0x14` / `+0x18`), FUN_8003C83C
+    pub(crate) fn seat_ctx_on_live_npc(&self, slot: u8, ctx: &mut vm::field::FieldCtx) {
+        if let Some(&(x, z)) = self.npcs.positions.get(&slot) {
+            ctx.world_x = x as u16;
+            ctx.world_z = z as u16;
+        }
+    }
+
     /// The flat record (script id) object-bind channel `key` runs:
     /// the key itself for the first object a record binds.
     pub(crate) fn object_key_record(&self, key: u16) -> u16 {
@@ -758,7 +775,7 @@ impl World {
         // one of these is executing; the live vector is moved out for the
         // borrow, so they read this copy (`World::channel_view`).
         self.field_vm.stepping_view = channels.clone();
-        let pre_pos: Vec<(u16, u16)> = channels
+        let mut pre_pos: Vec<(u16, u16)> = channels
             .iter()
             .map(|c| (c.ctx.world_x, c.ctx.world_z))
             .collect();
@@ -905,6 +922,17 @@ impl World {
                 if let Some(ci) = target.filter(|&ci| channels[ci].object_bind) {
                     let key = channels[ci].placement_index;
                     self.mirror_object_tick_bits(key, &mut channels[ci].ctx.local_flags);
+                }
+                // A placement the op names is read where it stands
+                // ([`World::seat_ctx_on_live_npc`]); the seat it reads is not
+                // a move the write-through below has to carry. A seat this
+                // slice already wrote is newer than the live one, and stays.
+                if let Some(ci) = target.filter(|&ci| !channels[ci].object_bind)
+                    && (channels[ci].ctx.world_x, channels[ci].ctx.world_z) == pre_pos[ci]
+                    && let Ok(slot) = u8::try_from(channels[ci].placement_index)
+                {
+                    self.seat_ctx_on_live_npc(slot, &mut channels[ci].ctx);
+                    pre_pos[ci] = (channels[ci].ctx.world_x, channels[ci].ctx.world_z);
                 }
                 let object_words = target.filter(|&ci| channels[ci].object_bind).map(|ci| {
                     let c = &channels[ci].ctx;

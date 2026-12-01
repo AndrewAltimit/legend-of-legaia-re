@@ -415,6 +415,8 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   <h3>A voice line slows the frame that starts it</h3>
   <p>The clip&rsquo;s start issues its CD commands mid-frame and its polls load the rest, so in retail that frame already runs five vsyncs and the pacer (the routine that sets the frame step) steps up from the next. The port priced the frame before its scripts ran and fell two vsyncs off retail&rsquo;s grid for the whole line; over Zeto&rsquo;s defeat the camera rows off retail fall from <code>531</code> to <code>204</code>.</p>
   <p>Unlike the two list-order rules above, this one is a priced cost with settings behind it: the engine prices a field frame under a clip&rsquo;s read (<code>World::field_xa_polled_cost</code>) behind <code>WorldToggles::field_frame_span_law</code>, on the machine that <code>WorldToggles::field_cd_timing</code> names. Play runs a console&rsquo;s timing; the harnesses, films and comparison runs use PCSX-Redux&rsquo;s, the recordings&rsquo; machine.</p>
+  <h3>An op on a placement reads where it stands</h3>
+  <p>Retail keeps one position per actor, which the actor&rsquo;s walks write and every script op aimed at it reads. The port keeps the walked position apart from the copy a script last seated, so before any op on a placement it takes the walked position onto that copy. A timeline&rsquo;s box test on a placement that had walked into the box once read the old seat and missed it.</p>
 </section>
 
 <section class="doc-section" id="ending-credits" data-doc="-">

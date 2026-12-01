@@ -899,7 +899,11 @@ impl World {
             // `B4 <id> ..` lights and ambient installs are the same shape:
             // the arm works off the swapped-in `s5`. `jagaroom` `P1[8]`,
             // `nilboa` `P1[6]` and `noaru` `P1[6]` stage them on their helpers.
-            let seat_target = (matches!(op, 0x23 | 0x34) && !player_seat)
+            // So is a box test on another placement (`CD <id> ..`): the `0x4D`
+            // arm reads `s5`'s `+0x14` / `+0x18`, the named actor where it
+            // stands, not the talker's.
+            // REF: FUN_801DE840 (case 0x4D)
+            let seat_target = (matches!(op, 0x23 | 0x34 | 0x4D) && !player_seat)
                 .then(|| {
                     crate::world::prop_interact::npc_word_op_slot(host.world, &id.bytecode, id.pc)
                 })

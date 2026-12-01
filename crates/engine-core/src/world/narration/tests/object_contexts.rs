@@ -245,3 +245,43 @@ fn a_placement_prologue_cflag_write_reaches_the_objects_prop() {
         "the prop the collision layer reads"
     );
 }
+
+/// A placement slice's `CD <id> ..` box test on another placement reads that
+/// actor where it stands (`FUN_8003C83C` into `s5`, the `0x4D` arm on `s5`'s
+/// `+0x14` / `+0x18`), not where its context was last seated; and the seat
+/// it read is no move for the slice's write-through to carry.
+/// REF: FUN_801DE840 (case 0x4D), FUN_8003C83C
+#[test]
+fn a_placement_slice_box_test_reads_where_the_other_placement_walked_to() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+
+    let mut w = World::new();
+    // Placement 3's record: the load marker, `CD 05` box (16..18, 16..18),
+    // inside: `50 10` (set system flag 0x010); outside skips it.
+    let man = vec![
+        0x24, 0xCD, 0x05, 0x10, 0x10, 0x12, 0x12, 0x04, 0x00, 0x50, 0x10, 0x21,
+    ];
+    w.field_vm.channels_man = Some(std::sync::Arc::new(man));
+    let chan = |slot: usize, x: u16, done: bool| FieldChannel {
+        placement_index: slot,
+        ctx: FieldCtx {
+            script_id: slot as u16,
+            world_x: x,
+            world_z: x,
+            field_72: 0x1000,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done,
+        object_bind: false,
+    };
+    w.field_vm.channels = vec![chan(3, 0x40, false), chan(5, 0x40, true)];
+    // Placement 5 has walked into the box since its context was seated.
+    let live = (17 * 128 + 64, 17 * 128 + 64);
+    w.npcs.positions.insert(5, live);
+    w.step_field_channel_prologues(Some(3));
+    assert!(w.system_flag_test(0x010), "the box test read the live seat");
+    assert_eq!(w.npcs.positions.get(&5), Some(&live));
+}
