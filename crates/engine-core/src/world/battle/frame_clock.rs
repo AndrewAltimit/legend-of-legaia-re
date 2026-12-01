@@ -173,13 +173,24 @@ impl World {
                         } else {
                             0
                         };
+                        // The pool at the walker's own cycles, the parts
+                        // alone at the fitted tick weight
+                        // (`frame_clock::leaf_walker_work`).
+                        let (tick, walker) = if self.toggles.battle_leaf_walker {
+                            (
+                                self.battle_frame_parts_cost(),
+                                legaia_engine_battle_loop::frame_clock::leaf_walker_work(
+                                    &self.effect_walk_counts(),
+                                ),
+                            )
+                        } else {
+                            (self.battle_frame_tick_cost(), 0)
+                        };
                         legaia_engine_battle_loop::frame_clock::leaf_frame_work(
-                            &u,
-                            c.shadows,
-                            backdrop,
-                            self.battle_frame_tick_cost(),
+                            &u, c.shadows, backdrop, tick,
                         )
                         .saturating_add(walk)
+                        .saturating_add(walker)
                         .saturating_sub(short)
                     }
                     _ => line,
@@ -685,6 +696,13 @@ impl World {
             effect_pool_cost(self.live_effect_pool_children())
         };
         parts.saturating_mul(EFFECT_PART_COST).saturating_add(pool)
+    }
+
+    /// [`Self::battle_frame_tick_cost`]'s move-VM parts alone, without the
+    /// effect pool.
+    pub fn battle_frame_parts_cost(&self) -> u16 {
+        let (parts, _) = self.battle_frame_load();
+        parts.saturating_mul(legaia_engine_battle_loop::frame_clock::EFFECT_PART_COST)
     }
 
     /// The effect walker's branches since the last priced pass, and the

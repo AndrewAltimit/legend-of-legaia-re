@@ -242,6 +242,13 @@ pub struct WorldToggles {
     /// (`frame_clock::leaf_party_shortfall`). On by default; the session
     /// lowers it from `LEGAIA_BATTLE_LEAF_PARTY=0`.
     pub battle_leaf_party: bool,
+    /// Under [`Self::battle_census_retail_culls`], the effect pool priced by
+    /// the walker's branches at the retail walker's own cycles
+    /// (`frame_clock::leaf_walker_work`), retired children's overrun
+    /// advances among them, in place of the flat price a live child scaled
+    /// with the move-VM parts. On by default; the session lowers it from
+    /// `LEGAIA_BATTLE_LEAF_WALKER=0`.
+    pub battle_leaf_walker: bool,
     /// Which machine's CD response timing a battle frame's cost reads while a
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
@@ -853,6 +860,7 @@ impl WorldToggles {
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
+            battle_leaf_walker: true,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,

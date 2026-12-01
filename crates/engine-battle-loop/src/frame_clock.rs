@@ -761,6 +761,26 @@ pub const fn leaf_party_shortfall(members: u8) -> u16 {
     ((empty * LEAF_PARTY_MEMBER_CYCLES + CYCLES_PER_HBLANK / 2) / CYCLES_PER_HBLANK) as u16
 }
 
+/// The effect walker's share of a leaf-priced battle frame, in hblanks: the
+/// branches its walks took since the last priced pass at the retail walker's
+/// own cycles ([`crate::derived_cost::walker_cycles`], counted in
+/// `retail-exec`), less the call and the one sweep every frame makes, which
+/// [`LEAF_FRAME_BASE`] already holds. Unscaled: these are instruction counts,
+/// not a fitted weight.
+///
+/// The flat price a live child ([`EFFECT_POOL_CHILD_COST_MILLI`] at
+/// [`LEAF_TICK_MILLI`]) sees no retired child, and the walker's dearest
+/// branch is a retired child's overrun advance: inside Caruban's Fire Breath
+/// on a lone Vahn (a recording's state at vsync `132`, `retail-exec
+/// battle-cost --mode parts`) `506` of them cost `35` hblanks of a `549`
+/// frame, the census reads the runner's primitives within a few, and the
+/// flat price read the breath's flame frames `30` to `70` under retail's.
+pub fn leaf_walker_work(c: &EffectWalkCounts) -> u16 {
+    use crate::derived_cost as d;
+    let fixed = u64::from(d::WALKER_CALL_CYCLES) + u64::from(d::WALKER_SWEEP_CYCLES);
+    d::hblanks(d::walker_cycles(c).saturating_sub(fixed)).min(u64::from(u16::MAX)) as u16
+}
+
 /// The units [`leaf_frame_work`] prices, in [`LEAF_UNIT_MILLI`]'s order.
 pub const fn leaf_units(u: &crate::derived_cost::DerivedUnits, shadows: u32) -> [u32; 11] {
     [
@@ -1398,6 +1418,32 @@ mod tests {
         assert_eq!(leaf_party_shortfall(1), 13);
         assert_eq!(leaf_party_shortfall(0), 13);
         assert_eq!(leaf_party_shortfall(4), 0);
+    }
+
+    /// An idle walk (one call, one sweep) is the leaves' base already; every
+    /// other branch costs the walker's own cycles, unscaled.
+    #[test]
+    fn the_leaves_price_the_walker_past_its_idle_walk() {
+        let idle = EffectWalkCounts {
+            live_sweeps: 1,
+            ..Default::default()
+        };
+        assert_eq!(leaf_walker_work(&idle), 0);
+        assert_eq!(leaf_walker_work(&EffectWalkCounts::default()), 0);
+        // Inside Caruban's breath on a lone Vahn the runner reads `506`
+        // overrun advances of seventeen retired children, `75751` cycles.
+        let breath = EffectWalkCounts {
+            live_sweeps: 1,
+            overruns: 506,
+            ..Default::default()
+        };
+        assert_eq!(leaf_walker_work(&breath), 35);
+        // Two more sweeps at step `3`.
+        let step3 = EffectWalkCounts {
+            live_sweeps: 3,
+            ..Default::default()
+        };
+        assert_eq!(leaf_walker_work(&step3), 4);
     }
 
     /// The `--cd-trace` recordings' `CdlReadS`-to-`Pause` spans, each within a
