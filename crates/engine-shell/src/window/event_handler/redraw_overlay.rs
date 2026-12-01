@@ -169,6 +169,17 @@ impl PlayWindowApp {
             )
         });
         let (mut hud, hud_groups) = self.build_hud(w, h, &screens, venue.as_ref());
+        // The pause menu's text comes unclipped (it is the whole list while
+        // the menu is up): the UI layout measures its windows whole, then
+        // nothing past the stage shows.
+        let pause_menu_up = matches!(self.boot_ui, BootUiState::FieldMenu { .. });
+        let menu_text_whole: Vec<legaia_engine_ui::TextDraw> = if pause_menu_up {
+            let whole = hud.clone();
+            self.clip_pause_menu_to_stage(&mut hud, w, h);
+            whole
+        } else {
+            Vec::new()
+        };
         hud.extend(field_hud_draws.text.iter().copied());
         // Post-battle spoils panel. The XP / gold / drops a victory
         // credits used to land with no on-screen acknowledgement at all
@@ -242,6 +253,8 @@ impl PlayWindowApp {
         // yet) it places with the Save screen, as the page places its one
         // list.
         let mut menu_chrome = self.field_menu_chrome_sprite_draws(w, h);
+        let menu_chrome_whole = menu_chrome.clone();
+        self.clip_pause_menu_to_stage(&mut menu_chrome, w, h);
         {
             let base = save_chrome_draw_vec.len() as u32;
             let (mut save_sprites, darken) = self.save_select_chrome_sprite_draws(w, h);
@@ -350,11 +363,13 @@ impl PlayWindowApp {
             let (battle_text, rest) = hud.split_at_mut(hud_groups.battle.end);
             let battle_text = &mut battle_text[hud_groups.battle.clone()];
             let _ = rest;
-            self.apply_ui_layout(
+            let glides = self.battle_layout_glides(w, h);
+            self.apply_ui_layout_glides(
                 UiGroup::Battle,
                 w,
                 h,
                 &mut [&mut battle_chrome, battle_text],
+                &glides,
             );
             // The post-battle report's framed windows place like dialogue
             // windows: centred, grown from the nearer edge.
@@ -383,7 +398,18 @@ impl PlayWindowApp {
                 } else {
                     &mut save_chrome_draw_vec[0..0]
                 };
-                self.apply_ui_layout_windows(
+                // Measured whole, the screen a press left named: it leads
+                // each carry's list (`PauseScreenCarry::carried`).
+                let save_whole = save_sprites.to_vec();
+                let text_whole = menu_text_whole
+                    .get(hud_groups.menu.clone())
+                    .unwrap_or_default();
+                let leaving = [
+                    0..self.pause_sprite_carry.borrow().carried(),
+                    0..0,
+                    0..self.pause_text_carry.borrow().carried(),
+                ];
+                self.apply_ui_layout_windows_measured(
                     UiGroup::Menu,
                     w,
                     h,
@@ -392,6 +418,10 @@ impl PlayWindowApp {
                         save_sprites,
                         &mut hud[hud_groups.menu.clone()],
                     ],
+                    legaia_engine_ui::ui_layout::Measure {
+                        unclipped: &[&menu_chrome_whole, &save_whole, text_whole],
+                        leaving: &leaving,
+                    },
                     &windows,
                 );
             }

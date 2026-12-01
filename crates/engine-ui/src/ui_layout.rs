@@ -48,7 +48,7 @@ pub const MIN_EXTRA: f32 = 16.0;
 
 /// The share of the smaller of two overlapping quads their overlap must
 /// cover for [`Join::Overlap`] to join them.
-const OVERLAP_SHARE: f32 = 0.25;
+const OVERLAP_SHARE: f32 = 0.5;
 
 /// The margin, in stage pixels, every placed element keeps from the frame's
 /// edges: a preset never draws a window, a panel or a line of text where an
@@ -140,6 +140,13 @@ pub struct LayoutRule {
     pub snap: Option<i32>,
     /// Scale about the anchor (resolved to whole surface pixels).
     pub scale: f32,
+    /// The stage rect `[x, y, w, h]` the rule keeps inside the frame, in
+    /// place of what its elements draw this frame: where they stand at
+    /// rest. For a family whose windows slide in and out in pieces (the
+    /// battle HUD's command chips, its item and magic windows), so a piece
+    /// mid-slide never moves the rest of the rule. `None` keeps what is
+    /// drawn.
+    pub keep: Option<[i32; 4]>,
 }
 
 impl Default for LayoutRule {
@@ -155,6 +162,7 @@ impl Default for LayoutRule {
             offset: [0, 0],
             snap: None,
             scale: 1.0,
+            keep: None,
         }
     }
 }
@@ -183,6 +191,11 @@ impl LayoutRule {
 
     fn snap(mut self, margin: i32) -> Self {
         self.snap = Some(margin);
+        self
+    }
+
+    fn keep(mut self, rest: [i32; 4]) -> Self {
+        self.keep = Some(rest);
         self
     }
 
@@ -223,7 +236,7 @@ impl LayoutRule {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Join {
-    /// Quads that overlap over a quarter of the smaller one: windows that
+    /// Quads that overlap over half of the smaller one: windows that
     /// abut or whose borders cross by a row stay apart (the battle roster
     /// panels, the item window over them), and a window's own pieces join
     /// through its glyphs and its fill.
@@ -319,20 +332,32 @@ fn wide_spec(k: f32) -> LayoutSpec {
             // The top row: the breadcrumb trail and the acting member's plaque
             // on the left, the target plaque (right-aligned to 312) on the
             // right.
-            LayoutRule::named("top-left", [-FAR, -FAR, FAR + 200, FAR + 30], Left, Top, k),
-            LayoutRule::named("top-right", [200, -FAR, FAR, FAR + 30], Right, Top, k),
+            LayoutRule::named("top-left", [-FAR, -FAR, FAR + 200, FAR + 30], Left, Top, k)
+                .keep([8, 8, 192, 22]),
+            LayoutRule::named("top-right", [200, -FAR, FAR, FAR + 30], Right, Top, k)
+                .keep([200, 8, 112, 22]),
             // The outer roster panels (102x48 each) to the frame's sides,
             // growing from the stage's middle row like everything below, so
             // they stay level with the middle panel.
             LayoutRule::named("panel-left", [-FAR, 140, FAR + 140, FAR], Left, Middle, k)
-                .min(90, 40),
-            LayoutRule::named("panel-right", [180, 140, FAR, FAR], Right, Middle, k).min(90, 40),
+                .min(90, 40)
+                .keep([7, 164, 102, 48]),
+            LayoutRule::named("panel-right", [180, 140, FAR, FAR], Right, Middle, k)
+                .min(90, 40)
+                .keep([211, 164, 102, 48]),
             // Everything else - the middle panel, the active-member bar and
             // its AP plate, the command ring and round prompt, the item and
             // magic windows over the panels, the intro names, the enemy
             // target strip - scales about the stage centre as one
             // composition, so windows that abut in retail still abut.
-            LayoutRule::named("centre", [-FAR, -FAR, 2 * FAR, 2 * FAR], Centre, Middle, k),
+            //
+            // Each rule keeps its rest box inside the frame (the panels at
+            // y 164, the centre's windows between the plaque row and the
+            // panels' foot), not what it draws: the chips, the panels and
+            // the item and magic windows slide in and out in pieces, and a
+            // piece mid-slide must not move the rest.
+            LayoutRule::named("centre", [-FAR, -FAR, 2 * FAR, 2 * FAR], Centre, Middle, k)
+                .keep([8, 24, 304, 188]),
         ],
     };
     let field_hud = GroupRules {
@@ -658,10 +683,60 @@ pub fn apply(
     frame: &LayoutFrame,
     layers: &mut [&mut [TextDraw]],
 ) {
+    apply_glides(preset, group, frame, layers, &[]);
+}
+
+/// One piece of a surface a host names for [`apply_glides`]: an element on
+/// a glide between two seats, as stage rects `[x, y, w, h]` (where it is
+/// drawn this frame, where the glide raised it and where it lands).
+///
+/// A glide that runs between two rules' regions (a battle command's chip
+/// flying from the ring up onto the breadcrumb trail) would be placed by
+/// one rule and then the other, jumping between them where it crosses. Its
+/// draws are placed by both instead, blended by how far along the glide it
+/// is: from where its starting rule puts it to where its landing rule does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Glide {
+    pub drawn: [i32; 4],
+    pub from: [i32; 4],
+    pub to: [i32; 4],
+}
+
+impl Glide {
+    /// How far along the glide `drawn` is, `0` at `from` and `1` at `to`.
+    fn progress(&self) -> f32 {
+        let (dx, dy) = (
+            (self.to[0] - self.from[0]) as f32,
+            (self.to[1] - self.from[1]) as f32,
+        );
+        let len = dx * dx + dy * dy;
+        if len == 0.0 {
+            return 1.0;
+        }
+        let (px, py) = (
+            (self.drawn[0] - self.from[0]) as f32,
+            (self.drawn[1] - self.from[1]) as f32,
+        );
+        ((px * dx + py * dy) / len).clamp(0.0, 1.0)
+    }
+}
+
+/// [`apply`] with the draws on a [`Glide`] named: each draw whose centre is
+/// in a glide's `drawn` rect is placed along that glide, apart from the
+/// elements around it.
+pub fn apply_glides(
+    preset: UiLayoutPreset,
+    group: UiGroup,
+    frame: &LayoutFrame,
+    layers: &mut [&mut [TextDraw]],
+    glides: &[Glide],
+) {
     if preset == UiLayoutPreset::Original {
         return;
     }
-    with_spec(preset, |spec| apply_spec(spec, group, frame, layers));
+    with_spec(preset, |spec| {
+        apply_glides_spec(spec, group, frame, layers, glides)
+    });
 }
 
 /// Union-find root with path halving.
@@ -674,13 +749,24 @@ fn root(parent: &mut [usize], mut i: usize) -> usize {
 }
 
 /// Every draw's stage rect `[x0, y0, x1, y1]` by `(layer, index)`, leaving
-/// out backdrop-sized quads.
+/// out backdrop-sized quads and empty ones.
 fn stage_items(frame: &LayoutFrame, layers: &[&mut [TextDraw]]) -> Vec<(usize, usize, [f32; 4])> {
+    let views: Vec<&[TextDraw]> = layers.iter().map(|l| &**l).collect();
+    stage_items_of(frame, &views)
+}
+
+/// [`stage_items`] over shared lists.
+fn stage_items_of(frame: &LayoutFrame, layers: &[&[TextDraw]]) -> Vec<(usize, usize, [f32; 4])> {
     let s = frame.scale as f32;
     let (ox, oy) = (frame.origin.0 as f32, frame.origin.1 as f32);
     let mut items = Vec::new();
     for (li, layer) in layers.iter().enumerate() {
         for (di, d) in layer.iter().enumerate() {
+            // A quad clipped away (`pause_menu::clip_to_stage`) draws
+            // nothing: where it would stand must not move what does.
+            if d.dst.2 == 0 || d.dst.3 == 0 {
+                continue;
+            }
             let x0 = (d.dst.0 as f32 - ox) / s;
             let y0 = (d.dst.1 as f32 - oy) / s;
             let r = [x0, y0, x0 + d.dst.2 as f32 / s, y0 + d.dst.3 as f32 / s];
@@ -713,6 +799,17 @@ pub fn apply_spec(
     frame: &LayoutFrame,
     layers: &mut [&mut [TextDraw]],
 ) {
+    apply_glides_spec(spec, group, frame, layers, &[]);
+}
+
+/// [`apply_glides`] with an explicit spec.
+pub fn apply_glides_spec(
+    spec: &LayoutSpec,
+    group: UiGroup,
+    frame: &LayoutFrame,
+    layers: &mut [&mut [TextDraw]],
+    glides: &[Glide],
+) {
     let GroupRules { join, rules, .. } = spec.group(group);
     let touch = *join == Join::Touch;
     if rules.is_empty() || !frame.is_wide() {
@@ -722,17 +819,35 @@ pub fn apply_spec(
     if items.is_empty() {
         return;
     }
+    // A draw on a glide is placed along it, never joined: it would take
+    // whatever it flies over with it.
+    let glide_of: Vec<Option<usize>> = items
+        .iter()
+        .map(|it| {
+            let (cx, cy) = ((it.2[0] + it.2[2]) / 2.0, (it.2[1] + it.2[3]) / 2.0);
+            glides.iter().position(|g| {
+                let [x, y, w, h] = g.drawn.map(|v| v as f32);
+                cx >= x && cx < x + w && cy >= y && cy < y + h
+            })
+        })
+        .collect();
     // Join overlapping rects into elements: a sweep over x.
     let n = items.len();
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|&a, &b| items[a].2[0].total_cmp(&items[b].2[0]));
     let mut parent: Vec<usize> = (0..n).collect();
     for (oi, &a) in order.iter().enumerate() {
+        if glide_of[a].is_some() {
+            continue;
+        }
         let ra = items[a].2;
         for &b in &order[oi + 1..] {
             let rb = items[b].2;
             if rb[0] > ra[2] || (!touch && rb[0] >= ra[2]) {
                 break;
+            }
+            if glide_of[b].is_some() {
+                continue;
             }
             let joined = if touch {
                 // Overlapping, or sharing an edge along some length.
@@ -764,9 +879,26 @@ pub fn apply_spec(
         let r = root(&mut parent, i);
         bbox[r] = Some(union(bbox[r], item.2));
     }
-    let elem_of: Vec<Option<usize>> = (0..n).map(|i| Some(root(&mut parent, i))).collect();
+    let mut bbox: Vec<Option<[f32; 4]>> = bbox;
+    for (i, g) in glide_of.iter().enumerate() {
+        if g.is_some() {
+            bbox[i] = None;
+        }
+    }
+    let elem_of: Vec<Option<usize>> = (0..n)
+        .map(|i| glide_of[i].is_none().then(|| root(&mut parent, i)))
+        .collect();
     place(
-        rules, false, true, frame, layers, &items, &elem_of, &bbox, &bbox,
+        rules,
+        false,
+        true,
+        frame,
+        layers,
+        &items,
+        &elem_of,
+        &bbox,
+        &bbox,
+        (glides, &glide_of),
     );
 }
 
@@ -781,6 +913,24 @@ pub struct WindowElement {
     /// Its descriptor's home rect: what the rules claim by, so a sliding
     /// window keeps its rule.
     pub home: [i32; 4],
+    /// The window's part in the frame.
+    pub role: WindowRole,
+}
+
+/// A [`WindowElement`]'s part in the frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WindowRole {
+    /// A window of the screen up this frame.
+    #[default]
+    Open,
+    /// A window the list is closing: the screen a press left, sliding out
+    /// under the new one. The leaving windows are placed as their own
+    /// composition, as they stood while that screen was up, and the open
+    /// windows as theirs.
+    Leaving,
+    /// A window standing on its park for a screen not dispatched yet: one
+    /// of the screen only where something is drawn in it this frame.
+    Parked,
 }
 
 /// How far outside every window a draw may sit and still belong to the
@@ -804,16 +954,57 @@ pub fn apply_windows(
         return;
     }
     with_spec(preset, |spec| {
-        apply_windows_spec(spec, group, frame, layers, windows)
+        apply_windows_spec(spec, group, frame, layers, Measure::default(), windows)
     });
 }
 
-/// [`apply_windows`] with an explicit spec.
+/// What a host knows of lists it clipped to the stage
+/// (`pause_menu::clip_to_stage`) before placing them
+/// ([`apply_windows_measured`]).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Measure<'a> {
+    /// The lists before the clip, index for index.
+    pub unclipped: &'a [&'a [TextDraw]],
+    /// Per list, its draws of the screen a press left
+    /// (`pause_menu::PauseScreenCarry::carried`); with no range for a list,
+    /// a draw leaves with the window it stands in.
+    pub leaving: &'a [std::ops::Range<usize>],
+}
+
+/// [`apply_windows`] for lists clipped to the stage, measured whole.
+///
+/// A window sliding in from its park is clipped where it crosses the
+/// stage's edge, so measured clipped its screen grows frame by frame as it
+/// comes in, and the screen's place in the frame (its scale, its rows)
+/// moved with it and settled when the slide did. Measured whole, each
+/// window counts at its home from its first frame in. The leaving screen's
+/// draws are named because the windows' rects alone cannot tell them from
+/// the new screen's where the two overlap.
+pub fn apply_windows_measured(
+    preset: UiLayoutPreset,
+    group: UiGroup,
+    frame: &LayoutFrame,
+    layers: &mut [&mut [TextDraw]],
+    measure: Measure<'_>,
+    windows: &[WindowElement],
+) {
+    if preset == UiLayoutPreset::Original {
+        return;
+    }
+    with_spec(preset, |spec| {
+        apply_windows_spec(spec, group, frame, layers, measure, windows)
+    });
+}
+
+/// [`apply_windows`] with an explicit spec (and, as
+/// [`apply_windows_measured`], what the host measured; a default
+/// [`Measure`] measures the lists as they are).
 pub fn apply_windows_spec(
     spec: &LayoutSpec,
     group: UiGroup,
     frame: &LayoutFrame,
     layers: &mut [&mut [TextDraw]],
+    measure: Measure<'_>,
     windows: &[WindowElement],
 ) {
     let rules = &spec.group(group).rules;
@@ -821,11 +1012,108 @@ pub fn apply_windows_spec(
     if rules.is_empty() || !frame.is_wide() {
         return;
     }
-    let items = stage_items(frame, layers);
-    let rect = |r: [i32; 4]| {
-        let [x, y, w, h] = r.map(|v| v as f32);
-        [x, y, x + w, y + h]
+    // What is drawn this frame, and what the screen's windows draw whole:
+    // the lists before the clip where the host has them, index for index.
+    let shown = stage_items(frame, layers);
+    let leaving = measure.leaving;
+    let u = measure.unclipped;
+    let aligned = (u.len() == layers.len()
+        && u.iter().zip(layers.iter()).all(|(a, b)| a.len() == b.len()))
+    .then_some(u);
+    let items = match aligned {
+        Some(u) => stage_items_of(frame, u),
+        None => shown.clone(),
     };
+    // A parked window is part of the screen where something of it shows:
+    // on a frame a screen is requested the list parks every window any
+    // screen's program creates, and their homes, joined, took the menu for
+    // one stage-sized composition that kept the stage's scale, so the first
+    // window in slid from the wrong place and jumped.
+    // The window a draw belongs to.
+    let owner = |ws: &[WindowElement], r: [f32; 4]| {
+        let drawn: Vec<[f32; 4]> = ws.iter().map(|w| stage_rect(w.drawn)).collect();
+        window_of(&drawn, r)
+    };
+    let mut holds = vec![false; windows.len()];
+    for it in &shown {
+        if let Some(i) = owner(windows, it.2) {
+            holds[i] = true;
+        }
+    }
+    let windows: Vec<WindowElement> = windows
+        .iter()
+        .zip(&holds)
+        .filter(|(w, held)| w.role != WindowRole::Parked || **held)
+        .map(|(w, _)| w)
+        .map(|w| WindowElement {
+            role: match w.role {
+                WindowRole::Leaving => WindowRole::Leaving,
+                _ => WindowRole::Open,
+            },
+            ..*w
+        })
+        .collect();
+    // Each draw to the screen of its window: the leaving screen's, or the
+    // new one's (with every draw in no window).
+    let leaving_draw = |&(li, di, r): &(usize, usize, [f32; 4])| match leaving.get(li) {
+        Some(range) => range.contains(&di),
+        None => owner(&windows, r).is_some_and(|i| windows[i].role == WindowRole::Leaving),
+    };
+    for leaving_set in [false, true] {
+        let set: Vec<WindowElement> = windows
+            .iter()
+            .copied()
+            .filter(|w| (w.role == WindowRole::Leaving) == leaving_set)
+            .collect();
+        let set_items: Vec<(usize, usize, [f32; 4])> = items
+            .iter()
+            .copied()
+            .filter(|it| leaving_draw(it) == leaving_set)
+            .collect();
+        if !set_items.is_empty() {
+            place_windows(rules, fit_height, frame, layers, &set_items, &set);
+        }
+    }
+}
+
+/// The window (of `drawn`, `[x0, y0, x1, y1]` each) a draw `r` belongs to:
+/// the smallest holding the whole of it, else the smallest holding its
+/// centre. Whole first, because windows overlap while one screen slides out
+/// under the next: a fill strip of the window leaving has its centre in the
+/// smaller window coming in, and taken for that window's it was counted at
+/// that window's home.
+fn window_of(drawn: &[[f32; 4]], r: [f32; 4]) -> Option<usize> {
+    let area = |d: &[f32; 4]| (d[2] - d[0]) * (d[3] - d[1]);
+    let smallest = |holds: &dyn Fn(&[f32; 4]) -> bool| {
+        drawn
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| holds(d))
+            .min_by(|a, b| area(a.1).total_cmp(&area(b.1)))
+            .map(|(i, _)| i)
+    };
+    let (cx, cy) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+    smallest(&|d| r[0] >= d[0] && r[1] >= d[1] && r[2] <= d[2] && r[3] <= d[3])
+        .or_else(|| smallest(&|d| cx >= d[0] && cx < d[2] && cy >= d[1] && cy < d[3]))
+}
+
+/// A stage rect `[x, y, w, h]` as `[x0, y0, x1, y1]`.
+fn stage_rect(r: [i32; 4]) -> [f32; 4] {
+    let [x, y, w, h] = r.map(|v| v as f32);
+    [x, y, x + w, y + h]
+}
+
+/// [`apply_windows_spec`] for one screen: `items` its draws, `windows` its
+/// windows.
+fn place_windows(
+    rules: &[LayoutRule],
+    fit_height: bool,
+    frame: &LayoutFrame,
+    layers: &mut [&mut [TextDraw]],
+    items: &[(usize, usize, [f32; 4])],
+    windows: &[WindowElement],
+) {
+    let rect = stage_rect;
     let drawn: Vec<[f32; 4]> = windows.iter().map(|w| rect(w.drawn)).collect();
     // Windows that overlap at home move as one (the Equip page's list under
     // its main window): each takes its group's element, claimed by the
@@ -850,18 +1138,9 @@ pub fn apply_windows_spec(
     }
     let centre = |r: [f32; 4]| ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
     let area = |d: &[f32; 4]| (d[2] - d[0]) * (d[3] - d[1]);
-    // A draw whose centre is in a window belongs to the smallest such.
     let mut elem_of: Vec<Option<usize>> = items
         .iter()
-        .map(|it| {
-            let (cx, cy) = centre(it.2);
-            drawn
-                .iter()
-                .enumerate()
-                .filter(|(_, d)| cx >= d[0] && cx < d[2] && cy >= d[1] && cy < d[3])
-                .min_by(|a, b| area(a.1).total_cmp(&area(b.1)))
-                .map(|(i, _)| window_elem[i])
-        })
+        .map(|it| window_of(&drawn, it.2).map(|i| window_elem[i]))
         .collect();
     // The rest join among themselves where they overlap or share an edge (a
     // window the walker does not list); a cluster no larger than a cursor
@@ -887,6 +1166,7 @@ pub fn apply_windows_spec(
         cluster_box[r] = Some(union(cluster_box[r], items[rest[a]].2));
     }
     let mut cluster_elem: Vec<Option<usize>> = vec![None; rest.len()];
+    let mut cluster_rides = vec![false; rest.len()];
     for (r, b) in cluster_box.iter().enumerate() {
         let Some(b) = *b else { continue };
         let small = b[2] - b[0] <= WINDOW_REACH && b[3] - b[1] <= WINDOW_REACH;
@@ -903,26 +1183,92 @@ pub fn apply_windows_spec(
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(i, _)| i);
         cluster_elem[r] = match (small, near) {
-            (true, Some(w)) => Some(window_elem[w]),
+            (true, Some(w)) => {
+                cluster_rides[r] = true;
+                Some(window_elem[w])
+            }
             _ => {
                 claim.push(Some(b));
                 Some(claim.len() - 1)
             }
         };
     }
+    // A cursor riding a window from outside it moves with it but does not
+    // count where the window must fit (see the content below).
+    let mut rides = vec![false; items.len()];
     for a in 0..rest.len() {
         let r = root(&mut parent, a);
         elem_of[rest[a]] = cluster_elem[r];
+        rides[rest[a]] = cluster_rides[r];
     }
-    // The content each window's rule keeps inside the frame: what it draws.
+    // The content each window's rule keeps inside the frame: what it draws
+    // where it rests. A draw of a window mid-slide counts at its window's
+    // home, so the rules place a screen the same from its windows' first
+    // slide frame to their last: measured where drawn, the slide's moving
+    // edge nudged its column along with it and the column snapped back as
+    // the slide ended.
+    let slide: Vec<[f32; 2]> = windows
+        .iter()
+        .map(|w| {
+            [
+                (w.home[0] - w.drawn[0]) as f32,
+                (w.home[1] - w.drawn[1]) as f32,
+            ]
+        })
+        .collect();
     let mut content: Vec<Option<[f32; 4]>> = vec![None; claim.len()];
-    for (it, e) in items.iter().zip(&elem_of) {
-        if let Some(e) = *e {
-            content[e] = Some(union(content[e], it.2));
+    for ((item, e), rides) in items.iter().zip(&elem_of).zip(&rides) {
+        let Some(e) = *e else { continue };
+        if *rides {
+            continue;
         }
+        let r = item.2;
+        let (cx, cy) = centre(r);
+        // The window the draw belongs to: the smallest holding its centre,
+        // else the nearest in reach.
+        let w = drawn
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| window_elem[*i] == e)
+            .map(|(i, d)| {
+                let dx = (d[0] - cx).max(cx - d[2]).max(0.0);
+                let dy = (d[1] - cy).max(cy - d[3]).max(0.0);
+                (i, dx.max(dy), area(d))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)))
+            .map(|(i, _, _)| i);
+        // What of it lies in its window's frame: a hand pointing at a row
+        // pokes past the window's edge and bobs there, and counted, a column
+        // standing on the frame's margin moved with every bob.
+        let r = w.map_or(r, |w| {
+            let d = drawn[w];
+            [
+                r[0].max(d[0]),
+                r[1].max(d[1]),
+                r[2].min(d[2]),
+                r[3].min(d[3]),
+            ]
+        });
+        if r[2] < r[0] || r[3] < r[1] {
+            continue;
+        }
+        let [dx, dy] = w.map_or([0.0, 0.0], |w| slide[w]);
+        content[e] = Some(union(
+            content[e],
+            [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy],
+        ));
     }
     place(
-        rules, fit_height, false, frame, layers, &items, &elem_of, &claim, &content,
+        rules,
+        fit_height,
+        false,
+        frame,
+        layers,
+        items,
+        &elem_of,
+        &claim,
+        &content,
+        (&[], &[]),
     );
 }
 
@@ -951,7 +1297,8 @@ fn stage_part(content: [f32; 4], columns: bool) -> [f32; 4] {
 }
 
 /// Place each item by the rule its element's `claim` box matches, keeping
-/// each rule's elements' `content` inside the frame.
+/// each rule's elements' `content` (or the rule's [`LayoutRule::keep`])
+/// inside the frame.
 #[allow(clippy::too_many_arguments)]
 fn place(
     rules: &[LayoutRule],
@@ -963,6 +1310,7 @@ fn place(
     elem_of: &[Option<usize>],
     claim: &[Option<[f32; 4]>],
     content: &[Option<[f32; 4]>],
+    (glides, glide_of): (&[Glide], &[Option<usize>]),
 ) {
     let mut element_rule: Vec<Option<usize>> = vec![None; claim.len()];
     let mut rule_bounds: Vec<Option<[f32; 4]>> = vec![None; rules.len()];
@@ -973,6 +1321,30 @@ fn place(
         if let Some(ri) = rules.iter().position(|r| r.claims(*c)) {
             element_rule[e] = Some(ri);
             rule_bounds[ri] = Some(union(rule_bounds[ri], stage_part(b, clamp_columns)));
+        }
+    }
+    // Each glide's starting and landing rules, each placed even with nothing
+    // else of it on screen.
+    let rect = |r: [i32; 4]| {
+        let [x, y, w, h] = r.map(|v| v as f32);
+        [x, y, x + w, y + h]
+    };
+    let glide_rules: Vec<Option<(usize, usize)>> = glides
+        .iter()
+        .map(|g| {
+            let (from, to) = (rect(g.from), rect(g.to));
+            let src = rules.iter().position(|r| r.claims(from))?;
+            let dst = rules.iter().position(|r| r.claims(to))?;
+            for (ri, b) in [(src, from), (dst, to)] {
+                rule_bounds[ri].get_or_insert(stage_part(b, clamp_columns));
+            }
+            Some((src, dst))
+        })
+        .collect();
+    // A rule with a rest box keeps that, whatever its elements draw.
+    for (b, rule) in rule_bounds.iter_mut().zip(rules) {
+        if let (Some(b), Some([x, y, w, h])) = (b.as_mut(), rule.keep) {
+            *b = [x, y, x + w, y + h].map(|v| v as f32);
         }
     }
     // The group's whole height must fit at each rule's scale: its rules move
@@ -1024,17 +1396,41 @@ fn place(
             }
         }
     }
-    for (it, e) in items.iter().zip(elem_of) {
-        let Some(ri) = e.and_then(|e| element_rule[e]) else {
-            continue;
+    for (i, (it, e)) in items.iter().zip(elem_of).enumerate() {
+        // A glide's draw: where its starting rule puts it, blended toward
+        // where its landing rule does as it goes.
+        // One shift for the whole glide, taken at its drawn corner, so its
+        // pieces keep their pixel distances from each other.
+        let glide = glide_of.get(i).copied().flatten().and_then(|g| {
+            let (src, dst) = glide_rules[g]?;
+            let (p, q) = (places[src]?, places[dst]?);
+            let t = glides[g].progress();
+            let s = frame.scale as i32;
+            let (gx, gy) = (
+                frame.origin.0 + glides[g].drawn[0] * s,
+                frame.origin.1 + glides[g].drawn[1] * s,
+            );
+            let shift = |a: i32, b: i32| ((b - a) as f32 * t).round() as i32;
+            Some((
+                p,
+                shift(p.map_x(gx, frame), q.map_x(gx, frame)),
+                shift(p.map_y(gy, frame), q.map_y(gy, frame)),
+            ))
+        });
+        let (p, sx, sy) = match (glide, e.and_then(|e| element_rule[e])) {
+            (Some(g), _) => g,
+            (None, Some(ri)) => match places[ri] {
+                Some(p) => (p, 0, 0),
+                None => continue,
+            },
+            (None, None) => continue,
         };
-        let Some(p) = places[ri] else { continue };
         let (li, di, _) = *it;
         let d = &mut layers[li][di];
-        let x0 = p.map_x(d.dst.0, frame);
-        let x1 = p.map_x(d.dst.0 + d.dst.2 as i32, frame);
-        let y0 = p.map_y(d.dst.1, frame);
-        let y1 = p.map_y(d.dst.1 + d.dst.3 as i32, frame);
+        let x0 = p.map_x(d.dst.0, frame) + sx;
+        let x1 = p.map_x(d.dst.0 + d.dst.2 as i32, frame) + sx;
+        let y0 = p.map_y(d.dst.1, frame) + sy;
+        let y1 = p.map_y(d.dst.1 + d.dst.3 as i32, frame) + sy;
         let keep =
             |a: i32, b: i32, was: u32| -> u32 { if was == 0 { 0 } else { (b - a).max(1) as u32 } };
         d.dst = (x0, y0, keep(x0, x1, d.dst.2), keep(y0, y1, d.dst.3));
@@ -1327,7 +1723,11 @@ pub fn windows_fit(
     }
     let windows: Vec<WindowElement> = rects
         .iter()
-        .map(|&r| WindowElement { drawn: r, home: r })
+        .map(|&r| WindowElement {
+            drawn: r,
+            home: r,
+            role: WindowRole::Open,
+        })
         .collect();
     apply_windows(preset, group, frame, &mut [&mut draws], &windows);
     let mut placed: Vec<Option<[i32; 4]>> = vec![None; rects.len()];
@@ -1598,6 +1998,230 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_sliding_in_inside_the_stage_moves_nothing_else() {
+        // A command chip coming up from the stage's bottom-right corner onto
+        // its seat, wholly inside the stage the whole way: the composition
+        // it lands in stays where it stands at rest.
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let mut windows = std::collections::BTreeSet::new();
+        for t in 0..=40 {
+            let mut sprites = vec![
+                stage_quad(o, 4, 110, 140, 100, 60),
+                stage_quad(o, 4, 236 + t, 196 + t, 64, 20 - t / 3),
+            ];
+            apply(
+                UiLayoutPreset::WideLarge,
+                UiGroup::Battle,
+                &frame,
+                &mut [&mut sprites],
+            );
+            windows.insert(sprites[0].dst);
+        }
+        assert_eq!(windows.len(), 1, "{windows:?}");
+    }
+
+    #[test]
+    fn a_glide_between_rules_runs_from_one_place_to_the_other() {
+        // A tab gliding from the command ring (the centre rule) up onto the
+        // breadcrumb trail (the top-left rule) over sixteen frames.
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let (from, to) = ((140, 88), (60, 8));
+        let at = |e: i32| {
+            (
+                from.0 + (to.0 - from.0) * e / 16,
+                from.1 + (to.1 - from.1) * e / 16,
+            )
+        };
+        let place = |(x, y): (i32, i32), glide: bool| {
+            let mut sprites = vec![stage_quad(o, 4, x, y, 64, 20)];
+            let glides = [Glide {
+                drawn: [x, y, 64, 20],
+                from: [from.0, from.1, 64, 20],
+                to: [to.0, to.1, 64, 20],
+            }];
+            let spec = LayoutSpec::builtin(UiLayoutPreset::WideLarge);
+            let glides: &[Glide] = if glide { &glides } else { &[] };
+            apply_glides_spec(spec, UiGroup::Battle, &frame, &mut [&mut sprites], glides);
+            (sprites[0].dst.0, sprites[0].dst.1)
+        };
+        // It leaves where the ring's rule draws it and lands where the
+        // trail's does.
+        assert_eq!(place(at(0), true), place(at(0), false));
+        assert_eq!(place(at(16), true), place(at(16), false));
+        // In between it moves one way, by steps of a size: no jump where it
+        // crosses from one rule's region into the other's.
+        let path: Vec<(i32, i32)> = (0..=16).map(|e| place(at(e), true)).collect();
+        let steps: Vec<(i32, i32)> = path
+            .windows(2)
+            .map(|w| (w[1].0 - w[0].0, w[1].1 - w[0].1))
+            .collect();
+        assert!(steps.iter().all(|s| s.0 <= 0 && s.1 <= 0), "{path:?}");
+        let (lo, hi) = (
+            steps.iter().map(|s| s.0).min().unwrap(),
+            steps.iter().map(|s| s.0).max().unwrap(),
+        );
+        assert!(hi - lo <= 2, "{steps:?}");
+        // Unnamed, it jumps where it changes rule.
+        let bare: Vec<i32> = (0..=16).map(|e| place(at(e), false).0).collect();
+        assert!(bare.windows(2).any(|w| w[0] - w[1] > -lo + 40), "{bare:?}");
+    }
+
+    #[test]
+    fn leaving_and_parked_windows_leave_the_open_screen_in_place() {
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let open = WindowElement {
+            drawn: [16, 16, 120, 110],
+            home: [16, 16, 120, 110],
+            role: WindowRole::Open,
+        };
+        let draws = |ws: &[WindowElement], extra: &[[i32; 4]]| {
+            let mut sprites = vec![stage_quad(o, 4, 16, 16, 120, 110)];
+            for [x, y, w, h] in extra {
+                sprites.push(stage_quad(o, 4, *x, *y, *w, *h));
+            }
+            apply_windows(
+                UiLayoutPreset::WideLarge,
+                UiGroup::Menu,
+                &frame,
+                &mut [&mut sprites],
+                ws,
+            );
+            sprites[0].dst
+        };
+        let alone = draws(&[open], &[]);
+        // A window of the screen a press left, sliding out toward the stage's
+        // bottom: its home is the whole stage's height, which would drop the
+        // open screen's scale were the two one composition.
+        for y in [8, 60, 120, 200] {
+            let leaving = WindowElement {
+                drawn: [136, y, 176, 228],
+                home: [136, 8, 176, 228],
+                role: WindowRole::Leaving,
+            };
+            assert_eq!(draws(&[open, leaving], &[[136, y, 176, 228]]), alone);
+        }
+        // Windows parked for a screen not dispatched yet, drawing nothing:
+        // not part of the screen.
+        let parked = WindowElement {
+            drawn: [6, 232, 308, 124],
+            home: [6, 8, 308, 228],
+            role: WindowRole::Parked,
+        };
+        assert_eq!(draws(&[open, parked], &[]), alone);
+        // A window mid-slide counts where it rests: the column holds still
+        // under it from its first frame in to its last.
+        let mut placed = std::collections::BTreeSet::new();
+        for x in (-120..=16).step_by(4) {
+            let sliding = WindowElement {
+                drawn: [x, 130, 120, 60],
+                home: [16, 130, 120, 60],
+                role: WindowRole::Open,
+            };
+            let mut sprites = vec![
+                stage_quad(o, 4, 16, 16, 120, 110),
+                stage_quad(o, 4, x.max(0), 130, (x + 120).min(120), 60),
+            ];
+            apply_windows(
+                UiLayoutPreset::WideLarge,
+                UiGroup::Menu,
+                &frame,
+                &mut [&mut sprites],
+                &[open, sliding],
+            );
+            placed.insert(sprites[0].dst);
+        }
+        assert_eq!(placed.len(), 1, "{placed:?}");
+    }
+
+    #[test]
+    fn a_screen_measured_whole_holds_still_while_its_windows_slide_in() {
+        // A window rising from under the stage's bottom into a screen too
+        // tall for the larger scale at rest, clipped to the stage as the
+        // hosts draw it: measured whole it is the screen at rest from its
+        // first frame in; measured clipped the screen took the larger scale
+        // until the window had nearly landed.
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let window = |y: i32, role| WindowElement {
+            drawn: [16, y, 120, 100],
+            home: [16, 124, 120, 100],
+            role,
+        };
+        let top = WindowElement {
+            drawn: [16, 4, 120, 100],
+            home: [16, 4, 120, 100],
+            role: WindowRole::Open,
+        };
+        let place = |y: i32, measured: bool| {
+            let whole = vec![
+                stage_quad(o, 4, 16, 4, 120, 100),
+                stage_quad(o, 4, 16, y, 120, 100),
+            ];
+            let mut clipped = whole.clone();
+            crate::pause_menu::clip_to_stage(&mut clipped, o, 4);
+            let windows = [top, window(y, WindowRole::Open)];
+            let measure = Measure {
+                unclipped: &[&whole],
+                leaving: &[],
+            };
+            let spec = LayoutSpec::builtin(UiLayoutPreset::WideLarge);
+            let measure = if measured {
+                measure
+            } else {
+                Measure::default()
+            };
+            apply_windows_spec(
+                spec,
+                UiGroup::Menu,
+                &frame,
+                &mut [&mut clipped],
+                measure,
+                &windows,
+            );
+            clipped[0].dst
+        };
+        let measured: std::collections::BTreeSet<_> = (124..=240).map(|y| place(y, true)).collect();
+        assert_eq!(measured.len(), 1, "{measured:?}");
+        let clipped: std::collections::BTreeSet<_> = (124..=240).map(|y| place(y, false)).collect();
+        assert!(
+            clipped.len() > 1,
+            "the clipped measure moves it: {clipped:?}"
+        );
+    }
+
+    #[test]
+    fn a_hand_bobbing_past_its_window_moves_nothing() {
+        // The pause menu's hand pointing at a row of a window on the frame's
+        // margin, bobbing a pixel at a time out past the window's edge.
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let windows = [WindowElement {
+            drawn: [6, 34, 96, 54],
+            home: [6, 34, 96, 54],
+            role: WindowRole::Open,
+        }];
+        let mut placed = std::collections::BTreeSet::new();
+        for x in -2..=6 {
+            let mut sprites = vec![
+                stage_quad(o, 4, 6, 34, 96, 54),
+                stage_quad(o, 4, x, 42, 16, 16),
+            ];
+            apply_windows(
+                UiLayoutPreset::WideLarge,
+                UiGroup::Menu,
+                &frame,
+                &mut [&mut sprites],
+                &windows,
+            );
+            placed.insert(sprites[0].dst);
+        }
+        assert_eq!(placed.len(), 1, "{placed:?}");
+    }
+
+    #[test]
     fn touching_pieces_of_a_window_move_together() {
         let frame = LayoutFrame::new(1708, 960, 1708);
         let o = frame.origin;
@@ -1732,10 +2356,12 @@ mod tests {
             WindowElement {
                 drawn: [16, 16, 120, 120],
                 home: [16, 16, 120, 120],
+                role: WindowRole::Open,
             },
             WindowElement {
                 drawn: [136, 8, 168, 226],
                 home: [136, 8, 168, 226],
+                role: WindowRole::Open,
             },
         ];
         // Each window's fill as abutting 32-pixel tiles, as the menus draw.

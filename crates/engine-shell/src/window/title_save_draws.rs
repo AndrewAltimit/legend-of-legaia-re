@@ -233,14 +233,27 @@ impl PlayWindowApp {
             self.menu_runtime.spell_level_notice().is_some(),
             self.menu_runtime.art_learned_notice().is_some(),
         ));
+        // Unclipped: the overlay clips it to the stage
+        // (`Self::clip_pause_menu_to_stage`) once the UI layout has
+        // measured the windows whole.
+        sprites
+    }
+
+    /// Clip the pause menu's draws to the stage: a parked or sliding window
+    /// would show in a wide surface's margins (the page clips the same).
+    pub(super) fn clip_pause_menu_to_stage(
+        &self,
+        draws: &mut [legaia_engine_ui::TextDraw],
+        surface_w: u32,
+        surface_h: u32,
+    ) {
         let (origin, scale) = self.save_select_stage(surface_w, surface_h);
         legaia_engine_ui::pause_menu::clip_to_stage_with(
-            &mut sprites,
+            draws,
             origin,
             scale,
             &self.menu_ctx(surface_w, surface_h).rects,
         );
-        sprites
     }
 
     /// Build the [`legaia_engine_ui::SpriteDraw`] list for the
