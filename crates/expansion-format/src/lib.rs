@@ -22,6 +22,7 @@
 //! items.toml         items, equipment, shops     -> items
 //! arts.toml          Tactical Arts, chains       -> arts
 //! spells.toml        Seru magic                  -> spells
+//! party.toml         heroes wearing other models -> party
 //! modes.toml         game modes                  -> modes
 //! audio.toml         music tracks, sounds, music picks -> audio
 //! maps/<id>.toml     custom maps, one per file   -> map
@@ -57,6 +58,7 @@ pub mod map_rules;
 pub mod mesh_catalog;
 pub mod modes;
 pub mod npc_postures;
+pub mod party;
 pub mod progression;
 pub mod quest;
 pub mod refs;
@@ -94,6 +96,9 @@ pub struct ExpansionPack {
     pub arts: arts::ArtSection,
     /// New Seru magic.
     pub spells: spells::SpellSection,
+    /// Who the party is: heroes wearing other models.
+    #[serde(default)]
+    pub party: party::PartySection,
     /// Custom maps keyed by map id (the `maps/<id>.toml` file stem).
     pub maps: BTreeMap<String, map::MapDef>,
     /// The modder's own files under `assets/`, keyed by their path relative
@@ -119,6 +124,7 @@ pub const SECTION_FILES: &[&str] = &[
     "audio.toml",
     "arts.toml",
     "spells.toml",
+    "party.toml",
 ];
 
 /// Documentation files a pack may carry at its root.
@@ -219,6 +225,7 @@ impl ExpansionPack {
             audio: section(files, "audio.toml")?,
             arts: section(files, "arts.toml")?,
             spells: section(files, "spells.toml")?,
+            party: section(files, "party.toml")?,
             maps,
             assets,
             docs,
@@ -256,6 +263,7 @@ impl ExpansionPack {
         put(&mut out, "audio.toml", &self.audio)?;
         put(&mut out, "arts.toml", &self.arts)?;
         put(&mut out, "spells.toml", &self.spells)?;
+        put(&mut out, "party.toml", &self.party)?;
         for (id, map) in &self.maps {
             let name = format!("maps/{id}.toml");
             let text = toml::to_string(map).with_context(|| format!("writing {name}"))?;

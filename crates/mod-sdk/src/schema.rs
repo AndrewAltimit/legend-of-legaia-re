@@ -5,8 +5,8 @@
 use legaia_expansion_format::{
     arts::ArtSection, audio::AudioSection, battle::BattleSection, cards::CardSection,
     cutscene::CutsceneSection, dialog::DialogSection, items::ItemSection, manifest::PackManifest,
-    map::MapDef, modes::ModeSection, progression::ProgressionSection, quest::QuestSection,
-    spells::SpellSection,
+    map::MapDef, modes::ModeSection, party::PartySection, progression::ProgressionSection,
+    quest::QuestSection, spells::SpellSection,
 };
 use schemars::schema_for;
 use serde_json::Value;
@@ -52,6 +52,7 @@ pub fn schemas() -> Vec<FileSchema> {
         entry!("audio.toml", "audio.schema.json", AudioSection),
         entry!("arts.toml", "arts.schema.json", ArtSection),
         entry!("spells.toml", "spells.schema.json", SpellSection),
+        entry!("party.toml", "party.schema.json", PartySection),
         entry!("maps/<id>.toml", "map.schema.json", MapDef),
         entry!("mod.toml", "mod.schema.json", ModConfig),
     ]
