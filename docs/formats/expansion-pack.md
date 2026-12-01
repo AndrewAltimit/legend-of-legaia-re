@@ -130,7 +130,17 @@ Two packs can change the same game data under ids of their own, which the by-id 
 
 An unrelated pair refuses the set, naming the target and both packs' entries (*a (battle.toml [[encounters]]) and b (battle.toml [[encounters]]) both change the encounters of scene "town01"*). Two arts with the same id are the by-id merge's, as are two copies of one map file. The launcher's Mods page and the play page's library show each clash on the packs it involves, and `legaia-mod validate --with <pack>` checks a project beside the packs it is meant to play with.
 
-What a pack adds beside retail data rather than over it stays side by side: quests given by the same retail NPC, card rewards on the same retail monster, spells built on the same base cast. Per-pack progress blocks and per-pack id spaces, the rest of the layering design, remain open.
+What a pack adds beside retail data rather than over it stays side by side: quests given by the same retail NPC, card rewards on the same retail monster, spells built on the same base cast.
+
+### Per-pack state (design, not built)
+
+A set saves as one pack: its progress is the first member's `LXP1` block, and its allocated ids are numbered over the merged tree. So a save made with `base + addon` loaded with `base` alone adopts the add-on's flags and quests as `base`'s, a reorder that changes the first member parks the whole block dormant, and adding a member can renumber another's formations. The rest of the layering design closes that in three steps, each usable alone:
+
+1. **Ownership.** `compose` already knows which member set each merged path (its `owners` map). It writes that into the merged tree as a reserved `stack.toml`: the members in load order (`id`, `version`) and, per content kind, the owning member of each id. A pack that carries `stack.toml` itself is refused by the validator; only a composed tree has one. The xref model (`xref`) gives pack flags and counters, which have no definition, an owner too: the first member in load order that writes them.
+2. **Per-pack progress.** `quest_save` writes one `LXP1` block per member instead of one per set, each holding the quests, flags, counters, challenge records and tail records its member owns, under that member's id and version. The save layer's `LGXD` holds the list. On load each member adopts its own block by id whatever the order; a member not in the set keeps its block dormant exactly as a single pack's is today, and a new member starts fresh. A set save read by a build without per-member blocks sees the first block as today's single block.
+3. **Per-pack id spaces.** The numeric spaces (formations and pack tracks from `0xE000`, queue bytes from `0x33`) are allocated member by member in load order, each member's run starting where the previous one ended rounded up to a fixed stride, so adding a member at the end never renumbers the ones before it. Saves keep string keys, so the numbering is a runtime matter (logs, replays, netplay rooms that must agree), and both peers of a room compose the same set in the same order.
+
+The smallest useful slice is step 1 with the member list written into the save block as a tail record (`6 = set members`, `u16` count then `str` id and `str` version each), so a loaded save can name the set it was made with and say which member is missing, before any progress is split.
 
 ## Content ids and namespacing
 
