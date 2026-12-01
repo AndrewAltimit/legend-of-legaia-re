@@ -2305,6 +2305,15 @@ strikes' `.996` to `.998` (`65` films; twelve passes off retail's step to three,
 `1.0`, Heaven's Drop `.995` to `.986`). Caruban's strike is the short party's lost pass: its frame
 `527` that holds retail's step at `3` for sixteen frames is the walker's overrun advances landing
 on a heavy keyframe decode, which the full-party intercept had covered by pricing every frame high.
+The two films the walker costs are knife edges, and the walker's count is not what parts them.
+Run from states inside Ironman's Jagged Earth (`LEGAIA_RAM_AT`, `--hit-trace`), the retail walker
+costs `33.4k`, `45.7k`, `41.2k`, `36.8k` and `32.3k` cycles over the cast's last five priced frames
+(`0x2B` to `0x2E`) and the port's count prices `34.0k`, `46.3k`, `41.9k`, `37.4k` and `33.0k`. The
+pass that parts sits on the `0x1FF` rung: retail's `507`, the port's `512` with the walker, `500`
+with the flat price, which the leaves' base had read seven under. Heaven's Drop's `0x20` passes
+part the same way at `0x2D1`, where retail's ring clamps (`0x2BC`) and the port prices a few
+hblanks past the raw edge. Both are the fight's offset ([below](#a-fights-offset-is-the-price)),
+read one way by the flat price and the other by the walker's own.
 
 <a id="a-fights-offset-is-the-price"></a>
 
@@ -2328,6 +2337,42 @@ means put the primitives `15000` cycles over the runner's leaves here (a kind-`1
 links at `207` cycles against the class's `230`), and its fixed terms (the frame base, the body
 draws, the template tick) another `26000`. Grade `capture` (runner) for the counts, `capture`
 (films) for the offsets.
+
+<a id="what-the-leaves-fit-holds"></a>
+
+**What the leaves' fit holds.** Two terms retail's own leaf costs name were tried on the leaves'
+pricing and taken back, because each moves frames the fit had already priced. Each primitive priced
+on its own leaf over its class's mean (kind `17`'s quads link at `292` cycles against the class's
+`230`, kind `19`'s at `236`) raised the arts films' unloaded frames from `6.6` hblanks over retail
+to `10.2` on `--retail-steps` and took Tri-Somersault and Vahn's Chain off retail's step; the
+derived table read the same (`7.9` to `11.6`). Its fixed terms were measured beside the class
+means, so a per-leaf price needs them measured again with it. A ghost's kind-`18` / kind-`19`
+primitives priced on handler bank 2's leaves (`0x800457C4` / `0x80045988`, a quad `28` cycles under
+bank 1's) moved the arts' ghost frames from `3.2` hblanks under retail to `9.5` under, where
+Zenoir's ghost frames read over: the fitted ghost unit (`.717` a ghost draw) already holds the
+difference, and only on the average fight. Grade `capture`.
+
+<a id="a-lines-frames-carry-the-offset"></a>
+
+**A module line's frames carry the fight's offset three times over.** Under a capture-band
+module's line the frame runs its work over the share the stop watch's polls leave. Held against
+fourteen `--cd-trace` recordings of the enemy films' lines (Lapis Wave, Clone, Call Wave, Neo Star
+Slash, Death Game, Curse All, Medusa's Glare, Kiss of Death, Thunder Needle, Blazing Slash, Megaton
+Press, Rogue Wind, Spore Gas, Gigaton Press; `1645` polled frames), each retail frame's cost (its
+`VSync` return to its CPU-done mark, `cd-poll-steps.py`'s window) over the census's work on the
+same state and arm reads `3.39` at the median, but `2.94` to `3.80` from film to film and `5.6` on
+Thunder Needle. Retail's own ratio, cost over cost less the CD interrupt spans, is `2.7` to `2.9`
+on every arm of Blazing Slash, so the spread is the census's work, not the polls: the per-fight
+offset ([above](#a-fights-offset-is-the-price)) multiplied by the poll share. The one-price line's
+work at the poll ratio reads those frames a median `.49` vsyncs short; the census's work at
+`3.39` reads them `.06` short, and as a film change it took Lapis Wave `.987` to `.997` and
+Blazing Slash `.929` to `.942` and lost Death Game (`.934` to `.896`, its dice rolling another
+arm and a cue lost), Call Wave and Spore Gas (`.976` and `.984` to `.952` and `.960`), so it is not
+the port's. Blazing Slash's arm `0x16` is this case: its line is the module's own (`1192` vsyncs,
+the `Pause` at retail's vsync `1229`, `14 + 1192 + 23`), the port's earlier arms run under it
+`93` vsyncs faster than retail's, and the line's end lands twenty passes into arm `0x16` where
+retail's lands four in. Gigaton Press's arm 4 is the same: `349` retail vsyncs, `297` engine
+ticks. Grade `capture`.
 
 <a id="the-knife-edge-on-retails-own-code"></a>
 
