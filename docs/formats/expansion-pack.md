@@ -17,7 +17,7 @@ A pack carries **no bytes from the disc**. Every disc asset it uses is named by 
 | Writer | `ExpansionPack::to_files`, `bundle::write_bundle` |
 | Validator | `validate::validate`, `validate::validate_files` |
 | Sharing | `share::import_bundle` (the import gates), `diff::diff_packs` (versions compared) |
-| CLI | `asset expansion validate / bundle / unbundle / info / diff`, `legaia-engine packs` |
+| CLI | `asset expansion validate / bundle / unbundle / info / diff`, `legaia-engine packs`, the [modding SDK](../guides/modding-sdk.md)'s `legaia-mod` |
 
 ## Layout
 

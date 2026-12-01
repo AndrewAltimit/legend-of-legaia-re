@@ -73,7 +73,7 @@ frames = 300</code></pre>
 
 <section class="doc-section" id="steps" data-doc="steps">
   <h2>Steps</h2>
-  <p>Each step is a table whose <code>do</code> key names it. Frames are display frames, 60 a second.</p>
+  <p>Each step is a table whose <code>do</code> key names it; the <a href="../guides/modding-sdk.html">modding SDK</a>'s event scripts write the same steps one per line. Frames are display frames, 60 a second.</p>
   <p>A step that can take time (<code>move</code>, <code>camera</code>, <code>camera_reset</code>, <code>fade</code>) takes <code>wait = false</code> to start and let the next step run at once; <code>wait</code> defaults to <code>true</code>.</p>
   <table>
     <thead><tr><th><code>do</code></th><th>Fields</th><th>What it does</th></tr></thead>

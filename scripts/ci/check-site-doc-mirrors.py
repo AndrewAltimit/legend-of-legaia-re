@@ -192,6 +192,8 @@ MIRRORS = [
      "site/_content/formats/monster-animation.html"),
     ("docs/guides/making-expansion-packs.md",
      "site/_content/guides/making-expansion-packs.html"),
+    ("docs/guides/modding-sdk.md",
+     "site/_content/guides/modding-sdk.html"),
     ("docs/formats/expansion-pack.md",
      "site/_content/formats/expansion-pack.html"),
     ("docs/formats/expansion-pack-battle.md",

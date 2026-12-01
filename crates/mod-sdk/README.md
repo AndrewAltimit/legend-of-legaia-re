@@ -3,9 +3,8 @@
 The modding SDK: a mod is a directory of text files a person or a coding
 agent edits, and `legaia-mod` builds it into the
 [expansion-pack](../../docs/formats/expansion-pack.md) format the engine
-loads. The guide is
-[`docs/guides/modding-sdk.md`](../../docs/guides/modding-sdk.md); the
-tool reference is [`docs/tooling/mod-sdk.md`](../../docs/tooling/mod-sdk.md).
+loads. The guide and reference is
+[`docs/guides/modding-sdk.md`](../../docs/guides/modding-sdk.md).
 
 A project is a pack's own source tree (`pack.toml`, the section TOML files,
 `maps/`, `assets/`) plus two kinds of source-only file the bundle never

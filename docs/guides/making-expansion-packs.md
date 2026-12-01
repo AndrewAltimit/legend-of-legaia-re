@@ -142,6 +142,12 @@ confirming them; the engine and the workbench check them against a real
 disc. Play it with `legaia-engine play-window --disc <image> --expansion
 my-pack`, adding `--map <id>` to walk straight onto a map.
 
+For a pack kept as text - written by hand or with a coding agent, with
+cutscenes as readable event scripts, `file:line` diagnostics, JSON Schemas
+and a headless run against your disc - use the
+[modding SDK](modding-sdk.md) (`legaia-mod`); it builds the same
+`.lxpack`.
+
 ## Things that catch people out
 
 - **One version of each base monster per fight.** A pack monster fights

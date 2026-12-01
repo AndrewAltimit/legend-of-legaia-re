@@ -344,6 +344,7 @@ fn new_cmd(
             serde_json::to_string_pretty(&s.schema)?.into_bytes(),
         );
     }
+    files.insert("AGENTS.md".into(), templates::AGENTS_MD.as_bytes().to_vec());
     files.insert(".gitignore".into(), b"/build/\n/schema/\n".to_vec());
     write_tree(&dir, &files, false)?;
     println!(

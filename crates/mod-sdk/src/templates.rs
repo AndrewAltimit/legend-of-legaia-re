@@ -141,3 +141,28 @@ pub fn instantiate(path: &str, text: &str, id: &str, name: &str) -> String {
         .join("\n")
         + "\n"
 }
+
+/// The `AGENTS.md` `legaia-mod new` writes into every project: the rules a
+/// coding agent working in the project follows. The modding guide carries
+/// the same text.
+pub const AGENTS_MD: &str = "# Rules for agents working on this mod
+
+- No bytes from the game disc, ever: no extracted files, no decompressed
+  data, no text or tables copied out of the game. Name disc content by
+  coordinate (`{ kind = \"monster\", id = 12 }`, `{ kind = \"scene\", name =
+  \"town01\" }`, `{ kind = \"npc\", scene = \"town01\", index = 10 }`); the
+  engine reads it from the player's own disc.
+- Files under `assets/` are your own work: PNG, glTF, Ogg, WAV or text.
+- Edit the source files (`pack.toml`, the section TOML files, `maps/`,
+  `events/*.event`, `mod.toml`), never the built `.lxpack`.
+- Loop: edit, run `legaia-mod validate`, fix every diagnostic at the
+  `file:line` it names, repeat until it reports 0 errors. Use `--json` to
+  read diagnostics programmatically.
+- `legaia-mod schema` writes a JSON Schema for every file into `schema/`;
+  `legaia-mod reference events` lists every event verb and its keys.
+- With the player's disc available, `legaia-mod validate --disc <bin>`
+  checks every coordinate against it and `legaia-mod run --disc <bin>`
+  plays the pack headless; a check that fails names what did not resolve
+  or did not finish.
+- Ids are lowercase `[a-z0-9_]`; a dialogue row is at most 36 characters.
+";

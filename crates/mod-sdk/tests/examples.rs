@@ -272,3 +272,24 @@ fn every_example_runs_headless_in_the_engine() {
         "{checks:#?}"
     );
 }
+
+#[test]
+fn the_guide_carries_the_generated_reference_and_agent_rules() {
+    let guide = std::fs::read_to_string(repo().join("docs/guides/modding-sdk.md")).unwrap();
+    let between = |a: &str, b: &str| {
+        let s = guide.find(a).expect(a) + a.len();
+        let e = guide.find(b).expect(b);
+        guide[s..e].trim().to_string()
+    };
+    assert_eq!(
+        between("<!-- events:begin -->", "<!-- events:end -->"),
+        legaia_mod_sdk::reference::events_markdown().trim(),
+        "regenerate the table with `legaia-mod reference events`"
+    );
+    let agents = templates::AGENTS_MD.split_once("\n\n").unwrap().1.trim();
+    assert_eq!(
+        between("<!-- agents:begin -->", "<!-- agents:end -->"),
+        agents,
+        "the guide's agent rules are templates::AGENTS_MD"
+    );
+}

@@ -57,7 +57,7 @@ A step list can also be written inline, one step per line: `steps = [ { do = "wa
 
 ## Steps
 
-Each step is a table whose `do` key names it. Frames are display frames, 60 a second. A step that can take time (`move`, `camera`, `camera_reset`, `fade`) takes `wait = false` to start and let the next step run at once.
+Each step is a table whose `do` key names it; the [modding SDK](../guides/modding-sdk.md)'s event scripts write the same steps one per line. Frames are display frames, 60 a second. A step that can take time (`move`, `camera`, `camera_reset`, `fade`) takes `wait = false` to start and let the next step run at once.
 
 | `do` | Fields | What it does |
 |---|---|---|

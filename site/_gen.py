@@ -899,6 +899,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("guides/expansion-packs.html", "Expansion packs",               "guides/expansion-packs",     "guides/expansion-packs.html"),
     ("guides/playing-expansion-packs.html", "Playing an expansion pack", "guides/playing-expansion-packs", "guides/playing-expansion-packs.html"),
     ("guides/making-expansion-packs.html", "Making an expansion pack", "guides/making-expansion-packs", "guides/making-expansion-packs.html"),
+    ("guides/modding-sdk.html",    "The modding SDK",                "guides/modding-sdk",         "guides/modding-sdk.html"),
     ("guides/playing-online.html", "Playing online",                 "guides/playing-online",      "guides/playing-online.html"),
     ("guides/sample-pack.html",    "Sample Expansion Pack",      "guides/sample-pack",         "guides/sample-pack.html"),
     # Technical write-ups (narrative deep-dives)
