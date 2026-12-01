@@ -5188,6 +5188,28 @@ increments after landing. The strike band read mixed (`battle_cave01_theeder_str
 up, `battle_noa_miracle_art_combo` and `battle_melee_hit_spark` down), so it
 stays out.
 
+**The oldest pass's two roots.** Undoing a re-armed pass undoes `inc = ceil(g /
+d)` with `step * inc` taken out of the gap, and the gap `w` the pass left admits
+every `inc` in `ceil(w / (d - step)) ..= floor((w + d - 1) / (d - step))`. On the
+oldest pass of a two-pass walk that range often holds two, each an exact
+predecessor, and nothing the state holds parts them: the older ordering table
+fits the pose one pass back, the tween table holds only the RAM's pass, and no
+floor packet of the displayed frame survives in either primitive pool.
+`battle_rugi_caruban_2_fire_breath_mid_cast`'s yaw admits `3562` (the walk's
+lower root) or `3565`, its pitch `22` or `19`. The image child replays the cast
+forward anyway, so it picks: the parent hands it the upper root and the RAM's
+pose (`LEGAIA_BATTLE_CAM_ALIGN_ALT`, `displayed_cam_live_alt`), and the child
+carries its own pose of two passes before the gate by the gap between the RAM's
+pose and its own at the gate, and takes for the pitch and the yaw the root that
+lands on, where the gate gap is within `8` units, the carried pose within `4` of
+a root and a unit nearer the upper (`pick_displayed_roots`). The eye and the
+focus keep the lower root: their roots part by a unit or two, and picked this
+way they read lower on two stills and higher on none. Both Caruban stills rise
+(`.940` to `.994`, `.951` to `.995`, the yaw `3565`); of the nineteen
+magic-band stills that carry a second root, no other moves.
+`battle_jou_orb_v3_grand_beam_mid_cast`'s replay carries its yaw to `68`
+against roots `47` / `44`, and keeps the lower.
+
 **Each pass on its own step.** The two passes the walk-back undoes need not
 share a step. The frame driver stores a duration of `0x2D0` hsyncs or more in
 the history as the `0x2BC` clamp but takes the step off the raw duration
