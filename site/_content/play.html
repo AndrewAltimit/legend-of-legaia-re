@@ -79,6 +79,10 @@
 /* The key list is a reference read beside the game: capped so opening it
    leaves the picture on screen under it. */
 .play-dock-panels > .play-keys-card { max-height: min(60vh, 34rem); overflow-y: auto; }
+#play-expansion-card h4 { margin: 0.9rem 0 0.35rem; font-size: 0.95rem; }
+.play-mods-line { margin: 0 0 0.4rem; font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-muted); }
+/* A file dragged anywhere over the page: the whole page takes the drop. */
+body.play-drop-hover .play-shell { outline: 2px dashed var(--accent, #d8b04a); outline-offset: 4px; }
 /* Expansion packs are the port's own, still-moving feature: every place
  * the page offers one says so. */
 .play-experimental {
@@ -572,6 +576,7 @@ div.play-vis-head { cursor: default; }
 <script src="js/play-report.js"></script>
 <script src="js/load-progress.js"></script>
 <script src="js/play-disc.js"></script>
+<script src="js/play-disc-patch.js"></script>
 <script src="js/legaia-saves.js"></script>
 -->
 <header class="page-header">
@@ -628,7 +633,7 @@ div.play-vis-head { cursor: default; }
       <button class="play-dock-btn" type="button" data-panel="saves" aria-expanded="false" aria-controls="play-saves-card"
               title="Export the running session, or import a .lgsf / memory-card save.">Saves</button>
       <button class="play-dock-btn" type="button" data-panel="expansion" aria-expanded="false" aria-controls="play-expansion-card"
-              title="Install and enable an expansion pack (experimental, incomplete).">Expansion pack</button>
+              title="Your mods: install and enable an expansion pack (experimental, incomplete), or play a disc patch (.ppf). Dropping either anywhere on the page works too.">Mods</button>
       <button class="play-dock-btn" type="button" data-panel="keys" aria-expanded="false" aria-controls="play-keys-card"
               title="The keyboard and controller bindings, the stick dead zone and the key reset.">Controls</button>
     </div>
@@ -652,7 +657,9 @@ div.play-vis-head { cursor: default; }
       </div>
 
       <div class="play-card" id="play-expansion-card" data-panel="expansion" hidden>
-        <h3>Expansion pack <span class="play-experimental">experimental, incomplete</span></h3>
+        <h3>Mods</h3>
+        <p class="play-mods-line" id="play-mods-line" aria-live="polite">No mods: the game as it shipped.</p>
+        <h4>Expansion pack <span class="play-experimental">experimental, incomplete</span></h4>
         <label class="play-save-import">Install another pack (.lxpack, or drop one on this card)
           <input type="file" id="expansion-import" accept=".lxpack" disabled>
         </label>
@@ -664,6 +671,15 @@ div.play-vis-head { cursor: default; }
                   title="Leave the running game for the title card, where New Game and Continue play with the pack now enabled (or with none).">Back to title</button>
         </div>
         <div class="play-save-status" id="expansion-status" aria-live="polite">Load a disc first. Off by default. Expansion packs are experimental and incomplete: enabling one adds its maps and custom game modes to the Scenes list, and New Game and Continue play with it.</div>
+        <h4>Disc patch</h4>
+        <label class="play-save-import">Play a disc patch (.ppf: a randomizer seed, a translation, a texture edit)
+          <input type="file" id="disc-patch-import" accept=".ppf">
+        </label>
+        <div class="play-btn-row">
+          <button id="disc-patch-remove" type="button" disabled
+                  title="Play your disc without the patch again (the disc reloads).">Remove patch</button>
+        </div>
+        <div class="play-save-status" id="disc-patch-status" aria-live="polite">No patch. A patch is laid over your disc as it is read: nothing is written, and it is gone when you leave the page. It stacks with an expansion pack. <a href="guides/installing-mods.html#disc-patches">About disc patches</a>.</div>
       </div>
 
       <div class="play-card play-keys-card" id="play-keys-card" data-panel="keys" hidden>
@@ -1736,7 +1752,44 @@ div.play-vis-head { cursor: default; }
     });
   }
 
+  /* The disc as picked (or cached), before any patch: a patch chosen or
+   * removed later reloads from it. */
+  let baseDisc = null;
+  /* The disc patch (js/play-disc-patch.js) laid over every load:
+   * `{ name, patch }`, or null. Session-only, as a pack is: every visit
+   * starts with the disc as it is. */
+  let discPatch = null;
+
+  /* The pack the player had on when a patch change reloads the disc: the
+   * new session turns it back on (`expansionDiscReady`). */
+  let carryPack = null;
+
   async function load(file) {
+    carryPack = baseDisc && expansionBytes && lastExpansionInfo && lastExpansionInfo.ok
+      ? { bytes: expansionBytes, name: (lastExpansionInfo.pack && lastExpansionInfo.pack.name) || 'the pack' }
+      : null;
+    baseDisc = file;
+    const blob = file instanceof Blob ? file : file && file.blob;
+    if (!discPatch || !window.LegaiaDiscPatch) return loadDisc(file);
+    if (!(blob instanceof Blob)) {
+      discPatchMsg(`${discPatch.name} was not applied: this disc source cannot take a patch.`, true);
+      return loadDisc(file);
+    }
+    statusEl.textContent = `Applying ${discPatch.name}…`;
+    let patched;
+    try {
+      patched = await window.LegaiaDiscPatch.apply(blob, discPatch.patch);
+    } catch (e) {
+      discPatchMsg(`${discPatch.name} was not applied: ${e && e.message ? e.message : e}`, true);
+      discPatch = null;
+      renderModsLine();
+      return loadDisc(file);
+    }
+    discPatchMsg(`Playing with ${discPatch.name}${discPatch.patch.description ? ` (${discPatch.patch.description})` : ''}, laid over ${file.name || 'your disc'}. Remove patch goes back to the disc as it is.`);
+    return loadDisc(new File([patched], file.name || 'disc.bin'));
+  }
+
+  async function loadDisc(file) {
     statusEl.textContent = 'Loading the engine…';
     const prog = LoadProgress.create(statusEl);
     try {
@@ -1854,6 +1907,7 @@ div.play-vis-head { cursor: default; }
     expansionUnloadBtn.disabled = !ok;
     const title = document.getElementById('play-scene-title');
     if (title) title.textContent = ok ? `Scenes + ${pickerPack.name}` : 'Scenes';
+    if (typeof window.__playRenderModsLine === 'function') window.__playRenderModsLine();
   }
 
   /* The engine's answer to the last load (`load_expansion`'s JSON). */
@@ -1925,6 +1979,16 @@ div.play-vis-head { cursor: default; }
     expansionInput.disabled = false;
     expansionMsg('Off: the game as it shipped. Enable a pack above to add its maps and custom game modes to the Scenes list (experimental, incomplete).');
     if (packLibrary) packLibrary.render();
+    renderModsLine();
+    /* A patch change reloaded the disc under a pack the player had on. */
+    if (carryPack) {
+      const keep = carryPack;
+      carryPack = null;
+      loadExpansionBytes(keep.bytes, keep.name);
+      renderModsLine();
+      return;
+    }
+    installPackFromUrl();
     /* Nothing enables a pack on its own: every visit starts off, and only
      * the card's Enable turns one on. A hand-off that names one - the
      * workbench's Play in browser, the custom game modes page's Play in 3D
@@ -2063,6 +2127,143 @@ div.play-vis-head { cursor: default; }
     }
     expansionMsg('Off: the game as it shipped. The pack\'s progress stays in your saves.');
   });
+
+  /* ---------------- disc patch + the Mods line ---------------- */
+
+  const discPatchInput = document.getElementById('disc-patch-import');
+  const discPatchRemove = document.getElementById('disc-patch-remove');
+  const discPatchStatus = document.getElementById('disc-patch-status');
+  const modsLine = document.getElementById('play-mods-line');
+
+  function discPatchMsg(text, bad) {
+    discPatchStatus.textContent = text;
+    discPatchStatus.classList.toggle('is-error', !!bad);
+  }
+
+  /* One line naming every active mod, the launcher's Pack / disc rows in
+   * one place. */
+  function renderModsLine() {
+    const parts = [];
+    let pack = null;
+    try { pack = runtime ? JSON.parse(runtime.expansion_info_json()).pack : null; } catch (e) { pack = null; }
+    if (pack && pack.id) parts.push(`expansion pack ${pack.name || pack.id} ${pack.version || ''}`.trim());
+    if (discPatch) parts.push(`disc patch ${discPatch.name}`);
+    modsLine.textContent = parts.length ? `Active: ${parts.join(' + ')}.` : 'No mods: the game as it shipped.';
+    discPatchRemove.disabled = !discPatch;
+  }
+  window.__playRenderModsLine = renderModsLine;
+
+  /* A patch picked or dropped: parse it, then reload the disc under it when
+   * one is up (asking first if a game is running). */
+  async function setDiscPatch(bytes, name) {
+    let patch;
+    try {
+      patch = window.LegaiaDiscPatch.parse(bytes);
+    } catch (e) {
+      discPatchMsg(`${name} is not a disc patch this page can play: ${e && e.message ? e.message : e}`, true);
+      return;
+    }
+    if (baseDisc && view && !window.confirm(`Restart on your disc with ${name}? The running game ends (export a save first to keep it).`)) {
+      discPatchMsg(`${name} was not applied.`);
+      return;
+    }
+    discPatch = { name, patch };
+    renderModsLine();
+    if (baseDisc) {
+      await load(baseDisc);
+    } else {
+      discPatchMsg(`${name} is ready: it is laid over your disc when you load it.`);
+    }
+  }
+
+  discPatchInput.addEventListener('change', async () => {
+    const f = discPatchInput.files && discPatchInput.files[0];
+    discPatchInput.value = '';
+    if (f) await setDiscPatch(new Uint8Array(await f.arrayBuffer()), f.name);
+  });
+
+  discPatchRemove.addEventListener('click', async () => {
+    if (!discPatch) return;
+    if (baseDisc && view && !window.confirm('Restart on your disc without the patch? The running game ends (export a save first to keep it).')) return;
+    const name = discPatch.name;
+    discPatch = null;
+    renderModsLine();
+    discPatchMsg(`Removed ${name}: the disc as it is.`);
+    if (baseDisc) await load(baseDisc);
+  });
+
+  /* Drop a mod, a save or a disc anywhere on the page: routed by what it
+   * is, as the launcher routes a drop on its window. The expansion card's
+   * own drop handles a pack dropped on it. */
+  (function () {
+    const show = (on) => document.body.classList.toggle('play-drop-hover', on);
+    document.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return;
+      e.preventDefault();
+      show(true);
+    });
+    document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) show(false); });
+    document.addEventListener('drop', async (e) => {
+      show(false);
+      if (e.defaultPrevented) return;
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      e.preventDefault();
+      const name = f.name || '';
+      const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+      if (/\.lxpack$/i.test(name)) {
+        setDockPanel('expansion');
+        if (expansionInput.disabled) { expansionMsg('Load your disc first, then drop the pack again: a pack plays over your disc.', true); return; }
+        await expansionInstall(new Uint8Array(await f.arrayBuffer()), name);
+      } else if (window.LegaiaDiscPatch && window.LegaiaDiscPatch.looksLikePatch(name, head)) {
+        setDockPanel('expansion');
+        await setDiscPatch(new Uint8Array(await f.arrayBuffer()), name);
+      } else if (/\.(lgsf|mcr|mcd|srm|gme|mcs)$/i.test(name)) {
+        setDockPanel('saves');
+        const ext = (name.match(/\.(mcr|mcd|srm|gme|mcs)$/i) || [])[1];
+        importSaveBytes(new Uint8Array(await f.arrayBuffer()), {
+          name: name.replace(/\.[^.]+$/, ''), format: ext ? ext.toLowerCase() : null,
+        });
+      } else {
+        try { await RomCache.put(f); } catch (err) { /* plays uncached */ }
+        await load(f);
+      }
+    });
+  })();
+
+  /* `?pack=<url>`: a link that hands the player a pack hosted elsewhere
+   * (a release download, a raw file on a code host that allows it). It is
+   * installed only after the player says yes, and only once the disc is up;
+   * the host must allow the page to read it (CORS). */
+  let packUrlAsked = false;
+  async function installPackFromUrl() {
+    const raw = new URLSearchParams(location.search).get('pack');
+    if (!raw || !packLibrary || packUrlAsked) return;
+    packUrlAsked = true;
+    let url;
+    try { url = new URL(raw, document.baseURI); } catch (e) { expansionMsg(`The link's pack address is not a URL: ${raw}`, true); return; }
+    if (url.protocol !== 'https:' && url.origin !== location.origin) {
+      expansionMsg('The link names a pack on a plain-http address; only https links are opened.', true);
+      return;
+    }
+    setDockPanel('expansion');
+    if (!window.confirm(`This link offers an expansion pack from ${url.host}:\n\n${url.href}\n\nInstall it in this browser and turn it on? A pack is data only, checked before it loads; it never contains game data.`)) {
+      expansionMsg('The linked pack was not installed.');
+      return;
+    }
+    expansionMsg(`Fetching the pack from ${url.host} ...`);
+    let bytes;
+    try {
+      const res = await fetch(url.href);
+      if (!res.ok) throw new Error(`the server answered ${res.status}`);
+      bytes = new Uint8Array(await res.arrayBuffer());
+    } catch (e) {
+      expansionMsg(`The pack could not be fetched from ${url.host} (${e && e.message ? e.message : e}). The host may not allow other sites to read it: download the .lxpack and drop it here instead.`, true);
+      return;
+    }
+    const file = decodeURIComponent(url.pathname.split('/').pop() || 'pack.lxpack');
+    await expansionInstall(bytes, file);
+  }
 
   /* Read a named ISO file's raw Mode2/2352 sectors off the disc. Resolves to
    * `null` when no disc is up or the file is absent or unreadable. */

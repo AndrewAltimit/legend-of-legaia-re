@@ -431,6 +431,14 @@ function init() {
   const langStripBtn = $('rom-lang-strip');
   const langStatusEl = $('rom-lang-status');
   const runBtn = $('rom-run');
+  // The last run's changed bytes as a PPF, for the share button.
+  const ppfBtn = $('rom-ppf');
+  let lastPpf = null;
+  if (ppfBtn) {
+    ppfBtn.addEventListener('click', () => {
+      if (lastPpf) triggerDownload(lastPpf.bytes, lastPpf.name);
+    });
+  }
   const statusEl = $('rom-status');
   const summaryEl = $('rom-summary');
   const progressEl = $('rom-progress');
@@ -1072,6 +1080,8 @@ function init() {
 
     runBtn.disabled = true;
     summaryEl.textContent = '';
+    lastPpf = null;
+    if (ppfBtn) ppfBtn.hidden = true;
     try {
       const mod = await ensureWasm(setStatus);
       setStatus('Reading disc image ...');
@@ -1114,6 +1124,16 @@ function init() {
       const cueBytes = new TextEncoder().encode(cueFor(name));
       setTimeout(() => triggerDownload(cueBytes, cueName), 500);
       setStatus('Done. Downloaded ' + name + ' + ' + cueName, 'ok');
+      // The shareable form of the same run: only the changed bytes.
+      if (ppfBtn && window.LegaiaDiscPatch && data !== buf && data.length === buf.length) {
+        try {
+          const desc = usedSeed ? 'Legend of Legaia randomizer seed ' + usedSeed : 'Legend of Legaia patch';
+          lastPpf = { bytes: window.LegaiaDiscPatch.write(buf, data, desc), name: name.replace(/\.bin$/i, '.ppf') };
+          ppfBtn.hidden = false;
+        } catch (e) {
+          console.warn('ppf', e);
+        }
+      }
       summaryEl.textContent =
         (usedSeed ? 'seed: ' + usedSeed + '\n' : '') + summaryText +
         langCoverageText(langReport) +
