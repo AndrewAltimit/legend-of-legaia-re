@@ -677,11 +677,27 @@ on a real disc by `tests/encounter_patch_real.rs`
 | `kingdom` | every monster in the scene's **kingdom** (Drake / Sebucus / Karisto) | "within a region": late Drake monsters can appear in early Drake, but nothing crosses a kingdom boundary. |
 | `world` | every monster on the disc | "across regions": a late-game Karisto monster can appear in the opening Drake caves. |
 
-The kingdom partition is derived from the disc's own `CDNAME.TXT`, never a
-hardcoded scene list: the three overworlds (`map01` / `map02` / `map03`) are
-pinned world-map bundles, so **Sebucus begins at the first CDNAME block after
-`map01`, Karisto at the first after `map02`** (Karisto absorbs the dungeons
-listed after `map03`). See [`kingdom`](../../crates/patcher/src/kingdom.rs).
+A scene's kingdom is the kingdom whose leg of the story it is played in: for a
+first visit, the kingdom whose overworld (`map01` / `map02` / `map03`) leads to
+it; the late-story returns to Drake ground (`jou`, Rim Elm under the Juggernaut;
+`town0d`; the `ed*` endings) count with Karisto, whose monsters their tables
+carry. The partition is a table keyed by CDNAME label in
+[`kingdom`](../../crates/patcher/src/kingdom.rs), resolved against the user's
+disc at runtime (entry index to CDNAME block to label).
+
+The CDNAME block order cannot stand in for that table. The blocks after `map01`
+are not all Sebucus: `garmel` (Zeto's Dungeon), `vozz` (East Voz Forest),
+`keikoku`, `rikuroa` / `rikuroa2` (Mt. Rikuroa) and `jiji` (Ancient Wind Cave)
+are Drake scenes `map01`'s doors lead to, `conc` is past Conkram, and `tower`,
+`teien`, the Fire Path and Mt. Letona are Sebucus scenes filed after `map02`. A
+partition on the overworlds' block positions put Mt. Rikuroa, the second dungeon
+of the game, in the Sebucus pool, where it drew Nova, Nova Lv2 and High Gomboo.
+`tests/encounter_scope_real.rs` (`kingdom_table_matches_overworld_doors`) holds
+the table to the disc: every scene an overworld's `0x3F` door leads to carries
+the earliest such overworld's kingdom, apart from the named late-story returns,
+and every scene with a random encounter is tagged. A scene the table does not
+name keeps to its own monsters and donates none.
+
 `kingdom` scope needs `CDNAME.TXT`; `world` does not. The wider pools rely on the
 battle loader streaming a monster's archive slot on demand by id, so an
 out-of-area enemy still loads and renders.
@@ -696,7 +712,8 @@ whose recompressed MAN overflows its footprint is *locked to its original* and
 the rest are reshuffled (a fixpoint), so a re-pack skip never duplicates or drops
 a monster. Every scope×mode combination is byte-deterministic for a fixed seed
 and validated on a real disc by `tests/encounter_scope_real.rs` (kingdom
-confinement, cross-kingdom mixing under `world`, per-scope multiset conservation,
+confinement, no monster native only to a later kingdom in any area under
+`kingdom`, cross-kingdom mixing under `world`, per-scope multiset conservation,
 boss survival, EDC/ECC validity).
 
 **Solo strong fights (on by default; `--no-solo-strong-encounters` opts out).**
@@ -715,6 +732,10 @@ output byte-for-byte - the archive isn't even read):
 - Each scene's **native baseline** is the mean power of its *original* random
   monsters (`SceneEncounters::baseline_power`, captured before randomizing) - the
   area's authored difficulty, the stand-in for "how strong the party is here".
+  It is taken per MAN carrier, the bundle MAN and each streaming-chunk MAN alike:
+  the v12-family dungeons (Mt. Rikuroa, Drake Castle after the Mist, the Floating
+  Castle, Usha) carry their table only as a streaming chunk, and a bundle-only
+  pass left exactly those dungeons outside the rule.
 - `SceneEncounters::enforce_solo_strong` collapses every multi-monster random
   formation whose strongest member clears `threshold_pct`% of that baseline
   (default `200` = twice the area's norm): keep the strongest monster in slot 0,
@@ -725,8 +746,9 @@ output byte-for-byte - the archive isn't even read):
 Scripted/boss formations are never eligible (same `is_random_formation` gate), so
 this only ever thins a *random* pack. Validated on a real disc by
 `tests/solo_strong_encounter_real.rs`: a World-scope random pass produces strong
-packs without the option and **zero** with it, non-vacuously, deterministically,
-and EDC/ECC-valid. On by default in the web Balanced / Full Chaos presets.
+packs without the option (some of them in streaming-only dungeons) and **zero**
+with it, across both carriers, non-vacuously, deterministically, and
+EDC/ECC-valid. On by default in the web Balanced / Full Chaos presets.
 
 **Battle-load safety cap (unconditional).** Two retail engine limits bound what
 a formation may hold, and retail authoring satisfies both everywhere - a

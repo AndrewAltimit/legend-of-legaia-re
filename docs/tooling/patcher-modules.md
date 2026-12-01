@@ -110,7 +110,8 @@ Random-encounter randomizer (`encounter` module).
   every monster stays scene-loaded) in `Shuffle` / `Random` mode.
 - `apply::randomize_encounters_scoped` widens that pool via `EncounterScope`:
   `Scene` (default), `Kingdom` (any monster in the same Drake/Sebucus/Karisto
-  kingdom - partition derived from `CDNAME.TXT` in the `kingdom` module), or
+  kingdom - a table keyed by CDNAME label in the `kingdom` module, resolved
+  through the disc's `CDNAME.TXT`; block order is not kingdom order), or
   `World` (any monster on the disc, so late-game monsters can appear at the
   start). `Shuffle` conserves the scope-wide multiset via a lock-and-reshuffle
   fixpoint that survives re-pack skips.
@@ -154,7 +155,8 @@ party.
   zeroes the rest, and sets `count := 1` - a same-size edit inside the formation
   record's fixed stride.
 
-The pass runs as a post-step over the already-randomized scenes, so it composes
+The pass runs as a post-step over the already-randomized scenes - both MAN
+carriers, with a baseline per carrier - so it composes
 with every scope (Scene / Kingdom / World) and mode (Shuffle / Random) without
 disturbing their multiset bookkeeping; `solo == None` reproduces the prior output
 byte-for-byte (the archive isn't even read). It only takes effect when encounters
