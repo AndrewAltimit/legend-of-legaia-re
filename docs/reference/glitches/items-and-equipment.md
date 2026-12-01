@@ -539,7 +539,11 @@ and `0x98` and nothing else.
 5. **Where the stale ally comes from.** The single-ally item arm seeds the cursor with the actor's own seat
    (`sb v1,0x1dd(v0)` at `0x801D19A0`). The target byte is set to `3` once at battle start (`0x801D87CC..0x801D87D8`).
    At a round boundary it is re-picked only when it names a dead seat (`0x801D8A00..0x801D8A54`), so a living ally
-   stays there from turn to turn and a dead one does not.
+   stays there from turn to turn and a dead one does not. A dead ally is stored within the command phase: the
+   single-ally cursor (phase `0x64`) steps `+0x1DD` over the party seats with no liveness test, and its cancel
+   (`0x801D2A1C..0x801D2A34`) only plays the cancel sound and returns to the item window (`0x3C`), leaving the byte on
+   the seat the cursor stood on. Open any one-ally item, step onto the fallen member, cancel, and pick the Point Card
+   or the Lippian Flute: the ring head is the dead ally. Grade `disassembly`.
 
 **Point Card.**
 
@@ -743,8 +747,6 @@ Lippian Flute and press Left. A breakpoint at `0x801D2630` shows `v0` in `0..2`.
 ### Open questions
 
 - Whether a revive item works normally on a member left standing at 0 HP, and whether monsters still pick that seat.
-- How a dead ally comes to be the stored target at command time. The round-boundary pass replaces a dead target, so
-  it has to be stored by an ally cursor within the same command phase; that path is not traced.
 - The outcome matrix was observed on the USA release; other builds are unread.
 
 ## Coin vendor purchases past 99 (Japanese release)

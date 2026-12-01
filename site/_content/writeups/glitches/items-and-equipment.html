@@ -519,7 +519,8 @@
     <li><strong>Redirect:</strong> break on <code>0x801DB260</code>. It is hit only when the user is not the round's first fighter.</li>
   </ul>
   <p>Related reference: <a href="../../subsystems/battle-action.html">battle action state machine</a>, <a href="../../formats/item-effect-table.html">item-effect table</a>.</p>
-  <p>Open: whether a revive item works normally on a member left standing at 0 HP, and whether monsters still pick that seat; how a dead ally comes to be the stored target at command time (the round-boundary pass replaces a dead one); other builds were not read for this entry.</p>
+  <p>A dead ally becomes the stored target within one command phase: the one-ally item cursor walks onto fallen members, and cancelling it leaves the target where the cursor stood, so the Point Card or Lippian Flute picked next starts from that dead ally.</p>
+  <p>Open: whether a revive item works normally on a member left standing at 0 HP, and whether monsters still pick that seat. Other builds were not read for this entry.</p>
 </section>
 
 <section class="doc-section" id="jp-coin-vendor-99">
