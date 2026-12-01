@@ -98,7 +98,7 @@ It seats each live ambient part's program from the state too (`retail_part_vm`, 
 
 It seats each part's position `+0x14..+0x18` too, which the frame-cost model's draw walk prices a sprite part by: left where the seed's settle had them, `doman_arrival_from_korb2`'s thirty-nine sparks, all behind the camera on retail, were priced drawn, `43` hblanks over. Banks and render state stay the engine's. A harness seat; `LEGAIA_RC_NO_PART_VM=1` turns it off and `LEGAIA_RC_PART_DIAG=1` prints both sides' parts.
 
-A record the state holds more live parts of than the seed grew stands the surplus up as copies of the engine's first part of that record, each seated on its own program: `map02_field_door_hop`'s spawner `0x148` holds eighteen `0x1D6` children against the seed's eight, and each child's random-operand op (`0x801D371C`) draws on its own pass, so the film's `rand()` agrees to its end. A record the engine holds more of keeps them (`garmel`'s spark record `0x728`): shedding the surplus brings `garmel_zeto_appears_rising`'s film price from `342` to `327` (retail `312`), but drops two of `doman_field_card_boot`'s parts and twelve of its rung frames, whose price rests on the decoration pass's underpricing ([engine](../subsystems/engine.md#the-derived-field-frame-cost-model)).
+A record the state holds more live parts of than the seed grew stands the surplus up as copies of the engine's first part of that record, each seated on its own program: `map02_field_door_hop`'s spawner `0x148` holds eighteen `0x1D6` children against the seed's eight, and each child's random-operand op (`0x801D371C`) draws on its own pass, so the film's `rand()` agrees to its end. A record the engine holds more of sheds the surplus, the last in list order: `garmel_zeto_appears_rising` holds twenty-nine of the spark record `0x728` against the seed's thirty-six, and with the surplus shed the film prices `318` against retail's `312` (`332` kept).
 
 A retail pass reads the pad the probe set one vsync earlier, and a pass is on a game frame, so a pad file made from an engine digest replays on retail two vsyncs early (each row's `tick - 2`, one-vsync presses widened); `retail - 1` of a draw then pairs with the engine tick.
 
@@ -294,6 +294,8 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v
 | films | each retail game frame priced off the engine's counts at that vsync, run through the ring from the state's own, against retail's step; the `fit` and `extra` sets apart |
 | unanchored step | the engine's own step a vsync, run as play runs it (`LEGAIA_RC_NO_COST_ANCHOR=1`), against retail's |
 | states | the price of the engine's first frames on each state against the rung of the state's saved ring, and the rms of price against the ring's median; a ring whose median is the clamp `0x2BC` on a state saved at step `4` holds frames past the `0x2D0` rung, each of which stepped `4`, and scores against `4` |
+
+A retail push stores the frame that just closed, so the films gate pairs it with the engine row of that frame's last vsync, which carries a mid-frame revision of its price (a score burst's charge, `World::charge_score_vblank`); the game tick that fires on the push's vsync opens the next frame. Paired with that tick instead, `doman_field_card_boot`'s five-note burst at vsync `235` was scored on the following frame's price.
 
 The films are listed in
 [`film-sets/field-cost.txt`](../../scripts/ci/film-sets/field-cost.txt) and the states in

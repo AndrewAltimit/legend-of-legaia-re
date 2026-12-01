@@ -381,10 +381,11 @@ pub struct WorldToggles {
     /// trigger `FUN_80066308`, so a burst lands whole in the frame that spans
     /// it ([`World::note_score_vsync`](super::World::note_score_vsync),
     /// [`field_frame_units::SCORE_NOTE_ON_CYCLES`](super::field_frame_units::SCORE_NOTE_ON_CYCLES)).
-    /// Off by default: the bursts land on retail's vsyncs, but the frames
-    /// around them price above retail's on the films that cross a rung on
-    /// one (`doman_field_card_boot`, `field_walled_collision_pin`), so a
-    /// burst steps them early. A timing model like
+    /// On by default, with [`Self::field_cost_sprite_vm`]: the bursts land
+    /// on retail's vsyncs, and with the sprite parts' ticks priced by their
+    /// passes the frames around them price at retail's, so a burst crosses
+    /// the rungs retail's do (`doman_field_card_boot` `139` of `139`). A
+    /// timing model like
     /// [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves it
     /// alone; the native session takes `LEGAIA_FIELD_COST_SCORE_NOTES=1` /
     /// `=0` over the default.
@@ -881,9 +882,9 @@ impl WorldToggles {
             field_cost_prim_outcomes: true,
             field_cost_hud: true,
             field_cost_irq_count: true,
-            field_cost_score_notes: false,
+            field_cost_score_notes: true,
             field_cost_sprite_near: true,
-            field_cost_sprite_vm: false,
+            field_cost_sprite_vm: true,
             world_map_frame_cost: true,
             fishing_frame_cost: true,
             battle_poly_window_count: false,

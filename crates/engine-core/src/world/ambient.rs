@@ -579,8 +579,10 @@ impl World {
     /// (`map02`'s record `0x148` spawns a pair of `0x1D6` children every
     /// `144` and the state holds eighteen, the seed eight), and each child's
     /// random-operand op draws `rand()` on its own pass (`0x801D371C`). A
-    /// record the engine runs no part of is left alone. Returns
-    /// `(seated, retail parts)`.
+    /// record the engine runs no part of is left alone, and one it holds
+    /// more of than retail sheds the surplus, the last in list order
+    /// (`garmel_zeto_appears_rising`'s spark record `0x728`: thirty-six
+    /// against retail's twenty-nine). Returns `(seated, retail parts)`.
     pub fn seat_ambient_part_vm(&mut self, seeds: &[AmbientVmSeed]) -> (usize, usize) {
         let mut used: std::collections::HashMap<usize, usize> = Default::default();
         let mut seated = 0;
@@ -627,6 +629,17 @@ impl World {
             st.field_5c = seed.field_5c;
             [st.world_x, st.world_y, st.world_z] = seed.pos;
             st.world_y_mirror = seed.pos[1];
+        }
+        for (&off, &n) in &used {
+            for part in self
+                .ambient
+                .fx
+                .iter_mut()
+                .filter(|p| !p.finished && p.record_off == off)
+                .skip(n)
+            {
+                part.finished = true;
+            }
         }
         (seated, seeds.len())
     }
@@ -1954,5 +1967,22 @@ mod part_vm_seat_tests {
             "each part stands where the state holds it"
         );
         assert!(!w.ambient.fx.iter().any(|p| p.record_off == 0x999));
+    }
+
+    /// A record the seed grew more parts of than the state holds sheds the
+    /// surplus, the last in list order (`garmel`'s spark record `0x728`).
+    #[test]
+    fn a_state_holding_fewer_parts_of_a_record_sheds_the_surplus() {
+        let mut w = World::new();
+        w.ambient.fx = vec![part(0x728), part(0x728), part(0x728), part(0x196)];
+        assert_eq!(w.seat_ambient_part_vm(&[seed(0x728, 5, 8, 7)]), (1, 1));
+        let live: Vec<(usize, i16)> = w
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| !p.finished)
+            .map(|p| (p.record_off, p.state.world_x))
+            .collect();
+        assert_eq!(live, [(0x728, 7), (0x196, 0)]);
     }
 }
