@@ -457,11 +457,11 @@ bit `0x4` set between the seat and the end of clip 0, and `+0x1DA` goes from 1 t
   known, would do the same from the reporter's side.
 - The endings of the seven long summons (`0x91`, `0x9A`, `0x9B`, `0x9D..0xA0`).
 - Which other summon modules queue a clip once without a commit flag. A pattern scan of the
-  thirty summon overlays (every `sb` to `+0x1DA` with no `sb` to `+0x1DC` within `0x40` bytes)
+  33 summon overlays (every `sb` to `+0x1DA` with no `sb` to `+0x1DC` within `0x40` bytes)
   finds Orb's shape, a `+1` on the staged byte, in Gola Gola (`0x801F6CFC`, `0x801F6FF0`), Jedo
   (`0x801F74B4`), Nova (`0x801F6EC8`), Puera (`0x801F6EF4`), Slippery (`0x801F6D14`) and Zenoir
   (`0x801F7248`, `0x801F73D4`), with Kemaro and Meta adding a register and Mule subtracting one;
-  fourteen modules more store a constant clip the same way. Which of those stores land on seat 7,
+  thirteen modules more store a constant clip the same way. Which of those stores land on seat 7,
   and whether a commit flag is raised further away, is what a read of each site settles.
 
 ## Jette's Clone refills his MP and moves him
