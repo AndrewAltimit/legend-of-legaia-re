@@ -2581,6 +2581,16 @@ three Rogue strikes read `0.871` to `0.976` (Thunder), `0.918` to `0.981`
 loop, a variable-size op, a PC not past a wait) keeps the single-rate
 rewind.
 
+A part spinning on its wait keeps its current rates. The extension VM's
+spin-wait-until-flag idiom (`2F 13` / `2F 14` with a delta back onto the
+`WAIT_SET` before the PC) stands the part on that wait every pass, so its PC
+and its expired `+0x54` read the same however long it has spun, and the
+segment before the wait may have ended any number of passes ago. `rugi`
+`P2[72]`'s fly-in tube grows its radius `2` a vsync for `72` vsyncs, zeroes its
+rates and spins on `2F 13 0B FFFA`: rewound into the growth it drew at radius
+`128` where the RAM and retail's frame stand at `144`
+(`rugi_p2_72_flyin_crossing` `.871` to `.976`).
+
 ### A turning effect part's banks are a clock
 
 The exception is a part seated once that **turns**. The effect-script walk's

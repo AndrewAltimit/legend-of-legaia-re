@@ -590,6 +590,7 @@
   </table>
   </div>
   <p>A program the walk cannot follow (a loop, a variable-size op, a PC not past a wait) keeps the single-rate rewind.</p>
+  <p>A part spinning on its wait keeps its current rates. The extension VM&rsquo;s spin-wait-until-flag idiom (<code>2F 13</code> / <code>2F 14</code> branching back onto the <code>WAIT_SET</code> before the PC) stands the part on that wait every pass, so how long it has spun does not show. <code>rugi</code> <code>P2[72]</code>&rsquo;s fly-in tube grows to radius <code>144</code> and spins; rewound into the growth it drew at <code>128</code> (<code>rugi_p2_72_flyin_crossing</code> <code>.871</code> to <code>.976</code>).</p>
 
 </section>
 
