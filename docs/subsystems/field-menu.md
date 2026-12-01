@@ -746,8 +746,12 @@ hands, the dialogue picker hand and page mark, the tile-board prompt
 (`jal` at `0x801EFF48`), the name entry's grid and confirm hands
 (`0x801E6C48`, `0x801F0A5C`) and the sparring box's page mark. Two hands go
 through other routines and stay one to one: the fishing venues' cursor is
-widget record `0x4E` through `FUN_8002C488`, and the save-select hand is
-pinned off the framebuffer.
+widget record `0x4E` through `FUN_8002C488`, which builds a `SPRT` (code
+`0x64808080`, `lui v1,0x6480` at `0x8002C4C0`), a primitive the GPU draws
+texel for pixel, so its one-to-one draw is retail's; and the save-select
+hand, which is the same `SPRT` (`jal 0x8002C488` with `a2 = 0x4E` at
+`0x801E07F8` in the slot grid `FUN_801E06C0`), so it is one to one in retail
+too.
 
 **Pager (id 27, `FUN_801D30A4`)** - the folded submenu id picks the label
 ("Condition" for the status page; Skills / Magic / Moves for ids 1..3) at
