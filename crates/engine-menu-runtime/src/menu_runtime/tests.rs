@@ -1109,3 +1109,40 @@ fn a_closed_session_step_keeps_the_cursor_auto_repeat() {
     // `0x14` vsyncs to the first repeat, then one every three.
     assert_eq!(fired, 4, "the held Up repeats through the closed steps");
 }
+
+/// The field does not run under a shop, so no pager call retires the box the
+/// talk's last press drew for its own frame: the session's step does, on
+/// every tick after the opening one (the press's own frame, which still
+/// draws it). Left up, the merchant's line stayed over the whole shop.
+#[test]
+fn a_shop_retires_the_box_its_opening_press_drew_after_that_frame() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let mut rt = MenuRuntime::new(tmp.path().to_path_buf());
+    let mut world = World::default();
+    world.start_inline_dialogue(vec![0x1F, b'H', b'i', 0x00, 0x00]);
+    let held = |w: &World| {
+        w.dialog
+            .inline
+            .as_ref()
+            .and_then(|i| i.held_box.as_ref())
+            .map(|h| h.until_next_line)
+    };
+    let mut guard = 0;
+    while held(&world).is_none() {
+        world.step_inline_dialogue(true, false, false);
+        guard += 1;
+        assert!(guard < 200, "the press never left a held box");
+    }
+    assert_eq!(held(&world), Some(false), "a one-frame box");
+
+    world.shops.pending_shop = Some(legaia_engine_menus::shop::ShopSession::new(
+        legaia_engine_menus::shop::ShopInventory::new(0, Vec::new()),
+    ));
+    world.shops.shop_armed = true;
+    world.shops.shop_open = true;
+    assert!(rt.poll_field_overlay(&mut world).is_some());
+    assert_eq!(held(&world), Some(false), "the press's own frame keeps it");
+
+    rt.step_field_session(&mut world, 0);
+    assert_eq!(held(&world), None, "gone once the press's frame is over");
+}

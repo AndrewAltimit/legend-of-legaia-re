@@ -990,6 +990,31 @@ impl World {
             })
     }
 
+    /// Retire every box the pager drew on its press's frame only
+    /// ([`HeldBox::until_next_line`] clear) for a frame on which the field
+    /// does not run, so no pager call clears it.
+    ///
+    /// Each context drops that box at the top of its own next step, which
+    /// covers every frame the field ticks. A menu-overlay session (a shop,
+    /// the prize counter) suspends the field instead: the press that ran a
+    /// merchant's talk into op `0x49` left its box held, and with no talk
+    /// step until the screen closed the box stayed drawn over the whole shop.
+    /// In retail the overlay swap replaces the pager outright, so nothing
+    /// draws it once the press's frame is over. A `0x24` continuation's box
+    /// is left alone: the op-`0x49` installer takes that one down
+    /// ([`Self::run_submode_installer`]).
+    pub fn drop_press_frame_held_boxes(&mut self) {
+        if let Some(id) = self.dialog.inline.as_mut() {
+            drop_one_frame_held_box(&mut id.held_box);
+        }
+        if let Some(tl) = self.cutscene.timeline.as_mut() {
+            drop_one_frame_held_box(&mut tl.held_box);
+        }
+        for tl in &mut self.field_vm.helper_contexts {
+            drop_one_frame_held_box(&mut tl.held_box);
+        }
+    }
+
     /// Step the opening-cutscene timeline one frame.
     ///
     /// Runs the spawned cutscene context ([`legaia_engine_field::cutscene_timeline`]) through

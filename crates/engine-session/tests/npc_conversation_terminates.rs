@@ -77,6 +77,14 @@ fn play(session: &mut NativeSession, slot: u8, pick_last_option: bool) -> (usize
         saw_picker |= menu;
         let down = pick_last_option && menu && !confirm;
         w.step_inline_dialogue(confirm, false, down);
+        // A save point's `49 01` presses the menu button and its talk holds
+        // until the menu closes: answer the press as both hosts do, opening
+        // the menu and backing straight out
+        // (`World::release_menu_entry_context_park`).
+        if w.scripted_menu_open_pending() {
+            w.note_scripted_menu_opened();
+            w.release_menu_entry_context_park();
+        }
         if w.dialog.inline.as_ref().is_some_and(|d| d.is_done()) {
             w.dialog.inline = None;
             return (boxes, true, saw_picker);

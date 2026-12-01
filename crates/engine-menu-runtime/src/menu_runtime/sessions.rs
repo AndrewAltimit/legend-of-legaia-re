@@ -65,7 +65,10 @@ impl MenuRuntime {
         if !self.open_field_overlay_requests(world) {
             return None;
         }
-        Some(self.step_field_session(world, Self::session_edge(true, 0)))
+        // The opening tick is the frame of the press that ran the talk into
+        // op `0x49`: the box that press left is still drawn on it, so this
+        // step skips the expiry `step_field_session` makes.
+        Some(self.step_open_session(world, Self::session_edge(true, 0)))
     }
 
     /// The pad edge a session step takes this tick: none on the tick a
@@ -90,6 +93,18 @@ impl MenuRuntime {
     /// The edge goes to the first tick of a frame only; catch-up ticks pass
     /// `0`.
     pub fn step_field_session(&mut self, world: &mut World, edge: u16) -> Option<u8> {
+        // The field does not run under the session, so no pager call clears
+        // the box the talk's last press drew for its own frame only: retire
+        // it here, or it stays over the whole screen.
+        if self.suspends_field() {
+            world.drop_press_frame_held_boxes();
+        }
+        self.step_open_session(world, edge)
+    }
+
+    /// [`Self::step_field_session`] without the held-box expiry: the
+    /// opening tick's step ([`Self::poll_field_overlay`]).
+    fn step_open_session(&mut self, world: &mut World, edge: u16) -> Option<u8> {
         let mut cue = None;
         // The window-slide input lock over the screens with a retail window
         // program (the prize counter): nothing reaches the screen while a

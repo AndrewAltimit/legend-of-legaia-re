@@ -371,6 +371,14 @@ Save sub-session, and carries the `Notice` (entry) and `ReadyConfirm`
 save point carries no text, so its interaction record is installed by
 `man_field_scripts::placement_scripted_menu_record`.
 
+The talk that reaches the press holds on it while the menu is up
+(`World::menu_press_park_live`), as retail's op `0x49` holds on any live park
+word, and takes the Done on the first step after the close. A talk that ended
+at the press instead left the Done standing with no context to take it, and
+the next talk to reach an op `0x49` read it as its own: `town0c`'s Variety
+Store merchant (P1[42]), talked to after the village save point (P1[44]),
+skipped his shop and went straight to the line after it.
+
 ### Ported painters
 
 The table's content renderers for windows 5 (`FUN_801D61B0`), 6

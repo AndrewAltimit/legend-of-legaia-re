@@ -71,14 +71,16 @@
 /// camera pushes in, because the character grows on screen and the hole
 /// does not.
 ///
-/// `250.0` is about two character heights (the field character is ~130 units
-/// tall), i.e. an opening roughly four characters wide. One character height
+/// `625.0` is about five character heights (the field character is ~130 units
+/// tall), i.e. an opening roughly ten characters wide. One character height
 /// is what the old 0.12-of-viewport-height tuning worked out to at the
 /// distance it was tuned at, and it read as too tight in play - the wall
-/// opened around the character but not around what they were walking toward.
+/// opened around the character but not around what they were walking toward;
+/// two character heights still read as a keyhole, so the radius is 2.5 times
+/// that.
 /// GLSL/WGSL twin: staged into `occl_params.x` already in pixels - the
 /// projection happens host-side, so neither shader changes.
-pub const OCCL_RADIUS_WORLD: f32 = 250.0;
+pub const OCCL_RADIUS_WORLD: f32 = 625.0;
 
 /// Width of the rim feather (keep probability ramps 1.0 -> [`OCCL_MIN_KEEP`]
 /// over this band), as a fraction of the **radius**. Relative to the radius
@@ -96,11 +98,11 @@ pub const OCCL_RADIUS_MIN_FRAC: f32 = 0.04;
 /// The other guard: the `1/z` projection diverges as the camera approaches
 /// the focus, and a lens practically inside the character would otherwise
 /// dissolve the entire frame. Deliberately loose - the play page's tightest
-/// zoom projects to ~0.57 of the viewport height, so a clamp near that value
+/// zoom projects to ~1.43 of the viewport height, so a clamp near that value
 /// would quietly become tuning, capping the close-up hole and re-introducing
 /// the zoom dependence the world-space radius exists to remove. Both clamps
 /// bite only on cameras no follow rig produces.
-pub const OCCL_RADIUS_MAX_FRAC: f32 = 0.9;
+pub const OCCL_RADIUS_MAX_FRAC: f32 = 2.25;
 
 /// Keep probability at the circle centre - the "mostly transparent" floor.
 /// `0.25` keeps 4 of every 16 screen-door pixels. WGSL twin: `occl_params.y`.
@@ -371,16 +373,16 @@ mod tests {
 
     /// What the world radius comes out to at ordinary follow distance. The
     /// screen-fraction model this replaced was tuned to `0.12` there and
-    /// played too tight, so the world radius is deliberately twice that -
+    /// played too tight, so the world radius is deliberately five times that -
     /// this test is what says so, and what catches a future edit to
     /// [`OCCL_RADIUS_WORLD`] that changes how the scene reads at the one
     /// distance most play happens at.
     #[test]
-    fn world_radius_doubles_the_old_tuning_at_the_reference_framing() {
+    fn world_radius_is_five_times_the_old_tuning_at_the_reference_framing() {
         let frac = radius_px(REF_DEPTH, REF_SCALE_Y, VH) / VH;
         assert!(
-            (frac - 0.24).abs() < 0.004,
-            "radius {frac} of viewport height at the reference framing, want 0.24"
+            (frac - 0.60).abs() < 0.01,
+            "radius {frac} of viewport height at the reference framing, want 0.60"
         );
     }
 

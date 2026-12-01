@@ -710,6 +710,54 @@ fn a_picker_commit_on_a_teardown_continuation_draws_the_box_for_one_frame() {
     assert!(world.dialog.inline.as_ref().unwrap().held_box.is_none());
 }
 
+/// A frame the field does not run (a shop's menu-overlay session) makes no
+/// pager call, so the hosts retire a one-frame box themselves; a `0x24` box
+/// stays for the op-`0x49` installer.
+#[test]
+fn a_frame_without_a_pager_call_retires_only_the_one_frame_box() {
+    let mut world = World::new();
+    world.start_inline_dialogue(held_box_script(0x25));
+    commit_first_option(&mut world);
+    world.drop_press_frame_held_boxes();
+    assert!(world.dialog.inline.as_ref().unwrap().held_box.is_none());
+
+    let mut world = World::new();
+    world.start_inline_dialogue(held_box_script(0x24));
+    commit_first_option(&mut world);
+    world.drop_press_frame_held_boxes();
+    assert!(world.dialog.inline.as_ref().unwrap().held_box.is_some());
+}
+
+/// A talk that reaches a save point's `49 01` holds on the op until the
+/// pause menu's close writes the Done, then takes it and ends on its `0x21`.
+/// Ending the talk at the press left that Done for the next talk's op
+/// `0x49` to read as its own (`town0c`: the Variety Store kid skipped his
+/// shop after the save point).
+#[test]
+fn a_talk_on_a_save_point_press_holds_until_the_menu_closes_and_takes_the_done() {
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    world.start_inline_dialogue_with_prologue(vec![0x49, 0x01, 0x00, 0x21], 0, 4);
+    world.step_inline_dialogue(false, false, false);
+    assert!(world.scripted_menu_open_pending());
+    world.note_scripted_menu_opened();
+    for _ in 0..5 {
+        world.step_inline_dialogue(false, false, false);
+    }
+    let id = world.dialog.inline.as_ref().unwrap();
+    assert!(!id.done, "the talk holds on the press while the menu is up");
+    assert_eq!(id.pc, 0);
+
+    assert!(world.release_menu_entry_context_park());
+    world.step_inline_dialogue(false, false, false);
+    assert!(world.dialog.inline.as_ref().unwrap().done);
+    assert!(
+        !world.field_vm.submode_screen.done,
+        "the talk took the Done: none is left for the next op 0x49"
+    );
+    assert_eq!(world.menu_entry_context_kind(), None);
+}
+
 #[test]
 fn a_talkers_own_compass_walk_goes_on_under_the_box() {
     // `41 07 C1` with no target byte walks the talker itself (`tunnelc`

@@ -137,21 +137,21 @@ void main() {
  * fraction is zoom-invariant by construction, so it cannot serve two
  * framings: tuned at follow distance it collapses to a peephole around the
  * character's head as the camera pushes in, which is the reported defect.
- * 250 world units is about two character heights - an opening roughly four
+ * 625 world units is about five character heights - an opening roughly ten
  * characters wide. One character height is what the previous 0.12-of-height
  * tuning worked out to at the distance it was made at, and it played too
  * tight: the wall opened around the character but not around what they were
- * walking toward. */
-const OCCL_RADIUS_WORLD = 250.0;
+ * walking toward; two heights still read as a keyhole. */
+const OCCL_RADIUS_WORLD = 625.0;
 const OCCL_FEATHER_FRAC_OF_RADIUS = 0.42;
 /* Clamps on the projected radius, as fractions of framebuffer height.
  * Guards against degenerate cameras (1/z diverges as the lens approaches
  * the focus, and vanishes far away), NOT tuning knobs - the upper one is
  * deliberately loose because the tightest play-page zoom already projects
- * to ~0.57 of the height, and a clamp near there would silently cap the
+ * to ~1.43 of the height, and a clamp near there would silently cap the
  * close-up hole and bring back the zoom dependence this model removes. */
 const OCCL_RADIUS_MIN_FRAC = 0.04;
-const OCCL_RADIUS_MAX_FRAC = 0.9;
+const OCCL_RADIUS_MAX_FRAC = 2.25;
 const OCCL_MIN_KEEP = 0.25;
 /* Guards only environment geometry AT the focus depth (floor tier,
  * coplanar decals) - the player / NPC draws are exempted per draw via
