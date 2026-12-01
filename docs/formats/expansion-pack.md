@@ -114,7 +114,7 @@ The runtime activates **one pack**: `World::activate_expansion` replaces the act
 | A content id (a table under a section key: `[lines.x]`, `[sounds.x]`), an array entry with the same `id`, a map file, an asset with other bytes | A clash that refuses the set, naming both packs and the id, unless the later pack `requires` the earlier: then the later wins, with a warning |
 | A setting (a value, or a section table of values such as `[xp_curve]`) | The later pack in load order wins whole, with a warning naming the pack it overrides |
 | Arrays of tables (`[[cards]]`, `[[rewards]]`) | Kept side by side, in load order |
-| A party override (`party.toml`) | At most one per set: two carriers refuse it, whatever their `requires` |
+| A party override (`party.toml`) | One per set: the last carrier in load order gives it, and each one dropped is named (*only one party applies: b's party.toml replaces a's*) |
 
 Merged, the members share one namespace, so a reference qualified with a member's id (`base:thing`, or a pack's own `sample:thing`) is rewritten to the bare id and resolves. The merged manifest is the first pack's in load order, with the members' names joined and their authors; its `requires` and `conflicts` are cleared, having been checked. A save made with a set therefore keeps its pack progress in the first pack's `LXP1` block, and a set's allocated id spaces (formations and tracks from `0xE000`, queue bytes from `0x33`) are numbered once, for the merged pack.
 

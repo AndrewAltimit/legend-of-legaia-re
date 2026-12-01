@@ -131,7 +131,7 @@ version = "0.1.0"</code></pre>
       <tr><td>A content id (<code>[lines.x]</code>), an array entry with the same <code>id</code>, a map file, an asset with other bytes</td><td>A clash that refuses the set, naming both packs, unless the later pack <code>requires</code> the earlier: then the later wins, with a warning</td></tr>
       <tr><td>A setting (a value, or a section table of values such as <code>[xp_curve]</code>)</td><td>The later pack wins whole, with a warning</td></tr>
       <tr><td>Arrays of tables (<code>[[cards]]</code>)</td><td>Kept side by side, in load order</td></tr>
-      <tr><td>A party override (<code>party.toml</code>)</td><td>At most one per set: two carriers refuse it</td></tr>
+      <tr><td>A party override (<code>party.toml</code>)</td><td>One per set: the last carrier in load order gives it, and each one dropped is named</td></tr>
     </tbody>
   </table>
   <p>Merged, the members share one namespace, so <code>base:thing</code> is rewritten to <code>thing</code> and resolves. The merged manifest is the first pack's, with the names joined and <code>requires</code> / <code>conflicts</code> cleared, so a set's save progress sits in the first pack's <code>LXP1</code> block and its allocated id spaces are numbered once.</p>

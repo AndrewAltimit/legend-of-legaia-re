@@ -128,17 +128,17 @@
     <li><strong>Several expansion packs</strong> play together, with one disc patch under them.</li>
     <li><strong>Load order.</strong> A pack that another one <code>requires</code> always loads first; otherwise the packs load in your order. A later pack wins a setting both set (the XP curve, a multiplier), and each override is named.</li>
     <li><strong>Clashes.</strong> Two packs that define the same thing - the same quest, dialog line, card or map - cannot play together unless the later one <code>requires</code> the earlier (then it replaces that thing on purpose). The set is refused before the game starts with each clash named, and so is a set missing a pack one of them <code>requires</code>, or holding one another's <code>conflicts</code> names (<a href="../formats/expansion-pack.html#one-active-pack">how sets are merged</a>).</li>
-    <li><strong>One party change per set.</strong> At most one of the packs on may change who the party is (<a href="#party">below</a>).</li>
+    <li><strong>One party per set.</strong> When several packs on change who the party is, the last of them in load order gives the party and the others' are dropped; the Mods page and the play page say which (<a href="#party">below</a>).</li>
     <li><strong>One disc patch at a time.</strong> Two patches made against the same disc can overwrite the same bytes, so they are not stacked. To combine a randomizer seed, a translation and textures, make them in <strong>one</strong> ROM patcher run, which gives one patch holding all of them.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="party" data-doc="packs-that-change-the-party">
   <h2>Packs that change the party</h2>
-  <p>A pack with a <code>party.toml</code> (such as a play-as-Delilas pack) dresses the heroes in other models. The change is made to the game's boot files, from your own disc, as the game starts with the pack:</p>
+  <p>A pack with a <code>party.toml</code> (such as a play-as-Delilas pack) dresses the heroes in other models; its row on the Mods page and the play page says whom you will play as (<em>Plays as Gi (Vahn), Lu (Noa), Che (Gala)</em>) before the game starts. The change is made to the game's boot files, from your own disc, as the game starts with the pack:</p>
   <ul class="bullets">
     <li><strong>Desktop:</strong> it takes effect when the game starts with the pack on. Switching packs inside a running game does not undo it: quit and start again without the pack.</li>
-    <li><strong>Browser:</strong> enabling the pack restarts the disc with the new party ("enter the game again"). <em>Disable</em> and <em>End</em> do not undo it either: load the disc again, or reload the page, for the original party.</li>
+    <li><strong>Browser:</strong> enabling the pack asks first, then restarts the disc with the new party, ending the game in progress ("enter the game again"). <em>Disable</em> and <em>End</em> do not undo it either: load the disc again, or reload the page, for the original party.</li>
   </ul>
   <p>How a pack does it: <a href="modding-sdk.html#characters">the modding SDK</a>.</p>
 </section>
@@ -167,7 +167,7 @@
       <tr><td>Add a disc patch</td><td>Drop it, or <em>Change disc...</em></td><td>Drop it anywhere, or <em>Play a disc patch</em></td></tr>
       <tr><td>How a patch is applied</td><td>A patched copy in <code>patched/</code></td><td>Laid over the disc as it is read</td></tr>
       <tr><td>How long a patch stays</td><td>Until you change disc</td><td>This visit</td></tr>
-      <tr><td>Packs at once</td><td>Several, one party change</td><td>Several, one party change</td></tr>
+      <tr><td>Packs at once</td><td>Several; the last party change applies</td><td>Several; the last party change applies</td></tr>
       <tr><td>Pack from a link</td><td>No</td><td><code>?pack=&lt;url&gt;</code></td></tr>
     </tbody>
   </table>
@@ -181,7 +181,7 @@
       <tr><td><em>... has N error(s) and was not loaded</em></td><td>The pack fails the validator</td><td>Tell the pack's author; the listed errors are what to fix</td></tr>
       <tr><td><em>Needs id@version: not installed</em></td><td>The pack builds on another pack</td><td>Install that pack too</td></tr>
       <tr><td><em>These packs cannot play together: a and b both define ...</em></td><td>Two packs define the same thing</td><td>Turn one off, or ask an author to <code>requires</code> the other</td></tr>
-      <tr><td><em>... each carry a party override</em></td><td>Two packs change the party</td><td>Keep one of them on</td></tr>
+      <tr><td><em>only one party applies: b's party.toml replaces a's</em></td><td>Two packs change the party</td><td>Reorder them, or keep one on</td></tr>
       <tr><td><em>was made for a different disc</em></td><td>The patch targets another disc or build</td><td>Use a patch made for the USA disc (<code>SCUS-94254</code>)</td></tr>
       <tr><td><em>Choose your own Legend of Legaia (USA) disc first</em></td><td>No unpatched disc is known yet</td><td>Choose your disc, then drop the patch again</td></tr>
       <tr><td><em>The pack could not be fetched</em></td><td>The hosting site does not let other pages read it</td><td>Download the <code>.lxpack</code> and drop it on the page</td></tr>

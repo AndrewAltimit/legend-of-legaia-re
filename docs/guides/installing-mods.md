@@ -192,25 +192,23 @@ translation workflow is [translating.md](translating.md).
   have not turned on, or whose `conflicts` names one you have, is refused the
   same way. How sets are merged:
   [one active pack](../formats/expansion-pack.md#one-active-pack).
-- **One party change per set.** At most one of the packs on may change who the
-  party is (`party.toml`, [below](#packs-that-change-the-party)).
-- **One disc patch at a time.** Patches are not stacked, because two patches
-  made against the same disc can overwrite the same bytes. To combine a
-  randomizer seed, a translation and textures, make them in **one** ROM
-  patcher run (or one `legaia-patcher` run), which gives one patch holding all
-  of them.
+- **One party per set.** When several packs on change who the party is
+  (`party.toml`), the last of them in load order gives the party and the
+  others' are dropped; the Mods page and the play page say which
+  ([below](#packs-that-change-the-party)).
 
 ## Packs that change the party
 
 A pack with a `party.toml` (such as a play-as-Delilas pack) dresses the heroes
-in other models. The change is made to the game's boot files, from your own
+in other models. Its row on the Mods page and the play page says whom you will
+play as (*Plays as Gi (Vahn), Lu (Noa), Che (Gala)*) before the game starts. The change is made to the game's boot files, from your own
 disc, as the game starts with the pack:
 
 - **Desktop:** it takes effect when the game starts with the pack on.
   Switching packs inside a running game does not undo it: quit and start
   again without the pack.
-- **Browser:** enabling the pack restarts the disc with the new party ("enter
-  the game again"). *Disable* and *End* do not undo it either: load the disc
+- **Browser:** enabling the pack asks first, then restarts the disc with the
+  new party, ending the game in progress ("enter the game again"). *Disable* and *End* do not undo it either: load the disc
   again (or reload the page) for the original party.
 
 How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
@@ -242,7 +240,7 @@ How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
 | Add a disc patch | Drop it, or *Change disc...* | Drop it anywhere, or *Play a disc patch* |
 | How a patch is applied | A patched copy in `patched/` | Laid over the disc as it is read |
 | How long a patch stays | Until you change disc | This visit |
-| Packs at once | Several, one party change | Several, one party change |
+| Packs at once | Several; the last party change applies | Several; the last party change applies |
 | Pack from a link | No | `?pack=<url>` |
 
 ## When something goes wrong
@@ -252,7 +250,7 @@ How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
 | *... has N error(s) and was not loaded* | The pack fails the validator | Tell the pack's author; the listed errors are what to fix |
 | *Needs id@version: not installed* | The pack builds on another pack | Install that pack too |
 | *These packs cannot play together: a and b both define ...* | Two packs define the same thing | Turn one off, or ask an author to `requires` the other |
-| *... each carry a party override* | Two packs change the party | Keep one of them on |
+| *only one party applies: b's party.toml replaces a's* | Two packs change the party | Reorder them, or keep one on |
 | *was made for a different disc* | The patch targets another disc or build | Use a patch made for the USA disc (`SCUS-94254`) |
 | *Choose your own Legend of Legaia (USA) disc first* | No unpatched disc is known yet | Choose your disc, then drop the patch again |
 | *The pack could not be fetched* | The site hosting it does not allow other pages to read it | Download the `.lxpack` and drop it on the page |
