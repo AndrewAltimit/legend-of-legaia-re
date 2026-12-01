@@ -52,6 +52,12 @@ disc, so an `--engine-only` with nothing changed goes straight to the score
 (`--rerecord` forces it). The score reads and scores its pairs on several
 threads, and the report does not depend on how many.
 
+The engine stage reads the recording state's RAM through `pcsxr-state` (the frame-cost
+ring, the guard stance, the push of the frame the state was saved inside) and refuses to
+run when that binary is not built, which `--no-build` does not do for it. Without those
+seeds the child prices its opening pass on the lead-in's table and runs its first sixteen
+frames a step slow, and the enemy films read `.03` to `.10` under the image table.
+
 The output defaults to `captures/cast-sequence/<state>_<spell>/` (gitignored).
 It holds `retail/` (the probe's frames and `meta.csv`), `rc/` (the
 retail-compare child command the engine run is built from), `engine/` (the

@@ -88,6 +88,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <ul class="bullets">
     <li>A retail recording is a <a href="pcsx-redux-automation.html#headless-runs">headless</a> emulator at 1x (<code>--window</code> opens one). It holds no display lock, and several run side by side through <code>cast-sequence-batch.py</code>; the engine runs follow one at a time.</li>
     <li>Each stage is reused until something it depends on changes, so an <code>--engine-only</code> with nothing changed goes straight to the score.</li>
+    <li>The engine stage reads the recording state&rsquo;s RAM through <code>pcsxr-state</code> (the frame-cost ring, the guard stance) and refuses to run when that binary is not built; <code>--no-build</code> does not build it. Without those seeds the enemy films read <code>.03</code> to <code>.10</code> low.</li>
     <li>Two recordings of one cast are not byte-identical, in a window or not, because the emulator&rsquo;s SPU runs on wall-clock time and moves the game&rsquo;s adaptive frame step. A residual smaller than two retail runs differ from each other is noise.</li>
     <li>What holds across runs: the action-state and module-phase path, the HP columns, the sound cues and the game-frame count to within one.</li>
   </ul>
