@@ -582,8 +582,8 @@ Vahn's record across a single character-level event (Noa and Gala are byte-ident
 
 | Offset | Width | Before -> after | Reading |
 |---|---|---|---|
-| `+0x00` | u8 | `0x4F -> 0x73` | Unidentified. |
-| `+0x04` | u16 | `0x016D -> 0x02DA` | XP word, +365. |
+| `+0x00` | u32 | `0x4F -> 0x73` | Cumulative XP, +36 ([settled](../reference/re-settled-threads/battle.md)). |
+| `+0x04` | u32 | `0x016D -> 0x02DA` | Next-level threshold, L3 to L4 (`FUN_801E9504` stores it at `0x801E9FA0`). |
 | `+0x10E` | u8 | `0x3A -> 0x42` | AP current, +8. |
 | `+0x11C..+0x122` | 6 x u8 | `67/1C/13/10/16/0B -> 6B/20/15/12/1A/0F` | Per-stat increments `+4 +4 +2 +2 +4 +4`. |
 | `+0x130` | u8 | `0x02 -> 0x03` | Displayed level. |

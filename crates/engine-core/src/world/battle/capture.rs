@@ -238,8 +238,9 @@ impl World {
     /// returns before it when `_DAT_8007BAC0 != 0` (`0x801DE450`), so an
     /// arena leg or a Ra-Seru-forbidden fight trains nothing
     /// ([`Self::special_battle_word`]); the level check after the summon
-    /// still runs, on the unchanged XP. One retail gate stays unmodelled: the
-    /// unidentified accrual skip `_DAT_8007BDB8`.
+    /// still runs, on the unchanged XP. The second skip `_DAT_8007BDB8`
+    /// (`0x801DE4E0`) needs no model: its one writer is the battle init's
+    /// `sw zero,0xAA0(gp)` (`0x80055BD0`), so it reads `0` in every fight.
     pub(in crate::world) fn accrue_summon_spell_xp(&mut self, caster: u8, spell_id: u8, gain: u32) {
         let gain = if self.special_battle_word() != 0 {
             0

@@ -80,7 +80,7 @@ Every entry in the battle action queue is one of these `0x00..0x32` values:
 | `0x06` | unidentified |
 | `0x07` | Faint Animation 1 |
 | `0x08` | Faint Animation 2 |
-| `0x09` | unidentified |
+| `0x09` | Summon invoke: state `0x32` stages it as it hands over to `0x33` (`li v0,0x9` / `sb v0,0x1DA(s3)` at `0x801E4A0C..0x801E4A14`) |
 | `0x0A` | Item / Magic Animation |
 | `0x0B` | Block Animation |
 | `0x0C` | Left |

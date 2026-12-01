@@ -158,8 +158,9 @@ pub fn victory_drop_roll(
 // Gates the kernels leave to the caller: the special-battle word
 // `_DAT_8007BAC0` (any bit skips the accrual, `0x801DE450` - engine-core's
 // `World::accrue_summon_spell_xp` applies it, as `World::apply_battle_loot`
-// applies the same word's gold / EXP / drop gates) and the unidentified
-// accrual skip `_DAT_8007BDB8` (unmodelled).
+// applies the same word's gold / EXP / drop gates). The second skip
+// `_DAT_8007BDB8` (`0x801DE4E0`) is never raised: its one writer is the
+// battle init's `sw zero,0xAA0(gp)` (`0x80055BD0`).
 
 /// One target's spell-XP gain from a summon hit - PORT: FUN_801ddb30
 /// (spell-XP accrual tail, `attacker_slot == 7` only; decompiled block
