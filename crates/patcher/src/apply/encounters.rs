@@ -123,6 +123,10 @@ pub enum EncounterScope {
 /// of the per-scene seeding used by [`randomize_encounters`].
 const SCOPED_SHUFFLE_NONCE: u64 = 0x5343_4F50_4544_0001; // "SCOPED\0\1"
 
+/// Group-key base for a scene the kingdom table does not name (its entry index
+/// is or-ed in): disjoint from the World group `0` and the kingdom tags.
+const UNTAGGED_SCENE_GROUP: u64 = 1 << 32;
+
 /// Randomize scene encounters with a pool [`EncounterScope`] wider than a single
 /// scene. `Scene` scope delegates to [`randomize_encounters`] unchanged.
 ///
@@ -163,7 +167,7 @@ pub fn randomize_encounters_scoped(
             .cdname()
             .context("read CDNAME.TXT for kingdom-scoped encounters")?;
         Some(crate::kingdom::KingdomMap::from_cdname(&cdname).context(
-            "CDNAME.TXT is missing the map01/map02 kingdom anchors; \
+            "CDNAME.TXT names none of the kingdom overworlds (map01/map02/map03); \
                  use --encounter-scope world instead",
         )?)
     } else {
@@ -171,7 +175,9 @@ pub fn randomize_encounters_scoped(
     };
 
     // Pass 1: locate every scene and assign it a group key (0 = the single
-    // World group; otherwise the kingdom's tag). Scenes are kept so their MAN is
+    // World group; otherwise the kingdom's tag). A scene the kingdom table does
+    // not name gets a group of its own, so it keeps to its own monsters and
+    // donates none - never a guessed kingdom. Scenes are kept so their MAN is
     // only decompressed once.
     struct Located {
         idx: usize,
@@ -183,8 +189,11 @@ pub fn randomize_encounters_scoped(
         let entry = patcher
             .read_entry(idx)
             .with_context(|| format!("read PROT entry {idx}"))?;
-        let group = match kingdom_map {
-            Some(km) => km.kingdom_for_extraction_index(idx).seed_tag(),
+        let group = match &kingdom_map {
+            Some(km) => match km.kingdom_for_extraction_index(idx) {
+                Some(k) => k.seed_tag(),
+                None => UNTAGGED_SCENE_GROUP | idx as u64,
+            },
             None => 0,
         };
         for scene in scene_carriers(&entry, idx) {
