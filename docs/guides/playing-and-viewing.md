@@ -750,20 +750,23 @@ picture fills the window's (or the browser window's) own shape, and a 4:3
 window looks as it always did. `4:3` is the original picture; `16:9`,
 `16:10` and `21:9` fix the shape. The widening is horizontal-plus - the same
 height of the world, more of it at the sides - in the field, in battle, on
-the world map and in the 3D minigames, cutscenes included. The menus keep
-their 4:3 shape in the middle of the screen; fades, flashes and tints cover
-the whole picture; the title, movies and the menu backdrops sit in the middle
-with black at the sides.
+the world map and in the 3D minigames, cutscenes included. Fades, flashes
+and tints cover the whole picture; the title, movies and the menu backdrops
+sit in the middle with black at the sides.
 
-*UI layout* decides where the HUD and the dialogue boxes go in the wider
-picture. **Wide Large**, the default, moves the outer battle party panels to the
-screen's sides, the command trail to the top left and the target name to the
-top right, spreads the field party readout across the top, and draws the HUD,
-the dialogue boxes and the battle windows a quarter larger, pixel-sharp.
-**Wide** does the same at the original size. **Original** keeps everything
-in the middle 4:3 picture, as on a PlayStation. The launcher's help box, the
-`F12` panel and the play page show a small picture of each choice. On a 4:3
-picture all three look the same.
+*UI layout* decides where the HUD, the dialogue boxes, the menus and the
+shops go in the wider picture. **Wide Large**, the default, moves the outer
+battle party panels to the screen's sides, the command trail to the top left
+and the target name to the top right, spreads the field party readout across
+the top, takes dialogue boxes to the top or bottom edge, parts the pause
+menu's and the shops' two columns, and draws all of it a quarter larger,
+pixel-sharp (the menus and shops only on a screen tall enough for them, such
+as a 1080p one). **Wide** does the same at the original size. **Original**
+keeps everything in the middle 4:3 picture, as on a PlayStation. The
+launcher's help box, the `F12` panel and the play page show a small picture
+of each choice. On a 4:3 picture all three look the same. A modder can
+rewrite the presets with a `ui_layout.toml` file
+([expansion packs](making-expansion-packs.md#ui-layout)).
 
 *Resolution* is separate: *Window* draws at the window's size, *Native 240p*
 at the PlayStation's 240 lines at the chosen shape (426x240 at 16:9), and

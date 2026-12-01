@@ -2063,8 +2063,8 @@ impl OptionRow {
                  stays widened. The bars ease in as a scene starts and out after."
             }
             Self::UiLayout => {
-                "The HUD in widescreen: kept 4:3, moved to the screen's edges, or \
-                 moved and drawn larger."
+                "The HUD, menus and boxes in widescreen: kept 4:3, moved out to \
+                 the edges, or moved and drawn larger."
             }
             Self::Theme => {
                 "The colours of the launcher, the game's settings and Legaia Explorer: \
