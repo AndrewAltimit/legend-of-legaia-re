@@ -84,6 +84,7 @@
 801d0d10  or    v0,v0,v1
 801d0d14  sw    v0,0x10(a0)        ; the lock
 801d0d20  jal   0x80020de0         ; spawn the notice actor</code></pre>
+<p>The notice actor releases the lock itself: once the notice is dismissed its tick (<code>0x801F159C</code>) removes the actor and clears the lock bit on the player (<code>0x801F1688..0x801F16A4</code>), unless <code>0x8007B450</code> is still set, in which case it leaves the lock in place.</p>
 <p>The mover's lock test skips only <code>0x801D01F8..0x801D0330</code>, the pause-menu open. <code>0x801D0334</code> is the movement body.</p>
 <pre><code>801d01e4  lw   v0,0x10(v0)         ; player[+0x10]
 801d01ec  and  v0,v0,v1            ; &amp; 0x80000
@@ -132,7 +133,6 @@
   <h3>Open questions</h3>
   <ul>
     <li>The community reports that the Jette skip costs the Door of Light for the rest of the game; that is not traced. A capture of 0x1F800394 after the skip, and of whether FUN_801D9E1C still reaches 0x801DA058, would settle it.</li>
-    <li>The routine that releases the lock after the notice is not traced.</li>
     <li>The out-of-bounds uses in the community reports are not matched to specific tiles.</li>
   </ul>
 </section>
