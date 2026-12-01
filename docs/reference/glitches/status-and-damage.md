@@ -703,6 +703,19 @@ the scripted-fight flag alone at `0x801F87DC`: clear, it sets every living enemy
 (`0x801F8814`); set, it takes the rolled-damage path (`0x801F8438`). A Berserker fight is flagged,
 so Jedo only deals damage there.
 
+### Other instant-death sources
+
+A scan of every cast, summon and battle overlay for a direct HP-zero store (`sh zero,0x14c(...)`)
+finds four player-side sources, not three. The fourth is the Lippian Flute: its module, PROT 0924,
+zeroes its victim's HP at `0x801F76A0` on a `rand() & 0x7F == 0` roll and reads neither
+`ctx[+0x287]` nor the record's `+0x20`, so one cast in 128 kills any monster it is aimed at, a
+Berserker or any other boss included. The other stores are not kills of a chosen monster: the
+monster flee takedown in PROT 0898 (`0x801E78A0`), Death Game (PROT 0957, a monster move, at
+`0x801F92DC` / `0x801F9364`), the seat-7 creature teardown that Doomsday and Element Change share
+(`0x801F8770`, `0x801F77B8`, `0x801F7F54`, on `actor_table[7]`), and the damage clamp at
+`0x801EEA2C`. The port's verdict (`ultimate_rave_kill_verdict`) applies the roll alone as well.
+Grade `disassembly`.
+
 ### Verifying it
 
 In a Berserker fight, break on `0x801F6C20` during a Nighto cast or `0x801F6D78` during an Aluru
@@ -713,7 +726,6 @@ reads 1 and the resist arm is taken. A level-9 Aluru should kill a Berserker on 
 
 - Nighto and Aluru have not been cast on a Berserker in a running game; the result above is read
   from the gate and the three records.
-- Instant-death sources outside these two summons and Jedo are not surveyed.
 
 ## Zenoir leaves a lone Golem in pieces
 

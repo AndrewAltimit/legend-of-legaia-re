@@ -300,7 +300,8 @@
   <h3>Verifying it</h3>
   <p>In a Berserker fight break on <code>0x801F6C20</code> during a Nighto cast or <code>0x801F6D78</code> during an Aluru cast: <code>v0</code> reads 0 and execution continues into the random call. In the Zeto or Xain fight it reads 1 and the resist arm is taken. A level-9 Aluru should kill a Berserker on every cast.</p>
   <h3>Open questions</h3>
-  <ul><li>Nighto and Aluru have not been cast on a Berserker in a running game; the result is read from the test and the three records.</li><li>Instant-death sources other than these two summons and Jedo are not surveyed.</li></ul>
+  <ul><li>Nighto and Aluru have not been cast on a Berserker in a running game; the result is read from the test and the three records.</li></ul>
+  <p>A scan of every battle module for a direct HP-zero store finds one more player-side kill: the Lippian Flute, whose one-in-128 roll checks neither the scripted-fight flag nor the boss byte, so it can kill a Berserker or any other boss it is aimed at. The other stores are a monster's flee, the monster move Death Game, the summon creature's own teardown and the ordinary damage clamp.</p>
   <p>Background: <a href="../../subsystems/battle.html">the battle hub page</a> (monster record layout).</p>
 </section>
 
