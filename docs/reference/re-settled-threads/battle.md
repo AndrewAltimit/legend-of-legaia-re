@@ -2646,6 +2646,17 @@ The focus follows the same law with an endpoint the bodies move. A film of `batt
 
 Owning page: [`retail-compare.md`](../../tooling/retail-compare.md#battle-states).
 
+### Caruban Fire Breath stills four yaw units off
+
+*Status:* resolved - the displayed pass is an exact root of the walk back; the four units were the choice between its two roots. Evidence: `capture`
+
+`battle_rugi_caruban_2_` / `_3_fire_breath_mid_cast` read `.940` / `.951` on the walk back's lower yaw root `3562`, and near bodies fit four units further on. At step `3` the oldest re-armed pass of case `0xA` admits two increments, `3` units apart, and the image child's forward replay picks between them ([retail-compare](../../tooling/retail-compare.md#battle-states)): both stills take yaw `3565` and read `.994` / `.995`.
+
+A fresh harvest of the same formation with `LEGAIA_SAVE_PRE` (`rugi_caruban_2_pre_fire_breath`, its twin `battle_rugi_caruban_2b_fire_breath_mid_cast`) pins the pass. The film from the pre-cast state reads the twin's RAM pose (`55` / `3501`, eye `(1065, 5921)`) on vsync `38`, `43` / `3516` one step-`3` pass back, and `22` / `3570`, eye `(1194, 5246)`, focus `(487, 473)` on vsync `32`, the case's first pass, armed off the `0x2A` table's `0` / `3632`.
+The walk back's roots there are `22` / `3570` / `1191` / `5246` / `(487, 473)` and `19` / `3573` / `1194` / `5243` / `(490, 470)`: the frame on screen is a root on every component, the lower on all but the eye's height, so each component takes its own and nothing else is off. The twin reads `.996` on the replay's pick and on the film's pose alike, and the engine's film holds retail's camera to the unit over the whole band entry.
+
+On the original stills a yaw sweep peaks at `3566` (`.996` / `.996`, against `.994` / `.995` on `3565`). No step-`3` root reaches it from the pass the views pin (`3508`: `3 * ceil(g / 6)` takes `3566 - 3508 = 58`, which three does not divide), so the unit is the near bodies' placement, not the camera.
+
 ### Xain's frame at Bloody Horns' band entry
 
 *Status:* resolved - the band entry's own table, two arms back, which only a pre-cast state of the same run seats. Evidence: `capture` + `disassembly`

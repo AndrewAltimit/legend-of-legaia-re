@@ -1550,6 +1550,7 @@ impl RetailObs {
             path,
             staging_source: None,
             cast_start_source: None,
+            strike_source: None,
             ..entry.clone()
         };
         let src = match read_retail(&source, scus) {
@@ -1596,6 +1597,7 @@ impl RetailObs {
             path,
             staging_source: None,
             cast_start_source: None,
+            strike_source: None,
             ..entry.clone()
         };
         let src = match read_retail(&source, scus) {
@@ -1634,7 +1636,34 @@ fn step_bytes(scratchpad: Option<&[u8]>) -> Option<(u8, u8)> {
         .map(|b| (b[0], b[1]))
 }
 
+/// The actor headings of the capture's `strike_source`
+/// ([`crate::retail_compare_battle::with_earlier_headings`]); empty without
+/// one or where it does not read.
+fn strike_source_headings(entry: &CorpusEntry, scus: &[u8]) -> Vec<(u32, u32, i32)> {
+    let Some((emulator, path)) = entry.strike_source.as_ref() else {
+        return Vec::new();
+    };
+    match *emulator {
+        "mednafen" => MednafenState::from_path(path)
+            .ok()
+            .and_then(|st| {
+                st.main_ram()
+                    .ok()
+                    .map(crate::retail_compare_battle::actor_headings)
+            })
+            .unwrap_or_default(),
+        _ => psx_pcsx_redux::gpu::load_with_scus(path, scus)
+            .map(|(st, _)| crate::retail_compare_battle::actor_headings(st.main_ram()))
+            .unwrap_or_default(),
+    }
+}
+
 pub fn read_retail(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
+    let headings = strike_source_headings(entry, scus);
+    crate::retail_compare_battle::with_earlier_headings(headings, || read_retail_in(entry, scus))
+}
+
+fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
     match entry.emulator {
         "mednafen" => {
             let st = MednafenState::from_path(&entry.path)

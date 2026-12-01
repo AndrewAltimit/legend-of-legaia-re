@@ -5489,10 +5489,23 @@ law rather than an eight-unit slack (`battle_jou_party_gala_chain_mid` `camera`
 `.979` to `1.000`, `battle_ropeway_party_gala_flying_knee_mid` `.981` to
 `1.000`).
 
-What the walk back cannot recover is the heading on the pass a target's hit
-reaction re-faced it: `battle_ropeway_party_gala_flying_knee_late` walks back to
-yaw `2143` where retail's frame stood at `2152`, and reads `.876` against the
-film pose's `.985`. Nor does it settle the pass steps where the history and the
+What the RAM cannot recover is the heading on the pass a target's hit
+reaction re-faced it: the rings keep no heading, so the target's ring slot from
+before the re-face decodes turned by the new one. An earlier state of the same
+strike still holds the old heading, and the scenario names it as its
+`strike_source`; the walk back decodes that slot on the source's heading where
+the source holds the target on the same clip record
+(`retail_compare_battle::with_earlier_headings`). From
+`battle_ropeway_party_gala_flying_knee_mid` the late capture's slot-`3` target
+pose decodes to `(28, -21)`, the retail film's, where the RAM's heading put it at
+`(24, -14)`, and the walk back lands on yaw `2149` (`2143` before; retail's frame
+stood at `2152`): `image` `.877` to `.956`. The last three units are the
+attacker's side of the same store, the bearing read off position-ring slot `2`
+where slot `3` reads `821` against the film's `822`. The pairing is named by hand
+where a film confirms it: a target can turn between two states without a clip
+commit, and from `battle_garmel_party_noa_lizard_tail_open` the
+`battle_garmel_party_noa_lizard_tail_mid` walk back turns `73` units and reads
+`.983` to `.879`. Nor does it settle the pass steps where the history and the
 floor disagree (`battle_jou_party_vahn_chain_late`: steps read `3, 3`, the film
 ran `4, 3`, yaw `3198` against `3206`).
 

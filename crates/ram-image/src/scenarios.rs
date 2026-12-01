@@ -193,6 +193,16 @@ pub struct Scenario {
     /// source's is that pose.
     #[serde(default)]
     pub cast_start_source: Option<String>,
+    /// The label of an earlier state of this capture's own strike, from the
+    /// same run (a party-strike harvest's `_mid` beside its `_late`). A hit
+    /// reaction re-faces its target and the rings keep no heading, so the
+    /// earlier state's actor headings turn the ring slots older than the
+    /// re-face. Named only where a film of the strike confirms the earlier
+    /// heading still stood on that slot: a target can turn between the two
+    /// states without a clip commit (a make-way step), and nothing in either
+    /// RAM says so.
+    #[serde(default)]
+    pub strike_source: Option<String>,
 }
 
 /// [`Scenario::arrival`]: the door a capture came through.

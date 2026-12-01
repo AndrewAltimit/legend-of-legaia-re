@@ -79,6 +79,7 @@ pub use display_lag::*;
 use effect_children::*;
 pub use engine_run::*;
 pub use frame_step::*;
+pub use framing_body::{actor_headings, with_earlier_headings};
 use hud_glide::*;
 use hud_glide_pool::*;
 pub use popup_cells::*;

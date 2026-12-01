@@ -1718,13 +1718,14 @@ fn party_strike_yaw_end_shift(ram: &[u8], ctx: u32, actor: u32, target: u32) -> 
     };
     // `(bearing(target body -> attacker live) + 0x800) & 0xFFF`, from
     // position-ring slot `o + k` onto the target's slot-`q + k` pose.
-    let stored = |o: u32, q: u32, k: u32| {
+    let stored_on = |o: u32, q: u32, k: u32, facing: Option<i32>| {
         let a = pos(o + k);
-        let t = super::framing_body::body_pair_on_ring_slot(ram, target, q + k)?;
+        let t = super::framing_body::body_pair_on_ring_slot_facing(ram, target, q + k, facing)?;
         Some(i32::from(
             bearing_12bit_approx(t[1], t[0], a[1], a[0]).wrapping_add(0x800) & 0xFFF,
         ))
     };
+    let stored = |o: u32, q: u32, k: u32| stored_on(o, q, k, None);
     // The heading the RAM's arm read is the table's own: case 7's yaw is
     // `ctx[+0x6DA] + 0x900 - heading`, half a turn on for an odd style
     // `ctx[+0xD]`, so the endpoint and the counter name it exactly.
@@ -1749,16 +1750,23 @@ fn party_strike_yaw_end_shift(ram: &[u8], ctx: u32, actor: u32, target: u32) -> 
     // leaves the older slot's pose turned wrong, and the rings keep no
     // heading to put it right (`battle_ropeway_party_gala_flying_knee_late`:
     // the target's slot-`3` pose decodes to `(24, -14)` where a retail film
-    // of the strike reads `(28, -21)`, a heading `21` off). The counter's
+    // of the strike reads `(28, -21)`, a heading `21` off). An earlier state
+    // of the same run that still holds the target on the older clip names
+    // the heading that slot stood on (`strike_source`,
+    // [`super::framing_body::earlier_heading`]); without one the counter's
     // drift is still exact, so that pass takes it and no turn.
     let record = |k: u32| game_anchors::u32_at(ram, target + super::ram_read::RING_RECORD + k * 4);
     if miss > HEADING_REBUILD_SLACK {
         return None;
     }
-    if record(q + 1) != record(q + 2) {
-        return Some(-drift);
-    }
-    let h2 = stored(o, q, 2)?;
+    let h2 = if record(q + 1) != record(q + 2) {
+        match super::framing_body::earlier_heading(target, record(q + 2)) {
+            Some(h) => stored_on(o, q, 2, Some(h))?,
+            None => return Some(-drift),
+        }
+    } else {
+        stored(o, q, 2)?
+    };
     let turn = (h1 - h2 + 2048).rem_euclid(4096) - 2048;
     Some(turn - drift)
 }

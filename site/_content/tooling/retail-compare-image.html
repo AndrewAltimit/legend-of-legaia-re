@@ -373,7 +373,7 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
   <div class="callout callout-limit">
     <p class="callout-title">What the walk back cannot recover</p>
     <ul class="bullets">
-      <li>The heading on the pass a target&rsquo;s hit reaction re-faced it: <code>battle_ropeway_party_gala_flying_knee_late</code> walks back to yaw <code>2143</code> where retail&rsquo;s frame stood at <code>2152</code>, and reads <code>.876</code> against the film pose&rsquo;s <code>.985</code>.</li>
+      <li>The heading on the pass a target&rsquo;s hit reaction re-faced it, from the RAM alone. An earlier state of the same strike, named as the scenario&rsquo;s <code>strike_source</code>, still holds the old heading: from <code>battle_ropeway_party_gala_flying_knee_mid</code> the late capture&rsquo;s older target slot decodes to the retail film&rsquo;s <code>(28, -21)</code>, and the walk back lands on yaw <code>2149</code> (retail <code>2152</code>, before <code>2143</code>), <code>.877</code> to <code>.956</code>. The pairing is named by hand where a film confirms it: a target can turn between two states without a clip commit (Lizard Tail&rsquo;s open-to-mid pair reads <code>.983</code> to <code>.879</code>).</li>
       <li>The pass steps where the history and the floor disagree: on <code>battle_jou_party_vahn_chain_late</code> the steps read <code>3, 3</code>, the film ran <code>4, 3</code>, yaw <code>3198</code> against <code>3206</code>.</li>
     </ul>
   </div>
