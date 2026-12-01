@@ -144,16 +144,19 @@ impl LegaiaRuntime {
     /// The sparring-tutorial prompt box is not part of this list: its rect is
     /// in retail's 320x240 stage space, and it is folded into the
     /// stage-scaled group in `play_overlay_draws_json`.
+    ///
+    /// Returned as `(hud, readout)`: the readout fallback rides over the
+    /// struck actor, so the UI layout places the HUD half alone.
     pub(crate) fn battle_overlay_draws(
         &self,
         assets: &crate::play_menu::PlayMenuAssets,
         surface_w: u32,
         surface_h: u32,
-    ) -> Vec<TextDraw> {
+    ) -> (Vec<TextDraw>, Vec<TextDraw>) {
         let Some(inputs) = self.battle_screen_inputs(assets) else {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         };
-        let mut out = legaia_engine_screens::battle_screens::battle_text_draws(
+        let out = legaia_engine_screens::battle_screens::battle_text_draws(
             &inputs,
             self.encounter_banner.as_ref().map(|(_, l)| l.as_str()),
             surface_w.max(1),
@@ -164,9 +167,11 @@ impl LegaiaRuntime {
         // 24x24 cells off the resident effect atlas through the screen-prim
         // pass (`battle_value_readout_prims`) and this font fallback stays
         // empty; it only draws before the battle VRAM exists.
-        if inputs.world.mode == SceneMode::Battle {
-            out.extend(self.battle_value_readout_draws(assets.font_ref(), surface_w, surface_h));
-        }
-        out
+        let readout = if inputs.world.mode == SceneMode::Battle {
+            self.battle_value_readout_draws(assets.font_ref(), surface_w, surface_h)
+        } else {
+            Vec::new()
+        };
+        (out, readout)
     }
 }

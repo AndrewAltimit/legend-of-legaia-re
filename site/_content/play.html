@@ -518,6 +518,11 @@ div.play-vis-head { cursor: default; }
 .play-vis-tag.is-enh { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .play-vis-tag.is-retail { color: var(--ok); border-color: var(--ok-line); background: var(--ok-soft); }
 .play-vis-desc { margin: 0.25rem 0 0; font-size: 0.74rem; color: var(--text-muted); line-height: 1.45; }
+.play-ui-layout-picker { display: flex; gap: 0.35rem; margin: 0.35rem 0 0; }
+.play-ui-layout-picker button { flex: 1 1 0; min-width: 0; max-width: 128px; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 3px; background: none; border: 1px solid var(--border); color: var(--text-muted); font: inherit; font-size: 0.7rem; line-height: 1.2; cursor: pointer; }
+.play-ui-layout-picker button:hover { border-color: var(--accent); }
+.play-ui-layout-picker button[aria-checked="true"] { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
+.play-ui-layout-picker canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; }
 /* The long form of a row's description. It used to be the row's `title`,
    which a touch screen never shows; it is text one tap away instead. */
 .play-vis-more { margin-top: 0.3rem; font-size: 0.74rem; color: var(--text-muted); line-height: 1.5; }
@@ -938,6 +943,17 @@ div.play-vis-head { cursor: default; }
                 <span class="play-vis-tag is-enh">Display</span></label>
               <p class="play-vis-desc">Plays scripted scenes at 4:3 with black bars while the rest of the game stays widened. Off by default.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Pillarbox cutscenes (OptionsState::pillarbox_cutscenes, the native window's row of the same name): while a script owns the field shot, black bars ease in over the widened sides so the scene plays at 4:3, and ease out when it lets go. Off, the default, keeps cutscenes widened.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-ui-layout">
+                <option value="wide-large">Wide Large</option>
+                <option value="wide">Wide</option>
+                <option value="original">Original</option>
+              </select> <span class="play-vis-name">UI layout</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Where the HUD and dialogue boxes sit in widescreen: Wide moves them to the screen&rsquo;s edges, Wide Large also draws them a quarter larger, Original keeps the 4:3 layout. On a 4:3 picture every choice is the original.</p>
+              <div class="play-ui-layout-picker" id="play-ui-layout-picker" role="radiogroup" aria-label="UI layout presets"></div>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows and the post-battle report. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large scales by a whole number of pixels so text stays crisp. The pause menu keeps its 4:3 composition in every preset. Retail-faithful pins Original. The pictures are drawn from the presets' own rules.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-retail-view-window" checked> <span class="play-vis-name">Original ground culling</span>
@@ -4076,6 +4092,64 @@ div.play-vis-head { cursor: default; }
   const viewAspectEl = document.getElementById('play-view-aspect');
   const renderScaleEl = document.getElementById('play-render-scale');
   const pillarboxEl = document.getElementById('play-pillarbox-cutscenes');
+  const uiLayoutEl = document.getElementById('play-ui-layout');
+  const uiLayoutPickerEl = document.getElementById('play-ui-layout-picker');
+  /* The UI layout picker: one schematic preview per preset, drawn from the
+   * presets' own rules (`LegaiaRuntime::ui_layout_previews_json`, the rects
+   * the window's launcher and F12 panel draw), beside the select it mirrors.
+   * Built once a runtime is up. */
+  let uiLayoutPreviews = null;
+  function drawUiLayoutPicker() {
+    const rt = window.__playRuntime;
+    if (!uiLayoutPreviews && rt && typeof rt.ui_layout_previews_json === 'function') {
+      try { uiLayoutPreviews = JSON.parse(rt.ui_layout_previews_json()); } catch (e) {}
+    }
+    if (!uiLayoutPreviews) return;
+    if (!uiLayoutPickerEl.childElementCount) {
+      const ink = (c) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${c[3]})`;
+      for (const p of uiLayoutPreviews.presets) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.dataset.layout = p.label;
+        const cv = document.createElement('canvas');
+        const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
+        cv.width = 112 * dpr;
+        cv.height = 63 * dpr;
+        const g = cv.getContext('2d');
+        g.fillStyle = ink(uiLayoutPreviews.ground);
+        g.fillRect(0, 0, cv.width, cv.height);
+        for (const r of p.rects) {
+          const x0 = Math.round(r.rect[0] * cv.width), y0 = Math.round(r.rect[1] * cv.height);
+          const x1 = Math.round((r.rect[0] + r.rect[2]) * cv.width);
+          const y1 = Math.round((r.rect[1] + r.rect[3]) * cv.height);
+          g.fillStyle = ink(r.ink);
+          g.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+        }
+        const name = document.createElement('span');
+        name.textContent = p.title;
+        b.append(cv, name);
+        b.addEventListener('click', () => {
+          uiLayoutEl.value = p.label;
+          applyUiLayout();
+        });
+        uiLayoutPickerEl.append(b);
+      }
+    }
+    for (const b of uiLayoutPickerEl.children) {
+      b.setAttribute('aria-checked', b.dataset.layout === uiLayoutEl.value ? 'true' : 'false');
+    }
+  }
+  function applyUiLayout() {
+    const rt = window.__playRuntime;
+    if (rt && typeof rt.set_ui_layout === 'function') {
+      try {
+        rt.set_ui_layout_session('');
+        rt.set_ui_layout(uiLayoutEl.value);
+      } catch (e) {}
+    }
+    drawUiLayoutPicker();
+  }
   /* Widescreen's rows (the window's Aspect / Resolution / Pillarbox
    * cutscenes): the runtime persists them, the view sizes its canvas from
    * them, and the canvas column takes the view's shape. */
@@ -4217,6 +4291,8 @@ div.play-vis-head { cursor: default; }
           viewAspectEl.value = rt.view_aspect();
           renderScaleEl.value = rt.render_scale();
           pillarboxEl.checked = !!rt.pillarbox_cutscenes();
+          if (typeof rt.ui_layout === 'function') uiLayoutEl.value = rt.ui_layout();
+          drawUiLayoutPicker();
           if (view && view.setViewAspect) {
             view.setViewAspect(viewAspectEl.value);
             view.setRenderScale(renderScaleEl.value);
@@ -4231,6 +4307,7 @@ div.play-vis-head { cursor: default; }
   viewAspectEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
+  uiLayoutEl.addEventListener('change', () => { applyUiLayout(); canvas.focus(); });
   dynLightEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   timeOfDayEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   dynShadowsEl.addEventListener('change', () => {

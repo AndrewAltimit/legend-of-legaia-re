@@ -3,7 +3,7 @@
 //! canvas widening the screen-primitive pass keeps its 4:3 column in, and
 //! the per-frame pillarbox term.
 
-use legaia_engine_camera::widescreen::{RenderScale, ViewAspect};
+use legaia_engine_camera::widescreen::{RenderScale, UiLayoutPreset, ViewAspect};
 use wasm_bindgen::prelude::*;
 
 use crate::runtime::LegaiaRuntime;
@@ -57,6 +57,59 @@ impl LegaiaRuntime {
         self.options_state.pillarbox_cutscenes
     }
 
+    /// The UI layout preset (`OptionsState::ui_layout`, the window's *UI
+    /// layout* row): `original`, `wide` or `wide-large`. An unknown label is
+    /// ignored. Persisted with the other options.
+    pub fn set_ui_layout(&mut self, label: &str) {
+        if let Some(p) = UiLayoutPreset::from_label(label)
+            && self.options_state.ui_layout != p
+        {
+            self.options_state.ui_layout = p;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// A session-only UI layout preset (not persisted) over the stored one:
+    /// the page's `?ui-layout=` override, or `original` for an automated
+    /// browser. An empty label lifts it; an unknown one is ignored.
+    pub fn set_ui_layout_session(&mut self, label: &str) {
+        if label.trim().is_empty() {
+            self.page_toggles.ui_layout_override = None;
+        } else if let Some(p) = UiLayoutPreset::from_label(label) {
+            self.page_toggles.ui_layout_override = Some(p);
+        }
+    }
+
+    /// The persisted UI layout preset's label (`original` while
+    /// Retail-faithful pins it).
+    pub fn ui_layout(&self) -> String {
+        self.options_state.ui_layout.label().to_string()
+    }
+
+    /// Every UI layout preset with its schematic preview, for the page's
+    /// picker: `[{ "label", "title", "rects": [{ "part", "rect", "ink" }] }]`
+    /// (`legaia_engine_ui::ui_layout::preset_thumbnail`; `rect` is
+    /// `[x, y, w, h]` as fractions of a 16:9 frame, `ink` RGBA 0..1), plus
+    /// the frame's `ground` ink. The window's pickers draw the same rects.
+    pub fn ui_layout_previews_json(&self) -> String {
+        use legaia_engine_ui::ui_layout::{PREVIEW_GROUND, preset_thumbnail};
+        let presets: Vec<serde_json::Value> = [
+            UiLayoutPreset::Original,
+            UiLayoutPreset::Wide,
+            UiLayoutPreset::WideLarge,
+        ]
+        .into_iter()
+        .map(|p| {
+            let rects: Vec<serde_json::Value> = preset_thumbnail(p)
+                .into_iter()
+                .map(|r| serde_json::json!({ "part": r.part, "rect": r.rect, "ink": r.part.ink() }))
+                .collect();
+            serde_json::json!({ "label": p.label(), "title": p.title(), "rects": rects })
+        })
+        .collect();
+        serde_json::json!({ "ground": PREVIEW_GROUND, "presets": presets }).to_string()
+    }
+
     /// The canvas the page draws the view into: `[width, height, widen]`
     /// for aspect `label` on a `window_w x window_h` browser window at
     /// `lines` lines (`legaia_engine_camera::widescreen::page_canvas`, the
@@ -84,6 +137,29 @@ impl LegaiaRuntime {
         } else {
             1.0
         };
+    }
+
+    /// Place `layers` (one surface family's draw lists, surface pixels on
+    /// the `surface_w x surface_h` canvas) by the UI layout preset
+    /// (`legaia_engine_ui::ui_layout`). The canvas is the view, so its own
+    /// width is the frame's.
+    pub(crate) fn apply_ui_layout(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        surface_w: u32,
+        surface_h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+    ) {
+        let preset = self
+            .page_toggles
+            .ui_layout_override
+            .unwrap_or(self.options_state.ui_layout);
+        if preset == UiLayoutPreset::Original {
+            return;
+        }
+        let (w, h) = (surface_w.max(1), surface_h.max(1));
+        let frame = legaia_engine_ui::ui_layout::LayoutFrame::new(w, h, w);
+        legaia_engine_ui::ui_layout::apply(preset, group, &frame, layers);
     }
 
     /// Whether *Pillarbox cutscenes* holds this frame at 4:3: the option is

@@ -117,6 +117,11 @@ pub struct PageToggles {
     /// geometry keeps the stage column inside it and stretches full-width
     /// washes (`screen_prim::build_geometry_widened`). `1.0` at 4:3.
     pub view_widen: f32,
+    /// A session-only UI layout preset over the persisted one: the page's
+    /// `?ui-layout=` URL override, and *Original* for an automated browser
+    /// that names none (the window's scripted-run rule), so a host-pair or
+    /// screenshot run compares the original layout unless it asks.
+    pub ui_layout_override: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
 }
 
 impl Default for PageToggles {
@@ -136,6 +141,7 @@ impl Default for PageToggles {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),
             pacing: legaia_engine_session::session_switches::Pacing::default(),
             view_widen: 1.0,
+            ui_layout_override: None,
         }
     }
 }

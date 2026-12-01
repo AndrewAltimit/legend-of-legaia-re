@@ -89,7 +89,16 @@ impl LegaiaRuntime {
         let (origin, scale) = crate::play_menu::stage_transform(surface_w, surface_h);
         let mut texts = frame.stage_texts;
         ui::scale_stage_text_draws(&mut texts, origin, scale);
-        crate::play_menu::open_quads_json(&frame.sprites, &texts)
+        // The widescreen UI layout (`legaia_engine_ui::ui_layout`), the
+        // native window's dialogue grouping.
+        let mut sprites = frame.sprites;
+        self.apply_ui_layout(
+            ui::ui_layout::UiGroup::Dialogue,
+            surface_w,
+            surface_h,
+            &mut [&mut sprites, &mut texts],
+        );
+        crate::play_menu::open_quads_json(&sprites, &texts)
     }
 }
 

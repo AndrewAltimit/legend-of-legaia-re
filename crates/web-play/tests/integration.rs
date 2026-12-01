@@ -79,6 +79,7 @@ mod status_marks_page;
 mod summon_channel_object_page;
 mod summon_end_target_drawn;
 mod title_backdrop_parity;
+mod ui_layout_page;
 mod vell_bridge_grass_page;
 mod view_window_crop_page;
 mod water_gate_menu_wipe;

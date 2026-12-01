@@ -544,6 +544,13 @@ void main() { o_color = texture(u_layer, v_uv); }
         this.renderScaleLabel = q.get('render-scale') || read('render_scale', 'window');
         this.viewAutomated = !!navigator.webdriver && !q.get('aspect');
         if (this.viewAutomated && !q.get('render-scale')) this.renderScaleLabel = 'window';
+        /* The UI layout preset: a `?ui-layout=` override for the session, or
+         * the original layout for an automated browser that names none (the
+         * window's scripted-run rule). Neither is persisted. */
+        if (typeof runtime.set_ui_layout_session === 'function') {
+          const ui = q.get('ui-layout') || (navigator.webdriver ? 'original' : '');
+          try { runtime.set_ui_layout_session(ui); } catch (e) {}
+        }
         this.viewWiden = 1;
       }
       /* One binding table, read from the engine rather than typed here. */

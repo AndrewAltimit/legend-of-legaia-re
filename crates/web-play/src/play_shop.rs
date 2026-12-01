@@ -361,24 +361,35 @@ impl LegaiaRuntime {
         // In-battle overlay (HUD rows / encounter banner / command menus),
         // already in surface pixels - appended after the stage-space scale
         // below ([`crate::play_battle`]). Empty outside battle.
-        let mut battle = self.battle_overlay_draws(assets, surface_w, surface_h);
+        // The HUD half and the value readout's font fallback (over the struck
+        // actor, so the UI layout leaves it where it is) come apart here.
+        let (mut battle, battle_readout) = self.battle_overlay_draws(assets, surface_w, surface_h);
         // Post-battle spoils / game over / "no encounters here" hint: all
         // three are OUTSIDE battle mode, so they append here rather than
         // inside `battle_overlay_draws` (which returns early off battle).
         // The native window draws the same three from the same shared
         // builders + world model.
-        battle.extend(self.post_battle_overlay_draws(assets, surface_w, surface_h));
+        let mut post_battle = self.post_battle_overlay_draws(assets, surface_w, surface_h);
         // Sparring-tutorial prompt box: unlike the rest of the battle overlay
         // its rect is in 320x240 stage space (the retail emitter's own
         // coordinates), so it joins the stage-scaled group below and gets the
         // window skin the emitter's measured rect implies.
-        let tutorial = self.battle_tutorial_stage_draws(font, chrome.is_some());
+        let mut tutorial = self.battle_tutorial_stage_draws(font, chrome.is_some());
         // Retail's field party-status readout (name / LV / HP / MP per present
         // member over a translucent plate). Already in surface pixels, like
         // `battle`, and empty whenever anything else owns the screen
         // ([`crate::play_field_hud`]).
-        let (field_hud_sprites, mut field_hud_texts) =
+        let (mut field_hud_sprites, mut field_hud_texts) =
             self.field_party_hud_draws(surface_w, surface_h);
+        // The widescreen UI layout (`legaia_engine_ui::ui_layout`): the
+        // readout's plates and names move as one family, before the
+        // over-the-head badges below join its text list.
+        self.apply_ui_layout(
+            ui::ui_layout::UiGroup::FieldHud,
+            surface_w,
+            surface_h,
+            &mut [&mut field_hud_sprites, &mut field_hud_texts],
+        );
         // The passive-ability badge column rides the same font layer; it is
         // independent of the party readout's idle gate, so it is appended
         // rather than folded into the builder above.
@@ -415,6 +426,8 @@ impl LegaiaRuntime {
             && windows.is_empty()
             && banners.is_empty()
             && battle.is_empty()
+            && battle_readout.is_empty()
+            && post_battle.is_empty()
             && tutorial.is_empty()
             && field_hud_sprites.is_empty()
             && field_hud_texts.is_empty()
@@ -431,17 +444,68 @@ impl LegaiaRuntime {
             return CLOSED.to_string();
         }
 
+        // Battle HUD chrome (party-strip + plaque lozenges and the gold HP /
+        // green MP label cells) samples the same system-UI atlas as the shop
+        // frame, so it rides the same sprite array. Empty outside battle.
+        let mut battle_chrome = self.battle_chrome_sprite_draws(assets, surface_w, surface_h);
+        // The post-battle report's two framed windows (level-up above,
+        // spoils below) - same atlas, drawn outside battle mode.
+        let mut spoils_chrome =
+            self.battle_spoils_chrome_sprite_draws(assets, surface_w, surface_h);
+        let mut tutorial_chrome = match chrome {
+            Some(rects) => self.battle_tutorial_chrome_draws(font, rects, origin, scale),
+            None => Vec::new(),
+        };
+        // Arts command-input chrome (direction chips + D-pad, the pennant
+        // input bar, the AP plate). Emitted in stage space by the shared
+        // `arts_input` builders off the same baked atlas the menu chrome
+        // samples, so this page and the native window draw one geometry.
+        // Its own text (the Begin | Reselect pick) rides the stage-scaled
+        // text pass below.
+        let (mut arts_sprites, mut arts_texts) =
+            self.arts_input_stage_draws(font, chrome, origin, scale);
+        // The stage-space groups to surface pixels (one pass per group is the
+        // same per-draw scale the single pass made).
+        let mut texts: Vec<TextDraw> = windows;
+        texts.extend(banners);
+        ui::scale_stage_text_draws(&mut texts, origin, scale);
+        ui::scale_stage_text_draws(&mut tutorial, origin, scale);
+        ui::scale_stage_text_draws(&mut pack_mode_texts, origin, scale);
+        // The widescreen UI layout: each family's texts and chrome placed
+        // together, so a window's frame and its glyphs move as one element
+        // (the native window's grouping). *Original* changes nothing.
+        {
+            use ui::ui_layout::UiGroup;
+            self.apply_ui_layout(
+                UiGroup::Battle,
+                surface_w,
+                surface_h,
+                &mut [
+                    &mut battle_chrome,
+                    &mut tutorial_chrome,
+                    &mut arts_sprites,
+                    &mut battle,
+                    &mut tutorial,
+                    &mut arts_texts,
+                ],
+            );
+            // The post-battle report places like dialogue windows.
+            self.apply_ui_layout(
+                UiGroup::Dialogue,
+                surface_w,
+                surface_h,
+                &mut [&mut spoils_chrome, &mut post_battle],
+            );
+        }
+        battle.extend(battle_readout);
+        battle.extend(post_battle);
+
         // The field HUD leads the sprite array so its plate lands under its
         // own label / numeral cells: within one array the draw order is the
         // vec order, and the two never coexist with the chrome below.
         let mut sprites: Vec<SpriteDraw> = field_hud_sprites;
-        // Battle HUD chrome (party-strip + plaque lozenges and the gold HP /
-        // green MP label cells) samples the same system-UI atlas as the shop
-        // frame, so it rides the same sprite array. Empty outside battle.
-        sprites.extend(self.battle_chrome_sprite_draws(assets, surface_w, surface_h));
-        // The post-battle report's two framed windows (level-up above,
-        // spoils below) - same atlas, drawn outside battle mode.
-        sprites.extend(self.battle_spoils_chrome_sprite_draws(assets, surface_w, surface_h));
+        sprites.extend(battle_chrome);
+        sprites.extend(spoils_chrome);
         // The shop-family frames and atlas sprites (the fallback panel's gold
         // frame first, under its own rows).
         sprites.extend(screens.sprites);
@@ -452,23 +516,10 @@ impl LegaiaRuntime {
                 &h.world, rects, origin, scale,
             ));
         }
-        let mut texts: Vec<TextDraw> = windows;
-        texts.extend(banners);
-        if let Some(rects) = chrome {
-            sprites.extend(self.battle_tutorial_chrome_draws(font, rects, origin, scale));
-        }
-        // Stage-space, so it joins `texts` before the scale pass below.
+        sprites.extend(tutorial_chrome);
         texts.extend(tutorial);
-        // Arts command-input chrome (direction chips + D-pad, the pennant
-        // input bar, the AP plate). Emitted in stage space by the shared
-        // `arts_input` builders off the same baked atlas the menu chrome
-        // samples, so this page and the native window draw one geometry.
-        // Its own text (the Begin | Reselect pick) rides the stage-scaled
-        // text pass below.
-        let (arts_sprites, arts_texts) = self.arts_input_stage_draws(font, chrome, origin, scale);
         sprites.extend(arts_sprites);
         texts.extend(pack_mode_texts);
-        ui::scale_stage_text_draws(&mut texts, origin, scale);
         texts.extend(arts_texts);
         // Battle draws stay in surface pixels: the shared HUD's measured
         // column offsets span wider than the 320-px menu stage, exactly as
