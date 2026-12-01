@@ -17,7 +17,7 @@
 //! | A content id (a table under a section key: `[lines.x]`, `[sounds.x]`), an array entry with the same `id`, a map file, an asset with other bytes | A conflict, unless the later pack `requires` the earlier: then the later wins, with a warning |
 //! | A setting (a value, or a section table of values such as `[xp_curve]`) | The later pack in load order wins whole, with a warning naming the pack it overrides |
 //! | Arrays of tables (`[[cards]]`, `[[rewards]]`) | Kept side by side, in load order |
-//! | A party override (`party.toml`) | One per set: two carriers refuse the set, whatever their `requires` |
+//! | A party override (`party.toml`) | One per set: the last carrier in load order gives it, and each one dropped is named |
 //!
 //! A reference qualified with a member's id (`base:thing`, or a pack's own
 //! `sample:thing`) is rewritten to the bare id, since every member's content
@@ -215,17 +215,19 @@ type Owners = BTreeMap<String, usize>;
 fn merge(members: &[Member], ids: &BTreeSet<String>, report: &mut StackReport) -> PackFiles {
     let mut out = PackFiles::new();
     // A party override rewrites the game's boot files, and there is one
-    // party: at most one member may carry `party.toml`.
-    let carriers: Vec<&str> = members
-        .iter()
-        .filter(|m| m.files.contains_key(PARTY_FILE))
-        .map(|m| m.manifest.id.as_str())
+    // party: the last member in load order that carries `party.toml` gives
+    // it, the others' are dropped, and the report names each one dropped.
+    let carriers: Vec<usize> = (0..members.len())
+        .filter(|&k| members[k].files.contains_key(PARTY_FILE))
         .collect();
-    if carriers.len() > 1 {
-        report.errors.push(format!(
-            "{} each carry a party override ({PARTY_FILE}); at most one pack in a set may",
-            carriers.join(" and ")
-        ));
+    let party_from = carriers.last().copied();
+    if let Some(&last) = carriers.last() {
+        for &k in &carriers[..carriers.len() - 1] {
+            report.warnings.push(format!(
+                "only one party applies: {}'s {PARTY_FILE} replaces {}'s",
+                members[last].manifest.id, members[k].manifest.id
+            ));
+        }
     }
     // Section files, merged as TOML values.
     for &section in SECTION_FILES {
@@ -236,6 +238,9 @@ fn merge(members: &[Member], ids: &BTreeSet<String>, report: &mut StackReport) -
             let Some(bytes) = m.files.get(section) else {
                 continue;
             };
+            if section == PARTY_FILE && Some(k) != party_from {
+                continue;
+            }
             let parsed = std::str::from_utf8(bytes)
                 .map_err(|_| "not UTF-8".to_string())
                 .and_then(|t| t.parse::<Table>().map_err(|e| e.to_string()));
@@ -741,19 +746,21 @@ mod tests {
         assert!(compose(vec![sample.clone(), sample]).is_err());
     }
 
-    /// Two packs that each carry a party override cannot play together,
-    /// even when one requires the other; one carrier merges.
+    /// Only one party applies: the last carrier in load order gives it and
+    /// the report names the one dropped.
     #[test]
-    fn at_most_one_party_override_per_set() {
+    fn the_last_party_override_in_load_order_applies() {
         let a = pack("a", "", &[("party.toml", "x = 1\n")]);
         let b = pack("b", "requires = [\"a\"]\n", &[("party.toml", "x = 2\n")]);
-        let r = compose(vec![a.clone(), b]).unwrap_err();
+        let (out, r) = compose(vec![b, a.clone()]).unwrap();
+        assert_eq!(r.order, ["a", "b"]);
+        assert!(text(&out, "party.toml").contains('2'));
         assert!(
-            r.errors
+            r.warnings
                 .iter()
-                .any(|e| e.contains("a and b each carry a party override")),
+                .any(|w| w.contains("only one party applies: b's party.toml replaces a's")),
             "{:?}",
-            r.errors
+            r.warnings
         );
         let c = pack("c", "", &[("dialog.toml", "[lines.hi]\ntext = \"x\"\n")]);
         let (out, _) = compose(vec![a, c]).unwrap();
