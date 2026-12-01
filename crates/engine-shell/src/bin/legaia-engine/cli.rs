@@ -1543,7 +1543,7 @@ pub(crate) enum Cmd {
         /// Start in PSX-faithful rasterisation: the whole frame drawn at the
         /// display's own 320x240 and magnified nearest-neighbour, with the
         /// vertex snap, the GPU's fill rule and 15-bit ordered dithering (the
-        /// play page's "PSX rasterisation" box; the `LEGAIA_PSX_RENDER=1`
+        /// play page's "PlayStation pixel look" box; the `LEGAIA_PSX_RENDER=1`
         /// environment switch does the same). Off by default - clean modern
         /// output at the window's resolution.
         #[arg(long, default_value_t = false)]

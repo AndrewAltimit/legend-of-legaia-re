@@ -782,7 +782,7 @@ frame rate in place of the mesh count. Every presentation toggle sits in one
 description and whether it is a port enhancement or a piece of retail's own
 drawing; the panel opens with the same *Look and feel* choice as the
 desktop's first row (Enhanced, Original, Custom), and also carries the
-Retail-faithful switch and a **Reset to defaults** button for the panel's
+Original game only switch and a **Reset to defaults** button for the panel's
 settings.
 
 A handful of keys are development hand-triggers rather than player controls:

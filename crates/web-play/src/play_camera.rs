@@ -201,7 +201,7 @@ impl LegaiaRuntime {
 
     /// Whether the GPU dithers this frame (`World::frame_dither`: the game's
     /// dither word, field op `4C ED`, and in a battle the ground grid's draw
-    /// that carries it), which the page's PSX rasterisation gates its dither
+    /// that carries it), which the page's PlayStation pixel look gates its dither
     /// on.
     pub fn play_draw_dither(&self) -> bool {
         self.scene_host

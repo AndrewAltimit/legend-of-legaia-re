@@ -46,7 +46,7 @@ shows too few distinct overlays, and the run prints both figures.
 
 | Mode | Is |
 |---|---|
-| `retail` | The page's own Retail-faithful and PSX rasterisation boxes: a 320x240 canvas |
+| `retail` | The page's own Original game only and PlayStation pixel look boxes: a 320x240 canvas |
 | `enhanced` | A fresh browser profile's defaults, every enhancement as a player gets it |
 
 The scene is entered and the page's animation loop stopped in one task, so no frame runs on

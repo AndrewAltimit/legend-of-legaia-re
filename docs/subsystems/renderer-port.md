@@ -1158,7 +1158,7 @@ stops at the window's edges natively and is letterboxed on the page.
 *Match window* stops at 32:9 on both.
 
 **Where it is off.** `OptionsState::pin_retail` (`--retail`, the page's
-Retail-faithful box) pins 4:3, and a scripted run (`--screenshot`, every
+Original game only box) pins 4:3, and a scripted run (`--screenshot`, every
 retail-compare, film and capture child) draws 4:3 unless `--aspect` names
 one; an automated browser holds the page at 4:3 unless its URL names
 `?aspect=`. The simulation never reads the view: the same pad script yields

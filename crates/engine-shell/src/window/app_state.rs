@@ -1156,7 +1156,7 @@ pub(super) struct PlayWindowApp {
     /// The shared launch switch set as the launch applied it
     /// (`run::apply_launch_toggles`), kept so the settings page's
     /// *Original game only* row re-applies it with retail flipped, as the
-    /// play page's Retail-faithful box does. `None` until the launch sets it.
+    /// play page's Original game only box does. `None` until the launch sets it.
     pub(super) launch_switches: Option<legaia_engine_session::session_switches::SessionSwitches>,
     /// The settings page's first shown row: it scrolls once it holds more
     /// rows than its plate ([`super::settings_panel::SETTINGS_SHOWN`]).

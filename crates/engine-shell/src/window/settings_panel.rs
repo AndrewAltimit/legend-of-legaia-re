@@ -782,7 +782,7 @@ impl PlayWindowApp {
     /// option pins (`OptionsPins::pin_retail`, what `--retail` sets at
     /// launch) and the shared launch switch set re-applied with retail
     /// flipped, which holds every port-only world switch off or gives each
-    /// back its launch value - the play page's Retail-faithful box, through
+    /// back its launch value - the play page's Original game only box, through
     /// the same two calls. Remembered for the launcher's next Play.
     pub(super) fn set_retail(&mut self, on: bool) {
         if on == self.retail_session() || self.launch_switches.is_none() {
