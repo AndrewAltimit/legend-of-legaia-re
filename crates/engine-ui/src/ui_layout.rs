@@ -765,7 +765,9 @@ pub fn apply_spec(
         bbox[r] = Some(union(bbox[r], item.2));
     }
     let elem_of: Vec<Option<usize>> = (0..n).map(|i| Some(root(&mut parent, i))).collect();
-    place(rules, false, frame, layers, &items, &elem_of, &bbox, &bbox);
+    place(
+        rules, false, true, frame, layers, &items, &elem_of, &bbox, &bbox,
+    );
 }
 
 /// One element a host names for [`apply_windows`]: a window as drawn this
@@ -920,8 +922,32 @@ pub fn apply_windows_spec(
         }
     }
     place(
-        rules, fit_height, frame, layers, &items, &elem_of, &claim, &content,
+        rules, fit_height, false, frame, layers, &items, &elem_of, &claim, &content,
     );
+}
+
+/// `content` clamped to the stage: its rows, and with `columns` its columns
+/// too. What the frame must hold of it.
+///
+/// The joined families' builders (the battle HUD, the dialogue windows, the
+/// field readout) lay out inside the stage at rest, so what lies past its
+/// edges belongs to a slide: the roster panels rising in or dropping out at
+/// a round's turn, the command chips coming in from the side. Measured
+/// whole, a slide nudged its rule against the frame's edge for the slide's
+/// length: the sliding window held still at the edge instead of sliding,
+/// and every other window of its rule moved with the slide (the middle
+/// panel thrown off the frame's left while a chip slid in on the right).
+/// Clamped, a slide passes through the placement as it does through the
+/// stage. The window-placed families keep their columns: a widened list
+/// window stands past the stage's right edge at rest.
+fn stage_part(content: [f32; 4], columns: bool) -> [f32; 4] {
+    let [x0, y0, x1, y1] = content;
+    let (x0, x1) = if columns {
+        (x0.clamp(0.0, STAGE_W), x1.clamp(0.0, STAGE_W))
+    } else {
+        (x0, x1)
+    };
+    [x0, y0.clamp(0.0, STAGE_H), x1, y1.clamp(0.0, STAGE_H)]
 }
 
 /// Place each item by the rule its element's `claim` box matches, keeping
@@ -930,6 +956,7 @@ pub fn apply_windows_spec(
 fn place(
     rules: &[LayoutRule],
     fit_height: bool,
+    clamp_columns: bool,
     frame: &LayoutFrame,
     layers: &mut [&mut [TextDraw]],
     items: &[(usize, usize, [f32; 4])],
@@ -945,7 +972,7 @@ fn place(
         };
         if let Some(ri) = rules.iter().position(|r| r.claims(*c)) {
             element_rule[e] = Some(ri);
-            rule_bounds[ri] = Some(union(rule_bounds[ri], b));
+            rule_bounds[ri] = Some(union(rule_bounds[ri], stage_part(b, clamp_columns)));
         }
     }
     // The group's whole height must fit at each rule's scale: its rules move
@@ -975,20 +1002,23 @@ fn place(
         let span = places
             .iter()
             .zip(&rule_bounds)
-            .filter_map(|(p, b)| Some(p.as_ref()?.stage_rows(b.as_ref()?, s)))
+            .filter_map(|(p, b)| Some(p.as_ref()?.surface_rows(b.as_ref()?, s)))
             .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)));
         if let Some((top, bottom)) = span {
+            // In whole surface pixels, as the draws land, so the edge moved
+            // to the frame's line lands on it whatever the rest of the span
+            // does.
             let [_, t, _, b] = frame.safe_bounds();
+            let (t, b) = ((t * s).round() as i32, (b * s).round() as i32);
             let dy = if bottom - top > b - t {
-                (t + b) / 2.0 - (top + bottom) / 2.0
+                (t + b - top - bottom).div_euclid(2)
             } else if top < t {
                 t - top
             } else if bottom > b {
                 b - bottom
             } else {
-                0.0
+                0
             };
-            let dy = (dy * s).round() as i32;
             for p in places.iter_mut().flatten() {
                 p.to.1 += dy;
             }
@@ -1014,7 +1044,9 @@ fn place(
 /// One rule's resolved placement.
 #[derive(Debug, Clone, Copy)]
 struct Place {
-    /// The anchor's surface offset from the stage origin before and after.
+    /// Each axis's reference line (the anchor, or the content edge a snap
+    /// or a nudge holds to the frame) as a surface offset from the stage
+    /// origin, before and after.
     from: (i32, i32),
     to: (i32, i32),
     /// Surface pixels per stage pixel over the stage scale.
@@ -1062,41 +1094,77 @@ impl Place {
                 HAnchor::Right => pull,
             } + rule.offset[0] as f32;
         let mut ty = ay + rule.offset[1] as f32;
+        // The content edge each axis holds to a frame line (a snap's or a
+        // nudge's), else the anchor.
+        let mut ry = ay;
         if let Some(m) = rule.snap {
             let m = m as f32;
             match rule.v {
-                VAnchor::Top => ty += m - (ty + (content[1] - ay) * k),
-                VAnchor::Bottom => ty += (STAGE_H - m) - (ty + (content[3] - ay) * k),
+                VAnchor::Top => {
+                    ty += m - (ty + (content[1] - ay) * k);
+                    ry = content[1];
+                }
+                VAnchor::Bottom => {
+                    ty += (STAGE_H - m) - (ty + (content[3] - ay) * k);
+                    ry = content[3];
+                }
                 VAnchor::Middle => {}
             }
         }
-        // Keep the scaled content inside the frame.
-        let nudge = |lo: f32, hi: f32, a: f32, at: f32, c0: f32, c1: f32| -> f32 {
+        // Keep the scaled content inside the frame: the anchor's target and
+        // the edge now held to the frame, if one is.
+        let nudge = |lo: f32, hi: f32, a: f32, at: f32, c0: f32, c1: f32| -> (f32, Option<f32>) {
             let (n0, n1) = (at + (c0 - a) * k, at + (c1 - a) * k);
             if n1 - n0 > hi - lo {
-                at - (n0 + n1) / 2.0 + (lo + hi) / 2.0
+                (at - (n0 + n1) / 2.0 + (lo + hi) / 2.0, Some(c0))
             } else if n0 < lo {
-                at + lo - n0
+                (at + lo - n0, Some(c0))
             } else if n1 > hi {
-                at - (n1 - hi)
+                (at - (n1 - hi), Some(c1))
             } else {
-                at
+                (at, None)
             }
         };
-        tx = nudge(l, r, ax, tx, content[0], content[2]);
+        let (nx, held_x) = nudge(l, r, ax, tx, content[0], content[2]);
+        tx = nx;
+        let rx = held_x.unwrap_or(ax);
         if v_nudge {
-            ty = nudge(t, b, ay, ty, content[1], content[3]);
+            let (ny, held_y) = nudge(t, b, ay, ty, content[1], content[3]);
+            ty = ny;
+            if let Some(e) = held_y {
+                ry = e;
+            }
         }
+        // Each axis maps from its reference line: the edge held to a frame
+        // line where one is, else the anchor. A draw maps by its offset from
+        // that line, so the held edge lands on the frame's line exactly and
+        // the rule's draws keep their pixel distances from it while the
+        // content slides under the hold. Mapped from the anchor instead, the
+        // two roundings (the anchor's and each draw's offset) shook the held
+        // edge, and every border and glyph of the rule against it, by a
+        // pixel either way for as long as a slide ran.
+        let line = |at: f32, a: f32, edge: f32| -> (i32, i32) {
+            (
+                (edge * s).round() as i32,
+                ((at + (edge - a) * k) * s).round() as i32,
+            )
+        };
+        let (fx, tx) = line(tx, ax, rx);
+        let (fy, ty) = line(ty, ay, ry);
         Self {
-            from: ((ax * s).round() as i32, (ay * s).round() as i32),
-            to: ((tx * s).round() as i32, (ty * s).round() as i32),
+            from: (fx, fy),
+            to: (tx, ty),
             k,
         }
     }
 
-    /// The stage rows `content` spans once placed.
-    fn stage_rows(&self, content: &[f32; 4], s: f32) -> (f32, f32) {
-        let row = |y: f32| (self.to.1 as f32 + (y * s - self.from.1 as f32) * self.k) / s;
+    /// The surface rows (from the stage origin) `content` spans once
+    /// placed, rounded as [`Self::map_y`] rounds a draw's edges.
+    fn surface_rows(&self, content: &[f32; 4], s: f32) -> (i32, i32) {
+        let row = |y: f32| {
+            let rel = (y * s).round() as i32 - self.from.1;
+            self.to.1 + (rel as f32 * self.k).round() as i32
+        };
         (row(content[1]), row(content[3]))
     }
 
@@ -1466,6 +1534,67 @@ mod tests {
         assert_eq!(sprites[0].dst.0 + sprites[0].dst.2 as i32, sprites[1].dst.0);
         assert_eq!(sprites[0].dst.1, o.1 + DIALOGUE_MARGIN * 4);
         assert_eq!(texts[0].dst.2, 90);
+    }
+
+    #[test]
+    fn a_slide_past_the_frame_edge_moves_one_way_and_settles() {
+        // The battle's middle roster panel dropping out below the stage one
+        // surface pixel at a time, under a command window of the same
+        // composition, at the scale that rounds by half pixels.
+        let frame = LayoutFrame::new(1708, 960, 1708);
+        let o = frame.origin;
+        let mut last: Option<((i32, i32), i32)> = None;
+        let mut held = Vec::new();
+        for dy in 0..=(300 - 164) * 4 {
+            let mut sprites = vec![
+                stage_quad(o, 4, 110, 82, 100, 60),
+                quad(o.0 + 109 * 4, o.1 + 164 * 4 + dy, 102 * 4, 48 * 4),
+            ];
+            apply(
+                UiLayoutPreset::WideLarge,
+                UiGroup::Battle,
+                &frame,
+                &mut [&mut sprites],
+            );
+            let (window, panel) = ((sprites[0].dst.0, sprites[0].dst.1), sprites[1].dst.1);
+            if let Some((w, p)) = last {
+                // The panel only ever moves down, never back by a pixel.
+                assert!(panel >= p, "panel at {dy}: {p} then {panel}");
+                // The window gives way to the panel and never comes back
+                // mid-slide.
+                assert!(
+                    window.1 <= w.1 && window.0 == w.0,
+                    "window at {dy}: {w:?} then {window:?}"
+                );
+            }
+            last = Some((window, panel));
+            if 164 * 4 + dy >= 240 * 4 {
+                held.push(window);
+            }
+        }
+        // Once the panel has left the stage the window stands still.
+        assert!(held.windows(2).all(|w| w[0] == w[1]));
+        // And the panel keeps sliding out of the frame, not held at its edge.
+        let (_, panel) = last.unwrap();
+        assert!(panel > o.1 + 240 * 4);
+
+        // A chip sliding in from past the stage's right edge moves nothing
+        // else of its composition.
+        let mut windows = std::collections::BTreeSet::new();
+        for x in (230 * 4..=420 * 4).rev() {
+            let mut sprites = vec![
+                stage_quad(o, 4, 110, 140, 100, 60),
+                quad(o.0 + x, o.1 + 100 * 4, 64 * 4, 20 * 4),
+            ];
+            apply(
+                UiLayoutPreset::WideLarge,
+                UiGroup::Battle,
+                &frame,
+                &mut [&mut sprites],
+            );
+            windows.insert(sprites[0].dst);
+        }
+        assert_eq!(windows.len(), 1, "{windows:?}");
     }
 
     #[test]
