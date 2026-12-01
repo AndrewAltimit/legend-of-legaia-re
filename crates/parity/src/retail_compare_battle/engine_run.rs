@@ -1040,8 +1040,11 @@ pub fn run_engine_battle(
             )
         };
         cam_trace = Some(format!(
-            "{:?} gliding={} | engine pose {} | engine target {} | retail live {} | retail end {}",
+            "{:?} counter={} (retail {}) state=0x{:02X} gliding={} | engine pose {} | engine target {} | retail live {} | retail end {}",
             cam.phase(),
+            cam.action_yaw_base(),
+            battle.walk_yaw_base,
+            session.host.world.battle_ctx.action_state,
             cam.is_gliding(),
             p(cam.framing_pose()),
             p(cam.glide_target()),
@@ -1124,6 +1127,29 @@ pub fn run_engine_battle(
                 battle.cam_tween.1,
                 battle.strike_arm_turn(),
             )
+        })
+        .map(|t| {
+            // An arrival pass's case 6 read the counter the RAM holds: the
+            // poll drifts it in the prologue and arms after
+            // (`RetailBattle::arrival_pass`), where the probe may stand a
+            // rung on (`battle_map01_hornet_strike`: `588` against `584`,
+            // four units past the alignment's tolerance). HARNESS.
+            match world.battle.camera.as_ref() {
+                Some(cam) if battle.arrival_pass() => {
+                    let rung = ((i32::from(battle.walk_yaw_base) - cam.action_yaw_base() + 0x8000)
+                        .rem_euclid(0x10000)
+                        - 0x8000) as f32;
+                    if rung.abs() <= 8.0 {
+                        legaia_engine_camera::projection::BattleCamPose {
+                            yaw: t.yaw + rung,
+                            ..t
+                        }
+                    } else {
+                        t
+                    }
+                }
+                _ => t,
+            }
         });
         let mask = match (world.battle.camera.as_mut(), target) {
             // A capture-band module's own shot still walking, whose

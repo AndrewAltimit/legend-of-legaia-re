@@ -581,3 +581,19 @@ fn attack_x2_refill_falls_back_to_reconstructed_marks() {
     step(&mut host, &mut ctx);
     assert_eq!(host.actors[0].params[0], REGULAR_STARTER);
 }
+
+/// The approach poll `0x19` frames case 6 (`0x801E3560`) ahead of its re-face
+/// (`0x801E3588`), so the arrival pass's framing reads the walk's heading:
+/// the camera takes it from `strike_arm_facing`
+/// (`battle_nilboa_lu_delilas_strike`: the walk's `2048`, the RAM's `2080`).
+#[test]
+fn the_short_step_keeps_the_heading_its_framing_read() {
+    let (mut ctx, mut host) = fresh(ActionCategory::Attack, 4);
+    ctx.action_state = ActionState::AttackShortStep.as_byte();
+    host.actors[4].active_target = 1;
+    host.actors[4].facing_angle = 2048;
+    host.actors[4].strike_arm_facing = None;
+    step(&mut host, &mut ctx);
+    assert_eq!(ctx.action_state, ActionState::AttackChain.as_byte());
+    assert_eq!(host.actors[4].strike_arm_facing, Some(2048));
+}

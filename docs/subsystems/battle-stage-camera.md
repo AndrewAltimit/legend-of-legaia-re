@@ -1241,6 +1241,15 @@ heading as `BattleActor::strike_arm_facing` and the camera inputs read it for
 the acting seat while the camera frames `0x1E` / `0x1F`
 (`ropeway_party_gala_flying_knee_mid`: `camera` `.981` to `.985`, `image`
 `.910` to `.952`).
+The approach poll `0x19` has the same order: its case 6 (`jal 0x801D5854` at
+`0x801E3560`) precedes the re-face (`sh v0,0x46(s3)` at `0x801E3588`) and the
+range poll that stores `0x1E`. On the arrival pass the camera therefore frames
+on the walk's heading, not the turn onto the target the pass then makes, and
+the port keeps that heading the same way while it frames `0x19` and the
+arrival's `0x1E`. `battle_nilboa_lu_delilas_strike` arms yaw `564` on counter
+`564` over the walk's `2048` where the RAM holds `2080` (`camera` `.992` to
+`1.000`), with `battle_cave01_theeder_strike` and
+`battle_jou_slippery_forced_strike` (`.998` / `.993` to `1.000`).
 
 Put together, case 7's yaw endpoint is `ctx[+0x6DA] + 0x900 - heading`, half a
 turn on for an odd style, where `heading` is what the pass before stored. PCSX-Redux
