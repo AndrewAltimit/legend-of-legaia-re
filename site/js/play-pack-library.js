@@ -257,13 +257,35 @@
       return p;
     }
 
+    /* The versions of the built-in packs, read off the tree the site serves
+     * (its pack.toml), so a pack that requires one finds it installed. */
+    const builtinVersions = {};
+    async function learnBuiltinVersions() {
+      for (const b of BUILTIN) {
+        if (builtinVersions[b.id]) continue;
+        try {
+          const res = await fetch(new URL(b.tree, document.baseURI).href);
+          const doc = res.ok ? await res.json() : null;
+          const toml = doc && (doc.files || []).find((f) => f.path === 'pack.toml');
+          const m = toml && toml.text && toml.text.match(/^version\s*=\s*"([^"]+)"/m);
+          if (m) builtinVersions[b.id] = m[1];
+        } catch (e) { /* the dependency line stays as it is */ }
+      }
+    }
+
     /* The dependency report per pack id, `{}` before the engine is up. */
     function check(packs, on) {
       const rt = api.runtime();
       if (!rt || typeof rt.expansion_library_check !== 'function') return {};
+      const rows = packs.map((p) => ({ id: p.id, version: p.version || '', requires: p.requires || [], conflicts: p.conflicts || [] }));
+      for (const b of BUILTIN) {
+        if (builtinVersions[b.id] && !rows.some((r) => r.id === b.id)) {
+          rows.push({ id: b.id, version: builtinVersions[b.id], requires: [], conflicts: [] });
+        }
+      }
       const lib = {
         active: on || null,
-        packs: packs.map((p) => ({ id: p.id, version: p.version || '', requires: p.requires || [], conflicts: p.conflicts || [] })),
+        packs: rows,
       };
       try { return JSON.parse(rt.expansion_library_check(JSON.stringify(lib))); } catch (e) { return {}; }
     }
@@ -288,7 +310,9 @@
       for (const u of rep.uses || []) {
         const id = String(u.dep).split('@')[0];
         const name = byId[id] ? byId[id].name : id;
-        out.push({ text: `Builds on ${name} ${u.installed}; one pack plays at a time, so ${name}'s content is not loaded with it.` });
+        out.push({ text: enabled.includes(id)
+          ? `Builds on ${name} ${u.installed}, which loads before it.`
+          : `Builds on ${name} ${u.installed}: turn it on too, or this pack is refused.` });
       }
       return out;
     }
@@ -386,6 +410,10 @@
        * rebuilt runtime): the set follows it. */
       if (!on) { enabled = []; setReport = null; } else if (!enabled.length) enabled = [on];
       for (const p of packs) await backfill(p);
+      /* A pack requires a built-in: learn its version first. */
+      if (packs.some((p) => (p.requires || []).some((r) => BUILTIN.some((b) => String(r).split('@')[0] === b.id)))) {
+        await learnBuiltinVersions();
+      }
       const byId = {};
       for (const p of packs) byId[p.id] = p;
       lastReport = check(packs, on);
