@@ -46,6 +46,7 @@ legaia-engine-scene.workspace = true
 legaia-engine-audio.workspace = true
 legaia-engine-session.workspace = true
 legaia-expansion-format.workspace = true
+legaia-disc-patch.workspace = true
 legaia-engine-screens.workspace = true
 legaia-engine-run-rules.workspace = true
 legaia-engine-netplay.workspace = true

@@ -993,10 +993,12 @@ impl LauncherApp {
     }
 
     /// Take a dropped (or `--open`ed) file: an expansion pack, a memory
-    /// card, a session save, else a disc image.
+    /// card, a disc patch, a session save, else a disc image.
     fn open_path(&mut self, path: &Path) {
         if launcher::expansion_pack_path(path).is_some() {
             self.try_expansion(path);
+        } else if launcher::is_disc_patch_file(path) {
+            self.try_disc_patch(path);
         } else if launcher::is_card_file(path) {
             self.try_card(path);
         } else if launcher::is_session_file(path) {
@@ -1004,6 +1006,88 @@ impl LauncherApp {
         } else {
             self.try_disc(path);
         }
+    }
+
+    /// A dropped `.ppf` disc patch (a randomizer seed, a translation, a
+    /// texture edit shared as a patch): applied onto a copy of the player's
+    /// unpatched disc in the patched-discs folder, and that copy becomes the
+    /// disc. The original stays the newest other remembered disc, so
+    /// *Choose disc*'s right-click puts it back.
+    fn try_disc_patch(&mut self, ppf: &Path) {
+        let patched_dir = launcher::patched_dir();
+        let in_patched = |p: &Path| patched_dir.as_deref().is_some_and(|d| p.starts_with(d));
+        // The chosen disc, else the one found on a first run (what *Use
+        // this disc* would take), else a remembered original.
+        let base = self
+            .disc
+            .clone()
+            .or_else(|| self.found_disc.clone())
+            .filter(|d| !in_patched(&d.path))
+            .or_else(|| {
+                launcher::disc_patch_base(
+                    &self.settings,
+                    patched_dir.as_deref(),
+                    launcher::validate_disc,
+                )
+            });
+        let (Some(base), Some(out_dir)) = (base, patched_dir.clone()) else {
+            self.status = Some(vec![(
+                format!(
+                    "{} is a disc patch. Choose your own Legend of Legaia (USA) disc first, \
+                     then drop the patch again: it is applied to a copy, never to your disc.",
+                    file_name_of(ppf)
+                ),
+                WARN,
+            )]);
+            self.win.request_redraw();
+            return;
+        };
+        log::info!(
+            "launcher: applying disc patch {} onto a copy of {}",
+            ppf.display(),
+            base.bin.display()
+        );
+        match launcher::apply_disc_patch(&base, ppf, &out_dir) {
+            Ok(info) => {
+                // The original first, then the copy on top: the copy plays,
+                // and the original is the disc *Choose disc* offers back.
+                self.settings.remember_disc(&base.path);
+                self.settings.remember_disc(&info.path);
+                self.save_settings();
+                self.problem = None;
+                self.typed.clear();
+                let name = file_name_of(&info.path);
+                self.set_disc(Some(info));
+                self.refresh_recent_offer();
+                self.focus = Item::Play;
+                self.status = Some(vec![
+                    (
+                        format!(
+                            "Patched disc ready: {name}. Press {} to play.",
+                            self.play_key()
+                        ),
+                        GOOD,
+                    ),
+                    (
+                        format!(
+                            "Made from {} (left untouched) in {}. Right-click Change disc to \
+                             go back to it.",
+                            file_name_of(&base.path),
+                            short_folder(&out_dir)
+                        ),
+                        DIM,
+                    ),
+                ]);
+            }
+            Err(e) => {
+                log::warn!("launcher: disc patch {}: {e}", ppf.display());
+                self.status = Some(vec![
+                    (format!("{} was not applied:", file_name_of(ppf)), WARN),
+                    (e, DIM),
+                ]);
+            }
+        }
+        self.win.request_redraw();
     }
 
     /// A dropped session save: checked, then held for the next *Play*,
@@ -1114,8 +1198,9 @@ impl LauncherApp {
 
     fn browse(&mut self) {
         let mut dialog = rfd::FileDialog::new()
-            .set_title("Choose your Legend of Legaia (USA) disc image")
-            .add_filter("PlayStation disc image", &["bin", "cue", "BIN", "CUE"]);
+            .set_title("Choose your Legend of Legaia (USA) disc image, or a disc patch")
+            .add_filter("PlayStation disc image", &["bin", "cue", "BIN", "CUE"])
+            .add_filter("Disc patch (applied to a copy)", &["ppf", "PPF"]);
         if let Some(dir) = self
             .settings
             .disc
@@ -1132,7 +1217,7 @@ impl LauncherApp {
         }
         let asked = std::time::Instant::now();
         match dialog.pick_file() {
-            Some(p) => self.try_disc(&p),
+            Some(p) => self.open_path(&p),
             None if asked.elapsed() < DIALOG_NEVER_SHOWN => {
                 self.dialog_fallback(FinderTarget::Disc);
             }
@@ -1164,13 +1249,37 @@ impl LauncherApp {
             return;
         };
         match launcher::inspect_expansion(&path) {
-            Ok(info) if info.playable() => {
+            Ok(mut info) if info.playable() => {
                 log::info!(
                     "launcher: expansion pack {} at {}",
                     info.summary(),
                     path.display()
                 );
                 let mut msg = vec![(format!("Expansion pack: {}", info.summary()), GOOD)];
+                // A bundle from elsewhere (a download) is installed into the
+                // packs folder, so it outlives the download and the button
+                // steps to it next time.
+                if let Some(dir) = launcher::packs_dir() {
+                    match launcher::install_pack_bundle(
+                        &info.path,
+                        &info.id,
+                        &dir,
+                        &launcher::pack_dirs(),
+                    ) {
+                        Ok(Some(installed)) => {
+                            log::info!("launcher: installed {}", installed.display());
+                            msg.push((format!("Installed in {}.", short_folder(&dir)), DIM));
+                            info.path = installed;
+                            self.packs = launcher::discover_packs(&launcher::pack_dirs())
+                                .into_iter()
+                                .flatten()
+                                .filter(ExpansionInfo::playable)
+                                .collect();
+                        }
+                        Ok(None) => {}
+                        Err(e) => msg.push((format!("Playing it from where it is: {e}"), DIM)),
+                    }
+                }
                 if info.warnings > 0 {
                     msg.push((
                         format!(
@@ -4207,6 +4316,8 @@ fn drop_hint(path: &Path) -> String {
     let name = file_name_of(path);
     if launcher::expansion_pack_path(path).is_some() {
         format!("Drop to play with the expansion pack {name}.")
+    } else if launcher::is_disc_patch_file(path) {
+        format!("Drop to apply the disc patch {name} to a copy of your disc.")
     } else if launcher::is_card_file(path) {
         format!("Drop to load the saves on the memory card {name}.")
     } else if launcher::is_session_file(path) {
@@ -4982,6 +5093,9 @@ mod tests {
         assert!(drop_hint(Path::new("/g/story.lxpack")).contains("expansion pack story.lxpack"));
         assert!(drop_hint(Path::new("/g/epsxe.mcr")).contains("memory card epsxe.mcr"));
         assert!(drop_hint(Path::new("/g/run.LGSF")).contains("session saved in run.LGSF"));
+        let ppf = dir.path().join("seed 12345.ppf");
+        std::fs::write(&ppf, b"PPF30\x02").unwrap();
+        assert!(drop_hint(&ppf).contains("disc patch seed 12345.ppf"));
         std::fs::write(dir.path().join("pack.toml"), "").unwrap();
         assert!(drop_hint(dir.path()).contains("expansion pack"));
     }

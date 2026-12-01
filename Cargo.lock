@@ -2610,6 +2610,7 @@ dependencies = [
  "legaia-app-theme",
  "legaia-art",
  "legaia-container-formats",
+ "legaia-disc-patch",
  "legaia-engine-audio",
  "legaia-engine-battle",
  "legaia-engine-battle-hud",
