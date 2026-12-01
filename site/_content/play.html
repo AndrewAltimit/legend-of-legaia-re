@@ -769,8 +769,8 @@ div.play-vis-head { cursor: default; }
           <button id="play-fullscreen" class="btn-accent" type="button" title="Present the viewport full screen (F11; Esc to exit)">&#9974; Fullscreen</button>
           <button id="play-touch-pad" type="button" aria-pressed="false"
                   title="Show or hide the on-screen pad (D-pad, face buttons, shoulders, Start and Select) for a touch screen. Shown by default on a phone or tablet; remembered.">Touch pad</button>
-          <label class="play-volume" title="Master volume, 0-100%: the whole mix, music, sound effects, voices and movies (the desktop's Master volume row, same scale and default, persisted with the other options). Music and SFX below set the two buses.">
-            &#9834; <input type="range" id="play-volume" min="0" max="100" step="5" value="25">
+          <label class="play-volume" title="Master volume, 0-100%: the whole mix, music, sound effects, voices and movies (the desktop's Master volume row, same scale and default, persisted with the other options). Music volume and Sound effects volume below set the two buses.">
+            &#9834; Master volume <input type="range" id="play-volume" min="0" max="100" step="5" value="25">
             <span id="play-volume-value">25%</span>
           </label>
           <label class="play-dev-menu"
@@ -798,11 +798,11 @@ div.play-vis-head { cursor: default; }
             <input type="checkbox" id="play-pause-on-blur"> Pause when not focused
           </label>
           <label class="play-volume" title="Music level, 0-10 (8 is the retail mix): the mixer's BGM bus, the native launcher's Music volume row. Persisted with the other options.">
-            Music <input type="range" id="play-bgm-volume" min="0" max="10" step="1" value="8">
+            Music volume <input type="range" id="play-bgm-volume" min="0" max="10" step="1" value="8">
             <span id="play-bgm-volume-value">8</span>
           </label>
           <label class="play-volume" title="Sound-effect level, 0-10 (8 is the retail mix): the mixer's SFX bus, the native launcher's Sound effects volume row. Persisted with the other options.">
-            SFX <input type="range" id="play-sfx-volume" min="0" max="10" step="1" value="8">
+            Sound effects volume <input type="range" id="play-sfx-volume" min="0" max="10" step="1" value="8">
             <span id="play-sfx-volume-value">8</span>
           </label>
           <label class="play-dev-menu"

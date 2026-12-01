@@ -422,7 +422,7 @@
   <h4 id="knob-volume">Music and sound-effect level</h4>
   <p>Engine-only music and sound-effect levels, <code>0..=10</code> linear with <code>8</code> the retail mix and <code>10</code> a 1.25x boost. Each SPU voice is tagged at key-on with the bus of whoever keyed it - a sequencer note is BGM, a cue is SFX - and scaled before the dry sum and the reverb send. XA voice and FMV audio ride neither bus.</p>
   <p>Both play hosts apply it, and at the default the mix is bit-identical to the single-bus one (<a href="audio.html">audio</a>).</p>
-  <p class="provenance"><code>OptionsState::bgm_volume</code> / <code>sfx_volume</code> (<code>legaia-options.toml</code> keys). Default <code>8</code> / <code>8</code> = unity. The launcher's Music volume and Sound effects volume rows; the play page's Music and SFX sliders. Retail's own options screen has no row for them.</p>
+  <p class="provenance"><code>OptionsState::bgm_volume</code> / <code>sfx_volume</code> (<code>legaia-options.toml</code> keys). Default <code>8</code> / <code>8</code> = unity. The launcher's Music volume and Sound effects volume rows; the play page's sliders of the same names. Retail's own options screen has no row for them.</p>
 
   <h4 id="knob-master-volume">Master volume</h4>
   <p>Engine-only overall output level, <code>0..=100</code> percent of the mixer output, applied to the finished mix (XA voice and movie audio included) by <code>AudioSink::set_master_volume</code>. Both hosts apply and remember it on one scale: the launcher row and <code>F12</code> natively, the play page's master slider (<a href="audio.html">audio</a>). <code>F2</code> mutes on both hosts (<code>OptionsState::muted</code>).</p>

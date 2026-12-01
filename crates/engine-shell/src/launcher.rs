@@ -4015,6 +4015,45 @@ mod tests {
         }
     }
 
+    /// Every launcher row's label is the play page's label for its twin: the
+    /// visible text of the `<label>` or settings row (`<li>`) the control
+    /// sits in holds the row's label, so one setting reads the same on both
+    /// hosts.
+    #[test]
+    fn every_launcher_row_label_is_its_play_page_label() {
+        let page = include_str!("../../../site/_content/play.html");
+        for (_, row) in OPTION_ROWS {
+            let Some(id) = page_twin(row) else { continue };
+            let at = page.find(&format!("id=\"{id}\"")).expect("the twin");
+            let from = page[..at]
+                .rfind("<label")
+                .max(page[..at].rfind("<li"))
+                .unwrap_or(0);
+            let to = [page[at..].find("</label>"), page[at..].find("</li>")]
+                .into_iter()
+                .flatten()
+                .min()
+                .map_or(page.len(), |n| at + n);
+            // The visible text only: a title attribute naming the launcher's
+            // row is not the page's label.
+            let mut text = String::new();
+            let mut in_tag = false;
+            for c in page[from..to].chars() {
+                match c {
+                    '<' => in_tag = true,
+                    '>' => in_tag = false,
+                    c if !in_tag => text.push(c),
+                    _ => {}
+                }
+            }
+            assert!(
+                text.contains(row.label()),
+                "#{id} is not labelled {:?} on the play page",
+                row.label()
+            );
+        }
+    }
+
     /// `Delete` on a row: every row, moved off its first-start value, comes
     /// back to it, and resetting one row leaves the others alone.
     #[test]
