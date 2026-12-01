@@ -10,8 +10,8 @@
 //!
 //! A preset is data: per [`UiGroup`], an ordered list of [`LayoutRule`]s.
 //! A rule claims the elements whose centre falls in its stage `region`, and
-//! places them by an anchor (the region's left / centre / right edge, its
-//! top / middle / bottom), a pull toward the wide frame's edge, a stage-pixel
+//! places them by an anchor (the stage's left / centre / right edge, its
+//! top / middle / bottom row), a pull toward the wide frame's edge, a stage-pixel
 //! offset and a scale about the anchor. Hosts call [`apply`] on a surface's
 //! draw lists after the builders ran, with the [`LayoutFrame`] the frame's 3D
 //! view spans.
@@ -46,6 +46,10 @@ const STAGE_H: f32 = 240.0;
 /// draws the original layout: there is no room worth rearranging into.
 pub const MIN_EXTRA: f32 = 16.0;
 
+/// The share of the smaller of two overlapping quads their overlap must
+/// cover for [`Join::Overlap`] to join them.
+const OVERLAP_SHARE: f32 = 0.25;
+
 /// How much of the stage a quad must cover (both ways) to count as a
 /// backdrop that joins no element.
 const BACKDROP_FRACTION: f32 = 0.6;
@@ -66,21 +70,24 @@ pub enum UiGroup {
     Menu,
 }
 
-/// A rule's horizontal anchor: which edge of its region it holds, and which
-/// way the wide frame pulls it.
+/// A rule's horizontal anchor: which stage edge its elements hold to, and
+/// which way the wide frame pulls them. Anchors are the stage's, not the
+/// region's, so two rules that share an anchor keep their elements' relative
+/// placement exactly (an item window and the panel under it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum HAnchor {
-    /// The region's left edge, pulled toward the frame's left edge.
+    /// The stage's left edge, pulled toward the frame's left edge.
     Left,
-    /// The region's centre, kept centred.
+    /// The stage's centre, kept centred.
     #[default]
     Centre,
-    /// The region's right edge, pulled toward the frame's right edge.
+    /// The stage's right edge, pulled toward the frame's right edge.
     Right,
 }
 
-/// A rule's vertical anchor: the point of its region a scale grows from.
+/// A rule's vertical anchor: the stage row a scale grows from (row 0, 120
+/// or 240).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum VAnchor {
@@ -160,16 +167,15 @@ impl LayoutRule {
 
     /// The anchor point in stage pixels.
     fn anchor(&self) -> (f32, f32) {
-        let [rx, ry, rw, rh] = self.region.map(|v| v as f32);
         let ax = match self.h {
-            HAnchor::Left => rx.max(0.0),
+            HAnchor::Left => 0.0,
             HAnchor::Centre => STAGE_W / 2.0,
-            HAnchor::Right => (rx + rw).min(STAGE_W),
+            HAnchor::Right => STAGE_W,
         };
         let ay = match self.v {
-            VAnchor::Top => ry.max(0.0),
-            VAnchor::Middle => (ry.max(0.0) + (ry + rh).min(STAGE_H)) / 2.0,
-            VAnchor::Bottom => (ry + rh).min(STAGE_H),
+            VAnchor::Top => 0.0,
+            VAnchor::Middle => STAGE_H / 2.0,
+            VAnchor::Bottom => STAGE_H,
         };
         (ax, ay)
     }
@@ -179,8 +185,10 @@ impl LayoutRule {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Join {
-    /// Quads whose rects overlap: windows that abut stay apart (the battle
-    /// roster panels), and a window's own pieces join through its glyphs.
+    /// Quads that overlap over a quarter of the smaller one: windows that
+    /// abut or whose borders cross by a row stay apart (the battle roster
+    /// panels, the item window over them), and a window's own pieces join
+    /// through its glyphs and its fill.
     #[default]
     Overlap,
     /// Quads whose rects overlap or share an edge: a 9-slice window's
@@ -250,19 +258,21 @@ fn wide_spec(k: f32) -> LayoutSpec {
         join: Join::Overlap,
         rules: vec![
             // The top row: the breadcrumb trail and the acting member's plaque
-            // on the left, the target plaque on the right.
-            LayoutRule::named("top-left", [-FAR, -FAR, FAR + 160, FAR + 30], Left, Top, k),
-            LayoutRule::named("top-right", [160, -FAR, FAR, FAR + 30], Right, Top, k),
-            // The roster panels (102x48 each): the outer two to the frame's
-            // corners, the middle one centred with the active-member bar.
-            LayoutRule::named("panel-left", [-FAR, 140, FAR + 140, FAR], Left, Bottom, k)
+            // on the left, the target plaque (right-aligned to 312) on the
+            // right.
+            LayoutRule::named("top-left", [-FAR, -FAR, FAR + 200, FAR + 30], Left, Top, k),
+            LayoutRule::named("top-right", [200, -FAR, FAR, FAR + 30], Right, Top, k),
+            // The outer roster panels (102x48 each) to the frame's sides,
+            // growing from the stage's middle row like everything below, so
+            // they stay level with the middle panel.
+            LayoutRule::named("panel-left", [-FAR, 140, FAR + 140, FAR], Left, Middle, k)
                 .min(90, 40),
-            LayoutRule::named("panel-right", [180, 140, FAR, FAR], Right, Bottom, k).min(90, 40),
-            // The active-member bar, its AP plate, the middle panel and the
-            // enemy target strip.
-            LayoutRule::named("bottom", [-FAR, 140, 2 * FAR, FAR], Centre, Bottom, k),
-            // Everything else (the command ring, the round prompt, the item and
-            // magic windows, the intro names) scales about the stage centre.
+            LayoutRule::named("panel-right", [180, 140, FAR, FAR], Right, Middle, k).min(90, 40),
+            // Everything else - the middle panel, the active-member bar and
+            // its AP plate, the command ring and round prompt, the item and
+            // magic windows over the panels, the intro names, the enemy
+            // target strip - scales about the stage centre as one
+            // composition, so windows that abut in retail still abut.
             LayoutRule::named("centre", [-FAR, -FAR, 2 * FAR, 2 * FAR], Centre, Middle, k),
         ],
     };
@@ -418,7 +428,13 @@ pub fn apply_spec(
                     ox > 0.0 || oy > 0.0
                 }
             } else {
-                rb[1] < ra[3] && ra[1] < rb[3] && rb[2] > ra[0]
+                // Overlapping over a real share of the smaller quad: a glyph
+                // on its window, a frame strip on its fill - not two windows
+                // whose borders cross by a row.
+                let ox = rb[2].min(ra[2]) - rb[0].max(ra[0]);
+                let oy = rb[3].min(ra[3]) - rb[1].max(ra[1]);
+                let area = |r: [f32; 4]| (r[2] - r[0]) * (r[3] - r[1]);
+                ox > 0.0 && oy > 0.0 && ox * oy >= OVERLAP_SHARE * area(ra).min(area(rb))
             };
             if joined {
                 let (pa, pb) = (root(&mut parent, a), root(&mut parent, b));
@@ -539,6 +555,118 @@ impl Place {
         let rel = y - frame.origin.1 - self.from.1;
         frame.origin.1 + self.to.1 + (rel as f32 * self.k).round() as i32
     }
+}
+
+/// What a [`ThumbRect`] of a preset's preview stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThumbPart {
+    /// The 4:3 column's edges, for reference.
+    Column,
+    /// A battle roster panel.
+    Panel,
+    /// A framed dialogue window.
+    Window,
+    /// A line of text.
+    Text,
+}
+
+impl ThumbPart {
+    /// The ink both hosts' pickers draw the part in.
+    pub fn ink(self) -> [f32; 4] {
+        match self {
+            Self::Column => [1.0, 1.0, 1.0, 0.22],
+            Self::Window => [0.36, 0.31, 0.66, 1.0],
+            Self::Panel => [0.27, 0.33, 0.78, 1.0],
+            Self::Text => [0.88, 0.88, 0.96, 1.0],
+        }
+    }
+}
+
+/// The ground a preview's frame is filled with, under its parts.
+pub const PREVIEW_GROUND: [f32; 4] = [0.10, 0.13, 0.20, 1.0];
+
+/// One rect of a preset's schematic preview: `rect` is `[x, y, w, h]` as
+/// fractions of a 16:9 frame.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct ThumbRect {
+    pub part: ThumbPart,
+    pub rect: [f32; 4],
+}
+
+/// The preview's frame: 16:9 at stage scale 4, where *Wide Large*'s quarter
+/// is a whole step.
+const THUMB_SURFACE: (u32, u32) = (1708, 960);
+
+/// A schematic preview of `preset` on a 16:9 frame, back to front: the 4:3
+/// column's edges, a dialogue window with two lines of text at the top and
+/// the three battle roster panels at the bottom, each placed by the
+/// preset's own rules - so a preview cannot disagree with the layout. Both
+/// hosts' pickers draw it.
+pub fn preset_thumbnail(preset: UiLayoutPreset) -> Vec<ThumbRect> {
+    let (sw, sh) = THUMB_SURFACE;
+    let frame = LayoutFrame::new(sw, sh, sw);
+    let (o, s) = (frame.origin, frame.scale as i32);
+    let q = |x: i32, y: i32, w: i32, h: i32| TextDraw {
+        dst: (o.0 + x * s, o.1 + y * s, (w * s) as u32, (h * s) as u32),
+        src: (0, 0, 1, 1),
+        color: [1.0; 4],
+    };
+    let mut window = vec![q(40, 8, 240, 44)];
+    let mut window_text = vec![q(54, 18, 150, 7), q(54, 32, 190, 7)];
+    let mut panels: Vec<TextDraw> = [7, 109, 211].iter().map(|&x| q(x, 164, 102, 48)).collect();
+    let mut panel_text: Vec<TextDraw> = [7, 109, 211]
+        .iter()
+        .flat_map(|&x| {
+            [
+                q(x + 6, 170, 60, 7),
+                q(x + 6, 184, 88, 7),
+                q(x + 6, 198, 88, 7),
+            ]
+        })
+        .collect();
+    apply(
+        preset,
+        UiGroup::Dialogue,
+        &frame,
+        &mut [&mut window, &mut window_text],
+    );
+    apply(
+        preset,
+        UiGroup::Battle,
+        &frame,
+        &mut [&mut panels, &mut panel_text],
+    );
+    let norm = |d: &TextDraw| {
+        [
+            d.dst.0 as f32 / sw as f32,
+            d.dst.1 as f32 / sh as f32,
+            d.dst.2 as f32 / sw as f32,
+            d.dst.3 as f32 / sh as f32,
+        ]
+    };
+    let col_w = 1.0 / sw as f32 * s as f32;
+    let mut out = vec![
+        ThumbRect {
+            part: ThumbPart::Column,
+            rect: [o.0 as f32 / sw as f32, 0.0, col_w, 1.0],
+        },
+        ThumbRect {
+            part: ThumbPart::Column,
+            rect: [(o.0 + 320 * s) as f32 / sw as f32 - col_w, 0.0, col_w, 1.0],
+        },
+    ];
+    let mut push = |part, list: &[TextDraw]| {
+        out.extend(list.iter().map(|d| ThumbRect {
+            part,
+            rect: norm(d),
+        }))
+    };
+    push(ThumbPart::Window, &window);
+    push(ThumbPart::Text, &window_text);
+    push(ThumbPart::Panel, &panels);
+    push(ThumbPart::Text, &panel_text);
+    out
 }
 
 /// The whole surface-pixel step nearest `scale x k`, or the stage scale when
@@ -728,6 +856,47 @@ mod tests {
         );
         assert_eq!(draws[0].dst, back.dst);
         assert_ne!(draws[1].dst.0, o.0 + 32);
+    }
+
+    #[test]
+    fn previews_follow_the_presets() {
+        let panel_x = |p| {
+            preset_thumbnail(p)
+                .into_iter()
+                .filter(|r| r.part == ThumbPart::Panel)
+                .map(|r| r.rect[0])
+                .collect::<Vec<_>>()
+        };
+        let window_w = |p| {
+            preset_thumbnail(p)
+                .into_iter()
+                .find(|r| r.part == ThumbPart::Window)
+                .map(|r| r.rect[2])
+                .unwrap()
+        };
+        let (orig, wide) = (
+            panel_x(UiLayoutPreset::Original),
+            panel_x(UiLayoutPreset::Wide),
+        );
+        assert!(
+            wide[0] < orig[0] && wide[2] > orig[2],
+            "Wide spreads the panels"
+        );
+        assert_eq!(wide[1], orig[1]);
+        assert_eq!(
+            window_w(UiLayoutPreset::Wide),
+            window_w(UiLayoutPreset::Original)
+        );
+        assert!(window_w(UiLayoutPreset::WideLarge) > window_w(UiLayoutPreset::Wide));
+        for p in UiLayoutPreset::ALL {
+            for r in preset_thumbnail(p) {
+                let [x, y, w, h] = r.rect;
+                assert!(
+                    x >= 0.0 && y >= 0.0 && x + w <= 1.0001 && y + h <= 1.0001,
+                    "{p:?} {r:?}"
+                );
+            }
+        }
     }
 
     #[test]
