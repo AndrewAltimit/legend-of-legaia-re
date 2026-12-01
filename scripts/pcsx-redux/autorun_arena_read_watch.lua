@@ -28,6 +28,7 @@
 --   LEGAIA_FRAMES  vsyncs to run after the load (default 1800)
 --   LEGAIA_PAD     pad schedule "vsync:BUTTON:hold,..." (e.g. "40:CROSS:4")
 --   LEGAIA_WATCH_RANGES  "label:0xLO:0xHI;..." replaces the watched regions
+--   LEGAIA_WATCH_EXECS   "label:0xLO:0xHI;..." Exec watches in place of the built-in ones
 --   LEGAIA_OUT_DIR output directory (arena_watch.csv, arena_watch.summary.txt)
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
@@ -63,7 +64,7 @@ if WATCH_RANGES ~= "" then
     end
 end
 -- (label, entry, end) watched Exec on every instruction.
-local EXECS = WATCH_RANGES ~= "" and {} or {
+local EXECS = (WATCH_RANGES ~= "" or probe.getenv("LEGAIA_WATCH_EXECS", "") ~= "") and {} or {
     { "x_rev_mode_param", 0x8006ACBC, 0x8006ACC0 },
     { "x_rev_clear_wa",   0x8006B6A8, 0x8006B6AC },
     { "x_frag_s_8005126c", 0x8005126C, 0x8005133C },
@@ -72,6 +73,16 @@ local EXECS = WATCH_RANGES ~= "" and {} or {
     { "x_frag_b_801f463c", 0x801F463C, 0x801F46C8 },
     { "x_frag_c_801dbb2c", 0x801DBB2C, 0x801DBB8C },
 }
+-- LEGAIA_WATCH_EXECS="label:0xLO:0xHI;..." adds Exec watches; with
+-- LEGAIA_WATCH_RANGES set the built-in ones above are already dropped.
+local WATCH_EXECS = probe.getenv("LEGAIA_WATCH_EXECS", "")
+if WATCH_EXECS ~= "" then
+    if WATCH_RANGES == "" then RANGES = {} end
+    for item in string.gmatch(WATCH_EXECS, "[^;]+") do
+        local label, lo, hi = string.match(item, "([^:]+):0[xX](%x+):0[xX](%x+)")
+        if label then EXECS[#EXECS + 1] = { label, tonumber(lo, 16), tonumber(hi, 16) } end
+    end
+end
 
 local vsync = 0
 local hits = {}   -- key -> record
