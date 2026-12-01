@@ -392,7 +392,13 @@ Not found. What is measured:
   `0x82`, `0x85`, `0x8D`, `0x89`, `0x96` and `0x99`. `0x8F` and `0x94` raise bit 0 briefly; none
   raises bit `0x4`.
 - Seven long summons (`0x91`, `0x9A`, `0x9B`, `0x9D..0xA0`) read 0 as far as they were followed,
-  but were not followed to their last phase.
+  but were not followed to their last phase. Their code settles the rest: Spoon (PROT 0919) has no
+  store that can carry bit `0x4` into `+0x1DC`, and in Palma, Mule, Jedo, Meta, Terra and Ozma
+  (PROT 0928, 0929, 0931..0934) every such store (`ori 4` / `ori 5`, for example `0x801F7FB8` in
+  Meta) follows the victim's reaction pick `+0x1EF` / `+0x1F0` through the actor-table entry of the
+  seat being hit. The stores on the creature itself (`0x801F7520` in Palma, `0x801F7DAC` and
+  `0x801F7E94` in Ozma) add `1`, the commit bit. None of the seven raises bit `0x4` on seat 7.
+  Grade `disassembly`.
 - One Rogue's Tower enemy special cast before the party's Orb leaves the byte at 0.
 
 What remains is `inference`: a routine outside the cast modules that stages a reaction on whatever
@@ -433,7 +439,13 @@ slot 7 is not traced.
 ### Scope
 
 - The exposure belongs to any summon module that queues its next clip without a commit flag and
-  only once. Which others do is not enumerated.
+  only once. Every `sb` to `+0x1DA` in the 33 summon overlays with no `+0x1DC` store within `0x40`
+  bytes, read for its base register: Gola Gola (`0x801F6CFC`, `0x801F6FF0`), Jedo (`0x801F74B4`),
+  Nova (`0x801F6EC8`), Puera (`0x801F6EF4`), Slippery (`0x801F6D14`), Zenoir (`0x801F7248`,
+  `0x801F73D4`), Kemaro (`0x801F782C`), Meta (`0x801F6EF0`) and Mule (`0x801F7478`, a `-1`) each
+  step the staged clip of `actor_table[7]` (loaded as `0x1C` off the table, or `0x801C938C` direct)
+  and set no commit flag beside it, so a stray bit `0x4` on seat 7 would drop their queued clip as
+  it drops Orb's unfold. Grade `disassembly` (pattern scan, then each site's base register).
 - The fault is cosmetic. The heal, the captions and the cast's length do not depend on the
   creature's clip.
 - The enemy Orb (monster 83) is a different animation path and is not examined.
@@ -455,14 +467,6 @@ bit `0x4` set between the seat and the end of clip 0, and `+0x1DA` goes from 1 t
   on `0x800EDF90` that records the program counter whenever the bit becomes set while no cast is
   running. A save state taken during a bad cast, or just before one with the preceding action
   known, would do the same from the reporter's side.
-- The endings of the seven long summons (`0x91`, `0x9A`, `0x9B`, `0x9D..0xA0`).
-- Which other summon modules queue a clip once without a commit flag. A pattern scan of the
-  33 summon overlays (every `sb` to `+0x1DA` with no `sb` to `+0x1DC` within `0x40` bytes)
-  finds Orb's shape, a `+1` on the staged byte, in Gola Gola (`0x801F6CFC`, `0x801F6FF0`), Jedo
-  (`0x801F74B4`), Nova (`0x801F6EC8`), Puera (`0x801F6EF4`), Slippery (`0x801F6D14`) and Zenoir
-  (`0x801F7248`, `0x801F73D4`), with Kemaro and Meta adding a register and Mule subtracting one;
-  thirteen modules more store a constant clip the same way. Which of those stores land on seat 7,
-  and whether a commit flag is raised further away, is what a read of each site settles.
 
 ## Jette's Clone refills his MP and moves him
 

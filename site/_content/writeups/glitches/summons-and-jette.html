@@ -274,7 +274,8 @@
     <li><strong>To recognise a real occurrence:</strong> log seat 7's <code>+0x1D9</code>, <code>+0x1DA</code>, <code>+0x1DC</code> and the clip cursor (<code>+0x68</code> of the node at actor <code>+0x22C</code>) every frame of an Orb cast. In the fault <code>+0x1DC</code> has bit <code>0x4</code> set between the seat and the end of the curled clip, and <code>+0x1DA</code> goes from 1 to 0 at the wrap.</li>
     <li><strong>The measurement that would settle it:</strong> a write breakpoint on <code>0x800EDF90</code> that records the program counter whenever bit <code>0x4</code> becomes set while no cast is running - or a save state taken during a bad cast, or just before one with the preceding action known.</li>
   </ul>
-  <p>Open: what sets the bit on seat 7 in ordinary play; the endings of the seven long summons; and which other summon modules queue a clip once without a commit flag. A pattern scan finds Orb's shape in Gola Gola, Jedo, Nova, Puera, Slippery and Zenoir, among others; whether those stores land on the summon seat is not read yet.</p>
+  <p>The seven long summons cannot be the source: their code sets the bit only on the monsters they hit, never on their own creature. Nine other summons queue a clip on their creature the way Orb does, with no commit flag (Gola Gola, Jedo, Nova, Puera, Slippery, Zenoir, Kemaro, Meta and Mule), so the same stray bit would cost them their queued animation too.</p>
+  <p>Open: what sets the bit on seat 7 in ordinary play.</p>
 </section>
 
 <section class="doc-section" id="jette-clone">
