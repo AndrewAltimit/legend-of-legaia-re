@@ -46,6 +46,12 @@ Started with **no subcommand** - the archive's `Legend of Legaia` program
 ./legaia-engine
 ```
 
+When a newer release is out, the launcher's header shows *Update to x.y.z*
+where the version was (Up from *Play* reaches it with the keyboard or a
+controller): one click downloads it, checks it, installs it over the release
+folder and opens the launcher again, keeping settings and saves
+([releases](../tooling/releases.md#updating-in-place)).
+
 On Linux and Windows a disc image, expansion pack or memory card opened with
 `Legend of Legaia` ("Open with", or a file dropped on the program's icon)
 arrives in the launcher as if it were dropped on its window.

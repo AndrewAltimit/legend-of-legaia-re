@@ -132,6 +132,31 @@ and in the per-user packs folder (an installed copy of a pack id hides the
 bundled one), `legaia-engine packs` lists both folders, and
 `play-window --expansion sample` resolves the id in the same order.
 
+### Updating in place
+
+The launcher and Explorer look for a newer release when they start
+([`crates/updater`](../../crates/updater/README.md)): the GitHub API's latest
+release, compared with the version the build was made for. When it is
+newer and carries this platform's archive and `SHA256SUMS`, the launcher's
+header shows *Update to x.y.z* on the version's line (Up from *Play* reaches
+it, so a controller can) and Explorer's top bar a button beside *Play*. One
+click downloads the archive, checks its SHA-256 against `SHA256SUMS`, unpacks
+it beside the release folder and moves each file over its old copy; the
+program then starts again from the same path. A running program's file is
+renamed aside (`.update-old`) rather than overwritten, which Windows
+allows, and the next start removes it.
+
+The archive folder holds nothing of the player's (settings, saves and logs
+are in the per-user folders), so an update replaces only what the archive
+ships and leaves anything added there. The folder keeps its name, with the
+old version in it. Only a release build in an unpacked archive offers
+updates; `LEGAIA_NO_UPDATE_CHECK=1` turns the check off, and
+`LEGAIA_UPDATE_AS_VERSION=<x.y.z>` checks as that release, which is how a
+local build pictures the button. The programs fetch and unpack through the
+system's `curl` and `tar` (Windows' own, in `System32`), so they link no TLS
+stack, and they accept only assets served from this repository's release
+downloads.
+
 ## Icons
 
 The game and Legaia Explorer carry their own icons, original artwork in

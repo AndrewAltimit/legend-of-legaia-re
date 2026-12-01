@@ -7,6 +7,7 @@ members = [
     "crates/bytes",
     "crates/app-theme",
     "crates/release-version",
+    "crates/updater",
     "crates/game-tables",
     "crates/actor-formats",
     "crates/overlay-images",
@@ -164,6 +165,7 @@ winit = "0.30"
 psx-bytes = { path = "crates/bytes" }
 legaia-app-theme = { path = "crates/app-theme" }
 legaia-release-version = { path = "crates/release-version" }
+legaia-updater = { path = "crates/updater" }
 legaia-anm = { path = "crates/anm", default-features = false }
 legaia-art = { path = "crates/art", default-features = false }
 legaia-game-tables = { path = "crates/game-tables" }

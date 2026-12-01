@@ -241,7 +241,8 @@
       "gamedata",
       "cheats",
       "app-theme",
-      "release-version"
+      "release-version",
+      "updater"
      ]
     }
    ]
@@ -383,6 +384,7 @@
     "asset-viewer",
     "engine-shell",
     "explorer",
+    "updater",
     "web-play"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/app-theme/README.md"
@@ -2803,6 +2805,7 @@
     "tim",
     "tmd",
     "ui-formats",
+    "updater",
     "vab",
     "xa"
    ],
@@ -3239,6 +3242,7 @@
     "tim",
     "tmd",
     "translate",
+    "updater",
     "vab",
     "xa"
    ],
@@ -4228,6 +4232,7 @@
     "seq",
     "tim",
     "tmd",
+    "updater",
     "vab",
     "xa"
    ],
@@ -4797,6 +4802,25 @@
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/ui-formats/README.md"
+  },
+  "updater": {
+   "package": "legaia-updater",
+   "deps": [
+    "app-theme",
+    "release-version"
+   ],
+   "dev_deps": [],
+   "bins": [],
+   "lib": true,
+   "modules": [],
+   "band": "leaves",
+   "track": "tooling",
+   "scope": "One-click updates for the launcher and Explorer: find a newer GitHub release, then download it, check it against <code>SHA256SUMS</code> and install it over the release folder, through the system's <code>curl</code> and <code>tar</code>.",
+   "dependents": [
+    "engine-shell",
+    "explorer"
+   ],
+   "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/updater/README.md"
   },
   "vab": {
    "package": "psx-vab",

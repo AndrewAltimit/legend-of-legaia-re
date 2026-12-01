@@ -99,6 +99,7 @@ track = "preservation"
 crates = [
     "iso", "prot", "lzs", "bytes", "tim", "tmd", "vab", "seq", "xa", "mdec",
     "mes", "anm", "mdt", "art", "font", "save", "gamedata", "cheats", "app-theme", "release-version",
+    "updater",
 ]
 
 # --- Per-crate overrides --------------------------------------------------
@@ -118,6 +119,7 @@ gamedata = { track = "tooling" }
 cheats = { track = "tooling" }
 app-theme = { track = "tooling" }
 release-version = { track = "tooling" }
+updater = { track = "tooling" }
 expansion-format = { track = "patcher" }
 mod-sdk = { track = "patcher" }
 

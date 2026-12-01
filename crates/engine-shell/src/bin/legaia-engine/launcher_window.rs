@@ -212,6 +212,10 @@ fn pad_key_hint(cross: &str, circle: &str) -> String {
 /// window takes it as if it were dropped on it, once it is open.
 pub(crate) fn run(opened: Option<PathBuf>) -> Result<Option<Vec<OsString>>> {
     console::detach_if_double_clicked();
+    // What an earlier update set aside, no longer in use.
+    if let Ok(exe) = std::env::current_exe() {
+        legaia_updater::cleanup(&exe);
+    }
     // Resolved now: the launcher moves into the data directory below.
     let opened = opened.map(|p| std::path::absolute(&p).unwrap_or(p));
     let mut settings_file = launcher::settings_path();
@@ -580,6 +584,9 @@ enum Item {
     Recent,
     /// A row of the Recent page: an index into [`LauncherApp::recent`].
     RecentRow(usize),
+    /// The header's *Update* button, while a newer release is on offer
+    /// ([`legaia_updater`]): Up from *Play* reaches it.
+    Update,
 }
 
 const BUTTONS: [Item; 8] = [
@@ -784,6 +791,11 @@ struct LauncherApp {
     /// [`launcher::INPUT_FILE`] when the page opens; every bound key is
     /// written straight back, the same file the game's Key Config writes.
     rebind: KeyRebindSession,
+    /// A newer release on GitHub and its install ([`legaia_updater`]): the
+    /// header's *Update* button.
+    updater: legaia_updater::Checker,
+    /// Whether the updater was busy at the last idle ([`Self::poll_update`]).
+    update_busy: bool,
 }
 
 impl LauncherApp {
@@ -859,6 +871,17 @@ impl LauncherApp {
                 launcher::INPUT_FILE,
             ))),
             screenshot: std::env::var_os(SCREENSHOT_ENV).map(PathBuf::from),
+            // A scripted capture does not look (its screenshot must not
+            // depend on GitHub) unless it is told which release to look as
+            // ([`legaia_updater::AS_VERSION_ENV`]), to picture the button.
+            updater: if std::env::var_os(SCREENSHOT_ENV).is_some()
+                && std::env::var_os(legaia_updater::AS_VERSION_ENV).is_none()
+            {
+                legaia_updater::Checker::off()
+            } else {
+                legaia_updater::Checker::start()
+            },
+            update_busy: false,
             pad: None,
             nav_repeat: NavRepeat::default(),
         };
@@ -2339,10 +2362,98 @@ impl LauncherApp {
         }
     }
 
+    /// The header's update badge, on the version's line: the *Update*
+    /// button while a newer release is on offer (`hits` gets it), its
+    /// progress while it installs. `false` when there is none to draw.
+    fn update_badge(
+        &self,
+        c: &mut Canvas,
+        head: &HeaderRight,
+        hits: &mut Vec<(Item, Rect)>,
+    ) -> bool {
+        use legaia_updater::State;
+        let (label, button) = match self.updater.state() {
+            State::Checking | State::UpToDate => return false,
+            State::Available(u) => (format!("Update to {}", u.version), true),
+            State::Failed(..) => ("Update failed: retry".to_string(), true),
+            State::Installing(f) => (format!("Updating... {:.0}%", f * 100.0), false),
+            State::Installed(v) => (format!("Updated to {v}"), false),
+        };
+        let r = update_badge_rect(c, head, &label);
+        if !button {
+            c.text_centered(r, &label, GOLD);
+            return true;
+        }
+        hits.push((Item::Update, r));
+        let focused = self.focus == Item::Update;
+        let failed = matches!(self.updater.state(), State::Failed(..));
+        let (bg, ink) = match (failed, focused) {
+            (false, true) => (PRIMARY_FOCUS, ON_GOLD),
+            (false, false) => (BUTTON, GOLD),
+            (true, f) => (if f { FOCUS } else { BUTTON }, WARN),
+        };
+        c.rect(r, bg);
+        if focused {
+            c.outline(r, GOLD);
+        }
+        c.text_centered(r, &label, ink);
+        true
+    }
+
+    /// Follow the updater's thread: redraw while it checks or installs, and
+    /// once an update is in, start the new launcher and close this one.
+    fn poll_update(&mut self, evl: &ActiveEventLoop) {
+        let busy = self.updater.busy();
+        if busy || busy != self.update_busy {
+            self.win.request_redraw();
+        }
+        if busy {
+            evl.set_control_flow(ControlFlow::WaitUntil(
+                Instant::now() + Duration::from_millis(200),
+            ));
+        } else if self.update_busy && self.game.is_none() {
+            evl.set_control_flow(ControlFlow::Wait);
+        }
+        self.update_busy = busy;
+        if let legaia_updater::State::Installed(v) = self.updater.state() {
+            self.updater = legaia_updater::Checker::off();
+            match legaia_updater::relaunch() {
+                Ok(()) => {
+                    self.remember_placement();
+                    evl.exit();
+                }
+                Err(e) => {
+                    self.status = Some(vec![(
+                        format!("Updated to {v}. Close the launcher and open it again ({e})."),
+                        GOOD,
+                    )])
+                }
+            }
+        }
+        if self.focus == Item::Update && self.updater.available().is_none() {
+            self.focus = Item::Play;
+        }
+    }
+
+    /// Install the update on offer, unless a game is running from this
+    /// folder.
+    fn start_update(&mut self) {
+        if self.game.is_some() {
+            self.status = Some(vec![(
+                "Close the game first: the update replaces it.".into(),
+                WARN,
+            )]);
+            return;
+        }
+        self.updater.install();
+        self.status = None;
+    }
+
     /// Activate the focused control (`dir` steps an option backwards).
     fn activate(&mut self, item: Item, dir: i8, evl: &ActiveEventLoop) {
         self.focus = item;
         match item {
+            Item::Update => self.start_update(),
             Item::Play => {
                 let session = self.pending_session.take();
                 self.play(evl, false, session.as_deref());
@@ -3239,6 +3350,8 @@ impl LauncherApp {
     /// Every focusable control in Up / Down order.
     fn order(&self) -> Vec<Item> {
         let mut v = BUTTONS.to_vec();
+        // The header's *Update* button, last: Up from *Play* wraps to it.
+        let update = self.updater.available().is_some();
         match self.panel {
             Panel::Options => v.extend(OPTION_ROWS.iter().map(|(_, r)| Item::Opt(*r))),
             Panel::Controls => {
@@ -3252,6 +3365,9 @@ impl LauncherApp {
                     .filter(|(_, e)| e.kind != RecentKind::Note)
                     .map(|(i, _)| Item::RecentRow(i)),
             ),
+        }
+        if update {
+            v.push(Item::Update);
         }
         v
     }
@@ -3361,7 +3477,11 @@ impl LauncherApp {
         c.text_scaled(PAD, 7 + sq / 2, TITLE, GOLD, 2);
         let key_hint = self.key_hint();
         let head = header_right(c, &key_hint);
-        c.text(head.version.0, head.version.1, &head.version_text, FAINT);
+        // An update on offer takes the version's line (the help names the
+        // version running): beside it, a badge ran into the title.
+        if !self.update_badge(c, &head, hits) {
+            c.text(head.version.0, head.version.1, &head.version_text, FAINT);
+        }
         c.text(head.hint.0, head.hint.1, &key_hint, DIM);
 
         self.disc_card(c);
@@ -3429,7 +3549,11 @@ impl LauncherApp {
                 Item::Expansion => &expansion_label,
                 Item::DataFolder => "Saves folder",
                 Item::Quit => "Quit",
-                Item::Opt(_) | Item::Bind(_) | Item::BindReset | Item::RecentRow(_) => "",
+                Item::Opt(_)
+                | Item::Bind(_)
+                | Item::BindReset
+                | Item::RecentRow(_)
+                | Item::Update => "",
             };
             let label = fit_button_label(c, label, r.w);
             c.text_centered(r, &label, ink);
@@ -3880,6 +4004,23 @@ impl LauncherApp {
                 data_folder_help(self.card.as_ref(), self.settings.other_recent_cards())
             }
             Item::Quit => "Close the launcher. Esc.".into(),
+            Item::Update => match self.updater.state() {
+                legaia_updater::State::Failed(u, why) => format!(
+                    "The update to {} failed: {why} Nothing was changed. Enter or click \
+                     tries again.",
+                    u.version
+                ),
+                _ => match self.updater.available() {
+                    Some(u) => format!(
+                        "Version {} is out (this is {}). Enter, Cross or click: download it, \
+                         check it, install it over this release folder and open the launcher \
+                         again. Settings, keys and saves are kept.",
+                        u.version,
+                        legaia_release_version::VERSION
+                    ),
+                    None => String::new(),
+                },
+            },
             Item::Opt(row) => {
                 let mut s = row.help().to_string();
                 if self.settings.switches.retail && row.overridden_by_retail() {
@@ -3968,7 +4109,10 @@ impl LauncherApp {
             draws: &draws,
             blend: &[],
         };
-        if let Some(path) = self.screenshot.take() {
+        // A capture that looks for an update waits for the answer.
+        if !self.updater.busy()
+            && let Some(path) = self.screenshot.take()
+        {
             match r
                 .capture_rgba(RenderTarget::TextOnly(&overlay))
                 .and_then(|img| legaia_engine_shell::window::write_capture_png(&path, &img))
@@ -4033,6 +4177,7 @@ impl ApplicationHandler for LauncherApp {
 
     fn about_to_wait(&mut self, evl: &ActiveEventLoop) {
         self.poll_game(evl);
+        self.poll_update(evl);
         self.pad_input(evl);
     }
 
@@ -5345,6 +5490,14 @@ fn header_right(c: &Canvas, hint: &str) -> HeaderRight {
     }
 }
 
+/// Where the header's update badge with `label` stands: on the version's
+/// line, right-aligned as the version is, two rows taller than the text and
+/// clear of the key reminder under it.
+fn update_badge_rect(c: &Canvas, head: &HeaderRight, label: &str) -> Rect {
+    let w = c.width(label) + 12;
+    Rect::new(c.stage.width() - PAD - w, head.version.1 - 2, w, 15)
+}
+
 /// How a help-box message lays out: its wrapped lines, whether the failure
 /// report's copy hint keeps the last line, the last row text may reach,
 /// and whether every line fits.
@@ -6261,6 +6414,49 @@ mod tests {
             }
         }
         assert!(cut.is_empty(), "the help box cuts off:\n{}", cut.join("\n"));
+    }
+
+    /// The header's update badge clears the title whatever it says (its
+    /// widest labels), beside every key reminder, on the base, the squeezed
+    /// and a wide stage.
+    #[test]
+    fn the_update_badge_clears_the_title() {
+        use legaia_engine_system::gamepad::GlyphSet;
+        let stages = [
+            BASE_STAGE,
+            stage_for((STAGE_W as u32, (STAGE_H - HEADER_GIVE) as u32)),
+            stage_for((1920, 1080)),
+        ];
+        let labels = [
+            "Update to 10.100.10",
+            "Update failed: retry",
+            "Updating... 100%",
+        ];
+        let mut bad = Vec::new();
+        for (font, condense, name) in fonts() {
+            let mut c = canvas_for(&font, condense);
+            let title_end = PAD + c.width(TITLE) * 2;
+            let mut app =
+                LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+            let mut hints = vec![app.key_hint()];
+            for glyphs in [GlyphSet::Xbox, GlyphSet::PlayStation, GlyphSet::Nintendo] {
+                app.pad_last = Some(glyphs);
+                hints.push(app.key_hint());
+            }
+            for st in stages {
+                c.stage = st;
+                for hint in &hints {
+                    let head = header_right(&c, hint);
+                    for label in labels {
+                        let r = update_badge_rect(&c, &head, label);
+                        if r.x < title_end + 6 || r.y < st.squeeze || r.y + r.h > head.hint.1 {
+                            bad.push(format!("{name} {hint:?} {label:?}: {r:?}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
     }
 
     /// The key reminder has a header line of its own, under the version and

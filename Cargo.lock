@@ -2664,6 +2664,7 @@ dependencies = [
  "legaia-scene-formats",
  "legaia-tmd",
  "legaia-ui-formats",
+ "legaia-updater",
  "legaia-web-play",
  "libc",
  "log",
@@ -2824,6 +2825,7 @@ dependencies = [
  "legaia-scene-formats",
  "legaia-tmd",
  "legaia-translate",
+ "legaia-updater",
  "log",
  "psx-iso",
  "psx-lzs",
@@ -3244,6 +3246,18 @@ dependencies = [
  "legaia-overlay-images",
  "legaia-prot",
  "psx-tim",
+]
+
+[[package]]
+name = "legaia-updater"
+version = "0.1.0"
+dependencies = [
+ "legaia-app-theme",
+ "legaia-release-version",
+ "log",
+ "serde_json",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]

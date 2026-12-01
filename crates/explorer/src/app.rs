@@ -352,6 +352,9 @@ pub struct App {
     mode: Mode,
     tab: Tab,
     about_open: bool,
+    /// A newer release on GitHub, and its install
+    /// ([`legaia_updater::Checker`]): the top bar's *Update* button.
+    updater: legaia_updater::Checker,
     /// The keyboard-shortcuts box (`?`, or the View menu).
     keys_open: bool,
     /// Ctrl+E this frame: the shown view's main export button takes it
@@ -525,11 +528,22 @@ impl App {
             .as_deref()
             .and_then(Tab::parse)
             .unwrap_or(Tab::Overview);
+        // A scripted capture does not look (its screenshot must not depend
+        // on GitHub) unless it is told which release to look as
+        // ([`legaia_updater::AS_VERSION_ENV`]), to picture the button.
+        let updater = if auto.screenshot.is_some()
+            && std::env::var_os(legaia_updater::AS_VERSION_ENV).is_none()
+        {
+            legaia_updater::Checker::off()
+        } else {
+            legaia_updater::Checker::start()
+        };
         let mut app = Self {
             explorer,
             mode,
             tab,
             about_open: false,
+            updater,
             keys_open: false,
             export_key: false,
             export_job: None,
@@ -963,7 +977,8 @@ impl App {
             && extracted
             && self.export_job.is_none()
             && !self.explorer.is_analyzing()
-            && !self.media.busy();
+            && !self.media.busy()
+            && !self.updater.busy();
         if !idle && self.explorer.error.is_none() {
             self.settle_since = None;
             ctx.request_repaint();
@@ -1320,6 +1335,7 @@ impl App {
             }
             ui.separator();
             self.play_button(ui);
+            self.update_button(ui);
             // View and About sit at the right edge when the row has room
             // for them, else they flow on after Play.
             // What is left of this row: in a wrapping row `available_width`
@@ -1735,6 +1751,53 @@ impl App {
             )),
             (_, Err(why)) => Some(why.clone()),
             _ => None,
+        }
+    }
+
+    /// The top bar's *Update* button, while a newer release is on offer
+    /// ([`legaia_updater`]): one click downloads it, checks it against the
+    /// release's checksums, installs it over this release folder and starts
+    /// Explorer again. Nothing shows while there is nothing newer.
+    fn update_button(&mut self, ui: &mut egui::Ui) {
+        use legaia_updater::State;
+        match self.updater.state() {
+            State::Checking | State::UpToDate => {}
+            State::Available(u) => {
+                let resp = ui
+                    .add_enabled(
+                        self.game.is_none(),
+                        crate::theme::primary_button(format!("Update to {}", u.version)),
+                    )
+                    .on_hover_text(format!(
+                        "Version {} is out (this is {}). Downloads it, checks it, \
+                         installs it over this release folder and starts Explorer again. \
+                         Your settings and saves are kept.",
+                        u.version,
+                        legaia_release_version::VERSION
+                    ))
+                    .on_disabled_hover_text("Close the game first: the update replaces it.");
+                if resp.clicked() {
+                    self.updater.install();
+                }
+            }
+            State::Installing(f) => {
+                ui.add(egui::Spinner::new());
+                ui.label(format!("Updating... {:.0}%", f * 100.0));
+            }
+            State::Installed(v) => {
+                ui.label(format!("Updated to {v}: restarting..."));
+            }
+            State::Failed(u, why) => {
+                let resp = ui
+                    .add_enabled(
+                        self.game.is_none(),
+                        egui::Button::new(format!("Update to {} failed - retry", u.version)),
+                    )
+                    .on_hover_text(format!("{why}\n\nExplorer is unchanged."));
+                if resp.clicked() {
+                    self.updater.install();
+                }
+            }
         }
     }
 
@@ -3859,6 +3922,21 @@ impl eframe::App for App {
     /// shortcuts, the scripted screenshot) sits here: `logic` also runs
     /// while the window is hidden, on the last shown frame's events.
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        // An update check or install runs on a thread: redraw to show its
+        // end, and once installed, start the new Explorer and close this one.
+        if self.updater.busy() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(200));
+        }
+        if let legaia_updater::State::Installed(_) = self.updater.state() {
+            match legaia_updater::relaunch() {
+                Ok(()) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
+                Err(e) => {
+                    self.explorer.error = Some(format!("Updated; start Explorer again ({e})."));
+                    self.updater = legaia_updater::Checker::off();
+                }
+            }
+        }
         let dropped: Vec<PathBuf> = ui.input(|i| {
             i.raw
                 .dropped_files

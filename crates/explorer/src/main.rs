@@ -45,6 +45,10 @@ fn main() -> eframe::Result {
         _ => {}
     }
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    // What an earlier update set aside, no longer in use.
+    if let Ok(exe) = std::env::current_exe() {
+        legaia_updater::cleanup(&exe);
+    }
     let initial = std::env::args_os()
         .nth(1)
         .map(PathBuf::from)
