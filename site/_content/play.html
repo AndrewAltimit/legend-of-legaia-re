@@ -561,6 +561,7 @@ div.play-vis-head { cursor: default; }
 .play-lib-dep { color: var(--text-muted); }
 .play-lib-dep.is-bad { color: #d84b4b; }
 .play-lib-dep.is-warn { color: var(--warn); }
+.play-lib-set { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.3rem; }
 .play-lib-actions { display: flex; gap: 0.3rem; }
 .play-lib-actions button { font-size: 0.72rem; padding: 0.15rem 0.45rem; background: var(--bg-card); color: var(--text); border: 1px solid var(--border); cursor: pointer; }
 .play-lib-actions button:hover { border-color: var(--accent); }
@@ -2102,6 +2103,8 @@ div.play-vis-head { cursor: default; }
     runtime: () => runtime,
     load: (bytes, from) => { loadExpansionBytes(bytes, from); return lastExpansionInfo; },
     status: expansionMsg,
+    /* The last pack of a set turned off: the card's Disable. */
+    unload: () => expansionUnloadBtn.click(),
     mount: document.getElementById('expansion-library'),
   }) : null;
 

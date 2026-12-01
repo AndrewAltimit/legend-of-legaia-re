@@ -1,5 +1,5 @@
 /* play-pack-library.js - the "installed packs" list: expansion packs kept in
- * this browser, one of them active.
+ * this browser, any number of them on at once, in the player's order.
  *
  * Storage (a per-viewer convenience; every access is wrapped and the page
  * works without it): IndexedDB database `legaia-expansion`, store `packs` -
@@ -42,9 +42,16 @@
  * and audio, no disc bytes (the validator's no-disc-bytes rule refuses
  * anything else).
  *
- * A row's Enable loads the pack into the engine: its maps and custom game
- * modes join the page's Scenes list and New Game plays with it; the
- * card's Disable turns it off.
+ * A row's Enable adds the pack to the set that is on and loads the set into
+ * the engine: its maps and custom game modes join the page's Scenes list and
+ * New Game plays with it; a row's Disable takes it out again, and the
+ * card's Disable turns every pack off. Several packs play as one set
+ * (`LegaiaRuntime.expansion_set_check` / `expansion_set_bundle`, over
+ * `legaia_expansion_format::stack`, the native window's repeated
+ * `--expansion`): the set loads in `requires` order, ties in the order the
+ * rows' Up / Down buttons give, and a set whose packs define the same thing
+ * is refused with each clash named, the running set left as it was. The set
+ * is this visit's only, like a single pack: every visit starts with none.
  *
  * Classic script: `window.LegaiaPackLibrary` = { list, get, put, remove,
  * active, setActive, recordFor, attach, BUILTIN }. The workbench calls `put` /
@@ -160,6 +167,66 @@
   function attach(api) {
     const mount = api.mount;
     let urls = [];
+    /* The ids on, in the player's order (this visit only), and the engine's
+     * report on them: `{ ok, order, errors, warnings }`, null with fewer
+     * than two. */
+    let enabled = [];
+    let setReport = null;
+    /* Bytes installed this visit, for a browser that keeps no storage. */
+    const memBytes = {};
+
+    /* The `.lxpack` bytes of an installed or built-in pack. */
+    async function bytesOf(id) {
+      if (memBytes[id]) return memBytes[id];
+      const rec = await get(id);
+      if (rec && rec.bytes) return rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes);
+      const b = builtin(id);
+      return b ? builtinBytes(b) : null;
+    }
+
+    /* Load `ids` (in the player's order) as the set that is on: one pack as
+     * it is, several composed into one. Refused, the running set stays and
+     * the status line names each clash. Returns whether it loaded. */
+    async function loadSet(ids, from) {
+      const rt = api.runtime();
+      const Ctor = rt && rt.constructor;
+      if (!ids.length) return false;
+      const parts = [];
+      const names = [];
+      for (const id of ids) {
+        let b = null;
+        try { b = await bytesOf(id); } catch (e) { b = null; }
+        if (!b) { api.status(`${id} is no longer stored in this browser.`, true); return false; }
+        parts.push(b);
+        const rec = (await get(id)) || builtin(id);
+        names.push((rec && rec.name) || id);
+      }
+      let bytes = parts[0];
+      setReport = null;
+      if (parts.length > 1) {
+        if (!Ctor || typeof Ctor.expansion_set_check !== 'function') {
+          api.status('This build of the engine plays one pack at a time.', true);
+          return false;
+        }
+        try { setReport = JSON.parse(Ctor.expansion_set_check(parts)); } catch (e) { setReport = null; }
+        if (!setReport || !setReport.ok) {
+          const errs = (setReport && setReport.errors) || ['the packs could not be read'];
+          api.status(`These packs cannot play together: ${errs.slice(0, 3).join('; ')}. The packs that were on stay on.`, true);
+          return false;
+        }
+        bytes = Ctor.expansion_set_bundle(parts);
+      }
+      const info = api.load(bytes, from || names.join(' + '));
+      const ok = !!(info && info.ok);
+      if (ok) {
+        enabled = ids.slice();
+        await setActive(ids[0]);
+        if (setReport && setReport.warnings && setReport.warnings.length) {
+          api.status(`On, loading in the order ${setReport.order.join(', ')}. Overrides: ${setReport.warnings.slice(0, 3).join('; ')}.`);
+        }
+      }
+      return ok;
+    }
 
     /* Read `bytes` through the engine's import gates: the summary, or the
      * refusal worded for the player. */
@@ -253,17 +320,60 @@
       const b = builtin(id);
       if (!b) return false;
       api.status(`Opening ${b.name} ...`);
-      let bytes;
-      try { bytes = await builtinBytes(b); } catch (e) {
+      try { await builtinBytes(b); } catch (e) {
         api.status(`${b.name} could not be opened: ${e && e.message ? e.message : e}`, true);
         return false;
       }
-      const info = api.load(bytes, b.name);
-      const ok = !!(info && info.ok);
-      if (ok) await setActive(id);
+      const ids = enabled.includes(id) ? enabled.slice() : enabled.concat([id]);
+      const ok = await loadSet(ids, ids.length > 1 ? null : b.name);
       await render();
       return ok;
     }
+
+    /* A row's Disable: the set without `id` (none left: every pack off). */
+    async function disable(id) {
+      const ids = enabled.filter((x) => x !== id);
+      if (!ids.length) {
+        if (typeof api.unload === 'function') api.unload();
+        enabled = [];
+        setReport = null;
+        await setActive(null);
+      } else {
+        await loadSet(ids);
+      }
+      await render();
+    }
+
+    /* A row's Up / Down: move an enabled pack in the player's order. */
+    async function move(id, dir) {
+      const i = enabled.indexOf(id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= enabled.length) return;
+      const ids = enabled.slice();
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      await loadSet(ids);
+      await render();
+    }
+
+    /* The Up / Down / Disable buttons of an enabled row. */
+    function onButtons(id, name) {
+      const n = enabled.indexOf(id);
+      if (n < 0) return [];
+      const out = [];
+      if (enabled.length > 1) {
+        out.push(el('button', { type: 'button', title: `Load ${name} earlier (a pack another one requires always loads first)`, onclick: () => move(id, -1) }, 'Up'));
+        out.push(el('button', { type: 'button', title: `Load ${name} later`, onclick: () => move(id, 1) }, 'Down'));
+      }
+      out.push(el('button', { type: 'button', title: `Turn ${name} off; the other packs stay on`, onclick: () => disable(id) }, 'Disable'));
+      return out;
+    }
+
+    /* "on 2 of 3" for an enabled row. */
+    const onLabel = (id) => {
+      const n = enabled.indexOf(id);
+      if (n < 0) return ' - off';
+      return enabled.length > 1 ? ` - on, ${n + 1} of ${enabled.length}` : ' - on';
+    };
 
     let lastReport = {};
     async function render() {
@@ -272,22 +382,29 @@
       urls = [];
       const packs = await list();
       const on = loadedId();
+      /* The engine dropped the pack some other way (the card's Disable, a
+       * rebuilt runtime): the set follows it. */
+      if (!on) { enabled = []; setReport = null; } else if (!enabled.length) enabled = [on];
       for (const p of packs) await backfill(p);
       const byId = {};
       for (const p of packs) byId[p.id] = p;
       lastReport = check(packs, on);
       mount.innerHTML = '';
+      if (enabled.length > 1 && setReport && setReport.ok) {
+        mount.append(el('div', { class: 'play-lib-set' }, `Load order: ${setReport.order.join(' > ')}`
+          + (setReport.warnings && setReport.warnings.length ? ` (${setReport.warnings.length} override(s): ${setReport.warnings.join('; ')})` : '')));
+      }
       /* Built-in rows first, unless an installed pack has the same id. */
       for (const b of BUILTIN) {
         if (byId[b.id]) continue;
-        const isOn = on === b.id;
+        const isOn = enabled.includes(b.id);
         mount.append(el('div', { class: 'play-lib-row is-builtin' + (isOn ? ' is-active' : ''), 'data-pack': b.id },
           el('div', { class: 'play-lib-cover is-blank', 'aria-hidden': 'true' }, b.name.replace(/^Legend of Legaia: /, '').slice(0, 1)),
           el('div', { class: 'play-lib-meta', title: b.blurb },
             el('div', { class: 'play-lib-name' }, b.name),
-            el('div', { class: 'play-lib-by' }, b.by + (isOn ? ' - on' : ' - off'))),
+            el('div', { class: 'play-lib-by' }, b.by + onLabel(b.id))),
           el('div', { class: 'play-lib-actions' },
-            el('button', { type: 'button', title: isOn ? `Reload ${b.name} from this site` : `Turn on ${b.name} (experimental, incomplete), served by this site: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => playBuiltin(b.id) }, isOn ? 'Reload' : 'Enable'))));
+            ...(isOn ? onButtons(b.id, b.name) : [el('button', { type: 'button', title: `Turn on ${b.name} (experimental, incomplete), served by this site, beside any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => playBuiltin(b.id) }, 'Enable')]))));
       }
       if (!packs.length) {
         mount.append(el('div', { class: 'play-lib-empty' }, 'No packs installed in this browser yet.'));
@@ -303,13 +420,14 @@
           img = el('div', { class: 'play-lib-cover is-blank', 'aria-hidden': 'true' }, (p.name || '?').slice(0, 1));
         }
         const by = p.authors && p.authors.length ? ` by ${p.authors.join(', ')}` : '';
-        const row = el('div', { class: 'play-lib-row' + (p.id === on ? ' is-active' : ''), 'data-pack': p.id },
+        const isOn = enabled.includes(p.id);
+        const row = el('div', { class: 'play-lib-row' + (isOn ? ' is-active' : ''), 'data-pack': p.id },
           img,
           el('div', { class: 'play-lib-meta' },
             el('div', { class: 'play-lib-name' }, p.name, ' ', el('span', { class: 'play-lib-ver' }, p.version)),
-            el('div', { class: 'play-lib-by' }, (by ? by.slice(4) : p.id) + (p.id === on ? ' - on' : ' - off'))),
+            el('div', { class: 'play-lib-by' }, (by ? by.slice(4) : p.id) + onLabel(p.id))),
           el('div', { class: 'play-lib-actions' },
-            el('button', { type: 'button', title: `Turn on ${p.name}: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => play(p.id) }, p.id === on ? 'Reload' : 'Enable'),
+            ...(isOn ? onButtons(p.id, p.name) : [el('button', { type: 'button', title: `Turn on ${p.name} beside any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => play(p.id) }, 'Enable')]),
             el('button', { type: 'button', title: `Remove ${p.name} from this browser (your saves keep its progress)`, onclick: () => drop(p.id, p.name) }, 'Remove')));
         const lines = depLines(lastReport[p.id], byId);
         if (lines.length) {
@@ -327,14 +445,11 @@
         api.status('That pack is no longer stored in this browser.', true);
         return render();
       }
-      const bytes = rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes);
-      const info = api.load(bytes, `${rec.name} ${rec.version}`);
-      if (info && info.ok) {
-        await setActive(id);
-        warnDeps(id);
-      }
+      const ids = enabled.includes(id) ? enabled.slice() : enabled.concat([id]);
+      const ok = await loadSet(ids, ids.length > 1 ? null : `${rec.name} ${rec.version}`);
+      if (ok && ids.length === 1) warnDeps(id);
       await render();
-      return !!(info && info.ok);
+      return ok;
     }
 
     /* After a load: say what the pack's dependency check found, on the
@@ -364,6 +479,18 @@
        * none loaded (a retail New game or Scene picker), End loads none. */
       const id = loadedId();
       let rec = id ? await get(id) : null;
+      /* A set reloads composed again from the library's copies. */
+      if (id && enabled.length > 1 && live) {
+        const Ctor = api.runtime() && api.runtime().constructor;
+        try {
+          const parts = [];
+          for (const x of enabled) parts.push(await bytesOf(x));
+          rec = { id, version: 'set', name: enabled.join(' + '), bytes: Ctor.expansion_set_bundle(parts) };
+        } catch (e) {
+          notice(`Reload pack refused: ${String(e && e.message ? e.message : e)}`.slice(0, 56));
+          return false;
+        }
+      }
       if ((!rec || !rec.bytes) && builtin(id) && live) {
         try {
           rec = { id, version: 'built in', name: builtin(id).name, bytes: await builtinBytes(builtin(id)) };
@@ -386,6 +513,7 @@
     }
 
     async function drop(id, name) {
+      if (enabled.includes(id)) await disable(id);
       await remove(id);
       api.status(`Removed ${name} from this browser. A pack still active stays loaded until you unload it or leave the page.`);
       await render();
@@ -402,13 +530,14 @@
       }
       const s = info.summary;
       const prev = await get(s.id);
+      memBytes[s.id] = bytes;
       const ok = await put(recordFor(bytes, s, cover(bytes)));
       if (ok === null && !window.indexedDB) {
         api.status('This browser keeps no storage here, so the pack is loaded but not installed.', true);
       }
-      const loaded = api.load(bytes, from);
+      const ids = enabled.includes(s.id) ? enabled.slice() : enabled.concat([s.id]);
+      const loaded = { ok: await loadSet(ids, ids.length > 1 ? null : from) };
       if (loaded && loaded.ok) {
-        await setActive(s.id);
         if (prev && prev.version && prev.version !== s.version) {
           api.status(`${s.name} updated ${prev.version} -> ${s.version} and is active. Saves made with ${prev.version} keep what still exists in ${s.version}.`);
         }
@@ -429,6 +558,8 @@
 
     /* The player unloaded the pack: none is active next visit either. */
     async function deactivate() {
+      enabled = [];
+      setReport = null;
       await setActive(null);
       await render();
     }
