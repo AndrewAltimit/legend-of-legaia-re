@@ -407,7 +407,7 @@ impl World {
         let slot = self.player_actor_slot? as usize;
         let actor = self.actors.get(slot).filter(|a| a.active)?;
         let ms = &actor.move_state;
-        let sector = (((ms.render_26 as i32 + 0x800) & 0xfff) >> 9) as usize;
+        let sector = self.facing_probe_sector(ms.render_26);
         let (dx, dz) = FIELD_FACING_PROBES[sector];
         let px = ms.world_x.saturating_add(dx) as i32;
         let pz = ms.world_z.saturating_sub(dz) as i32;

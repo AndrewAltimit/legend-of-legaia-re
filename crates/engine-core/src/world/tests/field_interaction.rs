@@ -334,6 +334,55 @@ fn interaction_probe_matches_tetsu_capture_geometry() {
     );
 }
 
+/// A free-angle heading a few degrees off an axis probes the compass point
+/// it is nearest. The player stands below Tetsu's plaza at the rest the
+/// actor collision leaves (102 units south of him) facing `1945` - what
+/// the d-pad press toward him walks under `town01`'s follow camera with
+/// precise movement.
+/// Retail's truncating `>> 9` puts that heading in the north-east sector,
+/// whose probe point misses him by 86 units on X; the precise walk rounds it
+/// onto north, and the press talks to him. The retail decode keeps the
+/// truncation.
+#[test]
+fn interaction_probe_rounds_a_free_angle_heading_onto_the_nearest_point() {
+    use legaia_engine_system::input::PadButton;
+
+    for (precise, talks) in [(false, false), (true, true)] {
+        let mut world = World::new();
+        world.mode = SceneMode::Field;
+        world.locomotion.precise_movement = precise;
+        world.player_actor_slot = Some(0);
+        world.actors[0].active = true;
+        world.actors[0].move_state.world_x = 2774;
+        world.actors[0].move_state.world_z = 1958;
+        world.actors[0].move_state.render_26 = 1945;
+        world.npcs.dialog.insert(10, vec![0x1F, b'y', b'o', 0x00]);
+        world.npcs.positions.insert(10, (2752, 1856));
+
+        world.input.set_pad(PadButton::Cross.mask());
+        let _ = world.tick();
+        assert_eq!(
+            world.dialog.current.is_some(),
+            talks,
+            "precise {precise}: the press facing 1945 talks to Tetsu straight ahead"
+        );
+    }
+}
+
+/// The rounding only moves a heading that is off the retail `0x200` grid:
+/// every heading the retail walk writes probes the same point either way.
+#[test]
+fn facing_probe_sector_agrees_with_retail_on_the_eight_way_headings() {
+    let mut world = World::new();
+    for k in 0..8i16 {
+        let h = k * 0x200;
+        world.locomotion.precise_movement = false;
+        let retail = world.facing_probe_sector(h);
+        world.locomotion.precise_movement = true;
+        assert_eq!(world.facing_probe_sector(h), retail, "heading {h:#x}");
+    }
+}
+
 /// Walking up to the scripted-encounter carrier and pressing the action button
 /// twice (talk, then accept) starts the fight through the probe - the fully
 /// input-driven counterpart to the field-VM dialogue-accept.

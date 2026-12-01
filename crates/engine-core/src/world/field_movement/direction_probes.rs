@@ -469,6 +469,32 @@ impl World {
     /// at its own index, where its actor sits in the list. The late-seated
     /// tail is not modelled. The retail differential `interact_probe` pins
     /// the last-hit rule.
+    /// The compass point (`FIELD_FACING_PROBES` index) the action button's
+    /// probe takes for a player facing `heading` (`+0x26`).
+    ///
+    /// Retail truncates: `(+0x26 & 0xFFF) >> 9` (`0x801D081C` /
+    /// `0x801D0828`, then the `0x801F2254` table), which the port's
+    /// half-turn heading convention reads as `((h + 0x800) & 0xFFF) >> 9`.
+    /// The retail walk only ever writes a heading on a `0x200` step, so the
+    /// truncation never bites there. Free-angle movement writes any angle,
+    /// and a heading a few degrees east of an axis truncates onto the
+    /// diagonal beside it: the probe point swings up to 45 degrees off the
+    /// player's facing and misses the person straight ahead (walking up to
+    /// Tetsu from the south under `town01`'s follow camera faces `1945` and
+    /// probes north-east). Under [`crate::world::FieldLocomotion::precise_movement`]
+    /// the heading rounds to the nearest compass point instead; off, the
+    /// retail truncation is unchanged.
+    ///
+    /// REF: FUN_801d01b0 (`0x801D0810..0x801D0848`)
+    pub(crate) fn facing_probe_sector(&self, heading: i16) -> usize {
+        let round = if self.locomotion.precise_movement {
+            0x100
+        } else {
+            0
+        };
+        (((i32::from(heading) + 0x800 + round) & 0xfff) >> 9) as usize
+    }
+
     pub fn field_interact_probe_slot(&self) -> Option<u8> {
         self.field_interact_probe_hit().map(|(slot, _)| slot)
     }
@@ -483,7 +509,7 @@ impl World {
         }
         let ms = &self.actors[slot].move_state;
         let (x, z) = (ms.world_x, ms.world_z);
-        let sector = (((ms.render_26 as i32 + 0x800) & 0xfff) >> 9) as usize;
+        let sector = self.facing_probe_sector(ms.render_26);
         let (dx, dz) = FIELD_FACING_PROBES[sector];
         let px = x.saturating_add(dx) as i32;
         let pz = z.saturating_sub(dz) as i32;

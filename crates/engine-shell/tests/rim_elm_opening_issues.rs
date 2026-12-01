@@ -18,6 +18,10 @@
 //!   night the hunters come home, after an earlier visit opened it: the
 //!   records that shut it (`P2[15]`, `P2[6]`) write its `+0x10` / `+0x62`
 //!   through the extended prefix, which has to see the door's own `31 00`.
+//! - The walk to Tetsu by pad alone - down the stairs out of Vahn's house,
+//!   across the village and down the stone stairs onto his plaza - stays on
+//!   the walk mesh under both the retail decode and free-angle movement, and
+//!   a free-angle press toward him talks to him.
 //!
 //! Skips + passes when `LEGAIA_DISC_BIN` is unset.
 
@@ -679,4 +683,241 @@ fn vahns_door_blocks_and_opens_the_night_the_hunters_return() {
     );
     // Night: the door is shut and solid, and opens on the touch.
     enter_vahns_house(&mut w, &mut log, "the night");
+}
+
+/// Whether sub-cell `(sx, sz)`'s centre is clear of the collision grid's
+/// wall bits.
+fn subcell_clear(world: &legaia_engine_core::world::World, (sx, sz): (i32, i32)) -> bool {
+    (0..256).contains(&sx)
+        && (0..256).contains(&sz)
+        && !world.field_tile_is_wall((sx * 64 + 32) as i16, (sz * 64 + 32) as i16)
+}
+
+/// A 4-connected sub-cell route from `from` to `to` whose every step the
+/// walk's own leading-edge wall probes allow from the cell centre.
+fn walk_route(
+    world: &legaia_engine_core::world::World,
+    from: (i32, i32),
+    to: (i32, i32),
+) -> Vec<(f32, f32)> {
+    use std::collections::{HashMap, VecDeque};
+    let mut prev = HashMap::from([(from, from)]);
+    let mut queue = VecDeque::from([from]);
+    while let Some(c) = queue.pop_front() {
+        if c == to {
+            break;
+        }
+        for (dx, dz, dir) in [(1, 0, 3usize), (-1, 0, 1), (0, 1, 2), (0, -1, 0)] {
+            let n = (c.0 + dx, c.1 + dz);
+            let centre = ((c.0 * 64 + 32) as i16, (c.1 * 64 + 32) as i16);
+            if prev.contains_key(&n)
+                || !subcell_clear(world, n)
+                || world.field_dir_blocked(centre.0, centre.1, dir)
+            {
+                continue;
+            }
+            prev.insert(n, c);
+            queue.push_back(n);
+        }
+    }
+    let mut out = vec![to];
+    let mut c = to;
+    while c != from {
+        c = *prev.get(&c).expect("no walkable route");
+        out.push(c);
+    }
+    out.reverse();
+    out.into_iter()
+        .map(|(x, z)| ((x * 64 + 32) as f32, (z * 64 + 32) as f32))
+        .collect()
+}
+
+fn player_xyz(w: &HeadlessPlayWindow) -> (i16, i16, i16) {
+    let world = &w.session().host.world;
+    let m = &world.actors[world.player_actor_slot.expect("player") as usize].move_state;
+    (m.world_x, m.world_y, m.world_z)
+}
+
+/// The d-pad press (of the eight) whose world direction under the live
+/// decode - the eighth-turn ring, or the free-angle rotation - lies nearest
+/// `(vx, vz)`.
+fn pad_toward(w: &HeadlessPlayWindow, vx: f32, vz: f32) -> u16 {
+    let world = &w.session().host.world;
+    let az = world.locomotion.camera_azimuth;
+    let mut best = (f32::MIN, 0u16);
+    for sy in -1..=1i32 {
+        for sx in -1..=1i32 {
+            if sx == 0 && sy == 0 {
+                continue;
+            }
+            let (wx, wz) = if world.locomotion.precise_movement {
+                let (sin, cos) = (f32::from(az) / 4096.0 * std::f32::consts::TAU).sin_cos();
+                let (sx, sy) = (sx as f32, sy as f32);
+                (sx * cos + sy * sin, -sx * sin + sy * cos)
+            } else {
+                let mut held = 0u16;
+                held |= [0x4000, 0, 0x1000][(sy + 1) as usize];
+                held |= [0x8000, 0, 0x2000][(sx + 1) as usize];
+                let r = legaia_engine_core::world::World::remap_pad_direction(
+                    held,
+                    (u32::from(az).wrapping_add(0x100) >> 9) & 7,
+                );
+                let bit = |b: u16| f32::from(u8::from(r & b != 0));
+                (bit(0x2000) - bit(0x8000), bit(0x1000) - bit(0x4000))
+            };
+            let dot = (wx * vx + wz * vz) / (wx * wx + wz * wz).sqrt();
+            if dot > best.0 {
+                let mut pad = [mask(PadButton::Down), 0, mask(PadButton::Up)][(sy + 1) as usize];
+                pad |= [mask(PadButton::Left), 0, mask(PadButton::Right)][(sx + 1) as usize];
+                best = (dot, pad);
+            }
+        }
+    }
+    best.1
+}
+
+/// Walk `goal` (a sub-cell) by pad over [`walk_route`], playing out any
+/// beat a walk-on band starts and routing again behind it. Every frame the
+/// player must stand clear of the wall bits, its height must follow the
+/// floor (a hop's arc excepted), and it must keep moving; a corner the
+/// free-angle walk presses into is leaned off sideways, as a player steers.
+fn walk_to(w: &mut HeadlessPlayWindow, log: &mut PadLog, goal: (i32, i32), tag: &str) {
+    'route: for _ in 0..4 {
+        let (px, _, pz) = player_xyz(w);
+        let from = (i32::from(px) >> 6, i32::from(pz) >> 6);
+        let route = walk_route(&w.session().host.world, from, goal);
+        let mut next = 0usize;
+        let (mut still, mut off_floor) = (0u32, 0u32);
+        let mut anchor = (px, pz);
+        for f in 0..4000u32 {
+            let (x, _, z) = player_xyz(w);
+            while next < route.len()
+                && (route[next].0 - f32::from(x)).abs() < 24.0
+                && (route[next].1 - f32::from(z)).abs() < 24.0
+            {
+                next += 1;
+            }
+            if next == route.len() {
+                return;
+            }
+            if !free_roam(w) {
+                assert!(
+                    play_out(w, log, 6000),
+                    "{tag}: a beat on the way never ended"
+                );
+                continue 'route;
+            }
+            let (mut vx, mut vz) = (route[next].0 - f32::from(x), route[next].1 - f32::from(z));
+            if still >= 15 {
+                let side = if (still / 20) % 2 == 0 { 0.8 } else { -0.8 };
+                (vx, vz) = (vx - vz * side, vz + vx * side);
+            }
+            let pad = pad_toward(w, vx, vz);
+            log.frame(w, pad);
+            let (x, y, z) = player_xyz(w);
+            let world = &w.session().host.world;
+            assert!(
+                !world.field_tile_is_wall(x, z),
+                "{tag} f{f}: the player stands inside a wall at ({x}, {y}, {z})"
+            );
+            let floor = world.sample_field_floor_height(i32::from(x), i32::from(z));
+            if (i32::from(y) - floor).abs() > 24 && world.locomotion.ledge_hop.is_none() {
+                off_floor += 1;
+            } else {
+                off_floor = 0;
+            }
+            assert!(
+                off_floor < 40,
+                "{tag} f{f}: the player hangs at {y} over the floor at {floor} ({x}, {z})"
+            );
+            if (x - anchor.0).abs() <= 4 && (z - anchor.1).abs() <= 4 {
+                still += 1;
+                assert!(
+                    still < 200,
+                    "{tag} f{f}: the player is stuck at ({x}, {y}, {z})"
+                );
+            } else {
+                still = 0;
+                anchor = (x, z);
+            }
+        }
+        panic!("{tag}: the walk to {goal:?} ran out of frames");
+    }
+    panic!("{tag}: the walk to {goal:?} never settled");
+}
+
+/// A New Game walked to Tetsu by pad, then the d-pad press toward him and
+/// the action button. `true` once his talk opened.
+fn walk_down_to_tetsu(disc: &std::path::Path, precise: bool) -> bool {
+    let tag = if precise { "free-angle" } else { "retail" };
+    let (mut w, mut log) = new_game(disc, &format!("tetsu-walk-{tag}"));
+    w.options_mut().precise_movement = precise;
+    // Vahn's house: north down its stairs to the door, whose warp lands on
+    // the village side (z drops from ~11800 to ~3500).
+    for _ in 0..600 {
+        let (x, _, z) = player_xyz(&w);
+        if z < 5000 && free_roam(&w) {
+            break;
+        }
+        let pad = if free_roam(&w) {
+            pad_toward(&w, 4160.0 - f32::from(x), -1000.0)
+        } else {
+            0
+        };
+        log.frame(&mut w, pad);
+    }
+    assert!(
+        player_xyz(&w).2 < 5000,
+        "{tag}: the house door never landed"
+    );
+    let (tx, tz) = w.session().host.world.npcs.positions[&TETSU_SLOT];
+    // Two sub-cells below him, on his plaza: the route climbs the village,
+    // crosses the terrace and comes down the stone stairs east of it.
+    walk_to(
+        &mut w,
+        &mut log,
+        (i32::from(tx) >> 6, (i32::from(tz) >> 6) + 2),
+        tag,
+    );
+    // The one d-pad press that walks nearest toward him, held until his
+    // body stops the walk.
+    let (x, _, z) = player_xyz(&w);
+    let press = pad_toward(&w, f32::from(tx - x), f32::from(tz - z));
+    for _ in 0..30 {
+        log.frame(&mut w, press);
+    }
+    log.frame(&mut w, 0);
+    let world = &w.session().host.world;
+    let heading = world.actors[world.player_actor_slot.expect("player") as usize]
+        .move_state
+        .render_26;
+    if precise {
+        assert_ne!(
+            heading & 0x1FF,
+            0,
+            "the free-angle press did not leave the eight-way grid; the case is not exercised"
+        );
+    }
+    log.frame(&mut w, mask(PadButton::Cross));
+    (0..30).any(|_| {
+        log.frame(&mut w, 0);
+        let world = &w.session().host.world;
+        world.dialog.inline.is_some() || world.dialog.current.is_some()
+    })
+}
+
+/// The walk down to Tetsu: on the walk mesh the whole way, and his talk
+/// opens on the press, under both movement decodes.
+#[test]
+fn the_walk_down_to_tetsu_stays_on_the_mesh_and_talks() {
+    let Some(disc) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    for precise in [false, true] {
+        assert!(
+            walk_down_to_tetsu(&disc, precise),
+            "precise {precise}: pressing toward Tetsu opened no talk"
+        );
+    }
 }
