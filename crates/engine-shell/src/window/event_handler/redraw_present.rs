@@ -1209,7 +1209,7 @@ impl PlayWindowApp {
                 if fresh {
                     let _ = writeln!(
                         f,
-                        "tick,st7,phase,tris_linked,tris_off,tris_culled,quads_linked,quads_off,quads_culled,objects,bodies,body_objects,ghosts,ghost_objects,grid_cells,builds,segments,trails,floor_clip,stage_linked,stage_off,stage_culled,stage_near,body_linked,body_off,body_culled,body_near,fc_kept,fc_some,fc_none"
+                        "tick,st7,phase,tris_linked,tris_off,tris_culled,quads_linked,quads_off,quads_culled,objects,bodies,body_objects,ghosts,ghost_objects,grid_cells,builds,segments,trails,floor_clip,stage_linked,stage_off,stage_culled,stage_near,body_linked,body_off,body_culled,body_near,fc_kept,fc_some,fc_none,leaves"
                     );
                 }
                 let lc = &self.session.host.battle_link_last;
@@ -1226,7 +1226,7 @@ impl PlayWindowApp {
                 };
                 let _ = writeln!(
                     f,
-                    "{tick},{st},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    "{tick},{st},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                     w.casting.module_phase,
                     p.tris_linked,
                     p.tris_off_screen,
@@ -1249,6 +1249,12 @@ impl PlayWindowApp {
                     lc.floor_clip_fates[0],
                     lc.floor_clip_fates[1],
                     lc.floor_clip_fates[2],
+                    p.leaves
+                        .iter()
+                        .flatten()
+                        .map(u32::to_string)
+                        .collect::<Vec<_>>()
+                        .join(";"),
                 );
             }
         }

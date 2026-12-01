@@ -2361,6 +2361,44 @@ bank 1's) moved the arts' ghost frames from `3.2` hblanks under retail to `9.5` 
 Zenoir's ghost frames read over: the fitted ghost unit (`.717` a ghost draw) already holds the
 difference, and only on the average fight. Grade `capture`.
 
+<a id="retails-per-unit-cycles-against-the-fitted-leaves"></a>
+
+**Retail's per-unit cycles against the fitted leaves.** The fight's offset was the target of a
+re-measurement from the runner up. `retail-exec battle-cost --mode parts` over every retail battle
+state in the library (`459` states, five whole frames each, `2295` frames, interrupts out) prices
+each leaf as `derived_cost::LEAF_COSTS` does, to the cycle. The census now counts each primitive by
+the leaf that runs it (`PrimTally::leaves`, the `leaves` column of a film's `units.csv`): a kind's
+row by its group flags, and bank 2's kind-18 / kind-19 leaves for a body or ghost whose colour word
+carries `0x04000000` without `0x20000000`, the dispatcher's bank pick (`0x800434D8..0x800434E8`),
+with a shadow's quads on the kind-19 leaf. Many of the kind-18 / kind-19 primitives in the library
+run bank 2 (two in five, monsters' bodies among them), so a bank-2 term keyed on ghosts alone is the wrong count.
+On Zenoir's Fire Claw the census's per-leaf counts are the runner's within a few primitives.
+
+What it shows:
+
+- Priced at the class means the library's prims sit `4.7` hblanks under their own leaves' cycles
+  on the mean, `-13.8` to `+4.6` from the fifth to the ninety-fifth percentile: a real share of the
+  per-fight offset, and grounded.
+- The rest is not counts. With the runner's own cycles taken for the primitives, the grid, the
+  kind-4 builds, the template tick, the walker and the part ticks, the frame's remaining routines
+  (the frame driver, the tick walk, the body draws and their keyframe decodes, the dispatcher's
+  calls and groups, the list walks) fitted on the runner's own counts and held out by state read
+  rms `8.4` hblanks with an offset per state of `7.7`. The tick walk (`FUN_8002519C`, `13.2`
+  hblanks a frame, sd `3.4`) and the body draws (`FUN_80048A08`, `20.1`, sd `9.0`) carry most of it.
+- On the films' own steps (`--retail-steps`, `22` arts films, `65` strikes and `58` enemy casts;
+  each film weighted alike), the leaves' line reads rms `14.0` / `13.3` / `10.4` hblanks on arts,
+  enemy casts and strikes, the per-fight offset `9.1` / `8.4` / `5.9`. The runner's leaf prices with
+  the remaining terms fitted on the films, held out by film, read `24.4` / `12.9` / `11.1`, offset
+  `11.7` / `8.3` / `5.3`; held out by set they read `26.7` / `11.2` / `17.8` (pass-weighted). The
+  derived table with the runner's per-leaf prices in place of its class means reads arts `+9.4` /
+  `15.0` against the leaves' `+6.6` / `13.3`, its fixed terms having been measured beside the class
+  means.
+
+So the census's prices stay the leaves' fitted line: a runner-grounded table beats it on the enemy
+casts by a hblank and loses the arts and strikes. The Seru films' census-priced passes are too few
+outside their arm tables to read. Grade `capture` (runner) for the cycles and counts, `capture`
+(films) for the comparison.
+
 <a id="a-lines-frames-carry-the-offset"></a>
 
 **A module line's frames carry the fight's offset three times over.** Under a capture-band
