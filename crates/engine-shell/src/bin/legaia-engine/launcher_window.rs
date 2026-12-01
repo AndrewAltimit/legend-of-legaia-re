@@ -599,6 +599,9 @@ enum Panel {
     Options,
     Controls,
     Recent,
+    /// The Mods page: the installed packs (on in load order, then off), the
+    /// patched disc copies, and the ways to add or remove either.
+    Mods,
 }
 
 /// What a row of the Recent page acts on.
@@ -622,6 +625,21 @@ enum RecentKind {
     /// ([`FinderTarget`]): a `.bin` / `.cue` as the disc, a memory card, an
     /// expansion pack.
     FinderFile(PathBuf),
+    /// The Mods page: an installed pack. Enter turns it on or off,
+    /// Shift+Up / Shift+Down moves an enabled one in the order, Delete
+    /// removes an installed one (asked twice).
+    Pack(PathBuf),
+    /// The Mods page: open the file dialog for another pack.
+    AddPack,
+    /// The Mods page: open the packs folder in the file manager.
+    OpenPacksFolder,
+    /// The Mods page: a patched disc copy. Enter plays it, Delete removes
+    /// it (asked twice).
+    PatchedDisc(launcher::PatchedCopy),
+    /// The Mods page: back to the player's own unpatched disc.
+    OwnDisc(PathBuf),
+    /// The Mods page: remove every patched copy not in use (asked twice).
+    RemoveUnusedPatched,
 }
 
 /// One row of the Recent page.
@@ -701,6 +719,13 @@ struct LauncherApp {
     /// A dropped session save (`.lgsf`) the next *Play* continues
     /// (`--resume-save`), once; Delete on *Play* forgets it.
     pending_session: Option<PathBuf>,
+    /// The enabled pack set's check ([`launcher::check_pack_set`]): its load
+    /// order, and why it cannot play when it cannot. `None` with fewer than
+    /// two packs on.
+    set_report: Option<legaia_expansion_format::stack::StackReport>,
+    /// A removal on the Mods page waiting for its second Delete: the path
+    /// it would remove.
+    pending_remove: Option<PathBuf>,
     /// The remembered expansion pack, checked ([`launcher::inspect_expansion`]),
     /// or why it could not be read.
     expansion: Option<Result<ExpansionInfo, String>>,
@@ -773,6 +798,7 @@ impl LauncherApp {
         let panel = match panel_env.as_deref() {
             Some("controls") => Panel::Controls,
             Some("recent") => Panel::Recent,
+            Some("mods") => Panel::Mods,
             _ => Panel::Options,
         };
         let focus = if disc.is_some() {
@@ -798,6 +824,8 @@ impl LauncherApp {
             finder_for: FinderTarget::Disc,
             pad_last: None,
             pending_session: None,
+            set_report: None,
+            pending_remove: None,
             expansion: settings
                 .expansion
                 .as_deref()
@@ -836,7 +864,8 @@ impl LauncherApp {
         };
         app.set_disc(disc);
         app.refresh_recent_offer();
-        if app.panel == Panel::Recent {
+        app.recheck_pack_set();
+        if app.list_page() {
             app.build_recent();
         }
         // The first run only: a player who already has the dump need not
@@ -1060,6 +1089,20 @@ impl LauncherApp {
                 self.set_disc(Some(info));
                 self.refresh_recent_offer();
                 self.focus = Item::Play;
+                // Older copies stay until the player removes them: say what
+                // they hold and where that is done, never delete them here.
+                let older = self.unused_patched(&out_dir);
+                let older_line = (!older.is_empty()).then(|| {
+                    (
+                        format!(
+                            "{} older patched cop{} use {}: Mods lists them, Delete removes one.",
+                            older.len(),
+                            if older.len() == 1 { "y" } else { "ies" },
+                            launcher::size_label(older.iter().map(|c| c.bytes).sum())
+                        ),
+                        DIM,
+                    )
+                });
                 self.status = Some(vec![
                     (
                         format!(
@@ -1078,6 +1121,9 @@ impl LauncherApp {
                         DIM,
                     ),
                 ]);
+                if let (Some(line), Some(st)) = (older_line, self.status.as_mut()) {
+                    st.push(line);
+                }
             }
             Err(e) => {
                 log::warn!("launcher: disc patch {}: {e}", ppf.display());
@@ -1289,10 +1335,18 @@ impl LauncherApp {
                         DIM,
                     ));
                 }
+                // Into the set: in place of the same pack (a newer copy),
+                // else after the packs already on.
+                let mut set = self.settings.enabled_packs();
+                let same = set
+                    .iter()
+                    .position(|p| launcher::inspect_expansion(p).is_ok_and(|i| i.id == info.id));
+                match same {
+                    Some(i) => set[i] = info.path.clone(),
+                    None => set.push(info.path.clone()),
+                }
                 self.status = Some(msg);
-                self.settings.expansion = Some(info.path.clone());
-                self.expansion = Some(Ok(info));
-                self.save_settings();
+                self.apply_pack_set(set);
             }
             Ok(info) => {
                 log::warn!("launcher: expansion pack at {} has errors", path.display());
@@ -1319,31 +1373,17 @@ impl LauncherApp {
 
     /// Play without an expansion pack from now on.
     fn clear_expansion(&mut self) {
-        if self.settings.expansion.take().is_some() {
-            self.expansion = None;
-            self.save_settings();
+        if !self.settings.enabled_packs().is_empty() {
+            self.apply_pack_set(Vec::new());
             self.status = Some(vec![(
                 "No expansion pack: the game as it shipped.".into(),
                 DIM,
             )]);
+            if self.panel == Panel::Mods {
+                self.build_recent();
+            }
         }
         self.win.request_redraw();
-    }
-
-    /// The Expansion button: the next found pack ([`Self::packs`]) after
-    /// the chosen one, and past the last one (or with none found) the file
-    /// dialog.
-    fn next_expansion(&mut self) {
-        let at = self.settings.expansion.as_deref().and_then(|cur| {
-            self.packs
-                .iter()
-                .position(|p| p.path == cur || same_file(&p.path, cur))
-        });
-        let next = at.map_or(0, |i| i + 1);
-        match self.packs.get(next).map(|p| p.path.clone()) {
-            Some(path) => self.try_expansion(&path),
-            None => self.browse_expansion(),
-        }
     }
 
     fn browse_expansion(&mut self) {
@@ -1435,9 +1475,469 @@ impl LauncherApp {
         }
     }
 
-    /// Close the window while the loop still runs. Dropped after `run_app`
-    /// returns instead, the X11 destroy request is never flushed and a
-    /// frozen window stays on screen behind the game (seen under Xvfb).
+    // --- The Mods page --------------------------------------------------
+
+    /// Make `set` the packs played with, in order: remember it, check the
+    /// first pack (the button names it) and the set as a whole.
+    fn apply_pack_set(&mut self, set: Vec<PathBuf>) {
+        self.settings.set_enabled_packs(set);
+        self.expansion = self
+            .settings
+            .expansion
+            .as_deref()
+            .map(launcher::inspect_expansion);
+        self.recheck_pack_set();
+        self.save_settings();
+        if self.panel == Panel::Mods && self.finder.is_none() {
+            self.build_recent();
+        }
+        if let Some(r) = self.set_report.as_ref().filter(|r| !r.ok()) {
+            let mut msg = vec![("These packs cannot play together:".to_string(), WARN)];
+            msg.extend(r.errors.iter().take(4).map(|e| (e.clone(), DIM)));
+            self.status = Some(msg);
+        }
+    }
+
+    /// Check the enabled set again (two packs or more).
+    fn recheck_pack_set(&mut self) {
+        let set = self.settings.enabled_packs();
+        self.set_report = (set.len() > 1).then(|| launcher::check_pack_set(&set));
+    }
+
+    /// Enter on a pack row: on (at the end of the order) or off.
+    fn toggle_pack(&mut self, path: &Path) {
+        let mut set = self.settings.enabled_packs();
+        if let Some(i) = set.iter().position(|p| p == path) {
+            set.remove(i);
+            self.status = Some(vec![(format!("{} is off.", file_name_of(path)), DIM)]);
+            self.apply_pack_set(set);
+        } else {
+            self.try_expansion(path);
+        }
+    }
+
+    /// Shift+Up / Shift+Down on an enabled pack's row: move it in the order.
+    /// Returns whether it moved.
+    fn move_pack(&mut self, dir: i32) -> bool {
+        let Item::RecentRow(row) = self.focus else {
+            return false;
+        };
+        let Some(RecentKind::Pack(path)) = self.recent.get(row).map(|e| e.kind.clone()) else {
+            return false;
+        };
+        let mut set = self.settings.enabled_packs();
+        let Some(i) = set.iter().position(|p| *p == path) else {
+            return false;
+        };
+        let j = i as i32 + dir;
+        if j < 0 || j as usize >= set.len() {
+            return true;
+        }
+        set.swap(i, j as usize);
+        self.apply_pack_set(set);
+        self.build_recent();
+        // Keep the focus on the pack that moved.
+        if let Some(r) = self
+            .recent
+            .iter()
+            .position(|e| e.kind == RecentKind::Pack(path.clone()))
+        {
+            self.focus = Item::RecentRow(r);
+        }
+        self.reveal_focus();
+        true
+    }
+
+    /// The first Delete on a removable row asks, the second removes.
+    fn confirm_remove(&mut self, path: &Path, what: String) -> bool {
+        if self.pending_remove.as_deref() == Some(path) {
+            self.pending_remove = None;
+            return true;
+        }
+        self.pending_remove = Some(path.to_path_buf());
+        self.status = Some(vec![(
+            format!("Press Delete again to remove {what}."),
+            WARN,
+        )]);
+        false
+    }
+
+    /// Delete on a pack row: remove an installed pack (asked twice).
+    fn remove_pack(&mut self, path: &Path) {
+        let Some(dir) = launcher::packs_dir() else {
+            return;
+        };
+        if launcher::remove_installed_pack(path, &dir).is_err() && !path.exists() {
+            return;
+        }
+        let inside = path
+            .parent()
+            .is_some_and(|p| p.canonicalize().ok() == dir.canonicalize().ok());
+        if !inside {
+            self.status = Some(vec![(
+                format!(
+                    "{} is not in the packs folder (it came with the game, or is a pack folder of your own), so it is not removed here. Enter turns it off.",
+                    file_name_of(path)
+                ),
+                DIM,
+            )]);
+            return;
+        }
+        if !self.confirm_remove(
+            path,
+            format!("{} from the packs folder", file_name_of(path)),
+        ) {
+            return;
+        }
+        match launcher::remove_installed_pack(path, &dir) {
+            Ok(()) => {
+                let set: Vec<PathBuf> = self
+                    .settings
+                    .enabled_packs()
+                    .into_iter()
+                    .filter(|p| p != path)
+                    .collect();
+                self.apply_pack_set(set);
+                self.packs = launcher::discover_packs(&launcher::pack_dirs())
+                    .into_iter()
+                    .flatten()
+                    .filter(ExpansionInfo::playable)
+                    .collect();
+                self.status = Some(vec![(format!("Removed {}.", file_name_of(path)), DIM)]);
+            }
+            Err(e) => self.status = Some(vec![(e, WARN)]),
+        }
+    }
+
+    /// Delete on a patched copy's row: remove it (asked twice); never the
+    /// one in use.
+    fn remove_patched(&mut self, copy: &launcher::PatchedCopy) {
+        let Some(dir) = launcher::patched_dir() else {
+            return;
+        };
+        if self.disc.as_ref().is_some_and(|d| d.path == copy.cue) {
+            self.status = Some(vec![(
+                "This patched disc is in use. Switch to another disc first.".into(),
+                DIM,
+            )]);
+            return;
+        }
+        let what = format!(
+            "the patched copy {} ({})",
+            file_name_of(&copy.bin),
+            launcher::size_label(copy.bytes)
+        );
+        if !self.confirm_remove(&copy.bin, what) {
+            return;
+        }
+        self.status = Some(vec![match launcher::remove_patched_copy(copy, &dir) {
+            Ok(()) => {
+                self.forget_disc_path(&copy.cue);
+                (format!("Removed {}.", file_name_of(&copy.bin)), DIM)
+            }
+            Err(e) => (e, WARN),
+        }]);
+    }
+
+    /// Remove every patched copy not in use (asked twice).
+    fn remove_unused_patched(&mut self) {
+        let Some(dir) = launcher::patched_dir() else {
+            return;
+        };
+        let unused = self.unused_patched(&dir);
+        if unused.is_empty() {
+            return;
+        }
+        let total: u64 = unused.iter().map(|c| c.bytes).sum();
+        let what = format!(
+            "{} patched cop{} ({})",
+            unused.len(),
+            if unused.len() == 1 { "y" } else { "ies" },
+            launcher::size_label(total)
+        );
+        if !self.confirm_remove(&dir, what.clone()) {
+            return;
+        }
+        let mut failed = Vec::new();
+        for c in &unused {
+            match launcher::remove_patched_copy(c, &dir) {
+                Ok(()) => self.forget_disc_path(&c.cue),
+                Err(e) => failed.push(e),
+            }
+        }
+        self.status = Some(if failed.is_empty() {
+            vec![(format!("Removed {what}."), DIM)]
+        } else {
+            failed.into_iter().map(|e| (e, WARN)).collect()
+        });
+    }
+
+    /// The patched copies in `dir` other than the disc in use.
+    fn unused_patched(&self, dir: &Path) -> Vec<launcher::PatchedCopy> {
+        launcher::patched_copies(dir)
+            .into_iter()
+            .filter(|c| !self.disc.as_ref().is_some_and(|d| d.path == c.cue))
+            .collect()
+    }
+
+    /// A removed patched copy leaves the remembered discs.
+    fn forget_disc_path(&mut self, path: &Path) {
+        self.settings.recent_discs.retain(|p| p != path);
+        if self.settings.disc.as_deref() == Some(path) {
+            self.settings.disc = None;
+        }
+        self.save_settings();
+        self.refresh_recent_offer();
+    }
+
+    /// The Mods page's *Open packs folder*: made if it is not there yet.
+    fn open_packs_folder(&mut self) {
+        let Some(dir) = launcher::packs_dir() else {
+            self.status = Some(vec![(
+                "No data folder is known on this system.".into(),
+                WARN,
+            )]);
+            return;
+        };
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            self.status = Some(vec![(
+                format!("Could not make {}: {e}", dir.display()),
+                WARN,
+            )]);
+            return;
+        }
+        self.status = Some(vec![match open_folder(&dir) {
+            Ok(()) => (
+                format!(
+                    "Packs are in {}. Copy an .lxpack or a pack folder there.",
+                    dir.display()
+                ),
+                DIM,
+            ),
+            Err(e) => (
+                format!("Could not open a file manager on {}: {e}", dir.display()),
+                WARN,
+            ),
+        }]);
+    }
+
+    /// The Mods page's rows.
+    fn build_mods(&mut self) {
+        self.recheck_pack_set();
+        let mut rows = Vec::new();
+        let mut lines = Vec::new();
+        let mut row = |entry: RecentEntry, lines: &mut Vec<RecentLine>| {
+            lines.push(RecentLine::Row(rows.len()));
+            rows.push(entry);
+        };
+        let enabled = self.settings.enabled_packs();
+        let installed_dir = launcher::packs_dir();
+        let installed = |p: &Path| {
+            installed_dir.as_deref().is_some_and(|d| {
+                p.parent().and_then(|x| x.canonicalize().ok()) == d.canonicalize().ok()
+            })
+        };
+        let order = self
+            .set_report
+            .as_ref()
+            .filter(|r| r.ok())
+            .map(|r| r.order.clone());
+        lines.push(RecentLine::Heading("Expansion packs on"));
+        if enabled.is_empty() {
+            row(
+                RecentEntry::note("None: the game as it shipped."),
+                &mut lines,
+            );
+        }
+        for (i, path) in enabled.iter().enumerate() {
+            let info = launcher::inspect_expansion(path);
+            let set_bad = self.set_report.as_ref().is_some_and(|r| !r.ok());
+            let (label, ink) = match &info {
+                Ok(i) if i.playable() && set_bad => (format!("{} {}", i.name, i.version), WARN),
+                Ok(i) if i.playable() => (format!("{} {}", i.name, i.version), GOOD),
+                Ok(i) => (format!("{} (has errors)", i.name), WARN),
+                Err(_) => (file_name_of(path), WARN),
+            };
+            let loads_at = info
+                .as_ref()
+                .ok()
+                .and_then(|inf| order.as_ref()?.iter().position(|id| *id == inf.id))
+                .map(|n| format!(", loads {}", n + 1))
+                .unwrap_or_default();
+            row(
+                RecentEntry {
+                    label,
+                    value: format!("On {}", i + 1),
+                    value_ink: ink,
+                    help: format!(
+                        "Enter turns it off. Shift+Up / Shift+Down moves it in your order (a pack another one requires always loads first{loads_at}).{} {}",
+                        if installed(path) {
+                            " Delete removes it from the packs folder."
+                        } else {
+                            ""
+                        },
+                        path.display()
+                    ),
+                    kind: RecentKind::Pack(path.clone()),
+                },
+                &mut lines,
+            );
+        }
+        if let Some(r) = self.set_report.as_ref().filter(|r| !r.ok()) {
+            for e in r.errors.iter().take(3) {
+                row(RecentEntry::note(&format!("Clash: {e}")), &mut lines);
+            }
+        }
+        lines.push(RecentLine::Heading("Installed, off"));
+        let off: Vec<&ExpansionInfo> = self
+            .packs
+            .iter()
+            .filter(|p| {
+                !enabled
+                    .iter()
+                    .any(|e| *e == p.path || same_file(e, &p.path))
+            })
+            .collect();
+        if off.is_empty() {
+            row(RecentEntry::note("No other packs installed."), &mut lines);
+        }
+        for p in off {
+            row(
+                RecentEntry {
+                    label: format!("{} {}", p.name, p.version),
+                    value: "Off".into(),
+                    value_ink: DIM,
+                    help: format!(
+                        "Enter turns it on, after the packs already on.{} {}",
+                        if installed(&p.path) {
+                            " Delete removes it from the packs folder."
+                        } else {
+                            " It came with the game."
+                        },
+                        p.path.display()
+                    ),
+                    kind: RecentKind::Pack(p.path.clone()),
+                },
+                &mut lines,
+            );
+        }
+        row(
+            RecentEntry {
+                label: "Add a pack...".into(),
+                value: String::new(),
+                value_ink: DIM,
+                help: "Choose an .lxpack (it is installed in the packs folder) or the pack.toml in a pack folder. Dropping either on this window works too."
+                    .into(),
+                kind: RecentKind::AddPack,
+            },
+            &mut lines,
+        );
+        row(
+            RecentEntry {
+                label: "Open packs folder".into(),
+                value: String::new(),
+                value_ink: DIM,
+                help: format!(
+                    "Copy an .lxpack or a pack folder here and it is listed. {}",
+                    installed_dir
+                        .as_ref()
+                        .map(|d| d.display().to_string())
+                        .unwrap_or_default()
+                ),
+                kind: RecentKind::OpenPacksFolder,
+            },
+            &mut lines,
+        );
+        lines.push(RecentLine::Heading("Disc patches"));
+        let patched_dir = launcher::patched_dir();
+        let copies = patched_dir
+            .as_deref()
+            .map(launcher::patched_copies)
+            .unwrap_or_default();
+        let in_use_patched = self.disc.as_ref().is_some_and(|d| {
+            patched_dir
+                .as_deref()
+                .is_some_and(|p| d.path.starts_with(p))
+        });
+        if in_use_patched
+            && let Some(own) = launcher::disc_patch_base(
+                &self.settings,
+                patched_dir.as_deref(),
+                launcher::validate_disc,
+            )
+        {
+            row(
+                RecentEntry {
+                    label: "Your own disc".into(),
+                    value: "Unpatched".into(),
+                    value_ink: INK,
+                    help: format!(
+                        "Enter plays your disc without a patch. {}",
+                        own.path.display()
+                    ),
+                    kind: RecentKind::OwnDisc(own.path),
+                },
+                &mut lines,
+            );
+        }
+        if copies.is_empty() {
+            row(
+                RecentEntry::note("None: drop a .ppf here to add one."),
+                &mut lines,
+            );
+        }
+        let mut unused = 0u64;
+        let mut unused_n = 0usize;
+        for c in &copies {
+            let in_use = self.disc.as_ref().is_some_and(|d| d.path == c.cue);
+            if !in_use {
+                unused += c.bytes;
+                unused_n += 1;
+            }
+            row(
+                RecentEntry {
+                    label: file_name_of(&c.bin),
+                    value: if in_use {
+                        "In use".into()
+                    } else {
+                        launcher::size_label(c.bytes)
+                    },
+                    value_ink: if in_use { GOOD } else { DIM },
+                    help: if in_use {
+                        format!("The disc Play starts. {}", c.bin.display())
+                    } else {
+                        format!(
+                            "Enter plays this patched copy. Delete removes it ({}). {}",
+                            launcher::size_label(c.bytes),
+                            c.bin.display()
+                        )
+                    },
+                    kind: RecentKind::PatchedDisc(c.clone()),
+                },
+                &mut lines,
+            );
+        }
+        if unused_n > 0 {
+            row(
+                RecentEntry {
+                    label: format!(
+                        "Remove {unused_n} unused cop{}",
+                        if unused_n == 1 { "y" } else { "ies" }
+                    ),
+                    value: launcher::size_label(unused),
+                    value_ink: WARN,
+                    help: "Delete every patched copy except the one in use, to free the space (Enter twice). Your own disc is never touched."
+                        .into(),
+                    kind: RecentKind::RemoveUnusedPatched,
+                },
+                &mut lines,
+            );
+        }
+        self.recent = rows;
+        self.recent_lines = lines;
+        self.recent_scroll = 0;
+    }
+
     /// Why the remembered expansion pack cannot be played, if it cannot.
     fn expansion_problem(&self) -> Option<String> {
         match self.expansion.as_ref()? {
@@ -1453,6 +1953,9 @@ impl LauncherApp {
         }
     }
 
+    /// Close the window while the loop still runs. Dropped after `run_app`
+    /// returns instead, the X11 destroy request is never flushed and a
+    /// frozen window stays on screen behind the game (seen under Xvfb).
     fn close_window(&mut self) {
         self.atlas = None;
         self.remember_placement();
@@ -1597,7 +2100,7 @@ impl LauncherApp {
             Item::Opt(_) => self.activate(self.focus, dir, evl),
             Item::Bind(_) | Item::BindReset if dir < 0 => self.focus = Item::Panel,
             Item::Bind(_) | Item::BindReset => {}
-            Item::RecentRow(_) if dir < 0 => self.focus = Item::Recent,
+            Item::RecentRow(_) if dir < 0 => self.focus = self.list_button(),
             Item::RecentRow(_) => {}
             _ if dir > 0 => self.switch_column(),
             _ => {}
@@ -1799,7 +2302,15 @@ impl LauncherApp {
                 _ => self.browse(),
             },
             Item::Expansion if dir < 0 => self.clear_expansion(),
-            Item::Expansion => self.next_expansion(),
+            Item::Expansion => {
+                self.finder = None;
+                if self.panel == Panel::Mods {
+                    self.panel = Panel::Options;
+                } else {
+                    self.panel = Panel::Mods;
+                    self.build_recent();
+                }
+            }
             Item::Panel => {
                 self.panel = match self.panel {
                     Panel::Options => {
@@ -1809,7 +2320,7 @@ impl LauncherApp {
                         Panel::Controls
                     }
                     Panel::Controls => Panel::Options,
-                    Panel::Recent => {
+                    Panel::Recent | Panel::Mods => {
                         self.finder = None;
                         self.rebind = KeyRebindSession::new(Mapping::load_or_default(Path::new(
                             launcher::INPUT_FILE,
@@ -1938,8 +2449,23 @@ impl LauncherApp {
         self.panel = Panel::Options;
         match self.focus {
             Item::Bind(_) | Item::BindReset => self.focus = Item::Panel,
-            Item::RecentRow(_) => self.focus = Item::Recent,
+            Item::RecentRow(_) => self.focus = self.list_button(),
             _ => {}
+        }
+    }
+
+    /// Whether the right column shows a list of rows (the Recent page or
+    /// the Mods page; both are [`Self::recent`]).
+    fn list_page(&self) -> bool {
+        matches!(self.panel, Panel::Recent | Panel::Mods)
+    }
+
+    /// The button that opened the list page on show.
+    fn list_button(&self) -> Item {
+        if self.panel == Panel::Mods {
+            Item::Expansion
+        } else {
+            Item::Recent
         }
     }
 
@@ -2205,6 +2731,10 @@ impl LauncherApp {
             self.build_finder(&dir);
             return;
         }
+        if self.panel == Panel::Mods {
+            self.build_mods();
+            return;
+        }
         let mut rows = Vec::new();
         let mut lines = Vec::new();
         let mut row = |entry: RecentEntry, lines: &mut Vec<RecentLine>| {
@@ -2460,6 +2990,33 @@ impl LauncherApp {
                 self.browse_card();
                 self.after_recent_change(Item::RecentRow(index));
             }
+            RecentKind::Pack(path) => {
+                self.toggle_pack(&path);
+                self.after_recent_change(Item::RecentRow(index));
+            }
+            RecentKind::AddPack => {
+                self.browse_expansion();
+                if self.panel == Panel::Mods {
+                    self.after_recent_change(Item::RecentRow(index));
+                }
+            }
+            RecentKind::OpenPacksFolder => self.open_packs_folder(),
+            RecentKind::PatchedDisc(copy) => {
+                if self.disc.as_ref().is_some_and(|d| d.path == copy.cue) {
+                    self.status = Some(vec![("This patched disc is already in use.".into(), DIM)]);
+                } else {
+                    self.try_disc(&copy.cue);
+                    self.after_recent_change(Item::RecentRow(index));
+                }
+            }
+            RecentKind::OwnDisc(path) => {
+                self.try_disc(&path);
+                self.after_recent_change(Item::RecentRow(index));
+            }
+            RecentKind::RemoveUnusedPatched => {
+                self.remove_unused_patched();
+                self.after_recent_change(Item::RecentRow(index));
+            }
             RecentKind::Save(save) => {
                 // In the data directory: a file the game is handed, not a save.
                 let file =
@@ -2503,14 +3060,24 @@ impl LauncherApp {
                 self.settings.recent_cards.retain(|p| *p != path);
                 self.save_settings();
             }
+            RecentKind::Pack(path) => {
+                self.remove_pack(&path);
+            }
+            RecentKind::PatchedDisc(copy) => {
+                self.remove_patched(&copy);
+            }
             RecentKind::Save(_)
             | RecentKind::NewCard
             | RecentKind::Note
             | RecentKind::FindDisc
             | RecentKind::Folder(_)
-            | RecentKind::FinderFile(_) => return,
+            | RecentKind::FinderFile(_)
+            | RecentKind::AddPack
+            | RecentKind::OpenPacksFolder
+            | RecentKind::OwnDisc(_)
+            | RecentKind::RemoveUnusedPatched => return,
         }
-        self.after_recent_change(Item::Recent);
+        self.after_recent_change(self.list_button());
     }
 
     /// Rows changed: rebuild them and keep the focus on `want` when it is
@@ -2518,7 +3085,7 @@ impl LauncherApp {
     fn after_recent_change(&mut self, want: Item) {
         self.build_recent();
         self.focus = match want {
-            Item::RecentRow(i) if i >= self.recent.len() => Item::Recent,
+            Item::RecentRow(i) if i >= self.recent.len() => self.list_button(),
             _ => want,
         };
     }
@@ -2528,7 +3095,7 @@ impl LauncherApp {
         self.recent
             .iter()
             .position(|e| e.kind != RecentKind::Note)
-            .map_or(Item::Recent, Item::RecentRow)
+            .map_or(self.list_button(), Item::RecentRow)
     }
 
     /// Scroll the Recent page so the focused row is in view, with its
@@ -2626,7 +3193,7 @@ impl LauncherApp {
                 v.extend((0..BIND_ROWS).map(Item::Bind));
                 v.push(Item::BindReset);
             }
-            Panel::Recent => v.extend(
+            Panel::Recent | Panel::Mods => v.extend(
                 self.recent
                     .iter()
                     .enumerate()
@@ -2665,7 +3232,7 @@ impl LauncherApp {
 
     /// Scroll the option list so the focused row is in view.
     fn reveal_focus(&mut self) {
-        if self.panel == Panel::Recent {
+        if self.list_page() {
             self.reveal_recent();
         }
         let Item::Opt(row) = self.focus else { return };
@@ -2677,7 +3244,7 @@ impl LauncherApp {
 
     /// Scroll the option list by `lines` (negative is up), clamped.
     fn scroll_options(&mut self, lines: i32) {
-        if self.panel == Panel::Recent {
+        if self.list_page() {
             let max = self.recent_lines.len().saturating_sub(self.lines_shown()) as i32;
             self.recent_scroll = (self.recent_scroll as i32 + lines).clamp(0, max) as usize;
             return;
@@ -2705,7 +3272,7 @@ impl LauncherApp {
                 let first = match self.panel {
                     Panel::Options => Item::Opt(OPTION_ROWS[0].1),
                     Panel::Controls => Item::Bind(0),
-                    Panel::Recent => self.first_recent_row(),
+                    Panel::Recent | Panel::Mods => self.first_recent_row(),
                 };
                 // A row of the other page (the panel switched since) or one
                 // that is gone does not count.
@@ -2748,12 +3315,21 @@ impl LauncherApp {
         self.disc_card(c);
 
         // Left column: the buttons.
+        let more = self.settings.expansion_stack.len();
+        let set_bad = self.set_report.as_ref().is_some_and(|r| !r.ok());
         let expansion_label = match &self.expansion {
-            None => "Expansion pack...".to_string(),
+            _ if self.panel == Panel::Mods => "Options".to_string(),
+            None => "Mods...".to_string(),
+            _ if set_bad => "Mods: cannot play".to_string(),
             Some(Ok(info)) if info.playable() => {
                 // A name reads from its start: a long one keeps its head.
+                let tail = if more > 0 {
+                    format!(" +{more}")
+                } else {
+                    String::new()
+                };
                 c.ellipsize_right(
-                    &format!("Pack: {}", info.short_name),
+                    &format!("Pack: {}{tail}", info.short_name),
                     LEFT_W + left_extra(c.stage.extra_w) - 12,
                 )
             }
@@ -2844,7 +3420,7 @@ impl LauncherApp {
         match self.panel {
             Panel::Options => self.options_panel(c, panel, hits),
             Panel::Controls => self.controls_panel(c, panel, hits),
-            Panel::Recent => self.recent_panel(c, panel, hits),
+            Panel::Recent | Panel::Mods => self.recent_panel(c, panel, hits),
         }
     }
 
@@ -3200,33 +3776,25 @@ impl LauncherApp {
             Item::Online => "Start on the Multiplayer screen: host a room for your network, \
                              or join one by its address and room code. Tab opens it in play."
                 .into(),
-            Item::Expansion => match &self.expansion {
-                None => match self.packs.as_slice() {
-                    [] => "Packs add maps, quests and fights made for the port. Choose an \
-                           .lxpack file, or the pack.toml in a pack folder."
-                        .into(),
-                    [one] => format!(
-                        "Packs add maps, quests and fights made for the port. Enter picks {}, \
-                         which came with the game; again, a file.",
-                        one.name
-                    ),
-                    many => format!(
-                        "Packs add maps, quests and fights made for the port. Enter steps \
-                         through the {} found, then offers a file.",
-                        many.len()
-                    ),
-                },
-                Some(Ok(info)) if info.playable() => format!(
-                    "{}. New Game and Continue play with it. Enter: {}. Delete or right-click: \
-                     none.",
-                    info.summary(),
-                    if self.packs.len() > 1 {
-                        "the next pack"
-                    } else {
-                        "choose another file"
-                    }
+            Item::Expansion if self.panel == Panel::Mods => "Back to the options.".into(),
+            Item::Expansion => match (&self.expansion, &self.set_report) {
+                (_, Some(r)) if !r.ok() => format!(
+                    "These packs cannot play together: {} Enter opens Mods to change the set.",
+                    r.errors.first().cloned().unwrap_or_default()
                 ),
-                Some(_) => self.expansion_problem().unwrap_or_default(),
+                (None, _) => "Expansion packs and patched discs: turn them on and off, order \
+                              and remove them. Dropping an .lxpack or .ppf here adds one."
+                    .into(),
+                (Some(Ok(info)), None) if info.playable() => format!(
+                    "{}. New Game and Continue play with it. Enter: Mods. Delete: none.",
+                    info.summary(),
+                ),
+                (Some(Ok(info)), Some(r)) if info.playable() => format!(
+                    "{} packs on, loading {}. Enter: Mods. Delete: none.",
+                    r.order.len(),
+                    r.order.join(", ")
+                ),
+                (Some(_), _) => self.expansion_problem().unwrap_or_default(),
             },
             Item::Panel => match self.panel {
                 Panel::Controls => "Back to the options. Right or Tab goes to the keys. In the \
@@ -3592,6 +4160,16 @@ impl ApplicationHandler for LauncherApp {
                     }
                     Key::Named(NamedKey::Backspace) if self.finder.is_some() => self.finder_up(),
                     Key::Named(NamedKey::Delete | NamedKey::Backspace) => self.reset_focused(),
+                    Key::Named(NamedKey::ArrowUp)
+                        if !typing
+                            && self.modifiers.shift_key()
+                            && self.panel == Panel::Mods
+                            && self.move_pack(-1) => {}
+                    Key::Named(NamedKey::ArrowDown)
+                        if !typing
+                            && self.modifiers.shift_key()
+                            && self.panel == Panel::Mods
+                            && self.move_pack(1) => {}
                     Key::Named(NamedKey::ArrowUp) if !typing => self.step_focus(-1),
                     Key::Named(NamedKey::ArrowDown) if !typing => self.step_focus(1),
                     Key::Named(NamedKey::Tab) if !typing => self.switch_column(),

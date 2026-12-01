@@ -116,6 +116,12 @@ pub struct LauncherSettings {
     /// as it shipped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expansion: Option<PathBuf>,
+    /// More packs played with [`Self::expansion`] as one set, in the
+    /// player's order (the Mods page): each rides as another `--expansion`,
+    /// and the game orders the set by `requires`
+    /// (`legaia_expansion_format::stack`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub expansion_stack: Vec<PathBuf>,
     /// An emulator memory card (`.mcr` / `.mcd` / `.gme` / `.mcs`) mounted
     /// in the save screen's second card port, passed to the game as
     /// `--card`: the player's saves from another emulator, loaded and saved
@@ -155,6 +161,24 @@ impl LauncherSettings {
     pub fn remember_disc(&mut self, path: &Path) {
         self.disc = Some(path.to_path_buf());
         self.note_recent_disc(path);
+    }
+
+    /// The packs to play with, in the player's order: [`Self::expansion`]
+    /// then [`Self::expansion_stack`].
+    pub fn enabled_packs(&self) -> Vec<PathBuf> {
+        self.expansion
+            .iter()
+            .chain(&self.expansion_stack)
+            .cloned()
+            .collect()
+    }
+
+    /// Set the packs to play with, in order (the first is
+    /// [`Self::expansion`]).
+    pub fn set_enabled_packs(&mut self, packs: Vec<PathBuf>) {
+        let mut it = packs.into_iter();
+        self.expansion = it.next();
+        self.expansion_stack = it.collect();
     }
 
     /// Put `path` at the head of [`Self::recent_discs`] without making it
@@ -881,9 +905,9 @@ pub fn play_args_with(info: &DiscInfo, settings: &LauncherSettings) -> Vec<std::
     let mut args = play_args(info);
     // The pack is the player's own choice of content, not a port switch, so
     // it rides with `--retail` too.
-    if let Some(pack) = &settings.expansion {
+    for pack in settings.enabled_packs() {
         args.push("--expansion".into());
-        args.push(pack.clone().into_os_string());
+        args.push(pack.into_os_string());
     }
     // The memory card is the player's own saves: it rides with `--retail`
     // too.
@@ -1456,6 +1480,107 @@ pub fn install_pack_bundle(
     Ok(Some(dest))
 }
 
+/// Check that the packs at `paths` (in the player's order) play together:
+/// [`legaia_expansion_format::stack::compose`] over their trees. The report's
+/// `order` is the load order; its `errors` say why they cannot play together.
+pub fn check_pack_set(paths: &[PathBuf]) -> legaia_expansion_format::stack::StackReport {
+    let mut trees = Vec::new();
+    for p in paths {
+        match legaia_expansion_format::read_files(p) {
+            Ok(t) => trees.push(t),
+            Err(e) => {
+                return legaia_expansion_format::stack::StackReport {
+                    errors: vec![format!("{}: {e:#}", p.display())],
+                    ..Default::default()
+                };
+            }
+        }
+    }
+    match legaia_expansion_format::stack::compose(trees) {
+        Ok((_, r)) | Err(r) => r,
+    }
+}
+
+/// Delete an installed pack (an `.lxpack` file or a pack folder) from the
+/// packs folder `dir`. A pack anywhere else - the copy the game ships with, a
+/// creator's working folder - is not this launcher's to delete.
+pub fn remove_installed_pack(path: &Path, dir: &Path) -> std::result::Result<(), String> {
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    if canon(path).parent() != Some(canon(dir).as_path()) {
+        return Err(format!(
+            "{} is not in the packs folder; only installed packs are removed here",
+            path.display()
+        ));
+    }
+    let r = if path.is_dir() {
+        std::fs::remove_dir_all(path)
+    } else {
+        std::fs::remove_file(path)
+    };
+    r.map_err(|e| format!("could not remove {}: {e}", path.display()))
+}
+
+/// A patched disc copy in the patched-discs folder ([`patched_dir`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatchedCopy {
+    /// The `.cue` the launcher plays.
+    pub cue: PathBuf,
+    /// The image beside it.
+    pub bin: PathBuf,
+    /// The image's size in bytes.
+    pub bytes: u64,
+}
+
+/// Every patched copy in `dir` (a `.cue` with its `.bin`), by name. Leftover
+/// `.part` files from an interrupted copy are listed too, as copies with no
+/// cue of their own, so they can be cleaned up.
+pub fn patched_copies(dir: &Path) -> Vec<PatchedCopy> {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut out: Vec<PatchedCopy> = Vec::new();
+    for e in rd.flatten() {
+        let p = e.path();
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+        if ext.eq_ignore_ascii_case("bin") || ext.eq_ignore_ascii_case("part") {
+            let cue = if ext.eq_ignore_ascii_case("bin") {
+                p.with_extension("cue")
+            } else {
+                p.clone()
+            };
+            let bytes = e.metadata().map(|m| m.len()).unwrap_or(0);
+            out.push(PatchedCopy { cue, bin: p, bytes });
+        }
+    }
+    out.sort_by(|a, b| a.cue.cmp(&b.cue));
+    out
+}
+
+/// Delete one patched copy: its image and its cue. Only files inside `dir`.
+pub fn remove_patched_copy(copy: &PatchedCopy, dir: &Path) -> std::result::Result<(), String> {
+    for p in [&copy.bin, &copy.cue] {
+        if p.parent() != Some(dir) {
+            return Err(format!("{} is not in {}", p.display(), dir.display()));
+        }
+    }
+    std::fs::remove_file(&copy.bin)
+        .map_err(|e| format!("could not remove {}: {e}", copy.bin.display()))?;
+    if copy.cue != copy.bin {
+        let _ = std::fs::remove_file(&copy.cue);
+    }
+    Ok(())
+}
+
+/// `bytes` in the units a player reads (`470 MB`, `1.4 GB`).
+pub fn size_label(bytes: u64) -> String {
+    let mb = bytes as f64 / 1_048_576.0;
+    if mb >= 1024.0 {
+        format!("{:.1} GB", mb / 1024.0)
+    } else {
+        format!("{:.0} MB", mb.max(1.0))
+    }
+}
+
 /// The folder [`apply_disc_patch`] writes patched disc copies into:
 /// `patched/` under the data directory ([`data_dir`]).
 pub fn patched_dir() -> Option<PathBuf> {
@@ -1534,8 +1659,10 @@ pub fn apply_disc_patch(
         .map_err(|e| format!("could not read the disc {}: {e}", base.bin.display()))?
         .len();
     if parsed.end() > base_len {
-        return Err("the patch writes past the end of your disc image: it was made for                     a different disc"
-            .into());
+        return Err(
+            "the patch writes past the end of your disc image: it was made for a different disc"
+                .into(),
+        );
     }
     let stem = ppf_path
         .file_stem()
