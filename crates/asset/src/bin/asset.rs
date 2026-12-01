@@ -463,7 +463,17 @@ fn main() -> Result<()> {
         Cmd::ModeTable { input, json } => mode_table_cmd(&input, json),
         Cmd::ElementAffinity { input, json } => element_affinity_cmd(&input, json),
         Cmd::SeruSideEffect { input, json } => seru_side_effect_cmd(&input, json),
-        Cmd::FormationCensus { input, json } => formation_census_cmd(&input, json),
+        Cmd::FormationCensus {
+            input,
+            json,
+            flagged_rows,
+        } => {
+            if flagged_rows {
+                formation_flagged_rows_cmd(&input)
+            } else {
+                formation_census_cmd(&input, json)
+            }
+        }
         Cmd::SummonCreatures { scus, json } => summon_creatures_cmd(scus.as_deref(), json),
         Cmd::Overlay { cmd } => match cmd {
             OverlayCmd::List { json } => overlay_list_cmd(json),
