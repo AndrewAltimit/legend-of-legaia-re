@@ -3505,19 +3505,19 @@ a character behind a wall stay partly behind it.
 `wall_between_camera_and_player_still_fades` pin both halves against a real
 perspective camera at several pitches.
 
-**The circle is sized in world units** (`OCCL_RADIUS_WORLD` = 250, about two
+**The circle is sized in world units** (`OCCL_RADIUS_WORLD` = 625, about five
 character heights) and projected to pixels per frame at the focus's own view
 depth (`occlusion_fade::radius_px`, JS twin `occlRadiusPx`), so the hole
-covers the same share of the character at every camera distance - about 1.9x
+covers the same share of the character at every camera distance - about 4.8x
 the character's on-screen height across the play page's zoom range. A
 fraction of the viewport is zoom-invariant by construction and cannot serve
 two framings. The projection needs the frame camera's vertical scale
 `P[1][1]`, which each host recovers from the view-projection it already
 holds: `view_proj = P * V` with `V` rigid, so the length of the product's
 second row is the scale (`view_proj_scale_y` / `occlProjScaleY`). The radius
-clamps (`OCCL_RADIUS_MIN_FRAC` 0.04, `OCCL_RADIUS_MAX_FRAC` 0.9 of the
+clamps (`OCCL_RADIUS_MIN_FRAC` 0.04, `OCCL_RADIUS_MAX_FRAC` 2.25 of the
 viewport height) are guards on that `1/z`, not tuning; the upper one sits
-far above the tightest play-page zoom (about 0.57) so it never caps the
+far above the tightest play-page zoom (about 1.43) so it never caps the
 close-up hole.
 
 **The fade is a screen-door discard** against a 4x4 Bayer threshold
