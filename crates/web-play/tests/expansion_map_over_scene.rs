@@ -88,6 +88,19 @@ fn a_pack_map_entered_over_a_scene_matches_a_cold_entry() {
             .is_empty(),
         "Rim Elm's wanderers run before the pack map"
     );
+    // The score is not state a pack map should drop: over Rim Elm the
+    // outgoing score sounds until the swap installs the map's own
+    // (`ScoreShadow::wanted`, `FUN_800243F0`), and a cold entry has none, so
+    // the score-burst frame cost rightly prices the two entries apart. This
+    // test asks for leaked world state, so both entries price without it.
+    for rt in [&mut cold, &mut warm] {
+        rt.scene_host
+            .host_mut()
+            .expect("host")
+            .world
+            .toggles
+            .field_cost_score_notes = false;
+    }
     for rt in [&mut cold, &mut warm] {
         let v: serde_json::Value =
             serde_json::from_str(&rt.load_expansion_core(&sample_pack_bundle())).unwrap();
