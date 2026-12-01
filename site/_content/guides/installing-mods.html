@@ -19,7 +19,7 @@
   <table>
     <thead><tr><th>Kind</th><th>File</th><th>What it changes</th></tr></thead>
     <tbody>
-      <tr><td>Expansion pack</td><td><code>.lxpack</code> (or a pack folder)</td><td>Adds maps, quests, fights, cards and game modes</td></tr>
+      <tr><td>Expansion pack</td><td><code>.lxpack</code> (or a pack folder)</td><td>Adds maps, quests, fights, cards and game modes; can change who the party is</td></tr>
       <tr><td>Disc patch</td><td><code>.ppf</code></td><td>The disc's own data: a randomizer seed, a translation, textures</td></tr>
       <tr><td>Translation pack</td><td><code>.yaml</code></td><td>The game's text in another language; becomes a disc patch</td></tr>
       <tr><td>Texture pack</td><td><code>.pack.json</code></td><td>Replacement images; becomes a disc patch</td></tr>
@@ -32,12 +32,31 @@
   <h2>On the desktop</h2>
   <p>The launcher (the <em>Legend of Legaia</em> program, or <code>legaia-engine</code> with no subcommand) takes every kind of mod the same way: <strong>drop the file on its window</strong>, or pick it with a button. While a file is dragged over the window, the help box says what dropping it will do.</p>
 
+  <h3 id="mods-page">The Mods page</h3>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The help box on the left says the pack Harder Climb was installed in the packs folder." loading="lazy">
+    <figcaption>The launcher's Mods page with two packs on: the sample pack, and a small add-on that requires it and so loads after it.</figcaption>
+  </figure>
+  <p><em>Mods...</em> on the launcher opens the <strong>Mods page</strong> in the right column:</p>
+  <ul class="bullets">
+    <li><strong>Expansion packs on</strong>, in your order (<em>On 1</em>, <em>On 2</em>). <code>Enter</code> turns one off; <code>Shift+Up</code> / <code>Shift+Down</code> moves it in the order.</li>
+    <li><strong>Installed, off</strong>: every other pack found. <code>Enter</code> turns one on, after the packs already on.</li>
+    <li><strong>Add a pack...</strong> (a file dialog) and <strong>Open packs folder</strong> (made if it is not there yet).</li>
+    <li><strong>Disc patches</strong>: your own disc when a patched copy is in use, every patched copy with its size, and <em>Remove N unused copies</em>.</li>
+  </ul>
+  <p><code>Delete</code> removes the focused installed pack or patched copy, and only on a second press: the first says what would go and how much space it frees. The disc in use, and a pack that came with the game or lives outside the packs folder, are never removed here. When the packs on cannot play together, the page and the help box name each clash.</p>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-mods-clash.png" width="960" height="720" alt="The launcher's Mods page with a third pack, Clashing Lines, turned on: all three show On 1 to On 3, a line under them reads Clash: sample and clash both define dialog.toml: lines.guide_intro, and the help box says These packs cannot play together, naming the same clash." loading="lazy">
+    <figcaption>A pack that redefines a line of the sample pack: the set is refused before the game starts, with the clash named.</figcaption>
+  </figure>
+
   <h3 id="desktop-packs">Expansion packs</h3>
   <ol class="steps steps-vertical">
-    <li><b>Drop the <code>.lxpack</code></b><span>on the launcher, or press <em>Expansion pack...</em>: the button steps through the packs already installed, then opens a file dialog.</span></li>
+    <li><b>Drop the <code>.lxpack</code></b><span>on the launcher, or use <em>Add a pack...</em> on the Mods page.</span></li>
     <li><b>It is checked</b><span>with the validator the game runs. A pack with errors is refused and the help box lists the first few; a good one shows on the button by its short name (<em>Pack: Sample</em>).</span></li>
     <li><b>It is installed</b><span>A bundle dropped from elsewhere (your Downloads folder) is copied into the <strong>packs folder</strong> as <code>&lt;id&gt;.lxpack</code>, so it keeps working after the download is gone; a newer version of the same pack replaces the older one. A pack <em>folder</em> is read where it is, so a creator's edits show.</span></li>
-    <li><b>Play</b><span>New Game and Continue now play with the pack, and the choice is remembered. <code>Delete</code> or a right-click on the pack button turns it off; deleting its file from the packs folder uninstalls it.</span></li>
+    <li><b>It is turned on</b><span>after any packs already on; the button names the first and how many more are on (<em>Pack: Sample +1</em>).</span></li>
+    <li><b>Play</b><span>New Game and Continue now play with the packs on, and the choice is remembered. A pack is turned off on the Mods page; <code>Delete</code> or a right-click on the <em>Mods</em> button turns them all off.</span></li>
   </ol>
   <p>The packs folder is <code>packs/</code> inside the folder the <em>Saves folder</em> button opens:</p>
   <table>
@@ -55,8 +74,12 @@
     <li><b>Drop the <code>.ppf</code></b><span>on the launcher, or press <em>Choose disc...</em> (<em>Change disc...</em>) and pick it: the dialog takes patches as well as disc images.</span></li>
     <li><b>It is applied to a copy</b><span>The launcher copies your disc into the <code>patched/</code> folder beside <code>packs/</code>, applies the patch there, checks the result like any disc you choose, and makes the copy the disc to play. Your own disc image is only read.</span></li>
     <li><b>Go back</b><span>with a right-click on <em>Change disc...</em>: your original is the disc it offers back. A second patch always goes onto the original, never on top of an earlier patch's copy.</span></li>
-    <li><b>Clean up</b><span>by deleting the copies in <code>patched/</code>; each is a full disc, about 470&nbsp;MB.</span></li>
+    <li><b>Clean up</b><span>on the Mods page: each copy is a full disc, about 470&nbsp;MB, so after a new patch the help box says how many older copies there are and what they hold. Nothing is deleted until you press <code>Delete</code> twice on a copy, or <code>Enter</code> twice on <em>Remove N unused copies</em>.</span></li>
   </ol>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-mods-patched.png" width="960" height="720" alt="The launcher's Mods page with two patched copies: under Disc patches, a Your own disc row marked Unpatched, the copy in use marked In use, another copy marked 445 MB, and a Remove 1 unused copy row marked 445 MB in orange." loading="lazy">
+    <figcaption>Two patched copies: the one in use, and an older one the page offers to remove.</figcaption>
+  </figure>
   <p>A patch made for another disc is refused before anything is written: one that writes past the end of your image, carries a validation block that does not match, or does not come out as a Legend of Legaia (USA) disc. From a terminal, <code>legaia-patcher verify --input &lt;your disc&gt; --patch &lt;file.ppf&gt; --output &lt;copy.bin&gt;</code> makes the same copy.</p>
 </section>
 
@@ -67,10 +90,14 @@
   <h3 id="browser-packs">Expansion packs</h3>
   <ul class="bullets">
     <li>Load your disc first: a pack plays over it.</li>
-    <li><strong>Drop an <code>.lxpack</code></strong>, or pick one with <em>Install another pack</em>. It is checked, installed in this browser's pack library and turned on.</li>
+    <li><strong>Drop an <code>.lxpack</code></strong>, or pick one with <em>Install another pack</em>. It is checked, installed in this browser's pack library and turned on, beside any packs already on.</li>
     <li>The library keeps installed packs between visits, each with its cover, version and authors, and says under a pack's row when it needs a pack you have not installed or conflicts with one you have.</li>
-    <li>Every visit starts with no pack on: a row's <em>Enable</em> turns one on, <em>Disable</em> turns it off, <em>Remove</em> deletes it from the browser.</li>
+    <li>Every visit starts with no pack on: a row's <em>Enable</em> adds it to the packs on, an enabled row's <em>Up</em> / <em>Down</em> change the order and its <em>Disable</em> turns it off, the card's <em>Disable</em> turns them all off, and <em>Remove</em> deletes a pack from the browser. A line over the list gives the load order and any overrides.</li>
   </ul>
+  <figure class="screenshot">
+    <img src="../img/guides/play-mods-panel.png" width="898" height="618" alt="The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and the two settings harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc." loading="lazy">
+    <figcaption>The play page's Mods panel with two packs on and a randomizer seed laid over the disc.</figcaption>
+  </figure>
 
   <h3 id="browser-patches">Disc patches</h3>
   <ul class="bullets">
@@ -98,15 +125,28 @@
 <section class="doc-section" id="several" data-doc="using-several-mods-at-once">
   <h2>Using several mods at once</h2>
   <ul class="bullets">
-    <li><strong>One expansion pack and one disc patch</strong> play together: a randomized or translated disc with a pack on top.</li>
-    <li><strong>One expansion pack at a time.</strong> A pack can name packs it builds on (<code>requires</code>) or cannot run with (<code>conflicts</code>); the library and the validator report those, but the engine loads only the active pack (<a href="../formats/expansion-pack.html#one-active-pack">one active pack</a>).</li>
+    <li><strong>Several expansion packs</strong> play together, with one disc patch under them.</li>
+    <li><strong>Load order.</strong> A pack that another one <code>requires</code> always loads first; otherwise the packs load in your order. A later pack wins a setting both set (the XP curve, a multiplier), and each override is named.</li>
+    <li><strong>Clashes.</strong> Two packs that define the same thing - the same quest, dialog line, card or map - cannot play together unless the later one <code>requires</code> the earlier (then it replaces that thing on purpose). The set is refused before the game starts with each clash named, and so is a set missing a pack one of them <code>requires</code>, or holding one another's <code>conflicts</code> names (<a href="../formats/expansion-pack.html#one-active-pack">how sets are merged</a>).</li>
+    <li><strong>One party change per set.</strong> At most one of the packs on may change who the party is (<a href="#party">below</a>).</li>
     <li><strong>One disc patch at a time.</strong> Two patches made against the same disc can overwrite the same bytes, so they are not stacked. To combine a randomizer seed, a translation and textures, make them in <strong>one</strong> ROM patcher run, which gives one patch holding all of them.</li>
   </ul>
+</section>
+
+<section class="doc-section" id="party" data-doc="packs-that-change-the-party">
+  <h2>Packs that change the party</h2>
+  <p>A pack with a <code>party.toml</code> (such as a play-as-Delilas pack) dresses the heroes in other models. The change is made to the game's boot files, from your own disc, as the game starts with the pack:</p>
+  <ul class="bullets">
+    <li><strong>Desktop:</strong> it takes effect when the game starts with the pack on. Switching packs inside a running game does not undo it: quit and start again without the pack.</li>
+    <li><strong>Browser:</strong> enabling the pack restarts the disc with the new party ("enter the game again"). <em>Disable</em> and <em>End</em> do not undo it either: load the disc again, or reload the page, for the original party.</li>
+  </ul>
+  <p>How a pack does it: <a href="modding-sdk.html#characters">the modding SDK</a>.</p>
 </section>
 
 <section class="doc-section" id="saves" data-doc="saves-made-with-mods">
   <h2>Saves made with mods</h2>
   <ul class="bullets">
+    <li>A save made with a set of packs keeps the packs' progress under the first pack's id, so load it with the same packs on.</li>
     <li>A save made with an expansion pack carries the pack's progress in a block of its own. Loaded without the pack, it says so and keeps that progress to write back on the next save (<a href="playing-expansion-packs.html#saves">saves and packs</a>).</li>
     <li>A save made on a patched disc is an ordinary save and does not record which patch was on. Load it with the same patch to carry on the same run.</li>
     <li>Desktop saves live in the saves folder whatever mods are on; browser saves live in the browser.</li>
@@ -118,13 +158,16 @@
   <table>
     <thead><tr><th></th><th>Desktop launcher</th><th>Browser play page</th></tr></thead>
     <tbody>
-      <tr><td>Add a pack</td><td>Drop it, or <em>Expansion pack...</em></td><td>Drop it anywhere, or <em>Install another pack</em></td></tr>
+      <tr><td>See and order mods</td><td><em>Mods...</em> page</td><td><em>Mods</em> panel</td></tr>
+      <tr><td>Add a pack</td><td>Drop it, or <em>Add a pack...</em></td><td>Drop it anywhere, or <em>Install another pack</em></td></tr>
       <tr><td>Where packs are kept</td><td><code>packs/</code> in the saves folder</td><td>The browser's pack library</td></tr>
-      <tr><td>Turn a pack off</td><td><code>Delete</code> on the pack button</td><td><em>Disable</em></td></tr>
+      <tr><td>Turn a pack off</td><td><code>Enter</code> on its Mods row</td><td><em>Disable</em> on its row</td></tr>
+      <tr><td>Reorder packs</td><td><code>Shift+Up</code> / <code>Shift+Down</code></td><td><em>Up</em> / <em>Down</em></td></tr>
+      <tr><td>Remove a patched copy</td><td><code>Delete</code> twice on its Mods row</td><td>No copy is made</td></tr>
       <tr><td>Add a disc patch</td><td>Drop it, or <em>Change disc...</em></td><td>Drop it anywhere, or <em>Play a disc patch</em></td></tr>
       <tr><td>How a patch is applied</td><td>A patched copy in <code>patched/</code></td><td>Laid over the disc as it is read</td></tr>
       <tr><td>How long a patch stays</td><td>Until you change disc</td><td>This visit</td></tr>
-      <tr><td>Packs at once</td><td>One</td><td>One</td></tr>
+      <tr><td>Packs at once</td><td>Several, one party change</td><td>Several, one party change</td></tr>
       <tr><td>Pack from a link</td><td>No</td><td><code>?pack=&lt;url&gt;</code></td></tr>
     </tbody>
   </table>
@@ -137,6 +180,8 @@
     <tbody>
       <tr><td><em>... has N error(s) and was not loaded</em></td><td>The pack fails the validator</td><td>Tell the pack's author; the listed errors are what to fix</td></tr>
       <tr><td><em>Needs id@version: not installed</em></td><td>The pack builds on another pack</td><td>Install that pack too</td></tr>
+      <tr><td><em>These packs cannot play together: a and b both define ...</em></td><td>Two packs define the same thing</td><td>Turn one off, or ask an author to <code>requires</code> the other</td></tr>
+      <tr><td><em>... each carry a party override</em></td><td>Two packs change the party</td><td>Keep one of them on</td></tr>
       <tr><td><em>was made for a different disc</em></td><td>The patch targets another disc or build</td><td>Use a patch made for the USA disc (<code>SCUS-94254</code>)</td></tr>
       <tr><td><em>Choose your own Legend of Legaia (USA) disc first</em></td><td>No unpatched disc is known yet</td><td>Choose your disc, then drop the patch again</td></tr>
       <tr><td><em>The pack could not be fetched</em></td><td>The hosting site does not let other pages read it</td><td>Download the <code>.lxpack</code> and drop it on the page</td></tr>
@@ -152,6 +197,7 @@
     <a href="contributing-mods.html">Contributing a mod</a>
     <a href="playing-expansion-packs.html">Playing an expansion pack</a>
     <a href="making-expansion-packs.html">Making a pack</a>
+    <a href="modding-sdk.html">The modding SDK</a>
     <a href="modding-and-translation.html">Modding and translation</a>
     <a href="translating.html">Translating the game</a>
   </div>

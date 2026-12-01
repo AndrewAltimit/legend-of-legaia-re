@@ -3179,6 +3179,7 @@
     "refs",
     "share",
     "spells",
+    "stack",
     "terrain",
     "terrain_rules",
     "validate",
@@ -3724,6 +3725,7 @@
     "engine-session",
     "engine-system",
     "expansion-format",
+    "release-version",
     "web-expansion"
    ],
    "dev_deps": [],
@@ -4209,6 +4211,7 @@
     "mdt",
     "mednafen",
     "mes",
+    "mod-sdk",
     "netplay",
     "patcher",
     "prot",

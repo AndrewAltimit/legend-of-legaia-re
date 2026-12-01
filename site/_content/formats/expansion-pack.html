@@ -123,24 +123,19 @@ version = "0.1.0"</code></pre>
   </ul>
 
   <h3 id="one-active-pack">One active pack</h3>
-  <aside class="callout callout-warn">
-    <p class="callout-title">Dependencies are checked, not acted on</p>
-    <p>The engine plays <strong>one pack at a time</strong>: activating a pack (<code>World::activate_expansion</code>) replaces the active one. So <code>requires</code> and <code>conflicts</code> are checked and shown, never acted on.</p>
-    <p>A pack another pack requires is not loaded beside it, and a key qualified with another pack's id (<code>base:thing</code>) resolves to nothing at runtime (<code>ItemKey::resolve</code>).</p>
-  </aside>
-  <p>Layering several packs is a design, not yet a feature, because every runtime seat assumes one pack. These are the rules it would follow:</p>
+  <p>The runtime activates <strong>one pack</strong>: <code>World::activate_expansion</code> replaces the active one, and every runtime seat holds that one pack. Several packs play at once by being composed into one pack <strong>before</strong> activation: <code>stack::compose</code> orders the members, merges their file trees, and the parser, validator and activation read the result like any pack. One pack passes through unchanged. Every host composes the same way: <code>play-window</code> with <code>--expansion</code> given more than once, the launcher's Mods page, and the play page's library (<code>expansion_set_check</code> / <code>expansion_set_bundle</code>).</p>
+  <p><strong>Load order</strong> is the <code>requires</code> graph's topological order, ties broken by the order the player lists the packs. A requirement missing from the set or at the wrong version, a cycle, or a <code>conflicts</code> entry naming another member refuses the set before anything activates.</p>
   <table>
-    <thead><tr><th>What a pack adds</th><th>Why two packs collide</th><th>Rule under layering</th></tr></thead>
+    <thead><tr><th>What two packs both carry</th><th>Result</th></tr></thead>
     <tbody>
-      <tr><td>Its own content (monsters, quests, cards, maps, items, arts)</td><td>Never by id: each id is namespaced by its pack</td><td>Kept side by side; a <code>pack:</code> reference resolves against the pack it names</td></tr>
-      <tr><td>Allocated id spaces (formations and tracks from <code>0xE000</code>, queue bytes from <code>0x33</code>, the five aliased item ids)</td><td>Each pack numbers from the same base</td><td>Numbered per pack at activation, in load order, through an indirection the save block records</td></tr>
-      <tr><td>Overrides of retail coordinates (encounter cells, a retail monster or boss, a retail scene's entrance, shop stock)</td><td>Two packs can override the same coordinate</td><td>An error, unless the later pack <code>requires</code> the earlier: then the later wins, as an explicit patch over it</td></tr>
-      <tr><td>Global settings (the XP curve and multipliers, mode music, the starting party)</td><td>There is one of each</td><td>The last pack in load order that sets one wins, with a warning naming the pack it overrides</td></tr>
-      <tr><td>Progress (the save's <code>LXP1</code> block, its tail records)</td><td>Written for the one active pack</td><td>One block per pack id; the save already keeps a pack's block dormant when that pack is not loaded</td></tr>
+      <tr><td>A content id (<code>[lines.x]</code>), an array entry with the same <code>id</code>, a map file, an asset with other bytes</td><td>A clash that refuses the set, naming both packs, unless the later pack <code>requires</code> the earlier: then the later wins, with a warning</td></tr>
+      <tr><td>A setting (a value, or a section table of values such as <code>[xp_curve]</code>)</td><td>The later pack wins whole, with a warning</td></tr>
+      <tr><td>Arrays of tables (<code>[[cards]]</code>)</td><td>Kept side by side, in load order</td></tr>
+      <tr><td>A party override (<code>party.toml</code>)</td><td>At most one per set: two carriers refuse it</td></tr>
     </tbody>
   </table>
-  <p>Load order would be the <code>requires</code> graph's topological order, ties broken by the order the player lists the packs, with a cycle or an active <code>conflicts</code> refusing the set before anything activates.</p>
-  <p>What it costs is the runtime: the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat and the save block each hold one pack today, and each would hold a merged view in load order instead.</p>
+  <p>Merged, the members share one namespace, so <code>base:thing</code> is rewritten to <code>thing</code> and resolves. The merged manifest is the first pack's, with the names joined and <code>requires</code> / <code>conflicts</code> cleared, so a set's save progress sits in the first pack's <code>LXP1</code> block and its allocated id spaces are numbered once.</p>
+  <p>Composition detects a clash only where two packs use the same id or path; two overrides of one retail coordinate under different ids are both kept, and the validator on the merged tree reports what it catches. Per-pack progress blocks and per-pack id spaces remain open.</p>
 </section>
 
 <section class="doc-section" id="content-ids-and-namespacing" data-doc="content-ids-and-namespacing">

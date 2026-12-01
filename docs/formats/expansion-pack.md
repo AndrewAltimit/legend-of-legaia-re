@@ -105,17 +105,20 @@ The play page's pack library runs that check on every installed pack against the
 
 ### One active pack
 
-The engine plays **one pack at a time**: activating a pack (`World::activate_expansion`) replaces the active one. So `requires` and `conflicts` are checked and shown, never acted on: a pack another pack requires is not loaded beside it, and a key qualified with another pack's id (`base:thing`) resolves to nothing at runtime (`ItemKey::resolve`). Layering several packs is a design, not yet a feature, because every runtime seat assumes one pack:
+The runtime activates **one pack**: `World::activate_expansion` replaces the active one, and every runtime seat (the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat, the save block) holds that one pack. Several packs play at once by being composed into one pack **before** activation: `stack::compose` takes the members' file trees, orders them, merges them into one tree, and the parser, validator and activation read that tree like any pack. One pack is passed through unchanged. Every host composes the same way: `play-window` with `--expansion` given more than once, the launcher's Mods page (which passes the set that way), and the play page's library (`LegaiaRuntime::expansion_set_check` / `expansion_set_bundle`).
 
-| What a pack adds | Why two packs collide | Rule under layering |
-|---|---|---|
-| Its own content (monsters, quests, cards, maps, items, arts) | Never by id: each id is namespaced by its pack | Kept side by side; a `pack:` reference resolves against the pack it names |
-| Allocated id spaces (formations and tracks from `0xE000`, queue bytes from `0x33`, the five aliased item ids) | Each pack numbers from the same base | Numbered per pack at activation, in load order, through an indirection the save block records |
-| Overrides of retail coordinates (encounter cells, a retail monster or boss, a retail scene's entrance, shop stock) | Two packs can override the same coordinate | An error, unless the later pack `requires` the earlier: then the later wins, as an explicit patch over it |
-| Global settings (the XP curve and multipliers, mode music, the starting party) | There is one of each | The last pack in load order that sets one wins, with a warning naming the pack it overrides |
-| Progress (the save's `LXP1` block, its tail records) | Written for the one active pack | One block per pack id; the save already keeps a pack's block dormant when that pack is not loaded |
+**Load order** is the `requires` graph's topological order, ties broken by the order the player lists the packs. A requirement missing from the set or at the wrong version, a cycle, or a `conflicts` entry naming another member refuses the set before anything activates, each reason named.
 
-Load order would be the `requires` graph's topological order, ties broken by the order the player lists the packs, with a cycle or an active `conflicts` refusing the set before anything activates. What it costs is the runtime: the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat and the save block each hold one pack today, and each would hold a merged view in load order instead.
+| What two packs both carry | Result |
+|---|---|
+| A content id (a table under a section key: `[lines.x]`, `[sounds.x]`), an array entry with the same `id`, a map file, an asset with other bytes | A clash that refuses the set, naming both packs and the id, unless the later pack `requires` the earlier: then the later wins, with a warning |
+| A setting (a value, or a section table of values such as `[xp_curve]`) | The later pack in load order wins whole, with a warning naming the pack it overrides |
+| Arrays of tables (`[[cards]]`, `[[rewards]]`) | Kept side by side, in load order |
+| A party override (`party.toml`) | At most one per set: two carriers refuse it, whatever their `requires` |
+
+Merged, the members share one namespace, so a reference qualified with a member's id (`base:thing`, or a pack's own `sample:thing`) is rewritten to the bare id and resolves. The merged manifest is the first pack's in load order, with the members' names joined and their authors; its `requires` and `conflicts` are cleared, having been checked. A save made with a set therefore keeps its pack progress in the first pack's `LXP1` block, and a set's allocated id spaces (formations and tracks from `0xE000`, queue bytes from `0x33`) are numbered once, for the merged pack.
+
+What composition does not do: it detects a clash only where the two packs use the same id or path. Two packs overriding the same retail coordinate under different ids (two encounter overrides of one cell) are both kept, and the validator, which runs on the merged tree, reports what it catches of that. Per-pack progress blocks and per-pack id spaces, the rest of the layering design, remain open.
 
 ## Content ids and namespacing
 

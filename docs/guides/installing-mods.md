@@ -13,7 +13,7 @@ The site page `guides/installing-mods.html` mirrors this guide.
 
 | Kind | File | What it changes |
 |---|---|---|
-| Expansion pack | `.lxpack` (or a pack folder) | Adds maps, quests, fights, cards and game modes |
+| Expansion pack | `.lxpack` (or a pack folder) | Adds maps, quests, fights, cards and game modes; can also change who the party is (`party.toml`) |
 | Disc patch | `.ppf` | Changes the disc's own data: a randomizer seed, a translation, textures |
 | Translation pack | `.yaml` | The game's text in another language; becomes a disc patch |
 | Texture pack | `.pack.json` | Replacement images; becomes a disc patch |
@@ -33,10 +33,31 @@ subcommand) takes every kind of mod the same way: **drop the file on its
 window**, or pick it with a button. While a file is dragged over the window,
 the help box says what dropping it will do.
 
+### The Mods page
+
+*Mods...* on the launcher opens the **Mods page** in the right column. It
+lists, top to bottom:
+
+- **Expansion packs on**, in your order, each with its place (*On 1*, *On 2*).
+  `Enter` turns one off; `Shift+Up` / `Shift+Down` moves it in the order.
+- **Installed, off**: every other pack found. `Enter` turns one on, after the
+  packs already on.
+- **Add a pack...** (a file dialog) and **Open packs folder** (made if it is not
+  there yet).
+- **Disc patches**: your own disc when a patched copy is in use, every patched
+  copy with its size, and *Remove N unused copies* when there are copies other
+  than the one in use.
+
+`Delete` removes the focused installed pack or patched copy, and only on a
+second press: the first one says what would go and how much space it frees.
+The disc in use, and a pack that came with the game or lives outside the
+packs folder, are never removed here. When the packs on cannot play together,
+the page and the help box name each clash.
+
 ### Expansion packs
 
-- **Drop an `.lxpack`** on the launcher, or press *Expansion pack...*. The
-  button steps through the packs already installed, then opens a file dialog.
+- **Drop an `.lxpack`** on the launcher, or use *Add a pack...* on the Mods
+  page.
 - **It is checked** with the same validator the game runs. A pack with errors
   is refused, and the help box lists the first few. A good one shows on the
   button by its short name (*Pack: Sample*).
@@ -45,10 +66,13 @@ the help box says what dropping it will do.
   after you tidy the download away. Dropping a newer version of the same pack
   replaces the older one. A pack *folder* is read where it is, so a creator's
   edits show the next time it loads.
-- **Play.** New Game and Continue now play with the pack. The choice is
+- **It is turned on**, after any packs already on. The button names the first
+  pack and how many more are on (*Pack: Sample +1*).
+- **Play.** New Game and Continue now play with the packs on. The choice is
   remembered between runs.
-- **Turn it off** with `Delete` or a right-click on the pack button.
-  **Uninstall** it by deleting its file from the packs folder.
+- **Turn one off** on the Mods page; `Delete` or a right-click on the *Mods*
+  button turns them all off. **Uninstall** one with `Delete` (twice) on its
+  row.
 
 The packs folder is `packs/` inside the folder the *Saves folder* button opens:
 
@@ -77,8 +101,10 @@ place (not during a fight, a movie or an open menu), and the `F12` Tools page's
 - **Go back** to your unpatched disc with a right-click on *Change disc...*:
   the original is the disc it offers back. A second patch is always applied to
   the original, never on top of an earlier patch's copy.
-- **Clean up** by deleting the copies in `patched/`. Each one is a full disc,
-  about 470 MB.
+- **Clean up** on the Mods page: each copy is a full disc, about 470 MB, so
+  after a new patch the help box says how many older copies there are and how
+  much they hold. Nothing is deleted until you press `Delete` twice on a copy,
+  or `Enter` twice on *Remove N unused copies*.
 
 A patch that was made for another disc is refused before anything is written:
 one that writes past the end of your image, carries a validation block that
@@ -101,12 +127,16 @@ the saves, a disc image to the disc.
 
 - Load your disc first: a pack plays over it.
 - **Drop an `.lxpack`**, or pick one with *Install another pack*. It is checked,
-  installed in this browser's pack library and turned on.
+  installed in this browser's pack library and turned on, beside any packs
+  already on.
 - The library keeps installed packs between visits, each with its cover,
   version and authors, and says under a pack's row when it needs a pack you
   have not installed or conflicts with one you have.
-- Every visit starts with no pack on: a row's *Enable* turns one on, *Disable*
-  turns it off, and *Remove* deletes it from the browser.
+- Every visit starts with no pack on: a row's *Enable* adds it to the packs on,
+  an enabled row's *Up* / *Down* change the order and its *Disable* turns it
+  off, the card's *Disable* turns them all off, and *Remove* deletes a pack
+  from the browser. A line over the list gives the load order and any
+  overrides.
 
 ### Disc patches
 
@@ -149,20 +179,46 @@ translation workflow is [translating.md](translating.md).
 
 ## Using several mods at once
 
-- **One expansion pack and one disc patch** play together: a randomized or
-  translated disc with a pack on top.
-- **One expansion pack at a time.** A pack can name packs it builds on
-  (`requires`) or cannot run with (`conflicts`); the play page's library and
-  the validator report those, but the engine loads only the active pack
-  ([one active pack](../formats/expansion-pack.md#one-active-pack)).
+- **Several expansion packs** play together, with one disc patch under them.
+- **Load order.** A pack that another one `requires` always loads first;
+  otherwise the packs load in the order you put them in. A later pack wins a
+  setting both set (the XP curve, a multiplier), and the launcher's log and
+  the play page's load-order line name each override.
+- **Clashes.** Two packs that define the same thing - the same quest, dialog
+  line, card or map - cannot play together unless the later one `requires`
+  the earlier (then it replaces that thing on purpose). The set is refused
+  before the game starts, and each clash is named: *sample and clash both
+  define dialog.toml: lines.guide_intro*. A pack that `requires` a pack you
+  have not turned on, or whose `conflicts` names one you have, is refused the
+  same way. How sets are merged:
+  [one active pack](../formats/expansion-pack.md#one-active-pack).
+- **One party change per set.** At most one of the packs on may change who the
+  party is (`party.toml`, [below](#packs-that-change-the-party)).
 - **One disc patch at a time.** Patches are not stacked, because two patches
   made against the same disc can overwrite the same bytes. To combine a
   randomizer seed, a translation and textures, make them in **one** ROM
   patcher run (or one `legaia-patcher` run), which gives one patch holding all
   of them.
 
+## Packs that change the party
+
+A pack with a `party.toml` (such as a play-as-Delilas pack) dresses the heroes
+in other models. The change is made to the game's boot files, from your own
+disc, as the game starts with the pack:
+
+- **Desktop:** it takes effect when the game starts with the pack on.
+  Switching packs inside a running game does not undo it: quit and start
+  again without the pack.
+- **Browser:** enabling the pack restarts the disc with the new party ("enter
+  the game again"). *Disable* and *End* do not undo it either: load the disc
+  again (or reload the page) for the original party.
+
+How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
+
 ## Saves made with mods
 
+- A save made with a set of expansion packs keeps the packs' progress under
+  the first pack's id, so load it with the same packs on.
 - A save made with an expansion pack carries the pack's progress in a block of
   its own. Loading it without the pack still works: the game says the pack is
   not loaded and keeps that progress to write back on the next save
@@ -177,13 +233,16 @@ translation workflow is [translating.md](translating.md).
 
 | | Desktop launcher | Browser play page |
 |---|---|---|
-| Add a pack | Drop it, or *Expansion pack...* | Drop it anywhere, or *Install another pack* |
+| See and order mods | *Mods...* page | *Mods* panel |
+| Add a pack | Drop it, or *Add a pack...* | Drop it anywhere, or *Install another pack* |
 | Where packs are kept | `packs/` in the saves folder | The browser's pack library |
-| Turn a pack off | `Delete` on the pack button | *Disable* |
+| Turn a pack off | `Enter` on its Mods row | *Disable* on its row |
+| Reorder packs | `Shift+Up` / `Shift+Down` | *Up* / *Down* |
+| Remove a patched copy | `Delete` twice on its Mods row | No copy is made |
 | Add a disc patch | Drop it, or *Change disc...* | Drop it anywhere, or *Play a disc patch* |
 | How a patch is applied | A patched copy in `patched/` | Laid over the disc as it is read |
 | How long a patch stays | Until you change disc | This visit |
-| Packs at once | One | One |
+| Packs at once | Several, one party change | Several, one party change |
 | Pack from a link | No | `?pack=<url>` |
 
 ## When something goes wrong
@@ -192,6 +251,8 @@ translation workflow is [translating.md](translating.md).
 |---|---|---|
 | *... has N error(s) and was not loaded* | The pack fails the validator | Tell the pack's author; the listed errors are what to fix |
 | *Needs id@version: not installed* | The pack builds on another pack | Install that pack too |
+| *These packs cannot play together: a and b both define ...* | Two packs define the same thing | Turn one off, or ask an author to `requires` the other |
+| *... each carry a party override* | Two packs change the party | Keep one of them on |
 | *was made for a different disc* | The patch targets another disc or build | Use a patch made for the USA disc (`SCUS-94254`) |
 | *Choose your own Legend of Legaia (USA) disc first* | No unpatched disc is known yet | Choose your disc, then drop the patch again |
 | *The pack could not be fetched* | The site hosting it does not allow other pages to read it | Download the `.lxpack` and drop it on the page |
@@ -201,6 +262,7 @@ translation workflow is [translating.md](translating.md).
 
 - [contributing-mods.md](contributing-mods.md) - sharing a mod you made, and what it must never contain.
 - [making-expansion-packs.md](making-expansion-packs.md) - making a pack in the workbench or a text editor.
+- [modding-sdk.md](modding-sdk.md) - building a pack from text files with `legaia-mod`.
 - [modding-and-translation.md](modding-and-translation.md) - the patcher's randomizer, texture and translation tools.
 - [translating.md](translating.md) - a language pack, step by step.
 - [playing-and-viewing.md](playing-and-viewing.md) - the engine itself.

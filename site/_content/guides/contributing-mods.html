@@ -21,7 +21,7 @@
   <table>
     <thead><tr><th>Kind</th><th>Share</th><th>Made with</th></tr></thead>
     <tbody>
-      <tr><td>Expansion pack</td><td>The <code>.lxpack</code> bundle</td><td>The expansion workbench, or <code>asset expansion bundle</code></td></tr>
+      <tr><td>Expansion pack</td><td>The <code>.lxpack</code> bundle</td><td>The expansion workbench, the modding SDK (<code>legaia-mod</code>), or <code>asset expansion bundle</code></td></tr>
       <tr><td>Randomizer run</td><td>The seed and options, or the <code>.ppf</code></td><td>The ROM patcher, or <code>legaia-patcher randomize --patch</code></td></tr>
       <tr><td>Translation</td><td>The stripped language pack (<code>.yaml</code>), or the <code>.ppf</code></td><td>The ROM patcher, or <code>legaia-patcher translate strip</code> / <code>import --patch</code></td></tr>
       <tr><td>Retexture</td><td>The texture pack (<code>.pack.json</code>), or the <code>.ppf</code></td><td>The ROM patcher's <em>Texture replacement</em> section, or <code>legaia-patcher tim-replace --patch</code></td></tr>
@@ -34,8 +34,8 @@
   <h2>Expansion packs</h2>
   <p>A pack is a folder of TOML files plus your own assets, bundled into one <code>.lxpack</code> to share.</p>
   <ol class="steps steps-vertical">
-    <li><b>Make it</b><span>in the <a href="../tooling/expansion-workbench.html">expansion workbench</a> or a text editor (<a href="making-expansion-packs.html">making a pack</a>; the format is <a href="../formats/expansion-pack.html">expansion packs</a>).</span></li>
-    <li><b>Fill in the manifest</b><span><code>pack.toml</code>: a lowercase <code>id</code> that stays the same forever (saves key on it), a <code>version</code> you raise on every release, your <code>authors</code>, a <code>description</code> and a <code>license</code>. A pack that builds on another names it in <code>requires</code> (<code>"other_pack@^1"</code>); one that cannot run beside another names it in <code>conflicts</code>.</span></li>
+    <li><b>Make it</b><span>in the <a href="../tooling/expansion-workbench.html">expansion workbench</a> (<a href="making-expansion-packs.html">making a pack</a>), or from text files with <a href="modding-sdk.html">the modding SDK</a>: <code>legaia-mod</code> compiles a source folder, event scripts included, to an <code>.lxpack</code> and opens one back into source. The format is <a href="../formats/expansion-pack.html">expansion packs</a>.</span></li>
+    <li><b>Fill in the manifest</b><span><code>pack.toml</code>: a lowercase <code>id</code> that stays the same forever (saves key on it), a <code>version</code> you raise on every release, your <code>authors</code>, a <code>description</code> and a <code>license</code>. A pack that builds on another names it in <code>requires</code> (<code>"other_pack@^1"</code>); one that cannot run beside another names it in <code>conflicts</code>. Players can turn several packs on at once: a pack that builds on yours must <code>requires</code> it to replace any of your content, or the set is refused as a clash (<a href="installing-mods.html#several">several mods at once</a>). Prefix your content ids with something of your own (<code>harbor_...</code>) so they do not collide with another pack's.</span></li>
     <li><b>Check it</b><span><code>asset expansion validate &lt;dir&gt;</code> runs the validator the engine runs; the workbench re-runs it after every edit with your disc resolving each coordinate. A pack with an error does not load.</span></li>
     <li><b>Bundle it</b><span><code>asset expansion bundle &lt;dir&gt; --out &lt;id&gt;.lxpack</code>, or the workbench's <em>Save .lxpack</em>. Bundling refuses a pack that fails validation.</span></li>
     <li><b>Test it</b><span>Drop the <code>.lxpack</code> on the launcher or the play page, or run <code>legaia-engine play-window --expansion &lt;dir&gt; --map &lt;id&gt; --expansion-watch</code> to walk onto a map and reload on every save.</span></li>
@@ -78,6 +78,7 @@ music      = { kind = "bgm", id = 12 }                # a sound-test track</code
     <span class="see-also-label">Guides</span>
     <a href="installing-mods.html">Installing and using mods</a>
     <a href="making-expansion-packs.html">Making a pack</a>
+    <a href="modding-sdk.html">The modding SDK</a>
     <a href="../formats/expansion-pack.html">The pack format</a>
     <a href="modding-and-translation.html">Modding and translation</a>
   </div>

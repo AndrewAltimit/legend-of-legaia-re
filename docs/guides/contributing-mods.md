@@ -32,7 +32,7 @@ responsibility.
 
 | Kind | Share | Made with |
 |---|---|---|
-| Expansion pack | The `.lxpack` bundle | The expansion workbench, or `asset expansion bundle` |
+| Expansion pack | The `.lxpack` bundle | The expansion workbench, the modding SDK (`legaia-mod`), or `asset expansion bundle` |
 | Randomizer run | The seed and options, or the `.ppf` | The ROM patcher page, or `legaia-patcher randomize --patch` |
 | Translation | The stripped language pack (`.yaml`), or the `.ppf` | The ROM patcher page, or `legaia-patcher translate strip` / `import --patch` |
 | Retexture | The texture pack (`.pack.json`), or the `.ppf` | The ROM patcher's *Texture replacement* section, or `legaia-patcher tim-replace --patch` |
@@ -50,16 +50,22 @@ run.
 A pack is a folder of TOML files plus your own assets, bundled into one
 `.lxpack` to share.
 
-1. **Make it** in the expansion workbench or a text editor
-   ([making-expansion-packs.md](making-expansion-packs.md)). The authoring
-   format is [expansion-pack.md](../formats/expansion-pack.md); the
-   command-line authoring tools have their own guide alongside it in this
-   folder.
+1. **Make it** in the expansion workbench
+   ([making-expansion-packs.md](making-expansion-packs.md)), or from text files
+   with the modding SDK ([modding-sdk.md](modding-sdk.md): `legaia-mod`
+   compiles a source folder, event scripts included, to an `.lxpack` and opens
+   one back into source). The authoring format is
+   [expansion-pack.md](../formats/expansion-pack.md).
 2. **Fill in the manifest** (`pack.toml`): a lowercase `id` that stays the
    same forever (saves key on it), a `version` you raise on every release, your
    `authors`, a `description` and a `license`. A pack that builds on another
    names it in `requires` (`"other_pack@^1"`); one that cannot run beside
-   another names it in `conflicts`.
+   another names it in `conflicts`. Players can turn several packs on at
+   once: a pack that builds on yours must `requires` it to replace any of
+   your content, or the set is refused as a clash (see
+   [using several mods at once](installing-mods.md#using-several-mods-at-once)).
+   Prefix your content ids with something of your own (`harbor_...`) so they
+   do not collide with another pack's.
 3. **Check it.** `asset expansion validate <dir>` runs the validator the engine
    runs; the workbench re-runs it after every edit with your disc resolving each
    coordinate. A pack with an error does not load.
@@ -140,6 +146,7 @@ The repository's README covers building and the checks a change must pass.
 
 - [installing-mods.md](installing-mods.md) - how players add what you share.
 - [making-expansion-packs.md](making-expansion-packs.md) - a first pack, step by step.
+- [modding-sdk.md](modding-sdk.md) - a pack from text files, with `legaia-mod`.
 - [expansion-pack.md](../formats/expansion-pack.md) - the pack format.
 - [modding-and-translation.md](modding-and-translation.md) - the patcher's tools.
 - [translation/](../tooling/translation/index.md) - what a language pack may contain.
