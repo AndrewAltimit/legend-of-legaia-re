@@ -75,7 +75,7 @@
     <p>That gap has its own measurement, a third denominator rather than a refinement of this one. <a href="byte-accounting.html">Byte accounting</a> reports, per entry, which bytes a parser actually claims, and <code>scripts/ci/byte-account-coverage.py --check</code> ratchets it the way this page's gate ratchets the code figure.</p>
   </aside>
   <h3 id="shares-not-totals">Quote the shares, not the totals</h3>
-  <p>The data denominator counts some disc bytes more than once. Entry weights use <code>max(indexed_size_sectors, footprint_sectors)</code>, and only the footprint is an entry's real extent (see <a href="../formats/prot.html">PROT TOC</a>), so the totals run to roughly 2.5&times; the archive's real size.</p>
+  <p>The data denominator counts some disc bytes more than once. Entry weights use <code>max(indexed_size_sectors, footprint_sectors)</code>, and only the footprint is an entry's real extent (see <a href="../formats/prot.html#toc-p5-is-not-an-entry-size">PROT TOC</a>), so the totals run to roughly 2.5&times; the archive's real size.</p>
   <p>So <strong>quote the shares, not the totals</strong>. When a single entry's weight makes a residue look significant, check its footprint first.</p>
   <h3 id="statistical-class">A statistical class is not a verdict</h3>
   <p><code>asset categorize</code> ends in a statistical fallback that buckets unclaimed entries by zero fraction and entropy (<code>mostly_zeros</code>, <code>unknown_low_entropy</code>, ...). When reading the per-class table:</p>
@@ -97,6 +97,37 @@
     <li><b>Split</b><span>It splits the gaps into <strong>code</strong> and <strong>data</strong>. A PlayStation executable's text segment carries read-only data in the same span, and counting string tables as "un-decompiled code" would understate coverage badly.</span></li>
     <li><b>Classify</b><span>Each gap is classified statistically (share of plausible MIPS opcodes, density of <code>0x80xxxxxx</code> pointer words), checked against a known-code control region.</span></li>
   </ol>
+  <h3 id="content_bytes-is-longer-than-the-images-own-code-the-inherited-tail"><code>content_bytes</code> is longer than the image's own code: the inherited tail</h3>
+  <p><code>content_bytes</code> is a <strong>sector</strong> extent, and the packer that laid the disc wrote each overlay into a buffer it did not clear first. A module shorter than that buffer therefore flushes its own bytes and then whatever the previous, longer module left behind - inside <code>content_bytes</code>, at the file offsets that module occupies. Counting the residue puts one module's code in another module's denominator, and no dump of the shorter module can ever close it.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two overlay images laid side by side by file offset. The donor, a longer module, fills the packer buffer with its own code. The recipient, a shorter module, writes its own code over the start of the same buffer; past its own end the buffer still holds the donor's bytes, up to the end of the recipient's sector extent content_bytes. Where the two images are byte-equal at the same file offset through the end of the recipient's content, that run is the recipient's inherited tail, and both the coverage denominator and the attribution sweep cut it.">
+      <text class="dg-sub dg-start" x="20" y="22">file offset 0</text>
+      <text class="dg-sub" x="840" y="22" style="text-anchor:end">sector extent</text>
+      <text class="dg-label dg-start" x="20" y="54">donor</text>
+      <rect class="dg-node" x="120" y="36" width="720" height="30" rx="3"/>
+      <text class="dg-sub" x="480" y="56">a longer module's own code and data</text>
+      <text class="dg-label dg-start" x="20" y="114">recipient</text>
+      <rect class="dg-node-accent" x="120" y="96" width="420" height="30" rx="3"/>
+      <text class="dg-sub" x="330" y="116">its own code</text>
+      <rect class="dg-node-warn" x="540" y="96" width="240" height="30" rx="3"/>
+      <text class="dg-sub" x="660" y="116">inherited tail</text>
+      <path class="dg-edge-dim" d="M540 70 L540 92"/>
+      <path class="dg-edge-dim" d="M780 70 L780 92"/>
+      <text class="dg-sub" x="660" y="86">byte-equal at the same offsets</text>
+      <path class="dg-edge-dim" d="M780 130 L780 150"/>
+      <text class="dg-sub" x="780" y="166"><tspan>end of content_bytes</tspan></text>
+      <text class="dg-sub dg-start" x="120" y="190">Denominator and attribution sweep both stop at the tail's start.</text>
+    </svg>
+    <figcaption>A shorter module flushes the packer buffer with its own bytes and then the longer module's leftovers. The tail is found by byte equality at the same file offset, never inferred.</figcaption>
+  </figure>
+  <p>The run is found by byte equality rather than inferred. Images are compared at the <strong>same file offset</strong>: where another image reproduces this image's bytes from some offset through the end of its content, everything from that offset is this image's <strong>inherited tail</strong>. Both the coverage denominator and the <a href="#attribution">attribution sweep</a> take the cut, so a row is measured against its own code and the sweep asks its at-VA question of its own code. The rule lives in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ghidra-analysis/inherited_tail.py"><code>scripts/ghidra-analysis/inherited_tail.py</code></a>.</p>
+  <p>Three guards, the last of them in place of two restrictions that would lose real residue:</p>
+  <ul class="bullets">
+    <li><strong>A minimum length.</strong> At <code>MIN_TAIL_BYTES</code> the match is sixteen instructions long <em>and</em> runs to the end of the file, which no shared library routine does unless it is the last thing linked.</li>
+    <li><strong>A donor long enough to have written those offsets.</strong> A <em>strictly longer</em> image is one unconditionally. An <strong>equal-extent</strong> image can be one too - <code>content_bytes</code> is the PROT entry's sector extent, so two modules that round to the same number of sectors read as equal length while one really does hold more content - and it is admitted only where the bytes settle which of the two owns the shared suffix: the donor's structural own-content end must lie <strong>above</strong> the shared start and the recipient's must not.</li>
+    <li><strong>No link-base restriction.</strong> The mastering buffer is indexed by file offset, so the donor's load address is irrelevant, and the loudest cases in the whole set are cross-base: PROT 0904 / 0912 / 0917 / 0918 / 0922 end in PROT 0899's menu code, and <code>gameover</code> in <code>world_map_render</code>'s.</li>
+  </ul>
+  <p>The &ldquo;structural own-content end&rdquo; is a parser's answer, not a statistic: for a slot-B module it is the top of the spawn-record chain, otherwise the end of the frame-matched code partition (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ghidra-analysis/slot_b_band.py"><code>slot_b_band.content_end</code></a>, the host-side mirror of <code>legaia_overlay_images::slot_b_module::content_end</code>). It is deliberately <em>not</em> the frame partition alone, because a donor's whole function can sit in the tail and frame-match there: PROT 0949's code partition reaches file <code>0x1B8C</code> while its own content stops at <code>0x1828</code>, and the body at <code>0x801F8504</code> in between is PROT 0948's stager.</p>
   <h3 id="gap-shapes">A code gap is not automatically un-analysed code</h3>
   <p>The report classifies each code gap by <em>shape</em>, and only one of them is work:</p>
   <table class="stack">

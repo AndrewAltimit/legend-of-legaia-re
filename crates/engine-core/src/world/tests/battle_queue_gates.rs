@@ -483,3 +483,25 @@ fn the_innate_cap_outlives_the_tracker() {
     w.notify_art_used(0, 0x1F);
     assert!(w.party.tactical_arts.is_learned(0, 0x1F));
 }
+
+/// Retail's arts-entry gauge build stores the Low command's cost byte into
+/// `ctx[+0x16]` (`0x801D3B3C`, `i = 2` of the `[0x0C, 0x0F, 0x0E, 0x0D]`
+/// walk), the byte the War God Icon's pass counter lives in. A hand-typed
+/// turn therefore opens with the counter past the bound, and an attacker
+/// already in reach (no state-`0x19` exit to clear it) gets no second pass.
+#[test]
+fn the_arts_entry_leaves_the_low_cost_in_the_war_god_pass_counter() {
+    let mut w = arts_world([0u8; 8]);
+    let slot = w.party_roster_slot(0);
+    w.battle.swing_costs[slot] = [0x1E, 0x1E, 0x2D, 0x3C];
+    w.battle_ctx.attack_x2_pass = 0;
+    w.open_arts_command_input(0);
+    assert_eq!(
+        w.battle_ctx.attack_x2_pass, 0x2D,
+        "the Low command (0x0E, costs[2]) lands on the pass counter"
+    );
+    assert!(
+        w.battle_ctx.attack_x2_pass >= legaia_engine_battle_vm::battle_action::ATTACK_X2_PASS_BOUND,
+        "a manual entry reads as the second pass already spent"
+    );
+}

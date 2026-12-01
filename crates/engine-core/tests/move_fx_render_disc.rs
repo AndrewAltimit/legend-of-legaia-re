@@ -95,9 +95,9 @@ fn move_fx_spawns_library_mesh_parts_from_real_overlay() {
             .unwrap()
             .fx_for_move_id(0x06)
             .unwrap();
-        fx.contact_effects
+        fx.flight_effects
             .iter()
-            .chain(fx.launch_effects.iter())
+            .chain(fx.landing_effects.iter())
             .filter(|e| matches!(e.entry, EffectListEntry::AltEffect(_)))
             .count()
     };
@@ -238,9 +238,9 @@ fn alt_effect_only_moves_still_fire_the_2d_pool() {
             .filter_map(|id| cat.fx_for_move_id(id).map(|fx| (id, fx)))
             .filter_map(|(id, fx)| {
                 let entries: Vec<_> = fx
-                    .contact_effects
+                    .flight_effects
                     .iter()
-                    .chain(fx.launch_effects.iter())
+                    .chain(fx.landing_effects.iter())
                     .map(|e| e.entry)
                     .collect();
                 let alts = entries

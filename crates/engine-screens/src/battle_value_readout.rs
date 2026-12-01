@@ -65,14 +65,12 @@ pub fn battle_value_readout_layout(
     vp: &[f32; 16],
     world_scale: f32,
 ) -> Option<ValueReadoutLayout> {
-    // The anchor rides its body on the drawn phase (`World::battle_draw_shift`,
-    // the smooth battle camera's frame; zero off), so a numeral keeps the
-    // place over the drawn body it holds over the live one.
+    // The anchor rides its body on the drawn phase
+    // (`World::battle_draw_readout_trio`, the smooth battle camera's frame;
+    // the live trio off), so a numeral keeps the place over the drawn body
+    // it holds over the live one.
     battle_value_readout_layout_with(world, hud, vp, world_scale, |slot| {
-        let d = world.battle_draw_shift(usize::from(slot));
-        world
-            .battle_readout_trio(usize::from(slot))
-            .map(|t| [t[0] + d[0], t[1] + d[1], t[2] + d[2]])
+        world.battle_draw_readout_trio(usize::from(slot))
     })
 }
 
@@ -121,13 +119,21 @@ pub fn battle_value_readout_layout_with(
         let Some(trio) = trio_of(p.slot) else {
             continue;
         };
-        let cells = legaia_engine_ui::battle_numerals::popup_value_cells_at_step(
+        // A numeral climbs and grows its timer's step once a battle frame
+        // (`FUN_801DF6B8`). Under the smooth battle camera the climb into
+        // this draw is carried back on the drawn phase
+        // (`World::battle_draw_lag`, zero off), so the numeral rises and
+        // grows with the bodies and the camera rather than in stairs; a
+        // numeral on its first draw has no climb and stands where it spawned.
+        let carry = world.battle_draw_lag() * f32::from(p.rise_step);
+        let cells = legaia_engine_ui::battle_numerals::popup_value_cells_carried(
             vp,
             world_scale,
             trio,
             p.amount,
             age,
             step,
+            carry,
         );
         if !cells.is_empty() {
             runs.push(ValueRun {

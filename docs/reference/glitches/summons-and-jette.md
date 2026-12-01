@@ -554,6 +554,16 @@ What the "real" Jette carries after an odd roll:
 | Attack, defences, intelligence, speed, action gauge | Record values plus the battle-load boost. Stat changes made during the fight stay on the decoy. |
 | Seat | From its old seat to `3 + old ctx[+1]`: seat 3 to seat 4 on the first Clone, to seat 5 on the second. |
 
+### What the port does
+
+The port reproduces the coin, the seat move and the refill. `glare_divide_split_tick` throws the
+same `rand() & 1` and weakens the loser, and `World::apply_glare_divide_split` keeps the caster's
+display state for the newcomer but rebuilds its simulation from the monster record through the
+seat seed battle entry runs (`World::seed_monster_seat_stats`, the port of `FUN_80054CB0`'s
+stat block): record HP maximum, MP, action gauge and stats, no ailments and no stat changes, then
+the caster's current HP. On an odd roll the real Jette in the new seat therefore has his MP back,
+as on retail.
+
 ### Addresses
 
 | Address | Image | What | Evidence |

@@ -316,7 +316,7 @@ impl WalkFilm {
             if world.toggles.field_frame_cost
                 && std::env::var_os("LEGAIA_RC_NO_COST_ANCHOR").is_none()
             {
-                anchor_cost = Some(cost);
+                anchor_cost = Some(anchor_level(&history, cursor, cost));
             }
         }
         let hold_first = seat_frame_phase(&mut session.host.world, retail.vsync_phase);
@@ -492,8 +492,14 @@ impl WalkFilm {
         // `s2_rimelm_town01` (countdown `30`) left `map01` forty vsyncs after
         // retail. A harness seat; `LEGAIA_RC_NO_DEPART_SEAT=1` keeps the
         // engine's.
+        // Only with the actor live: the screen byte stays `0x80` past an
+        // arrival, so `drake_castle_to_worldmap` (no departure in flight,
+        // the byte up and `gp+0x710` reading in range) handed its countdown
+        // to the hold its own exit opened three ticks in and left Drake
+        // Castle on the crossing frame where retail runs `74` vsyncs on.
         let mut depart_seat = retail
             .departure_countdown
+            .filter(|_| retail.departure_state.is_some())
             .filter(|_| std::env::var_os("LEGAIA_RC_NO_DEPART_SEAT").is_none());
         let mut depart_spent = 0i32;
         // The pad the state's last frame latched: the frame after the save
@@ -894,7 +900,10 @@ impl WalkFilm {
                 ms.world_x,
                 ms.world_y,
                 ms.world_z,
-                ms.render_26,
+                // Retail's heading space, as the placements' rows below: the
+                // engine's `0` faces `+Z`, retail's `+0x26` is half a turn
+                // round, so the raw word read `2048` off retail's on every film.
+                ms.render_26.wrapping_sub(0x800),
                 0,
                 g[0] as i16,
                 g[1] as i16,
@@ -1127,6 +1136,42 @@ fn seat_npc_clip_ids(session: &mut NativeSession, retail: &RetailObs) {
     }
 }
 
+/// The level a walk film anchors the frame-cost model on
+/// (`World::anchor_field_frame_cost`): the median of the ring's newest
+/// [`ANCHOR_SAMPLES`] samples under the `0x2BC` clamp, not the newest alone.
+/// One frame's time carries its own interrupts - a score's note burst, a CD
+/// completion - which the model prices as they come
+/// (`World::charge_score_vblank`), so a level taken off one sample counts a
+/// burst twice: `kor4_field_route_walk`'s newest reads `485` and the
+/// frames after the save `471..480`, `doman_field_card_boot`'s `449` and
+/// `438..449`. On the median the model stands on the scene's level:
+/// `doman`'s `rand()` run reads `118` of `139` where the newest sample's
+/// read `102`, and no other film of the ratchet moves. A harness seat;
+/// `LEGAIA_RC_ANCHOR_SAMPLES=1` takes the newest sample.
+fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32) -> i32 {
+    let n: usize = std::env::var("LEGAIA_RC_ANCHOR_SAMPLES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(ANCHOR_SAMPLES)
+        .clamp(1, 16);
+    if n == 1 {
+        return newest;
+    }
+    let mut v: Vec<i32> = (1..=n)
+        .map(|k| i32::from(history[(cursor + 16 - k) & 0xF]))
+        .filter(|&c| c > 0 && c < 0x2BC)
+        .collect();
+    if v.is_empty() {
+        return newest;
+    }
+    v.sort_unstable();
+    v[v.len() / 2]
+}
+
+/// How many of the ring's newest samples [`anchor_level`] takes the median
+/// of.
+const ANCHOR_SAMPLES: usize = 8;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1180,5 +1225,18 @@ mod tests {
         w.clock.actor_vsync_accum = 1;
         assert!(!seat_frame_phase(&mut w, 7));
         assert_eq!(w.clock.actor_vsync_accum, 1);
+    }
+
+    /// The anchor takes the median of the ring's newest eight samples
+    /// under the clamp, not the newest alone.
+    #[test]
+    fn the_anchor_is_the_rings_recent_median() {
+        let history = [
+            473, 465, 474, 471, 478, 483, 473, 483, 474, 480, 479, 483, 485, 480, 486, 480,
+        ];
+        assert_eq!(super::anchor_level(&history, 13, 485), 483);
+        let mut clamped = history;
+        clamped[12] = 0x2BC;
+        assert_eq!(super::anchor_level(&clamped, 13, 0x2BC), 480);
     }
 }

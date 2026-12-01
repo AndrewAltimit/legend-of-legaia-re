@@ -9,58 +9,21 @@ impl PlayWindowApp {
     /// below-10 states - the `1 2 3 READY... GO!` banner - before the beat
     /// clock starts) and starts the song when it clears.
     ///
-    /// Mirrors the disc-gated `dance_minigame_real` test's overlay path: read
-    /// the raw PROT entry, lift it to its statically-recovered loaded form via
-    /// [`static_overlay::as_loaded`], then parse through
-    /// [`DanceGame::from_overlay_for_mode`].
+    /// The entry is `SceneHost::start_dance_mode`, shared with the play
+    /// page's picker.
     pub(in crate::window) fn start_dance_minigame_mode(
         &mut self,
         mode: legaia_engine_minigames::dance::DanceMode,
     ) -> bool {
-        use legaia_overlay_images::static_overlay;
-        let Some(rec) = static_overlay::overlay_map()
-            .by_prot_index(legaia_minigame_formats::dance_chart::DANCE_OVERLAY_PROT_INDEX as u32)
-        else {
-            log::warn!("dance: overlay 0980 absent from the static-overlay map");
-            return false;
-        };
-        let raw = match self.session.host.index.entry_bytes_extended(rec.prot_index) {
-            Ok(b) => b,
-            Err(e) => {
-                log::warn!("dance: PROT {} read failed: {e:#}", rec.prot_index);
-                return false;
-            }
-        };
-        let loaded = match static_overlay::as_loaded(&raw, rec) {
-            Ok(b) => b,
-            Err(e) => {
-                log::warn!("dance: as_loaded failed: {e:#}");
-                return false;
-            }
-        };
-        match legaia_engine_minigames::dance::DanceGame::from_overlay_for_mode(&loaded, mode) {
-            Some(mut game) => {
-                // The hall's choreography bank times each judge move.
-                if let Some(bank) = legaia_engine_minigame_scenes::dance_venue::dance_clip_bank(
-                    &self.session.host.index,
-                ) {
-                    game.attach_clip_bank(&bank);
-                }
-                self.session.host.stage_dance_sfx_bundle();
-                // `World::enter_dance` arms the count-in, the how-to tutorial
-                // actor and the pending song id; the world's dance tick holds
-                // the beat clock off until the banner clears. This window used
-                // to hold the parsed game pending behind a count-in driver of
-                // its own, which is why the door-warp entry - the one a player
-                // reaches - had no count-in on either host.
-                self.session.host.world.enter_dance(game);
-                true
-            }
-            None => {
-                log::warn!("dance: step-chart parse failed");
-                false
-            }
+        // The scene host's entry, the one the play page's picker takes: the
+        // overlay, the chart for `mode`, the hall's clip bank and SFX bundle,
+        // then `World::enter_dance` (the count-in, the how-to tutorial actor
+        // and the pending song id).
+        let entered = self.session.host.start_dance_mode(mode);
+        if !entered {
+            log::warn!("dance: overlay 0980 did not read or its step chart did not parse");
         }
+        entered
     }
 }
 

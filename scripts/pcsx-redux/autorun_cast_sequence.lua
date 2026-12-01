@@ -171,7 +171,8 @@
 --                        vsync before the inject while the action state is
 --                        a strike / return / Done one (0x1E..0x20, 0x50..0x5A)
 --                        (pre_NNNNN.raw, named in pre.csv's shot column):
---                        which pass's pose the display shows
+--                        which pass's pose the display shows; 2 also
+--                        shoots the action seed and the walk-in (0x0C..0x1D)
 --   LEGAIA_PARK          quit when the action state and the module phase
 --                        have not moved for this
 --                        many vsyncs after the inject (900): a cast the
@@ -216,6 +217,11 @@ local TAIL         = probe.getenv_num("LEGAIA_TAIL", 60)
 local PARK         = probe.getenv_num("LEGAIA_PARK", 900)
 local PRE_TRACE    = probe.getenv_num("LEGAIA_PRE_TRACE", 0) ~= 0
 local PRE_SHOTS    = probe.getenv_num("LEGAIA_PRE_SHOTS", 0) ~= 0
+-- LEGAIA_PRE_SHOTS=2 also shoots the action seed and the walk-in (0x0C..0x1D):
+-- the seed recentre's frame and the approach run.
+local PRE_SHOTS_SEED = probe.getenv_num("LEGAIA_PRE_SHOTS", 0) == 2
+-- On the probe table: the capture callback is at luajit's upvalue limit.
+probe.pre_shots_seed = PRE_SHOTS_SEED
 local RAM_AT = {}
 for v in string.gmatch(probe.getenv("LEGAIA_RAM_AT", ""), "[^,]+") do
     RAM_AT[tonumber(v)] = true
@@ -531,7 +537,8 @@ local function pre_cam_cols(cx, st7, elapsed)
         tw[#tw + 1] = string.format("%d:%d", s16(cx + 0x118C + k * 4), s16(cx + 0x118C + k * 4 + 2))
     end
     local shot = ""
-    if PRE_SHOTS and ((st7 >= 0x1E and st7 <= 0x20) or (st7 >= 0x50 and st7 <= 0x5A)) then
+    if PRE_SHOTS and ((st7 >= 0x1E and st7 <= 0x20) or (st7 >= 0x50 and st7 <= 0x5A)
+            or (PRE_SHOTS_SEED and st7 >= 0x0C and st7 <= 0x1D)) then
         local ok, ss = pcall(PCSX.GPU.takeScreenShot)
         if ok and ss ~= nil then
             shot = string.format("pre_%05d.raw", elapsed)
@@ -1192,6 +1199,10 @@ probe.run({
 
         local shot, w, h, bpp = "", 0, 0, 0
         if cast_seen and (elapsed - cast_vsync) % SHOT_EVERY == 0 and shots < MAX_SHOTS then
+            shot, w, h, bpp = take_shot(elapsed)
+        elseif not cast_seen and probe.pre_shots_seed and st7 >= 0x0C and st7 <= 0x1D then
+            -- The walk-in ahead of the cast, every vsync: an earlier
+            -- seat's seed recentre and approach (LEGAIA_PRE_SHOTS=2).
             shot, w, h, bpp = take_shot(elapsed)
         end
         if cast_seen and RAM_AT[elapsed - cast_vsync] then

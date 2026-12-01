@@ -380,6 +380,19 @@ impl LegaiaRuntime {
         self.page_toggles.tweaks.tetsu_spar_fix
     }
 
+    /// The enemy-item cursor fix, the native `--no-enemy-item-cursor-fix`
+    /// inverted (on by default): the Point Card and the Lippian Flute aim at
+    /// monsters only. Retail mode holds it off.
+    pub fn set_enemy_item_cursor_fix(&mut self, on: bool) {
+        self.page_toggles.tweaks.enemy_item_cursor_fix = on;
+        self.apply_page_toggles();
+    }
+
+    /// Whether [`Self::set_enemy_item_cursor_fix`] is on.
+    pub fn enemy_item_cursor_fix(&self) -> bool {
+        self.page_toggles.tweaks.enemy_item_cursor_fix
+    }
+
     /// The jewel fix, the native `--jewel-fix`: the boss cinematic casts
     /// respect elemental guards. Retail mode holds it off.
     pub fn set_jewel_fix(&mut self, on: bool) {
@@ -1082,6 +1095,10 @@ mod tests {
         );
         assert!(rt.shiny_seru() && rt.fortress_encounter_fix() && rt.hp_readout_guard());
         assert!(rt.tetsu_spar_fix());
+        assert!(rt.enemy_item_cursor_fix());
+        rt.set_enemy_item_cursor_fix(false);
+        assert!(!rt.enemy_item_cursor_fix());
+        rt.set_enemy_item_cursor_fix(true);
         assert!(rt.bio_castle_approach());
         rt.set_bio_castle_approach(false);
         assert!(!rt.bio_castle_approach());
@@ -1107,6 +1124,7 @@ mod tests {
             "set_exp_rate_permille",
             "set_fortress_encounter_fix",
             "set_tetsu_spar_fix",
+            "set_enemy_item_cursor_fix",
             "set_jewel_fix",
             "set_hp_readout_guard",
             "set_stone_scale_fix",

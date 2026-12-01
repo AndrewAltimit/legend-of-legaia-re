@@ -26,6 +26,7 @@ pub mod census;
 pub mod field_units;
 pub mod frame_runner;
 pub mod ledger;
+pub mod memcard;
 pub mod pcsx_state;
 
 /// Main RAM, mirrored at `0x0000_0000`, `0x8000_0000` and `0xA000_0000`.
@@ -70,6 +71,9 @@ pub type Hook = Box<dyn FnMut(&mut Regs, &mut Memory)>;
 /// A [`Hook`] that sees the whole CPU, its counters included (a `VSync`
 /// stand-in that answers from the instructions run so far).
 pub type CpuHook = Box<dyn FnMut(&mut Cpu)>;
+/// A conditional replacement: `true` means it answered the call (the run
+/// returns to `ra`), `false` that the routine runs as it is.
+pub type CpuIntercept = Box<dyn FnMut(&mut Cpu) -> bool>;
 
 /// A probe: called when the run reaches its address, before the instruction
 /// there executes, with read access to the CPU and GTE state; it changes
@@ -576,6 +580,7 @@ pub struct Cpu {
     /// [`ClosedCall::mark`].
     pub profile_mark: Option<fn(&mut Memory) -> u32>,
     cpu_hooks: HashMap<u32, CpuHook>,
+    intercepts: HashMap<u32, CpuIntercept>,
     /// Take `syscall` as the R3000 does - `EPC`, `Cause`, the status-stack
     /// push and a jump to the exception vector `0x8000_0080` - so a mapped
     /// kernel's handler runs it, instead of stopping on it.
@@ -759,6 +764,13 @@ impl Cpu {
         self.cpu_hooks.insert(va, Box::new(f));
     }
 
+    /// Answer some calls of the routine at `va`: `f` sees the whole CPU on
+    /// entry and returns whether it answered (the run then returns to `ra`,
+    /// as a hook) or the routine should run as it is.
+    pub fn intercept(&mut self, va: u32, f: impl FnMut(&mut Cpu) -> bool + 'static) {
+        self.intercepts.insert(va, Box::new(f));
+    }
+
     /// Run on from `pc` with the registers as they stand - a save state's
     /// CPU - until the run reaches `halt` for the `count`-th time (`Stop::
     /// Returned`), or `budget` instructions. Counters, the call log and open
@@ -915,6 +927,15 @@ impl Cpu {
                 pc = self.regs.r[RA];
                 next = pc.wrapping_add(4);
                 continue;
+            }
+            if let Some(mut h) = self.intercepts.remove(&pc) {
+                let answered = h(self);
+                self.intercepts.insert(pc, h);
+                if answered {
+                    pc = self.regs.r[RA];
+                    next = pc.wrapping_add(4);
+                    continue;
+                }
             }
             if let Some(mut h) = self.hooks.remove(&pc) {
                 h(&mut self.regs, &mut self.mem);

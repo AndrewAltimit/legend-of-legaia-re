@@ -806,7 +806,7 @@ pub fn battle_link_count(
                 .sum::<u32>();
         }
     }
-    for g in legaia_engine_world_views::battle_draws::battle_ghost_draws(world) {
+    for g in legaia_engine_world_views::battle_draws::battle_ghost_draws_live(world) {
         let i = usize::from(g.actor_slot);
         let Some(a) = world.actors.get(i) else {
             continue;

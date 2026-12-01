@@ -101,10 +101,27 @@
   (<a href="subsystems/engine.html#fidelity">every knob</a>). For a
   playthrough on real hardware or an emulator, the <a href="tooling/rom-patcher.html">ROM patcher</a>'s
   mods apply to your own disc.</p>
-  <figure class="screenshot">
-    <img src="img/widescreen-compare.jpg" width="1732" height="508" alt="Rim Elm at 4:3 (left) and at 16:9 (right): the same moment, with more of the village at the sides and the HUD in the same place" loading="lazy">
-    <figcaption>Widescreen by default: the same moment at <strong>4:3</strong> and at <strong>16:9</strong>. The <a href="guides/playing-and-viewing-options.html#widescreen">options guide</a> says what widens.</figcaption>
+  <figure class="screenshot wipe-compare">
+    <div class="wipe-stage">
+      <video class="wipe-video" loop muted playsinline preload="none" width="1280" height="720"
+             poster="img/widescreen-wipe.jpg" aria-hidden="true">
+        <source src="assets/widescreen-wipe.webm" type="video/webm">
+        <source src="assets/widescreen-wipe.mp4" type="video/mp4">
+      </video>
+      <img class="wipe-poster" src="img/widescreen-wipe.jpg" width="1280" height="720" alt="" loading="lazy">
+      <div class="wipe-before" aria-hidden="true"></div>
+      <div class="wipe-guides" aria-hidden="true"></div>
+      <span class="wipe-label wipe-label-before">4:3 original</span>
+      <span class="wipe-label wipe-label-after">16:9 widescreen</span>
+      <div class="wipe-handle" role="slider" tabindex="0" aria-label="Comparison divider: the original 4:3 picture to its left, 16:9 widescreen to its right"></div>
+      <button class="wipe-toggle" type="button" aria-pressed="false" aria-label="Pause the video">
+        <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l14-8z"/></svg>
+      </button>
+    </div>
+    <figcaption>Widescreen by default: drag the divider across Rim Elm, the world map and a Gimard summon. Left of it is the original <strong>4:3</strong> picture, right of it the port at <strong>16:9</strong>, the same frames with more of the world at the sides and the HUD where it was. The <a href="guides/playing-and-viewing-options.html#widescreen">options guide</a> says what widens.</figcaption>
   </figure>
+  <script src="js/wipe-compare.js"></script>
   <!-- `#progress` is linked from the measurement pages; keep the id. -->
   <div id="progress">
   <!--PROGRESS_METER-->

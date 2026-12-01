@@ -79,8 +79,14 @@ pub enum PadScript {
     /// Cross tapped every 20 vsyncs.
     Advance,
     /// Start and Cross tapped in turn every 30 vsyncs: through the logos
-    /// and the title's first item (New Game) into the opening.
+    /// and the title's first item (New Game) into the opening. On the title
+    /// menu with the cursor on Continue the tap is an Up instead
+    /// (`steer_to_new_game`).
     NewGame,
+    /// Cross tapped every 20 vsyncs, steered into a load: Continue on the
+    /// title menu, then Yes on the load prompt (`steer_to_continue`). Run
+    /// with a card holding a save (`--card`).
+    Continue,
 }
 
 impl PadScript {
@@ -92,6 +98,7 @@ impl PadScript {
             "menu" => Self::Menu,
             "advance" => Self::Advance,
             "newgame" => Self::NewGame,
+            "continue" => Self::Continue,
             _ => return None,
         })
     }
@@ -104,6 +111,7 @@ impl PadScript {
             Self::Menu => "menu",
             Self::Advance => "advance",
             Self::NewGame => "newgame",
+            Self::Continue => "continue",
         }
     }
 
@@ -148,7 +156,7 @@ impl PadScript {
                     0
                 }
             }
-            Self::Advance => {
+            Self::Advance | Self::Continue => {
                 if tap(20, 2) {
                     CROSS
                 } else {
@@ -282,6 +290,7 @@ pub fn run(
     vsyncs: u64,
     pad: PadScript,
     disc: Option<&std::path::Path>,
+    card: Option<Vec<u8>>,
 ) -> Census {
     let mut runner = FrameRunner::with_routines(state, &[]);
     runner.take_interrupts();
@@ -309,6 +318,12 @@ pub fn run(
     } else {
         FRAME_BUDGET
     };
+    // The memory card (`memcard`): with a card image the BIOS's card calls
+    // answer from it, so the title's Continue and the save screens leave
+    // their card check; without one the BIOS times out as with no card.
+    if let Some(image) = card {
+        crate::memcard::CardStandIn::in_port_1(image).install(cpu);
+    }
     let held = Rc::new(Cell::new(0u16));
     let h = held.clone();
     cpu.probe(PAD_READER, move |_, m, _| write_pad(m, h.get()));
@@ -332,6 +347,12 @@ pub fn run(
     loop {
         let v = cpu.vblanks - start_vblanks;
         held.set(pad.held(v));
+        if pad == PadScript::NewGame {
+            held.set(steer_to_new_game(&mut cpu.mem, held.get()));
+        }
+        if pad == PadScript::Continue {
+            held.set(steer_to_continue(&mut cpu.mem, held.get()));
+        }
         write_pad(&mut cpu.mem, held.get());
         let stop = cpu.resume(pc, MASTER_TICK, 1, budget);
         census.instructions += cpu.steps;
@@ -444,6 +465,53 @@ fn call_tail(calls: &[u32]) -> String {
         .join(" ")
 }
 
+/// The master game-mode word, the title's mode, its menu sub-mode word and
+/// the menu's row counter (`docs/subsystems/boot.md`, `engine-title`).
+const GAME_MODE: u32 = 0x8007_B83C;
+const MODE_TITLE: u16 = 0x17;
+const TITLE_SUB_MODE: u32 = 0x801F_0204;
+const TITLE_ATTRACT_IDLE: u32 = 0x10;
+const TITLE_ROW: u32 = 0x8007_B820;
+
+/// The `newgame` script's one look at the game: a confirm on the title
+/// menu with the cursor on Continue (row `1`, where a state saved with a
+/// card in the slot rests) becomes an Up, so the next confirm lands on New
+/// Game. Continue would take the run into the card check, which the stubbed
+/// SIO never answers.
+fn steer_to_new_game(m: &mut crate::Memory, held: u16) -> u16 {
+    use btn::*;
+    if held & (START | CROSS) != 0
+        && m.rd16(GAME_MODE) == MODE_TITLE
+        && m.rd32(TITLE_SUB_MODE) == TITLE_ATTRACT_IDLE
+        && m.rd32(TITLE_ROW) & 1 == 1
+    {
+        UP
+    } else {
+        held
+    }
+}
+
+/// The title's load prompt sub-mode, and its Yes / No cursor
+/// (`state[+0x1FC]`, `1` the arm that goes on; `engine-title`'s
+/// transitions table).
+const TITLE_LOAD_PROMPT: u32 = 0x0E;
+const TITLE_PROMPT_CURSOR: u32 = 0x801F_01FC;
+
+/// The `continue` script's look at the game: a confirm on the title menu
+/// with the cursor on New Game becomes an Up (onto Continue), and one on the
+/// load prompt with the cursor off its going-on row becomes a Down.
+fn steer_to_continue(m: &mut crate::Memory, held: u16) -> u16 {
+    use btn::*;
+    if held & CROSS == 0 || m.rd16(GAME_MODE) != MODE_TITLE {
+        return held;
+    }
+    match m.rd32(TITLE_SUB_MODE) {
+        TITLE_ATTRACT_IDLE if m.rd32(TITLE_ROW) & 1 == 0 => UP,
+        TITLE_LOAD_PROMPT if m.rd32(TITLE_PROMPT_CURSOR) != 1 => DOWN,
+        _ => held,
+    }
+}
+
 fn write_pad(m: &mut crate::Memory, held: u16) {
     let raw = !held;
     m.wr8(PAD_BUFFER, 0);
@@ -497,10 +565,32 @@ mod tests {
             PadScript::Menu,
             PadScript::Advance,
             PadScript::NewGame,
+            PadScript::Continue,
         ] {
             assert!((0..60).all(|v| s.held(v) == 0), "{}", s.name());
             assert_eq!(PadScript::parse(s.name()), Some(s));
         }
+    }
+
+    /// On the title menu with the cursor on Continue the confirm becomes an
+    /// Up; anywhere else, or on New Game, it stands.
+    #[test]
+    fn the_newgame_script_steers_off_continue() {
+        let mut cpu = crate::Cpu::new();
+        let m = &mut cpu.mem;
+        m.wr16(GAME_MODE, MODE_TITLE);
+        m.wr32(TITLE_SUB_MODE, TITLE_ATTRACT_IDLE);
+        m.wr32(TITLE_ROW, 1);
+        assert_eq!(steer_to_new_game(m, btn::START), btn::UP);
+        assert_eq!(steer_to_new_game(m, 0), 0);
+        m.wr32(TITLE_ROW, 2);
+        assert_eq!(steer_to_new_game(m, btn::CROSS), btn::CROSS);
+        m.wr32(TITLE_ROW, 1);
+        m.wr32(TITLE_SUB_MODE, 0x15);
+        assert_eq!(steer_to_new_game(m, btn::START), btn::START);
+        m.wr32(TITLE_SUB_MODE, TITLE_ATTRACT_IDLE);
+        m.wr16(GAME_MODE, 2);
+        assert_eq!(steer_to_new_game(m, btn::START), btn::START);
     }
 
     #[test]

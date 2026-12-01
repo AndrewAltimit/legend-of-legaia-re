@@ -48,7 +48,7 @@ ropeway_mad_mantis_strike --physical --state battle_ropeway_mad_mantis_strike --
 ropeway_orb_strike --physical --state battle_ropeway_orb_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678
 rugi_barra_strike --physical --state battle_rugi_barra_strike --every 8 --hit-trace --strike-deal --pin-seed 0xC0FFEE01
 rugi_slippery_strike --physical --state battle_rugi_slippery_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678
-taiku_terror_face_strike --physical --state battle_taiku_terror_face_strike --every 8 --hit-trace --strike-deal --pin-seed 0x9E3779B9
+taiku_terror_face_strike --physical --state battle_taiku_terror_face_strike --every 8 --hit-trace --strike-deal --pin-seed 0xC0FFEE01
 taiku_thermo_strike --physical --state battle_taiku_thermo_strike --every 8 --hit-trace --strike-deal --pin-seed 0x0BADF00D
 taiku_topaz_strike --physical --state battle_taiku_topaz_strike --every 8 --hit-trace --strike-deal --pin-seed 0x3C6EF372
 teien_berserker_strike --physical --state battle_teien_berserker_strike --every 8 --hit-trace --strike-deal --pin-seed 0x0BADF00D

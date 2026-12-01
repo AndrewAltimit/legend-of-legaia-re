@@ -88,7 +88,7 @@
 </section>
 
 <section class="doc-section" id="authored-octant" data-doc="-" data-doc-sub="gp0x2d8-is-authored-not-computed">
-  <h2>Reading the pad: the camera turn is authored, not computed</h2>
+  <h2 id="gp0x2d8-is-authored-not-computed">Reading the pad: the camera turn is authored, not computed</h2>
   <p>The pad remap rotates the held direction by an eighth-turn index. Nothing in retail derives that index from the camera. Its writers across the whole disc are two, and both are content: a field-VM op that sets it to a literal, and the tile-board walker. A scene author picks the octant to match the fixed camera the same script installs; a bare tile crossing never changes it.</p>
   <ul class="bullets">
     <li><strong>The op turns the player with it.</strong> Under one condition the same arm rewrites the facing by the delta it applied, so the character keeps facing the same way on screen across a camera cut.</li>
@@ -231,7 +231,7 @@
 </section>
 
 <section class="doc-section" id="vertical-settle" data-doc="vertical-settle--ledge-hop---fun_801d1ba0--fun_801d1878" data-doc-sub="floor-height-two-models">
-  <h2>Height: two floor models</h2>
+  <h2 id="floor-height-two-models">Height: two floor models</h2>
   <p>The walk controller only writes X and Z. After it commits, a second controller re-samples the floor under the new position and glides Y toward it, 12 units a vsync; a third probes ahead along the last step and starts a scripted hop when the floor rises a ledge. The glide runs under a script's movement lock too, so a player a cutscene walks up a stair climbs it the same way.</p>
   <table class="data-table">
     <thead><tr><th>Tile word bit <code>0x800</code></th><th>Model</th><th>Used for</th></tr></thead>

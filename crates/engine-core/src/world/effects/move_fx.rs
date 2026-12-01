@@ -6,7 +6,7 @@ use super::*;
 impl World {
     /// Spawn a battle move's effect-FX scene-graph at `origin` (world units).
     ///
-    /// A move's `0x01..=0x63` on-contact (`+0x12`) / launch (`+0x16`) effect-list
+    /// A move's `0x01..=0x63` flight (`+0x12`) / landing (`+0x16`) effect-list
     /// entries each index the `0x801f6324` prototype-pointer table; every such
     /// entry resolves to a summon-format move-VM record (`+0x00 model_sel`,
     /// `+0x02 flags`, `+0x04` bytecode) staged by the shared `FUN_80021B04`
@@ -37,9 +37,9 @@ impl World {
         // *only* AltEffect entries has no Spawn prototype but still fires its
         // 2D effects.
         let alt_ids: Vec<u8> = fx
-            .contact_effects
+            .flight_effects
             .iter()
-            .chain(fx.launch_effects.iter())
+            .chain(fx.landing_effects.iter())
             .filter_map(|e| match e.entry {
                 EffectListEntry::AltEffect(id) => Some(id),
                 _ => None,
@@ -48,9 +48,9 @@ impl World {
 
         // The file offsets this move's Spawn entries point at (proto VA → file).
         let wanted: std::collections::BTreeSet<usize> = fx
-            .contact_effects
+            .flight_effects
             .iter()
-            .chain(fx.launch_effects.iter())
+            .chain(fx.landing_effects.iter())
             .filter_map(|e| match e.entry {
                 EffectListEntry::Spawn(_) => e.proto,
                 _ => None,
@@ -478,10 +478,8 @@ impl World {
                 };
                 for i in seated {
                     let part = &mut scene.parts[i];
-                    if !part.finished
-                        && part.state.flags & vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE != 0
-                    {
-                        vm::vdf_morph::envelope_tick_actor(&mut part.state, ratio * fx_pass);
+                    if !part.finished {
+                        vm::vdf_morph::part_clip_tick(&mut part.state, ratio * fx_pass);
                     }
                     self.integrate_battle_part_cycler(part, ratio * fx_pass);
                 }
@@ -676,10 +674,8 @@ impl World {
             // `FUN_800204F8` (`jal` at `0x80022EF4`) like any other.
             for i in seated {
                 let part = &mut scene.parts[i];
-                if !part.finished
-                    && part.state.flags & vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE != 0
-                {
-                    vm::vdf_morph::envelope_tick_actor(&mut part.state, step);
+                if !part.finished {
+                    vm::vdf_morph::part_clip_tick(&mut part.state, step);
                 }
                 // And the mode-3 arm, on the rates the seater's run stored,
                 // by the battle pass's own step.
@@ -772,10 +768,8 @@ impl World {
             // step - grows nothing: the captures read `0x66 * N` at wait
             // `0x278 - 8 * N`.
             for part in &mut scene.parts {
-                if !part.finished
-                    && part.state.flags & vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE != 0
-                {
-                    vm::vdf_morph::envelope_tick_actor(&mut part.state, fx_step);
+                if !part.finished {
+                    vm::vdf_morph::part_clip_tick(&mut part.state, fx_step);
                 }
             }
         }

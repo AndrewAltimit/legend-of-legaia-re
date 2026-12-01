@@ -1307,3 +1307,52 @@ fn a_pause_cuts_the_sounding_notes() {
     assert_eq!(spu.voices[2].adsr.phase, crate::spu::adsr::Phase::Release);
     assert_eq!(seq.master_vol(), 107);
 }
+
+/// A sequence opened on the slot a close left owns that close's records: the
+/// close puts the old note to `(0, 0)`, and the attach's sequence-volume walk
+/// (`FUN_80067E9C`, owner match only) brings its release back up through the
+/// new sequence's channel and bank. A voice something else re-keyed since is
+/// not handed over.
+#[test]
+fn an_open_on_a_closed_slot_rebuilds_the_old_release() {
+    let mut spu = Spu::new();
+    let mut old = Sequencer::new(synthetic_seq(), one_tone_bank());
+    let on = ChannelMessage::NoteOn {
+        key: 60,
+        velocity: 100,
+    };
+    old.fire_channel(&mut spu, 0, on);
+    old.flush_key_ons(&mut spu);
+    let voice = spu
+        .voices
+        .iter()
+        .position(|v| v.key_on_count() > 0)
+        .expect("the note keyed a voice");
+    let keyed = (spu.voices[voice].vol_left, spu.voices[voice].vol_right);
+    assert_ne!(keyed, (0, 0));
+    old.close(&mut spu);
+    assert_eq!(
+        (spu.voices[voice].vol_left, spu.voices[voice].vol_right),
+        (0, 0),
+        "the close cuts the release"
+    );
+    let tails = old.tail_records(&spu);
+    assert_eq!(tails.len(), 1);
+
+    let mut new = Sequencer::new(synthetic_seq(), one_tone_bank());
+    new.adopt_tail_records(&tails, &spu);
+    new.flush_period(&mut spu);
+    assert_eq!(
+        (spu.voices[voice].vol_left, spu.voices[voice].vol_right),
+        keyed,
+        "the attach's walk rebuilds the release at the record's velocity"
+    );
+
+    // Re-keyed by a cue between the close and the open: not the record's.
+    let mut cut = Sequencer::new(synthetic_seq(), one_tone_bank());
+    let ram = spu.ram.clone();
+    spu.voices[voice].key_on(&ram);
+    cut.adopt_tail_records(&tails, &spu);
+    assert!(cut.voice_note[voice].is_none());
+    assert!(!cut.master_vol_dirty, "nothing adopted, no walk");
+}

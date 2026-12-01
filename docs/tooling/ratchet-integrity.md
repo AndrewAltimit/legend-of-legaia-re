@@ -22,6 +22,7 @@ numeric leaves. A leaf that moved the wrong way is a **loosening**:
 |---|---|
 | `up` | the value fell (a score, a coverage percentage, a ladder tier) |
 | `down` | the value rose (a worklist, a count of unparsed bytes) |
+| `absdown` | the magnitude of a signed figure whose ideal is zero rose (an audio level in dB, on either side of zero) |
 | `pin` | the value changed at all (a setting of the measurement) |
 | `set` | an entry was added to a list of known-bad items |
 | any | a baselined key, or the whole file, disappeared |
@@ -53,6 +54,12 @@ with a `resident_patch` ([`retail-compare.md`](retail-compare.md#the-ratchet)).
 The gate reads a `patched_states/<state>/<channel>` leaf under its
 `states/...` key (`FOLD` in the script), so moving a row between the lists is
 no loosening and a fall on either list needs its ledger entry.
+
+The two audio baselines are read the same way. In
+[`audio-pcm-baseline.json`](../subsystems/audio.md#real-retail-pcm) a channel's `*_corr` takes `up`, the
+core channel's `*_residual` `down` and every `*_level` `absdown`: the level is the
+engine's dB off retail's, so `-0.10` to `+0.08` tightens and `-0.10` to `-0.12` or
+`+0.11` loosens. Every `audio-sweep-baseline.json` channel score takes `up`.
 
 ## A build input may not go stale
 

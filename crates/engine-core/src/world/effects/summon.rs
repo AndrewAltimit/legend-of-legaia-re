@@ -91,10 +91,8 @@ impl World {
         // effect-script scenes below, not the field cadence `frame_step`.
         let step = self.move_vm.ramp_ratio.max(1) * pass;
         for part in &mut scene.parts {
-            if !part.finished
-                && part.state.flags & vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE != 0
-            {
-                vm::vdf_morph::envelope_tick_actor(&mut part.state, step);
+            if !part.finished {
+                vm::vdf_morph::part_clip_tick(&mut part.state, step);
             }
         }
         if !scene.finished() {

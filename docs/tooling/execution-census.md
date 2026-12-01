@@ -10,6 +10,7 @@ The [port catalog](port-catalog.md) is a census of addresses someone has cited: 
 - [Method](#method)
 - [Why the interpreter](#why-the-interpreter)
 - [The CD-ROM stand-in](#the-cd-rom-stand-in)
+- [The memory-card stand-in](#the-memory-card-stand-in)
 - [The corpus and its denominator](#the-corpus-and-its-denominator)
 - [The three lists](#the-three-lists)
 - [Dispatch arms and pointer callers](#dispatch-arms-and-pointer-callers)
@@ -66,6 +67,21 @@ The same runs needed four smaller stand-ins (`Memory::stand_ins`, census only). 
 
 What the drive leaves out: seek time by distance, CD-DA play, a sector lost when the host is slow to acknowledge (it waits instead), and the audio. It is a stand-in that lets loads finish, not a timing model; the runs table counts the sectors each run read.
 
+## The memory-card stand-in
+
+Nothing answers the serial port a card sits on, so the BIOS's `_card_info` (`A0:AB`) delivers `SwCARD` / `EvSpTIMOUT` on every probe and the title's Continue and the pause menu's Save / Load poll their card check for ever. `memcard::CardStandIn` ([`crates/retail-exec/src/memcard.rs`](../../crates/retail-exec/src/memcard.rs)) answers a level above the port, through a conditional hook on the `A0` / `B0` vectors (`Cpu::intercept`): every other BIOS call runs as it is.
+
+| Call | Answer |
+|---|---|
+| `A0:AB` `_card_info`, `A0:AC` `_card_load` | `SwCARD` `EvSpIOE` with a card in the port, `EvSpTIMOUT` without |
+| `B0:32..36` `open` / `lseek` / `read` / `write` / `close` on `buPS:` | the file's block chain on the image; an async open (`0x8000`) delivers `SwCARD` `EvSpIOE` per transfer |
+| `B0:41` `format`, `B0:45` `delete` | on the image; `format` delivers `HwCARD` `EvSpIOE`, the event the menu's format waits on |
+| `B0:42` `firstfile`, `B0:43` `nextfile` | the directory into the caller's 40-byte `DIRENTRY` |
+
+An event is delivered as `DeliverEvent` marks it: the enabled control block of that class and spec goes ready (`0x4000`). Port 1 holds a blank formatted card by default (`--card blank`); `--card PATH` reads a 128 KiB image (never written back) and `--card none` leaves the BIOS's timeout. The `continue` pad script taps Cross and steers onto Continue on the title menu and onto the going-on row of its load prompt (`TITLE_LOAD_PROMPT`, cursor `0x801F01FC`).
+
+What it leaves out: the card's own timing (every call completes at once), a card pulled or swapped mid-run, and the BIOS card driver's internal state, which never runs.
+
 ## The corpus and its denominator
 
 `--record` takes every scenario in `scripts/scenarios.toml` whose PCSX-Redux state is on disk, less every state that is not retail ground truth: a `resident_patch` or `resident_disc` row, a `ram_poked` row (unless `--include-poked`), the `delilas_` and `shiny_refactor_` families and `cort_evolved_pre_battle`. The runs table (`scripts/ci/execution-census-runs.tsv`) states each run's state fingerprint, phase, pad script, vsyncs asked for and run, game frames and instructions, and how the run ended, so every figure the report prints has its denominator beside it. A run tells the corpus's saturation too: tripling the field, menu and minigame runs adds few routines and few branch directions, so a hole in list (c) wants a new state, not a longer run.
@@ -81,6 +97,8 @@ What the drive leaves out: seek time by distance, CD-DA play, a sector lost when
 **(a3) Dispatch arms executed, never cited** and **(a4) arms no differential enters**: see [below](#dispatch-arms-and-pointer-callers).
 
 **(c) Ported, or dumped and documented, never executed**: grouped by the overlay its dump names, else the crate its PORT tag lives in, else its first subsystem page. A group whose image ran somewhere in the corpus is a rare path or dead code; a group whose image never ran is a corpus hole first. An overlay that loads only behind a CD read (a summon or cast module before its cast, the FMV decoder, a shop or save overlay entered from the field) is a hole the interpreter cannot fill from the states as they stand: a state saved after the load is the fix.
+
+A group named after a capture dump (`overlay_shop_save_*`, `overlay_muscle_dome_*`) is not an image label the census names, so its reading says `capture label` and asks whether any extracted overlay whose window covers one of its addresses ran. Such dumps are RAM captures, and their routines mostly belong to the field, menu or battle images.
 
 ## Dispatch arms and pointer callers
 
@@ -124,6 +142,6 @@ PSX_RETAIL_EXEC_CD_TRACE=1 PSX_RETAIL_EXEC_CENSUS_TAIL=1 target/release-test/ret
 - **Corpus-bounded.** A routine the corpus never enters is absent, and rare content under-counts: an encounter, a cast or a dialogue branch weighs as much as the states that hold it. List (c) is where that shows.
 - **The drive is a stand-in.** Loads complete at the mode's sector rate with fixed command delays and no seek model, so a load-bound frame's length differs from the console's, and XA audio is never decoded. The MDEC has no stand-in, and no state in the corpus reaches an FMV, so the decoder stays in list (c).
 - **Entries are calls; arms are `jr` targets.** A routine reached only by `j` (not through a register) is in neither table; its branches still count toward the routine that holds it. An arm is keyed by its target address, so two dispatchers that share a target merge there; the dispatch site column tells them apart.
-- **The pad is a script, not play.** It moves cursors and walks; it does not pick an art or solve a puzzle (the `newgame` script, Start and Cross in turn, takes the boot and title states into the opening). The branch directions it reaches are a floor of what play takes.
+- **The pad is a script, not play.** It moves cursors and walks; it does not pick an art or solve a puzzle (the `newgame` script, Start and Cross in turn, takes the boot and title states into the opening; on the title menu with the cursor on Continue, where a state saved with a card in the slot rests, it taps Up first, since Continue leads into a card check the stubbed SIO never answers). The branch directions it reaches are a floor of what play takes.
 - **No GPU time, no DMA window, no SPU.** The frame pacing a state sees can differ from the emulator's by a vsync on frames that cross one ([frame runner](retail-frame-cost.md#limits)), which moves `hits` but not which routines run.
 - **Citations are by address.** An overlay address cited in a doc may be another overlay's routine at the same VA ([VA aliases](../reference/overlay-va-aliases.md)); `tested` = `other` in list (b) is the census's evidence of that for ported code.

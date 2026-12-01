@@ -224,6 +224,16 @@ the word then stays `0x0380` for the rest of the capture. Seven writes out of te
 not a count the code makes. In the queued-swings run the status is on when the clip ends and Noa's
 next swing clears it.
 
+### What the port does
+
+The port reproduces the per-frame roll. `World::tick_battle_impact_fx`, its port of the clip-tag
+pass of `FUN_8004CE2C`, runs on every battle frame and calls `battle_impact_fx::noa_status_arm`
+with retail's gates in retail's order: Noa, clip key `0x29` or `0x2D`, a non-zero per-clip hit
+index (`input_cursor`, `actor[+0x1F4]`), no scripted fight, an even `rand()`, and a first formation
+monster other than `0xA7`. Each pass that clears them ORs `NOA_STATUS_BITS` (`0x0380`) into the
+target's status word, with no latch and no resistance check.
+
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -345,6 +355,17 @@ skipped along with the single-element ones; defending still halves these attacks
 
 The spell-to-module link is static data: the spell record at `0x800754C8 + id * 12` has class byte
 `0x63` at `+0` and a module index at `+1`, and the module is PROT entry `935 + index`.
+
+### What the port does
+
+The port reproduces the bypass by default. `World::enemy_move_predamage` sends the seven spell ids
+in `CAPTURE_BYPASS_MOVE_IDS` to `capture_bypass_predamage`, the port of `FUN_801DD6B4`'s ATK roll,
+whose finisher skips the jewel block (`ATK_WRAPPER_BYPASSES_PARTY_RESIST`). The opt-in jewel fix
+(`WorldToggles::jewel_fix`; `--jewel-fix` on the native host, the *Gameplay tweaks* panel in the
+browser) rolls them through `capture_respect_predamage`, the `FUN_801DD4B0` roll, as the patcher's
+`--jewel-fix` does. It is off by default because it changes the game's balance, and retail-faithful
+mode holds it off ([gameplay-tweaks.md](../../subsystems/gameplay-tweaks.md#boss-casts-respect-jewels)).
+
 
 ### Addresses
 
@@ -478,6 +499,16 @@ second one of the same kind is refused.
    against record `+0x14` at `0x801F7588`, fire `+0x15A` against `+0x12` at `0x801F7728`, thunder
    `+0x16A` against `+0x18` at `0x801F78D8`).
 
+### What the port does
+
+The port reproduces the USA behaviour. The battle seed installs the scripted-fight boost profile
+(`MonsterDef::installed_stats`, the port of `FUN_80054CB0`'s boost) into each monster's live base
+stats, and `World::stage_seru_side_effect` runs the stager port `seru_side_effect::stage_side_effect`
+against `World::enemy_stat_compare`, which pairs each live base with the raw record value. In a
+scripted fight the ATK, DEF and INT pairs therefore differ from the first frame and the stager
+returns `StagerOutcome::AlreadyMoved`, while SPD, AGL and MP still stage.
+
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -583,6 +614,15 @@ damage, and nothing in the code says its author knew the kill rolls shared the g
    first formation monster id with `0x4D`, `0xAD` and `0xAE` (`0x801F8218..0x801F8230`). Those are
    77, 173 and 174: the three Berserkers. The test guards a visual effect, not damage; the next
    section explains it.
+
+### What the port does
+
+The port reproduces the gap. Nighto's verdict (`World::nighto_verdict`, feeding
+`seru_magic_ticks::nighto_outcome`) and Aluru's (`World::draw_aluru_verdict`, feeding
+`cast_module_camera::aluru_kill_verdict`) treat the target as immune only when the fight is
+scripted and its catalog entry's `MonsterDef::wide_texture_page` (record `+0x20`) is non-zero. The
+Berserkers' byte is zero, so both summons roll their ordinary kill chance against them.
+
 
 ### Addresses
 
@@ -839,3 +879,10 @@ record load at `0x801F6D70`.
 ### Open questions
 
 - Not yet cast on an Evil Fly in a running game; the outcome is read from the gate.
+
+### What the port does
+
+The port reproduces it. `World::nighto_verdict` and `World::draw_aluru_verdict` test the
+scripted-fight flag before they read `MonsterDef::wide_texture_page`, so outside a scripted fight
+the byte is never consulted and the kill chance is rolled, as the
+[Berserker section](#every-berserker-can-be-killed-outright)'s port note describes.

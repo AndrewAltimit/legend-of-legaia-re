@@ -257,6 +257,7 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
 
   <h3 id="fun_801efe44---the-action-seeds-formation-recentre">1. The seed recentre puts an Attack&rsquo;s target on the origin</h3>
   <p>The seed recentre (<code>FUN_801EFE44</code>) runs for every category but Run. It squashes a span over <code>0x800</code>, then boxes only an Attack&rsquo;s target (or its whole side for the group codes) and subtracts the box&rsquo;s centre from every included actor, so a melee opens with its target on the stage origin. The round start&rsquo;s <code>FUN_801DB318</code> does the same over the whole formation.</p>
+  <p>The camera&rsquo;s focus moves with the formation: the recentre adds the same shift onto the stored focus, and the attack&rsquo;s framing eases on from there. A retail recording of a Gobu Gobu strike reads the focus jump <code>934</code> units on the seed frame as the formation moves <code>800</code>. Without the shift the picture slid the whole formation across the screen while the camera caught up over the approach run.</p>
   <p><strong>Empty party seats count.</strong> Retail keeps a struct behind every pool slot, so in a solo fight the two empty party seats move with the formation and weigh in every later box. The port keeps their ground positions for exactly that reason.</p>
 
   <h3 id="the-make-way-step-state-0x14-and-the-sm-tail">2. The make-way step clears the attacker&rsquo;s lane</h3>

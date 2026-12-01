@@ -565,7 +565,7 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
           drawn as  length / 10 . length % 10
 power % = power * 100 &gt;&gt; 12</code></pre>
   <p>The tension gauge fills along a ramp against its complement; the depth gauge is constant red against the ramp.</p>
-  <h4>Banners</h4>
+  <h4 id="banners">Banners</h4>
   <p>Five one-shot banners share one motion:</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Frame</th><th>What the banner does</th></tr></thead>
@@ -589,7 +589,7 @@ power % = power * 100 &gt;&gt; 12</code></pre>
     </tbody>
   </table>
   </div>
-  <h4>Why the HUD draws opaque</h4>
+  <h4 id="why-the-hud-draws-opaque">Why the HUD draws opaque</h4>
   <p>Every HUD record is a semi-transparent quad whose palette carries no STP bit, so on the GPU every texel draws opaque. The catch HUD relies on it: a stray <code>m</code> glyph drawn over the line readout&rsquo;s units digit is hidden under the plate&rsquo;s opaque band. A renderer that blends every texel of a semi-transparent quad shows <code>22m4 m</code> for <code>22.4 m</code>, which is why the port&rsquo;s screen-primitive passes split them per texel.</p>
   <p class="dg-note">Persistent HUD <code>FUN_801D13F0</code>, catch HUD <code>FUN_801D1580</code>, bars <code>FUN_801D1870</code> / <code>FUN_801D1A90</code>, digit field <code>FUN_801D76E0</code>, sprite emitter <code>FUN_801D63B0</code> over the 29-record table at <code>0x801D8590</code>.</p>
 </section>

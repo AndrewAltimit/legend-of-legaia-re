@@ -587,6 +587,11 @@ pub struct ScreenshotConfig {
     /// (`legaia_parity::retail_compare::retail_page_mark`), seated on the
     /// capture frame.
     pub seat_page_mark: Option<u8>,
+    /// `LEGAIA_SEAT_CURSOR_TIMERS=t0,t1,t2,t3`: the cursor primitive's
+    /// per-kind timers as a retail menu state's displayed frame drew them
+    /// (`legaia_parity::retail_compare::retail_cursor_timers`), seated on the
+    /// capture frame.
+    pub seat_cursor_timers: Option<[i32; 4]>,
     /// `LEGAIA_SEAT_FOG`: a retail state's live fog-pool records, installed
     /// over the pool on the frame the capture is taken
     /// (`FogPool::install_snapshot`); taken once.
@@ -728,6 +733,10 @@ pub struct ScreenshotConfig {
     /// frame, which a film never reaches), a spell film's from retail's cast
     /// begin on the engine's (the replay's fresh fight idled them on its own
     /// phases). Loops only. Taken once.
+    /// `LEGAIA_SEAT_BODY_PAIRS=slot:x:z,...` (a `--physical` film): every
+    /// body's pair `+0x3C` / `+0x40` as the state's RAM holds it, on engine
+    /// slots, seated on the gate with the clips. Taken once.
+    pub seat_body_pairs: std::cell::Cell<Option<Vec<(usize, i16, i16)>>>,
     pub cast_seq_seat_clips:
         std::cell::Cell<Option<Vec<legaia_engine_capture::clip_cursors::ClipCursorSeed>>>,
     /// `LEGAIA_CAPTURE_RETAKE_ENTRY=1`: a monster's capture-band gate under
@@ -1515,6 +1524,15 @@ impl ScreenshotConfig {
             seat_page_mark: std::env::var("LEGAIA_SEAT_PAGE_MARK")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),
+            seat_cursor_timers: std::env::var("LEGAIA_SEAT_CURSOR_TIMERS")
+                .ok()
+                .and_then(|v| {
+                    let t: Vec<i32> = v
+                        .split(',')
+                        .map(|p| p.trim().parse().ok())
+                        .collect::<Option<_>>()?;
+                    t.try_into().ok()
+                }),
             seat_panel: std::env::var("LEGAIA_SEAT_PANEL")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::panel_from_env(&v)),
@@ -1623,6 +1641,20 @@ impl ScreenshotConfig {
                         let (c, k) = v.split_once(',')?;
                         Some((c.trim().parse().ok()?, k.trim().parse().ok()?))
                     }),
+            ),
+            seat_body_pairs: std::cell::Cell::new(
+                std::env::var("LEGAIA_SEAT_BODY_PAIRS").ok().map(|v| {
+                    v.split(',')
+                        .filter_map(|t| {
+                            let mut f = t.split(':').map(str::trim);
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                            ))
+                        })
+                        .collect()
+                }),
             ),
             cast_seq_seat_clips: std::cell::Cell::new(
                 std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS")

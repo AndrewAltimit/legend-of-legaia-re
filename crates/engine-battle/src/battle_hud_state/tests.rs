@@ -100,10 +100,15 @@ fn a_popup_timer_steps_once_a_battle_frame() {
         h.tick_frame(None);
     }
     assert_eq!(h.popups[0].timer, 0x40, "held between draws");
+    assert_eq!(h.popups[0].rise_step, 0, "the first draw climbed nothing");
     h.tick_frame(Some(3));
     assert_eq!(
         (h.popups[0].timer, h.popups[0].drawn_age()),
         (0x70, Some((4, 3)))
+    );
+    assert_eq!(
+        h.popups[0].rise_step, 4,
+        "the draw's age climbed the step before"
     );
     // A host that draws every vsync steps it by one each tick.
     h.tick();

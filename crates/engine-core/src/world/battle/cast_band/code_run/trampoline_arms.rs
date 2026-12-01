@@ -284,9 +284,11 @@ impl World {
     /// `0x801F7F8C`), and the clone's colour word is stamped full white
     /// (`+0x04 = 0x3FCFF3FC`, `0x801F7F4C..0x801F7F6C`) for the flag-`0`
     /// ease to bring back to neutral. The engine's equivalent is the
-    /// caster's own actor record cloned into the seat, stood on the split
-    /// point, and the five simulation writes the arm makes on top of that
-    /// (`+0x16C`, `+0x1DE`, `+0x1DF`, `+0x1DD`, `+0x14C` / `+0x172`).
+    /// caster's display state cloned into the seat and stood on the split
+    /// point, the seat's simulation rebuilt from the monster record as
+    /// `FUN_80054CB0` does ([`Self::seed_monster_seat_stats`]), and the five
+    /// writes the arm makes on top of that (`+0x16C`, `+0x1DE`, `+0x1DF`,
+    /// `+0x1DD`, `+0x14C` / `+0x172`).
     ///
     /// Returns `false` when the table has no seat there, which is retail's own
     /// bound: `ctx[+1]` indexes `actor_table` and the engine caps both counts
@@ -343,16 +345,55 @@ impl World {
             *p = SPLIT_CLONE_ACTION;
         }
         clone.battle.active_target = legaia_engine_cast::cast_module_ticks::TARGET_CODE_ENEMY_ROW;
-        clone.battle.hp = split.clone_hp;
-        clone.battle.max_hp = split.clone_hp;
-        if split.weakened == Some(SplitWeakened::Clone) {
-            clone.battle.hp = 1;
-            clone.battle.mp = 0;
-            clone.battle.atk_working = 1;
-            clone.battle.agl = SPLIT_WEAK_AGL;
-            clone.battle.agl_base = SPLIT_WEAK_AGL;
-        }
+        // `FUN_80054CB0` builds the seat from the monster record, not from
+        // the caster (`jal 0x80054cb0` at `0x801F7F18`, `a0` the record
+        // pointer the arm copied into `0x801C9348[seat]` at `0x801F7E70`):
+        // HP, MP and their maxima, the action gauge, attack, both defences,
+        // speed and intelligence at the battle-load boost, on a seat battle
+        // init zero-filled and nothing has used since. So nothing the fight
+        // did to the caster - spent MP, stat changes, the ailment word
+        // `+0x16E` - reaches the newcomer. The engine keeps the caster's
+        // display state (mesh, node, clips) and resets the simulation half:
+        // the stat pairs the cast views write, the flag word, the seat's
+        // tracked statuses, then the record's block through the same seat
+        // seed battle entry runs.
+        clone.battle.atk_working = 0;
+        clone.battle.atk_base = 0;
+        clone.battle.spd = 0;
+        clone.battle.spd_base = 0;
+        clone.battle.intel = 0;
+        clone.battle.intel_base = 0;
+        clone.battle.field_flags = 0;
+        let monster_id = clone.battle_monster_id;
         self.actors[seat] = clone;
+        let seat_u8 = seat as u8;
+        let held: Vec<_> = self
+            .battle
+            .status_effects
+            .statuses(seat_u8)
+            .iter()
+            .map(|s| s.kind)
+            .collect();
+        for kind in held {
+            self.battle.status_effects.strip(seat_u8, kind);
+        }
+        if let Some(id) = monster_id {
+            let scripted = self.battle.scripted_fight;
+            self.seed_monster_seat_stats(seat, id, scripted);
+        }
+        // Back in the arm, the one stat carried from the caster is current
+        // HP, into `+0x14C` and its mirror `+0x172` (`0x801F8090..0x801F809C`);
+        // the maximum `+0x14E` stays the record's.
+        let a = &mut self.actors[seat];
+        a.battle.action_category = SPLIT_CLONE_CATEGORY;
+        a.battle.hp = split.clone_hp;
+        if split.weakened == Some(SplitWeakened::Clone) {
+            a.battle.hp = 1;
+            a.battle.mp = 0;
+            a.battle.atk_working = 1;
+            a.battle.agl = SPLIT_WEAK_AGL;
+            a.battle.agl_base = SPLIT_WEAK_AGL;
+        }
         // The weakened caster's `[+0x150] = 0` (`0x801F8154`); its HP, ATK
         // and AGL ride the caster's cast view back.
         if split.weakened == Some(SplitWeakened::Caster)

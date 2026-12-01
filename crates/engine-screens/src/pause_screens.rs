@@ -123,7 +123,8 @@ pub fn field_menu_root_draws(
             rows: &rows,
             cursor: view.cursor,
             cursor_static: false,
-            hand_bob: hand_bob(Some(world)),
+            // The bob is added over the marked hands (`bob_pause_hands`).
+            hand_bob: Default::default(),
             money: view.money,
             play_time_seconds: view.play_time_seconds,
             coins: world
@@ -155,7 +156,7 @@ pub fn field_menu_root_draws(
         }
         out.extend(save_refusal_draws(ctx, message));
     }
-    out
+    bob_pause_hands(out, Some(world))
 }
 
 /// The **save-refusal notice**: the messagebox that says a commit did not
@@ -168,6 +169,7 @@ pub fn save_refusal_draws(ctx: &PauseMenuCtx<'_>, message: &str) -> PauseMenuDra
             .map(|rects| ui::save_refusal_panel_draws_for(rects, ctx.origin, ctx.scale))
             .unwrap_or_default(),
         texts: ui::save_refusal_text_draws_for(ctx.font, message, ctx.origin, ctx.scale),
+        hands: Vec::new(),
     }
 }
 
@@ -186,7 +188,7 @@ pub fn field_menu_sub_draws(
     world: Option<&World>,
     equip_info: Option<&DiscEquipInfo>,
 ) -> PauseMenuDraws {
-    match sub {
+    let draws = match sub {
         FieldMenuSubsession::ListOrder(s) => list_order_draws(ctx, s),
         FieldMenuSubsession::Status(s) => status_draws(ctx, s),
         FieldMenuSubsession::Config(s) => options_draws(ctx, s),
@@ -201,7 +203,8 @@ pub fn field_menu_sub_draws(
             None => PauseMenuDraws::default(),
         },
         FieldMenuSubsession::Journal { session, view } => journal_draws(ctx, session, view),
-    }
+    };
+    bob_pause_hands(draws, world)
 }
 
 /// The expansion pack's Journal (an engine extension), inside the generic
@@ -1130,7 +1133,6 @@ pub fn equip_draws(
         item_detail_stats(model.browse_info.as_ref().and_then(|i| i.detail.as_ref()));
     let mut input = equip_compose_input(&model, !ctx.chrome_present());
     input.arrows_blink = list_arrows_blink(world);
-    input.hand_bob = hand_bob(world);
     if let (Some(info), Some(d)) = (
         input.browse_info.as_mut(),
         model.browse_info.as_ref().and_then(|i| i.detail.as_ref()),
@@ -1167,28 +1169,93 @@ fn item_detail_stats(detail: Option<&ps::ItemDetailText>) -> Vec<ui::PauseDetail
     })
 }
 
-/// The pointing hands' idle bob this frame, off the play clock's vsync
-/// counter (`0x80084570`): the offset table `0x80073D78`, four vsyncs an
-/// entry. That clock is the all-rows hand's own (`FUN_8002B994` mode `4`);
-/// a single hand's timer restarts when it moves (mode `1`), which this
-/// stands in for with the same clock.
-pub(crate) fn hand_bob(world: Option<&World>) -> ui::menu::window_painters::HandBob {
+/// Add this frame's idle bob to the hands a pause screen drew. Every hand in
+/// the menu overlay is kind `0` of the cursor primitive `FUN_8002B994`
+/// (`clear a0` ahead of each call in PROT 0899), the Status pager's
+/// triangles kinds `2` / `3`, and the screen marked each with the mode its
+/// call passes (`PauseMenuDraws::hands`). A mode-`1` call bobs off its
+/// kind's timer, which starts over when the kind is called somewhere new
+/// (`World::pause_cursor_bob`, stepped with the frame's calls at their stage
+/// positions, in call order); a mode-`4` call bobs off the play clock
+/// `0x80084570`. The offset table is `0x80073D78`, four vsyncs an entry,
+/// mirrored in X for kind `3`.
+pub fn bob_pause_hands(mut draws: PauseMenuDraws, world: Option<&World>) -> PauseMenuDraws {
+    use legaia_engine_dialog::cursor_sprite::{HandCall, clocked_pose};
     let Some(w) = world else {
-        return ui::menu::window_painters::HandBob::default();
+        return draws;
     };
-    let vsyncs = w
-        .clock
-        .play_time_seconds
-        .wrapping_mul(60)
-        .wrapping_add(u32::from(w.clock.play_tick_phase));
+    let calls: Vec<(usize, HandCall)> = draws
+        .hands
+        .iter()
+        .map(|h| {
+            (
+                h.kind,
+                HandCall {
+                    x: h.x as i16,
+                    y: h.y as i16,
+                    mode: h.mode,
+                },
+            )
+        })
+        .collect();
+    if calls.is_empty() {
+        return draws;
+    }
+    let counter = w.play_vsync_counter();
+    let clocked = |kind: usize| {
+        let p = clocked_pose(kind, counter);
+        (p.dx, p.dy)
+    };
+    let animated = w.pause_cursor_bob(&calls);
+    draws.bob_marks(|h| match h.mode {
+        1 => animated
+            .get(h.kind)
+            .copied()
+            .flatten()
+            .unwrap_or_else(|| clocked(h.kind)),
+        4 => clocked(h.kind),
+        _ => (0, 0),
+    });
+    draws
+}
+
+/// [`bob_pause_hands`] over painter marks still in stage pixels: the shop's
+/// windows hand their hands back as `PainterSprite`s (`sprite` `0` the hand,
+/// `variant` the mode its call passes), drawn after this moves them.
+pub fn bob_painter_hands(
+    groups: &mut [&mut Vec<ui::menu::window_painters::PainterSprite>],
+    world: &World,
+) {
+    let calls: Vec<legaia_engine_dialog::cursor_sprite::HandCall> = groups
+        .iter()
+        .flat_map(|g| g.iter())
+        .filter(|m| m.sprite == 0)
+        .map(|m| legaia_engine_dialog::cursor_sprite::HandCall {
+            x: m.x as i16,
+            y: m.y as i16,
+            mode: m.variant,
+        })
+        .collect();
+    if calls.is_empty() {
+        return;
+    }
     let p = legaia_engine_dialog::cursor_sprite::clocked_pose(
         legaia_engine_dialog::cursor_sprite::KIND_HAND,
-        vsyncs,
+        world.play_vsync_counter(),
     );
-    let o = (p.dx, p.dy);
-    ui::menu::window_painters::HandBob {
-        animated: o,
-        clocked: o,
+    let clocked = (p.dx, p.dy);
+    let animated = world.pause_hand_bob(&calls).unwrap_or(clocked);
+    for m in groups.iter_mut().flat_map(|g| g.iter_mut()) {
+        if m.sprite != 0 {
+            continue;
+        }
+        let (dx, dy) = match m.variant {
+            1 => animated,
+            4 => clocked,
+            _ => (0, 0),
+        };
+        m.x += dx;
+        m.y += dy;
     }
 }
 

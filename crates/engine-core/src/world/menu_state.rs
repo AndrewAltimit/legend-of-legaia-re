@@ -120,6 +120,22 @@ pub struct MenuState {
     /// **page** is not kept: the root picker's phase 0 writes `0x1000` over
     /// `DAT_801E46C0` (`0x801D6B6C`) and Status step 0 masks that to page `0`.
     pub party_cursor: u8,
+    /// The pause screens' pointing-hand state: kind `0` of the cursor
+    /// primitive `FUN_8002B994`, which every hand in the menu overlay calls
+    /// (`clear a0` ahead of each `jal 0x8002B994` in PROT 0899), and the play
+    /// clock it was last stepped at. See [`crate::world::World::pause_hand_bob`].
+    pub pause_hands: std::cell::RefCell<PauseHands>,
+}
+
+/// Kind `0` of the cursor primitive as the pause screens drive it.
+#[derive(Debug, Clone, Default)]
+pub struct PauseHands {
+    pub sprites: legaia_engine_dialog::cursor_sprite::CursorSprites,
+    /// The play clock's vsync count at the last step, `None` before one.
+    pub stepped_at: Option<u32>,
+    /// Timers per kind to take on the next step
+    /// (`World::seat_pause_cursor_timers`).
+    pub seat: Option<[i32; 4]>,
 }
 
 impl MenuState {
@@ -146,6 +162,7 @@ impl MenuState {
             pending_spell_notice: None,
             suspended_mode: None,
             party_cursor: 0,
+            pause_hands: Default::default(),
         }
     }
 

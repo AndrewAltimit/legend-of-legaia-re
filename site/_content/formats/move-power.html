@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; move-power table</div>
   <h1>Move-power / parameter table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When an enemy uses a named special attack - Fire Breath, Tail Fire - how hard it hits, how it homes in on its target, what sound plays and which effects burst on contact all come from one 26-byte record in this table. It is the <em>enemy special-attack</em> table: a party member's Tactical Art takes its power from the <a href="art-data.html#record-damage-power-byte-pinned-to-record0-0x24">art record</a> instead, and plain physical attacks never look here. One record survives for an attack no enemy can cast - the dummied-out &ldquo;Freeze Thunder&rdquo;.</p>
+  <p class="lede">When an enemy uses a named special attack - Fire Breath, Tail Fire - how hard it hits, how it homes in on its target, what sound plays and which effects trail it and burst on the target all come from one 26-byte record in this table. It is the <em>enemy special-attack</em> table: a party member's Tactical Art takes its power from the <a href="art-data.html#record-damage-power-byte-pinned-to-record0-0x24">art record</a> instead, and plain physical attacks never look here. One record survives for an attack no enemy can cast - the dummied-out &ldquo;Freeze Thunder&rdquo;.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -45,11 +45,11 @@
     <div class="bm-cell bm-pad" style="--w:2.6"><span class="bm-off">+0x0C</span><span class="bm-name">tag</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:2.6"><span class="bm-off">+0x0D</span><span class="bm-name">sound cue</span><span class="bm-size">u8</span></div>
   </div>
-  <div class="byte-map" role="img" aria-label="Move-power record bytes 0x0E to 0x19: effect-list head, three bytes reached only by the setup walk, contact effects, launch effects">
+  <div class="byte-map" role="img" aria-label="Move-power record bytes 0x0E to 0x19: effect-list head, three bytes reached only by the setup walk, flight effects, landing effects">
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x0E</span><span class="bm-name">effect-list head</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">+0x0F</span><span class="bm-name">reached by walk only</span><span class="bm-size">u8 &times; 3</span></div>
-    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x12</span><span class="bm-name">contact effects</span><span class="bm-size">u8 &times; 4</span></div>
-    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x16</span><span class="bm-name">launch effects</span><span class="bm-size">u8 &times; 4</span></div>
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x12</span><span class="bm-name">flight effects</span><span class="bm-size">u8 &times; 4</span></div>
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x16</span><span class="bm-name">landing effects</span><span class="bm-size">u8 &times; 4</span></div>
   </div>
   <p>Three battle-action functions consume the record:</p>
   <ul class="bullets">
@@ -71,8 +71,8 @@
       <tr><td><code>+0x0c</code></td><td><code>u8</code></td><td>designer tag</td><td><code>'C'</code> on records 1/2/3, <code>'E'</code> on 9, <code>'G'</code> on 12/15, else 0. <strong>No runtime reader</strong> (<a href="#no-reader-sweep">the sweep</a>).</td><td>Unknown (no reader)</td></tr>
       <tr><td><code>+0x0d</code></td><td><code>u8</code></td><td>sound cue id</td><td>Handed to the cue dispatcher <code>FUN_8004fcc8</code>, which queues the <a href="sfx-table.html">SFX ring</a>.</td><td>Confirmed</td></tr>
       <tr><td><code>+0x0e</code></td><td><code>u8</code></td><td>effect-list head</td><td><code>0xFF</code> broadcasts to all four party arms; otherwise the head of the setup's effect-id run (<a href="#effect-list-framing">two consumers frame it differently</a>). Parser accessor: <code>list_mode()</code>.</td><td>Confirmed (read)</td></tr>
-      <tr><td><code>+0x12</code></td><td><code>[u8;4]</code></td><td>on-contact effects</td><td>Effect-id list fired on the hit branch (<a href="#effect-lists">semantics</a>).</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x16</code></td><td><code>[u8;4]</code></td><td>launch effects</td><td>Effect-id list fired at the initial-strike transition; same dispatch as <code>+0x12</code>.</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x12</code></td><td><code>[u8;4]</code></td><td>flight effects</td><td>Effect-id list spawned at the head of a phase-2 slot each time its counter runs out (<a href="#effect-lists">semantics</a>).</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x16</code></td><td><code>[u8;4]</code></td><td>landing effects</td><td>Effect-id list spawned on the target, at the hand-over and on arrival; same dispatch as <code>+0x12</code>.</td><td>Confirmed</td></tr>
     </tbody>
   </table></div>
   <p>The offsets any consumer touches are exactly <code>+0x00,02,04,06,08,09,0a,0b,0d,0e,12,16</code> (static displacements). Bytes <code>+0x0f..+0x11</code> are reachable only by index, through <code>FUN_801DEA50</code>'s contiguous walk from <code>+0x0e</code>.</p>
@@ -109,8 +109,8 @@
   <h3 id="record-worked-example-real-disc-bytes">Worked example (real disc bytes)</h3>
   <p>Record 3 (move id <code>0x06</code>, the third internal-tier attack):</p>
 <pre><code>power 1500  ctr 0  phase 480  homing 0x20  yoff 250  impact 1  trail 0
-sfx 0x4d  list 0x00  tag C  contact[0x27,0x8e,0x8d]  launch[0x28,0x64,0x9d]</code></pre>
-  <p>A homing strike: it approaches at speed <code>0x20</code>, runs its strike phase for 480 frames, plays impact effect 1 and cue <code>0x4d</code>, and spawns one effect list on launch and another on contact.</p>
+sfx 0x4d  list 0x00  tag C  flight[0x27,0x8e,0x8d]  landing[0x28,0x64,0x9d]</code></pre>
+  <p>A homing strike: it approaches at speed <code>0x20</code>, runs its strike phase for 480 frames, plays impact effect 1 and cue <code>0x4d</code>, and spawns one effect list along its flight and another on its target.</p>
 </section>
 
 <section class="doc-section" id="indexing">
@@ -250,10 +250,6 @@ sfx 0x4d  list 0x00  tag C  contact[0x27,0x8e,0x8d]  launch[0x28,0x64,0x9d]</cod
     <li>The <code>+0x12</code> list is the <strong>flight's</strong>: spawned at the head of a phase-2 slot each time its counter runs out (<code>0x801E116C..0x801E125C</code>).</li>
     <li>The <code>+0x16</code> list is the <strong>landing's</strong>: spawned on the target (<code>0x801E0E00..0x801E0F60</code> on the hand-over and <code>0x801E1400..0x801E155C</code> on arrival).</li>
   </ul>
-  <aside class="callout callout-warn">
-    <p class="callout-title">Two sets of names for the same lists</p>
-    <p>The record table and the parser call <code>+0x12</code> the on-contact list and <code>+0x16</code> the launch list; the walks above spawn <code>+0x12</code> during the flight and <code>+0x16</code> on the target. Read the offsets, not the names.</p>
-  </aside>
   <p>Bit 7 of each byte selects one of two id spaces, and the two walks do not test the low range alike:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Entry</th><th><code>+0x16</code> (landing)</th><th><code>+0x12</code> (flight)</th></tr></thead>

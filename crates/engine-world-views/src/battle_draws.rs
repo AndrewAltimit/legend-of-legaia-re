@@ -119,8 +119,11 @@ pub fn battle_ground_shadow(
         shadow.outer,
         shadow.radius,
     );
-    let (dx, dz) = legaia_engine_core::world::battle_shadow_offset(actor);
-    // The disc rides the drawn body (`World::battle_draw_shift`).
+    // The disc rides the drawn body: its root (`World::battle_draw_shift`)
+    // and the centroid of the pose it draws (`World::battle_draw_shadow_offset`).
+    let (dx, dz) = world
+        .battle_draw_shadow_offset(actor_idx)
+        .unwrap_or_else(|| legaia_engine_core::world::battle_shadow_offset(actor));
     let shift = world.battle_draw_shift(actor_idx);
     Some(legaia_engine_effects::effect_ribbon::RibbonDraw {
         builder: legaia_engine_effects::effect_ribbon::Kind4Builder::Ring,
@@ -338,6 +341,18 @@ pub fn battle_body_color_mesh_posed(
 /// body (retail pushes the ghost `0x50` OT buckets deeper).
 // REF: FUN_80049348 (the walk; kernel in `legaia_engine_battle::battle_afterimage`)
 pub fn battle_ghost_draws(world: &World) -> Vec<BattleGhostDraw> {
+    ghost_draws(world, true)
+}
+
+/// [`battle_ghost_draws`] at the ring's own slots, never carried on the
+/// smooth battle camera's phase: what the simulation side reads (the battle
+/// link census that prices a frame's work), which must not move with a
+/// presentation enhancement.
+pub fn battle_ghost_draws_live(world: &World) -> Vec<BattleGhostDraw> {
+    ghost_draws(world, false)
+}
+
+fn ghost_draws(world: &World, carry: bool) -> Vec<BattleGhostDraw> {
     use legaia_engine_battle::battle_afterimage as ai;
     let mut out = Vec::new();
     let per_frame = world.ghost_ring_slots_per_frame();
@@ -385,10 +400,25 @@ pub fn battle_ghost_draws(world: &World) -> Vec<BattleGhostDraw> {
                 continue;
             };
             let drawn = ghost_model_step(&mut table, f);
+            // Under the smooth battle camera the ghost trails the drawn body
+            // on the same phase (`World::battle_ghost_carry`); live off.
+            let carried = carry
+                .then(|| world.battle_ghost_carry(i, f, hist.get(per_frame * (p.depth + 1))))
+                .flatten();
+            let mut pose = f.pose.clone();
+            let pos = match carried {
+                Some((pos, bones)) => {
+                    if let Some(bones) = bones {
+                        pose.bone_outputs = bones;
+                    }
+                    pos
+                }
+                None => f.pos,
+            };
             out.push(BattleGhostDraw {
                 actor_slot: i as u8,
-                pos: f.pos,
-                pose: f.pose.clone(),
+                pos,
+                pose,
                 color: p.color,
                 drawn,
                 monster_parts: (monster && table.is_none()).then_some(f.variant_track.stream_parts),

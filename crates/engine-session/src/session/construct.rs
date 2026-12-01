@@ -189,6 +189,7 @@ impl<S: AudioSink> BootSession<S> {
             camera: Camera::default(),
             audio,
             bgm,
+            score_shadow: Default::default(),
             frames: 0,
             field_fog_shot: None,
             starting_party,

@@ -202,6 +202,7 @@ impl ApplicationHandler for PlayWindowApp {
             // the next poll as a fresh press, not a stuck one.
             WindowEvent::Focused(true) => {
                 if std::mem::take(&mut self.focus_paused) {
+                    self.hold_audio_for_focus(false);
                     self.show_notice("Resumed".to_string());
                 }
             }
@@ -215,6 +216,7 @@ impl ApplicationHandler for PlayWindowApp {
                     self.netplay.is_some(),
                 ) {
                     self.focus_paused = true;
+                    self.hold_audio_for_focus(true);
                 }
                 let prev = self.pad | self.gamepad_held;
                 self.pad = 0;

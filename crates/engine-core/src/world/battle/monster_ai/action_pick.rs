@@ -211,11 +211,16 @@ impl World {
                 .get(slot as usize)
                 .map(|a| (a.battle.hp, a.battle.max_hp))
                 .unwrap_or((0, 0));
+            // Lapis's count reads each party seat's current MP and nothing
+            // else: `lhu v0,0x150(v0)` / `beq v0,zero` over `0 .. ctx[0]`,
+            // no liveness test (`0x801EBC60..0x801EBC84`), so a fallen member
+            // still holding MP re-arms Lapis Wave.
+            // REF: FUN_801E9FD4 (`0x801EBC38`)
             let allies_with_mp = (0..pc)
                 .filter(|&i| {
                     self.actors
                         .get(i as usize)
-                        .is_some_and(|a| a.battle.liveness != 0 && a.battle.mp != 0)
+                        .is_some_and(|a| a.battle.mp != 0)
                 })
                 .count() as u8;
             // `ctx[+1]`, the seated monster count - not the actor table's

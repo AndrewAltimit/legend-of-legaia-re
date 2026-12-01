@@ -179,19 +179,26 @@ pub fn play_cd_timing() -> legaia_engine_core::world::PlayCdTiming {
     }
 }
 
-/// `LEGAIA_ARTS_SAVED_LIST`: set at all.
+/// An on/off environment switch: on when set to anything but `0` (the
+/// docs' `=1`), off when unset or `0`. These used to raise on any value, so
+/// `LEGAIA_SMART_MONSTERS=0` turned the switch on.
+pub fn env_switch(v: Option<&std::ffi::OsStr>) -> bool {
+    v.is_some_and(|v| v != "0")
+}
+
+/// `LEGAIA_ARTS_SAVED_LIST`: [`env_switch`].
 pub fn env_arts_saved_list() -> bool {
-    std::env::var_os("LEGAIA_ARTS_SAVED_LIST").is_some()
+    env_switch(std::env::var_os("LEGAIA_ARTS_SAVED_LIST").as_deref())
 }
 
-/// `LEGAIA_SMART_MONSTERS`: set at all.
+/// `LEGAIA_SMART_MONSTERS`: [`env_switch`].
 pub fn env_smart_monsters() -> bool {
-    std::env::var_os("LEGAIA_SMART_MONSTERS").is_some()
+    env_switch(std::env::var_os("LEGAIA_SMART_MONSTERS").as_deref())
 }
 
-/// `LEGAIA_WORLD_MAP_MARKERS`: set at all.
+/// `LEGAIA_WORLD_MAP_MARKERS`: [`env_switch`].
 pub fn env_world_map_markers() -> bool {
-    std::env::var_os("LEGAIA_WORLD_MAP_MARKERS").is_some()
+    env_switch(std::env::var_os("LEGAIA_WORLD_MAP_MARKERS").as_deref())
 }
 
 /// Apply the gameplay switches a native session takes from the process
@@ -411,5 +418,21 @@ mod cadence_switch_tests {
             t.battle_sm_frame_cadence = on;
         }
         assert!(!t.battle_sm_frame_cadence);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `=1` (or any other value) turns a switch on and `=0` off, as
+    /// `LEGAIA_BATTLE_FRAME_CADENCE` already read.
+    #[test]
+    fn an_env_switch_reads_zero_as_off() {
+        use std::ffi::OsStr;
+        assert!(!env_switch(None));
+        assert!(!env_switch(Some(OsStr::new("0"))));
+        assert!(env_switch(Some(OsStr::new("1"))));
+        assert!(env_switch(Some(OsStr::new("yes"))));
     }
 }

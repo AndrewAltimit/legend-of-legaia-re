@@ -68,7 +68,11 @@ pub fn action_hud_closing(
         return None;
     }
     let c = world.battle.action_hud_close.as_ref()?;
-    c.in_flight()?;
+    // In flight as drawn: under the smooth battle camera the glide lands a
+    // frame later than it is stored to (`ActionHudClose::drawn_in_flight`).
+    if !c.drawn_in_flight(world.battle_draw_lag()) {
+        return None;
+    }
     match battle_hud_phase(world) {
         BattleHudPhase::Idle => Some(c),
         BattleHudPhase::Action if world.battle.action_hud_wiped => Some(c),

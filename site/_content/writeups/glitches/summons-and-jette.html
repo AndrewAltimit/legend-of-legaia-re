@@ -374,6 +374,9 @@
     <li>Each Clone has an even chance of refilling MP and shedding stat changes and ailments. Over the two possible casts, the chance of at least one refill is three in four.</li>
   </ul>
 
+  <h3>What the port does</h3>
+  <p>The port reproduces the coin, the seat move and the refill. <code>glare_divide_split_tick</code> throws the same <code>rand() &amp; 1</code> and weakens the loser, and <code>World::apply_glare_divide_split</code> keeps the caster&#x27;s display state for the newcomer but rebuilds its simulation from the monster record through the seat seed battle entry runs (<code>World::seed_monster_seat_stats</code>, the port of <code>FUN_80054CB0</code>&#x27;s stat block): record HP maximum, MP, action gauge and stats, no ailments and no stat changes, then the caster&#x27;s current HP. On an odd roll the real Jette in the new seat therefore has his MP back, as on retail.</p>
+
   <h3>Verifying it</h3>
   <ul>
     <li>In the Jette fight, break at <code>0x801F8134</code> and step to <code>0x801F8140</code>: <code>v0 = 0</code> makes the new seat the decoy, <code>v0 = 1</code> the caster.</li>

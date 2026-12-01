@@ -815,6 +815,13 @@ pub(super) fn menu_image(
     // them on the tick they are scripted, past the retail pad pipeline
     // (`WorldToggles::immediate_pad`). A harness seat (lane W).
     env.push(("LEGAIA_DIAG_IMMEDIATE_PAD", "1".to_string()));
+    // The cursor sprites' bob phase on the displayed frame.
+    if let Some(t) = retail.cursor_timers {
+        env.push((
+            "LEGAIA_SEAT_CURSOR_TIMERS",
+            t.map(|v| v.to_string()).join(","),
+        ));
+    }
     if let Some(block) = menu.prize_block {
         env.push(("LEGAIA_SEAT_PRIZE", format!("{first}:{block}")));
     }

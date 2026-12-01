@@ -85,6 +85,11 @@ impl PackReload {
         }
     }
 
+    /// The pack folder or file this reload reads, when it resolves.
+    pub(in crate::window) fn pack_path(&self) -> Option<PathBuf> {
+        self.launch.resolve_path().ok()
+    }
+
     /// Why a reload is due now, if one is: a busy reload's retry, or a
     /// watched change that held still for one poll.
     fn due(&mut self, now: Instant) -> Option<&'static str> {
@@ -148,10 +153,65 @@ impl PlayWindowApp {
     }
 
     fn reload_expansion_outcome(&mut self) -> PackReloadOutcome {
-        let t0 = Instant::now();
         let Some(launch) = self.pack_reload.as_ref().map(|r| r.launch.clone()) else {
             return PackReloadOutcome::NoPack;
         };
+        self.activate_launch(&launch)
+    }
+
+    /// Load the pack at `path` (a pack folder, an `.lxpack` bundle or its
+    /// `pack.toml`) over the running game, in place of the pack it plays
+    /// with, if any: a file dropped on the window, the `F12` Tools page's
+    /// *Expansion pack* row. The pack goes in through the reload's path
+    /// (checked, then the one activation), and from then on `End` reloads
+    /// it. Refused where a dropped save is (a fight, a movie, an open menu,
+    /// a room), and while the player stands on a map of the running pack
+    /// that the new one does not carry, which would leave them nowhere.
+    /// Returns the notice line's text.
+    pub(in crate::window) fn switch_expansion_pack(&mut self, path: &Path) -> String {
+        let Some(pack_path) = crate::launcher::expansion_pack_path(path) else {
+            return format!("Not an expansion pack: {}", file_label(path));
+        };
+        let situation = self.quick_save_situation();
+        if let Some(why) = legaia_engine_session::quick_save::dropped_save_refusal(&situation) {
+            return format!("Pack not loaded: {why}");
+        }
+        if self.boot_ui.is_active() {
+            return "Pack not loaded: start or continue a game first".to_string();
+        }
+        let launch = ExpansionLaunch {
+            pack: pack_path,
+            map: None,
+            spawn: String::new(),
+            watch: false,
+        };
+        let seat = self.session.host.expansion_reload_seat();
+        if matches!(seat, ExpansionReloadSeat::Busy { .. }) {
+            return "Pack not loaded: wait for the scene to settle".to_string();
+        }
+        if let ExpansionReloadSeat::Field { map, .. } = seat {
+            let carries = launch.load().is_ok_and(|p| p.maps.contains_key(&map));
+            if !carries {
+                return "Pack not loaded: walk off this pack's map first".to_string();
+            }
+        }
+        let outcome = self.activate_launch(&launch);
+        if let PackReloadOutcome::Reloaded { pack, .. } = &outcome {
+            log::info!("expansion: switched to {pack} ({})", launch.pack.display());
+            self.pack_reload = Some(PackReload::new(launch));
+            self.scenes_page.pack_maps_changed();
+            self.tools_page.forget_packs();
+            return format!("Pack loaded: {pack} (its maps: Scenes page)");
+        }
+        pack_reload_notice(&outcome)
+    }
+
+    /// The one path a pack goes in by while the game runs (`End`, a watched
+    /// change, a switch): read and check `launch`, activate it, put the
+    /// running pack back on failure, and re-seat the player on the map they
+    /// stand on when the pack carries it.
+    fn activate_launch(&mut self, launch: &ExpansionLaunch) -> PackReloadOutcome {
+        let t0 = Instant::now();
         let seat = self.session.host.expansion_reload_seat();
         if matches!(seat, ExpansionReloadSeat::Busy { .. }) || self.boot_ui.is_active() {
             return PackReloadOutcome::Busy;
@@ -194,6 +254,13 @@ impl PlayWindowApp {
             ms: t0.elapsed().as_millis().min(u128::from(u32::MAX)) as u32,
         }
     }
+}
+
+/// The file or folder name of `path`, for a notice.
+fn file_label(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string())
 }
 
 /// A signature of every file under `path` (or of the file itself): its

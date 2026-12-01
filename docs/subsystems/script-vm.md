@@ -175,8 +175,9 @@ town01 field anchor (live actor pool at stride `0xD8`, 53/53 animated actors
 byte-consistent):
 
 - **`model < 0xF0`** selects **scene TMD index `model`** - retail registers
-  the party/savepoint head into `0x8007C018` slots `0..5` and then the
-  scene's TMD list in scene order from slot 5, so the byte is pool slot
+  the party/savepoint head (the five PROT 0874 §0 player meshes) into
+  `0x8007C018` slots `0..=4` and then the scene's TMD list in scene order from
+  slot 5 (`legaia_engine_scene::model_bank::SCENE_BANK_BASE`), so the byte is pool slot
   `model + 5`. **`model >= 0xF0`** selects global-pool head slot
   `model - 0xF0` (`0xF0`..`0xF3` = Vahn / Noa / Gala / savepoint).
 - **`anim_id`** is installed into the actor's `+0x5C` halfword and names the
@@ -481,8 +482,16 @@ the fight does not fire again until the player touches Nene again.
 
 A touch engages a placement whether or not its interaction carries text.
 Nothing on the path reads the script. The probe `FUN_801CF9F4` walks the
-actor list, skips an actor whose `+0x10 & 3` is non-zero, box-tests the rest
-and stores the hit in the player's `+0x98`; the touch post `FUN_801D5B5C`
+actor list, skips an actor whose `+0x10 & 3` is non-zero (a record's `31 00`
+makes its placement touch-exempt: `vell` `P1[4]` on `P1[3]`'s seat neither
+answers nor shadows it), box-tests the rest
+and stores the hit in the player's `+0x98`. It stores every hit
+(`0x801CFB40`) and never leaves the walk early (`0x801CFB64`), so where two
+boxes cover the probe point the later actor in list 2 (`_DAT_8007C354`)
+answers; a dump of that list holds the player, then the partition-1
+placements in the spawner's index order, then the partition-0 objects, with a
+placement a script seats later linked at the tail
+([`autorun_actor_list_order.lua`](../../scripts/pcsx-redux/autorun_actor_list_order.lua); `World::field_interact_probe_hit` ranks by placement index). The touch post `FUN_801D5B5C`
 (`0x801D5BB0..0x801D5BBC`) then ORs `0x100` into that actor's `+0x10`
 unconditionally, and the context runner `FUN_80039B7C` steps the record from
 `+0x9E` until its `0x21` stop. A capture agrees: in `retock_field_card_boot`
@@ -1776,8 +1785,9 @@ consumer).
 Nothing counts down, so a ramp lives until the scene does. The MAN loader's
 second retire sweep (`0x8003B414..0x8003B43C` in `FUN_8003AEB0`) ORs the
 kill bit into every node whose `+0x0C` is `0x80037018`, and the next scene's
-zone query (`FUN_801DBC20`, stores at `0x801DBD90..0x801DBE84`) rewrites all
-four registers. The port does both in `World::man_load_actor_reset`: the
+camera-zone record load (the loader `FUN_801DBC20`, stores at
+`0x801DBD90..0x801DBE84`, reached through the query `FUN_801DE3E0` at
+`0x801DE3F8`) rewrites all four registers. The port does both in `World::man_load_actor_reset`: the
 records go and the register file returns to its zone-miss set. The two
 decoded sites are `retockin` (Ratayu) `P1[0]` and its ending twin
 `edretoin` `P1[0]`, the same `43 03 0E 5A 13 5F 58 01 A0 00`.
@@ -2847,7 +2857,7 @@ A survey of the high-reference `0x801F` VA band the field overlay shares with th
 | `0x801F71E0` / `0x801F5748` | REAL, large | Per-actor command / queue loops over the actor band (below). | `overlay_0897_801f71e0.txt` / `overlay_0897_801f5748.txt` |
 | `0x801E0598` | REAL (other subsystem) | Menu/save overlay state-init: zeroes ~25 `0x801Fxxxx`/`0x801EFxxx` globals, calls `Init_card`, installs the save-scan base `&DAT_80084140` at `_DAT_801F32A0`. | `overlay_menu_801e0598.txt` |
 | `0x801F6D48` | REAL (other subsystem) | Baka Fighter minigame overlay function; see [`minigame-baka-fighter.md`](minigame-baka-fighter.md). | `overlay_baka_fighter_801f6d48.txt` |
-| `0x801F07AC` | INTERIOR | Confirmed tail fragment (no prologue; `s5`/`s7` low byte = label count, the ≤N i16 screen-X array already on the caller's stack at `sp+0x28`). Label **de-overlap spread**: for each adjacent pair, measures the earlier label's text width (`jal 0x80035F04` over the `+0x29`-strided name) and, where the next label's X underflows, pushes both apart by half the overlap; tail-jumps `801DA0F0`. Its inner loop `801F0ADC` is the row above. | `overlay_0897_801f07ac.txt` |
+| `0x801F07AC` | INTERIOR | Confirmed tail fragment (no prologue; `s5`/`s7` low byte = label count, the ≤N i16 screen-X array already on the caller's stack at `sp+0x28`). Label **de-overlap spread**: for each adjacent pair, measures the earlier label's text width (`jal 0x80035F04` over the `+0x29`-strided name) and, where the next label's X underflows, pushes both apart by half the overlap; tail-jumps `801DA0F0`. `0x801F0ADC` is not its loop: in this fragment's dump that address is mid-tail, a draw call's argument setup ahead of `jal 0x8003541c` at `0x801F0AFC`, and the `0x801F0ADC` row above is another image's entry at the same VA. | `overlay_0897_801f07ac.txt` |
 | `0x801DA0F0` / `0x801D9978` / `0x801D9804` | UNCERTAIN (truncated) | Decimal-string expansion tails - see [§ below](#the-decimal-string-expansion-tail-family). | dumps as named |
 | `0x801F1118` | INTERIOR / continuation | Tail-jump target of the decimal splitter `801E2650`; per-record (stride `0x414`) flag-word scan at `+0x6BC` (tests `0x40000`/`0x20000`/`0x8000`), sets `+0x16C = 1`. Register-arg (`s0..s3` preset). | `overlay_0897_801f1118.txt` |
 | `0x801DBDDC` | REAL (battle overlay) | **Not** a field-VM entry: every dumped body at this VA is `battle_action(898)` - a per-frame counter decrementing `DAT_801F2AA0`, clamped to `[0, 0xFFF]`. The 0897 slice (19 insn, `j 0x801EA7AC`) is the truncated alias. | `overlay_battle_action_801dbddc.txt` |
@@ -2874,7 +2884,7 @@ Two structural facts about it are worth stating where the address is first met, 
 - **The dedup is positional, not a set operation.** It walks the four-byte formation-id table `_DAT_8007BD0C` and collapses *consecutive* identical ids into one row, resetting its run counter on any id change. So a formation `A A B A` produces **three** rows, not two.
 - **The row suffix overwrites, it does not append.** The second member of a run replaces the label's **final character** with a one-glyph dedup literal (the store at `0x801d9e54` zeroes that byte before the concat), and the third and later members increment that character in place. Labels therefore stay the same byte length as the plain name - there is no `" x2"`-style growth, and the row rect never has to widen.
 
-Its layout half - average the members' projected screen X, centre, then relax overlaps pairwise and clamp inside `[0x06, 0x13A - width]`, repeating until a pass clamps nothing - shares its inner loop with the `0x801F07AC` / `0x801F0ADC` de-overlap fragment two rows up in the table. Ported as `legaia_engine_battle::target_picker::enemy_menu_rows` + `layout_enemy_menu_rows`.
+Its layout half - average the members' projected screen X, centre, then relax overlaps pairwise and clamp inside `[0x06, 0x13A - width]`, repeating until a pass clamps nothing - shares its inner loop with the `0x801F07AC` de-overlap fragment in the table above. Ported as `legaia_engine_battle::target_picker::enemy_menu_rows` + `layout_enemy_menu_rows`.
 
 <a id="the-op-0x49-party-cursor-submode-fun_801f1278--fun_801f159c"></a>
 

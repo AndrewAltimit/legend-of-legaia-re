@@ -139,7 +139,9 @@ pub fn battle_spoils_banner(world: &World) -> Option<BattleSpoilsBanner> {
         drops,
         level_ups,
         subject: battle_result_subject(world),
-        slide: world.battle.result_windows_dy(),
+        slide: world
+            .battle
+            .result_windows_dy_carried(world.battle_draw_lag()),
     })
 }
 
@@ -265,7 +267,10 @@ pub fn battle_defeat_banner(world: &World) -> Option<BattleDefeatBanner> {
         .map(|(t, lead)| t.compose(subject, &lead));
     Some(BattleDefeatBanner {
         line,
-        slide_y: world.battle.result_windows_dy().1,
+        slide_y: world
+            .battle
+            .result_windows_dy_carried(world.battle_draw_lag())
+            .1,
     })
 }
 

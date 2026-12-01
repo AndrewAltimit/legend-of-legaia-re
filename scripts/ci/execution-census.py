@@ -818,6 +818,15 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
     groups = defaultdict(list)
     for a in never:
         groups[class_of(a, ports, docs, dumped, prot_label)].append(a)
+    # A class named after a capture dump (`overlay_<capture>_<addr>`) is not
+    # an image label the census names, so whether "its image ran" is asked
+    # of the images that hold its addresses: any extracted overlay whose
+    # window covers one of them and which ran.
+    windows = [(label, base, base + len(img)) for label, _, base, img in overlay_index()]
+
+    def image_at_ran(xs) -> bool:
+        return any(lo <= int(a, 16) < hi and ran.get(label, 0)
+                   for a in xs for label, lo, hi in windows)
     L.append("")
     L.append("## (c) ported, or dumped and documented, never executed in the corpus")
     L.append("")
@@ -833,9 +842,14 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
             seen = ran_crate.get(g[6:], 0)
         elif g.startswith(("doc ", "scus")):
             seen = 1
-        else:
+        elif g in prot_label.values() or not windows:
             seen = ran.get(g, 0)
-        reading = "rare path or dead: its image ran" if seen else "corpus hole: its image never ran"
+        else:
+            seen = image_at_ran(xs)
+            reading = ("capture label: an image at its addresses ran" if seen
+                       else "capture label: no image at its addresses ran")
+        if g in prot_label.values() or g.startswith(("crate ", "doc ", "scus")) or not windows:
+            reading = "rare path or dead: its image ran" if seen else "corpus hole: its image never ran"
         L.append(f"| {g} | {len(xs)} | {np_} | {ni} | {'yes' if seen else 'no'} | {reading} |")
         if len(L) > 2000:
             break

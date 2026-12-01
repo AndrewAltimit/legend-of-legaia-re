@@ -53,6 +53,46 @@ impl HeadlessPlayWindow {
         self.app.insert_dropped_card(path);
     }
 
+    /// One press of the Tools row labelled `label` (Cross / Enter): the
+    /// note the press leaves, if any. `None` when no row has the label.
+    pub fn tools_press(&mut self, label: &str) -> Option<Option<String>> {
+        let row = super::tools_panel::TOOL_ROWS
+            .iter()
+            .position(|(_, l, _)| *l == label)?;
+        if self.app.tools_page.cursor != row {
+            self.app
+                .tools_page
+                .move_cursor(row as i32 - self.app.tools_page.cursor as i32);
+        }
+        self.app.tools_apply();
+        Some(self.app.tools_page.note().map(str::to_string))
+    }
+
+    /// The `F12` Scenes page's rows as `(label, name, is a pack map)`, the
+    /// loaded expansion pack's maps first.
+    pub fn scenes_page_rows(&self) -> Vec<(String, String, bool)> {
+        self.app
+            .scenes_rows_for_test()
+            .into_iter()
+            .map(|r| (r.label.clone(), r.name.clone(), r.is_pack_map()))
+            .collect()
+    }
+
+    /// Cross on the Scenes page's row `label`; `false` when no row has it.
+    pub fn scenes_go_to(&mut self, label: &str) -> bool {
+        let Some(i) = self
+            .app
+            .scenes_rows_for_test()
+            .iter()
+            .position(|r| r.label == label)
+        else {
+            return false;
+        };
+        self.app.scenes_page.cursor = i;
+        self.app.scenes_go();
+        true
+    }
+
     /// The notice line's text, while one shows.
     pub fn notice(&self) -> Option<&str> {
         self.app.notice.as_ref().map(|(t, _)| t.as_str())

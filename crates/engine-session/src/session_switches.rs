@@ -41,6 +41,10 @@ pub struct GameplayTweaks {
     /// port softlock fix. On by default: a game in retail's order plays the
     /// same either way.
     pub tetsu_spar_fix: bool,
+    /// Enemy-item cursor fix (`WorldToggles::enemy_item_cursor_fix`): the
+    /// Point Card and the Lippian Flute can be aimed only at a monster. A
+    /// port softlock fix. On by default.
+    pub enemy_item_cursor_fix: bool,
     /// Jewel fix (`--jewel-fix`): the boss cinematic casts respect elemental
     /// guards (`WorldToggles::jewel_fix`). Off by default.
     pub jewel_fix: bool,
@@ -111,6 +115,7 @@ impl GameplayTweaks {
             exp_rate_permille: t.exp_rate_permille,
             fortress_encounter_fix: t.fortress_encounter_fix,
             tetsu_spar_fix: t.tetsu_spar_fix,
+            enemy_item_cursor_fix: t.enemy_item_cursor_fix,
             jewel_fix: t.jewel_fix,
             hp_readout_guard: t.hp_readout_guard,
             heal_numerals: t.heal_numerals,
@@ -144,6 +149,7 @@ impl GameplayTweaks {
         toggles.exp_rate_permille = self.exp_rate_permille.clamp(*range.start(), *range.end());
         toggles.fortress_encounter_fix = self.fortress_encounter_fix;
         toggles.tetsu_spar_fix = self.tetsu_spar_fix;
+        toggles.enemy_item_cursor_fix = self.enemy_item_cursor_fix;
         toggles.jewel_fix = self.jewel_fix;
         toggles.hp_readout_guard = self.hp_readout_guard;
         toggles.heal_numerals = self.heal_numerals;
@@ -334,6 +340,9 @@ pub struct PersistedSwitches {
     /// Without the Tetsu spar order fix (`--no-tetsu-spar-fix`).
     #[serde(default, skip_serializing_if = "is_false")]
     pub no_tetsu_spar_fix: bool,
+    /// Without the enemy-item cursor fix (`--no-enemy-item-cursor-fix`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub no_enemy_item_cursor_fix: bool,
     /// The jewel fix (`--jewel-fix`).
     #[serde(default, skip_serializing_if = "is_false")]
     pub jewel_fix: bool,
@@ -404,6 +413,7 @@ impl PersistedSwitches {
             exp_rate_permille: self.exp_rate_permille.unwrap_or(EXP_RATE_RETAIL),
             fortress_encounter_fix: !self.no_fortress_encounter_fix,
             tetsu_spar_fix: !self.no_tetsu_spar_fix,
+            enemy_item_cursor_fix: !self.no_enemy_item_cursor_fix,
             jewel_fix: self.jewel_fix,
             hp_readout_guard: !self.no_hp_readout_guard,
             heal_numerals: self.heal_numerals,
@@ -431,6 +441,7 @@ impl PersistedSwitches {
         self.exp_rate_permille = off_retail(t.exp_rate_permille, EXP_RATE_RETAIL);
         self.no_fortress_encounter_fix = !t.fortress_encounter_fix;
         self.no_tetsu_spar_fix = !t.tetsu_spar_fix;
+        self.no_enemy_item_cursor_fix = !t.enemy_item_cursor_fix;
         self.jewel_fix = t.jewel_fix;
         self.no_hp_readout_guard = !t.hp_readout_guard;
         self.heal_numerals = t.heal_numerals;
@@ -525,6 +536,7 @@ mod tests {
                 exp_rate_permille: 2000,
                 fortress_encounter_fix: true,
                 tetsu_spar_fix: true,
+                enemy_item_cursor_fix: true,
                 jewel_fix: true,
                 hp_readout_guard: true,
                 heal_numerals: true,
@@ -607,6 +619,10 @@ mod tests {
         let d = GameplayTweaks::default();
         assert_eq!(d, GameplayTweaks::from_toggles(&WorldToggles::new()));
         assert!(d.shiny_seru && d.fortress_encounter_fix && d.tetsu_spar_fix && d.hp_readout_guard);
+        assert!(
+            d.enemy_item_cursor_fix,
+            "the enemy-item cursor fix ships on"
+        );
         assert!(!d.heal_numerals, "the heal numerals ship off");
         assert!(!d.flee_exp && !d.jewel_fix && !d.save_anywhere && !d.action_movement);
         assert_eq!(d.exp_rate_permille, 1000);

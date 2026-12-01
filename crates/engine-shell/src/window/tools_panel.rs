@@ -38,7 +38,7 @@ pub(super) enum ToolRow {
     /// (`LEGAIA_BATTLE_CD_TIMING=pcsx-redux`): the page's *PCSX-Redux battle
     /// voice pacing* box.
     BattleVoicePacing,
-    /// The port's overworld markers (`--world-map-markers`).
+    /// The port's overworld markers (`LEGAIA_WORLD_MAP_MARKERS`).
     OverworldMarkers,
     /// A wireframe box around every effect sprite (`LEGAIA_DIAG_FX`).
     EffectOutlines,
@@ -56,6 +56,9 @@ pub(super) enum ToolRow {
     /// The memory card in port 2 (`--card`, or a card file dropped on the
     /// window); picked, then inserted.
     MemoryCard,
+    /// The expansion pack the game plays with (`--expansion`, or a pack
+    /// dropped on the window); picked, then loaded in place.
+    ExpansionPack,
     /// Write the running game as an `.lgsf` file in the saves folder: the
     /// page's *Export session* button.
     ExportSession,
@@ -63,12 +66,15 @@ pub(super) enum ToolRow {
     CopyReport,
     /// Arm a fight from the scene's own encounter table (`--battle first`).
     StartBattle,
+    /// Leave the running game for the title card: the page's *Back to
+    /// title*. Two presses, as Esc takes two to quit.
+    BackToTitle,
     /// A press of the window key that enters a minigame or a mode.
     Enter(KeyCode),
 }
 
 /// The rows: control, label, one line of help.
-pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 25] = [
+pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 28] = [
     (
         ToolRow::DevMenu,
         "Developer menu",
@@ -145,6 +151,11 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 25] = [
         "Left/Right pick, Cross insert: a card mounted before, or one in the saves folder.",
     ),
     (
+        ToolRow::ExpansionPack,
+        "Expansion pack",
+        "Left/Right pick, Cross load: an installed pack, in place of the one playing.",
+    ),
+    (
         ToolRow::ExportSession,
         "Export session",
         "Cross: write the running game to an .lgsf file in the saves folder.",
@@ -158,6 +169,11 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 25] = [
         ToolRow::StartBattle,
         "Start a battle here",
         "Cross: the scene's first encounter formation, through the normal transition.",
+    ),
+    (
+        ToolRow::BackToTitle,
+        "Back to title",
+        "Cross twice: leave for the title card. Progress since your last save is lost.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyL),
@@ -183,6 +199,11 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 25] = [
         ToolRow::Enter(KeyCode::KeyK),
         "Dance",
         "Start the dance minigame from this scene. Key: K.",
+    ),
+    (
+        ToolRow::Enter(KeyCode::KeyU),
+        "Dance how-to",
+        "The dance tutorial, with the Disco King showing each step. Key: U.",
     ),
     (
         ToolRow::Enter(KeyCode::Backquote),
@@ -216,7 +237,10 @@ const STORY_FLAG_COUNT: usize = 0x1000;
 const STORY_FLAG_STEP: usize = 0x40;
 
 /// How many rows the plate shows at once; the list scrolls under the cursor.
-const SHOWN: usize = 13;
+/// As many as the Scenes page, so with its two note lines the plate is the
+/// panel's one [`LIST_PLATE`](super::settings_panel::LIST_PLATE) and does
+/// not shrink under the reader when Tab flips to it.
+const SHOWN: usize = super::settings_panel::SHOWN_ROWS;
 
 /// The party rows' picks, in the `--party` spec form.
 ///
@@ -417,6 +441,11 @@ pub(super) struct ToolsPage {
     /// The card files the memory-card row steps through, listed on the
     /// row's first press ([`card_picks`]); `None` until then.
     cards: Option<Vec<PathBuf>>,
+    /// The expansion-pack row's pick into `packs`.
+    pack: usize,
+    /// The packs the row steps through (`(path, label)`), listed on its
+    /// first step; `None` until then.
+    packs: Option<Vec<(PathBuf, String)>>,
     /// What the last press did, or why it did nothing.
     note: Option<String>,
     /// The report row's clipboard.
@@ -424,6 +453,17 @@ pub(super) struct ToolsPage {
 }
 
 impl ToolsPage {
+    /// Forget the listed packs, so the next step lists them again (a pack
+    /// went in by a drop).
+    pub(super) fn forget_packs(&mut self) {
+        self.packs = None;
+    }
+
+    /// What the last press did, or why it did nothing.
+    pub(super) fn note(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
+
     /// Move the cursor by `d` rows, wrapping, and drop the last note.
     pub(super) fn move_cursor(&mut self, d: i32) {
         self.cursor = (self.cursor as i32 + d).rem_euclid(TOOL_COUNT as i32) as usize;
@@ -462,8 +502,13 @@ const PAD_CONTROLS: &str = "D-pad pick  {cross} use  {circle} close";
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
 /// (`PlayWindowApp::flip_hint`).
 const FLIP_TO: &str = "keys";
+/// The expansion-pack row with no pack to name.
+const NO_PACK: &str = "None";
 /// What a refused minigame press says.
 const REFUSED: &str = "Not from here: stand in a town, a field or on the world map.";
+/// The note the first *Back to title* press leaves; a second press with it
+/// still up leaves the game.
+const TITLE_ARMED: &str = "Cross again to leave for the title. Unsaved progress is lost.";
 
 /// A row's value column.
 enum ToolValue {
@@ -516,9 +561,22 @@ impl PlayWindowApp {
                     },
                 });
             }
+            ToolRow::ExpansionPack => {
+                // Before the first step the row names the pack playing.
+                return ToolValue::Pick(match &page.packs {
+                    Some(packs) => packs
+                        .get(page.pack)
+                        .map_or_else(|| NO_PACK.to_string(), |(_, l)| l.clone()),
+                    None => world.expansion.pack.as_ref().map_or_else(
+                        || NO_PACK.to_string(),
+                        |p| p.manifest.short_label().to_string(),
+                    ),
+                });
+            }
             ToolRow::ExportSession => return ToolValue::Press("Cross: write"),
             ToolRow::CopyReport => return ToolValue::Press("Cross: copy"),
             ToolRow::StartBattle => return ToolValue::Press("Cross: start"),
+            ToolRow::BackToTitle => return ToolValue::Press("Cross: leave"),
             ToolRow::Enter(_) => return ToolValue::Press("Cross: start"),
         })
     }
@@ -538,6 +596,19 @@ impl PlayWindowApp {
             });
             return;
         }
+        if row == ToolRow::ExpansionPack {
+            self.list_packs();
+            let page = &mut self.tools_page;
+            let n = page.packs.as_ref().map_or(0, Vec::len) as i32;
+            if n == 0 {
+                page.note =
+                    Some("No packs installed. Drop a pack on the window to load it.".into());
+                return;
+            }
+            page.pack = (page.pack as i32 + i32::from(dir)).rem_euclid(n) as usize;
+            page.note = None;
+            return;
+        }
         if self.tools_page.pick(row, dir) {
             return;
         }
@@ -546,7 +617,9 @@ impl PlayWindowApp {
             ToolRow::Enter(_)
                 | ToolRow::GameShark
                 | ToolRow::StartBattle
+                | ToolRow::BackToTitle
                 | ToolRow::MemoryCard
+                | ToolRow::ExpansionPack
                 | ToolRow::ExportSession
                 | ToolRow::CopyReport
         ) {
@@ -569,6 +642,7 @@ impl PlayWindowApp {
     /// Cross / Enter on the focused row.
     pub(super) fn tools_apply(&mut self) {
         let (row, _, _) = TOOL_ROWS[self.tools_page.cursor];
+        let title_armed = self.tools_page.note.as_deref() == Some(TITLE_ARMED);
         self.tools_page.note = None;
         match row {
             ToolRow::DevMenu => self.set_dev_menu(!self.dev_menu_on),
@@ -684,6 +758,26 @@ impl PlayWindowApp {
                     }
                 });
             }
+            ToolRow::ExpansionPack => {
+                self.list_packs();
+                let pick = self
+                    .tools_page
+                    .packs
+                    .as_ref()
+                    .and_then(|p| p.get(self.tools_page.pack))
+                    .map(|(path, _)| path.clone());
+                self.tools_page.note = Some(match pick {
+                    Some(path) => {
+                        let notice = self.switch_expansion_pack(&path);
+                        if notice.starts_with("Pack loaded") {
+                            self.hotkey_help = false;
+                            self.show_notice(notice.clone());
+                        }
+                        notice
+                    }
+                    None => "No packs installed. Drop a pack on the window to load it.".into(),
+                });
+            }
             ToolRow::ExportSession => {
                 self.tools_page.note = Some(match self.export_session() {
                     Ok(path) => format!(
@@ -708,6 +802,27 @@ impl PlayWindowApp {
                 } else {
                     self.tools_page.note =
                         Some("This scene registers no encounter formation to start.".into());
+                }
+            }
+            ToolRow::BackToTitle => {
+                // Where a dropped save would be refused (a fight, a movie, an
+                // open menu, a room) the title is refused too: the title is
+                // where a save is picked, and a room's peers would part.
+                let situation = self.quick_save_situation();
+                if let Some(why) =
+                    legaia_engine_session::quick_save::dropped_save_refusal(&situation)
+                {
+                    let mut c = why.chars();
+                    let first = c.next().map(|f| f.to_uppercase().collect::<String>());
+                    self.tools_page.note =
+                        Some(format!("{}{}.", first.unwrap_or_default(), c.as_str()));
+                } else if !matches!(self.boot_ui, BootUiState::Inactive) {
+                    self.tools_page.note = Some("The title is already up.".into());
+                } else if !title_armed {
+                    self.tools_page.note = Some(TITLE_ARMED.into());
+                } else {
+                    self.hotkey_help = false;
+                    self.reopen_title();
                 }
             }
             ToolRow::Enter(key) => {
@@ -831,6 +946,36 @@ impl PlayWindowApp {
             Ok(()) => format!("No clipboard here: wrote {REPORT_FILE} in the saves folder."),
             Err(e) => format!("The report could not be copied or written: {e}"),
         }
+    }
+
+    /// List the expansion-pack row's picks on its first step: the launcher's
+    /// remembered pack, then every pack installed or shipped
+    /// (`launcher::discover_packs` over `launcher::pack_dirs`), each once, the
+    /// cursor on the pack playing now.
+    fn list_packs(&mut self) {
+        if self.tools_page.packs.is_some() {
+            return;
+        }
+        let mut packs: Vec<(PathBuf, String)> = Vec::new();
+        let remembered = crate::launcher::settings_path()
+            .and_then(|f| crate::launcher::LauncherSettings::load(&f).ok())
+            .and_then(|s| s.expansion);
+        if let Some(path) = remembered.and_then(|p| crate::launcher::expansion_pack_path(&p)) {
+            packs.push((path.clone(), card_label(&path)));
+        }
+        for info in crate::launcher::discover_packs(&crate::launcher::pack_dirs())
+            .into_iter()
+            .flatten()
+        {
+            if !packs.iter().any(|(p, _)| *p == info.path) {
+                packs.push((info.path, info.short_name));
+            }
+        }
+        let playing = self.pack_reload.as_ref().and_then(|r| r.pack_path());
+        self.tools_page.pack = playing
+            .and_then(|p| packs.iter().position(|(q, _)| *q == p))
+            .unwrap_or(0);
+        self.tools_page.packs = Some(packs);
     }
 
     /// List the memory-card row's picks on its first press, with the cursor
@@ -1155,6 +1300,8 @@ mod tests {
     fn the_plate_fits_the_stage() {
         let h = super::super::settings_panel::plate_height(SHOWN, NOTE_LINES);
         assert!(Y0 + h <= legaia_engine_ui::BOOT_UI_STAGE_H as i32, "{h}");
+        // The panel's one plate: Tab between pages does not resize it.
+        assert_eq!(h, super::super::settings_panel::LIST_PLATE.3);
     }
 
     /// A pick steps inside its list and leaves other rows alone.
@@ -1173,6 +1320,15 @@ mod tests {
         assert_eq!(p.bgm, 1);
         assert_eq!(bgm_pick(p.bgm), Some(0));
         assert!(!p.pick(ToolRow::AutoBattle, 1));
+    }
+
+    /// The title row sits among the press rows, and the U key's how-to
+    /// dance has a row as the other minigame keys do.
+    #[test]
+    fn the_title_and_how_to_rows_are_listed() {
+        let rows: Vec<ToolRow> = TOOL_ROWS.iter().map(|r| r.0).collect();
+        assert!(rows.contains(&ToolRow::BackToTitle));
+        assert!(rows.contains(&ToolRow::Enter(KeyCode::KeyU)));
     }
 
     /// The window of shown rows always holds the cursor.

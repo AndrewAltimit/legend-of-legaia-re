@@ -169,9 +169,18 @@ impl PlayWindowApp {
     /// A dropped LGSF save file (the `.lgsf` the `F12` Tools page and the
     /// browser page export) is not a card: it loads in place, as the
     /// page's *Import save* does ([`Self::load_dropped_save`]).
+    ///
+    /// A dropped expansion pack (an `.lxpack`, a pack folder or its
+    /// `pack.toml`) is not a card either: it replaces the pack the game
+    /// plays with ([`Self::switch_expansion_pack`]).
     pub(super) fn insert_dropped_card(&mut self, path: &Path) {
         if dropped_is_lgsf(path) {
             self.load_dropped_save(path);
+            return;
+        }
+        if crate::launcher::expansion_pack_path(path).is_some() {
+            let notice = self.switch_expansion_pack(path);
+            self.show_notice(notice);
             return;
         }
         match self.mount_port_two(path) {

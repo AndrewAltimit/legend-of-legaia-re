@@ -107,8 +107,8 @@ pub(crate) fn move_power_cmd(input: &Path, json: bool) -> Result<()> {
                     "sound_cue_id": r.sound_cue_id(),
                     "list_mode": r.list_mode(),
                     "tag": r.annotation_tag(),
-                    "contact_effects": r.contact_effects(),
-                    "launch_effects": r.launch_effects(),
+                    "flight_effects": r.flight_effects(),
+                    "landing_effects": r.landing_effects(),
                     "move_ids": move_ids_of(r.index),
                 })
             })
@@ -152,8 +152,8 @@ pub(crate) fn move_power_cmd(input: &Path, json: bool) -> Result<()> {
             .annotation_tag()
             .map(|c| c.to_string())
             .unwrap_or_default();
-        let contact = r.contact_effects();
-        let launch = r.launch_effects();
+        let flight = r.flight_effects();
+        let landing = r.landing_effects();
         let fx = |v: &[u8]| -> String {
             if v.is_empty() {
                 "-".to_string()
@@ -167,7 +167,7 @@ pub(crate) fn move_power_cmd(input: &Path, json: bool) -> Result<()> {
         println!(
             "  idx {:3}  power {:5} (raw {:#06x})  ctr {:4}  phase {:4}  homing {:#04x}  \
              yoff {:5}  impact {}  trail {}  sfx {:#04x}  list {:#04x}  tag {:1}  \
-             contact[{}]  launch[{}]{}",
+             flight[{}]  landing[{}]{}",
             r.index,
             r.power(),
             r.power_raw as u16,
@@ -180,8 +180,8 @@ pub(crate) fn move_power_cmd(input: &Path, json: bool) -> Result<()> {
             r.sound_cue_id(),
             r.list_mode(),
             tag,
-            fx(&contact),
-            fx(&launch),
+            fx(&flight),
+            fx(&landing),
             move_ids_for(r.index),
         );
     }
@@ -244,8 +244,8 @@ pub(crate) fn move_power_effect_index_cmd(input: &Path, json: bool) -> Result<()
         }
     };
     let fired_str = |f: EffectFired| match f {
-        EffectFired::Contact => "contact",
-        EffectFired::Launch => "launch",
+        EffectFired::Flight => "flight",
+        EffectFired::Landing => "landing",
     };
 
     if json {
@@ -278,7 +278,7 @@ pub(crate) fn move_power_effect_index_cmd(input: &Path, json: bool) -> Result<()
 
     println!(
         "effect-id -> triggering-move inverse index ({} effect keys), from PROT 0898 \
-         move-power records' +0x12 (contact) / +0x16 (launch) lists; keyed on (space, id)",
+         move-power records' +0x12 (flight) / +0x16 (landing) lists; keyed on (space, id)",
         index.len()
     );
     for (key, triggers) in &index {

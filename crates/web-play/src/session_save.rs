@@ -388,7 +388,14 @@ impl LegaiaRuntime {
     /// magic/version envelope before touching the world; a bad file leaves
     /// the session unchanged and throws a readable message. Returns the
     /// same summary JSON as [`save_summary_json`].
+    ///
+    /// Refused (the world untouched, the notice thrown) where the native
+    /// window refuses a dropped save: a fight, a movie, an open menu or a
+    /// room ([`Self::import_refusal`]).
     pub fn import_save(&mut self, bytes: Vec<u8>) -> Result<String, JsValue> {
+        if let Some(why) = self.import_refusal() {
+            return Err(JsValue::from_str(&why));
+        }
         self.import_save_core(&bytes)
             .map_err(|e| JsValue::from_str(&e))
     }
@@ -398,7 +405,11 @@ impl LegaiaRuntime {
     /// and gold, via [`SaveFile::from_retail_sc_block`]. Returns the block's
     /// summary JSON (including the save's own `scene` label, so the page can
     /// drop the player into the scene the save was made in).
+    /// Refused where [`Self::import_save`] is.
     pub fn import_card_save(&mut self, bytes: Vec<u8>, block: u8) -> Result<String, JsValue> {
+        if let Some(why) = self.import_refusal() {
+            return Err(JsValue::from_str(&why));
+        }
         self.import_card_save_core(&bytes, block)
             .map_err(|e| JsValue::from_str(&e))
     }

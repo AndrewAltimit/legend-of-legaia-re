@@ -339,6 +339,15 @@ fn interacting_with_a_door_runs_its_record() {
                 actor.move_state.world_x = anchor.0;
                 actor.move_state.world_z = anchor.1;
             }
+            // The run's own Cross presses go back through the action probe,
+            // and on a seat stood on the door's anchor a placement whose box
+            // also covers the probe point and sits later in the actor list
+            // answers them (`koin1` `P1[63]` beside door `P1[56]`): clear each
+            // anchor that outranks the door, so this measures the door's
+            // record and not the probe's arbitration.
+            while let Some(other) = world.field_interact_probe_slot().filter(|&s| s > d.slot) {
+                world.npcs.positions.remove(&other);
+            }
 
             let prologue = world
                 .npcs

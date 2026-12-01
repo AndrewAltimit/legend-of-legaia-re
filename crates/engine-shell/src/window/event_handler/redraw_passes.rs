@@ -1199,11 +1199,17 @@ impl PlayWindowApp {
                     // the body does (`actor_model`'s battle arm). A fixed
                     // half-turn swung Cort's Guilty Cross ghosts `0xED`
                     // off his `0x8ED` facing, and their claws out past the
-                    // body's.
-                    let rot = Mat4::from_rotation_y(
-                        f32::from(actor.battle.facing_angle & 0xFFF) / 4096.0
-                            * std::f32::consts::TAU,
-                    );
+                    // body's. The facing is the one the body draws
+                    // (`World::battle_draw_root`, the smooth battle camera's
+                    // carry; the live one off), as the page's ghosts take
+                    // their body's drawn yaw.
+                    let facing = self
+                        .session
+                        .host
+                        .world
+                        .battle_draw_root(g.actor_slot as usize)
+                        .map_or(f32::from(actor.battle.facing_angle & 0xFFF), |(_, f)| f);
+                    let rot = Mat4::from_rotation_y(facing / 4096.0 * std::f32::consts::TAU);
                     // In the placement frame (`T(F pos)`, the live body's
                     // law): the eye the draw pushes about is read off the
                     // camera in that frame too.

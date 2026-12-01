@@ -310,6 +310,12 @@ impl SceneHost {
             .and_then(|man| legaia_scene_formats::man_section::parse(man).ok());
         self.world
             .install_scene_save_permission(man_header.as_ref());
+        // The equipment re-bake the loader makes mid-walk (`0x8003B2B8`).
+        // PORT: FUN_8003AEB0 (live wiring; kernel =
+        //       `World::man_load_equipment_rebake`)
+        if man_header.is_some() {
+            self.world.man_load_equipment_rebake();
+        }
         // The actor-list work retail's MAN loader `FUN_8003AEB0` does around
         // its own decode: two inlined `FUN_8003CF40` retire sweeps, the
         // submode open `FUN_801D9C3C()`, and the fixed-template scene-actor

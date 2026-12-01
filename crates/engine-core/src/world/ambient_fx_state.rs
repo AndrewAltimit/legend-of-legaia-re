@@ -159,6 +159,13 @@ pub struct AmbientFxState {
     /// (eight rows) behind. Takes precedence over
     /// [`Self::vram_rect_seed_until_action`].
     pub vram_rect_seed_until_state: Option<u8>,
+    /// The vsyncs from the state's instant, where the seeded rects were
+    /// taken, to the recording's first row, where they land
+    /// (`LEGAIA_SEAT_VRAM_RECTS_LEAD`): the probe injects the cast that many
+    /// vsyncs into the state, and every one of them rolled retail's
+    /// scrollers. The landing rolls each seeded rect a live every-pass
+    /// scroller animates on by them. `0` everywhere but a cast film's child.
+    pub vram_rect_seed_lead: u32,
     /// Capture alignment for a dance hall frame: the palettes retail's hall
     /// cyclers captured (`+0xA8` / `+0xAC`), by rect. They are the walked-in
     /// scene's last paint ([`crate::world::World::carry_walked_in_cells`]), a
@@ -193,6 +200,7 @@ impl AmbientFxState {
             vram_rect_seed: Vec::new(),
             vram_rect_seed_until_action: false,
             vram_rect_seed_until_state: None,
+            vram_rect_seed_lead: 0,
             cell_source_seed: Vec::new(),
         }
     }

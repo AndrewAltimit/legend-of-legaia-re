@@ -274,6 +274,18 @@ A related invariant: the monster-AI picker writes the chosen spell id into the a
 
 The battle does not exit on the frame the `0x5A` gate raises the signal. Retail's battle tick `FUN_80046A20` stops stepping the action SM once `DAT_8007BD71 == 0xFE` (`0x80047040`) and runs the results sequencer `FUN_8004E568` every frame instead (`0x800470D0..0x800470E8`). The battle exits only when the sequencer's phase halfword `ctx[+0x6CE]` reaches `0x43` (`0x80046DAC`). The port's mirror is `World::battle.victory` (`world::battle::victory`), walked by `World::tick_battle_end_sequence` in place of the SM while the scene stays in `SceneMode::Battle`.
 
+The frame driver's arms, in order (`0x80046EEC..0x80047130`), are `battle_sideband::FrameDriverArms`, which the battle tick selects its results arm through:
+
+| Arm | Runs when |
+|---|---|
+| Command-flow dispatcher `FUN_801D0748` | the opening counter `gp[+0x330]` reads `0xFF` |
+| Action SM `FUN_801E295C`, camera `FUN_80051078`, message hold | `ctx[+6] == 0xFF` and the step byte `0xFF` |
+| Loading yaw step (`_DAT_8007B792 -= 2 * step`) | `ctx[+6] == 0xFF` and the step byte neither `0xFF` nor `0xFE` |
+| Results sequencer `FUN_8004E568` | the step byte `0xFE`, in any band |
+| `ctx[+0x272] = 1`, loader step `FUN_800520F0`, `FUN_8004DC68`, `FUN_80050120` | the opening counter negative (the loader step also needs a non-zero step byte) |
+
+The step byte is read again after the SM (`0x800470D0`), so the SM pass that ends the fight hands the same frame to the sequencer. The port's `begin_battle_end_sequence` does the sequencer's first pass inside that SM pass. The loading arm is unreachable in the port: the engine's loader is synchronous, so a battle frame always reads `0xFF` or `0xFE`. Source: `ghidra/scripts/funcs/80046a20.txt`; the differential `battle_gauge::the_frame_driver_picks_its_battle_arms_as_retail_does` runs every combination through the interpreter.
+
 `_DAT_8007BD2C` is both the wipe cause and the sequencer's phase word:
 
 - **Victory** (`0`) walks the jump table at `0x800152FC` as `0 -> 2 -> 4 -> 5` while the hero's `monster.snd` voice clip (slot 7) and PROT 0889 (the level-up jingle bank, slot 11) stream in, with the pose actor framed at `FUN_801D5854(seat, 8)`.

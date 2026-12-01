@@ -333,6 +333,39 @@ pub fn popup_value_cells_at_step(
     vr::popup_cells(amount, rect, vr::popup_timer_at_step(age, step))
 }
 
+/// [`popup_value_cells_at_step`] carried back `carry` vsyncs of the ring
+/// timer (fractional): the anchor's rise and the square's growth both
+/// stand where they stood `carry` vsyncs of age earlier. The smooth battle
+/// camera draws a frame behind on a phase, and a numeral that climbs and
+/// grows once a frame would otherwise step against the bodies gliding
+/// around it; the minimum width the timer sets grows on the same phase.
+/// `carry` `0.0` is [`popup_value_cells_at_step`] exactly.
+pub fn popup_value_cells_carried(
+    vp: &[f32; 16],
+    world_scale: f32,
+    trio: [f32; 3],
+    amount: u16,
+    age: u16,
+    step: u8,
+    carry: f32,
+) -> Vec<vr::ValueCell> {
+    if carry <= 0.0 {
+        return popup_value_cells_at_step(vp, world_scale, trio, amount, age, step);
+    }
+    if !vr::popup_live(age) {
+        return Vec::new();
+    }
+    let (mut anchor, half) = vr::popup_anchor_at_step(trio.map(|v| v as i32), age, step);
+    anchor[1] += (carry * vr::popup_rise_per_age()).round() as i32;
+    let back = (carry * vr::POPUP_TIMER_STEP as f32).round() as i32;
+    let half = half - back / 2;
+    let Some((rect, sz)) = popup_square(vp, world_scale, anchor, half.max(0)) else {
+        return Vec::new();
+    };
+    let rect = vr::popup_near_square(rect, vr::popup_ot_depth(sz));
+    vr::popup_cells(amount, rect, vr::popup_timer_at_step(age, step) - back)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

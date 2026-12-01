@@ -180,7 +180,7 @@
     <li><strong>The whole dispatcher is ported beside it</strong> as <code>title_overlay::TitleTickState::step</code>: one arm per sub-mode plus the shared epilogue, over the state fields the handlers read. Its graph is the <code>STATE_204_WRITES</code> table - all 56 <code>state[+0x204]</code> stores, each with the handler and guard it belongs to - and <code>cold_boot_reachable_modes</code> walks it.</li>
     <li><strong>Which sub-mode a cold boot shows is settled:</strong> <code>0x10</code>, always (<a href="boot-internals.html#a-cold-boot-always-shows-sub-mode-0x10-never-0x02">boot</a>).</li>
   </ul>
-  <h4>The attract movie is wired per host</h4>
+  <h4 id="the-attract-movie-is-wired-per-host">The attract movie is wired per host</h4>
   <p>The attract fire arm is wired on <strong>both</strong> hosts behind <code>TitleSession::attract_enabled</code>. Each host sets it for itself, because a host with no movie destination would freeze input for the last sixteen frames of every idle period and then do nothing.</p>
   <ul class="bullets">
     <li><strong>The native window</strong> plays retail's <code>fmv_id 0</code> through the same MDEC path the field VM's movie trigger uses.</li>

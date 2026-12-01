@@ -204,6 +204,10 @@ fn checkpoint(session: &mut NativeSession) -> Checkpoint {
 /// Milestones a run keeps a fit save behind it while it holds no fitter one.
 const FIT_SAVE_REACH: usize = 3;
 
+/// The stretch that meets Zora ([`STONE_GUARD_KEY`] worn from its first
+/// attempt).
+const ZORA_STRETCH: &str = "conkram_past";
+
 /// Is the party one a player would walk on from: nobody under two fifths of its
 /// HP, a third of its MP or the bag's restoratives to refill it, and the bag's
 /// reserve of heals? A save that is not is a doomed save to reload again and
@@ -669,6 +673,16 @@ fn part_c_continuous_run() {
         // A stretch played again after a reload from behind it keeps the
         // attempts it had used.
         let (mut attempt, mut prepare, mut walk_fails) = retries.remove(&i).unwrap_or((0, None, 0));
+        // Zora (`taiku`, the stretch to `conkram_past`) beats a party with
+        // Glare, which Stones a member a cast, and the `0x5A` wipe scan counts
+        // a statue as down: a player who has met her once walks in wearing
+        // the Stone guard. Met without it, seed 7's party wiped with 595 of
+        // 22422 left and seven members downed; its guard retry, on the same
+        // deal, won in nine rounds.
+        let preset_guard = to.id == ZORA_STRETCH;
+        if prepare.is_none() && preset_guard {
+            prepare = Some(STONE_GUARD_KEY);
+        }
         let boss_door = boss_doors.contains(&i);
         BOSS_LEAD_IN.with(|b| b.set(boss_doors.contains(&(i + 1))));
         if attempt == 0 {
@@ -895,7 +909,9 @@ fn part_c_continuous_run() {
             if run_tried {
                 pad_field_move_run(&mut session);
             }
-            if !(attempt == 1 && prepare.is_some()) {
+            // A guard worn from the first attempt is no guard retry: the
+            // reload deals another hand as any other.
+            if !(attempt == 1 && prepare.is_some() && !preset_guard) {
                 // Harness (deal): the time a reload spends on screens the
                 // hand does not play, as another hand of the stream.
                 let w = &mut session.host.world;

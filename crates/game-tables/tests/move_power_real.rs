@@ -75,14 +75,14 @@ fn move_power_table_parses_with_pinned_powers() {
     assert_eq!(r3.trail_texture_page(), 0); // +0x0b
     assert_eq!(r3.annotation_tag(), Some('C')); // +0x0c designer tag (unread at runtime)
     assert_eq!(r3.sound_cue_id(), 0x4d); // +0x0d
-    assert_eq!(r3.contact_effects(), vec![0x27, 0x8e, 0x8d]); // +0x12 (0x00-terminated)
-    assert_eq!(r3.launch_effects(), vec![0x28, 0x64, 0x9d]); // +0x16
+    assert_eq!(r3.flight_effects(), vec![0x27, 0x8e, 0x8d]); // +0x12 (0x00-terminated)
+    assert_eq!(r3.landing_effects(), vec![0x28, 0x64, 0x9d]); // +0x16
     // Record 12 (move id 0x2f): a multi-target move -- list_mode 0xFF and the
     // effect lists are the 0xFF skip sentinel (no spawns).
     let r12 = &table[12];
     assert_eq!(r12.list_mode(), 0xff); // +0x0e all-arms broadcast
     assert_eq!(r12.annotation_tag(), Some('G')); // +0x0c
-    assert!(r12.launch_effects().is_empty()); // +0x16 = ff ff ff ff
+    assert!(r12.landing_effects().is_empty()); // +0x16 = ff ff ff ff
     // The 'C'/'E'/'G' designer tag only appears on the unnamed internal-tier
     // records (ids 1..15); the named monster-attack records (16+) carry 0.
     assert_eq!(table[16].annotation_tag(), None);
@@ -265,8 +265,8 @@ fn effect_aux_tables_parse_from_disc() {
     assert_eq!(aux.proto().len(), move_power::EFFECT_AUX_TABLE_LEN);
     assert_eq!(aux.clut_map().len(), move_power::EFFECT_AUX_TABLE_LEN);
 
-    // Record 3 (move id 0x29) carries a contact list [0x27, 0x8e, 0x8d] and a
-    // launch list [0x28, 0x64, 0x9d]. Classify each byte exactly as the runtime
+    // Record 3 (move id 0x29) carries a flight list [0x27, 0x8e, 0x8d] and a
+    // landing list [0x28, 0x64, 0x9d]. Classify each byte exactly as the runtime
     // dispatch does, and pin the table lookups for the two real Spawn entries.
     use move_power::EffectListEntry::*;
     assert_eq!(move_power::EffectListEntry::classify(0x27), Spawn(0x27));
@@ -300,7 +300,7 @@ fn effect_aux_tables_parse_from_disc() {
     // 61-entry tables).
     let mut spawn_seen = 0usize;
     for r in &table {
-        for &e in r.contact_effects().iter().chain(r.launch_effects().iter()) {
+        for &e in r.flight_effects().iter().chain(r.landing_effects().iter()) {
             if let Spawn(idx) = move_power::EffectListEntry::classify(e) {
                 assert!(
                     aux.effect_proto(idx).is_some() && aux.effect_clut_x(idx).is_some(),
@@ -362,7 +362,7 @@ fn impact_effect_table_parses_from_disc() {
 
 /// The effect-id -> triggering-move inverse index builds off the real PROT 0898
 /// records and is non-vacuous: record 3 (owned by move id 0x06 in the id->index
-/// map) contributes its contact and launch effects keyed on `(space, id)`, every
+/// map) contributes its flight and landing effects keyed on `(space, id)`, every
 /// Proto3D key resolves to a non-None prototype, and each trigger's record
 /// re-reads a list containing the citing byte (round-trip).
 #[test]
@@ -409,47 +409,47 @@ fn effect_trigger_index_builds_from_disc() {
         "record 3 is owned only by move id 0x06"
     );
 
-    // Record 3: contact [0x27, 0x8e, 0x8d], launch [0x28, 0x64, 0x9d]. Pin each
+    // Record 3: flight [0x27, 0x8e, 0x8d], landing [0x28, 0x64, 0x9d]. Pin each
     // classified key back to owning move 0x06 with the right firing phase.
     let want_move3 = Trigger {
         move_id: Some(0x06),
         record_idx: 3,
-        fired: EffectFired::Contact,
+        fired: EffectFired::Flight,
     };
-    let want_move3_launch = Trigger {
+    let want_move3_landing = Trigger {
         move_id: Some(0x06),
         record_idx: 3,
-        fired: EffectFired::Launch,
+        fired: EffectFired::Landing,
     };
     assert!(
         index
             .get(&EffectKey::Proto3D(0x27))
             .is_some_and(|t| t.contains(&want_move3)),
-        "(proto3d,0x27) <- move 0x06 contact"
+        "(proto3d,0x27) <- move 0x06 flight"
     );
     assert!(
         index
             .get(&EffectKey::Efect2D(0x0e))
             .is_some_and(|t| t.contains(&want_move3)),
-        "(efect2d,0x0e) <- move 0x06 contact"
+        "(efect2d,0x0e) <- move 0x06 flight"
     );
     assert!(
         index
             .get(&EffectKey::Proto3D(0x28))
-            .is_some_and(|t| t.contains(&want_move3_launch)),
-        "(proto3d,0x28) <- move 0x29 launch"
+            .is_some_and(|t| t.contains(&want_move3_landing)),
+        "(proto3d,0x28) <- move 0x29 landing"
     );
     assert!(
         index
             .get(&EffectKey::Flash)
-            .is_some_and(|t| t.contains(&want_move3_launch)),
-        "(flash) <- move 0x29 launch"
+            .is_some_and(|t| t.contains(&want_move3_landing)),
+        "(flash) <- move 0x29 landing"
     );
     assert!(
         index
             .get(&EffectKey::Efect2D(0x1d))
-            .is_some_and(|t| t.contains(&want_move3_launch)),
-        "(efect2d,0x1d) <- move 0x29 launch"
+            .is_some_and(|t| t.contains(&want_move3_landing)),
+        "(efect2d,0x1d) <- move 0x29 landing"
     );
 
     // Every Proto3D key in the whole index resolves to a non-None prototype VA
@@ -464,14 +464,14 @@ fn effect_trigger_index_builds_from_disc() {
     }
 
     // Round-trip: every trigger's record, re-read from the parsed table, carries
-    // a list (contact or launch, per `fired`) whose classified bytes include the
+    // a list (flight or landing, per `fired`) whose classified bytes include the
     // key it was filed under.
     for (key, triggers) in &index {
         for t in triggers {
             let rec = &table[t.record_idx];
             let raw = match t.fired {
-                EffectFired::Contact => rec.contact_effects_raw(),
-                EffectFired::Launch => rec.launch_effects_raw(),
+                EffectFired::Flight => rec.flight_effects_raw(),
+                EffectFired::Landing => rec.landing_effects_raw(),
             };
             let mut found = false;
             for &b in &raw {

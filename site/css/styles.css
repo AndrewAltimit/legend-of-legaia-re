@@ -78,6 +78,8 @@
      Link row        .see-also > .see-also-label + links
      Command         .cli > code   (copy button attached by main.js)
      Screenshot      figure.screenshot > img + figcaption; .shot-pair of two
+     Wipe slider     figure.screenshot.wipe-compare > .wipe-stage: a before /
+                     after divider over one video (js/wipe-compare.js)
      Inline code     <code>; site/_gen.py adds .nb (no line break) to a short
                      hyphenated token such as a CLI flag or a crate name
      Glossary link   a.gl, written by site/_gen.py on the first prose use of
@@ -4365,6 +4367,121 @@ figure.screenshot figcaption {
   .shot-pair { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* figure.wipe-compare (with .screenshot for the frame and caption) - a
+   before / after wipe over one video or still, driven by js/wipe-compare.js.
+   Left of the divider (--wipe-pos) the .wipe-before mask shows the "before"
+   view; here it blacks the sides down to the centre --wipe-col column, the
+   4:3 picture inside a 16:9 frame. Right of it the dashed .wipe-guides mark
+   that column's edges on the full picture. The stage is a picture of the
+   game, dark in both themes like the hero loop, so its chrome keeps literal
+   dark-ground colours. touch-action keeps vertical page scroll on a phone
+   while a sideways drag moves the divider. */
+.wipe-stage {
+  --wipe-pos: 50%;
+  --wipe-col: 75%;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #000;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wipe-stage video, .wipe-stage img.wipe-poster {
+  position: absolute; inset: 0;
+  display: block; width: 100%; height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
+.wipe-stage img.wipe-poster { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wipe-stage video.wipe-video { display: none; }
+  .wipe-stage img.wipe-poster { display: block; }
+  .wipe-stage .wipe-toggle { display: none; }
+}
+.wipe-before, .wipe-guides { position: absolute; inset: 0; pointer-events: none; }
+.wipe-before {
+  --wipe-side: calc((100% - var(--wipe-col)) / 2);
+  clip-path: inset(0 calc(100% - var(--wipe-pos)) 0 0);
+  background: linear-gradient(to right,
+    #000 0 var(--wipe-side), transparent var(--wipe-side) calc(100% - var(--wipe-side)),
+    #000 calc(100% - var(--wipe-side)) 100%);
+}
+.wipe-guides { clip-path: inset(0 0 0 var(--wipe-pos)); }
+.wipe-guides::before, .wipe-guides::after {
+  content: ""; position: absolute; top: 0; bottom: 0;
+  border-left: 2px dashed rgba(255, 255, 255, 0.55);
+}
+.wipe-guides::before { left: calc((100% - var(--wipe-col)) / 2); }
+.wipe-guides::after { right: calc((100% - var(--wipe-col)) / 2); }
+.wipe-label {
+  position: absolute; top: 0.6rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(10, 12, 18, 0.78);
+  color: #e8ebf1;
+  font-size: 0.78rem; font-weight: 600; line-height: 1.3;
+  pointer-events: none;
+  transition: opacity var(--transition);
+  z-index: 2;
+}
+.wipe-label-before { left: 0.6rem; }
+.wipe-label-after { right: 0.6rem; }
+.wipe-stage.wipe-at-start .wipe-label-before,
+.wipe-stage.wipe-at-end .wipe-label-after { opacity: 0; }
+.wipe-handle {
+  position: absolute; top: 0; bottom: 0;
+  left: var(--wipe-pos);
+  width: 44px;
+  transform: translateX(-50%);
+  outline: none;
+  cursor: ew-resize;
+  z-index: 1;
+}
+.wipe-handle::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%;
+  width: 2px; transform: translateX(-50%);
+  background: #fff;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+}
+.wipe-handle::after {
+  content: ""; position: absolute; top: 50%; left: 50%;
+  width: 40px; height: 40px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(10, 12, 18, 0.72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") center / 22px no-repeat;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  transition: transform var(--transition);
+}
+.wipe-stage.dragging .wipe-handle::after { transform: translate(-50%, -50%) scale(1.08); }
+.wipe-handle:focus-visible::after { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wipe-toggle {
+  position: absolute; right: 0.6rem; bottom: 0.6rem;
+  width: 32px; height: 32px; padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: rgba(10, 12, 18, 0.72);
+  color: #fff;
+  cursor: pointer;
+  display: grid; place-items: center;
+  z-index: 3;
+}
+.wipe-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wipe-toggle svg { width: 14px; height: 14px; fill: currentColor; }
+.wipe-toggle .icon-play, .wipe-toggle.is-held .icon-pause { display: none; }
+.wipe-toggle.is-held .icon-play { display: block; }
+@media (max-width: 560px) {
+  .wipe-label { top: 0.4rem; font-size: 0.68rem; padding: 0.15rem 0.45rem; }
+  .wipe-label-before { left: 0.4rem; }
+  .wipe-label-after { right: 0.4rem; }
+  .wipe-handle::after { width: 34px; height: 34px; background-size: 18px; }
+  .wipe-toggle { right: 0.4rem; bottom: 0.4rem; width: 28px; height: 28px; }
+}
+
 .steps {
   display: flex;
   flex-wrap: wrap;
@@ -4843,7 +4960,9 @@ ol.seq > li > p { margin: 0.4rem 0; }
 /* ---------- Sub-subheading: h4 inside a doc section ----------
    h3 and the base h4 differ by 0.1rem; inside a section the h4 reads as a
    level below: smaller, lighter, with an accent tick. */
-.doc-section h4 {
+/* Scoped off component headings (art cards and the like carry their own
+   h4 styling; the doc tick must not land on them). */
+.doc-section h4:not([class]) {
   margin: 1.5rem 0 0.45rem;
   padding-left: 0.6rem;
   border-left: 2px solid var(--accent);

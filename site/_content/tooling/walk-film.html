@@ -42,6 +42,7 @@
     </tbody>
   </table>
   </div>
+  <p>Both sides write headings in retail&rsquo;s space, so they compare directly (modulo <code>4096</code>: retail keeps an unwrapped word where the engine&rsquo;s is the same angle). The player&rsquo;s row once carried the engine&rsquo;s own word, half a turn round, and every film&rsquo;s player read <code>2048</code> off retail&rsquo;s while facing the same way.</p>
   <p>The film itself is a report: it prints what differs and fails nothing. Two gates stand on its recordings, <a href="#the-rand-ratchet">the rand ratchet</a> and <a href="#the-frame-cost-gates">the frame-cost gates</a>.</p>
 
   <h3 id="terms">Words this page uses</h3>
@@ -270,7 +271,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <h3 id="phase-cost-after">A cost that changes after the save</h3>
   <p>What the seat cannot know is a cost that changes after the save. <code>doman_field_card_boot</code> (<code>432..449</code> hblanks at the save) and <code>korout_field_door_hop</code> (<code>471..496</code>) sit under the <code>0x1FE</code> rung and cross it inside their films, retail stepping <code>3</code> from there on; <code>field_walled_collision_pin</code> (<code>700..718</code>) crosses <code>0x2D0</code> and steps <code>4</code>.</p>
   <h4 id="phase-anchor">The frame-cost model, anchored on the state</h4>
-  <p>The engine prices a field frame off what it draws (<a href="../subsystems/engine.html#fidelity">the field frame-cost model</a>), and a film anchors that price on the state&rsquo;s measured cost (<code>World::anchor_field_frame_cost</code>). Each frame costs the state&rsquo;s newest sample plus the change the model prices since the seat, so the model carries the film&rsquo;s changes and the ring its level.</p>
+  <p>The engine prices a field frame off what it draws (<a href="../subsystems/engine.html#fidelity">the field frame-cost model</a>), and a film anchors that price on the state&rsquo;s measured cost (<code>World::anchor_field_frame_cost</code>). Each frame costs the ring&rsquo;s level plus the change the model prices since the seat, so the model carries the film&rsquo;s changes and the ring its level. The level is the median of the ring&rsquo;s newest eight samples, not the newest alone: one frame&rsquo;s time carries its own interrupts (a note burst of the score, a CD completion), which the model prices as they come, so a level read off one sample counts a burst twice.</p>
   <p>No film&rsquo;s step moves under the anchor: the model&rsquo;s change over <code>doman_field_card_boot</code> and <code>korout_field_door_hop</code> stays under the <code>0x1FE</code> rung that retail&rsquo;s crosses.</p>
   <p>The anchor is taken once the camera and the fog pool stand on the state&rsquo;s, with the sheets a walk over a copy of the pool emits counted. An installed snapshot carries none, and anchored on an empty sheet list <code>retona_field_card_boot</code> read its <code>45</code> sheets as a cost rise on the first walk.</p>
   <p>A harness seat; <code>LEGAIA_RC_NO_COST_ANCHOR=1</code> runs the model unanchored, as play does. A still holds the state&rsquo;s measured step for its whole seed and settle, the image child too (<code>LEGAIA_FIELD_FRAME_COST=0</code>): the model is play&rsquo;s estimate where no capture says what a frame costs.</p>
@@ -442,7 +443,7 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
   <ul class="bullets">
     <li><strong>The follow ease runs once a game pass</strong> (<a href="../formats/encounter.html#camera-region-from-the-block-to-the-live-camera-compose-ease-snap">encounter: from the block to the live camera</a>).</li>
     <li><strong>A carried player reads as still, and its focus trails a pass</strong> (same page).</li>
-    <li><strong>The d-pad remap reads the authored octant</strong> (<a href="../subsystems/field-locomotion.html">field locomotion</a>).</li>
+    <li><strong>The d-pad remap reads the authored octant</strong> (<a href="../subsystems/field-locomotion.html#gp0x2d8-is-authored-not-computed">field locomotion</a>).</li>
     <li><strong>A held walk&rsquo;s clip runs at retail&rsquo;s rate:</strong> <code>kor_field_route_walk</code> steps <code>16</code> a pass through the same ten frames on both sides.</li>
     <li><strong><code>kor_field_route_walk</code>&rsquo;s displayed frame is its pass-two-back pose exactly,</strong> filmed over the passes before the save by <code>autorun_walk_route.lua</code> with <code>LEGAIA_FILM_SCENE</code> (<a href="retail-compare-divergence.html#the-walk-film-before-the-save">the walk film before the save</a>).</li>
   </ul>
@@ -537,7 +538,7 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
     <li><code>rugi_flyin3</code> (<code>juui1_vortex_exit_flash</code> into <code>rugi</code>) resumes at retail&rsquo;s <code>337</code> with the turners (flats <code>40..=43</code>) on retail&rsquo;s heading to vsync <code>782</code>, and the seek-ahead in its arrival record <code>P2[72]</code> holds for the drive&rsquo;s seek, so the party is seated at retail&rsquo;s <code>348</code>.</li>
     <li><code>son_arrival_from_doman</code> takes the arrival record&rsquo;s seat on the first mode-<code>3</code> vsync, as retail does.</li>
   </ul>
-  <p>Retail&rsquo;s first two frames there run <code>4</code> vsyncs, the first past the <code>0x2D0</code> rung on the arrival record&rsquo;s camera re-centre, which the model prices (<a href="../subsystems/engine.html">engine: one-off work a frame&rsquo;s tick runs</a>). The film&rsquo;s position rows agree from the arrival on.</p>
+  <p>Retail&rsquo;s first two frames there run <code>4</code> vsyncs, the first past the <code>0x2D0</code> rung on the arrival record&rsquo;s camera re-centre, which the model prices (<a href="../subsystems/engine-runtime.html#one-off-work-a-frames-tick-runs">engine: one-off work a frame&rsquo;s tick runs</a>). The film&rsquo;s position rows agree from the arrival on.</p>
   <h4 id="settled-battle-intro">Field placements stand still under the battle intro</h4>
   <p>The intro&rsquo;s init rebuilds the actor lists and stores game mode <code>9</code> (<code>FUN_801CE8CC</code>), so no placement&rsquo;s driver <code>FUN_8003BC08</code> runs until the fight.</p>
   <p><code>rim_elm_queen_bee_battle</code> (interpreter film) holds the seed <code>0xE49D91B4</code> from the intro&rsquo;s seeding (vsync <code>92</code>) to the battle&rsquo;s first draw (<code>234</code>). The engine&rsquo;s wanderers stand still through that window too, so it opens on retail&rsquo;s seed; drawing, they would draw twenty times and open the fight on another.</p>

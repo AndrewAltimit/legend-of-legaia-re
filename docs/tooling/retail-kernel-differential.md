@@ -1636,9 +1636,10 @@ envelope and the clip cursor (`morph_envelope`, `clip_cursor`), the property-ram
 hop's two spawners and its phase watcher (`hop_spawn`, `hop_session`), the fog emitter, spawner and trig LUT
 install (`ambient_emitter`, `fog_spawn`), the world map's entry fade, the L1 map display's enter, tick,
 stepper and clamp in PROT 0981 (`map_display`, `map_display_tick`), and the menu overlay's category check and
-preview mode (`menu_leaves`). Three stores have no port and no reader the port runs: the post-box byte
-classification `FUN_80038050` (`talk_dispatch`) stores a `4C FE xx` operand to the pager's box-gone count,
-an arm no shipped script reaches; and the fog spawner writes halfword `1` at record `+0x12`. The ramp
+preview mode (`menu_leaves`). Two stores have no port and no reader the port runs: the post-box byte
+classification `FUN_80038050` (`talk_dispatch`) stores a `4C FE xx` operand to the pager's box-gone count
+(`0x80038144..0x8003814C`), an arm no shipped script reaches; and the fog spawner writes halfword `1` at
+record `+0x12`. The ramp
 ticker's order is below.
 
 The sound driver's per-frame tier runs in the interpreter too: libsnd's `SsSeqCalc` `FUN_80062F98` with its tempo

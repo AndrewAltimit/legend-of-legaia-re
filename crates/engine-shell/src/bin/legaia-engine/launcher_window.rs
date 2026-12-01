@@ -445,7 +445,8 @@ const RIGHT_X: i32 = LEFT_X + LEFT_W + 10;
 const RIGHT_W: i32 = STAGE_W - PAD - RIGHT_X;
 /// The most stage columns a wide window adds beside the base stage: up to a
 /// 16:9 stage (`640 x 360`). The left column takes [`left_extra`] of them,
-/// so the help text wraps less, and the option panel the rest.
+/// so the help text wraps less, and the option panel the rest, at most
+/// [`RIGHT_EXTRA_MAX`].
 const MAX_EXTRA_W: i32 = 160;
 /// The steps a window under two whole steps tries, largest first, as
 /// `(numerator, denominator)`: a 640x480 window takes `4/3` rather than
@@ -454,9 +455,22 @@ const MAX_EXTRA_W: i32 = 160;
 /// where 1x is small.
 const FRACTIONAL_STEPS: [(i32, i32); 3] = [(3, 2), (4, 3), (5, 4)];
 
-/// The columns of `extra_w` ([`Stage::extra_w`]) the left column takes.
+/// The most of `extra_w` the option panel takes. Its values are
+/// right-aligned and its labels left, so every column it gains is air
+/// between a label and its value: at a third of a 16:9 stage's extra the
+/// two sat a panel's width apart on a wide window. The rest goes to the
+/// left column, where the help text wraps less.
+const RIGHT_EXTRA_MAX: i32 = 48;
+
+/// The columns of `extra_w` ([`Stage::extra_w`]) the left column takes: a
+/// third of them, and all but [`RIGHT_EXTRA_MAX`] on a wide window.
 const fn left_extra(extra_w: i32) -> i32 {
-    extra_w / 3
+    let rest = extra_w - RIGHT_EXTRA_MAX;
+    if rest > extra_w / 3 {
+        rest
+    } else {
+        extra_w / 3
+    }
 }
 const COLUMNS_Y: i32 = 108;
 const BUTTON_H: i32 = 17;
@@ -5020,6 +5034,7 @@ mod tests {
                 exp_rate_permille: Some(2000),
                 no_fortress_encounter_fix: true,
                 no_tetsu_spar_fix: true,
+                no_enemy_item_cursor_fix: true,
                 jewel_fix: true,
                 no_hp_readout_guard: true,
                 no_stone_scale_fix: true,
@@ -5043,6 +5058,7 @@ mod tests {
                 exp_rate,
                 no_fortress_encounter_fix,
                 no_tetsu_spar_fix,
+                no_enemy_item_cursor_fix,
                 jewel_fix,
                 no_hp_readout_guard,
                 no_stone_scale_fix,
@@ -5064,6 +5080,7 @@ mod tests {
                 assert!(equipment_drops);
                 assert!(no_shiny_seru && flee_exp && no_fortress_encounter_fix && jewel_fix);
                 assert!(no_tetsu_spar_fix);
+                assert!(no_enemy_item_cursor_fix);
                 assert!(no_hp_readout_guard);
                 assert!(no_stone_scale_fix);
                 assert!(no_bio_castle_approach);

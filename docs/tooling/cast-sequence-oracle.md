@@ -168,7 +168,9 @@ Flags worth knowing:
 | `--save-inject` | Retail: keep the whole emulator state one vsync past the inject (`retail/state_inject.rawsstate`), a pre-cast state that replays the cast on the fast core with a plain `--caster` |
 | `LEGAIA_SEAT_DRIVE_SEEK=<vsyncs>` (engine child) | Every seek of the cast drive takes this many vsyncs in place of the modelled law; the driver passes `2` ([the drive seek seat](#the-drive-seek-seat)) |
 | `LEGAIA_SEAT_CREATURE_RESTAGE=1` (engine child) | The state's bare creature seat holds a stage bump an earlier cast of its battle left (`+0x1DC` bit 0 of seat 7), which the next creature's first tick commits on ([the golem's rate](../subsystems/cast-module.md#prot-0964-element-change-rogue-wind--thunder--flame)). The driver reads the byte off the recording's state and sets it; the replay's fresh fight has played no such cast |
-| `LEGAIA_SEAT_STAGE_CYCLERS=x:y:w:h:H:S:V:rH:rS:rV:gate[,..]` (engine child) | The mode-3 HSV cyclers the state holds armed: rect `+0xA0` / `+0xA4`, adds `+0x90..+0x94`, rates `+0x96..+0x9A`, gate `+0x9C`, read off the nine move-VM lists at `0x8007C34C`. The replay's fresh fight seats a stage's cyclers at the cycle's start, so each seed overwrites its matching part on that part's first armed pass (Doomsday's backdrop row 479) |
+| `LEGAIA_SEAT_VRAM_RECTS_LEAD=<vsyncs>` (engine child) | The vsyncs from the state's instant to the recording's first row, where the seeded VRAM rects land: each seeded rect a live every-pass stage scroller animates is rolled on by them ([Doomsday's backdrop](#a-low-part-shared-by-many-films-is-the-steps)) |
+| `LEGAIA_SEAT_BODY_PAIRS=slot:x:z,..` (engine child) | A `--physical` film's body pairs `+0x3C` / `+0x40` as the state's RAM holds them, on engine slots, seated on the gate: the pass the gate opens reads them before the draw decodes the seated poses ([the Ogre's shot](#a-capture-modules-arm-frames-on-the-states-body-pair)) |
+| `LEGAIA_SEAT_STAGE_CYCLERS=x:y:w:h:H:S:V:rH:rS:rV:gate:pc:wait:l88:l8a:c8c:c8e:lead[:texels][,..]` (engine child) | The mode-3 HSV cyclers the state holds armed, read off the nine move-VM lists at `0x8007C34C`: rect, adds, rates, gate, the program's place, the vsyncs to the cast begin and the inline capture ([Doomsday's backdrop](#a-low-part-shared-by-many-films-is-the-steps)) |
 | `LEGAIA_SEAT_SEED_MP_UNPAID=1` (engine child) | The seeded cast has not paid its MP: the seed credits no price back, and the `0x28` debit wraps on the state's MP as retail's does ([below](#the-casters-mp)). The driver sets it on every non-physical film |
 | `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>` (engine child) | The recording drive's seek into the first `summon.dat` slot; the driver passes `0` ([the side-band read](#the-side-band-reads-seek)), `--engine-env` overrides it |
 | `LEGAIA_CAST_SEQ_EXE=<path>` (environment) | Score another `legaia-engine` build (a before / after pair) without rebuilding the tree's |
@@ -284,7 +286,10 @@ total `+0x00` (seat 3's live HP), then the battle camera: the live pitch, yaw,
 TR trio and focus trio, the depth word `ctx[+0x6D0]` and the tween table's nine
 `step:end` records. `LEGAIA_PRE_SHOTS=1` adds a frame (`pre_NNNNN.raw`, named in
 the row) on each vsync of a strike, return or Done state (`0x1E..0x20`,
-`0x50..0x5A`). A monster-pick run from a `*_first_menu`
+`0x50..0x5A`). `LEGAIA_PRE_SHOTS=2` also shoots the action seed and the walk-in
+(`0x0C..0x1D`), before the inject and, ahead of the cast, after it: the frame an
+earlier seat's seed recentre lands on and its approach run, every vsync
+(`r_NNNNN.raw`). A monster-pick run from a `*_first_menu`
 state therefore records every party turn on the way to the cast - the retail
 timeline of a combo the capture only holds the end of, and the camera through
 its Done tail (`koru_strip_forced` with `--monster-pick --retail-only` films
@@ -2351,11 +2356,12 @@ over the id multisets alone, whatever the time.
 off retail's tick, and on the engine's own clock many do: the arts films' finisher swing and hit
 (`0x19`, `0x4C`, `0x2CC`) four to six ticks late, the enemy films' hit and reaction cues (`0x15` to
 `0x17`) up to eight. Run on `--retail-steps`, every cue of the arts set pairs at `dt 0`, and so does
-every cue of the enemy films with the widest offsets but two; the engine keys each one on
-retail's pass, and what moved it was the pass's step. Of the two, Theeder's Thunder Blast
-(`jou_theeder_v3_thunder_blast`, state `0x2B`) keys the second cue of three same-frame pairs one
-frame (four ticks) late on retail's steps too, and Neo Star Slash's offsets are its dealt kill (a
-`0x10` retail plays where its roll knocks a seat out).
+every cue of the enemy films with the widest offsets but one; the engine keys each one on
+retail's pass, and what moved it was the pass's step. Theeder's Thunder Blast
+(`jou_theeder_v3_thunder_blast`, state `0x2B`) is one of them: plain, the second cue of three
+same-frame pairs (`0x4A`, `0x62`, `0x15`) keys four ticks early, and on retail's steps
+all fifteen cues pair at `dt 0`. Neo Star Slash's offsets are its dealt kill (a `0x10` retail plays
+where its roll knocks a seat out).
 
 **A cast whose only sound is a CD-XA clip scores nothing here.** These films of the four sets
 carry no ring cue on either side (Mystic Shield, Lapis Wave, Paralyzing Wave, Clone, Spoon's Hyper
@@ -2627,7 +2633,15 @@ own steps (`--retail-steps`) the shared parts close:
 Dragon Fangs' part is the step-`4` edge the frame cost meets there: retail runs one more
 pass of the dash clip `14` before clip `17` commits, so Noa faces `3851` where the engine's
 `3836`, and the dragon's knockback carries the Theeder `120` units further on the engine's
-side. What stays low on the recording's steps is the film's own content: Orb's Heal and
+side. On the recording's steps the return's effect parts are retail's part for part: a
+`--retail-parts` recording lists the same hit flashes (`0x801F54B4`) and the column pair
+(`0x801F59C8`, `0x801F5B28`) on the same passes, at the same points, levels and program
+timers, and a `--prim-calls` recording of the film shows the flash dispatched at
+`3072` and `3840` and never at the `4608` it halts on, which is where the port drops it. A
+flash `--retail-parts` still lists for two walks past its halt (flag `0x8`, then
+`0x2000000`) is not drawn on either. What stays low on `0x20` (`.57` to `.75` over its
+pairs `65..113`) is the spark rays the hits throw off the `rand()` stream, whose draws
+`--rand-track` does not seat outside a module band. What stays low on the recording's steps is the film's own content: Orb's Heal and
 Jewel Beam (the Done band's turn and the opening frames' step), Devil Pump's `0x2E`
 (`.892` to `.895`: the far shot at `TR.z 13715`, where retail's dark green shell panel covers
 the top of the frame and the engine's stops at a diagonal), Doomsday's `0x51` (`.608` to
@@ -2637,6 +2651,59 @@ causes were found this way: the Spirit / Item band's exit framing
 ([battle-stage-camera](../subsystems/battle-stage-camera.md#the-done-band-0x500x52)) and the
 `DAMAGE` cluster's open two battle frames after a cast's hit
 ([battle-hud](../subsystems/battle-hud.md)).
+
+Doomsday's arena backdrop is seated on retail's clock. The evolved Cort's stage hue-walks
+its flame streaks through a mode-3 cycler on CLUT row `479` (`x = 32`, a `16 x 1` rect
+whose op-`0x2C` capture sits inline at `+0xAC`), whose program flips the H and V rates
+between `4` and `260` on a loop. `LEGAIA_SEAT_STAGE_CYCLERS` carries, per cycler, the adds,
+rates and gate the state holds (`20`, `-32`, gate `762`), the program's place in its loop
+(PC `25`, wait `24`, the `0x18` loop saved at `11` with its counter), the inline capture,
+and the recording's vsyncs from the state to the cast begin (`93`). The seat lands on the
+replay's first armed pass, at the fresh fight's start, and that pass does not integrate the
+seated adds again; the part's own program runs on from there, its state is kept once it has
+run the `93` vsyncs (the nearer end of the pass that spans them), and the cast begin puts
+it back (`StageCyclerTrack`). Without the program's place the replay's program flipped the
+rates on its own clock, the adds ran off the triangle and the row stayed `0x8000`: every
+Doomsday frame drew the arena black.
+
+Seated so, the walk stands on retail's through the film: the hue the parts probe reads off
+retail's part on entering each capture phase (`68`, `68`, `196`, `64`, `224`, `224`, `40`,
+`52`, `52`, `36`, `36`, `252` for phases `1` to `12`) and the engine's (`56`, `92`, `188`,
+`88`, `192`, `192`, `40`, `36`, `36`, `44`, `44`, `232`) part by about a pass, both holding
+still through phase `5` and from phase `8`. The state's row recoloured at its own adds
+reproduces the state's VRAM halfword for halfword, so the capture and the kernel are
+retail's.
+
+The streaks' shape is the arena's scroller's. A mode-4 stage part rolls the streak texture
+`(832, 0, 63, 191)` up a row a vsync (`+0xCE = 1` on a period `+0xC4` of `1`, which the
+countdown underflows on every pass), and the seeded VRAM rects are the state's instant
+while they land on the recording's first row. The probe injects the cast `87` vsyncs into
+the state, so retail's texture stood `87` rows on from the rects the engine landed, and its
+streaks crossed the frame elsewhere: wider and brighter where the engine's texture rows fell
+on the streak bodies. The landing now rolls each seeded rect a live every-pass scroller
+animates by the vsyncs from the state to the first row (`LEGAIA_SEAT_VRAM_RECTS_LEAD`,
+`vram_scroll::rolled_over`). With both seats Doomsday B6 reads `.990` on retail's steps
+(`.961` with the cycler alone, `.965` on the old black arena), `.966` plain (baseline
+`.9485`), and B4 `.973` plain (baseline `.9719`).
+
+<a id="a-capture-modules-arm-frames-on-the-states-body-pair"></a>
+
+A capture module's arm frames its shot on the caster's body pair as the state holds it.
+`battle_map02_ogre_power_charge_mid_cast` stands in Power Charge's arm 0, and the arm that
+opens phase 1 builds its shot's focus on the Ogre's pair `+0x3C` / `+0x40`: `(-801, -681)`
+in the state's RAM, stored by the draw callback's pose decode a pass behind the pose. The
+replay's decode of its own pose had put the pair on `(-821, -703)`, so the film's focus
+walked there where retail's walks to `(-801, -681)`, and the Ogre stood higher and smaller
+in the frame through the arm. A `--physical` film now seats every body's pair off the
+state's RAM on the gate (`LEGAIA_SEAT_BODY_PAIRS`, `state_body_pairs`); the focus walks
+`(-783, -567)`, `(-795, -619)`, `(-801, -671)`, `(-801, -681)` on both sides and the film
+reads `.989` on retail's steps where it read `.953`. The two pairs left low are the film's
+first, the state's displayed frame against the gate's.
+
+The three kind-`5` parts retail spawns on the party at phase `12` (`0x801F5484`, at
+`(6, -359, 177)`, `(-291, -324, 50)`, `(296, -402, 195)`) are not missing: the engine spawns
+them in its action-FX scenes on the same pass with the same level ramp. The cast-scene part
+dump (`parts.csv`) does not list those scenes; `fxparts.csv` does.
 
 ## The step agreement table
 

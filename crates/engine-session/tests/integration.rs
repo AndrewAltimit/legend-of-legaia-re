@@ -7,9 +7,11 @@
 //! Run a single file's tests with
 //! `cargo test -p legaia-engine-session --lib integration::<name>::`.
 
+mod art_end_jitter_disc;
 mod arts_shout_battle;
 mod arts_voice_spar_disc;
 mod attack_arm_arts_entry;
+mod battle_art_walk_smooth_disc;
 mod battle_effect_teardown_disc;
 mod battle_item_use_presentation;
 mod battle_monster_bank_cue;
@@ -79,6 +81,7 @@ mod save_gate_field_menu;
 mod save_roundtrip_library;
 mod scene_encounter_rollable;
 mod scene_entry_cutscene_handback_disc;
+mod score_shadow_parity_disc;
 mod sfx_cue_resident_bank;
 mod sfx_shared_region;
 mod shot_hand_back_knob_ease_disc;

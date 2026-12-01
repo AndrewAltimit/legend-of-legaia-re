@@ -582,7 +582,8 @@ def state_creature_restage(out: Path) -> bool:
 
 def state_stage_cyclers(out: Path) -> str:
     """The mode-3 HSV cyclers the recording's state holds armed, as the
-    `LEGAIA_SEAT_STAGE_CYCLERS` list `x:y:w:h:H:S:V:rH:rS:rV:gate`: every
+    `LEGAIA_SEAT_STAGE_CYCLERS` list
+    `x:y:w:h:H:S:V:rH:rS:rV:gate:pc:wait:l88:l8a:c8c:c8e:lead[:texels]`: every
     part on the nine move-VM lists (`0x8007C34C`) whose tick is the part
     tick `FUN_80021DF4`, whose render mode `+0x5A` is `3` and whose gate
     `+0x9C` is up. The replay's fresh fight seats a stage's cyclers at the
@@ -592,6 +593,10 @@ def state_stage_cyclers(out: Path) -> str:
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is None:
         return ""
+    try:
+        lead = int(read_kv(out / "retail" / "done.txt").get("cast", "-1"))
+    except ValueError:
+        lead = -1
 
     def s16(va: int) -> int:
         v = int.from_bytes(ram[va - RAM_BASE:va - RAM_BASE + 2], "little")
@@ -606,6 +611,17 @@ def state_stage_cyclers(out: Path) -> str:
                 a0, a4 = ram_u32(ram, n + 0xA0), ram_u32(ram, n + 0xA4)
                 rect = (a0 & 0xFFFF, a0 >> 16, a4 & 0xFFFF, a4 >> 16)
                 vals = [s16(n + o) for o in (0x90, 0x92, 0x94, 0x96, 0x98, 0x9A, 0x9C)]
+                # The part's VM position (PC, wait, the loops' saved PCs and
+                # counters): the adds walk a triangle the program's own rate
+                # stores keep, and seated without it the walk runs off it
+                # (Doomsday's row 479 went black). Then the retail vsyncs to
+                # the cast begin, which the engine runs the part on to, and
+                # the capture a rect under 0x11 wide keeps inline at +0xAC.
+                vals += [s16(n + o) for o in (0x70, 0x54, 0x88, 0x8A, 0x8C, 0x8E)]
+                vals.append(lead)
+                if rect[2] < 0x11:
+                    vals += [int.from_bytes(ram[n - RAM_BASE + 0xAC + 2 * i:n - RAM_BASE + 0xAE + 2 * i], "little")
+                             for i in range(rect[2] * rect[3])]
                 seeds.append(":".join(str(v) for v in (*rect, *vals)))
             n = ram_u32(ram, n)
     return ",".join(seeds)
@@ -686,6 +702,36 @@ def state_body_cursors(out: Path) -> str | None:
     pc = max(1, sum(1 for s in bodies if s < 3))
     seeds = [f"{s if s < 3 else pc + s - 3}:{c}:{k}" for s, (c, k) in sorted(bodies.items()) if s != acting]
     return ",".join(seeds) or None
+
+
+def state_body_pairs(out: Path) -> str | None:
+    """Every body's pair `+0x3C` / `+0x40` in the state's own RAM, on engine
+    slots, for a `--physical` film's `LEGAIA_SEAT_BODY_PAIRS`. The draw
+    callback's pose decode stores the pair a pass behind the pose, and the
+    replay's decode of its own pose stood elsewhere: a capture module's arm
+    frames its shot on the caster's pair as the state holds it
+    (`battle_map02_ogre_power_charge_mid_cast`: `(-801, -681)` where the
+    replay's read `(-821, -703)`). A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+
+    def s16(va: int) -> int:
+        v = int.from_bytes(ram[va - RAM_BASE:va - RAM_BASE + 2], "little")
+        return v - 0x10000 if v >= 0x8000 else v
+
+    pairs = {}
+    for seat in range(8):
+        a = ram_u32(ram, 0x801C9370 + 4 * seat)
+        if not RAM_BASE <= a < RAM_TOP - 0x300:
+            continue
+        if seat < 3 and int.from_bytes(ram[a - RAM_BASE + 0x14E:a - RAM_BASE + 0x150], "little") == 0:
+            continue
+        pairs[seat] = (s16(a + 0x3C), s16(a + 0x40))
+    pc = max(1, sum(1 for s in pairs if s < 3))
+    # A seat no pose has decoded holds a zero pair (an empty monster slot).
+    pairs = {s: p for s, p in pairs.items() if p != (0, 0)}
+    return ",".join(f"{s if s < 3 else pc + s - 3}:{x}:{z}" for s, (x, z) in sorted(pairs.items())) or None
 
 
 def state_rand_word(out: Path) -> int | None:
@@ -1277,6 +1323,17 @@ def recording_first_state(out: Path) -> int | None:
         return None
 
 
+def recording_first_vsync(out: Path) -> int | None:
+    """The vsync of the retail recording's first row, counted from the state's
+    instant (the probe's inject)."""
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            row = next(csv.DictReader(f), None)
+        return int(row["vsync"]) if row else None
+    except (OSError, KeyError, ValueError):
+        return None
+
+
 def recording_cast_backdrop_yaw(out: Path) -> int | None:
     """The backdrop's slot-1 angle retail's screen showed at the cast begin.
 
@@ -1384,6 +1441,12 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # (`AmbientFxState::vram_rect_seed_until_state`).
         if (st := recording_first_state(out)) is not None:
             env["LEGAIA_SEAT_VRAM_RECTS_UNTIL_STATE"] = str(st)
+        # The probe injects into the state some vsyncs after its instant and
+        # the recording's first row is that vsync: every one of them rolled
+        # retail's scrollers, which the landing rolls the seeded rects on by
+        # (`AmbientFxState::vram_rect_seed_lead`). A harness seat.
+        if (lead := recording_first_vsync(out)) is not None and lead > 0:
+            env["LEGAIA_SEAT_VRAM_RECTS_LEAD"] = str(lead)
     # A `--physical` film opens on the state's own instant, so the frame
     # driver's burning-puff accumulator `ctx[+0x328]` is the state's: its low
     # nibble is the phase of the one or two puffs a step-3 pass sheds, which
@@ -1493,6 +1556,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR"] = cursor
     if a.physical and (bodies := state_body_cursors(out)):
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS"] = bodies
+    if a.physical and (pairs := state_body_pairs(out)):
+        env["LEGAIA_SEAT_BODY_PAIRS"] = pairs
     elif not a.physical and not a.no_body_seat:
         party = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
         if (bodies := retail_begin_body_cursors(out, party)):

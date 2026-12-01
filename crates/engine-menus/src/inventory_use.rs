@@ -363,6 +363,36 @@ pub struct InventoryUseSession {
     /// and steps its cursor the way `FUN_80032A44` does (the battle Item
     /// window). `None` keeps the id-merged rows and the filtered-cursor walk.
     pub list_rows: Option<Box<ListKernelRows>>,
+    /// Retail's single-enemy item picker (state `0x5B`), when the host runs
+    /// it (the host holds its ring): the picker's confirm
+    /// (`0x801D24AC..0x801D2540`) takes whatever seat the ring put the cursor
+    /// on, an ally included, so the battle confirm skips the side test for
+    /// the two items it serves. `false` keeps the fixed picker. See
+    /// `docs/reference/glitches/items-and-equipment.md` (enemy items aimed
+    /// at an ally).
+    pub retail_enemy_confirm: bool,
+}
+
+/// The ring retail's single-enemy item picker walks, built as the picker
+/// opens with the acting member's stored target as its head **unchecked**
+/// (`FUN_801D8A88`, `sb v0,0x245(v1)` at `0x801D8B30`, ahead of the
+/// monster-seat test at `0x801D1918..0x801D1950`), in retail pool space
+/// (party seats `0..=2`, monster seats `3..=7`): `ring[0]` the live-monster
+/// count, `ring[1]` the head (the acting member's stored target), `ring[2..]`
+/// the three nearest other monsters (`ctx[+0x244..+0x248]`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RetailEnemyRing {
+    pub ring: [u8; 5],
+}
+
+/// Whether `effect` is one the single-enemy picker serves: the item window's
+/// `0x40`-set, `0x20`-clear descriptor fork, which on the disc is the Point
+/// Card and the Lippian Flute.
+pub fn single_enemy_item(effect: &ItemEffect) -> bool {
+    matches!(
+        effect,
+        ItemEffect::PointCardStrike | ItemEffect::SummonFlute
+    )
 }
 
 impl InventoryUseSession {
@@ -400,6 +430,7 @@ impl InventoryUseSession {
             field_unaffected: None,
             field_target_gate: None,
             list_rows: None,
+            retail_enemy_confirm: false,
         }
     }
 
@@ -930,6 +961,15 @@ impl InventoryUseSession {
                 let valid = match &self.field_target_gate {
                     Some(accepted) if self.context == InventoryContext::Field => {
                         accepted.contains(&(entry.id, target.slot))
+                    }
+                    // Retail's single-enemy picker commits whatever seat its
+                    // ring put the cursor on, an ally included
+                    // (`0x801D24AC..0x801D2540` re-validates nothing).
+                    _ if self.context == InventoryContext::Battle
+                        && self.retail_enemy_confirm
+                        && single_enemy_item(&entry.effect) =>
+                    {
+                        true
                     }
                     _ if self.context == InventoryContext::Battle => {
                         target_on_effect_side(&entry.effect, &target)

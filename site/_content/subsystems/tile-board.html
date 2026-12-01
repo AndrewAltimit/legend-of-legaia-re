@@ -423,7 +423,7 @@ world_z = (header[+2] + row) * 0x80 + 0x40</pre>
   </table>
   </div>
   <p>Both arms walk rows in the outer loop and columns in the inner one. They step the world position by <code>0x80</code> per cell rather than recomputing it, look the cell value up in <code>DAT_801F35BC[value]</code>, store the position into the actor's <code>+0x14</code> / <code>+0x18</code>, commit it through <code>FUN_8003D344</code> and draw through <code>FUN_8001B964</code>.</p>
-  <h4>The fixed-slot pass (windowed mode only)</h4>
+  <h4 id="the-fixed-slot-pass-windowed-mode-only">The fixed-slot pass (windowed mode only)</h4>
   <p>After the window, the tail walks tile-actor slots <code>2..14</code> once more. Slots <code>8</code>, <code>9</code> and <code>0xA</code>, the three event tiles, take their <code>(col, row)</code> from the table at <code>DAT_801F35E0</code> and are positioned and drawn at board coordinates. Every other slot is moved to <code>(0x3FC0, 0x3FC0)</code> and <strong>not</strong> drawn, which stops the shared per-value actor from being left standing at the last cell the board pass moved it to.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: the full-board arm advances its cursor only on a drawn cell</p>

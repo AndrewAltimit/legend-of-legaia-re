@@ -268,7 +268,7 @@
   <h3>A frame runs long only on what it costs</h3>
   <p>No battle routine waits on its own: no battle overlay calls <code>VSync</code> or <code>DrawSync</code>, and nothing in a battle writes the forced step or the step floor. A frame that runs past its step does so on what it costs. Three things make a frame dear.</p>
 
-  <h4>A voice clip's CD polls</h4>
+  <h4 id="a-voice-clips-cd-polls">A voice clip's CD polls</h4>
   <p>On PCSX-Redux, the emulator the films are recorded on, the longest frames are the CD stop watch: while a voice clip plays, the clip player polls the drive from the CD interrupt back to back, and a frame's work runs in the third of the CPU the polls leave. The polls' share differs by machine, because it follows how fast the drive answers a command:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -282,7 +282,7 @@
   </div>
   <p>The port therefore compares a Mednafen capture on Mednafen's own timing: the steps its recordings ran where they cover a summon, a console's elsewhere. Tri-Somersault's three voice lines and Element Strike's burning arms run eight to eleven vsyncs a frame that way.</p>
 
-  <h4>After-image ghosts</h4>
+  <h4 id="after-image-ghosts">After-image ghosts</h4>
   <p>What a frame draws counts too. Each after-image ghost re-runs the body's whole object draw, so the two ghosts of a Super Art's slow motion lift a full party's frame some 200 hblanks, over the step threshold into step 4.</p>
   <ul class="bullets">
     <li>A party member&rsquo;s ghost costs about <code>90</code> hblanks whoever draws it (five one-ghost frames across the three Super Arts read <code>85</code> to <code>96</code>).</li>
@@ -290,7 +290,7 @@
   </ul>
   <p>The port prices it so, and prices a frame behind its own node ticks, as the driver measures it: the ghost the ring shift just brought into reach and the parts a hit just spawned are in that frame&rsquo;s cost, not the next one&rsquo;s. The pass that leaves the slow motion runs four vsyncs, and the flinch cursor the juggle counter reads lands where retail&rsquo;s does: all ten Tri-Somersault hits roll retail&rsquo;s numbers.</p>
 
-  <h4>The backdrop and the ground grid</h4>
+  <h4 id="the-backdrop-and-the-ground-grid">The backdrop and the ground grid</h4>
   <p>The backdrop costs a frame even where little of it shows: every backdrop primitive is transformed before the off-screen reject drops it and the ground grid walks its cells, about 42 hblanks the count of linked primitives does not see.</p>
   <p>A black-backdrop close-up (Final Crisis's sixth arm, Fatal Decision's) skips that work and runs step 1 on retail; the port prices the term only while the backdrop or the grid draws.</p>
 

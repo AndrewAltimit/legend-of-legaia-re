@@ -167,6 +167,9 @@
     <li>That MP items do nothing at zero maximum is a community report consistent with the code; the item routine's cap was not re-read for this page.</li>
   </ul>
 
+  <h3>What the port does</h3>
+  <p>The port reproduces the route. Lapis&rsquo;s arm of the AI pick (case <code>0xa7</code> in <code>engine-battle</code>&rsquo;s <code>monster_ai</code>) casts <code>0xB5</code> only while <code>allies_with_mp</code>, counted in <code>World</code>&rsquo;s action pick from each party seat&rsquo;s current MP, is non-zero and Lapis holds more than <code>0xFE</code> MP; <code>curse_mp_drain_tick</code> zeroes both <code>+0x150</code> and <code>+0x152</code>; and <code>World::persist_battle_party_hp</code> writes only current MP back to the record. Like retail&rsquo;s, the count has no liveness test, so a fallen member who still holds MP keeps the wave armed.</p>
+
   <h3>Verifying it</h3>
   <p>Observed in the forced Lapis fight (forced formation, Vahn alone with 27 MP; see <a href="#captures">how the captures were made</a>):</p>
   <ul>
@@ -202,11 +205,56 @@
   <p>All three commands are entered before anyone acts, and the menu refuses a spell the caster cannot pay for. The price is paid later, when the caster's turn comes, and nothing checks it again. If something lowers the caster's MP in between, the spell goes ahead anyway and the 16-bit subtract wraps: a caster at 0 MP paying 10 for Gimard is left at 65526.</p>
   <p>Two monster moves can do that during the round. <strong>Lapis Wave</strong> sets every party member's current and maximum MP to 0, so a member who chose a spell and acts after Lapis that round pays from 0. <strong>Fatal Decision</strong> (Evil Shadow, Shade and Nightmare) can halve or zero its target's MP, and a victim whose spell costs more than what is left pays into the wrap.</p>
   <p>The wrapped value is ordinary MP for the rest of the battle: the menu's test is "current MP at least the price", so every later spell passes until the pool is spent down from 65,000-odd, and the MP field draws the five-digit number over its own frame. Lapis counts any member with MP as a reason to wave, so against Lapis the windfall lasts until its next wave.</p>
-  <p>Monsters cannot get there. A monster picks its action at its own turn, immediately before running it, and only takes a spell its MP covers; no one acts between the pick and the payment.</p>
+  <p>Monsters cannot get there. A monster picks its action at its own turn, immediately before running it (<code>FUN_801DABA4</code> calls the picker for the seat it chose, <code>0x801DAF48</code>), and the generic spell pick takes a spell only when the monster's MP covers the record price (<code>0x801EA510..0x801EA520</code>). No other actor acts between the pick and the spend.</p>
+
+  <h3>Mechanism</h3>
+  <ol class="steps steps-vertical">
+    <li><b>The menu check</b><span>The battle command state machine <code>FUN_801D0748</code> (PROT entry 0898) compares the caster's current MP with the price it staged before accepting the confirm: MP below the price refuses, anything else accepts. <code>0x801D1C10..0x801D1C24</code></span></li>
+    <li><b>The spend</b><span>A party spell (ids <code>0x81</code> and up) takes the action state machine's <code>0x28</code> band, and the price is paid there, in <code>FUN_801E295C</code> (PROT entry 0898): the spell record's price, less the half / quarter passive, subtracted from current MP in 16 bits with no floor. The routine reads <code>+0x150</code> in two places: here, and the same subtract in the <code>0x3C</code> band (<code>0x801E3D28..0x801E3D40</code>), which only monster heals reach. Neither tests the result. The band is entered once per action, from the seed state <code>0x0C</code>, so no cast pays twice. <code>0x801E451C..0x801E4594</code></span></li>
+    <li><b>The passives agree</b><span>The menu's price and the spend's discount read the same character-record word (<code>+0xF4</code>, which the spend addresses as <code>0x80084140 + n * 0x414 + 0x6BC</code>), so the passives cannot open a gap between the two.</span></li>
+  </ol>
+
+  <details>
+    <summary>Register-level walkthrough</summary>
+    <p><strong>The menu check</strong>, <code>FUN_801D0748</code> in PROT entry 0898:</p>
+<pre><code>801d1c10  lhu   v0,0x150(a1)      ; caster's current MP
+801d1c18  sltu  v0,v0,v1          ; MP &lt; price ?
+801d1c1c  beq   v0,zero,0x801d1c2c  ; no: accept
+801d1c24  j     0x801d3290        ; yes: refuse</code></pre>
+    <p><strong>The spend</strong>, <code>FUN_801E295C</code> in PROT entry 0898, state <code>0x28</code>:</p>
+<pre><code>801e451c  lbu   s0,0x3(v1)        ; spell record +3: price
+801e4580  subu  s0,s0,v0          ; less the half / quarter passive
+801e4584  lhu   v0,0x150(s3)      ; current MP
+801e4588  sh    s0,0x178(s3)      ; readout: the price
+801e458c  subu  v0,v0,s0
+801e4594  sh    v0,0x150(s3)      ; MP - price, 16 bits, no floor</code></pre>
+  </details>
+
+  <h3>Addresses</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801D1C0C..0x801D1C28</code></td><td>PROT 0898, <code>FUN_801D0748</code></td><td>Magic confirm refuses when current MP is below the price</td><td>disassembly</td></tr>
+      <tr><td><code>0x801E451C..0x801E4594</code></td><td>PROT 0898, <code>FUN_801E295C</code></td><td>State <code>0x28</code>: price, passives, 16-bit subtract</td><td>disassembly; the wrap captured on an injected cast (<a href="../../tooling/cast-sequence-oracle.html">cast-sequence oracle</a>)</td></tr>
+      <tr><td><code>0x801E3D28..0x801E3D40</code></td><td>PROT 0898, <code>FUN_801E295C</code></td><td>State <code>0x3C</code>'s copy, monster heals only (ids <code>0x0D</code>, <code>0x11</code>, <code>0x2E</code>, <code>0x2F</code>)</td><td>disassembly, disc data</td></tr>
+      <tr><td><code>0x801DAF48</code></td><td>PROT 0898, <code>FUN_801DABA4</code></td><td>Monster pick at the seat's own turn</td><td>disassembly</td></tr>
+      <tr><td><code>0x801EA510..0x801EA520</code></td><td>PROT 0898, <code>FUN_801E9FD4</code></td><td>Generic monster spell pick: MP must cover the price</td><td>disassembly</td></tr>
+      <tr><td><code>0x801F6D08</code>, <code>0x801F6D1C</code></td><td>PROT 0943</td><td>Lapis Wave zeroes <code>+0x150</code> / <code>+0x152</code></td><td>disassembly, capture</td></tr>
+      <tr><td>Spell record <code>0x5F</code>, monster records 119 to 121</td><td><code>SCUS_942.54</code>, PROT 0867</td><td>Fatal Decision, carried by Evil Shadow, Shade and Nightmare</td><td>disc data</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>What the port does</h3>
+  <p>The port reproduces the wrap. The state-<code>0x28</code> debit in <code>magic_cast_begin</code> (<code>engine-battle-vm</code>) subtracts the price with <code>wrapping_sub</code> and no second test, pinned by <code>magic_cast_begin_debit_wraps_past_the_casters_mp</code>, and the battle HUD's numeral draw runs a five-digit value past the MP field as retail's does.</p>
+
+  <h3>Verifying it</h3>
+  <p>Not captured. In the Lapis fight with a member holding MP: queue a spell for a member slower than Lapis (speed 451), break at <code>0x801E458C</code> on that member's turn and read <code>+0x150</code> as 0 before the subtract and <code>0x10000 - price</code> after it. The same break on a Fatal Decision victim covers the second route.</p>
+
   <h3>Open questions</h3>
   <ul>
-    <li>Neither route has been played: the check is to queue a spell on a member slower than Lapis (speed 451) and read MP across <code>0x801E458C</code>.</li>
-    <li>What the character record keeps after the battle. Fleeing copies current MP to the record, and the record routine <code>FUN_80042558</code> clamps current MP to the maximum when it runs; which battle-end path runs it was not traced.</li>
+    <li>What the character record keeps after the battle. Fleeing copies current MP to the record, and the record routine <code>FUN_80042558</code> clamps current MP to the maximum (<code>0x80042CE4..0x80042D34</code>), but which battle-end path runs it was not traced.</li>
   </ul>
 </section>
 
@@ -330,6 +378,9 @@
   </table>
   </div>
   <p>Every other scripted fight names a flagged row: the Piura pair, Zeto, every Songi, the Viguro pair, every Caruban, Dohati, every Berserker, the Kemaro pair, Van Saryu, Xain, the late Tetsu, both Gaza fights, the three Delilas siblings, Koru, Rogue, Jette and both Cort forms. Lapis is the only late-game boss on the unflagged side.</p>
+
+  <h3>What the port does</h3>
+  <p>The port derives the flag the same way. <code>World::enter_battle_from_formation</code> sets <code>scripted_fight</code> from the formation row&rsquo;s header byte (<code>per_battle_flags() != 0</code>), and the scripted-battle op writes no flag of its own, so Lapis&rsquo;s zero-header row gives an escapable fight that <code>World::roll_battle_escape</code> lets the party flee. The same flag goes to <code>seed_monster_seat_stats</code>, so Lapis gets the random-encounter stat block here too.</p>
 
   <h3>Verifying it</h3>
   <p>Observed in a fight forced from the disc row's bytes (see <a href="#captures">how the captures were made</a>):</p>
@@ -480,6 +531,9 @@
     <li>The shield can break in the middle of a Mushura cast. Once Cort is at or below half HP the per-frame pass restores his clips, one more hit lands on the clip that was already staged, and the rest of the cast is one hit per contact window. This was seen in one run from the first batch described under <a href="#captures">how the captures were made</a> (the batch whose HP hold also wrote field memory before the battle), with the magic level left alone so that each hit took 2499: Cort crossed 25000 on the tenth run-over hit and the cast ended with 13.</li>
     <li>Mule is the opposite case by its code: under the shield its sweep is written not to hit at all.</li>
   </ul>
+
+  <h3>What the port does</h3>
+  <p>The port reproduces both cases. Mystic Shield&rsquo;s arm (<code>glare_divide_blind_tick</code>) blanks the first monster seat&rsquo;s reaction ids, and the summon rolls halve under <code>BattleState::mystic_shield_up</code>. The only re-hit lockout in Mushura&rsquo;s run-over (<code>World::mushura_chase</code>, which skips a seat whose <code>battle_current_anim</code> is non-zero) and in Theeder&rsquo;s sweep (<code>theeder_tick</code>&rsquo;s arm 12, <code>playing_anim != 0</code>) is the playing clip, with no shield test, while Mule&rsquo;s wave (<code>World::mule_wave_hit</code>) skips its hit while the shield is up.</p>
 
   <h3>Verifying it</h3>
   <p>The three checks, as run on the forced Cort fight:</p>

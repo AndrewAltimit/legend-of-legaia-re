@@ -258,7 +258,7 @@
   <ul class="bullets">
     <li>Baka Fighter shows the stale-header state from the overlay's load on.</li>
     <li>The Muscle Dome hub (mode <code>0x19</code>) holds slot 2 <strong>closed</strong> and slot 6 open over PROT 0876, the field bank the warp left behind.</li>
-    <li>A Muscle Dome round is an ordinary battle, entered by the arena's store of mode word <code>0x14</code> (<code>0x801D15B8</code>, PROT 0977; <a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a>). A capture shows it taking the battle arm: slots 6 and 3 closed, PROT 0869 staged into slot 2.</li>
+    <li>A Muscle Dome round is an ordinary battle, entered by the arena's store of mode word <code>0x14</code> (<code>0x801D15B8</code>, PROT 0977; <a href="../subsystems/minigame-muscle-dome.html#tally-cues">Muscle Dome</a>). A capture shows it taking the battle arm: slots 6 and 3 closed, PROT 0869 staged into slot 2.</li>
     <li>The dance's PROT 1231 (234 400 bytes of samples) overruns slot 3's base, legal while slot 3 is closed.</li>
   </ul>
   <h4 id="residency-port">Residency in the port</h4>
@@ -365,8 +365,8 @@
     <li><strong>A zero-voice sustained cue.</strong> The held-count write sits inside the key-on loop, so a sustained cue with no voices releases the old run but leaves the held count <code>gp+0x5D0</code> unchanged; <code>SfxBank::play_descriptor</code> does the same for a runtime row.</li>
     <li><strong>A cue is never dropped for want of a voice.</strong> One-shots sit at the top of the voice file, away from the sequencer's ascending first-idle scan. The fifth hit in battle re-keys voice 23 and cuts the first.</li>
     <li><strong>A re-keyed voice leaves the sequencer.</strong> The key-on rewrites the voice's libsnd note record (<code>+0x10 = 0x21</code>), so a sequencer note that held the voice no longer matches it and its note-off does not reach the cue.</li>
-    <li><strong>The channel-6 override.</strong> While the global override <code>_DAT_8007BA88</code> is non-zero every cue is forced onto channel <code>6</code>. The swap poller raises it when a side-band load into slot 6 lands (<code>0x80024B04</code>), and only the side-band teardown lowers it (<a href="../subsystems/audio.html#banks">audio &sect; banks</a>).</li>
-    <li><strong>A sustained run loops until something keys it off:</strong> the next sustained cue, or the teardown <code>FUN_80017910</code>, which the mode init and the battle anim commit call (<a href="../subsystems/audio.html#sfx">audio &sect; SFX</a>).</li>
+    <li><strong>The channel-6 override.</strong> While the global override <code>_DAT_8007BA88</code> is non-zero every cue is forced onto channel <code>6</code>. The swap poller raises it when a side-band load into slot 6 lands (<code>0x80024B04</code>), and only the side-band teardown lowers it (<a href="../subsystems/audio.html#a-slot-6-side-band-bank-takes-every-cue">audio &sect; banks</a>).</li>
+    <li><strong>A sustained run loops until something keys it off:</strong> the next sustained cue, or the teardown <code>FUN_80017910</code>, which the mode init and the battle anim commit call (<a href="../subsystems/audio.html#sustained-cues-loop-until-the-teardown-releases-them">audio &sect; SFX</a>).</li>
   </ul>
   <p>The mixer record's enable byte (<code>+0xB</code>) skips a cue before any voice work.</p>
   <h4 id="a-held-sustained-cue-drops-its-repeat">A held sustained cue drops its repeat</h4>

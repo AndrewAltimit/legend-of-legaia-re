@@ -90,7 +90,9 @@ Download the archive for your platform from the [Releases page](https://github.c
 
 The game starts with the port's enhancements on: widescreen (horizontal-plus, menus and text kept 4:3; [what it widens and where it shows its 4:3 roots](docs/guides/playing-and-viewing.md#widescreen)), enhanced lighting, ambient occlusion, see-through walls and free-angle movement among them. To play it as it shipped, set the launcher's first row, *Look and feel*, to *Original* (or pass `--retail` to `legaia-engine play-window`); each enhancement also has its own launcher row and in-game key ([the full list](docs/guides/playing-and-viewing.md#options)).
 
-![Rim Elm at 4:3 (left) and at 16:9 (right): the same moment, with more of the village at the sides and the HUD in the same place](site/img/widescreen-compare.jpg)
+![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides and the HUD in the same place](site/img/widescreen-wipe.webp)
+
+The [project site](https://andrewaltimit.github.io/legend-of-legaia-re/#status) has the same footage under a slider you drag between the two.
 
 | Platform | Archive |
 |---|---|

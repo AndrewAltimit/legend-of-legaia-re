@@ -378,6 +378,8 @@
 </tbody>
 </table>
 <p>The fix shipped with the Super Arts Pack is described under <a href="../../tooling/randomizer-internals.html">randomizer internals</a>. It repairs this banner only; the fixed-position captions above are separate code. Since each of those strings is constant, the equivalent repair would be one changed number per site.</p>
+<h3>What the port does</h3>
+<p>The <a href="../../reference/glossary.html#t-port">port</a> avoids it by construction. Its move-name label (<code>battle_hud_draws_for</code> in <code>engine-ui</code>) measures the name it is about to draw and passes that width to <code>battle_name_banner::banner_x</code>, which returns <code>0xA0 - width / 2</code>. There is no pre-measured fixed name to inherit, so every Super Art and Miracle finisher is centred on its own width, in retail-faithful mode as well (<a href="../../subsystems/gameplay-tweaks.html#class-a">gameplay tweaks</a>, class (a)).</p>
 <h3>Addresses</h3>
 <table>
 <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>

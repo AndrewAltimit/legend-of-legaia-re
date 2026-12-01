@@ -395,7 +395,7 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
   font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-muted);
   padding: 0.4rem 0.1rem;
 }
-.play-hud b { color: var(--text-dim); font-weight: 500; }
+.play-hud pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .play-card { border: 1px solid var(--border); background: var(--bg-card); padding: 0.6rem 0.7rem; }
 /* A dock panel spans the page, so the key list runs in two pairs of columns. */
@@ -729,15 +729,9 @@ div.play-vis-head { cursor: default; }
                game's own chrome draws over the text layer. -->
           <div class="play-mg-caption" id="play-mg-caption" hidden></div>
         </div>
-        <!-- Off by default; the Diagnostics box and F1 show it. -->
-        <div class="play-hud" style="display: none">
-          <span><b>Scene</b> <span id="hud-scene">-</span></span>
-          <span><b>Mode</b> <span id="hud-mode">-</span></span>
-          <span><b>FPS</b> <span id="hud-fps">0</span></span>
-          <span><b>Pos</b> <span id="hud-pos">-</span></span>
-          <span><b>NPCs</b> <span id="hud-npcs">0</span></span>
-          <span><b>SFX</b> <span id="hud-sfx">-</span></span>
-        </div>
+        <!-- Off by default; the Diagnostics box and F1 show it. The rows are
+             the native window's F1 rows, from one builder (play_diag_rows). -->
+        <div class="play-hud" style="display: none" aria-live="off"><pre id="hud-rows">-</pre></div>
         <div class="play-btn-row">
           <button id="play-recenter" type="button">Reset camera</button>
           <button id="play-title-bar" type="button" disabled
@@ -967,6 +961,10 @@ div.play-vis-head { cursor: default; }
               <input type="checkbox" id="play-tetsu-spar-fix"> Tetsu spar order fix
             </label>
             <label class="play-dev-menu"
+                   title="The Point Card and the Lippian Flute can only be aimed at monsters; in the original one Left from the first monster can step onto the ally your last item targeted, and a Point Card spent there freezes the fight (play-window --no-enemy-item-cursor-fix turns it off). Retail-faithful holds it off. Starts on the engine's default.">
+              <input type="checkbox" id="play-enemy-item-cursor-fix"> Enemy items aim at enemies
+            </label>
+            <label class="play-dev-menu"
                    title="Elemental jewels, guards and All Guard protect against the boss cinematic casts (Xain, Cort, the Delilas trio), which retail lets through (the patcher's --jewel-fix; play-window --jewel-fix). Not retail; Retail-faithful holds it off.">
               <input type="checkbox" id="play-jewel-fix"> Boss casts respect jewels
             </label>
@@ -1106,7 +1104,7 @@ div.play-vis-head { cursor: default; }
                    title="The Arts command opens the port's saved-chain list instead of retail's per-press directional input (the native --arts-saved-list, the launcher's Saved-chain Arts list row). Not retail; Retail-faithful holds it off. Remembered for your next visit.">
               <input type="checkbox" id="play-arts-saved-list"> Saved-chain Arts list
             </label>
-            <label title="Walk straight into a minigame from this scene, through the same door warp a casino, arena or fishing-spot door arms (the native L / O / B / M / K keys). Start leaves it.">
+            <label title="Walk straight into a minigame from this scene, through the same door warp a casino, arena or fishing-spot door arms (the native L / O / B / M / K keys); Dance how-to opens the tutorial floor (the native U key). Start leaves it.">
               Minigame
               <select id="play-mg-warp">
                 <option value="">enter...</option>
@@ -1115,6 +1113,7 @@ div.play-vis-head { cursor: default; }
                 <option value="4">Baka Fighter</option>
                 <option value="5">Muscle Dome</option>
                 <option value="6">Dance</option>
+                <option value="howto">Dance how-to</option>
               </select>
             </label>
             <label title="The port's custom game modes (experimental, not part of the original game) - poker, Grid Duel, golf, racing, prop hunt - from the loaded expansion pack, or the built-in practice set without one (the native backquote key and --mode flag). Start inside a mode asks to leave.">
@@ -1506,14 +1505,7 @@ div.play-vis-head { cursor: default; }
     stageEl.style.display = 'grid';
   }
 
-  const hud = {
-    scene: document.getElementById('hud-scene'),
-    mode:  document.getElementById('hud-mode'),
-    fps:   document.getElementById('hud-fps'),
-    pos:   document.getElementById('hud-pos'),
-    npcs:  document.getElementById('hud-npcs'),
-    sfx:   document.getElementById('hud-sfx'),
-  };
+  const hud = { rows: document.getElementById('hud-rows') };
 
   let wasm = null, runtime = null, view = null;
   let scenes = [];
@@ -1681,6 +1673,18 @@ div.play-vis-head { cursor: default; }
   for (const id of ['play-back-to-title', 'play-title-bar']) {
     document.getElementById(id).addEventListener('click', backToTitleAsked);
   }
+  /* Closing or reloading the tab mid-game drops everything since the last
+   * save, as Back to title does, so the browser asks first - the page's
+   * twin of the native window's two-press Esc. Only while a game runs (not
+   * on the title or before a disc), and never under automation, whose
+   * navigations a prompt would hold. */
+  window.addEventListener('beforeunload', (e) => {
+    if (navigator.webdriver || !runtime || cancelBootTitle || !view) return;
+    const running = !!view.raf || !!(view.vr && view.vr.isActive());
+    if (!running) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
 
   /* The dock: each button opens its panel and closes the others; a second
    * press closes it. The Scene picker also shows the stage, so the list can
@@ -2872,7 +2876,6 @@ div.play-vis-head { cursor: default; }
   }
 
   function onState(st, fps) {
-    setText(hud.scene, st.scene || '-');
     /* The game changed scene by itself (a door, the opening chain, the
      * Select skip into Rim Elm): the status line named the scene the page
      * entered, and its encounter hint was that scene's. Follow the game, but
@@ -2889,22 +2892,21 @@ div.play-vis-head { cursor: default; }
         ? `In a battle on ${st.scene}. The arrow keys pick a command, Z confirms, X backs out.`
         : runningStatus(st.scene);
     }
-    setText(hud.mode, st.mode);
-    setText(hud.fps, fps);
-    setText(hud.npcs, st.npcs);
-    setText(hud.pos, st.player
-      ? `${st.player.x}, ${st.player.z}` + (st.player.walking ? ' (walking)' : '')
-      : '-');
-
-    /* Sound-effect channel: how many descriptors decoded off the disc, whether
-       the class-2 program bank is resident in the SPU, and how many cues have
-       keyed a voice. A cue that never keys is a silent channel, so the fired
-       count is the honest readout. */
-    const sfx = view && view.sfxState ? view.sfxState() : null;
-    setText(hud.sfx, sfx
-      ? `${sfx.descriptors} cues` + (sfx.vab_staged ? '' : ' (bank not staged)')
-        + `, fired ${sfx.fired}`
-      : '-');
+    /* The diagnostic rows (F1): the window's rows from the one builder,
+     * with this page's own readout - frame rate, NPCs on the stage and the
+     * sound-effect channel - where the window counts its meshes. Read only
+     * while the bar shows. A cue that never keys is a silent channel, so
+     * the fired count is the honest SFX readout. */
+    if (hud.rows && hud.rows.parentElement.style.display !== 'none') {
+      const sfx = view && view.sfxState ? view.sfxState() : null;
+      const own = `fps ${fps}  npcs ${st.npcs}`
+        + (sfx ? `  sfx ${sfx.descriptors} cues${sfx.vab_staged ? '' : ' (bank not staged)'}, fired ${sfx.fired}` : '');
+      let rows = own;
+      try {
+        if (runtime && typeof runtime.play_diag_rows === 'function') rows = runtime.play_diag_rows(own);
+      } catch (e) { /* the page's own readout */ }
+      setText(hud.rows, rows);
+    }
 
     /* The retail dialog reading box is engine-drawn on the overlay canvas at
      * the TOP of the stage. This DOM text box is a `bottom: 5%` strip and
@@ -4099,11 +4101,15 @@ div.play-vis-head { cursor: default; }
     try { on = rt.play_focus_loss_pauses(); } catch (e) { on = false; }
     if (!on) return;
     view.focusPaused = true;
+    /* The music holds with the ticks (`AudioSink::set_held`). */
+    if (typeof rt.play_set_focus_held === 'function') { try { rt.play_set_focus_held(true); } catch (e) {} }
     if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Paused: click the game to play', true);
   });
   window.addEventListener('focus', () => {
     if (!view || !view.focusPaused) return;
     view.focusPaused = false;
+    const rt = window.__playRuntime;
+    if (rt && typeof rt.play_set_focus_held === 'function') { try { rt.play_set_focus_held(false); } catch (e) {} }
     if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Resumed');
   });
   /* The stick dead zone (`OptionsState::stick_dead_zone`, the launcher's
@@ -4167,6 +4173,7 @@ div.play-vis-head { cursor: default; }
   const expRateEl = document.getElementById('play-exp-rate');
   const fortressFixEl = document.getElementById('play-fortress-fix');
   const tetsuSparFixEl = document.getElementById('play-tetsu-spar-fix');
+  const enemyItemCursorFixEl = document.getElementById('play-enemy-item-cursor-fix');
   const jewelFixEl = document.getElementById('play-jewel-fix');
   const hpGuardEl = document.getElementById('play-hp-readout-guard');
   const stoneScaleEl = document.getElementById('play-stone-scale-fix');
@@ -4203,6 +4210,7 @@ div.play-vis-head { cursor: default; }
     expRateEl.value = String(rtCall('exp_rate_permille') || 1000);
     fortressFixEl.checked = !!rtCall('fortress_encounter_fix');
     tetsuSparFixEl.checked = !!rtCall('tetsu_spar_fix');
+    enemyItemCursorFixEl.checked = !!rtCall('enemy_item_cursor_fix');
     jewelFixEl.checked = !!rtCall('jewel_fix');
     hpGuardEl.checked = !!rtCall('hp_readout_guard');
     stoneScaleEl.checked = !!rtCall('stone_scale_fix');
@@ -4278,6 +4286,7 @@ div.play-vis-head { cursor: default; }
     rtCall('set_exp_rate_permille', parseInt(expRateEl.value, 10) || 1000);
     rtCall('set_fortress_encounter_fix', !!fortressFixEl.checked);
     rtCall('set_tetsu_spar_fix', !!tetsuSparFixEl.checked);
+    rtCall('set_enemy_item_cursor_fix', !!enemyItemCursorFixEl.checked);
     rtCall('set_jewel_fix', !!jewelFixEl.checked);
     rtCall('set_hp_readout_guard', !!hpGuardEl.checked);
     rtCall('set_stone_scale_fix', !!stoneScaleEl.checked);
@@ -4329,6 +4338,7 @@ div.play-vis-head { cursor: default; }
   expRateEl.addEventListener('change', () => { rtCall('set_exp_rate_permille', parseInt(expRateEl.value, 10) || 1000); canvas.focus(); });
   fortressFixEl.addEventListener('change', () => { rtCall('set_fortress_encounter_fix', !!fortressFixEl.checked); canvas.focus(); });
   tetsuSparFixEl.addEventListener('change', () => { rtCall('set_tetsu_spar_fix', !!tetsuSparFixEl.checked); canvas.focus(); });
+  enemyItemCursorFixEl.addEventListener('change', () => { rtCall('set_enemy_item_cursor_fix', !!enemyItemCursorFixEl.checked); canvas.focus(); });
   jewelFixEl.addEventListener('change', () => { rtCall('set_jewel_fix', !!jewelFixEl.checked); canvas.focus(); });
   hpGuardEl.addEventListener('change', () => { rtCall('set_hp_readout_guard', !!hpGuardEl.checked); canvas.focus(); });
   stoneScaleEl.addEventListener('change', () => { rtCall('set_stone_scale_fix', !!stoneScaleEl.checked); canvas.focus(); });
@@ -4547,9 +4557,20 @@ div.play-vis-head { cursor: default; }
    * directly (`play_fishing_start`), as the native window's `L` does. */
   const mgWarpEl = document.getElementById('play-mg-warp');
   mgWarpEl.addEventListener('change', () => {
+    const howTo = mgWarpEl.value === 'howto';
     const sub = parseInt(mgWarpEl.value, 10);
     mgWarpEl.value = '';
     const rt = window.__playRuntime;
+    /* The dance tutorial enters off the hall's overlay, as the native U
+     * key does, not through the door warp (whose floor the story flags pick). */
+    if (rt && howTo && typeof rt.play_mg_dance_how_to === 'function') {
+      let started = false;
+      try { started = !!rt.play_mg_dance_how_to(); } catch (e) { started = false; }
+      saveMsg(started ? 'Dance how-to started: the face buttons step through it.'
+                      : 'Load a scene before entering a minigame.', !started);
+      canvas.focus();
+      return;
+    }
     if (!rt || isNaN(sub) || typeof rt.play_mg_debug_warp !== 'function') return;
     let ok = false;
     const fishing = sub === 0 && typeof rt.play_fishing_start === 'function';

@@ -64,6 +64,48 @@ impl LegaiaRuntime {
         .to_string()
     }
 
+    /// The `F1` diagnostic rows, one per line: the native window's rows from
+    /// the same builder (`legaia_engine_session::diag_rows`), with `host` -
+    /// the page's own readout, `"fps 60"` - where the window counts meshes.
+    pub fn play_diag_rows(&self, host: String) -> String {
+        use legaia_engine_session::diag_rows::{self, DiagAudio, DiagSnapshot};
+        let world = self
+            .scene_host
+            .host()
+            .map(|h| &h.world)
+            .unwrap_or(&self.world);
+        let scene = self
+            .scene_host
+            .host()
+            .and_then(|h| h.scene.as_ref())
+            .map(|s| s.name.as_str())
+            .unwrap_or("");
+        let audio = if !self.audio_ready() {
+            DiagAudio::Off
+        } else if self.options_state.muted {
+            DiagAudio::Muted
+        } else {
+            DiagAudio::On
+        };
+        diag_rows::diag_rows(&DiagSnapshot {
+            scene,
+            mode: world.mode,
+            frame: world.frame,
+            player: diag_rows::player_of(world),
+            host: &host,
+            audio,
+            bgm: self
+                .scene_host
+                .session()
+                .and_then(|s| s.bgm.as_ref())
+                .and_then(|d| d.last_started),
+            enhanced_lighting: self.options_state.enhanced_lighting,
+            options: &self.options_state,
+            world_map: diag_rows::world_map_of(world),
+        })
+        .join("\n")
+    }
+
     /// `{ "requested": id|null, "playing": id|null, "sounding": bool }` -
     /// what the simulation's last op-`0x35` selected versus the track the
     /// audio output last started, and whether its sequencer is running.

@@ -3815,6 +3815,50 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   ground shadows, the weapon trails, the ghost push, the value readout's
   anchor, the grid cull and the screen-FX projection draw through the same
   drawn camera and roots. The shake stays the live one, so it keeps its bite.
+- The passes that hang off a body read the body's drawn state, not its live
+  one, so each moves with the body vsync by vsync. Read live, each stood
+  still for a frame and jumped while the body glided, and at the end of an
+  art, where the last strike's reaction, the numerals, the after-images and
+  the return all move at once, that read as the meshes and the damage number
+  jittering:
+  - The **ground shadow** sits off the drawn root by the centroid of the pose
+    the body draws, turned by the drawn facing
+    (`World::battle_draw_shadow_offset`). Retail's draw takes the centroid of
+    the pose it has just decoded, the one it draws (`FUN_80048A08`
+    `0x80049034..0x8004914C`). Off the live pose, a clip that re-centres its
+    body on the node (a knocked-down monster standing up: the root steps one
+    way and the centroid the other while the body stays put) threw the disc
+    off the body by the whole step on the vsync the frame opened, and walked
+    it back across the frame.
+  - The **value readout's anchor** is the readout trio carried back toward
+    the frame before's (`World::battle_draw_readout_trio`). Retail anchors a
+    numeral on the trio the previous pass stored, a frame behind its body; the
+    carried trio keeps that frame's distance from the drawn body. Its height
+    is the pose centroid's, so a hit reaction bobbed a numeral by up to `160`
+    units in one vsync and held it there for the frame.
+  - The **numeral's rise** is carried back too: a numeral climbs its timer's
+    step once a frame (`FUN_801DF6B8`), and the climb into the current draw
+    (`DamagePopup::rise_step`, the step of the draw before) is taken back by
+    the share of the frame still to show (`World::battle_draw_lag`), so it
+    rises in a line rather than in stairs. A numeral on its first draw has no
+    climb and stands where it spawned. The square grows on the same phase:
+    its half-extent and the minimum width the timer sets both read the
+    carried timer (`battle_numerals::popup_value_cells_carried`).
+  - Each **after-image ghost** is its ring slot carried back toward the slot
+    one frame further back (`World::battle_ghost_carry`), so a ghost `depth`
+    frames behind the live body trails the drawn one at the same distance. A
+    ghost whose pose has a limb that jumped draws its slot's pose at the
+    carried position; a ghost placed rather than moved draws its slot, and
+    so do a body's ghosts on a frame the body lands
+    (`World::battle_draw_landed`). Both hosts turn a ghost by its body's
+    drawn facing.
+
+  The disc-gated `engine-session` test `art_end_jitter_disc` holds all
+  three: it fights a card save's formations with every member typing an
+  art and checks every battle vsync for a shadow off the drawn body, a
+  numeral or ghost that jumps for one vsync (a track starts over where its
+  body lands, and a numeral reaching its resting row ends a climb), and an
+  effect still carried on a vsync every body lands with a cut.
 - An effect node is known by a handle the draw lists carry
   (`SummonPartDraw::node` / `RibbonDraw::node`: the part's index under its
   scene's key, `present::fx_node`; `EffectSprite::slot`: the pool slot). A
@@ -3840,13 +3884,48 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   a stage module's camera), or a step of `480` angle units, `1800` TR units or
   `480` focus units in one frame (`present::CUT_*`). Across the film sets the
   ease-out's opening steps run under about `450` angle units, and the cast
-  modules' cuts from `512` up. A body moved `1024` units or turned `1024`
-  in a frame was placed, not moved, and lands too, pose and all; so does a
-  body with any part that moved `512` units or turned `1024`, whole, so no
-  limb lands ahead of the rest. The first frames of a battle draw live.
-- A part's turn is measured from the nearer of the frame before's two Euler
-  forms (`present::carry_pose_back`). `(x, y, z)` and `(x + 0x800, 0x800 - y,
-  z + 0x800)` are the same `Rz·Ry·Rx` turn, and the pose decoder's Euler-flip
+  modules' cuts from `512` up. A cut lands every body with the camera, pose
+  and all, and every effect node: the new shot opens on the bodies where
+  they stand, with what rides them.
+- A step under those sizes glides. The retail film set's camera recordings
+  bear this out: of `133` retail steps between half and all of the cut
+  size, `122` carry on as a glide on the next pass (same direction, at
+  least a third the length); in arts fights the engine's own such steps
+  are all ease-out openings or a linear walk's steps, none a jump to a
+  camera at rest. The `11` retail steps that stop dead after them cannot
+  be told from a glide's first step on the pass they are drawn, so they
+  glide for a frame.
+- A body moved `1024` units or turned `1024` in a frame was placed, not
+  moved, and lands, pose and all; so does a body with any part that moved
+  `512` units, root and pose together. The first frames of a battle draw
+  live.
+- The formation recentre is a cut. The action seed's `FUN_801EFE44` puts
+  an Attack's target on the stage origin, adds one vector to every
+  combatant in one pass (`867` units on map02's three-on-one) and adds the
+  same shift onto the camera's focus pair, so the picture holds its
+  composition while the world under it moves
+  ([the seed recentre](battle-action-helpers.md#fun_801efe44---the-action-seeds-formation-recentre)).
+  A step of at least `64` units that two bodies share to the unit is that
+  recentre (`present::formation_shift`), and the camera and every body land
+  on it. Drawn on the line, the formation slid across the floor for a frame
+  while the camera stepped on the line between two focuses `800` units
+  apart; landing the bodies alone drew the new ground under the old camera,
+  the attacker off the edge of the shot.
+- A part's rotation steps along the short arc between the two orientations
+  (`present::slerp_pose_back`: quaternion interpolation of the `Rz·Ry·Rx`
+  turn, written back on the 12-bit grid); its translation steps on the line.
+  An art chain throws the body through a quarter turn between one clip's last
+  frame and the next clip's first (Vahn's root part turns about `1100` units
+  from clip `15` to clip `14`), and spin kicks turn a hand up to `1730` units
+  a frame inside a clip. Stepped per Euler axis, every such turn past `1024`
+  landed the whole body while its root still stepped, so the drawn body was
+  the new pose at the old spot for a vsync, `130` units off the place
+  either frame stood. Only a part turned `1792` units or more (near a half
+  turn, where the short arc may not be the turn the clip meant) draws its
+  landed orientation, alone; its translation and the rest of the body still
+  step.
+- The short arc needs no Euler bookkeeping. `(x, y, z)` and `(x + 0x800,
+  0x800 - y, z + 0x800)` are the same turn, and the pose decoder's Euler-flip
   retry (`FUN_8004998C`, `battle_pose_blend`) crosses from one form to the
   other inside a blend, so a part can read half a turn on two axes between two
   frames while it has turned a few degrees. Read per axis, Vahn's flinch
@@ -3855,19 +3934,50 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   up to `67` degrees in one vsync followed by a hold.
 - It is presentation-only. The draw-side reads are `World::battle_draw_pose`,
   `battle_draw_root`, `battle_draw_shift`, `battle_draw_root_i16`,
-  `battle_draw_pose_frame`, `battle_fx_shift`, `battle_sprite_shift` and
-  `battle_ribbon_point_shift`, and
-  only the two hosts' draw paths and the shared draw kernels' `_drawn` entries
-  take them (`effect_model_draws_drawn`, `weapon_trail_prims_drawn`,
-  `cast_ribbon_prims_drawn`). The frame census counts what retail links from
-  the live entries (`effect_model_draws`, `weapon_trail_prims`,
-  `cast_ribbon_prims`), and the camera ghost pass, the tint pass's latch, the
+  `battle_draw_pose_frame`, `battle_draw_shadow_offset`,
+  `battle_draw_readout_trio`, `battle_draw_lag`, `battle_ghost_carry`,
+  `battle_fx_shift`, `battle_sprite_shift` and `battle_ribbon_point_shift`,
+  and only the two hosts' draw paths and the shared draw kernels' `_drawn`
+  entries take them (`effect_model_draws_drawn`, `weapon_trail_prims_drawn`,
+  `cast_ribbon_prims_drawn`, `battle_ghost_draws`). The frame census counts
+  what retail links from the live entries (`effect_model_draws`,
+  `weapon_trail_prims`, `cast_ribbon_prims`, `battle_ghost_draws_live`): a
+  ghost carried off its slot culls differently, and counted from the drawn
+  list it re-dealt the frame steps and so the fight. The camera ghost pass,
+  the tint pass's latch, the
   cast ribbon's `rand` deal and every rule keep `World::battle_cam_pose` and
   the actor records, so the fight, the frame cost and the `rand()` stream are
   unchanged. Off, every accessor returns the live value, bit for bit.
 
+Measured over a Tactical Art (`engine-session`'s disc-gated
+`battle_art_walk_smooth_disc`: each body's parts posed into world-space probe
+points every vsync, the jitter the mean length of their per-vsync second
+difference while the body moves through states `0x14..0x28`, cuts and
+placements left out), the stored poses read `26` to `40`; the drawn bodies
+read `8.5` to `12`, with the 95th percentile at `35` to `50` against the
+stored `124` to `169`. On the 320x240 screen, through the camera each vsync
+draws with, the stepped draw reads `7` to `10` pixels (95th percentile `24`
+to `33`) and the drawn bodies `0.7` to `1.7` (`3` to `8`). What remains is the clips' own motion: a strike's
+keyframes change speed from one frame to the next, and a frame the cost model
+stretches past its step (a span of `5` to `9` vsyncs on a heavy frame) draws
+its step over more vsyncs. The chain's clip boundaries are a property of the
+stored motion too: Vahn's body moves about `100` units back across clip `15`'s
+end into clip `14` in the stored poses, and the draw spreads that over the
+frame rather than removing it.
+
 The price is a battle frame of display delay on the 3D scene, two to four
-vsyncs; the HUD, the menus and the pad are not delayed. The near-camera ghost
+vsyncs; the menus, the cursors and the pad are not delayed. The action
+phase's plates (the actor and target plaques, the active-actor readout bar,
+and their closing glides) and the results windows' rise are position
+glides, not answers to the pad, so
+they draw on the same phase as the bodies they name
+(`LogLaunch::seat_dy_carried`, `ActionHudClose::offset_carried`: each
+record keeps the `elapsed` before its last step) and land a frame later
+than stored; carry `0` is the stored arithmetic. A press shows in the
+menus on the vsync the faithful draw shows it; the camera's answer to it
+(the framing turning to the next member as the ring opens) starts moving
+one vsync after the faithful draw's jump and arrives one battle frame
+after it. The near-camera ghost
 (a body drawn see-through as the camera closes on it) is decided on the live
 pose: the decision is a simulation state the frame census counts, so it can
 turn a body to a ghost up to a frame before the drawn camera reaches it.

@@ -258,6 +258,19 @@ if [[ "$SITE_TOUCHED" == "1" ]] && command -v python3 >/dev/null 2>&1 \
     fi
 fi
 
+# ROM patcher option reference staleness. rom-patcher-options.html restates
+# every option of the patcher's form (rom-patcher.html) as visible text, from a
+# block the script renders out of the form; an option added or reworded in the
+# form and not re-rendered leaves the reference describing a form that is gone.
+if [[ "$SITE_TOUCHED" == "1" ]] && command -v python3 >/dev/null 2>&1 \
+    && [[ -f "scripts/ci/rom-patcher-options.py" ]]; then
+    printf '[pre-commit] ROM patcher option reference\n'
+    if ! python3 scripts/ci/rom-patcher-options.py; then
+        printf '[pre-commit] stale option reference -- run python3 scripts/ci/rom-patcher-options.py --write (or LEGAIA_SKIP_PRECOMMIT=1 to bypass)\n' >&2
+        exit 1
+    fi
+fi
+
 # Shell observer-trap gate. Three defect shapes -- a pipeline whose exit status
 # is read off the wrong stage, a pkill/pgrep pattern that matches the caller's
 # own command line, and an unguarded grep whose no-match exit-1 is the clean

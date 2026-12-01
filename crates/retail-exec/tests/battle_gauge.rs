@@ -447,3 +447,131 @@ fn the_entry_sweep_counts_and_drifts_as_retail_does() {
     }
     assert_eq!(loads, 4, "one stage load a sweep");
 }
+
+/// The frame driver's battle arms (`0x80046EEC..0x80047120`) against
+/// `FrameDriverArms::select`: the step byte `DAT_8007BD71` running (`0xFF`),
+/// ending (`0xFE`), still loading or zero; the command-flow byte in and out
+/// of the execution band; the opening counter done (`0xFF`) and still
+/// counting. Every call stubbed; the arms are read off which routines the
+/// frame enters, the loading yaw word and `ctx[+0x272]`. An SM pass that
+/// sets `0xFE` is the same frame's results (`results_after`).
+#[test]
+fn the_frame_driver_picks_its_battle_arms_as_retail_does() {
+    use legaia_engine_battle::battle_sideband::FrameDriverArms;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    const COMMAND_FLOW: u32 = 0x801D_0748;
+    const ACTION_SM: u32 = 0x801E_295C;
+    const RESULTS: u32 = 0x8004_E568;
+    const LOADER: u32 = 0x8005_20F0;
+    const YAW: u32 = 0x8007_B792;
+    const OPENING: u32 = 0x8007_B648;
+
+    differential!(scus(FRAME));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.stub_outside = Some((FRAME, FRAME_END));
+    let entered: Rc<RefCell<Vec<u32>>> = Rc::default();
+    let ends: Rc<RefCell<bool>> = Rc::default();
+    for va in [COMMAND_FLOW, RESULTS, LOADER, 0x8004_DC68, 0x8005_0120] {
+        let e = entered.clone();
+        cpu.hook(va, move |_, _| e.borrow_mut().push(va));
+    }
+    {
+        let e = entered.clone();
+        let end = ends.clone();
+        cpu.hook(ACTION_SM, move |_, m| {
+            e.borrow_mut().push(ACTION_SM);
+            if *end.borrow() {
+                m.wr8(BATTLE_SIGNAL, 0xFE);
+            }
+        });
+    }
+    let clean = cpu.mem.clone();
+    let mut rng = Rng(0x4152_4D53);
+    let mut seen = std::collections::BTreeSet::new();
+    for round in 0..6000 {
+        let signal = [0xFFu8, 0xFE, 0x11, 0x00, 0x40][rng.below(5) as usize];
+        let flow = [0xFFu8, 0x14, 0x1E, 0x50][rng.below(4) as usize];
+        let opening = [0xFFu8, 0x10, 0x84, 0xA2, 0xC0][rng.below(5) as usize];
+        let end_in_sm = rng.below(2) == 0;
+        let step = 1 + rng.below(3) as u8;
+        let yaw = rng.next() as u16;
+
+        cpu.mem = clean.clone();
+        entered.borrow_mut().clear();
+        *ends.borrow_mut() = end_in_sm;
+        cpu.mem.wr8(BATTLE_SIGNAL, signal);
+        cpu.mem.wr32(CTX_PTR, CTX);
+        cpu.mem.wr8(CTX, 1);
+        cpu.mem.wr16(CTX + 0x6CE, 0x10);
+        cpu.mem.wr8(CTX + 6, flow);
+        cpu.mem.wr8(OPENING, opening);
+        cpu.mem.wr8(FRAME_STEP, step);
+        cpu.mem.wr16(YAW, yaw);
+        cpu.mem.wr16(GAME_MODE, 0x7777);
+        for g in 0..4u32 {
+            for c in 0..4u32 {
+                cpu.mem
+                    .wr32(GAUGES + g * 16 + c * 4, CELLS + (g * 4 + c) * 2);
+            }
+        }
+        cpu.mem.wr32(ACTORS, ACTOR);
+        cpu.mem.wr16(ACTOR + 0x14E, 100);
+        assert_eq!(cpu.call(FRAME, &[]), Stop::Returned, "round {round}");
+
+        let arms = FrameDriverArms::select(signal, flow, opening);
+        let after = if arms.action_sm && end_in_sm {
+            0xFE
+        } else {
+            signal
+        };
+        let got = entered.borrow().clone();
+        let at = format!(
+            "round {round}: signal {signal:#x} flow {flow:#x} opening {opening:#x} \
+             end_in_sm {end_in_sm}: {got:x?}"
+        );
+        let has = |va: u32| got.contains(&va);
+        assert_eq!(
+            has(COMMAND_FLOW),
+            arms.command_flow,
+            "flow dispatcher, {at}"
+        );
+        assert_eq!(has(ACTION_SM), arms.action_sm, "action SM, {at}");
+        assert_eq!(has(RESULTS), arms.results_after(after), "results, {at}");
+        assert_eq!(
+            has(LOADER),
+            after != 0 && arms.loader_step,
+            "loader step, {at}"
+        );
+        let want_yaw = if arms.loading_yaw {
+            yaw.wrapping_sub(2 * u16::from(step)) & 0xFFF
+        } else {
+            yaw
+        };
+        assert_eq!(cpu.mem.rd16(YAW), want_yaw, "loading yaw, {at}");
+        assert_eq!(
+            cpu.mem.rd8(CTX + 0x272),
+            u8::from(arms.opened),
+            "ctx[+0x272], {at}"
+        );
+        // The results run once, after the SM when both do.
+        if let (Some(sm), Some(res)) = (
+            got.iter().position(|&v| v == ACTION_SM),
+            got.iter().position(|&v| v == RESULTS),
+        ) {
+            assert!(sm < res, "SM before results, {at}");
+        }
+        seen.insert((
+            arms.command_flow,
+            arms.action_sm,
+            arms.loading_yaw,
+            arms.results_after(after),
+        ));
+    }
+    eprintln!("arm combinations {seen:?}");
+    assert!(seen.len() >= 8, "{seen:?}");
+}

@@ -481,7 +481,7 @@
   <p>A retail watch on the members' stage bytes names the store and the cut on one pass, and the port does the same. Its first arm also stands the party in a row of half-size models at the back of the stage, at a sixth of each member's formation x, and the same arms slide each struck member back as it reacts; arm 21 lifts Cort above the row at half size, and arms 27 and 28 put every seat and scale back. Arm 10 also seats Juggernaut behind the row, and from there the body runs Juggernaut's own creature stores on the same arm numbers: its clips, its rates, its lift, its walk toward the party and its exit on arm 27.</p>
   <p>The port seats the creature too, so the arms from 11 on frame Juggernaut and the cast's film follows retail's creature clip for clip. Arm 18 also moves the hidden row forward in front of Juggernaut, where arm 21 shows it and arm 26's knockdowns carry it toward the lens. Arm 10 also takes the spell's name label down, and arm 20 prints the creature's own name, &ldquo;Juggernaut&rdquo; with its Seru plate, in the label's place until arm 27 clears it.</p>
   <p>Nighto owes none either: its body holds no damage call, only the kill or confuse fork. A recording of retail's confused Nighto keeps the Gobu Gobu at 76 HP to the end of the cast; the port's fold had dealt it a full Seru hit. The cast's whole spell XP is arm 0's: <code>4</code> resisted, <code>8</code> confused, <code>12</code> killed.</p>
-  <h4>A strike turns the body it hits</h4>
+  <h4 id="a-strike-turns-the-body-it-hits">A strike turns the body it hits</h4>
   <p>Most hit loops end with a facing store: the struck monster turns toward a point, and its knockback, which runs along the facing, throws it straight away from there. Theeder, Gizam and the splash of Zenoir face each seat to the creature, Gilium and Mule to the stage's centre, Meta and Iota to fixed points beyond the row, Slippery to the spot the camera framed, and Zenoir's pose and Aluru's hit turn the victim and the creature to each other.</p>
   <p>Most of those modules had no store in the port, so their victims flew off along the facing they started the battle with. Gizam's sweep also leaves every monster it reaches poisoned, whatever its roll did, and the port left them clean; Theeder's strike flashes its targets full blue, where the port's word lit them green.</p>
   <h3 id="instant-kills">Instant kills and the records page</h3>
@@ -565,14 +565,14 @@
 
 <section class="doc-section" id="camera">
   <h2>The module owns the camera</h2>
-  <p>Neither band's tick state calls a framing case of the action state machine. The camera is the module's, moved with two kernels: a <strong>shot</strong> - pitch / yaw / roll, translation and a negated focus handed to the same tween builder the <a href="battle-stage-camera.html">battle camera</a> uses - and <strong>drifts</strong>, values added straight into the pose globals on every pass an arm runs. A module with no camera arms leaves the held pose alone.</p>
-  <h4>A shot lands each component on its own</h4>
+  <p>Neither band's tick state calls a framing case of the action state machine. The camera is the module's, moved with two kernels: a <strong>shot</strong> - pitch / yaw / roll, translation and a negated focus handed to the same tween builder the <a href="battle-stage-camera.html#the-frame-step">battle camera</a> uses - and <strong>drifts</strong>, values added straight into the pose globals on every pass an arm runs. A module with no camera arms leaves the held pose alone.</p>
+  <h4 id="a-shot-lands-each-component-on-its-own">A shot lands each component on its own</h4>
   <p>The tween builder runs once, on the arm&rsquo;s pass, and gives every component (pitch, yaw, roll, the three translation words and the focus) a per-vsync increment of <code>ceil(|gap| / frames)</code>; the walker adds that times the pass&rsquo;s frame step and stores the endpoint once the component reaches it. So a shot is not an arrive-together glide: a gap that does not divide by its duration runs on the rounded-up increment and lands early, and a component the shot leaves alone keeps whatever the drifts give it.</p>
   <p>Vera&rsquo;s arm-1 shot turns the yaw 1000 units over <code>0x60</code> frames at 11 a vsync, which a retail recording of the cast and the summon&rsquo;s frame-step table both read. The two angle lanes count down their own shortest arc and store the endpoint when the arc runs out, never comparing the live angle, so a turn across the <code>0x1000</code> wrap ends after its own arc.</p>
-  <h4>An arm&rsquo;s step opens on its second pass</h4>
+  <h4 id="an-arms-step-opens-on-its-second-pass">An arm&rsquo;s step opens on its second pass</h4>
   <p>The frame driver stores the step a frame&rsquo;s cost reads for the <em>next</em> frame, and waits the current one out on the step it ran at. A module arm that draws a whole-screen effect therefore runs its first pass on the cheaper step the frames before it left and the clamped step from its second pass on: Nova&rsquo;s arm 3 runs 1 then 4, Vera&rsquo;s arm 4 2, 2, 2 then 4.</p>
   <p>The port pushes each arm&rsquo;s cost through the same sixteen-frame ring, which put Vera&rsquo;s arm 4 on retail&rsquo;s frames (a frame-by-frame recording of the cast scores the arm <code>.943</code>, against <code>.365</code> when the arm took its step on its first pass) and Ozma&rsquo;s lightning volleys on retail&rsquo;s frames, word for word in the <code>rand()</code> stream.</p>
-  <h4>The seat pass ticks the creature</h4>
+  <h4 id="the-seat-pass-ticks-the-creature">The seat pass ticks the creature</h4>
   <p>The seat installer builds the creature&rsquo;s node inside the module&rsquo;s call, and the actor list reaches the new node later in the same pass, so the creature takes its first animation step, and the clip its seat arm stages, on the pass that seats it. Every summon recording reads that first step on the creature&rsquo;s first row (Ozma: cursor 8, the next clip staged).</p>
   <figure class="diagram">
     <svg viewBox="0 0 960 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two components of one module shot plotted over the shot's frames. Yaw has a gap of 1000 over 96 frames, so its increment rounds up to 11 a vsync and it lands at frame 91, five frames before the shot's nominal end. Pitch has a small gap and lands after a few frames. A drift added every pass moves TR z, which the shot leaves alone, for as long as the arm runs.">
@@ -593,9 +593,9 @@
     </svg>
     <figcaption>One shot, three lanes: each component walks its own rounded-up increment and lands on its own; a drift only moves what the shot leaves alone, or what has already landed.</figcaption>
   </figure>
-  <h4>A drift under a shot in flight is spent</h4>
+  <h4 id="a-drift-under-a-shot-in-flight-is-spent">A drift under a shot in flight is spent</h4>
   <p>On a component the shot still moves, the walker overwrites the drift with the endpoint when it lands, so the shot ends where it was aimed. The drift survives on components the shot does not move, and on every component once the shot has landed.</p>
-  <h4>A summon band runs on the module&rsquo;s countdown</h4>
+  <h4 id="a-summon-band-runs-on-the-modules-countdown">A summon band runs on the module&rsquo;s countdown</h4>
   <p>From the actor freeze <code>0x34</code> on, the summon states only re-enter the module, and the band lasts as long as one word in the module&rsquo;s own image: armed as a multiple of the frame scalar and drained by scalar &times; step every battle frame. A walk arm hands the camera back to the action machine&rsquo;s framing: Gimard&rsquo;s walk-in calls the creature framing case every pass and swings the action machine&rsquo;s own yaw counter, which the machine&rsquo;s prologue keeps drifting beside it, so the closing shot frames the caster from wherever the walk and the drift left that counter.</p>
   <p>The port has one director per module, each read off its own tick&rsquo;s instructions: it runs on the phase the body is about to run, withholds the body&rsquo;s pass while an arm&rsquo;s gate holds, and arms the shot both hosts&rsquo; battle camera then walks. A module with no director arms no shot and keeps the held pose.</p>
   <p>The <a href="cast-module-camera.html">camera page</a> holds the two kernels in full and every module&rsquo;s shots:</p>
@@ -728,12 +728,12 @@
     <a href="cast-pipeline.html">A cast, end to end</a>
     <a href="battle-action.html">Action state machine</a>
     <a href="battle-formulas.html">Battle formulas</a>
-    <a href="battle-stage-camera.html">Stage and camera</a>
+    <a href="battle-stage-camera.html#near-colour-and-depth-cue">Stage and camera</a>
     <a href="move-vm.html">Move-table VM</a>
     <a href="../formats/slot-b-module-layout.html">Slot-B module layout</a>
     <a href="../formats/summon-readef.html">Summon / readef slots</a>
     <a href="../formats/spell-table.html">Spell table</a>
-    <a href="../formats/monster-animation.html">Monster animation</a>
+    <a href="../formats/monster-animation.html#which-byte-a-cast-actually-plays">Monster animation</a>
     <a href="../magic.html">Magic browser</a>
   </div>
 </section>

@@ -183,3 +183,35 @@ fn a_held_seed_recentre_leaves_the_ground() {
     assert_eq!(pos(&world, 0), (0, -812));
     assert_eq!(pos(&world, 3), (0, 813));
 }
+
+/// The seed recentre moves the camera's focus with the formation: retail
+/// adds the box centroid onto the negated focus pair `_DAT_80089118` /
+/// `_DAT_80089120`, and the action framing eases on from there
+/// (`captures/film-retail/s81`: the focus `0 -> 934` on the seed pass while
+/// the formation moves `+800`).
+#[test]
+fn the_seed_recentre_carries_the_camera_focus() {
+    use legaia_engine_battle::monster_catalog::MonsterDef;
+    use legaia_engine_battle_vm::battle_cam_script::{BattleCamPhase, BattleCamera};
+    let mut world = World::new();
+    world.enter_battle(1, 1);
+    world
+        .tables
+        .monster_catalog
+        .insert(MonsterDef::new(201, "Gimard".to_string(), 300, 5));
+    world.actors[1].battle_monster_id = Some(201);
+    world.actors[1].battle.hp = 76;
+    world.actors[0].battle.hp = 196;
+    world.actors[0].move_state.world_z = -800;
+    world.actors[1].move_state.world_z = 800;
+    world.battle.camera = Some(BattleCamera::new(BattleCamPhase::Menu, 0));
+    let before = world.battle.camera.as_ref().unwrap().framing_pose().focus;
+    world.actors[1].battle.action_category = 3;
+    world.actors[1].battle.active_target = 0;
+    world.seed_battle_formation_recentre(1);
+    assert_eq!(pos(&world, 0), (0, 0), "the target on the origin");
+    assert_eq!(pos(&world, 1), (0, 1600));
+    let after = world.battle.camera.as_ref().unwrap().framing_pose().focus;
+    assert_eq!(after[0], before[0]);
+    assert_eq!(after[2], before[2] + 800.0, "the focus moves with them");
+}

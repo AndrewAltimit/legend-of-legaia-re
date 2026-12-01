@@ -58,11 +58,12 @@
 //! approach would never arrive.
 //!
 //! The kernel's other output, the camera-focus shift on `_DAT_80089118` /
-//! `_DAT_80089120`, is taken into locals and dropped: the flow case that runs
-//! the squash immediately re-arms the far framing `FUN_801D5854(0, 9)`
-//! (`0x801D4908`), which re-derives its focus from the live actor table, and
-//! the engine's far framing reads the same live table every pass
-//! ([`crate::battle_cam_inputs::battle_formation_box`]).
+//! `_DAT_80089120` (the negated focus), is dropped for the round start: the
+//! flow case that runs the squash immediately re-arms the far framing
+//! `FUN_801D5854(0, 9)` (`0x801D4908`), and the engine's far framing reads
+//! the live table every pass ([`crate::battle_cam_inputs::battle_formation_box`]).
+//! The action seed's recentre keeps it: the battle camera's focus moves with
+//! the formation ([`World::seed_battle_formation_recentre`]).
 
 use super::*;
 use legaia_engine_battle_vm::battle_action::{
@@ -196,9 +197,12 @@ impl World {
     /// the stage origin. Retail runs it at state `0x0C` for every category
     /// but Run (`0x801E2D44`) and on the monster Run arm (`0x801E2DE8`).
     ///
-    /// The camera-focus shift is dropped as the round-start one is: the
-    /// seed's next call is the action framing `FUN_801D5854(actor, 6)`,
-    /// which frames the acting actor's live position.
+    /// The camera-focus shift lands on the battle camera's focus: the
+    /// action framing `FUN_801D5854(actor, 6)` that follows re-arms its
+    /// tween from the focus pair, not onto it. A retail recording of the
+    /// Gobu Gobu strike (`captures/film-retail/s81`) reads the focus `0 ->
+    /// 934` on the seed pass as the formation moves `+800`: the shift, then
+    /// one tween step toward the attacker at `1600`.
     ///
     /// REF: FUN_801EFE44
     pub(in crate::world) fn seed_battle_formation_recentre(&mut self, actor: u8) {
@@ -249,10 +253,24 @@ impl World {
                 None => 0xFF,
             }
         };
+        // The focus pair rides the recentre: retail adds the centroid it
+        // takes off the formation onto `_DAT_80089118` / `_DAT_80089120`
+        // (the negated focus), so the camera's focus moves with the bodies
+        // and the action framing's tween re-arms from there.
+        let from = self
+            .battle
+            .camera
+            .as_ref()
+            .map_or((0, 0), |c| c.focus_pair());
+        let (mut focus_x, mut focus_z) = from;
         self.move_battle_pool(|pos, alive| {
-            let (mut focus_x, mut focus_z) = (0i32, 0i32);
             seed_formation_recentre(pos, alive, attack, target, &mut focus_x, &mut focus_z);
         });
+        if self.battle.stage_camera.is_none()
+            && let Some(cam) = self.battle.camera.as_mut()
+        {
+            cam.shift_focus_pair(from, (focus_x, focus_z));
+        }
     }
 
     /// Lift the live battle positions onto retail's seven-slot pool, let

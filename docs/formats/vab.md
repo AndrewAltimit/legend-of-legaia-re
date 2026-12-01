@@ -33,7 +33,7 @@ The size table's leading spacer is `0` in all 424 retail VABs (asserted by the d
 
 - The dominant carrier is the [scene-VAB-prefixed streaming](scene-bundles.md) shape: a 4-byte chunk header, then the VAB, split across two chunks ([below](#a-vab-is-carried-as-two-chunks-and-the-bodies-are-the-second)).
 - A scan of each entry's own sectors finds 424 `VABp` headers across 219 PROT entries. Exactly **one** entry is a multi-bank archive - extraction `0891` (`monster.snd`), holding 206 banks. Every other carrier holds exactly one.
-- The `vab_01` block (raw-TOC `1072..1194`) is the standard one-bank-per-entry layout: 119 of its 123 entries carry a bank.
+- The `vab_01` block (raw-TOC `1072..1194`) is the standard one-bank-per-entry layout: 121 of its 123 entries (extraction `1070..1192`) carry a bank, inside the entry's chunk stream rather than at byte 0; the last two, extraction `1191` and `1192`, are 2048-byte stubs with none.
 - Extraction `0889` and `0890` hold 1 and 0 banks. Counts of 207 and 203 for them, and whole-corpus figures of 1191 headers / 239 entries, come from the `toc[p+5] - toc[p+3] + 4` window running on into `0891` ([`prot.md`](prot.md#tocp5---tocp3--4-is-not-an-entrys-size)).
 - CDNAME block names can mislead; trust the `VABp` magic over the surrounding block name.
 

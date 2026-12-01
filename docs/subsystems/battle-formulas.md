@@ -1270,7 +1270,7 @@ party:    hp < max/4 -> key += (max - hp) >> 4
           hp < max/2 -> key += (max - hp) >> 5
           else       -> key += (max - hp) >> 6
 monster:               key += (max - hp) >> 10
-status +0x16E == 0x1000:           key >>= 1                 // Slow
+status +0x16E == 0x1000:           key >>= 1                 // Curse alone
 ability +0xF4 & (0x8000 | 0x40000) -> key = 1                // always last
 ability +0xF4 & 0x20000            -> key += 0x1000          // always first
       (each arm applies only when the other class is absent)

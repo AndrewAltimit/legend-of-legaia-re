@@ -74,6 +74,14 @@ pub trait AudioSink {
         self.with_core(|s| s.muted = muted);
     }
 
+    /// Hold the whole output where it is (the hosts' *Pause when not
+    /// focused*): silence, with the sequencer, the SPU, an XA stream and the
+    /// fades all stopped, so the music waits for the game instead of playing
+    /// on under a held world. Releasing resumes on the same sample.
+    fn set_held(&self, held: bool) {
+        self.with_core(|s| s.held = held);
+    }
+
     /// The engine-only BGM / SFX bus volumes (the config file's `bgm_volume`
     /// / `sfx_volume`, each `0..=10`): every sequencer voice is scaled by the
     /// BGM level, every cue voice by the SFX level ([`Spu::bus_gain`] via

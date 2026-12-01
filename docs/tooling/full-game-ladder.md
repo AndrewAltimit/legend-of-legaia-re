@@ -989,6 +989,13 @@ restoratives the bag holds beyond the boss's reserve and with no field cast
 heal that spent them before the walk traded fewer walk-in reloads for more
 of Cort's.
 
+On the road the bag spends only what it holds above that reserve, and so does
+any scene whose rests no longer work, except for a member under a quarter of
+its HP: the reserve is for a fight the party still has to reach. `concnow`
+after Zora held its last nine heals while the road's fights took Vahn to 380
+of 1973 and Noa to 200 of 1757, and the party wiped with five Healing Fruits
+in the bag.
+
 The triples' cast is Death Game, and their deal is stacked: three of the four
 cards are "the victim falls". The player steers the pick whoever cast it, and
 the fighter follows the one good card through the shuffle and walks the pointer
@@ -1248,6 +1255,13 @@ is left to nor a heal target - the hand once left Spoon to a Stoned Gala
 for two rounds while Typhoon took Vahn and Noa from 791 and 717. From the
 seed-5 run's own `zora_castle` checkpoint the stretch clears on 9 of 9
 dealt streams (14 reloads) where it cleared on 6 of 9 (32 reloads) before.
+
+Part C does not wait to lose to her: the stretch to `conkram_past` wears the
+Stone guard from its first attempt (`ZORA_STRETCH`), as a player who has met
+her does, and a reload there deals a new hand as any other. Met without it,
+seed 7's party wiped with `595` of `22422` left and seven members downed; its
+guard retry on the same deal won in nine rounds, and worn from the start the
+fight is won first time on seed 7 and on the default deal (ten rounds each).
 
 Guarded, the hand still beats Songi only about half the time. The losses
 are the cannon phase: below half HP Songi arms its party-wide cast
@@ -2149,6 +2163,19 @@ the bag and its own spell list give it:
   HP is: Koru's 20000 is ten times a 1891-HP Gala but not a 2080-HP one in
   a Life Ring, and a party that measured the race by HP alone typed short
   strings into it and lost six times.
+- **The duellist walks in full.** At the door of a staged fight on the
+  stretch to `nivora_late` the hand tops a party under nineteen twentieths
+  up to full from the bag, whatever reserve the walk was holding for the
+  boss: Che's duel is about thirty rounds out of one member's HP, and a Gala
+  met at 1305 of 1818 (the road had spent her HP, and the bag sat at its
+  boss reserve) fell with 470 of Che's 12000 left.
+- **A kill waits a round it might come second in.** The finishing blow
+  goes ahead of every heal and stance, except in a solo duel whose bag can
+  still heal, on a round whose Delilas special is due or with the member at
+  no more than the foe's worst round so far. The foe can act first, and a
+  duellist has nobody behind it: Gala met Che at 681 HP left with 1017 of her
+  own, swung into the special unguarded (797 off her, her string dealt
+  nothing), swung again at 220, and Che's plain hit came first.
 - **Spells before the bag.** Under three fifths of its HP it casts the
   healing spell it knows that restores the most and that it can pay for
   (Spoon, 270 HP for 45 MP, for all three duellists), and opens the bag once

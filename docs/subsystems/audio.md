@@ -1115,6 +1115,27 @@ a release tail included, is at `(0, 0)` by the next flush. The outgoing score's
 tails do not ring under the next track (`Sequencer::close`; a detach and every
 other track replacement close the same way, where a bare stop, `FUN_800266E0`,
 only keys off).
+
+**A tail still releasing at the next attach sounds again.** The close leaves
+each voice record's owner halfword (`+0x10`) as it stands, and `SsSeqOpen`
+(`FUN_80062340`) gives the incoming score the first free slot, the one just
+closed, so the old notes' records carry the new sequence's owner key. The
+re-attach `FUN_80026478` sets the sequence volume (`FUN_8002657C`), and that
+walk (`FUN_80067E9C`) matches records by owner alone: it rebuilds each one from
+its velocity, its keyed pan and its program and tone, read through the bank now
+open on the record's VAB id, the new song's. A CC7 or CC10 of the new score on
+the same program moves it too (`FUN_8006861C`). The swap poller's CD read and
+settle put about `60` vsyncs between the close and the attach, which most
+releases do not outlast; a slow one does. A retail run from
+`retock_field_card_boot` that pokes track `2020` and then `2001` into the track
+word ([`autorun_bgm_swap_voices.lua`](../../scripts/pcsx-redux/autorun_bgm_swap_voices.lua), the latency probe's store with the voice records logged)
+shows two of `2020`'s notes (program `0`, keys `60` / `61`) cut to `(0, 0)` by
+the close, their envelopes near `27000` at the attach `61` vsyncs later, at
+`2150` a side three vsyncs on and audible for about `80` more vsyncs; the same
+poke from `2015` leaves no envelope above zero by the attach. Grade `capture`.
+The port hands a closed sequence's records to the next one installed
+(`Sequencer::tail_records`, `Sequencer::adopt_tail_records`), whose first flush
+runs the walk; a switch fade's cut leaves none.
 Only a click-guard fade-in on the SPU master (a couple of frames) softens the
 onset. `AudioOut::crossfade_to`, a symmetric fade-out-then-swap, remains for
 callers that want one; BGM transitions do not use it, because it holds the

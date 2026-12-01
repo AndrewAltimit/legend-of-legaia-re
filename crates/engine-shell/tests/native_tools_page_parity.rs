@@ -207,3 +207,177 @@ fn quick_save_and_quick_load_round_trip_through_the_saves_folder() {
     let page_notice = rt.play_quick_load(bytes, 0.0).expect("the page loads it");
     assert!(page_notice.starts_with("Quick load: "), "{page_notice}");
 }
+
+/// The page's *Back to title* is the window's Tools row of the same name:
+/// refused in a fight (the rule a dropped or imported save follows on both
+/// hosts), asked twice in the field, then the title card owns the frame,
+/// where a save file lands. The page's side of the rule is
+/// `play_quick_save::tests::an_imported_save_follows_the_dropped_save_rule`.
+#[test]
+fn back_to_title_asks_twice_and_follows_the_dropped_save_rule() {
+    let Some(disc) = disc() else { return };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut w = HeadlessPlayWindow::open_in(std::path::Path::new(&disc), "town01", dir.path())
+        .expect("open");
+    w.display_frame(0, 30);
+    let exported = std::fs::read(w.export_session().expect("export")).expect("read");
+
+    let mode = w.session().host.world.mode;
+    w.session_mut().host.world.mode = legaia_engine_mode::mode::SceneMode::Battle;
+    let refused = w.tools_press("Back to title").expect("the row");
+    assert_eq!(refused.as_deref(), Some("Not during a fight."));
+    assert!(!w.boot_ui_active());
+    w.session_mut().host.world.mode = mode;
+
+    let armed = w.tools_press("Back to title").expect("the row");
+    assert!(
+        armed.as_deref().is_some_and(|n| n.contains("again")),
+        "{armed:?}"
+    );
+    assert!(!w.boot_ui_active(), "one press only asks");
+    w.tools_press("Back to title").expect("the row");
+    assert!(
+        w.front_end().is_some(),
+        "the second press puts the title up"
+    );
+    // The title takes a save, as it does on the page.
+    let path = dir.path().join("again.lgsf");
+    std::fs::write(&path, &exported).expect("write");
+    w.drop_file(&path);
+    assert!(
+        w.notice().is_some_and(|n| n.starts_with("Save loaded")),
+        "{:?}",
+        w.notice()
+    );
+}
+
+/// The dance tutorial opens from the window's Tools row (the `U` key's
+/// entry) and from the page's picker, through `SceneHost::start_dance_mode`.
+#[test]
+fn the_how_to_dance_opens_on_both_hosts() {
+    let Some(disc) = disc() else { return };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut w = HeadlessPlayWindow::open_in(std::path::Path::new(&disc), "town01", dir.path())
+        .expect("open");
+    w.display_frame(0, 30);
+    w.tools_press("Dance how-to").expect("the row");
+    assert_eq!(
+        w.session().host.world.mode,
+        legaia_engine_mode::mode::SceneMode::Dance
+    );
+
+    let mut rt = LegaiaRuntime::new();
+    rt.load_disc(std::fs::read(&disc).expect("read disc"), String::new())
+        .expect("load_disc");
+    rt.enter_field("town01").expect("enter_field");
+    rt.frame_ticks(30, 0, 0).expect("ticks");
+    assert!(rt.play_mg_dance_how_to(), "the page's picker entry");
+    assert!(!rt.play_mg_dance_how_to(), "not again inside the dance");
+}
+
+/// The window loads an expansion pack while the game runs, as the page's
+/// pack library does: a pack folder dropped on it goes in through the reload
+/// path, its maps head the Scenes page, and a pick there enters one. A fight
+/// refuses the drop (the dropped-save rule), and so does a pack that would
+/// take away the map the player stands on.
+#[test]
+fn a_dropped_pack_loads_mid_session_and_its_maps_are_on_the_scenes_page() {
+    let Some(disc) = disc() else { return };
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let sample = repo.join("packs/sample");
+    let links = repo.join("crates/engine-modes/tests/fixtures/links");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut w = HeadlessPlayWindow::open_in(std::path::Path::new(&disc), "town01", dir.path())
+        .expect("open");
+    w.display_frame(0, 30);
+    assert!(
+        w.scenes_page_rows().iter().all(|r| !r.2),
+        "no pack, no pack maps"
+    );
+
+    let mode = w.session().host.world.mode;
+    w.session_mut().host.world.mode = legaia_engine_mode::mode::SceneMode::Battle;
+    w.drop_file(&sample);
+    assert_eq!(w.notice(), Some("Pack not loaded: not during a fight"));
+    assert!(w.session().host.world.expansion.pack.is_none());
+    w.session_mut().host.world.mode = mode;
+
+    w.drop_file(&sample);
+    let notice = w.notice().unwrap_or_default().to_string();
+    assert!(notice.starts_with("Pack loaded: sample"), "{notice}");
+    let rows = w.scenes_page_rows();
+    assert!(rows[0].2, "the pack's maps head the list: {:?}", &rows[..3]);
+    assert!(rows.iter().any(|r| r.0 == "genesis_1f" && r.2));
+    assert!(
+        rows.iter().any(|r| r.0 == "town01" && !r.2),
+        "the retail scenes follow"
+    );
+
+    assert!(w.scenes_go_to("genesis_1f"));
+    assert_eq!(
+        w.session()
+            .host
+            .world
+            .expansion
+            .map
+            .as_ref()
+            .map(|m| m.map_id.as_str()),
+        Some("genesis_1f")
+    );
+    // A pack cannot go in under a scene that is not settled (a pack
+    // cutscene plays on the tower's first floor on arrival).
+    w.display_frame(0, 30);
+    if w.session().host.world.expansion_cutscene_active() {
+        w.drop_file(&links);
+        assert_eq!(
+            w.notice(),
+            Some("Pack not loaded: wait for the scene to settle")
+        );
+    }
+    // A map the player stands on with nothing playing: the first of the
+    // pack's maps that arrives quiet.
+    let quiet = rows
+        .iter()
+        .filter(|r| r.2)
+        .map(|r| r.0.clone())
+        .find(|id| {
+            w.scenes_go_to(id);
+            w.display_frame(0, 300);
+            !w.session().host.world.expansion_cutscene_active()
+                && w.session().host.world.mode == legaia_engine_mode::mode::SceneMode::Field
+        })
+        .expect("a pack map with a quiet arrival");
+    let _ = quiet;
+    // A pack without this map would leave the player nowhere.
+    w.drop_file(&links);
+    assert_eq!(
+        w.notice(),
+        Some("Pack not loaded: walk off this pack's map first")
+    );
+    assert_eq!(
+        w.session()
+            .host
+            .world
+            .expansion
+            .pack
+            .as_ref()
+            .map(|p| p.manifest.id.as_str()),
+        Some("sample")
+    );
+    // Back on a retail scene it switches.
+    assert!(w.scenes_go_to("town01"));
+    w.display_frame(0, 300);
+    w.drop_file(&links);
+    assert_eq!(
+        w.session()
+            .host
+            .world
+            .expansion
+            .pack
+            .as_ref()
+            .map(|p| p.manifest.id.as_str()),
+        Some("links-test"),
+        "{:?}",
+        w.notice()
+    );
+}

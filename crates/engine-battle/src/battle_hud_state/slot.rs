@@ -273,6 +273,10 @@ pub struct DamagePopup {
     /// The frame step the last draw stepped [`Self::timer`] by; `0` until
     /// the first draw.
     pub drawn_step: u8,
+    /// The step the draw before the last took: how far the anchor's rise
+    /// climbed into the last draw ([`Self::drawn_age`] less the age the
+    /// draw before read). `0` until the second draw.
+    pub rise_step: u8,
 }
 
 impl DamagePopup {
@@ -286,6 +290,7 @@ impl DamagePopup {
             vsyncs: 0,
             timer: 0,
             drawn_step: 0,
+            rise_step: 0,
         }
     }
 
@@ -313,6 +318,7 @@ impl DamagePopup {
     pub fn step_timer(&mut self, step: u8) {
         let step = step.max(1);
         self.timer += i32::from(step) * 0x10;
+        self.rise_step = self.drawn_step;
         self.drawn_step = step;
     }
 

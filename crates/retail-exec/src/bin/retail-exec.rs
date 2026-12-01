@@ -132,6 +132,11 @@ enum Cmd {
         /// Run with no CD-ROM drive even when a disc is given.
         #[arg(long)]
         no_cd: bool,
+        /// The memory card in port 1: `blank` (a formatted card, the
+        /// default), `none` (the BIOS's own timeout, as with no card), or a
+        /// 128 KiB card image to read (never written back).
+        #[arg(long, default_value = "blank")]
+        card: String,
     },
     /// Price a battle frame by unit (see `battle_cost`).
     BattleCost {
@@ -214,6 +219,7 @@ fn main() -> Result<()> {
             out,
             disc,
             no_cd,
+            card,
         } => census(
             scenario,
             list,
@@ -223,6 +229,7 @@ fn main() -> Result<()> {
             &out,
             disc.or_else(|| std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from))
                 .filter(|_| !no_cd),
+            &card,
         )?,
         Cmd::FirstPasses { state, count, disc } => {
             let s = state.load()?;
@@ -878,6 +885,7 @@ fn watch_line(mem: &mut psx_retail_exec::Memory, watch: &[Watch]) -> String {
 /// Run the census over each label in its own thread (named for the label,
 /// so a `branch-cov` build writes each state's branch table under its name),
 /// one after another, appending `S` (run) and `F` (routine) rows to `out`.
+#[allow(clippy::too_many_arguments)]
 fn census(
     mut labels: Vec<String>,
     list: Option<PathBuf>,
@@ -886,8 +894,23 @@ fn census(
     pad: &str,
     out: &std::path::Path,
     disc: Option<PathBuf>,
+    card: &str,
 ) -> Result<()> {
     use psx_retail_exec::census::{self, PadScript};
+    let card_image: Option<Vec<u8>> = match card {
+        "none" => None,
+        "blank" => Some(psx_retail_exec::memcard::formatted()),
+        path => {
+            let b = std::fs::read(path).with_context(|| format!("card image {path}"))?;
+            anyhow::ensure!(
+                b.len() == psx_retail_exec::memcard::CARD_SIZE,
+                "card image {path}: {} bytes, not {}",
+                b.len(),
+                psx_retail_exec::memcard::CARD_SIZE
+            );
+            Some(b)
+        }
+    };
     use std::io::Write;
     let mut pads: std::collections::HashMap<String, String> = Default::default();
     if let Some(l) = list {
@@ -933,12 +956,19 @@ fn census(
         let t0 = std::time::Instant::now();
         let thread_label = label.clone();
         let disc = disc.clone();
+        let card_image = card_image.clone();
         let res = std::thread::Builder::new()
             .name(thread_label)
             .stack_size(64 << 20)
             .spawn(move || -> Result<census::Census> {
                 let st = PcsxState::from_path(&path)?;
-                Ok(census::run(&st, vsyncs, script, disc.as_deref()))
+                Ok(census::run(
+                    &st,
+                    vsyncs,
+                    script,
+                    disc.as_deref(),
+                    card_image,
+                ))
             })?
             .join()
             .map_err(|_| anyhow::anyhow!("census thread for {label} panicked"))?;

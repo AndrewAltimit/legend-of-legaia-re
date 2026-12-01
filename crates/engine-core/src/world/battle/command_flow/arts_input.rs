@@ -413,6 +413,18 @@ impl World {
             .get(char_slot as usize)
             .copied()
             .unwrap_or([FAVORED_COST; 4]);
+        // The gauge build stores each direction command's cost byte into
+        // `ctx[+0x14 + i]`, `i` walking the command ids `[0x0C, 0x0F, 0x0E,
+        // 0x0D]` at `0x801F4B8C` (`sb v0,0x3(a2)` at `0x801D3B3C`, `a2 =
+        // ctx + 0x11 + i`). Only `i = 2`, the Low command `0x0E`, lands on a
+        // byte anything reads before it is rewritten: `ctx[+0x16]` is the War
+        // God Icon's Attack x2 pass counter, so a hand-typed turn starts with
+        // the counter at the Low cost and refuses the second pass until some
+        // approach exits state `0x19` and clears it. `+0x14` has no reader,
+        // the seed zeroes the strike cursor `+0x15`, and state `0x50` clears
+        // `+0x17`. The Auto command never builds the gauge.
+        // REF: FUN_801D388C (case 9, `0x801D3B3C`)
+        self.battle_ctx.attack_x2_pass = costs[2] as u8;
         let character = self.caster_character(char_slot);
         let n_arts = self
             .tables

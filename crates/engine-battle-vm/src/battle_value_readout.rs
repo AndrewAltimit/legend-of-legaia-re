@@ -498,6 +498,12 @@ pub fn popup_anchor_at_step(trio: [i32; 3], age: u16, step: u8) -> ([i32; 3], i3
     ([trio[0], y, trio[2]], half)
 }
 
+/// How far [`popup_anchor_at_step`] lifts the anchor per vsync of age, in
+/// view units: the timer's [`POPUP_TIMER_STEP`] times `3 / 2`.
+pub fn popup_rise_per_age() -> f32 {
+    (POPUP_TIMER_STEP * 3) as f32 / 2.0
+}
+
 /// The ordering-table depth under which `FUN_801DF6B8` reseats the projected
 /// square (`slti v0,v0,0x80` on `FUN_800195A8`'s return at `0x801DF828`).
 pub const POPUP_NEAR_OT_DEPTH: i32 = 0x80;
@@ -848,6 +854,34 @@ pub const MULTI_ROW_X: [i32; 4] = [244, 168, 92, 16];
 /// row `40` left of its rest on the displayed frame where the other two stand
 /// `40` right (`theeder_summon_value_rows_rising`).
 pub const MULTI_ROW_SLIDE_SIGN: [i32; 4] = [1, 1, -1, -1];
+
+/// The name plates' records `0x60..=0x63` spawn at seat A `y = 236` and rest
+/// at seat B `y = 194` (`0x80076C10 + id * 0x18`, `+0x04` / `+0x0C`).
+pub const MULTI_PLATE_START_Y: i32 = 236;
+/// See [`MULTI_PLATE_START_Y`].
+pub const MULTI_PLATE_REST_Y: i32 = 194;
+
+/// A name plate's rise off its rest seat `age` frames after the rows opened
+/// (or, `closing`, after the teardown sent them back): `FUN_801D9BBC`'s step
+/// `start + (target - start) * elapsed / total` (`mult` and a truncating
+/// `div` at `0x801D9CB4..0x801D9CC4`) on the record's own `y` pair. The rise
+/// runs `236` toward `194`, so the quotient is negative and truncates up: a
+/// plate stands on the lower of the two rows a fractional seat falls between.
+/// `theeder_summon_value_rows_rising` holds the three plates a row lower
+/// than the rows' horizontal glide scaled down to the plate's `42` would.
+///
+/// PORT: FUN_801D9BBC (PROT 0898)
+pub fn multi_plate_dy(age: u16, closing: bool) -> i32 {
+    let total = i32::from(COMBO_SLIDE_FRAMES);
+    let e = i32::from(age.min(COMBO_SLIDE_FRAMES));
+    let (from, to) = if closing {
+        (MULTI_PLATE_REST_Y, MULTI_PLATE_START_Y)
+    } else {
+        (MULTI_PLATE_START_Y, MULTI_PLATE_REST_Y)
+    };
+    // Rust's `/` truncates toward zero, as the R3000's `div` does.
+    from + (to - from) * e / total - MULTI_PLATE_REST_Y
+}
 
 /// The value widget's row: the records `0x5C..=0x5F` rest at `y = 170`, and a
 /// content box's pen stands two above its record.

@@ -945,7 +945,7 @@ fn wounded_bonus_party_bands_beat_monster_flat_shift() {
     );
 }
 
-/// Slow halves the finished key; the ability bits override it outright.
+/// Curse (the status word exactly `0x1000`) halves the finished key; the ability bits override it outright.
 #[test]
 fn seed_initiative_slow_and_ability_arms() {
     let base = InitiativeActor {
@@ -955,9 +955,9 @@ fn seed_initiative_slow_and_ability_arms() {
         is_party: true,
         ..Default::default()
     };
-    // Slow status halves (41 >> 1 = 20).
+    // Curse halves (41 >> 1 = 20).
     let slowed = InitiativeActor {
-        slowed: true,
+        cursed: true,
         ..base
     };
     assert_eq!(seed_initiative(&slowed, 0), 20);

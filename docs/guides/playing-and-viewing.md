@@ -275,12 +275,13 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Play | Smarter monsters (`--smart-monsters`) | `launcher.toml` | - | off |
 | Play | Saved-chain Arts list: in battle, Arts picks from your saved combos (`--arts-saved-list`) | `launcher.toml` | - | off |
 | Play | Reduce flashing | `legaia-options.toml` | - | on |
-| Play | Pause when not focused: the game holds still while you are in another window (the play page: another window or tab) | `legaia-options.toml` | - | off |
+| Play | Pause when not focused: the game and its music hold still while you are in another window (the play page: another window or tab) | `legaia-options.toml` | - | off |
 | Play | Stick dead zone: how far a controller's stick moves before it walks (20% to 80%) | `legaia-options.toml` | - | 50% |
 | Gameplay tweaks | Shiny Seru (off = `--no-shiny-seru`) | `launcher.toml` | - | on |
 | Gameplay tweaks | Run-away EXP (`--flee-exp`) | `launcher.toml` | - | off |
 | Gameplay tweaks | Fortress battles fix (off = `--no-fortress-encounter-fix`) | `launcher.toml` | - | on |
 | Gameplay tweaks | Tetsu spar order fix (off = `--no-tetsu-spar-fix`) | `launcher.toml` | - | on |
+| Gameplay tweaks | Enemy items aim at enemies (off = `--no-enemy-item-cursor-fix`) | `launcher.toml` | - | on |
 | Gameplay tweaks | Boss casts respect jewels (`--jewel-fix`) | `launcher.toml` | - | off |
 | Gameplay tweaks | Battle freeze guard (off = `--no-hp-readout-guard`) | `launcher.toml` | - | on |
 | Gameplay tweaks | Stoned foes keep their size (off = `--no-stone-scale-fix`) | `launcher.toml` | - | on |
@@ -455,7 +456,11 @@ remembered card is left as it was. A `.lgsf` save file dropped there (the
 *Export session* file of the Tools page or the play page's export) loads in
 place, from the title screen or the field, as the play page's *Import save*
 does; a fight, a movie, an open menu or a multiplayer room refuses it and the
-notice line says why. The `F12` panel's Tools page does the same
+notice line says why. An expansion pack dropped there (an `.lxpack`, a
+pack folder or its `pack.toml`) replaces the pack the game plays with, in
+place: the same rule refuses it, and so does a scene still settling or a
+pack map you stand on that the new pack does not carry; its maps then head
+the `F12` Scenes page, and `End` reloads it. The `F12` panel's Tools page does the same
 from a controller: its *Memory card 2* row steps through the cards the
 launcher remembers and the card files in the saves folder, Cross inserts the
 picked one, and *No card* takes the card out. `LEGAIA_ENGINE_CONFIG_DIR` and
@@ -576,7 +581,7 @@ enhancement has a retail-faithful off position
 | `T` | Camera distance preset: retail, far, farther | far, remembered | - |
 | `F3` | Wide debug orbit camera | off | - |
 | `F2` | Mute audio | off, remembered | `--no-audio` |
-| `F1` | The engine's diagnostic text rows (top left; bottom left while the party readout has that corner) | off | - |
+| `F1` | The engine's diagnostic rows: scene, mode, frame, position, sound, music, lighting, camera and any enhancement off its default (top left; bottom left while the party readout has that corner; on the play page, the bar under the picture) | off | - |
 | `F11`, `Alt+Enter` | Borderless fullscreen (on the play page `F11` alone puts the picture full screen, as its Fullscreen button) | off, remembered | `--fullscreen` / `--windowed` |
 | `End` | Reload the expansion pack in place (see [section 11](#11-playing-an-expansion-pack)) | - | `--expansion-watch` |
 | `Page Up` / `Page Down` | Quick save / quick load: one slot, the running game kept as `quicksave.lgsf` in the saves folder (the play page keeps it in its browser save list as *Quick save*) | - | - |
@@ -636,7 +641,9 @@ then to the **Tools** page, then to the **Keys** page; each page names its
 flip key at its heading's right in the words of the device used last (*Tab:
 cheats*, or the pad's own `R1` label). **Scenes** is the play page's scene list: every
 town, field area and overworld, grouped as on the page, opened on the scene you
-stand in (*(here)*). Up / Down pick one, Left / Right move a page, Cross or
+stand in (*(here)*), with the loaded expansion pack's maps at its head as
+*Pack maps* (Cross enters one at its first spawn, as `--expansion --map`
+does). Up / Down pick one, Left / Right move a page, Cross or
 `Enter` goes there with your party and bag, seated and staged as a
 `--scene` launch or the play page's list seats and stages it (the scene's
 free-roam visit, entered through one of its doors). Where walking in through
@@ -656,7 +663,10 @@ effect outlines, the party, the fight music, teaching the lead a spell, and a
 GameShark file (`--cheat-file`'s path, or `legaia-codes.txt` in the settings
 folder; the page's box is a text field, a window has none), *Memory card 2*
 (the card in the save screen's second port, picked from the launcher's
-remembered cards and the saves folder - the play page's card insert), *Export
+remembered cards and the saves folder - the play page's card insert),
+*Expansion pack* (the launcher's remembered pack and every installed or
+shipped one; Cross loads the picked one in place, as a dropped pack does -
+the play page's pack library), *Export
 session* (the game as it stands, written as `session_<scene>_NNN.lgsf` in the
 saves folder; the play page's button, and a file the page imports and
 `--resume-save` lands), *Copy report* (what a bug report needs - version,
@@ -664,9 +674,11 @@ system, scene, settings and the end of the log, no game data - on the
 clipboard, or in `legaia-report.txt` in the saves folder where there is no
 clipboard), *Start a
 battle here*, the scene's first encounter formation through the normal
-transition (`--battle first`, the page's button of the same name), and last one
-press for each minigame (fishing, slots, Baka Fighter, Muscle Dome, dance), the
-game-mode picker and the trading-card menu. The list scrolls
+transition (`--battle first`, the page's button of the same name), *Back to
+title* (two presses, as `Esc` takes two to quit; refused in a fight, a movie, a
+menu or a room, as a dropped save is - the page's button of the same name), and
+last one press for each minigame (fishing, slots, Baka Fighter, Muscle Dome,
+dance, the dance tutorial), the game-mode picker and the trading-card menu. The list scrolls
 under the cursor, with a bar on the plate's edge showing where the view is, as
 the settings page has. The play page has the debug camera and the diagnostics bar as
 boxes as well as `F3` and `F1`. **Keys** lists every toggle key with its current state (`F11`
@@ -741,7 +753,7 @@ PlayStation pixel look always draws its native 240 lines, widened too.
 *Pillarbox cutscenes* (off by default) plays scripted field scenes at 4:3,
 the black bars easing in as a scene starts and out after.
 
-![Rim Elm at 4:3 and at 16:9: the same moment, with more of the village at the sides](../../site/img/widescreen-compare.jpg)
+![Rim Elm, the world map and a Gimard summon, the picture easing from the original 4:3 out to 16:9 and back: the same frames, with more of the world at the sides](../../site/img/widescreen-wipe.webp)
 
 The battle-entry shatter breaks up the whole widened picture, fog sheets
 drift on past the old screen edge, and darkness and tint overlays cover the
@@ -756,7 +768,8 @@ its edges where the browser page letterboxes it. *Original game only*
 
 The browser play page answers the same keys from the same table, with the
 canvas focused: each moves the matching control under the canvas, and `F1`
-hides the readout bar above it. Every presentation toggle sits in one
+shows or hides the diagnostics bar, the window's `F1` rows with the page's
+frame rate in place of the mesh count. Every presentation toggle sits in one
 **Visual enhancements** panel there, each row naming its key, a one-line
 description and whether it is a port enhancement or a piece of retail's own
 drawing; the panel opens with the same *Look and feel* choice as the

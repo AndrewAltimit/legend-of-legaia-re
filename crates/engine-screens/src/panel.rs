@@ -62,7 +62,15 @@ pub fn fallback_panel_draws(
             origin,
             scale,
         };
-        let win = shop_window_draws(inputs, shop, state, cursor);
+        let mut win = shop_window_draws(inputs, shop, state, cursor);
+        // Every shop hand is kind `0` of `FUN_8002B994`, in the mode its
+        // window's call passes (the list `FUN_801D4868` and the picker
+        // `FUN_801D56FC` by the cursor word, the quantity window
+        // `FUN_801D5510` animated, `li a1,0x1` at `0x801D56D0`).
+        crate::pause_screens::bob_painter_hands(
+            &mut [&mut win.marks, &mut win.toast_marks],
+            inputs.world,
+        );
         out.windows.texts.extend(win.texts);
         let marks = ss::shop_marker_draws(&ctx, &win.marks, &win.pictograms);
         out.windows.texts.extend(marks.texts);

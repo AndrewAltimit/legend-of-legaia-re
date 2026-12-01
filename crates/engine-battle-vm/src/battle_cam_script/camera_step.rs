@@ -1220,6 +1220,26 @@ impl BattleCamera {
         self.steps_in_state
     }
 
+    /// The focus pair `_DAT_80089118` / `_DAT_80089120` as retail stores it:
+    /// the negated focus `x` / `z`, on the integer grid.
+    pub fn focus_pair(&self) -> (i32, i32) {
+        (
+            -(self.pose.focus[0].round() as i32),
+            -(self.pose.focus[2].round() as i32),
+        )
+    }
+
+    /// Move the focus by the change a formation walk made to the focus pair
+    /// ([`Self::focus_pair`]): the action seed's recentre `FUN_801EFE44`
+    /// adds the box centroid it takes off every combatant onto the pair
+    /// (and scales it with a squash), so the focus moves with the formation
+    /// and the framing tween that follows re-arms from there. A glide in
+    /// flight keeps its endpoint; the next pass re-arms it.
+    pub fn shift_focus_pair(&mut self, from: (i32, i32), to: (i32, i32)) {
+        self.pose.focus[0] -= (to.0 - from.0) as f32;
+        self.pose.focus[2] -= (to.1 - from.1) as f32;
+    }
+
     /// Stand the camera on `pose` as the capture harness read it off retail,
     /// whatever the framing law armed here.
     pub fn stand_on_pose(&mut self, pose: BattleCamPose) {

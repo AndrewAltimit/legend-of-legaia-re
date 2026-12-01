@@ -220,6 +220,9 @@
     </tbody>
   </table></div>
 
+  <h3>What the port does</h3>
+  <p>The port carries the overflow up to the pick. <code>World::apply_buff_item</code> ramps both Speed halfwords through <code>buff_ramp</code> with its <code>0xFFFF</code> ceiling, <code>seed_initiative</code> builds the key with 16-bit <code>wrapping_add</code>, and <code>initiative_tie_pick</code> keeps the mixed-sign compare (pinned by <code>a_key_of_0x8000_or_more_never_wins</code>), so the over-boosted character and the seats before it lose their turns as in retail. It does not reproduce the void turn: a draw that lands on a spent key makes <code>World::next_combatant_by_initiative</code> return <code>None</code>, and the battle loop closes the round there instead of dispatching the seat, so no empty slot, fallen enemy or fighter who has already acted is handed a turn.</p>
+
   <h3>Verifying it</h3>
   <p>On a poked state: at the entry of <code>0x801DA780</code>, write <code>0x8000</code> to <code>+0x164</code> and <code>+0x166</code> of the party member in seat 1. A breakpoint at <code>0x801DA84C</code> shows <code>a0</code> between <code>0x8001</code> and <code>0xC001</code>; a breakpoint at <code>0x801DAD60</code> never shows seat 0 or seat 1 as the result, and shows an empty seat once seats 2 and up have acted. Unpoked, use Speed Elixirs on one character up to the count in the table and watch the same two breakpoints.</p>
   <p>Still open: the freeze (a battle with one enemy already defeated and a later-seated party member in the lock-out band would show where the action state stops); and a played reproduction with real Elixirs. Related reference: <a href="../../formats/item-effect-table.html">item-effect table</a>, <a href="../../subsystems/battle-action.html">battle action state machine</a>, <a href="../../subsystems/battle-formulas.html">battle formulas</a>.</p>
@@ -323,6 +326,9 @@
       <tr><td>scene reload after battle</td><td>-</td><td>Bounds the stale bonus to one battle</td><td>repo doc</td></tr>
     </tbody>
   </table></div>
+
+  <h3>What the port does</h3>
+  <p>The port reproduces the skipped re-check. Its <code>4C 52</code> arm (<code>FieldHostImpl::take_item</code>) falls back to <code>party_unequip_accessory_by_id</code> and calls no rebuild, while op <code>0x3B</code> (<code>set_equip_slot</code>) calls <code>World::refresh_party_ability_bits</code>. As on retail, the next scene load ends it: the MAN loader&rsquo;s re-bake (<code>World::man_load_equipment_rebake</code>, <code>0x8003B2B8</code>) runs on every field and world-map entry. One end differs: the port also re-derives the bits at every battle entry (<code>World::seed_party_battle_stats</code>, which folds the equipment into the battle stats there), so a stale passive that retail would carry into a battle fought before the next scene load does not reach the port&rsquo;s.</p>
 
   <h3>Verifying it</h3>
   <p>Equip Yuma's Ring on Vahn: <code>0x800847FC</code> has bit <code>0x4</code> and the live max MP at <code>0x80084810</code> is 110% of the stored one at <code>0x80084826</code>. Give the ring to Zalan. Straight afterwards the slot bytes at <code>0x800848A3..0x800848A5</code> hold no ring, but the bit and the live max MP are unchanged. A breakpoint on <code>0x80042558</code> that logs the caller shows which event finally clears it. Related reference: <a href="../../formats/accessory-passive-table.html">accessory passives</a>, <a href="../../subsystems/script-vm.html">field script VM</a>.</p>
@@ -500,6 +506,10 @@
   </table></div>
   <p>In the hang the screenshots show the "Points returned" caption still up, the HP bar at its old value and the camera at a different angle each time. In the kill-on-self runs the user is the last living member, so the standing character is followed by the party-defeat message and the title screen.</p>
   <p>One detail explains an older report that the character is "revived" before the freeze. A lethal Point Card hit on the user's own seat shows the character collapse and stand up again: the end-of-action cleanup tells the acting character to return to the standing pose when its current clip ends. The HP bar still shows the old value, and the battle still hangs.</p>
+
+  <h3>What the port does</h3>
+  <p>By default the <a href="../../reference/glossary.html#t-port">port</a> avoids it. Its battle Item window (<code>InventoryUseSession</code>) steps the cursor only over rows on the item&rsquo;s side (<code>step_target_cursor</code> with <code>target_on_effect_side</code>, which puts <code>PointCardStrike</code> and <code>SummonFlute</code> on the enemy row), so there is no stale ally at the head of a ring for Left to step back onto; <code>offensive_item_cursor_never_reaches_an_ally_row</code> and <code>fixed_point_card_cursor_stays_on_the_monster_row</code> pin it. That is the enemy-item cursor fix, <code>WorldToggles::enemy_item_cursor_fix</code> (<a href="../../subsystems/gameplay-tweaks.html#enemy-item-cursor-fix">gameplay tweaks</a>).</p>
+  <p>Off (<code>--no-enemy-item-cursor-fix</code>, and under the retail-faithful pin) the picker is retail&rsquo;s: <code>World::retail_enemy_item_input</code> builds the ring through the ported builder and cycler (<code>build_attack_target_queue</code>, <code>cycle_attack_target</code>) with the member&rsquo;s stored target as its head, then moves the cursor onto a monster; Left steps onto the ally and the confirm takes it (<code>BattleState::item_enemy_ring</code>). The Point Card&rsquo;s discharge then writes the ally&rsquo;s HP with no readout seed, so with the battle freeze guard (<code>hp_readout_guard</code>) also off the action parks in state <code>0x51</code> as retail&rsquo;s does; <code>retail_point_card_cursor_reaches_the_ally_and_strikes_them</code> pins the cursor walk and the unseeded strike. The flute&rsquo;s ally kill runs through the ported PROT 0924 module on whatever seat the target byte names; its revive-shaped fade on a party seat is not separately pinned.</p>
 
   <h3>Verifying it</h3>
   <p>Use a healing item on the acting character, or open and cancel its ally cursor. Next turn pick the Point Card or the Lippian Flute and press Left: a breakpoint at <code>0x801D2630</code> shows a seat of 0, 1 or 2.</p>
@@ -747,6 +757,9 @@
     </tbody>
   </table></div>
 
+  <h3>What the port does</h3>
+  <p>The port reproduces it. <code>course_length</code> applies the three story-flag cuts to the Master course in retail&rsquo;s order, <code>settle_contest</code> grants the Icon only at round 13 or later with flag <code>0x6CB</code> clear, and <code>World::settle_muscle_contest</code> leaves <code>0x6CB</code> for the lobby&rsquo;s winner&rsquo;s scene to set, as retail&rsquo;s arena does. A shortened Master win therefore sets the flag and pays nothing, and every later full run pays no Icon.</p>
+
   <h3>Verifying it</h3>
   <p>From a save with flag <code>0x471</code> clear, win the Master course. It ends after fight 12; a breakpoint at <code>0x801D1124</code> shows the branch taken and the item add skipped; after the lobby scene, byte <code>0x80085831</code> has bit <code>0x10</code> set. The counter-test: clear that bit, set <code>0x471</code>, win thirteen fights, and the item arrives. Clearing bit <code>0x10</code> at <code>0x80085831</code> should repair an affected save.</p>
   <p>Open: whether the party can leave Jette's Fortress between the last flag being set and the Jette fight was not checked.</p>
@@ -781,7 +794,7 @@
   <h3>Evidence</h3>
   <p>The disassembly, and the retail routine run in the project's R3000 interpreter (R3000 is the PlayStation's CPU), where browsing frames with a lowering trial clipped the record. Not yet observed on hardware or in an emulator.</p>
   <h3>In the port</h3>
-  <p>The port previews on a copy of the record, so hovering never changes the character.</p>
+  <p>The port previews on a copy of the record (<code>aggregated_menu_block</code> in <code>engine-menus</code>), so the preview never touches the character, and it does not reproduce the clip. The <a href="../../tooling/retail-kernel-differential.html">differential</a> keeps the retail behaviour as the one record change a browsing frame may make.</p>
   <h3>Verifying it</h3>
   <p>Equip an HP-boosting accessory, heal to full, open Equip and that accessory's row, hover Remove, back out and read the Status page. In a debugger, watch writes to the record's current HP (Vahn: <code>0x8008480E</code>); the write lands at <code>0x80042CFC</code> inside the aggregator called from <code>0x801D9F68</code>.</p>
 </section>

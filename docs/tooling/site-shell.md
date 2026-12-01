@@ -122,6 +122,19 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. |
 | Diagram | `figure.diagram` / `figure.pipeline` with the `dg-*` SVG classes | A flow or structure words strain to carry. |
 | Phone alternate | `figure.diagram.dg-has-alt` or `table.dg-has-alt`, followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure or a table too wide for a phone. |
+| Wipe slider | `figure.screenshot.wipe-compare` > `.wipe-stage`, with `js/wipe-compare.js` | A before / after divider over one video; the widescreen comparison. |
+
+The wipe slider masks one picture rather than syncing two: left of the
+divider `.wipe-before` blacks the sides down to the centre `--wipe-col`
+column, right of it `.wipe-guides` dash that column's edges. The widescreen
+footage is one 16:9 run, and because the widening is horizontal-plus its
+centre three quarters is the 4:3 picture, so both views are the same frames
+and cannot drift apart. The handle is a keyboard slider, a sideways drag
+anywhere on the picture moves it (vertical touch still scrolls the page),
+the video plays only while on screen and never under reduced motion, where
+the still poster takes its place and the divider still works.
+`scripts/site-media/site-media.py` shoots and encodes the footage (its
+`[wipe]` table), along with the README's animated cut of it.
 
 `.notice`, `.hint` and `.tag-*` are older names for the callout and the badge
 and render through the same rules. A card is itself the link, so it never

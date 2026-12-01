@@ -52,8 +52,9 @@ impl ChoiceFlags {
 ///
 /// The offset is `0x80073D78[(timer * 2) & 0x38]`, the table
 /// `engine-dialog`'s `cursor_sprite::CURSOR_BOB` carries; the host looks it
-/// up. A host with no per-hand timer hands the clocked offset for both,
-/// which is mode `1` out of phase by at most a cycle.
+/// up. The pause screens step kind `0`'s timer with the frame's hands
+/// (`World::pause_hand_bob`); a host with no timer hands the clocked offset
+/// for both, which is mode `1` out of phase by at most a cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct HandBob {
     /// Mode `1`'s offset.

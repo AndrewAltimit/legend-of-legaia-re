@@ -10,8 +10,8 @@
 use crate::runtime::LegaiaRuntime;
 use legaia_engine_save_state::WorldSaveState;
 use legaia_engine_session::quick_save::{
-    HostScreen, QuickOp, QuickSaveSituation, empty_slot_notice, loaded_notice, quick_refusal,
-    refused_notice, saved_notice,
+    HostScreen, QuickOp, QuickSaveSituation, dropped_save_refusal, empty_slot_notice,
+    loaded_notice, quick_refusal, refused_notice, saved_notice,
 };
 use wasm_bindgen::prelude::*;
 
@@ -43,6 +43,24 @@ impl LegaiaRuntime {
             ironman: world.run_rules.rules.ironman.is_some(),
             retail,
         }
+    }
+
+    /// Why a save the player imports (the save bar's file, a stored
+    /// session's Load, a card block) cannot land now, as the native
+    /// window's dropped save asks ([`dropped_save_refusal`]: a fight, a
+    /// movie, an open menu or a room refuse; the title and the field take
+    /// it). The notice reads `"Not during a fight: save not loaded"`.
+    pub(crate) fn import_refusal(&mut self) -> Option<String> {
+        let s = self.quick_save_situation();
+        dropped_save_refusal(&s).map(|why| {
+            let mut c = why.chars();
+            let first = c.next().map(|f| f.to_uppercase().collect::<String>());
+            format!(
+                "{}{}: save not loaded",
+                first.unwrap_or_default(),
+                c.as_str()
+            )
+        })
     }
 
     /// [`Self::play_quick_save`]'s body: the slot's bytes and the notice,
@@ -135,6 +153,26 @@ mod tests {
         let mut rt = LegaiaRuntime::new();
         rt.world_mut().mode = SceneMode::Field;
         rt
+    }
+
+    /// An imported save lands where a dropped one does on the native
+    /// window: the page before its first scene and the field take it, a
+    /// fight refuses it with the shared rule's words.
+    #[test]
+    fn an_imported_save_follows_the_dropped_save_rule() {
+        let mut rt = LegaiaRuntime::new();
+        assert_eq!(
+            rt.import_refusal(),
+            None,
+            "no scene yet: a load is the way in"
+        );
+        let mut rt = field_runtime();
+        assert_eq!(rt.import_refusal(), None);
+        rt.world_mut().mode = SceneMode::Battle;
+        assert_eq!(
+            rt.import_refusal().as_deref(),
+            Some("Not during a fight: save not loaded")
+        );
     }
 
     #[test]

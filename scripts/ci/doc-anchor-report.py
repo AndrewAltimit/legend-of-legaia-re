@@ -82,6 +82,17 @@ SPLITS = {
     "tooling/rom-patcher": ["tooling/rom-patcher-options"],
     "guides/playing-and-viewing": ["guides/playing-and-viewing-options"],
     "formats/battle-data-pack": ["formats/battle-data-pack-animations"],
+    "subsystems/cast-module": [
+        "subsystems/cast-module-summons", "subsystems/cast-module-enemy-casts",
+        "subsystems/cast-module-camera", "subsystems/cast-module-damage",
+        "subsystems/cast-module-routines", "subsystems/cast-module-port",
+        "subsystems/cast-module-notes", "subsystems/cast-module-notes-later"],
+    "subsystems/script-vm": [
+        "subsystems/script-vm-opcodes", "subsystems/script-vm-opcodes-2",
+        "subsystems/script-vm-dialogue", "subsystems/script-vm-flag-bank",
+        "subsystems/script-vm-overlay-0897"],
+    "subsystems/engine": ["subsystems/engine-knobs", "subsystems/engine-runtime"],
+    "subsystems/battle-hud": ["subsystems/battle-hud-chrome", "subsystems/battle-hud-tables"],
 }
 
 FENCE_RE = re.compile(r"^(```|~~~)")
@@ -257,8 +268,7 @@ def ids_of(html: str) -> dict[str, str]:
         if not ident:
             continue
         out.setdefault(ident.group(1), ident.group(1))
-        claim = CLAIM_RE.search(tag)
-        if claim:
+        for claim in CLAIM_RE.finditer(tag):    # data-doc and data-doc-sub alike
             for s in claim.group(1).split(","):
                 s = s.strip()
                 if s and s != "-":

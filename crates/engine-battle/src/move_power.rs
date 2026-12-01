@@ -150,8 +150,8 @@ impl MovePowerCatalog {
     ///
     /// Bundles every behavioural field of the move's record (everything past the
     /// `+0` power scalar) and resolves the cross-table joins: the `+0x0a` impact
-    /// selector to its packed config word, and each `+0x12` (on-contact) /
-    /// `+0x16` (launch) effect-id-list byte to a [`ResolvedEffect`] carrying its
+    /// selector to its packed config word, and each `+0x12` (flight) /
+    /// `+0x16` (landing) effect-id-list byte to a [`ResolvedEffect`] carrying its
     /// [`EffectListEntry`] classification plus the spawn prototype / SFX cue for
     /// [`EffectListEntry::Spawn`] entries. `None` for ids with no power record.
     pub fn fx_for_move_id(&self, move_id: u8) -> Option<MoveFx> {
@@ -178,8 +178,8 @@ impl MovePowerCatalog {
             trail_texpage: 0x7700u16 + rec.trail_texture_page() as u16,
             sound_cue_id: rec.sound_cue_id(),
             list_mode: rec.list_mode(),
-            contact_effects: self.resolve_effect_list(&rec.contact_effects_raw()),
-            launch_effects: self.resolve_effect_list(&rec.launch_effects_raw()),
+            flight_effects: self.resolve_effect_list(&rec.flight_effects_raw()),
+            landing_effects: self.resolve_effect_list(&rec.landing_effects_raw()),
         })
     }
 
@@ -213,7 +213,7 @@ impl MovePowerCatalog {
     /// `true` when `move_id`'s record carries at least one spawnable effect
     /// entry (a `0x01..=0x63` [`EffectListEntry::Spawn`] scene-graph record or a
     /// high-bit [`EffectListEntry::AltEffect`] 2D `efect.dat` id) in either its
-    /// on-contact (`+0x12`) or launch (`+0x16`) list. Unlike
+    /// flight (`+0x12`) or landing (`+0x16`) list. Unlike
     /// [`Self::spawnable_move_ids`] this classifies the record's own list bytes
     /// and does **not** require the auxiliary proto tables to be present, so the
     /// live battle path can decide whether a cast should request a move-FX spawn
@@ -221,9 +221,9 @@ impl MovePowerCatalog {
     /// `legaia_engine_core::world::World::spawn_move_fx`. `false` for ids with no record.
     pub fn move_has_spawn_fx(&self, move_id: u8) -> bool {
         self.fx_for_move_id(move_id).is_some_and(|fx| {
-            fx.contact_effects
+            fx.flight_effects
                 .iter()
-                .chain(fx.launch_effects.iter())
+                .chain(fx.landing_effects.iter())
                 .any(|e| {
                     matches!(
                         e.entry,
@@ -242,7 +242,7 @@ impl MovePowerCatalog {
         self.table.is_empty()
     }
 
-    /// Battle move ids whose on-contact (`+0x12`) / launch (`+0x16`) effect
+    /// Battle move ids whose flight (`+0x12`) / landing (`+0x16`) effect
     /// lists hold at least one library-mesh [`EffectListEntry::Spawn`] entry
     /// with a resolved `0x801F6324` prototype pointer - i.e. the moves
     /// `legaia_engine_core::world::World::spawn_move_fx` can render as a 3D ETMD
@@ -257,9 +257,9 @@ impl MovePowerCatalog {
         (0u8..=u8::MAX)
             .filter(|&id| {
                 self.fx_for_move_id(id).is_some_and(|fx| {
-                    fx.contact_effects
+                    fx.flight_effects
                         .iter()
-                        .chain(fx.launch_effects.iter())
+                        .chain(fx.landing_effects.iter())
                         .any(|e| matches!(e.entry, EffectListEntry::Spawn(_)) && e.proto.is_some())
                 })
             })
@@ -323,10 +323,10 @@ pub struct MoveFx {
     pub sound_cue_id: u8,
     /// `+0x0e` list-mode flag (`0xFF` = broadcast trail to all four arms).
     pub list_mode: u8,
-    /// `+0x12` on-contact effect list, resolved.
-    pub contact_effects: Vec<ResolvedEffect>,
-    /// `+0x16` launch-strike effect list, resolved.
-    pub launch_effects: Vec<ResolvedEffect>,
+    /// `+0x12` flight effect list, resolved.
+    pub flight_effects: Vec<ResolvedEffect>,
+    /// `+0x16` landing effect list, resolved.
+    pub landing_effects: Vec<ResolvedEffect>,
 }
 
 #[cfg(test)]
@@ -395,8 +395,8 @@ mod tests {
         assert_eq!(fx.trail_texpage, 0x7700, "trail id 0 -> base texpage word");
         assert_eq!(fx.impact_effect, 0);
         assert_eq!(fx.impact_config, None);
-        assert!(fx.contact_effects.is_empty());
-        assert!(fx.launch_effects.is_empty());
+        assert!(fx.flight_effects.is_empty());
+        assert!(fx.landing_effects.is_empty());
         // No record for an unmapped id.
         assert!(cat.fx_for_move_id(6).is_none());
     }
@@ -432,10 +432,10 @@ mod tests {
         buf[rec + 0x0b] = 0x05; // +0x0b trail id -> texpage 0x7705
         buf[rec + 0x0d] = 0x2a; // +0x0d sound cue
         buf[rec + 0x0e] = 0x00; // +0x0e list mode
-        // +0x12 on-contact list: Spawn(2), FixedFlash(0x64), terminator.
+        // +0x12 flight list: Spawn(2), FixedFlash(0x64), terminator.
         buf[rec + 0x12] = 0x02;
         buf[rec + 0x13] = 0x64;
-        // +0x16 launch list: AltEffect(1)=0x81, Skip(0xFF), Spawn(3), terminator.
+        // +0x16 landing list: AltEffect(1)=0x81, Skip(0xFF), Spawn(3), terminator.
         buf[rec + 0x16] = 0x81;
         buf[rec + 0x17] = 0xff;
         buf[rec + 0x18] = 0x03;
@@ -483,20 +483,20 @@ mod tests {
         assert_eq!(fx.trail_texpage, 0x7705);
         assert_eq!(fx.sound_cue_id, 0x2a);
 
-        // On-contact: Spawn(2) with resolved proto/sfx, then FixedFlash, then stop.
-        assert_eq!(fx.contact_effects.len(), 2);
-        assert_eq!(fx.contact_effects[0].entry, EffectListEntry::Spawn(2));
-        assert_eq!(fx.contact_effects[0].proto, Some(0xDEAD_BEEF));
-        assert_eq!(fx.contact_effects[0].sfx, Some(0x11));
-        assert_eq!(fx.contact_effects[1].entry, EffectListEntry::FixedFlash);
-        assert_eq!(fx.contact_effects[1].proto, None);
+        // Flight: Spawn(2) with resolved proto/sfx, then FixedFlash, then stop.
+        assert_eq!(fx.flight_effects.len(), 2);
+        assert_eq!(fx.flight_effects[0].entry, EffectListEntry::Spawn(2));
+        assert_eq!(fx.flight_effects[0].proto, Some(0xDEAD_BEEF));
+        assert_eq!(fx.flight_effects[0].sfx, Some(0x11));
+        assert_eq!(fx.flight_effects[1].entry, EffectListEntry::FixedFlash);
+        assert_eq!(fx.flight_effects[1].proto, None);
 
         // Launch: AltEffect(1), Skip (0xFF does not terminate), Spawn(3).
-        assert_eq!(fx.launch_effects.len(), 3);
-        assert_eq!(fx.launch_effects[0].entry, EffectListEntry::AltEffect(1));
-        assert_eq!(fx.launch_effects[1].entry, EffectListEntry::Skip);
-        assert_eq!(fx.launch_effects[2].entry, EffectListEntry::Spawn(3));
-        assert_eq!(fx.launch_effects[2].proto, Some(0x0000_CAFE));
-        assert_eq!(fx.launch_effects[2].sfx, Some(0x22));
+        assert_eq!(fx.landing_effects.len(), 3);
+        assert_eq!(fx.landing_effects[0].entry, EffectListEntry::AltEffect(1));
+        assert_eq!(fx.landing_effects[1].entry, EffectListEntry::Skip);
+        assert_eq!(fx.landing_effects[2].entry, EffectListEntry::Spawn(3));
+        assert_eq!(fx.landing_effects[2].proto, Some(0x0000_CAFE));
+        assert_eq!(fx.landing_effects[2].sfx, Some(0x22));
     }
 }

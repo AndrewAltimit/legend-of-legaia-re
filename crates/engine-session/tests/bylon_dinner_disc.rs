@@ -19,6 +19,11 @@
 //!   `21` / `26 FE FF` park. A talk starts one past the spawn's `21` and ends
 //!   on the next with no box; the old first-talk fallback read the `1F`
 //!   operand of `31 1F` as a text lead and showed "LBP" (`4C 42 50`).
+//!   The `31 00` makes each plate touch-exempt, so the action probe passes
+//!   over it (`FUN_801CF9F4`, `+0x10 & 3` at `0x801CFA4C`): the test's later
+//!   presses from beside a plate reach a monk at the table (`P1[22]` beside
+//!   `P1[45]`), whose talk is his own, and only a box the plate's record
+//!   opens fails it.
 //!
 //! Skip-pass (CLAUDE.md disc-gated convention): `LEGAIA_DISC_BIN` unset.
 
@@ -227,7 +232,7 @@ fn the_dinner_plates_say_nothing() {
                     .dialog
                     .inline
                     .as_ref()
-                    .is_some_and(|d| d.panel.is_some()),
+                    .is_some_and(|d| d.panel.is_some() && d.npc_slot == Some(slot)),
                 "plate P1[{slot}] opened a box: its record has no text"
             );
         }

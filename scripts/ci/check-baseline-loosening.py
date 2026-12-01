@@ -43,6 +43,8 @@ LEDGER = Path(__file__).resolve().parent / "baseline-loosenings.toml"
 #
 #   up    higher is better: a fall is a loosening
 #   down  lower is better: a rise is a loosening
+#   absdown  a signed figure whose ideal is zero (a level in dB): a rise
+#         in its magnitude is a loosening, whichever side of zero it sits
 #   pin   a setting of the measurement: any change is a loosening
 #   set   a list of known-bad entries: an addition is a loosening
 #   skip  not a ratcheted value
@@ -79,6 +81,15 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/draws", "skip"),
         ("films/*", "up"),
     ],
+    # The PCM channels: a correlation is better higher, the core residual
+    # (dB below the recording) lower, and a level is the engine's dB off
+    # retail's, signed, best at zero.
+    "scripts/ci/audio-pcm-baseline.json": [
+        ("states/*/*_corr", "up"),
+        ("states/*/*_residual", "down"),
+        ("states/*/*_level", "absdown"),
+    ],
+    "scripts/ci/audio-sweep-baseline.json": [("states/*", "up")],
     "scripts/ghidra-analysis/dump-base-baseline.json": [("shifted", "set")],
     "scripts/ghidra-analysis/jal-target-baseline.json": [("unresolved", "set")],
     "scripts/replays/boot_logos_baseline.toml": [("*", "up")],
@@ -169,7 +180,12 @@ def loosenings(path: str, old: dict, new: dict) -> tuple[list[tuple[str, object,
             continue  # a newly baselined figure tightens the ratchet
         if now == ABSENT:
             found.append((key, was, now))
-        elif way == "pin" or (way == "up" and now < was) or (way == "down" and now > was):
+        elif (
+            way == "pin"
+            or (way == "up" and now < was)
+            or (way == "down" and now > was)
+            or (way == "absdown" and abs(now) > abs(was))
+        ):
             found.append((key, was, now))
     return found, unclassified
 
@@ -273,6 +289,14 @@ def self_test() -> int:
     if got != ["states/s/image"]:
         print(f"self-test: a patched_states fall -> {got}")
         failures += 1
+    level = "scripts/ci/audio-pcm-baseline.json"
+    base = {"states": {"s": {"track_level": -0.10, "track_corr": 0.99}}}
+    for now, want in ((0.08, []), (-0.12, ["states/s/track_level"]), (0.11, ["states/s/track_level"])):
+        new = {"states": {"s": {"track_level": now, "track_corr": 0.99}}}
+        got = [k for k, _, _ in loosenings(level, base, new)[0]]
+        if got != want:
+            print(f"self-test: level -0.10 -> {now}: {got}, want {want}")
+            failures += 1
     unclassified = loosenings(path, old, {**old, "extra": 1})[1]
     if unclassified != ["extra"]:
         print(f"self-test: unclassified -> {unclassified}")

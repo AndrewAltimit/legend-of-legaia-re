@@ -381,7 +381,7 @@
       <tr><td>+0x185..+0x195</td><td>Displayed-skills list (count-prefixed; item use does an <strong>ordered</strong> insert, sorted ascending by id)</td></tr>
       <tr><td>+0x196..+0x19D</td><td>Eight equipment slot bytes</td></tr>
       <tr><td>+0x2A7..+0x2B0</td><td>NUL-padded display name (9 bytes)</td></tr>
-      <tr><td>+0x2B0..+0x37F</td><td>Summon stash, stride <code>0x14</code>: the counter and level of an equipment-granted summon while its item is off</td></tr>
+      <tr><td>+0x2B0..+0x313</td><td>Summon stash, five slots of stride <code>0x14</code>: the counter and level of an equipment-granted summon while its item is off</td></tr>
       <tr><td>+0x6F6</td><td>Persistent status word, seeded into actor <code>+0x16E</code> at battle start and mirrored back per frame</td></tr>
     </tbody>
   </table>
@@ -448,7 +448,7 @@
     <li>the <strong>hit leg</strong>, keyed by the kind byte at art descriptor <code>+0x7A</code>;</li>
     <li>the <strong>cast leg</strong>, keyed by spell descriptor byte <code>+0x0A</code>.</li>
   </ul>
-  <p>Nothing wears a bit off with time: every store that clears one is a cure, a strip or a scripted arm, so Venom, Toxic, Rot and Curse last until cured (<a href="battle-round-loop.html">round loop</a>). The turn counts the port still keeps on Numb, Sleep and Confuse are its own.</p>
+  <p>Nothing wears a bit off with time: every store that clears one is a cure, a strip or a scripted arm, so Venom, Toxic, Rot and Curse last until cured (<a href="battle-round-loop.html#the-0x16e-status-halfword---retail-writer-inventory">round loop</a>). The turn counts the port still keeps on Numb, Sleep and Confuse are its own.</p>
   <table class="data-table">
     <thead><tr><th>Status</th><th>Kind byte</th><th>Retail effect</th></tr></thead>
     <tbody>

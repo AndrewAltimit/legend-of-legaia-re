@@ -1097,6 +1097,21 @@ all three are battles with no stage module. The level-up banner's press skip
 launching pass itself, so a press there holds the next round's `0x14` for
 the glides' remaining passes: `ceil(16 / step) - 2` of them.
 
+Between the teardown and the next action's seed the band holds no actor
+plaque: the teardown's list wipe (`FUN_801D99BC` at `0x801E6170`) leaves
+only the closing glides it re-spawns, and the next seed raises `0x44` from
+the top edge (`FUN_801E6D84`). The port keeps the wipe
+(`BattleState::action_hud_wiped`) until that raise, and the plaque draws
+nothing under it once its closing glide has landed
+(`legaia_engine_battle_hud::battle_active_actor`), as the move label does.
+The readout bar (record 7) follows the same wipe
+(`battle_readout_bar_slot`). A retail recording across a turn handoff
+(map01's Gobu Gobu strike into Evil Fly's turn, every vsync) holds it so:
+the plaque slides out over twelve vsyncs, the band shows no plaque for
+twelve more (`0x0A`, the seed `0x0C`, `0x14`, `0x19`), and the next plaque
+slides in from above; the bar slides out, is absent for four vsyncs, and
+rises again.
+
 Port: the stepper counts the closing launch in its return
 (`BattleState::step_action_plate_glides`), and
 `BattleState::step_pass_glide_gate` reads the gate on the pass grid - a
@@ -1264,6 +1279,13 @@ right of their rests, and `0x5E` and `0x5F` at `-68` / `-144`, left of theirs, s
 three-row window brings its first row in from the left and the other two from the
 right. Port: `battle_value_readout::MULTI_ROW_SLIDE_SIGN`, held to the placement
 table by `value_readout::the_value_readout_tears_down_and_draws_as_retail`.
+
+A plate rises on its own seat pair, not on the value rows' glide scaled down: the HUD
+glide step `FUN_801D9BBC` sets `y = 236 + (194 - 236) * elapsed / total` (`mult`, then
+a truncating `div`, `0x801D9CB4..0x801D9CC4`), and the negative quotient truncates up, so
+a plate between two rows stands on the lower one. `theeder_summon_value_rows_rising`
+holds its three plates a row below the rows' `160`-unit glide scaled to `42` units.
+Port: `battle_value_readout::multi_plate_dy`.
 
 A row's name plate does not print the plaque's name. The seed hands each plate the
 seat's **name line** `ctx + 0x292 + (seat - 3) * 0x20` (`0x801E6EF0..0x801E6F78`),

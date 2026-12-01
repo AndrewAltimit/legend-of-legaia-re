@@ -527,6 +527,18 @@ pub struct WorldToggles {
     /// played in retail's order plays the same either way. On by default;
     /// off under [`Self::pin_retail`].
     pub tetsu_spar_fix: bool,
+    /// Enemy-item cursor fix: the battle Item window's single-enemy picker
+    /// (the Point Card and the Lippian Flute) walks the monster row only, so
+    /// neither can be aimed at an ally. Off, the picker is retail's
+    /// (`BattleState::item_enemy_ring`): its ring is built around
+    /// the acting member's stored target before that target is checked, so a
+    /// heal aimed at an ally last turn leaves the ally one Left from the
+    /// first monster, and the confirm takes it - the Point Card then writes
+    /// HP with no readout seed and parks the action in state `0x51` (unless
+    /// [`Self::hp_readout_guard`] holds it open), and the flute's kill leaves
+    /// the ally standing at 0 HP. On by default; off under
+    /// [`Self::pin_retail`].
+    pub enemy_item_cursor_fix: bool,
     /// Jewel fix (the engine twin of the patcher's `--jewel-fix`): the boss
     /// cinematic casts that retail rolls through the resist-bypass wrapper
     /// `FUN_801DD6B4` roll through the respecting one, `FUN_801DD4B0`, so
@@ -856,6 +868,7 @@ impl WorldToggles {
             exp_rate_permille: EXP_RATE_RETAIL,
             fortress_encounter_fix: true,
             tetsu_spar_fix: true,
+            enemy_item_cursor_fix: true,
             jewel_fix: false,
             hp_readout_guard: true,
             heal_numerals: false,
@@ -913,6 +926,7 @@ impl WorldToggles {
         self.exp_rate_permille = EXP_RATE_RETAIL;
         self.fortress_encounter_fix = false;
         self.tetsu_spar_fix = false;
+        self.enemy_item_cursor_fix = false;
         self.jewel_fix = false;
         self.hp_readout_guard = false;
         self.heal_numerals = false;
@@ -995,6 +1009,9 @@ impl WorldToggles {
         }
         if self.tetsu_spar_fix {
             out.push("tetsu_spar_fix");
+        }
+        if self.enemy_item_cursor_fix {
+            out.push("enemy_item_cursor_fix");
         }
         if self.jewel_fix {
             out.push("jewel_fix");
@@ -1096,6 +1113,7 @@ mod fidelity_tests {
                 "shiny_seru",
                 "fortress_encounter_fix",
                 "tetsu_spar_fix",
+                "enemy_item_cursor_fix",
                 "hp_readout_guard",
                 "stone_scale_fix",
                 "bio_castle_approach",
@@ -1128,7 +1146,7 @@ mod fidelity_tests {
         t.bonus_drop = true;
         t.save_anywhere = true;
         t.action_movement = true;
-        assert_eq!(t.retail_deviations().len(), 35);
+        assert_eq!(t.retail_deviations().len(), 36);
         t.pin_retail();
         assert!(t.retail_deviations().is_empty());
     }

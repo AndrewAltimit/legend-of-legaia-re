@@ -74,6 +74,7 @@
     <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
     <tbody>
       <tr><td>Ten flags, listed under the table</td><td><span class="status-badge sb-works">(b) carried</span></td><td>One <code>WorldToggles</code> field each (<a href="#switches">below</a>).</td></tr>
+      <tr><td>(no patcher flag) the Point Card / Lippian Flute aimed at an ally</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::enemy_item_cursor_fix</code>; the patcher has no fix for this softlock.</td></tr>
       <tr><td>(no patcher flag) state-<code>0x51</code> HP-readout park</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::hp_readout_guard</code>; the patcher has no fix for this park.</td></tr>
       <tr><td>(no patcher flag) a Stoned monster left shrunken by Iota</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::stone_scale_fix</code>; the patcher has no fix for this oversight.</td></tr>
       <tr><td>(no patcher flag) the Bio Castle's west-only door</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::bio_castle_approach</code>, an enhancement: the patcher does not move the door.</td></tr>
@@ -111,6 +112,7 @@
       <tr><td>EXP rate</td><td><code>--exp-rate MULT</code> (<code>0.1..=5</code>)</td><td>1x</td><td>1x</td></tr>
       <tr><td>Fortress battles fix</td><td><code>--no-fortress-encounter-fix</code></td><td>on</td><td>off</td></tr>
       <tr><td>Tetsu spar order fix</td><td><code>--no-tetsu-spar-fix</code></td><td>on</td><td>off</td></tr>
+      <tr><td>Enemy items aim at enemies</td><td><code>--no-enemy-item-cursor-fix</code></td><td>on</td><td>off</td></tr>
       <tr><td>Boss casts respect jewels</td><td><code>--jewel-fix</code></td><td>off</td><td>off</td></tr>
       <tr><td>Battle freeze guard</td><td><code>--no-hp-readout-guard</code></td><td>on</td><td>off</td></tr>
       <tr><td>Stoned foes keep their size</td><td><code>--no-stone-scale-fix</code></td><td>on</td><td>off</td></tr>
@@ -126,10 +128,11 @@
   </table>
   <p>A launcher or page slider cycles a fixed step list that starts at retail; the flags take any value in range.</p>
   <h3 id="defaults">Why some switches default on</h3>
-  <p>The four fixes default on because a game the defect never touched plays identically with them on:</p>
+  <p>The five fixes default on because a game the defect never touched plays identically with them on:</p>
   <ul class="bullets">
     <li>the Fortress fix changes nothing on a save without the stale flag;</li>
     <li>the Tetsu fix changes nothing in a game that sparred after the measuring;</li>
+    <li>the enemy-item cursor fix changes nothing for a player who never steps the Point Card or the Lippian Flute off the monster row;</li>
     <li>the readout guard is an identity while retail&rsquo;s readout invariant holds;</li>
     <li>the Stoned-seat rescale changes nothing on an Iota cast with no Stoned monster.</li>
   </ul>
@@ -152,6 +155,11 @@
   <h3 id="tetsu-spar-fix">Tetsu spar order fix</h3>
   <p>In <code>town01</code> a field script reads flag <code>0x20C</code> (the spar counts) as set once the spar and the measuring both are, so a spar with Tetsu fought before Mei measures Vahn still lets the hunters return.</p>
   <p>Retail never counts it and the story stops (<a href="../writeups/glitches/field-sequence-breaks.html#tetsu-spar-before-measuring">field sequence breaks</a>). The flag bank is left as retail wrote it.</p>
+
+  <h3 id="enemy-item-cursor-fix" data-doc-sub="enemy-items-aim-at-enemies">Enemy items aim at enemies</h3>
+  <p>The battle Item window&rsquo;s single-enemy picker, which serves the Point Card and the Lippian Flute, walks the monster row only and confirms only a living monster (<code>InventoryUseSession::step_target_cursor</code>, <code>target_on_effect_side</code>).</p>
+  <p>Retail&rsquo;s picker (state <code>0x5B</code> of <code>FUN_801D0748</code>) builds its target ring around the acting member&rsquo;s stored target before it checks that the target is a monster (<code>0x801D18F8</code> against <code>0x801D1918..0x801D1950</code>), so an ally that member&rsquo;s last heal aimed at sits one Left from the first monster, and the confirm takes it. A Point Card spent there writes the ally&rsquo;s HP with no readout seed and parks the action in state <code>0x51</code>; the flute&rsquo;s kill leaves the ally standing at 0 HP (<a href="../writeups/glitches/items-and-equipment.html#enemy-items-aimed-at-an-ally">enemy items aimed at an ally</a>).</p>
+  <p>Off, the engine runs retail&rsquo;s picker (<code>World::retail_enemy_item_input</code>, the ring in <code>BattleState::item_enemy_ring</code>), and the Point Card&rsquo;s discharge seeds no readout, so with the battle freeze guard off too the fight parks as retail&rsquo;s does.</p>
 
   <h3 id="jewel-fix">Boss casts respect jewels</h3>
   <p>Seven capture-class boss casts roll through the resist-respecting wrapper <code>FUN_801DD4B0</code> instead of the bypass <code>FUN_801DD6B4</code>.</p>

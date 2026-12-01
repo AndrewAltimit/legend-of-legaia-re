@@ -373,6 +373,10 @@ pub struct StreamResampler {
     /// the clock from where it stopped. Set via
     /// [`AudioOut::set_sequencer_paused`].
     sequencer_paused: bool,
+    /// The voice records the last closed sequence left on the BGM slot,
+    /// adopted by the next one installed ([`Self::close_sequencer`],
+    /// [`Self::install_sequencer`]).
+    tails: sequencer::TailRecords,
     /// Optional pending sequencer to install once the current fade-out
     /// reaches zero. `None` when no crossfade is in progress.
     pending_seq: Option<Sequencer>,
@@ -410,6 +414,13 @@ pub struct StreamResampler {
     /// engine, and any XA stream all keep ticking, so unmuting resumes
     /// exactly where playback would have been - no state is torn down.
     muted: bool,
+    /// The host's hold (*Pause when not focused*, engine-only): while set,
+    /// [`Self::next_frame`] returns silence and advances nothing - not the
+    /// sequencer's clock, the SPU voices, an XA cursor or a fade - so the
+    /// music stops where the game stopped and releasing it picks up on the
+    /// same sample. Unlike [`Self::muted`], which keeps the producers
+    /// running so a mute never desyncs the score from the game.
+    held: bool,
     /// Host master volume (engine-only; retail has no equivalent): the
     /// finished frame, XA included, is scaled by this after the downmix.
     /// `1.0` (the default) leaves the mix bit-identical - the level every
@@ -457,6 +468,7 @@ impl StreamResampler {
             spu,
             sequencer: None,
             sequencer_paused: false,
+            tails: sequencer::TailRecords::none(),
             pending_seq: None,
             master_fade: 1.0,
             fade_target: 1.0,
@@ -467,6 +479,7 @@ impl StreamResampler {
             switch_fade: None,
             downmix: false,
             muted: false,
+            held: false,
             master_gain: 1.0,
             prev: (0, 0),
             cur: (0, 0),
@@ -483,6 +496,9 @@ impl StreamResampler {
     /// The `master_fade` multiplier is applied to the SPU contribution only
     /// (not XA) so BGM cross-fades don't interrupt ambient / dialogue audio.
     pub fn next_frame(&mut self) -> (i16, i16) {
+        if self.held {
+            return (0, 0);
+        }
         // Advance the SPU as many ticks as needed to push `phase` into [0,1).
         while self.phase >= 1.0 {
             // Advance fade one step per SPU tick.
@@ -594,19 +610,19 @@ impl StreamResampler {
                 // A fade-out with nothing to follow: drop the track and
                 // give the SFX voices their master back.
                 self.detach_at_silence = false;
-                if let Some(mut old) = self.sequencer.take() {
-                    old.close(&mut self.spu);
+                if let Some(old) = self.sequencer.take() {
+                    self.close_sequencer(old);
                 }
                 self.master_fade = 1.0;
                 self.fade_target = 1.0;
                 self.fade_step = 0.0;
             } else if self.master_fade == 0.0 {
                 // Fade-out done: swap in pending sequencer if present.
-                if let Some(mut old) = self.sequencer.take() {
-                    old.close(&mut self.spu);
+                if let Some(old) = self.sequencer.take() {
+                    self.close_sequencer(old);
                 }
                 if let Some(seq) = self.pending_seq.take() {
-                    self.sequencer = Some(seq);
+                    self.install_sequencer(seq);
                     // Fade back in at the same rate.
                     self.fade_target = 1.0;
                     // fade_step stays the same (symmetric fade-in).
@@ -652,6 +668,21 @@ impl StreamResampler {
         self.fade_step = self.master_fade.max(1e-3) / samples as f32;
     }
 
+    /// Close a sequence ([`Sequencer::close`]) and keep the voice records it
+    /// leaves on the slot for the next one.
+    fn close_sequencer(&mut self, mut seq: Sequencer) {
+        seq.close(&mut self.spu);
+        self.tails = seq.tail_records(&self.spu);
+    }
+
+    /// Install a sequence on the BGM slot: it opens on the slot the last
+    /// close left, records included ([`Sequencer::adopt_tail_records`]).
+    fn install_sequencer(&mut self, mut seq: Sequencer) {
+        seq.adopt_tail_records(&self.tails, &self.spu);
+        self.tails = sequencer::TailRecords::none();
+        self.sequencer = Some(seq);
+    }
+
     /// End a [`Self::fade_to_silence`] now, wherever its ramp stands. A
     /// no-op with none in flight.
     fn finish_silence(&mut self) {
@@ -661,6 +692,8 @@ impl StreamResampler {
         if let Some(mut seq) = self.sequencer.take() {
             seq.stop(&mut self.spu);
         }
+        // The cut below silences every voice: no record is left to ring.
+        self.tails = sequencer::TailRecords::none();
         self.pending_seq = None;
         let mut mask = 0u32;
         for (i, (slot, v)) in sounding.iter().zip(self.spu.voices.iter()).enumerate() {
@@ -692,11 +725,11 @@ impl StreamResampler {
     fn swap_bgm(&mut self, new_seq: Sequencer, fade_in_samples: u32) {
         self.finish_silence();
         self.detach_at_silence = false;
-        if let Some(mut prev) = self.sequencer.take() {
-            prev.close(&mut self.spu);
+        if let Some(prev) = self.sequencer.take() {
+            self.close_sequencer(prev);
         }
         self.pending_seq = None;
-        self.sequencer = Some(new_seq);
+        self.install_sequencer(new_seq);
         if fade_in_samples == 0 {
             self.master_fade = 1.0;
             self.fade_target = 1.0;
@@ -716,14 +749,14 @@ impl StreamResampler {
     fn attach_sequencer(&mut self, seq: Sequencer) {
         self.finish_silence();
         self.detach_at_silence = false;
-        if let Some(mut prev) = self.sequencer.take() {
-            prev.close(&mut self.spu);
+        if let Some(prev) = self.sequencer.take() {
+            self.close_sequencer(prev);
         }
         self.pending_seq = None;
         self.master_fade = 1.0;
         self.fade_target = 1.0;
         self.fade_step = 0.0;
-        self.sequencer = Some(seq);
+        self.install_sequencer(seq);
     }
 
     /// Close or open the sequencer gate. Closing it keys off the attached
@@ -769,8 +802,8 @@ impl StreamResampler {
     fn detach_sequencer(&mut self) {
         self.finish_silence();
         self.detach_at_silence = false;
-        if let Some(mut seq) = self.sequencer.take() {
-            seq.close(&mut self.spu);
+        if let Some(seq) = self.sequencer.take() {
+            self.close_sequencer(seq);
         }
         self.pending_seq = None;
         self.master_fade = 1.0;
@@ -1277,6 +1310,32 @@ mod tests {
         }
         assert!(saw_b, "the new clip plays");
         assert!(!saw_a, "the old clip stopped on the request");
+    }
+
+    // --- host hold ---
+
+    /// The hold renders silence and moves nothing: on release the stream
+    /// carries on from the cursor it stopped at.
+    #[test]
+    fn the_hold_silences_and_freezes_every_producer() {
+        let mut r = StreamResampler::new(SPU_INTERNAL_RATE);
+        r.xa = Some(make_mono_xa(SPU_INTERNAL_RATE, vec![5000i16; 4096], true));
+        for _ in 0..50 {
+            r.next_frame();
+        }
+        let before = r.xa.as_ref().expect("stream").cursor;
+        r.held = true;
+        for _ in 0..500 {
+            assert_eq!(r.next_frame(), (0, 0), "held render must be zeros");
+        }
+        assert_eq!(
+            r.xa.as_ref().expect("stream").cursor,
+            before,
+            "nothing advanced"
+        );
+        r.held = false;
+        let (l, _) = r.next_frame();
+        assert!((l - 5000).abs() < 50, "resumes at the stream's level: {l}");
     }
 
     // --- master mute gate ---

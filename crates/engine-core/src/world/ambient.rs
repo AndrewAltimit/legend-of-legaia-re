@@ -822,18 +822,13 @@ impl World {
             ActorTickOutcome::Halted | ActorTickOutcome::EndOfBuffer { .. }
         );
 
-        // Morph-lane ramp envelope: retail's per-frame actor tick runs
-        // `FUN_80020740` on parts whose `+0x10` flag word carries the
-        // envelope-active bit `0x1000` (the bit op `0x0A` sets - see
-        // `move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE` and the
-        // `cursor_advance` gate). This is what moves the `+0xA0` lane
-        // weights the VDF render substitution reads back.
-        if state.flags & legaia_engine_vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE != 0 {
-            legaia_engine_vm::vdf_morph::envelope_tick_actor(
-                &mut state,
-                self.clock.frame_step.max(1),
-            );
-        }
+        // Morph-lane ramp envelope: retail's per-frame part tick runs
+        // `FUN_80020740` on a part on a non-zero draw kind `+0x56` whose
+        // `+0x10` flag word carries the envelope-active bit `0x1000` (the
+        // bit op `0x0A` sets; `vdf_morph::part_clip_tick`). This is what
+        // moves the `+0xA0` lane weights the VDF render substitution reads
+        // back.
+        legaia_engine_vm::vdf_morph::part_clip_tick(&mut state, self.clock.frame_step.max(1));
 
         // Mode-4 render tail: the VRAM-rect scroller. Retail gates this arm
         // on `+0x5A == 4` alone (`0x80022CB8`) - no `model_sel` condition,

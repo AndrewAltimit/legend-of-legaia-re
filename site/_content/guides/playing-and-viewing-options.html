@@ -72,7 +72,7 @@
       <tr><td>Smarter monsters</td><td>Monsters aim single-target attacks at your weakest party member, not at random. Harder than the original.</td><td>off</td><td>-</td><td><code>--smart-monsters</code></td></tr>
       <tr><td>Saved-chain Arts list</td><td>In battle, Arts opens a list of your saved combos to pick from, instead of entering each press (<a href="#saved-chain-arts">below</a>).</td><td>off</td><td>-</td><td><code>--arts-saved-list</code></td></tr>
       <tr><td>Reduce flashing</td><td>Softens fast-flashing light effects (a photosensitivity guard). Off shows them exactly as the original does.</td><td>on</td><td>-</td><td>-</td></tr>
-      <tr><td>Pause when not focused</td><td>Hold the game still while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming.</td><td>off</td><td>-</td><td>-</td></tr>
+      <tr><td>Pause when not focused</td><td>Hold the game and its music still while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming.</td><td>off</td><td>-</td><td>-</td></tr>
       <tr><td>Stick dead zone</td><td>How far a controller's stick moves before it walks or moves a cursor, 20% to 80%. Higher ignores a worn stick's drift; lower answers a lighter push.</td><td>50%</td><td>-</td><td>-</td></tr>
     </tbody>
   </table>
@@ -90,6 +90,7 @@
       <tr><td>Save anywhere</td><td>The pause menu's Save works everywhere, not only on the world map and at save points as in the original.</td><td>off</td><td><code>--save-anywhere</code></td></tr>
       <tr><td>Fortress battles fix</td><td>Fixes Jette's fortress having no battles and a dead Door of Light after escaping the floating castle with under a minute left.</td><td>on</td><td>off = <code>--no-fortress-encounter-fix</code></td></tr>
       <tr><td>Tetsu spar order fix</td><td>Sparring with Tetsu before Mei measures you still counts, so the hunters come home. In the original the game cannot go on.</td><td>on</td><td>off = <code>--no-tetsu-spar-fix</code></td></tr>
+      <tr><td>Enemy items aim at enemies</td><td>The Point Card and Lippian Flute aim only at monsters. In the original one press can turn them on your party.</td><td>on</td><td>off = <code>--no-enemy-item-cursor-fix</code></td></tr>
       <tr><td>Boss casts respect jewels</td><td>Elemental jewels and guards protect against the bosses' signature attacks too, which the original lets through.</td><td>off</td><td><code>--jewel-fix</code></td></tr>
       <tr><td>Battle freeze guard</td><td>Stops a rare original bug where a battle freezes with the camera circling forever after a party member's HP gauge stops counting.</td><td>on</td><td>off = <code>--no-hp-readout-guard</code></td></tr>
       <tr><td>Stoned foes keep their size</td><td>After Iota's attack, a monster turned to stone stands back at full size. The original leaves it shrunk to a sliver.</td><td>on</td><td>off = <code>--no-stone-scale-fix</code></td></tr>
@@ -196,10 +197,27 @@
 
   <h3 id="widescreen">Widescreen</h3>
   <p>The view is widescreen by default: <em>Aspect</em> starts on <em>Match window</em>, so the picture fills the window's own shape, and a 4:3 window looks as it always did. <code>4:3</code> is the original picture; <code>16:9</code>, <code>16:10</code> and <code>21:9</code> fix the shape (<code>--aspect</code>, <code>--no-widescreen</code>). It is horizontal-plus - the same height of the world, more of it at the sides - in the field, in battle, on the world map and in the 3D minigames, cutscenes included.</p>
-  <figure class="screenshot">
-    <img src="../img/widescreen-compare.jpg" width="1732" height="508" alt="Rim Elm at 4:3 and at 16:9: the same moment, with more of the village at the sides" loading="lazy">
-    <figcaption>The same moment at <strong>4:3</strong> (left) and <strong>16:9</strong> (right).</figcaption>
+  <figure class="screenshot wipe-compare">
+    <div class="wipe-stage">
+      <video class="wipe-video" loop muted playsinline preload="none" width="1280" height="720"
+             poster="../img/widescreen-wipe.jpg" aria-hidden="true">
+        <source src="../assets/widescreen-wipe.webm" type="video/webm">
+        <source src="../assets/widescreen-wipe.mp4" type="video/mp4">
+      </video>
+      <img class="wipe-poster" src="../img/widescreen-wipe.jpg" width="1280" height="720" alt="" loading="lazy">
+      <div class="wipe-before" aria-hidden="true"></div>
+      <div class="wipe-guides" aria-hidden="true"></div>
+      <span class="wipe-label wipe-label-before">4:3 original</span>
+      <span class="wipe-label wipe-label-after">16:9 widescreen</span>
+      <div class="wipe-handle" role="slider" tabindex="0" aria-label="Comparison divider: the original 4:3 picture to its left, 16:9 widescreen to its right"></div>
+      <button class="wipe-toggle" type="button" aria-pressed="false" aria-label="Pause the video">
+        <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l14-8z"/></svg>
+      </button>
+    </div>
+    <figcaption>Drag the divider: the original <strong>4:3</strong> picture to its left, <strong>16:9</strong> to its right. Both are the same frames from the port; the 4:3 picture is the middle of the 16:9 one, and the dashed lines mark its edges.</figcaption>
   </figure>
+  <script src="../js/wipe-compare.js"></script>
   <ul class="bullets">
     <li>Menus, the HUD, dialog boxes and text keep their 4:3 shape in the middle; fades, flashes and tints cover the whole picture; the title, movies and menu backdrops sit in the middle with black at the sides.</li>
     <li><em>Resolution</em> is separate: <em>Window</em>, <em>Native 240p</em> (426x240 at 16:9), 2x, 3x or 4x, magnified to the window (<code>--render-scale</code>). The PlayStation pixel look always draws its native 240 lines, widened too.</li>
@@ -241,7 +259,7 @@
   <p>The second page applies <a href="playing-and-viewing.html#cheats">the cheats</a> at any time in play. Up / Down pick a cheat, Left / Right choose its level, amount or item (the item row adds one per press, starting on the Healing Leaf), and Cross or <kbd>Enter</kbd> applies it. The three switches flip on Left / Right too. The outcome line appears under the rows.</p>
 
   <h3 id="panel-scenes">Scenes</h3>
-  <p>The third page is the play page's scene list: every town, field area and overworld, grouped as on the page, opened on the scene you stand in (<em>(here)</em>).</p>
+  <p>The third page is the play page's scene list: every town, field area and overworld, grouped as on the page, opened on the scene you stand in (<em>(here)</em>). With an expansion pack loaded its maps head the list as <em>Pack maps</em>; Cross enters one at its first spawn, as <code>--expansion --map</code> does.</p>
   <p>Up / Down pick one, Left / Right move a page, and Cross or <kbd>Enter</kbd> goes there with your party and bag. The scene is seated and staged as a <code>--scene</code> launch or the play page's list seats and stages it: the scene's free-roam visit, entered through one of its doors (<a href="playing-and-viewing.html#scenes">picking a scene</a> has the rules).</p>
   <p>It refuses on the title and in the pause menu, in a fight, a movie or a minigame, and says so under the rows.</p>
 
@@ -268,10 +286,12 @@
     <li><strong>The play page's other debug controls:</strong> <em>Effect outlines</em>, <em>Party</em>, <em>Battle music</em>, <em>Teach the lead</em> (a spell), and <em>Story flag</em> (<a href="playing-and-viewing.html#debug-flags">below</a>).</li>
     <li><strong><em>GameShark file</em>:</strong> <code>--cheat-file</code>'s path, or <code>legaia-codes.txt</code> in the settings folder. The play page's box is a text field; a window has none.</li>
     <li><strong><em>Memory card 2</em>:</strong> the card in the save screen's second port, picked from the launcher's remembered cards and the saves folder. It is the play page's card insert (<a href="playing-and-viewing.html#memory-cards">card 2</a>).</li>
+    <li><strong><em>Expansion pack</em>:</strong> the launcher's remembered pack and every installed or shipped one; Cross loads the picked one in place of the pack playing, as dropping a pack on the window does. It is the play page's pack library. A fight, a movie, a menu, a room, a scene still settling or a pack map the new pack does not carry refuses it; <kbd>End</kbd> then reloads the new pack.</li>
     <li><strong><em>Export session</em>:</strong> the game as it stands, written as <code>session_&lt;scene&gt;_NNN.lgsf</code> in the saves folder. It is the play page's button, and a file the page imports and <code>--resume-save</code> lands (<a href="playing-and-viewing.html#session-files">session files</a>).</li>
     <li><strong><em>Copy report</em>:</strong> what a bug report needs (version, system, scene, settings and the end of the log, no game data) on the clipboard, or in <code>legaia-report.txt</code> in the saves folder where there is no clipboard.</li>
     <li><strong><em>Start a battle here</em>:</strong> the scene's first encounter formation through the normal transition (<code>--battle first</code>, the page's button of the same name).</li>
-    <li><strong>The minigames:</strong> one press each for <em>Fishing</em>, <em>Slot machine</em>, <em>Baka Fighter</em>, <em>Muscle Dome</em> and <em>Dance</em>.</li>
+    <li><strong><em>Back to title</em>:</strong> two presses, as <kbd>Esc</kbd> takes two to quit, put the title card up; refused in a fight, a movie, a menu or a room, as a dropped save is. It is the play page's button of the same name.</li>
+    <li><strong>The minigames:</strong> one press each for <em>Fishing</em>, <em>Slot machine</em>, <em>Baka Fighter</em>, <em>Muscle Dome</em>, <em>Dance</em> and <em>Dance how-to</em> (the tutorial floor, <kbd>U</kbd>; the play page's picker has it too).</li>
     <li><strong><em>Game modes</em> and <em>Trading cards</em>:</strong> the game-mode picker and the trading-card menu.</li>
   </ul>
   <p>The play page has the debug camera and the diagnostics bar as boxes as well as <kbd>F3</kbd> and <kbd>F1</kbd>.</p>

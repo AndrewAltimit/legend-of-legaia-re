@@ -173,6 +173,9 @@ pub struct BootSession<S: AudioSink> {
     pub camera: Camera,
     pub audio: Option<Arc<S>>,
     pub bgm: Option<AudioDirector<S>>,
+    /// The score's note-ons a vsync off the world alone
+    /// ([`crate::score_shadow::ScoreShadow`]), for the frame-cost model.
+    pub score_shadow: crate::score_shadow::ScoreShadow,
     /// Wall-clock frame counter, separate from `host.world.frame` (which
     /// includes pause-time skips when those land).
     pub frames: u64,
