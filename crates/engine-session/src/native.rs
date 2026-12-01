@@ -357,6 +357,7 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_FLOOR_WALK",
             &mut toggles.battle_floor_walk_whole,
         ),
+        ("LEGAIA_BATTLE_LEAF_PARTY", &mut toggles.battle_leaf_party),
         (
             "LEGAIA_BATTLE_DERIVED_FRAME_COST",
             &mut toggles.battle_derived_frame_cost,

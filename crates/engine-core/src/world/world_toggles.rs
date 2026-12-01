@@ -237,6 +237,11 @@ pub struct WorldToggles {
     /// sinks `4` to `37` hblanks under retail. On by default; the session
     /// lowers it from `LEGAIA_BATTLE_FLOOR_WALK=0`.
     pub battle_floor_walk_whole: bool,
+    /// Under [`Self::battle_census_retail_culls`], the seats a short party
+    /// leaves empty taken off the leaves' full-party intercept
+    /// (`frame_clock::leaf_party_shortfall`). On by default; the session
+    /// lowers it from `LEGAIA_BATTLE_LEAF_PARTY=0`.
+    pub battle_leaf_party: bool,
     /// Which machine's CD response timing a battle frame's cost reads while a
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
@@ -847,6 +852,7 @@ impl WorldToggles {
             battle_derived_frame_cost: false,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
+            battle_leaf_party: true,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,

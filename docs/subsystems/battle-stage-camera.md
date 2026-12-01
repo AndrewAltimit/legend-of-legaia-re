@@ -2261,6 +2261,24 @@ to `.992` / `.994`, Vahn's Chain `.966` / `.982`, Dragon Fangs `.868` to `.890`)
 `.9849` to `.9882` with none down (Kemaro `.897` to `.970`, Mush Mush `.897` to `.953`),
 enemy casts `.9620` to `.9634`.
 
+**A short party.** The leaves' constants stand on full parties, so their intercept holds three
+members' work that no counted unit carries: each seat's actor pass through the tick walk
+`FUN_8002519C`, its share of the frame driver `FUN_80046A20` and its HUD row in the template
+tick `FUN_8004DA00`. The retail interpreter reads those at `16231` / `11752` / `6969` cycles
+on a lone Vahn (`battle_rikuroa_party_vahn_chain_open`) and `34671` / `18446` / `9484` on a
+full party (`battle_jou_party_vahn_chain_open`), `13825` a member. Unpriced, every film of a
+one-member party read `11` to `12` hblanks over retail on its unloaded census frames, against
+`1.2` on full parties, and the Rikuroa Caruban fight crossed the `0x1FF` rung six passes ahead
+of retail's. The leaves take the empty seats off (`frame_clock::leaf_party_shortfall`,
+`WorldToggles::battle_leaf_party`, on; `LEGAIA_BATTLE_LEAF_PARTY=0` restores the full-party
+intercept). On the films of short parties it trades: the enemy casts' step agrees with
+retail's on `.945` of frames against `.929` (Blazing Slash's capture band `.94` against `.78`)
+and their camera reads `2.27` px against `2.33`, while the monster strikes fall `.996` to
+`.969` and Caruban's strike reads `.916` against `.940`: its frames straddle the `0x1FF` rung
+(retail `490..540`), and the full-party intercept had held one retail spike's sixteen-frame
+step. Image means move `.0005` or less. Grade `capture` (runner) for the cycles, `capture`
+(films) for the offset.
+
 <a id="the-knife-edge-on-retails-own-code"></a>
 
 **The knife edge on retail's own code.** Dragon Fangs' drift is one frame's step. Run on

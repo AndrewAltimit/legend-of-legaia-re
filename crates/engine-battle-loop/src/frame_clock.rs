@@ -740,6 +740,27 @@ pub const LEAF_UNIT_MILLI: [u32; 11] = [138, 132, 49, 103, 118, 30, 605, 717, 29
 /// the fit reads on these frames.
 pub const LEAF_TICK_MILLI: u32 = 426;
 
+/// What a seated party member adds to a battle frame outside the units
+/// [`leaf_frame_work`] counts, in cycles: its actor's pass through the tick
+/// walk `FUN_8002519C`, its share of the frame driver `FUN_80046A20` and
+/// its HUD row's packets in the template tick `FUN_8004DA00`. The retail
+/// interpreter (`retail-exec battle-cost --mode parts`) reads those three at
+/// `16231` / `11752` / `6969` cycles on a lone Vahn
+/// (`battle_rikuroa_party_vahn_chain_open`) and `34671` / `18446` / `9484`
+/// on a full party (`battle_jou_party_vahn_chain_open`), `13825` a member.
+/// The leaves' fit stands on full parties, so its intercept holds three;
+/// unpriced, every film of a one-member party read `11..12` hblanks over
+/// retail on its unloaded census frames, against `1.2` on full parties.
+pub const LEAF_PARTY_MEMBER_CYCLES: u32 = 13_825;
+
+/// [`LEAF_PARTY_MEMBER_CYCLES`] for the seats a party of `members` leaves
+/// empty, in hblanks: what [`leaf_frame_work`]'s full-party intercept
+/// overcounts.
+pub const fn leaf_party_shortfall(members: u8) -> u16 {
+    let empty = 3u32.saturating_sub(if members == 0 { 1 } else { members as u32 });
+    ((empty * LEAF_PARTY_MEMBER_CYCLES + CYCLES_PER_HBLANK / 2) / CYCLES_PER_HBLANK) as u16
+}
+
 /// The units [`leaf_frame_work`] prices, in [`LEAF_UNIT_MILLI`]'s order.
 pub const fn leaf_units(u: &crate::derived_cost::DerivedUnits, shadows: u32) -> [u32; 11] {
     [
@@ -1367,6 +1388,17 @@ impl RetailRandTrack {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A full party is the leaves' fit; each empty seat comes off at the
+    /// interpreter's `13825` cycles, and an empty count reads as one member.
+    #[test]
+    fn a_short_party_takes_its_empty_seats_off_the_leaves() {
+        assert_eq!(leaf_party_shortfall(3), 0);
+        assert_eq!(leaf_party_shortfall(2), 6);
+        assert_eq!(leaf_party_shortfall(1), 13);
+        assert_eq!(leaf_party_shortfall(0), 13);
+        assert_eq!(leaf_party_shortfall(4), 0);
+    }
 
     /// The `--cd-trace` recordings' `CdlReadS`-to-`Pause` spans, each within a
     /// vsync of the tail.

@@ -166,7 +166,13 @@ impl World {
                         } else {
                             floor
                         };
-
+                        let short = if self.toggles.battle_leaf_party {
+                            legaia_engine_battle_loop::frame_clock::leaf_party_shortfall(
+                                self.party.party_count,
+                            )
+                        } else {
+                            0
+                        };
                         legaia_engine_battle_loop::frame_clock::leaf_frame_work(
                             &u,
                             c.shadows,
@@ -174,6 +180,7 @@ impl World {
                             self.battle_frame_tick_cost(),
                         )
                         .saturating_add(walk)
+                        .saturating_sub(short)
                     }
                     _ => line,
                 };
