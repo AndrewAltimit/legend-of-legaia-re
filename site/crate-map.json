@@ -1283,6 +1283,7 @@
     "engine-screens",
     "engine-session",
     "engine-shell",
+    "engine-ui",
     "engine-world-views",
     "parity",
     "render-kernels",
@@ -2258,7 +2259,8 @@
    "scope": "The two per-actor motion VMs: <code>motion_vm</code> (<code>FUN_8003774C</code>, pursue / patrol / face-target) and <code>ambient_motion</code> (<code>FUN_80038158</code>, scripted motion over MAN tail-section 1).",
    "dependents": [
     "engine-core",
-    "engine-field"
+    "engine-field",
+    "parity"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-motion-vm/README.md"
   },
@@ -2950,6 +2952,7 @@
    "package": "legaia-engine-ui",
    "deps": [
     "engine-battle-vm",
+    "engine-camera",
     "engine-expansion",
     "engine-modes",
     "expansion-format",
@@ -2961,7 +2964,6 @@
     "ui-formats"
    ],
    "dev_deps": [
-    "engine-camera",
     "engine-field",
     "mednafen",
     "ram-image"
@@ -2994,7 +2996,8 @@
     "shop_screen",
     "slot_cabinet",
     "slot_paylines",
-    "text_lines"
+    "text_lines",
+    "ui_layout"
    ],
    "band": "kernels",
    "track": "engine",
@@ -3728,7 +3731,9 @@
     "release-version",
     "web-expansion"
    ],
-   "dev_deps": [],
+   "dev_deps": [
+    "engine-audio"
+   ],
    "bins": [
     "legaia-mod"
    ],
@@ -3858,6 +3863,7 @@
     "engine-menus",
     "engine-minigames",
     "engine-mode",
+    "engine-motion-vm",
     "engine-save-state",
     "engine-scene",
     "engine-scene-host",
