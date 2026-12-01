@@ -118,8 +118,16 @@ impl LegaiaRuntime {
                 scale,
             )
         };
+        // The screen a press left leads each carry's list: the UI layout
+        // places it as that screen.
+        let carried = |c: &std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
+                       at: usize| at..at + c.borrow().carried();
+        let at = sprites.len();
         sprites.extend(carry(&menu.sprite_carry, screen.sprites));
+        let leaving_sprites = carried(&menu.sprite_carry, at);
+        let at = texts.len();
         texts.extend(carry(&menu.text_carry, screen.texts));
+        let leaving_texts = carried(&menu.text_carry, at);
         // A held notice's window covers the screen's text under it; the
         // text pass runs after every sprite, so the covered glyphs go.
         legaia_engine_ui::pause_menu::occlude_under_menu_notices(
@@ -151,6 +159,9 @@ impl LegaiaRuntime {
 
         // Nothing past the game area: a parked or sliding window would show
         // in a wide canvas's margins (the native window clips the same).
+        // The UI layout measures the windows whole (`apply_windows_measured`):
+        // the lists before the clip, index for index.
+        let (whole_sprites, whole_texts) = (sprites.clone(), texts.clone());
         let clip_rects = menu_ctx().rects;
         legaia_engine_ui::pause_menu::clip_to_stage_with(&mut sprites, origin, scale, &clip_rects);
         legaia_engine_ui::pause_menu::clip_to_stage_with(&mut texts, origin, scale, &clip_rects);
@@ -159,7 +170,7 @@ impl LegaiaRuntime {
         // the save select's composition, placed whole (`UiGroup::Save`).
         // While menu windows slide to or from it they share the frame, and
         // the menu's rules place it all.
-        let windows = menu_ctx().rects.pause_windows();
+        let windows = menu_ctx().rects.pause_windows_closing(&closing, pending);
         let saving = matches!(
             menu.sub.as_ref().map(|PlaySub::Session(s)| s.as_ref()),
             Some(FieldMenuSubsession::Save(_))
@@ -172,11 +183,15 @@ impl LegaiaRuntime {
                 &mut [&mut sprites, &mut texts],
             );
         } else {
-            self.apply_ui_layout_windows(
+            self.apply_ui_layout_windows_measured(
                 legaia_engine_ui::ui_layout::UiGroup::Menu,
                 surface_w,
                 surface_h,
                 &mut [&mut sprites, &mut texts],
+                legaia_engine_ui::ui_layout::Measure {
+                    unclipped: &[&whole_sprites, &whole_texts],
+                    leaving: &[leaving_sprites, leaving_texts],
+                },
                 &windows,
             );
         }

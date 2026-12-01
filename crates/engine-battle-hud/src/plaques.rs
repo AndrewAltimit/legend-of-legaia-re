@@ -724,6 +724,24 @@ pub fn battle_begin_tab_offset(world: &legaia_engine_core::world::World) -> (i32
     (LogLaunch::seat_dy(g, ax, bx), LogLaunch::seat_dy(g, ay, by))
 }
 
+/// Where the glide behind [`battle_begin_tab_offset`] raised the tab, as an
+/// offset from its seat: the round prompt's `Begin` (or the flee confirm's
+/// `Run`) seat while the tab walks up to the trail, `(0, 0)` with no such
+/// glide (the commit confirm's exit leaves from the seat itself).
+pub fn battle_begin_tab_from(world: &legaia_engine_core::world::World) -> (i32, i32) {
+    if commit_exit(world).is_some() {
+        return (0, 0);
+    }
+    let ((ax, ay), (bx, by)) = if run_confirm_glide(world).is_some() {
+        RUN_TAB_SEATS
+    } else if ring_open_glide(world).is_some() {
+        BEGIN_TAB_SEATS
+    } else {
+        return (0, 0);
+    };
+    (ax - bx, ay - by)
+}
+
 /// How far right of its seat the ring's AP plate sits this frame: record
 /// `0x52` sliding in as the ring opens. `0` at rest.
 pub fn battle_ring_ap_plate_dx(world: &legaia_engine_core::world::World) -> i32 {

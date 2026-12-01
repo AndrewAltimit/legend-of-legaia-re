@@ -231,10 +231,7 @@ pub fn battle_hud_frame_draws(
     // `noa_levelup_banner`: the two framed windows over the bare battle
     // scene) - the readout comes down with the last action.
     if w.battle.battle_result_screen_active() {
-        return BattleHudDraws {
-            text: Vec::new(),
-            sprites: Vec::new(),
-        };
+        return BattleHudDraws::default();
     }
     let slots = battle_hud_slot_views(inputs.hud);
     let popups = battle_hud_popup_views(inputs.hud);
@@ -319,6 +316,7 @@ pub fn battle_hud_frame_draws(
             begin_tab: bh::battle_begin_tab_visible(w) || bh::battle_run_tab_alone(w),
             run_tab: bh::battle_run_tab_alone(w),
             begin_tab_offset: bh::battle_begin_tab_offset(w),
+            begin_tab_from: bh::battle_begin_tab_from(w),
             third_tab: third_tab.as_deref(),
             third_tab_glide: third_tab_glide
                 .as_ref()
@@ -958,6 +956,21 @@ fn target_lines(
             text_draws_for(&font.layout_ascii(&line), (BATTLE_MENU_X, my), MENU_WHITE)
         }
     }
+}
+
+/// The battle HUD's tabs on a glide between the HUD's centre and its
+/// breadcrumb trail this frame, for the UI layout
+/// (`legaia_engine_ui::ui_layout::apply_glides`): the builder's own
+/// ([`legaia_engine_ui::BattleHudDraws::glides`]). Empty outside a battle.
+pub fn battle_layout_glides(
+    inputs: &BattleScreenInputs<'_>,
+    surface_w: u32,
+    surface_h: u32,
+) -> Vec<legaia_engine_ui::ui_layout::Glide> {
+    if inputs.world.mode != SceneMode::Battle {
+        return Vec::new();
+    }
+    battle_hud_frame_draws(inputs, surface_w, surface_h).glides
 }
 
 /// The battle overlay's text list, in surface pixels: in a battle the HUD

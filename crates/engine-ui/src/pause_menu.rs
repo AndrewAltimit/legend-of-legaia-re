@@ -289,20 +289,59 @@ impl<'a> MenuRects<'a> {
     /// (`ui_layout::apply_windows`): its frame where it is drawn this frame
     /// and at its descriptor home. Empty without a live list.
     pub fn pause_windows(&self) -> Vec<crate::ui_layout::WindowElement> {
+        self.pause_windows_closing(&[], false)
+    }
+
+    /// [`Self::pause_windows`] and each window the list is closing, at the
+    /// live origin the walker has carried it to, with the list's `pending`
+    /// flag (`field_menu_dispatch::pause_screen_carry`): a closing window's
+    /// carried draws ride it out by its home, as they rode it in, instead
+    /// of each landing in whichever column its slide crosses.
+    ///
+    /// On a pending frame the origins stand every window any screen's
+    /// program creates on its park, while the screen drawn is the one the
+    /// press left: a window off its home is
+    /// [`crate::ui_layout::WindowRole::Parked`], part of the screen only
+    /// where something is drawn in it.
+    pub fn pause_windows_closing(
+        &self,
+        closing: &[(usize, (i32, i32))],
+        pending: bool,
+    ) -> Vec<crate::ui_layout::WindowElement> {
         let Some(live) = self.live else {
             return Vec::new();
         };
         let frame = |(x, y, w, h): (i32, i32, i32, i32)| [x - 8, y - 8, w + 16, h + 16];
+        use crate::ui_layout::WindowRole;
+        // Drawn, the window's whole draw ([`window_draw_extent`]): a draw it
+        // makes past its descriptor rect belongs to it all the same. At
+        // home, its descriptor rect.
+        let element = |id: usize, (lx, ly): (i32, i32), role: WindowRole| {
+            let home = self.home_rect(id);
+            let at_home = (lx, ly) == (home.0, home.1);
+            let (ex, ey, w, h) = window_draw_extent(self, id);
+            let drawn = frame((lx + ex, ly + ey, w, h));
+            let home = frame(home);
+            crate::ui_layout::WindowElement {
+                drawn,
+                home,
+                // On a pending frame a window off its home stands on its
+                // park: not on the list, or not yet moved.
+                role: if pending && role == WindowRole::Open && !at_home {
+                    WindowRole::Parked
+                } else {
+                    role
+                },
+            }
+        };
         live.iter()
             .enumerate()
-            .filter_map(|(id, o)| {
-                let (lx, ly) = (*o)?;
-                let home = self.home_rect(id);
-                Some(crate::ui_layout::WindowElement {
-                    drawn: frame((lx, ly, home.2, home.3)),
-                    home: frame(home),
-                })
-            })
+            .filter_map(|(id, o)| Some(element(id, (*o)?, WindowRole::Open)))
+            .chain(
+                closing
+                    .iter()
+                    .map(|&(id, at)| element(id, at, WindowRole::Leaving)),
+            )
             .collect()
     }
 
@@ -2180,6 +2219,7 @@ type StageRect = (i32, i32, i32, i32);
 #[derive(Debug, Clone, Default)]
 pub struct PauseScreenCarry {
     last: Option<(Vec<TextDraw>, LiveWindowOrigins)>,
+    carried: usize,
 }
 
 impl PauseScreenCarry {
@@ -2200,6 +2240,7 @@ impl PauseScreenCarry {
         origin: (i32, i32),
         scale: u32,
     ) -> Vec<TextDraw> {
+        self.carried = 0;
         let Some(origins) = origins else {
             self.last = None;
             return now;
@@ -2254,7 +2295,7 @@ impl PauseScreenCarry {
         // Each draw with the window it belongs to: a carried draw rides its
         // closing window, a draw of the new screen belongs to the lowest open
         // window its corner stands in (none: drawn whole).
-        let mut tagged: Vec<(Option<usize>, TextDraw)> = snap
+        let mut tagged: Vec<(bool, Option<usize>, TextDraw)> = snap
             .iter()
             .filter_map(|d| {
                 let (id, _, (dx, dy)) = moving
@@ -2264,7 +2305,7 @@ impl PauseScreenCarry {
                 let mut d = *d;
                 d.dst.0 += dx;
                 d.dst.1 += dy;
-                Some((Some(*id), d))
+                Some((true, Some(*id), d))
             })
             .collect();
         tagged.extend(now.into_iter().map(|d| {
@@ -2272,7 +2313,7 @@ impl PauseScreenCarry {
                 .iter()
                 .find(|(_, f)| inside(*f, d.dst.0, d.dst.1))
                 .map(|&(id, _)| id);
-            (id, d)
+            (false, id, d)
         }));
         // Retail's draw walker `FUN_80031D00` walks the list in order, and
         // the create `FUN_80032434` keeps it sorted by ascending id
@@ -2285,7 +2326,7 @@ impl PauseScreenCarry {
         // draw every text quad after every sprite, so a draw keeps only what
         // no lower window's frame covers.
         let mut out = Vec::with_capacity(tagged.len());
-        for (id, d) in tagged {
+        for (carried, id, d) in tagged {
             let Some(id) = id else {
                 out.push(d);
                 continue;
@@ -2298,9 +2339,21 @@ impl PauseScreenCarry {
                 }
                 parts = kept;
             }
+            if carried {
+                self.carried += parts.len();
+            }
             out.extend(parts);
         }
         out
+    }
+
+    /// How many draws at the head of the last [`Self::frame`]'s list are the
+    /// screen a press left, its windows on their way out: the UI layout
+    /// places them as that screen (`ui_layout::apply_windows_measured`),
+    /// which the windows' rects alone cannot tell where the two screens'
+    /// windows overlap.
+    pub fn carried(&self) -> usize {
+        self.carried
     }
 }
 

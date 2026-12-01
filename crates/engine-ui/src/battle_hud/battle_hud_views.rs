@@ -497,6 +497,11 @@ pub struct BattleHudFrame<'a> {
     /// (`engine-battle-hud::battle_begin_tab_offset`). `(0, 0)` at
     /// rest.
     pub begin_tab_offset: (i32, i32),
+    /// Where that walk started, as the same offset
+    /// (`engine-battle-hud::battle_begin_tab_from`): the UI layout places
+    /// the tab along it ([`crate::ui_layout::Glide`]). `(0, 0)` with no
+    /// walk.
+    pub begin_tab_from: (i32, i32),
     /// The lone tab reads `Run`, not `Begin`: the flee confirm `0x32`
     /// (`engine-battle-hud::battle_run_tab_alone`).
     pub run_tab: bool,
@@ -652,6 +657,10 @@ pub struct BattleHudFrame<'a> {
 pub struct BattleHudDraws {
     pub text: Vec<TextDraw>,
     pub sprites: Vec<SpriteDraw>,
+    /// The tabs on a glide between the round prompt or the command windows
+    /// and the breadcrumb trail, in stage pixels, for the UI layout
+    /// ([`crate::ui_layout::apply_glides`]).
+    pub glides: Vec<crate::ui_layout::Glide>,
 }
 
 /// Shared host toggle for the diagnostic battle readout (and the engine's

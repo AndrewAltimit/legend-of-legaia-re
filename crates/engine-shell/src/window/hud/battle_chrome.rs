@@ -50,4 +50,21 @@ impl PlayWindowApp {
             surface_h,
         )
     }
+
+    /// The battle HUD's tabs on a glide, for the UI layout
+    /// (`battle_screens::battle_layout_glides`, the page's call too).
+    pub(in crate::window) fn battle_layout_glides(
+        &self,
+        surface_w: u32,
+        surface_h: u32,
+    ) -> Vec<legaia_engine_ui::ui_layout::Glide> {
+        if self.save_menu.is_none() || self.boot_ui.is_active() {
+            return Vec::new();
+        }
+        legaia_engine_screens::battle_screens::battle_layout_glides(
+            &self.battle_screen_inputs(),
+            surface_w,
+            surface_h,
+        )
+    }
 }
