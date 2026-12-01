@@ -234,11 +234,12 @@ pub const PALMA_SETTLE_PHASE: u8 = 0xC8;
 /// globals land straight on these values every pass.
 fn palma_sweep(phase: u8, t: i32, lead_down: bool) -> ArmDirection {
     let (pitch, yaw, tr_y, tr_z) = palma_sweep_globals(phase, t, lead_down);
-    // TR z lands as stored, not through the builder's prescale.
+    // TR z lands as stored, not through the builder's prescale, and a
+    // store arms no walker task (`frames` `0`).
     ArmDirection {
         tr_z_store: Some(tr_z),
         roll_store: Some(palma_sweep_roll(phase, t)),
-        ..cut([pitch, yaw], [0, tr_y, raw_tr_z(tr_z)], [0; 3], 1)
+        ..cut([pitch, yaw], [0, tr_y, raw_tr_z(tr_z)], [0; 3], 0)
     }
 }
 

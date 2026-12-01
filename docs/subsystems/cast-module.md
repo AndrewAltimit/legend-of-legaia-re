@@ -5504,6 +5504,27 @@ is the module's, moved with two kernels:
   reads: PROT 0962's arm-2 shot turns the yaw from `2484` onto `0x011`
   under arm 3's TR z drift and holds there.
 
+A **one-frame cut spends its arc exactly on a step-`1` pass.** Over one
+frame the builder's increment is the whole gap, so on a pass whose step is
+`1` the walker takes the arc to `0`, which `bgez` at `0x8002151C` does not
+count as landed: the task lives one more pass, adds the increment again and
+stores every lane back onto the endpoint, the angles because their arcs go
+negative and the translation and focus lanes because they stand at or past
+it. Whatever the next arm drifts onto a lane the cut moved is spent on that
+pass. PROT 0918's arm 0 cuts TR z onto `3276` and arm 1 adds `2 * scalar *
+step` from the next pass; a `0x90` recording holds `3276` on two vsyncs and
+climbs from the third, which the port reads row for row once the cut walks
+as the walker does. Over the 29 Seru films the rows whose camera parts from
+the recording's fall on eleven and rise on none (`0x90` `383` to `27`, Spoon's
+`0x91` `432` to `15`, Terra's `0x9F` `1299` to `658`), the image means level. On a step of `2` or more the first pass overshoots the arc
+and the task ends there. A module that stores the camera globals itself
+arms no task at all: PROT 0917's arms 3..6 and `0xC` and PROT 0928's arms 3
+and 4 write them with `sw` / `sh` and call no builder (arm 5's stores at
+`0x801F6FB4..0x801F6FD4`), so a drift after one of them stands. The port
+hands those directors' stores in as shots of `0` frames, which land at once
+and arm nothing; kept alive like a cut, Barra's arm-4 store spends the arm-5
+pull and its film reads `.938` for `.949`. Grade `disassembly` + `capture`.
+
 Port: `cast_module_camera` (`ModuleCountdown`, `ModuleFollow`; the shot itself,
 `ModuleShot`, is `battle_cam_script`'s) with one director per module. A director runs on the phase the body is about
 to run and withholds the body's pass while an arm's gate holds. The battle
