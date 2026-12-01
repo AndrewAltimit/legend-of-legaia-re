@@ -371,15 +371,20 @@ Structural facts, read from the raw table:
   retail's sub-triangle corners, and the colours (corners `0` / `0x80` cued by the
   level) matched packet for packet: the split was right, the older pairs' seat was not.
   The leaf lists each `GT3`'s corners in the reverse of the port's order
-  (staged index bytes `0x50 0x30 0x00` and siblings at `0x80045BB4..0x80045BE0`);
-  the port keeps the parent quad's winding for the host's face cull, and a
-  `GT3` rasterises the same either way. **A back-facing quad derails it.** The
+  (staged index bytes `0x50 0x30 0x00` and siblings at `0x80045BB4..0x80045BE0`),
+  and in that order the rim triangles `(1, 3, 4)` / `(2, 4, 5)` of every edge wind
+  against the quad. The port turns each such triangle to the parent quad's winding
+  (`sprite_arm::subdivide_quad_quad_wound`) for the host's face cull, and a `GT3`
+  rasterises the same either way: culled per triangle in the leaf's order, a
+  single-sided split quad drew as its inner diamond (PROT 0922's card on Puera's
+  arms 4 and 5, colour word `0x60000000`, `.886` / `.891` to `.999` / `1.000` on the
+  plain `0x94` film). **A back-facing quad derails it.** The
   winding reject (`bltz` at `0x80045C54`) loops back without the `addiu a1,a1,0x24`
   the drawn path takes at `0x80045C5C`, so every remaining prim of the group
   re-reads the culled one and the group walk resumes `0x24` bytes past it, off
-  its next header. Only a single-sided word reaches the reject; every shipped
-  bank-3 word found (`0xE9`, PROT 0903's fire tunnel) carries the double-sided
-  bit `0x08`. The differential `quad_split` runs the leaf through the
+  its next header. Only a single-sided word reaches the reject. PROT 0903's fire
+  tunnel (`0xE9`) carries the double-sided bit `0x08`; PROT 0922's card
+  (`0x60000000`) does not. The differential `quad_split` runs the leaf through the
   dispatcher against the port with the GTE seeded.
   **The leaf rejects whole quads before it splits.** `RTPT` over corners
   `0..=2` and `NCLIP`, masked by the dispatcher's word (`0x7FFFFFFF` for a word

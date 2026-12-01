@@ -88,13 +88,13 @@ pub fn sprite_arm_vram_mesh(s: &ActorState) -> Option<legaia_tmd::mesh::VramMesh
     if splits_into_gt3s(&quad, &colour) {
         // Handler bank 3's gouraud-textured quad leaf `FUN_80045BB4`: the
         // quad goes out as sixteen `GT3`s, each cued per vertex.
-        use legaia_render_kernels::sprite_arm::{SplitVertex, subdivide_quad};
+        use legaia_render_kernels::sprite_arm::{SplitVertex, subdivide_quad_quad_wound};
         let corners = std::array::from_fn(|c| SplitVertex {
             pos: quad.verts[c],
             rgb: quad.rgb,
             uv: quad.uvs[c],
         });
-        let tris = subdivide_quad(corners);
+        let tris = subdivide_quad_quad_wound(corners);
         let mut mesh = legaia_tmd::mesh::VramMesh {
             positions: Vec::with_capacity(tris.len() * 3),
             uvs: Vec::with_capacity(tris.len() * 3),
