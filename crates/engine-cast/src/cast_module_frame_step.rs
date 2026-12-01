@@ -1563,6 +1563,10 @@ pub const CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     (0xAF, 1, 0, 3),
     (0xAF, 1, 20, 4),
     (0xAF, 1, 57, 3),
+    // rugi_rogue_pre_rogue_wind__B0
+    (0xB0, 1, 1, 3),
+    (0xB0, 1, 4, 4),
+    (0xB0, 50, 16, 3),
     // rugi_rogue_pre_rogue_thunder__B1
     (0xB1, 1, 0, 3),
     (0xB1, 1, 4, 4),
@@ -1570,6 +1574,9 @@ pub const CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     (0xB1, 100, 17, 3),
     (0xB1, 102, 32, 4),
     (0xB1, 102, 35, 3),
+    // rugi_rogue_pre_rogue_flame__B2
+    (0xB2, 1, 1, 3),
+    (0xB2, 1, 4, 4),
     // chitei2_cort_pre_mystic_circle__B7
     (0xB7, 4, 0, 3),
     (0xB7, 4, 14, 4),
