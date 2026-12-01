@@ -1813,6 +1813,16 @@ member is scored at all: `battle_balden_verial_strike`'s replay aimed at Gala wh
 retail's Verial walked to Noa, and `battle_ropeway_curry_devil_strike`'s at Noa
 for Vahn.
 
+A party attack has the twin miss. The replay plays the earlier members' swings of the
+capture's round again, and a harvest's raised pool kept retail's target standing
+where the replay's swings strike it down, so the acting seat's art lands on the next
+monster: `jou_gala_heavens_drop_strike_h6`'s Noa killed slot `3`, Gala's Heaven's Drop
+struck slot `5`, and its camera read `.850`. A run whose acting seat stands on another
+target than the capture's `+0x1DD` is kept only as a fallback, and the streams run
+again with the other members on Spirit (`RetailBattle::party_spare`, the drive's
+`spare`), the headless twin of the film's re-record. Both Heaven's Drop states then
+read `camera` `1.000`.
+
 A prompt capture's child runs past the seed's sample on purpose. The seed
 samples sixty ticks after the first prompt (`BATTLE_SETTLE_TICKS`), while
 the intro's enemy-name banner is still up; retail's prompt frame is a

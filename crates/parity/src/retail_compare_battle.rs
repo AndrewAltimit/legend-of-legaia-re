@@ -713,6 +713,14 @@ pub struct RetailBattle {
     /// raises it only once no stream reached the phase on the targets the
     /// replay picked itself.
     pub strike_aim_steer: bool,
+    /// A party attack's other members commit Spirit on the replay
+    /// (`BattleDrive::Action`'s `spare`). Not a capture fact: the battle
+    /// search raises it only once no stream reached the phase with the
+    /// acting seat on the capture's target ([`Self::party_target_steerable`]):
+    /// the earlier members' replayed swings can strike down the monster
+    /// retail's harvest pool kept standing, and the seat's art then lands on
+    /// the next one.
+    pub party_spare: bool,
     /// A monster strike's drive pinned to the capture's round
     /// (`ActionSteer::round`). Not a capture fact: the battle search lowers
     /// it only once no stream reached the phase in the capture's round or

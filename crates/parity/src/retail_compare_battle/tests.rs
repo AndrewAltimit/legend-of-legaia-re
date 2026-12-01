@@ -3725,3 +3725,46 @@ fn a_row_aimed_casts_amounts_come_off_the_value_window() {
         "the ring's own amount wins"
     );
 }
+
+/// A party attack on a monster asks for the capture's target, and only the
+/// battle search's spare re-run puts the other members on Spirit
+/// (`jou_gala_heavens_drop_strike_h6`: Gala on slot `3`, which the replay's
+/// earlier swings struck down).
+#[test]
+fn a_party_attack_wants_its_target_and_spares_only_on_the_rerun() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx, 3);
+    put8(&mut ram, ctx + 1, 3);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x1E);
+    put8(&mut ram, ctx + 0x13, 2);
+    put8(&mut ram, FORMATION_CELL, 0x1B);
+    for slot in 0..6u32 {
+        let base = 0x800E_C9E8 + slot * 0x2D4;
+        put32(&mut ram, ACTOR_TABLE + slot * 4, base);
+        put16(&mut ram, base + 0x14C, 851);
+        put16(&mut ram, base + 0x14E, 1325);
+        put8(&mut ram, base + 0x1DD, 3);
+        put8(&mut ram, base + 0x1DE, 3);
+    }
+    let mut b = RetailBattle::from_ram(&ram).expect("seedable");
+    assert!(b.party_target_steerable());
+    assert!(b.party_target_matches(3));
+    assert!(
+        !b.party_target_matches(5),
+        "the art landed on another monster"
+    );
+    let spare = |b: &RetailBattle| {
+        matches!(
+            b.battle_drive(),
+            Some(BattleDrive::Action { spare: true, .. })
+        )
+    };
+    assert!(!spare(&b), "the first runs keep the party's own swings");
+    b.party_spare = true;
+    assert!(spare(&b));
+    b.queued_category = 2;
+    assert!(b.party_target_matches(5), "a cast is not steered");
+}

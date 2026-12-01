@@ -1604,6 +1604,7 @@ impl RetailBattle {
             strike_cursor: game_anchors::u8_at(ram, ctx + 0x15),
             strike_stream_steer: false,
             strike_aim_steer: false,
+            party_spare: false,
             round_pin: true,
             pose_seat: false,
             approach_terms: (

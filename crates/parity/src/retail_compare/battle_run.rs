@@ -107,6 +107,10 @@ pub(super) fn run_battle(
     // the plaque read "Green Slime A". Such a run is kept as a fallback
     // while the remaining streams are tried.
     let mut off_field = None;
+    // A party attack's run that reached the phase with the acting seat on
+    // another monster (`RetailBattle::party_target_matches`): kept as a
+    // fallback while the streams run again with the other members on Spirit.
+    let mut off_target = None;
     let opening = battle.seed_plan() == crate::retail_compare_battle::SeedPlan::Opening;
     // A replayed cast tries its victims revived first: unlike a pad-driven
     // swing, a cast onto a corpse still reaches its phase, so the HP-as-read
@@ -245,6 +249,10 @@ pub(super) fn run_battle(
                             off_field.get_or_insert((e, victims));
                             continue;
                         }
+                        if !battle.party_target_matches(e.active_target) {
+                            off_target.get_or_insert((e, victims));
+                            continue;
+                        }
                         if reached.is_none() {
                             reached = Some(e);
                             reached_victims = victims;
@@ -263,6 +271,62 @@ pub(super) fn run_battle(
                 }
             }
         }
+    }
+    // No stream reached the phase on the capture's target: the earlier
+    // members' replayed swings struck it down (a harvest's opening rounds
+    // sat out on Spirit, and its raised pool kept retail's standing), so the
+    // streams run again with the other members on Spirit
+    // (`RetailBattle::party_spare`). `jou_gala_heavens_drop_strike_h6`'s
+    // Noa killed slot `3` and Gala's art landed on slot `5`.
+    let spared;
+    let battle = if reached.is_none() && off_hits.is_none() && off_target.is_some() {
+        let mut b = battle.clone();
+        b.party_spare = true;
+        let mut found = None;
+        for &seed in &seeds {
+            let run = crate::retail_compare_battle::run_engine_battle(
+                opts.extracted,
+                retail,
+                &b,
+                seed,
+                false,
+            );
+            if seed_trace()
+                && let Ok(e) = &run
+            {
+                eprintln!(
+                    "[seed] {} party spare seed={seed:#010X} driven={:?} target={}",
+                    entry.label, e.driven, e.active_target
+                );
+            }
+            if let Ok(e) = run
+                && e.mode == legaia_engine_mode::mode::SceneMode::Battle
+                && e.prompt_tick.is_some()
+                && !e.surprise_opening
+                && e.driven.is_some_and(|d| d.is_some())
+                && b.party_target_matches(e.active_target)
+            {
+                found = Some(e);
+                break;
+            }
+        }
+        match found {
+            Some(e) => {
+                reached = Some(e);
+                reached_victims = false;
+                spared = b;
+                &spared
+            }
+            None => battle,
+        }
+    } else {
+        battle
+    };
+    if reached.is_none()
+        && let Some((e, victims)) = off_target.take()
+    {
+        reached = Some(e);
+        reached_victims = victims;
     }
     // No stream landed retail's count: the first that reached the phase is
     // kept, as it was before the count was asked for.
