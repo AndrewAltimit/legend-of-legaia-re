@@ -72,6 +72,9 @@ fn segments(ram: &[u8], node: u32) -> Option<(Vec<Segment>, i32)> {
     if hw(pc - 2) != 0x09 {
         return None;
     }
+    if spins_on_wait(&hw, pc) {
+        return None;
+    }
     let mut rates: [Option<i32>; 6] = [None; 6];
     let mut out = Vec::new();
     // Halfword 0 is the record's model select, halfword 1 its pad: the
@@ -111,6 +114,23 @@ fn segments(ram: &[u8], node: u32) -> Option<(Vec<Segment>, i32)> {
     (ran >= 0).then_some((out, ran))
 }
 
+/// Whether the op at `pc` is a flag branch of the extension VM
+/// (`[2F][13|14][flag][delta]`, target `pc + 4 + delta`) back onto the
+/// `WAIT_SET` just before it: the spin-wait-until-flag idiom
+/// (`docs/subsystems/move-vm-overlay-ext.md`, the flag branches).
+/// A part idling in it stands on that wait every pass, so its PC and its
+/// expired `+0x54` read the same however long it has spun, and the segment
+/// before the wait may have ended any number of passes ago. `rugi` `P2[72]`'s
+/// fly-in tube (`0x8014D37C`) grows its radius `2` a vsync for `72` vsyncs,
+/// then sets every rate to `0` and spins on `2F 13 0B FFFA`; rewound into the
+/// growth, `rugi_p2_72_flyin_crossing` drew the tube at radius `128` where
+/// retail's frame and RAM both stand at `144`.
+fn spins_on_wait(hw: &impl Fn(usize) -> u16, pc: usize) -> bool {
+    hw(pc) == 0x2F
+        && matches!(hw(pc + 1), 0x13 | 0x14)
+        && (pc as i64 + 4 + i64::from(hw(pc + 3) as i16)) == pc as i64 - 2
+}
+
 /// How far channel `rate_off`'s word moved over the `lag` vsyncs before the
 /// RAM's pass, in the channel's own units (the rate `>> 3` a vsync), walking
 /// back through the segments whose waits the lag reaches. `None` when the
@@ -135,4 +155,45 @@ pub(super) fn rewound_delta(ram: &[u8], node: u32, rate_off: u16, lag: i32) -> O
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NODE: u32 = 0x8007_E9F4;
+    const REC: u32 = 0x8014_D37C;
+
+    /// `rugi` `P2[72]`'s tube record's tail: the radius rates `2`, a
+    /// `72`-vsync wait, the rates zeroed, `WAIT 0`, then op `2F 13 0B FFFA`.
+    fn tube(spin: bool) -> Vec<u8> {
+        let mut ram = vec![0u8; 0x20_0000];
+        let prog: [u16; 12] = [0xFFFF, 0, 0x14, 2, 2, 0, 0xFFFA, 0x09, 0x47, 0x14, 0, 0];
+        let tail: [u16; 8] = [
+            0,
+            0,
+            0x09,
+            0,
+            0x2F,
+            0x13,
+            0x0B,
+            if spin { 0xFFFA } else { 0xFFF0 },
+        ];
+        let at = |a: u32| (a - 0x8000_0000) as usize;
+        for (i, w) in prog.iter().chain(tail.iter()).enumerate() {
+            ram[at(REC) + 2 * i..at(REC) + 2 * i + 2].copy_from_slice(&w.to_le_bytes());
+        }
+        ram[at(NODE) + 0x48..at(NODE) + 0x4C].copy_from_slice(&REC.to_le_bytes());
+        // The PC past `WAIT 0`, on the branch.
+        ram[at(NODE) + 0x70..at(NODE) + 0x72].copy_from_slice(&16u16.to_le_bytes());
+        ram
+    }
+
+    /// A part spinning on the wait before its PC has no countable history:
+    /// the rewind leaves the channel on its current (zero) rate.
+    #[test]
+    fn a_spin_wait_rewinds_nothing_through_the_segment_before_it() {
+        assert_eq!(rewound_delta(&tube(true), NODE, 0xC0, 8), None);
+        assert_eq!(rewound_delta(&tube(false), NODE, 0xC0, 8), Some(16));
+    }
 }
