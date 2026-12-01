@@ -55,7 +55,9 @@ pub fn xp_table(curve: &XpCurve, retail: &[u32]) -> Vec<u32> {
     out.truncate(usize::from(MAX_LEVEL) - 1);
     let mut floor = 0u32;
     for x in &mut out {
-        *x = (*x).clamp(floor + 1, XP_CAP);
+        // Once the table reaches the cap it stays there: a steep curve
+        // saturates rather than rising past `XP_CAP`.
+        *x = (*x).clamp((floor + 1).min(XP_CAP), XP_CAP);
         floor = *x;
     }
     out
@@ -173,6 +175,26 @@ mod tests {
             assert!(step(&t, i).abs_diff(want) <= 1, "level {}", i + 2);
         }
         assert!(t[97] < r[97] / 2, "level 99 is much nearer");
+    }
+
+    #[test]
+    fn a_steep_curve_saturates_at_the_cap() {
+        // A banded or scaled curve past retail runs into XP_CAP before
+        // level 99; the rest of the table holds at the cap.
+        for curve in [
+            XpCurve::Scaled { mul: 3.0 },
+            XpCurve::Banded {
+                bands: vec![XpBand {
+                    from_level: 30,
+                    mul: 1.5,
+                }],
+            },
+        ] {
+            let t = xp_table(&curve, &retail());
+            assert_eq!(t.len(), 98);
+            assert_eq!(*t.last().unwrap(), XP_CAP);
+            assert!(t.windows(2).all(|w| w[0] <= w[1]));
+        }
     }
 
     #[test]
