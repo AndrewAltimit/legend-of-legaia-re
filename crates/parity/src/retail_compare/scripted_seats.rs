@@ -95,6 +95,10 @@ pub struct BeatMoves {
     /// along the leg, so a placement standing on the landing holds the
     /// leg's heading.
     pub landings: BTreeMap<u16, std::collections::BTreeSet<(i16, i16)>>,
+    /// Every flat a beat turns toward another (`CC <flat> 85|8E|8F lo hi
+    /// <target>`, the face-at leg), by the turning flat: the leg ends snapped
+    /// onto the live bearing between the two, which no compass literal names.
+    pub faces: BTreeMap<u16, std::collections::BTreeSet<u16>>,
 }
 
 /// The retail heading compass index `i` names in the SCUS `0x80073F04`
@@ -103,14 +107,74 @@ fn compass_heading(i: u8) -> Option<u16> {
     (i < 8).then(|| u16::from(i) * 0x200)
 }
 
+/// The displacement one compass leg (`0x37` / `0x41`, cross-context `B7` /
+/// `C1 <flat> b0 b1`) walks its actor: `rate * (b1 & 0x3F)` world units
+/// along every axis `COMPASS_AXIS_SIGNS[b0 & 7]` flags, `rate` being `0x80`
+/// for `0x37` and `0x40` for `0x41`. The kernel spends `(b1 & 0x3F) * div`
+/// speed units at `rate * s / div` a tick, so the divisor cancels out of the
+/// leg's length (`legaia_engine_motion_vm::motion_vm::compass_walk`).
+///
+/// REF: FUN_8003774C (the `0x37` / `0x41` arm at `0x8003789C..0x800379F8`)
+pub fn compass_leg_delta(op: u8, b0: u8, b1: u8) -> (i16, i16) {
+    let rate: i16 = if op == 0x37 { 0x80 } else { 0x40 };
+    let len = rate * i16::from(b1 & 0x3F);
+    let dir = legaia_engine_motion_vm::motion_vm::COMPASS_AXIS_SIGNS[usize::from(b0 & 7)];
+    let mut d = (0i16, 0i16);
+    if dir & 1 != 0 {
+        d.1 += len;
+    }
+    if dir & 2 != 0 {
+        d.1 -= len;
+    }
+    if dir & 4 != 0 {
+        d.0 += len;
+    }
+    if dir & 8 != 0 {
+        d.0 -= len;
+    }
+    d
+}
+
+/// The retail heading a face-at leg (`4C 85` / `8E` / `8F`) leaves an actor
+/// at `from` on when it turns toward `to`: the walk kernel snaps onto
+/// `FUN_80019B28(self.z, self.x, target.z, target.x)` (`0x80037EB4..0x80037EC4`;
+/// the routine subtracts the actor from the target at `0x80019B2C` /
+/// `0x80019B34`). Read in retail's `+0x26` space (`0` = `-Z`) that is
+/// [`legaia_engine_system::trig::bearing12`] of the actor less the target,
+/// the half turn between the two conventions. `koin3` `P2[5]` turns the Disco King (flat
+/// `49`, `(6144, 13248)`) toward Noa (flat `75`, `(6080, 13120)`) and her
+/// toward him: `0x12E` and `0x92E`, as `koin3_disco_king_points_box`
+/// holds them. `None` when the two stand on one point.
+///
+/// REF: FUN_8003774C (the face-at arm), FUN_80019B28
+pub fn face_at_heading(from: (i16, i16), to: (i16, i16)) -> Option<u16> {
+    let dx = i32::from(from.0) - i32::from(to.0);
+    let dz = i32::from(from.1) - i32::from(to.1);
+    (dx != 0 || dz != 0).then(|| legaia_engine_system::trig::bearing12(dz, dx))
+}
+
 /// Every cross-context `MOVE_TO` target and park a scene's partition-2
-/// records hold ([`BeatMoves`]).
+/// records hold ([`BeatMoves`]), and every tile a compass leg walks a flat
+/// on to from one of them.
 pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
     let mut out = BeatMoves::default();
     let Ok(mf) = legaia_scene_formats::man_section::parse(man) else {
         return out;
     };
     let n2 = mf.header.partition_counts[2].max(0) as usize;
+    // The placements whose record head spawns them on the off-map hide box:
+    // a fresh entry leaves them parked, so a compass leg is the only way
+    // onto its landing, and the landing is the beat's history. A placement
+    // the entry stands on the map has its own way there - `bylon` `P2[14]`
+    // and `geremi` `P2[1]` walk flats the engine already stands on retail's
+    // tile - and a seat would only cut its own walk short.
+    let n0 = mf.header.partition_counts[0].max(0) as usize;
+    let born_parked: std::collections::BTreeSet<u16> = mf
+        .actor_placements(man)
+        .into_iter()
+        .filter(|pl| npc_parked(pl.world_x, pl.world_z))
+        .filter_map(|pl| u16::try_from(n0 + pl.index).ok())
+        .collect();
     for rec in 0..n2 {
         let Some((start, pc0, len)) =
             legaia_engine_field::man_field_scripts::partition_record_span(&mf, man, 2, rec)
@@ -120,6 +184,9 @@ pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
         let Some(body) = man.get(start..start + len) else {
             continue;
         };
+        // Where this beat last stood each flat, for the compass legs that
+        // walk on from a seat ([`compass_leg_delta`]).
+        let mut stood: BTreeMap<u16, (i16, i16)> = BTreeMap::new();
         for insn in LinearWalker::new(body, pc0).flatten() {
             let Some(flat) = insn.extended else {
                 continue;
@@ -127,17 +194,41 @@ pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
             let flat = u16::from(flat);
             match &insn.info {
                 InsnInfo::MoveTo { xb, zb } if (*xb, *zb) == PARK => {
+                    stood.remove(&flat);
                     out.parks.insert(flat);
                 }
-                InsnInfo::MoveTo { xb, zb } => out
-                    .targets
-                    .entry(flat)
-                    .or_default()
-                    .push((move_to_world(*xb), move_to_world(*zb))),
+                InsnInfo::MoveTo { xb, zb } => {
+                    let at = (move_to_world(*xb), move_to_world(*zb));
+                    stood.insert(flat, at);
+                    out.targets.entry(flat).or_default().push(at);
+                }
+                InsnInfo::Yield {
+                    kind: legaia_scene_formats::field_disasm::YieldKind::Standard,
+                } => {
+                    // A compass leg from a tile the beat stood the flat on
+                    // lands on a literal too: its length is fixed by the op.
+                    let (Some(&op), Some(&b0), Some(&b1)) = (
+                        body.get(insn.pc),
+                        body.get(insn.pc + 2),
+                        body.get(insn.pc + 3),
+                    ) else {
+                        continue;
+                    };
+                    let Some(&(x, z)) = stood.get(&flat) else {
+                        continue;
+                    };
+                    let (dx, dz) = compass_leg_delta(op & 0x7F, b0, b1);
+                    let at = (x.wrapping_add(dx), z.wrapping_add(dz));
+                    stood.insert(flat, at);
+                    if born_parked.contains(&flat) {
+                        out.targets.entry(flat).or_default().push(at);
+                    }
+                }
                 InsnInfo::MenuCtrl {
                     kind: MenuCtrlKind::Nibble5NpcRun { x_enc, z_enc, .. },
                     ..
                 } if (*x_enc, *z_enc) == PARK => {
+                    stood.remove(&flat);
                     out.parks.insert(flat);
                 }
                 InsnInfo::MenuCtrl {
@@ -153,10 +244,9 @@ pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
                     // The run-to-tile is a teleport seat on the same tile
                     // decode as `MOVE_TO` (`0x801E1904..0x801E1940`), so its
                     // tile is a beat literal too.
-                    out.targets
-                        .entry(flat)
-                        .or_default()
-                        .push((move_to_world(*x_enc), move_to_world(*z_enc)));
+                    let at = (move_to_world(*x_enc), move_to_world(*z_enc));
+                    stood.insert(flat, at);
+                    out.targets.entry(flat).or_default().push(at);
                     if let Some(h) = compass_heading(depth & 0xF) {
                         out.turns.entry(flat).or_default().insert(h);
                     }
@@ -165,10 +255,17 @@ pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
                     kind: legaia_scene_formats::field_disasm::YieldKind::Wide,
                 } if body.get(insn.pc) == Some(&0xC7) => {
                     if let (Some(&xb), Some(&zb)) = (body.get(insn.pc + 2), body.get(insn.pc + 3)) {
-                        out.landings
-                            .entry(flat)
-                            .or_default()
-                            .insert((move_to_world(xb), move_to_world(zb)));
+                        let at = (move_to_world(xb), move_to_world(zb));
+                        stood.insert(flat, at);
+                        out.landings.entry(flat).or_default().insert(at);
+                    }
+                }
+                InsnInfo::MenuCtrl { .. }
+                    if body.get(insn.pc) == Some(&0xCC)
+                        && matches!(body.get(insn.pc + 2), Some(0x85 | 0x8E | 0x8F)) =>
+                {
+                    if let Some(&target) = body.get(insn.pc + 5) {
+                        out.faces.entry(flat).or_default().insert(u16::from(target));
                     }
                 }
                 InsnInfo::CamCfg { op0, .. } => {
@@ -308,18 +405,26 @@ const SPAWN_SETTLE_TICKS: usize = 16;
 /// The seed stands the heading only where the engine already holds
 /// retail's position (`World::seed_placement_heading`).
 pub fn scripted_heading_seats(beats: &BeatMoves, facings: &[ActorFacing]) -> Vec<WalkerSeed> {
+    let at = |flat: u16| facings.iter().find(|a| a.flat == flat).map(|a| (a.x, a.z));
     facings
         .iter()
         .filter(|a| !a.ambient && !npc_parked(a.x, a.z))
         .filter(|a| {
+            let heading = (a.facing as u16) & 0x0FFF;
             beats
                 .turns
                 .get(&a.flat)
-                .is_some_and(|t| t.contains(&((a.facing as u16) & 0x0FFF)))
+                .is_some_and(|t| t.contains(&heading))
                 || beats
                     .landings
                     .get(&a.flat)
                     .is_some_and(|l| l.contains(&(a.x, a.z)))
+                || beats.faces.get(&a.flat).is_some_and(|targets| {
+                    targets
+                        .iter()
+                        .filter_map(|&t| at(t))
+                        .any(|(tx, tz)| face_at_heading((a.x, a.z), (tx, tz)) == Some(heading))
+                })
         })
         .map(|a| WalkerSeed {
             flat: a.flat,
@@ -450,5 +555,30 @@ mod tests {
         );
         assert_eq!(seats.len(), 1);
         assert_eq!((seats[0].flat, seats[0].x, seats[0].z), (69, 16320, 16320));
+    }
+
+    /// `koin3` `P2[5]` seats Noa (flat `75`) with `CC 4B 51 30 66 ..` on
+    /// `(6208, 13120)` and walks her on with `C1 4B 02 42`: compass index
+    /// `2` is `-X`, and `0x40 * 2` is one tile, so she stands on
+    /// `(6080, 13120)`, where `koin3_disco_king_points_box` holds her.
+    #[test]
+    fn a_compass_leg_walks_rate_times_its_count() {
+        assert_eq!(compass_leg_delta(0x41, 0x02, 0x42), (-128, 0));
+        // `0x37` walks twice as far per count; index 5 is `+X +Z`.
+        assert_eq!(compass_leg_delta(0x37, 0x05, 0x01), (128, 128));
+        // The divisor selector (`b0 >> 5 & 4`, `b1 >> 6`) does not change
+        // the length.
+        assert_eq!(
+            compass_leg_delta(0x41, 0x80, 0xC3),
+            compass_leg_delta(0x41, 0x00, 0x03)
+        );
+        assert_eq!(compass_leg_delta(0x41, 0x00, 0x03), (0, -192));
+    }
+
+    #[test]
+    fn a_face_at_leg_snaps_onto_the_bearing_between_the_two() {
+        assert_eq!(face_at_heading((6144, 13248), (6080, 13120)), Some(0x12E));
+        assert_eq!(face_at_heading((6080, 13120), (6144, 13248)), Some(0x92E));
+        assert_eq!(face_at_heading((10, 10), (10, 10)), None);
     }
 }

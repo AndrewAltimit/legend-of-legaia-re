@@ -579,6 +579,23 @@ engine verdict:
   and `P2[5]` re-seats it there with `A3 09 99 A8`, which does not turn it,
   so `kor5_p2_5_pre_raise` holds the walk's `0x400` where a resume of
   `P2[5]` kept the record's `0xC00` (`facing` `.947` to `1`).
+  A compass leg from a beat's seat lands on a literal as well: a beat that
+  seats a flat and walks it on with `B7` / `C1 <flat> b0 b1` (ops `0x37` /
+  `0x41`) moves it `rate * (b1 & 0x3F)` units (`0x80` / `0x40`) along the
+  axes compass index `b0 & 7` names, whatever the speed divisor
+  (`retail_compare::compass_leg_delta`). `koin3` `P2[5]` seats Noa (flat
+  `75`) with `CC 4B 51 30 66 ..` on `(6208, 13120)` and walks her one tile
+  west with `C1 4B 02 42`; the dance lesson runs over the suspended hall, so
+  `koin3_disco_king_points_box` holds her on `(6080, 13120)`, where a fresh
+  entry parks her off-map. Only a placement whose record head spawns it
+  parked takes a leg's landing: one the entry stands on the map walks there
+  on its own (`bylon` `P2[14]`, `geremi` `P2[1]`), and a seat would cut that
+  walk short. A heading that is the bearing a beat's face-at
+  leg (`CC <flat> 85|8E|8F lo hi <target>`) snaps onto between the two
+  standing actors is seated too (`retail_compare::face_at_heading`; the walk
+  kernel calls `FUN_80019B28` at `0x80037EB4`): the same beat turns the Disco
+  King toward Noa and her toward him, `0x12E` and `0x92E` (`npcs` `.917` to
+  `1`, `facing` `.938` to `1`, `image` `.696` to `.821`).
   A spawn under flags a probe has since lowered is the last of these. A
   capture made by loading a state inside a scene and clearing story flags
   there keeps every placement where its spawn section stood it under the
