@@ -1,0 +1,18 @@
+# Played on whatever field scene the party stands in: these cutscenes name
+# no map, so they hook to the quest rather than to a place.
+
+cutscene road_begins {
+    on quest_start siblings_road
+    skippable false
+
+    banner "The Delilas Road" id=road_title
+    wait 90
+    say "Three siblings, one road.\nWhere it leads is up to you."
+}
+
+cutscene road_ends {
+    on quest_complete siblings_road
+
+    say "The road goes on.\nSo do the siblings."
+    gold 250
+}

@@ -1,0 +1,9 @@
+# Started by the harbour master's talk (`start_quest` in
+# events/harbor.event), finished by winning the ambush. The cutscene that
+# plays on completion is hooked there too (`on quest_complete`).
+[[quests]]
+id = "harbor_bell"
+title = "The Harbour Bell"
+description = "Clear the raiders off the docks."
+objectives = [{ kind = "defeat_formation", formation = "dock_ambush", text = "Drive off the dock raiders" }]
+rewards = { gold = 300 }

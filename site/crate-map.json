@@ -38,6 +38,7 @@
       "web-minigames",
       "web-patcher",
       "web-expansion",
+      "mod-sdk",
       "asset-viewer",
       "explorer",
       "patcher",
@@ -2185,6 +2186,7 @@
     "engine-session",
     "engine-shell",
     "engine-world-views",
+    "mod-sdk",
     "parity",
     "web-minigames",
     "web-play"
@@ -2723,6 +2725,7 @@
    "scope": "The game session both play hosts run: <code>BootSession</code> (scene host + per-frame order) and the <code>AudioDirector</code>, generic over the audio output (<code>AudioSink</code>). No wgpu / winit, so it builds for <code>wasm32</code>; the native file-system policy (open from a path, CD-XA off a disc image) is its <code>native</code> module.",
    "dependents": [
     "engine-shell",
+    "mod-sdk",
     "parity",
     "web-minigames",
     "web-play"
@@ -2895,6 +2898,7 @@
     "engine-shell",
     "engine-title",
     "engine-world-views",
+    "mod-sdk",
     "parity",
     "render-kernels",
     "web-minigames",
@@ -3188,6 +3192,7 @@
     "engine-shell",
     "engine-ui",
     "engine-world-views",
+    "mod-sdk",
     "web-expansion",
     "web-minigames",
     "web-play"
@@ -3703,6 +3708,39 @@
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/minigame-formats/README.md"
+  },
+  "mod-sdk": {
+   "package": "legaia-mod-sdk",
+   "deps": [
+    "engine-mode",
+    "engine-session",
+    "engine-system",
+    "expansion-format",
+    "web-expansion"
+   ],
+   "dev_deps": [],
+   "bins": [
+    "legaia-mod"
+   ],
+   "lib": true,
+   "modules": [
+    "build",
+    "config",
+    "diag",
+    "event",
+    "locate",
+    "project",
+    "reference",
+    "run",
+    "schema",
+    "templates",
+    "unpack"
+   ],
+   "band": "hosts",
+   "track": "patcher",
+   "scope": "The modding SDK: text-first mod projects (pack TOML plus event scripts) scaffolded, checked with file:line diagnostics, built, unpacked, schema'd and run headless against the player's disc.",
+   "dependents": [],
+   "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/mod-sdk/README.md"
   },
   "netplay": {
    "package": "legaia-netplay",
@@ -4805,6 +4843,7 @@
    "track": "engine",
    "scope": "The site's expansion workbench as wasm exports: disc pickers and coordinate resolver, pack JSON in / validation / <code>.lxpack</code> out, the XP, dialogue and map previews over the engine's own kernels. An rlib in the engine layer.",
    "dependents": [
+    "mod-sdk",
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-expansion/README.md"

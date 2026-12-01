@@ -1,0 +1,4 @@
+#:schema schema/mod.schema.json
+# SDK settings: never bundled, never read by the engine.
+[build]
+out = "build"

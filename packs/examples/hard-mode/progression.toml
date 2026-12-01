@@ -1,0 +1,17 @@
+#:schema schema/progression.schema.json
+# Three quarters of the EXP, four fifths of the gold.
+xp_mul = 0.75
+gold_mul = 0.8
+
+# Levels past 30 cost more: retail's per-level steps scaled up.
+[xp_curve]
+kind = "banded"
+bands = [{ from_level = 30, mul = 1.25 }, { from_level = 60, mul = 1.5 }]
+
+# Every battle, retail ones too: past level 10 each level of the strongest
+# party member makes enemies 1.5% stronger, up to half again.
+[enemy_scaling]
+from_level = 10
+per_level = 0.015
+max_mul = 1.5
+scope = "all"

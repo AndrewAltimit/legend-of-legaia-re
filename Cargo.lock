@@ -2944,6 +2944,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "legaia-mod-sdk"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "legaia-engine-mode",
+ "legaia-engine-session",
+ "legaia-engine-system",
+ "legaia-expansion-format",
+ "legaia-web-expansion",
+ "schemars",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "legaia-netplay"
 version = "0.1.0"
 dependencies = [

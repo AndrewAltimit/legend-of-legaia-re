@@ -1,0 +1,13 @@
+# The dock ambush: two copies of a retail monster with more HP and EXP. A
+# pack monster keeps its base monster's model and moves, read off the
+# player's disc; the pack only changes numbers.
+[monsters.dock_raider]
+base = { kind = "monster", id = 12 }
+name = "Dock Raider"
+hp = { mul = 1.5 }
+exp = { mul = 2.0 }
+gold = { mul = 2.0 }
+
+[formations.dock_ambush]
+label = "Dock Ambush"
+monsters = ["dock_raider", "dock_raider"]

@@ -71,6 +71,7 @@ members = [
     "crates/engine-modes",
     "crates/netplay",
     "crates/expansion-format",
+    "crates/mod-sdk",
     "crates/engine-world-views",
     "crates/engine-save-state",
     "crates/engine-scene-host",

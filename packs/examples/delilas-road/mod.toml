@@ -1,0 +1,13 @@
+#:schema schema/mod.schema.json
+# SDK settings: never bundled, never read by the engine.
+[build]
+out = "build"
+
+# Gi on Vahn, Lu on Noa, Che on Gala. A party swap rewrites battle models,
+# field rigs, art streams, voices and names on the disc, so it is applied
+# to a copy of the player's disc with `legaia-mod patch-disc`, not loaded
+# from the pack. Play the patched image with this pack beside it.
+[disc_patch]
+delilas_party = "gi,lu,che"
+delilas_moves = "hybrid"
+delilas_arts_voice = "original"
