@@ -568,6 +568,22 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <p>Each film set's mean score moves with it: the arts films go from <code>.9517</code> to <code>.9656</code> (Tri-Somersault <code>.817</code> to <code>.939</code>), the strikes from <code>.9849</code> to <code>.9882</code> with none down, the enemy casts from <code>.9620</code> to <code>.9634</code>.</p>
   <p>It is on by default in both hosts (<code>WorldToggles::battle_census_retail_culls</code>; <code>LEGAIA_CENSUS_RETAIL_CULLS=0</code> restores the float rules and the line on a native session), and like every frame-cost term it changes when a frame runs, never what it draws.</p>
 
+  <h3 id="sinking-body-walk">A sinking body is priced whole</h3>
+  <p>A defeated monster sinks through the floor, and while it does every object of it goes through <code>FUN_8001C204</code> and the TMD renderer <code>FUN_8002735C</code> instead of the dispatcher&rsquo;s leaves. The leaves&rsquo; pricing drops such a body&rsquo;s objects and primitives, so the walk has to carry the whole body, not an excess over a count that still holds it. Priced as that excess, Gala&rsquo;s Flying Knee on Rogue&rsquo;s bridge rose <code>6</code> hblanks on the sink&rsquo;s first pass where retail rose past the <code>0x2D0</code> rung, and the arts films&rsquo; sink passes read <code>4</code> to <code>37</code> under retail.</p>
+  <p>The retail interpreter prices the walk itself. States written inside three films&rsquo; sinks put the Killer Bee&rsquo;s walk at <code>250k</code> cycles on the first pass and <code>164k</code> once it is wholly under the floor. Against the census&rsquo;s count of how many of each primitive&rsquo;s corners stand on the kept side of the floor, the walk reads:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Unit</th><th>Cycles</th></tr></thead>
+    <tbody>
+      <tr><td>An object (the clip matrix and the renderer&rsquo;s set-up)</td><td><code>3771</code></td></tr>
+      <tr><td>A primitive (transform and slab test)</td><td><code>436</code></td></tr>
+      <tr><td>A primitive drawn whole, on top</td><td><code>251</code></td></tr>
+      <tr><td>A primitive the floor cuts (the ring clip <code>FUN_80027F00</code>), on top</td><td><code>556</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>That holds within <code>3</code> hblanks rms over <code>47</code> frames of the Bee, a Theeder and Slash Kick&rsquo;s target (<code>derived_cost::floor_walk_cycles</code>; <code>LEGAIA_BATTLE_FLOOR_WALK=0</code> restores the excess). On the arts films the step agrees with retail&rsquo;s on <code>.977</code> of frames against <code>.971</code>, the return walk&rsquo;s state <code>0x20</code> on <code>.963</code> against <code>.951</code>. Image and camera do not move: those films&rsquo; camera parts from retail&rsquo;s before the sink.</p>
+
   <h3 id="the-frame-it-drew">A pass is priced on the frame it drew</h3>
   <p>The census counts the frame a pass draws, and that frame is not finished when the world&rsquo;s tick returns.</p>
   <dl class="rpe">

@@ -219,6 +219,38 @@ pub const ME_DECODE_CYCLES_PER_PART_FRAME: u32 = 1162;
 /// primitive costs through the dispatcher.
 pub const FLOOR_CLIP_PRIM_CYCLES: (u32, u32) = (445, 740);
 
+/// The floor-clipped walk of a sinking body by what its corners do against
+/// the floor: an object costs the clip matrix `FUN_8001C204` (`1610`
+/// cycles) and the TMD renderer's set-up (`2161`), every primitive the
+/// renderer's transform and slab test (`436`), a primitive with every
+/// corner kept its draw on top (`251`) and one the slab cuts the ring clip
+/// `FUN_80027F00` (`556`). Read off the retail interpreter
+/// (`retail-exec battle-cost --mode bodies` and `--mode parts`) over states
+/// inside three films' sinks - Killer Bee (`17` objects, `293` primitives),
+/// Theeder (`8`, `232`) and Slash Kick's target (`11`, `384`), `47` frames
+/// from the sink's first pass to the body wholly under the floor - against
+/// the engine census's corner fates on the paired pass: rms `6.6k` cycles
+/// (`3` hblanks) a frame. A body wholly under the floor still costs its
+/// transforms: the Bee's walk reads `164k` cycles there against `250k` on
+/// the sink's first pass. [`FLOOR_CLIP_PRIM_CYCLES`] is the same walk's
+/// mean per primitive at either end.
+pub const FLOOR_WALK_OBJECT_CYCLES: u32 = 1610 + 2161;
+/// See [`FLOOR_WALK_OBJECT_CYCLES`].
+pub const FLOOR_WALK_PRIM_CYCLES: u32 = 436;
+/// See [`FLOOR_WALK_OBJECT_CYCLES`].
+pub const FLOOR_WALK_KEPT_CYCLES: u32 = 251;
+/// See [`FLOOR_WALK_OBJECT_CYCLES`].
+pub const FLOOR_WALK_CUT_CYCLES: u32 = 556;
+
+/// The cycles of [`DerivedUnits`]'s floor-clipped walk
+/// ([`FLOOR_WALK_OBJECT_CYCLES`]).
+pub const fn floor_walk_cycles(u: &DerivedUnits) -> u64 {
+    u.floor_clip_objects as u64 * FLOOR_WALK_OBJECT_CYCLES as u64
+        + u.floor_clip_prims as u64 * FLOOR_WALK_PRIM_CYCLES as u64
+        + u.floor_clip_kept as u64 * FLOOR_WALK_KEPT_CYCLES as u64
+        + u.floor_clip_cut as u64 * FLOOR_WALK_CUT_CYCLES as u64
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -430,6 +462,13 @@ pub struct DerivedUnits {
     pub trail_packets: u32,
     /// Primitives of floor-clipped bodies, walked by `FUN_8002735C`.
     pub floor_clip_prims: u32,
+    /// The floor-clipped bodies' drawn objects, each through
+    /// `FUN_8001C204` and the renderer's set-up.
+    pub floor_clip_objects: u32,
+    /// Of [`Self::floor_clip_prims`], those with every posed corner on the
+    /// kept side of the floor, and those the floor cuts.
+    pub floor_clip_kept: u32,
+    pub floor_clip_cut: u32,
 }
 
 /// The cycles of what [`DerivedUnits`] counts, the frame's base included
@@ -453,10 +492,7 @@ pub fn units_cycles(u: &DerivedUnits) -> u64 {
         + c(u.build_segments, MESH_BUILD_SEGMENT_CYCLES)
         + c(u.sprite_builds, SPRITE_ARM_CYCLES)
         + c(u.trail_packets, TRI_LINKED_CYCLES)
-        + c(
-            u.floor_clip_prims,
-            (FLOOR_CLIP_PRIM_CYCLES.0 + FLOOR_CLIP_PRIM_CYCLES.1) / 2,
-        )
+        + floor_walk_cycles(u)
         + u64::from(FRAME_BASE_CYCLES)
         + c(ACTOR_LISTS, ACTOR_DRAW_CYCLES)
         + u64::from(TEMPLATE_TICK_CYCLES);

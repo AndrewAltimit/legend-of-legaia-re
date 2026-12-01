@@ -152,14 +152,28 @@ impl World {
                     self.battle.derived_units,
                     self.battle.link_classes,
                 ) {
+                    // The leaves leave a sinking body's objects and
+                    // primitives out, so its walk is priced whole, on the
+                    // interpreter's units and the corners' fates
+                    // (`derived_cost::floor_walk_cycles`), not as the line's
+                    // excess over a census that still holds the body.
                     (true, Some(u), Some(c)) => {
+                        let walk = if self.toggles.battle_floor_walk_whole {
+                            legaia_engine_battle_loop::derived_cost::hblanks(
+                                legaia_engine_battle_loop::derived_cost::floor_walk_cycles(&u),
+                            )
+                            .min(u64::from(u16::MAX)) as u16
+                        } else {
+                            floor
+                        };
+
                         legaia_engine_battle_loop::frame_clock::leaf_frame_work(
                             &u,
                             c.shadows,
                             backdrop,
                             self.battle_frame_tick_cost(),
                         )
-                        .saturating_add(floor)
+                        .saturating_add(walk)
                     }
                     _ => line,
                 };

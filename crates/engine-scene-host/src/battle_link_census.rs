@@ -203,6 +203,10 @@ pub struct LinkCount {
     /// out of [`Self::total`] and priced on its own
     /// (`World::note_floor_clip_walk`).
     pub floor_clip_walk: u32,
+    /// [`Self::floor_clip_walk`]'s primitives by where their posed corners
+    /// stand against the floor clip (`FUN_80027F00`'s slab): every corner
+    /// kept, some, none.
+    pub floor_clip_fates: [u32; 3],
     /// The same frame by the units the derived pricing reads
     /// (`legaia_engine_battle_loop::derived_cost`): every primitive the
     /// dispatcher walks by topology and fate, the objects, bodies, ghosts,
@@ -640,6 +644,61 @@ fn count_body(
     (tally.linked(), objects, tally)
 }
 
+/// A floor-clipped body's drawn primitives by their posed corners against
+/// `clip` (mesh space, [`legaia_engine_world_views::battle_draws::battle_actor_floor_clip`]):
+/// `[all kept, some kept, none kept]`.
+fn floor_clip_fates(
+    mesh: &LinkMesh,
+    bones: Option<&[([i16; 3], [i16; 3])]>,
+    rotate: bool,
+    drawn: Option<&[bool]>,
+    clip: &legaia_engine_effects::object_effect::MeshClip,
+) -> [u32; 3] {
+    const A2R: f32 = std::f32::consts::TAU / 4096.0;
+    let mut out = [0u32; 3];
+    let mut kept: Vec<bool> = Vec::new();
+    for (oi, o) in mesh.objects.iter().enumerate() {
+        if drawn.is_some_and(|d| !d.get(oi).copied().unwrap_or(false)) {
+            continue;
+        }
+        let (pos, trig) = match bones.and_then(|b| b.get(oi)) {
+            Some((p, r)) if rotate => {
+                let (sx, cx) = (f32::from(r[0]) * A2R).sin_cos();
+                let (sy, cy) = (f32::from(r[1]) * A2R).sin_cos();
+                let (sz, cz) = (f32::from(r[2]) * A2R).sin_cos();
+                (p.map(f32::from), Some([cx, sx, cy, sy, cz, sz]))
+            }
+            Some((p, _)) => (p.map(f32::from), None),
+            None => ([0.0; 3], None),
+        };
+        kept.clear();
+        kept.extend(o.verts.iter().map(|v| {
+            let r = match trig {
+                Some([cx, sx, cy, sy, cz, sz]) => {
+                    legaia_tmd::mesh::rot_zyx(*v, cx, sx, cy, sy, cz, sz)
+                }
+                None => *v,
+            };
+            clip.keeps([r[0] + pos[0], r[1] + pos[1], r[2] + pos[2]])
+        }));
+        for p in &o.prims {
+            let k = if p.quad { 4 } else { 3 };
+            let n = p.v[..k]
+                .iter()
+                .filter(|&&i| kept.get(usize::from(i)).copied().unwrap_or(false))
+                .count();
+            out[if n == k {
+                0
+            } else if n == 0 {
+                2
+            } else {
+                1
+            }] += 1;
+        }
+    }
+    out
+}
+
 /// The battle stage model: the 4x base matrix with the frame's Y flip.
 fn stage_model() -> Mat4 {
     let s = legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
@@ -791,6 +850,18 @@ pub fn battle_link_count(
         if !a.battle.floor_clip {
             units.prims.add(&tally);
             units.objects += objects;
+        }
+        if a.battle.floor_clip
+            && let Some(clip) =
+                legaia_engine_world_views::battle_draws::battle_actor_floor_clip(world, i)
+        {
+            let f = floor_clip_fates(mesh, bones, rotate, drawn.as_deref(), &clip);
+            for (o, n) in out.floor_clip_fates.iter_mut().zip(f) {
+                *o += n;
+            }
+            units.floor_clip_objects += objects;
+            units.floor_clip_kept += f[0];
+            units.floor_clip_cut += f[1];
         }
         if a.battle.floor_clip {
             out.floor_clip_walk += mesh

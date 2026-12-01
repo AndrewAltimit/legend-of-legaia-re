@@ -228,6 +228,15 @@ pub struct WorldToggles {
     /// [`Self::battle_derived_frame_cost`]; the native session sets it either
     /// way from `LEGAIA_CENSUS_RETAIL_CULLS`.
     pub battle_census_retail_culls: bool,
+    /// Under [`Self::battle_census_retail_culls`], a sinking body's
+    /// floor-clipped walk priced whole on the retail interpreter's units and
+    /// its corners' fates against the floor
+    /// (`derived_cost::floor_walk_cycles`), where the leaves drop the body's
+    /// objects and primitives. Off, the walk is the line's excess
+    /// (`frame_clock::floor_clip_walk_work`), which read the arts films'
+    /// sinks `4` to `37` hblanks under retail. On by default; the session
+    /// lowers it from `LEGAIA_BATTLE_FLOOR_WALK=0`.
+    pub battle_floor_walk_whole: bool,
     /// Which machine's CD response timing a battle frame's cost reads while a
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
@@ -837,6 +846,7 @@ impl WorldToggles {
             derived_frame_cost: true,
             battle_derived_frame_cost: false,
             battle_census_retail_culls: true,
+            battle_floor_walk_whole: true,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,
