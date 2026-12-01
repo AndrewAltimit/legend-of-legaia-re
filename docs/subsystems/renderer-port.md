@@ -1252,7 +1252,15 @@ included on the window (the page takes the 4:3 column while its bars hold); on a
 **What it leaves alone.** World-anchored overlays - the damage numerals,
 the passive badges over the player, the value readout's font fallback - keep
 their projected place. The title screen and its Continue save select, the
-minigames and the F12 panel stay in the stage.
+minigames and the F12 panel stay in the stage. Message windows keep retail's
+width under every preset: no retail text surface wraps, so every line break
+in a dialogue is authored (a `0x7C` or a new `0x1F` line,
+[dialog-font](../formats/dialog-font.md#line-width-and-wrapping)), and the
+pager reveals and pages by those rows. A wider box would show the same rows
+beside empty space; using the width means re-breaking the authored text,
+rejoining rows across `0x7C` while keeping the name and item substitutions,
+the ink codes and the typewriter's per-row cap, which the layer does not
+do.
 
 **Layout files.** A `LayoutFile` (`ui_layout.toml`) gives a modder the
 rules: under `[wide]` and `[wide_large]`, any group it names
