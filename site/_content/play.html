@@ -421,6 +421,9 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
 }
 .play-keys kbd.is-held { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 .play-keys span { font-size: 0.76rem; color: var(--text-muted); }
+.play-rebind { margin: 0 0 0.6rem; }
+.play-rebind summary { cursor: pointer; font-size: 0.85em; color: var(--text); margin-bottom: 0.4rem; }
+.play-rebind-rows button { margin-left: 0.5rem; font-size: 0.72rem; padding: 0.05rem 0.4rem; }
 
 .play-scene-search {
   width: 100%; background: var(--bg-code); color: var(--text);
@@ -693,6 +696,11 @@ div.play-vis-head { cursor: default; }
           </label>
         </div>
         <p class="play-pad-line">Controller: <span id="play-pad-status">No controller (press a button on one)</span></p>
+        <details class="play-rebind" id="play-rebind">
+          <summary title="Bind each button to a key or a controller button, with or without a game running (the desktop launcher's Controls page; in game, the pause menu's Key Config does the same). Remembered for your next visit.">Rebind keys and buttons</summary>
+          <p class="play-pad-line" id="play-rebind-status" aria-live="polite">Change a row, then press a key or a controller button. Esc cancels.</p>
+          <div class="play-keys play-rebind-rows" id="play-rebind-rows"></div>
+        </details>
         <div class="play-keys" id="play-keys">
           <kbd data-key="ArrowUp">&uarr;&darr;&larr;&rarr;</kbd><span>Walk (camera-relative)</span>
           <kbd data-key="KeyW">W A S D</kbd><span>Walk, same as the arrows</span>
@@ -714,7 +722,7 @@ div.play-vis-head { cursor: default; }
           <kbd>F11</kbd><span>Fullscreen on / off, as the Fullscreen button</span>
           <kbd>Touch</kbd><span>On-screen pad over the picture: the Touch pad button shows or hides it</span>
           <kbd>Pad</kbd><span>A controller plays by position (bottom Cross, right Circle, left Square, top Triangle); the left stick walks. Every connected pad drives the player</span>
-          <kbd>Pad rebind</kbd><span>Pause menu, Options, Select: Key Config takes a key or a controller button on each row</span>
+          <kbd>Pad rebind</kbd><span>Rebind keys and buttons above, any time; in game, Pause menu, Options, Select: Key Config does the same</span>
           <!-- The host hotkeys, listed from the engine's own table
                (`host_hotkeys_json`) once a runtime is up. -->
         </div>
@@ -4730,15 +4738,95 @@ div.play-vis-head { cursor: default; }
    * running view re-reads the table through its revision counter. */
   document.getElementById('play-keys-reset').addEventListener('click', () => {
     const rt = window.__playRuntime;
-    if (!rt || typeof rt.pad_bindings_reset !== 'function') {
-      saveMsg('Load a disc before resetting the keys.', true);
+    if (rt && typeof rt.pad_bindings_reset === 'function') {
+      try { rt.pad_bindings_reset(); } catch (e) { console.warn('pad_bindings_reset', e); }
+      if (typeof window.legaiaSyncPadBindings === 'function') window.legaiaSyncPadBindings(rt);
+    } else if (wasm && typeof wasm.pad_bindings_reset === 'function') {
+      try { wasm.pad_bindings_reset(); } catch (e) { console.warn('pad_bindings_reset', e); }
+    } else {
+      saveMsg('Open the rebind list or load a disc before resetting the keys.', true);
       return;
     }
-    try { rt.pad_bindings_reset(); } catch (e) { console.warn('pad_bindings_reset', e); }
-    if (typeof window.legaiaSyncPadBindings === 'function') window.legaiaSyncPadBindings(rt);
+    if (rebindEl.open) renderRebindRows();
     saveMsg('Keys and controller buttons reset to the defaults.');
     canvas.focus();
   });
+  /* Rebind keys and buttons, before or during a game: the launcher's
+   * Controls page on the web. The rows and the bind are the engine's
+   * (`pad_rebind_rows_json`, `pad_rebind`: the Key Config's own session and
+   * swap rule, persisted in the bindings store), free functions of the wasm
+   * module, so no disc or runtime is needed. A key press is its
+   * `KeyboardEvent.code`; a controller press is its capture name (`Pad<i>`
+   * on a standard-mapped pad, `Raw<i>` otherwise). */
+  const rebindEl = document.getElementById('play-rebind');
+  const rebindRowsEl = document.getElementById('play-rebind-rows');
+  const rebindStatusEl = document.getElementById('play-rebind-status');
+  let rebindWaiting = null;
+  async function rebindModule() {
+    if (!wasm) wasm = await LegaiaWasm.load();
+    return (wasm && typeof wasm.pad_rebind_rows_json === 'function') ? wasm : null;
+  }
+  async function renderRebindRows() {
+    const mod = await rebindModule();
+    if (!mod) {
+      rebindStatusEl.textContent = 'This build of the page cannot rebind outside the game.';
+      return;
+    }
+    let rows = [];
+    try { rows = JSON.parse(mod.pad_rebind_rows_json()); } catch (e) { rows = []; }
+    rebindRowsEl.textContent = '';
+    rows.forEach((r, i) => {
+      const k = document.createElement('kbd');
+      k.textContent = [r.key, r.pad].filter(Boolean).join(' · ') || 'unbound';
+      const label = document.createElement('span');
+      label.textContent = r.button;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Change';
+      btn.addEventListener('click', () => beginRebind(i, r.button));
+      label.appendChild(btn);
+      rebindRowsEl.append(k, label);
+    });
+  }
+  function finishRebind(press) {
+    const w = rebindWaiting;
+    rebindWaiting = null;
+    window.removeEventListener('keydown', onRebindKey, true);
+    if (!w) return;
+    if (press === null) {
+      rebindStatusEl.textContent = 'Cancelled.';
+      return;
+    }
+    let line = '';
+    try { line = wasm.pad_rebind(w.row, press); } catch (e) { line = String(e); }
+    rebindStatusEl.textContent = line;
+    const rt = window.__playRuntime;
+    if (rt && typeof window.legaiaSyncPadBindings === 'function') window.legaiaSyncPadBindings(rt);
+    renderRebindRows();
+  }
+  function onRebindKey(e) {
+    if (!rebindWaiting) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    finishRebind(e.code === 'Escape' ? null : e.code);
+  }
+  function pollRebindPad() {
+    if (!rebindWaiting) return;
+    const name = typeof window.legaiaPadCapturePoll === 'function' ? window.legaiaPadCapturePoll() : null;
+    if (name) { finishRebind(name); return; }
+    requestAnimationFrame(pollRebindPad);
+  }
+  function beginRebind(row, button) {
+    rebindWaiting = { row };
+    rebindStatusEl.textContent = `Press a key or a controller button for ${button}. Esc cancels.`;
+    window.addEventListener('keydown', onRebindKey, true);
+    /* Through pad-bindings.js, the page's one controller reader. */
+    if (typeof window.legaiaPadCaptureStart === 'function') {
+      window.legaiaPadCaptureStart();
+      requestAnimationFrame(pollRebindPad);
+    }
+  }
+  rebindEl.addEventListener('toggle', () => { if (rebindEl.open) renderRebindRows(); });
   document.getElementById('play-force-battle').addEventListener('click', () => {
     const rt = window.__playRuntime;
     if (!rt || typeof rt.debug_force_battle !== 'function') return;

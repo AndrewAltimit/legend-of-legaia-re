@@ -304,6 +304,36 @@
     for (const name of released) { held.delete('Gamepad:' + name); changed = true; }
     return changed;
   };
+  /* A rebind wait outside the game (the play page's *Rebind keys and
+   * buttons* list): `legaiaPadCaptureStart` notes what every controller
+   * holds as the wait opens, and each `legaiaPadCapturePoll` answers the
+   * first button pressed since, as its capture name (`Pad<i>` on a
+   * standard-mapped pad, `Raw<i>` otherwise:
+   * `legaia_engine_system::gamepad::capture_name`), or `null`. A button
+   * held as the wait opens counts once let go and pressed again. */
+  let captureHeld = null;
+  function captureNow() {
+    const out = new Set();
+    let pads = [];
+    try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
+    for (const gp of pads) {
+      if (!gp || !gp.connected) continue;
+      const prefix = gp.mapping === 'standard' ? 'Pad' : 'Raw';
+      gp.buttons.forEach((b, i) => { if (b.pressed) out.add(prefix + i); });
+    }
+    return out;
+  }
+  window.legaiaPadCaptureStart = () => { captureHeld = captureNow(); };
+  window.legaiaPadCapturePoll = () => {
+    if (!captureHeld) return null;
+    const now = captureNow();
+    let hit = null;
+    for (const name of now) if (!captureHeld.has(name)) { hit = name; break; }
+    captureHeld = now;
+    if (hit) captureHeld = null;
+    return hit;
+  };
+
   /* A page that clears its `held` set (focus loss) forgets the pad too, so
    * a still-held button re-enters as a fresh press rather than a stuck one
    * (`StandardGamepad::reset`, the native window's focus rule). */

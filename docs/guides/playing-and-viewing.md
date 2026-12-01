@@ -518,7 +518,9 @@ controller its platform's gamepad backend sees, and works with the keyboard
 alone when none is connected.
 
 Every button can be moved: *Key Config* (Select on the pause menu's Options
-screen, on both hosts) and the launcher's *Controls* page take a controller
+screen, on both hosts), the launcher's *Controls* page and the play page's
+*Rebind keys and buttons* list (in its Controls card, with or without a game
+running; a row's *Change* waits for a key or a controller button) take a controller
 button on a row waiting for its key, as above, and the change is saved with
 the keys (the browser keeps it in the same browser storage as its keys). The
 reset (*All keys and buttons back to default*, the play page's *Reset keys and
