@@ -279,7 +279,10 @@ pub fn name_entry_chrome_sprite_draws_for(
     if let Some((hx, hy)) = hand {
         let scale = stage_scale.max(1) as i32;
         let (_, _, w, h) = rects.cursor;
-        out.push(SpriteDraw {
+        // Both hands are `FUN_8002B994` (the grid's `jal` at `0x801E6C48`,
+        // the confirm's at `0x801F0A5C`): the 15-texel quad
+        // ([`crate::cursor_prim_texel_span`]).
+        let (body, edge) = crate::cursor_prim_texel_span(SpriteDraw {
             dst: (
                 stage_origin.0 + hx * scale,
                 stage_origin.1 + hy * scale,
@@ -289,6 +292,8 @@ pub fn name_entry_chrome_sprite_draws_for(
             src: rects.cursor,
             color: [1.0, 1.0, 1.0, 1.0],
         });
+        out.push(body);
+        out.extend(edge);
     }
     out
 }

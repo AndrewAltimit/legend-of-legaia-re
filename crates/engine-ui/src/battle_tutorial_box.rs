@@ -118,12 +118,16 @@ pub fn battle_tutorial_chrome_draws_for(
         stage_scale,
     );
     if waits_for_input {
-        out.push(dialog_advance_hand_sprite(
+        // A `FUN_8002B994` draw: the 15-texel quad
+        // ([`crate::cursor_prim_texel_span`]).
+        let (body, edge) = crate::cursor_prim_texel_span(dialog_advance_hand_sprite(
             rects,
             rect,
             stage_origin,
             stage_scale,
         ));
+        out.push(body);
+        out.extend(edge);
     }
     out
 }

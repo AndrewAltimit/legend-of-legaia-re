@@ -51,7 +51,9 @@ pub fn tile_board_prompt_sprites_for(
     let scale = stage_scale.max(1) as i32;
     let (_, _, w, h) = rects.cursor;
     let row_y = layout.rows[cursor.min(1)].1;
-    out.push(SpriteDraw {
+    // The hand is `FUN_8002B994` (`jal` at `0x801EFF48` / `0x801EFF88`):
+    // its 15-texel quad ([`cursor_prim_texel_span`]).
+    let (body, edge) = cursor_prim_texel_span(SpriteDraw {
         dst: (
             stage_origin.0 + layout.cursor_x * scale,
             stage_origin.1 + row_y * scale,
@@ -61,6 +63,8 @@ pub fn tile_board_prompt_sprites_for(
         src: rects.cursor,
         color: [1.0, 1.0, 1.0, 1.0],
     });
+    out.push(body);
+    out.extend(edge);
     out
 }
 
