@@ -2260,3 +2260,17 @@ changes = [
   ["shortcuts/walked/seed_8/box_face", 2, 3],
   ["shortcuts/walked/seed_9/box_face", 2, 3],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The play bundle links the play-as-Delilas pass so a pack's party.toml applies in the browser with no disc patch (the swapped battle and field models, duel monsters, signature art and its cast route, save portraits and names run in memory over the boot files), plus the pack-set composer, the rebind list, the widescreen UI layout layer and its previews, and the in-page PPF reader. The play bundle grows 659,832 bytes gzip (+12.3%) to 6,021,996, most of it the party pass; the tool bundle grows 98,946 (+1.3%) to 7,612,171. Loading that pass only when a party pack is chosen is the follow-up. The native per-frame allocation rows move by under 0.2% (one or two allocations a frame from the layout pass), inside their room; they are written with this run."
+changes = [
+  ["counts/bundle/gzip_bytes", 7513225, 7612171],
+  ["counts/bundle/play_gzip_bytes", 5362164, 6021996],
+  ["counts/native/battle/enhanced/allocs_per_frame", 1396.0, 1397.9],
+  ["counts/native/summon_cast/enhanced/alloc_kb_per_frame", 4570.0, 4570.6],
+  ["counts/native/summon_cast/enhanced/allocs_per_frame", 1411.3, 1413.1],
+  ["counts/native/town01/enhanced/alloc_kb_per_frame", 1639.0, 1639.3],
+  ["counts/native/town01/enhanced/allocs_per_frame", 1077.1, 1077.3],
+  ["counts/native/world_map/retail/alloc_kb_per_frame", 1243.4, 1243.5],
+]
