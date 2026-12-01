@@ -14,6 +14,10 @@
 //!   re-seats them (`CC <id> C3`) on the way out.
 //! - Mei, seated in Vahn's house for the measuring beat (`P2[5]`), stands on
 //!   the floor there, not at the height she had at her own front door.
+//! - Vahn's front door (`P0[0]`) blocks and swings open on the touch the
+//!   night the hunters come home, after an earlier visit opened it: the
+//!   records that shut it (`P2[15]`, `P2[6]`) write its `+0x10` / `+0x62`
+//!   through the extended prefix, which has to see the door's own `31 00`.
 //!
 //! Skips + passes when `LEGAIA_DISC_BIN` is unset.
 
@@ -471,4 +475,208 @@ fn tetsu_spar_before_the_measuring() {
         spar_before_the_measuring(&disc, true),
         "with the fix the hunters never returned"
     );
+}
+
+/// Vahn's front door: the `.MAP` object at `(37, 24)` whose record is `P0[0]`.
+const VAHN_DOOR: (u8, u8) = (37, 24);
+/// The street in front of it, where the house's exit teleport (`(97, 9)`)
+/// lands, and a seat facing the door from there.
+const VAHN_DOOR_FRONT: (i16, i16) = (4772, 3040);
+/// Inside the house, just above the exit teleport cell `(97, 9)`.
+const VAHN_HOUSE_INSIDE: (i16, i16) = (12480, 1400);
+const VAHN_HOUSE_EXIT: (i16, i16) = (12480, 1150);
+
+fn player_xz(w: &HeadlessPlayWindow) -> (i16, i16) {
+    let world = &w.session().host.world;
+    let m = &world.actors[world.player_actor_slot.expect("player") as usize].move_state;
+    (m.world_x, m.world_z)
+}
+
+fn seat_player(w: &mut HeadlessPlayWindow, (x, z): (i16, i16)) {
+    let world = &mut w.session_mut().host.world;
+    let slot = world.player_actor_slot.expect("player") as usize;
+    let m = &mut world.actors[slot].move_state;
+    m.world_x = x;
+    m.world_z = z;
+}
+
+fn vahn_door(w: &HeadlessPlayWindow) -> legaia_engine_scene::field_env::PropAnimState {
+    w.session().host.world.props.bank.props[&VAHN_DOOR].clone()
+}
+
+/// Walk toward `goal` on the pad for up to `frames` frames, stopping early
+/// once `done` holds. The pad is camera-relative, so each of the eight
+/// directions is tried first and the one that last moved the player most
+/// nearly at the goal is held.
+fn walk_toward(
+    w: &mut HeadlessPlayWindow,
+    log: &mut PadLog,
+    goal: (i16, i16),
+    frames: u32,
+    done: impl Fn(&HeadlessPlayWindow) -> bool,
+) {
+    let (u, d, l, r) = (
+        mask(PadButton::Up),
+        mask(PadButton::Down),
+        mask(PadButton::Left),
+        mask(PadButton::Right),
+    );
+    let dirs = [u, d, l, r, u | l, u | r, d | l, d | r];
+    let mut moved = [(0i32, 0i32); 8];
+    for (k, &m) in dirs.iter().enumerate() {
+        for _ in 0..8 {
+            log.frame(w, m);
+        }
+        let a = player_xz(w);
+        for _ in 0..4 {
+            log.frame(w, m);
+        }
+        let b = player_xz(w);
+        moved[k] = (i32::from(b.0 - a.0), i32::from(b.1 - a.1));
+        if done(w) {
+            return;
+        }
+    }
+    for _ in 0..frames {
+        if done(w) {
+            return;
+        }
+        let p = player_xz(w);
+        let (dx, dz) = (i32::from(goal.0 - p.0), i32::from(goal.1 - p.1));
+        let k = (0..8)
+            .max_by_key(|&k| {
+                let (ax, az) = moved[k];
+                let n = f64::from(ax * ax + az * az).sqrt().max(1.0);
+                (f64::from(ax * dx + az * dz) / n * 1000.0) as i64
+            })
+            .expect("eight directions");
+        log.frame(w, dirs[k]);
+    }
+}
+
+/// Walk into Vahn's front door from the street: the door must block and
+/// swing open on the touch (`P0[0]`'s `2C 07 / 2C 01 / 2B 03 / 31 00`), and
+/// the doorway's `P0[29]` must then carry the player inside.
+fn enter_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog, when: &str) {
+    seat_player(w, VAHN_DOOR_FRONT);
+    log.frame(w, 0);
+    let door = vahn_door(w);
+    assert_eq!(
+        door.cflags & 3,
+        0,
+        "{when}: Vahn's door is walk-through before it is touched (+0x10 {:#x})",
+        door.cflags
+    );
+    assert!(
+        w.session().host.world.field_actor_point_blocked(4832, 3168),
+        "{when}: Vahn's door does not block"
+    );
+    let mut opened = false;
+    let inside = |w: &HeadlessPlayWindow| player_xz(w).0 > 83 * 128;
+    for _ in 0..4 {
+        walk_toward(w, log, (4772, 3300), 200, |w| {
+            vahn_door(w).cflags & 1 != 0 || inside(w)
+        });
+        let door = vahn_door(w);
+        if door.cflags & 1 != 0 {
+            opened = true;
+            break;
+        }
+        assert!(
+            !inside(w),
+            "{when}: walked into the house through a shut door"
+        );
+    }
+    assert!(opened, "{when}: the door's touch never fired");
+    // The swing plays, and the doorway carries the player in.
+    for _ in 0..600 {
+        if inside(w) {
+            break;
+        }
+        let pad = if free_roam(w) { mask(PadButton::Up) } else { 0 };
+        log.frame(w, pad);
+        if free_roam(w) && !inside(w) {
+            walk_toward(w, log, (4772, 3300), 60, inside);
+        }
+    }
+    assert!(inside(w), "{when}: the doorway never carried the player in");
+    assert!(vahn_door(w).anim.cursor > 0, "{when}: the door never swung");
+    assert!(play_out(w, log, 6000));
+}
+
+/// Leave Vahn's house by its exit teleport: the walk-on record behind it
+/// (`P2[15]`) plays the door shut (`AB 00 07`) and makes it solid again
+/// (`B2 00 00`).
+fn leave_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
+    seat_player(w, VAHN_HOUSE_INSIDE);
+    walk_toward(w, log, VAHN_HOUSE_EXIT, 300, |w| player_xz(w).0 < 83 * 128);
+    assert!(
+        player_xz(w).0 < 83 * 128,
+        "the house exit never carried the player out"
+    );
+    assert!(play_out(w, log, 6000));
+    for _ in 0..120 {
+        log.frame(w, 0);
+    }
+    let door = vahn_door(w);
+    assert_eq!(
+        door.cflags & 3,
+        0,
+        "the door stayed walk-through behind the player"
+    );
+    assert_eq!(door.anim.cursor, 0, "the door stayed drawn open");
+}
+
+/// The night after the hunters come home: Vahn goes back to his own house to
+/// sleep, and its front door must still block and swing open on the touch.
+///
+/// The door opened on an earlier visit raised its own `+0x10` bit 0 (`31 00`)
+/// on the prop alone, so the `B2 00 00` that shuts it again - `P2[15]` behind
+/// the house exit, and the hunters' return (`P2[6]`) as it ends - cleared a
+/// bit the object's channel never had and moved nothing. The door drew shut
+/// and stood walk-through, its touch skipped by the `+0x10 & 3` filter
+/// (`FUN_801CF754`, `0x801CFA4C`), and the player walked through it into the
+/// house with no swing.
+#[test]
+fn vahns_door_blocks_and_opens_the_night_the_hunters_return() {
+    let Some(disc) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let (mut w, mut log) = new_game(&disc, "night-door");
+    play_mei_beat(&mut w, &mut log);
+    {
+        let host = &mut w.session_mut().host;
+        let man = host
+            .scene
+            .as_ref()
+            .and_then(|s| s.field_man_payload(&host.index).ok().flatten())
+            .expect("town01 MAN");
+        let mf = legaia_scene_formats::man_section::parse(&man).expect("parse the MAN");
+        assert!(
+            host.world
+                .install_gated_p2_record(&mf, &man, MEASURING_RECORD)
+        );
+    }
+    assert!(
+        play_out(&mut w, &mut log, 6000),
+        "the measuring never ended"
+    );
+    // A visit before the hunters come home: in through the door, out by
+    // the exit, and the door shuts behind.
+    enter_vahns_house(&mut w, &mut log, "the day");
+    leave_vahns_house(&mut w, &mut log);
+    // The spar, then the hunters' return.
+    ask_tetsu(&mut w, &mut log, 2);
+    let f = |w: &HeadlessPlayWindow, n| w.session().host.world.system_flag_test(n);
+    if !f(&w, 0x22E) {
+        ask_tetsu(&mut w, &mut log, 3);
+    }
+    assert!(f(&w, 0x22E), "the hunters never came home");
+    assert!(
+        play_out(&mut w, &mut log, 20_000),
+        "the hunters' return never handed the pad back"
+    );
+    // Night: the door is shut and solid, and opens on the touch.
+    enter_vahns_house(&mut w, &mut log, "the night");
 }
