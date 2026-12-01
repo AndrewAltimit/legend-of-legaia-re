@@ -1518,7 +1518,8 @@ impl LauncherApp {
         }
     }
 
-    /// Shift+Up / Shift+Down on an enabled pack's row: move it in the order.
+    /// Shift+Up / Shift+Down (L2 / R2 on a controller) on an enabled pack's
+    /// row: move it in the order.
     /// Returns whether it moved.
     fn move_pack(&mut self, dir: i32) -> bool {
         let Item::RecentRow(row) = self.focus else {
@@ -2131,6 +2132,9 @@ impl LauncherApp {
                 }
                 PadNav::Activate(d) => self.activate(self.focus, d, evl),
                 PadNav::Reset => self.reset_focused(),
+                PadNav::Reorder(d) => {
+                    self.move_pack(d);
+                }
                 PadNav::Play => {
                     if self.can_play() {
                         self.activate(Item::Play, 1, evl);
@@ -3924,6 +3928,8 @@ impl LauncherApp {
         // header's key reminder does.
         if let Some(g) = self.pad_last {
             let table = [
+                ("Shift+Up", self.pad_label("L2", g)),
+                ("Shift+Down", self.pad_label("R2", g)),
                 ("Shift+Enter", self.pad_label("Triangle", g)),
                 ("Enter", self.pad_label("Cross", g)),
                 ("Delete", self.pad_label("Square", g)),
@@ -4846,6 +4852,9 @@ enum PadNav {
     /// Square: the keyboard's `Delete` - the option back on its default,
     /// a remembered disc or card forgotten, the pack or card cleared.
     Reset,
+    /// L2 (`-1`) / R2 (`1`): the keyboard's Shift+Up / Shift+Down - an
+    /// enabled pack moved in the order on the Mods page.
+    Reorder(i32),
 }
 
 /// A held controller move steps again, as a held arrow key does
@@ -4897,6 +4906,8 @@ fn pad_nav(pressed: u16) -> Vec<PadNav> {
         (B::R1, PadNav::Page(1)),
         (B::Circle, PadNav::Back),
         (B::Square, PadNav::Reset),
+        (B::L2, PadNav::Reorder(-1)),
+        (B::R2, PadNav::Reorder(1)),
     ] {
         if on(b) {
             out.push(nav);
@@ -5567,6 +5578,8 @@ mod tests {
         assert_eq!(pad_nav(B::Triangle.mask()), [PadNav::Activate(-1)]);
         assert_eq!(pad_nav(B::Circle.mask()), [PadNav::Back]);
         assert_eq!(pad_nav(B::Square.mask()), [PadNav::Reset]);
+        assert_eq!(pad_nav(B::L2.mask()), [PadNav::Reorder(-1)]);
+        assert_eq!(pad_nav(B::R2.mask()), [PadNav::Reorder(1)]);
         assert_eq!(pad_nav(B::Start.mask()), [PadNav::Play]);
         // One activation per poll: a chord does not both play and step.
         assert_eq!(

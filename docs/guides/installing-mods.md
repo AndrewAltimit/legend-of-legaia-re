@@ -39,7 +39,8 @@ the help box says what dropping it will do.
 lists, top to bottom:
 
 - **Expansion packs on**, in your order, each with its place (*On 1*, *On 2*).
-  `Enter` turns one off; `Shift+Up` / `Shift+Down` moves it in the order.
+  `Enter` turns one off; `Shift+Up` / `Shift+Down` (L2 / R2 on a
+  controller) moves it in the order.
 - **Installed, off**: every other pack found. `Enter` turns one on, after the
   packs already on.
 - **Add a pack...** (a file dialog) and **Open packs folder** (made if it is not
@@ -252,7 +253,7 @@ How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
 | Add a pack | Drop it, or *Add a pack...* | Drop it anywhere, or *Install another pack* |
 | Where packs are kept | `packs/` in the saves folder | The browser's pack library |
 | Turn a pack off | `Enter` on its Mods row | *Disable* on its row |
-| Reorder packs | `Shift+Up` / `Shift+Down` | *Up* / *Down* |
+| Reorder packs | `Shift+Up` / `Shift+Down`, or L2 / R2 | *Up* / *Down* |
 | Remove a patched copy | `Delete` twice on its Mods row | No copy is made |
 | Add a disc patch | Drop it, or *Change disc...* | Drop it anywhere, or *Play a disc patch* |
 | How a patch is applied | A patched copy in `patched/` | Laid over the disc as it is read |

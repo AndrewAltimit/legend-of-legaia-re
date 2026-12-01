@@ -237,9 +237,10 @@ or left stick moves the focus and steps an option, Cross presses, Triangle is
 the right-click (an option a value back, the previous disc on *Choose
 disc...*), Square is `Delete` (an option back on its default, a remembered
 disc or card forgotten), Circle leaves the *Controls* or *Recent* page, Start
-plays a ready disc, and L1 / R1 page the option list. While the controller was
+plays a ready disc, L1 / R1 page the option list, and L2 / R2 move an
+enabled pack up or down the order on the *Mods* page. While the controller was
 pressed last, the help box names its buttons where the help says `Enter`,
-`Shift+Enter`, `Delete` or `Esc`. A held direction repeats, as a held arrow key
+`Shift+Enter`, `Shift+Up`, `Shift+Down`, `Delete` or `Esc`. A held direction repeats, as a held arrow key
 does. A controller also rebinds: on the *Controls* page Cross starts a row's
 wait and the next controller button takes it (see [Changing the keys](#changing-the-keys)).
 
