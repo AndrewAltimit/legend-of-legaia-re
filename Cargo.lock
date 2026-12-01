@@ -2595,6 +2595,8 @@ dependencies = [
  "psx-xa",
  "serde",
  "serde_json",
+ "sha2",
+ "toml",
 ]
 
 [[package]]
@@ -2952,6 +2954,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "legaia-engine-audio",
  "legaia-engine-mode",
  "legaia-engine-session",
  "legaia-engine-system",

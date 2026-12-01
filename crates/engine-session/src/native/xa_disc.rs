@@ -28,18 +28,43 @@ use crate::xa_banks::BATTLE_XA_CLIP_SLOTS;
 /// can build the same bank the boot path stages.
 pub fn read_arts_shout_bank(disc: &Path) -> Option<legaia_engine_audio::ArtsShoutBank> {
     let scus = read_scus(&SceneSource::Disc(disc))?;
-    let table = legaia_art::arts_voice::ArtsVoiceTable::parse_from_scus(&scus)?;
+    read_arts_shout_bank_with(disc, &scus, None)
+}
+
+/// [`read_arts_shout_bank`] over `scus` (the boot's own executable) and, for
+/// a party boot, the XA files its pass rewrote: a file in `overlay` is
+/// staged from there, any other off the disc.
+pub fn read_arts_shout_bank_with(
+    disc: &Path,
+    scus: &[u8],
+    overlay: Option<&crate::party_override::XaOverlay>,
+) -> Option<legaia_engine_audio::ArtsShoutBank> {
+    let table = legaia_art::arts_voice::ArtsVoiceTable::parse_from_scus(scus)?;
     let mut raw = psx_iso::raw::RawDisc::open(disc).ok()?;
     let volume = psx_iso::iso9660::read_volume(&mut raw).ok()?;
     let files = psx_iso::iso9660::walk_files(&mut raw, &volume.root).ok()?;
     let mut bank = legaia_engine_audio::ArtsShoutBank::new();
     for (cslot, name) in crate::xa_banks::shout_files() {
-        let rec = find_disc_file(&files, name)?;
-        let sectors = rec.size.div_ceil(psx_iso::raw::USER_DATA_SIZE as u32);
-        let streams = psx_xa::demux::demux_disc_range(&mut raw, rec.lba, sectors).ok()?;
+        let streams = file_streams(&mut raw, &files, name, overlay)?;
         crate::xa_banks::install_shout_file(&mut bank, cslot, &streams, Some(&table));
     }
     bank.has_clips().then_some(bank)
+}
+
+/// The demuxed channel streams of the XA file `name`: from `overlay` when a
+/// party pass rewrote it, else off the disc.
+fn file_streams(
+    raw: &mut psx_iso::raw::RawDisc,
+    files: &[(String, psx_iso::iso9660::DirectoryRecord)],
+    name: &str,
+    overlay: Option<&crate::party_override::XaOverlay>,
+) -> Option<Vec<psx_xa::demux::ChannelStream>> {
+    if let Some(bytes) = overlay.and_then(|o| o.file(name)) {
+        return Some(psx_xa::demux::demux_raw_sectors(bytes));
+    }
+    let rec = find_disc_file(files, name)?;
+    let sectors = rec.size.div_ceil(psx_iso::raw::USER_DATA_SIZE as u32);
+    psx_xa::demux::demux_disc_range(raw, rec.lba, sectors).ok()
 }
 
 /// The directory record of the ISO file named `name` (`XA/XA2.XA;1` matches
@@ -60,16 +85,21 @@ fn find_disc_file<'a>(
 /// files through the same call). Same disc-only caveat as
 /// [`read_arts_shout_bank`]. `None` when nothing decodes.
 pub fn read_battle_xa_clip_bank(disc: &Path) -> Option<legaia_engine_audio::XaClipBank> {
+    read_battle_xa_clip_bank_with(disc, None)
+}
+
+/// [`read_battle_xa_clip_bank`] with a party boot's rewritten XA files
+/// staged from `overlay`.
+pub fn read_battle_xa_clip_bank_with(
+    disc: &Path,
+    overlay: Option<&crate::party_override::XaOverlay>,
+) -> Option<legaia_engine_audio::XaClipBank> {
     let mut raw = psx_iso::raw::RawDisc::open(disc).ok()?;
     let volume = psx_iso::iso9660::read_volume(&mut raw).ok()?;
     let files = psx_iso::iso9660::walk_files(&mut raw, &volume.root).ok()?;
     let mut bank = legaia_engine_audio::XaClipBank::new();
     for &(slot, name) in BATTLE_XA_CLIP_SLOTS {
-        let Some(rec) = find_disc_file(&files, name) else {
-            continue;
-        };
-        let sectors = rec.size.div_ceil(psx_iso::raw::USER_DATA_SIZE as u32);
-        let Ok(streams) = psx_xa::demux::demux_disc_range(&mut raw, rec.lba, sectors) else {
+        let Some(streams) = file_streams(&mut raw, &files, name, overlay) else {
             continue;
         };
         crate::xa_banks::install_clip_file(&mut bank, slot, &streams);
@@ -82,6 +112,8 @@ pub fn read_battle_xa_clip_bank(disc: &Path) -> Option<legaia_engine_audio::XaCl
 pub struct XaDiscSource {
     disc: std::path::PathBuf,
     files: BTreeMap<u8, (u32, u32)>,
+    /// A party boot's rewritten XA files, by clip slot: read here first.
+    overlay: BTreeMap<u8, Vec<u8>>,
 }
 
 impl XaDiscSource {
@@ -102,6 +134,7 @@ impl XaDiscSource {
         (!map.is_empty()).then_some(Self {
             disc: disc.to_path_buf(),
             files: map,
+            overlay: BTreeMap::new(),
         })
     }
 
@@ -130,6 +163,11 @@ impl XaChannelSource for XaDiscSource {
         let span =
             legaia_engine_audio::xa_clip_bank::read_end_sectors(slot, channel, duration_sectors)
                 .min(file_sectors);
+        if let Some(bytes) = self.overlay.get(&slot) {
+            let end = (span as usize * legaia_engine_audio::xa_clip_bank::RAW_SECTOR_BYTES)
+                .min(bytes.len());
+            return legaia_engine_audio::xa_clip_bank::decode_channel_span(&bytes[..end], channel);
+        }
         let raw = self.read_sectors(lba, span)?;
         legaia_engine_audio::xa_clip_bank::decode_channel_span(&raw, channel)
     }
@@ -159,9 +197,26 @@ impl<S: AudioSink> AudioDirector<S> {
     /// for `XA<n>.XA`; `docs/subsystems/audio.md`). Returns how many files
     /// resolved; `0` leaves lazy staging off.
     pub fn set_xa_lazy_source(&mut self, disc: &std::path::Path) -> usize {
-        let Some(src) = XaDiscSource::open(disc) else {
+        self.set_xa_lazy_source_with(disc, None)
+    }
+
+    /// [`Self::set_xa_lazy_source`] with a party boot's rewritten XA files
+    /// read from `overlay` before the disc.
+    pub fn set_xa_lazy_source_with(
+        &mut self,
+        disc: &std::path::Path,
+        overlay: Option<&crate::party_override::XaOverlay>,
+    ) -> usize {
+        let Some(mut src) = XaDiscSource::open(disc) else {
             return 0;
         };
+        if let Some(o) = overlay {
+            for (name, bytes) in &o.files {
+                if let Some(slot) = crate::xa_banks::clip_slot_of(name) {
+                    src.overlay.insert(slot, bytes.clone());
+                }
+            }
+        }
         let n = src.files.len();
         self.set_xa_channel_source(Box::new(src));
         n

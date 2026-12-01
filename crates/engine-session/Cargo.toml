@@ -34,6 +34,8 @@ legaia-engine-run-rules.workspace = true
 legaia-expansion-format.workspace = true
 legaia-delilas-party.workspace = true
 legaia-disc-patch.workspace = true
+sha2.workspace = true
+toml = { workspace = true, features = ["display"] }
 legaia-engine-save-state.workspace = true
 legaia-engine-battle-hud.workspace = true
 legaia-engine-scene-host.workspace = true

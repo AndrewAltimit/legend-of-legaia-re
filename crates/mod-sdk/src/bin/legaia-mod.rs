@@ -472,7 +472,10 @@ fn run_cmd(project: &Path, disc: &Path, frames: u32, json: bool) -> Result<()> {
         );
     }
     let pack = Arc::new(built.pack.clone().expect("ok"));
-    let checks = legaia_mod_sdk::run::run_pack(pack.clone(), disc, frames)?;
+    let cache = project
+        .is_dir()
+        .then(|| project.join("build").join("party-cache"));
+    let checks = legaia_mod_sdk::run::run_pack(pack.clone(), disc, frames, cache.as_deref())?;
     let failed = checks.iter().filter(|c| !c.ok).count();
     if json {
         println!(

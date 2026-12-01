@@ -35,11 +35,12 @@ over its `AudioOut`); a `wasm32` build never links cpal.
   on a rig change), the placed NPCs' clip players and world cursors, the floor
   snap. A host's mesh upload only reads what it returns.
 - [`party_override`](src/party_override.rs) - a pack's `party.toml` applied
-  to the boot files: the patcher's play-as-Delilas swap run over a disc
-  assembled in memory from `PROT.DAT`, `SCUS_942.54` and `CDNAME.TXT`, so a
-  session boots with the heroes wearing the siblings and nothing is written
-  to the player's disc (`BootSession::open_disc_with_party`; the play page's
-  re-install).
+  at boot, writing nothing to the player's disc: natively the patcher's
+  play-as-Delilas swap over the whole image, its rewritten XA files an
+  overlay the audio staging reads, the pass cached by disc and party
+  (`PartyCache`, `BootSession::open_disc_with_party`); in the browser the
+  same swap over a disc of `PROT.DAT`, `SCUS_942.54` and `CDNAME.TXT`
+  without the XA passes (the play page's re-install).
 - [`party_spec`](src/party_spec.rs) - the present-party composition a host
   installs on request (the native `--party` flag, the browser page's
   `set_active_party_spec`): the spec parser and the install with its battle

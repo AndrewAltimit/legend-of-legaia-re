@@ -43,6 +43,10 @@ legaia-engine-session = { workspace = true, optional = true }
 legaia-engine-mode = { workspace = true, optional = true }
 legaia-engine-system = { workspace = true, optional = true }
 
+[dev-dependencies]
+legaia-engine-session.workspace = true
+legaia-engine-audio.workspace = true
+
 [[test]]
 name = "integration"
 path = "tests/integration.rs"

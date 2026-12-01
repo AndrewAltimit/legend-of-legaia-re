@@ -234,12 +234,12 @@ fn every_example_runs_headless_in_the_engine() {
     let Some(disc) = disc() else { return };
     for name in ["delilas-road", "hard-mode"] {
         let pack = Arc::new(build(&example(name), None).pack.expect("built"));
-        let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600).expect("run");
+        let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, None).expect("run");
         assert!(checks.iter().all(|c| c.ok), "{name}: {checks:#?}");
     }
     let out = build(&example("harbor-quest"), None);
     let pack = Arc::new(out.pack.expect("built"));
-    let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600).expect("run");
+    let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, None).expect("run");
     let failed: Vec<String> = checks
         .iter()
         .filter(|c| !c.ok)
@@ -292,4 +292,50 @@ fn the_guide_carries_the_generated_reference_and_agent_rules() {
         agents,
         "the guide's agent rules are templates::AGENTS_MD"
     );
+}
+
+/// Disc-gated: the native party pass carries the voices `patch-disc` does.
+/// The XA files it rewrites come back as the overlay; the battle grunt bank
+/// (XA30, channel 0 = Vahn's slot) staged through it is no longer Vahn's
+/// retail grunt; and the second boot reads the pass from the cache.
+#[test]
+fn the_party_pass_carries_the_sibling_voices_and_caches() {
+    let Some(disc) = disc() else { return };
+    let party = example("delilas-road");
+    let party = build(&party, None).pack.expect("built").party;
+    let image = std::fs::read(&disc).unwrap();
+    let cache = std::env::temp_dir().join(format!("legaia-mod-party-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cache);
+    let pc = legaia_engine_session::party_override::PartyCache {
+        root: cache.clone(),
+    };
+    let t = std::time::Instant::now();
+    let (boot, cached) = pc.get_or_apply(image.clone(), &party).expect("the pass");
+    let first = t.elapsed();
+    assert!(!cached);
+    for f in ["XA30.XA", "XA21.XA"] {
+        assert!(
+            boot.xa.file(f).is_some(),
+            "{f} rewritten: {:?}",
+            boot.xa.files.keys()
+        );
+    }
+    let retail =
+        legaia_engine_session::native::read_battle_xa_clip_bank(&disc).expect("retail bank");
+    let swapped =
+        legaia_engine_session::native::read_battle_xa_clip_bank_with(&disc, Some(&boot.xa))
+            .expect("party bank");
+    let pcm = |b: &legaia_engine_audio::XaClipBank| b.clip(0x1D, 0).map(|c| c.pcm.clone());
+    assert_ne!(
+        pcm(&retail),
+        pcm(&swapped),
+        "Vahn's XA30 grunt slot carries the sibling's"
+    );
+    let t = std::time::Instant::now();
+    let (again, cached) = pc.get_or_apply(image, &party).expect("cached");
+    assert!(cached, "the second boot reads the cache");
+    assert_eq!(again.prot, boot.prot);
+    assert_eq!(again.xa, boot.xa);
+    eprintln!("party pass: {first:?} first, {:?} cached", t.elapsed());
+    let _ = std::fs::remove_dir_all(&cache);
 }

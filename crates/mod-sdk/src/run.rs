@@ -33,14 +33,21 @@ pub struct Check {
 /// every map at every spawn, and play every cutscene to its end (paging
 /// dialogue with Cross, at most `frames` frames each, on its own map when
 /// it names one). A fight or a warp a cutscene ends on is reported, and
-/// the session is opened afresh for the next check.
-pub fn run_pack(pack: Arc<ExpansionPack>, disc: &Path, frames: u32) -> Result<Vec<Check>> {
+/// the session is opened afresh for the next check. A pack with a
+/// `party.toml` keeps its party pass in `party_cache` (the project's
+/// `build/party-cache`), so the reopenings do not pay for it again.
+pub fn run_pack(
+    pack: Arc<ExpansionPack>,
+    disc: &Path,
+    frames: u32,
+    party_cache: Option<&Path>,
+) -> Result<Vec<Check>> {
     let cfg = BootConfig {
         scene: "town01".into(),
         enable_audio: false,
     };
     let open = || -> Result<NativeSession> {
-        let mut s = NativeSession::open_disc_with_party(disc, &cfg, &pack.party, true)
+        let mut s = NativeSession::open_disc_with_party(disc, &cfg, &pack.party, true, party_cache)
             .context("booting the engine on the disc")?;
         s.host
             .activate_expansion_pack(pack.clone())

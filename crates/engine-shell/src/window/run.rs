@@ -593,6 +593,9 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
             },
             pack_party,
             audio_detached,
+            crate::launcher::data_dir()
+                .map(|d| legaia_engine_session::party_override::cache_dir_in(&d))
+                .as_deref(),
         )?,
         (disc, _) => match disc {
             Some(disc) if audio_detached => NativeSession::open_disc_detached_audio(
