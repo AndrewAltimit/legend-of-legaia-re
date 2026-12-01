@@ -111,6 +111,44 @@ impl LegaiaRuntime {
         ))
     }
 
+    /// Re-install the session over boot files `party` rewrites
+    /// ([`legaia_engine_session::party_override`]): the heroes wear the
+    /// models it names from here on. The game in progress is dropped, as a
+    /// new disc drops it; the page enters its scene again. A no-op when the
+    /// installed files already carry `party`.
+    pub(crate) fn install_party(
+        &mut self,
+        party: &legaia_expansion_format::party::PartySection,
+    ) -> Result<bool, String> {
+        if self.party_applied.as_ref() == Some(party) {
+            return Ok(false);
+        }
+        if self.party_applied.is_some() {
+            return Err("another pack's party is installed: load the disc again first".into());
+        }
+        let host = self.scene_host.host().ok_or("load the disc first")?;
+        let prot = host.index.prot_dat_copy().map_err(|e| format!("{e:#}"))?;
+        let scus = self
+            .scus
+            .clone()
+            .ok_or("party.toml needs the disc's executable")?;
+        let cdname = self.cdname_text.clone();
+        let files = legaia_engine_session::party_override::apply_party(
+            prot,
+            scus,
+            cdname.as_deref(),
+            party,
+        )
+        .map_err(|e| format!("{e:#}"))?;
+        for n in &files.notes {
+            crate::console_log(&format!("party.toml: {n}"));
+        }
+        self.install_disc(files.prot, cdname, Some(files.scus), String::new())
+            .map_err(|e| e.as_string().unwrap_or_default())?;
+        self.party_applied = Some(party.clone());
+        Ok(true)
+    }
+
     /// Build the session over a disc's `PROT.DAT`, `CDNAME.TXT` and executable.
     fn install_disc(
         &mut self,
@@ -124,8 +162,11 @@ impl LegaiaRuntime {
         } else {
             auto_cdname.as_deref()
         };
+        let cdname_keep = cdname_resolved.map(str::to_string);
         let mut host = SceneHost::from_prot_bytes(prot_bytes, cdname_resolved)
             .map_err(|e| JsValue::from_str(&format!("load_disc: {e}")))?;
+        self.cdname_text = cdname_keep;
+        self.party_applied = None;
         // Pack maps' exits prepare their maps ahead, in idle-tick slices
         // (`step_expansion_preload_when_idle`).
         host.set_expansion_preload(true);

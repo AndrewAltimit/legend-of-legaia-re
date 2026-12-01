@@ -755,6 +755,7 @@
    "track": "patcher",
    "scope": "The play-as-Delilas mod above the <code>party-swap</code> kernels: the orchestrator that writes the swapped battle and field models onto a disc, plus the arts reskin, movesets, signature attacks and their cast route, effects, voices and the duel field scene.",
    "dependents": [
+    "engine-session",
     "patcher",
     "web-patcher"
    ],
@@ -840,6 +841,7 @@
    "dependents": [
     "delilas-challenge",
     "delilas-party",
+    "engine-session",
     "engine-shell",
     "patcher",
     "retail-exec",
@@ -2650,6 +2652,8 @@
     "actor-formats",
     "art",
     "container-formats",
+    "delilas-party",
+    "disc-patch",
     "engine-audio",
     "engine-battle",
     "engine-battle-hud",
@@ -2710,6 +2714,7 @@
     "look_and_feel",
     "mode_trace",
     "native",
+    "party_override",
     "party_spec",
     "quick_save",
     "run_rules",
@@ -3168,6 +3173,7 @@
     "mesh_catalog",
     "modes",
     "npc_postures",
+    "party",
     "progression",
     "quest",
     "refs",

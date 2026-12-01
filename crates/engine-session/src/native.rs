@@ -34,6 +34,19 @@ pub type NativeAudioDirector = AudioDirector<AudioOut>;
 enum SceneSource<'a> {
     Extracted(&'a Path),
     Disc(&'a Path),
+    /// A disc image whose boot files a pack's `party.toml` rewrites in
+    /// memory first.
+    PartyDisc(&'a Path, &'a legaia_expansion_format::party::PartySection),
+}
+
+impl SceneSource<'_> {
+    /// The disc image on the file system, when the source is one.
+    fn disc_path(&self) -> Option<&Path> {
+        match self {
+            SceneSource::Disc(p) | SceneSource::PartyDisc(p, _) => Some(p),
+            SceneSource::Extracted(_) => None,
+        }
+    }
 }
 
 /// The native constructors: a session over the cpal output.
@@ -69,6 +82,28 @@ impl BootSession<AudioOut> {
             Ok(AudioOut::detached(legaia_engine_audio::SPU_INTERNAL_RATE))
         })
     }
+
+    /// [`Self::open_disc`] with a pack's `party.toml` applied to the boot
+    /// files ([`crate::party_override`]); an inactive section is a plain
+    /// [`Self::open_disc`]. `detached` opens the device-less output.
+    pub fn open_disc_with_party(
+        disc_bin: &Path,
+        cfg: &BootConfig,
+        party: &legaia_expansion_format::party::PartySection,
+        detached: bool,
+    ) -> Result<Self> {
+        let open = move || {
+            if detached {
+                Ok(AudioOut::detached(legaia_engine_audio::SPU_INTERNAL_RATE))
+            } else {
+                AudioOut::new()
+            }
+        };
+        if !party.is_active() {
+            return Self::open_with_source(SceneSource::Disc(disc_bin), cfg, open);
+        }
+        Self::open_with_source(SceneSource::PartyDisc(disc_bin, party), cfg, open)
+    }
 }
 
 impl<S: AudioSink> BootSession<S> {
@@ -79,12 +114,30 @@ impl<S: AudioSink> BootSession<S> {
         cfg: &BootConfig,
         open_audio: impl FnOnce() -> Result<S>,
     ) -> Result<Self> {
-        let scus = read_scus(&source);
+        let mut scus = read_scus(&source);
         let host = match source {
             SceneSource::Extracted(root) => SceneHost::open_extracted(root)
                 .with_context(|| format!("open extracted dir {}", root.display()))?,
             SceneSource::Disc(path) => SceneHost::open_disc(path)
                 .with_context(|| format!("open disc image {}", path.display()))?,
+            SceneSource::PartyDisc(path, party) => {
+                let image = std::fs::read(path)
+                    .with_context(|| format!("read disc image {}", path.display()))?;
+                let prot = psx_iso::image::extract_prot_dat(&image)
+                    .context("PROT.DAT not present in disc image")?;
+                let cdname = psx_iso::image::extract_cdname_txt(&image);
+                let exe = scus
+                    .take()
+                    .context("SCUS_942.54 not present in disc image")?;
+                drop(image);
+                let files =
+                    crate::party_override::apply_party(prot, exe, cdname.as_deref(), party)?;
+                for n in &files.notes {
+                    log::info!("party.toml: {n}");
+                }
+                scus = Some(files.scus);
+                SceneHost::from_prot_bytes(files.prot, cdname.as_deref())?
+            }
         };
         #[allow(unused_mut)]
         let mut session = Self::from_host(host, scus.as_deref(), cfg, open_audio)?;
@@ -93,7 +146,7 @@ impl<S: AudioSink> BootSession<S> {
         // SCUS cue tables. Disc-image boots only (channel demux needs the
         // raw CD-XA subheaders). Best-effort - an absent bank leaves arts
         // silent.
-        if let (SceneSource::Disc(path), Some(director)) = (&source, session.bgm.as_mut()) {
+        if let (Some(path), Some(director)) = (source.disc_path(), session.bgm.as_mut()) {
             match read_arts_shout_bank(path) {
                 Some(bank) => director.set_shout_bank(bank),
                 None => log::warn!("arts-voice shout bank not staged"),
@@ -383,10 +436,12 @@ fn read_scus(source: &SceneSource<'_>) -> Option<Vec<u8>> {
             .ok()?
             .read("SCUS_942.54")
             .ok(),
-        SceneSource::Disc(path) => legaia_engine_scene::vfs::DiscVfs::open(path)
-            .ok()?
-            .read("SCUS_942.54")
-            .ok(),
+        SceneSource::Disc(path) | SceneSource::PartyDisc(path, _) => {
+            legaia_engine_scene::vfs::DiscVfs::open(path)
+                .ok()?
+                .read("SCUS_942.54")
+                .ok()
+        }
     }
 }
 

@@ -325,6 +325,20 @@ impl LegaiaRuntime {
         if !errors.is_empty() {
             return info_json(Some(&pack), &errors, &warnings);
         }
+        // A `party.toml` rewrites the boot files: the session re-installs
+        // over them before the pack activates (the game in progress goes, as
+        // with a new disc).
+        let mut warnings = warnings;
+        if pack.party.is_active() {
+            match self.install_party(&pack.party) {
+                Ok(true) => warnings.push(
+                    "party.toml: the disc was re-installed with the pack's party; enter the game again"
+                        .into(),
+                ),
+                Ok(false) => {}
+                Err(e) => return info_json(Some(&pack), &[format!("party.toml: {e}")], &warnings),
+            }
+        }
         let Some(host) = self.scene_host.host_mut() else {
             return info_json(
                 Some(&pack),

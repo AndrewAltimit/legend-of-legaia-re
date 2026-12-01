@@ -40,8 +40,8 @@ pub fn run_pack(pack: Arc<ExpansionPack>, disc: &Path, frames: u32) -> Result<Ve
         enable_audio: false,
     };
     let open = || -> Result<NativeSession> {
-        let mut s =
-            NativeSession::open_disc(disc, &cfg).context("booting the engine on the disc")?;
+        let mut s = NativeSession::open_disc_with_party(disc, &cfg, &pack.party, true)
+            .context("booting the engine on the disc")?;
         s.host
             .activate_expansion_pack(pack.clone())
             .context("activating the pack")?;
@@ -66,6 +66,34 @@ pub fn run_pack(pack: Arc<ExpansionPack>, disc: &Path, frames: u32) -> Result<Ve
         ok: true,
         detail: format!("{} {} activated", pack.manifest.id, pack.manifest.version),
     });
+    // A party.toml rewrote the boot files: the new game's names are the ones
+    // it asked for (or the worn siblings').
+    if pack.party.is_active() {
+        let names: Vec<String> = (0..3)
+            .map(|i| s.host.world.party_name(i).to_string())
+            .collect();
+        let want: Vec<String> = pack
+            .party
+            .names()
+            .iter()
+            .zip(pack.party.worn().unwrap_or_default())
+            .map(|(n, id)| {
+                n.map(str::to_string).unwrap_or_else(|| {
+                    match id {
+                        162 => "Gi",
+                        163 => "Che",
+                        _ => "Lu",
+                    }
+                    .to_string()
+                })
+            })
+            .collect();
+        checks.push(Check {
+            what: "party".into(),
+            ok: names == want,
+            detail: format!("the new game's party is {}", names.join(", ")),
+        });
+    }
     // Cross pressed one frame in eight (an edge each time), counted across
     // calls so a frame-at-a-time loop still pages.
     let mut clock = 0u32;

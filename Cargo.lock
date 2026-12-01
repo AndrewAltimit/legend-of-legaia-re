@@ -2549,6 +2549,8 @@ dependencies = [
  "legaia-actor-formats",
  "legaia-art",
  "legaia-container-formats",
+ "legaia-delilas-party",
+ "legaia-disc-patch",
  "legaia-engine-audio",
  "legaia-engine-battle",
  "legaia-engine-battle-hud",

@@ -61,7 +61,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         name: "party",
-        summary: "Play as the Delilas siblings: a disc-patch declaration plus a small quest (packs/examples/delilas-road).",
+        summary: "Play as the Delilas siblings: a party.toml (with a disc-patch fallback) plus a small quest (packs/examples/delilas-road).",
         files: &[
             (
                 "README.md",
@@ -78,6 +78,10 @@ pub const TEMPLATES: &[Template] = &[
             (
                 "pack.toml",
                 include_str!("../../../packs/examples/delilas-road/pack.toml"),
+            ),
+            (
+                "party.toml",
+                include_str!("../../../packs/examples/delilas-road/party.toml"),
             ),
             (
                 "quests.toml",

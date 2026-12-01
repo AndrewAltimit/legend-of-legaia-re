@@ -387,6 +387,12 @@ pub struct LegaiaRuntime {
     /// cue table (`DAT_80078C1C`). `None` on a PROT.DAT-only load - the
     /// battle render then takes the half-turn / indoor-grey fallbacks.
     pub(crate) scus: Option<Vec<u8>>,
+    /// The disc's `CDNAME.TXT` as the session was installed with it, kept so
+    /// a pack's `party.toml` can re-install the boot files it rewrites.
+    pub(crate) cdname_text: Option<String>,
+    /// The `party.toml` the installed boot files carry, if a pack's rewrote
+    /// them ([`legaia_engine_session::party_override`]).
+    pub(crate) party_applied: Option<legaia_expansion_format::party::PartySection>,
     /// The field VM opened a menu-overlay screen on this tick (the poll in
     /// [`Self::tick_frame`] took its first step), so
     /// [`Self::play_shop_after_tick`] skips its step - the native window's
@@ -571,6 +577,8 @@ impl LegaiaRuntime {
             summon_actor_slot: None,
             precise_movement_override: None,
             scus: None,
+            cdname_text: None,
+            party_applied: None,
             shop_opened_this_tick: false,
             sfx: Default::default(),
             game_over: None,

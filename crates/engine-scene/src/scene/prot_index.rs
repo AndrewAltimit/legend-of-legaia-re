@@ -220,6 +220,14 @@ impl ProtIndex {
     /// entry - e.g. the 240 KB system-UI gap between the TOC and
     /// `init_data` that carries the menu-glyph atlas and other
     /// boot-time UI TIMs (see [`docs/subsystems/boot.md`]).
+    /// The whole `PROT.DAT` the index reads, copied out: what a host hands
+    /// a pass that rewrites the boot files (`engine-session`'s party
+    /// override) when it holds no other copy.
+    pub fn prot_dat_copy(&self) -> Result<Vec<u8>> {
+        let len = crate::lock_poison_tolerant(&self.archive).file_len();
+        self.prot_dat_raw_bytes(0, len as usize)
+    }
+
     pub fn prot_dat_raw_bytes(&self, byte_offset: u64, len: usize) -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
         crate::lock_poison_tolerant(&self.archive)

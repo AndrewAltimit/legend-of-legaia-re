@@ -23,6 +23,7 @@ mod dream_mother_light_page_prims;
 mod dream_yaw_part_page_ladder;
 mod expansion_map_over_scene;
 mod expansion_map_page;
+mod expansion_party_page;
 mod fishing_banner_ladder;
 mod fishing_line_hosts;
 mod fog_page_prims;

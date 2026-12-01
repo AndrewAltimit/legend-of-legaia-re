@@ -43,6 +43,7 @@ pub mod look_and_feel;
 pub mod mode_trace;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native;
+pub mod party_override;
 pub mod party_spec;
 pub mod quick_save;
 pub mod run_rules;
