@@ -31,13 +31,25 @@ fn a_party_pack_reinstalls_the_disc_with_its_party() {
         rt.load_disc(std::fs::read(disc).expect("read the disc"), String::new())
             .is_ok()
     );
+    let t = std::time::Instant::now();
     let v: serde_json::Value =
         serde_json::from_str(&rt.load_expansion_core(&delilas_road_bundle())).unwrap();
+    // The page's cost of the pass and the re-install (native build of the
+    // same code the wasm bundle runs).
+    eprintln!("party pack load + re-install: {:?}", t.elapsed());
     assert_eq!(v["ok"], true, "{v}");
     assert!(
         v["warnings"].to_string().contains("re-installed"),
         "the page is told the disc was re-installed: {v}"
     );
+    let installed: serde_json::Value = serde_json::from_str(&rt.installed_party_json()).unwrap();
+    assert_eq!(
+        installed["line"],
+        "Plays as Gi (Vahn), Lu (Noa), Che (Gala)"
+    );
+    let info: serde_json::Value =
+        serde_json::from_str(&rt.expansion_bundle_info(&delilas_road_bundle())).unwrap();
+    assert_eq!(info["summary"]["party"]["applies_at_boot"], true, "{info}");
     rt.enter_field("town01").expect("enter Rim Elm");
     let host = rt.scene_host.host().expect("a host");
     let names: Vec<&str> = (0..3).map(|i| host.world.party_name(i)).collect();

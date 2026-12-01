@@ -212,6 +212,17 @@ impl LegaiaRuntime {
         self.load_expansion_core(bytes)
     }
 
+    /// The party the installed boot files carry, as the summary a library
+    /// shows (`legaia_expansion_format::party::PartySummary`), or `null` for
+    /// the retail party. A pack whose `party` differs re-installs the disc
+    /// when it loads ([`Self::load_expansion`]); the Mods panel can compare
+    /// this with the pack's own `summary.party` (from
+    /// [`Self::expansion_bundle_info`]) to say so before the player loads it.
+    pub fn installed_party_json(&self) -> String {
+        serde_json::to_string(&self.party_applied.as_ref().and_then(|p| p.summary()))
+            .unwrap_or_else(|_| "null".into())
+    }
+
     /// What a pack library lists for `.lxpack` bytes, read through every
     /// import gate (`legaia_expansion_format::share::import_bundle`) without
     /// activating anything or needing a disc: `{ ok: true, summary: { id,
