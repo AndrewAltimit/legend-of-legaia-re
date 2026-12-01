@@ -1784,6 +1784,24 @@ impl LauncherApp {
                 },
                 &mut lines,
             );
+            // The party the pack plays as, before the game boots with it;
+            // in a set only the last carrier's applies.
+            if let Ok(inf) = &info
+                && let Some(party) = &inf.party
+            {
+                let dropped = self.set_report.as_ref().is_some_and(|r| {
+                    r.warnings.iter().any(|w| {
+                        w.starts_with("only one party applies")
+                            && w.ends_with(&format!("replaces {}'s", inf.id))
+                    })
+                });
+                let note = if dropped {
+                    format!("{party} - not applied: a later pack's party is")
+                } else {
+                    party.clone()
+                };
+                row(RecentEntry::note(&note), &mut lines);
+            }
         }
         if let Some(r) = self.set_report.as_ref().filter(|r| !r.ok()) {
             for e in r.errors.iter().take(3) {
@@ -1804,13 +1822,18 @@ impl LauncherApp {
             row(RecentEntry::note("No other packs installed."), &mut lines);
         }
         for p in off {
+            let party = p
+                .party
+                .as_ref()
+                .map(|l| format!(" {l} when on."))
+                .unwrap_or_default();
             row(
                 RecentEntry {
                     label: format!("{} {}", p.name, p.version),
                     value: "Off".into(),
                     value_ink: DIM,
                     help: format!(
-                        "Enter turns it on, after the packs already on.{} {}",
+                        "Enter turns it on, after the packs already on.{party}{} {}",
                         if installed(&p.path) {
                             " Delete removes it from the packs folder."
                         } else {

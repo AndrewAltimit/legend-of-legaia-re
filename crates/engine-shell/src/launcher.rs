@@ -1227,6 +1227,10 @@ pub struct ExpansionInfo {
     pub errors: Vec<String>,
     /// How many warnings the validator raised.
     pub warnings: usize,
+    /// The party the pack plays as (`party.toml`), as the line a library
+    /// shows before boot (`Plays as Gi (Vahn), ...`); `None` for the retail
+    /// party.
+    pub party: Option<String>,
 }
 
 impl ExpansionInfo {
@@ -1318,6 +1322,11 @@ pub fn inspect_expansion(path: &Path) -> std::result::Result<ExpansionInfo, Stri
             ),
             Err(_) => Default::default(),
         };
+    let party = pack
+        .as_ref()
+        .ok()
+        .and_then(|p| p.party.summary())
+        .map(|s| s.line);
     let mut errors = errors;
     if let Err(e) = pack
         && errors.is_empty()
@@ -1337,6 +1346,7 @@ pub fn inspect_expansion(path: &Path) -> std::result::Result<ExpansionInfo, Stri
         cover,
         errors,
         warnings,
+        party,
     })
 }
 
