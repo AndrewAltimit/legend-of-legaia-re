@@ -71,9 +71,9 @@
   <p>Retail's ABE semi-transparency blending (ABE is the PlayStation GPU's "alpha blend enable" bit on a primitive). On because it <em>is</em> retail.</p>
   <p class="provenance"><code>Renderer::set_semi_blend</code>, default <strong>on</strong>.</p>
 
-  <h4 id="knob-entry-pulse">Entry pulse</h4>
+  <h4 id="knob-entry-pulse">Living ground pulse</h4>
   <p>The scene-entry VDF pulse: a rolling vertex-morph envelope over the packs it is authored for - jou's flesh ground, Rim Elm's shoreline. Every other scene keeps retail's still geometry (<a href="field-ambient-fx.html#morphs">field ambient effects: strip cycling and vertex morphs</a>). Scenes whose morph retail itself arms are unaffected either way.</p>
-  <p class="provenance"><code>World::toggles.entry_pulse_enabled</code>. On; off under <code>--retail</code> and the page's Retail-faithful. <code>--no-entry-pulse</code> disables; the launcher's "Living ground pulse" row; the "Entry pulse" checkbox on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.entry_pulse_enabled</code>. On; off under <code>--retail</code> and the page's Retail-faithful. <code>--no-entry-pulse</code> disables; the launcher's and the browser play page's "Living ground pulse" row.</p>
 
   <h4 id="knob-reduce-flashing">Reduce flashing: the photosensitivity guard</h4>
   <p>Slew-limits the applied luminance channels of the ambient palette cyclers - the animations that rewrite colour-table (CLUT) cells every frame (<a href="field-ambient-fx.html#guard">field ambient effects: photosensitivity guard</a>). Retail's koin3 dance floor strobes bright / black at 15 Hz, far past the 3-flashes-per-second guideline, so the safe presentation is the default; off restores the retail-exact palette steps.</p>
@@ -167,12 +167,12 @@
 
   <h4 id="knob-static-window">Original prop culling: the retail static-object window</h4>
   <p>Retail's windowed static-object list (<code>FUN_801D7B50</code>): a <code>.MAP</code> placement the sub-area window sweep owns draws only while the camera's latched region box holds it. On because it is retail, and because the props it leaves out are other rooms' scenery. Off draws every placement for the whole map (<a href="field-locomotion.html">field locomotion</a>).</p>
-  <p class="provenance"><code>OptionsState::retail_static_window</code> &rarr; <code>StaticObjectWindow::retail_windowing</code>. <strong>On</strong>. The launcher's "Original prop culling" row; the page's "Retail object window" box.</p>
+  <p class="provenance"><code>OptionsState::retail_static_window</code> &rarr; <code>StaticObjectWindow::retail_windowing</code>. <strong>On</strong>. The launcher's and the page's "Original prop culling" row.</p>
 
   <h4 id="knob-view-window">Original ground culling: the visible-tile crop</h4>
   <p>Retail's visible-tile crop: the field ground and decoration cells are drawn only inside the camera's tile window clipped to the walk region (<code>crates/engine-scene/src/field_view_window.rs</code>, <a href="../formats/encounter.html#view-window">encounter format: the scratchpad window <code>0x1F8003E8..EB</code></a>).</p>
   <p>The window is retail's at retail framing (so the comparison corpus's frames are cropped), a widened one under a distance preset alone, and the walk region alone under a re-aimed view or <code>F3</code>. <a href="#the-visible-tile-crop-follows-the-framing">The visible-tile crop follows the framing</a> has the policy.</p>
-  <p class="provenance"><code>OptionsState::retail_view_window</code> &rarr; <code>World::toggles.view_window_crop</code>. <strong>On</strong>. The launcher's "Original ground culling" row; the page's "Retail tile crop" box.</p>
+  <p class="provenance"><code>OptionsState::retail_view_window</code> &rarr; <code>World::toggles.view_window_crop</code>. <strong>On</strong>. The launcher's and the page's "Original ground culling" row.</p>
 
   <h4 id="knob-ground-drop">Field ground drop</h4>
   <p>Off retail's vantage (the default <code>Far</code> preset, the drag / tilt / zoom knobs, <code>F3</code>), and under the clean rasteriser at any vantage, a flat field ground cell is depth-tested as the floor eight units lower instead of in retail's ordering-table bucket, so faces buried under it stay hidden (<a href="renderer.html">renderer: off retail's vantage the floor is depth-tested a few units lower</a>).</p>
@@ -192,7 +192,7 @@
 
   <h4 id="knob-smart-monsters">Smarter monsters</h4>
   <p>A monster's single-target attack goes to the lowest-HP living party member instead of retail's uniform random pick. The faithful pick is still rolled in full, so the random-number stream is unchanged (<a href="battle-round-loop.html">battle round loop</a>). Not retail.</p>
-  <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's Smarter monsters row; the "Smart monsters" checkbox on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's and the browser play page's Smarter monsters row.</p>
 
   <h4 id="knob-world-map-markers">Overworld markers</h4>
   <p>A post over each place on the overworld: cyan at a portal, green at an NPC, red at an encounter zone (<a href="world-map.html">world map</a>). A port debug overlay; the stand-in marker drawn when the leader's mesh is missing is not gated by it. Not retail.</p>

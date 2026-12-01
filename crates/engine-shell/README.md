@@ -146,8 +146,8 @@ ticking, so unmuting resumes mid-track in sync. The state persists in
 `legaia-options.toml` (the engine-only `muted` knob next to the retail
 options rows) and the HUD status line reflects it. The runtime toggles are
 function keys on purpose: a letter is a pad-bindable key name, so binding one
-to a toggle costs the player that pad button (`V` is Square in the default
-table, which is what an earlier mute binding took away).
+to a toggle costs the player that pad button (`V` is Square in the browser
+page's default table, which is what an earlier mute binding took away).
 
 `F11` or `Alt+Enter` toggles borderless fullscreen (`Enter` alone stays
 Start) and remembers it in `legaia-options.toml` beside the window size, a

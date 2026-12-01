@@ -1016,7 +1016,7 @@ in the strip under the canvas on the browser play page, fullscreen included.
 
 On the browser play page fishing starts where the game starts it: a fishing
 spot's own script hands over through the field VM's minigame warp, as on the
-console - the page has no launcher button of its own. Cross or Square casts, holding Cross reels and holding Square reels
+console; the Battle tools panel's Minigame list warps straight in, as the window's `L` key does. Cross or Square casts, holding Cross reels and holding Square reels
 harder, and Circle or L2 goes back to the shore - the same pad the field controller reads, because the driver is
 the shared per-frame fishing tick rather than a per-host input handler. Points
 bank into the world's persistent pool, so they survive leaving and re-entering,

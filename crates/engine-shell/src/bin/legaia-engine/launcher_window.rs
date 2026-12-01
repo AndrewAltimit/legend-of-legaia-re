@@ -40,7 +40,7 @@
 //!   is picked or forgotten, a save starts the game on it
 //!   (`--resume-save`, without the title screen).
 //! - **Saves folder** opens the data directory; its second action (or a
-//!   dropped `.mcr` / `.mcd` / `.gme` / `.mcs`) mounts an emulator memory
+//!   dropped `.mcr` / `.mcd` / `.srm` / `.gme` / `.mcs`) mounts an emulator memory
 //!   card as the save screen's card 2 (`--card`, `LauncherSettings::card`):
 //!   first the cards used here before, in turn
 //!   (`LauncherSettings::recent_cards`), then a file dialog.
