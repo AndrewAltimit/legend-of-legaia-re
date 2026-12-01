@@ -10,6 +10,12 @@
 
 [![A tour of the project: the native port, the minigames, menus and movies, the New Game setup, Legaia Explorer, the browser port and viewers, the game-data pages, the documentation maps and the expansion workbench](site/img/teaser-poster-play.jpg)](https://andrewaltimit.github.io/legend-of-legaia-re/assets/teaser.mp4)
 
+**Widescreen, on by default:** horizontal-plus, with the menus and text kept 4:3.
+
+![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides and the HUD in the same place](site/img/widescreen-wipe.webp)
+
+The [project site](https://andrewaltimit.github.io/legend-of-legaia-re/#status) has the same footage under a slider you drag between the two.
+
 This repository is code and documentation only. **You bring the disc**: nothing Sony owns is committed or distributed, and everything browser-side reads your image locally in the tab - it is never uploaded. See [You bring the disc](#you-bring-the-disc).
 
 ## What you can do with it
@@ -89,10 +95,6 @@ Open the [play page](https://andrewaltimit.github.io/legend-of-legaia-re/play.ht
 Download the archive for your platform from the [Releases page](https://github.com/AndrewAltimit/legend-of-legaia-re/releases) and double-click **Legend of Legaia** in the unpacked folder (`Legend of Legaia.exe` on Windows, `Legend of Legaia.app` on macOS). The launcher opens: choose your disc image once (it is checked and remembered), set the display options, and press Play for the title screen.
 
 The game starts with the port's enhancements on: widescreen (horizontal-plus, menus and text kept 4:3; [what it widens and where it shows its 4:3 roots](docs/guides/playing-and-viewing.md#widescreen)), enhanced lighting, ambient occlusion, see-through walls and free-angle movement among them. To play it as it shipped, set the launcher's first row, *Look and feel*, to *Original* (or pass `--retail` to `legaia-engine play-window`); each enhancement also has its own launcher row and in-game key ([the full list](docs/guides/playing-and-viewing.md#options)).
-
-![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides and the HUD in the same place](site/img/widescreen-wipe.webp)
-
-The [project site](https://andrewaltimit.github.io/legend-of-legaia-re/#status) has the same footage under a slider you drag between the two.
 
 | Platform | Archive |
 |---|---|
