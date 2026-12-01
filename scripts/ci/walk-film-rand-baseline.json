@@ -85,7 +85,7 @@
       "draws": 22
     },
     "doman_field_card_boot": {
-      "agree": 102,
+      "agree": 118,
       "draws": 139
     },
     "drake_castle_to_worldmap": {
@@ -185,7 +185,7 @@
       "draws": 151
     },
     "korout_field_door_hop": {
-      "agree": 83,
+      "agree": 142,
       "draws": 142
     },
     "map01_field_door_hop": {
@@ -197,7 +197,7 @@
       "draws": 76
     },
     "map02_field_door_hop": {
-      "agree": 5,
+      "agree": 101,
       "draws": 101
     },
     "map03_field_door_hop": {
