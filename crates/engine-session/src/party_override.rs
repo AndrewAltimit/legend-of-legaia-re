@@ -13,18 +13,29 @@
 //! - **Browser** ([`apply_party`]): over a disc assembled from the three
 //!   files the page holds (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT`), with
 //!   `skip_xa`: every PROT edit lands, and the XA banks stay as on the disc.
+//!   The play bundle does not link the pass: the page loads it as a module
+//!   of its own (`legaia-web-party`) when a pack asks for a party, and hands
+//!   the result to the runtime.
+//!
+//! The pass is the `party-override` feature; the types are always here.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+#[cfg(feature = "party-override")]
 use anyhow::{Context, Result, bail};
+#[cfg(feature = "party-override")]
 use legaia_delilas_party::delilas_party::{
     CastRoutePolicy, DelilasMoveMode, DelilasPartyOptions, PartyMapping, Sibling,
     apply_delilas_party_with,
 };
+#[cfg(feature = "party-override")]
 use legaia_delilas_party::delilas_voice_fx::ArtsVoiceMode;
+#[cfg(feature = "party-override")]
 use legaia_disc_patch::disc::{DiscPatcher, synth::synth_disc_files};
+#[cfg(feature = "party-override")]
 use legaia_expansion_format::party::{PartyMoves, PartySection, PartyVoice};
+#[cfg(feature = "party-override")]
 use sha2::{Digest, Sha256};
 
 /// The boot files after the override.
@@ -61,9 +72,11 @@ pub struct PartyBoot {
     pub notes: Vec<String>,
 }
 
+#[cfg(feature = "party-override")]
 /// The executable's name on the NA disc.
 const SCUS: &str = "SCUS_942.54";
 
+#[cfg(feature = "party-override")]
 fn sibling(id: u16) -> Result<Sibling> {
     Ok(match id {
         162 => Sibling::Gi,
@@ -73,6 +86,7 @@ fn sibling(id: u16) -> Result<Sibling> {
     })
 }
 
+#[cfg(feature = "party-override")]
 fn voice(v: PartyVoice) -> ArtsVoiceMode {
     match v {
         PartyVoice::Original => ArtsVoiceMode::Original,
@@ -81,6 +95,7 @@ fn voice(v: PartyVoice) -> ArtsVoiceMode {
     }
 }
 
+#[cfg(feature = "party-override")]
 /// Run the swap and the pack's names over `patcher`.
 fn run_pass(patcher: &mut DiscPatcher, party: &PartySection, skip_xa: bool) -> Result<Vec<String>> {
     let worn = party
@@ -136,6 +151,7 @@ fn run_pass(patcher: &mut DiscPatcher, party: &PartySection, skip_xa: bool) -> R
     Ok(notes)
 }
 
+#[cfg(feature = "party-override")]
 /// Apply `party` to the boot files the browser holds (`skip_xa`). `party`
 /// must have passed the validator (three heroes, each wearing a distinct
 /// sibling).
@@ -164,6 +180,7 @@ pub fn apply_party(
     Ok(PartyFiles { prot, scus, notes })
 }
 
+#[cfg(feature = "party-override")]
 /// The raw sectors of every XA file on `image`, keyed by bare file name.
 fn xa_files(image: &[u8]) -> BTreeMap<String, (u32, u32)> {
     psx_iso::image::walk_iso_source(image)
@@ -176,6 +193,7 @@ fn xa_files(image: &[u8]) -> BTreeMap<String, (u32, u32)> {
         .collect()
 }
 
+#[cfg(feature = "party-override")]
 fn raw_span(image: &[u8], lba: u32, sectors: u32) -> &[u8] {
     const RAW: usize = psx_iso::raw::SECTOR_SIZE;
     let a = (lba as usize * RAW).min(image.len());
@@ -183,6 +201,7 @@ fn raw_span(image: &[u8], lba: u32, sectors: u32) -> &[u8] {
     &image[a..b]
 }
 
+#[cfg(feature = "party-override")]
 /// Apply `party` to a whole disc image, every pass included: the boot files
 /// and the XA files the pass rewrote.
 pub fn apply_party_image(image: Vec<u8>, party: &PartySection) -> Result<PartyBoot> {
@@ -219,6 +238,7 @@ pub fn apply_party_image(image: Vec<u8>, party: &PartySection) -> Result<PartyBo
     })
 }
 
+#[cfg(feature = "party-override")]
 /// The on-disk cache of native party passes: one directory per disc and
 /// party (`<root>/<key>/`), holding the rewritten `PROT.DAT`, executable and
 /// XA files. The key hashes the whole disc image and the party section with
@@ -230,6 +250,7 @@ pub struct PartyCache {
     pub root: PathBuf,
 }
 
+#[cfg(feature = "party-override")]
 impl PartyCache {
     /// Entries kept; older ones are removed when a new one is stored.
     pub const KEEP: usize = 2;

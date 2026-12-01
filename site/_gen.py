@@ -775,11 +775,24 @@ def _wasm_version(bundle: str = "tool") -> str:
     return f"{glue[:6]}{bg[:6]}" if glue or bg else "0"
 
 
+def _party_version() -> str:
+    """Content version of the play page's party module (`site/wasm/party/`),
+    `window.LEGAIA_PARTY_WASM_V` on a play-bundle page: the module is built from
+    crates the play bundle does not compile, so it carries its own `?v=`."""
+    stem = "wasm/party/legaia_web_party"
+    glue = _asset_hash(f"{stem}.js") or ""
+    bg = _asset_hash(f"{stem}_bg.wasm") or ""
+    return f"{glue[:6]}{bg[:6]}" if glue or bg else "0"
+
+
 def _wasm_globals(active_key: str) -> str:
     """What `js/wasm-loader.js` reads: the page's bundle, and that bundle's version."""
     bundle = _page_bundle(active_key)
     version = f'window.LEGAIA_WASM_V="{_wasm_version(bundle)}";'
-    return f'window.LEGAIA_WASM_BUNDLE="play";{version}' if bundle == "play" else version
+    if bundle != "play":
+        return version
+    party = f'window.LEGAIA_PARTY_WASM_V="{_party_version()}";'
+    return f'window.LEGAIA_WASM_BUNDLE="play";{version}{party}'
 
 
 # Applies a stored light-theme choice before first paint, so a reader who

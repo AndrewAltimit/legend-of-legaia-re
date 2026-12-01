@@ -1935,9 +1935,31 @@ div.play-vis-head { cursor: default; }
     if (typeof window.__playRenderModsLine === 'function') window.__playRenderModsLine();
   }
 
-  /* The engine's answer to the last load (`load_expansion`'s JSON). */
+  /* A pack's `party.toml` (`party_needed` in the load's answer): the pass
+   * lives in the party module (site/wasm/party/, `LegaiaWasm.loadParty`),
+   * which the play bundle does not carry, so it is fetched here, the first
+   * time a pack names a party. It rewrites the runtime's boot files, which
+   * the runtime then re-installs. Empty on success, else why not. */
+  async function installPackParty(party) {
+    let mod;
+    try { mod = await LegaiaWasm.loadParty(); } catch (e) {
+      return `the party module did not load (${e && e.message ? e.message : e})`;
+    }
+    try {
+      const json = JSON.stringify(party);
+      const files = mod.party_boot_files(runtime.party_boot_prot(), runtime.party_boot_scus(), runtime.party_boot_cdname(), json);
+      for (const n of JSON.parse(files.notes_json())) console.log(`party.toml: ${n}`);
+      return runtime.install_party_files(files.take_prot(), files.take_scus(), json);
+    } catch (e) {
+      return String(e && e.message ? e.message : e);
+    }
+  }
+
+  /* The engine's answer to the last load (`load_expansion`'s JSON). A pack
+   * with no party sets it before the first await, so a caller that reads it
+   * straight after the call sees the outcome. */
   let lastExpansionInfo = null;
-  function loadExpansionBytes(bytes, from) {
+  async function loadExpansionBytes(bytes, from) {
     lastExpansionInfo = { ok: false, errors: ['no engine'] };
     if (!runtime || typeof runtime.load_expansion !== 'function') {
       expansionMsg('This build of the engine has no expansion-pack support.', true);
@@ -1948,6 +1970,22 @@ div.play-vis-head { cursor: default; }
       lastExpansionInfo = { ok: false, errors: [String(e && e.message ? e.message : e)] };
       expansionMsg(`Could not load ${from}: ${e.message || e}`, true);
       return;
+    }
+    if (!info.ok && info.party_needed && typeof runtime.install_party_files === 'function') {
+      lastExpansionInfo = { ok: false, pending: true, errors: ['the party module is installing the pack\'s party'] };
+      expansionMsg(`Loading ${from}: installing its party...`);
+      const err = await installPackParty(info.party_needed);
+      if (err) {
+        lastExpansionInfo = { ok: false, errors: [err] };
+        expansionMsg(`${from} was not loaded: ${err}`, true);
+        expansionShow(null);
+        return;
+      }
+      try { info = JSON.parse(runtime.load_expansion(bytes)); lastExpansionInfo = info; } catch (e) {
+        lastExpansionInfo = { ok: false, errors: [String(e && e.message ? e.message : e)] };
+        expansionMsg(`Could not load ${from}: ${e.message || e}`, true);
+        return;
+      }
     }
     if (!info.ok) {
       const errs = (info.errors || []).slice(0, 3).join(' | ');
@@ -2009,7 +2047,7 @@ div.play-vis-head { cursor: default; }
     if (carryPack) {
       const keep = carryPack;
       carryPack = null;
-      loadExpansionBytes(keep.bytes, keep.name);
+      await loadExpansionBytes(keep.bytes, keep.name);
       renderModsLine();
       return;
     }
@@ -2032,7 +2070,7 @@ div.play-vis-head { cursor: default; }
         return;
       }
       const bytes = rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes);
-      loadExpansionBytes(bytes, `${rec.id || 'the workbench pack'}.lxpack`);
+      await loadExpansionBytes(bytes, `${rec.id || 'the workbench pack'}.lxpack`);
     }
     /* `&map=<id>` (the workbench's Play here): straight onto that map,
      * at `&spawn=<id>` or its first spawn. */
@@ -2101,7 +2139,7 @@ div.play-vis-head { cursor: default; }
    * remove it. */
   const packLibrary = window.LegaiaPackLibrary ? window.LegaiaPackLibrary.attach({
     runtime: () => runtime,
-    load: (bytes, from) => { loadExpansionBytes(bytes, from); return lastExpansionInfo; },
+    load: async (bytes, from) => { await loadExpansionBytes(bytes, from); return lastExpansionInfo; },
     status: expansionMsg,
     /* The last pack of a set turned off: the card's Disable. */
     unload: () => expansionUnloadBtn.click(),
@@ -2110,7 +2148,7 @@ div.play-vis-head { cursor: default; }
 
   async function expansionInstall(bytes, from) {
     if (packLibrary) await packLibrary.install(bytes, from);
-    else loadExpansionBytes(bytes, from);
+    else await loadExpansionBytes(bytes, from);
   }
 
   expansionInput.addEventListener('change', async () => {

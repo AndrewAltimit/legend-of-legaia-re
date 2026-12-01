@@ -3,8 +3,9 @@
 `site/wasm/` is **build output and is not committed**. It holds two bundles: the
 tool bundle at its top (`legaia-web-viewer`) and the play bundle in `site/wasm/play/`
 (`legaia-web-play-bundle`), which the pages in
-[`page-bundles.toml`](../../scripts/ci/page-bundles.toml) load. Two things produce
-them:
+[`page-bundles.toml`](../../scripts/ci/page-bundles.toml) load; beside them, the play
+page's party module in `site/wasm/party/` (`legaia-web-party`), which a play page
+loads only when a pack names a party. Two things produce them:
 
 - [`scripts/ci/build-wasm.sh`](../../scripts/ci/build-wasm.sh), for browsing
   `site/` locally (about 6 min cold; `--fast` is

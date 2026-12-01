@@ -1,6 +1,11 @@
 //! A pack's `party.toml` on the play page: loading the pack re-installs the
 //! boot files with the party it names, and the game entered after it plays
 //! as that party (`legaia_engine_session::party_override`).
+//!
+//! The play bundle does not link the pass. The first load answers
+//! `party_needed`; the page runs the pass in the party module
+//! (`legaia-web-party`, the same `apply_party` this test calls), hands the
+//! files to `install_party_files` and loads the pack again.
 
 use crate::runtime::LegaiaRuntime;
 
@@ -32,10 +37,29 @@ fn a_party_pack_reinstalls_the_disc_with_its_party() {
             .is_ok()
     );
     let t = std::time::Instant::now();
+    let first: serde_json::Value =
+        serde_json::from_str(&rt.load_expansion_core(&delilas_road_bundle())).unwrap();
+    assert_eq!(first["ok"], false, "the party comes first: {first}");
+    let party_json = first["party_needed"].to_string();
+    assert_ne!(party_json, "null", "{first}");
+    // What the page does with the party module.
+    let party: legaia_expansion_format::party::PartySection =
+        serde_json::from_str(&party_json).unwrap();
+    let files = legaia_engine_session::party_override::apply_party(
+        rt.party_boot_prot().unwrap(),
+        rt.party_boot_scus().unwrap(),
+        rt.party_boot_cdname().as_deref(),
+        &party,
+    )
+    .expect("the party pass");
+    assert_eq!(
+        rt.install_party_files(files.prot, files.scus, &party_json),
+        ""
+    );
     let v: serde_json::Value =
         serde_json::from_str(&rt.load_expansion_core(&delilas_road_bundle())).unwrap();
     // The page's cost of the pass and the re-install (native build of the
-    // same code the wasm bundle runs).
+    // same code the party module runs).
     eprintln!("party pack load + re-install: {:?}", t.elapsed());
     assert_eq!(v["ok"], true, "{v}");
     assert!(

@@ -1,0 +1,20 @@
+[package]
+name = "legaia-web-party"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The play page's party module: the `party.toml` pass, which the play bundle
+# does not link, loaded only when a pack asks for a party. The same crate types
+# as `legaia-web-play-bundle` (see the note there on LTO).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+legaia-engine-session = { workspace = true, features = ["party-override"] }
+legaia-expansion-format.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug", "--strip-producers"]

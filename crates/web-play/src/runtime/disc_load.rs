@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// `PROT.DAT`, the executable and `CDNAME.TXT`: what a party pass starts from.
+type PartyBootInputs = (Vec<u8>, Vec<u8>, Option<String>);
+
 #[wasm_bindgen]
 impl LegaiaRuntime {
     /// Load a disc image from raw in-memory bytes.
@@ -111,13 +114,11 @@ impl LegaiaRuntime {
         ))
     }
 
-    /// Re-install the session over boot files `party` rewrites
-    /// ([`legaia_engine_session::party_override`]): the heroes wear the
-    /// models it names from here on. The game in progress is dropped, as a
-    /// new disc drops it; the page enters its scene again. A no-op when the
-    /// installed files already carry `party`.
-    pub(crate) fn install_party(
-        &mut self,
+    /// Whether `party` still has to be installed: `Ok(false)` when the
+    /// installed boot files already carry it, an error when another pack's
+    /// party is in them.
+    pub(crate) fn party_install_needed(
+        &self,
         party: &legaia_expansion_format::party::PartySection,
     ) -> Result<bool, String> {
         if self.party_applied.as_ref() == Some(party) {
@@ -126,27 +127,42 @@ impl LegaiaRuntime {
         if self.party_applied.is_some() {
             return Err("another pack's party is installed: load the disc again first".into());
         }
+        Ok(true)
+    }
+
+    /// The boot files a party pass starts from: the installed `PROT.DAT`,
+    /// the executable and `CDNAME.TXT`
+    /// ([`legaia_engine_session::party_override::apply_party`], which the
+    /// page runs in the party module).
+    pub(crate) fn party_boot_inputs(&self) -> Result<PartyBootInputs, String> {
         let host = self.scene_host.host().ok_or("load the disc first")?;
         let prot = host.index.prot_dat_copy().map_err(|e| format!("{e:#}"))?;
         let scus = self
             .scus
             .clone()
             .ok_or("party.toml needs the disc's executable")?;
-        let cdname = self.cdname_text.clone();
-        let files = legaia_engine_session::party_override::apply_party(
-            prot,
-            scus,
-            cdname.as_deref(),
-            party,
-        )
-        .map_err(|e| format!("{e:#}"))?;
-        for n in &files.notes {
-            crate::console_log(&format!("party.toml: {n}"));
+        Ok((prot, scus, self.cdname_text.clone()))
+    }
+
+    /// Re-install the session over boot files a party pass rewrote for
+    /// `party`: the heroes wear the models it names from here on. The game
+    /// in progress is dropped, as a new disc drops it; the page enters its
+    /// scene again. The next pack load says the disc was re-installed.
+    pub(crate) fn install_party_files_core(
+        &mut self,
+        prot: Vec<u8>,
+        scus: Vec<u8>,
+        party: &legaia_expansion_format::party::PartySection,
+    ) -> Result<(), String> {
+        if !self.party_install_needed(party)? {
+            return Ok(());
         }
-        self.install_disc(files.prot, cdname, Some(files.scus), String::new())
+        let cdname = self.cdname_text.clone();
+        self.install_disc(prot, cdname, Some(scus), String::new())
             .map_err(|e| e.as_string().unwrap_or_default())?;
         self.party_applied = Some(party.clone());
-        Ok(true)
+        self.party_fresh = true;
+        Ok(())
     }
 
     /// Build the session over a disc's `PROT.DAT`, `CDNAME.TXT` and executable.

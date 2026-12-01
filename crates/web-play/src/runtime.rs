@@ -386,6 +386,8 @@ pub struct LegaiaRuntime {
     /// The `party.toml` the installed boot files carry, if a pack's rewrote
     /// them ([`legaia_engine_session::party_override`]).
     pub(crate) party_applied: Option<legaia_expansion_format::party::PartySection>,
+    /// A party was installed since the last pack load, which says so.
+    pub(crate) party_fresh: bool,
     /// The field VM opened a menu-overlay screen on this tick (the poll in
     /// [`Self::tick_frame`] took its first step), so
     /// [`Self::play_shop_after_tick`] skips its step - the native window's
@@ -577,6 +579,7 @@ impl LegaiaRuntime {
             scus: None,
             cdname_text: None,
             party_applied: None,
+            party_fresh: false,
             shop_opened_this_tick: false,
             sfx: Default::default(),
             game_over: None,

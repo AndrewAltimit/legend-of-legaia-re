@@ -538,7 +538,7 @@ jobs:
             echo "a page carries no bundle version" >&2
             exit 1
           fi
-          rm -f site/wasm/SOURCE_STAMP.json site/wasm/play/SOURCE_STAMP.json
+          rm -f site/wasm/SOURCE_STAMP.json site/wasm/play/SOURCE_STAMP.json site/wasm/party/SOURCE_STAMP.json
 
       # A re-run of this job runs inside the same workflow run, where the
       # earlier attempt's artifact still exists. With one fixed name the

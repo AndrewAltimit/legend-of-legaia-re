@@ -300,6 +300,50 @@ impl LegaiaRuntime {
             .unwrap_or_else(|_| "null".into())
     }
 
+    /// The installed `PROT.DAT` a party pass starts from, when
+    /// [`Self::load_expansion`] answered with `party_needed`: the page hands
+    /// it, [`Self::party_boot_scus`] and [`Self::party_boot_cdname`] to the
+    /// party module (`legaia-web-party`), which the play bundle does not
+    /// link, and the module's files to [`Self::install_party_files`].
+    pub fn party_boot_prot(&self) -> Result<Vec<u8>, JsValue> {
+        self.party_boot_inputs()
+            .map(|(p, _, _)| p)
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
+    /// The executable a party pass starts from ([`Self::party_boot_prot`]).
+    pub fn party_boot_scus(&self) -> Result<Vec<u8>, JsValue> {
+        self.party_boot_inputs()
+            .map(|(_, s, _)| s)
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
+    /// The `CDNAME.TXT` a party pass starts from, when the disc has one.
+    pub fn party_boot_cdname(&self) -> Option<String> {
+        self.cdname_text.clone()
+    }
+
+    /// Re-install the session over the boot files the party module rewrote
+    /// for `party_json` (the `party_needed` of a [`Self::load_expansion`]
+    /// answer). The game in progress is dropped; load the pack again to
+    /// activate it. Empty on success, else why not.
+    pub fn install_party_files(
+        &mut self,
+        prot: Vec<u8>,
+        scus: Vec<u8>,
+        party_json: &str,
+    ) -> String {
+        let party: legaia_expansion_format::party::PartySection =
+            match serde_json::from_str(party_json) {
+                Ok(p) => p,
+                Err(e) => return format!("party.toml: {e}"),
+            };
+        match self.install_party_files_core(prot, scus, &party) {
+            Ok(()) => String::new(),
+            Err(e) => format!("party.toml: {e}"),
+        }
+    }
+
     /// What a pack library lists for `.lxpack` bytes, read through every
     /// import gate (`legaia_expansion_format::share::import_bundle`) without
     /// activating anything or needing a disc: `{ ok: true, summary: { id,
@@ -415,17 +459,32 @@ impl LegaiaRuntime {
         }
         // A `party.toml` rewrites the boot files: the session re-installs
         // over them before the pack activates (the game in progress goes, as
-        // with a new disc).
+        // with a new disc). The pass is not in this bundle: the answer names
+        // the party (`party_needed`), the page runs the pass in the party
+        // module and hands the files to `install_party_files`, then loads
+        // the pack again.
         let mut warnings = warnings;
         if pack.party.is_active() {
-            match self.install_party(&pack.party) {
-                Ok(true) => warnings.push(
-                    "party.toml: the disc was re-installed with the pack's party; enter the game again"
-                        .into(),
-                ),
+            match self.party_install_needed(&pack.party) {
+                Ok(true) => {
+                    let mut v: serde_json::Value = serde_json::from_str(&info_json(
+                        Some(&pack),
+                        &["party.toml: the party module installs this pack's party first".into()],
+                        &warnings,
+                    ))
+                    .unwrap_or_default();
+                    v["party_needed"] = serde_json::to_value(&pack.party).unwrap_or_default();
+                    return v.to_string();
+                }
                 Ok(false) => {}
                 Err(e) => return info_json(Some(&pack), &[format!("party.toml: {e}")], &warnings),
             }
+        }
+        if std::mem::take(&mut self.party_fresh) {
+            warnings.push(
+                "party.toml: the disc was re-installed with the pack's party; enter the game again"
+                    .into(),
+            );
         }
         let Some(host) = self.scene_host.host_mut() else {
             return info_json(

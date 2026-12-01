@@ -37,6 +37,7 @@ ENGINE_LAYER_EXTRA = {
     "mod-sdk",
     "web-expansion",
     "web-minigames",
+    "web-party",
     "web-play",
     "web-play-bundle",
     "web-viewer",

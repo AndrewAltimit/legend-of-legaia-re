@@ -235,7 +235,7 @@
         api.status('Not loaded: the party would have changed.');
         return false;
       }
-      const info = api.load(bytes, from || names.join(' + '));
+      const info = await api.load(bytes, from || names.join(' + '));
       const ok = !!(info && info.ok);
       if (ok) {
         enabled = ids.slice();

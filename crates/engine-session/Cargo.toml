@@ -32,9 +32,12 @@ legaia-engine-core.workspace = true
 legaia-engine-expansion.workspace = true
 legaia-engine-run-rules.workspace = true
 legaia-expansion-format.workspace = true
-legaia-delilas-party.workspace = true
-legaia-disc-patch.workspace = true
-sha2.workspace = true
+# The party pass (`party_override`, feature `party-override`): the patcher's
+# whole swap. The browser's play bundle leaves it out and loads it as a module
+# of its own (`legaia-web-party`) only when a pack's `party.toml` asks.
+legaia-delilas-party = { workspace = true, optional = true }
+legaia-disc-patch = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
 toml = { workspace = true, features = ["display"] }
 legaia-engine-save-state.workspace = true
 legaia-engine-battle-hud.workspace = true
@@ -56,6 +59,12 @@ legaia-engine-mode.workspace = true
 legaia-engine-system.workspace = true
 legaia-engine-vm.workspace = true
 legaia-game-tables.workspace = true
+
+[features]
+# The `party.toml` pass (`party_override::apply_party` and the native
+# `apply_party_image` / `PartyCache`). Off, a boot that asks for a party is
+# refused with the reason.
+party-override = ["dep:legaia-delilas-party", "dep:legaia-disc-patch", "dep:sha2"]
 
 [dev-dependencies]
 # `world::test_drivers`: the battle-return audio test ends a fight on cue.

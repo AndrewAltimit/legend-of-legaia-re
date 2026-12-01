@@ -129,6 +129,11 @@ impl<S: AudioSink> BootSession<S> {
                 .with_context(|| format!("open extracted dir {}", root.display()))?,
             SceneSource::Disc(path) => SceneHost::open_disc(path)
                 .with_context(|| format!("open disc image {}", path.display()))?,
+            #[cfg(not(feature = "party-override"))]
+            SceneSource::PartyDisc(..) => {
+                anyhow::bail!("party.toml: this build has no party pass (feature `party-override`)")
+            }
+            #[cfg(feature = "party-override")]
             SceneSource::PartyDisc(path, party, cache) => {
                 let image = std::fs::read(path)
                     .with_context(|| format!("read disc image {}", path.display()))?;

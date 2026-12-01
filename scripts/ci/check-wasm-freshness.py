@@ -92,6 +92,8 @@ class Bundle:
 BUNDLES = [
     Bundle("tool", "legaia-web-viewer", "site/wasm", "legaia_web_viewer"),
     Bundle("play", "legaia-web-play-bundle", "site/wasm/play", "legaia_web_play_bundle"),
+    # The play page's party module, loaded only when a pack names a party.
+    Bundle("party", "legaia-web-party", "site/wasm/party", "legaia_web_party"),
 ]
 
 # Inputs outside the crate closure that still change the bundle's behaviour.
@@ -332,7 +334,7 @@ def main() -> int:
     ap.add_argument(
         "--bundle",
         choices=[b.key for b in BUNDLES],
-        help="one bundle; the default is both (--write needs it)",
+        help="one bundle; the default is every bundle (--write needs it)",
     )
     ap.add_argument(
         "--strict",
@@ -349,7 +351,7 @@ def main() -> int:
         "--any-profile",
         action="store_true",
         help="with --strict: accept iteration bundles (build-wasm.sh --fast) too, "
-        "as long as both are iteration bundles",
+        "as long as every one is an iteration bundle",
     )
     args = ap.parse_args()
 

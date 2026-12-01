@@ -34,6 +34,7 @@
       "engine-shell",
       "web-viewer",
       "web-play-bundle",
+      "web-party",
       "web-play",
       "web-minigames",
       "web-patcher",
@@ -2736,6 +2737,7 @@
     "mod-sdk",
     "parity",
     "web-minigames",
+    "web-party",
     "web-play"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-session/README.md"
@@ -3207,6 +3209,7 @@
     "mod-sdk",
     "web-expansion",
     "web-minigames",
+    "web-party",
     "web-play"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/README.md"
@@ -4921,6 +4924,22 @@
     "web-play-bundle"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-minigames/README.md"
+  },
+  "web-party": {
+   "package": "legaia-web-party",
+   "deps": [
+    "engine-session",
+    "expansion-format"
+   ],
+   "dev_deps": [],
+   "bins": [],
+   "lib": true,
+   "modules": [],
+   "band": "hosts",
+   "track": "engine",
+   "scope": "The play page's party module (<code>cdylib</code>, output <code>site/wasm/party/</code>): a pack's <code>party.toml</code> pass, loaded only when a pack names a party, so the play bundle does not carry the patcher's swap.",
+   "dependents": [],
+   "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-party/README.md"
   },
   "web-patcher": {
    "package": "legaia-web-patcher",
