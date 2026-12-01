@@ -2233,3 +2233,30 @@ reason = "Measured on the integration tree, the same count on two trees. Seed 14
 changes = [
   ["shortcuts/walked/seed_14/box_face", 2, 5],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The menu hands draw the cursor primitive's 15-texel quad (the routine at 0x8002BBF4 maps u0..u0+0xF onto a 16-pixel quad, so retail's hand stands one pixel right with texel column 0 doubled). On menu_magic_group_kor_retail the three group-target hands in the right column then sit inside the image tolerance on one fewer pixel: within 1.000 -> 0.999 while the frame's MAE falls 0.6 -> 0.5. With the quad disabled the row reads 1.000 / MAE 0.6, so the loss is the tolerance edge, not a misplaced draw; the Items hand matches retail pixel for pixel under the same rule."
+changes = [
+  ["states/menu_magic_group_kor_retail/image", 1.0, 0.999],
+]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "Seating a driver into a scene now latches the region box and re-centres the visible-object window (seat_player_at_tile), so the seated drivers find their targets standing where the walk expects them: restore_xz falls from 46-47 to 32 on every seed 3-16. The same change leaves one more box stand to the box_face fallback on most streams (2 -> 3). Seed 12's encounters re-deal under this wave's battle frame-cost terms, which moves its examine counts (24/28/4 -> 28/34/5) while its restore_xz also falls. Every seed reaches 35/35; seed 12 with one reload."
+changes = [
+  ["shortcuts/walked/seed_10/box_face", 2, 3],
+  ["shortcuts/walked/seed_11/box_face", 2, 3],
+  ["shortcuts/walked/seed_12/examine_face", 24, 28],
+  ["shortcuts/walked/seed_12/examine_far", 28, 34],
+  ["shortcuts/walked/seed_12/examine_seat", 4, 5],
+  ["shortcuts/walked/seed_13/box_face", 2, 3],
+  ["shortcuts/walked/seed_15/box_face", 2, 3],
+  ["shortcuts/walked/seed_16/box_face", 2, 3],
+  ["shortcuts/walked/seed_3/box_face", 2, 3],
+  ["shortcuts/walked/seed_4/box_face", 2, 3],
+  ["shortcuts/walked/seed_6/box_face", 2, 3],
+  ["shortcuts/walked/seed_7/box_face", 2, 3],
+  ["shortcuts/walked/seed_8/box_face", 2, 3],
+  ["shortcuts/walked/seed_9/box_face", 2, 3],
+]
