@@ -1257,7 +1257,26 @@ the frame's edge.
 **The safe margin.** Each rule's elements are nudged back inside the frame
 if the scale or the pull pushed them past it, to `SAFE_MARGIN` (4 stage
 pixels) in from every edge, where an overscanning television or a rounded
-phone corner cannot cut them. `tests/ui_layout_fit.rs` in `engine-ui` lays
+phone corner cannot cut them. The nudge measures only the part of a rule's
+content inside the stage: its rows always, and its columns too for the
+joined families (battle, field readout, message windows), whose builders lay
+out inside the stage at rest. What lies past the stage's edge is mid-slide (a
+roster panel dropping out at a round's turn, a command chip coming in from
+the side), so it slides through the placement as it slides through the
+stage, rather than holding at the frame's edge and pushing the rest of its
+rule along. The pause menu and the shops keep their columns, since a widened
+list window stands past the stage at rest.
+
+An edge a snap or a nudge holds to a frame line is each axis's reference
+line: every draw of the rule maps by its offset from that edge, so the edge
+lands on the line's pixel exactly and the rule's borders and glyphs keep
+their pixel distances from it while the content under the hold moves.
+Mapped from the anchor, the anchor's rounding and each draw's own rounding
+put the held edge a pixel either side of the line as the content moved, and
+on the half-pixel scales the whole rule shook by a pixel for as long as a
+slide ran.
+
+`tests/ui_layout_fit.rs` in `engine-ui` lays
 the battle HUD, the field readout, the dialogue box, every pause screen and
 the gold shop out at 16:9, 21:9 and 16:10 from 720 to 2160 lines and asserts
 that every window stays inside the margin and no two windows apart in the
