@@ -475,7 +475,7 @@ What the clear flag changes for Lapis, consumer by consumer:
 
 | Consumer of `ctx[+0x287]` | Effect on the Lapis fight | Evidence |
 |---|---|---|
-| Escape roll, `0x801E7B14` | The party can flee | disassembly |
+| Escape roll, `0x801E7B14` | The party can flee | disassembly, capture |
 | Jedo kill arm, `0x801F87D4` | Certain kill | disassembly, capture |
 | Nighto resist gate, `0x801F6BF0` | The kill and confuse rolls run despite record `+0x20 = 1` | disassembly |
 | Aluru resist gate, `0x801F6D44` | Same as Nighto: the kill roll runs | disassembly |
@@ -512,13 +512,16 @@ Observed in a fight forced from the disc row's bytes ([capture pedigree](#captur
 - Lapis's actor at `*(0x801C9370 + 0xC)` reads 680 / 1705 / 1726 / 1248 at `+0x158` / `+0x15C` /
   `+0x160` / `+0x168`.
 
-Still to check: choose Run in the Lapis fight and break at `0x801E7B14`. The prediction is
-`ctx[+0x287] = 0` and, on a winning roll, the success arm at `0x801E7B40`.
+- Run escapes. Vahn's queued action was rewritten to Run (category `5`) in the same forced fight
+  ([capture pedigree](#capture-pedigree)), with the
+  [forced-formation battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+  on `rim_elm_queen_bee_battle` (fingerprint `3d22fa5f...`): `forced_battle.py --row
+  0,0,0,1,0xA7,0,0,0 --inject 0:5:0:3:6`. On his first turn the escape routine `FUN_801E791C`
+  ran its roll (`0x801E7AFC`), the flag test at `0x801E7B14` read `ctx[+0x287] = 0`, the success
+  arm at `0x801E7B40` was taken, and the game left the battle mode for the field. Grade `capture`.
 
 ### Open questions
 
-- The escape itself was not driven in a capture; that it succeeds rests on the disassembly of the
-  roll and on the flag reading 0.
 - The fight was started by forcing the formation row, not by reaching Lapis on Mt. Dhini.
   Everything keyed on the row and on monster 167 is retail; the party and the stage are not.
 

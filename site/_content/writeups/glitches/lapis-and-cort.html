@@ -386,11 +386,10 @@
     <li><code>ctx[+0x287]</code> reads 0 for the whole fight; a flagged boss reads 4. The flags byte <code>0x8007BD60</code> is no use for this check: its bit <code>0x80</code> is cleared during setup in every fight.</li>
     <li>Lapis's actor at <code>*(0x801C9370 + 0xC)</code> reads 680 / 1705 / 1726 / 1248 at <code>+0x158</code> / <code>+0x15C</code> / <code>+0x160</code> / <code>+0x168</code>.</li>
   </ul>
-  <p>Still to check: choose Run in the Lapis fight and break at <code>0x801E7B14</code>. The prediction is <code>ctx[+0x287] = 0</code> and, on a winning roll, the success path at <code>0x801E7B40</code>.</p>
+  <p>Run escapes. In the same forced fight Vahn&#x27;s action was rewritten to Run with the <a href="../../tooling/pcsx-redux-automation.html">forced-battle probe</a> (<code>forced_battle.py --state rim_elm_queen_bee_battle --row 0,0,0,1,0xA7,0,0,0 --inject 0:5:0:3:6</code>; the state&#x27;s fingerprint is <code>3d22fa5f...</code>). On his first turn the escape roll ran, the flag test at <code>0x801E7B14</code> read <code>ctx[+0x287] = 0</code>, the success path at <code>0x801E7B40</code> was taken, and the game left the battle for the field.</p>
 
   <h3>Open questions</h3>
   <ul>
-    <li>The escape itself was not driven in a capture; that it succeeds rests on the code of the roll and on the flag reading 0.</li>
     <li>The fight was started by forcing the formation row, not by reaching Lapis on Mt. Dhini. Everything that depends on the row and on Lapis's own data is the real game; the party and the stage are not.</li>
   </ul>
 </section>

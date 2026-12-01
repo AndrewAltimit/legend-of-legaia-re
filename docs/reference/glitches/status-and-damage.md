@@ -8,8 +8,9 @@ Most of the page is read statically from the USA disc (`SCUS_942.54`). Two thing
 Tough Love section is also measured in a running game, on a poked state that the section
 describes. The boss-debuff section also reads the Japanese (`SCPS_100.59`) and French
 (`SCES_019.44`) builds. The Zenoir shatter section is captured in a running game on forced
-formations with an injected cast. The jewel, Berserker and Evil Fly sections are static analysis
-only; each says which parts are proven from the code and which are predicted from it.
+formations with an injected cast, and the Berserker and Evil Fly sections with an injected cast,
+in a real Berserker fight and in a forced Evil Fly one. The jewel section is static analysis only;
+it says which parts are proven from the code and which are predicted from it.
 
 Address conventions used on this page:
 
@@ -716,16 +717,27 @@ monster flee takedown in PROT 0898 (`0x801E78A0`), Death Game (PROT 0957, a mons
 `0x801EEA2C`. The port's verdict (`ultimate_rave_kill_verdict`) applies the roll alone as well.
 Grade `disassembly`.
 
+### What was captured
+
+Both summons were cast on a Berserker in a running game (PCSX-Redux, USA disc), in the real
+`teien` fight: the catalogued state `teien_berserker_pre_spore_gas` (fingerprint `9b5e31f4...`), a
+fight reached by play with three party members. Vahn's queued action was rewritten to the summon,
+his magic level for it set to 9 and his MP topped up; everything else is the fight as reached.
+Probe: [`forced_battle.py`](../../../scripts/pcsx-redux/forced_battle.py)
+`--state teien_berserker_pre_spore_gas --inject 0:2:0x8E:3 --learn 0:0x8E:9` (`0x85` for Nighto),
+with breakpoints on the gate, the record load, the resist test and the outcome stores.
+
+| Summon | `ctx[+0x287]` | Record `+0x20` read at the test | What followed |
+|---|---|---|---|
+| Aluru (`0x8E`), level 9 | 4 (scripted) | 0 (`v0` at `0x801F6D78`) | The kill store at `0x801F7E14` ran; the Berserker's HP went from 1666 to 0 and the battle ended |
+| Nighto (`0x85`), level 9 | 4 | 0 (`v0` at `0x801F6C20`) | `rand()` at `0x801F6C28` was reached and the roll landed; this cast's outcome draw was a confuse (`+0x16E` set to `0x380`), not the one-in-eight kill |
+
+So the gate falls through to the roll on a Berserker, in a fight whose scripted-fight flag is set.
+Grade `capture` (an injected cast on a fight reached in play).
+
 ### Verifying it
 
-In a Berserker fight, break on `0x801F6C20` during a Nighto cast or `0x801F6D78` during an Aluru
-cast: `v0` reads 0 and execution continues into the `rand()` call. In the Zeto or Xain fight it
-reads 1 and the resist arm is taken. A level-9 Aluru should kill a Berserker on every cast.
-
-### Open questions
-
-- Nighto and Aluru have not been cast on a Berserker in a running game; the result above is read
-  from the gate and the three records.
+In the Zeto or Xain fight the same breakpoints read 1 at the test and the resist arm is taken.
 
 ## Zenoir leaves a lone Golem in pieces
 
@@ -789,6 +801,7 @@ action, and the target's HP was set to 1. Every fight here is forced and every c
 | Golem alone | yes | Shatters; the colour word reads `0x00808080` from the first shattered frame and the shards stay lit over the stage until the victory camera |
 | Berserker (`0x4D`) alone | yes | The list test runs every frame and the store never does; `+0x1BA` stays `0` and the body stays whole |
 | Berserker alone, id cell poked to `0x4E` during the list test | yes | Shatters into a lit cloud of green and purple shards |
+| Puera (`0x9C`) alone | yes | The list test reads `0x9C` and the store runs every frame; `+0x1BA` climbs to 992 while the colour word drains, and from the frame it reaches zero the draw tick stamps `0x00808080` (`0x800482DC`) on every frame until the victory camera: the purple and orange shards stay lit over the stage |
 
 The battle node's `+0x6D` reads `0xFF`, and the row it names reads zero, so the shatter takes its
 default form: spin and outward push, no shrink.
@@ -819,7 +832,7 @@ Every lone scripted fight, with record `+0x20` and what a Zenoir kill does to th
 | 19, 20 | Red / Black Piura | `cave01` (tutorial) | 0 | would shatter and stay; Zenoir cannot be cast there |
 | 77, 173, 174 | Berserker | `teien`, `rugi`, the `ed*` scenes | 0 | whole (the hand list) |
 | **128** | **Golem** | `rikuroa`, `rikuroa2` | 0 | **shattered, shards stay lit** |
-| **156** | **Puera** (lone row) | `taiku`, `taiku2` | 0 | **shattered, shards stay lit** (predicted, not run) |
+| **156** | **Puera** (lone row) | `taiku`, `taiku2` | 0 | **shattered, shards stay lit** |
 | all other lone scripted bosses | Zeto, Xain, Cort, Songi and the rest | - | 1 | whole |
 
 The scripted rows with two monsters (Viguro, Kemaro, the paired Puera) fade normally, because the
@@ -831,11 +844,17 @@ Kill the Rikuroa Golem with Zenoir: the shards should still be on screen, lit, a
 cleared. Break on `0x801F8254` to watch the store, and read `+0x74` of the Golem's draw node for
 `0x00808080`. In a Berserker fight the same breakpoint never fires.
 
+The Puera row was captured with the [forced-formation battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+on `rim_elm_queen_bee_battle` (fingerprint `3d22fa5f...`): `forced_battle.py --row
+1,0,0,1,0x9C,0,0,0 --inject 0:2:0x86:3 --inject-poke s3+0x14C/2=1 --learn 0:0x86:9`, with
+breakpoints on the list test, the store and the stamp, and frames saved through the fade. A Golem
+run (`--row 1,0,0,1,0x80,0,0,0`) on the same settings repeats the Golem row: stamp every frame,
+lit shards until the victory camera.
+
 ### Open questions
 
-- The lone Puera is predicted from the same code and record; it was not run.
-- The Golem capture is a forced formation in Rim Elm with an injected cast, not the real Rikuroa
-  fight.
+- The Golem and Puera captures are forced formations in Rim Elm with an injected cast, not the
+  real Rikuroa and Floating Castle fights.
 
 ## Evil Fly and other boss-byte monsters can be killed outright
 
@@ -889,15 +908,17 @@ formation row's first header byte (`FUN_801DA51C`, `0x801DA5F8..0x801DA61C`).
 The table joins each monster record's `+0x20` (PROT 0867) with a census of every formation row in
 every scene MAN, split by the row's header byte (`asset formation-census`).
 
-### Verifying it
+### What was captured
 
-Cast a level-9 Aluru on an Evil Fly in a random encounter: it lands every time (`rand % 8 < 8`) and
-the fly dies. Breaking on `0x801F6D44` shows `ctx[+0x287] = 0`, and execution never reaches the
-record load at `0x801F6D70`.
-
-### Open questions
-
-- Not yet cast on an Evil Fly in a running game; the outcome is read from the gate.
+A level-9 Aluru on a lone Evil Fly, in a running game (PCSX-Redux, USA disc): the
+[forced-formation battle probe](../../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+on `rim_elm_queen_bee_battle` (fingerprint `3d22fa5f...`) rewrote the formation row to an
+unscripted Evil Fly row (`00 00 00 01 01`, the header byte every random encounter row carries) and
+Vahn's queued action to Aluru: `forced_battle.py --row 0,0,0,1,1,0,0,0 --inject 0:2:0x8E:3
+--learn 0:0x8E:9`. The gate at `0x801F6D44` ran once with `ctx[+0x287] = 0`, the record load at
+`0x801F6D70` was never reached with Aluru's module paged in, although the fly's record reads
+`+0x20 = 1`, and the kill store at `0x801F7E14` took the fly from 82 HP to 0. Grade `capture` (a
+forced row with an injected cast).
 
 ### What the port does
 

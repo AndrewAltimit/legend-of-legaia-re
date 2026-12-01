@@ -16,7 +16,7 @@
     <dt>Cause</dt><dd>The flute's turn-skip adds one to the round's turn count per <em>living</em> party member instead of per member still waiting, so the round ends early</dd>
     <dt>Where</dt><dd>Spikefish <a href="../../reference/glossary.html#t-cast-module">cast module</a> (a small overlay holding the program for one summon, special attack or, here, item), PROT entry 0925, tail at <code>0x801F79B8</code>; round-over test in the battle overlay, PROT entry 0898, at <code>0x801E67C8</code></dd>
     <dt>Affects</dt><dd>Every fight flagged as scripted (boss fights), on the USA, Japanese and French discs; only Koru's script can be pushed off its end</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the code and disc data; the early round end and a boss's thrown-away decision were captured on a poked state in the evolved Cort fight; Koru's own fight was not run</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the code and disc data; the early round end and a boss's thrown-away decision were captured on poked states in the evolved Cort and Van Saryu fights; Koru's own fight was not run</dd>
   </dl>
 
   <p>A battle round is a <strong>count</strong>, not a list of turns. One byte, the turn cursor, counts how many turns have been taken this round, and the round ends when that count reaches the number of fighters. Who goes next is decided fresh after every action: the fighter holding the highest unspent initiative key. A key is a number rolled for each fighter at the start of the round, and it is set to zero once that fighter's turn is spent.</p>
@@ -67,11 +67,11 @@
     <tbody>
       <tr><td>Koru</td><td>Dead End Crisis</td><td>Gone for good; the script runs off its end and the countdown shows 255</td></tr>
       <tr><td>Cort, first form</td><td>Mystic Shield</td><td>Cannot be skipped: on the opening round his key is forced to 30000, so he always moves before any flute. Later picks are fresh rolls; a skipped turn costs only that turn</td></tr>
-      <tr><td>Cort, evolved</td><td>Ultra Charge into Final Crisis</td><td>The charge is a flag his script flips when it picks, not when the move plays. A discarded Final Crisis pick erases the charge (observed); a discarded Ultra Charge pick (1 in 4 with 200 MP) arms a Final Crisis with no charge shown and no MP spent on it</td></tr>
+      <tr><td>Cort, evolved</td><td>Ultra Charge into Final Crisis</td><td>The charge is a flag his script flips when it picks, not when the move plays. A discarded Final Crisis pick erases the charge; a discarded Ultra Charge pick (1 in 4 with 200 MP) arms a Final Crisis with no charge shown and no MP spent on it (both observed)</td></tr>
       <tr><td>Zeto</td><td>Call Wave into Big Wave</td><td>The latch is written by the move itself, so a discarded pick changes nothing; a skipped Big Wave is chosen again next turn</td></tr>
       <tr><td>Xain</td><td>Bull Charge into Terio Punch</td><td>Same latch as Zeto</td></tr>
       <tr><td>Gi, Che, Lu</td><td>Blazing Slash / Megaton Press / Plasma Strike on every round whose counter is 2 mod 3</td><td>Not made up; the next one is three rounds later</td></tr>
-      <tr><td>Van Saryu</td><td>Jugger Power (once, at one third HP)</td><td>A discarded pick spends the one use; it is never cast</td></tr>
+      <tr><td>Van Saryu</td><td>Jugger Power (once, at one third HP)</td><td>A discarded pick spends the one use; it is never cast (observed)</td></tr>
       <tr><td>Rogue</td><td>Element Change on even rounds</td><td>A skipped change leaves the old element's attack in use</td></tr>
     </tbody>
   </table></div>
@@ -97,7 +97,12 @@
     </tbody>
   </table></div>
   <p>Three more runs of the same fight show the other case: with the flute user as the first party member to act, the cursor goes to 3 of 4, the other two party turns are dropped and Cort takes his turn.</p>
-  <p>Not watched: Koru's own fight (the 255 countdown and the attacks that never land rest on the code and his monster record), the Ultra Charge direction of the thrown-away decision, and Van Saryu's one-time Jugger Power.</p>
+  <p>The other two directions were then captured with the <a href="../../tooling/pcsx-redux-automation.html">forced-battle probe</a> on retail states of the real fights, with party speed held so the order is seat 0, seat 1, the boss, seat 2, party HP restored each round, and seat 1&#x27;s action rewritten to the flute on one chosen round. No AI draw was forced.</p>
+  <ul>
+    <li><strong>A thrown-away Ultra Charge</strong> (<code>cort_evolved_card_first_menu</code>, fingerprint <code>5562a88a...</code>). Cort charges and fires on rounds 0 and 1. On round 2 the flute plays, his script picks Ultra Charge (flag 0 to 1) and the round closes before he moves, his MP untouched. On round 3 his script reads the flag and goes straight to Final Crisis (1 to 0), which he casts. No charge was shown and no MP spent on one.</li>
+    <li><strong>Van Saryu&#x27;s one-time Jugger Power</strong> (<code>battle_jagaroom_van_saryu_strike</code>, fingerprint <code>81ed0171...</code>; his HP written to 3000 of 13245 and his MP to 999). After the flute his script picks Jugger Power and sets the flag; the round closes before he moves. In the four rounds after, at a third of his HP with MP to spare, he attacks and casts Earthquake only, and the flag stays set.</li>
+  </ul>
+  <p>Not watched: Koru's own fight (the 255 countdown and the attacks that never land rest on the code and his monster record).</p>
 
   <h3>The Japanese and French discs</h3>
   <p>The trick is not particular to the USA disc. The Japanese build (<code>SCPS_100.59</code>) is a different compile with its overlays loaded higher and some context fields at other offsets, and every link of the chain is there with the same logic. Koru's monster data is byte-identical from the end of his name onward. The French build (<code>SCES_019.44</code>) is the USA code relocated: its flute tail (<code>0x801F83E0</code>) and round-over step (<code>0x801E70EC</code>) match instruction for instruction. Neither regional disc was run; this is from their code.</p>
@@ -185,7 +190,7 @@
       <tr><td><code>monster 0xB6, entries 5 and 6</code></td><td>PROT 0867</td><td>Hit frame 200, cost 200, clips 64 / 30 frames</td><td>disc data</td></tr>
       <tr><td><code>0x801C8FE4</code></td><td>RAM</td><td>Shared one-word AI latch in the per-battle block 0x801C8FE0 (zeroed at 0x8005601C): evolved Cort's charge, Van Saryu's one-shot, Rogue's element</td><td>disassembly, capture</td></tr>
       <tr><td><code>0x801EBAD4 / 0x801EBB14</code></td><td>PROT 0898</td><td>Evolved Cort: charge flag +1 on the Ultra Charge pick / -1 on the Final Crisis pick</td><td>disassembly, capture</td></tr>
-      <tr><td><code>0x801EBDA8</code></td><td>PROT 0898</td><td>Van Saryu: one-shot flag +1 on the Jugger Power pick</td><td>disassembly</td></tr>
+      <tr><td><code>0x801EBDA8</code></td><td>PROT 0898</td><td>Van Saryu: one-shot flag +1 on the Jugger Power pick</td><td>disassembly, capture</td></tr>
       <tr><td><code>0x801C8FF0 + seat*4</code></td><td>RAM</td><td>Two-step latch, set and cleared by the cast module (PROT 0946 0x801F6CCC / 0x801F6BEC, PROT 0953 0x801F6DD0 / 0x801F6C90)</td><td>disassembly</td></tr>
       <tr><td><code>0x801EB7CC..0x801EB81C</code></td><td>PROT 0898</td><td>Gi / Che / Lu: special when round counter % 3 == 2</td><td>disassembly</td></tr>
     </tbody>
@@ -195,7 +200,6 @@
   <p>The Koru half is the part still to be run. Break on <code>0x801F79F0</code> and <code>0x801E67C8</code>. Watch the byte at <code>ctx+0x1A</code>, the byte at <code>ctx+0x28A</code>, the byte at <code>0x801F6958</code>, and the halfword <code>+0x16C</code> of all four fighters. With the flute used second or third on the round where the counter reads 4, the three party keys drop to zero together, the cursor jumps by (living party - 1), and the counter goes 4 to 5 while Koru's key is still non-zero. Repeat with the flute used first: Koru acts.</p>
   <p>For a thrown-away decision, add a write watch on <code>0x801C8FE4</code> and a breakpoint on the action dispatch at <code>0x801E2CDC</code>: the word changes in state 0x50 and no dispatch for the boss follows before the round counter moves.</p>
   <p>A member who is alive but cannot act (petrified or captured) shifts nothing: the round's bound, like the flute's loop, drops only seats at 0 HP.</p>
-  <p>Open: the two uncaptured rows above (evolved Cort's Ultra Charge direction, Van Saryu).</p>
   <p>Row by row, the Rikuroa scenes flag row 16 (the Golem) and row 17 (Caruban); the two flagged Piura rows are rows 10 and 11 of <code>cave01</code> (Red and Black Piura).</p>
 </section>
 
@@ -206,7 +210,7 @@
     <dt>Cause</dt><dd>The "second pass used" byte doubles as the Low command's AP cost, so typing commands sets it; only an attacker stepping up to a target clears it</dd>
     <dt>Where</dt><dd>Battle action state machine <code>FUN_801E295C</code> and the <a href="../../reference/glossary.html#t-ap-gauge">arts gauge</a> build <code>FUN_801D388C</code>, PROT entry 0898; byte at <code>ctx+0x16</code></dd>
     <dt>Affects</dt><dd>Every wearer, plain attacks, Arts and counterattacks; in practice one-on-one fights with hand-typed commands</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code, and the refusal captured on a poked state (the wearer was nudged into reach); a refusal with nothing nudged, and how often Noa or Gala hit it, are not measured</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code, and captured on poked states: the refusal with the wearer nudged into reach, then with nothing nudged (Gala against Gaza 2), and a wearer's counterattack</dd>
   </dl>
 
   <p>There is no dice roll. At the end of the first attack string the game grants the replay only if a one-byte pass counter reads zero.</p>
@@ -241,6 +245,8 @@
       <tr><td>In reach with a clean byte</td><td>Ability bit poked; Vahn's position not touched</td><td>The monster steps up to hit Vahn, which clears the byte, and stays beside him. Vahn takes the in-reach bypass and the check still reads 0: granted</td></tr>
       <tr><td>The refusal</td><td><b>Captured on a poked state</b>: ability bit; HP 9000 on both sides; Vahn's maximum HP raised each round so that he acts first; Vahn moved 49 to 78 units toward the target at the range test</td><td>Bypass taken, two strikes bump the byte from 30 to 32, the check reads 32, recovery, no second pass. One string, damage 84 to 88 committed normally. Three rounds running</td></tr>
       <tr><td>The control</td><td>The same run, with the byte also poked to 0 at <code>0x801E3A10</code></td><td>Second pass runs, 178 committed instead of 88. The next round, with no such poke, is refused again</td></tr>
+      <tr><td>The refusal, nothing nudged</td><td>Gaza 2 fight (<code>gaza2_card_first_menu</code>, fingerprint <code>40d6a9ac...</code>), Gala the wearer, typing her string by hand every round; ability bit, Speed held so Gala acts first, HP held; positions never written (<a href="../../tooling/pcsx-redux-automation.html">forced-battle probe</a>)</td><td>Gaza steps up and strikes Gala; next round Gala starts in reach, takes the bypass, two strikes bump the byte from 30 to 32, the check reads 32: one string. Gala started in reach on 1 of 26 turns over three runs; every other turn stepped up and doubled</td></tr>
+      <tr><td>The wearer&#x27;s counter</td><td>The same fight with Gaza acting just before Gala and the Counterattack bit added</td><td>Gaza&#x27;s pick on Gala arms the counter; Gaza starts out of reach and clears the byte as it steps up; Gala counters with a clean byte and the counter plays two passes</td></tr>
       <tr><td>Every store to the byte</td><td>A write breakpoint over <code>ctx+0x14..0x17</code> through both fights: about sixty attacks, a monster's magic cast, manual and Auto entry</td><td>Only the four stores listed below write <code>ctx+0x16</code>. No summon, cast-module action or item use ran under the watch; for those the list rests on a reference sweep of every code image</td></tr>
       <tr><td>Battle setup</td><td>A save taken at the first prompt of the Gaza fight</td><td><code>ctx+0x14..0x17</code> read 00 00 00 00</td></tr>
       <tr><td>The gauge store</td><td>Manual entry, both fights</td><td>Opening directional entry sets <code>ctx+0x15</code> and <code>ctx+0x16</code> to 30 every time; under Auto the byte keeps its old value</td></tr>
@@ -296,8 +302,8 @@
       <tr><td><code>0x801E31F4..0x801E3210</code></td><td>PROT 0898</td><td>State 0x14: in reach goes straight to 0x1E</td><td>disassembly, capture</td></tr>
       <tr><td><code>0x801E3260</code></td><td>PROT 0898</td><td>Looks up the tag-0x20 walk entry that selects the walk chain</td><td>disassembly</td></tr>
       <tr><td><code>0x801E3548..0x801E3558</code></td><td>PROT 0898</td><td>State 0x18 into 0x1E, no clear</td><td>disassembly</td></tr>
-      <tr><td><code>0x801E3664..0x801E36DC</code></td><td>PROT 0898</td><td>Counterattack swap inside the strike loop</td><td>disassembly</td></tr>
-      <tr><td><code>0x801DAF74..0x801DB050</code></td><td>PROT 0898</td><td>Counter latch 0x801F6970: armed only against a party seat with the Counterattack bit</td><td>disassembly</td></tr>
+      <tr><td><code>0x801E3664..0x801E36DC</code></td><td>PROT 0898</td><td>Counterattack swap inside the strike loop</td><td>disassembly, capture</td></tr>
+      <tr><td><code>0x801DAF74..0x801DB050</code></td><td>PROT 0898</td><td>Counter latch 0x801F6970: armed only against a party seat with the Counterattack bit</td><td>disassembly, capture</td></tr>
       <tr><td><code>0x801EE0F8..0x801EE120</code></td><td>PROT 0898</td><td>Damage kernel carry test, counter below 2 (twin at 0x801EE954)</td><td>disassembly, capture</td></tr>
       <tr><td><code>0x8004E2F0</code></td><td>SCUS</td><td>Range metric, 0 = in reach; party-on-monster test at 0x8004E344..0x8004E36C</td><td>disassembly, capture</td></tr>
       <tr><td><code>0x80078878</code></td><td>SCUS</td><td>Reach bias per character: +43, 0, -53</td><td>disc data</td></tr>
@@ -311,7 +317,7 @@
   <h3>Verifying it</h3>
   <p>Watch the byte at <code>ctx+0x16</code>. Break on <code>0x801E3A18</code>: a non-zero read there is a refused second pass. Break on <code>0x801E320C</code> with <code>ctx+0x13 &lt; 3</code> to catch the in-reach bypass, and on <code>0x801E31FC</code> to log the range result. Writing zero to the byte at <code>0x801E3A10</code> restores the double.</p>
   <p>The run that would close the remaining gap: a memory-card save with the Icon on Noa or Gala in a one-on-one Muscle Dome fight, commands typed by hand, the wearer faster than the opponent, logging the range result and the string-end read over ten rounds. The prediction is "in reach" and a non-zero read on most rounds that follow the opponent's attack.</p>
-  <p>Open: a refusal with nothing nudged; how often a Noa or Gala wearer starts in reach; the wearer's own counterattack and the one-byte wrap are read from the code, not captured.</p>
+  <p>Open: how often a wearer starts in reach in a one-on-one fight (a Muscle Dome course is not run); a counter after a monster that started in reach, and the one-byte wrap, are read from the code, not captured.</p>
 </section>
 
 <section class="doc-section" id="side-kick-war-god-boots">
