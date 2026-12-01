@@ -68,6 +68,27 @@ impl HeadlessPlayWindow {
         Some(self.app.tools_page.note().map(str::to_string))
     }
 
+    /// Left / Right (`dir`) on the Tools row labelled `label`: the note the
+    /// step leaves, if any. `None` when no row has the label.
+    pub fn tools_step(&mut self, label: &str, dir: i8) -> Option<Option<String>> {
+        let row = super::tools_panel::TOOL_ROWS
+            .iter()
+            .position(|(_, l, _)| *l == label)?;
+        if self.app.tools_page.cursor != row {
+            self.app
+                .tools_page
+                .move_cursor(row as i32 - self.app.tools_page.cursor as i32);
+        }
+        self.app.tools_change(dir);
+        Some(self.app.tools_page.note().map(str::to_string))
+    }
+
+    /// The card file port 1 holds (the window's own `memcard1.mcr`, or the
+    /// card the Tools page's *Memory card 1* row put there).
+    pub fn port_one_card_path(&self) -> Option<std::path::PathBuf> {
+        self.app.port1_card.as_ref().and_then(|c| c.path.clone())
+    }
+
     /// The `F12` Scenes page's rows as `(label, name, is a pack map)`, the
     /// loaded expansion pack's maps first.
     pub fn scenes_page_rows(&self) -> Vec<(String, String, bool)> {

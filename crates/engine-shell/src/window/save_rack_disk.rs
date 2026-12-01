@@ -379,6 +379,44 @@ impl PlayWindowApp {
         }
     }
 
+    /// Put the card image at `path` in port 1, in place of what is there, or
+    /// with `None` the window's own card back (`memcard1.mcr` in the saves
+    /// folder, `own`): the `F12` Tools page's *Memory card 1* row, the page's
+    /// port-1 swap. A card already in port 2 is refused, so one file never
+    /// stands in both ports. Answers the notice.
+    pub(super) fn mount_port_one_card(
+        &mut self,
+        path: Option<&Path>,
+        own: Option<&Path>,
+    ) -> String {
+        let Some(path) = path else {
+            let Some(dir) = own.and_then(Path::parent) else {
+                return "No saves folder to find the window's own card in.".to_string();
+            };
+            self.port1_card = Some(open_port_one_card(dir, Some(&self.session.host.index)));
+            log::info!("play-window: the window's own card back in port 1");
+            return "Memory card 1: the window's own card.".to_string();
+        };
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if self.card.as_ref().and_then(|c| c.path.as_deref()) == Some(path) {
+            return format!("{name} is in port 2 already.");
+        }
+        match mount_dropped_card(path) {
+            Ok(card) => {
+                log::info!("play-window: {} mounted in card port 1", path.display());
+                self.port1_card = Some(card);
+                format!("Memory card 1: {name}. The save screen shows it.")
+            }
+            Err(e) => {
+                log::warn!("play-window: {} not mounted: {e}", path.display());
+                format!("Not a memory card: {name}.")
+            }
+        }
+    }
+
     /// Mount the card image at `path` in port 2, in place of what is there:
     /// the drop's work, shared with the `F12` Tools page's *Memory card 2*
     /// row. Either way the answer is the file's name; an `Err` leaves the

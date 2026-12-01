@@ -466,7 +466,10 @@ pack map you stand on that the new pack does not carry; its maps then head
 the `F12` Scenes page, and `End` reloads it. The `F12` panel's Tools page does the same
 from a controller: its *Memory card 2* row steps through the cards the
 launcher remembers and the card files in the saves folder, Cross inserts the
-picked one, and *No card* takes the card out. `LEGAIA_ENGINE_CONFIG_DIR` and
+picked one, and *No card* takes the card out. Its *Memory card 1* row does the
+same for port 1, the page's port-1 swap: the picked card stands in for the
+window's own `memcard1.mcr` for the session, and *Own card* puts that back.
+`LEGAIA_ENGINE_CONFIG_DIR` and
 `LEGAIA_ENGINE_DATA_DIR` override the two directories. Every subcommand below
 behaves exactly as before; the launcher only answers the no-argument case.
 
