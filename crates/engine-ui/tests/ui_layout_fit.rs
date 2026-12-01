@@ -337,3 +337,21 @@ fn original_moves_nothing() {
         }
     }
 }
+
+/// The Items and Magic lists widen only where both screens still fit with
+/// the wider list: a column more on 21:9 under either wide preset, none on
+/// 16:9 or 16:10 (no room beside the left column), never under Original.
+#[test]
+fn list_windows_widen_only_where_both_screens_fit() {
+    use legaia_engine_ui::pause_menu::MenuRects;
+    let rects = MenuRects::new(None);
+    for &(sw, sh) in &FRAMES {
+        let frame = LayoutFrame::new(sw, sh, sw);
+        let cols = |p| rects.fitting_list_columns(p, &frame, 3);
+        assert_eq!(cols(UiLayoutPreset::Original), 1, "{sw}x{sh}");
+        let ultrawide = sw * 9 > sh * 20;
+        for p in [UiLayoutPreset::Wide, UiLayoutPreset::WideLarge] {
+            assert_eq!(cols(p), if ultrawide { 2 } else { 1 }, "{p:?} {sw}x{sh}");
+        }
+    }
+}

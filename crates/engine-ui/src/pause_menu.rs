@@ -179,12 +179,19 @@ pub type LiveWindowOrigins = [Option<(i32, i32)>; LIVE_WINDOW_SLOTS];
 pub struct MenuRects<'a> {
     table: Option<&'a MenuWindowTable>,
     live: Option<LiveWindowOrigins>,
+    /// Columns the Items and Magic list windows show (`0` / `1` = retail;
+    /// [`Self::with_list_columns`]).
+    list_columns: u8,
 }
 
 impl<'a> MenuRects<'a> {
     /// Wrap a host's parsed table (or its absence).
     pub fn new(table: Option<&'a MenuWindowTable>) -> Self {
-        MenuRects { table, live: None }
+        MenuRects {
+            table,
+            live: None,
+            list_columns: 1,
+        }
     }
 
     /// Draw each window at its live origin on the window list: retail draws
@@ -196,6 +203,70 @@ impl<'a> MenuRects<'a> {
         self.live = live;
         self
     }
+
+    /// Show the Items and Magic list windows (ids 15 and 18) `cols` columns
+    /// wide: each column one of the list kernel's 12-row pages, the window
+    /// widened by [`crate::LIST_COLUMN_STRIDE`] a column past the first. An
+    /// enhancement of the widescreen UI layout (the host asks
+    /// `ui_layout::pause_list_columns` how many fit); `1` is retail's window.
+    pub fn with_list_columns(mut self, cols: u8) -> Self {
+        self.list_columns = cols.max(1);
+        self
+    }
+
+    /// The columns [`Self::with_list_columns`] set (1 by default).
+    pub fn list_columns(&self) -> u8 {
+        self.list_columns.max(1)
+    }
+
+    /// How many columns (up to `max`) the Items and Magic list windows take
+    /// under `preset` on `frame`: the most for which both screens - their
+    /// descriptor windows (`ITEMS_SCREEN_WINDOWS` with the info window's
+    /// widget box, `MAGIC_SCREEN_WINDOWS`) with the list grown - still fit
+    /// the layout's frame apart ([`crate::ui_layout::windows_fit`]). `1`
+    /// under Original, always.
+    pub fn fitting_list_columns(
+        &self,
+        preset: legaia_engine_camera::widescreen::UiLayoutPreset,
+        frame: &crate::ui_layout::LayoutFrame,
+        max: u8,
+    ) -> u8 {
+        use legaia_engine_camera::widescreen::UiLayoutPreset;
+        use legaia_game_tables::menu_windows::{ITEMS_SCREEN_WINDOWS, MAGIC_SCREEN_WINDOWS};
+        if preset == UiLayoutPreset::Original || !frame.is_wide() {
+            return 1;
+        }
+        let border = |(x, y, w, h): (i32, i32, i32, i32)| [x - 8, y - 8, w + 16, h + 16];
+        (2..=max.max(1))
+            .rev()
+            .find(|&cols| {
+                let rects = self.with_list_columns(cols);
+                let items: Vec<[i32; 4]> = ITEMS_SCREEN_WINDOWS
+                    .iter()
+                    .map(|&id| border(rects.home_rect(id)))
+                    .chain(std::iter::once(border(crate::items_info_extra_box_rect({
+                        let (x, y, _, _) = rects.home_rect(window_ids::ITEMS_INFO);
+                        (x, y)
+                    }))))
+                    .collect();
+                let magic: Vec<[i32; 4]> = MAGIC_SCREEN_WINDOWS
+                    .iter()
+                    .map(|&id| border(rects.home_rect(id)))
+                    .collect();
+                [items, magic].iter().all(|screen| {
+                    crate::ui_layout::windows_fit(
+                        preset,
+                        crate::ui_layout::UiGroup::Menu,
+                        frame,
+                        screen,
+                    )
+                })
+            })
+            .unwrap_or(1)
+    }
+
+    /// The window ids a widened list grows: the Items and Magic lists.
+    pub const WIDENED_LISTS: [usize; 2] = [window_ids::ITEMS_LIST, window_ids::MAGIC_LIST];
 
     /// The parsed table, when the host had one. The retail **painter** family
     /// dispatches on each descriptor's `renderer_va`, which no fallback can
@@ -247,8 +318,19 @@ impl<'a> MenuRects<'a> {
         crate::menu::window_painters::PainterRect::new(x, y, w, h)
     }
 
-    /// The window's descriptor rect, wherever the window list has it.
+    /// The window's descriptor rect, wherever the window list has it (a
+    /// widened list window's grown by its extra columns).
     pub fn home_rect(&self, id: usize) -> (i32, i32, i32, i32) {
+        let (x, y, w, h) = self.descriptor_rect(id);
+        let grow = if Self::WIDENED_LISTS.contains(&id) {
+            crate::list_columns_extra_w(self.list_columns())
+        } else {
+            0
+        };
+        (x, y, w + grow, h)
+    }
+
+    fn descriptor_rect(&self, id: usize) -> (i32, i32, i32, i32) {
         if let Some(d) = self.table.and_then(|t| t.window(id)) {
             return d.rect();
         }
@@ -1068,6 +1150,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 (v.view.page, v.view.pages),
                 list_arrows_up,
                 ctx.rects.pen(window_ids::ITEMS_LIST),
+                v.view.columns,
             ));
             if let Some(rects) = ctx.chrome {
                 // The command list (`FUN_801D0D18`) and the item list each
@@ -1095,6 +1178,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     list_arrows_up && !ctx.font.has_page_arrow_cells(),
                     ctx.rects.pen(window_ids::ITEMS_COMMAND),
                     ctx.rects.pen(window_ids::ITEMS_LIST),
+                    v.view.columns,
                     ctx.origin,
                     ctx.scale,
                 ));
@@ -1154,6 +1238,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     false,
                     ctx.rects.pen(window_ids::ITEMS_COMMAND),
                     ctx.rects.pen(window_ids::ITEMS_LIST),
+                    1,
                     ctx.origin,
                     ctx.scale,
                 ));
@@ -1195,6 +1280,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     false,
                     ctx.rects.pen(window_ids::MAGIC_CASTER),
                     ctx.rects.pen(window_ids::MAGIC_LIST),
+                    1,
                     ctx.origin,
                     ctx.scale,
                 ));
@@ -1222,6 +1308,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 (v.view.page, v.view.pages),
                 v.view.arrows_blink && v.view.phase == crate::PauseMagicPhase::List,
                 ctx.rects.pen(window_ids::MAGIC_LIST),
+                v.view.columns,
             ));
             if let Some(rects) = ctx.chrome {
                 // The caster window and the spell list, as the Items pair.
@@ -1242,6 +1329,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                         && !ctx.font.has_page_arrow_cells(),
                     ctx.rects.pen(window_ids::MAGIC_CASTER),
                     ctx.rects.pen(window_ids::MAGIC_LIST),
+                    v.view.columns,
                     ctx.origin,
                     ctx.scale,
                 ));
@@ -1387,6 +1475,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ),
                     v.arrows_blink,
                     ctx.rects.pen(window_ids::EQUIP_LIST),
+                    1,
                 ));
             }
             if !browse && let Some(rects) = ctx.chrome {
@@ -1941,11 +2030,52 @@ mod clip_under_window_tests {
 /// keeps its slot with a zero-sized destination, so an index into the list
 /// (the page's save-screen darken marker) stays valid.
 pub fn clip_to_stage(draws: &mut [TextDraw], origin: (i32, i32), scale: u32) {
+    clip_to_stage_with(draws, origin, scale, &MenuRects::default());
+}
+
+/// [`clip_to_stage`] that lets a widened list window
+/// ([`MenuRects::with_list_columns`]) reach past the stage: a draw whose
+/// centre is in the widened list's frame (where the walker has it this
+/// frame) clips to that frame instead, so the extra column survives to the
+/// UI layout, which places it inside the wide frame. With one column it is
+/// [`clip_to_stage`].
+pub fn clip_to_stage_with(
+    draws: &mut [TextDraw],
+    origin: (i32, i32),
+    scale: u32,
+    rects: &MenuRects,
+) {
     let s = scale.max(1) as i64;
-    let (x0, y0) = (i64::from(origin.0), i64::from(origin.1));
-    let x1 = x0 + i64::from(crate::BOOT_UI_STAGE_W) * s;
-    let y1 = y0 + i64::from(crate::BOOT_UI_STAGE_H) * s;
+    let (sx0, sy0) = (i64::from(origin.0), i64::from(origin.1));
+    let stage = (
+        sx0,
+        sy0,
+        sx0 + i64::from(crate::BOOT_UI_STAGE_W) * s,
+        sy0 + i64::from(crate::BOOT_UI_STAGE_H) * s,
+    );
+    let widened: Vec<(i64, i64, i64, i64)> = if rects.list_columns() > 1 {
+        MenuRects::WIDENED_LISTS
+            .iter()
+            .filter(|&&id| rects.live_origin(id).is_some())
+            .map(|&id| {
+                let (x, y, w, h) = rects.frame_rect(id);
+                let (x, y) = (sx0 + i64::from(x) * s, sy0 + i64::from(y) * s);
+                (x, y, x + i64::from(w) * s, y + i64::from(h) * s)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     for d in draws.iter_mut() {
+        let (cx, cy) = (
+            i64::from(d.dst.0) + i64::from(d.dst.2) / 2,
+            i64::from(d.dst.1) + i64::from(d.dst.3) / 2,
+        );
+        let (x0, y0, x1, y1) = widened
+            .iter()
+            .copied()
+            .find(|&(x0, y0, x1, y1)| cx >= x0 && cx < x1 && cy >= y0 && cy < y1)
+            .unwrap_or(stage);
         let (dx, dy, dw, dh) = (
             i64::from(d.dst.0),
             i64::from(d.dst.1),

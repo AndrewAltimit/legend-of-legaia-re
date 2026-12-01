@@ -366,6 +366,7 @@ fn compose_items(ctx: &PauseMenuCtx<'_>, modal: ItemsModal) -> PauseMenuDraws {
         phase: PauseItemsPhase::List,
         command_cursor: 0,
         list_cursor: 1,
+        columns: 1,
         bag_empty: false,
         info: Some(PauseItemInfo {
             detail: None,
@@ -453,6 +454,7 @@ fn compose_items_target(ctx: &PauseMenuCtx<'_>) -> PauseMenuDraws {
                 phase: PauseItemsPhase::Command,
                 command_cursor: 0,
                 list_cursor: 0,
+                columns: 1,
                 bag_empty: false,
                 info: None,
                 text_cursor: false,
@@ -483,6 +485,7 @@ fn compose_magic(ctx: &PauseMenuCtx<'_>) -> PauseMenuDraws {
         phase: PauseMagicPhase::List,
         caster_cursor: 0,
         list_cursor: 0,
+        columns: 1,
         info: None,
         label_icons: ctx.chrome.is_some(),
         text_cursor: ctx.chrome.is_none(),

@@ -22,10 +22,20 @@ impl PlayWindowApp {
     /// without a disc) and the boot-UI stage transform.
     pub(super) fn menu_ctx(&self, surface_w: u32, surface_h: u32) -> PauseMenuCtx<'_> {
         let (origin, scale) = self.save_select_stage(surface_w, surface_h);
+        let rects = MenuRects::new(self.menu_window_table.as_ref())
+            .with_live_origins(self.pause_window_origins());
+        // The Items and Magic lists widen a column where the UI layout has
+        // room for it (`MenuRects::fitting_list_columns`); retail's one
+        // column otherwise.
+        let preset = self.ui_layout();
+        let cols = if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
+            1
+        } else {
+            rects.fitting_list_columns(preset, &self.ui_layout_frame(surface_w, surface_h), 2)
+        };
         PauseMenuCtx {
             font: &self.font,
-            rects: MenuRects::new(self.menu_window_table.as_ref())
-                .with_live_origins(self.pause_window_origins()),
+            rects: rects.with_list_columns(cols),
             chrome: self.save_menu.as_ref().map(|a| &a.rects),
             origin,
             scale,

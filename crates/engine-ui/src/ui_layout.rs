@@ -378,9 +378,12 @@ fn wide_spec(k: f32) -> LayoutSpec {
         join: Join::Touch,
         fit_height: true,
         rules: vec![
+            // Claimed by a centre near the stage's: a widened list window
+            // (`MenuRects::with_list_columns`) is as wide but stands in the
+            // right column.
             LayoutRule::named(
                 "wide-window",
-                [-FAR, -FAR, 2 * FAR, 2 * FAR],
+                [100, -FAR, 120, 2 * FAR],
                 Centre,
                 Middle,
                 menu_scale,
@@ -1218,6 +1221,90 @@ pub fn preset_thumbnail(preset: UiLayoutPreset) -> Vec<ThumbRect> {
     push(ThumbPart::Panel, &panels);
     push(ThumbPart::Text, &panel_text);
     out
+}
+
+/// Whether a window-placed screen fits `frame` under `preset`: its window
+/// frames `rects` (stage `[x, y, w, h]`, border included), drawn as the menus
+/// draw them (32-pixel tiles), placed by `group`'s rules, each stay inside
+/// the frame by [`SAFE_MARGIN`], and no two that stand apart in `rects`
+/// overlap once placed. What a host asks before it widens a window past its
+/// descriptor's rect (`MenuRects::with_list_columns`); `true` for Original
+/// only where `rects` already sit inside the stage.
+pub fn windows_fit(
+    preset: UiLayoutPreset,
+    group: UiGroup,
+    frame: &LayoutFrame,
+    rects: &[[i32; 4]],
+) -> bool {
+    let (o, s) = (frame.origin, frame.scale as i32);
+    let mut draws = Vec::new();
+    let mut owner = Vec::new();
+    for (i, r) in rects.iter().enumerate() {
+        let mut y = r[1];
+        while y < r[1] + r[3] {
+            let h = 32.min(r[1] + r[3] - y);
+            let mut x = r[0];
+            while x < r[0] + r[2] {
+                let w = 32.min(r[0] + r[2] - x);
+                draws.push(TextDraw {
+                    dst: (o.0 + x * s, o.1 + y * s, (w * s) as u32, (h * s) as u32),
+                    src: (0, 0, 1, 1),
+                    color: [1.0; 4],
+                });
+                owner.push(i);
+                x += w;
+            }
+            y += h;
+        }
+    }
+    let windows: Vec<WindowElement> = rects
+        .iter()
+        .map(|&r| WindowElement { drawn: r, home: r })
+        .collect();
+    apply_windows(preset, group, frame, &mut [&mut draws], &windows);
+    let mut placed: Vec<Option<[i32; 4]>> = vec![None; rects.len()];
+    for (d, &i) in draws.iter().zip(&owner) {
+        let r = [
+            d.dst.0,
+            d.dst.1,
+            d.dst.0 + d.dst.2 as i32,
+            d.dst.1 + d.dst.3 as i32,
+        ];
+        placed[i] = Some(match placed[i] {
+            None => r,
+            Some(u) => [
+                u[0].min(r[0]),
+                u[1].min(r[1]),
+                u[2].max(r[2]),
+                u[3].max(r[3]),
+            ],
+        });
+    }
+    let [l, t, r, b] = frame.safe_bounds();
+    let to_surface = |v: f32, o: i32| o + (v * s as f32).round() as i32;
+    let (l, t, r, b) = (
+        to_surface(l, o.0),
+        to_surface(t, o.1),
+        to_surface(r, o.0),
+        to_surface(b, o.1),
+    );
+    let inside = placed
+        .iter()
+        .flatten()
+        .all(|p| p[0] >= l && p[1] >= t && p[2] <= r && p[3] <= b);
+    let overlaps =
+        |a: [i32; 4], b: [i32; 4]| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    let stage = |r: [i32; 4]| [r[0], r[1], r[0] + r[2], r[1] + r[3]];
+    let apart = (0..rects.len()).all(|a| {
+        (a + 1..rects.len()).all(|b| {
+            overlaps(stage(rects[a]), stage(rects[b]))
+                || match (placed[a], placed[b]) {
+                    (Some(pa), Some(pb)) => !overlaps(pa, pb),
+                    _ => true,
+                }
+        })
+    });
+    inside && apart
 }
 
 /// How close (as a share of the asked scale) a whole surface-pixel step must

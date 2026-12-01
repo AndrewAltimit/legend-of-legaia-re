@@ -112,23 +112,27 @@ pub struct ItemsInfoModel {
 /// so they keep the white the command flow staged. The info window keeps the
 /// staged item: `DAT_801E46B0` still names the row that opened this submenu
 /// (`menu_door_wind_map03_retail`).
-fn destination_list_model(s: &PauseItemsSession, sp: &SpecialUseSession) -> ItemsScreenModel {
+fn destination_list_model(
+    s: &PauseItemsSession,
+    sp: &SpecialUseSession,
+    page_size: usize,
+) -> ItemsScreenModel {
     let n = sp.landmarks.len();
     let cursor = sp.cursor.min(n.saturating_sub(1));
-    let start = (cursor / LIST_PAGE_ROWS) * LIST_PAGE_ROWS;
+    let start = (cursor / page_size) * page_size;
     let page_rows: Vec<(String, u16)> = sp
         .landmarks
         .iter()
         .skip(start)
-        .take(LIST_PAGE_ROWS)
+        .take(page_size)
         .map(|name| (name.clone(), 0))
         .collect();
     ItemsScreenModel {
         page_row_inks: vec![crate::menu_list_rows::LIST_INK_NORMAL; page_rows.len()],
         show_counts: false,
         page_rows,
-        page: (start / LIST_PAGE_ROWS) as u16 + 1,
-        pages: n.div_ceil(LIST_PAGE_ROWS).max(1) as u16,
+        page: (start / page_size) as u16 + 1,
+        pages: n.div_ceil(page_size).max(1) as u16,
         focus_list: true,
         command_cursor: s.command_cursor,
         list_cursor_on_page: (cursor - start) as u8,
@@ -150,6 +154,15 @@ fn destination_list_model(s: &PauseItemsSession, sp: &SpecialUseSession) -> Item
 
 /// Assemble the Items screen view model from a live session.
 pub fn items_screen_model(s: &PauseItemsSession) -> ItemsScreenModel {
+    items_screen_model_paged(s, LIST_PAGE_ROWS)
+}
+
+/// [`items_screen_model`] with a displayed page of `page_size` rows: the
+/// list kernel's 12-row pages shown `page_size / 12` at a time, side by side
+/// (a widened list window, [`list_display_page`]). The kernel's navigation is
+/// unchanged; only how many of its pages one view holds.
+pub fn items_screen_model_paged(s: &PauseItemsSession, page_size: usize) -> ItemsScreenModel {
+    let page_size = list_display_page(page_size);
     // The Door of Wind destination list is a list window like the Use list
     // (retail window 11, driven by the same kind-4 kernel), so it projects
     // through the same rows / page / cursor channel rather than needing a
@@ -158,16 +171,16 @@ pub fn items_screen_model(s: &PauseItemsSession) -> ItemsScreenModel {
     if let Some(sp) = s.special_use()
         && sp.phase == SpecialUsePhase::PickDestination
     {
-        return destination_list_model(s, sp);
+        return destination_list_model(s, sp, page_size);
     }
     let cursor = s.list_cursor();
-    let page0 = cursor / LIST_PAGE_ROWS;
-    let start = page0 * LIST_PAGE_ROWS;
+    let page0 = cursor / page_size;
+    let start = page0 * page_size;
     let page_rows = s
         .rows
         .iter()
         .skip(start)
-        .take(LIST_PAGE_ROWS)
+        .take(page_size)
         .map(|r| (r.name.clone(), r.count as u16))
         .collect();
     // Which list build the hand is in decides the row words: the command
@@ -192,7 +205,7 @@ pub fn items_screen_model(s: &PauseItemsSession) -> ItemsScreenModel {
         .rows
         .iter()
         .skip(start)
-        .take(LIST_PAGE_ROWS)
+        .take(page_size)
         .map(|r| match row_word(r) {
             Some(w) => crate::menu_list_rows::list_row_ink(w, false),
             None => crate::menu_list_rows::LIST_INK_NORMAL,
@@ -238,8 +251,10 @@ pub fn items_screen_model(s: &PauseItemsSession) -> ItemsScreenModel {
         page_rows,
         page_row_inks,
         show_counts: true,
-        page: s.page(),
-        pages: s.pages(),
+        // The session's own figures are the kernel's 12-row pages; a widened
+        // list's page is `page_size` rows (the same figures at one column).
+        page: (start / page_size) as u16 + 1,
+        pages: s.rows.len().div_ceil(page_size) as u16,
         // The hand sits inside the list for the Use list, the Yes / No its
         // special items open (`menu_door_light_kor_retail`) and both Throw
         // Out phases (rows drop to the grey staging-0 ink in all of them).
@@ -321,6 +336,17 @@ pub fn spell_icon(text: Option<&MenuTextTables>, id: u8) -> Option<u8> {
 /// descriptions; names fall back
 /// catalog -> spell-name table -> `Spell XX`.
 pub fn magic_screen_model(s: &SpellMenuSession, text: Option<&MenuTextTables>) -> MagicScreenModel {
+    magic_screen_model_paged(s, text, LIST_PAGE_ROWS)
+}
+
+/// [`magic_screen_model`] with a displayed page of `page_size` rows
+/// ([`items_screen_model_paged`]).
+pub fn magic_screen_model_paged(
+    s: &SpellMenuSession,
+    text: Option<&MenuTextTables>,
+    page_size: usize,
+) -> MagicScreenModel {
+    let page_size = list_display_page(page_size);
     let casters: Vec<(String, u8, u16, u16)> = s
         .party()
         .iter()
@@ -365,20 +391,20 @@ pub fn magic_screen_model(s: &SpellMenuSession, text: Option<&MenuTextTables>) -
         .unwrap_or_default();
     // `0` for a caster with no spells: the list kernel draws no PAGE header
     // at a zero row count (`FUN_80032A44`, `beq a0,zero` at `0x80032e18`).
-    let pages = spells.len().div_ceil(LIST_PAGE_ROWS) as u16;
+    let pages = spells.len().div_ceil(page_size) as u16;
     // In caster focus the hovered caster's list previews from page 1; the
     // list cursor only exists in list focus.
     let cursor = if focus_list { list_cursor } else { 0 };
     let page0 = if spells.is_empty() {
         0
     } else {
-        (cursor / LIST_PAGE_ROWS).min(spells.len().div_ceil(LIST_PAGE_ROWS) - 1)
+        (cursor / page_size).min(spells.len().div_ceil(page_size) - 1)
     };
-    let start = page0 * LIST_PAGE_ROWS;
+    let start = page0 * page_size;
     let page_rows: Vec<(String, bool, Option<u8>)> = spells
         .iter()
         .skip(start)
-        .take(LIST_PAGE_ROWS)
+        .take(page_size)
         .map(|id| {
             (
                 spell_name(*id),
@@ -472,4 +498,10 @@ pub fn magic_screen_model(s: &SpellMenuSession, text: Option<&MenuTextTables>) -
         info,
         target_select,
     }
+}
+
+/// A displayed list page: a whole number of the kernel's 12-row pages, at
+/// least one.
+pub fn list_display_page(page_size: usize) -> usize {
+    (page_size / LIST_PAGE_ROWS).max(1) * LIST_PAGE_ROWS
 }

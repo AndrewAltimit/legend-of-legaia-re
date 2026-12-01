@@ -1229,6 +1229,22 @@ other across the stage, so it is not parted; Wide leaves it, and Wide Large
 scales it whole about the stage centre where it fits. The arts chain editor,
 one large window, keeps the centre and takes the menu's scale where it fits.
 
+**Wider list windows.** Where the frame has room, the Items and Magic list
+windows (ids 15 and 18) grow a column: `MenuRects::with_list_columns`
+widens the descriptor rect by one list content width (`LIST_COLUMN_STRIDE`,
+132) a column, and each column draws one of the list kernel's 12-row pages,
+so a page shows 24 rows (`items_screen_model_paged`,
+`magic_screen_model_paged`). The kernel's navigation is unchanged: Up and
+Down wrap within a column, which is a kernel page, and Left and Right step a
+column. A host asks `MenuRects::fitting_list_columns` how many columns fit:
+both screens, with the list grown, laid out by the menu's rules
+(`ui_layout::windows_fit`), must stay inside the safe margin with no two
+windows overlapping. That gives a second column on 21:9; a 16:9 or 16:10
+frame has no room for one beside the left column, so the lists stay retail's
+there, and Original never widens. The widened list reaches past the stage,
+so the pause menu's stage clip (`clip_to_stage_with`) lets it through to the
+layout.
+
 **Scale steps.** A rule's scale resolves to surface pixels per stage pixel
 (`step_scale`): a whole number where one lies within 4 % of the asked scale,
 so glyphs stay pixel-crisp (an eighth larger is exactly 7 at stage scale 6

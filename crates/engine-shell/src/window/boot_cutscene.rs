@@ -1073,7 +1073,12 @@ impl PlayWindowApp {
                 // Nothing past the game area: a parked or sliding window
                 // would show in a wide surface's margins.
                 let (origin, scale) = self.save_select_stage(surface_w, surface_h);
-                legaia_engine_ui::pause_menu::clip_to_stage(&mut draws, origin, scale);
+                legaia_engine_ui::pause_menu::clip_to_stage_with(
+                    &mut draws,
+                    origin,
+                    scale,
+                    &self.menu_ctx(surface_w, surface_h).rects,
+                );
                 draws
             }
             // The wipe hand-off draws nothing: retail's next frame after the

@@ -190,6 +190,31 @@ pub const PAUSE_LIST_VISIBLE_ROWS: usize = 12;
 /// descriptor table. The PAGE header hangs off this right edge
 /// (`FUN_80032A44`, `0x80032E18..0x80032F20`).
 pub const PAUSE_LIST_WINDOW_W: i32 = 132;
+
+/// How far right a widened list's next column of rows stands: one list
+/// window's content width, so each column draws as the retail page does.
+/// A list window is widened (more than one column) only under a widescreen
+/// UI layout with room for it (`MenuRects::with_list_columns`); the list
+/// kernel's 12-row pages then show side by side, one per column, and its
+/// navigation is unchanged (Left / Right step a column, which is a kernel
+/// page).
+pub const LIST_COLUMN_STRIDE: i32 = PAUSE_LIST_WINDOW_W;
+
+/// The pen of displayed row `i` of a list page: column `i / 12`, row
+/// `i % 12` (one column is the retail page).
+pub fn list_row_pen((lx, ly): (i32, i32), i: usize) -> (i32, i32) {
+    let col = (i / PAUSE_LIST_VISIBLE_ROWS) as i32;
+    let row = (i % PAUSE_LIST_VISIBLE_ROWS) as i32;
+    (
+        lx + col * LIST_COLUMN_STRIDE,
+        ly + PAUSE_LIST_ROWS_TOP + row * PAUSE_LIST_ROW_PITCH,
+    )
+}
+
+/// The extra width `cols` columns add to a list window.
+pub fn list_columns_extra_w(cols: u8) -> i32 {
+    i32::from(cols.max(1) - 1) * LIST_COLUMN_STRIDE
+}
 /// Caster-window per-member block pitch (`FUN_801D2C98` steps `+0x23`).
 pub const MAGIC_CASTER_BLOCK_PITCH: i32 = 0x23;
 /// Pen advance of a spell name's leading `0xCE 0x14..=0x1B 0x20` prefix:
@@ -314,8 +339,11 @@ pub struct PauseItemsView<'a> {
     pub phase: PauseItemsPhase,
     /// Command-window row (0 = Use, 1 = Throw Out, 2 = Arrange).
     pub command_cursor: u8,
-    /// List row on the current page.
+    /// List row on the current page (`0..12 * columns`).
     pub list_cursor: u8,
+    /// Columns the list window shows (1 = retail; more under a widescreen
+    /// layout with room, [`LIST_COLUMN_STRIDE`]).
+    pub columns: u8,
     /// Greys the command rows (retail scans the bag and drops to
     /// staging 0 when no slot holds an item).
     pub bag_empty: bool,
@@ -333,8 +361,10 @@ pub(crate) fn list_page_header_draws(
     page: u16,
     pages: u16,
     pen: (i32, i32),
+    cols: u8,
 ) -> Vec<TextDraw> {
-    let (lx, ly) = pen;
+    // The header hangs off the (widened) window's right edge.
+    let (lx, ly) = (pen.0 + list_columns_extra_w(cols), pen.1);
     let mut out = Vec::new();
     // Retail draws no header for an empty list (`beq a0,zero` on the row
     // count at `0x80032e18` of `FUN_80032A44`); a zero page total is that.
@@ -350,7 +380,7 @@ pub(crate) fn list_page_header_draws(
     {
         return crate::shop_screen::page_header_draws(
             font,
-            (lx, ly, PAUSE_LIST_WINDOW_W),
+            (pen.0, ly, PAUSE_LIST_WINDOW_W + list_columns_extra_w(cols)),
             page as usize,
             pages as usize,
         );
@@ -458,14 +488,19 @@ pub fn items_screen_draws_for_with(
     // List page: header + rows.
     let (lx, ly) = list_pen;
     out.extend(list_page_header_draws(
-        font, view.page, view.pages, list_pen,
+        font,
+        view.page,
+        view.pages,
+        list_pen,
+        view.columns,
     ));
     let row_ink = match view.phase {
         PauseItemsPhase::Command => MENU_TEXT_WHITE,
         PauseItemsPhase::List => MENU_TEXT_GREY,
     };
-    for (i, row) in view.rows.iter().take(PAUSE_LIST_VISIBLE_ROWS).enumerate() {
-        let y = ly + PAUSE_LIST_ROWS_TOP + i as i32 * PAUSE_LIST_ROW_PITCH;
+    let shown = PAUSE_LIST_VISIBLE_ROWS * usize::from(view.columns.max(1));
+    for (i, row) in view.rows.iter().take(shown).enumerate() {
+        let (lx, y) = list_row_pen((lx, ly), i);
         if view.text_cursor && view.phase == PauseItemsPhase::List && i == view.list_cursor as usize
         {
             str_at(&mut out, ">", lx - 8, y, MENU_TEXT_GOLD);
@@ -649,6 +684,7 @@ pub fn items_screen_sprites_for(
     arrows: bool,
     cmd_pen: (i32, i32),
     list_pen: (i32, i32),
+    cols: u8,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
@@ -693,6 +729,7 @@ pub fn items_screen_sprites_for(
         pages,
         arrows,
         list_pen,
+        cols,
         stage_origin,
         stage_scale,
     ));
@@ -933,8 +970,10 @@ pub struct PauseMagicView<'a> {
     pub phase: PauseMagicPhase,
     /// Caster block under the hand.
     pub caster_cursor: u8,
-    /// List row on the current page.
+    /// List row on the current page (`0..12 * columns`).
     pub list_cursor: u8,
+    /// Columns the list window shows ([`PauseItemsView::columns`]).
+    pub columns: u8,
     pub info: Option<PauseMagicInfo<'a>>,
     /// `true` when the caller draws the LV / MP label tags as UI-icon
     /// atlas sprites ([`magic_screen_sprites_for`]) - suppresses the
@@ -1047,14 +1086,19 @@ pub fn magic_screen_draws_for_with(
     // Spell list page: header + rows.
     let (lx, ly) = list_pen;
     out.extend(list_page_header_draws(
-        font, view.page, view.pages, list_pen,
+        font,
+        view.page,
+        view.pages,
+        list_pen,
+        view.columns,
     ));
     let row_ink = match view.phase {
         PauseMagicPhase::Caster => MENU_TEXT_WHITE,
         PauseMagicPhase::List => MENU_TEXT_GREY,
     };
-    for (i, row) in view.rows.iter().take(PAUSE_LIST_VISIBLE_ROWS).enumerate() {
-        let y = ly + PAUSE_LIST_ROWS_TOP + i as i32 * PAUSE_LIST_ROW_PITCH;
+    let shown = PAUSE_LIST_VISIBLE_ROWS * usize::from(view.columns.max(1));
+    for (i, row) in view.rows.iter().take(shown).enumerate() {
+        let (lx, y) = list_row_pen((lx, ly), i);
         if view.text_cursor && view.phase == PauseMagicPhase::List && i == view.list_cursor as usize
         {
             str_at(&mut out, ">", lx - 8, y, MENU_TEXT_GOLD);
@@ -1136,6 +1180,7 @@ pub fn magic_screen_sprites_for(
     arrows: bool,
     caster_pen: (i32, i32),
     list_pen: (i32, i32),
+    cols: u8,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
@@ -1191,6 +1236,7 @@ pub fn magic_screen_sprites_for(
         pages,
         arrows,
         list_pen,
+        cols,
         stage_origin,
         stage_scale,
     ));
@@ -1199,23 +1245,24 @@ pub fn magic_screen_sprites_for(
 
 /// List-window hand-cursor stage position: `(X-0xC, Y+0xC + row*0xE)`.
 pub(crate) fn list_hand_pos(list_pen: (i32, i32), row: u8) -> (i32, i32) {
-    (
-        // The list kernel's `FUN_8002B994(0, mode, X - 6, rowY)`
-        // (`0x80032FB4`); the idle bob is the host's (`bob_pause_hands`).
-        list_pen.0 - 6,
-        list_pen.1 + PAUSE_LIST_ROWS_TOP + row as i32 * PAUSE_LIST_ROW_PITCH,
-    )
+    // The list kernel's `FUN_8002B994(0, mode, X - 6, rowY)` (`0x80032FB4`);
+    // the idle bob is the host's (`bob_pause_hands`). A row past the first
+    // column stands in its own column ([`list_row_pen`]).
+    let (x, y) = list_row_pen(list_pen, usize::from(row));
+    (x - 6, y)
 }
 
 /// The page triangles' fallback when the font carries no sprite cells: the
 /// 16x16 atlas pager cells with the triangle centred, so 4 px left of / above
 /// the kernel's 8x8 spot ([`list_page_arrow_spot`]). Drawn only through
 /// `gate` (the list has the pad and the blink is on).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn page_arrow_sprites(
     rects: &SaveMenuAtlasRects,
     (page, pages): (u16, u16),
     gate: bool,
     list_pen: (i32, i32),
+    cols: u8,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
@@ -1223,7 +1270,7 @@ pub(crate) fn page_arrow_sprites(
     if !gate {
         return out;
     }
-    let (right, left) = list_page_arrow_spots(list_pen);
+    let (right, left) = list_page_arrow_spots(list_pen, cols);
     if page < pages {
         push_stage_sprite(
             &mut out,
@@ -1258,14 +1305,14 @@ pub fn list_page_arrow_seats((wx, wy, w, h): (i32, i32, i32, i32)) -> ((i32, i32
 /// `(2, 5)` off the pen and measures `0x80 x 0xAC`, so the triangles land at
 /// `(X + 0x86, Y + 0x58)` and `(X - 0xA, Y + 0x58)`, measured on
 /// `menu_equip_candidates_conc_retail`.
-pub(crate) fn pause_list_node((lx, ly): (i32, i32)) -> (i32, i32, i32, i32) {
-    (lx + 2, ly + 5, 0x80, 0xAC)
+pub(crate) fn pause_list_node((lx, ly): (i32, i32), cols: u8) -> (i32, i32, i32, i32) {
+    (lx + 2, ly + 5, 0x80 + list_columns_extra_w(cols), 0xAC)
 }
 
 /// The pause lists' triangle spots, [`list_page_arrow_seats`] on
 /// [`pause_list_node`].
-pub(crate) fn list_page_arrow_spots(list_pen: (i32, i32)) -> ((i32, i32), (i32, i32)) {
-    list_page_arrow_seats(pause_list_node(list_pen))
+pub(crate) fn list_page_arrow_spots(list_pen: (i32, i32), cols: u8) -> ((i32, i32), (i32, i32)) {
+    list_page_arrow_seats(pause_list_node(list_pen, cols))
 }
 
 /// The page triangles as retail draws them, the font's 8x8 ICO `0x27` / `0x28`
@@ -1277,8 +1324,9 @@ pub(crate) fn list_page_arrow_draws(
     pages: (u16, u16),
     gate: bool,
     list_pen: (i32, i32),
+    cols: u8,
 ) -> Vec<TextDraw> {
-    list_page_arrow_draws_at(font, pages, gate, pause_list_node(list_pen))
+    list_page_arrow_draws_at(font, pages, gate, pause_list_node(list_pen, cols))
 }
 
 /// [`list_page_arrow_draws`] on the kernel's node rect `(WX, WY, w, h)`: the
@@ -1412,6 +1460,7 @@ mod pause_list_tests {
             phase,
             command_cursor: 0,
             list_cursor: 0,
+            columns: 1,
             bag_empty: false,
             info: None,
             text_cursor: false,
@@ -1619,6 +1668,7 @@ mod pause_list_tests {
             phase,
             caster_cursor: 0,
             list_cursor: 0,
+            columns: 1,
             info: None,
             label_icons: false,
             text_cursor: false,
@@ -1950,6 +2000,7 @@ mod pause_list_tests {
             true,
             (32, 44),
             (174, 22),
+            1,
             (0, 0),
             1,
         );
@@ -1967,6 +2018,7 @@ mod pause_list_tests {
             true,
             (32, 44),
             (174, 22),
+            1,
             (0, 0),
             1,
         );

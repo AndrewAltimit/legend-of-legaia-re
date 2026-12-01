@@ -218,6 +218,21 @@ impl LegaiaRuntime {
         ))
     }
 
+    /// How many columns the pause menu's Items and Magic lists take on the
+    /// canvas (`MenuRects::fitting_list_columns`): a column more where the
+    /// UI layout has room for it, retail's one otherwise.
+    pub(crate) fn pause_list_columns(
+        &self,
+        rects: &legaia_engine_ui::pause_menu::MenuRects,
+        surface_w: u32,
+        surface_h: u32,
+    ) -> u8 {
+        self.ui_layout_frame(surface_w, surface_h)
+            .map_or(1, |(preset, frame)| {
+                rects.fitting_list_columns(preset, &frame, 2)
+            })
+    }
+
     /// [`Self::apply_ui_layout`] with the elements named: the window-placed
     /// families (`ui_layout::apply_windows`: the pause menu, the shops).
     pub(crate) fn apply_ui_layout_windows(

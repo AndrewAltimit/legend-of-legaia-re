@@ -717,7 +717,14 @@ pub fn magic_draws(
     s: &SpellMenuSession,
     world: Option<&World>,
 ) -> PauseMenuDraws {
-    let model = ps::magic_screen_model(s, world.and_then(|w| w.menu.text.as_ref()));
+    // A widened list window (a widescreen layout with room) shows the
+    // kernel's pages side by side; one column is retail's page.
+    let cols = ctx.rects.list_columns();
+    let model = ps::magic_screen_model_paged(
+        s,
+        world.and_then(|w| w.menu.text.as_ref()),
+        ps::LIST_PAGE_ROWS * usize::from(cols),
+    );
     let panel = model
         .target_select
         .then(|| {
@@ -771,6 +778,7 @@ pub fn magic_draws(
             },
             caster_cursor: model.caster_cursor,
             list_cursor: model.list_cursor_on_page,
+            columns: cols,
             info,
             // LV / MP tags + hand cursor come from the UI-icon atlas when it
             // is resident.
@@ -907,7 +915,8 @@ pub fn items_draws(
     s: &ps::PauseItemsSession,
     world: Option<&World>,
 ) -> PauseMenuDraws {
-    let model = ps::items_screen_model(s);
+    let cols = ctx.rects.list_columns();
+    let model = ps::items_screen_model_paged(s, ps::LIST_PAGE_ROWS * usize::from(cols));
     if model.target_select {
         if let Some(panel) = world
             .and_then(|w| legaia_engine_world_views::pause_screens::target_panel_view_model(s, w))
@@ -946,6 +955,7 @@ pub fn items_draws(
                 phase: ui::PauseItemsPhase::Command,
                 command_cursor: model.command_cursor,
                 list_cursor: 0,
+                columns: 1,
                 bag_empty: false,
                 info,
                 text_cursor: !ctx.chrome_present(),
@@ -1002,6 +1012,7 @@ pub fn items_draws(
         },
         command_cursor: model.command_cursor,
         list_cursor: model.list_cursor_on_page,
+        columns: cols,
         bag_empty: model.bag_empty,
         info,
         text_cursor: !ctx.chrome_present(),

@@ -46,9 +46,14 @@ impl LegaiaRuntime {
             ),
             _ => None,
         };
+        let cols = self.pause_list_columns(
+            &assets.menu_ctx(origin, scale).rects.with_live_origins(live),
+            surface_w,
+            surface_h,
+        );
         let menu_ctx = || {
             let mut c = assets.menu_ctx(origin, scale);
-            c.rects = c.rects.with_live_origins(live);
+            c.rects = c.rects.with_live_origins(live).with_list_columns(cols);
             c
         };
         let ctx = menu_ctx();
@@ -146,8 +151,9 @@ impl LegaiaRuntime {
 
         // Nothing past the game area: a parked or sliding window would show
         // in a wide canvas's margins (the native window clips the same).
-        legaia_engine_ui::pause_menu::clip_to_stage(&mut sprites, origin, scale);
-        legaia_engine_ui::pause_menu::clip_to_stage(&mut texts, origin, scale);
+        let clip_rects = menu_ctx().rects;
+        legaia_engine_ui::pause_menu::clip_to_stage_with(&mut sprites, origin, scale, &clip_rects);
+        legaia_engine_ui::pause_menu::clip_to_stage_with(&mut texts, origin, scale, &clip_rects);
         // The widescreen UI layout by window (the native window's rule): the
         // open windows off the menu window table; the settled save screen,
         // the save select's composition, placed whole (`UiGroup::Save`).

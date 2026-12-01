@@ -115,6 +115,36 @@ fn items_page_total_counts_rows_not_capacity() {
     assert_eq!(items_screen_model(&items_session(&[])).pages, 0);
 }
 
+/// A widened list shows the kernel's 12-row pages side by side: the
+/// navigation is the kernel's (Right steps a column, which is a kernel
+/// page), the model's displayed page holds two of them, and one column is
+/// the retail model exactly.
+#[test]
+fn a_widened_list_shows_two_kernel_pages_at_once() {
+    let rows: Vec<(u8, u8)> = (1..=30).map(|i| (i, 1)).collect();
+    let mut s = items_session(&rows);
+    s.input_pad_edge(edge(PadButton::Cross)); // into the list
+    let one = items_screen_model_paged(&s, LIST_PAGE_ROWS);
+    let retail = items_screen_model(&s);
+    assert_eq!(one.page_rows, retail.page_rows);
+    assert_eq!((one.page, one.pages), (retail.page, retail.pages));
+    let two = items_screen_model_paged(&s, 2 * LIST_PAGE_ROWS);
+    assert_eq!(two.page_rows.len(), 24);
+    assert_eq!((two.page, two.pages), (1, 2));
+    // Right: the next kernel page, which is the second column here.
+    s.input_pad_edge(edge(PadButton::Right));
+    let two = items_screen_model_paged(&s, 2 * LIST_PAGE_ROWS);
+    assert_eq!((two.page, two.list_cursor_on_page), (1, 12));
+    // Right again: the third kernel page, the next displayed page.
+    s.input_pad_edge(edge(PadButton::Right));
+    let two = items_screen_model_paged(&s, 2 * LIST_PAGE_ROWS);
+    assert_eq!((two.page, two.list_cursor_on_page), (2, 0));
+    assert_eq!(two.page_rows.len(), 6);
+    // A page size not a whole number of kernel pages rounds down to one.
+    assert_eq!(list_display_page(30), 24);
+    assert_eq!(list_display_page(5), LIST_PAGE_ROWS);
+}
+
 /// Left/Right flip 12-row pages over the bag; the model slices the
 /// visible page and reports `ceil(rows / 12)` as the total.
 #[test]
