@@ -82,6 +82,7 @@ mod text_balloon_box;
 pub mod text_lines;
 mod tile_board_prompt;
 mod title_save;
+pub mod ui_layout;
 mod world_map_labels;
 
 pub use battle_hud::*;

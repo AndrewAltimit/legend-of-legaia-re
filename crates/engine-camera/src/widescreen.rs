@@ -343,10 +343,94 @@ pub fn stage_extra(widen: f32) -> i16 {
     }
 }
 
+/// How the HUD, the dialogue boxes and the menus use a widened frame (the
+/// *UI layout* row, `--ui-layout`; persisted `OptionsState::ui_layout`). The
+/// placement rules each preset carries are `legaia_engine_ui::ui_layout`'s;
+/// this is only the choice, so the options crate can persist it.
+///
+/// [`UiLayoutPreset::Original`] keeps every 2D surface where retail draws
+/// it, in the centred 4:3 stage; it is what `--retail` and every comparison
+/// child pin. On a frame no wider than 4:3 every preset is the original.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum UiLayoutPreset {
+    /// Retail's layout in the centred 4:3 stage.
+    #[serde(rename = "original")]
+    Original,
+    /// The HUD anchored to the wide frame's edges at the original scale.
+    #[serde(rename = "wide")]
+    Wide,
+    /// [`Self::Wide`] with the HUD, dialogue boxes and battle windows drawn
+    /// a quarter larger: the enhanced port's default.
+    #[default]
+    #[serde(rename = "wide-large")]
+    WideLarge,
+}
+
+impl UiLayoutPreset {
+    /// Every value, in the order a settings row steps through them.
+    pub const ALL: [UiLayoutPreset; 3] = [Self::WideLarge, Self::Wide, Self::Original];
+
+    /// The `--ui-layout` / persisted spelling.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Original => "original",
+            Self::Wide => "wide",
+            Self::WideLarge => "wide-large",
+        }
+    }
+
+    /// The name a settings row shows.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Original => "Original",
+            Self::Wide => "Wide",
+            Self::WideLarge => "Wide Large",
+        }
+    }
+
+    /// Parse a [`Self::label`] or [`Self::title`] (also `retail`, `large`).
+    pub fn from_label(s: &str) -> Option<Self> {
+        Some(
+            match s
+                .trim()
+                .to_ascii_lowercase()
+                .replace([' ', '_'], "-")
+                .as_str()
+            {
+                "original" | "retail" | "off" | "4:3" => Self::Original,
+                "wide" => Self::Wide,
+                "wide-large" | "large" | "widelarge" => Self::WideLarge,
+                _ => return None,
+            },
+        )
+    }
+
+    /// The next value in [`Self::ALL`] (`dir < 0` steps back), wrapping.
+    pub fn stepped(self, dir: i8) -> Self {
+        let n = Self::ALL.len();
+        let i = Self::ALL.iter().position(|&a| a == self).unwrap_or(0);
+        Self::ALL[if dir < 0 {
+            (i + n - 1) % n
+        } else {
+            (i + 1) % n
+        }]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::psx_camera::psx_projection;
+
+    #[test]
+    fn ui_layout_labels_round_trip() {
+        for p in UiLayoutPreset::ALL {
+            assert_eq!(UiLayoutPreset::from_label(p.label()), Some(p));
+            assert_eq!(UiLayoutPreset::from_label(p.title()), Some(p));
+            assert_eq!(p.stepped(1).stepped(-1), p);
+        }
+        assert_eq!(UiLayoutPreset::default(), UiLayoutPreset::WideLarge);
+    }
 
     #[test]
     fn original_keeps_the_stage_rect_and_aspect_exactly() {

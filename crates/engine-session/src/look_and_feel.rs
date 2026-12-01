@@ -60,7 +60,11 @@ fn look_options(
         bool,
         bool,
     ),
-    (legaia_engine_camera::widescreen::ViewAspect, bool),
+    (
+        legaia_engine_camera::widescreen::ViewAspect,
+        bool,
+        legaia_engine_camera::widescreen::UiLayoutPreset,
+    ),
 ) {
     (
         (
@@ -79,7 +83,7 @@ fn look_options(
             o.retail_view_window,
             o.retail_static_window,
         ),
-        (o.view_aspect, o.pillarbox_cutscenes),
+        (o.view_aspect, o.pillarbox_cutscenes, o.ui_layout),
     )
 }
 
