@@ -264,8 +264,15 @@ pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
                     if body.get(insn.pc) == Some(&0xCC)
                         && matches!(body.get(insn.pc + 2), Some(0x85 | 0x8E | 0x8F)) =>
                 {
+                    // Only a turn toward or from a placement born parked:
+                    // the entry stands every other pair on its own, and a
+                    // seated heading there only fights the engine's own
+                    // (`credits_eddoman_fullscreen_pcsx`, image .992 -> .988).
                     if let Some(&target) = body.get(insn.pc + 5) {
-                        out.faces.entry(flat).or_default().insert(u16::from(target));
+                        let target = u16::from(target);
+                        if born_parked.contains(&flat) || born_parked.contains(&target) {
+                            out.faces.entry(flat).or_default().insert(target);
+                        }
                     }
                 }
                 InsnInfo::CamCfg { op0, .. } => {
