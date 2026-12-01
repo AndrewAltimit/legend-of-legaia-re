@@ -95,6 +95,9 @@ pub struct PackSummary {
     pub maps: usize,
     pub quests: usize,
     pub cards: usize,
+    /// The party the pack plays as, applied at boot (`party.toml`); `None`
+    /// for the retail party.
+    pub party: Option<crate::party::PartySummary>,
 }
 
 impl PackSummary {
@@ -125,6 +128,7 @@ impl PackSummary {
             maps: pack.maps.len(),
             quests: pack.quests.quests.len(),
             cards: pack.cards.cards.len(),
+            party: pack.party.summary(),
         }
     }
 }

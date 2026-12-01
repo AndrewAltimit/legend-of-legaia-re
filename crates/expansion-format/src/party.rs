@@ -37,6 +37,8 @@ pub struct PartySection {
     pub moves: PartyMoves,
     /// Keep Che's welded hammer on his mesh when a hero wears him.
     pub che_hammer: bool,
+    /// What the heroes' Tactical Arts shout banks carry.
+    pub arts_voice: PartyVoice,
 }
 
 /// One hero and what they wear.
@@ -89,6 +91,20 @@ pub enum PartyMoves {
     Delilas,
 }
 
+/// `arts_voice`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum PartyVoice {
+    /// The retail shouts.
+    #[default]
+    Original,
+    /// The shouts re-voiced toward each worn sibling.
+    Adjusted,
+    /// No arts shouts; the grunts remain.
+    Removed,
+}
+
 /// The monster records a slot may wear: Gi, Che and Lu Delilas.
 pub const WEARABLE: [u16; 3] = [162, 163, 164];
 
@@ -121,6 +137,78 @@ impl PartySection {
             out[s.hero.slot()] = s.name.as_deref();
         }
         out
+    }
+}
+
+/// What a pack library or a launcher shows of a pack's party before boot
+/// (`PartySection::summary`, carried in `share::PackSummary::party`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PartySummary {
+    /// One line for a library row: `Plays as Gi (Vahn), Lu (Noa), Che (Gala)`.
+    pub line: String,
+    /// Each hero and what they wear, in roster order.
+    pub heroes: Vec<PartyHeroSummary>,
+    /// Always true: the party is applied when the game boots with the pack,
+    /// so a host that has already booted must boot again (the browser page
+    /// re-installs the disc, ending the game in progress).
+    pub applies_at_boot: bool,
+}
+
+/// One hero of a [`PartySummary`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PartyHeroSummary {
+    pub hero: Hero,
+    /// The worn monster record.
+    pub wears: u16,
+    /// Who that record is (`Gi`, `Lu`, `Che`).
+    pub wears_name: String,
+    /// The hero's new-game name: the slot's, else the worn sibling's.
+    pub name: String,
+}
+
+/// The display name of a wearable record.
+pub fn wearable_name(id: u16) -> Option<&'static str> {
+    match id {
+        162 => Some("Gi"),
+        163 => Some("Che"),
+        164 => Some("Lu"),
+        _ => None,
+    }
+}
+
+impl PartySection {
+    /// The summary a library shows before boot; `None` for the retail party
+    /// or a section the validator would refuse.
+    pub fn summary(&self) -> Option<PartySummary> {
+        let worn = self.worn()?;
+        let names = self.names();
+        let heroes: Vec<PartyHeroSummary> = [Hero::Vahn, Hero::Noa, Hero::Gala]
+            .into_iter()
+            .map(|h| {
+                let id = worn[h.slot()];
+                let who = wearable_name(id).unwrap_or("?").to_string();
+                PartyHeroSummary {
+                    hero: h,
+                    wears: id,
+                    name: names[h.slot()].map_or_else(|| who.clone(), str::to_string),
+                    wears_name: who,
+                }
+            })
+            .collect();
+        let line = format!(
+            "Plays as {}",
+            heroes
+                .iter()
+                .zip(["Vahn", "Noa", "Gala"])
+                .map(|(h, hero)| format!("{} ({hero})", h.name))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        Some(PartySummary {
+            line,
+            heroes,
+            applies_at_boot: true,
+        })
     }
 }
 
@@ -213,6 +301,15 @@ wears = { kind = "monster", id = 163 }
         let s: PartySection = toml::from_str(DELILAS).unwrap();
         assert_eq!(s.worn(), Some([162, 164, 163]));
         assert_eq!(s.names(), [Some("Gi"), None, None]);
+    }
+
+    #[test]
+    fn the_summary_reads_for_a_library_row() {
+        let s: PartySection = toml::from_str(DELILAS).unwrap();
+        let sum = s.summary().expect("a party");
+        assert_eq!(sum.line, "Plays as Gi (Vahn), Lu (Noa), Che (Gala)");
+        assert!(sum.applies_at_boot);
+        assert!(PartySection::default().summary().is_none());
     }
 
     #[test]
