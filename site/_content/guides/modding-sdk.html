@@ -182,8 +182,8 @@ hero = "vahn"
 wears = { kind = "monster", id = 162 }   # Gi
 name = "Gi"
 # ... noa wearing 164 (Lu), gala wearing 163 (Che)</code></pre>
-  <p>The heroes wear the siblings in the field and in battle, with their names on a new game, victory poses, grunts, signature art and save portraits. The XA voice banks (arts shouts, barks, fanfares) stay as on the disc. <code>wears</code> takes monsters 162, 163 and 164, and the three heroes swap together.</p>
-  <p>For the voices too, <code>mod.toml</code>'s <code>[disc_patch]</code> declares the patcher's full swap and <code>legaia-mod patch-disc --disc game.bin --out-dir DIR</code> applies it to a copy of the disc (never the disc's own directory).</p>
+  <p>The heroes wear the siblings in the field and in battle, with their names on a new game, victory poses, grunts, signature art and save portraits. In the native port the voices come too (the rewritten XA banks replace the disc's), matching the patcher's swap, and the pass is cached after the first boot. The play page keeps the disc's XA banks. <code>arts_voice</code> picks the arts shouts; <code>wears</code> takes monsters 162, 163 and 164, and the three heroes swap together.</p>
+  <p><code>mod.toml</code>'s <code>[disc_patch]</code> still declares the patcher's swap for a patched disc image (for an emulator), and <code>legaia-mod patch-disc --disc game.bin --out-dir DIR</code> applies it to a copy (never the disc's own directory).</p>
 </section>
 
 <section class="doc-section" id="agents" data-doc="rules-for-agents">

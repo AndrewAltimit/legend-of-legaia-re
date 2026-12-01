@@ -277,13 +277,18 @@ name = "Gi"
 
 The heroes wear the siblings in the field and in battle, with their names on
 a new game, their victory poses and clips, grunts, signature art and save
-portraits; `legaia-mod run` checks the new game's party names. What the
-runtime path leaves as on the disc is the XA voice banks (arts shouts,
-barks, fanfares). The transform is built for the three siblings' rigs, so
-`wears` takes monsters 162, 163 and 164, and the three heroes swap together.
+portraits; `legaia-mod run` checks the new game's party names. In the native
+port the voices come too - the pass runs over the whole disc image and the
+rewritten XA banks replace the disc's - so the pack matches the patcher's
+`--delilas-party`, and the pass is cached after the first boot (`legaia-mod
+run` keeps its cache in the project's `build/party-cache`, never commit it).
+The play page runs the pass over the files it holds and keeps the disc's XA
+banks. `arts_voice` (`original`, `adjusted`, `removed`) picks the arts
+shouts. The transform is built for the three siblings' rigs, so `wears`
+takes monsters 162, 163 and 164, and the three heroes swap together.
 
-For the voices too, the full patch is still there. A mod declares it in
-`mod.toml`, and `legaia-mod patch-disc` applies it to a copy of the disc:
+`mod.toml` can still declare the patcher's swap for a patched disc image (for
+an emulator, say), which `legaia-mod patch-disc` applies to a copy:
 
 ```toml
 [disc_patch]

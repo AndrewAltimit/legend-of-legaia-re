@@ -337,11 +337,16 @@ name = "Gi"
 
 The transform behind it is the play-as-Delilas swap ([`randomizer-delilas.md`](../tooling/randomizer-delilas.md#delilas-party-swap)), measured on the three siblings' rigs, so the validator takes only monsters 162 (Gi), 163 (Che) and 164 (Lu), each worn once, and a slot for each of the three heroes; anything else is an error. 
 
-The section works at **boot**: the session applies the swap to the boot files - `PROT.DAT`, `SCUS_942.54` and `CDNAME.TXT` - over a disc assembled in memory from them, then boots from what it hands back (`legaia_engine_session::party_override`). Nothing is written to the player's disc.
+`arts_voice` (`original`, the default, `adjusted` or `removed`) picks what the arts shout banks carry, as the patcher's `--delilas-arts-voice` does.
 
-Every PROT edit of the patcher's swap lands - battle and field models, the duel monsters wearing the heroes, victory poses and clips, the SPU grunts, the signature art and its cast route, the save portraits, the sibling-name dialogue, the new-game names - and the XA shout, bark and fanfare banks stay as on the disc (the patcher's `--delilas-party` writes those too). A loaded save keeps the names stored in it.
+The section works at **boot**, through `legaia_engine_session::party_override`, and nothing is written to the player's disc:
 
-The native window applies it when it starts with the pack (`--expansion`). The play page applies it when the pack loads: the session re-installs over the rewritten files, the game in progress ends as with a new disc, and the load's warnings say so.
+- **Native** (`NativeSession::open_disc_with_party`): the swap runs over the whole disc image in memory, every pass included, so the result is the patcher's `--delilas-party` down to the XA voice banks: the XA files the pass rewrote (the grunt, bark and fanfare banks the sibling voices fill) come back as an overlay the audio staging reads in place of the disc's. The pass is cached under the data directory (`party-cache/`, keyed by a hash of the whole disc image, the section and the engine version, the two newest kept), so only the first boot with a disc and party pays for it.
+- **Browser** (the play page): the swap runs over a disc assembled from the three files the page holds (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT`) and skips the XA passes. Every PROT edit lands; the XA banks stay as on the disc. The session re-installs over the rewritten files when the pack loads, the game in progress ends as with a new disc, and the load's warnings say so.
+
+Every PROT edit of the swap lands on both: battle and field models, the duel monsters wearing the heroes, victory poses and clips, the SPU grunts, the signature art and its cast route, the save portraits, the sibling-name dialogue, the new-game names. A loaded save keeps the names stored in it.
+
+A pack library shows the party before boot: `share::PackSummary::party` (`PartySection::summary`) carries a one-line `Plays as Gi (Vahn), ...`, each hero with what they wear, and `applies_at_boot`.
 
 ### maps/&lt;id&gt;.toml
 
