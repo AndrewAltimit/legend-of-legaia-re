@@ -671,7 +671,12 @@ breakpoint at `0x801DA0C8` stops on the clear, with `s2` pointing at the matched
 
 - Whether the box was left allowed on purpose or kept a default byte nobody restricted.
 - Which of the three split characters can reach the box; the community report says Noa.
-- What the game does after a lone character leaves with `0x00D` set.
+- What the game does after a lone character leaves with `0x00D` set. The flag half is read from
+  the scripts (`asset field-op-census` over ops `50`, `60`, `70`, `78`): only Nivora reads or clears
+  `0x00D`. It is tested in `nilboa` `P1[0]` at `+0x00C2` and `P2[17]` at `+0x003C`, and cleared in
+  `nilboa` `P2[1]`, `P2[7]`, `P2[28]` and `nilboa2` `P1[14]`; no script elsewhere touches it, so a
+  lone character carries the flag unread until the ravine is entered again. What stays open is the
+  party roster on the overworld, which a walk from a save made during the split shows.
 
 ## Sparring with Tetsu before the measuring
 
