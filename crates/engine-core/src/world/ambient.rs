@@ -76,14 +76,19 @@ fn ambient_actor_tick(
     state: &mut ActorState,
     mut buf: Vec<u16>,
     record_words: usize,
+    ops: &mut u16,
 ) -> ActorTickOutcome {
     use legaia_engine_vm::move_vm::StepResult;
+    *ops = 0;
     if state.wait_timer >= 0 {
         return ActorTickOutcome::Waiting;
     }
     let mut result = StepResult::Pending { opcode: 0xFFFF };
     let mut frame = move_vm::FrameStep::default();
     for _ in 0..AMBIENT_PART_BUDGET {
+        // Every pass of the dispatch loop counts, a skipped word included:
+        // each runs the fetch at `0x800230B0`.
+        *ops = ops.saturating_add(1);
         let Some(r) = frame.step(host, state, &buf) else {
             continue;
         };
@@ -194,6 +199,10 @@ pub struct AmbientVmSeed {
     pub loops: [u16; 4],
     /// `+0x5C`, the anim-loop counter.
     pub field_5c: i16,
+    /// `+0x14` / `+0x16` / `+0x18`, where the part stands: what a part
+    /// stood up for the state ([`World::seat_ambient_part_vm`]) is seated
+    /// on, since the draw walk prices it by it (drawn or near-rejected).
+    pub pos: [i16; 3],
 }
 
 /// A positional sound emitter retail holds, for
@@ -263,6 +272,10 @@ pub struct AmbientPart {
     /// Morph-lane weight snapshot from the previous tick (change detection
     /// for the VDF render substitution's dirty set).
     pub prev_morph_weights: Vec<u16>,
+    /// The passes of the move-VM dispatch loop the part's last tick that
+    /// entered the VM ran (`0` before it first ran): what the frame-cost
+    /// model prices a tick that enters it by.
+    pub last_vm_ops: u16,
 }
 
 /// A mode-3 part's own capture buffer and what its arm did this tick.
@@ -550,9 +563,14 @@ impl World {
     /// own ([`AmbientVmSeed`]), record by record, in list order. A part's
     /// waits run on the game pass from its spawn, so which pass its next
     /// `rand()` op or VRAM write lands on is time since the scene entry,
-    /// which a seed that settles on its own clock does not reproduce. Only
-    /// the program words are written; positions, banks and render state stay
-    /// the engine's.
+    /// which a seed that settles on its own clock does not reproduce. The
+    /// program words and the position `+0x14..+0x18` are written; banks and
+    /// render state stay the engine's. The position is what the frame-cost
+    /// model's draw walk prices a sprite part by (drawn, or built and dropped
+    /// at the near reject): `doman_arrival_from_korb2`'s thirty-nine sparks
+    /// all stand behind the camera on retail (`705` cycles each on its draw
+    /// walk), and left where the seed's settle had them most were priced
+    /// drawn (`3300`), `43` hblanks over.
     ///
     /// A record retail holds more live parts of than the engine stands the
     /// surplus up as copies of the engine's first live part of that record,
@@ -585,6 +603,9 @@ impl World {
                 if let Some(mut part) = template {
                     part.cell_fx = None;
                     part.scroll_fx.clear();
+                    let st = &mut part.state;
+                    [st.world_x, st.world_y, st.world_z] = seed.pos;
+                    st.world_y_mirror = seed.pos[1];
                     self.ambient.fx.push(part);
                 }
             }
@@ -604,6 +625,8 @@ impl World {
             st.wait_timer = seed.wait_timer;
             [st.field_88, st.field_8a, st.field_8c, st.field_8e] = seed.loops;
             st.field_5c = seed.field_5c;
+            [st.world_x, st.world_y, st.world_z] = seed.pos;
+            st.world_y_mirror = seed.pos[1];
         }
         (seated, seeds.len())
     }
@@ -797,6 +820,7 @@ impl World {
             cycler: CyclerCapture::default(),
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
+            last_vm_ops: 0,
         });
         Some(self.ambient.fx.len() - 1)
     }
@@ -828,7 +852,8 @@ impl World {
             field_record_words: Some(record_words),
             child_spawns: Vec::new(),
         };
-        let outcome = ambient_actor_tick(&mut host, &mut state, buf, record_words);
+        let mut vm_ops = 0u16;
+        let outcome = ambient_actor_tick(&mut host, &mut state, buf, record_words, &mut vm_ops);
         let writes = std::mem::take(&mut host.deferred_writes);
         let spawns = std::mem::take(&mut host.child_spawns);
         drop(host);
@@ -896,6 +921,9 @@ impl World {
             let part = &mut self.ambient.fx[idx];
             part.state = state;
             part.finished = finished;
+            if vm_ops > 0 {
+                part.last_vm_ops = vm_ops;
+            }
             if captured {
                 part.cycler.due = true;
             }
@@ -1872,16 +1900,18 @@ mod part_vm_seat_tests {
             cycler: CyclerCapture::default(),
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
+            last_vm_ops: 0,
         }
     }
 
-    fn seed(record_off: u32, pc: i16, wait_timer: i16) -> AmbientVmSeed {
+    fn seed(record_off: u32, pc: i16, wait_timer: i16, x: i16) -> AmbientVmSeed {
         AmbientVmSeed {
             record_off,
             pc,
             wait_timer,
             loops: [0; 4],
             field_5c: 0,
+            pos: [x, 0, 0],
         }
     }
 
@@ -1895,12 +1925,12 @@ mod part_vm_seat_tests {
         let mut w = World::new();
         w.ambient.fx = vec![part(0x148), part(0x1D6), part(0x1D6)];
         let seeds = [
-            seed(0x148, 41, 32),
-            seed(0x1D6, 75, 40),
-            seed(0x1D6, 75, 184),
-            seed(0x1D6, 51, 96),
-            seed(0x1D6, 51, 240),
-            seed(0x999, 2, 8),
+            seed(0x148, 41, 32, 0),
+            seed(0x1D6, 75, 40, 1),
+            seed(0x1D6, 75, 184, 2),
+            seed(0x1D6, 51, 96, 3),
+            seed(0x1D6, 51, 240, 4),
+            seed(0x999, 2, 8, 5),
         ];
         assert_eq!(w.seat_ambient_part_vm(&seeds), (5, 6));
         let kids: Vec<(i16, i16)> = w
@@ -1911,6 +1941,18 @@ mod part_vm_seat_tests {
             .map(|p| (p.state.pc, p.state.wait_timer))
             .collect();
         assert_eq!(kids, [(75, 40), (75, 184), (51, 96), (51, 240)]);
+        let at: Vec<i16> = w
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| p.record_off == 0x1D6)
+            .map(|p| p.state.world_x)
+            .collect();
+        assert_eq!(
+            at,
+            [1, 2, 3, 4],
+            "each part stands where the state holds it"
+        );
         assert!(!w.ambient.fx.iter().any(|p| p.record_off == 0x999));
     }
 }

@@ -303,6 +303,20 @@ const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
 const TICK_PLAYER_MOVING_CYCLES: i64 = 31_115;
 const TICK_SYSTEM_CYCLES: i64 = 4452 + 4245 + 3109 + 109 + 109 + 39;
 const TICK_SPRITE_PART_CYCLES: i64 = 1_475;
+/// A sprite part's tick split by its move-VM call, under
+/// [`WorldToggles::field_cost_sprite_vm`](super::WorldToggles::field_cost_sprite_vm):
+/// the part tick `FUN_80021DF4` with its wait holding the VM shut
+/// (`bgez` at `0x80022B9C`) runs `888..891` cycles (`retail-exec
+/// actor-ticks`: `map02_field_door_hop`'s eighteen, `garmel`'s and
+/// `map03`'s waiting sparks), and the dispatch loop `FUN_80023070` costs
+/// `120` a pass of its fetch at `0x800230B0`, the call's entry and exit
+/// folded in (`retail-exec frame-cost --marks 80023070,800230B0,80024164`:
+/// `uru2` `37695` cycles over `308` passes, `jagaroom` `9846` over `82`,
+/// `map03` `2937` over `25`, `garmel` `1714` over `14`). The flat
+/// [`TICK_SPRITE_PART_CYCLES`] was `uru2`'s mean, whose parts run four
+/// passes a tick; `garmel`'s sparks run none.
+const TICK_SPRITE_PART_WAIT_CYCLES: i64 = 888;
+const MOVE_VM_PASS_CYCLES: i64 = 120;
 /// A default-arm part's tick (draw kind `4`, `+0x9E & 0x6000` clear):
 /// `782..894` over `kor5` `P2[5]`'s and `rugi` `P2[72]`'s rings
 /// (`retail-exec actor-ticks`).
@@ -623,7 +637,12 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     } + n(f.tick_actors).saturating_sub(n(f.tick_model_actors)) * TICK_ACTOR_CYCLES
         + n(f.tick_model_actors) * TICK_MODEL_ACTOR_CYCLES
         + TICK_SYSTEM_CYCLES
-        + n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_CYCLES
+        + if f.sprite_vm_split {
+            n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_WAIT_CYCLES
+                + n(f.sprite_vm_ops) * MOVE_VM_PASS_CYCLES
+        } else {
+            n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_CYCLES
+        }
         + n(f.default_arm_parts) * TICK_DEFAULT_ARM_PART_CYCLES
         + n(f.static_parts) * TICK_STATIC_PART_CYCLES
         + n(f.cycler_parts) * TICK_PART_CYCLES
@@ -691,6 +710,52 @@ mod tests {
             assert!(*n > 0 && *c > 0, "{u}");
         }
         assert_eq!(unit_cycles("decoration.cell[inbox]"), Some(99.0));
+    }
+
+    /// Under the sprite-VM split a sprite part's tick costs its waiting
+    /// path plus a price a dispatch pass: `chapter2_garmel_pre_zeto`'s
+    /// thirty-six waiting sparks (`888` cycles each on retail's tick pass,
+    /// `31968` in all) cost `14.9` hblanks, where the one mean priced them
+    /// `24.7`; a part running four passes costs `uru2`'s `1368`.
+    #[test]
+    fn a_sprite_part_tick_is_its_wait_plus_its_vm_passes() {
+        let waiting = FieldFrameFeatures {
+            sprite_parts: 36,
+            parts: 36,
+            sprite_vm_split: true,
+            ..FieldFrameFeatures::default()
+        };
+        let flat = FieldFrameFeatures {
+            sprite_vm_split: false,
+            ..waiting
+        };
+        let base = FieldFrameFeatures {
+            sprite_vm_split: true,
+            ..FieldFrameFeatures::default()
+        };
+        let tick = |f: &FieldFrameFeatures| derived_field_frame_parts(f)[4];
+        let t0 = tick(&base);
+        // `36 * 888` cycles at PCSX-Redux's `2146.31` an hblank.
+        assert!(
+            (14..=15).contains(&(tick(&waiting) - t0)),
+            "{}",
+            tick(&waiting) - t0
+        );
+        assert!(
+            (24..=25).contains(&(tick(&flat) - t0)),
+            "{}",
+            tick(&flat) - t0
+        );
+        let running = FieldFrameFeatures {
+            sprite_vm_ops: 36 * 4,
+            ..waiting
+        };
+        // Four passes a part, `120` cycles each.
+        assert!(
+            (22..=24).contains(&(tick(&running) - t0)),
+            "{}",
+            tick(&running) - t0
+        );
     }
 
     /// `son_field_door_hop`'s first frame as retail counts it (the runner's

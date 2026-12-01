@@ -398,6 +398,14 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_NEAR=0` /
     /// `=1` over the default.
     pub field_cost_sprite_near: bool,
+    /// Under [`Self::derived_frame_cost`], price each sprite-arm part's tick
+    /// by its move-VM call: the waiting tick's own cycles plus a price a
+    /// pass of the dispatch loop its last tick ran, rather than one mean
+    /// that holds a running part's passes. On by default; a timing model like
+    /// [`Self::field_cost_sprite_near`], so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_VM=0` /
+    /// `=1` over the default.
+    pub field_cost_sprite_vm: bool,
     /// Price a kingdom overworld's frames (`map01..map03`) under the field
     /// model's law, off the overworld's own cost table: PROT 0901's sweep
     /// and ground emitter, the actor passes and the fog walk. On by default;
@@ -875,6 +883,7 @@ impl WorldToggles {
             field_cost_irq_count: true,
             field_cost_score_notes: false,
             field_cost_sprite_near: true,
+            field_cost_sprite_vm: false,
             world_map_frame_cost: true,
             fishing_frame_cost: true,
             battle_poly_window_count: false,

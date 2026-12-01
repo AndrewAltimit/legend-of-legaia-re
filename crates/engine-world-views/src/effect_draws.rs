@@ -821,6 +821,7 @@ mod tests {
             scroll_fx: Vec::new(),
             cycler: Default::default(),
             prev_morph_weights: Vec::new(),
+            last_vm_ops: 0,
         }
     }
 

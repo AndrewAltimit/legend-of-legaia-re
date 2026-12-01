@@ -413,6 +413,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_SPRITE_NEAR",
             &mut toggles.field_cost_sprite_near,
         ),
+        // Sprite parts' ticks priced by their move-VM passes
+        // (`WorldToggles::field_cost_sprite_vm`).
+        (
+            "LEGAIA_FIELD_COST_SPRITE_VM",
+            &mut toggles.field_cost_sprite_vm,
+        ),
         // A kingdom overworld's frames priced
         // (`WorldToggles::world_map_frame_cost`).
         (

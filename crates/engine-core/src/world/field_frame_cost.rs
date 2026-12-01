@@ -564,6 +564,9 @@ pub struct FieldFrameFeatures {
     /// clear), and the packets their builds write
     /// (`effect_default_arm::default_arm_packet_count`).
     pub default_arm_parts: u32,
+    /// Of [`Self::sprite_parts`] off the default arm: the move-VM dispatch
+    /// passes their last ticks ran (`AmbientPart::last_vm_ops`).
+    pub sprite_vm_ops: u32,
     /// Of [`Self::sprite_parts`]: sprite-arm parts the draw walk builds and
     /// then drops at its near reject (`0x8001B160..0x8001B1DC`, the view
     /// depth under `0xA0`, or `0xA1` on a keyframe-sheet part), whose model
@@ -580,6 +583,9 @@ pub struct FieldFrameFeatures {
     /// The sprite parts are priced by what the walk does with each (the
     /// three counts above) rather than at one mixed price.
     pub sprite_split: bool,
+    /// The sprite parts' ticks are priced by their move-VM passes
+    /// ([`Self::sprite_vm_ops`]) rather than at one mean.
+    pub sprite_vm_split: bool,
     pub default_arm_packets: u32,
     /// Of [`Self::default_arm_packets`]: those built under a texture mode.
     pub default_arm_textured_packets: u32,
@@ -1553,6 +1559,23 @@ impl World {
             .iter()
             .filter(|p| !p.finished && p.state.move_substate == 4)
             .count() as u32;
+        // A part's tick enters the move VM when its wait runs out on the
+        // frame's drain (`bgez` at `0x80022B9C` after the decrement at the
+        // tick's head), and runs the passes its last run did.
+        let drain = i32::from(self.clock.frame_step.max(1))
+            * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
+        f.sprite_vm_ops = self
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| {
+                !p.finished
+                    && p.state.move_substate == 4
+                    && !legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
+                    && i32::from(p.state.wait_timer) - drain < 0
+            })
+            .map(|p| u32::from(p.last_vm_ops.max(1)))
+            .sum();
         // The walk's first gate (`andi v0,v0,0xa` at `0x8001AE54`) passes
         // over a part whose `+0x10` holds `0x2` or `0x8` before its kind's
         // arm: `jagaroom`'s twelve kind-`4` parts (`+0x10 = 0x00044882`) cost
@@ -1576,6 +1599,7 @@ impl World {
         // behind the camera for the film's first frames and cost `705` cycles
         // each on retail's walk, against `3432` drawn later in the walk.
         f.sprite_split = self.toggles.field_cost_sprite_near;
+        f.sprite_vm_split = self.toggles.field_cost_sprite_vm;
         if f.sprite_split {
             for p in self.ambient.fx.iter().filter(|p| {
                 !p.finished

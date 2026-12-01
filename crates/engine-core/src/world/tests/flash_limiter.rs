@@ -41,6 +41,7 @@ fn part_with(
         scroll_fx: Vec::new(),
         cycler: Default::default(),
         prev_morph_weights: Default::default(),
+        last_vm_ops: 0,
     }
 }
 
