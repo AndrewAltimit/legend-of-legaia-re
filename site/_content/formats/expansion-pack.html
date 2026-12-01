@@ -44,6 +44,7 @@
   audio.toml         music tracks, sounds, music picks
   arts.toml          Tactical Arts and their chains
   spells.toml        Seru magic
+  party.toml         heroes wearing other models
   maps/
     &lt;id&gt;.toml        one custom map per file; the file stem is the map id
   assets/...         the modder's own files (art, models, sound, text)
@@ -229,6 +230,7 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
       <tr><td><code>audio.toml</code></td><td><code>AudioSection</code></td><td><code>audio</code></td><td><code>track</code>, <code>sound</code></td><td><a href="expansion-pack-audio.html">audio</a></td></tr>
       <tr><td><code>arts.toml</code></td><td><code>ArtSection</code></td><td><code>arts</code></td><td><code>art</code>, <code>art_chain</code></td><td><a href="expansion-pack-arts.html">arts</a></td></tr>
       <tr><td><code>spells.toml</code></td><td><code>SpellSection</code></td><td><code>spells</code></td><td><code>spell</code></td><td><a href="expansion-pack-arts.html#spellstoml">spells</a></td></tr>
+      <tr><td><code>party.toml</code></td><td><code>PartySection</code></td><td><code>party</code></td><td>none</td><td><a href="#party-toml">below</a></td></tr>
       <tr><td><code>maps/&lt;id&gt;.toml</code></td><td><code>MapDef</code></td><td><code>map</code></td><td><code>map</code>, the pack-wide NPC ids</td><td><a href="expansion-pack-maps.html">maps</a></td></tr>
     </tbody>
   </table>
@@ -246,6 +248,17 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
     <li><strong>spells.toml</strong> - new Seru magic that casts as a retail Seru spell with the pack's MP, power, element, target shape and rider, learned by capturing a pack monster.</li>
     <li><strong>maps/&lt;id&gt;.toml</strong> - one custom map per file, the file stem its id: a tile grid with walls and floor tiers laid over a retail base scene, props, NPCs borrowed from retail placements, spawns, exits, trigger and encounter zones, and the entrances that lead into the map from the retail game. It references <code>formation</code>, <code>boss</code>, <code>line</code>, <code>quest</code>, the <code>items.toml</code> shops and the <code>cards.toml</code> dealers.</li>
   </ul>
+
+  <h3 id="party-toml">party.toml</h3>
+  <p>Who the party is: each slot names a hero (<code>vahn</code>, <code>noa</code>, <code>gala</code>) and the monster record whose model the hero <code>wears</code>, by coordinate, with an optional new-game <code>name</code> (at most 9 characters). <code>moves</code> (<code>hybrid</code> or <code>delilas</code>) and <code>che_hammer</code> pick how much of the arts kit the worn model brings.</p>
+<pre><code>moves = "hybrid"
+
+[[slots]]
+hero = "vahn"
+wears = { kind = "monster", id = 162 }   # Gi Delilas
+name = "Gi"
+# ... a slot each for noa and gala</code></pre>
+  <p>The transform is the play-as-Delilas swap, measured on the three siblings' rigs, so only monsters 162 (Gi), 163 (Che) and 164 (Lu) are accepted, each worn once, with a slot for each hero. It works at boot: the session applies the swap to <code>PROT.DAT</code>, <code>SCUS_942.54</code> and <code>CDNAME.TXT</code> over a disc assembled in memory and boots from the result; nothing is written to the player's disc. Models (field and battle), the duel monsters, victory poses, grunts, the signature art, portraits, the sibling-name dialogue and the new-game names all change; the XA voice banks stay as on the disc. The native window applies it when it starts with the pack; the play page when the pack loads, re-installing the session (the game in progress ends, as with a new disc).</p>
 
   <h3 id="cards-toml">cards.toml</h3>
   <p>Trading cards, the boosters they come in, the dealers that sell them and the rules that hand them out.</p>

@@ -25,7 +25,7 @@ example mods:
 | Template | Example | What it shows |
 |---|---|---|
 | `event` | [`packs/examples/harbor-quest`](../../packs/examples/harbor-quest/README.md) | A map, an NPC, a quest offered in a scripted talk, an ambush, a reward, a warp |
-| `party` | [`packs/examples/delilas-road`](../../packs/examples/delilas-road/README.md) | Playing as the Delilas siblings, with a quest of its own |
+| `party` | [`packs/examples/delilas-road`](../../packs/examples/delilas-road/README.md) | Playing as the Delilas siblings (`party.toml`), with a quest of its own |
 | `tuning` | [`packs/examples/hard-mode`](../../packs/examples/hard-mode/README.md) | A harder game in one `progression.toml` |
 | `minimal` | - | A manifest and nothing else |
 
@@ -255,11 +255,30 @@ loop must wait a frame.
 
 ## Character mods
 
-The port has no runtime party swap yet: a party member's battle model,
-field rig, art streams, voice banks and name all come from the disc, and the
-play-as-Delilas mod is the patcher's rewrite of those on a disc copy
-([`randomizer-delilas.md`](../tooling/randomizer-delilas.md)). A mod
-declares it in `mod.toml`:
+A pack's [`party.toml`](../formats/expansion-pack.md#partytoml) dresses the
+heroes in other models, and the engine applies it when it boots with the
+pack: the patcher's play-as-Delilas swap runs over the boot files in memory,
+from the player's own disc, writing nothing to it.
+
+```toml
+moves = "hybrid"            # or "delilas": the whole arts kit from the sibling
+
+[[slots]]
+hero = "vahn"
+wears = { kind = "monster", id = 162 }   # Gi
+name = "Gi"
+# ... noa wearing 164 (Lu), gala wearing 163 (Che)
+```
+
+The heroes wear the siblings in the field and in battle, with their names on
+a new game, their victory poses and clips, grunts, signature art and save
+portraits; `legaia-mod run` checks the new game's party names. What the
+runtime path leaves as on the disc is the XA voice banks (arts shouts,
+barks, fanfares). The transform is built for the three siblings' rigs, so
+`wears` takes monsters 162, 163 and 164, and the three heroes swap together.
+
+For the voices too, the full patch is still there. A mod declares it in
+`mod.toml`, and `legaia-mod patch-disc` applies it to a copy of the disc:
 
 ```toml
 [disc_patch]
@@ -272,14 +291,12 @@ delilas_che_hammer = false
 `legaia-mod patch-disc --disc game.bin --out-dir DIR` runs
 `legaia-patcher randomize --delilas-party ...` with the PPF and the patched
 image in `DIR` (refusing the disc's own directory, since an emulator applies
-a `.ppf` beside an image), and the port plays that image with the pack
-beside it: on a patched disc the party's names and field models are the
-siblings', and the pack's content runs as on retail. `--print` shows the
-patcher command instead.
+a `.ppf` beside an image); `--print` shows the patcher command instead. On a
+patched disc a `party.toml` finds its swap already applied and leaves it.
 
-The pack itself can still shape a party mod at runtime: quests, cutscenes,
-level curve, level-up rewards, items, arts and Seru magic for the party,
-all through the ordinary sections.
+The pack shapes the rest of a party mod through the ordinary sections:
+quests, cutscenes, the level curve, level-up rewards, items, arts and Seru
+magic.
 
 ## Rules for agents
 

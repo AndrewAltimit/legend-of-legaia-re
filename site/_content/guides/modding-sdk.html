@@ -17,7 +17,7 @@ legaia-engine play-window --disc game.bin --expansion my-harbor/build/my_harbor-
     <thead><tr><th>Template</th><th>Example</th><th>What it shows</th></tr></thead>
     <tbody>
       <tr><td><code>event</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/harbor-quest"><code>packs/examples/harbor-quest</code></a></td><td>A map, an NPC, a quest offered in a scripted talk, an ambush, a reward, a warp</td></tr>
-      <tr><td><code>party</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/delilas-road"><code>packs/examples/delilas-road</code></a></td><td>Playing as the Delilas siblings, with a quest of its own</td></tr>
+      <tr><td><code>party</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/delilas-road"><code>packs/examples/delilas-road</code></a></td><td>Playing as the Delilas siblings (<code>party.toml</code>), with a quest of its own</td></tr>
       <tr><td><code>tuning</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/hard-mode"><code>packs/examples/hard-mode</code></a></td><td>A harder game in one <code>progression.toml</code></td></tr>
       <tr><td><code>minimal</code></td><td>-</td><td>A manifest and nothing else</td></tr>
     </tbody>
@@ -173,12 +173,16 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
 
 <section class="doc-section" id="characters" data-doc="character-mods">
   <h2>Character mods</h2>
-  <p>The port has no runtime party swap yet: a party member's battle model, field rig, art streams, voice banks and name all come from the disc, and the play-as-Delilas mod is the patcher's rewrite of those on a disc copy. A mod declares it in <code>mod.toml</code>:</p>
-<pre><code>[disc_patch]
-delilas_party = "gi,lu,che"        # Gi on Vahn, Lu on Noa, Che on Gala
-delilas_moves = "hybrid"           # or "delilas"
-delilas_arts_voice = "original"    # or "adjusted", "removed"</code></pre>
-  <p><code>legaia-mod patch-disc --disc game.bin --out-dir DIR</code> runs the patcher with the PPF and the patched image in <code>DIR</code> (never the disc's own directory), and the port plays that image with the pack beside it: the party's names and field models are the siblings', and the pack's content runs as on retail. The pack itself still shapes a party mod at runtime through quests, cutscenes, the level curve, items, arts and Seru magic.</p>
+  <p>A pack's <a href="../formats/expansion-pack.html#party-toml"><code>party.toml</code></a> dresses the heroes in other models, and the engine applies it when it boots with the pack: the play-as-Delilas swap runs over the boot files in memory, from your own disc, writing nothing to it.</p>
+<pre><code>moves = "hybrid"            # or "delilas": the whole arts kit from the sibling
+
+[[slots]]
+hero = "vahn"
+wears = { kind = "monster", id = 162 }   # Gi
+name = "Gi"
+# ... noa wearing 164 (Lu), gala wearing 163 (Che)</code></pre>
+  <p>The heroes wear the siblings in the field and in battle, with their names on a new game, victory poses, grunts, signature art and save portraits. The XA voice banks (arts shouts, barks, fanfares) stay as on the disc. <code>wears</code> takes monsters 162, 163 and 164, and the three heroes swap together.</p>
+  <p>For the voices too, <code>mod.toml</code>'s <code>[disc_patch]</code> declares the patcher's full swap and <code>legaia-mod patch-disc --disc game.bin --out-dir DIR</code> applies it to a copy of the disc (never the disc's own directory).</p>
 </section>
 
 <section class="doc-section" id="agents" data-doc="rules-for-agents">

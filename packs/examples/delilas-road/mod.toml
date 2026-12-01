@@ -3,10 +3,10 @@
 [build]
 out = "build"
 
-# Gi on Vahn, Lu on Noa, Che on Gala. A party swap rewrites battle models,
-# field rigs, art streams, voices and names on the disc, so it is applied
-# to a copy of the player's disc with `legaia-mod patch-disc`, not loaded
-# from the pack. Play the patched image with this pack beside it.
+# The full-fidelity fallback: party.toml already swaps the party at boot,
+# leaving only the XA voice banks as on the disc. This patch (Gi on Vahn,
+# Lu on Noa, Che on Gala) rewrites those too, on a copy of the player's
+# disc made with `legaia-mod patch-disc`.
 [disc_patch]
 delilas_party = "gi,lu,che"
 delilas_moves = "hybrid"

@@ -1,0 +1,20 @@
+#:schema schema/party.schema.json
+# Play as the Delilas siblings: each hero wears a sibling's battle model,
+# field model, victory poses, signature art and portrait, rebuilt from the
+# player's own disc when the engine boots with this pack.
+moves = "hybrid"
+
+[[slots]]
+hero = "vahn"
+wears = { kind = "monster", id = 162 }   # Gi
+name = "Gi"
+
+[[slots]]
+hero = "noa"
+wears = { kind = "monster", id = 164 }   # Lu
+name = "Lu"
+
+[[slots]]
+hero = "gala"
+wears = { kind = "monster", id = 163 }   # Che
+name = "Che"

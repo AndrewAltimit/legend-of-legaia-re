@@ -36,6 +36,7 @@ items.toml         items, equipment, sets and shops
 audio.toml         music tracks, sounds, music picks
 arts.toml          Tactical Arts and their chains
 spells.toml        Seru magic
+party.toml         heroes wearing other models
 maps/<id>.toml     one custom map per file; the file stem is the map id
 assets/...         the modder's own files (art, models, sound, text)
 README.md, LICENSE, LICENSE.md, LICENSE.txt, CHANGELOG.md
@@ -168,6 +169,7 @@ Each content section is a TOML file whose type lives in its own module of `legai
 | `audio.toml` | `AudioSection` | `audio` |
 | `arts.toml` | `ArtSection` | `arts` |
 | `spells.toml` | `SpellSection` | `spells` |
+| `party.toml` | `PartySection` | `party` |
 | `maps/<id>.toml` | `MapDef` | `map` |
 
 ### battle.toml
@@ -318,6 +320,28 @@ The pack's own music tracks and sounds (WAV / Ogg Vorbis under `assets/`, with l
 ### arts.toml and spells.toml
 
 New Tactical Arts, played with the hero's own retail art clips under the pack's power bytes, damage percent, element and status rider; chains that end a turn's arts in a pack finisher; and new Seru magic that casts as a retail Seru spell with the pack's MP, power, element, target shape and rider, learned by capturing a pack monster. Declare `art`, `art_chain` and `spell` ids. Reference: [`expansion-pack-arts.md`](expansion-pack-arts.md).
+
+### party.toml
+
+Who the party is: each slot names a hero (`vahn`, `noa`, `gala`) and the monster record whose model the hero `wears`, by coordinate, with an optional new-game `name` (at most 9 characters). `moves` (`hybrid`, the default, or `delilas`) and `che_hammer` pick how much of the arts kit the worn model brings. Declares no ids.
+
+```toml
+moves = "hybrid"
+
+[[slots]]
+hero = "vahn"
+wears = { kind = "monster", id = 162 }   # Gi Delilas
+name = "Gi"
+# ... a slot each for noa and gala
+```
+
+The transform behind it is the play-as-Delilas swap ([`randomizer-delilas.md`](../tooling/randomizer-delilas.md#delilas-party-swap)), measured on the three siblings' rigs, so the validator takes only monsters 162 (Gi), 163 (Che) and 164 (Lu), each worn once, and a slot for each of the three heroes; anything else is an error. 
+
+The section works at **boot**: the session applies the swap to the boot files - `PROT.DAT`, `SCUS_942.54` and `CDNAME.TXT` - over a disc assembled in memory from them, then boots from what it hands back (`legaia_engine_session::party_override`). Nothing is written to the player's disc.
+
+Every PROT edit of the patcher's swap lands - battle and field models, the duel monsters wearing the heroes, victory poses and clips, the SPU grunts, the signature art and its cast route, the save portraits, the sibling-name dialogue, the new-game names - and the XA shout, bark and fanfare banks stay as on the disc (the patcher's `--delilas-party` writes those too). A loaded save keeps the names stored in it.
+
+The native window applies it when it starts with the pack (`--expansion`). The play page applies it when the pack loads: the session re-installs over the rewritten files, the game in progress ends as with a new disc, and the load's warnings say so.
 
 ### maps/&lt;id&gt;.toml
 
