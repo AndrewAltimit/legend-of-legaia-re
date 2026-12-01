@@ -234,19 +234,33 @@ impl PlayWindowApp {
         // everything before it in the vec is darkened and the panel after
         // it is not - the same split the browser play page makes.
         let mut save_chrome_blend = Vec::new();
+        // The pause menu's Save / Load screen's sprites in the vec, for the
+        // menu's rules while windows slide to or from it.
+        let mut save_span = 0..0;
         {
             let base = save_chrome_draw_vec.len() as u32;
             let (mut save_sprites, darken) = self.save_select_chrome_sprite_draws(w, h);
             // The pause menu's Save / Load screen placed whole by the UI
             // layout (`UiGroup::Save`); the title's Continue screen keeps the
             // stage.
-            if self.pause_save_screen_up() {
+            if self.pause_save_screen_up() && !hud_groups.save.is_empty() {
+                let before: Vec<_> = save_sprites.iter().map(|d| d.dst).collect();
                 self.apply_ui_layout(
                     legaia_engine_ui::ui_layout::UiGroup::Save,
                     w,
                     h,
                     &mut [&mut save_sprites, &mut hud[hud_groups.save.clone()]],
                 );
+                // The darkening quad is the stage's (a backdrop the layout
+                // leaves): once the panels it darkens have grown past the
+                // stage it takes the whole surface, as the page's canvas-wide
+                // subtract does.
+                let moved = save_sprites.iter().zip(&before).any(|(d, b)| d.dst != *b);
+                if let (true, Some(i)) = (moved, darken)
+                    && let Some(d) = save_sprites.get_mut(i)
+                {
+                    d.dst = (0, 0, w, h);
+                }
             }
             if let Some(i) = darken {
                 save_chrome_blend.push(legaia_engine_render::OverlayBlendSpan {
@@ -254,6 +268,9 @@ impl PlayWindowApp {
                     count: 1,
                     abr: 2,
                 });
+            }
+            if self.pause_save_screen_up() {
+                save_span = base as usize..base as usize + save_sprites.len();
             }
             save_chrome_draw_vec.extend(save_sprites);
         }
@@ -337,11 +354,22 @@ impl PlayWindowApp {
             // table, so a window's pieces and glyphs move together.
             if !hud_groups.menu.is_empty() || !menu_chrome.is_empty() {
                 let windows = self.pause_menu_windows(w, h);
+                // The Save screen's own sprites ride along while windows
+                // slide to or from it (its texts are in the menu range then).
+                let save_sprites = if hud_groups.save.is_empty() {
+                    &mut save_chrome_draw_vec[save_span.clone()]
+                } else {
+                    &mut save_chrome_draw_vec[0..0]
+                };
                 self.apply_ui_layout_windows(
                     UiGroup::Menu,
                     w,
                     h,
-                    &mut [&mut menu_chrome, &mut hud[hud_groups.menu.clone()]],
+                    &mut [
+                        &mut menu_chrome,
+                        save_sprites,
+                        &mut hud[hud_groups.menu.clone()],
+                    ],
                     &windows,
                 );
             }

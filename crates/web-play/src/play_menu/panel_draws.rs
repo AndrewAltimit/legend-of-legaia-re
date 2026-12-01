@@ -149,13 +149,16 @@ impl LegaiaRuntime {
         legaia_engine_ui::pause_menu::clip_to_stage(&mut sprites, origin, scale);
         legaia_engine_ui::pause_menu::clip_to_stage(&mut texts, origin, scale);
         // The widescreen UI layout by window (the native window's rule): the
-        // open windows off the menu window table; the save screen, the save
-        // select's composition, placed whole (`UiGroup::Save`).
+        // open windows off the menu window table; the settled save screen,
+        // the save select's composition, placed whole (`UiGroup::Save`).
+        // While menu windows slide to or from it they share the frame, and
+        // the menu's rules place it all.
+        let windows = menu_ctx().rects.pause_windows();
         let saving = matches!(
             menu.sub.as_ref().map(|PlaySub::Session(s)| s.as_ref()),
             Some(FieldMenuSubsession::Save(_))
         );
-        if saving {
+        if saving && windows.is_empty() {
             self.apply_ui_layout(
                 legaia_engine_ui::ui_layout::UiGroup::Save,
                 surface_w,
@@ -163,7 +166,6 @@ impl LegaiaRuntime {
                 &mut [&mut sprites, &mut texts],
             );
         } else {
-            let windows = menu_ctx().rects.pause_windows();
             self.apply_ui_layout_windows(
                 legaia_engine_ui::ui_layout::UiGroup::Menu,
                 surface_w,
