@@ -7070,6 +7070,43 @@ expected_active_scene = "tunnelc"
 topics = ["battle", "enemy attack", "tunnelc", "harvest"]
 
 [[scenarios]]
+label = "tunnelc_xain_pre_terio_punch"
+backup_fingerprint = "2ab878df6e8d0e1b4330cc5bde2bc19d0c094e21021cca40e0d6b5f3f1250c6d"
+description = "tunnelc battle, formation [139]: Xain (seat 3, monster id 139) is about to cast Terio Punch (spell 0x5D) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: tunnelc_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); no write to the action queue. Saved 8411 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelc"
+topics = ["battle", "enemy cast", "Xain", "Terio Punch", "tunnelc", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "battle_tunnelc_xain_terio_punch_2_mid_cast"
+backup_fingerprint = "5008e48aacb6d6ffca1106a96075c7af2384b55230c4022c0cb1e9eaa63dc4c1"
+description = "tunnelc battle, formation [139]: monster id 139 mid-cast spell 0x5D: category 2, action state 0x70, the same cast as tunnelc_xain_pre_terio_punch played on. RETAIL disc: tunnelc_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); the action is the AI's own. Saved 8418 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelc"
+topics = ["battle", "enemy attack", "tunnelc", "harvest"]
+
+[[scenarios]]
+label = "tunnelc_xain_pre_bull_charge"
+backup_fingerprint = "4cd945c3eabc7eeefc26a0e75752730364cd691f1e9b11e8dcba8935f099c374"
+description = "tunnelc battle, formation [139]: Xain (seat 3, monster id 139) is about to cast Bull Charge (spell 0x5E) by its own AI pick; saved at the action state 0x0A before the pick, which replays the cast. RETAIL disc: tunnelc_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); no write to the action queue. Saved 7294 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelc"
+topics = ["battle", "enemy cast", "Xain", "Bull Charge", "tunnelc", "harvest", "pre-cast"]
+
+[[scenarios]]
+label = "battle_tunnelc_xain_bull_charge_2_mid_cast"
+backup_fingerprint = "23cffcea010ddbfe5ae4eab0f69fef128d9cba0c6308d17a06c4b11834d0b8f2"
+description = "tunnelc battle, formation [139]: monster id 139 mid-cast spell 0x5E: category 2, action state 0x70, the same cast as tunnelc_xain_pre_bull_charge played on. RETAIL disc: tunnelc_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); the action is the AI's own. Saved 7301 vsyncs in."
+cast_start_source = "tunnelc_xain_pre_bull_charge"
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelc"
+topics = ["battle", "enemy attack", "tunnelc", "harvest"]
+
+[[scenarios]]
 label = "battle_tunnelc_xain_terio_punch_mid_cast"
 backup_fingerprint = "359fca7c92f3a8d842df8f15ae74cb41d290aaa6c8d732ac32966f611bd8233a"
 description = "tunnelc battle, formation [139]: monster id 139 mid-cast spell 0x5D: category 2, action state 0x70. RETAIL disc: tunnelc_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); the action is the AI's own."
