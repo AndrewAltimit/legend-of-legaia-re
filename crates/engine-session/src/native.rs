@@ -122,7 +122,10 @@ impl<S: AudioSink> BootSession<S> {
         cfg: &BootConfig,
         open_audio: impl FnOnce() -> Result<S>,
     ) -> Result<Self> {
+        // A party boot replaces both (feature `party-override`).
+        #[cfg_attr(not(feature = "party-override"), allow(unused_mut))]
         let mut scus = read_scus(&source);
+        #[cfg_attr(not(feature = "party-override"), allow(unused_mut))]
         let mut xa_overlay: Option<crate::party_override::XaOverlay> = None;
         let host = match source {
             SceneSource::Extracted(root) => SceneHost::open_extracted(root)
@@ -130,8 +133,13 @@ impl<S: AudioSink> BootSession<S> {
             SceneSource::Disc(path) => SceneHost::open_disc(path)
                 .with_context(|| format!("open disc image {}", path.display()))?,
             #[cfg(not(feature = "party-override"))]
-            SceneSource::PartyDisc(..) => {
-                anyhow::bail!("party.toml: this build has no party pass (feature `party-override`)")
+            SceneSource::PartyDisc(path, party, cache) => {
+                let _ = cache;
+                anyhow::bail!(
+                    "party.toml ({}) over {}: this build has no party pass (feature `party-override`)",
+                    party.summary().map(|s| s.line).unwrap_or_default(),
+                    path.display()
+                )
             }
             #[cfg(feature = "party-override")]
             SceneSource::PartyDisc(path, party, cache) => {
