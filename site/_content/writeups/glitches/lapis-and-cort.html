@@ -185,10 +185,10 @@
     <li>On the return visit, break at <code>0x801EBC68</code>: <code>+0x150</code> reads 0, <code>+0x152</code> the real maximum, and the branch at <code>0x801EBC90</code> is taken.</li>
   </ul>
 
+  <p>Acting before Lapis is a race on the turn-order roll, not a given: Lapis rolls between 452 and 740 every round, so a member with under about 260 speed at full HP never outruns it and none outruns every roll. Speed Chain's First Attack is the one sure way.</p>
   <h3>Open questions</h3>
   <ul>
     <li>Whether the check was meant to read maximum MP. The code is equally consistent with a check written for the in-battle case, where both fields are zero after a wave.</li>
-    <li>Whether the restored caster reliably acts before Lapis (speed 451) was not simulated.</li>
     <li>The route as a whole (wave, flee, return, MP item, Jedo) has not been played through in one capture; the flee's save of current MP and the MP item rest on the code alone.</li>
   </ul>
 </section>

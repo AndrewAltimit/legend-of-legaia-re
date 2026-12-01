@@ -84,6 +84,16 @@ with its real maximum intact. On the second visit Lapis sees nobody with MP and 
 wave, an MP item now works because the maximum is no longer zero, and a restored caster who acts
 before Lapis's next turn can cast.
 
+Acting first is a key race, not a given. The round seeder `FUN_801DA780` gives Lapis
+`451 + rand() % 226 + 1` plus `(64800 - HP) >> 10`, so its key lies in `452..=740` (the unflagged
+fight applies no load boost to the record's speed 451). A party member with speed `S` keys at most
+`S + S / 2 + 1` plus a wounded bonus of `(max - HP) >> 4` at most, so a member whose best key stays
+under 452 (speed below about 260 at full HP) never outruns Lapis, and none outruns every Lapis roll
+short of speed 740. Speed Chain's
+First Attack passive (`+0xF4 & 0x20000`, key `+ 0x1000`) is the one sure way: its wearer acts
+before Lapis every round. Grade `disassembly` (the documented seeder,
+[battle-formulas.md](../../subsystems/battle-formulas.md#initiative-key-seeding-fun_801da780)).
+
 The cast that ends the fight is Jedo. Jedo's module has two outcomes chosen by the scripted-fight
 flag: on a flagged fight it deals rolled damage, on an unflagged one it sets every living enemy's
 HP to zero with no roll. The Lapis fight is unflagged ([next entry](#lapis-can-be-escaped-from)),
@@ -246,7 +256,6 @@ Still to check in a played game:
 ### Open questions
 
 - Whether the gate was meant to read maximum MP.
-- Whether the restored caster reliably acts before Lapis (speed 451) was not simulated.
 - The route as a whole (wave, escape, return, MP item, Jedo) has not been played through in one
   capture; the escape write-back and the MP item are disassembly only.
 
