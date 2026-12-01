@@ -756,7 +756,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   <ul>
     <li>Whether the party (members, equipment) moves the stager or the free block. Every capture used one party.</li>
     <li>The <code>0xA8</code> slack is fitted, not traced to the node it stands for.</li>
-    <li>The world-map rows (Drake Kingdom, Gobu Gobu) assume the world map's field-back read is the same as a field scene's; no world-map flute escape was captured.</li>
+    <li>The world-map rows (Drake Kingdom, Gobu Gobu): the read is the same code on the world map, with no scene-kind test; what is untested is whether the world map's battle leaves the heap laid out the same way. One world-map flute escape with the sector count logged settles it.</li>
     <li>Whether other summon-flute or item captions survive an escape the same way.</li>
   </ul>
 </section>

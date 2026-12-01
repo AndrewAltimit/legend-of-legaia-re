@@ -1188,8 +1188,12 @@ climbing past `0x800740EC`. Escaping the same fight with Run returns to the fiel
 - Whether the party (members, equipment) moves the stager or the free block. Every capture used
   one party.
 - The `0xA8` slack is fitted, not traced to the node it stands for.
-- The world-map rows (Drake Kingdom, Gobu Gobu) assume the world map's field-back read is the same
-  as a field scene's; no world-map flute escape was captured.
+- The world-map rows (Drake Kingdom, Gobu Gobu). The read is the same code on the world map: the
+  battle teardown in `SCUS_942.54` stages PROT 0978 whatever the mode, and `0x801F726C..0x801F7298`
+  reads from the entry in `0x80084540` with no scene-kind test (the one gate, `0x8007B8C2` at
+  `0x801F724C`, is the retail-disc flag, always 1). What is untested is the heap: that the world
+  map's battle leaves the stager at `0x800B9900` with the monster blocks directly below it. One
+  world-map flute escape with `fbr_sec` logged settles it.
 - Whether other summon-flute or item captions survive an escape the same way.
 
 ## Gaza 2 softlock
