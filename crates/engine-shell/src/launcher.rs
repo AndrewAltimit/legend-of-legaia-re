@@ -1028,6 +1028,30 @@ pub fn is_card_file(path: &Path) -> bool {
         .is_some_and(|e| CARD_EXTENSIONS.iter().any(|c| c.eq_ignore_ascii_case(e)))
 }
 
+/// Whether `path` names an exported session save (`.lgsf`, the file the
+/// play window's *Export session* writes and `--resume-save` reads) by its
+/// extension.
+pub fn is_session_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("lgsf"))
+}
+
+/// Check a session save the launcher was handed: it parses as an LGSF file
+/// and names the scene it resumes in, so `--resume-save` can land it without
+/// `--scene`. Answers that scene.
+pub fn inspect_session(path: &Path) -> std::result::Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("cannot read it ({e})"))?;
+    let (_, resume) = legaia_save::SaveFile::parse_with_resume(&bytes).map_err(|e| {
+        log::info!("launcher: {}: {e:#}", path.display());
+        String::from("not a session save the game wrote")
+    })?;
+    if resume.scene.is_empty() {
+        return Err("it names no scene to resume in".into());
+    }
+    Ok(resume.scene)
+}
+
 /// A memory card the launcher checked ([`inspect_card`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardInfo {
@@ -3118,6 +3142,33 @@ mod tests {
         let why = inspect_card(&junk).unwrap_err();
         assert_eq!(why, "Unrecognised save container (4096 bytes).");
         assert!(inspect_card(&dir.path().join("gone.mcr")).is_err());
+    }
+
+    /// A dropped `.lgsf` is a session save; the launcher takes one only when
+    /// it parses and names the scene `--resume-save` lands in.
+    #[test]
+    fn session_files_are_recognised_and_need_a_scene() {
+        assert!(is_session_file(Path::new("/s/run.LGSF")));
+        assert!(!is_session_file(Path::new("/s/run.mcr")));
+        let dir = tempfile::tempdir().unwrap();
+        let sf = legaia_save::SaveFile::default();
+        let with_scene = dir.path().join("a.lgsf");
+        let resume = legaia_save::SaveResume {
+            scene: "town01".into(),
+            location: String::new(),
+        };
+        std::fs::write(&with_scene, sf.write_with_resume(&resume)).unwrap();
+        assert_eq!(inspect_session(&with_scene).as_deref(), Ok("town01"));
+        let bare = dir.path().join("b.lgsf");
+        std::fs::write(&bare, sf.write_with_resume(&Default::default())).unwrap();
+        assert!(inspect_session(&bare).unwrap_err().contains("no scene"));
+        let junk = dir.path().join("c.lgsf");
+        std::fs::write(&junk, b"not a save").unwrap();
+        assert!(
+            inspect_session(&junk)
+                .unwrap_err()
+                .contains("not a session save")
+        );
     }
 
     /// A chosen file names a pack as a bundle, a folder or its manifest; the

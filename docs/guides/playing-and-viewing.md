@@ -85,8 +85,11 @@ not.
 | Esc | leave the Controls or Recent page, or quit |
 
 While a file is dragged over the window, the help box says what dropping it
-will do: use it as the disc, play with it as an expansion pack, or load the
-saves on it as a memory card.
+will do: use it as the disc, play with it as an expansion pack, load the
+saves on it as a memory card, or continue a session save. A dropped `.lgsf`
+(the *Export session* file of the game's Tools page or the play page's
+export) is checked and held for the next *Play*, which starts the game on it
+past the title screen; `Delete` on *Play* forgets it.
 
 If the launcher's window cannot open at all (usually a graphics driver with
 nothing the game can draw through, or a remote desktop session), a message box

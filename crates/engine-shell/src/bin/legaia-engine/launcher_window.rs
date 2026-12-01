@@ -46,6 +46,8 @@
 //!   (`LauncherSettings::recent_cards`), then a file dialog.
 //! - **Play** starts the game in a child process (winit allows one event
 //!   loop per process, and the launcher holds it) and closes the window.
+//!   A dropped session save (`.lgsf`) makes the next Play continue it
+//!   (`--resume-save`); Delete on Play forgets it.
 //!   A clean exit ends the launcher; a failure brings the window back with
 //!   the end of the game's log (`legaia-engine-game.log`).
 //!
@@ -696,6 +698,9 @@ struct LauncherApp {
     /// once a key or the mouse was used. The key reminder and the "press
     /// to play" lines name its buttons while it is set.
     pad_last: Option<legaia_engine_system::gamepad::GlyphSet>,
+    /// A dropped session save (`.lgsf`) the next *Play* continues
+    /// (`--resume-save`), once; Delete on *Play* forgets it.
+    pending_session: Option<PathBuf>,
     /// The remembered expansion pack, checked ([`launcher::inspect_expansion`]),
     /// or why it could not be read.
     expansion: Option<Result<ExpansionInfo, String>>,
@@ -792,6 +797,7 @@ impl LauncherApp {
             finder: None,
             finder_for: FinderTarget::Disc,
             pad_last: None,
+            pending_session: None,
             expansion: settings
                 .expansion
                 .as_deref()
@@ -987,15 +993,47 @@ impl LauncherApp {
     }
 
     /// Take a dropped (or `--open`ed) file: an expansion pack, a memory
-    /// card, else a disc image.
+    /// card, a session save, else a disc image.
     fn open_path(&mut self, path: &Path) {
         if launcher::expansion_pack_path(path).is_some() {
             self.try_expansion(path);
         } else if launcher::is_card_file(path) {
             self.try_card(path);
+        } else if launcher::is_session_file(path) {
+            self.try_session(path);
         } else {
             self.try_disc(path);
         }
+    }
+
+    /// A dropped session save: checked, then held for the next *Play*,
+    /// which starts the game on it instead of the title screen - what the
+    /// play page's Import does with the same file.
+    fn try_session(&mut self, path: &Path) {
+        let name = file_name_of(path);
+        match launcher::inspect_session(path) {
+            Ok(scene) => {
+                log::info!("launcher: session save {} ({scene})", path.display());
+                self.pending_session =
+                    Some(std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()));
+                self.status = Some(vec![
+                    (
+                        format!(
+                            "Session ready: {name}. Press {} to continue it.",
+                            self.play_key()
+                        ),
+                        GOOD,
+                    ),
+                    ("Delete on Play forgets it.".into(), DIM),
+                ]);
+                self.focus = Item::Play;
+            }
+            Err(why) => {
+                log::warn!("launcher: session save {}: {why}", path.display());
+                self.status = Some(vec![(format!("{name} cannot be continued: {why}."), WARN)]);
+            }
+        }
+        self.win.request_redraw();
     }
 
     fn try_disc(&mut self, path: &Path) {
@@ -1641,7 +1679,10 @@ impl LauncherApp {
     fn activate(&mut self, item: Item, dir: i8, evl: &ActiveEventLoop) {
         self.focus = item;
         match item {
-            Item::Play => self.play(evl, false, None),
+            Item::Play => {
+                let session = self.pending_session.take();
+                self.play(evl, false, session.as_deref());
+            }
             Item::Online => self.play(evl, true, None),
             Item::ChooseDisc if dir < 0 => self.step_recent_disc(),
             Item::ChooseDisc => match self.found_disc.clone() {
@@ -2422,6 +2463,14 @@ impl LauncherApp {
             self.clear_card();
             return;
         }
+        if self.focus == Item::Play && self.pending_session.take().is_some() {
+            self.status = Some(vec![(
+                "Session forgotten: Play starts at the title screen.".into(),
+                DIM,
+            )]);
+            self.win.request_redraw();
+            return;
+        }
         if let Item::RecentRow(i) = self.focus {
             self.forget_recent(i);
             return;
@@ -2984,7 +3033,13 @@ impl LauncherApp {
     fn help_text(&self) -> String {
         match self.focus {
             Item::Play => {
-                if self.disc.is_some() {
+                if let (Some(_), Some(session)) = (&self.disc, &self.pending_session) {
+                    format!(
+                        "Continue the session saved in {}, past the title screen. \
+                         Delete forgets it.",
+                        file_name_of(session)
+                    )
+                } else if self.disc.is_some() {
                     "Start the game at the title screen. In game, F12 or Select+Start \
                      opens these options. Values in green differ from the original game; \
                      gold ones are the port's own settings."
@@ -4154,6 +4209,8 @@ fn drop_hint(path: &Path) -> String {
         format!("Drop to play with the expansion pack {name}.")
     } else if launcher::is_card_file(path) {
         format!("Drop to load the saves on the memory card {name}.")
+    } else if launcher::is_session_file(path) {
+        format!("Drop to continue the session saved in {name}.")
     } else {
         format!("Drop to use {name} as the disc.")
     }
@@ -4924,6 +4981,7 @@ mod tests {
         );
         assert!(drop_hint(Path::new("/g/story.lxpack")).contains("expansion pack story.lxpack"));
         assert!(drop_hint(Path::new("/g/epsxe.mcr")).contains("memory card epsxe.mcr"));
+        assert!(drop_hint(Path::new("/g/run.LGSF")).contains("session saved in run.LGSF"));
         std::fs::write(dir.path().join("pack.toml"), "").unwrap();
         assert!(drop_hint(dir.path()).contains("expansion pack"));
     }
