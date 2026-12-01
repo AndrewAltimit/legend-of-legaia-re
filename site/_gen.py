@@ -893,6 +893,8 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("guides/playing-and-viewing-options.html","Playing and viewing: options and the in-game panel", "guides/playing-and-viewing-options", "guides/playing-and-viewing-options.html"),
     ("guides/desktop-apps.html",   "Desktop apps: Legaia Explorer and the native port", "guides/desktop-apps", "guides/desktop-apps.html"),
     ("guides/faq.html",            "Player FAQ",                     "guides/faq",                 "guides/faq.html"),
+    ("guides/installing-mods.html", "Installing and using mods",     "guides/installing-mods",     "guides/installing-mods.html"),
+    ("guides/contributing-mods.html", "Contributing a mod",          "guides/contributing-mods",   "guides/contributing-mods.html"),
     ("guides/modding-and-translation.html","Modding and translation", "guides/modding-and-translation","guides/modding-and-translation.html"),
     ("guides/translating.html",    "Translating the game",           "guides/translating",         "guides/translating.html"),
     ("guides/vrchat-world.html",   "Importing a world into VRChat",  "guides/vrchat-world",        "guides/vrchat-world.html"),

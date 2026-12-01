@@ -164,6 +164,8 @@ Every binary answers `--help`, and `legaia-engine --help` groups its subcommands
 - [Getting started](docs/guides/getting-started.md) - from a release archive to an extracted disc, and every tool at a glance.
 - [Playing and viewing](docs/guides/playing-and-viewing.md) - controls, enhancement toggles, cheats, minigames, saves, the browser build.
 - [Extracting assets](docs/guides/extracting-assets.md) - textures, models, audio, movies, data tables.
+- [Installing and using mods](docs/guides/installing-mods.md) - expansion packs and disc patches, on the desktop and in the browser.
+- [Contributing a mod](docs/guides/contributing-mods.md) - what to share for each kind of mod, and what never to include.
 - [Modding and translation](docs/guides/modding-and-translation.md) - randomizer, manual edits, texture replacement, saves.
 - [Translating](docs/guides/translating.md) - a language pack, step by step.
 

@@ -1330,13 +1330,14 @@ tower's entrance) the reload waits, saying so once, and goes in by itself when
 you are back on the map, so a cutscene always plays to its end.
 
 **In the browser**, the sample pack is built in: once the disc is up, the play page's
-*Expansion pack* panel (its button is in the row above the picture) lists it
+*Mods* panel (its button is in the row above the picture) lists it
 first, and its *Enable* button loads it; *Back to title* then opens the title
 screen with it. The page fetches
 the pack tree the site serves (`packs/sample.json`, regenerated from
 `packs/sample/` on every site build) and the engine bundles it, so it is
 always the site's current version and is never copied into the browser's
-library. The same panel loads any other `.lxpack`. While a pack is active, the
+library. The same panel loads any other `.lxpack` (dropping one anywhere on
+the page works too, [installing-mods.md](installing-mods.md)). While a pack is active, the
 Scenes list opens with a section under the pack's name listing its maps; a
 click walks straight onto one, as a retail scene's row does. The
 packs you install stay in the browser's pack library, listed with their cover,

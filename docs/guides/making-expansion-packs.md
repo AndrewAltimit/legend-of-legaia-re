@@ -67,8 +67,10 @@ and a browser; nothing is installed.
    The 3D view is the map the way the engine builds it; **Fullscreen** (`F11`)
    takes it edge to edge.
 8. **Export and share.** **Save .lxpack** writes the bundle (`Ctrl+S`).
-   Anyone with their own disc opens it on the play page (*Load expansion*)
-   or in the native port with `--expansion`. **Share** sets a cover,
+   Anyone with their own disc drops it on the play page or the launcher
+   ([installing-mods.md](installing-mods.md)), or passes it to the native
+   port with `--expansion`; [contributing-mods.md](contributing-mods.md) is
+   the checklist for sharing it. **Share** sets a cover,
    compares against an older `.lxpack` for a changelog and a version bump,
    downloads the editable sources as a zip and adds the pack to the play
    page's library. The **Files** tab gives each TOML file on its own, for a

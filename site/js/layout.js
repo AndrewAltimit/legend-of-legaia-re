@@ -58,6 +58,8 @@ const NAV = [
       { href: 'guides/extracting-assets.html', text: 'Extracting assets', key: 'guides/extracting-assets' },
       { href: 'guides/playing-and-viewing.html', text: 'Playing and viewing', key: 'guides/playing-and-viewing' },
       { href: 'guides/playing-and-viewing-options.html', text: 'Options and the in-game panel', key: 'guides/playing-and-viewing-options', indent: true },
+      { href: 'guides/installing-mods.html', text: 'Installing mods', key: 'guides/installing-mods' },
+      { href: 'guides/contributing-mods.html', text: 'Contributing a mod', key: 'guides/contributing-mods', indent: true },
       { href: 'guides/modding-and-translation.html', text: 'Modding and translation', key: 'guides/modding-and-translation' },
       { href: 'guides/translating.html', text: 'Translating the game', key: 'guides/translating', indent: true },
       { href: 'guides/vrchat-world.html', text: 'VRChat world', key: 'guides/vrchat-world' },

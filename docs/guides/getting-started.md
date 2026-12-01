@@ -24,6 +24,7 @@ Pick your path:
 | **Play the Sample Expansion Pack** | In the launcher, click *Expansion pack...* once: it picks the bundled sample pack (the button then reads *Pack: Sample*), and *Play* starts the game with it on the title screen. *Continue* a late save, or play a New Game: the sample pack's entrance in Rim Elm opens at party level 30, and the Journal (Select on the pause menu) tracks its quests and takes you back to its maps. *Delete* on the button goes back to the original game. [Playing an expansion pack](playing-and-viewing.md#11-playing-an-expansion-pack) has the rest. |
 | **Play without installing anything** | Open the project site's [play page](https://andrewaltimit.github.io/legend-of-legaia-re/play.html) and pick your disc image there; it runs the same engine in the browser, with the sample pack one click away. The image is read in the tab and never uploaded; saves stay in the browser. |
 | **Get the assets out** | Without a terminal: open `Legaia Explorer`, open your disc image, and its *Extract* view runs the whole extraction into a folder you pick, with progress and *Cancel*. From a terminal: sections 1-3 below, then [extracting-assets.md](extracting-assets.md). |
+| **Play with mods** | [installing-mods.md](installing-mods.md): drop an expansion pack or a `.ppf` patch on the launcher or the play page. |
 | **Randomize, mod or translate** | Sections 1-2 below, then [modding-and-translation.md](modding-and-translation.md) or [translating.md](translating.md). |
 
 Playing needs only the disc image: neither the game nor the play page reads
@@ -194,6 +195,8 @@ Reverse-engineering aids (useful once you go deeper):
 
 - [extracting-assets.md](extracting-assets.md) - step-by-step asset scenarios.
 - [playing-and-viewing.md](playing-and-viewing.md) - the engine and viewers.
+- [installing-mods.md](installing-mods.md) - adding expansion packs and disc patches to the game.
+- [contributing-mods.md](contributing-mods.md) - sharing a mod you made.
 - [modding-and-translation.md](modding-and-translation.md) - randomizer, translation, saves.
 - [translating.md](translating.md) - translate the game into your language, step by step.
 - [docs/formats/overview.md](../formats/overview.md) - byte-level format specs behind every parser.

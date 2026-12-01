@@ -34,6 +34,11 @@ flowchart LR
 | Look up game data or cheat codes | [7](#7-look-things-up-without-a-disc), [8](#8-cheat-databases) |
 | Make an expansion pack for the port | [9](#9-make-an-expansion-pack) |
 
+To play a mod someone shared rather than make one, see
+[installing-mods.md](installing-mods.md): the launcher and the play page take
+a `.ppf` patch or an expansion pack dropped on them. Sharing your own:
+[contributing-mods.md](contributing-mods.md).
+
 A patched USA image also boots in the port (`legaia-engine` accepts it like
 the retail disc). The port reads the disc's data, so data edits - drops,
 steals, encounters, chests, doors, shops, starting items - take effect there; mods that work by injecting
@@ -264,6 +269,8 @@ guide: [making-expansion-packs.md](making-expansion-packs.md); page reference:
 
 ## Related docs
 
+- [installing-mods.md](installing-mods.md) - playing a pack or a patch on the desktop and in the browser.
+- [contributing-mods.md](contributing-mods.md) - what to share for each kind of mod.
 - [randomizer.md](../tooling/randomizer.md) - every randomizer feature + how the code hooks work.
 - [translating.md](translating.md) - the translator's guide.
 - [translation/](../tooling/translation/index.md) - pack schema, markup, budgets, what may be committed.
