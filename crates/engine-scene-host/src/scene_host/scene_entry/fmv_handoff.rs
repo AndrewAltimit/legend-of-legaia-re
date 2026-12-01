@@ -123,8 +123,11 @@ impl SceneHost {
                 // The resume arm (`0x801CEF18`) leaves the field-entry word
                 // at 2, so the field comes back through MAIN INIT's warp arm,
                 // which takes twenty seconds off a running escape clock
-                // (`0x8003B62C..0x8003B648`).
+                // (`0x8003B62C..0x8003B648`) and runs the won-fight flag
+                // stores, the overlay having raised the party-survived bit
+                // at its start (`0x801CEA94`).
                 self.world.battle.escape_timer.field_return_penalty();
+                self.world.apply_warp_return_flags();
                 FmvHandoffOutcome::NotApplied { fmv_id, handoff }
             }
             other => FmvHandoffOutcome::NotApplied {
@@ -173,5 +176,28 @@ mod tests {
             host.world.battle.escape_timer.remaining,
             21600 - FIELD_RETURN_PENALTY
         );
+    }
+
+    /// The resume arm also runs the warp arm's flag stores: the Rogue's
+    /// Tower water flags 29 / 30 go under flag 28, flag 1 is raised and the
+    /// scripted-loss latch 0 consumed. Disc-gated like the clock test.
+    #[test]
+    fn the_fmv_resume_arm_runs_the_warp_arm_flag_stores() {
+        let Some(path) = std::env::var_os("LEGAIA_DISC_BIN").map(std::path::PathBuf::from) else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset");
+            return;
+        };
+        let mut host = SceneHost::open_disc(&path).expect("open disc");
+        for f in [0, 14, 28, 29, 30] {
+            host.world.system_flag_set(f);
+        }
+        host.world.system_flag_clear(1);
+        host.world.cutscene.finished_fmv = Some(5);
+        host.apply_pending_fmv_handoff();
+        assert!(host.world.system_flag_test(1));
+        assert!(host.world.system_flag_test(28));
+        for f in [0, 14, 29, 30] {
+            assert!(!host.world.system_flag_test(f), "flag {f} cleared");
+        }
     }
 }
