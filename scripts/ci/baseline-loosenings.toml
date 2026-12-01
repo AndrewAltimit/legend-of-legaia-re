@@ -2274,3 +2274,13 @@ changes = [
   ["counts/native/town01/enhanced/allocs_per_frame", 1077.1, 1077.3],
   ["counts/native/world_map/retail/alloc_kb_per_frame", 1243.4, 1243.5],
 ]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The replay now keeps only a party attack that lands on the capture's target (RetailBattle::party_target_matches), re-running with the other members on Spirit otherwise. evil_medallion_rage_battle's capture targets monster code 5: the first replay seed (0x12345678) struck engine seat 3 and was the run these rows were measured on; the second (0x9E3779B9) strikes seat 5, retail's target, and is the run now kept. The image and state channels hold. The cast audio of the right-target run correlates worse with retail's recording, which says the remaining cast-audio gap is in the Rage cast itself rather than in the target: an open follow-up, not a harness choice to revert."
+changes = [
+  ["states/evil_medallion_rage_battle/cast_core_corr", 0.9061, 0.3498],
+  ["states/evil_medallion_rage_battle/cast_core_steps_corr", 0.9933, 0.8546],
+  ["states/evil_medallion_rage_battle/cast_corr", 0.6581, 0.6332],
+  ["states/evil_medallion_rage_battle/cast_steps_corr", 0.8608, 0.7006],
+]
