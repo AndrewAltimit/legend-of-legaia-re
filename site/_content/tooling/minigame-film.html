@@ -73,6 +73,7 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
   <h2>What the dance film pins</h2>
   <p>To <em>pin</em> a word is to show that it agrees on every game frame of the film.</p>
   <p>Hands off, from <code>minigame_dance_retail_ready</code> to the results: the count-in states, the beat phase and song timer, both rivals' scores, gauges, triangle stock, chain cursors and banked combo slots, and the camera key, segment timer, angles and eye, on every game frame of the song. With a press schedule, the human's score, gauge, stock, chain, latch and miss counter too. The words the engine does not keep past their phase (the READY counter after state 3, the song timer past its limit) are the columns that stay apart. The minigame itself: <a href="../subsystems/minigame-dance.html#timing">Noa's dance</a>.</p>
+  <p>The lamp beams ride along as <code>beam1</code> / <code>beam2</code>, the clip cursors of the hall's plain actors on clips 1 and 2, against the port's hall props. They agree on every game frame. They first read a pass behind: through the count-in the port stepped the tiles and props on their own vsync count instead of on the hall frame.</p>
 </section>
 
 <section class="doc-section" id="what-the-hub-film-pins" data-doc="what-the-hub-film-pins">

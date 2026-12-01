@@ -473,6 +473,8 @@ A cell whose clip is not a marker's spawns from the plain template `0x801D42FC`,
 
 Port: `DanceVenue::props` takes these draws out of the hall's static list; `legaia_engine_minigames::dance::HallProps` is the clock, one cursor per clip of the hall's ANM bank, built by `DanceGame::attach_clip_bank` and ticked on the markers' pass. `DanceVenue::prop_offsets` poses a prop through the field prop pose key and sampler. The native window re-poses each prop when its key changes; the browser pages carry the props in the marker block, each a span whose positions are its clip frame's (`DanceMarkers` in `web-minigames`), on the running dance's clock on the play page and on the block's own on the minigames page. The retail comparison seats each clip's cursor off the state, walked back the display lag (`LEGAIA_SEAT_DANCE_PROPS`), as it seats the tiles' steps.
 
+Through the count-in the props and the marker tiles step on the hall frame the count-in runs, as the song's frames step them: on their own vsync count they ran a pass behind retail's cursor on every frame of a [film](../tooling/minigame-film.md#what-the-dance-film-pins).
+
 The marker lookup is the read side of the step data in *floor space* ("is there a marker at cell (x, z)"); the chart read in [Input judging](#input-judging--timing-windows) is the *beat-space* side.
 
 ### The sprite-part emit dispatch
