@@ -3084,6 +3084,38 @@ mod tests {
         assert!(!p.exists());
     }
 
+    /// Two pack folders that override one scene's encounters under no
+    /// shared id: the set check the Mods page shows refuses them and names
+    /// the scene and both packs.
+    #[test]
+    fn the_set_check_names_a_clash_by_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut paths = Vec::new();
+        for id in ["a", "b"] {
+            let p = dir.path().join(id);
+            std::fs::create_dir(&p).unwrap();
+            std::fs::write(
+                p.join("pack.toml"),
+                format!("id = \"{id}\"\nname = \"{id}\"\nversion = \"1.0.0\"\n"),
+            )
+            .unwrap();
+            std::fs::write(
+                p.join("battle.toml"),
+                "[[encounters]]\nscene = \"town01\"\nformations = []\n",
+            )
+            .unwrap();
+            paths.push(p);
+        }
+        let r = check_pack_set(&paths);
+        assert!(!r.ok());
+        assert_eq!(r.clashes.len(), 1);
+        assert!(
+            r.errors[0].contains("the encounters of scene \"town01\""),
+            "{:?}",
+            r.errors
+        );
+    }
+
     /// A pack set rides as repeated `--expansion`, in order.
     #[test]
     fn a_pack_set_rides_as_repeated_expansion_flags() {

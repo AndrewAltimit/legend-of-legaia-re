@@ -235,12 +235,13 @@ fn js_bundles(bundles: &js_sys::Array) -> Vec<Vec<u8>> {
 impl LegaiaRuntime {
     /// [`compose_bundles`]' report for the page's Mods list, with no disc
     /// and nothing activated: `{ ok, order: [ids], errors: [..], warnings:
-    /// [..] }` for the `.lxpack` bytes in `bundles`, in the player's order.
+    /// [..], clashes: [..] }` (`clashes` the packs changing the same game
+    /// data under different ids, `stack::Clash`) for the `.lxpack` bytes in `bundles`, in the player's order.
     pub fn expansion_set_check(bundles: js_sys::Array) -> String {
         let r = match compose_bundles(&js_bundles(&bundles)) {
             Ok((_, r)) | Err(r) => r,
         };
-        json!({ "ok": r.ok(), "order": r.order, "errors": r.errors, "warnings": r.warnings })
+        json!({ "ok": r.ok(), "order": r.order, "errors": r.errors, "warnings": r.warnings, "clashes": r.clashes })
             .to_string()
     }
 

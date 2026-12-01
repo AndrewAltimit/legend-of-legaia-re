@@ -60,6 +60,12 @@ enum Cmd {
         /// Print the diagnostics as JSON.
         #[arg(long)]
         json: bool,
+        /// Also check the pack beside another pack (an `.lxpack` or a pack
+        /// folder) it is meant to play with: the set's load order and every
+        /// clash, including two packs changing the same game data under
+        /// different ids. Repeat for more packs.
+        #[arg(long = "with", value_name = "PACK")]
+        with: Vec<PathBuf>,
     },
     /// Compile, check and bundle a project into an `.lxpack`.
     Build {
@@ -154,8 +160,17 @@ fn run(cmd: Cmd) -> Result<()> {
             disc,
             strict,
             json,
+            with,
         } => {
-            let out = load_and_build(&project, disc.as_deref())?;
+            let mut out = load_and_build(&project, disc.as_deref())?;
+            if !with.is_empty() && out.pack.is_some() {
+                let others = with
+                    .iter()
+                    .map(|p| legaia_expansion_format::read_files(p))
+                    .collect::<Result<Vec<_>>>()?;
+                out.diagnostics
+                    .extend(legaia_mod_sdk::build::check_set(&out.files, others));
+            }
             report(&project, &out, json);
             ensure!(out.ok(strict), "{} failed validation", project.display());
             Ok(())

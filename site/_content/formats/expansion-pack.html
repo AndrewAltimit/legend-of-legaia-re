@@ -135,7 +135,17 @@ version = "0.1.0"</code></pre>
     </tbody>
   </table>
   <p>Merged, the members share one namespace, so <code>base:thing</code> is rewritten to <code>thing</code> and resolves. The merged manifest is the first pack's, with the names joined and <code>requires</code> / <code>conflicts</code> cleared, so a set's save progress sits in the first pack's <code>LXP1</code> block and its allocated id spaces are numbered once.</p>
-  <p>Composition detects a clash only where two packs use the same id or path; two overrides of one retail coordinate under different ids are both kept, and the validator on the merged tree reports what it catches. Per-pack progress blocks and per-pack id spaces remain open.</p>
+  <h3 id="clashes-by-target">Clashes by target</h3>
+  <p>Two packs can change the same game data under ids of their own, which the by-id merge keeps side by side. After merging, <code>compose</code> keys what each member changes by the thing itself (<code>stack::Clash</code>, in the report's <code>clashes</code> as well as its errors or warnings):</p>
+  <table>
+    <thead><tr><th>Target</th><th>Key</th><th>When the later pack <code>requires</code> the earlier</th></tr></thead>
+    <tbody>
+      <tr><td><code>battle.toml</code> <code>[[encounters]]</code></td><td>The <code>scene</code> (a retail scene or a pack table name)</td><td>The later override replaces the earlier one</td></tr>
+      <tr><td><code>arts.toml</code> art</td><td>The character and its arrows</td><td>Still refused: the arts bank matches one art per input</td></tr>
+      <tr><td>A map's <code>[[entrances]]</code></td><td>The retail scene, the rectangles overlapping</td><td>Both kept, with a warning</td></tr>
+    </tbody>
+  </table>
+  <p>An unrelated pair refuses the set, naming the target and both packs' entries. The launcher's Mods page and the play page's library show each clash on the packs it involves, and <code>legaia-mod validate --with &lt;pack&gt;</code> checks a project beside the packs it is meant to play with. What a pack adds beside retail data rather than over it (quests from the same retail NPC, card rewards on the same monster, spells on the same base cast) stays side by side. Per-pack progress blocks and per-pack id spaces remain open.</p>
 </section>
 
 <section class="doc-section" id="content-ids-and-namespacing" data-doc="content-ids-and-namespacing">

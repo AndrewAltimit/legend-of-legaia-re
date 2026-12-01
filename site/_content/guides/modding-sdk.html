@@ -44,7 +44,7 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
     <thead><tr><th>Command</th><th>Does</th></tr></thead>
     <tbody>
       <tr><td><code>new &lt;dir&gt; [--template T] [--id ID] [--name N]</code></td><td>Writes a project from a template, with its schemas and <code>AGENTS.md</code></td></tr>
-      <tr><td><code>validate [dir | .lxpack] [--disc BIN] [--strict] [--json]</code></td><td>Compiles and checks; exits non-zero on an error</td></tr>
+      <tr><td><code>validate [dir | .lxpack] [--disc BIN] [--with PACK]... [--strict] [--json]</code></td><td>Compiles and checks; exits non-zero on an error. <code>--with</code> also checks the pack beside other packs</td></tr>
       <tr><td><code>build [dir] [-o FILE] [--emit-dir DIR] [--disc BIN] [--strict] [--json]</code></td><td><code>validate</code>, then writes the <code>.lxpack</code></td></tr>
       <tr><td><code>unpack &lt;.lxpack | dir&gt; -o DIR [--keep-toml]</code></td><td>A pack back into a project, cutscenes as event script</td></tr>
       <tr><td><code>schema [-o DIR]</code></td><td>A JSON Schema per source file</td></tr>
@@ -55,6 +55,8 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
   </table>
   <h3>Diagnostics</h3>
   <p>Every problem prints as <code>file:line:column: severity: message [field]</code>, and <code>--json</code> prints the same list as JSON. The line is the one that wrote the problem: a script step, the <code>on</code> line that hooked a cutscene, or the TOML key the validator's field path names. Without <code>--disc</code> a coordinate is range-checked only; with it, each one is resolved against your disc by the same resolver the workbench uses.</p>
+  <h3>Checking a set of packs</h3>
+  <p><code>legaia-mod validate my-mod --with sample.lxpack --with other-pack/</code> checks the project beside packs it is meant to play with, the way the launcher and the play page compose a set: the load order, a missing <code>requires</code>, an active <code>conflicts</code>, the same id in two packs, and two packs changing the same game data under different ids - the encounters of one scene, an art on the same arrows, entrances on the same tiles (<a href="../formats/expansion-pack.html#clashes-by-target">clashes by target</a>). A clash that refuses the set is an error on the project's own file; an override the set plays with is a warning.</p>
   <h3>Schemas</h3>
   <p><code>legaia-mod schema</code> writes one JSON Schema per source file, generated from the parser's own types, with each key's description taken from the format's documentation. The templates open every TOML file with a taplo <code>#:schema</code> line, which gives completion and checking in editors with a TOML language server.</p>
   <h3>Running headless and unpacking</h3>

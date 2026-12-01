@@ -339,3 +339,38 @@ fn the_party_pass_carries_the_sibling_voices_and_caches() {
     eprintln!("party pass: {first:?} first, {:?} cached", t.elapsed());
     let _ = std::fs::remove_dir_all(&cache);
 }
+
+/// `validate --with`: a pack that overrides the sample pack's `chitei2`
+/// encounters under no shared id is refused beside it, the error placed on
+/// its own `battle.toml`; requiring the sample turns it into an override.
+#[test]
+fn a_set_check_finds_a_clash_by_target() {
+    let sample = read_dir_files(&repo().join("packs/sample")).expect("sample reads");
+    let pack = |requires: &str| {
+        let mut f = PackFiles::new();
+        f.insert(
+            "pack.toml".into(),
+            format!("id = \"cave\"\nname = \"Cave\"\nversion = \"1.0.0\"\n{requires}").into_bytes(),
+        );
+        f.insert(
+            "battle.toml".into(),
+            b"[[encounters]]\nscene = \"chitei2\"\nretail_weight = 1\nformations = []\n".to_vec(),
+        );
+        f
+    };
+    let d = legaia_mod_sdk::build::check_set(&pack(""), vec![sample.clone()]);
+    let clash = d
+        .iter()
+        .find(|d| d.message.contains("the encounters of scene \"chitei2\""))
+        .unwrap_or_else(|| panic!("{}", show(&d)));
+    assert!(clash.is_error() && clash.file == "battle.toml", "{clash}");
+    let d = legaia_mod_sdk::build::check_set(&pack("requires = [\"sample\"]\n"), vec![sample]);
+    assert!(d.iter().all(|d| !d.is_error()), "{}", show(&d));
+    assert!(
+        d.iter().any(|d| d
+            .message
+            .contains("cave (battle.toml [[encounters]]) replaces sample")),
+        "{}",
+        show(&d)
+    );
+}

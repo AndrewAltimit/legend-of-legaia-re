@@ -118,7 +118,19 @@ The runtime activates **one pack**: `World::activate_expansion` replaces the act
 
 Merged, the members share one namespace, so a reference qualified with a member's id (`base:thing`, or a pack's own `sample:thing`) is rewritten to the bare id and resolves. The merged manifest is the first pack's in load order, with the members' names joined and their authors; its `requires` and `conflicts` are cleared, having been checked. A save made with a set therefore keeps its pack progress in the first pack's `LXP1` block, and a set's allocated id spaces (formations and tracks from `0xE000`, queue bytes from `0x33`) are numbered once, for the merged pack.
 
-What composition does not do: it detects a clash only where the two packs use the same id or path. Two packs overriding the same retail coordinate under different ids (two encounter overrides of one cell) are both kept, and the validator, which runs on the merged tree, reports what it catches of that. Per-pack progress blocks and per-pack id spaces, the rest of the layering design, remain open.
+### Clashes by target
+
+Two packs can change the same game data under ids of their own, which the by-id merge keeps side by side. After merging, `compose` keys what each member changes by the thing itself, not the id (`stack::Clash`, in the report's `clashes` as well as its errors or warnings):
+
+| Target | Key | When the later pack `requires` the earlier |
+|---|---|---|
+| `battle.toml` `[[encounters]]` | The `scene` (a retail scene or a pack table name) | The later override replaces the earlier one in the merged tree |
+| `arts.toml` art | The character and its arrows (`L R U` and `LRU` are one input) | Still refused: the arts bank matches one art per input |
+| A map's `[[entrances]]` | The retail scene, the rectangles overlapping | Both kept, with a warning: the engine takes the first map in id order on the shared tiles |
+
+An unrelated pair refuses the set, naming the target and both packs' entries (*a (battle.toml [[encounters]]) and b (battle.toml [[encounters]]) both change the encounters of scene "town01"*). Two arts with the same id are the by-id merge's, as are two copies of one map file. The launcher's Mods page and the play page's library show each clash on the packs it involves, and `legaia-mod validate --with <pack>` checks a project beside the packs it is meant to play with.
+
+What a pack adds beside retail data rather than over it stays side by side: quests given by the same retail NPC, card rewards on the same retail monster, spells built on the same base cast. Per-pack progress blocks and per-pack id spaces, the rest of the layering design, remain open.
 
 ## Content ids and namespacing
 

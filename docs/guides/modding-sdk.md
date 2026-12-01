@@ -68,7 +68,7 @@ apply unchanged.
 | Command | Does |
 |---|---|
 | `new <dir> [--template T] [--id ID] [--name N]` | Writes a project from a template, with its schemas and `AGENTS.md` |
-| `validate [dir \| .lxpack] [--disc BIN] [--strict] [--json]` | Compiles and checks; exits non-zero on an error |
+| `validate [dir \| .lxpack] [--disc BIN] [--with PACK]... [--strict] [--json]` | Compiles and checks; exits non-zero on an error. `--with` also checks the pack beside other packs ([sets](#checking-a-set-of-packs)) |
 | `build [dir] [-o FILE] [--emit-dir DIR] [--disc BIN] [--strict] [--json]` | `validate`, then writes the `.lxpack` |
 | `unpack <.lxpack \| dir> -o DIR [--keep-toml]` | A pack back into a project, cutscenes as event script |
 | `schema [-o DIR]` | A JSON Schema per source file |
@@ -89,6 +89,20 @@ Without `--disc` a coordinate is range-checked only (monster `1..=186`, PROT
 `0..=1232`). With it, each one is resolved against the disc - the scene
 exists, the placement is there, the monster record is populated - by the
 same resolver the workbench uses.
+
+### Checking a set of packs
+
+`legaia-mod validate my-mod --with sample.lxpack --with other-pack/` checks
+the project beside packs it is meant to play with, the way the launcher and
+the play page compose a set: the load order, a missing `requires`, an active
+`conflicts`, the same id in two packs, and two packs changing the same game
+data under different ids - the encounters of one scene, an art on the same
+arrows, entrances on the same tiles
+([clashes by target](../formats/expansion-pack.md#clashes-by-target)). A
+clash that refuses the set is an error on the project's own file
+(`battle.toml: error: my_mod (battle.toml [[encounters]]) and sample ...
+both change the encounters of scene "chitei2"`); an override the set plays
+with is a warning.
 
 ### Schemas
 

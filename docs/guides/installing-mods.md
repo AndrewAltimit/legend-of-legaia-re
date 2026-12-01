@@ -192,6 +192,17 @@ translation workflow is [translating.md](translating.md).
   have not turned on, or whose `conflicts` names one you have, is refused the
   same way. How sets are merged:
   [one active pack](../formats/expansion-pack.md#one-active-pack).
+- **Clashes by what they change.** Two packs can also change the same part
+  of the game under names of their own: both set the encounters of one
+  scene, both put an art on the same arrows for one hero, or both put an
+  entrance on the same tiles. That clashes the same way, and the message
+  names the thing and both packs' entries: *a (battle.toml [[encounters]])
+  and b (battle.toml [[encounters]]) both change the encounters of scene
+  "town01"*. When the later pack `requires` the earlier, its encounters
+  replace the earlier pack's and two entrances are both kept (with a note);
+  two arts on one input always clash. On the play page the pack's row says
+  which pack it clashes with; on the Mods page a *Clash:* line does, and an
+  *Override:* line names what a pack replaces.
 - **One party per set.** When several packs on change who the party is
   (`party.toml`), the last of them in load order gives the party and the
   others' are dropped; the Mods page and the play page say which
@@ -251,6 +262,7 @@ How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
 | *Needs id@version: not installed* | The pack builds on another pack | Install that pack too |
 | *These packs cannot play together: a and b both define ...* | Two packs define the same thing | Turn one off, or ask an author to `requires` the other |
 | *only one party applies: b's party.toml replaces a's* | Two packs change the party | Reorder them, or keep one on |
+| *a (...) and b (...) both change the encounters of scene ...* | Two packs change the same game data under different names | Turn one off, or ask an author to `requires` the other |
 | *was made for a different disc* | The patch targets another disc or build | Use a patch made for the USA disc (`SCUS-94254`) |
 | *Choose your own Legend of Legaia (USA) disc first* | No unpatched disc is known yet | Choose your disc, then drop the patch again |
 | *The pack could not be fetched* | The site hosting it does not allow other pages to read it | Download the `.lxpack` and drop it on the page |

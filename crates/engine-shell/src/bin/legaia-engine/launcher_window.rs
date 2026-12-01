@@ -1808,6 +1808,16 @@ impl LauncherApp {
                 row(RecentEntry::note(&format!("Clash: {e}")), &mut lines);
             }
         }
+        // A set that plays, but where one pack changes what another one
+        // already changed (an add-on's encounters over its base's).
+        if let Some(r) = self.set_report.as_ref().filter(|r| r.ok()) {
+            for c in r.clashes.iter().take(3) {
+                row(
+                    RecentEntry::note(&format!("Override: {}", c.line())),
+                    &mut lines,
+                );
+            }
+        }
         lines.push(RecentLine::Heading("Installed, off"));
         let off: Vec<&ExpansionInfo> = self
             .packs
