@@ -136,7 +136,7 @@ fn precise_movement_off_is_bit_identical_to_quantised_path() {
 }
 
 #[test]
-fn precise_movement_stops_at_wall() {
+fn precise_movement_slides_along_the_wall_like_retail() {
     let mut world = World::new();
     world.mode = SceneMode::Field;
     world.install_field_player(0);
@@ -144,12 +144,16 @@ fn precise_movement_stops_at_wall() {
     world.actors[0].move_state.world_x = 200;
     world.actors[0].move_state.world_z = 250;
     // Same wall band as `locomotion_stops_at_wall_and_slides_along_it` - the precise stepper
-    // routes through the same per-axis collision probes.
+    // routes through the same per-axis collision probes, and its vector
+    // through the same resolver: the due-Z+ press is a cardinal, blocked,
+    // and turns onto the `+X` skid the retail walk takes. The normalised
+    // diagonal walks 5.66 units an axis, the 2-unit stepper commits two
+    // steps of each and carries the rest.
     world.paint_field_collision(1, (1, 2), (3, 4), 0);
     world.set_pad(input::PadButton::Up.mask());
     let _ = world.tick();
     assert_eq!(world.actors[0].move_state.world_z, 254);
-    assert_eq!(world.actors[0].move_state.world_x, 200);
+    assert_eq!(world.actors[0].move_state.world_x, 204);
 }
 
 #[test]

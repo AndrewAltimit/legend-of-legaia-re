@@ -218,6 +218,85 @@ impl World {
         out
     }
 
+    /// The free-angle sibling of [`Self::resolve_field_slide`]: resolve the
+    /// world-space walk vector `(wx, wz)` at `(x, z)` the way retail resolves
+    /// the d-pad mask it would have quantised to. Returns the vector to walk,
+    /// its sign bits and its heading.
+    ///
+    /// Retail resolves only the four cardinals; a pure diagonal passes
+    /// through, its two per-axis steps resolving each axis on its own
+    /// (`FUN_80046494`). The generalisation keeps that split by the same
+    /// boundary the eight-way decode draws:
+    ///
+    /// - a vector within 22.5 degrees of an axis is a **cardinal press**:
+    ///   the axis's bit goes through the retail resolver. Clear, the vector
+    ///   walks as it is. Blocked with a slide side, the vector turns onto the
+    ///   diagonal of the axis and the side the sweep picked - what the
+    ///   resolved mask walks - whichever way the small lean pointed; a
+    ///   symmetric dead end (no side) leaves the vector alone, and the
+    ///   per-axis step stops it as retail's does.
+    /// - any other vector is a **diagonal press**: it passes through, and the
+    ///   per-axis step ([`Self::advance_with_collision_vector`]) slides it
+    ///   along a wall by committing the free axis alone.
+    ///
+    /// The step that walks the result runs the walk's own probes, so the
+    /// resolve only ever picks among moves the collision then allows: it
+    /// cannot carry the player off the mesh.
+    ///
+    /// REF: FUN_80046494
+    pub fn resolve_field_slide_vector(
+        &self,
+        (wx, wz): (f32, f32),
+        x: i16,
+        z: i16,
+    ) -> ((f32, f32), u16, i16) {
+        let bits_of = |wx: f32, wz: f32| -> u16 {
+            let mut b = 0u16;
+            if wz > f32::EPSILON {
+                b |= 0x1000;
+            } else if wz < -f32::EPSILON {
+                b |= 0x4000;
+            }
+            if wx > f32::EPSILON {
+                b |= 0x2000;
+            } else if wx < -f32::EPSILON {
+                b |= 0x8000;
+            }
+            b
+        };
+        let heading_of = |wx: f32, wz: f32| -> i16 {
+            ((wx.atan2(wz) / std::f32::consts::TAU * 4096.0).round() as i32 & 0x0FFF) as i16
+        };
+        let unchanged = ((wx, wz), bits_of(wx, wz), heading_of(wx, wz));
+        // tan(22.5 degrees): the eight-way decode's cardinal / diagonal edge.
+        const CARDINAL_SLOPE: f32 = 0.414_213_57;
+        let (ax, az) = (wx.abs(), wz.abs());
+        let cardinal = if az > 0.0 && ax <= az * CARDINAL_SLOPE {
+            if wz > 0.0 { 0x1000 } else { 0x4000 }
+        } else if ax > 0.0 && az <= ax * CARDINAL_SLOPE {
+            if wx > 0.0 { 0x2000 } else { 0x8000 }
+        } else {
+            return unchanged;
+        };
+        let resolved = self.resolve_field_slide(cardinal, x, z);
+        let side = resolved & !cardinal & 0xF000;
+        if side == 0 {
+            return unchanged;
+        }
+        let unit = |b: u16, pos: u16, neg: u16| -> f32 {
+            if b & pos != 0 {
+                1.0
+            } else if b & neg != 0 {
+                -1.0
+            } else {
+                0.0
+            }
+        };
+        let rx = unit(resolved, 0x2000, 0x8000);
+        let rz = unit(resolved, 0x1000, 0x4000);
+        ((rx, rz), resolved & 0xF000, heading_of(rx, rz))
+    }
+
     /// Retail's actor-collision direction test: from the CURRENT position
     /// `(x, z)`, take the three probe points of `FIELD_ACTOR_PROBES` row
     /// `dir` (same `(x + dx, z - dz)` convention as the wall probes) and
