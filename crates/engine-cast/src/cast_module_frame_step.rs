@@ -1559,6 +1559,10 @@ pub const CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     // chitei2_cort_pre_mystic_shield__AC
     (0xAC, 5, 34, 3),
     (0xAC, 5, 43, 2),
+    // rugi_rogue_pre_element_change__AF
+    (0xAF, 1, 0, 3),
+    (0xAF, 1, 20, 4),
+    (0xAF, 1, 57, 3),
     // rugi_rogue_pre_rogue_thunder__B1
     (0xB1, 1, 0, 3),
     (0xB1, 1, 4, 4),
