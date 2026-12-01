@@ -1117,6 +1117,13 @@ engine verdict:
   go to the child as `LEGAIA_SEAT_PAGE_MARK` (`retail_page_mark`) and are
   seated on the frame it captures (`World::seat_page_mark_frame`).
 
+  The hands' and pager triangles' bob is a timer of the same primitive
+  (`0x801C6010 + kind*4`, vsyncs since the call arrived where it stands).
+  A menu or battle state hands the child the four timers, taken back by the
+  display lag, as `LEGAIA_SEAT_CURSOR_TIMERS` (`retail_cursor_timers`), and
+  they are seated on the capture frame (`World::seat_pause_cursor_timers`):
+  the pause screens' hands and the battle item and magic windows' hand.
+
   The `cort_evolved_pre_battle` walls that still read differently are not
   a scroller's: they sample texture page `(512, 0)` through CLUT
   `(16, 502)` (the state's display list), outside both `jouine` scroller
