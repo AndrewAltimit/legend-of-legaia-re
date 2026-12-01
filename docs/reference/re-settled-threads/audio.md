@@ -509,6 +509,14 @@ cast channel's residual is therefore a term of the comparison (its one offset pe
 absorb a step that changes arm by arm), not a cue the player hears late. What would still close
 the number: the cast render delaying each ring cue by retail's step on that arm, in the oracle.
 
+Where a frame's work ends well inside its step, the key sits at the work's end, not the step's: the
+pacer reads the frame's time after the drain (`jal 0x800173BC` at `0x8001703C`) and stores it to
+`DAT_80084098`, and on the steal's step-`2` and step-`3` frames that time is `1.3..2.7` vsyncs. Big
+Wave's whole-step onset was read on step-`4` frames, the clamp's rung, where the recorded time names
+no point short of the step. The cast render
+holds each batch to the vsync of the frame's recorded time where its step track carries one
+([a ring cue keys on the vsync its drain ran in](../../subsystems/audio.md#a-ring-cue-keys-on-the-vsync-its-drain-ran-in)).
+
 What is left is the oracle's, not the game's: a cast render that delays each ring cue by retail's step on that arm. The `cast_steps` channel, which runs the cast on a recording's own steps, does that ([a ring cue keys at its frame's end](../../subsystems/audio.md#a-ring-cue-keys-at-its-frames-end)); `cast`, on the engine's steps, does not.
 
 ### No script changes the BGM word inside a swap's read

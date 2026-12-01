@@ -1361,6 +1361,7 @@ impl World {
         let Some(want) = self.battle.pending_frame_step.take() else {
             return;
         };
+        self.battle.retail_frame_cost = self.battle.pending_frame_cost.take();
         if self.battle.frame_clock.step != want {
             let tick = self.clock.display_frames;
             self.battle.frame_clock.retime_frame(tick, want);
@@ -1397,6 +1398,7 @@ impl World {
         // A key the film never saw leaves the engine's own step in place.
         if let Some(want) = track.arm(state, phase) {
             self.battle.pending_frame_step = Some(want);
+            self.battle.pending_frame_cost = track.last_cost();
             self.battle.pending_frame_step_from = u64::MAX;
         }
     }
@@ -1434,6 +1436,7 @@ impl World {
             return;
         };
         self.battle.pending_frame_step = Some(want);
+        self.battle.pending_frame_cost = track.last_cost();
         self.battle.pending_frame_step_from = self.battle_frame_id();
     }
 

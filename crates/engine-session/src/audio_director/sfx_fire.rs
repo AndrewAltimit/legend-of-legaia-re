@@ -542,7 +542,20 @@ impl<S: AudioSink> AudioDirector<S> {
             // batch the step instead. No play path sets it.
             let now = world.clock.display_frames;
             if !ops.is_empty() {
-                let due = now + u64::from(world.battle_frame_step().max(1));
+                let step = u64::from(world.battle_frame_step().max(1));
+                // A film's step track that carries retail's frame times keys
+                // each batch on the vsync the drain ran in
+                // (`LEGAIA_DIAG_CAST_RING_AT_FRAME_COST`): `FUN_80016B6C`
+                // drains at its head and reads the frame's time after
+                // (`jal 0x800173BC` at `0x8001703C`, stored `0x800170B8`),
+                // so the key falls inside the frame's work, not at its step.
+                let hold = match world.battle.retail_frame_cost {
+                    Some(cost) if ring_at_frame_cost() => {
+                        (u64::from(cost) / HBLANKS_PER_VSYNC).clamp(1, step)
+                    }
+                    _ => step,
+                };
+                let due = now + hold;
                 self.ring_held.push((due, std::mem::take(&mut ops)));
             }
             while self.ring_held.first().is_some_and(|(due, _)| *due <= now) {
@@ -759,6 +772,16 @@ impl<S: AudioSink> AudioDirector<S> {
     pub fn clear_sfx(&mut self) {
         self.sfx_sched.clear();
     }
+}
+
+/// Hblanks in one NTSC vsync, the unit of the pacer's frame times.
+const HBLANKS_PER_VSYNC: u64 = 263;
+
+/// Whether the harness holds battle ring cues by their frame's measured time
+/// rather than its step (`LEGAIA_DIAG_CAST_RING_AT_FRAME_COST`, read once).
+fn ring_at_frame_cost() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LEGAIA_DIAG_CAST_RING_AT_FRAME_COST").is_ok())
 }
 
 /// Whether the harness holds battle ring cues to their frame's end

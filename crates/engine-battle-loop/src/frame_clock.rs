@@ -1263,6 +1263,10 @@ impl BattleFrameClock {
     }
 }
 
+/// One retail frame of a [`RetailStepTrack`]: its step and, where the track
+/// has it, its measured time in hblanks.
+type TrackFrame = (u8, Option<u16>);
+
 /// A retail recording's frame steps, per action-SM key, for a film that wants
 /// the frame's cost taken out of what it scores (`--retail-steps` in
 /// `scripts/ci/cast-sequence.py`). Retail's step is the emulated machine's
@@ -1271,8 +1275,11 @@ impl BattleFrameClock {
 /// only samples. A harness seat: no play path installs one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RetailStepTrack {
-    /// `(action state, module phase)` to the step of each retail frame under it.
-    frames: std::collections::BTreeMap<(u8, u8), Vec<u8>>,
+    /// `(action state, module phase)` to the step of each retail frame under
+    /// it, with the frame's measured time in hblanks where the track has it.
+    frames: std::collections::BTreeMap<(u8, u8), Vec<TrackFrame>>,
+    /// The frame time [`Self::next_step`] last handed out.
+    last_cost: Option<u16>,
     /// Passes the engine has run under each key since the film began.
     passes: std::collections::BTreeMap<(u8, u8), usize>,
     /// Whether the film has begun ([`Self::arm`]). The recording's frames
@@ -1285,23 +1292,39 @@ pub struct RetailStepTrack {
 }
 
 impl RetailStepTrack {
-    /// Parse `state phase step` lines, one retail frame each, in film order.
+    /// Parse `state phase step [cost]` lines, one retail frame each, in film
+    /// order. `cost` is the frame's time in hblanks as the pacer stored it
+    /// (`DAT_80084098`, `scripts/mednafen/drive-timeline.py`).
     pub fn parse(text: &str) -> Self {
         let mut track = Self::default();
         for line in text.lines() {
-            let f: Vec<u8> = line
+            let f: Vec<u16> = line
                 .split_whitespace()
                 .filter_map(|w| w.parse().ok())
                 .collect();
-            if let [state, phase, step] = f[..] {
-                track
-                    .frames
-                    .entry((state, phase))
-                    .or_default()
-                    .push(step.max(1));
-            }
+            let (key, step, cost) = match f[..] {
+                [state, phase, step] => ((state, phase), step, None),
+                [state, phase, step, cost] => ((state, phase), step, Some(cost)),
+                _ => continue,
+            };
+            let (Ok(state), Ok(phase), Ok(step)) =
+                (u8::try_from(key.0), u8::try_from(key.1), u8::try_from(step))
+            else {
+                continue;
+            };
+            track
+                .frames
+                .entry((state, phase))
+                .or_default()
+                .push((step.max(1), cost));
         }
         track
+    }
+
+    /// The measured time (hblanks) of the frame whose step
+    /// [`Self::next_step`] or [`Self::arm`] last returned.
+    pub fn last_cost(&self) -> Option<u16> {
+        self.last_cost
     }
 
     /// The step of the pass that opens after one just run under this key:
@@ -1316,9 +1339,10 @@ impl RetailStepTrack {
         }
         let frames = self.frames.get(&(state, phase))?;
         let n = self.passes.entry((state, phase)).or_default();
-        let step = frames.get(*n).or(frames.last()).copied();
+        let frame = frames.get(*n).or(frames.last()).copied();
         *n += 1;
-        step
+        self.last_cost = frame.and_then(|(_, c)| c);
+        frame.map(|(step, _)| step)
     }
 
     /// The film began on a pass the engine has just run, which left the
@@ -1528,6 +1552,19 @@ mod tests {
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(81, 0), Some(2));
+    }
+
+    /// A line's fourth column is the frame's measured time, handed out with
+    /// its step; a three-column line carries none.
+    #[test]
+    fn the_step_track_carries_each_frames_time() {
+        let mut t = RetailStepTrack::parse("30 0 2 408\n30 0 3\n30 0 3 702\n");
+        assert_eq!(t.arm(30, 0), Some(2));
+        assert_eq!(t.last_cost(), Some(408));
+        assert_eq!(t.next_step(30, 0), Some(3));
+        assert_eq!(t.last_cost(), None);
+        assert_eq!(t.next_step(30, 0), Some(3));
+        assert_eq!(t.last_cost(), Some(702));
     }
 
     #[test]

@@ -698,7 +698,13 @@ impl PlayWindowApp {
                     || (s == state
                         && (p > phase || (p == phase && w.battle_ctx.frame_timer <= word)))
             });
-        if rec.start.is_none() && at_arm && self.capture_gate_met() {
+        // `LEGAIA_DIAG_AUDIO_WAV_FROM_TICK=<tick>`: a state with no gate (a
+        // field state) opens the recording on the tick its still is taken.
+        let from_tick = std::env::var("LEGAIA_DIAG_AUDIO_WAV_FROM_TICK")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .is_some_and(|t| tick >= t);
+        if rec.start.is_none() && at_arm && (self.capture_gate_met() || from_tick) {
             use legaia_engine_audio::spu::VoiceBus;
             // The cue voices sounding at the gate. With
             // `LEGAIA_DIAG_AUDIO_WAV_FRESH=1` they leave the recording: they are

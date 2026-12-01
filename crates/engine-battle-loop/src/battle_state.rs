@@ -1168,6 +1168,13 @@ pub struct BattleState {
     /// A film's retail frame steps (`RetailStepTrack`): a harness seat that
     /// outranks the arm table and the default.
     pub retail_step_track: Option<crate::frame_clock::RetailStepTrack>,
+    /// The retail frame time (hblanks) the step track names for the frame
+    /// [`Self::pending_frame_step`] opens, handed on with it.
+    pub pending_frame_cost: Option<u16>,
+    /// The retail frame time (hblanks) of the battle frame in flight, off a
+    /// film's step track: where retail's drain keys the frame's ring cues. A
+    /// harness seat.
+    pub retail_frame_cost: Option<u16>,
     /// A film's retail `rand()` word per battle frame (`RetailRandTrack`): a
     /// harness seat the frame driver's pass seats ahead of its draws.
     pub retail_rand_track: Option<crate::frame_clock::RetailRandTrack>,
@@ -2142,6 +2149,8 @@ impl BattleState {
             pass_close_deferred: false,
             pending_frame_step_from: 0,
             retail_step_track: None,
+            pending_frame_cost: None,
+            retail_frame_cost: None,
             retail_rand_track: None,
             effect_walk_cost: 0,
             death_game_deal_seat: None,

@@ -209,6 +209,7 @@ CAST_STEP_STATES = {
     "zenoir_summon_mid_cast": 1650,
     "theeder_summon_mid_cast": 1900,
     "evil_medallion_rage_battle": 800,
+    "gi_delilas_blazing_slash_mid_cast": 1300,
 }
 CAST_DONE_TAIL = 20
 CAST_RECORD_SECONDS = 40
@@ -537,6 +538,9 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         # after the pass that pushed it (`LEGAIA_DIAG_CAST_RING_AT_FRAME_END`); on
         # the engine's own steps that lag is on steps retail does not run.
         env["LEGAIA_DIAG_CAST_RING_AT_FRAME_END"] = "1"
+        # A track whose lines carry the frame's measured time (hblanks, the
+        # pacer's ring) keys each batch on the vsync its drain ran in instead.
+        env["LEGAIA_DIAG_CAST_RING_AT_FRAME_COST"] = "1"
         manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
         if (st := state_file(label, library, manifest)) and (at := band_instant(st)):
             env["LEGAIA_DIAG_CAST_STEP_ARM"] = at

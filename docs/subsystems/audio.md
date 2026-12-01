@@ -4331,6 +4331,16 @@ The same track reads `0.999` in `mei_house_inside` and `menu_status_town`, where
 sounds. The plain `track` rows of these states keep the river's energy (`0.78` to `0.98`,
 `+0.2` to `+1.7` dB): they guard the score's place, not its sound.
 
+The engine's own river differs from retail's only in where its loop stands. Recorded from the
+seeded `rimelm_npc_press_tetsu` (the capture child's mix from its still's tick, `LEGAIA_DIAG_AUDIO_WAV_FROM_TICK`, music bus silent) and
+mixed over the track render, it sounds at retail's level (`+0.04` dB) and reads `0.68`: half-second
+windows alternate `2` to `3.5` dB over and under the recording with a period near `5.5` s. The
+river's three voices (`16..18`, pitches `0x3AB`, `0x376`, `0x3E2`) loop one sample whose loop
+section is `57120` samples, `5.3` to `6.0` s at those pitches (read off the state's SPU RAM and
+voice registers), so the windows are the loop's own swell, a seed keying it at scene entry against
+a state that keyed it long before. The voices themselves are retail's register for register
+([measured](#positional-sound-emitters)); nothing in the port's river differs.
+
 <a id="the-cast-channel"></a>
 **The cast channel.** A battle state mid-cast keeps sounding what the cast keys after its instant:
 its CD-XA voice, its cue ring, the victims' reaction cues. The fifth channel, **`cast`**
@@ -4718,7 +4728,7 @@ seats the seek there too (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, harness-only).
 
 <a id="rages-string-sounds-retails-cues"></a>
 **Rage's string sounds retail's cues; what its rows keep is time.** On retail's target (seat `5`)
-the rows read `cast` `0.633` and `cast_core` `0.350`. Split into quarter-seconds and each fitted at
+the rows read `cast` `0.633` and `cast_core` `0.829`. Split into quarter-seconds and each fitted at
 its own lag within `40` vsyncs, the `cast_core` windows read `0.89` to `1.00` with the level within
 `0.5` dB, at lags that walk from `0` to `-6` vsyncs over the string: the cues, their pitch and their
 level are retail's, and one lag per cast cannot hold a string whose strikes drift apart. Frame-stepped
@@ -4734,12 +4744,34 @@ acting seat's cast begin (`0x28` / `0x3C`) unless the state names a band instant
 enters neither, so the track stayed unarmed and the run was the engine's own clock with the ring held.
 The channel now opens such a track on the capture's gate (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`), where
 the recording opens; on it each cue keys within one or two vsyncs of retail's push plus its frame
-step, and Rage's `cast_core_steps` reads `0.972` (`0.855` unarmed), `cast_steps` `0.730` (`0.701`).
+step, and Rage's `cast_core_steps` read `0.972` (`0.855` unarmed), `cast_steps` `0.730` (`0.701`), on the step hold.
 `player_steal_skeleton_pre`, the other party strike with a step track, reads `0.690` and `0.656`
 on it, from `0.721` and `0.703` unarmed: its cues key within a vsync of retail's push plus step, and
 what moves the score is whether the onset sits a whole step or the frame's work after the push,
-which no fixed hold fits on both strings (a hold of `1` vsync reads Rage `0.990` and the steal
-`0.515`; `2` reads `0.977` and `0.668`). Harness-only.
+which no fixed hold fits on both strings ([below](#a-ring-cue-keys-on-the-vsync-its-drain-ran-in)).
+Harness-only.
+
+<a id="a-ring-cue-keys-on-the-vsync-its-drain-ran-in"></a>
+**A ring cue keys on the vsync its drain ran in.** `FUN_80016B6C` drains the ring at its head
+(`0x80016BF8`) and only after the frame's remaining work reads the frame's time (`jal 0x800173BC` at
+`0x8001703C`), which it stores to the ring `DAT_80084098` (`sh s0,0x0(v1)` at `0x800170B8`) before it
+waits out the step. So a cue sounds inside the frame's work, not at the step's end: on the steal's
+step-`2` frames that work runs `1.3..1.6` vsyncs and on its step-`3` frames `1.5..2.7`
+(`drive-timeline.py`'s `frame_cost` column, the pacer's newest sample). The cast channels' step
+tracks now carry each frame's time as a fourth column (`RetailStepTrack`, `BattleState::retail_frame_cost`),
+and a held ring batch keys on the vsync that time ends in, `cost / 263` whole vsyncs into the frame
+and at least one (`LEGAIA_DIAG_CAST_RING_AT_FRAME_COST`); a track line without a time keeps the step.
+On the tracks recorded with times the `cast_steps` / `cast_core_steps` rows read:
+
+| State | Held a step | Held to the drain's vsync |
+|---|---|---|
+| `player_steal_skeleton_pre` | `0.690` / `0.656` | `0.837` / `0.897` |
+| `evil_medallion_rage_battle` | `0.730` / `0.972` | `0.747` / `0.977` |
+| `gi_delilas_blazing_slash_mid_cast` | `0.866` / `0.998` | `0.890` / `0.998` |
+
+Zenoir, Theeder and Guilty Cross read the same either way, to `0.001`. Rounding the time to the
+nearest vsync instead reads the steal `0.823` / `0.740`. Rage's step-`4` frames store the clamp `0x2BC`,
+which names no time past it. Harness-only, as the hold is.
 
 The port runs the selector on every battle frame (`World::tick_voice_seek_selector`, over
 `legaia_engine_battle_vm::battle_voice`) and its `0x0A` waits on the seek. The seek leaves from where
