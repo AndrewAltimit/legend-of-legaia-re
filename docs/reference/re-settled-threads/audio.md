@@ -32,6 +32,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [bse.dat record columns and the gp+0x678 consumers](#bsedat-record-columns-and-the-gp0x678-consumers)
 - [No second bse dat record family](#no-second-bse-dat-record-family)
 - [When does a ring cue sound against the frame that pushed it?](#when-does-a-ring-cue-sound-against-the-frame-that-pushed-it)
+- [How long does a summon's seek hold its voice?](#how-long-does-a-summons-seek-hold-its-voice)
 
 ## Threads
 
@@ -566,6 +567,37 @@ separated, and the port holds `dur`. Grade `disassembly` + `capture`. Port:
 `AudioState::battle_xa_busy_frames` (the word, `dur` vsyncs), the applier hold in
 `World::tick_sideband_token`.
 
+
+### How long does a summon's seek hold its voice?
+
+*Status:* resolved (on mednafen; the order by disassembly) - grade `disassembly` + `capture`
+
+**Answer.** Two seeks stand ahead of a summon's head cue, in an order the disassembly fixes: the
+battle's seek-ahead selector `FUN_8004DA00` sends the drive to the caster's file once the
+side-band stage `ctx[+0x276]` drops, and the module's seek arm polls the stage, then seeks to its
+clip file with `FUN_8003EAE4` (`FUN_8005C160(2, ...)`, the `CdlSetloc`, then
+`FUN_8005C034(0x15, ...)`, `CdlSeekL`, `0x8003EB50..0x8003EB6C`) and polls it on a later arm with
+`FUN_8003F2B8(1)`, a bare `CdSync(1)` against `CdlComplete` (`jal 0x8005BE8C` at `0x8003F2FC`). No
+constant stands between them, so the hold is the drive's answer to the seek. Frame-stepped under
+mednafen (`scripts/mednafen/drive-timeline.py`), every seek of the five summon states fits one law,
+`0.3` s plus a full-disc traverse a second, plus two vsyncs of logical seek, and the port runs it
+([the drive holds a summon's voice](../../subsystems/audio.md#the-drive-holds-a-summons-voice),
+`battle_cd_drive`). On it the cast channel places Theeder's, Nighto's and Gilium's voices `6.5` to
+`7.8` vsyncs after mednafen's and Orb's and Swordie's within `3.2`, inside its
+[seek window](../../subsystems/audio.md#the-cast-channels-seek-window); what those residuals keep
+is the band ahead of the module, whose arm-by-arm spacing matches mednafen's to `2..4` vsyncs
+([where it sits](../../subsystems/audio.md#where-a-voices-lateness-sits)). From the cast's top the
+band is retail's: a PCSX-Redux film of Theeder from `theeder_pre_cast_vs_gobu_gobu` runs `0x32`,
+`0x33` and `0x34` `16`, `34` and `60` vsyncs on both sides, with the stage drop at `+106`, arm 1 at
+`+110`, arm 3 at `+230` and the voice at `+231`.
+
+PCSX-Redux is not a second drive model. Its `CdlSeekL` / `CdlSeekP` (`src/core/cdrom.cc`) complete
+after `0x800` CPU cycles when the previous seek has finished and four sectors' read time otherwise,
+whatever the distance, so its module poll waits `4` vsyncs where mednafen's law holds `22` (Nova,
+Freed) to `30` (Orb); mednafen's seek grows with the distance (`CalcSeekTime`). On Theeder the
+two read arm 1's hold `1` vsync against `32`. The port keeps mednafen's law, its one model of a
+drive. No console has been timed: a console's seek is the one number that would move the law, and
+neither emulator is evidence about it, as for [a clip's start](#threads).
 
 ### Does the score's calc run once a vsync across a summon?
 

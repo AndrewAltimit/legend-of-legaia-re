@@ -215,61 +215,6 @@ Answered questions: [settled battle / arts / level-up](re-settled-threads/battle
 
 Answered questions: [settled audio](re-settled-threads/audio.md); falsified readings: [audio / sound driver](re-do-not-re-walk.md#audio--sound-driver).
 
-### How long does a summon's seek hold its voice?
-
-*Status:* partial (measured; the band ahead of the module is retail's from the cast's top on PCSX-Redux, and the seek's length waits on a real console)
-
-The drive's two seeks ahead of the head cue are modelled
-([the drive holds a summon's voice](../subsystems/audio.md#the-drive-holds-a-summons-voice)), and so is
-their order against the side-band read: the selector seeks once the stage `ctx[+0x276]` drops, and the
-module's seek arm polls the stage before its own seek
-([the selector seeks when the side-band drops](../subsystems/audio.md#the-selector-seeks-when-the-side-band-drops)).
-With those, the cast channel fits Theeder's, Nighto's and Gilium's voices `6.5` to `7.8` vsyncs after mednafen's and Orb's and Swordie's within `3.2` of it ([the seek window](../subsystems/audio.md#the-cast-channels-seek-window), [where it sits](../subsystems/audio.md#where-a-voices-lateness-sits)), inside the cast channel's seek
-window. What is not modelled is the band ahead of the module: the stage's drop against arm 1 is `8` vsyncs
-in on Theeder, about `7` on Gilium, `4` on Swordie and `0` on Orb, where the port's stand-in for the read
-(`30` vsyncs a slot and a first-slot seek) lands it within `5` of each. The band ahead of the module is
-not one length either: from the state to the flash, Theeder's `0x33` runs `7` vsyncs longer in the port
-(the invoke clip's cursor holds `3` ticks after its commit and its first effect record fires at cursor
-`~128`), and Swordie's `0x34` `5` longer to arm 1, while Orb's matches. `0x34`'s hold on the caster's
-`+0x1D9` is the port's now: the invoke clip's natural end commits idle in the pass that crosses it, and
-`0x34` leaves on the next (`0x80047A48..0x80047B58`, `0x801E4AD4..0x801E4ADC`), which is `60` vsyncs on the
-`0x86` film as on retail; the first-slot seek is refitted to `7` on that band.
-
-From the cast's top the band is retail's. A PCSX-Redux film of Theeder from
-`theeder_pre_cast_vs_gobu_gobu` (`cast-sequence.py`, the drive's seek seated on the recording's, a
-harness seat) runs `0x32`, `0x33` and `0x34` `16`, `34` and `60` vsyncs on both sides, the
-caster's invoke clip on the same cursor every vsync (held at `0` for one frame after the commit,
-then `8` a frame, the `ctx[+0x87C]` pair beside it), the side-band stage dropping `106` vsyncs after
-`0x32` opens, arm 1 at `+110`, arm 3 at `+230` and the voice at `+231` on both. So the `7` vsyncs of
-`0x33` and the cursor's three-tick hold read on `theeder_summon_mid_cast` belong to that state's seat
-and mednafen's frame cost, not to a band rule the port lacks. What is left is the drive alone: the
-seek's length on a console, against which neither emulator's is evidence.
-
-On the PCSX-Redux summon films the module's own poll arm waits `4` vsyncs where
-the mednafen-fitted model holds it `22` (Nova, Freed) to `30` (Orb) ticks. The
-[cast-sequence oracle](../tooling/cast-sequence-oracle.md#cd-seek-waits) absorbs
-the wait itself, but what the poll's pass starts (Nova's vortex, Orb's star
-burst) then runs that much behind, and the arm after the poll scores `.32`
-(Nova) and `.48` (Orb) on frames that otherwise match. Which drive is right is a
-real console's seek time; the frames are not evidence either way. The disassembly settles
-the order and not the length: the module's seek is `FUN_8003EAE4` (`FUN_8005C160(2, ...)`, the
-`CdlSetloc`, then `FUN_8005C034(0x15, ...)`, `CdlSeekL`, `0x8003EB50..0x8003EB6C`) and its poll
-`FUN_8003F2B8(1)` is a bare `CdSync(1)` against `CdlComplete` (`jal 0x8005BE8C`, `0x8003F2FC`), with no
-constant between them. How long the arm holds is the drive's answer, and mednafen's `CalcSeekTime`
-(the law the port's model takes) is that emulator's measured drive.
-
-The two emulators do not disagree as two drive models. PCSX-Redux's `CdlSeekL` / `CdlSeekP`
-(`src/core/cdrom.cc`) schedule the seek's completion at `0x800` CPU cycles when the previous seek has
-finished and `cdReadTime * 4` (four sectors at single speed, `53` ms) otherwise, whatever the distance,
-beside a comment list of per-game timing fixes; it models no seek at all. Mednafen's seek time grows
-with the distance (`CalcSeekTime`). On Theeder the two read: PCSX-Redux (`0x82` cast from
-`party_basic_attack_vs_gobu_gobu`) arm 1 at `433`, arm 2 one vsync later, the voice at `553`; mednafen
-(`theeder_summon_mid_cast`, `drive-timeline.py`) arm 1 at `+86`, the side-band stage dropping `8`
-vsyncs into it, arm 2 at `+118`, the voice at `+229`: arm 1's hold is `1` vsync against `32`, and arm 2,
-which waits on the band word, `119` against `110`. The port keeps mednafen's law, the one model of a
-drive; PCSX-Redux's number is not evidence about a console. What closes it is still a real console's
-seek time, and the band ahead of the module above.
-
 ### Why does Theeder's score not subtract out of its recording?
 
 *Status:* open (narrowed: a lost calc is the measured mechanism on mednafen; PCSX-Redux loses none over the same cast)
@@ -293,7 +238,10 @@ to a frame step. What is left is the score's held notes, not its keying and not 
 So retail keyed one note of that score a vsync later than a run from the top does. Standing the held
 notes on the state's SPU instead (decoder, pitch counter, envelope, one vsync short of the match for
 the port's KON lead) moved the cast row to `0.79` but cost the clean track rows a little, and it was
-not kept. Two readings are ruled out. The silent history's phase: seated on the state's index,
+not kept. Three readings are ruled out. The tone's loop hiding a vsync on the other two: the pad
+(`0x8008`, loop at `0x8038`) loops `666` blocks (`18648` samples) and a vsync moves its voices
+`75`, `113` and `169` samples at pitches `0x1A2`, `0x272` and `0x3AB`, so a one-vsync shift shows
+on every voice (read off the state's SPU RAM and voice registers). The silent history's phase: seated on the state's index,
 the keying differential reads no `key` or `voice` row on `2013` and the cast row does not move. A
 parked KON: the KON path never defers ([a key-on is never deferred](../subsystems/audio.md#a-key-on-is-never-deferred)).
 Watched over this cast, the calc is not once a vsync: mednafen loses two of `1079`, the vsyncs
