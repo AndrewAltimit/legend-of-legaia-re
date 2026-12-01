@@ -70,7 +70,15 @@ which reads the entry byte-wise to build each child's GPU sprite primitive.
 | `+3` | u8 | `h` | sprite height |
 | `+4` | u16 | `clut` | CLUT (CBA) id, copied to the primitive's CLUT field (`prim+0xe`) |
 | `+6` | u8 | `tpage` | texture-page byte, copied to the primitive's tpage field (`prim+0x16`) |
-| `+7` | u8 | - | unknown / reserved |
+| `+7` | u8 | - | padding: no reader ([below](#the-atlas-entrys-last-byte-has-no-reader)) |
+
+<a id="the-atlas-entrys-last-byte-has-no-reader"></a>
+**The last byte has no reader.** The init `FUN_801DE914` hands the atlas to the effect
+context as `ctx+4 = efect.dat + 8` (`0x801DEA28`), and a sweep of every image for the
+context pointer `0x8007BD30` and for the buffer pointer `0x8007BD5C` finds one reader of
+`ctx+4`: the walker `FUN_801E0088` (`lw t4,0x4(v0)` at `0x801E00E0`). It forms an entry
+twice (`0x801E0820`, `0x801E097C`) and reads `+0..+3` byte-wise, the `+4` halfword and the
+`+6` byte; nothing loads `+7`. Grade `disassembly`.
 
 The texel rectangle is `(u, v)..(u+w-1, v+h-1)`. The atlas carries only VRAM
 coordinates; the pixels are blitted at battle load.

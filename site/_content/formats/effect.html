@@ -120,7 +120,7 @@
       <tr><td><code>+3</code></td><td>u8</td><td><code>h</code></td><td>sprite height</td></tr>
       <tr><td><code>+4</code></td><td>u16</td><td><code>clut</code></td><td>CLUT (CBA) id, copied to the primitive's CLUT field (<code>prim+0xe</code>)</td></tr>
       <tr><td><code>+6</code></td><td>u8</td><td><code>tpage</code></td><td>texture-page byte, copied to the primitive's tpage field (<code>prim+0x16</code>)</td></tr>
-      <tr><td><code>+7</code></td><td>u8</td><td>-</td><td>unknown / reserved</td></tr>
+      <tr><td><code>+7</code></td><td>u8</td><td>-</td><td>padding: the walker <code>FUN_801E0088</code>, the atlas's one reader, loads <code>+0..+4</code> and <code>+6</code> and never <code>+7</code></td></tr>
     </tbody>
   </table></div>
   <p>The texel rectangle is <code>(u, v)..(u+w-1, v+h-1)</code> inside the page. The atlas carries only VRAM coordinates; the pixels are blitted at battle load (<a href="#effect-texels">where the pixels come from</a>).</p>

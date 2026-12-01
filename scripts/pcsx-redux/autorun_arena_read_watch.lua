@@ -27,6 +27,7 @@
 --   LEGAIA_ARM_AT  cold boot: vsync to arm at (default 130, past the EXE copy)
 --   LEGAIA_FRAMES  vsyncs to run after the load (default 1800)
 --   LEGAIA_PAD     pad schedule "vsync:BUTTON:hold,..." (e.g. "40:CROSS:4")
+--   LEGAIA_WATCH_RANGES  "label:0xLO:0xHI;..." replaces the watched regions
 --   LEGAIA_OUT_DIR output directory (arena_watch.csv, arena_watch.summary.txt)
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
@@ -50,8 +51,19 @@ local RANGES = {
     { "menu_run_c",     0x801EA440, 0x801EB340 },
     { "menu_moves",     0x801EB400, 0x801EB950 },
 }
+-- LEGAIA_WATCH_RANGES="label:lo:hi;..." (hex, hi exclusive) replaces the
+-- table above and drops the Exec watches below: any other window watched the
+-- same way (a battle record's word, read off the state before the run).
+local WATCH_RANGES = probe.getenv("LEGAIA_WATCH_RANGES", "")
+if WATCH_RANGES ~= "" then
+    RANGES = {}
+    for item in string.gmatch(WATCH_RANGES, "[^;]+") do
+        local label, lo, hi = string.match(item, "([^:]+):0[xX](%x+):0[xX](%x+)")
+        if label then RANGES[#RANGES + 1] = { label, tonumber(lo, 16), tonumber(hi, 16) } end
+    end
+end
 -- (label, entry, end) watched Exec on every instruction.
-local EXECS = {
+local EXECS = WATCH_RANGES ~= "" and {} or {
     { "x_rev_mode_param", 0x8006ACBC, 0x8006ACC0 },
     { "x_rev_clear_wa",   0x8006B6A8, 0x8006B6AC },
     { "x_frag_s_8005126c", 0x8005126C, 0x8005133C },

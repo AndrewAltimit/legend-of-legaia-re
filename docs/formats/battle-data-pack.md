@@ -1107,6 +1107,16 @@ reader in any image on the disc. Every action-table consumer indexes `base + ind
 slots or reads `+0x58`/`+0xAC`, and `+0x5C` (= slot `0x17`) falls outside every consumer's range.
 The CLUT upload uses the file-header fields `file+0x04`/`+0x08`, not this word.
 
+**At run time.** A read watch catches any reader, however it forms the address. Over the
+three party members' `+0x5C` words, located off `0x801C9360 + char*4` in the state
+(`autorun_arena_read_watch.lua`, `LEGAIA_WATCH_RANGES`), on
+`battle_garmel_party_vahn_tornado_flame_open` and `battle_garmel_party_noa_frost_breath_open`
+(two arts strings and their victory, `2400` vsyncs each) the word takes no read while the battle
+runs. The control, Vahn's `+0x58` beside it, is read by the anim commit (`0x8004B710` in
+`FUN_8004AD80`) and the arts driver (`0x801EF2D0`) in both runs. The only accesses come after the
+battle's teardown has handed the heap to the field, which clears and reuses it (`0x8003D2A4`,
+`0x8001A5F0`). Grade `disassembly` + `capture`.
+
 **Coverage.** The negative is re-derived word-wise from bytes, not from the Ghidra dump corpus,
 over `SCUS_942.54` plus all **83** mapped overlay images - 518,656 instruction words. There are
 **eight** word-width (`lw`/`sw`) accesses at displacement `0x5c` with a base register other than
@@ -1417,9 +1427,9 @@ the player files.
 
 ## Open questions
 
-- **A pre-biased `+0x5C` reader** is the one shape the
-  [no-reader sweep](#the-0x5c-no-reader-sweep) cannot exclude by scanning; a read-watchpoint on
-  the word would settle it.
+None. The one shape the [no-reader sweep](#the-0x5c-no-reader-sweep) could not exclude by
+scanning, a reader that reaches `+0x5C` off a pre-biased base, is answered by a read watch on the
+word ([below the sweep](#the-0x5c-no-reader-sweep)): no read lands on it while the battle runs.
 
 Settled, with the section that carries the evidence: Noa's swapped sections 2 and 3 follow her
 record's equip bytes ([Descriptor table](#descriptor-table)); the victory counter is advanced by
