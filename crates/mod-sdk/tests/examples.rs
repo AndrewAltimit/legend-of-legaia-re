@@ -65,7 +65,7 @@ fn every_example_builds_without_errors_or_warnings() {
 fn the_harbor_events_compile_into_the_pack() {
     let out = build(&example("harbor-quest"), None);
     let pack = out.pack.expect("built");
-    assert_eq!(pack.cutscenes.cutscenes.len(), 4);
+    assert_eq!(pack.cutscenes.cutscenes.len(), 5);
     let map = &pack.maps["harbor"];
     let master = map.npcs.iter().find(|n| n.id == "harbor_master").unwrap();
     assert_eq!(master.cutscene.as_deref(), Some("harbor_master_talk"));
@@ -268,7 +268,7 @@ fn every_example_runs_headless_in_the_engine() {
             .iter()
             .filter(|c| c.what.starts_with("cutscene "))
             .count(),
-        4,
+        5,
         "{checks:#?}"
     );
 }

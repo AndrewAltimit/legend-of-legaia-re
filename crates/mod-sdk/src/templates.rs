@@ -42,6 +42,10 @@ pub const TEMPLATES: &[Template] = &[
                 include_str!("../../../packs/examples/harbor-quest/events/harbor.event"),
             ),
             (
+                "items.toml",
+                include_str!("../../../packs/examples/harbor-quest/items.toml"),
+            ),
+            (
                 "maps/harbor.toml",
                 include_str!("../../../packs/examples/harbor-quest/maps/harbor.toml"),
             ),

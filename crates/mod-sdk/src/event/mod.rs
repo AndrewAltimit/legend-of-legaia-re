@@ -721,24 +721,31 @@ fn ask_step(
 }
 
 fn warp_step(rest: &[Tok]) -> Result<Step, String> {
-    const USAGE: &str = "write `warp map <map> [spawn]` or `warp scene <name> [x z] [facing=N]`";
+    const USAGE: &str = "write `warp map <map> [spawn] [then=<cutscene>]` or `warp scene <name> [x z] [facing=N] [then=<cutscene>]`";
     let mut words = Vec::new();
     let mut facing = None;
+    let mut then = None;
+    let mut raw_to = None;
     for t in rest {
         match t {
             Tok::Word(w) => words.push(w.as_str()),
             Tok::Pair(k, v) if k == "facing" => facing = Some(value(v)?),
-            Tok::Pair(k, v) if k == "to" => {
-                if rest.len() != 1 {
-                    return Err("`warp to=` stands alone".into());
-                }
-                let mut t = toml::Table::new();
-                t.insert("do".into(), "warp".into());
-                t.insert("to".into(), value(v)?);
-                return typed("warp", toml::Value::Table(t));
-            }
+            Tok::Pair(k, v) if k == "then" => then = Some(value(v)?),
+            Tok::Pair(k, v) if k == "to" => raw_to = Some(value(v)?),
             _ => return Err(USAGE.into()),
         }
+    }
+    if let Some(to) = raw_to {
+        if !words.is_empty() || facing.is_some() {
+            return Err("`warp to=` takes no other place".into());
+        }
+        let mut t = toml::Table::new();
+        t.insert("do".into(), "warp".into());
+        t.insert("to".into(), to);
+        if let Some(n) = then {
+            t.insert("then".into(), n);
+        }
+        return typed("warp", toml::Value::Table(t));
     }
     let mut to = toml::Table::new();
     match words.as_slice() {
@@ -780,6 +787,9 @@ fn warp_step(rest: &[Tok]) -> Result<Step, String> {
     let mut t = toml::Table::new();
     t.insert("do".into(), "warp".into());
     t.insert("to".into(), toml::Value::Table(to));
+    if let Some(n) = then {
+        t.insert("then".into(), n);
+    }
     typed("warp", toml::Value::Table(t))
 }
 
@@ -966,35 +976,42 @@ pub fn step_line(s: &Step) -> String {
 
 fn sugar_line(s: &Step) -> Option<String> {
     match s {
-        Step::Warp { to } => {
+        Step::Warp { to, then } => {
             use legaia_expansion_format::map::ExitTarget;
             use legaia_expansion_format::refs::DiscRef;
-            Some(match to {
-                ExitTarget::Map { map, spawn } if is_bare(map) => {
-                    if spawn.is_empty() {
-                        format!("warp map {map}")
-                    } else if is_bare(spawn) {
-                        format!("warp map {map} {spawn}")
-                    } else {
-                        return None;
+            let then = match then {
+                Some(n) if is_bare(n) => format!(" then={n}"),
+                Some(_) => return None,
+                None => String::new(),
+            };
+            Some(
+                match to {
+                    ExitTarget::Map { map, spawn } if is_bare(map) => {
+                        if spawn.is_empty() {
+                            format!("warp map {map}")
+                        } else if is_bare(spawn) {
+                            format!("warp map {map} {spawn}")
+                        } else {
+                            return None;
+                        }
                     }
-                }
-                ExitTarget::Retail {
-                    scene: DiscRef::Scene { name },
-                    tile,
-                    facing,
-                } if is_bare(name) => {
-                    let mut l = format!("warp scene {name}");
-                    if let Some([x, z]) = tile {
-                        l += &format!(" {x} {z}");
+                    ExitTarget::Retail {
+                        scene: DiscRef::Scene { name },
+                        tile,
+                        facing,
+                    } if is_bare(name) => {
+                        let mut l = format!("warp scene {name}");
+                        if let Some([x, z]) = tile {
+                            l += &format!(" {x} {z}");
+                        }
+                        if *facing != 0 {
+                            l += &format!(" facing={facing}");
+                        }
+                        l
                     }
-                    if *facing != 0 {
-                        l += &format!(" facing={facing}");
-                    }
-                    l
-                }
-                _ => return None,
-            })
+                    _ => return None,
+                } + &then,
+            )
         }
         Step::Branch {
             requires: r,

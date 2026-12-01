@@ -83,8 +83,8 @@ Each step is a table whose `do` key names it; the [modding SDK](../guides/moddin
 | `start_track` / `join` | `track` | Starts a named track; waits for one to finish. |
 | `lock` / `unlock` | - | Holds or frees the player midway. |
 | `battle` / `boss` | `formation` / `boss` | Ends the cutscene on a `battle.toml` fight. |
-| `warp` | `to` | Ends the cutscene and leaves the way a map exit does: `{ kind = "map", map, spawn }` or `{ kind = "retail", scene, tile, facing }` ([exits](expansion-pack-maps.md)). |
-| `give_item` / `take_item` | `item`, `count` | A retail item. |
+| `warp` | `to`, `then` | Ends the cutscene and leaves the way a map exit does: `{ kind = "map", map, spawn }` or `{ kind = "retail", scene, tile, facing }` ([exits](expansion-pack-maps.md)); `then` plays a cutscene once the player has arrived. |
+| `give_item` / `take_item` | `item`, `count` | A retail id or a pack item key ([item references](expansion-pack-items.md#item-references)). |
 | `gold` | `amount` | Gives (or takes) gold. |
 | `give_card` | `card` | A `cards.toml` card. |
 | `start_quest` | `quest` | Starts a quest (its start line and fight follow as usual). |
@@ -164,12 +164,12 @@ Errors stop the pack loading; warnings do not.
 | A track no `start_track` starts | warning |
 | A hook naming a cutscene that does not exist, or an arrival cutscene bound to another map | error |
 | A boss `intro` or `outro` that starts a fight or a warp of its own | error |
-| A `warp` to a map or spawn the pack lacks, or to a retail target an exit could not take | error |
+| A `warp` to a map or spawn the pack lacks, or to a retail target an exit could not take; a `then` that does not exist or plays on another map | error |
 | A `banner` line past 40 characters | warning |
 
 ## Gaps
 
 - The field draws the party leader only, so the other party members cannot be moved.
 - The path round a wall is the collision grid's: a prop with no wall bits under it (a pack prop the map gives no wall) is walked through.
-- A cutscene plays on one scene: a scene change ends it, so a `warp` is always its last step, and the next map's arrival cutscenes carry the scene on.
+- A cutscene plays on one scene: a scene change ends it, so a `warp` is always its last step; its `then` (or the next map's arrival cutscenes) carries the scene on.
 - `clip` on the player names a clip base of the party bank (idle, walk, run, ...), not a free animation.

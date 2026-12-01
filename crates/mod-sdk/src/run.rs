@@ -202,14 +202,24 @@ pub fn run_pack(pack: Arc<ExpansionPack>, disc: &Path, frames: u32) -> Result<Ve
     Ok(checks)
 }
 
-/// Where the session stands, in words.
+/// Where the session stands, in words (and the cutscene playing there).
 fn place(s: &NativeSession) -> String {
-    match s.host.world.mode {
+    let playing = s
+        .host
+        .world
+        .expansion
+        .cutscene
+        .run
+        .as_ref()
+        .map(|r| format!(", playing {}", r.id))
+        .unwrap_or_default();
+    let at = match s.host.world.mode {
         SceneMode::Field => match s.host.active_expansion_map() {
             Some(m) => format!("on map {m}"),
             None => format!("in scene {}", s.host.world.active_scene_label),
         },
         SceneMode::Battle => "in a battle".into(),
         other => format!("in {other:?}"),
-    }
+    };
+    at + &playing
 }

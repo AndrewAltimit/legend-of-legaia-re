@@ -45,8 +45,8 @@ cutscene dock_ambush {
 cutscene harbor_reward {
     on quest_complete harbor_bell
 
-    say "You found a raider's stash:\ntwo of something useful."
-    give_item 12 2
+    say "You found a raider's stash:\ntwo salt tonics."
+    give_item salt_tonic 2
 }
 
 # The boat at the east edge: press Cross beside it to sail home.
@@ -58,5 +58,12 @@ cutscene boat_home {
     end
     label sail
     fade black 30
-    warp scene town01 20 44 facing=4
+    warp scene town01 20 44 facing=4 then=home_again
+}
+
+# Played once the boat has landed in Rim Elm: the scene carries on across
+# the change of scene (`then=` on the warp above). No `map`: it plays on
+# whatever field the player arrives in.
+cutscene home_again {
+    say "The boat bumps against\nRim Elm's jetty."
 }

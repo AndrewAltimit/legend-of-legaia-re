@@ -296,7 +296,7 @@ pub fn describe(step: &Step) -> String {
         Step::Unlock => "unlock the player".to_string(),
         Step::Battle { formation } => format!("end, then fight {formation}"),
         Step::Boss { boss } => format!("end, then fight boss {boss}"),
-        Step::Warp { to } => match to {
+        Step::Warp { to, .. } => match to {
             legaia_expansion_format::map::ExitTarget::Map { map, spawn } if spawn.is_empty() => {
                 format!("end, then go to map {map}")
             }

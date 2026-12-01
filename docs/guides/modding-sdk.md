@@ -204,9 +204,9 @@ The step reference, generated from the SDK's verb table
 | `unlock` | - | - | Unlock the player while the cutscene goes on. |
 | `battle` | `formation` | - | End the cutscene and fight a battle.toml formation. |
 | `boss` | `boss` | - | End the cutscene and fight a battle.toml boss. |
-| `warp` | - | `to` | End the cutscene and leave: `warp map <id> [spawn]` or `warp scene <name> [x z]`. |
-| `give_item` | `item` `count` | - | Give a retail item by id. |
-| `take_item` | `item` `count` | - | Take a retail item by id. |
+| `warp` | - | `to` `then` | End the cutscene and leave: `warp map <id> [spawn]` or `warp scene <name> [x z]`; `then=` plays a cutscene on arrival. |
+| `give_item` | `item` `count` | - | Give an item: a retail id or a pack item key. |
+| `take_item` | `item` `count` | - | Take an item: a retail id or a pack item key. |
 | `gold` | `amount` | - | Give (or, negative, take) gold. |
 | `give_card` | `card` | - | Give a cards.toml card. |
 | `start_quest` | `quest` | - | Start a quests.toml quest. |
@@ -225,8 +225,8 @@ The step reference, generated from the SDK's verb table
 | `say "text"` / `banner "text"` | A generated `dialog.toml` line (`<cutscene>_<n>`, or `id=`), with `speaker=`; `\n` breaks a row |
 | `ask "Q?" "A" -> label "B" -> label` | A line with a two- to four-option menu and a `say` jumping per option; `-> continue` goes on |
 | `if <cond> [and <cond>] goto L [else M]` | A `branch` |
-| `warp map <id> [spawn]` | `warp` to a pack map |
-| `warp scene <name> [x z] [facing=N]` | `warp` to a retail scene at a field-grid tile |
+| `warp map <id> [spawn] [then=<cutscene>]` | `warp` to a pack map, the next cutscene played on arrival |
+| `warp scene <name> [x z] [facing=N] [then=...]` | `warp` to a retail scene at a field-grid tile |
 | `camera tile=[c, r]` / `camera actor=id` | `camera` with that `focus` |
 | `nowait`, `run` | `wait = false`, `run = true` |
 | `bgm 12` | `bgm = { kind = "bgm", id = 12 }` |
@@ -239,18 +239,19 @@ A condition is `flag X`, `not flag X`, `quest Q` (completed), `story_flag N`,
 
 They can show dialogue and menus, branch on pack flags, counters, completed
 quests, beaten bosses, retail story flags and party level, give and take
-retail items, gold and cards, start quests, walk and turn actors, move the
+retail and pack items, gold and cards, start quests, walk and turn actors, move the
 camera, fade, flash, tint and shake the screen, play sounds and music, start
 a fight or a boss, and leave for another map or a retail scene.
 
 They cannot write a retail story flag or run field-VM bytecode: a pack's
 cutscenes run on the engine's own sequencer, so a pack cannot reach a
 retail script's state ([why](../formats/expansion-pack-cutscenes.md#why-a-step-list-not-field-vm-bytecode)).
-They cannot give pack items by step (`give_item` takes a retail id; quest
-rewards and shops carry pack items), move the other party members (the
-field draws the leader only), or continue across a scene change (`warp` is
-always a cutscene's last step; the next map's `on arrive` carries the
-scene on). There is no general scripting: each step is a fixed verb, and a
+They cannot move the other party members: the field draws the leader only,
+in retail and in the port, so there is no follower to move (pack NPCs and a
+retail scene's placements, `retail:<slot>`, move with `move`). A cutscene
+plays on one scene, so `warp` is always its last step; `then=` on the warp
+names the cutscene that carries the scene on once the player has arrived.
+There is no general scripting: each step is a fixed verb, and a
 loop must wait a frame.
 
 ## Character mods

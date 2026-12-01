@@ -1,0 +1,10 @@
+# A pack item the harbour master's reward cutscene gives by key
+# (`give_item salt_tonic 2` in events/harbor.event). Its icon is a retail
+# item's, by coordinate.
+[items.salt_tonic]
+name = "Salt Tonic"
+description = "Recover 500 HP. Ally."
+kind = "consumable"
+icon = { kind = "item", id = 0x78 }
+price = 300
+effect = { kind = "heal_hp", amount = 500 }

@@ -577,10 +577,16 @@ impl SceneHost {
         // A cutscene that ended on a `warp` leaves once it is gone, on a
         // pack map or a retail scene alike.
         if !self.world.expansion_cutscene_active()
-            && let Some(exit) = self.world.expansion.cutscene.warp.take()
+            && let Some((exit, then)) = self.world.expansion.cutscene.warp.take()
         {
             log::info!("expansion: cutscene warp -> {exit:?}");
-            return self.take_expansion_exit(exit);
+            let left = self.take_expansion_exit(exit);
+            // The scene carries on where the warp lands: queued, it starts
+            // once the arrival's transition has cleared.
+            if let Some(next) = then {
+                self.world.expansion_play_cutscene(&next);
+            }
+            return left;
         }
         let Some(player) = self.world.actors.first() else {
             return Ok(None);

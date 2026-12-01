@@ -196,14 +196,16 @@ fn the_sample_packs_cutscenes_decompile_and_compile_back() {
 
 #[test]
 fn a_warp_to_a_retail_scene_reads_back() {
-    let got = compile_ok("cutscene c {\n    warp scene town01 30 91 facing=4\n}\n");
+    let got = compile_ok("cutscene c {\n    warp scene town01 30 91 facing=4 then=next\n}\n");
     let Step::Warp {
         to: ExitTarget::Retail { tile, facing, .. },
+        then,
     } = &got.cutscenes["c"].steps[0]
     else {
         panic!("a warp");
     };
     assert_eq!((*tile, *facing), (Some([30, 91]), 4));
+    assert_eq!(then.as_deref(), Some("next"));
     let line = step_line(&got.cutscenes["c"].steps[0]);
-    assert_eq!(line, "warp scene town01 30 91 facing=4");
+    assert_eq!(line, "warp scene town01 30 91 facing=4 then=next");
 }

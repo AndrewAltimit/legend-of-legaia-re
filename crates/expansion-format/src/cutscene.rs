@@ -369,16 +369,25 @@ pub enum Step {
     /// End the cutscene and leave for `to`, the way a map exit leads: a map
     /// of this pack at one of its spawns (`{ kind = "map", map, spawn }`)
     /// or a retail scene (`{ kind = "retail", scene, tile, facing }`).
-    Warp { to: crate::map::ExitTarget },
-    /// Give `count` of a retail item.
+    ///
+    /// `then` names a cutscene to play once the player has arrived, so a
+    /// scene carries on across the change; one bound to a map must be bound
+    /// to the map the warp leads to.
+    Warp {
+        to: crate::map::ExitTarget,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        then: Option<String>,
+    },
+    /// Give `count` of an item: a retail id (`item = 12`) or a pack item
+    /// key (`item = "tower_key"`, `items.toml`).
     GiveItem {
-        item: u8,
+        item: crate::items::ItemRef,
         #[serde(default = "one_u32")]
         count: u32,
     },
-    /// Take up to `count` of a retail item.
+    /// Take up to `count` of an item, retail or pack.
     TakeItem {
-        item: u8,
+        item: crate::items::ItemRef,
         #[serde(default = "one_u32")]
         count: u32,
     },
@@ -952,10 +961,28 @@ fn check_step(
             cx.reference("formation", formation, &format!("{at}.formation"))
         }
         Step::Boss { boss } => cx.reference("boss", boss, &format!("{at}.boss")),
-        Step::Warp { to } => {
-            crate::map_rules::check_exit_target(cx, &format!("{at}.to"), to, c.map.as_deref())
+        Step::Warp { to, then } => {
+            crate::map_rules::check_exit_target(cx, &format!("{at}.to"), to, c.map.as_deref());
+            if let Some(next) = then {
+                cx.reference("cutscene", next, &format!("{at}.then"));
+                let lands = match to {
+                    crate::map::ExitTarget::Map { map, .. } => Some(map.as_str()),
+                    crate::map::ExitTarget::Retail { .. } => None,
+                };
+                if let Some(bound) = pack.cutscenes.get(next).and_then(|d| d.map.as_deref())
+                    && lands != Some(bound)
+                {
+                    cx.error(
+                        &format!("{at}.then"),
+                        format!(
+                            "cutscene {next:?} plays on map {bound:?}, not where the warp lands"
+                        ),
+                    );
+                }
+            }
         }
-        Step::GiveItem { count, .. } | Step::TakeItem { count, .. } => {
+        Step::GiveItem { item, count } | Step::TakeItem { item, count } => {
+            item.check(cx, &format!("{at}.item"));
             if *count == 0 || *count > 99 {
                 cx.error(&format!("{at}.count"), "a count is 1..=99");
             }
@@ -1204,6 +1231,13 @@ steps = [
 ]
 [cutscenes.spawnless]
 steps = [{ do = "warp", to = { kind = "map", map = "m", spawn = "roof" } }]
+[cutscenes.onward]
+steps = [{ do = "warp", to = { kind = "map", map = "m", spawn = "start" }, then = "arrive" }]
+[cutscenes.arrive]
+map = "m"
+steps = [{ do = "give_item", item = 12 }, { do = "give_item", item = "no_such_item" }]
+[cutscenes.lost]
+steps = [{ do = "warp", to = { kind = "retail", scene = { kind = "scene", name = "town01" } }, then = "arrive" }]
 "#,
         );
         let errs = errors(&pack);
@@ -1224,6 +1258,26 @@ steps = [{ do = "warp", to = { kind = "map", map = "m", spawn = "roof" } }]
         assert!(
             errs.iter()
                 .any(|e| e.starts_with("cutscenes.spawnless.steps[0].to.spawn")),
+            "{errs:?}"
+        );
+        // `then` must play where the warp lands; items may be pack keys.
+        assert!(
+            errs.iter().all(|e| !e.starts_with("cutscenes.onward")),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter()
+                .any(|e| e.starts_with("cutscenes.lost.steps[0].then")),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter()
+                .all(|e| !e.starts_with("cutscenes.arrive.steps[0]")),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter()
+                .any(|e| e.starts_with("cutscenes.arrive.steps[1].item")),
             "{errs:?}"
         );
     }
