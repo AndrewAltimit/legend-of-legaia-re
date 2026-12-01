@@ -906,9 +906,10 @@ impl World {
                     let key = channels[ci].placement_index;
                     self.mirror_object_tick_bits(key, &mut channels[ci].ctx.local_flags);
                 }
-                let object_words = target
-                    .filter(|&ci| channels[ci].object_bind)
-                    .map(|ci| (ci, channels[ci].ctx.local_flags, channels[ci].ctx.field_6a));
+                let object_words = target.filter(|&ci| channels[ci].object_bind).map(|ci| {
+                    let c = &channels[ci].ctx;
+                    (ci, c.local_flags, c.field_6a, c.flags)
+                });
                 let result = {
                     let mut host = FieldHostImpl { world: self };
                     match target {
@@ -942,10 +943,19 @@ impl World {
                 self.field_vm.executing_object = None;
                 // A poke at a placed object's clip words reaches the clip it
                 // already plays (`World::poke_object_prop_words`).
-                if let Some((ci, flags, rate)) = object_words {
+                // And at its `+0x10`, the word the collision layer reads: a
+                // spawn prologue's `B1` / `B2 <object> <bit>` works on the
+                // object actor's one word (`s5`), as it does from a spawned
+                // record (`World::poke_object_prop_cflags`). Landed on the
+                // channel alone, the prop kept blocking (or stayed
+                // walk-through) whatever the prologue wrote.
+                // REF: FUN_801DE840 (0x801DE8A8, cases 0x31 / 0x32 at 0x801DED9C / 0x801DEDD8)
+                if let Some((ci, flags, rate, class)) = object_words {
                     let key = channels[ci].placement_index;
                     let c = &channels[ci].ctx;
-                    self.poke_object_prop_words(key, (flags, c.local_flags), (rate, c.field_6a));
+                    let (local, rate_after, class_after) = (c.local_flags, c.field_6a, c.flags);
+                    self.poke_object_prop_words(key, (flags, local), (rate, rate_after));
+                    self.poke_object_prop_cflags(key, class, class_after);
                 }
                 match result {
                     FieldStepResult::Advance { next_pc } => {

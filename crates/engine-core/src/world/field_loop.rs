@@ -1393,6 +1393,15 @@ impl World {
             .filter(|&n| n > 0)?;
         let mut channels = std::mem::take(&mut self.field_vm.channels);
         let bc = std::mem::take(&mut self.field_bytecode);
+        // A placed object's `+0x62` is one word, which its clip tick writes
+        // too: the copy the op works on takes the tick's bits first, and only
+        // the bits the op moved reach the prop after
+        // ([`Self::poke_object_prop_words`]), as from any other record.
+        if clip_control && object {
+            let key = channels[ci].placement_index;
+            self.mirror_object_tick_bits(key, &mut channels[ci].ctx.local_flags);
+        }
+        let clip_words = (channels[ci].ctx.local_flags, channels[ci].ctx.field_6a);
         self.field_vm.executing_channel = (!object).then_some(channels[ci].placement_index as u8);
         self.field_vm.executing_object = object.then_some(channels[ci].placement_index as u16);
         // The caller is the system context (`+0x50 == 0xFB`), which the
@@ -1415,8 +1424,17 @@ impl World {
                 .insert(slot, (c.ctx.world_x as i16, c.ctx.world_z as i16));
             self.npcs.motions.remove(&slot);
         }
+        // Written whole, the copy's stale bits landed on the prop with the
+        // op's: a restart request the tick had long consumed re-snapped the
+        // clip, an end latch it had raised dropped, and the bits the prop's
+        // spawn program left were lost.
+        // REF: FUN_801DE840 (cases 0x2B / 0x2C at 0x801DED04 / 0x801DED24 on `s5`), FUN_800204F8
         if clip_control {
-            self.set_object_prop_flags(c.placement_index as u16, c.ctx.local_flags);
+            self.poke_object_prop_words(
+                c.placement_index,
+                (clip_words.0, c.ctx.local_flags),
+                (clip_words.1, c.ctx.field_6a),
+            );
         }
         self.field_vm.channels = channels;
         self.field_bytecode = bc;

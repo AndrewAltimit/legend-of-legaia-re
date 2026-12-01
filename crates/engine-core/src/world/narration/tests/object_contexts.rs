@@ -171,3 +171,77 @@ fn a_floor_follower_rides_a_ladder_installed_after_spawn() {
     assert_eq!(w.object_floor_follow_y(&follow, 0, x, z), Some(-256));
     assert_eq!(w.object_draw_displacements().get(&0), Some(&[0, -664, 0]));
 }
+
+/// A placement's re-run slice that opens a door with `B1 <door> 00` works on
+/// the door actor's one `+0x10` word (`0x801DED9C` on `s5`): the collision
+/// layer reads it off the prop, so the write has to reach the prop as it
+/// does from a spawned record or the system script. Landed on the object's
+/// channel alone, the door kept blocking.
+#[test]
+fn a_placement_prologue_cflag_write_reaches_the_objects_prop() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_scene::field_env::{PropAnim, PropAnimState, PropProgram};
+    use legaia_engine_vm::field::FieldCtx;
+
+    let mut w = World::new();
+    let anchor = (37u8, 24u8);
+    w.props.bank.props.insert(
+        anchor,
+        PropAnimState {
+            anim: PropAnim::spawned(1, 4, false, 0),
+            program: PropProgram::default(),
+            world: (4864, 3208),
+            collider: (4832, 3168),
+            record: 0,
+            record_body: std::sync::Arc::new(vec![0x00, 0x00, 0x21]),
+            parked_pc: 2,
+            cflags: 0,
+        },
+    );
+    w.install_object_binds(&[ObjectScriptBind {
+        key_tile: anchor,
+        ..ObjectScriptBind::at(0, (4864, 3208))
+    }]);
+    // Placement 3's record: the load marker, `B1 00 00`, the slice's end.
+    let man = vec![0x24, 0xB1, 0x00, 0x00, 0x21];
+    w.field_vm.channels_man = Some(std::sync::Arc::new(man));
+    w.field_vm.channels = vec![
+        FieldChannel {
+            placement_index: 3,
+            ctx: FieldCtx {
+                script_id: 3,
+                field_72: 0x1000,
+                ..FieldCtx::default()
+            },
+            record_offset: 0,
+            pc: 0,
+            done: false,
+            object_bind: false,
+        },
+        FieldChannel {
+            placement_index: 0,
+            ctx: FieldCtx {
+                script_id: 0,
+                world_x: 4864,
+                world_z: 3208,
+                field_72: 0x1000,
+                ..FieldCtx::default()
+            },
+            record_offset: 0,
+            pc: 0,
+            done: true,
+            object_bind: true,
+        },
+    ];
+    w.step_field_channel_prologues(Some(3));
+    assert_eq!(
+        w.field_vm.channels[1].ctx.flags & 1,
+        1,
+        "the channel's copy"
+    );
+    assert_eq!(
+        w.props.bank.props[&anchor].cflags & 1,
+        1,
+        "the prop the collision layer reads"
+    );
+}
