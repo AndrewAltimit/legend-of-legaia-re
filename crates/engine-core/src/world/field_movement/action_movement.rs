@@ -30,6 +30,29 @@ impl ActionTerrain for WorldTerrain<'_> {
     fn floor_y(&mut self, x: i32, z: i32) -> i32 {
         self.world.sample_field_floor_height(x, z)
     }
+
+    /// The walk's wall slide ([`World::resolve_field_slide_vector`]), the
+    /// one the precise free-angle walk runs: a press within 22.5 degrees of
+    /// an axis into a wall turns onto the diagonal of the side the retail
+    /// sweep picks. Under the walk-through-walls cheat nothing turns.
+    fn slide(&mut self, x: i16, z: i16, dir: (i32, i32)) -> (i32, i32) {
+        if self.world.locomotion.walk_through_walls {
+            return dir;
+        }
+        let v = (dir.0 as f32, dir.1 as f32);
+        let ((rx, rz), _, _) = self.world.resolve_field_slide_vector(v, x, z);
+        if (rx, rz) == v {
+            return dir;
+        }
+        // The resolve hands back the slide's axis signs; walk them at unit
+        // length.
+        let unit = if rx != 0.0 && rz != 0.0 {
+            2896.0
+        } else {
+            4096.0
+        };
+        ((rx * unit) as i32, (rz * unit) as i32)
+    }
 }
 
 impl World {

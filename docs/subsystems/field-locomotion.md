@@ -815,6 +815,8 @@ A frame the model drives owns all three coordinates and the facing; the settle t
 
 `legaia_engine_field::action_movement` is `World`-free. `ActionBody::step` takes an `ActionParams`, one frame's `ActionInput` and an `ActionTerrain`, which `engine-core` implements over the same probes the walk uses: one axis of `advance_with_collision` at a one-unit stride (the leading-edge footprint or the centre test, then the prop and NPC body probes, a touched prop latched as it is there) and the `FUN_80019278` floor sample. Positions and velocities are integers in 256ths of a world unit, and directions come off the retail sine table, so one input stream gives one trajectory on every host.
 
+Before it steps, the stick's world direction runs through the walk's wall slide, `World::resolve_field_slide_vector` (`ActionTerrain::slide`): a press within 22.5 degrees of an axis into a wall turns onto the diagonal of the side the retail sweep picks, and the body faces and reports that skid, as the precise free-angle walk does. A press that slides nothing walks as it is.
+
 Travel commits one world unit at a time, Z before X. A wall refuses the step outright, airborne or not. The floor ahead decides the rest (Y grows downward, so a rise is a smaller Y):
 
 | Body | Floor ahead | Outcome |

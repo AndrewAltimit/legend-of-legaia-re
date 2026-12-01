@@ -172,6 +172,14 @@ pub trait ActionTerrain {
     fn step_blocked(&mut self, x: i16, z: i16, dir: usize) -> bool;
     /// The floor height under `(x, z)`, Y down.
     fn floor_y(&mut self, x: i32, z: i32) -> i32;
+    /// The steering direction to walk from `(x, z)`: the world-space q3.12
+    /// unit vector `dir` turned along a wall the way the walk's wall slide
+    /// turns a press into its skid, or `dir` itself. The default slides
+    /// nothing.
+    fn slide(&mut self, x: i16, z: i16, dir: (i32, i32)) -> (i32, i32) {
+        let _ = (x, z);
+        dir
+    }
 }
 
 /// What one [`ActionBody::step`] did.
@@ -294,6 +302,14 @@ impl ActionBody {
         let (wx, wz, mag) = world_stick(input);
         let steering = mag > 0;
         out.steering = steering;
+        // A press into a wall turns along it, as the walk's does: the body
+        // steers, faces and reports the skid.
+        let (wx, wz) = if steering {
+            let (x, _, z) = start;
+            terrain.slide(clamp16(x), clamp16(z), (wx, wz))
+        } else {
+            (wx, wz)
+        };
 
         // Jump: a fresh press in the air spends an air jump when one is
         // left; otherwise the press waits in the buffer for the ground.
