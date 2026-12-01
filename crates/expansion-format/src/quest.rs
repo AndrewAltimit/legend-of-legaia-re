@@ -105,6 +105,23 @@ fn yes() -> bool {
     true
 }
 
+/// Whether a cutscene's `start_quest` step or a map trigger's
+/// `start_quest` event names quest `id`.
+fn started_by_content(pack: &crate::ExpansionPack, id: &str) -> bool {
+    use crate::cutscene::Step;
+    use crate::map::MapEvent;
+    pack.cutscenes
+        .cutscenes
+        .values()
+        .flat_map(|c| c.all_steps())
+        .any(|s| matches!(s, Step::StartQuest { quest } if quest == id))
+        || pack
+            .maps
+            .values()
+            .flat_map(|m| &m.triggers)
+            .any(|t| matches!(&t.event, MapEvent::StartQuest { quest } if quest == id))
+}
+
 /// A quest's start conditions. Every listed condition must hold. The same
 /// shape gates a map's entrances, exits, triggers and NPC lines.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -479,11 +496,11 @@ impl crate::validate::SectionRules for QuestSection {
                     _ => {}
                 }
             }
-            if q.giver.is_none() && !q.auto_start {
+            if q.giver.is_none() && !q.auto_start && !started_by_content(cx.pack(), &q.id) {
                 cx.warning(
                     &at,
                     format!(
-                        "quest {:?} has no giver and no auto_start; only a script starts it",
+                        "quest {:?} has no giver, no auto_start, and no cutscene step or map trigger starts it",
                         q.id
                     ),
                 );
