@@ -454,7 +454,7 @@ pub fn battle_chrome_sprite_draws(
             |frame| {
                 use legaia_engine_ui::battle_item_ui as biu;
                 let bob = battle_list_hand_bob(w, biu::battle_item_hand_call(frame));
-                biu::battle_item_window_sprites_bobbed(rects, frame, origin, scale, bob)
+                biu::battle_item_window_sprites(rects, frame, origin, scale, bob)
             },
         ));
     }
@@ -470,7 +470,7 @@ pub fn battle_chrome_sprite_draws(
             |frame| {
                 use legaia_engine_ui::battle_item_ui as biu;
                 let bob = battle_list_hand_bob(w, biu::battle_spell_hand_call(frame));
-                biu::battle_spell_window_sprites_bobbed(rects, frame, origin, scale, bob)
+                biu::battle_spell_window_sprites(rects, frame, origin, scale, bob)
             },
         ));
     }

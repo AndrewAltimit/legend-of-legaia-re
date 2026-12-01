@@ -92,7 +92,7 @@ pub const LIST_WX: i32 = 174;
 ///
 /// The idle bob is not in the seat: the call's mode is `1` while the list
 /// has the pad, and the bob table `0x80073D78` moves it off kind `0`'s timer
-/// ([`battle_item_window_sprites_bobbed`], fed by the play hosts' shared
+/// ([`battle_item_window_sprites`], fed by the play hosts' shared
 /// hand timer).
 pub const HAND_SEAT: (i32, i32) = (LIST_WX - 6, 45);
 /// List row pitch - packet-pinned (the hand moves 14 per Down press).
@@ -279,18 +279,6 @@ fn scaled(
     }
 }
 
-/// The window's sprite half: both 9-slice windows and the hand cursor. The
-/// breadcrumb trail above them is the HUD's (records 1, `0x1A` and `0x0C`,
-/// `engine-battle-hud::battle_breadcrumb_third_tab`).
-pub fn battle_item_window_sprites(
-    rects: &SaveMenuAtlasRects,
-    frame: &BattleItemMenuFrame<'_>,
-    stage_origin: (i32, i32),
-    stage_scale: u32,
-) -> Vec<SpriteDraw> {
-    battle_item_window_sprites_bobbed(rects, frame, stage_origin, stage_scale, (0, 0))
-}
-
 /// The stage position the item window hands the cursor primitive this
 /// frame: [`HAND_SEAT`] on the cursor's row, carried by the list window's
 /// slide. `None` when no hand is drawn (no cursor, or target select).
@@ -342,9 +330,12 @@ fn list_hand_sprites(
     std::iter::once(body).chain(edge)
 }
 
-/// [`battle_item_window_sprites`] with the hand moved by `bob`, the idle bob
-/// kind `0`'s timer gives the call ([`battle_item_hand_call`]) this frame.
-pub fn battle_item_window_sprites_bobbed(
+/// The window's sprite half: both 9-slice windows and the hand cursor, the
+/// hand moved by `bob`, the idle bob kind `0`'s timer gives the call
+/// ([`battle_item_hand_call`]) this frame (`(0, 0)` is a mode-`0` call). The
+/// breadcrumb trail above them is the HUD's (records 1, `0x1A` and `0x0C`,
+/// `engine-battle-hud::battle_breadcrumb_third_tab`).
+pub fn battle_item_window_sprites(
     rects: &SaveMenuAtlasRects,
     frame: &BattleItemMenuFrame<'_>,
     stage_origin: (i32, i32),
@@ -601,20 +592,10 @@ impl BattleSpellMenuFrame<'_> {
 /// item window's own two rects, which the capture shows unchanged), the
 /// `Lv` / `MP` tab plates and the hand.
 ///
-/// The breadcrumb trail is not drawn here: in the magic window it is the
-/// HUD's (`Begin | <name> | <Ra-Seru>`, record `0x0E`).
+/// The hand is moved by `bob` ([`battle_spell_hand_call`]). The breadcrumb
+/// trail is not drawn here: in the magic window it is the HUD's
+/// (`Begin | <name> | <Ra-Seru>`, record `0x0E`).
 pub fn battle_spell_window_sprites(
-    rects: &SaveMenuAtlasRects,
-    frame: &BattleSpellMenuFrame<'_>,
-    stage_origin: (i32, i32),
-    stage_scale: u32,
-) -> Vec<SpriteDraw> {
-    battle_spell_window_sprites_bobbed(rects, frame, stage_origin, stage_scale, (0, 0))
-}
-
-/// [`battle_spell_window_sprites`] with the hand moved by `bob`
-/// ([`battle_spell_hand_call`]).
-pub fn battle_spell_window_sprites_bobbed(
     rects: &SaveMenuAtlasRects,
     frame: &BattleSpellMenuFrame<'_>,
     stage_origin: (i32, i32),
@@ -804,7 +785,7 @@ mod tests {
     fn both_windows_draw_their_chrome_at_the_pinned_rects() {
         let r = rects();
         let all = rows(3);
-        let sprites = battle_item_window_sprites(&r, &frame(&all, 0), (0, 0), 1);
+        let sprites = battle_item_window_sprites(&r, &frame(&all, 0), (0, 0), 1, (0, 0));
         // A 9-slice panel is at least 9 sprites; two windows + the hand.
         let list_only = crate::menu_window_chrome_draws_for(&r, LIST_WINDOW, (0, 0), 1);
         let desc_only = crate::menu_window_chrome_draws_for(&r, DESC_WINDOW, (0, 0), 1);
@@ -849,7 +830,7 @@ mod tests {
         let hand_at = |cursor: usize, bob: (i32, i32)| {
             let f = frame(&all, cursor);
             let call = battle_item_hand_call(&f).unwrap();
-            let sprites = battle_item_window_sprites_bobbed(&r, &f, (0, 0), 1, bob);
+            let sprites = battle_item_window_sprites(&r, &f, (0, 0), 1, bob);
             let n = sprites.len();
             let (body, edge) = (sprites[n - 2], sprites[n - 1]);
             assert_eq!(
@@ -877,7 +858,7 @@ mod tests {
         // Page 2 draws the remainder (3 rows), and the hand wraps onto the
         // page-relative seat.
         let r = rects();
-        let sprites = battle_item_window_sprites(&r, &f9, (0, 0), 1);
+        let sprites = battle_item_window_sprites(&r, &f9, (0, 0), 1, (0, 0));
         let hand = sprites.last().unwrap();
         assert_eq!(hand.dst.1, 45 + ROW_PITCH); // row 9 = page row 1
         assert_eq!(battle_item_hand_call(&f9), Some((168, 45 + ROW_PITCH)));
@@ -996,7 +977,7 @@ mod tests {
         ];
         let mut f = frame(&all, 1);
         f.targets = Some((&targets, 1));
-        let sprites = battle_item_window_sprites(&r, &f, (0, 0), 1);
+        let sprites = battle_item_window_sprites(&r, &f, (0, 0), 1, (0, 0));
         // No strip window, no list window, no description window, no hand.
         for (name, seat) in [
             (
@@ -1060,8 +1041,8 @@ mod tests {
     fn stage_scale_multiplies_every_prim() {
         let r = rects();
         let all = rows(2);
-        let one = battle_item_window_sprites(&r, &frame(&all, 0), (0, 0), 1);
-        let two = battle_item_window_sprites(&r, &frame(&all, 0), (7, 11), 2);
+        let one = battle_item_window_sprites(&r, &frame(&all, 0), (0, 0), 1, (0, 0));
+        let two = battle_item_window_sprites(&r, &frame(&all, 0), (7, 11), 2, (0, 0));
         assert_eq!(one.len(), two.len());
         for (a, b) in one.iter().zip(two.iter()) {
             assert_eq!(b.dst.0, 7 + a.dst.0 * 2);
@@ -1101,7 +1082,7 @@ mod tests {
             description: &desc,
             level_mp: Some((5, 240)),
         };
-        let sprites = battle_spell_window_sprites(&r, &frame, (0, 0), 1);
+        let sprites = battle_spell_window_sprites(&r, &frame, (0, 0), 1, (0, 0));
         let list = crate::menu_window_chrome_draws_for(&r, LIST_WINDOW, (0, 0), 1);
         let key = |s: &SpriteDraw| (s.dst, s.src);
         assert_eq!(
@@ -1137,7 +1118,7 @@ mod tests {
             ..frame
         };
         assert!(
-            battle_spell_window_sprites(&r, &bare, (0, 0), 1)
+            battle_spell_window_sprites(&r, &bare, (0, 0), 1, (0, 0))
                 .iter()
                 .all(|s| s.src != r.tab_cap_l)
         );
