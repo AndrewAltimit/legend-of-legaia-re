@@ -1,0 +1,20 @@
+[package]
+name = "legaia-updater"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "One-click updates for the desktop programs: find a newer GitHub release, then download, verify and install it in place"
+
+[lib]
+name = "legaia_updater"
+path = "src/lib.rs"
+
+[dependencies]
+log.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+legaia-app-theme.workspace = true
+legaia-release-version.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

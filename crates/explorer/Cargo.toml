@@ -31,6 +31,7 @@ winit.workspace = true
 legaia-actor-formats.workspace = true
 legaia-app-theme.workspace = true
 legaia-release-version.workspace = true
+legaia-updater.workspace = true
 legaia-art.workspace = true
 legaia-container-formats.workspace = true
 legaia-disc-audit.workspace = true
