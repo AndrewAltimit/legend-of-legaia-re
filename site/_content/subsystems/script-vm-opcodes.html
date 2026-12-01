@@ -893,7 +893,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
     <li><strong>The entry tile.</strong> Written via <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code> with the formula <code>(b &amp; 0x7F) * 0x80 + 0x40</code>, and <code>+0x80</code> if the high bit is set (the far half of the tile).</li>
     <li><strong>The arrival facing.</strong> Written into <code>_DAT_80073EFC</code> from <code>dir &amp; 7</code> through the 8-entry i16 compass table at SCUS <code>0x80073F04</code> (<code>[0, 0x200, .. 0xE00]</code>): facing = <code>(dir &amp; 7) * 0x200</code> in the 12-bit angle space. The destination&rsquo;s entry script copies it onto the player with <code>4C 3A</code> (<a href="script-vm-menuctrl.html#0x4c-nibble-0x380x3e---the-camera-zone-arms">the camera-zone arms</a>).</li>
   </ul>
-  <p class="provenance">Port: <code>World::seat_player_at_tile</code> + <code>World::face_player_sector</code> apply the tile and the facing on warp arrival, the heading a half-turn round in <code>render_26</code>.</p>
+  <p class="provenance">Port: <code>World::seat_player_on_arrival_tile</code> + <code>World::face_player_sector</code> apply the tile and the facing on warp arrival, the heading a half-turn round in <code>render_26</code>.</p>
   <p>A scene&rsquo;s controller script lists every reachable destination as one of these ops; see scene destinations on the <a href="world-map.html">world map</a> page.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">A question mark is <code>0x3F</code></p>

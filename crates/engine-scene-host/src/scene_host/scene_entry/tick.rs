@@ -522,7 +522,7 @@ impl SceneHost {
             // Re-seat through the wall-aware tile helper: the operand above put
             // the player there already, and this adds the floor-height snap and
             // the bounded rescue a door tile that reads as wall needs.
-            self.world.seat_player_at_tile(entry_x, entry_z);
+            self.world.seat_player_on_arrival_tile(entry_x, entry_z);
             // ...facing the op's trailing `dir` compass sector (retail
             // resolves it through the SCUS 0x80073F04 table into the
             // arrival-facing global; the engine sets the heading directly).
@@ -645,7 +645,7 @@ impl SceneHost {
                 } else {
                     self.enter_field_scene(&name, 0)?;
                 }
-                self.world.seat_player_at_tile(entry_x, entry_z);
+                self.world.seat_player_on_arrival_tile(entry_x, entry_z);
                 self.world.face_player_sector(dir);
                 self.spawn_arrival_trigger_record(entry_x, entry_z);
                 self.arm_door_field_init_hold(departure);

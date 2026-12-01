@@ -100,6 +100,41 @@ fn play_mei_beat(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
     );
 }
 
+/// A seat into the village latches the village's region box: the New Game's
+/// first box is Vahn's house, and kept, it culled every village placement
+/// out of the collision candidates (`FUN_801D79E8`), so a test seated beside
+/// Tetsu walked through him.
+#[test]
+fn a_seat_into_the_village_latches_its_region_box() {
+    let Some(disc) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let (mut w, mut log) = new_game(&disc, "seat-box");
+    play_mei_beat(&mut w, &mut log);
+    // Two tiles below Tetsu, on his plaza.
+    let (tx, tz) = w.session().host.world.npcs.positions[&TETSU_SLOT];
+    w.session_mut()
+        .host
+        .world
+        .seat_player_at_tile((tx >> 7) as u8, ((tz >> 7) + 2) as u8);
+    for _ in 0..4 {
+        log.frame(&mut w, 0);
+    }
+    let world = &w.session().host.world;
+    assert!(
+        !world.field_npc_culled(tx, tz),
+        "Tetsu is culled after the seat: the region box is {:?}",
+        world.npcs.cull_view.map(|v| v.attr_box)
+    );
+    assert!(
+        world
+            .field_moving_actor_centres()
+            .any(|c| c == (i32::from(tx), i32::from(tz))),
+        "Tetsu is not a collision candidate after the seat"
+    );
+}
+
 /// Stand the player facing placement `slot`, close enough that the action
 /// button's probe answers with it.
 fn seat_facing(w: &mut HeadlessPlayWindow, slot: u8) -> bool {
