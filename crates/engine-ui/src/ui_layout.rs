@@ -24,11 +24,11 @@
 //! nothing and never moves.
 //!
 //! **Scale.** A rule's scale is resolved to a whole number of surface pixels
-//! per stage pixel, so glyphs and chrome stay pixel-crisp: at stage scale 4 a
-//! quarter larger is exactly 5; where no whole step lies near the asked scale
-//! (stage scale 1 or 2 at a quarter larger) the element keeps the stage's.
-//! Each rule's elements are nudged back inside the frame if the scale pushed
-//! them past an edge.
+//! per stage pixel where one lies close to the asked scale, so glyphs and
+//! chrome stay pixel-crisp, and to the nearest half pixel otherwise: at stage
+//! scale 4 an eighth larger is 4.5, at stage scale 8 it is exactly 9. Each
+//! rule's elements are nudged back inside the frame, [`SAFE_MARGIN`] stage
+//! pixels in from its edges, if the scale or the pull pushed them past.
 //!
 //! **Narrow frames.** On a frame that adds less than [`MIN_EXTRA`] stage
 //! pixels each side (4:3, a window just wider) every preset is the original.
@@ -49,6 +49,11 @@ pub const MIN_EXTRA: f32 = 16.0;
 /// The share of the smaller of two overlapping quads their overlap must
 /// cover for [`Join::Overlap`] to join them.
 const OVERLAP_SHARE: f32 = 0.25;
+
+/// The margin, in stage pixels, every placed element keeps from the frame's
+/// edges: a preset never draws a window, a panel or a line of text where an
+/// overscanning television or a rounded phone corner would cut it.
+pub const SAFE_MARGIN: f32 = 4.0;
 
 /// How much of the stage a quad must cover (both ways) to count as a
 /// backdrop that joins no element.
@@ -279,8 +284,11 @@ impl LayoutSpec {
     }
 }
 
-/// How much larger *Wide Large* draws the HUD, dialogue and battle windows.
-pub const LARGE_SCALE: f32 = 1.25;
+/// How much larger *Wide Large* draws the HUD, dialogue and battle windows:
+/// an eighth, a middle ground between *Wide*'s stage size and a quarter
+/// larger, which ran the larger windows into each other and off a 720-line
+/// screen.
+pub const LARGE_SCALE: f32 = 1.125;
 
 /// The margin, in stage pixels, between a message window and the frame's
 /// top or bottom edge once its rule snaps it there.
@@ -356,10 +364,10 @@ fn wide_spec(k: f32) -> LayoutSpec {
     // list, tabs and small panels on the left, the lists and the status page
     // on the right - that part toward the frame's edges with a gap between
     // them. A window spanning most of the stage (the Equip page's main
-    // window, the options list) keeps the centre. *Wide Large* draws them a
-    // quarter larger, parted fully to the edges, where the surface is tall
-    // enough for a stage-high screen at that scale (a 1080-line window
-    // holds 4.5 stage steps), and at the stage's scale otherwise.
+    // window, the options list) keeps the centre. *Wide Large* draws them an
+    // eighth larger, parted fully to the edges, where the surface is tall
+    // enough for a stage-high screen at that scale inside the safe margin,
+    // and at the stage's scale otherwise.
     let (menu_pull, menu_scale) = if k > 1.0 { (1.0, k) } else { (MENU_PULL, 1.0) };
     let menu = GroupRules {
         join: Join::Touch,
@@ -444,6 +452,18 @@ impl LayoutFrame {
             extra,
             bounds: [left, top, right, bottom],
         }
+    }
+
+    /// [`Self::bounds`] taken [`SAFE_MARGIN`] in from each edge: where a
+    /// rule keeps its elements.
+    fn safe_bounds(&self) -> [f32; 4] {
+        let [l, t, r, b] = self.bounds;
+        [
+            l + SAFE_MARGIN,
+            t + SAFE_MARGIN,
+            r - SAFE_MARGIN,
+            b - SAFE_MARGIN,
+        ]
     }
 
     /// Whether the frame has room to rearrange into ([`MIN_EXTRA`]).
@@ -901,18 +921,52 @@ fn place(
             rule_bounds[ri] = Some(union(rule_bounds[ri], b));
         }
     }
+    // The group's whole height must fit at each rule's scale: its rules move
+    // vertically as one.
+    let all = rule_bounds
+        .iter()
+        .flatten()
+        .fold(None, |a, b| Some(union(a, *b)));
     let unscaled = fit_height
-        && rules
-            .iter()
-            .zip(&rule_bounds)
-            .any(|(rule, b)| b.is_some_and(|u| !Place::scale_fits(rule, u, frame)));
+        && all.is_some_and(|all| {
+            rules
+                .iter()
+                .zip(&rule_bounds)
+                .any(|(rule, b)| b.is_some() && !Place::scale_fits(rule, all, frame))
+        });
     // Each rule's placement: the anchor's surface position after the pull,
     // the offset and the nudge, and the whole-pixel scale.
-    let places: Vec<Option<Place>> = rules
+    // A composition group (the pause menu, the shops) moves vertically as
+    // one: each rule's own nudge would part a tab from the window under it.
+    let mut places: Vec<Option<Place>> = rules
         .iter()
         .zip(&rule_bounds)
-        .map(|(rule, bounds)| bounds.map(|u| Place::of(rule, u, frame, unscaled)))
+        .map(|(rule, bounds)| bounds.map(|u| Place::of(rule, u, frame, unscaled, !fit_height)))
         .collect();
+    if fit_height {
+        let s = frame.scale as f32;
+        let span = places
+            .iter()
+            .zip(&rule_bounds)
+            .filter_map(|(p, b)| Some(p.as_ref()?.stage_rows(b.as_ref()?, s)))
+            .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)));
+        if let Some((top, bottom)) = span {
+            let [_, t, _, b] = frame.safe_bounds();
+            let dy = if bottom - top > b - t {
+                (t + b) / 2.0 - (top + bottom) / 2.0
+            } else if top < t {
+                t - top
+            } else if bottom > b {
+                b - bottom
+            } else {
+                0.0
+            };
+            let dy = (dy * s).round() as i32;
+            for p in places.iter_mut().flatten() {
+                p.to.1 += dy;
+            }
+        }
+    }
     for (it, e) in items.iter().zip(elem_of) {
         let Some(ri) = e.and_then(|e| element_rule[e]) else {
             continue;
@@ -945,16 +999,24 @@ impl Place {
     /// width is the nudge's: an element sliding in from the side must not
     /// drop the scale for its frames).
     fn scale_fits(rule: &LayoutRule, content: [f32; 4], frame: &LayoutFrame) -> bool {
-        let k = whole_step_scale(frame.scale, rule.scale) as f32 / frame.scale as f32;
-        let [_, t, _, b] = frame.bounds;
+        let k = step_scale(frame.scale, rule.scale) / frame.scale as f32;
+        let [_, t, _, b] = frame.safe_bounds();
         k <= 1.0 || (content[3] - content[1]) * k <= b - t
     }
 
     /// `unscaled`: the group's scale is dropped for want of room.
-    fn of(rule: &LayoutRule, content: [f32; 4], frame: &LayoutFrame, unscaled: bool) -> Self {
+    /// `v_nudge`: keep the content inside the frame vertically too (else
+    /// the caller moves the group as one).
+    fn of(
+        rule: &LayoutRule,
+        content: [f32; 4],
+        frame: &LayoutFrame,
+        unscaled: bool,
+        v_nudge: bool,
+    ) -> Self {
         let s = frame.scale as f32;
-        let [l, t, r, b] = frame.bounds;
-        let mut k = whole_step_scale(frame.scale, rule.scale) as f32 / s;
+        let [l, t, r, b] = frame.safe_bounds();
+        let mut k = step_scale(frame.scale, rule.scale) / s;
         let mut pull = rule.pull;
         // A scale the frame has no room for (a menu column as tall as the
         // stage on a surface no taller) is dropped for the whole group, so a
@@ -995,12 +1057,20 @@ impl Place {
             }
         };
         tx = nudge(l, r, ax, tx, content[0], content[2]);
-        ty = nudge(t, b, ay, ty, content[1], content[3]);
+        if v_nudge {
+            ty = nudge(t, b, ay, ty, content[1], content[3]);
+        }
         Self {
             from: ((ax * s).round() as i32, (ay * s).round() as i32),
             to: ((tx * s).round() as i32, (ty * s).round() as i32),
             k,
         }
+    }
+
+    /// The stage rows `content` spans once placed.
+    fn stage_rows(&self, content: &[f32; 4], s: f32) -> (f32, f32) {
+        let row = |y: f32| (self.to.1 as f32 + (y * s - self.from.1 as f32) * self.k) / s;
+        (row(content[1]), row(content[3]))
     }
 
     fn map_x(&self, x: i32, frame: &LayoutFrame) -> i32 {
@@ -1051,8 +1121,8 @@ pub struct ThumbRect {
     pub rect: [f32; 4],
 }
 
-/// The preview's frame: 16:9 at stage scale 4, where *Wide Large*'s quarter
-/// is a whole step.
+/// The preview's frame: 16:9 at stage scale 4, where *Wide Large*'s eighth
+/// is a half step.
 const THUMB_SURFACE: (u32, u32) = (1708, 960);
 
 /// A schematic preview of `preset` on a 16:9 frame, back to front: the 4:3
@@ -1126,23 +1196,33 @@ pub fn preset_thumbnail(preset: UiLayoutPreset) -> Vec<ThumbRect> {
     out
 }
 
-/// The whole surface-pixel step nearest `scale x k`, or the stage scale when
-/// the nearest step overshoots the asked scale by more than a tenth.
-pub fn whole_step_scale(scale: u32, k: f32) -> u32 {
-    let s = scale.max(1);
+/// How close (as a share of the asked scale) a whole surface-pixel step must
+/// lie for a rule to take it over the nearest half step.
+const WHOLE_STEP_SLACK: f32 = 0.04;
+
+/// The surface pixels per stage pixel `scale x k` resolves to: the nearest
+/// whole step when it lies within [`WHOLE_STEP_SLACK`] of the asked scale
+/// (pixel-crisp), else the nearest half step, ties toward the stage's (a
+/// glyph's columns then alternate between two widths a pixel apart, which a
+/// 1080-line screen hides). Never below one surface pixel.
+pub fn step_scale(scale: u32, k: f32) -> f32 {
+    let s = scale.max(1) as f32;
     if !(k.is_finite() && k > 0.0) || (k - 1.0).abs() < 1e-3 {
         return s;
     }
-    let want = s as f32 * k;
-    let near = want.round().max(1.0);
-    let step = if near <= want * 1.1 && near >= want / 1.1 {
-        near
-    } else if k > 1.0 {
-        want.floor()
+    let want = s * k;
+    let whole = want.round();
+    if whole >= 1.0 && (whole - want).abs() <= want * WHOLE_STEP_SLACK {
+        return whole;
+    }
+    // Nearest half, a tie going back toward the stage's scale.
+    let halves = want * 2.0;
+    let half = if k > 1.0 {
+        (halves - 0.5).ceil()
     } else {
-        want.ceil()
+        (halves + 0.5).floor()
     };
-    (step.max(1.0)) as u32
+    (half / 2.0).max(1.0)
 }
 
 #[cfg(test)]
@@ -1172,13 +1252,19 @@ mod tests {
     }
 
     #[test]
-    fn whole_steps() {
-        assert_eq!(whole_step_scale(4, 1.25), 5);
-        assert_eq!(whole_step_scale(3, 1.25), 4);
-        assert_eq!(whole_step_scale(2, 1.25), 2);
-        assert_eq!(whole_step_scale(1, 1.25), 1);
-        assert_eq!(whole_step_scale(6, 1.25), 8);
-        assert_eq!(whole_step_scale(5, 1.0), 5);
+    fn steps_are_whole_where_close_and_half_otherwise() {
+        // An eighth larger: whole where a step lies within 4 %.
+        assert_eq!(step_scale(8, 1.125), 9.0);
+        assert_eq!(step_scale(6, 1.125), 7.0);
+        assert_eq!(step_scale(9, 1.125), 10.0);
+        // Else the nearest half, a tie back toward the stage's.
+        assert_eq!(step_scale(4, 1.125), 4.5);
+        assert_eq!(step_scale(5, 1.125), 5.5);
+        assert_eq!(step_scale(3, 1.125), 3.5);
+        assert_eq!(step_scale(2, 1.125), 2.0);
+        assert_eq!(step_scale(1, 1.125), 1.0);
+        assert_eq!(step_scale(4, 1.25), 5.0);
+        assert_eq!(step_scale(5, 1.0), 5.0);
     }
 
     #[test]
@@ -1248,7 +1334,7 @@ mod tests {
     }
 
     #[test]
-    fn large_scales_in_whole_pixels_and_keeps_elements_together() {
+    fn large_scales_by_half_pixels_and_keeps_elements_together() {
         let frame = LayoutFrame::new(1708, 960, 1708);
         let o = frame.origin;
         // A window (two abutting halves under a glyph that spans both).
@@ -1263,12 +1349,12 @@ mod tests {
             &frame,
             &mut [&mut sprites, &mut texts],
         );
-        // Scale 5 about the top-centre: no gap between the halves, and the
+        // Scale 4.5 about the top-centre: no gap between the halves, and the
         // window taken up to the top margin.
-        assert_eq!(sprites[0].dst.2, 600);
+        assert_eq!(sprites[0].dst.2, 540);
         assert_eq!(sprites[0].dst.0 + sprites[0].dst.2 as i32, sprites[1].dst.0);
         assert_eq!(sprites[0].dst.1, o.1 + DIALOGUE_MARGIN * 4);
-        assert_eq!(texts[0].dst.2, 100);
+        assert_eq!(texts[0].dst.2, 90);
     }
 
     #[test]
@@ -1289,12 +1375,12 @@ mod tests {
             &frame,
             &mut [&mut draws],
         );
-        // Scale 5 about the top-centre: the pieces still abut, at the top
+        // Scale 4.5 about the top-centre: the pieces still abut, at the top
         // margin.
         assert_eq!(draws[0].dst.0 + draws[0].dst.2 as i32, draws[1].dst.0);
         assert_eq!(draws[1].dst.0 + draws[1].dst.2 as i32, draws[2].dst.0);
         assert_eq!(draws[0].dst.1, o.1 + DIALOGUE_MARGIN * 4);
-        assert_eq!(draws[0].dst.3, 40 * 5);
+        assert_eq!(draws[0].dst.3, 40 * 9 / 2);
         // The lower window grows up from the bottom edge, to its margin.
         assert_eq!(
             draws[3].dst.1 + draws[3].dst.3 as i32,
@@ -1408,8 +1494,8 @@ mod tests {
                 home: [16, 16, 120, 120],
             },
             WindowElement {
-                drawn: [136, 16, 168, 196],
-                home: [136, 16, 168, 196],
+                drawn: [136, 8, 168, 226],
+                home: [136, 8, 168, 226],
             },
         ];
         // Each window's fill as abutting 32-pixel tiles, as the menus draw.
@@ -1419,7 +1505,7 @@ mod tests {
                 .map(|i| stage_quad(o, 4, x + i * 8, y, 8, hh))
                 .collect()
         };
-        // A surface exactly the stage's height: no room for a quarter more.
+        // A surface exactly the stage's height: no room for an eighth more.
         let tight = LayoutFrame::new(1708, 960, 1708);
         let o = tight.origin;
         let (mut a, mut b) = (tiles(o, &windows[0]), tiles(o, &windows[1]));
@@ -1450,7 +1536,10 @@ mod tests {
             &mut [&mut a, &mut b],
             &windows,
         );
-        assert_eq!(a[0].dst.2, 8 * 5, "a quarter larger");
+        assert_eq!(
+            a[0].dst.2, 36,
+            "an eighth larger, at 4.5 pixels a stage pixel"
+        );
         let left_end = a.iter().map(|d| d.dst.0 + d.dst.2 as i32).max().unwrap();
         let right_start = b.iter().map(|d| d.dst.0).min().unwrap();
         assert!(left_end < right_start, "the columns clear each other");

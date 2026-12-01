@@ -1164,7 +1164,7 @@ stops at the window's edges natively and is letterboxed on the page.
 launcher, the `F12` panel and the play page) picks where the HUD, the
 message windows, the pause menu and the shops sit in a widened frame: **Original** (retail's layout in the
 4:3 column), **Wide** (anchored to the frame's edges at the stage's scale)
-or **Wide Large** (anchored and a quarter larger, the default). The layer is
+or **Wide Large** (anchored and an eighth larger, the default). The layer is
 `legaia_engine_ui::ui_layout`; it moves finished draw lists and changes no
 builder, so every retail pen stays where it was traced and Original is the
 builders' output untouched.
@@ -1218,20 +1218,32 @@ part their two columns (the command list, tabs and small panels left; the
 lists, the party column and the status page right) toward the frame's edges
 by 0.45 of the extra width; a window spanning most of the stage (the Equip
 page's main window, the options list) keeps the centre. Under Wide Large they
-are drawn a quarter larger and parted fully to the edges, so the larger
-columns clear each other - but only where the surface is tall enough for a
-stage-high screen at that scale (a 1080-line window holds 4.5 stage steps;
-a surface exactly 240 lines a step does not): such a group (`fit_height`)
-drops its scale whole, and takes its unscaled pull, otherwise. The save
+are drawn an eighth larger and parted fully to the edges, so the larger
+columns clear each other - but only where the surface is tall enough for the
+whole screen at that scale inside the safe margin: such a group
+(`fit_height`) drops its scale whole, and takes its unscaled pull, otherwise.
+Its rules also move vertically as one, so a tab never parts from the window
+under it. The save
 screen keeps the save select's composition, and the arts chain editor, one
 large window, stays centred.
 
-**Whole pixels.** A rule's scale resolves to a whole number of surface
-pixels per stage pixel (`whole_step_scale`): at stage scale 4 a quarter
-larger is exactly 5, at 3 it is 4; where no whole step lies within a tenth of
-the asked scale (stage scale 1 or 2) the element keeps the stage's. Each
-rule's elements are nudged back inside the frame if the scale pushed them
-past an edge. The frame is the 3D view's current width, the pillarbox ease
+**Scale steps.** A rule's scale resolves to surface pixels per stage pixel
+(`step_scale`): a whole number where one lies within 4 % of the asked scale,
+so glyphs stay pixel-crisp (an eighth larger is exactly 7 at stage scale 6
+and 9 at 8), else the nearest half (4.5 at stage scale 4, the 1080-line
+class; 3.5 at 3, the 720-line one), a tie going back to the stage's (stage
+scale 2 keeps 2). Wide Large is an eighth, not a quarter: a quarter larger
+ran the larger windows into each other and, on a 720-line screen, against
+the frame's edge.
+
+**The safe margin.** Each rule's elements are nudged back inside the frame
+if the scale or the pull pushed them past it, to `SAFE_MARGIN` (4 stage
+pixels) in from every edge, where an overscanning television or a rounded
+phone corner cannot cut them. `tests/ui_layout_fit.rs` in `engine-ui` lays
+the battle HUD, the field readout, the dialogue box, every pause screen and
+the gold shop out at 16:9, 21:9 and 16:10 from 720 to 2160 lines and asserts
+that every window stays inside the margin and no two windows apart in the
+retail layout overlap. The frame is the 3D view's current width, the pillarbox ease
 included on the window (the page takes the 4:3 column while its bars hold); on a frame less than 16 stage pixels wider than 4:3
 (a 4:3 view, a window just wider) every preset is the original.
 
