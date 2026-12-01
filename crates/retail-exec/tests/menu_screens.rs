@@ -302,6 +302,7 @@ fn the_item_screens_command_and_info_windows_match() {
             phase: legaia_engine_ui::PauseItemsPhase::Command,
             command_cursor: cursor as u8,
             list_cursor: 0,
+            columns: 1,
             bag_empty: !held,
             info: None,
             text_cursor: false,
