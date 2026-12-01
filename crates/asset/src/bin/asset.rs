@@ -467,9 +467,10 @@ fn main() -> Result<()> {
             input,
             json,
             flagged_rows,
+            random_rows,
         } => {
-            if flagged_rows {
-                formation_flagged_rows_cmd(&input)
+            if flagged_rows || random_rows {
+                formation_flagged_rows_cmd(&input, random_rows)
             } else {
                 formation_census_cmd(&input, json)
             }

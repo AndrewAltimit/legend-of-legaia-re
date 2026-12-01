@@ -290,6 +290,11 @@ pub(super) enum Cmd {
         /// of a scene is which fight.
         #[arg(long)]
         flagged_rows: bool,
+        /// List every row a random region (rate > 0) can roll instead, from
+        /// the bundle MAN and every streamed MAN chunk alike: entry, MAN,
+        /// row index, header bytes and monster ids.
+        #[arg(long, conflicts_with = "flagged_rows")]
+        random_rows: bool,
     },
     /// Print the player Seru-magic summon → namesake `battle_data` creature map
     /// (`legaia_actor_formats::summon_creatures`, recovered from the disc by mesh

@@ -69,6 +69,9 @@ Usage:
   spikefish_caption_predict.py ... --scenes data/gamedata/scenes.toml --sweep
   spikefish_caption_predict.py ... --scenes data/gamedata/scenes.toml \
       --formations --prot-dir extracted/PROT --asset-bin target/release/asset
+  asset formation-census extracted/PROT --random-rows > rows.txt
+  spikefish_caption_predict.py ... --scenes data/gamedata/scenes.toml \
+      --formations --prot-dir extracted/PROT --streamed-rows rows.txt
 """
 import argparse
 import glob
@@ -334,6 +337,10 @@ def main():
                     help="every random formation of each scene (needs --prot-dir, --asset-bin)")
     ap.add_argument("--prot-dir", help="directory of extracted PROT entries")
     ap.add_argument("--asset-bin", default="target/release/asset")
+    ap.add_argument("--streamed-rows",
+                    help="`asset formation-census --random-rows` output: with --scenes and "
+                         "--prot-dir, run the rows of every non-bundle (streamed) MAN, each "
+                         "against the scene whose CDNAME define precedes its entry")
     a = ap.parse_args()
     prot = open(a.prot, "rb").read()
     scus = open(a.scus, "rb").read()
@@ -352,6 +359,31 @@ def main():
         jobs.append(("entry%d" % a.entry, a.entry))
     else:
         sys.exit("give --entry or --scenes")
+    if a.streamed_rows:
+        arch = open(glob.glob(os.path.join(a.prot_dir, "0867_*.BIN"))[0], "rb").read()
+        costs = monster_costs(arch)
+        scenes = sorted((entry, name) for name, entry in jobs)
+        bundle = {entry + 1 for entry, _ in scenes}
+        seen = set()
+        for line in open(a.streamed_rows):
+            m = re.match(r"(\d{4})_\S+\s+\d+\s+(\d+).*\[([^\]]*)\]", line)
+            if not m or int(m.group(1)) in bundle:
+                continue
+            e, row = int(m.group(1)), int(m.group(2))
+            ids = [int(x) for x in m.group(3).split(",") if x.strip()]
+            owner = [s for s in scenes if s[0] <= e]
+            if not owner:
+                continue
+            entry, name = owner[-1]
+            key = (entry, tuple(sorted(set(ids))))
+            if key in seen:
+                continue
+            seen.add(key)
+            sec = sectors_for(ids, costs)
+            r, why = predict(prot, scus, ram, toc, entry, sec)
+            print("%-10s entry %4d row %3d ids %-18s sectors %3d  %s  (%s)" % (
+                name, e, row, ",".join(map(str, ids)), sec, r, why))
+        return
     if a.formations:
         arch = open(glob.glob(os.path.join(a.prot_dir, "0867_*.BIN"))[0], "rb").read()
         costs = monster_costs(arch)

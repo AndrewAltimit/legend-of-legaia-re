@@ -720,8 +720,10 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
       <tr><td><code>tunnelb</code>, Fire Path</td><td>Stone Lizard + two Warman</td><td>134</td><td>runaway copy</td></tr>
       <tr><td><code>nilboa</code>, Nivora Ravine</td><td>two Amethyst + Neo Grude</td><td>131</td><td>bus error</td></tr>
       <tr><td><code>nilboa</code>, Nivora Ravine</td><td>one Amethyst</td><td>102</td><td>runaway copy</td></tr>
+      <tr><td><code>dolk2</code>, Drake Castle after the boss (streamed MAN)</td><td>Drake Ghost + Gimard</td><td>135</td><td>bus error</td></tr>
     </tbody>
   </table>
+  <p>The streamed map variants were run the same way (68 distinct formations in 11 of them): one more freeze, Drake Ghost + Gimard in the post-boss Drake Castle, and no near-boundary row that flips.</p>
   <p>Three rows sit within the fit's error of a sector boundary, where the neighbouring count gives the other answer:</p>
   <ul>
     <li>Fire Path two Nova (117; 116 would freeze);</li>
@@ -755,7 +757,6 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
     <li>Whether the party (members, equipment) moves the stager or the free block. Every capture used one party.</li>
     <li>The <code>0xA8</code> slack is fitted, not traced to the node it stands for.</li>
     <li>The world-map rows (Drake Kingdom, Gobu Gobu) assume the world map's field-back read is the same as a field scene's; no world-map flute escape was captured.</li>
-    <li>Formations in the streamed MAN variants are not evaluated.</li>
     <li>Whether other summon-flute or item captions survive an escape the same way.</li>
   </ul>
 </section>

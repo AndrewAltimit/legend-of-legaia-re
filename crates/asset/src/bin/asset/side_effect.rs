@@ -50,8 +50,9 @@ pub(crate) fn seru_side_effect_cmd(input: &Path, json: bool) -> Result<()> {
 }
 
 /// `formation-census --flagged-rows`: every formation row whose scripted-fight
-/// header byte is non-zero, keyed by entry and row index.
-pub(crate) fn formation_flagged_rows_cmd(input: &Path) -> Result<()> {
+/// header byte is non-zero, keyed by entry and row index. With `random`
+/// (`--random-rows`), every row a rate-`> 0` region can roll instead.
+pub(crate) fn formation_flagged_rows_cmd(input: &Path, random: bool) -> Result<()> {
     use legaia_scene_formats::man_section;
     let mut paths: Vec<_> = std::fs::read_dir(input)?
         .filter_map(|e| e.ok())
@@ -78,9 +79,28 @@ pub(crate) fn formation_flagged_rows_cmd(input: &Path) -> Result<()> {
             let Ok(sec) = man_section::parse_encounter_section(body) else {
                 continue;
             };
+            let mut rollable = vec![false; sec.formation_count as usize];
+            for r in man_section::region_records(body, &sec).flatten() {
+                if r.rate_increment == 0 {
+                    continue;
+                }
+                let base = r.formation_range_base as usize;
+                for slot in rollable
+                    .iter_mut()
+                    .skip(base)
+                    .take(r.formation_range_count as usize)
+                {
+                    *slot = true;
+                }
+            }
             for (i, f) in man_section::formation_records(body, &sec).enumerate() {
                 let Some(f) = f else { continue };
-                if f.monster_count == 0 || f.header_bytes[0] == 0 {
+                let keep = if random {
+                    rollable.get(i).copied().unwrap_or(false)
+                } else {
+                    f.header_bytes[0] != 0
+                };
+                if f.monster_count == 0 || !keep {
                     continue;
                 }
                 let n = usize::from(f.monster_count.min(4));

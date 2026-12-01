@@ -712,8 +712,13 @@ breakpoint at `0x801D2F84`, reach the exit, and read byte `0x8008575A` on the ov
 - The end-to-end observation: a played castle escape that finishes under 1:00 and a save that then
   shows the flag. A player's test confirms the outcome (no encounters, no Door of Light); the bit
   itself, `0x04` at save-block `+0x161A` in such a file, has not been read.
-- A native clear of flag `0x15` through a computed id is not excluded by the constant-id sweep;
-  none of the computed clear sites reads as touching it.
+- A native clear of flag `0x15` through a computed id is not excluded by the constant-id sweep.
+  The clear helper `FUN_8003CE34` has seven call sites in PROT 0897 whose id is not an immediate:
+  two take `0x10` (`0x801D2B04`, `0x801D2E64`), one is the script op's own arm (`0x801E35B8`), and
+  four read the id from data: an actor record's `+0x04` (`0x801D3E04`), a band loop off a base
+  (`0x801EF0B0`, `0x801EF120`) and the tile-descriptor record at `*0x8007B450` (`+0x07` at
+  `0x801EF60C`, `+0x02` at `0x801F0B8C`). Scanning those three data sources disc-wide for `0x15`
+  settles it.
 - The locked early visit is read from the scripts, not walked.
 - Whether the entrance scene is walked again once the collapse flag is set: after the closing
   cutscene, or on a later visit from the overworld.
@@ -1114,6 +1119,14 @@ rows; every other row survives:
 | `tunnelb`, Fire Path | Stone Lizard + two Warman | 134 | runaway copy |
 | `nilboa`, Nivora Ravine | two Amethyst + Neo Grude | 131 | bus error |
 | `nilboa`, Nivora Ravine | one Amethyst | 102 | runaway copy |
+| `dolk2`, Drake Castle after the boss (streamed MAN, PROT entry 70) | Drake Ghost + Gimard | 135 | bus error |
+
+The streamed MAN variants are evaluated the same way: `asset formation-census --random-rows` lists
+every rollable row of the bundle and streamed MANs alike, and the script's `--streamed-rows` run
+over the streamed ones (68 distinct formations in 11 carriers: `dolk2`, `rikuroa`, `rikuroa2`, `balden2`, `ropeway2`,
+`doman`, `taiku`, `taiku2`, `nilboa2`, `edbalden`, `eddoman`), each against its scene's own field
+data, predicts one more freeze, the `dolk2` row above. None of their edge rows flips to a freeze.
+Grade `inference` (the script's simulation, as for the bundle rows).
 
 Three rows sit within the fit's error of a sector boundary, where the neighbouring count gives the
 other answer:
@@ -1177,7 +1190,6 @@ climbing past `0x800740EC`. Escaping the same fight with Run returns to the fiel
 - The `0xA8` slack is fitted, not traced to the node it stands for.
 - The world-map rows (Drake Kingdom, Gobu Gobu) assume the world map's field-back read is the same
   as a field scene's; no world-map flute escape was captured.
-- Formations in the streamed MAN variants are not evaluated.
 - Whether other summon-flute or item captions survive an escape the same way.
 
 ## Gaza 2 softlock
