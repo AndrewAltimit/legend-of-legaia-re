@@ -4792,6 +4792,9 @@ div.play-vis-head { cursor: default; }
     const w = rebindWaiting;
     rebindWaiting = null;
     window.removeEventListener('keydown', onRebindKey, true);
+    /* The controllers go back to the game (a key ended the wait, or Esc);
+     * a pad press that made the bind is already held out until let go. */
+    if (typeof window.legaiaPadCaptureEnd === 'function') window.legaiaPadCaptureEnd();
     if (!w) return;
     if (press === null) {
       rebindStatusEl.textContent = 'Cancelled.';
@@ -4820,7 +4823,10 @@ div.play-vis-head { cursor: default; }
     rebindWaiting = { row };
     rebindStatusEl.textContent = `Press a key or a controller button for ${button}. Esc cancels.`;
     window.addEventListener('keydown', onRebindKey, true);
-    /* Through pad-bindings.js, the page's one controller reader. */
+    /* Through pad-bindings.js, the page's one controller reader, which
+     * keeps every controller from the game while the wait is open and holds
+     * the bind's own press out of it until released, so a bind made with a
+     * controller mid-game never plays as a button. */
     if (typeof window.legaiaPadCaptureStart === 'function') {
       window.legaiaPadCaptureStart();
       requestAnimationFrame(pollRebindPad);
