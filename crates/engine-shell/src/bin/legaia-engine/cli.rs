@@ -1395,9 +1395,13 @@ pub(crate) enum Cmd {
         /// runs: New Game, Continue and `--resume-save`
         /// all play with it (a save made on a pack map returns there). With
         /// `--map`, boot straight into one of its maps in place of the
-        /// `--scene` entry.
+        /// `--scene` entry. Repeat it to play several packs at once: they
+        /// load in `requires` order, ties in the order given, and a set
+        /// whose packs define the same thing (without one requiring the
+        /// other) is refused with each clash named
+        /// (`legaia_expansion_format::stack`).
         #[arg(long, value_name = "PATH|ID")]
-        expansion: Option<PathBuf>,
+        expansion: Vec<PathBuf>,
         /// Watch the `--expansion` pack (its folder, or the `.lxpack` file)
         /// and reload it in place whenever a file in it changes, the player
         /// kept where they stand on the map - edit the TOML in an editor and
@@ -2032,11 +2036,12 @@ mod locomotion_flag_tests {
                 ..
             } => assert_eq!(
                 (expansion, map.as_deref(), spawn.as_deref()),
-                (Some("packs/sample".into()), Some("m"), Some("s"))
+                (vec!["packs/sample".into()], Some("m"), Some("s"))
             ),
             other => panic!("parsed {other:?}"),
         }
         assert!(parse(&["--expansion", "packs/sample"]).is_ok());
+        assert!(parse(&["--expansion", "a", "--expansion", "b", "--map", "m"]).is_ok());
         assert!(parse(&["--expansion", "packs/sample", "--expansion-watch"]).is_ok());
         assert!(parse(&["--expansion-watch"]).is_err());
         assert!(parse(&["--map", "m"]).is_err());

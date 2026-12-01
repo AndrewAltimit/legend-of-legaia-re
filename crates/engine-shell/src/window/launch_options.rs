@@ -901,6 +901,11 @@ pub struct DebugSeeds {
 pub struct ExpansionLaunch {
     /// The pack: a directory or an `.lxpack` bundle.
     pub pack: std::path::PathBuf,
+    /// More packs played with it as one set (a repeated `--expansion`):
+    /// `legaia_expansion_format::stack::compose` orders them by `requires`
+    /// and merges them, refusing a set that cannot play together. Empty for
+    /// the one pack.
+    pub stack: Vec<std::path::PathBuf>,
     /// The map to boot into; `None` boots as without a pack (title screen,
     /// `--scene`) with the pack active.
     pub map: Option<String>,
@@ -918,10 +923,55 @@ impl ExpansionLaunch {
     /// A `pack` that is not a path names an installed pack by id, looked up
     /// an installed or bundled pack (`crate::launcher::resolve_pack`).
     pub fn load(&self) -> Result<legaia_expansion_format::ExpansionPack> {
+        let (files, label) = self.read_set()?;
+        legaia_expansion_format::ExpansionPack::from_files(&files)
+            .with_context(|| format!("--expansion {label}"))
+    }
+
+    /// The pack's file tree, or the set's merged tree when [`Self::stack`]
+    /// names more packs, with a label for errors. A set that cannot play
+    /// together is refused with every reason; its overrides are logged.
+    pub fn read_set(&self) -> Result<(legaia_expansion_format::PackFiles, String)> {
         let path = self.resolve_path()?;
-        legaia_expansion_format::read_files(&path)
-            .and_then(|files| legaia_expansion_format::ExpansionPack::from_files(&files))
-            .with_context(|| format!("--expansion {}", path.display()))
+        let base = legaia_expansion_format::read_files(&path)
+            .with_context(|| format!("--expansion {}", path.display()))?;
+        if self.stack.is_empty() {
+            return Ok((base, path.display().to_string()));
+        }
+        let dirs = crate::launcher::pack_dirs();
+        let mut trees = vec![base];
+        let mut labels = vec![path.display().to_string()];
+        for extra in &self.stack {
+            let p = crate::launcher::resolve_pack(extra, &dirs).with_context(|| {
+                format!(
+                    "--expansion {}: no such file or folder, and no installed or bundled pack has \
+                     that id",
+                    extra.display()
+                )
+            })?;
+            trees.push(
+                legaia_expansion_format::read_files(&p)
+                    .with_context(|| format!("--expansion {}", p.display()))?,
+            );
+            labels.push(p.display().to_string());
+        }
+        let label = labels.join(" + ");
+        match legaia_expansion_format::stack::compose(trees) {
+            Ok((files, report)) => {
+                log::info!(
+                    "expansion: pack set in load order: {}",
+                    report.order.join(", ")
+                );
+                for w in &report.warnings {
+                    log::warn!("expansion: {w}");
+                }
+                Ok((files, label))
+            }
+            Err(report) => anyhow::bail!(
+                "these packs cannot play together: {}",
+                report.errors.join("; ")
+            ),
+        }
     }
 
     /// The pack folder or `.lxpack` file `pack` names: a path, or the id of
@@ -947,9 +997,7 @@ impl ExpansionLaunch {
     /// with an error is refused with its first lines, so the running pack
     /// stays (activation itself checks less).
     pub fn load_checked(&self) -> Result<legaia_expansion_format::ExpansionPack> {
-        let path = self.resolve_path()?;
-        let files = legaia_expansion_format::read_files(&path)
-            .with_context(|| format!("--expansion {}", path.display()))?;
+        let (files, label) = self.read_set()?;
         let issues = legaia_expansion_format::validate::validate_files(&files, None);
         let errors = legaia_expansion_format::share::error_lines(&issues);
         if !errors.is_empty() {
@@ -960,7 +1008,7 @@ impl ExpansionLaunch {
             anyhow::bail!("{}{more}", errors[0]);
         }
         legaia_expansion_format::ExpansionPack::from_files(&files)
-            .with_context(|| format!("--expansion {}", path.display()))
+            .with_context(|| format!("--expansion {label}"))
     }
 }
 
@@ -1066,15 +1114,19 @@ impl DebugSeeds {
 
     /// Attach the `--expansion` / `--map` / `--spawn` operands (clap makes
     /// `--map` need `--expansion`).
+    /// Several packs play as one set, the first named the base
+    /// ([`ExpansionLaunch::stack`]).
     pub fn with_expansion(
         mut self,
-        pack: Option<std::path::PathBuf>,
+        packs: Vec<std::path::PathBuf>,
         map: Option<String>,
         spawn: Option<String>,
     ) -> Result<Self> {
-        self.expansion = match (pack, map) {
+        let mut packs = packs.into_iter();
+        self.expansion = match (packs.next(), map) {
             (Some(pack), map) => Some(ExpansionLaunch {
                 pack,
+                stack: packs.collect(),
                 map,
                 spawn: spawn.unwrap_or_default(),
                 watch: false,

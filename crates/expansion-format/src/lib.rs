@@ -64,6 +64,7 @@ pub mod quest;
 pub mod refs;
 pub mod share;
 pub mod spells;
+pub mod stack;
 pub mod terrain;
 pub mod terrain_rules;
 pub mod validate;
