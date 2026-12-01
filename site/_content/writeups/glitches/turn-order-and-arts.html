@@ -75,7 +75,7 @@
       <tr><td>Rogue</td><td>Element Change on even rounds</td><td>A skipped change leaves the old element's attack in use</td></tr>
     </tbody>
   </table></div>
-  <p>The flag applies to every fight launched from a formation row whose first byte is non-zero: the two Piura, Caruban and Golem in Rikuroa, the Viguro pair, Zeto, all three Songi, all three Berserkers, Van Saryu, Dohati, Xain, the Kemaro pair, the Puera fights and Zora in the Floating Castle, late Tetsu, both Gaza, Lu / Che / Gi, Koru, Rogue, Jette, Caruban $2 / $3 and both Cort forms. Lapis, the opening Tetsu, Queen Bee and Gold Face are not flagged, so there the flute simply flees.</p>
+  <p>The flag applies to every fight launched from a formation row whose first byte is non-zero: the two Piura in <code>cave01</code>, Caruban and the Golem in Rikuroa, the Viguro pair, Zeto, all three Songi, all three Berserkers, Van Saryu, Dohati, Xain, the Kemaro pair, the Puera fights and Zora in the Floating Castle, late Tetsu, both Gaza, Lu / Che / Gi, Koru, Rogue, Jette, Caruban $2 / $3 and both Cort forms. Lapis, the opening Tetsu, Queen Bee and Gold Face are not flagged, so there the flute simply flees.</p>
 
   <h3>Watched in the evolved Cort fight</h3>
   <p><strong>Captured on a poked state.</strong> The run starts from a save state of the real evolved Cort fight as reached in play (Vahn, Noa and Gala; the scripted-fight byte reads 4), on the retail disc; that state has an unrelated place-name patch resident in memory. Written by hand: party HP held at 9000; party speed, so that the order is seat 0, seat 1, Cort, seat 2; the queued actions of seats 1 and 2, changed to the Spikefish cast; and, on the opening round only, one random draw in Cort's script so that he takes Ultra Charge. His Final Crisis pick on the next round was not forced.</p>
@@ -195,7 +195,8 @@
   <p>The Koru half is the part still to be run. Break on <code>0x801F79F0</code> and <code>0x801E67C8</code>. Watch the byte at <code>ctx+0x1A</code>, the byte at <code>ctx+0x28A</code>, the byte at <code>0x801F6958</code>, and the halfword <code>+0x16C</code> of all four fighters. With the flute used second or third on the round where the counter reads 4, the three party keys drop to zero together, the cursor jumps by (living party - 1), and the counter goes 4 to 5 while Koru's key is still non-zero. Repeat with the flute used first: Koru acts.</p>
   <p>For a thrown-away decision, add a write watch on <code>0x801C8FE4</code> and a breakpoint on the action dispatch at <code>0x801E2CDC</code>: the word changes in state 0x50 and no dispatch for the boss follows before the round counter moves.</p>
   <p>A member who is alive but cannot act (petrified or captured) shifts nothing: the round's bound, like the flute's loop, drops only seats at 0 HP.</p>
-  <p>Open: the two uncaptured rows above (evolved Cort's Ultra Charge direction, Van Saryu); and which of the flagged Rikuroa rows belongs to which of Caruban, the Golem and the Piura.</p>
+  <p>Open: the two uncaptured rows above (evolved Cort's Ultra Charge direction, Van Saryu).</p>
+  <p>Row by row, the Rikuroa scenes flag row 16 (the Golem) and row 17 (Caruban); the two flagged Piura rows are rows 10 and 11 of <code>cave01</code> (Red and Black Piura).</p>
 </section>
 
 <section class="doc-section" id="war-god-icon-single-attack">

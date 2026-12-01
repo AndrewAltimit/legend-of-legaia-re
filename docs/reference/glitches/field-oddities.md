@@ -827,10 +827,14 @@ Three code paths store `2` in the resume word, and so reach the clean-up on the 
 the battle frame driver `FUN_80046A20` when a battle ends (`0x80046E28`, taken only when the word
 is already non-zero), the minigame exit `FUN_80026018` that every mode-24 minigame tail-calls
 (`0x80026094`, unconditional), and the STR movie overlay PROT 0970 returning to the field
-(`0x801CEF18`). A battle cast module in PROT 0969 copies its own value in at `0x801F6FF4`. Every
-other store writes `0` or `1`. So a minigame left in place or a movie that resumes the scene
-clears the two water flags too; a scripted fight is a battle and takes the first path. Grade
-`disassembly`.
+(`0x801CEF18`, the resume arm: the one post-play arm that copies no scene name). A battle cast
+module in PROT 0969 copies its own value in at `0x801F6FF4`. Every other store writes `0` or `1`.
+So a minigame left in place or a movie that resumes the scene clears the two water flags too; a
+scripted fight is a battle and takes the first path. Both non-battle paths also raise the
+party-survived bit `0x8007BD60 |= 0x80` before they hand back (`0x800260AC`, `0x801CEA94`), so the
+arm takes its won-fight branch: flag 1 set, flag 0 cleared, never the game over. Grade
+`disassembly`. The port runs the same stores on both returns (`World::apply_warp_return_flags`,
+called from `World::minigame_return_warp` and the FMV resume hand-off).
 
 #### The two springs
 

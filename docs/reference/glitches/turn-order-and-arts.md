@@ -318,11 +318,16 @@ generic pick takes over as it does in retail.
 ### Scope
 
 Any fight with `ctx[+0x287]` set. On the disc that is every fight launched from a formation row
-whose first byte is non-zero: the two Piura, Caruban and Golem in Rikuroa, the Viguro pair, Zeto,
+whose first byte is non-zero: the two Piura in `cave01`, Caruban and the Golem in Rikuroa, the Viguro pair, Zeto,
 all three Songi, all three Berserkers, Van Saryu, Dohati, Xain, the Kemaro pair, the Puera fights
 and Zora in the Floating Castle, late Tetsu, both Gaza, Lu / Che / Gi, Koru, Rogue, Jette,
 Caruban $2 / $3 and both Cort forms. Lapis, the opening Tetsu, Queen Bee and Gold Face are not
 flagged, so there the flute simply flees.
+
+Decoded row by row (`asset formation-census extracted/PROT --flagged-rows`), the Rikuroa scenes
+`rikuroa` and `rikuroa2` each carry two flagged rows: row 16 is the Golem (id 128) and row 17
+Caruban (id 73). The two Piura rows are not Rikuroa's: they are `cave01` rows 10 (Red Piura, id 19)
+and 11 (Black Piura, id 20). Grade `disassembly` (decoded MAN sections).
 
 The skip is not Koru-specific; what differs per boss is what a lost or discarded turn costs.
 Each row is read from the boss's AI arm. The discarded-pick outcome is observed for evolved
@@ -359,8 +364,6 @@ round counter moves.
 ### Open questions
 
 - The Ultra Charge direction of the discarded pick and Van Saryu's one-shot are not captured.
-- Of the flagged rows in Rikuroa, which belongs to which of Caruban, the Golem and the Piura is
-  not decoded; the monster ids come from the rows themselves.
 
 Related: [battle action state machine](../../subsystems/battle-action.md#the-turn-cursor-ctx0x1a),
 [cast modules](../../subsystems/cast-module.md),

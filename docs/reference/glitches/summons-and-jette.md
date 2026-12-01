@@ -42,7 +42,11 @@ currently equipped on someone.
 
 The level half of this is observed in a running game, captured on a poked state: with Vahn's
 stash level byte written to 7 and his Ra-Seru byte written to the final form, Meta appeared at the
-head of his spell list at level 7. The Japanese and French executables pass slot 0 for the three
+head of his spell list at level 7. The experience half is executed rather than captured: retail's
+own aggregator, run in RAM by `psx-retail-exec` on a record with Meta's final form worn and stash
+slot 0 holding level 7 and experience `0x21234`, inserts Meta at level 7 with its experience
+counter at `0x21234` (`stat_aggregator::a_ra_seru_grant_carries_palma_s_stashed_experience`).
+Grade `disassembly` (retail code executed). The Japanese and French executables pass slot 0 for the three
 Ra-Seru summons too, so the behaviour is the same in all three builds.
 
 ### Mechanism
@@ -235,8 +239,6 @@ To repeat it:
 
 ### Open questions
 
-- The experience half of the copy is not observed: repeating the capture with a non-zero counter
-  in `0x800849B9..0x800849BC` and reading `0x80084710` afterwards settles it.
 - A fully played instance (Earth Talisman worn, Palma levelled, Talisman removed, then the story
   scene) is not captured; the poked run replaces the first three steps with one byte write.
 
