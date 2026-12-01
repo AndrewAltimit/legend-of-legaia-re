@@ -197,23 +197,39 @@ pub fn dialog_box_chrome_draws(
             rects, prect, origin, scale,
         ));
         if snap.picker_hand {
-            out.push(legaia_engine_ui::dialog_option_hand_sprite(
-                rects,
-                (prect.0 + snap.hand_bob, prect.1),
-                snap.cursor,
-                origin,
-                scale,
-            ));
+            push_cursor_prim(
+                &mut out,
+                legaia_engine_ui::dialog_option_hand_sprite(
+                    rects,
+                    (prect.0 + snap.hand_bob, prect.1),
+                    snap.cursor,
+                    origin,
+                    scale,
+                ),
+            );
         }
     } else if let Some(frame) = snap.advance_icon {
-        out.push(legaia_engine_ui::dialog_page_mark_sprite(
-            legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON[usize::from(frame) & 1],
-            lay.main,
-            origin,
-            scale,
-        ));
+        push_cursor_prim(
+            &mut out,
+            legaia_engine_ui::dialog_page_mark_sprite(
+                legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
+                    [usize::from(frame) & 1],
+                lay.main,
+                origin,
+                scale,
+            ),
+        );
     }
     out
+}
+
+/// Both the picker hand and the page mark are `FUN_8002B994` calls (kinds
+/// `0` and `1`), whose quad shows 15 texels over 16 pixels
+/// (`legaia_engine_ui::cursor_prim_texel_span`).
+fn push_cursor_prim(out: &mut Vec<SpriteDraw>, d: SpriteDraw) {
+    let (body, edge) = legaia_engine_ui::cursor_prim_texel_span(d);
+    out.push(body);
+    out.extend(edge);
 }
 
 /// The reading box's text half, in **stage** pixels: the pager's row window

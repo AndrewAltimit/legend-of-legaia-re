@@ -261,11 +261,16 @@ fn stage_sprite(ctx: &ShopScreenCtx<'_>, src: (u32, u32, u32, u32), at: (i32, i3
     }
 }
 
-/// The hand cursor at stage `at`: the atlas sprite, or a `>` glyph without
-/// the atlas.
+/// The hand cursor at stage `at`: the atlas sprite as the cursor
+/// primitive's 15-texel quad shows it ([`crate::cursor_prim_texel_span`]),
+/// or a `>` glyph without the atlas.
 fn hand(ctx: &ShopScreenCtx<'_>, at: (i32, i32), out: &mut ShopScreenDraws) {
     match ctx.chrome {
-        Some(r) => out.sprites.push(stage_sprite(ctx, r.cursor, at)),
+        Some(r) => {
+            let (body, edge) = crate::cursor_prim_texel_span(stage_sprite(ctx, r.cursor, at));
+            out.sprites.push(body);
+            out.sprites.extend(edge);
+        }
         None => out.texts.extend(text_draws_for(
             &ctx.font.layout_ascii(">"),
             (at.0 + 4, at.1),
@@ -299,7 +304,10 @@ pub fn shop_marker_draws(
                 if m.sprite == 1 {
                     s.color = [1.0, 0.82, 0.35, 1.0];
                 }
-                out.sprites.push(s);
+                // The primitive's quad shows 15 texels over 16 pixels.
+                let (body, edge) = crate::cursor_prim_texel_span(s);
+                out.sprites.push(body);
+                out.sprites.extend(edge);
             }
             None => out.texts.extend(text_draws_for(
                 &ctx.font.layout_ascii(">"),
