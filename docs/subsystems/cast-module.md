@@ -2469,7 +2469,22 @@ the victim, calls `FUN_800319A8(0)` (`0x801F7BE0`) before it raises the readout 
 (`0x801F8104`), so retail's shatter runs with no attack name over it. The port kept
 `Vertical Hammer` up through arm 12. Grade `disassembly` + `capture`.
 
-**Stepping over the victim.** Arm 8 holds on `FUN_8004E2F0(7, victim)` (`0x801F7628`) while clip 2's root motion walks the creature on a fixed facing, and it has no other exit. The step is `speed * frame step * +0x21D / 8`: speed 255, step 4 and rate 4 go 510 units a pass, and a foe of `+0x1F = 14` answers in range only inside a window 448 across. So the creature can step clean over the window and walk off the stage for good, the action never ending. The port lets the poll pass on the first pass beyond the victim (`World::creature_ran_past`), a guard that reads false on any walk that lands. The arithmetic is retail's at the frame step the table measures; whether a retail fight has hung this way is [an open question](../reference/open-rev-eng-threads.md#zenoirs-walk-over-a-small-window).
+**Stepping over the victim.** Arm 8 holds on `FUN_8004E2F0(7, victim)`
+(`0x801F7628`) while clip 2's root motion walks the creature on a fixed
+facing, and it has no other exit. The step is `speed * frame step * +0x21D /
+8`: speed 255, step 4 and rate 4 go 510 units a pass. The range law reads slot
+7's size off `0x801C9348[4]`, the cast's streamed actor record `FUN_801F19EC`
+installs, so the window is `(creature + victim) * 3 / 5 * 16` units either
+side: Zenoir's record reads `30`, and against a Theeder (`+0x1F = 14`) the
+compare's sum reads `26`, a window of `416` either side, which a 510-unit
+stride cannot clear. Captured with the [forced-battle
+probe](../tooling/pcsx-redux-automation.md#the-forced-formation-battle-probe)
+on `battle_jou_theeder_v3_strike` against each of the three Theeders and
+against one moved between two stride points: the poll returned `1254`, `744`,
+then `0` at `235`, and arm 8 exits every time. The port reads the same size
+(`World::creature_size_class`, from the cast record's `+0x1F`);
+`World::creature_ran_past` stays as a guard for a body with no record, read as
+size `0`. Grade `disassembly` + `capture`.
 
 The director `cast_module_camera::zenoir_direct` carries every arm's gate:
 

@@ -70,6 +70,12 @@ once is the cheapest place to look for a claim that is still wrong. The list
 stays short: an older correction leaves it and keeps its row in the
 [settled](re-settled-threads.md) or [falsified](re-do-not-re-walk.md) register.
 
+- **Zenoir's creature cannot step over its victim.** The step-over reading took
+  the range window as the victim's size alone (`14 * 16`, 448 across) against a
+  510-unit stride. `FUN_8004E2F0(7, victim)` also sums the creature's size, read
+  off its cast record through `0x801C9348[4]` (`30` for Zenoir), so the window is
+  `(30 + 14) * 3 / 5 * 16 = 416` either side, and arm 8 exits on every walk
+  ([settled battle](re-settled-threads/battle.md#threads)).
 - **The member who finished the fight strikes the victory pose, not the leader.**
   The action SM's victory arm writes the acting slot `ctx[+0x13]` last:
   `FUN_801E295C`'s `s5` is `ctx + 0x11` (`0x801E2994`), so its `sb v1,0x2(s5)`
@@ -199,14 +205,6 @@ The polygon pricing is the [census](../subsystems/battle-stage-camera.md#the-cen
 Counting the span in passes off the table's work (each loaded pass draining the line by the vsyncs retail's frame would run) reads the enemy sample's step agreement `.860` against `.817` without it, and its films `.9388` against `.9417`: the table's work is too far from a frame's own, and Aluru Cannon's `0x2B`, loaded through all of retail's `317` vsyncs, runs out of line early. What holds is the narrow case: the same count read only at the Done band ([a spent voice line loads no Done-band frame](../subsystems/battle-stage-camera.md#a-voice-line-loads-no-done-band-frame)).
 
 Tri-Somersault's cue `0x019` sits `7` ticks early against a `6`-tick window through the second term: the third cue of the Somersault clip stands between cursors `186` and `192`, retail reaches it one pass late because the frame after the first lone ghost runs step `3` (cursor `+18`, not `+24`), and the port's frame there is still under the voice line's polls. The replay is byte-identical under full CPU load (`meta.csv` and `sfx.csv` of two runs, one with every core busy), so the offset is this model term and no host timing.
-
-### Zenoir's walk over a small window
-
-**Status: open (narrowed).** Retail's arithmetic lets Zenoir's creature step over a victim's range window (510 units a pass against a window 448 across, `+0x1F = 14`) and hold arm 8 for good ([cast-module.md](../subsystems/cast-module.md#prot-0908-zenoir)). The port hit this in about one Zenoir cast in two hundred and guards it.
-
-The pace is retail's: every `0x86` recording on disk, from three fights (the Gobu Gobu state, the tower and Kor), runs arm 8 at step `4` on frames clamped at `0x2BC` (`700`), after three step-`3` passes, so the creature's stride is the 510 units the window can miss. Whether a retail fight misses depends only on where a victim with `+0x1F = 14` (monsters 27, 36 and 63) stands on that stride's lattice. Grade `capture`.
-
-Evidence that closes it: a PCSX-Redux recording of Zenoir against monster 27, 36 or 63 reading the creature's `+0x34` through arm 8. The probe cannot inject a party cast from a strike state of those fights (`battle_jou_theeder_v3_strike` and kin): its seat test reads the acting byte at `0x0A`, which still names the previous actor there, so the recording needs a state saved at a party member's command prompt in one of them.
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 

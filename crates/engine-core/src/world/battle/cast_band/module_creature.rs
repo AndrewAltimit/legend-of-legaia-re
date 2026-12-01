@@ -131,14 +131,32 @@ impl World {
                 || self.battle_ctx.action_state == ActionState::SpiritWait.as_byte())
     }
 
+    /// The summon creature's size class for the range law: slot 7 resolves
+    /// through `0x801C9348[4]`, the pointer `FUN_801F19EC` installs on the
+    /// cast's streamed actor record, so `FUN_8004E2F0(7, victim)` reads that
+    /// record's `+0x1F` (Zenoir `30`, Gimard `18`: the range compare's sum
+    /// reads `(30 + 14) * 3 / 5 = 26` and `(18 + 14) * 3 / 5 = 19` against a
+    /// size-14 Theeder in the forced-battle captures). A cast with no summon
+    /// body (a capture module's creature) keeps `0`.
+    pub(in crate::world) fn creature_size_class(&self) -> u8 {
+        self.casting
+            .summon_stager
+            .as_ref()
+            .map(|st| st.spell_id)
+            .or(self.casting.capture_spell)
+            .and_then(|spell| self.summon_creature_def(spell))
+            .map_or(0, |d| d.size_class)
+    }
+
     /// Whether the walking creature has stepped clean over `victim`'s range
     /// window. A clip's root step is `speed * frame step * +0x21D / 8` a pass:
-    /// Zenoir's clip 2 at speed 255 and a frame step of 4 goes 510 units, and a
-    /// foe of `+0x1F = 14` answers `FUN_8004E2F0` inside a window 448 across. The
-    /// module's arm 8 has no other exit, so the creature walks off the stage for
-    /// good and the action never ends. The port lets the poll pass on the first
-    /// pass beyond the victim; before that this reads false, so a walk that lands
-    /// in the window is untouched.
+    /// Zenoir's clip 2 at speed 255 and a frame step of 4 goes 510 units. With
+    /// the creature's own size in the sum ([`Self::creature_size_class`]) the
+    /// smallest window it meets is far wider than that, so a summon whose
+    /// body record loaded never steps over; this stays as a guard for a body
+    /// with no record (size `0`, a window of `+0x1F * 32`), where arm 8's lone
+    /// exit would otherwise never come. It reads false on any walk that lands
+    /// in the window.
     fn creature_ran_past(&self, seat: Option<u8>, victim: u8) -> bool {
         let Some(a) = seat.and_then(|s| self.actors.get(usize::from(s))) else {
             return false;
@@ -176,12 +194,12 @@ impl World {
             .filter(|a| a.battle_action_clips.is_some())
             .map(|a| a.battle.current_anim);
         // The creature sits outside the engine's eight-slot table, so the
-        // metric takes its live pair directly (size class `0`, as PROT
-        // 0903's walk arm reads it).
+        // metric takes its live pair directly, with its cast record's size.
+        let size = self.creature_size_class();
         let in_range = seat
             .and_then(|s| self.actors.get(s as usize))
             .map(|a| (a.move_state.world_x, a.move_state.world_z))
-            .map(|pos| self.creature_range_metric(pos, 0, victim) == 0)
+            .map(|pos| self.creature_range_metric(pos, size, victim) == 0)
             .map(|near| near || self.creature_ran_past(seat, victim));
         // `FUN_801DCEAC(9, ..)`: the enemy row's live seats, laid out on
         // retail's `3..7`.
@@ -327,7 +345,7 @@ impl World {
             return;
         };
         let pos = (a.move_state.world_x, a.move_state.world_z);
-        if self.creature_range_metric(pos, 0, victim) == 0 {
+        if self.creature_range_metric(pos, self.creature_size_class(), victim) == 0 {
             return;
         }
         let (vx, vz) = self.battle_seat_of(usize::from(victim));
