@@ -1491,12 +1491,24 @@ impl World {
                 // sub-screen of the op's own: `doman` P1[18]'s `49 02` code
                 // lock, whose talk goes on to act on the code and send Dr.
                 // Usha's assistants away (`A3 1F 7F 7F`).
-                // REF: FUN_801DE840 (op `0x49`'s Armed / Done arms)
+                //
+                // A save point's `49 01` parks the same way: the op's arm is
+                // a scripted menu press, so no screen of the op's own opens,
+                // and the park holds until the pause menu's close writes the
+                // Done sentinel (`World::release_menu_entry_context_park`).
+                // Ending the talk at the press instead left that Done with no
+                // context to take it, and the next talk to reach an op `0x49`
+                // read it as its own: the Rim Elm Variety Store's kid
+                // (`town0c` P1[42]), talked to after the village's save point
+                // (P1[44]), skipped his shop and went straight to his
+                // thank-you line.
+                // REF: FUN_801DE840 (op `0x49`'s Armed / Done arms), FUN_801F159C (retire arm)
                 FieldStepResult::Halt { final_pc }
                     if (b & 0x7F) == 0x49
                         && (host.world.shops.shop_armed
                             || host.world.shops.prize_exchange_armed
-                            || host.world.field_vm.submode_screen.is_open()) =>
+                            || host.world.field_vm.submode_screen.is_open()
+                            || host.world.menu_press_park_live()) =>
                 {
                     id.pc = final_pc;
                     break;

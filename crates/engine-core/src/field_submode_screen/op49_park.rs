@@ -134,6 +134,18 @@ impl World {
             && !self.cutscene_narration_active()
     }
 
+    /// Whether the stepping context's op-`0x49` park is a scripted menu
+    /// press still waiting on the pause menu's close
+    /// ([`Self::release_menu_entry_context_park`]): the park the press armed
+    /// is live, so the context holds on the op, as retail's Armed arm holds
+    /// on any park word that is neither `0` nor the Done sentinel `1`.
+    ///
+    /// REF: FUN_801DE840 (`0x801E097C`)
+    pub fn menu_press_park_live(&self) -> bool {
+        let s = &self.field_vm.submode_screen;
+        s.owner == self.op49_park_owner() && s.park_sub_op.is_some_and(op49_sub_op_is_menu_press)
+    }
+
     /// Spend the pending scripted menu press: a host opened the menu for it.
     pub fn note_scripted_menu_opened(&mut self) {
         self.field_vm.submode_screen.scripted_menu_opened = true;

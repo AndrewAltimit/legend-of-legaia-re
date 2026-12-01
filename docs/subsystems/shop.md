@@ -965,6 +965,16 @@ edge on the frame after the screen closes, which is what clears the arm
 standing with nothing to resume it, and the next talk to reach a shop op
 would spend that stale Done edge and open no shop.
 
+The press that closes the merchant's last line usually runs the talk into
+the op on that same tick, and the pager draws the box that press dispatched
+for its own frame only (`HeldBox`). Each talk step retires such a box at its
+top, but the shop suspends the field, so no step comes until the screen
+closes. The session's per-tick step retires it instead
+(`World::drop_press_frame_held_boxes`, from `MenuRuntime::step_field_session`
+on every tick but the opening one); without it the merchant's line stayed
+drawn over the whole shop. A `0x24` continuation's box is taken down by the
+op's installer ([script-vm.md](script-vm.md#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c)).
+
 The casino prize counter (sub-7) parks the same way. Retail's op `0x49`
 does not look at the sub-op while the park word is up: `FUN_801DE840`
 loads `_DAT_8007B450` at `0x801E08C8`, takes the Done arm on `1`, and on
