@@ -456,7 +456,13 @@ bit `0x4` set between the seat and the end of clip 0, and `+0x1DA` goes from 1 t
   running. A save state taken during a bad cast, or just before one with the preceding action
   known, would do the same from the reporter's side.
 - The endings of the seven long summons (`0x91`, `0x9A`, `0x9B`, `0x9D..0xA0`).
-- Which other summon modules queue a clip once without a commit flag.
+- Which other summon modules queue a clip once without a commit flag. A pattern scan of the
+  thirty summon overlays (every `sb` to `+0x1DA` with no `sb` to `+0x1DC` within `0x40` bytes)
+  finds Orb's shape, a `+1` on the staged byte, in Gola Gola (`0x801F6CFC`, `0x801F6FF0`), Jedo
+  (`0x801F74B4`), Nova (`0x801F6EC8`), Puera (`0x801F6EF4`), Slippery (`0x801F6D14`) and Zenoir
+  (`0x801F7248`, `0x801F73D4`), with Kemaro and Meta adding a register and Mule subtracting one;
+  fourteen modules more store a constant clip the same way. Which of those stores land on seat 7,
+  and whether a commit flag is raised further away, is what a read of each site settles.
 
 ## Jette's Clone refills his MP and moves him
 
@@ -556,6 +562,16 @@ What the "real" Jette carries after an odd roll:
 | Attack, defences, intelligence, speed, action gauge | Record values plus the battle-load boost. Stat changes made during the fight stay on the decoy. |
 | Seat | From its old seat to `3 + old ctx[+1]`: seat 3 to seat 4 on the first Clone, to seat 5 on the second. |
 
+**What still points at the old seat.** The cast's own bytes do not. It parks the caster's target
+byte at `0x801F8658` (`0x801F80B8..0x801F80C4`), aims the caster at `9` for the cast, and puts the
+parked byte back in the `0xFF` phase (`0x801F81F0..0x801F81FC`), so the old seat ends where the AI
+pick left it, aimed at itself. The newcomer is given category `2`, action `0x50` and target `9`
+(`0x801F806C..0x801F8088`) with its initiative key zeroed (`0x801F8064`), so it takes no turn in
+the round of the cast and the next round's pick overwrites all three. What does point at the old
+seat is every party command already queued that round: a member's target byte holds the seat
+number, and the pick replaces a target only when it has fallen. After an odd roll those strikes
+land on the decoy at 1 HP. Grade `disassembly`.
+
 ### What the port does
 
 The port reproduces the coin, the seat move and the refill. `glare_divide_split_tick` throws the
@@ -619,9 +635,6 @@ nothing else touched the never-used record earlier in the fight is `inference`.
 
 ### Open questions
 
-- Whether any targeting or display state still refers to the old seat after an odd roll. The
-  caster's target byte `+0x1DD` is saved at `0x801F8658` and restored in the `0xFF` phase at
-  `0x801F81F0`.
 - Whether the shell game is intended and the MP and stat reset is a side effect of reusing the
   monster initialiser. The code reads that way; intent is inference.
 - The Japanese and PAL releases are not examined for this case: the Clone module and its AI gate are

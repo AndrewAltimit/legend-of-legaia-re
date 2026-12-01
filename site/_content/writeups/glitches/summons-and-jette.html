@@ -274,7 +274,7 @@
     <li><strong>To recognise a real occurrence:</strong> log seat 7's <code>+0x1D9</code>, <code>+0x1DA</code>, <code>+0x1DC</code> and the clip cursor (<code>+0x68</code> of the node at actor <code>+0x22C</code>) every frame of an Orb cast. In the fault <code>+0x1DC</code> has bit <code>0x4</code> set between the seat and the end of the curled clip, and <code>+0x1DA</code> goes from 1 to 0 at the wrap.</li>
     <li><strong>The measurement that would settle it:</strong> a write breakpoint on <code>0x800EDF90</code> that records the program counter whenever bit <code>0x4</code> becomes set while no cast is running - or a save state taken during a bad cast, or just before one with the preceding action known.</li>
   </ul>
-  <p>Open: what sets the bit on seat 7 in ordinary play; the endings of the seven long summons; and which other summon modules queue a clip once without a commit flag.</p>
+  <p>Open: what sets the bit on seat 7 in ordinary play; the endings of the seven long summons; and which other summon modules queue a clip once without a commit flag. A pattern scan finds Orb's shape in Gola Gola, Jedo, Nova, Puera, Slippery and Zenoir, among others; whether those stores land on the summon seat is not read yet.</p>
 </section>
 
 <section class="doc-section" id="jette-clone">
@@ -385,5 +385,6 @@
     <li>Replacing the <code>andi v0,v0,0x1</code> at <code>0x801F813C</code> with a constant forces either outcome.</li>
     <li>With Jette's MP at 0, the gate at <code>0x801EB8FC</code> never selects Clone.</li>
   </ul>
-  <p>Open: whether any targeting or display state still points at the old seat after an odd roll; whether the reset is an intended part of the shell game or a side effect of reusing the monster initialiser (the code reads as the latter, but intent is inference); and the Japanese and PAL releases, which are not examined for this case.</p>
+  <p>The cast restores Jette's own aim when it ends, and the new seat queues nothing it will act on that round. What still points at the old seat is any party command already queued against it: after an odd roll those strikes hit the 1 HP decoy.</p>
+  <p>Open: whether the reset is an intended part of the shell game or a side effect of reusing the monster initialiser (the code reads as the latter, but intent is inference); and the Japanese and PAL releases, which are not examined for this case.</p>
 </section>
