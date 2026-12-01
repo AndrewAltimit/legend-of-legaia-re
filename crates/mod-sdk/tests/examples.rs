@@ -34,15 +34,9 @@ fn show(d: &[Diagnostic]) -> String {
 fn every_example_builds_without_errors_or_warnings() {
     for name in EXAMPLES {
         let out = build(&example(name), None);
-        // The examples carry no cover image (a PNG would not fit a text
-        // template); every other warning is a defect.
-        let rest: Vec<&Diagnostic> = out
-            .diagnostics
-            .iter()
-            .filter(|d| d.field != "cover")
-            .collect();
+        // Every warning is a defect (a missing cover included).
         assert!(
-            out.pack.is_some() && rest.is_empty(),
+            out.pack.is_some() && out.diagnostics.is_empty(),
             "{name}:\n{}",
             show(&out.diagnostics)
         );
@@ -105,11 +99,26 @@ fn each_template_is_its_example() {
             .keys()
             .filter(|p| !p.starts_with("build/") && !p.starts_with("schema/"))
             .collect();
-        let compiled: Vec<&str> = t.files.iter().map(|(p, _)| *p).collect();
+        let mut compiled: Vec<&str> = t
+            .files
+            .iter()
+            .map(|(p, _)| *p)
+            .chain(t.assets.iter().map(|(p, _)| *p))
+            .collect();
+        compiled.sort_unstable();
         assert_eq!(
             on_disk.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
             compiled,
             "template `{tname}` lists every file of packs/examples/{dir}"
+        );
+        // Each carries its cover, and the cover is the example's.
+        let cover = repo()
+            .join("packs/examples")
+            .join(dir)
+            .join("assets/cover.png");
+        assert_eq!(
+            t.assets,
+            &[("assets/cover.png", &std::fs::read(cover).unwrap()[..])]
         );
     }
     // A minimal project builds.
@@ -222,7 +231,7 @@ fn every_example_resolves_against_the_disc() {
     for name in EXAMPLES {
         let out = build(&example(name), Some(&cat));
         assert!(
-            out.pack.is_some() && out.diagnostics.iter().all(|d| d.field == "cover"),
+            out.pack.is_some() && out.diagnostics.is_empty(),
             "{name}:\n{}",
             show(&out.diagnostics)
         );

@@ -8,4 +8,5 @@ version = "0.1.0"
 authors = ["Legaia port contributors"]
 description = "An example mod: the party played as the Delilas siblings, with a small quest of its own."
 license = "MIT OR Unlicense"
+cover = "assets/cover.png"
 tags = ["example", "party"]

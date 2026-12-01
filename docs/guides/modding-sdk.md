@@ -33,7 +33,11 @@ example mods:
 | `tuning` | [`packs/examples/hard-mode`](../../packs/examples/hard-mode/README.md) | A harder game in one `progression.toml` |
 | `minimal` | - | A manifest and nothing else |
 
-A test builds every example clean on each change, and, with
+Each example carries a cover image (`assets/cover.png`, named by `cover` in
+its `pack.toml`), which a new project from its template starts with: replace
+it with your own. The examples' covers are original art drawn by
+`scripts/packs/example-covers.py`. A test builds every example clean (no
+warning, a missing cover included) on each change, and, with
 `LEGAIA_DISC_BIN` set, resolves each against the disc and runs each in the
 engine (`crates/mod-sdk/tests/examples.rs`).
 

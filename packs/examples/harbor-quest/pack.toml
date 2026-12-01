@@ -10,4 +10,5 @@ version = "0.1.0"
 authors = ["Legaia port contributors"]
 description = "An example mod: a harbour, a quest given in a scripted talk, an ambush and a boat home, all written as event script."
 license = "MIT OR Unlicense"
+cover = "assets/cover.png"
 tags = ["example", "quest"]

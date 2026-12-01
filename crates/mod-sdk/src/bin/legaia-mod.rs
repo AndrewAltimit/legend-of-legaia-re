@@ -358,6 +358,9 @@ fn new_cmd(
             templates::instantiate(path, text, &id, &name).into_bytes(),
         );
     }
+    for (path, bytes) in t.assets {
+        files.insert(path.to_string(), bytes.to_vec());
+    }
     for s in schema::schemas() {
         files.insert(
             format!("schema/{}", s.name),
