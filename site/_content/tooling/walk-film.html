@@ -213,6 +213,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <h3 id="seat-part-vm">Ambient parts&rsquo; programs</h3>
   <p>The film seats each live ambient part&rsquo;s program from the state too (<code>retail_part_vm</code>, <code>World::seat_ambient_part_vm</code>): the PC <code>+0x70</code>, the wait <code>+0x54</code>, the loop PCs and counters <code>+0x88..+0x8E</code> and <code>+0x5C</code>, paired with the engine&rsquo;s parts record by record in list order. Positions, banks and render state stay the engine&rsquo;s.</p>
   <p>A part&rsquo;s waits run on the game pass from its spawn, so which pass its next <code>rand()</code> op draws on is time since the scene entry. The seed&rsquo;s settle had left <code>koin1</code>&rsquo;s parts on other PCs and other waits than the state&rsquo;s (<code>0x5EE</code> at PC <code>20</code>, wait <code>96</code>, against retail&rsquo;s <code>38</code>, <code>24</code>).</p>
+  <p>A record the state holds more live parts of than the seed grew stands the surplus up as copies of the engine&rsquo;s first part of that record, each on its own program. <code>map02_field_door_hop</code>&rsquo;s spawner holds eighteen children against the seed&rsquo;s eight, and each child&rsquo;s random-operand op draws on its own pass, so the film&rsquo;s <code>rand()</code> now agrees to its end.</p>
   <p><code>LEGAIA_RC_PART_DIAG=1</code> prints both sides&rsquo; parts.</p>
 </section>
 

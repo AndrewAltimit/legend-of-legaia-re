@@ -552,14 +552,42 @@ impl World {
     /// `rand()` op or VRAM write lands on is time since the scene entry,
     /// which a seed that settles on its own clock does not reproduce. Only
     /// the program words are written; positions, banks and render state stay
-    /// the engine's. A record retail holds more live parts of than the engine
-    /// seats the surplus on nothing. Returns `(seated, retail parts)`.
+    /// the engine's.
+    ///
+    /// A record retail holds more live parts of than the engine stands the
+    /// surplus up as copies of the engine's first live part of that record,
+    /// seated the same way: a spawner whose children outlive the seed's
+    /// settle holds more of them on the state than the seed has grown
+    /// (`map02`'s record `0x148` spawns a pair of `0x1D6` children every
+    /// `144` and the state holds eighteen, the seed eight), and each child's
+    /// random-operand op draws `rand()` on its own pass (`0x801D371C`). A
+    /// record the engine runs no part of is left alone. Returns
+    /// `(seated, retail parts)`.
     pub fn seat_ambient_part_vm(&mut self, seeds: &[AmbientVmSeed]) -> (usize, usize) {
         let mut used: std::collections::HashMap<usize, usize> = Default::default();
         let mut seated = 0;
         for seed in seeds {
             let off = seed.record_off as usize;
             let n = used.entry(off).or_insert(0);
+            let have = self
+                .ambient
+                .fx
+                .iter()
+                .filter(|p| !p.finished && p.record_off == off)
+                .count();
+            if have == *n && have > 0 && self.ambient.fx.len() < MAX_AMBIENT_PARTS {
+                let template = self
+                    .ambient
+                    .fx
+                    .iter()
+                    .find(|p| !p.finished && p.record_off == off)
+                    .cloned();
+                if let Some(mut part) = template {
+                    part.cell_fx = None;
+                    part.scroll_fx.clear();
+                    self.ambient.fx.push(part);
+                }
+            }
             let Some(part) = self
                 .ambient
                 .fx
@@ -1825,5 +1853,64 @@ mod tests {
         w.mode = SceneMode::Battle;
         w.world_map.map_display = None;
         assert!(!w.sfx_emitter_listener().field_mode);
+    }
+}
+
+#[cfg(test)]
+mod part_vm_seat_tests {
+    use super::*;
+
+    fn part(record_off: usize) -> AmbientPart {
+        AmbientPart {
+            record_off,
+            model_sel: -1,
+            reserved: 0,
+            buf: vec![0; 8],
+            state: ActorState::new(),
+            finished: false,
+            cell_fx: None,
+            cycler: CyclerCapture::default(),
+            scroll_fx: Vec::new(),
+            prev_morph_weights: Vec::new(),
+        }
+    }
+
+    fn seed(record_off: u32, pc: i16, wait_timer: i16) -> AmbientVmSeed {
+        AmbientVmSeed {
+            record_off,
+            pc,
+            wait_timer,
+            loops: [0; 4],
+            field_5c: 0,
+        }
+    }
+
+    /// A state holding more children of a spawner than the seed grew
+    /// (`map02`: eighteen of record `0x1D6` against eight) stands every one
+    /// of them up, each on its own program, so each child's random-operand
+    /// op draws on retail's pass. A record the engine runs no part of stays
+    /// unseated.
+    #[test]
+    fn a_state_holding_more_parts_of_a_record_stands_them_all_up() {
+        let mut w = World::new();
+        w.ambient.fx = vec![part(0x148), part(0x1D6), part(0x1D6)];
+        let seeds = [
+            seed(0x148, 41, 32),
+            seed(0x1D6, 75, 40),
+            seed(0x1D6, 75, 184),
+            seed(0x1D6, 51, 96),
+            seed(0x1D6, 51, 240),
+            seed(0x999, 2, 8),
+        ];
+        assert_eq!(w.seat_ambient_part_vm(&seeds), (5, 6));
+        let kids: Vec<(i16, i16)> = w
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| p.record_off == 0x1D6)
+            .map(|p| (p.state.pc, p.state.wait_timer))
+            .collect();
+        assert_eq!(kids, [(75, 40), (75, 184), (51, 96), (51, 240)]);
+        assert!(!w.ambient.fx.iter().any(|p| p.record_off == 0x999));
     }
 }
