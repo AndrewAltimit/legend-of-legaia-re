@@ -2568,6 +2568,30 @@ fn a_first_pass_monster_strike_shows_the_clip_before_its_commit() {
         );
     }
 
+    // A walk-in body's walk that began inside the display lag
+    // (`battle_tunnelc_xain_bloody_horns_2_mid_cast`, counter `514` at step
+    // `2`): the frame on screen predates the walk's first case 6. Two rungs
+    // on, the two passes back both ran on the walk's table.
+    {
+        let mut c = b.clone();
+        c.action_state = 0x70;
+        c.module_phase = 1;
+        c.cam_landed = false;
+        c.queued_action = 0x5C;
+        c.queued_category = 2;
+        c.frame_step = 2;
+        c.walk_yaw_base = 0x202;
+        assert!(c.walk_entry_displayed());
+        c.walk_yaw_base = 0x204;
+        assert!(!c.walk_entry_displayed(), "two passes into the walk");
+        c.walk_yaw_base = 0x202;
+        c.module_phase = 2;
+        assert!(!c.walk_entry_displayed(), "past the walk arm");
+        c.module_phase = 1;
+        c.queued_action = 0x60;
+        assert!(!c.walk_entry_displayed(), "White Shield does not walk");
+    }
+
     // A walk-in body one pass into its walk arm whose walk clip committed
     // inside the lag (`battle_tunnelc_xain_bloody_horns_mid_cast`: the rings
     // hold the idle at `0` on the displayed slot, the walk `1` at `16` live).

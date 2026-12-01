@@ -2646,6 +2646,23 @@ The focus follows the same law with an endpoint the bodies move. A film of `batt
 
 Owning page: [`retail-compare.md`](../../tooling/retail-compare.md#battle-states).
 
+### Xain's frame at Bloody Horns' band entry
+
+*Status:* resolved - the band entry's own table, two arms back, which only a pre-cast state of the same run seats. Evidence: `capture` + `disassembly`
+
+`battle_tunnelc_xain_bloody_horns_mid_cast` sits one pass past Bloody Horns' arm 0: the yaw counter `ctx[+0x6DA]` reads `0x202`, one rung on from the `0x200` arm 0 stores (PROT 0952 `0x801F7204`). Arm 0 frames case 6 on a style it rolls (`ctx[+0xD] = rand() % 4`, `0x801F71D0..0x801F71F8`) and every later `0x70` pass stores `1`, half a turn round ([cast-module](../../subsystems/cast-module.md#capture-walk-in-bodies)), so the frame on screen, two step-`2` passes back, stood on neither of the RAM's tables. It is the band entry's `0x6F` ease, and a walk back along the RAM's table runs past arm 0 onto the half-turned side (yaw `2714`).
+
+A harvest run of the same fight with `LEGAIA_SAVE_PRE` (`tunnelc_xain_pre_bloody_horns` at `0x0A`, its twin `battle_tunnelc_xain_bloody_horns_2_mid_cast` seven vsyncs later) shows each pass. Its film reads the twin's RAM pose (`26` / `2991`, eye `(1224, 5090)`) on vsync `28`. Arm 0's pass headed for `1612` (style `0`: `0x200` less the heading `2996`) from vsync `26`, and the frame the display showed, vsync `24`, stood at `12` / `3105` on the `0x6F` table, where the walk back read `2719`. Seated on that pose by hand the twin reads `.850`; on the walk back `.766`.
+
+The engine's law holds through the whole entry: its film from the pre-cast state matches retail's camera to the unit through `0x28`, `0x6E`, `0x6F` and the walk's first passes. What the still lacked was where the cast set out from, which the `0x6E` / `0x6F` ease still carries a dozen passes on. Seated from the pre-cast state (`cast_start_source`, `LEGAIA_BATTLE_CAM_START`) with its replay's own pose and ghost bits on the displayed frame, the twin reads `.935`, Noa ghosted as retail draws her ([retail-compare](../../tooling/retail-compare.md#battle-states)).
+
+The original still has no pre-cast state, and a recording is not byte-repeatable, so none can be made for its run: it keeps the walk back (`.854`; set out from the seed's camera its own replay eases onto yaw `3056` against retail's about `3100`). Its other residue is Xain's pose on the rings: the walk clip committed inside the lag, the cursor ring reads `16, 0, 0, 288`, and posed on the idle one slot older it reads `.871`.
+
+Past the entry the cast's film is pacing, an open frame-step thread ([battle / rendering](../open-rev-eng-threads.md#battle--rendering)). The film from the mid-cast state (`.947`) reads `.986` on retail's own frame steps. Retail opens the walk arm at step `2` (the state's ring holds `371..495`), the engine at `3` (its walk frames cost `600` and more), and Xain's walk stops one step further on, `(-420, 111)` against `(-401, 119)`, which moves every close-up of arms 3 to 5.
+The line `0x158` arm 2 cues (`0x801F751C`, `317` vsyncs) loads the frame on vsyncs: retail's arms 3 to 5 run seven-vsync frames under it and reach arm 6 after the clip has ended (cost `563` from vsync `384`, step `3`), where the engine's table arms run their four and arm 6 spends about `100` ticks at step `4` under the clip's load.
+
+Owning page: [`retail-compare.md`](../../tooling/retail-compare.md#battle-states).
+
 ### Which frame the effect-script walk reads as a loop ends
 
 *Status:* resolved - the advanced cursor, on the walk ahead of the commit. Evidence: `disassembly` + `capture`

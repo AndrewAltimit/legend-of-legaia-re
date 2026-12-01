@@ -296,6 +296,26 @@ pub struct ScreenshotConfig {
         legaia_engine_camera::projection::BattleCamPose,
         legaia_engine_camera::projection::BattleCamPose,
     )>,
+    /// `LEGAIA_BATTLE_CAM_OWN_DISPLAYED=1`: a display-lag retake keeps the
+    /// replay's own pose on the displayed frame over
+    /// [`Self::battle_cam_align`]'s walked-back one, which crossed a table
+    /// the RAM no longer holds (`RetailBattle::walk_entry_displayed`). Set
+    /// by the retail-compare image channel.
+    pub battle_cam_own_displayed: bool,
+    /// `LEGAIA_BATTLE_CAM_START=<engine slot>;<18 numbers>`: retail's live
+    /// camera and endpoints at the capture's own cast's `0x0A`, off its
+    /// pre-cast state, seated on the first tick that slot's action sits in
+    /// `0x0A` ([`Self::cam_start_seated`]). Set by the retail-compare image
+    /// channel.
+    pub battle_cam_start: Option<(
+        u8,
+        (
+            legaia_engine_camera::projection::BattleCamPose,
+            legaia_engine_camera::projection::BattleCamPose,
+        ),
+    )>,
+    /// [`Self::battle_cam_start`] has been seated.
+    pub cam_start_seated: std::cell::Cell<bool>,
     /// The replay's own battle framing poses, each a change from the one
     /// before, newest last (at most four), for
     /// [`Self::battle_cam_align_alt`]. Filled only while that is set.
@@ -1402,6 +1422,15 @@ impl ScreenshotConfig {
                         legaia_engine_capture::camera_align::cam_pose_from_env(r)?,
                     ))
                 }),
+            battle_cam_own_displayed: std::env::var_os("LEGAIA_BATTLE_CAM_OWN_DISPLAYED").is_some(),
+            battle_cam_start: std::env::var("LEGAIA_BATTLE_CAM_START").ok().and_then(|v| {
+                let (slot, tween) = v.split_once(';')?;
+                Some((
+                    slot.trim().parse().ok()?,
+                    legaia_engine_capture::camera_align::cam_align_from_env(tween)?,
+                ))
+            }),
+            cam_start_seated: std::cell::Cell::new(false),
             cam_history: std::cell::RefCell::new(Vec::new()),
             cast_rand_seed: std::env::var("LEGAIA_CAST_RAND_SEED")
                 .ok()

@@ -573,6 +573,13 @@ pub struct RetailBattle {
     /// ([`retail_cam_tween`]'s order): a one-frame shot's step is the whole
     /// gap it closed, so it names the pose the pass before stood on.
     pub cam_tween_steps: [u16; 9],
+    /// Retail's camera and endpoints at the cast's own `0x0A`, off the
+    /// capture's pre-cast state (`RetailObs::seat_cast_start`); `None`
+    /// without one.
+    pub cast_start_cam: Option<(
+        legaia_engine_camera::projection::BattleCamPose,
+        legaia_engine_camera::projection::BattleCamPose,
+    )>,
     /// The turn cursor `ctx[+0x1A]`: order entries this round has consumed.
     pub turn_cursor: u8,
     /// The round counter `ctx[+0x28A]`: `0` in the first round, bumped by

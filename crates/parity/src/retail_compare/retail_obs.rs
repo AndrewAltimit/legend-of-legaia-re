@@ -1549,6 +1549,7 @@ impl RetailObs {
             emulator,
             path,
             staging_source: None,
+            cast_start_source: None,
             ..entry.clone()
         };
         let src = match read_retail(&source, scus) {
@@ -1571,6 +1572,50 @@ impl RetailObs {
         Some(format!(
             "staging pose {}/{}/{} eye={:?} from the source capture, on this state's live pose",
             staging.pitch, staging.yaw, staging.h, staging.eye
+        ))
+    }
+}
+
+impl RetailObs {
+    /// Take the camera the capture's cast set out from off its pre-cast
+    /// state ([`CorpusEntry::cast_start_source`]): the same run's RAM at the
+    /// acting seat's action state `0x0A`. The replay frames its own cast on
+    /// from there (`LEGAIA_BATTLE_CAM_START`); without it the replay sets
+    /// out from wherever its seed left the camera, which no mid-cast RAM
+    /// names. Taken only when the source sits in `0x0A` on this capture's
+    /// acting seat.
+    ///
+    /// Returns the report note, `None` when nothing was looked up.
+    pub fn seat_cast_start(&mut self, entry: &CorpusEntry, scus: &[u8]) -> Option<String> {
+        let (emulator, path) = entry.cast_start_source.clone()?;
+        let Some(Ok(battle)) = self.battle.as_mut() else {
+            return Some("cast start source on a state with no battle".into());
+        };
+        let source = CorpusEntry {
+            emulator,
+            path,
+            staging_source: None,
+            cast_start_source: None,
+            ..entry.clone()
+        };
+        let src = match read_retail(&source, scus) {
+            Ok(src) => src,
+            Err(e) => return Some(format!("cast start source unreadable: {e:#}")),
+        };
+        let Some(Ok(src)) = src.battle else {
+            return Some("cast start source holds no battle".into());
+        };
+        if src.action_state != 0x0A || src.active_actor != battle.active_actor {
+            return Some(format!(
+                "cast start source sits in 0x{:02X} on seat {}; not taken",
+                src.action_state, src.active_actor
+            ));
+        }
+        battle.cast_start_cam = Some(src.cam_tween);
+        let (live, end) = src.cam_tween;
+        Some(format!(
+            "cast start pose {}/{} eye={:?} heading for {}/{} from the pre-cast state",
+            live.pitch, live.yaw, live.tr, end.pitch, end.yaw
         ))
     }
 }

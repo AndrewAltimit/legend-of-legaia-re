@@ -1090,6 +1090,33 @@ pub(super) fn battle_image(
                 battle.cam_tween
             }),
         ));
+        // The camera the cast set out from, off its pre-cast state
+        // (`RetailObs::seat_cast_start`).
+        if let Some(start) = battle.cast_start_cam {
+            env.push((
+                "LEGAIA_BATTLE_CAM_START",
+                format!(
+                    "{};{}",
+                    legaia_engine_capture::battle_drive::engine_seat(
+                        battle.active_actor,
+                        battle.party_count.clamp(1, 3)
+                    ),
+                    legaia_engine_capture::camera_align::cam_align_to_env(&start)
+                ),
+            ));
+        }
+        // A walk-in body's walk that began inside the display lag: the frame
+        // on screen is the replay's own (`RetailBattle::walk_entry_displayed`),
+        // once the replay set out from retail's cast start. Set out from the
+        // seed's, its band entry eases on another pose
+        // (`battle_tunnelc_xain_bloody_horns_mid_cast`: yaw `3056`, retail's
+        // about `3100`), and the walk back reads higher there.
+        if battle.displayed_camera()
+            && battle.cast_start_cam.is_some()
+            && battle.walk_entry_displayed()
+        {
+            env.push(("LEGAIA_BATTLE_CAM_OWN_DISPLAYED", "1".to_string()));
+        }
         // The displayed pose's other walk-back root, for the child to pick
         // between on its own passes (`pick_displayed_roots`).
         if battle.displayed_camera()

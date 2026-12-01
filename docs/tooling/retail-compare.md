@@ -5221,6 +5221,16 @@ magic-band stills that carry a second root, no other moves.
 `battle_jou_orb_v3_grand_beam_mid_cast`'s replay carries its yaw to `68`
 against roots `47` / `44`, and keeps the lower.
 
+No guard on the replay's landing parts the eye's and the focus's roots. Over
+the twenty-one magic-band stills that carry a second root they part by two or
+three units, inside what a replay lands on. Where the gate gap is zero the
+carried pose names the upper root twice, `battle_jou_orb_v3_grand_beam_mid_cast`'s
+TR z and `battle_rikuroa_caruban_fire_breath_mid_cast`'s TR y, and both read
+lower on it (`.998` to `.997`, `.999` to `.998`). The one still that reads higher
+on its upper eye and focus roots, `battle_nilboa_aluru_v2_aluru_cannon_mid_cast`
+(`.982` to `.985`), has its replay land on the lower focus x exactly. Taking
+every upper root instead costs the two Caruban stills `.02` each.
+
 **Each pass on its own step.** The two passes the walk-back undoes need not
 share a step. The frame driver stores a duration of `0x2D0` hsyncs or more in
 the history as the `0x2BC` clamp but takes the step off the raw duration
@@ -5360,6 +5370,43 @@ arm. The `super_queue_replace_*` captures are that pass: yaw `3205` walking to
 table the eye stood at depth `1965`, closer than any pose the seed's ease
 passed through; one pass back it stands at `2457`, and the frames read `.656`
 to `.744`.
+
+A walk-in body's walk that began inside the display lag crosses two such
+arms. The walk-in bodies store the yaw counter's `0x200` rung on arm 0 and
+frame case 6 there on a style arm 0 rolls (`ctx[+0xD] = rand() % 4`), where
+every later `0x70` pass stores `1` and frames half a turn round
+([cast-module](../subsystems/cast-module.md#capture-walk-in-bodies)). A
+capture whose counter stands within a rung of `0x200` is one pass past arm 0,
+so its frame on screen was drawn on the band entry's table: the walk back
+undoes the RAM's pass exactly, then runs on along the half-turned table where
+arm 0's may have framed the other side. `tunnelc_xain_pre_bloody_horns`'s film
+shows it. The pass its twin still holds (yaw `2991`, counter `514`) re-armed
+toward `3661`, arm 0's pass (counter `512`) toward `1612` (style `0`, `0x200`
+less the heading `2996`), and the frame on screen stood at `3105` on the
+`0x6F` table, where the walk back reads `2719`. There the image child keeps
+its own replay's pose and ghost bits (`RetailBattle::walk_entry_displayed`,
+`LEGAIA_BATTLE_CAM_OWN_DISPLAYED`), once the replay set out from retail's cast
+start (below). Set out from the seed's camera its band entry eases onto
+another pose (`battle_tunnelc_xain_bloody_horns_mid_cast`: yaw `3056` against
+retail's about `3100`), and that still keeps the walk back (`.854`; its own
+pose reads `.843`).
+
+**The cast's own start.** A mid-cast RAM does not hold the camera its cast set
+out from, and the band entry's ease (`0x28` to `0x6F`, re-armed every pass on
+`ceil(gap / 0xC)`) still carries that start a dozen passes on. A harvest run
+with `LEGAIA_SAVE_PRE` keeps the same run's state at the acting seat's `0x0A`,
+and the mid-cast scenario names it as its `cast_start_source`. The corpus reads
+that state's camera (`RetailObs::seat_cast_start`, the report's
+`cast_start_source` detail), and the image child stands its camera on it the
+first tick the caster sits in `0x0A` (`LEGAIA_BATTLE_CAM_START`). From
+`tunnelc_xain_pre_bloody_horns` the engine's cast film holds retail's camera to
+the unit through `0x6E`, `0x6F` and the walk's first passes, and
+`battle_tunnelc_xain_bloody_horns_2_mid_cast` reads `.766` to `.935`. The other
+paired stills (the enemy corpus's `*_pre_*` states beside their mid-casts)
+stand on the walk back's pose at the gate, so the seat moves none of them. A
+recording is not byte-repeatable
+([PCSX-Redux](pcsx-redux-automation.md#a-recording-is-not-byte-repeatable-at-any-speed)),
+so a still with no pre-cast state of its own run cannot be given one.
 
 #### A caster's heading on a cast on itself
 

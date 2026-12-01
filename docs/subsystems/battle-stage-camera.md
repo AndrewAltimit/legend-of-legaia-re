@@ -1570,7 +1570,7 @@ to `.837`, Bull Charge `.968` to `.956`. Grade `capture`. The line is timed on v
 runs out against the band's wall clock: retail's frames under it run past their step (Bloody
 Horns' arms 3 to 5 at seven vsyncs a step-`4` frame), the port's table arms at their step, and
 Bloody Horns' arm-2 line `0x158` ends before retail's arm 6 and some `100` ticks into the
-port's ([the open thread](../reference/open-rev-eng-threads.md#xains-frame-at-bloody-horns-band-entry)).
+port's ([the settled thread](../reference/re-settled-threads/battle.md#xains-frame-at-bloody-horns-band-entry)).
 
 A summon module's own voice clip does not. The module seeks the drive to the
 clip's file on an arm ahead of its cue ([CD-seek waits](../tooling/cast-sequence-oracle.md#cd-seek-waits)),

@@ -186,6 +186,13 @@ pub struct Scenario {
     /// source's descriptor is the pose the frozen ease was heading for.
     #[serde(default)]
     pub staging_source: Option<String>,
+    /// The label of the pre-cast state of this capture's own cast: the same
+    /// run saved at the acting seat's action state `0x0A`, ahead of the
+    /// pick (`autorun_battle_harvest.lua` `LEGAIA_SAVE_PRE`). A mid-cast
+    /// capture's RAM no longer holds the camera the cast set out from; the
+    /// source's is that pose.
+    #[serde(default)]
+    pub cast_start_source: Option<String>,
 }
 
 /// [`Scenario::arrival`]: the door a capture came through.

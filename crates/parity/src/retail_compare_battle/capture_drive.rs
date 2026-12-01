@@ -928,6 +928,33 @@ impl RetailBattle {
                 })
     }
 
+    /// A `0x70` capture of a walk-in body whose walk began inside the
+    /// display lag: the yaw counter `ctx[+0x6DA]` stands within a rung of
+    /// the `0x200` arm 0 stores (PROT 0952 `0x801F7204`), so the frame on
+    /// screen was drawn before the walk's first case 6, on the table the
+    /// band entry left. That table is gone from the RAM, and arm 0's own
+    /// framing rolls its half turn (`ctx[+0xD] = rand() % 4`) where every
+    /// later pass stores `1`, so the RAM's endpoint does not name the pass
+    /// before it either: walked back across it, the pose runs on along the
+    /// half-turned table. The image child then takes its own replay's pose on
+    /// the displayed frame (`LEGAIA_BATTLE_CAM_OWN_DISPLAYED`).
+    ///
+    /// `tunnelc_xain_pre_bloody_horns`'s film shows the turn: the pass the
+    /// RAM of its twin still holds (yaw `2991`, counter `514`) re-armed
+    /// toward `3661`, the walk's first pass (counter `512`) toward `1612`
+    /// (roll `0`, `0x200` less the heading `2996`), and the frame two passes
+    /// back stood on the band entry's `3105`. The walk back read `2719`.
+    pub fn walk_entry_displayed(&self) -> bool {
+        let rung = legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(
+            self.frame_step.max(1),
+        );
+        self.action_state == 0x70
+            && self.module_phase == 1
+            && !self.cam_landed
+            && super::seed_plan::yaw_counter_reseeded_by(self.queued_action)
+            && (0x200..0x200 + 2 * rung).contains(&self.walk_yaw_base)
+    }
+
     /// Every captured combatant's live pair and heading by engine slot - the
     /// ground the capture holds, not the seed's (which [`Self::undrift`]
     /// may have moved) - for the phase's ground seat
