@@ -2284,3 +2284,17 @@ changes = [
   ["states/evil_medallion_rage_battle/cast_corr", 0.6581, 0.6332],
   ["states/evil_medallion_rage_battle/cast_steps_corr", 0.8608, 0.7006],
 ]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "Every seed still reaches 35/35. Reading a placement where it stands before any op on it (NPC live position) and the field frame cost's sprite-VM and score-burst terms change frame pacing and NPC box tests, which re-deals every seed's encounters. Seeds 10 and 16 take one wipe reload each on the new deal and replay a stretch, which repeats its examine / restore fallbacks; seed 15 touches one more seat. The tallies are the new deal's, not a regression in the drivers."
+changes = [
+  ["shortcuts/walked/seed_10/examine_face", 24, 26],
+  ["shortcuts/walked/seed_10/examine_far", 28, 31],
+  ["shortcuts/walked/seed_10/restore_xz", 32, 34],
+  ["shortcuts/walked/seed_15/touch_seat", 8, 9],
+  ["shortcuts/walked/seed_16/examine_face", 24, 28],
+  ["shortcuts/walked/seed_16/examine_far", 28, 34],
+  ["shortcuts/walked/seed_16/examine_seat", 4, 5],
+  ["shortcuts/walked/seed_16/restore_xz", 32, 36],
+]
