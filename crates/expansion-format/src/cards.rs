@@ -45,6 +45,7 @@ use crate::refs::DiscRef;
 
 /// The `cards.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct CardSection {
     pub cards: Vec<CardDef>,
@@ -96,6 +97,7 @@ impl CardSection {
 
 /// A card shop: what it sells and how it buys.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct CardDealer {
     pub id: String,
@@ -124,6 +126,7 @@ impl Default for CardDealer {
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Rarity {
     #[default]
@@ -144,6 +147,7 @@ impl Rarity {
 
 /// The elements a card can carry - Legaia's battle elements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum CardElement {
     Fire,
@@ -157,6 +161,7 @@ pub enum CardElement {
 
 /// One trading card.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct CardDef {
     /// Stable id the collection and save files key on.
@@ -175,6 +180,7 @@ pub struct CardDef {
 
 /// One `u32` per rarity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct RarityTable {
     pub common: u32,
@@ -197,6 +203,7 @@ impl RarityTable {
 /// A booster set: how many cards a pack holds and how its rarity is
 /// rolled.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct BoosterSet {
     pub id: String,
@@ -214,6 +221,7 @@ pub struct BoosterSet {
 
 /// What hands a card reward out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RewardSource {
     /// Defeating a retail monster (1-based PROT 867 id) in any fight.
@@ -229,6 +237,7 @@ pub enum RewardSource {
 /// One reward rule: `source` grants `booster` or `card` with
 /// `chance_percent`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CardRewardRule {
     pub source: RewardSource,
     #[serde(default)]

@@ -76,6 +76,7 @@ use serde::{Deserialize, Serialize};
 
 /// One loaded expansion pack: the manifest and every content section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ExpansionPack {
     pub manifest: manifest::PackManifest,
     pub battle: battle::BattleSection,

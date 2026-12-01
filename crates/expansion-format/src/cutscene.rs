@@ -64,6 +64,7 @@ use crate::refs::DiscRef;
 
 /// The `cutscenes.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct CutsceneSection {
     /// Every cutscene, keyed by its pack-unique id (`[cutscenes.<id>]`).
@@ -72,6 +73,7 @@ pub struct CutsceneSection {
 
 /// One cutscene.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct CutsceneDef {
     /// Display title, for the workbench and the journal of what was seen.
@@ -123,6 +125,7 @@ impl CutsceneDef {
 
 /// A named track.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct TrackDef {
     pub steps: Vec<Step>,
@@ -150,6 +153,7 @@ pub fn retail_slot(actor: &str) -> Option<u8> {
 
 /// Where a camera step looks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum CameraFocus {
     /// `{ tile = [c, r] }`: the centre of a tile.
@@ -160,6 +164,7 @@ pub enum CameraFocus {
 
 /// The screen level a fade ends at.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum FadeTo {
     /// Fully black.
@@ -173,6 +178,7 @@ pub enum FadeTo {
 
 /// How a tint mixes onto the frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum TintMode {
     /// The colour is added (a glow).
@@ -200,6 +206,7 @@ fn default_music_fade() -> u16 {
 
 /// One step. The `do` key selects the variant.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "do", rename_all = "snake_case")]
 pub enum Step {
     /// Wait `frames` display frames (60 a second).

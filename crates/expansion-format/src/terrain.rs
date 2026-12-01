@@ -57,6 +57,7 @@ pub const MAX_HEIGHT: f32 = 4096.0;
 
 /// A map's sculpted ground.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct TerrainDef {
     /// Vertices a tile side: `1`, `2` or `4` (a vertex every `128`, `64` or
@@ -129,6 +130,7 @@ pub struct TerrainDef {
 /// abyss = { from = -60, to = -700, shade = 0.06 }
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct AbyssDef {
     /// The height, world units up, where the darkening starts.
@@ -192,6 +194,7 @@ impl Default for TerrainDef {
 /// (`[2.5, 3.5]` is the centre of tile `[2, 3]`); radii are in tiles;
 /// heights in world units, up positive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TerrainShape {
     /// Add `height` (negative lowers) under a round brush, falling off as a
@@ -299,6 +302,7 @@ pub enum TerrainShape {
 
 /// What a [`TerrainShape::Stroke`] does under its brush.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum StrokeOp {
     #[default]
@@ -414,6 +418,7 @@ fn yes() -> bool {
 
 /// A ground material.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct TerrainMaterial {
     /// Name, for the painter and messages.
     #[serde(default)]
@@ -448,6 +453,7 @@ pub struct TerrainMaterial {
 
 /// The material steep faces take.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CliffMaterial {
     pub cells: Vec<AtlasCell>,
     /// Rise over run past which a quad is cliff (`1.0` = 45 degrees).
@@ -463,6 +469,7 @@ pub struct CliffMaterial {
 /// A water table: a flat textured surface at `level` over every quad whose
 /// ground dips below it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WaterDef {
     /// World height of the surface, up positive.
     pub level: f32,
@@ -536,6 +543,7 @@ pub fn surf_level(frame: u64, period: u16, band: usize) -> u16 {
 /// texture repeated round it mirrored so its ends meet. It fills the void
 /// past a map's edge the way a retail outdoor scene's backdrop mesh does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct SkyDef {
     pub tpage: u8,
     pub clut: u16,

@@ -52,6 +52,7 @@ use crate::refs::DiscRef;
 /// (`"vigil_blade"`, a pack item; `other:item` names one of a required
 /// pack's).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum ItemRef {
     /// A retail item id (the `PTR_DAT_8007436C` id space).
@@ -124,6 +125,7 @@ impl std::fmt::Display for ItemRef {
 
 /// The `items.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct ItemSection {
     /// Pack items by key.
@@ -136,6 +138,7 @@ pub struct ItemSection {
 
 /// What a pack item is.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ItemKind {
     /// Used from the bag (field and / or battle).
@@ -177,6 +180,7 @@ impl ItemKind {
 
 /// A character a pack item may be worn by.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Character {
     #[default]
@@ -198,6 +202,7 @@ impl Character {
 
 /// A status ailment a cure removes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     Venom,
@@ -213,6 +218,7 @@ pub enum Status {
 /// What using a consumable does: each maps onto one of the engine's retail
 /// item handlers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ItemEffectDef {
     /// Restore `amount` HP, or all of it with `full`.
@@ -245,6 +251,7 @@ pub enum ItemEffectDef {
 
 /// One pack item.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct ItemDef {
     /// The name the menus show (at most [`MAX_NAME_LEN`] characters).
@@ -346,6 +353,7 @@ impl ItemDef {
 
 /// An equipment set: bonuses for wearing several of its pieces at once.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct SetDef {
     pub name: String,
@@ -356,6 +364,7 @@ pub struct SetDef {
 
 /// One set tier.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct SetBonus {
     pub pieces: u8,
@@ -377,6 +386,7 @@ pub struct SetBonus {
 
 /// One pack shop.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct ShopDef {
     pub id: String,
@@ -388,6 +398,7 @@ pub struct ShopDef {
 
 /// One shop row: an item, optionally gated and priced.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum StockEntry {
     /// A bare item reference.

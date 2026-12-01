@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 /// A reference to something on the retail disc.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DiscRef {
     /// A retail monster by its 1-based PROT 867 record id.

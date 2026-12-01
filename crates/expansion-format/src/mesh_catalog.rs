@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 /// What sort of thing a mesh is, for grouping and sanity checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum MeshKind {
     /// A house, tower, mill: a walled structure.
@@ -46,6 +47,7 @@ pub enum MeshKind {
 
 /// One catalogued mesh.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct MeshEntry {
     /// The field scene whose geometry pack holds it (CDNAME name).
     pub scene: String,
@@ -71,6 +73,7 @@ pub struct MeshEntry {
 
 /// The file form.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct MeshCatalogFile {
     #[serde(default)]
     pub mesh: Vec<MeshEntry>,

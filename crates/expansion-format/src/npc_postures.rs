@@ -25,6 +25,7 @@ pub const TABLE_TOML: &str = include_str!("../data/npc_postures.toml");
 
 /// What a clip's pose is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Posture {
     /// Upright, feet on the floor, the lower body still: an idle or a
@@ -52,6 +53,7 @@ impl Posture {
 
 /// One placement's clips, grouped by pose.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct PlacementPostures {
     /// The base scene (CDNAME label).
@@ -97,6 +99,7 @@ impl PlacementPostures {
 
 /// The whole table.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct PostureTable {
     /// One row per measured placement.

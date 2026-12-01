@@ -6,6 +6,7 @@ use crate::version::{Version, VersionReq};
 
 /// The pack's identity and requirements.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PackManifest {
     /// Stable machine id, lowercase `[a-z0-9_-]`; namespaces every content

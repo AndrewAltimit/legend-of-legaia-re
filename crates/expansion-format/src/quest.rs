@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize};
 
 /// The `quests.toml` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct QuestSection {
     /// Every quest, in journal order (`[[quests]]`).
@@ -52,6 +53,7 @@ impl QuestSection {
 
 /// One quest.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct QuestDef {
     /// Pack-unique id; the key the save records progress under.
@@ -106,6 +108,7 @@ fn yes() -> bool {
 /// A quest's start conditions. Every listed condition must hold. The same
 /// shape gates a map's entrances, exits, triggers and NPC lines.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Prerequisites {
     /// Quests that must have been completed at least once.
@@ -161,6 +164,7 @@ impl Prerequisites {
 
 /// One objective: a goal plus an optional journal line.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ObjectiveDef {
     /// Journal text; hosts fall back to a description of the goal.
     #[serde(default)]
@@ -172,6 +176,7 @@ pub struct ObjectiveDef {
 
 /// What an objective asks for. The `kind` key selects the variant.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Goal {
     /// Win `count` battles against the formation `formation`.
@@ -237,6 +242,7 @@ fn one() -> u32 {
 /// id space retail encounters use), or the id of a formation the pack's
 /// `battle.toml` defines.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum FormationRef {
     Id(u16),
@@ -245,6 +251,7 @@ pub enum FormationRef {
 
 /// What completing a quest (or clearing a challenge) grants.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Rewards {
     /// Gold added to the party purse.
@@ -263,6 +270,7 @@ pub struct Rewards {
 
 /// `count` of item `item`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ItemReward {
     /// A retail id or a pack item ([`crate::items::ItemRef`]).
     pub item: crate::items::ItemRef,
@@ -276,6 +284,7 @@ fn one_u8() -> u8 {
 
 /// Add `add` to the pack counter `counter`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CounterAdd {
     pub counter: String,
     #[serde(default = "one_i64")]
@@ -288,6 +297,7 @@ fn one_i64() -> i64 {
 
 /// Whether a completed quest can run again.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Repeat {
     /// The quest can be taken again after completing.
@@ -301,6 +311,7 @@ pub struct Repeat {
 
 /// One challenge: a rule set over a battle, a score, and a reward.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ChallengeDef {
     /// Pack-unique id; the key the save records the best score under.
@@ -320,6 +331,7 @@ pub struct ChallengeDef {
 
 /// The rules a challenge lays over its battle.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ChallengeRules {
     /// The battle must be won within this many rounds.
@@ -340,6 +352,7 @@ pub struct ChallengeRules {
 /// `base + turn_bonus * (turn_limit - rounds) + level_bonus * (level_cap - party level)`,
 /// each bonus term counted only when its rule is set and never below zero.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ScoreRule {
     pub base: u32,

@@ -68,6 +68,7 @@ pub const FLOOR_TIERS: usize = 16;
 
 /// One custom map.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct MapDef {
     /// Display name, shown as the place-name banner.
@@ -156,6 +157,7 @@ pub struct MapDef {
 /// requires = { quests = ["tower_rumour"] }
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct EnterCutscene {
     /// The `cutscenes.toml` id.
@@ -168,6 +170,7 @@ pub struct EnterCutscene {
 
 /// The retail scene a map borrows from.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct MapBase {
     /// The base scene ([`DiscRef::Scene`]). Its VRAM - every texture page
@@ -212,6 +215,7 @@ impl MapBase {
 
 /// What of the base scene's environment draws under a map.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum BaseGeometry {
     /// Nothing: the map draws only its own ground tiles and props.
@@ -224,6 +228,7 @@ pub enum BaseGeometry {
 
 /// The painter's grid.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct TileLayer {
     /// Where map tile `[0, 0]` sits on the engine's `128 x 128` field grid,
@@ -249,6 +254,7 @@ impl Default for TileLayer {
 
 /// One legend entry: what a tile character stands for.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct TileStyle {
     /// Painter label (`"stone floor"`). Carried, not read.
@@ -270,6 +276,7 @@ pub struct TileStyle {
 
 /// A visible wall on a tile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WallMesh {
     /// A box the size of the tile, `height` world units tall, every face
@@ -294,6 +301,7 @@ pub const MAX_WALL_HEIGHT: u16 = 512;
 /// the low-X / low-Z quarter (top-left in the painter's view), `br` the
 /// high-X / high-Z one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Walls {
     /// `"none"` (open floor) or `"all"` (a solid tile).
@@ -311,6 +319,7 @@ impl Default for Walls {
 
 /// The two named wall sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum WallsNamed {
     None,
@@ -319,6 +328,7 @@ pub enum WallsNamed {
 
 /// One quarter of a tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Quarter {
     /// Low X, low Z.
@@ -363,6 +373,7 @@ impl Walls {
 
 /// What draws on a tile's floor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Ground {
     /// A flat textured ground quad: the `tile`th `32 x 32` texel cell of the
@@ -380,6 +391,7 @@ pub enum Ground {
 
 /// A placed prop.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PropDef {
     /// Optional id, for scripts and the workbench.
@@ -436,6 +448,7 @@ pub struct PropDef {
 /// clip) by [`DiscRef::Npc`] coordinate, and takes everything else from the
 /// pack: where it stands, where it walks, and what it says.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct NpcDef {
     /// Pack-unique NPC id. Talking to the NPC raises the quest event
@@ -509,6 +522,7 @@ pub struct NpcDef {
 /// scene's VRAM into free VRAM of the map's, and points the mesh at the
 /// copies (`docs/formats/expansion-pack-maps.md`, "Meshes from other scenes").
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum PropMesh {
     /// `{ asset = "models/lamp.glb" }`: a glTF model the pack carries under
@@ -562,6 +576,7 @@ impl FloorTop {
 
 /// A named arrival point.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct SpawnPoint {
     pub id: String,
@@ -584,6 +599,7 @@ pub fn rect_contains(rect: &TileRect, col: u16, row: u16) -> bool {
 
 /// A way out of the map.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ExitDef {
     #[serde(default)]
     pub id: String,
@@ -607,6 +623,7 @@ pub struct ExitDef {
 
 /// Where an exit leads.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ExitTarget {
     /// A retail scene ([`DiscRef::Scene`]), arriving on its field-grid tile
@@ -653,6 +670,7 @@ pub fn field_rect_contains(rect: &FieldRect, x: u8, z: u8) -> bool {
 /// requires = { min_level = 30 }
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct EntranceDef {
     #[serde(default)]
     pub id: String,
@@ -683,6 +701,7 @@ impl EntranceDef {
 
 /// A tile rectangle that raises a pack event.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct TriggerZone {
     #[serde(default)]
     pub id: String,
@@ -719,6 +738,7 @@ pub fn once_flag(map_id: &str, trigger: &TriggerZone, index: usize) -> String {
 /// What a trigger zone raises. Each names content of another pack section
 /// by id; the battle, dialog and quest runtimes resolve it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MapEvent {
     /// Start a battle against a pack formation (`battle.toml` `formations`).
@@ -783,6 +803,7 @@ fn one_i64() -> i64 {
 
 /// A tile rectangle that rolls random encounters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct EncounterZone {
     #[serde(default)]
     pub id: String,
@@ -793,6 +814,7 @@ pub struct EncounterZone {
 
 /// Follow-camera framing: the port's camera-distance presets.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum CameraPreset {
     /// The player's own setting.

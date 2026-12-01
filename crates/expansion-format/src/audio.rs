@@ -41,6 +41,7 @@ use crate::refs::{BGM_COUNT, DiscRef};
 
 /// What plays as music: a retail cue, a pack track, or nothing.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MusicRef {
     /// A retail music cue by its sound-test id (`0..81`), the id space of
@@ -74,6 +75,7 @@ impl std::fmt::Display for MusicRef {
 
 /// A sound effect: a retail cue or a pack sound.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SoundRef {
     /// A retail sound-effect cue: a static-table id (`0..0x100`,
@@ -103,6 +105,7 @@ pub const RUNTIME_CUE_END: u16 = 0x2FF;
 
 /// One of the pack's own audio files, as a track or a sound.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ClipDef {
     /// The file, relative to `assets/` (`audio/tower_hum.ogg`).
@@ -185,6 +188,7 @@ impl ClipDef {
 
 /// Pack-wide music choices (`[music]`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct MusicSection {
     /// The battle theme of every fight on the pack's maps a boss does not
@@ -209,6 +213,7 @@ pub struct MusicSection {
 
 /// `audio.toml`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct AudioSection {
     /// Music files, keyed by track id.
@@ -249,6 +254,7 @@ pub const AMBIENT_CUE_VOICES: [u8; MAX_AMBIENT_CUES] = [23, 22, 21, 20];
 
 /// A map's `[audio]` table.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct MapAudio {
     /// The map's music; wins over the map's `bgm` when set.
@@ -282,6 +288,7 @@ impl MapAudio {
 
 /// A music zone: inside `rect` the map plays `music`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct MusicZone {
     #[serde(default)]
@@ -294,6 +301,7 @@ pub struct MusicZone {
 /// point, falling to silence at `radius`, panned by where it sits across the
 /// camera's view.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct AmbientSource {
     #[serde(default)]

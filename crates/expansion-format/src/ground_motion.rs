@@ -45,6 +45,7 @@ pub const MAX_GROUND_MOTION_PHASES: u8 = 8;
 
 /// How the motion's phase spreads over its tiles.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum GroundMotionKind {
     /// Every tile rises and falls together: a chest breathing.
@@ -69,6 +70,7 @@ pub enum GroundMotionKind {
 /// angle = 90.0        # the way crests travel, degrees, 0 = +Z, 90 = +X
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct GroundMotionDef {
     pub kind: GroundMotionKind,
