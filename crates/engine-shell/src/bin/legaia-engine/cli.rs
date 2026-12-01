@@ -1596,6 +1596,12 @@ pub(crate) enum Cmd {
         /// given.
         #[arg(long, value_name = "PRESET", value_parser = parse_ui_layout)]
         ui_layout: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
+        /// A layout file (`ui_layout.toml`) whose rules replace the Wide and
+        /// Wide Large presets' for this session, group by group
+        /// (`legaia_engine_ui::ui_layout::LayoutFile`); an active expansion
+        /// pack's `assets/ui_layout.toml` is laid over it.
+        #[arg(long, value_name = "FILE")]
+        ui_layout_file: Option<PathBuf>,
         /// Run retail-faithful: every enhancement off (enhanced lighting and
         /// its shadows, bloom, ambient occlusion, the volumetric fog, the
         /// occlusion fade, the entry pulse), every gameplay tweak and fix held

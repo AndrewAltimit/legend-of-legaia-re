@@ -122,6 +122,10 @@ pub struct PageToggles {
     /// that names none (the window's scripted-run rule), so a host-pair or
     /// screenshot run compares the original layout unless it asks.
     pub ui_layout_override: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
+    /// *Pillarbox cutscenes* held this frame's shot at 4:3, as the page's
+    /// last `play_cutscene_pillarboxed` answered: the UI layout's frame is
+    /// the 4:3 column while it holds.
+    pub pillarbox_held: bool,
 }
 
 impl Default for PageToggles {
@@ -142,6 +146,7 @@ impl Default for PageToggles {
             pacing: legaia_engine_session::session_switches::Pacing::default(),
             view_widen: 1.0,
             ui_layout_override: None,
+            pillarbox_held: false,
         }
     }
 }

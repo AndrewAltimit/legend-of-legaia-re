@@ -322,12 +322,18 @@ impl PlayWindowApp {
                 h,
                 &mut [&mut dialog_chrome, &mut hud[hud_groups.dialogue.clone()]],
             );
-            self.apply_ui_layout(
-                UiGroup::Menu,
-                w,
-                h,
-                &mut [&mut menu_chrome, &mut hud[hud_groups.menu.clone()]],
-            );
+            // The pause menu by window: its open windows off the menu window
+            // table, so a window's pieces and glyphs move together.
+            if !hud_groups.menu.is_empty() || !menu_chrome.is_empty() {
+                let windows = self.pause_menu_windows(w, h);
+                self.apply_ui_layout_windows(
+                    UiGroup::Menu,
+                    w,
+                    h,
+                    &mut [&mut menu_chrome, &mut hud[hud_groups.menu.clone()]],
+                    &windows,
+                );
+            }
         }
         save_chrome_draw_vec.extend(spoils_chrome);
         save_chrome_draw_vec.extend(menu_chrome);
@@ -336,7 +342,16 @@ impl PlayWindowApp {
         // exchange window frames and atlas markers, and the fallback
         // panel's gold frame - the same frame `build_hud` drew the texts
         // of.
-        save_chrome_draw_vec.extend(screens.sprites);
+        // The shop family by window, as the pause menu (its windows abut).
+        let mut shop_sprites = screens.sprites;
+        self.apply_ui_layout_windows(
+            legaia_engine_ui::ui_layout::UiGroup::Shop,
+            w,
+            h,
+            &mut [&mut shop_sprites, &mut hud[hud_groups.shop.clone()]],
+            &screens.windows,
+        );
+        save_chrome_draw_vec.extend(shop_sprites);
         save_chrome_draw_vec.extend(dialog_chrome);
         save_chrome_draw_vec.extend(venue_chrome);
         save_chrome_draw_vec.extend(name_entry_chrome);

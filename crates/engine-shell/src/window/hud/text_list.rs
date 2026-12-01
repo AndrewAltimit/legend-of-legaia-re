@@ -790,6 +790,7 @@ impl PlayWindowApp {
         // `legaia_engine_screens` frame) plus the field's own stage windows,
         // scaled through the one stage transform both hosts share.
         let mut stage = screens.stage_texts.clone();
+        ranges.shop = out.len()..out.len() + stage.len();
         stage.extend(self.field_window_stage_draws());
         if !stage.is_empty() {
             // The shared kernel by its own name rather than through the
@@ -924,6 +925,8 @@ pub(in crate::window) struct HudGroupRanges {
     pub dialogue: std::ops::Range<usize>,
     /// The pause menu's texts (the whole list while it owns the frame).
     pub menu: std::ops::Range<usize>,
+    /// The shop family's texts.
+    pub shop: std::ops::Range<usize>,
 }
 
 /// Quarter steps a fitted plate scales by ([`fit_draws_into`]).

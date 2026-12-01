@@ -348,6 +348,9 @@ impl LegaiaRuntime {
         // the native window draws too, built once for both arrays.
         let screens = self.shop_overlay_frame(assets, surface_w, surface_h);
         let mut windows = screens.stage_texts;
+        // How many of `windows` are the shop family's own (the UI layout
+        // places them by window); the field windows follow.
+        let shop_texts = windows.len();
         // The end-of-game soft reset (op-0x49 sub-op 0xC, slot 0x33): the
         // records screen at the engine's pen, as the native window draws it.
         // The field floor window (op-0x49 sub-op 4, the Uru Mais warp pads)
@@ -469,6 +472,15 @@ impl LegaiaRuntime {
         let mut texts: Vec<TextDraw> = windows;
         texts.extend(banners);
         ui::scale_stage_text_draws(&mut texts, origin, scale);
+        // The shop family by window, as the native window places it.
+        let mut shop_sprites = screens.sprites;
+        self.apply_ui_layout_windows(
+            ui::ui_layout::UiGroup::Shop,
+            surface_w,
+            surface_h,
+            &mut [&mut shop_sprites, &mut texts[..shop_texts]],
+            &screens.windows,
+        );
         ui::scale_stage_text_draws(&mut tutorial, origin, scale);
         ui::scale_stage_text_draws(&mut pack_mode_texts, origin, scale);
         // The widescreen UI layout: each family's texts and chrome placed
@@ -508,7 +520,7 @@ impl LegaiaRuntime {
         sprites.extend(spoils_chrome);
         // The shop-family frames and atlas sprites (the fallback panel's gold
         // frame first, under its own rows).
-        sprites.extend(screens.sprites);
+        sprites.extend(shop_sprites);
         // The Boss Rush intermission and result's windows - the composition
         // the native window draws too (`run_rules_chrome_sprites`).
         if let (Some(rects), Some(h)) = (chrome, self.scene_host.host()) {

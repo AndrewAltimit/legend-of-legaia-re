@@ -67,8 +67,53 @@ impl PlayWindowApp {
         if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
             return;
         }
+        self.sync_pack_ui_layout();
         let frame = self.ui_layout_frame(w, h);
         legaia_engine_ui::ui_layout::apply(preset, group, &frame, layers);
+    }
+
+    /// [`Self::apply_ui_layout`] with the elements named: the window-placed
+    /// families (`ui_layout::apply_windows`).
+    pub(super) fn apply_ui_layout_windows(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        w: u32,
+        h: u32,
+        layers: &mut [&mut [legaia_engine_ui::TextDraw]],
+        windows: &[legaia_engine_ui::ui_layout::WindowElement],
+    ) {
+        let preset = self.ui_layout();
+        if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
+            return;
+        }
+        self.sync_pack_ui_layout();
+        let frame = self.ui_layout_frame(w, h);
+        legaia_engine_ui::ui_layout::apply_windows(preset, group, &frame, layers, windows);
+    }
+
+    /// Keep the active expansion pack's `assets/ui_layout.toml` installed
+    /// (`ui_layout::sync_pack_layout`, a no-op while the pack is unchanged).
+    fn sync_pack_ui_layout(&self) {
+        let pack = self.session.host.world.expansion.pack.as_ref();
+        legaia_engine_ui::ui_layout::sync_pack_layout(
+            pack.map_or(0, |p| std::sync::Arc::as_ptr(p) as usize),
+            pack.and_then(|p| {
+                p.assets
+                    .get(legaia_engine_ui::ui_layout::LayoutFile::PACK_ASSET)
+                    .map(Vec::as_slice)
+            }),
+        );
+    }
+
+    /// The pause menu's open windows this frame, for the UI layout: each
+    /// window on the walker's list at its live origin and its descriptor
+    /// home (`pause_menu::MenuRects::pause_windows`).
+    pub(super) fn pause_menu_windows(
+        &self,
+        w: u32,
+        h: u32,
+    ) -> Vec<legaia_engine_ui::ui_layout::WindowElement> {
+        self.menu_ctx(w, h).rects.pause_windows()
     }
 
     /// The pause menu (any screen but Save, whose screen is the save
