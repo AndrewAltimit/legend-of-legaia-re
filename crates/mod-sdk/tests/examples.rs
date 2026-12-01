@@ -234,12 +234,15 @@ fn every_example_runs_headless_in_the_engine() {
     let Some(disc) = disc() else { return };
     for name in ["delilas-road", "hard-mode"] {
         let pack = Arc::new(build(&example(name), None).pack.expect("built"));
-        let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, None).expect("run");
+        let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, 32, None)
+            .expect("run")
+            .checks;
         assert!(checks.iter().all(|c| c.ok), "{name}: {checks:#?}");
     }
     let out = build(&example("harbor-quest"), None);
     let pack = Arc::new(out.pack.expect("built"));
-    let checks = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, None).expect("run");
+    let report = legaia_mod_sdk::run::run_pack(pack, &disc, 3600, 32, None).expect("run");
+    let checks = report.checks;
     let failed: Vec<String> = checks
         .iter()
         .filter(|c| !c.ok)
@@ -262,14 +265,31 @@ fn every_example_runs_headless_in_the_engine() {
         detail("dock_ambush").ends_with("then in a battle"),
         "{checks:#?}"
     );
-    // Every cutscene was played.
+    // Every cutscene was played, and each menu down every option: the
+    // harbour master's refusal and the boat's "No." are branches of their
+    // own.
     assert_eq!(
         checks
             .iter()
-            .filter(|c| c.what.starts_with("cutscene "))
+            .filter(|c| c.what.starts_with("cutscene ") && !c.what.contains('['))
             .count(),
         5,
         "{checks:#?}"
+    );
+    assert!(
+        detail("boat_home [2]").ends_with("stays on map harbor"),
+        "{checks:#?}"
+    );
+    assert!(
+        detail("harbor_master_talk [2]").contains("(options 2)"),
+        "{checks:#?}"
+    );
+    let c = &report.coverage;
+    assert_eq!((c.cutscenes, c.branching), (5, 2), "{c:?}");
+    assert_eq!(
+        (c.branches, c.menus, c.options, c.unwalked),
+        (7, 2, 4, 0),
+        "{c:?}"
     );
 }
 

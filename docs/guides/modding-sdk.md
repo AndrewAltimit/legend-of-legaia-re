@@ -73,7 +73,7 @@ apply unchanged.
 | `unpack <.lxpack \| dir> -o DIR [--keep-toml]` | A pack back into a project, cutscenes as event script |
 | `schema [-o DIR]` | A JSON Schema per source file |
 | `reference events \| files` | The event verbs, or every source file's top-level keys |
-| `run [dir] --disc BIN [--frames N] [--json]` | Loads the pack into the engine headless and plays it |
+| `run [dir] --disc BIN [--frames N] [--branches N] [--json]` | Loads the pack into the engine headless and plays it, down every menu branch |
 | `patch-disc [dir] --disc BIN --out-dir DIR [--print]` | Applies `[disc_patch]` to a copy of the disc |
 
 ### Diagnostics
@@ -118,10 +118,17 @@ checking in editors with a TOML language server.
 `run` boots the engine on the player's disc (a New Game standing in Rim
 Elm, no audio), activates the built pack, enters every map at every spawn,
 and plays every cutscene to its end on its own map, paging dialogue with
-Cross and picking each menu's first option. Each check reports what the
-cutscene ended on (`then in a battle`, `then in scene town01`); one that
-does not finish in `--frames` frames, a map that does not load, or an
-engine refusal fails the run.
+Cross. A cutscene with menus (`ask`) plays once per branch: first with
+every first option, then again from a fresh New Game for every other
+option of each menu it met, so `harbor_master_talk [2]` is the run that
+took the second option at the first menu. Menus past the eighth in one
+play take their first option, and `--branches N` (default 32) caps the
+plays per cutscene. Each check reports what the cutscene ended on and the
+options it took (`(options 2), stays on map harbor`, `then in a battle`);
+one that does not finish in `--frames` frames, a map that does not load,
+or an engine refusal fails the run. The last line is the coverage: how
+many cutscenes branch, how many branches were walked over how many menus
+and options, and how many the bound left unwalked.
 
 ### Unpacking
 

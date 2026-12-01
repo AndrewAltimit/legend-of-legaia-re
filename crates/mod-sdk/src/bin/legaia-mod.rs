@@ -108,8 +108,9 @@ enum Cmd {
         topic: String,
     },
     /// Load the built pack into the engine against your disc, headless:
-    /// enter every map at every spawn and play every cutscene, and report
-    /// what did not resolve or did not finish.
+    /// enter every map at every spawn and play every cutscene down every
+    /// branch of its menus, and report what did not resolve or did not
+    /// finish, and how many branches were walked.
     Run {
         #[arg(default_value = ".")]
         project: PathBuf,
@@ -119,6 +120,9 @@ enum Cmd {
         /// Frames a cutscene may take before it counts as stuck.
         #[arg(long, default_value_t = 3600)]
         frames: u32,
+        /// Plays a cutscene may take, one per branch of its menus.
+        #[arg(long, default_value_t = 32)]
+        branches: usize,
         #[arg(long)]
         json: bool,
     },
@@ -201,8 +205,9 @@ fn run(cmd: Cmd) -> Result<()> {
             project,
             disc,
             frames,
+            branches,
             json,
-        } => run_cmd(&project, &disc, frames, json),
+        } => run_cmd(&project, &disc, frames, branches, json),
         Cmd::PatchDisc {
             project,
             disc,
@@ -477,7 +482,7 @@ fn patch_cmd(project: &Path, disc: &Path, out_dir: &Path, print: bool) -> Result
     Ok(())
 }
 
-fn run_cmd(project: &Path, disc: &Path, frames: u32, json: bool) -> Result<()> {
+fn run_cmd(project: &Path, disc: &Path, frames: u32, branches: usize, json: bool) -> Result<()> {
     let built = load_and_build(project, Some(disc))?;
     if !built.ok(false) {
         report(project, &built, json);
@@ -490,7 +495,9 @@ fn run_cmd(project: &Path, disc: &Path, frames: u32, json: bool) -> Result<()> {
     let cache = project
         .is_dir()
         .then(|| project.join("build").join("party-cache"));
-    let checks = legaia_mod_sdk::run::run_pack(pack.clone(), disc, frames, cache.as_deref())?;
+    let report =
+        legaia_mod_sdk::run::run_pack(pack.clone(), disc, frames, branches, cache.as_deref())?;
+    let checks = &report.checks;
     let failed = checks.iter().filter(|c| !c.ok).count();
     if json {
         println!(
@@ -499,10 +506,11 @@ fn run_cmd(project: &Path, disc: &Path, frames: u32, json: bool) -> Result<()> {
                 "pack": pack.manifest.id,
                 "failed": failed,
                 "checks": checks,
+                "coverage": report.coverage,
             }))?
         );
     } else {
-        for c in &checks {
+        for c in checks {
             println!(
                 "{} {}: {}",
                 if c.ok { "ok  " } else { "FAIL" },
@@ -510,6 +518,7 @@ fn run_cmd(project: &Path, disc: &Path, frames: u32, json: bool) -> Result<()> {
                 c.detail
             );
         }
+        println!("coverage: {}", report.coverage.line());
         println!(
             "{}: {} check(s), {failed} failed",
             project.display(),

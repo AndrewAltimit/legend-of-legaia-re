@@ -49,7 +49,7 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
       <tr><td><code>unpack &lt;.lxpack | dir&gt; -o DIR [--keep-toml]</code></td><td>A pack back into a project, cutscenes as event script</td></tr>
       <tr><td><code>schema [-o DIR]</code></td><td>A JSON Schema per source file</td></tr>
       <tr><td><code>reference events | files</code></td><td>The event verbs, or every source file's top-level keys</td></tr>
-      <tr><td><code>run [dir] --disc BIN [--frames N] [--json]</code></td><td>Loads the pack into the engine headless and plays it</td></tr>
+      <tr><td><code>run [dir] --disc BIN [--frames N] [--branches N] [--json]</code></td><td>Loads the pack into the engine headless and plays it, down every menu branch</td></tr>
       <tr><td><code>patch-disc [dir] --disc BIN --out-dir DIR [--print]</code></td><td>Applies <code>[disc_patch]</code> to a copy of the disc</td></tr>
     </tbody>
   </table>
@@ -60,7 +60,7 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
   <h3>Schemas</h3>
   <p><code>legaia-mod schema</code> writes one JSON Schema per source file, generated from the parser's own types, with each key's description taken from the format's documentation. The templates open every TOML file with a taplo <code>#:schema</code> line, which gives completion and checking in editors with a TOML language server.</p>
   <h3>Running headless and unpacking</h3>
-  <p><code>run</code> boots the engine on your disc (a New Game in Rim Elm, no audio), activates the built pack, enters every map at every spawn and plays every cutscene to its end, paging dialogue and taking each menu's first option; each check says what the cutscene ended on. <code>unpack</code> writes a pack's files as they are and each cutscene as event script, when that script compiles back to exactly the same steps; the whole sample pack converts.</p>
+  <p><code>run</code> boots the engine on your disc (a New Game in Rim Elm, no audio), activates the built pack, enters every map at every spawn and plays every cutscene to its end, paging dialogue. A cutscene with menus plays once per branch - every first option, then again from a fresh New Game for each other option of each menu it met (<code>harbor_master_talk [2]</code> took the second option), up to <code>--branches</code> plays (default 32) and eight menus deep; each check says what the cutscene ended on and the options it took, and the last line gives the branch coverage. <code>unpack</code> writes a pack's files as they are and each cutscene as event script, when that script compiles back to exactly the same steps; the whole sample pack converts.</p>
 </section>
 
 <section class="doc-section" id="events" data-doc="event-scripts">
