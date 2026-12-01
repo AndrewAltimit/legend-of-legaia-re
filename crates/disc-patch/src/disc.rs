@@ -1039,6 +1039,88 @@ pub mod synth {
         image
     }
 
+    /// A real Mode 2 Form 1 disc whose ISO 9660 root holds `files` (top-level
+    /// names, each `(name, logical bytes)`) in order from LBA 18, with no path
+    /// table. Enough structure for every by-name read and write, the PROT
+    /// paths and the PROT relayout ([`DiscPatcher::grow_prot_entries`]), so a
+    /// pass written against a whole disc can run over the few files it
+    /// touches - the runtime party override builds one from `PROT.DAT`,
+    /// `SCUS_942.54` and `CDNAME.TXT`.
+    pub fn synth_disc_files(files: &[(&str, &[u8])]) -> Vec<u8> {
+        // The sector header's BCD minute / second / frame (LBA + 150).
+        fn msf_header(sector: &mut [u8], lba: u32) {
+            let bcd = |v: u32| (((v / 10) << 4) | (v % 10)) as u8;
+            let a = lba + 150;
+            sector[12] = bcd(a / (60 * 75));
+            sector[13] = bcd((a / 75) % 60);
+            sector[14] = bcd(a % 75);
+        }
+        const PVD_LBA: u32 = 16;
+        const ROOT_LBA: u32 = 17;
+        const FIRST_LBA: u32 = 18;
+        let mut lbas = Vec::with_capacity(files.len());
+        let mut next = FIRST_LBA;
+        for (_, data) in files {
+            lbas.push(next);
+            next += data.len().div_ceil(USER_DATA_SIZE).max(1) as u32;
+        }
+        let total_sectors = next as usize;
+        let mut image = vec![0u8; total_sectors * SECTOR_SIZE];
+        for s in 0..total_sectors {
+            let base = s * SECTOR_SIZE;
+            image[base + 1..base + 11].fill(0xFF);
+            image[base + 0x0F] = 0x02;
+            image[base + 0x12] = 0x08;
+            image[base + 0x16] = 0x08;
+        }
+        let put = |image: &mut [u8], lba: u32, data: &[u8]| {
+            let sectors = data.len().div_ceil(USER_DATA_SIZE).max(1);
+            for i in 0..sectors {
+                let base = (lba as usize + i) * SECTOR_SIZE;
+                let off = i * USER_DATA_SIZE;
+                let take = USER_DATA_SIZE.min(data.len().saturating_sub(off));
+                image[base + USER_DATA_OFFSET..base + USER_DATA_OFFSET + take]
+                    .copy_from_slice(&data[off..off + take]);
+                msf_header(&mut image[base..base + SECTOR_SIZE], lba + i as u32);
+                psx_iso::write::encode_mode2_form1_sector(&mut image[base..base + SECTOR_SIZE])
+                    .unwrap();
+            }
+        };
+        for s in [PVD_LBA, ROOT_LBA] {
+            put(&mut image, s, &[]);
+        }
+        let mut pvd = vec![0u8; USER_DATA_SIZE];
+        pvd[0] = 1;
+        pvd[1..6].copy_from_slice(b"CD001");
+        pvd[80..84].copy_from_slice(&(total_sectors as u32).to_le_bytes());
+        pvd[84..88].copy_from_slice(&(total_sectors as u32).to_be_bytes());
+        let mut root_rec = [0u8; 34];
+        root_rec[0] = 34;
+        root_rec[2..6].copy_from_slice(&ROOT_LBA.to_le_bytes());
+        root_rec[10..14].copy_from_slice(&(USER_DATA_SIZE as u32).to_le_bytes());
+        root_rec[25] = 0x02;
+        root_rec[32] = 1;
+        pvd[156..156 + 34].copy_from_slice(&root_rec);
+        put(&mut image, PVD_LBA, &pvd);
+        let mut root = vec![0u8; USER_DATA_SIZE];
+        let mut at = 0usize;
+        for ((name, data), lba) in files.iter().zip(&lbas) {
+            let name = format!("{name};1");
+            let rec_len = 33 + name.len() + (name.len() + 1) % 2;
+            root[at] = rec_len as u8;
+            root[at + 2..at + 6].copy_from_slice(&lba.to_le_bytes());
+            root[at + 10..at + 14].copy_from_slice(&(data.len() as u32).to_le_bytes());
+            root[at + 32] = name.len() as u8;
+            root[at + 33..at + 33 + name.len()].copy_from_slice(name.as_bytes());
+            at += rec_len;
+        }
+        put(&mut image, ROOT_LBA, &root);
+        for ((_, data), lba) in files.iter().zip(&lbas) {
+            put(&mut image, *lba, data);
+        }
+        image
+    }
+
     /// A minimal PROT.DAT logical payload the real `Archive::from_bytes` parses
     /// into three entries (0 at LBA 1, 1 at LBA 2, 2 at LBA 3); entry 1 holds
     /// `entry1_data` at its start.
@@ -1114,6 +1196,29 @@ pub fn boot_exe_name(patcher: &DiscPatcher) -> Result<String> {
 mod tests {
     use super::synth::{synth_disc, synth_prot};
     use super::*;
+
+    /// A disc of several files reads each back by name, takes a PROT edit
+    /// and a by-name edit, and hands every file back intact.
+    #[test]
+    fn a_disc_of_named_files_round_trips_its_files() {
+        let prot = synth_prot(b"PAYLOAD");
+        let exe = vec![0x5Au8; 5000];
+        let disc = super::synth::synth_disc_files(&[
+            ("SCUS_942.54", &exe),
+            ("CDNAME.TXT", b"#define town01 2\n"),
+            ("PROT.DAT", &prot),
+        ]);
+        let mut p = DiscPatcher::open(disc).expect("opens");
+        assert_eq!(p.read_named_file("SCUS_942.54").unwrap(), exe);
+        assert_eq!(p.read_entry(1).unwrap()[..7], *b"PAYLOAD");
+        p.patch_prot_entry(1, 0, b"EDITED!").unwrap();
+        p.patch_named_file("SCUS_942.54", 10, b"xy").unwrap();
+        assert_eq!(p.read_entry(1).unwrap()[..7], *b"EDITED!");
+        let back = p.read_named_file("SCUS_942.54").unwrap();
+        assert_eq!(&back[10..12], b"xy");
+        assert_eq!(back.len(), exe.len());
+        assert_eq!(p.read_named_file("PROT.DAT").unwrap().len(), prot.len());
+    }
 
     /// Opening reads the TOC in place; the entries are the ones the archive
     /// parser finds in a flat copy of the same file.

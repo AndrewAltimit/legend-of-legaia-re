@@ -92,6 +92,7 @@ pub(super) fn delilas_party(run: &mut Run<'_>) -> Result<()> {
             cast_route,
             legaia_delilas_party::delilas_party::DelilasPartyOptions {
                 keep_che_hammer: args.delilas_che_hammer,
+                ..Default::default()
             },
         ) {
             Ok(report) if report.changed => {
