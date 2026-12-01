@@ -722,9 +722,20 @@ engine verdict:
     (`cycler_displayed_adds`): an add subtracted, a velocity or an absolute
     set restored from the program's previous op of the kind (a set only on a
     channel no velocity moves), each tick's integration undone with the
-    velocity in force on it.
+    velocity in force on it. Two extension ops are read too
+    (`cycler_displayed_adds_flagged`): `0x2F 0x1E`, which adds to one of the
+    program's own later operands, is undone on a copy of the program words, so
+    a set restores the operand its last run read; and `0x2F 0x13` / `0x14`,
+    the system-flag branches, are a no-op when the state's flag
+    (`0x80085758`, `FUN_8003CE64`) falls through.
+    `koin3`'s laser cell `(32, 507, 48, 1)` runs `2F 1E 1 0x60, 2B h 0 0,
+    09 1, 2B 0 0 -256, 09 1, 2F 13 0x4F3 -6`: the hue steps `0x60` a pass
+    and the cell goes black between. The RAM and the older buffer both hold
+    a black tick, while the frame on screen is lit at the hue one step below
+    the record's.
 
-  A cycler neither rule reads (an `0x2F` extension op, a counted loop) falls
+  A cycler neither rule reads (any other `0x2F` op, a branch its flag takes,
+  a counted loop) falls
   back on the nearest record left: the cells as the frame **after** the
   displayed one uploaded them (`retail_older_buffer_cell_rects`, in the
   `LEGAIA_SEAT_VRAM_RECTS` file, written after the engine's cycler output).
@@ -6700,12 +6711,12 @@ What still parts the frames is not the fade. The engine's floor is black under
 a push retail's floor is still green under, so its cells are darker before the
 subtract: the strobe's phase.
 Retail's own two buffers - one game frame apart - agree on only `0.80` of
-the blocks: the floor's palette strobe and a spotlight beam (the CLUT-cell
-cycler parts on row `507`) that is on in the displayed frame and off in the
-drawn one. The cell values the seed installs are the RAM's, two game frames
-past the displayed frame's, and a strobe a move program re-keys every tick has
-no rewind. The engine frame agrees with the draw buffer on `0.84` and with the
-display on about `0.7`; the residual is that frame-to-frame strobe, a capture
+the blocks: the floor's palette strobe and the laser beams (the CLUT-cell
+cycler on `(32, 507)`) that are on in the displayed frame and off in the
+drawn one. The beams' cycler is walked back to the displayed frame
+([above](#the-seeding-model), `cycler_displayed_adds_flagged`). The floor's
+rows follow the leader, whose strobe the seed walks only as far as the RAM's
+pass allows, and what is left is that frame-to-frame strobe, a capture
 limit.
 
 The phase gate resumes record 6 and replays that staging, which puts the

@@ -815,6 +815,40 @@ fn the_cycler_walker_undoes_the_runs_inside_the_lag() {
     );
 }
 
+/// `koin3`'s laser strobe steps its own hue with `2F 1E` and blacks the cell
+/// between: parked dark on the RAM's tick, the frame on screen two ticks back
+/// is lit at the hue one bump below the record's. The flag branch it parks
+/// on reads only on its fall-through side.
+#[test]
+fn the_cycler_walker_undoes_a_self_bumped_hue() {
+    // `1A 4000 | 2F 1E 1 0x60 | 2B h 0 0 | 09 1 | 2B 0 0 -256 | 09 1 |
+    // 2F 13 0x4F3 -6 | 1B 8`, the capture's operands (`h = 0x6C0`).
+    let laser: Vec<i16> = vec![
+        0x4000, 0, 0x1A, 0x4000, 0x2F, 0x1E, 1, 0x60, 0x2B, 0x6C0, 0, 0, 0x09, 1, 0x2B, 0, 0, -256,
+        0x09, 1, 0x2F, 0x13, 0x4F3, -6, 0x1B, 0x08,
+    ];
+    let clear = |_| Some(false);
+    assert_eq!(
+        cycler_displayed_adds_flagged(&laser, &clear, 20, 0, [0, 0, -256], [0; 3], 3, 2),
+        Some([0x6C0 - 0x60, 0, 0])
+    );
+    // A tick later the walk lands one run further back, on the dark tick.
+    assert_eq!(
+        cycler_displayed_adds_flagged(&laser, &clear, 20, 1, [0, 0, -256], [0; 3], 3, 2),
+        Some([0, 0, -256])
+    );
+    // The flag set spins the program on its wait: not a loop the walk reads,
+    // nor one the flagless walker reads at all.
+    assert_eq!(
+        cycler_displayed_adds_flagged(&laser, &|_| Some(true), 20, 0, [0, 0, -256], [0; 3], 3, 2),
+        None
+    );
+    assert_eq!(
+        cycler_displayed_adds(&laser, 20, 0, [0, 0, -256], [0; 3], 3, 2),
+        None
+    );
+}
+
 /// A pair both sides park scores its exact coordinates: a park seat and the
 /// one `41` step short of it are distinct placements (town01 `P1[36]`).
 #[test]
