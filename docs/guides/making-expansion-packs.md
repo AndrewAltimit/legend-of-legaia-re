@@ -134,8 +134,8 @@ PNG, glTF, Ogg, WAV or text file - nothing taken from the disc
 A pack can rearrange the widescreen HUD: put a `ui_layout.toml` in its
 `assets/` folder. Under `[wide]` and `[wide_large]` (the *Wide* and *Wide
 Large* presets; *Original* is the PlayStation's layout and cannot be
-changed), each group you name - `battle`, `field_hud`, `dialogue`, `menu` or
-`shop` - replaces the game's own rules for it; the groups you leave out keep
+changed), each group you name - `battle`, `field_hud`, `dialogue`, `menu`,
+`shop` or `save` (the pause menu's Save and Load screen) - replaces the game's own rules for it; the groups you leave out keep
 theirs. A rule claims the screen elements whose centre lies in its `region`
 (`[x, y, w, h]` on the 320x240 picture) and places them by an anchor (`h`:
 `left`, `centre`, `right`; `v`: `top`, `middle`, `bottom`), a `pull` toward

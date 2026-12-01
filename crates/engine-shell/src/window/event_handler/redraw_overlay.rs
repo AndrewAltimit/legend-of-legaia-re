@@ -236,7 +236,18 @@ impl PlayWindowApp {
         let mut save_chrome_blend = Vec::new();
         {
             let base = save_chrome_draw_vec.len() as u32;
-            let (save_sprites, darken) = self.save_select_chrome_sprite_draws(w, h);
+            let (mut save_sprites, darken) = self.save_select_chrome_sprite_draws(w, h);
+            // The pause menu's Save / Load screen placed whole by the UI
+            // layout (`UiGroup::Save`); the title's Continue screen keeps the
+            // stage.
+            if self.pause_save_screen_up() {
+                self.apply_ui_layout(
+                    legaia_engine_ui::ui_layout::UiGroup::Save,
+                    w,
+                    h,
+                    &mut [&mut save_sprites, &mut hud[hud_groups.save.clone()]],
+                );
+            }
             if let Some(i) = darken {
                 save_chrome_blend.push(legaia_engine_render::OverlayBlendSpan {
                     start: base + i as u32,

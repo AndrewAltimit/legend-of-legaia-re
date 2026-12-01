@@ -1223,9 +1223,11 @@ columns clear each other - but only where the surface is tall enough for the
 whole screen at that scale inside the safe margin: such a group
 (`fit_height`) drops its scale whole, and takes its unscaled pull, otherwise.
 Its rules also move vertically as one, so a tab never parts from the window
-under it. The save
-screen keeps the save select's composition, and the arts chain editor, one
-large window, stays centred.
+under it. The pause menu's Save and Load screen is its own group (`save`):
+the save select's slot pills, hand, block grid and slot panel point at each
+other across the stage, so it is not parted; Wide leaves it, and Wide Large
+scales it whole about the stage centre where it fits. The arts chain editor,
+one large window, keeps the centre and takes the menu's scale where it fits.
 
 **Scale steps.** A rule's scale resolves to surface pixels per stage pixel
 (`step_scale`): a whole number where one lies within 4 % of the asked scale,
@@ -1249,12 +1251,12 @@ included on the window (the page takes the 4:3 column while its bars hold); on a
 
 **What it leaves alone.** World-anchored overlays - the damage numerals,
 the passive badges over the player, the value readout's font fallback - keep
-their projected place. The title and save screens, the minigames and the
-F12 panel stay in the stage.
+their projected place. The title screen and its Continue save select, the
+minigames and the F12 panel stay in the stage.
 
 **Layout files.** A `LayoutFile` (`ui_layout.toml`) gives a modder the
 rules: under `[wide]` and `[wide_large]`, any group it names
-(`battle`, `field_hud`, `dialogue`, `menu`, `shop`, each with `join`,
+(`battle`, `field_hud`, `dialogue`, `menu`, `shop`, `save`, each with `join`,
 `fit_height` and its `[[...rules]]`) replaces that group's shipped rules,
 and a group it leaves out keeps them; an unknown key is refused. Original
 has no entry. `--ui-layout-file FILE` and the page's `set_ui_layout_file`

@@ -118,6 +118,18 @@ impl PlayWindowApp {
 
     /// The pause menu (any screen but Save, whose screen is the save
     /// select's) owns the frame: the UI layout's menu rules apply.
+    /// Whether the pause menu's Save / Load screen owns the frame (the save
+    /// select's composition, placed as `UiGroup::Save`).
+    pub(super) fn pause_save_screen_up(&self) -> bool {
+        use legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession;
+        matches!(
+            &self.boot_ui,
+            BootUiState::FieldMenu {
+                sub: Some(FieldMenuSubsession::Save(_))
+            }
+        )
+    }
+
     pub(super) fn pause_menu_screen_up(&self) -> bool {
         use legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession;
         matches!(

@@ -76,6 +76,9 @@ pub enum UiGroup {
     /// The shop family: the gold shops, the prize exchange, the coin
     /// counter.
     Shop,
+    /// The pause menu's Save and Load screen: the save select's composition
+    /// (the title's Continue screen keeps the stage).
+    Save,
 }
 
 /// A rule's horizontal anchor: which stage edge its elements hold to, and
@@ -257,6 +260,7 @@ pub struct LayoutSpec {
     pub dialogue: GroupRules,
     pub menu: GroupRules,
     pub shop: GroupRules,
+    pub save: GroupRules,
 }
 
 impl LayoutSpec {
@@ -268,6 +272,7 @@ impl LayoutSpec {
             UiGroup::Dialogue => &self.dialogue,
             UiGroup::Menu => &self.menu,
             UiGroup::Shop => &self.shop,
+            UiGroup::Save => &self.save,
         }
     }
 
@@ -409,12 +414,29 @@ fn wide_spec(k: f32) -> LayoutSpec {
         rules: menu.rules.clone(),
         fit_height: true,
     };
+    // The save screen is one composition - the slot pills, the hand, the
+    // card's block grid and the slot panel point at each other across the
+    // stage - so it is not parted: Wide leaves it as it is, and Wide Large
+    // scales it whole about the stage centre where the surface is tall
+    // enough for it.
+    let save = GroupRules {
+        join: Join::Touch,
+        fit_height: true,
+        rules: vec![LayoutRule::named(
+            "composition",
+            [-FAR, -FAR, 2 * FAR, 2 * FAR],
+            Centre,
+            Middle,
+            menu_scale,
+        )],
+    };
     LayoutSpec {
         battle,
         field_hud,
         dialogue,
         menu,
         shop,
+        save,
     }
 }
 
@@ -504,6 +526,7 @@ pub struct SpecPatch {
     pub dialogue: Option<GroupRules>,
     pub menu: Option<GroupRules>,
     pub shop: Option<GroupRules>,
+    pub save: Option<GroupRules>,
 }
 
 impl SpecPatch {
@@ -515,6 +538,7 @@ impl SpecPatch {
             dialogue: pick(&self.dialogue, &base.dialogue),
             menu: pick(&self.menu, &base.menu),
             shop: pick(&self.shop, &base.shop),
+            save: pick(&self.save, &base.save),
         }
     }
 }

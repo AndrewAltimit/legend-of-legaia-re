@@ -157,6 +157,14 @@ fn screens() -> Vec<Screen> {
         ),
         menu("options", &[w::TAB_OPTIONS, w::OPTIONS_MAIN], &[]),
         Screen {
+            // The Save tab, the location bar and the slot pills with their
+            // hand (the save select's composition, no card inserted).
+            name: "pause save screen",
+            group: UiGroup::Save,
+            kind: Kind::Joined,
+            rects: vec![[6, 4, 80, 29], [103, 4, 207, 29], [114, 96, 70, 32]],
+        },
+        Screen {
             name: "gold shop",
             group: UiGroup::Shop,
             kind: Kind::Windows,
