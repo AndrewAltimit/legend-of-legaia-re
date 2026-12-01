@@ -40,7 +40,8 @@ Two channels per state:
            step is a measure of the emulated machine's frame cost, so this is
            the cast's sound with the two emulators' costs taken out. The step
            track opens on the state's own instant (a state inside the summon
-           sustain names it by its band word), and each battle ring cue keys
+           sustain names it by its band word, any other the capture's gate),
+           and each battle ring cue keys
            a frame step after its push, where retail's drain keys it.
            Harness-only: `cast` stays the engine's own clock
 
@@ -539,6 +540,12 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
         if (st := state_file(label, library, manifest)) and (at := band_instant(st)):
             env["LEGAIA_DIAG_CAST_STEP_ARM"] = at
+        else:
+            # The recording's frames open on the state, which the gate names.
+            # The child's default opening is the acting seat's cast begin
+            # (`0x28` / `0x3C`), which a party strike never enters: the
+            # Rage string ran its whole recording on the engine's own steps.
+            env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "gate"
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
     # The gate places a summon band's state at its arm's entry; the band word
     # places it inside the arm (`slippery_summon_mid_cast` stands `8` vsyncs into

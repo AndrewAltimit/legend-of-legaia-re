@@ -4467,7 +4467,7 @@ level tracks a frame-stepped retail one within `8` units across the ramp.
 | `che_delilas_megaton_press_mid_cast` | `0.962` | `0.00` dB | | Megaton Press, the same; channel `1` |
 | `lu_delilas_plasma_strike_mid_cast` | `0.996` | `-0.02` dB | | Plasma Strike, the same; channel `2`, [read from inside the file](#plasma-strikes-voice-starts-inside-its-file) |
 | `cort_evolved_final_crisis_mid_cast` | `0.927` | `-0.12` dB | | Final Crisis from inside its voice, `XA25` |
-| `cort_evolved_ultra_charge_mid_cast` | `0.145` | `-1.96` dB | | two windows: the gate stands `37` vsyncs earlier in the voice than the state, and the engine's arm `1` closes the cast first ([below](#ultra-charges-gate-is-inside-a-long-arm)) |
+| `cort_evolved_ultra_charge_mid_cast` | `0.145` | `-1.96` dB | | two windows: retail's arm `1` frames overrun their step, so its voice stands `38` vsyncs further in and its arm closes later ([below](#ultra-charges-gate-is-inside-a-long-arm)) |
 
 The channel also scores the rest of the Seru the library holds mid-cast, and Evil Medallion's Rage.
 Five of them first read `0.14..0.33` with their level envelopes matching retail only `0.62..1.35` s
@@ -4476,7 +4476,8 @@ voice at the wrong time ([a gate after the poll](#a-head-cue-behind-a-gate-the-d
 one was the replay's hold ([the hold ends at the gate](#the-side-band-hold-ends-at-the-gate)). Rage
 read `0.42` because the replay's delegated fill drew two arts where retail's drew five
 ([a delegated seat's stream](../tooling/retail-compare.md#a-delegated-seats-stream)); on retail's
-stream its envelope lines up within `8` vsyncs and the waveform reads `0.38`.
+stream and target its cues are retail's and what the row keeps is their time
+([Rage's string](#rages-string-sounds-retails-cues)).
 
 Three party actions stand beside the casts, so a strike's sound is scored as a cast's is:
 
@@ -4599,10 +4600,10 @@ strikes `3` and `6` of Vahn's string, and a battle-timing change that moves the 
 one re-deals it: the round prompt opening a pass later picked another pair of clips and moved `cast_core`
 from `0.587` to `0.165`. The state holds the stream at its own instant, the BIOS seed word
 `0x80009010`, so the child seats it on the tick after its recording's gate (`LEGAIA_SEAT_GATE_RAND`,
-read off the state by `audio-pcm.py`). On that stream the steal reads `cast_steps` `0.660` and
-`cast_core_steps` `0.703` at `-0.1` dB, where no replayed stream read past `0.59` or under `+0.14` dB;
-its engine-clock rows read `0.506` and `0.518`, the rest of that gap the
-[frame step](#the-casts-step-is-pcsx-reduxs). Every other cast row moves under `0.001` but Aluru's
+read off the state by `audio-pcm.py`). On that stream the steal reads `cast` `0.694` and
+`cast_core` `0.665` at `-0.07` dB, where no replayed stream read past `0.59` or under `+0.14` dB; the
+rest of that gap is the [frame step](#the-casts-step-is-pcsx-reduxs) and the push-to-key lead
+([Rage's string](#rages-string-sounds-retails-cues)). Every other cast row moves under `0.001` but Aluru's
 `cast_core` level (`-0.005` to `-0.08` dB) and Evil Medallion's `cast` (`+0.006`). Harness-only.
 
 | State | `cast` | `cast_core` | `cast_core` p10 |
@@ -4713,9 +4714,32 @@ Spirit `(slot - 1) * 2`, `0x8004DAFC`; an Item `slot + 0x19`; a Magic `slot + 0x
 `0x800787AF` byte). `evil_medallion_rage_battle` stands in `0x0A` with mednafen's `CdlSeekL` in
 flight (`2.87M` cycles left) and leaves for `0x0C` nine vsyncs on, where the seed's idle drive left
 on its third: every sound of Rage's five-strike string ran six vsyncs early. The cast channel
-seats the seek there too (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, harness-only), and Rage's rows read
-`cast` `0.658` and `cast_core` `0.906` for `0.394` and `0.091`; on the recording's own frame steps
-(`evil_medallion_rage_battle.steps`) they read `0.861` and `0.993`.
+seats the seek there too (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, harness-only).
+
+<a id="rages-string-sounds-retails-cues"></a>
+**Rage's string sounds retail's cues; what its rows keep is time.** On retail's target (seat `5`)
+the rows read `cast` `0.633` and `cast_core` `0.350`. Split into quarter-seconds and each fitted at
+its own lag within `40` vsyncs, the `cast_core` windows read `0.89` to `1.00` with the level within
+`0.5` dB, at lags that walk from `0` to `-6` vsyncs over the string: the cues, their pitch and their
+level are retail's, and one lag per cast cannot hold a string whose strikes drift apart. Frame-stepped
+(`scripts/mednafen/drive-timeline.py`, the cue ring's ids per vsync), retail's ring takes `0x11`
+three times, then `0x19` / `0x4C` / `0x2CC` per strike, and the engine pushes each on retail's vsync
+within one through the first three strikes. From the fourth strike on, where retail's frames run at
+`4` and `5` vsyncs, the engine's land `3` to `7` vsyncs early, and its `0x1F` and `0x20` open `2` and
+`5` vsyncs ahead of retail's: the [frame step](#the-casts-step-is-pcsx-reduxs), and the push-to-key
+lead the port keeps ([a ring cue keys at its frame's end](#a-ring-cue-keys-at-its-frames-end)).
+
+The `cast_steps` run had never taken the recording's steps here. The child opens a step track on the
+acting seat's cast begin (`0x28` / `0x3C`) unless the state names a band instant, and a party strike
+enters neither, so the track stayed unarmed and the run was the engine's own clock with the ring held.
+The channel now opens such a track on the capture's gate (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`), where
+the recording opens; on it each cue keys within one or two vsyncs of retail's push plus its frame
+step, and Rage's `cast_core_steps` reads `0.972` (`0.855` unarmed), `cast_steps` `0.730` (`0.701`).
+`player_steal_skeleton_pre`, the other party strike with a step track, reads `0.690` and `0.656`
+on it, from `0.721` and `0.703` unarmed: its cues key within a vsync of retail's push plus step, and
+what moves the score is whether the onset sits a whole step or the frame's work after the push,
+which no fixed hold fits on both strings (a hold of `1` vsync reads Rage `0.990` and the steal
+`0.515`; `2` reads `0.977` and `0.668`). Harness-only.
 
 The port runs the selector on every battle frame (`World::tick_voice_seek_selector`, over
 `legaia_engine_battle_vm::battle_voice`) and its `0x0A` waits on the seek. The seek leaves from where
@@ -4730,14 +4754,18 @@ command, a Rage seat's Attack); the last monster seat, `7`, reads its formation 
 the party order's first byte, as retail does.
 
 <a id="ultra-charges-gate-is-inside-a-long-arm"></a>
-**Ultra Charge's gate is inside a long arm.** `cort_evolved_ultra_charge_mid_cast` stands in `0x70`
+**Ultra Charge's arm runs on overrunning frames.** `cort_evolved_ultra_charge_mid_cast` stands in `0x70`
 arm `1` with the voice (`XA25` channel `0`) `344` vsyncs into its clip: mednafen's head is `865`
-sectors past the read's start, `150` a second. The gate places a state by its action and arm,
-and this arm runs `387` vsyncs in the engine, so the child's recording opens `311` vsyncs in,
-`306` into the clip. Retail's arm `1` then runs another `95` vsyncs, the engine's `76`: the arm is
-about `57` vsyncs longer on mednafen, at step `4`. The row's two windows score a voice `37` vsyncs
-apart and an engine cast that ends early. Neither is a sound defect: the first is the gate
-(harness), the second the arm's frame step.
+sectors past the read's start, `150` a second. Arm 1 is a countdown: arm 0 seeds `0x801F89AC` with
+`scale * 3 << 7` (`0x801F6B44..0x801F6B60`, the game-speed byte `0x1F80037D`, `8`), and each pass
+subtracts `0x1F80037D * 0x1F800393` (`0x801F6C70..0x801F6CB4`), so the arm lasts `384` vsyncs on
+frames that run their step. The state's word reads `584`, and the engine's child opens its
+recording `311` vsyncs into its `387`-vsync arm, with `3072 - 311 * 8 = 584` left: the gate stands
+on the state's countdown. Retail's frames do not run their step there: frame-stepped, arm 1's
+frames take `5` vsyncs (one `6`) under step byte `4`, so the `584` drain in `95` vsyncs where the
+engine's take `76`, and the voice the countdown started stands `38` vsyncs further into its clip
+at the state. Both of the row's windows are that overrun, a frame cost past the step's top rung,
+not a sound or a gate defect.
 
 <a id="plasma-strikes-voice-starts-inside-its-file"></a>
 **Plasma Strike's voice starts inside its file.** The Delilas trio's finishers all play from
