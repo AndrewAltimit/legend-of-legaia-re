@@ -499,6 +499,7 @@ impl World {
             }
             Command::Lock(_) => {}
             Command::Fight(f) => self.expansion.cutscene.fight = Some(f),
+            Command::Warp(t) => self.expansion.cutscene.warp = Some(t),
         }
     }
 

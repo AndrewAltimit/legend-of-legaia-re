@@ -366,6 +366,10 @@ pub enum Step {
     Battle { formation: String },
     /// End the cutscene and fight a `battle.toml` boss.
     Boss { boss: String },
+    /// End the cutscene and leave for `to`, the way a map exit leads: a map
+    /// of this pack at one of its spawns (`{ kind = "map", map, spawn }`)
+    /// or a retail scene (`{ kind = "retail", scene, tile, facing }`).
+    Warp { to: crate::map::ExitTarget },
     /// Give `count` of a retail item.
     GiveItem {
         item: u8,
@@ -448,6 +452,7 @@ impl Step {
             Self::Unlock => "unlock",
             Self::Battle { .. } => "battle",
             Self::Boss { .. } => "boss",
+            Self::Warp { .. } => "warp",
             Self::GiveItem { .. } => "give_item",
             Self::TakeItem { .. } => "take_item",
             Self::Gold { .. } => "gold",
@@ -482,7 +487,11 @@ impl Step {
     pub fn ends_flow(&self) -> bool {
         matches!(
             self,
-            Self::Goto { .. } | Self::End | Self::Battle { .. } | Self::Boss { .. }
+            Self::Goto { .. }
+                | Self::End
+                | Self::Battle { .. }
+                | Self::Boss { .. }
+                | Self::Warp { .. }
         )
     }
 
@@ -943,6 +952,9 @@ fn check_step(
             cx.reference("formation", formation, &format!("{at}.formation"))
         }
         Step::Boss { boss } => cx.reference("boss", boss, &format!("{at}.boss")),
+        Step::Warp { to } => {
+            crate::map_rules::check_exit_target(cx, &format!("{at}.to"), to, c.map.as_deref())
+        }
         Step::GiveItem { count, .. } | Step::TakeItem { count, .. } => {
             if *count == 0 || *count > 99 {
                 cx.error(&format!("{at}.count"), "a count is 1..=99");
@@ -1134,6 +1146,9 @@ text = "Hello."
 rows = ["....", "...."]
 [tiles.legend]
 "." = {}
+[[spawns]]
+id = "start"
+tile = [1, 1]
 [[npcs]]
 id = "guide"
 model = { kind = "npc", scene = "town01", index = 3 }
@@ -1172,6 +1187,45 @@ steps = [
 "#,
         );
         assert_eq!(errors(&pack), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_warp_checks_where_it_leads() {
+        let pack = pack_with(
+            r#"
+[cutscenes.ok]
+steps = [{ do = "warp", to = { kind = "map", map = "m" } }]
+[cutscenes.home]
+steps = [{ do = "warp", to = { kind = "retail", scene = { kind = "scene", name = "town01" }, tile = [30, 91] } }]
+[cutscenes.bad]
+steps = [
+  { do = "warp", to = { kind = "map", map = "nowhere" } },
+  { do = "set_flag", flag = "after" },
+]
+[cutscenes.spawnless]
+steps = [{ do = "warp", to = { kind = "map", map = "m", spawn = "roof" } }]
+"#,
+        );
+        let errs = errors(&pack);
+        assert!(
+            errs.iter()
+                .all(|e| !e.starts_with("cutscenes.ok") && !e.starts_with("cutscenes.home")),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter()
+                .any(|e| e.starts_with("cutscenes.bad.steps[0].to.map")),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter().any(|e| e.starts_with("cutscenes.bad.steps[1]")),
+            "a step past a warp is unreachable: {errs:?}"
+        );
+        assert!(
+            errs.iter()
+                .any(|e| e.starts_with("cutscenes.spawnless.steps[0].to.spawn")),
+            "{errs:?}"
+        );
     }
 
     #[test]

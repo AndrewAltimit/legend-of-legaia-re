@@ -800,6 +800,7 @@ impl crate::validate::SectionRules for BattleSection {
                             s,
                             crate::cutscene::Step::Battle { .. }
                                 | crate::cutscene::Step::Boss { .. }
+                                | crate::cutscene::Step::Warp { .. }
                         )
                     })
                 });
@@ -807,7 +808,7 @@ impl crate::validate::SectionRules for BattleSection {
                     cx.error(
                         &format!("bosses.{key}.{field}"),
                         format!(
-                            "cutscene {c:?} starts a fight of its own; the boss's fight follows it"
+                            "cutscene {c:?} starts a fight or a warp of its own; the boss's fight follows it"
                         ),
                     );
                 }
