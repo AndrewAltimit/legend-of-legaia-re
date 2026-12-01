@@ -1583,6 +1583,15 @@ pub(crate) enum Cmd {
         /// Pillarbox cutscenes row; off by default).
         #[arg(long, default_value_t = false)]
         pillarbox_cutscenes: bool,
+        /// Where the HUD, dialogue boxes and menus sit in a widened view, for
+        /// this session: `original` (retail's layout in the centred 4:3
+        /// column), `wide` (anchored to the view's edges) or `wide-large`
+        /// (anchored and a quarter larger, the default). On a 4:3 view every
+        /// preset is the original. The launcher's UI layout row stores it.
+        /// A scripted run (`--screenshot`) draws `original` unless this is
+        /// given.
+        #[arg(long, value_name = "PRESET", value_parser = parse_ui_layout)]
+        ui_layout: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
         /// Run retail-faithful: every enhancement off (enhanced lighting and
         /// its shadows, bloom, ambient occlusion, the volumetric fog, the
         /// occlusion fade, the entry pulse), every gameplay tweak and fix held
@@ -2137,6 +2146,11 @@ mod launch_switch_table_tests {
 fn parse_view_aspect(s: &str) -> Result<legaia_engine_camera::widescreen::ViewAspect, String> {
     legaia_engine_camera::widescreen::ViewAspect::from_label(s)
         .ok_or_else(|| format!("`{s}`: expected 4:3, 16:9, 16:10, 21:9 or window"))
+}
+
+fn parse_ui_layout(s: &str) -> Result<legaia_engine_camera::widescreen::UiLayoutPreset, String> {
+    legaia_engine_camera::widescreen::UiLayoutPreset::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected original, wide or wide-large"))
 }
 
 fn parse_render_scale(s: &str) -> Result<legaia_engine_camera::widescreen::RenderScale, String> {

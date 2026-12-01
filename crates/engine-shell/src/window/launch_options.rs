@@ -70,6 +70,10 @@ pub struct WindowLaunch {
     pub render_scale: Option<legaia_engine_camera::widescreen::RenderScale>,
     /// `--pillarbox-cutscenes`: hold scripted shots at 4:3 for the session.
     pub pillarbox_cutscenes: bool,
+    /// `--ui-layout`: the HUD / dialogue / menu layout preset for the
+    /// session (`OptionsState::ui_layout` otherwise; a scripted run's is
+    /// *Original*).
+    pub ui_layout: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
 }
 
 impl WindowLaunch {
@@ -87,7 +91,16 @@ impl WindowLaunch {
             aspect: None,
             render_scale: None,
             pillarbox_cutscenes: false,
+            ui_layout: None,
         }
+    }
+
+    /// With the `--ui-layout` override.
+    pub fn with_ui_layout(
+        self,
+        ui_layout: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
+    ) -> Self {
+        Self { ui_layout, ..self }
     }
 
     /// With `--pillarbox-cutscenes`.

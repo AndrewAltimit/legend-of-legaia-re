@@ -533,6 +533,7 @@ fn main() -> Result<()> {
             no_widescreen,
             render_scale,
             pillarbox_cutscenes,
+            ui_layout,
             retail,
             learn_spell,
             set_flag,
@@ -611,7 +612,8 @@ fn main() -> Result<()> {
                             },
                             render_scale,
                         )
-                        .with_pillarbox(pillarbox_cutscenes),
+                        .with_pillarbox(pillarbox_cutscenes)
+                        .with_ui_layout(ui_layout),
                     ..window::LaunchFidelity::retail()
                 }
             } else {
@@ -672,7 +674,8 @@ fn main() -> Result<()> {
                             },
                             render_scale,
                         )
-                        .with_pillarbox(pillarbox_cutscenes),
+                        .with_pillarbox(pillarbox_cutscenes)
+                        .with_ui_layout(ui_layout),
                 }
             },
             window::DebugSeeds::from_args(&learn_spell, &set_flag, resume_save)?
