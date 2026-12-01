@@ -183,6 +183,12 @@ impl PlayWindowApp {
             self.show_notice(notice);
             return;
         }
+        // A disc patch changes the disc the game was started on: the
+        // launcher makes the patched copy and starts the game on it.
+        if crate::launcher::is_disc_patch_file(path) {
+            self.show_notice("Disc patch: drop it on the launcher to play it".to_string());
+            return;
+        }
         match self.mount_port_two(path) {
             Ok(name) => self.show_notice(format!("Memory card 2: {name}")),
             Err(name) => self.show_notice(format!("Not a memory card or save: {name}")),

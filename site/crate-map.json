@@ -840,6 +840,7 @@
    "dependents": [
     "delilas-challenge",
     "delilas-party",
+    "engine-shell",
     "patcher",
     "retail-exec",
     "texture-replace",
@@ -2739,6 +2740,7 @@
     "app-theme",
     "art",
     "container-formats",
+    "disc-patch",
     "engine-audio",
     "engine-battle",
     "engine-battle-hud",
