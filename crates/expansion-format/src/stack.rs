@@ -17,6 +17,7 @@
 //! | A content id (a table under a section key: `[lines.x]`, `[sounds.x]`), an array entry with the same `id`, a map file, an asset with other bytes | A conflict, unless the later pack `requires` the earlier: then the later wins, with a warning |
 //! | A setting (a value, or a section table of values such as `[xp_curve]`) | The later pack in load order wins whole, with a warning naming the pack it overrides |
 //! | Arrays of tables (`[[cards]]`, `[[rewards]]`) | Kept side by side, in load order |
+//! | A party override (`party.toml`) | One per set: two carriers refuse the set, whatever their `requires` |
 //!
 //! A reference qualified with a member's id (`base:thing`, or a pack's own
 //! `sample:thing`) is rewritten to the bare id, since every member's content
@@ -31,6 +32,9 @@ use toml::{Table, Value};
 
 use crate::manifest::{PackDep, PackManifest};
 use crate::{PackFiles, SECTION_FILES};
+
+/// The section a pack's party override lives in: whole-file, one per set.
+const PARTY_FILE: &str = "party.toml";
 
 /// What [`compose`] found: the load order, and why the set cannot play (or
 /// what one pack overrides of another).
@@ -210,6 +214,19 @@ type Owners = BTreeMap<String, usize>;
 
 fn merge(members: &[Member], ids: &BTreeSet<String>, report: &mut StackReport) -> PackFiles {
     let mut out = PackFiles::new();
+    // A party override rewrites the game's boot files, and there is one
+    // party: at most one member may carry `party.toml`.
+    let carriers: Vec<&str> = members
+        .iter()
+        .filter(|m| m.files.contains_key(PARTY_FILE))
+        .map(|m| m.manifest.id.as_str())
+        .collect();
+    if carriers.len() > 1 {
+        report.errors.push(format!(
+            "{} each carry a party override ({PARTY_FILE}); at most one pack in a set may",
+            carriers.join(" and ")
+        ));
+    }
     // Section files, merged as TOML values.
     for &section in SECTION_FILES {
         let mut acc = Table::new();
@@ -722,5 +739,24 @@ mod tests {
         assert!(errors.is_empty(), "{errors:?}");
         // The same pack twice is refused.
         assert!(compose(vec![sample.clone(), sample]).is_err());
+    }
+
+    /// Two packs that each carry a party override cannot play together,
+    /// even when one requires the other; one carrier merges.
+    #[test]
+    fn at_most_one_party_override_per_set() {
+        let a = pack("a", "", &[("party.toml", "x = 1\n")]);
+        let b = pack("b", "requires = [\"a\"]\n", &[("party.toml", "x = 2\n")]);
+        let r = compose(vec![a.clone(), b]).unwrap_err();
+        assert!(
+            r.errors
+                .iter()
+                .any(|e| e.contains("a and b each carry a party override")),
+            "{:?}",
+            r.errors
+        );
+        let c = pack("c", "", &[("dialog.toml", "[lines.hi]\ntext = \"x\"\n")]);
+        let (out, _) = compose(vec![a, c]).unwrap();
+        assert!(out.contains_key("party.toml"));
     }
 }
