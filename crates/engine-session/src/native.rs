@@ -143,18 +143,20 @@ impl<S: AudioSink> BootSession<S> {
             }
             #[cfg(feature = "party-override")]
             SceneSource::PartyDisc(path, party, cache) => {
-                let image = std::fs::read(path)
-                    .with_context(|| format!("read disc image {}", path.display()))?;
                 let t = std::time::Instant::now();
                 let (boot, cached) = match cache {
                     Some(root) => crate::party_override::PartyCache {
                         root: root.to_path_buf(),
                     }
-                    .get_or_apply(image, party)?,
-                    None => (
-                        crate::party_override::apply_party_image(image, party)?,
-                        false,
-                    ),
+                    .get_or_apply_path(path, party)?,
+                    None => {
+                        let image = std::fs::read(path)
+                            .with_context(|| format!("read disc image {}", path.display()))?;
+                        (
+                            crate::party_override::apply_party_image(image, party)?,
+                            false,
+                        )
+                    }
                 };
                 log::info!(
                     "party.toml: {} in {} ms ({} XA file(s) rewritten)",
