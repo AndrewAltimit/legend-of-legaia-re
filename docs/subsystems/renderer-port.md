@@ -1056,8 +1056,9 @@ stage-anchored overlay - a damage number, a name plate, the HUD's projected
 row - on what it points at, and why a 4:3 view is the original matrix
 element for element (`the_widened_projection_keeps_every_points_pixel`).
 
-**The 2D layer stays 4:3.** Text and sprite overlays are already in surface
-pixels on the stage. The screen-primitive pass draws in the widened viewport
+**The 2D layer stays 4:3** under the *Original* UI layout, and is placed
+into the wide frame by the other two ([below](#ui-layout-presets)). Text and
+sprite overlays are already in surface pixels on the stage. The screen-primitive pass draws in the widened viewport
 through `screen_prim::build_geometry_widened`: every primitive keeps its 4:3
 place (NDC `x` divided by the widening) except where an untextured primitive
 is drawn to the display's edge (`screen_prim::reaches_display_edge`), which
@@ -1156,6 +1157,79 @@ cull widening, the screen-reject margin and the tile framing equal for every
 aspect. One framing differs by design: a fixed shape wider than the window
 stops at the window's edges natively and is letterboxed on the page.
 *Match window* stops at 32:9 on both.
+
+### UI layout presets
+
+`OptionsState::ui_layout` (`--ui-layout`, the *UI layout* row on the
+launcher, the `F12` panel and the play page) picks where the HUD and the
+message windows sit in a widened frame: **Original** (retail's layout in the
+4:3 column), **Wide** (anchored to the frame's edges at the stage's scale)
+or **Wide Large** (anchored and a quarter larger, the default). The layer is
+`legaia_engine_ui::ui_layout`; it moves finished draw lists and changes no
+builder, so every retail pen stays where it was traced and Original is the
+builders' output untouched.
+
+**Rules, not branches.** A preset is a `LayoutSpec`: per surface family
+(`UiGroup`: the battle HUD, the field party readout, the message windows,
+the pause menu) an ordered list of `LayoutRule`s. A rule claims the elements
+whose centre lies in its stage region (optionally only those at least a
+given size) and places them by an anchor (the stage's left / centre / right
+edge and top / middle / bottom row), a pull toward the frame's edge as a
+fraction of the extra width, an offset and a scale about the anchor. Anchors
+are the stage's rather than the region's, so rules that share one keep their
+elements' relative placement exactly. The spec is
+serde data, so a layout can be written outside the code.
+
+**Elements.** The draws of one family - texts and chrome sprites in one call -
+join into elements where their rects overlap over a quarter of the smaller
+quad (the battle HUD, so window borders that cross by a row stay apart) or
+also where they share an edge (the readout and the message windows, whose
+empty windows have no glyph over their pieces). So a window's 9-slice and its glyphs move
+as one, and the abutting roster panels (`7`, `109`, `211`, each 102 wide)
+stay three. A quad covering most of the stage joins nothing and stays.
+
+**The shipped presets.** In battle the outer roster panels take the frame's
+sides, the breadcrumb trail and the acting member's plaque take the top left
+and the target plaque the top right; everything else - the middle panel, the
+active-member bar and its AP plate, the command ring and round prompt, the
+item and magic windows over the panels, the intro names - scales about the
+stage centre as one composition, so the item window's description box still
+sits on the panels (its gradient is 1-pixel rows in 32-pixel tiles, pieces
+that only one shared anchor keeps together). The outer panels grow from the
+middle row too, level with the middle one. The field readout's plates spread like the roster panels.
+Message windows (the dialogue reading box, choice windows, notices, the
+post-battle report) stay centred and grow from the nearer edge: down from the
+top in the top half, up from the bottom in the bottom half, so a box and its
+choice window keep their spacing. The pause menu keeps its 4:3 composition in
+every preset: its windows abut exactly (their borders' transparent margin
+makes the visible gap) and the screens fill the stage's height, so there is
+neither a seam to part them at nor room to scale them.
+
+**Whole pixels.** A rule's scale resolves to a whole number of surface
+pixels per stage pixel (`whole_step_scale`): at stage scale 4 a quarter
+larger is exactly 5, at 3 it is 4; where no whole step lies within a tenth of
+the asked scale (stage scale 1 or 2) the element keeps the stage's. Each
+rule's elements are nudged back inside the frame if the scale pushed them
+past an edge. The frame is the 3D view's current width, the pillarbox ease
+included on the window; on a frame less than 16 stage pixels wider than 4:3
+(a 4:3 view, a window just wider) every preset is the original.
+
+**What it leaves alone.** World-anchored overlays - the damage numerals,
+the passive badges over the player, the value readout's font fallback - keep
+their projected place. The shop family, the title and save screens, the
+minigames and the F12 panel stay in the stage.
+
+**The pickers.** `preset_thumbnail` draws a schematic of each preset (a
+dialogue window over the three roster panels on a 16:9 frame) by running the
+preset's own rules on stand-in quads, so a picture cannot disagree with its
+layout; the launcher's help box, the `F12` panel's help band and the play
+page's row (`LegaiaRuntime::ui_layout_previews_json`) draw it.
+
+**Where it is off.** `pin_retail` pins Original (the preset rides the
+widescreen pin), and a scripted run draws Original unless `--ui-layout`
+names one; an automated browser holds the page at Original unless its URL
+names `?ui-layout=` (`set_ui_layout_session`, not persisted). The retail
+comparison corpus runs PSX mode at 4:3, where every preset is the original.
 
 **Where it is off.** `OptionsState::pin_retail` (`--retail`, the page's
 Original game only box) pins 4:3, and a scripted run (`--screenshot`, every
