@@ -9302,6 +9302,7 @@ topics = ["battle", "summon", "Theeder", "spell 0x82", "pre-cast", "calc lock", 
 label = "theeder_summon_value_rows_rising"
 backup_fingerprint = "2629f02c1ca1263ef7836a8ead5ad443cb901f95ddfcf79bc0febe84641da70f"
 description = "RETAIL disc and SCUS, no RAM pokes, no pad: theeder_summon_mid_cast (Vahn's Theeder, spell 0x82, on three Giliums) stepped 1410 frames on Mednafen with frame advance and saved. The summon's value window is open: each Gilium's name plate (0x60..=0x62) and its damage value record (0x5C..=0x5E) rising into their rows, plates printing the install's name line without an instance letter."
+cast_ground_source = "theeder_summon_mid_cast"
 phase = "battle"
 expected_game_mode = 0x15
 topics = ["battle", "summon", "Theeder", "spell 0x82", "value window", "name plates"]
@@ -9310,6 +9311,7 @@ topics = ["battle", "summon", "Theeder", "spell 0x82", "value window", "name pla
 label = "theeder_summon_value_rows_parked"
 backup_fingerprint = "22bcdc13f934b4aaa562ada7dc45fc27b4e3105ceffaf0002fdad136f87ee445"
 description = "RETAIL disc and SCUS, no RAM pokes, no pad: theeder_summon_mid_cast (Vahn's Theeder, spell 0x82, on three Giliums) stepped 1470 frames on Mednafen with frame advance and saved. The summon's value window has landed: three rows, each a Gilium name plate (the install's name line `Gilium`, no instance letter, no badge) under its damage value, and the DAMAGE word over the last row."
+cast_ground_source = "theeder_summon_mid_cast"
 phase = "battle"
 expected_game_mode = 0x15
 topics = ["battle", "summon", "Theeder", "spell 0x82", "value window", "name plates"]

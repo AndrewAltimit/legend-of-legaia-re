@@ -1560,6 +1560,7 @@ impl RetailObs {
             staging_source: None,
             cast_start_source: None,
             strike_source: None,
+            cast_ground_source: None,
             ..entry.clone()
         };
         let src = match read_retail(&source, scus) {
@@ -1607,6 +1608,7 @@ impl RetailObs {
             staging_source: None,
             cast_start_source: None,
             strike_source: None,
+            cast_ground_source: None,
             ..entry.clone()
         };
         let src = match read_retail(&source, scus) {
@@ -1628,6 +1630,63 @@ impl RetailObs {
             "cast start pose {}/{} eye={:?} heading for {}/{} from the pre-cast state",
             live.pitch, live.yaw, live.tr, end.pitch, end.yaw
         ))
+    }
+}
+
+impl RetailObs {
+    /// Take the grounds a cast stood on before its own knockback off the
+    /// capture's earlier state of the same cast
+    /// ([`CorpusEntry::cast_ground_source`]).
+    ///
+    /// PROT 0904 (Theeder) sweeps its ray round the whole monster row and
+    /// knocks each victim back on the pass the ray reaches it, so a capture
+    /// past the sweep holds every victim where the beam left it. The
+    /// creature's seat names the first victim's ground
+    /// ([`crate::retail_compare_battle::RetailBattle::inflight_ground`]),
+    /// and nothing in the capture names the others': seeded where they
+    /// lie, the replay knocks them back a second time
+    /// (`theeder_summon_value_rows_parked`: two Giliums about `400` units
+    /// past retail's). Taken only when the source runs the same spell on the
+    /// same caster in the summon band, at or before this capture's phase.
+    ///
+    /// Returns the report note, `None` when nothing was looked up.
+    pub fn seat_cast_ground(&mut self, entry: &CorpusEntry, scus: &[u8]) -> Option<String> {
+        let (emulator, path) = entry.cast_ground_source.clone()?;
+        let Some(Ok(battle)) = self.battle.as_mut() else {
+            return Some("cast ground source on a state with no battle".into());
+        };
+        let source = CorpusEntry {
+            emulator,
+            path,
+            staging_source: None,
+            cast_start_source: None,
+            strike_source: None,
+            cast_ground_source: None,
+            ..entry.clone()
+        };
+        let src = match read_retail(&source, scus) {
+            Ok(src) => src,
+            Err(e) => return Some(format!("cast ground source unreadable: {e:#}")),
+        };
+        let Some(Ok(src)) = src.battle else {
+            return Some("cast ground source holds no battle".into());
+        };
+        let same_cast = src.active_actor == battle.active_actor
+            && src.queued_action == battle.queued_action
+            && (0x32..=0x36).contains(&src.action_state)
+            && src.action_state <= battle.action_state;
+        if !same_cast {
+            return Some(format!(
+                "cast ground source runs 0x{:02X} in 0x{:02X} on seat {}; not taken",
+                src.queued_action, src.action_state, src.active_actor
+            ));
+        }
+        let note = format!(
+            "grounds {:?} from the source's 0x{:02X}",
+            src.ground, src.action_state
+        );
+        battle.cast_ground = Some(src.ground);
+        Some(note)
     }
 }
 

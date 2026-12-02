@@ -1463,6 +1463,7 @@ impl RetailBattle {
             caster_latched: active.map_or(0, |p| game_anchors::u8_at(ram, p + 0x1DB)),
             walk_yaw_base: game_anchors::u16_at(ram, ctx + 0x6DA),
             cast_start_cam: None,
+            cast_ground: None,
             swing_reseed_entry: active_actor < 3 && {
                 let table =
                     game_anchors::u32_at(ram, PARTY_ENTRY_TABLES + u32::from(active_actor) * 4);

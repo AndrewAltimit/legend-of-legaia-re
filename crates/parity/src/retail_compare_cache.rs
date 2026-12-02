@@ -192,6 +192,13 @@ impl ResultCache {
             }
             None => hash_str(&mut h, "no strike source"),
         }
+        match &entry.cast_ground_source {
+            Some((emulator, source)) => {
+                hash_str(&mut h, emulator);
+                hash_file(&mut h, source).ok()?;
+            }
+            None => hash_str(&mut h, "no cast ground source"),
+        }
         match &entry.memory_card {
             Some(Ok(card)) => hash_file(&mut h, card).ok()?,
             other => hash_str(&mut h, &format!("{other:?}")),

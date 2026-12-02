@@ -581,6 +581,10 @@ pub struct RetailBattle {
         legaia_engine_camera::projection::BattleCamPose,
         legaia_engine_camera::projection::BattleCamPose,
     )>,
+    /// Each pool slot's ground off the capture's cast ground source
+    /// (`RetailObs::seat_cast_ground`): the same cast ahead of its
+    /// knockback, keyed as [`Self::ground`]. `None` without one.
+    pub cast_ground: Option<Vec<Option<[i16; 2]>>>,
     /// The turn cursor `ctx[+0x1A]`: order entries this round has consumed.
     pub turn_cursor: u8,
     /// The round counter `ctx[+0x28A]`: `0` in the first round, bumped by

@@ -46,9 +46,17 @@ impl RetailBattle {
     /// too short to reach back to the hit; the creature's seat is not: the
     /// victim stood half a unit along the seat's facing from it. That point
     /// replaces the ground of the monster standing nearest it.
+    ///
+    /// The seat names one victim; the sweep knocks back the whole row. A
+    /// capture with an earlier state of the same cast
+    /// ([`Self::cast_ground`]) takes every combatant's ground from it
+    /// instead, ahead of every hit.
     pub fn inflight_ground(
         &self,
     ) -> [Option<[i16; 2]>; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS] {
+        if let Some(ground) = &self.cast_ground {
+            return self.engine_keyed(ground);
+        }
         let mut out = self.engine_ground();
         if let Some((slot, at)) = self.theeder_victim_ground()
             && let Some(o) = out.get_mut(slot)
@@ -107,14 +115,23 @@ impl RetailBattle {
     pub fn engine_ground(
         &self,
     ) -> [Option<[i16; 2]>; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS] {
+        self.engine_keyed(&self.ground)
+    }
+
+    /// A pool-slot-keyed ground list (as [`Self::ground`]) re-keyed to
+    /// engine battle slots.
+    fn engine_keyed(
+        &self,
+        ground: &[Option<[i16; 2]>],
+    ) -> [Option<[i16; 2]>; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS] {
         let mut out = [None; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS];
         let pc = usize::from(self.party_count);
         for (s, o) in out.iter_mut().enumerate().take(pc) {
-            *o = self.ground.get(s).copied().flatten();
+            *o = ground.get(s).copied().flatten();
         }
         for m in 0..usize::from(self.monster_count) {
             if let Some(o) = out.get_mut(pc + m) {
-                *o = self.ground.get(3 + m).copied().flatten();
+                *o = ground.get(3 + m).copied().flatten();
             }
         }
         out

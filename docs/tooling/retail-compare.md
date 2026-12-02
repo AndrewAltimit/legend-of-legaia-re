@@ -4308,6 +4308,18 @@ the seat's facing (`RetailBattle::inflight_ground`), so the replayed knockback
 starts where retail's did. Both apply only in `0x35` / `0x36`, where the
 module phase byte is the module's.
 
+The seat names one victim, and the sweep knocks back the whole row: each
+Gilium on the pass the ray reaches it. Seeded where the capture holds them,
+the other two victims were knocked back a second time and lay about `400`
+units past retail's (`_parked`: `(-1544, 63)` against `(-1169, -62)`), their
+reaction clips on other cursors. Both captures were stepped from
+`theeder_summon_mid_cast`, the same cast in `0x33`, ahead of every hit, and
+name it as their `cast_ground_source`: the corpus reads that state's grounds
+(`RetailObs::seat_cast_ground`, the report's `cast_ground_source` detail) and
+the replay stands every combatant on them (`RetailBattle::inflight_ground`).
+`theeder_summon_value_rows_rising` reads `.914` to `.999`, `_parked` `.908` to
+`.999`. A harness seat.
+
 **The value rows ride their plates' glide.** A row-aimed cast's value window opens each row's
 name plate (records `0x60..`) and its value record (`0x5C..`) on one frame (`0x801E8128..`). The
 seed lists the plates' glides still in flight; the host takes their elapsed for the rows' glide too (`MultiReadout::age`); on the replay's own clock the rows run two frames younger on `theeder_summon_value_rows_rising` (each value `20` px further from its rest, the first
@@ -4317,10 +4329,9 @@ row left of retail's and the others right). A harness seat: the rising frame rea
 The gate places the frame inside the arm by the module's own clocks: arm 13
 (the retract) by the trail count `0x801F91FC` (`PhaseGate::trail_count`, the
 `r<n>` suffix) and arm 14 by the settle word `0x801F9204`
-(`PhaseGate::module_countdown`, as PROT 0903's arms). With both, `theeder_summon_value_rows_rising` reads `.648` (`.403` without) and `_parked` `.876` (`.614`), the camera retail's exactly. What is left is the
-creature's pose, the damage digits (the replay's own rolls) and, on the rising
-frame, the retract fan: retail's ordering table holds it, yet neither
-framebuffer shows it.
+(`PhaseGate::module_countdown`, as PROT 0903's arms). With both, `theeder_summon_value_rows_rising` reads `.648` (`.403` without) and `_parked` `.876` (`.614`), the camera retail's exactly. What was left after
+that was the victims' ground (above); the retract fan retail's ordering table
+holds on the rising frame shows in neither framebuffer.
 
 Both are Mednafen states, and the engine's arm steps for the cast are
 PCSX-Redux's (`cast_module_frame_step`: `4` on arms 5 to 14, where the voice

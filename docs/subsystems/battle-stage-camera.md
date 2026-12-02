@@ -2958,8 +2958,9 @@ every other frame prices as a console's. Over the corpus's `62` Mednafen battle 
 | `cort_guilty_cross_mid_cast` | `.985` | `.989` | `.989` |
 
 and no other channel of any of the `62` moves. Theeder's two frames are not held by the step:
-at Mednafen's steps they read as at PCSX-Redux's, and what is left is the creature's pose,
-the damage digits and the retract fan ([retail-compare](../tooling/retail-compare.md#battle-states)).
+at Mednafen's steps they read as at PCSX-Redux's. What held them was the victims' ground: the
+replay knocked two Giliums back a second time from where the capture held them, and seated on
+the same cast's `0x33` grounds both read `.999` ([retail-compare](../tooling/retail-compare.md#battle-states)).
 
 The item and Spirit clips run the same stop watch, so the clamp they hold PCSX-Redux's ring at is
 the same artifact: `XA_STREAM_FRAME_COST` (`1063`) is a frame of about `370` hblanks of work over
