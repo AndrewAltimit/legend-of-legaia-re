@@ -379,3 +379,41 @@ fn list_windows_widen_only_where_both_screens_fit() {
         }
     }
 }
+
+/// A pause screen of two columns parts them evenly: its left-most window's
+/// left edge moves out as far as its right-most window's right edge does
+/// (within a few stage pixels: the columns scale about the stage's edges).
+/// Screens with a window spanning most of the stage (Equip, Options) keep
+/// that window centred and are not two columns. The Status page's main
+/// window, wider than the other lists but no spanning window, stayed centred
+/// while the left column parted, a gap of the frame's extra width on 21:9.
+#[test]
+fn two_column_screens_part_evenly() {
+    let mut failures = Vec::new();
+    for screen in screens() {
+        if !matches!(screen.name, "pause root" | "magic" | "status") {
+            continue;
+        }
+        for &(sw, sh) in &FRAMES {
+            let frame = LayoutFrame::new(sw, sh, sw);
+            if !frame.is_wide() {
+                continue;
+            }
+            let tolerance = 4 * frame.scale as i32;
+            for preset in [UiLayoutPreset::Wide, UiLayoutPreset::WideLarge] {
+                let placed = place(&screen, preset, sw, sh);
+                let left = placed.iter().min_by_key(|(b, _)| b[0]).expect("a window");
+                let right = placed.iter().max_by_key(|(b, _)| b[2]).expect("a window");
+                let out_left = left.0[0] - left.1[0];
+                let out_right = right.1[2] - right.0[2];
+                if (out_left - out_right).abs() > tolerance {
+                    failures.push(format!(
+                        "{} {preset:?} {sw}x{sh}: the left column moves out {out_left}, the right {out_right}",
+                        screen.name
+                    ));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

@@ -1278,8 +1278,11 @@ choice window keep their spacing, and then snap to a 6-pixel margin from
 that edge, clearing the middle of the picture. The pause menu and the shops
 part their two columns (the command list, tabs and small panels left; the
 lists, the party column and the status page right) toward the frame's edges
-by 0.45 of the extra width; a window spanning most of the stage (the Equip
-page's main window, the options list) keeps the centre. Under Wide Large they
+by 0.45 of the extra width; a window spanning most of the stage (a frame
+at least 250 stage pixels wide: the Equip page's main window, the options
+list) keeps the centre. The Status page's main window (234) is the right
+column's: kept centred, it stood apart from the left column by the whole
+extra width on 21:9. Under Wide Large they
 are drawn an eighth larger and parted fully to the edges, so the larger
 columns clear each other - but only where the surface is tall enough for the
 whole screen at that scale inside the safe margin: such a group

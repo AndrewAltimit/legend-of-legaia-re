@@ -312,6 +312,12 @@ pub const LARGE_SCALE: f32 = 1.125;
 /// top or bottom edge once its rule snaps it there.
 const DIALOGUE_MARGIN: i32 = 6;
 
+/// The narrowest pause-menu window (frame, stage pixels) the layout keeps
+/// centred as a window spanning most of the stage: the Options list (272)
+/// and the Equip page's main window (308) are, the Status page's main
+/// window (234) is not.
+const WIDE_WINDOW_MIN_W: i32 = 250;
+
 /// How far the pause menu's columns part, as a fraction of the extra width
 /// on each side.
 const MENU_PULL: f32 = 0.45;
@@ -405,7 +411,11 @@ fn wide_spec(k: f32) -> LayoutSpec {
         rules: vec![
             // Claimed by a centre near the stage's: a widened list window
             // (`MenuRects::with_list_columns`) is as wide but stands in the
-            // right column.
+            // right column. Wider than the Status page's main window (a
+            // 234-pixel frame, centre 199), which is the right column's:
+            // claimed here it stayed centred while the left column parted
+            // to the frame's edge, a gap as wide as the frame's extra width
+            // between them on 21:9.
             LayoutRule::named(
                 "wide-window",
                 [100, -FAR, 120, 2 * FAR],
@@ -413,7 +423,7 @@ fn wide_spec(k: f32) -> LayoutSpec {
                 Middle,
                 menu_scale,
             )
-            .min(200, 0),
+            .min(WIDE_WINDOW_MIN_W, 0),
             LayoutRule::named(
                 "left-column",
                 [-FAR, -FAR, FAR + 160, 2 * FAR],
