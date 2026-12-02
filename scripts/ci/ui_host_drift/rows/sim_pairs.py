@@ -779,7 +779,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "sites must read the kernel",
         "sites": {
             "native": (NATIVE_REDRAW, "handle_redraw"),
-            "web": (WEB_PLAY_PLAYER_MESH, "field_player_occluded"),
+            "web": (WEB_PLAY_PLAYER_MESH, "field_occluding_draws"),
         },
         "mode": "symbols_all",
         "symbols": ["player_body_centre"],
@@ -796,7 +796,7 @@ SIM_PAIRS: list[dict[str, object]] = [
                 "crates/engine-shell/src/window/event_handler/redraw_stage.rs",
                 "stage_occlusion_fade",
             ),
-            "web": (WEB_PLAY_PLAYER_MESH, "field_player_occluded"),
+            "web": (WEB_PLAY_PLAYER_MESH, "field_occluding_draws"),
         },
         "mode": "symbols_all",
         "symbols": ["OccluderGate"],
