@@ -336,7 +336,10 @@ The rows stored in `legaia-options.toml` are the game's own options: the
 launcher writes the same file the in-game keys change, so a toggle made in
 either place is the one the other shows. The `launcher.toml` rows are launch
 switches with no option behind them; the browser play page has a box for each
-(the three pacing rows sit under its *Gameplay tweaks*).
+(the three pacing rows sit under its *Gameplay tweaks*). Its address also
+takes the two rates for one visit, never stored, in the flags' grammar:
+`?exp-rate=2`, `?gold-rate=1.5x`; the selector shows the linked rate, and
+picking another drops it.
 *Original game only* starts the game retail-faithful (`play-window --retail`):
 every enhancement off for that session, the saved options untouched; the rows
 it overrides read *Original* while it is on. It also plays the original's
