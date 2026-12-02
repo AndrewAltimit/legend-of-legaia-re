@@ -5221,16 +5221,21 @@ Behind an earlier turn the arm drifts the yaw forward by the counter's `4 * step
 a pass, so the displayed frame stood that much short of the RAM's, each pass on its
 own step (`RetailBattle::display_wait_yaw_back`): `noaru_songi_pre_genocidal_cannon`
 `.986` to `.994`, `noaru_slippery_v2_pre_poisonous_breath` `.993` to `.998`. On the
-round's first turn the arm orbits `-2 * step` a pass, but the frame stands further
-round than the history's steps say: the older ordering table's floor puts the
-pass before the RAM's about `7` units round at step `2`, where the orbit turns `4`.
-There the walk takes twice the floor's turn where it exceeds the law
-(`camera_pool::older_table_yaw_offset`): `rikuroa_caruban_pre_fire_breath` `.954`
-to `.997`, `nilboa_koru_pre_dead_end_crisis` `.982` to `.999`,
-`taiku_topaz_pre_hyper_heal` `.979` to `.991`. Why a first turn's passes turn
-further is open. Of the fifty-eight pre-seed stills, twenty-one rise and five
-fall, none by more than `.003` (`chitei2_cort_pre_mystic_circle` `.999` to `.996`,
-whose frame stands six units forward where the law walks eight).
+round's first turn every pass orbits `-2 * step`, and the pass that began the
+round orbits twice. That pass opens in the commit confirm (`ctx[+6] = 0x6E`), so
+the battle tick `FUN_801D0748` orbits it (`0x801D0784..0x801D07CC`, on the flow
+byte read before the menu SM commits), and the commit stores flow `0xFF`, so the
+frame driver runs the action SM in the same frame (`0x80047048`), whose prologue
+orbits state `0x00` again (`0x801E2A3C..0x801E2A6C`) before the arm zeroes the
+yaw counter and stores `0x0A`. The counter dates that pass: every `0x0A` pass
+after it adds the prologue's drift, so a counter of zero means the RAM's own pass
+began the round. `rikuroa_caruban_pre_fire_breath` (counter `0`, step `2`) stood
+twelve units round of the RAM's yaw on screen, not eight: `.954` to `.994`;
+`nilboa_koru_pre_dead_end_crisis` `.982` to `.999`, `taiku_topaz_pre_hyper_heal`
+`.979` to `.990`. Under the `Far` option the prologue skips its drift and its
+orbit. The engine's camera does not double the opening pass: its action SM
+enters `0x00` for every actor's arm, not once a round, so the edge it sees is not
+the round's.
 
 **A component that landed on the RAM's pass.** The magic band's framings
 (`0x29..0x2E`, `FUN_801DC0A0` case `0xA` and its group shot) re-arm the table

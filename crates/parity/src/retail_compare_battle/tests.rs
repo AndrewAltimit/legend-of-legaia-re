@@ -3851,9 +3851,12 @@ fn the_oldest_re_armed_pass_has_two_exact_roots() {
 /// The wait arm `0x0A` forks its yaw store on the round's turns-begun counter
 /// `0x801F69D0` (`0x801E2B9C`): behind an earlier turn it drifts the yaw
 /// forward with the counter, `4 * step / 3` a pass, so the displayed frame
-/// stood short of the RAM's yaw; on the round's first turn it orbits back
-/// `2 * step` a pass. With no floor tables to measure the first turn's pass
-/// the law stands.
+/// stood short of the RAM's yaw. On the round's first turn every pass orbits
+/// back `2 * step`, and the pass that began the round twice (the battle
+/// tick's orbit on the confirm prompt, then the prologue's on `0x00`); the
+/// yaw counter, zeroed by `0x00` and drifted by every `0x0A` pass after it,
+/// dates that pass (`rikuroa_caruban_pre_fire_breath`, counter `0` at step
+/// `2`: twelve units back, `.954` to `.997`).
 #[test]
 fn the_wait_arms_yaw_walks_back_on_the_turns_begun_fork() {
     let mut ram = vec![0u8; 0x20_0000];
@@ -3865,7 +3868,20 @@ fn the_wait_arms_yaw_walks_back_on_the_turns_begun_fork() {
         put16(&mut ram, FRAME_HISTORY + i * 2, 0x200);
     }
     assert_eq!(display_pass_steps(&ram), [3, 3]);
-    assert_eq!(super::ram_read::wait_arm_yaw_back(&ram, ctx), 12);
+    let back = |ram: &[u8]| super::ram_read::wait_arm_yaw_back(ram, ctx);
+    // The RAM's pass began the round.
+    assert_eq!(back(&ram), 12 + 6);
+    // One `0x0A` pass after it (drift `4` at step `3`).
+    put16(&mut ram, ctx + 0x6DA, 4);
+    assert_eq!(back(&ram), 6 + 12);
+    // Both displayed passes are `0x0A`'s.
+    put16(&mut ram, ctx + 0x6DA, 8);
+    assert_eq!(back(&ram), 6 + 6);
+    // Under `Far` the prologue neither drifts nor orbits.
+    put16(&mut ram, ctx + 0x6DA, 0);
+    put32(&mut ram, 0x8008_46C0, 2);
+    assert_eq!(back(&ram), 6 + 6);
+    // Behind an earlier turn the arm drifts forward.
     put32(&mut ram, 0x801F_69D0, 2);
-    assert_eq!(super::ram_read::wait_arm_yaw_back(&ram, ctx), -8);
+    assert_eq!(back(&ram), -8);
 }

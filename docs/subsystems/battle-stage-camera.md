@@ -767,6 +767,9 @@ The wait arm `0x0A` forks on the round's turns-begun counter `0x801F69D0`
 the round's first turn it orbits the same way (`0x801E5BE4..0x801E5C04`). Behind
 an earlier turn it adds the yaw counter's drift `4 * step / 3` instead
 (`0x801E2BC0..`), so the shot that stands turns forward with the counter. The
+pass that begins a round orbits twice: it opens in the commit confirm, which the
+battle tick `FUN_801D0748` orbits (`0x801D0784..0x801D07CC`), and the commit
+runs the action SM in the same frame, whose prologue orbits `0x00` again. The
 next actor's seed `0x0C` then tweens from that shot to its own case 6
 (`0x801E2D50`).
 
