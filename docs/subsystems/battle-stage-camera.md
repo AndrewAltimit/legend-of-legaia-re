@@ -2410,6 +2410,74 @@ casts by a hblank and loses the arts and strikes. The Seru films' census-priced 
 outside their arm tables to read. Grade `capture` (runner) for the cycles and counts, `capture`
 (films) for the comparison.
 
+<a id="the-hud-a-frame-shows"></a>
+
+**The HUD a frame shows.** The battle template's tick `FUN_8004DA00` ends in the retained widget
+walk: it calls `FUN_8004CE2C` (`jal` at `0x8004DC4C`), which calls `FUN_80031D00` (`jal` at
+`0x8004D9BC`), which links a packet a plate, label and glyph of every HUD surface up. No census unit carries it, so the leaves' intercept
+holds one level of it for every frame, and it is not one level. The retail interpreter
+(`retail-exec battle-cost --mode reached`, two frames of each of the `195` film states) reads
+`FUN_80031D00` at `0` to `171` linked packets a frame, `277` cycles a packet (rms `.5` hblanks;
+the term prices it at the menu states' `266`, `TEMPLATE_TICK_PACKET_CYCLES`): an arts frame (the acting and target plaques)
+`31`, a monster's strike or a single-target cast (the plaque, the readout bar, the move name) `70`
+to `95`, a party-wide cast with the roster panels up `155` to `169`, a Done band with nothing up
+`20`. That is `9` hblanks of template tick on a single-target cast's `0x2B` frames and `21` on a
+party-wide one's. The battle HUD's own predicates name the surfaces on the same frames
+(`battle_panels_visible`, `battle_readout_bar_slot`, the plaques, `battle_move_name`,
+`battle_message_bar`), and on the `28` physical film states whose first frame the engine and the
+interpreter share, a packet a glyph with each surface's plate fitted (`13` empty, `2` a plaque,
+`49` the readout bar, `42` a roster panel) reads the linked count within `3.4` packets rms.
+
+The leaves price it over the HUD their intercept holds (`frame_clock::hud_template_work`,
+`HudSurfaces` from `legaia_engine_battle_hud::battle_hud_surfaces` at the scene host's census;
+`WorldToggles::battle_leaf_hud`, `LEGAIA_BATTLE_LEAF_HUD=0` restores the flat intercept). That
+level is the one fitted constant, `LEAF_HUD_PACKETS` (`92`). On the `--retail-steps` films of the
+enemy, arts and strike sets, each film's offset is its median residual over its unloaded
+census-priced `0x28..0x2E`, Done-band and strike frames; fitted on half the films (`96` packets
+there) and scored on the other half, the offsets read:
+
+| Set | Films held out | Offset rms before / after | Mean before / after |
+|---|---:|---|---|
+| Enemy casts | `35` | `8.8` / `7.2` | `+1.1` / `-0.6` |
+| Party arts | `7` | `9.4` / `3.2` | `-8.9` / `-0.8` |
+| Monster strikes | `31` | `6.4` / `5.2` | `-3.5` / `-0.7` |
+
+The arts films' standing over-price (`+6.6` hblanks on their unloaded frames, [above](#retails-per-unit-cycles-against-the-fitted-leaves))
+is this term: their frames show two plaques where the intercept holds a strike's HUD. Across the
+enemy films the residual follows the packets at `.09` hblanks a packet against the `.12` the
+interpreter counts. Grade `disassembly` for the walk, `capture` (runner) for the packets,
+`capture` (films) for the level.
+
+On the four film sets, one build each way (image mean, films up / down by `.005` or more; the
+cue channel is the same on every film):
+
+| Set | Films | Flat intercept | HUD priced | Up / down |
+|---|---:|---:|---:|---|
+| Enemy casts | `110` | `.9749` | `.9758` | `7` / `2` |
+| Party arts | `22` | `.9683` | `.9683` | `5` / `2` |
+| Monster strikes | `65` | `.9902` | `.9904` | `1` / `1` |
+| Seru casts | `29` | `.9883` | `.9883` | `0` / `0` |
+
+The party-wide casts' frames and Done bands come up to retail's cost: Zeto's Poisonous Bubbles
+(`garmel_zeto_pre_poisonous_bubbles__28`) reads `.908` to `.978`, Kemaro's Lava Breath `.977` to
+`.997`, Orb's Grand Beam `.971` to `.990`, Rogue's Element Change `.946` to `.964`; the arts
+come down to it, Gala's Flying Knee `.951` to `.987` (`.950` to `.970` and `.976` to `.994` on
+Rogue's bridge) and Noa's Dragon Fangs `.894` to `.905`. The plain films' step agrees with
+retail's on the enemy casts' `0x2B` frames `.968` against `.965` and their Done band `.948`
+against `.943`. The falls are knife edges the flat level had held: Heaven's Drop (`.945` to
+`.881`) and Noa's Chain (`.997` to `.967`) open on strike frames the leaves already price under
+retail (`0x1E` / `0x1F`): on retail's own steps the term takes Noa's Chain's frame that retail
+runs at `533` from `511` to `504`, under the `0x1FF` rung. Cort's Guilty Cross (`.999` to `.961`) runs its capture
+arm 5 a pass short. The single-target casts the term barely moves (a readout bar is a strike's
+HUD) keep their offsets: Zenoir's Fire Claw (`.921`), Nighto's Eye Beam (`.915`) and Nova's Scythe
+Wind (`.920`) read the same, Fire Claw's `0x2B` frames still `14` to `18` hblanks over retail.
+
+Each primitive priced on its own leaf over its class's mean on top of the HUD term
+(`derived_cost::LEAF_COSTS`, culled primitives at the class price) narrows the held-out offsets
+further (enemy casts `6.2`, strikes `4.8`) but loses films the HUD term alone keeps (`63` enemy
+films: `.9756` against `.9759`, one up and four down), so the class prices stand. Grade `capture`
+(films).
+
 <a id="a-lines-frames-carry-the-offset"></a>
 
 **A module line's frames carry the fight's offset three times over.** Under a capture-band

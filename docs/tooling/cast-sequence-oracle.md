@@ -220,6 +220,12 @@ monster's mesh, the objects a party seat draws), the raw position trio, the rend
 radius and HP. With `cam.csv`'s pose it is what a frame-cost term can read of a shot
 ([the step agreement table](#the-step-agreement-table)).
 
+`LEGAIA_DIAG_HUD=1` (also through `--engine-env`) adds `hud.csv`, a row a tick: the
+action state, whether the roster panels are up, the readout bar's seat (`-1` none), the
+multi readout's rows, and the glyphs of the move name, the acting and target plaques, the
+message bar and the banner (`-1` none): the surfaces the battle template's tick links, which
+the leaves price ([the HUD a frame shows](../subsystems/battle-stage-camera.md#the-hud-a-frame-shows)).
+
 `LEGAIA_DIAG_CAST_HIDE=<va>,..` (also through `--engine-env`) leaves the cast
 scene's parts seated from those record addresses out of the draw lists while
 their programs run on: a film whose frame shows something no retail frame
