@@ -724,6 +724,24 @@ pub const fn hud_template_work(s: &HudSurfaces) -> i32 {
     }
 }
 
+/// Thousandths of an hblank a live move-VM part adds to a leaf-priced frame
+/// for the actor render's list walk `FUN_8001ADA4`, which visits every node
+/// of the five actor lists each frame (its view cull and set-up), the parts
+/// among them. The retail interpreter (`retail-exec battle-cost --mode
+/// parts`, the library's `2754` battle frames) reads the walk at `4777`
+/// cycles a frame and `1764` a live part (correlation `.74`; `2298` on the
+/// arts states, `2356` on the strikes'), `.82` hblanks a part that no
+/// census unit carries. The leaves' fitted tick weight ([`LEAF_TICK_MILLI`])
+/// holds part of it; this is the rest, fitted on the `--retail-steps` arts
+/// films' `0x1E` / `0x1F` frames, which read `+.59` hblanks a live part
+/// under retail with the HUD priced.
+pub const LEAF_PART_WALK_MILLI: u32 = 300;
+
+/// [`LEAF_PART_WALK_MILLI`] for `parts` live move-VM parts, in hblanks.
+pub const fn leaf_part_walk_work(parts: u16) -> u16 {
+    ((parts as u32 * LEAF_PART_WALK_MILLI + 500) / 1000) as u16
+}
+
 /// Hblanks a floor-clipped body's full-TMD walk costs a primitive of its
 /// drawn objects, over what the census prices its linked primitives at.
 /// A sinking body (`+0x42` non-zero, stored beside the sink's height at
@@ -1829,6 +1847,17 @@ mod frame_cost_tests {
         assert_eq!(hud_template_work(&single), -2);
         assert_eq!(hud_template_work(&arts), -7);
         assert_eq!(hud_template_work(&HudSurfaces::default()), -10);
+    }
+
+    /// The list walk's share a live part: `.3` hblanks, rounded over the
+    /// frame's parts.
+    #[test]
+    fn the_list_walk_prices_each_live_part() {
+        assert_eq!(leaf_part_walk_work(0), 0);
+        assert_eq!(leaf_part_walk_work(1), 0);
+        assert_eq!(leaf_part_walk_work(2), 1);
+        assert_eq!(leaf_part_walk_work(13), 4);
+        assert_eq!(leaf_part_walk_work(18), 5);
     }
 
     /// A ghost costs its body's polygon load: Caruban's two ghosts take a

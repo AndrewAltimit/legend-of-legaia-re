@@ -253,9 +253,17 @@ pub struct WorldToggles {
     /// priced through the battle template tick's packets
     /// (`frame_clock::hud_template_work`): the roster panels, the readout
     /// bar, the plaques, the move name and the message bar, each its plate
-    /// and its glyphs, over the strike's HUD the leaves' intercept holds. On
-    /// by default; the session lowers it from `LEGAIA_BATTLE_LEAF_HUD=0`.
+    /// and its glyphs, over the HUD level the leaves' intercept holds. Off by
+    /// default: on the film sets it lifts the arts and enemy casts but one
+    /// strike film falls past `.01` and the strikes' mean does not rise. The
+    /// session raises it from `LEGAIA_BATTLE_LEAF_HUD=1`.
     pub battle_leaf_hud: bool,
+    /// Under [`Self::battle_census_retail_culls`], each live move-VM part
+    /// priced for the actor render's list walk over the leaves' fitted tick
+    /// weight (`frame_clock::leaf_part_walk_work`). Off by default, with
+    /// [`Self::battle_leaf_hud`], whose arts films it was fitted beside; the
+    /// session raises it from `LEGAIA_BATTLE_LEAF_PART_WALK=1`.
+    pub battle_leaf_part_walk: bool,
     /// Which machine's CD response timing a battle frame's cost reads while a
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
@@ -898,7 +906,8 @@ impl WorldToggles {
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
             battle_leaf_walker: true,
-            battle_leaf_hud: true,
+            battle_leaf_hud: false,
+            battle_leaf_part_walk: false,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,

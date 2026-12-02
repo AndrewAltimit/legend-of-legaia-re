@@ -201,6 +201,17 @@ impl World {
                             }
                             _ => 0,
                         };
+                        // The actor render's list walk over each live part
+                        // (`frame_clock::leaf_part_walk_work`).
+                        let hud = if self.toggles.battle_leaf_part_walk {
+                            hud + i32::from(
+                                legaia_engine_battle_loop::frame_clock::leaf_part_walk_work(
+                                    self.battle_frame_load().0,
+                                ),
+                            )
+                        } else {
+                            hud
+                        };
                         let w = legaia_engine_battle_loop::frame_clock::leaf_frame_work(
                             &u, c.shadows, backdrop, tick,
                         )
