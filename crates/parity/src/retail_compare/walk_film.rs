@@ -256,6 +256,19 @@ impl WalkFilm {
             session.host.world.fog.live = retail.fog_live_count;
         }
         session.host.world.fog.pending_dt = 0;
+        // The smoothed camera offset `_DAT_8007BCAC` as the state holds it:
+        // the fog walk takes it off every record's height before the
+        // player-box test that ages a record twice (`FUN_8003F3FC`,
+        // `0x8003F64C..0x8003F710`), and the seed's short settle leaves it on
+        // the per-scene initialiser's `0x3C` easing down. `teien_field_run`
+        // holds `0`; seated at the seed's `40`, slot `79` (height `-112`,
+        // under the standing player) missed the box, aged at half retail's
+        // rate, and stayed up a pass past retail's, filling the pool when
+        // retail's spawner seated a point. A harness seat;
+        // `LEGAIA_RC_NO_OFFSET_SEAT=1` keeps the seed's.
+        if std::env::var_os("LEGAIA_RC_NO_OFFSET_SEAT").is_none() {
+            session.host.world.camera.offset_ease = retail.fog_offset;
+        }
         // The game frame's phase: retail's next pass opens `step - phase`
         // vsyncs into the film, which the engine's accumulators reach from
         // `phase - 1`; a state saved on the pacer's return holds the first
@@ -1014,7 +1027,9 @@ fn pending_fog_walk(retail: &RetailObs) -> PendingFogWalk {
     if retail.fog_live.is_empty() {
         return PendingFogWalk::None;
     }
-    let live = usize::from(retail.fog_live_count);
+    // A record in flight (`RetailObs::fog_in_flight`) sits right after the
+    // `live` survivors the walk has counted, and has taken the frame's step.
+    let live = usize::from(retail.fog_live_count) + usize::from(retail.fog_in_flight.is_some());
     // The walk had started: its sheets are in the table and the live word
     // holds its running count. It walks in slot order (`FUN_8003F348`), so
     // the first `live` records up are behind its cursor.
@@ -1224,6 +1239,10 @@ mod tests {
         assert_eq!(pending_fog_walk(&r), PendingFogWalk::None);
         r.fog_live_count = 14;
         assert_eq!(pending_fog_walk(&r), PendingFogWalk::From(14));
+        // The record in flight follows the counted survivors, walked.
+        r.fog_in_flight = Some(48 + 14);
+        assert_eq!(pending_fog_walk(&r), PendingFogWalk::From(15));
+        r.fog_in_flight = None;
         r.frame_table = Some((990, 0));
         assert_eq!(pending_fog_walk(&r), PendingFogWalk::Whole);
         // A record behind the count still at age `0` was never walked.

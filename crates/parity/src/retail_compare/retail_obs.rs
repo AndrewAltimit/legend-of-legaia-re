@@ -219,6 +219,10 @@ pub struct RetailObs {
     /// the spawns are in, and the records the step is about to free are
     /// still up.
     pub fog_live_count: u16,
+    /// The fog record a state saved inside its walk holds in flight
+    /// ([`retail_fog_in_flight`]), walked already and listed in
+    /// [`Self::fog_live`].
+    pub fog_in_flight: Option<u8>,
     /// `_DAT_8007BCAC`, the camera's eased vertical offset, which the sheets
     /// stand against (`FUN_8003F3FC` at `0x8003F448`): a clock of the steps the
     /// player walked, handed over as `LEGAIA_SEAT_FOG_OFFSET`.
@@ -609,6 +613,11 @@ impl RetailObs {
                 Vec::new()
             },
             fog_live_count: game_anchors::u16_at(ram, 0x8007_BCA8),
+            fog_in_flight: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_fog_in_flight(ram)
+            } else {
+                None
+            },
             fog_offset: game_anchors::u32_at(ram, 0x8007_BCAC) as i32,
             encounter_step_counter: game_anchors::u32_at(ram, 0x8007_B5FC) as i32,
             vsync_phase: game_anchors::u32_at(ram, 0x8007_A894)

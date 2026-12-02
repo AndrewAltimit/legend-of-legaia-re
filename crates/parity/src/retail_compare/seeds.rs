@@ -1375,6 +1375,41 @@ fn fog_table_passes(emulator: &str) -> i32 {
         )
 }
 
+/// The record a state saved inside its own fog walk holds in flight: an
+/// allocated slot (not on the free stack at `pool + 0` / `pool + 4`) whose
+/// alive byte `+5` is down. `FUN_8003F3FC` clears the byte at `0x8003F734`,
+/// after the record's age and drift are stored, and ORs each half's on-screen
+/// result back into it (`0x8003F79C`, `0x8003F7DC`); a record the halves left
+/// down goes back on the free stack at `0x8003F800`, so an allocated record
+/// with the byte down is the one the walk was drawing at the save, already
+/// aged by the frame's step. `son_arrival_from_doman` holds slot `52` this
+/// way, the live word at `46`, the count of the walked survivors below it.
+// REF: FUN_8003F3FC (0x8003F720..0x8003F804), FUN_8001FA68
+pub fn retail_fog_in_flight(ram: &[u8]) -> Option<u8> {
+    let pool = game_anchors::u32_at(ram, FOG_POOL_PTR);
+    if (pool & 0xFFE0_0000) != 0x8000_0000 {
+        return None;
+    }
+    let slots = legaia_engine_field::fog_particles::FOG_POOL_SLOTS as u32;
+    let top = game_anchors::i16_at(ram, pool);
+    if !(-1..slots as i16).contains(&top) {
+        return None;
+    }
+    let free: Vec<i16> = (0..=top)
+        .map(|k| game_anchors::i16_at(ram, pool + 4 + k as u32 * 2))
+        .collect();
+    let mut found = (0..slots).filter(|&i| {
+        let r = pool + 0xA4 + i * 0x18;
+        game_anchors::u8_at(ram, r + 5) == 0
+            && u32::from(game_anchors::u8_at(ram, r + 4)) == i
+            && !free.contains(&(i as i16))
+    });
+    let one = found.next()?;
+    // The walk draws one record at a time: more than one allocated record
+    // down is not a walk in flight.
+    found.next().is_none().then_some(one as u8)
+}
+
 /// The pool's records exactly as the state holds them: what a run resuming
 /// from the state starts on.
 pub fn retail_fog_live(ram: &[u8]) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
@@ -1389,9 +1424,13 @@ fn retail_fog_stepped_back(
     if (pool & 0xFFE0_0000) != 0x8000_0000 {
         return Vec::new();
     }
+    let in_flight = retail_fog_in_flight(ram);
     (0..legaia_engine_field::fog_particles::FOG_POOL_SLOTS as u32)
         .map(|i| pool + 0xA4 + i * 0x18)
-        .filter(|&r| game_anchors::u8_at(ram, r + 5) != 0)
+        .filter(|&r| {
+            game_anchors::u8_at(ram, r + 5) != 0
+                || Some(game_anchors::u8_at(ram, r + 4)) == in_flight
+        })
         .map(|r| {
             let rate = game_anchors::u16_at(ram, r + 2);
             let vx = game_anchors::u8_at(ram, r + 6) as i8;
