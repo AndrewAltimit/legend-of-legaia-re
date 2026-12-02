@@ -445,12 +445,17 @@ fn rung2_the_save_panel_wears_all_three_info_modes() {
 
     eprintln!("[w1l4] info panel glyphs: preview={preview} free={free} foreign={foreign}");
     assert!(preview > 0 && free > 0 && foreign > 0, "every mode draws");
-    // The preview's numbers, labels and faces are atlas sprites; a caption
-    // is one line of text and ("Able to save.") one framed face.
+    // The preview's numbers, labels and faces are atlas sprites and its
+    // name, location and the HP / MP `/` separators glyphs (the separators
+    // are `FUN_8003C1F8` glyph 6 off the font's glyph page, drawn in the
+    // text half); a caption is one line of text and ("Able to save.") one
+    // framed face. Counted over both halves, so a draw that moves from the
+    // sprite half to the text half (as the separators did) moves nothing.
     assert!(
-        preview_sprites > free_sprites + 20,
+        preview_sprites + preview > free_sprites + free + 20,
         "the stats preview is a multi-row panel, the caption one line \
-         (preview sprites={preview_sprites} free sprites={free_sprites})"
+         (preview sprites={preview_sprites} glyphs={preview}, \
+         free sprites={free_sprites} glyphs={free})"
     );
     assert!(
         foreign > free,
