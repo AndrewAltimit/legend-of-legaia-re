@@ -515,8 +515,11 @@ object-local mesh and draws the answer under the frame flip alone
 `both_hosts_place_a_body_on_the_same_corners` holds the two on the same
 corners, and the host pair's `town_walk` and `dialog` under `--mode retail`
 read `0.00%` apart (`0.04%` with the page alone on the `f32` skin). The
-placement moves with the camera, so the window rebuilds its NPC meshes every
-redraw (`npc_exact`) instead of memoising them per pose.
+placement moves with the camera, so the window re-places its NPC meshes every
+redraw instead of memoising them per pose: each slot keeps the halves its TMD
+emits (`legaia_tmd::mesh::PosedPlacement`) and writes the new corners over its
+own vertex buffers (`Renderer::rewrite_vram_mesh_positions`), so a redraw walks
+no packet and allocates nothing.
 `LEGAIA_DIAG_FLOAT_ACTORS=1` keeps the window on the `f32` skin as a probe,
 `window.__psxFloatActors = true` the page.
 
@@ -1926,6 +1929,14 @@ and a morph are rebuilt into a mesh of the same size per frame. A buffer dropped
 within two frames of its birth goes back to a pool
 ([`buffer_pool`](../../crates/engine-render/src/renderer/buffer_pool.rs)), and the
 next mesh of its exact size takes it. A long-lived mesh frees its buffers as ever.
+
+**A re-placed body writes over its own buffers, in one staged write.** A mesh
+whose vertices move every frame and nothing else (a PSX-mode GTE placement)
+keeps its buffers: `Renderer::rewrite_vram_mesh_positions` /
+`rewrite_color_mesh_positions` pack its new vertex bytes into one frame-wide
+staging buffer, written once and copied into each mesh on the frame's first
+encoder. A queue write per mesh would cost the driver a fresh staging
+allocation each.
 
 **The shadow stage draws only what each light reaches.** A draw whose box lies
 wholly outside a lamp's frustum writes no depth into that lamp's layer, so leaving
