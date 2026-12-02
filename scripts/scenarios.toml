@@ -70,11 +70,18 @@
 #   cast_start_source          str    label of the same run's pre-cast state
 #                                     (LEGAIA_SAVE_PRE, the caster's 0x0A);
 #                                     retail-compare's image child starts the
-#                                     cast's camera on that state's.
+#                                     cast's camera on that state's. A near
+#                                     twin run may stand in where the still's
+#                                     own run kept none (disclosed in its row).
 #   strike_source              str    label of an earlier state of the same
 #                                     strike; its actor headings turn the ring
 #                                     slots older than a hit's re-face. Named
 #                                     only where a film confirms the pairing.
+#   cast_ground_source         str    label of an earlier state of the same
+#                                     cast (summon band, same caster and
+#                                     spell), ahead of its knockback; the
+#                                     replay stands every combatant on its
+#                                     grounds.
 #   [scenarios.overlay_slice]  block  mednafen overlay-slice range
 #   [[scenarios.watchpoints]]  block  mednafen diff watchpoint regions
 #
