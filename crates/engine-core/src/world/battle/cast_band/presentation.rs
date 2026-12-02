@@ -657,14 +657,39 @@ impl World {
     }
 
     /// The armed wash (`FUN_8004695C(rgb)`) the resident module's last tick
-    /// armed, if any: the colour the drain `FUN_80046978` would subtract in
+    /// armed, or else the tint pass's Super Art arm
+    /// ([`legaia_engine_battle_loop::battle_state::BattleState::art_wash_armed`]),
+    /// if any: the colour the drain `FUN_80046978` would subtract in
     /// the farthest bucket before the frame draws ([`Self::cast_wash_prims`]
     /// says why no host composites it).
     pub fn cast_armed_wash(&self) -> Option<u32> {
-        if !self.cast_module_resident() {
-            return None;
+        if self.cast_module_resident()
+            && let Some(rgb) = self.casting.module_pres.armed_wash
+        {
+            return Some(rgb);
         }
-        self.casting.module_pres.armed_wash
+        // The tint pass's own arm (`FUN_80050120`, `0x800508AC..0x800508B4`),
+        // under a Super Art's black stage.
+        (self.mode == SceneMode::Battle && self.battle.art_wash_armed).then_some(ART_WASH_RGB)
+    }
+
+    /// Whether a frame may soon build on the ones before it
+    /// ([`Self::cast_frame_persists`]), so a host keeps the frames it draws: a
+    /// cast module on the battle band, or a Super / Miracle Art's solo latch
+    /// `ctx[+0x243] == 2`, under which the tint pass arms the wash once the
+    /// backdrop has faded out ([`ART_WASH_RGB`]).
+    pub fn battle_frame_ring_keep(&self) -> bool {
+        self.cast_module_resident()
+            || (self.mode == SceneMode::Battle
+                && self.battle_ctx.gauge_rearm_latch == 2
+                && !Self::art_wash_probe_off())
+    }
+
+    /// `LEGAIA_DIAG_NO_ART_WASH=1` (a probe) leaves the tint pass's wash
+    /// unarmed, so a Super Art's black-stage frames clear as before.
+    pub(crate) fn art_wash_probe_off() -> bool {
+        static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *OFF.get_or_init(|| std::env::var_os("LEGAIA_DIAG_NO_ART_WASH").is_some())
     }
 
     /// A cast module is on the battle band, so a frame may soon build on the
@@ -674,6 +699,10 @@ impl World {
             && (self.casting.summon_stager.is_some() || self.casting.capture_spell.is_some())
     }
 }
+
+/// The colour `FUN_80050120` arms the screen wash with under a Super Art's
+/// black stage (`lui a0,0x14` / `ori a0,a0,0x1414` at `0x800508AC`).
+pub const ART_WASH_RGB: u32 = 0x0014_1414;
 
 /// The way out of its arm a message-bar raise sits on.
 fn message_bar_exit(

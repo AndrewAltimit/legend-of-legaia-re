@@ -1617,6 +1617,13 @@ pub struct BattleState {
     /// a cast that holds `ctx[+0x278]` bit 0 once the ambient sits on its
     /// floor (PROT 0927's `3`) takes the grid off the screen.
     pub ground_grid_drawn: bool,
+    /// Whether the last `FUN_80050120` pass armed the screen wash
+    /// `FUN_8004695C(0x141414)` (`0x80050884..0x800508B4`): the backdrop
+    /// pair at its full weight, the pass skipping its colour stores and
+    /// `ctx[+0x243] == 2`, the latch a Super / Miracle Art's solo clip
+    /// raises. `World::tick_battle_ambient` sets it on each pass; hosts read
+    /// it through `World::cast_armed_wash`.
+    pub art_wash_armed: bool,
     /// Whether the frame driver has yet to register this fight's stage. The
     /// stage loader `FUN_800513F0` - the call that seeds the ambient base's
     /// floor (`sw v1,0x890(v0)` at `0x80051C84`) - runs from `FUN_80046A20`
@@ -2226,6 +2233,7 @@ impl BattleState {
             ambient_stored: legaia_engine_battle_vm::battle_ground_grid::GRID_FAR_BASE_NEUTRAL,
             backdrop_cue: 0,
             ground_grid_drawn: true,
+            art_wash_armed: false,
             stage_registration_pending: false,
             entry_fade_white: false,
             intro_rand_state: 0,

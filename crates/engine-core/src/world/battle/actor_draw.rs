@@ -763,6 +763,33 @@ mod tests {
         assert_eq!(world.battle_ambient_base(), [0x22; 3]);
     }
 
+    /// A Super Art's solo latch `ctx[+0x243] == 2` arms the tint pass's
+    /// wash `0x141414` once the backdrop has faded out and the ambient sits
+    /// on its floor (`FUN_80050120`, `0x80050840..0x800508B4`), so its frames
+    /// build on the page before; an ordinary close-up's `1` arms nothing.
+    #[test]
+    fn a_super_arts_black_stage_arms_the_wash() {
+        let mut world = battle_world();
+        world.battle_ctx.gauge_rearm_latch = 2;
+        assert!(world.battle_frame_ring_keep(), "the latch keeps the ring");
+        world.tick_battle_ambient();
+        assert!(!world.battle.art_wash_armed, "the backdrop is still up");
+        assert_eq!(world.cast_armed_wash(), None);
+        for _ in 0..80 {
+            world.tick_battle_ambient();
+        }
+        assert_eq!(world.battle.backdrop_cue, 0x1000);
+        assert_eq!(world.battle_ambient_base(), [0x20; 3]);
+        assert!(world.battle.art_wash_armed);
+        assert_eq!(world.cast_armed_wash(), Some(0x14_1414));
+        assert!(world.cast_frame_persists());
+        world.battle_ctx.gauge_rearm_latch = 1;
+        world.tick_battle_ambient();
+        assert!(!world.battle.art_wash_armed, "latch 1 arms nothing");
+        assert!(!world.cast_frame_persists());
+        assert!(!world.battle_frame_ring_keep());
+    }
+
     /// The floor's fade-in starts on the stage load, four entry-counter
     /// units into the sweep, not at the mode flip: before it the base holds
     /// the floor; on the load pass the loader re-seeds the floor and the

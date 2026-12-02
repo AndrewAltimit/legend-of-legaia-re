@@ -40,13 +40,13 @@ impl LegaiaRuntime {
         legaia_render_kernels::frame_persist::FRAME_RING_SLOTS as u32
     }
 
-    /// Whether a cast module is resident, so a frame may soon build on the
-    /// ones before it (`World::cast_module_resident`): the PSX target keeps
-    /// the last frame's picture while this holds.
+    /// Whether a frame may soon build on the ones before it (a resident cast
+    /// module or a Super Art's solo latch, `World::battle_frame_ring_keep`):
+    /// the PSX target keeps the last frame's picture while this holds.
     pub fn play_cast_module_resident(&self) -> bool {
         self.scene_host
             .host()
-            .is_some_and(|h| h.world.cast_module_resident())
+            .is_some_and(|h| h.world.battle_frame_ring_keep())
     }
 
     /// Enable / disable the live battle loop for subsequently-entered scenes

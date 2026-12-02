@@ -1677,6 +1677,27 @@ retail's other page still held the dark frame before the arm (luma `231` against
 `144` on the left edge). Kept, the two pages part as retail's do and arm 4 reads
 `.862` against `.839` on `noaru_gilium_lv2_thunder_storm`.
 
+<a id="a-super-arts-frames-build-on-earlier-ones"></a>
+
+**A Super Art's frames do too.** The cast modules are not the only arm. The tint
+pass `FUN_80050120` ends on its own one (`0x80050840..0x800508B4`): when the
+backdrop pair's weight `+0x78` reads the full `0x1000`, the pass has just skipped
+its colour stores (bit 3 of `0x1F800394` clear, the ambient on its floor) and
+`ctx[+0x243] == 2`, it calls `FUN_8004695C(0x141414)`. The latch reads `2` under a
+Super or Miracle Art's solo clip, so once the stage has faded to black each frame
+builds on the page two frames back, drained by `0x141414` times the step
+(`World::tick_battle_ambient` sets `BattleState::art_wash_armed`;
+`World::cast_armed_wash` returns it after a resident module's own). This is
+Tri-Somersault's finisher: retail keeps the previous pages' pink flare and its
+numeral on screen, fading, so two `419`s stand stacked where a cleared frame
+draws one. The ring fills while the latch reads `2`
+(`World::battle_frame_ring_keep`, which both hosts' ring-keep reads), since the
+latch rises at the solo commit, long before the backdrop is out.
+`LEGAIA_DIAG_NO_ART_WASH=1` leaves it unarmed (a probe). On the arts films'
+`--retail-steps` replays, state `0x1F` of Tri-Somersault goes `.819` to `.951`
+and the film `.947` to `.967`; Dragon Fangs `.953` to `.973`, Super Ironhead
+`.968` to `.974`. Grade `disassembly` for the arm, `capture` for the films.
+
 The play page does the same under PSX rasterisation: `LegaiaPsxTarget`
 ([`webgl-psx-target.js`](../../site/js/webgl-psx-target.js)) holds the same ring,
 `renderAssembled` asks it for the picture at the scene's clear (after the frame's

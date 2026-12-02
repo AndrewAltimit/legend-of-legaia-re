@@ -727,6 +727,16 @@ impl World {
         // The same branch sets or clears the grid's draw gate, bit 3 of
         // `0x1F800394`.
         self.battle.ground_grid_drawn = !skipped;
+        // The pass's tail (`0x80050840..0x800508B4`): with the backdrop pair
+        // at its full weight, the gate just cleared and `ctx[+0x243] == 2`,
+        // it arms the screen wash `FUN_8004695C(0x141414)`. A Super Art's
+        // solo clip holds the latch at `2`, so its black-stage frames build
+        // on the page before, drained by the wash: the numeral and the
+        // flares the frame before drew stay on screen, fading.
+        self.battle.art_wash_armed = self.battle.backdrop_cue == grid::BACKDROP_CUE_FULL
+            && skipped
+            && self.battle_ctx.gauge_rearm_latch == 2
+            && !Self::art_wash_probe_off();
     }
 
     /// The stage loader's presentation stores, on the frame driver's

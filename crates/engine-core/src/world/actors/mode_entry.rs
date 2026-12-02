@@ -290,6 +290,7 @@ impl World {
         // REF: FUN_80055B6C (`0x80055F14..0x80055F24`)
         self.battle.reset_context_mirrors();
         self.battle.ground_grid_drawn = true;
+        self.battle.art_wash_armed = false;
         self.battle.end = None;
         // The frame driver's cost history is retail's one sixteen-entry ring
         // `0x80084098` (`FUN_80016B6C`), which every field frame between two

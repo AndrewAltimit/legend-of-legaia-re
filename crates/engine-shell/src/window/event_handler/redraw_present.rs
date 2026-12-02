@@ -401,7 +401,7 @@ impl PlayWindowApp {
     /// presented frame, and the play page, did not (the host pair's
     /// `cast_thunder`, tick `869`).
     pub(super) fn arm_frame_persist(&self, r: &legaia_engine_render::Renderer) {
-        r.set_frame_ring_keep(self.session.host.world.cast_module_resident());
+        r.set_frame_ring_keep(self.session.host.world.battle_frame_ring_keep());
         r.set_frame_persist(self.session.host.world.cast_frame_persists());
         r.set_frame_persist_depth(self.session.host.world.cast_frame_persist_vsyncs());
     }
@@ -491,9 +491,9 @@ impl PlayWindowApp {
         // capture and the recorder each draw their own frame from the scene
         // description (`encode_frame` stages everything it reads), and
         // `Renderer::render` leaves nothing a later frame samples - except
-        // through a cast module, whose wash frames build on the frames before
-        // them (`Renderer::set_frame_persist`).
-        if capture_child_skips_present() && !self.session.host.world.cast_module_resident() {
+        // through a cast module or a Super Art, whose wash frames build on the
+        // frames before them (`Renderer::set_frame_persist`).
+        if capture_child_skips_present() && !self.session.host.world.battle_frame_ring_keep() {
             r.flush_frame_uploads();
             return;
         }
