@@ -1294,6 +1294,21 @@ last window holding its corner, the main window's right part rode the list
 off to the right and the rest of the main window was cut under itself, in
 every layout.
 
+The Save screen coming in stands under the menu's windows sliding out: its
+sprites draw before the menu's chrome, and its texts, which the hosts draw
+after every sprite, are cut where those windows were placed (each given
+`pause_menu::UNDER_EVERY_WINDOW`), so the Load tab's word no longer shows
+over the root list crossing it on a 720-line surface.
+
+The shops clip by window too where the layout places them
+(`ScreenInputs::clip_by_window`): trimmed at the stage, the party window
+sliding out to the left showed as a strip cut off inside the frame. The
+Point Card toast that a buy commit raises over both columns is a
+`WindowRole::Modal` window: its own element, never joined with the windows
+its rect overlaps, and a draw inside it its own. Left off the shop's window
+list, the toast's pieces inside the party window rode the left column and
+the rest the right, the toast in two halves.
+
 A cursor a window's renderer draws past the window's frame belongs to that
 window wherever its bob takes it (`WindowElement::reach`). The Status pager's
 triangles stand beside "Condition" (`FUN_801D30A4`: kinds 2 / 3 at `WX-0x10`
