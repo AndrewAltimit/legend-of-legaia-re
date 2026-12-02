@@ -3611,8 +3611,8 @@ the step each arm spends the most vsyncs on. Measured against that and three oth
   frame by frame off the recordings' `cost` column, Gimard's arm 6 is sixteen clamped
   frames, while its cast line still loads, and then frames under `0xF1`: the ring walks
   `4`, `3`, `1` from those two costs, where one modal `1` ran the arm half again as many
-  passes. Ozma's arm 21 costs the clamp for `24` frames and `674`..`712` hblanks for the
-  other `54`; Nova's arm 16 and Meta's arm 15 fall as their effect leaves the frame,
+  passes. Ozma's arm 21 costs the clamp for `23` frames and `674`..`712` hblanks for the
+  other `55`; Nova's arm 16 and Meta's arm 15 fall as their effect leaves the frame,
   Terra's arm 3 climbs as its vortex fills it, Gimard's arm 4 opens on one frame under the
   clamp, and Barra's arms 6 and 7 sit on a rung's edge and cross it now and then.
   `CAST_ARM_COST_TAILS` carries a row wherever an arm's rung changes
@@ -3635,6 +3635,16 @@ the step each arm spends the most vsyncs on. Measured against that and three oth
   recording), and since each pass draws the frame driver's `rand()`, the plain film's
   stream stays on retail's words as far as the counts hold
   ([the band's pass count](../tooling/cast-sequence-oracle.md#the-bands-pass-count)).
+  The table is the generator's whole output over the Seru set's recordings, not a hand
+  fit: rows kept from before the generator read a frame on its own entry stood a pass
+  off in a third of the arms (Juggernaut's arm 25 dropped to `3` on its `31`st pass where
+  the recording drops on its `30`th, Spoon's arm 4 ended on `3` where the recording's last
+  frame reads `4`), and each one parted the plain film's step from retail's for the rest
+  of the arm. Regenerated, the Seru set's plain image mean reads `.9811` to `.9882`
+  (Barra `.939` to `.982`, Palma `.961` to `.998`, Juggernaut `.970` to `.995`, Ozma
+  `.958` to `.983`, Spoon `.971` to `.990`), level with the same films on the
+  recordings' own steps, and the sustained camera error falls from `2.6` to `1.8` pixels.
+  Shifting every row a pass later reads `.959`.
 - **The capture band reads its arms the same way.** `CAPTURE_ARM_STEPS` holds the step
   each enemy cast's arm spends the most vsyncs on, and the engine pushes it into the
   ring as each frame's cost. The step is the ring's, though: an arm that opens behind
