@@ -13,9 +13,18 @@ is this crate's own; the others are linked in:
 
 | Product | What it is | Where |
 |---|---|---|
-| **Asset inspectors** | The disc browser and the viewer pages: entry classification, TIM / TMD / MES / SEQ / VAB inspectors, full-map field scenes, NPC, shop-vendor, arts, summon and equipment viewers, `.glb` export, the world-overview geometry. | `nav_disc`, `inspect`, `viewer_render`, `catalog`, `field_scene`, `field_npc`, `npc_dialog`, `shop_vendors`, `character`, `monster`, `arts_view`, `equipment_view`, `summon_view`, `sfx_view`, `scene_export`, `scene_geom`, `audio_api` |
+| **Asset inspectors** | The disc browser and the viewer pages: entry classification, TIM / TMD / MES / SEQ / VAB inspectors, full-map field scenes, NPC, shop-vendor, arts, summon and equipment viewers, `.glb` export, the world-overview geometry. | `nav_disc`, `inspect`, `viewer_render`, `catalog`, `field_scene`, `field_npc`, `npc_dialog`, `shop_vendors`, `character`, `monster`, `arts_view`, `equipment_view`, `summon_view`, `sfx_view`, `scene_export`, `scene_geom`, `audio_api`, `tmd3d`, `pose_sampler`, `player_anm`, `shop_items`, `kingdom_landmarks`, `sentinel_placements` |
 | **The ROM patcher** | The client-side randomizer, texture replacer and language-pack workbench over `legaia-patcher` and its layer crates. | [`legaia-web-patcher`](../web-patcher/README.md) |
 | **The play / minigames runtime** | The browser hosts of the port: `LegaiaRuntime` and `LegaiaMinigames`. | [`legaia-web-play`](../web-play/README.md), [`legaia-web-minigames`](../web-minigames/README.md) |
+
+Of the inspector modules, the smaller ones each serve one page:
+
+- `tmd3d` - a TMD drawn on a Canvas 2D: projection, back-face culling and the painter's sort run in Rust, the page fills the triangles.
+- `pose_sampler` - the viewer pages' animation player samples a battle clip between keyframes the way retail's anim tick and decoder blend it (`FUN_80047430`, `FUN_8004998C`).
+- `player_anm` - the player-ANM corpus and its decoded records, for the characters page.
+- `shop_items` - the shops page's per-item records (kind, price, equipment bonuses, consumable effect) read from the visitor's `SCUS_942.54`.
+- `kingdom_landmarks` - the world overview's posed landmarks: overworld objects whose bind names a clip, posed at the frame their spawn prologue picks.
+- `sentinel_placements` - the world overview's script-placed actors: live positions from a save state's RAM matched to the MAN records whose coordinates are the `(0x7F, 0x7F)` sentinel.
 
 wasm-bindgen gathers the `#[wasm_bindgen]` exports of every crate the
 `cdylib` links, so the runtime's exports reach the page through the same

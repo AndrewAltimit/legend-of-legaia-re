@@ -80,6 +80,10 @@ nothing. This crate is the projection between them for:
   whether the fade arms - `host_fade_arming`, which stands down while a
   script holds the camera - and the player's body centre and feet it aims at),
   beside the host terms only a host can answer;
+- the **widescreen terms read off the world** (`view_frame`): whether
+  *Pillarbox cutscenes* draws this frame at 4:3 (`cutscene_pillarboxed`: a
+  field frame whose shot a script owns, the same terms the occlusion fade
+  stands down under); the view math is `engine-camera::widescreen`;
 - the **screen-space primitive layers** (`screen_layers`): the frame's
   `under` / `over` PSX primitive lists, composed in one order for both hosts.
 

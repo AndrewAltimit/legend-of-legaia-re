@@ -71,7 +71,10 @@ in for the CD-ROM controller: its registers, its interrupt and DMA channel 3,
 answered from the image and taken up where the state left the drive, so a
 load completes instead of stalling the run. `Memory::stand_ins` adds the
 SPU's register handshake, the SPU DMA's interrupt and the interlaced field
-bit the same runs wait on. The census also records each `jr` through a
+bit the same runs wait on, and `memcard` stands in for a memory card behind
+the BIOS's card calls (`_card_info`, the `bu` device's file calls, the
+directory walk) against a card image it holds, so the title's Continue and
+the pause menu's Save / Load leave their card check. The census also records each `jr` through a
 register (jump-table arms) and each `jalr` call site.
 
 `battle_cost::PartRunner` splits a battle frame into its units: every

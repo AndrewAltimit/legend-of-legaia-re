@@ -83,6 +83,15 @@ over its `AudioOut`); a `wasm32` build never links cpal.
 - [`ssao_scope`](src/ssao_scope.rs) - which frames take the
   ambient-occlusion enhancement: the one predicate both hosts ask before
   staging the SSAO camera.
+- [`diag_rows`](src/diag_rows.rs) - the `F1` diagnostic rows both hosts
+  show (the window's text rows, the play page's Diagnostics bar): one
+  builder (`diag_rows`) over one `DiagSnapshot` a host fills, so the two
+  show the same set.
+- [`score_shadow`](src/score_shadow.rs) - `ScoreShadow`, a sequencer that
+  renders nothing and follows the world's own record of the score (op
+  `0x35`'s track word, the swap poller, the pause bit), so the frame-cost
+  model counts each vsync's note-ons (`FUN_80062F98`) the same on both
+  hosts, with or without an audio device.
 
 Both types are generic over the audio output. The native instantiations
 are named once, in [`native`](src/native.rs): `NativeSession` =

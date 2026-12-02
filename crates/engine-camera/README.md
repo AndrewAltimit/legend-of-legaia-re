@@ -25,6 +25,7 @@ builds for native and `wasm32` alike.
 | `battle_camera` | The camera-angle tween step table (`FUN_801D829C`) and the shake jitter (`FUN_801D9D30`). |
 | `retail_cam` | The ten live camera globals as one value. |
 | `camera_rel_actor` / `camera_rel_glide` | The camera-relative effect-actor spawn `FUN_80021248` and its glide tick `FUN_8002149C`. |
+| `widescreen` | The view aspect (`ViewAspect`), the internal render scale (`RenderScale`), the UI layout preset choice (`UiLayoutPreset`) and the horizontal-plus view rect both hosts draw the 3D pass in around the 4:3 stage. |
 | `camera_distance` | `CameraDistance`, the field follow camera's eye-back preset (retail / far / farther): an engine enhancement knob the field camera scales by and the options screen persists. |
 
 The pose builders that pick a `BattleCamPose` per battle phase stay with the
