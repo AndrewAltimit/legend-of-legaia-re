@@ -1656,20 +1656,28 @@ The window's blend pass has no draw boundaries: every semi prim of every draw
 is keyed by its centroid's depth and the one list is blended far to near
 (`psx_blend::sort_blend_list`). The page draws mesh by mesh, and keying every
 prim of every mesh costs a draw per run (`town01` takes 550 draws a frame that way
-against 44), so the page merges only where the order can show:
+against 44), so the page orders only where the order can show. Inside one mesh
+that is a mesh holding two prims that do not commute (`mixedSemiOrder`): it
+draws its tail rewritten in the frame's order, one draw per change of mode, so
+an average mesh keyed is still one draw. Across meshes it is the merge:
 
 | Step | What it does |
 |---|---|
-| which blends are ordered | Two saturating adds land the same either way round, and so do two subtractions (`semiCommute`); an add against a subtraction, or either against an average, does not. Two averages do not commute either, and are left in placement order, as a one-mode mesh's own average prims are |
-| which placements merge | Those with a pair of prims that overlap on screen (each prim's rectangle, a pixel and a half grown) and whose blends are ordered; the test runs on the placements' boxes first. A town's window glows and its actors' shadows meet nowhere and stay out |
+| which blends are ordered | Two saturating adds land the same either way round, and so do two subtractions (`semiCommute`); an add against a subtraction, either against an average, or two averages (`(B + F) / 2` is not commutative) does not |
+| which placements merge | Those with a pair of prims that overlap on screen and whose blends are ordered; the test runs on the placements' boxes first, then on each prim's rectangle (a pixel and a half grown), then, under PSX rasterisation off the overworld, on the two triangles as the vertex snap places their corners (`semiTrisMeet`), where a shared edge or corner is no shared pixel. A town's window glows and its actors' shadows meet nowhere and stay out |
+| the one exception | Average prims of two placements of one mesh (`semiUnordered`). `town01` places one mesh of 182 average prims three times over one another: ordered, it drew 88 draws a frame under PSX rasterisation against 44, and the host pair drew the same pixels either way |
 | the order | The window's key (clip `w` of the centroid, snapped to a whole `SZ`) and its tie: the entry submitted later first, where the window submits every textured draw's prims and then every untextured draw's |
-| the draws | An entry joins the last batch of its own placement and mode when no batch after that one both overlaps it and is ordered against it. A batch's indices are written past the mesh's semi tail, so a frame without a merge still draws from the tail |
+| the draws | An entry joins the last batch of its own placement and mode when no batch after that one holds a prim that both overlaps it, by the same test, and is ordered against it. A batch's indices are written past the mesh's semi tail, so a frame without a merge still draws from the tail |
 
 The usual group is a fight's additive effect stream against its subtractive
-ground shadows. The draw count is the cost: over the ratchet's runs `cast`
-draws `108.4` a frame where it drew `106.2` (`130.5` against `128.8` enhanced)
-and `town01` under PSX rasterisation `43.9` against `43.8`; the other scenes
-are level.
+ground shadows. The draw count is the cost, and the snapped-triangle test took
+some of it back: over the cost ratchet's runs `cast` draws `68.6` a frame under
+PSX rasterisation where the rectangles alone drew `69.8` (`92.5` against `92.6`
+enhanced), and the other scenes are level.
+[`semi-order-web.mjs`](../../scripts/ci/semi-order-web.mjs) checks the
+predicates under node: `semiCommute` against the blend equations over every
+pair of modes, `mixedSemiOrder`'s choice of meshes, the triangle test and the
+exception.
 
 ## Pairing frames: what a screenshot adds
 
@@ -1914,8 +1922,8 @@ reverse-engineering questions, so they are not on
 
 | Difference | State |
 |---|---|
-| shading law | One law in WGSL and GLSL, paired by evaluation for the field mesh's both stages, its enhancement layer and the fog sheets' fragment stage. Unpaired: the point lights' shadow-map sampling, the fog sheets' vertex stage, clip depth. See [shading](#the-two-hosts-do-not-share-a-shading-law). |
-| battle body blend | Both hosts key a body's posed mesh by actor slot and apply one `apply_body_blend`. The page orders a mixed-mode mesh's prims, and the prims of meshes whose blends meet and do not commute, as the window's one list does; average prims among themselves stay in placement order ([what it has found](#what-it-has-found), *One blend order per frame*). |
+| shading law | One law in WGSL and GLSL, paired by evaluation: the field mesh's both stages with the depth each keys on, its enhancement layer with the lamps' shadow-map sampling, and both of the fog sheets' stages. See [shading](#the-two-hosts-do-not-share-a-shading-law). |
+| battle body blend | Both hosts key a body's posed mesh by actor slot and apply one `apply_body_blend`. The page orders every pair of overlapping prims whose blends do not commute as the window's one list does, two average prims included: inside a mesh, a body under an average whole-mesh blend among them, and across meshes. The one pair it leaves in placement order is two placements of one mesh, average against average ([the merge](#the-cross-mesh-blend-merge)). |
 | lit rows under the palette collapse | Not drift: both hosts run a lit row's shaded colour through the prologue's packet sepia, which the light kernel's output never meets in retail. See [light-source rows](#light-source-rows-in-a-graded-scene). |
 | cheats | One `WorldCheats::apply_cheat` call each, from one constructor (`PlayerCheat::from_key`). Every listed cheat is a runtime control on both hosts: the page's Cheats panel, the window's `F12` Cheats page (worked as `CheatControl` says, with no text field), and natively a launch switch too. GameShark codes are pasted text on the page (`cheat_apply_codes`) and a file natively, by launch switch or the `F12` Tools row, both through `apply_text`. |
 | launch switches | See [launch switches](#launch-switches-against-page-settings). |
@@ -2670,28 +2678,45 @@ beside the first in `crates/engine-render/src/tests/`:
   `vs_main` against the page's `VS_SRC` - the overworld curvature
   (`overworld_curve_clip` / `overworldCurve`), the continent's flat bucket
   and ground depth cue (`overworld_flat_depth`, `overworld_ground_cue` and
-  their GLSL twins), the PSX snap (`psx_snap_clip` / `psxSnapClip`) and the
-  per-primitive near reject - on clip `x`, `y`, `w`, the packet colour and the
-  reject decision. Clip `z` is not compared: the hosts encode depth
-  differently by design.
+  their GLSL twins), the field ground's sorted cells and far bucket, each
+  `DRAW_ORDER_*` key (`prim_mean_depth` / `primMeanW`), the PSX snap
+  (`psx_snap_clip` / `psxSnapClip`) and the per-primitive near reject - on
+  clip `x`, `y`, `w`, the packet colour, the reject decision and the depth
+  the depth test keys on. The hosts encode depth differently by design
+  (reversed-Z against a log of `w`), so depth is compared as what each
+  encodes: the view depth the native clip `z` decodes to through the
+  matrix's depth row, against the page's `v_depth_w` and its far-bucket
+  slice. Per vertex is the right grain, since a key is constant over its
+  primitive or is the vertex's own `w`, and both interpolate either exactly.
 - **The enhancement layer at its enabled settings** (in `shading_law_parity`):
   the key light, screen pool, ambient floor, emissive gain, window glow and
-  point lights (shadows off) through the native scene pipelines, the
-  occlusion fade's screen-door decision pixel for pixel, and the object-effect
-  clip through the native f16 packing.
-- **The fog sheets' fragment stage** (`fog_volume_parity`): `FOG_SHADER_SRC`
-  against the page's `webgl-fog-volume.js` over analytic textures, with the
-  soft intersection read back through native reverse-Z and both of the page's
-  depth encodings.
+  point lights through the native scene pipelines, the occlusion fade's
+  screen-door decision pixel for pixel, and the object-effect clip through
+  the native f16 packing.
+- **The lamps' shadow-map sampling** (`the_lamp_shadows_sample_identically_on_both_hosts`):
+  each host samples layers it rendered under its own light matrix and clip
+  conventions (wgpu rows top-down with NDC depth, GL rows bottom-up with
+  `(z + 1) / 2`), so the mock renders one occluder per lamp into each host's
+  layer through that host's own matrix - the window's `light_view_proj`, the
+  page's `_renderLightShadows` matrix transcribed and pinned as text - and
+  both sample it through the comparison filter both state (linear, clamp to
+  edge, `LessEqual`, pinned on both sides). Floor points in, across and out
+  of each shadow and the occluder's own face, where only the compare bias
+  keeps it lit, agree.
+- **The fog sheets' both stages** (`fog_volume_parity`): `FOG_SHADER_SRC`
+  against the page's `webgl-fog-volume.js` over analytic textures - the
+  fragment stage with the soft intersection read back through native
+  reverse-Z and both of the page's depth encodings, the vertex stage over the
+  sheet stack, the haze layer's deeper stack and the spill's outward spread,
+  on the clip position and every varying.
 
 Running them found four more real differences, each fixed on the side that
 departed: the native colour mesh never applied the PSX snap and the native
 snap divided by a non-positive `w`; the page's point lights dotted a
 retail-frame normal with a page-frame direction, and its occlusion fade read
-the Bayer matrix bottom-up. What stays unpaired: the point lights'
-shadow-map sampling (each host renders its maps under its own clip
-conventions, so a mock would have to reimplement both light projections), the
-fog sheets' vertex stage, and anything that only moves clip `z`.
+the Bayer matrix bottom-up. The shadow sampling, the fog sheets' vertex
+stage and the depth keys found none. Each has a twin test that changes one
+term of the page's text and must see the grids part.
 
 **Enhanced lighting** is one source, `legaia_render_kernels::scene_lighting`: the
 same `tag_emissive_*` calls, emitter clustering, `nearest_lights` pick around

@@ -202,6 +202,14 @@
   <h3 id="shapes-pump">A pump only the field's tick makes</h3>
   <p>This is the symmetric form. The cursor auto-repeat is raised by retail's pad pump, so a pump run only inside the field tick's <code>set_pad</code> would step a held direction once under the naming prompt, a shop and the pause menu.</p>
   <p>The fix has three parts: the tick claim takes the held word (<code>TickClaims::held</code>) and pumps every tick the field does not run; both pause menus cut their edge through <code>BootSession::pause_menu_edge</code>; and three trace scenarios hold a direction on each screen at 30, 60 and 120 Hz.</p>
+  <h3 id="shapes-shading">One shading law, written twice and paired by evaluation</h3>
+  <p>The fragment arithmetic is WGSL in the window and GLSL on the page, and no compiler relates the two. The parity tests parse both into one IR and run them on the CPU over the same grid, so the pairing is by evaluation, not by text:</p>
+  <ul class="bullets">
+    <li><strong>The field mesh&rsquo;s both stages</strong>, with the depth each keys on: the window&rsquo;s reversed-Z depth decoded back to a view depth against the page&rsquo;s log-of-<code>w</code> key and its far-bucket slice, over the field&rsquo;s sorted cells, the far bucket and every draw-order key.</li>
+    <li><strong>The enhancement layer</strong>, the lamps&rsquo; shadow-map sampling included. Each host samples maps it rendered under its own light matrix and clip conventions, so the test renders one occluder into each host&rsquo;s map through that host&rsquo;s own matrix and samples both through the comparison filter both state.</li>
+    <li><strong>The fog sheets&rsquo; both stages</strong>: the sheet stack, the distant haze layer and the spill&rsquo;s outward spread, then the wisps and the soft intersection.</li>
+  </ul>
+  <p>Each pairing has a twin test that changes one term of the page&rsquo;s text and must see the two grids part, so a test that compares nothing fails.</p>
   <h3 id="shapes-deliberate">Differences that are deliberate</h3>
   <p>Some differences are deliberate and listed as such:</p>
   <ul class="bullets">
