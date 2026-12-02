@@ -603,6 +603,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (this.locPrimNear) gl.uniform4f(this.locPrimNear, 0, 0, 0, 0);
     if (this.locGroundDrop) gl.uniform1f(this.locGroundDrop, 0);
     if (this.locGteSat) gl.uniform4f(this.locGteSat, 0, 0, 0, 0);
+    if (this.locTaaJitter) gl.uniform2f(this.locTaaJitter, 0, 0);
     if (this.locNclipCull) gl.uniform1i(this.locNclipCull, 0);
     if (this.locGrade) gl.uniform4f(this.locGrade, 1, 1, 1, 0);
     if (this.locPalette) gl.uniform4f(this.locPalette, 1, 1, 1, 0);
@@ -1036,6 +1037,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (this.locGroundDrop) gl.uniform1f(this.locGroundDrop, this.groundDrop || 0);
     /* The GTE's register limits (off unless the play page staged them). */
     if (this.locGteSat) gl.uniform4fv(this.locGteSat, this.gteSat);
+    /* Temporal AA's de-jittered texel lookup: the frame's jitter in pixels
+     * while the pass runs (packet [2..4]), zero - the identity - otherwise. */
+    if (this.locTaaJitter) {
+      const t = this.lastTaa;
+      gl.uniform2f(this.locTaaJitter, t ? t[2] : 0, t ? t[3] : 0);
+    }
     /* Prologue grade + depth cue (identity / off unless the play page
      * staged them this frame). */
     this._applyGradeCue();

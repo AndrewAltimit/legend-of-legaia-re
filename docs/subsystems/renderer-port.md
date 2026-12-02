@@ -1021,13 +1021,36 @@ pixel-space terms the scene shaders derive from the target size (the
 screen-centred pool, the occlusion-fade focus) scale with it. At Native the
 internal rect is the shown one and the pass is plain TAA.
 
+**De-jittered texture sampling.** The textures are point-sampled, carry no
+mips and are magnified several times over, so a jitter that moved which
+texel each pixel reads would have the history converge on a box-filtered
+texture: hard texel detail averaged away, the frame visibly softer than with
+no anti-aliasing. The textured scene entries (`fs_main`, the blend pass, the
+SSAO pre-pass) therefore take their texel at the *unjittered* pixel
+(`taa_dejittered` in `shaders/vram_mesh.rs`): the jitter `j` (pixels, `+y`
+down, staged in the per-frame scene-lights block as `taa_jitter`) moved the
+geometry by `j`, so the attributes the unjittered frame has at a pixel are
+the jittered frame's at `p + j`, and the UV and the corner weights the texel
+rule and the texture filters bound the primitive by both step to
+`v + dpdx(v) * j.x + dpdy(v) * j.y` before any page or window wrapping and
+before the filter. A pixel then reads the same texel every frame while the
+coverage - the geometry's edges - still moves with the jitter and is
+anti-aliased. With the temporal pass off the word is zero and the entries
+take the fragment untouched; the single-mesh pipelines, never jittered,
+carry a zero stub. The page's twin is the `u_taa_jitter` uniform in
+`site/js/webgl-shaders.js` (its `dFdy` runs a row up, so the row term
+flips), and `texture_filter_parity` holds both hosts' `taa_unjittered` to
+the unjittered triangle's attributes.
+
 **The passes** (`renderer/temporal_aa.rs`):
 
 1. **prep** - at the internal size: the colour copied out of the internal
    rect, the motion vectors, and an inverted depth an upscaler can take;
-2. **resolve** - at the shown rect: a Gaussian-weighted 3x3 gather of the
-   internal pixels around each shown pixel (accounting for the jitter: the
-   pixel centre `c` shows the scene point `c - jitter`), the history through
+2. **resolve** - at the shown rect: the current frame's colour - at Native
+   the pixel itself, whose texel is already the unjittered one; below Native
+   a Gaussian-weighted 3x3 gather of the internal pixels around each shown
+   pixel (accounting for the jitter: the pixel centre `c` shows the scene
+   point `c - jitter`) - the history through
    a five-tap Catmull-Rom at the reprojected position, clipped to the 3x3
    neighbourhood's YCoCg variance box (`CLIP_GAMMA` standard deviations,
    bounded by its min/max), and blended with a luminance-weighted share of
@@ -1084,9 +1107,10 @@ pre-pass fills the G-buffer (a G-buffer-only packet word when SSAO is off),
 and after the fog and bloom the pass blits the frame, builds the motion,
 resolves into a half-float history and copies it back. GL's rows run
 bottom-up; the page's texel helpers flip them so the shared functions work
-in top-down pixels. The `taa_parity` test evaluates `taa_resolve` and
-`taa_motion` on both hosts through `shader_eval`, with the page's mocks
-flipped, and the native motion against the kernel.
+in top-down pixels, and the scene pass hands the textured fragment the
+packet's jitter for its de-jittered texel. The `taa_parity` test evaluates
+`taa_resolve` and `taa_motion` on both hosts through `shader_eval`, with the
+page's mocks flipped, and the native motion against the kernel.
 
 **Cost.** One prep pass and one resolve pass at the shown size (nine colour
 and five motion texel loads, five bilinear history taps per pixel), plus the

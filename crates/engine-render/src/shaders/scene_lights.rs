@@ -63,6 +63,9 @@ struct SceneLightsU {
     // The field ground's depth rule (`Renderer::set_field_ground_drop`):
     // (drop, 0, 0, 0). All-zero (the default) keeps retail's buckets.
     ground_drop: vec4<f32>,
+    // The temporal frame's jitter in internal pixels (xy, +y down; zw = 0).
+    // All-zero while the temporal pass is off.
+    taa_jitter: vec4<f32>,
     lights: array<ScenePointLightU, 8u>,
 };
 
@@ -78,6 +81,12 @@ fn gte_sat_params() -> vec4<f32> {
 
 fn ground_drop_param() -> f32 {
     return sl.ground_drop.x;
+}
+
+// The temporal frame's jitter in pixels (`+y` down): the projection moved
+// the geometry by this much. Zero whenever the temporal pass is off.
+fn taa_texel_jitter() -> vec2<f32> {
+    return sl.taa_jitter.xy;
 }
 
 // The mood's (ambient rgb, emissive gain) for `dyn_light`.
@@ -249,5 +258,10 @@ fn gte_sat_params() -> vec4<f32> {
 // Field ground depth stub: the single-mesh pipelines keep retail's buckets.
 fn ground_drop_param() -> f32 {
     return 0.0;
+}
+
+// Temporal jitter stub: the single-mesh pipelines are never jittered.
+fn taa_texel_jitter() -> vec2<f32> {
+    return vec2<f32>(0.0);
 }
 "#;

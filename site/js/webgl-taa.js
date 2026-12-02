@@ -162,6 +162,11 @@ vec3 taa_resolve(vec2 o) {
     }
   }
   vec3 cur = sum / max(wsum, 1e-5);
+  /* At the shown size the current frame is the pixel itself (its texel is
+   * the unjittered one - u_taa_jitter in webgl-shaders.js). */
+  if (u_hist.z >= 0.999) {
+    cur = ld_color(ivec2(clamp(floor(pin), vec2(0.0), size - 1.0))).rgb;
+  }
   if (u_jitter.z < 0.5) {
     return cur;
   }

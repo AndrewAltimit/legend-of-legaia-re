@@ -1649,6 +1649,23 @@ vec2 psxSampleUv(vec2 uv, vec2 uv_dy, vec4 bary, vec4 bary_dy) {
   return uv + uv_dy * clamp(reach - margin, 0.0, rows);
 }
 
+/* The temporal frame's jitter in pixels, +y down (play_taa_frame's packet
+ * [2..4], staged by renderAssembled while the temporal pass runs; zero - the
+ * GL default - otherwise). The textured fragment takes its texel at the
+ * unjittered pixel - the twin of engine-render's taa_dejittered: the jitter
+ * moved the geometry by j, so the attributes the unjittered frame has at a
+ * pixel are this frame's j away. A magnified texel then keeps its footprint
+ * frame to frame and the resolve converges on the point-sampled texture,
+ * not on its box-filtered average. */
+uniform vec2 u_taa_jitter;
+
+/* One attribute at the unjittered pixel - the twin of engine-render's
+ * taa_unjittered. v_dy is GL's dFdy, a row up, and j.y runs down, so the
+ * row term flips. */
+vec4 taa_unjittered(vec4 v, vec4 v_dx, vec4 v_dy, vec2 j) {
+  return v + v_dx * j.x - v_dy * j.y;
+}
+
 void main() {
   v_uv = v_uv_pw / v_affine_w;
   /* PSX mode's texel sample row - the twin of engine-render's psx_sample_uv:
@@ -1661,10 +1678,17 @@ void main() {
    * texels. Taken ahead of any discard. */
   vec2 uv_dy = dFdy(v_uv);
   vec2 uv_dx = dFdx(v_uv);
-  vec2 uv_raw = v_uv;
   v_prim_bary = v_prim_bary_pw / v_affine_w;
   vec4 bary_dy = dFdy(v_prim_bary);
   vec4 bary_dx = dFdx(v_prim_bary);
+  if (u_taa_jitter != vec2(0.0)) {
+    /* A flipped scene pass (u_flip_y) runs its window rows down already. */
+    float fy = u_flip_y != 0 ? -1.0 : 1.0;
+    v_uv = taa_unjittered(vec4(v_uv, 0.0, 0.0), vec4(uv_dx, 0.0, 0.0),
+      vec4(uv_dy * fy, 0.0, 0.0), u_taa_jitter).xy;
+    v_prim_bary = taa_unjittered(v_prim_bary, bary_dx, bary_dy * fy, u_taa_jitter);
+  }
+  vec2 uv_raw = v_uv;
   if (u_gbuf != 0) g_word = gbuf_word();
   v_uv = psxSampleUv(v_uv, uv_dy, v_prim_bary, bary_dy);
   v_flat_rgba = v_flat_rgba_pw / v_affine_w;

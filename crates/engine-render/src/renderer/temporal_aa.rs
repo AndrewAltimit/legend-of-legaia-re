@@ -11,7 +11,10 @@
 //!    about the target origin by the upscale ratio
 //!    (`legaia_engine_camera::temporal_aa::UpscaleQuality`). Every staged
 //!    clip matrix (the scene draws, the glow sprites) is premultiplied by the
-//!    frame's jitter translation, a Halton (2, 3) offset in internal pixels;
+//!    frame's jitter translation, a Halton (2, 3) offset in internal pixels,
+//!    and the textured entries take their texel at the unjittered pixel
+//!    (`taa_dejittered`, the jitter staged in the scene-lights block), so a
+//!    magnified point-sampled texel keeps its footprint frame to frame;
 //! 2. **prep** - one pass at the internal size that copies the colour out of
 //!    the internal rect and builds the motion vectors: the SSAO pre-pass
 //!    G-buffer's linear depth (run alone when SSAO itself is off) and the
@@ -19,8 +22,9 @@
 //!    ([`legaia_render_kernels::temporal_aa::reproject_basis`]); the
 //!    previous camera puts it where it was. It also writes an inverted depth
 //!    an upscaler can take;
-//! 3. **resolve** - at the shown rect: a Gaussian-weighted 3x3 gather of the
-//!    internal pixels around each shown pixel (the upsample), the history
+//! 3. **resolve** - at the shown rect: the current pixel at Native, below it
+//!    a Gaussian-weighted 3x3 gather of the internal pixels around each
+//!    shown pixel (the upsample), the history
 //!    fetched at the reprojected position through a five-tap Catmull-Rom,
 //!    clipped to the neighbourhood's YCoCg variance box, and blended at a
 //!    weight that grows with the pixel's motion; written to the presented
@@ -288,7 +292,14 @@ fn taa_resolve(o: vec2<f32>) -> vec3<f32> {
             }
         }
     }
-    let cur = sum / max(wsum, 1e-5);
+    var cur = sum / max(wsum, 1e-5);
+    // At the shown size the current frame is the pixel itself: its texel is
+    // already the unjittered one (`taa_dejittered` in the scene shaders), so
+    // the jitter-shifted gather would only blur the texture; the edges, whose
+    // coverage still moves with the jitter, average out in the history.
+    if (tu.hist.z >= 0.999) {
+        cur = ld_color(vec2<i32>(clamp(floor(pin), vec2<f32>(0.0), size - 1.0))).rgb;
+    }
     if (tu.jitter.z < 0.5) {
         return cur;
     }

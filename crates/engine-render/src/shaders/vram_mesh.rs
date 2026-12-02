@@ -880,6 +880,44 @@ fn quad_walk_uv(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>, qu: vec4<f32>, qv: v
 // not fall just under it where the fixed-point walk does not.
 const QUAD_WALK_TEXEL_EPS: f32 = 0.001;
 
+// The fragment as it stands at its unjittered pixel, for the texel lookup
+// (an enhancement, NOT retail: the temporal pass's de-jittered texture
+// sampling). A temporal frame moves the geometry by the jitter `j` pixels
+// (`taa_texel_jitter`, `+y` down), so the surface a pixel centre `p` shows
+// is the one the unjittered frame shows at `p - j`, and the attributes the
+// unjittered frame has at `p` are the jittered frame's at `p + j`:
+// `uv + dpdx(uv) * j.x + dpdy(uv) * j.y`, and the same for the corner
+// weights the texel rule and the filters bound the primitive by. A pixel
+// then takes the same texel every frame, so the resolve converges on the
+// point-sampled texture rather than on its box-filtered average, while the
+// coverage (the geometry's edges) still moves and is anti-aliased. Zero
+// jitter (every frame the temporal pass does not run) returns `in`
+// untouched. `taa_unjittered` is the step itself; the page's GLSL twin is
+// held to it by `texture_filter_parity`.
+fn taa_unjittered(v: vec4<f32>, v_dx: vec4<f32>, v_dy: vec4<f32>, j: vec2<f32>) -> vec4<f32> {
+    return v + v_dx * j.x + v_dy * j.y;
+}
+
+fn taa_dejittered(
+    in: VsOut,
+    uv_dx: vec2<f32>,
+    uv_dy: vec2<f32>,
+    bary_dx: vec4<f32>,
+    bary_dy: vec4<f32>,
+) -> VsOut {
+    let j = taa_texel_jitter();
+    if all(j == vec2<f32>(0.0)) {
+        return in;
+    }
+    var out = in;
+    let z = vec2<f32>(0.0);
+    out.uv_affine = taa_unjittered(
+        vec4<f32>(in.uv_affine, z), vec4<f32>(uv_dx, z), vec4<f32>(uv_dy, z), j,
+    ).xy;
+    out.prim_bary = taa_unjittered(in.prim_bary, bary_dx, bary_dy, j);
+    return out;
+}
+
 // The fragment's sample UV: the quad walk on such a primitive, else the texel
 // rule of its triangle.
 fn fragment_sample_uv(
@@ -939,9 +977,10 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // on the word below, which the law preserves (0 -> 0, STP kept). The
     // texel is the nearest one, or the opt-in filter's (`sample_prim_texel`).
     let palette_on = u.palette.w > 0.5;
+    let tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
     let texel = sample_prim_texel(
-        fragment_sample_uv(in, uv_dx, uv_dy, bary_dx, bary_dy),
-        in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
+        fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy),
+        tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
     );
     let word = texel.word;
     let color = texel.color;
@@ -1085,9 +1124,10 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // Same prologue palette-collapse and texel as the opaque pass (the law
     // preserves 0 and STP, so the discard test below reads the same).
     let palette_on = u.palette.w > 0.5;
+    let tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
     let texel = sample_prim_texel(
-        fragment_sample_uv(in, uv_dx, uv_dy, bary_dx, bary_dy),
-        in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
+        fragment_sample_uv(tin, uv_dx, uv_dy, bary_dx, bary_dy),
+        tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
     );
     let word = texel.word;
     // Texel 0x0000 never draws; STP=0 texels were already drawn opaque by

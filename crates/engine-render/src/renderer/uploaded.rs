@@ -265,6 +265,12 @@ pub(super) struct SceneLightsUniform {
     /// [`crate::Renderer::set_field_ground_drop`]). All-zero (the
     /// `Zeroable` default) keeps retail's buckets.
     pub(super) ground_drop: [f32; 4],
+    /// The temporal frame's jitter in internal pixels (`[x, y, 0, 0]`,
+    /// `+y` down), which the textured scene entries take their texel at the
+    /// unjittered pixel by (`taa_dejittered`). All-zero (the `Zeroable`
+    /// default, every frame the temporal pass does not run) samples where
+    /// the fragment sits.
+    pub(super) taa_jitter: [f32; 4],
     pub(super) lights:
         [ScenePointLightUniform; legaia_render_kernels::scene_lighting::MAX_SCENE_LIGHTS],
 }

@@ -436,3 +436,105 @@ fn an_unreadable_primitive_reads_the_open_page_on_both_hosts() {
         }
     }
 }
+
+/// Temporal AA's de-jittered texel lookup (`taa_unjittered`): a fragment of
+/// the triangle drawn `j` pixels off (the frame's jitter) takes, on both
+/// hosts, the UV and corner weights the unjittered triangle has at that
+/// pixel - the sign that keeps a magnified texel's footprint still from
+/// frame to frame. The page's `dFdy` runs a row up, so it takes `-uv_dy`.
+#[test]
+fn the_dejittered_lookup_reads_the_unjittered_pixel_on_both_hosts() {
+    assert!(dejitter_hosts_agree(&page_fragment_glsl()).is_ok());
+}
+
+/// The comparison is not vacuous: a page that adds the row term with the
+/// window's sign (or drops it) parts.
+#[test]
+fn a_changed_page_dejitter_is_caught() {
+    let page = page_fragment_glsl();
+    let from = "return v + v_dx * j.x - v_dy * j.y;";
+    assert!(page.contains(from), "the page no longer carries {from:?}");
+    for to in [
+        "return v + v_dx * j.x + v_dy * j.y;",
+        "return v + v_dx * j.x;",
+    ] {
+        assert!(
+            dejitter_hosts_agree(&page.replace(from, to)).is_err(),
+            "the change -> {to:?} went unnoticed"
+        );
+    }
+}
+
+fn dejitter_hosts_agree(page_glsl: &str) -> Result<(), String> {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = super::page_glsl::parse_glsl(page_glsl, naga::ShaderStage::Fragment);
+    let none = || -> Box<super::shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut nm = Machine::new(&native, none());
+    let mut pm = Machine::new(&page, none());
+    let close = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-3);
+    let mut checked = 0;
+    for t in tris() {
+        for j in [[0.25f32, -0.17], [-0.38, 0.29], [0.47, 0.41]] {
+            let moved = Tri {
+                name: t.name,
+                xy: t.xy.map(|p| [p[0] + j[0], p[1] + j[1]]),
+                uv: t.uv,
+                rect: t.rect,
+            };
+            let lo = t.xy.iter().map(|p| p[0]).fold(f32::MAX, f32::min);
+            let hi = t.xy.iter().map(|p| p[0]).fold(f32::MIN, f32::max);
+            let top = t.xy.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
+            let bot = t.xy.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+            let mut y = top.floor() + 0.5;
+            while y < bot {
+                let mut x = lo.floor() + 0.5;
+                while x < hi {
+                    let p = [x, y];
+                    x += 7.0;
+                    if bary(&moved.xy, p).iter().any(|w| *w < 0.0) {
+                        continue;
+                    }
+                    let f = frag(&moved, p);
+                    let want = frag(&t, p);
+                    let uv4 = |v: [f32; 2]| [v[0], v[1], 0.0, 0.0];
+                    for (v, dx, dy, w) in [
+                        (uv4(f.uv), uv4(f.uv_dx), uv4(f.uv_dy), uv4(want.uv)),
+                        (f.b, f.b_dx, f.b_dy, want.b),
+                    ] {
+                        let nf = nm.function("taa_unjittered");
+                        let n = nm
+                            .call(nf, vec![Val::f(&v), Val::f(&dx), Val::f(&dy), Val::f(&j)])
+                            .ok()
+                            .flatten()
+                            .expect("native")
+                            .floats()
+                            .to_vec();
+                        let pf = pm.function("taa_unjittered");
+                        let pv = pm
+                            .call(
+                                pf,
+                                vec![Val::f(&v), Val::f(&dx), Val::f(&neg4(dy)), Val::f(&j)],
+                            )
+                            .ok()
+                            .flatten()
+                            .expect("page")
+                            .floats()
+                            .to_vec();
+                        assert!(
+                            close(&n, &w),
+                            "{}: native {n:?} is not the unjittered {w:?} at {p:?}",
+                            t.name
+                        );
+                        if !close(&n, &pv) {
+                            return Err(format!("{}: hosts part at {p:?}", t.name));
+                        }
+                        checked += 1;
+                    }
+                }
+                y += 7.0;
+            }
+        }
+    }
+    assert!(checked > 200, "{checked}");
+    Ok(())
+}

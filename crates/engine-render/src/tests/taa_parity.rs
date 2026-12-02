@@ -7,8 +7,9 @@
 //!
 //! The textures are analytic mocks. The page's rows run bottom-up, so its
 //! mocks hand back the texel the native mock returns for the flipped row:
-//! the comparison covers the flip as well as the arithmetic - the Gaussian
-//! gather, the YCoCg variance clip, the Catmull-Rom history fetch, the
+//! the comparison covers the flip as well as the arithmetic - the current
+//! pixel at the shown size, the Gaussian upsampling gather below it, the
+//! YCoCg variance clip, the Catmull-Rom history fetch, the
 //! motion-weighted blend and the reset path.
 
 use super::page_glsl::{es300_to_450, js_consts, parse_glsl, parse_wgsl, site_js, template};
@@ -82,6 +83,9 @@ fn mat(m: Mat4) -> Val {
 
 struct Frame {
     jitter: [f32; 4],
+    /// `hist.z`: `1` at the shown size (the current pixel alone), below it
+    /// the upsampling gather.
+    ratio: f32,
     cur_inv: Mat4,
     prev_vp: Mat4,
 }
@@ -93,17 +97,34 @@ fn frames() -> Vec<Frame> {
     vec![
         Frame {
             jitter: [0.25, -0.17, 1.0, 1.0],
+            ratio: 1.0,
             cur_inv: inv,
             prev_vp: a,
         },
         Frame {
             jitter: [-0.38, 0.29, 1.0, 1.0],
+            ratio: 1.0,
+            cur_inv: inv,
+            prev_vp: a,
+        },
+        // The upsampling gather (the ratio gates it; the rects stay put so
+        // the page's row flip reads the same texels).
+        Frame {
+            jitter: [-0.38, 0.29, 1.0, 1.0],
+            ratio: 0.75,
+            cur_inv: inv,
+            prev_vp: a,
+        },
+        Frame {
+            jitter: [0.1, 0.4, 0.0, 0.0],
+            ratio: 0.75,
             cur_inv: inv,
             prev_vp: a,
         },
         // A reset frame: the current gather alone.
         Frame {
             jitter: [0.1, 0.4, 0.0, 0.0],
+            ratio: 1.0,
             cur_inv: inv,
             prev_vp: a,
         },
@@ -116,7 +137,7 @@ fn stage(m: &mut Machine<'_>, prefix: &str, f: &Frame) {
     m.set_uniform(&name("out_rect"), Val::f(&[0.0, 0.0, W, H]));
     m.set_uniform(&name("jitter"), Val::f(&f.jitter));
     m.set_uniform(&name("params"), Val::f(&ktaa::resolve_params()));
-    m.set_uniform(&name("hist"), Val::f(&[1.0 / W, 1.0 / H, 1.0, 0.0]));
+    m.set_uniform(&name("hist"), Val::f(&[1.0 / W, 1.0 / H, f.ratio, 0.0]));
     m.set_uniform(&name("cur_inv"), mat(f.cur_inv));
     m.set_uniform(&name("prev_vp"), mat(f.prev_vp));
 }
@@ -243,6 +264,7 @@ fn a_changed_page_resolve_is_caught() {
         ("vec3 ext = 0.5 * (hi - lo)", "vec3 ext = 0.6 * (hi - lo)"),
         ("float wt = exp(-2.29 * d2);", "float wt = exp(-2.0 * d2);"),
         ("1.0 - uv.y), 0.0).rgb", "uv.y), 0.0).rgb"),
+        ("if (u_hist.z >= 0.999) {", "if (u_hist.z >= 2.0) {"),
     ] {
         let src = page_module_src();
         assert!(src.contains(from), "{from}");
