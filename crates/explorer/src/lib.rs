@@ -345,6 +345,12 @@ impl Explorer {
         }
     }
 
+    /// Stop writing the settings back (a scripted run): what this session
+    /// changes stays in memory.
+    pub fn keep_settings_read_only(&mut self) {
+        self.settings_path = None;
+    }
+
     /// Write the settings. A failure goes on the error banner, once: the
     /// recent list, the theme and the zoom would otherwise be quietly gone at
     /// the next start.
