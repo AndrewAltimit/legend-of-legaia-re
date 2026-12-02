@@ -22,8 +22,16 @@
 //! Scope: terrain tiles + static placements + their untextured colour halves
 //! (the same both-halves union `coplanar_draws::draw_plane_summaries` walks).
 //! Posed/animated props (`EnvDraw::anim_id != 0`), NPCs and spawned actor
-//! meshes are not occluders - a windmill blade or a bystander briefly
+//! meshes do not arm the gate - a windmill blade or a bystander briefly
 //! crossing the corridor should not pop the fade on.
+//!
+//! Only what the camera sees counts. The ray-cast is **one-sided**: the field
+//! pass culls back faces, so a triangle whose back faces the eye is see-through
+//! and hides nothing - a sky panel the camera has been orbited out past, the
+//! outside of a shell. The fade then opens only the meshes that stand on the
+//! eye-to-body segments ([`FieldOccluders::occluding_draws_where`],
+//! [`FadeDraws`]): the hosts stage every other environment draw solid, so a
+//! wall beside or behind the character never dissolves with the one in front.
 //!
 //! Both hosts run this one kernel: the native play-window directly (built at
 //! `upload_assets`, queried per field frame with the analytically-derived
@@ -139,6 +147,117 @@ pub struct OccluderDraw {
     pub object: Option<usize>,
 }
 
+/// The draws the fade may dissolve this frame: every static draw with a
+/// triangle on one of the gate's eye-to-body segments, keyed by the list it
+/// came from ([`OCCLUDER_LIST_TERRAIN`] / [`OCCLUDER_LIST_PLACEMENTS`]) and
+/// its object-grid cell ([`crate::field_env::EnvDraw::cell`]).
+///
+/// The fade's screen-space circle says *where* on screen the hole opens; this
+/// set says *which meshes* it may open in. A wall beside or behind the
+/// character projects inside the circle and nearer than the character just
+/// as the wall in front does, so without the set the whole neighbourhood
+/// dissolved once anything at all hid the character. With it only the
+/// meshes that stand between the eye and the body open up.
+///
+/// Keyed on `(list, cell)` rather than on a draw index because the hosts
+/// re-bake the static lists into their own per-host draw lists (split into
+/// textured and colour halves, posed props, lit copies); every one of those
+/// keeps the source draw's cell. A cell's several draws (a multi-object
+/// record) fade together, as one object.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FadeDraws {
+    keys: Vec<(u8, (u8, u8))>,
+    /// The per-object keys ([`OccluderDraw::object`]) of the placed draws in
+    /// the set: a posed prop's draw carries only its object key.
+    objects: Vec<usize>,
+}
+
+impl FadeDraws {
+    /// Whether the draw of `list` at `cell` may fade.
+    pub fn contains(&self, list: usize, cell: (u8, u8)) -> bool {
+        u8::try_from(list).is_ok_and(|l| self.keys.binary_search(&(l, cell)).is_ok())
+    }
+
+    /// Whether the placed object keyed `object`
+    /// (`field_env::placed_object_key`, the key a posed prop draws under)
+    /// may fade.
+    pub fn contains_object(&self, object: usize) -> bool {
+        self.objects.binary_search(&object).is_ok()
+    }
+
+    /// No draw may fade.
+    pub fn is_empty(&self) -> bool {
+        self.keys.is_empty()
+    }
+
+    /// How many `(list, cell)` keys the set holds (diagnostics).
+    pub fn len(&self) -> usize {
+        self.keys.len()
+    }
+
+    fn insert(&mut self, d: &OccluderDraw) {
+        let Ok(l) = u8::try_from(d.list) else {
+            return;
+        };
+        let cell = d.key.cell;
+        if let Err(at) = self.keys.binary_search(&(l, cell)) {
+            self.keys.insert(at, (l, cell));
+        }
+        if let Some(o) = d.object
+            && let Err(at) = self.objects.binary_search(&o)
+        {
+            self.objects.insert(at, o);
+        }
+    }
+}
+
+/// One host's per-frame fade state: the strength ramp ([`FadeRamp`]) and the
+/// draws the fade may dissolve ([`FadeDraws`]).
+///
+/// The set is the last one the gate armed with, held while the ramp eases
+/// out, so the meshes that were opening close again instead of snapping
+/// shut the frame the character steps clear; it empties when the strength
+/// reaches zero. Both play hosts step one.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FadeFrame {
+    ramp: FadeRamp,
+    draws: FadeDraws,
+}
+
+impl FadeFrame {
+    /// The current strength, `0.0..=1.0`.
+    pub fn strength(&self) -> f32 {
+        self.ramp.strength()
+    }
+
+    /// The draws the fade may dissolve this frame.
+    pub fn draws(&self) -> &FadeDraws {
+        &self.draws
+    }
+
+    /// Drop to zero: the fade did not arm this frame.
+    pub fn reset(&mut self) {
+        self.ramp.reset();
+        self.draws = FadeDraws::default();
+    }
+
+    /// Step one frame on the gate's verdict
+    /// ([`FieldOccluders::occluding_draws_where`]: `Some` = the character
+    /// is completely hidden, by these draws) and answer the strength to
+    /// stage, `None` when it is too faint to stage.
+    pub fn step(&mut self, verdict: Option<FadeDraws>) -> Option<f32> {
+        let hidden = verdict.is_some();
+        if let Some(d) = verdict {
+            self.draws = d;
+        }
+        let s = self.ramp.step(hidden);
+        if s.is_none() {
+            self.draws = FadeDraws::default();
+        }
+        s
+    }
+}
+
 /// The list index [`FieldOccluders::build`]'s callers give the terrain draws.
 pub const OCCLUDER_LIST_TERRAIN: usize = 0;
 /// The list index [`FieldOccluders::build`]'s callers give the placed objects.
@@ -153,6 +272,11 @@ struct DrawRange {
     end: usize,
     /// Source mesh identity (diagnostics - see [`FieldOccluders::first_hit`]).
     res_tmd: usize,
+    /// Whether this draw can arm the gate. A posed (animated) prop cannot:
+    /// its rest-pose triangles are not where its clip draws it. It still
+    /// joins the fade's mesh set ([`FieldOccluders::occluding_draws_where`]),
+    /// so a door hung on a dissolving house dissolves with it.
+    arms: bool,
     /// The draw it was instanced from.
     source: OccluderDraw,
 }
@@ -220,7 +344,8 @@ impl FieldOccluders {
     /// textured and untextured halves are concatenated into one triangle
     /// stream (the both-halves union `coplanar_draws` walks), then
     /// instanced per draw with retail's `T * Ry` (unit scale - no
-    /// placement scales; see `field_env`). Animated draws are skipped.
+    /// placement scales; see `field_env`). Animated draws join the set at
+    /// their rest pose but never arm the gate ([`DrawRange::arms`]).
     ///
     /// Both halves are filtered past the raw triangle walk, because "in
     /// the draw list" is not "hides the character":
@@ -264,9 +389,6 @@ impl FieldOccluders {
         let mut out = Self::default();
         for (list, draws) in draw_lists.iter().enumerate() {
             for d in *draws {
-                if d.anim_id != 0 {
-                    continue;
-                }
                 let mesh = cache.entry(d.res_tmd).or_insert_with(|| {
                     let rt = res.tmds.get(d.res_tmd)?;
                     let key = ContentKey::pair(ContentKey::of_bytes(&rt.raw), vram_key);
@@ -326,6 +448,7 @@ impl FieldOccluders {
         // `EnvDraw::place_point`), so a tilted placement occludes where it is
         // drawn rather than where a yaw-only bake would stand it.
         let xf = |v: [f32; 3]| -> [f32; 3] { d.place_point(v, [0.0; 3]) };
+        let arms = d.anim_id == 0;
         let start = self.tris.len();
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
@@ -356,6 +479,7 @@ impl FieldOccluders {
                 start,
                 end: self.tris.len(),
                 res_tmd: d.res_tmd,
+                arms,
                 source: OccluderDraw {
                     list,
                     key: crate::field_view_window::CellKey::of_draw(d),
@@ -396,7 +520,7 @@ impl FieldOccluders {
     ) -> bool {
         let dir = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
         for dr in &self.draws {
-            if !segment_hits_aabb(eye, dir, dr.lo, dr.hi) || !drawn(&dr.source) {
+            if !dr.arms || !segment_hits_aabb(eye, dir, dr.lo, dr.hi) || !drawn(&dr.source) {
                 continue;
             }
             for tri in &self.tris[dr.start..dr.end] {
@@ -448,7 +572,7 @@ impl FieldOccluders {
     pub fn first_hit(&self, eye: [f32; 3], point: [f32; 3]) -> Option<([[f32; 3]; 3], usize)> {
         let dir = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
         for dr in &self.draws {
-            if !segment_hits_aabb(eye, dir, dr.lo, dr.hi) {
+            if !dr.arms || !segment_hits_aabb(eye, dir, dr.lo, dr.hi) {
                 continue;
             }
             for tri in &self.tris[dr.start..dr.end] {
@@ -464,6 +588,44 @@ impl FieldOccluders {
     /// Arms only when every sample of the 5-point cross is blocked.
     pub fn fully_occluded(&self, eye: [f32; 3], centre: [f32; 3]) -> bool {
         self.fully_occluded_where(eye, centre, |_| true)
+    }
+
+    /// The gate and the fade's mesh set in one: `Some` with every draw that
+    /// stands on one of the 5-point cross's segments when the character is
+    /// completely hidden ([`Self::fully_occluded_where`]), `None` otherwise.
+    ///
+    /// The set is what keeps the fade off the walls beside and behind the
+    /// character: only a draw with a triangle between the eye and the body
+    /// may dissolve ([`FadeDraws`]).
+    pub fn occluding_draws_where(
+        &self,
+        eye: [f32; 3],
+        centre: [f32; 3],
+        drawn: impl Fn(&OccluderDraw) -> bool,
+    ) -> Option<FadeDraws> {
+        if !self.fully_occluded_where(eye, centre, &drawn) {
+            return None;
+        }
+        let mut out = FadeDraws::default();
+        for p in Self::sample_points(eye, centre) {
+            let dir = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+            for dr in &self.draws {
+                if (out.contains(dr.source.list, dr.source.key.cell)
+                    && dr.source.object.is_none_or(|o| out.contains_object(o)))
+                    || !segment_hits_aabb(eye, dir, dr.lo, dr.hi)
+                    || !drawn(&dr.source)
+                {
+                    continue;
+                }
+                if self.tris[dr.start..dr.end]
+                    .iter()
+                    .any(|tri| segment_hits_triangle(eye, dir, tri))
+                {
+                    out.insert(&dr.source);
+                }
+            }
+        }
+        Some(out)
     }
 
     /// [`Self::fully_occluded`] against only the draws `drawn` says this
@@ -528,14 +690,29 @@ fn faces_only_down(t: &[[f32; 3]; 3]) -> bool {
     len > 1e-6 && -c[1] / len > 0.99
 }
 
-/// Möller-Trumbore, double-sided (the corpus' winding is mixed - see the
-/// renderers' no-cull default), over the trimmed segment parameter range.
+/// Möller-Trumbore, **one-sided**, over the trimmed segment parameter range:
+/// a triangle counts only when the segment's start (the eye) is on its
+/// visible side, `-cross(e1, e2)` of the emitted winding - the side
+/// [`faces_only_down`] names too.
+///
+/// The field pass culls back faces (`camera_frame::nclip_cull_mode` arms
+/// retail's NCLIP rejection on every field draw; a double-sided prim is a
+/// pair of opposed copies, `legaia_tmd::mesh::mark_double_sided_pairs`), so
+/// a triangle whose back faces the eye is not drawn and the camera sees
+/// straight through it. Counted anyway, it hid the character from an eye
+/// that saw them plainly: a follow camera orbited out past a scene's sky
+/// shell looks through the shell's culled outside, and the gate armed the
+/// fade over every wall around the character.
+///
+/// `det = dot(e1, cross(dir, e2)) = -dot(dir, cross(e1, e2))`, so the eye
+/// sits on the visible side exactly when the segment runs along the face
+/// normal, `det < 0`.
 fn segment_hits_triangle(a: [f32; 3], dir: [f32; 3], tri: &[[f32; 3]; 3]) -> bool {
     let e1 = sub(tri[1], tri[0]);
     let e2 = sub(tri[2], tri[0]);
     let p = cross(dir, e2);
     let det = dot(e1, p);
-    if det.abs() < 1e-8 {
+    if det > -1e-8 {
         return false;
     }
     let inv = 1.0 / det;
@@ -748,6 +925,120 @@ mod tests {
         assert!(!o.fully_occluded(EYE, PLAYER));
     }
 
+    /// A wall seen from its back hides nothing: the field pass culls back
+    /// faces, so the camera looks straight through it (a sky panel the
+    /// follow camera was orbited out past). The same wall wound to face the
+    /// eye still hides the player.
+    #[test]
+    fn a_back_facing_wall_is_not_an_occluder() {
+        let (p, _) = wall();
+        // Emitted winding `0, 2, 1`: `-cross(e1, e2)` points +Z, away from
+        // the eye at -Z.
+        let back = vec![0, 2, 1, 0, 3, 2];
+        let mut o = FieldOccluders::default();
+        o.add_instanced_mesh(&p, &back, &draw_at(0, 0, 0, 0));
+        assert!(!o.is_empty());
+        assert!(!o.segment_blocked(EYE, PLAYER));
+        assert!(!o.fully_occluded(EYE, PLAYER));
+        assert_eq!(o.occluding_draws_where(EYE, PLAYER, |_| true), None);
+        // From the far side the same triangles face the eye.
+        let eye_behind = [0.0, -500.0, 2000.0];
+        let player_front = [0.0, -65.0, -500.0];
+        assert!(o.fully_occluded(eye_behind, player_front));
+    }
+
+    /// Only the draws on the eye-to-body segments may fade: the wall in
+    /// front of the player is in the set; a wall beside them and one behind
+    /// them - both inside any screen circle around the player, the one
+    /// beside nearer the lens than they are - are not.
+    #[test]
+    fn only_the_walls_between_the_eye_and_the_player_may_fade() {
+        let (p, i) = wall();
+        let mut front = draw_at(0, 0, 0, 0);
+        front.cell = (10, 10);
+        // Beside: a wall along the corridor 400 units to the player's side.
+        let mut beside = draw_at(400, 0, 300, 1024);
+        beside.cell = (11, 10);
+        // Behind: across the corridor past the player.
+        let mut behind = draw_at(0, 0, 800, 0);
+        behind.cell = (12, 10);
+        let mut o = FieldOccluders::default();
+        for d in [&front, &beside, &behind] {
+            o.add_instanced_mesh_from(&p, &i, d, OCCLUDER_LIST_TERRAIN);
+        }
+        let set = o
+            .occluding_draws_where(EYE, PLAYER, |_| true)
+            .expect("the front wall hides the player");
+        assert!(set.contains(OCCLUDER_LIST_TERRAIN, front.cell));
+        assert!(!set.contains(OCCLUDER_LIST_TERRAIN, beside.cell));
+        assert!(!set.contains(OCCLUDER_LIST_TERRAIN, behind.cell));
+        assert!(!set.contains(OCCLUDER_LIST_PLACEMENTS, front.cell));
+        assert_eq!(set.len(), 1);
+        // Without the front wall nothing hides the player and nothing fades.
+        let mut o = FieldOccluders::default();
+        for d in [&beside, &behind] {
+            o.add_instanced_mesh_from(&p, &i, d, OCCLUDER_LIST_TERRAIN);
+        }
+        assert_eq!(o.occluding_draws_where(EYE, PLAYER, |_| true), None);
+    }
+
+    /// Two walls stacked in front of the player both open; a wall the frame
+    /// does not draw neither arms the gate nor joins the set.
+    #[test]
+    fn every_stacked_occluder_joins_the_set_and_undrawn_ones_do_not() {
+        let (p, i) = wall();
+        let mut near = draw_at(0, 0, -300, 0);
+        near.cell = (1, 1);
+        let mut far = draw_at(0, 0, 200, 0);
+        far.cell = (2, 2);
+        let mut o = FieldOccluders::default();
+        o.add_instanced_mesh_from(&p, &i, &near, OCCLUDER_LIST_PLACEMENTS);
+        o.add_instanced_mesh_from(&p, &i, &far, OCCLUDER_LIST_PLACEMENTS);
+        let set = o.occluding_draws_where(EYE, PLAYER, |_| true).unwrap();
+        assert!(set.contains(OCCLUDER_LIST_PLACEMENTS, near.cell));
+        assert!(set.contains(OCCLUDER_LIST_PLACEMENTS, far.cell));
+        let set = o
+            .occluding_draws_where(EYE, PLAYER, |d| d.key.cell != near.cell)
+            .unwrap();
+        assert!(!set.contains(OCCLUDER_LIST_PLACEMENTS, near.cell));
+        assert!(set.contains(OCCLUDER_LIST_PLACEMENTS, far.cell));
+    }
+
+    /// A posed prop never arms the gate (its rest pose is not where its
+    /// clip draws it), but on a frame something else arms it, a prop on
+    /// the segments joins the set - by cell and by object key, the key a
+    /// host's posed-prop draw carries.
+    #[test]
+    fn a_posed_prop_joins_the_set_but_never_arms_the_gate() {
+        use crate::field_env::ObjectBind;
+        let (p, i) = wall();
+        let mut prop = draw_at(0, 0, -300, 0);
+        prop.anim_id = 2;
+        prop.anchor = (5, 6);
+        prop.cell = (5, 6);
+        let binds: std::collections::HashMap<(u8, u8), ObjectBind> = [(
+            (5, 6),
+            ObjectBind {
+                record: 3,
+                anim_id: 2,
+            },
+        )]
+        .into_iter()
+        .collect();
+        let mut o = FieldOccluders::default();
+        o.add_instanced_mesh_bound(&p, &i, &prop, OCCLUDER_LIST_PLACEMENTS, Some(&binds));
+        assert!(!o.fully_occluded(EYE, PLAYER), "a prop alone never arms");
+        assert_eq!(o.occluding_draws_where(EYE, PLAYER, |_| true), None);
+        let mut wall_d = draw_at(0, 0, 0, 0);
+        wall_d.cell = (9, 9);
+        o.add_instanced_mesh_from(&p, &i, &wall_d, OCCLUDER_LIST_TERRAIN);
+        let set = o.occluding_draws_where(EYE, PLAYER, |_| true).unwrap();
+        assert!(set.contains(OCCLUDER_LIST_TERRAIN, wall_d.cell));
+        assert!(set.contains(OCCLUDER_LIST_PLACEMENTS, prop.cell));
+        let key = crate::field_env::placed_object_key(&prop, Some(&binds)).unwrap();
+        assert!(set.contains_object(key));
+    }
+
     /// A surface flush against the player (their own floor tier / the wall
     /// they hug) is trimmed by the segment-parameter epsilon.
     #[test]
@@ -783,5 +1074,39 @@ mod fade_ramp_tests {
         assert_eq!(down.step(false), None, "a zero strength stages nothing");
         r.reset();
         assert_eq!(r.strength(), 0.0);
+    }
+
+    /// The fade frame keeps the set the gate last armed with while the
+    /// strength eases out, so the meshes that were opening close again
+    /// instead of snapping solid, and drops it once nothing is staged.
+    #[test]
+    fn fade_frame_holds_its_set_through_the_ease_out() {
+        let mut set = FadeDraws::default();
+        set.insert(&OccluderDraw {
+            list: OCCLUDER_LIST_TERRAIN,
+            key: crate::field_view_window::CellKey {
+                cell: (4, 7),
+                ..Default::default()
+            },
+            world_x: 0,
+            world_z: 0,
+            window: None,
+            object: None,
+        });
+        let mut f = FadeFrame::default();
+        assert_eq!(f.step(Some(set.clone())), Some(0.25));
+        assert!(f.draws().contains(OCCLUDER_LIST_TERRAIN, (4, 7)));
+        // The gate drops; the set rides the ease-out.
+        assert!(f.step(None).is_some());
+        assert_eq!(f.draws(), &set);
+        for _ in 0..30 {
+            f.step(None);
+        }
+        assert_eq!(f.strength(), 0.0);
+        assert!(f.draws().is_empty());
+        f.step(Some(set));
+        f.reset();
+        assert!(f.draws().is_empty());
+        assert_eq!(f.strength(), 0.0);
     }
 }
