@@ -10,8 +10,8 @@
 //! trimmed part as a cutout inside the wide frame.
 //!
 //! What is pinned, under Wide Large at 1708x960, 1280x720 and 2560x1080,
-//! opening the Items, Magic, Equip and Status screens and backing out of
-//! each: every chrome quad drawn mid-slide is either a whole piece (one a
+//! opening the Items, Magic, Equip, Status and Load screens and backing out
+//! of each (Load back out is the Save -> root direction): every chrome quad drawn mid-slide is either a whole piece (one a
 //! settled frame draws) or trimmed only where another drawn quad covers the
 //! part it lost, or past the surface's edge.
 //!
@@ -180,7 +180,13 @@ fn native_wide_layout_menu_windows_slide_whole_or_skip() {
     // span) and Status, each at 16:9 (the stage's scale at 720 lines, the
     // larger one at 960) and 21:9.
     for surface in [SURFACE, (1280, 720), (2560, 1080)] {
-        for (row, screen) in [(0, "Items"), (1, "Magic"), (2, "Equip"), (3, "Status")] {
+        for (row, screen) in [
+            (0, "Items"),
+            (1, "Magic"),
+            (2, "Equip"),
+            (3, "Status"),
+            (5, "Load"),
+        ] {
             failures.extend(slide_failures(&mut w, surface, row, screen));
         }
     }
