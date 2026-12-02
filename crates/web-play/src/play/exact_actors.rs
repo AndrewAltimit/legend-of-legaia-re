@@ -162,6 +162,27 @@ mod tests {
                 "page corner {c:?} is not a window corner"
             );
         }
+        // The battle placement (`ActorGtePlace::battle`) pairs the same way.
+        let battle = legaia_render_kernels::gte::ActorGtePlace::battle(
+            &legaia_engine_camera::projection::BattleCamPose {
+                pitch: 32.0,
+                yaw: 2288.0,
+                tr: [-512.0, 1152.0, 2457.0],
+                focus: [0.0, 0.0, -800.0],
+                roll: 0.0,
+            },
+        );
+        let bgte = battle.bones_at([120.0, 0.0, -400.0], [0, 2048, 0], 1.0, &pose);
+        let bnative = legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(&tmd, &buf, &pose, &|o, v| {
+            battle.world(bgte.get(o), v)
+        });
+        for c in battle
+            .place_vertices(&bgte, &base.positions, &ids)
+            .as_chunks::<3>()
+            .0
+        {
+            assert!(bnative.positions.contains(c), "battle corner {c:?}");
+        }
         // The f32 skin emits the same corners, in the same order.
         let float = legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(&tmd, &buf, &pose);
         assert_eq!(float.positions.len(), native.positions.len());

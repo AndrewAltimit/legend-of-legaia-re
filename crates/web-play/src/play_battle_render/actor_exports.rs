@@ -163,6 +163,60 @@ impl LegaiaRuntime {
             .collect()
     }
 
+    /// Battle actor `i`'s corners placed where the GTE puts them under PSX
+    /// mode (`legaia_render_kernels::gte::ActorGtePlace::battle` through the
+    /// drawn camera, the native window's battle placement), in the battle's
+    /// world-scaled Y-up render frame, flat `[x, y, z, ...]`: `base` /
+    /// `object_ids` the page's object-local rig (either half). The page
+    /// draws the answer under the identity model. Empty for a body the
+    /// placement leaves on the `f32` skin (no clip playing, a floor clip, a
+    /// shatter) or outside a fight.
+    pub fn play_battle_actor_exact_positions(
+        &self,
+        i: u32,
+        base: &[f32],
+        object_ids: &[u32],
+    ) -> Vec<f32> {
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let Some(a) = br.actors.get(i as usize) else {
+            return Vec::new();
+        };
+        if host.world.mode != legaia_engine_mode::mode::SceneMode::Battle
+            || self
+                .battle_draw_plan(a.actor_idx)
+                .is_some_and(|p| p.shatter.is_some())
+        {
+            return Vec::new();
+        }
+        let Some((pos, angles, scale)) =
+            legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
+                &host.world,
+                a.actor_idx,
+            )
+        else {
+            return Vec::new();
+        };
+        let Some(pose) = host
+            .world
+            .battle_draw_pose_frame(a.actor_idx)
+            .or_else(|| {
+                host.world
+                    .actors
+                    .get(a.actor_idx)
+                    .and_then(|x| x.pose_frame.as_ref())
+            })
+            .filter(|p| !p.bone_outputs.is_empty())
+        else {
+            return Vec::new();
+        };
+        let place = legaia_render_kernels::gte::ActorGtePlace::battle(&self.battle_cam_pose());
+        let gte = place.bones_at(pos, angles, scale, &pose.bone_outputs);
+        let corners: Vec<[f32; 3]> = base.as_chunks::<3>().0.to_vec();
+        place.place_vertices(&gte, &corners, object_ids)
+    }
+
     /// Battle actor `i`'s current pose: 6 `i32` per part
     /// (`[tx, ty, tz, rx, ry, rz]`, absolute PSX 4096-unit angles) - the
     /// live `pose_frame` the engine's battle-animation tick maintains, or

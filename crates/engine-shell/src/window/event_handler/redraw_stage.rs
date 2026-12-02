@@ -44,6 +44,13 @@ pub(super) struct PosedFrame {
     /// Each battle body's untextured half this frame, by actor slot
     /// (`build_battle_body_color_meshes`).
     pub battle_color_posed: Vec<Option<UploadedColorMesh>>,
+    /// Per actor slot: its `battle_color_posed` half stands where the GTE
+    /// puts it, in the battle's world-scaled render frame (`ActorGtePlace::battle`).
+    pub battle_color_exact: Vec<bool>,
+    /// Per actor slot: its `posed_overrides` mesh stands where the GTE puts
+    /// it (the field player, a PSX-mode battle body): drawn through the
+    /// camera alone.
+    pub posed_exact: Vec<bool>,
     pub battle_ghost_uploads: Vec<BattleGhostUpload>,
     pub posed_prop_baked_v: Vec<(usize, Mat4, Option<usize>)>,
     pub posed_prop_baked_c: Vec<(usize, Mat4, Option<usize>)>,
@@ -370,9 +377,9 @@ impl PlayWindowApp {
         // For each active actor with a tmd_binding and a current
         // pose_frame, regenerate and re-upload the posed mesh.
         // posed_overrides[slot] replaces the slot's meshes[tmd_binding] when present.
-        let (posed_overrides, player_color_posed, player_exact) =
+        let (posed_overrides, player_color_posed, player_exact, posed_exact) =
             self.build_posed_actor_overrides(r);
-        let battle_color_posed = self.build_battle_body_color_meshes(r);
+        let (battle_color_posed, battle_color_exact) = self.build_battle_body_color_meshes(r);
         // Arts after-image ghosts: the actor's mesh at rate-scheduled
         // historical poses, flat-coloured additive (retail FUN_80049348;
         // kernel `engine-battle::battle_afterimage`). Empty outside a
@@ -472,6 +479,8 @@ impl PlayWindowApp {
             player_color_posed,
             player_exact,
             battle_color_posed,
+            battle_color_exact,
+            posed_exact,
             battle_ghost_uploads,
             posed_prop_baked_v,
             posed_prop_baked_c,

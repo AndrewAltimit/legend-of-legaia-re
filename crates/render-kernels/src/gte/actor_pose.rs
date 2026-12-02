@@ -109,6 +109,13 @@ pub fn field_actor_bones(
 pub struct ActorGtePlace {
     gte: FieldGteView,
     view_inv: glam::Mat4,
+    /// Host eye units per GTE eye unit: the field's `1x` view under the
+    /// `6x` base matrix, the battle's eye as it stands.
+    eye_scale: f32,
+    /// The field hands back raw Y-down world points (its camera carries the
+    /// world flip), the battle the Y-up render frame its bodies' models
+    /// flip into.
+    raw_out: bool,
 }
 
 impl ActorGtePlace {
@@ -134,6 +141,34 @@ impl ActorGtePlace {
                 legaia_engine_camera::projection::GTE_OFY as i32,
             ),
             view_inv: glam::Mat4::from_cols_array(&v).inverse(),
+            eye_scale: 4096.0 / f32::from(super::FIELD_BASE_Q12),
+            raw_out: true,
+        }
+    }
+
+    /// The placement through a battle frame's camera `pose`
+    /// ([`FieldGteView::from_battle_pose`], the `4x` base matrix
+    /// `FUN_80048A08` composes under): the points come back in the battle's
+    /// Y-up render frame with the world scale folded in, so a body placed
+    /// this way draws through the battle camera without the scale the
+    /// other actor draws compose on.
+    pub fn battle(pose: &legaia_engine_camera::projection::BattleCamPose) -> Self {
+        use legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
+        use legaia_engine_camera::psx_camera::{
+            WORLD_FLIP, camera_rotation, mat4_mul, mat4_translation,
+        };
+        let to_rad = |units: f32| units / 4096.0 * std::f32::consts::TAU;
+        let r = camera_rotation(to_rad(pose.pitch), to_rad(pose.yaw), to_rad(pose.roll));
+        let f = pose.focus.map(|c| -c * BATTLE_WORLD_SCALE);
+        let v = mat4_mul(
+            &mat4_translation(pose.tr),
+            &mat4_mul(&r, &mat4_mul(&mat4_translation(f), &WORLD_FLIP)),
+        );
+        Self {
+            gte: FieldGteView::from_battle_pose(pose),
+            view_inv: glam::Mat4::from_cols_array(&v).inverse(),
+            eye_scale: 1.0,
+            raw_out: false,
         }
     }
 
@@ -163,10 +198,13 @@ impl ActorGtePlace {
         let Some(b) = bone else {
             return [0.0; 3];
         };
-        let k = 4096.0 / f32::from(super::FIELD_BASE_Q12);
-        let e = b.eye_point(v).map(|c| c as f32 * k);
+        let e = b.eye_point(v).map(|c| c as f32 * self.eye_scale);
         let w = self.view_inv * glam::Vec4::new(e[0], e[1], e[2], 1.0);
-        [w.x, -w.y, w.z]
+        if self.raw_out {
+            [w.x, -w.y, w.z]
+        } else {
+            [w.x, w.y, w.z]
+        }
     }
 
     /// Every corner of a mesh placed in raw world space, flat `[x, y, z]`:

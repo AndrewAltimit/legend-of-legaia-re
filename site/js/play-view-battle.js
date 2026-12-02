@@ -292,10 +292,18 @@
           floorClips = rt.play_battle_actor_floor_clips();
         }
       } catch (e) { /* draw unclipped */ }
+      /* PSX mode places each body's corners where the GTE puts them
+       * (`play_battle_actor_exact_positions`, the native window's battle
+       * placement through the one kernel `ActorGtePlace::battle`), drawn
+       * under the identity model. `window.__psxFloatBattle = true` keeps the
+       * f32 pose, the native `LEGAIA_DIAG_FLOAT_BATTLE` probe. */
+      const exactOn = !!this.psxRender && !window.__psxFloatBattle
+        && typeof rt.play_battle_actor_exact_positions === 'function';
       for (let i = 0; i < b.actors.length; i++) {
         const a = b.actors[i];
         const o = i * 5;
         if (!a || o + 4 >= tf.length || tf[o + 4] < 0.5) continue;   /* inactive */
+        let placed = false;
         if (a.objectIds.length) {
           /* Live battle pose (idle loop / hit reaction / staged swing), the
            * same per-bone R.v+T composition every other animator here runs. */
@@ -310,7 +318,13 @@
             if (m.length === a.base.length) src = m;
           }
           const hidden = hiddenOf(rt, i);
-          if (pose.length) {
+          const ex = exactOn ? rt.play_battle_actor_exact_positions(i, src, a.objectIds) : null;
+          if (ex && ex.length && ex.length === src.length) {
+            a.out.set(ex);
+            hideObjects(a.out, a.objectIds, hidden);
+            this.renderer.updateSceneMeshPositions(a.meshId, a.out);
+            placed = true;
+          } else if (pose.length) {
             poseInto(a.out, src, a.objectIds, pose, pose.length / 6, 0);
             hideObjects(a.out, a.objectIds, hidden);
             this.renderer.updateSceneMeshPositions(a.meshId, a.out);
@@ -331,7 +345,10 @@
               const cm = rt.play_battle_actor_color_morph(i);
               if (cm.length === c.base.length) csrc = cm;
             }
-            if (pose.length) {
+            const cex = placed ? rt.play_battle_actor_exact_positions(i, csrc, c.objectIds) : null;
+            if (cex && cex.length === csrc.length) {
+              c.out.set(cex);
+            } else if (pose.length) {
               poseInto(c.out, csrc, c.objectIds, pose, pose.length / 6, 0);
             } else {
               c.out.set(csrc);
@@ -446,7 +463,10 @@
             new Float32Array([cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         }
         const pitch = (pitches && i < pitches.length) ? pitches[i] : 0;
-        if (pitch) {
+        if (placed && drawMeshId === a.meshId) {
+          /* Placed corners are the world-scaled render frame already. */
+          draws[draws.length - 1].model = IDENTITY_MODEL;
+        } else if (pitch) {
           /* glam's from_rotation_x(-pitch) about the placement point,
            * outermost: T * Rx * T^-1 * model. */
           const d = draws[draws.length - 1];

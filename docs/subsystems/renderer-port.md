@@ -530,8 +530,27 @@ integer and all but one `y`. The image score goes from `.968` to
 `LEGAIA_DIAG_FLOAT_ACTORS=1`, the rises are the close-ups (`vozz_ozma_hatching_crawl`
 `.978` to `1`, `urudre2_king_nebular_dialog` `.980` to `.996`) and the largest
 fall is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands between
-the two ordering tables' turn phases either way). The dance floor's bodies, the world
-map's player and battle bodies still draw through the `f32` skin.
+the two ordering tables' turn phases either way). The dance floor's bodies and the world
+map's player still draw through the `f32` skin.
+
+Battle bodies take the same placement. The battle draw pass `FUN_80048A08`
+runs the same chain under the battle's `4x` base matrix: the camera matrix
+into the body's `RotMatrix` (`FUN_8005B3A8`), the render scale
+(`FUN_8005B4E8`), and per channel an `MVMVA` of the stream's translation
+with the body's eye-space translation as `TR`, then the Z, Y, X turns.
+`ActorGtePlace::battle` places through the drawn camera
+(`World::battle_draw_pose`) and hands the points back in the battle's
+world-scaled render frame, so a placed body draws through the battle camera
+without the world scale the other actor draws compose on. Both halves of a
+body take it (the window's posed override and `battle_body_color_mesh_placed`;
+the page's `play_battle_actor_exact_positions` over either rig); a body with a
+floor clip or a shatter, both of which read its mesh space, stays on the
+`f32` skin, as do the after-image ghosts. `LEGAIA_DIAG_FLOAT_BATTLE=1` /
+`window.__psxFloatBattle = true` are the probes. Across the corpus the
+battle stills move the most where a body fills the frame
+(`battle_nilboa_rock_lizard_earthquake_mid_cast` `.979` to `1`,
+`rikuroa_caruban_pre_fire_breath` `.954` to `.967`); the largest fall is
+`.006` (`battle_deene_ironman_jagged_earth_mid_cast`).
 
 ### The field sorts by each primitive's link
 

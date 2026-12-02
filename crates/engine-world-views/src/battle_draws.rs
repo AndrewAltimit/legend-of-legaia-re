@@ -299,10 +299,27 @@ pub fn battle_body_color_mesh_posed(
     bones: &[([i16; 3], [i16; 3])],
     rotate: bool,
 ) -> Option<legaia_tmd::mesh::ColorMesh> {
+    battle_body_color_mesh_placed(world, actor_idx, tmd, raw, bones, rotate, None)
+}
+
+/// [`battle_body_color_mesh_posed`] with each corner placed by `place`
+/// (object index, raw corner) instead of the `f32` skin: the PSX-mode
+/// placement through `legaia_render_kernels::gte::ActorGtePlace::battle`.
+pub fn battle_body_color_mesh_placed(
+    world: &World,
+    actor_idx: usize,
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+    bones: &[([i16; 3], [i16; 3])],
+    rotate: bool,
+    place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
+) -> Option<legaia_tmd::mesh::ColorMesh> {
     if !legaia_tmd::mesh::has_untextured_prims(tmd, raw) {
         return None;
     }
-    let mut mesh = if rotate {
+    let mut mesh = if let Some(f) = place {
+        legaia_tmd::mesh::tmd_to_color_mesh_posed_with(tmd, raw, bones, f)
+    } else if rotate {
         legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, bones)
     } else {
         let moved: Vec<_> = bones.iter().map(|(t, _)| (*t, [0i16; 3])).collect();
@@ -327,6 +344,38 @@ pub fn battle_body_color_mesh_posed(
         }
     }
     Some(mesh)
+}
+
+/// The actor half of the matrix the battle draw pass `FUN_80048A08` loads
+/// for body `actor_idx`: its drawn root (raw battle units, Y down), its
+/// angle triple (`+0x24` pitch, the facing, `+0x28` roll) and its `+0x72`
+/// render scale, as both hosts' body models compose them - the inputs to
+/// `legaia_render_kernels::gte::ActorGtePlace::bones_at` under PSX mode.
+/// `None` for a body the placement leaves on the `f32` skin: no clip
+/// playing, or a floor clip ([`battle_actor_floor_clip`]) that reads its
+/// mesh space.
+pub fn battle_body_gte_inputs(
+    world: &World,
+    actor_idx: usize,
+) -> Option<([f32; 3], [u16; 3], f32)> {
+    let a = world.actors.get(actor_idx)?;
+    if a.battle_animation.is_none() || battle_actor_floor_clip(world, actor_idx).is_some() {
+        return None;
+    }
+    let (pos, facing) = world.battle_draw_root(actor_idx).unwrap_or((
+        [
+            f32::from(a.move_state.world_x),
+            f32::from(a.move_state.world_y),
+            f32::from(a.move_state.world_z),
+        ],
+        f32::from(a.battle.facing_angle & 0xFFF),
+    ));
+    let yaw = (facing.round() as i32).rem_euclid(4096) as u16;
+    Some((
+        pos,
+        [a.battle.render_pitch, yaw, a.battle.render_roll],
+        a.battle.render_scale_q12(),
+    ))
 }
 
 /// Plan this frame's arts after-image ghosts - the engine seat of the

@@ -40,9 +40,15 @@ impl<'m> DrawCtx<'_, 'm> {
                 .as_ref()
                 .or_else(|| store.color_meshes.get(cidx))
         {
+            // A GTE-placed half is world space, so its clip is too.
+            let placed = store.posed.player_exact && player_color_posed.is_some();
             if let Some(c) = effect_clip(
                 legaia_engine_field::object_tint::ActorTintKey::Player,
-                &app.actor_model(slot),
+                &if placed {
+                    Mat4::IDENTITY
+                } else {
+                    app.actor_model(slot)
+                },
             ) {
                 color_clip_marks.push((color_draws.len(), c));
             }
@@ -136,9 +142,13 @@ impl<'m> DrawCtx<'_, 'm> {
             let cue = w
                 .field_npc_draw_tint(d.slot as usize)
                 .and_then(tint_draw_cue);
+            // A GTE-placed body (`npc_exact`) is world space, so its clip is
+            // too.
+            let placed = !store.posed.npc_shattered.contains_key(&d.slot)
+                && store.npc_exact.contains_key(&d.slot);
             let npc_clip = effect_clip(
                 legaia_engine_field::object_tint::ActorTintKey::Npc(d.slot as usize),
-                &model,
+                if placed { &Mat4::IDENTITY } else { &model },
             );
             if let Some(c) = npc_clip {
                 // Both mesh halves push below; mark the slot each
@@ -457,6 +467,12 @@ impl<'m> DrawCtx<'_, 'm> {
                 // (the tint SM `FUN_80050120` has no arm for flag 5, so
                 // nothing pulses it).
                 let model = app.actor_model(i);
+                // A GTE-placed body (`PosedFrame::posed_exact`: the field
+                // player, a PSX-mode battle body) is already world space,
+                // world-scaled in battle: it draws through the camera alone,
+                // and its clip is world space.
+                let exact_body = store.posed.posed_exact.get(i).copied().unwrap_or(false)
+                    && posed_overrides.get(i).is_some_and(Option::is_some);
                 // Outside battle the player's op-`4C 81` draw tint
                 // rides the same per-draw cue seam.
                 let mut cue =
@@ -549,7 +565,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     && app.session.host.world.player_actor_slot == Some(i as u8)
                     && let Some(c) = effect_clip(
                         legaia_engine_field::object_tint::ActorTintKey::Player,
-                        &model,
+                        if exact_body { &Mat4::IDENTITY } else { &model },
                     )
                 {
                     clip_marks.push((draws.len(), c));
@@ -610,25 +626,21 @@ impl<'m> DrawCtx<'_, 'm> {
                     if let Some(&(_, c)) = clip_marks.last().filter(|(d, _)| *d == draws.len()) {
                         color_clip_marks.push((color_draws.len(), c));
                     }
+                    let color_exact = store
+                        .posed
+                        .battle_color_exact
+                        .get(i)
+                        .copied()
+                        .unwrap_or(false);
                     color_draws.push(ColorSceneDraw {
                         mesh: cmesh,
-                        mvp: actor_cam * model,
+                        mvp: if color_exact { cam } else { actor_cam * model },
                         cue,
                     });
                 }
-                // The field player's posed override already stands where
-                // the GTE puts it, in world space (`PosedFrame::player_exact`).
-                let exact_body = !in_battle
-                    && store.posed.player_exact
-                    && app.session.host.world.player_actor_slot == Some(i as u8)
-                    && posed_overrides.get(i).is_some_and(Option::is_some);
                 draws.push(SceneDraw {
                     mesh,
-                    mvp: if exact_body {
-                        actor_cam
-                    } else {
-                        actor_cam * model
-                    },
+                    mvp: if exact_body { cam } else { actor_cam * model },
                     cue,
                 });
             }
