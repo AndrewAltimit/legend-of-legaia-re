@@ -183,8 +183,10 @@ fn the_expander_writes_the_bytes_retail_writes() {
         return;
     };
     let mut rng = Rng(0x4558_5044);
+    // A name is empty now and then, so the copy loops' first-byte exits
+    // (`0x800367DC`, the nested member name's `0x80036824`) run.
     let word = |rng: &mut Rng, nest: bool| -> Vec<u8> {
-        let mut s: Vec<u8> = (0..1 + rng.below(6))
+        let mut s: Vec<u8> = (0..rng.below(7))
             .map(|_| b'A' + rng.below(26) as u8)
             .collect();
         if nest && rng.below(3) == 0 {
@@ -226,11 +228,21 @@ fn the_expander_writes_the_bytes_retail_writes() {
         assert!(w.len() < 8);
         put(&mut cpu, INLINE_NAMES + k * 8, &w);
     }
+    // The spell table's terminator row (`hi` byte `0x63`): a key past every
+    // row (`0xC5` with `lo >= 4`, or `hi >= 2`) stops the search on it and
+    // reads its name, as on the disc.
+    let tail = pool + 0xC00;
+    put(&mut cpu, tail, b"END");
+    cpu.mem.wr8(SPELLS_2D + 8 * 20, 0x63);
+    cpu.mem.wr8(SPELLS_2D + 8 * 20 + 1, 0);
+    cpu.mem.wr32(SPELLS_2D + 8 * 20 + 0xC, tail);
     let (mut nested, mut dropped, mut subs) = (0, 0, 0);
     for round in 0..20_000 {
         cpu.mem.wr8(LEADER, rng.below(3) as u8);
         let mut text = Vec::new();
-        for _ in 0..1 + rng.below(16) {
+        // An empty string now and then: the count pass and the copy pass
+        // both exit on the first byte (`0x80036530`, `0x800365B0`).
+        for _ in 0..rng.below(17) {
             match rng.below(14) {
                 0 => text.extend([0x5E, 0x2D + rng.below(0x26) as u8]),
                 1 => text.extend([0xCE, rng.below(0x26) as u8]),
@@ -239,9 +251,14 @@ fn the_expander_writes_the_bytes_retail_writes() {
                 4 => text.extend([0xC1, [0u8, 1, 2, 0x63][rng.below(4) as usize]]),
                 5 => text.extend([[0xC2u8, 0xC4][rng.below(2) as usize], rng.below(8) as u8]),
                 6 => text.extend([0xC3, rng.below(8) as u8]),
+                // Keys on the table and past it: `lo >= 4` misses its row,
+                // `hi >= 2` runs the `- 0x40` loop more than once.
                 7 => text.extend([
                     0xC5,
-                    [0u8, 1, 2, 3, 0x40, 0x41, 0x42, 0x43][rng.below(8) as usize],
+                    match rng.below(3) {
+                        0 => rng.below(0x100) as u8,
+                        _ => [0u8, 1, 2, 3, 0x40, 0x41, 0x42, 0x43][rng.below(8) as usize],
+                    },
                 ]),
                 8 => text.extend([0xC7, rng.below(8) as u8]),
                 // A lead the copy pass has no arm for: it goes through
