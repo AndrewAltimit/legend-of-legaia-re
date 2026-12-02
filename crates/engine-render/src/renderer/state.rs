@@ -47,6 +47,11 @@ pub struct Renderer {
     pub(super) temporal: std::cell::RefCell<temporal_aa::TemporalState>,
     /// This frame's temporal decision (`None` while no temporal frame runs).
     pub(super) temporal_frame: std::cell::Cell<Option<temporal_aa::TemporalFrame>>,
+    /// The spatial post-processing chain's passes and targets, built on the
+    /// first frame it runs ([`Renderer::set_post_fx`]).
+    pub(super) post_fx_pass: std::cell::RefCell<Option<post_fx::PostFxPass>>,
+    /// The spatial post-processing settings (default: every knob off).
+    pub(super) post_fx: std::cell::Cell<post_fx::PostFx>,
     /// The SSAO enhancement's pre-pass, passes and targets, built on the
     /// first frame it runs ([`Renderer::set_ssao`]).
     pub(super) ssao_pass: std::cell::RefCell<Option<ssao::SsaoPass>>,
@@ -480,13 +485,14 @@ impl Renderer {
     /// Whether the frame is read out as the 15-bit framebuffer PSX mode
     /// models (`psx_blend::scanout15`): PSX mode on the native target with
     /// none of the enhancement passes that lay a smooth term over that frame
-    /// (SSAO, bloom, the volumetric fog). The native present and the capture
-    /// both read it so.
+    /// (SSAO, bloom, spatial post-processing, the volumetric fog). The native
+    /// present and the capture both read it so.
     pub(super) fn scanout_15bit(&self) -> bool {
         self.psx_blend_rule() != 0
             && self.native.is_some()
             && !self.ssao_on.get()
             && !self.bloom_on.get()
+            && !self.post_fx.get().active()
             && !self.fog_volume_active.get()
     }
 

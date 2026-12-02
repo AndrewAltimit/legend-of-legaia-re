@@ -235,7 +235,7 @@ itself is the GPU's 5-bit arithmetic too, on the console's rule or the
 PCSX-Redux instrument's, and the native target presents and captures the
 frame as the 15-bit framebuffer it models (`fs_scanout15`). The play page's PSX
 target copies its frame to the canvas through the same readout, on the same gate:
-no SSAO, no bloom, no fog drawn over the frame. Read raw, a blended pixel keeps the
+no SSAO, no bloom, no spatial post-processing, no fog drawn over the frame. Read raw, a blended pixel keeps the
 background's low bits and stands up to seven levels off the window's; on the host
 pair's `cast` scene at a 4-level threshold the share of pixels apart is under 3%
 through the readout against about 17% read raw. The instrument stays the window's alone: the page scores
@@ -1000,7 +1000,8 @@ it off, and a scripted capture draws without it unless the flag names it.
 
 **Where it sits.** The 3D draws, the SSAO apply, the blend pass, the glow
 sprites, the volumetric fog and the bloom composite all land on an offscreen
-target; the resolve then writes the presented target, and every
+target; the resolve then writes the spatial chain's input (or, with the chain
+off, the presented target), and every
 screen-space layer (the attached-light pools, sprites, text, the composited
 ordering-table tail) draws after it, so the HUD never ghosts. A later
 spatial pass takes the resolved colour as it stands.
@@ -1087,6 +1088,66 @@ flipped, and the native motion against the kernel.
 and five motion texel loads, five bilinear history taps per pixel), plus the
 SSAO pre-pass when SSAO is off; below Native the 3D half itself draws
 `ratio^2` of the pixels.
+## Spatial post-processing (enhancement, NOT retail)
+
+`Renderer::set_post_fx` takes three knobs that filter the resolved 3D frame:
+spatial anti-aliasing (`SpatialAa`: off, FXAA, SMAA), contrast-adaptive
+sharpening (`0..=100` percent) and a colour-grade preset (`ColorGrade`: off,
+vivid, warm, cool, CRT gamma). **Every knob defaults off, and off IS the frame
+without it**: `post_fx_scene_target` stages nothing, no target is built and
+the scene is the single pass it always was. A GPU test
+(`tests/post_fx_gpu.rs`) holds that gate.
+
+With any knob on, the scene half of a `RenderTarget::Scene` frame - the 3D
+draws, the glow sprites, the volumetric fog, bloom's composite when bloom is
+on and the temporal resolve when temporal AA is on - lands in the chain's
+offscreen input, and `renderer/post_fx.rs` carries it onto the presented
+target:
+
+1. **anti-aliasing** - FXAA after the 3.11 "quality" variant (preset 29 step
+   lengths, sub-pixel weight 0.5, so the game's magnified textures stay
+   crisp), one pass; or SMAA 1x at the reference HIGH preset, three passes:
+   luma edge detection into an `RG8` target, blend weights (the diagonal
+   and orthogonal line searches, corner rounding) into an `RGBA8` target,
+   and neighbourhood blending;
+2. **sharpening** - AMD FidelityFX RCAS: a five-tap cross whose negative
+   lobe is capped so the result cannot leave the cross's range, damped where
+   the cross reads as noise; the strength maps to RCAS's `exp2(-stops)`
+   weight (`rcas_sharpness`, 2 stops at the first notch to 0 at 100%);
+3. **colour grade** - `GradeParams`: a display exponent (CRT gamma is
+   `2.5 / 2.2`), a white-balance gain normalised to keep a grey's luma
+   (warm, cool), vibrance and saturation about the pixel's luma, and a
+   smoothstep contrast curve blended in (vivid).
+
+Sharpening and the grade share the closing pass; with neither on, the
+anti-aliasing pass writes the presented target itself. Under a render scale
+the chain runs on the frame target, before the magnify to the window. The
+screen-space layers draw afterwards, so the HUD and text are never filtered.
+
+SMAA reads two lookup tables, the area texture (160 x 560, `RG8`) and the
+search texture (64 x 16, `R8`). `legaia_render_kernels::post_fx` generates
+them from ports of the reference repository's `AreaTex.py` and `SearchTex.py`
+(MIT) instead of embedding them; only the area texture's 1x subsample slice
+is filled. With `SMAA_REFERENCE_DIR` naming a directory holding the
+reference `AreaTex.h` and `SearchTex.h`, a test compares both byte for byte.
+
+The browser play page draws the same passes through
+`site/js/webgl-post-fx.js`, after bloom and before the screen-prim layer: it
+blits the finished default framebuffer into a texture, as bloom does, and
+takes the settings packet (`play_post_fx_params`) and the two lookup tables
+(`play_smaa_area_tex`, `play_smaa_search_tex`) from the engine. The
+`post_fx_parity` test evaluates all five fragment stages on both hosts
+through `shader_eval` over every pixel of a synthetic frame, SMAA's second
+and third passes over the edges and weights the native pass before them
+produced, and requires them to agree. Under PSX mode the chain stands the
+15-bit readout and the frame persistence down, as bloom does.
+
+**Cost.** FXAA: one full-resolution pass of up to 33 taps on an edge pixel
+and 5 elsewhere. SMAA: three full-resolution passes; the weight pass walks
+up to 16 steps each way on edge pixels only. The closing pass: 5 taps. Each
+adds one full-resolution copy target on the native host (two with both
+anti-aliasing and a closing pass, plus SMAA's edge and weight targets); the
+page adds one resolve blit.
 
 ## Screen-space ambient occlusion (enhancement, NOT retail)
 

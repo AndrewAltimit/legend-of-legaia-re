@@ -40,6 +40,9 @@ pub struct LaunchFidelity {
     /// Screen-space ambient occlusion (`--no-ssao` turns it off for the
     /// session).
     pub ssao: bool,
+    /// `--spatial-aa` / `--sharpen` / `--color-grade`: the spatial
+    /// post-processing knobs for the session, over the persisted options.
+    pub post_fx: PostFxLaunch,
     /// Pin every persisted engine-only option to its retail value for the
     /// session (`OptionsState::pin_retail`): the framing, the movement
     /// decode, the photosensitivity slew, the tile windows.
@@ -53,6 +56,17 @@ pub struct LaunchFidelity {
     /// fidelity: carried here so the one launch value reaches the window,
     /// and left at its default by both constructors below.
     pub window: WindowLaunch,
+}
+
+/// `play-window`'s spatial post-processing launch flags. `None` takes the
+/// persisted option (`OptionsState::spatial_aa` / `sharpen` /
+/// `color_grade`); a given value is pinned for the session, the way
+/// `--no-ssao` pins its knob, so it is not written back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PostFxLaunch {
+    pub spatial_aa: Option<legaia_engine_camera::post_fx::SpatialAa>,
+    pub sharpen: Option<u8>,
+    pub color_grade: Option<legaia_engine_camera::post_fx::ColorGrade>,
 }
 
 /// `play-window`'s window launch flags: `--fullscreen` / `--windowed` and
@@ -160,6 +174,7 @@ impl LaunchFidelity {
             occlusion_fade: true,
             volumetric_fog: true,
             ssao: true,
+            post_fx: PostFxLaunch::default(),
             retail: false,
             psx_render: false,
             window: WindowLaunch::default(),
@@ -180,6 +195,7 @@ impl LaunchFidelity {
             occlusion_fade: false,
             volumetric_fog: false,
             ssao: false,
+            post_fx: PostFxLaunch::default(),
             retail: true,
             psx_render: false,
             window: WindowLaunch::default(),

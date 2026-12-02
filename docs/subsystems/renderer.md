@@ -3882,8 +3882,8 @@ vertex at staging, and a pipeline constant on the text pass
 (`Renderer::psx_blend_rule`). A blended channel sits anywhere in its bin, so
 the native target's present and capture read the frame as the 15-bit
 framebuffer it models (`fs_scanout15`, `psx_blend::scanout15`) unless an
-enhancement pass (SSAO, bloom, the volumetric fog) has laid a smooth term
-over it. The play page's blend passes write the console's terms
+enhancement pass (SSAO, bloom, spatial post-processing, the volumetric fog)
+has laid a smooth term over it. The play page's blend passes write the console's terms
 (`semi_out` in `webgl-shaders.js`, the screen-primitive pass in `play-app.js`,
 `TmdRenderer._setSemiBlend`); it presents its blended bins as they are.
 

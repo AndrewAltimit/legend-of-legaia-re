@@ -52,6 +52,7 @@ pub mod play_minigames;
 pub mod play_name_entry;
 pub mod play_netplay;
 pub mod play_pack_modes;
+pub mod play_post_fx;
 pub mod play_quick_save;
 pub mod play_rumble;
 pub mod play_run_rules;

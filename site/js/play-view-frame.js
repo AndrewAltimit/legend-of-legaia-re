@@ -728,6 +728,11 @@
       } else if (typeof rt.play_taa_idle === 'function') {
         rt.play_taa_idle();
       }
+      /* Spatial post-processing (anti-aliasing, sharpening, the colour grade
+       * - an enhancement, off by default, the native renderer's post chain
+       * twin): over the bloomed, temporally resolved 3D frame, under the
+       * screen prims and HUD. */
+      if (!skipDraw && (this._fogFrameOk || this._venueFrame)) this._drawPostFx(rt);
       /* The expansion workbench preview's editor volumes, over the finished
        * field picture and under the screen prims (a no-op elsewhere). */
       if (this._editorFrame && this.editorOverlayOn) this._drawEditorOverlay();
@@ -1251,10 +1256,14 @@
       if (!this._passesUnavailable) this._passesUnavailable = new Set();
       if (this._passesUnavailable.has(id)) return;
       this._passesUnavailable.add(id);
-      const name = { ssao: 'Ambient occlusion', bloom: 'Bloom', volumetric_fog: 'Ground fog',
-        temporal_aa: 'Temporal AA' }[id] || id;
-      const box = { ssao: 'play-ssao', bloom: 'play-bloom', volumetric_fog: 'play-ground-fog',
-        temporal_aa: 'play-temporal-aa' }[id];
+      const name = {
+        ssao: 'Ambient occlusion', bloom: 'Bloom', volumetric_fog: 'Ground fog',
+        temporal_aa: 'Temporal AA', post_fx: 'Anti-aliasing and sharpening',
+      }[id] || id;
+      const box = {
+        ssao: 'play-ssao', bloom: 'play-bloom', volumetric_fog: 'play-ground-fog',
+        temporal_aa: 'play-temporal-aa', post_fx: 'play-spatial-aa',
+      }[id];
       if (typeof this._hotkeyNotice === 'function') {
         this._hotkeyNotice(`${name}: not available in this browser`);
       }
@@ -1298,6 +1307,35 @@
         r._taaBroken = true;
         try { console.warn('temporal aa pass disabled:', e); } catch (_) { /* no console */ }
         this._passUnavailable('temporal_aa');
+      }
+    }
+
+    /* Whether the spatial post chain draws this frame: the engine's packet
+     * (`play_post_fx_params`) is empty while every knob is off. */
+    _postFxWords(rt) {
+      if (this._postFxBroken || typeof rt.play_post_fx_params !== 'function') return null;
+      const w = rt.play_post_fx_params();
+      return w && w.length >= 12 ? w : null;
+    }
+
+    /* Anti-aliasing, sharpening and the colour grade over the finished 3D
+     * frame. SMAA's lookup tables come from the engine once; a driver that
+     * cannot link the passes disables them for the session. */
+    _drawPostFx(rt) {
+      const words = this._postFxWords(rt);
+      if (!words || typeof window.LegaiaPostFxPass !== 'function') return;
+      try {
+        if (!this._postFxPass) {
+          const luts = typeof rt.play_smaa_area_tex === 'function'
+            ? { area: rt.play_smaa_area_tex(), search: rt.play_smaa_search_tex() }
+            : null;
+          this._postFxPass = new window.LegaiaPostFxPass(this.renderer.gl, luts);
+        }
+        this._postFxPass.draw(words);
+      } catch (e) {
+        this._postFxBroken = true;
+        try { console.warn('post-fx pass disabled:', e); } catch (_) { /* no console */ }
+        this._passUnavailable('post_fx');
       }
     }
 

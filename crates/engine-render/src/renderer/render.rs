@@ -201,13 +201,27 @@ impl Renderer {
             RenderTarget::Scene(_) => self.bloom_scene_target(),
             _ => None,
         };
+        // The spatial post-processing enhancement (anti-aliasing,
+        // sharpening, the colour grade): the finished 3D half - bloom's
+        // composite and the temporal resolve included - lands in its input,
+        // and its chain writes `view`. `None` (every knob off, a non-scene
+        // target) leaves the frame as it was.
+        let post_target = match &target {
+            RenderTarget::Scene(_) => self.post_fx_scene_target(),
+            _ => None,
+        };
+        // The spatial chain's input, or `view` without one: where the
+        // temporal resolve (or, without it, bloom's composite or the 3D
+        // half) lands.
+        let resolved_view: &wgpu::TextureView = post_target.as_ref().unwrap_or(view);
         // The temporal enhancement: the 3D half (and the bloom composite)
-        // lands on its offscreen target, and its resolve writes `view`.
+        // lands on its offscreen target, and its resolve writes
+        // `resolved_view`.
         let temporal_target = temporal.and_then(|_| self.temporal_scene_target());
-        let scene_view: &wgpu::TextureView = bloom_target
-            .as_ref()
-            .or(temporal_target.as_ref())
-            .unwrap_or(view);
+        // Where bloom's composite (or, without bloom, the 3D half) lands.
+        let composite_view: &wgpu::TextureView =
+            temporal_target.as_ref().unwrap_or(resolved_view);
+        let scene_view: &wgpu::TextureView = bloom_target.as_ref().unwrap_or(composite_view);
         let mut enc = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -254,7 +268,10 @@ impl Renderer {
             let fog_split =
                 self.fog_volume_active.get() && matches!(target, RenderTarget::Scene(_));
             // Any of these enhancements ends the 3D half in a pass of its own.
-            let scene_split = fog_split || bloom_target.is_some() || temporal_target.is_some();
+            let scene_split = fog_split
+                || bloom_target.is_some()
+                || temporal_target.is_some()
+                || post_target.is_some();
             let depth_attachment = matches!(
                 target,
                 RenderTarget::Mesh { .. }
@@ -320,6 +337,7 @@ impl Renderer {
                 && self.psx_mode.get()
                 && bloom_target.is_none()
                 && temporal_target.is_none()
+                && post_target.is_none()
                 && matches!(target, RenderTarget::Scene(_));
             let viewport_fill = viewport_fill.is_some() && !persist;
             let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -668,23 +686,27 @@ impl Renderer {
                     // draw (depth-tested against them, writing none), before
                     // every screen-space layer and the HUD.
                     // Bloom then reads that finished 3D half and composites
-                    // it onto the presented target, under every screen layer.
+                    // it onto the presented target - or the post chain's
+                    // input, which the chain carries onto the presented
+                    // target - under every screen layer.
                     if scene_split {
                         drop(rp);
                         if fog_split {
                             self.encode_fog_volume_pass(&mut enc, scene_view, draw_vp);
                         }
                         if bloom_target.is_some() {
-                            self.encode_bloom_passes(
-                                &mut enc,
-                                temporal_target.as_ref().unwrap_or(view),
-                            );
+                            self.encode_bloom_passes(&mut enc, composite_view);
                         }
                         // Temporal AA: the finished 3D half, resolved
-                        // against the history onto `view`.
+                        // against the history onto the spatial chain's input
+                        // (or `view`).
                         if temporal_target.is_some() {
-                            self.encode_temporal(&mut enc, view, clear_rgba);
+                            self.encode_temporal(&mut enc, resolved_view, clear_rgba);
                             crate::profile::mark("taa");
+                        }
+                        // The spatial chain (AA, sharpen, grade) onto `view`.
+                        if post_target.is_some() {
+                            self.encode_post_fx_passes(&mut enc, view);
                         }
                         rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: Some("legaia frame pass (after fog / bloom / taa)"),

@@ -276,6 +276,9 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Enhancements | Ambient occlusion | `legaia-options.toml` | `Home` | on |
 | Enhancements | Temporal AA: off, TAA or DLSS (`--temporal-aa`) | `legaia-options.toml` | `Insert` | off |
 | Enhancements | Upscale quality: Native (DLAA), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
+| Enhancements | Anti-aliasing (off, FXAA, SMAA; `--spatial-aa`) | `legaia-options.toml` | - | off |
+| Enhancements | Sharpening (0-100%; `--sharpen`) | `legaia-options.toml` | - | off |
+| Enhancements | Colour grade (off, vivid, warm, cool, CRT gamma; `--color-grade`) | `legaia-options.toml` | - | off |
 | Enhancements | Ground fog | `legaia-options.toml` | `F9` | off |
 | Enhancements | See-through walls | `legaia-options.toml` | `F4` | on |
 | Enhancements | Smooth motion: cameras, walking, townsfolk and their animations, and the map screen move every frame (off = `--no-smooth-motion`) | `launcher.toml` | - | on |

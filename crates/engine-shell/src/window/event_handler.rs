@@ -121,6 +121,11 @@ impl ApplicationHandler for PlayWindowApp {
                     .temporal_aa_quality
                     .unwrap_or(self.options_state.temporal_aa_quality),
             );
+            r.set_post_fx(legaia_render_kernels::post_fx::PostFx {
+                aa: self.options_state.spatial_aa,
+                sharpen: self.options_state.sharpen,
+                grade: self.options_state.color_grade,
+            });
             // The window's own drawn-table price (`redraw_gpu_cost`), off a
             // CPU copy of every upload, is read only by the GPU-cost step
             // and the census's window-count source; the default census

@@ -223,6 +223,11 @@ impl PlayWindowApp {
                     .temporal_aa_quality
                     .unwrap_or(self.options_state.temporal_aa_quality),
             );
+            r.set_post_fx(legaia_render_kernels::post_fx::PostFx {
+                aa: self.options_state.spatial_aa,
+                sharpen: self.options_state.sharpen,
+                grade: self.options_state.color_grade,
+            });
         }
     }
 }

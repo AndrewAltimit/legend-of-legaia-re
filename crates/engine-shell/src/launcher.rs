@@ -1786,6 +1786,12 @@ pub enum OptionRow {
     /// (`OptionsState::temporal_aa_quality`).
     TemporalAaQuality,
     AmbientOcclusion,
+    /// Spatial anti-aliasing (`OptionsState::spatial_aa`).
+    SpatialAa,
+    /// Contrast-adaptive sharpening (`OptionsState::sharpen`).
+    Sharpen,
+    /// The colour-grade preset (`OptionsState::color_grade`).
+    ColorGrade,
     PsxRender,
     CameraDistance,
     PreciseMovement,
@@ -1831,7 +1837,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 57] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 60] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
@@ -1850,6 +1856,9 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 57] = [
     (None, OptionRow::AmbientOcclusion),
     (None, OptionRow::TemporalAa),
     (None, OptionRow::TemporalAaQuality),
+    (None, OptionRow::SpatialAa),
+    (None, OptionRow::Sharpen),
+    (None, OptionRow::ColorGrade),
     (None, OptionRow::GroundFog),
     (None, OptionRow::SeeThroughWalls),
     (None, OptionRow::SmoothMotion),
@@ -2023,6 +2032,9 @@ impl OptionRow {
             Self::AmbientOcclusion => "Ambient occlusion",
             Self::TemporalAa => "Temporal AA",
             Self::TemporalAaQuality => "Upscale quality",
+            Self::SpatialAa => "Anti-aliasing",
+            Self::Sharpen => "Sharpening",
+            Self::ColorGrade => "Colour grade",
             Self::PsxRender => "PlayStation pixel look",
             Self::CameraDistance => "Camera distance",
             Self::PreciseMovement => "Free-angle movement",
@@ -2128,6 +2140,18 @@ impl OptionRow {
             Self::AmbientOcclusion => {
                 "Soft contact shadows where walls meet floors and under characters. \
                  In game: Home."
+            }
+            Self::SpatialAa => {
+                "Smooths jagged edges of the 3D picture: FXAA is light, SMAA keeps \
+                 more detail. The HUD is never touched."
+            }
+            Self::Sharpen => {
+                "Crisper 3D detail, strongest at 100%. Most useful at a lower \
+                 Resolution or with anti-aliasing on."
+            }
+            Self::ColorGrade => {
+                "A colour look for the 3D picture: Vivid, Warm, Cool, or CRT gamma \
+                 (the darker midtones of a TV of the day)."
             }
             Self::PsxRender => {
                 "The PlayStation's own 320x240 picture, magnified, with its wobbling \
@@ -2361,6 +2385,15 @@ impl OptionRow {
             Self::AmbientOcclusion => on_off(opts.ssao),
             Self::TemporalAa => temporal_aa_label(opts.temporal_aa),
             Self::TemporalAaQuality => opts.temporal_aa_quality.display().to_string(),
+            Self::SpatialAa => opts.spatial_aa.title().to_string(),
+            Self::Sharpen => {
+                if opts.sharpen == 0 {
+                    "Off".to_string()
+                } else {
+                    format!("{}%", opts.sharpen)
+                }
+            }
+            Self::ColorGrade => opts.color_grade.title().to_string(),
             Self::PsxRender => on_off(s.switches.psx_render),
             Self::CameraDistance => capitalise(opts.camera_distance.label()),
             Self::PreciseMovement => on_off(opts.precise_movement),
@@ -2550,6 +2583,9 @@ impl OptionRow {
             Self::AmbientOcclusion => opts.ssao = o.ssao,
             Self::TemporalAa => opts.temporal_aa = o.temporal_aa,
             Self::TemporalAaQuality => opts.temporal_aa_quality = o.temporal_aa_quality,
+            Self::SpatialAa => opts.spatial_aa = o.spatial_aa,
+            Self::Sharpen => opts.sharpen = o.sharpen,
+            Self::ColorGrade => opts.color_grade = o.color_grade,
             Self::PsxRender => w.psx_render = d.psx_render,
             Self::CameraDistance => opts.camera_distance = o.camera_distance,
             Self::PreciseMovement => opts.precise_movement = o.precise_movement,
@@ -2651,6 +2687,11 @@ impl OptionRow {
             Self::SeeThroughWalls => opts.occlusion_fade ^= true,
             Self::GroundFog => opts.volumetric_fog ^= true,
             Self::Bloom => opts.bloom ^= true,
+            Self::SpatialAa => opts.spatial_aa = opts.spatial_aa.stepped(dir),
+            Self::Sharpen => {
+                opts.sharpen = legaia_engine_camera::post_fx::step_sharpen(opts.sharpen, dir)
+            }
+            Self::ColorGrade => opts.color_grade = opts.color_grade.stepped(dir),
             Self::AmbientOcclusion => opts.ssao ^= true,
             Self::TemporalAa => opts.temporal_aa = opts.temporal_aa.stepped(dir),
             Self::TemporalAaQuality => {
@@ -4011,6 +4052,9 @@ mod tests {
             Bloom => "play-bloom",
             AmbientOcclusion => "play-ssao",
             TemporalAa => "play-temporal-aa",
+            SpatialAa => "play-spatial-aa",
+            Sharpen => "play-sharpen",
+            ColorGrade => "play-color-grade",
             PsxRender => "play-psx-render",
             CameraDistance => "play-camera-distance",
             PreciseMovement => "play-precise-move",

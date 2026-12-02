@@ -1550,6 +1550,23 @@ pub(crate) enum Cmd {
         /// `Home` key.
         #[arg(long, default_value_t = false)]
         no_ssao: bool,
+        /// Spatial anti-aliasing ENHANCEMENT over the 3D picture for this
+        /// session: `off`, `fxaa` (one light pass) or `smaa` (SMAA 1x, more
+        /// detail kept). Off by default; the HUD is never filtered. The
+        /// launcher's Anti-aliasing row stores it.
+        #[arg(long, value_name = "MODE", value_parser = parse_spatial_aa)]
+        spatial_aa: Option<legaia_engine_camera::post_fx::SpatialAa>,
+        /// Contrast-adaptive sharpening ENHANCEMENT (AMD FidelityFX RCAS) of
+        /// the 3D picture for this session, 0..=100 percent (0 = none, the
+        /// default). The launcher's Sharpening row stores it.
+        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(0..=100))]
+        sharpen: Option<u8>,
+        /// Colour-grade ENHANCEMENT over the 3D picture for this session:
+        /// `off` (the default), `vivid`, `warm`, `cool` or `crt` (a CRT
+        /// television's 2.5 gamma shown on a 2.2 monitor). The launcher's
+        /// Colour grade row stores it.
+        #[arg(long, value_name = "PRESET", value_parser = parse_color_grade)]
+        color_grade: Option<legaia_engine_camera::post_fx::ColorGrade>,
         /// Start in PSX-faithful rasterisation: the whole frame drawn at the
         /// display's own 320x240 and magnified nearest-neighbour, with the
         /// vertex snap, the GPU's fill rule and 15-bit ordered dithering (the
@@ -1626,7 +1643,8 @@ pub(crate) enum Cmd {
         #[arg(long, value_name = "FILE")]
         ui_layout_file: Option<PathBuf>,
         /// Run retail-faithful: every enhancement off (enhanced lighting and
-        /// its shadows, bloom, ambient occlusion, the volumetric fog, the
+        /// its shadows, bloom, ambient occlusion, the spatial post-processing
+        /// (anti-aliasing, sharpening, colour grade), the volumetric fog, the
         /// occlusion fade, the entry pulse), every gameplay tweak and fix held
         /// at retail, and every persisted engine-only option pinned to its retail
         /// value for this session (retail camera distance, the 8-way movement
@@ -1638,7 +1656,8 @@ pub(crate) enum Cmd {
             long,
             default_value_t = false,
             conflicts_with_all = ["no_dynamic_lighting", "no_dyn_shadows",
-                "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "temporal_aa", "smart_monsters",
+                "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "temporal_aa",
+                "spatial_aa", "sharpen", "color_grade", "smart_monsters",
                 "arts_saved_list", "no_smooth_motion", "load_pauses", "no_instant_controls",
                 "no_shiny_seru", "flee_exp", "exp_rate", "gold_rate", "no_fortress_encounter_fix", "no_tetsu_spar_fix", "no_enemy_item_cursor_fix", "jewel_fix",
                 "no_hp_readout_guard", "heal_numerals", "no_stone_scale_fix", "no_bio_castle_approach", "spirit_ap", "damage_ap", "seru_catch_rate",
@@ -2175,6 +2194,16 @@ mod launch_switch_table_tests {
 fn parse_view_aspect(s: &str) -> Result<legaia_engine_camera::widescreen::ViewAspect, String> {
     legaia_engine_camera::widescreen::ViewAspect::from_label(s)
         .ok_or_else(|| format!("`{s}`: expected 4:3, 16:9, 16:10, 21:9 or window"))
+}
+
+fn parse_spatial_aa(s: &str) -> Result<legaia_engine_camera::post_fx::SpatialAa, String> {
+    legaia_engine_camera::post_fx::SpatialAa::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected off, fxaa or smaa"))
+}
+
+fn parse_color_grade(s: &str) -> Result<legaia_engine_camera::post_fx::ColorGrade, String> {
+    legaia_engine_camera::post_fx::ColorGrade::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected off, vivid, warm, cool or crt"))
 }
 
 fn parse_ui_layout(s: &str) -> Result<legaia_engine_camera::widescreen::UiLayoutPreset, String> {

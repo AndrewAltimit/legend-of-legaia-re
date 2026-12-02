@@ -571,14 +571,14 @@ void main() { o_color = texture(u_layer, v_uv); }
           /* A cast's frames build on earlier ones, the native window's
            * `Renderer::set_frame_persist`. The question is asked at the scene's
            * clear, after this frame's ticks, as the window asks it after its
-           * own; bloom reads the frame it adds to, so it stands the frames
-           * down, as the native renderer's bloom target does. */
+           * own; bloom and the post chain read the frame they filter, so they
+           * stand the frames down, as the native renderer's targets do. */
           const rt = this.rt;
           this._fogDrew = false;
           this._psxTarget.begin(typeof rt.play_cast_module_resident === 'function'
-            && rt.play_cast_module_resident(), !this.ssao && !this.bloom);
+            && rt.play_cast_module_resident(), !this.ssao && !this.bloom && !this._postFxWords(rt));
           this.renderer.loadFrameHook = () => {
-            if (this.bloom || typeof rt.play_cast_frame_persists !== 'function'
+            if (this.bloom || this._postFxWords(rt) || typeof rt.play_cast_frame_persists !== 'function'
               || !rt.play_cast_frame_persists()) return false;
             /* Two battle frames back, in presented frames: the native window's
              * `set_frame_persist_depth` off the same world word. */
@@ -602,9 +602,10 @@ void main() { o_color = texture(u_layer, v_uv); }
           this.renderer.sceneFlip = null;
           this.renderer.loadFrameHook = null;
           /* The 15-bit readout, on the native gate (`Renderer::scanout_15bit`):
-           * off under SSAO and bloom, which the window keys on their options,
-           * and under a frame the volumetric fog drew over. */
-          this._psxTarget.present(!this.ssao && !this.bloom && !this._fogDrew);
+           * off under SSAO, bloom and the spatial post chain, which the window
+           * keys on their options, and under a frame the volumetric fog drew
+           * over. */
+          this._psxTarget.present(!this.ssao && !this.bloom && !this._fogDrew && !this._postFxWords(this.rt));
         }
         return r;
       };

@@ -212,6 +212,8 @@ impl Renderer {
                 upscaler_reason,
             )),
             temporal_frame: std::cell::Cell::new(None),
+            post_fx_pass: std::cell::RefCell::new(None),
+            post_fx: std::cell::Cell::new(post_fx::PostFx::default()),
             ssao_pass: std::cell::RefCell::new(None),
             ssao_on: std::cell::Cell::new(false),
             ssao_camera: std::cell::Cell::new(None),

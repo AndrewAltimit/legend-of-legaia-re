@@ -314,6 +314,19 @@ pub struct OptionsState {
     /// The player's machine, like [`Self::render_scale`]: `pin_retail`
     /// leaves it.
     pub temporal_aa_quality: legaia_engine_camera::temporal_aa::UpscaleQuality,
+    /// Spatial anti-aliasing over the resolved 3D frame (engine-only,
+    /// non-retail): FXAA or SMAA 1x (`Renderer::set_post_fx` on the native
+    /// window, the page's selector; `--spatial-aa`). **Default off** while
+    /// the look matures. The HUD is never filtered. Pure presentation.
+    pub spatial_aa: legaia_engine_camera::post_fx::SpatialAa,
+    /// Contrast-adaptive sharpening (AMD FidelityFX RCAS) of the resolved
+    /// 3D frame, `0..=100` percent (engine-only, non-retail; `--sharpen`).
+    /// **Default 0** - no pass. Pure presentation.
+    pub sharpen: u8,
+    /// Colour-grade preset over the resolved 3D frame (engine-only,
+    /// non-retail; `--color-grade`): off, vivid, warm, cool or a CRT
+    /// television's gamma. **Default off**. Pure presentation.
+    pub color_grade: legaia_engine_camera::post_fx::ColorGrade,
     /// Native window: open borderless fullscreen (`F11` / `Alt+Enter` in
     /// `play-window`, `--fullscreen`; the launcher's row). Window chrome,
     /// not a render knob: the frame is drawn the same at any surface, and a
@@ -429,6 +442,9 @@ impl Default for OptionsState {
             ssao: true,
             temporal_aa: legaia_engine_camera::temporal_aa::TemporalAa::Off,
             temporal_aa_quality: legaia_engine_camera::temporal_aa::UpscaleQuality::Native,
+            spatial_aa: legaia_engine_camera::post_fx::SpatialAa::Off,
+            sharpen: 0,
+            color_grade: legaia_engine_camera::post_fx::ColorGrade::Off,
             fullscreen: false,
             ui_theme: UiTheme::System,
             window_scale: 3,
@@ -463,6 +479,9 @@ impl OptionsState {
         self.bloom = false;
         self.ssao = false;
         self.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Off;
+        self.spatial_aa = legaia_engine_camera::post_fx::SpatialAa::Off;
+        self.sharpen = 0;
+        self.color_grade = legaia_engine_camera::post_fx::ColorGrade::Off;
         self.view_aspect = legaia_engine_camera::widescreen::ViewAspect::Original;
         self.ui_layout = legaia_engine_camera::widescreen::UiLayoutPreset::Original;
     }
@@ -489,6 +508,9 @@ impl OptionsState {
         self.ssao = d.ssao;
         self.temporal_aa = d.temporal_aa;
         self.temporal_aa_quality = d.temporal_aa_quality;
+        self.spatial_aa = d.spatial_aa;
+        self.sharpen = d.sharpen;
+        self.color_grade = d.color_grade;
         self.view_aspect = d.view_aspect;
         self.render_scale = d.render_scale;
         self.pillarbox_cutscenes = d.pillarbox_cutscenes;
@@ -548,6 +570,15 @@ impl OptionsState {
         if knobs & TEMPORAL_AA != 0 {
             self.temporal_aa = from.temporal_aa;
         }
+        if knobs & SPATIAL_AA != 0 {
+            self.spatial_aa = from.spatial_aa;
+        }
+        if knobs & SHARPEN != 0 {
+            self.sharpen = from.sharpen;
+        }
+        if knobs & COLOR_GRADE != 0 {
+            self.color_grade = from.color_grade;
+        }
         if knobs & WIDESCREEN != 0 {
             self.view_aspect = from.view_aspect;
             self.ui_layout = from.ui_layout;
@@ -593,6 +624,15 @@ impl OptionsState {
         }
         if self.temporal_aa.is_on() {
             out.push("temporal_aa");
+        }
+        if self.spatial_aa != legaia_engine_camera::post_fx::SpatialAa::Off {
+            out.push("spatial_aa");
+        }
+        if self.sharpen > 0 {
+            out.push("sharpen");
+        }
+        if self.color_grade != legaia_engine_camera::post_fx::ColorGrade::Off {
+            out.push("color_grade");
         }
         if self.view_aspect != legaia_engine_camera::widescreen::ViewAspect::Original {
             out.push("view_aspect");
@@ -1462,6 +1502,12 @@ pub mod options_pin {
     pub const WIDESCREEN: u32 = 1 << 26;
     /// `temporal_aa`.
     pub const TEMPORAL_AA: u32 = 1 << 27;
+    /// `spatial_aa`.
+    pub const SPATIAL_AA: u32 = 1 << 28;
+    /// `sharpen`.
+    pub const SHARPEN: u32 = 1 << 29;
+    /// `color_grade`.
+    pub const COLOR_GRADE: u32 = 1 << 30;
     /// Every knob [`super::OptionsState::pin_retail`] writes.
     pub const RETAIL: u32 = CAMERA_DISTANCE
         | PRECISE_MOVEMENT
@@ -1475,7 +1521,10 @@ pub mod options_pin {
         | BLOOM
         | SSAO
         | WIDESCREEN
-        | TEMPORAL_AA;
+        | TEMPORAL_AA
+        | SPATIAL_AA
+        | SHARPEN
+        | COLOR_GRADE;
 }
 
 /// Session-only overrides of persisted options, and what to persist under
@@ -1787,6 +1836,47 @@ mod tests {
         let mut pinned = back.clone();
         pinned.pin_retail();
         assert!(!pinned.bloom);
+    }
+
+    /// The spatial post-processing knobs default off, persist by name, read
+    /// as off from a file written before they existed, are each a retail
+    /// deviation, and the retail pin clears them.
+    #[test]
+    fn post_fx_knobs_default_off_persist_and_pin() {
+        use legaia_engine_camera::post_fx::{ColorGrade, SpatialAa};
+        let opts = OptionsState::default();
+        assert_eq!(
+            (opts.spatial_aa, opts.sharpen, opts.color_grade),
+            (SpatialAa::Off, 0, ColorGrade::Off)
+        );
+        let old: OptionsState = toml::from_str("muted = true\n").unwrap();
+        assert_eq!(old.spatial_aa, SpatialAa::Off);
+        let on = OptionsState {
+            spatial_aa: SpatialAa::Smaa,
+            sharpen: 40,
+            color_grade: ColorGrade::CrtGamma,
+            ..opts
+        };
+        let text = toml::to_string(&on).unwrap();
+        assert!(text.contains("spatial_aa = \"smaa\"") && text.contains("color_grade = \"crt\""));
+        let back: OptionsState = toml::from_str(&text).unwrap();
+        assert_eq!(back, on);
+        let dev = back.retail_deviations();
+        for k in ["spatial_aa", "sharpen", "color_grade"] {
+            assert!(dev.contains(&k), "{k}");
+        }
+        let mut pinned = back.clone();
+        pinned.pin_retail();
+        assert_eq!(
+            (pinned.spatial_aa, pinned.sharpen, pinned.color_grade),
+            (SpatialAa::Off, 0, ColorGrade::Off)
+        );
+        // An unknown preset name drops that row alone.
+        let lenient = OptionsState::from_toml_lenient("color_grade = \"sepia\"\nsharpen = 20\n");
+        assert_eq!(
+            (lenient.color_grade, lenient.sharpen),
+            (ColorGrade::Off, 20)
+        );
     }
 
     /// SSAO defaults on, an options file written before the knob existed

@@ -20,6 +20,7 @@ mod dlss;
 mod fog_volume;
 mod letterbox;
 mod native_target;
+pub mod post_fx;
 mod render;
 pub mod ssao;
 mod state;
@@ -41,11 +42,14 @@ pub(crate) use fog_volume::FOG_SHADER_SRC;
 // The bloom passes' WGSL, for the host-parity test.
 #[cfg(test)]
 pub(crate) use bloom::BLOOM_SHADER_SRC;
-// The temporal resolve's WGSL, for the host-parity test.
 pub(crate) use letterbox::letterbox_scale;
 pub use native_target::{FILL_MIN_RATIO, PSX_DISPLAY_SIZE, PsxTexelRule, fill_target_for};
+// The spatial post-processing passes' WGSL, for the host-parity test.
+#[cfg(test)]
+pub(crate) use post_fx::POST_FX_SHADER_SRC;
 pub use render::CaptureImage;
 pub use state::*;
+// The temporal resolve's WGSL, for the host-parity test.
 #[cfg(test)]
 pub(crate) use temporal_aa::TAA_SHADER_SRC;
 pub use temporal_aa::{TemporalUpscaler, UpscaleInputs, dlss_unavailable_reason};

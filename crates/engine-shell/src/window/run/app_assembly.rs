@@ -381,6 +381,27 @@ impl PlayWindowApp {
             );
             self.options_state.temporal_aa = t;
         }
+        // `--spatial-aa` / `--sharpen` / `--color-grade`: the same
+        // session-only pin, set to the given value.
+        {
+            use legaia_engine_menus::options::options_pin;
+            let p = fidelity.post_fx;
+            if let Some(v) = p.spatial_aa {
+                self.options_pins
+                    .pin(&self.options_state, options_pin::SPATIAL_AA);
+                self.options_state.spatial_aa = v;
+            }
+            if let Some(v) = p.sharpen {
+                self.options_pins
+                    .pin(&self.options_state, options_pin::SHARPEN);
+                self.options_state.sharpen = v;
+            }
+            if let Some(v) = p.color_grade {
+                self.options_pins
+                    .pin(&self.options_state, options_pin::COLOR_GRADE);
+                self.options_state.color_grade = v;
+            }
+        }
         // `LEGAIA_BATTLE_CAMERA_OPTION=<0|1|2>`: the retail-compare image
         // child plays the capture's own Battle Camera word (`0x800846C0`).
         // Pinned like the fog: a session override, which neither a loaded

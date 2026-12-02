@@ -38,6 +38,7 @@ pub mod frame_persist;
 pub mod gte;
 pub mod move_strip;
 pub mod overworld_curvature;
+pub mod post_fx;
 pub mod prim_dispatch;
 pub mod prim_near_reject;
 pub mod scene_lighting;

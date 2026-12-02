@@ -20,6 +20,7 @@ pub mod camera_distance;
 pub mod camera_mover;
 pub mod camera_rel_actor;
 pub mod camera_rel_glide;
+pub mod post_fx;
 pub mod projection;
 pub mod psx_camera;
 pub mod retail_cam;
