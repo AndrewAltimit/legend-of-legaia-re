@@ -185,6 +185,8 @@
     <dt>A wash run twice</dt><dd>A battle's exit fade took the page's results box to black at twice the scene's rate: the page washed its text canvas and then composited it under the same fade.</dd>
     <dt>A layer closed on its draws, not its screen</dt><dd>A shop's last exit frames, its windows already gone, showed the frozen field on the page where the window stands on black: the overlay that paints the black closed itself once it had nothing to draw.</dd>
     <dt>A balloon left to a substitute</dt><dd>The window drew a pack map's place-name banner under the pause wipe. Retail's menu accept raises the engaged bit that ends a balloon with no parent link, which the engine's per-tick stand-in for the bit did not see, so the banner now ends on the press on both hosts.</dd>
+    <dt>A frame drawn by the menu&rsquo;s rules</dt><dd>While the pause menu&rsquo;s overlay loads, retail shows the stopped field&rsquo;s last frame, but the mode word was already the menu&rsquo;s, so each host drew that frame by the menu&rsquo;s rules its own way and a save crystal&rsquo;s spike drew over its pedestal on the page only. The hold draws by the field&rsquo;s rules now.</dd>
+    <dt>A seated corner&rsquo;s depth on one host</dt><dd>Under PSX rasterisation the GTE seats a corner behind the eye on screen. The window wrote it at the nearest depth and the page at the corner&rsquo;s seated distance; pairing the register limits by evaluation found it.</dd>
   </dl>
 </section>
 
@@ -205,7 +207,7 @@
   <h3 id="shapes-shading">One shading law, written twice and paired by evaluation</h3>
   <p>The fragment arithmetic is WGSL in the window and GLSL on the page, and no compiler relates the two. The parity tests parse both into one IR and run them on the CPU over the same grid, so the pairing is by evaluation, not by text:</p>
   <ul class="bullets">
-    <li><strong>The field mesh&rsquo;s both stages</strong>, with the depth each keys on: the window&rsquo;s reversed-Z depth decoded back to a view depth against the page&rsquo;s log-of-<code>w</code> key and its far-bucket slice, over the field&rsquo;s sorted cells, the far bucket and every draw-order key.</li>
+    <li><strong>The field mesh&rsquo;s both stages</strong>, the GTE&rsquo;s register limits among them, with the depth each keys on: the window&rsquo;s reversed-Z depth decoded back to a view depth against the page&rsquo;s log-of-<code>w</code> key and its far-bucket slice, over the field&rsquo;s sorted cells, the far bucket and every draw-order key.</li>
     <li><strong>The enhancement layer</strong>, the lamps&rsquo; shadow-map sampling included. Each host samples maps it rendered under its own light matrix and clip conventions, so the test renders one occluder into each host&rsquo;s map through that host&rsquo;s own matrix and samples both through the comparison filter both state.</li>
     <li><strong>The fog sheets&rsquo; both stages</strong>: the sheet stack, the distant haze layer and the spill&rsquo;s outward spread, then the wisps and the soft intersection.</li>
   </ul>
