@@ -3882,6 +3882,13 @@ arm's hold and ramp words off the state, and the front-end seat drives the save-
 a Load to the same frame of its result line, storing the level that session gives each frame, so the
 row reads `127` on both sides.
 
+`kor5_p2_5_pre_raise` is the one field row whose `track` misses, and it is the seed's history, not
+the port's music. Retail's field source holds `2028` open and stopped, its loaded index on the park's
+(`3086`), under a sub-op `9` select of `2033` waiting for its commit (flags `0x0001`): the occupant is
+what the scene played before Gaza's fight, which the field init after the fight's park left in the
+slot. The seed resumes the save into `kor5`, whose entry starts `2019`, and runs `P2[5]` to the same
+select of `2033`. Neither side sounds, and the commit replaces either occupant.
+
 <a id="the-load-fades-the-title-theme"></a>
 **The load fades the title theme.** A successful Load's "Load successful." line is the card manager's
 `LaunchFade` arm (sub-mode `0x16` of `FUN_801DD35C`), the arm the New Game's black runs too. While the
