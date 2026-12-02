@@ -673,7 +673,9 @@ pub fn save_select_chrome_draws_for(
     let corner_h = rects.panel_tl.3 as i32; // 4
     let edge_w = rects.panel_top.2 as i32; // 24
     let edge_h = rects.panel_top.3 as i32; // 4
-    let v_edge_h = rects.panel_left.3 as i32; // 21
+    // The 21-row interior, one short tile of the 24-row side cell (retail's
+    // `SPRT 4x21` from `(160, 4)` / `(188, 4)`).
+    let v_edge_h = (panel_h - 2 * corner_h).min(rects.panel_left.3 as i32);
 
     // --- Panel interior (drawn FIRST so the 9-slice border draws on top) ---
     // Retail emits 3 textured-gouraud quads sampling the same 32x29
@@ -776,9 +778,11 @@ pub fn save_select_chrome_draws_for(
     }
 
     // --- Left + right edges (single tall tile each) ---
+    let (lx, ly, lw, _) = rects.panel_left;
+    let (rx, ry, rw, _) = rects.panel_right;
     push(
         &mut out,
-        rects.panel_left,
+        (lx, ly, lw, v_edge_h as u32),
         panel_x,
         panel_y + corner_h,
         corner_w,
@@ -787,7 +791,7 @@ pub fn save_select_chrome_draws_for(
     );
     push(
         &mut out,
-        rects.panel_right,
+        (rx, ry, rw, v_edge_h as u32),
         panel_x + panel_w - corner_w,
         panel_y + corner_h,
         corner_w,
