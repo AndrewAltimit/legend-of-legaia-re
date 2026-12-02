@@ -810,7 +810,11 @@ pub fn apply_glides_spec(
     layers: &mut [&mut [TextDraw]],
     glides: &[Glide],
 ) {
-    let GroupRules { join, rules, .. } = spec.group(group);
+    let GroupRules {
+        join,
+        rules,
+        fit_height,
+    } = spec.group(group);
     let touch = *join == Join::Touch;
     if rules.is_empty() || !frame.is_wide() {
         return;
@@ -888,9 +892,13 @@ pub fn apply_glides_spec(
     let elem_of: Vec<Option<usize>> = (0..n)
         .map(|i| glide_of[i].is_none().then(|| root(&mut parent, i)))
         .collect();
+    // A composition group (the save screen) keeps its height inside the
+    // frame as the window-placed groups do: placed by the joined path's
+    // own nudge, a screen taller than the frame at the larger scale took it
+    // anyway and was centred off both edges.
     place(
         rules,
-        false,
+        *fit_height,
         true,
         frame,
         layers,

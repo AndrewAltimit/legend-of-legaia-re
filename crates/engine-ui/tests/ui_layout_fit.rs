@@ -21,10 +21,12 @@ use legaia_engine_ui::ui_layout::{
 use legaia_game_tables::menu_windows::window_ids as w;
 
 /// Surfaces the presets must fit: 16:9 at 720, 960 (the 4x capture), 1080,
-/// 1440 and 2160 lines; 21:9 at 960, 1080 and 1440; 16:10 at 960 and 1200;
-/// and a 1080p window less its decorations.
-const FRAMES: [(u32, u32); 11] = [
+/// 1440 and 2160 lines (and the 768-line laptop panel); 21:9 at
+/// 960, 1080 and 1440; 16:10 at 960 and 1200; and a 1080p window less its
+/// decorations.
+const FRAMES: [(u32, u32); 12] = [
     (1280, 720),
+    (1366, 768),
     (1708, 960),
     (1920, 1080),
     (2560, 1440),
@@ -163,6 +165,23 @@ fn screens() -> Vec<Screen> {
             group: UiGroup::Save,
             kind: Kind::Joined,
             rects: vec![[6, 4, 80, 29], [103, 4, 207, 29], [114, 96, 70, 32]],
+        },
+        Screen {
+            // A slot opened on a card: the tab, the location bar, the slot
+            // pill, the card's fifteen-block grid, the "Now checking" notice
+            // and the slot panel under it - a stage-high composition
+            // (measured off a 4x Original capture of `play-window`).
+            name: "pause save screen, slot open",
+            group: UiGroup::Save,
+            kind: Kind::Joined,
+            rects: vec![
+                [7, 5, 78, 26],
+                [104, 5, 205, 26],
+                [25, 42, 42, 13],
+                [104, 34, 187, 59],
+                [66, 95, 184, 42],
+                [9, 137, 298, 78],
+            ],
         },
         Screen {
             name: "gold shop",

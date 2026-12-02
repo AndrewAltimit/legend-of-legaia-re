@@ -1269,7 +1269,12 @@ Its rules also move vertically as one, so a tab never parts from the window
 under it. The pause menu's Save and Load screen is its own group (`save`):
 the save select's slot pills, hand, block grid and slot panel point at each
 other across the stage, so it is not parted; Wide leaves it, and Wide Large
-scales it whole about the stage centre where it fits. The arts chain editor,
+scales it whole about the stage centre where it fits. The save group is
+placed by joining its draws, not by window, and the joined path honours
+`fit_height` too: a slot opened on a card stands about 210 stage rows high,
+which at an eighth larger overruns a 720- or 960-line surface, so there it
+keeps the stage's scale. The title's Continue screen is not placed at all:
+it keeps the stage. The arts chain editor,
 one large window, keeps the centre and takes the menu's scale where it fits.
 
 **Wider list windows.** Where the frame has room, the Items and Magic list
