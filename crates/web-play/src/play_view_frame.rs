@@ -234,6 +234,20 @@ impl LegaiaRuntime {
         ))
     }
 
+    /// Whether the UI layout moves `group`'s windows on this canvas
+    /// (`ui_layout::places_windows`): the pause menu then clips by window.
+    pub(crate) fn ui_layout_places_windows(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        surface_w: u32,
+        surface_h: u32,
+    ) -> bool {
+        self.ui_layout_frame(surface_w, surface_h)
+            .is_some_and(|(preset, frame)| {
+                legaia_engine_ui::ui_layout::places_windows(preset, group, &frame)
+            })
+    }
+
     /// How many columns the pause menu's Items and Magic lists take on the
     /// canvas (`MenuRects::fitting_list_columns`): a column more where the
     /// UI layout has room for it, retail's one otherwise.

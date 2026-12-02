@@ -40,6 +40,7 @@ mod occlusion_fade_page;
 mod page_compose_ladder;
 mod passive_badge_page;
 mod pause_blip_timing_page;
+mod pause_slide_wide_layout;
 mod pause_window_slide;
 mod play_actor_tints_disc;
 mod play_audio_parity;

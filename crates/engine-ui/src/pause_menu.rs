@@ -2153,6 +2153,83 @@ pub fn clip_to_stage_with(
     }
 }
 
+/// [`clip_to_stage_with`] for a menu the widescreen UI layout places
+/// (`ui_layout::apply_windows_measured`): a draw that belongs to one of
+/// `windows` is kept whole while any part of its window is on the stage, and
+/// dropped (a zero-sized destination, its slot kept) once the window is
+/// wholly off it; a draw in no window clips as [`clip_to_stage_with`] does.
+///
+/// The layout moves each window to its place in the wide frame, so the
+/// stage's edge no longer lands on the frame's: trimmed at the stage, a
+/// window sliding in from its park showed the trimmed part as a cutout
+/// where the layout had put it, inside the frame. Whole, a window comes in
+/// complete from the frame it slid into; a parked window, off the stage,
+/// still shows nowhere.
+///
+/// A draw's window is the smallest of `windows` (stage rects, as drawn this
+/// frame) holding the whole draw, else the smallest holding its centre -
+/// the UI layout's own rule.
+pub fn clip_to_stage_by_window(
+    draws: &mut [TextDraw],
+    origin: (i32, i32),
+    scale: u32,
+    rects: &MenuRects,
+    windows: &[crate::ui_layout::WindowElement],
+) {
+    let s = scale.max(1) as f32;
+    let (ox, oy) = (origin.0 as f32, origin.1 as f32);
+    let stage = [
+        0.0,
+        0.0,
+        crate::BOOT_UI_STAGE_W as f32,
+        crate::BOOT_UI_STAGE_H as f32,
+    ];
+    let boxes: Vec<[f32; 4]> = windows
+        .iter()
+        .map(|w| {
+            let [x, y, ww, hh] = w.drawn.map(|v| v as f32);
+            [x, y, x + ww, y + hh]
+        })
+        .collect();
+    let on_stage =
+        |b: &[f32; 4]| b[0] < stage[2] && b[2] > stage[0] && b[1] < stage[3] && b[3] > stage[1];
+    let area = |b: &[f32; 4]| (b[2] - b[0]) * (b[3] - b[1]);
+    let mut loose: Vec<usize> = Vec::new();
+    for (i, d) in draws.iter_mut().enumerate() {
+        if d.dst.2 == 0 || d.dst.3 == 0 {
+            continue;
+        }
+        let r = [
+            (d.dst.0 as f32 - ox) / s,
+            (d.dst.1 as f32 - oy) / s,
+            (d.dst.0 as f32 + d.dst.2 as f32 - ox) / s,
+            (d.dst.1 as f32 + d.dst.3 as f32 - oy) / s,
+        ];
+        let (cx, cy) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+        let smallest = |holds: &dyn Fn(&[f32; 4]) -> bool| {
+            boxes
+                .iter()
+                .filter(|b| holds(b))
+                .min_by(|a, b| area(a).total_cmp(&area(b)))
+        };
+        let window = smallest(&|b| r[0] >= b[0] && r[1] >= b[1] && r[2] <= b[2] && r[3] <= b[3])
+            .or_else(|| smallest(&|b| cx >= b[0] && cx < b[2] && cy >= b[1] && cy < b[3]));
+        match window {
+            Some(b) if on_stage(b) => {}
+            Some(_) => d.dst = (d.dst.0, d.dst.1, 0, 0),
+            None => loose.push(i),
+        }
+    }
+    if loose.is_empty() {
+        return;
+    }
+    let mut rest: Vec<TextDraw> = loose.iter().map(|&i| draws[i]).collect();
+    clip_to_stage_with(&mut rest, origin, scale, rects);
+    for (&i, d) in loose.iter().zip(rest) {
+        draws[i] = d;
+    }
+}
+
 #[cfg(test)]
 mod clip_to_stage_tests {
     use super::*;
@@ -2181,6 +2258,87 @@ mod clip_to_stage_tests {
         assert_eq!((d[1].dst.2, d[1].dst.3), (0, 0));
         assert_eq!((d[2].dst, d[2].src), ((400, 10, 40, 16), (4, 4, 20, 8)));
         assert_eq!((d[3].dst, d[3].src), ((950, 470, 10, 10), (0, 0, 5, 5)));
+    }
+
+    fn window(drawn: [i32; 4]) -> crate::ui_layout::WindowElement {
+        crate::ui_layout::WindowElement {
+            drawn,
+            home: drawn,
+            role: crate::ui_layout::WindowRole::Open,
+        }
+    }
+
+    /// Placed by the UI layout, a window half off the stage keeps every
+    /// draw whole, a window wholly off it shows nothing, and a draw in no
+    /// window trims to the stage as before.
+    #[test]
+    fn windows_clip_whole_where_the_layout_places_them() {
+        // Stage scale 2 at x 320: a window from stage x -40 to 60 (half in),
+        // one at 330..400 (wholly past the right edge).
+        let windows = [window([-40, 10, 100, 50]), window([330, 10, 70, 50])];
+        let mut d = vec![
+            // In the half-in window, straddling the stage's left edge.
+            quad((300, 40, 40, 16), (0, 0, 20, 8)),
+            // In the half-in window, wholly in the margin.
+            quad((250, 40, 20, 16), (0, 0, 10, 8)),
+            // In the parked window.
+            quad((990, 40, 20, 16), (0, 0, 10, 8)),
+            // In no window, straddling the left edge.
+            quad((300, 400, 40, 16), (0, 0, 20, 8)),
+        ];
+        clip_to_stage_by_window(&mut d, (320, 0), 2, &MenuRects::default(), &windows);
+        assert_eq!(d[0].dst, (300, 40, 40, 16), "whole");
+        assert_eq!(d[1].dst, (250, 40, 20, 16), "whole");
+        assert_eq!(
+            (d[2].dst.2, d[2].dst.3),
+            (0, 0),
+            "a parked window shows nothing"
+        );
+        assert_eq!((d[3].dst, d[3].src), ((320, 400, 20, 16), (10, 0, 10, 8)));
+    }
+
+    /// The cut a lower-id window makes lands where the layout placed both:
+    /// moved apart, nothing is cut; moved onto each other, the cover cuts
+    /// the higher id's draw, by where the cover draws.
+    #[test]
+    fn occlusion_is_cut_where_the_windows_are_placed() {
+        // Window 3's frame (surface pixels) covers the left half of window
+        // 9's draw on the stage.
+        let frames = [(3, (0, 0, 50, 40)), (9, (25, 0, 100, 40))];
+        let before = vec![
+            quad((0, 0, 50, 40), (0, 0, 50, 40)),
+            quad((25, 10, 100, 10), (0, 0, 100, 10)),
+        ];
+        let ids = [Some(3), Some(9)];
+        // The layout moved window 3 away (x + 400): nothing cut.
+        let mut placed = before.clone();
+        placed[0].dst.0 += 400;
+        occlude_placed(
+            &mut [PlacedList {
+                placed: &mut placed,
+                before: &before,
+                at: 0,
+                ids: &ids,
+            }],
+            &frames,
+        );
+        assert_eq!(placed[1].dst, (25, 10, 100, 10));
+        // Left where it was: window 9's draw keeps its part right of 3.
+        let mut placed = before.clone();
+        occlude_placed(
+            &mut [PlacedList {
+                placed: &mut placed,
+                before: &before,
+                at: 0,
+                ids: &ids,
+            }],
+            &frames,
+        );
+        assert_eq!(
+            (placed[1].dst, placed[1].src),
+            ((50, 10, 75, 10), (25, 0, 75, 10))
+        );
+        assert_eq!(placed[0].dst, (0, 0, 50, 40), "the lower id is never cut");
     }
 }
 
@@ -2220,6 +2378,13 @@ type StageRect = (i32, i32, i32, i32);
 pub struct PauseScreenCarry {
     last: Option<(Vec<TextDraw>, LiveWindowOrigins)>,
     carried: usize,
+    /// Leave the windows' overlap to [`occlude_placed`]
+    /// ([`Self::set_defer_occlusion`]).
+    defer: bool,
+    /// The last [`Self::frame`]'s windows: each output draw's window (empty
+    /// when the frame carried nothing) and every window's frame, surface
+    /// pixels, ascending id with the closing ones after.
+    windows: (Vec<Option<usize>>, Vec<(usize, StageRect)>),
 }
 
 impl PauseScreenCarry {
@@ -2241,6 +2406,7 @@ impl PauseScreenCarry {
         scale: u32,
     ) -> Vec<TextDraw> {
         self.carried = 0;
+        self.windows = Default::default();
         let Some(origins) = origins else {
             self.last = None;
             return now;
@@ -2326,6 +2492,14 @@ impl PauseScreenCarry {
         // draw every text quad after every sprite, so a draw keeps only what
         // no lower window's frame covers.
         let mut out = Vec::with_capacity(tagged.len());
+        if self.defer {
+            // The UI layout places the two screens apart: their overlap is
+            // where they land, cut there ([`occlude_placed`]).
+            self.carried = tagged.iter().filter(|t| t.0).count();
+            self.windows = (tagged.iter().map(|t| t.1).collect(), frames);
+            out.extend(tagged.into_iter().map(|t| t.2));
+            return out;
+        }
         for (carried, id, d) in tagged {
             let Some(id) = id else {
                 out.push(d);
@@ -2354,6 +2528,146 @@ impl PauseScreenCarry {
     /// windows overlap.
     pub fn carried(&self) -> usize {
         self.carried
+    }
+
+    /// Hold the cut where one window covers another for after the UI layout
+    /// ([`occlude_placed`]): a host whose layout moves the windows
+    /// (`ui_layout::places_windows`) raises it before [`Self::frame`].
+    ///
+    /// Cut where the windows stand on the stage, a window the layout then
+    /// moved away from the one that covered it showed the cut as a hole:
+    /// the leaving screen and the new one are placed as two compositions,
+    /// so where they overlap on the stage is not where they overlap in the
+    /// frame. Off (the default), [`Self::frame`] cuts on the stage, as the
+    /// retail-placed menu needs.
+    pub fn set_defer_occlusion(&mut self, on: bool) {
+        self.defer = on;
+    }
+
+    /// The last deferred [`Self::frame`]'s windows: each output draw's
+    /// window and every window's frame on the stage (surface pixels). Empty
+    /// when the frame cut on the stage or carried nothing.
+    pub fn placed_windows(&self) -> (&[Option<usize>], &[WindowFrame]) {
+        (&self.windows.0, &self.windows.1)
+    }
+}
+
+/// A window's id and its frame `(x, y, w, h)`, surface pixels.
+pub type WindowFrame = (usize, (i32, i32, i32, i32));
+
+/// One draw list's part in [`occlude_placed`]: the list as placed, the same
+/// list before the UI layout moved it (index for index), and where a carry's
+/// output starts in it with each of its draws' windows
+/// ([`PauseScreenCarry::placed_windows`]).
+pub struct PlacedList<'a> {
+    pub placed: &'a mut [TextDraw],
+    pub before: &'a [TextDraw],
+    pub at: usize,
+    pub ids: &'a [Option<usize>],
+}
+
+/// Cut each window's draws where a lower-id window covers them, where the
+/// UI layout has placed both: the cut [`PauseScreenCarry::frame`] makes on
+/// the stage, made in the frame instead
+/// ([`PauseScreenCarry::set_defer_occlusion`]). Retail draws the lowest id
+/// on top, and the hosts draw every text quad after every sprite.
+///
+/// Each window's place is read off one of its draws, before the layout and
+/// after: the layout moves a window as a whole, by one scale and offset.
+/// `frames` are [`PauseScreenCarry::placed_windows`]'s. A draw a cover
+/// would split in two keeps its larger part: the lists are placed in
+/// place, so no draw can be added.
+pub fn occlude_placed(lists: &mut [PlacedList<'_>], frames: &[WindowFrame]) {
+    if frames.is_empty() {
+        return;
+    }
+    // Each window's frame where the layout put it: the scale and offset
+    // most of its draws agree on (a draw the stage clip trimmed reads
+    // another).
+    let placed_frame = |id: usize, f: (i32, i32, i32, i32), lists: &[PlacedList<'_>]| {
+        let mut votes: std::collections::HashMap<(i32, i32, i32), usize> = Default::default();
+        for l in lists {
+            for (k, wid) in l.ids.iter().enumerate() {
+                if *wid != Some(id) {
+                    continue;
+                }
+                let i = l.at + k;
+                let (Some(a), Some(b)) = (l.before.get(i), l.placed.get(i)) else {
+                    continue;
+                };
+                if a.dst.2 == 0 || a.dst.3 == 0 || b.dst.2 == 0 || b.dst.3 == 0 {
+                    continue;
+                }
+                let k = b.dst.2 as f32 / a.dst.2 as f32;
+                let ox = b.dst.0 as f32 - a.dst.0 as f32 * k;
+                let oy = b.dst.1 as f32 - a.dst.1 as f32 * k;
+                let key = (
+                    (k * 64.0).round() as i32,
+                    ox.round() as i32,
+                    oy.round() as i32,
+                );
+                *votes.entry(key).or_default() += 1;
+            }
+        }
+        let ((k64, ox, oy), _) = votes.into_iter().max_by_key(|&(key, n)| (n, key))?;
+        let k = k64 as f32 / 64.0;
+        let (ox, oy) = (ox as f32, oy as f32);
+        let x0 = (f.0 as f32 * k + ox).round() as i32;
+        let y0 = (f.1 as f32 * k + oy).round() as i32;
+        let x1 = ((f.0 + f.2) as f32 * k + ox).round() as i32;
+        let y1 = ((f.1 + f.3) as f32 * k + oy).round() as i32;
+        Some((x0, y0, x1 - x0, y1 - y0))
+    };
+    let placed: Vec<(usize, (i32, i32, i32, i32))> = frames
+        .iter()
+        .filter_map(|&(id, f)| placed_frame(id, f, lists).map(|r| (id, r)))
+        .collect();
+    // A window covers only where it draws: a frame reaching past what the
+    // window draws (window 3's descriptor stands taller than its chrome)
+    // cut a hole in the window under it.
+    let placed: Vec<(usize, (i32, i32, i32, i32))> = placed
+        .into_iter()
+        .filter_map(|(id, (fx, fy, fw, fh))| {
+            let mut b: Option<(i32, i32, i32, i32)> = None;
+            for l in lists.iter() {
+                for (k, wid) in l.ids.iter().enumerate() {
+                    let Some(d) = l.placed.get(l.at + k) else {
+                        continue;
+                    };
+                    if *wid != Some(id) || d.dst.2 == 0 || d.dst.3 == 0 {
+                        continue;
+                    }
+                    let (x0, y0) = (d.dst.0, d.dst.1);
+                    let (x1, y1) = (x0 + d.dst.2 as i32, y0 + d.dst.3 as i32);
+                    b = Some(b.map_or((x0, y0, x1, y1), |(a0, b0, a1, b1)| {
+                        (a0.min(x0), b0.min(y0), a1.max(x1), b1.max(y1))
+                    }));
+                }
+            }
+            let (bx0, by0, bx1, by1) = b?;
+            let (x0, y0) = (fx.max(bx0), fy.max(by0));
+            let (x1, y1) = ((fx + fw).min(bx1), (fy + fh).min(by1));
+            (x1 > x0 && y1 > y0).then_some((id, (x0, y0, x1 - x0, y1 - y0)))
+        })
+        .collect();
+    for l in lists.iter_mut() {
+        for (k, wid) in l.ids.iter().enumerate() {
+            let Some(id) = *wid else { continue };
+            let Some(d) = l.placed.get_mut(l.at + k) else {
+                continue;
+            };
+            for &(_, f) in placed.iter().filter(|(v, _)| *v < id) {
+                let mut parts = Vec::with_capacity(4);
+                clip_quad_outside(*d, f, &mut parts);
+                *d = parts
+                    .into_iter()
+                    .max_by_key(|p| u64::from(p.dst.2) * u64::from(p.dst.3))
+                    .unwrap_or(TextDraw {
+                        dst: (d.dst.0, d.dst.1, 0, 0),
+                        ..*d
+                    });
+            }
+        }
     }
 }
 

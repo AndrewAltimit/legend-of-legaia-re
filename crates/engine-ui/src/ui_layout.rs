@@ -996,6 +996,17 @@ pub fn apply_windows_measured(
     });
 }
 
+/// Whether [`apply_windows_measured`] moves `group`'s windows on `frame`
+/// under `preset`: a revamped preset with rules for the group on a frame
+/// with room ([`LayoutFrame::is_wide`]). Where it does, a host clips the
+/// menu by window (`pause_menu::clip_to_stage_by_window`); where it does
+/// not, the stage's edge is the frame's and the menu clips to the stage.
+pub fn places_windows(preset: UiLayoutPreset, group: UiGroup, frame: &LayoutFrame) -> bool {
+    preset != UiLayoutPreset::Original
+        && frame.is_wide()
+        && with_spec(preset, |spec| !spec.group(group).rules.is_empty())
+}
+
 /// [`apply_windows`] with an explicit spec (and, as
 /// [`apply_windows_measured`], what the host measured; a default
 /// [`Measure`] measures the lists as they are).

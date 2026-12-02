@@ -1127,7 +1127,9 @@ lowest open window its corner stands in. Filmed against retail
 open and close agree at about `0.99` of pixels. It is a draw rule only: the
 pad reaches the screens on the frames it did. Both hosts
 clip the menu's quads to the 320x240 stage (`pause_menu::clip_to_stage`), so
-a parked or sliding window never shows in a wide surface's margins. The
+a parked or sliding window never shows in a wide surface's margins. Under a
+widescreen UI layout the clip and the overlap order follow the placed windows
+instead ([renderer-port.md](renderer-port.md)). The
 menu-overlay loads either side of the menu, about `50` and `65` black vsyncs
 on retail, are not modelled
 ([save-screen.md](save-screen.md#outer-dispatcher-fun_801dc6b4)).

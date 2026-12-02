@@ -172,6 +172,17 @@ impl PlayWindowApp {
             .pause_windows_closing(&closing, pending)
     }
 
+    /// Whether the UI layout moves the pause menu's windows this frame
+    /// (`ui_layout::places_windows` for the menu, the settled Save screen
+    /// aside): the menu then clips by window
+    /// (`pause_menu::clip_to_stage_by_window`).
+    pub(super) fn pause_menu_placed_by_window(&self, w: u32, h: u32) -> bool {
+        let group = legaia_engine_ui::ui_layout::UiGroup::Menu;
+        let frame = self.ui_layout_frame(w, h);
+        legaia_engine_ui::ui_layout::places_windows(self.ui_layout(), group, &frame)
+            && !(self.pause_save_screen_up() && self.pause_menu_windows(w, h).is_empty())
+    }
+
     /// Whether the pause menu's Save / Load screen owns the frame (the save
     /// select's composition, placed as `UiGroup::Save`).
     pub(super) fn pause_save_screen_up(&self) -> bool {

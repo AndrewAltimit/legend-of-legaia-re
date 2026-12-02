@@ -424,6 +424,31 @@ impl PlayWindowApp {
                     },
                     &windows,
                 );
+                // Windows cover one another where the layout put them.
+                let (sprite_c, text_c) = (
+                    self.pause_sprite_carry.borrow(),
+                    self.pause_text_carry.borrow(),
+                );
+                let (sprite_ids, frames) = sprite_c.placed_windows();
+                let (text_ids, _) = text_c.placed_windows();
+                let menu_range = hud_groups.menu.clone();
+                legaia_engine_ui::pause_menu::occlude_placed(
+                    &mut [
+                        legaia_engine_ui::pause_menu::PlacedList {
+                            placed: &mut menu_chrome,
+                            before: &menu_chrome_whole,
+                            at: 0,
+                            ids: sprite_ids,
+                        },
+                        legaia_engine_ui::pause_menu::PlacedList {
+                            placed: &mut hud[menu_range],
+                            before: text_whole,
+                            at: 0,
+                            ids: text_ids,
+                        },
+                    ],
+                    frames,
+                );
             }
         }
         save_chrome_draw_vec.extend(spoils_chrome);

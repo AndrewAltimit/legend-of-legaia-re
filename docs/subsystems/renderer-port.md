@@ -1226,6 +1226,22 @@ the margins), so they hand the layout the lists before the clip as well
 the stage's edge grew its screen frame by frame, and a screen too tall for
 the larger scale at rest took it until the window had nearly landed.
 
+Where the layout places the menu by window, the clip and the overlap order
+follow the windows, not the stage. The layout moves each window to its place
+in the wide frame, so the stage's edge and where two windows overlap on the
+stage are no longer where the frame shows them: trimmed at the stage, a
+window coming in from its park showed the trimmed part as a cutout inside the
+frame, and cut where a window of the other screen covered it on the stage, a
+leaving window showed a hole where that window no longer was. So the hosts
+keep a window's draws whole while any of it is on the stage and drop them
+once it is wholly off (`pause_menu::clip_to_stage_by_window`; a draw in no
+window still trims to the stage), and the screen carry leaves the overlap to
+after the layout (`PauseScreenCarry::set_defer_occlusion`), which cuts each
+draw under every lower-id window where both were placed and only as far as
+the covering window draws (`pause_menu::occlude_placed`). The original layout,
+and a frame with no room to rearrange, keep the stage clip and the stage-space
+cut.
+
 **The shipped presets.** In battle the outer roster panels take the frame's
 sides, the breadcrumb trail and the acting member's plaque take the top left
 and the target plaque the top right; everything else - the middle panel, the
