@@ -359,9 +359,9 @@ pub struct SaveMenuAtlasRects {
     pub panel_top: (u32, u32, u32, u32),
     /// Panel bottom edge tile (24x4).
     pub panel_bot: (u32, u32, u32, u32),
-    /// Panel left edge tile (4x21).
+    /// Panel left edge tile (4x24).
     pub panel_left: (u32, u32, u32, u32),
-    /// Panel right edge tile (4x21).
+    /// Panel right edge tile (4x24).
     pub panel_right: (u32, u32, u32, u32),
     /// SLOT 1 pill source rect (CLUT 7, bright blue).
     pub slot1: (u32, u32, u32, u32),
@@ -599,7 +599,7 @@ pub fn hud_digit_rect(strip: (u32, u32, u32, u32), d: u32) -> Option<(u32, u32, 
 ///
 /// Retail composes the 81×29 panel from 14 textured-sprite primitives
 /// - 4 corners (4×4 each), top + bottom edges (24×4 repeated 3× with
-///   a 1×4 remainder), and left + right edges (4×21). This function
+///   a 1×4 remainder), and left + right edges (4×24, the last tile cut short). This function
 ///   reproduces that composition exactly, pulling tiles from the
 ///   system-UI sprite sheet at the byte-pinned source rects in
 ///   `legaia_ui_formats::title_pak::OVERLAY_SYSTEM_UI_PANEL_*`.

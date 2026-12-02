@@ -291,11 +291,17 @@ pub const OVERLAY_SYSTEM_UI_PANEL_TOP: (u32, u32, u32, u32) = (164, 0, 24, 4);
 /// Panel **bottom edge** tile - same dimensions as
 /// [`OVERLAY_SYSTEM_UI_PANEL_TOP`], 24 pixels lower.
 pub const OVERLAY_SYSTEM_UI_PANEL_BOT: (u32, u32, u32, u32) = (164, 28, 24, 4);
-/// Panel **left edge** tile - height matches the panel content
-/// area (retail's load-screen panel uses height=21).
-pub const OVERLAY_SYSTEM_UI_PANEL_LEFT: (u32, u32, u32, u32) = (160, 4, 4, 21);
+/// Panel **left edge** tile: the 24 rows between the corners
+/// (`v 4..28`), stacked down the side at a 24-row stride with a shorter
+/// last tile, as the top edge strides across. Retail's display lists draw
+/// every window side as `SPRT 4x24` from `(160, 4)` / `(188, 4)` plus one
+/// remainder sprite (`load_grid_endgame_card`'s info panel: three full
+/// tiles at `y 140 / 164 / 188`; `menu_items_conc_retail`'s windows the
+/// same with a 22-row remainder). The load screen's 29-tall panel has a
+/// 21-row interior, which the remainder covers.
+pub const OVERLAY_SYSTEM_UI_PANEL_LEFT: (u32, u32, u32, u32) = (160, 4, 4, 24);
 /// Panel **right edge** tile.
-pub const OVERLAY_SYSTEM_UI_PANEL_RIGHT: (u32, u32, u32, u32) = (188, 4, 4, 21);
+pub const OVERLAY_SYSTEM_UI_PANEL_RIGHT: (u32, u32, u32, u32) = (188, 4, 4, 24);
 
 /// Retail framebuffer placement of the load-screen panel: dst
 /// origin `(6, 4)` with overall size `81 x 29` pixels. Engines that
@@ -1182,9 +1188,9 @@ mod tests {
         for edge in [OVERLAY_SYSTEM_UI_PANEL_TOP, OVERLAY_SYSTEM_UI_PANEL_BOT] {
             assert_eq!((edge.2, edge.3), (24, 4));
         }
-        // Left + right edge tiles share dimensions: 4x21.
+        // Left + right edge tiles share dimensions: 4x24.
         for edge in [OVERLAY_SYSTEM_UI_PANEL_LEFT, OVERLAY_SYSTEM_UI_PANEL_RIGHT] {
-            assert_eq!((edge.2, edge.3), (4, 21));
+            assert_eq!((edge.2, edge.3), (4, 24));
         }
 
         // Top edge tiles between the two 4-wide corners must cover
@@ -1193,10 +1199,10 @@ mod tests {
         assert_eq!(panel_w - 2 * tl_w, 73);
         assert_eq!(3 * OVERLAY_SYSTEM_UI_PANEL_TOP.2 + 1, 73);
 
-        // Vertical content between top + bottom edges must be 21
-        // (panel_h=29, minus two 4-tall edge bands = 21).
+        // Vertical content between top + bottom edges is 21 (panel_h=29,
+        // minus two 4-tall edge bands), one remainder tile of the 24-row
+        // side.
         assert_eq!(panel_h - 2 * OVERLAY_SYSTEM_UI_PANEL_TOP.3, 21);
-        assert_eq!(OVERLAY_SYSTEM_UI_PANEL_LEFT.3, 21);
-        assert_eq!(OVERLAY_SYSTEM_UI_PANEL_RIGHT.3, 21);
+        assert!(OVERLAY_SYSTEM_UI_PANEL_LEFT.3 >= 21);
     }
 }

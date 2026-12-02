@@ -66,11 +66,11 @@ impl SaveMenuAtlas {
     pub fn band_panel_bot(&self) -> (u32, u32, u32, u32) {
         title_pak::OVERLAY_SYSTEM_UI_PANEL_BOT
     }
-    /// Panel left edge tile (4x21).
+    /// Panel left edge tile (4x24).
     pub fn band_panel_left(&self) -> (u32, u32, u32, u32) {
         title_pak::OVERLAY_SYSTEM_UI_PANEL_LEFT
     }
-    /// Panel right edge tile (4x21).
+    /// Panel right edge tile (4x24).
     pub fn band_panel_right(&self) -> (u32, u32, u32, u32) {
         title_pak::OVERLAY_SYSTEM_UI_PANEL_RIGHT
     }
