@@ -70,6 +70,10 @@ pub struct RetailScript {
     /// actor (`C7 <t> <x> <z> <mode>`): the target byte, the tile and the
     /// walker's distance left to it ([`tile_walk`]).
     pub tile_walk: Option<(u8, i32, i32, i32)>,
+    /// Parked on a cross-context op whose target placement still turns on a
+    /// FaceTarget leg: the target byte and the leg's spent budget frames
+    /// `+0x54` ([`turning_target`]).
+    pub face: Option<(u8, i16)>,
 }
 
 /// A record parked on a walk wait (`B3 <t> 0A`, the test of the halt bit
@@ -165,6 +169,37 @@ fn walking_target(ram: &[u8], nodes: &[u32], op: u8, target: Option<u8>) -> Opti
                 .then_some((target, FACE_LANDED));
         }
         (leg[0] & 0x80 != 0 && matches!(leg[0] & 0x7F, 0x37 | 0x41))
+            .then(|| (target, game_anchors::i16_at(ram, n + 0x54)))
+    })
+}
+
+/// A gate op aimed at a placement still turning on a FaceTarget leg: the op
+/// at the PC is a cross-context one aimed at the node whose flat index
+/// `+0x50` is the target byte, and that node carries the halt bit with
+/// `CC <id> 85|8E|8F` seated on its `+0x94`. The record runs on past the arm
+/// (`0x801E2148..0x801E21DC`) and the dispatcher prologue returns its next op
+/// on that actor at its own PC every frame until the leg's terminal frame
+/// drops the halt (`FUN_8003774C`, `0x80038004`), so the PC says nothing about
+/// how far the turn has run; its `+0x54` (the frame step a tick) does.
+/// `conc3_ceremony_mist_monsters` is parked on `B2 40 18` with flat 64 six
+/// frames into the `CC 40 85 0F 00 3D` before it, and flat 61 twelve into
+/// the `CC 3D 85 0F 00 40` two passes earlier; met on the PC alone, the
+/// engine's frame stood flat 61's turn one pass past the displayed frame's.
+fn turning_target(ram: &[u8], nodes: &[u32], op: u8, target: Option<u8>) -> Option<(u8, i16)> {
+    if op & 0x80 == 0 {
+        return None;
+    }
+    let target = target.filter(|&t| t != 0xF8 && t != 0xFB)?;
+    nodes.iter().find_map(|&n| {
+        if game_anchors::u32_at(ram, n + 0x0C) != FIELD_ACTOR_TICK
+            || game_anchors::u16_at(ram, n + 0x50) != u16::from(target)
+            || game_anchors::u32_at(ram, n + 0x10) & HALT == 0
+        {
+            return None;
+        }
+        let seat = game_anchors::u32_at(ram, n + 0x94);
+        let leg = in_ram(seat).then(|| bytes_at(ram, seat, 3)).flatten()?;
+        (leg[..2] == [0xCC, target] && matches!(leg[2], 0x85 | 0x8E | 0x8F))
             .then(|| (target, game_anchors::i16_at(ram, n + 0x54)))
     })
 }
@@ -401,6 +436,12 @@ impl RetailScripts {
                 op,
                 bytes_at(ram, base.wrapping_add(pc as u32 + 1), 1).map(|b| b[0]),
             );
+            let face = turning_target(
+                ram,
+                &nodes,
+                op,
+                bytes_at(ram, base.wrapping_add(pc as u32 + 1), 1).map(|b| b[0]),
+            );
             let tile_walk = tile_walk(
                 ram,
                 &nodes,
@@ -416,6 +457,7 @@ impl RetailScripts {
                 player_latch,
                 walk,
                 tile_walk,
+                face,
                 head,
                 latches: bytes_at(ram, base, pc + 1)
                     .map(|body| run_latches(&body, pc))
@@ -518,6 +560,7 @@ pub fn script_gate_from_retail(scripts: &RetailScripts) -> Option<ScriptGate> {
         latch: s.player_latch,
         walk: s.walk,
         tile_walk: s.tile_walk,
+        face: s.face,
     })
 }
 
@@ -718,6 +761,7 @@ mod tests {
                 player_latch: None,
                 walk: Some((59, 8)),
                 tile_walk: None,
+                face: None,
             }],
             display_lag: 4,
             ..RetailScripts::default()
@@ -730,6 +774,72 @@ mod tests {
             displayed_script_gate_from_retail(&scripts).and_then(|g| g.walk),
             Some((59, 4))
         );
+    }
+
+    /// A gate op aimed at a placement still turning on the FaceTarget leg the
+    /// record armed carries the leg's spent budget frames, untaken back (the
+    /// child retakes the frame instead); a landed turn is the walk gate's
+    /// [`FACE_LANDED`], not this.
+    #[test]
+    fn a_gate_held_behind_a_turning_placement_carries_the_turn() {
+        fn w32(ram: &mut [u8], va: u32, v: u32) {
+            let o = (va & 0x1F_FFFF) as usize;
+            ram[o..o + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        fn w16(ram: &mut [u8], va: u32, v: u16) {
+            let o = (va & 0x1F_FFFF) as usize;
+            ram[o..o + 2].copy_from_slice(&v.to_le_bytes());
+        }
+        let mut ram = vec![0u8; 0x20_0000];
+        let (turner, seat) = (0x8010_2000u32, 0x8012_2000u32);
+        w32(&mut ram, turner + 0x0C, FIELD_ACTOR_TICK);
+        w32(&mut ram, turner + 0x10, HALT);
+        w16(&mut ram, turner + 0x50, 0x40);
+        w16(&mut ram, turner + 0x54, 6);
+        w32(&mut ram, turner + 0x94, seat);
+        // `conc3` `P2[10]`: `CC 40 85 0F 00 3D` seated on flat 64.
+        let o = (seat & 0x1F_FFFF) as usize;
+        ram[o..o + 6].copy_from_slice(&[0xCC, 0x40, 0x85, 0x0F, 0x00, 0x3D]);
+        let nodes = [turner];
+        assert_eq!(
+            turning_target(&ram, &nodes, 0xB2, Some(0x40)),
+            Some((0x40, 6))
+        );
+        assert_eq!(walking_target(&ram, &nodes, 0xB2, Some(0x40)), None);
+        // Not a cross-context op, the player, or another target.
+        assert_eq!(turning_target(&ram, &nodes, 0x32, Some(0x40)), None);
+        assert_eq!(turning_target(&ram, &nodes, 0xB2, Some(0xF8)), None);
+        assert_eq!(turning_target(&ram, &nodes, 0xB2, Some(0x3D)), None);
+        // A compass walk is not a turn.
+        ram[o..o + 4].copy_from_slice(&[0xC1, 0x40, 0x02, 0x46]);
+        assert_eq!(turning_target(&ram, &nodes, 0xB2, Some(0x40)), None);
+        ram[o..o + 4].copy_from_slice(&[0xCC, 0x40, 0x85, 0x0F]);
+        // The terminal frame drops the halt: the walk gate's landed turn.
+        w32(&mut ram, turner + 0x10, 0);
+        assert_eq!(turning_target(&ram, &nodes, 0xB2, Some(0x40)), None);
+        assert_eq!(
+            walking_target(&ram, &nodes, 0xB2, Some(0x40)),
+            Some((0x40, FACE_LANDED))
+        );
+        let scripts = RetailScripts {
+            running: vec![RetailScript {
+                flat_index: 90,
+                pc: 4292,
+                wait: 0,
+                op: 0xB2,
+                head: vec![0x07],
+                latches: Vec::new(),
+                player_latch: None,
+                walk: None,
+                tile_walk: None,
+                face: Some((0x40, 6)),
+            }],
+            display_lag: 6,
+            ..RetailScripts::default()
+        };
+        let g = displayed_script_gate_from_retail(&scripts).expect("a gate");
+        assert_eq!(g.face, Some((0x40, 6)));
+        assert!(g.takes_displayed_frame());
     }
 
     /// A text gate caught while the pager types (state `0x0B`) carries the
@@ -758,6 +868,7 @@ mod tests {
             player_latch: (op == 0xAD).then_some(219),
             walk: None,
             tile_walk: None,
+            face: None,
         };
         let scripts = RetailScripts {
             running: vec![script(0x1F)],

@@ -1871,6 +1871,30 @@ impl World {
             .or_else(|| self.field_vm.helper_contexts.iter().find_map(in_timeline))
     }
 
+    /// How far the FaceTarget leg (`CC <t> 85|8E|8F`) on the placement target
+    /// byte `t` names has run: the budget frames the walk kernel keeps on the
+    /// actor's `+0x54` (the frame step a tick, the arming frame's included).
+    /// `None` while no such leg is live - before the arm, or after its
+    /// terminal frame. Searches the same legs [`Self::npc_face_leg_in_flight`]
+    /// does.
+    ///
+    /// REF: FUN_8003774C (the 0x4C arm)
+    pub fn npc_face_leg_accum(&self, t: u8) -> Option<u16> {
+        let slot = self.placement_slot_for_target(t)?;
+        let in_timeline = |tl: &legaia_engine_field::cutscene_timeline::CutsceneTimeline| {
+            tl.npc_faces
+                .iter()
+                .find(|f| f.slot == slot)
+                .map(|f| f.ramp.accum)
+        };
+        self.npcs
+            .face_legs
+            .get(&slot)
+            .map(|r| r.accum)
+            .or_else(|| self.cutscene.timeline.as_ref().and_then(in_timeline))
+            .or_else(|| self.field_vm.helper_contexts.iter().find_map(in_timeline))
+    }
+
     /// Whether the placement a cross-context target byte names still turns
     /// on a FaceTarget leg (`4C 85` / `8E` / `8F`), from a cutscene record or
     /// any other context: retail holds its `0x400` until the leg's terminal

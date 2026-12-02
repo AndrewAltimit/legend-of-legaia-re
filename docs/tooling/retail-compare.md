@@ -1345,6 +1345,21 @@ the lag back from it. `credits_eddoman_fullscreen_pcsx` is parked on
 the turn's first frame (`0xD5C` against retail's `0x92E`; facing `.8`,
 image `.985`), met on the landing both are `1.0` and `.992`.
 
+**A face leg in flight.** With the halt still up, the leg's spent budget
+frames `+0x54` (the frame step a tick, the arming frame's included) say how
+far the turn has run, and the PC says nothing. `ScriptGate::face` carries the
+target and that count; the gate is met once the engine's leg on the target
+has spent as many, or landed (`World::npc_face_leg_accum`), and the child
+takes the displayed frame the lag back from it. The count is not taken back
+instead: a leg younger than the lag was armed after the displayed frame was
+built, so the frame predates the record's arrival on the PC.
+`conc3_ceremony_mist_monsters` is parked on `B2 40 18` with flat `64` six
+frames into `CC 40 85 0F 00 3D` and flat `61` twelve into the
+`CC 3D 85 0F 00 40` two passes before it. On the PC alone the engine met it on
+flat `64`'s first turn frame and drew flat `61` a pass past the displayed
+frame's turn (image `.943`, facing `.998`); met on the turn it
+reads `.961` and `1.0`.
+
 A capture with no camera mover on its
 lists holds a landed shot (retail frees the mover when its glide ends), so
 there the record's context is met on the gate PC only once the engine's glide
