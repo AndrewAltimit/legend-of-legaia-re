@@ -231,8 +231,7 @@ impl Renderer {
         // `resolved_view`.
         let temporal_target = temporal.and_then(|_| self.temporal_scene_target());
         // Where bloom's composite (or, without bloom, the 3D half) lands.
-        let composite_view: &wgpu::TextureView =
-            temporal_target.as_ref().unwrap_or(resolved_view);
+        let composite_view: &wgpu::TextureView = temporal_target.as_ref().unwrap_or(resolved_view);
         let scene_view: &wgpu::TextureView = bloom_target.as_ref().unwrap_or(composite_view);
         let mut enc = self
             .device

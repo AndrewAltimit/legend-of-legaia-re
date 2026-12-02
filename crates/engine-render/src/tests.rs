@@ -28,9 +28,9 @@ mod field_ground_drop_sweep_disc;
 // --- end lane B ---
 // --- lane L ---
 mod bloom_parity;
-mod post_fx_gpu;
-mod post_fx_parity;
 mod display_filter_gpu;
 mod display_filter_parity;
+mod post_fx_gpu;
+mod post_fx_parity;
 mod ssao_parity;
 mod taa_parity;

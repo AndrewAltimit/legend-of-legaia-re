@@ -15,9 +15,9 @@ pub mod bloom;
 mod buffer_pool;
 mod construct;
 mod depth;
+pub mod display_filter;
 #[cfg(feature = "dlss")]
 mod dlss;
-pub mod display_filter;
 mod fog_volume;
 mod letterbox;
 mod native_target;
