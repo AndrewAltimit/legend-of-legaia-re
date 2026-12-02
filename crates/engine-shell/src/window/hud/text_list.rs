@@ -72,6 +72,16 @@ impl PlayWindowApp {
         {
             rows.push(("Press Esc again to quit", ink.heading));
         }
+        if timed
+            && self
+                .close_prompt
+                .is_some_and(|t| t.elapsed() <= QUIT_CONFIRM_WINDOW)
+        {
+            rows.push((
+                "Close the window again to quit (unsaved progress is lost)",
+                ink.heading,
+            ));
+        }
         // The notice hides behind the help panel's plate while the panel
         // is up (the panel shows every state anyway).
         if timed

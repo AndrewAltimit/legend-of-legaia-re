@@ -257,6 +257,7 @@ impl PlayWindowApp {
             field_party_hud_scene: None,
             diag_rows: legaia_engine_ui::diag_hud_enabled(),
             quit_prompt: None,
+            close_prompt: None,
             notice: None,
             player_shot_pending: false,
             player_shot_key_down: false,

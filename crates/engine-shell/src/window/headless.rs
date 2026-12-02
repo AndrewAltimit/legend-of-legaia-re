@@ -219,6 +219,12 @@ impl HeadlessPlayWindow {
         self.prep();
     }
 
+    /// A close request (the title bar's close, `Alt+F4`): whether the window
+    /// would close now. During a game the first one only arms the prompt.
+    pub fn close_request(&mut self) -> bool {
+        !self.app.close_needs_confirm() || self.app.close_press(std::time::Instant::now())
+    }
+
     /// The session's view shape and UI layout preset, as `--aspect` and
     /// `--ui-layout` set them (a headless window, like a scripted one, draws
     /// 4:3 under the original layout unless told).

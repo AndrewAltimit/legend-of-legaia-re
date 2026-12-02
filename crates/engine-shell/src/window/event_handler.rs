@@ -177,6 +177,13 @@ impl ApplicationHandler for PlayWindowApp {
         }
         match event {
             WindowEvent::CloseRequested => {
+                // A game in progress asks first, as `Esc` does and as the
+                // page asks before a tab close: the title bar's close or
+                // `Alt+F4` once arms the prompt, a second inside
+                // [`QUIT_CONFIRM_WINDOW`] closes.
+                if self.close_needs_confirm() && !self.close_press(std::time::Instant::now()) {
+                    return;
+                }
                 // Flush any pending record log before exiting so an Escape /
                 // window-close mid-session produces a usable replay file.
                 if let Some(log) = self.record_log.as_mut()

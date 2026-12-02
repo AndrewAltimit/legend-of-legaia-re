@@ -1141,6 +1141,10 @@ pub(super) struct PlayWindowApp {
     /// within [`QUIT_CONFIRM_WINDOW`] quits, and the HUD shows the prompt
     /// meanwhile.
     pub(super) quit_prompt: Option<std::time::Instant>,
+    /// When the window was last asked to close during a game without
+    /// closing (`PlayWindowApp::close_press`): a second request within
+    /// [`QUIT_CONFIRM_WINDOW`] closes, and the HUD shows the prompt.
+    pub(super) close_prompt: Option<std::time::Instant>,
     /// The last hotkey's notice line and when it went up; drawn under the
     /// quit prompt for [`NOTICE_DURATION`].
     pub(super) notice: Option<(String, std::time::Instant)>,
