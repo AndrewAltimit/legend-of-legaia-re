@@ -1242,6 +1242,16 @@ the covering window draws (`pause_menu::occlude_placed`). The original layout,
 and a frame with no room to rearrange, keep the stage clip and the stage-space
 cut.
 
+A cursor a window's renderer draws past the window's frame belongs to that
+window wherever its bob takes it (`WindowElement::reach`). The Status pager's
+triangles stand beside "Condition" (`FUN_801D30A4`: kinds 2 / 3 at `WX-0x10`
+/ `WX+0x3A`) and bob two pixels further out on the cursor primitive's table;
+at the right triangle's farthest step its centre crossed onto the main
+window's frame, and the layout moved it with the main window's column for
+those four vsyncs. The reach also counts whole in its window's content, so
+the column keeps both triangles on screen at every step without moving with
+the bob.
+
 **The shipped presets.** In battle the outer roster panels take the frame's
 sides, the breadcrumb trail and the acting member's plaque take the top left
 and the target plaque the top right; everything else - the middle panel, the

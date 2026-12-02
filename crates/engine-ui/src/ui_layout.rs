@@ -923,6 +923,11 @@ pub struct WindowElement {
     pub home: [i32; 4],
     /// The window's part in the frame.
     pub role: WindowRole,
+    /// Where a cursor-sized draw belongs to this window whatever window its
+    /// centre stands in (a stage rect): the cursors a window's renderer
+    /// draws past its frame and bobs further out, such as the Status
+    /// pager's triangles. `None` for most windows.
+    pub reach: Option<[i32; 4]>,
 }
 
 /// A [`WindowElement`]'s part in the frame.
@@ -1051,7 +1056,7 @@ pub fn apply_windows_spec(
     // The window a draw belongs to.
     let owner = |ws: &[WindowElement], r: [f32; 4]| {
         let drawn: Vec<[f32; 4]> = ws.iter().map(|w| stage_rect(w.drawn)).collect();
-        window_of(&drawn, r)
+        reach_of(ws, r).or_else(|| window_of(&drawn, r))
     };
     let mut holds = vec![false; windows.len()];
     for it in &shown {
@@ -1116,6 +1121,20 @@ fn window_of(drawn: &[[f32; 4]], r: [f32; 4]) -> Option<usize> {
         .or_else(|| smallest(&|d| cx >= d[0] && cx < d[2] && cy >= d[1] && cy < d[3]))
 }
 
+/// The window (of `windows`) whose [`WindowElement::reach`] holds the whole
+/// of a cursor-sized draw `r` (`[x0, y0, x1, y1]`), if one does.
+fn reach_of(windows: &[WindowElement], r: [f32; 4]) -> Option<usize> {
+    if r[2] - r[0] > WINDOW_REACH || r[3] - r[1] > WINDOW_REACH {
+        return None;
+    }
+    windows.iter().position(|w| {
+        w.reach.is_some_and(|reach| {
+            let d = stage_rect(reach);
+            r[0] >= d[0] && r[1] >= d[1] && r[2] <= d[2] && r[3] <= d[3]
+        })
+    })
+}
+
 /// A stage rect `[x, y, w, h]` as `[x0, y0, x1, y1]`.
 fn stage_rect(r: [i32; 4]) -> [f32; 4] {
     let [x, y, w, h] = r.map(|v| v as f32);
@@ -1157,10 +1176,12 @@ fn place_windows(
     }
     let centre = |r: [f32; 4]| ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
     let area = |d: &[f32; 4]| (d[2] - d[0]) * (d[3] - d[1]);
-    let mut elem_of: Vec<Option<usize>> = items
+    let owner_of: Vec<Option<usize>> = items
         .iter()
-        .map(|it| window_of(&drawn, it.2).map(|i| window_elem[i]))
+        .map(|it| reach_of(windows, it.2).or_else(|| window_of(&drawn, it.2)))
         .collect();
+    let mut elem_of: Vec<Option<usize>> =
+        owner_of.iter().map(|o| o.map(|i| window_elem[i])).collect();
     // The rest join among themselves where they overlap or share an edge (a
     // window the walker does not list); a cluster no larger than a cursor
     // within reach of a window rides with it, any other is its own element.
@@ -1276,6 +1297,19 @@ fn place_windows(
             content[e],
             [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy],
         ));
+    }
+    // A window's reach counts whole where it rests, so the frame keeps the
+    // cursors it draws past its edge on screen at every step of their bob:
+    // counted as drawn, the bob would move the column.
+    for (i, w) in windows.iter().enumerate() {
+        let Some(reach) = w.reach else { continue };
+        if !owner_of.contains(&Some(i)) {
+            continue;
+        }
+        let e = window_elem[i];
+        let [x0, y0, x1, y1] = stage_rect(reach);
+        let [dx, dy] = slide[i];
+        content[e] = Some(union(content[e], [x0 + dx, y0 + dy, x1 + dx, y1 + dy]));
     }
     place(
         rules,
@@ -1746,6 +1780,7 @@ pub fn windows_fit(
             drawn: r,
             home: r,
             role: WindowRole::Open,
+            reach: None,
         })
         .collect();
     apply_windows(preset, group, frame, &mut [&mut draws], &windows);
@@ -2095,6 +2130,7 @@ mod tests {
             drawn: [16, 16, 120, 110],
             home: [16, 16, 120, 110],
             role: WindowRole::Open,
+            reach: None,
         };
         let draws = |ws: &[WindowElement], extra: &[[i32; 4]]| {
             let mut sprites = vec![stage_quad(o, 4, 16, 16, 120, 110)];
@@ -2119,6 +2155,7 @@ mod tests {
                 drawn: [136, y, 176, 228],
                 home: [136, 8, 176, 228],
                 role: WindowRole::Leaving,
+                reach: None,
             };
             assert_eq!(draws(&[open, leaving], &[[136, y, 176, 228]]), alone);
         }
@@ -2128,6 +2165,7 @@ mod tests {
             drawn: [6, 232, 308, 124],
             home: [6, 8, 308, 228],
             role: WindowRole::Parked,
+            reach: None,
         };
         assert_eq!(draws(&[open, parked], &[]), alone);
         // A window mid-slide counts where it rests: the column holds still
@@ -2138,6 +2176,7 @@ mod tests {
                 drawn: [x, 130, 120, 60],
                 home: [16, 130, 120, 60],
                 role: WindowRole::Open,
+                reach: None,
             };
             let mut sprites = vec![
                 stage_quad(o, 4, 16, 16, 120, 110),
@@ -2168,11 +2207,13 @@ mod tests {
             drawn: [16, y, 120, 100],
             home: [16, 124, 120, 100],
             role,
+            reach: None,
         };
         let top = WindowElement {
             drawn: [16, 4, 120, 100],
             home: [16, 4, 120, 100],
             role: WindowRole::Open,
+            reach: None,
         };
         let place = |y: i32, measured: bool| {
             let whole = vec![
@@ -2221,6 +2262,7 @@ mod tests {
             drawn: [6, 34, 96, 54],
             home: [6, 34, 96, 54],
             role: WindowRole::Open,
+            reach: None,
         }];
         let mut placed = std::collections::BTreeSet::new();
         for x in -2..=6 {
@@ -2376,11 +2418,13 @@ mod tests {
                 drawn: [16, 16, 120, 120],
                 home: [16, 16, 120, 120],
                 role: WindowRole::Open,
+                reach: None,
             },
             WindowElement {
                 drawn: [136, 8, 168, 226],
                 home: [136, 8, 168, 226],
                 role: WindowRole::Open,
+                reach: None,
             },
         ];
         // Each window's fill as abutting 32-pixel tiles, as the menus draw.

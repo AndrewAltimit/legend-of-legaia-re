@@ -628,6 +628,7 @@ pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::Window
                 drawn: [x + dx, y + dy, w, h],
                 home: [x, y, w, h],
                 role: Default::default(),
+                reach: None,
             }
         })
         .collect()

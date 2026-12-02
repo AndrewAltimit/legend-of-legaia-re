@@ -322,6 +322,13 @@ impl<'a> MenuRects<'a> {
             let (ex, ey, w, h) = window_draw_extent(self, id);
             let drawn = frame((lx + ex, ly + ey, w, h));
             let home = frame(home);
+            // The Status pager's triangles (`FUN_801D30A4`: kinds 2 / 3 at
+            // WX-0x10 / WX+0x3A, WY-2, each 16x16) stand past the Condition
+            // window's frame and bob two pixels further out; a triangle's
+            // own window is this one wherever the bob has it, not the main
+            // window its centre crosses into.
+            let reach = (id == window_ids::STATUS_CONDITION)
+                .then(|| [lx - 0x10 - 4, ly - 3, 0x3A + 0x10 + 0x10 + 8, 18]);
             crate::ui_layout::WindowElement {
                 drawn,
                 home,
@@ -332,6 +339,7 @@ impl<'a> MenuRects<'a> {
                 } else {
                     role
                 },
+                reach,
             }
         };
         live.iter()
@@ -2212,7 +2220,22 @@ pub fn clip_to_stage_by_window(
                 .filter(|b| holds(b))
                 .min_by(|a, b| area(a).total_cmp(&area(b)))
         };
-        let window = smallest(&|b| r[0] >= b[0] && r[1] >= b[1] && r[2] <= b[2] && r[3] <= b[3])
+        // A cursor a window draws past its frame is that window's
+        // (`WindowElement::reach`, the UI layout's rule).
+        let small = r[2] - r[0] <= 24.0 && r[3] - r[1] <= 24.0;
+        let reached = windows
+            .iter()
+            .zip(&boxes)
+            .find(|(w, _)| {
+                small
+                    && w.reach.is_some_and(|[x, y, ww, hh]| {
+                        let (x, y, ww, hh) = (x as f32, y as f32, ww as f32, hh as f32);
+                        r[0] >= x && r[1] >= y && r[2] <= x + ww && r[3] <= y + hh
+                    })
+            })
+            .map(|(_, b)| b);
+        let window = reached
+            .or_else(|| smallest(&|b| r[0] >= b[0] && r[1] >= b[1] && r[2] <= b[2] && r[3] <= b[3]))
             .or_else(|| smallest(&|b| cx >= b[0] && cx < b[2] && cy >= b[1] && cy < b[3]));
         match window {
             Some(b) if on_stage(b) => {}
@@ -2265,6 +2288,7 @@ mod clip_to_stage_tests {
             drawn,
             home: drawn,
             role: crate::ui_layout::WindowRole::Open,
+            reach: None,
         }
     }
 

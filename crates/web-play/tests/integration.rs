@@ -78,6 +78,7 @@ mod showcase_skip_disc;
 mod smooth_actors_page;
 mod soft_reset_records_page;
 mod status_marks_page;
+mod status_pager_bob_page;
 mod summon_channel_object_page;
 mod summon_end_target_drawn;
 mod title_backdrop_parity;

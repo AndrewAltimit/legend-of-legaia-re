@@ -252,6 +252,7 @@ fn place(screen: &Screen, preset: UiLayoutPreset, sw: u32, sh: u32) -> Vec<([i32
                     drawn: r,
                     home: r,
                     role: Default::default(),
+                    reach: None,
                 })
                 .collect();
             apply_windows(preset, screen.group, &frame, &mut [&mut draws], &windows)
