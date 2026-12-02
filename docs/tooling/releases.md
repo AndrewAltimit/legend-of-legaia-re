@@ -137,10 +137,10 @@ bundled one), `legaia-engine packs` lists both folders, and
 The launcher and Explorer look for a newer release when they start
 ([`crates/updater`](../../crates/updater/README.md)): the GitHub API's latest
 release, compared with the version the build was made for. When it is
-newer and carries this platform's archive and `SHA256SUMS`, the launcher's
-header shows *Update to x.y.z* on the version's line (Up from *Play* reaches
-it, so a controller can) and Explorer's top bar a button beside *Play*. One
-click downloads the archive, checks its SHA-256 against `SHA256SUMS`, unpacks
+newer and carries this platform's archive and `SHA256SUMS`, the launcher shows
+an *Update to x.y.z* button above *Play*, which exists only while there is
+an update (Up from *Play* reaches it, so a controller can), and Explorer's
+top bar a button beside *Play*. One click downloads the archive, checks its SHA-256 against `SHA256SUMS`, unpacks
 it beside the release folder and moves each file over its old copy; the
 program then starts again from the same path. A running program's file is
 renamed aside (`.update-old`) rather than overwritten, which Windows
