@@ -33,19 +33,27 @@
 //! are left alone). The menu validator's own class table (`0x80014D70`)
 //! points both at the existing always-usable arm `0x80040204`.
 //!
-//! New code lives across six verified-dead SCUS regions (the same
+//! New code lives across seven verified-dead SCUS regions (the same
 //! unreferenced-function cave discipline as [`crate::dome`], plus
-//! a **cold-boot** verification pass - see [`FURY_ARM_VA`] for the
-//! boot-live libapi slot that falsified the seventh):
+//! a **cold-boot** verification pass - see [`MPSKIP_VA`] for the
+//! boot-live libapi slot that falsified an earlier one):
 //!
 //! | Region | Home | Contents |
 //! |---|---|---|
 //! | `0x80025054` | unreferenced actor-template tick | elixir arm |
 //! | `0x8003EDAC` | unreferenced CD mode toggle | conversion stage 1 |
 //! | `0x8003F210` | unreferenced CD re-seek arm | conversion stage 2 + the three item names |
-//! | `0x8004209C` | the unreachable class-14 Point Card arm | Fury Bloom arm + the MP-deduct skip + descriptions |
+//! | `0x80035764` | unreferenced text-actor buffer release | Fury Bloom arm |
+//! | `0x80055974` | unreferenced read-start helper | the MP-deduct skip + descriptions |
 //! | `0x800352EC` | tail of the dome's AI-block cave (words 30..47) | the reward grant |
 //! | `0x80026100` | tail of the dome's display cave (words 9..15) | the free-cast flag |
+//!
+//! The applier's class-14 arm `0x8004209C` is **not** a cave, though no
+//! effect descriptor names class 14: it is the Point Card strike, which the
+//! battle action state `0x3E` reaches by item id (`actor[+0x1DF] == 0xFE` at
+//! `0x801E4080` forces selector `0x0E`). An earlier layout put the Fury Bloom
+//! arm there, and every Point Card used in battle then ran Fury Bloom - no
+//! damage, the item chime - instead of spending the bank.
 //!
 //! Battle-overlay hooks (PROT 0898, same-size): the action-seed category
 //! dispatch at `0x801E2D60` detours through the conversion (a committed
@@ -152,9 +160,31 @@ pub const CONV2_REGION_CAPACITY: usize = 32 * 4;
 pub const CONV2_ORIG_HEAD: u32 = 0x8F82_0988; // lw v0,0x988(gp)
 const CONV2_ORIG_WORD1: u32 = 0x27BD_FFE8; // addiu sp,sp,-0x18
 
-/// Fury Bloom + MP-skip home: the class-14 Point Card arm - reachable
-/// code with no reachable data (`docs/formats/item-effect-table.md`); 65
-/// words ending at the class-0x82 arm `0x800421A0`.
+/// Fury Bloom home: `FUN_80035764`, the text-actor buffer release by id -
+/// 38 instructions with zero references of any form in any image
+/// (`find-address-word-refs.py --prot`; `scripts/ci/port-catalog-ignore.toml`
+/// `[unreferenced]`), opening on the word after the previous routine's
+/// `jr ra` epilogue.
+///
+/// Not the applier's class-14 arm `0x8004209C`, which an earlier layout
+/// claimed as "reachable code with no reachable data": the Point Card
+/// reaches it by item id (see the module docs), so
+/// [`STRIKE_ARM_VA`]..[`STRIKE_ARM_END_VA`] must stay retail.
+pub const FURY_ARM_VA: u32 = 0x8003_5764;
+pub const FURY_REGION_CAPACITY: usize = 38 * 4;
+pub const FURY_ORIG_HEAD: u32 = 0x27BD_FFE8; // addiu sp,sp,-0x18
+const FURY_ORIG_WORD1: u32 = 0xAFB0_0010; // sw s0,0x10(sp)
+
+/// The Point Card strike, `FUN_800402F4`'s jump-table entry 14: live, and
+/// off limits to every cave.
+pub const STRIKE_ARM_VA: u32 = 0x8004_209C;
+/// One past the strike arm (the class-`0x82` arm starts here).
+pub const STRIKE_ARM_END_VA: u32 = 0x8004_21A0;
+
+/// MP-skip + description home: `FUN_80055974`, the read-start helper - 30
+/// instructions with zero references of any form in any image (same sweep
+/// as [`FURY_ARM_VA`]), opening on the word after the previous routine's
+/// `jr ra` epilogue.
 ///
 /// The MP-skip's first home, the "unreferenced" libapi VBlank-tier slot
 /// `FUN_800605C8`, is **boot-live**: the kernel/libapi init invokes it
@@ -163,12 +193,10 @@ const CONV2_ORIG_WORD1: u32 = 0x27BD_FFE8; // addiu sp,sp,-0x18
 /// see - every library save state postdates boot. Cold-boot bisect
 /// (`autorun_boot_watch.lua`) pinned it; that region must never be
 /// claimed as a cave.
-pub const FURY_ARM_VA: u32 = 0x8004_209C;
-pub const FURY_REGION_CAPACITY: usize = 65 * 4;
-pub const FURY_ORIG_HEAD: u32 = 0x3C02_8008; // lui v0,0x8008
-const FURY_ORIG_WORD1: u32 = 0x2446_4140; // addiu a2,v0,0x4140
-/// The MP-skip packs after the Fury Bloom arm inside the class-14 region.
-pub const MPSKIP_VA: u32 = FURY_ARM_VA + 35 * 4;
+pub const MPSKIP_VA: u32 = 0x8005_5974;
+pub const MPSKIP_REGION_CAPACITY: usize = 30 * 4;
+const MPSKIP_ORIG_HEAD: u32 = 0x3C02_8008; // lui v0,0x8008
+const MPSKIP_ORIG_WORD1: u32 = 0x8C42_BD08; // lw v0,-0x42f8(v0)
 
 /// Grant home: words 30..47 of the dome's AI-block cave (`FUN_80035274` -
 /// the dome's main block uses words 0..29; the tail keeps its retail bytes).
@@ -193,9 +221,9 @@ pub const FREECAST_FLAG_VA: u32 = DISPLAY_TAIL_VA;
 pub const SERU_NAME_VA: u32 = CONV2_VA + 21 * 4;
 pub const FURY_NAME_VA: u32 = CONV2_VA + 25 * 4;
 pub const ELIXIR_NAME_VA: u32 = CONV2_VA + 28 * 4;
-pub const ELIXIR_DESC_VA: u32 = FURY_ARM_VA + 45 * 4;
-pub const SERU_DESC_VA: u32 = FURY_ARM_VA + 51 * 4;
-pub const FURY_DESC_VA: u32 = FURY_ARM_VA + 58 * 4;
+pub const ELIXIR_DESC_VA: u32 = MPSKIP_VA + 10 * 4;
+pub const SERU_DESC_VA: u32 = MPSKIP_VA + 16 * 4;
+pub const FURY_DESC_VA: u32 = MPSKIP_VA + 23 * 4;
 
 pub const ELIXIR_NAME: &[u8] = b"Nature's Elixir\0";
 pub const ELIXIR_DESC: &[u8] = b"Restores full HP & MP.\0";
@@ -573,7 +601,7 @@ fn expect_word(buf: &[u8], off: usize, want: u32, what: &str) -> Result<()> {
 /// One cave region: `(va, capacity, head fingerprints, payload, label)`.
 type CaveRegion = (u32, usize, [u32; 2], Vec<u8>, &'static str);
 
-/// The item set's five cave regions - everything the items themselves need
+/// The item set's six cave regions - everything the items themselves need
 /// (arms, conversion, names, descriptions, the free-cast flag). The grant
 /// cave is *not* here: the reward grant is a separate, per-reward plan
 /// ([`plan_grant`]) so the item set can ship without the Delilas Challenge.
@@ -584,11 +612,11 @@ fn item_set_cave_payloads() -> Vec<CaveRegion> {
     conv2.extend_from_slice(&padded(SERU_NAME));
     conv2.extend_from_slice(&padded(FURY_NAME));
     conv2.extend_from_slice(&padded(ELIXIR_NAME));
-    let mut fury = words_to_bytes(assemble_fury_arm());
-    fury.extend_from_slice(&words_to_bytes(assemble_mp_skip()));
-    fury.extend_from_slice(&padded(ELIXIR_DESC));
-    fury.extend_from_slice(&padded(SERU_DESC));
-    fury.extend_from_slice(&padded(FURY_DESC));
+    let fury = words_to_bytes(assemble_fury_arm());
+    let mut mpskip = words_to_bytes(assemble_mp_skip());
+    mpskip.extend_from_slice(&padded(ELIXIR_DESC));
+    mpskip.extend_from_slice(&padded(SERU_DESC));
+    mpskip.extend_from_slice(&padded(FURY_DESC));
     let tail = 0u32.to_le_bytes().to_vec(); // the free-cast flag cell
     vec![
         (
@@ -617,7 +645,14 @@ fn item_set_cave_payloads() -> Vec<CaveRegion> {
             FURY_REGION_CAPACITY,
             [FURY_ORIG_HEAD, FURY_ORIG_WORD1],
             fury,
-            "Fury Bloom + MP-skip cave (class-14 arm)",
+            "Fury Bloom cave (text-actor release)",
+        ),
+        (
+            MPSKIP_VA,
+            MPSKIP_REGION_CAPACITY,
+            [MPSKIP_ORIG_HEAD, MPSKIP_ORIG_WORD1],
+            mpskip,
+            "MP-skip + descriptions cave (read-start helper)",
         ),
         (
             DISPLAY_TAIL_VA,
@@ -640,7 +675,7 @@ fn grant_cave_region(items: &[u8]) -> CaveRegion {
     )
 }
 
-/// All six cave regions of the full injection (item set + the three-item
+/// All seven cave regions of the full injection (item set + the three-item
 /// grant) - the shape the emulator probe installs.
 fn cave_payloads() -> Vec<CaveRegion> {
     let mut regions = item_set_cave_payloads();
@@ -908,6 +943,17 @@ mod tests {
     }
 
     #[test]
+    fn no_cave_touches_the_point_card_strike() {
+        for (va, capacity, _heads, _payload, what) in cave_payloads() {
+            let end = va + capacity as u32;
+            assert!(
+                end <= STRIKE_ARM_VA || va >= STRIKE_ARM_END_VA,
+                "{what} @ {va:#x}..{end:#x} overlaps the Point Card strike"
+            );
+        }
+    }
+
+    #[test]
     fn string_addresses_match_the_payload_layout() {
         assert_eq!(
             SERU_NAME_VA,
@@ -917,10 +963,6 @@ mod tests {
         assert_eq!(
             ELIXIR_NAME_VA,
             FURY_NAME_VA + padded(FURY_NAME).len() as u32
-        );
-        assert_eq!(
-            MPSKIP_VA,
-            FURY_ARM_VA + bytes_of(assemble_fury_arm()) as u32
         );
         assert_eq!(
             ELIXIR_DESC_VA,

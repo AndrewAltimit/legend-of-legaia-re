@@ -328,10 +328,22 @@ retail.
 - An item that casts a sibling signature attack is not shipped; see
   [Casting a sibling signature attack from a party slot](#casting-a-sibling-signature-attack-from-a-party-slot).
 
-**Cave discipline.** New code goes where the course's does: the class-14 Point
-Card arm (reachable code with no reachable data), three more zero-reference
-SCUS functions, and the tails of the course's own two caves. One extra rule
-applies: **a claimed cave must also survive a cold boot.** The zero-reference
+**Cave discipline.** New code goes where the course's does: five zero-reference
+SCUS functions (`FUN_80025054`, `FUN_8003EDAC`, `FUN_8003F210`, `FUN_80035764`
+for the Fury Bloom arm, `FUN_80055974` for the MP-deduct skip and the three
+descriptions) and the tails of the course's own two caves.
+
+**A routine no descriptor names is not a cave.** The applier's class-14 arm
+(`0x8004209C..0x800421A0`) has no effect descriptor, but it is the Point Card
+strike: battle action state `0x3E` reaches it by item id `0xFE`
+([item-effect-table.md](../formats/item-effect-table.md)). Fury Bloom once
+lived there, and every Point Card used in battle then ran Fury Bloom instead -
+no damage, the heal-item chime, the bank untouched. `point_card_strike_real`
+runs the patched executable's arm in `psx-retail-exec` after every
+battle-side feature, and the web patcher's byte pin holds its bytes to
+retail for each option set.
+
+One extra rule applies: **a claimed cave must also survive a cold boot.** The zero-reference
 libapi VBlank-tier slot `FUN_800605C8` passes every static scan and every
 save-state probe, yet the kernel invokes it during boot init, and a disc that
 overwrites it parks at the PS1 logo
