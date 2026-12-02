@@ -61,7 +61,13 @@ impl<'m> DrawCtx<'_, 'm> {
             }
             color_draws.push(ColorSceneDraw {
                 mesh,
-                mvp: cam * app.actor_model(slot),
+                // The posed half already stands where the GTE puts it
+                // (`PosedFrame::player_exact`).
+                mvp: if store.posed.player_exact && player_color_posed.is_some() {
+                    cam
+                } else {
+                    cam * app.actor_model(slot)
+                },
                 cue: player_tint_cue,
             });
         }
@@ -157,15 +163,19 @@ impl<'m> DrawCtx<'_, 'm> {
             if shattered.is_some() {
                 nclip_marks.push((draws.len(), legaia_render_kernels::shatter::SHATTER_NCLIP));
             }
+            // Under PSX mode a posed body's vertices already stand where the
+            // GTE puts them, in world space (`npc_exact`): the camera alone.
+            let exact = shattered
+                .is_none()
+                .then(|| store.npc_exact.get(&d.slot))
+                .flatten();
+            let mvp = if exact.is_some() { cam } else { cam * model };
             let posed = shattered
+                .or(exact)
                 .or_else(|| npc_posed.get(&d.slot).copied())
                 .or_else(|| store.npc_morph_static.get(&d.slot));
             match (posed.and_then(|p| p.0.as_ref()), d.mesh_idx) {
-                (Some(mesh), _) => draws.push(SceneDraw {
-                    mesh,
-                    mvp: cam * model,
-                    cue,
-                }),
+                (Some(mesh), _) => draws.push(SceneDraw { mesh, mvp, cue }),
                 (None, Some(mi)) => {
                     if let Some(mesh) = store.meshes.get(mi) {
                         draws.push(SceneDraw {
@@ -178,11 +188,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 (None, None) => {}
             }
             match (posed.and_then(|p| p.1.as_ref()), d.color_idx) {
-                (Some(mesh), _) => color_draws.push(ColorSceneDraw {
-                    mesh,
-                    mvp: cam * model,
-                    cue,
-                }),
+                (Some(mesh), _) => color_draws.push(ColorSceneDraw { mesh, mvp, cue }),
                 (None, Some(ci)) => {
                     if let Some(mesh) = store.color_meshes.get(ci) {
                         color_draws.push(ColorSceneDraw {
@@ -610,9 +616,19 @@ impl<'m> DrawCtx<'_, 'm> {
                         cue,
                     });
                 }
+                // The field player's posed override already stands where
+                // the GTE puts it, in world space (`PosedFrame::player_exact`).
+                let exact_body = !in_battle
+                    && store.posed.player_exact
+                    && app.session.host.world.player_actor_slot == Some(i as u8)
+                    && posed_overrides.get(i).is_some_and(Option::is_some);
                 draws.push(SceneDraw {
                     mesh,
-                    mvp: actor_cam * model,
+                    mvp: if exact_body {
+                        actor_cam
+                    } else {
+                        actor_cam * model
+                    },
                     cue,
                 });
             }

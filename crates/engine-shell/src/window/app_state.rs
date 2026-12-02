@@ -542,6 +542,12 @@ pub(super) struct PlayWindowApp {
     /// The re-staged static meshes of clip-less NPCs whose morph lanes are
     /// live, keyed by placement slot; drawn in place of the rest upload.
     pub(super) npc_morph_static: std::collections::HashMap<u8, NpcPosedHalves>,
+    /// This redraw's posed NPC meshes under PSX mode, placed vertex by vertex
+    /// where the GTE's integer pipeline puts them
+    /// (`legaia_render_kernels::gte::field_actor_bones`), in world space:
+    /// drawn through the camera alone, no model matrix. Rebuilt every
+    /// redraw, since the camera moves the GTE's truncations.
+    pub(super) npc_exact: std::collections::HashMap<u8, NpcPosedHalves>,
     /// Memoised posed NPC meshes, keyed by `(placement slot, clip frame)`.
     ///
     /// An NPC's clip is a short **loop** over a fixed set of poses, so the
@@ -1403,4 +1409,12 @@ pub(crate) struct DrawCensusDiag {
     /// The VDF morph rebuilds, keyed like `field_morph_live`.
     pub(super) morph:
         std::collections::HashMap<usize, legaia_engine_system::draw_census::MeshCensus>,
+    /// The GTE-placed NPC meshes' textured halves, keyed like `npc_exact`.
+    pub(super) npc_exact:
+        std::collections::HashMap<u8, legaia_engine_system::draw_census::MeshCensus>,
+    /// The posed NPC meshes' textured halves, keyed like `npc_pose_cache`.
+    pub(super) npc: std::collections::HashMap<
+        legaia_engine_field::field_anim::NpcPoseKey,
+        legaia_engine_system::draw_census::MeshCensus,
+    >,
 }

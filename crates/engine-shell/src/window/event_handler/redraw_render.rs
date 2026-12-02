@@ -134,6 +134,7 @@ impl PlayWindowApp {
                 dance_venue_gpu: &self.dance_venue_gpu,
                 dance_cast_gpu: &self.dance_cast_gpu,
                 npc_morph_static: &self.npc_morph_static,
+                npc_exact: &self.npc_exact,
                 npc_posed: &npc_posed,
                 posed: &posed,
             },

@@ -38,6 +38,9 @@ pub(super) struct BattleGhostUpload {
 pub(super) struct PosedFrame {
     pub posed_overrides: Vec<Option<UploadedVramMesh>>,
     pub player_color_posed: Option<UploadedColorMesh>,
+    /// The field player's posed halves stand where the GTE puts them, in
+    /// world space (`ExactActorPlace`): drawn through the camera alone.
+    pub player_exact: bool,
     /// Each battle body's untextured half this frame, by actor slot
     /// (`build_battle_body_color_meshes`).
     pub battle_color_posed: Vec<Option<UploadedColorMesh>>,
@@ -367,7 +370,8 @@ impl PlayWindowApp {
         // For each active actor with a tmd_binding and a current
         // pose_frame, regenerate and re-upload the posed mesh.
         // posed_overrides[slot] replaces the slot's meshes[tmd_binding] when present.
-        let (posed_overrides, player_color_posed) = self.build_posed_actor_overrides(r);
+        let (posed_overrides, player_color_posed, player_exact) =
+            self.build_posed_actor_overrides(r);
         let battle_color_posed = self.build_battle_body_color_meshes(r);
         // Arts after-image ghosts: the actor's mesh at rate-scheduled
         // historical poses, flat-coloured additive (retail FUN_80049348;
@@ -466,6 +470,7 @@ impl PlayWindowApp {
         PosedFrame {
             posed_overrides,
             player_color_posed,
+            player_exact,
             battle_color_posed,
             battle_ghost_uploads,
             posed_prop_baked_v,
@@ -914,12 +919,23 @@ impl PlayWindowApp {
             // (The `A2` / `4C 51` cue drain that re-targets these
             // players runs per sim tick in the loop above -
             // `Self::drain_anim_cues`.)
+            // PSX mode places each posed body's vertices where the GTE's
+            // integer pipeline puts them, through this frame's camera.
+            let exact = self.exact_actor_place(r);
             let verify = std::env::var_os("LEGAIA_POSE_CACHE_VERIFY").is_some();
             let cache = &mut self.npc_pose_cache;
             let verify_poses = &mut self.npc_pose_verify;
             let srcs = &self.npc_anim_srcs;
             let world = &self.session.host.world;
             let tag_vram = self.cpu_vram_base.as_ref();
+            let mut census = self.draw_census.as_mut();
+            let spawns: std::collections::HashMap<u8, (i16, i16)> = self
+                .field_npc_draws
+                .iter()
+                .map(|d| (d.slot, d.spawn))
+                .collect();
+            let mut exact_meshes: std::collections::HashMap<u8, NpcPosedHalves> =
+                std::collections::HashMap::new();
             for (slot, player) in self.npc_clip_players.iter_mut() {
                 let Some((tmd, raw)) = srcs.get(slot) else {
                     continue;
@@ -954,6 +970,69 @@ impl PlayWindowApp {
                     look.as_ref(),
                 );
                 npc_frames.push(key);
+                if let Some(place) = exact.as_ref()
+                    && let Some(dp) = spawns
+                        .get(slot)
+                        .and_then(|&sp| world.field_npc_drawn_pose(*slot, sp))
+                {
+                    let mut pose =
+                        drawn.map_or_else(|| player.current_pose(), |c| player.drawn_pose(c));
+                    if let Some(l) = look.as_ref() {
+                        legaia_engine_field::actor_look::apply_look(&mut pose.bone_outputs, *l);
+                    }
+                    let morphed = world.npc_morphed_tmd(*slot, tmd);
+                    let tmd = morphed.as_ref().unwrap_or(tmd);
+                    let bones = place.bones(&dp, &pose.bone_outputs);
+                    let at = |o: usize, v: [i16; 3]| place.world(bones.get(o), v);
+                    let vmesh = legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(
+                        tmd,
+                        raw,
+                        &pose.bone_outputs,
+                        &at,
+                    );
+                    let cmesh = legaia_tmd::mesh::tmd_to_color_mesh_posed_with(
+                        tmd,
+                        raw,
+                        &pose.bone_outputs,
+                        &at,
+                    );
+                    if let Some(d) = census.as_mut() {
+                        d.npc_exact.insert(
+                            *slot,
+                            legaia_engine_system::draw_census::MeshCensus::from_mesh(
+                                &vmesh.positions,
+                                &vmesh.cba_tsb,
+                                &vmesh.colors,
+                                &vmesh.indices,
+                            ),
+                        );
+                    }
+                    let vm = (!vmesh.indices.is_empty())
+                        .then(|| {
+                            r.upload_vram_mesh(
+                                &vmesh.positions,
+                                &vmesh.uvs,
+                                &vmesh.cba_tsb,
+                                &vmesh.normals,
+                                &vmesh.colors,
+                                &vmesh.indices,
+                            )
+                            .ok()
+                        })
+                        .flatten();
+                    let cm = (!cmesh.is_empty())
+                        .then(|| {
+                            r.upload_color_mesh_blended(
+                                &cmesh.positions,
+                                &cmesh.colors,
+                                &cmesh.indices,
+                                &cmesh.blend,
+                            )
+                            .ok()
+                        })
+                        .flatten();
+                    exact_meshes.insert(*slot, (vm, cm));
+                }
                 // A hit reads no pose (the memo is why this loop is cheap),
                 // unless it is there to be checked.
                 if !verify && cache.contains_key(&key) {
@@ -1014,6 +1093,19 @@ impl PlayWindowApp {
                         raw, &mut vmesh, &mut cmesh, v,
                     );
                 }
+                // `LEGAIA_DIAG_DRAWS`: the posed body's textured half joins
+                // the census, keyed like the memo.
+                if let Some(d) = census.as_mut() {
+                    d.npc.insert(
+                        key,
+                        legaia_engine_system::draw_census::MeshCensus::from_mesh(
+                            &vmesh.positions,
+                            &vmesh.cba_tsb,
+                            &vmesh.colors,
+                            &vmesh.indices,
+                        ),
+                    );
+                }
                 let vm = if vmesh.indices.is_empty() {
                     None
                 } else {
@@ -1042,6 +1134,7 @@ impl PlayWindowApp {
                     cache.insert(key, (vm, cm));
                 }
             }
+            self.npc_exact = exact_meshes;
             // The memo keeps every clip a slot has shown, so a slot switching
             // back to a clip finds its meshes; past `NPC_POSE_CACHE_CAP`
             // entries the clips no slot shows now go, then the rest (a head a
@@ -1068,3 +1161,104 @@ impl PlayWindowApp {
 /// `pose_npc_clips`). `town01`'s wanderers, each with an idle and a walk clip
 /// drawn on the quarter-keyframe grid, level off near 2,400.
 const NPC_POSE_CACHE_CAP: usize = 4096;
+
+/// A posed field actor's vertices placed through the GTE's integer pipeline
+/// (`legaia_render_kernels::gte::field_actor_bones`), handed back in the
+/// world space the frame's camera draws: the eye-space point less the field
+/// base matrix's scale, through the inverse of the camera's view.
+pub(super) struct ExactActorPlace {
+    gte: legaia_render_kernels::gte::FieldGteView,
+    view_inv: glam::Mat4,
+}
+
+impl PlayWindowApp {
+    /// The GTE placement this redraw's field bodies take: PSX mode, a field
+    /// scene and a retail camera (`last_frame_field_view`); `None` keeps the
+    /// `f32` skin. `LEGAIA_DIAG_FLOAT_ACTORS=1` keeps it too (a probe).
+    pub(super) fn exact_actor_place(
+        &self,
+        r: &legaia_engine_render::Renderer,
+    ) -> Option<ExactActorPlace> {
+        (r.psx_mode()
+            && self.session.host.world.mode == SceneMode::Field
+            && std::env::var_os("LEGAIA_DIAG_FLOAT_ACTORS").is_none())
+        .then_some(self.last_frame_field_view)
+        .flatten()
+        .map(ExactActorPlace::new)
+    }
+}
+
+impl ExactActorPlace {
+    pub(super) fn new(view: legaia_engine_camera::psx_camera::FieldCameraView) -> Self {
+        use legaia_engine_camera::psx_camera::{
+            WORLD_FLIP, camera_rotation, mat4_mul, mat4_translation,
+        };
+        let r = camera_rotation(view.pitch, view.yaw, view.roll);
+        let v = mat4_mul(
+            &mat4_translation(view.tr_eye),
+            &mat4_mul(
+                &r,
+                &mat4_mul(
+                    &mat4_translation([-view.focus[0], -view.focus[1], -view.focus[2]]),
+                    &WORLD_FLIP,
+                ),
+            ),
+        );
+        Self {
+            gte: legaia_render_kernels::gte::FieldGteView::from_field_view(
+                &view,
+                legaia_engine_camera::projection::GTE_OFY as i32,
+            ),
+            view_inv: glam::Mat4::from_cols_array(&v).inverse(),
+        }
+    }
+
+    /// The GTE state of each object of the body `pose` stands in.
+    pub(super) fn bones(
+        &self,
+        pose: &legaia_engine_core::world::NpcDrawPose,
+        bones: &[([i16; 3], [i16; 3])],
+    ) -> Vec<legaia_render_kernels::gte::ActorGteBone> {
+        self.bones_at(
+            pose.pos,
+            [pose.pitch, pose.yaw, pose.roll],
+            pose.scale,
+            bones,
+        )
+    }
+
+    /// [`Self::bones`] from the actor's world position, angle triple
+    /// (`+0x24..+0x28`) and render scale.
+    pub(super) fn bones_at(
+        &self,
+        pos: [f32; 3],
+        angles: [u16; 3],
+        scale: f32,
+        bones: &[([i16; 3], [i16; 3])],
+    ) -> Vec<legaia_render_kernels::gte::ActorGteBone> {
+        legaia_render_kernels::gte::field_actor_bones(
+            &self.gte,
+            pos.map(|c| c.round() as i16),
+            angles.map(|a| a as i16),
+            (scale * 4096.0).round() as u16,
+            bones,
+        )
+    }
+
+    /// Where vertex `v` of an object with GTE state `bone` stands in world
+    /// space; an object past the clip's bones stands at the origin, as the
+    /// count-equality contract leaves no such object drawn.
+    pub(super) fn world(
+        &self,
+        bone: Option<&legaia_render_kernels::gte::ActorGteBone>,
+        v: [i16; 3],
+    ) -> [f32; 3] {
+        let Some(b) = bone else {
+            return [0.0; 3];
+        };
+        let k = 4096.0 / f32::from(legaia_render_kernels::gte::FIELD_BASE_Q12);
+        let e = b.eye_point(v).map(|c| c as f32 * k);
+        let w = self.view_inv * glam::Vec4::new(e[0], e[1], e[2], 1.0);
+        [w.x, -w.y, w.z]
+    }
+}

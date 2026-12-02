@@ -334,6 +334,16 @@ impl PlayWindowApp {
                     by_ptr.insert(m as *const _, c);
                 }
             }
+            for (slot, (m, _)) in &self.npc_exact {
+                if let (Some(m), Some(c)) = (m, d.npc_exact.get(slot)) {
+                    by_ptr.insert(m as *const _, c);
+                }
+            }
+            for (k, (m, _)) in &self.npc_pose_cache {
+                if let (Some(m), Some(c)) = (m, d.npc.get(k)) {
+                    by_ptr.insert(m as *const _, c);
+                }
+            }
             if let (Some((_, Some(m))), Some(c)) = (&self.ground_crop, &d.ground_crop) {
                 by_ptr.insert(m as *const _, c);
             }

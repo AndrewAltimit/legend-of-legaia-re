@@ -467,7 +467,11 @@ impl PlayWindowApp {
     pub(super) fn build_posed_actor_overrides(
         &self,
         r: &legaia_engine_render::Renderer,
-    ) -> (Vec<Option<UploadedVramMesh>>, Option<UploadedColorMesh>) {
+    ) -> (
+        Vec<Option<UploadedVramMesh>>,
+        Option<UploadedColorMesh>,
+        bool,
+    ) {
         // Keyed by actor slot, not by TMD: two bodies on one TMD (a formation's
         // twin monsters, a scene's NPCs on one model) each carry their own
         // frame, relocation and blend word, and retail posts each its own
@@ -481,6 +485,8 @@ impl PlayWindowApp {
         // override, drawn instead of the static rest-pose colour
         // mesh at the draw site.
         let mut player_color_posed: Option<UploadedColorMesh> = None;
+        let mut player_exact = false;
+        let exact = self.exact_actor_place(r);
         let player_slot = self.session.host.world.player_actor_slot;
         for (ai, actor) in self.session.host.world.actors.iter().enumerate() {
             if !actor.active {
@@ -620,14 +626,53 @@ impl PlayWindowApp {
             .filter(|d| !d.iter().all(|&drawn| drawn))
             .map(|d| legaia_engine_battle::battle_attach_swap::mask_tmd(tmd, &d));
             let tmd = masked.as_ref().unwrap_or(tmd);
-            let mut vmesh = if actor.battle_animation.is_some() || player_slot == Some(ai as u8) {
+            // Under PSX mode the field player's vertices stand where the
+            // GTE puts them (`ExactActorPlace`), in world space.
+            let player_place = exact.as_ref().filter(|_| is_field_player).map(|place| {
+                let w = &self.session.host.world;
+                let (pos, heading) = w.field_draw_root(ai).unwrap_or((
+                    [
+                        actor.move_state.world_x as f32,
+                        actor.move_state.world_y as f32,
+                        actor.move_state.world_z as f32,
+                    ],
+                    f32::from(actor.move_state.render_26),
+                ));
+                let (pitch, roll) = w.player_draw_tilt();
+                let yaw = (heading.round() as i32 + 2048).rem_euclid(4096) as u16;
+                (
+                    place,
+                    place.bones_at(
+                        pos,
+                        [pitch, yaw, roll],
+                        w.player_render_scale(),
+                        &pose.bone_outputs,
+                    ),
+                )
+            });
+            let at = |o: usize, v: [i16; 3]| match &player_place {
+                Some((place, bones)) => place.world(bones.get(o), v),
+                None => [0.0; 3],
+            };
+            player_exact |= player_place.is_some();
+            let mut vmesh = if player_place.is_some() {
+                legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(tmd, raw, &pose.bone_outputs, &at)
+            } else if actor.battle_animation.is_some() || player_slot == Some(ai as u8) {
                 legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(tmd, raw, &pose.bone_outputs)
             } else {
                 legaia_tmd::mesh::tmd_to_vram_mesh_posed(tmd, raw, &pose.bone_outputs)
             };
             if is_field_player {
-                let cmesh =
-                    legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, &pose.bone_outputs);
+                let cmesh = if player_place.is_some() {
+                    legaia_tmd::mesh::tmd_to_color_mesh_posed_with(
+                        tmd,
+                        raw,
+                        &pose.bone_outputs,
+                        &at,
+                    )
+                } else {
+                    legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, &pose.bone_outputs)
+                };
                 if !cmesh.is_empty() {
                     match r.upload_color_mesh_blended(
                         &cmesh.positions,
@@ -704,7 +749,7 @@ impl PlayWindowApp {
                 Err(e) => log::warn!("posed mesh upload: {e:#}"),
             }
         }
-        (posed_overrides, player_color_posed)
+        (posed_overrides, player_color_posed, player_exact)
     }
 
     /// `view_scale` is the uniform scale `cam` composes ahead of the

@@ -490,6 +490,43 @@ rule gives the pixel to has fragments on its own side only, and the other
 side's fragments are the ones the test drops, so every diagonal shared edge
 cracks.
 
+### A posed body stands where the GTE puts it
+
+In PSX mode the native window places every vertex of a posed field body (the
+placed NPCs and the player) where
+retail's integer pipeline puts it, not where the `f32` skin and model matrix
+do. The actor draw walk `FUN_8001ADA4` runs `MVMVA` (`sf = 1`) of the actor's
+world position through the camera matrix into its eye-space translation
+`+0x2C..+0x34`; the posed arm `FUN_8001B964` multiplies the camera matrix
+into the actor's `RotMatrix`, `FUN_8001BE80` runs `MVMVA` of each bone's
+translation through that product with the actor's translation as `TR`, and
+the matrix turns by the bone's angles in place, Z then Y then X, ahead of
+the TMD renderer's `RTPS`. Every one of those steps truncates toward minus
+infinity, so each translation sits up to a whole eye unit below the exact
+value, and at a close-up's depth the sum is about half a stage pixel on every
+edge of a character. Port: `legaia_render_kernels::gte::field_actor_bones`
+(the per-object `RT` / `TR`), `tmd_to_vram_mesh_posed_with` /
+`tmd_to_color_mesh_posed_with` (the posed builders with each vertex placed
+by a hook), and the window's `ExactActorPlace`, which hands the eye-space
+point back through the inverse of the frame's camera view so the body draws
+through the camera alone. The placement moves with the camera, so the NPCs'
+meshes are rebuilt every redraw (`npc_exact`) instead of memoised per pose;
+`LEGAIA_DIAG_FLOAT_ACTORS=1` keeps the `f32` skin as a probe.
+
+Measured on `town0e_epilogue_mei_closeup` against the packets on the state's
+own ordering tables (`LEGAIA_DIAG_DRAW_TRIS` beside `mednafen-state
+display-list --json`): with the `f32` skin Mei's corners sat about half a
+stage pixel right of retail's, while the floor's in the same frame matched
+across to `0.1`; placed through the GTE, every corner's `x` lands on retail's
+integer and all but one `y`. The image score goes from `.968` to
+`.998`. Across the corpus, against the same binary under
+`LEGAIA_DIAG_FLOAT_ACTORS=1`, the rises are the close-ups (`vozz_ozma_hatching_crawl`
+`.978` to `1`, `urudre2_king_nebular_dialog` `.980` to `.996`) and the largest
+fall is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands between
+the two ordering tables' turn phases either way). The dance floor's bodies, the world
+map's player and battle bodies still draw through the `f32` skin, and so does
+the play page.
+
 ### The field sorts by each primitive's link
 
 In PSX mode the field pass draws each primitive at the depth of its ordering-table

@@ -53,6 +53,9 @@ pub(super) struct MeshStore<'m> {
     pub dance_venue_gpu: &'m Option<minigames::DanceVenueGpu>,
     pub dance_cast_gpu: &'m Option<minigames::DanceCastGpu>,
     pub npc_morph_static: &'m std::collections::HashMap<u8, NpcPosedHalves>,
+    /// `slot -> this redraw's GTE-placed halves` (`npc_exact`), drawn
+    /// through the camera alone.
+    pub npc_exact: &'m std::collections::HashMap<u8, NpcPosedHalves>,
     /// `slot -> this frame's posed halves` out of `npc_pose_cache`.
     pub npc_posed: &'m std::collections::HashMap<u8, &'m NpcPosedHalves>,
     pub posed: &'m PosedFrame,
