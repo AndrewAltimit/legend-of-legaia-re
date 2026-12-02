@@ -114,6 +114,12 @@ pub fn map_display_labels(world: &World, frame: &FieldCameraFrame) -> Vec<MapLab
         .collect()
 }
 
+/// The overworld map display is up: its place labels and compass letters
+/// are in the field message layer this frame.
+pub fn map_display_up(world: &World) -> bool {
+    world.map_display_chrome().is_some() || camera_view::map_display_frame(world).is_some()
+}
+
 /// [`map_display_labels`] under the display's own survey frame - the form a
 /// host calls. A scripted shot cannot own the camera while the display is
 /// up: the display owns the whole frame and steps no timeline.

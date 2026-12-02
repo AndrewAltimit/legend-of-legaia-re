@@ -31,6 +31,7 @@ mod gte_sin_lut_real;
 mod host_frame_parity;
 mod host_screen_sfx_host_parity;
 mod host_vram_parity;
+mod map_display_wide_layout_native;
 mod menu_replay;
 mod menu_window_dispatch_real;
 mod minigame_replay;

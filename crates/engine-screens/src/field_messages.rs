@@ -85,6 +85,18 @@ pub fn commit_text_balloon_measure(world: &mut World, font: &legaia_font::Font) 
     world.commit_text_balloon_width(width);
 }
 
+/// The widescreen UI layout leaves the message layer where it is drawn this
+/// frame: the overworld map display's place labels and compass letters are
+/// projected (each on its world point, the compass on its plate, which is a
+/// screen primitive), not windows.
+///
+/// Placed as message windows, the labels were scaled and moved to the
+/// frame's top and bottom edges by the dialogue rules, away from the points
+/// they name, and each compass letter left its plate.
+pub fn layout_leaves(world: &legaia_engine_core::world::World) -> bool {
+    crate::world_map_labels::map_display_up(world)
+}
+
 /// The field message layer for one frame over a `surface_w x surface_h`
 /// surface. See the module docs for the order and the gates.
 pub fn field_message_frame(

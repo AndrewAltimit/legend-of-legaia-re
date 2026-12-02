@@ -1449,7 +1449,13 @@ included on the window (the page takes the 4:3 column while its bars hold); on a
 
 **What it leaves alone.** World-anchored overlays - the damage numerals,
 the passive badges over the player, the value readout's font fallback - keep
-their projected place. The title screen and its Continue save select, the
+their projected place. So do the overworld map display's place labels and
+compass letters, though they ride the field message layer beside the message
+windows: each label is a box on its place's projected point and each letter
+stands on a plate the screen-primitive pass draws, so while the display is up
+the hosts leave that layer as drawn (`field_messages::layout_leaves`). Placed
+by the dialogue rules, the labels left the points they name and every letter
+left its plate. The title screen and its Continue save select, the
 minigames and the F12 panel stay in the stage. Message windows keep retail's
 width under every preset: no retail text surface wraps, so every line break
 in a dialogue is authored (a `0x7C` or a new `0x1F` line,

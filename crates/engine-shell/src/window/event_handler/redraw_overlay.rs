@@ -379,12 +379,16 @@ impl PlayWindowApp {
                 h,
                 &mut [&mut spoils_chrome, &mut hud[spoils_range.clone()]],
             );
-            self.apply_ui_layout(
-                UiGroup::Dialogue,
-                w,
-                h,
-                &mut [&mut dialog_chrome, &mut hud[hud_groups.dialogue.clone()]],
-            );
+            // The map display's labels are projected, not windows: left
+            // where they are drawn (`field_messages::layout_leaves`).
+            if !legaia_engine_screens::field_messages::layout_leaves(&self.session.host.world) {
+                self.apply_ui_layout(
+                    UiGroup::Dialogue,
+                    w,
+                    h,
+                    &mut [&mut dialog_chrome, &mut hud[hud_groups.dialogue.clone()]],
+                );
+            }
             // The pause menu by window: its open windows off the menu window
             // table, so a window's pieces and glyphs move together.
             if hud_groups.save.is_empty()
