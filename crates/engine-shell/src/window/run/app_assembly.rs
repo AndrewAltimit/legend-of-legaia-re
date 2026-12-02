@@ -55,6 +55,7 @@ impl PlayWindowApp {
             scene_res: Some(scene_res),
             win: EngineWindow::new(),
             font_atlas: None,
+            text_without_atlas: false,
             chrome_atlas: None,
             publisher_logos: None,
             pending_publisher_logos_atlas: publisher_logos_atlas_data,

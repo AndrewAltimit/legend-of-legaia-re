@@ -8,6 +8,7 @@
 mod arts_swing_ladder;
 mod attract_skip;
 mod av_decode_oracle;
+mod battle_banner_wide_layout_native;
 mod battle_depth_replay;
 mod battle_spell_plate_disc;
 mod boss_approach_disc;

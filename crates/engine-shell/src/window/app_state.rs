@@ -330,6 +330,11 @@ pub(super) struct PlayWindowApp {
     pub(super) scene_res: Option<SceneResources>,
     pub(super) win: EngineWindow,
     pub(super) font_atlas: Option<UploadedFontAtlas>,
+    /// The text layer is built with no font atlas uploaded: the headless
+    /// window ([`crate::window::HeadlessPlayWindow`]) has no renderer, and
+    /// the glyph lists need only the font's cells, not the texture, so its
+    /// tests read the text layer as the window would draw it.
+    pub(super) text_without_atlas: bool,
     /// The font without its shadow, for the chrome's light plate; uploaded
     /// only while the chrome draws light.
     pub(super) chrome_atlas: Option<UploadedFontAtlas>,

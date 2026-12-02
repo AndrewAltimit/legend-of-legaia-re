@@ -373,10 +373,9 @@ impl PlayWindowApp {
         screens: &legaia_engine_screens::ShopOverlayFrame,
         venue: Option<&legaia_engine_screens::FishingVenueScreen>,
     ) -> (Vec<TextDraw>, HudGroupRanges) {
-        let Some(atlas) = &self.font_atlas else {
+        if self.font_atlas.is_none() && !self.text_without_atlas {
             return (Vec::new(), HudGroupRanges::default());
-        };
-        let _ = atlas;
+        }
         let mut ranges = HudGroupRanges::default();
         // Boot UI is fullscreen - when active, suppress every other HUD layer
         // and just render the active panel (title screen / save-select).

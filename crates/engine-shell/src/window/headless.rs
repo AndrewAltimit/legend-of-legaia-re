@@ -209,6 +209,8 @@ impl HeadlessPlayWindow {
         app.upload_assets();
         // The chrome atlas's cells, so the overlay draws can be built.
         app.seat_save_menu_rects_headless();
+        // The text layer, from the font's cells (no texture to upload).
+        app.text_without_atlas = true;
         Ok(Self { app })
     }
 
@@ -245,6 +247,25 @@ impl HeadlessPlayWindow {
         self.app
             .build_overlay_draws(w, h, glam::Mat4::IDENTITY)
             .save_chrome_draw_vec
+            .iter()
+            .map(|d| {
+                (
+                    [d.dst.0, d.dst.1, d.dst.2 as i32, d.dst.3 as i32],
+                    [d.src.0, d.src.1, d.src.2, d.src.3],
+                )
+            })
+            .collect()
+    }
+
+    /// The glyph-layer quads this frame would draw on a `w x h` surface
+    /// (`build_overlay_draws`' text layer: dialogue, menu, shop, battle and
+    /// readout glyphs, with the disc's dialog font the session reads), each
+    /// `(dst, src)`, after the UI layout, the pause menu's clip and its
+    /// window occlusion - the text half of [`Self::overlay_chrome_quads`].
+    pub fn overlay_text_quads(&self, w: u32, h: u32) -> Vec<([i32; 4], [u32; 4])> {
+        self.app
+            .build_overlay_draws(w, h, glam::Mat4::IDENTITY)
+            .hud
             .iter()
             .map(|d| {
                 (
