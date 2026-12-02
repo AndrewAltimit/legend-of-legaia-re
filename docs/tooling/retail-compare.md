@@ -6751,7 +6751,14 @@ panel's mesh with op `0x0E` ([motion-vm](../subsystems/motion-vm.md#op-0x0e---th
 and the state holds the centre panel on a model whose nine cells tile one
 large image of Mary. The engine runs those streams, and the image child seeds
 each record's captured model (`retail_object_models`,
-`LEGAIA_SEAT_OBJECT_MODELS`) on the frame it captures. The dance floor's
+`LEGAIA_SEAT_OBJECT_MODELS`) on the frame it captures - the displayed frame's
+model, not the RAM's. A swap runs without a yield and the `0x05` wait after it
+adds the frame step to its cursor `+0x8B` on the swap's own tick, so a cursor
+spent back over the recent steps in two ticks or fewer dates a swap newer than
+the frame on screen, which still shows the swap before it. On
+`koin3_disco_king_talk_open` two panels sit three vsyncs past their swap at
+step `3`, and the globe retail shows behind the Disco King reads `.941` to
+`.976` seeded on the swap before. The dance floor's
 palette cells are on the strobe the photosensitivity section describes
 ([field-ambient-fx](../subsystems/field-ambient-fx.md#photosensitivity-guard)),
 re-keyed every game tick.

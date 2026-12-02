@@ -640,9 +640,11 @@ pub(super) const MODEL_BANK_BASE: u32 = 0x8007_B6F8;
 /// **first** field actor in list order that carries it: the one a motion
 /// stream is bound to (`FUN_8003A9D4`, [`legaia_engine_scene::field_env::stream_bound_draws`]),
 /// whose `+0x64` less the bank base is the model the stream's op `0x0E` last
-/// swapped in.
+/// swapped in - taken back to the **displayed** frame's model where that swap
+/// ran inside the display lag ([`displayed_stream_model`]).
 pub fn retail_object_models(ram: &[u8]) -> Vec<(u16, i16)> {
     let base = i32::from(game_anchors::u16_at(ram, MODEL_BANK_BASE));
+    let steps = crate::retail_compare_battle::recent_pass_steps(ram);
     let mut seen = std::collections::BTreeSet::new();
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
@@ -653,9 +655,105 @@ pub fn retail_object_models(ram: &[u8]) -> Vec<(u16, i16)> {
                 return None;
             }
             let id = i32::from(game_anchors::i16_at(ram, n + 0x64)) - base;
+            let id = displayed_stream_model(ram, n, id, &steps).unwrap_or(id);
             (0..0xF0).contains(&id).then_some((record, id as i16))
         })
         .collect()
+}
+
+/// The model a stream-bound object showed on the displayed frame, when the
+/// stream's newest op `0x0E` ran inside the display lag: the operand of the
+/// swap before it. `None` leaves the RAM's model.
+///
+/// The stream (`+0x80`, op cursor `+0x84` from its first variant header) is
+/// parked on a `0x05` wait straight after the swap: `FUN_80038158` runs the
+/// swap without a yield, and the wait's arm (`0x80038880`) adds the frame
+/// step to its `u8` cursor `+0x8B` on every tick it runs, the swap's tick
+/// included. So the cursor, spent back over the recent passes' steps, counts
+/// the ticks since the swap, and a swap within [`DISPLAY_LAG_PASSES`] ticks
+/// is newer than the frame on screen. `koin3`'s video wall
+/// (`P0[5..=8]`, a swap every `12` vsyncs) holds two panels three vsyncs
+/// past their swap on `koin3_disco_king_talk_open`, the globe still on the
+/// TV.
+///
+/// [`DISPLAY_LAG_PASSES`]: crate::retail_compare_battle::DISPLAY_LAG_PASSES
+// REF: FUN_80038158 (case 0x05 at 0x8003882C, case 0x0E)
+fn displayed_stream_model(ram: &[u8], node: u32, model: i32, steps: &[u8; 16]) -> Option<i32> {
+    use legaia_scene_formats::man_motion::{SELECTOR_DEFAULT, op_width};
+    let stream = game_anchors::u32_at(ram, node + 0x80);
+    if !(0x8000_0000..0x801F_F000).contains(&stream) {
+        return None;
+    }
+    let pc = u32::from(game_anchors::u16_at(ram, node + 0x84));
+    if game_anchors::u8_at(ram, stream + pc) != 0x05 {
+        return None;
+    }
+    // Ticks since the swap, its own included.
+    let mut left = i32::from(game_anchors::u8_at(ram, node + 0x8B));
+    let mut ticks = 0u16;
+    while left > 0 && usize::from(ticks) < steps.len() {
+        left -= i32::from(steps[usize::from(ticks)].max(1));
+        ticks += 1;
+    }
+    if ticks == 0 || ticks > crate::retail_compare_battle::DISPLAY_LAG_PASSES {
+        return None;
+    }
+    // The variant holding the cursor: `[selector, delta]` headers, the
+    // `0xFFFF` default last.
+    let mut header = 0u32;
+    let code = loop {
+        let selector = game_anchors::u16_at(ram, stream + header);
+        let delta = u32::from(game_anchors::u16_at(ram, stream + header + 2));
+        let end = header + delta;
+        if selector == SELECTOR_DEFAULT || (header + 4..end).contains(&pc) {
+            break header + 4;
+        }
+        if delta < 4 || header > 0x400 {
+            return None;
+        }
+        header = end;
+    };
+    if pc < code {
+        return None;
+    }
+    // Every swap operand in the variant, and which one ran last before the
+    // cursor; a stream on its first swap took the model of the last swap
+    // before its `0x01` restart.
+    let swap_at = |at: u32| {
+        let lo = game_anchors::u8_at(ram, stream + at + 1);
+        let hi = game_anchors::u8_at(ram, stream + at + 2);
+        i32::from(i16::from_le_bytes([lo, hi]))
+    };
+    let mut swaps = Vec::new();
+    let mut newest = None;
+    let mut at = code;
+    while at < code + 0x400 {
+        let op = game_anchors::u8_at(ram, stream + at);
+        if at == pc {
+            newest = Some(swaps.len());
+        }
+        if op == 0x01 {
+            break;
+        }
+        if op == 0x0E {
+            swaps.push((at, swap_at(at)));
+        }
+        at += op_width(op)? as u32;
+    }
+    let newest = newest?;
+    if newest == 0 || swaps.len() < 2 {
+        return None;
+    }
+    // The cursor sits straight after the swap that set the RAM's model.
+    if swaps[newest - 1] != (pc - 3, model) {
+        return None;
+    }
+    let before = if newest >= 2 {
+        newest - 2
+    } else {
+        swaps.len() - 1
+    };
+    Some(swaps[before].1)
 }
 
 /// Each bind record's `(record +0x50, primitive-flag byte)` whose first field
@@ -2985,5 +3083,65 @@ mod cue_clut_source_tests {
         none[(476 * 1024 + 0xD0) * 2] = 1;
         assert_eq!(retail_cue_clut_source(&none), None);
         assert_eq!(retail_cue_clut_source(&[]), None);
+    }
+}
+
+#[cfg(test)]
+mod displayed_stream_model_tests {
+    use super::displayed_stream_model;
+
+    const NODE: u32 = 0x8001_0000;
+    const STREAM: u32 = 0x8002_0000;
+
+    /// A RAM with a default-variant stream of three swaps on `12`-vsync
+    /// waits (`koin3`'s video-wall shape), the node parked `pc` into it with
+    /// wait cursor `cursor`.
+    fn ram(pc: u16, cursor: u8) -> Vec<u8> {
+        let mut r = vec![0u8; 0x20_0000];
+        let code: &[u8] = &[
+            0xFF, 0xFF, 0x13, 0x00, // default variant
+            0x0E, 0x14, 0x00, 0x05, 0x0C, // 4
+            0x0E, 0x16, 0x00, 0x05, 0x0C, // 9
+            0x0E, 0x1C, 0x00, 0x05, 0x0C, // 14
+            0x01,
+        ];
+        let s = (STREAM & 0x1F_FFFF) as usize;
+        r[s..s + code.len()].copy_from_slice(code);
+        let n = (NODE & 0x1F_FFFF) as usize;
+        r[n + 0x80..n + 0x84].copy_from_slice(&STREAM.to_le_bytes());
+        r[n + 0x84..n + 0x86].copy_from_slice(&pc.to_le_bytes());
+        r[n + 0x8B] = cursor;
+        r
+    }
+
+    /// A swap one or two ticks old is newer than the frame on screen, which
+    /// still shows the swap before it (the last one, across the restart, for
+    /// the first); an older swap, or a cursor parked on a swap op, leaves the
+    /// RAM's model.
+    #[test]
+    fn a_swap_inside_the_display_lag_shows_the_one_before() {
+        let steps = [3u8; 16];
+        assert_eq!(
+            displayed_stream_model(&ram(12, 6), NODE, 0x16, &steps),
+            Some(0x14)
+        );
+        assert_eq!(
+            displayed_stream_model(&ram(12, 3), NODE, 0x16, &steps),
+            Some(0x14)
+        );
+        assert_eq!(
+            displayed_stream_model(&ram(7, 3), NODE, 0x14, &steps),
+            Some(0x1C)
+        );
+        assert_eq!(
+            displayed_stream_model(&ram(12, 9), NODE, 0x16, &steps),
+            None
+        );
+        assert_eq!(displayed_stream_model(&ram(9, 0), NODE, 0x14, &steps), None);
+        // A model the cursor's swap did not set is left alone.
+        assert_eq!(
+            displayed_stream_model(&ram(12, 6), NODE, 0x1C, &steps),
+            None
+        );
     }
 }
