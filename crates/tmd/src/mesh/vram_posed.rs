@@ -125,6 +125,30 @@ pub fn tmd_to_vram_mesh_posed_rot_lit(
     buf: &[u8],
     bone_offsets: &[([i16; 3], [i16; 3])],
 ) -> (super::VramMesh, Vec<Option<super::LitVertex>>) {
+    tmd_to_vram_mesh_posed_placed(tmd, buf, bone_offsets, None)
+}
+
+/// [`tmd_to_vram_mesh_posed_rot`] with each vertex's position taken from
+/// `place(object, vertex)` instead of the `f32` rigid transform: the hook a
+/// host uses to put a posed body's vertices where the GTE's integer pipeline
+/// puts them (`legaia_render_kernels::gte::field_actor_bones`). The normals
+/// and lit vertices still turn by the bone rotations.
+pub fn tmd_to_vram_mesh_posed_with(
+    tmd: &Tmd,
+    buf: &[u8],
+    bone_offsets: &[([i16; 3], [i16; 3])],
+    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+) -> super::VramMesh {
+    tmd_to_vram_mesh_posed_placed(tmd, buf, bone_offsets, Some(place)).0
+}
+
+#[allow(clippy::type_complexity)]
+fn tmd_to_vram_mesh_posed_placed(
+    tmd: &Tmd,
+    buf: &[u8],
+    bone_offsets: &[([i16; 3], [i16; 3])],
+    place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
+) -> (super::VramMesh, Vec<Option<super::LitVertex>>) {
     const A2R: f32 = std::f32::consts::TAU / 4096.0;
     let mut positions = Vec::new();
     let mut uvs = Vec::new();
@@ -188,9 +212,22 @@ pub fn tmd_to_vram_mesh_posed_rot_lit(
                         })
                     }));
                     let v = &o.vertices[vidx as usize];
-                    let r = rot_zyx([v.x as f32, v.y as f32, v.z as f32], cx, sx, cy, sy, cz, sz);
                     let i = positions.len() as u32;
-                    positions.push([r[0] + bone_pos[0], r[1] + bone_pos[1], r[2] + bone_pos[2]]);
+                    positions.push(match place {
+                        Some(f) => f(o_idx, [v.x, v.y, v.z]),
+                        None => {
+                            let r = rot_zyx(
+                                [v.x as f32, v.y as f32, v.z as f32],
+                                cx,
+                                sx,
+                                cy,
+                                sy,
+                                cz,
+                                sz,
+                            );
+                            [r[0] + bone_pos[0], r[1] + bone_pos[1], r[2] + bone_pos[2]]
+                        }
+                    });
                     let (u8v, v8v) = prim.uvs.get(uv_idx).copied().unwrap_or((0, 0));
                     uvs.push([u8v, v8v]);
                     cba_tsb.push(ct);

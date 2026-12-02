@@ -64,7 +64,7 @@ pub struct FieldGteView {
 
 /// `MVMVA` with `sf = 1` over a translation: `(tr << 12 + R * v) >> 12`, the
 /// 32-bit `MAC` registers.
-fn mvmva(rot: &GteMat3, tr: [i32; 3], v: [i16; 3]) -> [i32; 3] {
+pub fn mvmva(rot: &GteMat3, tr: [i32; 3], v: [i16; 3]) -> [i32; 3] {
     std::array::from_fn(|r| {
         let sum: i64 = (0..3)
             .map(|c| i64::from(rot.m[r][c]) * i64::from(v[c]))

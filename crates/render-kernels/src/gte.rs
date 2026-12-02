@@ -56,6 +56,9 @@ pub use camera::*;
 mod field_view;
 pub use field_view::*;
 
+mod actor_pose;
+pub use actor_pose::*;
+
 mod gte_core;
 pub use gte_core::*;
 

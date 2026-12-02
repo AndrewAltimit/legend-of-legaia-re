@@ -463,3 +463,33 @@ fn lit_mask_separates_lit_rows_from_a_baked_neutral_word() {
     assert_eq!(plain.positions, m.positions);
     assert_eq!(plain.colors, m.colors);
 }
+
+#[test]
+fn posed_with_places_each_vertex_from_its_object_and_raw_corner() {
+    // The placement hook sees each emitted vertex's object index and raw
+    // TMD corner, in the rigid builder's emit order, and nothing else of
+    // the mesh moves.
+    let buf = synth_pyramid_tmd();
+    let tmd = parse(&buf).unwrap();
+    let bone = [([10i16, 20, 30], [0i16, 512, 0])];
+    let rigid = tmd_to_vram_mesh_posed_rot(&tmd, &buf, &bone);
+    let placed = tmd_to_vram_mesh_posed_with(&tmd, &buf, &bone, &|o, v| {
+        [
+            o as f32 * 1000.0 + f32::from(v[0]),
+            f32::from(v[1]),
+            f32::from(v[2]),
+        ]
+    });
+    assert_eq!(rigid.positions.len(), placed.positions.len());
+    assert_eq!(rigid.uvs, placed.uvs);
+    assert_eq!(rigid.indices, placed.indices);
+    let raw: Vec<[f32; 3]> = tmd_to_vram_mesh_posed_rot(&tmd, &buf, &[([0; 3], [0; 3])]).positions;
+    assert_eq!(raw, placed.positions);
+    let colour = tmd_to_color_mesh_posed_with(&tmd, &buf, &bone, &|_, v| {
+        [f32::from(v[0]), f32::from(v[1]), f32::from(v[2])]
+    });
+    assert_eq!(
+        colour.positions,
+        tmd_to_color_mesh_posed_rot(&tmd, &buf, &[([0; 3], [0; 3])]).positions
+    );
+}
