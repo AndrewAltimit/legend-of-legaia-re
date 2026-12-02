@@ -6,11 +6,11 @@ pub(super) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth3
 
 /// Shadow-map resolution per light (square). One layer of the depth array
 /// per possible scene light.
-pub(super) const SHADOW_MAP_DIM: u32 = 512;
+pub(crate) const SHADOW_MAP_DIM: u32 = 512;
 
 /// Shader-side depth-compare bias for the shadow test (on top of the
 /// pipeline's rasterizer depth bias); staged into `SceneLightsU.params.z`.
-pub(super) const SHADOW_COMPARE_BIAS: f32 = 0.0015;
+pub(crate) const SHADOW_COMPARE_BIAS: f32 = 0.0015;
 
 /// The reversed-Z clear value: depth 0.0 is the far plane under the
 /// `Greater` / `GreaterEqual` compares every 3D pipeline uses.

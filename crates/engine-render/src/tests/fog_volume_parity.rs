@@ -13,7 +13,10 @@
 //!
 //! The textures are analytic mocks (each host samples the same function of
 //! its UV), so filtering is not what is compared - the shader arithmetic is.
-//! The vertex stage is not paired here.
+//!
+//! The vertex stage (`vs_main` against the page's `VS`) is paired below it:
+//! the sheet stack, the haze layer's deeper stack and the spill's outward
+//! spread over the same ground texture, the clip position and every varying.
 
 use super::page_glsl::{
     JsConst, es300_to_450, js_consts, parse_glsl, parse_wgsl, site_js, template,
@@ -329,6 +332,206 @@ fn a_changed_page_fog_law_is_caught() {
     ] {
         assert!(law.contains(from), "{from}");
         let (_, diffs, _) = compare_against(&law.replacen(from, to, 1));
+        assert!(!diffs.is_empty(), "`{from}` -> `{to}` went unnoticed");
+    }
+}
+
+// ---- The vertex stage ----
+
+/// The page's fog-sheet vertex shader (`VS` in `webgl-fog-volume.js`),
+/// materialised.
+fn page_fog_vertex_glsl() -> String {
+    let consts = js_consts(&site_js("webgl-fog-volume.js"));
+    assert!(matches!(consts.get("VS"), Some(JsConst::Template(_))));
+    es300_to_450(&template(&consts, "VS"))
+}
+
+/// One sheet vertex: a bank-mesh vertex (`w` its floor weight, negative on
+/// the distant haze layer) and the instance (sheet) drawing it.
+#[derive(Clone, Copy, Debug)]
+struct FogVert {
+    p: [f32; 4],
+    inst: u32,
+}
+
+/// The vertex stage's outputs: the clip position and every varying.
+type VOut = Vec<f32>;
+
+fn fog_matrix(yaw: f32, dist: f32) -> [f32; 16] {
+    let (s, c) = yaw.sin_cos();
+    let (sx, sy) = (2.2, 2.9);
+    [
+        sx * c,
+        0.0,
+        0.1 * s,
+        -s,
+        0.0,
+        -sy,
+        0.02,
+        0.0,
+        sx * s,
+        0.0,
+        -0.1 * c,
+        c,
+        0.0,
+        40.0,
+        8.0,
+        dist,
+    ]
+}
+
+fn mat(m: &[f32; 16]) -> Val {
+    Val::Arr((0..4).map(|c| Val::f(&m[c * 4..c * 4 + 4])).collect())
+}
+
+fn run_native_vs(m: &mut Machine<'_>, mvp: &[f32; 16], f: &FogFrame, v: &FogVert) -> VOut {
+    m.set_uniform("m", mat(mvp));
+    m.set_uniform("params", Val::f(&f.params));
+    m.set_uniform("haze", Val::f(&f.haze));
+    m.set_uniform("ground", Val::f(&f.ground));
+    m.set_uniform("spill", Val::f(&f.spill));
+    let main = m.function("vs_main");
+    let args: Vec<Val> = main
+        .arguments
+        .iter()
+        .map(|a| match a.name.as_deref().unwrap_or_default() {
+            "p" => Val::f(&v.p),
+            "inst" => Val::u(&[v.inst]),
+            other => panic!("unstaged fog vertex input {other}"),
+        })
+        .collect();
+    let out = m.call(main, args).expect("no discard").expect("VOut");
+    let Val::Struct(fields) = out else {
+        panic!("VOut")
+    };
+    let names = m.struct_member_names(main.result.as_ref().unwrap().ty);
+    let field = |n: &str| {
+        fields[names.iter().position(|x| x == n).unwrap()]
+            .floats()
+            .to_vec()
+    };
+    [
+        "pos", "xz", "layer", "clip_w", "world", "floor_w", "haze", "view",
+    ]
+    .iter()
+    .flat_map(|n| field(n))
+    .collect()
+}
+
+fn run_page_vs(m: &mut Machine<'_>, mvp: &[f32; 16], f: &FogFrame, v: &FogVert) -> VOut {
+    m.set_uniform("u_m", mat(mvp));
+    m.set_uniform("u_params", Val::f(&f.params));
+    m.set_uniform("u_haze", Val::f(&f.haze));
+    m.set_uniform("u_ground", Val::f(&f.ground));
+    m.set_uniform("u_spill", Val::f(&f.spill));
+    m.set_global("a_pos", Val::f(&v.p));
+    m.set_global("gl_InstanceIndex", Val::I(vec![v.inst as i32]));
+    let main = m.function("main");
+    m.call(main, Vec::new()).expect("no discard");
+    [
+        "gl_Position",
+        "v_xz",
+        "v_layer",
+        "v_clip_w",
+        "v_world",
+        "v_floor_w",
+        "v_haze",
+        "v_view",
+    ]
+    .iter()
+    .flat_map(|n| m.global(n).floats().to_vec())
+    .collect()
+}
+
+fn fog_verts() -> Vec<FogVert> {
+    let mut out = Vec::new();
+    let mut s: u32 = 0x6A09_E667;
+    let mut rnd = |lo: f32, hi: f32| {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        lo + (hi - lo) * ((s >> 8) as f32 / (1u32 << 24) as f32)
+    };
+    for k in 0..96 {
+        // Across the ground texture: inside its coverage, in the spill band
+        // (the mock's green channel rises past v = 0.6) and outside.
+        let x = rnd(-1100.0, 1100.0);
+        let z = rnd(-1100.0, 1100.0);
+        let weight = rnd(0.1, 1.0) * if k % 6 == 0 { -1.0 } else { 1.0 };
+        out.push(FogVert {
+            p: [x, rnd(-300.0, 50.0), z, weight],
+            inst: (k as u32 * 5) % 12,
+        });
+    }
+    out
+}
+
+/// `(vertices compared, differing descriptions, vertices on the spill)`.
+fn compare_vs_against(page_glsl: &str) -> (usize, Vec<String>, usize) {
+    let native = parse_wgsl(crate::renderer::FOG_SHADER_SRC);
+    let page = parse_glsl(page_glsl, naga::ShaderStage::Vertex);
+    let no_u = || -> Box<super::shader_eval::ImageFetch> {
+        Box::new(|name, _, _| panic!("uint fetch from {name}"))
+    };
+    let mut mn = Machine::new(&native, no_u());
+    let mut mp = Machine::new(&page, no_u());
+    mn.sample = Some(Box::new(|name, uv, _, _| tex(name, uv)));
+    mp.sample = Some(Box::new(|name, uv, _, _| tex(name, uv)));
+    let (mut n, mut diffs, mut spilled) = (0, Vec::new(), 0);
+    for mvp in [fog_matrix(0.0, 2400.0), fog_matrix(0.8, 5200.0)] {
+        for f in frames() {
+            let f = FogFrame {
+                params: [f.params[0], 12.0, f.params[2], f.params[3]],
+                ..f
+            };
+            for v in fog_verts() {
+                let a = run_native_vs(&mut mn, &mvp, &f, &v);
+                let b = run_page_vs(&mut mp, &mvp, &f, &v);
+                n += 1;
+                // The world position's x moves off the mesh vertex only on
+                // the spill's spread.
+                if (a[8] - v.p[0]).abs() > 1e-3 {
+                    spilled += 1;
+                }
+                let close = a.len() == b.len()
+                    && a.iter()
+                        .zip(&b)
+                        .all(|(x, y)| (x - y).abs() <= 1e-5 * x.abs().max(1.0));
+                if !close {
+                    diffs.push(format!("{f:?}\n  {v:?}\n  native {a:?}\n  page   {b:?}"));
+                }
+            }
+        }
+    }
+    (n, diffs, spilled)
+}
+
+/// The fog sheets' vertex stage: the quadratic sheet stack, the haze
+/// layer's deeper stack, the spill's outward spread off the ground
+/// texture's flow, and every varying the fragment stage reads.
+#[test]
+fn the_fog_sheets_place_identically_on_both_hosts() {
+    let (n, diffs, spilled) = compare_vs_against(&page_fog_vertex_glsl());
+    for d in diffs.iter().take(8) {
+        eprintln!("{d}");
+    }
+    assert!(
+        diffs.is_empty(),
+        "{} of {n} fog vertices place differently on the two hosts",
+        diffs.len()
+    );
+    assert!(spilled * 10 >= n, "only {spilled} of {n} vertices spread");
+}
+
+/// A one-term change to the page's sheet spacing and to its spill spread
+/// are each caught.
+#[test]
+fn a_changed_page_fog_placement_is_caught() {
+    let law = page_fog_vertex_glsl();
+    for (from, to) in [
+        ("float y = a_pos.y - 2.0 -", "float y = a_pos.y - 2.5 -"),
+        ("min(gv.g * 4.0, 1.0)", "min(gv.g * 3.0, 1.0)"),
+    ] {
+        assert!(law.contains(from), "{from}");
+        let (_, diffs, _) = compare_vs_against(&law.replacen(from, to, 1));
         assert!(!diffs.is_empty(), "`{from}` -> `{to}` went unnoticed");
     }
 }

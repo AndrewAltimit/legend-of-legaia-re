@@ -22,11 +22,18 @@
 //! occlusion layer); with that block zeroed they are the single-mesh
 //! pipelines exactly. A second grid raises the enhancement layer at its
 //! enabled settings (both hosts default it on): the key light, screen pool,
-//! ambient floor, emissive gain, window glow and two point lights (shadows
-//! off - each host samples maps rendered under its own clip conventions), the
+//! ambient floor, emissive gain, window glow and two point lights, the
 //! occlusion fade's screen-door decision, and the object-effect clip through
 //! the native f16 packing. Each host stages it in its own frame: the page's
 //! world is `(x, -y, z)` and its fade pixels count rows from the bottom.
+//!
+//! The lights' shadows run on their own grid. Each host samples maps it
+//! rendered under its own light matrix and clip conventions (wgpu rows
+//! top-down with NDC depth, GL rows bottom-up with `(z + 1) / 2`), so the
+//! mock renders one occluder per light into each host's layer through that
+//! host's own matrix - the window's `light_view_proj`, the page's matrix
+//! transcribed and pinned as text - and both sample it through the
+//! comparison filter both state (linear, clamp to edge, `LessEqual`).
 //!
 //! Out of the grid: the constant depth cue (`MeshUniforms.depth_cue.a`
 //! with the ramp off - no production caller stages it, and the page has no
@@ -206,8 +213,11 @@ struct Enhance {
     emissive: f32,
     /// The mood's window glow.
     window: f32,
-    /// Point lights: world position, radius, gain colour (shadows off).
+    /// Point lights: world position, radius, gain colour.
     lights: &'static [([f32; 3], f32, [f32; 3])],
+    /// The lights' shadows on, sampling maps of `OCCLUDERS`
+    /// (`shadow_maps`); off, every light shades unshadowed.
+    shadows: bool,
     occl: Option<Occl>,
     /// The object-effect clip `lo <= m . p <= hi`, mesh space.
     clip: Option<([f32; 3], f32, f32)>,
@@ -408,11 +418,17 @@ fn run_native(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
 /// scene-lights block, the clip packed into `tex_window` lanes 1..3.
 fn stage_native_enhancements(m: &mut Machine<'_>, enh: Option<&Enhance>) {
     let zero4 = Val::f(&[0.0; 4]);
+    let shadows = enh.is_some_and(|e| e.shadows);
     let light = |p: [f32; 3], r: f32, c: [f32; 3]| {
+        let vp = if shadows {
+            native_light_vp(p, r)
+        } else {
+            [[0.0; 4]; 4]
+        };
         Val::Struct(vec![
             Val::f(&[p[0], p[1], p[2], r]),
-            Val::f(&[c[0], c[1], c[2], 0.0]),
-            Val::Arr(vec![Val::f(&[0.0; 4]); 4]),
+            Val::f(&[c[0], c[1], c[2], if shadows { 1.0 } else { 0.0 }]),
+            Val::Arr(vp.iter().map(|c| Val::f(c)).collect()),
         ])
     };
     let mut lights = vec![light([0.0; 3], 0.0, [0.0; 3]); 8];
@@ -441,9 +457,17 @@ fn stage_native_enhancements(m: &mut Machine<'_>, enh: Option<&Enhance>) {
         "ambient",
         Val::f(&[e.ambient[0], e.ambient[1], e.ambient[2], e.emissive]),
     );
+    let (texel, bias) = if e.shadows {
+        (
+            1.0 / crate::renderer::SHADOW_MAP_DIM as f32,
+            crate::renderer::SHADOW_COMPARE_BIAS,
+        )
+    } else {
+        (0.0, 0.0)
+    };
     m.set_uniform(
         "params",
-        Val::f(&[e.lights.len() as f32, 0.0, 0.0, e.window]),
+        Val::f(&[e.lights.len() as f32, texel, bias, e.window]),
     );
     for (i, (p, r, c)) in e.lights.iter().enumerate() {
         lights[i] = light(*p, *r, *c);
@@ -501,6 +525,7 @@ fn stage_page_enhancements(m: &mut Machine<'_>, enh: Option<&Enhance>) {
     let mut pr = vec![Val::f(&[0.0; 4]); 8];
     let mut col = vec![Val::f(&[0.0; 4]); 8];
     m.set_uniform("u_shadow", zero4.clone());
+    m.set_uniform("u_light_vp", Val::Arr(vec![page_mat(&[[0.0; 4]; 4]); 8]));
     let Some(e) = enh else {
         m.set_uniform("u_dyn_dir", zero4.clone());
         m.set_uniform("u_dyn_color", zero4.clone());
@@ -537,6 +562,27 @@ fn stage_page_enhancements(m: &mut Machine<'_>, enh: Option<&Enhance>) {
     }
     m.set_uniform("u_light_pr", Val::Arr(pr));
     m.set_uniform("u_light_col", Val::Arr(col));
+    if e.shadows {
+        let c = js_consts(&site_js("webgl-tmd.js"));
+        let num = |n: &str| match c.get(n) {
+            Some(super::page_glsl::JsConst::Num(v)) => *v as f32,
+            other => panic!("{n}: {other:?}"),
+        };
+        m.set_uniform(
+            "u_shadow",
+            Val::f(&[
+                1.0,
+                1.0 / num("SHADOW_MAP_DIM"),
+                num("SHADOW_COMPARE_BIAS"),
+                0.0,
+            ]),
+        );
+        let mut vps = vec![page_mat(&[[0.0; 4]; 4]); 8];
+        for (i, (p, r, _)) in e.lights.iter().enumerate() {
+            vps[i] = page_mat(&page_light_vp([p[0], -p[1], p[2]], *r));
+        }
+        m.set_uniform("u_light_vp", Val::Arr(vps));
+    }
     match e.occl {
         Some(o) => {
             m.set_uniform("u_occl_allow", Val::I(vec![1]));
@@ -859,6 +905,9 @@ fn compare_against(frags: &[Fragment], page_glsl: &str, scenes: &[SceneState]) -
     let mut mt = Machine::new(&native_tex, fetcher(v.clone()));
     let mut mf = Machine::new(&native_flat, fetcher(v.clone()));
     let mut mp = Machine::new(&page, fetcher(v));
+    mt.sample = Some(shadow_sampler(MapHost::Native));
+    mf.sample = Some(shadow_sampler(MapHost::Native));
+    mp.sample = Some(shadow_sampler(MapHost::Page));
     let mut t = Tally {
         n: 0,
         dither_steps: 0,
@@ -1046,6 +1095,7 @@ const ENH_LIGHT: Enhance = Enhance {
     emissive: 1.15,
     window: 0.6,
     lights: &LIGHTS,
+    shadows: false,
     occl: None,
     clip: None,
 };
@@ -1085,6 +1135,336 @@ static ENH_CLIP_TILT: Enhance = Enhance {
     clip: Some(([0.3, 0.9, 0.1], -33.3, 21.7)),
     ..ENH_LIGHT
 };
+
+/// The mood with the lamps' shadows on.
+static ENH_SHADOW: Enhance = Enhance {
+    shadows: true,
+    ..ENH_LIGHT
+};
+
+/// One level disc between each of `LIGHTS` and the floor under it,
+/// `(y, cx, cz, radius)` in the retail frame: what each host's shadow pass
+/// would have written into that light's layer.
+const OCCLUDERS: [[f32; 4]; 2] = [[-120.0, 110.0, 290.0, 40.0], [-20.0, -150.0, -95.0, 12.0]];
+
+/// A column-major matrix as the evaluator's `mat4` (one vector per column).
+fn page_mat(cols: &[[f32; 4]; 4]) -> Val {
+    Val::Arr(cols.iter().map(|c| Val::f(c)).collect())
+}
+
+/// The window's light view-projection (`scene_lights::light_view_proj`),
+/// retail frame, wgpu 0..1 depth.
+fn native_light_vp(pos: [f32; 3], radius: f32) -> [[f32; 4]; 4] {
+    crate::scene_lights::light_view_proj(&legaia_render_kernels::scene_lighting::ScenePointLight {
+        pos,
+        color: [1.0; 3],
+        radius,
+    })
+    .to_cols_array_2d()
+}
+
+/// The page's light view-projection, transcribed from
+/// `TmdRenderer._renderLightShadows` (`webgl-tmd-frame-state.js`; the text
+/// is pinned by `the_page_light_matrix_is_the_one_evaluated`): the page
+/// frame `(x, -y, z)` and a GL projection.
+fn page_light_vp(e: [f32; 3], r: f32) -> [[f32; 4]; 4] {
+    let c = js_consts(&site_js("webgl-tmd.js"));
+    let num = |n: &str| match c.get(n) {
+        Some(super::page_glsl::JsConst::Num(v)) => *v as f32,
+        other => panic!("{n}: {other:?}"),
+    };
+    let g = 1.0 / (num("SHADOW_FOV") / 2.0).tan();
+    let near = (r * num("SHADOW_NEAR_FRAC")).max(num("SHADOW_NEAR_MIN"));
+    let far = r.max(near * 2.0);
+    let a = (far + near) / (near - far);
+    let b = (2.0 * far * near) / (near - far);
+    let mut m = [0.0f32; 16];
+    m[0] = g;
+    m[12] = -g * e[0];
+    m[9] = g;
+    m[13] = -g * e[2];
+    m[6] = a;
+    m[14] = -a * e[1] + b;
+    m[7] = -1.0;
+    m[15] = e[1];
+    [
+        [m[0], m[1], m[2], m[3]],
+        [m[4], m[5], m[6], m[7]],
+        [m[8], m[9], m[10], m[11]],
+        [m[12], m[13], m[14], m[15]],
+    ]
+}
+
+/// The page's light-matrix lines `page_light_vp` transcribes, whitespace
+/// and comments aside.
+const PAGE_LIGHT_VP_BODY: &str = "const g = 1 / Math.tan(SHADOW_FOV / 2); \
+     for (let i = 0; i < n; i++) { \
+     const ex = f.pr[i * 4], ey = f.pr[i * 4 + 1], ez = f.pr[i * 4 + 2]; \
+     const r = f.pr[i * 4 + 3]; \
+     const near = Math.max(r * SHADOW_NEAR_FRAC, SHADOW_NEAR_MIN); \
+     const far = Math.max(r, near * 2); \
+     const a = (far + near) / (near - far); \
+     const b = (2 * far * near) / (near - far); \
+     const m = this.lightVps.subarray(i * 16, i * 16 + 16); \
+     m.fill(0); \
+     m[0] = g; m[12] = -g * ex; \
+     m[9] = g; m[13] = -g * ez; \
+     m[6] = a; m[14] = -a * ey + b; \
+     m[7] = -1; m[15] = ey;";
+
+/// Which host's conventions a shadow layer is rendered under.
+#[derive(Clone, Copy, Debug)]
+enum MapHost {
+    /// wgpu: texel rows top-down from NDC `y = 1`, depth = NDC `z`.
+    Native,
+    /// GL: texel rows bottom-up from NDC `y = -1`, depth = `(z + 1) / 2`.
+    Page,
+}
+
+/// The depth texel `(i, j)` of light `li`'s layer holds on `host`: its
+/// centre's ray through the host's own light matrix, met with the light's
+/// occluder disc, projected back through the same matrix - the cleared
+/// `1.0` where the ray misses it. The two hosts' layers differ in storage
+/// (row order, depth encoding); a texel's content is the scene's.
+fn shadow_texel(
+    host: MapHost,
+    vp: &glam::DMat4,
+    inv: &glam::DMat4,
+    li: usize,
+    i: i32,
+    j: i32,
+) -> f32 {
+    let dim = f64::from(crate::renderer::SHADOW_MAP_DIM);
+    let (u, v) = ((f64::from(i) + 0.5) / dim, (f64::from(j) + 0.5) / dim);
+    let nx = 2.0 * u - 1.0;
+    let (ny, z0, z1) = match host {
+        MapHost::Native => (1.0 - 2.0 * v, 0.25, 0.75),
+        MapHost::Page => (2.0 * v - 1.0, -0.5, 0.5),
+    };
+    let un = |z: f64| {
+        let p = *inv * glam::DVec4::new(nx, ny, z, 1.0);
+        p.truncate() / p.w
+    };
+    let (a, b) = (un(z0), un(z1));
+    // The occluder's plane in the host's frame.
+    let [oy, cx, cz, r] = OCCLUDERS[li].map(f64::from);
+    let plane_y = match host {
+        MapHost::Native => oy,
+        MapHost::Page => -oy,
+    };
+    if (b.y - a.y).abs() < 1e-12 {
+        return 1.0;
+    }
+    let hit = a + (b - a) * ((plane_y - a.y) / (b.y - a.y));
+    if (hit.x - cx).powi(2) + (hit.z - cz).powi(2) > r * r {
+        return 1.0;
+    }
+    let c = *vp * hit.extend(1.0);
+    let ndc_z = c.z / c.w;
+    let d = match host {
+        MapHost::Native => ndc_z,
+        MapHost::Page => ndc_z * 0.5 + 0.5,
+    };
+    if c.w <= 0.0 || !(0.0..=1.0).contains(&d) {
+        return 1.0;
+    }
+    d as f32
+}
+
+/// A host's comparison sampler over its shadow layers, as both hosts state
+/// it (linear filter, clamp to edge, `LessEqual`): the four texels around
+/// the sample, each compared, bilinearly weighted.
+fn shadow_sampler(host: MapHost) -> Box<shader_eval::SampleFn> {
+    let vps: Vec<glam::DMat4> = LIGHTS
+        .iter()
+        .map(|(p, r, _)| {
+            let cols = match host {
+                MapHost::Native => native_light_vp(*p, *r),
+                MapHost::Page => page_light_vp([p[0], -p[1], p[2]], *r),
+            };
+            glam::Mat4::from_cols_array_2d(&cols).as_dmat4()
+        })
+        .collect();
+    let invs: Vec<glam::DMat4> = vps.iter().map(|m| m.inverse()).collect();
+    let want = match host {
+        MapHost::Native => "t_shadow",
+        MapHost::Page => "u_shadow_maps",
+    };
+    Box::new(move |name, uv, layer, dref| {
+        assert_eq!(name, want, "{host:?} sampled {name}");
+        let li = layer.expect("a layer") as usize;
+        let dref = dref.expect("a comparison");
+        let dim = crate::renderer::SHADOW_MAP_DIM as i32;
+        let tx = uv[0] * dim as f32 - 0.5;
+        let ty = uv[1] * dim as f32 - 0.5;
+        let (x0, y0) = (tx.floor(), ty.floor());
+        let (fx, fy) = (tx - x0, ty - y0);
+        let mut vis = 0.0;
+        for (dx, dy, w) in [
+            (0, 0, (1.0 - fx) * (1.0 - fy)),
+            (1, 0, fx * (1.0 - fy)),
+            (0, 1, (1.0 - fx) * fy),
+            (1, 1, fx * fy),
+        ] {
+            let i = (x0 as i32 + dx).clamp(0, dim - 1);
+            let j = (y0 as i32 + dy).clamp(0, dim - 1);
+            if dref <= shadow_texel(host, &vps[li], &invs[li], li, i, j) {
+                vis += w;
+            }
+        }
+        [vis, 0.0, 0.0, 0.0]
+    })
+}
+
+/// Floor fragments around each lamp's occluder shadow, inside it, across
+/// its edge and clear of it, plus points between an occluder and its lamp,
+/// on the occluder's own face and outside the lamp's cone: textured and
+/// untextured.
+fn shadow_fragments() -> Vec<Fragment> {
+    let mut out = Vec::new();
+    let mut push = |world: [f32; 3]| {
+        let geo = Geometry {
+            world,
+            pos: world,
+            dpos: ([0.8, 0.1, 0.0], [0.0, 0.3, 0.9]),
+            normal: [0.0, -1.0, 0.0],
+        };
+        out.push(Fragment {
+            tex: Some((CLUT_ROWS[1] << 6, TSB_8BPP, 40)),
+            flat_bits: 0,
+            colour: [0x80, 0x80, 0x80],
+            px: (160, 108),
+            view_z: 900.0,
+            blend: None,
+            geo,
+        });
+        out.push(Fragment {
+            tex: None,
+            flat_bits: 0,
+            colour: [0x80, 0x80, 0x80],
+            px: (160, 108),
+            view_z: 900.0,
+            blend: None,
+            geo,
+        });
+    };
+    for (li, (p, _, _)) in LIGHTS.iter().enumerate() {
+        let [oy, cx, cz, r] = OCCLUDERS[li];
+        // The disc's shadow on the floor (y = 0) from the lamp.
+        let s = (0.0 - p[1]) / (oy - p[1]);
+        let (sx, sz, sr) = (p[0] + (cx - p[0]) * s, p[2] + (cz - p[2]) * s, r * s);
+        for f in [0.0, 0.5, 0.9, 0.97, 1.0, 1.03, 1.1, 1.6] {
+            for (ax, az) in [(1.0, 0.0), (0.0, 1.0), (-0.6, 0.8), (-0.6, -0.8)] {
+                push([sx + ax * sr * f, 0.0, sz + az * sr * f]);
+            }
+        }
+        // Between the disc and its lamp: lit.
+        push([cx, (oy + p[1]) * 0.5, cz]);
+        // On the disc's own face, where only the compare bias keeps it lit.
+        for (ax, az) in [(0.0, 0.0), (0.4, 0.1), (-0.2, 0.5)] {
+            push([cx + ax * r, oy, cz + az * r]);
+        }
+        // Off to the side, past the cone's edge at this depth.
+        push([p[0] + 3.0 * (0.0 - p[1]), 0.0, p[2]]);
+    }
+    out
+}
+
+/// The lamps' shadow-map sampling, paired: each host's shadow lookup
+/// (`scene_light_shadow` / `light_shadow`) over layers holding the same
+/// occluders, each rendered under that host's own light matrix and clip
+/// conventions, through the whole lit fragment stage.
+#[test]
+fn the_lamp_shadows_sample_identically_on_both_hosts() {
+    let frags = shadow_fragments();
+    let scenes = [enh_scene(&ENH_SHADOW, false), enh_scene(&ENH_SHADOW, true)];
+    report(&compare_against(&frags, &page_fragment_glsl(), &scenes));
+    // Not vacuous: the occluders darken a real share of the grid, and leave
+    // a real share lit.
+    let v = std::rc::Rc::new(vram());
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let mut m = Machine::new(&native, fetcher(v));
+    m.sample = Some(shadow_sampler(MapHost::Native));
+    let (mut dark, mut lit) = (0, 0);
+    for f in frags.iter().filter(|f| f.tex.is_some()) {
+        let on = run_native(&mut m, &enh_scene(&ENH_SHADOW, false), f);
+        let off = run_native(&mut m, &enh_scene(&ENH_LIGHT_S, false), f);
+        if on == off {
+            lit += 1;
+        } else {
+            dark += 1;
+        }
+    }
+    assert!(dark >= 10 && lit >= 10, "{dark} shadowed, {lit} lit");
+}
+
+/// A page shadow lookup that reads its layer the window's way up, or turns
+/// the compare bias around (an occluder then shadows its own face), is
+/// caught.
+#[test]
+fn a_changed_page_shadow_lookup_is_caught() {
+    let law = page_fragment_glsl();
+    for (from, to) in [
+        (
+            "vec2 uv = ndc.xy * 0.5 + 0.5;",
+            "vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);",
+        ),
+        (
+            "float ref = ndc.z * 0.5 + 0.5 - u_shadow.z;",
+            "float ref = ndc.z * 0.5 + 0.5 + u_shadow.z;",
+        ),
+    ] {
+        assert!(law.contains(from), "{from}");
+        let t = compare_against(
+            &shadow_fragments(),
+            &law.replacen(from, to, 1),
+            &[enh_scene(&ENH_SHADOW, false)],
+        );
+        assert!(!t.diffs.is_empty(), "`{from}` -> `{to}` went unnoticed");
+    }
+}
+
+/// The page's light matrix and its sampler state are the ones evaluated.
+#[test]
+fn the_page_light_matrix_is_the_one_evaluated() {
+    let js = site_js("webgl-tmd-frame-state.js");
+    let start = js
+        .find("const g = 1 / Math.tan(SHADOW_FOV / 2);")
+        .expect("the light matrix");
+    let end_pat = "m[7] = -1; m[15] = ey;";
+    let end = start + js[start..].find(end_pat).expect("its last line") + end_pat.len();
+    let mut body = String::new();
+    let mut rest = &js[start..end];
+    while let Some(i) = rest.find("/*") {
+        body.push_str(&rest[..i]);
+        rest = &rest[i + rest[i..].find("*/").expect("comment end") + 2..];
+    }
+    body.push_str(rest);
+    let norm = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert_eq!(
+        norm(&body),
+        norm(PAGE_LIGHT_VP_BODY),
+        "the page's light matrix changed: re-derive page_light_vp"
+    );
+    let tmd = site_js("webgl-tmd.js");
+    for state in [
+        "gl.TEXTURE_MIN_FILTER, gl.LINEAR",
+        "gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE",
+        "gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE",
+        "gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL",
+    ] {
+        assert!(tmd.contains(state), "page shadow sampler: {state}");
+    }
+    let native = include_str!("../renderer/construct/lighting.rs");
+    for state in [
+        "compare: Some(wgpu::CompareFunction::LessEqual)",
+        "address_mode_u: wgpu::AddressMode::ClampToEdge",
+        "address_mode_v: wgpu::AddressMode::ClampToEdge",
+        "min_filter: wgpu::FilterMode::Linear",
+    ] {
+        assert!(native.contains(state), "native shadow sampler: {state}");
+    }
+}
 
 fn enh_scene(enh: &'static Enhance, dither: bool) -> SceneState {
     SceneState {
