@@ -451,9 +451,19 @@ pub fn swordie_tick(
             if slashes.countdown > 0 {
                 return CastArmStep::Hold;
             }
+            // A dead victim settles once its defeat fade has walked the
+            // render word `+0x04` to zero, a living one once it is back on
+            // idle (`lhu v0,0x14c(s3)` / `lw v0,0x4(s3)` / `lbu v0,0x1d9(s3)`
+            // at `0x801F7B8C..0x801F7BBC`).
             let settled = seats
                 .get(victim_seat as usize)
-                .map(|v| v.hp == 0 || v.playing_anim == 0)
+                .map(|v| {
+                    if v.hp == 0 {
+                        v.present_04 == 0
+                    } else {
+                        v.playing_anim == 0
+                    }
+                })
                 .unwrap_or(true);
             if settled {
                 c.phase = SERU_B_DONE_PHASE;

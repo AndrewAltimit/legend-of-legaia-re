@@ -2742,6 +2742,13 @@ arm 2's placement, the captions of arms 4 and 5, the creature framings of
 arms `5..9` and arm 10's sway ([body-paced directors](#body-paced-directors));
 the presentation hook fires arm 2's kill and flash.
 
+The settle arm `0x0A` leaves on the victim, as Gimard's does: past its countdown a dead
+victim (`+0x14C == 0`) holds the arm until its defeat fade has walked the render word
+`+0x04` to zero, and a living one until its committed clip `+0x1D9` is idle again
+(`0x801F7B8C..0x801F7BBC`). The port let a dead victim through at once, so on the Gobu
+Gobu film the arm ran `173` ticks where retail's runs `185`; on the fade it runs `185`,
+and the Done band behind it reads `.972` to `.984`. Grade `disassembly` + `capture`.
+
 The strike's after-images are a store of the module's, not the disc's. Arm 7's pass
 writes the solo byte `1` into the creature record's third part entry (`lw v0,-0x6CA8(v0)`
 the record `0x801C9358`, `lw v0,0x54(v0)`, `sb s8,0x87(v0)` at `0x801F7708`), clip `2`, the

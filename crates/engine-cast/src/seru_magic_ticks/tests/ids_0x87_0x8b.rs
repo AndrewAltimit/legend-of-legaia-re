@@ -290,6 +290,31 @@ fn swordie_timers_reproduce_the_measured_dwell_and_land_four_hits() {
     assert_eq!(st.hits, 4);
 }
 
+/// The settle arm keeps a dead victim until its defeat fade has walked the
+/// render word `+0x04` to zero, and a living one until it is back on idle
+/// (`0x801F7B8C..0x801F7BBC`).
+#[test]
+fn swordie_settle_waits_for_a_dead_victims_fade() {
+    let mut s = seats(8);
+    let mut st = SwordieSlashes {
+        progress: [u32::MAX >> 1; SWORDIE_SLASHES as usize],
+        ..Default::default()
+    };
+    s[3].hp = 0;
+    s[3].present_04 = 0x3FF;
+    let mut ctx = ctx_at(SWORDIE_SETTLE_PHASE);
+    for _ in 0..8 {
+        swordie_tick(&mut ctx, &mut s, 7, 3, &mut st, RETAIL_CLOCK, |_| 0);
+    }
+    assert_eq!(
+        ctx.phase, SWORDIE_SETTLE_PHASE,
+        "the fade still draws the body"
+    );
+    s[3].present_04 = 0;
+    swordie_tick(&mut ctx, &mut s, 7, 3, &mut st, RETAIL_CLOCK, |_| 0);
+    assert_eq!(ctx.phase, SERU_B_DONE_PHASE);
+}
+
 /// Arms 3..5 ramp the split counter by `(rate * speed) / 4` a pass; at the
 /// retail cadence (step `32`) they take the measured 8, 17 and 46 passes.
 /// The panels draw on every pass of arms 0..4 and the streak on every pass
