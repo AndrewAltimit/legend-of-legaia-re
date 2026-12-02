@@ -386,14 +386,6 @@ impl HeadlessPlayWindow {
         }
     }
 
-    /// The title's Continue screen, mutably (a test shortening its beats).
-    pub fn continue_screen_mut(&mut self) -> Option<&mut legaia_engine_session::ContinueScreen> {
-        match &mut self.app.boot_ui {
-            BootUiState::Continue(c) => Some(c),
-            _ => None,
-        }
-    }
-
     /// The phase of the pause menu's Load / Save screen, while the window
     /// routes the frame to it (the menu's `FieldMenu` arm with a Save
     /// sub-session pushed).

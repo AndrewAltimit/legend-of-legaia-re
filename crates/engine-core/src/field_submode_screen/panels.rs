@@ -84,23 +84,6 @@ pub(super) fn run_slot(
 /// Only entry codes below `3` draw a panel at all.
 pub const RETAIL_WEAPON_SLOTS: [i16; 3] = [2, 3, 2];
 
-/// The three fixed bytes of retail's `+0x196` array, as
-/// `(record byte, the equip class worn there)`: byte `0` is **body armour**,
-/// `1` the **head** slot, `4` **footwear**. Bytes `2` / `3` are the weapon
-/// and the Ra-Seru, per [`RETAIL_WEAPON_SLOTS`] and its complement.
-///
-/// Two disc tables pin the order independently: the panel's own slot
-/// resolution (`(+7 & 0x60) >> 5` -> `0`, `1`, the weapon table, `4`,
-/// `0x801E5E24..0x801E5E80`) and the equip screen's row map `DAT_801E43E8` =
-/// `00 01 00 04 05 06 07`, whose seven rows are weapon (overridden by the
-/// per-character halfword), helmet `1`, body armour `0`, footwear `4` and
-/// three Goods slots `5..7`.
-pub const HUB_PANEL_FIXED_SLOTS: [(usize, EquipSlot); 3] = [
-    (0, EquipSlot::BodyArmor),
-    (1, EquipSlot::Helmet),
-    (4, EquipSlot::Boot),
-];
-
 /// The five bytes the sub-panel walks: a character record's `+0x196..+0x19B`,
 /// verbatim.
 ///

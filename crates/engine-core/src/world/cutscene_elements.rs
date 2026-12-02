@@ -132,24 +132,6 @@ impl World {
         });
     }
 
-    /// Spawn the ambient emitter on its **point** arm at `(x, y)` - the actor
-    /// position halves the handler reads out of `+0x14` / `+0x18`.
-    ///
-    /// REF: FUN_801D6058
-    pub fn spawn_ambient_emitter_at(&mut self, scene: AmbientScene, x: i16, y: i16) {
-        self.cutscene.elements.push(CutsceneElement {
-            kind: ElementKind::AmbientEmitter {
-                emitter: AmbientEmitter {
-                    state: 0,
-                    actor_x: x as u16,
-                    actor_y: y as u16,
-                },
-                scene,
-            },
-            done: false,
-        });
-    }
-
     /// The **producer**: retail's one element spawn on a field entry.
     ///
     /// `FUN_801D6704` (field MAIN INIT) reaches `0x801D6FB8..0x801D6FE0` only

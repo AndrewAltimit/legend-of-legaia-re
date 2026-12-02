@@ -51,7 +51,7 @@ use legaia_engine_field::submode_hub_actors::{
 
 use crate::world::World;
 use legaia_engine_field::actor_handler::ActorHandler;
-use legaia_engine_menus::equipment::{DiscEquipEntry, DiscEquipInfo, EquipSlot};
+use legaia_engine_menus::equipment::{DiscEquipEntry, DiscEquipInfo};
 
 mod art_notice;
 mod coin_counter;

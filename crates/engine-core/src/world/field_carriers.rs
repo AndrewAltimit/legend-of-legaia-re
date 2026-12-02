@@ -6,7 +6,7 @@ use legaia_engine_mode::mode::SceneMode;
 
 impl World {
     /// First synthetic [`crate::world::FieldPropState::walk_touch`] slot for gate-0
-    /// tile-trigger binds ([`Self::install_trigger_walk_touch`]). Partition-1
+    /// tile-trigger binds ([`Self::install_trigger_walk_touch_with_records`]). Partition-1
     /// placement indices (the natural walk-touch keys) stay well below this
     /// in the retail corpus, so the two key spaces never collide.
     pub const TRIGGER_WALK_TOUCH_SLOT_BASE: u8 = 0xC0;
@@ -362,22 +362,11 @@ impl World {
     /// [`Self::install_field_carriers_from_man`] (whose inner install clears
     /// `field_walk_touch`); idempotent per scene - re-installing replaces the
     /// previous bind set.
+    ///
+    /// Each bind also carries its **flat MAN record index**, so the touch
+    /// dispatch can re-resolve the record's story-flag branch at contact time
+    /// (see [`crate::world::FieldPropState::walk_touch_records`]).
     // REF: FUN_8003A55C, FUN_801CFC40, FUN_801d5b5c
-    pub fn install_trigger_walk_touch(
-        &mut self,
-        binds: &[(
-            (i16, i16),
-            legaia_engine_field::man_field_scripts::WalkTouchEvent,
-        )],
-    ) {
-        self.install_trigger_walk_touch_with_records(
-            &binds.iter().map(|&(p, e)| (p, e, None)).collect::<Vec<_>>(),
-        );
-    }
-
-    /// [`Self::install_trigger_walk_touch`] plus each bind's **flat MAN record
-    /// index**, so the touch dispatch can re-resolve the record's story-flag
-    /// branch at contact time (see [`crate::world::FieldPropState::walk_touch_records`]).
     pub fn install_trigger_walk_touch_with_records(
         &mut self,
         binds: &[(

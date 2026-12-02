@@ -116,11 +116,6 @@ impl World {
         self.expansion.cutscene.active()
     }
 
-    /// Whether an expansion cutscene holds the player now.
-    pub fn expansion_cutscene_locks_player(&self) -> bool {
-        self.expansion.cutscene.locks_player()
-    }
-
     /// Queue pack cutscene `id` to play as soon as the field is free (a map
     /// trigger, an arrival, a quest moment). `false` with no pack or no such
     /// cutscene.

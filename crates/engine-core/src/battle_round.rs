@@ -45,16 +45,6 @@ pub struct BattleRound {
     pub magic_blocked: [bool; 8],
 }
 
-/// Per-slot input the engine passes into [`BattleRound::begin`] -
-/// the retail equivalent of reading the character record + equipment
-/// table.
-#[derive(Debug, Clone, Default)]
-pub struct ActorRoundInput {
-    /// Base stat record for this slot (None → skip; e.g. for empty
-    /// monster slots).
-    pub record: Option<StatRecord>,
-}
-
 impl BattleRound {
     /// Begin a new round.
     ///

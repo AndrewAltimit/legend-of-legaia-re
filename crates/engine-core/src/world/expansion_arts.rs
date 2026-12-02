@@ -90,11 +90,6 @@ impl World {
         self.expansion.spells.spells()
     }
 
-    /// The pack arts known.
-    pub fn pack_arts_progress(&self) -> &ArtsProgress {
-        &self.expansion.quests.progress.arts
-    }
-
     /// The pack spells known and their levels.
     pub fn pack_spell_progress(&self) -> &SpellProgress {
         &self.expansion.quests.progress.spells

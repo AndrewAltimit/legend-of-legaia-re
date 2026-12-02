@@ -584,8 +584,9 @@ enum Item {
     Recent,
     /// A row of the Recent page: an index into [`LauncherApp::recent`].
     RecentRow(usize),
-    /// The header's *Update* button, while a newer release is on offer
-    /// ([`legaia_updater`]): Up from *Play* reaches it.
+    /// The *Update* button above *Play*, while a newer release is on offer
+    /// ([`legaia_updater`]): Up from *Play* reaches it. It does not exist
+    /// otherwise.
     Update,
 }
 
@@ -2362,42 +2363,57 @@ impl LauncherApp {
         }
     }
 
-    /// The header's update badge, on the version's line: the *Update*
-    /// button while a newer release is on offer (`hits` gets it), its
-    /// progress while it installs. `false` when there is none to draw.
-    fn update_badge(
-        &self,
-        c: &mut Canvas,
-        head: &HeaderRight,
-        hits: &mut Vec<(Item, Rect)>,
-    ) -> bool {
+    /// Whether the *Update* row stands above *Play*: `1` while there is an
+    /// update (on offer, installing, failed or installed), `0` otherwise,
+    /// when the button does not exist and the column keeps its rows.
+    fn update_row(&self) -> i32 {
+        use legaia_updater::State;
+        match self.updater.state() {
+            State::Checking | State::UpToDate => 0,
+            _ => 1,
+        }
+    }
+
+    /// The *Update* button above *Play*: gold while a newer release is on
+    /// offer (`hits` gets it), its progress while it installs. Draws nothing
+    /// when there is no update.
+    fn update_button(&self, c: &mut Canvas, hits: &mut Vec<(Item, Rect)>) {
         use legaia_updater::State;
         let (label, button) = match self.updater.state() {
-            State::Checking | State::UpToDate => return false,
+            State::Checking | State::UpToDate => return,
             State::Available(u) => (format!("Update to {}", u.version), true),
             State::Failed(..) => ("Update failed: retry".to_string(), true),
             State::Installing(f) => (format!("Updating... {:.0}%", f * 100.0), false),
             State::Installed(v) => (format!("Updated to {v}"), false),
         };
-        let r = update_badge_rect(c, head, &label);
+        let r = update_rect(c.stage.extra_w);
+        if let State::Installing(f) = self.updater.state() {
+            c.rect(r, BUTTON);
+            let done = Rect::new(r.x, r.y, (r.w as f32 * f.clamp(0.0, 1.0)) as i32, r.h);
+            c.rect(done, FOCUS);
+        } else if !button {
+            c.rect(r, BUTTON);
+        }
         if !button {
-            c.text_centered(r, &label, GOLD);
-            return true;
+            c.outline(r, GOLD);
+            c.text_centered(r, &fit_button_label(c, &label, r.w), GOLD);
+            return;
         }
         hits.push((Item::Update, r));
         let focused = self.focus == Item::Update;
         let failed = matches!(self.updater.state(), State::Failed(..));
-        let (bg, ink) = match (failed, focused) {
-            (false, true) => (PRIMARY_FOCUS, ON_GOLD),
-            (false, false) => (BUTTON, GOLD),
-            (true, f) => (if f { FOCUS } else { BUTTON }, WARN),
+        // Ringed in gold even unfocused, so it stands out from the plain
+        // buttons; a gold fill stays the focus's alone (beside a focused
+        // *Play*, two filled buttons left no telling which held it). A
+        // failure rings and letters it in the warning colour.
+        let (bg, ink, ring) = match (failed, focused) {
+            (false, true) => (PRIMARY_FOCUS, ON_GOLD, GOLD),
+            (false, false) => (BUTTON, GOLD, GOLD),
+            (true, f) => (if f { FOCUS } else { BUTTON }, WARN, WARN),
         };
         c.rect(r, bg);
-        if focused {
-            c.outline(r, GOLD);
-        }
-        c.text_centered(r, &label, ink);
-        true
+        c.outline(r, ring);
+        c.text_centered(r, &fit_button_label(c, &label, r.w), ink);
     }
 
     /// Follow the updater's thread: redraw while it checks or installs, and
@@ -3349,9 +3365,14 @@ impl LauncherApp {
 
     /// Every focusable control in Up / Down order.
     fn order(&self) -> Vec<Item> {
-        let mut v = BUTTONS.to_vec();
-        // The header's *Update* button, last: Up from *Play* wraps to it.
+        // The *Update* button first, above *Play*: Up from *Play* reaches it.
         let update = self.updater.available().is_some();
+        let mut v = if update {
+            vec![Item::Update]
+        } else {
+            Vec::new()
+        };
+        v.extend(BUTTONS);
         match self.panel {
             Panel::Options => v.extend(OPTION_ROWS.iter().map(|(_, r)| Item::Opt(*r))),
             Panel::Controls => {
@@ -3365,9 +3386,6 @@ impl LauncherApp {
                     .filter(|(_, e)| e.kind != RecentKind::Note)
                     .map(|(i, _)| Item::RecentRow(i)),
             ),
-        }
-        if update {
-            v.push(Item::Update);
         }
         v
     }
@@ -3477,16 +3495,15 @@ impl LauncherApp {
         c.text_scaled(PAD, 7 + sq / 2, TITLE, GOLD, 2);
         let key_hint = self.key_hint();
         let head = header_right(c, &key_hint);
-        // An update on offer takes the version's line (the help names the
-        // version running): beside it, a badge ran into the title.
-        if !self.update_badge(c, &head, hits) {
-            c.text(head.version.0, head.version.1, &head.version_text, FAINT);
-        }
+        c.text(head.version.0, head.version.1, &head.version_text, FAINT);
         c.text(head.hint.0, head.hint.1, &key_hint, DIM);
 
         self.disc_card(c);
 
-        // Left column: the buttons.
+        // Left column: the *Update* button while there is an update, then
+        // the buttons.
+        let lead = self.update_row();
+        self.update_button(c, hits);
         let more = self.settings.expansion_stack.len();
         let set_bad = self.set_report.as_ref().is_some_and(|r| !r.ok());
         let expansion_label = match &self.expansion {
@@ -3508,7 +3525,7 @@ impl LauncherApp {
             Some(_) => "Pack: has errors".to_string(),
         };
         for (i, item) in BUTTONS.iter().enumerate() {
-            let r = button_rect(i, c.stage.extra_w);
+            let r = button_rect(i, c.stage.extra_w, lead);
             hits.push((*item, r));
             let focused = self.focus == *item;
             let enabled = !matches!(item, Item::Play | Item::Online) || self.can_play();
@@ -3560,10 +3577,10 @@ impl LauncherApp {
         }
 
         // Left column, below the buttons: help for the focused control.
-        let help = help_rect(&c.stage);
+        let help = help_rect(&c.stage, lead);
         c.rect(help, CARD);
         let lines = self.help_lines();
-        let hl = help_layout(c, &lines, self.failure_report.is_some());
+        let hl = help_layout(c, &lines, self.failure_report.is_some(), lead);
         // The *UI layout* row pictures its presets under its help.
         let text_bottom = if self.status.is_none()
             && self.panel == Panel::Options
@@ -4012,9 +4029,8 @@ impl LauncherApp {
                 ),
                 _ => match self.updater.available() {
                     Some(u) => format!(
-                        "Version {} is out (this is {}). Enter, Cross or click: download it, \
-                         check it, install it over this release folder and open the launcher \
-                         again. Settings, keys and saves are kept.",
+                        "Version {} is out (this is {}). Enter or click installs it and reopens \
+                         the launcher. Settings, keys and saves are kept.",
                         u.version,
                         legaia_release_version::VERSION
                     ),
@@ -4136,7 +4152,7 @@ impl LauncherApp {
         };
         let st = self.stage();
         let (x, y) = st.stage_point((cx as i32, cy as i32));
-        help_rect(&st).contains(x, y)
+        help_rect(&st, self.update_row()).contains(x, y)
     }
 
     /// The control under the cursor, if any.
@@ -5244,8 +5260,20 @@ const BUTTON_LABEL_MARGIN: i32 = 3;
 
 /// Button `i`'s rect: the first [`FULL_BUTTONS`] take a full-width row
 /// each, the rest pair up two to a row.
-/// `extra_w` is the stage's added width ([`Stage::extra_w`]).
-fn button_rect(i: usize, extra_w: i32) -> Rect {
+/// `extra_w` is the stage's added width ([`Stage::extra_w`]); `lead` is the
+/// rows above *Play* ([`LauncherApp::update_row`]).
+fn button_rect(i: usize, extra_w: i32, lead: i32) -> Rect {
+    let r = button_rect_at(i, extra_w);
+    Rect::new(r.x, r.y + lead * BUTTON_PITCH, r.w, r.h)
+}
+
+/// The *Update* button's rect: a full-width row where *Play* stands when
+/// there is no update.
+fn update_rect(extra_w: i32) -> Rect {
+    button_rect_at(0, extra_w)
+}
+
+fn button_rect_at(i: usize, extra_w: i32) -> Rect {
     // The first four buttons take a row each; the rest pair up, two to a
     // row (Controls / Recent, Saves folder / Quit).
     let i = i as i32;
@@ -5344,8 +5372,8 @@ fn ui_layout_previews(
     top - 4
 }
 
-fn help_rect(st: &Stage) -> Rect {
-    let y = COLUMNS_Y + BUTTON_ROWS * BUTTON_PITCH + 4;
+fn help_rect(st: &Stage, lead: i32) -> Rect {
+    let y = COLUMNS_Y + (BUTTON_ROWS + lead) * BUTTON_PITCH + 4;
     Rect::new(
         LEFT_X,
         y,
@@ -5490,14 +5518,6 @@ fn header_right(c: &Canvas, hint: &str) -> HeaderRight {
     }
 }
 
-/// Where the header's update badge with `label` stands: on the version's
-/// line, right-aligned as the version is, two rows taller than the text and
-/// clear of the key reminder under it.
-fn update_badge_rect(c: &Canvas, head: &HeaderRight, label: &str) -> Rect {
-    let w = c.width(label) + 12;
-    Rect::new(c.stage.width() - PAD - w, head.version.1 - 2, w, 15)
-}
-
 /// How a help-box message lays out: its wrapped lines, whether the failure
 /// report's copy hint keeps the last line, the last row text may reach,
 /// and whether every line fits.
@@ -5512,8 +5532,8 @@ struct HelpLayout {
 
 /// `report`: a failed game's report is up, whose copy hint asks for the
 /// box's last line. Every other message has the whole box.
-fn help_layout(c: &Canvas, msg: &[Message], report: bool) -> HelpLayout {
-    let help = help_rect(&c.stage);
+fn help_layout(c: &Canvas, msg: &[Message], report: bool, lead: i32) -> HelpLayout {
+    let help = help_rect(&c.stage, lead);
     let lines: Vec<(Vec<String>, Role)> = msg
         .iter()
         .map(|(text, ink)| (c.wrap(text, help.w - 12), *ink))
@@ -5712,7 +5732,7 @@ mod tests {
         // The columns end on the same row on any stage.
         for extra in [0, 70, MAX_EXTRA_H] {
             let st = grown(extra, 0);
-            let (help, panel) = (help_rect(&st), panel_rect(&st));
+            let (help, panel) = (help_rect(&st, 0), panel_rect(&st));
             assert_eq!(help.y + help.h, panel.y + panel.h);
             assert_eq!(panel.y + panel.h, STAGE_H + extra - PAD);
             let lines = visible_lines(extra) as i32;
@@ -5933,12 +5953,12 @@ mod tests {
         let wide = stage_for((1600, 720));
         assert_eq!((wide.scale, wide.extra_w), (2, MAX_EXTRA_W));
         assert_eq!(wide.origin.0, (1600 - 2 * wide.width()) / 2);
-        let (help, panel) = (help_rect(&wide), panel_rect(&wide));
-        let (help0, panel0) = (help_rect(&BASE_STAGE), panel_rect(&BASE_STAGE));
+        let (help, panel) = (help_rect(&wide, 0), panel_rect(&wide));
+        let (help0, panel0) = (help_rect(&BASE_STAGE, 0), panel_rect(&BASE_STAGE));
         assert!(help.w > help0.w && panel.w > panel0.w);
         assert_eq!(panel.x - (help.x + help.w), panel0.x - (help0.x + help0.w));
         assert_eq!(panel.x + panel.w, wide.width() - PAD);
-        assert_eq!(button_rect(0, wide.extra_w).w, help.w);
+        assert_eq!(button_rect(0, wide.extra_w, 0).w, help.w);
     }
 
     #[test]
@@ -6406,7 +6426,7 @@ mod tests {
         for (font, condense, name) in fonts() {
             let c = canvas_for(&font, condense);
             for (what, msg) in help_messages() {
-                let l = help_layout(&c, &msg, false);
+                let l = help_layout(&c, &msg, false, 0);
                 if !l.fits {
                     let rows: Vec<_> = l.lines.iter().map(|(w, _)| w).collect();
                     cut.push(format!("{name}: {what}: {rows:?}"));
@@ -6416,42 +6436,43 @@ mod tests {
         assert!(cut.is_empty(), "the help box cuts off:\n{}", cut.join("\n"));
     }
 
-    /// The header's update badge clears the title whatever it says (its
-    /// widest labels), beside every key reminder, on the base, the squeezed
-    /// and a wide stage.
+    /// The *Update* button's labels fit it in both fonts, and with its row
+    /// above *Play* the help box keeps room for the update's own messages
+    /// (a failure's reason included) on the base and the squeezed stage.
     #[test]
-    fn the_update_badge_clears_the_title() {
-        use legaia_engine_system::gamepad::GlyphSet;
-        let stages = [
-            BASE_STAGE,
-            stage_for((STAGE_W as u32, (STAGE_H - HEADER_GIVE) as u32)),
-            stage_for((1920, 1080)),
-        ];
+    fn the_update_button_fits_above_play() {
         let labels = [
             "Update to 10.100.10",
             "Update failed: retry",
             "Updating... 100%",
+            "Updated to 10.100.10",
+        ];
+        let messages = [
+            "Version 10.100.10 is out (this is 10.100.9). Enter or click installs it and \
+             reopens the launcher. Settings, keys and saves are kept.",
+            "The update to 10.100.10 failed: could not run curl: The request is not \
+             supported. (os error 50) Nothing was changed. Enter or click tries again.",
+        ];
+        let stages = [
+            BASE_STAGE,
+            stage_for((STAGE_W as u32, (STAGE_H - HEADER_GIVE) as u32)),
         ];
         let mut bad = Vec::new();
         for (font, condense, name) in fonts() {
             let mut c = canvas_for(&font, condense);
-            let title_end = PAD + c.width(TITLE) * 2;
-            let mut app =
-                LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
-            let mut hints = vec![app.key_hint()];
-            for glyphs in [GlyphSet::Xbox, GlyphSet::PlayStation, GlyphSet::Nintendo] {
-                app.pad_last = Some(glyphs);
-                hints.push(app.key_hint());
-            }
             for st in stages {
                 c.stage = st;
-                for hint in &hints {
-                    let head = header_right(&c, hint);
-                    for label in labels {
-                        let r = update_badge_rect(&c, &head, label);
-                        if r.x < title_end + 6 || r.y < st.squeeze || r.y + r.h > head.hint.1 {
-                            bad.push(format!("{name} {hint:?} {label:?}: {r:?}"));
-                        }
+                let r = update_rect(st.extra_w);
+                assert_eq!(r.y + BUTTON_PITCH, button_rect(0, st.extra_w, 1).y);
+                for label in labels {
+                    if c.width(label) > r.w - 2 * BUTTON_LABEL_MARGIN {
+                        bad.push(format!("{name}: {label:?} wider than the button"));
+                    }
+                }
+                for msg in messages {
+                    let msg = vec![(msg.to_string(), DIM)];
+                    if !help_layout(&c, &msg, false, 1).fits {
+                        bad.push(format!("{name} {st:?}: {:?} cut off", &msg[0].0[..30]));
                     }
                 }
             }
@@ -6521,7 +6542,7 @@ mod tests {
                 .into_iter()
                 .filter(|(w, _)| OPTION_ROWS.iter().any(|(_, r)| w.starts_with(r.label())))
             {
-                if !help_layout(&c, &msg, false).fits {
+                if !help_layout(&c, &msg, false, 0).fits {
                     cut.push(format!("{name}: {what}"));
                 }
             }
@@ -6535,7 +6556,7 @@ mod tests {
                 }
                 for item in BUTTONS {
                     app.focus = item;
-                    if !help_layout(&c, &app.help_lines(), false).fits {
+                    if !help_layout(&c, &app.help_lines(), false, 0).fits {
                         cut.push(format!("{name}: {item:?} (disc: {with_disc})"));
                     }
                 }
@@ -6623,7 +6644,7 @@ mod tests {
         for (font, condense, name) in fonts() {
             let c = canvas_for(&font, condense);
             for (i, _) in BUTTONS.iter().enumerate() {
-                let r = button_rect(i, 0);
+                let r = button_rect(i, 0, 0);
                 for label in labels {
                     let shown = fit_button_label(&c, label, r.w);
                     assert!(

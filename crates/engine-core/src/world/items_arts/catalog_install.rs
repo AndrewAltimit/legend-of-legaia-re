@@ -150,18 +150,4 @@ impl World {
             self.tables.art_records.insert((character, action), record);
         }
     }
-
-    /// Bulk-install art records (see [`World::set_art_record`]). Existing
-    /// entries for the same key are replaced.
-    pub fn set_art_records(
-        &mut self,
-        records: impl IntoIterator<
-            Item = (
-                (legaia_art::Character, legaia_art::ActionConstant),
-                legaia_art::ArtRecord,
-            ),
-        >,
-    ) {
-        self.tables.art_records.extend(records);
-    }
 }

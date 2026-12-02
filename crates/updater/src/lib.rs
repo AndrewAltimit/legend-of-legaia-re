@@ -449,10 +449,17 @@ pub fn install(update: &Update, exe: &Path, progress: impl Fn(f32)) -> Result<()
 }
 
 /// Download `update`'s archive to `dest`, reporting how much of it is in.
+///
+/// Every stream is set, none inherited: the launcher runs without a console
+/// on Windows, and a child handed its invalid standard handles fails to start
+/// with `ERROR_NOT_SUPPORTED` (os error 50). curl writes the archive to
+/// `--output`, so it needs neither stdin nor stdout.
 fn download(update: &Update, dest: &Path, progress: &impl Fn(f32)) -> Result<(), String> {
     let mut child = curl(&update.archive_url)
         .arg("--output")
         .arg(dest)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| format!("could not run curl: {e}"))?;
@@ -544,19 +551,36 @@ pub fn cleanup(exe: &Path) {
 
 /// Start this program again, with the arguments it was started with: the
 /// updated binary, now at the same path.
+///
+/// The new run inherits this one's standard streams, so a run from a terminal
+/// keeps printing there. When those streams cannot be handed on (a run the
+/// launcher stub started with no console, whose handles Windows refuses to
+/// pass with `ERROR_NOT_SUPPORTED`), it starts again with none.
 pub fn relaunch() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let mut cmd = Command::new(exe);
-    // The engine is a console program the launcher stub starts without a
-    // console window; started again, it must not get one either.
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    cmd.args(std::env::args_os().skip(1))
+    let command = || {
+        let mut cmd = Command::new(&exe);
+        // The engine is a console program the launcher stub starts without a
+        // console window; started again, it must not get one either.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        cmd.args(std::env::args_os().skip(1));
+        cmd
+    };
+    command()
         .spawn()
+        .or_else(|_| {
+            use std::process::Stdio;
+            command()
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+        })
         .map(|_| ())
         .map_err(|e| format!("could not start the new version: {e}"))
 }

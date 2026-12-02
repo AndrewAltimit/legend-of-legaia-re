@@ -258,7 +258,7 @@ impl World {
     ///
     /// 1. By retail's own standing rule, the collision grid's wall bits
     ///    ([`Self::field_tile_is_wall`], regions per
-    ///    [`Self::field_wall_region`]). This is what seats arrivals the
+    ///    [`Self::field_subcell_wall_free`]). This is what seats arrivals the
     ///    port's walk-visible floor filter leaves off its authored area
     ///    (Rim Elm's gate among them).
     /// 2. By the port's authored-floor rule, the one
@@ -401,26 +401,6 @@ impl World {
             };
             seat.map(|seat| (i, seat))
         })
-    }
-
-    /// The wall-bounded region world `(x, z)` stands in, by the collision
-    /// grid's wall bits alone (retail's standing rule): `(sub-cells, map
-    /// edges reached)`, or `None` when the point sits on a wall bit or no
-    /// grid is loaded. The measure [`Self::picker_arrival_seat`] judges a
-    /// door arrival by.
-    pub fn field_wall_region(&self, x: i16, z: i16) -> Option<(usize, usize)> {
-        if self.terrain.collision_grid.len() < FIELD_GRID_LEN || x < 0 || z < 0 {
-            return None;
-        }
-        let (sx, sz) = ((x as i32) >> 6, (z as i32) >> 6);
-        if !self.field_subcell_wall_free(sx, sz) {
-            return None;
-        }
-        let (labels, sizes, edges) =
-            self.subcell_components_edged(&|a, b| self.field_subcell_wall_free(a, b));
-        let label = labels[sz as usize * FIELD_GRID_STRIDE * 2 + sx as usize];
-        let i = usize::from(label).checked_sub(1)?;
-        Some((sizes[i] as usize, edges[i].iter().filter(|t| **t).count()))
     }
 
     /// Is the 64-unit sub-cell `(sx, sz)` clear of the collision grid's wall
