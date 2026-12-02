@@ -16,6 +16,15 @@
 //! - [`Owner::Translation`] - reserved for relocated strings. No mod
 //!   writes here.
 //!
+//! Most mod regions are zero runs between live tables. The rest are **code
+//! bodies**: retail routines (or records) nothing reaches, which a mod
+//! overwrites after fingerprinting their stock words. "Nothing reaches" has
+//! to hold for every form, a jump-table word included: [`DISPATCH_LIVE`]
+//! lists code that no direct reference names but a computed dispatch does,
+//! and no region may overlap it. `scripts/ghidra-analysis/audit-code-caves.py`
+//! sweeps every region below for words, jumps, branches and `lui` pairs that
+//! land inside it.
+//!
 //! [`translation_spans`] is the allocator's input: the translation-owned
 //! spans of one image, trimmed to the bytes that are still zero on this
 //! disc - so anything already written there (by an earlier import, or by a
@@ -80,6 +89,9 @@ pub const MENU_OVERLAY: usize = 899;
 /// Field overlay (PROT 0897), the town / dungeon / world-map image.
 pub const FIELD_OVERLAY: usize = 897;
 
+/// Battle-action overlay (PROT 0898).
+pub const BATTLE_OVERLAY: usize = 898;
+
 /// The ledger. Mod regions carry the flags that claim them; see
 /// `docs/tooling/randomizer.md` ("The injected-code arena budget") and each
 /// module's constants.
@@ -124,6 +136,129 @@ pub const REGIONS: &[Region] = &[
         why: "ARENA2: reverb preset 0 (off) and preset 1's first word, read only by a mode-0 or \
               mode-1 reverb set, which retail never makes; a read watch on retail records no access",
     },
+    // --- Code bodies in SCUS: zero references of any form in any image
+    // (`find-address-word-refs.py --prot`, `audit-code-caves.py`), each
+    // opening on the word after its predecessor's `jr ra` epilogue, and each
+    // passing a cold boot with its body overwritten.
+    Region {
+        image: Image::Scus,
+        start_va: 0x8002_5054,
+        end_va: 0x8002_50D4,
+        owner: Owner::Mods(&["--custom-items"]),
+        why: "FUN_80025054, an actor-template tick reachable only as the +0x08 word of template \
+              0x80070614, which nothing materialises: the Nature's Elixir arm",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8002_5B10,
+        end_va: 0x8002_5B30,
+        owner: Owner::Mods(&["--conkram-freeze-fix"]),
+        why: "FUN_80025B10, a bare thunk with no reference: the quiet malloc entry",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8002_60DC,
+        end_va: 0x8002_6100,
+        owner: Owner::Mods(&["--delilas-challenge"]),
+        why: "FUN_800260DC words 0..8, the per-mode camera preset (no reference): the dome's \
+              winnings-display override and its flags cell",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8002_6100,
+        end_va: 0x8002_611C,
+        owner: Owner::Mods(&["--custom-items"]),
+        why: "FUN_800260DC words 9..15: the Ra-Seru Tear's free-cast flag",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8003_5274,
+        end_va: 0x8003_52EC,
+        owner: Owner::Mods(&["--delilas-challenge"]),
+        why: "FUN_80035274 words 0..29, the item passive-name draw (no reference): the dome's \
+              AI block",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8003_52EC,
+        end_va: 0x8003_5334,
+        owner: Owner::Mods(&["--delilas-challenge"]),
+        why: "FUN_80035274 words 30..47: the course-3 reward grant (Honey or the custom items)",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8003_5764,
+        end_va: 0x8003_57FC,
+        owner: Owner::Mods(&["--custom-items"]),
+        why: "FUN_80035764, the text-actor buffer release by id (no reference): the Fury Bloom arm",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8003_EDAC,
+        end_va: 0x8003_EE00,
+        owner: Owner::Mods(&["--custom-items"]),
+        why: "FUN_8003EDAC, the CD mode toggle (no reference): the Seru Tear conversion, stage 1",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8003_F210,
+        end_va: 0x8003_F290,
+        owner: Owner::Mods(&["--custom-items"]),
+        why: "FUN_8003F210, the CD re-seek arm (no reference): conversion stage 2 and the names",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8005_0D40,
+        end_va: 0x8005_0E00,
+        owner: Owner::Mods(&["--delilas-challenge"]),
+        why: "FUN_80050D40, a 12-bit angle tween (no reference): Gi's borrowed-cast arm",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8005_126C,
+        end_va: 0x8005_133C,
+        owner: Owner::Mods(&["--enemy-hp-bar"]),
+        why: "FUN_8005126C, the battle sprite on-screen test (no reference): plate fragment S",
+    },
+    Region {
+        image: Image::Scus,
+        start_va: 0x8005_5974,
+        end_va: 0x8005_59EC,
+        owner: Owner::Mods(&["--custom-items"]),
+        why: "FUN_80055974, the read-start helper (no reference): the MP-deduct skip and the \
+              three item descriptions",
+    },
+    // --- Code bodies and records in the battle-action overlay.
+    Region {
+        image: Image::Prot(BATTLE_OVERLAY),
+        start_va: 0x801D_BB2C,
+        end_va: 0x801D_BB8C,
+        owner: Owner::Mods(&["--enemy-hp-bar"]),
+        why: "FUN_801DBB2C, the card-slot highlight reset (no reference): plate fragment C",
+    },
+    Region {
+        image: Image::Prot(BATTLE_OVERLAY),
+        start_va: 0x801F_2D54,
+        end_va: 0x801F_2E10,
+        owner: Owner::Mods(&["--enemy-hp-bar"]),
+        why: "FUN_801F2D54, the cast colour-wash pulse (no reference): plate fragment A",
+    },
+    Region {
+        image: Image::Prot(BATTLE_OVERLAY),
+        start_va: 0x801F_463C,
+        end_va: 0x801F_46C8,
+        owner: Owner::Mods(&["--enemy-hp-bar"]),
+        why: "FUN_801F463C, the learned-art predicate (no reference): plate fragment B",
+    },
+    Region {
+        image: Image::Prot(BATTLE_OVERLAY),
+        start_va: 0x801F_5B64,
+        end_va: 0x801F_5BBC,
+        owner: Owner::Mods(&["--delilas-party"]),
+        why: "effect prototype records 37 and 38: reached only through table 0x801F6324, whose \
+              six readers index with data-borne bytes, and no carrier on the disc selects 37 or \
+              38: the transplanted burst record",
+    },
     Region {
         image: Image::Prot(MENU_OVERLAY),
         start_va: 0x801E_A440,
@@ -162,6 +297,44 @@ pub const REGIONS: &[Region] = &[
               library capture with the overlay resident",
     },
 ];
+
+/// Code that no direct reference names but a computed dispatch reaches: a
+/// sweep keyed on the dispatch's *data* (descriptors, ids) can call it dead.
+/// No [`Region`] may overlap one.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+pub struct DispatchLive {
+    /// The image.
+    pub image: Image,
+    /// First VA (inclusive).
+    pub start_va: u32,
+    /// One past the last VA.
+    pub end_va: u32,
+    /// How the dispatch reaches it.
+    pub how: &'static str,
+}
+
+/// Dispatch-reached code.
+pub const DISPATCH_LIVE: &[DispatchLive] = &[DispatchLive {
+    image: Image::Scus,
+    start_va: 0x8004_0470,
+    end_va: 0x8004_21A8,
+    how: "the arms of FUN_800402F4's selector jump table 0x80014FA0: classes 0..8 and 11..13 \
+          by effect descriptor, the Stone / Curse arms 9 and 10 by monster spell, the gauge \
+          ramp 0x82, and arm 14 (0x8004209C, the Point Card strike) by item id - battle state \
+          0x3E tests actor[+0x1DF] == 0xFE at 0x801E4080 and forces selector 0x0E, though no \
+          descriptor names class 14",
+}];
+
+/// The first [`DISPATCH_LIVE`] row `[start_va, end_va)` in `image` overlaps.
+pub fn overlapping_dispatch(
+    image: Image,
+    start_va: u32,
+    end_va: u32,
+) -> Option<&'static DispatchLive> {
+    DISPATCH_LIVE
+        .iter()
+        .find(|d| d.image == image && start_va < d.end_va && d.start_va < end_va)
+}
 
 /// A span the running game itself writes, or reads as live data, while the
 /// image is resident - so no [`Region`] may overlap it, whatever the file holds
@@ -320,6 +493,16 @@ mod tests {
             let hit = overlapping_buffer(r.image, r.start_va, r.end_va);
             assert!(hit.is_none(), "{r:?} overlaps {hit:?}");
         }
+    }
+
+    #[test]
+    fn no_region_overlaps_dispatch_reached_code() {
+        for r in REGIONS {
+            let hit = overlapping_dispatch(r.image, r.start_va, r.end_va);
+            assert!(hit.is_none(), "{r:?} overlaps {hit:?}");
+        }
+        // The layout that put Fury Bloom over the Point Card strike.
+        assert!(overlapping_dispatch(Image::Scus, 0x8004_209C, 0x8004_21A0).is_some());
     }
 
     #[test]

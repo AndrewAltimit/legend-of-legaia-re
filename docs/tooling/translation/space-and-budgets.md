@@ -236,6 +236,16 @@ owner, and the two owners never share one:
   so a second import, or anything else already written there, is never
   overwritten.
 
+Some mod regions are not zero runs but **code bodies**: retail routines, or
+effect records, that nothing reaches and a mod overwrites after checking their
+stock words (the custom items, the Delilas Challenge, the enemy HP bar, the
+Conkram freeze fix, the Delilas party's burst record). They are ledger rows
+too, so the overlap tests cover them, and one more table guards them:
+`space_ledger::DISPATCH_LIVE`, code a computed dispatch reaches though no direct
+reference names it. The item applier's selector arms are its row; arm 14, the
+Point Card strike, has no effect descriptor and is reached by item id. A test
+rejects any region overlapping it.
+
 That is why a language pack and the mods compose in either order: neither
 places anything in the other's room. The one crossing is deliberate: a mod
 routine that loads a label the pack then moves is itself a reference to that

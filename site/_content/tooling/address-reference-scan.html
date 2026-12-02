@@ -185,6 +185,9 @@
 </section>
 
 <section class="doc-section" id="gp-relative" data-doc-sub="the-gp-relative-and-luiload-forms">
+  <h2 id="auditing-the-code-caves">Auditing the code caves</h2>
+  <p>A code cave is a routine nothing reaches that a patcher feature then overwrites, so "nothing reaches it" has to hold for the whole body and every form, jump-table words included. The applier's class-14 arm is the case that shows why: no effect descriptor names class 14, but its address sits in the selector jump table and the battle reaches that slot by the Point Card's item id. A custom-items cave once overwrote it, and every Point Card then dealt no damage.</p>
+  <p><code>audit-code-caves.py</code> sweeps every region the patcher writes over retail bytes for anything landing inside it from outside. Its control is the strike arm, which must show its jump-table word. Every cave sweeps clean except four leads, each ruled out by name: an actor template nothing spawns, two effect-prototype ids no carrier selects, and two libspu reverb paths retail never takes.</p>
   <h2>The gp-relative and split forms</h2>
   <p><code>gp</code> is the MIPS <a href="../reference/glossary.html#t-gp">global-pointer register</a>: the game sets it once and then reaches most of its globals as a small offset from it. <code>find-gp-relative-refs.py</code> covers that form and the others the five-form sweep is structurally blind to:</p>
   <ul class="bullets">

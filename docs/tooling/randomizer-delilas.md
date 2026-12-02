@@ -348,7 +348,11 @@ libapi VBlank-tier slot `FUN_800605C8` passes every static scan and every
 save-state probe, yet the kernel invokes it during boot init, and a disc that
 overwrites it parks at the PS1 logo
 ([`re-do-not-re-walk.md`](../reference/re-do-not-re-walk.md)). The cold-boot
-watcher `autorun_boot_watch.lua` is part of the cave verification standard.
+watcher `autorun_boot_watch.lua` is part of the cave verification standard: a
+custom-items image walks boot modes `0x10`, `0x11`, `0x16`, `0x17` and `0x1A`
+at the same vsyncs as retail. Every cave is a row of
+`legaia_disc_patch::space_ledger`, and `audit-code-caves.py` sweeps each for a
+reference into it ([address-reference-scan.md](address-reference-scan.md#auditing-the-code-caves)).
 
 **The award ceremony names the reward.** Retail's post-contest narration in
 `koin1` reads "That was a good fight. / Well done. / We hope you enter again."

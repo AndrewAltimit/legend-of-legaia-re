@@ -393,6 +393,37 @@ not wiring work: see
 for how such a row is recorded, and
 [`port-catalog.md`](port-catalog.md#ignore-list) for where.
 
+## Auditing the code caves
+
+A code cave is a body from this kind of sweep that a patcher feature then
+overwrites, so its negative has to hold for the **whole body** and for **every
+form**, the jump-table word included. A per-entry sweep misses both halves: a
+word in a jump table names an arm, not the routine above it, and an arm's
+index may come from a place no descriptor census looks. The applier's
+class-14 arm (`0x8004209C`) is the case: its address sits in the selector
+jump table `0x80014FA0`, no effect descriptor names class 14, and battle
+state `0x3E` reaches it by item id `0xFE` - the Point Card strike, which a
+custom-items cave once overwrote.
+
+`scripts/ghidra-analysis/audit-code-caves.py` sweeps every region the patcher
+writes over retail bytes, in one pass over the same images, for a word, `j` /
+`jal`, branch or `lui` pair that lands anywhere **inside** the region from
+outside it. Its control row is the strike arm itself, which must report the
+jump-table word. Hits a slot sibling contributes at the shared base are
+aliases, and instruction-form hits amid data are chance; the leads left over
+are ruled out by name in the script, each with its reason:
+
+| Cave | Lead | Why it does not reach |
+|---|---|---|
+| `0x80025054` (elixir arm) | `+0x08` word of template `0x80070614` | nothing materialises that template record |
+| `0x801F5B64` (records 37 / 38) | prototype table `0x801F6324` ids 37, 38 | every reader indexes with a data-borne byte, and no carrier selects either id |
+| libspu zero buffer | `lui` pair at `0x8006B7C0`; PROT 0896 | the reverb clear retail never asks for; an image nothing loads |
+| reverb preset 0 | `lui` pairs in `SpuSetReverbModeParam` | retail sets mode 4 only |
+
+Every other cave sweeps clean. The regions are rows of
+`legaia_disc_patch::space_ledger`, which refuses any region overlapping
+`DISPATCH_LIVE`, the code a computed dispatch reaches.
+
 ## Relation to the in-container scripts
 
 Three Ghidra-side scripts cover pieces of this from inside a loaded program -

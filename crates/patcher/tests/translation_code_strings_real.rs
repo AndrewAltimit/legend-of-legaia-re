@@ -414,8 +414,16 @@ fn a_language_pack_and_the_mods_compose_in_either_order() {
             }
         }
         for &(_, to) in rep.trace.moved.values() {
+            // The trace carries a VA, not an image: slot-A overlays share VAs,
+            // so a mod row in another image at the same VA is not a clash.
+            // Strings only move into translation rows, which name the image.
+            let same_image = space_ledger::REGIONS.iter().any(|t| {
+                t.owner == Owner::Translation
+                    && t.image == r.image
+                    && (t.start_va..t.end_va).contains(&to)
+            });
             assert!(
-                !(r.start_va..r.end_va).contains(&to),
+                !(same_image && (r.start_va..r.end_va).contains(&to)),
                 "a string moved into a mod region at {to:#x}"
             );
         }
