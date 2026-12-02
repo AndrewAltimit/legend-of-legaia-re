@@ -366,6 +366,9 @@ pub struct Renderer {
     pub(super) shadow_scratch: std::cell::RefCell<ShadowScratch>,
     /// Recycled buffers for the meshes a frame builds and drops.
     pub(super) mesh_buffers: buffer_pool::BufferPool,
+    /// The working buffers a mesh's in-place re-placement packs through
+    /// ([`Renderer::rewrite_vram_mesh_positions`]), kept between frames.
+    pub(super) mesh_rewrite: std::cell::RefCell<super::upload::MeshRewriteScratch>,
     /// Screen-space 2D overlay pass (see [`crate::screen_overlay`]): PSX
     /// `POLY_FT4` textured quads + flat quads in NDC, ordering-table order,
     /// per-ABR semi-transparency. Opaque pipeline (replace).

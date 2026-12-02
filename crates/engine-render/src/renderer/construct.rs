@@ -313,6 +313,7 @@ impl Renderer {
             shadow_uniforms_capacity: std::cell::Cell::new(shadow_pass.initial_capacity),
             shadow_scratch: Default::default(),
             mesh_buffers: buffer_pool::BufferPool::new(),
+            mesh_rewrite: Default::default(),
             screen_overlay_pipeline: overlay.pipeline,
             screen_overlay_semi_opaque_pipeline: overlay.semi_opaque_pipeline,
             screen_overlay_blend_pipelines: overlay.blend_pipelines,

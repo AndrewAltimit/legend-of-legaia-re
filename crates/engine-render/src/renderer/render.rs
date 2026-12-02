@@ -24,9 +24,16 @@ impl Renderer {
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            // A hidden or minimised window: nothing to present this frame.
-            wgpu::CurrentSurfaceTexture::Occluded => return Ok(()),
-            other => anyhow::bail!("get current swapchain texture: {other:?}"),
+            // A hidden or minimised window: nothing to present this frame,
+            // but the meshes re-placed for it land all the same.
+            wgpu::CurrentSurfaceTexture::Occluded => {
+                self.flush_mesh_rewrites();
+                return Ok(());
+            }
+            other => {
+                self.flush_mesh_rewrites();
+                anyhow::bail!("get current swapchain texture: {other:?}")
+            }
         };
         // Viewed as UNORM even when the surface itself is sRGB: the shaders
         // write PSX framebuffer bytes, which must reach the display unencoded
@@ -196,6 +203,9 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame encoder"),
             });
+        // The meshes re-placed in place this frame, ahead of every draw (the
+        // shadow pass took them already when it ran).
+        self.record_mesh_rewrites(&mut enc);
         // The SSAO enhancement: a depth + normal pre-pass and the AO passes
         // ahead of the main pass, applied inside it after the opaque draws.
         // Off (the default), no camera staged or a non-scene target: nothing

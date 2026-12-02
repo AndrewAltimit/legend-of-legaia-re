@@ -242,6 +242,9 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("shadow encoder"),
             });
+        // The frame's first encoder: the meshes re-placed in place land
+        // here, ahead of the depth passes that draw them.
+        self.record_mesh_rewrites(&mut enc);
         let bg_borrow = self.shadow_uniforms_bg.borrow();
         let mut cursor = 0usize;
         for li in 0..n {
