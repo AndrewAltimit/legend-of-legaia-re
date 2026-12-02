@@ -105,6 +105,33 @@ pub(super) fn exp_scale(run: &mut PatchRun<'_>) -> StepResult {
     Ok(())
 }
 
+/// Gold multiplier: scales every monster's base-gold reward halfword (empty
+/// or 1 = retail). Seedless, same shape as the EXP multiplier above.
+pub(super) fn gold_scale(run: &mut PatchRun<'_>) -> StepResult {
+    let PatchOptions { gold_scale, .. } = *run.opts;
+    let gold_scale = gold_scale.trim();
+    if gold_scale.is_empty() {
+        run.summary.push_str("gold-scale: 1x (retail)\n");
+    } else {
+        match legaia_patcher::monster_stats::ScalePermille::parse(gold_scale) {
+            Ok(scale) if scale.is_retail() => {
+                run.summary.push_str("gold-scale: 1x (retail)\n");
+            }
+            Ok(scale) => match apply::scale_monster_gold(&mut run.patcher, scale) {
+                Ok(rep) => run.summary.push_str(&format!(
+                    "gold-scale: {scale} ({} monsters changed)\n",
+                    rep.monsters_changed
+                )),
+                Err(e) => run.summary.push_str(&format!("gold-scale: {e}\n")),
+            },
+            Err(e) => run
+                .summary
+                .push_str(&format!("gold-scale: skipped - {e}\n")),
+        }
+    }
+    Ok(())
+}
+
 /// Seru catch-rate override: one flat percent into every capturable
 /// record's catch-chance byte (empty = retail per-monster rates).
 pub(super) fn seru_catch_rate(run: &mut PatchRun<'_>) -> StepResult {

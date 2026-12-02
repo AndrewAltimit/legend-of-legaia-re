@@ -160,6 +160,38 @@ pub(super) fn exp_scale(run: &mut Run<'_>) -> Result<()> {
     Ok(())
 }
 
+/// Gold multiplier: scales every monster's base-gold reward halfword.
+/// Seedless, like the EXP multiplier.
+pub(super) fn gold_scale(run: &mut Run<'_>) -> Result<()> {
+    let args = run.args;
+    let patcher = &mut run.patcher;
+    let manifest = &mut run.manifest;
+    if let Some(scale) = args.gold_scale {
+        let report = apply::scale_monster_gold(patcher, scale)?;
+        println!(
+            "gold scale: {scale} ({} monsters changed)",
+            report.monsters_changed
+        );
+        if !report.skipped.is_empty() {
+            println!(
+                "  note: {} monster slot(s) too tight to re-pack, left unchanged: {:?}",
+                report.skipped.len(),
+                report.skipped
+            );
+            manifest.push(format!("gold_scale_skipped = {:?}", report.skipped));
+        }
+        manifest.push(format!("gold_scale = {:?}", scale.to_string()));
+        manifest.push(format!(
+            "gold_scale_monsters_changed = {}",
+            report.monsters_changed
+        ));
+    } else {
+        println!("gold scale: 1x (retail)");
+        manifest.push("gold_scale = \"retail\"".to_string());
+    }
+    Ok(())
+}
+
 /// Seru catch-rate override: one flat percent into every capturable
 /// record's catch-chance byte.
 pub(super) fn seru_catch_rate(run: &mut Run<'_>) -> Result<()> {

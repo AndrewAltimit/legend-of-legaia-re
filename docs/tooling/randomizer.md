@@ -288,6 +288,7 @@ unless asked for:
 | `--oscillating-ap [DAMAGE_PCT]` | every battle, deal each Tactical Art at random onto the **cost** side (retail) or the **grant** side (castable at any AP, gives its AP back, deals `DAMAGE_PCT` percent of its damage); re-rolled per art per battle, and the in-battle arts list shows a grant-side art as `0` AP. Mutually exclusive with every other arena feature | single value 0..=100, default 20 | [Oscillating AP costs](#oscillating-ap-costs) |
 | `--enemy-stat-scale MULT`, `STAT=MULT,...` or `GROUP:SCALE\|...` | scale enemy combat stats (HP / MP / ATK / UDF / LDF / INT / SPD), story bosses included; one number scales all seven, a `stat=mult` list scales only what it names, and a `regular:`/`boss:` split gives random encounters and set-pieces their own scale. Nothing moves between monsters, and EXP / gold / drops are untouched | each value 0.1..=5 | [Enemy difficulty scale](#enemy-difficulty-scale) |
 | `--exp-scale MULT` | scale every monster's base EXP reward - the victory payout, its party split and the `--flee-exp` grant all read the scaled field; gold and drops stay retail | 0.1..=5 | [Experience multiplier](#experience-multiplier) |
+| `--gold-scale MULT` | scale every monster's base gold reward - the victory payout's halvings and the Golden Book bonus apply on top; EXP and drops stay retail | 0.1..=5 | [Gold multiplier](#gold-multiplier) |
 | `--seru-catch-rate PCT` | override every capturable Seru's catch chance with one flat percent (the odds a killing blow absorbs its magic; retail 1..=80% per monster); only the 63 capturable records are touched | 0..=100 | [Seru catch rate](#seru-catch-rate) |
 | `--enemy-attack-count MULT` | scale how many hits enemies land with their standard attacks - divides each attack entry's AGL price so the per-round AGL gauge affords proportionally more (or fewer) strikes; a retail attacker always keeps at least one hit per turn | 0.1..=5 | [Enemy attack count](#enemy-attack-count) |
 
@@ -1016,6 +1017,18 @@ Seedless and idempotent; each edit re-packs the monster's slot through the
 same-size machinery ([Re-pack slack](randomizer-internals.md#re-pack-slack)), so it composes with the
 drop / stat passes on the same archive. Module `rewards`; apply
 `apply::scale_monster_exp`; disc oracle `tests/rewards_real.rs`.
+
+### Gold multiplier
+
+`--gold-scale` multiplies every populated monster's **base gold reward** - the
+`u16` at decoded-record `+0x44` in the same archive - by `0.1x`..`5x` (retail
+`1`). The victory-spoils routine `FUN_8004E568` sums it `>> 1` across dead,
+uncaptured enemies, adds the Golden Book's +25% and halves the total, so the
+purse scales through those same steps. Same parser, range, rounding and
+clamps as `--exp-scale`; EXP, drops and stats are untouched. Seedless,
+idempotent, same-size slot re-pack. Module `rewards`; apply
+`apply::scale_monster_gold`; disc oracle `tests/rewards_real.rs`. The engine
+twin is the play hosts' Gold rate (`WorldToggles::gold_rate_permille`).
 
 ### Seru catch rate
 

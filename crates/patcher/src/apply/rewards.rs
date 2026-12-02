@@ -1,4 +1,4 @@
-//! Victory-reward tuning: EXP multiplier + Seru catch-rate override.
+//! Victory-reward tuning: EXP and gold multipliers + Seru catch-rate override.
 
 use super::*;
 use crate::monster_stats::ScalePermille;
@@ -44,6 +44,45 @@ pub fn scale_monster_exp(patcher: &mut DiscPatcher, scale: ScalePermille) -> Res
             Ok(s) => s,
             // Only the slot-overflow guard can fire here; a malformed slot
             // would already have failed decoding above.
+            Err(_) => {
+                report.skipped.push(rec.id);
+                continue;
+            }
+        };
+        if new_slot != slot {
+            patcher
+                .patch_monster_slot(rec.id, &new_slot)
+                .with_context(|| format!("write monster {} slot", rec.id))?;
+            report.monsters_changed += 1;
+        }
+    }
+    Ok(report)
+}
+
+/// Scale every populated monster's base gold reward (decoded-record `+0x44`)
+/// by a multiplier (`0.1x..=5x`; see [`crate::rewards`]). Seedless and
+/// idempotent like [`scale_monster_exp`]: a retail (`1x`) scale writes
+/// nothing, a record whose scaled value equals its current one is left alone.
+pub fn scale_monster_gold(patcher: &mut DiscPatcher, scale: ScalePermille) -> Result<RewardReport> {
+    let mut report = RewardReport::default();
+    if scale.is_retail() {
+        return Ok(report);
+    }
+    let entry = patcher
+        .read_entry(MONSTER_ARCHIVE_ENTRY)
+        .context("read monster battle_data archive")?;
+    let records = legaia_actor_formats::monster_archive::records(&entry)
+        .context("decode monster archive records")?;
+    for rec in &records {
+        let new_gold = rewards::scale_gold_value(rec.gold, scale);
+        if new_gold == rec.gold {
+            continue;
+        }
+        let slot = patcher
+            .monster_slot(rec.id)
+            .with_context(|| format!("read monster {} slot", rec.id))?;
+        let new_slot = match rewards::set_gold(&slot, new_gold) {
+            Ok(s) => s,
             Err(_) => {
                 report.skipped.push(rec.id);
                 continue;

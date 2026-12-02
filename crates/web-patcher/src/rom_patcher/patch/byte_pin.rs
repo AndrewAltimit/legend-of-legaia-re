@@ -94,6 +94,7 @@ fn cases() -> Vec<(&'static str, PatchOptions<'static>)> {
         damage_ap: "150",
         enemy_stat_scale: "regular:0.75|boss:2",
         exp_scale: "2",
+        gold_scale: "",
         seru_catch_rate: "50",
         super_art_powers: "Tri-Somersault=0x1A, junk",
         enemy_attack_count: "1.5",

@@ -733,6 +733,16 @@
       </div>
 
       <label class="rom-check-row">
+        <input type="checkbox" id="rom-gold-scale-on">
+        <span>Gold multiplier <span class="rom-opt-note">- scale every battle's gold payout 0.1x-5x</span>
+          <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>Multiplies every monster's gold reward. The win's halvings and the Golden Book bonus apply on top, as in the original; EXP and drops are untouched. Never below 1 gold, capped at 65535 per monster.</p><p>Unaffected by the seed. <a href="randomizer.html#gold-scale">Details</a>.</p></span></span></span>
+      </label>
+      <div class="rom-opt rom-sub" id="rom-gold-scale-row">
+        <label class="rom-opt-label" for="rom-gold-scale">&#8627; Gold scale: <output id="rom-gold-scale-val">1.0x</output></label>
+        <input type="range" id="rom-gold-scale" min="0.1" max="5" step="0.1" value="1">
+      </div>
+
+      <label class="rom-check-row">
         <input type="checkbox" id="rom-seru-catch-on">
         <span>Seru catch rate <span class="rom-opt-note">- one flat absorb chance for every Seru monster</span>
           <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>Replaces the per-monster retail rates (80% on an early Gimard down to 1% on the rarest late Seru) with one flat percent. <code>100</code> absorbs on every eligible kill; <code>0</code> disables absorption - a challenge run without Seru magic.</p><p>Only the game's own capturable monsters are affected, and the Ivory Book's bonus still applies on top. Unaffected by the seed. <a href="randomizer.html#seru-catch-rate">Details</a>.</p></span></span></span>

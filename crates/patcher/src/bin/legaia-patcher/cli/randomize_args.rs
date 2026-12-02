@@ -450,10 +450,18 @@ pub(crate) struct RandomizeArgs {
     /// `--exp-scale 0.5` halves it. Edits the base-EXP halfword in each
     /// monster's record, so the victory spoils, the post-battle split among
     /// living party members, and the `--flee-exp` grant all scale together.
-    /// Gold, drops and everything else stay retail. A scaled reward never
+    /// Gold (`--gold-scale`), drops and everything else stay retail. A scaled reward never
     /// drops to zero (floors at 1 EXP) and saturates at 65535. Seedless.
     #[arg(long, value_name = "MULT", value_parser = parse_exp_scale)]
     pub(crate) exp_scale: Option<legaia_patcher::monster_stats::ScalePermille>,
+    /// **Scale every battle's gold payout** by a multiplier (`0.1x..=5x`,
+    /// retail `1`): `--gold-scale 2` doubles every monster's base gold
+    /// reward. Edits the base-gold halfword in each monster's record, so the
+    /// victory spoils' halvings and the Golden Book bonus apply on top as
+    /// they do on retail. EXP, drops and everything else stay retail. A
+    /// scaled reward never drops to zero and saturates at 65535. Seedless.
+    #[arg(long, value_name = "MULT", value_parser = parse_exp_scale)]
+    pub(crate) gold_scale: Option<legaia_patcher::monster_stats::ScalePermille>,
     /// **Override every capturable Seru's catch rate** with one flat percent
     /// (`0..=100`): the chance that a killing blow on a Seru monster absorbs
     /// its magic. Retail rates run from 80% (an early Gimard) down to 1% (the

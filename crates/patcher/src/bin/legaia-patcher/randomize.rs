@@ -197,6 +197,7 @@ pub(crate) fn cmd_randomize(args: RandomizeArgs) -> Result<()> {
     monsters::monster_stats(&mut run)?;
     monsters::enemy_stat_scale(&mut run)?;
     monsters::exp_scale(&mut run)?;
+    monsters::gold_scale(&mut run)?;
     monsters::seru_catch_rate(&mut run)?;
     monsters::enemy_attack_count(&mut run)?;
     monsters::move_power(&mut run)?;

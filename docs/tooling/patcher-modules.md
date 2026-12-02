@@ -1693,6 +1693,9 @@ in the same `LEGAIA_POKES` form.
   for individual ones, or a `regular:...|boss:...` split for the two enemy groups.
   Seedless, and applied after `--monster-stats`, so a shuffle-then-scale run
   scales the shuffled values.
+- `--gold-scale MULT` scales the base-gold halfword (record `+0x44`) the same
+  way (`rewards::scale_gold_value`, `apply::scale_monster_gold`); the spoils'
+  `>> 1`, the Golden Book bonus and the final halving run on the scaled value.
 - `--exp-scale` scales every monster's base EXP reward (`0.1`..`5`, retail `1`),
   and `--seru-catch-rate` overrides every capturable Seru's absorb chance with
   one flat percent (`0`..`100`). Both seedless data edits to the same records -

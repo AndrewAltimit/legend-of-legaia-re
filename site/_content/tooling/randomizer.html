@@ -296,6 +296,18 @@
   </div></details>
 </section>
 
+<section class="doc-section" id="gold-scale">
+  <h3>Gold multiplier</h3>
+  <p>Every monster pays a multiple of its usual gold; experience and drops are untouched.</p>
+  <table class="layout">
+    <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
+    <tbody><tr><td>--gold-scale</td><td>0.1 &ndash; 5 (retail 1)</td><td>Seedless. Browser: Gold multiplier slider. Engine: the Gold rate row.</td></tr></tbody>
+  </table>
+  <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
+    <p><a href="#how">Tier B</a> (inside an LZS slot). One field: the base gold halfword at decoded-record <code>+0x44</code>, which the victory-spoils routine sums halved, raises by the Golden Book's quarter and halves again. Same permille arithmetic and clamps as the experience multiplier.</p>
+  </div></details>
+</section>
+
 <section class="doc-section" id="seru-catch-rate">
   <h3>Seru catch rate</h3>
   <p>Replace the per-monster absorb odds with one flat chance - from &ldquo;every kill absorbs&rdquo; to &ldquo;never&rdquo;, for a run without Seru magic.</p>
