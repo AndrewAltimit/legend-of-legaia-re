@@ -154,7 +154,7 @@ impl World {
     /// Whether a cross-context `2D <id> <bit>` on placement `slot` is the
     /// morph-end spin: the bit is the envelope's ADVANCE (`11`, `+0x62 &
     /// 0x800`) and the world runs that placement's envelope, so the bit
-    /// lands in its own time ([`Self::tick_npc_morphs`]) and the record
+    /// lands in its own time ([`Self::tick_npc_morphs_scaled`]) and the record
     /// waits on it rather than taking it as a clip of no length. `ropeway`'s
     /// ruins report (`P1[45]`) arms placement `42`'s lanes with
     /// `CB 40 05 01 ..`, holds them (`AB 40 0A`) and waits with
@@ -217,7 +217,7 @@ impl World {
 
     /// The object-bind channel of placed object `key` when the object carries
     /// a morph: the channel whose words the ramp envelope reads and writes
-    /// ([`Self::tick_npc_morphs`]).
+    /// ([`Self::tick_npc_morphs_scaled`]).
     fn object_morph_channel(&self, key: usize) -> Option<usize> {
         let owner = MorphOwner::Object(self.object_key_record(key as u16));
         if !self.npcs.morphs.contains_key(&owner) {
@@ -305,12 +305,6 @@ impl World {
         }
     }
 
-    /// One actor-tick of every armed morph's ramp envelope at frame step
-    /// one ([`Self::tick_npc_morphs_scaled`]).
-    pub fn tick_npc_morphs(&mut self) {
-        self.tick_npc_morphs_scaled(1);
-    }
-
     /// One actor-tick of every armed morph's ramp envelope - the
     /// `FUN_80020740` pre-step of `FUN_800204F8`. The envelope's control word
     /// is the owner channel's `+0x62` (the same word the clip cursor and the
@@ -384,13 +378,6 @@ impl World {
         }
         let lanes = vdf_morph::actor_morph_lanes(st);
         (!lanes.iter().all(|&(_, w)| w == 0)).then_some(lanes)
-    }
-
-    /// The summed weighted VDF deltas for placement `slot`'s TMD object
-    /// `group` (`n_verts` vertices), or `None` when it carries no live lane.
-    pub fn npc_morph_deltas(&self, slot: u8, group: u32, n_verts: usize) -> Option<Vec<[i16; 3]>> {
-        let lanes = self.live_morph_lanes(MorphOwner::Placement(slot))?;
-        Some(self.morph_deltas_for(&lanes, group, n_verts))
     }
 
     /// Whether placement `slot` carries a live morph lane (armed, envelope
@@ -660,7 +647,7 @@ impl World {
 /// Step a talk's cross-context morph-word op on channel `ci`'s own context
 /// ([`World::talk_morph_word_channel`]): the arm writes that actor's lanes,
 /// `+0x10` gate and `+0x62` envelope word, which the ramp envelope
-/// ([`World::tick_npc_morphs`]) steps and whose ADVANCE the `AD <id> 0B`
+/// ([`World::tick_npc_morphs_scaled`]) steps and whose ADVANCE the `AD <id> 0B`
 /// spin reads. The channel runs as the executing placement or object, so
 /// the op-`0x4B` arm lands on the actor's own [`MorphOwner`].
 ///

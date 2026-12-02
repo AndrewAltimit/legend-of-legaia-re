@@ -80,15 +80,6 @@ impl World {
         self.clock.frame_step
     }
 
-    /// The `VSync(n)` argument retail would pass this frame - **last** frame's
-    /// cadence, with `< 2` passed as `0` (`0x8001719C`, read before the new
-    /// value is written back at `0x800171D8`).
-    ///
-    /// REF: FUN_80016B6C
-    pub fn frame_step_vsync_wait(&self) -> u8 {
-        self.clock.frame_step_telemetry.vsync_wait()
-    }
-
     /// Increment the deterministic LCG and return the new **raw** state.
     ///
     /// Not a retail draw: a port of a `jal 0x80056798` site goes through

@@ -690,18 +690,6 @@ impl World {
         }
     }
 
-    /// What the item screen draws this frame; `None` unless it owns the
-    /// frame.
-    pub fn item_screen_model(&mut self) -> Option<ScreenModel> {
-        if !self.item_screen_open() {
-            return None;
-        }
-        let seat = self.expansion.items.seat.take()?;
-        let model = seat.screen.model(&WorldItems(self));
-        self.expansion.items.seat = Some(seat);
-        Some(model)
-    }
-
     /// The item screen's model without a mutable borrow, for a draw that
     /// holds the world shared.
     pub fn item_screen_view(&self) -> Option<ScreenModel> {

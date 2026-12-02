@@ -57,7 +57,7 @@ pub struct FieldPropState {
     /// posts these without a button press - retail's `FUN_801d5b5c` auto
     /// event post on the static-entity collision arm.
     pub walk_touch: std::collections::BTreeMap<u8, ((i16, i16), WalkTouchEvent)>,
-    /// For each `.MAP`-object door bind ([`crate::world::World::install_trigger_walk_touch`]),
+    /// For each `.MAP`-object door bind ([`crate::world::World::install_trigger_walk_touch_with_records`]),
     /// the **flat** MAN record index the object's script is. A door record is a
     /// field-VM script whose opening `SysFlag.Test` chain selects the arm that
     /// runs, so the effect is re-resolved against the live story flags at

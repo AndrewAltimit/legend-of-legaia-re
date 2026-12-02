@@ -572,7 +572,7 @@
   <p>The entry seat is the first ranked arrival that <code>World::picker_arrival_seat</code> accepts once the scene's grids are loaded. A seat must be clear of the wall bits, off a kind-0 teleport pad and a gate-1 walk-on trigger, and one the player can walk off. It must also stand in a room: an open region reaching fewer than three map edges, of at least <code>PICKER_ARRIVAL_MIN_REGION_SUBCELLS</code>. That rejects sealed pockets and the open space around a map, where cutscene hops park the party at tile <code>(0x7F, 0x7F)</code>.</p>
   <p>The arrival itself is taken when either of two rules accepts it:</p>
   <ol class="seq">
-    <li>Retail's standing rule, the collision grid's wall bits alone (<code>World::field_wall_region</code>). This seats the arrivals the port's walk-visible floor filter leaves off its authored area, Rim Elm's gate among them.</li>
+    <li>Retail's standing rule, the collision grid's wall bits alone (the wall-bit regions <code>World::picker_arrival_seat</code> builds). This seats the arrivals the port's walk-visible floor filter leaves off its authored area, Rim Elm's gate among them.</li>
     <li>The authored-floor rule the cold seat uses (<code>field_spawn_is_valid</code>). This covers the towns whose wall grid leaves the land beyond their gates open to the map edges.</li>
   </ol>
   <h4 id="arrival-rescue">Rescuing an arrival neither rule takes</h4>

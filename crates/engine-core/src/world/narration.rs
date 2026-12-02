@@ -402,24 +402,6 @@ impl World {
         self.presentation.tint.as_ref().map(|t| t.factor())
     }
 
-    /// Skip the active narration to its next page (a confirm press). Clears
-    /// the presenter once it advances past the last page. Returns `true` while
-    /// narration is still on screen, `false` once it completes (so the host
-    /// lets the confirm fall through to [`Self::take_prologue_handoff`]).
-    pub fn skip_cutscene_narration(&mut self) -> bool {
-        let Some(narration) = self.cutscene.narration.as_mut() else {
-            return false;
-        };
-        let still_active = narration.skip_page();
-        if !still_active {
-            self.cutscene
-                .crawl_released
-                .extend(narration.take_released_parent());
-            self.cutscene.narration = None;
-        }
-        still_active
-    }
-
     /// Arm the prologue cutscene -> Rim Elm handoff.
     ///
     /// In retail the opening cutscene scene `opdeene` runs a scripted
@@ -795,7 +777,7 @@ impl World {
         // open a talk with whoever stands by (`taiku` P2[15] ends beside the
         // NPC whose talk then rode the scene change into `map03`).
         // An expansion-pack cutscene holds the player the same way, from
-        // its first frame to its last (`World::expansion_cutscene_locks_player`;
+        // its first frame to its last (`CutsceneRuntime::locks_player`;
         // never with no pack).
         self.expansion.cutscene.locks_player()
             || self.scene_transition_hold.is_some()

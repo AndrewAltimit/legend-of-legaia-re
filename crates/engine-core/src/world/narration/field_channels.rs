@@ -290,7 +290,7 @@ impl World {
     /// ramps them down to the floor.
     ///
     /// The bind seats the actor at its `.MAP` seat Y (`ladder[nibble] +
-    /// y_off`, [`Self::set_object_bind_heights`]) and every height write is
+    /// y_off`, recorded by `install_object_binds`) and every height write is
     /// absolute, so `dy` is the actor's Y **less that seat**; hosts add the
     /// displacement to the placement's own transform, which already stands
     /// at the seat. Reading the actor's Y as the displacement itself counted
@@ -360,14 +360,6 @@ impl World {
     /// them.
     pub fn set_object_bind_rots(&mut self, rots: std::collections::HashMap<usize, [u16; 3]>) {
         self.field_vm.object_channel_rots = rots;
-    }
-
-    /// Record the scene's object-bind seat heights
-    /// ([`legaia_engine_field::man_field_scripts::object_script_bind_heights`]).
-    /// Call before [`Self::seed_object_channels`], which seats each
-    /// context's Y from them.
-    pub fn set_object_bind_heights(&mut self, heights: std::collections::HashMap<usize, i16>) {
-        self.field_vm.object_channel_heights = heights;
     }
 
     /// Seed each object-bind context's `+0x24 / +0x26 / +0x28` from its

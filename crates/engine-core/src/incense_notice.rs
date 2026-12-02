@@ -55,10 +55,6 @@ use legaia_engine_field::submode_hub_actors::{self as hub, HubAction, HubActor, 
 
 use crate::world::World;
 
-/// The kind byte of the static record `0x801F2278` the walk tick installs.
-pub const NOTICE_KIND: u8 = 0x0B;
-/// VA of that record in the field overlay (PROT 0897).
-pub const NOTICE_RECORD_VA: u32 = 0x801F_2278;
 /// VA of the notice string window record `16`'s painter draws.
 pub const NOTICE_STRING_VA: u32 = hub::STR_SINGLE;
 /// PROT entry (extraction index) of the field overlay.
