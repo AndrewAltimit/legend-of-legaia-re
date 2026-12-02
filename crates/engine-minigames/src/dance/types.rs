@@ -318,8 +318,8 @@ pub(super) struct Dancer {
     /// The last triangle landed on the combo slot (`DAT_801d570c`).
     pub(super) landed: bool,
     /// A triangle landed during the Finish countdown / wipe (states `0xB` /
-    /// `0xC`) - `DAT_801d538c[player] = 1` at `0x801D1D30`. Its reader is not
-    /// in the dump corpus; the port keeps the store.
+    /// `0xC`) - `DAT_801d538c[player] = 1` at `0x801D1D30`. Nothing in the
+    /// overlay reads it (that store is its only access); the port keeps it.
     pub(super) finale_landed: bool,
     /// Beat index of the last judged press.
     pub(super) last_beat: Option<u32>,

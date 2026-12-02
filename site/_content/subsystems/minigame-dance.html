@@ -351,7 +351,7 @@
     <figcaption>The lock is the move clip, not the spin: Noa&rsquo;s groovy-move clips hold it for 72 / 138 / 192 clock units by lane. At lanes 1 and 2 it covers the whole next combo slot, and at lane 2 also the first note of the next three-note combo, so that combo cannot close. A press made during the clip is not judged and does not spend a Triangle.</figcaption>
   </figure>
   <p>So the move is worth about 8.3 times an ordinary press plus a level, but only on the combo slot, and it costs the dancer&rsquo;s input for the length of the clip. It belongs on the <strong>last</strong> note of a combo, in the lane where <code>lane + 1</code> is biggest.</p>
-  <p><strong>The finale tier.</strong> In the finish countdown and the result wipe (states 11 and 12) the pad is still read, and the same branch pays <code>(lane + 1) &times; 17 &lt;&lt; 1</code>, the &times;34 column above, and raises a per-dancer flag whose reader is not in the dump corpus. It is a timing tier, not a &ldquo;perfect&rdquo; one.</p>
+  <p><strong>The finale tier.</strong> In the finish countdown and the result wipe (states 11 and 12) the pad is still read, and the same branch pays <code>(lane + 1) &times; 17 &lt;&lt; 1</code>, the &times;34 column above, and raises a per-dancer flag that nothing reads: the store is the only access the overlay makes to it. It is a timing tier, not a &ldquo;perfect&rdquo; one.</p>
   <p class="dg-note">Award routine <code>FUN_801D1AF4</code>, <code>0x10</code> branch; finale arm <code>0x801D1CE0..0x801D1D30</code>. Lock figures from the clip lengths at the hall&rsquo;s frame step of 3.</p>
 </section>
 
@@ -545,7 +545,7 @@
       <ul class="bullets">
         <li><strong>Descriptor <code>+0x20</code> has no reader.</strong> Two byte scans over SCUS and every mapped overlay find no load at that displacement; &ldquo;dead data&rdquo; is an inference.</li>
         <li><strong>The <code>Chicken!!</code> cell has no spawner.</strong> No widget record covers it, and the producible widget ids top out at <code>0x21</code>. A drawer elsewhere stays possible and unevidenced.</li>
-        <li><strong>Open:</strong> the dancers&rsquo; yaw on the retail floor; the reader of the finale-tier flag; the writer of a banner part&rsquo;s fade word.</li>
+        <li><strong>Open:</strong> the dancers&rsquo; yaw on the retail floor; the writer of a banner part&rsquo;s fade word.</li>
       </ul>
     </div>
   </details>
