@@ -13,10 +13,11 @@ use super::routines::{
 use super::{
     ARENA_BASE_VA, BATTLE_BASE_VA, CAVE_END_VA, COURSE3_DESC_VA, DISPLAY_HOME_ORIG_HEAD,
     DISPLAY_HOME_ORIG_HEAD2, DISPLAY_HOOK_DELAY_ORIG, DISPLAY_HOOK_ORIG, DISPLAY_HOOK_VA,
-    DISPLAY_ROUTINE_CAPACITY, DISPLAY_ROUTINE_VA, GAP_END_VA, MAGIC_REJECT_NEW, MAGIC_REJECT_ORIG,
-    MAGIC_REJECT_SITES, PRGERR_PRINT_GATE_NEW, PRGERR_PRINT_GATE_ORIG, PRGERR_PRINT_GATE_VA,
-    REWARD_HOOK_ORIG, REWARD_HOOK_VA, REWARD_ROUTINE_VA, ROSTER_VA, ROUTINE_VA, SEAT_HOOK_ORIG,
-    SEAT_HOOK_VA, SEAT_ROUTINE_VA, SEED_HOOK_ORIG, SEED_HOOK_VA, STREAM_HOOK_ORIG, STREAM_HOOK_VA,
+    DISPLAY_READ_ORIG, DISPLAY_ROUTINE_CAPACITY, DISPLAY_ROUTINE_VA, GAP_END_VA,
+    LEGACY_DISPLAY_HOOK_VA, MAGIC_REJECT_NEW, MAGIC_REJECT_ORIG, MAGIC_REJECT_SITES,
+    PRGERR_PRINT_GATE_NEW, PRGERR_PRINT_GATE_ORIG, PRGERR_PRINT_GATE_VA, REWARD_HOOK_ORIG,
+    REWARD_HOOK_VA, REWARD_ROUTINE_VA, ROSTER_VA, ROUTINE_VA, SEAT_HOOK_ORIG, SEAT_HOOK_VA,
+    SEAT_ROUTINE_VA, SEED_HOOK_ORIG, SEED_HOOK_VA, STREAM_HOOK_ORIG, STREAM_HOOK_VA,
     STREAM_ROUTINE_VA, STREAM2_DELAY_ORIG, STREAM2_HOOK_ORIG, STREAM2_HOOK_VA, STREAM2_ROUTINE_VA,
     TEMPLATE_BYTES, TEMPLATE_REF_ADDIU_ORIG, TEMPLATE_REF_LUI_ORIG, TEMPLATE_REF_LUI_VA,
     TEMPLATE_VA, assemble_display_routine,
@@ -273,9 +274,9 @@ impl DomeInjection {
             bytes: j(REWARD_ROUTINE_VA).to_le_bytes().to_vec(),
         });
 
-        // Winnings-display detour: the results screen's own table read
-        // (`FUN_801D1184`) - without it a cleared course pays 5000 while
-        // the end screen says 0.
+        // Winnings-display detour: the intermission's own score read
+        // (`FUN_801D1184`), which the tally screen pays into the tally -
+        // without it the course-3 intermission pays a roster word.
         let disp_off = overlay_off(DISPLAY_HOOK_VA)?;
         expect_word(overlay, disp_off, DISPLAY_HOOK_ORIG, "display hook")?;
         expect_word(
@@ -284,6 +285,7 @@ impl DomeInjection {
             DISPLAY_HOOK_DELAY_ORIG,
             "display hook delay slot",
         )?;
+        expect_word(overlay, disp_off + 8, DISPLAY_READ_ORIG, "display read")?;
         overlay_writes.push(Write {
             off: disp_off,
             bytes: j(DISPLAY_ROUTINE_VA).to_le_bytes().to_vec(),
@@ -320,6 +322,52 @@ impl DomeInjection {
             battle: battle_writes,
         })
     }
+
+    /// Plan the upgrade of an image patched with the superseded display
+    /// hook ([`LEGACY_DISPLAY_HOOK_VA`]), or `None` when the image does not
+    /// carry it. The legacy hook word goes back to the stock base add, the
+    /// hook moves to [`DISPLAY_HOOK_VA`], and the override body is rewritten
+    /// with its Gi flags cell kept as it stands. The apply layer runs this
+    /// on an already-patched image, where [`Self::plan`] is skipped.
+    pub fn plan_display_refresh(scus: &[u8], overlay: &[u8]) -> Result<Option<Self>> {
+        let legacy_off = overlay_off(LEGACY_DISPLAY_HOOK_VA)?;
+        if read_word(overlay, legacy_off)? != j(DISPLAY_ROUTINE_VA) {
+            return Ok(None);
+        }
+        let disp_off = overlay_off(DISPLAY_HOOK_VA)?;
+        expect_word(overlay, disp_off, DISPLAY_HOOK_ORIG, "display hook")?;
+        expect_word(overlay, legacy_off + 4, DISPLAY_READ_ORIG, "display read")?;
+        // Everything but the trailing data word (the live Gi flags cell).
+        let mut body = assemble_display_routine();
+        body.pop();
+        Ok(Some(Self {
+            scus: vec![Write {
+                off: scus_off(scus, DISPLAY_ROUTINE_VA)?,
+                bytes: words_to_bytes(body),
+            }],
+            overlay: vec![
+                Write {
+                    off: legacy_off,
+                    bytes: DISPLAY_HOOK_DELAY_ORIG.to_le_bytes().to_vec(),
+                },
+                Write {
+                    off: disp_off,
+                    bytes: j(DISPLAY_ROUTINE_VA).to_le_bytes().to_vec(),
+                },
+            ],
+            battle: Vec::new(),
+        }))
+    }
+}
+
+fn words_to_bytes(w: Vec<u32>) -> Vec<u8> {
+    w.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+fn read_word(buf: &[u8], off: usize) -> Result<u32> {
+    buf.get(off..off + 4)
+        .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
+        .ok_or_else(|| anyhow::anyhow!("offset {off:#x} out of range"))
 }
 
 /// Resolve a SCUS VA to its file offset within the `SCUS_942.54` image.

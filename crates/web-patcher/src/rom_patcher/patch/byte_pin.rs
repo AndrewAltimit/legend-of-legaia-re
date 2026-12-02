@@ -194,7 +194,7 @@ const PINS: &[(&str, &str, &str)] = &[
     ),
     (
         "challenge",
-        "90cacfb3f7838e5b7a231a4343e39e7cf51cfc359e04eee5bd0f53b1b37a4d23",
+        "3dc01c25aad7891f834c92e33701c56084ab7b78905947ac21fce8586344012b",
         "f27fff1a6f1339b89b37682d9c757b1266f02c4966dd1bdbed38d4db9a89d1c9",
     ),
     (

@@ -113,8 +113,8 @@ added by same-size edits there plus caves in SCUS.
 | Hub actor template | relocated into a SCUS routine cave | it occupied the course-3 descriptor slot; its one `lui`/`addiu` reference is repointed |
 | Roster | SCUS cave | Gi / Che / Lu, with the dome's own name strings |
 | Payout detour | `FUN_801D0F60` @ `0x801D1118` (settlement payout-table load) | returns 5000 for course 3 |
-| Display detour | `FUN_801D1184` @ `0x801D125C` (results screen) | shows the same 5000 in the winnings-display variable `DAT_801D1AAC` |
-| Reward detour | `0x801D114C` (post-payout `s0` staging) | grants the reward item(s); routine at `0x800352EC` |
+| Intermission score detour | `FUN_801D1184` @ `0x801D1258` (between-leg score read) | scores 0 for course 3 in `DAT_801D1AAC`, which the tally screen pays into the tally |
+| Reward detour | `0x801D1148` (the settle's `lui s0` join) | grants the reward item(s) on a won course-3 settle; routine at `0x800352EC` |
 
 Design facts behind those rows:
 
@@ -131,13 +131,27 @@ Design facts behind those rows:
   exits to the field. Every retail seed (`0x101` / `0x111` / `0x321`) carries
   it.
 - **Payout.** Courses 0-2 pay from `0x801D1860 + course*0x40 + (round-1)*4`;
-  course 3 indexes past that table into bytes that read 0. The payout load sits
-  behind the settlement's cleared latch (`DAT_801D1ADC`, raised only on
-  *course exhausted and survived*), so a loss pays nothing and retail's
-  halve-the-winnings-on-a-loss behaviour is untouched. The results screen reads
-  the payout table a second time on its own, hence the display-only detour; its
-  override lives over `FUN_800260DC`, the SCUS per-mode camera preset, a
-  zero-reference function.
+  course 3 indexes past that 3-course table into the round roster that follows
+  it. The settlement's payout load sits behind the cleared latch
+  (`DAT_801D1ADC`, raised only on *course exhausted and survived*), so a loss
+  pays nothing and retail's halve-the-winnings-on-a-loss behaviour is
+  untouched.
+- **The intermission pays too.** The table has a second reader: after every leg
+  but the last, `FUN_801D1184` stages the leg's cell in `DAT_801D1AAC` and the
+  tally screen drains it into the tally (`0x801CF244..0x801CF288`) - it is a
+  payment, not a display. Unhooked, the course-3 intermission after the Che and
+  Lu leg reads roster 0's name pointer `0x801CE864` (about 2.1 billion), which
+  the settlement then banks into the casino coins `0x800845A4`: the bank passes
+  `i32::MAX` into a count the game treats as negative, and the exit's signed 9,999,999
+  clamp never fires. The detour makes that read score 0 for course 3, so the
+  course pays its 5000 once, at the settlement. It sits on the course add
+  `addu v0,v0,v1` at `0x801D1258`, whose delay slot (the base add) leaves `v1 =
+  course << 6` intact for the test; its override lives over `FUN_800260DC`, the
+  SCUS per-mode camera preset, a zero-reference function. An earlier build
+  hooked one word later, putting the stock table read `lw v1,0(v0)` in the
+  delay slot, so the course test read the loaded word and never matched; a
+  re-run of the patcher over such an image moves the hook
+  (`DomeInjection::plan_display_refresh`).
 - **The quit residue.** The arena hub's round-end routing (`0x801CEE44`) reads
   the koin1 menu-selection residue at `0x80084448` and treats the value **4**
   as "the player chose quit", clearing the win latch and zeroing the winnings.
@@ -271,17 +285,31 @@ runs are live-table padding. See
   lands in the arena, the course runs its roster one round at a time, a lost
   leg routes through the dome's own loss scenes back to the venue, and
   settlement is benign.
-- **Static + disc-oracle only**: the 5000-coin payout hook and the custom-item
-  prize.
+- **Interpreter oracle**: `parity` `delilas_reward_settle_real` runs the
+  patched intermission scorer and settlement in `psx-retail-exec`, alone and
+  under the Balanced preset's other cave features: the intermission scores 0,
+  a won contest banks the tally plus 5000 (the 9,999,999 cap included) and
+  gives the reward once, a lost one halves and a run zeroes the tally with no
+  reward, and every retail course scores and settles byte-for-byte as on the
+  retail disc.
+- **Emulator**: `autorun_delilas_reward_trace.lua` with `LEGAIA_COURSE3=1`
+  (the koin1 arm's flags and picker residue) and `LEGAIA_SCUS_POKES` runs the
+  whole course on PCSX-Redux from a retail field state and logs the tally and
+  coin bank at each mode change.
 
 ### Completion reward - a Honey, or three custom items
 
-A winning course settle grants a reward alongside the 5000 coins. The grant
-rides the settle's own latch-gated winning arm (the path that pays the coins
-and, on the Master course, the retail War God Icon): a two-word detour at
-`0x801D114C` into a routine in the AI-block cave's tail (`0x800352EC`), which
-runs one `FUN_800421D4(id, 1)` give per reward item when the settling course is
-3 and then replays the displaced pair (`custom_items::assemble_grant_routine_for`).
+A winning course settle grants a reward alongside the 5000 coins. The grant is
+a one-word detour at the settle's `lui s0,0x8007` (`0x801D1148`) into a
+routine in the AI-block cave's tail (`0x800352EC`), which runs one
+`FUN_800421D4(id, 1)` give per reward item when the cleared latch
+`DAT_801D1ADC` is up and the settling course is 3, then rebuilds `s0` and
+rejoins the stock `jal 0x800266E0` (`custom_items::assemble_grant_routine_for`).
+`0x801D1148` is a join, not the winning arm: the latch-down branch of a lost or
+abandoned contest lands there too, so the latch test is what keeps a loss from
+paying the reward. An earlier build tested the course alone at `0x801D114C`
+and handed the reward out on a loss; a re-run of the patcher over such an image
+moves the hook and keeps the reward it already carried (`plan_grant`).
 
 | `--custom-items` | Reward | What is written |
 |---|---|---|

@@ -161,7 +161,7 @@ pub const REGIONS: &[Region] = &[
         end_va: 0x8002_6100,
         owner: Owner::Mods(&["--delilas-challenge"]),
         why: "FUN_800260DC words 0..8, the per-mode camera preset (no reference): the dome's \
-              winnings-display override and its flags cell",
+              intermission-score override and its flags cell",
     },
     Region {
         image: Image::Scus,

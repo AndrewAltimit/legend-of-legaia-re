@@ -338,26 +338,43 @@ pub const MAGIC_REJECT_NEW: u32 = andi(V0, V0, 0x300);
 
 // --- Winnings-display hook (`FUN_801D1184`, arena overlay) -------------------
 
-/// The results screen's own payout-table read: `FUN_801D1184` loads
-/// `*(0x801D1860 + course*0x40 + (round-1)*4)` into the winnings-display
-/// variable `DAT_801D1AAC` - a second, display-only reader the settlement's
-/// reward detour does not cover, so a cleared course *paid* 5000 while the
-/// end screen still *said* 0 (the course-3 index reads past the table).
-/// The final address `addu` at `0x801D125C` becomes `j` into a small gated
-/// override; the displaced table `lw` runs in the delay slot with the
-/// unfinished address (a word-aligned low-RAM read - harmless) and the
-/// routine recomputes it. On entry `v1` still holds `course << 6`, so the
-/// course test costs one immediate.
-pub const DISPLAY_HOOK_VA: u32 = 0x801D_125C;
-/// The stock instruction at [`DISPLAY_HOOK_VA`] (`addu v0,v0,a0` - the final
-/// table-address add the routine replays) - the build fingerprint.
-pub const DISPLAY_HOOK_ORIG: u32 = addu(V0, V0, A0);
-/// The word after the hook (the table `lw v1,0(v0)` that becomes the delay
-/// slot) - pinned as a second fingerprint.
-pub const DISPLAY_HOOK_DELAY_ORIG: u32 = lw(V1, V0, 0);
+/// The between-leg tally screen's score read: `FUN_801D1184` loads
+/// `*(0x801D1860 + course*0x40 + (round-1)*4)` into `DAT_801D1AAC`, and the
+/// tally screen `FUN_801CF074` **pays** that value into the running tally
+/// `_DAT_80084440` (`0x801CF244..0x801CF288`) - it is not display-only. Its
+/// one caller is the hub's intermission (`0x801CFD40`), so the read happens
+/// after every leg but the last (the last is paid by the settlement). For
+/// course 3 the index runs past the 3-course table into the round roster:
+/// after the Che-and-Lu leg it reads roster 0's name pointer `0x801CE864`,
+/// about 2.1 billion coins.
+///
+/// The course-address add `addu v0,v0,v1` at `0x801D1258` becomes `j` into
+/// a small override: the stock base add after it (`addu v0,v0,a0`) runs in
+/// the delay slot, and `v1` still holds `course << 6`, so the course test
+/// costs one immediate. Course 3 reads 0 - its 5000 is a full-clear prize,
+/// paid once by the settlement's [`REWARD_HOOK_VA`] - and every other course
+/// finishes the address and replays the stock read.
+pub const DISPLAY_HOOK_VA: u32 = 0x801D_1258;
+/// The stock instruction at [`DISPLAY_HOOK_VA`] (`addu v0,v0,v1` - the
+/// course add the routine replays) - the build fingerprint.
+pub const DISPLAY_HOOK_ORIG: u32 = addu(V0, V0, V1);
+/// The word after the hook (the base add `addu v0,v0,a0`, which stays and
+/// runs as the delay slot) - pinned as a second fingerprint.
+pub const DISPLAY_HOOK_DELAY_ORIG: u32 = addu(V0, V0, A0);
+/// The stock table read at `0x801D1260` the override replaces and skips.
+pub const DISPLAY_READ_ORIG: u32 = lw(V1, V0, 0);
 /// Where the display override returns (the `lui` before the
-/// `sw v1,0x1AAC`).
+/// `sw v1,0x1AAC`), past the stock read.
 pub const DISPLAY_RETURN_VA: u32 = 0x801D_1264;
+
+/// The superseded display hook, one word later at `0x801D125C`. Its delay
+/// slot was the stock table read `lw v1,0(v0)`, which landed in `v1` before
+/// the override's `course << 6` test read it - so the test never matched,
+/// the override always took its stock arm, and the course-3 intermission
+/// paid the roster name pointer into the tally (then into the coin bank,
+/// past `i32::MAX`). An image patched with it is upgraded in place
+/// ([`DomeInjection::plan_display_refresh`]).
+pub const LEGACY_DISPLAY_HOOK_VA: u32 = 0x801D_125C;
 
 /// The display override's home: `FUN_800260DC`, the SCUS per-mode camera
 /// preset - 16 instructions with **zero references of any form** in any
@@ -374,23 +391,24 @@ pub const DISPLAY_HOME_ORIG_HEAD2: u32 = sw(ZERO, V0, 0x40B8);
 /// Capacity of the overwritten camera-preset body (16 instructions).
 pub const DISPLAY_ROUTINE_CAPACITY: usize = 16 * 4;
 
-/// Assemble the winnings-display override (8 code words + 1 data word, over
-/// `FUN_800260DC`). Entry: `v0` = `(round-1)*4 + (course<<6)`, `a0` = table
-/// base, `v1` = `course << 6`. The trailing zero word is [`GI_FLAGS_VA`],
-/// the Gi arm's one-shot flags cell - included in the write because the
-/// overwritten body holds code there, not zeros, and the cell must start
-/// clear.
+/// Assemble the winnings-display override (7 code words, a spare `nop` and
+/// 1 data word, over `FUN_800260DC`). Entry from [`DISPLAY_HOOK_VA`]: `v0` =
+/// `(round-1)*4 + table base` (the delay-slot add has run), `v1` = `course <<
+/// 6`. Exit at [`DISPLAY_RETURN_VA`] with the score in `v1`. The trailing zero
+/// word is [`GI_FLAGS_VA`], the Gi arm's one-shot flags cell - included in the
+/// write because the overwritten body holds code there, not zeros, and the
+/// cell must start clear.
 pub fn assemble_display_routine() -> Vec<u32> {
-    const SKIP: usize = 5;
+    const STOCK: usize = 5;
     let words = vec![
-        addiu(T0, ZERO, 3 << 6),                     // 0: course 3, pre-shifted
-        bne(V1, T0, (SKIP - (1 + 1)) as i16),        // 1: not course 3 -> stock
-        addu(V0, V0, A0),                            // 2: replay addr add (delay)
-        j(DISPLAY_RETURN_VA),                        // 3
-        addiu(V1, ZERO, COURSE3_CLEAR_COINS as u16), // 4: display 5000 (delay)
-        // SKIP (idx 5): stock display value.
-        lw(V1, V0, 0),        // 5
-        j(DISPLAY_RETURN_VA), // 6
+        addiu(T0, ZERO, 3 << 6),               // 0: course 3, pre-shifted
+        bne(V1, T0, (STOCK - (1 + 1)) as i16), // 1: not course 3 -> STOCK
+        addu(V0, V0, V1),                      // 2: replay the course add (delay)
+        j(DISPLAY_RETURN_VA),                  // 3
+        addu(V1, ZERO, ZERO),                  // 4: course 3 scores 0 here (delay)
+        // STOCK (idx 5): the stock table read, landing before the `sw`.
+        j(DISPLAY_RETURN_VA), // 5
+        DISPLAY_READ_ORIG,    // 6: lw v1,0(v0) (delay)
         nop(),                // 7
         0,                    // 8: GI_FLAGS_VA (data - the Gi one-shot flags)
     ];

@@ -288,18 +288,79 @@ fn display_routine_shape() {
     // Its home fingerprints match the SCUS camera preset's real words.
     assert_eq!(DISPLAY_HOME_ORIG_HEAD, 0x3C02_8008);
     assert_eq!(DISPLAY_HOME_ORIG_HEAD2, 0xAC40_40B8);
-    // Course test rides the pre-shifted course<<6 still live in v1.
+    // The course test reads v1 (course<<6) with no load in front of it:
+    // the hook's delay slot is the base add, not the table read.
     assert_eq!(r[0], addiu(T0, ZERO, 0xC0));
-    assert_eq!(r[1], bne(V1, T0, 3)); // idx1 -> SKIP(5)
-    assert_eq!(r[2], DISPLAY_HOOK_ORIG); // replayed address add
-    assert_eq!(r[4], addiu(V1, ZERO, COURSE3_CLEAR_COINS as u16));
-    assert_eq!(r[5], DISPLAY_HOOK_DELAY_ORIG); // stock table read
+    assert_eq!(r[1], bne(V1, T0, 3)); // idx1 -> STOCK(5)
+    assert_eq!(r[2], DISPLAY_HOOK_ORIG); // replayed course add
     assert_eq!(r[3], j(DISPLAY_RETURN_VA));
-    assert_eq!(r[6], j(DISPLAY_RETURN_VA));
+    assert_eq!(r[4], addu(V1, ZERO, ZERO)); // course 3 scores 0
+    assert_eq!(r[5], j(DISPLAY_RETURN_VA));
+    assert_eq!(r[6], DISPLAY_READ_ORIG); // stock table read
     // The data tail: the Gi one-shot flags cell, initialised clear.
     assert_eq!(r[8], 0);
     assert_eq!(r.len() as u32, (GI_FLAGS_VA - DISPLAY_ROUTINE_VA) / 4 + 1);
     // Stock fingerprints match the arena overlay's real words.
-    assert_eq!(DISPLAY_HOOK_ORIG, 0x0044_1021);
-    assert_eq!(DISPLAY_HOOK_DELAY_ORIG, 0x8C43_0000);
+    assert_eq!(DISPLAY_HOOK_ORIG, 0x0043_1021);
+    assert_eq!(DISPLAY_HOOK_DELAY_ORIG, 0x0044_1021);
+    assert_eq!(DISPLAY_READ_ORIG, 0x8C43_0000);
+}
+
+#[test]
+fn display_refresh_moves_a_legacy_hook() {
+    let put =
+        |buf: &mut Vec<u8>, off: usize, w: u32| buf[off..off + 4].copy_from_slice(&w.to_le_bytes());
+    let at = |va: u32| (va - ARENA_BASE_VA) as usize;
+    let mut overlay = vec![0u8; 0x3000];
+    put(&mut overlay, at(DISPLAY_HOOK_VA), DISPLAY_HOOK_ORIG);
+    put(
+        &mut overlay,
+        at(LEGACY_DISPLAY_HOOK_VA),
+        DISPLAY_HOOK_DELAY_ORIG,
+    );
+    put(
+        &mut overlay,
+        at(LEGACY_DISPLAY_HOOK_VA) + 4,
+        DISPLAY_READ_ORIG,
+    );
+    let mut scus = vec![0u8; 0x800 + 0x2_0000];
+    scus[..8].copy_from_slice(b"PS-X EXE");
+    put(&mut scus, 0x18, 0x8001_0000);
+    put(&mut scus, 0x1C, 0x2_0000);
+    // A stock (or current) image has nothing to refresh.
+    assert!(
+        DomeInjection::plan_display_refresh(&scus, &overlay)
+            .unwrap()
+            .is_none()
+    );
+    // The superseded layout: the `j` one word late, over the base add.
+    put(
+        &mut overlay,
+        at(LEGACY_DISPLAY_HOOK_VA),
+        j(DISPLAY_ROUTINE_VA),
+    );
+    let plan = DomeInjection::plan_display_refresh(&scus, &overlay)
+        .unwrap()
+        .expect("legacy hook refreshed");
+    assert_eq!(plan.overlay.len(), 2);
+    assert_eq!(plan.overlay[0].off, at(LEGACY_DISPLAY_HOOK_VA));
+    assert_eq!(
+        plan.overlay[0].bytes,
+        DISPLAY_HOOK_DELAY_ORIG.to_le_bytes().to_vec()
+    );
+    assert_eq!(plan.overlay[1].off, at(DISPLAY_HOOK_VA));
+    assert_eq!(
+        plan.overlay[1].bytes,
+        j(DISPLAY_ROUTINE_VA).to_le_bytes().to_vec()
+    );
+    // The body is rewritten up to, not over, the live Gi flags cell.
+    assert_eq!(plan.scus.len(), 1);
+    assert_eq!(
+        plan.scus[0].off,
+        0x800 + (DISPLAY_ROUTINE_VA - 0x8001_0000) as usize
+    );
+    assert_eq!(
+        plan.scus[0].bytes.len() as u32,
+        GI_FLAGS_VA - DISPLAY_ROUTINE_VA
+    );
 }

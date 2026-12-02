@@ -35,6 +35,7 @@ mod cast_sequence_pairing;
 mod cd_input_parity;
 mod chapter1_frontier_ladder;
 mod chest_randomizer_runtime_e2e;
+mod delilas_reward_settle_real;
 mod door_randomizer_runtime_e2e;
 mod drop_shadow_retail_capture_disc;
 mod effect_default_arm_retail_capture;
