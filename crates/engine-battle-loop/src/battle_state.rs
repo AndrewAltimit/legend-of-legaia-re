@@ -1111,6 +1111,11 @@ pub struct BattleState {
     /// (`World::note_derived_units`), read while
     /// `WorldToggles::battle_derived_frame_cost` is up. `None` before the first.
     pub derived_units: Option<crate::derived_cost::DerivedUnits>,
+    /// The HUD's retained surfaces on the frame the census counted
+    /// (`World::note_hud_surfaces`), which the leaves price through the
+    /// template tick's packets (`frame_clock::hud_template_work`). `None`
+    /// before the first census.
+    pub hud_surfaces: Option<crate::frame_clock::HudSurfaces>,
     /// What the last ring push's census priced the frame at under both
     /// pricings, whichever one the push took, for the cast recorder:
     /// `(pushes, leaf work, derived work, derived terms)`. A diagnostic.
@@ -2149,6 +2154,7 @@ impl BattleState {
             floor_clip_walk: 0,
             me_decode_cycles: 0,
             derived_units: None,
+            hud_surfaces: None,
             price_diag: None,
             shadow_price_due: false,
             shadow_cost: 0,

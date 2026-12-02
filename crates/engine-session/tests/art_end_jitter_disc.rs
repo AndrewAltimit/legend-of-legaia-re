@@ -164,8 +164,14 @@ impl Tracks {
     }
 
     /// Single-vsync jumps: a step longer than `thr` and `2.5x` both the step
-    /// before and the step after, on four consecutive vsyncs. A step onto a
-    /// rest (the track stands still at rest after it) is an arrival.
+    /// before and the step after, on four consecutive vsyncs. A step that
+    /// brings a numeral onto its resting row by the next vsync is an arrival:
+    /// the climb ends there, and a run held on the row still grows, its
+    /// centre moving a pixel or two while its top stays put. A climb slowed
+    /// by its body drifting the other way before it (a monster's and a party
+    /// member's numerals in `PRO-08`'s fights, the drawn body sinking three
+    /// pixels a vsync against the rise) reads its last full step there as a
+    /// jump, landing a pixel or two short of the row.
     fn jumps(&self, thr: f32) -> Vec<(String, u32, f32)> {
         let len = |a: [f32; 3], b: [f32; 3]| {
             ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
@@ -181,7 +187,7 @@ impl Tracks {
                     len(w[2].1, w[1].1),
                     len(w[3].1, w[2].1),
                 );
-                let arrival = w[2].2 && w[3].2 && d2 == 0.0;
+                let arrival = w[3].2 && d2 <= 2.0;
                 if d1 > thr && d1 > 2.5 * d0.max(d2) && !arrival {
                     out.push((key.clone(), w[2].0, d1));
                 }

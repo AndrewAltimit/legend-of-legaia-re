@@ -186,12 +186,32 @@ impl World {
                         } else {
                             (self.battle_frame_tick_cost(), 0)
                         };
-                        legaia_engine_battle_loop::frame_clock::leaf_frame_work(
+                        // The HUD the frame shows, over the level the
+                        // intercept holds (`frame_clock::hud_template_work`);
+                        // a command surface's frame is priced by its flow's
+                        // packets below instead.
+                        let hud = match self.battle.hud_surfaces {
+                            Some(s)
+                                if self.toggles.battle_leaf_hud
+                                    && legaia_engine_battle_loop::frame_clock::surface_hud_packets(
+                                        self.battle.flow.raw(),
+                                    ) == legaia_engine_battle_loop::frame_clock::HUD_PACKETS_NO_SURFACE =>
+                            {
+                                legaia_engine_battle_loop::frame_clock::hud_template_work(&s)
+                            }
+                            _ => 0,
+                        };
+                        let w = legaia_engine_battle_loop::frame_clock::leaf_frame_work(
                             &u, c.shadows, backdrop, tick,
                         )
                         .saturating_add(walk)
                         .saturating_add(walker)
-                        .saturating_sub(short)
+                        .saturating_sub(short);
+                        if hud >= 0 {
+                            w.saturating_add(hud as u16)
+                        } else {
+                            w.saturating_sub(hud.unsigned_abs() as u16)
+                        }
                     }
                     _ => line,
                 };
@@ -452,6 +472,15 @@ impl World {
     ) {
         if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
             self.battle.derived_units = Some(units);
+        }
+    }
+
+    /// Note the HUD's retained surfaces on the frame the census counted
+    /// (`legaia_engine_battle_hud::battle_hud_surfaces`, from the scene
+    /// host's census). A no-op outside a battle.
+    pub fn note_hud_surfaces(&mut self, s: legaia_engine_battle_loop::frame_clock::HudSurfaces) {
+        if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
+            self.battle.hud_surfaces = Some(s);
         }
     }
 

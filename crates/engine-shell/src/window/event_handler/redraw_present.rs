@@ -1296,6 +1296,42 @@ impl PlayWindowApp {
                 );
             }
         }
+        // `LEGAIA_DIAG_HUD=1`: `hud.csv`, the battle HUD's retained surfaces a
+        // tick (the roster panels, the readout bar, the multi readout, the
+        // move name, the plaque, the message bar and banner), beside the
+        // frame cost: retail's template tick `FUN_8004DA00` links their packets.
+        if std::env::var_os("LEGAIA_DIAG_HUD").is_some() {
+            use legaia_engine_battle_hud as bh;
+            use std::io::Write as _;
+            let path = rec.dir.join("hud.csv");
+            let fresh = !path.exists();
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)
+            {
+                if fresh {
+                    let _ = writeln!(
+                        f,
+                        "tick,st7,panels,readout,multi,move,plaque,target,msgbar,banner"
+                    );
+                }
+                let len = |s: Option<String>| s.map_or(-1, |s| s.chars().count() as i64);
+                let _ = writeln!(
+                    f,
+                    "{tick},{},{},{},{},{},{},{},{},{}",
+                    w.battle_ctx.action_state,
+                    u8::from(bh::battle_panels_visible(w)),
+                    bh::battle_readout_bar_slot(w).map_or(-1, i64::from),
+                    bh::battle_multi_readout_rows(w).map_or(-1, |r| r.len() as i64),
+                    len(bh::battle_move_name(w)),
+                    len(bh::battle_active_actor(w).map(|a| a.1)),
+                    len(bh::battle_target_plaque(w).map(|a| a.0)),
+                    len(bh::battle_message_bar(w)),
+                    len(bh::battle_banner_message(w)),
+                );
+            }
+        }
         // `LEGAIA_DIAG_CAST_BODIES=1`: `bodies.csv`, every battle body a tick
         // (tick, seat, monster flag, drawn, triangles, raw position, radius,
         // HP): what a frame-cost term reads of the shot beside `cam.csv`'s

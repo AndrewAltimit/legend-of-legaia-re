@@ -1037,6 +1037,7 @@
    "track": "engine",
    "scope": "The battle HUD's reads of a running <code>World</code>: the phase word, command chips, commit log, plaques and glides, banners, badges, the Magic / Item window models and result windows, and the <code>BattleHud</code> row sync both hosts and <code>engine-screens</code> draw from. Above <code>engine-core</code>.",
    "dependents": [
+    "engine-scene-host",
     "engine-screens",
     "engine-session",
     "engine-shell",
@@ -2508,6 +2509,7 @@
     "art",
     "container-formats",
     "engine-battle",
+    "engine-battle-hud",
     "engine-battle-loop",
     "engine-battle-menus",
     "engine-battle-vm",
@@ -2543,7 +2545,6 @@
    "dev_deps": [
     "disc-audit",
     "disc-patch",
-    "engine-battle-hud",
     "engine-modes",
     "font",
     "gamedata",

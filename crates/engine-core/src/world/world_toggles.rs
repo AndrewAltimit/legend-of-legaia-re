@@ -249,6 +249,13 @@ pub struct WorldToggles {
     /// with the move-VM parts. On by default; the session lowers it from
     /// `LEGAIA_BATTLE_LEAF_WALKER=0`.
     pub battle_leaf_walker: bool,
+    /// Under [`Self::battle_census_retail_culls`], the HUD a frame shows
+    /// priced through the battle template tick's packets
+    /// (`frame_clock::hud_template_work`): the roster panels, the readout
+    /// bar, the plaques, the move name and the message bar, each its plate
+    /// and its glyphs, over the strike's HUD the leaves' intercept holds. On
+    /// by default; the session lowers it from `LEGAIA_BATTLE_LEAF_HUD=0`.
+    pub battle_leaf_hud: bool,
     /// Which machine's CD response timing a battle frame's cost reads while a
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
@@ -891,6 +898,7 @@ impl WorldToggles {
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
             battle_leaf_walker: true,
+            battle_leaf_hud: true,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,
