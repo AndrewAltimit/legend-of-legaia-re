@@ -1324,10 +1324,17 @@ sides, the breadcrumb trail and the acting member's plaque take the top left
 and the target plaque the top right; everything else - the middle panel, the
 active-member bar and its AP plate, the command ring and round prompt, the
 item and magic windows over the panels, the intro names - scales about the
-stage centre as one composition (layout rule names: `top-left`,
+stage centre as one composition (layout rule names: `banner`, `top-left`,
 `top-right`, `panel-left`, `panel-right`, `centre`), so the item window's description box still
 sits on the panels (its gradient is 1-pixel rows in 32-pixel tiles, pieces
-that only one shared anchor keeps together). The outer panels grow from the
+that only one shared anchor keeps together). The message banner across
+the top row (a Seru absorbed, a magic level up: `0x59`, `0x65`) is held
+whole about the stage's top centre by the `banner` rule. Its fill columns,
+border runs and glyphs abut rather than overlap, so joined from the draws
+it fell apart into runs and the top row's two rules took its halves to the
+frame's two sides; the HUD builder names it as one piece instead
+(`battle_hud_chrome::message_banner_glide`, a glide whose two seats are the
+banner's own, so its slide from above the stage rides along). The outer panels grow from the
 middle row too, level with the middle one. The field readout's plates spread like the roster panels.
 Message windows (the dialogue reading box, choice windows, notices, the
 post-battle report) stay centred and grow from the nearer edge: down from the

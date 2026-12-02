@@ -325,6 +325,11 @@ const SAVE_SCREEN_REST: [i32; 4] = [6, 4, 302, 212];
 /// window (234) is not.
 const WIDE_WINDOW_MIN_W: i32 = 250;
 
+/// The narrowest battle element (stage pixels) the battle HUD's `banner`
+/// rule claims: the message banner's frame is 296 wide (its fixed 280
+/// content box), wider than any run of the breadcrumb trail.
+const BANNER_MIN_W: i32 = 280;
+
 /// How far the pause menu's columns part, as a fraction of the extra width
 /// on each side.
 const MENU_PULL: f32 = 0.45;
@@ -342,6 +347,16 @@ fn wide_spec(k: f32) -> LayoutSpec {
         join: Join::Overlap,
         fit_height: false,
         rules: vec![
+            // The message banner (a Seru absorbed, a magic level up): one
+            // frame across the top row, named by the HUD builder
+            // (`battle_hud_chrome::message_banner_glide`) and held whole
+            // about the stage's top centre. Nothing else on the top row is
+            // that wide or tall: left to the rules below, its left half rode
+            // the trail to the frame's left edge and its right half the
+            // target plaque to the right.
+            LayoutRule::named("banner", [-FAR, -FAR, 2 * FAR, FAR + 30], Centre, Top, k)
+                .min(BANNER_MIN_W, 24)
+                .keep([8, 4, 296, 28]),
             // The top row: the breadcrumb trail and the acting member's plaque
             // on the left, the target plaque (right-aligned to 312) on the
             // right.

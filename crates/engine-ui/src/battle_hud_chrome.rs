@@ -554,6 +554,24 @@ pub fn message_banner_text_draws_for(font: &legaia_font::Font, text: &str) -> Ve
 /// `(w, h)` of a message for [`banner_frame`]: the record's fixed
 /// [`BANNER_BOX_W`] content box (grown only for a line wider than it, which
 /// no retail message is), and the interior height its line count implies.
+/// The message banner as one piece for the widescreen UI layout
+/// ([`crate::ui_layout::Glide`]): its frame where it is drawn this frame
+/// (`dy` stage rows off its seat while it slides in or out) and on its seat.
+///
+/// The banner's pieces - fill columns, border runs, glyphs - abut rather
+/// than overlap, so joined from the draws the frame fell apart into runs,
+/// and the battle HUD's top-left and top-right rules took its two halves to
+/// the frame's two sides with the picture between them. Named, it is placed
+/// whole by the `banner` rule.
+pub fn message_banner_glide(content: (i32, i32), dy: i32) -> crate::ui_layout::Glide {
+    let (x, y, w, h) = banner_frame(content.0, content.1);
+    crate::ui_layout::Glide {
+        drawn: [x, y + dy, w, h],
+        from: [x, y, w, h],
+        to: [x, y, w, h],
+    }
+}
+
 pub fn message_banner_content(font: &legaia_font::Font, text: &str) -> (i32, i32) {
     let w = text
         .lines()

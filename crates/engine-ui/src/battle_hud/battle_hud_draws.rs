@@ -956,8 +956,12 @@ pub fn battle_hud_draws_for(
         let banner_origin = (origin.0, origin.1 + frame.banner_dy * scale);
         // The class-0 nine-slice over its marbled fill, on the record's fixed
         // 280-wide content box (`battle_hud_chrome::BANNER_BOX_W`).
+        let content = message_banner_content(font, message);
+        glides.push(crate::battle_hud_chrome::message_banner_glide(
+            content,
+            frame.banner_dy,
+        ));
         if let Some(rects) = frame.chrome {
-            let content = message_banner_content(font, message);
             sprites.extend(message_banner_chrome_draws_for(
                 rects,
                 content,

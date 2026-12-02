@@ -464,3 +464,115 @@ fn two_column_screens_part_evenly() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// The battle's message banner (a Seru absorbed, a magic level up) is one
+/// frame across the top row. Its pieces abut rather than overlap, so joined
+/// from the draws it fell apart into runs and the top row's two rules took
+/// its halves to the frame's two sides, the picture showing between them.
+/// The HUD builder names it as one piece
+/// (`battle_hud_chrome::message_banner_glide`): under every preset, at every
+/// size and on every step of its slide, its placed chrome spans one
+/// unbroken run, centred on the frame, as wide as the stage's banner at the
+/// rule's scale.
+#[test]
+fn the_battle_message_banner_stays_one_frame() {
+    use legaia_engine_ui::ui_layout::{apply_glides, step_scale};
+    use legaia_engine_ui::{BattleHudFrame, SaveMenuAtlasRects, battle_hud_draws_for};
+    let font = legaia_font::synthetic_for_tests();
+    let rects = SaveMenuAtlasRects {
+        panel_tl: (160, 0, 4, 4),
+        panel_tr: (188, 0, 4, 4),
+        panel_bl: (160, 28, 4, 4),
+        panel_br: (188, 28, 4, 4),
+        panel_top: (164, 0, 24, 4),
+        panel_bot: (164, 28, 24, 4),
+        panel_left: (160, 4, 4, 21),
+        panel_right: (188, 4, 4, 21),
+        panel_interior: (128, 0, 32, 29),
+        panel_filigree: (0, 200, 32, 29),
+        dialog_fill: (240, 200, 4, 32),
+        ..Default::default()
+    };
+    let mut failures = Vec::new();
+    for (sw, sh) in FRAMES {
+        for preset in [UiLayoutPreset::Wide, UiLayoutPreset::WideLarge] {
+            for dy in [-38, -20, -6, 0] {
+                let mut d = battle_hud_draws_for(
+                    &font,
+                    &BattleHudFrame {
+                        surface: (sw, sh),
+                        chrome: Some(&rects),
+                        banner: Some("Meta acquired the power of Gimard."),
+                        banner_dy: dy,
+                        target_plaque: Some(("Gimard", None)),
+                        ..Default::default()
+                    },
+                    (0, 0),
+                );
+                // The banner's own pieces: the sprites inside its frame.
+                let (origin, scale) = legaia_engine_ui::pause_menu::stage_transform(sw, sh);
+                let s = scale as i32;
+                let top = origin.1 + (4 + dy) * s;
+                let ours: Vec<usize> = (0..d.sprites.len())
+                    .filter(|&i| {
+                        let q = d.sprites[i].dst;
+                        q.1 >= top && q.1 + q.3 as i32 <= top + 28 * s && q.2 > 0 && q.3 > 0
+                    })
+                    .collect();
+                assert!(!ours.is_empty(), "the banner draws");
+                let frame = LayoutFrame::new(sw, sh, sw);
+                if !frame.is_wide() {
+                    continue;
+                }
+                apply_glides(
+                    preset,
+                    UiGroup::Battle,
+                    &frame,
+                    &mut [&mut d.sprites, &mut d.text],
+                    &d.glides,
+                );
+                let mut runs: Vec<(i32, i32)> = ours
+                    .iter()
+                    .map(|&i| {
+                        let q = d.sprites[i].dst;
+                        (q.0, q.0 + q.2 as i32)
+                    })
+                    .collect();
+                runs.sort();
+                let (x0, mut x1) = runs[0];
+                let mut gap = 0;
+                for &(a, b) in &runs[1..] {
+                    gap = gap.max(a - x1);
+                    x1 = x1.max(b);
+                }
+                let k = if preset == UiLayoutPreset::WideLarge {
+                    step_scale(scale, 1.125)
+                } else {
+                    scale as f32
+                };
+                // The frame is the fixed 280 content box, or the line where
+                // it runs wider (`message_banner_content`).
+                let seat = d
+                    .glides
+                    .iter()
+                    .max_by_key(|g| g.from[2])
+                    .map(|g| g.from)
+                    .unwrap_or_default();
+                let banner_w = seat[2];
+                assert!(banner_w >= 296, "the banner is named");
+                let want_w = (banner_w as f32 * k).round() as i32;
+                let centre = (x0 + x1) as f32 / 2.0;
+                // Held about the stage's centre column at the rule's scale.
+                let mid = origin.0 as f32
+                    + 160.0 * scale as f32
+                    + (seat[0] as f32 + seat[2] as f32 / 2.0 - 160.0) * k;
+                if gap > 0 || (x1 - x0 - want_w).abs() > 2 || (centre - mid).abs() > k + 1.0 {
+                    failures.push(format!(
+                        "{preset:?} {sw}x{sh} dy {dy}: banner spans {x0}..{x1} (want {want_w} wide about {mid}), widest gap {gap}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
