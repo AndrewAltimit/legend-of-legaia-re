@@ -124,6 +124,11 @@ pub struct ScreenInputs<'a> {
     /// The casino coin counter's laid-out lines
     /// (`SceneHost::coin_counter_lines`, which needs the scene's PROT index).
     pub coin_counter: &'a [SubmodeLine],
+    /// The UI layout places the shop's windows this frame
+    /// (`legaia_engine_ui::ui_layout::places_windows` for the shop group):
+    /// a gold-shop window then draws whole while any of it is on the stage
+    /// (`pause_menu::clip_to_stage_by_window`), as the pause menu's do.
+    pub clip_by_window: bool,
 }
 
 /// One frame of the shop-family overlay group.
@@ -191,9 +196,31 @@ pub fn shop_overlay_frame(
         .extend(coin_counter_window_draws(inputs.font, inputs.coin_counter));
     frame.banner_texts = banner_stage_draws(inputs);
     // Nothing past the game area: a parked or sliding shop window would show
-    // in a wide surface's margins (the pause menu clips the same).
-    legaia_engine_ui::pause_menu::clip_to_stage(&mut frame.stage_texts, (0, 0), 1);
-    legaia_engine_ui::pause_menu::clip_to_stage(&mut frame.sprites, origin, scale);
+    // in a wide surface's margins (the pause menu clips the same). Where the
+    // UI layout moves the windows into the wide frame, a window is kept whole
+    // while any of it is on the stage: trimmed at the stage, a window sliding
+    // in from the side showed the trimmed part as a cutout once the layout
+    // had moved it out past the stage's edge.
+    if inputs.clip_by_window && !frame.windows.is_empty() {
+        let rects = legaia_engine_ui::pause_menu::MenuRects::default();
+        legaia_engine_ui::pause_menu::clip_to_stage_by_window(
+            &mut frame.stage_texts,
+            (0, 0),
+            1,
+            &rects,
+            &frame.windows,
+        );
+        legaia_engine_ui::pause_menu::clip_to_stage_by_window(
+            &mut frame.sprites,
+            origin,
+            scale,
+            &rects,
+            &frame.windows,
+        );
+    } else {
+        legaia_engine_ui::pause_menu::clip_to_stage(&mut frame.stage_texts, (0, 0), 1);
+        legaia_engine_ui::pause_menu::clip_to_stage(&mut frame.sprites, origin, scale);
+    }
     frame
 }
 

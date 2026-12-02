@@ -45,6 +45,7 @@ fn inputs<'a>(
         chrome,
         seru_names: None,
         coin_counter,
+        clip_by_window: false,
     }
 }
 

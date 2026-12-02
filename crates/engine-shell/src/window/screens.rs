@@ -23,6 +23,11 @@ impl PlayWindowApp {
             chrome: self.save_menu.as_ref().map(|m| &m.rects),
             seru_names: self.seru_names.as_ref(),
             coin_counter: &coin_counter,
+            clip_by_window: legaia_engine_ui::ui_layout::places_windows(
+                self.ui_layout(),
+                legaia_engine_ui::ui_layout::UiGroup::Shop,
+                &self.ui_layout_frame(surface_w, surface_h),
+            ),
         };
         legaia_engine_screens::shop_overlay_frame(&inputs, surface_w, surface_h)
     }
