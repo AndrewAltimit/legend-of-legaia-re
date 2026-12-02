@@ -894,6 +894,16 @@ impl PlayWindowApp {
                 // the one `battle_ropeway_party_noa_sonic_javelin_open`'s
                 // frame confirms where the two part.
                 world.refresh_battle_camera_ghost_on(shown);
+            } else if let Some(pose) = ghost_pose
+                && world.battle.victory.is_some()
+            {
+                // Past the battle-end signal the action SM has stopped, so no
+                // row arm runs and the bits are the near-camera test's alone,
+                // on retail's camera rather than the replay's own: the replay
+                // ends its fight on other ground, and its camera's test point
+                // ghosted Noa on `battle_jou_gala_finisher_results_retail`
+                // where retail's RAM holds every party `+0x08` clear.
+                world.refresh_battle_camera_ghost_on(pose);
             }
             // A seat the displayed frame drew elsewhere than the RAM's ground
             // (`LEGAIA_BATTLE_DISPLAYED_SEAT`): moved after the alignment, so
