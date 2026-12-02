@@ -12,7 +12,7 @@
 
 **Widescreen, on by default:** horizontal-plus, with the HUD, dialogue boxes and menus moved out toward the edges (the *Original* UI layout keeps them in the middle 4:3 picture).
 
-![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides and the HUD in the same place](site/img/widescreen-wipe.webp)
+![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides; the clip keeps the HUD in the original's place (the Original UI layout), where the default Wide Large moves it toward the edges](site/img/widescreen-wipe.webp)
 
 The [project site](https://andrewaltimit.github.io/legend-of-legaia-re/#status) has the same footage under a slider you drag between the two.
 
@@ -110,7 +110,7 @@ cd legaia-tools-<version>-x86_64-unknown-linux-gnu
 ./"Legend of Legaia"                            # launcher, then the title screen
 ```
 
-The archive's top folder holds only the two programs to double-click - the game and Legaia Explorer - plus `README-PLAY.txt` and the licenses; every command-line program, the engine `legaia-engine` among them, is in its `command-line-tools/` folder. `README-PLAY.txt` covers first launch, including the macOS Gatekeeper prompt; [`docs/tooling/releases.md`](docs/tooling/releases.md) covers what is in an archive and how it is built. The engine and `asset-viewer` want a GPU and, on Linux, ALSA.
+The archive's top folder holds only the two programs to double-click - the game and Legaia Explorer - plus `README-PLAY.txt`, the licenses and `packs/` (the bundled Sample Expansion Pack); every command-line program, the engine `legaia-engine` among them, is in its `command-line-tools/` folder. `README-PLAY.txt` covers first launch, including the macOS Gatekeeper prompt; [`docs/tooling/releases.md`](docs/tooling/releases.md) covers what is in an archive and how it is built. The engine and `asset-viewer` want a GPU and, on Linux, ALSA.
 
 Every archive also carries **Legaia Explorer**, a desktop app for the asset side: open your disc image, browse the archive by scene, preview textures, models, characters, monsters, audio, dialog and movies, and export them, or run the full extraction with a progress bar ([`crates/explorer`](crates/explorer/README.md)). The site's [desktop apps guide](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html) walks through downloading, the first start on each system, Explorer and the native port, with screenshots.
 

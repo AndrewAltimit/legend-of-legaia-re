@@ -71,7 +71,8 @@ target can never quietly drop one.
 ## Archive layout
 
 The top folder of an archive holds only what a user should open: the game and
-Legaia Explorer, `README-PLAY.txt` and the license files. Every command-line
+Legaia Explorer, `README-PLAY.txt`, the license files and the bundled
+`packs/`. Every command-line
 program sits in `command-line-tools/` below it, so a download makes plain
 what is meant to be double-clicked:
 
