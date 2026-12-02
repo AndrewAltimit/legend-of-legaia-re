@@ -8,6 +8,7 @@ Loaded when you work under `crates/`. The crate map (one row per crate, both tra
 - A crate's CLI binary sits behind its default-on `cli` feature (`required-features = ["cli"]`); the workspace table lists those crates with `default-features = false`, keeping CLI deps out of library builds and the wasm bundle.
 - No crate re-exports another crate's modules; each `Cargo.toml` lists exactly the workspace crates its sources name.
 - Engine kernel-crate edges are a committed table, `scripts/ci/crate-layering.toml` (gate `check-crate-layering.py`): a new edge is a row with its reason ([`engine.md`](../docs/subsystems/engine.md#the-layering-gate)).
+- A new `pub mod` gets its row on the crate's `README.md` when that page lists its modules (gate `check-readme-modules.py`).
 - Naming: `legaia-foo` / `legaia_foo` for game-specific crates, `psx-foo` / `psx_foo` for the generic PS1 ones; directories carry no prefix.
 
 ## Adding or changing a crate

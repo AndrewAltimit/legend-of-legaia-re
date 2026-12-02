@@ -106,6 +106,12 @@ jobs:
       - name: Doc links + heading anchors
         run: python3 scripts/ci/check-md-links.py
 
+      # A crate README that lists its modules goes stale the quiet way: a
+      # module is added and the list is not, while every name still listed
+      # still exists.
+      - name: Crate README module lists
+        run: python3 scripts/ci/check-readme-modules.py
+
       - name: Site internal links
         run: python3 scripts/ci/check-site-links.py
 
