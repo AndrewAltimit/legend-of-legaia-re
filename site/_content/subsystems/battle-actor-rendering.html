@@ -294,6 +294,7 @@
   <h3>The move-FX layer sits under the HUD</h3>
   <p>Its buckets in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a>, <code>0x18</code> and deeper, lie behind the HUD&rsquo;s <code>1</code> and <code>0</code>. Both hosts therefore composite the ribbons and afterimages under the text layer (<code>engine-screens::screen_layers</code>): the status panels and the caption draw over a ribbon, as retail&rsquo;s ordering table paints them.</p>
   <p>A Thunder Storm ribbon, for example, passes behind Noa&rsquo;s panel and the caption&rsquo;s last word rather than across them.</p>
+  <p>Gala&rsquo;s Heaven&rsquo;s Drop calls the same ribbon from its clip, once a frame while the swing is in its window, anchored on the target. The anchor is the target&rsquo;s drawn point, at its body&rsquo;s height rather than on the floor, and the strip projects through the camera the previous frame drew, since the call runs before the frame loads its own. On those two rules the port&rsquo;s strip stands where retail&rsquo;s does and is built from the same number of segments, so the game&rsquo;s random stream stays in step with retail&rsquo;s through the art.</p>
 </section>
 
 <section class="doc-section" id="see-also">

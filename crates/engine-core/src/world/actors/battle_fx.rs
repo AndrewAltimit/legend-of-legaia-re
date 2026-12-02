@@ -1476,20 +1476,17 @@ impl World {
         // `w.effect_at_target` is tag `0x67`'s per-frame
         // `FUN_801E1D98(&target[+0x3C], 0xC)` (`addiu a0,s1,0x3c` in the
         // delay slot at `0x8004D220`, `li a1,0xc` at `0x8004D224`): the
-        // chained streak ribbon anchored on the target's seat vector.
-        // `+0x3C..+0x43` is the spawn node's seat copied verbatim by the
-        // battle setup (`0x8005158C..0x80051598`); the engine keeps its
-        // `x`/`z` as `BattleActor::seat` and every retail seat row has
-        // `y = 0` (`legaia_engine_battle::battle_seats`), so the seat's Y is `0`.
+        // chained streak ribbon anchored on the target's display trio
+        // `+0x3C / +0x3E / +0x40`, which the previous pass's draw stored
+        // (`World::battle_readout_trio`). Its Y is the display height, not
+        // the floor: a `--ribbon-trace` recording of Heaven's Drop hands the
+        // routine `y = -249 .. -316` over the Theeder's seat.
         if w.effect_at_target
-            && let Some(t) = self.actors.get(target)
+            && let Some([x, y, z]) = self.battle_readout_trio(target)
         {
-            let (sx, sz) = t
-                .battle
-                .seat
-                .unwrap_or((t.move_state.world_x, t.move_state.world_z));
+            let c = |v: f32| v as i16;
             self.battle.clip_ribbon = Some(super::ClipRibbon {
-                seat: [sx, 0, sz],
+                seat: [c(x), c(y), c(z)],
                 trail_id: ifx::GALA_EFFECT_ARG,
             });
         }

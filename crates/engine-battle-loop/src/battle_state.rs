@@ -1543,6 +1543,11 @@ pub struct BattleState {
     /// as the retail per-frame call does. Hosts draw it through
     /// `legaia_render_kernels::streak_pass::clip_ribbon_quads`.
     pub clip_ribbon: Option<ClipRibbon>,
+    /// The GTE view the last battle-cadence anim pass drew through: the
+    /// matrix the GTE still holds when the next pass's clip sweep
+    /// (`FUN_8004CE2C`) runs, ahead of that frame's camera load, so the
+    /// tag-`0x67` ribbon projects through it (`World::deal_clip_ribbon`).
+    pub clip_ribbon_view: Option<legaia_render_kernels::gte::FieldGteView>,
     /// The packets this pass's tag-`0x67` ribbon call built
     /// (`World::deal_clip_ribbon`, on the game's stream through the battle
     /// view), drawn as built. `None` on a pass without the call.
@@ -2221,6 +2226,7 @@ impl BattleState {
             return_mode: SceneMode::Field,
             field_camera_reseat: false,
             clip_ribbon: None,
+            clip_ribbon_view: None,
             clip_ribbon_quads: None,
             cast_ribbons: None,
             cast_ribbon_seeds: None,

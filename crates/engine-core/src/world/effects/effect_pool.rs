@@ -466,7 +466,14 @@ impl World {
             trail_id: c.trail_id,
             count: 1,
         };
-        let (_, mut quads) = self.deal_ribbon_rands(&ring);
+        // The sweep runs ahead of the frame's camera load, so the GTE still
+        // holds the matrix the previous pass drew through: a `--ribbon-trace`
+        // recording of Heaven's Drop projects each call through the TR its
+        // previous call's pass framed (`BattleState::clip_ribbon_view`).
+        let view = self.battle.clip_ribbon_view.unwrap_or_else(|| {
+            legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose())
+        });
+        let (_, mut quads) = self.deal_ribbon_rands_through(&ring, &view);
         self.battle.clip_ribbon_quads = quads.pop();
     }
 
@@ -481,6 +488,18 @@ impl World {
     ) {
         let view =
             legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose());
+        self.deal_ribbon_rands_through(ring, &view)
+    }
+
+    /// [`Self::deal_ribbon_rands`] through a given view.
+    fn deal_ribbon_rands_through(
+        &mut self,
+        ring: &legaia_engine_cast::cast_module_camera::CastRibbonRing,
+        view: &legaia_render_kernels::gte::FieldGteView,
+    ) -> (
+        [u32; 16],
+        Vec<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>,
+    ) {
         let mut seeds = [0u32; 16];
         let mut quads = Vec::with_capacity(usize::from(ring.count));
         for (seed, p) in seeds
@@ -489,7 +508,7 @@ impl World {
         {
             *seed = self.rng_state;
             let (built, state) = legaia_render_kernels::streak_pass::ribbon_quads_seeded(
-                &view,
+                view,
                 *p,
                 ring.trail_id,
                 *seed,

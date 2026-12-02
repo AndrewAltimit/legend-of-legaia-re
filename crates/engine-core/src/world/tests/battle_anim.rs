@@ -974,9 +974,10 @@ fn gala_clip_key_0x18_freezes_the_target_in_window() {
     assert_eq!(world2.actors[1].battle.anim_rate.get(), RATE_NORMAL);
 }
 
-/// Gala's clip-tag-`0x67` arm raises the chained ribbon at the TARGET's seat
-/// with trail id `0xC` on exactly the frames the cursor sits in
-/// `0xB0..=0xF0` (`FUN_8004CE2C` `0x8004D1E8..0x8004D248`).
+/// Gala's clip-tag-`0x67` arm raises the chained ribbon at the TARGET's
+/// display trio `+0x3C / +0x3E / +0x40` (its body pair, and the display
+/// height rather than the floor) with trail id `0xC` on exactly the frames
+/// the cursor sits in `0xB0..=0xF0` (`FUN_8004CE2C` `0x8004D1E8..0x8004D248`).
 #[test]
 fn gala_clip_key_0x67_raises_the_ribbon_at_the_target_seat_in_window() {
     use legaia_engine_battle_vm::battle_impact_fx as ifx;
@@ -991,6 +992,7 @@ fn gala_clip_key_0x67_raises_the_ribbon_at_the_target_seat_in_window() {
     world.actors[1].active = true;
     world.actors[1].battle_monster_id = Some(5);
     world.actors[1].battle.seat = Some((120, 800));
+    world.actors[1].move_state.world_y = -250;
     let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 16];
     clips[0] = Some(trail_test_clip(0, 8));
     clips[0xC] = Some(trail_test_clip(ifx::GALA_EFFECT_TAG, 40));
@@ -1018,7 +1020,7 @@ fn gala_clip_key_0x67_raises_the_ribbon_at_the_target_seat_in_window() {
     }
     assert!(!raised.is_empty(), "the window never opened");
     for r in raised {
-        assert_eq!(r.seat, [120, 0, 800]);
+        assert_eq!(r.seat, [120, -250, 800]);
         assert_eq!(r.trail_id, ifx::GALA_EFFECT_ARG);
     }
 }
