@@ -542,7 +542,7 @@ impl PlayWindowApp {
         // mesh at the draw site.
         let mut player_color_posed: Option<UploadedColorMesh> = None;
         let mut player_exact = false;
-        let exact = self.exact_actor_place(r);
+        let exact = self.exact_actor_place(r, true);
         let battle_place = self.battle_actor_place(r);
         let mut posed_exact = vec![false; self.session.host.world.actors.len()];
         let player_slot = self.session.host.world.player_actor_slot;

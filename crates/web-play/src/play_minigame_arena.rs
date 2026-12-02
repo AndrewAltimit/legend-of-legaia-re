@@ -1097,6 +1097,18 @@ impl LegaiaRuntime {
     /// page has not seen means the static buffers changed (a run on another
     /// mode seated another cast): re-read them before the positions.
     pub fn play_mg_dance_scene_frame(&mut self) -> i32 {
+        self.play_mg_dance_scene_frame_placed(false)
+    }
+
+    /// [`Self::play_mg_dance_scene_frame`] with the bodies placed where the
+    /// GTE puts them through the venue camera when `exact` (the page draws
+    /// PSX mode; the native window's placement through the one kernel
+    /// `ActorGtePlace`).
+    pub fn play_mg_dance_scene_frame_placed(&mut self, exact: bool) -> i32 {
+        let place = exact
+            .then(|| self.resolve_camera_frame().field_view())
+            .flatten()
+            .map(|v| legaia_render_kernels::gte::ActorGtePlace::new(&v));
         if !self.minigame_ui.dance_surface.has_assets()
             && let Some((assets, origin)) = self.minigame_art().and_then(|a| a.dance_cast_assets())
         {
@@ -1108,7 +1120,7 @@ impl LegaiaRuntime {
             .host()
             .and_then(|h| h.world.minigames.dance.as_ref());
         let surface = &mut self.minigame_ui.dance_surface;
-        match surface.frame(game) {
+        match surface.frame_placed(game, place.as_ref()) {
             Some(_) => surface.generation() as i32,
             None => -1,
         }

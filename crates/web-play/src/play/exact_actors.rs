@@ -10,13 +10,17 @@ use super::*;
 
 impl LegaiaRuntime {
     /// This frame's placement: a field scene under a retail camera (the view
-    /// `play_camera_vp` resolves); `None` on the world map, a minigame, or
-    /// the page's own vantage.
-    fn exact_actor_place(&mut self) -> Option<legaia_render_kernels::gte::ActorGtePlace> {
-        let field = self
-            .scene_host
-            .host()
-            .is_some_and(|h| h.world.mode == legaia_engine_mode::mode::SceneMode::Field);
+    /// `play_camera_vp` resolves), and the overworld's walk camera with
+    /// `world_map` (the player); `None` in a minigame or under the page's
+    /// own vantage.
+    fn exact_actor_place(
+        &mut self,
+        world_map: bool,
+    ) -> Option<legaia_render_kernels::gte::ActorGtePlace> {
+        use legaia_engine_mode::mode::SceneMode;
+        let field = self.scene_host.host().is_some_and(|h| {
+            h.world.mode == SceneMode::Field || (world_map && h.world.mode == SceneMode::WorldMap)
+        });
         if !field {
             return None;
         }
@@ -38,7 +42,7 @@ impl LegaiaRuntime {
         base: &[f32],
         object_ids: &[u32],
     ) -> Vec<f32> {
-        let Some(place) = self.exact_actor_place() else {
+        let Some(place) = self.exact_actor_place(false) else {
             return Vec::new();
         };
         let Some(h) = self.scene_host.host() else {
@@ -51,7 +55,7 @@ impl LegaiaRuntime {
     /// space, in [`Self::player_mesh_positions`]' order, the render scale
     /// folded in. Empty where the frame has no field camera.
     pub fn player_exact_positions(&mut self) -> Vec<f32> {
-        let Some(place) = self.exact_actor_place() else {
+        let Some(place) = self.exact_actor_place(true) else {
             return Vec::new();
         };
         let Some((pos, angles, scale, bones)) = self.scene_host.host().and_then(|h| {

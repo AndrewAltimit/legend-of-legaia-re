@@ -506,14 +506,21 @@
   }
 
   /* Pose this frame through the engine surface and build on first sight. */
-  function danceSceneFrame(rt) {
+  function danceSceneFrame(rt, view) {
+    /* PSX mode places the bodies where the GTE puts them (the native
+     * window's placement); `window.__psxFloatDance = true` keeps the f32
+     * pose, the native `LEGAIA_DIAG_FLOAT_DANCE` probe. */
+    if (view && view.psxRender && !window.__psxFloatDance
+        && typeof rt.play_mg_dance_scene_frame_placed === 'function') {
+      return rt.play_mg_dance_scene_frame_placed(true);
+    }
     return typeof rt.play_mg_dance_scene_frame === 'function'
       ? rt.play_mg_dance_scene_frame() : -1;
   }
 
   function danceFrame(rt, view, skipDraw) {
     let sc = S.scene;
-    const gen = danceSceneFrame(rt);
+    const gen = danceSceneFrame(rt, view);
     /* A new generation is a new cast (another mode's floor): rebuild. */
     if (gen >= 0 && (!sc || sc.gen !== gen)) {
       sc = danceBuild(rt, view, gen);
@@ -786,7 +793,7 @@
     try {
       if (info.game === 'muscle') S.scene = muscleBuild(rt, view);
       else if (info.game === 'baka') S.scene = bakaBuild(rt, view);
-      else if (info.game === 'dance') S.scene = danceBuild(rt, view, danceSceneFrame(rt));
+      else if (info.game === 'dance') S.scene = danceBuild(rt, view, danceSceneFrame(rt, view));
     } catch (e) {
       try { console.warn('play-minigames: scene build failed', e); } catch (_) { /* no console */ }
       S.scene = null;

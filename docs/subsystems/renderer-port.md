@@ -530,8 +530,17 @@ integer and all but one `y`. The image score goes from `.968` to
 `LEGAIA_DIAG_FLOAT_ACTORS=1`, the rises are the close-ups (`vozz_ozma_hatching_crawl`
 `.978` to `1`, `urudre2_king_nebular_dialog` `.980` to `.996`) and the largest
 fall is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands between
-the two ordering tables' turn phases either way). The dance floor's bodies and the world
-map's player still draw through the `f32` skin.
+the two ordering tables' turn phases either way). The overworld's player takes the same
+placement through the walk camera (`FieldCameraFrame::field_view` re-expresses
+its frame as a field view under the same `6x` base matrix), and so do the
+dance floor's bodies: the dancers are field actors the walk draws through
+`FUN_8001B964`, and `DanceCastScene::pose` places each body whose clip
+resolves through the venue camera when a host hands it an `ActorGtePlace`
+(`DanceCastSurface::frame_placed`, called by the window and by the page's
+`play_mg_dance_scene_frame_placed`). `LEGAIA_DIAG_FLOAT_DANCE=1` /
+`window.__psxFloatDance = true` are the dance's probes. The five retail
+dance stills rise (`minigame_dance_retail_dancing` `.967` to `.983`); the
+overworld stills hold.
 
 Battle bodies take the same placement. The battle draw pass `FUN_80048A08`
 runs the same chain under the battle's `4x` base matrix: the camera matrix

@@ -930,7 +930,7 @@ impl PlayWindowApp {
             // `Self::drain_anim_cues`.)
             // PSX mode places each posed body's vertices where the GTE's
             // integer pipeline puts them, through this frame's camera.
-            let exact = self.exact_actor_place(r);
+            let exact = self.exact_actor_place(r, false);
             let verify = std::env::var_os("LEGAIA_POSE_CACHE_VERIFY").is_some();
             let cache = &mut self.npc_pose_cache;
             let verify_poses = &mut self.npc_pose_verify;
@@ -1180,12 +1180,19 @@ impl PlayWindowApp {
     /// The GTE placement this redraw's field bodies take: PSX mode, a field
     /// scene and a retail camera (`last_frame_field_view`); `None` keeps the
     /// `f32` skin. `LEGAIA_DIAG_FLOAT_ACTORS=1` keeps it too (a probe).
+    ///
+    /// `world_map` admits the overworld's walk camera too (the player, whom
+    /// the walk draws through the same `FUN_8001B964` chain under the same
+    /// `6x` base matrix; `FieldCameraFrame::field_view` re-expresses its
+    /// frame as a field view).
     pub(super) fn exact_actor_place(
         &self,
         r: &legaia_engine_render::Renderer,
+        world_map: bool,
     ) -> Option<ExactActorPlace> {
+        let mode = self.session.host.world.mode;
         (r.psx_mode()
-            && self.session.host.world.mode == SceneMode::Field
+            && (mode == SceneMode::Field || (world_map && mode == SceneMode::WorldMap))
             && std::env::var_os("LEGAIA_DIAG_FLOAT_ACTORS").is_none())
         .then_some(self.last_frame_field_view)
         .flatten()
