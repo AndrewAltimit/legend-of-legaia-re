@@ -445,6 +445,15 @@ impl PlayWindowApp {
                 );
                 let (sprite_ids, frames) = sprite_c.placed_windows();
                 let (text_ids, _) = text_c.placed_windows();
+                // The Save screen coming in stands under the menu's windows
+                // sliding out, as its sprites do (they draw before the
+                // menu's chrome); its texts, drawn after every sprite, are
+                // cut where those windows were placed.
+                let (menu_part, save_part) = hud[menu_range.start..menu_range.end]
+                    .split_at_mut(save_texts_at - menu_range.start);
+                let save_before = save_part.to_vec();
+                let under_all =
+                    vec![Some(legaia_engine_ui::pause_menu::UNDER_EVERY_WINDOW); save_part.len()];
                 legaia_engine_ui::pause_menu::occlude_placed(
                     &mut [
                         legaia_engine_ui::pause_menu::PlacedList {
@@ -455,10 +464,17 @@ impl PlayWindowApp {
                             sprites: true,
                         },
                         legaia_engine_ui::pause_menu::PlacedList {
-                            placed: &mut hud[menu_texts],
+                            placed: menu_part,
                             before: text_whole,
                             at: 0,
                             ids: text_ids,
+                            sprites: false,
+                        },
+                        legaia_engine_ui::pause_menu::PlacedList {
+                            placed: save_part,
+                            before: &save_before,
+                            at: 0,
+                            ids: &under_all,
                             sprites: false,
                         },
                     ],

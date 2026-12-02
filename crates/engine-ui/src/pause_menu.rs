@@ -2367,6 +2367,48 @@ mod clip_to_stage_tests {
         assert_eq!(placed[0].dst, (0, 0, 50, 40), "the lower id is never cut");
     }
 
+    /// A text draw given `UNDER_EVERY_WINDOW` (the Save screen's word coming
+    /// in while the menu's windows slide out over it) is cut by every placed
+    /// window, whatever its id, and only where that window draws.
+    #[test]
+    fn a_draw_under_every_window_is_cut_by_each_placed_window() {
+        let frames = [(50, (0, 0, 60, 40))];
+        let before = vec![quad((0, 0, 60, 40), (0, 0, 60, 40))];
+        let mut placed = before.clone();
+        placed[0].dst.0 += 10;
+        let word_before = vec![
+            quad((40, 10, 40, 10), (0, 0, 40, 10)),
+            quad((100, 10, 20, 10), (0, 0, 20, 10)),
+        ];
+        let mut word = word_before.clone();
+        let under = [Some(UNDER_EVERY_WINDOW); 2];
+        occlude_placed(
+            &mut [
+                PlacedList {
+                    placed: &mut placed,
+                    before: &before,
+                    at: 0,
+                    ids: &[Some(50)],
+                    sprites: true,
+                },
+                PlacedList {
+                    placed: &mut word,
+                    before: &word_before,
+                    at: 0,
+                    ids: &under,
+                    sprites: false,
+                },
+            ],
+            &frames,
+        );
+        assert_eq!(
+            word[0].dst,
+            (70, 10, 10, 10),
+            "cut where window 50 now stands (x 10..70)"
+        );
+        assert_eq!(word[1].dst, (100, 10, 20, 10), "clear of it, whole");
+    }
+
     /// A sprite list stacks its windows by order: the lower id last, on
     /// top, and nothing cut, so no part of a draw a cover would split is
     /// dropped. A draw in no window keeps its place after the draw before it.
@@ -2666,6 +2708,11 @@ impl PauseScreenCarry {
 
 /// A window's id and its frame `(x, y, w, h)`, surface pixels.
 pub type WindowFrame = (usize, (i32, i32, i32, i32));
+
+/// The window id a [`PlacedList`] gives a draw that stands under every
+/// window [`occlude_placed`] places: the Save screen's texts while the menu's
+/// windows slide out over it.
+pub const UNDER_EVERY_WINDOW: usize = usize::MAX;
 
 /// One draw list's part in [`occlude_placed`]: the list as placed, the same
 /// list before the UI layout moved it (index for index), and where a carry's

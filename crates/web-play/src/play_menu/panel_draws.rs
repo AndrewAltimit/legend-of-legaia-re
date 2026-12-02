@@ -231,7 +231,7 @@ impl LegaiaRuntime {
                     legaia_engine_ui::ui_layout::UiGroup::Save,
                     surface_w,
                     surface_h,
-                    &mut [save_sprites, save_texts],
+                    &mut [&mut *save_sprites, &mut *save_texts],
                 );
             }
             let shift = |r: std::ops::Range<usize>, at: usize| r.start - at..r.end - at;
@@ -255,6 +255,13 @@ impl LegaiaRuntime {
             let (sprite_c, text_c) = (menu.sprite_carry.borrow(), menu.text_carry.borrow());
             let (sprite_ids, frames) = sprite_c.placed_windows();
             let (text_ids, _) = text_c.placed_windows();
+            // The Save screen coming in stands under the menu's windows
+            // sliding out, as its sprites do (they lead the list); its
+            // texts, drawn after every sprite, are cut where those windows
+            // were placed (the native window's rule).
+            let save_before = save_texts.to_vec();
+            let under_all =
+                vec![Some(legaia_engine_ui::pause_menu::UNDER_EVERY_WINDOW); save_texts.len()];
             legaia_engine_ui::pause_menu::occlude_placed(
                 &mut [
                     legaia_engine_ui::pause_menu::PlacedList {
@@ -269,6 +276,13 @@ impl LegaiaRuntime {
                         before: &whole_texts[menu_texts_at..],
                         at: texts_at - menu_texts_at,
                         ids: text_ids,
+                        sprites: false,
+                    },
+                    legaia_engine_ui::pause_menu::PlacedList {
+                        placed: save_texts,
+                        before: &save_before,
+                        at: 0,
+                        ids: &under_all,
                         sprites: false,
                     },
                 ],
