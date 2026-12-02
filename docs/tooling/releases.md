@@ -157,6 +157,16 @@ system's `curl` and `tar` (Windows' own, in `System32`), so they link no TLS
 stack, and they accept only assets served from this repository's release
 downloads.
 
+The site's launcher picture (`site/img/desktop/port-launcher.jpg`) is a
+scripted capture: `LEGAIA_LAUNCHER_SCREENSHOT=<png>` writes the launcher's
+first frame and exits, and with `LEGAIA_UPDATE_AS_VERSION` set it waits for
+the check, so the *Update* row is in the frame. The program must sit in a
+`command-line-tools/` folder for the check to run, and a build with
+`LEGAIA_RELEASE_VERSION=<x.y.z>` heads the screen with that version. Run it
+under `xvfb-run` with `HOME` (and `XDG_CONFIG_HOME` / `XDG_DATA_HOME`) on a
+scratch folder holding the disc as `Downloads/Legend of Legaia (USA)/...`,
+so the disc card shows no real home folder or user name.
+
 ## Icons
 
 The game and Legaia Explorer carry their own icons, original artwork in
