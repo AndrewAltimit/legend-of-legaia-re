@@ -21,15 +21,13 @@
 //! - out of range otherwise: clamp to 9,999,999, which is what retail's
 //!   clamp does for every bank above the cap.
 //!
-//! [`repair_container`] applies that to every Legaia save in a card image or
-//! save file the [`crate::emu`] layer accepts, restamping each changed
-//! block's checksum (retail's loader shows a stale one as "Damaged data.").
-//! Only the coin word and the checksum word change.
+//! The rule is the whole module: the site's save editor
+//! (`crates/web-save-editor`) raises an out-of-range bank as a warning and
+//! applies [`plan_coin_fix`] when the player presses its fix, through the
+//! [`crate::emu`] container layer and the block-checksum restamp every
+//! `write_retail_*` writer performs.
 
-use anyhow::Result;
-
-use crate::card::{read_retail_coins, write_retail_coins};
-use crate::emu;
+use crate::card::read_retail_coins;
 
 /// The casino coin bank's ceiling: retail's banking routine `FUN_80026018`
 /// clamps to it.
@@ -90,53 +88,10 @@ pub fn plan_coin_repair(sc_block: &[u8]) -> Option<CoinFix> {
     plan_coin_fix(read_retail_coins(sc_block)?)
 }
 
-/// One save's line in a container report.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SaveCoinReport {
-    /// The save's first block (1-based; `1` for a single-save file).
-    pub block: u8,
-    /// The save's product code, as the directory frame names it.
-    pub product_code: String,
-    /// The bank as stored (`None` for a save that is not a Legaia SC block).
-    pub coins: Option<u32>,
-    /// The repair, when the bank needs one.
-    pub fix: Option<CoinFix>,
-}
-
-/// Find every Legaia save in `bytes` (a raw `.mcr` / `.mcd` / `.srm` card, a
-/// DexDrive `.gme` or a single-save `.mcs`) and repair each out-of-range coin
-/// bank in place when `apply` is set; with `apply` unset it only reports.
-/// Every other byte of the container is left as it was.
-pub fn repair_container(bytes: &mut [u8], apply: bool) -> Result<Vec<SaveCoinReport>> {
-    let view = emu::detect(bytes)?;
-    let mut out = Vec::new();
-    for save in view.saves(bytes)? {
-        let legaia = save.product_code.contains("SCUS-94254") && save.has_sc_magic;
-        let mut report = SaveCoinReport {
-            block: save.block,
-            product_code: save.product_code.clone(),
-            coins: None,
-            fix: None,
-        };
-        if legaia && let Some(sc) = view.sc_block_mut(bytes, save.block) {
-            report.coins = read_retail_coins(sc);
-            report.fix = plan_coin_repair(sc);
-            if let (true, Some(fix)) = (apply, report.fix) {
-                write_retail_coins(sc, fix.after)?;
-            }
-        }
-        out.push(report);
-    }
-    Ok(out)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::card::{
-        BLOCK_SIZE, RETAIL_BLOCK_CHECKSUM_OFFSET, RETAIL_COINS_OFFSET, SAVE_BLOCK_MAGIC,
-        formatted_card_image, restamp_sc_block_checksum, sc_block_checksum_valid,
-    };
+    use crate::card::{BLOCK_SIZE, RETAIL_COINS_OFFSET};
 
     #[test]
     fn in_range_banks_are_left_alone() {
@@ -179,92 +134,12 @@ mod tests {
         }
     }
 
-    /// A formatted card with one Legaia save at block `block` holding
-    /// `coins`, its checksum stamped, and pattern bytes elsewhere in the block.
-    fn card_with_save(block: u8, coins: u32) -> Vec<u8> {
-        let mut card = formatted_card_image();
-        crate::emu::detect(&card)
-            .unwrap()
-            .claim_block(&mut card, block, "BASCUS-94254LEGAIA00")
-            .unwrap();
-        // The directory frame's XOR covers the claimed frame.
-        let f = crate::card::DIR_FRAME_SIZE * block as usize;
-        card[f + 0x7F] = card[f..f + 0x7F].iter().fold(0u8, |a, &b| a ^ b);
-        let off = BLOCK_SIZE * block as usize;
-        let sc = &mut card[off..off + BLOCK_SIZE];
-        for (i, b) in sc.iter_mut().enumerate() {
-            *b = (i as u8).wrapping_mul(29) ^ 0x5A;
-        }
-        sc[..2].copy_from_slice(&SAVE_BLOCK_MAGIC);
-        sc[RETAIL_COINS_OFFSET..RETAIL_COINS_OFFSET + 4].copy_from_slice(&coins.to_le_bytes());
-        restamp_sc_block_checksum(sc);
-        card
-    }
-
     #[test]
-    fn a_card_is_reported_then_repaired_touching_two_words() {
-        let broken = 1234u32.wrapping_add(DELILAS_COIN_OVERFLOW);
-        let card = card_with_save(2, broken);
-
-        // Dry run: reports, changes nothing.
-        let mut dry = card.clone();
-        let report = repair_container(&mut dry, false).unwrap();
-        assert_eq!(dry, card, "a dry run writes nothing");
-        let legaia: Vec<_> = report.iter().filter(|r| r.coins.is_some()).collect();
-        assert_eq!(legaia.len(), 1);
-        assert_eq!(legaia[0].block, 2);
-        assert_eq!(legaia[0].coins, Some(broken));
-        assert_eq!(legaia[0].fix.map(|f| f.after), Some(1234 + 5000));
-
-        // Apply: the coin word and the block checksum change, nothing else.
-        let mut fixed = card.clone();
-        repair_container(&mut fixed, true).unwrap();
-        let block = 2 * BLOCK_SIZE;
-        assert!(sc_block_checksum_valid(&fixed[block..block + BLOCK_SIZE]));
-        assert_eq!(
-            read_retail_coins(&fixed[block..block + BLOCK_SIZE]),
-            Some(1234 + 5000)
-        );
-        let changed: Vec<usize> = card
-            .iter()
-            .zip(&fixed)
-            .enumerate()
-            .filter(|(_, (a, b))| a != b)
-            .map(|(i, _)| i)
-            .collect();
-        let coin = block + RETAIL_COINS_OFFSET;
-        let ck = block + RETAIL_BLOCK_CHECKSUM_OFFSET;
-        assert!(
-            changed
-                .iter()
-                .all(|&i| (coin..coin + 4).contains(&i) || (ck..ck + 4).contains(&i)),
-            "only the coin and checksum words move: {changed:?}"
-        );
-
-        // A second pass has nothing left to do.
-        let again = repair_container(&mut fixed, true).unwrap();
-        assert!(again.iter().all(|r| r.fix.is_none()));
-    }
-
-    #[test]
-    fn a_healthy_card_passes_through_unchanged() {
-        let card = card_with_save(1, 777);
-        let mut out = card.clone();
-        let report = repair_container(&mut out, true).unwrap();
-        assert_eq!(out, card);
-        assert!(report.iter().all(|r| r.fix.is_none()));
-    }
-
-    #[test]
-    fn a_single_save_file_is_repaired_too() {
-        let card = card_with_save(1, 50u32.wrapping_add(DELILAS_COIN_OVERFLOW));
-        // `.mcs`: the save's directory frame, then its block.
-        let f = crate::card::DIR_FRAME_SIZE;
-        let mut mcs = card[f..2 * f].to_vec();
-        mcs.extend_from_slice(&card[BLOCK_SIZE..2 * BLOCK_SIZE]);
-        repair_container(&mut mcs, true).unwrap();
-        let sc = &mcs[f..f + BLOCK_SIZE];
-        assert_eq!(read_retail_coins(sc), Some(5050));
-        assert!(sc_block_checksum_valid(sc));
+    fn a_block_plan_reads_the_coin_word() {
+        let mut sc = vec![0u8; BLOCK_SIZE];
+        let broken = 50u32.wrapping_add(DELILAS_COIN_OVERFLOW);
+        sc[RETAIL_COINS_OFFSET..RETAIL_COINS_OFFSET + 4].copy_from_slice(&broken.to_le_bytes());
+        assert_eq!(plan_coin_repair(&sc).map(|f| f.after), Some(5050));
+        assert_eq!(plan_coin_repair(&sc[..RETAIL_COINS_OFFSET]), None);
     }
 }

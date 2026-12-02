@@ -128,14 +128,24 @@ helper restamps for its caller, so a targeted field write still yields a
 save the retail loader accepts. A caller poking block bytes directly has
 to restamp itself. `save-tool saves` prints each block's verdict.
 
-The [`emu`](src/emu.rs) module normalizes the containers emulators
-export: raw 128 KiB `.mcr`/`.mcd` card images, DexDrive `.gme`, and
-single-save `.mcs` (PS3 `.psv` is rejected - it is cryptographically
-signed, so an edited copy would not load). `emu::detect` + `CardView`
-give read and in-place-mutate views over the SC blocks while preserving
-every other byte, so an untouched export round-trips byte-identical.
-This is what the site's "import your emulator save, win casino coins in
-the browser minigames, export it back" flow is built on.
+The [`emu`](src/emu.rs) module normalizes the containers emulators and card
+tools export, detected by content rather than extension: whole cards (raw
+128 KiB `.mcr`/`.mcd`/`.srm`/`.mc`, DexDrive `.gme`, VGS `.vgs`/`.mem`, PSP /
+Vita `.vmp`) and single saves (`.mcs`/`.ps1`, the Action Replay family
+`.psx`/`.mcb`/`.mcx`/`.pda`, PS3 `.psv`, headerless raw blocks). `emu::detect`
++ `CardView` give read and in-place-mutate views over the SC blocks while
+preserving every other byte, so an untouched export round-trips
+byte-identical. The signed containers (`.vmp`, `.psv`) carry a keyed hash this
+crate does not produce: `detect` refuses them, `detect_any` reads them, and
+`emu::convert` re-wraps a card or one save in any unsigned format instead.
+This is what the site's minigame coin flow and its save editor
+(`crates/web-save-editor`) are built on.
+
+The [`coin_repair`](src/coin_repair.rs) module is the rule for a casino coin
+bank an older Delilas Challenge build pushed past `i32::MAX`: `plan_coin_fix`
+takes the bogus `0x801CE864` payout off when that leaves an in-range bank,
+and clamps to 9,999,999 otherwise. The save editor offers it as the fix on an
+out-of-range bank.
 
 `CardView` addresses both halves of a card, per container format, so
 callers never re-derive the layout: `sc_block` / `sc_block_mut` for a
