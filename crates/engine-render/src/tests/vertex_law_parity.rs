@@ -59,6 +59,9 @@ pub(super) struct Frame {
     /// The draw's `DRAW_ORDER_*` word (`Renderer::set_draw_order` / the
     /// page's `meanDepth - 1`), or none.
     pub(super) order: Option<u8>,
+    /// The GTE's register limits `(sz_per_w, H)` (`Renderer::set_gte_saturation`
+    /// / the page's `u_gte_sat`), zero = off. Read under PSX mode only.
+    pub(super) gte_sat: [f32; 2],
 }
 
 /// One vertex of one primitive.
@@ -116,6 +119,7 @@ pub(super) fn run_native(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
         }
     }
     m.set_uniform("flags", Val::f(&flags));
+    m.set_uniform("gte_sat", Val::f(&[f.gte_sat[0], f.gte_sat[1], 0.0, 0.0]));
     m.set_uniform(
         "psx_params",
         Val::f(&[STAGE_W, STAGE_H, if f.snap { 1.0 } else { 0.0 }, 0.0]),
@@ -197,6 +201,7 @@ pub(super) fn run_page(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
         Val::f(&[f.order.map_or(0.0, |o| 1.0 + f32::from(o))]),
     );
     m.set_uniform("u_fog_enable", Val::I(vec![0]));
+    m.set_uniform("u_gte_sat", Val::f(&[f.gte_sat[0], f.gte_sat[1], 0.0, 0.0]));
     m.set_global("a_position", Val::f(&v.pos));
     m.set_global("a_uv_byte", Val::f(&[3.0, 7.0]));
     m.set_global("a_cba_tsb", Val::u(&[0, 0x80]));
@@ -273,6 +278,7 @@ fn frames() -> Vec<Frame> {
                             prim_near,
                             ground_drop: 0.0,
                             order,
+                            gte_sat: [0.0; 2],
                         });
                     }
                 }
@@ -354,12 +360,21 @@ fn compare_against(
     page_src: &str,
     verts: &[Vertex],
 ) -> (usize, usize, Vec<String>) {
+    compare_frames(native_src, page_src, verts, &frames())
+}
+
+fn compare_frames(
+    native_src: &str,
+    page_src: &str,
+    verts: &[Vertex],
+    frames: &[Frame],
+) -> (usize, usize, Vec<String>) {
     let native = parse_wgsl(native_src);
     let page = parse_glsl(page_src, naga::ShaderStage::Vertex);
     let mut mn = Machine::new(&native, no_fetch());
     let mut mp = Machine::new(&page, no_fetch());
     let (mut n, mut diffs, mut far, mut keyed) = (0, Vec::new(), 0, 0);
-    for f in frames() {
+    for &f in frames {
         for v in verts {
             let a = run_native(&mut mn, &f, v);
             let b = run_page(&mut mp, &f, v);
@@ -487,6 +502,7 @@ fn the_psx_snap_truncates_onto_the_stage_grid() {
             prim_near: [0.0; 4],
             ground_drop: 0.0,
             order: None,
+            gte_sat: [0.0; 2],
         };
         let (exact, rej, _, _) = run_native(&mut m, &frame(false), &v);
         let (snapped, _, _, _) = run_native(&mut m, &frame(true), &v);
@@ -577,6 +593,7 @@ fn the_dropped_floor_depth_agrees_on_both_hosts() {
                 prim_near: [0.0; 4],
                 ground_drop,
                 order: None,
+                gte_sat: [0.0; 2],
             };
             let plain = run_native(
                 &mut mn,
@@ -622,4 +639,98 @@ fn the_dropped_floor_depth_agrees_on_both_hosts() {
     }
     assert!(n > 20, "{n} flat cells checked");
     assert!(sloped > 10, "{sloped} sloped far-bucket cells checked");
+}
+
+/// Vertices near and behind the eye, far off to the side: corners whose
+/// screen point the GTE's registers saturate (`IR` past `0x7FFF`, `SX` / `SY`
+/// past `+-1024`, the divide capped at `SZ < H / 2`), and corners behind the
+/// eye whose primitive reaches in front of it, which the GTE seats on screen.
+fn saturating_vertices() -> Vec<Vertex> {
+    let mut out = Vec::new();
+    let mut s: u32 = 0x3C6E_F372;
+    let mut rnd = |lo: f32, hi: f32| {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        lo + (hi - lo) * ((s >> 8) as f32 / (1u32 << 24) as f32)
+    };
+    for k in 0..64 {
+        // camera(0, 2400): clip w = z + 2400.
+        let w = [rnd(1.0, 40.0), rnd(40.0, 400.0), rnd(-60.0, -1.0)][k % 3];
+        let pos = [rnd(-9000.0, 9000.0), rnd(-3000.0, 3000.0), w - 2400.0];
+        let n = [3.0, 4.0][k % 2];
+        let corners = [
+            [pos[0], pos[1], pos[2], n],
+            [pos[0] + 300.0, pos[1], pos[2] + rnd(50.0, 500.0), 1.0],
+            [pos[0], pos[1] + 200.0, pos[2] + rnd(50.0, 500.0), 1.0],
+            [pos[0] + 300.0, pos[1] + 200.0, pos[2] + 600.0, 1.0],
+        ];
+        out.push(Vertex {
+            pos,
+            colour: [0x80, 0x60, 0x40],
+            fa: [0.0; 4],
+            fb: [0.0; 4],
+            corners,
+        });
+    }
+    out
+}
+
+fn saturating_frames() -> Vec<Frame> {
+    let mut out = Vec::new();
+    for gte_sat in [[1.0, 352.0], [6.0, 352.0]] {
+        for order in [None, Some(0)] {
+            out.push(Frame {
+                mvp: camera(0.0, 2400.0),
+                curve: 0.0,
+                snap: true,
+                prim_near: [0.0; 4],
+                ground_drop: 0.0,
+                order,
+                gte_sat,
+            });
+        }
+    }
+    out
+}
+
+/// The GTE's register limits under PSX mode (`gte_saturate_prim` /
+/// `gteSaturateClip`): a corner past a register's range lands where retail's
+/// packet put it, and a corner behind the eye of a primitive that reaches in
+/// front is seated on screen, on both hosts.
+#[test]
+fn the_gte_register_limits_agree_on_both_hosts() {
+    let verts = saturating_vertices();
+    let (_, _, diffs) = compare_frames(
+        &compose_scene_lit_shader(VRAM_MESH_SHADER_SRC),
+        &page_vertex_glsl(),
+        &verts,
+        &saturating_frames(),
+    );
+    for d in diffs.iter().take(8) {
+        eprintln!("{d}");
+    }
+    assert!(
+        diffs.is_empty(),
+        "{} saturating vertices project differently on the two hosts ({} with an order word)",
+        diffs.len(),
+        diffs.iter().filter(|d| d.contains("order: Some")).count()
+    );
+    // Not vacuous: the limits move a real share of the corners.
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let mut m = Machine::new(&native, no_fetch());
+    let moved = verts
+        .iter()
+        .filter(|v| {
+            let on = saturating_frames()[0];
+            let off = Frame {
+                gte_sat: [0.0; 2],
+                ..on
+            };
+            run_native(&mut m, &on, v).0 != run_native(&mut m, &off, v).0
+        })
+        .count();
+    assert!(
+        moved * 3 >= verts.len(),
+        "{moved} of {} corners moved",
+        verts.len()
+    );
 }

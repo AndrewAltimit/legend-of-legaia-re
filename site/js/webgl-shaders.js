@@ -827,8 +827,13 @@ void main() {
                                      a_ground_ref_xz, a_ground_ref_y);
   /* After the overworld bend, as native snaps after its curve: retail bends
    * SY before the packet is written. Identity while u_psx.z is 0. */
+  /* A corner behind the eye the GTE seats on screen (gteSaturateClip): its
+   * depth word is the nearest, as engine-render's gte_saturate_prim writes it,
+   * unless the draw links at its primitive's mean (primMeanW). */
+  bool seatedCorner = false;
   if (u_psx.z >= 0.5) {
     if (gl_Position.w > 0.0 || primReachesFront(u_mvp * u_model)) {
+      seatedCorner = gl_Position.w <= 0.0 && u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0;
       gl_Position = gteSaturateClip(gl_Position);
     }
     gl_Position = psxSnapClip(gl_Position, 320.0, 240.0);
@@ -862,6 +867,7 @@ void main() {
   /* A ground cell carries its own bucket (above, or the far bucket). */
   if (flatW <= 0.0 && a_ground_ref_xz == vec4(0.0)) flatW = primMeanW(u_mvp * u_model, gl_Position.w);
   v_depth_w = flatW > 0.0 ? flatW : gl_Position.w;
+  if (seatedCorner && flatW <= 0.0) v_depth_w = 1.0;
   /* Off retail's vantage a bucketed cell is depth-tested as the level floor a
    * few units beyond it (fieldDroppedFloorScale); a plane is affine in 1/w on
    * screen, so the per-corner depth interpolates it exactly. */
