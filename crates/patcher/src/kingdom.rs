@@ -18,14 +18,17 @@
 //! So the partition is a curated table keyed by **CDNAME label**
 //! ([`kingdom_for_label`]): the label survives every regional disc, the index
 //! is read from the user's disc at runtime, and no game bytes are embedded.
-//! A scene's kingdom is the kingdom whose leg of the story it is played in. For
-//! a first visit that is the kingdom whose overworld leads to it; the
+//! A scene's kingdom is the kingdom whose leg of the story it is played in:
+//! the kingdom of the nearest overworld its doors are reached from. The
 //! late-story returns to Drake ground filed under their own labels (`jou`, Rim
-//! Elm under the Juggernaut; `town0d`, the Rim Elm revisit; the `ed*` endings)
-//! count with the Karisto leg, because their tables carry Karisto-tier
-//! monsters. `crates/patcher/tests/encounter_scope_real.rs` holds the table to
-//! the disc: every scene a kingdom overworld's door leads to is tagged with the
-//! earliest overworld that reaches it, apart from those named returns.
+//! Elm under the Juggernaut, whose table seats the Lv3 Seru; `edteien`, the
+//! first ending beat) count with the Karisto leg although `map01`'s doors lead
+//! to them, and so does what is reached through them (the Bio Castle, the
+//! ending chain) or from Karisto ground (`town0d`, the Rim Elm revisit `concend`
+//! leads to). `crates/patcher/tests/encounter_scope_real.rs` holds the table to
+//! the disc's door graph: a walk of every scene's `0x3F` doors from the three
+//! overworlds and the named returns must give every encounter scene the kingdom
+//! the table does.
 //!
 //! A scene the table does not name resolves to `None`; the scoped randomizer
 //! keeps such a scene's encounters to its own monsters rather than guess a
@@ -118,10 +121,10 @@ const SCENE_KINGDOMS: &[(Kingdom, &[&str])] = &[
     ),
 ];
 
-/// Scenes whose kingdom is deliberately **not** the earliest overworld that
-/// leads to them: late-story returns to Drake ground that `map01` reaches
-/// (see the module doc). The disc check in `encounter_scope_real.rs` exempts
-/// exactly these.
+/// Scenes whose kingdom is deliberately **not** the overworld that leads to
+/// them: late-story returns to Drake ground that `map01` reaches (see the
+/// module doc). The door-graph check in `encounter_scope_real.rs` seeds its
+/// walk with these as Karisto.
 pub const LATE_STORY_RETURNS: &[&str] = &["jou", "edteien"];
 
 /// The kingdom of the field scene with CDNAME label `label`, or `None` for a

@@ -31,6 +31,8 @@ mod world;
 
 #[cfg(test)]
 mod byte_pin;
+#[cfg(test)]
+mod kingdom_scope;
 
 /// Every option of one patch run, as the page passes it to [`patch_rom`]
 /// (see there for what each one means and which values it takes).
