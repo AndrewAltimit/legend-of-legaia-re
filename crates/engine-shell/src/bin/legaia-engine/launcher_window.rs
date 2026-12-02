@@ -5747,7 +5747,7 @@ mod tests {
         assert_eq!(tall.origin.1, 0);
         assert!(visible_lines(tall.extra) > VISIBLE_LINES + 9);
         // A very tall window stops at the whole list.
-        let huge = stage_for((960, 2000));
+        let huge = stage_for((960, 3000));
         assert_eq!(huge.extra, MAX_EXTRA_H);
         assert!(visible_lines(huge.extra) >= option_lines().len());
         assert!(visible_lines(huge.extra - ROW_PITCH) < option_lines().len());
