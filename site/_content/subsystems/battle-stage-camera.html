@@ -296,7 +296,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
 <section class="doc-section" id="between-actors">
   <h2>Between two actors the camera stays on the last shot</h2>
   <p>When one combatant's action ends and the next one's begins, nothing resets the camera. The end-of-action gate, state <code>0x5A</code> of the action state machine, arms the finished actor&rsquo;s framing once more: case 8 for an Attack, nothing for a Run, case 6 otherwise.</p>
-  <p>The setup states <code>0x00</code>, <code>0x0A</code> and <code>0x0B</code> arm nothing, so the tween walks on and the yaw orbits, and the next actor&rsquo;s seed <code>0x0C</code> tweens from that shot to its own case 6. A round&rsquo;s first actor is the only one that stands on the far framing in those states, the one the prompt&rsquo;s case 9 left.</p>
+  <p>The setup states <code>0x00</code>, <code>0x0A</code> and <code>0x0B</code> arm nothing, so the tween walks on and the yaw turns: it orbits back in <code>0x00</code> and <code>0x0B</code> and on the round&rsquo;s first wait, and behind an earlier turn the wait arm <code>0x0A</code> drifts it forward with the yaw counter instead (the turns-begun counter <code>0x801F69D0</code>, read at <code>0x801E2B9C</code>). The next actor&rsquo;s seed <code>0x0C</code> tweens from that shot to its own case 6. A round&rsquo;s first actor is the only one that stands on the far framing in those states, the one the prompt&rsquo;s case 9 left.</p>
   <p>The project's library of <a href="../reference/glossary.html#t-save-state">save states</a> shows it. In each state parked in <code>0x0A</code> behind an earlier actor, every tween table holds that actor&rsquo;s endpoints with the walker landed:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -341,7 +341,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
     <dt class="rpe-port">Port</dt><dd>The port&rsquo;s camera runs after the whole pass, so the state machine keeps the value its framing read.</dd>
     <dt class="rpe-evidence">Evidence</dt><dd>Read live, every monster strike film that pulls in lets go a pass early: on Kemaro&rsquo;s strike the return&rsquo;s first pass stands at depth <code>3440</code> where retail&rsquo;s holds <code>2948</code>.</dd>
   </dl>
-  <p class="provenance">Gate arm <code>0x801E6428..0x801E6470</code>; orbit stores <code>0x801E2A3C..0x801E2A6C</code> and <code>0x801E5BE4..0x801E5C04</code>; seed tween <code>0x801E2D50</code>. Port: <code>battle_cam_script::end_of_action_phase</code>, <code>BattleCamera::set_phase_on_state</code>.</p>
+  <p class="provenance">Gate arm <code>0x801E6428..0x801E6470</code>; orbit stores <code>0x801E2A3C..0x801E2A6C</code> and <code>0x801E5BE4..0x801E5C04</code>, wait-arm drift <code>0x801E2BC0..</code>; seed tween <code>0x801E2D50</code>. Port: <code>battle_cam_script::end_of_action_phase</code>, <code>BattleCamera::set_phase_on_state</code>.</p>
 </section>
 
 <section class="doc-section" id="clip-clock">

@@ -112,6 +112,7 @@ impl BattleCamera {
             end_frame_owns_pass: false,
             escape_shot: false,
             framing_held: false,
+            held_wait: false,
             cursor: None,
             entry_sweep: None,
             entry_hold: false,
@@ -1338,6 +1339,7 @@ impl BattleCamera {
             );
         if held {
             self.framing_held = true;
+            self.held_wait = action_state == WAIT_ARM_STATE;
             return;
         }
         if std::mem::take(&mut self.framing_held) && phase == BattleCamPhase::Action {
@@ -1942,7 +1944,16 @@ impl BattleCamera {
         // Yaw: the idle orbit owns it in the Menu phase unless the active
         // glide segment glides it (submenu enter / the exit swing).
         let yaw_gliding = self.glides.front().is_some_and(|g| g.yaw_glides);
-        if !yaw_gliding && (self.phase == BattleCamPhase::Menu || self.framing_held) {
+        if !yaw_gliding && self.framing_held && self.held_wait {
+            // The wait arm `0x0A` behind an earlier turn of the round: the
+            // round's turns-begun counter `0x801F69D0` reads non-zero
+            // (`lw v0,0x69d0(v0)` at `0x801E2B9C`), so the arm adds the yaw
+            // counter's drift `4 * step / 3` (`0x801E2BC0..`) instead of
+            // orbiting. The setup states `0x00` / `0x0B` and the round's
+            // first wait orbit (`0x801E2A4C..0x801E2A6C`, `0x801E5BF0`).
+            let drift = f32::from(action_yaw_pass_increment(self.frame_step));
+            self.pose.yaw = (self.pose.yaw + drift).rem_euclid(4096.0);
+        } else if !yaw_gliding && (self.phase == BattleCamPhase::Menu || self.framing_held) {
             // `yaw -= step * 2` a pass ([`ORBIT_STEP`] at the default step).
             let orbit = ORBIT_STEP / 2.0 * f32::from(self.frame_step);
             self.pose.yaw = (self.pose.yaw - orbit).rem_euclid(4096.0);

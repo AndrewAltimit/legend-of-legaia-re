@@ -760,10 +760,15 @@ flowchart TD
 end-of-action gate `0x5A` arms the finished actor's framing once more
 (`0x801E6428..0x801E6470`): case `8` for an Attack with `ctx[+0x6CE]` still
 zero, nothing for a Run, case `6` otherwise. The setup states `0x00`, `0x0A` and
-`0x0B` arm nothing: the tween walks on and the yaw orbits by `2 * step` a pass,
-through the prologue's store (`0x801E2A3C..0x801E2A6C`) in `0x00` / `0x0B` and
-`0x0A`'s own (`0x801E5BE4..0x801E5C04`). The next actor's seed `0x0C` then
-tweens from that shot to its own case 6 (`0x801E2D50`).
+`0x0B` arm nothing: the tween walks on and the yaw turns. In `0x00` / `0x0B` the
+prologue's store (`0x801E2A3C..0x801E2A6C`) orbits it by `-2 * step` a pass.
+The wait arm `0x0A` forks on the round's turns-begun counter `0x801F69D0`
+(`lw v0,0x69d0(v0)` at `0x801E2B9C`; zeroed by `0x00`, raised by each seed). On
+the round's first turn it orbits the same way (`0x801E5BE4..0x801E5C04`). Behind
+an earlier turn it adds the yaw counter's drift `4 * step / 3` instead
+(`0x801E2BC0..`), so the shot that stands turns forward with the counter. The
+next actor's seed `0x0C` then tweens from that shot to its own case 6
+(`0x801E2D50`).
 
 A round's first actor is the only one that stands on the far framing in those
 states, the one the prompt's case `9` left. Over the library's states parked in
@@ -778,7 +783,8 @@ actor's endpoints with the walker landed:
 | `taiku_topaz_pre_hyper_heal` | none this round | case 9: pitch `32`, `TR (0, 1280, 8712)` |
 
 Port: `battle_cam_script::end_of_action_phase` and
-`BattleCamera::set_phase_on_state`. Retail's state byte reads `0xFF` through the
+`BattleCamera::set_phase_on_state`, which notes a held wait arm
+(`WAIT_ARM_STATE`) so the camera step drifts the yaw there instead of orbiting. Retail's state byte reads `0xFF` through the
 command band, and the engine's SM rests on its round's last pass instead (the
 Done band's `0x51` as the camera reads it, since the pass that claims `0x5A`
 rewrites the byte), so `battle_cam_inputs` hands any action state to the framing

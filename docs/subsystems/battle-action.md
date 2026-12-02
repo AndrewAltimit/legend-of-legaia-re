@@ -255,7 +255,7 @@ Resets ctx counters at `+0x6DA..+0x6DB`; seeds the [turn cursor](#the-turn-curso
 
 #### State `0x0A` - Pre-action wait
 
-Calls `func_0x8003F2B8(1)`, the `CdSync(1)` poll of the drive's last command, and stays while it answers busy: the command in flight is the `CdlSeekL` the battle seek-ahead selector `FUN_8004DA00` issues for the acting seat's voice file ([audio](audio.md#the-pre-action-wait-polls-the-selectors-seek)). Arms no camera framing; while it waits the yaw orbits (`0x801E5BE4..0x801E5C04`). Port: `World::tick_voice_seek_selector` runs the selector every battle frame and `World::voice_seek_busy` answers this poll.
+Calls `func_0x8003F2B8(1)`, the `CdSync(1)` poll of the drive's last command, and stays while it answers busy: the command in flight is the `CdlSeekL` the battle seek-ahead selector `FUN_8004DA00` issues for the acting seat's voice file ([audio](audio.md#the-pre-action-wait-polls-the-selectors-seek)). Arms no camera framing; while it waits the yaw turns, by the orbit's `-2 * step` on the round's first turn (`0x801E5BE4..0x801E5C04`) and by the yaw counter's `4 * step / 3` behind an earlier one, the fork on the turns-begun counter `0x801F69D0` at `0x801E2B9C` ([battle-stage-camera](battle-stage-camera.md#how-a-frames-camera-is-chosen)). Port: `World::tick_voice_seek_selector` runs the selector every battle frame and `World::voice_seek_busy` answers this poll.
 
 **Next:** `0x0C` when ready, else stays.
 
