@@ -85,6 +85,13 @@ pub struct PcmRetailArgs {
     /// Print the level and correlation second by second.
     #[arg(long)]
     pub per_second: bool,
+    /// Vsyncs the cast's offset may reach past the state's frame step, tried
+    /// as one more reach beside the others: a state the child seats inside a
+    /// CD seek (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`) has its seek rounded up to a
+    /// whole vsync and left on the poll's next pass, so its gate can stand a
+    /// step and a vsync off the state's instant.
+    #[arg(long, default_value_t = 0)]
+    pub cast_reach_extra: u8,
     /// mednafen's recording of the same window: score the engine against it.
     #[arg(long)]
     pub retail_wav: Option<PathBuf>,
@@ -1027,6 +1034,7 @@ fn mix_at_lag(pcm: &mut [i16], add: &[i16], lag: i64) {
 /// the recording, found on the render when `None` (a resumed SPU stands on the
 /// recording's sample 0, and its quiet render would not name one). Returns the
 /// mix and the wait's report.
+#[allow(clippy::too_many_arguments)]
 fn mix_cast_best(
     retail: &[i16],
     pcm: Vec<i16>,
@@ -1035,6 +1043,7 @@ fn mix_cast_best(
     path: &Path,
     label: &str,
     vsync_samples: f64,
+    reach_extra: u8,
 ) -> Result<(Vec<i16>, Option<serde_json::Value>)> {
     let lag = lag.unwrap_or_else(|| score_window(retail, &pcm).lag);
     let cast = read_wav(cast_path)?;
@@ -1063,6 +1072,9 @@ fn mix_cast_best(
     let mut reaches = vec![(0i64, 1u8)];
     if step > 1 {
         reaches.push((0, step));
+    }
+    if reach_extra > 0 {
+        reaches.push((0, step.max(1).saturating_add(reach_extra)));
     }
     // A state taken mid-ramp names its own instant on the engine's
     // recording: the tick the engine's applied level passes the
@@ -1175,6 +1187,7 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                 state,
                 &label,
                 args.vsync_samples,
+                args.cast_reach_extra,
             )?;
             pcm = mixed;
             cast_drive = drive;
@@ -1288,6 +1301,7 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                 &path,
                 &args.label,
                 args.vsync_samples,
+                args.cast_reach_extra,
             )?;
             pcm = mixed;
             cast_drive = drive;

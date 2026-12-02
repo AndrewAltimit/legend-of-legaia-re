@@ -632,7 +632,8 @@ FRESH_BELOW = 0.99
 
 
 def cast_core_score(exe: Path, label: str, work: Path, library: Path, disc: Path, silent: Path,
-                    core_wav: Path, cast: Path, steps: Path | None) -> dict | None:
+                    core_wav: Path, cast: Path, steps: Path | None,
+                    reach: list[str] | None = None) -> dict | None:
     """The `cast_core` score of one cast recording against `<label>.castcore.wav`.
 
     The resumed SPU renders the state's held cue voices, and a child whose gate
@@ -642,7 +643,8 @@ def cast_core_score(exe: Path, label: str, work: Path, library: Path, disc: Path
     (`LEGAIA_DIAG_AUDIO_WAV_FRESH`) and that recording is the score.
     """
     stem = f"{label}.steps" if steps else label
-    run = lambda wav, name: score(exe, ["--resume-state", str(silent), "--cast-wav", str(wav)],
+    run = lambda wav, name: score(exe, ["--resume-state", str(silent), "--cast-wav", str(wav),
+                                        *(reach or [])],
                                   core_wav, (wav.stat().st_size - 44) // 4, work / name)
     k = run(cast, f"{stem}.castcore.json")
     if held_cue_voices(work / f"{stem}.cast.log") == 0 or k["corr_median"] >= FRESH_BELOW:
@@ -746,9 +748,12 @@ def main() -> int:
         cast = engine_cast_wav(exe, label, work, library, disc)
         if cast is None:
             continue
+        # A state seated inside a CD seek: its gate can stand a frame step and
+        # the seek's rounded-up vsync off the state's instant.
+        reach = ["--cast-reach-extra", "1"] if capture_read_left(state) else []
         samples = (cast.stat().st_size - 44) // 4
         c = max(
-            (score(exe, ["--label", label, "--pass", p, "--cast-wav", str(cast)], wav, samples,
+            (score(exe, ["--label", label, "--pass", p, "--cast-wav", str(cast), *reach], wav, samples,
                    work / f"{label}.cast.json")
              for p in ("0", "1", "2")),
             key=lambda r: r["corr_median"],
@@ -765,14 +770,14 @@ def main() -> int:
         core_wav = out / f"{label}.castcore.wav"
         if core_wav.exists():
             silent = silenced(label, "castcore", state, stop_score=True)
-            k = cast_core_score(exe, label, work, library, disc, silent, core_wav, cast, None)
+            k = cast_core_score(exe, label, work, library, disc, silent, core_wav, cast, None, reach)
             if k and k["corr_median"] >= 0:
                 results[label] |= {"cast_core_corr": k["corr_median"], "cast_core_level": k["level_db"]}
         steps = out / f"{label}.steps"
         if steps.exists() and (sc := engine_cast_wav(exe, label, work, library, disc, steps)):
             samples = (sc.stat().st_size - 44) // 4
             c = max(
-                (score(exe, ["--label", label, "--pass", p, "--cast-wav", str(sc)], wav, samples,
+                (score(exe, ["--label", label, "--pass", p, "--cast-wav", str(sc), *reach], wav, samples,
                        work / f"{label}.steps.cast.json")
                  for p in ("0", "1", "2")),
                 key=lambda r: r["corr_median"],
@@ -781,7 +786,7 @@ def main() -> int:
                                "cast_steps_level": c["level_db"]}
             if core_wav.exists():
                 silent = silenced(label, "castcore", state, stop_score=True)
-                k = cast_core_score(exe, label, work, library, disc, silent, core_wav, sc, steps)
+                k = cast_core_score(exe, label, work, library, disc, silent, core_wav, sc, steps, reach)
                 if k and k["corr_median"] >= 0:
                     results[label] |= {"cast_core_steps_corr": k["corr_median"],
                                        "cast_core_steps_level": k["level_db"]}

@@ -4473,8 +4473,8 @@ level tracks a frame-stepped retail one within `8` units across the ramp.
 | `zora_glare_petrify_pre` | `0.947` | `-0.01` dB | | Glare from inside the capture band's seek ([seated](#the-capture-bands-seek)); the voice `XA23` channel `7` |
 | `cort_evil_seru_magic_mid_cast` | `0.996` | `+0.04` dB | | Evil Seru Magic from inside the same seek; the voice `XA22` channel `6` |
 | `cort_mystic_circle_mid_cast` | `0.962` | `-0.03` dB | | not split window by window |
-| `gi_delilas_blazing_slash_mid_cast` | `0.890` | `-0.06` dB | | Blazing Slash from inside the capture band's seek; the voice `XA20` channel `0` |
-| `che_delilas_megaton_press_mid_cast` | `0.962` | `0.00` dB | | Megaton Press, the same; channel `1` |
+| `gi_delilas_blazing_slash_mid_cast` | `0.995` | `-0.06` dB | | Blazing Slash from inside the capture band's seek, its offset on [the seated seek's reach](#a-seated-seek-reaches-a-step-and-a-vsync); the voice `XA20` channel `0` |
+| `che_delilas_megaton_press_mid_cast` | `0.999` | `0.00` dB | | Megaton Press, the same; channel `1` |
 | `lu_delilas_plasma_strike_mid_cast` | `0.996` | `-0.02` dB | | Plasma Strike, the same; channel `2`, [read from inside the file](#plasma-strikes-voice-starts-inside-its-file) |
 | `cort_evolved_final_crisis_mid_cast` | `0.994` | `-0.10` dB | | Final Crisis from inside its voice, `XA25`, [seated off the drive head](#a-voice-under-the-gate-stands-on-the-states-drive-head) |
 | `cort_evolved_ultra_charge_mid_cast` | `0.994` | `0.00` dB | | two windows; retail's arm `1` frames overrun their step ([below](#ultra-charges-gate-is-inside-a-long-arm)), and the voice is [seated off the drive head](#a-voice-under-the-gate-stands-on-the-states-drive-head) |
@@ -4631,8 +4631,8 @@ rest of that gap is the [frame step](#the-casts-step-is-pcsx-reduxs) and the pus
 | `zora_glare_petrify_pre` | `0.947` | `0.996` | `0.79` |
 | `cort_evil_seru_magic_mid_cast` | `0.996` | `0.999` | `0.60` |
 | `cort_mystic_circle_mid_cast` | `0.962` | `0.977` | `0.24` |
-| `gi_delilas_blazing_slash_mid_cast` | `0.890` | `0.998` | `0.61` |
-| `che_delilas_megaton_press_mid_cast` | `0.962` | `0.9995` | `0.97` |
+| `gi_delilas_blazing_slash_mid_cast` | `0.995` | `0.998` | `0.61` |
+| `che_delilas_megaton_press_mid_cast` | `0.999` | `0.9995` | `0.97` |
 | `lu_delilas_plasma_strike_mid_cast` | `0.996` | `0.995` | `0.59` |
 | `cort_evolved_final_crisis_mid_cast` | `0.994` | `0.999` | `0.40` |
 | `battle_gimard_tail_fire_a`, `_b` | `0.992`, `0.999` | `0.984`, `0.971` | two windows each |
@@ -4716,6 +4716,22 @@ while `DriveStatus` is `2`, plus the logical seek; `LEGAIA_SEAT_CAPTURE_SEEK_LEF
 rows read `0.947` and `0.996`. The summon rows that read as whole-cast shifts were not seeks
 ([below](#a-head-cue-behind-a-gate-the-detector-missed)).
 
+<a id="a-seated-seek-reaches-a-step-and-a-vsync"></a>
+**A seated seek reaches a step and a vsync.** The seat rounds what the seek has left up to a whole
+vsync, and the poll leaves on the first pass after the seek ends, which on a step-`n` fight stands up
+to `n` vsyncs past it, so the gate of a seated state can stand a step and a vsync off the state's
+instant where an unseated one stands a step. The cast channel's offset fit reaches the frame step, and
+`gi_delilas_blazing_slash_mid_cast` (step `2`, `14.7` vsyncs of seek left, seated `17` with the logical
+seek) fits its cast `2.46` vsyncs before the gate. Inside the step's reach the fit held it `0.71`
+vsyncs off, and the whole-recording lag then followed the loud cast and left the score `1.74` vsyncs
+off it: the seconds the score carries (`10` and `14`) read `0.31` and `0.45`. The `cast_core` channel
+never showed it, since a resumed SPU is quiet enough for that lag to follow the cast alone. A state the
+child seats inside a seek now takes one more reach, the step and a vsync (`pcm-retail
+--cast-reach-extra 1`, passed by `audio-pcm.py` beside `LEGAIA_SEAT_CAPTURE_SEEK_LEFT`), kept like the
+others only where it scores better: Blazing Slash reads `0.995` where it read `0.890`, Megaton Press
+`0.999` where it read `0.962`, Rage `0.659` where it read `0.633`; Glare, Evil Seru Magic and Plasma
+Strike hold. Harness-only.
+
 <a id="the-pre-action-wait-polls-the-selectors-seek"></a>
 **The pre-action wait polls the selector's seek.** State `0x0A` makes the same poll,
 `FUN_8003F2B8(1)`, and the command it waits on is the battle seek-ahead selector's: `FUN_8004DA00`
@@ -4728,7 +4744,7 @@ seats the seek there too (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, harness-only).
 
 <a id="rages-string-sounds-retails-cues"></a>
 **Rage's string sounds retail's cues; what its rows keep is time.** On retail's target (seat `5`)
-the rows read `cast` `0.633` and `cast_core` `0.829`. Split into quarter-seconds and each fitted at
+the rows read `cast` `0.659` and `cast_core` `0.829`. Split into quarter-seconds and each fitted at
 its own lag within `40` vsyncs, the `cast_core` windows read `0.89` to `1.00` with the level within
 `0.5` dB, at lags that walk from `0` to `-6` vsyncs over the string: the cues, their pitch and their
 level are retail's, and one lag per cast cannot hold a string whose strikes drift apart. Frame-stepped
