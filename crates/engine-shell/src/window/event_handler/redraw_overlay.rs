@@ -7,7 +7,7 @@ use super::super::*;
 use super::redraw_passes::CutsceneCam;
 
 /// The frame's text and sprite-overlay draw lists, owned by the frame.
-pub(super) struct OverlayDraws {
+pub(in crate::window) struct OverlayDraws {
     /// The glyph layer.
     pub hud: Vec<TextDraw>,
     pub logo_draw_vec: Vec<legaia_engine_ui::SpriteDraw>,
@@ -141,7 +141,7 @@ impl FxFrame {
 
 impl PlayWindowApp {
     /// The frame's text layer and sprite-overlay draw lists.
-    pub(super) fn build_overlay_draws(&self, w: u32, h: u32, cam: Mat4) -> OverlayDraws {
+    pub(in crate::window) fn build_overlay_draws(&self, w: u32, h: u32, cam: Mat4) -> OverlayDraws {
         // Retail's field party-status readout - name / LV / HP / MP per
         // present member over a translucent plate, top-left of every
         // walkable frame. Two halves: the plate + label / numeral cells

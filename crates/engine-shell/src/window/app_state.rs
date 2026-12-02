@@ -146,7 +146,9 @@ pub(super) struct SaveMenuAssets {
     pub(super) rects: legaia_engine_ui::SaveMenuAtlasRects,
     /// GPU-resident sprite atlas (composite 256×256: panel tiles from
     /// system-UI TIM + slot pills from PROT 0899's save-menu TIM).
-    pub(super) atlas: legaia_engine_render::UploadedSpriteAtlas,
+    /// `None` on a headless window, which builds the draws and uploads
+    /// nothing (`HeadlessPlayWindow::overlay_chrome_quads`).
+    pub(super) atlas: Option<legaia_engine_render::UploadedSpriteAtlas>,
     /// Battle-HUD badge cells inside that atlas: the nine status-element
     /// word tags and the eight element badges, `None` per cell this bake
     /// could not reach a palette for.

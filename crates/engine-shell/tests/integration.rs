@@ -46,6 +46,7 @@ mod opening_hand_on_head;
 mod pack_map_host_vram;
 mod pause_blip_timing_host_parity;
 mod pause_learned_content_ladder;
+mod pause_slide_wide_layout_native;
 mod precise_wall_slide_disc;
 mod retail_compare_corpus;
 mod rim_elm_opening_issues;

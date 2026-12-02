@@ -192,11 +192,15 @@ impl PlayWindowApp {
             draws: &menu_glyph_draw_vec,
             blend: &[],
         });
-        let save_chrome_overlay = self.save_menu.as_ref().map(|sm| TextOverlay {
-            atlas: &sm.atlas,
-            draws: &save_chrome_draw_vec,
-            blend: &save_chrome_blend,
-        });
+        let save_chrome_overlay = self
+            .save_menu
+            .as_ref()
+            .and_then(|sm| sm.atlas.as_ref())
+            .map(|atlas| TextOverlay {
+                atlas,
+                draws: &save_chrome_draw_vec,
+                blend: &save_chrome_blend,
+            });
         let muscle_hub_overlay = self.muscle_hub.as_ref().map(|m| TextOverlay {
             atlas: &m.atlas,
             draws: &muscle_hub_draw_vec,

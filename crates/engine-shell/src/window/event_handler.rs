@@ -15,7 +15,7 @@ mod redraw_draws;
 #[path = "event_handler/redraw_gpu_cost.rs"]
 mod redraw_gpu_cost;
 #[path = "event_handler/redraw_overlay.rs"]
-mod redraw_overlay;
+pub(super) mod redraw_overlay;
 #[path = "event_handler/redraw_passes.rs"]
 mod redraw_passes;
 #[path = "event_handler/redraw_prep.rs"]
