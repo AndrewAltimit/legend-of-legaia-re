@@ -98,6 +98,7 @@ members = [
     "crates/web-patcher",
     "crates/web-play",
     "crates/web-play-bundle",
+    "crates/web-save-editor",
     "crates/web-viewer",
 ]
 
@@ -253,6 +254,7 @@ legaia-web-minigames = { path = "crates/web-minigames" }
 legaia-web-party = { path = "crates/web-party" }
 legaia-web-patcher = { path = "crates/web-patcher" }
 legaia-web-play = { path = "crates/web-play" }
+legaia-web-save-editor = { path = "crates/web-save-editor" }
 legaia-web-viewer = { path = "crates/web-viewer" }
 psx-xa = { path = "crates/xa", default-features = false }
 
@@ -289,6 +291,8 @@ opt-level = "s"
 [profile.release.package.legaia-code-hooks]
 opt-level = "s"
 [profile.release.package.legaia-web-patcher]
+opt-level = "s"
+[profile.release.package.legaia-web-save-editor]
 opt-level = "s"
 [profile.release.package.legaia-web-expansion]
 opt-level = "s"

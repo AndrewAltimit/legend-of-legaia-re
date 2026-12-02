@@ -41,6 +41,8 @@ mod world_mist;
 extern crate legaia_web_patcher;
 // The same for the expansion workbench (`legaia-web-expansion`).
 extern crate legaia_web_expansion;
+// And for the save editor (`legaia-web-save-editor`).
+extern crate legaia_web_save_editor;
 
 use legaia_container_formats::tim_scan;
 use legaia_disc_audit::categorize::{Class, classify};
