@@ -20,6 +20,8 @@ mod text;
 
 pub(in crate::renderer) use mesh::{vram_vertex_attributes, vram_vertex_layout};
 pub(in crate::renderer) use scene::{color_mesh_vertex_attributes, color_mesh_vertex_layout};
+#[cfg(feature = "dlss")]
+pub(in crate::renderer) use surface::{SurfaceParts, configure_surface, device_descriptor};
 
 /// Builds a static-offset uniform bind group: a one-entry `BindGroupLayout`,
 /// a `create_buffer_init` buffer, and the matching one-entry bind group.
@@ -114,7 +116,10 @@ impl Renderer {
             queue,
             config,
             view_format,
+            upscaler,
+            upscaler_reason,
         } = surface::open_surface(window, width, height).await?;
+        temporal_aa::set_dlss_status(upscaler_reason.clone());
         crate::profile::startup("surface + device");
 
         let quad = quad::build_quad(&device, view_format);
@@ -202,7 +207,10 @@ impl Renderer {
             fog_volume_active: std::cell::Cell::new(false),
             bloom_pass: std::cell::RefCell::new(None),
             bloom_on: std::cell::Cell::new(false),
-            temporal: std::cell::RefCell::new(temporal_aa::TemporalState::default()),
+            temporal: std::cell::RefCell::new(temporal_aa::TemporalState::with_upscaler(
+                upscaler,
+                upscaler_reason,
+            )),
             temporal_frame: std::cell::Cell::new(None),
             ssao_pass: std::cell::RefCell::new(None),
             ssao_on: std::cell::Cell::new(false),

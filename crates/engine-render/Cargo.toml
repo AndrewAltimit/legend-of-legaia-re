@@ -9,9 +9,11 @@ name = "legaia_engine_render"
 path = "src/lib.rs"
 
 [features]
-# NVIDIA DLSS Super Resolution as a temporal-AA backend (part of the DLSS
-# integration; see the crate README). Off by default.
-dlss = []
+# NVIDIA DLSS Super Resolution as a temporal-AA backend
+# (`renderer/temporal_aa/dlss.rs`). Off by default: it needs the DLSS SDK
+# (`DLSS_SDK`) and the Vulkan SDK (`VULKAN_SDK`) at build time, and the
+# runtime library beside the binary. crates/engine-shell/README.md#dlss-builds.
+dlss = ["dep:dlss_wgpu", "dep:uuid"]
 
 [dependencies]
 legaia-engine-camera.workspace = true
@@ -28,6 +30,8 @@ serde.workspace = true
 serde_json.workspace = true
 wgpu.workspace = true
 winit.workspace = true
+dlss_wgpu = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The shading-law parity test parses the native WGSL and the play page's

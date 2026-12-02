@@ -486,6 +486,21 @@ impl Default for TemporalState {
     }
 }
 
+impl TemporalState {
+    /// The state a renderer starts in: off, with the upscaler its device
+    /// came up with (or why there is none).
+    pub(crate) fn with_upscaler(
+        upscaler: Option<Box<dyn TemporalUpscaler>>,
+        reason: Option<String>,
+    ) -> Self {
+        Self {
+            upscaler,
+            upscaler_unavailable: reason,
+            ..Self::default()
+        }
+    }
+}
+
 impl TaaPass {
     fn new(device: &wgpu::Device, view_format: wgpu::TextureFormat) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {

@@ -159,6 +159,13 @@ web-sys = "0.3"
 naga = { version = "30.0.1", default-features = false }
 wgpu = "30"
 winit = "0.30"
+# NVIDIA DLSS Super Resolution over wgpu's Vulkan backend, behind
+# engine-render's optional `dlss` feature only (off by default; it needs the
+# DLSS SDK at build time, see crates/engine-shell/README.md#dlss-builds). The SDK is
+# never committed. 6.0.0, not 6.0.1: the publish cooldown
+# (docs/tooling/dependency-policy.md).
+dlss_wgpu = { version = "6.0.0", default-features = false }
+uuid = { version = "1", default-features = false }
 
 # Workspace crates. Those carrying a command-line binary are listed with
 # default features off: their default `cli` feature exists only for their own

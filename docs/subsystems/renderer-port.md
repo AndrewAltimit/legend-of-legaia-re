@@ -1059,6 +1059,19 @@ type; where no backend is built in or it fails to come up, `Dlss` resolves
 with TAA and the settings rows say why
 (`legaia_engine_render::dlss_unavailable_reason`).
 
+The one backend today is NVIDIA DLSS Super Resolution (`renderer/dlss.rs`,
+the default-off `dlss` feature over `dlss_wgpu`). On a `dlss` build the window
+opens its device through `dlss_wgpu` (a Vulkan instance and device carrying
+NGX's extensions, on an NVIDIA adapter) and starts NGX, falling back to the
+ordinary device when a step fails. The feature is created with
+`LowResolutionMotionVectors | InvertedDepth`; the motion is scaled from
+render-rect UV to render pixels, the render size is the engine's ladder held
+inside the range NGX accepts for the mode (Native maps to DLAA), and the
+jitter goes over as the offset the projection moved the geometry by. NGX
+keeps its own history; the renderer only blits its output onto the shown
+rect. Building, the SDK and the runtime library:
+[engine-shell README](../../crates/engine-shell/README.md#dlss-builds).
+
 The browser play page draws the same law through `site/js/webgl-taa.js`, at
 its canvas size (no upscale; DLSS is native-only): the scene pass jitters
 its view-projection by the engine's packet (`play_taa_frame`), the SSAO

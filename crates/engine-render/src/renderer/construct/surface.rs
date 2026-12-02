@@ -4,22 +4,47 @@
 use super::*;
 
 /// The configured surface and the device it presents from.
-pub(super) struct SurfaceParts {
-    pub(super) surface: wgpu::Surface<'static>,
-    pub(super) device: wgpu::Device,
-    pub(super) queue: wgpu::Queue,
-    pub(super) config: wgpu::SurfaceConfiguration,
+pub(crate) struct SurfaceParts {
+    pub(crate) surface: wgpu::Surface<'static>,
+    pub(crate) device: wgpu::Device,
+    pub(crate) queue: wgpu::Queue,
+    pub(crate) config: wgpu::SurfaceConfiguration,
     /// The format the frame is viewed (and rendered) as; see
     /// [`choose_surface_format`].
-    pub(super) view_format: wgpu::TextureFormat,
+    pub(crate) view_format: wgpu::TextureFormat,
+    /// The temporal upscaler the device came up with (DLSS on a `dlss`
+    /// build), if any.
+    pub(crate) upscaler: Option<Box<dyn super::super::temporal_aa::TemporalUpscaler>>,
+    /// Why there is none (`None` while there is).
+    pub(crate) upscaler_reason: Option<String>,
 }
 
 /// Create the surface for `window`, request a device for it and configure
 /// the swapchain at `width` x `height`.
+///
+/// A build with the `dlss` feature first tries the device DLSS needs - a
+/// Vulkan instance and device carrying NGX's extensions on an NVIDIA
+/// adapter ([`super::super::dlss`]) - and falls back to the ordinary device
+/// when any step of that fails, recording why for the settings rows.
+/// `LEGAIA_DLSS=0` skips the attempt.
 pub(super) async fn open_surface<W>(window: Arc<W>, width: u32, height: u32) -> Result<SurfaceParts>
 where
     W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
 {
+    #[cfg(feature = "dlss")]
+    let upscaler_reason = if std::env::var("LEGAIA_DLSS").is_ok_and(|v| v.trim() == "0") {
+        Some("turned off by LEGAIA_DLSS=0".to_string())
+    } else {
+        match super::super::dlss::open_dlss_surface(window.clone(), width, height).await {
+            Ok(parts) => return Ok(parts),
+            Err(e) => {
+                log::info!("dlss: not available ({e:#}); opening the ordinary device");
+                Some(format!("{e:#}"))
+            }
+        }
+    };
+    #[cfg(not(feature = "dlss"))]
+    let upscaler_reason = super::super::temporal_aa::dlss_build_reason();
     // No instance-wide display handle: the surface takes the window's own
     // (Vulkan, Metal and DX12 ignore the instance one; it matters only to a
     // GLES instance presenting on Wayland, which PRIMARY does not select).
@@ -40,17 +65,37 @@ where
         .await
         .context("request adapter")?;
     let (device, queue) = adapter
-        .request_device(&wgpu::DeviceDescriptor {
-            label: Some("legaia engine device"),
-            required_features: wgpu::Features::empty(),
-            required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
-            memory_hints: wgpu::MemoryHints::default(),
-            trace: wgpu::Trace::Off,
-            experimental_features: wgpu::ExperimentalFeatures::disabled(),
-        })
+        .request_device(&device_descriptor(&adapter))
         .await
         .context("request device")?;
+    let mut parts = configure_surface(surface, &adapter, device, queue, width, height);
+    parts.upscaler_reason = upscaler_reason;
+    Ok(parts)
+}
 
+/// The device every host renders through: no optional features, the
+/// downlevel limits raised to the adapter's texture sizes.
+pub(crate) fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
+    wgpu::DeviceDescriptor {
+        label: Some("legaia engine device"),
+        required_features: wgpu::Features::empty(),
+        required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
+        memory_hints: wgpu::MemoryHints::default(),
+        trace: wgpu::Trace::Off,
+        experimental_features: wgpu::ExperimentalFeatures::disabled(),
+    }
+}
+
+/// Log the adapter and configure `surface` on `device` at `width` x
+/// `height`; no upscaler.
+pub(crate) fn configure_surface(
+    surface: wgpu::Surface<'static>,
+    adapter: &wgpu::Adapter,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    width: u32,
+    height: u32,
+) -> SurfaceParts {
     let info = adapter.get_info();
     log::info!(
         "wgpu adapter: {} ({:?}, {:?} backend, driver {})",
@@ -60,7 +105,7 @@ where
         info.driver
     );
 
-    let caps = surface.get_capabilities(&adapter);
+    let caps = surface.get_capabilities(adapter);
     let (format, view_format) = choose_surface_format(&caps.formats);
     // `LEGAIA_VSYNC=off` uncaps the present rate so a profiling run reads the
     // engine's own frame cost rather than the display's refresh interval.
@@ -89,11 +134,13 @@ where
         },
     };
     surface.configure(&device, &config);
-    Ok(SurfaceParts {
+    SurfaceParts {
         surface,
         device,
         queue,
         config,
         view_format,
-    })
+        upscaler: None,
+        upscaler_reason: super::super::temporal_aa::dlss_build_reason(),
+    }
 }

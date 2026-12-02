@@ -70,6 +70,61 @@ asked for one of those subcommands. The capture drivers
 themselves; the crate's tests name parity as a dev-dependency and run either
 way.
 
+## DLSS builds
+
+`play-window`'s *Temporal AA* row can hand its resolve to NVIDIA DLSS Super
+Resolution ([renderer-port](../../docs/subsystems/renderer-port.md#temporal-anti-aliasing-and-upscaling-enhancement-not-retail)).
+The backend is the default-off `dlss` feature (engine-render's `dlss`, over
+the `dlss_wgpu` crate), because the NVIDIA DLSS SDK it links cannot be
+redistributed: no default build, CI job or wasm bundle needs or contains it.
+
+Building one needs, on Linux x86_64 or Windows x86_64 (`dlss_wgpu` 6 also
+names `Linux_aarch64` / Windows arm64 library folders, where the SDK ships
+them):
+
+- the [DLSS Super Resolution SDK v310.9.1](https://github.com/NVIDIA/DLSS/tree/v310.9.1)
+  cloned **outside this repository** under its licence, with `DLSS_SDK` set to
+  its absolute path;
+- the Vulkan SDK, with `VULKAN_SDK` set, and clang (the bindings are
+  generated at build time).
+
+```bash
+DLSS_SDK=/abs/path/to/DLSS VULKAN_SDK=/abs/path/to/vulkan/x86_64 \
+  cargo build --release -p legaia-engine-shell --features dlss --bin legaia-engine
+```
+
+**Shipping it.** Copy the runtime library beside the binary -
+`$DLSS_SDK/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.1` on Linux,
+`$DLSS_SDK/lib/Windows_x86_64/rel/nvngx_dlss.dll` on Windows - and include the
+copyright and licence text from section 9.5 of
+`$DLSS_SDK/doc/DLSS_Programming_Guide_Release.pdf` with the archive. Neither
+the SDK nor the library is ever committed; the project's release archives are
+built without the feature.
+
+**At run time** the window first opens a Vulkan device through `dlss_wgpu`
+(NGX's instance and device extensions) on an NVIDIA adapter and starts NGX.
+Any step that fails - another vendor's card, no RTX, no library beside the
+binary, a driver too old - opens the ordinary device instead, logs one line,
+and the row reads *DLSS (unavailable: reason)*; a `Dlss` setting then resolves
+with the engine's TAA. `LEGAIA_DLSS=0` skips the attempt;
+`LEGAIA_DLSS_JITTER_SIGN=-1` flips the jitter sign handed to NGX, a check for
+the convention on hardware. The *Upscale quality* row maps to DLSS's modes
+(Native = DLAA, Quality, Balanced, Performance, Ultra Performance).
+
+**The seam.** The renderer names no `dlss_wgpu` type outside
+`renderer/dlss.rs`: the temporal pass hands its prep outputs (colour,
+inverted depth, motion, jitter, exposure, reset, render and output sizes) to
+a `TemporalUpscaler`, so another backend - a Streamline path for later DLSS
+generations, for one - plugs in beside the NGX one without touching the TAA
+plumbing.
+
+The dependency is pinned at `dlss_wgpu` 6.0.0 by the publish cooldown
+([dependency-policy](../../docs/tooling/dependency-policy.md)); 6.0.1 fixes
+its `render_resolution` returning the minimum size, which the backend does
+not rely on (it sizes the render rect from the engine's ladder inside
+NGX's accepted range). The crate's own `mock` feature compiles it to an
+empty crate (for its docs build), so it cannot stand in for the SDK here.
+
 ## Binary: `legaia-engine`
 
 The CLI is the user-facing entry point. Run `legaia-engine --help` for the
