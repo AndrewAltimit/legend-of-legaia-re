@@ -22,9 +22,10 @@
 //! formation in seat order, so the pages hold something before the first
 //! turn, and every monster turn then streams its own group
 //! (`World::take_monster_turn`), so a cast samples its caster's pages in a
-//! mixed formation too. Party groups (`3 * (char - 1)`, below `0x0C`) are not written:
-//! their first slot is a dev placeholder page and their second is an "ME"
-//! archive, never a texture.
+//! mixed formation too. A party member's turn streams its own group
+//! (`3 * (char - 1)`, below `0x0C`, so its first slot alone;
+//! `World::stream_party_turn_sideband`): Vahn's slot is a dev placeholder
+//! page, Noa's the whirlpool her Frost Breath samples.
 //!
 //! REF: FUN_801DABA4 (the per-turn base-byte seed), FUN_801F12D0 (the
 //! applier's two texture uploads)

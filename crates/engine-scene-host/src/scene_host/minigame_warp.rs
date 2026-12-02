@@ -108,6 +108,9 @@ impl SceneHost {
                 // stages its own two tracks (`FUN_800266E0(0x8007052C)` at
                 // `0x801CF26C..0x801CF274`); the shore starts the venue's.
                 (MinigameSubId::Fishing, None) => self.world.silence_for_minigame_bgm(),
+                // The dance init stops the field source and holds it open
+                // (`FUN_801CEF54`); the song starts when the count-in clears.
+                (MinigameSubId::Dance, None) => self.world.pause_for_minigame_bgm(),
                 (_, None) => {}
             }
             log::info!("minigame warp: entered {}", slot.label());

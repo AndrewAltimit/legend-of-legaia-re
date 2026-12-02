@@ -649,6 +649,99 @@ pub const fn surface_frame_work(flow: u8) -> u16 {
     ((cycles + CYCLES_PER_HBLANK / 2) / CYCLES_PER_HBLANK) as u16
 }
 
+/// The battle HUD's retained surfaces on a frame with no command surface
+/// up, as the template tick `FUN_8004DA00` walks them (the retained widget
+/// list `FUN_80031D00`): each one links its plate and its glyphs, so a
+/// frame's HUD costs what it shows. Counted by the battle HUD's own
+/// predicates (`legaia_engine_battle_hud::battle_hud_surfaces`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HudSurfaces {
+    /// The roster panels (placement records 6 / `0x4E` / `0x4F`) up, one a
+    /// seated member; `0` while they are parked.
+    pub panels: u8,
+    /// The readout bar (placement record 7) is up.
+    pub readout: bool,
+    /// The acting plaque's name, in glyphs.
+    pub plaque: Option<u8>,
+    /// The target plaque's name, in glyphs.
+    pub target: Option<u8>,
+    /// The move name, in glyphs.
+    pub move_name: Option<u8>,
+    /// The message bar's line, in glyphs.
+    pub message: Option<u8>,
+}
+
+/// Packets the template tick links with no retained surface up, and a
+/// plaque's plate over its glyphs: an arts frame (the acting and target
+/// plaques alone, `battle_garmel_party_gala_flying_knee_mid`) links `31`.
+pub const HUD_PACKETS_EMPTY: u16 = 13;
+/// See [`HUD_PACKETS_EMPTY`].
+pub const HUD_PLAQUE_PACKETS: u16 = 2;
+/// Packets a roster panel adds while it is up: its plate, the member's
+/// name, `LV`, `HP` and `MP` labels, separators and numerals. A full
+/// party's three link `127`.
+pub const HUD_PANEL_PACKETS: u16 = 42;
+/// Packets the readout bar adds: its plate, the member's name, the `HP` /
+/// `MP` labels, separators and numerals.
+pub const HUD_READOUT_PACKETS: u16 = 49;
+/// Packets the message bar adds over its glyphs: its plate.
+pub const HUD_MESSAGE_PACKETS: u16 = 40;
+/// The packets a census-priced frame's HUD links at the leaves' intercept
+/// ([`LEAF_FRAME_BASE`]), which was fitted over the party-arts,
+/// monster-strike and enemy-cast frames together and so holds their HUD at
+/// this level, not at a strike's alone ([`HUD_PACKETS_NO_SURFACE`]).
+pub const LEAF_HUD_PACKETS: u16 = 92;
+
+/// Packets the template tick links for `s`: [`HUD_PACKETS_EMPTY`] and each
+/// surface's plate, a packet a glyph.
+pub const fn hud_template_packets(s: &HudSurfaces) -> u16 {
+    const fn glyphs(n: Option<u8>, plate: u16) -> u16 {
+        match n {
+            Some(g) => plate + g as u16,
+            None => 0,
+        }
+    }
+    HUD_PACKETS_EMPTY
+        + s.panels as u16 * HUD_PANEL_PACKETS
+        + if s.readout { HUD_READOUT_PACKETS } else { 0 }
+        + glyphs(s.plaque, HUD_PLAQUE_PACKETS)
+        + glyphs(s.target, HUD_PLAQUE_PACKETS)
+        + glyphs(s.move_name, 0)
+        + glyphs(s.message, HUD_MESSAGE_PACKETS)
+}
+
+/// Hblanks a census-priced battle frame's HUD costs over what the leaves'
+/// intercept holds ([`LEAF_HUD_PACKETS`]), at the template tick's cost a
+/// packet; negative for a frame that shows less.
+pub const fn hud_template_work(s: &HudSurfaces) -> i32 {
+    let d = hud_template_packets(s) as i32 - LEAF_HUD_PACKETS as i32;
+    let c = d * crate::derived_cost::TEMPLATE_TICK_PACKET_CYCLES as i32;
+    let h = CYCLES_PER_HBLANK as i32;
+    if c >= 0 {
+        (c + h / 2) / h
+    } else {
+        -((-c + h / 2) / h)
+    }
+}
+
+/// Thousandths of an hblank a live move-VM part adds to a leaf-priced frame
+/// for the actor render's list walk `FUN_8001ADA4`, which visits every node
+/// of the five actor lists each frame (its view cull and set-up), the parts
+/// among them. The retail interpreter (`retail-exec battle-cost --mode
+/// parts`, the library's `2754` battle frames) reads the walk at `4777`
+/// cycles a frame and `1764` a live part (correlation `.74`; `2298` on the
+/// arts states, `2356` on the strikes'), `.82` hblanks a part that no
+/// census unit carries. The leaves' fitted tick weight ([`LEAF_TICK_MILLI`])
+/// holds part of it; this is the rest, fitted on the `--retail-steps` arts
+/// films' `0x1E` / `0x1F` frames, which read `+.59` hblanks a live part
+/// under retail with the HUD priced.
+pub const LEAF_PART_WALK_MILLI: u32 = 300;
+
+/// [`LEAF_PART_WALK_MILLI`] for `parts` live move-VM parts, in hblanks.
+pub const fn leaf_part_walk_work(parts: u16) -> u16 {
+    ((parts as u32 * LEAF_PART_WALK_MILLI + 500) / 1000) as u16
+}
+
 /// Hblanks a floor-clipped body's full-TMD walk costs a primitive of its
 /// drawn objects, over what the census prices its linked primitives at.
 /// A sinking body (`+0x42` non-zero, stored beside the sink's height at
@@ -1239,6 +1332,24 @@ impl BattleFrameClock {
         };
     }
 
+    /// Re-time the frame display tick `tick` falls in to `step` vsyncs from
+    /// the tick it opened on, keeping its id: a step learned after the frame
+    /// opened, which [`Self::retime_frame`] would count from `tick` instead.
+    pub fn retime_open_frame(&mut self, tick: u64, step: u8) {
+        let step = step.max(1);
+        if step == self.step && self.span_extra == 0 {
+            return;
+        }
+        let id = self.frame_of(tick);
+        let opened = self.origin_tick + (id - self.origin_frame) * self.span();
+        *self = Self {
+            step,
+            span_extra: 0,
+            origin_tick: opened,
+            origin_frame: id,
+        };
+    }
+
     /// Run frames of `step` vsyncs from display tick `tick` on, the first one
     /// opening on `tick`.
     pub fn set_step(&mut self, tick: u64, step: u8) {
@@ -1282,6 +1393,10 @@ pub struct RetailStepTrack {
     last_cost: Option<u16>,
     /// Passes the engine has run under each key since the film began.
     passes: std::collections::BTreeMap<(u8, u8), usize>,
+    /// The step of the frame just ahead of each key's first frame, in film
+    /// order: the frame whose pass left the action SM in that key. The pass
+    /// that arms the track ([`Self::arm`]) is that frame's.
+    entry_steps: std::collections::BTreeMap<(u8, u8), u8>,
     /// Whether the film has begun ([`Self::arm`]). The recording's frames
     /// start at its own first vsync, while the engine runs the whole fight up
     /// to it: the rounds a drive replays and, for a state held mid-cast, the
@@ -1297,6 +1412,7 @@ impl RetailStepTrack {
     /// (`DAT_80084098`, `scripts/mednafen/drive-timeline.py`).
     pub fn parse(text: &str) -> Self {
         let mut track = Self::default();
+        let mut prev_step: Option<u8> = None;
         for line in text.lines() {
             let f: Vec<u16> = line
                 .split_whitespace()
@@ -1312,13 +1428,26 @@ impl RetailStepTrack {
             else {
                 continue;
             };
+            if !track.frames.contains_key(&(state, phase))
+                && let Some(prev) = prev_step
+            {
+                track.entry_steps.insert((state, phase), prev);
+            }
             track
                 .frames
                 .entry((state, phase))
                 .or_default()
                 .push((step.max(1), cost));
+            prev_step = Some(step.max(1));
         }
         track
+    }
+
+    /// The step of the recording's frame whose pass left the action SM in
+    /// `(state, phase)` for the first time: the frame just ahead of the key's
+    /// first frame. `None` for a key the film opens on or never saw.
+    pub fn entry_step(&self, state: u8, phase: u8) -> Option<u8> {
+        self.entry_steps.get(&(state, phase)).copied()
     }
 
     /// The measured time (hblanks) of the frame whose step
@@ -1554,6 +1683,33 @@ mod tests {
         assert_eq!(t.next_step(81, 0), Some(2));
     }
 
+    /// The frame whose pass first left the SM in a key is the line just
+    /// ahead of that key's first: the inject pass's frame for `0x28`.
+    #[test]
+    fn the_step_track_names_the_frame_that_entered_each_key() {
+        let t = RetailStepTrack::parse("10 0 2\n12 0 3\n40 0 2\n41 0 2\n40 0 4\n");
+        assert_eq!(t.entry_step(10, 0), None);
+        assert_eq!(t.entry_step(12, 0), Some(2));
+        assert_eq!(t.entry_step(40, 0), Some(3));
+        assert_eq!(t.entry_step(41, 0), Some(2));
+        assert_eq!(t.entry_step(99, 0), None);
+    }
+
+    /// A step learned after a frame opened re-times that frame from the tick
+    /// it opened on, keeping its id.
+    #[test]
+    fn a_frame_retimed_after_it_opened_keeps_its_opening_tick() {
+        let mut c = BattleFrameClock::default();
+        c.set_step(100, 3);
+        let id = c.frame_of(101);
+        assert_eq!(c.frame_of(103), id + 1);
+        c.retime_open_frame(101, 2);
+        assert_eq!(c.frame_of(101), id);
+        assert_eq!(c.frame_of(102), id + 1);
+        assert_eq!(c.frame_of(103), id + 1);
+        assert_eq!(c.frame_of(104), id + 2);
+    }
+
     /// A line's fourth column is the frame's measured time, handed out with
     /// its step; a three-column line carries none.
     #[test]
@@ -1654,6 +1810,54 @@ mod frame_cost_tests {
             surface_frame_work(0x3C),
             ((137_893u32 - 18_816) / 2172) as u16
         );
+    }
+
+    /// The template tick's packets by the surfaces up, against the retail
+    /// interpreter's linked count of `FUN_80031D00` (`retail-exec
+    /// battle-cost --mode reached`): Zenoir's Grand Claw (three roster
+    /// panels, the plaque `Zenoir Lv3 C`, the move name) links `166`,
+    /// Zenoir's Fire Claw (the readout bar, the plaque, the move name) `80`,
+    /// an arts frame (the acting and target plaques) `31`. A glyph is a
+    /// packet, spaces included.
+    #[test]
+    fn hud_packets_follow_the_surfaces_up() {
+        let wide = HudSurfaces {
+            panels: 3,
+            plaque: Some(12),
+            move_name: Some(10),
+            ..HudSurfaces::default()
+        };
+        assert_eq!(hud_template_packets(&wide), 13 + 126 + 14 + 10);
+        let single = HudSurfaces {
+            readout: true,
+            plaque: Some(6),
+            move_name: Some(9),
+            ..HudSurfaces::default()
+        };
+        assert_eq!(hud_template_packets(&single), 13 + 49 + 8 + 9);
+        let arts = HudSurfaces {
+            plaque: Some(4),
+            target: Some(10),
+            ..HudSurfaces::default()
+        };
+        assert_eq!(hud_template_packets(&arts), 31);
+        // Over the intercept's HUD a party-wide cast costs more, an arts
+        // frame less, at the template tick's `266` cycles a packet.
+        assert_eq!(hud_template_work(&wide), 9);
+        assert_eq!(hud_template_work(&single), -2);
+        assert_eq!(hud_template_work(&arts), -7);
+        assert_eq!(hud_template_work(&HudSurfaces::default()), -10);
+    }
+
+    /// The list walk's share a live part: `.3` hblanks, rounded over the
+    /// frame's parts.
+    #[test]
+    fn the_list_walk_prices_each_live_part() {
+        assert_eq!(leaf_part_walk_work(0), 0);
+        assert_eq!(leaf_part_walk_work(1), 0);
+        assert_eq!(leaf_part_walk_work(2), 1);
+        assert_eq!(leaf_part_walk_work(13), 4);
+        assert_eq!(leaf_part_walk_work(18), 5);
     }
 
     /// A ghost costs its body's polygon load: Caruban's two ghosts take a

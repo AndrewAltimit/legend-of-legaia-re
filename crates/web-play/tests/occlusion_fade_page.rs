@@ -207,8 +207,23 @@ fn town01_wall_dissolves_on_the_page_and_the_toggle_stands_it_down() {
     assert_eq!(f.len(), 7, "a hidden player stages a focus");
     assert!(f[0] > 0.5, "the ramp eases up toward full: {}", f[0]);
 
+    // Only the draws between the eye and the player may dissolve: the mask
+    // covers every static draw (terrain, then placements) and names some,
+    // never all - the walls beside and behind the player stay solid.
+    let mask = rt.field_occlusion_fade_draws();
+    let n = rt.field_terrain_slots().len() + rt.field_placement_slots().len();
+    assert_eq!(mask.len(), n, "one byte per static draw");
+    let fading = mask.iter().filter(|&&b| b == 1).count();
+    eprintln!("[occlusion page] {fading} of {n} static draws may fade");
+    assert!(fading > 0, "the wall that hides the player fades");
+    assert!(fading < n, "not every draw in the scene fades");
+
     // The box off: nothing staged, and the ramp resets.
     assert!(step_fade(&mut rt, false, 2).is_empty());
+    assert!(
+        rt.field_occlusion_fade_draws().is_empty(),
+        "no fade, no mask"
+    );
 
     // An engine-owned screen over the field stands it down too (the page
     // no longer spells this term itself).

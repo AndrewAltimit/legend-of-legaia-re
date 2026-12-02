@@ -97,7 +97,7 @@
 
 <section class="doc-section" id="by-hand" data-doc="by-hand">
   <h2>By hand</h2>
-  <p>The smallest pack is a manifest. Each section is a file of its own, and everything in it is optional:</p>
+  <p>The smallest pack is a manifest (<code>pack.toml</code>): <code>id</code>, <code>name</code> and <code>version</code> are required, and a missing <code>description</code>, <code>authors</code> or <code>license</code> is a warning. Each section is a file of its own, and everything in it is optional:</p>
 <pre><code># pack.toml
 id = "tower"
 name = "The Tower"
@@ -139,7 +139,27 @@ formations = [{ formation = "ogre_pack", weight = 1 }]</code></pre>
 <section class="doc-section" id="cli" data-doc="check-and-bundle-from-the-command-line">
   <h3 id="ui-layout">UI layout</h3>
   <p>A pack can rearrange the widescreen HUD: put a <code>ui_layout.toml</code> in its <code>assets/</code> folder. Under <code>[wide]</code> and <code>[wide_large]</code> (the <em>Wide</em> and <em>Wide Large</em> presets; <em>Original</em> is the PlayStation's layout and cannot be changed), each group you name - <code>battle</code>, <code>field_hud</code>, <code>dialogue</code>, <code>menu</code>, <code>shop</code> or <code>save</code> (the pause menu's Save and Load screen) - replaces the game's own rules for it; the groups you leave out keep theirs.</p>
-  <p>A rule claims the screen elements whose centre lies in its <code>region</code> (<code>[x, y, w, h]</code> on the 320&times;240 picture) and places them by an anchor (<code>h</code>: <code>left</code>, <code>centre</code>, <code>right</code>; <code>v</code>: <code>top</code>, <code>middle</code>, <code>bottom</code>), a <code>pull</code> toward the screen edge, an <code>offset</code> and a <code>scale</code>. The file is read when the pack loads; one with a misspelt key is reported in the log, with the line it is on, and left out. The same file works for a single session with <code>play-window --ui-layout-file</code>, which refuses to start on such a file. Every field is described in <a href="../subsystems/renderer-port.html#ui-layout-presets">the renderer notes</a>.</p>
+  <p>A rule claims the screen elements whose centre lies in its <code>region</code> (<code>[x, y, w, h]</code> on the 320&times;240 picture) and places them by an anchor (<code>h</code>: <code>left</code>, <code>centre</code>, <code>right</code>; <code>v</code>: <code>top</code>, <code>middle</code>, <code>bottom</code>), a <code>pull</code> toward the screen edge, an <code>offset</code> and a <code>scale</code>. The file is read when the pack loads; one with a misspelt preset or group name is reported in the log, with the line it is on, and left out. The same file works for a single session with <code>play-window --ui-layout-file</code>, which refuses to start on such a file. An unknown key inside a group or a rule does not stop the file loading: it has no effect, and the load log, <code>legaia-mod validate</code> and <code>asset expansion validate</code> name it as a warning (<code>wide_large.battle.rules[0].scal</code>). How the presets use the rules is in <a href="../subsystems/renderer-port.html#ui-layout-presets">the renderer notes</a>.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Key</th><th>Where</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>join</code></td><td>group</td><td><code>overlap</code></td><td>How draws join into elements: <code>overlap</code> (over half the smaller quad) or <code>touch</code> (sharing an edge)</td></tr>
+      <tr><td><code>fit_height</code></td><td>group</td><td><code>false</code></td><td>Drop the group's scale on a screen not tall enough for it</td></tr>
+      <tr><td><code>rules</code></td><td>group</td><td>none</td><td>The ordered rules; an element takes the first whose region holds its centre</td></tr>
+      <tr><td><code>name</code></td><td>rule</td><td>empty</td><td>A name for diagnostics</td></tr>
+      <tr><td><code>region</code></td><td>rule</td><td>the whole picture and past it</td><td><code>[x, y, w, h]</code> an element's centre must fall in</td></tr>
+      <tr><td><code>min_size</code></td><td>rule</td><td><code>[0, 0]</code></td><td>The smallest element <code>[w, h]</code> the rule claims</td></tr>
+      <tr><td><code>h</code>, <code>v</code></td><td>rule</td><td><code>centre</code>, <code>middle</code></td><td>The anchor: <code>left</code> / <code>centre</code> / <code>right</code>, <code>top</code> / <code>middle</code> / <code>bottom</code></td></tr>
+      <tr><td><code>pull</code></td><td>rule</td><td><code>1</code></td><td>How far a <code>left</code> / <code>right</code> rule moves toward the screen edge, as a fraction of the extra width</td></tr>
+      <tr><td><code>pull_unscaled</code></td><td>rule</td><td><code>pull</code></td><td>The pull while the screen has no room for the rule's scale</td></tr>
+      <tr><td><code>offset</code></td><td>rule</td><td><code>[0, 0]</code></td><td>A shift after the pull, in 320&times;240 pixels</td></tr>
+      <tr><td><code>snap</code></td><td>rule</td><td>none</td><td>Stand the elements this many pixels from the top or bottom edge (with <code>v = "top"</code> / <code>"bottom"</code>)</td></tr>
+      <tr><td><code>scale</code></td><td>rule</td><td><code>1</code></td><td>Scale about the anchor</td></tr>
+      <tr><td><code>keep</code></td><td>rule</td><td>none</td><td><code>[x, y, w, h]</code> kept inside the screen in place of what is drawn, for windows that slide in pieces</td></tr>
+    </tbody>
+  </table>
+  </div>
   <pre><code># The battle HUD down the left edge in Wide Large.
 [wide_large.battle]
 join = "overlap"
@@ -154,7 +174,8 @@ scale = 1.25</code></pre>
 asset expansion validate my-pack --strict   # warnings fail too
 asset expansion bundle my-pack -o my-pack.lxpack   # refuses a pack with errors
 asset expansion info my-pack.lxpack [--json]
-asset expansion unbundle my-pack.lxpack -o my-pack-copy/</code></pre>
+asset expansion unbundle my-pack.lxpack -o my-pack-copy/
+asset expansion diff old.lxpack my-pack.lxpack [--changelog] [--json]   # what changed</code></pre>
   <p>None of these reads a disc, so they range-check coordinates without confirming them; the engine and the workbench check them against a real disc. Then play it: <code>legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --expansion my-pack</code>, adding <code>--map &lt;id&gt;</code> to walk straight onto a map (<a href="playing-expansion-packs.html">playing a pack</a>).</p>
   <p>For a pack kept as text - written by hand or with a coding agent, with cutscenes as readable event scripts, <code>file:line</code> diagnostics, JSON Schemas and a headless run against your disc - use the <a href="modding-sdk.html">modding SDK</a> (<code>legaia-mod</code>); it builds the same <code>.lxpack</code>.</p>
   <p>Add <code>--expansion-watch</code> and the window reloads the pack in place each time you save a file of it, rebuilding the map you stand on with you where you stood; <code>End</code> does the same by hand. A pack with an error is refused and the running one stays, with the reason on the notice line. A reload that lands in a fight, a menu or one of the pack's cutscenes waits for it to end and then goes in, so an arrival scene always plays out.</p>

@@ -103,7 +103,7 @@ const HOOK_W1: u32 = 0x3C08_8008;
 /// Fragment A home: `FUN_801F2D54`, the cast colour-wash intensity pulse
 /// (`0x801F2D54..0x801F2E10`, next routine's `addiu sp` at `0x801F2E10`).
 pub const FRAG_A_VA: u32 = 0x801F_2D54;
-const FRAG_A_END_VA: u32 = 0x801F_2E10;
+pub const FRAG_A_END_VA: u32 = 0x801F_2E10;
 const FRAG_A_W0: u32 = 0x3C05_8008; // lui a1,0x8008
 const FRAG_A_W1: u32 = 0x8CA4_BD24; // lw a0,-0x42dc(a1)
 const FRAG_A_JR_VA: u32 = 0x801F_2E08;
@@ -112,7 +112,7 @@ const FRAG_A_NEXT_PROLOGUE: u32 = 0x27BD_FFC0; // addiu sp,sp,-0x40 at FRAG_A_EN
 /// Fragment B home: `FUN_801F463C`, the "has this seat learned art N"
 /// predicate (`0x801F463C..0x801F46C8`).
 pub const FRAG_B_VA: u32 = 0x801F_463C;
-const FRAG_B_END_VA: u32 = 0x801F_46C8;
+pub const FRAG_B_END_VA: u32 = 0x801F_46C8;
 const FRAG_B_W0: u32 = 0x00A0_4821; // move t1,a1
 const FRAG_B_W1: u32 = 0x0000_3021; // move a2,zero
 const FRAG_B_JR_VA: u32 = 0x801F_46C0;
@@ -120,7 +120,7 @@ const FRAG_B_JR_VA: u32 = 0x801F_46C0;
 /// Fragment C home: `FUN_801DBB2C`, the card-slot highlight reset
 /// (`0x801DBB2C..0x801DBB8C`; `FUN_801DBB8C` follows).
 pub const FRAG_C_VA: u32 = 0x801D_BB2C;
-const FRAG_C_END_VA: u32 = 0x801D_BB8C;
+pub const FRAG_C_END_VA: u32 = 0x801D_BB8C;
 const FRAG_C_W0: u32 = 0x3C03_8008; // lui v1,0x8008
 const FRAG_C_W1: u32 = 0x8C62_BD24; // lw v0,-0x42dc(v1)
 const FRAG_C_JR_VA: u32 = 0x801D_BB84;
@@ -128,7 +128,7 @@ const FRAG_C_JR_VA: u32 = 0x801D_BB84;
 /// Fragment S home: `FUN_8005126C`, the battle sprite on-screen test
 /// (`0x8005126C..0x8005133C`, SCUS).
 pub const FRAG_S_VA: u32 = 0x8005_126C;
-const FRAG_S_END_VA: u32 = 0x8005_133C;
+pub const FRAG_S_END_VA: u32 = 0x8005_133C;
 const FRAG_S_W0: u32 = 0x27BD_FFC8; // addiu sp,sp,-0x38
 const FRAG_S_W1: u32 = 0x3C03_801D; // lui v1,0x801d
 const FRAG_S_JR_VA: u32 = 0x8005_1334;

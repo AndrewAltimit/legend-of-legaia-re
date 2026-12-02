@@ -92,6 +92,9 @@ impl LegaiaRuntime {
         }
         match legaia_engine_ui::ui_layout::LayoutFile::from_toml(text) {
             Ok(f) => {
+                for w in legaia_engine_ui::ui_layout::LayoutFile::ignored_keys(text) {
+                    crate::console_log(&format!("ui_layout.toml: {w}"));
+                }
                 legaia_engine_ui::ui_layout::install_layout_file(Some(f));
                 String::new()
             }
@@ -232,6 +235,20 @@ impl LegaiaRuntime {
             preset,
             legaia_engine_ui::ui_layout::LayoutFrame::new(w, h, view_w),
         ))
+    }
+
+    /// Whether the UI layout moves `group`'s windows on this canvas
+    /// (`ui_layout::places_windows`): the pause menu then clips by window.
+    pub(crate) fn ui_layout_places_windows(
+        &self,
+        group: legaia_engine_ui::ui_layout::UiGroup,
+        surface_w: u32,
+        surface_h: u32,
+    ) -> bool {
+        self.ui_layout_frame(surface_w, surface_h)
+            .is_some_and(|(preset, frame)| {
+                legaia_engine_ui::ui_layout::places_windows(preset, group, &frame)
+            })
     }
 
     /// How many columns the pause menu's Items and Magic lists take on the

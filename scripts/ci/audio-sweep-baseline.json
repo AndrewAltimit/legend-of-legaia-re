@@ -925,6 +925,9 @@
     "battle_rugi_caruban_2_strike": {
       "battle_track": 1.0
     },
+    "battle_rugi_caruban_2b_fire_breath_mid_cast": {
+      "battle_track": 1.0
+    },
     "battle_rugi_caruban_3_fire_breath_mid_cast": {
       "battle_track": 1.0
     },
@@ -1084,13 +1087,25 @@
     "battle_tunnelc_freed_water_crystals_mid_cast": {
       "battle_track": 1.0
     },
+    "battle_tunnelc_xain_bloody_horns_2_mid_cast": {
+      "battle_track": 1.0
+    },
     "battle_tunnelc_xain_bloody_horns_mid_cast": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelc_xain_bull_charge_2_mid_cast": {
       "battle_track": 1.0
     },
     "battle_tunnelc_xain_bull_charge_mid_cast": {
       "battle_track": 1.0
     },
     "battle_tunnelc_xain_strike": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelc_xain_strike_2": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelc_xain_terio_punch_2_mid_cast": {
       "battle_track": 1.0
     },
     "battle_tunnelc_xain_terio_punch_mid_cast": {
@@ -2196,11 +2211,11 @@
     },
     "minigame_dance_retail_go_in": {
       "playing": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "minigame_dance_retail_go_out": {
       "playing": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "minigame_dance_retail_judged": {
       "playing": 1.0,
@@ -2210,7 +2225,7 @@
     },
     "minigame_dance_retail_ready": {
       "playing": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "minigame_fishing": {
       "playing": 1.0,
@@ -2998,6 +3013,15 @@
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
+    },
+    "tunnelc_xain_pre_bloody_horns": {
+      "battle_track": 1.0
+    },
+    "tunnelc_xain_pre_bull_charge": {
+      "battle_track": 1.0
+    },
+    "tunnelc_xain_pre_terio_punch": {
+      "battle_track": 1.0
     },
     "uru2_field_door_hop": {
       "playing": 1.0,

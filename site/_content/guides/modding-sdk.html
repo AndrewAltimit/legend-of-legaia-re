@@ -43,13 +43,13 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
   <table>
     <thead><tr><th>Command</th><th>Does</th></tr></thead>
     <tbody>
-      <tr><td><code>new &lt;dir&gt; [--template T] [--id ID] [--name N]</code></td><td>Writes a project from a template, with its schemas and <code>AGENTS.md</code></td></tr>
+      <tr><td><code>new &lt;dir&gt; [--template T] [--id ID] [--name N]</code>, <code>new --list</code></td><td>Writes a project from a template (<code>minimal</code> when none is named), with its schemas and <code>AGENTS.md</code>; <code>--list</code> shows the templates</td></tr>
       <tr><td><code>validate [dir | .lxpack] [--disc BIN] [--with PACK]... [--strict] [--json]</code></td><td>Compiles and checks; exits non-zero on an error. <code>--with</code> also checks the pack beside other packs</td></tr>
       <tr><td><code>build [dir] [-o FILE] [--emit-dir DIR] [--disc BIN] [--strict] [--json]</code></td><td><code>validate</code>, then writes the <code>.lxpack</code></td></tr>
       <tr><td><code>unpack &lt;.lxpack | dir&gt; -o DIR [--keep-toml]</code></td><td>A pack back into a project, cutscenes as event script</td></tr>
-      <tr><td><code>schema [-o DIR]</code></td><td>A JSON Schema per source file</td></tr>
+      <tr><td><code>schema [-o DIR]</code></td><td>A JSON Schema per source file, into <code>schema/</code> under the current directory by default</td></tr>
       <tr><td><code>reference events | files</code></td><td>The event verbs, or every source file's top-level keys</td></tr>
-      <tr><td><code>run [dir] --disc BIN [--frames N] [--branches N] [--json]</code></td><td>Loads the pack into the engine headless and plays it, down every menu branch</td></tr>
+      <tr><td><code>run [dir] [--disc BIN] [--frames N] [--branches N] [--json]</code></td><td>Loads the pack into the engine headless and plays it, down every menu branch; <code>--disc</code> defaults to <code>LEGAIA_DISC_BIN</code></td></tr>
       <tr><td><code>patch-disc [dir] --disc BIN --out-dir DIR [--print]</code></td><td>Applies <code>[disc_patch]</code> to a copy of the disc</td></tr>
     </tbody>
   </table>
@@ -184,7 +184,7 @@ hero = "vahn"
 wears = { kind = "monster", id = 162 }   # Gi
 name = "Gi"
 # ... noa wearing 164 (Lu), gala wearing 163 (Che)</code></pre>
-  <p>The heroes wear the siblings in the field and in battle, with their names on a new game, victory poses, grunts, signature art and save portraits. In the native port the voices come too (the rewritten XA banks replace the disc's), matching the patcher's swap, and the pass is cached after the first boot. The play page keeps the disc's XA banks. <code>arts_voice</code> picks the arts shouts; <code>wears</code> takes monsters 162, 163 and 164, and the three heroes swap together.</p>
+  <p>The heroes wear the siblings in the field and in battle, with their names on a new game, victory poses, grunts, signature art and save portraits. In the native port the voices come too (the rewritten XA banks replace the disc's), matching the patcher's swap, and the pass is cached after the first boot. The play page keeps the disc's XA banks. <code>arts_voice</code> (<code>original</code>, the default, <code>adjusted</code> or <code>removed</code>) picks the arts shouts, <code>moves</code> defaults to <code>hybrid</code>, and <code>che_hammer = true</code> keeps Che's welded hammer on his mesh. A slot's <code>name</code> is at most 9 characters and defaults to the worn sibling's. <code>wears</code> takes monsters 162, 163 and 164, and the three heroes swap together: the validator wants a slot for each of <code>vahn</code>, <code>noa</code> and <code>gala</code>.</p>
   <p><code>mod.toml</code>'s <code>[disc_patch]</code> still declares the patcher's swap for a patched disc image (for an emulator), and <code>legaia-mod patch-disc --disc game.bin --out-dir DIR</code> applies it to a copy (never the disc's own directory).</p>
 </section>
 

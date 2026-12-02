@@ -56,15 +56,16 @@
   <h2>Starting on the desktop: the launcher</h2>
   <p>The launcher is the screen that finds your disc, holds your options and starts the game. It opens whenever <code>legaia-engine</code> is started with <strong>no subcommand</strong>: the archive's <code>Legend of Legaia</code> program (<code>.exe</code> on Windows, <code>.app</code> on macOS), a desktop shortcut, a double-click. From a terminal that is:</p>
   <div class="cli"><code>./legaia-engine</code></div>
+  <p>When a newer release is out, a gold-ringed <em>Update to x.y.z</em> button stands above <em>Play</em> (Up from <em>Play</em> reaches it with the keyboard or a controller); with no update the button is not there. One click downloads it, checks it against the release's checksums, installs it over the release folder and opens the launcher again, keeping settings and saves (<a href="../tooling/releases.html#updating">releases</a>).</p>
   <p>On Linux and Windows a disc image, expansion pack or memory card opened with <code>Legend of Legaia</code> ("Open with", or a file dropped on the program's icon) arrives in the launcher as if it were dropped on its window.</p>
   <figure class="screenshot">
-    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, with the memory card mounted in port 2 named beside it, the Play, Play online, Change disc, Expansion pack, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on the Look and feel row, then the Display rows and Enhancements" loading="lazy">
+    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, a gold-ringed Update to 1.46.2 button above the Play, Play online, Change disc, Mods, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on the Look and feel row, then the Display rows and Enhancements" loading="lazy">
     <figcaption>The launcher. The gold-filled button is the one under the cursor; <em>Play</em> letters itself in gold when it is not. The keys that work the screen sit at the header's right, under the version, on a line no help text can push out.</figcaption>
   </figure>
   <p>It is one screen with three parts:</p>
   <ul class="bullets">
     <li><strong>The disc card</strong> at the top says which disc is in use, or what is wrong with the one you picked.</li>
-    <li><strong>The actions</strong> on the left: <em>Play</em>, <em>Play online</em>, <em>Choose disc...</em> (<em>Change disc...</em> once one is set), <em>Expansion pack...</em>, <em>Controls</em>, <em>Recent</em>, <em>Saves folder</em> and <em>Quit</em>. A help box under them explains whatever is focused.</li>
+    <li><strong>The actions</strong> on the left: <em>Play</em>, <em>Play online</em>, <em>Choose disc...</em> (<em>Change disc...</em> once one is set), <em>Mods...</em>, <em>Controls</em>, <em>Recent</em>, <em>Saves folder</em> and <em>Quit</em>. A help box under them explains whatever is focused.</li>
     <li><strong>The options</strong> on the right, described under <a href="playing-and-viewing-options.html#launcher-options">options and enhancements</a>.</li>
   </ul>
   <p>The header's right side carries the version and, under it, the keys that work the screen (<em>Arrows, Enter, Tab, Esc</em>). Once a disc validates, the screen is lettered in the game's own dialog font, read from that disc.</p>
@@ -262,7 +263,7 @@
     <li>Holding Select skips the New Game opening, as on the PlayStation; a press of Cross or Start does not. While the skip would work, the window names the key at its bottom left and the play page's status line does the same.</li>
     <li>Select + Start with L1 and R1 also held is the original game's soft reset. Select + Start alone opens the port's <a href="playing-and-viewing-options.html#f12-panel">in-game panel</a>.</li>
   </ul>
-  <p><kbd>Esc</kbd> twice quits the window. The first press only shows <em>Press Esc again to quit</em> at the bottom left, and a second press within three seconds closes it, so a stray press does not lose an unsaved game.</p>
+  <p><kbd>Esc</kbd> twice quits the window. The first press only shows <em>Press Esc again to quit</em> at the bottom left, and a second press within three seconds closes it, so a stray press does not lose an unsaved game. The window's close button (or <kbd>Alt</kbd>+<kbd>F4</kbd>) asks the same way during a game.</p>
 
   <h3 id="controller">A controller</h3>
   <p>Both the native window and the browser pages read a gamepad. The native window takes any controller its platform's gamepad backend sees, and works with the keyboard alone when none is connected.</p>
@@ -420,7 +421,7 @@
 
   <h3 id="memory-cards">A memory card from another emulator: card 2</h3>
   <p>The save screen has two card ports. Port 1 is the game's own card above. Port 2 takes a card image from another emulator, so its saves load and save in place. That is what the browser play page's card import does.</p>
-  <p>The accepted files are <code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code> and single-save <code>.mcs</code>.</p>
+  <p>The accepted files are <code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code>, VGS <code>.vgs</code>, and a single save in <code>.mcs</code>, Action Replay <code>.psx</code> or raw form. To check or change a value on a card first (coins, gold, stats, items), open it in the <a href="../tooling/save-editor.html">save editor</a>, which also converts a signed PSP / Vita <code>.vmp</code> or PS3 <code>.psv</code> into a card the launcher reads.</p>
   <h4 id="card-launcher">From the launcher</h4>
   <ul class="bullets">
     <li><strong>Pick a card:</strong> right-click or <kbd>Shift</kbd>+<kbd>Enter</kbd> on the <em>Saves folder</em> button (Triangle on a controller), or drop the file on the window.</li>
@@ -691,26 +692,26 @@ legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --join 192.168.1.4:7462 --ro
   <p>An expansion pack adds content made for the port (maps, quests, fights, challenges, trading cards, game modes) and plays beside your own disc; it carries no game data of its own (<a href="../formats/expansion-pack.html">the pack format</a>). The example pack is <a href="sample-pack.html">the sample pack</a>. Step by step, with screenshots: <a href="playing-expansion-packs.html">playing an expansion pack</a>; what one is: <a href="expansion-packs.html">expansion packs</a>.</p>
   <h3 id="pack-desktop">On the desktop</h3>
   <p>The sample pack comes with the game: the release archive carries it as <code>packs/sample.lxpack</code> beside the launcher (<a href="../tooling/releases.html#bundled-pack">releases</a>).</p>
-  <p>The launcher's <em>Expansion pack...</em> button steps through the packs it finds: those in the archive's <code>packs/</code> folder and in the <code>packs/</code> folder in your saves folder, where you can drop more. Past the last one it opens a file dialog for any other <code>.lxpack</code> file, or the <code>pack.toml</code> inside a pack folder. Dropping either on the window works too.</p>
+  <p>The launcher's <em>Mods...</em> button opens its Mods page, which lists the packs it finds: those in the archive's <code>packs/</code> folder and in the <code>packs/</code> folder in your saves folder, where you can drop more. <em>Add a pack...</em> there opens a file dialog for any other <code>.lxpack</code> file, or the <code>pack.toml</code> inside a pack folder; dropping either on the window works too. <kbd>Enter</kbd> on a pack turns it on, after any already on, so several packs can play as one set (<a href="installing-mods.html#mods-page">the Mods page</a>).</p>
   <ul class="bullets">
     <li><strong>The pack is checked the way the game checks it.</strong> One with errors is refused, and the help box lists the first few.</li>
-    <li><strong>A good pack is remembered</strong> in <code>launcher.toml</code> (<code>expansion = "..."</code>) and shown on the button by its short name (<em>Pack: Sample</em>; the manifest's <code>short_name</code>, else its name cut at the end). Its full name, version and authors are in the help box.</li>
-    <li><strong><kbd>Delete</kbd> or a right-click on the button</strong> goes back to no pack.</li>
+    <li><strong>The packs on are remembered</strong> in <code>launcher.toml</code> (<code>expansion = "..."</code>, then <code>expansion_stack</code>), and the button names the first by its short name (<em>Pack: Sample</em>, <em>Pack: Sample +1</em> with another on; the manifest's <code>short_name</code>, else its name cut at the end). Its full name, version and authors are in the help box.</li>
+    <li><strong><kbd>Delete</kbd> or a right-click on the button</strong> turns every pack off.</li>
   </ul>
-  <p>The launcher passes the pack to the game as <code>--expansion</code>, which also works by hand, with a path or the id of a pack in either folder (<code>legaia-engine packs</code> lists them):</p>
+  <p>The launcher passes each pack to the game as <code>--expansion</code>, which also works by hand, repeated for several packs, with a path or the id of a pack in either folder (<code>legaia-engine packs</code> lists them):</p>
 <pre><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" --boot-ui \
     --expansion sample                 # New Game and Continue play with it
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
     --expansion sample.lxpack --map genesis_1f   # straight onto a map</code></pre>
   <h3 id="pack-browser">In the browser</h3>
-  <p>The sample pack is built in. Once the disc is up, the play page's <em>Expansion pack</em> panel (its button is in the row above the picture) lists it first, and its <em>Enable</em> button loads it; <em>Back to title</em> then opens the title screen with it.</p>
+  <p>The sample pack is built in. Once the disc is up, the play page's <em>Mods</em> panel (its button is in the row above the picture) lists it first, and its <em>Enable</em> button loads it; <em>Back to title</em> then opens the title screen with it.</p>
   <ul class="bullets">
     <li>The page fetches the pack tree the site serves (<code>packs/sample.json</code>, regenerated from <code>packs/sample/</code> on every site build) and the engine bundles it, so it is always the site's current version and is never copied into the browser's library.</li>
     <li>The same panel loads any other <code>.lxpack</code>. The packs you install stay in the browser's pack library, listed with their cover, version and authors.</li>
     <li>A pack that needs another pack you have not installed, or conflicts with one you have, says so under its row.</li>
     <li>While a pack is active, the Scenes list opens with a section under the pack's name listing its maps; a click walks straight onto one, as a retail scene's row does.</li>
     <li>The expansion workbench's <em>Play pack</em> installs the working pack in that library (replacing the version there) and opens the play page on it.</li>
-    <li><em>Unload</em> goes back to the game as it shipped.</li>
+    <li><em>Disable</em> goes back to the game as it shipped.</li>
   </ul>
   <h3 id="pack-start">Where the sample pack starts</h3>
   <p>The sample pack is made for a late-game party. Its way in is an entrance in Rim Elm that opens at party level 30, so <em>Continue</em> a late save, or play a New Game up to it.</p>

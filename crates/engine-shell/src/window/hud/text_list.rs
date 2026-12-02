@@ -72,6 +72,16 @@ impl PlayWindowApp {
         {
             rows.push(("Press Esc again to quit", ink.heading));
         }
+        if timed
+            && self
+                .close_prompt
+                .is_some_and(|t| t.elapsed() <= QUIT_CONFIRM_WINDOW)
+        {
+            rows.push((
+                "Close the window again to quit (unsaved progress is lost)",
+                ink.heading,
+            ));
+        }
         // The notice hides behind the help panel's plate while the panel
         // is up (the panel shows every state anyway).
         if timed
@@ -363,10 +373,9 @@ impl PlayWindowApp {
         screens: &legaia_engine_screens::ShopOverlayFrame,
         venue: Option<&legaia_engine_screens::FishingVenueScreen>,
     ) -> (Vec<TextDraw>, HudGroupRanges) {
-        let Some(atlas) = &self.font_atlas else {
+        if self.font_atlas.is_none() && !self.text_without_atlas {
             return (Vec::new(), HudGroupRanges::default());
-        };
-        let _ = atlas;
+        }
         let mut ranges = HudGroupRanges::default();
         // Boot UI is fullscreen - when active, suppress every other HUD layer
         // and just render the active panel (title screen / save-select).

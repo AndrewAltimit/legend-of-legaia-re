@@ -504,6 +504,7 @@ fn main() -> Result<()> {
             no_shiny_seru,
             flee_exp,
             exp_rate,
+            gold_rate,
             no_fortress_encounter_fix,
             no_tetsu_spar_fix,
             no_enemy_item_cursor_fix,
@@ -571,6 +572,9 @@ fn main() -> Result<()> {
                         .map_err(|e| anyhow::anyhow!("read {}: {e}", path.display()))?;
                     let file = legaia_engine_ui::ui_layout::LayoutFile::from_toml(&text)
                         .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
+                    for w in legaia_engine_ui::ui_layout::LayoutFile::ignored_keys(&text) {
+                        log::warn!("{}: {w}", path.display());
+                    }
                     legaia_engine_ui::ui_layout::install_layout_file(Some(file));
                 }
                 scene
@@ -648,6 +652,8 @@ fn main() -> Result<()> {
                             legaia_engine_session::session_switches::GameplayTweaks::default()
                                 .exp_rate_permille,
                         ),
+                        gold_rate_permille: gold_rate
+                            .unwrap_or(legaia_engine_core::world::GOLD_RATE_RETAIL),
                         fortress_encounter_fix: !no_fortress_encounter_fix,
                         tetsu_spar_fix: !no_tetsu_spar_fix,
                         enemy_item_cursor_fix: !no_enemy_item_cursor_fix,

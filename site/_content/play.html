@@ -925,7 +925,7 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Aspect</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Widescreen: more of the world shows at the sides; menus, the HUD and text keep their 4:3 shape in the middle. 4:3 is the original picture.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, while the HUD, menus and text stay in the centred 4:3 picture. Match window takes the browser window's own shape. Original game only pins 4:3.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, and the UI layout setting places the HUD, dialogue boxes and menus in the wider picture. Match window takes the browser window's own shape. Original game only pins 4:3.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-render-scale">
@@ -1053,6 +1053,17 @@ div.play-vis-head { cursor: default; }
             <label title="Multiplies every monster's EXP reward (the patcher's --exp-scale; play-window --exp-rate). 1x is retail; Original game only holds it at 1x.">
               EXP rate
               <select id="play-exp-rate">
+                <option value="1000">1x</option>
+                <option value="1500">1.5x</option>
+                <option value="2000">2x</option>
+                <option value="3000">3x</option>
+                <option value="5000">5x</option>
+                <option value="500">0.5x</option>
+              </select>
+            </label>
+            <label title="Multiplies every monster's gold reward (the patcher's --gold-scale; play-window --gold-rate). 1x is retail; Original game only holds it at 1x.">
+              Gold rate
+              <select id="play-gold-rate">
                 <option value="1000">1x</option>
                 <option value="1500">1.5x</option>
                 <option value="2000">2x</option>
@@ -1976,7 +1987,7 @@ div.play-vis-head { cursor: default; }
    * with no party sets it before the first await, so a caller that reads it
    * straight after the call sees the outcome. */
   let lastExpansionInfo = null;
-  async function loadExpansionBytes(bytes, from) {
+  async function loadExpansionBytes(bytes, from, setLabel) {
     lastExpansionInfo = { ok: false, errors: ['no engine'] };
     if (!runtime || typeof runtime.load_expansion !== 'function') {
       expansionMsg('This build of the engine has no expansion-pack support.', true);
@@ -2037,7 +2048,7 @@ div.play-vis-head { cursor: default; }
     const by = p.authors && p.authors.length ? ` by ${p.authors.join(', ')}` : '';
     const warn = info.warnings && info.warnings.length ? ` (${info.warnings.length} warning(s))` : '';
     const restored = partyRestored && !info.party_needed ? ' The original party is back: enter the game again.' : '';
-    expansionMsg(`On: ${p.name} ${p.version}${by}${warn}${restored} - experimental and incomplete, still changing. Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.`);
+    expansionMsg(`On: ${setLabel || `${p.name} ${p.version}`}${by}${warn}${restored} - experimental and incomplete, still changing. Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.`);
     expansionShow(info);
   }
 
@@ -2179,7 +2190,7 @@ div.play-vis-head { cursor: default; }
    * remove it. */
   const packLibrary = window.LegaiaPackLibrary ? window.LegaiaPackLibrary.attach({
     runtime: () => runtime,
-    load: async (bytes, from) => { await loadExpansionBytes(bytes, from); return lastExpansionInfo; },
+    load: async (bytes, from, setLabel) => { await loadExpansionBytes(bytes, from, setLabel); return lastExpansionInfo; },
     status: expansionMsg,
     /* The last pack of a set turned off: the card's Disable. */
     unload: () => expansionUnload(),
@@ -4567,6 +4578,7 @@ div.play-vis-head { cursor: default; }
   /* The battle-tuning selectors: element, setter, getter. Values are the
    * engine's step lists (GameplayTweaks; a web-play test pins them). */
   const tuningSelects = [
+    [document.getElementById('play-gold-rate'), 'set_gold_rate_permille', 'gold_rate_permille'],
     [document.getElementById('play-enemy-stats'), 'set_enemy_stat_permille', 'enemy_stat_permille'],
     [document.getElementById('play-enemy-attacks'), 'set_enemy_attack_permille', 'enemy_attack_permille'],
     [document.getElementById('play-spirit-ap'), 'set_spirit_ap', 'spirit_ap'],
@@ -4580,6 +4592,18 @@ div.play-vis-head { cursor: default; }
     if (shinyEl.dataset.synced === '1') return;
     const sh = rtCall('shiny_seru');
     if (sh === undefined) return;
+    /* `?exp-rate=2` / `?gold-rate=1.5x`: a rate for this visit only (the
+     * native `--exp-rate` / `--gold-rate`), never remembered. Its selector
+     * shows it, with an option of its own when the rate is not on the list;
+     * picking another rate there drops it. */
+    const q = new URLSearchParams(location.search);
+    for (const [key, el] of [['exp-rate', expRateEl], ['gold-rate', document.getElementById('play-gold-rate')]]) {
+      if (!q.has(key) || !rtCall('set_rate_session', key, q.get(key))) continue;
+      const v = String(rtCall(key === 'exp-rate' ? 'exp_rate_permille' : 'gold_rate_permille'));
+      if (![...el.options].some((o) => o.value === v)) {
+        el.append(new Option(`${(Number(v) / 1000).toString()}x (link)`, v));
+      }
+    }
     shinyEl.checked = !!sh;
     fleeExpEl.checked = !!rtCall('flee_exp');
     expRateEl.value = String(rtCall('exp_rate_permille') || 1000);
@@ -4596,6 +4620,9 @@ div.play-vis-head { cursor: default; }
     actionMoveEl.checked = !!rtCall('action_movement');
     for (const [el, , getter] of tuningSelects) {
       const v = rtCall(getter);
+      /* A wasm build without the selector's export: hide it rather than
+       * show a choice that does nothing. */
+      el.closest('label').style.display = v === undefined ? 'none' : '';
       if (v !== undefined) el.value = String(v);
     }
     shinyEl.dataset.synced = '1';

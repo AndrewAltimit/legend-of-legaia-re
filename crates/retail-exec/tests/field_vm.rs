@@ -1859,3 +1859,85 @@ fn a_seek_ahead_holds_the_script_as_retail_holds_it() {
     }
     assert!(ran == 280 && held > 40, "{ran} {held}");
 }
+
+/// `43 12`, the VRAM rect copy (`0x801DF984..0x801DFA64`): one
+/// `FUN_800468A4(6, ...)` for a copy up to `0xFF` wide, and for a wider one a
+/// first copy of the right-hand page (`src_x + 0xF0`, `w - 0xE0`,
+/// `dst_x + 0x100`) ahead of the left page clamped to `0x100`. Retail's calls
+/// are logged at the enqueue with their stacked arguments and held against
+/// what the port hands `queue_vram_rect_copies`, call for call.
+#[test]
+fn a_rect_copy_op_issues_the_copies_retail_issues() {
+    differential!(prot(897, VM));
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    use legaia_engine_vm::vram_rect_copy::RectCopyCall;
+    use psx_retail_exec::{A0, A1, A2, A3, SP};
+    cpu.mem
+        .load(OVERLAY_BASE, &d.read_entry(897).expect("PROT 0897"));
+    cpu.stub_outside = Some((OVERLAY_BASE, 0x8020_0000));
+    cpu.hook(READ_U16, |r, m| r.r[2] = m.rd16(r.r[4]) as i16 as u32);
+    let log: std::rc::Rc<std::cell::RefCell<Vec<RectCopyCall>>> = Default::default();
+    let l = log.clone();
+    cpu.hook(0x8004_68A4, move |r, m| {
+        let sp = r.r[SP];
+        l.borrow_mut().push(RectCopyCall {
+            ot_slot: r.r[A0] as i32,
+            src_x: r.r[A1] as i16,
+            src_y: r.r[A2] as i16,
+            w: r.r[A3] as i16,
+            h: m.rd32(sp + 0x10) as i16,
+            dst_x: m.rd32(sp + 0x14) as i16,
+            dst_y: m.rd32(sp + 0x18) as i16,
+        });
+    });
+    let mut rng = crate::common::Rng(0x5245_4354);
+    let (mut split, mut single) = (0u32, 0u32);
+    for case in 0..4000u32 {
+        // Widths either side of the split, the edge `0xFF` / `0x100` and
+        // negative ones; the other words anywhere.
+        let w = match rng.below(4) {
+            0 => [0xFFi16, 0x100, 0x101, 0x140, 0x200][rng.below(5) as usize],
+            1 => rng.next() as i16,
+            _ => rng.below(0x200) as i16,
+        };
+        let mut words = [0i16; 6];
+        for (i, v) in words.iter_mut().enumerate() {
+            *v = if i == 2 {
+                w
+            } else if rng.below(4) == 0 {
+                rng.next() as i16
+            } else {
+                rng.below(0x400) as i16
+            };
+        }
+        let mut script = vec![0x43, 0x12];
+        for v in words {
+            script.extend(v.to_le_bytes());
+        }
+        script.push(0x21);
+        cpu.mem.load(SCRIPT, &script);
+        log.borrow_mut().clear();
+        assert_eq!(cpu.call(VM, &[SCRIPT, 0, CTX]), Stop::Returned);
+        assert_eq!(cpu.regs.r[2], 14, "case {case}");
+        let retail = log.borrow().clone();
+
+        let mut world = legaia_engine_core::world::World::new();
+        world.field_bytecode = script.clone();
+        world.field_pc = 0;
+        assert!(matches!(
+            world.step_field(),
+            Some(StepResult::Advance { next_pc: 14 })
+        ));
+        let port = world.queued_vram_rect_copies().to_vec();
+        assert_eq!(retail, port, "case {case}: {words:?}");
+        if retail.len() == 2 {
+            split += 1;
+        } else {
+            single += 1;
+        }
+    }
+    assert!(split > 500 && single > 500, "{split} {single}");
+}

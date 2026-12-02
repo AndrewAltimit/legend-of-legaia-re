@@ -67,6 +67,7 @@ pub mod spells;
 pub mod stack;
 pub mod terrain;
 pub mod terrain_rules;
+pub mod ui_layout_keys;
 pub mod validate;
 pub mod version;
 pub mod xref;

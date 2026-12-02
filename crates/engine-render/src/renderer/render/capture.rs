@@ -174,6 +174,7 @@ impl Renderer {
     /// child that skips [`Self::render`] for thousands of frames calls this
     /// instead, or it holds every frame's meshes until its capture.
     pub fn flush_frame_uploads(&self) {
+        self.flush_mesh_rewrites();
         self.queue.submit(std::iter::empty());
         let _ = self.device.poll(wgpu::PollType::Poll);
     }

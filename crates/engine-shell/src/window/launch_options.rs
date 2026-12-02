@@ -24,9 +24,9 @@ pub struct LaunchFidelity {
     /// (`--arts-saved-list`, `WorldToggles::arts_saved_list`). Not retail.
     pub arts_saved_list: bool,
     /// The gameplay tweaks - the patcher features graduated into engine
-    /// switches (Shiny Seru, run-away EXP, the EXP rate, the Fortress
+    /// switches (Shiny Seru, run-away EXP, the EXP and gold rates, the Fortress
     /// encounter fix, the jewel fix) and the battle HP-readout guard:
-    /// `--no-shiny-seru`, `--flee-exp`, `--exp-rate`,
+    /// `--no-shiny-seru`, `--flee-exp`, `--exp-rate`, `--gold-rate`,
     /// `--no-fortress-encounter-fix`, `--jewel-fix`, `--no-hp-readout-guard`.
     pub tweaks: legaia_engine_session::session_switches::GameplayTweaks,
     /// The pacing enhancements: smooth motion (`--no-smooth-motion`), the

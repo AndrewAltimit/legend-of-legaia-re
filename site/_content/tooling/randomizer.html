@@ -250,7 +250,8 @@
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier C</a> (script operand). Formations are <a href="../formats/encounter.html">encounter records</a> <code>[3 reserved][u8 count][u8 ids]</code> inside the scene MAN; monster id bytes are rewritten and the stream recompressed. Both MAN carriers are walked (bundle MAN and raw streaming chunk), so the v12-family dungeons are covered.</p>
     <p><strong>Boss protection.</strong> A formation is random only if some region with a non-zero encounter rate reaches it; formations the script starts by index (bosses, story fights) stay byte-identical and never enter a donor pool. An explicit id guard pins Gimard, whose tutorial formation a rate&gt;0 region happens to span.</p>
-    <p><strong>Kingdoms.</strong> The partition is a table keyed by CDNAME label, resolved against the disc at run time. Block order is not kingdom order: Mt. Rikuroa, East Voz Forest, Zeto's Dungeon and the Ancient Wind Cave are Drake scenes filed after <code>map01</code>, and the Fire Path, Mt. Letona and the Sky Gardens are Sebucus scenes filed after <code>map02</code>. Every scene an overworld's door leads to carries the earliest such overworld's kingdom; the late-story returns to Drake ground (Rim Elm under the Juggernaut, the Rim Elm revisit, the endings) count with Karisto. A disc test holds the table to the overworld doors and checks that no area draws a monster native only to a later kingdom.</p>
+    <p><strong>Kingdoms.</strong> The partition is a table keyed by CDNAME label, resolved against the disc at run time. Block order is not kingdom order: Mt. Rikuroa, East Voz Forest, Zeto's Dungeon and the Ancient Wind Cave are Drake scenes filed after <code>map01</code>, past Conkram is a Karisto scene filed among the Sebucus towns, and the Fire Path, Mt. Letona and the Sky Gardens are Sebucus scenes filed after <code>map02</code>. A scene carries the kingdom of the nearest overworld its doors are reached from; the late-story returns to Drake ground (Rim Elm under the Juggernaut, the Rim Elm revisit, the endings) count with Karisto. Patches made before v1.44.0 partitioned on block order, so Sebucus areas such as Jeremi could draw Kemaro Lv2 and Slippery, past Conkram's monsters (Kemaro Lv2 also roams Jette's Fortress); re-patch to get the fixed pools.</p>
+    <p>Disc tests hold the table to the disc's own door graph (a walk of every scene's doors from the three overworlds), then randomize under kingdom scope over eight seeds in both modes and require every encounter cell to seat only monsters native to its kingdom. A browser-side test runs the Balanced preset through the page's own stage driver and checks the finished image the same way.</p>
     <p><strong>Solo-strong pass.</strong> Each monster is scored by its combat-stat budget; each area's baseline is the mean of its <em>original</em> random monsters, taken per MAN carrier so the streaming-only dungeons (Mt. Rikuroa among them) are covered too. Any multi-monster random formation whose strongest member clears the threshold is cut to that monster alone (same-size: count set to 1, rest zeroed). Wider scopes work because the battle loader streams any monster's slot by id on demand.</p>
   </div></details>
 </section>
@@ -293,6 +294,18 @@
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier B</a> (inside an LZS slot). One field is the whole feature: the base EXP halfword at decoded-record <code>+0x46</code>, which the victory-spoils routine (&times;3/4, split among living members) and the <a href="#flee-exp">run-away EXP</a> hook both read. Same permille arithmetic and clamps as the difficulty scale.</p>
+  </div></details>
+</section>
+
+<section class="doc-section" id="gold-scale">
+  <h3>Gold multiplier</h3>
+  <p>Every monster pays a multiple of its usual gold; experience and drops are untouched.</p>
+  <table class="layout">
+    <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
+    <tbody><tr><td>--gold-scale</td><td>0.1 &ndash; 5 (retail 1)</td><td>Seedless. Browser: Gold multiplier slider. Engine: the Gold rate row.</td></tr></tbody>
+  </table>
+  <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
+    <p><a href="#how">Tier B</a> (inside an LZS slot). One field: the base gold halfword at decoded-record <code>+0x44</code>, which the victory-spoils routine sums halved, raises by the Golden Book's quarter and halves again. Same permille arithmetic and clamps as the experience multiplier.</p>
   </div></details>
 </section>
 

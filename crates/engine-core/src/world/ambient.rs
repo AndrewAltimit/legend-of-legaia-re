@@ -70,13 +70,26 @@ const AMBIENT_PART_BUDGET: usize = 512;
 /// `x` by 16 and the capture then reads the bumped value, so the fifteen
 /// instances tile cells `0x10..=0xF0` of CLUT row 502, as in retail.
 ///
+/// An op-`0x25` child is seated and runs its spawn-time first run **inside**
+/// the spawn op, as `FUN_80021B04` does from the op's arm (`0x80023900`):
+/// its `rand()` draws land between the parent's, and the parent's later ops
+/// read the shared bundle words the child wrote. `uru2`'s rain record
+/// `0x6A2` spawns a splash (`25 0C`) and then draws the three picks that
+/// choose the system flag its second spawn (`25 0D`) tests; with the child
+/// run after the parent's whole pass, the picks drew the splash's values and
+/// the second spawn went the other way.
+///
+/// `buf` is left as the run left it.
+///
 /// PORT: FUN_80021DF4 (the move-VM gate + call, `0x80022B94..0x80022BBC`)
+/// REF: FUN_80021B04, FUN_80023070 (op `0x25`, `0x800238D8..0x80023908`)
 fn ambient_actor_tick(
     host: &mut MoveVmHostImpl<'_>,
     state: &mut ActorState,
-    mut buf: Vec<u16>,
+    buf: &mut [u16],
     record_words: usize,
     ops: &mut u16,
+    depth: usize,
 ) -> ActorTickOutcome {
     use legaia_engine_vm::move_vm::StepResult;
     *ops = 0;
@@ -89,16 +102,28 @@ fn ambient_actor_tick(
         // Every pass of the dispatch loop counts, a skipped word included:
         // each runs the fetch at `0x800230B0`.
         *ops = ops.saturating_add(1);
-        let Some(r) = frame.step(host, state, &buf) else {
+        let Some(r) = frame.step(host, state, buf) else {
             continue;
         };
-        for (&word, &value) in &host.deferred_writes {
+        for (word, value) in std::mem::take(&mut host.deferred_writes) {
             if let Some(slot) = buf.get_mut(word) {
                 *slot = value;
             }
             let byte = (record_words + word) * 2;
             if let Some(b) = host.world.props.stager_bytes.get_mut(byte..byte + 2) {
                 b.copy_from_slice(&value.to_le_bytes());
+            }
+        }
+        let spawns = std::mem::take(&mut host.child_spawns);
+        if !spawns.is_empty() {
+            host.world.spawn_ambient_children(spawns, depth);
+            // The children wrote the shared bundle; the parent's next fetch
+            // reads it there.
+            for (i, w) in buf.iter_mut().enumerate() {
+                let byte = (record_words + i) * 2;
+                if let Some(b) = host.world.props.stager_bytes.get(byte..byte + 2) {
+                    *w = u16::from_le_bytes([b[0], b[1]]);
+                }
             }
         }
         if !matches!(r, StepResult::Advance) {
@@ -854,7 +879,7 @@ impl World {
             return;
         }
         let mut state = part.state.clone();
-        let buf = part.buf.clone();
+        let mut buf = part.buf.clone();
         let record_words = part.record_off / 2;
         let model_sel = part.model_sel;
 
@@ -866,22 +891,18 @@ impl World {
             child_spawns: Vec::new(),
         };
         let mut vm_ops = 0u16;
-        let outcome = ambient_actor_tick(&mut host, &mut state, buf, record_words, &mut vm_ops);
-        let writes = std::mem::take(&mut host.deferred_writes);
-        let spawns = std::mem::take(&mut host.child_spawns);
+        let outcome = ambient_actor_tick(
+            &mut host,
+            &mut state,
+            &mut buf,
+            record_words,
+            &mut vm_ops,
+            depth,
+        );
         drop(host);
-
-        // Flush self-modifying writes into the live bundle (retail writes
-        // `_DAT_8007B8D0` memory directly) and this part's own snapshot.
-        for (word, value) in writes {
-            let byte = (record_words + word) * 2;
-            if let Some(b) = self.props.stager_bytes.get_mut(byte..byte + 2) {
-                b.copy_from_slice(&value.to_le_bytes());
-            }
-            if let Some(slot) = self.ambient.fx[idx].buf.get_mut(word) {
-                *slot = value;
-            }
-        }
+        // The run landed every self-modifying write in the live bundle
+        // (retail writes `_DAT_8007B8D0` memory directly) and in `buf`.
+        self.ambient.fx[idx].buf = buf;
 
         let finished = matches!(
             outcome,
@@ -949,10 +970,12 @@ impl World {
                 part.prev_morph_weights = w;
             }
         }
+    }
 
-        // Spawn-time first run for each op-0x25 child, in spawn order (the
-        // retail chain runs the child's VM inside the parent's spawn op,
-        // which is what sequences the self-modifying fan-outs).
+    /// Seat and run each op-`0x25` child a part's spawn op queued, in spawn
+    /// order: the spawn-time first run happens inside the op
+    /// ([`ambient_actor_tick`]).
+    fn spawn_ambient_children(&mut self, spawns: Vec<(i16, [i16; 3], [i16; 3])>, depth: usize) {
         for (slot, origin, rot) in spawns {
             // Table entry 0 is not a stager record - it is the per-scene SFX
             // descriptor bank (`docs/formats/sfx-table.md`'s `>= 0x200` half;

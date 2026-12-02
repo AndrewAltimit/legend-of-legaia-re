@@ -481,8 +481,17 @@ tile `(66, 113)`. Neither scene has a second MAN variant, and both carry 14 form
    issues `4C D3` with expiry flag `0x396`, warning flag `0x382` and duration 0, which stops the
    clock, then `53 82`. It never issues `60 15`. The disc-wide script census has exactly one clear
    of flag `0x15`, the one in `P2[29]` that runs before the clock is armed, and no native call
-   clears it by constant id. A file that had less than a minute left at any moment of a successful
-   escape leaves the castle with `0x15` set.
+   clears it by constant id. The seven calls of the clear helper `FUN_8003CE34` in PROT 0897 whose
+   id is not an immediate read it from shipped bytes, and none of those holds `0x15`: two take
+   `0x10` (`0x801D2B04`, `0x801D2E64`), one is the script op's own arm (`0x801E35B8`, covered by the
+   census), the move-VM extension's sub-op `0x1D` (`0x801D3E04`, `[2F][1D][id]`) is followed by `0x15` in
+   none of the 68 `[2F][1D]` halfword pairs across every PROT entry, every decompressed
+   scene-bundle descriptor and `SCUS_942.54`, and the three op-`0x49` arms read the parked operand: the flag-window picker
+   behind `49 04` clears `base .. base + count` (`0x801EF120`, base at `+4`, count at `+1`), whose
+   only sites (`kor`, `kor3`, `kor4`) name `0x138..0x13F`; the coin counter behind `49 06` clears
+   the id at `+2` (`0x801F0B8C`), `0x504` at its three sites; the tile board behind `49 05` clears
+   `A .. A + 3` (`0x801EF60C`), and no scene installs a board. A file that had less than a minute
+   left at any moment of a successful escape leaves the castle with `0x15` set.
 5. **Where it bites.** Flag `0x15` heads the condition list of exactly three scenes: `taiku2`,
    which is gone with the castle, and `deroa` and `chitei2`. The flag does nothing anywhere else,
    which is why the fault stays hidden from the end of the castle until the Fortress.
@@ -712,13 +721,6 @@ breakpoint at `0x801D2F84`, reach the exit, and read byte `0x8008575A` on the ov
 - The end-to-end observation: a played castle escape that finishes under 1:00 and a save that then
   shows the flag. A player's test confirms the outcome (no encounters, no Door of Light); the bit
   itself, `0x04` at save-block `+0x161A` in such a file, has not been read.
-- A native clear of flag `0x15` through a computed id is not excluded by the constant-id sweep.
-  The clear helper `FUN_8003CE34` has seven call sites in PROT 0897 whose id is not an immediate:
-  two take `0x10` (`0x801D2B04`, `0x801D2E64`), one is the script op's own arm (`0x801E35B8`), and
-  four read the id from data: an actor record's `+0x04` (`0x801D3E04`), a band loop off a base
-  (`0x801EF0B0`, `0x801EF120`) and the tile-descriptor record at `*0x8007B450` (`+0x07` at
-  `0x801EF60C`, `+0x02` at `0x801F0B8C`). Scanning those three data sources disc-wide for `0x15`
-  settles it.
 - The locked early visit is read from the scripts, not walked.
 - Whether the entrance scene is walked again once the collapse flag is set: after the closing
   cutscene, or on a later visit from the overworld.

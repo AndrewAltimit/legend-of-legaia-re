@@ -163,6 +163,27 @@ pub fn tmd_to_color_mesh_posed_rot(
     buf: &[u8],
     bone_offsets: &[([i16; 3], [i16; 3])],
 ) -> ColorMesh {
+    tmd_to_color_mesh_posed_placed(tmd, buf, bone_offsets, None)
+}
+
+/// [`tmd_to_color_mesh_posed_rot`] with each vertex's position taken from
+/// `place(object, vertex)`, the colour half of
+/// [`super::tmd_to_vram_mesh_posed_with`].
+pub fn tmd_to_color_mesh_posed_with(
+    tmd: &Tmd,
+    buf: &[u8],
+    bone_offsets: &[([i16; 3], [i16; 3])],
+    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+) -> ColorMesh {
+    tmd_to_color_mesh_posed_placed(tmd, buf, bone_offsets, Some(place))
+}
+
+fn tmd_to_color_mesh_posed_placed(
+    tmd: &Tmd,
+    buf: &[u8],
+    bone_offsets: &[([i16; 3], [i16; 3])],
+    place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
+) -> ColorMesh {
     use crate::descriptor::Descriptor;
     const A2R: f32 = std::f32::consts::TAU / 4096.0;
 
@@ -200,13 +221,22 @@ pub fn tmd_to_color_mesh_posed_rot(
                 }
                 let mut push_vert = |corner: usize, vidx: u16| -> u32 {
                     let v = &o.vertices[vidx as usize];
-                    let r = rot_zyx([v.x as f32, v.y as f32, v.z as f32], cx, sx, cy, sy, cz, sz);
                     let i = out.positions.len() as u32;
-                    out.positions.push([
-                        r[0] + bone_pos[0],
-                        r[1] + bone_pos[1],
-                        r[2] + bone_pos[2],
-                    ]);
+                    out.positions.push(match place {
+                        Some(f) => f(o_idx, [v.x, v.y, v.z]),
+                        None => {
+                            let r = rot_zyx(
+                                [v.x as f32, v.y as f32, v.z as f32],
+                                cx,
+                                sx,
+                                cy,
+                                sy,
+                                cz,
+                                sz,
+                            );
+                            [r[0] + bone_pos[0], r[1] + bone_pos[1], r[2] + bone_pos[2]]
+                        }
+                    });
                     out.colors
                         .push(prim.colors.get(corner).copied().unwrap_or([128, 128, 128]));
                     out.blend.push(blend_word);

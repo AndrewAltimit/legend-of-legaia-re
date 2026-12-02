@@ -80,6 +80,10 @@ nothing. This crate is the projection between them for:
   whether the fade arms - `host_fade_arming`, which stands down while a
   script holds the camera - and the player's body centre and feet it aims at),
   beside the host terms only a host can answer;
+- the **widescreen terms read off the world** (`view_frame`): whether
+  *Pillarbox cutscenes* draws this frame at 4:3 (`cutscene_pillarboxed`: a
+  field frame whose shot a script owns, the same terms the occlusion fade
+  stands down under); the view math is `engine-camera::widescreen`;
 - the **screen-space primitive layers** (`screen_layers`): the frame's
   `under` / `over` PSX primitive lists, composed in one order for both hosts.
 
@@ -110,6 +114,7 @@ the crate's constants; no host keeps a copy, which is why the UI host-drift
 gate (`scripts/ci/check-ui-host-drift.py`) credits a builder called here to
 each host that calls one of the crate's entries (`shop_overlay_frame`,
 `battle_hud_frame_draws`, `battle_chrome_sprite_draws`,
+`battle_chrome_sprite_draws_and_glides`,
 `field_menu_root_draws`, `field_menu_sub_draws`, `battle_text_draws`,
 `dialog_box_chrome_draws`, `dialog_box_text_draws`, `field_party_hud_draws`,
 `save_select_overlay_draws`, `battle_value_readout_layout`,

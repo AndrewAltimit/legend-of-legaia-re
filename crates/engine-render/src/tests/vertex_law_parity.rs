@@ -6,16 +6,22 @@
 //! (`overworld_curve_clip` / `overworldCurve`) at the walk camera's scale and
 //! a scripted shot's, the continent's flat bucket depth and ground depth cue
 //! (`overworld_flat_depth` + `overworld_ground_cue` / their GLSL twins), the
-//! PSX vertex snap, and retail's per-primitive near reject with and without
-//! the GPU span limit. The clip position's `x`, `y` and `w`, the packet
-//! colour the cue leaves and the reject decision must agree.
+//! field ground's sorted cells and far bucket, each `DRAW_ORDER_*` key
+//! (`prim_mean_depth` / `primMeanW`, clean and PSX), the PSX vertex snap,
+//! and retail's per-primitive near reject with and without the GPU span
+//! limit. The clip position's `x`, `y` and `w`, the packet colour the cue
+//! leaves, the reject decision and the depth the depth test keys on must
+//! agree.
 //!
-//! Out of the comparison: the clip `z`. The hosts write depth differently by
-//! design (reversed-Z on wgpu, a log-of-`w` depth on the page, the field far
-//! bucket moved in the page's fragment stage), so the bucket rules that only
-//! move `z` are not paired here. The page's curvature bias
-//! (`u_curve_bias`) is held at 0: native folds the same constant into its
-//! clip matrix instead.
+//! The hosts write depth differently by design (reversed-Z on wgpu, a
+//! log-of-`w` depth on the page, the field far bucket moved in the page's
+//! fragment stage), so depth is compared as what each encodes: the view
+//! depth the native clip `z` decodes to through the matrix's depth row, and
+//! the page's `v_depth_w` with its `v_far_bucket` slice. Per vertex is the
+//! right grain: a key is constant over its primitive or, unkeyed, the
+//! vertex's own `w`, and both interpolate either exactly. The page's
+//! curvature bias (`u_curve_bias`) is held at 0: native folds the same
+//! constant into its clip matrix instead.
 
 use super::page_glsl::{es300_to_450, js_consts, parse_glsl, parse_wgsl, site_js, template};
 use super::shader_eval::{Machine, Val};
@@ -50,6 +56,12 @@ pub(super) struct Frame {
     /// The field ground's drop (`Renderer::set_field_ground_drop`), 0 =
     /// retail's buckets.
     pub(super) ground_drop: f32,
+    /// The draw's `DRAW_ORDER_*` word (`Renderer::set_draw_order` / the
+    /// page's `meanDepth - 1`), or none.
+    pub(super) order: Option<u8>,
+    /// The GTE's register limits `(sz_per_w, H)` (`Renderer::set_gte_saturation`
+    /// / the page's `u_gte_sat`), zero = off. Read under PSX mode only.
+    pub(super) gte_sat: [f32; 2],
 }
 
 /// One vertex of one primitive.
@@ -91,7 +103,23 @@ fn rejected(clip: &[f32]) -> bool {
 
 pub(super) fn run_native(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
     m.set_uniform("mvp", mat(&f.mvp));
-    m.set_uniform("flags", Val::f(&[0.0, 1.0, 0.0, f.curve]));
+    // The order word as `scene_staging`'s `push` stages it: under PSX mode
+    // the overworld carries it above `flags.z`'s occlusion bit and the field
+    // in `flags.w`; a clean field frame keeps only the near shift.
+    let mut flags = [0.0, 1.0, 0.0, f.curve];
+    if let Some(o) = f.order {
+        if !f.snap {
+            if o & crate::DRAW_ORDER_NEAR_CLEAN != 0 && f.curve == 0.0 {
+                flags[3] = crate::CLEAN_NEAR_FLAG_W;
+            }
+        } else if f.curve > 0.0 {
+            flags[2] += 2.0 * (1.0 + f32::from(o));
+        } else {
+            flags[3] = -1.0 - f32::from(o);
+        }
+    }
+    m.set_uniform("flags", Val::f(&flags));
+    m.set_uniform("gte_sat", Val::f(&[f.gte_sat[0], f.gte_sat[1], 0.0, 0.0]));
     m.set_uniform(
         "psx_params",
         Val::f(&[STAGE_W, STAGE_H, if f.snap { 1.0 } else { 0.0 }, 0.0]),
@@ -168,7 +196,12 @@ pub(super) fn run_page(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
     );
     m.set_uniform("u_prim_near", Val::f(&f.prim_near));
     m.set_uniform("u_ground_drop", Val::f(&[f.ground_drop]));
+    m.set_uniform(
+        "u_prim_mean_depth",
+        Val::f(&[f.order.map_or(0.0, |o| 1.0 + f32::from(o))]),
+    );
     m.set_uniform("u_fog_enable", Val::I(vec![0]));
+    m.set_uniform("u_gte_sat", Val::f(&[f.gte_sat[0], f.gte_sat[1], 0.0, 0.0]));
     m.set_global("a_position", Val::f(&v.pos));
     m.set_global("a_uv_byte", Val::f(&[3.0, 7.0]));
     m.set_global("a_cba_tsb", Val::u(&[0, 0x80]));
@@ -237,13 +270,17 @@ fn frames() -> Vec<Frame> {
         for curve in [0.0, 1.0, 6.0] {
             for snap in [false, true] {
                 for prim_near in [[0.0; 4], [1.0, 1.0, 2.0, 120.0], [352.0, 1.0, 2.0, 120.0]] {
-                    out.push(Frame {
-                        mvp,
-                        curve,
-                        snap,
-                        prim_near,
-                        ground_drop: 0.0,
-                    });
+                    for order in [None, Some(0), Some(1), Some(2), Some(4), Some(8)] {
+                        out.push(Frame {
+                            mvp,
+                            curve,
+                            snap,
+                            prim_near,
+                            ground_drop: 0.0,
+                            order,
+                            gte_sat: [0.0; 2],
+                        });
+                    }
                 }
             }
         }
@@ -269,15 +306,17 @@ fn vertices() -> Vec<Vertex> {
             (k * 91 % 256) as u8,
             (k * 13 % 256) as u8,
         ];
-        let (fa, fb) = if k % 3 == 0 {
-            let x0 = pos[0] - 64.0;
-            let z0 = pos[2] - 64.0;
-            (
-                [x0, z0, x0 + 128.0, z0 + 128.0],
-                [pos[1], pos[1] - 10.0, pos[1] + 5.0, pos[1]],
-            )
-        } else {
-            ([0.0; 4], [0.0; 4])
+        let x0 = pos[0] - 64.0;
+        let z0 = pos[2] - 64.0;
+        let heights = [pos[1], pos[1] - 10.0, pos[1] + 5.0, pos[1]];
+        let (fa, fb) = match k % 6 {
+            // A sorted cell (an overworld cell on the curve's frames).
+            0 | 3 => ([x0, z0, x0 + 128.0, z0 + 128.0], heights),
+            // Far-bucket cells: a sloped one (x pair swapped), a flat one
+            // (z pair swapped).
+            1 if k % 4 == 1 => ([x0 + 128.0, z0, x0, z0 + 128.0], heights),
+            5 if k % 4 == 1 => ([x0, z0 + 128.0, x0 + 128.0, z0], [pos[1]; 4]),
+            _ => ([0.0; 4], [0.0; 4]),
         };
         let n = [0.0, 3.0, 4.0][k % 3];
         let jitter = rnd(20.0, 900.0);
@@ -298,13 +337,44 @@ fn vertices() -> Vec<Vertex> {
     out
 }
 
-fn compare(native_src: &str, verts: &[Vertex]) {
+/// Compares clip `x`, `y`, `w`, the packet colour, the reject decision and
+/// the depth each host's depth test keys on: native, the view depth its
+/// clip `z` decodes to through the matrix's depth row; the page, the
+/// `v_depth_w` its log-depth write takes and its `v_far_bucket` slice.
+/// Returns `(far-slice vertices, vertices whose depth a key moved)`.
+fn compare(native_src: &str, verts: &[Vertex]) -> (usize, usize) {
+    let (far, keyed, diffs) = compare_against(native_src, &page_vertex_glsl(), verts);
+    for d in diffs.iter().take(8) {
+        eprintln!("{d}");
+    }
+    assert!(
+        diffs.is_empty(),
+        "{} vertices project differently on the two hosts",
+        diffs.len()
+    );
+    (far, keyed)
+}
+
+fn compare_against(
+    native_src: &str,
+    page_src: &str,
+    verts: &[Vertex],
+) -> (usize, usize, Vec<String>) {
+    compare_frames(native_src, page_src, verts, &frames())
+}
+
+fn compare_frames(
+    native_src: &str,
+    page_src: &str,
+    verts: &[Vertex],
+    frames: &[Frame],
+) -> (usize, usize, Vec<String>) {
     let native = parse_wgsl(native_src);
-    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let page = parse_glsl(page_src, naga::ShaderStage::Vertex);
     let mut mn = Machine::new(&native, no_fetch());
     let mut mp = Machine::new(&page, no_fetch());
-    let (mut n, mut diffs) = (0, Vec::new());
-    for f in frames() {
+    let (mut n, mut diffs, mut far, mut keyed) = (0, Vec::new(), 0, 0);
+    for &f in frames {
         for v in verts {
             let a = run_native(&mut mn, &f, v);
             let b = run_page(&mut mp, &f, v);
@@ -314,25 +384,84 @@ fn compare(native_src: &str, verts: &[Vertex]) {
                     .zip(y)
                     .all(|(p, q)| (p - q).abs() <= tol * p.abs().max(1.0))
             };
-            if a.1 != b.1 || (!a.1 && (!close(&a.0, &b.0, 1e-5) || !close(&a.2, &b.2, 1e-3))) {
-                diffs.push(format!("{f:?}\n  {v:?}\n  native {a:?}\n  page   {b:?}"));
+            let depth_a = native_depth(&a);
+            let depth_b = (mp.global("v_far_bucket").floats()[0] > 0.5, b.3);
+            let depth_same = depth_a.0 == depth_b.0
+                && (depth_a.1 - depth_b.1).abs() <= 1e-4 * depth_a.1.abs().max(1.0);
+            if depth_a.0 {
+                far += 1;
+            }
+            if (a.3 - a.0[2]).abs() > 1e-3 * a.0[2].abs().max(1.0) {
+                keyed += 1;
+            }
+            if a.1 != b.1
+                || (!a.1
+                    && (!close(&a.0, &b.0, 1e-5)
+                        || !close(&a.2, &b.2, 1e-3)
+                        || (a.0[2] > 1.0 && !depth_same)))
+            {
+                diffs.push(format!(
+                    "{f:?}\n  {v:?}\n  native {a:?} {depth_a:?}\n  page   {b:?} {depth_b:?}"
+                ));
             }
         }
     }
-    for d in diffs.iter().take(8) {
-        eprintln!("{d}");
+    assert!(n > 0);
+    (far, keyed, diffs)
+}
+
+/// A one-term change to each of the page's depth keys is caught: the
+/// sorted cell's bucket, the far slice's gate, a primitive's farthest-corner
+/// key and the twenty-bucket ghost shift.
+#[test]
+fn a_changed_page_depth_key_is_caught() {
+    let law = page_vertex_glsl();
+    let native = compose_scene_lit_shader(VRAM_MESH_SHADER_SRC);
+    for (from, to) in [
+        (
+            "return float(((sz >> 5) + 2) * 32) / FIELD_SZ_PER_W;",
+            "return float(((sz >> 5) + 3) * 32) / FIELD_SZ_PER_W;",
+        ),
+        (
+            "return u_curve <= 0.0 && u_ground_drop <= 0.0 && fa.x > fa.z;",
+            "return false;",
+        ),
+        (
+            "float w = (order == 1 || order == 3) ? far : sum / n;",
+            "float w = (order == 3) ? far : sum / n;",
+        ),
+        (
+            "if ((word & 8) != 0) w += 320.0;",
+            "if ((word & 8) != 0) w += 300.0;",
+        ),
+    ] {
+        assert!(law.contains(from), "{from}");
+        let (_, _, diffs) = compare_against(&native, &law.replacen(from, to, 1), &vertices());
+        assert!(!diffs.is_empty(), "`{from}` -> `{to}` went unnoticed");
     }
-    assert!(
-        diffs.is_empty(),
-        "{} of {n} vertices project differently on the two hosts",
-        diffs.len()
-    );
+}
+
+/// The native vertex's depth as the depth test reads it: whether it sits in
+/// the far bucket's slice (`FIELD_FAR_BUCKET_DEPTH_SCALE` scales its
+/// reversed-Z depth by a thousandth, so its decoded view depth reads a
+/// thousand times its own - no bucket key moves a depth by more than a few
+/// buckets' span, so the factor is unambiguous) and the view depth it keys
+/// on inside that slice or out of it.
+fn native_depth(a: &VOut) -> (bool, f32) {
+    if a.3 > 100.0 * a.0[2].max(1.0) {
+        (true, a.3 * 0.001)
+    } else {
+        (false, a.3)
+    }
 }
 
 /// Textured field vertices: the VRAM-mesh pipeline.
 #[test]
 fn field_vertices_project_identically_on_both_hosts() {
-    compare(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC), &vertices());
+    let (far, keyed) = compare(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC), &vertices());
+    // Not vacuous: the far slice and the bucket keys are reached.
+    assert!(far > 50, "{far} far-bucket vertices");
+    assert!(keyed > 500, "{keyed} keyed vertices");
 }
 
 /// Untextured field vertices: the colour-mesh pipeline against the same
@@ -348,7 +477,8 @@ fn untextured_vertices_project_identically_on_both_hosts() {
             ..v
         })
         .collect();
-    compare(&compose_scene_lit_shader(COLOR_MESH_SHADER_SRC), &verts);
+    let (_, keyed) = compare(&compose_scene_lit_shader(COLOR_MESH_SHADER_SRC), &verts);
+    assert!(keyed > 200, "{keyed} keyed vertices");
 }
 
 /// The PSX vertex snap truncates onto the 320 x 240 stage, rows top-down, as
@@ -371,6 +501,8 @@ fn the_psx_snap_truncates_onto_the_stage_grid() {
             snap,
             prim_near: [0.0; 4],
             ground_drop: 0.0,
+            order: None,
+            gte_sat: [0.0; 2],
         };
         let (exact, rej, _, _) = run_native(&mut m, &frame(false), &v);
         let (snapped, _, _, _) = run_native(&mut m, &frame(true), &v);
@@ -460,6 +592,8 @@ fn the_dropped_floor_depth_agrees_on_both_hosts() {
                 snap: false,
                 prim_near: [0.0; 4],
                 ground_drop,
+                order: None,
+                gte_sat: [0.0; 2],
             };
             let plain = run_native(
                 &mut mn,
@@ -505,4 +639,98 @@ fn the_dropped_floor_depth_agrees_on_both_hosts() {
     }
     assert!(n > 20, "{n} flat cells checked");
     assert!(sloped > 10, "{sloped} sloped far-bucket cells checked");
+}
+
+/// Vertices near and behind the eye, far off to the side: corners whose
+/// screen point the GTE's registers saturate (`IR` past `0x7FFF`, `SX` / `SY`
+/// past `+-1024`, the divide capped at `SZ < H / 2`), and corners behind the
+/// eye whose primitive reaches in front of it, which the GTE seats on screen.
+fn saturating_vertices() -> Vec<Vertex> {
+    let mut out = Vec::new();
+    let mut s: u32 = 0x3C6E_F372;
+    let mut rnd = |lo: f32, hi: f32| {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        lo + (hi - lo) * ((s >> 8) as f32 / (1u32 << 24) as f32)
+    };
+    for k in 0..64 {
+        // camera(0, 2400): clip w = z + 2400.
+        let w = [rnd(1.0, 40.0), rnd(40.0, 400.0), rnd(-60.0, -1.0)][k % 3];
+        let pos = [rnd(-9000.0, 9000.0), rnd(-3000.0, 3000.0), w - 2400.0];
+        let n = [3.0, 4.0][k % 2];
+        let corners = [
+            [pos[0], pos[1], pos[2], n],
+            [pos[0] + 300.0, pos[1], pos[2] + rnd(50.0, 500.0), 1.0],
+            [pos[0], pos[1] + 200.0, pos[2] + rnd(50.0, 500.0), 1.0],
+            [pos[0] + 300.0, pos[1] + 200.0, pos[2] + 600.0, 1.0],
+        ];
+        out.push(Vertex {
+            pos,
+            colour: [0x80, 0x60, 0x40],
+            fa: [0.0; 4],
+            fb: [0.0; 4],
+            corners,
+        });
+    }
+    out
+}
+
+fn saturating_frames() -> Vec<Frame> {
+    let mut out = Vec::new();
+    for gte_sat in [[1.0, 352.0], [6.0, 352.0]] {
+        for order in [None, Some(0)] {
+            out.push(Frame {
+                mvp: camera(0.0, 2400.0),
+                curve: 0.0,
+                snap: true,
+                prim_near: [0.0; 4],
+                ground_drop: 0.0,
+                order,
+                gte_sat,
+            });
+        }
+    }
+    out
+}
+
+/// The GTE's register limits under PSX mode (`gte_saturate_prim` /
+/// `gteSaturateClip`): a corner past a register's range lands where retail's
+/// packet put it, and a corner behind the eye of a primitive that reaches in
+/// front is seated on screen, on both hosts.
+#[test]
+fn the_gte_register_limits_agree_on_both_hosts() {
+    let verts = saturating_vertices();
+    let (_, _, diffs) = compare_frames(
+        &compose_scene_lit_shader(VRAM_MESH_SHADER_SRC),
+        &page_vertex_glsl(),
+        &verts,
+        &saturating_frames(),
+    );
+    for d in diffs.iter().take(8) {
+        eprintln!("{d}");
+    }
+    assert!(
+        diffs.is_empty(),
+        "{} saturating vertices project differently on the two hosts ({} with an order word)",
+        diffs.len(),
+        diffs.iter().filter(|d| d.contains("order: Some")).count()
+    );
+    // Not vacuous: the limits move a real share of the corners.
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let mut m = Machine::new(&native, no_fetch());
+    let moved = verts
+        .iter()
+        .filter(|v| {
+            let on = saturating_frames()[0];
+            let off = Frame {
+                gte_sat: [0.0; 2],
+                ..on
+            };
+            run_native(&mut m, &on, v).0 != run_native(&mut m, &off, v).0
+        })
+        .count();
+    assert!(
+        moved * 3 >= verts.len(),
+        "{moved} of {} corners moved",
+        verts.len()
+    );
 }

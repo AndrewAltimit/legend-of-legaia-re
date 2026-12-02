@@ -234,7 +234,7 @@ The Triangle button (`0x10`) has its own branch in the award routine and **match
 
 So the move is worth `8.3x` an ordinary press plus a lane promotion, but only on the combo slot, and it costs the dancer's input for the length of the move clip - at lanes 1 and 2 that covers the whole of the next combo slot, and at lane 2 also the first note of the next three-note combo, 6 beats on, so that combo cannot close. A press made during the clip is not judged and a Triangle is not spent; a held button does not carry over, because the judge reads the new-press pad word `0x8007B874`. It belongs on the **last** note of a combo, in the lane where `(lane + 1)` is biggest.
 
-**Finale tier.** The `× 0x22` (34) multiplier in the same branch is selected by `DAT_801d5334 - 0xb < 2`, i.e. the game state being 11 or 12 - the finish countdown and result wipe, where the pad is still read. It is not a "perfect" tier. The arm at `0x801D1CE0..0x801D1D30` pays `(lane + 1) * 17 << 1` and raises `DAT_801d538c[player]`, whose reader is not in the dump corpus. The port pays it while `DanceGame::in_finale` and keeps the flag as `finale_landed`.
+**Finale tier.** The `× 0x22` (34) multiplier in the same branch is selected by `DAT_801d5334 - 0xb < 2`, i.e. the game state being 11 or 12 - the finish countdown and result wipe, where the pad is still read. It is not a "perfect" tier. The arm at `0x801D1CE0..0x801D1D30` pays `(lane + 1) * 17 << 1` and raises `DAT_801d538c[player]`, which nothing reads: the store at `0x801D1D30` is the only access to `0x801D538C..0x801D5397` that the overlay forms (no other `lui 0x801D` base or offset reaches it, and no pointer word to it sits in PROT 0980 or `SCUS_942.54`). The port pays it while `DanceGame::in_finale` and keeps the flag as `finale_landed`.
 
 ## Scoring
 
@@ -857,7 +857,7 @@ Globals live in the overlay's data region around `0x801d5xxx` / `0x801d6xxx`. Pe
 | `DAT_801d53cc[]` | u32×3 | **Per-dancer score**, clamped to `999`. `[0]` is the human, and the "dance points" cheat anchor `0x801d53cc` ([`cheats.md`](../reference/cheats.md)) |
 | `DAT_801d544c[]` | u32×3 | **Groove gauge**, clamped `[0,2999]`; `/1000` selects the chart row. Never lowered |
 | `DAT_801d534c[]` | u32×3 | **Triangle stock** (3 per song, no refill) |
-| `DAT_801d538c[]` | u32×3 | Finale-tier landed flag (no reader in the corpus) |
+| `DAT_801d538c[]` | u32×3 | Finale-tier landed flag; written at `0x801D1D30`, never read |
 | `DAT_801d540c[]` | u32×3 | Dancer **kind** (spawn-table id); row index of both scoring tables |
 | `DAT_801d548c[]` | u32×3 | Hit-tier latch (0/1/2/3); non-zero = not judged |
 | `DAT_801d54cc[]` | u32×3 | Hit-tier latch timer (`0xf`, `-2 * frame_delta`) |
@@ -970,7 +970,6 @@ The sole consumer `FUN_801D1358` derives `s5 = desc + 0x28` (`0x801D140C`), and 
 ## Open
 
 - The dancers' **yaw** on the retail floor: the spawn tables pin kind and world position but not the facing, and the actor records are not RAM-pinned live.
-- The reader of the finale-tier flag `DAT_801d538c[]`.
 - The writer of a banner / star part's `+0x78` fade word.
 
 ## See also

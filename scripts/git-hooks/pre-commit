@@ -109,6 +109,18 @@ if command -v python3 >/dev/null 2>&1 && [[ -f "scripts/ci/check-md-links.py" ]]
     fi
 fi
 
+# Crate README module-list gate. A README that lists its crate's modules (or
+# tests) must name each `pub mod` of src/lib.rs and each tests/*.rs; a module
+# added without its row fails here. Whole-corpus, but it takes well under a
+# second.
+if command -v python3 >/dev/null 2>&1 && [[ -f "scripts/ci/check-readme-modules.py" ]]; then
+    printf '[pre-commit] crate README module-list check\n'
+    if ! python3 scripts/ci/check-readme-modules.py --quiet; then
+        printf '[pre-commit] crate README rows missing above -- add each module to its README (or LEGAIA_SKIP_PRECOMMIT=1 to bypass)\n' >&2
+        exit 1
+    fi
+fi
+
 # Baseline-loosening gate. The ratchets below accept a new baseline in the same
 # commit as the code that moved it, and most of them skip on a runner, so a
 # baselined value that got worse is otherwise only as visible as the diff it

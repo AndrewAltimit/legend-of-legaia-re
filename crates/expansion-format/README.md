@@ -23,6 +23,9 @@ shareable language pack follows. The format reference is
 | `flow` | Reachability from the entry points, the flow lints the validator runs, and the flow graph the workbench draws |
 | `share` | The import gates a shared `.lxpack` passes, the library summary, the sources zip |
 | `diff` | Two versions of a pack compared entry by entry; the semver bump and changelog draft |
+| `stack` | Several packs played as one: the set's load order, its clashes, and the one file tree the engine activates |
+| `party` | `party.toml`: the heroes and the Delilas models they wear |
+| `ui_layout_keys` | The key check for `assets/ui_layout.toml`: every key the engine's layout loader would refuse or ignore, for the validator and the load log |
 | `battle`, `progression`, `quest`, `dialog`, `cards`, `cutscene`, `modes`, `items`, `arts`, `spells`, `map`, `terrain` | The content sections (`items` also holds `ItemRef`, the retail-or-pack item reference every section names items by; `arts` resolves a segment's retail art against `legaia_art`'s per-character tables) |
 | `map_detail`, `ground_motion`, `map_beams` | A map's detail layer: bulk-painted decorations, animated props, lights, animated materials and fog; living ground that moves the floor geometry; and the light beams drawn with enhanced lighting on ([Decorations](../../docs/formats/expansion-pack-maps.md#decorations), [Living ground](../../docs/formats/expansion-pack-maps.md#living-ground)) |
 | `boss_script` | A pack monster's own battle AI, in data (`[monsters.<key>.script]` in `battle.toml`); the runtime kernel is `legaia-engine-expansion`'s ([`expansion-pack-battle.md`](../../docs/formats/expansion-pack-battle.md)) |

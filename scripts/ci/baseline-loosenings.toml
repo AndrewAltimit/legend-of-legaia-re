@@ -2298,3 +2298,93 @@ changes = [
   ["shortcuts/walked/seed_16/examine_seat", 4, 5],
   ["shortcuts/walked/seed_16/restore_xz", 32, 36],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "GTE fixed-point placement of posed battle and field bodies under PSX mode (retail's MVMVA/RTPS truncations) raised 146 battle stills and 42 field stills; these rows fall by at most .006 where a body's truncated corners land a pixel from retail's on a frame the still's pose or turn phase already misses. Net over the corpus is +1.06 across 198 rows against -0.048 across these 37."
+changes = [
+  ["states/battle_bubu2_wailing_bird_strike/image", 1.0, 0.999],
+  ["states/battle_cave01_theeder_strike/image", 0.979, 0.976],
+  ["states/battle_deene_ironman_jagged_earth_mid_cast/image", 0.996, 0.99],
+  ["states/battle_deene_lapis_strike/image", 0.959, 0.958],
+  ["states/battle_gimard_tail_fire_a/image", 0.988, 0.987],
+  ["states/battle_jou_orb_v3_grand_beam_mid_cast/image", 0.998, 0.997],
+  ["states/battle_jou_party_noa_chain_mid/image", 0.993, 0.992],
+  ["states/battle_jou_party_vahn_chain_late/image", 0.957, 0.956],
+  ["states/battle_kor_shade_strike/image", 0.972, 0.971],
+  ["states/battle_korb2_ghost_knight_neo_windhash_mid_cast/image", 0.995, 0.994],
+  ["states/battle_map02_death_wings_strike/image", 0.995, 0.993],
+  ["states/battle_map03_giant_rat_strike/image", 0.997, 0.996],
+  ["states/battle_menu_rugi_barra_retail/image", 0.98, 0.979],
+  ["states/battle_nilboa_aluru_v2_strike/image", 0.995, 0.994],
+  ["states/battle_noa_miracle_art_combo/image", 0.989, 0.988],
+  ["states/battle_noaru_barra_v2_multi_cutter_mid_cast/image", 1.0, 0.999],
+  ["states/battle_noaru_songi_chaos_flare_mid_cast/image", 0.996, 0.995],
+  ["states/battle_rikuroa_caruban_fire_breath_mid_cast/image", 0.999, 0.998],
+  ["states/battle_ropeway_party_gala_flying_knee_late/image", 0.985, 0.984],
+  ["states/battle_ropeway_party_gala_flying_knee_mid/image", 0.988, 0.987],
+  ["states/battle_rugi_berserker_2_strike/image", 1.0, 0.999],
+  ["states/battle_taiku_topaz_hyper_heal_mid_cast/image", 0.989, 0.988],
+  ["states/battle_tunnela_mad_bird_strike/image", 0.997, 0.996],
+  ["states/battle_tunnelc_xain_bloody_horns_2_mid_cast/image", 0.935, 0.934],
+  ["states/battle_vahn_tri_somersault_super/image", 0.976, 0.975],
+  ["states/chitei2_cort_pre_guilty_cross/image", 0.996, 0.995],
+  ["states/chitei2_cort_pre_mystic_circle/image", 0.999, 0.998],
+  ["states/conc3_mist_night_free/image", 0.994, 0.993],
+  ["states/garmel_zeto_appears_rising/image", 0.998, 0.997],
+  ["states/gimard_burning_attack/image", 0.934, 0.932],
+  ["states/juui1_vortex_entry/image", 0.971, 0.97],
+  ["states/juui1_vortex_gala_box/image", 0.986, 0.984],
+  ["states/minigame_muscle_dome_retail_skeleton_hyper_arts/image", 0.98, 0.979],
+  ["states/rim_elm_gimard_victory/image", 0.988, 0.987],
+  ["states/shiny_refactor_gimard_precast/image", 0.964, 0.961],
+  ["states/son_field_door_hop/image", 1.0, 0.999],
+  ["states/tunnelb_nova_pre_scythe_wind/image", 1.0, 0.999],
+]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "This wave's retail-faithful rand() and frame-step changes (ambient op-0x25 child first pass, wait-arm yaw, party-turn readef streaming, clip-tag cadence) re-deal the continuous ladder; every seed still reaches 35/35. The walked shortcut tallies of seeds 8, 9 and 15 rise by 1-3 on the re-dealt route."
+changes = [
+  ["shortcuts/walked/seed_15/examine_face", 24, 25],
+  ["shortcuts/walked/seed_15/examine_seat", 4, 6],
+  ["shortcuts/walked/seed_15/restore_xz", 32, 33],
+  ["shortcuts/walked/seed_8/examine_face", 24, 26],
+  ["shortcuts/walked/seed_8/examine_far", 28, 31],
+  ["shortcuts/walked/seed_8/restore_xz", 32, 34],
+  ["shortcuts/walked/seed_9/examine_face", 24, 26],
+  ["shortcuts/walked/seed_9/examine_far", 28, 30],
+  ["shortcuts/walked/seed_9/restore_xz", 32, 34],
+]
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "Re-measured on the wave tip: the cast-audio harness now seats XA voices from the state's drive head and widens the seek-seated offset reach, and summon arm pacing moved with the regenerated cast-arm table. These level offsets move by at most 0.19 dB (Rage, now slightly on the other side of 0) and two correlations by 0.0002; the same run lifts Ultra Charge 0.145 -> 0.994, Blazing Slash 0.890 -> 0.995 and Final Crisis 0.927 -> 0.994."
+changes = [
+  ["states/battle_melee_hit_spark/cast_level", 0.0028, 0.0039],
+  ["states/che_delilas_megaton_press_mid_cast/cast_level", -0.0005, -0.0043],
+  ["states/cort_evolved_final_crisis_mid_cast/cast_core_level", -0.106, -0.1097],
+  ["states/evil_medallion_rage_battle/cast_core_level", 0.0929, -0.0959],
+  ["states/evil_medallion_rage_battle/cast_level", 0.0326, 0.0377],
+  ["states/gola_gola_summon_mid_cast/cast_level", -0.021, -0.0213],
+  ["states/horn_summon_mid_cast/cast_corr", 0.9969, 0.9967],
+  ["states/horn_summon_mid_cast/cast_level", -0.0108, -0.0112],
+  ["states/nova_summon_mid_cast/cast_level", 0.0638, 0.0639],
+  ["states/slippery_summon_mid_cast/cast_corr", 0.9897, 0.9895],
+  ["states/slippery_summon_mid_cast/cast_level", 0.0027, 0.0033],
+  ["states/swordie_summon_mid_cast/cast_core_level", -0.0069, -0.0074],
+  ["states/swordie_summon_mid_cast/cast_level", -0.0116, -0.0119],
+  ["states/swordie_summon_mid_cast/cast_steps_level", -0.0151, -0.0153],
+  ["states/vera_summon_mid_cast/cast_level", -0.0027, -0.003],
+  ["states/viguro_summon_mid_cast/cast_level", -0.1297, -0.13],
+]
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Under PSX rasterisation (opt-in for players, the retail profile here) the play page now places field, battle and dance bodies through the shared GTE fixed-point kernel, so it receives every posed body's placed vertices each frame; the camera moves in all three scenarios, so the bytes cannot be skipped when unchanged. Sending each body's GTE state instead and placing in JS is the follow-up. The bundle grows 0.96% for the wave: the save editor crate, the GTE placement export, the occlusion fade mask export and the gold-rate and layout code. The two native allocation rows sit within 2 allocations of the baseline after the in-place re-placement fix."
+changes = [
+  ["counts/browser/battle/retail/wasm_bytes_per_frame", 117091, 192312],
+  ["counts/browser/cast/retail/wasm_bytes_per_frame", 103708, 140521],
+  ["counts/browser/town01/retail/wasm_bytes_per_frame", 46323, 70216],
+  ["counts/bundle/gzip_bytes", 7612171, 7685671],
+  ["counts/native/battle/retail/allocs_per_frame", 1370.3, 1370.6],
+  ["counts/native/summon_cast/retail/allocs_per_frame", 1390.3, 1392.1],
+]

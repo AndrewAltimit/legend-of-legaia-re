@@ -1262,16 +1262,42 @@ fn a_shot_set_out_from_the_fade_walks_its_prior_pass_on_the_fade() {
         put16(&mut ram, ctx + TWEEN_TABLE + k * 4, inc as u16);
         put16(&mut ram, ctx + TWEEN_TABLE + k * 4 + 2, end as u16);
     }
+    // The state's own history: a clamp newest, the pass before it step `2`,
+    // under a rung of `3`.
+    put16(&mut ram, STEP_MODE, 0x10);
+    put8(&mut ram, game_anchors::GAME_MODE_VA, 0x15);
+    let hist = [
+        420u16, 416, 415, 423, 449, 344, 343, 338, 335, 700, 423, 411, 411, 431, 438, 418,
+    ];
+    for (i, d) in hist.into_iter().enumerate() {
+        put16(&mut ram, FRAME_HISTORY + i as u32 * 2, d);
+    }
+    put32(&mut ram, 0x8007_B758, 10);
     let shown = displayed_module_cam_live(&ram, ctx, &[4, 3]);
     assert_eq!(shown.tr[2], 5345.0);
     assert_eq!(shown.tr[1], 1280.0);
     assert_eq!(shown.pitch, 0.0);
-    // The yaw keeps the shot's increments: five units back.
+    // The yaw keeps the shot's increments: five units back. The fade's yaw
+    // walks as far as its gap is wide, and the history's newest passes part
+    // from its rung.
     assert_eq!(shown.yaw, 3726.0 - 5.0 * 14.0);
+    // On a history whose newest passes ran at its rung the yaw walks on the
+    // fade's endpoint too: the counter less the newest pass's drift (`5` at
+    // step `4`) less the caster's facing, `3856`, the candidate within a
+    // quarter turn of the shot's origin `3698`; one step-`3` pass of the
+    // fade's re-arm back from there is `3 * ceil(158 / 9)` = `54` units.
+    for i in 0..16 {
+        put16(&mut ram, FRAME_HISTORY + i * 2, 0x200);
+    }
+    put16(&mut ram, ctx + 0x6DA, 2000);
+    put16(&mut ram, lippian + 0x46, 2235);
+    let shown = displayed_module_cam_live(&ram, ctx, &[4, 3]);
+    assert_eq!(shown.yaw, 3698.0 - 54.0);
     // A style-2 fade (the origin off TR y `0x500`) keeps the stand-in.
     put32(&mut ram, 0x8008_40BC, 1100);
     let shown = displayed_module_cam_live(&ram, ctx, &[4, 3]);
     assert_eq!(shown.tr[2], 4608.0 + 5.0 * 301.0);
+    assert_eq!(shown.yaw, 3726.0 - 5.0 * 14.0);
 }
 
 /// Glare's arm-0 shot (PROT 0940, `0xC` frames) is a known shot only before
@@ -3820,4 +3846,42 @@ fn the_oldest_re_armed_pass_has_two_exact_roots() {
             .expect("a second root");
     assert_eq!((low.yaw, low.pitch), (3562.0, 22.0));
     assert_eq!((high.yaw, high.pitch), (3565.0, 19.0));
+}
+
+/// The wait arm `0x0A` forks its yaw store on the round's turns-begun counter
+/// `0x801F69D0` (`0x801E2B9C`): behind an earlier turn it drifts the yaw
+/// forward with the counter, `4 * step / 3` a pass, so the displayed frame
+/// stood short of the RAM's yaw. On the round's first turn every pass orbits
+/// back `2 * step`, and the pass that began the round twice (the battle
+/// tick's orbit on the confirm prompt, then the prologue's on `0x00`); the
+/// yaw counter, zeroed by `0x00` and drifted by every `0x0A` pass after it,
+/// dates that pass (`rikuroa_caruban_pre_fire_breath`, counter `0` at step
+/// `2`: twelve units back, `.954` to `.997`).
+#[test]
+fn the_wait_arms_yaw_walks_back_on_the_turns_begun_fork() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, game_anchors::GAME_MODE_VA, 0x15);
+    put16(&mut ram, STEP_MODE, 0x10);
+    for i in 0..16 {
+        put16(&mut ram, FRAME_HISTORY + i * 2, 0x200);
+    }
+    assert_eq!(display_pass_steps(&ram), [3, 3]);
+    let back = |ram: &[u8]| super::ram_read::wait_arm_yaw_back(ram, ctx);
+    // The RAM's pass began the round.
+    assert_eq!(back(&ram), 12 + 6);
+    // One `0x0A` pass after it (drift `4` at step `3`).
+    put16(&mut ram, ctx + 0x6DA, 4);
+    assert_eq!(back(&ram), 6 + 12);
+    // Both displayed passes are `0x0A`'s.
+    put16(&mut ram, ctx + 0x6DA, 8);
+    assert_eq!(back(&ram), 6 + 6);
+    // Under `Far` the prologue neither drifts nor orbits.
+    put16(&mut ram, ctx + 0x6DA, 0);
+    put32(&mut ram, 0x8008_46C0, 2);
+    assert_eq!(back(&ram), 6 + 6);
+    // Behind an earlier turn the arm drifts forward.
+    put32(&mut ram, 0x801F_69D0, 2);
+    assert_eq!(back(&ram), -8);
 }

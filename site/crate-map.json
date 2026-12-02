@@ -38,6 +38,7 @@
       "web-play",
       "web-minigames",
       "web-patcher",
+      "web-save-editor",
       "web-expansion",
       "mod-sdk",
       "asset-viewer",
@@ -1037,6 +1038,7 @@
    "track": "engine",
    "scope": "The battle HUD's reads of a running <code>World</code>: the phase word, command chips, commit log, plaques and glides, banners, badges, the Magic / Item window models and result windows, and the <code>BattleHud</code> row sync both hosts and <code>engine-screens</code> draw from. Above <code>engine-core</code>.",
    "dependents": [
+    "engine-scene-host",
     "engine-screens",
     "engine-session",
     "engine-shell",
@@ -2508,6 +2510,7 @@
     "art",
     "container-formats",
     "engine-battle",
+    "engine-battle-hud",
     "engine-battle-loop",
     "engine-battle-menus",
     "engine-battle-vm",
@@ -2543,7 +2546,6 @@
    "dev_deps": [
     "disc-audit",
     "disc-patch",
-    "engine-battle-hud",
     "engine-modes",
     "font",
     "gamedata",
@@ -3190,6 +3192,7 @@
     "stack",
     "terrain",
     "terrain_rules",
+    "ui_layout_keys",
     "validate",
     "version",
     "xref"
@@ -3350,6 +3353,7 @@
     "web-minigames",
     "web-patcher",
     "web-play",
+    "web-save-editor",
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/font/README.md"
@@ -3435,6 +3439,7 @@
     "web-minigames",
     "web-patcher",
     "web-play",
+    "web-save-editor",
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/game-tables/README.md"
@@ -4422,6 +4427,7 @@
    "modules": [
     "card",
     "character",
+    "coin_repair",
     "emu",
     "ext",
     "minigame_save",
@@ -4446,7 +4452,8 @@
     "engine-shell",
     "parity",
     "web-minigames",
-    "web-play"
+    "web-play",
+    "web-save-editor"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/save/README.md"
   },
@@ -5147,6 +5154,28 @@
    "dependents": [],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-play-bundle/README.md"
   },
+  "web-save-editor": {
+   "package": "legaia-web-save-editor",
+   "deps": [
+    "font",
+    "game-tables",
+    "save"
+   ],
+   "dev_deps": [],
+   "bins": [],
+   "lib": true,
+   "modules": [
+    "editor",
+    "names"
+   ],
+   "band": "hosts",
+   "track": "engine",
+   "scope": "The site's save editor as wasm exports over <code>save</code>: load a memory card or single save in any common emulator format, edit coins, gold, party stats and item counts within the game's ranges (items named from the player's own disc), export in the same or another format. Names no engine crate. An rlib.",
+   "dependents": [
+    "web-viewer"
+   ],
+   "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-save-editor/README.md"
+  },
   "web-viewer": {
    "package": "legaia-web-viewer",
    "deps": [
@@ -5185,6 +5214,7 @@
     "web-expansion",
     "web-patcher",
     "web-play",
+    "web-save-editor",
     "xa"
    ],
    "dev_deps": [
@@ -5212,7 +5242,7 @@
    ],
    "band": "hosts",
    "track": "engine",
-   "scope": "The tool bundle every other page loads (<code>cdylib</code> over <code>web-play</code>, <code>web-patcher</code> and <code>web-expansion</code>), and its own product: the asset inspectors (disc browser, viewers, <code>.glb</code> export).",
+   "scope": "The tool bundle every other page loads (<code>cdylib</code> over <code>web-play</code>, <code>web-patcher</code>, <code>web-save-editor</code> and <code>web-expansion</code>), and its own product: the asset inspectors (disc browser, viewers, <code>.glb</code> export).",
    "dependents": [],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-viewer/README.md"
   },

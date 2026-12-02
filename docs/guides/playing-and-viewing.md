@@ -57,8 +57,8 @@ On Linux and Windows a disc image, expansion pack or memory card opened with
 arrives in the launcher as if it were dropped on its window.
 
 The launcher is one screen: a disc card at the top, the actions on the left
-(*Play*, *Play online*, *Choose disc...* / *Change disc...*, *Expansion
-pack...*, *Controls*, *Recent*, *Saves folder*, *Quit*) with a help box under them that explains whatever is
+(*Play*, *Play online*, *Choose disc...* / *Change disc...*, *Mods...*,
+*Controls*, *Recent*, *Saves folder*, *Quit*) with a help box under them that explains whatever is
 focused, and the options on the right. The header's right side carries the
 version and, under it, the keys that work the screen (*Arrows, Enter, Tab,
 Esc*), on a line no help text can push out. Once a disc validates, the screen is
@@ -300,6 +300,7 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Gameplay tweaks | Bonus equipment drops (`--equipment-drops`) | `launcher.toml` | - | off |
 | Gameplay tweaks | Save anywhere (`--save-anywhere`) | `launcher.toml` | - | off |
 | Battle tuning | EXP rate (`--exp-rate`: 1x, 1.5x, 2x, 3x, 5x, 0.5x) | `launcher.toml` | - | 1x |
+| Battle tuning | Gold rate (`--gold-rate`: 1x, 1.5x, 2x, 3x, 5x, 0.5x) | `launcher.toml` | - | 1x |
 | Battle tuning | Enemy strength (`--enemy-stat-scale`: 1x to 5x, 0.75x, 0.5x) | `launcher.toml` | - | 1x |
 | Battle tuning | Enemy attack count (`--enemy-attack-count`: 1x to 3x, 0.5x) | `launcher.toml` | - | 1x |
 | Battle tuning | Spirit AP (`--spirit-ap`: 32 is the original, negative drains) | `launcher.toml` | - | 32 |
@@ -335,7 +336,10 @@ The rows stored in `legaia-options.toml` are the game's own options: the
 launcher writes the same file the in-game keys change, so a toggle made in
 either place is the one the other shows. The `launcher.toml` rows are launch
 switches with no option behind them; the browser play page has a box for each
-(the three pacing rows sit under its *Gameplay tweaks*).
+(the three pacing rows sit under its *Gameplay tweaks*). Its address also
+takes the two rates for one visit, never stored, in the flags' grammar:
+`?exp-rate=2`, `?gold-rate=1.5x`; the selector shows the linked rate, and
+picking another drops it.
 *Original game only* starts the game retail-faithful (`play-window --retail`):
 every enhancement off for that session, the saved options untouched; the rows
 it overrides read *Original* while it is on. It also plays the original's
@@ -452,7 +456,8 @@ Windows and macOS), so key bindings (`legaia-input.toml`), options
 started; the *Saves folder* button opens it. Right-click or `Shift+Enter` on that
 button (Triangle on a controller), or dropping the file on the window, picks
 a memory card from another emulator (`.mcr`, `.mcd`, `.srm`, DexDrive `.gme`,
-single-save `.mcs`) as the save screen's **card 2**: the launcher mounts it
+VGS `.vgs`, a single save in `.mcs`, Action Replay `.psx` or raw form) as the
+save screen's **card 2**: the launcher mounts it
 through the game's own reader, says how many Legend of Legaia saves it holds
 (the disc card's first line keeps naming the card and its save count while it
 is mounted), remembers it (`card` in `launcher.toml`) and starts the game with `--card`, so
@@ -460,7 +465,10 @@ those saves load and save in place - what the browser play page's card import
 does. `Delete` on the button removes it. The last few cards are remembered
 too (`recent_cards`): the same right-click steps through those that still
 read, newest first, then offers the file dialog, so moving between two
-emulators' cards takes no browsing. While the game runs, dropping a card
+emulators' cards takes no browsing. To check or change a value on a card
+first (coins, gold, stats, items), open it in the site's
+[save editor](installing-mods.md#the-save-editor), which also converts a
+signed PSP / Vita `.vmp` or PS3 `.psv` into a card the launcher reads. While the game runs, dropping a card
 file on the game window swaps it into card 2 for the rest of the session
 (the notice line names it, or says the file is not a card); the launcher's
 remembered card is left as it was. A `.lgsf` save file dropped there (the
@@ -512,7 +520,9 @@ key at its bottom left and the play page's status line does the same.
 
 `Esc` twice quits: the first press only shows *Press Esc again to quit* at
 the bottom left of the window, and a second press within three seconds closes it,
-so a stray press does not lose an unsaved game. The browser play page ships a *different* default layout (`X` is
+so a stray press does not lose an unsaved game. The window's close button
+(or `Alt+F4`) asks the same way during a game: the first shows *Close the
+window again to quit*, a second within three seconds closes. The browser play page ships a *different* default layout (`X` is
 Circle there, `C` / `V` carry Triangle / Square, and WASD doubles the arrows),
 so a key that works in the tab is not necessarily the same button in the
 window. `config show` prints the desktop table, including any rebinding.
@@ -755,7 +765,8 @@ black.
 The view is widescreen by default: *Aspect* starts on *Match window*, so the
 picture fills the window's (or the browser window's) own shape, and a 4:3
 window looks as it always did. `4:3` is the original picture; `16:9`,
-`16:10` and `21:9` fix the shape. The widening is horizontal-plus - the same
+`16:10` and `21:9` fix the shape (`--aspect`; `--no-widescreen` plays 4:3 for
+one session). The widening is horizontal-plus - the same
 height of the world, more of it at the sides - in the field, in battle, on
 the world map and in the 3D minigames, cutscenes included. Fades, flashes
 and tints cover the whole picture; the title, movies and the menu backdrops
@@ -768,12 +779,22 @@ and the target name to the top right, spreads the field party readout across
 the top, takes dialogue boxes to the top or bottom edge, parts the pause
 menu's and the shops' two columns, and draws all of it an eighth larger
 (the menus and shops only on a screen tall enough for them), always a little
-in from the screen's edges. **Wide** does the same at the original size. **Original**
+in from the screen's edges. The save screen is one picture whose parts point
+at each other, so it stays whole in the middle (Wide Large scales it, again
+only where the screen is tall enough), and the pause menu's windows slide in
+and out at their parted places. **Wide** does the same at the original size. **Original**
 keeps everything in the middle 4:3 picture, as on a PlayStation. The
 launcher's help box, the `F12` panel and the play page show a small picture
-of each choice. On a 4:3 picture all three look the same. A modder can
-rewrite the presets with a `ui_layout.toml` file
-([expansion packs](making-expansion-packs.md#ui-layout)).
+of each choice. On a 4:3 picture all three look the same. `--ui-layout
+original|wide|wide-large` picks one for a session without storing it. A modder
+can rewrite the presets with a `ui_layout.toml` file
+([expansion packs](making-expansion-packs.md#ui-layout)), and `--ui-layout-file
+<FILE>` tries one for a session without a pack.
+
+The play page takes the same three choices from its address for one visit,
+never stored: `?aspect=16:9` (`4:3`, `16:10`, `21:9`, `window`),
+`?render-scale=native` (`window`, `2x`, `3x`, `4x`) and `?ui-layout=wide`
+(`original`, `wide-large`).
 
 *Resolution* is separate: *Window* draws at the window's size, *Native 240p*
 at the PlayStation's 240 lines at the chosen shape (426x240 at 16:9), and
@@ -1307,17 +1328,21 @@ own ([`expansion-pack.md`](../formats/expansion-pack.md)). The example pack is
 **On the desktop**, the sample pack comes with the game: the release archive carries it
 as `packs/sample.lxpack` beside the launcher
 ([`releases.md`](../tooling/releases.md#the-bundled-expansion-pack)). The
-launcher's *Expansion pack...* button steps through the packs it finds - the
-archive's `packs/` folder and the `packs/` folder in your saves folder, where
-you can drop more - and past the last one opens a file dialog for any other
+launcher's *Mods...* button opens its Mods page, which lists the packs it
+finds - the archive's `packs/` folder and the `packs/` folder in your saves
+folder, where you can drop more - with *Add a pack...* for any other
 `.lxpack` file, or the `pack.toml` inside a pack folder (dropping either on
-the window works too). The pack is checked the way the game checks it; one
-with errors is refused, and the help box lists the first few. A good pack is
-remembered in `launcher.toml` (`expansion = "..."`) and shown on the button by
-its short name (*Pack: Sample*; the manifest's `short_name`, else its name cut
-at the end); its full name, version and authors are in the help box. *Delete* or a right-click
-on the button goes back to no pack. The launcher passes the pack to the game
-as `--expansion`, which also works by hand, with a path or the id of a pack in
+the window works too). `Enter` on a pack turns it on, after any already on, so
+several packs can play as one set ([installing-mods.md](installing-mods.md#the-mods-page)).
+The pack is checked the way the game checks it; one with errors is refused,
+and the help box lists the first few. The packs on are remembered in
+`launcher.toml` (`expansion = "..."`, then `expansion_stack`) and the button
+names the first by its short name (*Pack: Sample*, *Pack: Sample +1* with
+another on; the manifest's `short_name`, else its name cut at the end); its
+full name, version and authors are in the help box. *Delete* or a right-click
+on the button turns every pack off. The launcher passes each pack to the game
+as `--expansion`, which also works by hand, repeated for several packs, with a
+path or the id of a pack in
 either folder (`legaia-engine packs` lists them):
 
 ```bash
@@ -1371,7 +1396,7 @@ version and authors; a pack that needs another pack you have not installed, or
 conflicts with one you have, says so under its row. The expansion workbench's
 *Play pack* installs the working pack in that library (replacing the
 version there) and opens the play page on it, and `End` on the play page
-reloads the library's copy in place. *Unload* goes back to the game as it
+reloads the library's copy in place. *Disable* goes back to the game as it
 shipped.
 
 With a pack loaded:

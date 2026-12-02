@@ -773,7 +773,15 @@ dispatched.
 So a monster's whole-party move still lands on the standing member's seat, and any move whose module waits for the
 party to settle (Neo Star Slash, Chaos Breath, Doomsday's arm `0x0C`, the
 [same walk](../../subsystems/cast-module.md#twelve-capture-class-bodies-with-full-ports)) hangs
-the battle. A single-target pick was not seen while the member stood. Grade `capture` (poked speed, HP and kill
+the battle. A single-target move never lands there. The picker `FUN_801E9FD4` draws a party seat as
+`rand() % ctx[+0]` with no HP test (`0x801EA1A8..0x801EA1F8`, `0x801EA8CC..0x801EA918`), so it can name the
+standing seat, but the redirect `FUN_801DB124` runs on every monster pick straight after it (`0x801DAF48..0x801DAF50`)
+and reads liveness as `+0x14C != 0` (`0x801DB17C`): a strike always, and a cast whose class byte is `0x0A` or more,
+is re-drawn until the seat has HP (`0x801DB210..0x801DB274`). The records under `0x0A` that keep a dead party seat
+are ally heals and revives (Heal, Revive, Vera, Orb, Spoon and the internal tiers), which no monster aims at the
+party, and the status retarget `FUN_801E7320` re-draws on the same HP test (`0x801E73D0`). The port's re-aim reads
+the same liveness (`World::redirect_dead_battle_target`, HP `!= 0`). Grade `disassembly`. The capture runs are
+grade `capture` (poked speed, HP and kill
 roll; the Lippian Flute and Phoenix injected): `forced_battle.py --state gaza2_card_first_menu --inject
 0:1:0x98:2:1:1 --inject 1:1:0x80:2:1:1 --setreg 0x801F6B18:v0=0:1@29`, the Phoenix inject dropped for the hang.
 
@@ -801,7 +809,6 @@ Lippian Flute and press Left. A breakpoint at `0x801D2630` shows `v0` in `0..2`.
 
 ### Open questions
 
-- Whether a monster's single-target pick can choose the standing member's seat.
 - The outcome matrix was observed on the USA release; other builds are unread.
 
 ## Coin vendor purchases past 99 (Japanese release)
@@ -1045,7 +1052,7 @@ after `0x380`, so the 11-fight cut lasts until that Floating Castle scene. Grade
 |---|---|---|
 | `0x378` | 8 | `map03` P2[15] and scripts in nine other scenes |
 | `0x382` | 11 | `taiku` P2[16] (Zora's Floating Castle), the one story site; ten more are developer warp menus |
-| `0x471` | 12 | `chitei2` P1[0] only (Jette's Fortress), once `0x470` is set by a staged fight that precedes the Jette fight |
+| `0x471` | 12 | `chitei2` P1[0] only (Jette's Fortress), on the first scene entry after the Jette fight |
 
 The Icon is the only item the arena program grants. The dome's forfeit prize does not share the fault: its scene gives
 the item with a real give-item instruction next to its own flag.
@@ -1059,11 +1066,12 @@ From a save with flag `0x471` clear, win the Master course. It ends after fight 
 The counter-test: clear that bit, set `0x471`, win thirteen fights, and the item arrives. Clearing bit `0x10` at
 `0x80085831` repairs an affected save.
 
-### Open questions
-
-- Whether the party can leave Jette's Fortress between the setting of `0x471` and the Jette fight. The flag is set
-  by `chitei2`'s scene-entry script P1[0] at `+0x0151` once `0x470` is set, so the question is whether any exit of
-  `chitei2` is open between that staged fight and Jette; walking it from a save made inside the fortress answers it.
+The 12-fight cut lasts exactly until Jette is beaten. `chitei2`'s scene-entry script P1[0] sets `0x471` at
+`+0x0151` when `0x470` is set (`74 70` at `+0x014A`), and the one setter of `0x470` is the first instruction of the
+Jette record P2[11] (`54 70` at `+0x0018`, PROT 706), whose `3E FF 0C` at `+0x1333` stages formation row 12, Jette
+alone (monster 170). No scene loads between the two inside that record, so P1[0] first sees `0x470` on the scene
+entry that follows the fight, and there is no stretch with `0x471` set and Jette still standing. Grade `disc data`
+(decoded scripts and formation table).
 
 ## The Throw Out confirm loses its count
 

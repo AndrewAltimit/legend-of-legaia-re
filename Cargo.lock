@@ -3450,6 +3450,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "legaia-web-save-editor"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "legaia-font",
+ "legaia-game-tables",
+ "legaia-save",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "legaia-web-viewer"
 version = "0.1.0"
 dependencies = [
@@ -3484,6 +3496,7 @@ dependencies = [
  "legaia-web-expansion",
  "legaia-web-patcher",
  "legaia-web-play",
+ "legaia-web-save-editor",
  "psx-iso",
  "psx-lzs",
  "psx-mdec",

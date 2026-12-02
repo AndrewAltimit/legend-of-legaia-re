@@ -288,6 +288,7 @@ unless asked for:
 | `--oscillating-ap [DAMAGE_PCT]` | every battle, deal each Tactical Art at random onto the **cost** side (retail) or the **grant** side (castable at any AP, gives its AP back, deals `DAMAGE_PCT` percent of its damage); re-rolled per art per battle, and the in-battle arts list shows a grant-side art as `0` AP. Mutually exclusive with every other arena feature | single value 0..=100, default 20 | [Oscillating AP costs](#oscillating-ap-costs) |
 | `--enemy-stat-scale MULT`, `STAT=MULT,...` or `GROUP:SCALE\|...` | scale enemy combat stats (HP / MP / ATK / UDF / LDF / INT / SPD), story bosses included; one number scales all seven, a `stat=mult` list scales only what it names, and a `regular:`/`boss:` split gives random encounters and set-pieces their own scale. Nothing moves between monsters, and EXP / gold / drops are untouched | each value 0.1..=5 | [Enemy difficulty scale](#enemy-difficulty-scale) |
 | `--exp-scale MULT` | scale every monster's base EXP reward - the victory payout, its party split and the `--flee-exp` grant all read the scaled field; gold and drops stay retail | 0.1..=5 | [Experience multiplier](#experience-multiplier) |
+| `--gold-scale MULT` | scale every monster's base gold reward - the victory payout's halvings and the Golden Book bonus apply on top; EXP and drops stay retail | 0.1..=5 | [Gold multiplier](#gold-multiplier) |
 | `--seru-catch-rate PCT` | override every capturable Seru's catch chance with one flat percent (the odds a killing blow absorbs its magic; retail 1..=80% per monster); only the 63 capturable records are touched | 0..=100 | [Seru catch rate](#seru-catch-rate) |
 | `--enemy-attack-count MULT` | scale how many hits enemies land with their standard attacks - divides each attack entry's AGL price so the per-round AGL gauge affords proportionally more (or fewer) strikes; a retail attacker always keeps at least one hit per turn | 0.1..=5 | [Enemy attack count](#enemy-attack-count) |
 
@@ -677,13 +678,15 @@ on a real disc by `tests/encounter_patch_real.rs`
 | `kingdom` | every monster in the scene's **kingdom** (Drake / Sebucus / Karisto) | "within a region": late Drake monsters can appear in early Drake, but nothing crosses a kingdom boundary. |
 | `world` | every monster on the disc | "across regions": a late-game Karisto monster can appear in the opening Drake caves. |
 
-A scene's kingdom is the kingdom whose leg of the story it is played in: for a
-first visit, the kingdom whose overworld (`map01` / `map02` / `map03`) leads to
-it; the late-story returns to Drake ground (`jou`, Rim Elm under the Juggernaut;
-`town0d`; the `ed*` endings) count with Karisto, whose monsters their tables
-carry. The partition is a table keyed by CDNAME label in
-[`kingdom`](../../crates/patcher/src/kingdom.rs), resolved against the user's
-disc at runtime (entry index to CDNAME block to label).
+A scene's kingdom is the kingdom whose leg of the story it is played in: the
+kingdom of the nearest overworld (`map01` / `map02` / `map03`) its doors are
+reached from. The late-story returns to Drake ground (`jou`, Rim Elm under the
+Juggernaut; `edteien`, the first ending beat) count with Karisto although
+`map01`'s doors lead to them, and so does everything reached through them (the
+Bio Castle, the ending chain) or from Karisto ground (`town0d`, the Rim Elm
+revisit past Conkram's ending leads to). The partition is a table keyed by
+CDNAME label in [`kingdom`](../../crates/patcher/src/kingdom.rs), resolved
+against the user's disc at runtime (entry index to CDNAME block to label).
 
 The CDNAME block order cannot stand in for that table. The blocks after `map01`
 are not all Sebucus: `garmel` (Zeto's Dungeon), `vozz` (East Voz Forest),
@@ -691,12 +694,29 @@ are not all Sebucus: `garmel` (Zeto's Dungeon), `vozz` (East Voz Forest),
 are Drake scenes `map01`'s doors lead to, `conc` is past Conkram, and `tower`,
 `teien`, the Fire Path and Mt. Letona are Sebucus scenes filed after `map02`. A
 partition on the overworlds' block positions put Mt. Rikuroa, the second dungeon
-of the game, in the Sebucus pool, where it drew Nova, Nova Lv2 and High Gomboo.
-`tests/encounter_scope_real.rs` (`kingdom_table_matches_overworld_doors`) holds
-the table to the disc: every scene an overworld's `0x3F` door leads to carries
-the earliest such overworld's kingdom, apart from the named late-story returns,
-and every scene with a random encounter is tagged. A scene the table does not
-name keeps to its own monsters and donates none.
+of the game, in the Sebucus pool, where it drew Nova, Nova Lv2 and High Gomboo;
+it put past Conkram there too, so every Sebucus area (Jeremi, Ratayu, the Fire
+Path) could draw Kemaro Lv2 and Slippery, past Conkram's monsters (Kemaro Lv2 is
+also a Jette's Fortress monster). Patches made with the patcher releases before v1.44.0 carry
+that partition.
+
+`tests/encounter_scope_real.rs` holds the table to the disc's own door graph
+(`kingdom_table_matches_door_graph`): a breadth-first walk over every scene
+MAN's `0x3F` scene-change doors, seeded at the three overworlds and at the named
+late-story returns, gives each scene the kingdom of its nearest seed, and every
+scene with a random encounter must be tagged with that kingdom. The walk never
+steps through an overworld, a return, or `dream` (Noa's Dreams, whose doors
+hand the player back to an inn in any kingdom); the two encounter scenes no
+door leads into take a sibling's kingdom (`rikuroa2` Mt. Rikuroa's, `edbalden`
+the ending beat its door leads to). `kingdom_scope_cells_draw_only_home_monsters_many_seeds`
+then randomizes under `kingdom` scope (both modes, eight seeds, solo-strong on)
+and requires every cell on the patched disc to seat only monsters whose retail
+encounters place them in that cell's kingdom, with both kingdoms taken from the
+door walk rather than the table. In the browser,
+`balanced_kingdom_scope_keeps_every_cell_in_its_kingdom` (`crates/web-patcher`)
+runs the page's own stage driver with the Balanced preset's options, door
+shuffles included, and checks the finished image the same way. A scene the
+table does not name keeps to its own monsters and donates none.
 
 `kingdom` scope needs `CDNAME.TXT`; `world` does not. The wider pools rely on the
 battle loader streaming a monster's archive slot on demand by id, so an
@@ -1016,6 +1036,18 @@ Seedless and idempotent; each edit re-packs the monster's slot through the
 same-size machinery ([Re-pack slack](randomizer-internals.md#re-pack-slack)), so it composes with the
 drop / stat passes on the same archive. Module `rewards`; apply
 `apply::scale_monster_exp`; disc oracle `tests/rewards_real.rs`.
+
+### Gold multiplier
+
+`--gold-scale` multiplies every populated monster's **base gold reward** - the
+`u16` at decoded-record `+0x44` in the same archive - by `0.1x`..`5x` (retail
+`1`). The victory-spoils routine `FUN_8004E568` sums it `>> 1` across dead,
+uncaptured enemies, adds the Golden Book's +25% and halves the total, so the
+purse scales through those same steps. Same parser, range, rounding and
+clamps as `--exp-scale`; EXP, drops and stats are untouched. Seedless,
+idempotent, same-size slot re-pack. Module `rewards`; apply
+`apply::scale_monster_gold`; disc oracle `tests/rewards_real.rs`. The engine
+twin is the play hosts' Gold rate (`WorldToggles::gold_rate_permille`).
 
 ### Seru catch rate
 

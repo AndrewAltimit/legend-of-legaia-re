@@ -1439,6 +1439,16 @@ Rects are `(u, v, w, h)` in the 256x192 sheet; exported as
 | Left edge | (6, 8) | (160, 4, 4, 21) |
 | Right edge | (83, 8) | (188, 4, 4, 21) |
 
+The side cell is `4 x 24` (`v 4..28`, between the corners), and a window
+stacks it down each side at a 24-row stride with the last tile cut short,
+as the top edge strides across. This panel's 21-row interior is that one
+short tile; the info panel's 72-row interior is three whole ones
+(`load_grid_endgame_card`'s display list: `SPRT 4x24` at `y 140 / 164 /
+188`), and so is every pause-menu and shop window side. The port's
+`OVERLAY_SYSTEM_UI_PANEL_LEFT` / `_RIGHT` are the whole cell; a port that
+stacked 21-row tiles repeated the side texture on a 21-row period, one
+texel column on each side of every tall window off retail's.
+
 ### Live screen geometry
 
 Read off the GP0 draw list of the running load screen:
@@ -1751,6 +1761,12 @@ Per-character columns iterate `i = 0..slot_buf[+0x28]`, column base
 | `LV` marker / level | `FUN_8002C488(x, y, 0xA)` / `FUN_80034B78(lv, 2, x + 0x20, y)` | `+0` / `+32` | `s3 + 13` |
 | `HP` marker / current / `/` / max | `0x3F` / `(cur, 4, x + 0x10)` / glyph 6 / `(max, 4, x + 0x3D)` | `+0` / `+16` / `+49` / `+61` | `s3 + 26` |
 | `MP` marker / current / `/` / max | `0x40` / `(cur, 3, x + 0x18)` / glyph 6 / `(max, 3, x + 0x45)` | `+0` / `+24` / `+49` / `+69` | `s3 + 39` |
+
+The `/` is `FUN_8003C1F8` glyph 6, the glyph page's 8x12 cell at
+`(0x80, 0xD0)` (a `SPRT` at the pen, CLUT `0x7F8D`), not the battle strip's
+8x16 sheet slash: that one's outline carries a texel right of each step of
+the stroke, which the glyph cell leaves clear. The port draws it off the
+font's glyph page, in the panel's text half.
 
 Every number is the HUD's 8x12 numeral cell (`FUN_80034B78`, texel row
 `0xD0`), filled from the right of a fixed field: the level in 2 cells, HP in

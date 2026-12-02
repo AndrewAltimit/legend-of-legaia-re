@@ -426,6 +426,21 @@ if command -v luajit >/dev/null 2>&1; then
     fi
 fi
 
+# A headless cold boot runs windowed on a private X server instead of -no-ui.
+# Under -no-ui there is no GL context, and the software GPU's vblank
+# (SoftGPU::updateDisplay, src/gpu/soft/gpu.cc) calls glClearColor whenever the
+# guest has the display disabled - which a cold boot does during its init, so
+# the emulator jumps to a null pointer a few frames in. A save state resumes
+# with the display on and never reaches that branch.
+COLD_XVFB=0
+if [[ "$HEADLESS" == "1" && "${LEGAIA_NO_SSTATE:-0}" == "1" ]]; then
+    command -v xvfb-run >/dev/null \
+        || { echo "ERROR: a --headless cold boot needs xvfb-run (-no-ui crashes the software GPU)" >&2; exit 2; }
+    COLD_XVFB=1
+fi
+LAUNCH=()
+[[ "$COLD_XVFB" == "1" ]] && LAUNCH=(xvfb-run -a)
+
 # ---------- banner ----------
 {
     echo "=== run_probe.sh ==="
@@ -454,7 +469,9 @@ fi
     else
         echo "  mode       : interpreter+debugger (Lua BPs fire)"
     fi
-    if [[ "$TURBO" == "1" ]]; then
+    if [[ "$COLD_XVFB" == "1" ]]; then
+        echo "  display    : xvfb-run (a --headless cold boot: -no-ui crashes the software GPU)"
+    elif [[ "$TURBO" == "1" ]]; then
         echo "  display    : none (--turbo, scaler $_scaler: not for measured recordings)"
     elif [[ "$HEADLESS" == "1" ]]; then
         echo "  display    : none (--headless)"
@@ -487,7 +504,7 @@ emu_flags=(-bios "$LEGAIA_BIOS" -iso "$LEGAIA_ISO" -run -stdout -dofile "$LEGAIA
 if [[ "${LEGAIA_FASTBOOT:-0}" == "1" ]]; then
     emu_flags=(-fastboot "${emu_flags[@]}")
 fi
-if [[ "$HEADLESS" == "1" ]]; then
+if [[ "$HEADLESS" == "1" && "$COLD_XVFB" == "0" ]]; then
     emu_flags=(-no-ui "${emu_flags[@]}")
 fi
 if [[ "$ISOLATE_CONFIG" == "1" ]]; then
@@ -527,14 +544,14 @@ fi
 # backtrace in the log instead of just "(core dumped)". Runs at full
 # speed until a signal fires; no interaction needed.
 if [[ "${LEGAIA_GDB:-0}" == "1" ]]; then
-    gdb -batch -q \
+    "${LAUNCH[@]}" gdb -batch -q \
         -ex "set exec-wrapper stdbuf -oL -eL" \
         -ex run \
         -ex "thread apply all bt" \
         --args "$PCSX_REDUX" "${emu_flags[@]}" >> "$LOG_FILE" 2>&1
     EXIT=$?
 else
-    stdbuf -oL -eL "$PCSX_REDUX" "${emu_flags[@]}" >> "$LOG_FILE" 2>&1 < /dev/null &
+    stdbuf -oL -eL "${LAUNCH[@]}" "$PCSX_REDUX" "${emu_flags[@]}" >> "$LOG_FILE" 2>&1 < /dev/null &
     EMU_PID=$!
     # A probe that dies at load leaves the emulator running with nothing to end it.
     (

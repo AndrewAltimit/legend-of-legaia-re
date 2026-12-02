@@ -1111,6 +1111,11 @@ pub struct BattleState {
     /// (`World::note_derived_units`), read while
     /// `WorldToggles::battle_derived_frame_cost` is up. `None` before the first.
     pub derived_units: Option<crate::derived_cost::DerivedUnits>,
+    /// The HUD's retained surfaces on the frame the census counted
+    /// (`World::note_hud_surfaces`), which the leaves price through the
+    /// template tick's packets (`frame_clock::hud_template_work`). `None`
+    /// before the first census.
+    pub hud_surfaces: Option<crate::frame_clock::HudSurfaces>,
     /// What the last ring push's census priced the frame at under both
     /// pricings, whichever one the push took, for the cast recorder:
     /// `(pushes, leaf work, derived work, derived terms)`. A diagnostic.
@@ -1543,6 +1548,11 @@ pub struct BattleState {
     /// as the retail per-frame call does. Hosts draw it through
     /// `legaia_render_kernels::streak_pass::clip_ribbon_quads`.
     pub clip_ribbon: Option<ClipRibbon>,
+    /// The GTE view the last battle-cadence anim pass drew through: the
+    /// matrix the GTE still holds when the next pass's clip sweep
+    /// (`FUN_8004CE2C`) runs, ahead of that frame's camera load, so the
+    /// tag-`0x67` ribbon projects through it (`World::deal_clip_ribbon`).
+    pub clip_ribbon_view: Option<legaia_render_kernels::gte::FieldGteView>,
     /// The packets this pass's tag-`0x67` ribbon call built
     /// (`World::deal_clip_ribbon`, on the game's stream through the battle
     /// view), drawn as built. `None` on a pass without the call.
@@ -1617,6 +1627,13 @@ pub struct BattleState {
     /// a cast that holds `ctx[+0x278]` bit 0 once the ambient sits on its
     /// floor (PROT 0927's `3`) takes the grid off the screen.
     pub ground_grid_drawn: bool,
+    /// Whether the last `FUN_80050120` pass armed the screen wash
+    /// `FUN_8004695C(0x141414)` (`0x80050884..0x800508B4`): the backdrop
+    /// pair at its full weight, the pass skipping its colour stores and
+    /// `ctx[+0x243] == 2`, the latch a Super / Miracle Art's solo clip
+    /// raises. `World::tick_battle_ambient` sets it on each pass; hosts read
+    /// it through `World::cast_armed_wash`.
+    pub art_wash_armed: bool,
     /// Whether the frame driver has yet to register this fight's stage. The
     /// stage loader `FUN_800513F0` - the call that seeds the ambient base's
     /// floor (`sw v1,0x890(v0)` at `0x80051C84`) - runs from `FUN_80046A20`
@@ -2137,6 +2154,7 @@ impl BattleState {
             floor_clip_walk: 0,
             me_decode_cycles: 0,
             derived_units: None,
+            hud_surfaces: None,
             price_diag: None,
             shadow_price_due: false,
             shadow_cost: 0,
@@ -2214,6 +2232,7 @@ impl BattleState {
             return_mode: SceneMode::Field,
             field_camera_reseat: false,
             clip_ribbon: None,
+            clip_ribbon_view: None,
             clip_ribbon_quads: None,
             cast_ribbons: None,
             cast_ribbon_seeds: None,
@@ -2226,6 +2245,7 @@ impl BattleState {
             ambient_stored: legaia_engine_battle_vm::battle_ground_grid::GRID_FAR_BASE_NEUTRAL,
             backdrop_cue: 0,
             ground_grid_drawn: true,
+            art_wash_armed: false,
             stage_registration_pending: false,
             entry_fade_white: false,
             intro_rand_state: 0,

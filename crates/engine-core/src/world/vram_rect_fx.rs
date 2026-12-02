@@ -74,6 +74,11 @@ impl World {
         self.ambient.vram_rect_copies.extend_from_slice(calls);
     }
 
+    /// The rect copies queued since the last drain, in issue order.
+    pub fn queued_vram_rect_copies(&self) -> &[RectCopyCall] {
+        &self.ambient.vram_rect_copies
+    }
+
     /// Drain the queued rect copies into `vram`. Returns `true` when anything
     /// was copied, which is the host's signal to re-upload its GPU mirror -
     /// the same contract [`Self::apply_script_vram_moves`] has.

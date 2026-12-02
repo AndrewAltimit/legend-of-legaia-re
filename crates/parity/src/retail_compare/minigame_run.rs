@@ -746,6 +746,12 @@ fn departure_scene(
 /// re-engage of P1[51..=56]): a raised one parks the floor's track.
 const CASINO_SEAT_LATCHES: [u16; 3] = [0x4B6, 0x4B7, 0x4B8];
 
+/// The dance hall's sign-up latches (`koin3` P1[0] `+0x16D..0x185`, the
+/// `75 9B` / `75 9C` tests ahead of the `0x35` park and the `44 56` / `44 57`
+/// spawns): the sign-up raises one before the warp, and an entry that reads
+/// it raised parks the hall's track and spawns the contest's return record.
+const DANCE_SIGN_UP_LATCHES: [u16; 2] = [0x59B, 0x59C];
+
 /// The engine side of a seeded minigame state.
 struct EngineMinigame {
     mode: SceneMode,
@@ -815,8 +821,16 @@ fn run_engine_minigame(
     // floor's entry chose the track: lowered for the entry, the floor plays
     // the `2018` it played on retail where its raised arms park the track
     // (`koin1` P1[0] `+0xEF..0x10C`). The listener's seat alone.
-    let seat_latches: Vec<u16> = if listening && departure == "koin1" {
-        CASINO_SEAT_LATCHES
+    // The dance hall's sign-up latch is the same shape: raised by the
+    // sign-up host before the warp, after `koin3`'s entry started `2055`,
+    // which retail's count-in still holds paused on the field source.
+    let latches: &[u16] = match departure {
+        "koin1" => &CASINO_SEAT_LATCHES,
+        "koin3" => &DANCE_SIGN_UP_LATCHES,
+        _ => &[],
+    };
+    let seat_latches: Vec<u16> = if listening {
+        latches
             .iter()
             .copied()
             .filter(|&f| super::save_flags::system_flag_held(&save, f))

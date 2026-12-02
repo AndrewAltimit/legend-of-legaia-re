@@ -40,7 +40,7 @@
       <tr><td>Plays on</td><td>Any emulator or console</td><td>The port, native or browser</td></tr>
       <tr><td>Bound by</td><td>Retail's code, sector sizes, free space</td><td>The engine's own limits</td></tr>
       <tr><td>Shared as</td><td>A seed or a PPF</td><td>A pack folder or one <code>.lxpack</code></td></tr>
-      <tr><td>Turned off by</td><td>Using the unpatched disc</td><td><em>Unload</em>, or not loading it</td></tr>
+      <tr><td>Turned off by</td><td>Using the unpatched disc</td><td><em>Disable</em> (the play page) or turning it off on the Mods page</td></tr>
     </tbody>
   </table>
   <p>Both share one rule: nothing that ships contains the disc's bytes.</p>
@@ -141,16 +141,16 @@
   <h2>How a pack reaches the engine</h2>
   <p>Both hosts end in the same call. The native window takes a pack folder or an <code>.lxpack</code>; the browser page takes an <code>.lxpack</code> (a file pick, or the bundle the workbench hands over). Each validates it - a pack with errors is refused, with the first few named - and activates it through <code>SceneHost::activate_expansion_pack</code>, which is <code>World::activate_expansion</code>: the battle tables compile, the XP curve swaps, the quest runtime adopts any progress a save kept for the pack.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two hosts, one activation path. Native: the launcher's Expansion pack button or play-window --expansion with a folder or an .lxpack. Browser: the play page's Load expansion input, or the workbench's Play pack hand-off through IndexedDB, both reaching LegaiaRuntime.load_expansion. Both validate the files and call SceneHost.activate_expansion_pack, which is World.activate_expansion. From there New Game, Continue, entrances, the Journal's Travel page and the direct map entries play with the pack.">
+    <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two hosts, one activation path. Native: the launcher's Mods page or play-window --expansion with a folder or an .lxpack. Browser: the play page's Mods panel, or the workbench's Play pack hand-off through IndexedDB, both reaching LegaiaRuntime.load_expansion. Both validate the files and call SceneHost.activate_expansion_pack, which is World.activate_expansion. From there New Game, Continue, entrances, the Journal's Travel page and the direct map entries play with the pack.">
       <defs><marker id="xh-arrow2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-edge-label" x="10" y="20">native window</text>
       <rect class="dg-node" x="10" y="28" width="200" height="44" rx="4"/>
-      <text class="dg-label" x="110" y="46">Launcher button</text><text class="dg-sub" x="110" y="62">folder or .lxpack</text>
+      <text class="dg-label" x="110" y="46">Launcher Mods page</text><text class="dg-sub" x="110" y="62">folder or .lxpack</text>
       <rect class="dg-node" x="10" y="80" width="200" height="44" rx="4"/>
       <text class="dg-label" x="110" y="98">--expansion PATH</text><text class="dg-sub" x="110" y="114">[--map ID]</text>
       <text class="dg-edge-label" x="10" y="156">browser play page</text>
       <rect class="dg-node" x="10" y="164" width="200" height="44" rx="4"/>
-      <text class="dg-label" x="110" y="182">Load expansion</text><text class="dg-sub" x="110" y="198">.lxpack file input</text>
+      <text class="dg-label" x="110" y="182">Mods panel</text><text class="dg-sub" x="110" y="198">install an .lxpack</text>
       <rect class="dg-node" x="10" y="216" width="200" height="44" rx="4"/>
       <text class="dg-label" x="110" y="234">Workbench hand-off</text><text class="dg-sub" x="110" y="250">play.html?expansion=1</text>
       <rect class="dg-node" x="250" y="190" width="150" height="44" rx="4"/>

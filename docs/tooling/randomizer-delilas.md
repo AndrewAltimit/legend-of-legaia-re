@@ -59,7 +59,7 @@ flowchart TD
     confirm --> flags["set 0x509; clear 0x536/0x537/0x538; set 0x539"]
     flags --> warp["arena warp (op 3E 69)"]
     warp --> seed["arena seed hook 0x801CEBCC: 0x539 -> course 3, clear 0x539"]
-    seed --> r0["round 0, course word 0x131: Che + Lu (slim clones)"]
+    seed --> r0["round 0, course word 0x131: Lu + Che (slim clones)"]
     r0 -->|"win"| r1["round 1, course word 0x132: Gi"]
     r0 -->|"loss"| lose["dome loss scenes: winnings halved, back to Sol"]
     r1 -->|"loss"| lose
@@ -113,8 +113,8 @@ added by same-size edits there plus caves in SCUS.
 | Hub actor template | relocated into a SCUS routine cave | it occupied the course-3 descriptor slot; its one `lui`/`addiu` reference is repointed |
 | Roster | SCUS cave | Gi / Che / Lu, with the dome's own name strings |
 | Payout detour | `FUN_801D0F60` @ `0x801D1118` (settlement payout-table load) | returns 5000 for course 3 |
-| Display detour | `FUN_801D1184` @ `0x801D125C` (results screen) | shows the same 5000 in the winnings-display variable `DAT_801D1AAC` |
-| Reward detour | `0x801D114C` (post-payout `s0` staging) | grants the reward item(s); routine at `0x800352EC` |
+| Intermission score detour | `FUN_801D1184` @ `0x801D1258` (between-leg score read) | scores 0 for course 3 in `DAT_801D1AAC`, which the tally screen pays into the tally |
+| Reward detour | `0x801D1148` (the settle's `lui s0` join) | grants the reward item(s) on a won course-3 settle; routine at `0x800352EC` |
 
 Design facts behind those rows:
 
@@ -131,13 +131,32 @@ Design facts behind those rows:
   exits to the field. Every retail seed (`0x101` / `0x111` / `0x321`) carries
   it.
 - **Payout.** Courses 0-2 pay from `0x801D1860 + course*0x40 + (round-1)*4`;
-  course 3 indexes past that table into bytes that read 0. The payout load sits
-  behind the settlement's cleared latch (`DAT_801D1ADC`, raised only on
-  *course exhausted and survived*), so a loss pays nothing and retail's
-  halve-the-winnings-on-a-loss behaviour is untouched. The results screen reads
-  the payout table a second time on its own, hence the display-only detour; its
-  override lives over `FUN_800260DC`, the SCUS per-mode camera preset, a
-  zero-reference function.
+  course 3 indexes past that 3-course table into the round roster that follows
+  it. The settlement's payout load sits behind the cleared latch
+  (`DAT_801D1ADC`, raised only on *course exhausted and survived*), so a loss
+  pays nothing and retail's halve-the-winnings-on-a-loss behaviour is
+  untouched.
+- **The intermission pays too.** The table has a second reader: after every leg
+  but the last, `FUN_801D1184` stages the leg's cell in `DAT_801D1AAC` and the
+  tally screen drains it into the tally (`0x801CF244..0x801CF288`) - it is a
+  payment, not a display. Unhooked, the course-3 intermission after the Che and
+  Lu leg reads roster 0's name pointer `0x801CE864` (about 2.1 billion), which
+  the settlement then banks into the casino coins `0x800845A4`: the bank passes
+  `i32::MAX` into a count the game treats as negative, and the exit's signed 9,999,999
+  clamp never fires. The detour makes that read score 0 for course 3, so the
+  course pays its 5000 once, at the settlement. It sits on the course add
+  `addu v0,v0,v1` at `0x801D1258`, whose delay slot (the base add) leaves `v1 =
+  course << 6` intact for the test; its override lives over `FUN_800260DC`, the
+  SCUS per-mode camera preset, a zero-reference function. An earlier build
+  hooked one word later, putting the stock table read `lw v1,0(v0)` in the
+  delay slot, so the course test read the loaded word and never matched; a
+  re-run of the patcher over such an image moves the hook
+  (`DomeInjection::plan_display_refresh`). A save that build broke is repaired
+  in the site's save editor (`crates/web-save-editor`), which flags a bank
+  outside `0..=9,999,999` and whose fix (`legaia_save::coin_repair`) takes the
+  pointer payout `0x801CE864` off when that leaves the clear's own 5000 on top
+  of an in-range bank, and clamps to the cap otherwise
+  ([installing mods](../guides/installing-mods.md#coins-lost-to-an-older-delilas-challenge)).
 - **The quit residue.** The arena hub's round-end routing (`0x801CEE44`) reads
   the koin1 menu-selection residue at `0x80084448` and treats the value **4**
   as "the player chose quit", clearing the win latch and zeroing the winnings.
@@ -186,6 +205,18 @@ The fix streams **slim clones** without touching the originals.
   register, so the hook cannot sit on it). They add 27 to the id **for the
   archive fetch only**, and only while the course word reads `0x131`. Every
   other battle streams the untouched originals.
+- **Lu holds seat 0, Che seat 1.** Lu's Plasma Strike (PROT 0960) reads the
+  monster record table's first entry, `*0x801C9348` (seat 3), takes word 32
+  (`+0x80`) as a pointer and stores through it at two sites (`0x801F7BF8..`,
+  `0x801F85E4..`). Retail only casts it from seat 0, where that word is Lu's own
+  fixed-up entry pointer (16 entries). Che's block has 12, so her `+0x80` is the
+  middle of her name (`"Deli"`) and the store lands at `0x696C6550`: an
+  unmapped address, a bus error on hardware, a debugger pause on PCSX-Redux,
+  and silently dropped by more lenient emulators. The roster therefore names Lu
+  for round 0 and the seat routine adds Che beside her; Che's module (PROT
+  0959) addresses its caster by seat and never reads the table. Earlier builds
+  seated Che first; a re-run of the patcher moves the pair
+  (`dome::plan_roster_refresh`).
 
 ### Battle-rule edits the course needs
 
@@ -271,17 +302,31 @@ runs are live-table padding. See
   lands in the arena, the course runs its roster one round at a time, a lost
   leg routes through the dome's own loss scenes back to the venue, and
   settlement is benign.
-- **Static + disc-oracle only**: the 5000-coin payout hook and the custom-item
-  prize.
+- **Interpreter oracle**: `parity` `delilas_reward_settle_real` runs the
+  patched intermission scorer and settlement in `psx-retail-exec`, alone and
+  under the Balanced preset's other cave features: the intermission scores 0,
+  a won contest banks the tally plus 5000 (the 9,999,999 cap included) and
+  gives the reward once, a lost one halves and a run zeroes the tally with no
+  reward, and every retail course scores and settles byte-for-byte as on the
+  retail disc.
+- **Emulator**: `autorun_delilas_reward_trace.lua` with `LEGAIA_COURSE3=1`
+  (the koin1 arm's flags and picker residue) and `LEGAIA_SCUS_POKES` runs the
+  whole course on PCSX-Redux from a retail field state and logs the tally and
+  coin bank at each mode change.
 
 ### Completion reward - a Honey, or three custom items
 
-A winning course settle grants a reward alongside the 5000 coins. The grant
-rides the settle's own latch-gated winning arm (the path that pays the coins
-and, on the Master course, the retail War God Icon): a two-word detour at
-`0x801D114C` into a routine in the AI-block cave's tail (`0x800352EC`), which
-runs one `FUN_800421D4(id, 1)` give per reward item when the settling course is
-3 and then replays the displaced pair (`custom_items::assemble_grant_routine_for`).
+A winning course settle grants a reward alongside the 5000 coins. The grant is
+a one-word detour at the settle's `lui s0,0x8007` (`0x801D1148`) into a
+routine in the AI-block cave's tail (`0x800352EC`), which runs one
+`FUN_800421D4(id, 1)` give per reward item when the cleared latch
+`DAT_801D1ADC` is up and the settling course is 3, then rebuilds `s0` and
+rejoins the stock `jal 0x800266E0` (`custom_items::assemble_grant_routine_for`).
+`0x801D1148` is a join, not the winning arm: the latch-down branch of a lost or
+abandoned contest lands there too, so the latch test is what keeps a loss from
+paying the reward. An earlier build tested the course alone at `0x801D114C`
+and handed the reward out on a loss; a re-run of the patcher over such an image
+moves the hook and keeps the reward it already carried (`plan_grant`).
 
 | `--custom-items` | Reward | What is written |
 |---|---|---|
@@ -328,15 +373,31 @@ retail.
 - An item that casts a sibling signature attack is not shipped; see
   [Casting a sibling signature attack from a party slot](#casting-a-sibling-signature-attack-from-a-party-slot).
 
-**Cave discipline.** New code goes where the course's does: the class-14 Point
-Card arm (reachable code with no reachable data), three more zero-reference
-SCUS functions, and the tails of the course's own two caves. One extra rule
-applies: **a claimed cave must also survive a cold boot.** The zero-reference
+**Cave discipline.** New code goes where the course's does: five zero-reference
+SCUS functions (`FUN_80025054`, `FUN_8003EDAC`, `FUN_8003F210`, `FUN_80035764`
+for the Fury Bloom arm, `FUN_80055974` for the MP-deduct skip and the three
+descriptions) and the tails of the course's own two caves.
+
+**A routine no descriptor names is not a cave.** The applier's class-14 arm
+(`0x8004209C..0x800421A0`) has no effect descriptor, but it is the Point Card
+strike: battle action state `0x3E` reaches it by item id `0xFE`
+([item-effect-table.md](../formats/item-effect-table.md)). Fury Bloom once
+lived there, and every Point Card used in battle then ran Fury Bloom instead -
+no damage, the heal-item chime, the bank untouched. `point_card_strike_real`
+runs the patched executable's arm in `psx-retail-exec` after every
+battle-side feature, and the web patcher's byte pin holds its bytes to
+retail for each option set.
+
+One extra rule applies: **a claimed cave must also survive a cold boot.** The zero-reference
 libapi VBlank-tier slot `FUN_800605C8` passes every static scan and every
 save-state probe, yet the kernel invokes it during boot init, and a disc that
 overwrites it parks at the PS1 logo
 ([`re-do-not-re-walk.md`](../reference/re-do-not-re-walk.md)). The cold-boot
-watcher `autorun_boot_watch.lua` is part of the cave verification standard.
+watcher `autorun_boot_watch.lua` is part of the cave verification standard: a
+custom-items image walks boot modes `0x10`, `0x11`, `0x16`, `0x17` and `0x1A`
+at the same vsyncs as retail. Every cave is a row of
+`legaia_disc_patch::space_ledger`, and `audit-code-caves.py` sweeps each for a
+reference into it ([address-reference-scan.md](address-reference-scan.md#auditing-the-code-caves)).
 
 **The award ceremony names the reward.** Retail's post-contest narration in
 `koin1` reads "That was a good fight. / Well done. / We hope you enter again."

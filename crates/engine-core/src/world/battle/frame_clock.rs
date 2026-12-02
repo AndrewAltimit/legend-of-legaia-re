@@ -186,12 +186,43 @@ impl World {
                         } else {
                             (self.battle_frame_tick_cost(), 0)
                         };
-                        legaia_engine_battle_loop::frame_clock::leaf_frame_work(
+                        // The HUD the frame shows, over the level the
+                        // intercept holds (`frame_clock::hud_template_work`);
+                        // a command surface's frame is priced by its flow's
+                        // packets below instead.
+                        let hud = match self.battle.hud_surfaces {
+                            Some(s)
+                                if self.toggles.battle_leaf_hud
+                                    && legaia_engine_battle_loop::frame_clock::surface_hud_packets(
+                                        self.battle.flow.raw(),
+                                    ) == legaia_engine_battle_loop::frame_clock::HUD_PACKETS_NO_SURFACE =>
+                            {
+                                legaia_engine_battle_loop::frame_clock::hud_template_work(&s)
+                            }
+                            _ => 0,
+                        };
+                        // The actor render's list walk over each live part
+                        // (`frame_clock::leaf_part_walk_work`).
+                        let hud = if self.toggles.battle_leaf_part_walk {
+                            hud + i32::from(
+                                legaia_engine_battle_loop::frame_clock::leaf_part_walk_work(
+                                    self.battle_frame_load().0,
+                                ),
+                            )
+                        } else {
+                            hud
+                        };
+                        let w = legaia_engine_battle_loop::frame_clock::leaf_frame_work(
                             &u, c.shadows, backdrop, tick,
                         )
                         .saturating_add(walk)
                         .saturating_add(walker)
-                        .saturating_sub(short)
+                        .saturating_sub(short);
+                        if hud >= 0 {
+                            w.saturating_add(hud as u16)
+                        } else {
+                            w.saturating_sub(hud.unsigned_abs() as u16)
+                        }
                     }
                     _ => line,
                 };
@@ -452,6 +483,15 @@ impl World {
     ) {
         if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
             self.battle.derived_units = Some(units);
+        }
+    }
+
+    /// Note the HUD's retained surfaces on the frame the census counted
+    /// (`legaia_engine_battle_hud::battle_hud_surfaces`, from the scene
+    /// host's census). A no-op outside a battle.
+    pub fn note_hud_surfaces(&mut self, s: legaia_engine_battle_loop::frame_clock::HudSurfaces) {
+        if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
+            self.battle.hud_surfaces = Some(s);
         }
     }
 
@@ -1229,7 +1269,16 @@ impl World {
     /// capture state's own ring (`BattleState::film_cost_ring`). A harness
     /// seat.
     pub fn reprice_opening_pass_on_census(&mut self) {
+        // A film on the recording's own steps (`--retail-steps`) has its next
+        // step from the track already; the reprice would put the engine's
+        // back over it, as it did on every pre-cast film's first `0x29` pass.
+        let tracked = self
+            .battle
+            .retail_step_track
+            .as_ref()
+            .is_some_and(|t| t.armed());
         if !std::mem::take(&mut self.battle.reprice_opening_pass)
+            || tracked
             || self.battle.linked_polys.is_none()
             || self.battle.pending_frame_step.is_none()
         {
@@ -1396,7 +1445,19 @@ impl World {
         // (`Self::take_pending_frame_step`); the recorder arms ahead of the
         // tick after the arming pass, so any later claim is a later frame.
         // A key the film never saw leaves the engine's own step in place.
-        if let Some(want) = track.arm(state, phase) {
+        // The arming pass's own frame opened before the film did, on the
+        // engine's step; retail's frame for that pass is the one ahead of the
+        // key's first (`0x28`'s cast begin runs on the inject pass's step), so
+        // it is re-timed to that step from the tick it opened on. Left on the
+        // engine's step, `ropeway_orb_pre_jewel_beam`'s cast-begin frame ran
+        // three ticks where the recording's ran two.
+        let entry = track.entry_step(state, phase);
+        let first = track.arm(state, phase);
+        if let Some(step) = entry {
+            let tick = self.clock.display_frames;
+            self.battle.frame_clock.retime_open_frame(tick, step);
+        }
+        if let Some(want) = first {
             self.battle.pending_frame_step = Some(want);
             self.battle.pending_frame_cost = track.last_cost();
             self.battle.pending_frame_step_from = u64::MAX;
@@ -1924,6 +1985,14 @@ impl World {
             cam.observe_active_commits(commits);
             cam.observe_active_installs(installs);
         }
+        // The clip-tag arms read the cursor the advance left, ahead of the
+        // draw that poses the bodies there (`World::tick_battle_clip_arms`),
+        // and the tag-`0x67` arm's ribbon call deals its words with them.
+        self.tick_battle_clip_arms();
+        self.deal_clip_ribbon();
+        self.battle.clip_ribbon_view = Some(
+            legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose()),
+        );
         // The draw's preamble, ahead of any body: the cast tick's census
         // and its effect-child drive (`jal 0x801E09F8` at `0x80048130`).
         // What a landing stages here commits on the victim's next node
@@ -2461,6 +2530,47 @@ mod tests {
         let got = w.battle.camera.as_ref().unwrap().pose();
         assert_eq!(got.yaw, want.yaw);
         assert_eq!(got.tr[2], want.tr[2]);
+    }
+
+    /// A summon arm that drifts and then builds a long shot from the drifted
+    /// yaw (PROT 0914's hit arm) hands over with the yaw on the shot's own
+    /// endpoint: the rest of the pass's drift goes in ahead of the shot, so
+    /// the yaw lane is left no gap to walk.
+    #[test]
+    fn a_drift_first_summon_shot_has_no_yaw_gap_after_the_pass() {
+        use legaia_engine_battle_vm::battle_cam_script::{
+            BattleCamPhase, BattleCamera, ModuleShot,
+        };
+        fn drift_then_shoot(w: &mut World) -> bool {
+            let d = legaia_engine_cast::cast_module_camera::CaptureDrift {
+                yaw: 32,
+                ..Default::default()
+            };
+            w.casting.module_tick_drift = Some(d);
+            let cam = w.battle.camera.as_mut().unwrap();
+            let yaw0 = cam.pose().yaw as i32;
+            cam.drift_module(d.pitch, d.yaw, d.tr_y, d.tr_z);
+            // Aimed where the whole step-4 pass leaves the yaw.
+            let shot = ModuleShot {
+                angles: [0, (yaw0 + 4 * 32) as i16, 0],
+                tr: [0, 0x600, 0x800],
+                focus: [0, 0, 0],
+                frames: 0x40,
+            };
+            let (pose, raw_z) = shot.pose();
+            cam.arm_module_shot(pose, raw_z, u32::from(shot.frames));
+            w.casting.module_tick_after_drift = Some((None, Some(shot)));
+            w.casting.module_phase = w.casting.module_phase.wrapping_add(1);
+            true
+        }
+        let mut w = World::new();
+        w.toggles.battle_sm_frame_cadence = true;
+        w.set_battle_frame_step(4);
+        w.battle.camera = Some(BattleCamera::new(BattleCamPhase::Menu, 0));
+        let before = w.battle.camera.as_ref().unwrap().pose().yaw;
+        w.module_pass(drift_then_shoot);
+        let after = w.battle.camera.as_ref().unwrap().pose().yaw;
+        assert_eq!((after - before).rem_euclid(4096.0), 128.0);
     }
 
     /// An arm that hands over mid-pass moves its seats for the rest of the

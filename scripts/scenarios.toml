@@ -70,11 +70,18 @@
 #   cast_start_source          str    label of the same run's pre-cast state
 #                                     (LEGAIA_SAVE_PRE, the caster's 0x0A);
 #                                     retail-compare's image child starts the
-#                                     cast's camera on that state's.
+#                                     cast's camera on that state's. A near
+#                                     twin run may stand in where the still's
+#                                     own run kept none (disclosed in its row).
 #   strike_source              str    label of an earlier state of the same
 #                                     strike; its actor headings turn the ring
 #                                     slots older than a hit's re-face. Named
 #                                     only where a film confirms the pairing.
+#   cast_ground_source         str    label of an earlier state of the same
+#                                     cast (summon band, same caster and
+#                                     spell), ahead of its knockback; the
+#                                     replay stands every combatant on its
+#                                     grounds.
 #   [scenarios.overlay_slice]  block  mednafen overlay-slice range
 #   [[scenarios.watchpoints]]  block  mednafen diff watchpoint regions
 #
@@ -7053,7 +7060,8 @@ topics = ["battle", "enemy attack", "tunnelc", "harvest"]
 [[scenarios]]
 label = "battle_tunnelc_xain_bloody_horns_mid_cast"
 backup_fingerprint = "1cd2b347c949a1e42ad9bf119784821b11cf3ce88aa98b473e1f53650551037f"
-description = "tunnelc battle, formation [139]: monster id 139 mid-cast spell 0x5C: category 2, action state 0x70. RETAIL disc: tunnelc_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); the action is the AI's own."
+description = "tunnelc battle, formation [139]: monster id 139 mid-cast spell 0x5C: category 2, action state 0x70. RETAIL disc: tunnelc_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); the action is the AI's own. Its own run kept no pre-cast state: its cast_start_source is the near twin run's (every combatant within 10 units of battle_tunnelc_xain_bloody_horns_2_mid_cast's ground, camera within 5 yaw units), a stand-in."
+cast_start_source = "tunnelc_xain_pre_bloody_horns"
 phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "tunnelc"
@@ -9302,6 +9310,7 @@ topics = ["battle", "summon", "Theeder", "spell 0x82", "pre-cast", "calc lock", 
 label = "theeder_summon_value_rows_rising"
 backup_fingerprint = "2629f02c1ca1263ef7836a8ead5ad443cb901f95ddfcf79bc0febe84641da70f"
 description = "RETAIL disc and SCUS, no RAM pokes, no pad: theeder_summon_mid_cast (Vahn's Theeder, spell 0x82, on three Giliums) stepped 1410 frames on Mednafen with frame advance and saved. The summon's value window is open: each Gilium's name plate (0x60..=0x62) and its damage value record (0x5C..=0x5E) rising into their rows, plates printing the install's name line without an instance letter."
+cast_ground_source = "theeder_summon_mid_cast"
 phase = "battle"
 expected_game_mode = 0x15
 topics = ["battle", "summon", "Theeder", "spell 0x82", "value window", "name plates"]
@@ -9310,6 +9319,7 @@ topics = ["battle", "summon", "Theeder", "spell 0x82", "value window", "name pla
 label = "theeder_summon_value_rows_parked"
 backup_fingerprint = "22bcdc13f934b4aaa562ada7dc45fc27b4e3105ceffaf0002fdad136f87ee445"
 description = "RETAIL disc and SCUS, no RAM pokes, no pad: theeder_summon_mid_cast (Vahn's Theeder, spell 0x82, on three Giliums) stepped 1470 frames on Mednafen with frame advance and saved. The summon's value window has landed: three rows, each a Gilium name plate (the install's name line `Gilium`, no instance letter, no badge) under its damage value, and the DAMAGE word over the last row."
+cast_ground_source = "theeder_summon_mid_cast"
 phase = "battle"
 expected_game_mode = 0x15
 topics = ["battle", "summon", "Theeder", "spell 0x82", "value window", "name plates"]

@@ -342,9 +342,11 @@
           f = null;
           if (!this._occlWarned) { this._occlWarned = true; console.warn('occlusion fade', e); }
         }
-        if (f && f.length >= 7) {
+        const staged = !!(f && f.length >= 7);
+        if (staged) {
           this.renderer.setOcclusionFocus([f[1], f[2], f[3]], f[0], [f[4], f[5], f[6]]);
         }
+        this._syncOcclusionDraws(rt, staged);
       }
       /* Every body the scene loads draws every frame, as natively: no
        * per-body occlusion cull (docs/subsystems/renderer.md). */
@@ -371,7 +373,14 @@
         }
       }
       if (this.player && leadDrawn && selfProp < 0) {
-        const posed = rt.player_mesh_positions();
+        /* PSX mode: the corners where the GTE puts them, world space
+         * (`player_exact_positions`, the native window's placed player);
+         * empty = the f32 pose. */
+        const exact = this.psxRender && !window.__psxFloatActors
+          && typeof rt.player_exact_positions === 'function'
+          ? rt.player_exact_positions() : null;
+        const placed = !!(exact && exact.length);
+        const posed = placed ? exact : rt.player_mesh_positions();
         if (posed.length) this.renderer.updateSceneMeshPositions(PLAYER_MESH_ID, posed);
         const playerDraw = {
           meshId: PLAYER_MESH_ID,
@@ -402,6 +411,8 @@
         if (ptint && ptint.length === 4 && ptint[3] > 0) {
           playerDraw.cue = { far: [ptint[0], ptint[1], ptint[2]], nearZ: -1, farZ: 0, maxIr0: ptint[3] };
         }
+        /* Placed corners are world space: the model is the frame flip alone. */
+        if (placed) playerDraw.model = placementModelEuler(0, 0, 0, 0, 0, 0, 1);
         draws.push(playerDraw);
       }
 
@@ -504,6 +515,10 @@
         /* Settled in `_settleDraws`, which a VR session's own draws and PSX
          * mode's vertex stage go without. */
         deferPose: !skipDraw && !this.psxRender,
+        /* PSX mode places each body where the GTE puts it
+         * (`play_npc_exact_positions`); `window.__psxFloatActors = true`
+         * keeps the f32 pose, the native `LEGAIA_DIAG_FLOAT_ACTORS` probe. */
+        exact: !!this.psxRender && !window.__psxFloatActors,
       });
 
       /* Tile board (field-VM op 0x49). A board is installed at RUNTIME by the

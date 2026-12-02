@@ -71,13 +71,13 @@ apply unchanged.
 
 | Command | Does |
 |---|---|
-| `new <dir> [--template T] [--id ID] [--name N]` | Writes a project from a template, with its schemas and `AGENTS.md` |
+| `new <dir> [--template T] [--id ID] [--name N]`, `new --list` | Writes a project from a template (`minimal` when none is named), with its schemas and `AGENTS.md`; `--list` shows the templates |
 | `validate [dir \| .lxpack] [--disc BIN] [--with PACK]... [--strict] [--json]` | Compiles and checks; exits non-zero on an error. `--with` also checks the pack beside other packs ([sets](#checking-a-set-of-packs)) |
 | `build [dir] [-o FILE] [--emit-dir DIR] [--disc BIN] [--strict] [--json]` | `validate`, then writes the `.lxpack` |
 | `unpack <.lxpack \| dir> -o DIR [--keep-toml]` | A pack back into a project, cutscenes as event script |
-| `schema [-o DIR]` | A JSON Schema per source file |
+| `schema [-o DIR]` | A JSON Schema per source file, into `schema/` under the current directory by default |
 | `reference events \| files` | The event verbs, or every source file's top-level keys |
-| `run [dir] --disc BIN [--frames N] [--branches N] [--json]` | Loads the pack into the engine headless and plays it, down every menu branch |
+| `run [dir] [--disc BIN] [--frames N] [--branches N] [--json]` | Loads the pack into the engine headless and plays it, down every menu branch; `--disc` defaults to `LEGAIA_DISC_BIN` |
 | `patch-disc [dir] --disc BIN --out-dir DIR [--print]` | Applies `[disc_patch]` to a copy of the disc |
 
 ### Diagnostics
@@ -129,7 +129,7 @@ took the second option at the first menu. Menus past the eighth in one
 play take their first option, and `--branches N` (default 32) caps the
 plays per cutscene. Each check reports what the cutscene ended on and the
 options it took (`(options 2), stays on map harbor`, `then in a battle`);
-one that does not finish in `--frames` frames, a map that does not load,
+one that does not finish in `--frames` frames (default 3600, a minute), a map that does not load,
 or an engine refusal fails the run. The last line is the coverage: how
 many cutscenes branch, how many branches were walked over how many menus
 and options, and how many the bound left unwalked.
@@ -308,9 +308,13 @@ rewritten XA banks replace the disc's - so the pack matches the patcher's
 `--delilas-party`, and the pass is cached after the first boot (`legaia-mod
 run` keeps its cache in the project's `build/party-cache`, never commit it).
 The play page runs the pass over the files it holds and keeps the disc's XA
-banks. `arts_voice` (`original`, `adjusted`, `removed`) picks the arts
-shouts. The transform is built for the three siblings' rigs, so `wears`
-takes monsters 162, 163 and 164, and the three heroes swap together.
+banks. `arts_voice` (`original`, the default, `adjusted` or `removed`)
+picks the arts shouts, `moves` defaults to `hybrid`, and `che_hammer = true`
+keeps Che's welded hammer on his mesh. A slot's `name` is at most 9
+characters and defaults to the worn sibling's. The transform is built for the
+three siblings' rigs, so `wears` takes monsters 162, 163 and 164, and the
+three heroes swap together: the validator wants a slot for each of `vahn`,
+`noa` and `gala`.
 
 `mod.toml` can still declare the patcher's swap for a patched disc image (for
 an emulator, say), which `legaia-mod patch-disc` applies to a copy:

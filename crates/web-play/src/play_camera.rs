@@ -77,7 +77,7 @@ impl LegaiaRuntime {
     /// Read-only sibling: [`Self::cutscene_owns_frame`] answers the gate
     /// alone, for the exports that need the answer without advancing the
     /// glide - this one is a per-frame STEP, not a query.
-    fn resolve_camera_frame(&mut self) -> FieldCameraFrame {
+    pub(crate) fn resolve_camera_frame(&mut self) -> FieldCameraFrame {
         if self.scene_host.host().is_none() {
             return FieldCameraFrame::HostDebugOrbit;
         }
@@ -405,7 +405,9 @@ impl LegaiaRuntime {
     /// kernels the native window's `stage_occlusion_fade` runs:
     /// `field_occlusion::host_fade_arming` over the page's own terms, the
     /// visibility gate against `eye_*` (RAW retail Y-down world - the page
-    /// negates its `_eye()` Y on the way in), then `FadeRamp::step`.
+    /// negates its `_eye()` Y on the way in), then `FadeFrame::step`. The
+    /// draws the fade may dissolve this frame are
+    /// [`Self::field_occlusion_fade_draws`].
     ///
     /// `[strength, centre xyz, feet xyz]` in the page's Y-up draw frame when
     /// a focus is to be staged, empty otherwise. The page used to carry the
@@ -449,9 +451,12 @@ impl LegaiaRuntime {
         };
         // Under a script hold the gate does not run: the ramp eases out
         // from where it stood (`FadeArming::ScriptHeld`).
-        let hidden =
-            arming == fo::FadeArming::Armed && self.field_player_occluded(eye_x, eye_y, eye_z);
-        match self.occl_fade.step(hidden) {
+        let verdict = if arming == fo::FadeArming::Armed {
+            self.field_occluding_draws(eye_x, eye_y, eye_z)
+        } else {
+            None
+        };
+        match self.occl_fade.step(verdict) {
             // Retail Y-down -> the page's Y-up draw frame.
             Some(s) => vec![s, c[0], -c[1], c[2], f[0], -f[1], f[2]],
             None => Vec::new(),

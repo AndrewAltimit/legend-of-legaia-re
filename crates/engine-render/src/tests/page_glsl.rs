@@ -135,8 +135,10 @@ pub(super) fn template(consts: &HashMap<String, JsConst>, name: &str) -> String 
 /// Rewrite a GLSL ES 3.00 shader into the Vulkan-flavoured GLSL 4.50 naga
 /// reads: the version line and precision statements dropped, loose uniforms
 /// gathered into one block, each combined image-sampler split into a texture
-/// and a sampler (recombined at its call sites, which naga requires), and
-/// stage inputs and outputs given explicit locations. No other line changes.
+/// and a sampler (recombined at its call sites, which naga requires),
+/// stage inputs and outputs given explicit locations, and `gl_InstanceID`
+/// spelled `gl_InstanceIndex` (Vulkan's name; the two agree at the base
+/// instance 0 every page draw uses). No other line changes.
 pub(super) fn es300_to_450(src: &str) -> String {
     let mut block = Vec::new();
     let mut body = Vec::new();
@@ -188,7 +190,7 @@ pub(super) fn es300_to_450(src: &str) -> String {
             loc_out += 1;
             continue;
         }
-        let mut l = line.to_string();
+        let mut l = line.replace("gl_InstanceID", "gl_InstanceIndex");
         for (name, comb) in &combined {
             l = l.replace(&format!("({name},"), &format!("({comb}({name}, {name}_s),"));
         }

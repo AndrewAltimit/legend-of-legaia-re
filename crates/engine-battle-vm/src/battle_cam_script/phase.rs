@@ -219,9 +219,16 @@ pub const END_OF_ACTION_STATE: u8 = 0x5A;
 
 /// The states ahead of the action seed `0x0C`. `FUN_801E295C` has no framing
 /// call in any of them: the tween the last pass armed walks on and the yaw
-/// orbits, by the prologue's store in `0x00` / `0x0B`
-/// (`0x801E2A3C..0x801E2A6C`) and by `0x0A`'s own (`0x801E5BE4..0x801E5C04`).
+/// turns, orbiting by the prologue's store in `0x00` / `0x0B`
+/// (`0x801E2A3C..0x801E2A6C`) and by [`WAIT_ARM_STATE`]'s own, which drifts it
+/// forward instead behind an earlier turn of the round.
 pub const FRAMING_HOLD_STATES: [u8; 3] = [0x00, 0x0A, 0x0B];
+
+/// The action SM's wait arm, ahead of the seed `0x0C`: it polls
+/// `func_0x8003F2B8(1)` and turns the yaw while that reads non-zero, by the
+/// orbit's `-2 * step` on the round's first turn and by the yaw counter's
+/// drift on a later one (`0x801E2B78..0x801E2BD8`).
+pub const WAIT_ARM_STATE: u8 = 0x0A;
 
 /// What the Done-band arms read before choosing a framing case
 /// (`0x801E5E90..0x801E5EF4` in `0x50`, `0x801E5FC0..0x801E6018` in `0x51`).

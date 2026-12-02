@@ -745,10 +745,11 @@ fn slot_info_panel_draws_the_retail_sprite_set() {
     let chrome_with = slot_info_panel_draws_for(&rects, Some(&info), 0, (0, 0), 1);
     let chrome_none = slot_info_panel_draws_for(&rects, None, 0, (0, 0), 1);
     // Badge (2) + face + LV / HP / MP labels + numerals (level 1, HP 3 + 3,
-    // MP 2 + 2, time 6) + two `/` cells.
+    // MP 2 + 2, time 6). The two `/` cells are the glyph page's, in the
+    // text half.
     assert_eq!(
         chrome_with.len() - chrome_none.len(),
-        2 + 1 + 3 + 1 + 6 + 4 + 6 + 2
+        2 + 1 + 3 + 1 + 6 + 4 + 6
     );
     // The label sprites sit at the pinned column-0 offsets off the
     // parked panel y (138 + 33/46/59).

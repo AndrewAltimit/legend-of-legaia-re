@@ -101,6 +101,11 @@ impl LegaiaRuntime {
             chrome: assets.chrome_rects(),
             seru_names: self.seru_names.as_ref(),
             coin_counter: &coin_counter,
+            clip_by_window: self.ui_layout_places_windows(
+                legaia_engine_ui::ui_layout::UiGroup::Shop,
+                surface_w.max(1),
+                surface_h.max(1),
+            ),
         };
         legaia_engine_screens::shop_overlay_frame(&inputs, surface_w.max(1), surface_h.max(1))
     }

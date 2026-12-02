@@ -366,6 +366,59 @@ pub fn popup_value_cells_carried(
     vr::popup_cells(amount, rect, vr::popup_timer_at_step(age, step) - back)
 }
 
+/// The numeral the smooth battle camera draws `lag` of a frame behind
+/// (`World::battle_draw_lag`), its draw before `rise_step` vsyncs of age
+/// back: [`popup_value_cells_carried`] by `lag * rise_step`, except on the
+/// frame whose own run reaches the resting row ([`vr::RESTING_TOP_Y`], the
+/// renderer's clamp at `0x801DFADC`). There the carried anchor rises through
+/// the clamp in the frame's first vsyncs and holds the rest, so the numeral
+/// moves on a straight line from where the frame began to the row, as the
+/// renderer's two layouts at the frame's ends place it.
+#[allow(clippy::too_many_arguments)]
+pub fn popup_value_cells_drawn(
+    vp: &[f32; 16],
+    world_scale: f32,
+    trio: [f32; 3],
+    amount: u16,
+    age: u16,
+    step: u8,
+    rise_step: u8,
+    lag: f32,
+) -> Vec<vr::ValueCell> {
+    let carry = lag * f32::from(rise_step);
+    let carried = popup_value_cells_carried(vp, world_scale, trio, amount, age, step, carry);
+    if carry <= 0.0 || lag >= 1.0 {
+        return carried;
+    }
+    let live = popup_value_cells_at_step(vp, world_scale, trio, amount, age, step);
+    if live.is_empty() || !live.iter().all(|c| c.y <= vr::RESTING_TOP_Y) {
+        return carried;
+    }
+    let from = popup_value_cells_carried(
+        vp,
+        world_scale,
+        trio,
+        amount,
+        age,
+        step,
+        f32::from(rise_step),
+    );
+    if from.len() != live.len() || from.iter().all(|c| c.y <= vr::RESTING_TOP_Y) {
+        return carried;
+    }
+    let mix = |was: i32, now: i32| (now as f32 + (was - now) as f32 * lag).round() as i32;
+    live.iter()
+        .zip(&from)
+        .map(|(now, was)| vr::ValueCell {
+            x: mix(was.x, now.x),
+            y: mix(was.y, now.y),
+            w: mix(was.w as i32, now.w as i32).max(0) as u32,
+            h: mix(was.h as i32, now.h as i32).max(0) as u32,
+            ..*now
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -415,6 +468,43 @@ mod tests {
         assert!(row(8) < row(0), "and climbs: {} then {}", row(0), row(8));
         assert_eq!(row(21), vr::RESTING_TOP_Y);
         assert_eq!(popup_value_cells(&vp, SCALE, trio, 16, 21).len(), 2);
+    }
+
+    /// The frame that brings a numeral onto the resting row moves it on a
+    /// straight line from where the frame began to the row, where the
+    /// carried anchor rose through the clamp in the frame's first vsyncs
+    /// and stood there; a frame that stays under the row is carried as
+    /// before.
+    #[test]
+    fn the_arriving_frame_moves_straight_onto_the_row() {
+        use legaia_engine_camera::projection::{BattleCamPose, battle_vp};
+        let pose = BattleCamPose {
+            pitch: 64.0,
+            yaw: 2620.0,
+            tr: [0.0, 1024.0, 3283.0],
+            focus: [125.0, 0.0, -642.0],
+            roll: 0.0,
+        };
+        const SCALE: f32 = 4.0;
+        let vp = battle_vp(&pose, SCALE, 4.0 / 3.0);
+        let trio = [144.0, -112.0, -1173.0];
+        let top = |age: u16| popup_value_cells_at_step(&vp, SCALE, trio, 16, age, 3)[0].y;
+        // The first age whose run sits on the row, three behind it not.
+        let age = (3..40)
+            .find(|&a| top(a) == vr::RESTING_TOP_Y && top(a - 3) > vr::RESTING_TOP_Y)
+            .expect("the run reaches the row");
+        let drawn = |lag: f32| popup_value_cells_drawn(&vp, SCALE, trio, 16, age, 3, 3, lag)[0].y;
+        let from = popup_value_cells_carried(&vp, SCALE, trio, 16, age, 3, 3.0)[0].y;
+        assert_eq!(drawn(1.0), from);
+        assert_eq!(drawn(0.0), vr::RESTING_TOP_Y);
+        let mid = vr::RESTING_TOP_Y as f32 + (from - vr::RESTING_TOP_Y) as f32 * 0.5;
+        assert_eq!(drawn(0.5), mid.round() as i32);
+        // Under the row the carried layout stands.
+        let under = age - 3;
+        assert_eq!(
+            popup_value_cells_drawn(&vp, SCALE, trio, 16, under, 3, 3, 0.5),
+            popup_value_cells_carried(&vp, SCALE, trio, 16, under, 3, 1.5)
+        );
     }
 
     /// The square's depth is the anchor's view-space `Z`, the `MAC3` the

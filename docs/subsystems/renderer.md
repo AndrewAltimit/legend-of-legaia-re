@@ -3418,8 +3418,9 @@ scene fragments that would bury the character to a screen-door dither. The
 renderer default is **off, and off is retail** (pixel-identical); both play
 hosts turn it on by default.
 
-The fade has two halves: a per-frame **visibility gate** deciding whether to
-fade at all, and a per-fragment rule deciding which pixels dissolve.
+The fade has three parts: a per-frame **visibility gate** deciding whether to
+fade at all, a per-frame **mesh set** naming the draws that may dissolve, and
+a per-fragment rule deciding which of their pixels do.
 
 **The visibility gate** (`legaia_engine_scene::field_occlusion`, one kernel:
 the native window calls it directly, the play page through the wasm export
@@ -3432,8 +3433,16 @@ eye-player corridor never dithers while the player is plainly on screen.
 - The occluder set is built per scene load from the resolved terrain +
   placement draw lists. It excludes everything that draws see-through:
   semi-transparent (ABE) prims (the `keikoku` canyon's mist veils), prims
-  dropped by the VRAM-coverage filter, prims below the `OCCLUDER_MIN_OPACITY`
-  texel floor (cutout foliage, grates, tile skirts), and animated draws.
+  dropped by the VRAM-coverage filter, and prims below the
+  `OCCLUDER_MIN_OPACITY` texel floor (cutout foliage, grates, tile skirts).
+  Animated draws join the set at their rest pose but never arm the gate.
+- The ray-cast is **one-sided**. The field pass culls back faces
+  (`camera_frame::nclip_cull_mode`; a double-sided prim is a pair of opposed
+  copies), so a triangle counts only when the eye is on its drawn side,
+  `-cross(e1, e2)` of the emitted winding. A triangle seen from behind is not
+  drawn and hides nothing: with the follow camera orbited out past `town01`'s
+  sky panels the eye looks at their culled backs, and counted double-sided
+  they armed the gate over a character in plain view.
 - The native eye is the follow camera's analytic position
   (`field_follow_camera_eye`, the exact inverse of the camera composition);
   the web passes its orbit camera's `_eye()` with the draw-frame Y negated.
@@ -3441,7 +3450,25 @@ eye-player corridor never dithers while the player is plainly on screen.
   a quarter of the gap per frame, snapped and unstaged inside `0.01`), so the
   screen-door dissolves in and out.
 - `keikoku_corridor_walk_does_not_arm_the_gate` (disc-gated) pins the mist
-  veil case.
+  veil case, `town01_sky_panels_seen_from_behind_do_not_arm_the_gate` the
+  sky panels.
+
+**The mesh set** (`FieldOccluders::occluding_draws_where`, the same kernel
+on both hosts). When the gate arms it also answers every static draw with a
+triangle on one of the five eye-to-body segments (`field_occlusion::FadeDraws`),
+keyed by its list (terrain or placements) and object-grid cell - the key
+each host's own baked draw lists keep - plus its object key for posed props.
+Only those draws may dissolve: the hosts stage every other environment draw
+**solid** (`Renderer::set_occlusion_fade_draws` to the
+`OCCL_WORD_ENV_SOLID` word on `flags[2]`; the page's `u_occl_allow == 2`),
+the walk ground included. The circle and the depth test cannot make this
+cut on their own: a cliff beside the character projects inside the circle
+and stands nearer the lens than the character, exactly as the wall in front
+does, so before the set every mesh around the character dissolved once
+anything hid them. The set rides the strength ramp (`FadeFrame`): it holds
+while the fade eases out and empties at zero.
+`town01_cliff_seat_fades_only_the_draws_that_hide_the_character` (disc) and
+`only_the_walls_between_the_eye_and_the_player_may_fade` pin it.
 
 **Arming** (`legaia_engine_screens::field_occlusion::host_fade_arming`, both
 hosts). The fade is a field free-roam feature: off with the host's toggle,
@@ -3476,10 +3503,11 @@ runtime) walks into the door and pins it.
 mirror and tunables in `crates/engine-render/src/occlusion_fade.rs`). A
 fragment fades only when all four hold:
 
-- **Its draw is environment geometry.** The host stages a per-frame draw
+- **Its draw is in the mesh set.** The host stages a per-frame draw
   watermark (`Renderer::set_occlusion_env_draws` to `MeshUniforms.flags[2]`)
   splitting the scene lists into environment (terrain, placements, posed
-  props) and actors (the player, NPCs - never faded).
+  props) and actors (the player, NPCs - never faded), and of the
+  environment only the mesh set's draws fade.
 - **It is nearer the camera than the player** by more than the depth margin
   (16 view units, enough to shield the floor tier and coplanar decals at the
   focus depth). Because actors are exempt per draw, an occluder hugging the
@@ -3546,8 +3574,10 @@ of that file, in lockstep with `occlusion_fade.rs`), staged through
 `TmdRenderer.setOcclusionFocus(world_pos, strength, feet_pos)` with strength
 and both points from the engine's `play_occlusion_fade` export.
 `renderAssembled` projects the focus with the view-projection it builds for
-the scene draws, and the per-draw actor exemption rides the `u_occl_allow`
-uniform (`noOccl` on the player / NPC placements). The other WebGL pages
+the scene draws, and the per-draw word rides the `u_occl_allow` uniform:
+`0` on the player / NPC placements (`noOccl`), `2` on environment outside
+this frame's mesh set (`occlSolid`, from the engine's
+`field_occlusion_fade_draws` mask), `1` on the rest. The other WebGL pages
 never stage a focus.
 
 ### Volumetric ground fog (enhancement)

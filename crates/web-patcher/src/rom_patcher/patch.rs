@@ -31,6 +31,8 @@ mod world;
 
 #[cfg(test)]
 mod byte_pin;
+#[cfg(test)]
+mod kingdom_scope;
 
 /// Every option of one patch run, as the page passes it to [`patch_rom`]
 /// (see there for what each one means and which values it takes).
@@ -88,6 +90,7 @@ pub(super) struct PatchOptions<'a> {
     pub(super) oscillating_ap: &'a str,
     pub(super) enemy_stat_scale: &'a str,
     pub(super) exp_scale: &'a str,
+    pub(super) gold_scale: &'a str,
     pub(super) seru_catch_rate: &'a str,
     pub(super) delilas_party: &'a str,
     pub(super) delilas_arts_voice: &'a str,
@@ -419,6 +422,7 @@ const STAGES: &[Stage] = &[
         steps: &[
             monsters::enemy_stat_scale,
             monsters::exp_scale,
+            monsters::gold_scale,
             monsters::seru_catch_rate,
         ],
     },
@@ -669,7 +673,9 @@ async fn run_stages<'a>(
 /// monster's base EXP reward (`0.1`..`5`) - the victory spoils, the party
 /// split, and the flee-EXP grant all read that record field, so one edit
 /// scales them together; gold and drops stay retail, a scaled reward floors
-/// at 1 EXP and saturates at 65535. `seru_catch_rate` (empty = untouched)
+/// at 1 EXP and saturates at 65535. `gold_scale` (empty or `1` = untouched)
+/// multiplies every monster's base gold reward the same way (`0.1`..`5`);
+/// the spoils' halvings and the Golden Book bonus apply on top. `seru_catch_rate` (empty = untouched)
 /// overrides every capturable Seru monster's catch chance with one flat
 /// percent (`0`..`100`) - the odds that a killing blow absorbs its magic;
 /// only the 63 capturable records are touched, so a non-Seru monster can
@@ -776,6 +782,7 @@ pub async fn patch_rom(
     fortress_encounter_fix: bool,
     conkram_freeze_fix: bool,
     equip_mask: &str,
+    gold_scale: &str,
     progress: Option<js_sys::Function>,
 ) -> Result<JsValue, JsValue> {
     let opts = PatchOptions {
@@ -830,6 +837,7 @@ pub async fn patch_rom(
         oscillating_ap,
         enemy_stat_scale,
         exp_scale,
+        gold_scale,
         seru_catch_rate,
         delilas_party,
         delilas_arts_voice,

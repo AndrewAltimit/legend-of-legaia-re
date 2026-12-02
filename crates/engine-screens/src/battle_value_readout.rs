@@ -125,15 +125,17 @@ pub fn battle_value_readout_layout_with(
         // (`World::battle_draw_lag`, zero off), so the numeral rises and
         // grows with the bodies and the camera rather than in stairs; a
         // numeral on its first draw has no climb and stands where it spawned.
-        let carry = world.battle_draw_lag() * f32::from(p.rise_step);
-        let cells = legaia_engine_ui::battle_numerals::popup_value_cells_carried(
+        // On the frame that brings it onto the resting row it moves on a
+        // straight line there (`popup_value_cells_drawn`).
+        let cells = legaia_engine_ui::battle_numerals::popup_value_cells_drawn(
             vp,
             world_scale,
             trio,
             p.amount,
             age,
             step,
-            carry,
+            p.rise_step,
+            world.battle_draw_lag(),
         );
         if !cells.is_empty() {
             runs.push(ValueRun {

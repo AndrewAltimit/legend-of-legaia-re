@@ -2742,6 +2742,13 @@ arm 2's placement, the captions of arms 4 and 5, the creature framings of
 arms `5..9` and arm 10's sway ([body-paced directors](#body-paced-directors));
 the presentation hook fires arm 2's kill and flash.
 
+The settle arm `0x0A` leaves on the victim, as Gimard's does: past its countdown a dead
+victim (`+0x14C == 0`) holds the arm until its defeat fade has walked the render word
+`+0x04` to zero, and a living one until its committed clip `+0x1D9` is idle again
+(`0x801F7B8C..0x801F7BBC`). The port let a dead victim through at once, so on the Gobu
+Gobu film the arm ran `173` ticks where retail's runs `185`; on the fade it runs `185`,
+and the Done band behind it reads `.972` to `.984`. Grade `disassembly` + `capture`.
+
 The strike's after-images are a store of the module's, not the disc's. Arm 7's pass
 writes the solo byte `1` into the creature record's third part entry (`lw v0,-0x6CA8(v0)`
 the record `0x801C9358`, `lw v0,0x54(v0)`, `sb s8,0x87(v0)` at `0x801F7708`), clip `2`, the
@@ -5723,6 +5730,19 @@ after the shot, the rest of the pass stood Terra's arm 9 `12` yaw units off the 
 opens on, and arms `0xA` / `0xB` `36` TR units off; the summon band drops the rest
 when the handing-over tick armed a shot ahead of its drift. Grade `disassembly` +
 `capture`.
+
+A shot built over the drift keeps the rest of it. Gola Gola's hit arm `0xD` drifts yaw,
+pitch and TR z by the whole pass (`0x801F74F0..0x801F74FC`) and then reads the yaw global
+back for its `0x40`-frame framing of the target (`0x801F7630`), so the shot's yaw has no
+gap: its increment is `0` and the walker leaves the lane to arm `0xE`'s drift. The port's
+director aims the yaw at the whole pass's drift, but the band dropped the rest of the pass
+behind the shot, so on a pass that handed over on its first tick the lane opened `64`
+units short, walked them as a tween and stored its endpoint over arm `0xE`'s drift when
+it landed: the `0x8C` film's yaw fell back `252` units forty vsyncs into the arm. The
+director now raises `ArmDirection::drift_first` there, and the band drifts the rest of
+the pass and arms the shot again over it (`World::module_pass`, the capture band's
+drift-first order); the film's arm `0xE` reads `.956` to `.996` and its camera holds
+retail's yaw to the unit. Grade `disassembly` + `capture`.
 
 That drift goes in **ahead of** the pass's stores and shot when the director runs
 retail's drift-first order (PROT 0959, 0960, and the others that raise

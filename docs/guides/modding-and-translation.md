@@ -8,6 +8,15 @@ stay valid discs. Commands use the bare `./tool` form (source builds live at
 browser, on the project site's ROM patcher page - same code, compiled to
 WebAssembly, and nothing is uploaded.
 
+> **For emulators and original PlayStation hardware, not the port.** A patched
+> disc is for an emulator or a real PS1. The port boots a patched USA disc and
+> reads its data tables (encounters, drops, shops, text), but options that
+> rewrite the game's own code - the Delilas Challenge, custom items, the enemy
+> HP bar and the other code hooks - do nothing there. To change the port, use
+> its own settings (*Battle tuning*: EXP rate, gold rate, enemy strength) and its
+> mods ([installing-mods.md](installing-mods.md)). Many of the patcher's options
+> already have a port counterpart, and the aim is for the two to offer the same mods.
+
 ```mermaid
 flowchart LR
     src["Your USA .bin<br/>(read-only)"]
@@ -79,8 +88,11 @@ spell costs, equipment, and code-hook extras (`--equipment-drops`,
 `--flee-exp`, `--enemy-ally`, `--shiny-seru`, ...). Read-only preview
 subcommands - `drops`, `chests`, `steals`, `arts`, `doors`, `shops`,
 `monster-stats`, `spell-costs`, and more - list what a feature would touch
-before you commit. Full feature reference:
-[randomizer.md](../tooling/randomizer.md).
+before you commit. Seedless tuning sliders sit beside them: `--exp-scale` and
+`--gold-scale` (`0.1` to `5`) multiply every monster's EXP and gold, and
+`--enemy-stat-scale` its stats; the port's *EXP rate*, *Gold rate* and
+*Enemy strength* rows do the same without a patched disc. Full feature
+reference: [randomizer.md](../tooling/randomizer.md).
 
 ## 2. The region guard
 

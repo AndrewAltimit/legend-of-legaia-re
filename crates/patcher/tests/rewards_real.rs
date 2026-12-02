@@ -1,6 +1,6 @@
-//! Disc-gated end-to-end tests for the reward-tuning knobs: the EXP multiplier
-//! (`--exp-scale`) and the Seru catch-rate override (`--seru-catch-rate`),
-//! both data edits to the `battle_data` archive (PROT entry 867) applied to a
+//! Disc-gated end-to-end tests for the reward-tuning knobs: the EXP and gold
+//! multipliers (`--exp-scale`, `--gold-scale`) and the Seru catch-rate
+//! override (`--seru-catch-rate`), all data edits to the `battle_data` archive (PROT entry 867) applied to a
 //! scratch copy of the disc and re-decoded off the patched image.
 //!
 //! Assertions per knob:
@@ -20,7 +20,7 @@ use legaia_actor_formats::monster_archive::{self, SLOT_STRIDE};
 use legaia_disc_patch::disc::{DiscPatcher, MONSTER_ARCHIVE_ENTRY};
 use legaia_patcher::apply;
 use legaia_patcher::monster_stats::{ScalePermille, StatScale};
-use legaia_patcher::rewards::scale_exp_value;
+use legaia_patcher::rewards::{scale_exp_value, scale_gold_value};
 
 fn load_disc() -> Option<Vec<u8>> {
     let p = std::path::PathBuf::from(std::env::var_os("LEGAIA_DISC_BIN")?);
@@ -126,6 +126,60 @@ fn exp_scale_round_trips_on_disc() {
     assert_eq!(report.monsters_changed, 0, "1x must be a no-op");
     assert!(patcher.image() == &original[..], "1x must not touch a byte");
     let _ = before_by_id;
+}
+
+/// The gold multiplier rewrites only the gold halfword: every other field,
+/// EXP included, comes back untouched; 1x writes nothing; the pass is
+/// byte-deterministic.
+#[test]
+fn gold_scale_round_trips_on_disc() {
+    let Some(original) = load_disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let before = records(&DiscPatcher::open(original.clone()).expect("open"));
+    let rest = |r: &monster_archive::MonsterRecord| {
+        let mut t = non_exp_fields(r);
+        t.4 = 0;
+        (t, r.exp)
+    };
+    for text in ["2", "0.1", "5"] {
+        let scale = ScalePermille::parse(text).expect("valid scale");
+        let mut patcher = DiscPatcher::open(original.clone()).expect("open");
+        let report = apply::scale_monster_gold(&mut patcher, scale).expect("scale gold");
+        assert!(
+            report.monsters_changed > 100,
+            "{scale}: changed {}",
+            report.monsters_changed
+        );
+        let after = by_id(&records(&patcher));
+        for b in &before {
+            if report.skipped.contains(&b.id) {
+                continue;
+            }
+            let r = after.get(&b.id).expect("monster present after patch");
+            assert_eq!(
+                r.gold,
+                scale_gold_value(b.gold, scale),
+                "{scale}: id {}",
+                b.id
+            );
+            assert_eq!(
+                rest(r),
+                rest(b),
+                "{scale}: id {} moved a non-gold field",
+                b.id
+            );
+        }
+        let mut again = DiscPatcher::open(original.clone()).expect("open");
+        apply::scale_monster_gold(&mut again, scale).expect("scale gold");
+        assert!(again.image() == patcher.image(), "{scale}: deterministic");
+    }
+    let mut patcher = DiscPatcher::open(original.clone()).expect("open");
+    let report =
+        apply::scale_monster_gold(&mut patcher, ScalePermille::parse("1").unwrap()).expect("1x");
+    assert_eq!(report.monsters_changed, 0, "1x must be a no-op");
+    assert!(patcher.image() == &original[..], "1x must not touch a byte");
 }
 
 /// Everything the catch-rate pass must NOT move.

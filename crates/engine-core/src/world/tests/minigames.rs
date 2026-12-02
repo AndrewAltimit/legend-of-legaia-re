@@ -87,6 +87,43 @@ fn enter_dance_counts_in_before_the_beat_clock_runs() {
     )));
 }
 
+/// The door warp's pause holds the hall's track for the count-in
+/// (`FUN_801CEF54`'s `FUN_800266E0` on the field source), and the song still
+/// starts when the count-in clears; the exit starts the hall's track again.
+#[test]
+fn a_paused_hall_track_still_lets_the_song_start_and_comes_back() {
+    use legaia_engine_field::field_events::FieldEvent;
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    world.audio.current_bgm = Some(2055);
+    world.pause_for_minigame_bgm();
+    world.enter_dance(legaia_engine_minigames::dance::DanceGame::new(
+        dance_test_chart(),
+        false,
+    ));
+    assert!(
+        world
+            .pending_field_events
+            .iter()
+            .any(|e| matches!(e, FieldEvent::Bgm { sub_op: 2, .. }))
+    );
+    world.pending_field_events.clear();
+    run_dance_countin(&mut world);
+    assert!(world.pending_field_events.iter().any(|e| matches!(
+        e,
+        FieldEvent::Bgm { text_id, sub_op: 1 } if *text_id != 2055
+    )));
+    world.pending_field_events.clear();
+    world.exit_dance();
+    assert!(world.pending_field_events.iter().any(|e| matches!(
+        e,
+        FieldEvent::Bgm {
+            text_id: 2055,
+            sub_op: 1
+        }
+    )));
+}
+
 #[test]
 fn enter_dance_suspends_mode_and_exit_restores_it() {
     let mut world = World::new();

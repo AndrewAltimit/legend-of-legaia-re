@@ -140,6 +140,8 @@ fn town01_plateau_ground_holds_against_the_beach_at_every_yaw() {
                 snap: false,
                 prim_near: [0.0; 4],
                 ground_drop: drop,
+                order: None,
+                gte_sat: [0.0; 2],
             };
             let mut staged = vec![None; positions.len()];
             for &q in &cells {

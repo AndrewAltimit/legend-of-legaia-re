@@ -53,7 +53,7 @@ PAGE_BUNDLES = REPO / "scripts" / "ci" / "page-bundles.toml"
 CRATES = REPO / "crates"
 # The crates each bundle links that the other does not count here: the play bundle
 # is `web-play` over `web-minigames`, and the tool bundle is those plus these.
-TOOL_ONLY_CRATES = ("web-viewer", "web-patcher", "web-expansion")
+TOOL_ONLY_CRATES = ("web-viewer", "web-patcher", "web-save-editor", "web-expansion")
 PLAY_CRATES = ("web-play", "web-minigames")
 # What `html_template` in site/_gen.py puts on every page.
 TEMPLATE_SCRIPTS = ("site-util.js", "wasm-loader.js", "layout.js", "main.js")

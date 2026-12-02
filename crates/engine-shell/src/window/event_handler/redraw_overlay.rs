@@ -7,7 +7,7 @@ use super::super::*;
 use super::redraw_passes::CutsceneCam;
 
 /// The frame's text and sprite-overlay draw lists, owned by the frame.
-pub(super) struct OverlayDraws {
+pub(in crate::window) struct OverlayDraws {
     /// The glyph layer.
     pub hud: Vec<TextDraw>,
     pub logo_draw_vec: Vec<legaia_engine_ui::SpriteDraw>,
@@ -141,7 +141,7 @@ impl FxFrame {
 
 impl PlayWindowApp {
     /// The frame's text layer and sprite-overlay draw lists.
-    pub(super) fn build_overlay_draws(&self, w: u32, h: u32, cam: Mat4) -> OverlayDraws {
+    pub(in crate::window) fn build_overlay_draws(&self, w: u32, h: u32, cam: Mat4) -> OverlayDraws {
         // Retail's field party-status readout - name / LV / HP / MP per
         // present member over a translucent plate, top-left of every
         // walkable frame. Two halves: the plate + label / numeral cells
@@ -342,7 +342,8 @@ impl PlayWindowApp {
         // atlas; battle and the boot/menu chrome never coexist. Drawn
         // first of the three battle surfaces so the prompt box and the
         // command chips below layer over the readout, not under it.
-        let mut battle_chrome = self.battle_chrome_sprite_draws(w, h);
+        // The HUD's glides come off the same build (`apply_ui_layout_glides`).
+        let (mut battle_chrome, glides) = self.battle_chrome_sprite_draws(w, h);
         // Sparring-tutorial prompt box: the same window skin, framed at
         // the rect the retail emitter registers the prompt with. In
         // battle, so it cannot coexist with the boot/menu chrome above.
@@ -363,7 +364,6 @@ impl PlayWindowApp {
             let (battle_text, rest) = hud.split_at_mut(hud_groups.battle.end);
             let battle_text = &mut battle_text[hud_groups.battle.clone()];
             let _ = rest;
-            let glides = self.battle_layout_glides(w, h);
             self.apply_ui_layout_glides(
                 UiGroup::Battle,
                 w,
@@ -379,50 +379,110 @@ impl PlayWindowApp {
                 h,
                 &mut [&mut spoils_chrome, &mut hud[spoils_range.clone()]],
             );
-            self.apply_ui_layout(
-                UiGroup::Dialogue,
-                w,
-                h,
-                &mut [&mut dialog_chrome, &mut hud[hud_groups.dialogue.clone()]],
-            );
+            // The map display's labels are projected, not windows: left
+            // where they are drawn (`field_messages::layout_leaves`).
+            if !legaia_engine_screens::field_messages::layout_leaves(&self.session.host.world) {
+                self.apply_ui_layout(
+                    UiGroup::Dialogue,
+                    w,
+                    h,
+                    &mut [&mut dialog_chrome, &mut hud[hud_groups.dialogue.clone()]],
+                );
+            }
             // The pause menu by window: its open windows off the menu window
             // table, so a window's pieces and glyphs move together.
             if hud_groups.save.is_empty()
                 && (!hud_groups.menu.is_empty() || !menu_chrome.is_empty())
             {
                 let windows = self.pause_menu_windows(w, h);
-                // The Save screen's own sprites ride along while windows
-                // slide to or from it (its texts are in the menu range then).
-                let save_sprites = if hud_groups.save.is_empty() {
-                    &mut save_chrome_draw_vec[save_span.clone()]
+                // The Save screen coming in while the menu's windows slide
+                // out: its sprites and its texts (the new screen's, after
+                // the carried ones in the menu range) placed by the Save
+                // group's rule, as the settled screen is. Placed by the
+                // menu's rules, its tab, bar and pills stood where the
+                // columns put them and jumped to the composition's place
+                // as the slide ended, and the screen's pieces sliding in
+                // from past the stage dropped the menu's scale for a frame.
+                let text_carried = self.pause_text_carry.borrow().carried();
+                let menu_range = hud_groups.menu.clone();
+                // A press frame's list is the screen the press left, whole.
+                let held = self.pause_text_carry.borrow().held_press_frame();
+                let save_texts_at = if self.pause_save_screen_up() && !held {
+                    (menu_range.start + text_carried).min(menu_range.end)
                 } else {
-                    &mut save_chrome_draw_vec[0..0]
+                    menu_range.end
                 };
+                if self.pause_save_screen_up() {
+                    self.apply_ui_layout(
+                        UiGroup::Save,
+                        w,
+                        h,
+                        &mut [
+                            &mut save_chrome_draw_vec[save_span.clone()],
+                            &mut hud[save_texts_at..menu_range.end],
+                        ],
+                    );
+                }
+                let menu_texts = menu_range.start..save_texts_at;
                 // Measured whole, the screen a press left named: it leads
                 // each carry's list (`PauseScreenCarry::carried`).
-                let save_whole = save_sprites.to_vec();
-                let text_whole = menu_text_whole
-                    .get(hud_groups.menu.clone())
-                    .unwrap_or_default();
+                let text_whole = menu_text_whole.get(menu_texts.clone()).unwrap_or_default();
                 let leaving = [
                     0..self.pause_sprite_carry.borrow().carried(),
-                    0..0,
-                    0..self.pause_text_carry.borrow().carried(),
+                    0..text_carried,
                 ];
                 self.apply_ui_layout_windows_measured(
                     UiGroup::Menu,
                     w,
                     h,
-                    &mut [
-                        &mut menu_chrome,
-                        save_sprites,
-                        &mut hud[hud_groups.menu.clone()],
-                    ],
+                    &mut [&mut menu_chrome, &mut hud[menu_texts.clone()]],
                     legaia_engine_ui::ui_layout::Measure {
-                        unclipped: &[&menu_chrome_whole, &save_whole, text_whole],
+                        unclipped: &[&menu_chrome_whole, text_whole],
                         leaving: &leaving,
                     },
                     &windows,
+                );
+                // Windows cover one another where the layout put them.
+                let (sprite_c, text_c) = (
+                    self.pause_sprite_carry.borrow(),
+                    self.pause_text_carry.borrow(),
+                );
+                let (sprite_ids, frames) = sprite_c.placed_windows();
+                let (text_ids, _) = text_c.placed_windows();
+                // The Save screen coming in stands under the menu's windows
+                // sliding out, as its sprites do (they draw before the
+                // menu's chrome); its texts, drawn after every sprite, are
+                // cut where those windows were placed.
+                let (menu_part, save_part) = hud[menu_range.start..menu_range.end]
+                    .split_at_mut(save_texts_at - menu_range.start);
+                let save_before = save_part.to_vec();
+                let under_all =
+                    vec![Some(legaia_engine_ui::pause_menu::UNDER_EVERY_WINDOW); save_part.len()];
+                legaia_engine_ui::pause_menu::occlude_placed(
+                    &mut [
+                        legaia_engine_ui::pause_menu::PlacedList {
+                            placed: &mut menu_chrome,
+                            before: &menu_chrome_whole,
+                            at: 0,
+                            ids: sprite_ids,
+                            sprites: true,
+                        },
+                        legaia_engine_ui::pause_menu::PlacedList {
+                            placed: menu_part,
+                            before: text_whole,
+                            at: 0,
+                            ids: text_ids,
+                            sprites: false,
+                        },
+                        legaia_engine_ui::pause_menu::PlacedList {
+                            placed: save_part,
+                            before: &save_before,
+                            at: 0,
+                            ids: &under_all,
+                            sprites: false,
+                        },
+                    ],
+                    frames,
                 );
             }
         }

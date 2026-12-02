@@ -248,12 +248,19 @@ impl PlayWindowApp {
         surface_h: u32,
     ) {
         let (origin, scale) = self.save_select_stage(surface_w, surface_h);
-        legaia_engine_ui::pause_menu::clip_to_stage_with(
-            draws,
-            origin,
-            scale,
-            &self.menu_ctx(surface_w, surface_h).rects,
-        );
+        let rects = self.menu_ctx(surface_w, surface_h).rects;
+        // Where the UI layout moves the menu's windows, a window shows whole
+        // while any of it is on the stage (`clip_to_stage_by_window`):
+        // trimmed at the stage, its trimmed part was a cutout where the
+        // layout put it. The settled Save screen places whole, by the stage.
+        if self.pause_menu_placed_by_window(surface_w, surface_h) {
+            let windows = self.pause_menu_windows(surface_w, surface_h);
+            legaia_engine_ui::pause_menu::clip_to_stage_by_window(
+                draws, origin, scale, &rects, &windows,
+            );
+        } else {
+            legaia_engine_ui::pause_menu::clip_to_stage_with(draws, origin, scale, &rects);
+        }
     }
 
     /// Build the [`legaia_engine_ui::SpriteDraw`] list for the

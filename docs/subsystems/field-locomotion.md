@@ -1821,7 +1821,6 @@ Two non-retail knobs (play-window keybinds, persisted in `legaia-options.toml`):
 ## Open
 
 - **Touch counters.** The `FUN_801d5b5c` post kernel's `+0x2A` / `_DAT_801c6ea4+0xA` counters, which let overlapping touches keep the engaged flag raised until every one is dismissed, are not modelled. The engaged flag, the parked-script resume and the facing save / restore (`World::npcs.facing_save` / `World::release_talk_facing`; [`motion-vm.md`](motion-vm.md#talk-time-facing-is-not-this-vm)) are.
-- **Terrain slow.** The controller's half-speed test (cell flag `0x4000` with scene control byte `+0x61 == 1`) has no counterpart in the port's locomotion step.
 - **NPC walk clips.** A script-walked scene NPC glides in its current pose; see [motion-derived animation](#motion-derived-locomotion-animation).
 - **Static facing fallback.** A placement whose prologue the entry pre-run does not execute takes the fall-through leg's facing, so a later-chapter branch's facing is not selected for it.
 - **A prop that seats itself still draws where it stood.** The hosts hide a placed object by its bind record ([`World::hidden_object_records`](../../crates/engine-core/src/world/narration/field_channels.rs)), and one record binds many placements; the per-placement seat moves the collider only. `vozz`'s cut thickets are walkable and still drawn.

@@ -458,6 +458,31 @@ impl StreamResampler {
         }
     }
 
+    /// How far the sounding CD-XA stream stands into its clip, in seconds,
+    /// beside the clip's length; `None` with no stream sounding.
+    pub fn xa_position_seconds(&self) -> Option<(f64, f64)> {
+        let x = self.xa.as_ref().filter(|x| !x.is_done())?;
+        let rate = f64::from(x.sample_rate.max(1));
+        Some((x.cursor / rate, x.source_frames() as f64 / rate))
+    }
+
+    /// Stand the sounding CD-XA stream `seconds` into its clip: the cursor
+    /// moves there, any response delay still pending is spent and the rate
+    /// converter starts afresh. Returns the cursor's old and new positions in
+    /// seconds, `None` with no stream sounding. A harness seat (the cast
+    /// recorder's `LEGAIA_SEAT_GATE_XA_SECONDS`); no play path calls it.
+    pub fn seat_xa_seconds(&mut self, seconds: f64) -> Option<(f64, f64)> {
+        let x = self.xa.as_mut().filter(|x| !x.is_done())?;
+        let rate = f64::from(x.sample_rate.max(1));
+        let was = x.cursor / rate;
+        x.cursor = (seconds.max(0.0) * rate)
+            .floor()
+            .min(x.source_frames() as f64);
+        x.start_delay = 0;
+        x.rate_conv = Default::default();
+        Some((was, x.cursor / rate))
+    }
+
     fn new(device_rate: u32) -> Self {
         let step = SPU_INTERNAL_RATE as f64 / device_rate as f64;
         // Match retail: the SPU runs Studio C reverb globally with most voices
@@ -1281,6 +1306,25 @@ mod tests {
             l > 7000 - 100,
             "post-gate shout should play from start: {l}"
         );
+    }
+
+    /// The harness seat stands the sounding clip at a time into it: the
+    /// pending response delay is spent and the next sample is the one there.
+    #[test]
+    fn xa_seat_stands_the_clip_at_a_time_into_it() {
+        let mut r = StreamResampler::new(SPU_INTERNAL_RATE);
+        assert_eq!(r.seat_xa_seconds(1.0), None, "nothing sounding");
+        let pcm: Vec<i16> = (0..44_100).map(|i| (i / 100) as i16).collect();
+        let mut xa = make_mono_xa(SPU_INTERNAL_RATE, pcm, false);
+        xa.start_delay = 500;
+        r.xa = Some(xa);
+        let (was, now) = r.seat_xa_seconds(0.5).expect("a clip sounds");
+        assert_eq!(was, 0.0);
+        assert_eq!(now, 0.5);
+        let x = r.xa.as_mut().unwrap();
+        assert_eq!(x.start_delay, 0);
+        assert_eq!(x.tick_for_spu().0, 22_050 / 100);
+        assert_eq!(r.xa_position_seconds().map(|p| p.1), Some(1.0));
     }
 
     /// A clip requested while another is sounding takes the drive: the old

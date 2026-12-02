@@ -463,3 +463,71 @@ fn lit_mask_separates_lit_rows_from_a_baked_neutral_word() {
     assert_eq!(plain.positions, m.positions);
     assert_eq!(plain.colors, m.colors);
 }
+
+#[test]
+fn posed_with_places_each_vertex_from_its_object_and_raw_corner() {
+    // The placement hook sees each emitted vertex's object index and raw
+    // TMD corner, in the rigid builder's emit order, and nothing else of
+    // the mesh moves.
+    let buf = synth_pyramid_tmd();
+    let tmd = parse(&buf).unwrap();
+    let bone = [([10i16, 20, 30], [0i16, 512, 0])];
+    let rigid = tmd_to_vram_mesh_posed_rot(&tmd, &buf, &bone);
+    let placed = tmd_to_vram_mesh_posed_with(&tmd, &buf, &bone, &|o, v| {
+        [
+            o as f32 * 1000.0 + f32::from(v[0]),
+            f32::from(v[1]),
+            f32::from(v[2]),
+        ]
+    });
+    assert_eq!(rigid.positions.len(), placed.positions.len());
+    assert_eq!(rigid.uvs, placed.uvs);
+    assert_eq!(rigid.indices, placed.indices);
+    let raw: Vec<[f32; 3]> = tmd_to_vram_mesh_posed_rot(&tmd, &buf, &[([0; 3], [0; 3])]).positions;
+    assert_eq!(raw, placed.positions);
+    let colour = tmd_to_color_mesh_posed_with(&tmd, &buf, &bone, &|_, v| {
+        [f32::from(v[0]), f32::from(v[1]), f32::from(v[2])]
+    });
+    assert_eq!(
+        colour.positions,
+        tmd_to_color_mesh_posed_rot(&tmd, &buf, &[([0; 3], [0; 3])]).positions
+    );
+}
+
+#[test]
+fn posed_placement_re_places_to_the_builders_bits() {
+    // A kept placement, re-placed frame after frame, holds exactly what the
+    // two posed builders emit for the same hook: positions, normals, and
+    // every attribute read off the TMD alone.
+    for buf in [synth_pyramid_tmd(), synth_untextured_g3_tmd()] {
+        let tmd = parse(&buf).unwrap();
+        let bone = [([10i16, 20, 30], [0i16, 512, 0])];
+        let mut kept = PosedPlacement::new(&tmd, &buf, &bone);
+        for k in [0.0f32, 1.5, -7.25] {
+            let hook = |o: usize, v: [i16; 3]| {
+                [
+                    o as f32 * 1000.0 + f32::from(v[0]) * 1.1 + k,
+                    f32::from(v[1]) - k * 3.0,
+                    f32::from(v[2]) / 3.0 + k,
+                ]
+            };
+            kept.place(&hook);
+            let vram = tmd_to_vram_mesh_posed_with(&tmd, &buf, &bone, &hook);
+            let color = tmd_to_color_mesh_posed_with(&tmd, &buf, &bone, &hook);
+            let bits = |p: &[[f32; 3]]| -> Vec<[u32; 3]> {
+                p.iter().map(|c| c.map(f32::to_bits)).collect()
+            };
+            assert_eq!(bits(&kept.vram.positions), bits(&vram.positions));
+            assert_eq!(bits(&kept.vram.normals), bits(&vram.normals));
+            assert_eq!(kept.vram.uvs, vram.uvs);
+            assert_eq!(kept.vram.cba_tsb, vram.cba_tsb);
+            assert_eq!(kept.vram.colors, vram.colors);
+            assert_eq!(kept.vram.indices, vram.indices);
+            assert_eq!(bits(&kept.color.positions), bits(&color.positions));
+            assert_eq!(kept.color.colors, color.colors);
+            assert_eq!(kept.color.indices, color.indices);
+            assert_eq!(kept.color.blend, color.blend);
+        }
+        assert!(!kept.vram.positions.is_empty() || !kept.color.positions.is_empty());
+    }
+}

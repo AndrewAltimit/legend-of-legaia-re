@@ -28,6 +28,7 @@ Classes:
 | `--shiny-seru` | (b) carried | `WorldToggles::shiny_seru`. |
 | `--flee-exp` | (b) carried | `WorldToggles::flee_exp`. |
 | `--exp-scale` | (b) carried | `WorldToggles::exp_rate_permille`. |
+| `--gold-scale` | (b) carried | `WorldToggles::gold_rate_permille`. |
 | `--fortress-encounter-fix` | (b) carried | `WorldToggles::fortress_encounter_fix`. |
 | `--jewel-fix` | (b) carried | `WorldToggles::jewel_fix`. |
 | (no patcher flag) state-`0x51` HP-readout park | (b) carried | `WorldToggles::hp_readout_guard`; the patcher has no fix for this park. |
@@ -65,6 +66,7 @@ Each switch is one field of `legaia_engine_session::session_switches::GameplayTw
 | Shiny Seru | `--no-shiny-seru` | on | off |
 | Run-away EXP | `--flee-exp` | off | off |
 | EXP rate | `--exp-rate MULT` (`0.1..=5`) | `1x` | `1x` |
+| Gold rate | `--gold-rate MULT` (`0.1..=5`) | `1x` | `1x` |
 | Fortress battles fix | `--no-fortress-encounter-fix` | on | off |
 | Tetsu spar order fix | `--no-tetsu-spar-fix` | on | off |
 | Enemy items aim at enemies | `--no-enemy-item-cursor-fix` | on | off |
@@ -99,6 +101,12 @@ The hook runs in the action SM's escape teardown (state `0x66`); the engine gran
 ### EXP rate
 
 Each monster record's base EXP is scaled before the victory sum (`apply_battle_loot`) with the patcher's `--exp-scale` arithmetic (`scale_exp_permille`): round half up, a zero reward stays zero, a non-zero one clamps to `1..=65535`. The retail 3/4 scale and the per-member ceiling split then run on the scaled sum unchanged. Run-away EXP sums the scaled values too, as the patch makes the hook read the scaled record field.
+
+### Gold rate
+
+Each monster record's base gold is scaled before the victory sum takes its `>> 1` (`apply_battle_loot`), with the patcher's `--gold-scale` arithmetic (`scale_gold_permille`, the EXP rule on the gold halfword): round half up, zero stays zero, a non-zero reward clamps to `1..=65535`. The Golden Book's +25%, the final halving and the special-battle zeroing then run on the scaled sum unchanged, so the engine pays what a disc patched with `--gold-scale` pays. At `1x` the payout, the purse and the `rand()` stream are the unscaled engine's. A pack's gold multiplier and the run's difficulty scale apply on top.
+
+The play page takes both rates from its URL for one visit, in the native flags' grammar (`?exp-rate=2`, `?gold-rate=1.5x`; `GameplayTweaks::parse_rate`): `set_rate_session` plays the rate without storing it, as a `play-window` launch flag does, and its selector shows it until the player picks another rate, which is remembered.
 
 ### Fortress battles fix
 

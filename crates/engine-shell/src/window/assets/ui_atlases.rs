@@ -81,6 +81,25 @@ impl PlayWindowApp {
         }
     }
 
+    /// The save-menu atlas's rects with nothing uploaded: a headless
+    /// window's chrome draws (`HeadlessPlayWindow`), which name the same
+    /// cells the uploaded atlas would.
+    pub(in crate::window) fn seat_save_menu_rects_headless(&mut self) {
+        let Some(atlas_data) = self.pending_save_menu_atlas.take() else {
+            return;
+        };
+        self.save_menu = Some(SaveMenuAssets {
+            rects: legaia_engine_screens::field_screens::save_menu_rects(&atlas_data),
+            atlas: None,
+            badges: legaia_engine_screens::field_screens::battle_badge_rects(&atlas_data),
+            solid: legaia_engine_ui::atlas_opaque_texel(
+                &atlas_data.rgba,
+                atlas_data.width,
+                atlas_data.height,
+            ),
+        });
+    }
+
     /// Upload the save-menu UI atlas (PROT 0899) the same way.
     fn upload_save_menu_atlas(&mut self) {
         if let (Some(atlas_data), Some(r)) = (
@@ -114,7 +133,7 @@ impl PlayWindowApp {
                     );
                     self.save_menu = Some(SaveMenuAssets {
                         rects,
-                        atlas,
+                        atlas: Some(atlas),
                         badges,
                         solid,
                     });

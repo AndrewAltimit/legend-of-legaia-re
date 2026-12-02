@@ -203,6 +203,14 @@ pub struct Scenario {
     /// RAM says so.
     #[serde(default)]
     pub strike_source: Option<String>,
+    /// The label of an earlier state of this capture's own cast, from the
+    /// same run, taken ahead of the cast's own knockback: a summon band
+    /// state on the same caster and spell. A capture past the hits holds
+    /// each victim where the cast moved it, and a replay seeded there is
+    /// knocked back a second time; the source's grounds are where the
+    /// replay stands the combatants instead.
+    #[serde(default)]
+    pub cast_ground_source: Option<String>,
 }
 
 /// [`Scenario::arrival`]: the door a capture came through.

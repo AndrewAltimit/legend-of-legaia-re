@@ -261,6 +261,8 @@
     <p>When a frame crosses a vsync the adaptive frame step moves early and the frames after it shift.</p>
     <p>Compare recordings on what holds: the action-state and module-phase path, the HP columns, the cue ids, the game-frame count within one. A speed above 1x widens the shift.</p>
   </aside>
+  <h3 id="headless-cold-boot">A headless cold boot runs on a private X server</h3>
+  <p>Under <code>-no-ui</code> there is no GL context, and the software GPU clears the screen through a null pointer whenever the game has its display switched off, which it does during its init: a headless cold boot crashes a few frames in. The runner starts a <code>--headless</code> cold boot (<code>LEGAIA_NO_SSTATE=1</code>) windowed under <code>xvfb-run</code> instead. A save state resumes with the display on, so state-loading runs keep <code>-no-ui</code>.</p>
   <h3 id="turbo"><code>--turbo</code> is for making states, never for comparing</h3>
   <p><code>--turbo</code> is <code>--headless</code> with the disc in memory and the scaler at <code>LEGAIA_SCALER</code>. It is for <strong>making states</strong>, such as a door hop or a harvest, and never for a recording that gets compared.</p>
   <h3 id="debugger-pauses">The debugger core pauses itself</h3>

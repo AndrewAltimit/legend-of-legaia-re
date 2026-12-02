@@ -537,6 +537,48 @@ mod tests {
         assert!(!s.field_menu_is_open());
     }
 
+    /// Retail-faithful mode's load hold: the spawned menu's overlay loads
+    /// while the field's last frame stands under the curtain, so the frame
+    /// draws by the field's rules (`frame_draw_mode` is the field's: NCLIP,
+    /// primitive links, the near-bucket shift, drop shadows) though the mode
+    /// word is already the menu's. The browser page and the window parted on
+    /// the hold's frames when it read `Menu`: a save crystal's near-bucket
+    /// spike under the curtain drew on one host only (`late4_menu`).
+    #[test]
+    fn the_load_hold_draws_the_field_by_its_own_rules() {
+        let mut s = headless_session();
+        s.host.world.mode = SceneMode::Field;
+        s.host.world.toggles.skip_load_holds = false;
+        assert_eq!(
+            s.press_field_menu(true),
+            PauseMenuPress::Opened { scripted: false }
+        );
+        let mut held = 0;
+        while !s.pause_wipe().menu_spawned() {
+            s.step_pause_wipe();
+            if matches!(
+                s.pause_wipe(),
+                legaia_engine_system::pause_wipe::PauseWipe::Loading { .. }
+            ) {
+                held += 1;
+                assert_eq!(s.host.world.mode, SceneMode::Menu);
+                assert_eq!(s.frame_draw_mode(), SceneMode::Field);
+            }
+        }
+        assert!(held > 0, "the hold ran");
+        // The hold over, the menu covers the field and draws as the menu.
+        assert_eq!(s.frame_draw_mode(), SceneMode::Menu);
+        s.close_field_menu();
+        // With the hold skipped (the enhanced default) there is no such frame.
+        s.host.world.mode = SceneMode::Field;
+        s.host.world.toggles.skip_load_holds = true;
+        s.press_field_menu(true);
+        while !s.pause_wipe().menu_spawned() {
+            s.step_pause_wipe();
+        }
+        assert_eq!(s.frame_draw_mode(), SceneMode::Menu);
+    }
+
     #[test]
     fn the_azimuth_override_lasts_one_tick() {
         let mut s = headless_session();

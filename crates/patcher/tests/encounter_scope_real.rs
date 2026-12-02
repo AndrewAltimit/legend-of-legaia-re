@@ -19,7 +19,7 @@ use legaia_patcher::apply::{self, EncounterScope};
 use legaia_patcher::door::SceneDoors;
 use legaia_patcher::encounter::SceneEncounters;
 use legaia_patcher::kingdom::{Kingdom, KingdomMap, LATE_STORY_RETURNS, kingdom_for_label};
-use legaia_prot::cdname::{self, RAW_TOC_INDEX_OFFSET};
+
 use legaia_randomizer::drops::DropMode;
 use psx_iso::iso9660::find_file_in_image;
 use psx_iso::raw::{SECTOR_SIZE, USER_DATA_OFFSET, USER_DATA_SIZE};
@@ -109,14 +109,102 @@ fn kingdom_pools(patcher: &DiscPatcher, km: &KingdomMap) -> BTreeMap<&'static st
     pools
 }
 
-/// The kingdom table against the disc's own overworld doors: every scene a
-/// kingdom overworld's `0x3F` door leads to is tagged with the **earliest**
-/// overworld that reaches it (the kingdom the player first walks into it
-/// from), apart from the named late-story returns to Drake ground. Every scene
-/// that carries a random encounter is tagged at all (an untagged one would fall
-/// back to its own monsters silently).
+/// Scenes the door walk in [`door_graph_kingdoms`] never walks *through*.
+///
+/// - `dream` is Noa's Dreams: it hands the player back to whichever inn she
+///   slept in, so its `0x3F` doors name towns in all three kingdoms and would
+///   make every one of them two steps from every overworld.
+///
+/// The overworlds and the late-story returns are not walked through either:
+/// they are the walk's seeds, and the Drake overworld's door into `jou` /
+/// `edteien` must not carry Drake past them.
+const DOOR_WALK_STOPS: &[&str] = &["dream"];
+
+/// Encounter-bearing scenes no `0x3F` door leads into, each held to the scene
+/// whose kingdom it shares instead: `rikuroa2` is the streaming-chunk variant
+/// of Mt. Rikuroa (same block family, same four monsters), and `edbalden` is an
+/// ending beat entered by script whose one door leads on to `edbylon`.
+const NO_DOOR_IN: &[(&str, &str)] = &[("rikuroa2", "rikuroa"), ("edbalden", "edbylon")];
+
+/// An independent derivation of every scene's kingdom from the disc's own door
+/// graph: a breadth-first walk of every scene MAN's `0x3F` scene-change doors,
+/// seeded at the three overworlds (their own kingdom) and at the named
+/// late-story returns (Karisto), never stepping onto an overworld, a return or
+/// a [`DOOR_WALK_STOPS`] scene. Each scene takes the kingdom of the nearest
+/// seed; a tie goes to the earlier kingdom.
+fn door_graph_kingdoms(patcher: &DiscPatcher, km: &KingdomMap) -> BTreeMap<String, Kingdom> {
+    use std::collections::{BTreeSet, VecDeque};
+    let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for i in 0..patcher.entry_count() {
+        let Some(label) = km.label_for_extraction_index(i) else {
+            continue;
+        };
+        let Some(doors) = patcher
+            .read_entry(i)
+            .ok()
+            .and_then(|e| SceneDoors::locate(&e, i))
+        else {
+            continue;
+        };
+        let out = edges.entry(label.to_string()).or_default();
+        for site in doors.sites {
+            out.insert(site.name);
+        }
+    }
+    let mut seeds: Vec<(&str, Kingdom)> = ["map01", "map02", "map03"]
+        .into_iter()
+        .map(|ow| (ow, Kingdom::for_overworld(ow).unwrap()))
+        .collect();
+    seeds.extend(LATE_STORY_RETURNS.iter().map(|&l| (l, Kingdom::Karisto)));
+    let is_stop = |name: &str| {
+        Kingdom::for_overworld(name).is_some()
+            || LATE_STORY_RETURNS.contains(&name)
+            || DOOR_WALK_STOPS.contains(&name)
+    };
+    let mut best: BTreeMap<String, (usize, Kingdom)> = BTreeMap::new();
+    for (seed, kingdom) in seeds {
+        let mut seen = BTreeSet::new();
+        let mut queue = VecDeque::from([(seed.to_string(), 0usize)]);
+        while let Some((scene, dist)) = queue.pop_front() {
+            if !seen.insert(scene.clone()) {
+                continue;
+            }
+            let e = best.entry(scene.clone()).or_insert((dist, kingdom));
+            if (dist, kingdom) < *e {
+                *e = (dist, kingdom);
+            }
+            for next in edges.get(&scene).into_iter().flatten() {
+                if !is_stop(next) {
+                    queue.push_back((next.clone(), dist + 1));
+                }
+            }
+        }
+    }
+    let mut out: BTreeMap<String, Kingdom> = best.into_iter().map(|(s, (_, k))| (s, k)).collect();
+    for (scene, sibling) in NO_DOOR_IN {
+        assert!(
+            !out.contains_key(*scene),
+            "{scene} is now reachable by a door; drop it from NO_DOOR_IN"
+        );
+        let k = *out
+            .get(*sibling)
+            .unwrap_or_else(|| panic!("{sibling} unreached"));
+        out.insert(scene.to_string(), k);
+    }
+    out
+}
+
+/// The kingdom table against an independent derivation from the disc's own
+/// door graph ([`door_graph_kingdoms`]): every scene that carries a random
+/// encounter is tagged, and with the kingdom its nearest overworld (or named
+/// late-story return) reaches it from. The walk covers the scenes no overworld
+/// door touches directly - Jeremi's tower, past Conkram, Jette's Fortress, the
+/// Sol Tower floors - which is where a mis-filed scene leaks monsters across a
+/// boundary: past Conkram filed with Sebucus put Kemaro Lv2 and Slippery (past
+/// Conkram's monsters; Kemaro Lv2 also roams Jette's Fortress) into every
+/// Sebucus area.
 #[test]
-fn kingdom_table_matches_overworld_doors() {
+fn kingdom_table_matches_door_graph() {
     let Some(original) = load_disc() else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
@@ -124,50 +212,52 @@ fn kingdom_table_matches_overworld_doors() {
     let patcher = DiscPatcher::open(original).expect("open");
     let map = patcher.cdname().expect("disc carries CDNAME.TXT");
     let km = KingdomMap::from_cdname(&map).expect("overworlds present");
+    let derived = door_graph_kingdoms(&patcher, &km);
+    assert!(
+        derived.len() > 60,
+        "too few scenes reached by the door walk"
+    );
 
-    // Earliest overworld whose doors lead to each scene.
-    let mut earliest: BTreeMap<String, Kingdom> = BTreeMap::new();
-    for overworld in ["map01", "map02", "map03"] {
-        let hub = Kingdom::for_overworld(overworld).unwrap();
-        let (raw, _) = cdname::block_range_for_name(&map, overworld).expect("overworld block");
-        let first = (raw - RAW_TOC_INDEX_OFFSET) as usize;
-        let doors = (first..first + 4)
-            .find_map(|i| SceneDoors::locate(&patcher.read_entry(i).ok()?, i))
-            .unwrap_or_else(|| panic!("{overworld} MAN"));
-        for site in &doors.sites {
-            if Kingdom::for_overworld(&site.name).is_some() {
-                continue;
-            }
-            let e = earliest.entry(site.name.clone()).or_insert(hub);
-            *e = (*e).min(hub);
+    // Every derived scene the table names agrees; the table may not name a
+    // scene the walk reaches unless it has no encounters to pool.
+    for (scene, kingdom) in &derived {
+        if let Some(tagged) = kingdom_for_label(scene) {
+            assert_eq!(
+                tagged,
+                *kingdom,
+                "{scene}: the door graph reaches it from {}",
+                kingdom.as_str()
+            );
         }
     }
-    assert!(earliest.len() > 30, "too few overworld doors decoded");
-    for (scene, hub) in &earliest {
-        let tagged = kingdom_for_label(scene).unwrap_or_else(|| panic!("{scene} untagged"));
-        if LATE_STORY_RETURNS.contains(&scene.as_str()) {
-            assert!(tagged > *hub, "{scene} is listed as a late-story return");
-            continue;
-        }
-        assert_eq!(
-            tagged,
-            *hub,
-            "{scene}: the earliest overworld door into it is {}'s",
-            hub.as_str()
-        );
-    }
-    // The user-visible case: Mt. Rikuroa is a Drake dungeon.
-    assert_eq!(earliest.get("rikuroa"), Some(&Kingdom::Drake));
-
-    // Every encounter-bearing scene is tagged, and all three kingdoms host
-    // random encounters (non-vacuous).
+    // Every encounter-bearing scene is tagged, and reached by the walk.
+    let mut checked = std::collections::BTreeSet::new();
     for idx in scene_indices(&patcher) {
-        assert!(
-            km.kingdom_for_extraction_index(idx).is_some(),
-            "encounter scene {idx} ({:?}) has no kingdom",
-            km.label_for_extraction_index(idx)
-        );
+        let label = km
+            .label_for_extraction_index(idx)
+            .unwrap_or_else(|| panic!("encounter scene {idx} has no CDNAME label"));
+        let tagged = kingdom_for_label(label)
+            .unwrap_or_else(|| panic!("encounter scene {idx} ({label}) has no kingdom"));
+        let walked = derived
+            .get(label)
+            .unwrap_or_else(|| panic!("encounter scene {label} unreached by any door"));
+        assert_eq!(tagged, *walked, "{label}");
+        checked.insert(label);
     }
+    assert!(checked.len() > 50, "too few encounter scenes checked");
+
+    // The user-visible cases, by name.
+    for (scene, kingdom) in [
+        ("rikuroa", Kingdom::Drake),
+        ("geremi", Kingdom::Sebucus),
+        ("tower", Kingdom::Sebucus),
+        ("conc", Kingdom::Karisto),
+        ("deroa", Kingdom::Karisto),
+        ("chitei2", Kingdom::Karisto),
+    ] {
+        assert_eq!(derived.get(scene), Some(&kingdom), "{scene}");
+    }
+
     let pools = kingdom_pools(&patcher, &km);
     for k in Kingdom::all() {
         let n = pools.get(k.as_str()).map(Vec::len).unwrap_or(0);
@@ -177,6 +267,107 @@ fn kingdom_table_matches_overworld_doors() {
             k.as_str()
         );
     }
+}
+
+/// Each monster's **home kingdoms**: every kingdom whose retail random
+/// encounters seat it, with each scene's kingdom taken from the door-graph
+/// derivation, not from the table under test. A monster can have several
+/// (Aluru is native to Dohati's Castle and to the Sol Tower).
+fn home_kingdoms(
+    patcher: &DiscPatcher,
+    km: &KingdomMap,
+    derived: &BTreeMap<String, Kingdom>,
+) -> BTreeMap<u8, std::collections::BTreeSet<Kingdom>> {
+    let mut home: BTreeMap<u8, std::collections::BTreeSet<Kingdom>> = BTreeMap::new();
+    for idx in scene_indices(patcher) {
+        let k = derived_kingdom(km, derived, idx);
+        for id in scene_random_ids(patcher, idx) {
+            home.entry(id).or_default().insert(k);
+        }
+    }
+    home
+}
+
+/// The door-graph kingdom of PROT extraction entry `idx`.
+fn derived_kingdom(km: &KingdomMap, derived: &BTreeMap<String, Kingdom>, idx: usize) -> Kingdom {
+    let label = km
+        .label_for_extraction_index(idx)
+        .unwrap_or_else(|| panic!("entry {idx} has no CDNAME label"));
+    *derived
+        .get(label)
+        .unwrap_or_else(|| panic!("{label} unreached by the door walk"))
+}
+
+/// Under `kingdom` scope, through the CLI's call (solo-strong on), every
+/// encounter cell on the patched disc seats only monsters at home in that
+/// cell's kingdom - for many seeds, both modes. Both the cell's kingdom and the
+/// monsters' homes come from the door graph, so a mis-filed scene in the table
+/// fails here on its own. And the reported symptom by
+/// name: no Sebucus area seats a monster at home only in Karisto, past
+/// Conkram's Kemaro Lv2 and Slippery among them.
+#[test]
+fn kingdom_scope_cells_draw_only_home_monsters_many_seeds() {
+    let Some(original) = load_disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let base = DiscPatcher::open(original.clone()).expect("open");
+    let map = base.cdname().expect("CDNAME");
+    let km = KingdomMap::from_cdname(&map).expect("overworlds");
+    let derived = door_graph_kingdoms(&base, &km);
+    let home = home_kingdoms(&base, &km, &derived);
+    let indices = scene_indices(&base);
+
+    // Past Conkram's monsters are at home only in Karisto (non-vacuous guard
+    // for the reported leak).
+    let conc_ids: Vec<u8> = indices
+        .iter()
+        .copied()
+        .filter(|&i| km.label_for_extraction_index(i) == Some("conc"))
+        .flat_map(|i| scene_random_ids(&base, i))
+        .collect();
+    assert!(!conc_ids.is_empty(), "past Conkram carries encounters");
+    for id in &conc_ids {
+        assert!(
+            !home[id].contains(&Kingdom::Sebucus),
+            "id {id} of past Conkram is also native to Sebucus"
+        );
+    }
+
+    let solo = Some(apply::SoloStrongConfig::default());
+    let mut cells = 0usize;
+    for mode in [DropMode::Random, DropMode::Shuffle] {
+        for seed in [1u64, 2, 3, 0x05EB_0C05, 0x00C0_4C4A, 12345, SEED, u64::MAX] {
+            let mut patcher = DiscPatcher::open(original.clone()).expect("open");
+            apply::randomize_encounters_full(
+                &mut patcher,
+                seed,
+                mode,
+                EncounterScope::Kingdom,
+                &[],
+                solo,
+            )
+            .expect("kingdom randomize");
+            for &idx in &indices {
+                let k = derived_kingdom(&km, &derived, idx);
+                let label = km.label_for_extraction_index(idx).unwrap_or("?");
+                for id in scene_random_ids(&patcher, idx) {
+                    if id == 0 {
+                        continue; // a slot the solo-strong pass emptied
+                    }
+                    cells += 1;
+                    let at_home = home.get(&id).is_some_and(|h| h.contains(&k));
+                    assert!(
+                        at_home,
+                        "{mode:?} seed {seed:#x}: {label} ({}) seats id {id}, at home in {:?}",
+                        k.as_str(),
+                        home.get(&id)
+                    );
+                }
+            }
+        }
+    }
+    assert!(cells > 1000, "too few cells checked ({cells})");
 }
 
 /// The reported defect, end to end through the same call the CLI makes

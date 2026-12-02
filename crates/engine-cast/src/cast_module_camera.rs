@@ -661,6 +661,16 @@ pub struct ArmDirection {
     /// ([`body_paced`]), and retail builds that shot from the globals before
     /// the new arm drifts them. The host arms the shot first.
     pub drift_after_shot: bool,
+    /// `true` when the arm's pass drifts the globals by its whole `k * delta`
+    /// and only then builds [`Self::shot`] from them, the way PROT 0914's hit
+    /// arm reads the yaw global back after its drift (`0x801F74F0..0x801F74FC`,
+    /// read at `0x801F7630`). On a tick that hands over, the host drifts the
+    /// rest of the pass and arms the shot again over it
+    /// (`World::module_pass`), so a lane the shot aims at the drifted global
+    /// has no gap and keeps the next arm's drift; armed off the one tick's
+    /// drift, the lane walked the rest of the pass as a tween and stored its
+    /// endpoint over the drift when it landed.
+    pub drift_first: bool,
     /// The chained streak ribbons (`FUN_801E1D98`) the arm draws on this
     /// pass (PROT 0909's arm-11 bolt and arm-12 ring), for this tick only.
     pub ribbons: Option<capture::CastRibbonRing>,
@@ -1299,6 +1309,7 @@ impl ArmDirection {
         jump: None,
         drift: None,
         drift_after_shot: false,
+        drift_first: false,
         ribbons: None,
         tr_z_store: None,
         roll_store: None,
@@ -1320,6 +1331,7 @@ impl ArmDirection {
         jump: None,
         drift: None,
         drift_after_shot: false,
+        drift_first: false,
         ribbons: None,
         tr_z_store: None,
         roll_store: None,

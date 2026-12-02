@@ -345,31 +345,50 @@ impl FieldClipPlayer {
     /// (the blender's next-entry rule: wrap to frame 0 after the last,
     /// unless the clamp bit holds the clip there).
     fn pose_at(&self, frame: usize, frac: u32) -> PoseFrame {
+        let mut bone_outputs = Vec::new();
+        self.pose_at_into(frame, frac, &mut bone_outputs);
+        PoseFrame {
+            bone_outputs,
+            factor: 0,
+            finished: false,
+        }
+    }
+
+    /// [`Self::pose_at`]'s bone outputs into a caller's buffer, cleared and
+    /// refilled.
+    fn pose_at_into(&self, frame: usize, frac: u32, out: &mut Vec<([i16; 3], [i16; 3])>) {
         let frame = frame.min(self.frames.len() - 1);
-        let bone_outputs = if frac == 0 {
-            self.frames[frame].clone()
+        out.clear();
+        if frac == 0 {
+            out.extend_from_slice(&self.frames[frame]);
         } else {
             let next = if self.hold_at_end && frame + 1 == self.frames.len() {
                 &self.frames[frame]
             } else {
                 &self.frames[(frame + 1) % self.frames.len()]
             };
-            self.frames[frame]
-                .iter()
-                .zip(next)
-                .map(|(c, n)| {
-                    let t = blend_bone_transform(row_bone(c), row_bone(n), frac as i32);
-                    (
-                        [t.t_x as i16, t.t_y as i16, t.t_z as i16],
-                        [t.r_x as i16, t.r_y as i16, t.r_z as i16],
-                    )
-                })
-                .collect()
-        };
-        PoseFrame {
-            bone_outputs,
-            factor: 0,
-            finished: false,
+            out.extend(self.frames[frame].iter().zip(next).map(|(c, n)| {
+                let t = blend_bone_transform(row_bone(c), row_bone(n), frac as i32);
+                (
+                    [t.t_x as i16, t.t_y as i16, t.t_z as i16],
+                    [t.r_x as i16, t.r_y as i16, t.r_z as i16],
+                )
+            }));
+        }
+    }
+
+    /// The bone outputs a draw shows into a caller's buffer, cleared and
+    /// refilled: [`Self::drawn_pose`] at `cursor`, or [`Self::current_pose`]
+    /// with `None`. A host that keeps the buffer between frames allocates
+    /// nothing.
+    pub fn drawn_pose_into(&self, cursor: Option<u32>, out: &mut Vec<([i16; 3], [i16; 3])>) {
+        match cursor {
+            None => self.pose_at_into(self.frame(), self.sub_frame(), out),
+            Some(cursor) => {
+                let span = (self.frames.len() as u32 * 16).max(1);
+                let c = cursor.min(span - 1);
+                self.pose_at_into((c >> 4) as usize, c & 0xF, out);
+            }
         }
     }
 

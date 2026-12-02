@@ -86,6 +86,7 @@ TITLE_OVERRIDES: dict[str, str] = {
     "arts": "Legend of Legaia Tactical Arts List - Inputs, AP & Damage",
     "magic": "Legend of Legaia Seru Magic & Summons - Every Cast in 3D",
     "tooling/rom-patcher": "Legend of Legaia Randomizer - In-Browser ROM Patcher",
+    "tooling/save-editor": "Legend of Legaia Save Editor - Edit a Memory Card in the Browser",
     "tooling/translation-workbench": "Legend of Legaia Translation Workbench - Edit a Language Pack in the Browser",
     "tooling/expansion-workbench": "Legend of Legaia Expansion Workbench - Build an Expansion Pack in the Browser",
     "guides/vrchat-world": "Legend of Legaia in VRChat - Build a World from Your Own Disc",
@@ -172,6 +173,12 @@ DESCRIPTIONS: dict[str, str] = {
         "chests, shops, doors, and more, patched client-side onto your own "
         "disc image - which never leaves your machine."
     ),
+    "tooling/save-editor": (
+        "Edit a Legend of Legaia memory card or save in your browser: coins, "
+        "gold, party stats and items within the game's limits, with fixes for "
+        "broken values. Reads .mcr, .mcd, .srm, .gme, .vmp, .mcs, .psx, .psv "
+        "and more; nothing is uploaded."
+    ),
     "tooling/translation-workbench": (
         "Translate Legend of Legaia in your browser: edit a language pack "
         "against your own disc with live byte and on-screen width checks, see "
@@ -233,7 +240,7 @@ DESCRIPTIONS: dict[str, str] = {
 # they get WebApplication JSON-LD and og:type=website.
 APP_PAGE_KEYS: set[str] = {
     "play", "viewer", "media", "minigames", "modes", "monsters", "characters",
-    "npcs", "world-overview", "disc-map", "tooling/rom-patcher",
+    "npcs", "world-overview", "disc-map", "tooling/rom-patcher", "tooling/save-editor",
     "tooling/translation-workbench", "tooling/expansion-workbench",
 }
 
@@ -1148,6 +1155,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/byte-accounting.html","Byte accounting",              "tooling/byte-accounting",    "tooling/byte-accounting.html"),
     ("tooling/address-reference-scan.html","Address-reference scan","tooling/address-reference-scan","tooling/address-reference-scan.html"),
     ("tooling/rom-patcher.html",   "ROM patcher (in browser)",      "tooling/rom-patcher",        "tooling/rom-patcher.html"),
+    ("tooling/save-editor.html",   "Save editor (in browser)",      "tooling/save-editor",        "tooling/save-editor.html"),
     ("tooling/translation-workbench.html","Translation workbench",   "tooling/translation-workbench","tooling/translation-workbench.html"),
     ("tooling/expansion-workbench.html","Expansion workbench",       "tooling/expansion-workbench","tooling/expansion-workbench.html"),
     ("reference/index.html",       "Reference",                     "reference/index",            "reference/index.html"),

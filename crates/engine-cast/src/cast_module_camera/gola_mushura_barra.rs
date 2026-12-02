@@ -192,7 +192,13 @@ pub fn gola_gola_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeat
                     0x40,
                 ),
             };
-            with_drift(shot, d)
+            // Retail's pass drifts first and builds the shot from the
+            // drifted yaw, so the yaw lane has no gap and arm `0xE`'s drift
+            // runs on it from the next pass.
+            ArmDirection {
+                drift_first: true,
+                ..with_drift(shot, d)
+            }
         }
         0xE => {
             let d = Some(drift(0, P / 2, 0, 0, 4 * P));
@@ -833,5 +839,6 @@ mod tests {
         };
         let d = gola_gola_direct(&mut st, GOLA_GOLA_HIT_ARM, ModuleCamSeats::default());
         assert_eq!(d.shot.expect("exit shot").angles[1], (1000 + 4 * P) as i16);
+        assert!(d.drift_first, "the shot is built over the pass's drift");
     }
 }

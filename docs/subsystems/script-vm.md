@@ -1467,8 +1467,8 @@ Sub-id → overlay dispatch (init VAs are entries in the loaded overlay at slot-
 | sub_id | init VA | PROT entry | Content |
 |---|---|---|---|
 | 0 | `0x801CF070` | 0972 | Fishing minigame (dev `other1`) |
-| 1 | `0x801CE8A0` | 0973 | 1-sector dev module `OTHER2` (runtime slice is a single sector; leading strings `OTHER2 / CICLE1 / SPRITE1 / SPREAD / GT4 DIV16` - identity open) |
-| 2 | `0x801CEE80` | 0974 | Dev module `OTHER3` (7-sector slice, leading strings `OTHER3 / SELECT NO %d DEPTH %d` - identity open) |
+| 1 | `0x801CE8A0` | 0973 | 1-sector dev module `OTHER2`: a render-mode viewer ([dev modules](../reference/functions/minigames-debug.md#dev-modules-other2--other3-prot-0973--0974)) |
+| 2 | `0x801CEE80` | 0974 | 7-sector dev module `OTHER3`: a BGM sound test ([dev modules](../reference/functions/minigames-debug.md#dev-modules-other2--other3-prot-0973--0974)) |
 | 3 | `0x801CEC94` | 0975 | **Casino slot machine** (dev `other4`; the documented reel-SM overlay - `FUN_801CF0D8`/`FUN_801D13E8` land on prologues in this entry, and the `"insert 3 coins"` / `"game_coin %d"` help text sits inside the runtime slice; see [`minigame-slot-machine.md`](minigame-slot-machine.md)) |
 | 4 | `0x801CF00C` | 0976 | Baka Fighter (dev `other5`; live-confirmed - the mode-24 entry capture holds `_DAT_8007BA34 = 4`, `autorun_minigame_overlay_capture.lua`) |
 | 5 | `0x801CEA6C` | 0977 | Monster-roster minigame (dev `other6`; arena monster-name table - NOT the Muscle Dome SM, whose `FUN_801D0748` does not land in this image) |

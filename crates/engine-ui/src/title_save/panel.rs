@@ -171,8 +171,8 @@ pub(crate) fn nine_slice_border_into(
         push(out, bot_rem, x, edge_y_bot, remainder, edge_h);
     }
 
-    // Left + right edges. The source tile is 4x21; tile vertically
-    // with a remainder for taller-than-21 interiors.
+    // Left + right edges. The source tile is 4x24; tile vertically
+    // with a remainder, as retail strides its `SPRT 4x24` sides.
     let vert_span = ph - 2 * ch;
     let v_full = vert_span / v_edge_h;
     let v_rem = vert_span - v_full * v_edge_h;

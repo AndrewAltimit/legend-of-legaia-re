@@ -359,9 +359,9 @@ pub struct SaveMenuAtlasRects {
     pub panel_top: (u32, u32, u32, u32),
     /// Panel bottom edge tile (24x4).
     pub panel_bot: (u32, u32, u32, u32),
-    /// Panel left edge tile (4x21).
+    /// Panel left edge tile (4x24).
     pub panel_left: (u32, u32, u32, u32),
-    /// Panel right edge tile (4x21).
+    /// Panel right edge tile (4x24).
     pub panel_right: (u32, u32, u32, u32),
     /// SLOT 1 pill source rect (CLUT 7, bright blue).
     pub slot1: (u32, u32, u32, u32),
@@ -599,7 +599,7 @@ pub fn hud_digit_rect(strip: (u32, u32, u32, u32), d: u32) -> Option<(u32, u32, 
 ///
 /// Retail composes the 81×29 panel from 14 textured-sprite primitives
 /// - 4 corners (4×4 each), top + bottom edges (24×4 repeated 3× with
-///   a 1×4 remainder), and left + right edges (4×21). This function
+///   a 1×4 remainder), and left + right edges (4×24, the last tile cut short). This function
 ///   reproduces that composition exactly, pulling tiles from the
 ///   system-UI sprite sheet at the byte-pinned source rects in
 ///   `legaia_ui_formats::title_pak::OVERLAY_SYSTEM_UI_PANEL_*`.
@@ -673,7 +673,9 @@ pub fn save_select_chrome_draws_for(
     let corner_h = rects.panel_tl.3 as i32; // 4
     let edge_w = rects.panel_top.2 as i32; // 24
     let edge_h = rects.panel_top.3 as i32; // 4
-    let v_edge_h = rects.panel_left.3 as i32; // 21
+    // The 21-row interior, one short tile of the 24-row side cell (retail's
+    // `SPRT 4x21` from `(160, 4)` / `(188, 4)`).
+    let v_edge_h = (panel_h - 2 * corner_h).min(rects.panel_left.3 as i32);
 
     // --- Panel interior (drawn FIRST so the 9-slice border draws on top) ---
     // Retail emits 3 textured-gouraud quads sampling the same 32x29
@@ -776,9 +778,11 @@ pub fn save_select_chrome_draws_for(
     }
 
     // --- Left + right edges (single tall tile each) ---
+    let (lx, ly, lw, _) = rects.panel_left;
+    let (rx, ry, rw, _) = rects.panel_right;
     push(
         &mut out,
-        rects.panel_left,
+        (lx, ly, lw, v_edge_h as u32),
         panel_x,
         panel_y + corner_h,
         corner_w,
@@ -787,7 +791,7 @@ pub fn save_select_chrome_draws_for(
     );
     push(
         &mut out,
-        rects.panel_right,
+        (rx, ry, rw, v_edge_h as u32),
         panel_x + panel_w - corner_w,
         panel_y + corner_h,
         corner_w,

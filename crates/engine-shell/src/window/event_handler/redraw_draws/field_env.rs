@@ -33,6 +33,26 @@ impl<'m> DrawCtx<'_, 'm> {
         // to guard geometry AT the focus depth now, so
         // occluders hugging the character still open up.
         r.set_occlusion_env_draws(out.draws.len(), out.color_draws.len());
+        // ...and of the environment, only the draws that stand between the
+        // eye and the player (`field_occlusion::FadeDraws`, marked as the
+        // layers pushed them) may dissolve: a wall beside or behind the
+        // character stays solid however near the lens it is. The browser
+        // page stages the same set (`field_occlusion_fade_draws`).
+        if !self.app.occl_fade.borrow().draws().is_empty() {
+            let mask = |n: usize, marks: &[usize]| {
+                let mut m = vec![false; n];
+                for &i in marks {
+                    if let Some(b) = m.get_mut(i) {
+                        *b = true;
+                    }
+                }
+                m
+            };
+            r.set_occlusion_fade_draws(Some((
+                mask(out.draws.len(), &out.occl_fade_marks),
+                mask(out.color_draws.len(), &out.color_occl_fade_marks),
+            )));
+        }
         self.push_field_npcs(out, cues, &layer_on);
     }
 
@@ -54,8 +74,13 @@ impl<'m> DrawCtx<'_, 'm> {
             color_draws,
             order_marks,
             color_order_marks,
+            occl_fade_marks,
+            color_occl_fade_marks,
             ..
         } = out;
+        let fade = app.occl_fade.borrow();
+        let fade = fade.draws();
+        use legaia_engine_scene::field_occlusion::OCCLUDER_LIST_TERRAIN;
         // Bulk ground FIRST: the `.MAP` floor-grid
         // heightfield (the `0x1000` ground layer - most
         // town floor cells have NO pack mesh, so without
@@ -147,6 +172,13 @@ impl<'m> DrawCtx<'_, 'm> {
                         facing_model(model, app.field_terrain_facing.get(di)),
                         cam,
                     );
+                    if app
+                        .field_terrain_cell_keys
+                        .get(di)
+                        .is_some_and(|k| fade.contains(OCCLUDER_LIST_TERRAIN, k.cell))
+                    {
+                        occl_fade_marks.push(draws.len());
+                    }
                     draws.push(SceneDraw {
                         mesh,
                         mvp: cam * model,
@@ -184,6 +216,13 @@ impl<'m> DrawCtx<'_, 'm> {
                         facing_model(model, app.field_terrain_color_facing.get(di)),
                         cam,
                     );
+                    if app
+                        .field_terrain_color_cell_keys
+                        .get(di)
+                        .is_some_and(|k| fade.contains(OCCLUDER_LIST_TERRAIN, k.cell))
+                    {
+                        color_occl_fade_marks.push(color_draws.len());
+                    }
                     color_draws.push(ColorSceneDraw {
                         mesh,
                         mvp: cam * model,
@@ -220,8 +259,19 @@ impl<'m> DrawCtx<'_, 'm> {
             color_clip_marks,
             order_marks,
             color_order_marks,
+            occl_fade_marks,
+            color_occl_fade_marks,
             ..
         } = out;
+        // The draws the occlusion fade may dissolve (`push_field_env`): a
+        // placed draw by its object-grid cell, a posed prop by its object.
+        let fade = app.occl_fade.borrow();
+        let fade = fade.draws();
+        use legaia_engine_scene::field_occlusion::OCCLUDER_LIST_PLACEMENTS;
+        let fades_cell = |key: Option<&legaia_engine_scene::field_view_window::CellKey>| {
+            key.is_some_and(|k| fade.contains(OCCLUDER_LIST_PLACEMENTS, k.cell))
+        };
+        let fades_object = |record: Option<usize>| record.is_some_and(|r| fade.contains_object(r));
         // Static environment geometry: draw each placed
         // building / terrain mesh at its world transform
         // (resolved at scene load in
@@ -420,6 +470,9 @@ impl<'m> DrawCtx<'_, 'm> {
                                 .is_some_and(|k| k.far_corner_order),
                         ),
                     ));
+                    if fades_cell(app.field_placement_cell_keys.get(di)) {
+                        occl_fade_marks.push(draws.len());
+                    }
                     draws.push(SceneDraw {
                         mesh,
                         mvp,
@@ -452,6 +505,9 @@ impl<'m> DrawCtx<'_, 'm> {
                         clip_marks.push((draws.len(), c));
                     }
                     order_marks.push((draws.len(), object_order(*record, false)));
+                    if fades_object(*record) {
+                        occl_fade_marks.push(draws.len());
+                    }
                     draws.push(SceneDraw {
                         mesh,
                         mvp,
@@ -471,6 +527,9 @@ impl<'m> DrawCtx<'_, 'm> {
                     clip_marks.push((draws.len(), c));
                 }
                 order_marks.push((draws.len(), object_order(*record, false)));
+                if fades_object(*record) {
+                    occl_fade_marks.push(draws.len());
+                }
                 draws.push(SceneDraw {
                     mesh,
                     mvp,
@@ -541,6 +600,9 @@ impl<'m> DrawCtx<'_, 'm> {
                                 .is_some_and(|k| k.far_corner_order),
                         ),
                     ));
+                    if fades_cell(app.field_placement_color_cell_keys.get(di)) {
+                        color_occl_fade_marks.push(color_draws.len());
+                    }
                     color_draws.push(ColorSceneDraw {
                         mesh,
                         mvp,
@@ -561,6 +623,9 @@ impl<'m> DrawCtx<'_, 'm> {
                         color_clip_marks.push((color_draws.len(), c));
                     }
                     color_order_marks.push((color_draws.len(), object_order(*record, false)));
+                    if fades_object(*record) {
+                        color_occl_fade_marks.push(color_draws.len());
+                    }
                     color_draws.push(ColorSceneDraw {
                         mesh,
                         mvp,
@@ -580,6 +645,9 @@ impl<'m> DrawCtx<'_, 'm> {
                     color_clip_marks.push((color_draws.len(), c));
                 }
                 color_order_marks.push((color_draws.len(), object_order(*record, false)));
+                if fades_object(*record) {
+                    color_occl_fade_marks.push(color_draws.len());
+                }
                 color_draws.push(ColorSceneDraw {
                     mesh,
                     mvp,

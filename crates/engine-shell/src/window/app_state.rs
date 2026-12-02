@@ -146,7 +146,9 @@ pub(super) struct SaveMenuAssets {
     pub(super) rects: legaia_engine_ui::SaveMenuAtlasRects,
     /// GPU-resident sprite atlas (composite 256×256: panel tiles from
     /// system-UI TIM + slot pills from PROT 0899's save-menu TIM).
-    pub(super) atlas: legaia_engine_render::UploadedSpriteAtlas,
+    /// `None` on a headless window, which builds the draws and uploads
+    /// nothing (`HeadlessPlayWindow::overlay_chrome_quads`).
+    pub(super) atlas: Option<legaia_engine_render::UploadedSpriteAtlas>,
     /// Battle-HUD badge cells inside that atlas: the nine status-element
     /// word tags and the eight element badges, `None` per cell this bake
     /// could not reach a palette for.
@@ -328,6 +330,11 @@ pub(super) struct PlayWindowApp {
     pub(super) scene_res: Option<SceneResources>,
     pub(super) win: EngineWindow,
     pub(super) font_atlas: Option<UploadedFontAtlas>,
+    /// The text layer is built with no font atlas uploaded: the headless
+    /// window ([`crate::window::HeadlessPlayWindow`]) has no renderer, and
+    /// the glyph lists need only the font's cells, not the texture, so its
+    /// tests read the text layer as the window would draw it.
+    pub(super) text_without_atlas: bool,
     /// The font without its shadow, for the chrome's light plate; uploaded
     /// only while the chrome draws light.
     pub(super) chrome_atlas: Option<UploadedFontAtlas>,
@@ -540,6 +547,22 @@ pub(super) struct PlayWindowApp {
     /// The re-staged static meshes of clip-less NPCs whose morph lanes are
     /// live, keyed by placement slot; drawn in place of the rest upload.
     pub(super) npc_morph_static: std::collections::HashMap<u8, NpcPosedHalves>,
+    /// This redraw's posed NPC meshes under PSX mode, placed vertex by vertex
+    /// where the GTE's integer pipeline puts them
+    /// (`legaia_render_kernels::gte::field_actor_bones`), in world space:
+    /// drawn through the camera alone, no model matrix. Re-placed every
+    /// redraw, since the camera moves the GTE's truncations: the vertices
+    /// are written over the slot's own buffers (`npc_exact_place`).
+    pub(super) npc_exact: std::collections::HashMap<u8, NpcPosedHalves>,
+    /// Each GTE-placed NPC's two mesh halves as its TMD emits them
+    /// (`legaia_tmd::mesh::PosedPlacement`), keyed by placement slot and
+    /// tagged with the `npc_anim_srcs` bytes they came from: a redraw
+    /// re-places their corners in place instead of walking the TMD again.
+    pub(super) npc_exact_place:
+        std::collections::HashMap<u8, super::event_handler::NpcExactPlacement>,
+    /// The pose and GTE-state buffers a redraw's body placement reuses
+    /// (`ExactScratch`), so a re-placed body allocates nothing.
+    pub(super) exact_scratch: std::cell::RefCell<super::event_handler::ExactScratch>,
     /// Memoised posed NPC meshes, keyed by `(placement slot, clip frame)`.
     ///
     /// An NPC's clip is a short **loop** over a fixed set of poses, so the
@@ -1079,11 +1102,12 @@ pub(super) struct PlayWindowApp {
     /// all ([`legaia_engine_scene::field_occlusion`]).
     pub(super) field_occluders: legaia_engine_scene::field_occlusion::FieldOccluders,
     /// Eased occlusion-fade strength (0..1) staged as the shader's fade
-    /// blend: ramps toward the gate verdict a quarter of the gap per frame,
-    /// so the screen-door dissolves in/out instead of popping while the
-    /// gate flickers at cover edges. `Cell` because the redraw pass updates
-    /// it while the renderer borrow is live.
-    pub(super) occl_fade_strength: std::cell::Cell<legaia_engine_scene::field_occlusion::FadeRamp>,
+    /// blend - it ramps toward the gate verdict a quarter of the gap per
+    /// frame, so the screen-door dissolves in/out instead of popping while
+    /// the gate flickers at cover edges - and the draws that hide the
+    /// player, the only ones the fade may dissolve. `RefCell` because the
+    /// redraw pass updates it while the renderer borrow is live.
+    pub(super) occl_fade: std::cell::RefCell<legaia_engine_scene::field_occlusion::FadeFrame>,
     /// The current scene's derived point lights (world space), rebuilt by
     /// `upload_assets` at scene load and staged into the renderer each
     /// field frame together with the camera's view-projection.
@@ -1139,6 +1163,10 @@ pub(super) struct PlayWindowApp {
     /// within [`QUIT_CONFIRM_WINDOW`] quits, and the HUD shows the prompt
     /// meanwhile.
     pub(super) quit_prompt: Option<std::time::Instant>,
+    /// When the window was last asked to close during a game without
+    /// closing (`PlayWindowApp::close_press`): a second request within
+    /// [`QUIT_CONFIRM_WINDOW`] closes, and the HUD shows the prompt.
+    pub(super) close_prompt: Option<std::time::Instant>,
     /// The last hotkey's notice line and when it went up; drawn under the
     /// quit prompt for [`NOTICE_DURATION`].
     pub(super) notice: Option<(String, std::time::Instant)>,
@@ -1397,4 +1425,12 @@ pub(crate) struct DrawCensusDiag {
     /// The VDF morph rebuilds, keyed like `field_morph_live`.
     pub(super) morph:
         std::collections::HashMap<usize, legaia_engine_system::draw_census::MeshCensus>,
+    /// The GTE-placed NPC meshes' textured halves, keyed like `npc_exact`.
+    pub(super) npc_exact:
+        std::collections::HashMap<u8, legaia_engine_system::draw_census::MeshCensus>,
+    /// The posed NPC meshes' textured halves, keyed like `npc_pose_cache`.
+    pub(super) npc: std::collections::HashMap<
+        legaia_engine_field::field_anim::NpcPoseKey,
+        legaia_engine_system::draw_census::MeshCensus,
+    >,
 }

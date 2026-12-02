@@ -127,6 +127,26 @@ fragment too. Nothing fails when it is skipped except `check-site-links.py`, and
 only if something links to the new anchor - so the omission is silent by default.
 Edit both, then regenerate.
 
+## Sibling gate: crate README module lists
+
+`scripts/ci/check-readme-modules.py` asks whether a crate README's list of its
+modules (or its tests) has fallen behind the code. For every
+`crates/*/README.md` that already names most of its crate's `pub mod`s
+(`--share`, default 0.6), each `pub mod` of `src/lib.rs` the page never names is
+a hit; the same holds for `tests/*.rs`, and a module-table row whose name
+matches nothing in the crate's sources is a hit the other way. A README that
+names only a few of its modules is a pointer page and is skipped.
+
+It catches the rot a name checker cannot: a module added without its row
+leaves every name on the page still valid. It runs in the Repo Gates job and
+the pre-commit hook, and exits non-zero on any hit; `--advisory` reports
+without failing.
+
+```bash
+python3 scripts/ci/check-readme-modules.py              # the gate
+python3 scripts/ci/check-readme-modules.py --advisory   # report, exit 0
+```
+
 ## Advisory: cited names that no longer exist
 
 `scripts/ci/check-doc-claims.py` lists the cheap, mechanical class of doc rot: a

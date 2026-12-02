@@ -326,6 +326,9 @@ pub struct Renderer {
     /// [`Self::set_occlusion_env_draws`]; defaults to "everything fadeable"
     /// for hosts that stage a focus without counts.
     pub(super) occl_env_counts: std::cell::Cell<(usize, usize)>,
+    /// [`Self::set_occlusion_fade_draws`]: which environment slots the fade
+    /// may dissolve this frame `(textured, colour)`; `None` = every one.
+    pub(super) occl_fade_draws: std::cell::RefCell<Option<(Vec<bool>, Vec<bool>)>>,
     /// [`Self::set_field_prim_order`].
     pub(super) field_prim_order: std::cell::Cell<bool>,
     /// [`Self::set_draw_order`]: textured, colour.
@@ -366,6 +369,9 @@ pub struct Renderer {
     pub(super) shadow_scratch: std::cell::RefCell<ShadowScratch>,
     /// Recycled buffers for the meshes a frame builds and drops.
     pub(super) mesh_buffers: buffer_pool::BufferPool,
+    /// The working buffers a mesh's in-place re-placement packs through
+    /// ([`Renderer::rewrite_vram_mesh_positions`]), kept between frames.
+    pub(super) mesh_rewrite: std::cell::RefCell<super::upload::MeshRewriteScratch>,
     /// Screen-space 2D overlay pass (see [`crate::screen_overlay`]): PSX
     /// `POLY_FT4` textured quads + flat quads in NDC, ordering-table order,
     /// per-ABR semi-transparency. Opaque pipeline (replace).
@@ -707,6 +713,23 @@ impl Renderer {
     /// occludes the ground around it but receives no AO itself.
     pub fn set_occlusion_env_draws(&self, textured: usize, color: usize) {
         self.occl_env_counts.set((textured, color));
+    }
+
+    /// Stage which **environment** draws the occlusion fade may dissolve this
+    /// frame: `textured[i]` for `Scene::draws[i]`, `color[i]` for
+    /// `Scene::color_draws[i]`; a missing entry is `false`. `None` (the
+    /// default) lets every environment slot below the
+    /// [`Self::set_occlusion_env_draws`] watermark fade.
+    ///
+    /// The field hosts pass the meshes that stand between the eye and the
+    /// character (`engine_scene::field_occlusion::FadeDraws`), so a wall
+    /// beside or behind the character - inside the fade circle and nearer
+    /// the lens than the character, but hiding nothing - stays solid. A slot
+    /// left out is still environment to every other pass (SSAO keeps it as
+    /// a receiver); it is only exempt from the fade. Held until the next
+    /// call.
+    pub fn set_occlusion_fade_draws(&self, draws: Option<(Vec<bool>, Vec<bool>)>) {
+        *self.occl_fade_draws.borrow_mut() = draws;
     }
 
     /// Stage the derived per-scene point lights (see

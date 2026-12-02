@@ -265,6 +265,11 @@ pub struct CorpusEntry {
     /// headings the camera's walk back reads across a re-face
     /// ([`crate::retail_compare_battle::with_earlier_headings`]).
     pub strike_source: Option<(&'static str, PathBuf)>,
+    /// The scenario's `cast_ground_source`, resolved to that state's backup
+    /// as `(emulator, file)`: an earlier state of the same cast, ahead of
+    /// its knockback, whose grounds the replay stands the combatants on
+    /// ([`RetailObs::seat_cast_ground`]).
+    pub cast_ground_source: Option<(&'static str, PathBuf)>,
     /// The scenario carries the `harvest` topic: it was played by
     /// `autorun_battle_harvest.lua`, whose pad pacing a party-strike drive
     /// copies (`ActionSteer::harvest_pacing`).
@@ -319,6 +324,7 @@ pub fn enumerate_corpus(manifest: &ScenarioManifest, library: &Path) -> Vec<Corp
                     staging_source: sc.staging_source.as_deref().and_then(backup_of),
                     cast_start_source: sc.cast_start_source.as_deref().and_then(backup_of),
                     strike_source: sc.strike_source.as_deref().and_then(backup_of),
+                    cast_ground_source: sc.cast_ground_source.as_deref().and_then(backup_of),
                     harvest: sc.topics.iter().any(|t| t == "harvest"),
                 });
             }

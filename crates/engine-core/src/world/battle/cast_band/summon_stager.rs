@@ -255,12 +255,19 @@ impl World {
         // globals. The rest of a pass that hands over on this tick owes no
         // drift on top of the shot (`World::module_pass`); repeated after it,
         // it stood Terra's arm 9 `12` yaw units off the cut it opened on.
-        if run
-            .as_ref()
-            .is_some_and(|r| r.camera_shot.is_some() && !r.capture_drift_after_shot)
+        // A director in retail's drift-first order (PROT 0914's hit arm)
+        // keeps the rest: `World::module_pass` drifts it and arms the shot
+        // again over the whole pass's drift.
+        if let Some(r) = run.as_ref()
+            && r.camera_shot.is_some()
+            && !r.capture_drift_after_shot
         {
-            self.casting.module_tick_drift = None;
-            self.casting.module_tick_rest = None;
+            if r.capture_drift_first {
+                self.casting.module_tick_after_drift = Some((None, r.camera_shot));
+            } else {
+                self.casting.module_tick_drift = None;
+                self.casting.module_tick_rest = None;
+            }
         }
         if let Some(z) = run.as_ref().and_then(|r| r.tr_z_store)
             && let Some(cam) = self.battle.camera.as_mut()

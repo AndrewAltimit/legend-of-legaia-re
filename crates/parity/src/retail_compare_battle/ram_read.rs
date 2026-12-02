@@ -1418,6 +1418,7 @@ impl RetailBattle {
                 .iter()
                 .map(|&s| legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(s))
                 .sum(),
+            display_wait_yaw_back: wait_arm_yaw_back(ram, ctx),
             display_fade_lag: displayed_fade_lag_vsyncs(ram),
             frame_step: frame_step(ram),
             step_run: newest_step_run(ram),
@@ -1463,6 +1464,7 @@ impl RetailBattle {
             caster_latched: active.map_or(0, |p| game_anchors::u8_at(ram, p + 0x1DB)),
             walk_yaw_base: game_anchors::u16_at(ram, ctx + 0x6DA),
             cast_start_cam: None,
+            cast_ground: None,
             swing_reseed_entry: active_actor < 3 && {
                 let table =
                     game_anchors::u32_at(ram, PARTY_ENTRY_TABLES + u32::from(active_actor) * 4);
@@ -2094,4 +2096,67 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
         _ => cursor - back,
     };
     Some((slot as u8, clip, shown))
+}
+
+/// The round's turns-begun counter `0x801F69D0`: zeroed at the round's head
+/// (`0x801E2ABC`) and by a run (`0x801E2E08`), raised by the action seed
+/// (`0x801E2C24..0x801E2C38`).
+const TURNS_BEGUN: u32 = 0x801F_69D0;
+
+/// The Battle Camera option word (`Far` is `2`), which the action SM's
+/// prologue tests before its counter drift and its setup-state orbit
+/// (`0x801E29D0..0x801E29DC`).
+const CAMERA_OPTION: u32 = 0x8008_46C0;
+/// [`CAMERA_OPTION`]'s `Far`.
+const CAMERA_OPTION_FAR: u32 = 2;
+
+/// The yaw the two passes the display lags by turned the camera, signed so
+/// that the RAM's yaw plus it is the displayed frame's, for a capture parked
+/// in the action SM's wait arm `0x0A`.
+///
+/// Behind an earlier turn of the round (the turns-begun counter
+/// `0x801F69D0` non-zero, `lw v0,0x69d0(v0)` at `0x801E2B9C`) the arm adds
+/// the yaw counter's drift `4 * step / 3` a pass (`0x801E2BC0..`), so the
+/// frame on screen stood short of the RAM's yaw.
+///
+/// On the round's first turn every pass orbits the yaw back `2 * step`, and
+/// the pass that began the round turns it twice. That pass opens in the
+/// commit confirm (`ctx[+6] = 0x6E`), so the battle tick `FUN_801D0748`
+/// orbits it (`0x801D0784..0x801D07CC`, gated on the flow byte it read
+/// before the menu SM commits); the commit stores flow `0xFF`, so the frame
+/// driver runs the action SM in the same frame (`0x80047048`), whose
+/// prologue orbits state `0x00` again (`0x801E2A3C..0x801E2A6C`) before the
+/// arm zeroes the yaw counter `ctx[+0x6DA]` and stores `0x0A`. The counter
+/// therefore dates the round's start: every `0x0A` pass after it adds the
+/// prologue's drift `max(1, 4 * step / 3)` (`0x801E29E4..0x801E2A24`), so a
+/// counter of zero means the RAM's own pass began the round. The pass
+/// before it ran the confirm prompt, which the battle tick orbits too.
+/// Under the `Far` option the prologue skips both its drift and its orbit.
+pub(super) fn wait_arm_yaw_back(ram: &[u8], ctx: u32) -> i32 {
+    let steps = display_pass_steps(ram);
+    if game_anchors::u32_at(ram, TURNS_BEGUN) != 0 {
+        return steps.iter().map(|&s| -(4 * i32::from(s) / 3)).sum();
+    }
+    let far = game_anchors::u32_at(ram, CAMERA_OPTION) == CAMERA_OPTION_FAR;
+    let mut counter = i32::from(game_anchors::u16_at(ram, ctx + 0x6DA));
+    let mut back = 0;
+    let mut opened = false;
+    for &s in &steps {
+        let s = i32::from(s);
+        back += 2 * s;
+        if opened || far {
+            continue;
+        }
+        if counter == 0 {
+            // The round's opening pass: the battle tick's orbit and the
+            // prologue's on `0x00`.
+            back += 2 * s;
+            opened = true;
+        } else {
+            counter -= i32::from(
+                legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(s as u8),
+            );
+        }
+    }
+    back
 }

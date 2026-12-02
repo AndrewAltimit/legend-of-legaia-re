@@ -97,7 +97,24 @@ fn every_field_item_writes_the_records_retail_writes() {
             continue;
         }
         for round in 0..64 {
-            let records: Vec<Vec<u8>> = (0..3).map(|_| seed(&mut rng)).collect();
+            let mut records: Vec<Vec<u8>> = (0..3).map(|_| seed(&mut rng)).collect();
+            // A displayed-skill list already holding arts (`+0x185` count,
+            // `+0x186..` ids in order), so a book's ordered insert walks the
+            // list and shifts the ids above it (`0x80041FE4..0x80042028`).
+            // The book's own art stays out: retail lists it a second time and
+            // the port keeps the list a set (issue #597), a known parting.
+            let book = (11..=13).contains(&e.class).then_some(e.tier);
+            for rec in records.iter_mut() {
+                let count = rng.below(12) as usize;
+                let mut ids: Vec<u8> = (0..count)
+                    .map(|_| rng.below(0x14) as u8)
+                    .filter(|&a| Some(a) != book)
+                    .collect();
+                ids.sort_unstable();
+                ids.dedup();
+                rec[0x185] = ids.len() as u8;
+                rec[0x186..0x186 + ids.len()].copy_from_slice(&ids);
+            }
             let target = rng.below(3);
             for (i, rec) in records.iter().enumerate() {
                 cpu.mem.load(RECORDS + i as u32 * STRIDE, rec);

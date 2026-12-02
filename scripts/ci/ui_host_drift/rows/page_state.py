@@ -114,6 +114,26 @@ PAGE_STATE_RULES = [
         "placement order, whichever was nearer",
     },
     {
+        "what": "the scene blend pass orders average-mode prims among themselves",
+        "path": REPO / "site/js/webgl-tmd-assembled-scene.js",
+        "kind": "contains",
+        "source": "return both === SEMI_ADD || both === SEMI_SUB;",
+        "why": "the window's one list orders two overlapping mode-0 prims far to "
+        "near like any other pair, and `(B + F) / 2` is not commutative; left in "
+        "placement order, two average prims over one pixel landed in whichever "
+        "order the page listed their meshes or its tail held them",
+    },
+    {
+        "what": "a scene mesh takes the per-frame order exactly when two of its prims do not commute",
+        "path": REPO / "site/js/webgl-tmd-assembled-scene.js",
+        "kind": "contains",
+        "source": "if (bits === SEMI_ADD || bits === SEMI_SUB || (bits === SEMI_AVG && avgPrims < 2)) return null;",
+        "why": "a one-mode mesh kept its tail order, which for mode 0 is not the "
+        "window's far-to-near order (a battle body under an average whole-mesh "
+        "blend); keyed, it still draws as one run. A mesh of adds alone keeps "
+        "its runs: they commute, so ordering them only cost draws",
+    },
+    {
         "what": "the opaque pass hands a depth tie to the first-drawn primitive",
         "path": REPO / "site/js/webgl-tmd-assembled-scene.js",
         "kind": "before",

@@ -777,6 +777,11 @@ impl World {
         // Start-of-turn: age this actor's buffs / debuffs, reverting any
         // that expire this turn.
         self.battle.tick_battle_buffs_on_turn(next);
+        // The pick streams a party seat's side-band group ahead of anything
+        // its status word decides (`World::stream_party_turn_sideband`).
+        if next < party_count {
+            self.stream_party_turn_sideband(next);
+        }
         if self.battle.actor_blocked_from_acting(next) {
             // Sleep / Stone / Faint: the actor loses its turn. Its
             // initiative key was already consumed by the picker, so the

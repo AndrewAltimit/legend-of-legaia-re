@@ -1345,6 +1345,21 @@ the lag back from it. `credits_eddoman_fullscreen_pcsx` is parked on
 the turn's first frame (`0xD5C` against retail's `0x92E`; facing `.8`,
 image `.985`), met on the landing both are `1.0` and `.992`.
 
+**A face leg in flight.** With the halt still up, the leg's spent budget
+frames `+0x54` (the frame step a tick, the arming frame's included) say how
+far the turn has run, and the PC says nothing. `ScriptGate::face` carries the
+target and that count; the gate is met once the engine's leg on the target
+has spent as many, or landed (`World::npc_face_leg_accum`), and the child
+takes the displayed frame the lag back from it. The count is not taken back
+instead: a leg younger than the lag was armed after the displayed frame was
+built, so the frame predates the record's arrival on the PC.
+`conc3_ceremony_mist_monsters` is parked on `B2 40 18` with flat `64` six
+frames into `CC 40 85 0F 00 3D` and flat `61` twelve into the
+`CC 3D 85 0F 00 40` two passes before it. On the PC alone the engine met it on
+flat `64`'s first turn frame and drew flat `61` a pass past the displayed
+frame's turn (image `.943`, facing `.998`); met on the turn it
+reads `.961` and `1.0`.
+
 A capture with no camera mover on its
 lists holds a landed shot (retail frees the mover when its glide ends), so
 there the record's context is met on the gate PC only once the engine's glide
@@ -3666,15 +3681,22 @@ fade's own case-6 re-arm, which closes a share of its gap each pass: walked
 back from the shot's origin it steps `step * ceil(gap / (0xC - step))` away
 from the fade's endpoint (`fade_prior_ends`: pitch `0`, TR y `0x500`, TR z the
 prescaled `ctx[+0x6D0]` the ramp left, the focus on the caster's live pair).
-The yaw stays on the shot's increments, a stand-in: the style the fade rolled
-is not in the RAM (`0x70` stores `1` over it), and the style-`0` yaw fits one
-capture and not the other. `image` reads `.890` at the origin, `.953` on the
-shot's increments throughout and `.999` on the fade. Glare's arm 0 (PROT 0940,
-`li a3,0xc` at `0x801F6B94`, `GLARE_ARM0_SHOT_FRAMES`) sets out from the same
-fade and walks the same way while arm 1 has not yet drained the module word
-from its seed: `battle_uru2_nurga_glare_mid_cast` `.957` to `.971`. A sweep
-of its displayed yaw peaks `14` units below the stand-in (`.992`), where the
-style-`0` fade yaw lands; the rule does not take it (harness seat).
+The yaw walks back on the fade's own endpoint, `ctx[+0x6DA] - facing` with the
+counter taken back by the newest pass's drift, or half a turn on for an odd
+style (`fade_prior_yaw_end`). The style the fade rolled is not in the RAM (`0x70`
+stores `1` over it), but the fade re-armed one endpoint every pass, so the shot's
+origin stands within a quarter turn of it and the other candidate lies half a
+turn away. The yaw's walk back is as long as its gap is wide, so it is taken
+only where the history's two newest passes ran at its rung: on
+`battle_map01_lippian_kiss_of_death_mid_cast` (newest entry a clamp, the pass
+before it step `2`) the rung's step `3` walks the yaw `20` units past the frame,
+and that still keeps the shot's increments (`.999`). `image` reads `.890` at the
+origin, `.953` on the shot's increments throughout and `.999` on the fade. Glare's
+arm 0 (PROT 0940, `li a3,0xc` at `0x801F6B94`, `GLARE_ARM0_SHOT_FRAMES`) sets out
+from the same fade and walks the same way while arm 1 has not yet drained the
+module word from its seed: `battle_uru2_nurga_glare_mid_cast` `.957` to `.971` on
+the shot's increments, `.999` on the fade's style-`0` yaw (`3634` drawn where the
+stand-in stood at `3648`; the backdrop had sat `5` px off).
 
 <a id="a-drifting-arm-walks-back-on-its-drift"></a>
 An arm that writes the camera globals itself on every pass walks back on that
@@ -4308,6 +4330,18 @@ the seat's facing (`RetailBattle::inflight_ground`), so the replayed knockback
 starts where retail's did. Both apply only in `0x35` / `0x36`, where the
 module phase byte is the module's.
 
+The seat names one victim, and the sweep knocks back the whole row: each
+Gilium on the pass the ray reaches it. Seeded where the capture holds them,
+the other two victims were knocked back a second time and lay about `400`
+units past retail's (`_parked`: `(-1544, 63)` against `(-1169, -62)`), their
+reaction clips on other cursors. Both captures were stepped from
+`theeder_summon_mid_cast`, the same cast in `0x33`, ahead of every hit, and
+name it as their `cast_ground_source`: the corpus reads that state's grounds
+(`RetailObs::seat_cast_ground`, the report's `cast_ground_source` detail) and
+the replay stands every combatant on them (`RetailBattle::inflight_ground`).
+`theeder_summon_value_rows_rising` reads `.914` to `.999`, `_parked` `.908` to
+`.999`. A harness seat.
+
 **The value rows ride their plates' glide.** A row-aimed cast's value window opens each row's
 name plate (records `0x60..`) and its value record (`0x5C..`) on one frame (`0x801E8128..`). The
 seed lists the plates' glides still in flight; the host takes their elapsed for the rows' glide too (`MultiReadout::age`); on the replay's own clock the rows run two frames younger on `theeder_summon_value_rows_rising` (each value `20` px further from its rest, the first
@@ -4317,10 +4351,9 @@ row left of retail's and the others right). A harness seat: the rising frame rea
 The gate places the frame inside the arm by the module's own clocks: arm 13
 (the retract) by the trail count `0x801F91FC` (`PhaseGate::trail_count`, the
 `r<n>` suffix) and arm 14 by the settle word `0x801F9204`
-(`PhaseGate::module_countdown`, as PROT 0903's arms). With both, `theeder_summon_value_rows_rising` reads `.648` (`.403` without) and `_parked` `.876` (`.614`), the camera retail's exactly. What is left is the
-creature's pose, the damage digits (the replay's own rolls) and, on the rising
-frame, the retract fan: retail's ordering table holds it, yet neither
-framebuffer shows it.
+(`PhaseGate::module_countdown`, as PROT 0903's arms). With both, `theeder_summon_value_rows_rising` reads `.648` (`.403` without) and `_parked` `.876` (`.614`), the camera retail's exactly. What was left after
+that was the victims' ground (above); the retract fan retail's ordering table
+holds on the rising frame shows in neither framebuffer.
 
 Both are Mednafen states, and the engine's arm steps for the cast are
 PCSX-Redux's (`cast_module_frame_step`: `4` on arms 5 to 14, where the voice
@@ -5181,9 +5214,28 @@ and the child seats it the two passes back, each on its own step
 at step `3`, twelve units, where a fixed eight left the close-up on the
 leader's back a few pixels round (`gaza2_card_first_menu` `.969` to `.995`,
 `cort_evolved_card_first_menu` `.958` to `.986`). A landed pre-seed capture
-(flow `0xFF`, action `0x0A`) has no orbit store to date its yaw, which stands
-eight units short of the yaw counter `ctx[+0x6DA]` at any step; it keeps the
-eight (`nilboa_lava_face_pre_fissure` at step `3`: eight `.999`, twelve `.841`).
+(flow `0xFF`, action `0x0A`) sits in the wait arm, whose yaw store forks on the
+round's turns-begun counter `0x801F69D0` (`0x801E2B9C`,
+[battle-stage-camera](../subsystems/battle-stage-camera.md#how-a-frames-camera-is-chosen)).
+Behind an earlier turn the arm drifts the yaw forward by the counter's `4 * step / 3`
+a pass, so the displayed frame stood that much short of the RAM's, each pass on its
+own step (`RetailBattle::display_wait_yaw_back`): `noaru_songi_pre_genocidal_cannon`
+`.986` to `.994`, `noaru_slippery_v2_pre_poisonous_breath` `.993` to `.998`. On the
+round's first turn every pass orbits `-2 * step`, and the pass that began the
+round orbits twice. That pass opens in the commit confirm (`ctx[+6] = 0x6E`), so
+the battle tick `FUN_801D0748` orbits it (`0x801D0784..0x801D07CC`, on the flow
+byte read before the menu SM commits), and the commit stores flow `0xFF`, so the
+frame driver runs the action SM in the same frame (`0x80047048`), whose prologue
+orbits state `0x00` again (`0x801E2A3C..0x801E2A6C`) before the arm zeroes the
+yaw counter and stores `0x0A`. The counter dates that pass: every `0x0A` pass
+after it adds the prologue's drift, so a counter of zero means the RAM's own pass
+began the round. `rikuroa_caruban_pre_fire_breath` (counter `0`, step `2`) stood
+twelve units round of the RAM's yaw on screen, not eight: `.954` to `.994`;
+`nilboa_koru_pre_dead_end_crisis` `.982` to `.999`, `taiku_topaz_pre_hyper_heal`
+`.979` to `.990`. Under the `Far` option the prologue skips its drift and its
+orbit. The engine's camera does not double the opening pass: its action SM
+enters `0x00` for every actor's arm, not once a round, so the edge it sees is not
+the round's.
 
 **A component that landed on the RAM's pass.** The magic band's framings
 (`0x29..0x2E`, `FUN_801DC0A0` case `0xA` and its group shot) re-arm the table
@@ -5392,10 +5444,7 @@ less the heading `2996`), and the frame on screen stood at `3105` on the
 `0x6F` table, where the walk back reads `2719`. There the image child keeps
 its own replay's pose and ghost bits (`RetailBattle::walk_entry_displayed`,
 `LEGAIA_BATTLE_CAM_OWN_DISPLAYED`), once the replay set out from retail's cast
-start (below). Set out from the seed's camera its band entry eases onto
-another pose (`battle_tunnelc_xain_bloody_horns_mid_cast`: yaw `3056` against
-retail's about `3100`), and that still keeps the walk back (`.854`; its own
-pose reads `.843`).
+start (below).
 
 **The cast's own start.** A mid-cast RAM does not hold the camera its cast set
 out from, and the band entry's ease (`0x28` to `0x6F`, re-armed every pass on
@@ -5415,9 +5464,23 @@ the unit through `0x6E`, `0x6F` and the capture band's first arms and names its
 source (`battle_tunnelc_xain_bull_charge_2_mid_cast` `1.000`). Its Terio Punch
 pair's film parts at `0x6E` on the frame step (the engine runs a step-`3` pass
 where retail runs `2`), so `battle_tunnelc_xain_terio_punch_2_mid_cast` (`.998`)
-names none. A recording is not byte-repeatable
+names none.
+
+A recording is not byte-repeatable
 ([PCSX-Redux](pcsx-redux-automation.md#a-recording-is-not-byte-repeatable-at-any-speed)),
-so a still with no pre-cast state of its own run cannot be given one.
+so a still with no pre-cast state of its own run cannot be given its own. A
+near twin can stand in. `battle_tunnelc_xain_bloody_horns_mid_cast` is an
+earlier harvest of the same fight, and its RAM stands where the twin's does:
+every combatant within `10` units of `battle_tunnelc_xain_bloody_horns_2_mid_cast`'s
+ground and the camera within `5` yaw units (`2986` against `2991`). It names
+`tunnelc_xain_pre_bloody_horns` as its `cast_start_source` too. Set out from the
+seed's camera its band entry eased onto yaw `3056` against retail's about `3100`
+and the still kept the walk back (`.854`); set out from the twin's cast start it
+keeps its own replay's pose and reads `.918`. What is left is Noa's ghost: she
+stands within a few units of the pass's radius, and the replay's displayed pass
+leaves her solid where retail's frame ghosts her
+([battle-actor-rendering](../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)).
+A stand-in, not the still's own history: a harness seat.
 
 #### A caster's heading on a cast on itself
 
@@ -6751,7 +6814,14 @@ panel's mesh with op `0x0E` ([motion-vm](../subsystems/motion-vm.md#op-0x0e---th
 and the state holds the centre panel on a model whose nine cells tile one
 large image of Mary. The engine runs those streams, and the image child seeds
 each record's captured model (`retail_object_models`,
-`LEGAIA_SEAT_OBJECT_MODELS`) on the frame it captures. The dance floor's
+`LEGAIA_SEAT_OBJECT_MODELS`) on the frame it captures - the displayed frame's
+model, not the RAM's. A swap runs without a yield and the `0x05` wait after it
+adds the frame step to its cursor `+0x8B` on the swap's own tick, so a cursor
+spent back over the recent steps in two ticks or fewer dates a swap newer than
+the frame on screen, which still shows the swap before it. On
+`koin3_disco_king_talk_open` two panels sit three vsyncs past their swap at
+step `3`, and the globe retail shows behind the Disco King reads `.941` to
+`.976` seeded on the swap before. The dance floor's
 palette cells are on the strobe the photosensitivity section describes
 ([field-ambient-fx](../subsystems/field-ambient-fx.md#photosensitivity-guard)),
 re-keyed every game tick.

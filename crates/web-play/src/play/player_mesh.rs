@@ -158,20 +158,27 @@ impl LegaiaRuntime {
     /// way in. `false` when no scene / player / occluders exist, so a
     /// partially visible character (or an unprovable one) never fades.
     pub fn field_player_occluded(&self, eye_x: f32, eye_y: f32, eye_z: f32) -> bool {
-        let Some(f) = self.field.as_ref() else {
-            return false;
-        };
-        let Some(h) = self.scene_host.host() else {
-            return false;
-        };
+        self.field_occluding_draws(eye_x, eye_y, eye_z).is_some()
+    }
+
+    /// [`Self::field_player_occluded`] with the draws that hide the player:
+    /// `Some` with every static draw on one of the gate's eye-to-body
+    /// segments when the player is completely hidden
+    /// (`FieldOccluders::occluding_draws_where`, the kernel the native
+    /// window asks), `None` otherwise.
+    pub(crate) fn field_occluding_draws(
+        &self,
+        eye_x: f32,
+        eye_y: f32,
+        eye_z: f32,
+    ) -> Option<legaia_engine_scene::field_occlusion::FadeDraws> {
+        let f = self.field.as_ref()?;
+        let h = self.scene_host.host()?;
         // Body centre: the one kernel the native gate samples
         // (`field_occlusion::player_body_centre` - the floor tier under the
         // actor lifted half a character height). This page used to rebuild
         // it here with its own copy of the half-height constant.
-        let Some(centre) = legaia_engine_screens::field_occlusion::player_body_centre(&h.world)
-        else {
-            return false;
-        };
+        let centre = legaia_engine_screens::field_occlusion::player_body_centre(&h.world)?;
         // Only what this frame draws can hide the player: the crop and the
         // actor cull drop static draws per frame (the shared
         // `field_view_window::OccluderGate` the native window builds).
@@ -183,7 +190,38 @@ impl LegaiaRuntime {
             cells.as_ref(),
         );
         f.occluders
-            .fully_occluded_where([eye_x, eye_y, eye_z], centre, |d| gate.drawn(d))
+            .occluding_draws_where([eye_x, eye_y, eye_z], centre, |d| gate.drawn(d))
+    }
+
+    /// The camera-occlusion fade's **per-draw mask** for this frame, as the
+    /// last [`Self::play_occlusion_fade`] left it: one byte per static draw,
+    /// the terrain draws ([`Self::field_terrain_slots`]) then the placements
+    /// ([`Self::field_placement_slots`]), `1` = the fade may dissolve it.
+    /// **Empty** while no fade is staged.
+    ///
+    /// Only a draw that stands between the eye and the player opens up
+    /// (`field_occlusion::FadeDraws`, keyed by list and object-grid cell -
+    /// the key the native window tests per draw); a wall beside or behind
+    /// the player stays solid however near the lens it is. The page stages
+    /// the rest of the environment, the walk ground included, as solid
+    /// (`u_occl_allow == 2`).
+    pub fn field_occlusion_fade_draws(&self) -> Vec<u8> {
+        use legaia_engine_scene::field_occlusion::{
+            OCCLUDER_LIST_PLACEMENTS, OCCLUDER_LIST_TERRAIN,
+        };
+        let fade = self.occl_fade.draws();
+        let Some(f) = self.field.as_ref().filter(|_| !fade.is_empty()) else {
+            return Vec::new();
+        };
+        let terrain = f
+            .terrain
+            .iter()
+            .map(|d| u8::from(fade.contains(OCCLUDER_LIST_TERRAIN, d.cell)));
+        let placed = f
+            .placements
+            .iter()
+            .map(|d| u8::from(fade.contains(OCCLUDER_LIST_PLACEMENTS, d.cell)));
+        terrain.chain(placed).collect()
     }
 
     /// The player's op-`4C 81` draw tint, `[r, g, b, ir0]`, or empty while

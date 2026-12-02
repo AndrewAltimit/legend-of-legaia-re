@@ -446,7 +446,15 @@ impl PlayWindowApp {
         } else {
             None
         };
-        let Some(scene) = self.dance_cast_surface.frame(game) else {
+        // PSX mode places the bodies where the GTE puts them, through the
+        // venue camera (`ActorGtePlace`); `LEGAIA_DIAG_FLOAT_DANCE=1` keeps
+        // the `f32` skin (a probe).
+        let place = (self.win.renderer.as_ref().is_some_and(|r| r.psx_mode())
+            && std::env::var_os("LEGAIA_DIAG_FLOAT_DANCE").is_none())
+        .then_some(self.last_frame_field_view)
+        .flatten()
+        .map(|v| legaia_render_kernels::gte::ActorGtePlace::new(&v));
+        let Some(scene) = self.dance_cast_surface.frame_placed(game, place.as_ref()) else {
             self.dance_cast_gpu = None;
             return;
         };

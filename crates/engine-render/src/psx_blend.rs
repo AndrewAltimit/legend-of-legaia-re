@@ -539,6 +539,37 @@ pub fn append_semi_tail_words(
     append_semi_tail_by(indices, positions, |v| blend[v])
 }
 
+/// A triangle's model-space centroid, the [`SemiPrim::centroid`] it keys.
+fn tri_centroid(tri: &[u32; 3], positions: &[[f32; 3]]) -> [f32; 3] {
+    let mut c = [0.0f32; 3];
+    for &v in tri {
+        let p = positions[v as usize];
+        c[0] += p[0];
+        c[1] += p[1];
+        c[2] += p[2];
+    }
+    [c[0] / 3.0, c[1] / 3.0, c[2] / 3.0]
+}
+
+/// Re-key `prims` (an [`append_semi_tail`] / [`append_semi_tail_words`]
+/// result over the same `indices` and blend words) on moved `positions`:
+/// each semi triangle's centroid, in the order the tail recorded them. The
+/// tail's indices and ranges read no position, so they stand.
+pub(crate) fn refresh_semi_centroids(
+    prims: &mut [SemiPrim],
+    indices: &[u32],
+    positions: &[[f32; 3]],
+    word_of: impl Fn(usize) -> u16,
+) {
+    let mut next = prims.iter_mut();
+    for tri in indices.as_chunks::<3>().0 {
+        if prim_semi_transparent(word_of(tri[0] as usize)) {
+            let Some(p) = next.next() else { return };
+            p.centroid = tri_centroid(tri, positions);
+        }
+    }
+}
+
 /// Shared bucketing core: `word_of` maps a vertex index to its packed
 /// blend word (ABE bit 15, ABR bits 5..=6).
 fn append_semi_tail_by(
@@ -557,14 +588,7 @@ fn append_semi_tail_by(
             let mode = abr_mode(word);
             let slot = (buckets[mode as usize].len() / 3) as u32;
             buckets[mode as usize].extend_from_slice(tri);
-            let mut c = [0.0f32; 3];
-            for &v in tri {
-                let p = positions[v as usize];
-                c[0] += p[0];
-                c[1] += p[1];
-                c[2] += p[2];
-            }
-            prims.push((mode, slot, [c[0] / 3.0, c[1] / 3.0, c[2] / 3.0]));
+            prims.push((mode, slot, tri_centroid(tri, positions)));
         }
     }
     let mut out = indices.to_vec();

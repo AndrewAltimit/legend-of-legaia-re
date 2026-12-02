@@ -85,7 +85,17 @@ impl PlayWindowApp {
         } else {
             &self.pause_sprite_carry
         };
-        carry.borrow_mut().frame(
+        // Where the UI layout moves the windows, they cover one another
+        // where it puts them (`pause_menu::occlude_placed`, after the
+        // layout). A held notice drops the text under it from the list, so
+        // the text carry's draws no longer line up with their windows: cut
+        // on the stage then.
+        let notice = self.menu_runtime.spell_level_notice().is_some()
+            || self.menu_runtime.art_learned_notice().is_some();
+        let mut carry = carry.borrow_mut();
+        carry
+            .set_defer_occlusion(!notice && self.pause_menu_placed_by_window(surface_w, surface_h));
+        carry.frame(
             now, origins, pending, &closing, &ctx.rects, ctx.origin, ctx.scale,
         )
     }

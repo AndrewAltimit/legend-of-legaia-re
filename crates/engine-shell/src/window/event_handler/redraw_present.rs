@@ -334,6 +334,16 @@ impl PlayWindowApp {
                     by_ptr.insert(m as *const _, c);
                 }
             }
+            for (slot, (m, _)) in &self.npc_exact {
+                if let (Some(m), Some(c)) = (m, d.npc_exact.get(slot)) {
+                    by_ptr.insert(m as *const _, c);
+                }
+            }
+            for (k, (m, _)) in &self.npc_pose_cache {
+                if let (Some(m), Some(c)) = (m, d.npc.get(k)) {
+                    by_ptr.insert(m as *const _, c);
+                }
+            }
             if let (Some((_, Some(m))), Some(c)) = (&self.ground_crop, &d.ground_crop) {
                 by_ptr.insert(m as *const _, c);
             }
@@ -391,7 +401,7 @@ impl PlayWindowApp {
     /// presented frame, and the play page, did not (the host pair's
     /// `cast_thunder`, tick `869`).
     pub(super) fn arm_frame_persist(&self, r: &legaia_engine_render::Renderer) {
-        r.set_frame_ring_keep(self.session.host.world.cast_module_resident());
+        r.set_frame_ring_keep(self.session.host.world.battle_frame_ring_keep());
         r.set_frame_persist(self.session.host.world.cast_frame_persists());
         r.set_frame_persist_depth(self.session.host.world.cast_frame_persist_vsyncs());
     }
@@ -481,9 +491,9 @@ impl PlayWindowApp {
         // capture and the recorder each draw their own frame from the scene
         // description (`encode_frame` stages everything it reads), and
         // `Renderer::render` leaves nothing a later frame samples - except
-        // through a cast module, whose wash frames build on the frames before
-        // them (`Renderer::set_frame_persist`).
-        if capture_child_skips_present() && !self.session.host.world.cast_module_resident() {
+        // through a cast module or a Super Art, whose wash frames build on the
+        // frames before them (`Renderer::set_frame_persist`).
+        if capture_child_skips_present() && !self.session.host.world.battle_frame_ring_keep() {
             r.flush_frame_uploads();
             return;
         }
@@ -746,6 +756,28 @@ impl PlayWindowApp {
                 GATE_RAND_SEAT.store(
                     (1u64 << 32) | u64::from(seed),
                     std::sync::atomic::Ordering::Relaxed,
+                );
+            }
+            // `LEGAIA_SEAT_GATE_XA_SECONDS`: how far into the sounding clip the
+            // state's voice stands (`audio-pcm.py`, off the state's drive head).
+            // A gate matched on a module countdown keeps the game clock while
+            // retail's frames that overrun their step move the wall clock under
+            // the clip, and the replay's voice stands elsewhere in it. A gap
+            // within the frame step is the gate's own placement, up to a step
+            // off the state's instant, which the cast offset fit absorbs with
+            // the cues; only a gap past it is seated.
+            if let Some(seconds) = std::env::var("LEGAIA_SEAT_GATE_XA_SECONDS")
+                .ok()
+                .and_then(|v| v.trim().parse::<f64>().ok())
+            {
+                let step = f64::from(self.session.host.world.battle.frame_clock.step.max(1));
+                let reach = step * legaia_parity::pcm_retail::RETAIL_VSYNC_SAMPLES / 44_100.0;
+                let seated = director.audio().with_core(|core| {
+                    let (was, _) = core.xa_position_seconds()?;
+                    ((was - seconds).abs() > reach).then(|| core.seat_xa_seconds(seconds))?
+                });
+                eprintln!(
+                    "audio wav: gate XA seat {seconds:.3} s, reach {reach:.3} s (was/now {seated:?})"
                 );
             }
             rec.start = Some(tick);
@@ -1261,6 +1293,42 @@ impl PlayWindowApp {
                         .map(u32::to_string)
                         .collect::<Vec<_>>()
                         .join(";"),
+                );
+            }
+        }
+        // `LEGAIA_DIAG_HUD=1`: `hud.csv`, the battle HUD's retained surfaces a
+        // tick (the roster panels, the readout bar, the multi readout, the
+        // move name, the plaque, the message bar and banner), beside the
+        // frame cost: retail's template tick `FUN_8004DA00` links their packets.
+        if std::env::var_os("LEGAIA_DIAG_HUD").is_some() {
+            use legaia_engine_battle_hud as bh;
+            use std::io::Write as _;
+            let path = rec.dir.join("hud.csv");
+            let fresh = !path.exists();
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)
+            {
+                if fresh {
+                    let _ = writeln!(
+                        f,
+                        "tick,st7,panels,readout,multi,move,plaque,target,msgbar,banner"
+                    );
+                }
+                let len = |s: Option<String>| s.map_or(-1, |s| s.chars().count() as i64);
+                let _ = writeln!(
+                    f,
+                    "{tick},{},{},{},{},{},{},{},{},{}",
+                    w.battle_ctx.action_state,
+                    u8::from(bh::battle_panels_visible(w)),
+                    bh::battle_readout_bar_slot(w).map_or(-1, i64::from),
+                    bh::battle_multi_readout_rows(w).map_or(-1, |r| r.len() as i64),
+                    len(bh::battle_move_name(w)),
+                    len(bh::battle_active_actor(w).map(|a| a.1)),
+                    len(bh::battle_target_plaque(w).map(|a| a.0)),
+                    len(bh::battle_message_bar(w)),
+                    len(bh::battle_banner_message(w)),
                 );
             }
         }

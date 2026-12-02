@@ -250,11 +250,11 @@ pub struct LegaiaRuntime {
     pub(crate) netplay: Option<legaia_engine_netplay::room::NetPlay>,
     /// The scene the netplay prop catalog was last built for.
     pub(crate) netplay_props_scene: Option<u16>,
-    /// The camera-occlusion fade's strength ramp
-    /// (`engine-scene::field_occlusion::FadeRamp`), stepped once per drawn
-    /// field frame by [`Self::play_occlusion_fade`] - the native window's
-    /// `occl_fade_strength` twin.
-    pub(crate) occl_fade: legaia_engine_scene::field_occlusion::FadeRamp,
+    /// The camera-occlusion fade's strength ramp and the draws it may
+    /// dissolve (`engine-scene::field_occlusion::FadeFrame`), stepped once
+    /// per drawn field frame by [`Self::play_occlusion_fade`] - the native
+    /// window's `occl_fade` twin.
+    pub(crate) occl_fade: legaia_engine_scene::field_occlusion::FadeFrame,
     /// SCUS item-name table, parsed once at `load_disc` - the labels the field
     /// menu's Item screen shows. `None` on a PROT.DAT-only load (no executable).
     pub(crate) item_names: Option<legaia_game_tables::item_names::ItemNameTable>,

@@ -490,6 +490,80 @@ rule gives the pixel to has fragments on its own side only, and the other
 side's fragments are the ones the test drops, so every diagonal shared edge
 cracks.
 
+### A posed body stands where the GTE puts it
+
+In PSX mode both hosts place every vertex of a posed field body (the placed
+NPCs and the player) where
+retail's integer pipeline puts it, not where the `f32` skin and model matrix
+do. The actor draw walk `FUN_8001ADA4` runs `MVMVA` (`sf = 1`) of the actor's
+world position through the camera matrix into its eye-space translation
+`+0x2C..+0x34`; the posed arm `FUN_8001B964` multiplies the camera matrix
+into the actor's `RotMatrix`, `FUN_8001BE80` runs `MVMVA` of each bone's
+translation through that product with the actor's translation as `TR`, and
+the matrix turns by the bone's angles in place, Z then Y then X, ahead of
+the TMD renderer's `RTPS`. Every one of those steps truncates toward minus
+infinity, so each translation sits up to a whole eye unit below the exact
+value, and at a close-up's depth the sum is about half a stage pixel on every
+edge of a character. Port: `legaia_render_kernels::gte::field_actor_bones`
+(the per-object `RT` / `TR`) and `ActorGtePlace`, which hands each eye-space
+point back through the inverse of the frame's camera view so the body draws
+through the camera alone. The window places through its posed builders' hook
+(`tmd_to_vram_mesh_posed_with` / `tmd_to_color_mesh_posed_with`); the play
+page asks `play_npc_exact_positions` / `player_exact_positions` over its
+object-local mesh and draws the answer under the frame flip alone
+(`field-actors.js`, `play-view-frame.js`). `web-play`'s
+`both_hosts_place_a_body_on_the_same_corners` holds the two on the same
+corners, and the host pair's `town_walk` and `dialog` under `--mode retail`
+read `0.00%` apart (`0.04%` with the page alone on the `f32` skin). The
+placement moves with the camera, so the window re-places its NPC meshes every
+redraw instead of memoising them per pose: each slot keeps the halves its TMD
+emits (`legaia_tmd::mesh::PosedPlacement`) and writes the new corners over its
+own vertex buffers (`Renderer::rewrite_vram_mesh_positions`), so a redraw walks
+no packet and allocates nothing.
+`LEGAIA_DIAG_FLOAT_ACTORS=1` keeps the window on the `f32` skin as a probe,
+`window.__psxFloatActors = true` the page.
+
+Measured on `town0e_epilogue_mei_closeup` against the packets on the state's
+own ordering tables (`LEGAIA_DIAG_DRAW_TRIS` beside `mednafen-state
+display-list --json`): with the `f32` skin Mei's corners sat about half a
+stage pixel right of retail's, while the floor's in the same frame matched
+across to `0.1`; placed through the GTE, every corner's `x` lands on retail's
+integer and all but one `y`. The image score goes from `.968` to
+`.998`. Across the corpus, against the same binary under
+`LEGAIA_DIAG_FLOAT_ACTORS=1`, the rises are the close-ups (`vozz_ozma_hatching_crawl`
+`.978` to `1`, `urudre2_king_nebular_dialog` `.980` to `.996`) and the largest
+fall is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands between
+the two ordering tables' turn phases either way). The overworld's player takes the same
+placement through the walk camera (`FieldCameraFrame::field_view` re-expresses
+its frame as a field view under the same `6x` base matrix), and so do the
+dance floor's bodies: the dancers are field actors the walk draws through
+`FUN_8001B964`, and `DanceCastScene::pose` places each body whose clip
+resolves through the venue camera when a host hands it an `ActorGtePlace`
+(`DanceCastSurface::frame_placed`, called by the window and by the page's
+`play_mg_dance_scene_frame_placed`). `LEGAIA_DIAG_FLOAT_DANCE=1` /
+`window.__psxFloatDance = true` are the dance's probes. The five retail
+dance stills rise (`minigame_dance_retail_dancing` `.967` to `.983`); the
+overworld stills hold.
+
+Battle bodies take the same placement. The battle draw pass `FUN_80048A08`
+runs the same chain under the battle's `4x` base matrix: the camera matrix
+into the body's `RotMatrix` (`FUN_8005B3A8`), the render scale
+(`FUN_8005B4E8`), and per channel an `MVMVA` of the stream's translation
+with the body's eye-space translation as `TR`, then the Z, Y, X turns.
+`ActorGtePlace::battle` places through the drawn camera
+(`World::battle_draw_pose`) and hands the points back in the battle's
+world-scaled render frame, so a placed body draws through the battle camera
+without the world scale the other actor draws compose on. Both halves of a
+body take it (the window's posed override and `battle_body_color_mesh_placed`;
+the page's `play_battle_actor_exact_positions` over either rig); a body with a
+floor clip or a shatter, both of which read its mesh space, stays on the
+`f32` skin, as do the after-image ghosts. `LEGAIA_DIAG_FLOAT_BATTLE=1` /
+`window.__psxFloatBattle = true` are the probes. Across the corpus the
+battle stills move the most where a body fills the frame
+(`battle_nilboa_rock_lizard_earthquake_mid_cast` `.979` to `1`,
+`rikuroa_caruban_pre_fire_breath` `.954` to `.967`); the largest fall is
+`.006` (`battle_deene_ironman_jagged_earth_mid_cast`).
+
 ### The field sorts by each primitive's link
 
 In PSX mode the field pass draws each primitive at the depth of its ordering-table
@@ -758,10 +832,14 @@ draw, and the gate asks the shared `field_view_window::OccluderGate` for
 each range (the terrain crop; for a placed object the tests its own draw
 loop makes - not parked at the hide box, live on the windowed static-object
 list, through the actor cull at its base position), so a wall the frame does
-not draw cannot open a hole over the player. A fragment then fades
-only when its draw is environment geometry (the
-`set_occlusion_env_draws` watermark exempts the player / NPC draws via
-`flags[2]`), it is nearer the camera than the player by more than a small
+not draw cannot open a hole over the player. The gate's ray-cast is one-sided (a culled back face, such as a sky panel
+seen from outside, hides nothing), and when it arms it also names the draws
+on the eye-to-body segments (`FieldOccluders::occluding_draws_where`). A
+fragment then fades only when its draw is environment geometry the gate
+named (the `set_occlusion_env_draws` watermark exempts the player / NPC
+draws, `set_occlusion_fade_draws` stages the rest of the environment solid;
+both through the `flags[2]` word `occlusion_fade::OCCL_WORD_*`), it is
+nearer the camera than the player by more than a small
 depth margin (16 units - hugging occluders still open, actors are
 protected by the watermark instead), and it lies inside a screen-space
 circle around the player's projected centre and above the line through the
@@ -1226,15 +1304,78 @@ the margins), so they hand the layout the lists before the clip as well
 the stage's edge grew its screen frame by frame, and a screen too tall for
 the larger scale at rest took it until the window had nearly landed.
 
+Where the layout places the menu by window, the clip and the overlap order
+follow the windows, not the stage. The layout moves each window to its place
+in the wide frame, so the stage's edge and where two windows overlap on the
+stage are no longer where the frame shows them: trimmed at the stage, a
+window coming in from its park showed the trimmed part as a cutout inside the
+frame, and cut where a window of the other screen covered it on the stage, a
+leaving window showed a hole where that window no longer was. So the hosts
+keep a window's draws whole while any of it is on the stage and drop them
+once it is wholly off (`pause_menu::clip_to_stage_by_window`; a draw in no
+window still trims to the stage), and the screen carry leaves the overlap to
+after the layout (`PauseScreenCarry::set_defer_occlusion`), which cuts each
+text draw under every lower-id window where both were placed and only as far
+as the covering window draws (`pause_menu::occlude_placed`). Sprites are not
+cut but stacked: the carry's sprite draws are reordered so the higher ids
+draw first and the lowest last, on top. A cut keeps only one part of the draw
+it splits (the lists are placed in place), and on a 720-line surface the
+window sliding in over a corner of a fill tile split it, leaving a black
+strip where nothing covered it. Each placed window's frame is read off the
+box its draws span before and after the layout, to the surface pixel. The
+original layout, and a frame with no room to rearrange, keep the stage clip
+and the stage-space cut.
+
+The carry gives each draw of the leaving screen to the window it rides out
+with. Where two closing windows' frames overlap at rest (the Equip page's
+main window over the lower span of the item list), a draw inside both is the
+window's the draw before it was: each window's chrome and text are emitted as
+one run starting at its top-left, inside that window alone. Taken for the
+last window holding its corner, the main window's right part rode the list
+off to the right and the rest of the main window was cut under itself, in
+every layout.
+
+The Save screen coming in stands under the menu's windows sliding out: its
+sprites draw before the menu's chrome, and its texts, which the hosts draw
+after every sprite, are cut where those windows were placed (each given
+`pause_menu::UNDER_EVERY_WINDOW`), so the Load tab's word no longer shows
+over the root list crossing it on a 720-line surface.
+
+The shops clip by window too where the layout places them
+(`ScreenInputs::clip_by_window`): trimmed at the stage, the party window
+sliding out to the left showed as a strip cut off inside the frame. The
+Point Card toast that a buy commit raises over both columns is a
+`WindowRole::Modal` window: its own element, never joined with the windows
+its rect overlaps, and a draw inside it its own. Left off the shop's window
+list, the toast's pieces inside the party window rode the left column and
+the rest the right, the toast in two halves.
+
+A cursor a window's renderer draws past the window's frame belongs to that
+window wherever its bob takes it (`WindowElement::reach`). The Status pager's
+triangles stand beside "Condition" (`FUN_801D30A4`: kinds 2 / 3 at `WX-0x10`
+/ `WX+0x3A`) and bob two pixels further out on the cursor primitive's table;
+at the right triangle's farthest step its centre crossed onto the main
+window's frame, and the layout moved it with the main window's column for
+those four vsyncs. The reach also counts whole in its window's content, so
+the column keeps both triangles on screen at every step without moving with
+the bob.
+
 **The shipped presets.** In battle the outer roster panels take the frame's
 sides, the breadcrumb trail and the acting member's plaque take the top left
 and the target plaque the top right; everything else - the middle panel, the
 active-member bar and its AP plate, the command ring and round prompt, the
 item and magic windows over the panels, the intro names - scales about the
-stage centre as one composition (layout rule names: `top-left`,
+stage centre as one composition (layout rule names: `banner`, `top-left`,
 `top-right`, `panel-left`, `panel-right`, `centre`), so the item window's description box still
 sits on the panels (its gradient is 1-pixel rows in 32-pixel tiles, pieces
-that only one shared anchor keeps together). The outer panels grow from the
+that only one shared anchor keeps together). The message banner across
+the top row (a Seru absorbed, a magic level up: `0x59`, `0x65`) is held
+whole about the stage's top centre by the `banner` rule. Its fill columns,
+border runs and glyphs abut rather than overlap, so joined from the draws
+it fell apart into runs and the top row's two rules took its halves to the
+frame's two sides; the HUD builder names it as one piece instead
+(`battle_hud_chrome::message_banner_glide`, a glide whose two seats are the
+banner's own, so its slide from above the stage rides along). The outer panels grow from the
 middle row too, level with the middle one. The field readout's plates spread like the roster panels.
 Message windows (the dialogue reading box, choice windows, notices, the
 post-battle report) stay centred and grow from the nearer edge: down from the
@@ -1243,8 +1384,11 @@ choice window keep their spacing, and then snap to a 6-pixel margin from
 that edge, clearing the middle of the picture. The pause menu and the shops
 part their two columns (the command list, tabs and small panels left; the
 lists, the party column and the status page right) toward the frame's edges
-by 0.45 of the extra width; a window spanning most of the stage (the Equip
-page's main window, the options list) keeps the centre. Under Wide Large they
+by 0.45 of the extra width; a window spanning most of the stage (a frame
+at least 250 stage pixels wide: the Equip page's main window, the options
+list) keeps the centre. The Status page's main window (234) is the right
+column's: kept centred, it stood apart from the left column by the whole
+extra width on 21:9. Under Wide Large they
 are drawn an eighth larger and parted fully to the edges, so the larger
 columns clear each other - but only where the surface is tall enough for the
 whole screen at that scale inside the safe margin: such a group
@@ -1253,7 +1397,19 @@ Its rules also move vertically as one, so a tab never parts from the window
 under it. The pause menu's Save and Load screen is its own group (`save`):
 the save select's slot pills, hand, block grid and slot panel point at each
 other across the stage, so it is not parted; Wide leaves it, and Wide Large
-scales it whole about the stage centre where it fits. The arts chain editor,
+scales it whole about the stage centre where it fits. The save group is
+placed by joining its draws, not by window, and the joined path honours
+`fit_height` too: a slot opened on a card stands about 210 stage rows high,
+which at an eighth larger overruns a 720- or 960-line surface, so there it
+keeps the stage's scale. The rule keeps that whole slot-open screen as its
+rest box (`LayoutRule::keep`) from the first frame: measured as drawn, the
+screen took the larger scale while short and dropped it, a jump of the
+whole screen, the frame the card's grid and the slot panel came in. While
+the menu's windows slide out as the screen comes in, its own sprites and
+texts (the new screen's, after the carried ones) are still placed by the
+save rule, so its tab, bar and pills stand where they settle; placed by the
+menu's columns for those frames they jumped as the slide ended. The title's
+Continue screen is not placed at all: it keeps the stage. The arts chain editor,
 one large window, keeps the centre and takes the menu's scale where it fits.
 
 **Wider list windows.** Where the frame has room, the Items and Magic list
@@ -1334,7 +1490,13 @@ included on the window (the page takes the 4:3 column while its bars hold); on a
 
 **What it leaves alone.** World-anchored overlays - the damage numerals,
 the passive badges over the player, the value readout's font fallback - keep
-their projected place. The title screen and its Continue save select, the
+their projected place. So do the overworld map display's place labels and
+compass letters, though they ride the field message layer beside the message
+windows: each label is a box on its place's projected point and each letter
+stands on a plate the screen-primitive pass draws, so while the display is up
+the hosts leave that layer as drawn (`field_messages::layout_leaves`). Placed
+by the dialogue rules, the labels left the points they name and every letter
+left its plate. The title screen and its Continue save select, the
 minigames and the F12 panel stay in the stage. Message windows keep retail's
 width under every preset: no retail text surface wraps, so every line break
 in a dialogue is authored (a `0x7C` or a new `0x1F` line,
@@ -1349,7 +1511,10 @@ do.
 rules: under `[wide]` and `[wide_large]`, any group it names
 (`battle`, `field_hud`, `dialogue`, `menu`, `shop`, `save`, each with `join`,
 `fit_height` and its `[[...rules]]`) replaces that group's shipped rules,
-and a group it leaves out keeps them; an unknown key is refused. Original
+and a group it leaves out keeps them. An unknown preset or group is refused
+(`LayoutFile` and `SpecPatch` deny unknown fields); an unknown key inside a
+group or rule is read past, and `LayoutFile::ignored_keys` names it for the
+load log and the pack validator (`ui_layout_keys`) as a warning. Original
 has no entry. `--ui-layout-file FILE` and the page's `set_ui_layout_file`
 install one for the session, and an active expansion pack's
 `assets/ui_layout.toml` is laid over it (`sync_pack_layout`, keyed by the
@@ -1518,6 +1683,27 @@ frame: Thunder Storm's arm 4 stood its second pass on its first pass's white, wh
 retail's other page still held the dark frame before the arm (luma `231` against
 `144` on the left edge). Kept, the two pages part as retail's do and arm 4 reads
 `.862` against `.839` on `noaru_gilium_lv2_thunder_storm`.
+
+<a id="a-super-arts-frames-build-on-earlier-ones"></a>
+
+**A Super Art's frames do too.** The cast modules are not the only arm. The tint
+pass `FUN_80050120` ends on its own one (`0x80050840..0x800508B4`): when the
+backdrop pair's weight `+0x78` reads the full `0x1000`, the pass has just skipped
+its colour stores (bit 3 of `0x1F800394` clear, the ambient on its floor) and
+`ctx[+0x243] == 2`, it calls `FUN_8004695C(0x141414)`. The latch reads `2` under a
+Super or Miracle Art's solo clip, so once the stage has faded to black each frame
+builds on the page two frames back, drained by `0x141414` times the step
+(`World::tick_battle_ambient` sets `BattleState::art_wash_armed`;
+`World::cast_armed_wash` returns it after a resident module's own). This is
+Tri-Somersault's finisher: retail keeps the previous pages' pink flare and its
+numeral on screen, fading, so two `419`s stand stacked where a cleared frame
+draws one. The ring fills while the latch reads `2`
+(`World::battle_frame_ring_keep`, which both hosts' ring-keep reads), since the
+latch rises at the solo commit, long before the backdrop is out.
+`LEGAIA_DIAG_NO_ART_WASH=1` leaves it unarmed (a probe). On the arts films'
+`--retail-steps` replays, state `0x1F` of Tri-Somersault goes `.819` to `.951`
+and the film `.947` to `.967`; Dragon Fangs `.953` to `.973`, Super Ironhead
+`.968` to `.974`. Grade `disassembly` for the arm, `capture` for the films.
 
 The play page does the same under PSX rasterisation: `LegaiaPsxTarget`
 ([`webgl-psx-target.js`](../../site/js/webgl-psx-target.js)) holds the same ring,
@@ -1747,6 +1933,14 @@ and a morph are rebuilt into a mesh of the same size per frame. A buffer dropped
 within two frames of its birth goes back to a pool
 ([`buffer_pool`](../../crates/engine-render/src/renderer/buffer_pool.rs)), and the
 next mesh of its exact size takes it. A long-lived mesh frees its buffers as ever.
+
+**A re-placed body writes over its own buffers, in one staged write.** A mesh
+whose vertices move every frame and nothing else (a PSX-mode GTE placement)
+keeps its buffers: `Renderer::rewrite_vram_mesh_positions` /
+`rewrite_color_mesh_positions` pack its new vertex bytes into one frame-wide
+staging buffer, written once and copied into each mesh on the frame's first
+encoder. A queue write per mesh would cost the driver a fresh staging
+allocation each.
 
 **The shadow stage draws only what each light reaches.** A draw whose box lies
 wholly outside a lamp's frustum writes no depth into that lamp's layer, so leaving

@@ -1248,6 +1248,12 @@ pub(crate) enum Cmd {
         /// row; the play page's "EXP rate" selector.
         #[arg(long, value_name = "MULT", value_parser = parse_exp_rate)]
         exp_rate: Option<u16>,
+        /// Gold multiplier for every monster's reward (`1` = retail, `0.1` to
+        /// `5`; e.g. `2`, `1.5x`) - the engine twin of the patcher's
+        /// `--gold-scale`. `--retail` holds it at `1`. The launcher's Gold
+        /// rate row; the play page's "Gold rate" selector.
+        #[arg(long, value_name = "MULT", value_parser = parse_exp_rate)]
+        gold_rate: Option<u16>,
         /// No Fortress encounter fix: Jette's Absolute Fortress obeys the
         /// Floating Castle's stale "no battles" flag as retail does - the
         /// engine twin of the patcher's `--fortress-encounter-fix`, on by
@@ -1617,7 +1623,7 @@ pub(crate) enum Cmd {
             conflicts_with_all = ["no_dynamic_lighting", "no_dyn_shadows",
                 "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "smart_monsters",
                 "arts_saved_list", "no_smooth_motion", "load_pauses", "no_instant_controls",
-                "no_shiny_seru", "flee_exp", "exp_rate", "no_fortress_encounter_fix", "no_tetsu_spar_fix", "no_enemy_item_cursor_fix", "jewel_fix",
+                "no_shiny_seru", "flee_exp", "exp_rate", "gold_rate", "no_fortress_encounter_fix", "no_tetsu_spar_fix", "no_enemy_item_cursor_fix", "jewel_fix",
                 "no_hp_readout_guard", "heal_numerals", "no_stone_scale_fix", "no_bio_castle_approach", "spirit_ap", "damage_ap", "seru_catch_rate",
                 "enemy_attack_count", "enemy_stat_scale", "equipment_drops", "save_anywhere",
                 "action_movement"]
@@ -1933,15 +1939,10 @@ fn parse_hex_u16(v: &str) -> Result<u16, String> {
     u16::from_str_radix(v.trim_start_matches("0x"), 16).map_err(|e| e.to_string())
 }
 
-/// `--exp-rate` value: a multiplier (`2`, `1.5`, `0.5x`) in `0.1..=5`, as
+/// `--exp-rate` / `--gold-rate` value: a multiplier (`2`, `1.5`, `0.5x`) in `0.1..=5`, as
 /// permille - the patcher's `--exp-scale` grammar.
 fn parse_exp_rate(v: &str) -> Result<u16, String> {
-    let t = v.trim().trim_end_matches(['x', 'X']);
-    let m: f64 = t.parse().map_err(|e| format!("{v:?}: {e}"))?;
-    if !(0.1..=5.0).contains(&m) {
-        return Err(format!("{v:?}: the multiplier is 0.1 to 5"));
-    }
-    Ok((m * 1000.0).round() as u16)
+    legaia_engine_session::session_switches::GameplayTweaks::parse_rate(v)
 }
 
 #[cfg(test)]

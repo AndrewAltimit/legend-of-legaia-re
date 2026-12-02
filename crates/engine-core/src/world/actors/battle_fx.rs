@@ -727,6 +727,16 @@ impl World {
         // The same branch sets or clears the grid's draw gate, bit 3 of
         // `0x1F800394`.
         self.battle.ground_grid_drawn = !skipped;
+        // The pass's tail (`0x80050840..0x800508B4`): with the backdrop pair
+        // at its full weight, the gate just cleared and `ctx[+0x243] == 2`,
+        // it arms the screen wash `FUN_8004695C(0x141414)`. A Super Art's
+        // solo clip holds the latch at `2`, so its black-stage frames build
+        // on the page before, drained by the wash: the numeral and the
+        // flares the frame before drew stay on screen, fading.
+        self.battle.art_wash_armed = self.battle.backdrop_cue == grid::BACKDROP_CUE_FULL
+            && skipped
+            && self.battle_ctx.gauge_rearm_latch == 2
+            && !Self::art_wash_probe_off();
     }
 
     /// The stage loader's presentation stores, on the frame driver's
@@ -1242,7 +1252,6 @@ impl World {
         // into the defeat fade itself (see the stand-in below).
         const DEAD_IDLE_FADE_PASSES: u8 = 8;
         use legaia_engine_battle_vm::battle_formulas::{FadeInputs, TintWords, tint_sm_step};
-        use legaia_engine_battle_vm::battle_impact_fx as ifx;
         // The tag-`0x67` ribbon is a per-frame call in retail: re-derived
         // below every tick, so it drops the frame the window closes.
         self.battle.clip_ribbon = None;
@@ -1385,8 +1394,34 @@ impl World {
             self.emit_battle_burn_sprites(8);
         }
         self.tick_jette_shatter_hook();
-        // The per-clip arms: the acting actor's committed record key + cursor
-        // window select the writes onto it and its target.
+        // On retail's cadence the clip pass reads the cursor the pass's
+        // advance left (`World::tick_battle_anim_pass`).
+        if !self.toggles.battle_sm_frame_cadence {
+            self.tick_battle_clip_arms();
+        }
+    }
+
+    /// The clip-tag arms of `FUN_8004CE2C` (`0x8004D01C..0x8004D32C`): the
+    /// acting actor's committed record key and node cursor `+0x68` select
+    /// the writes onto it and its target.
+    ///
+    /// The pass reads the cursor the frame's node advance left, which is the
+    /// pose the frame then draws: a Thunder Punch recording
+    /// (`battle_garmel_party_gala_thunder_punch_open`, `--fx-spawns
+    /// --ghost-trace`) shows Gala's tag-`0x17` clip at cursor `0x40` from
+    /// the end of one frame's work, and the target's selector-`2` puffs
+    /// (`FUN_801DFDF0` from `0x8004A838`, the target's facing) in the very
+    /// next draw. Read ahead of the advance, the port's target took the
+    /// tint a pass late, its first two puffs and their `rand()` words a
+    /// pass after retail's, and the stream parted there for the rest of the
+    /// return.
+    // PORT: FUN_8004CE2C (`0x8004D01C..0x8004D32C`, the clip-tag arms)
+    pub(in crate::world) fn tick_battle_clip_arms(&mut self) {
+        use legaia_engine_battle_vm::battle_impact_fx as ifx;
+        self.battle.clip_ribbon = None;
+        if self.mode != SceneMode::Battle {
+            return;
+        }
         let acting = self.battle_ctx.active_actor as usize;
         let Some(actor) = self.actors.get(acting) else {
             return;
@@ -1441,20 +1476,17 @@ impl World {
         // `w.effect_at_target` is tag `0x67`'s per-frame
         // `FUN_801E1D98(&target[+0x3C], 0xC)` (`addiu a0,s1,0x3c` in the
         // delay slot at `0x8004D220`, `li a1,0xc` at `0x8004D224`): the
-        // chained streak ribbon anchored on the target's seat vector.
-        // `+0x3C..+0x43` is the spawn node's seat copied verbatim by the
-        // battle setup (`0x8005158C..0x80051598`); the engine keeps its
-        // `x`/`z` as `BattleActor::seat` and every retail seat row has
-        // `y = 0` (`legaia_engine_battle::battle_seats`), so the seat's Y is `0`.
+        // chained streak ribbon anchored on the target's display trio
+        // `+0x3C / +0x3E / +0x40`, which the previous pass's draw stored
+        // (`World::battle_readout_trio`). Its Y is the display height, not
+        // the floor: a `--ribbon-trace` recording of Heaven's Drop hands the
+        // routine `y = -249 .. -316` over the Theeder's seat.
         if w.effect_at_target
-            && let Some(t) = self.actors.get(target)
+            && let Some([x, y, z]) = self.battle_readout_trio(target)
         {
-            let (sx, sz) = t
-                .battle
-                .seat
-                .unwrap_or((t.move_state.world_x, t.move_state.world_z));
+            let c = |v: f32| v as i16;
             self.battle.clip_ribbon = Some(super::ClipRibbon {
-                seat: [sx, 0, sz],
+                seat: [c(x), c(y), c(z)],
                 trail_id: ifx::GALA_EFFECT_ARG,
             });
         }

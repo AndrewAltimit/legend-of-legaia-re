@@ -10,9 +10,9 @@
 
 [![A tour of the project: the native port, the minigames, menus and movies, the New Game setup, Legaia Explorer, the browser port and viewers, the game-data pages, the documentation maps and the expansion workbench](site/img/teaser-poster-play.jpg)](https://andrewaltimit.github.io/legend-of-legaia-re/assets/teaser.mp4)
 
-**Widescreen, on by default:** horizontal-plus, with the menus and text kept 4:3.
+**Widescreen, on by default:** horizontal-plus, with the HUD, dialogue boxes and menus moved out toward the edges (the *Original* UI layout keeps them in the middle 4:3 picture).
 
-![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides and the HUD in the same place](site/img/widescreen-wipe.webp)
+![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides; the clip keeps the HUD in the original's place (the Original UI layout), where the default Wide Large moves it toward the edges](site/img/widescreen-wipe.webp)
 
 The [project site](https://andrewaltimit.github.io/legend-of-legaia-re/#status) has the same footage under a slider you drag between the two.
 
@@ -92,9 +92,9 @@ Open the [play page](https://andrewaltimit.github.io/legend-of-legaia-re/play.ht
 
 ### Play natively
 
-Download the archive for your platform from the [Releases page](https://github.com/AndrewAltimit/legend-of-legaia-re/releases) and double-click **Legend of Legaia** in the unpacked folder (`Legend of Legaia.exe` on Windows, `Legend of Legaia.app` on macOS). The launcher opens: choose your disc image once (it is checked and remembered), set the display options, and press Play for the title screen.
+Download the archive for your platform from the [Releases page](https://github.com/AndrewAltimit/legend-of-legaia-re/releases) and double-click **Legend of Legaia** in the unpacked folder (`Legend of Legaia.exe` on Windows, `Legend of Legaia.app` on macOS). The launcher opens: choose your disc image once (it is checked and remembered), set the display options, and press Play for the title screen. When a newer release is out, an *Update* button above Play installs it in place, keeping settings and saves.
 
-The game starts with the port's enhancements on: widescreen (horizontal-plus, menus and text kept 4:3; [what it widens and where it shows its 4:3 roots](docs/guides/playing-and-viewing.md#widescreen)), enhanced lighting, ambient occlusion, see-through walls and free-angle movement among them. To play it as it shipped, set the launcher's first row, *Look and feel*, to *Original* (or pass `--retail` to `legaia-engine play-window`); each enhancement also has its own launcher row and in-game key ([the full list](docs/guides/playing-and-viewing.md#options)).
+The game starts with the port's enhancements on: widescreen (horizontal-plus, the HUD and menus laid out for the wider picture; [what it widens and where it shows its 4:3 roots](docs/guides/playing-and-viewing.md#widescreen)), enhanced lighting, ambient occlusion, see-through walls and free-angle movement among them. To play it as it shipped, set the launcher's first row, *Look and feel*, to *Original* (or pass `--retail` to `legaia-engine play-window`); each enhancement also has its own launcher row and in-game key ([the full list](docs/guides/playing-and-viewing.md#options)).
 
 | Platform | Archive |
 |---|---|
@@ -110,7 +110,7 @@ cd legaia-tools-<version>-x86_64-unknown-linux-gnu
 ./"Legend of Legaia"                            # launcher, then the title screen
 ```
 
-The archive's top folder holds only the two programs to double-click - the game and Legaia Explorer - plus `README-PLAY.txt` and the licenses; every command-line program, the engine `legaia-engine` among them, is in its `command-line-tools/` folder. `README-PLAY.txt` covers first launch, including the macOS Gatekeeper prompt; [`docs/tooling/releases.md`](docs/tooling/releases.md) covers what is in an archive and how it is built. The engine and `asset-viewer` want a GPU and, on Linux, ALSA.
+The archive's top folder holds only the two programs to double-click - the game and Legaia Explorer - plus `README-PLAY.txt`, the licenses and `packs/` (the bundled Sample Expansion Pack); every command-line program, the engine `legaia-engine` among them, is in its `command-line-tools/` folder. `README-PLAY.txt` covers first launch, including the macOS Gatekeeper prompt; [`docs/tooling/releases.md`](docs/tooling/releases.md) covers what is in an archive and how it is built. The engine and `asset-viewer` want a GPU and, on Linux, ALSA.
 
 Every archive also carries **Legaia Explorer**, a desktop app for the asset side: open your disc image, browse the archive by scene, preview textures, models, characters, monsters, audio, dialog and movies, and export them, or run the full extraction with a progress bar ([`crates/explorer`](crates/explorer/README.md)). The site's [desktop apps guide](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html) walks through downloading, the first start on each system, Explorer and the native port, with screenshots.
 
@@ -232,8 +232,8 @@ Top of the stack first. Every crate name links its README.
 
 - **Hosts and front ends.** The programs people run. Each one is a thin shell over the crates below. \
   [`engine-shell`](crates/engine-shell/README.md), [`web-viewer`](crates/web-viewer/README.md), [`web-play-bundle`](crates/web-play-bundle/README.md), [`web-party`](crates/web-party/README.md), [`web-play`](crates/web-play/README.md),
-  [`web-minigames`](crates/web-minigames/README.md), [`web-patcher`](crates/web-patcher/README.md), [`web-expansion`](crates/web-expansion/README.md), [`mod-sdk`](crates/mod-sdk/README.md), [`asset-viewer`](crates/asset-viewer/README.md),
-  [`explorer`](crates/explorer/README.md), [`patcher`](crates/patcher/README.md), [`extract`](crates/extract/README.md), [`asset`](crates/asset/README.md)
+  [`web-minigames`](crates/web-minigames/README.md), [`web-patcher`](crates/web-patcher/README.md), [`web-save-editor`](crates/web-save-editor/README.md), [`web-expansion`](crates/web-expansion/README.md), [`mod-sdk`](crates/mod-sdk/README.md),
+  [`asset-viewer`](crates/asset-viewer/README.md), [`explorer`](crates/explorer/README.md), [`patcher`](crates/patcher/README.md), [`extract`](crates/extract/README.md), [`asset`](crates/asset/README.md)
 - **Session, presentation, tools.** What both play hosts share above the simulation: the game session, the screens, the renderer, the audio stack and netplay; plus the tools that step a World from outside. \
   [`engine-session`](crates/engine-session/README.md), [`engine-screens`](crates/engine-screens/README.md), [`engine-render`](crates/engine-render/README.md), [`engine-audio`](crates/engine-audio/README.md), [`engine-export`](crates/engine-export/README.md),
   [`parity`](crates/parity/README.md), [`retail-exec`](crates/retail-exec/README.md), [`engine-capture`](crates/engine-capture/README.md), [`netplay`](crates/netplay/README.md), [`engine-netplay`](crates/engine-netplay/README.md)

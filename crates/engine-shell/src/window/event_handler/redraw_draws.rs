@@ -53,6 +53,9 @@ pub(super) struct MeshStore<'m> {
     pub dance_venue_gpu: &'m Option<minigames::DanceVenueGpu>,
     pub dance_cast_gpu: &'m Option<minigames::DanceCastGpu>,
     pub npc_morph_static: &'m std::collections::HashMap<u8, NpcPosedHalves>,
+    /// `slot -> this redraw's GTE-placed halves` (`npc_exact`), drawn
+    /// through the camera alone.
+    pub npc_exact: &'m std::collections::HashMap<u8, NpcPosedHalves>,
     /// `slot -> this frame's posed halves` out of `npc_pose_cache`.
     pub npc_posed: &'m std::collections::HashMap<u8, &'m NpcPosedHalves>,
     pub posed: &'m PosedFrame,
@@ -75,6 +78,11 @@ pub(super) struct DrawLists<'m> {
     pub order_marks: Vec<(usize, u8)>,
     /// `DRAW_ORDER_*` words by colour draw index.
     pub color_order_marks: Vec<(usize, u8)>,
+    /// The textured environment draws the occlusion fade may dissolve this
+    /// frame (`field_occlusion::FadeDraws`), by draw index.
+    pub occl_fade_marks: Vec<usize>,
+    /// [`Self::occl_fade_marks`] by colour draw index.
+    pub color_occl_fade_marks: Vec<usize>,
 }
 
 /// The per-draw cues every mode's pass shares: the player's op-`4C 81` tint
@@ -152,6 +160,8 @@ impl<'m> DrawCtx<'_, 'm> {
             color_nclip_marks: Vec::new(),
             order_marks: Vec::new(),
             color_order_marks: Vec::new(),
+            occl_fade_marks: Vec::new(),
+            color_occl_fade_marks: Vec::new(),
         };
         // Object-effect clips (a raised `+0x42`, field-VM `4C C2`): the
         // draw indices that carry one, staged on the renderer below.
@@ -166,6 +176,9 @@ impl<'m> DrawCtx<'_, 'm> {
         // battle and world-map branches lower it where their actors begin.
         // Besides the occlusion fade it is what keeps SSAO off actor pixels.
         self.r.set_occlusion_env_draws(usize::MAX, usize::MAX);
+        // Every environment draw may fade unless the field pass names the
+        // ones that hide the player (`push_field_env`).
+        self.r.set_occlusion_fade_draws(None);
         let effect_clips = app.session.host.world.object_effect_clips();
         let cues = FrameCues {
             player_tint_cue,

@@ -92,12 +92,16 @@ impl LegaiaRuntime {
         // The widescreen UI layout (`legaia_engine_ui::ui_layout`), the
         // native window's dialogue grouping.
         let mut sprites = frame.sprites;
-        self.apply_ui_layout(
-            ui::ui_layout::UiGroup::Dialogue,
-            surface_w,
-            surface_h,
-            &mut [&mut sprites, &mut texts],
-        );
+        // The map display's labels are projected, not windows: left where
+        // they are drawn (`field_messages::layout_leaves`).
+        if !fm::layout_leaves(&host.world) {
+            self.apply_ui_layout(
+                ui::ui_layout::UiGroup::Dialogue,
+                surface_w,
+                surface_h,
+                &mut [&mut sprites, &mut texts],
+            );
+        }
         crate::play_menu::open_quads_json(&sprites, &texts)
     }
 }

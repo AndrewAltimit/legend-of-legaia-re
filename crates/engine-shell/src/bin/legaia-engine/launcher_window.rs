@@ -739,7 +739,7 @@ struct LauncherApp {
     expansion: Option<Result<ExpansionInfo, String>>,
     /// The playable packs found in the installed and bundled packs folders
     /// ([`launcher::discover_packs`]), read once when the window opens: the
-    /// Expansion button steps through them before it opens a file dialog.
+    /// Mods page lists them, under the packs already on.
     packs: Vec<ExpansionInfo>,
     /// The remembered memory card, checked ([`launcher::inspect_card`]), or
     /// why it cannot be mounted.
@@ -889,9 +889,6 @@ impl LauncherApp {
         app.set_disc(disc);
         app.refresh_recent_offer();
         app.recheck_pack_set();
-        if app.list_page() {
-            app.build_recent();
-        }
         // The first run only: a player who already has the dump need not
         // hunt for it. A disc used before is offered instead when one is
         // remembered, and a remembered disc that broke keeps its reason.
@@ -910,6 +907,11 @@ impl LauncherApp {
             if let Some(found) = &app.found_disc {
                 log::info!("launcher: found a disc image at {}", found.path.display());
             }
+        }
+        // After the search: a list page that opens first lists the disc it
+        // found.
+        if app.list_page() {
+            app.build_recent();
         }
         let offer = app
             .disc
@@ -2990,7 +2992,29 @@ impl LauncherApp {
             let d = discs.remove(i);
             discs.insert(0, d);
         }
-        if discs.is_empty() {
+        // Nothing chosen yet but a disc found in the usual folders: it is the
+        // one the header names and Play takes, so it is listed here too
+        // rather than "No disc chosen yet." under that header.
+        let found = self
+            .found_disc
+            .as_ref()
+            .filter(|_| discs.is_empty() && self.uses_found_disc())
+            .map(|f| f.path.clone());
+        if let Some(path) = found {
+            row(
+                RecentEntry {
+                    label: file_name_of(&path),
+                    value: "Found".to_string(),
+                    value_ink: GOOD,
+                    help: format!(
+                        "Found in your folders: Enter uses it, as Play does. {}",
+                        path.display()
+                    ),
+                    kind: RecentKind::Disc(path),
+                },
+                &mut lines,
+            );
+        } else if discs.is_empty() {
             row(RecentEntry::note("No disc chosen yet."), &mut lines);
         }
         row(
@@ -5246,7 +5270,6 @@ fn fit_button_label(c: &Canvas, label: &str, w: i32) -> String {
     let short = match label {
         "Saves folder" => Some("Saves"),
         "Back to options" => Some("Options"),
-        "Expansion pack..." => Some("Expansion..."),
         _ => None,
     };
     match short {
@@ -6100,6 +6123,7 @@ mod tests {
                 no_shiny_seru: true,
                 flee_exp: true,
                 exp_rate_permille: Some(2000),
+                gold_rate_permille: Some(3000),
                 no_fortress_encounter_fix: true,
                 no_tetsu_spar_fix: true,
                 no_enemy_item_cursor_fix: true,
@@ -6124,6 +6148,7 @@ mod tests {
                 no_shiny_seru,
                 flee_exp,
                 exp_rate,
+                gold_rate,
                 no_fortress_encounter_fix,
                 no_tetsu_spar_fix,
                 no_enemy_item_cursor_fix,
@@ -6153,6 +6178,7 @@ mod tests {
                 assert!(no_stone_scale_fix);
                 assert!(no_bio_castle_approach);
                 assert_eq!(exp_rate, Some(2000));
+                assert_eq!(gold_rate, Some(3000));
             }
             other => panic!("expected play-window, got {other:?}"),
         }
@@ -6636,7 +6662,9 @@ mod tests {
             "Change disc...",
             "Controls",
             "Back to options",
-            "Expansion pack...",
+            "Mods...",
+            "Mods: cannot play",
+            "Options",
             "Pack: has errors",
             "Saves folder",
             "Quit",

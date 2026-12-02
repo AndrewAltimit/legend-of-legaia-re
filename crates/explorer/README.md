@@ -303,7 +303,7 @@ These environment variables drive a run without a person at the keyboard
 | `LEGAIA_EXPLORER_FIND` | Start with this text in the Text tab's *Find* field. |
 | `LEGAIA_EXPLORER_MEDIA` | Open *Movies & voice* on an ISO path (`MOV/MV1.STR`, `XA/XA14.XA`), a movie optionally at `@<frame>`. |
 | `LEGAIA_EXPLORER_EXTRACT_TO` | Start an extraction into this folder. |
-| `LEGAIA_EXPLORER_SCREENSHOT` | Save a PNG of the window once settled (after the extraction, if one runs), then quit. With nothing to open it captures the start screen. |
+| `LEGAIA_EXPLORER_SCREENSHOT` | Save a PNG of the window once settled (after the extraction, if one runs) and its next frames drawn, then quit, writing no settings back. With nothing to open it captures the start screen. A read-back with nothing painted (a covered or unmapped window on a shared desktop) is asked again, and saves nothing if it never paints; run under `xvfb-run` there. |
 | `LEGAIA_EXPLORER_EXPORT_DIR` | Export buttons write here instead of opening a save dialog. |
 | `LEGAIA_EXPLORER_ACTOR` | Open *Characters & monsters* on `char:<slot>` (0 Vahn .. 3 Terra) or `monster:<id>`, optionally posed `@<clip>:<frame>`. |
 | `LEGAIA_EXPLORER_PLAY` | Press *Play* once the disc has loaded; `options` presses *Game options* instead. That window is the game's launcher, which reads its own `LEGAIA_LAUNCHER_SCREENSHOT` from the same environment. |

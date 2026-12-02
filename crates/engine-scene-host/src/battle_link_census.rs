@@ -1212,6 +1212,8 @@ impl crate::scene_host::SceneHost {
             });
         self.world.note_floor_clip_walk(count.floor_clip_walk);
         self.world.note_derived_units(count.units);
+        let hud = legaia_engine_battle_hud::battle_hud_surfaces(&self.world);
+        self.world.note_hud_surfaces(hud);
         // `LEGAIA_DIAG_CENSUS_FATES=<file>`: each count's stage and body
         // tallies (linked, off-screen, culled, near), a line a refresh, for
         // holding the census against retail's own per-fate counts

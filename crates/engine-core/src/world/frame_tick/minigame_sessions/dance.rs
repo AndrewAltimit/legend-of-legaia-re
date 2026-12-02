@@ -347,14 +347,14 @@ impl World {
             if step.song_start
                 && let Some(bgm) = self.minigames.dance_pending_bgm.take()
             {
-                self.swap_to_minigame_bgm(bgm);
+                self.start_minigame_track(bgm);
             }
             if step.done {
                 self.minigames.dance_countin_banner = None;
                 self.minigames.dance_countin_go = None;
                 // A count-in that never ran state 6 still starts the song.
                 if let Some(bgm) = self.minigames.dance_pending_bgm.take() {
-                    self.swap_to_minigame_bgm(bgm);
+                    self.start_minigame_track(bgm);
                 }
             } else {
                 self.minigames.dance_countin = Some(ci);

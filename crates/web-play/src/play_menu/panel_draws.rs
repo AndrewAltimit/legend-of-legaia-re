@@ -106,6 +106,30 @@ impl LegaiaRuntime {
             _ => Default::default(),
         };
         let carry_ctx = menu_ctx();
+        // Where the UI layout moves the windows, a window shows whole while
+        // any of it is on the stage (`clip_to_stage_by_window`) and windows
+        // cover one another where the layout puts them (`occlude_placed`):
+        // cut on the stage, both showed as cutouts in the wide frame.
+        let windows = carry_ctx.rects.pause_windows_closing(&closing, pending);
+        let saving = matches!(
+            menu.sub.as_ref().map(|PlaySub::Session(s)| s.as_ref()),
+            Some(FieldMenuSubsession::Save(_))
+        );
+        let group = if saving && windows.is_empty() {
+            legaia_engine_ui::ui_layout::UiGroup::Save
+        } else {
+            legaia_engine_ui::ui_layout::UiGroup::Menu
+        };
+        let by_window = group == legaia_engine_ui::ui_layout::UiGroup::Menu
+            && self.ui_layout_places_windows(group, surface_w, surface_h);
+        // A held notice drops the text under it from the list, so the text
+        // carry's draws no longer line up with their windows: cut on the
+        // stage then.
+        let notice =
+            self.menu.spell_level_notice().is_some() || self.menu.art_learned_notice().is_some();
+        for c in [&menu.sprite_carry, &menu.text_carry] {
+            c.borrow_mut().set_defer_occlusion(by_window && !notice);
+        }
         let carry = |c: &std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
                      now: Vec<TextDraw>| {
             c.borrow_mut().frame(
@@ -122,12 +146,12 @@ impl LegaiaRuntime {
         // places it as that screen.
         let carried = |c: &std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
                        at: usize| at..at + c.borrow().carried();
-        let at = sprites.len();
+        let sprites_at = sprites.len();
         sprites.extend(carry(&menu.sprite_carry, screen.sprites));
-        let leaving_sprites = carried(&menu.sprite_carry, at);
-        let at = texts.len();
+        let leaving_sprites = carried(&menu.sprite_carry, sprites_at);
+        let texts_at = texts.len();
         texts.extend(carry(&menu.text_carry, screen.texts));
-        let leaving_texts = carried(&menu.text_carry, at);
+        let leaving_texts = carried(&menu.text_carry, texts_at);
         // A held notice's window covers the screen's text under it; the
         // text pass runs after every sprite, so the covered glyphs go.
         legaia_engine_ui::pause_menu::occlude_under_menu_notices(
@@ -163,18 +187,24 @@ impl LegaiaRuntime {
         // the lists before the clip, index for index.
         let (whole_sprites, whole_texts) = (sprites.clone(), texts.clone());
         let clip_rects = menu_ctx().rects;
-        legaia_engine_ui::pause_menu::clip_to_stage_with(&mut sprites, origin, scale, &clip_rects);
-        legaia_engine_ui::pause_menu::clip_to_stage_with(&mut texts, origin, scale, &clip_rects);
+        for list in [&mut sprites, &mut texts] {
+            if by_window {
+                legaia_engine_ui::pause_menu::clip_to_stage_by_window(
+                    list,
+                    origin,
+                    scale,
+                    &clip_rects,
+                    &windows,
+                );
+            } else {
+                legaia_engine_ui::pause_menu::clip_to_stage_with(list, origin, scale, &clip_rects);
+            }
+        }
         // The widescreen UI layout by window (the native window's rule): the
         // open windows off the menu window table; the settled save screen,
         // the save select's composition, placed whole (`UiGroup::Save`).
         // While menu windows slide to or from it they share the frame, and
         // the menu's rules place it all.
-        let windows = menu_ctx().rects.pause_windows_closing(&closing, pending);
-        let saving = matches!(
-            menu.sub.as_ref().map(|PlaySub::Session(s)| s.as_ref()),
-            Some(FieldMenuSubsession::Save(_))
-        );
         if saving && windows.is_empty() {
             self.apply_ui_layout(
                 legaia_engine_ui::ui_layout::UiGroup::Save,
@@ -183,16 +213,80 @@ impl LegaiaRuntime {
                 &mut [&mut sprites, &mut texts],
             );
         } else {
+            // The Save screen coming in while the menu's windows slide out
+            // (its draws lead each list, ahead of the carry's) is placed by
+            // the Save group's rule, as the settled screen is: placed by the
+            // menu's rules, its tab, bar and pills stood where the columns
+            // put them and jumped to the composition's place as the slide
+            // ended (the native window's rule).
+            let (menu_sprites_at, menu_texts_at) = if saving {
+                (sprites_at, texts_at)
+            } else {
+                (0, 0)
+            };
+            let (save_sprites, menu_sprites) = sprites.split_at_mut(menu_sprites_at);
+            let (save_texts, menu_texts) = texts.split_at_mut(menu_texts_at);
+            if saving {
+                self.apply_ui_layout(
+                    legaia_engine_ui::ui_layout::UiGroup::Save,
+                    surface_w,
+                    surface_h,
+                    &mut [&mut *save_sprites, &mut *save_texts],
+                );
+            }
+            let shift = |r: std::ops::Range<usize>, at: usize| r.start - at..r.end - at;
             self.apply_ui_layout_windows_measured(
                 legaia_engine_ui::ui_layout::UiGroup::Menu,
                 surface_w,
                 surface_h,
-                &mut [&mut sprites, &mut texts],
+                &mut [&mut *menu_sprites, &mut *menu_texts],
                 legaia_engine_ui::ui_layout::Measure {
-                    unclipped: &[&whole_sprites, &whole_texts],
-                    leaving: &[leaving_sprites, leaving_texts],
+                    unclipped: &[
+                        &whole_sprites[menu_sprites_at..],
+                        &whole_texts[menu_texts_at..],
+                    ],
+                    leaving: &[
+                        shift(leaving_sprites, menu_sprites_at),
+                        shift(leaving_texts, menu_texts_at),
+                    ],
                 },
                 &windows,
+            );
+            let (sprite_c, text_c) = (menu.sprite_carry.borrow(), menu.text_carry.borrow());
+            let (sprite_ids, frames) = sprite_c.placed_windows();
+            let (text_ids, _) = text_c.placed_windows();
+            // The Save screen coming in stands under the menu's windows
+            // sliding out, as its sprites do (they lead the list); its
+            // texts, drawn after every sprite, are cut where those windows
+            // were placed (the native window's rule).
+            let save_before = save_texts.to_vec();
+            let under_all =
+                vec![Some(legaia_engine_ui::pause_menu::UNDER_EVERY_WINDOW); save_texts.len()];
+            legaia_engine_ui::pause_menu::occlude_placed(
+                &mut [
+                    legaia_engine_ui::pause_menu::PlacedList {
+                        placed: menu_sprites,
+                        before: &whole_sprites[menu_sprites_at..],
+                        at: sprites_at - menu_sprites_at,
+                        ids: sprite_ids,
+                        sprites: true,
+                    },
+                    legaia_engine_ui::pause_menu::PlacedList {
+                        placed: menu_texts,
+                        before: &whole_texts[menu_texts_at..],
+                        at: texts_at - menu_texts_at,
+                        ids: text_ids,
+                        sprites: false,
+                    },
+                    legaia_engine_ui::pause_menu::PlacedList {
+                        placed: save_texts,
+                        before: &save_before,
+                        at: 0,
+                        ids: &under_all,
+                        sprites: false,
+                    },
+                ],
+                frames,
             );
         }
 

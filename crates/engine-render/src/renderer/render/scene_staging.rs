@@ -242,6 +242,9 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("shadow encoder"),
             });
+        // The frame's first encoder: the meshes re-placed in place land
+        // here, ahead of the depth passes that draw them.
+        self.record_mesh_rewrites(&mut enc);
         let bg_borrow = self.shadow_uniforms_bg.borrow();
         let mut cursor = 0usize;
         for li in 0..n {
@@ -351,9 +354,11 @@ impl Renderer {
         let (order_textured, order_color) = self.draw_order.borrow().clone();
         let field_prim_order = self.field_prim_order.get() && psx_params[2] >= 0.5;
         let grade = self.color_grade.get();
-        // flags[2] is set per draw below: 1.0 = environment geometry the
-        // occlusion fade may dissolve, 0.0 = actor draws (player / NPCs)
-        // that keep every fragment (see `set_occlusion_env_draws`).
+        // flags[2] is set per draw below: the occlusion word
+        // (`occlusion_fade::OCCL_WORD_*`) - environment geometry the fade may
+        // dissolve, environment it leaves solid (`set_occlusion_fade_draws`),
+        // or an actor draw (player / NPCs) that keeps every fragment
+        // (`set_occlusion_env_draws`).
         let flags_base = [
             self.backface_cull.get(),
             if self.semi_blend.get() { 1.0 } else { 0.0 },
@@ -362,6 +367,22 @@ impl Renderer {
         ];
         let curve_bias = self.overworld_curve_bias.get();
         let (occl_env_textured, occl_env_color) = self.occl_env_counts.get();
+        let occl_fade = self.occl_fade_draws.borrow();
+        let occl_word = |i: usize, env: usize, color: bool| -> f32 {
+            use crate::occlusion_fade::{OCCL_WORD_ACTOR, OCCL_WORD_ENV_FADE, OCCL_WORD_ENV_SOLID};
+            if i >= env {
+                return OCCL_WORD_ACTOR;
+            }
+            let fades = occl_fade.as_ref().is_none_or(|(t, c)| {
+                let list = if color { c } else { t };
+                list.get(i).copied().unwrap_or(false)
+            });
+            if fades {
+                OCCL_WORD_ENV_FADE
+            } else {
+                OCCL_WORD_ENV_SOLID
+            }
+        };
         let light_dir = self.dyn_light_dir_uniform();
         let light_color = self.dyn_light_color_uniform();
         let cue_ramp = self.cue_ramp.get();
@@ -381,14 +402,14 @@ impl Renderer {
                     slot: usize,
                     mvp: Mat4,
                     cue: Option<crate::DrawCue>,
-                    occl_allowed: bool,
+                    occl: f32,
                     clip: Option<DrawClip>,
                     nclip: Option<u32>,
                     order: Option<u8>| {
             let [c0, c1, c2] = pack_draw_clip(clip);
             let tex_window = [tex_window_packed, c0, c1, c2];
             let mut flags = flags_base;
-            flags[2] = if occl_allowed { 1.0 } else { 0.0 };
+            flags[2] = occl;
             // A colour word forcing semi-transparency on every prim: the
             // opaque pass defers what the blend pass draws (`flags.y >= 1.5`
             // reads as every prim's ABE set; `0.0`, the blend pass off,
@@ -480,7 +501,7 @@ impl Renderer {
                 i,
                 draw.mvp,
                 draw.cue,
-                i < occl_env_textured,
+                occl_word(i, occl_env_textured, false),
                 clip,
                 nclip_textured.get(i).copied().flatten(),
                 Some(order_textured.get(i).copied().unwrap_or(0)),
@@ -492,7 +513,7 @@ impl Renderer {
                 scene.draws.len(),
                 mvp,
                 None,
-                false,
+                crate::occlusion_fade::OCCL_WORD_ACTOR,
                 None,
                 None,
                 None,
@@ -506,7 +527,7 @@ impl Renderer {
                 color_base + i,
                 draw.mvp,
                 draw.cue,
-                i < occl_env_color,
+                occl_word(i, occl_env_color, true),
                 clips_color.get(i).copied().flatten(),
                 nclip_color.get(i).copied().flatten(),
                 Some(order_color.get(i).copied().unwrap_or(0)),

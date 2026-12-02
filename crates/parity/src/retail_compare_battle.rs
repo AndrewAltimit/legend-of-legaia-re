@@ -505,6 +505,11 @@ pub struct RetailBattle {
     /// by over the same two passes: `max(1, 4 * step / 3)` a pass
     /// (`0x801E29E4..0x801E2A24`).
     pub display_pass_yaw_drift: u16,
+    /// What the action SM's wait arm `0x0A` turned the camera yaw by over
+    /// the same two passes, taken back: the RAM's yaw plus this is the
+    /// displayed frame's while the capture sits in that arm
+    /// ([`wait_arm_yaw_back`]).
+    pub display_wait_yaw_back: i32,
     /// Vsyncs the displayed frame's screen fades lag the RAM's fade actors
     /// by ([`displayed_fade_lag_vsyncs`]).
     pub display_fade_lag: u16,
@@ -581,6 +586,10 @@ pub struct RetailBattle {
         legaia_engine_camera::projection::BattleCamPose,
         legaia_engine_camera::projection::BattleCamPose,
     )>,
+    /// Each pool slot's ground off the capture's cast ground source
+    /// (`RetailObs::seat_cast_ground`): the same cast ahead of its
+    /// knockback, keyed as [`Self::ground`]. `None` without one.
+    pub cast_ground: Option<Vec<Option<[i16; 2]>>>,
     /// The turn cursor `ctx[+0x1A]`: order entries this round has consumed.
     pub turn_cursor: u8,
     /// The round counter `ctx[+0x28A]`: `0` in the first round, bumped by

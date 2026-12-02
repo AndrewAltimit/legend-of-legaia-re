@@ -102,6 +102,12 @@ impl Tab {
     }
 }
 
+/// Frames the scripted capture lets the settled state draw before it reads
+/// the window back.
+const SCREENSHOT_SETTLED_FRAMES: u32 = 6;
+/// Read-backs of an unpainted window the capture asks again for.
+const SCREENSHOT_RETRIES: u32 = 20;
+
 /// Scripted-run hooks, read from the environment once at start-up. They let
 /// a test (or a bug report) open a source, pick an entry and a tab, and save
 /// a screenshot without anyone at the keyboard.
@@ -461,6 +467,12 @@ pub struct App {
     auto_extract_started: bool,
     settle_since: Option<std::time::Instant>,
     screenshot_requested: bool,
+    /// Frames drawn since the scripted state settled
+    /// ([`Automation::screenshot`]): the capture waits for a few, so the
+    /// window has painted what it reads back.
+    settled_frames: u32,
+    /// Captures read back unpainted and asked again.
+    screenshot_retries: u32,
     /// The controllers' input ([`crate::gamepad::spawn`]), turned into key
     /// presses in `raw_input_hook`; `None` without a controller backend.
     pad: Option<std::sync::mpsc::Receiver<crate::gamepad::PadInput>>,
@@ -599,6 +611,8 @@ impl App {
             auto_extract_started: false,
             settle_since: None,
             screenshot_requested: false,
+            settled_frames: 0,
+            screenshot_retries: 0,
             pad: None,
             pad_active: false,
             file_browser: None,
@@ -981,15 +995,23 @@ impl App {
             && !self.updater.busy();
         if !idle && self.explorer.error.is_none() {
             self.settle_since = None;
+            self.settled_frames = 0;
             ctx.request_repaint();
             return;
         }
-        // Let the window map and a few frames land before reading it back.
+        // Let the window map and its first frames of the settled state land
+        // before reading it back: a fixed wait captured a window that had
+        // not painted yet (nothing but whatever the display held under it).
         let since = *self.settle_since.get_or_insert_with(|| {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             std::time::Instant::now()
         });
-        if since.elapsed() > std::time::Duration::from_millis(1500) && !self.screenshot_requested {
+        self.settled_frames += 1;
+        let mapped = ctx.input(|i| i.viewport().focused.unwrap_or(true));
+        let ready = self.settled_frames >= SCREENSHOT_SETTLED_FRAMES
+            && (mapped || since.elapsed() > std::time::Duration::from_secs(5))
+            && since.elapsed() > std::time::Duration::from_millis(300);
+        if ready && !self.screenshot_requested {
             self.screenshot_requested = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
         }
@@ -1001,6 +1023,29 @@ impl App {
             })
         });
         if let Some(img) = image {
+            // The window paints opaque panels, so a read-back with no opaque
+            // pixel is a frame the display never let the window draw (an
+            // unmapped or covered window on a shared desktop): ask again
+            // after a few more frames rather than save it.
+            let painted = img.pixels.iter().any(|c| c.a() == 255);
+            if !painted && self.screenshot_retries < SCREENSHOT_RETRIES {
+                self.screenshot_retries += 1;
+                self.screenshot_requested = false;
+                self.settled_frames = 0;
+                log::warn!(
+                    "screenshot: the window had not painted (try {}); run under `xvfb-run` on a \
+                     shared desktop",
+                    self.screenshot_retries
+                );
+                return;
+            }
+            if !painted {
+                log::error!(
+                    "screenshot: the window never painted; nothing saved (run under `xvfb-run`)"
+                );
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            }
             let [w, h] = img.size;
             let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
             match psx_tim::write_png(&shot, w, h, &rgba) {

@@ -24,7 +24,9 @@ Two channels per state:
            its mix recorded from the seed's gate on with the music bus silent
            (`LEGAIA_DIAG_AUDIO_WAV`), over the cast's own seconds, its world
            stream seated on the state's `rand()` word past the gate
-           (`LEGAIA_SEAT_GATE_RAND`). A state inside
+           (`LEGAIA_SEAT_GATE_RAND`), and a voice the state's drive is reading
+           stood where the state's stands when the replay's is more than a
+           frame step off it (`LEGAIA_SEAT_GATE_XA_SECONDS`). A state inside
            the capture band's `0x6F` seek seats what the seek has left off the
            state's CD controller (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`)
     cast_core  the engine's cast against a recording of the state with its open
@@ -311,6 +313,47 @@ def capture_read_left(state: Path) -> int | None:
     return None
 
 
+DRIVE_READING = 5  # mednafen's DriveStatus while it reads data
+XA_DRIVE_WORD = 0x7_BC20  # _DAT_8007BC20, set while a battle CD-XA clip plays
+
+
+# Sectors the decoded voice trails the head past the channel's own place in the
+# interleave: channel `c`'s audio stands `c + 2.6` sectors behind `CurSector` less
+# `SeekTarget` (Ultra Charge `0`: `865` against `862.0`; Final Crisis `1`: `37`
+# against `33.7`; Mystic Circle `4`: `604` against `597.3`; Guilty Cross `5`:
+# `174` against `166.2`; Call Wave `0`: `15` against `12.9`; the melee spark's
+# `9`: `154` against `142.4`, each read off its recording against the decoded
+# channel).
+XA_DECODE_LAG_SECTORS = 2.6
+CD_SECTORS_PER_SECOND = 150  # a double-speed read
+
+
+def gate_xa_seconds(state: Path) -> float | None:
+    """How far into a sounding battle clip the state's voice stands, in seconds.
+
+    A state saved inside a cast's voice holds the drive reading the clip
+    (`DriveStatus` `5`, the drive word `0x8007BC20` set), its head `CurSector`
+    past the `CdlSetloc` target `SeekTarget` the clip started from, filtering
+    channel `FilterChan`. The replay's gate is matched on the game's clock
+    (Ultra Charge's arm countdown), and retail's frames that overrun their
+    step move the wall clock under the voice without moving that countdown, so
+    the replay's voice can stand elsewhere in its clip. A harness seat
+    (`LEGAIA_SEAT_GATE_XA_SECONDS`); `None` with no clip being read.
+    """
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    if not struct.unpack_from("<I", ram, XA_DRIVE_WORD)[0]:
+        return None
+    cdc = max(b.find(b"CDC"), 0)
+    status = mednafen_var(b, "DriveStatus", cdc)
+    head, start = mednafen_var(b, "CurSector", cdc), mednafen_var(b, "SeekTarget", cdc)
+    chan = mednafen_var(b, "FilterChan", cdc) or 0
+    if status != DRIVE_READING or head is None or start is None or head < start:
+        return None
+    return max(head - start - chan - XA_DECODE_LAG_SECTORS, 0) / CD_SECTORS_PER_SECOND
+
+
 RAND_SEED_WORD = 0x9010  # 0x80009010, the BIOS rand() seed word
 
 
@@ -560,6 +603,8 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env["LEGAIA_SEAT_CAPTURE_SEEK_LEFT"] = str(int(left))
     if st := state_file(label, library, manifest):
         env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
+    if (st := state_file(label, library, manifest)) and (at := gate_xa_seconds(st)) is not None:
+        env["LEGAIA_SEAT_GATE_XA_SECONDS"] = f"{at:.6f}"
     if fresh:
         env["LEGAIA_DIAG_AUDIO_WAV_FRESH"] = "1"
     env.update({
@@ -587,7 +632,8 @@ FRESH_BELOW = 0.99
 
 
 def cast_core_score(exe: Path, label: str, work: Path, library: Path, disc: Path, silent: Path,
-                    core_wav: Path, cast: Path, steps: Path | None) -> dict | None:
+                    core_wav: Path, cast: Path, steps: Path | None,
+                    reach: list[str] | None = None) -> dict | None:
     """The `cast_core` score of one cast recording against `<label>.castcore.wav`.
 
     The resumed SPU renders the state's held cue voices, and a child whose gate
@@ -597,7 +643,8 @@ def cast_core_score(exe: Path, label: str, work: Path, library: Path, disc: Path
     (`LEGAIA_DIAG_AUDIO_WAV_FRESH`) and that recording is the score.
     """
     stem = f"{label}.steps" if steps else label
-    run = lambda wav, name: score(exe, ["--resume-state", str(silent), "--cast-wav", str(wav)],
+    run = lambda wav, name: score(exe, ["--resume-state", str(silent), "--cast-wav", str(wav),
+                                        *(reach or [])],
                                   core_wav, (wav.stat().st_size - 44) // 4, work / name)
     k = run(cast, f"{stem}.castcore.json")
     if held_cue_voices(work / f"{stem}.cast.log") == 0 or k["corr_median"] >= FRESH_BELOW:
@@ -701,9 +748,12 @@ def main() -> int:
         cast = engine_cast_wav(exe, label, work, library, disc)
         if cast is None:
             continue
+        # A state seated inside a CD seek: its gate can stand a frame step and
+        # the seek's rounded-up vsync off the state's instant.
+        reach = ["--cast-reach-extra", "1"] if capture_read_left(state) else []
         samples = (cast.stat().st_size - 44) // 4
         c = max(
-            (score(exe, ["--label", label, "--pass", p, "--cast-wav", str(cast)], wav, samples,
+            (score(exe, ["--label", label, "--pass", p, "--cast-wav", str(cast), *reach], wav, samples,
                    work / f"{label}.cast.json")
              for p in ("0", "1", "2")),
             key=lambda r: r["corr_median"],
@@ -720,14 +770,14 @@ def main() -> int:
         core_wav = out / f"{label}.castcore.wav"
         if core_wav.exists():
             silent = silenced(label, "castcore", state, stop_score=True)
-            k = cast_core_score(exe, label, work, library, disc, silent, core_wav, cast, None)
+            k = cast_core_score(exe, label, work, library, disc, silent, core_wav, cast, None, reach)
             if k and k["corr_median"] >= 0:
                 results[label] |= {"cast_core_corr": k["corr_median"], "cast_core_level": k["level_db"]}
         steps = out / f"{label}.steps"
         if steps.exists() and (sc := engine_cast_wav(exe, label, work, library, disc, steps)):
             samples = (sc.stat().st_size - 44) // 4
             c = max(
-                (score(exe, ["--label", label, "--pass", p, "--cast-wav", str(sc)], wav, samples,
+                (score(exe, ["--label", label, "--pass", p, "--cast-wav", str(sc), *reach], wav, samples,
                        work / f"{label}.steps.cast.json")
                  for p in ("0", "1", "2")),
                 key=lambda r: r["corr_median"],
@@ -736,7 +786,7 @@ def main() -> int:
                                "cast_steps_level": c["level_db"]}
             if core_wav.exists():
                 silent = silenced(label, "castcore", state, stop_score=True)
-                k = cast_core_score(exe, label, work, library, disc, silent, core_wav, sc, steps)
+                k = cast_core_score(exe, label, work, library, disc, silent, core_wav, sc, steps, reach)
                 if k and k["corr_median"] >= 0:
                     results[label] |= {"cast_core_steps_corr": k["corr_median"],
                                        "cast_core_steps_level": k["level_db"]}

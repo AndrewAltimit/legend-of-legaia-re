@@ -336,10 +336,11 @@ impl World {
             self.commit_staged_battle_anims();
         }
         // Per-clip impact freeze/tint arms + the tint's neutral decay
-        // (`FUN_8004CE2C` pass 2 / `FUN_80050120` arm 0) - before the
-        // cursor advance so an in-window freeze stops THIS frame's step,
-        // like retail's tick order (the maintenance sweep runs off the
-        // XA-template tick ahead of the anim node advance). Once a pass:
+        // (`FUN_8004CE2C` pass 2 / `FUN_80050120` arm 0). On the per-vsync
+        // cadence both run here, ahead of the cursor advance; on retail's
+        // cadence the clip arms read the cursor the advance left, ahead of
+        // the draw (`World::tick_battle_clip_arms`), so a freeze they write
+        // stops the next pass's step. Once a pass:
         // the template tick `FUN_8004DA00` calls the sweep once a frame
         // (`jal 0x8004CE2C` at `0x8004DC4C`) and the frame driver the tint
         // pass once (`jal 0x80050120` at `0x8004712C`), which scales its
@@ -352,7 +353,7 @@ impl World {
         }
         // The tag-`0x67` arm's ribbon call, once a pass, on the game's
         // stream (`World::deal_clip_ribbon`).
-        if only.is_none() {
+        if only.is_none() && !self.toggles.battle_sm_frame_cadence {
             self.deal_clip_ribbon();
         }
         // The same pass's Mystic Shield pose and break

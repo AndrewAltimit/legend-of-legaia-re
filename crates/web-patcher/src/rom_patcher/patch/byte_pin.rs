@@ -94,6 +94,7 @@ fn cases() -> Vec<(&'static str, PatchOptions<'static>)> {
         damage_ap: "150",
         enemy_stat_scale: "regular:0.75|boss:2",
         exp_scale: "2",
+        gold_scale: "",
         seru_catch_rate: "50",
         super_art_powers: "Tri-Somersault=0x1A, junk",
         enemy_attack_count: "1.5",
@@ -188,45 +189,82 @@ fn cases() -> Vec<(&'static str, PatchOptions<'static>)> {
 const PINS: &[(&str, &str, &str)] = &[
     (
         "everything",
-        "3311652ea242d11f02b3aae4803bd9d295d656aee5d5a5be12e8653576152e2a",
-        "45064b8a433be8e45fcc5cf72d0d8a4b3251f30db8bdcc6f988140283885ab8b",
+        "d8e4aefead5a87a4b175a2d9a01f6356ec2932d2575a5be1c37ff3361d8e8130",
+        "815e37e97f1237cf285a99dc5d6013e5c88a07b7b17f9e02756907acae4ca972",
     ),
     (
         "challenge",
-        "762f628706acfabc4c593ecc79107dd18b146f99b94706e637e034bbc246a08e",
-        "cae0e1b8bbbd1c85dc9cbe2f2da2e62c81d2b97e06daebc4b542a5400c6c1e80",
+        "a3e960dc02f1334c266516c6501b32da354018bedc4c65c665c5f565cbe8f739",
+        "f27fff1a6f1339b89b37682d9c757b1266f02c4966dd1bdbed38d4db9a89d1c9",
     ),
     (
         "party",
         "f36692da9d2785feb272aaee6ac16b8d48b03773438411b15efc33e2ef4a2b87",
-        "297d27d0294e09f44401120cad76947df6b9b2ff14798dd39eeae9891aae81f4",
+        "7a8c02b7d4b9ad78420b1e362839a7601ab6ec5f50b4d5f3c1041327c4b9a923",
     ),
     (
         "party_arena_taken",
         "3e90183f0610ad62d02c55273b798eb95b88fb1b4959f38432a62baa960d9bf2",
-        "dcb5c47637ee5810b5e21322d83f80d5149ecc70fe85982e4d0fce9e9dc37af5",
+        "912be3f4e94d67b8c9e1a0780d3d99ed7e76391e7f550331f7bb83f2fb820ab3",
     ),
     (
         "pack",
         "edd9ebee1b01eb0f8e10039158627093df35d38a1c6b8ac0511632d5c0284aba",
-        "720db44482b96509f6472b49824c693901bd4661af01040924e4c0c40aa4ac03",
+        "fca173a3c8756094e9f81ecbe756f4ce18a9d88188731ccbe0f13ed96ff968d8",
     ),
     (
         "arts_ap",
         "cd44254c017bc499cbce39dde8643f908d344e3d8de432b00b3a8ae653506086",
-        "2c0e701545c3209b7635233102fed2e5e7fdcc259c7d8f05442419e6c5c9c24b",
+        "a9132c00a187812d81ddbd71f0673b9804ee0d3b69f455be58cfa9047c9c2725",
     ),
     (
         "oscillating",
         "ccb7988a1b62945639ba39ccc75be7627c24c178c4662c1f29f5cab6d84f2ac8",
-        "982ac2122df0a475df83c9590f32df422ff48b15ca6edb3e935b75a1d7184468",
+        "c3652837c6166a9a5febf34bb1046580cb20830b13ea1e89816c8ee88c079dd4",
     ),
     (
         "untouched",
         "e6120a5d70716dd2f026a2da32d0171d52651971b52c4347a68541299f75258c",
-        "ae56c7138201ac54aab072e05f05831fe9011d43524742373ce6da04dbf52898",
+        "417bd664a190376363d766bef39d8566c143cfc49789897c6f7174c1f19222db",
     ),
 ];
+
+/// The Point Card strike's bytes: `FUN_800402F4`'s class-14 arm
+/// (`0x8004209C..0x800421A0`) and its jump-table word, the card's item record
+/// and effect descriptor, and the battle overlay's state-`0x3E` window that
+/// tests the id `0xFE` and forces selector `0x0E`, and the damage popup push
+/// `FUN_801F44A0` the arm calls. No descriptor names class
+/// 14, so a descriptor-keyed sweep calls the arm dead; a cave there turns every
+/// Point Card use into the cave's routine. Every case keeps them retail.
+fn point_card_strike_bytes(image: &[u8]) -> Vec<(&'static str, Vec<u8>)> {
+    use legaia_game_tables::item_names::file_offset_for_va;
+    let scus = psx_iso::iso9660::read_file_in_image(image, "SCUS_942.54").expect("SCUS");
+    let at = |lo: u32, len: usize| {
+        let off = file_offset_for_va(&scus, lo).expect("SCUS VA");
+        scus[off..off + len].to_vec()
+    };
+    let record = at(0x8007_4368 + 0xFE * 12, 12);
+    let sub = u32::from(record[1]);
+    let overlay = legaia_disc_patch::disc::DiscPatcher::open(image.to_vec())
+        .expect("open image")
+        .read_entry(898)
+        .expect("battle overlay");
+    let base = 0x801C_E818;
+    vec![
+        ("discharge arm", at(0x8004_209C, 0x104)),
+        ("jump-table entry 14", at(0x8001_4FA0 + 14 * 4, 4)),
+        ("item 0xFE descriptor", at(0x8007_52C0 + sub * 4, 4)),
+        ("item 0xFE record", record),
+        (
+            "state 0x3E window",
+            overlay[0x801E_4060 - base..0x801E_4140 - base].to_vec(),
+        ),
+        (
+            "damage popup push",
+            overlay[0x801F_44A0 - base..0x801F_452C - base].to_vec(),
+        ),
+    ]
+}
 
 /// The refusals fire before the image is parsed, so they need no disc.
 #[test]
@@ -293,6 +331,12 @@ fn fixed_seed_and_options_produce_pinned_bytes() {
             .map(|(name, opts)| {
                 scope.spawn(move || {
                     let (patched, summary) = run(image.clone(), &opts);
+                    for ((what, want), (_, got)) in point_card_strike_bytes(image)
+                        .into_iter()
+                        .zip(point_card_strike_bytes(&patched))
+                    {
+                        assert!(want == got, "{name}: the Point Card's {what} moved");
+                    }
                     if name == "untouched" {
                         assert!(
                             patched == *image,

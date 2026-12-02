@@ -245,6 +245,44 @@ How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
 - Desktop saves live in the saves folder whatever mods are on; browser saves
   live in the browser.
 
+### The save editor
+
+The site's [save editor](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/save-editor.html)
+opens a memory card or a single save from any common emulator or card tool -
+raw cards (`.mcr`, `.mcd`, `.mc`, `.srm`, `.ps`, `.ddf`, `.mem`), DexDrive
+`.gme`, VGS `.vgs`, PSP / Vita `.vmp`, and single saves (`.mcs`, `.ps1`,
+`.psx`, `.mcb`, `.mcx`, `.pda`, PS3 `.psv`, raw blocks) - recognised by
+content, not extension. It runs in the browser; nothing is uploaded.
+
+For each Legend of Legaia save it shows the money, each party member's level,
+EXP, HP, MP and base stats, and the item counts, held to the game's own
+limits. A value already out of range is flagged with a *Fix* button. An edit
+changes that value and the save's checksum (plus the load screen's preview of
+a level, HP or MP), and the page lists every change before the download. The
+download keeps the format you opened; you can pick another, a card as one
+save or a save as a card. `.vmp` and `.psv` files are signed by the console, so
+an edited one is downloaded as a raw card or a `.mcs` for an emulator instead.
+
+Items are listed by number until the page has your disc: the item names are
+the game's text, so the site carries none and reads them from your own
+image. Pick your `.bin` under *Item names*, or the page uses the disc this
+browser already holds from the ROM patcher or another page. Only the game's
+executable is read out of the image, and the names are kept in the browser
+(*Forget names* deletes them). A patched or translated disc gives the names
+it uses.
+
+### Coins lost to an older Delilas Challenge
+
+An older build of the Delilas Challenge broke the casino coin count when you
+cleared the course: instead of gaining 5000 coins, the bank went past the
+game's limit, read as 0 or negative, and stayed there, and winning more coins
+never brought it back. Patch your disc again with a current patcher so it does
+not happen again, then open the card in the [save editor](#the-save-editor).
+The coin count is flagged, and *Fix* takes off exactly what the broken clear
+added, leaving the coins you had plus the 5000 the clear was meant to pay; a
+count that this does not explain is set to the 9,999,999 maximum instead.
+Download the card and copy it back to where your emulator keeps its cards.
+
 ## Desktop and browser side by side
 
 | | Desktop launcher | Browser play page |

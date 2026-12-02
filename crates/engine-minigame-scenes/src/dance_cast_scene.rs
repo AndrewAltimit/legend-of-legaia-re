@@ -268,6 +268,10 @@ pub struct DanceCastScene {
     /// The untextured triangles only.
     pub untextured_indices: Vec<u32>,
     bodies: Vec<Range<usize>>,
+    /// A placed body's pose and GTE state, kept so [`Self::pose`] reuses
+    /// them frame to frame.
+    pose_scratch: Vec<([i16; 3], [i16; 3])>,
+    gte_scratch: Vec<legaia_render_kernels::gte::ActorGteBone>,
 }
 
 impl DanceCastScene {
@@ -287,6 +291,8 @@ impl DanceCastScene {
             textured_indices: Vec::new(),
             untextured_indices: Vec::new(),
             bodies: Vec::new(),
+            pose_scratch: Vec::new(),
+            gte_scratch: Vec::new(),
         };
         for &m in models {
             let r = match assets.mesh(m) {
@@ -334,7 +340,18 @@ impl DanceCastScene {
     /// Pose every body for this frame. `bodies` is in the order the buffers
     /// were built for; a body whose clip does not resolve stands in its rest
     /// pose at its position.
-    pub fn pose(&mut self, assets: &DanceCastAssets, bodies: &[DanceBodyFrame]) {
+    ///
+    /// With `place` (PSX mode) a body whose clip resolves stands where the
+    /// GTE puts it instead (`legaia_render_kernels::gte::ActorGtePlace`
+    /// through the venue camera): the dancers are field actors the walk
+    /// `FUN_8001ADA4` draws through `FUN_8001B964` / `FUN_8001BE80`, whose
+    /// translations truncate where the `f32` skin keeps the fraction.
+    pub fn pose(
+        &mut self,
+        assets: &DanceCastAssets,
+        bodies: &[DanceBodyFrame],
+        place: Option<&legaia_render_kernels::gte::ActorGtePlace>,
+    ) {
         for (i, b) in bodies.iter().enumerate() {
             let Some(range) = self.bodies.get(i).cloned() else {
                 continue;
@@ -344,6 +361,36 @@ impl DanceCastScene {
                 .map(|m| m.tmd.objects.len())
                 .unwrap_or(0);
             let clip = resolve_clip(&assets.anm, b);
+            if let (Some(place), Some(c)) = (place, clip) {
+                let bones = &mut self.pose_scratch;
+                bones.clear();
+                let sampled = (0..parts).all(|p| {
+                    sample(&assets.anm, c, p)
+                        .map(|t| {
+                            bones.push((
+                                [t.t_x, t.t_y, t.t_z].map(|v| v as i16),
+                                [t.r_x, t.r_y, t.r_z].map(|v| v as i16),
+                            ))
+                        })
+                        .is_some()
+                });
+                if sampled {
+                    place.bones_at_into(
+                        b.pos.map(f32::from),
+                        [0, (i32::from(b.yaw).rem_euclid(4096)) as u16, 0],
+                        f32::from(b.scale) / 4096.0,
+                        bones,
+                        &mut self.gte_scratch,
+                    );
+                    let gte = &self.gte_scratch;
+                    for v in range {
+                        let corner = self.base[v].map(|c| c.round() as i16);
+                        let bone = gte.get(self.object_ids[v] as usize);
+                        self.positions[v] = place.world(bone, corner);
+                    }
+                    continue;
+                }
+            }
             let xf: Vec<Option<[f32; 9]>> = (0..parts)
                 .map(|p| {
                     let t = sample(&assets.anm, clip?, p)?;
@@ -423,6 +470,16 @@ impl DanceCastSurface {
     /// no assets. The buffers rebuild when the run's cast (its model list)
     /// changes, which bumps [`Self::generation`]; the pose runs every call.
     pub fn frame(&mut self, game: Option<&DanceGame>) -> Option<&DanceCastScene> {
+        self.frame_placed(game, None)
+    }
+
+    /// [`Self::frame`] with the bodies placed through `place` (PSX mode,
+    /// [`DanceCastScene::pose`]).
+    pub fn frame_placed(
+        &mut self,
+        game: Option<&DanceGame>,
+        place: Option<&legaia_render_kernels::gte::ActorGtePlace>,
+    ) -> Option<&DanceCastScene> {
         let (Some(game), Some(assets)) = (game, self.assets.clone()) else {
             if self.scene.take().is_some() {
                 self.generation = self.generation.wrapping_add(1);
@@ -442,7 +499,7 @@ impl DanceCastSurface {
             self.generation = self.generation.wrapping_add(1);
         }
         let scene = self.scene.as_mut()?;
-        scene.pose(&assets, &bodies);
+        scene.pose(&assets, &bodies, place);
         Some(scene)
     }
 

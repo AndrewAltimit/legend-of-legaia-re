@@ -9,14 +9,22 @@
  * overworldDecorationCue) and site-util.js (LegaiaUtil.installMethods). */
 
 /* A scene mesh's blend-pass order scratch (semiPrimOrder), or null: only a
- * mesh whose semi prims span more than one ABR mode takes the per-frame order,
- * where additive under subtractive and the reverse land differently. Keying
- * every mesh cost a draw per run on every frame (town01 rose from 44 to 550
- * draws); a one-mode mesh keeps its single run, which leaves an average-mode
- * (mode 0) mesh's own order unmodelled. `sorted` holds the tail rewritten in
- * the frame's order. */
+ * mesh holding two semi prims that do not commute takes the per-frame order -
+ * an add and a subtraction, either and an average, or two averages (mode 0) -
+ * since the window's far-to-near list reorders those and the tail's mode
+ * buckets do not. Keying every mesh cost a draw per run on every frame
+ * (town01 rose from 44 to 550 draws): a mesh of adds alone or subtractions
+ * alone keeps its runs, which land as the window's order does, and an
+ * average mesh keyed keeps its one run (one mode, one draw). `sorted` holds
+ * the tail rewritten in the frame's order. */
 function mixedSemiOrder(tail, indices, flatRgba) {
-  if (!tail || tail.ranges.length < 2) return null;
+  if (!tail) return null;
+  let bits = 0, avgPrims = 0;
+  for (const r of tail.ranges) {
+    bits |= semiModeBit(r.mode);
+    if (r.mode === 0) avgPrims += r.count / 3;
+  }
+  if (bits === SEMI_ADD || bits === SEMI_SUB || (bits === SEMI_AVG && avgPrims < 2)) return null;
   const o = semiPrimOrder(tail, indices, flatRgba);
   if (o) o.sorted = new Uint32Array(o.seq.length * 3);
   return o;
@@ -25,29 +33,45 @@ function mixedSemiOrder(tail, indices, flatRgba) {
 /* Which blends a set of ABR modes holds, as bits: 1 additive (`B + F`,
  * `B + F/4`), 2 subtractive (`B - F`), 4 average. Two saturating adds land
  * the same either way round, and so do two saturating subtractions; an add
- * against a subtraction does not, and nothing commutes with an average. */
+ * against a subtraction does not, and nothing commutes with an average, not
+ * even another average. */
 const SEMI_ADD = 1, SEMI_SUB = 2, SEMI_AVG = 4;
 function semiModeBit(mode) {
   return mode === 0 ? SEMI_AVG : mode === 2 ? SEMI_SUB : SEMI_ADD;
 }
-/* Whether two blend sets may draw in either order, as far as the merge
- * orders them. Two averages do not commute, but the page leaves the order
- * of average prims among themselves unmodelled inside one mesh already
- * (a one-mode mesh keeps its single run, above), and keying them across two
- * placements of one mesh cost town01 three hundred draws a frame for the
- * same reason; an average against an add or a subtraction is ordered. */
+/* Whether two blend sets may draw in either order: both adds alone, or both
+ * subtractions alone. Two averages that overlap are ordered as the window's
+ * one list orders them (psx_blend::sort_blend_list): inside one mesh
+ * (mixedSemiOrder) and across two meshes' placements (_semiGroups). */
 function semiCommute(a, b) {
   const both = a | b;
-  return both === SEMI_ADD || both === SEMI_SUB || both === SEMI_AVG;
+  return both === SEMI_ADD || both === SEMI_SUB;
+}
+/* Whether the merge leaves two placements' blends in placement order: they
+ * commute, or they are average prims of two placements of one mesh. The
+ * window orders those too, but town01's one mesh of 182 average prims,
+ * placed three times over one another, cost 44 draws a frame ordered (44 to
+ * 88 under PSX rasterisation), and the host pair drew the same pixels either
+ * way. Two meshes' average prims are ordered (two bodies under an average
+ * whole-mesh blend). */
+function semiUnordered(itA, a, itB, b) {
+  return semiCommute(a, b)
+    || ((a | b) === SEMI_AVG && itA.m === itB.m && !itA.forced && !itB.forced);
 }
 
 /* Each semi prim's screen rectangle under `mvp` (x0, y0, x1, y1 in NDC, a
  * little grown; the whole screen for a prim with a corner behind the eye)
- * and its blend bit, for `semiPrimsMeet`. */
-function semiPrimRects(prims, indices, positions, mvp) {
+ * and its blend bit, for `semiPrimsMeet`. With `snap` (the PSX vertex snap's
+ * `[w, h]` grid, on a frame with no overworld bend) also each prim's corners
+ * as the snap places them (`tris`, stage pixels; NaN where a corner leaves
+ * the GTE's range or the eye's side, which meets everything), so two prims
+ * that only share an edge, which no pixel lies inside both of, are told
+ * apart from two that overlap. */
+function semiPrimRects(prims, indices, positions, mvp, snap) {
   const n = prims.length / 3;
   const rects = new Float32Array(n * 4);
   const bits = new Uint8Array(n);
+  const tris = snap ? new Float32Array(n * 6) : null;
   for (let k = 0; k < n; k++) {
     bits[k] = semiModeBit(prims[k * 3]);
     const i = prims[k * 3 + 2];
@@ -64,7 +88,16 @@ function semiPrimRects(prims, indices, positions, mvp) {
       if (nx > x1) x1 = nx;
       if (ny < y0) y0 = ny;
       if (ny > y1) y1 = ny;
+      if (tris) {
+        /* psxSnapClip: stage pixels, rows top-down, floored past the tie bias. */
+        const sx = Math.floor((nx * 0.5 + 0.5) * snap[0] + PSX_SNAP_TIE_BIAS);
+        const sy = Math.floor((0.5 - ny * 0.5) * snap[1] + PSX_SNAP_TIE_BIAS);
+        const far = Math.abs(sx) > 1024 || Math.abs(sy) > 1024;
+        tris[k * 6 + c * 2] = far ? NaN : sx;
+        tris[k * 6 + c * 2 + 1] = far ? NaN : sy;
+      }
     }
+    if (tris && behind) tris[k * 6] = NaN;
     /* Wholly behind the eye: on no pixel. Straddling it: anywhere. */
     if (behind === 3) { semiNoRect(rects, k * 4); continue; }
     if (behind) {
@@ -75,14 +108,51 @@ function semiPrimRects(prims, indices, positions, mvp) {
     rects[k * 4 + 2] = x1 + 0.01; rects[k * 4 + 3] = y1 + 0.0125;
     semiOnScreen(rects, k * 4);
   }
-  return { rects, bits };
+  return { rects, bits, tris };
+}
+
+/* Whether snapped triangle `i` of `ta` and `j` of `tb` have a point inside
+ * both (separating axes over their six edges): two that only touch along an
+ * edge or at a corner share no pixel under the fill rule, and a triangle the
+ * snap folded flat covers none. True where either has no snapped corners. */
+function semiTrisMeet(ta, i, tb, j) {
+  if (!ta || !tb) return true;
+  const a = i * 6, b = j * 6;
+  if (Number.isNaN(ta[a]) || Number.isNaN(ta[a + 1]) || Number.isNaN(ta[a + 2]) || Number.isNaN(ta[a + 3])
+    || Number.isNaN(ta[a + 4]) || Number.isNaN(ta[a + 5])) return true;
+  if (Number.isNaN(tb[b]) || Number.isNaN(tb[b + 1]) || Number.isNaN(tb[b + 2]) || Number.isNaN(tb[b + 3])
+    || Number.isNaN(tb[b + 4]) || Number.isNaN(tb[b + 5])) return true;
+  const area = (t, o) => (t[o + 2] - t[o]) * (t[o + 5] - t[o + 1]) - (t[o + 4] - t[o]) * (t[o + 3] - t[o + 1]);
+  if (area(ta, a) === 0 || area(tb, b) === 0) return false;
+  for (const [t, o] of [[ta, a], [tb, b]]) {
+    for (let e = 0; e < 3; e++) {
+      const p = o + e * 2, q = o + ((e + 1) % 3) * 2;
+      const nx = t[q + 1] - t[p + 1], ny = t[p] - t[q];
+      let amin = Infinity, amax = -Infinity, bmin = Infinity, bmax = -Infinity;
+      for (let c = 0; c < 3; c++) {
+        const da = nx * ta[a + c * 2] + ny * ta[a + c * 2 + 1];
+        const db = nx * tb[b + c * 2] + ny * tb[b + c * 2 + 1];
+        if (da < amin) amin = da;
+        if (da > amax) amax = da;
+        if (db < bmin) bmin = db;
+        if (db > bmax) bmax = db;
+      }
+      /* The corners are whole pixels, so the projections are exact. */
+      if (amax <= bmin || bmax <= amin) return false;
+    }
+  }
+  return true;
 }
 
 /* Whether some prim of `a` and some prim of `b` whose blends do not commute
- * share a pixel's neighbourhood. Past SEMI_MEET_BUDGET pair tests the two
- * are taken to meet. */
+ * share a pixel's neighbourhood; with `sameMesh` (two placements of one
+ * mesh) two average prims are no pair (semiUnordered). Past
+ * SEMI_MEET_BUDGET pair tests the two are taken to meet. */
 const SEMI_MEET_BUDGET = 40000;
-function semiPrimsMeet(a, b) {
+/* The prim tests one merge entry may spend on the batches drawn after its
+ * own placement's last one before it is taken to meet them. */
+const SEMI_BATCH_BUDGET = 4096;
+function semiPrimsMeet(a, b, sameMesh) {
   const na = a.bits.length, nb = b.bits.length;
   if (na * nb > SEMI_MEET_BUDGET) return true;
   const ra = a.rects, rb = b.rects;
@@ -90,8 +160,9 @@ function semiPrimsMeet(a, b) {
     const ax0 = ra[i * 4], ay0 = ra[i * 4 + 1], ax1 = ra[i * 4 + 2], ay1 = ra[i * 4 + 3];
     const ab = a.bits[i];
     for (let j = 0; j < nb; j++) {
-      if (semiCommute(ab, b.bits[j])) continue;
+      if (semiCommute(ab, b.bits[j]) || (sameMesh && (ab | b.bits[j]) === SEMI_AVG)) continue;
       if (ax0 > rb[j * 4 + 2] || rb[j * 4] > ax1 || ay0 > rb[j * 4 + 3] || rb[j * 4 + 1] > ay1) continue;
+      if (!semiTrisMeet(a.tris, i, b.tris, j)) continue;
       return true;
     }
   }
@@ -317,6 +388,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
     }
     const root = (i) => { while (items[i].group !== i) i = items[i].group; return i; };
+    /* Snapped corners for the overlap test where the snap is the only rule
+     * that moves a corner on the screen: the overworld's bend moves rows the
+     * CPU projection does not see. */
+    const snap = this.psxSnapGrid && !(this.overworldCurve > 0) && !this.overworldCurveBias
+      ? this.psxSnapGrid : null;
     /* A placement's prims on screen, worked out for the first pair that
      * needs them: a forced placement is one prim, its whole box. */
     const primsOf = (it) => {
@@ -325,7 +401,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         it.prims = { rects: Float32Array.from(it.rect), bits: Uint8Array.of(it.bits) };
       } else {
         mulMat4Into(mvp, vp, this._placementModel(it.p, it.m));
-        it.prims = semiPrimRects(it.m.semiTail.prims, it.m.cpuIndices, it.m.cpuPositions, mvp);
+        it.prims = semiPrimRects(it.m.semiTail.prims, it.m.cpuIndices, it.m.cpuPositions, mvp, snap);
       }
       return it.prims;
     };
@@ -334,13 +410,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       const a = items[i];
       for (let j = i + 1; j < items.length; j++) {
         const b = items[j];
-        if (semiCommute(a.bits, b.bits)) continue;
+        if (semiUnordered(a, a.bits, b, b.bits)) continue;
         if (a.rect[0] > b.rect[2] || b.rect[0] > a.rect[2] || a.rect[1] > b.rect[3] || b.rect[1] > a.rect[3]) continue;
         const ra = root(i), rb = root(j);
         if (ra === rb) continue;
         /* The boxes meet; the prims decide. A town's ground mesh spans the
          * screen, and its window glows meet an actor's shadow nowhere. */
-        if (!semiPrimsMeet(primsOf(a), primsOf(b))) continue;
+        if (!semiPrimsMeet(primsOf(a), primsOf(b), a.m === b.m && !a.forced && !b.forced)) continue;
         if (ra !== rb) { items[rb].group = ra; joined = true; }
       }
     }
@@ -363,6 +439,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       out.push(g);
     }
     return out.length ? out : null;
+  }
+
+  /* Whether merge entry `k` of group member `gi` (its rectangle `x0..y1`)
+   * shares a pixel with some prim of batch `c` of another placement. */
+  _semiBatchMeets(group, gi, k, x0, y0, x1, y1, c) {
+    const ta = group[gi].prims.tris;
+    const cp = group[c.gi].prims;
+    for (const j of c.prims) {
+      const r = cp.rects, o = j * 4;
+      if (x0 > r[o + 2] || r[o] > x1 || y0 > r[o + 3] || r[o + 1] > y1) continue;
+      if (semiTrisMeet(ta, k, cp.tris, j)) return true;
+    }
+    return false;
   }
 
   /* One group's blend entries for this frame, far to near: every semi prim
@@ -1053,8 +1142,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           0, 0, 0, 1,
         ]);
         gl.uniformMatrix4fv(this.locModel, false, flipY);
-        /* The ground is environment: the occlusion fade may dissolve it. */
-        gl.uniform1i(this.locOcclAllow, 1);
+        /* The ground is environment: the occlusion fade may dissolve it,
+         * unless this frame's fade names only the draws that hide the
+         * player (`occlGroundSolid`, play-view-field-sync.js). */
+        gl.uniform1i(this.locOcclAllow, this.occlGroundSolid ? 2 : 1);
         this._setHazeDraw(1);
         gl.bindVertexArray(this.ground.vao);
         gl.drawElements(gl.TRIANGLES, this.ground.indexCount, gl.UNSIGNED_INT, 0);
@@ -1090,8 +1181,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             hazeOn = !!p.hazeDeco;
           }
           /* Actor draws (the player, NPCs - `noOccl` on the placement) must
-           * never dissolve; environment placements may. */
-          const wantOccl = p.noOccl ? 0 : 1;
+           * never dissolve; environment placements may, unless this frame's
+           * fade leaves them solid (`occlSolid`: they hide nothing). */
+          const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
           if (wantOccl !== occlAllow) { gl.uniform1i(this.locOcclAllow, wantOccl); occlAllow = wantOccl; }
           nclipOn = this._setPlacementNclip(p.nclip, nclipOn);
           const wantMean = Number(p.meanDepth) || 0;
@@ -1192,7 +1284,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
         hazeOn = !!p.hazeDeco;
       }
-      const wantOccl = p.noOccl ? 0 : 1;
+      const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
       if (wantOccl !== blendOccl) { gl.uniform1i(this.locOcclAllow, wantOccl); blendOccl = wantOccl; }
       nclipOn = this._setPlacementNclip(p.nclip, nclipOn);
       const wantMean = Number(p.meanDepth) || 0;
@@ -1292,11 +1384,16 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           const x0 = r[ro], y0 = r[ro + 1], x1 = r[ro + 2], y1 = r[ro + 3];
           let at = -1;
           if (k >= 0) {
+            let tests = 0;
             for (let b = batches.length - 1; b >= 0; b--) {
               const c = batches[b];
               if (c.gi === gi && c.mode === mode && c.prims) { at = b; break; }
-              if (!semiCommute(bit, c.bit)
-                && !(x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1)) break;
+              if (semiUnordered(it, bit, group[c.gi], c.bit) || x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
+              /* The batch's box meets the entry's; its prims decide, the
+               * snapped triangles where there are some. Past the budget it
+               * is a bar. */
+              tests += c.prims ? c.prims.length : SEMI_BATCH_BUDGET;
+              if (tests > SEMI_BATCH_BUDGET || this._semiBatchMeets(group, gi, k, x0, y0, x1, y1, c)) break;
             }
           }
           if (at < 0) {

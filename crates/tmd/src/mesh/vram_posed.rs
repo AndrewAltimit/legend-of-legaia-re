@@ -125,6 +125,30 @@ pub fn tmd_to_vram_mesh_posed_rot_lit(
     buf: &[u8],
     bone_offsets: &[([i16; 3], [i16; 3])],
 ) -> (super::VramMesh, Vec<Option<super::LitVertex>>) {
+    tmd_to_vram_mesh_posed_placed(tmd, buf, bone_offsets, None)
+}
+
+/// [`tmd_to_vram_mesh_posed_rot`] with each vertex's position taken from
+/// `place(object, vertex)` instead of the `f32` rigid transform: the hook a
+/// host uses to put a posed body's vertices where the GTE's integer pipeline
+/// puts them (`legaia_render_kernels::gte::field_actor_bones`). The normals
+/// and lit vertices still turn by the bone rotations.
+pub fn tmd_to_vram_mesh_posed_with(
+    tmd: &Tmd,
+    buf: &[u8],
+    bone_offsets: &[([i16; 3], [i16; 3])],
+    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+) -> super::VramMesh {
+    tmd_to_vram_mesh_posed_placed(tmd, buf, bone_offsets, Some(place)).0
+}
+
+#[allow(clippy::type_complexity)]
+fn tmd_to_vram_mesh_posed_placed(
+    tmd: &Tmd,
+    buf: &[u8],
+    bone_offsets: &[([i16; 3], [i16; 3])],
+    place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
+) -> (super::VramMesh, Vec<Option<super::LitVertex>>) {
     const A2R: f32 = std::f32::consts::TAU / 4096.0;
     let mut positions = Vec::new();
     let mut uvs = Vec::new();
@@ -188,9 +212,22 @@ pub fn tmd_to_vram_mesh_posed_rot_lit(
                         })
                     }));
                     let v = &o.vertices[vidx as usize];
-                    let r = rot_zyx([v.x as f32, v.y as f32, v.z as f32], cx, sx, cy, sy, cz, sz);
                     let i = positions.len() as u32;
-                    positions.push([r[0] + bone_pos[0], r[1] + bone_pos[1], r[2] + bone_pos[2]]);
+                    positions.push(match place {
+                        Some(f) => f(o_idx, [v.x, v.y, v.z]),
+                        None => {
+                            let r = rot_zyx(
+                                [v.x as f32, v.y as f32, v.z as f32],
+                                cx,
+                                sx,
+                                cy,
+                                sy,
+                                cz,
+                                sz,
+                            );
+                            [r[0] + bone_pos[0], r[1] + bone_pos[1], r[2] + bone_pos[2]]
+                        }
+                    });
                     let (u8v, v8v) = prim.uvs.get(uv_idx).copied().unwrap_or((0, 0));
                     uvs.push([u8v, v8v]);
                     cba_tsb.push(ct);
@@ -229,4 +266,66 @@ pub fn tmd_to_vram_mesh_posed_rot_lit(
         },
         lit,
     )
+}
+
+/// A posed body's two mesh halves ([`tmd_to_vram_mesh_posed_with`] and
+/// [`super::tmd_to_color_mesh_posed_with`]) kept across frames, re-placed in
+/// place: the corner each emitted vertex stands for is recorded once, and
+/// [`Self::place`] rewrites only the positions and the normals they feed.
+///
+/// Everything else the builders emit (UVs, texture words, colours, blend
+/// words, indices) reads the TMD alone, so a body the GTE re-places every
+/// frame (`legaia_render_kernels::gte::ActorGtePlace`, the placement moving
+/// with the camera) need not walk its packets again or allocate. The halves
+/// after a [`Self::place`] are the builders' output for the same hook, bit for
+/// bit.
+#[derive(Debug, Clone)]
+pub struct PosedPlacement {
+    /// The textured half; its `positions` and `normals` are the last place's.
+    pub vram: super::VramMesh,
+    /// The untextured half; its `positions` are the last place's.
+    pub color: super::ColorMesh,
+    vram_corners: Vec<(u32, [i16; 3])>,
+    color_corners: Vec<(u32, [i16; 3])>,
+    bins: super::NormalBins,
+}
+
+impl PosedPlacement {
+    /// Record the halves `tmd` emits: one walk of each builder, its hook
+    /// noting each vertex's object and raw corner.
+    pub fn new(tmd: &Tmd, buf: &[u8], bone_offsets: &[([i16; 3], [i16; 3])]) -> Self {
+        let rec = std::cell::RefCell::new(Vec::new());
+        let note = |o: usize, v: [i16; 3]| {
+            rec.borrow_mut().push((o as u32, v));
+            [0.0; 3]
+        };
+        let vram = tmd_to_vram_mesh_posed_with(tmd, buf, bone_offsets, &note);
+        let vram_corners = rec.take();
+        let color = super::tmd_to_color_mesh_posed_with(tmd, buf, bone_offsets, &note);
+        let color_corners = rec.take();
+        Self {
+            vram,
+            color,
+            vram_corners,
+            color_corners,
+            bins: super::NormalBins::default(),
+        }
+    }
+
+    /// Put every corner of both halves at `place(object, corner)`, and the
+    /// textured half's normals after them.
+    pub fn place(&mut self, place: &dyn Fn(usize, [i16; 3]) -> [f32; 3]) {
+        for (p, &(o, v)) in self.vram.positions.iter_mut().zip(&self.vram_corners) {
+            *p = place(o as usize, v);
+        }
+        for (p, &(o, v)) in self.color.positions.iter_mut().zip(&self.color_corners) {
+            *p = place(o as usize, v);
+        }
+        super::smooth_normals_into(
+            &self.vram.positions,
+            &self.vram.indices,
+            &mut self.bins,
+            &mut self.vram.normals,
+        );
+    }
 }

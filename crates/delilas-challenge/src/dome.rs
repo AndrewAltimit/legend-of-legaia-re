@@ -52,7 +52,7 @@
 //!   round streams the untouched originals.
 //!
 //! The second seat itself comes from a detour at the installer's seat-1 zero
-//! store ([`SEAT_HOOK_VA`]): round 0 seats Lu (164) beside the roster's Che.
+//! store ([`SEAT_HOOK_VA`]): round 0 seats Che (163) beside the roster's Lu.
 //!
 //! ## The course edits (PROT 0977 + the SCUS cave; koin1 is separate)
 //!
@@ -87,7 +87,8 @@
 //!    `+4`). Its 24 bytes are copied into the cave and that one `lui/addiu`
 //!    pair is repointed there, freeing `0x801D1A20` for the descriptor.
 //! 4. **Cave roster** ([`ROSTER_VA`]): two `{u32 name_ptr; u32 monster_id}`
-//!    entries - Che (163) for round 0 (the seat detour adds Lu beside her)
+//!    entries - Lu (164) for round 0 (the seat detour adds Che beside her;
+//!    Lu must hold seat 0, see [`DELILAS_ROSTER_IDS`])
 //!    and Gi (162) for round 1 - reusing the dome's own Delilas name strings
 //!    (resident with 0977) so the ROUND banner shows the right names.
 //! 5. **Seed routine** ([`ROUTINE_VA`]): the seed test/clear above.
@@ -128,8 +129,8 @@ pub use battle_ai::{
 pub use injection::{DomeInjection, Write};
 pub use routines::{
     assemble_reward_routine, assemble_routine, assemble_seat_routine, assemble_stream_map_routine,
-    assemble_stream2_map_routine, descriptor_bytes, plan_routine_refresh, probe_ram_writes,
-    roster_bytes, template_ref_words,
+    assemble_stream2_map_routine, descriptor_bytes, plan_roster_refresh, plan_routine_refresh,
+    probe_ram_writes, roster_bytes, template_ref_words,
 };
 
 /// PROT entry index of the Muscle Dome arena overlay ("other_game" / slot-A
@@ -206,14 +207,31 @@ pub const TEMPLATE_BYTES: [u8; 24] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 ];
 
-/// The Delilas roster ids, in fight order: round 0 = Che (Lu joins via the
+/// The Delilas roster ids, in fight order: round 0 = Lu (Che joins via the
 /// seat detour), round 1 = Gi.
-pub const DELILAS_ROSTER_IDS: [u32; 2] = [163, 162];
+///
+/// Lu holds formation seat 0 (battle seat 3) because her Plasma Strike
+/// module (PROT 0960) assumes it: two of its arms read the monster record
+/// pointer table's **first** entry, `*0x801C9348` (indexed `seat - 3`),
+/// take that record's `+0x80` word as a pointer and store through it
+/// (`0x801F7BF8..0x801F7C08`, `0x801F85E4..0x801F85F8`). Retail only ever
+/// casts it from seat 3 (Lu alone, Gaza alone), where `+0x80` is Lu's own
+/// relocated offset table. With Che in seat 3 the word is the middle of her
+/// name ("Che Delilas": `+0x80` = `"Deli"`), and the store lands at
+/// `0x696C6550`, an unmapped address - a bus error on hardware, a debugger
+/// pause on PCSX-Redux. Che's own signature module (PROT 0959) indexes its
+/// caster by seat and never reads the table, so she sits in seat 1.
+pub const DELILAS_ROSTER_IDS: [u32; 2] = [164, 162];
 /// The dome's own Delilas name-string VAs (resident with 0977), paired with
-/// [`DELILAS_ROSTER_IDS`] so the ROUND banner shows "Che/Gi Delilas".
-pub const DELILAS_NAME_PTRS: [u32; 2] = [0x801C_E8C4, 0x801C_E8B8];
-/// The monster id the seat detour adds beside the roster's Che in round 0.
-pub const SECOND_SEAT_ID: u32 = 164;
+/// [`DELILAS_ROSTER_IDS`] so the ROUND banner shows "Lu/Gi Delilas".
+pub const DELILAS_NAME_PTRS: [u32; 2] = [0x801C_E8D0, 0x801C_E8B8];
+/// The monster id the seat detour adds beside the roster's Lu in round 0.
+pub const SECOND_SEAT_ID: u32 = 163;
+
+/// The round-0 layout earlier builds shipped (Che in seat 0, Lu added in
+/// seat 1), which put Lu's Plasma Strike on Che's record. An image carrying
+/// it is upgraded by [`plan_roster_refresh`].
+pub const LEGACY_ROSTER: ([u32; 2], [u32; 2], u32) = ([163, 162], [0x801C_E8C4, 0x801C_E8B8], 164);
 /// Coins added to the dome winnings counter (`0x80084440`) for a full clear
 /// of the Delilas course.
 pub const COURSE3_CLEAR_COINS: u32 = 5000;
@@ -338,26 +356,43 @@ pub const MAGIC_REJECT_NEW: u32 = andi(V0, V0, 0x300);
 
 // --- Winnings-display hook (`FUN_801D1184`, arena overlay) -------------------
 
-/// The results screen's own payout-table read: `FUN_801D1184` loads
-/// `*(0x801D1860 + course*0x40 + (round-1)*4)` into the winnings-display
-/// variable `DAT_801D1AAC` - a second, display-only reader the settlement's
-/// reward detour does not cover, so a cleared course *paid* 5000 while the
-/// end screen still *said* 0 (the course-3 index reads past the table).
-/// The final address `addu` at `0x801D125C` becomes `j` into a small gated
-/// override; the displaced table `lw` runs in the delay slot with the
-/// unfinished address (a word-aligned low-RAM read - harmless) and the
-/// routine recomputes it. On entry `v1` still holds `course << 6`, so the
-/// course test costs one immediate.
-pub const DISPLAY_HOOK_VA: u32 = 0x801D_125C;
-/// The stock instruction at [`DISPLAY_HOOK_VA`] (`addu v0,v0,a0` - the final
-/// table-address add the routine replays) - the build fingerprint.
-pub const DISPLAY_HOOK_ORIG: u32 = addu(V0, V0, A0);
-/// The word after the hook (the table `lw v1,0(v0)` that becomes the delay
-/// slot) - pinned as a second fingerprint.
-pub const DISPLAY_HOOK_DELAY_ORIG: u32 = lw(V1, V0, 0);
+/// The between-leg tally screen's score read: `FUN_801D1184` loads
+/// `*(0x801D1860 + course*0x40 + (round-1)*4)` into `DAT_801D1AAC`, and the
+/// tally screen `FUN_801CF074` **pays** that value into the running tally
+/// `_DAT_80084440` (`0x801CF244..0x801CF288`) - it is not display-only. Its
+/// one caller is the hub's intermission (`0x801CFD40`), so the read happens
+/// after every leg but the last (the last is paid by the settlement). For
+/// course 3 the index runs past the 3-course table into the round roster:
+/// after the Che-and-Lu leg it reads roster 0's name pointer `0x801CE864`,
+/// about 2.1 billion coins.
+///
+/// The course-address add `addu v0,v0,v1` at `0x801D1258` becomes `j` into
+/// a small override: the stock base add after it (`addu v0,v0,a0`) runs in
+/// the delay slot, and `v1` still holds `course << 6`, so the course test
+/// costs one immediate. Course 3 reads 0 - its 5000 is a full-clear prize,
+/// paid once by the settlement's [`REWARD_HOOK_VA`] - and every other course
+/// finishes the address and replays the stock read.
+pub const DISPLAY_HOOK_VA: u32 = 0x801D_1258;
+/// The stock instruction at [`DISPLAY_HOOK_VA`] (`addu v0,v0,v1` - the
+/// course add the routine replays) - the build fingerprint.
+pub const DISPLAY_HOOK_ORIG: u32 = addu(V0, V0, V1);
+/// The word after the hook (the base add `addu v0,v0,a0`, which stays and
+/// runs as the delay slot) - pinned as a second fingerprint.
+pub const DISPLAY_HOOK_DELAY_ORIG: u32 = addu(V0, V0, A0);
+/// The stock table read at `0x801D1260` the override replaces and skips.
+pub const DISPLAY_READ_ORIG: u32 = lw(V1, V0, 0);
 /// Where the display override returns (the `lui` before the
-/// `sw v1,0x1AAC`).
+/// `sw v1,0x1AAC`), past the stock read.
 pub const DISPLAY_RETURN_VA: u32 = 0x801D_1264;
+
+/// The superseded display hook, one word later at `0x801D125C`. Its delay
+/// slot was the stock table read `lw v1,0(v0)`, which landed in `v1` before
+/// the override's `course << 6` test read it - so the test never matched,
+/// the override always took its stock arm, and the course-3 intermission
+/// paid the roster name pointer into the tally (then into the coin bank,
+/// past `i32::MAX`). An image patched with it is upgraded in place
+/// ([`DomeInjection::plan_display_refresh`]).
+pub const LEGACY_DISPLAY_HOOK_VA: u32 = 0x801D_125C;
 
 /// The display override's home: `FUN_800260DC`, the SCUS per-mode camera
 /// preset - 16 instructions with **zero references of any form** in any
@@ -374,23 +409,24 @@ pub const DISPLAY_HOME_ORIG_HEAD2: u32 = sw(ZERO, V0, 0x40B8);
 /// Capacity of the overwritten camera-preset body (16 instructions).
 pub const DISPLAY_ROUTINE_CAPACITY: usize = 16 * 4;
 
-/// Assemble the winnings-display override (8 code words + 1 data word, over
-/// `FUN_800260DC`). Entry: `v0` = `(round-1)*4 + (course<<6)`, `a0` = table
-/// base, `v1` = `course << 6`. The trailing zero word is [`GI_FLAGS_VA`],
-/// the Gi arm's one-shot flags cell - included in the write because the
-/// overwritten body holds code there, not zeros, and the cell must start
-/// clear.
+/// Assemble the winnings-display override (7 code words, a spare `nop` and
+/// 1 data word, over `FUN_800260DC`). Entry from [`DISPLAY_HOOK_VA`]: `v0` =
+/// `(round-1)*4 + table base` (the delay-slot add has run), `v1` = `course <<
+/// 6`. Exit at [`DISPLAY_RETURN_VA`] with the score in `v1`. The trailing zero
+/// word is [`GI_FLAGS_VA`], the Gi arm's one-shot flags cell - included in the
+/// write because the overwritten body holds code there, not zeros, and the
+/// cell must start clear.
 pub fn assemble_display_routine() -> Vec<u32> {
-    const SKIP: usize = 5;
+    const STOCK: usize = 5;
     let words = vec![
-        addiu(T0, ZERO, 3 << 6),                     // 0: course 3, pre-shifted
-        bne(V1, T0, (SKIP - (1 + 1)) as i16),        // 1: not course 3 -> stock
-        addu(V0, V0, A0),                            // 2: replay addr add (delay)
-        j(DISPLAY_RETURN_VA),                        // 3
-        addiu(V1, ZERO, COURSE3_CLEAR_COINS as u16), // 4: display 5000 (delay)
-        // SKIP (idx 5): stock display value.
-        lw(V1, V0, 0),        // 5
-        j(DISPLAY_RETURN_VA), // 6
+        addiu(T0, ZERO, 3 << 6),               // 0: course 3, pre-shifted
+        bne(V1, T0, (STOCK - (1 + 1)) as i16), // 1: not course 3 -> STOCK
+        addu(V0, V0, V1),                      // 2: replay the course add (delay)
+        j(DISPLAY_RETURN_VA),                  // 3
+        addu(V1, ZERO, ZERO),                  // 4: course 3 scores 0 here (delay)
+        // STOCK (idx 5): the stock table read, landing before the `sw`.
+        j(DISPLAY_RETURN_VA), // 5
+        DISPLAY_READ_ORIG,    // 6: lw v1,0(v0) (delay)
         nop(),                // 7
         0,                    // 8: GI_FLAGS_VA (data - the Gi one-shot flags)
     ];

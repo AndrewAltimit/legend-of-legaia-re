@@ -184,6 +184,9 @@ pub fn stacking_tweaks_note(world: &World) -> Option<String> {
     if t.exp_rate_permille != base.exp_rate_permille {
         on.push(format!("EXP {}", permille_label(t.exp_rate_permille)));
     }
+    if t.gold_rate_permille != base.gold_rate_permille {
+        on.push(format!("gold {}", permille_label(t.gold_rate_permille)));
+    }
     if t.spirit_ap != base.spirit_ap || t.damage_ap != base.damage_ap {
         on.push("AP".to_string());
     }

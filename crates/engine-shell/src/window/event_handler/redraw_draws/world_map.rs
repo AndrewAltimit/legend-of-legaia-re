@@ -271,16 +271,25 @@ impl<'m> DrawCtx<'_, 'm> {
                     .get(slot)
                     .and_then(|o| o.as_ref())
                     .or_else(|| store.meshes.get(tmd_idx));
+                // A GTE-placed body (`PosedFrame::posed_exact`, under PSX
+                // mode) is world space: the camera alone, its clip too.
+                let exact = store.posed.posed_exact.get(slot).copied().unwrap_or(false)
+                    && posed_overrides.get(slot).is_some_and(Option::is_some);
+                let model = if exact {
+                    Mat4::IDENTITY
+                } else {
+                    app.actor_model(slot)
+                };
                 if let Some(mesh) = mesh {
                     if let Some(c) = effect_clip(
                         legaia_engine_field::object_tint::ActorTintKey::Player,
-                        &app.actor_model(slot),
+                        &model,
                     ) {
                         clip_marks.push((draws.len(), c));
                     }
                     draws.push(SceneDraw {
                         mesh,
-                        mvp: cam * app.actor_model(slot),
+                        mvp: cam * model,
                         cue: player_tint_cue,
                     });
                 }
@@ -291,15 +300,20 @@ impl<'m> DrawCtx<'_, 'm> {
                         .as_ref()
                         .or_else(|| store.color_meshes.get(cidx))
                 {
+                    let cmodel = if store.posed.player_exact && player_color_posed.is_some() {
+                        Mat4::IDENTITY
+                    } else {
+                        app.actor_model(cslot)
+                    };
                     if let Some(c) = effect_clip(
                         legaia_engine_field::object_tint::ActorTintKey::Player,
-                        &app.actor_model(cslot),
+                        &cmodel,
                     ) {
                         color_clip_marks.push((color_draws.len(), c));
                     }
                     color_draws.push(ColorSceneDraw {
                         mesh: cmesh,
-                        mvp: cam * app.actor_model(cslot),
+                        mvp: cam * cmodel,
                         cue: player_tint_cue,
                     });
                 }

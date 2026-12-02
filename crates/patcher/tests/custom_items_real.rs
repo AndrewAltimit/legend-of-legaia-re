@@ -1,7 +1,7 @@
 //! Disc oracle for the **custom items** injection (Nature's Elixir / Seru
 //! Tear / Fury Bloom): every fingerprint the plan validates - the three
 //! empty-name item records, the spare descriptor slots, both class
-//! jump-table default words, the seven cave heads, the two battle-overlay
+//! jump-table default words, the eight cave heads, the two battle-overlay
 //! hook sites, and the arena-settle grant site - is checked against the real
 //! US build, then the whole injection round-trips onto a scratch copy.
 //! Requires `LEGAIA_DISC_BIN`; skips (and passes) without it.
@@ -36,8 +36,8 @@ fn plan_validates_against_the_real_build() {
         .expect("read arena overlay");
     let plan =
         CustomItemsInjection::plan(&scus, &battle, &overlay).expect("plan against real build");
-    // 3 item records + 3 descriptors + 2 jump-table writes + 6 caves.
-    assert_eq!(plan.scus.len(), 14, "SCUS write count");
+    // 3 item records + 3 descriptors + 2 jump-table writes + 7 caves.
+    assert_eq!(plan.scus.len(), 15, "SCUS write count");
     assert_eq!(plan.battle.len(), 2, "battle hook count");
     assert_eq!(plan.overlay.len(), 1, "grant hook count");
 }
@@ -100,8 +100,8 @@ fn item_set_plan_carries_no_arena_writes() {
         .read_entry(BATTLE_OVERLAY_PROT_INDEX)
         .expect("read battle overlay");
     let plan = CustomItemsInjection::plan_item_set(&scus, &battle).expect("plan item set");
-    // 3 item records + 3 descriptors + 2 jump-table writes + 5 caves.
-    assert_eq!(plan.scus.len(), 13, "SCUS write count");
+    // 3 item records + 3 descriptors + 2 jump-table writes + 6 caves.
+    assert_eq!(plan.scus.len(), 14, "SCUS write count");
     assert_eq!(plan.battle.len(), 2, "battle hook count");
     assert!(plan.overlay.is_empty(), "no arena writes in the item set");
 }

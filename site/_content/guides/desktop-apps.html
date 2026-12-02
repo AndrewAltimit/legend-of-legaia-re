@@ -270,7 +270,7 @@
 
 <section class="doc-section" id="port">
   <h2>4 &middot; The native port</h2>
-  <p>The port is <em>Legend of Legaia</em> from New Game to the credits on a from-scratch engine, drawn with a modern GPU renderer at any window size, widescreen by default (the view widens at the sides while menus and text keep their 4:3 shape; the launcher's <em>Aspect</em> row sets 4:3, 16:9, 16:10, 21:9 or the window's own shape). It reads the game's data from your disc as it runs. This section is the tour; <a href="playing-and-viewing.html">Playing and viewing</a> is the full reference for every key, option and flag.</p>
+  <p>The port is <em>Legend of Legaia</em> from New Game to the credits on a from-scratch engine, drawn with a modern GPU renderer at any window size, widescreen by default (the view widens at the sides and the HUD, dialogue boxes and menus move out toward the edges, drawn a little larger; the launcher's <em>Aspect</em> row sets 4:3, 16:9, 16:10, 21:9 or the window's own shape, and its <em>UI layout</em> row keeps the HUD in the middle 4:3 picture). It reads the game's data from your disc as it runs. This section is the tour; <a href="playing-and-viewing.html">Playing and viewing</a> is the full reference for every key, option and flag.</p>
   <figure class="screenshot">
     <img src="../img/desktop/port-town.jpg" width="960" height="720" alt="The native port in Rim Elm: Vahn on the village path between a house, the windmill and the Genesis Tree" loading="lazy">
     <figcaption>Rim Elm in the native window.</figcaption>
@@ -288,8 +288,8 @@
   <h3 id="port-launcher">The launcher</h3>
   <p>The launcher is the screen a double-click opens. It remembers your disc, holds every option, and starts the game.</p>
   <figure class="screenshot">
-    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready and, at its right, Card 2: epsxe000.mcr, 1 save; the Play, Play online, Change disc, Expansion pack, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on the Look and feel row, then the Display rows (fullscreen, window size, pixel-exact scaling, aspect, resolution, pillarbox cutscenes, menu colours, camera distance, the PlayStation pixel look) and Enhancements, each row with a key of its own naming it after its label" loading="lazy">
-    <figcaption>The launcher, with an emulator's memory card mounted in port 2: the disc card names it and counts its saves. Once it knows your disc it letters itself in the game's own font.</figcaption>
+    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, with the file name and its folder; a gold-ringed Update to 1.46.2 button above Play, Play online, Change disc, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the header's right; and the grouped option list with its scroll bar, opening on the Look and feel row, then the Display rows (fullscreen, window size, pixel-exact scaling, aspect, resolution, pillarbox cutscenes, UI layout, menu colours, camera distance, the PlayStation pixel look) and Enhancements, each row with a key of its own naming it after its label" loading="lazy">
+    <figcaption>The launcher with a newer release out: the gold-ringed <em>Update</em> button stands above <em>Play</em> only while there is one. Once it knows your disc it letters itself in the game's own font.</figcaption>
   </figure>
   <p>It scales in whole steps to stay sharp (a 640x480 window takes 4/3 so it fills). A taller window shows more of the option list, and a wider one widens both columns up to a 16:9 shape; past that, as on an ultrawide monitor, the rest is margin.</p>
   <h4 id="port-launcher-first-run">First run: the disc</h4>
@@ -306,6 +306,8 @@
     <dt>The help box</dt><dd>Under the buttons. It explains whichever row is focused.</dd>
     <dt><em>Recent</em></dt><dd><p>The discs and memory cards used before, with their state, and the saves on your cards: <kbd>Enter</kbd> on a save starts the game on it without the title screen.</p><p><em>Find a disc on this computer...</em> opens the same disc finder from the keyboard; <kbd>Backspace</kbd> goes up a folder. With a controller, choosing a memory card or an expansion pack past the ones used before opens the finder on those files too, with your emulators' card folders (DuckStation, Mednafen, RetroArch, ePSXe) at the top of its places.</p></dd>
     <dt>The options</dt><dd>Turn the enhancements on or off before you start, in a scrolling list grouped as Display, Enhancements, Play, Gameplay tweaks, Battle tuning, Sound and Original game. They are the same settings the in-game keys below change, and a row with a key of its own names it after its label (<em>Bloom F10</em>).</dd>
+    <dt><em>Update to x.y.z</em></dt><dd>Above <em>Play</em>, only while a newer release is out. One click downloads it, checks it against the release's checksums, installs it over the release folder and opens the launcher again; settings and saves are kept.</dd>
+    <dt><em>Mods...</em></dt><dd>Opens the Mods page: expansion packs to turn on, off and order, and the patched disc copies (<a href="installing-mods.html#mods-page">installing mods</a>).</dd>
     <dt><em>Controls</em></dt><dd>Shows your key bindings, and changes them (<a href="#port-controls">below</a>).</dd>
     <dt><em>Saves folder</em></dt><dd>Opens the folder your saves and settings live in.</dd>
   </dl>
@@ -381,7 +383,7 @@
     <li><strong>The pause menu:</strong> Triangle (<kbd>A</kbd>) opens it, as it does in the original game, and so does Start (<kbd>Enter</kbd>).</li>
     <li><strong>Skipping the opening:</strong> holding Select (right <kbd>Shift</kbd>) skips the New Game opening; the window says so at its bottom left while the opening runs.</li>
     <li><strong>The camera:</strong> the mouse turns it. Drag to orbit around your character, scroll to zoom, double-click to put the game's own framing back.</li>
-    <li><strong>Quitting:</strong> <kbd>Esc</kbd> <strong>twice</strong>. The first press only shows <em>Press Esc again to quit</em> at the bottom left, so a stray key does not lose an unsaved game; save in the game first.</li>
+    <li><strong>Quitting:</strong> <kbd>Esc</kbd> <strong>twice</strong>. The first press only shows <em>Press Esc again to quit</em> at the bottom left, so a stray key does not lose an unsaved game; save in the game first. The window's close button asks the same way during a game.</li>
     <li><strong>Quick save:</strong> <kbd>Page&nbsp;Up</kbd> saves the game to one quick-save slot and <kbd>Page&nbsp;Down</kbd> loads it (<a href="playing-and-viewing.html#quick-save">details</a>).</li>
   </ul>
   <div class="callout callout-warn"><p class="callout-title">The browser play page starts with a different layout</p><p>Moving between the two means relearning a few keys: WASD walks there as well as the arrows, and <kbd>X</kbd> is Circle, <kbd>C</kbd> Triangle, <kbd>V</kbd> Square and <kbd>E</kbd> R1. <kbd>Z</kbd> is Cross on both.</p></div>

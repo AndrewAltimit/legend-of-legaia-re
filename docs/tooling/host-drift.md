@@ -1329,7 +1329,7 @@ table; a switch with no page twin is a host difference, not a world default.
 | `LEGAIA_BATTLE_FRAME_CADENCE` (`0` lowers it), `--arts-saved-list` (the launcher's Saved-chain Arts list row) or `LEGAIA_ARTS_SAVED_LIST` | `set_battle_frame_cadence`, `set_arts_saved_list`. The cadence has one default, `DEFAULT_BATTLE_SM_FRAME_CADENCE`, that `WorldToggles::new`, the page's `PageToggles` and its box all start from (`the_cadence_default_is_single_sourced`); the saved-chain list is off on both hosts |
 | `--no-entry-pulse` (the launcher's Living ground pulse row) | `set_entry_pulse(false)`, the "Living ground pulse" box; the retail box also holds it off |
 | `--no-smooth-motion`, `--load-pauses`, `--no-instant-controls` (the launcher's Smooth motion, Skip loading pauses and Instant controls rows) | `set_smooth_motion`, `set_skip_load_pauses`, `set_instant_controls`, the Gameplay tweaks group's three boxes; remembered in the page's stored switches (`PageToggles::pacing`, one `Pacing` value on both hosts), and the retail box holds all three off. A wasm build without the exports hides the boxes |
-| `--no-shiny-seru`, `--flee-exp`, `--exp-rate`, `--no-fortress-encounter-fix`, `--no-tetsu-spar-fix`, `--no-enemy-item-cursor-fix`, `--jewel-fix`, `--no-hp-readout-guard`, `--no-stone-scale-fix`, `--no-bio-castle-approach`, `--heal-numerals` (the Enhancements group's Heal numbers row; the retired opt-out `--no-heal-numerals` still parses and changes nothing), `--equipment-drops`, `--save-anywhere`, `--action-movement` and the battle-tuning sliders `--spirit-ap`, `--damage-ap`, `--seru-catch-rate`, `--enemy-attack-count`, `--enemy-stat-scale` (the launcher's Gameplay tweaks and Battle tuning groups) | the Gameplay tweaks and Battle tuning boxes (`set_shiny_seru` ... `set_enemy_stat_permille`), one `GameplayTweaks` value on both hosts |
+| `--no-shiny-seru`, `--flee-exp`, `--exp-rate`, `--gold-rate`, `--no-fortress-encounter-fix`, `--no-tetsu-spar-fix`, `--no-enemy-item-cursor-fix`, `--jewel-fix`, `--no-hp-readout-guard`, `--no-stone-scale-fix`, `--no-bio-castle-approach`, `--heal-numerals` (the Enhancements group's Heal numbers row; the retired opt-out `--no-heal-numerals` still parses and changes nothing), `--equipment-drops`, `--save-anywhere`, `--action-movement` and the battle-tuning sliders `--spirit-ap`, `--damage-ap`, `--seru-catch-rate`, `--enemy-attack-count`, `--enemy-stat-scale` (the launcher's Gameplay tweaks and Battle tuning groups) | the Gameplay tweaks and Battle tuning boxes (`set_shiny_seru` ... `set_enemy_stat_permille`), one `GameplayTweaks` value on both hosts |
 | `--no-player-battle` | the Auto-battle box (`set_player_driven_battles`) |
 | `--simple-dialogue`, `--flat-y`, `--no-edge-collision`, `--no-solid-npcs`, `--no-live-npcs`, `--no-damage-finish`, `--seed-party`, `--battle` | none: comparison and debug opt-outs from the retail default, which is the page's only setting. `--battle first` has a runtime twin on both hosts, `World::force_battle_here`: the page's *Start a battle here* button (`debug_force_battle(-1)`) and the window's `F12` Tools row of the same name |
 | `--screenshot*`, `--pad-script`, `--key-script`, `--str-file`, `--cutscene-map` | none: native capture tooling. A player's shot is `Print Screen` on both hosts (the window's pictures folder, the page's download) |
@@ -1649,6 +1649,8 @@ the world was right and the picture was not:
 | A wash run twice | The page washed its 2D overlay canvas for every over-text fade and then composited that canvas into the GL frame under the same fade, the older fallback left running beside the composite that replaced it. A battle's exit fade took the results box to black at twice the scene's rate (`results` ticks `2153..2180`, up to `21.9%` of a frame off). The canvas wash now runs only on a frame whose over half the GL pass cannot draw; the span reads `0.10%` |
 | A layer closed on its draws, not its screen | A shop's exit slides its windows off a few frames before the session drops, and the screen stays the shop's, on black, until it does: the window skips the field's 3D pass on `MenuRuntime::covers_field` alone. The page paints that black as its overlay's backdrop, and the overlay closed itself on a frame with nothing to draw, so the frozen field showed through for those frames (`shop_hold` ticks `341` and `351`, `28.9%` of each frame off). The overlay now stays open while the shop covers the field; the scene reads `0.01%` mean where it read `1.49%`, worst frame `0.08%`. Pinned by `shop_overlay_parity::a_closing_shop_stands_on_black_until_it_drops` |
 | A balloon left to a substitute | Opening the pause menu over a pack map's place-name banner, the window drew the banner under the wipe while the page, which clears its overlay for the wipe, did not (`pack_menu` tick `91`, `6.6%` of the frame). The world agreed: the engine stands for retail's engaged bit with "a dialogue owns the input", which a pause press is not, so the banner outlived the press on both hosts and would have come back when the menu closed. Retail's accept raises the bit and the unlinked balloon ends on it; the session's `open_field_menu` now ends it too (`World::end_unlinked_balloon_on_engage`). `pack_menu` reads `0.06%` mean where it read `0.24%`, worst frame `0.37%`. Pinned by `save_gate_field_menu::the_pause_press_ends_the_place_name_banner` |
+| A frame drawn by the menu's rules | The pause menu's load hold (retail-faithful mode) shows the stopped field's last frame, but the mode word is already the menu's, so each host drew it by the menu's rules its own way: a save crystal's spike drew over its pedestal on the page only (`late4_menu`, ticks `410..423`). The hold draws by the field's rules now (`MenuState::held_frame_mode`); tick `421` reads `0.25%` where it read `0.38%`. The crystal's edges, a hair apart on the hold's frames only, stay open. Pinned by `the_load_hold_draws_the_field_by_its_own_rules` |
+| A seated corner's depth on one host | Under PSX mode the GTE seats a corner behind the eye on screen. The window writes that corner at the nearest depth, but the page's log depth read the seated corner's `w` instead, `H / 2` units out. Pairing the register limits by evaluation found it (`the_gte_register_limits_agree_on_both_hosts`); the page writes the nearest depth too |
 
 ### The cross-mesh blend merge
 
@@ -1656,20 +1658,28 @@ The window's blend pass has no draw boundaries: every semi prim of every draw
 is keyed by its centroid's depth and the one list is blended far to near
 (`psx_blend::sort_blend_list`). The page draws mesh by mesh, and keying every
 prim of every mesh costs a draw per run (`town01` takes 550 draws a frame that way
-against 44), so the page merges only where the order can show:
+against 44), so the page orders only where the order can show. Inside one mesh
+that is a mesh holding two prims that do not commute (`mixedSemiOrder`): it
+draws its tail rewritten in the frame's order, one draw per change of mode, so
+an average mesh keyed is still one draw. Across meshes it is the merge:
 
 | Step | What it does |
 |---|---|
-| which blends are ordered | Two saturating adds land the same either way round, and so do two subtractions (`semiCommute`); an add against a subtraction, or either against an average, does not. Two averages do not commute either, and are left in placement order, as a one-mode mesh's own average prims are |
-| which placements merge | Those with a pair of prims that overlap on screen (each prim's rectangle, a pixel and a half grown) and whose blends are ordered; the test runs on the placements' boxes first. A town's window glows and its actors' shadows meet nowhere and stay out |
+| which blends are ordered | Two saturating adds land the same either way round, and so do two subtractions (`semiCommute`); an add against a subtraction, either against an average, or two averages (`(B + F) / 2` is not commutative) does not |
+| which placements merge | Those with a pair of prims that overlap on screen and whose blends are ordered; the test runs on the placements' boxes first, then on each prim's rectangle (a pixel and a half grown), then, under PSX rasterisation off the overworld, on the two triangles as the vertex snap places their corners (`semiTrisMeet`), where a shared edge or corner is no shared pixel. A town's window glows and its actors' shadows meet nowhere and stay out |
+| the one exception | Average prims of two placements of one mesh (`semiUnordered`). `town01` places one mesh of 182 average prims three times over one another: ordered, it drew 88 draws a frame under PSX rasterisation against 44, and the host pair drew the same pixels either way |
 | the order | The window's key (clip `w` of the centroid, snapped to a whole `SZ`) and its tie: the entry submitted later first, where the window submits every textured draw's prims and then every untextured draw's |
-| the draws | An entry joins the last batch of its own placement and mode when no batch after that one both overlaps it and is ordered against it. A batch's indices are written past the mesh's semi tail, so a frame without a merge still draws from the tail |
+| the draws | An entry joins the last batch of its own placement and mode when no batch after that one holds a prim that both overlaps it, by the same test, and is ordered against it. A batch's indices are written past the mesh's semi tail, so a frame without a merge still draws from the tail |
 
 The usual group is a fight's additive effect stream against its subtractive
-ground shadows. The draw count is the cost: over the ratchet's runs `cast`
-draws `108.4` a frame where it drew `106.2` (`130.5` against `128.8` enhanced)
-and `town01` under PSX rasterisation `43.9` against `43.8`; the other scenes
-are level.
+ground shadows. The draw count is the cost, and the snapped-triangle test took
+some of it back: over the cost ratchet's runs `cast` draws `68.6` a frame under
+PSX rasterisation where the rectangles alone drew `69.8` (`92.5` against `92.6`
+enhanced), and the other scenes are level.
+[`semi-order-web.mjs`](../../scripts/ci/semi-order-web.mjs) checks the
+predicates under node: `semiCommute` against the blend equations over every
+pair of modes, `mixedSemiOrder`'s choice of meshes, the triangle test and the
+exception.
 
 ## Pairing frames: what a screenshot adds
 
@@ -1914,8 +1924,9 @@ reverse-engineering questions, so they are not on
 
 | Difference | State |
 |---|---|
-| shading law | One law in WGSL and GLSL, paired by evaluation for the field mesh's both stages, its enhancement layer and the fog sheets' fragment stage. Unpaired: the point lights' shadow-map sampling, the fog sheets' vertex stage, clip depth. See [shading](#the-two-hosts-do-not-share-a-shading-law). |
-| battle body blend | Both hosts key a body's posed mesh by actor slot and apply one `apply_body_blend`. The page orders a mixed-mode mesh's prims, and the prims of meshes whose blends meet and do not commute, as the window's one list does; average prims among themselves stay in placement order ([what it has found](#what-it-has-found), *One blend order per frame*). |
+| shading law | One law in WGSL and GLSL, paired by evaluation: the field mesh's both stages with the depth each keys on, its enhancement layer with the lamps' shadow-map sampling, and both of the fog sheets' stages. See [shading](#the-two-hosts-do-not-share-a-shading-law). |
+| battle body blend | Both hosts key a body's posed mesh by actor slot and apply one `apply_body_blend`. The page orders every pair of overlapping prims whose blends do not commute as the window's one list does, two average prims included: inside a mesh, a body under an average whole-mesh blend among them, and across meshes. The one pair it leaves in placement order is two placements of one mesh, average against average ([the merge](#the-cross-mesh-blend-merge)). |
+| PSX texel rows | Under PSX rasterisation on the native target a few primitives sample a texel row apart: `dolk2_audience`'s mossy wall (`0.09%` mean, `0.42%` worst) and `map01`'s foliage at the walk's tick `31` (`0.16%`, every fight entered there). The same on SwiftShader and a real GPU, and mostly the page reading the window's next row down, so not float noise. The fragment law agrees by evaluation (the texel rule, the tie bias, the vertex snap, the GTE limits), so the difference sits in what reaches it: the interpolated UV of those primitives. Open. |
 | lit rows under the palette collapse | Not drift: both hosts run a lit row's shaded colour through the prologue's packet sepia, which the light kernel's output never meets in retail. See [light-source rows](#light-source-rows-in-a-graded-scene). |
 | cheats | One `WorldCheats::apply_cheat` call each, from one constructor (`PlayerCheat::from_key`). Every listed cheat is a runtime control on both hosts: the page's Cheats panel, the window's `F12` Cheats page (worked as `CheatControl` says, with no text field), and natively a launch switch too. GameShark codes are pasted text on the page (`cheat_apply_codes`) and a file natively, by launch switch or the `F12` Tools row, both through `apply_text`. |
 | launch switches | See [launch switches](#launch-switches-against-page-settings). |
@@ -1951,7 +1962,7 @@ reverse-engineering questions, so they are not on
 | how-to dance | Closed: one entry, `SceneHost::start_dance_mode`, opens the tutorial floor for the window's `U` key, its `F12` Tools row and the page's picker. The window read the overlay in its own code. |
 | diagnostic rows | Closed: `F1` draws one builder's rows on both hosts (`diag_rows::diag_rows`): scene, mode, frame, position, sound, music, lighting, camera, the enhancements off their default, the overworld camera. The one host field is the window's mesh count against the page's frame rate, NPCs and SFX channel. |
 | focus pause and music | Closed: *Pause when not focused* holds the audio output too (`AudioSink::set_held`), on both hosts: silence with the sequencer, the SPU voices, an XA cursor and the fades stopped, so the music picks up on the sample it stopped at. The world's hold alone left the score playing. |
-| leaving mid-game | The window quits on a second `Esc`; the page asks before a tab close or reload while a game runs (`beforeunload`), never under automation. |
+| leaving mid-game | Closed: both ask before a game in progress is lost. The window quits on a second `Esc`, and its close button or `Alt+F4` arms the same prompt during a game (`close_needs_confirm`, `close_press`; never under a capture); the page asks before a tab close or reload while a game runs (`beforeunload`), never under automation. |
 | key reset while playing | Closed: the `F12` Keys page's footer is a reset row (`Delete`, `Enter` or Cross, pressed twice), the page's *Reset keys and buttons*: `Mapping::default` over the live table and into `legaia-input.toml`. A room's panel reads no press and offers none. |
 | `Alt+Enter` | Native only, on purpose: `Enter` is a bindable pad key on the page, so its fullscreen key is `F11` alone. |
 | near-black frames on a slow rasteriser | Not drift. A door's fade is about 80 ticks of dark frames on both hosts. The page drains at most four ticks a display frame and drops the rest, so on SwiftShader, at about four frames a second, the fade lasts 4 to 6 seconds of wall time where a real GPU shows 1.3; Enhanced lighting on or off changes nothing. |
@@ -2455,7 +2466,7 @@ skips the picker's story baseline, which would otherwise clear system flags
 | script arcs (op `0x43`), attached lights (op `0x34` sub-1) | `World::script_actors`; lights through `light_pool_prims` ([`script-vm.md`](../subsystems/script-vm.md#0x34-sub-1-is-an-attached-light)) |
 | CLUT-walk shimmer | `engine-scene::clut_walk_anim` (`ClutWalkAnim::install`); parser `legaia_scene_formats::clut_walk` |
 | resident texture pool under the scene build | `scene::underlay_field_texture_pool`: the effect textures and the field-character atlas, under the scene's own TIMs |
-| occlusion fade | `field_occlusion::host_fade_arming`, `FadeRamp`, `player_body_centre` |
+| occlusion fade | `field_occlusion::host_fade_arming`, `FadeFrame` (ramp + mesh set), `player_body_centre` |
 | scene lights | `engine-screens::field_frame::field_scene_lights` |
 | lighting mood, fog-bank tint | `engine-screens::field_frame::lighting_mood`, `fog_volume_color` |
 | clear colour | `engine-screens::field_frame::frame_clear_color`, `battle_stage_clear::scene_clear` |
@@ -2670,28 +2681,47 @@ beside the first in `crates/engine-render/src/tests/`:
   `vs_main` against the page's `VS_SRC` - the overworld curvature
   (`overworld_curve_clip` / `overworldCurve`), the continent's flat bucket
   and ground depth cue (`overworld_flat_depth`, `overworld_ground_cue` and
-  their GLSL twins), the PSX snap (`psx_snap_clip` / `psxSnapClip`) and the
-  per-primitive near reject - on clip `x`, `y`, `w`, the packet colour and the
-  reject decision. Clip `z` is not compared: the hosts encode depth
-  differently by design.
+  their GLSL twins), the field ground's sorted cells and far bucket, each
+  `DRAW_ORDER_*` key (`prim_mean_depth` / `primMeanW`), the PSX snap
+  (`psx_snap_clip` / `psxSnapClip`), the GTE's register limits
+  (`gte_saturate_prim` / `gteSaturateClip`, corners near, beside and behind
+  the eye) and the per-primitive near reject - on
+  clip `x`, `y`, `w`, the packet colour, the reject decision and the depth
+  the depth test keys on. The hosts encode depth differently by design
+  (reversed-Z against a log of `w`), so depth is compared as what each
+  encodes: the view depth the native clip `z` decodes to through the
+  matrix's depth row, against the page's `v_depth_w` and its far-bucket
+  slice. Per vertex is the right grain, since a key is constant over its
+  primitive or is the vertex's own `w`, and both interpolate either exactly.
 - **The enhancement layer at its enabled settings** (in `shading_law_parity`):
   the key light, screen pool, ambient floor, emissive gain, window glow and
-  point lights (shadows off) through the native scene pipelines, the
-  occlusion fade's screen-door decision pixel for pixel, and the object-effect
-  clip through the native f16 packing.
-- **The fog sheets' fragment stage** (`fog_volume_parity`): `FOG_SHADER_SRC`
-  against the page's `webgl-fog-volume.js` over analytic textures, with the
-  soft intersection read back through native reverse-Z and both of the page's
-  depth encodings.
+  point lights through the native scene pipelines, the occlusion fade's
+  screen-door decision pixel for pixel, and the object-effect clip through
+  the native f16 packing.
+- **The lamps' shadow-map sampling** (`the_lamp_shadows_sample_identically_on_both_hosts`):
+  each host samples layers it rendered under its own light matrix and clip
+  conventions (wgpu rows top-down with NDC depth, GL rows bottom-up with
+  `(z + 1) / 2`), so the mock renders one occluder per lamp into each host's
+  layer through that host's own matrix - the window's `light_view_proj`, the
+  page's `_renderLightShadows` matrix transcribed and pinned as text - and
+  both sample it through the comparison filter both state (linear, clamp to
+  edge, `LessEqual`, pinned on both sides). Floor points in, across and out
+  of each shadow and the occluder's own face, where only the compare bias
+  keeps it lit, agree.
+- **The fog sheets' both stages** (`fog_volume_parity`): `FOG_SHADER_SRC`
+  against the page's `webgl-fog-volume.js` over analytic textures - the
+  fragment stage with the soft intersection read back through native
+  reverse-Z and both of the page's depth encodings, the vertex stage over the
+  sheet stack, the haze layer's deeper stack and the spill's outward spread,
+  on the clip position and every varying.
 
 Running them found four more real differences, each fixed on the side that
 departed: the native colour mesh never applied the PSX snap and the native
 snap divided by a non-positive `w`; the page's point lights dotted a
 retail-frame normal with a page-frame direction, and its occlusion fade read
-the Bayer matrix bottom-up. What stays unpaired: the point lights'
-shadow-map sampling (each host renders its maps under its own clip
-conventions, so a mock would have to reimplement both light projections), the
-fog sheets' vertex stage, and anything that only moves clip `z`.
+the Bayer matrix bottom-up. The shadow sampling, the fog sheets' vertex
+stage and the depth keys found none. Each has a twin test that changes one
+term of the page's text and must see the grids part.
 
 **Enhanced lighting** is one source, `legaia_render_kernels::scene_lighting`: the
 same `tag_emissive_*` calls, emitter clustering, `nearest_lights` pick around

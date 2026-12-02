@@ -540,6 +540,39 @@ fn a_setup_state_holds_the_action_framing_until_the_seed_rearms() {
     assert_eq!(cam.framing_pose().focus[0], -500.0);
 }
 
+/// The wait arm `0x0A` behind an earlier turn turns the held shot with the
+/// yaw counter: the turns-begun counter `0x801F69D0` reads non-zero, so the
+/// arm adds `4 * step / 3` a pass (`0x801E2BC0..`) where `0x0B`'s prologue
+/// store orbits `-2 * step` (`0x801E2A4C..0x801E2A6C`). The pre-cast stills
+/// parked there behind an earlier actor stand forward of the RAM's yaw on
+/// screen, not back (`noaru_slippery_v2_pre_poisonous_breath` `.993` to
+/// `.998` with the walk back taken that way).
+#[test]
+fn a_held_wait_arm_drifts_the_yaw_forward() {
+    let actor = BattleCamActor {
+        facing: 0,
+        world: [100.0, 0.0, 200.0],
+        height: None,
+    };
+    let held = |state: u8| {
+        let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+        cam.set_actor(actor);
+        cam.set_phase_on_state(BattleCamPhase::Action, 0x14);
+        steps(&mut cam, 40);
+        cam.set_phase_on_state(BattleCamPhase::Menu, state);
+        assert!(cam.holds_framing());
+        let before = cam.framing_pose().yaw;
+        steps(&mut cam, 3);
+        (cam.framing_pose().yaw - before + 2048.0).rem_euclid(4096.0) - 2048.0
+    };
+    let drift = f32::from(action_yaw_pass_increment(DEFAULT_CAMERA_FRAME_STEP));
+    assert_eq!(held(WAIT_ARM_STATE), 3.0 * drift);
+    assert_eq!(
+        held(0x0B),
+        -3.0 * 2.0 * f32::from(DEFAULT_CAMERA_FRAME_STEP)
+    );
+}
+
 /// The return `0x20`'s exit pass stores `0x50` and jumps to the state tail
 /// (`0x801E5590` -> `0x801E5F64`) without calling `FUN_801D5854`: it arms
 /// nothing, so a change the pass made to the framing's inputs reaches the

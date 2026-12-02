@@ -22,7 +22,7 @@
   <p class="provenance"><code>OptionsState::lighting_time_of_day</code>, default <code>auto</code>. Key <code>F8</code> cycles it; the launcher's Time of day row and the page's time-of-day selector.</p>
 
   <h4 id="knob-see-through-walls">See-through walls (the camera-occlusion fade)</h4>
-  <p>When a ray-cast visibility gate finds the character <strong>completely</strong> hidden, the covering geometry dissolves to a screen-door dither in a circle around them, above the line of their feet so the ground in front of them never fades. A partially visible character never fades. Retail relies on authored camera framing instead and can bury the player.</p>
+  <p>When a ray-cast visibility gate finds the character <strong>completely</strong> hidden, the meshes standing between the camera and them dissolve to a screen-door dither in a circle around them, above the line of their feet so the ground in front of them never fades. Walls beside or behind the character stay solid, and a surface seen from its back (a sky panel the camera has been pulled out past) hides nothing, since the field never draws it. A partially visible character never fades. Retail relies on authored camera framing instead and can bury the player.</p>
   <p>The fade stands down while a script record holds the player and its shot (<a href="renderer.html">renderer: camera-occlusion fade</a>). It is presentation only, and replays force it off.</p>
   <p class="provenance"><code>Renderer::set_occlusion_fade</code>, persisted as <code>OptionsState::occlusion_fade</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. Key <code>F4</code> on both hosts; <code>--no-occlusion-fade</code> disables for the session; the "See-through walls" row and checkbox.</p>
 
@@ -46,7 +46,7 @@
   <p class="provenance"><code>Renderer::set_bloom</code>, persisted as <code>OptionsState::bloom</code>. Off. Key <code>F10</code> on both hosts; the "Bloom" row and checkbox. No launch flag.</p>
 
   <h4 id="knob-aspect">Aspect: widescreen</h4>
-  <p>Horizontal-plus widescreen: the 3D view widens about the 4:3 stage and shows more at the sides, while the HUD, menus and text keep the centred 4:3 column (<a href="renderer-port.html#enhancements">renderer port: widescreen</a>).</p>
+  <p>Horizontal-plus widescreen: the 3D view widens about the 4:3 stage and shows more at the sides; the HUD, message windows, menus and shops follow the UI layout preset (<a href="renderer-port.html#enhancements">renderer port: widescreen</a>).</p>
   <ul class="bullets">
     <li>The values are <code>4:3</code> (the original), <code>16:9</code>, <code>16:10</code>, <code>21:9</code> and <code>window</code>, which fills the window at its own shape and is the default ("Match window").</li>
     <li><code>pin_retail</code> pins 4:3.</li>
@@ -287,6 +287,10 @@
   <h4 id="knob-exp-rate">EXP rate</h4>
   <p>Scales each monster's EXP reward, <code>0.5x</code> to <code>5x</code>, with the patcher's <code>--exp-scale</code> arithmetic (<a href="gameplay-tweaks.html#exp-rate">gameplay tweaks: EXP rate</a>).</p>
   <p class="provenance"><code>World::toggles.exp_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--exp-rate MULT</code>; the launcher's EXP rate row; the "EXP rate" selector on the browser play page.</p>
+
+  <h4 id="knob-gold-rate">Gold rate</h4>
+  <p>Scales each monster's gold reward, <code>0.5x</code> to <code>5x</code>, with the patcher's <code>--gold-scale</code> arithmetic (<a href="gameplay-tweaks.html#gold-rate">gameplay tweaks: Gold rate</a>).</p>
+  <p class="provenance"><code>World::toggles.gold_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--gold-rate MULT</code>; the launcher's Gold rate row; the "Gold rate" selector on the browser play page.</p>
 
   <h4 id="knob-fortress-fix">Fortress battles fix</h4>
   <p>Jette's Absolute Fortress ignores the Floating Castle's stale "no battles" flag <code>0x15</code>, the patcher's <code>--fortress-encounter-fix</code>. A save without the flag plays the same either way (<a href="gameplay-tweaks.html#fortress-fix">gameplay tweaks: Fortress battles fix</a>).</p>

@@ -237,6 +237,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       const snap = on && w === 320 && h === 240 ? 2 : on;
       gl.uniform4f(this.locPsx, w, h, snap, on && this.drawDither !== false ? 1 : 0);
     }
+    /* The vertex snap's grid, for the blend merge's prim overlap test
+     * (semiPrimRects); null off PSX mode. */
+    this.psxSnapGrid = this.psxMode ? [w, h] : null;
     if (this.locDynDir) {
       /* The mood comes from the engine with this frame's lighting packet;
        * without one (every page but the play page) the enable stays 0. */

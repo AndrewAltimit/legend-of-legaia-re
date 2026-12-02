@@ -59,6 +59,10 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "battle-event log + pose/HP diagnostic text over the frame",
     },
     # --- subtractive / logging only ----------------------------------------
+    {"env": "LEGAIA_DIAG_FLOAT_ACTORS", "additive": False, "note": "keep the f32 skin for the field's posed bodies under PSX mode instead of the GTE's integer placement (a probe); the page always draws the f32 skin"},
+    {"env": "LEGAIA_DIAG_NO_ART_WASH", "additive": False, "note": "leave the tint pass's Super Art wash unarmed, so a Super Art's black-stage frames clear instead of building on the page before (a probe)"},
+    {"env": "LEGAIA_DIAG_FLOAT_BATTLE", "additive": False, "note": "keep the f32 skin for battle bodies under PSX mode instead of the GTE's integer placement (a probe)"},
+    {"env": "LEGAIA_DIAG_FLOAT_DANCE", "additive": False, "note": "keep the f32 skin for the dance floor's bodies under PSX mode instead of the GTE's integer placement (a probe)"},
     {"env": "LEGAIA_DIAG_CENSUS_FATES", "additive": False, "note": "write the battle census's stage and body fates (linked, off-screen, culled, near) a refresh to a file; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_PRES", "additive": False, "note": "print one stderr line per cast-module arm that fires presentation calls; draws nothing"},
     {"env": "LEGAIA_DIAG_DRAWS", "additive": False, "note": "write the frame's draw census + CPU VRAM to a file; draws nothing"},

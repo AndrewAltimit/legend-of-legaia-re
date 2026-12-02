@@ -165,6 +165,11 @@ shared leaf:
   `FUN_80016B6C` draw-environment pair), answered once for both hosts.
 - `dance` - the dance count-in banner and the how-to tutorial's captions,
   projected from the phase `World::tick_dance` publishes.
+- `ui_layout` - the widescreen UI layout presets (Wide, Wide Large): rules
+  that move finished draws (the battle HUD, the field readout, the dialogue
+  boxes, the pause menu, the shops, the save screen) out of the centred 4:3
+  stage column without changing any builder, plus a modder's
+  `ui_layout.toml` (`LayoutFile`) laid over them.
 
 ## Composition
 

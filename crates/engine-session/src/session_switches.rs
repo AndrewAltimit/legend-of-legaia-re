@@ -32,6 +32,9 @@ pub struct GameplayTweaks {
     /// EXP multiplier in permille (`--exp-scale`,
     /// `WorldToggles::exp_rate_permille`); `1000` is retail and the default.
     pub exp_rate_permille: u16,
+    /// Gold multiplier in permille (`--gold-scale`,
+    /// `WorldToggles::gold_rate_permille`); `1000` is retail and the default.
+    pub gold_rate_permille: u16,
     /// Fortress encounter fix (`--fortress-encounter-fix`,
     /// `WorldToggles::fortress_encounter_fix`). On by default: a healthy save
     /// plays the same either way.
@@ -106,6 +109,9 @@ impl GameplayTweaks {
     /// The selectable EXP rates, in permille, in the order a host cycles
     /// them: retail first.
     pub const EXP_RATES: [u16; 6] = [1000, 1500, 2000, 3000, 5000, 500];
+    /// The selectable gold rates, in permille, in the order a host cycles
+    /// them: retail first. The EXP rate's list, so the two rows read alike.
+    pub const GOLD_RATES: [u16; 6] = Self::EXP_RATES;
 
     /// The tweaks as `toggles` holds them.
     pub fn from_toggles(t: &WorldToggles) -> Self {
@@ -113,6 +119,7 @@ impl GameplayTweaks {
             shiny_seru: t.shiny_seru,
             flee_exp: t.flee_exp,
             exp_rate_permille: t.exp_rate_permille,
+            gold_rate_permille: t.gold_rate_permille,
             fortress_encounter_fix: t.fortress_encounter_fix,
             tetsu_spar_fix: t.tetsu_spar_fix,
             enemy_item_cursor_fix: t.enemy_item_cursor_fix,
@@ -140,13 +147,16 @@ impl GameplayTweaks {
         Self::from_toggles(&t)
     }
 
-    /// Write the set onto `toggles`. The EXP rate is held to
-    /// [`legaia_engine_core::world::EXP_RATE_RANGE`].
+    /// Write the set onto `toggles`. The EXP and gold rates are held to
+    /// [`legaia_engine_core::world::EXP_RATE_RANGE`] /
+    /// [`legaia_engine_core::world::GOLD_RATE_RANGE`].
     pub fn write(&self, toggles: &mut WorldToggles) {
         toggles.shiny_seru = self.shiny_seru;
         toggles.flee_exp = self.flee_exp;
         let range = legaia_engine_core::world::EXP_RATE_RANGE;
         toggles.exp_rate_permille = self.exp_rate_permille.clamp(*range.start(), *range.end());
+        let range = legaia_engine_core::world::GOLD_RATE_RANGE;
+        toggles.gold_rate_permille = self.gold_rate_permille.clamp(*range.start(), *range.end());
         toggles.fortress_encounter_fix = self.fortress_encounter_fix;
         toggles.tetsu_spar_fix = self.tetsu_spar_fix;
         toggles.enemy_item_cursor_fix = self.enemy_item_cursor_fix;
@@ -211,10 +221,29 @@ impl GameplayTweaks {
         }
     }
 
+    /// A rate as a player writes it - a multiplier `0.1` to `5`, an `x`
+    /// after it allowed (`2`, `1.5x`, `0.5`) - in permille: the native
+    /// `--exp-rate` / `--gold-rate` grammar and the play page's `?exp-rate=`
+    /// / `?gold-rate=`, the patcher's `--exp-scale` spelling.
+    pub fn parse_rate(text: &str) -> Result<u16, String> {
+        let t = text.trim().trim_end_matches(['x', 'X']);
+        let m: f64 = t.parse().map_err(|e| format!("{text:?}: {e}"))?;
+        if !(0.1..=5.0).contains(&m) {
+            return Err(format!("{text:?}: the multiplier is 0.1 to 5"));
+        }
+        Ok((m * 1000.0).round() as u16)
+    }
+
     /// The next (or, `dir < 0`, previous) rate in [`Self::EXP_RATES`]
     /// after `permille`; an off-list value steps to retail.
     pub fn step_exp_rate(permille: u16, dir: i8) -> u16 {
         Self::step_in(&Self::EXP_RATES, permille, dir)
+    }
+
+    /// The next (or, `dir < 0`, previous) rate in [`Self::GOLD_RATES`]
+    /// after `permille`; an off-list value steps to retail.
+    pub fn step_gold_rate(permille: u16, dir: i8) -> u16 {
+        Self::step_in(&Self::GOLD_RATES, permille, dir)
     }
 }
 
@@ -334,6 +363,9 @@ pub struct PersistedSwitches {
     /// The EXP rate in permille (`--exp-rate`); `None` is retail's `1x`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exp_rate_permille: Option<u16>,
+    /// The gold rate in permille (`--gold-rate`); `None` is retail's `1x`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gold_rate_permille: Option<u16>,
     /// Without the Fortress encounter fix (`--no-fortress-encounter-fix`).
     #[serde(default, skip_serializing_if = "is_false")]
     pub no_fortress_encounter_fix: bool,
@@ -405,12 +437,13 @@ impl PersistedSwitches {
     /// The gameplay tweaks the stored set stands for.
     pub fn tweaks(&self) -> GameplayTweaks {
         use legaia_engine_core::world::{
-            DAMAGE_AP_RETAIL, EXP_RATE_RETAIL, SCALE_RETAIL, SPIRIT_AP_RETAIL,
+            DAMAGE_AP_RETAIL, EXP_RATE_RETAIL, GOLD_RATE_RETAIL, SCALE_RETAIL, SPIRIT_AP_RETAIL,
         };
         GameplayTweaks {
             shiny_seru: !self.no_shiny_seru,
             flee_exp: self.flee_exp,
             exp_rate_permille: self.exp_rate_permille.unwrap_or(EXP_RATE_RETAIL),
+            gold_rate_permille: self.gold_rate_permille.unwrap_or(GOLD_RATE_RETAIL),
             fortress_encounter_fix: !self.no_fortress_encounter_fix,
             tetsu_spar_fix: !self.no_tetsu_spar_fix,
             enemy_item_cursor_fix: !self.no_enemy_item_cursor_fix,
@@ -433,12 +466,13 @@ impl PersistedSwitches {
     /// Store `t`, each value at its retail default written as nothing.
     pub fn set_tweaks(&mut self, t: &GameplayTweaks) {
         use legaia_engine_core::world::{
-            DAMAGE_AP_RETAIL, EXP_RATE_RETAIL, SCALE_RETAIL, SPIRIT_AP_RETAIL,
+            DAMAGE_AP_RETAIL, EXP_RATE_RETAIL, GOLD_RATE_RETAIL, SCALE_RETAIL, SPIRIT_AP_RETAIL,
         };
         let off_retail = |v, retail| (v != retail).then_some(v);
         self.no_shiny_seru = !t.shiny_seru;
         self.flee_exp = t.flee_exp;
         self.exp_rate_permille = off_retail(t.exp_rate_permille, EXP_RATE_RETAIL);
+        self.gold_rate_permille = off_retail(t.gold_rate_permille, GOLD_RATE_RETAIL);
         self.no_fortress_encounter_fix = !t.fortress_encounter_fix;
         self.no_tetsu_spar_fix = !t.tetsu_spar_fix;
         self.no_enemy_item_cursor_fix = !t.enemy_item_cursor_fix;
@@ -534,6 +568,7 @@ mod tests {
                 shiny_seru: true,
                 flee_exp: true,
                 exp_rate_permille: 2000,
+                gold_rate_permille: 3000,
                 fortress_encounter_fix: true,
                 tetsu_spar_fix: true,
                 enemy_item_cursor_fix: true,
@@ -567,6 +602,7 @@ mod tests {
         assert!(t.arts_saved_list);
         assert!(t.shiny_seru && t.flee_exp && t.fortress_encounter_fix && t.jewel_fix);
         assert_eq!(t.exp_rate_permille, 2000);
+        assert_eq!(t.gold_rate_permille, 3000);
     }
 
     /// Retail mode holds every tweak at retail's value, whatever the set
@@ -636,6 +672,10 @@ mod tests {
         assert_eq!(r, 1000);
         assert_eq!(GameplayTweaks::step_exp_rate(1000, -1), 500);
         assert_eq!(GameplayTweaks::step_exp_rate(1234, 1), 1000);
+        assert_eq!(GameplayTweaks::parse_rate("2"), Ok(2000));
+        assert_eq!(GameplayTweaks::parse_rate("1.5x"), Ok(1500));
+        assert!(GameplayTweaks::parse_rate("9").is_err());
+        assert!(GameplayTweaks::parse_rate("lots").is_err());
         // An out-of-range rate is clamped when written.
         let mut t = WorldToggles::new();
         GameplayTweaks {
@@ -644,6 +684,14 @@ mod tests {
         }
         .write(&mut t);
         assert_eq!(t.exp_rate_permille, 5000);
+        assert_eq!(d.gold_rate_permille, GameplayTweaks::GOLD_RATES[0]);
+        assert_eq!(GameplayTweaks::step_gold_rate(1000, 1), 1500);
+        GameplayTweaks {
+            gold_rate_permille: 9000,
+            ..d
+        }
+        .write(&mut t);
+        assert_eq!(t.gold_rate_permille, 5000);
         // The tuning sliders start at retail and their step lists lead with it.
         assert_eq!(d.spirit_ap, GameplayTweaks::SPIRIT_AP_STEPS[0]);
         assert_eq!(d.damage_ap, GameplayTweaks::DAMAGE_AP_STEPS[0]);

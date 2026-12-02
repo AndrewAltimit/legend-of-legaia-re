@@ -327,17 +327,20 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <table class="compact">
     <thead><tr><th>Cause</th><th>Films</th><th>Kind</th></tr></thead>
     <tbody>
-      <tr><td>The ambient parts the state holds and the seed does not</td><td>the five <code>garmel</code> films, <code>dohaty_field_card_walk</code>, <code>jagaroom_field_door_hop</code>, <code>koin1_field_route_walk</code>, <code>map02_field_door_hop</code>, <code>uru2_field_door_hop</code></td><td>harness seat</td></tr>
+      <tr><td>A pass that straddles a vblank</td><td><code>garmel_zeto_appears_rising</code></td><td>retail&rsquo;s frame time</td></tr>
       <tr><td>A wanderer&rsquo;s stream on another phase than the state&rsquo;s</td><td><code>doman_field_card_boot</code></td><td>engine (the turn) and seat</td></tr>
-      <tr><td>The fog pool</td><td><code>tower_field_walk</code>, <code>concnow_field_door_hop</code>, <code>teien_field_run</code>, <code>son_arrival_from_doman</code></td><td>engine (fog pool) or seat, film by film</td></tr>
+      <tr><td>A scene load the engine answers in the pass that departs</td><td><code>son_arrival_from_doman</code></td><td>engine (load timing)</td></tr>
       <tr><td>The measured step changing inside the film</td><td><code>korout_field_door_hop</code>, <code>field_walled_collision_pin</code></td><td>retail&rsquo;s frame time</td></tr>
     </tbody>
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>The ambient parts.</strong> A spawner part&rsquo;s children live longer than the seed&rsquo;s settle, so the engine stands fewer of them (<code>garmel</code>: nine of retail&rsquo;s twenty-nine), and their random operands go undrawn.</li>
+    <li><strong>The vblank inside a pass.</strong> Retail&rsquo;s emitter draws on one vsync and the part walk&rsquo;s one draw on the next; the engine&rsquo;s pass draws both on its tick, and the word sequences agree again on the next pass.</li>
+    <li><strong>The spawn-time run (fixed).</strong> A spawner part&rsquo;s op-<code>0x25</code> child runs its first run inside the op, between the parent&rsquo;s draws. Run after the parent&rsquo;s whole pass, <code>uru2</code>&rsquo;s splash moved the picks that choose its second spawn&rsquo;s flag; in the op, <code>uru2_field_door_hop</code> agrees from <code>1</code> to <code>100</code> of <code>101</code>, <code>jagaroom_field_door_hop</code> from <code>4</code> to <code>38</code> of <code>38</code>.</li>
     <li><strong>The wanderer&rsquo;s stream.</strong> Flat <code>21</code> stands under its prologue&rsquo;s turn <code>38 80 3C</code> at the save (<code>+0x54</code> at <code>39</code> of <code>60</code>) and its stream defers to it (<a href="#a-turn-in-flight-at-the-save">a turn in flight at the save</a>).</li>
-    <li><strong>The fog pool.</strong> A burst point the spawner seats on one side and rejects on the other, the pools having parted earlier with no draw to show it.</li>
+    <li><strong>The scene load.</strong> The last world-map pass, the new scene&rsquo;s entry draws and its first pass land on one engine tick, where retail reads the scene for <code>45</code> vsyncs between them.</li>
+    <li><strong>The camera offset (seated).</strong> The fog walk takes the smoothed camera offset <code>_DAT_8007BCAC</code> off a record&rsquo;s height before the player-box test that ages it twice (<code>FUN_8003F3FC</code>, <code>0x8003F64C..0x8003F710</code>). Left on the seed&rsquo;s easing value, <code>teien_field_run</code>&rsquo;s slot <code>79</code> missed the box and stayed up a pass longer than retail&rsquo;s; seated from the state (<code>LEGAIA_RC_NO_OFFSET_SEAT=1</code> keeps the seed&rsquo;s), the film agrees from <code>38</code> to <code>100</code> of <code>101</code>.</li>
+    <li><strong>The record in flight (seated).</strong> The walk clears a record&rsquo;s alive byte <code>+5</code> at <code>0x8003F734</code> after its age is stored and ORs the halves&rsquo; results back in; an allocated record with the byte down is the one the walk was drawing at the save (<code>retail_fog_in_flight</code>). <code>son_arrival_from_doman</code> holds slot <code>52</code> that way; listed, walked, the film agrees from <code>4</code> to <code>13</code> of <code>17</code>.</li>
     <li><strong>The pass clock</strong> is the cause only in the last row: with the ring seated, every other film whose emitter draws each pass opens its passes on retail&rsquo;s vsyncs up to the pass it parts on.</li>
   </ul>
   <h3 id="parts-fixed">Two causes the probe found and the engine no longer has</h3>

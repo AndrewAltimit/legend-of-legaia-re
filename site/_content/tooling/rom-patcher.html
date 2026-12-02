@@ -2,6 +2,8 @@
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; ROM patcher</div>
   <h1>ROM patcher (in browser)</h1>
   <p class="lede">Pick a preset or fine-tune the options, choose a seed, and download a re-rolled copy of your own Legend of Legaia disc. Everything runs in this tab as WebAssembly - the disc never leaves your machine and nothing is uploaded. Every option of the form with its description, as a page to read: <a href="rom-patcher-options.html">ROM patcher: every option</a>. What each option does, in depth: <a href="randomizer.html">the randomizer reference</a>.</p>
+  <div class="callout callout-warn"><p class="callout-title">For emulators and original PlayStation hardware, not the port</p><p>This page patches a disc image for an emulator or a real PS1. It is not the way to mod the PC / browser port. The port boots a patched USA disc, and it reads the disc's data tables (encounters, drops, shops, text), but options that rewrite the game's own code - the Delilas Challenge, custom items, the enemy HP bar and the other code hooks - do nothing there. To change the port, use its own settings (<em>Battle tuning</em>: EXP rate, gold rate, enemy strength) and its mods (<a href="../guides/installing-mods.html">installing mods</a>). Many of the patcher's options already have a port counterpart, and the aim is for the two to offer the same mods.</p></div>
+
 </header>
 
 <section class="doc-section" id="first-run">
@@ -730,6 +732,16 @@
       <div class="rom-opt rom-sub" id="rom-exp-scale-row">
         <label class="rom-opt-label" for="rom-exp-scale">&#8627; EXP scale: <output id="rom-exp-scale-val">1.0x</output></label>
         <input type="range" id="rom-exp-scale" min="0.1" max="5" step="0.1" value="1">
+      </div>
+
+      <label class="rom-check-row">
+        <input type="checkbox" id="rom-gold-scale-on">
+        <span>Gold multiplier <span class="rom-opt-note">- scale every battle's gold payout 0.1x-5x</span>
+          <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>Multiplies every monster's gold reward. The win's halvings and the Golden Book bonus apply on top, as in the original; EXP and drops are untouched. Never below 1 gold, capped at 65535 per monster.</p><p>Unaffected by the seed. <a href="randomizer.html#gold-scale">Details</a>.</p></span></span></span>
+      </label>
+      <div class="rom-opt rom-sub" id="rom-gold-scale-row">
+        <label class="rom-opt-label" for="rom-gold-scale">&#8627; Gold scale: <output id="rom-gold-scale-val">1.0x</output></label>
+        <input type="range" id="rom-gold-scale" min="0.1" max="5" step="0.1" value="1">
       </div>
 
       <label class="rom-check-row">

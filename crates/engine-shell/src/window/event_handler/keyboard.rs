@@ -67,6 +67,28 @@ impl PlayWindowApp {
         false
     }
 
+    /// Whether closing the window asks first: a game is in progress (not the
+    /// title's screens) and no capture drives the window.
+    pub(in crate::window) fn close_needs_confirm(&self) -> bool {
+        self.screenshot.is_none()
+            && matches!(
+                self.boot_ui,
+                BootUiState::Inactive | BootUiState::FieldMenu { .. }
+            )
+    }
+
+    /// A close request (the title bar's close, `Alt+F4`) during a game:
+    /// `true` when it confirms a prompt still up, otherwise it arms the
+    /// prompt and says so.
+    pub(in crate::window) fn close_press(&mut self, now: std::time::Instant) -> bool {
+        if escape_quits(self.close_prompt, now) {
+            return true;
+        }
+        log::info!("close: close the window again to quit");
+        self.close_prompt = Some(now);
+        false
+    }
+
     /// `F11`, or `Alt+Enter`: borderless fullscreen on or off, remembered
     /// in the options file. Window chrome on keys outside the pad bindings
     /// (Enter alone stays Start). Only the leading edge toggles.

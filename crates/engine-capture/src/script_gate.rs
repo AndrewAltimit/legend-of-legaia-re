@@ -193,6 +193,17 @@ pub struct ScriptGate {
     /// for the whole walk, so the PC alone meets the gate on the walk's
     /// first frame.
     pub tile_walk: Option<(u8, i32, i32, i32)>,
+    /// A gate parked on a cross-context op whose target placement still
+    /// turns on a FaceTarget leg the record armed (`CC <id> 85|8E|8F`): the
+    /// target byte and the budget frames the leg has spent (`+0x54`) at the
+    /// capture. The arm runs the record on past the turn and the next op on
+    /// that actor waits at its PC until the leg's terminal frame, so the PC
+    /// alone meets the gate on the turn's first frame. Met once the engine's
+    /// leg has spent as many (or landed), with the frame taken the display
+    /// lag back ([`Self::takes_displayed_frame`]): a leg younger than the lag
+    /// was armed after the displayed frame was built, which no budget taken
+    /// back names.
+    pub face: Option<(u8, i16)>,
 }
 
 /// Where retail's pager stands inside a page ([`ScriptGate::pager`]).
@@ -302,8 +313,12 @@ impl ScriptGate {
             .glide_lead
             .map(|g| format!(":g{g}"))
             .unwrap_or_default();
+        let face = self
+            .face
+            .map(|(t, a)| format!(":f{t}.{a}"))
+            .unwrap_or_default();
         format!(
-            "{}:{hex}:{}:{}:{}{glide}{system}{typing}{latch}{walk}{pager}{tile_walk}{lead}",
+            "{}:{hex}:{}:{}:{}{glide}{system}{typing}{latch}{walk}{pager}{tile_walk}{lead}{face}",
             self.flat_index, self.pc, self.wait, self.op
         )
     }
@@ -324,6 +339,7 @@ impl ScriptGate {
         let mut pager = None;
         let mut tile_walk = None;
         let mut glide_lead = None;
+        let mut face = None;
         for tail in it {
             if let Some(g) = tail.strip_prefix('g') {
                 glide_lead = Some(g.parse().ok()?);
@@ -352,6 +368,9 @@ impl ScriptGate {
                     scroll,
                     counter,
                 });
+            } else if let Some(f) = tail.strip_prefix('f') {
+                let (t, a) = f.split_once('.')?;
+                face = Some((t.parse().ok()?, a.parse().ok()?));
             } else if let Some(w) = tail.strip_prefix('w') {
                 let (t, a) = w.split_once('.')?;
                 walk = Some((t.parse().ok()?, a.parse().ok()?));
@@ -389,6 +408,7 @@ impl ScriptGate {
             latch,
             walk,
             tile_walk,
+            face,
         })
     }
 
@@ -413,6 +433,7 @@ impl ScriptGate {
                 .is_some_and(|p| !PagerPhase::is_picker(p.state) || p.state & 1 == 1)
             || self.tile_walk.is_some()
             || self.walk.is_some_and(|(_, a)| a == FACE_LANDED)
+            || self.face.is_some()
     }
 
     /// The per-tick resume drive both seeds run: start the gate's record
@@ -514,6 +535,10 @@ impl ScriptGate {
                     .map(|(px, pz)| (i32::from(px), i32::from(pz)))
             };
             at.is_none_or(|(px, pz)| (x - px).abs().max((z - pz).abs()) <= left)
+        }) && self.face.is_none_or(|(target, accum)| {
+            world
+                .npc_face_leg_accum(target)
+                .is_none_or(|a| a as i16 >= accum)
         })
     }
 
@@ -1563,6 +1588,7 @@ mod tests {
             latch: None,
             walk: None,
             tile_walk: None,
+            face: None,
         };
         assert_eq!(ScriptGate::from_env(&g.to_env()), Some(g.clone()));
         let led = ScriptGate {
@@ -1580,6 +1606,15 @@ mod tests {
             ..g
         };
         assert_eq!(ScriptGate::from_env(&g.to_env()), Some(g.clone()));
+        let turning = ScriptGate {
+            face: Some((64, 6)),
+            ..g.clone()
+        };
+        assert_eq!(
+            ScriptGate::from_env(&turning.to_env()),
+            Some(turning.clone())
+        );
+        assert!(turning.takes_displayed_frame());
         let g = ScriptGate {
             typing: None,
             pager: Some(PagerPhase {

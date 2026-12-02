@@ -420,25 +420,46 @@ pub fn battle_chrome_sprite_draws(
     surface_w: u32,
     surface_h: u32,
 ) -> Vec<SpriteDraw> {
+    battle_chrome_sprite_draws_and_glides(inputs, surface_w, surface_h).0
+}
+
+/// [`battle_chrome_sprite_draws`] and [`battle_layout_glides`] off one build
+/// of the HUD frame's draws: a host that wants both builds the HUD once,
+/// not twice.
+pub fn battle_chrome_sprite_draws_and_glides(
+    inputs: &BattleScreenInputs<'_>,
+    surface_w: u32,
+    surface_h: u32,
+) -> (Vec<SpriteDraw>, Vec<legaia_engine_ui::ui_layout::Glide>) {
     let w = inputs.world;
     if w.mode == SceneMode::MuscleDome && !dome_battle_chrome_up(w) {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let (origin, scale) = legaia_engine_ui::pause_menu::stage_transform(surface_w, surface_h);
     if !matches!(w.mode, SceneMode::Battle | SceneMode::MuscleDome) {
         let (Some(rects), Some(message)) = (inputs.chrome, battle_banner_message(w, inputs.chrome))
         else {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         };
         use legaia_engine_ui::battle_hud_chrome as bhc;
-        return bhc::message_banner_chrome_draws_for(
-            rects,
-            bhc::message_banner_content(inputs.font, &message),
-            origin,
-            scale,
+        return (
+            bhc::message_banner_chrome_draws_for(
+                rects,
+                bhc::message_banner_content(inputs.font, &message),
+                origin,
+                scale,
+            ),
+            Vec::new(),
         );
     }
-    let mut out = battle_hud_frame_draws(inputs, surface_w, surface_h).sprites;
+    let hud = battle_hud_frame_draws(inputs, surface_w, surface_h);
+    // The glides are a battle's alone (`battle_layout_glides`).
+    let glides = if w.mode == SceneMode::Battle {
+        hud.glides
+    } else {
+        Vec::new()
+    };
+    let mut out = hud.sprites;
     // The battle item window's chrome (both packet-pinned 9-slice windows
     // and the hand cursor) rides the same atlas layer as the rest of the
     // menu chrome; its breadcrumb trail is the HUD's.
@@ -527,7 +548,7 @@ pub fn battle_chrome_sprite_draws(
             scale,
         ));
     }
-    out
+    (out, glides)
 }
 
 /// Project the simulation's arts-input phase onto the presentation crate's.

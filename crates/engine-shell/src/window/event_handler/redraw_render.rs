@@ -134,6 +134,7 @@ impl PlayWindowApp {
                 dance_venue_gpu: &self.dance_venue_gpu,
                 dance_cast_gpu: &self.dance_cast_gpu,
                 npc_morph_static: &self.npc_morph_static,
+                npc_exact: &self.npc_exact,
                 npc_posed: &npc_posed,
                 posed: &posed,
             },
@@ -153,6 +154,7 @@ impl PlayWindowApp {
             mut color_nclip_marks,
             mut order_marks,
             mut color_order_marks,
+            ..
         } = draw_cx.build_scene_draws();
         let OverlayDraws {
             hud,
@@ -192,11 +194,15 @@ impl PlayWindowApp {
             draws: &menu_glyph_draw_vec,
             blend: &[],
         });
-        let save_chrome_overlay = self.save_menu.as_ref().map(|sm| TextOverlay {
-            atlas: &sm.atlas,
-            draws: &save_chrome_draw_vec,
-            blend: &save_chrome_blend,
-        });
+        let save_chrome_overlay = self
+            .save_menu
+            .as_ref()
+            .and_then(|sm| sm.atlas.as_ref())
+            .map(|atlas| TextOverlay {
+                atlas,
+                draws: &save_chrome_draw_vec,
+                blend: &save_chrome_blend,
+            });
         let muscle_hub_overlay = self.muscle_hub.as_ref().map(|m| TextOverlay {
             atlas: &m.atlas,
             draws: &muscle_hub_draw_vec,

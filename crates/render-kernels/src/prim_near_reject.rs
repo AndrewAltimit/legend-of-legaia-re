@@ -410,21 +410,25 @@ pub fn projection_aspect_fix(vp: &[f32; 16], h: f32) -> f32 {
 pub fn prim_corner_refs(positions: &[[f32; 3]], indices: &[u32]) -> Vec<PrimRef> {
     prim_corner_plan(positions.len(), indices)
         .iter()
-        .map(|&[c0, c1, c2, c3, n]| {
-            if n == 0 {
-                return [0.0; PRIM_REF_FLOATS];
-            }
-            let (a, b, c, d) = (
-                positions[c0 as usize],
-                positions[c1 as usize],
-                positions[c2 as usize],
-                positions[c3 as usize],
-            );
-            [
-                a[0], a[1], a[2], n as f32, b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2],
-            ]
-        })
+        .map(|&entry| prim_corner_ref(entry, positions))
         .collect()
+}
+
+/// One vertex's [`PrimRef`] off its [`prim_corner_plan`] entry: what
+/// [`prim_corner_refs`] holds for it.
+pub fn prim_corner_ref([c0, c1, c2, c3, n]: [u32; 5], positions: &[[f32; 3]]) -> PrimRef {
+    if n == 0 {
+        return [0.0; PRIM_REF_FLOATS];
+    }
+    let (a, b, c, d) = (
+        positions[c0 as usize],
+        positions[c1 as usize],
+        positions[c2 as usize],
+        positions[c3 as usize],
+    );
+    [
+        a[0], a[1], a[2], n as f32, b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2],
+    ]
 }
 
 /// [`prim_corner_refs`]'s half that depends on the indices alone, per vertex:

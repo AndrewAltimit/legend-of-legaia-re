@@ -92,10 +92,13 @@ fn roster_pairs_names_with_ids() {
         assert_eq!(name, DELILAS_NAME_PTRS[i]);
         assert_eq!(id, DELILAS_ROSTER_IDS[i]);
     }
-    // Round 0 = Che (Lu joins via the seat detour), round 1 = Gi.
-    assert_eq!(DELILAS_ROSTER_IDS[0], 163);
+    // Round 0 = Lu in seat 0 (Plasma Strike reads the seat-3 record; Che
+    // joins via the seat detour), round 1 = Gi.
+    assert_eq!(DELILAS_ROSTER_IDS[0], 164);
     assert_eq!(DELILAS_ROSTER_IDS[1], 162);
-    assert_eq!(SECOND_SEAT_ID, 164);
+    assert_eq!(SECOND_SEAT_ID, 163);
+    // The name strings sit in the arena overlay's own Delilas table.
+    assert_eq!(DELILAS_NAME_PTRS[0], 0x801C_E8D0); // "Lu Delilas"
 }
 
 #[test]
@@ -106,7 +109,7 @@ fn seat_routine_shape() {
     assert_eq!(r[1], lw(T1, T0, lo(COURSE_WORD_VA)));
     assert_eq!(r[2], addiu(T2, ZERO, 0x131));
     assert_eq!(r[3], bne(T1, T2, 5)); // idx3 -> DEF(9)
-    // Course-3 round-0 arm seats Lu in formation seat 1 and clears the
+    // Course-3 round-0 arm seats Che in formation seat 1 and clears the
     // koin1 menu-selection residue (the quit-reclassification cell) in
     // the return delay slot.
     assert_eq!(r[5], sb(T3, V0, 1));
@@ -288,18 +291,118 @@ fn display_routine_shape() {
     // Its home fingerprints match the SCUS camera preset's real words.
     assert_eq!(DISPLAY_HOME_ORIG_HEAD, 0x3C02_8008);
     assert_eq!(DISPLAY_HOME_ORIG_HEAD2, 0xAC40_40B8);
-    // Course test rides the pre-shifted course<<6 still live in v1.
+    // The course test reads v1 (course<<6) with no load in front of it:
+    // the hook's delay slot is the base add, not the table read.
     assert_eq!(r[0], addiu(T0, ZERO, 0xC0));
-    assert_eq!(r[1], bne(V1, T0, 3)); // idx1 -> SKIP(5)
-    assert_eq!(r[2], DISPLAY_HOOK_ORIG); // replayed address add
-    assert_eq!(r[4], addiu(V1, ZERO, COURSE3_CLEAR_COINS as u16));
-    assert_eq!(r[5], DISPLAY_HOOK_DELAY_ORIG); // stock table read
+    assert_eq!(r[1], bne(V1, T0, 3)); // idx1 -> STOCK(5)
+    assert_eq!(r[2], DISPLAY_HOOK_ORIG); // replayed course add
     assert_eq!(r[3], j(DISPLAY_RETURN_VA));
-    assert_eq!(r[6], j(DISPLAY_RETURN_VA));
+    assert_eq!(r[4], addu(V1, ZERO, ZERO)); // course 3 scores 0
+    assert_eq!(r[5], j(DISPLAY_RETURN_VA));
+    assert_eq!(r[6], DISPLAY_READ_ORIG); // stock table read
     // The data tail: the Gi one-shot flags cell, initialised clear.
     assert_eq!(r[8], 0);
     assert_eq!(r.len() as u32, (GI_FLAGS_VA - DISPLAY_ROUTINE_VA) / 4 + 1);
     // Stock fingerprints match the arena overlay's real words.
-    assert_eq!(DISPLAY_HOOK_ORIG, 0x0044_1021);
-    assert_eq!(DISPLAY_HOOK_DELAY_ORIG, 0x8C43_0000);
+    assert_eq!(DISPLAY_HOOK_ORIG, 0x0043_1021);
+    assert_eq!(DISPLAY_HOOK_DELAY_ORIG, 0x0044_1021);
+    assert_eq!(DISPLAY_READ_ORIG, 0x8C43_0000);
+}
+
+#[test]
+fn display_refresh_moves_a_legacy_hook() {
+    let put =
+        |buf: &mut Vec<u8>, off: usize, w: u32| buf[off..off + 4].copy_from_slice(&w.to_le_bytes());
+    let at = |va: u32| (va - ARENA_BASE_VA) as usize;
+    let mut overlay = vec![0u8; 0x3000];
+    put(&mut overlay, at(DISPLAY_HOOK_VA), DISPLAY_HOOK_ORIG);
+    put(
+        &mut overlay,
+        at(LEGACY_DISPLAY_HOOK_VA),
+        DISPLAY_HOOK_DELAY_ORIG,
+    );
+    put(
+        &mut overlay,
+        at(LEGACY_DISPLAY_HOOK_VA) + 4,
+        DISPLAY_READ_ORIG,
+    );
+    let mut scus = vec![0u8; 0x800 + 0x2_0000];
+    scus[..8].copy_from_slice(b"PS-X EXE");
+    put(&mut scus, 0x18, 0x8001_0000);
+    put(&mut scus, 0x1C, 0x2_0000);
+    // A stock (or current) image has nothing to refresh.
+    assert!(
+        DomeInjection::plan_display_refresh(&scus, &overlay)
+            .unwrap()
+            .is_none()
+    );
+    // The superseded layout: the `j` one word late, over the base add.
+    put(
+        &mut overlay,
+        at(LEGACY_DISPLAY_HOOK_VA),
+        j(DISPLAY_ROUTINE_VA),
+    );
+    let plan = DomeInjection::plan_display_refresh(&scus, &overlay)
+        .unwrap()
+        .expect("legacy hook refreshed");
+    assert_eq!(plan.overlay.len(), 2);
+    assert_eq!(plan.overlay[0].off, at(LEGACY_DISPLAY_HOOK_VA));
+    assert_eq!(
+        plan.overlay[0].bytes,
+        DISPLAY_HOOK_DELAY_ORIG.to_le_bytes().to_vec()
+    );
+    assert_eq!(plan.overlay[1].off, at(DISPLAY_HOOK_VA));
+    assert_eq!(
+        plan.overlay[1].bytes,
+        j(DISPLAY_ROUTINE_VA).to_le_bytes().to_vec()
+    );
+    // The body is rewritten up to, not over, the live Gi flags cell.
+    assert_eq!(plan.scus.len(), 1);
+    assert_eq!(
+        plan.scus[0].off,
+        0x800 + (DISPLAY_ROUTINE_VA - 0x8001_0000) as usize
+    );
+    assert_eq!(
+        plan.scus[0].bytes.len() as u32,
+        GI_FLAGS_VA - DISPLAY_ROUTINE_VA
+    );
+}
+
+#[test]
+fn roster_refresh_moves_lu_into_seat_zero() {
+    let words = |w: Vec<u32>| -> Vec<u8> { w.iter().flat_map(|w| w.to_le_bytes()).collect() };
+    let mut scus = vec![0u8; 0x800 + 0x7_0000];
+    scus[..8].copy_from_slice(b"PS-X EXE");
+    scus[0x18..0x1C].copy_from_slice(&0x8001_0000u32.to_le_bytes());
+    scus[0x1C..0x20].copy_from_slice(&0x7_0000u32.to_le_bytes());
+    let at = |va: u32| 0x800 + (va - 0x8001_0000) as usize;
+    let put = |buf: &mut Vec<u8>, off: usize, b: &[u8]| buf[off..off + b.len()].copy_from_slice(b);
+    // The legacy layout: Che in seat 0, Lu added beside her.
+    let (ids, names, second) = LEGACY_ROSTER;
+    let mut legacy_roster = Vec::new();
+    for i in 0..2 {
+        legacy_roster.extend_from_slice(&names[i].to_le_bytes());
+        legacy_roster.extend_from_slice(&ids[i].to_le_bytes());
+    }
+    let mut legacy_seat = assemble_seat_routine();
+    legacy_seat[4] = addiu(T3, ZERO, second as u16);
+    put(&mut scus, at(ROSTER_VA), &legacy_roster);
+    put(&mut scus, at(SEAT_ROUTINE_VA), &words(legacy_seat));
+    let plan = plan_roster_refresh(&scus)
+        .unwrap()
+        .expect("legacy layout upgraded");
+    assert_eq!(plan[0].off, at(ROSTER_VA));
+    assert_eq!(plan[0].bytes, roster_bytes());
+    assert_eq!(plan[1].off, at(SEAT_ROUTINE_VA));
+    assert_eq!(plan[1].bytes, words(assemble_seat_routine()));
+    for w in &plan {
+        put(&mut scus, w.off, &w.bytes);
+    }
+    assert!(
+        plan_roster_refresh(&scus).unwrap().is_none(),
+        "current layout"
+    );
+    // A cave holding neither layout is refused.
+    put(&mut scus, at(ROSTER_VA), &[0xAA; 16]);
+    assert!(plan_roster_refresh(&scus).is_err());
 }

@@ -48,6 +48,30 @@
       }
     }
 
+    /* The camera-occlusion fade's per-draw mask: only the static draws that
+     * stand between the eye and the player may dissolve
+     * (`field_occlusion_fade_draws`, terrain draws then placements - the
+     * `FadeDraws` set the native window tests per draw). The rest of the
+     * environment, the walk ground included, stays solid (`occlSolid`,
+     * staged as `u_occl_allow == 2`), so a wall beside or behind the player
+     * never dissolves with the one in front. With no fade staged every
+     * draw returns to plain environment. */
+    _syncOcclusionDraws(rt, staged) {
+      const mask = staged && typeof rt.field_occlusion_fade_draws === 'function'
+        ? rt.field_occlusion_fade_draws() : null;
+      const live = !!(mask && mask.length);
+      if (!live && !this._occlMaskLive) return;
+      this._occlMaskLive = live;
+      const nTerrain = live ? rt.field_terrain_slots().length : 0;
+      for (const d of this.staticDraws) {
+        if (!live) { d.occlSolid = false; continue; }
+        const i = d.terrainIdx !== undefined ? d.terrainIdx
+          : d.placeIdx !== undefined ? nTerrain + d.placeIdx : -1;
+        d.occlSolid = !(i >= 0 && i < mask.length && mask[i] === 1);
+      }
+      this.renderer.occlGroundSolid = live;
+    }
+
     /* Every placed object is a field actor, and retail's actor tick culls it
      * (FUN_801D79E8: outside the region box, or outside the visible tile
      * window widened by its record's cull radius) - the draw walk then skips

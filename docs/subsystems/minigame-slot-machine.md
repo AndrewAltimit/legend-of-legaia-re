@@ -29,7 +29,7 @@ Provenance: the dumps are `ghidra/scripts/funcs/overlay_slot_machine_<addr>.txt`
 
 The cabinet is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 103` (`sub_id 3`), which sets game mode `0x18` and loads PROT 0975 (`FUN_80025980` → `FUN_8003EBE4(0x50)`, init entry `0x801CEC94`). The mechanism, its `sub_id` -> overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `MinigameSubId` (`legaia_engine_mode::minigame_entry`).
 
-The reel state machine `FUN_801CF0D8` and the payout `FUN_801D13E8` land on function prologues in PROT 975 at base `0x801CE818`, and the `"insert 3 coins"` / `"game_coin %d"` strings sit inside its runtime slice. Two sibling dev modules take sub-ids 1 / 2 (PROT 973 `OTHER2`, a 1-sector module; PROT 974 `OTHER3`); their identities are open. Mode 0 loads the debug-menu overlay PROT 971, not this one.
+The reel state machine `FUN_801CF0D8` and the payout `FUN_801D13E8` land on function prologues in PROT 975 at base `0x801CE818`, and the `"insert 3 coins"` / `"game_coin %d"` strings sit inside its runtime slice. Two sibling dev modules take sub-ids 1 / 2: PROT 973 `OTHER2`, a render-mode viewer, and PROT 974 `OTHER3`, a BGM sound test ([dev modules](../reference/functions/minigames-debug.md#dev-modules-other2--other3-prot-0973--0974)). Mode 0 loads the debug-menu overlay PROT 971, not this one.
 
 A disc-wide walk of every scene MAN finds five slot doors: three in the Sol casino (`koin1` P1[54], P1[55], P1[56]) and one in the Vidna casino, present in both that scene's bundle MAN and its streaming variant (`balden` / `balden2`, P1[24] in each). The three `koin1` cabinets are interchangeable doors to one machine: the `0x3E` operand byte after `op0` tracks the cabinet instance and the VM never reads it. Census test: `crates/engine-scene/tests/minigame_entry_census_disc.rs`.
 
@@ -875,7 +875,6 @@ The library captures reach the machine by a debug warp from `town01`, so their *
 
 ## Open
 
-- The identities of the sibling dev modules PROT 973 (`OTHER2`) and PROT 974 (`OTHER3`).
 - The cabinet's per-frame draw path is **Inferred**: no frame is traced from `actor+0x44` to a GP0 word at the machine.
 - The cheat-database pointer "near `0x801d3cac`" has **Inferred** semantics.
 

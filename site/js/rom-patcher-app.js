@@ -14,7 +14,7 @@
  * arts_ap_grants, arts_ap_costs, spirit_ap, damage_ap, oscillating_ap, enemy_stat_scale,
  * exp_scale, seru_catch_rate, delilas_party, delilas_arts_voice,
  * delilas_moves, enemy_attack_count, swing_costs, equip_owners, enemy_hp_bar,
- * fortress_encounter_fix, conkram_freeze_fix, equip_mask,
+ * fortress_encounter_fix, conkram_freeze_fix, equip_mask, gold_scale,
  * progress?)
  * -> Promise<{ data, summary, seed, lang }>`, `resolve_seed(str)`,
  * `validate_lang_pack(image, yaml, relayout?) -> { ok, language, applied, skipped, message, report }`,
@@ -339,6 +339,9 @@ function init() {
   const expScaleChk = $('rom-exp-scale-on');
   const expScaleSlider = $('rom-exp-scale');
   const expScaleVal = $('rom-exp-scale-val');
+  const goldScaleChk = $('rom-gold-scale-on');
+  const goldScaleSlider = $('rom-gold-scale');
+  const goldScaleVal = $('rom-gold-scale-val');
   const seruCatchChk = $('rom-seru-catch-on');
   const seruCatchSlider = $('rom-seru-catch');
   const seruCatchVal = $('rom-seru-catch-val');
@@ -357,6 +360,9 @@ function init() {
   // The EXP multiplier reads out like the difficulty scale ("2.5x").
   if (expScaleSlider && expScaleVal) {
     expScaleSlider.addEventListener('input', () => { expScaleVal.textContent = fmtScale(expScaleSlider.value); });
+  }
+  if (goldScaleSlider && goldScaleVal) {
+    goldScaleSlider.addEventListener('input', () => { goldScaleVal.textContent = fmtScale(goldScaleSlider.value); });
   }
   // So does the enemy attack-count multiplier.
   if (attackCountSlider && attackCountVal) {
@@ -706,6 +712,9 @@ function init() {
     expScaleChk.checked = cfg.expScale !== '' && cfg.expScale != null;
     expScaleSlider.value = String(expScaleChk.checked ? cfg.expScale : 1);
     expScaleVal.textContent = fmtScale(expScaleSlider.value);
+    goldScaleChk.checked = cfg.goldScale !== '' && cfg.goldScale != null;
+    goldScaleSlider.value = String(goldScaleChk.checked ? cfg.goldScale : 1);
+    goldScaleVal.textContent = fmtScale(goldScaleSlider.value);
     seruCatchChk.checked = cfg.seruCatchRate !== '' && cfg.seruCatchRate != null;
     seruCatchSlider.value = String(seruCatchChk.checked ? cfg.seruCatchRate : 100);
     seruCatchVal.textContent = seruCatchSlider.value;
@@ -844,6 +853,8 @@ function init() {
     if (oscillatingRow) oscillatingRow.classList.toggle('is-disabled', !(oscillatingApChk && oscillatingApChk.checked));
     const expScaleRow = $('rom-exp-scale-row');
     if (expScaleRow) expScaleRow.classList.toggle('is-disabled', !(expScaleChk && expScaleChk.checked));
+    const goldScaleRow = $('rom-gold-scale-row');
+    if (goldScaleRow) goldScaleRow.classList.toggle('is-disabled', !(goldScaleChk && goldScaleChk.checked));
     const seruCatchRow = $('rom-seru-catch-row');
     if (seruCatchRow) seruCatchRow.classList.toggle('is-disabled', !(seruCatchChk && seruCatchChk.checked));
     const attackCountRow = $('rom-attack-count-row');
@@ -983,6 +994,9 @@ function init() {
     // Fixed to one decimal for the same float-step reason.
     const expScaleNum = expScaleChk.checked ? Number(expScaleSlider.value) : 1;
     const expScale = expScaleNum !== 1 ? expScaleNum.toFixed(1) : '';
+    // The gold multiplier collapses the same way.
+    const goldScaleNum = goldScaleChk.checked ? Number(goldScaleSlider.value) : 1;
+    const goldScale = goldScaleNum !== 1 ? goldScaleNum.toFixed(1) : '';
     // Seru catch rate: every flat percent is a real override (100% is not the
     // identity - retail rates vary per monster), so send whatever is set.
     const seruCatchRate = seruCatchChk.checked ? String(seruCatchSlider.value) : '';
@@ -1061,7 +1075,7 @@ function init() {
       startingLevel === 0 && !fleeExp && !seruTrade && !enemyAlly && !shinySeru && !showSuperArts && !superArtsPack && !jewelFix && !approachFix && !delilasChallenge && !customItems &&
       !fishingPrice && !renameLocation && !earthEggPrice && !artsPower && !superArtPower &&
       !artsApGrant && !artsApCost &&
-      !spiritAp && !damageAp && !oscillatingAp && !enemyStatScale && !expScale && !seruCatchRate && !delilasParty &&
+      !spiritAp && !damageAp && !oscillatingAp && !enemyStatScale && !expScale && !goldScale && !seruCatchRate && !delilasParty &&
       !attackCount && !swingCosts && !equipOwners && !enemyHpBar && !fortressFix && !conkramFix
     );
     if (!baseActive && texSpecs.length === 0) {
@@ -1101,7 +1115,7 @@ function init() {
       let langReport = null;
       if (baseActive) {
         const langRelayout = langActive && !!(langRelayoutChk && langRelayoutChk.checked);
-        const result = await mod.patch_rom(buf, seed, langPack, langRelayout, drops, encounters, encounterScope, chests, shops, casino, steals, arts, doors, doorCoupling, houseDoors, startingItems, doorOfWind, incense, speedChain, chickenHeart, goodLuckBell, allWarps, unusedEnemies, unusedItems, equipmentDrops, monsterStats, movePower, elementAffinity, spellCost, equipBonus, weaponSpecialty, startingLevel, soloStrong, fleeExp, seruTrade, enemyAlly, shinySeru, jewelFix, approachFix, delilasChallenge, customItems, fishingPrice, renameLocation, earthEggPrice, artsPower, artsApGrant, artsApCost, spiritAp, damageAp, oscillatingAp, enemyStatScale, expScale, seruCatchRate, delilasParty, delilasArtsVoice, delilasMoves, superArtPower, showSuperArts, superArtsPack, attackCount, swingCosts, equipOwners, enemyHpBar, fortressFix, conkramFix, equipMask, onPatchProgress);
+        const result = await mod.patch_rom(buf, seed, langPack, langRelayout, drops, encounters, encounterScope, chests, shops, casino, steals, arts, doors, doorCoupling, houseDoors, startingItems, doorOfWind, incense, speedChain, chickenHeart, goodLuckBell, allWarps, unusedEnemies, unusedItems, equipmentDrops, monsterStats, movePower, elementAffinity, spellCost, equipBonus, weaponSpecialty, startingLevel, soloStrong, fleeExp, seruTrade, enemyAlly, shinySeru, jewelFix, approachFix, delilasChallenge, customItems, fishingPrice, renameLocation, earthEggPrice, artsPower, artsApGrant, artsApCost, spiritAp, damageAp, oscillatingAp, enemyStatScale, expScale, seruCatchRate, delilasParty, delilasArtsVoice, delilasMoves, superArtPower, showSuperArts, superArtsPack, attackCount, swingCosts, equipOwners, enemyHpBar, fortressFix, conkramFix, equipMask, goldScale, onPatchProgress);
         data = result.data;
         usedSeed = result.seed;
         summaryText = result.summary || '';

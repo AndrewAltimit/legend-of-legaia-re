@@ -669,6 +669,10 @@ The other three bits are Rot's limb bits, one latch each at `+0x221 + n`: they b
 
 The sweep is a frame's, not a vsync's. Noa's tag-`0x29` / `0x2D` arm draws `rand()` on every call (`jal 0x80056798` at `0x8004D0EC`), so a sweep run once per vsync of a step-`3` pass drew three words where retail draws one; and the tint's arm 0 retires one phase a call (the drain by `step * 0x20`, then the selector on a later call, `0x800501E4..0x80050210`), so a pass's worth of one-vsync calls could retire the selector a pass early. `World::tick_battle_impact_fx` runs once a pass with the pass's vsyncs as `dt`. Grade `disassembly`.
 
+The clip pass reads the cursor the frame's node advance left: the pose the frame then draws. A Thunder Punch recording (`battle_garmel_party_gala_thunder_punch_open`, `--fx-spawns --ghost-trace`) shows Gala's tag-`0x17` clip reach cursor `0x40` at the end of one frame's work, and the very next draw sheds the target's selector-`2` puffs (`FUN_801DFDF0` from `0x8004A838`, called with the target's facing) beside her own.
+
+A clip pass run ahead of the advance gives the target the tint a pass late, so its first puffs and their `rand()` words come a pass after retail's and the stream parts there for the rest of the return. On retail's cadence `World::tick_battle_clip_arms` runs behind the pass's walk and ahead of its draw (`World::tick_battle_anim_pass`), and the tag-`0x67` ribbon is dealt with it there. On its own steps the film's return draws retail's words pass for pass, and plain it reads `.905` to `.951` (`0x20` `.862` to `.955`). Grade `capture`.
+
 ### The other clip-tag arms
 
 | Who acts | Tag (`+0x77`) | Cursor (`+0x68`) | Writes |

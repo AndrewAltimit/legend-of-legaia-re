@@ -17,6 +17,113 @@ fn position_bounds(positions: &[[f32; 3]]) -> ([f32; 3], [f32; 3]) {
     (lo, hi)
 }
 
+/// A textured mesh's per-vertex streams, as [`Renderer::upload_vram_mesh`]
+/// takes them.
+struct VramStreams<'a> {
+    positions: &'a [[f32; 3]],
+    uvs: &'a [[u8; 2]],
+    cba_tsb: &'a [[u16; 2]],
+    normals: &'a [[f32; 3]],
+    colors: &'a [[u8; 3]],
+}
+
+/// The VRAM-mesh vertex bytes ([`crate::renderer::VRAM_VERTEX_STRIDE`] per
+/// vertex) appended to `bytes`, off the mesh's
+/// [`prim_corner_plan`](legaia_render_kernels::prim_near_reject::prim_corner_plan):
+/// the one packing a first upload and an in-place re-placement share.
+fn pack_vram_vertices(
+    bytes: &mut Vec<u8>,
+    plan: &[[u32; 5]],
+    quad_walk: bool,
+    streams: VramStreams<'_>,
+    flat_refs: &[[f32; 8]],
+) {
+    use legaia_render_kernels::prim_near_reject::prim_corner_ref;
+    let VramStreams {
+        positions,
+        uvs,
+        cba_tsb,
+        normals,
+        colors,
+    } = streams;
+    for (i, ((((pos, uv), ct), n), c)) in positions
+        .iter()
+        .zip(uvs.iter())
+        .zip(cba_tsb.iter())
+        .zip(normals.iter())
+        .zip(colors.iter())
+        .enumerate()
+    {
+        bytes.extend_from_slice(bytemuck::cast_slice(pos));
+        // UV padded to 4 bytes (Uint8x4 - extra bytes ignored by shader).
+        bytes.push(uv[0]);
+        bytes.push(uv[1]);
+        bytes.push(0);
+        bytes.push(0);
+        bytes.extend_from_slice(&ct[0].to_le_bytes());
+        bytes.extend_from_slice(&ct[1].to_le_bytes());
+        let n = match quad_walk.then(|| plan[i]) {
+            Some([c0, c1, c2, c3, 4])
+                if cba_tsb[c0 as usize][1] & psx_blend::TSB_FLAT_QUAD_BIT != 0 =>
+            {
+                pack_quad_uvs([c0, c1, c2, c3].map(|v| uvs[v as usize]))
+            }
+            Some(_) => [QUAD_WALK_OFF; 3],
+            None => *n,
+        };
+        bytes.extend_from_slice(bytemuck::cast_slice(&n));
+        // Baked prim colour, raw bytes (Uint8x4; alpha slot unused).
+        bytes.push(c[0]);
+        bytes.push(c[1]);
+        bytes.push(c[2]);
+        bytes.push(0);
+        let flat = flat_refs.get(i).copied().unwrap_or([0.0; 8]);
+        bytes.extend_from_slice(bytemuck::cast_slice(&flat));
+        bytes.extend_from_slice(bytemuck::cast_slice(&prim_corner_ref(plan[i], positions)));
+    }
+}
+
+/// The colour-mesh vertex bytes ([`crate::renderer::COLOR_VERTEX_STRIDE`]
+/// per vertex) appended to `bytes`, as [`pack_vram_vertices`] for the
+/// untextured half.
+fn pack_color_vertices(
+    bytes: &mut Vec<u8>,
+    plan: &[[u32; 5]],
+    positions: &[[f32; 3]],
+    colors: &[[u8; 3]],
+    blend: &[u16],
+) {
+    use legaia_render_kernels::prim_near_reject::prim_corner_ref;
+    for (i, (pos, c)) in positions.iter().zip(colors.iter()).enumerate() {
+        bytes.extend_from_slice(bytemuck::cast_slice(pos));
+        bytes.push(c[0]);
+        bytes.push(c[1]);
+        bytes.push(c[2]);
+        bytes.push(0xFF); // opaque alpha (Unorm8x4)
+        let word = blend.get(i).copied().unwrap_or(0) as u32;
+        bytes.extend_from_slice(&word.to_le_bytes());
+        bytes.extend_from_slice(bytemuck::cast_slice(&prim_corner_ref(plan[i], positions)));
+    }
+}
+
+/// The vertex bytes the frame's in-place re-placements
+/// ([`Renderer::rewrite_vram_mesh_positions`],
+/// [`Renderer::rewrite_color_mesh_positions`]) stage, and the buffers they
+/// land in: one queue write of every mesh's bytes and one copy each
+/// ([`Renderer::record_mesh_rewrites`]), not a queue write per mesh, whose
+/// staging the driver allocates afresh every call. Kept on the renderer, so
+/// a body re-placed every frame allocates nothing.
+#[derive(Default)]
+pub(crate) struct MeshRewriteScratch {
+    staged: Vec<u8>,
+    /// `(target, offset into staged, size)`, in the order written.
+    copies: Vec<(wgpu::Buffer, u64, u64)>,
+    plan: Vec<[u32; 5]>,
+    plan_scratch: legaia_render_kernels::prim_near_reject::PrimPlanScratch,
+    /// The staged bytes' upload buffer, grown to the largest frame's.
+    staging: Option<wgpu::Buffer>,
+}
+
 impl Renderer {
     pub fn upload_mesh(&self, positions: &[[f32; 3]], indices: &[u32]) -> Result<UploadedMesh> {
         if !indices.len().is_multiple_of(3) {
@@ -241,52 +348,23 @@ impl Renderer {
                 positions.len()
             );
         }
-        let prim_refs =
-            legaia_render_kernels::prim_near_reject::prim_corner_refs(positions, indices);
-        // A PCSX-Redux capture's quad walk reads all four corners' UVs on the
-        // normal lane, which only the enhancement passes read. It walks a
-        // `POLY_FT4` alone: `drawPoly4TGEx*` splits a Gouraud quad into two
-        // triangles, as the console does.
-        let quad_uvs = (self.psx_texel_rule.get() == PsxTexelRule::PcsxRedux).then(|| {
-            legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), indices)
-        });
+        let plan =
+            legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), indices);
         let mut bytes =
             Vec::with_capacity(positions.len() * crate::renderer::VRAM_VERTEX_STRIDE as usize);
-        for (i, ((((pos, uv), ct), n), c)) in positions
-            .iter()
-            .zip(uvs.iter())
-            .zip(cba_tsb.iter())
-            .zip(normals.iter())
-            .zip(colors.iter())
-            .enumerate()
-        {
-            bytes.extend_from_slice(bytemuck::cast_slice(pos));
-            // UV padded to 4 bytes (Uint8x4 - extra bytes ignored by shader).
-            bytes.push(uv[0]);
-            bytes.push(uv[1]);
-            bytes.push(0);
-            bytes.push(0);
-            bytes.extend_from_slice(&ct[0].to_le_bytes());
-            bytes.extend_from_slice(&ct[1].to_le_bytes());
-            let n = match quad_uvs.as_ref().map(|p| p[i]) {
-                Some([c0, c1, c2, c3, 4])
-                    if cba_tsb[c0 as usize][1] & psx_blend::TSB_FLAT_QUAD_BIT != 0 =>
-                {
-                    pack_quad_uvs([c0, c1, c2, c3].map(|v| uvs[v as usize]))
-                }
-                Some(_) => [QUAD_WALK_OFF; 3],
-                None => *n,
-            };
-            bytes.extend_from_slice(bytemuck::cast_slice(&n));
-            // Baked prim colour, raw bytes (Uint8x4; alpha slot unused).
-            bytes.push(c[0]);
-            bytes.push(c[1]);
-            bytes.push(c[2]);
-            bytes.push(0);
-            let flat = flat_refs.get(i).copied().unwrap_or([0.0; 8]);
-            bytes.extend_from_slice(bytemuck::cast_slice(&flat));
-            bytes.extend_from_slice(bytemuck::cast_slice(&prim_refs[i]));
-        }
+        pack_vram_vertices(
+            &mut bytes,
+            &plan,
+            self.psx_texel_rule.get() == PsxTexelRule::PcsxRedux,
+            VramStreams {
+                positions,
+                uvs,
+                cba_tsb,
+                normals,
+                colors,
+            },
+            flat_refs,
+        );
         let vertex_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -440,20 +518,11 @@ impl Renderer {
                 positions.len()
             );
         }
-        let prim_refs =
-            legaia_render_kernels::prim_near_reject::prim_corner_refs(positions, indices);
+        let plan =
+            legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), indices);
         let mut bytes =
             Vec::with_capacity(positions.len() * crate::renderer::COLOR_VERTEX_STRIDE as usize);
-        for (i, (pos, c)) in positions.iter().zip(colors.iter()).enumerate() {
-            bytes.extend_from_slice(bytemuck::cast_slice(pos));
-            bytes.push(c[0]);
-            bytes.push(c[1]);
-            bytes.push(c[2]);
-            bytes.push(0xFF); // opaque alpha (Unorm8x4)
-            let word = blend.get(i).copied().unwrap_or(0) as u32;
-            bytes.extend_from_slice(&word.to_le_bytes());
-            bytes.extend_from_slice(bytemuck::cast_slice(&prim_refs[i]));
-        }
+        pack_color_vertices(&mut bytes, &plan, positions, colors, blend);
         let vertex_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -497,6 +566,180 @@ impl Renderer {
             semi_prims,
             cpu,
         })
+    }
+
+    /// Move an uploaded VRAM mesh's vertices in place: the vertex bytes
+    /// [`Self::upload_vram_mesh`] would pack for these streams, staged for
+    /// the mesh's own vertex buffer ([`Self::record_mesh_rewrites`], which
+    /// the next encoded frame runs ahead of any draw), and its bounds and
+    /// semi-transparent prims' depth keys re-read off the new positions. The
+    /// streams other than `positions` and `normals` must be the ones the mesh
+    /// was uploaded with (the index tail and its ranges read no position, so
+    /// they stand); a body re-placed every frame (a PSX-mode GTE placement)
+    /// is the caller. Fails, leaving the mesh alone, on a vertex or index
+    /// count the mesh does not have.
+    #[allow(clippy::too_many_arguments)]
+    pub fn rewrite_vram_mesh_positions(
+        &self,
+        mesh: &mut UploadedVramMesh,
+        positions: &[[f32; 3]],
+        uvs: &[[u8; 2]],
+        cba_tsb: &[[u16; 2]],
+        normals: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+    ) -> Result<()> {
+        let n = positions.len();
+        if [uvs.len(), cba_tsb.len(), normals.len(), colors.len()] != [n; 4]
+            || (n as u64) * crate::renderer::VRAM_VERTEX_STRIDE != mesh.vertex_buf.size()
+            || indices.len() as u32 != mesh.index_count
+        {
+            anyhow::bail!(
+                "vram mesh rewrite: {n} vertices / {} indices onto a mesh of {} bytes / {} indices",
+                indices.len(),
+                mesh.vertex_buf.size(),
+                mesh.index_count
+            );
+        }
+        let mut guard = self.mesh_rewrite.borrow_mut();
+        let sc = &mut *guard;
+        legaia_render_kernels::prim_near_reject::prim_corner_plan_into(
+            n,
+            indices,
+            &mut sc.plan,
+            &mut sc.plan_scratch,
+        );
+        let at = sc.staged.len() as u64;
+        pack_vram_vertices(
+            &mut sc.staged,
+            &sc.plan,
+            self.psx_texel_rule.get() == PsxTexelRule::PcsxRedux,
+            VramStreams {
+                positions,
+                uvs,
+                cba_tsb,
+                normals,
+                colors,
+            },
+            &[],
+        );
+        let size = sc.staged.len() as u64 - at;
+        if size > 0 {
+            sc.copies.push(((*mesh.vertex_buf).clone(), at, size));
+        }
+        mesh.bounds = position_bounds(positions);
+        psx_blend::refresh_semi_centroids(&mut mesh.semi_prims, indices, positions, |v| {
+            cba_tsb[v][1]
+        });
+        if let Some(cpu) = mesh.cpu.as_mut() {
+            std::sync::Arc::make_mut(cpu)
+                .positions
+                .clone_from_slice(positions);
+        }
+        Ok(())
+    }
+
+    /// [`Self::rewrite_vram_mesh_positions`] for a mesh from
+    /// [`Self::upload_color_mesh_blended`]: `colors`, `indices` and `blend`
+    /// the streams it was uploaded with.
+    pub fn rewrite_color_mesh_positions(
+        &self,
+        mesh: &mut UploadedColorMesh,
+        positions: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+        blend: &[u16],
+    ) -> Result<()> {
+        let n = positions.len();
+        if colors.len() != n
+            || !(blend.is_empty() || blend.len() == n)
+            || (n as u64) * crate::renderer::COLOR_VERTEX_STRIDE != mesh.vertex_buf.size()
+            || indices.len() as u32 != mesh.index_count
+        {
+            anyhow::bail!(
+                "color mesh rewrite: {n} vertices / {} indices onto a mesh of {} bytes / {} indices",
+                indices.len(),
+                mesh.vertex_buf.size(),
+                mesh.index_count
+            );
+        }
+        let mut guard = self.mesh_rewrite.borrow_mut();
+        let sc = &mut *guard;
+        legaia_render_kernels::prim_near_reject::prim_corner_plan_into(
+            n,
+            indices,
+            &mut sc.plan,
+            &mut sc.plan_scratch,
+        );
+        let at = sc.staged.len() as u64;
+        pack_color_vertices(&mut sc.staged, &sc.plan, positions, colors, blend);
+        let size = sc.staged.len() as u64 - at;
+        if size > 0 {
+            sc.copies.push(((*mesh.vertex_buf).clone(), at, size));
+        }
+        mesh.bounds = position_bounds(positions);
+        if !blend.is_empty() {
+            psx_blend::refresh_semi_centroids(&mut mesh.semi_prims, indices, positions, |v| {
+                blend[v]
+            });
+        }
+        if let Some(cpu) = mesh.cpu.as_mut() {
+            std::sync::Arc::make_mut(cpu)
+                .positions
+                .clone_from_slice(positions);
+        }
+        Ok(())
+    }
+
+    /// Land every staged in-place re-placement in its mesh's vertex buffer,
+    /// ahead of whatever `enc` records next: one queue write of the staged
+    /// bytes (which the queue runs before the submission that carries `enc`)
+    /// and one copy per mesh. The frame's first encoder takes them
+    /// (the shadow pass's, else the frame's), so every draw of the frame reads
+    /// the new vertices. A no-op with nothing staged.
+    ///
+    /// No mesh is uploaded between [`Self::render`]'s `next_frame` and this,
+    /// so a staged target its mesh dropped this frame cannot have been handed
+    /// to another mesh yet; a frame that encodes nothing hands its copies to
+    /// [`Self::flush_mesh_rewrites`] instead.
+    pub(crate) fn record_mesh_rewrites(&self, enc: &mut wgpu::CommandEncoder) {
+        let mut guard = self.mesh_rewrite.borrow_mut();
+        let sc = &mut *guard;
+        if sc.copies.is_empty() {
+            sc.staged.clear();
+            return;
+        }
+        let need = sc.staged.len() as u64;
+        if sc.staging.as_ref().is_none_or(|b| b.size() < need) {
+            sc.staging = Some(self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("mesh rewrite staging"),
+                size: need.next_power_of_two(),
+                usage: wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+        }
+        let staging = sc.staging.as_ref().expect("grown above");
+        self.queue.write_buffer(staging, 0, &sc.staged);
+        for (target, at, size) in sc.copies.drain(..) {
+            enc.copy_buffer_to_buffer(staging, at, &target, 0, size);
+        }
+        sc.staged.clear();
+    }
+
+    /// [`Self::record_mesh_rewrites`] on an encoder of its own, submitted:
+    /// for a frame that encodes nothing (an occluded window, a capture child
+    /// that skips [`Self::render`]).
+    pub(crate) fn flush_mesh_rewrites(&self) {
+        if self.mesh_rewrite.borrow().copies.is_empty() {
+            return;
+        }
+        let mut enc = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("mesh rewrite copies"),
+            });
+        self.record_mesh_rewrites(&mut enc);
+        self.queue.submit(std::iter::once(enc.finish()));
     }
 
     /// Upload a wireframe line mesh: position + per-vertex `[r, g, b, a]`

@@ -312,6 +312,24 @@ pub const LARGE_SCALE: f32 = 1.125;
 /// top or bottom edge once its rule snaps it there.
 const DIALOGUE_MARGIN: i32 = 6;
 
+/// The pause menu's Save / Load screen with a slot open on a card, stage
+/// `[x, y, w, h]`: the tab and location bar on row 4, the card's block grid,
+/// the notice and the slot panel down to row 216 (measured off a 4x Original
+/// capture of `play-window`). The save group keeps this whole screen inside
+/// the frame from its first frame on.
+const SAVE_SCREEN_REST: [i32; 4] = [6, 4, 302, 212];
+
+/// The narrowest pause-menu window (frame, stage pixels) the layout keeps
+/// centred as a window spanning most of the stage: the Options list (272)
+/// and the Equip page's main window (308) are, the Status page's main
+/// window (234) is not.
+const WIDE_WINDOW_MIN_W: i32 = 250;
+
+/// The narrowest battle element (stage pixels) the battle HUD's `banner`
+/// rule claims: the message banner's frame is 296 wide (its fixed 280
+/// content box), wider than any run of the breadcrumb trail.
+const BANNER_MIN_W: i32 = 280;
+
 /// How far the pause menu's columns part, as a fraction of the extra width
 /// on each side.
 const MENU_PULL: f32 = 0.45;
@@ -329,6 +347,16 @@ fn wide_spec(k: f32) -> LayoutSpec {
         join: Join::Overlap,
         fit_height: false,
         rules: vec![
+            // The message banner (a Seru absorbed, a magic level up): one
+            // frame across the top row, named by the HUD builder
+            // (`battle_hud_chrome::message_banner_glide`) and held whole
+            // about the stage's top centre. Nothing else on the top row is
+            // that wide or tall: left to the rules below, its left half rode
+            // the trail to the frame's left edge and its right half the
+            // target plaque to the right.
+            LayoutRule::named("banner", [-FAR, -FAR, 2 * FAR, FAR + 30], Centre, Top, k)
+                .min(BANNER_MIN_W, 24)
+                .keep([8, 4, 296, 28]),
             // The top row: the breadcrumb trail and the acting member's plaque
             // on the left, the target plaque (right-aligned to 312) on the
             // right.
@@ -405,7 +433,11 @@ fn wide_spec(k: f32) -> LayoutSpec {
         rules: vec![
             // Claimed by a centre near the stage's: a widened list window
             // (`MenuRects::with_list_columns`) is as wide but stands in the
-            // right column.
+            // right column. Wider than the Status page's main window (a
+            // 234-pixel frame, centre 199), which is the right column's:
+            // claimed here it stayed centred while the left column parted
+            // to the frame's edge, a gap as wide as the frame's extra width
+            // between them on 21:9.
             LayoutRule::named(
                 "wide-window",
                 [100, -FAR, 120, 2 * FAR],
@@ -413,7 +445,7 @@ fn wide_spec(k: f32) -> LayoutSpec {
                 Middle,
                 menu_scale,
             )
-            .min(200, 0),
+            .min(WIDE_WINDOW_MIN_W, 0),
             LayoutRule::named(
                 "left-column",
                 [-FAR, -FAR, FAR + 160, 2 * FAR],
@@ -446,17 +478,24 @@ fn wide_spec(k: f32) -> LayoutSpec {
     // card's block grid and the slot panel point at each other across the
     // stage - so it is not parted: Wide leaves it as it is, and Wide Large
     // scales it whole about the stage centre where the surface is tall
-    // enough for it.
+    // enough for it. Tall enough for the whole screen, not for what it draws
+    // this frame: the screen grows as a slot opens (the card's block grid,
+    // the notice and the slot panel slide in under the pills), and measured
+    // as drawn it took the larger scale while short and dropped it, a jump
+    // of the whole screen, the frame the panel came in.
     let save = GroupRules {
         join: Join::Touch,
         fit_height: true,
-        rules: vec![LayoutRule::named(
-            "composition",
-            [-FAR, -FAR, 2 * FAR, 2 * FAR],
-            Centre,
-            Middle,
-            menu_scale,
-        )],
+        rules: vec![
+            LayoutRule::named(
+                "composition",
+                [-FAR, -FAR, 2 * FAR, 2 * FAR],
+                Centre,
+                Middle,
+                menu_scale,
+            )
+            .keep(SAVE_SCREEN_REST),
+        ],
     };
     LayoutSpec {
         battle,
@@ -580,6 +619,18 @@ impl LayoutFile {
     pub fn from_toml(text: &str) -> Result<Self, String> {
         toml::from_str(text).map_err(|e| e.to_string())
     }
+
+    /// The keys inside a group or a rule that [`Self::from_toml`] reads
+    /// past without a word (`scal = 1.25`), each as `field: message`, for a
+    /// host to log beside a file that loads. The pack validator reports the
+    /// same list (`legaia_expansion_format::ui_layout_keys`).
+    pub fn ignored_keys(text: &str) -> Vec<String> {
+        legaia_expansion_format::ui_layout_keys::layout_key_issues(text)
+            .into_iter()
+            .filter(|i| !i.refuses_file)
+            .map(|i| format!("{}: {}", i.field, i.message))
+            .collect()
+    }
 }
 
 /// The revamped presets' specs after the installed layout files.
@@ -650,7 +701,12 @@ pub fn sync_pack_layout(key: usize, asset: Option<&[u8]>) {
     let pack = asset.and_then(|b| {
         let text = String::from_utf8_lossy(b);
         match LayoutFile::from_toml(&text) {
-            Ok(f) => Some((key, f)),
+            Ok(f) => {
+                for w in LayoutFile::ignored_keys(&text) {
+                    log::warn!("expansion pack {}: {w}", LayoutFile::PACK_ASSET);
+                }
+                Some((key, f))
+            }
             Err(e) => {
                 log::warn!("expansion pack {}: {e}", LayoutFile::PACK_ASSET);
                 None
@@ -810,7 +866,11 @@ pub fn apply_glides_spec(
     layers: &mut [&mut [TextDraw]],
     glides: &[Glide],
 ) {
-    let GroupRules { join, rules, .. } = spec.group(group);
+    let GroupRules {
+        join,
+        rules,
+        fit_height,
+    } = spec.group(group);
     let touch = *join == Join::Touch;
     if rules.is_empty() || !frame.is_wide() {
         return;
@@ -888,9 +948,13 @@ pub fn apply_glides_spec(
     let elem_of: Vec<Option<usize>> = (0..n)
         .map(|i| glide_of[i].is_none().then(|| root(&mut parent, i)))
         .collect();
+    // A composition group (the save screen) keeps its height inside the
+    // frame as the window-placed groups do: placed by the joined path's
+    // own nudge, a screen taller than the frame at the larger scale took it
+    // anyway and was centred off both edges.
     place(
         rules,
-        false,
+        *fit_height,
         true,
         frame,
         layers,
@@ -915,6 +979,11 @@ pub struct WindowElement {
     pub home: [i32; 4],
     /// The window's part in the frame.
     pub role: WindowRole,
+    /// Where a cursor-sized draw belongs to this window whatever window its
+    /// centre stands in (a stage rect): the cursors a window's renderer
+    /// draws past its frame and bobs further out, such as the Status
+    /// pager's triangles. `None` for most windows.
+    pub reach: Option<[i32; 4]>,
 }
 
 /// A [`WindowElement`]'s part in the frame.
@@ -931,6 +1000,13 @@ pub enum WindowRole {
     /// A window standing on its park for a screen not dispatched yet: one
     /// of the screen only where something is drawn in it this frame.
     Parked,
+    /// A window drawn over the screen (the shop's Point Card toast): an
+    /// element of its own, never joined with the windows its rect overlaps,
+    /// and a draw inside it is its own before any window's under it. Joined
+    /// by overlap, the toast took the windows of both columns into one
+    /// element; left unlisted, its pieces inside the party window rode that
+    /// window's column and the rest the other column, the toast in two.
+    Modal,
 }
 
 /// How far outside every window a draw may sit and still belong to the
@@ -996,6 +1072,17 @@ pub fn apply_windows_measured(
     });
 }
 
+/// Whether [`apply_windows_measured`] moves `group`'s windows on `frame`
+/// under `preset`: a revamped preset with rules for the group on a frame
+/// with room ([`LayoutFrame::is_wide`]). Where it does, a host clips the
+/// menu by window (`pause_menu::clip_to_stage_by_window`); where it does
+/// not, the stage's edge is the frame's and the menu clips to the stage.
+pub fn places_windows(preset: UiLayoutPreset, group: UiGroup, frame: &LayoutFrame) -> bool {
+    preset != UiLayoutPreset::Original
+        && frame.is_wide()
+        && with_spec(preset, |spec| !spec.group(group).rules.is_empty())
+}
+
 /// [`apply_windows`] with an explicit spec (and, as
 /// [`apply_windows_measured`], what the host measured; a default
 /// [`Measure`] measures the lists as they are).
@@ -1032,7 +1119,9 @@ pub fn apply_windows_spec(
     // The window a draw belongs to.
     let owner = |ws: &[WindowElement], r: [f32; 4]| {
         let drawn: Vec<[f32; 4]> = ws.iter().map(|w| stage_rect(w.drawn)).collect();
-        window_of(&drawn, r)
+        reach_of(ws, r)
+            .or_else(|| modal_of(ws, r))
+            .or_else(|| window_of(&drawn, r))
     };
     let mut holds = vec![false; windows.len()];
     for it in &shown {
@@ -1048,6 +1137,7 @@ pub fn apply_windows_spec(
         .map(|w| WindowElement {
             role: match w.role {
                 WindowRole::Leaving => WindowRole::Leaving,
+                WindowRole::Modal => WindowRole::Modal,
                 _ => WindowRole::Open,
             },
             ..*w
@@ -1097,6 +1187,29 @@ fn window_of(drawn: &[[f32; 4]], r: [f32; 4]) -> Option<usize> {
         .or_else(|| smallest(&|d| cx >= d[0] && cx < d[2] && cy >= d[1] && cy < d[3]))
 }
 
+/// The window (of `windows`) whose [`WindowElement::reach`] holds the whole
+/// of a cursor-sized draw `r` (`[x0, y0, x1, y1]`), if one does.
+fn reach_of(windows: &[WindowElement], r: [f32; 4]) -> Option<usize> {
+    if r[2] - r[0] > WINDOW_REACH || r[3] - r[1] > WINDOW_REACH {
+        return None;
+    }
+    windows.iter().position(|w| {
+        w.reach.is_some_and(|reach| {
+            let d = stage_rect(reach);
+            r[0] >= d[0] && r[1] >= d[1] && r[2] <= d[2] && r[3] <= d[3]
+        })
+    })
+}
+
+/// The [`WindowRole::Modal`] window (of `windows`) holding the whole of a
+/// draw `r` (`[x0, y0, x1, y1]`), if one does.
+fn modal_of(windows: &[WindowElement], r: [f32; 4]) -> Option<usize> {
+    windows.iter().position(|w| {
+        let d = stage_rect(w.drawn);
+        w.role == WindowRole::Modal && r[0] >= d[0] && r[1] >= d[1] && r[2] <= d[2] && r[3] <= d[3]
+    })
+}
+
 /// A stage rect `[x, y, w, h]` as `[x0, y0, x1, y1]`.
 fn stage_rect(r: [i32; 4]) -> [f32; 4] {
     let [x, y, w, h] = r.map(|v| v as f32);
@@ -1122,6 +1235,9 @@ fn place_windows(
     let mut group: Vec<usize> = (0..windows.len()).collect();
     for a in 0..homes.len() {
         for b in a + 1..homes.len() {
+            if windows[a].role == WindowRole::Modal || windows[b].role == WindowRole::Modal {
+                continue;
+            }
             let (ra, rb) = (homes[a], homes[b]);
             if rb[0].max(ra[0]) < rb[2].min(ra[2]) && rb[1].max(ra[1]) < rb[3].min(ra[3]) {
                 let (ga, gb) = (root(&mut group, a), root(&mut group, b));
@@ -1138,10 +1254,16 @@ fn place_windows(
     }
     let centre = |r: [f32; 4]| ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
     let area = |d: &[f32; 4]| (d[2] - d[0]) * (d[3] - d[1]);
-    let mut elem_of: Vec<Option<usize>> = items
+    let owner_of: Vec<Option<usize>> = items
         .iter()
-        .map(|it| window_of(&drawn, it.2).map(|i| window_elem[i]))
+        .map(|it| {
+            reach_of(windows, it.2)
+                .or_else(|| modal_of(windows, it.2))
+                .or_else(|| window_of(&drawn, it.2))
+        })
         .collect();
+    let mut elem_of: Vec<Option<usize>> =
+        owner_of.iter().map(|o| o.map(|i| window_elem[i])).collect();
     // The rest join among themselves where they overlap or share an edge (a
     // window the walker does not list); a cluster no larger than a cursor
     // within reach of a window rides with it, any other is its own element.
@@ -1257,6 +1379,19 @@ fn place_windows(
             content[e],
             [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy],
         ));
+    }
+    // A window's reach counts whole where it rests, so the frame keeps the
+    // cursors it draws past its edge on screen at every step of their bob:
+    // counted as drawn, the bob would move the column.
+    for (i, w) in windows.iter().enumerate() {
+        let Some(reach) = w.reach else { continue };
+        if !owner_of.contains(&Some(i)) {
+            continue;
+        }
+        let e = window_elem[i];
+        let [x0, y0, x1, y1] = stage_rect(reach);
+        let [dx, dy] = slide[i];
+        content[e] = Some(union(content[e], [x0 + dx, y0 + dy, x1 + dx, y1 + dy]));
     }
     place(
         rules,
@@ -1727,6 +1862,7 @@ pub fn windows_fit(
             drawn: r,
             home: r,
             role: WindowRole::Open,
+            reach: None,
         })
         .collect();
     apply_windows(preset, group, frame, &mut [&mut draws], &windows);
@@ -2068,6 +2204,92 @@ mod tests {
         assert!(bare.windows(2).any(|w| w[0] - w[1] > -lo + 40), "{bare:?}");
     }
 
+    /// The shop's Point Card toast over both columns (a `Modal` window)
+    /// moves whole, as one element, and leaves the columns where they stand
+    /// without it.
+    #[test]
+    fn a_modal_window_moves_whole_and_joins_no_column() {
+        let frame = LayoutFrame::new(1280, 720, 1280);
+        let o = frame.origin;
+        let s = frame.scale as i32;
+        let win = |r: [i32; 4], role| WindowElement {
+            drawn: r,
+            home: r,
+            role,
+            reach: None,
+        };
+        let (left, right, toast) = ([6, 38, 122, 174], [130, 38, 183, 119], [60, 100, 200, 30]);
+        // Each window drawn as 32-pixel tiles; the toast's tiles over both.
+        let tiles = |r: [i32; 4]| -> Vec<[i32; 4]> {
+            let mut out = Vec::new();
+            let mut y = r[1];
+            while y < r[1] + r[3] {
+                let h = 32.min(r[1] + r[3] - y);
+                let mut x = r[0];
+                while x < r[0] + r[2] {
+                    let w = 32.min(r[0] + r[2] - x);
+                    out.push([x, y, w, h]);
+                    x += w;
+                }
+                y += h;
+            }
+            out
+        };
+        let run = |ws: &[WindowElement], with_toast: bool| {
+            let mut rects: Vec<(usize, [i32; 4])> = Vec::new();
+            for (i, r) in [left, right].iter().enumerate() {
+                rects.extend(tiles(*r).into_iter().map(|t| (i, t)));
+            }
+            if with_toast {
+                rects.extend(tiles(toast).into_iter().map(|t| (2, t)));
+            }
+            let mut sprites: Vec<TextDraw> = rects
+                .iter()
+                .map(|(_, [x, y, w, h])| stage_quad(o, s, *x, *y, *w, *h))
+                .collect();
+            let before = sprites.clone();
+            apply_windows(
+                UiLayoutPreset::WideLarge,
+                UiGroup::Shop,
+                &frame,
+                &mut [&mut sprites],
+                ws,
+            );
+            (rects, before, sprites)
+        };
+        let plain = [win(left, WindowRole::Open), win(right, WindowRole::Open)];
+        let (_, _, alone) = run(&plain, false);
+        let with = [
+            win(left, WindowRole::Open),
+            win(right, WindowRole::Open),
+            win(toast, WindowRole::Modal),
+        ];
+        let (rects, before, placed) = run(&with, true);
+        // The columns stand where they stood without the toast.
+        for k in 0..alone.len() {
+            assert_eq!(placed[k].dst, alone[k].dst, "column tile {k} moved");
+        }
+        // The toast's tiles keep their spacing: one shift and one scale.
+        let toast_tiles: Vec<(TextDraw, TextDraw)> = rects
+            .iter()
+            .zip(before.iter().zip(&placed))
+            .filter(|((i, _), _)| *i == 2)
+            .map(|(_, (b, a))| (*b, *a))
+            .collect();
+        let (b0, a0) = toast_tiles[0];
+        let k = a0.dst.2 as f32 / b0.dst.2 as f32;
+        for (b, a) in &toast_tiles {
+            let want_x = a0.dst.0 as f32 + (b.dst.0 - b0.dst.0) as f32 * k;
+            let want_y = a0.dst.1 as f32 + (b.dst.1 - b0.dst.1) as f32 * k;
+            assert!(
+                (a.dst.0 as f32 - want_x).abs() <= 1.0 && (a.dst.1 as f32 - want_y).abs() <= 1.0,
+                "the toast parts: {:?} from {:?}",
+                a.dst,
+                b.dst
+            );
+        }
+    }
+
     #[test]
     fn leaving_and_parked_windows_leave_the_open_screen_in_place() {
         let frame = LayoutFrame::new(1708, 960, 1708);
@@ -2076,6 +2298,7 @@ mod tests {
             drawn: [16, 16, 120, 110],
             home: [16, 16, 120, 110],
             role: WindowRole::Open,
+            reach: None,
         };
         let draws = |ws: &[WindowElement], extra: &[[i32; 4]]| {
             let mut sprites = vec![stage_quad(o, 4, 16, 16, 120, 110)];
@@ -2100,6 +2323,7 @@ mod tests {
                 drawn: [136, y, 176, 228],
                 home: [136, 8, 176, 228],
                 role: WindowRole::Leaving,
+                reach: None,
             };
             assert_eq!(draws(&[open, leaving], &[[136, y, 176, 228]]), alone);
         }
@@ -2109,6 +2333,7 @@ mod tests {
             drawn: [6, 232, 308, 124],
             home: [6, 8, 308, 228],
             role: WindowRole::Parked,
+            reach: None,
         };
         assert_eq!(draws(&[open, parked], &[]), alone);
         // A window mid-slide counts where it rests: the column holds still
@@ -2119,6 +2344,7 @@ mod tests {
                 drawn: [x, 130, 120, 60],
                 home: [16, 130, 120, 60],
                 role: WindowRole::Open,
+                reach: None,
             };
             let mut sprites = vec![
                 stage_quad(o, 4, 16, 16, 120, 110),
@@ -2149,11 +2375,13 @@ mod tests {
             drawn: [16, y, 120, 100],
             home: [16, 124, 120, 100],
             role,
+            reach: None,
         };
         let top = WindowElement {
             drawn: [16, 4, 120, 100],
             home: [16, 4, 120, 100],
             role: WindowRole::Open,
+            reach: None,
         };
         let place = |y: i32, measured: bool| {
             let whole = vec![
@@ -2202,6 +2430,7 @@ mod tests {
             drawn: [6, 34, 96, 54],
             home: [6, 34, 96, 54],
             role: WindowRole::Open,
+            reach: None,
         }];
         let mut placed = std::collections::BTreeSet::new();
         for x in -2..=6 {
@@ -2346,8 +2575,59 @@ mod tests {
         apply_spec(&set.wide, UiGroup::Battle, &frame, &mut [&mut d]);
         let e = (frame.extra * 4.0).round() as i32;
         assert_eq!(d[0].dst.0, o.0 + 200 * 4 - e);
-        // A misspelled key is refused, not ignored.
+        // A misspelled preset or group is refused, not ignored.
         assert!(LayoutFile::from_toml("[wide.batle]\njoin = \"overlap\"").is_err());
+        // A misspelled key inside a rule loads, and is named for the log.
+        let text = "[[wide.battle.rules]]\nname = \"a\"\nscal = 2.0\n";
+        assert!(LayoutFile::from_toml(text).is_ok());
+        let ignored = LayoutFile::ignored_keys(text);
+        assert_eq!(ignored.len(), 1);
+        assert!(ignored[0].starts_with("wide.battle.rules[0].scal:"));
+    }
+
+    /// The pack validator's key lists (`ui_layout_keys`) are this module's
+    /// serde fields, so a key added here is never reported as unknown.
+    #[test]
+    fn the_validators_layout_keys_are_the_serde_fields() {
+        use legaia_expansion_format::ui_layout_keys as k;
+        let keys = |v: toml::Value| -> Vec<String> {
+            let mut out: Vec<String> = v.as_table().unwrap().keys().cloned().collect();
+            out.sort();
+            out
+        };
+        let sorted = |s: &[&str]| -> Vec<String> {
+            let mut out: Vec<String> = s.iter().map(|x| x.to_string()).collect();
+            out.sort();
+            out
+        };
+        let rule = LayoutRule {
+            pull_unscaled: Some(1.0),
+            snap: Some(1),
+            keep: Some([0, 0, 1, 1]),
+            ..Default::default()
+        };
+        assert_eq!(
+            keys(toml::Value::try_from(&rule).unwrap()),
+            sorted(k::RULE_FIELDS)
+        );
+        let group = GroupRules {
+            rules: vec![rule],
+            ..Default::default()
+        };
+        assert_eq!(
+            keys(toml::Value::try_from(&group).unwrap()),
+            sorted(k::GROUP_FIELDS)
+        );
+        let spec = LayoutSpec::default();
+        assert_eq!(
+            keys(toml::Value::try_from(&spec).unwrap()),
+            sorted(k::GROUP_KEYS)
+        );
+        let file = LayoutFile::default();
+        let mut presets = keys(toml::Value::try_from(&file).unwrap());
+        presets.push("wide-large".into());
+        presets.sort();
+        assert_eq!(presets, sorted(k::PRESET_KEYS));
     }
 
     #[test]
@@ -2357,11 +2637,13 @@ mod tests {
                 drawn: [16, 16, 120, 120],
                 home: [16, 16, 120, 120],
                 role: WindowRole::Open,
+                reach: None,
             },
             WindowElement {
                 drawn: [136, 8, 168, 226],
                 home: [136, 8, 168, 226],
                 role: WindowRole::Open,
+                reach: None,
             },
         ];
         // Each window's fill as abutting 32-pixel tiles, as the menus draw.

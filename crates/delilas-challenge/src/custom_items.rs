@@ -33,31 +33,41 @@
 //! are left alone). The menu validator's own class table (`0x80014D70`)
 //! points both at the existing always-usable arm `0x80040204`.
 //!
-//! New code lives across six verified-dead SCUS regions (the same
+//! New code lives across seven verified-dead SCUS regions (the same
 //! unreferenced-function cave discipline as [`crate::dome`], plus
-//! a **cold-boot** verification pass - see [`FURY_ARM_VA`] for the
-//! boot-live libapi slot that falsified the seventh):
+//! a **cold-boot** verification pass - see [`MPSKIP_VA`] for the
+//! boot-live libapi slot that falsified an earlier one):
 //!
 //! | Region | Home | Contents |
 //! |---|---|---|
 //! | `0x80025054` | unreferenced actor-template tick | elixir arm |
 //! | `0x8003EDAC` | unreferenced CD mode toggle | conversion stage 1 |
 //! | `0x8003F210` | unreferenced CD re-seek arm | conversion stage 2 + the three item names |
-//! | `0x8004209C` | the unreachable class-14 Point Card arm | Fury Bloom arm + the MP-deduct skip + descriptions |
+//! | `0x80035764` | unreferenced text-actor buffer release | Fury Bloom arm |
+//! | `0x80055974` | unreferenced read-start helper | the MP-deduct skip + descriptions |
 //! | `0x800352EC` | tail of the dome's AI-block cave (words 30..47) | the reward grant |
 //! | `0x80026100` | tail of the dome's display cave (words 9..15) | the free-cast flag |
+//!
+//! The applier's class-14 arm `0x8004209C` is **not** a cave, though no
+//! effect descriptor names class 14: it is the Point Card strike, which the
+//! battle action state `0x3E` reaches by item id (`actor[+0x1DF] == 0xFE` at
+//! `0x801E4080` forces selector `0x0E`). An earlier layout put the Fury Bloom
+//! arm there, and every Point Card used in battle then ran Fury Bloom - no
+//! damage, the item chime - instead of spending the bank.
 //!
 //! Battle-overlay hooks (PROT 0898, same-size): the action-seed category
 //! dispatch at `0x801E2D60` detours through the conversion (a committed
 //! Seru Tear item action becomes `+0x1DE=2` magic casting the user's own
 //! Ra-Seru summon),
 //! and the summon-leg MP deduct at `0x801E4584` honors the one-shot
-//! free-cast flag. Arena-overlay hook (PROT 0977): the settle's post-payout
-//! `s0` reload at `0x801D114C` detours through the grant, which gives the
-//! three items once per winning course-3 settle (the same latch-gated arm
-//! that pays the 5000 coins; the retail War God Icon give at `0x801D1140`
-//! is the precedent and has already clobbered the caller-saved registers on
-//! its own path, so the grant's `jal`s are safe).
+//! free-cast flag. Arena-overlay hook (PROT 0977): the settle's `lui s0`
+//! at `0x801D1148` detours through the grant, which gives the three items
+//! once per winning course-3 settle. `0x801D1148` is a join that won, lost
+//! and abandoned settles all reach, so the grant tests the cleared latch
+//! `DAT_801D1ADC` (the gate on the 5000-coin payout) as well as the course;
+//! the retail War God Icon give at `0x801D1140` is the precedent and has
+//! already clobbered the caller-saved registers on its own path, so the
+//! grant's `jal`s are safe.
 
 use anyhow::{Result, bail};
 
@@ -152,9 +162,31 @@ pub const CONV2_REGION_CAPACITY: usize = 32 * 4;
 pub const CONV2_ORIG_HEAD: u32 = 0x8F82_0988; // lw v0,0x988(gp)
 const CONV2_ORIG_WORD1: u32 = 0x27BD_FFE8; // addiu sp,sp,-0x18
 
-/// Fury Bloom + MP-skip home: the class-14 Point Card arm - reachable
-/// code with no reachable data (`docs/formats/item-effect-table.md`); 65
-/// words ending at the class-0x82 arm `0x800421A0`.
+/// Fury Bloom home: `FUN_80035764`, the text-actor buffer release by id -
+/// 38 instructions with zero references of any form in any image
+/// (`find-address-word-refs.py --prot`; `scripts/ci/port-catalog-ignore.toml`
+/// `[unreferenced]`), opening on the word after the previous routine's
+/// `jr ra` epilogue.
+///
+/// Not the applier's class-14 arm `0x8004209C`, which an earlier layout
+/// claimed as "reachable code with no reachable data": the Point Card
+/// reaches it by item id (see the module docs), so
+/// [`STRIKE_ARM_VA`]..[`STRIKE_ARM_END_VA`] must stay retail.
+pub const FURY_ARM_VA: u32 = 0x8003_5764;
+pub const FURY_REGION_CAPACITY: usize = 38 * 4;
+pub const FURY_ORIG_HEAD: u32 = 0x27BD_FFE8; // addiu sp,sp,-0x18
+const FURY_ORIG_WORD1: u32 = 0xAFB0_0010; // sw s0,0x10(sp)
+
+/// The Point Card strike, `FUN_800402F4`'s jump-table entry 14: live, and
+/// off limits to every cave.
+pub const STRIKE_ARM_VA: u32 = 0x8004_209C;
+/// One past the strike arm (the class-`0x82` arm starts here).
+pub const STRIKE_ARM_END_VA: u32 = 0x8004_21A0;
+
+/// MP-skip + description home: `FUN_80055974`, the read-start helper - 30
+/// instructions with zero references of any form in any image (same sweep
+/// as [`FURY_ARM_VA`]), opening on the word after the previous routine's
+/// `jr ra` epilogue.
 ///
 /// The MP-skip's first home, the "unreferenced" libapi VBlank-tier slot
 /// `FUN_800605C8`, is **boot-live**: the kernel/libapi init invokes it
@@ -163,12 +195,10 @@ const CONV2_ORIG_WORD1: u32 = 0x27BD_FFE8; // addiu sp,sp,-0x18
 /// see - every library save state postdates boot. Cold-boot bisect
 /// (`autorun_boot_watch.lua`) pinned it; that region must never be
 /// claimed as a cave.
-pub const FURY_ARM_VA: u32 = 0x8004_209C;
-pub const FURY_REGION_CAPACITY: usize = 65 * 4;
-pub const FURY_ORIG_HEAD: u32 = 0x3C02_8008; // lui v0,0x8008
-const FURY_ORIG_WORD1: u32 = 0x2446_4140; // addiu a2,v0,0x4140
-/// The MP-skip packs after the Fury Bloom arm inside the class-14 region.
-pub const MPSKIP_VA: u32 = FURY_ARM_VA + 35 * 4;
+pub const MPSKIP_VA: u32 = 0x8005_5974;
+pub const MPSKIP_REGION_CAPACITY: usize = 30 * 4;
+const MPSKIP_ORIG_HEAD: u32 = 0x3C02_8008; // lui v0,0x8008
+const MPSKIP_ORIG_WORD1: u32 = 0x8C42_BD08; // lw v0,-0x42f8(v0)
 
 /// Grant home: words 30..47 of the dome's AI-block cave (`FUN_80035274` -
 /// the dome's main block uses words 0..29; the tail keeps its retail bytes).
@@ -193,9 +223,9 @@ pub const FREECAST_FLAG_VA: u32 = DISPLAY_TAIL_VA;
 pub const SERU_NAME_VA: u32 = CONV2_VA + 21 * 4;
 pub const FURY_NAME_VA: u32 = CONV2_VA + 25 * 4;
 pub const ELIXIR_NAME_VA: u32 = CONV2_VA + 28 * 4;
-pub const ELIXIR_DESC_VA: u32 = FURY_ARM_VA + 45 * 4;
-pub const SERU_DESC_VA: u32 = FURY_ARM_VA + 51 * 4;
-pub const FURY_DESC_VA: u32 = FURY_ARM_VA + 58 * 4;
+pub const ELIXIR_DESC_VA: u32 = MPSKIP_VA + 10 * 4;
+pub const SERU_DESC_VA: u32 = MPSKIP_VA + 16 * 4;
+pub const FURY_DESC_VA: u32 = MPSKIP_VA + 23 * 4;
 
 pub const ELIXIR_NAME: &[u8] = b"Nature's Elixir\0";
 pub const ELIXIR_DESC: &[u8] = b"Restores full HP & MP.\0";
@@ -248,17 +278,32 @@ const MP_EXIT_VA: u32 = 0x801E_6814;
 pub use crate::dome::ARENA_OVERLAY_PROT_INDEX;
 const ARENA_BASE_VA: u32 = 0x801C_E818;
 
-/// The settle's post-payout `s0` staging at `0x801D114C` / the `jal
-/// 0x800266e0` at `0x801D1150`. Both winning paths flow through here with
-/// `s0` already `lui`'d (`0x801D1148`, or the Seru arm's delay slot at
-/// `0x801D1138`); the loss / ran-away arms never reach it.
-pub const GRANT_HOOK_VA: u32 = 0x801D_114C;
-pub const GRANT_HOOK_ORIG: u32 = addiu(S0, S0, 0x56c);
-pub const GRANT_HOOK_DELAY_ORIG: u32 = jal(0x8002_66E0);
-const GRANT_DISPLACED_JAL: u32 = jal(0x8002_66E0);
-/// The `move a0,s0` in the displaced jal's delay slot (replayed).
-const GRANT_DISPLACED_DELAY: u32 = addu(A0, S0, ZERO);
-const GRANT_RETURN_VA: u32 = 0x801D_1158;
+/// The settle's `lui s0,0x8007` at `0x801D1148` - the join every settle
+/// reaches except the Seru-owned Master arm (which branches to `0x801D114C`
+/// with the `lui` in its delay slot). It is a join, not a winning arm: the
+/// latch-down branch at `0x801D10DC` (a lost leg, a run, a give-up) lands
+/// here too, so the grant tests the cleared latch itself. Replaced with `j
+/// GRANT_VA`; the stock `addiu s0,s0,0x56c` after it runs in the delay slot
+/// on a half-built `s0` and the grant rebuilds both halves.
+pub const GRANT_HOOK_VA: u32 = 0x801D_1148;
+pub const GRANT_HOOK_ORIG: u32 = lui(S0, 0x8007);
+/// The stock word after the hook (the jump's delay slot, left in place) -
+/// a second build fingerprint.
+pub const GRANT_HOOK_DELAY_ORIG: u32 = addiu(S0, S0, 0x56c);
+/// Where the grant rejoins: the settle's stock `jal 0x800266E0`, whose own
+/// delay slot (`move a0,s0`) still follows it.
+const GRANT_RETURN_VA: u32 = 0x801D_1150;
+
+/// The superseded hook site, `0x801D114C` (`addiu s0,s0,0x56c`, then the
+/// `jal 0x800266E0` its two-word detour displaced). That grant tested only
+/// the course, so a **lost** Delilas contest handed out the reward too. An
+/// image patched with it is upgraded in place ([`plan_grant`]): the two
+/// stock words come back and the hook moves to [`GRANT_HOOK_VA`].
+pub const LEGACY_GRANT_HOOK_VA: u32 = 0x801D_114C;
+const LEGACY_GRANT_HOOK_WORDS: [u32; 2] = [addiu(S0, S0, 0x56c), jal(0x8002_66E0)];
+/// The arena overlay's cleared latch (`DAT_801D1ADC`): raised only on
+/// *course exhausted and survived*, dropped by a run.
+const WIN_LATCH_VA: u32 = 0x801D_1ADC;
 
 /// Assemble the elixir arm (entered via `APPLY_JT[0x48]`, inside
 /// `FUN_800402F4`'s frame: `s3` = target slot, `s6` = tier, the four
@@ -475,39 +520,41 @@ pub fn assemble_fury_arm() -> Vec<u32> {
     words
 }
 
-/// Assemble the reward grant (entered by `j` from [`GRANT_HOOK_VA`]; `s0`
-/// holds the `lui 0x8007` both winning paths staged). Re-tests course 3
-/// from the settle's own course global, gives one of each `items` id, then
-/// replays the displaced `addiu` + `jal` pair and rejoins the settle. `ra`
-/// is frame-saved by the settle (it `jal`s two words later in retail) and
-/// the retail War God give on the fall-through path has already clobbered
+/// Assemble the reward grant (entered by `j` from [`GRANT_HOOK_VA`]). Gives
+/// one of each `items` id when the settle is a **won** course-3 contest -
+/// the cleared latch up and the course global 3 - then rebuilds `s0`
+/// (`0x8007056C`, the `lui` the hook displaced plus the `addiu` its delay
+/// slot ran on a half-built value) and rejoins the stock `jal 0x800266E0`.
+/// `ra` is frame-saved by the settle (it `jal`s right after) and the
+/// retail War God give on the fall-through path has already clobbered
 /// `v0/v1/a0/a2/a3` here, so no register needs preserving.
 pub fn assemble_grant_routine_for(items: &[u8]) -> Vec<u32> {
     assert!(!items.is_empty(), "grant needs at least one item");
-    // Head (5 words + branch delay) then 3 words per item (the first item's
-    // count-set rides the branch delay), then the 4-word rejoin tail.
-    let out = 3 * items.len() + 5;
+    // Head (8 words: two loads, two branches, the first item's count in the
+    // second branch's delay), 3 words per item less the first's count,
+    // then the 2-word rejoin.
+    let out = 3 * items.len() + 7;
     let mut words = vec![
-        addiu(S0, S0, 0x56c),                // 0: replay the displaced addiu
-        lui(T0, hi(COURSE_GLOBAL_VA)),       // 1
-        lw(T1, T0, lo(COURSE_GLOBAL_VA)),    // 2
-        addiu(T2, ZERO, 3),                  // 3
-        bne(T1, T2, (out - (4 + 1)) as i16), // 4: not the Delilas course
-        addiu(A1, ZERO, 1),                  // 5: (delay) count = 1
+        lui(T0, hi(COURSE_GLOBAL_VA)),         // 0
+        lw(T1, T0, lo(COURSE_GLOBAL_VA)),      // 1: course
+        lw(T2, T0, lo(WIN_LATCH_VA)),          // 2: cleared latch
+        lui(S0, 0x8007),                       // 3: the displaced lui
+        beq(T2, ZERO, (out - (4 + 1)) as i16), // 4: lost / ran -> OUT
+        addiu(T3, ZERO, 3),                    // 5: (delay)
+        bne(T1, T3, (out - (6 + 1)) as i16),   // 6: not the Delilas course
+        addiu(A1, ZERO, 1),                    // 7: (delay) count = 1
     ];
     for (i, &id) in items.iter().enumerate() {
         if i > 0 {
-            words.push(addiu(A1, ZERO, 1)); // count = 1 (clobbered by the give)
+            words.push(addiu(A1, ZERO, 1)); // count = 1
         }
         words.push(jal(GIVE_ITEM_VA));
         words.push(addiu(A0, ZERO, id as u16)); // (delay) item id
     }
-    // OUT (idx `out`): replay the displaced jal + delay, rejoin.
-    words.push(GRANT_DISPLACED_JAL);
-    words.push(GRANT_DISPLACED_DELAY); // (delay) move a0,s0
+    // OUT (idx `out`): rejoin at the stock jal, finishing `s0` on the way.
     words.push(j(GRANT_RETURN_VA));
-    words.push(nop()); // (delay)
-    debug_assert_eq!(words.len(), out + 4);
+    words.push(GRANT_HOOK_DELAY_ORIG); // (delay) addiu s0,s0,0x56c
+    debug_assert_eq!(words.len(), out + 2);
     words
 }
 
@@ -573,7 +620,7 @@ fn expect_word(buf: &[u8], off: usize, want: u32, what: &str) -> Result<()> {
 /// One cave region: `(va, capacity, head fingerprints, payload, label)`.
 type CaveRegion = (u32, usize, [u32; 2], Vec<u8>, &'static str);
 
-/// The item set's five cave regions - everything the items themselves need
+/// The item set's six cave regions - everything the items themselves need
 /// (arms, conversion, names, descriptions, the free-cast flag). The grant
 /// cave is *not* here: the reward grant is a separate, per-reward plan
 /// ([`plan_grant`]) so the item set can ship without the Delilas Challenge.
@@ -584,11 +631,11 @@ fn item_set_cave_payloads() -> Vec<CaveRegion> {
     conv2.extend_from_slice(&padded(SERU_NAME));
     conv2.extend_from_slice(&padded(FURY_NAME));
     conv2.extend_from_slice(&padded(ELIXIR_NAME));
-    let mut fury = words_to_bytes(assemble_fury_arm());
-    fury.extend_from_slice(&words_to_bytes(assemble_mp_skip()));
-    fury.extend_from_slice(&padded(ELIXIR_DESC));
-    fury.extend_from_slice(&padded(SERU_DESC));
-    fury.extend_from_slice(&padded(FURY_DESC));
+    let fury = words_to_bytes(assemble_fury_arm());
+    let mut mpskip = words_to_bytes(assemble_mp_skip());
+    mpskip.extend_from_slice(&padded(ELIXIR_DESC));
+    mpskip.extend_from_slice(&padded(SERU_DESC));
+    mpskip.extend_from_slice(&padded(FURY_DESC));
     let tail = 0u32.to_le_bytes().to_vec(); // the free-cast flag cell
     vec![
         (
@@ -617,7 +664,14 @@ fn item_set_cave_payloads() -> Vec<CaveRegion> {
             FURY_REGION_CAPACITY,
             [FURY_ORIG_HEAD, FURY_ORIG_WORD1],
             fury,
-            "Fury Bloom + MP-skip cave (class-14 arm)",
+            "Fury Bloom cave (text-actor release)",
+        ),
+        (
+            MPSKIP_VA,
+            MPSKIP_REGION_CAPACITY,
+            [MPSKIP_ORIG_HEAD, MPSKIP_ORIG_WORD1],
+            mpskip,
+            "MP-skip + descriptions cave (read-start helper)",
         ),
         (
             DISPLAY_TAIL_VA,
@@ -640,7 +694,7 @@ fn grant_cave_region(items: &[u8]) -> CaveRegion {
     )
 }
 
-/// All six cave regions of the full injection (item set + the three-item
+/// All seven cave regions of the full injection (item set + the three-item
 /// grant) - the shape the emulator probe installs.
 fn cave_payloads() -> Vec<CaveRegion> {
     let mut regions = item_set_cave_payloads();
@@ -815,37 +869,88 @@ impl CustomItemsInjection {
 ///
 /// Fingerprinted like [`CustomItemsInjection::plan`]: an unrecognized build
 /// (or an already-claimed cave) is refused rather than corrupted.
+///
+/// An image carrying the superseded grant (hooked at
+/// [`LEGACY_GRANT_HOOK_VA`], which paid the reward on a lost contest too) is
+/// upgraded rather than refused: the legacy hook's two stock words are
+/// restored, the hook moves to [`GRANT_HOOK_VA`], and the cave is rewritten
+/// with the item list the legacy grant already carried (the first grant
+/// variant installed keeps winning, as on a fresh image).
 pub fn plan_grant(scus: &[u8], overlay: &[u8], items: &[u8]) -> Result<CustomItemsInjection> {
-    let (va, capacity, heads, grant, what) = grant_cave_region(items);
+    let aoff = |va: u32| -> Result<usize> {
+        va.checked_sub(ARENA_BASE_VA)
+            .map(|d| d as usize)
+            .ok_or_else(|| anyhow::anyhow!("grant VA {va:#x} below arena base"))
+    };
+    let goff = aoff(GRANT_HOOK_VA)?;
+    let loff = aoff(LEGACY_GRANT_HOOK_VA)?;
+    let off = scus_off(scus, GRANT_VA)?;
+    let legacy = read_word(overlay, loff)? == j(GRANT_VA);
+
+    let mut overlay_writes = Vec::new();
+    let legacy_items;
+    let items = if legacy {
+        expect_word(overlay, loff + 4, nop(), "legacy grant hook delay")?;
+        expect_word(overlay, goff, GRANT_HOOK_ORIG, "grant hook")?;
+        legacy_items = legacy_grant_items(scus, off)?;
+        overlay_writes.push(Write {
+            off: loff,
+            bytes: LEGACY_GRANT_HOOK_WORDS
+                .iter()
+                .flat_map(|w| w.to_le_bytes())
+                .collect(),
+        });
+        &legacy_items[..]
+    } else {
+        expect_word(overlay, goff, GRANT_HOOK_ORIG, "grant hook")?;
+        expect_word(overlay, goff + 4, GRANT_HOOK_DELAY_ORIG, "grant hook delay")?;
+        items
+    };
+
+    let (_, capacity, heads, grant, what) = grant_cave_region(items);
     if grant.len() > capacity {
         bail!(
             "{what}: payload {} bytes exceeds capacity {capacity}",
             grant.len()
         );
     }
-    let off = scus_off(scus, va)?;
-    expect_word(scus, off, heads[0], what)?;
-    expect_word(scus, off + 4, heads[1], what)?;
+    if !legacy {
+        expect_word(scus, off, heads[0], what)?;
+        expect_word(scus, off + 4, heads[1], what)?;
+    }
     let scus_writes = vec![Write { off, bytes: grant }];
-
-    let goff = GRANT_HOOK_VA
-        .checked_sub(ARENA_BASE_VA)
-        .map(|d| d as usize)
-        .ok_or_else(|| anyhow::anyhow!("grant VA below arena base"))?;
-    expect_word(overlay, goff, GRANT_HOOK_ORIG, "grant hook")?;
-    expect_word(overlay, goff + 4, GRANT_HOOK_DELAY_ORIG, "grant hook delay")?;
-    let mut gh = j(GRANT_VA).to_le_bytes().to_vec();
-    gh.extend_from_slice(&nop().to_le_bytes());
-    let overlay_writes = vec![Write {
+    // One word: the stock `addiu` after it stays as the jump's delay slot.
+    overlay_writes.push(Write {
         off: goff,
-        bytes: gh,
-    }];
+        bytes: j(GRANT_VA).to_le_bytes().to_vec(),
+    });
 
     Ok(CustomItemsInjection {
         scus: scus_writes,
         battle: Vec::new(),
         overlay: overlay_writes,
     })
+}
+
+/// The item ids a superseded grant at `off` hands out: each `jal` to the
+/// give routine is followed by its `addiu a0,zero,id` delay slot. Refuses
+/// anything that does not open on the legacy grant's first word.
+fn legacy_grant_items(scus: &[u8], off: usize) -> Result<Vec<u8>> {
+    expect_word(scus, off, addiu(S0, S0, 0x56c), "legacy grant cave")?;
+    let mut ids = Vec::new();
+    for i in 0..GRANT_REGION_CAPACITY / 4 - 1 {
+        if read_word(scus, off + i * 4)? == jal(GIVE_ITEM_VA) {
+            let delay = read_word(scus, off + i * 4 + 4)?;
+            if delay & 0xFFFF_0000 != addiu(A0, ZERO, 0) {
+                bail!("legacy grant cave: unexpected give delay slot {delay:#010x}");
+            }
+            ids.push((delay & 0xFF) as u8);
+        }
+    }
+    if ids.is_empty() {
+        bail!("legacy grant cave gives no item - refusing to patch");
+    }
+    Ok(ids)
 }
 
 /// The SCUS-side half as `(VA, bytes)` pairs for RAM-installing in an
@@ -908,6 +1013,17 @@ mod tests {
     }
 
     #[test]
+    fn no_cave_touches_the_point_card_strike() {
+        for (va, capacity, _heads, _payload, what) in cave_payloads() {
+            let end = va + capacity as u32;
+            assert!(
+                end <= STRIKE_ARM_VA || va >= STRIKE_ARM_END_VA,
+                "{what} @ {va:#x}..{end:#x} overlaps the Point Card strike"
+            );
+        }
+    }
+
+    #[test]
     fn string_addresses_match_the_payload_layout() {
         assert_eq!(
             SERU_NAME_VA,
@@ -917,10 +1033,6 @@ mod tests {
         assert_eq!(
             ELIXIR_NAME_VA,
             FURY_NAME_VA + padded(FURY_NAME).len() as u32
-        );
-        assert_eq!(
-            MPSKIP_VA,
-            FURY_ARM_VA + bytes_of(assemble_fury_arm()) as u32
         );
         assert_eq!(
             ELIXIR_DESC_VA,
@@ -982,28 +1094,110 @@ mod tests {
         let w = assemble_grant_routine();
         assert_eq!(w.len(), 18);
         assert_eq!(
-            w[0], GRANT_HOOK_ORIG,
-            "grant must replay the displaced addiu"
+            w.len() * 4,
+            GRANT_REGION_CAPACITY,
+            "fills the AI-block tail"
         );
-        assert_eq!(w[14], GRANT_DISPLACED_JAL);
+        // Both gates jump to the rejoin: the cleared latch, then the course.
+        assert_eq!(w[2], lw(T2, T0, lo(WIN_LATCH_VA)));
+        assert_eq!(w[4], beq(T2, ZERO, 11));
+        assert_eq!(w[6], bne(T1, T3, 9));
         assert_eq!(w[16], j(GRANT_RETURN_VA));
+        assert_eq!(w[17], GRANT_HOOK_DELAY_ORIG, "s0 is finished in the delay");
+        assert_eq!(w[3], GRANT_HOOK_ORIG, "the displaced lui is replayed");
     }
 
     #[test]
     fn honey_grant_shape() {
         let w = assemble_grant_routine_for(&[HONEY_ITEM_ID]);
         assert_eq!(w.len(), 12);
-        assert_eq!(w[0], GRANT_HOOK_ORIG, "replay the displaced addiu");
-        // The not-course-3 branch lands exactly on the rejoin tail.
-        assert_eq!(w[4], bne(T1, T2, 3));
-        assert_eq!(w[6], jal(GIVE_ITEM_VA));
-        assert_eq!(w[7], addiu(A0, ZERO, HONEY_ITEM_ID as u16));
-        assert_eq!(w[8], GRANT_DISPLACED_JAL);
+        assert_eq!(w[4], beq(T2, ZERO, 5));
+        assert_eq!(w[6], bne(T1, T3, 3));
+        assert_eq!(w[8], jal(GIVE_ITEM_VA));
+        assert_eq!(w[9], addiu(A0, ZERO, HONEY_ITEM_ID as u16));
         assert_eq!(w[10], j(GRANT_RETURN_VA));
-        assert!(
-            w.len() * 4 <= GRANT_REGION_CAPACITY,
-            "honey grant must fit the AI-block tail cave"
+    }
+
+    /// A stand-in arena overlay and SCUS image holding just the words the
+    /// grant planner reads.
+    fn grant_images(legacy: Option<&[u8]>) -> (Vec<u8>, Vec<u8>) {
+        let mut overlay = vec![0u8; 0x3000];
+        let put = |buf: &mut Vec<u8>, off: usize, w: u32| {
+            buf[off..off + 4].copy_from_slice(&w.to_le_bytes())
+        };
+        let g = (GRANT_HOOK_VA - ARENA_BASE_VA) as usize;
+        put(&mut overlay, g, GRANT_HOOK_ORIG);
+        put(&mut overlay, g + 4, GRANT_HOOK_DELAY_ORIG);
+        put(&mut overlay, g + 8, LEGACY_GRANT_HOOK_WORDS[1]);
+        // A minimal PS-X EXE: text at 0x80010000, 0x40000 bytes.
+        let mut scus = vec![0u8; 0x800 + 0x4_0000];
+        scus[..8].copy_from_slice(b"PS-X EXE");
+        put(&mut scus, 0x18, 0x8001_0000);
+        put(&mut scus, 0x1C, 0x4_0000);
+        let c = 0x800 + (GRANT_VA - 0x8001_0000) as usize;
+        put(&mut scus, c, GRANT_ORIG_HEAD);
+        put(&mut scus, c + 4, GRANT_ORIG_WORD1);
+        if let Some(items) = legacy {
+            // The superseded layout: a two-word detour at 0x801D114C and a
+            // grant that opened on the replayed addiu.
+            put(&mut overlay, g + 4, j(GRANT_VA));
+            put(&mut overlay, g + 8, nop());
+            let mut old = vec![addiu(S0, S0, 0x56c), lui(T0, hi(COURSE_GLOBAL_VA))];
+            for &id in items {
+                old.extend([
+                    addiu(A1, ZERO, 1),
+                    jal(GIVE_ITEM_VA),
+                    addiu(A0, ZERO, id as u16),
+                ]);
+            }
+            for (i, w) in old.iter().enumerate() {
+                put(&mut scus, c + i * 4, *w);
+            }
+        }
+        (scus, overlay)
+    }
+
+    #[test]
+    fn grant_hooks_the_join_with_one_word() {
+        let (scus, overlay) = grant_images(None);
+        let plan = plan_grant(&scus, &overlay, CUSTOM_ITEM_IDS).unwrap();
+        assert_eq!(
+            plan.overlay,
+            vec![Write {
+                off: (GRANT_HOOK_VA - ARENA_BASE_VA) as usize,
+                bytes: j(GRANT_VA).to_le_bytes().to_vec(),
+            }]
         );
+        assert_eq!(plan.scus.len(), 1);
+        assert!(plan.battle.is_empty());
+    }
+
+    #[test]
+    fn legacy_grant_is_upgraded_keeping_its_items() {
+        let (scus, overlay) = grant_images(Some(&[HONEY_ITEM_ID]));
+        // Asked for the custom items, the image keeps the Honey it carries.
+        let plan = plan_grant(&scus, &overlay, CUSTOM_ITEM_IDS).unwrap();
+        let restore = Write {
+            off: (LEGACY_GRANT_HOOK_VA - ARENA_BASE_VA) as usize,
+            bytes: LEGACY_GRANT_HOOK_WORDS
+                .iter()
+                .flat_map(|w| w.to_le_bytes())
+                .collect(),
+        };
+        assert_eq!(
+            plan.overlay[0], restore,
+            "the legacy hook's stock words return"
+        );
+        assert_eq!(plan.overlay[1].bytes, j(GRANT_VA).to_le_bytes().to_vec());
+        assert_eq!(
+            plan.scus[0].bytes,
+            words_to_bytes(assemble_grant_routine_for(&[HONEY_ITEM_ID]))
+        );
+        // A claimed cave that is not a legacy grant is still refused.
+        let (mut scus, overlay) = grant_images(Some(&[HONEY_ITEM_ID]));
+        let c = 0x800 + (GRANT_VA - 0x8001_0000) as usize;
+        scus[c..c + 4].copy_from_slice(&nop().to_le_bytes());
+        assert!(plan_grant(&scus, &overlay, CUSTOM_ITEM_IDS).is_err());
     }
 
     #[test]

@@ -38,9 +38,19 @@ pub(super) struct BattleGhostUpload {
 pub(super) struct PosedFrame {
     pub posed_overrides: Vec<Option<UploadedVramMesh>>,
     pub player_color_posed: Option<UploadedColorMesh>,
+    /// The field player's posed halves stand where the GTE puts them, in
+    /// world space (`ExactActorPlace`): drawn through the camera alone.
+    pub player_exact: bool,
     /// Each battle body's untextured half this frame, by actor slot
     /// (`build_battle_body_color_meshes`).
     pub battle_color_posed: Vec<Option<UploadedColorMesh>>,
+    /// Per actor slot: its `battle_color_posed` half stands where the GTE
+    /// puts it, in the battle's world-scaled render frame (`ActorGtePlace::battle`).
+    pub battle_color_exact: Vec<bool>,
+    /// Per actor slot: its `posed_overrides` mesh stands where the GTE puts
+    /// it (the field player, a PSX-mode battle body): drawn through the
+    /// camera alone.
+    pub posed_exact: Vec<bool>,
     pub battle_ghost_uploads: Vec<BattleGhostUpload>,
     pub posed_prop_baked_v: Vec<(usize, Mat4, Option<usize>)>,
     pub posed_prop_baked_c: Vec<(usize, Mat4, Option<usize>)>,
@@ -367,8 +377,9 @@ impl PlayWindowApp {
         // For each active actor with a tmd_binding and a current
         // pose_frame, regenerate and re-upload the posed mesh.
         // posed_overrides[slot] replaces the slot's meshes[tmd_binding] when present.
-        let (posed_overrides, player_color_posed) = self.build_posed_actor_overrides(r);
-        let battle_color_posed = self.build_battle_body_color_meshes(r);
+        let (posed_overrides, player_color_posed, player_exact, posed_exact) =
+            self.build_posed_actor_overrides(r);
+        let (battle_color_posed, battle_color_exact) = self.build_battle_body_color_meshes(r);
         // Arts after-image ghosts: the actor's mesh at rate-scheduled
         // historical poses, flat-coloured additive (retail FUN_80049348;
         // kernel `engine-battle::battle_afterimage`). Empty outside a
@@ -466,7 +477,10 @@ impl PlayWindowApp {
         PosedFrame {
             posed_overrides,
             player_color_posed,
+            player_exact,
             battle_color_posed,
+            battle_color_exact,
+            posed_exact,
             battle_ghost_uploads,
             posed_prop_baked_v,
             posed_prop_baked_c,
@@ -760,10 +774,12 @@ impl PlayWindowApp {
         //    camera only - cutscene framing is authored, the debug
         //    orbit is a dev vantage, and battle / world map / boot UI
         //    frame their own subjects.
-        // 2. The **strength ramp** (`field_occlusion::FadeRamp`, the
-        //    one the browser play page steps too): ease toward the gate
-        //    verdict so the screen-door dissolves in/out instead of
-        //    popping while the gate flips at cover edges.
+        // 2. The **strength ramp** and the **mesh set**
+        //    (`field_occlusion::FadeFrame`, the one the browser play page
+        //    steps too): ease toward the gate verdict so the screen-door
+        //    dissolves in/out instead of popping while the gate flips at
+        //    cover edges, and keep the draws that hide the player - the
+        //    only ones `push_field_env` lets the fade dissolve.
         //
         // The staged focus is the player's body centre: the floor
         // tier under the actor (the same sampler the follow camera
@@ -795,10 +811,10 @@ impl PlayWindowApp {
             .flatten();
         let mut occl_staged = false;
         if let Some(centre) = occl_focus {
-            let fully_hidden = (arming == FadeArming::Armed)
+            let verdict = (arming == FadeArming::Armed)
                 .then(|| self.field_follow_camera_eye())
                 .flatten()
-                .map(|eye| {
+                .and_then(|eye| {
                     if std::env::var_os("LEGAIA_OCCL_DEBUG").is_some() {
                         let hits = self.field_occluders.sample_hits(eye.to_array(), centre);
                         // A correct eye is the centre of projection: its
@@ -839,17 +855,21 @@ impl PlayWindowApp {
                         world,
                         cells.as_ref(),
                     );
+                    // The gate and the draws that hide the player in one:
+                    // only those may dissolve (`FadeDraws`, tested per draw
+                    // in `push_field_env`).
                     self.field_occluders
-                        .fully_occluded_where(eye.to_array(), centre, |d| gate.drawn(d))
-                })
-                .unwrap_or(false);
-            let mut ramp = self.occl_fade_strength.get();
-            let staged = ramp.step(fully_hidden);
-            self.occl_fade_strength.set(ramp);
+                        .occluding_draws_where(eye.to_array(), centre, |d| gate.drawn(d))
+                });
+            let staged = self.occl_fade.borrow_mut().step(verdict);
             if let Some(s) = staged {
                 let clip = cam * Vec4::new(centre[0], centre[1], centre[2], 1.0);
                 if std::env::var_os("LEGAIA_OCCL_DEBUG").is_some() {
-                    log::info!("occl-gate: staging focus clip {:?} strength {s:.2}", clip);
+                    log::info!(
+                        "occl-gate: staging focus clip {:?} strength {s:.2} over {} draw keys",
+                        clip,
+                        self.occl_fade.borrow().draws().len()
+                    );
                 }
                 // The fade circle is authored in world units, so the
                 // renderer needs this camera's vertical projection
@@ -866,7 +886,7 @@ impl PlayWindowApp {
                 occl_staged = true;
             }
         } else {
-            self.occl_fade_strength.set(Default::default());
+            self.occl_fade.borrow_mut().reset();
         }
         if !occl_staged {
             r.clear_occlusion_focus();
@@ -914,12 +934,23 @@ impl PlayWindowApp {
             // (The `A2` / `4C 51` cue drain that re-targets these
             // players runs per sim tick in the loop above -
             // `Self::drain_anim_cues`.)
+            // PSX mode places each posed body's vertices where the GTE's
+            // integer pipeline puts them, through this frame's camera.
+            let exact = self.exact_actor_place(r, false);
             let verify = std::env::var_os("LEGAIA_POSE_CACHE_VERIFY").is_some();
             let cache = &mut self.npc_pose_cache;
             let verify_poses = &mut self.npc_pose_verify;
             let srcs = &self.npc_anim_srcs;
             let world = &self.session.host.world;
             let tag_vram = self.cpu_vram_base.as_ref();
+            let mut census = self.draw_census.as_mut();
+            let npc_draws = &self.field_npc_draws;
+            // The placed halves persist per slot and are re-placed in place
+            // (`place_npc_exact`); a slot this redraw does not place drops.
+            let exact_meshes = &mut self.npc_exact;
+            let exact_place = &mut self.npc_exact_place;
+            let scratch = self.exact_scratch.get_mut();
+            scratch.placed.clear();
             for (slot, player) in self.npc_clip_players.iter_mut() {
                 let Some((tmd, raw)) = srcs.get(slot) else {
                     continue;
@@ -954,6 +985,46 @@ impl PlayWindowApp {
                     look.as_ref(),
                 );
                 npc_frames.push(key);
+                // The spawn the draw list holds for the slot (the last
+                // entry's, should two share it).
+                if let Some(place) = exact.as_ref()
+                    && let Some(dp) = npc_draws
+                        .iter()
+                        .rev()
+                        .find(|d| d.slot == *slot)
+                        .and_then(|d| world.field_npc_drawn_pose(*slot, d.spawn))
+                {
+                    player.drawn_pose_into(drawn, &mut scratch.pose);
+                    if let Some(l) = look.as_ref() {
+                        legaia_engine_field::actor_look::apply_look(&mut scratch.pose, *l);
+                    }
+                    let morphed = world
+                        .npc_morph_live(*slot)
+                        .then(|| world.npc_morphed_tmd(*slot, tmd))
+                        .flatten();
+                    place.bones_into(&dp, &scratch.pose, &mut scratch.gte);
+                    let gte = &scratch.gte;
+                    let at = |o: usize, v: [i16; 3]| place.world(gte.get(o), v);
+                    place_npc_exact(
+                        r,
+                        *slot,
+                        (tmd, raw),
+                        morphed.as_ref(),
+                        &scratch.pose,
+                        &at,
+                        exact_place,
+                        exact_meshes,
+                        census.as_deref_mut(),
+                    );
+                    scratch.placed.push(*slot);
+                    // The placed halves are what the slot draws
+                    // (`npc_exact` ahead of the memo at the draw site), so
+                    // its memo entry is not built, unless it is there to be
+                    // checked.
+                    if !verify {
+                        continue;
+                    }
+                }
                 // A hit reads no pose (the memo is why this loop is cheap),
                 // unless it is there to be checked.
                 if !verify && cache.contains_key(&key) {
@@ -1014,6 +1085,19 @@ impl PlayWindowApp {
                         raw, &mut vmesh, &mut cmesh, v,
                     );
                 }
+                // `LEGAIA_DIAG_DRAWS`: the posed body's textured half joins
+                // the census, keyed like the memo.
+                if let Some(d) = census.as_mut() {
+                    d.npc.insert(
+                        key,
+                        legaia_engine_system::draw_census::MeshCensus::from_mesh(
+                            &vmesh.positions,
+                            &vmesh.cba_tsb,
+                            &vmesh.colors,
+                            &vmesh.indices,
+                        ),
+                    );
+                }
                 let vm = if vmesh.indices.is_empty() {
                     None
                 } else {
@@ -1042,6 +1126,8 @@ impl PlayWindowApp {
                     cache.insert(key, (vm, cm));
                 }
             }
+            let placed = &self.exact_scratch.get_mut().placed;
+            self.npc_exact.retain(|slot, _| placed.contains(slot));
             // The memo keeps every clip a slot has shown, so a slot switching
             // back to a clip finds its meshes; past `NPC_POSE_CACHE_CAP`
             // entries the clips no slot shows now go, then the rest (a head a
@@ -1068,3 +1154,205 @@ impl PlayWindowApp {
 /// `pose_npc_clips`). `town01`'s wanderers, each with an idle and a walk clip
 /// drawn on the quarter-keyframe grid, level off near 2,400.
 const NPC_POSE_CACHE_CAP: usize = 4096;
+
+/// A posed field actor's vertices placed through the GTE's integer pipeline
+/// (`legaia_render_kernels::gte::ActorGtePlace`, the placement the play page
+/// takes too).
+pub(super) struct ExactActorPlace(legaia_render_kernels::gte::ActorGtePlace);
+
+impl PlayWindowApp {
+    /// The GTE placement this redraw's field bodies take: PSX mode, a field
+    /// scene and a retail camera (`last_frame_field_view`); `None` keeps the
+    /// `f32` skin. `LEGAIA_DIAG_FLOAT_ACTORS=1` keeps it too (a probe).
+    ///
+    /// `world_map` admits the overworld's walk camera too (the player, whom
+    /// the walk draws through the same `FUN_8001B964` chain under the same
+    /// `6x` base matrix; `FieldCameraFrame::field_view` re-expresses its
+    /// frame as a field view).
+    pub(super) fn exact_actor_place(
+        &self,
+        r: &legaia_engine_render::Renderer,
+        world_map: bool,
+    ) -> Option<ExactActorPlace> {
+        let mode = self.session.host.world.mode;
+        (r.psx_mode()
+            && (mode == SceneMode::Field || (world_map && mode == SceneMode::WorldMap))
+            && std::env::var_os("LEGAIA_DIAG_FLOAT_ACTORS").is_none())
+        .then_some(self.last_frame_field_view)
+        .flatten()
+        .map(|v| ExactActorPlace(legaia_render_kernels::gte::ActorGtePlace::new(&v)))
+    }
+}
+
+impl ExactActorPlace {
+    /// The GTE state of each object of the body `pose` stands in, into a
+    /// caller's buffer (cleared and refilled).
+    pub(super) fn bones_into(
+        &self,
+        pose: &legaia_engine_core::world::NpcDrawPose,
+        bones: &[([i16; 3], [i16; 3])],
+        out: &mut Vec<legaia_render_kernels::gte::ActorGteBone>,
+    ) {
+        self.0.bones_at_into(
+            pose.pos,
+            [pose.pitch, pose.yaw, pose.roll],
+            pose.scale,
+            bones,
+            out,
+        );
+    }
+
+    /// [`legaia_render_kernels::gte::ActorGtePlace::bones_at_into`].
+    pub(super) fn bones_at_into(
+        &self,
+        pos: [f32; 3],
+        angles: [u16; 3],
+        scale: f32,
+        bones: &[([i16; 3], [i16; 3])],
+        out: &mut Vec<legaia_render_kernels::gte::ActorGteBone>,
+    ) {
+        self.0.bones_at_into(pos, angles, scale, bones, out);
+    }
+
+    /// [`legaia_render_kernels::gte::ActorGtePlace::world`].
+    pub(super) fn world(
+        &self,
+        bone: Option<&legaia_render_kernels::gte::ActorGteBone>,
+        v: [i16; 3],
+    ) -> [f32; 3] {
+        self.0.world(bone, v)
+    }
+}
+
+/// The buffers a redraw's GTE body placement reuses between frames: the
+/// pose a body shows, its objects' GTE state, and the NPC slots placed.
+#[derive(Default)]
+pub(crate) struct ExactScratch {
+    pub(super) pose: Vec<([i16; 3], [i16; 3])>,
+    pub(super) gte: Vec<legaia_render_kernels::gte::ActorGteBone>,
+    /// A battle body's, beside the field player's `gte` in one frame's
+    /// posed-override pass.
+    pub(super) battle_gte: Vec<legaia_render_kernels::gte::ActorGteBone>,
+    pub(super) placed: Vec<u8>,
+}
+
+/// One GTE-placed NPC's recorded mesh halves (`npc_exact_place`), with the
+/// address and length of the `npc_anim_srcs` bytes they were walked from.
+pub(crate) struct NpcExactPlacement {
+    src: (usize, usize),
+    placement: legaia_tmd::mesh::PosedPlacement,
+}
+
+/// Place NPC `slot`'s posed body where the GTE puts it (`at`) and stand its
+/// halves in `meshes`. The halves the TMD emits are recorded once per
+/// source (`places`) and re-placed in place, their vertices written over
+/// the slot's own buffers; the bytes are the posed builders' for the same
+/// hook (`PosedPlacement`). A live morph re-stages the TMD's corners, so a
+/// morphed body is built and uploaded whole, as it always was.
+#[allow(clippy::too_many_arguments)]
+fn place_npc_exact(
+    r: &legaia_engine_render::Renderer,
+    slot: u8,
+    (tmd, raw): (&legaia_tmd::Tmd, &[u8]),
+    morphed: Option<&legaia_tmd::Tmd>,
+    pose: &[([i16; 3], [i16; 3])],
+    at: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+    places: &mut std::collections::HashMap<u8, NpcExactPlacement>,
+    meshes: &mut std::collections::HashMap<u8, NpcPosedHalves>,
+    census: Option<&mut crate::window::app_state::DrawCensusDiag>,
+) {
+    let record = |c: &mut crate::window::app_state::DrawCensusDiag,
+                  v: &legaia_tmd::mesh::VramMesh| {
+        c.npc_exact.insert(
+            slot,
+            legaia_engine_system::draw_census::MeshCensus::from_mesh(
+                &v.positions,
+                &v.cba_tsb,
+                &v.colors,
+                &v.indices,
+            ),
+        );
+    };
+    let upload_vram = |v: &legaia_tmd::mesh::VramMesh| {
+        (!v.indices.is_empty())
+            .then(|| {
+                r.upload_vram_mesh(
+                    &v.positions,
+                    &v.uvs,
+                    &v.cba_tsb,
+                    &v.normals,
+                    &v.colors,
+                    &v.indices,
+                )
+                .ok()
+            })
+            .flatten()
+    };
+    let upload_color = |c: &legaia_tmd::mesh::ColorMesh| {
+        (!c.is_empty())
+            .then(|| {
+                r.upload_color_mesh_blended(&c.positions, &c.colors, &c.indices, &c.blend)
+                    .ok()
+            })
+            .flatten()
+    };
+    if let Some(tmd) = morphed {
+        let vmesh = legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(tmd, raw, pose, at);
+        let cmesh = legaia_tmd::mesh::tmd_to_color_mesh_posed_with(tmd, raw, pose, at);
+        if let Some(c) = census {
+            record(c, &vmesh);
+        }
+        meshes.insert(slot, (upload_vram(&vmesh), upload_color(&cmesh)));
+        return;
+    }
+    let src = (raw.as_ptr() as usize, raw.len());
+    let entry = match places.entry(slot) {
+        std::collections::hash_map::Entry::Occupied(e) if e.get().src == src => e.into_mut(),
+        e => {
+            // A new source: its halves are uploaded afresh, never written
+            // over another source's buffers.
+            meshes.remove(&slot);
+            let placed = NpcExactPlacement {
+                src,
+                placement: legaia_tmd::mesh::PosedPlacement::new(tmd, raw, pose),
+            };
+            match e {
+                std::collections::hash_map::Entry::Occupied(mut o) => {
+                    o.insert(placed);
+                    o.into_mut()
+                }
+                std::collections::hash_map::Entry::Vacant(v) => v.insert(placed),
+            }
+        }
+    };
+    let p = &mut entry.placement;
+    p.place(at);
+    if let Some(c) = census {
+        record(c, &p.vram);
+    }
+    let (vm, cm) = meshes.entry(slot).or_insert((None, None));
+    let v = &p.vram;
+    let rewrote = vm.as_mut().is_some_and(|m| {
+        r.rewrite_vram_mesh_positions(
+            m,
+            &v.positions,
+            &v.uvs,
+            &v.cba_tsb,
+            &v.normals,
+            &v.colors,
+            &v.indices,
+        )
+        .is_ok()
+    });
+    if !rewrote {
+        *vm = upload_vram(v);
+    }
+    let c = &p.color;
+    let rewrote = cm.as_mut().is_some_and(|m| {
+        r.rewrite_color_mesh_positions(m, &c.positions, &c.colors, &c.indices, &c.blend)
+            .is_ok()
+    });
+    if !rewrote {
+        *cm = upload_color(c);
+    }
+}

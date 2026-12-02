@@ -1425,3 +1425,26 @@ pub fn battle_ring_marks(
         magic_cursed: status & 0x1000 != 0,
     }
 }
+
+/// The HUD's retained surfaces this frame, as the battle template tick
+/// `FUN_8004DA00` links them (`legaia_engine_battle_loop::frame_clock::HudSurfaces`):
+/// the roster panels, the readout bar, the acting and target plaques, the
+/// move name and the message bar, each read off the predicate its draw
+/// takes.
+pub fn battle_hud_surfaces(
+    world: &legaia_engine_core::world::World,
+) -> legaia_engine_battle_loop::frame_clock::HudSurfaces {
+    let glyphs = |s: String| s.chars().count().min(usize::from(u8::MAX)) as u8;
+    legaia_engine_battle_loop::frame_clock::HudSurfaces {
+        panels: if crate::battle_panels_visible(world) {
+            party_count(world) as u8
+        } else {
+            0
+        },
+        readout: battle_readout_bar_slot(world).is_some(),
+        plaque: crate::battle_active_actor(world).map(|(_, n)| glyphs(n)),
+        target: battle_target_plaque(world).map(|(n, _)| glyphs(n)),
+        move_name: battle_move_name(world).map(glyphs),
+        message: battle_message_bar(world).map(glyphs),
+    }
+}

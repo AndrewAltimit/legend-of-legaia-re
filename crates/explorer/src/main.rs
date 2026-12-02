@@ -54,8 +54,14 @@ fn main() -> eframe::Result {
         .map(PathBuf::from)
         .filter(|p| !p.as_os_str().is_empty() && !p.to_string_lossy().starts_with('-'))
         .or_else(|| std::env::var_os("LEGAIA_EXPLORER_OPEN").map(PathBuf::from));
-    let explorer = Explorer::new(Settings::default_path());
+    let mut explorer = Explorer::new(Settings::default_path());
     let auto = Automation::from_env();
+    // A scripted capture reads the player's settings but writes none back:
+    // its `LEGAIA_EXPLORER_TAB` / `_SELECT` picks would otherwise be the
+    // view the next real start opens on.
+    if auto.screenshot.is_some() {
+        explorer.keep_settings_read_only();
+    }
     // The size the window had when it last closed (the settings file).
     let size = explorer
         .settings

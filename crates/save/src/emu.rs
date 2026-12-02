@@ -1,23 +1,41 @@
 //! Emulator save-container normalization.
 //!
-//! Players export memory-card saves from their emulator in a handful of
-//! containers. This module detects the container, exposes the SC save blocks
-//! inside it (read and in-place write), and preserves the container verbatim
-//! so a round-trip with no edits is **byte-identical** - the baseline contract
-//! for "import your retail save, play, export it back".
+//! Players export memory-card saves from their emulator or card tool in a
+//! handful of containers. This module detects the container **by its
+//! content** (magic, header and size, never the file extension), exposes the
+//! SC save blocks inside it (read and in-place write), and preserves the
+//! container verbatim so a round-trip with no edits is **byte-identical** -
+//! the baseline contract for "import your retail save, play, export it back".
+//! [`convert`] re-wraps a card or one save in another container.
 //!
-//! Accepted containers:
+//! Whole-card containers (fifteen blocks plus the directory):
 //!
-//! - **Raw 128 KiB card image** (`.mcr` / `.mcd` / `.srm` / mednafen's card
-//!   file): `MC` magic at offset 0. The canonical layout
-//!   [`crate::card`] walks.
-//! - **DexDrive** (`.gme`): `123-456-STD` ASCII header, raw card at `+0xF40`.
-//! - **Single-save** (`.mcs`): one 128-byte directory frame followed by the
-//!   save's 8 KiB block(s); block data begins at `+0x80` with the `SC` magic.
+//! - **Raw 128 KiB card image** - `MC` magic at offset 0. What ePSXe
+//!   (`.mcr`), DuckStation and PCSX-Redux (`.mcd`), Mednafen and Beetle
+//!   (`.mcr`), RetroArch (`.srm`) and the `.mc` / `.ps` / `.ddf` / `.mem`
+//!   tools write. The canonical layout [`crate::card`] walks.
+//! - **DexDrive** (`.gme`) - `123-456-STD` header, raw card at `+0xF40`.
+//! - **VGS / Bleem!** (`.vgs`, some `.mem`) - `VgsM` header, raw card at
+//!   `+0x40`.
+//! - **PSP / Vita** (`.vmp`) - `\0PMV` header, raw card at `+0x80`. Signed:
+//!   read only ([`Format::is_signed`]).
 //!
-//! Explicitly **rejected**: PS3 `.psv` exports (`\0VSP` magic). Those are
-//! cryptographically signed; an in-place patch would produce a file the PS3
-//! refuses, so offering it would be a trap. Convert to `.mcr`/`.mcs` first.
+//! Single-save containers (one save, its block(s) addressed as block 1):
+//!
+//! - **PSXGameEdit / Memory Juggler** (`.mcs`, `.ps1`) - the save's 128-byte
+//!   directory frame, then its blocks.
+//! - **Action Replay / GameShark / Xploder / Datel** (`.psx`, `.mcb`,
+//!   `.mcx`, `.pda`) - a 54-byte header (20-byte file name, then the title),
+//!   then the blocks.
+//! - **PS3** (`.psv`) - `\0VSP` header, blocks at `+0x84`. Signed: read only.
+//! - **Raw save** - the blocks alone, `SC` magic at offset 0; the container
+//!   carries no file name.
+//!
+//! The signed containers are read and never written: their header holds a
+//! keyed hash over the payload that this crate does not produce, so an
+//! edited copy would be refused by the console that made it. [`detect`]
+//! (what the hosts mount through, which write in place) refuses them;
+//! [`detect_any`] accepts them for reading and conversion.
 //!
 //! A card image carries **two** checksums and an SC-block edit has to keep
 //! both: the per-directory-frame XOR (frame byte `0x7F`), which block-byte
@@ -32,31 +50,135 @@ use anyhow::{Result, bail};
 
 use crate::card::{self, BLOCK_SIZE, CARD_MAGIC, CARD_SIZE, DIR_FRAME_SIZE, SAVE_BLOCK_MAGIC};
 
+pub mod convert;
+
 /// DexDrive `.gme` header size - the raw card image follows it.
 pub const DEXDRIVE_HEADER_SIZE: usize = 0xF40;
 /// DexDrive `.gme` magic prefix.
 pub const DEXDRIVE_MAGIC: &[u8] = b"123-456-STD";
-/// PS3 `.psv` magic prefix (rejected - signed container).
+/// VGS `.vgs` / `.mem` header size - the raw card image follows it.
+pub const VGS_HEADER_SIZE: usize = 0x40;
+/// VGS magic prefix.
+pub const VGS_MAGIC: &[u8] = b"VgsM";
+/// PSP / Vita `.vmp` header size - the raw card image follows it.
+pub const VMP_HEADER_SIZE: usize = 0x80;
+/// PSP / Vita `.vmp` magic prefix (signed container).
+pub const VMP_MAGIC: &[u8] = b"\0PMV";
+/// PS3 `.psv` magic prefix (signed container).
 pub const PSV_MAGIC: &[u8] = b"\0VSP";
+/// PS3 `.psv` header size - the save's blocks follow it.
+pub const PSV_HEADER_SIZE: usize = 0x84;
+/// Offset of the save's 20-byte file name inside a `.psv` header.
+pub const PSV_NAME_OFFSET: usize = 0x64;
+/// Action Replay family header size (`.psx` / `.mcb` / `.mcx` / `.pda`).
+pub const ACTION_REPLAY_HEADER_SIZE: usize = 0x36;
+/// Bytes of the Action Replay header that hold the save's file name.
+pub const ACTION_REPLAY_NAME_LEN: usize = 0x15;
 
 /// Detected save-container format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
-    /// Raw 128 KiB memory-card image (`.mcr` / `.mcd` / `.srm`).
+    /// Raw 128 KiB memory-card image (`.mcr` / `.mcd` / `.srm` / `.mc` / ...).
     RawCard,
     /// DexDrive `.gme` (raw card at [`DEXDRIVE_HEADER_SIZE`]).
     DexDrive,
-    /// Single-save `.mcs` (directory frame + block data at `+0x80`).
+    /// VGS `.vgs` / `.mem` (raw card at [`VGS_HEADER_SIZE`]).
+    Vgs,
+    /// PSP / Vita `.vmp` (raw card at [`VMP_HEADER_SIZE`]); signed.
+    Vmp,
+    /// Single-save `.mcs` / `.ps1` (directory frame + block data at `+0x80`).
     Mcs,
+    /// Single-save Action Replay family (`.psx` / `.mcb` / `.mcx` / `.pda`).
+    ActionReplay,
+    /// Single-save PS3 `.psv`; signed.
+    Psv,
+    /// A save's blocks with no header at all.
+    RawSave,
 }
 
 impl Format {
-    /// Stable lowercase label (`"mcr"`, `"gme"`, `"mcs"`) for UI/JSON use.
+    /// Every format, whole-card containers first.
+    pub const ALL: [Format; 8] = [
+        Format::RawCard,
+        Format::DexDrive,
+        Format::Vgs,
+        Format::Vmp,
+        Format::Mcs,
+        Format::ActionReplay,
+        Format::Psv,
+        Format::RawSave,
+    ];
+
+    /// Stable lowercase label for UI/JSON use; also the file extension a
+    /// written file takes.
     pub fn label(self) -> &'static str {
         match self {
             Format::RawCard => "mcr",
             Format::DexDrive => "gme",
+            Format::Vgs => "vgs",
+            Format::Vmp => "vmp",
             Format::Mcs => "mcs",
+            Format::ActionReplay => "psx",
+            Format::Psv => "psv",
+            Format::RawSave => "raw",
+        }
+    }
+
+    /// The format a [`Self::label`] names.
+    pub fn from_label(label: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.label() == label)
+    }
+
+    /// A human name for the format, with the tools that write it.
+    pub fn description(self) -> &'static str {
+        match self {
+            Format::RawCard => {
+                "Raw memory card (.mcr / .mcd / .srm / .mc): ePSXe, DuckStation, PCSX-Redux, Mednafen, RetroArch"
+            }
+            Format::DexDrive => "DexDrive card (.gme)",
+            Format::Vgs => "VGS / Bleem! card (.vgs / .mem)",
+            Format::Vmp => "PSP / Vita card (.vmp)",
+            Format::Mcs => "Single save (.mcs / .ps1): PSXGameEdit, Memory Juggler, MemcardRex",
+            Format::ActionReplay => {
+                "Single save (.psx / .mcb / .mcx / .pda): Action Replay, GameShark, Xploder, Datel"
+            }
+            Format::Psv => "PS3 single save (.psv)",
+            Format::RawSave => "Raw single save (blocks only, no header)",
+        }
+    }
+
+    /// `true` for a whole-card container (fifteen blocks plus directory).
+    pub fn is_card(self) -> bool {
+        matches!(
+            self,
+            Format::RawCard | Format::DexDrive | Format::Vgs | Format::Vmp
+        )
+    }
+
+    /// `true` for a container whose header signs the payload with a keyed
+    /// hash this crate does not produce (`.vmp`, `.psv`): readable, never
+    /// written.
+    pub fn is_signed(self) -> bool {
+        matches!(self, Format::Vmp | Format::Psv)
+    }
+
+    /// Byte offset of the raw card inside a whole-card container.
+    fn card_base(self) -> usize {
+        match self {
+            Format::DexDrive => DEXDRIVE_HEADER_SIZE,
+            Format::Vgs => VGS_HEADER_SIZE,
+            Format::Vmp => VMP_HEADER_SIZE,
+            _ => 0,
+        }
+    }
+
+    /// Byte offset of block 1's data inside a single-save container.
+    fn save_base(self) -> usize {
+        match self {
+            Format::Mcs => DIR_FRAME_SIZE,
+            Format::ActionReplay => ACTION_REPLAY_HEADER_SIZE,
+            Format::Psv => PSV_HEADER_SIZE,
+            _ => 0,
         }
     }
 }
@@ -64,9 +186,10 @@ impl Format {
 /// One save visible in the container.
 #[derive(Debug, Clone)]
 pub struct SaveRef {
-    /// Block index the save starts at (1..=15; `1` for `.mcs`).
+    /// Block index the save starts at (1..=15; `1` for a single save).
     pub block: u8,
-    /// Product/region code from the directory frame (e.g. `BASCUS-94254...`).
+    /// Product/region code from the directory frame or single-save header
+    /// (e.g. `BASCUS-94254...`); empty for a [`Format::RawSave`].
     pub product_code: String,
     /// `true` when the block bytes start with the `SC` save magic.
     pub has_sc_magic: bool,
@@ -77,112 +200,159 @@ pub struct SaveRef {
 pub struct CardView {
     /// The detected container format.
     pub format: Format,
-    /// Byte offset of the raw card image inside the container
-    /// ([`Format::RawCard`] = 0, [`Format::DexDrive`] = `0xF40`);
-    /// unused for [`Format::Mcs`].
+    /// Byte offset of the raw card image inside a whole-card container
+    /// (`0` for a raw card); unused for a single save.
     card_base: usize,
 }
 
-/// Detect the container format of `bytes`. Errors on unknown containers and
-/// on PS3 `.psv` exports (signed - see the module docs).
+/// Detect the container format of `bytes` for reading **and** in-place
+/// writing. Errors on unknown containers and on the signed `.psv` / `.vmp`
+/// exports (see the module docs); [`detect_any`] reads those too.
 pub fn detect(bytes: &[u8]) -> Result<CardView> {
-    if bytes.starts_with(PSV_MAGIC) {
+    let view = detect_any(bytes)?;
+    if view.format.is_signed() {
         bail!(
-            ".psv (PS3 export) saves are cryptographically signed - an edited copy would be \
-             rejected by the PS3. Export a raw .mcr/.mcs from your emulator instead."
+            ".{} saves are cryptographically signed - an edited copy would be rejected by \
+             the console that made it. Convert it to a raw .mcr card or a .mcs save first.",
+            view.format.label()
         );
     }
-    if bytes.len() >= CARD_SIZE && bytes[..2] == CARD_MAGIC {
-        return Ok(CardView {
-            format: Format::RawCard,
-            card_base: 0,
-        });
+    Ok(view)
+}
+
+/// `true` when `bytes[at..]` holds whole save blocks opening with the `SC`
+/// magic.
+fn blocks_at(bytes: &[u8], at: usize) -> bool {
+    bytes.len() >= at + BLOCK_SIZE
+        && (bytes.len() - at).is_multiple_of(BLOCK_SIZE)
+        && bytes[at..at + 2] == SAVE_BLOCK_MAGIC
+}
+
+/// Detect the container format of `bytes`, signed containers included. Read
+/// a signed container only; write through [`convert`] into another format.
+pub fn detect_any(bytes: &[u8]) -> Result<CardView> {
+    let card_at =
+        |base: usize| bytes.len() >= base + CARD_SIZE && bytes[base..base + 2] == CARD_MAGIC;
+    let view = |format: Format| CardView {
+        format,
+        card_base: format.card_base(),
+    };
+    if card_at(0) {
+        return Ok(view(Format::RawCard));
     }
-    if bytes.starts_with(DEXDRIVE_MAGIC) && bytes.len() >= DEXDRIVE_HEADER_SIZE + CARD_SIZE {
-        return Ok(CardView {
-            format: Format::DexDrive,
-            card_base: DEXDRIVE_HEADER_SIZE,
-        });
+    if bytes.starts_with(DEXDRIVE_MAGIC) && card_at(DEXDRIVE_HEADER_SIZE) {
+        return Ok(view(Format::DexDrive));
     }
-    // `.mcs`: 128-byte directory frame + N × 8 KiB blocks, SC magic at +0x80.
-    if bytes.len() >= DIR_FRAME_SIZE + BLOCK_SIZE
-        && (bytes.len() - DIR_FRAME_SIZE).is_multiple_of(BLOCK_SIZE)
-        && bytes[DIR_FRAME_SIZE..DIR_FRAME_SIZE + 2] == SAVE_BLOCK_MAGIC
-    {
-        return Ok(CardView {
-            format: Format::Mcs,
-            card_base: 0,
-        });
+    if bytes.starts_with(VGS_MAGIC) && card_at(VGS_HEADER_SIZE) {
+        return Ok(view(Format::Vgs));
+    }
+    if bytes.starts_with(VMP_MAGIC) && card_at(VMP_HEADER_SIZE) {
+        return Ok(view(Format::Vmp));
+    }
+    if bytes.starts_with(PSV_MAGIC) {
+        if blocks_at(bytes, PSV_HEADER_SIZE) {
+            return Ok(view(Format::Psv));
+        }
+        bail!("a .psv header with no save blocks after it");
+    }
+    // Single saves differ in header length, and so in the size modulo a
+    // block: 0x80 (.mcs), 0x36 (Action Replay), 0 (raw blocks).
+    if blocks_at(bytes, DIR_FRAME_SIZE) {
+        return Ok(view(Format::Mcs));
+    }
+    if blocks_at(bytes, ACTION_REPLAY_HEADER_SIZE) {
+        return Ok(view(Format::ActionReplay));
+    }
+    if blocks_at(bytes, 0) {
+        return Ok(view(Format::RawSave));
     }
     bail!(
-        "unrecognised save container ({} bytes) - expected a raw .mcr/.mcd card image, a \
-         DexDrive .gme, or a single-save .mcs",
+        "unrecognised save container ({} bytes) - expected a memory card (.mcr / .mcd / .srm / \
+         .gme / .vgs / .vmp) or a single save (.mcs / .ps1 / .psx / .mcb / .mcx / .pda / .psv)",
         bytes.len()
     )
 }
 
+/// Decode a NUL-terminated ASCII name field, `?` for anything unprintable.
+fn ascii_field(field: &[u8]) -> String {
+    field
+        .iter()
+        .take_while(|&&c| c != 0)
+        .map(|&c| {
+            if (0x20..=0x7E).contains(&c) {
+                c as char
+            } else {
+                '?'
+            }
+        })
+        .collect()
+}
+
 impl CardView {
-    /// Enumerate the saves the container holds. For a raw card / DexDrive
-    /// this walks the card directory; a `.mcs` holds exactly one save.
+    /// Enumerate the saves the container holds. For a whole card this walks
+    /// the card directory; a single-save container holds exactly one save.
     pub fn saves(&self, bytes: &[u8]) -> Result<Vec<SaveRef>> {
-        match self.format {
-            Format::RawCard | Format::DexDrive => {
-                let card = &bytes[self.card_base..];
-                let saves = card::parse_card(card)?;
-                Ok(saves
-                    .iter()
-                    .map(|s| SaveRef {
-                        block: s.block,
-                        product_code: s.product_code.clone(),
-                        has_sc_magic: card::read_block(card, s.block)
-                            .map(|b| b[..2] == SAVE_BLOCK_MAGIC)
-                            .unwrap_or(false),
-                    })
-                    .collect())
-            }
-            Format::Mcs => {
-                let frame = &bytes[..DIR_FRAME_SIZE];
-                let product_code = frame[10..0x1E]
-                    .iter()
-                    .take_while(|&&c| c != 0)
-                    .map(|&c| {
-                        if (0x20..=0x7E).contains(&c) {
-                            c as char
-                        } else {
-                            '?'
-                        }
-                    })
-                    .collect();
-                Ok(vec![SaveRef {
-                    block: 1,
-                    product_code,
-                    has_sc_magic: bytes[DIR_FRAME_SIZE..DIR_FRAME_SIZE + 2] == SAVE_BLOCK_MAGIC,
-                }])
-            }
+        if self.format.is_card() {
+            let card = &bytes[self.card_base..];
+            let saves = card::parse_card(card)?;
+            return Ok(saves
+                .iter()
+                .map(|s| SaveRef {
+                    block: s.block,
+                    product_code: s.product_code.clone(),
+                    has_sc_magic: card::read_block(card, s.block)
+                        .map(|b| b[..2] == SAVE_BLOCK_MAGIC)
+                        .unwrap_or(false),
+                })
+                .collect());
         }
+        let base = self.format.save_base();
+        Ok(vec![SaveRef {
+            block: 1,
+            product_code: self.single_save_name(bytes),
+            has_sc_magic: bytes.get(base..base + 2) == Some(&SAVE_BLOCK_MAGIC[..]),
+        }])
+    }
+
+    /// A single save's file name as its header carries it (empty for a
+    /// [`Format::RawSave`] and for a whole card).
+    pub fn single_save_name(&self, bytes: &[u8]) -> String {
+        let field = match self.format {
+            Format::Mcs => bytes.get(10..0x1E),
+            Format::ActionReplay => bytes.get(..ACTION_REPLAY_NAME_LEN),
+            Format::Psv => bytes.get(PSV_NAME_OFFSET..PSV_NAME_OFFSET + 20),
+            _ => None,
+        };
+        field.map(ascii_field).unwrap_or_default()
+    }
+
+    /// Byte offset of the raw card image inside a whole-card container.
+    pub fn card_offset(&self) -> Option<usize> {
+        self.format.is_card().then_some(self.card_base)
     }
 
     /// Byte range of save block `block`'s 8 KiB SC block inside the container.
     fn block_range(&self, len: usize, block: u8) -> Option<(usize, usize)> {
-        match self.format {
-            Format::RawCard | Format::DexDrive => {
-                let i = block as usize;
-                if i == 0 || i > card::DIR_FRAMES {
-                    return None;
-                }
-                let start = self.card_base + BLOCK_SIZE * i;
-                let end = start + BLOCK_SIZE;
-                (end <= len).then_some((start, end))
+        let start = if self.format.is_card() {
+            let i = block as usize;
+            if i == 0 || i > card::DIR_FRAMES {
+                return None;
             }
-            Format::Mcs => {
-                if block != 1 {
-                    return None;
-                }
-                let start = DIR_FRAME_SIZE;
-                let end = start + BLOCK_SIZE;
-                (end <= len).then_some((start, end))
+            self.card_base + BLOCK_SIZE * i
+        } else {
+            if block != 1 {
+                return None;
             }
-        }
+            self.format.save_base()
+        };
+        let end = start + BLOCK_SIZE;
+        (end <= len).then_some((start, end))
+    }
+
+    /// The container byte offset at which save block `block`'s SC block
+    /// starts.
+    pub fn sc_block_offset(&self, len: usize, block: u8) -> Option<usize> {
+        self.block_range(len, block).map(|(s, _)| s)
     }
 
     /// Borrow save block `block`'s 8 KiB SC block.
@@ -203,22 +373,18 @@ impl CardView {
     /// the container. The frame describes the block; the block holds the save.
     ///
     /// A `.mcs` is a single-save container: one frame at offset 0, always
-    /// describing block 1.
+    /// describing block 1. The other single-save containers carry no frame.
     fn dir_frame_range(&self, len: usize, block: u8) -> Option<(usize, usize)> {
-        let start = match self.format {
-            Format::RawCard | Format::DexDrive => {
-                let i = block as usize;
-                if i == 0 || i > card::DIR_FRAMES {
-                    return None;
-                }
-                self.card_base + DIR_FRAME_SIZE * i
+        let start = if self.format.is_card() {
+            let i = block as usize;
+            if i == 0 || i > card::DIR_FRAMES {
+                return None;
             }
-            Format::Mcs => {
-                if block != 1 {
-                    return None;
-                }
-                0
-            }
+            self.card_base + DIR_FRAME_SIZE * i
+        } else if self.format == Format::Mcs && block == 1 {
+            0
+        } else {
+            return None;
         };
         let end = start + DIR_FRAME_SIZE;
         (end <= len).then_some((start, end))
@@ -243,14 +409,13 @@ impl CardView {
     /// active save. Free blocks and mid-chain continuations of another save
     /// are not save starts.
     pub fn block_is_save_start(&self, bytes: &[u8], block: u8) -> bool {
-        match self.format {
-            // A .mcs holds exactly one save, and it starts at block 1.
-            Format::Mcs => block == 1,
-            Format::RawCard | Format::DexDrive => self
-                .dir_frame(bytes, block)
-                .map(|f| u32::from_le_bytes([f[0], f[1], f[2], f[3]]) == card::state::FIRST_BLOCK)
-                .unwrap_or(false),
+        if !self.format.is_card() {
+            // A single-save container holds exactly one save, at block 1.
+            return block == 1;
         }
+        self.dir_frame(bytes, block)
+            .map(|f| u32::from_le_bytes([f[0], f[1], f[2], f[3]]) == card::state::FIRST_BLOCK)
+            .unwrap_or(false)
     }
 
     /// Claim `block` as a complete single-block save, stamping its directory
@@ -293,7 +458,7 @@ impl CardView {
 ///
 /// The container bytes are held **verbatim**, in whatever container they
 /// arrived in - a raw `.mcr` / `.mcd`, a DexDrive `.gme`, a single-save
-/// `.mcs` - and every block address goes through the [`CardView`] detected
+/// `.mcs` or any other unsigned [`Format`] - and every block address goes through the [`CardView`] detected
 /// for them, so a wrapper header costs the hosts no code.
 #[derive(Debug, Clone)]
 pub struct MountedCard {
@@ -719,8 +884,9 @@ mod tests {
 
     #[test]
     fn rejects_psv_and_garbage() {
-        let mut psv = vec![0u8; 0x2000];
+        let mut psv = vec![0u8; PSV_HEADER_SIZE + BLOCK_SIZE];
         psv[..4].copy_from_slice(PSV_MAGIC);
+        psv[PSV_HEADER_SIZE..PSV_HEADER_SIZE + 2].copy_from_slice(&SAVE_BLOCK_MAGIC);
         let err = detect(&psv).unwrap_err().to_string();
         assert!(err.contains("signed"), "{err}");
         assert!(detect(&[0u8; 64]).is_err());
