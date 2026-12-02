@@ -5724,6 +5724,19 @@ opens on, and arms `0xA` / `0xB` `36` TR units off; the summon band drops the re
 when the handing-over tick armed a shot ahead of its drift. Grade `disassembly` +
 `capture`.
 
+A shot built over the drift keeps the rest of it. Gola Gola's hit arm `0xD` drifts yaw,
+pitch and TR z by the whole pass (`0x801F74F0..0x801F74FC`) and then reads the yaw global
+back for its `0x40`-frame framing of the target (`0x801F7630`), so the shot's yaw has no
+gap: its increment is `0` and the walker leaves the lane to arm `0xE`'s drift. The port's
+director aims the yaw at the whole pass's drift, but the band dropped the rest of the pass
+behind the shot, so on a pass that handed over on its first tick the lane opened `64`
+units short, walked them as a tween and stored its endpoint over arm `0xE`'s drift when
+it landed: the `0x8C` film's yaw fell back `252` units forty vsyncs into the arm. The
+director now raises `ArmDirection::drift_first` there, and the band drifts the rest of
+the pass and arms the shot again over it (`World::module_pass`, the capture band's
+drift-first order); the film's arm `0xE` reads `.956` to `.996` and its camera holds
+retail's yaw to the unit. Grade `disassembly` + `capture`.
+
 That drift goes in **ahead of** the pass's stores and shot when the director runs
 retail's drift-first order (PROT 0959, 0960, and the others that raise
 `CaptureCamArm::drift_first`): each arm drifts the globals first, tests its

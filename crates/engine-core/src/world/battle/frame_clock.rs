@@ -2484,6 +2484,47 @@ mod tests {
         assert_eq!(got.tr[2], want.tr[2]);
     }
 
+    /// A summon arm that drifts and then builds a long shot from the drifted
+    /// yaw (PROT 0914's hit arm) hands over with the yaw on the shot's own
+    /// endpoint: the rest of the pass's drift goes in ahead of the shot, so
+    /// the yaw lane is left no gap to walk.
+    #[test]
+    fn a_drift_first_summon_shot_has_no_yaw_gap_after_the_pass() {
+        use legaia_engine_battle_vm::battle_cam_script::{
+            BattleCamPhase, BattleCamera, ModuleShot,
+        };
+        fn drift_then_shoot(w: &mut World) -> bool {
+            let d = legaia_engine_cast::cast_module_camera::CaptureDrift {
+                yaw: 32,
+                ..Default::default()
+            };
+            w.casting.module_tick_drift = Some(d);
+            let cam = w.battle.camera.as_mut().unwrap();
+            let yaw0 = cam.pose().yaw as i32;
+            cam.drift_module(d.pitch, d.yaw, d.tr_y, d.tr_z);
+            // Aimed where the whole step-4 pass leaves the yaw.
+            let shot = ModuleShot {
+                angles: [0, (yaw0 + 4 * 32) as i16, 0],
+                tr: [0, 0x600, 0x800],
+                focus: [0, 0, 0],
+                frames: 0x40,
+            };
+            let (pose, raw_z) = shot.pose();
+            cam.arm_module_shot(pose, raw_z, u32::from(shot.frames));
+            w.casting.module_tick_after_drift = Some((None, Some(shot)));
+            w.casting.module_phase = w.casting.module_phase.wrapping_add(1);
+            true
+        }
+        let mut w = World::new();
+        w.toggles.battle_sm_frame_cadence = true;
+        w.set_battle_frame_step(4);
+        w.battle.camera = Some(BattleCamera::new(BattleCamPhase::Menu, 0));
+        let before = w.battle.camera.as_ref().unwrap().pose().yaw;
+        w.module_pass(drift_then_shoot);
+        let after = w.battle.camera.as_ref().unwrap().pose().yaw;
+        assert_eq!((after - before).rem_euclid(4096.0), 128.0);
+    }
+
     /// An arm that hands over mid-pass moves its seats for the rest of the
     /// pass by its held ticks' every-pass moves (PROT 0958's runs), and a
     /// held pass of another arm owes nothing.

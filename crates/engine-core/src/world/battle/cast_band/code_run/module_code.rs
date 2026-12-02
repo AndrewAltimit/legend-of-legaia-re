@@ -445,6 +445,7 @@ impl World {
         self.casting.module_tick_rest = direction.and_then(|d| d.rest_drift);
         run.capture_drift_rest = self.casting.module_tick_rest;
         run.capture_drift_after_shot = direction.is_some_and(|d| d.drift_after_shot);
+        run.capture_drift_first = direction.is_some_and(|d| d.drift_first);
         run.tr_z_store = direction.and_then(|d| d.tr_z_store);
         run.roll_store = direction.and_then(|d| d.roll_store);
         let mut capture_held = false;
