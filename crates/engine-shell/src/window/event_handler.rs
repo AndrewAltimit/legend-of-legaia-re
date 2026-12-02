@@ -26,6 +26,7 @@ mod redraw_present;
 mod redraw_render;
 #[path = "event_handler/redraw_stage.rs"]
 mod redraw_stage;
+pub(super) use redraw_stage::{ExactScratch, NpcExactPlacement};
 #[path = "event_handler/redraw_tick.rs"]
 mod redraw_tick;
 

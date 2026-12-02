@@ -253,6 +253,8 @@ impl PlayWindowApp {
         self.npc_anim_srcs.clear();
         self.npc_rest_srcs.clear();
         self.npc_morph_static.clear();
+        // The placed halves are over the sources this upload replaces.
+        self.npc_exact_place.clear();
         // The posed-mesh memo (`field_anim::NpcPoseKey`) is over the
         // uploaded meshes, which this upload replaces.
         self.npc_pose_cache.clear();
@@ -470,6 +472,7 @@ impl PlayWindowApp {
         // clip's bone count, as the spawn binding does.
         self.npc_anim_srcs
             .insert(p.index as u8, (tmd.clone(), raw.clone()));
+        self.npc_exact_place.remove(&(p.index as u8));
         // A clip-less slot also keeps its rest source: an op-`0x4B`
         // morph change rebuilds its static mesh from it
         // (`take_npc_morph_rebuilds`).

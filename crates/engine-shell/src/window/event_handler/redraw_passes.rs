@@ -406,22 +406,30 @@ impl PlayWindowApp {
     /// The GTE state of each object of battle body `ai` posed by `bones`
     /// (`FUN_80048A08`): its drawn root and facing, its `+0x24` / `+0x28`
     /// pitch and roll and its `+0x72` scale, as `actor_model` composes them.
-    /// `None` for a body the placement leaves on the `f32` skin: one whose
-    /// floor clip or shatter reads its mesh space.
+    /// Filled into `out` (cleared first); `false` for a body the placement
+    /// leaves on the `f32` skin: one whose floor clip or shatter reads its
+    /// mesh space.
     pub(super) fn battle_body_bones(
         &self,
         place: &legaia_render_kernels::gte::ActorGtePlace,
         ai: usize,
         bones: &[([i16; 3], [i16; 3])],
-    ) -> Option<Vec<legaia_render_kernels::gte::ActorGteBone>> {
+        out: &mut Vec<legaia_render_kernels::gte::ActorGteBone>,
+    ) -> bool {
+        out.clear();
         if self.body_draw_plan(ai).is_some_and(|p| p.shatter.is_some()) {
-            return None;
+            return false;
         }
-        let (pos, angles, scale) = legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
-            &self.session.host.world,
-            ai,
-        )?;
-        Some(place.bones_at(pos, angles, scale, bones))
+        let Some((pos, angles, scale)) =
+            legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
+                &self.session.host.world,
+                ai,
+            )
+        else {
+            return false;
+        };
+        place.bones_at_into(pos, angles, scale, bones, out);
+        true
     }
 
     pub(super) fn build_battle_body_color_meshes(
@@ -431,8 +439,11 @@ impl PlayWindowApp {
         let world = &self.session.host.world;
         let mut out: Vec<Option<UploadedColorMesh>> =
             (0..world.actors.len()).map(|_| None).collect();
-        let mut exact_out = vec![false; world.actors.len()];
+        // Sized on the first placed body: a frame with none allocates nothing.
+        let mut exact_out = Vec::new();
         let place = self.battle_actor_place(r);
+        let mut scratch = self.exact_scratch.borrow_mut();
+        let gte = &mut scratch.gte;
         // A/B diagnostic: draw the bodies textured-only, as before the
         // untextured half was ported.
         if world.mode != SceneMode::Battle
@@ -479,12 +490,15 @@ impl PlayWindowApp {
                     // world-scaled render frame.
                     let bones = place
                         .as_ref()
-                        .and_then(|p| self.battle_body_bones(p, ai, &pose.bone_outputs));
+                        .filter(|p| self.battle_body_bones(p, ai, &pose.bone_outputs, gte))
+                        .map(|_| &*gte);
                     let at = |o: usize, v: [i16; 3]| match (&place, &bones) {
                         (Some(p), Some(b)) => p.world(b.get(o), v),
                         _ => [0.0; 3],
                     };
-                    exact_out[ai] = bones.is_some();
+                    if bones.is_some() {
+                        mark_exact(&mut exact_out, ai, world.actors.len());
+                    }
                     legaia_engine_world_views::battle_draws::battle_body_color_mesh_placed(
                         world,
                         ai,
@@ -544,7 +558,14 @@ impl PlayWindowApp {
         let mut player_exact = false;
         let exact = self.exact_actor_place(r, true);
         let battle_place = self.battle_actor_place(r);
-        let mut posed_exact = vec![false; self.session.host.world.actors.len()];
+        // Sized on the first placed body: a frame with none allocates nothing.
+        let mut posed_exact = Vec::new();
+        let mut scratch = self.exact_scratch.borrow_mut();
+        let super::ExactScratch {
+            gte: player_gte,
+            battle_gte,
+            ..
+        } = &mut *scratch;
         let player_slot = self.session.host.world.player_actor_slot;
         for (ai, actor) in self.session.host.world.actors.iter().enumerate() {
             if !actor.active {
@@ -698,28 +719,30 @@ impl PlayWindowApp {
                 ));
                 let (pitch, roll) = w.player_draw_tilt();
                 let yaw = (heading.round() as i32 + 2048).rem_euclid(4096) as u16;
-                (
-                    place,
-                    place.bones_at(
-                        pos,
-                        [pitch, yaw, roll],
-                        w.player_render_scale(),
-                        &pose.bone_outputs,
-                    ),
-                )
+                place.bones_at_into(
+                    pos,
+                    [pitch, yaw, roll],
+                    w.player_render_scale(),
+                    &pose.bone_outputs,
+                    player_gte,
+                );
+                (place, &*player_gte)
             });
             // Under PSX mode a battle body's corners stand where the GTE
             // puts them too (`ActorGtePlace::battle`).
             let battle_bones = battle_place
                 .as_ref()
-                .and_then(|p| self.battle_body_bones(p, ai, &pose.bone_outputs));
+                .filter(|p| self.battle_body_bones(p, ai, &pose.bone_outputs, battle_gte))
+                .map(|_| &*battle_gte);
             let at = |o: usize, v: [i16; 3]| match (&player_place, &battle_bones, &battle_place) {
                 (Some((place, bones)), _, _) => place.world(bones.get(o), v),
                 (None, Some(bones), Some(place)) => place.world(bones.get(o), v),
                 _ => [0.0; 3],
             };
             player_exact |= player_place.is_some();
-            posed_exact[ai] = player_place.is_some() || battle_bones.is_some();
+            if player_place.is_some() || battle_bones.is_some() {
+                mark_exact(&mut posed_exact, ai, self.session.host.world.actors.len());
+            }
             let mut vmesh = if player_place.is_some() || battle_bones.is_some() {
                 legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(tmd, raw, &pose.bone_outputs, &at)
             } else if actor.battle_animation.is_some() || player_slot == Some(ai as u8) {
@@ -1373,4 +1396,13 @@ impl PlayWindowApp {
         }
         out
     }
+}
+
+/// Mark actor `i` of `n` GTE-placed in a per-slot flag list that starts empty
+/// (no placed body, no allocation); readers take a missing slot as `false`.
+fn mark_exact(flags: &mut Vec<bool>, i: usize, n: usize) {
+    if flags.len() < n {
+        flags.resize(n, false);
+    }
+    flags[i] = true;
 }

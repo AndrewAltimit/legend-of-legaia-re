@@ -550,9 +550,19 @@ pub(super) struct PlayWindowApp {
     /// This redraw's posed NPC meshes under PSX mode, placed vertex by vertex
     /// where the GTE's integer pipeline puts them
     /// (`legaia_render_kernels::gte::field_actor_bones`), in world space:
-    /// drawn through the camera alone, no model matrix. Rebuilt every
-    /// redraw, since the camera moves the GTE's truncations.
+    /// drawn through the camera alone, no model matrix. Re-placed every
+    /// redraw, since the camera moves the GTE's truncations: the vertices
+    /// are written over the slot's own buffers (`npc_exact_place`).
     pub(super) npc_exact: std::collections::HashMap<u8, NpcPosedHalves>,
+    /// Each GTE-placed NPC's two mesh halves as its TMD emits them
+    /// (`legaia_tmd::mesh::PosedPlacement`), keyed by placement slot and
+    /// tagged with the `npc_anim_srcs` bytes they came from: a redraw
+    /// re-places their corners in place instead of walking the TMD again.
+    pub(super) npc_exact_place:
+        std::collections::HashMap<u8, super::event_handler::NpcExactPlacement>,
+    /// The pose and GTE-state buffers a redraw's body placement reuses
+    /// (`ExactScratch`), so a re-placed body allocates nothing.
+    pub(super) exact_scratch: std::cell::RefCell<super::event_handler::ExactScratch>,
     /// Memoised posed NPC meshes, keyed by `(placement slot, clip frame)`.
     ///
     /// An NPC's clip is a short **loop** over a fixed set of poses, so the

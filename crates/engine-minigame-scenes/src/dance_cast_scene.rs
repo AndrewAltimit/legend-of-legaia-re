@@ -268,6 +268,10 @@ pub struct DanceCastScene {
     /// The untextured triangles only.
     pub untextured_indices: Vec<u32>,
     bodies: Vec<Range<usize>>,
+    /// A placed body's pose and GTE state, kept so [`Self::pose`] reuses
+    /// them frame to frame.
+    pose_scratch: Vec<([i16; 3], [i16; 3])>,
+    gte_scratch: Vec<legaia_render_kernels::gte::ActorGteBone>,
 }
 
 impl DanceCastScene {
@@ -287,6 +291,8 @@ impl DanceCastScene {
             textured_indices: Vec::new(),
             untextured_indices: Vec::new(),
             bodies: Vec::new(),
+            pose_scratch: Vec::new(),
+            gte_scratch: Vec::new(),
         };
         for &m in models {
             let r = match assets.mesh(m) {
@@ -356,22 +362,27 @@ impl DanceCastScene {
                 .unwrap_or(0);
             let clip = resolve_clip(&assets.anm, b);
             if let (Some(place), Some(c)) = (place, clip) {
-                let bones: Option<Vec<([i16; 3], [i16; 3])>> = (0..parts)
-                    .map(|p| {
-                        let t = sample(&assets.anm, c, p)?;
-                        Some((
-                            [t.t_x, t.t_y, t.t_z].map(|v| v as i16),
-                            [t.r_x, t.r_y, t.r_z].map(|v| v as i16),
-                        ))
-                    })
-                    .collect();
-                if let Some(bones) = bones {
-                    let gte = place.bones_at(
+                let bones = &mut self.pose_scratch;
+                bones.clear();
+                let sampled = (0..parts).all(|p| {
+                    sample(&assets.anm, c, p)
+                        .map(|t| {
+                            bones.push((
+                                [t.t_x, t.t_y, t.t_z].map(|v| v as i16),
+                                [t.r_x, t.r_y, t.r_z].map(|v| v as i16),
+                            ))
+                        })
+                        .is_some()
+                });
+                if sampled {
+                    place.bones_at_into(
                         b.pos.map(f32::from),
                         [0, (i32::from(b.yaw).rem_euclid(4096)) as u16, 0],
                         f32::from(b.scale) / 4096.0,
-                        &bones,
+                        bones,
+                        &mut self.gte_scratch,
                     );
+                    let gte = &self.gte_scratch;
                     for v in range {
                         let corner = self.base[v].map(|c| c.round() as i16);
                         let bone = gte.get(self.object_ids[v] as usize);
