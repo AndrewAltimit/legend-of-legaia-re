@@ -110,6 +110,13 @@ pub struct MenuState {
     /// ([`crate::world::World::draw_mode`]). Set by the session's menu
     /// press, cleared at the spawn and the close.
     pub suspended_mode: Option<legaia_engine_mode::mode::SceneMode>,
+    /// The scene mode whose last frame stands under the curtain while the
+    /// spawned menu's overlay loads (retail-faithful mode's
+    /// `PauseWipe::Loading` hold): the field is stopped and retail shows its
+    /// last frame, drawn by the field's own rules, though the mode word is
+    /// already `CARD INIT`. Set and cleared by the session's wipe step
+    /// ([`crate::world::World::draw_mode`]).
+    pub held_frame_mode: Option<legaia_engine_mode::mode::SceneMode>,
     /// The pause menu's shared party cursor, retail's `DAT_801E46C4 & 0xFFF`:
     /// a position in the present-party list. The menu driver zeroes it when
     /// the menu opens (`FUN_801DC6B4` state 0, `sw zero` at `0x801DC8FC`) and
@@ -161,6 +168,7 @@ impl MenuState {
             pending_art_notice: None,
             pending_spell_notice: None,
             suspended_mode: None,
+            held_frame_mode: None,
             party_cursor: 0,
             pause_hands: Default::default(),
         }

@@ -202,9 +202,14 @@ impl World {
     /// until the menu spawns and game mode `0x16` follows), else
     /// [`Self::mode`]. Every field draw gate asks this rather than the
     /// mode word, or the wipe's first frames drop the drop shadows, strips,
-    /// lights and the visible-tile crop retail keeps drawing.
+    /// lights and the visible-tile crop retail keeps drawing. The same holds
+    /// while the spawned menu's overlay loads and the field's last frame
+    /// stands under the curtain (`MenuState::held_frame_mode`).
     pub fn draw_mode(&self) -> SceneMode {
-        match (self.mode, self.menu.suspended_mode) {
+        match (
+            self.mode,
+            self.menu.suspended_mode.or(self.menu.held_frame_mode),
+        ) {
             (SceneMode::Menu, Some(m)) => m,
             (m, _) => m,
         }

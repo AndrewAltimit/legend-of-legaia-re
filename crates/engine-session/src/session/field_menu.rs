@@ -253,6 +253,14 @@ impl<S: AudioSink> BootSession<S> {
                 self.pause_wipe.hold_for_load();
             }
         }
+        // The load hold: the field is stopped and its last frame stands under
+        // the curtain, drawn by the field's rules (`World::draw_mode`), until
+        // the hold ends.
+        self.host.world.menu.held_frame_mode = (matches!(
+            self.pause_wipe,
+            legaia_engine_system::pause_wipe::PauseWipe::Loading { .. }
+        ) && self.host.world.mode == SceneMode::Menu)
+            .then_some(self.field_menu_resume);
         // The close's reload hold has run out: the field comes back under
         // the lifting ramp, on the mode the menu suspended (unless something
         // else, a scene entry, took the mode word meanwhile).
@@ -299,7 +307,9 @@ impl<S: AudioSink> BootSession<S> {
     /// culled, primitives at their links) until the menu covers it, and the
     /// draw rules the hosts read off the mode (`camera_frame::nclip_cull_mode`,
     /// `camera_frame::prim_link_order`) are the field's on those frames, not
-    /// the menu's.
+    /// the menu's. So are they through retail-faithful mode's load hold
+    /// (`PauseWipe::Loading`), while the field's last frame stands under the
+    /// curtain with the mode word already `CARD INIT`.
     pub fn frame_draw_mode(&self) -> SceneMode {
         self.host.world.draw_mode()
     }
