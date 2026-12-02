@@ -92,10 +92,13 @@ fn roster_pairs_names_with_ids() {
         assert_eq!(name, DELILAS_NAME_PTRS[i]);
         assert_eq!(id, DELILAS_ROSTER_IDS[i]);
     }
-    // Round 0 = Che (Lu joins via the seat detour), round 1 = Gi.
-    assert_eq!(DELILAS_ROSTER_IDS[0], 163);
+    // Round 0 = Lu in seat 0 (Plasma Strike reads the seat-3 record; Che
+    // joins via the seat detour), round 1 = Gi.
+    assert_eq!(DELILAS_ROSTER_IDS[0], 164);
     assert_eq!(DELILAS_ROSTER_IDS[1], 162);
-    assert_eq!(SECOND_SEAT_ID, 164);
+    assert_eq!(SECOND_SEAT_ID, 163);
+    // The name strings sit in the arena overlay's own Delilas table.
+    assert_eq!(DELILAS_NAME_PTRS[0], 0x801C_E8D0); // "Lu Delilas"
 }
 
 #[test]
@@ -106,7 +109,7 @@ fn seat_routine_shape() {
     assert_eq!(r[1], lw(T1, T0, lo(COURSE_WORD_VA)));
     assert_eq!(r[2], addiu(T2, ZERO, 0x131));
     assert_eq!(r[3], bne(T1, T2, 5)); // idx3 -> DEF(9)
-    // Course-3 round-0 arm seats Lu in formation seat 1 and clears the
+    // Course-3 round-0 arm seats Che in formation seat 1 and clears the
     // koin1 menu-selection residue (the quit-reclassification cell) in
     // the return delay slot.
     assert_eq!(r[5], sb(T3, V0, 1));
@@ -363,4 +366,43 @@ fn display_refresh_moves_a_legacy_hook() {
         plan.scus[0].bytes.len() as u32,
         GI_FLAGS_VA - DISPLAY_ROUTINE_VA
     );
+}
+
+#[test]
+fn roster_refresh_moves_lu_into_seat_zero() {
+    let words = |w: Vec<u32>| -> Vec<u8> { w.iter().flat_map(|w| w.to_le_bytes()).collect() };
+    let mut scus = vec![0u8; 0x800 + 0x7_0000];
+    scus[..8].copy_from_slice(b"PS-X EXE");
+    scus[0x18..0x1C].copy_from_slice(&0x8001_0000u32.to_le_bytes());
+    scus[0x1C..0x20].copy_from_slice(&0x7_0000u32.to_le_bytes());
+    let at = |va: u32| 0x800 + (va - 0x8001_0000) as usize;
+    let put = |buf: &mut Vec<u8>, off: usize, b: &[u8]| buf[off..off + b.len()].copy_from_slice(b);
+    // The legacy layout: Che in seat 0, Lu added beside her.
+    let (ids, names, second) = LEGACY_ROSTER;
+    let mut legacy_roster = Vec::new();
+    for i in 0..2 {
+        legacy_roster.extend_from_slice(&names[i].to_le_bytes());
+        legacy_roster.extend_from_slice(&ids[i].to_le_bytes());
+    }
+    let mut legacy_seat = assemble_seat_routine();
+    legacy_seat[4] = addiu(T3, ZERO, second as u16);
+    put(&mut scus, at(ROSTER_VA), &legacy_roster);
+    put(&mut scus, at(SEAT_ROUTINE_VA), &words(legacy_seat));
+    let plan = plan_roster_refresh(&scus)
+        .unwrap()
+        .expect("legacy layout upgraded");
+    assert_eq!(plan[0].off, at(ROSTER_VA));
+    assert_eq!(plan[0].bytes, roster_bytes());
+    assert_eq!(plan[1].off, at(SEAT_ROUTINE_VA));
+    assert_eq!(plan[1].bytes, words(assemble_seat_routine()));
+    for w in &plan {
+        put(&mut scus, w.off, &w.bytes);
+    }
+    assert!(
+        plan_roster_refresh(&scus).unwrap().is_none(),
+        "current layout"
+    );
+    // A cave holding neither layout is refused.
+    put(&mut scus, at(ROSTER_VA), &[0xAA; 16]);
+    assert!(plan_roster_refresh(&scus).is_err());
 }

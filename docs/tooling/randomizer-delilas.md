@@ -59,7 +59,7 @@ flowchart TD
     confirm --> flags["set 0x509; clear 0x536/0x537/0x538; set 0x539"]
     flags --> warp["arena warp (op 3E 69)"]
     warp --> seed["arena seed hook 0x801CEBCC: 0x539 -> course 3, clear 0x539"]
-    seed --> r0["round 0, course word 0x131: Che + Lu (slim clones)"]
+    seed --> r0["round 0, course word 0x131: Lu + Che (slim clones)"]
     r0 -->|"win"| r1["round 1, course word 0x132: Gi"]
     r0 -->|"loss"| lose["dome loss scenes: winnings halved, back to Sol"]
     r1 -->|"loss"| lose
@@ -205,6 +205,18 @@ The fix streams **slim clones** without touching the originals.
   register, so the hook cannot sit on it). They add 27 to the id **for the
   archive fetch only**, and only while the course word reads `0x131`. Every
   other battle streams the untouched originals.
+- **Lu holds seat 0, Che seat 1.** Lu's Plasma Strike (PROT 0960) reads the
+  monster record table's first entry, `*0x801C9348` (seat 3), takes word 32
+  (`+0x80`) as a pointer and stores through it at two sites (`0x801F7BF8..`,
+  `0x801F85E4..`). Retail only casts it from seat 0, where that word is Lu's own
+  fixed-up entry pointer (16 entries). Che's block has 12, so her `+0x80` is the
+  middle of her name (`"Deli"`) and the store lands at `0x696C6550`: an
+  unmapped address, a bus error on hardware, a debugger pause on PCSX-Redux,
+  and silently dropped by more lenient emulators. The roster therefore names Lu
+  for round 0 and the seat routine adds Che beside her; Che's module (PROT
+  0959) addresses its caster by seat and never reads the table. Earlier builds
+  seated Che first; a re-run of the patcher moves the pair
+  (`dome::plan_roster_refresh`).
 
 ### Battle-rule edits the course needs
 

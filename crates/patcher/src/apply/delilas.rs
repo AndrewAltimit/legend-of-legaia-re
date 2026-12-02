@@ -101,6 +101,16 @@ pub fn inject_delilas_dome(patcher: &mut DiscPatcher) -> Result<bool> {
                 .context("refresh delilas-dome seed routine")?;
             refreshed = true;
         }
+        // Older builds seated Che in seat 0, where Lu's Plasma Strike stores
+        // through the seat-3 record's `+0x80` word.
+        if let Some(writes) = legaia_delilas_challenge::dome::plan_roster_refresh(&scus)? {
+            for w in &writes {
+                patcher
+                    .patch_named_file(SCUS_NAME, w.off as u64, &w.bytes)
+                    .context("refresh delilas-dome round-0 seats")?;
+            }
+            refreshed = true;
+        }
         // Older builds hooked the intermission's score read one word late,
         // which paid a roster pointer into the coin tally.
         if let Some(plan) = DomeInjection::plan_display_refresh(&scus, &overlay)? {

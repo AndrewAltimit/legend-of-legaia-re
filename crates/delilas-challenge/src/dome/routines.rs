@@ -7,7 +7,7 @@ use super::injection::{Write, scus_off};
 use super::{
     CLONE_ID_OFFSET, COURSE_FLAG, COURSE_GLOBAL_VA, COURSE_WORD_VA, COURSE3_CLEAR_COINS,
     COURSE3_SEED_WORD, DELILAS_NAME_PTRS, DELILAS_PAIR_IDS, DELILAS_ROSTER_IDS, DELILAS_ROUNDS,
-    DISPLAY_ROUTINE_VA, FLAG_CLEAR_FUNC_VA, FLAG_TEST_FUNC_VA, MENU_RESIDUE_VA,
+    DISPLAY_ROUTINE_VA, FLAG_CLEAR_FUNC_VA, FLAG_TEST_FUNC_VA, LEGACY_ROSTER, MENU_RESIDUE_VA,
     PRGERR_PRINT_GATE_NEW, PRGERR_PRINT_GATE_VA, REWARD_RETURN_VA, REWARD_ROUTINE_VA, ROSTER_VA,
     ROUTINE_VA, SEAT_HOOK_ORIG, SEAT_RETURN_VA, SEAT_ROUTINE_VA, SECOND_SEAT_ID, SEED_HOOK_ORIG,
     SEED_RETURN_VA, STREAM_HOOK_ORIG, STREAM_HOOK_VA, STREAM_RETURN_VA, STREAM_ROUTINE_VA,
@@ -92,29 +92,70 @@ pub fn plan_routine_refresh(scus: &[u8]) -> Result<Option<Write>> {
 
 /// The cave roster bytes: 2 x `{u32 name_ptr; u32 monster_id}`, little-endian.
 pub fn roster_bytes() -> Vec<u8> {
+    roster_bytes_for(DELILAS_ROSTER_IDS, DELILAS_NAME_PTRS)
+}
+
+fn roster_bytes_for(ids: [u32; 2], names: [u32; 2]) -> Vec<u8> {
     let mut v = Vec::with_capacity(16);
-    for i in 0..DELILAS_ROSTER_IDS.len() {
-        v.extend_from_slice(&DELILAS_NAME_PTRS[i].to_le_bytes());
-        v.extend_from_slice(&DELILAS_ROSTER_IDS[i].to_le_bytes());
+    for i in 0..ids.len() {
+        v.extend_from_slice(&names[i].to_le_bytes());
+        v.extend_from_slice(&ids[i].to_le_bytes());
     }
     v
 }
 
+/// Plan the same-size cave rewrites that move an already-patched image off
+/// the [`LEGACY_ROSTER`] round-0 layout (Che in seat 0, where Lu's Plasma
+/// Strike stores through Che's record): the roster and the seat routine,
+/// both in the SCUS cave. `None` when the image already carries the current
+/// layout; refuses a cave holding neither.
+pub fn plan_roster_refresh(scus: &[u8]) -> Result<Option<Vec<Write>>> {
+    let words = |w: Vec<u32>| -> Vec<u8> { w.iter().flat_map(|w| w.to_le_bytes()).collect() };
+    let (old_ids, old_names, old_second) = LEGACY_ROSTER;
+    let roster_off = scus_off(scus, ROSTER_VA)?;
+    let seat_off = scus_off(scus, SEAT_ROUTINE_VA)?;
+    let cur_roster = scus.get(roster_off..roster_off + 16);
+    let new_seat = words(assemble_seat_routine());
+    let cur_seat = scus.get(seat_off..seat_off + new_seat.len());
+    if cur_roster == Some(&roster_bytes()[..]) && cur_seat == Some(&new_seat[..]) {
+        return Ok(None);
+    }
+    if cur_roster != Some(&roster_bytes_for(old_ids, old_names)[..])
+        || cur_seat != Some(&words(seat_routine_for(old_second))[..])
+    {
+        bail!("dome roster / seat routine match neither layout - refusing to patch");
+    }
+    Ok(Some(vec![
+        Write {
+            off: roster_off,
+            bytes: roster_bytes(),
+        },
+        Write {
+            off: seat_off,
+            bytes: new_seat,
+        },
+    ]))
+}
+
 /// Assemble the second-seat routine: when course-3 round 0 is being
 /// installed (course word == [`COURSE3_SEED_WORD`] exactly - round 1 carries
-/// `0x132`), seat [`SECOND_SEAT_ID`] (Lu) in formation seat 1 instead of
+/// `0x132`), seat [`SECOND_SEAT_ID`] (Che) in formation seat 1 instead of
 /// zeroing it; every other course replays the displaced zero store. Entered
 /// by `j` from [`SEAT_HOOK_VA`]; `v0` holds the formation-cell base, `t0..t4`
 /// are dead, and `ra` is restored by the installer's own epilogue.
 pub fn assemble_seat_routine() -> Vec<u32> {
+    seat_routine_for(SECOND_SEAT_ID)
+}
+
+fn seat_routine_for(second: u32) -> Vec<u32> {
     const DEF: usize = 9; // index of the default (replay) arm
     let words = vec![
         lui(T0, hi(COURSE_WORD_VA)),               // 0: t0 = 0x8008
         lw(T1, T0, lo(COURSE_WORD_VA)),            // 1: t1 = course word
         addiu(T2, ZERO, COURSE3_SEED_WORD as u16), // 2: t2 = 0x131 (load delay)
         bne(T1, T2, (DEF - (3 + 1)) as i16),       // 3: not round 0 -> DEF
-        addiu(T3, ZERO, SECOND_SEAT_ID as u16),    // 4: t3 = Lu (delay, harmless)
-        sb(T3, V0, 1),                             // 5: seat 1 = Lu
+        addiu(T3, ZERO, second as u16),            // 4: t3 = Che (delay, harmless)
+        sb(T3, V0, 1),                             // 5: seat 1 = Che
         lui(T4, hi(MENU_RESIDUE_VA)),              // 6: t4 = 0x8008
         j(SEAT_RETURN_VA),                         // 7:
         sw(ZERO, T4, lo(MENU_RESIDUE_VA)),         // 8: clear quit residue (delay)
@@ -141,7 +182,7 @@ pub fn assemble_seat_routine() -> Vec<u32> {
 pub fn assemble_stream_map_routine() -> Vec<u32> {
     const SKIP: usize = 8; // index of the replay conversion
     let neg_word = -(COURSE3_SEED_WORD as i32) as u32 as u16;
-    let neg_lu = -(SECOND_SEAT_ID as i32) as u32 as u16;
+    let neg_lu = -(DELILAS_PAIR_IDS[1] as i32) as u32 as u16;
     let words = vec![
         lui(A1, hi(COURSE_WORD_VA)),            // 0: a1 = 0x8008
         lw(V0, A1, lo(COURSE_WORD_VA)),         // 1: v0 = course word

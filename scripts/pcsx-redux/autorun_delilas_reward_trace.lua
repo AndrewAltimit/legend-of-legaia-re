@@ -23,7 +23,11 @@
 -- Battles are driven, not fought: the party seats get 9999 HP and each
 -- monster 1 HP at first-live, every monster standing at a battle's
 -- LEGAIA_FINISH_ROUND-th round prompt (default 1) is finished, and the pad
--- follows the battle context's flow byte.
+-- follows the battle context's flow byte. For a fight with no monster write
+-- at all: LEGAIA_NO_WEAKEN=1 LEGAIA_FINISH_ROUND=0 LEGAIA_PARTY_ATK=N (Vahn's
+-- ATK at the warp). A store to an unmapped address pauses PCSX-Redux under
+-- -debugger; the probe logs it as a PAUSE row with pc / ra / registers and
+-- resumes, so a wild write reads as a row, not a stall.
 --
 -- Launch (a patched disc in a scratch dir, never beside the retail image):
 --   legaia-patcher scus-pokes --patched X.bin --baseline RETAIL.bin > X.pokes
@@ -88,6 +92,9 @@ local NO_WEAKEN = probe.getenv_num("LEGAIA_NO_WEAKEN", 0)
 -- The round prompt from which every standing monster is finished (1 = the
 -- first prompt, before any monster acts).
 local FINISH_ROUND = probe.getenv_num("LEGAIA_FINISH_ROUND", 1)
+-- Nonzero: Vahn's live and base ATK (record 0 at SC +0x5C8, +0x112 / +0x124)
+-- at the warp, so a natural fight with no monster write ends in a few hits.
+local PARTY_ATK = probe.getenv_num("LEGAIA_PARTY_ATK", 0)
 -- The dev reporter's PRG ERR print jal (only reachable if the print-gate
 -- patch is absent/broken) and the malloc-failure branch (proves a run
 -- actually produced the bursts, so a silent print BP is non-vacuous).
@@ -147,6 +154,7 @@ local narr_hits = {}
 local now_tick = 0
 local held_btn, held_until, next_press, ring_i = nil, 0, 0, 0
 local last_flow, battle_rounds = -1, 0
+local pause_listener, pauses = nil, 0
 
 -- Framebuffer screenshot to an explicit sibling of LEGAIA_OUT (out_path
 -- returns LEGAIA_OUT verbatim for ANY name, so writing through it would
@@ -194,6 +202,22 @@ probe.run({
     sstate = probe.getenv("LEGAIA_SSTATE", ""),
     capture_frames = FRAMES,
     on_arm = function(ctx)
+        -- Under -debugger a store to an unmapped address pauses the
+        -- emulator (psxmem.cc), which reads as a hang. Log where it
+        -- happened and run on, so a wild write is a row, not a stall.
+        pause_listener = PCSX.Events.createEventListener("ExecutionFlow::Pause", function()
+            if pauses < 16 then
+                pauses = pauses + 1
+                local r = PCSX.getRegisters()
+                local g = function(n) return reg(r, n) end
+                CSV:row("%d,0x%X,PAUSE pc=0x%08X ra=0x%08X v0=0x%08X v1=0x%08X a0=0x%08X "
+                    .. "a1=0x%08X a2=0x%08X s0=0x%08X s1=0x%08X s2=0x%08X s3=0x%08X",
+                    now_tick, probe.read_u16(GAME_MODE) or -1,
+                    tonumber(r.pc) % 0x100000000, g("ra"), g("v0"), g("v1"), g("a0"),
+                    g("a1"), g("a2"), g("s0"), g("s1"), g("s2"), g("s3"))
+            end
+            PCSX.resumeEmulator()
+        end)
         -- NB: breakpoints on arena-overlay VAs (0x801Dxxxx) are useless here -
         -- the battle overlay aliases the band and fires them constantly. The
         -- SCUS cave (0x8007xxxx) is always-resident and unambiguous.
@@ -263,6 +287,10 @@ probe.run({
                 probe.write_u32(MENU_RESIDUE, 4)
             end
             if BANK_SET >= 0 then probe.write_u32(COIN_BANK, BANK_SET) end
+            if PARTY_ATK > 0 then
+                probe.write_u16(0x80084708 + 0x112, PARTY_ATK)
+                probe.write_u16(0x80084708 + 0x124, PARTY_ATK)
+            end
             probe.write_u32(WARP_SUB, 5)
             probe.write_u32(COURSE_WORD, 0)
             probe.write_u16(GAME_MODE, 0x18)
@@ -376,8 +404,16 @@ probe.run({
                 st = probe.read_u8(cp + 7) or -1
                 seat = probe.read_u8(cp + 0x13) or -1
             end
-            CSV:row("%d,0x%X,hp %s flow=0x%X st=0x%X seat=%d", elapsed, mode,
-                table.concat(hps, "/"), flow, st, seat)
+            local act = "-"
+            if seat >= 3 and seat <= 5 then
+                local a = probe.read_u32(ACTOR_TABLE + seat * 4) or 0
+                if a > 0x80000000 and a < 0x80200000 then
+                    act = string.format("%02X/%02X", probe.read_u8(a + 0x1DE) or 0,
+                        probe.read_u8(a + 0x1DF) or 0)
+                end
+            end
+            CSV:row("%d,0x%X,hp %s flow=0x%X st=0x%X seat=%d act=%s", elapsed, mode,
+                table.concat(hps, "/"), flow, st, seat, act)
         end
         -- Weaken each enemy on the FIRST tick its own HP reads live,
         -- one-shot per slot per battle: a fixed "entry+20" delay fires
@@ -387,7 +423,7 @@ probe.run({
         -- late-staging sibling at full HP. Per-slot first-live is still
         -- before any action on that actor, which is what the
         -- never-write-HP-mid-battle trap is about.
-        if mode == 0x15 and NO_WEAKEN == 0 then
+        if mode == 0x15 then
             -- The party seats get the same first-live one-shot the other
             -- way (HP and max HP 9999), so a low-level field save outlasts
             -- the rounds instead of settling them as losses.
@@ -410,7 +446,7 @@ probe.run({
                 end
             end
             for slot = 3, 5 do
-                if not weakened[slot] then
+                if not weakened[slot] and NO_WEAKEN == 0 then
                     local a = probe.read_u32(ACTOR_TABLE + slot * 4) or 0
                     if a > 0x80000000 and a < 0x80200000 then
                         if (probe.read_u16(a + 0x14C) or 0) > 1 then
@@ -450,7 +486,7 @@ probe.run({
                 -- the probe's 1-HP Che leaves her parked at state 0x70.
                 if flow == 0x1E and last_flow ~= 0x1E then
                     battle_rounds = battle_rounds + 1
-                    if battle_rounds >= FINISH_ROUND then
+                    if FINISH_ROUND > 0 and battle_rounds >= FINISH_ROUND then
                         for slot = 3, 5 do
                             local a = probe.read_u32(ACTOR_TABLE + slot * 4) or 0
                             if a > 0x80000000 and a < 0x80200000

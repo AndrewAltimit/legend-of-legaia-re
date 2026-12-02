@@ -52,7 +52,7 @@
 //!   round streams the untouched originals.
 //!
 //! The second seat itself comes from a detour at the installer's seat-1 zero
-//! store ([`SEAT_HOOK_VA`]): round 0 seats Lu (164) beside the roster's Che.
+//! store ([`SEAT_HOOK_VA`]): round 0 seats Che (163) beside the roster's Lu.
 //!
 //! ## The course edits (PROT 0977 + the SCUS cave; koin1 is separate)
 //!
@@ -87,7 +87,8 @@
 //!    `+4`). Its 24 bytes are copied into the cave and that one `lui/addiu`
 //!    pair is repointed there, freeing `0x801D1A20` for the descriptor.
 //! 4. **Cave roster** ([`ROSTER_VA`]): two `{u32 name_ptr; u32 monster_id}`
-//!    entries - Che (163) for round 0 (the seat detour adds Lu beside her)
+//!    entries - Lu (164) for round 0 (the seat detour adds Che beside her;
+//!    Lu must hold seat 0, see [`DELILAS_ROSTER_IDS`])
 //!    and Gi (162) for round 1 - reusing the dome's own Delilas name strings
 //!    (resident with 0977) so the ROUND banner shows the right names.
 //! 5. **Seed routine** ([`ROUTINE_VA`]): the seed test/clear above.
@@ -128,8 +129,8 @@ pub use battle_ai::{
 pub use injection::{DomeInjection, Write};
 pub use routines::{
     assemble_reward_routine, assemble_routine, assemble_seat_routine, assemble_stream_map_routine,
-    assemble_stream2_map_routine, descriptor_bytes, plan_routine_refresh, probe_ram_writes,
-    roster_bytes, template_ref_words,
+    assemble_stream2_map_routine, descriptor_bytes, plan_roster_refresh, plan_routine_refresh,
+    probe_ram_writes, roster_bytes, template_ref_words,
 };
 
 /// PROT entry index of the Muscle Dome arena overlay ("other_game" / slot-A
@@ -206,14 +207,31 @@ pub const TEMPLATE_BYTES: [u8; 24] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 ];
 
-/// The Delilas roster ids, in fight order: round 0 = Che (Lu joins via the
+/// The Delilas roster ids, in fight order: round 0 = Lu (Che joins via the
 /// seat detour), round 1 = Gi.
-pub const DELILAS_ROSTER_IDS: [u32; 2] = [163, 162];
+///
+/// Lu holds formation seat 0 (battle seat 3) because her Plasma Strike
+/// module (PROT 0960) assumes it: two of its arms read the monster record
+/// pointer table's **first** entry, `*0x801C9348` (indexed `seat - 3`),
+/// take that record's `+0x80` word as a pointer and store through it
+/// (`0x801F7BF8..0x801F7C08`, `0x801F85E4..0x801F85F8`). Retail only ever
+/// casts it from seat 3 (Lu alone, Gaza alone), where `+0x80` is Lu's own
+/// relocated offset table. With Che in seat 3 the word is the middle of her
+/// name ("Che Delilas": `+0x80` = `"Deli"`), and the store lands at
+/// `0x696C6550`, an unmapped address - a bus error on hardware, a debugger
+/// pause on PCSX-Redux. Che's own signature module (PROT 0959) indexes its
+/// caster by seat and never reads the table, so she sits in seat 1.
+pub const DELILAS_ROSTER_IDS: [u32; 2] = [164, 162];
 /// The dome's own Delilas name-string VAs (resident with 0977), paired with
-/// [`DELILAS_ROSTER_IDS`] so the ROUND banner shows "Che/Gi Delilas".
-pub const DELILAS_NAME_PTRS: [u32; 2] = [0x801C_E8C4, 0x801C_E8B8];
-/// The monster id the seat detour adds beside the roster's Che in round 0.
-pub const SECOND_SEAT_ID: u32 = 164;
+/// [`DELILAS_ROSTER_IDS`] so the ROUND banner shows "Lu/Gi Delilas".
+pub const DELILAS_NAME_PTRS: [u32; 2] = [0x801C_E8D0, 0x801C_E8B8];
+/// The monster id the seat detour adds beside the roster's Lu in round 0.
+pub const SECOND_SEAT_ID: u32 = 163;
+
+/// The round-0 layout earlier builds shipped (Che in seat 0, Lu added in
+/// seat 1), which put Lu's Plasma Strike on Che's record. An image carrying
+/// it is upgraded by [`plan_roster_refresh`].
+pub const LEGACY_ROSTER: ([u32; 2], [u32; 2], u32) = ([163, 162], [0x801C_E8C4, 0x801C_E8B8], 164);
 /// Coins added to the dome winnings counter (`0x80084440`) for a full clear
 /// of the Delilas course.
 pub const COURSE3_CLEAR_COINS: u32 = 5000;
