@@ -67,7 +67,6 @@ mod party_swap_real;
 mod party_swap_variant_object_real;
 mod patcher_cli_real;
 mod place_names_real;
-mod point_card_strike_real;
 mod rewards_real;
 mod save_icon_replace_real;
 mod seru_trade_real;

@@ -3115,7 +3115,6 @@ dependencies = [
  "psx-bytes",
  "psx-iso",
  "psx-lzs",
- "psx-retail-exec",
  "psx-tim",
  "psx-vab",
  "psx-xa",

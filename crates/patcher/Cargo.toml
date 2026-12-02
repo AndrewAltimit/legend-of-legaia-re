@@ -65,8 +65,6 @@ psx-vab.workspace = true
 psx-xa.workspace = true
 # equip_transplant_real writes PNG renders of the transplanted meshes.
 png.workspace = true
-# point_card_strike_real runs the patched executable's item applier.
-psx-retail-exec.workspace = true
 
 [[test]]
 name = "integration"
