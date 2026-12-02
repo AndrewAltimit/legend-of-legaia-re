@@ -197,9 +197,10 @@ PAGE_STATE_RULES = [
         "what": "PSX mode's frame is read out as the 15-bit framebuffer",
         "path": REPO / "site/js/play-app.js",
         "kind": "contains",
-        "source": "this._psxTarget.present(!this.ssao && !this.bloom && !this._fogDrew);",
+        "source": "this._psxTarget.present(!this.ssao && !this.bloom && !this._fogDrew && !this._postFxWords(this.rt));",
         "why": "the window presents and captures PSX mode through `fs_scanout15` "
-        "unless SSAO, bloom or a drawn fog lays a smooth term over it "
+        "unless SSAO, bloom, the spatial post chain or a drawn fog lays a "
+        "smooth term over it "
         "(`Renderer::scanout_15bit`); a page copying the raw frame shows a "
         "blended pixel's low bits, up to seven levels off the window's",
     },

@@ -10,8 +10,8 @@
 //! SMAA's blend-weight pass reads ([`smaa_area_tex`], [`smaa_search_tex`]),
 //! generated rather than embedded.
 //!
-//! The chain runs on the resolved 3D frame, after bloom and before the
-//! screen-space layers: anti-aliasing first, then sharpening, then the
+//! The chain runs on the resolved 3D frame, after bloom and temporal AA and
+//! before the screen-space layers: anti-aliasing first, then sharpening, then the
 //! grade. With every knob at its default ([`PostFx::active`] false) no pass
 //! runs and the frame is the one drawn without the feature.
 

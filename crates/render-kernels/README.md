@@ -112,6 +112,11 @@ or cpal, so it builds for native and `wasm32` alike.
   and the filtered picture rect; the passes are host code (`engine-render`'s
   `renderer/display_filter.rs`, the play page's
   `site/js/webgl-display-filter.js`).
+- `post_fx` - the spatial post-processing enhancement's response (not
+  retail): the colour-grade presets' shader words, the sharpening
+  strength's RCAS weight, and SMAA's area and search lookup tables,
+  generated rather than embedded; the passes are host code (`engine-render`'s
+  `renderer/post_fx.rs`, the play page's `site/js/webgl-post-fx.js`).
 - `ssao` - the ambient-occlusion enhancement's constants and per-sample
   law (not retail): view-space reconstruction, sample spiral, Alchemy term,
   depth-aware blur, and the contact-shadow march toward enhanced

@@ -69,6 +69,23 @@ WAIVED = {
     "neither compared nor written",
     ("webgl-display-filter.js", "FS_FILTER"): "the display filter draws on "
     "its own canvas's context, created with no depth buffer",
+    ("webgl-taa.js", "FS_PREP"): "the temporal prep draws into its own motion target with the depth test "
+    "disabled and the depth mask off",
+    ("webgl-taa.js", "FS_RESOLVE"): "the temporal resolve draws into its own half-float history with the "
+    "depth test disabled and the depth mask off",
+    ("webgl-taa.js", "FS_PRESENT"): "the temporal copy back to the frame draws with the depth test disabled "
+    "and the depth mask off, so its fragment depth is neither compared nor "
+    "written",
+    ("webgl-post-fx.js", "FS_FXAA"): "the post chain draws with the depth test disabled and the depth mask "
+    "off, so its fragment depth is neither compared nor written",
+    ("webgl-post-fx.js", "FS_SMAA_EDGE"): "the SMAA edge pass draws into its own target with the depth test "
+    "disabled and the depth mask off",
+    ("webgl-post-fx.js", "FS_SMAA_WEIGHT"): "the SMAA weight pass draws into its own target with the depth test "
+    "disabled and the depth mask off",
+    ("webgl-post-fx.js", "FS_SMAA_BLEND"): "the post chain draws with the depth test disabled and the depth mask "
+    "off, so its fragment depth is neither compared nor written",
+    ("webgl-post-fx.js", "FS_FINISH"): "the post chain draws with the depth test disabled and the depth mask "
+    "off, so its fragment depth is neither compared nor written",
     ("webgl-ssao.js", "FS_AO"): "the SSAO term draws into its own R8 target "
     "with no depth attachment",
     ("webgl-ssao.js", "FS_BLUR"): "the SSAO blur draws into its own R8 "

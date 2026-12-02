@@ -77,4 +77,9 @@ ENV_ALLOWED_NAMES = {
         "an inline `#[cfg(test)]` module's disc gate; test code, never a "
         "host's switch"
     ),
+    "SMAA_REFERENCE_DIR": (
+        "an inline `#[cfg(test)]` module in render-kernels' `post_fx`: the "
+        "SMAA lookup tables compared against the reference headers when a "
+        "developer names them; test code, never a host's switch"
+    ),
 }
