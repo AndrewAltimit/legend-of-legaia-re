@@ -103,7 +103,15 @@ Three sites feed the SMs (decomps `overlay_battle_action_801daba4.txt`,
   record carries its readef group byte at `+0x1C`); an AI-delegated party
   attacker substitutes the delegate's group - and sets `+0x276 = 1`. For
   readef groups the applier stops after `base+1`, leaving the character's
-  **main "ME" archive** resident for the turn.
+  **main "ME" archive** resident for the turn. Slot `base` itself is a
+  texture slot and goes to CLUT `(0, 488)` and page `(512, 0)` as a monster
+  group's first slot does: Vahn's is a dev placeholder page, Noa's (slot 3)
+  the whirlpool and blue ramp her Frost Breath's two floor parts sample
+  (tpage `0x08`, CLUT `0x7A00`). A recording of
+  `battle_garmel_party_noa_frost_breath_open` holds slot 3 in both, byte for
+  byte; without the stream the parts draw the last monster's page and the
+  pillar reads green. Port: `World::stream_party_turn_sideband`, on the
+  party seat's turn dispatch.
 - **At battle end** the win-pose staging requests slot `3*char + 2` (the
   **base "ME" archive**) directly through `FUN_80055B4C`, bypassing the
   applier: `FUN_801DABA4`'s no-living-enemy branch and `FUN_801E295C`'s

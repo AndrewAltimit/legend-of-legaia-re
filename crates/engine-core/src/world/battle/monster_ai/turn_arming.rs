@@ -55,6 +55,38 @@ impl World {
         action
     }
 
+    /// The side-band stream a party member's turn starts: the turn pick's
+    /// party arm seeds the applier's base `ctx[+0x277] = 3 * (char - 1)`
+    /// off the seat's character id `0x8007BD10[seat]`
+    /// (`0x801DB0D4..0x801DB0F4`), so the applier streams `readef.DAT` slot
+    /// `0` / `3` / `6` for Vahn / Noa / Gala to CLUT `(0, 488)` and page
+    /// `(512, 0)` (a base below `0x0C` uploads no second slot). Noa's slot is
+    /// the blue whirlpool and ramp her Frost Breath's two floor parts sample
+    /// (tpage `0x08`, CLUT `0x7A00`): a recording of
+    /// `battle_garmel_party_noa_frost_breath_open` holds slot 3 in both,
+    /// byte for byte. The pick reads the seat's HP first (`+0x16C == 0`
+    /// streams nothing).
+    ///
+    /// REF: FUN_801DABA4 (the party arm of the base-byte seed), FUN_801F12D0
+    pub(in crate::world) fn stream_party_turn_sideband(&mut self, slot: u8) {
+        let Some(readef) = self.tables.readef_dat.clone() else {
+            return;
+        };
+        if self
+            .actors
+            .get(usize::from(slot))
+            .is_none_or(|a| a.battle.hp == 0)
+        {
+            return;
+        }
+        let group = self.party_roster_slot(usize::from(slot)) as u8;
+        crate::battle_sideband_textures::write_readef_group_textures(
+            &readef,
+            group,
+            &mut self.battle.vram_loads,
+        );
+    }
+
     /// The side-band stream every monster turn starts: the turn pick seeds
     /// the applier's base slot `ctx[+0x277] = 3 * record[+0x1C]` and arms it
     /// (`ctx[+0x276] = 1`), and the applier `FUN_801F12D0` uploads the
@@ -648,5 +680,39 @@ impl World {
         } else {
             1
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::world::World;
+    use legaia_actor_formats::summon_readef::SLOT_BYTES;
+
+    /// A party seat's turn streams its own readef group's first slot
+    /// (`3 * (char - 1)`): Noa's slot 3 lands on CLUT `(0, 488)` and page
+    /// `(512, 0)`, and a downed seat streams nothing.
+    #[test]
+    fn a_party_turn_streams_its_own_readef_group() {
+        let mut readef = vec![0u8; SLOT_BYTES * 6];
+        // Slot 3: a mode-1 texture slot (two CLUT rows) holding a marker.
+        readef[3 * SLOT_BYTES..3 * SLOT_BYTES + 4].copy_from_slice(&1u32.to_le_bytes());
+        readef[3 * SLOT_BYTES + 4..3 * SLOT_BYTES + 6].copy_from_slice(&0x7C00u16.to_le_bytes());
+        let mut world = World::default();
+        world.enter_battle(3, 1);
+        world.set_active_party(vec![0, 1, 2]);
+        world.tables.readef_dat = Some(readef.into());
+        world.actors[1].battle.hp = 100;
+        world.battle.vram_loads = Default::default();
+        world.stream_party_turn_sideband(1);
+        let mut vram = psx_tim::Vram::new();
+        world.battle.vram_loads.replay(&mut vram);
+        assert_eq!(vram.as_u16()[488 * 1024], 0x7C00, "Noa's ramp on row 488");
+        world.battle.vram_loads = Default::default();
+        world.actors[1].battle.hp = 0;
+        world.stream_party_turn_sideband(1);
+        assert!(
+            world.battle.vram_loads.is_empty(),
+            "a downed seat streams nothing"
+        );
     }
 }
