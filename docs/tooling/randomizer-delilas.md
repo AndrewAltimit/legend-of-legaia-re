@@ -151,7 +151,12 @@ Design facts behind those rows:
   hooked one word later, putting the stock table read `lw v1,0(v0)` in the
   delay slot, so the course test read the loaded word and never matched; a
   re-run of the patcher over such an image moves the hook
-  (`DomeInjection::plan_display_refresh`).
+  (`DomeInjection::plan_display_refresh`). A save that build broke is repaired
+  by `save-tool repair-coins` (`legaia_save::coin_repair`): on a bank outside
+  `0..=9,999,999` it takes the pointer payout `0x801CE864` off when that
+  leaves the clear's own 5000 on top of an in-range bank, and clamps to the
+  cap otherwise
+  ([installing mods](../guides/installing-mods.md#coins-lost-to-an-older-delilas-challenge)).
 - **The quit residue.** The arena hub's round-end routing (`0x801CEE44`) reads
   the koin1 menu-selection residue at `0x80084448` and treats the value **4**
   as "the player chose quit", clearing the win latch and zeroing the winnings.

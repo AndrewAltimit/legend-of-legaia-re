@@ -95,6 +95,28 @@ enum Cmd {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Repair a casino coin bank an earlier Delilas Challenge build broke.
+    ///
+    /// Reads every Legaia save in a memory card (.mcr / .mcd / .srm, a
+    /// DexDrive .gme) or a single-save .mcs and reports each coin bank. A bank
+    /// outside 0..=9,999,999 is repaired: the exact amount the broken clear
+    /// added (2,149,383,148) comes off when that lands in range, otherwise it
+    /// clamps to 9,999,999. Writes a new file (`<name>.repaired.<ext>` beside
+    /// the input unless `--out` says otherwise); the input is only rewritten
+    /// with `--in-place`. `--dry-run` reports without writing.
+    RepairCoins {
+        /// The card image or save file.
+        path: PathBuf,
+        /// Where to write the repaired copy.
+        #[arg(long, conflicts_with = "in_place")]
+        out: Option<PathBuf>,
+        /// Rewrite the input file itself.
+        #[arg(long)]
+        in_place: bool,
+        /// Report only; write nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Write a raw payload into a free block chain on a PSX memory-card
     /// image (.mcr). Modifies the card in place and prints the block index
     /// of the first block written.
@@ -229,6 +251,12 @@ fn main() -> Result<()> {
             count,
         } => party(&path, block, offset, count),
         Cmd::Rename { path, set, out } => rename(&path, &set, &out),
+        Cmd::RepairCoins {
+            path,
+            out,
+            in_place,
+            dry_run,
+        } => repair_coins(&path, out.as_deref(), in_place, dry_run),
         Cmd::Write {
             card,
             payload,
@@ -845,6 +873,64 @@ fn rename(path: &Path, set: &[(String, String)], out: &Path) -> Result<()> {
         saves.len(),
         out.display()
     );
+    Ok(())
+}
+
+fn repair_coins(path: &Path, out: Option<&Path>, in_place: bool, dry_run: bool) -> Result<()> {
+    use legaia_save::coin_repair::{CoinFixKind, repair_container};
+    let mut buf = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    let report = repair_container(&mut buf, !dry_run)?;
+    let mut fixes = 0usize;
+    for r in &report {
+        let Some(coins) = r.coins else {
+            println!("block {} ({}): not a Legaia save", r.block, r.product_code);
+            continue;
+        };
+        match r.fix {
+            None => println!("block {}: {coins} coins - fine", r.block),
+            Some(f) => {
+                fixes += 1;
+                let how = match f.kind {
+                    CoinFixKind::Subtracted => {
+                        "the broken Delilas payout removed; the clear's 5000 kept"
+                    }
+                    CoinFixKind::Clamped => "clamped to the 9,999,999 cap",
+                };
+                println!(
+                    "block {}: {} stored ({} as the game reads it) -> {} ({how})",
+                    r.block, f.before, f.before as i32, f.after
+                );
+            }
+        }
+    }
+    if fixes == 0 {
+        println!("no coin bank needs repair; nothing written");
+        return Ok(());
+    }
+    if dry_run {
+        println!("dry run: {fixes} save(s) would change; nothing written");
+        return Ok(());
+    }
+    let target = if in_place {
+        path.to_path_buf()
+    } else if let Some(o) = out {
+        o.to_path_buf()
+    } else {
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("card");
+        let name = match path.extension().and_then(|e| e.to_str()) {
+            Some(ext) => format!("{stem}.repaired.{ext}"),
+            None => format!("{stem}.repaired"),
+        };
+        path.with_file_name(name)
+    };
+    if !in_place && target.exists() {
+        anyhow::bail!(
+            "{} already exists - pick another --out (or --in-place to rewrite the input)",
+            target.display()
+        );
+    }
+    std::fs::write(&target, &buf).with_context(|| format!("write {}", target.display()))?;
+    println!("{fixes} save(s) repaired -> {}", target.display());
     Ok(())
 }
 

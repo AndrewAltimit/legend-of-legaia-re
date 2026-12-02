@@ -245,6 +245,29 @@ How a pack does it: the [modding SDK](modding-sdk.md#character-mods).
 - Desktop saves live in the saves folder whatever mods are on; browser saves
   live in the browser.
 
+### Coins lost to an older Delilas Challenge
+
+An older build of the Delilas Challenge broke the casino coin count when you
+cleared the course: instead of gaining 5000 coins, the count went to 0 and
+stayed there, and winning more coins never brought it back. Patch your disc
+again with a current patcher so it does not happen again, then repair the save
+with `save-tool`, which ships with the release:
+
+```bash
+./save-tool repair-coins card.mcr --dry-run   # report each save's coins
+./save-tool repair-coins card.mcr             # write card.repaired.mcr
+```
+
+It reads a memory card (`.mcr`, `.mcd`, `.srm`, a DexDrive `.gme`) or a single
+save (`.mcs`), and for every Legend of Legaia save whose coin count is out of
+range it takes off the bogus amount the broken clear added, leaving the coins
+you had plus the 5000 the clear was meant to pay. A count that this does not
+explain is set to the 9,999,999 maximum instead. Saves with a normal coin count
+are left alone, the save's checksum is updated so the game accepts it, and the
+repaired card is written as a new file beside the old one (`--out` picks the
+name; `--in-place` rewrites the original). Copy the repaired card back to
+where your emulator keeps its cards.
+
 ## Desktop and browser side by side
 
 | | Desktop launcher | Browser play page |

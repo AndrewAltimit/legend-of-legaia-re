@@ -152,6 +152,11 @@
     <li>A save made on a patched disc is an ordinary save and does not record which patch was on. Load it with the same patch to carry on the same run.</li>
     <li>Desktop saves live in the saves folder whatever mods are on; browser saves live in the browser.</li>
   </ul>
+  <h3>Coins lost to an older Delilas Challenge</h3>
+  <p>An older build of the Delilas Challenge broke the casino coin count when you cleared the course: instead of gaining 5000 coins, the count went to 0 and stayed there. Patch your disc again with a current patcher, then repair the save with <code>save-tool</code>, which ships with the release:</p>
+  <div class="cli"><code>./save-tool repair-coins card.mcr --dry-run</code></div>
+  <div class="cli"><code>./save-tool repair-coins card.mcr</code></div>
+  <p>It reads a memory card (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, a DexDrive <code>.gme</code>) or a single save (<code>.mcs</code>). For every Legend of Legaia save whose coin count is out of range it takes off the bogus amount the broken clear added, leaving the coins you had plus the 5000 the clear was meant to pay; a count that does not explain is set to the 9,999,999 maximum instead. Normal saves are left alone, the checksum is updated so the game accepts the save, and the repaired card is written as a new file (<code>card.repaired.mcr</code>; <code>--out</code> picks the name, <code>--in-place</code> rewrites the original). Copy it back to where your emulator keeps its cards.</p>
 </section>
 
 <section class="doc-section" id="side-by-side" data-doc="desktop-and-browser-side-by-side">

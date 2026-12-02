@@ -42,6 +42,7 @@
 
 pub mod card;
 pub mod character;
+pub mod coin_repair;
 pub mod emu;
 pub mod ext;
 pub mod minigame_save;

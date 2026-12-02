@@ -181,7 +181,7 @@ Game-data, playing, and modding:
 | `Legaia Explorer` (`legaia-explorer` in a source build) | Desktop app (no terminal): open the disc, browse it by scene, preview and export textures, models, audio, dialog and movies, run the full extraction. |
 | `asset-viewer` | Windowed browser for textures, meshes, audio banks, and scene demos. |
 | `legaia-patcher` | Disc patcher: randomizer, translation toolchain, and manual record edits; emits shareable PPF patches. |
-| `save-tool` | PSX memory-card / save inspector: character records, save-block diffs. |
+| `save-tool` | PSX memory-card / save inspector: character records, save-block diffs, coin-bank repair. |
 | `gamedata-tool` | Curated game-data lookups (arts, items, shops, enemies, ...); needs no disc at all. |
 | `cheat-tool` | GameShark cheat-database parser with the Legaia NTSC-U databases built in. |
 
