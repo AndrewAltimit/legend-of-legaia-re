@@ -109,8 +109,9 @@ comments included.
 
 ## By hand
 
-The smallest pack is a manifest (`pack.toml`: `id`, `name`, `version`,
-`authors`, `license`). Each section is a file of its own, and everything in
+The smallest pack is a manifest (`pack.toml`): `id`, `name` and `version`
+are required, and a missing `description`, `authors` or `license` is a
+warning. Each section is a file of its own, and everything in
 it is optional:
 
 | To add | Write | Reference |
@@ -140,10 +141,28 @@ theirs. A rule claims the screen elements whose centre lies in its `region`
 (`[x, y, w, h]` on the 320x240 picture) and places them by an anchor (`h`:
 `left`, `centre`, `right`; `v`: `top`, `middle`, `bottom`), a `pull` toward
 the screen edge, an `offset` and a `scale`. The file is read when the pack
-loads; one with a misspelt key is reported in the log, with the line it is
-on, and left out. The same file works for a single session with
-`play-window --ui-layout-file`, which refuses to start on such a file. Every field is
-described in [the renderer notes](../subsystems/renderer-port.md#ui-layout-presets).
+loads; one with a misspelt preset or group name is reported in the log, with
+the line it is on, and left out. The same file works for a single session with
+`play-window --ui-layout-file`, which refuses to start on such a file. Inside
+a group or a rule an unknown key is ignored rather than reported, so check
+the spelling against this table; how the presets use the rules is in
+[the renderer notes](../subsystems/renderer-port.md#ui-layout-presets).
+
+| Key | Where | Default | Meaning |
+|---|---|---|---|
+| `join` | group | `overlap` | How draws join into elements: `overlap` (over half the smaller quad) or `touch` (sharing an edge) |
+| `fit_height` | group | `false` | Drop the group's scale on a screen not tall enough for it |
+| `rules` | group | none | The ordered rules; an element takes the first whose region holds its centre |
+| `name` | rule | empty | A name for diagnostics |
+| `region` | rule | the whole picture and past it | `[x, y, w, h]` an element's centre must fall in |
+| `min_size` | rule | `[0, 0]` | The smallest element `[w, h]` the rule claims |
+| `h`, `v` | rule | `centre`, `middle` | The anchor: `left` / `centre` / `right`, `top` / `middle` / `bottom` |
+| `pull` | rule | `1` | How far a `left` / `right` rule moves toward the screen edge, as a fraction of the extra width |
+| `pull_unscaled` | rule | `pull` | The pull while the screen has no room for the rule's scale |
+| `offset` | rule | `[0, 0]` | A shift after the pull, in 320x240 pixels |
+| `snap` | rule | none | Stand the elements this many pixels from the top or bottom edge (with `v = "top"` / `"bottom"`) |
+| `scale` | rule | `1` | Scale about the anchor |
+| `keep` | rule | none | `[x, y, w, h]` kept inside the screen in place of what is drawn, for windows that slide in pieces |
 
 ```toml
 # The battle HUD down the left edge in Wide Large.
@@ -164,6 +183,7 @@ asset expansion validate my-pack --strict   # warnings fail too
 asset expansion bundle my-pack -o my-pack.lxpack
 asset expansion info my-pack.lxpack [--json]
 asset expansion unbundle my-pack.lxpack -o my-pack-copy/
+asset expansion diff old.lxpack my-pack.lxpack [--changelog] [--json]   # what changed
 ```
 
 None of these reads a disc, so they range-check coordinates without
