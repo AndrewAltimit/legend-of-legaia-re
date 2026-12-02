@@ -400,10 +400,12 @@ fn the_info_panel_draws_what_retail_draws() {
         invalid += u32::from(!snap.location_valid);
         old += u32::from(snap.old_filename);
 
-        // Text: every string retail writes, in order, in the ink it holds.
+        // Text: every string retail writes, in order, in the ink it holds,
+        // and the `/` glyphs (`FUN_8003C1F8`, the glyph page's 8x12 cell),
+        // which the port draws off the font's glyph page.
         let text: Vec<Ev> = log
             .iter()
-            .filter(|e| matches!(e, Ev::Text(..)))
+            .filter(|e| matches!(e, Ev::Text(..) | Ev::Separator(..)))
             .cloned()
             .collect();
         let port_text =
@@ -437,16 +439,8 @@ fn the_info_panel_draws_what_retail_draws() {
                         want.push(((digits.0 + u32::from(d) * 8, 0, 8, 12), (x + dx, *y), tint));
                     }
                 }
-                Ev::Separator(g, x, y, ink) => {
+                Ev::Separator(g, _, _, ink) => {
                     assert_eq!((*g, *ink), (6, 7), "{what}");
-                    want.push((
-                        separator,
-                        (
-                            x + legaia_engine_ui::field_party_hud::SEPARATOR_SPRITE_DX,
-                            y + legaia_engine_ui::field_party_hud::SEPARATOR_SPRITE_DY,
-                        ),
-                        numeral_cell_tint(menu_ink_color(7)).map(f32::to_bits),
-                    ));
                 }
                 Ev::Picto(p) => want.push((tag(u32::from(p.id)), (p.x, p.y), white)),
                 Ev::Text(..) => {}

@@ -7,7 +7,6 @@
 //! against retail framebuffers of the parked panel. Offsets are relative to
 //! the panel's slide origin `local_34` (138 parked).
 
-use crate::field_party_hud::{SEPARATOR_SPRITE_DX, SEPARATOR_SPRITE_DY};
 use crate::*;
 
 /// Retail PSX framebuffer placement of the slot-info panel (bottom
@@ -233,15 +232,30 @@ impl PanelPen<'_> {
         }
     }
 
-    fn separator(&mut self, rects: Option<&SaveMenuAtlasRects>, x: i32, y: i32) {
-        match rects.and_then(|r| r.battle) {
-            Some(b) => self.sprite(
-                b.separator,
-                x + SEPARATOR_SPRITE_DX,
-                y + SEPARATOR_SPRITE_DY,
-                numeral_cell_tint(READOUT_NORMAL),
-            ),
-            None => self.text("/", x, y, READOUT_NORMAL),
+    /// The `/` between a current and a maximum: `FUN_8003C1F8` glyph 6, the
+    /// 8x12 glyph-page cell (`uv = (0x80, 0xD0)`, `SPRT` at the call's pen,
+    /// tier-7 CLUT `0x7F8D` on `load_grid_endgame_card`'s display list),
+    /// drawn in the text half off the font's glyph page. The battle strip's
+    /// 8x16 sheet `/` is another drawing: its outline carries a texel right
+    /// of each step of the stroke that the glyph cell leaves clear.
+    fn separator(&mut self, x: i32, y: i32) {
+        let Some(font) = self.font else { return };
+        let draws = crate::menu::window_painters::separator_glyph_draws(
+            font,
+            crate::menu::window_painters::SEPARATOR_GLYPH_SLASH,
+            (x, y),
+            READOUT_NORMAL,
+        );
+        for d in draws {
+            self.texts.push(TextDraw {
+                dst: (
+                    self.origin.0 + d.dst.0 * self.scale,
+                    self.origin.1 + d.dst.1 * self.scale,
+                    d.dst.2 * self.scale as u32,
+                    d.dst.3 * self.scale as u32,
+                ),
+                ..d
+            });
         }
     }
 }
@@ -398,9 +412,9 @@ fn slot_info_body(
         );
 
         let (x, y) = at(SLOT_INFO_HP_SEP_OFFSET);
-        pen.separator(rects, x, y);
+        pen.separator(x, y);
         let (x, y) = at(SLOT_INFO_MP_SEP_OFFSET);
-        pen.separator(rects, x, y);
+        pen.separator(x, y);
     }
     (pen.sprites, pen.texts)
 }
