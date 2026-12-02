@@ -775,7 +775,10 @@ and the target name to the top right, spreads the field party readout across
 the top, takes dialogue boxes to the top or bottom edge, parts the pause
 menu's and the shops' two columns, and draws all of it an eighth larger
 (the menus and shops only on a screen tall enough for them), always a little
-in from the screen's edges. **Wide** does the same at the original size. **Original**
+in from the screen's edges. The save screen is one picture whose parts point
+at each other, so it stays whole in the middle (Wide Large scales it, again
+only where the screen is tall enough), and the pause menu's windows slide in
+and out at their parted places. **Wide** does the same at the original size. **Original**
 keeps everything in the middle 4:3 picture, as on a PlayStation. The
 launcher's help box, the `F12` panel and the play page show a small picture
 of each choice. On a 4:3 picture all three look the same. `--ui-layout
