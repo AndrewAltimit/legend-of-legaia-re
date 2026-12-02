@@ -2314,14 +2314,16 @@ strikes' `.996` to `.998` (`65` films; twelve passes off retail's step to three,
 `1.0`, Heaven's Drop `.995` to `.986`). Caruban's strike is the short party's lost pass: its frame
 `527` that holds retail's step at `3` for sixteen frames is the walker's overrun advances landing
 on a heavy keyframe decode, which the full-party intercept had covered by pricing every frame high.
-The two films the walker costs are knife edges, and the walker's count is not what parts them.
+The films the walker costs are knife edges, and the walker's count is not what parts them.
 Run from states inside Ironman's Jagged Earth (`LEGAIA_RAM_AT`, `--hit-trace`), the retail walker
 costs `33.4k`, `45.7k`, `41.2k`, `36.8k` and `32.3k` cycles over the cast's last five priced frames
 (`0x2B` to `0x2E`) and the port's count prices `34.0k`, `46.3k`, `41.9k`, `37.4k` and `33.0k`. The
 pass that parts sits on the `0x1FF` rung: retail's `507`, the port's `512` with the walker, `500`
 with the flat price, which the leaves' base had read seven under. Heaven's Drop's `0x20` passes
 part the same way at `0x2D1`, where retail's ring clamps (`0x2BC`) and the port prices a few
-hblanks past the raw edge. Both are the fight's offset ([below](#a-fights-offset-is-the-price)),
+hblanks past the raw edge, and so does Nighto's Eye Beam (`jou_nighto_v3_eye_beam`, `.921` flat
+against `.915` with the walker): a Done-band frame retail ran at `714` prices `720` flat, which
+reads step `3` like the clamp, and `724` with the walker, step `4`. All three are the fight's offset ([below](#a-fights-offset-is-the-price)),
 read one way by the flat price and the other by the walker's own.
 
 <a id="a-fights-offset-is-the-price"></a>

@@ -501,6 +501,22 @@ over `390` vsyncs, the engine on the track runs the same frames in `259` ticks, 
 reads `.47` against the plain run's `.93`. Read a film the track takes down as the seat's
 miss, not as the law's.
 
+The pass that arms the track has opened its frame already, on the engine's step: on a
+pre-cast film that is the inject pass that leaves the SM in `0x28`, priced on the lead-in's
+table (`595`, step `3`) where the recording's frame runs on the prompt's ring (step `2` on
+seventeen of the enemy set's fifty-three pre-cast films). Arming re-times that frame from the
+tick it opened on to the step of the recording's frame just ahead of the key's first
+(`RetailStepTrack::entry_step`, `BattleFrameClock::retime_open_frame`). The lead-in's census
+reprice (`World::reprice_opening_pass_on_census`) stands down under an armed track: it had put
+the engine's census price for the cast begin back over the step the track had just handed the
+next pass, so the first `0x29` frame ran the engine's step. With both, `ropeway_orb_pre_jewel_beam__2D`
+reads `.988` against `.948` on the recording's steps and no other pre-cast film moves more than
+`.003` (Megaton Press `.978` to `.981`). The plain film is untouched: its pairs follow the game
+clock, so the cast begin's frame length alone moves no pair, and its own price is close to
+retail's. Over the fifty-three, the port's census price for the `0x28` frame sits a median `2`
+hblanks under the recording's (`-32` to `+22`), and only Orb's Jewel Beam crosses the `0x1FF`
+rung on it (`516` against `503`).
+
 <a id="a-frames-step-belongs-to-its-own-pass"></a>
 
 **A frame's step belongs to its own pass.** A track line is one value of the frame

@@ -1229,7 +1229,16 @@ impl World {
     /// capture state's own ring (`BattleState::film_cost_ring`). A harness
     /// seat.
     pub fn reprice_opening_pass_on_census(&mut self) {
+        // A film on the recording's own steps (`--retail-steps`) has its next
+        // step from the track already; the reprice would put the engine's
+        // back over it, as it did on every pre-cast film's first `0x29` pass.
+        let tracked = self
+            .battle
+            .retail_step_track
+            .as_ref()
+            .is_some_and(|t| t.armed());
         if !std::mem::take(&mut self.battle.reprice_opening_pass)
+            || tracked
             || self.battle.linked_polys.is_none()
             || self.battle.pending_frame_step.is_none()
         {
@@ -1396,7 +1405,19 @@ impl World {
         // (`Self::take_pending_frame_step`); the recorder arms ahead of the
         // tick after the arming pass, so any later claim is a later frame.
         // A key the film never saw leaves the engine's own step in place.
-        if let Some(want) = track.arm(state, phase) {
+        // The arming pass's own frame opened before the film did, on the
+        // engine's step; retail's frame for that pass is the one ahead of the
+        // key's first (`0x28`'s cast begin runs on the inject pass's step), so
+        // it is re-timed to that step from the tick it opened on. Left on the
+        // engine's step, `ropeway_orb_pre_jewel_beam`'s cast-begin frame ran
+        // three ticks where the recording's ran two.
+        let entry = track.entry_step(state, phase);
+        let first = track.arm(state, phase);
+        if let Some(step) = entry {
+            let tick = self.clock.display_frames;
+            self.battle.frame_clock.retime_open_frame(tick, step);
+        }
+        if let Some(want) = first {
             self.battle.pending_frame_step = Some(want);
             self.battle.pending_frame_cost = track.last_cost();
             self.battle.pending_frame_step_from = u64::MAX;

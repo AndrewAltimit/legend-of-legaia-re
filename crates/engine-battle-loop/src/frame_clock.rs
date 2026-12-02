@@ -1239,6 +1239,24 @@ impl BattleFrameClock {
         };
     }
 
+    /// Re-time the frame display tick `tick` falls in to `step` vsyncs from
+    /// the tick it opened on, keeping its id: a step learned after the frame
+    /// opened, which [`Self::retime_frame`] would count from `tick` instead.
+    pub fn retime_open_frame(&mut self, tick: u64, step: u8) {
+        let step = step.max(1);
+        if step == self.step && self.span_extra == 0 {
+            return;
+        }
+        let id = self.frame_of(tick);
+        let opened = self.origin_tick + (id - self.origin_frame) * self.span();
+        *self = Self {
+            step,
+            span_extra: 0,
+            origin_tick: opened,
+            origin_frame: id,
+        };
+    }
+
     /// Run frames of `step` vsyncs from display tick `tick` on, the first one
     /// opening on `tick`.
     pub fn set_step(&mut self, tick: u64, step: u8) {
@@ -1282,6 +1300,10 @@ pub struct RetailStepTrack {
     last_cost: Option<u16>,
     /// Passes the engine has run under each key since the film began.
     passes: std::collections::BTreeMap<(u8, u8), usize>,
+    /// The step of the frame just ahead of each key's first frame, in film
+    /// order: the frame whose pass left the action SM in that key. The pass
+    /// that arms the track ([`Self::arm`]) is that frame's.
+    entry_steps: std::collections::BTreeMap<(u8, u8), u8>,
     /// Whether the film has begun ([`Self::arm`]). The recording's frames
     /// start at its own first vsync, while the engine runs the whole fight up
     /// to it: the rounds a drive replays and, for a state held mid-cast, the
@@ -1297,6 +1319,7 @@ impl RetailStepTrack {
     /// (`DAT_80084098`, `scripts/mednafen/drive-timeline.py`).
     pub fn parse(text: &str) -> Self {
         let mut track = Self::default();
+        let mut prev_step: Option<u8> = None;
         for line in text.lines() {
             let f: Vec<u16> = line
                 .split_whitespace()
@@ -1312,13 +1335,26 @@ impl RetailStepTrack {
             else {
                 continue;
             };
+            if !track.frames.contains_key(&(state, phase))
+                && let Some(prev) = prev_step
+            {
+                track.entry_steps.insert((state, phase), prev);
+            }
             track
                 .frames
                 .entry((state, phase))
                 .or_default()
                 .push((step.max(1), cost));
+            prev_step = Some(step.max(1));
         }
         track
+    }
+
+    /// The step of the recording's frame whose pass left the action SM in
+    /// `(state, phase)` for the first time: the frame just ahead of the key's
+    /// first frame. `None` for a key the film opens on or never saw.
+    pub fn entry_step(&self, state: u8, phase: u8) -> Option<u8> {
+        self.entry_steps.get(&(state, phase)).copied()
     }
 
     /// The measured time (hblanks) of the frame whose step
@@ -1552,6 +1588,33 @@ mod tests {
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(81, 0), Some(2));
+    }
+
+    /// The frame whose pass first left the SM in a key is the line just
+    /// ahead of that key's first: the inject pass's frame for `0x28`.
+    #[test]
+    fn the_step_track_names_the_frame_that_entered_each_key() {
+        let t = RetailStepTrack::parse("10 0 2\n12 0 3\n40 0 2\n41 0 2\n40 0 4\n");
+        assert_eq!(t.entry_step(10, 0), None);
+        assert_eq!(t.entry_step(12, 0), Some(2));
+        assert_eq!(t.entry_step(40, 0), Some(3));
+        assert_eq!(t.entry_step(41, 0), Some(2));
+        assert_eq!(t.entry_step(99, 0), None);
+    }
+
+    /// A step learned after a frame opened re-times that frame from the tick
+    /// it opened on, keeping its id.
+    #[test]
+    fn a_frame_retimed_after_it_opened_keeps_its_opening_tick() {
+        let mut c = BattleFrameClock::default();
+        c.set_step(100, 3);
+        let id = c.frame_of(101);
+        assert_eq!(c.frame_of(103), id + 1);
+        c.retime_open_frame(101, 2);
+        assert_eq!(c.frame_of(101), id);
+        assert_eq!(c.frame_of(102), id + 1);
+        assert_eq!(c.frame_of(103), id + 1);
+        assert_eq!(c.frame_of(104), id + 2);
     }
 
     /// A line's fourth column is the frame's measured time, handed out with
