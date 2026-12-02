@@ -117,7 +117,7 @@
       "draws": 150
     },
     "jagaroom_field_door_hop": {
-      "agree": 4,
+      "agree": 38,
       "draws": 38
     },
     "jou_field_card_walk": {
@@ -281,7 +281,7 @@
       "draws": 32
     },
     "son_arrival_from_doman": {
-      "agree": 4,
+      "agree": 13,
       "draws": 17
     },
     "son_field_door_hop": {
@@ -309,7 +309,7 @@
       "draws": 150
     },
     "teien_field_run": {
-      "agree": 38,
+      "agree": 100,
       "draws": 101
     },
     "tower_field_walk": {
@@ -337,7 +337,7 @@
       "draws": 150
     },
     "uru2_field_door_hop": {
-      "agree": 1,
+      "agree": 100,
       "draws": 101
     },
     "vell_dead_genesis_tree": {
@@ -361,7 +361,7 @@
       "draws": 151
     },
     "vozz_ozma_hatching_crawl": {
-      "agree": 18,
+      "agree": 19,
       "draws": 19
     },
     "vozz_ozma_hatching_hover": {

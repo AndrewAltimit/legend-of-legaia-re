@@ -26,17 +26,17 @@
     },
     "battle_melee_hit_spark": {
       "cast_core_corr": 0.9979,
-      "cast_core_level": -0.0555,
+      "cast_core_level": -0.0528,
       "cast_corr": 0.9996,
-      "cast_level": 0.0028,
+      "cast_level": 0.0039,
       "xa_corr": 0.999,
       "xa_level": -0.1326
     },
     "che_delilas_megaton_press_mid_cast": {
       "cast_core_corr": 0.9995,
       "cast_core_level": -0.0051,
-      "cast_corr": 0.9615,
-      "cast_level": -0.0005
+      "cast_corr": 0.9989,
+      "cast_level": -0.0043
     },
     "cort_evil_seru_magic_mid_cast": {
       "cast_core_corr": 0.9992,
@@ -46,15 +46,15 @@
     },
     "cort_evolved_final_crisis_mid_cast": {
       "cast_core_corr": 0.9987,
-      "cast_core_level": -0.106,
-      "cast_corr": 0.9272,
-      "cast_level": -0.1211
+      "cast_core_level": -0.1097,
+      "cast_corr": 0.9941,
+      "cast_level": -0.0986
     },
     "cort_evolved_ultra_charge_mid_cast": {
-      "cast_core_corr": 0.105,
-      "cast_core_level": -2.1333,
-      "cast_corr": 0.1451,
-      "cast_level": -1.9595
+      "cast_core_corr": 0.9995,
+      "cast_core_level": -0.0009,
+      "cast_corr": 0.9936,
+      "cast_level": -0.0019
     },
     "cort_guilty_cross_mid_cast": {
       "cast_core_corr": 0.9921,
@@ -96,35 +96,35 @@
     },
     "evil_medallion_rage_battle": {
       "cast_core_corr": 0.8285,
-      "cast_core_level": 0.0929,
+      "cast_core_level": -0.0959,
       "cast_core_steps_corr": 0.9769,
-      "cast_core_steps_level": 0.1046,
-      "cast_corr": 0.6332,
-      "cast_level": 0.0326,
+      "cast_core_steps_level": -0.0545,
+      "cast_corr": 0.6585,
+      "cast_level": 0.0377,
       "cast_steps_corr": 0.7466,
-      "cast_steps_level": 0.0258
+      "cast_steps_level": -0.0027
     },
     "freed_summon_mid_cast": {
       "cast_core_corr": 0.9939,
       "cast_core_level": 0.1387,
       "cast_corr": 0.9867,
-      "cast_level": 0.1451
+      "cast_level": 0.145
     },
     "gi_delilas_blazing_slash_mid_cast": {
       "cast_core_corr": 0.9983,
       "cast_core_level": -0.0193,
-      "cast_corr": 0.8902,
-      "cast_level": -0.0598,
       "cast_core_steps_corr": 0.9982,
       "cast_core_steps_level": -0.0094,
-      "cast_steps_corr": 0.8902,
-      "cast_steps_level": -0.0471
+      "cast_corr": 0.9952,
+      "cast_level": -0.0265,
+      "cast_steps_corr": 0.9952,
+      "cast_steps_level": -0.0131
     },
     "gilium_summon_mid_cast": {
       "cast_core_corr": 0.9959,
       "cast_core_level": 0.0192,
       "cast_corr": 0.9908,
-      "cast_level": 0.0101
+      "cast_level": 0.0099
     },
     "gizam_summon_mid_cast": {
       "cast_core_corr": 0.9992,
@@ -134,21 +134,21 @@
     },
     "gola_gola_summon_mid_cast": {
       "cast_core_corr": 0.9992,
-      "cast_core_level": -0.027,
+      "cast_core_level": -0.0266,
       "cast_corr": 0.9977,
-      "cast_level": -0.021
+      "cast_level": -0.0213
     },
     "horn_summon_mid_cast": {
       "cast_core_corr": 0.9992,
       "cast_core_level": -0.0004,
-      "cast_corr": 0.9969,
-      "cast_level": -0.0108
+      "cast_corr": 0.9967,
+      "cast_level": -0.0112
     },
     "iota_summon_mid_cast": {
       "cast_core_corr": 0.9936,
-      "cast_core_level": -0.0713,
+      "cast_core_level": -0.0709,
       "cast_corr": 0.9913,
-      "cast_level": -0.0227
+      "cast_level": -0.0224
     },
     "jedo_summon_mid_cast": {
       "cast_core_corr": 0.9998,
@@ -268,7 +268,7 @@
       "cast_core_corr": 0.9985,
       "cast_core_level": -0.0363,
       "cast_corr": 0.9979,
-      "cast_level": 0.0638
+      "cast_level": 0.0639
     },
     "orb_summon_mid_cast": {
       "cast_core_corr": 0.9986,
@@ -294,19 +294,19 @@
     },
     "player_steal_skeleton_pre": {
       "cast_core_corr": 0.6646,
-      "cast_core_level": -0.1094,
+      "cast_core_level": -0.0716,
       "cast_core_steps_corr": 0.8967,
-      "cast_core_steps_level": -0.1284,
+      "cast_core_steps_level": -0.098,
       "cast_corr": 0.6942,
-      "cast_level": -0.0914,
+      "cast_level": 0.0117,
       "cast_steps_corr": 0.8367,
-      "cast_steps_level": -0.1047
+      "cast_steps_level": -0.0745
     },
     "puera_summon_mid_cast": {
       "cast_core_corr": 0.9968,
       "cast_core_level": 0.0073,
       "cast_corr": 0.9847,
-      "cast_level": 0.0717
+      "cast_level": 0.0701
     },
     "rimelm_npc_press_tetsu": {
       "emitter_corr": 0.9972,
@@ -332,19 +332,19 @@
     },
     "slippery_summon_mid_cast": {
       "cast_core_corr": 0.996,
-      "cast_core_level": -0.0017,
-      "cast_corr": 0.9897,
-      "cast_level": 0.0027
+      "cast_core_level": -0.001,
+      "cast_corr": 0.9895,
+      "cast_level": 0.0033
     },
     "swordie_summon_mid_cast": {
       "cast_core_corr": 0.9948,
-      "cast_core_level": -0.0069,
+      "cast_core_level": -0.0074,
       "cast_core_steps_corr": 0.995,
       "cast_core_steps_level": -0.0052,
       "cast_corr": 0.9901,
-      "cast_level": -0.0116,
+      "cast_level": -0.0119,
       "cast_steps_corr": 0.9898,
-      "cast_steps_level": -0.0151
+      "cast_steps_level": -0.0153
     },
     "terra_party_battle": {
       "track_corr": 0.9992,
@@ -362,9 +362,9 @@
       "cast_core_steps_corr": 0.9918,
       "cast_core_steps_level": 0.3531,
       "cast_corr": 0.9644,
-      "cast_level": 0.1555,
+      "cast_level": 0.1487,
       "cast_steps_corr": 0.9622,
-      "cast_steps_level": 0.3658
+      "cast_steps_level": 0.3612
     },
     "title_screen_new_game": {
       "core_corr": 1.0,
@@ -393,29 +393,29 @@
       "cast_core_corr": 0.9928,
       "cast_core_level": -0.0016,
       "cast_corr": 0.9869,
-      "cast_level": -0.0027
+      "cast_level": -0.003
     },
     "viguro_summon_mid_cast": {
       "cast_core_corr": 0.9976,
       "cast_core_level": -0.1019,
       "cast_corr": 0.9862,
-      "cast_level": -0.1297
+      "cast_level": -0.13
     },
     "zenoir_summon_mid_cast": {
       "cast_core_corr": 0.9978,
-      "cast_core_level": -0.0752,
+      "cast_core_level": -0.0744,
       "cast_core_steps_corr": 0.9982,
-      "cast_core_steps_level": -0.0502,
+      "cast_core_steps_level": -0.0497,
       "cast_corr": 0.9971,
-      "cast_level": -0.0776,
+      "cast_level": -0.0773,
       "cast_steps_corr": 0.9977,
-      "cast_steps_level": -0.0358
+      "cast_steps_level": -0.0353
     },
     "zeto_big_wave_mid_cast": {
       "cast_core_corr": 0.9981,
-      "cast_core_level": -0.0455,
+      "cast_core_level": -0.0434,
       "cast_corr": 0.9863,
-      "cast_level": -0.0334
+      "cast_level": -0.0313
     },
     "zeto_call_wave_mid_cast": {
       "cast_core_corr": 0.9997,
