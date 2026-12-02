@@ -36,6 +36,21 @@ impl PostFx {
         self.aa != SpatialAa::Off || self.sharpen > 0 || self.grade != ColorGrade::Off
     }
 
+    /// The settings a frame draws with under the PlayStation pixel look
+    /// (`psx_mode`): it never runs the anti-aliasing, which would smooth
+    /// the retail picture's own pixel edges (as it never runs temporal AA).
+    /// Sharpening and the grade are the player's explicit choices and stay.
+    pub fn under_psx(self, psx_mode: bool) -> Self {
+        if psx_mode {
+            Self {
+                aa: SpatialAa::Off,
+                ..self
+            }
+        } else {
+            self
+        }
+    }
+
     /// Whether the closing pass (sharpening and / or the grade) runs.
     pub fn finishes(&self) -> bool {
         self.sharpen > 0 || self.grade != ColorGrade::Off
@@ -505,6 +520,31 @@ mod smaa_tables {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// PSX mode drops the anti-aliasing alone: SMAA (the persisted default)
+    /// runs no pass there, and the player's sharpening and grade stay.
+    #[test]
+    fn psx_mode_never_anti_aliases() {
+        let smaa = PostFx {
+            aa: SpatialAa::Smaa,
+            ..PostFx::default()
+        };
+        assert!(smaa.active());
+        assert!(!smaa.under_psx(true).active());
+        assert_eq!(smaa.under_psx(false), smaa);
+        let graded = PostFx {
+            aa: SpatialAa::Fxaa,
+            sharpen: 40,
+            grade: ColorGrade::Warm,
+        };
+        assert_eq!(
+            graded.under_psx(true),
+            PostFx {
+                aa: SpatialAa::Off,
+                ..graded
+            }
+        );
+    }
 
     #[test]
     fn defaults_run_no_pass() {

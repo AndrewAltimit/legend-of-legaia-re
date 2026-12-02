@@ -1,7 +1,8 @@
 //! The play page's **spatial post-processing** - anti-aliasing, sharpening
 //! and the colour grade over the resolved 3D frame, the browser twin of the
 //! native renderer's post chain (`legaia_engine_render`'s
-//! `renderer/post_fx.rs`). NOT retail; every knob off by default.
+//! `renderer/post_fx.rs`). NOT retail; anti-aliasing defaults to SMAA
+//! (never under PSX mode), sharpening and the grade default off.
 //!
 //! The page draws the passes (`site/js/webgl-post-fx.js`); this side owns
 //! the persisted settings (`OptionsState::spatial_aa`, `sharpen`,
@@ -81,7 +82,10 @@ impl LegaiaRuntime {
     /// tint.rgb, gamma, vibrance, saturation, s-curve, 0]`. Empty while every
     /// knob is off - the page then draws no pass.
     pub fn play_post_fx_params(&self) -> Vec<f32> {
-        let fx = self.post_fx_settings();
+        // PSX mode never runs the anti-aliasing (`PostFx::under_psx`).
+        let fx = self
+            .post_fx_settings()
+            .under_psx(self.page_toggles.psx_render);
         if !fx.active() {
             return Vec::new();
         }

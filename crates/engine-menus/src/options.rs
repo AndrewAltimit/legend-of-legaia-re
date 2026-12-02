@@ -316,8 +316,11 @@ pub struct OptionsState {
     pub temporal_aa_quality: legaia_engine_camera::temporal_aa::UpscaleQuality,
     /// Spatial anti-aliasing over the resolved 3D frame (engine-only,
     /// non-retail): FXAA or SMAA 1x (`Renderer::set_post_fx` on the native
-    /// window, the page's selector; `--spatial-aa`). **Default off** while
-    /// the look matures. The HUD is never filtered. Pure presentation.
+    /// window, the page's selector; `--spatial-aa`). **Default SMAA**; an
+    /// options file without the row reads SMAA, one that says `off` stays
+    /// off. `pin_retail`, PSX mode (`PostFx::under_psx`) and scripted
+    /// captures draw without it. The HUD is never filtered. Pure
+    /// presentation.
     pub spatial_aa: legaia_engine_camera::post_fx::SpatialAa,
     /// Contrast-adaptive sharpening (AMD FidelityFX RCAS) of the resolved
     /// 3D frame, `0..=100` percent (engine-only, non-retail; `--sharpen`).
@@ -459,7 +462,7 @@ impl Default for OptionsState {
             ssao: true,
             temporal_aa: legaia_engine_camera::temporal_aa::TemporalAa::Off,
             temporal_aa_quality: legaia_engine_camera::temporal_aa::UpscaleQuality::Native,
-            spatial_aa: legaia_engine_camera::post_fx::SpatialAa::Off,
+            spatial_aa: legaia_engine_camera::post_fx::SpatialAa::Smaa,
             sharpen: 0,
             color_grade: legaia_engine_camera::post_fx::ColorGrade::Off,
             display_filter: legaia_engine_camera::display_filter::DisplayFilter::Off,
@@ -1810,7 +1813,8 @@ mod tests {
     #[test]
     fn pinned_options_report_no_retail_deviation() {
         let mut o = OptionsState::default();
-        // The interactive defaults that are not retail's.
+        // The interactive defaults that are not retail's (SMAA anti-aliasing
+        // among them: it defaults on, and the pin below clears it).
         assert_eq!(
             o.retail_deviations(),
             [
@@ -1821,6 +1825,7 @@ mod tests {
                 "light_shadows",
                 "occlusion_fade",
                 "ssao",
+                "spatial_aa",
                 "view_aspect",
                 "ui_layout"
             ]
@@ -1828,20 +1833,20 @@ mod tests {
         o.retail_static_window = false;
         o.retail_view_window = false;
         o.volumetric_fog = true;
-        assert_eq!(o.retail_deviations().len(), 12);
-        o.bloom = true;
         assert_eq!(o.retail_deviations().len(), 13);
-        o.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Taa;
+        o.bloom = true;
         assert_eq!(o.retail_deviations().len(), 14);
+        o.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Taa;
+        assert_eq!(o.retail_deviations().len(), 15);
         // The upscale ladder is the player's machine, like the render scale.
         o.temporal_aa_quality = legaia_engine_camera::temporal_aa::UpscaleQuality::Performance;
-        assert_eq!(o.retail_deviations().len(), 14);
-        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Xbr;
         assert_eq!(o.retail_deviations().len(), 15);
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Xbr;
+        assert_eq!(o.retail_deviations().len(), 16);
         o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Nearest;
         // The render scale is the player's machine, like the window size.
         o.render_scale = legaia_engine_camera::widescreen::RenderScale::X2;
-        assert_eq!(o.retail_deviations().len(), 14);
+        assert_eq!(o.retail_deviations().len(), 15);
         let rows = (o.battle_camera, o.field_move, o.audio);
         o.pin_retail();
         assert!(o.retail_deviations().is_empty());
@@ -1920,19 +1925,22 @@ mod tests {
         assert!(!pinned.bloom);
     }
 
-    /// The spatial post-processing knobs default off, persist by name, read
-    /// as off from a file written before they existed, are each a retail
+    /// Anti-aliasing defaults to SMAA and sharpening and the grade off; the
+    /// knobs persist by name, a file written before they existed reads the
+    /// defaults (SMAA) while one that says `off` stays off, each is a retail
     /// deviation, and the retail pin clears them.
     #[test]
-    fn post_fx_knobs_default_off_persist_and_pin() {
+    fn post_fx_knobs_default_persist_and_pin() {
         use legaia_engine_camera::post_fx::{ColorGrade, SpatialAa};
         let opts = OptionsState::default();
         assert_eq!(
             (opts.spatial_aa, opts.sharpen, opts.color_grade),
-            (SpatialAa::Off, 0, ColorGrade::Off)
+            (SpatialAa::Smaa, 0, ColorGrade::Off)
         );
         let old: OptionsState = toml::from_str("muted = true\n").unwrap();
-        assert_eq!(old.spatial_aa, SpatialAa::Off);
+        assert_eq!(old.spatial_aa, SpatialAa::Smaa);
+        let chose_off: OptionsState = toml::from_str("spatial_aa = \"off\"\n").unwrap();
+        assert_eq!(chose_off.spatial_aa, SpatialAa::Off);
         let on = OptionsState {
             spatial_aa: SpatialAa::Smaa,
             sharpen: 40,

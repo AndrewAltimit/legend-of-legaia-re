@@ -1022,11 +1022,17 @@ impl Renderer {
         self.post_fx.get()
     }
 
+    /// The settings this frame draws with: [`Self::post_fx`] with PSX
+    /// mode's rule applied (`PostFx::under_psx`: no anti-aliasing).
+    pub(super) fn post_fx_in_force(&self) -> PostFx {
+        self.post_fx.get().under_psx(self.psx_mode.get())
+    }
+
     /// The offscreen target the scene half of a post-processed frame
     /// renders into (bloom's composite included), staging the chain first.
     /// `None` while every knob is off.
     pub(super) fn post_fx_scene_target(&self) -> Option<wgpu::TextureView> {
-        let fx = self.post_fx.get();
+        let fx = self.post_fx_in_force();
         if !fx.active() {
             return None;
         }

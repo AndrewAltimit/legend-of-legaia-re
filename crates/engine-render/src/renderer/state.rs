@@ -501,7 +501,7 @@ impl Renderer {
             && self.native.is_some()
             && !self.ssao_on.get()
             && !self.bloom_on.get()
-            && !self.post_fx.get().active()
+            && !self.post_fx_in_force().active()
             && !self.fog_volume_active.get()
     }
 

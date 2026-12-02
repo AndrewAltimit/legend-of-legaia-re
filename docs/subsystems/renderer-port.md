@@ -1098,10 +1098,15 @@ SSAO pre-pass when SSAO is off; below Native the 3D half itself draws
 `Renderer::set_post_fx` takes three knobs that filter the resolved 3D frame:
 spatial anti-aliasing (`SpatialAa`: off, FXAA, SMAA), contrast-adaptive
 sharpening (`0..=100` percent) and a colour-grade preset (`ColorGrade`: off,
-vivid, warm, cool, CRT gamma). **Every knob defaults off, and off IS the frame
-without it**: `post_fx_scene_target` stages nothing, no target is built and
-the scene is the single pass it always was. A GPU test
-(`tests/post_fx_gpu.rs`) holds that gate.
+vivid, warm, cool, CRT gamma). **Every knob off IS the frame without it**:
+`post_fx_scene_target` stages nothing, no target is built and the scene is
+the single pass it always was. A GPU test (`tests/post_fx_gpu.rs`) holds that
+gate. The renderer's own default is every knob off; the persisted option
+(`OptionsState::spatial_aa`) defaults to SMAA on both play hosts, while
+sharpening and the grade default off. PSX mode never runs the anti-aliasing
+(`PostFx::under_psx`, as it never runs temporal AA), `--retail` and
+`pin_retail` force all three off, and a scripted capture draws without
+anti-aliasing unless `--spatial-aa` names a mode.
 
 With any knob on, the scene half of a `RenderTarget::Scene` frame - the 3D
 draws, the glow sprites, the volumetric fog, bloom's composite when bloom is
