@@ -6,7 +6,7 @@
 
 id = "sample"
 name = "Sample Expansion Pack"
-# The launcher's Expansion button and other narrow places.
+# The launcher's Mods button and other narrow places.
 short_name = "Sample"
 version = "0.2.0"
 authors = ["The legend-of-legaia-re contributors"]

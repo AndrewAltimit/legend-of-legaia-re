@@ -81,8 +81,8 @@ pub fn not_a_source(path: &Path) -> Option<String> {
     if is_pack {
         return Some(format!(
             "{name} is an expansion pack. Legaia Explorer reads the disc itself; play the pack \
-             from the game (drop it on the Legend of Legaia window, or its Expansion pack... \
-             button), or edit it in the site's expansion workbench."
+             from the game (drop it on the Legend of Legaia window, or its Mods... button), \
+             or edit it in the site's expansion workbench."
         ));
     }
     if ext.is_some_and(|e| CARD_EXTENSIONS.contains(&e.as_str())) {

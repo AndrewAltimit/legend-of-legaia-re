@@ -739,7 +739,7 @@ struct LauncherApp {
     expansion: Option<Result<ExpansionInfo, String>>,
     /// The playable packs found in the installed and bundled packs folders
     /// ([`launcher::discover_packs`]), read once when the window opens: the
-    /// Expansion button steps through them before it opens a file dialog.
+    /// Mods page lists them, under the packs already on.
     packs: Vec<ExpansionInfo>,
     /// The remembered memory card, checked ([`launcher::inspect_card`]), or
     /// why it cannot be mounted.
@@ -5270,7 +5270,6 @@ fn fit_button_label(c: &Canvas, label: &str, w: i32) -> String {
     let short = match label {
         "Saves folder" => Some("Saves"),
         "Back to options" => Some("Options"),
-        "Expansion pack..." => Some("Expansion..."),
         _ => None,
     };
     match short {
@@ -6663,7 +6662,9 @@ mod tests {
             "Change disc...",
             "Controls",
             "Back to options",
-            "Expansion pack...",
+            "Mods...",
+            "Mods: cannot play",
+            "Options",
             "Pack: has errors",
             "Saves folder",
             "Quit",

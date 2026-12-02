@@ -15,7 +15,7 @@ pub struct PackManifest {
     /// Display name (`Sample Expansion Pack`).
     pub name: String,
     /// A short label for places too narrow for [`Self::name`] (the
-    /// launcher's Expansion button, a picker row): one line of at most
+    /// launcher's Mods button, a picker row): one line of at most
     /// [`MAX_SHORT_NAME_LEN`] characters (`Sample`). Unset, those places
     /// show the name. Schema 3.
     #[serde(default, skip_serializing_if = "Option::is_none")]

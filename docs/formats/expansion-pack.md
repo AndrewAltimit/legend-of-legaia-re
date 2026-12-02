@@ -54,7 +54,7 @@ The whole tree is one `PackFiles` value (`BTreeMap<path, bytes>`). The directory
 |---|---|---|---|
 | `id` | string | yes | Machine id, `[a-z0-9_-]`, at most 48 characters, starting with a letter or digit. Namespaces every content id in the pack. |
 | `name` | string | yes | Display name. |
-| `short_name` | string | no | A label for narrow places (the launcher's Expansion button): one line of at most 24 characters; unset, those places show `name`. Schema 3. |
+| `short_name` | string | no | A label for narrow places (the launcher's Mods button): one line of at most 24 characters; unset, those places show `name`. Schema 3. |
 | `version` | string | yes | Semantic version, `MAJOR.MINOR.PATCH[-pre][+build]`. |
 | `authors` | string list | no | Who made it. |
 | `description` | string | no | What the pack adds. |

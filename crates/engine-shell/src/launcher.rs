@@ -1462,7 +1462,7 @@ fn resolve_in(id: &str, dir: &Path) -> Option<PathBuf> {
 /// Install the `.lxpack` bundle at `bundle` (checked by
 /// [`inspect_expansion`] as `id`) into the packs folder `dir` as
 /// `<id>.lxpack`, so it stays playable after the download is moved or
-/// deleted and the Expansion button lists it. A newer copy of the same pack
+/// deleted and the Mods page lists it. A newer copy of the same pack
 /// replaces the older one. A bundle already in one of `installed_dirs`, or a
 /// pack folder (a creator's working copy, read where it is so their edits
 /// show), is left where it is: `Ok(None)`. Returns the installed path.
