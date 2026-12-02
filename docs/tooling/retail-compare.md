@@ -5403,10 +5403,7 @@ less the heading `2996`), and the frame on screen stood at `3105` on the
 `0x6F` table, where the walk back reads `2719`. There the image child keeps
 its own replay's pose and ghost bits (`RetailBattle::walk_entry_displayed`,
 `LEGAIA_BATTLE_CAM_OWN_DISPLAYED`), once the replay set out from retail's cast
-start (below). Set out from the seed's camera its band entry eases onto
-another pose (`battle_tunnelc_xain_bloody_horns_mid_cast`: yaw `3056` against
-retail's about `3100`), and that still keeps the walk back (`.854`; its own
-pose reads `.843`).
+start (below).
 
 **The cast's own start.** A mid-cast RAM does not hold the camera its cast set
 out from, and the band entry's ease (`0x28` to `0x6F`, re-armed every pass on
@@ -5426,9 +5423,23 @@ the unit through `0x6E`, `0x6F` and the capture band's first arms and names its
 source (`battle_tunnelc_xain_bull_charge_2_mid_cast` `1.000`). Its Terio Punch
 pair's film parts at `0x6E` on the frame step (the engine runs a step-`3` pass
 where retail runs `2`), so `battle_tunnelc_xain_terio_punch_2_mid_cast` (`.998`)
-names none. A recording is not byte-repeatable
+names none.
+
+A recording is not byte-repeatable
 ([PCSX-Redux](pcsx-redux-automation.md#a-recording-is-not-byte-repeatable-at-any-speed)),
-so a still with no pre-cast state of its own run cannot be given one.
+so a still with no pre-cast state of its own run cannot be given its own. A
+near twin can stand in. `battle_tunnelc_xain_bloody_horns_mid_cast` is an
+earlier harvest of the same fight, and its RAM stands where the twin's does:
+every combatant within `10` units of `battle_tunnelc_xain_bloody_horns_2_mid_cast`'s
+ground and the camera within `5` yaw units (`2986` against `2991`). It names
+`tunnelc_xain_pre_bloody_horns` as its `cast_start_source` too. Set out from the
+seed's camera its band entry eased onto yaw `3056` against retail's about `3100`
+and the still kept the walk back (`.854`); set out from the twin's cast start it
+keeps its own replay's pose and reads `.918`. What is left is Noa's ghost: she
+stands within a few units of the pass's radius, and the replay's displayed pass
+leaves her solid where retail's frame ghosts her
+([battle-actor-rendering](../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)).
+A stand-in, not the still's own history: a harness seat.
 
 #### A caster's heading on a cast on itself
 

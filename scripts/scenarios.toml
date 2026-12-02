@@ -7054,6 +7054,7 @@ topics = ["battle", "enemy attack", "tunnelc", "harvest"]
 label = "battle_tunnelc_xain_bloody_horns_mid_cast"
 backup_fingerprint = "1cd2b347c949a1e42ad9bf119784821b11cf3ce88aa98b473e1f53650551037f"
 description = "tunnelc battle, formation [139]: monster id 139 mid-cast spell 0x5C: category 2, action state 0x70. RETAIL disc: tunnelc_field_route_walk played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); the action is the AI's own."
+cast_start_source = "tunnelc_xain_pre_bloody_horns"
 phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "tunnelc"
