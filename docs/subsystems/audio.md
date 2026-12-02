@@ -3864,7 +3864,15 @@ heard while the phase holds. A casino seat's latch (`0x4B6..0x4B8`) is its own r
 Scored this way, every pause-menu, shop and prize state plays retail's track. The fishing states found
 the venue's own track ([`minigame-fishing.md`](minigame-fishing.md)): the init stages `2017`, and the
 port played the departure's. The dance's count-in states (`minigame_dance_retail_ready`, `_go_in`,
-`_go_out`) read retail's held, paused `2055` against no track: both are silent. `conc_pre_entry_card_boot`
+`_go_out`) hold the hall's `2055` open on the field source and stopped: the dance init stops that
+source (`FUN_800266E0(0x8007052C)` at `0x801CF3FC..0x801CF404` in `FUN_801CEF54`, PROT 0980) and
+raises pause bit 1 (`0x801CF320..0x801CF328`), and the song attaches on the minigame source when the
+count-in clears. The port's door warp pauses the hall's track the same way
+(`World::pause_for_minigame_bgm`, the script pause's sub-op `2`), where it had let it play on under
+READY. The seed lowers the sign-up latch for `koin3`'s entry as it lowers a casino seat's: the
+sign-up host raises `0x59B` or `0x59C` before the warp, after the entry started `2055`, and an entry
+that reads one raised parks the track and spawns the contest's return record (`75 9B` / `75 9C`,
+then `35 00 10 01`, at P1[0] `+0x16D..0x185`). `conc_pre_entry_card_boot`
 holds the title theme at sequence volume `127`, the others at `107`: its live audio level
 `_DAT_8007B910` reads `254` against the reference `_DAT_8008457C`'s `215` (every other front-end state
 holds `215`), and every reader halves the level into the sequence volume. The state stands inside the

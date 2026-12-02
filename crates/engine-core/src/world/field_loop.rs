@@ -377,6 +377,27 @@ impl World {
         });
     }
 
+    /// Stop the scene's track for a minigame without releasing it: the
+    /// dance overlay's init stops the field source (`FUN_800266E0(0x8007052C)`
+    /// at `0x801CF3FC..0x801CF404`) and raises pause bit 1 of `_DAT_8007B750`
+    /// (`0x801CF320..0x801CF328`), so the hall's `2055` stays open on the
+    /// source, not playing, through the count-in until the song attaches on
+    /// the minigame source. Routed as the script's own pause (sub-op `2`,
+    /// the same `FUN_800266E0`); the scene's track comes back through
+    /// [`Self::restore_minigame_bgm`].
+    ///
+    /// REF: FUN_801CEF54, FUN_800266E0
+    pub fn pause_for_minigame_bgm(&mut self) {
+        if !self.audio.minigame_bgm_active {
+            self.audio.minigame_bgm_resume = self.audio.current_bgm;
+            self.audio.minigame_bgm_active = true;
+        }
+        self.pending_field_events.push(FieldEvent::Bgm {
+            text_id: 0,
+            sub_op: 2,
+        });
+    }
+
     /// Start a minigame's own track now, whether or not the scene's music
     /// was already displaced ([`Self::silence_for_minigame_bgm`] or an
     /// earlier [`Self::swap_to_minigame_bgm`]); the scene's track still
