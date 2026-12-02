@@ -245,7 +245,7 @@ impl PlayWindowApp {
             alt_held: false,
             fullscreen_key_held: false,
             field_occluders: Default::default(),
-            occl_fade_strength: std::cell::Cell::new(Default::default()),
+            occl_fade: std::cell::RefCell::new(Default::default()),
             scene_point_lights: Vec::new(),
             scene_prop_lights: Vec::new(),
             orbit_drag_last_x: None,

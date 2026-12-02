@@ -154,6 +154,7 @@ impl PlayWindowApp {
             mut color_nclip_marks,
             mut order_marks,
             mut color_order_marks,
+            ..
         } = draw_cx.build_scene_draws();
         let OverlayDraws {
             hud,

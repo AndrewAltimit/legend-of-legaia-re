@@ -1102,11 +1102,12 @@ pub(super) struct PlayWindowApp {
     /// all ([`legaia_engine_scene::field_occlusion`]).
     pub(super) field_occluders: legaia_engine_scene::field_occlusion::FieldOccluders,
     /// Eased occlusion-fade strength (0..1) staged as the shader's fade
-    /// blend: ramps toward the gate verdict a quarter of the gap per frame,
-    /// so the screen-door dissolves in/out instead of popping while the
-    /// gate flickers at cover edges. `Cell` because the redraw pass updates
-    /// it while the renderer borrow is live.
-    pub(super) occl_fade_strength: std::cell::Cell<legaia_engine_scene::field_occlusion::FadeRamp>,
+    /// blend - it ramps toward the gate verdict a quarter of the gap per
+    /// frame, so the screen-door dissolves in/out instead of popping while
+    /// the gate flickers at cover edges - and the draws that hide the
+    /// player, the only ones the fade may dissolve. `RefCell` because the
+    /// redraw pass updates it while the renderer borrow is live.
+    pub(super) occl_fade: std::cell::RefCell<legaia_engine_scene::field_occlusion::FadeFrame>,
     /// The current scene's derived point lights (world space), rebuilt by
     /// `upload_assets` at scene load and staged into the renderer each
     /// field frame together with the camera's view-projection.

@@ -774,10 +774,12 @@ impl PlayWindowApp {
         //    camera only - cutscene framing is authored, the debug
         //    orbit is a dev vantage, and battle / world map / boot UI
         //    frame their own subjects.
-        // 2. The **strength ramp** (`field_occlusion::FadeRamp`, the
-        //    one the browser play page steps too): ease toward the gate
-        //    verdict so the screen-door dissolves in/out instead of
-        //    popping while the gate flips at cover edges.
+        // 2. The **strength ramp** and the **mesh set**
+        //    (`field_occlusion::FadeFrame`, the one the browser play page
+        //    steps too): ease toward the gate verdict so the screen-door
+        //    dissolves in/out instead of popping while the gate flips at
+        //    cover edges, and keep the draws that hide the player - the
+        //    only ones `push_field_env` lets the fade dissolve.
         //
         // The staged focus is the player's body centre: the floor
         // tier under the actor (the same sampler the follow camera
@@ -809,10 +811,10 @@ impl PlayWindowApp {
             .flatten();
         let mut occl_staged = false;
         if let Some(centre) = occl_focus {
-            let fully_hidden = (arming == FadeArming::Armed)
+            let verdict = (arming == FadeArming::Armed)
                 .then(|| self.field_follow_camera_eye())
                 .flatten()
-                .map(|eye| {
+                .and_then(|eye| {
                     if std::env::var_os("LEGAIA_OCCL_DEBUG").is_some() {
                         let hits = self.field_occluders.sample_hits(eye.to_array(), centre);
                         // A correct eye is the centre of projection: its
@@ -853,17 +855,21 @@ impl PlayWindowApp {
                         world,
                         cells.as_ref(),
                     );
+                    // The gate and the draws that hide the player in one:
+                    // only those may dissolve (`FadeDraws`, tested per draw
+                    // in `push_field_env`).
                     self.field_occluders
-                        .fully_occluded_where(eye.to_array(), centre, |d| gate.drawn(d))
-                })
-                .unwrap_or(false);
-            let mut ramp = self.occl_fade_strength.get();
-            let staged = ramp.step(fully_hidden);
-            self.occl_fade_strength.set(ramp);
+                        .occluding_draws_where(eye.to_array(), centre, |d| gate.drawn(d))
+                });
+            let staged = self.occl_fade.borrow_mut().step(verdict);
             if let Some(s) = staged {
                 let clip = cam * Vec4::new(centre[0], centre[1], centre[2], 1.0);
                 if std::env::var_os("LEGAIA_OCCL_DEBUG").is_some() {
-                    log::info!("occl-gate: staging focus clip {:?} strength {s:.2}", clip);
+                    log::info!(
+                        "occl-gate: staging focus clip {:?} strength {s:.2} over {} draw keys",
+                        clip,
+                        self.occl_fade.borrow().draws().len()
+                    );
                 }
                 // The fade circle is authored in world units, so the
                 // renderer needs this camera's vertical projection
@@ -880,7 +886,7 @@ impl PlayWindowApp {
                 occl_staged = true;
             }
         } else {
-            self.occl_fade_strength.set(Default::default());
+            self.occl_fade.borrow_mut().reset();
         }
         if !occl_staged {
             r.clear_occlusion_focus();
