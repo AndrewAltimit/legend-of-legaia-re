@@ -975,18 +975,23 @@ pub(super) fn battle_image(
     // passes on its own step (`v0_1_battle_command_menu`, step `2`: the
     // RAM's yaw reads `.976`, eight units back `1.000`;
     // `gaza2_card_first_menu`, step `3`: eight units back `.969`, twelve
-    // `.995`). A landed pre-seed capture (flow `0xFF`, action `0x0A`) keeps
-    // the default step's eight: there the RAM's yaw stands eight short of
-    // the yaw counter `ctx[+0x6DA]` whatever the step
-    // (`nilboa_lava_face_pre_fissure` at step `3`: eight back `.999`,
-    // twelve `.841`), and no orbit store dates it.
+    // `.995`). A landed pre-seed capture (flow `0xFF`, action `0x0A`) sits
+    // in the wait arm, whose yaw turns by the round's turns-begun counter
+    // (`RetailBattle::display_wait_yaw_back`): the orbit's `-2 * step` on the
+    // round's first turn, the yaw counter's `+4 * step / 3` behind an
+    // earlier one (`nilboa_lava_face_pre_fissure`, a later turn at step `3`:
+    // eight units forward `.999`, the orbit's eight back `.996`).
     if battle.orbit_owns_yaw() {
         let back = if crate::retail_compare_battle::ORBIT_FLOWS.contains(&battle.flow) {
-            i32::from(battle.display_pass_lag)
+            ORBIT_YAW_PER_VSYNC * i32::from(battle.display_pass_lag)
+        } else if battle.flow == 0xFF
+            && battle.action_state == legaia_engine_battle_vm::battle_cam_script::WAIT_ARM_STATE
+        {
+            battle.display_wait_yaw_back
         } else {
-            2 * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES)
+            ORBIT_YAW_PER_VSYNC * 2 * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES)
         };
-        let yaw = (i32::from(retail.camera.yaw) + ORBIT_YAW_PER_VSYNC * back).rem_euclid(4096);
+        let yaw = (i32::from(retail.camera.yaw) + back).rem_euclid(4096);
         env.push(("LEGAIA_BATTLE_ORBIT_YAW", yaw.to_string()));
     }
     // The item / magic window hand's bob phase on the displayed frame.

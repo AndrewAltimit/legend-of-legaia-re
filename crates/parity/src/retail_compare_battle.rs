@@ -505,6 +505,11 @@ pub struct RetailBattle {
     /// by over the same two passes: `max(1, 4 * step / 3)` a pass
     /// (`0x801E29E4..0x801E2A24`).
     pub display_pass_yaw_drift: u16,
+    /// What the action SM's wait arm `0x0A` turned the camera yaw by over
+    /// the same two passes, taken back: the RAM's yaw plus this is the
+    /// displayed frame's while the capture sits in that arm
+    /// ([`wait_arm_yaw_back`]).
+    pub display_wait_yaw_back: i32,
     /// Vsyncs the displayed frame's screen fades lag the RAM's fade actors
     /// by ([`displayed_fade_lag_vsyncs`]).
     pub display_fade_lag: u16,

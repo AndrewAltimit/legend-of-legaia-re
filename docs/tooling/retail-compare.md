@@ -5207,9 +5207,23 @@ and the child seats it the two passes back, each on its own step
 at step `3`, twelve units, where a fixed eight left the close-up on the
 leader's back a few pixels round (`gaza2_card_first_menu` `.969` to `.995`,
 `cort_evolved_card_first_menu` `.958` to `.986`). A landed pre-seed capture
-(flow `0xFF`, action `0x0A`) has no orbit store to date its yaw, which stands
-eight units short of the yaw counter `ctx[+0x6DA]` at any step; it keeps the
-eight (`nilboa_lava_face_pre_fissure` at step `3`: eight `.999`, twelve `.841`).
+(flow `0xFF`, action `0x0A`) sits in the wait arm, whose yaw store forks on the
+round's turns-begun counter `0x801F69D0` (`0x801E2B9C`,
+[battle-stage-camera](../subsystems/battle-stage-camera.md#how-a-frames-camera-is-chosen)).
+Behind an earlier turn the arm drifts the yaw forward by the counter's `4 * step / 3`
+a pass, so the displayed frame stood that much short of the RAM's, each pass on its
+own step (`RetailBattle::display_wait_yaw_back`): `noaru_songi_pre_genocidal_cannon`
+`.986` to `.994`, `noaru_slippery_v2_pre_poisonous_breath` `.993` to `.998`. On the
+round's first turn the arm orbits `-2 * step` a pass, but the frame stands further
+round than the history's steps say: the older ordering table's floor puts the
+pass before the RAM's about `7` units round at step `2`, where the orbit turns `4`.
+There the walk takes twice the floor's turn where it exceeds the law
+(`camera_pool::older_table_yaw_offset`): `rikuroa_caruban_pre_fire_breath` `.954`
+to `.997`, `nilboa_koru_pre_dead_end_crisis` `.982` to `.999`,
+`taiku_topaz_pre_hyper_heal` `.979` to `.991`. Why a first turn's passes turn
+further is open. Of the fifty-eight pre-seed stills, twenty-one rise and five
+fall, none by more than `.003` (`chitei2_cort_pre_mystic_circle` `.999` to `.996`,
+whose frame stands six units forward where the law walks eight).
 
 **A component that landed on the RAM's pass.** The magic band's framings
 (`0x29..0x2E`, `FUN_801DC0A0` case `0xA` and its group shot) re-arm the table

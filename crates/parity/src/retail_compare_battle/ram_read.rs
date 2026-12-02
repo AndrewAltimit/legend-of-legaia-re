@@ -1418,6 +1418,7 @@ impl RetailBattle {
                 .iter()
                 .map(|&s| legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(s))
                 .sum(),
+            display_wait_yaw_back: wait_arm_yaw_back(ram, ctx),
             display_fade_lag: displayed_fade_lag_vsyncs(ram),
             frame_step: frame_step(ram),
             step_run: newest_step_run(ram),
@@ -2096,3 +2097,43 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
     };
     Some((slot as u8, clip, shown))
 }
+
+/// The round's turns-begun counter `0x801F69D0`: zeroed at the round's head
+/// (`0x801E2ABC`) and by a run (`0x801E2E08`), raised by the action seed
+/// (`0x801E2C24..0x801E2C38`).
+const TURNS_BEGUN: u32 = 0x801F_69D0;
+
+/// The yaw the action SM's wait arm `0x0A` turned over the two passes the
+/// display lags by, signed so that the RAM's yaw plus it is the displayed
+/// frame's. The arm reads the turns-begun counter (`lw v0,0x69d0(v0)` at
+/// `0x801E2B9C`): on the round's first turn it orbits the yaw `-2 * step` a
+/// pass (`0x801E5BF0..0x801E5C04`, the round prompt's own orbit), and on a
+/// later turn it adds `4 * step / 3` (`0x801E2BC0..`, the yaw counter's
+/// drift), so a pre-seed wait behind an earlier actor turns the other way.
+///
+/// A first-turn wait turns further than its history's steps say: the older
+/// ordering table's floor puts the pass before the RAM's at about twice the
+/// orbit's turn on every such still (`rikuroa_caruban_pre_fire_breath`:
+/// history step `2`, floor `7` units a pass). There the walk back takes the
+/// floor's turn for both passes where it is the larger
+/// ([`super::camera_pool::older_table_yaw_offset`]). The later-turn drift
+/// reads as the history says, and its floor does not fit a single turn, so
+/// it keeps the law.
+pub(super) fn wait_arm_yaw_back(ram: &[u8], ctx: u32) -> i32 {
+    let begun = game_anchors::u32_at(ram, TURNS_BEGUN) != 0;
+    let law = display_pass_steps(ram)
+        .iter()
+        .map(|&s| {
+            let s = i32::from(s);
+            if begun { -(4 * s / 3) } else { 2 * s }
+        })
+        .sum();
+    if begun {
+        return law;
+    }
+    super::camera_pool::older_table_yaw_offset(ram, ctx, WAIT_FLOOR_REACH)
+        .map_or(law, |k| law.max(2 * k))
+}
+
+/// How far round [`wait_arm_yaw_back`] searches the older table's floor.
+const WAIT_FLOOR_REACH: i32 = 24;

@@ -3821,3 +3821,25 @@ fn the_oldest_re_armed_pass_has_two_exact_roots() {
     assert_eq!((low.yaw, low.pitch), (3562.0, 22.0));
     assert_eq!((high.yaw, high.pitch), (3565.0, 19.0));
 }
+
+/// The wait arm `0x0A` forks its yaw store on the round's turns-begun counter
+/// `0x801F69D0` (`0x801E2B9C`): behind an earlier turn it drifts the yaw
+/// forward with the counter, `4 * step / 3` a pass, so the displayed frame
+/// stood short of the RAM's yaw; on the round's first turn it orbits back
+/// `2 * step` a pass. With no floor tables to measure the first turn's pass
+/// the law stands.
+#[test]
+fn the_wait_arms_yaw_walks_back_on_the_turns_begun_fork() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, game_anchors::GAME_MODE_VA, 0x15);
+    put16(&mut ram, STEP_MODE, 0x10);
+    for i in 0..16 {
+        put16(&mut ram, FRAME_HISTORY + i * 2, 0x200);
+    }
+    assert_eq!(display_pass_steps(&ram), [3, 3]);
+    assert_eq!(super::ram_read::wait_arm_yaw_back(&ram, ctx), 12);
+    put32(&mut ram, 0x801F_69D0, 2);
+    assert_eq!(super::ram_read::wait_arm_yaw_back(&ram, ctx), -8);
+}

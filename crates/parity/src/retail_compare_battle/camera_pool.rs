@@ -159,3 +159,32 @@ pub(super) fn older_table_step(ram: &[u8], ctx: u32) -> Option<u8> {
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(s, _)| s)
 }
+
+/// How far the older ordering table's floor stands round from the RAM's yaw,
+/// every other component held on the RAM's pose: the yaw one pass back, read
+/// off retail's own primitives. `None` without two floor tables, when no
+/// table fits the live pose, or when no offset within `reach` fits the older
+/// table to under [`LIVE_FIT_PX`].
+pub(super) fn older_table_yaw_offset(ram: &[u8], ctx: u32, reach: i32) -> Option<i32> {
+    let tables = ground_tables(ram);
+    if tables.len() < 2 {
+        return None;
+    }
+    let (live, _) = retail_cam_tween(ram, ctx);
+    let live_err: Vec<f32> = tables.iter().map(|t| ground_error(&live, t)).collect();
+    let newer = (0..tables.len()).min_by(|&a, &b| live_err[a].total_cmp(&live_err[b]))?;
+    if live_err[newer] > LIVE_FIT_PX {
+        return None;
+    }
+    let older = (0..tables.len()).find(|&t| t != newer)?;
+    let (k, err) = (-reach..=reach)
+        .map(|k| {
+            let pose = BattleCamPose {
+                yaw: (live.yaw + k as f32).rem_euclid(4096.0),
+                ..live
+            };
+            (k, ground_error(&pose, &tables[older]))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
+    (err <= LIVE_FIT_PX).then_some(k)
+}

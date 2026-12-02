@@ -247,7 +247,7 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
   <ul class="bullets">
     <li>At the default step that is eight units (<code>v0_1_battle_command_menu</code> <code>.976</code> to <code>1.000</code>).</li>
     <li>The PCSX-Redux boss prompts run at step <code>3</code>, twelve units, where a fixed eight left the close-up on the leader&rsquo;s back a few pixels round (<code>gaza2_card_first_menu</code> <code>.969</code> to <code>.995</code>, <code>cort_evolved_card_first_menu</code> <code>.958</code> to <code>.986</code>).</li>
-    <li>A landed pre-seed capture (flow <code>0xFF</code>, action <code>0x0A</code>) has no orbit store to date its yaw, which stands eight units short of the yaw counter <code>ctx[+0x6DA]</code> at any step. It keeps the eight (<code>nilboa_lava_face_pre_fissure</code> at step <code>3</code>: eight <code>.999</code>, twelve <code>.841</code>).</li>
+    <li>A landed pre-seed capture (flow <code>0xFF</code>, action <code>0x0A</code>) sits in the wait arm, whose yaw store forks on the round&rsquo;s turns-begun counter. Behind an earlier turn the yaw drifts forward with the yaw counter, so the frame stood short of the RAM&rsquo;s yaw (<code>noaru_songi_pre_genocidal_cannon</code> <code>.986</code> to <code>.994</code>). On a first turn it orbits back, and further than the history&rsquo;s steps say: the walk takes twice the turn the older ordering table&rsquo;s floor measures where that exceeds the orbit (<code>rikuroa_caruban_pre_fire_breath</code> <code>.954</code> to <code>.997</code>). Why a first turn turns further is open.</li>
   </ul>
 
   <h3 id="img-drive-landed-first-pass">A component that landed on the RAM&rsquo;s pass</h3>
