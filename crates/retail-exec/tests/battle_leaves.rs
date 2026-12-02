@@ -208,7 +208,7 @@ fn the_attack_ring_matches() {
         return;
     };
     let mut rng = Rng(0x5249_4E47);
-    let (mut full, mut short, mut stepped) = (0, 0, 0);
+    let (mut full, mut short, mut stepped, mut later) = (0, 0, 0, 0);
     for round in 0..30000 {
         let wide = rng.below(2) == 0;
         let (pos, mut alive) = gen_pos(&mut rng, wide);
@@ -288,9 +288,41 @@ fn the_attack_ring_matches() {
             );
             stepped += 1;
         }
+        // Later steps on the same ring: the cursor has moved on, so the
+        // member's target sits further in (the search loop's continue arm,
+        // `0x801D8D50` / `0x801D8D5C`, and a back step from past the head,
+        // `0x801D8DC0`). Then a target the ring does not hold (a party seat),
+        // which runs the search off its end, and an empty ring.
+        let ring: Vec<u8> = (0..8).map(|i| cpu.mem.rd8(CTX + 0x244 + i)).collect();
+        let mut probes: Vec<u8> = (1..=usize::from(count)).map(|p| ring[p]).collect();
+        probes.push(acting as u8);
+        for t in probes {
+            cpu.mem.wr8(ACTOR + acting as u32 * STRIDE + 0x1DD, t);
+            for (arg, mode) in [(0, TargetCycle::Next), (1, TargetCycle::Prev)] {
+                assert_eq!(cpu.call(0x801D_8D00, &[arg]), Stop::Returned);
+                assert_eq!(
+                    cpu.regs.r[V0] as u8,
+                    cycle_attack_target(&ring, t, mode),
+                    "later step {mode:?} from {t}: {ctx} ring {ring:?}"
+                );
+                later += 1;
+            }
+        }
+        if round % 64 == 0 {
+            cpu.mem.wr8(CTX + 0x244, 0);
+            let empty: Vec<u8> = (0..8).map(|i| cpu.mem.rd8(CTX + 0x244 + i)).collect();
+            for (arg, mode) in [(0, TargetCycle::Next), (1, TargetCycle::Prev)] {
+                assert_eq!(cpu.call(0x801D_8D00, &[arg]), Stop::Returned);
+                assert_eq!(
+                    cpu.regs.r[V0] as u8,
+                    cycle_attack_target(&empty, target, mode),
+                    "empty ring {mode:?}: {ctx}"
+                );
+            }
+        }
     }
     assert!(
-        full > 1000 && short > 1000 && stepped > 20000,
-        "{full} {short} {stepped}"
+        full > 1000 && short > 1000 && stepped > 20000 && later > 40000,
+        "{full} {short} {stepped} {later}"
     );
 }
