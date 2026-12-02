@@ -615,6 +615,12 @@ pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::Window
     {
         ids = legaia_engine_menus::shop::shop_screen_windows(phase, false);
     }
+    // The Point Card toast (window 31) draws over the screen while a buy
+    // commit holds it: a window of its own, over both columns.
+    let toast = menu.point_card_toast().is_some();
+    if toast && !ids.contains(&WIN_POINT_CARD) {
+        ids.push(WIN_POINT_CARD);
+    }
     let offsets = shop_slide_offsets(inputs.table, &menu.shop_slide_motion());
     let rects = ui::pause_menu::MenuRects::new(inputs.table);
     ids.into_iter()
@@ -627,7 +633,11 @@ pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::Window
             ui::ui_layout::WindowElement {
                 drawn: [x + dx, y + dy, w, h],
                 home: [x, y, w, h],
-                role: Default::default(),
+                role: if id == WIN_POINT_CARD {
+                    ui::ui_layout::WindowRole::Modal
+                } else {
+                    Default::default()
+                },
                 reach: None,
             }
         })

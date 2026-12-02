@@ -985,6 +985,13 @@ pub enum WindowRole {
     /// A window standing on its park for a screen not dispatched yet: one
     /// of the screen only where something is drawn in it this frame.
     Parked,
+    /// A window drawn over the screen (the shop's Point Card toast): an
+    /// element of its own, never joined with the windows its rect overlaps,
+    /// and a draw inside it is its own before any window's under it. Joined
+    /// by overlap, the toast took the windows of both columns into one
+    /// element; left unlisted, its pieces inside the party window rode that
+    /// window's column and the rest the other column, the toast in two.
+    Modal,
 }
 
 /// How far outside every window a draw may sit and still belong to the
@@ -1097,7 +1104,9 @@ pub fn apply_windows_spec(
     // The window a draw belongs to.
     let owner = |ws: &[WindowElement], r: [f32; 4]| {
         let drawn: Vec<[f32; 4]> = ws.iter().map(|w| stage_rect(w.drawn)).collect();
-        reach_of(ws, r).or_else(|| window_of(&drawn, r))
+        reach_of(ws, r)
+            .or_else(|| modal_of(ws, r))
+            .or_else(|| window_of(&drawn, r))
     };
     let mut holds = vec![false; windows.len()];
     for it in &shown {
@@ -1113,6 +1122,7 @@ pub fn apply_windows_spec(
         .map(|w| WindowElement {
             role: match w.role {
                 WindowRole::Leaving => WindowRole::Leaving,
+                WindowRole::Modal => WindowRole::Modal,
                 _ => WindowRole::Open,
             },
             ..*w
@@ -1176,6 +1186,15 @@ fn reach_of(windows: &[WindowElement], r: [f32; 4]) -> Option<usize> {
     })
 }
 
+/// The [`WindowRole::Modal`] window (of `windows`) holding the whole of a
+/// draw `r` (`[x0, y0, x1, y1]`), if one does.
+fn modal_of(windows: &[WindowElement], r: [f32; 4]) -> Option<usize> {
+    windows.iter().position(|w| {
+        let d = stage_rect(w.drawn);
+        w.role == WindowRole::Modal && r[0] >= d[0] && r[1] >= d[1] && r[2] <= d[2] && r[3] <= d[3]
+    })
+}
+
 /// A stage rect `[x, y, w, h]` as `[x0, y0, x1, y1]`.
 fn stage_rect(r: [i32; 4]) -> [f32; 4] {
     let [x, y, w, h] = r.map(|v| v as f32);
@@ -1201,6 +1220,9 @@ fn place_windows(
     let mut group: Vec<usize> = (0..windows.len()).collect();
     for a in 0..homes.len() {
         for b in a + 1..homes.len() {
+            if windows[a].role == WindowRole::Modal || windows[b].role == WindowRole::Modal {
+                continue;
+            }
             let (ra, rb) = (homes[a], homes[b]);
             if rb[0].max(ra[0]) < rb[2].min(ra[2]) && rb[1].max(ra[1]) < rb[3].min(ra[3]) {
                 let (ga, gb) = (root(&mut group, a), root(&mut group, b));
@@ -1219,7 +1241,11 @@ fn place_windows(
     let area = |d: &[f32; 4]| (d[2] - d[0]) * (d[3] - d[1]);
     let owner_of: Vec<Option<usize>> = items
         .iter()
-        .map(|it| reach_of(windows, it.2).or_else(|| window_of(&drawn, it.2)))
+        .map(|it| {
+            reach_of(windows, it.2)
+                .or_else(|| modal_of(windows, it.2))
+                .or_else(|| window_of(&drawn, it.2))
+        })
         .collect();
     let mut elem_of: Vec<Option<usize>> =
         owner_of.iter().map(|o| o.map(|i| window_elem[i])).collect();
@@ -2161,6 +2187,92 @@ mod tests {
         // Unnamed, it jumps where it changes rule.
         let bare: Vec<i32> = (0..=16).map(|e| place(at(e), false).0).collect();
         assert!(bare.windows(2).any(|w| w[0] - w[1] > -lo + 40), "{bare:?}");
+    }
+
+    /// The shop's Point Card toast over both columns (a `Modal` window)
+    /// moves whole, as one element, and leaves the columns where they stand
+    /// without it.
+    #[test]
+    fn a_modal_window_moves_whole_and_joins_no_column() {
+        let frame = LayoutFrame::new(1280, 720, 1280);
+        let o = frame.origin;
+        let s = frame.scale as i32;
+        let win = |r: [i32; 4], role| WindowElement {
+            drawn: r,
+            home: r,
+            role,
+            reach: None,
+        };
+        let (left, right, toast) = ([6, 38, 122, 174], [130, 38, 183, 119], [60, 100, 200, 30]);
+        // Each window drawn as 32-pixel tiles; the toast's tiles over both.
+        let tiles = |r: [i32; 4]| -> Vec<[i32; 4]> {
+            let mut out = Vec::new();
+            let mut y = r[1];
+            while y < r[1] + r[3] {
+                let h = 32.min(r[1] + r[3] - y);
+                let mut x = r[0];
+                while x < r[0] + r[2] {
+                    let w = 32.min(r[0] + r[2] - x);
+                    out.push([x, y, w, h]);
+                    x += w;
+                }
+                y += h;
+            }
+            out
+        };
+        let run = |ws: &[WindowElement], with_toast: bool| {
+            let mut rects: Vec<(usize, [i32; 4])> = Vec::new();
+            for (i, r) in [left, right].iter().enumerate() {
+                rects.extend(tiles(*r).into_iter().map(|t| (i, t)));
+            }
+            if with_toast {
+                rects.extend(tiles(toast).into_iter().map(|t| (2, t)));
+            }
+            let mut sprites: Vec<TextDraw> = rects
+                .iter()
+                .map(|(_, [x, y, w, h])| stage_quad(o, s, *x, *y, *w, *h))
+                .collect();
+            let before = sprites.clone();
+            apply_windows(
+                UiLayoutPreset::WideLarge,
+                UiGroup::Shop,
+                &frame,
+                &mut [&mut sprites],
+                ws,
+            );
+            (rects, before, sprites)
+        };
+        let plain = [win(left, WindowRole::Open), win(right, WindowRole::Open)];
+        let (_, _, alone) = run(&plain, false);
+        let with = [
+            win(left, WindowRole::Open),
+            win(right, WindowRole::Open),
+            win(toast, WindowRole::Modal),
+        ];
+        let (rects, before, placed) = run(&with, true);
+        // The columns stand where they stood without the toast.
+        for k in 0..alone.len() {
+            assert_eq!(placed[k].dst, alone[k].dst, "column tile {k} moved");
+        }
+        // The toast's tiles keep their spacing: one shift and one scale.
+        let toast_tiles: Vec<(TextDraw, TextDraw)> = rects
+            .iter()
+            .zip(before.iter().zip(&placed))
+            .filter(|((i, _), _)| *i == 2)
+            .map(|(_, (b, a))| (*b, *a))
+            .collect();
+        let (b0, a0) = toast_tiles[0];
+        let k = a0.dst.2 as f32 / b0.dst.2 as f32;
+        for (b, a) in &toast_tiles {
+            let want_x = a0.dst.0 as f32 + (b.dst.0 - b0.dst.0) as f32 * k;
+            let want_y = a0.dst.1 as f32 + (b.dst.1 - b0.dst.1) as f32 * k;
+            assert!(
+                (a.dst.0 as f32 - want_x).abs() <= 1.0 && (a.dst.1 as f32 - want_y).abs() <= 1.0,
+                "the toast parts: {:?} from {:?}",
+                a.dst,
+                b.dst
+            );
+        }
     }
 
     #[test]
