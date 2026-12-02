@@ -238,7 +238,10 @@
       /* Back to the original party (a party pack left the set) re-installs
        * the disc as well. */
       if ((party || installed) && line(party) !== line(installed)
-        && !window.confirm(`${party ? line(party) : 'The original party'}: loading this re-installs the disc with that party and ends the game in progress (export a save first to keep it). Load it?`)) {
+        && !window.confirm(party
+          ? `${line(party)}: loading this re-installs the disc with that party and ends the game in progress (export a save first to keep it). Load it?`
+          /* The question the card's Disable asks when the last pack goes. */
+          : 'Put the original party back? The disc loads again and the game in progress ends (export a save first to keep it).')) {
         api.status('Not loaded: the party would have changed.');
         return false;
       }
