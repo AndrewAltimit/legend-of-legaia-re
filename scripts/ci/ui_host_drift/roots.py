@@ -38,6 +38,7 @@ SHARED_COMPOSERS: dict[Path, tuple[str, ...]] = {
         "shop_overlay_frame",
         "battle_hud_frame_draws",
         "battle_chrome_sprite_draws",
+        "battle_chrome_sprite_draws_and_glides",
         "field_menu_root_draws",
         "field_menu_sub_draws",
         "battle_text_draws",

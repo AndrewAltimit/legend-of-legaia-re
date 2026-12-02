@@ -34,34 +34,22 @@ impl PlayWindowApp {
 
     /// The battle HUD's chrome sprites, the item window's frames and the
     /// command chips, or outside battle the field-side message banner's frame
-    /// (`battle_screens::battle_chrome_sprite_draws`). Empty before the atlas
-    /// is resident and while the boot UI owns the frame.
+    /// (`battle_screens::battle_chrome_sprite_draws`), and the HUD's tabs on a
+    /// glide for the UI layout (`battle_screens::battle_layout_glides`), off
+    /// one build of the HUD. Both empty before the atlas is resident and
+    /// while the boot UI owns the frame.
     pub(in crate::window) fn battle_chrome_sprite_draws(
         &self,
         surface_w: u32,
         surface_h: u32,
-    ) -> Vec<legaia_engine_ui::SpriteDraw> {
+    ) -> (
+        Vec<legaia_engine_ui::SpriteDraw>,
+        Vec<legaia_engine_ui::ui_layout::Glide>,
+    ) {
         if self.save_menu.is_none() || self.boot_ui.is_active() {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         }
-        legaia_engine_screens::battle_screens::battle_chrome_sprite_draws(
-            &self.battle_screen_inputs(),
-            surface_w,
-            surface_h,
-        )
-    }
-
-    /// The battle HUD's tabs on a glide, for the UI layout
-    /// (`battle_screens::battle_layout_glides`, the page's call too).
-    pub(in crate::window) fn battle_layout_glides(
-        &self,
-        surface_w: u32,
-        surface_h: u32,
-    ) -> Vec<legaia_engine_ui::ui_layout::Glide> {
-        if self.save_menu.is_none() || self.boot_ui.is_active() {
-            return Vec::new();
-        }
-        legaia_engine_screens::battle_screens::battle_layout_glides(
+        legaia_engine_screens::battle_screens::battle_chrome_sprite_draws_and_glides(
             &self.battle_screen_inputs(),
             surface_w,
             surface_h,

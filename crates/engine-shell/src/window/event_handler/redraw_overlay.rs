@@ -342,7 +342,8 @@ impl PlayWindowApp {
         // atlas; battle and the boot/menu chrome never coexist. Drawn
         // first of the three battle surfaces so the prompt box and the
         // command chips below layer over the readout, not under it.
-        let mut battle_chrome = self.battle_chrome_sprite_draws(w, h);
+        // The HUD's glides come off the same build (`apply_ui_layout_glides`).
+        let (mut battle_chrome, glides) = self.battle_chrome_sprite_draws(w, h);
         // Sparring-tutorial prompt box: the same window skin, framed at
         // the rect the retail emitter registers the prompt with. In
         // battle, so it cannot coexist with the boot/menu chrome above.
@@ -363,7 +364,6 @@ impl PlayWindowApp {
             let (battle_text, rest) = hud.split_at_mut(hud_groups.battle.end);
             let battle_text = &mut battle_text[hud_groups.battle.clone()];
             let _ = rest;
-            let glides = self.battle_layout_glides(w, h);
             self.apply_ui_layout_glides(
                 UiGroup::Battle,
                 w,

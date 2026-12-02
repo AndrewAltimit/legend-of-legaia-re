@@ -114,6 +114,7 @@ the crate's constants; no host keeps a copy, which is why the UI host-drift
 gate (`scripts/ci/check-ui-host-drift.py`) credits a builder called here to
 each host that calls one of the crate's entries (`shop_overlay_frame`,
 `battle_hud_frame_draws`, `battle_chrome_sprite_draws`,
+`battle_chrome_sprite_draws_and_glides`,
 `field_menu_root_draws`, `field_menu_sub_draws`, `battle_text_draws`,
 `dialog_box_chrome_draws`, `dialog_box_text_draws`, `field_party_hud_draws`,
 `save_select_overlay_draws`, `battle_value_readout_layout`,
