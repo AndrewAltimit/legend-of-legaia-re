@@ -143,9 +143,10 @@ theirs. A rule claims the screen elements whose centre lies in its `region`
 the screen edge, an `offset` and a `scale`. The file is read when the pack
 loads; one with a misspelt preset or group name is reported in the log, with
 the line it is on, and left out. The same file works for a single session with
-`play-window --ui-layout-file`, which refuses to start on such a file. Inside
-a group or a rule an unknown key is ignored rather than reported, so check
-the spelling against this table; how the presets use the rules is in
+`play-window --ui-layout-file`, which refuses to start on such a file. An
+unknown key inside a group or a rule does not stop the file loading: it has
+no effect, and the load log, `legaia-mod validate` and `asset expansion
+validate` name it as a warning (`wide_large.battle.rules[0].scal`). How the presets use the rules is in
 [the renderer notes](../subsystems/renderer-port.md#ui-layout-presets).
 
 | Key | Where | Default | Meaning |

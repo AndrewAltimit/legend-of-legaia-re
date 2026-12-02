@@ -1380,7 +1380,10 @@ do.
 rules: under `[wide]` and `[wide_large]`, any group it names
 (`battle`, `field_hud`, `dialogue`, `menu`, `shop`, `save`, each with `join`,
 `fit_height` and its `[[...rules]]`) replaces that group's shipped rules,
-and a group it leaves out keeps them; an unknown key is refused. Original
+and a group it leaves out keeps them. An unknown preset or group is refused
+(`LayoutFile` and `SpecPatch` deny unknown fields); an unknown key inside a
+group or rule is read past, and `LayoutFile::ignored_keys` names it for the
+load log and the pack validator (`ui_layout_keys`) as a warning. Original
 has no entry. `--ui-layout-file FILE` and the page's `set_ui_layout_file`
 install one for the session, and an active expansion pack's
 `assets/ui_layout.toml` is laid over it (`sync_pack_layout`, keyed by the

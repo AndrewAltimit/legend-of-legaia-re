@@ -580,6 +580,18 @@ impl LayoutFile {
     pub fn from_toml(text: &str) -> Result<Self, String> {
         toml::from_str(text).map_err(|e| e.to_string())
     }
+
+    /// The keys inside a group or a rule that [`Self::from_toml`] reads
+    /// past without a word (`scal = 1.25`), each as `field: message`, for a
+    /// host to log beside a file that loads. The pack validator reports the
+    /// same list (`legaia_expansion_format::ui_layout_keys`).
+    pub fn ignored_keys(text: &str) -> Vec<String> {
+        legaia_expansion_format::ui_layout_keys::layout_key_issues(text)
+            .into_iter()
+            .filter(|i| !i.refuses_file)
+            .map(|i| format!("{}: {}", i.field, i.message))
+            .collect()
+    }
 }
 
 /// The revamped presets' specs after the installed layout files.
@@ -650,7 +662,12 @@ pub fn sync_pack_layout(key: usize, asset: Option<&[u8]>) {
     let pack = asset.and_then(|b| {
         let text = String::from_utf8_lossy(b);
         match LayoutFile::from_toml(&text) {
-            Ok(f) => Some((key, f)),
+            Ok(f) => {
+                for w in LayoutFile::ignored_keys(&text) {
+                    log::warn!("expansion pack {}: {w}", LayoutFile::PACK_ASSET);
+                }
+                Some((key, f))
+            }
             Err(e) => {
                 log::warn!("expansion pack {}: {e}", LayoutFile::PACK_ASSET);
                 None
@@ -2407,8 +2424,59 @@ mod tests {
         apply_spec(&set.wide, UiGroup::Battle, &frame, &mut [&mut d]);
         let e = (frame.extra * 4.0).round() as i32;
         assert_eq!(d[0].dst.0, o.0 + 200 * 4 - e);
-        // A misspelled key is refused, not ignored.
+        // A misspelled preset or group is refused, not ignored.
         assert!(LayoutFile::from_toml("[wide.batle]\njoin = \"overlap\"").is_err());
+        // A misspelled key inside a rule loads, and is named for the log.
+        let text = "[[wide.battle.rules]]\nname = \"a\"\nscal = 2.0\n";
+        assert!(LayoutFile::from_toml(text).is_ok());
+        let ignored = LayoutFile::ignored_keys(text);
+        assert_eq!(ignored.len(), 1);
+        assert!(ignored[0].starts_with("wide.battle.rules[0].scal:"));
+    }
+
+    /// The pack validator's key lists (`ui_layout_keys`) are this module's
+    /// serde fields, so a key added here is never reported as unknown.
+    #[test]
+    fn the_validators_layout_keys_are_the_serde_fields() {
+        use legaia_expansion_format::ui_layout_keys as k;
+        let keys = |v: toml::Value| -> Vec<String> {
+            let mut out: Vec<String> = v.as_table().unwrap().keys().cloned().collect();
+            out.sort();
+            out
+        };
+        let sorted = |s: &[&str]| -> Vec<String> {
+            let mut out: Vec<String> = s.iter().map(|x| x.to_string()).collect();
+            out.sort();
+            out
+        };
+        let rule = LayoutRule {
+            pull_unscaled: Some(1.0),
+            snap: Some(1),
+            keep: Some([0, 0, 1, 1]),
+            ..Default::default()
+        };
+        assert_eq!(
+            keys(toml::Value::try_from(&rule).unwrap()),
+            sorted(k::RULE_FIELDS)
+        );
+        let group = GroupRules {
+            rules: vec![rule],
+            ..Default::default()
+        };
+        assert_eq!(
+            keys(toml::Value::try_from(&group).unwrap()),
+            sorted(k::GROUP_FIELDS)
+        );
+        let spec = LayoutSpec::default();
+        assert_eq!(
+            keys(toml::Value::try_from(&spec).unwrap()),
+            sorted(k::GROUP_KEYS)
+        );
+        let file = LayoutFile::default();
+        let mut presets = keys(toml::Value::try_from(&file).unwrap());
+        presets.push("wide-large".into());
+        presets.sort();
+        assert_eq!(presets, sorted(k::PRESET_KEYS));
     }
 
     #[test]

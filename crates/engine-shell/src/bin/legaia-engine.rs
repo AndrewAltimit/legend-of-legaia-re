@@ -572,6 +572,9 @@ fn main() -> Result<()> {
                         .map_err(|e| anyhow::anyhow!("read {}: {e}", path.display()))?;
                     let file = legaia_engine_ui::ui_layout::LayoutFile::from_toml(&text)
                         .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
+                    for w in legaia_engine_ui::ui_layout::LayoutFile::ignored_keys(&text) {
+                        log::warn!("{}: {w}", path.display());
+                    }
                     legaia_engine_ui::ui_layout::install_layout_file(Some(file));
                 }
                 scene

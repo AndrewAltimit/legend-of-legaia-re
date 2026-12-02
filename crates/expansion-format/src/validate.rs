@@ -365,6 +365,7 @@ pub fn validate_with(pack: &ExpansionPack, resolver: Option<&dyn DiscResolver>) 
         check_asset(&mut cx, &format!("assets/{path}"), bytes);
     }
     check_asset_budget(&mut cx);
+    check_ui_layout(&mut cx);
     for name in pack.maps.keys() {
         cx.file = format!("maps/{name}.toml");
         cx.declare("map", name, "");
@@ -842,6 +843,23 @@ fn check_asset(cx: &mut Checker<'_>, path: &str, bytes: &[u8]) {
     }
 }
 
+/// The widescreen layout file (`assets/ui_layout.toml`): every key the
+/// engine would not read, as a warning, since the engine loads the file
+/// anyway (an unknown key inside a group or rule) or leaves it out with a
+/// line in its log (an unknown preset or group, or TOML that does not
+/// parse). Neither stops the pack from loading.
+fn check_ui_layout(cx: &mut Checker<'_>) {
+    use crate::ui_layout_keys::{UI_LAYOUT_ASSET, layout_key_issues};
+    let Some(bytes) = cx.pack.assets.get(UI_LAYOUT_ASSET) else {
+        return;
+    };
+    let text = String::from_utf8_lossy(bytes);
+    let path = format!("assets/{UI_LAYOUT_ASSET}");
+    for i in layout_key_issues(&text) {
+        cx.push(Severity::Warning, &path, &i.field, i.message);
+    }
+}
+
 fn check_asset_budget(cx: &mut Checker<'_>) {
     let total: usize = cx.pack.assets.values().map(Vec::len).sum();
     if total > MAX_ASSETS_TOTAL {
@@ -1133,6 +1151,34 @@ mod tests {
         pack.assets
             .insert("cover.png".into(), b"\x89PNG\r\n\x1a\n".to_vec());
         pack
+    }
+
+    #[test]
+    fn a_ui_layout_key_the_engine_ignores_is_a_warning_not_an_error() {
+        let mut pack = good_pack();
+        pack.assets.insert(
+            "ui_layout.toml".into(),
+            b"[[wide_large.battle.rules]]\nname = \"left\"\nscal = 1.25\n".to_vec(),
+        );
+        let issues = validate(&pack);
+        assert!(errors(&issues).is_empty(), "{issues:?}");
+        let w: Vec<_> = issues
+            .iter()
+            .filter(|i| i.path == "assets/ui_layout.toml")
+            .collect();
+        assert_eq!(w.len(), 1, "{issues:?}");
+        assert_eq!(w[0].severity, Severity::Warning);
+        assert_eq!(w[0].field, "wide_large.battle.rules[0].scal");
+        // A clean file says nothing.
+        pack.assets.insert(
+            "ui_layout.toml".into(),
+            b"[[wide_large.battle.rules]]\nname = \"left\"\nscale = 1.25\n".to_vec(),
+        );
+        assert!(
+            validate(&pack)
+                .iter()
+                .all(|i| i.path != "assets/ui_layout.toml")
+        );
     }
 
     fn errors(issues: &[Issue]) -> Vec<String> {

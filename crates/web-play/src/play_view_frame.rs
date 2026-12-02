@@ -92,6 +92,9 @@ impl LegaiaRuntime {
         }
         match legaia_engine_ui::ui_layout::LayoutFile::from_toml(text) {
             Ok(f) => {
+                for w in legaia_engine_ui::ui_layout::LayoutFile::ignored_keys(text) {
+                    crate::console_log(&format!("ui_layout.toml: {w}"));
+                }
                 legaia_engine_ui::ui_layout::install_layout_file(Some(f));
                 String::new()
             }
