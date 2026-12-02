@@ -76,6 +76,12 @@ Every binary answers `--version` and `--help`; subcommand help
 `--version` names the release you downloaded (the launcher shows the same
 number at its top right).
 
+You download by hand only once: when a newer release is out, the launcher
+shows an *Update to x.y.z* button above *Play*, and Legaia Explorer one beside
+its *Play*. One click fetches this platform's archive, checks it against
+`SHA256SUMS` and installs it over the unpacked folder, keeping settings and
+saves ([updating in place](../tooling/releases.md#updating-in-place)).
+
 ## 2. Check your disc image
 
 ```bash
