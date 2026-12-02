@@ -3681,15 +3681,22 @@ fade's own case-6 re-arm, which closes a share of its gap each pass: walked
 back from the shot's origin it steps `step * ceil(gap / (0xC - step))` away
 from the fade's endpoint (`fade_prior_ends`: pitch `0`, TR y `0x500`, TR z the
 prescaled `ctx[+0x6D0]` the ramp left, the focus on the caster's live pair).
-The yaw stays on the shot's increments, a stand-in: the style the fade rolled
-is not in the RAM (`0x70` stores `1` over it), and the style-`0` yaw fits one
-capture and not the other. `image` reads `.890` at the origin, `.953` on the
-shot's increments throughout and `.999` on the fade. Glare's arm 0 (PROT 0940,
-`li a3,0xc` at `0x801F6B94`, `GLARE_ARM0_SHOT_FRAMES`) sets out from the same
-fade and walks the same way while arm 1 has not yet drained the module word
-from its seed: `battle_uru2_nurga_glare_mid_cast` `.957` to `.971`. A sweep
-of its displayed yaw peaks `14` units below the stand-in (`.992`), where the
-style-`0` fade yaw lands; the rule does not take it (harness seat).
+The yaw walks back on the fade's own endpoint, `ctx[+0x6DA] - facing` with the
+counter taken back by the newest pass's drift, or half a turn on for an odd
+style (`fade_prior_yaw_end`). The style the fade rolled is not in the RAM (`0x70`
+stores `1` over it), but the fade re-armed one endpoint every pass, so the shot's
+origin stands within a quarter turn of it and the other candidate lies half a
+turn away. The yaw's walk back is as long as its gap is wide, so it is taken
+only where the history's two newest passes ran at its rung: on
+`battle_map01_lippian_kiss_of_death_mid_cast` (newest entry a clamp, the pass
+before it step `2`) the rung's step `3` walks the yaw `20` units past the frame,
+and that still keeps the shot's increments (`.999`). `image` reads `.890` at the
+origin, `.953` on the shot's increments throughout and `.999` on the fade. Glare's
+arm 0 (PROT 0940, `li a3,0xc` at `0x801F6B94`, `GLARE_ARM0_SHOT_FRAMES`) sets out
+from the same fade and walks the same way while arm 1 has not yet drained the
+module word from its seed: `battle_uru2_nurga_glare_mid_cast` `.957` to `.971` on
+the shot's increments, `.999` on the fade's style-`0` yaw (`3634` drawn where the
+stand-in stood at `3648`; the backdrop had sat `5` px off).
 
 <a id="a-drifting-arm-walks-back-on-its-drift"></a>
 An arm that writes the camera globals itself on every pass walks back on that

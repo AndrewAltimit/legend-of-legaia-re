@@ -1262,16 +1262,42 @@ fn a_shot_set_out_from_the_fade_walks_its_prior_pass_on_the_fade() {
         put16(&mut ram, ctx + TWEEN_TABLE + k * 4, inc as u16);
         put16(&mut ram, ctx + TWEEN_TABLE + k * 4 + 2, end as u16);
     }
+    // The state's own history: a clamp newest, the pass before it step `2`,
+    // under a rung of `3`.
+    put16(&mut ram, STEP_MODE, 0x10);
+    put8(&mut ram, game_anchors::GAME_MODE_VA, 0x15);
+    let hist = [
+        420u16, 416, 415, 423, 449, 344, 343, 338, 335, 700, 423, 411, 411, 431, 438, 418,
+    ];
+    for (i, d) in hist.into_iter().enumerate() {
+        put16(&mut ram, FRAME_HISTORY + i as u32 * 2, d);
+    }
+    put32(&mut ram, 0x8007_B758, 10);
     let shown = displayed_module_cam_live(&ram, ctx, &[4, 3]);
     assert_eq!(shown.tr[2], 5345.0);
     assert_eq!(shown.tr[1], 1280.0);
     assert_eq!(shown.pitch, 0.0);
-    // The yaw keeps the shot's increments: five units back.
+    // The yaw keeps the shot's increments: five units back. The fade's yaw
+    // walks as far as its gap is wide, and the history's newest passes part
+    // from its rung.
     assert_eq!(shown.yaw, 3726.0 - 5.0 * 14.0);
+    // On a history whose newest passes ran at its rung the yaw walks on the
+    // fade's endpoint too: the counter less the newest pass's drift (`5` at
+    // step `4`) less the caster's facing, `3856`, the candidate within a
+    // quarter turn of the shot's origin `3698`; one step-`3` pass of the
+    // fade's re-arm back from there is `3 * ceil(158 / 9)` = `54` units.
+    for i in 0..16 {
+        put16(&mut ram, FRAME_HISTORY + i * 2, 0x200);
+    }
+    put16(&mut ram, ctx + 0x6DA, 2000);
+    put16(&mut ram, lippian + 0x46, 2235);
+    let shown = displayed_module_cam_live(&ram, ctx, &[4, 3]);
+    assert_eq!(shown.yaw, 3698.0 - 54.0);
     // A style-2 fade (the origin off TR y `0x500`) keeps the stand-in.
     put32(&mut ram, 0x8008_40BC, 1100);
     let shown = displayed_module_cam_live(&ram, ctx, &[4, 3]);
     assert_eq!(shown.tr[2], 4608.0 + 5.0 * 301.0);
+    assert_eq!(shown.yaw, 3726.0 - 5.0 * 14.0);
 }
 
 /// Glare's arm-0 shot (PROT 0940, `0xC` frames) is a known shot only before

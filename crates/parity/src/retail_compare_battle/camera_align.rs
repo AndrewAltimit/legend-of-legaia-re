@@ -1194,6 +1194,42 @@ fn fade_prior_ends(ram: &[u8], ctx: u32, origin: &[i32; 9]) -> Option<[Option<i3
     Some(ends)
 }
 
+/// The yaw the fade's case-6 re-arm aimed at on the passes before the
+/// module shot's arm: `ctx[+0x6DA] - facing` (`0x801D64C4`), half a turn
+/// on for an odd style. The capture band stores style `1` over the one the
+/// fade rolled, so the style is read off the pose: the fade re-armed the
+/// same endpoint every pass, so the shot's origin stands near it, and of
+/// the two candidates the one within a quarter turn of the origin is the
+/// fade's. The yaw counter is taken back by the newest pass's drift (the
+/// prologue's `max(1, 4 * step / 3)`, `0x801E29E4..0x801E2A24`).
+fn fade_prior_yaw_end(ram: &[u8], ctx: u32, origin_yaw: i32, steps: &[u8]) -> Option<i32> {
+    // The yaw's walk back is as long as the gap is wide, so it takes the
+    // fade only on a history whose two newest passes ran at its rung.
+    if pass_steps(ram) != [frame_step(ram); 2] {
+        return None;
+    }
+    let seat = game_anchors::u8_at(ram, ctx + 0x13);
+    let actor = game_anchors::u32_at(ram, ACTOR_TABLE + u32::from(seat.min(7)) * 4);
+    if !in_ram(actor) {
+        return None;
+    }
+    let drift: i32 = steps
+        .iter()
+        .take(1)
+        .map(|&s| {
+            i32::from(legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(s))
+        })
+        .sum();
+    let counter = i32::from(game_anchors::u16_at(ram, ctx + 0x6DA)) - drift;
+    let facing = i32::from(game_anchors::u16_at(ram, actor + 0x46));
+    let base = (counter - facing).rem_euclid(4096);
+    let near = |e: i32| ((e - origin_yaw + 2048).rem_euclid(4096) - 2048).abs();
+    let pick = [base, (base + 0x800) & 0xFFF]
+        .into_iter()
+        .min_by_key(|&e| near(e))?;
+    (near(pick) < 0x400).then_some(pick)
+}
+
 /// Case 6's in-fight TR y (`li v1,0x500` ahead of `0x801D64C4`).
 const ACTION_FADE_TR_Y: i32 = 0x500;
 
@@ -1285,14 +1321,15 @@ pub(super) fn displayed_module_cam_live(
             let (inc, gap) = table(k as u32);
             raw_live[k] - gap.signum() * inc * walked
         });
-        if let Some(ends) = fade_prior_ends(ram, ctx, &origin) {
-            for k in (0..9usize).filter(|&k| k != 1 && k != 2) {
+        if let Some(mut ends) = fade_prior_ends(ram, ctx, &origin) {
+            ends[1] = fade_prior_yaw_end(ram, ctx, origin[1], steps);
+            for k in (0..9usize).filter(|&k| k != 2) {
                 let Some(end) = ends[k] else { continue };
                 let mut pos = origin[k];
                 for &s in steps.iter().skip(1) {
                     let fs = i32::from(s.max(1)).min(SHOT_TWEEN_DIVISOR - 1);
-                    // The pitch is 12-bit: the endpoint nearest the pose.
-                    let to = if k == 0 {
+                    // The angles are 12-bit: the endpoint nearest the pose.
+                    let to = if k < 2 {
                         (end - pos + 2048).rem_euclid(4096) - 2048
                     } else {
                         end - pos
