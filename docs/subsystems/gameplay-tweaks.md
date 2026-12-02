@@ -106,6 +106,8 @@ Each monster record's base EXP is scaled before the victory sum (`apply_battle_l
 
 Each monster record's base gold is scaled before the victory sum takes its `>> 1` (`apply_battle_loot`), with the patcher's `--gold-scale` arithmetic (`scale_gold_permille`, the EXP rule on the gold halfword): round half up, zero stays zero, a non-zero reward clamps to `1..=65535`. The Golden Book's +25%, the final halving and the special-battle zeroing then run on the scaled sum unchanged, so the engine pays what a disc patched with `--gold-scale` pays. At `1x` the payout, the purse and the `rand()` stream are the unscaled engine's. A pack's gold multiplier and the run's difficulty scale apply on top.
 
+The play page takes both rates from its URL for one visit, in the native flags' grammar (`?exp-rate=2`, `?gold-rate=1.5x`; `GameplayTweaks::parse_rate`): `set_rate_session` plays the rate without storing it, as a `play-window` launch flag does, and its selector shows it until the player picks another rate, which is remembered.
+
 ### Fortress battles fix
 
 The encounter condition walk (`FUN_801D9E1C`, `RegionEncounterTable::select_group`) asks `World::encounter_condition_flag_test` instead of the raw flag bank. In `deroa` and `chitei2` that answers system flag `0x15` as clear, so the walk falls past the Floating Castle's copied "no battles" group to the group retail reaches on a healthy save. The castle `taiku` still reads the flag, so its last-minute quiet window stays. The defect and the scenes are traced in [field-oddities](../reference/glitches/field-oddities.md#no-encounters-in-jettes-absolute-fortress). The patch reaches the same walk by rewriting group 0 into a duplicate of group 1; the engine reaches it without touching the table.

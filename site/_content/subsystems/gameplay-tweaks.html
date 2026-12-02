@@ -151,6 +151,7 @@
 
   <h3 id="gold-rate">Gold rate</h3>
   <p>Each monster record&rsquo;s base gold is scaled before the victory sum halves it, with the patcher&rsquo;s <code>--gold-scale</code> arithmetic (the EXP rule on the gold halfword). The Golden Book&rsquo;s bonus and the final halving run on the scaled sum, so the engine pays what a patched disc pays; at <code>1x</code> the battle end is the unscaled one.</p>
+  <p>The play page takes both rates from its URL for one visit, in the native flags&rsquo; grammar (<code>?exp-rate=2</code>, <code>?gold-rate=1.5x</code>): the rate plays without being remembered, as a <code>play-window</code> flag does, until the player picks another in its selector.</p>
 
   <h3 id="fortress-fix">Fortress battles fix</h3>
   <p>The encounter condition walk reads system flag <code>0x15</code> as clear in <code>deroa</code> and <code>chitei2</code>, falling past the Floating Castle&rsquo;s copied "no battles" group (<a href="../writeups/glitches/field-oddities.html">field oddities</a>).</p>

@@ -1942,12 +1942,7 @@ fn parse_hex_u16(v: &str) -> Result<u16, String> {
 /// `--exp-rate` / `--gold-rate` value: a multiplier (`2`, `1.5`, `0.5x`) in `0.1..=5`, as
 /// permille - the patcher's `--exp-scale` grammar.
 fn parse_exp_rate(v: &str) -> Result<u16, String> {
-    let t = v.trim().trim_end_matches(['x', 'X']);
-    let m: f64 = t.parse().map_err(|e| format!("{v:?}: {e}"))?;
-    if !(0.1..=5.0).contains(&m) {
-        return Err(format!("{v:?}: the multiplier is 0.1 to 5"));
-    }
-    Ok((m * 1000.0).round() as u16)
+    legaia_engine_session::session_switches::GameplayTweaks::parse_rate(v)
 }
 
 #[cfg(test)]

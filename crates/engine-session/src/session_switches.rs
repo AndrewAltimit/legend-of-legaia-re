@@ -221,6 +221,19 @@ impl GameplayTweaks {
         }
     }
 
+    /// A rate as a player writes it - a multiplier `0.1` to `5`, an `x`
+    /// after it allowed (`2`, `1.5x`, `0.5`) - in permille: the native
+    /// `--exp-rate` / `--gold-rate` grammar and the play page's `?exp-rate=`
+    /// / `?gold-rate=`, the patcher's `--exp-scale` spelling.
+    pub fn parse_rate(text: &str) -> Result<u16, String> {
+        let t = text.trim().trim_end_matches(['x', 'X']);
+        let m: f64 = t.parse().map_err(|e| format!("{text:?}: {e}"))?;
+        if !(0.1..=5.0).contains(&m) {
+            return Err(format!("{text:?}: the multiplier is 0.1 to 5"));
+        }
+        Ok((m * 1000.0).round() as u16)
+    }
+
     /// The next (or, `dir < 0`, previous) rate in [`Self::EXP_RATES`]
     /// after `permille`; an off-list value steps to retail.
     pub fn step_exp_rate(permille: u16, dir: i8) -> u16 {
@@ -659,6 +672,10 @@ mod tests {
         assert_eq!(r, 1000);
         assert_eq!(GameplayTweaks::step_exp_rate(1000, -1), 500);
         assert_eq!(GameplayTweaks::step_exp_rate(1234, 1), 1000);
+        assert_eq!(GameplayTweaks::parse_rate("2"), Ok(2000));
+        assert_eq!(GameplayTweaks::parse_rate("1.5x"), Ok(1500));
+        assert!(GameplayTweaks::parse_rate("9").is_err());
+        assert!(GameplayTweaks::parse_rate("lots").is_err());
         // An out-of-range rate is clamped when written.
         let mut t = WorldToggles::new();
         GameplayTweaks {

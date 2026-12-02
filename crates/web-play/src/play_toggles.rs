@@ -122,6 +122,12 @@ pub struct PageToggles {
     /// that names none (the window's scripted-run rule), so a host-pair or
     /// screenshot run compares the original layout unless it asks.
     pub ui_layout_override: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
+    /// Session-only EXP and gold rates over the remembered ones, in
+    /// permille: the page's `?exp-rate=` / `?gold-rate=` URL options, the
+    /// native `--exp-rate` / `--gold-rate` (`LegaiaRuntime::set_rate_session`).
+    /// Never stored; the selector moved to another rate drops its override.
+    pub exp_rate_session: Option<u16>,
+    pub gold_rate_session: Option<u16>,
     /// *Pillarbox cutscenes* held this frame's shot at 4:3, as the page's
     /// last `play_cutscene_pillarboxed` answered: the UI layout's frame is
     /// the 4:3 column while it holds.
@@ -146,6 +152,8 @@ impl Default for PageToggles {
             pacing: legaia_engine_session::session_switches::Pacing::default(),
             view_widen: 1.0,
             ui_layout_override: None,
+            exp_rate_session: None,
+            gold_rate_session: None,
             pillarbox_held: false,
         }
     }
@@ -166,6 +174,19 @@ impl PageToggles {
             pacing: p.pacing(),
             ..Self::default()
         }
+    }
+
+    /// The tweaks the world plays: [`Self::tweaks`] with the session's rate
+    /// overrides over them.
+    pub fn session_tweaks(&self) -> legaia_engine_session::session_switches::GameplayTweaks {
+        let mut t = self.tweaks;
+        if let Some(r) = self.exp_rate_session {
+            t.exp_rate_permille = r;
+        }
+        if let Some(r) = self.gold_rate_session {
+            t.gold_rate_permille = r;
+        }
+        t
     }
 
     /// The launch switches to remember, in the native launcher's layout.
@@ -198,7 +219,7 @@ impl LegaiaRuntime {
             entry_pulse: t.entry_pulse,
             battle_frame_cadence: t.battle_frame_cadence,
             arts_saved_list: t.arts_saved_list,
-            tweaks: t.tweaks,
+            tweaks: t.session_tweaks(),
             pacing: t.pacing,
             retail: t.retail,
         };
@@ -357,27 +378,58 @@ impl LegaiaRuntime {
 
     /// The EXP rate in permille, the native `--exp-rate` (`1000` = retail);
     /// clamped to the engine's range when applied. Retail mode holds `1000`.
+    /// A session's `?exp-rate=` override holds while the selector shows it;
+    /// another rate drops it and is remembered.
     pub fn set_exp_rate_permille(&mut self, permille: u16) {
-        self.page_toggles.tweaks.exp_rate_permille = permille;
+        if self.page_toggles.exp_rate_session != Some(permille) {
+            self.page_toggles.exp_rate_session = None;
+            self.page_toggles.tweaks.exp_rate_permille = permille;
+        }
         self.apply_page_toggles();
     }
 
-    /// The rate [`Self::set_exp_rate_permille`] set.
+    /// The rate the world plays: a session override, else the one
+    /// [`Self::set_exp_rate_permille`] set.
     pub fn exp_rate_permille(&self) -> u16 {
-        self.page_toggles.tweaks.exp_rate_permille
+        self.page_toggles.session_tweaks().exp_rate_permille
     }
 
     /// The gold rate in permille, the native `--gold-rate` (`1000` =
     /// retail); clamped to the engine's range when applied. Retail mode holds
     /// `1000`.
+    /// A session's `?gold-rate=` override holds while the selector shows
+    /// it; another rate drops it and is remembered.
     pub fn set_gold_rate_permille(&mut self, permille: u16) {
-        self.page_toggles.tweaks.gold_rate_permille = permille;
+        if self.page_toggles.gold_rate_session != Some(permille) {
+            self.page_toggles.gold_rate_session = None;
+            self.page_toggles.tweaks.gold_rate_permille = permille;
+        }
         self.apply_page_toggles();
     }
 
-    /// The rate [`Self::set_gold_rate_permille`] set.
+    /// The rate the world plays: a session override, else the one
+    /// [`Self::set_gold_rate_permille`] set.
     pub fn gold_rate_permille(&self) -> u16 {
-        self.page_toggles.tweaks.gold_rate_permille
+        self.page_toggles.session_tweaks().gold_rate_permille
+    }
+
+    /// A session-only rate from the page's URL: `knob` is `"exp-rate"` or
+    /// `"gold-rate"`, `text` a multiplier in the native flags' grammar
+    /// (`2`, `1.5x`; `0.1` to `5`). Applied at once and never stored, as the
+    /// native `--exp-rate` / `--gold-rate` launch is. Returns whether it
+    /// took (an unknown knob or a bad value changes nothing).
+    pub fn set_rate_session(&mut self, knob: &str, text: &str) -> bool {
+        use legaia_engine_session::session_switches::GameplayTweaks;
+        let Ok(permille) = GameplayTweaks::parse_rate(text) else {
+            return false;
+        };
+        match knob {
+            "exp-rate" => self.page_toggles.exp_rate_session = Some(permille),
+            "gold-rate" => self.page_toggles.gold_rate_session = Some(permille),
+            _ => return false,
+        }
+        self.apply_page_toggles();
+        true
     }
 
     /// The Fortress encounter fix, the native `--no-fortress-encounter-fix`
@@ -1123,6 +1175,38 @@ mod tests {
                 "play.html never wires {setter} / {getter}"
             );
         }
+    }
+
+    /// `?exp-rate=` / `?gold-rate=`: a session rate plays at once, reads
+    /// back through the getter the selector reads, is never stored, holds
+    /// while the selector writes it back, and drops when the selector moves.
+    #[test]
+    fn url_rates_play_for_the_session_and_are_never_stored() {
+        let mut rt = LegaiaRuntime::new();
+        let stored = rt.persisted_switches;
+        assert!(rt.set_rate_session("gold-rate", "2x"));
+        assert!(rt.set_rate_session("exp-rate", "1.5"));
+        assert!(!rt.set_rate_session("gold-rate", "9"));
+        assert!(!rt.set_rate_session("hp-rate", "2"));
+        assert_eq!(
+            (rt.exp_rate_permille(), rt.gold_rate_permille()),
+            (1500, 2000)
+        );
+        assert_eq!(rt.page_toggles.session_tweaks().gold_rate_permille, 2000);
+        assert_eq!(rt.persisted_switches, stored, "nothing stored");
+        // The page writes every control back: the override's own value holds.
+        rt.set_gold_rate_permille(2000);
+        assert_eq!(rt.page_toggles.gold_rate_session, Some(2000));
+        assert_eq!(rt.persisted_switches, stored);
+        // Moved, the selector's rate is the player's own and is remembered.
+        rt.set_gold_rate_permille(3000);
+        assert_eq!(rt.page_toggles.gold_rate_session, None);
+        assert_eq!(rt.persisted_switches.gold_rate_permille, Some(3000));
+        let page = include_str!("../../../site/_content/play.html");
+        assert!(
+            page.contains("'set_rate_session'"),
+            "play.html reads the URL rates"
+        );
     }
 
     /// The gameplay tweaks start at the engine's defaults (the window's too),

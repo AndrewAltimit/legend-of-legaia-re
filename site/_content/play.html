@@ -4592,6 +4592,18 @@ div.play-vis-head { cursor: default; }
     if (shinyEl.dataset.synced === '1') return;
     const sh = rtCall('shiny_seru');
     if (sh === undefined) return;
+    /* `?exp-rate=2` / `?gold-rate=1.5x`: a rate for this visit only (the
+     * native `--exp-rate` / `--gold-rate`), never remembered. Its selector
+     * shows it, with an option of its own when the rate is not on the list;
+     * picking another rate there drops it. */
+    const q = new URLSearchParams(location.search);
+    for (const [key, el] of [['exp-rate', expRateEl], ['gold-rate', document.getElementById('play-gold-rate')]]) {
+      if (!q.has(key) || !rtCall('set_rate_session', key, q.get(key))) continue;
+      const v = String(rtCall(key === 'exp-rate' ? 'exp_rate_permille' : 'gold_rate_permille'));
+      if (![...el.options].some((o) => o.value === v)) {
+        el.append(new Option(`${(Number(v) / 1000).toString()}x (link)`, v));
+      }
+    }
     shinyEl.checked = !!sh;
     fleeExpEl.checked = !!rtCall('flee_exp');
     expRateEl.value = String(rtCall('exp_rate_permille') || 1000);
