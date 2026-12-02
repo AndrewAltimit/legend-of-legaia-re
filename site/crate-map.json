@@ -3190,6 +3190,7 @@
     "stack",
     "terrain",
     "terrain_rules",
+    "ui_layout_keys",
     "validate",
     "version",
     "xref"
