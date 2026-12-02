@@ -2402,6 +2402,9 @@ type StageRect = (i32, i32, i32, i32);
 pub struct PauseScreenCarry {
     last: Option<(Vec<TextDraw>, LiveWindowOrigins)>,
     carried: usize,
+    /// The last [`Self::frame`] handed the snapshot back whole (a press
+    /// frame): every draw of it is the screen the press left.
+    held: bool,
     /// Leave the windows' overlap to [`occlude_placed`]
     /// ([`Self::set_defer_occlusion`]).
     defer: bool,
@@ -2430,6 +2433,7 @@ impl PauseScreenCarry {
         scale: u32,
     ) -> Vec<TextDraw> {
         self.carried = 0;
+        self.held = false;
         self.windows = Default::default();
         let Some(origins) = origins else {
             self.last = None;
@@ -2442,6 +2446,7 @@ impl PauseScreenCarry {
             return now;
         };
         if pending {
+            self.held = true;
             return snap.clone();
         }
         // Closing windows that stood somewhere in the snapshot: their frame
@@ -2632,6 +2637,11 @@ pub struct PlacedList<'a> {
     pub before: &'a [TextDraw],
     pub at: usize,
     pub ids: &'a [Option<usize>],
+    /// A sprite list: drawn in list order, so its windows stack by
+    /// reordering the carry's draws (higher ids first, the lowest drawn
+    /// last, on top) instead of cutting them. A text list, drawn after every
+    /// sprite, is cut.
+    pub sprites: bool,
 }
 
 /// Cut each window's draws where a lower-id window covers them, where the

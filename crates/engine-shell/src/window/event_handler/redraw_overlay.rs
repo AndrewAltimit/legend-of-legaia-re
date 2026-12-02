@@ -391,35 +391,49 @@ impl PlayWindowApp {
                 && (!hud_groups.menu.is_empty() || !menu_chrome.is_empty())
             {
                 let windows = self.pause_menu_windows(w, h);
-                // The Save screen's own sprites ride along while windows
-                // slide to or from it (its texts are in the menu range then).
-                let save_sprites = if hud_groups.save.is_empty() {
-                    &mut save_chrome_draw_vec[save_span.clone()]
+                // The Save screen coming in while the menu's windows slide
+                // out: its sprites and its texts (the new screen's, after
+                // the carried ones in the menu range) placed by the Save
+                // group's rule, as the settled screen is. Placed by the
+                // menu's rules, its tab, bar and pills stood where the
+                // columns put them and jumped to the composition's place
+                // as the slide ended, and the screen's pieces sliding in
+                // from past the stage dropped the menu's scale for a frame.
+                let text_carried = self.pause_text_carry.borrow().carried();
+                let menu_range = hud_groups.menu.clone();
+                // A press frame's list is the screen the press left, whole.
+                let held = self.pause_text_carry.borrow().held_press_frame();
+                let save_texts_at = if self.pause_save_screen_up() && !held {
+                    (menu_range.start + text_carried).min(menu_range.end)
                 } else {
-                    &mut save_chrome_draw_vec[0..0]
+                    menu_range.end
                 };
+                if self.pause_save_screen_up() {
+                    self.apply_ui_layout(
+                        UiGroup::Save,
+                        w,
+                        h,
+                        &mut [
+                            &mut save_chrome_draw_vec[save_span.clone()],
+                            &mut hud[save_texts_at..menu_range.end],
+                        ],
+                    );
+                }
+                let menu_texts = menu_range.start..save_texts_at;
                 // Measured whole, the screen a press left named: it leads
                 // each carry's list (`PauseScreenCarry::carried`).
-                let save_whole = save_sprites.to_vec();
-                let text_whole = menu_text_whole
-                    .get(hud_groups.menu.clone())
-                    .unwrap_or_default();
+                let text_whole = menu_text_whole.get(menu_texts.clone()).unwrap_or_default();
                 let leaving = [
                     0..self.pause_sprite_carry.borrow().carried(),
-                    0..0,
-                    0..self.pause_text_carry.borrow().carried(),
+                    0..text_carried,
                 ];
                 self.apply_ui_layout_windows_measured(
                     UiGroup::Menu,
                     w,
                     h,
-                    &mut [
-                        &mut menu_chrome,
-                        save_sprites,
-                        &mut hud[hud_groups.menu.clone()],
-                    ],
+                    &mut [&mut menu_chrome, &mut hud[menu_texts.clone()]],
                     legaia_engine_ui::ui_layout::Measure {
-                        unclipped: &[&menu_chrome_whole, &save_whole, text_whole],
+                        unclipped: &[&menu_chrome_whole, text_whole],
                         leaving: &leaving,
                     },
                     &windows,
@@ -431,7 +445,6 @@ impl PlayWindowApp {
                 );
                 let (sprite_ids, frames) = sprite_c.placed_windows();
                 let (text_ids, _) = text_c.placed_windows();
-                let menu_range = hud_groups.menu.clone();
                 legaia_engine_ui::pause_menu::occlude_placed(
                     &mut [
                         legaia_engine_ui::pause_menu::PlacedList {
@@ -441,7 +454,7 @@ impl PlayWindowApp {
                             ids: sprite_ids,
                         },
                         legaia_engine_ui::pause_menu::PlacedList {
-                            placed: &mut hud[menu_range],
+                            placed: &mut hud[menu_texts],
                             before: text_whole,
                             at: 0,
                             ids: text_ids,

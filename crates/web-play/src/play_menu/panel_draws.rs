@@ -213,14 +213,42 @@ impl LegaiaRuntime {
                 &mut [&mut sprites, &mut texts],
             );
         } else {
+            // The Save screen coming in while the menu's windows slide out
+            // (its draws lead each list, ahead of the carry's) is placed by
+            // the Save group's rule, as the settled screen is: placed by the
+            // menu's rules, its tab, bar and pills stood where the columns
+            // put them and jumped to the composition's place as the slide
+            // ended (the native window's rule).
+            let (menu_sprites_at, menu_texts_at) = if saving {
+                (sprites_at, texts_at)
+            } else {
+                (0, 0)
+            };
+            let (save_sprites, menu_sprites) = sprites.split_at_mut(menu_sprites_at);
+            let (save_texts, menu_texts) = texts.split_at_mut(menu_texts_at);
+            if saving {
+                self.apply_ui_layout(
+                    legaia_engine_ui::ui_layout::UiGroup::Save,
+                    surface_w,
+                    surface_h,
+                    &mut [save_sprites, save_texts],
+                );
+            }
+            let shift = |r: std::ops::Range<usize>, at: usize| r.start - at..r.end - at;
             self.apply_ui_layout_windows_measured(
                 legaia_engine_ui::ui_layout::UiGroup::Menu,
                 surface_w,
                 surface_h,
-                &mut [&mut sprites, &mut texts],
+                &mut [&mut *menu_sprites, &mut *menu_texts],
                 legaia_engine_ui::ui_layout::Measure {
-                    unclipped: &[&whole_sprites, &whole_texts],
-                    leaving: &[leaving_sprites, leaving_texts],
+                    unclipped: &[
+                        &whole_sprites[menu_sprites_at..],
+                        &whole_texts[menu_texts_at..],
+                    ],
+                    leaving: &[
+                        shift(leaving_sprites, menu_sprites_at),
+                        shift(leaving_texts, menu_texts_at),
+                    ],
                 },
                 &windows,
             );
@@ -230,15 +258,15 @@ impl LegaiaRuntime {
             legaia_engine_ui::pause_menu::occlude_placed(
                 &mut [
                     legaia_engine_ui::pause_menu::PlacedList {
-                        placed: &mut sprites,
-                        before: &whole_sprites,
-                        at: sprites_at,
+                        placed: menu_sprites,
+                        before: &whole_sprites[menu_sprites_at..],
+                        at: sprites_at - menu_sprites_at,
                         ids: sprite_ids,
                     },
                     legaia_engine_ui::pause_menu::PlacedList {
-                        placed: &mut texts,
-                        before: &whole_texts,
-                        at: texts_at,
+                        placed: menu_texts,
+                        before: &whole_texts[menu_texts_at..],
+                        at: texts_at - menu_texts_at,
                         ids: text_ids,
                     },
                 ],

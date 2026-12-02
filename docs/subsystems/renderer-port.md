@@ -1298,7 +1298,11 @@ which at an eighth larger overruns a 720- or 960-line surface, so there it
 keeps the stage's scale. The rule keeps that whole slot-open screen as its
 rest box (`LayoutRule::keep`) from the first frame: measured as drawn, the
 screen took the larger scale while short and dropped it, a jump of the
-whole screen, the frame the card's grid and the slot panel came in. The title's
+whole screen, the frame the card's grid and the slot panel came in. While
+the menu's windows slide out as the screen comes in, its own sprites and
+texts (the new screen's, after the carried ones) are still placed by the
+save rule, so its tab, bar and pills stand where they settle; placed by the
+menu's columns for those frames they jumped as the slide ended. The title's
 Continue screen is not placed at all: it keeps the stage. The arts chain editor,
 one large window, keeps the centre and takes the menu's scale where it fits.
 
