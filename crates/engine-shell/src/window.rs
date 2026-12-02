@@ -217,6 +217,12 @@ impl PlayWindowApp {
             r.set_occlusion_fade(self.options_state.occlusion_fade);
             r.set_bloom(self.options_state.bloom);
             r.set_ssao(self.options_state.ssao);
+            r.set_temporal_aa(self.options_state.temporal_aa);
+            r.set_temporal_aa_quality(
+                self.window_launch
+                    .temporal_aa_quality
+                    .unwrap_or(self.options_state.temporal_aa_quality),
+            );
         }
     }
 }

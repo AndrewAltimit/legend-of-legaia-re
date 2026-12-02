@@ -1780,6 +1780,11 @@ pub enum OptionRow {
     SeeThroughWalls,
     GroundFog,
     Bloom,
+    /// Temporal anti-aliasing: off, TAA or DLSS (`OptionsState::temporal_aa`).
+    TemporalAa,
+    /// How many pixels temporal AA draws the 3D with
+    /// (`OptionsState::temporal_aa_quality`).
+    TemporalAaQuality,
     AmbientOcclusion,
     PsxRender,
     CameraDistance,
@@ -1826,7 +1831,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 55] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 57] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
@@ -1843,6 +1848,8 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 55] = [
     (None, OptionRow::LampShadows),
     (None, OptionRow::Bloom),
     (None, OptionRow::AmbientOcclusion),
+    (None, OptionRow::TemporalAa),
+    (None, OptionRow::TemporalAaQuality),
     (None, OptionRow::GroundFog),
     (None, OptionRow::SeeThroughWalls),
     (None, OptionRow::SmoothMotion),
@@ -1968,6 +1975,16 @@ fn aspect_label(a: legaia_engine_camera::widescreen::ViewAspect) -> &'static str
     }
 }
 
+/// The *Temporal AA* row's value as shown: DLSS names why it cannot run
+/// on this build and machine, and resolves with TAA then.
+fn temporal_aa_label(t: legaia_engine_camera::temporal_aa::TemporalAa) -> String {
+    use legaia_engine_camera::temporal_aa::TemporalAa;
+    match (t, legaia_engine_render::dlss_unavailable_reason()) {
+        (TemporalAa::Dlss, Some(why)) => format!("DLSS (unavailable: {why})"),
+        (t, _) => t.display().to_string(),
+    }
+}
+
 /// The *Resolution* row's value as shown.
 fn render_scale_label(r: legaia_engine_camera::widescreen::RenderScale) -> &'static str {
     match r {
@@ -2004,6 +2021,8 @@ impl OptionRow {
             Self::GroundFog => "Ground fog",
             Self::Bloom => "Bloom",
             Self::AmbientOcclusion => "Ambient occlusion",
+            Self::TemporalAa => "Temporal AA",
+            Self::TemporalAaQuality => "Upscale quality",
             Self::PsxRender => "PlayStation pixel look",
             Self::CameraDistance => "Camera distance",
             Self::PreciseMovement => "Free-angle movement",
@@ -2098,6 +2117,14 @@ impl OptionRow {
             }
             Self::GroundFog => "A low drifting mist in misty and night scenes. In game: F9.",
             Self::Bloom => "Bright lights and lit windows glow softly. In game: F10.",
+            Self::TemporalAa => {
+                "Smooths jagged edges and shimmering foliage over several frames. DLSS \
+                 needs an NVIDIA RTX card and a DLSS build. In game: Ins."
+            }
+            Self::TemporalAaQuality => {
+                "Pixels temporal AA draws the 3D with before it upsamples: Native \
+                 keeps every pixel, the lower steps run faster."
+            }
             Self::AmbientOcclusion => {
                 "Soft contact shadows where walls meet floors and under characters. \
                  In game: Home."
@@ -2301,6 +2328,7 @@ impl OptionRow {
                 | Self::WindowSize
                 | Self::WholeStepScale
                 | Self::RenderScale
+                | Self::TemporalAaQuality
                 | Self::Theme
         )
     }
@@ -2331,6 +2359,8 @@ impl OptionRow {
             Self::GroundFog => on_off(opts.volumetric_fog),
             Self::Bloom => on_off(opts.bloom),
             Self::AmbientOcclusion => on_off(opts.ssao),
+            Self::TemporalAa => temporal_aa_label(opts.temporal_aa),
+            Self::TemporalAaQuality => opts.temporal_aa_quality.display().to_string(),
             Self::PsxRender => on_off(s.switches.psx_render),
             Self::CameraDistance => capitalise(opts.camera_distance.label()),
             Self::PreciseMovement => on_off(opts.precise_movement),
@@ -2398,6 +2428,7 @@ impl OptionRow {
             | Self::WindowSize
             | Self::WholeStepScale
             | Self::RenderScale
+            | Self::TemporalAaQuality
             | Self::Theme
             | Self::TimeOfDay
             | Self::MasterVolume
@@ -2429,6 +2460,7 @@ impl OptionRow {
             H::PreciseMovement => Self::PreciseMovement,
             H::Bloom => Self::Bloom,
             H::AmbientOcclusion => Self::AmbientOcclusion,
+            H::TemporalAa => Self::TemporalAa,
             H::DiagRows
             | H::AudioMute
             | H::DebugCamera
@@ -2516,6 +2548,8 @@ impl OptionRow {
             Self::GroundFog => opts.volumetric_fog = o.volumetric_fog,
             Self::Bloom => opts.bloom = o.bloom,
             Self::AmbientOcclusion => opts.ssao = o.ssao,
+            Self::TemporalAa => opts.temporal_aa = o.temporal_aa,
+            Self::TemporalAaQuality => opts.temporal_aa_quality = o.temporal_aa_quality,
             Self::PsxRender => w.psx_render = d.psx_render,
             Self::CameraDistance => opts.camera_distance = o.camera_distance,
             Self::PreciseMovement => opts.precise_movement = o.precise_movement,
@@ -2618,6 +2652,10 @@ impl OptionRow {
             Self::GroundFog => opts.volumetric_fog ^= true,
             Self::Bloom => opts.bloom ^= true,
             Self::AmbientOcclusion => opts.ssao ^= true,
+            Self::TemporalAa => opts.temporal_aa = opts.temporal_aa.stepped(dir),
+            Self::TemporalAaQuality => {
+                opts.temporal_aa_quality = opts.temporal_aa_quality.stepped(dir)
+            }
             Self::PsxRender => s.switches.psx_render ^= true,
             Self::CameraDistance => {
                 // A three-step cycle: back one is forward two.
@@ -3951,6 +3989,9 @@ mod tests {
             // The page's canvas takes the size its layout gives it, and its
             // menus the site's theme.
             WindowSize | Theme => return None,
+            // The page draws at its canvas size: temporal AA never upscales
+            // there.
+            TemporalAaQuality => return None,
             SmoothMotion => "play-smooth-motion",
             SkipLoadPauses => "play-skip-load-pauses",
             InstantControls => "play-instant-controls",
@@ -3969,6 +4010,7 @@ mod tests {
             GroundFog => "play-ground-fog",
             Bloom => "play-bloom",
             AmbientOcclusion => "play-ssao",
+            TemporalAa => "play-temporal-aa",
             PsxRender => "play-psx-render",
             CameraDistance => "play-camera-distance",
             PreciseMovement => "play-precise-move",

@@ -64,6 +64,7 @@ fn look_options(
         legaia_engine_camera::widescreen::ViewAspect,
         bool,
         legaia_engine_camera::widescreen::UiLayoutPreset,
+        legaia_engine_camera::temporal_aa::TemporalAa,
     ),
 ) {
     (
@@ -83,7 +84,12 @@ fn look_options(
             o.retail_view_window,
             o.retail_static_window,
         ),
-        (o.view_aspect, o.pillarbox_cutscenes, o.ui_layout),
+        (
+            o.view_aspect,
+            o.pillarbox_cutscenes,
+            o.ui_layout,
+            o.temporal_aa,
+        ),
     )
 }
 

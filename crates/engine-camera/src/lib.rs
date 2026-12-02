@@ -4,7 +4,9 @@
 //! (`retail_cam`), the battle camera's tween step table and shake jitter
 //! (`battle_camera`), the camera-relative effect-actor spawn and its glide
 //! tick (`camera_rel_actor`, `camera_rel_glide`), and the field follow
-//! camera's eye-back distance preset (`camera_distance`).
+//! camera's eye-back distance preset (`camera_distance`); and the temporal
+//! anti-aliasing knob with its jitter and internal-resolution law
+//! (`temporal_aa`).
 //!
 //! The field camera, the battle camera script, the Baka Fighter duel and the
 //! draw kernels all name these, so the crate sits below each of them; its
@@ -21,4 +23,5 @@ pub mod camera_rel_glide;
 pub mod projection;
 pub mod psx_camera;
 pub mod retail_cam;
+pub mod temporal_aa;
 pub mod widescreen;

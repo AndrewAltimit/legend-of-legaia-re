@@ -267,6 +267,10 @@
        * `bloom_scene_target` asks no mode). It used to ride the fog's
        * field-and-battle flag, so a venue never bloomed on this page. */
       this._venueFrame = false;
+      /* Temporal AA: the scene pass (renderAssembled) raises its packet
+       * when it draws; a frame that draws none (a menu, the title) leaves
+       * it null and the history starts over. */
+      if (this.renderer) this.renderer.lastTaa = null;
       /* The expansion editor's volumes (play-view-editor-overlay.js) go
        * over field frames only; the field branch raises this. */
       this._editorFrame = false;
@@ -716,6 +720,14 @@
       /* Bloom (an enhancement, off by default - the native renderer's bloom
        * pass twin): over the fogged 3D frame, under the screen prims and HUD. */
       if (!skipDraw && (this._fogFrameOk || this._venueFrame) && this.bloom) this._drawBloom(rt);
+      /* Temporal AA (an enhancement, off by default - the native renderer's
+       * resolve twin): over the bloomed 3D frame, under the screen prims and
+       * HUD, so the HUD never ghosts. */
+      if (!skipDraw && (this._fogFrameOk || this._venueFrame) && this.renderer.lastTaa) {
+        this._drawTaa();
+      } else if (typeof rt.play_taa_idle === 'function') {
+        rt.play_taa_idle();
+      }
       /* The expansion workbench preview's editor volumes, over the finished
        * field picture and under the screen prims (a no-op elsewhere). */
       if (this._editorFrame && this.editorOverlayOn) this._drawEditorOverlay();
@@ -1239,8 +1251,10 @@
       if (!this._passesUnavailable) this._passesUnavailable = new Set();
       if (this._passesUnavailable.has(id)) return;
       this._passesUnavailable.add(id);
-      const name = { ssao: 'Ambient occlusion', bloom: 'Bloom', volumetric_fog: 'Ground fog' }[id] || id;
-      const box = { ssao: 'play-ssao', bloom: 'play-bloom', volumetric_fog: 'play-ground-fog' }[id];
+      const name = { ssao: 'Ambient occlusion', bloom: 'Bloom', volumetric_fog: 'Ground fog',
+        temporal_aa: 'Temporal AA' }[id] || id;
+      const box = { ssao: 'play-ssao', bloom: 'play-bloom', volumetric_fog: 'play-ground-fog',
+        temporal_aa: 'play-temporal-aa' }[id];
       if (typeof this._hotkeyNotice === 'function') {
         this._hotkeyNotice(`${name}: not available in this browser`);
       }
@@ -1267,6 +1281,23 @@
         this._bloomBroken = true;
         try { console.warn('bloom pass disabled:', e); } catch (_) { /* no console */ }
         this._passUnavailable('bloom');
+      }
+    }
+
+    /* Temporal AA over the finished 3D frame, with the engine's packet the
+     * scene pass staged (`play_taa_frame`) and the SSAO G-buffer when it
+     * ran. A driver that cannot build the pass disables it for the
+     * session; the page keeps playing without it. */
+    _drawTaa() {
+      const r = this.renderer;
+      if (r._taaBroken || typeof window.LegaiaTaaPass !== 'function') return;
+      try {
+        if (!this._taaPass) this._taaPass = new window.LegaiaTaaPass(r.gl);
+        this._taaPass.draw(r.lastTaa, r.lastGbuf || null);
+      } catch (e) {
+        r._taaBroken = true;
+        try { console.warn('temporal aa pass disabled:', e); } catch (_) { /* no console */ }
+        this._passUnavailable('temporal_aa');
       }
     }
 

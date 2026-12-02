@@ -326,6 +326,7 @@
       <tr><td><kbd>F9</kbd></td><td>Volumetric ground fog</td><td>off, remembered</td><td><code>--no-volumetric-fog</code> holds it off</td></tr>
       <tr><td><kbd>F10</kbd></td><td>Bloom: lamps, glowing props, lit windows and bright sky glow softly, stronger at night</td><td>off, remembered</td><td>-</td></tr>
       <tr><td><kbd>Home</kbd></td><td>Ambient occlusion: soft contact shadows where walls meet floors and at characters&rsquo; feet</td><td>on, remembered</td><td><code>--no-ssao</code></td></tr>
+      <tr><td><kbd>Insert</kbd></td><td>Temporal anti-aliasing: off, TAA, DLSS (DLSS needs a DLSS build and an NVIDIA RTX card, and runs TAA otherwise; the play page offers off and TAA)</td><td>off, remembered</td><td><code>--temporal-aa</code></td></tr>
       <tr><td><kbd>R</kbd></td><td>Free-angle movement. Off is retail 4/8-way movement.</td><td>on, remembered</td><td>-</td></tr>
       <tr><td><kbd>T</kbd></td><td>Camera distance preset: retail, far (1.35x), farther (1.8x)</td><td>far, remembered</td><td>-</td></tr>
       <tr><td><kbd>F3</kbd></td><td>Wide debug orbit camera instead of the field camera</td><td>off</td><td>-</td></tr>
@@ -378,7 +379,7 @@
   <div class="cli"><code>./legaia-engine config set --binding Space=Cross</code></div>
   <div class="cli"><code>./legaia-engine config set --binding Enter=Start</code></div>
   <p><code>KEY=BUTTON</code> uses friendly key names (<code>Z</code>, <code>Up</code>, <code>Enter</code>, <code>RShift</code>) and PSX pad button names (<code>Cross</code>, <code>Circle</code>, <code>Start</code>, <code>L1</code>).</p>
-  <div class="callout callout-provenance"><p class="callout-title">Why a window key can never collide with a pad key</p><p>A window key is handled <strong>before</strong> the pad lookup, so one parked on a bindable key would delete that button from the keyboard entirely. The bindable vocabulary is the keyboard table above plus <kbd>C</kbd>, <kbd>V</kbd>, <kbd>D</kbd> and <kbd>E</kbd>. Every window toggle is an F-key or <kbd>Home</kbd> / <kbd>End</kbd>, which the pad lookup never resolves, or a letter outside that vocabulary (<kbd>I</kbd>, <kbd>R</kbd>, <kbd>T</kbd>, <kbd>Y</kbd>, the development triggers and the minigame keys), so no rebinding can collide with one.</p></div>
+  <div class="callout callout-provenance"><p class="callout-title">Why a window key can never collide with a pad key</p><p>A window key is handled <strong>before</strong> the pad lookup, so one parked on a bindable key would delete that button from the keyboard entirely. The bindable vocabulary is the keyboard table above plus <kbd>C</kbd>, <kbd>V</kbd>, <kbd>D</kbd> and <kbd>E</kbd>. Every window toggle is an F-key or <kbd>Home</kbd> / <kbd>End</kbd> / <kbd>Insert</kbd>, which the pad lookup never resolves, or a letter outside that vocabulary (<kbd>I</kbd>, <kbd>R</kbd>, <kbd>T</kbd>, <kbd>Y</kbd>, the development triggers and the minigame keys), so no rebinding can collide with one.</p></div>
   <details class="disclosure">
     <summary>Development hand-triggers</summary>
     <div class="disclosure-body">

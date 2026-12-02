@@ -533,6 +533,8 @@ fn main() -> Result<()> {
             aspect,
             no_widescreen,
             render_scale,
+            temporal_aa,
+            temporal_aa_quality,
             pillarbox_cutscenes,
             ui_layout,
             ui_layout_file,
@@ -629,7 +631,8 @@ fn main() -> Result<()> {
                             render_scale,
                         )
                         .with_pillarbox(pillarbox_cutscenes)
-                        .with_ui_layout(ui_layout),
+                        .with_ui_layout(ui_layout)
+                        .with_temporal_aa(temporal_aa, temporal_aa_quality),
                     ..window::LaunchFidelity::retail()
                 }
             } else {
@@ -693,7 +696,8 @@ fn main() -> Result<()> {
                             render_scale,
                         )
                         .with_pillarbox(pillarbox_cutscenes)
-                        .with_ui_layout(ui_layout),
+                        .with_ui_layout(ui_layout)
+                        .with_temporal_aa(temporal_aa, temporal_aa_quality),
                 }
             },
             window::DebugSeeds::from_args(&learn_spell, &set_flag, resume_save)?

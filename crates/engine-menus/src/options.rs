@@ -299,6 +299,21 @@ pub struct OptionsState {
     /// Opaque scene geometry only: semi-transparent prims, sprites,
     /// effects and the HUD never darken. Pure presentation.
     pub ssao: bool,
+    /// Temporal anti-aliasing (engine-only, non-retail): the 3D half drawn
+    /// with a per-frame sub-pixel jitter and resolved against a reprojected
+    /// history, so edges and thin geometry settle (`Renderer::set_temporal_aa`
+    /// on the native window, the page's selector; `Insert` on both cycles it,
+    /// `--temporal-aa`). `Dlss` is NVIDIA DLSS on a native build with the
+    /// `dlss` feature and an RTX adapter, TAA anywhere else. **Default off**
+    /// while the look matures. The HUD and every screen-space layer draw
+    /// after the resolve; nothing reaches the simulation.
+    pub temporal_aa: legaia_engine_camera::temporal_aa::TemporalAa,
+    /// How many pixels the temporal pass draws the 3D half with against the
+    /// frame it shows (`legaia_engine_camera::temporal_aa::UpscaleQuality`;
+    /// `--temporal-aa-quality`). Inert while [`Self::temporal_aa`] is off.
+    /// The player's machine, like [`Self::render_scale`]: `pin_retail`
+    /// leaves it.
+    pub temporal_aa_quality: legaia_engine_camera::temporal_aa::UpscaleQuality,
     /// Native window: open borderless fullscreen (`F11` / `Alt+Enter` in
     /// `play-window`, `--fullscreen`; the launcher's row). Window chrome,
     /// not a render knob: the frame is drawn the same at any surface, and a
@@ -412,6 +427,8 @@ impl Default for OptionsState {
             occlusion_fade: true,
             bloom: false,
             ssao: true,
+            temporal_aa: legaia_engine_camera::temporal_aa::TemporalAa::Off,
+            temporal_aa_quality: legaia_engine_camera::temporal_aa::UpscaleQuality::Native,
             fullscreen: false,
             ui_theme: UiTheme::System,
             window_scale: 3,
@@ -445,6 +462,7 @@ impl OptionsState {
         self.occlusion_fade = false;
         self.bloom = false;
         self.ssao = false;
+        self.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Off;
         self.view_aspect = legaia_engine_camera::widescreen::ViewAspect::Original;
         self.ui_layout = legaia_engine_camera::widescreen::UiLayoutPreset::Original;
     }
@@ -469,6 +487,8 @@ impl OptionsState {
         self.occlusion_fade = d.occlusion_fade;
         self.bloom = d.bloom;
         self.ssao = d.ssao;
+        self.temporal_aa = d.temporal_aa;
+        self.temporal_aa_quality = d.temporal_aa_quality;
         self.view_aspect = d.view_aspect;
         self.render_scale = d.render_scale;
         self.pillarbox_cutscenes = d.pillarbox_cutscenes;
@@ -525,6 +545,9 @@ impl OptionsState {
         if knobs & SSAO != 0 {
             self.ssao = from.ssao;
         }
+        if knobs & TEMPORAL_AA != 0 {
+            self.temporal_aa = from.temporal_aa;
+        }
         if knobs & WIDESCREEN != 0 {
             self.view_aspect = from.view_aspect;
             self.ui_layout = from.ui_layout;
@@ -567,6 +590,9 @@ impl OptionsState {
         }
         if self.ssao {
             out.push("ssao");
+        }
+        if self.temporal_aa.is_on() {
+            out.push("temporal_aa");
         }
         if self.view_aspect != legaia_engine_camera::widescreen::ViewAspect::Original {
             out.push("view_aspect");
@@ -1434,6 +1460,8 @@ pub mod options_pin {
     pub const SSAO: u32 = 1 << 25;
     /// `view_aspect` and `ui_layout` (widescreen).
     pub const WIDESCREEN: u32 = 1 << 26;
+    /// `temporal_aa`.
+    pub const TEMPORAL_AA: u32 = 1 << 27;
     /// Every knob [`super::OptionsState::pin_retail`] writes.
     pub const RETAIL: u32 = CAMERA_DISTANCE
         | PRECISE_MOVEMENT
@@ -1446,7 +1474,8 @@ pub mod options_pin {
         | OCCLUSION_FADE
         | BLOOM
         | SSAO
-        | WIDESCREEN;
+        | WIDESCREEN
+        | TEMPORAL_AA;
 }
 
 /// Session-only overrides of persisted options, and what to persist under
@@ -1674,9 +1703,14 @@ mod tests {
         assert_eq!(o.retail_deviations().len(), 12);
         o.bloom = true;
         assert_eq!(o.retail_deviations().len(), 13);
+        o.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Taa;
+        assert_eq!(o.retail_deviations().len(), 14);
+        // The upscale ladder is the player's machine, like the render scale.
+        o.temporal_aa_quality = legaia_engine_camera::temporal_aa::UpscaleQuality::Performance;
+        assert_eq!(o.retail_deviations().len(), 14);
         // The render scale is the player's machine, like the window size.
         o.render_scale = legaia_engine_camera::widescreen::RenderScale::X2;
-        assert_eq!(o.retail_deviations().len(), 13);
+        assert_eq!(o.retail_deviations().len(), 14);
         let rows = (o.battle_camera, o.field_move, o.audio);
         o.pin_retail();
         assert!(o.retail_deviations().is_empty());
@@ -1696,6 +1730,29 @@ mod tests {
         assert_eq!(o.camera_distance, CameraDistance::Farther);
         assert_eq!(o.cycle_camera_distance(), CameraDistance::Retail);
         assert_eq!(o.cycle_camera_distance(), CameraDistance::Far);
+    }
+
+    #[test]
+    fn temporal_aa_defaults_off_and_persists_its_mode_and_quality() {
+        use legaia_engine_camera::temporal_aa::{TemporalAa, UpscaleQuality};
+        let opts = OptionsState::default();
+        assert_eq!(opts.temporal_aa, TemporalAa::Off);
+        let old: OptionsState = toml::from_str("muted = true\n").unwrap();
+        assert_eq!(old.temporal_aa, TemporalAa::Off);
+        let on = OptionsState {
+            temporal_aa: TemporalAa::Dlss,
+            temporal_aa_quality: UpscaleQuality::Balanced,
+            ..OptionsState::default()
+        };
+        let text = toml::to_string(&on).unwrap();
+        assert!(text.contains("temporal_aa = \"dlss\""), "{text}");
+        let back: OptionsState = toml::from_str(&text).unwrap();
+        assert_eq!(back.temporal_aa, TemporalAa::Dlss);
+        assert_eq!(back.temporal_aa_quality, UpscaleQuality::Balanced);
+        let mut pinned = back.clone();
+        pinned.pin_retail();
+        assert_eq!(pinned.temporal_aa, TemporalAa::Off);
+        assert_eq!(pinned.temporal_aa_quality, UpscaleQuality::Balanced);
     }
 
     /// Enhanced lighting defaults on under the scene's own mood, and an
@@ -1806,6 +1863,7 @@ mod tests {
         let mut o = OptionsState::default();
         o.pin_retail();
         o.bloom = true;
+        o.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Dlss;
         o.volumetric_fog = true;
         o.lighting_time_of_day = "night".to_string();
         o.bgm_volume = 3;
@@ -1816,6 +1874,7 @@ mod tests {
         assert_eq!(o.light_shadows, d.light_shadows);
         assert_eq!(o.bloom, d.bloom);
         assert_eq!(o.ssao, d.ssao);
+        assert_eq!(o.temporal_aa, d.temporal_aa);
         assert_eq!(o.volumetric_fog, d.volumetric_fog);
         assert_eq!(o.occlusion_fade, d.occlusion_fade);
         assert_eq!(o.camera_distance, d.camera_distance);

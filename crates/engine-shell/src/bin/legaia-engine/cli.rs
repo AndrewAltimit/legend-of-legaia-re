@@ -1588,6 +1588,23 @@ pub(crate) enum Cmd {
         /// window. PSX rasterisation always draws its native 240 lines.
         #[arg(long, value_name = "SCALE", value_parser = parse_render_scale)]
         render_scale: Option<legaia_engine_camera::widescreen::RenderScale>,
+        /// Temporal anti-aliasing for this session: `off`, `taa` (the
+        /// engine's own temporal resolve: jittered frames accumulated against
+        /// a reprojected history, so edges and foliage stop shimmering) or
+        /// `dlss` (NVIDIA DLSS Super Resolution on a build with the `dlss`
+        /// feature, a Vulkan device and an RTX card; TAA anywhere else). The
+        /// launcher's Temporal AA row stores it; `Insert` cycles it in game.
+        /// A scripted run (`--screenshot`) draws without it unless this is
+        /// given.
+        #[arg(long, value_name = "MODE", value_parser = parse_temporal_aa)]
+        temporal_aa: Option<legaia_engine_camera::temporal_aa::TemporalAa>,
+        /// How many pixels temporal AA draws the 3D with against the frame it
+        /// shows, for this session: `native` (DLAA), `quality` (1/1.5 per
+        /// axis), `balanced` (1/1.72), `performance` (1/2) or
+        /// `ultra-performance` (1/3). The launcher's Upscale quality row
+        /// stores it.
+        #[arg(long, value_name = "QUALITY", value_parser = parse_temporal_aa_quality)]
+        temporal_aa_quality: Option<legaia_engine_camera::temporal_aa::UpscaleQuality>,
         /// Draw scripted field scenes at 4:3 with black bars while the rest
         /// of the game is widened, for this session (the launcher's
         /// Pillarbox cutscenes row; off by default).
@@ -1621,7 +1638,7 @@ pub(crate) enum Cmd {
             long,
             default_value_t = false,
             conflicts_with_all = ["no_dynamic_lighting", "no_dyn_shadows",
-                "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "smart_monsters",
+                "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "temporal_aa", "smart_monsters",
                 "arts_saved_list", "no_smooth_motion", "load_pauses", "no_instant_controls",
                 "no_shiny_seru", "flee_exp", "exp_rate", "gold_rate", "no_fortress_encounter_fix", "no_tetsu_spar_fix", "no_enemy_item_cursor_fix", "jewel_fix",
                 "no_hp_readout_guard", "heal_numerals", "no_stone_scale_fix", "no_bio_castle_approach", "spirit_ap", "damage_ap", "seru_catch_rate",
@@ -2163,6 +2180,22 @@ fn parse_view_aspect(s: &str) -> Result<legaia_engine_camera::widescreen::ViewAs
 fn parse_ui_layout(s: &str) -> Result<legaia_engine_camera::widescreen::UiLayoutPreset, String> {
     legaia_engine_camera::widescreen::UiLayoutPreset::from_label(s)
         .ok_or_else(|| format!("`{s}`: expected original, wide or wide-large"))
+}
+
+fn parse_temporal_aa(s: &str) -> Result<legaia_engine_camera::temporal_aa::TemporalAa, String> {
+    legaia_engine_camera::temporal_aa::TemporalAa::from_label(s)
+        .ok_or_else(|| format!("unknown temporal AA mode `{s}` (off, taa, dlss)"))
+}
+
+fn parse_temporal_aa_quality(
+    s: &str,
+) -> Result<legaia_engine_camera::temporal_aa::UpscaleQuality, String> {
+    legaia_engine_camera::temporal_aa::UpscaleQuality::from_label(s).ok_or_else(|| {
+        format!(
+            "unknown upscale quality `{s}` (native, quality, balanced, performance, \
+             ultra-performance)"
+        )
+    })
 }
 
 fn parse_render_scale(s: &str) -> Result<legaia_engine_camera::widescreen::RenderScale, String> {

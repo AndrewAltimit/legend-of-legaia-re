@@ -8,6 +8,11 @@ license.workspace = true
 name = "legaia_engine_render"
 path = "src/lib.rs"
 
+[features]
+# NVIDIA DLSS Super Resolution as a temporal-AA backend (part of the DLSS
+# integration; see the crate README). Off by default.
+dlss = []
+
 [dependencies]
 legaia-engine-camera.workspace = true
 anyhow.workspace = true

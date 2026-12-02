@@ -28,3 +28,4 @@ mod field_ground_drop_sweep_disc;
 // --- lane L ---
 mod bloom_parity;
 mod ssao_parity;
+mod taa_parity;

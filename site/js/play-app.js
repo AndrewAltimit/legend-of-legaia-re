@@ -1178,6 +1178,7 @@ void main() { o_color = texture(u_layer, v_uv); }
     setPsxRender(on) {
       this.psxRender = !!on;
       this._applyNativeResolution();
+      if (this.temporalAa) this.setTemporalAa(true);
     }
 
     _applyNativeResolution() {
@@ -1284,10 +1285,29 @@ void main() { o_color = texture(u_layer, v_uv); }
      * webgl-ssao.js between its opaque and blend draws. */
     setSsao(on) {
       this.ssao = !!on;
-      this.renderer.ssaoFrame = this.ssao && !this._qualityOff('ssao')
+      /* Temporal AA reads the pass's G-buffer for its motion, so the hook
+       * stays installed while either is on; the engine's packet says
+       * whether the AO itself runs (`play_ssao_frame`). */
+      const gbufForTaa = !!this.temporalAa && !this.psxRender;
+      this.renderer.ssaoFrame = (this.ssao && !this._qualityOff('ssao')) || gbufForTaa
         ? (vp) => (this.rt && typeof this.rt.play_ssao_frame === 'function'
           ? this.rt.play_ssao_frame(vp) : null)
         : null;
+    }
+
+    /* Temporal AA (the native window's Insert): the scene pass asks the
+     * engine for this frame's packet through the hook (`play_taa_frame`,
+     * empty while the persisted option is off), jitters its camera by it,
+     * and the frame loop resolves it (webgl-taa.js). Off under the
+     * PlayStation pixel look, as on the native window. */
+    setTemporalAa(on) {
+      this.temporalAa = !!on;
+      const active = this.temporalAa && !this.psxRender;
+      this.renderer.taaFrame = active
+        ? (vp, w, h) => (this.rt && typeof this.rt.play_taa_frame === 'function'
+          ? this.rt.play_taa_frame(vp, w, h) : null)
+        : null;
+      this.setSsao(this.ssao);
     }
 
     /* The automatic step-down (play-quality-ladder.js), armed by the play page.

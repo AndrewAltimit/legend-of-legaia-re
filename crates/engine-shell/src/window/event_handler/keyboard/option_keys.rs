@@ -96,6 +96,7 @@ impl PlayWindowApp {
             HostHotkey::PreciseMovement => self.key_precise_movement(),
             HostHotkey::Bloom => self.key_bloom(),
             HostHotkey::AmbientOcclusion => self.key_ssao(),
+            HostHotkey::TemporalAa => self.key_temporal_aa(),
             HostHotkey::ReloadPack
             | HostHotkey::Screenshot
             | HostHotkey::QuickSave
@@ -114,6 +115,13 @@ impl PlayWindowApp {
         if hotkey == HostHotkey::EnhancedLighting {
             // A launch switch may hold the renderer off the stored option.
             return if self.dynamic_lighting { "on" } else { "off" }.to_string();
+        }
+        if hotkey == HostHotkey::TemporalAa
+            && self.options_state.temporal_aa == legaia_engine_camera::temporal_aa::TemporalAa::Dlss
+            && let Some(why) = legaia_engine_render::dlss_unavailable_reason()
+        {
+            // DLSS resolves with TAA when it cannot run: say so.
+            return format!("DLSS unavailable ({why}), using TAA");
         }
         if let Some(s) = options_hotkey_state(&self.options_state, hotkey) {
             return s;
@@ -348,6 +356,16 @@ impl PlayWindowApp {
     /// twin). The persisted `OptionsState::ssao`, flipped by the shared edit
     /// and pushed into the renderer by the options apply; pure renderer
     /// state.
+    /// `Insert`: cycle temporal anti-aliasing off / TAA / DLSS. The
+    /// persisted `OptionsState::temporal_aa`, stepped by the shared edit and
+    /// pushed into the renderer by the options apply; pure renderer state.
+    fn key_temporal_aa(&mut self) {
+        log::info!(
+            "render: temporal anti-aliasing {}",
+            self.options_state.temporal_aa.display()
+        );
+    }
+
     fn key_ssao(&mut self) {
         log::info!(
             "render: ambient occlusion {}",

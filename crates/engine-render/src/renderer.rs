@@ -21,6 +21,7 @@ mod native_target;
 mod render;
 pub mod ssao;
 mod state;
+pub mod temporal_aa;
 mod upload;
 mod uploaded;
 
@@ -38,10 +39,14 @@ pub(crate) use fog_volume::FOG_SHADER_SRC;
 // The bloom passes' WGSL, for the host-parity test.
 #[cfg(test)]
 pub(crate) use bloom::BLOOM_SHADER_SRC;
+// The temporal resolve's WGSL, for the host-parity test.
 pub(crate) use letterbox::letterbox_scale;
 pub use native_target::{FILL_MIN_RATIO, PSX_DISPLAY_SIZE, PsxTexelRule, fill_target_for};
 pub use render::CaptureImage;
 pub use state::*;
+#[cfg(test)]
+pub(crate) use temporal_aa::TAA_SHADER_SRC;
+pub use temporal_aa::{TemporalUpscaler, UpscaleInputs, dlss_unavailable_reason};
 pub use uploaded::*;
 
 /// Bytes per vertex of a VRAM mesh: position, UV, CBA/TSB, normal, prim

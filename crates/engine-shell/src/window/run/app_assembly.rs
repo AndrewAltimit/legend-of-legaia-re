@@ -363,6 +363,24 @@ impl PlayWindowApp {
             );
             self.options_state.ssao = false;
         }
+        // `--temporal-aa` holds the temporal backend for this session; a
+        // scripted run (a capture) draws without it unless the flag names
+        // one. Pinned, so `Insert` still cycles it live and the stored value
+        // is what persists. `--retail` pinned it off above.
+        let temporal = match self.window_launch.temporal_aa {
+            Some(t) => Some(t),
+            None if self.scripted_run() => Some(legaia_engine_camera::temporal_aa::TemporalAa::Off),
+            None => None,
+        };
+        if let Some(t) = temporal
+            && !fidelity.retail
+        {
+            self.options_pins.pin(
+                &self.options_state,
+                legaia_engine_menus::options::options_pin::TEMPORAL_AA,
+            );
+            self.options_state.temporal_aa = t;
+        }
         // `LEGAIA_BATTLE_CAMERA_OPTION=<0|1|2>`: the retail-compare image
         // child plays the capture's own Battle Camera word (`0x800846C0`).
         // Pinned like the fog: a session override, which neither a loaded

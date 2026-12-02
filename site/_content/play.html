@@ -879,6 +879,15 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>Ambient occlusion: soft contact shadows where walls meet floors, under tables and eaves and at characters' feet, plus - with enhanced lighting on - a short shadow each character and prop casts from the mood's sun or moon right where it meets the ground (the native window's Home, persisted). Not retail - the game has no light source to occlude. Presentation only.</p></details>
             </li>
             <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-temporal-aa">
+                <option value="off">Off</option>
+                <option value="taa">TAA</option>
+              </select> <span class="play-vis-name">Temporal AA</span> <kbd>Ins</kbd>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Smooths jagged edges, fences and shimmering foliage by blending several slightly shifted frames.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Temporal anti-aliasing (OptionsState::temporal_aa, the native window's Insert, persisted): every frame the 3D picture is drawn shifted by a fraction of a pixel and blended with the frames before it, re-projected through the camera's motion, so edges settle into smooth lines. The HUD and text draw after it and never smear. The desktop build can also use NVIDIA DLSS on an RTX card; a browser cannot, so this page offers TAA alone and runs it in place of a stored DLSS. Off under the PlayStation pixel look and Original game only. Presentation only.</p></details>
+            </li>
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-ground-fog"> <span class="play-vis-name">Ground fog</span> <kbd>F9</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">A low drifting mist over misty and night scenes that parts as characters walk through it.</p>
@@ -1512,6 +1521,7 @@ div.play-vis-head { cursor: default; }
 <script src="js/webgl-tmd-assembled-scene.js"></script>
 <script src="js/webgl-fog-volume.js"></script>
 <script src="js/webgl-bloom.js"></script>
+<script src="js/webgl-taa.js"></script>
 <script src="js/webgl-ssao.js"></script>
 <script src="js/webgl-psx-target.js"></script>
 <script src="js/play-quality-ladder.js"></script>
@@ -4193,6 +4203,7 @@ div.play-vis-head { cursor: default; }
   const dynShadowsEl = document.getElementById('play-dyn-shadows');
   const bloomEl = document.getElementById('play-bloom');
   const ssaoEl = document.getElementById('play-ssao');
+  const temporalAaEl = document.getElementById('play-temporal-aa');
   const integerScaleEl = document.getElementById('play-integer-scale');
   const viewAspectEl = document.getElementById('play-view-aspect');
   const renderScaleEl = document.getElementById('play-render-scale');
@@ -4281,6 +4292,7 @@ div.play-vis-head { cursor: default; }
         if (typeof rt.set_light_shadows === 'function') rt.set_light_shadows(!!dynShadowsEl.checked);
         if (typeof rt.set_bloom === 'function') rt.set_bloom(!!bloomEl.checked);
         if (typeof rt.set_ssao === 'function') rt.set_ssao(!!ssaoEl.checked);
+        if (typeof rt.set_temporal_aa === 'function') rt.set_temporal_aa(temporalAaEl.value);
         if (typeof rt.set_integer_scale === 'function') rt.set_integer_scale(!!integerScaleEl.checked);
       } catch (e) {}
     }
@@ -4295,6 +4307,7 @@ div.play-vis-head { cursor: default; }
     view.setDynShadows(!!dynShadowsEl.checked);
     if (view.setBloom) view.setBloom(!!bloomEl.checked);
     if (view.setSsao) view.setSsao(!!ssaoEl.checked);
+    if (view.setTemporalAa) view.setTemporalAa(temporalAaEl.value !== 'off');
     showQualitySteps(view.qualitySteps());
     fitPixelExact();
   }
@@ -4390,6 +4403,10 @@ div.play-vis-head { cursor: default; }
         if (typeof rt.light_shadows === 'function') dynShadowsEl.checked = !!rt.light_shadows();
         if (typeof rt.bloom === 'function') bloomEl.checked = !!rt.bloom();
         if (typeof rt.ssao === 'function') ssaoEl.checked = !!rt.ssao();
+        /* A stored `dlss` (the desktop build's backend) runs TAA here. */
+        if (typeof rt.temporal_aa === 'function') {
+          temporalAaEl.value = rt.temporal_aa() === 'off' ? 'off' : 'taa';
+        }
         if (typeof rt.occlusion_fade === 'function') seeThroughEl.checked = !!rt.occlusion_fade();
         if (typeof rt.integer_scale === 'function') integerScaleEl.checked = !!rt.integer_scale();
         if (typeof rt.view_aspect === 'function') {
@@ -4421,6 +4438,7 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
   bloomEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  temporalAaEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   ssaoEl.addEventListener('change', () => {
     if (view) view.noteQualityChoice('ssao');
     applyRenderToggles();
@@ -5424,6 +5442,7 @@ div.play-vis-head { cursor: default; }
       applyRenderToggles();
     },
     bloom: () => { syncRenderToggles(); applyRenderToggles(); },
+    temporal_aa: () => { syncRenderToggles(); applyRenderToggles(); },
     ssao: () => {
       if (view) view.noteQualityChoice('ssao');
       syncRenderToggles();

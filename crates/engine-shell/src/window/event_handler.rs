@@ -115,6 +115,12 @@ impl ApplicationHandler for PlayWindowApp {
             r.set_occlusion_fade(self.options_state.occlusion_fade);
             r.set_bloom(self.options_state.bloom);
             r.set_ssao(self.options_state.ssao);
+            r.set_temporal_aa(self.options_state.temporal_aa);
+            r.set_temporal_aa_quality(
+                self.window_launch
+                    .temporal_aa_quality
+                    .unwrap_or(self.options_state.temporal_aa_quality),
+            );
             // The window's own drawn-table price (`redraw_gpu_cost`), off a
             // CPU copy of every upload, is read only by the GPU-cost step
             // and the census's window-count source; the default census

@@ -74,6 +74,11 @@ pub struct WindowLaunch {
     /// session (`OptionsState::ui_layout` otherwise; a scripted run's is
     /// *Original*).
     pub ui_layout: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
+    /// `--temporal-aa`: the temporal anti-aliasing backend for the session
+    /// (`OptionsState::temporal_aa` otherwise; a scripted run's is off).
+    pub temporal_aa: Option<legaia_engine_camera::temporal_aa::TemporalAa>,
+    /// `--temporal-aa-quality`: its upscale quality for the session.
+    pub temporal_aa_quality: Option<legaia_engine_camera::temporal_aa::UpscaleQuality>,
 }
 
 impl WindowLaunch {
@@ -92,6 +97,21 @@ impl WindowLaunch {
             render_scale: None,
             pillarbox_cutscenes: false,
             ui_layout: None,
+            temporal_aa: None,
+            temporal_aa_quality: None,
+        }
+    }
+
+    /// With the `--temporal-aa` / `--temporal-aa-quality` overrides.
+    pub fn with_temporal_aa(
+        self,
+        temporal_aa: Option<legaia_engine_camera::temporal_aa::TemporalAa>,
+        temporal_aa_quality: Option<legaia_engine_camera::temporal_aa::UpscaleQuality>,
+    ) -> Self {
+        Self {
+            temporal_aa,
+            temporal_aa_quality,
+            ..self
         }
     }
 
@@ -1950,6 +1970,8 @@ pub(super) fn key_from_name(name: &str) -> Option<KeyCode> {
         "F10" => KeyCode::F10,
         // The SSAO toggle (`option_keys::key_ssao`).
         "HOME" => KeyCode::Home,
+        // The temporal-AA cycle (`option_keys::key_temporal_aa`).
+        "INSERT" => KeyCode::Insert,
         // The hotkey help panel (`help_key`): `F12`, or the `?` key.
         "F12" => KeyCode::F12,
         // The pack reload (`window::pack_reload`).
@@ -2163,6 +2185,7 @@ mod key_script_tests {
         names.push("PageUp".to_string());
         names.push("PageDown".to_string());
         names.push("Home".to_string());
+        names.push("Insert".to_string());
         names.push("Delete".to_string());
         names.push("Backspace".to_string());
         names.push("-".to_string());

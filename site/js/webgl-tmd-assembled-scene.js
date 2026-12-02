@@ -834,9 +834,24 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * opts into the perspective orbit path (the world-overview page and
      * viewer.html's full-map mode both do); cams without it keep the
      * ortho projection. */
-    const vp = (cam && cam.yaw != null)
+    let vp = (cam && cam.yaw != null)
       ? buildWorldOrbitVp(w, h, worldExtent, cam)
       : buildTopDownVp(w, h, worldExtent, cam);
+    /* Temporal AA (webgl-taa.js, an enhancement): `taaFrame(vp, w, h)` is
+     * the page's hook into the engine's packet (`play_taa_frame`); it opens
+     * the frame against the unjittered camera, and the scene draws through
+     * the camera nudged by the frame's sub-pixel jitter. Empty = off. The
+     * SSAO G-buffer this frame fills (`lastGbuf`) feeds its motion. */
+    this.lastTaa = null;
+    this.lastGbuf = null;
+    if (this.taaFrame && window.LegaiaTaaPass && !this._taaBroken) {
+      let packet = null;
+      try { packet = this.taaFrame(vp, w, h); } catch (e) { packet = null; }
+      if (packet && packet.length >= 42) {
+        this.lastTaa = packet instanceof Float32Array ? packet : Float32Array.from(packet);
+        vp = window.LegaiaTaaPass.jitterVp(vp, this.lastTaa[0], this.lastTaa[1]);
+      }
+    }
     /* Log-depth write (webgl-shaders.js LOG_DEPTH_GLSL): opt-in by the play
      * page, and only under a perspective camera - an ortho frame's w is
      * constant. The screen-prim pass reads the flag back. */
@@ -1485,7 +1500,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         drawOpaque();
         gl.uniform1i(this.locGbuf, 0);
         gl.bindVertexArray(null);
-        pass.resolve(frame, outFbo, !!this.ssaoDebug);
+        /* The packet's last word: `0` fills the G-buffer alone (temporal
+         * AA's motion source while SSAO itself is off). */
+        if (frame.length < 25 || frame[24] > 0.5) {
+          pass.resolve(frame, outFbo, !!this.ssaoDebug);
+        }
+        this.lastGbuf = pass.targets.gbuf;
       }
     } catch (e) {
       this._ssaoBroken = true;

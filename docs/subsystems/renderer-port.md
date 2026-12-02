@@ -982,6 +982,99 @@ requires them to agree.
 sixteenth of the pixels; on the page, one extra resolve blit. Nothing on the
 CPU beyond two uniform writes a frame.
 
+## Temporal anti-aliasing and upscaling (enhancement, NOT retail)
+
+`Renderer::set_temporal_aa(TemporalAa::Taa)` accumulates the 3D half of the
+frame over time: each frame is drawn with its projection nudged by a
+different sub-pixel offset, and a resolve blends it into a history
+reprojected through the camera, so edges, fences, railings and foliage stop
+crawling. **Off by default, and off IS the frame without it**: no jitter is
+staged (the clip matrices are not even multiplied by an identity), no target
+or pass is built, and the frame is the one it always was. PSX mode never
+runs it - its vertex snap and dither are retail's own picture - and neither
+does any frame that is not a `RenderTarget::Scene`. `play-window` and the
+play page take it from the persisted `temporal_aa` option (`Insert` cycles
+off / TAA / DLSS, `--temporal-aa`, the launcher's and the `F12` panel's
+*Temporal AA* row, the page's selector); `--retail` and Retail-faithful pin
+it off, and a scripted capture draws without it unless the flag names it.
+
+**Where it sits.** The 3D draws, the SSAO apply, the blend pass, the glow
+sprites, the volumetric fog and the bloom composite all land on an offscreen
+target; the resolve then writes the presented target, and every
+screen-space layer (the attached-light pools, sprites, text, the composited
+ordering-table tail) draws after it, so the HUD never ghosts. A later
+spatial pass takes the resolved colour as it stands.
+
+**Internal resolution (TAAU).** The frame target is still the one the
+resolution machinery picks (`RenderScale`, the native target): the temporal
+pass never changes what the HUD or the window draw at. The upscale quality
+(`OptionsState::temporal_aa_quality`, `--temporal-aa-quality`) draws the 3D
+half in an *internal rect*, the shown scene rect scaled about the target's
+origin by `UpscaleQuality::ratio` (DLSS's ladder: 1, 1/1.5, 1/1.72, 1/2,
+1/3), inside the same target-sized colour, depth and G-buffer textures; the
+pixel-space terms the scene shaders derive from the target size (the
+screen-centred pool, the occlusion-fade focus) scale with it. At Native the
+internal rect is the shown one and the pass is plain TAA.
+
+**The passes** (`renderer/temporal_aa.rs`):
+
+1. **prep** - at the internal size: the colour copied out of the internal
+   rect, the motion vectors, and an inverted depth an upscaler can take;
+2. **resolve** - at the shown rect: a Gaussian-weighted 3x3 gather of the
+   internal pixels around each shown pixel (accounting for the jitter: the
+   pixel centre `c` shows the scene point `c - jitter`), the history through
+   a five-tap Catmull-Rom at the reprojected position, clipped to the 3x3
+   neighbourhood's YCoCg variance box (`CLIP_GAMMA` standard deviations,
+   bounded by its min/max), and blended with a luminance-weighted share of
+   the current frame that grows from `ALPHA_MIN` to `ALPHA_MAX` with the
+   pixel's motion; when upsampling, a shown pixel no internal sample landed
+   near leans further on the history. Written to the presented target and
+   the next history (ping-pong `Rgba16Float`).
+
+**Motion vectors are the camera's.** The SSAO pre-pass G-buffer's `w` (linear
+view depth; run alone when SSAO itself is off) and the unjittered pixel give
+the world point through the current camera with its `z` row replaced
+(`legaia_render_kernels::temporal_aa::reproject_basis`): the draw-order depth
+tricks move clip `z` and never `w`, so the hardware depth would misplace the
+field ground. The previous camera puts the point where it stood. A moving
+actor's own motion is not in the vectors - per-draw previous transforms would
+need a velocity attachment on every scene pipeline - so its pixels lean on
+the neighbourhood clip: a faint softening on a fast-moving body, not a
+trail. Semi-transparent prims take the motion of what is behind them. The
+camera is the one the hosts stage for SSAO (`set_ssao_camera`); a minigame
+venue stages none, and its frames resolve with zero motion.
+
+**The history is dropped** (the resolve takes the current gather alone) on a
+camera cut (`camera_cut`: the view axis turned past 25 degrees or the zoom
+changed past 15 percent), a changed target, rect, ratio or backend, a frame
+that ran no temporal pass, a changed scene (`set_temporal_scene`, which the
+hosts key on the mode and the scene name), and `reset_temporal_history`. The
+bookkeeping is `TemporalTracker`, shared with the page.
+
+**Upscaler backends.** `Dlss` hands the prep pass's outputs (colour, inverted
+depth, motion, jitter, reset, render and output size) to a `TemporalUpscaler`
+in place of the resolve, and blits its output onto the shown rect. The trait
+is the seam a backend plugs into, so the TAA plumbing never names a vendor
+type; where no backend is built in or it fails to come up, `Dlss` resolves
+with TAA and the settings rows say why
+(`legaia_engine_render::dlss_unavailable_reason`).
+
+The browser play page draws the same law through `site/js/webgl-taa.js`, at
+its canvas size (no upscale; DLSS is native-only): the scene pass jitters
+its view-projection by the engine's packet (`play_taa_frame`), the SSAO
+pre-pass fills the G-buffer (a G-buffer-only packet word when SSAO is off),
+and after the fog and bloom the pass blits the frame, builds the motion,
+resolves into a half-float history and copies it back. GL's rows run
+bottom-up; the page's texel helpers flip them so the shared functions work
+in top-down pixels. The `taa_parity` test evaluates `taa_resolve` and
+`taa_motion` on both hosts through `shader_eval`, with the page's mocks
+flipped, and the native motion against the kernel.
+
+**Cost.** One prep pass and one resolve pass at the shown size (nine colour
+and five motion texel loads, five bilinear history taps per pixel), plus the
+SSAO pre-pass when SSAO is off; below Native the 3D half itself draws
+`ratio^2` of the pixels.
+
 ## Screen-space ambient occlusion (enhancement, NOT retail)
 
 `Renderer::set_ssao(true)` plus a per-frame `Renderer::set_ssao_camera`

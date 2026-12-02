@@ -202,6 +202,8 @@ impl Renderer {
             fog_volume_active: std::cell::Cell::new(false),
             bloom_pass: std::cell::RefCell::new(None),
             bloom_on: std::cell::Cell::new(false),
+            temporal: std::cell::RefCell::new(temporal_aa::TemporalState::default()),
+            temporal_frame: std::cell::Cell::new(None),
             ssao_pass: std::cell::RefCell::new(None),
             ssao_on: std::cell::Cell::new(false),
             ssao_camera: std::cell::Cell::new(None),

@@ -1312,6 +1312,7 @@ table; a switch with no page twin is a host difference, not a world default.
 | `--battle-bgm` | `set_battle_bgm`, `clear_battle_bgm` (blank); both also a Tools row of the window's `F12` panel |
 | `--no-live-loop` | `set_live_battles` |
 | `--aspect`, `--no-widescreen`, `--render-scale`, `--pillarbox-cutscenes` | the page's Aspect, Resolution and *Pillarbox cutscenes* rows (`set_view_aspect`, `set_render_scale`, `set_pillarbox_cutscenes`), persisted with the other options; `--no-widescreen` is the Aspect row's 4:3. The page sizes its canvas at the view's ratio and hands the runtime the widening (`set_view_widen`) |
+| `--temporal-aa`, `--temporal-aa-quality` | the page's *Temporal AA* selector (`set_temporal_aa`), persisted with the other options; the page offers off and TAA (DLSS is native-only) and draws at its canvas size, so the quality flag has no twin |
 | `--ui-layout` | the page's *UI layout* row and its preset pictures (`set_ui_layout`, `ui_layout_previews_json`), persisted with the other options; a `?ui-layout=` URL names a preset for the session (`set_ui_layout_session`), and an automated browser that names none draws Original, as a scripted window run does |
 | `--ui-layout-file` | `set_ui_layout_file` takes the same TOML for the session (a page that hands it none keeps the shipped presets); an expansion pack's `assets/ui_layout.toml` reaches both hosts with the pack |
 | `--party` | `set_active_party_spec`; both, and the `F12` Tools row, seat through `party_spec::seat_party_spec` |

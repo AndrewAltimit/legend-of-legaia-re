@@ -42,6 +42,11 @@ pub struct Renderer {
     pub(super) bloom_pass: std::cell::RefCell<Option<bloom::BloomPass>>,
     /// Whether bloom is on (default off).
     pub(super) bloom_on: std::cell::Cell<bool>,
+    /// The temporal anti-aliasing enhancement's state, pass and targets
+    /// ([`Renderer::set_temporal_aa`]).
+    pub(super) temporal: std::cell::RefCell<temporal_aa::TemporalState>,
+    /// This frame's temporal decision (`None` while no temporal frame runs).
+    pub(super) temporal_frame: std::cell::Cell<Option<temporal_aa::TemporalFrame>>,
     /// The SSAO enhancement's pre-pass, passes and targets, built on the
     /// first frame it runs ([`Renderer::set_ssao`]).
     pub(super) ssao_pass: std::cell::RefCell<Option<ssao::SsaoPass>>,
