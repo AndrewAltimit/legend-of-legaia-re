@@ -57,8 +57,8 @@ On Linux and Windows a disc image, expansion pack or memory card opened with
 arrives in the launcher as if it were dropped on its window.
 
 The launcher is one screen: a disc card at the top, the actions on the left
-(*Play*, *Play online*, *Choose disc...* / *Change disc...*, *Expansion
-pack...*, *Controls*, *Recent*, *Saves folder*, *Quit*) with a help box under them that explains whatever is
+(*Play*, *Play online*, *Choose disc...* / *Change disc...*, *Mods...*,
+*Controls*, *Recent*, *Saves folder*, *Quit*) with a help box under them that explains whatever is
 focused, and the options on the right. The header's right side carries the
 version and, under it, the keys that work the screen (*Arrows, Enter, Tab,
 Esc*), on a line no help text can push out. Once a disc validates, the screen is
@@ -758,7 +758,8 @@ black.
 The view is widescreen by default: *Aspect* starts on *Match window*, so the
 picture fills the window's (or the browser window's) own shape, and a 4:3
 window looks as it always did. `4:3` is the original picture; `16:9`,
-`16:10` and `21:9` fix the shape. The widening is horizontal-plus - the same
+`16:10` and `21:9` fix the shape (`--aspect`; `--no-widescreen` plays 4:3 for
+one session). The widening is horizontal-plus - the same
 height of the world, more of it at the sides - in the field, in battle, on
 the world map and in the 3D minigames, cutscenes included. Fades, flashes
 and tints cover the whole picture; the title, movies and the menu backdrops
@@ -774,9 +775,16 @@ menu's and the shops' two columns, and draws all of it an eighth larger
 in from the screen's edges. **Wide** does the same at the original size. **Original**
 keeps everything in the middle 4:3 picture, as on a PlayStation. The
 launcher's help box, the `F12` panel and the play page show a small picture
-of each choice. On a 4:3 picture all three look the same. A modder can
-rewrite the presets with a `ui_layout.toml` file
-([expansion packs](making-expansion-packs.md#ui-layout)).
+of each choice. On a 4:3 picture all three look the same. `--ui-layout
+original|wide|wide-large` picks one for a session without storing it. A modder
+can rewrite the presets with a `ui_layout.toml` file
+([expansion packs](making-expansion-packs.md#ui-layout)), and `--ui-layout-file
+<FILE>` tries one for a session without a pack.
+
+The play page takes the same three choices from its address for one visit,
+never stored: `?aspect=16:9` (`4:3`, `16:10`, `21:9`, `window`),
+`?render-scale=native` (`window`, `2x`, `3x`, `4x`) and `?ui-layout=wide`
+(`original`, `wide-large`).
 
 *Resolution* is separate: *Window* draws at the window's size, *Native 240p*
 at the PlayStation's 240 lines at the chosen shape (426x240 at 16:9), and
@@ -1310,17 +1318,21 @@ own ([`expansion-pack.md`](../formats/expansion-pack.md)). The example pack is
 **On the desktop**, the sample pack comes with the game: the release archive carries it
 as `packs/sample.lxpack` beside the launcher
 ([`releases.md`](../tooling/releases.md#the-bundled-expansion-pack)). The
-launcher's *Expansion pack...* button steps through the packs it finds - the
-archive's `packs/` folder and the `packs/` folder in your saves folder, where
-you can drop more - and past the last one opens a file dialog for any other
+launcher's *Mods...* button opens its Mods page, which lists the packs it
+finds - the archive's `packs/` folder and the `packs/` folder in your saves
+folder, where you can drop more - with *Add a pack...* for any other
 `.lxpack` file, or the `pack.toml` inside a pack folder (dropping either on
-the window works too). The pack is checked the way the game checks it; one
-with errors is refused, and the help box lists the first few. A good pack is
-remembered in `launcher.toml` (`expansion = "..."`) and shown on the button by
-its short name (*Pack: Sample*; the manifest's `short_name`, else its name cut
-at the end); its full name, version and authors are in the help box. *Delete* or a right-click
-on the button goes back to no pack. The launcher passes the pack to the game
-as `--expansion`, which also works by hand, with a path or the id of a pack in
+the window works too). `Enter` on a pack turns it on, after any already on, so
+several packs can play as one set ([installing-mods.md](installing-mods.md#the-mods-page)).
+The pack is checked the way the game checks it; one with errors is refused,
+and the help box lists the first few. The packs on are remembered in
+`launcher.toml` (`expansion = "..."`, then `expansion_stack`) and the button
+names the first by its short name (*Pack: Sample*, *Pack: Sample +1* with
+another on; the manifest's `short_name`, else its name cut at the end); its
+full name, version and authors are in the help box. *Delete* or a right-click
+on the button turns every pack off. The launcher passes each pack to the game
+as `--expansion`, which also works by hand, repeated for several packs, with a
+path or the id of a pack in
 either folder (`legaia-engine packs` lists them):
 
 ```bash
@@ -1374,7 +1386,7 @@ version and authors; a pack that needs another pack you have not installed, or
 conflicts with one you have, says so under its row. The expansion workbench's
 *Play pack* installs the working pack in that library (replacing the
 version there) and opens the play page on it, and `End` on the play page
-reloads the library's copy in place. *Unload* goes back to the game as it
+reloads the library's copy in place. *Disable* goes back to the game as it
 shipped.
 
 With a pack loaded:
