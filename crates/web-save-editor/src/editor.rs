@@ -87,6 +87,9 @@ struct Field {
     max: i64,
     editable: bool,
     mirror: Mirror,
+    /// The item id of an inventory stack's slot, which the page names from
+    /// the player's own disc (`crate::names`).
+    item: Option<u8>,
 }
 
 fn read(sc: &[u8], at: usize, kind: Kind) -> i64 {
@@ -162,6 +165,7 @@ fn fields(sc: &[u8]) -> Vec<Field> {
             max,
             editable,
             mirror,
+            item: None,
         })
     };
     push(
@@ -330,16 +334,19 @@ fn fields(sc: &[u8]) -> Vec<Field> {
         if id == 0 {
             continue;
         }
-        push(
-            format!("item.{slot}"),
-            "items",
-            format!("Slot {slot}: item 0x{id:02X}"),
-            at + 1,
-            Kind::U8,
-            (1, i64::from(STACK_CAP)),
-            true,
-            Mirror::None,
-        );
+        // The label is the page's fallback when no disc names the item.
+        out.push(Field {
+            id: format!("item.{slot}"),
+            group: "items".into(),
+            label: format!("Slot {slot}: item 0x{id:02X}"),
+            at: at + 1,
+            kind: Kind::U8,
+            min: 1,
+            max: i64::from(STACK_CAP),
+            editable: true,
+            mirror: Mirror::None,
+            item: Some(id),
+        });
     }
     out
 }
@@ -492,7 +499,7 @@ fn targets(view: &CardView) -> Vec<Value> {
 ///
 /// `{format, description, signed, card, targets: [...], saves: [{block,
 /// product_code, legaia, location, scene, play_time, party, checksum_valid,
-/// fields: [{id, group, label, value, min, max, editable}], groups:
+/// fields: [{id, group, label, value, min, max, editable, item}], groups:
 /// [{id, label}], warnings: [{field, message, fix}]}]}`.
 pub fn open(bytes: &[u8]) -> Result<Value> {
     let view = emu::detect_any(bytes)?;
@@ -539,6 +546,7 @@ pub fn open(bytes: &[u8]) -> Result<Value> {
                             "id": f.id, "group": f.group, "label": f.label,
                             "value": read(sc, f.at, f.kind),
                             "min": f.min, "max": f.max, "editable": f.editable,
+                            "item": f.item,
                         })
                     })
                     .collect(),
@@ -701,7 +709,7 @@ pub fn diff(before: &[u8], after: &[u8]) -> Result<Value> {
             if x != y {
                 changes.push(json!({
                     "block": save.block, "field": f.id, "label": f.label,
-                    "group": f.group, "before": x, "after": y,
+                    "group": f.group, "item": f.item, "before": x, "after": y,
                 }));
             }
         }

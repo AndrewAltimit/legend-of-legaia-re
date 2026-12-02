@@ -3454,6 +3454,8 @@ name = "legaia-web-save-editor"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "legaia-font",
+ "legaia-game-tables",
  "legaia-save",
  "serde_json",
  "wasm-bindgen",

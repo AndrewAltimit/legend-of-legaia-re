@@ -6,11 +6,14 @@
 //! An rlib: the wasm module the site loads is `legaia-web-viewer`'s cdylib,
 //! which links this crate, so these exports ship in the tool bundle. It names
 //! no engine crate. The model is [`editor`]; the exports below are its
-//! JSON-in, JSON-out face.
+//! JSON-in, JSON-out face. [`names`] names the inventory's items from the
+//! player's own disc, which the page reads in the tab: the site carries no
+//! game text.
 
 use wasm_bindgen::prelude::*;
 
 pub mod editor;
+pub mod names;
 
 fn js_err(e: anyhow::Error) -> JsValue {
     JsValue::from_str(&format!("{e:#}"))
@@ -46,6 +49,16 @@ pub fn save_editor_diff(before: Vec<u8>, after: Vec<u8>) -> Result<String, JsVal
 #[wasm_bindgen]
 pub fn save_editor_export(bytes: Vec<u8>, target: &str, block: u8) -> Result<Vec<u8>, JsValue> {
     editor::export(&bytes, target, block).map_err(js_err)
+}
+
+/// The item names of the disc's boot executable `exe` (its bytes, read out
+/// of the player's own image by the page), named `exe_name` on the disc, as
+/// JSON (see [`names::item_names`]).
+#[wasm_bindgen]
+pub fn save_editor_item_names(exe: Vec<u8>, exe_name: &str) -> Result<String, JsValue> {
+    names::item_names(&exe, exe_name)
+        .map(|v| v.to_string())
+        .map_err(js_err)
 }
 
 #[cfg(test)]

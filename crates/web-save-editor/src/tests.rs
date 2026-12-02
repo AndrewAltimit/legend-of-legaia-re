@@ -341,3 +341,30 @@ fn the_edit_list_parses_from_the_page_json() {
     assert_eq!(e, vec![edit(2, "coins", 5)]);
     assert!(crate::editor::parse_edits("{}").is_err());
 }
+
+/// An inventory row carries its item id, in the listing and in the diff, so
+/// the page can name it from the player's disc; other rows carry none.
+#[test]
+fn item_rows_carry_their_item_id() {
+    let c = card(777);
+    let l = open(&c).unwrap();
+    let s = save_of(&l, BLOCK);
+    let row = |id: &str| {
+        s["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(row("item.0")["item"], 0x77);
+    assert_eq!(row("item.1")["item"], 0x78);
+    assert_eq!(row("item.0")["label"], "Slot 0: item 0x77");
+    assert!(row("gold")["item"].is_null());
+    let after = apply(&c, &[edit(BLOCK, "item.1", 9)]).unwrap();
+    let d = diff(&c, &after).unwrap();
+    let ch = &d["changes"][0];
+    assert_eq!(ch["field"], "item.1");
+    assert_eq!(ch["item"], 0x78);
+}

@@ -10,11 +10,15 @@ player's guide is [installing mods](../../docs/guides/installing-mods.md#the-sav
 
 | Module | What it does |
 |---|---|
+| `names` | The inventory's item names, decoded from the boot executable the page reads out of the player's own disc image (`legaia_game_tables::item_names`), with the heroes' renamable weapons marked so the page can put the save's names in. The site carries no game text. |
 | `editor` | The model: the fields of a retail SC block the editor shows (coins, gold, each party member's level, EXP, HP, MP and base stats, item counts), the game's range for each, the warnings an out-of-range value raises with the value its fix writes, targeted edits that restamp the block checksum, the diff between two copies, and export to another container format. |
 
 The exports are `save_editor_open` (list saves, fields, warnings and export
 targets as JSON), `save_editor_apply` (edits in, edited container out),
-`save_editor_diff` (what changed) and `save_editor_export` (write as a format).
+`save_editor_diff` (what changed), `save_editor_export` (write as a format)
+and `save_editor_item_names` (the disc executable's item names, as JSON; an
+inventory row in `save_editor_open` and `save_editor_diff` carries its `item`
+id for them).
 
 ## The rules it keeps
 
@@ -49,4 +53,5 @@ exports reach the page through `legaia_web_viewer.js`.
 in every unsigned format, edits that change only the field and checksum
 words, conversion to every format and back, the coin-overflow warning and its
 fix, the preview mirror, refused edits, and a signed card exported as a raw
-one. `cargo test -p legaia-web-save-editor`.
+one. `src/names.rs` decodes synthetic executables: the USA and a PAL table,
+the party-named weapons, a patched name, and the builds it refuses. `cargo test -p legaia-web-save-editor`.
