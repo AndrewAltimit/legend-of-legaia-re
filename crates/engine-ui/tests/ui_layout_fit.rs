@@ -380,6 +380,53 @@ fn list_windows_widen_only_where_both_screens_fit() {
     }
 }
 
+/// The Save / Load screen grows as a slot opens (the card's block grid, the
+/// notice and the slot panel slide in under the pills). Its scale and place
+/// are the whole screen's from the first frame: the tab and the location bar
+/// stand where they stood before the panel came in, at every size, under
+/// every preset. Measured as drawn, the short screen took the larger scale
+/// and the whole screen jumped back to the stage's as the panel arrived on a
+/// 720-, 768- or 960-line surface.
+#[test]
+fn the_save_screen_keeps_one_place_as_a_slot_opens() {
+    let all = screens();
+    let short = all
+        .iter()
+        .find(|s| s.name == "pause save screen")
+        .expect("the save screen");
+    // The slot-open screen, its tab and location bar where the short one
+    // draws them: the same two windows, with the panel and grid under them.
+    let mut open: Vec<[i32; 4]> = short.rects[..2].to_vec();
+    open.extend([
+        [25, 42, 42, 13],
+        [104, 34, 187, 59],
+        [66, 95, 184, 42],
+        [9, 137, 298, 78],
+    ]);
+    let tall = Screen {
+        name: "pause save screen, slot opening",
+        group: UiGroup::Save,
+        kind: Kind::Joined,
+        rects: open,
+    };
+    let mut failures = Vec::new();
+    for &(sw, sh) in &FRAMES {
+        for preset in [UiLayoutPreset::Wide, UiLayoutPreset::WideLarge] {
+            let a = place(short, preset, sw, sh);
+            let b = place(&tall, preset, sw, sh);
+            for i in 0..2 {
+                if a[i].1 != b[i].1 {
+                    failures.push(format!(
+                        "{preset:?} {sw}x{sh}: window {i} at {:?} before the slot opens, {:?} after",
+                        a[i].1, b[i].1
+                    ));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// A pause screen of two columns parts them evenly: its left-most window's
 /// left edge moves out as far as its right-most window's right edge does
 /// (within a few stage pixels: the columns scale about the stage's edges).

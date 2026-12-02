@@ -1295,8 +1295,11 @@ scales it whole about the stage centre where it fits. The save group is
 placed by joining its draws, not by window, and the joined path honours
 `fit_height` too: a slot opened on a card stands about 210 stage rows high,
 which at an eighth larger overruns a 720- or 960-line surface, so there it
-keeps the stage's scale. The title's Continue screen is not placed at all:
-it keeps the stage. The arts chain editor,
+keeps the stage's scale. The rule keeps that whole slot-open screen as its
+rest box (`LayoutRule::keep`) from the first frame: measured as drawn, the
+screen took the larger scale while short and dropped it, a jump of the
+whole screen, the frame the card's grid and the slot panel came in. The title's
+Continue screen is not placed at all: it keeps the stage. The arts chain editor,
 one large window, keeps the centre and takes the menu's scale where it fits.
 
 **Wider list windows.** Where the frame has room, the Items and Magic list

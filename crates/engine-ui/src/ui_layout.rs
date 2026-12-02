@@ -312,6 +312,13 @@ pub const LARGE_SCALE: f32 = 1.125;
 /// top or bottom edge once its rule snaps it there.
 const DIALOGUE_MARGIN: i32 = 6;
 
+/// The pause menu's Save / Load screen with a slot open on a card, stage
+/// `[x, y, w, h]`: the tab and location bar on row 4, the card's block grid,
+/// the notice and the slot panel down to row 216 (measured off a 4x Original
+/// capture of `play-window`). The save group keeps this whole screen inside
+/// the frame from its first frame on.
+const SAVE_SCREEN_REST: [i32; 4] = [6, 4, 302, 212];
+
 /// The narrowest pause-menu window (frame, stage pixels) the layout keeps
 /// centred as a window spanning most of the stage: the Options list (272)
 /// and the Equip page's main window (308) are, the Status page's main
@@ -456,17 +463,24 @@ fn wide_spec(k: f32) -> LayoutSpec {
     // card's block grid and the slot panel point at each other across the
     // stage - so it is not parted: Wide leaves it as it is, and Wide Large
     // scales it whole about the stage centre where the surface is tall
-    // enough for it.
+    // enough for it. Tall enough for the whole screen, not for what it draws
+    // this frame: the screen grows as a slot opens (the card's block grid,
+    // the notice and the slot panel slide in under the pills), and measured
+    // as drawn it took the larger scale while short and dropped it, a jump
+    // of the whole screen, the frame the panel came in.
     let save = GroupRules {
         join: Join::Touch,
         fit_height: true,
-        rules: vec![LayoutRule::named(
-            "composition",
-            [-FAR, -FAR, 2 * FAR, 2 * FAR],
-            Centre,
-            Middle,
-            menu_scale,
-        )],
+        rules: vec![
+            LayoutRule::named(
+                "composition",
+                [-FAR, -FAR, 2 * FAR, 2 * FAR],
+                Centre,
+                Middle,
+                menu_scale,
+            )
+            .keep(SAVE_SCREEN_REST),
+        ],
     };
     LayoutSpec {
         battle,
