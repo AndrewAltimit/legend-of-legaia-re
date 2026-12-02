@@ -209,7 +209,7 @@ Every film that parts before its end parts on one of four causes, read off that 
 
 | Cause | Films | Kind |
 |---|---|---|
-| The ambient parts the state holds and the seed does not: a spawner part's children live longer than the seed's settle, so the engine stands fewer of them (`garmel`: nine of retail's twenty-nine), and their random operands go undrawn | the five `garmel` films, `dohaty_field_card_walk`, `jagaroom_field_door_hop`, `koin1_field_route_walk`, `uru2_field_door_hop` | harness seat |
+| A pass that straddles a vblank: retail's emitter draws on one vsync and the part walk's one draw on the next, where the engine's pass draws both on its tick; the word sequences agree again on the next pass | `garmel_zeto_appears_rising` | retail's frame time |
 | A wanderer's stream on another phase than the state's: flat `21` stands under its prologue's turn `38 80 3C` at the save (`+0x54` at `39` of `60`) and its stream defers to it ([below](#a-turn-in-flight-at-the-save)) | `doman_field_card_boot` | engine (the turn) and seat |
 | A scene load the engine answers in the pass that departs: the last world-map pass, the new scene's entry draws and its first pass land on one tick, where retail reads the scene for `45` vsyncs between them | `son_arrival_from_doman` | engine (load timing) |
 | The measured step changing inside the film | `korout_field_door_hop`, `field_walled_collision_pin` | retail's frame time |
@@ -217,6 +217,8 @@ Every film that parts before its end parts on one of four causes, read off that 
 `koin6_field_route_walk` and `balden_field_route_walk` parted on the tick order inside the pass: the ambient parts are walked before the placements ([field-ambient-fx](../subsystems/field-ambient-fx.md#the-part-pool-and-the-halted-part-free)), and with the parts ticked after them each wanderer drew the value retail hands a part. Both now agree to their ends (`13` to `91` of `91`, `58` to `150` of `150`), and every placement in both holds retail's heading and seat for the whole film.
 
 Five more films parted on the fog pool until the emitter took its centre from the camera translation rather than the player ([field-ambient-fx](../subsystems/field-ambient-fx.md#mechanism-4---the-ambient-particle-emitter)): `taiku2_field_door_hop` (`51` to `150` of `151`), `rikuroa2_field_door_hop` (`46` to `150`), `rikuroa_field_cave_exit_arrival` (`71` to `150`), `map01_tree_revival_cutscene` (`2` to `76` of `76`) and `s2_rimelm_town01` (`5` to `17` of `18`). The probe's `spawner_calls.csv` (every spawner entry with its tile, the walk-region box and the emitter's span) named it: on `taiku2` the box and span matched on both sides, and the tiles did not.
+
+Three more parted on the ambient parts. A spawner part's op `0x25` child runs its spawn-time first run inside the op ([field-ambient-fx](../subsystems/field-ambient-fx.md#fan-out-and-loops)), so its draws land between the parent's; run after the parent's whole pass, `uru2`'s splash (record `0x6A2`'s `25 0C`) moved the three picks that choose the flag its second spawn tests, and the second spawn went the other way. With the child run in the op, `uru2_field_door_hop` agrees from `1` to `100` of `101`, `jagaroom_field_door_hop` from `4` to `38` of `38` and `vozz_ozma_hatching_crawl` to its end.
 
 Two more parted on the fog pool's seat, each a history the state holds and the seed had not taken:
 

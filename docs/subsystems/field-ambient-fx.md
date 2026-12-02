@@ -174,7 +174,13 @@ P1[4]'s) depends on runtime state.
 
 Installer records fan out with move-VM op `0x25` (spawn child from the
 prescript bundle); each child is also first-run inside the parent's spawn op,
-which is what sequences the self-modifying fan-outs below. The counted-loop
+which is what sequences the self-modifying fan-outs below. The child's
+`rand()` draws land between the parent's, and the parent's later ops read the
+bundle words the child wrote. `uru2`'s rain record `0x6A2` spawns a splash
+(`25 0C`), then draws three picks (`2F 30`) that choose the system flag its
+second spawn (`25 0D`) tests; the port runs the child inside the op too
+(`ambient_actor_tick`), where a child run after the parent's whole pass made
+the picks draw the splash's values and the second spawn go the other way. The counted-loop
 pair op `0x18`/`0x19` (and `0x1A`/`0x1B`) drives repeated spawns: `0x18`
 latches the PC and a counter, `0x19` decrements and jumps back to the saved
 PC + 2 **while the decremented count has not underflowed** (retire is the
