@@ -342,9 +342,11 @@
           f = null;
           if (!this._occlWarned) { this._occlWarned = true; console.warn('occlusion fade', e); }
         }
-        if (f && f.length >= 7) {
+        const staged = !!(f && f.length >= 7);
+        if (staged) {
           this.renderer.setOcclusionFocus([f[1], f[2], f[3]], f[0], [f[4], f[5], f[6]]);
         }
+        this._syncOcclusionDraws(rt, staged);
       }
       /* Every body the scene loads draws every frame, as natively: no
        * per-body occlusion cull (docs/subsystems/renderer.md). */

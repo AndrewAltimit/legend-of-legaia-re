@@ -1142,8 +1142,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           0, 0, 0, 1,
         ]);
         gl.uniformMatrix4fv(this.locModel, false, flipY);
-        /* The ground is environment: the occlusion fade may dissolve it. */
-        gl.uniform1i(this.locOcclAllow, 1);
+        /* The ground is environment: the occlusion fade may dissolve it,
+         * unless this frame's fade names only the draws that hide the
+         * player (`occlGroundSolid`, play-view-field-sync.js). */
+        gl.uniform1i(this.locOcclAllow, this.occlGroundSolid ? 2 : 1);
         this._setHazeDraw(1);
         gl.bindVertexArray(this.ground.vao);
         gl.drawElements(gl.TRIANGLES, this.ground.indexCount, gl.UNSIGNED_INT, 0);
@@ -1179,8 +1181,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             hazeOn = !!p.hazeDeco;
           }
           /* Actor draws (the player, NPCs - `noOccl` on the placement) must
-           * never dissolve; environment placements may. */
-          const wantOccl = p.noOccl ? 0 : 1;
+           * never dissolve; environment placements may, unless this frame's
+           * fade leaves them solid (`occlSolid`: they hide nothing). */
+          const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
           if (wantOccl !== occlAllow) { gl.uniform1i(this.locOcclAllow, wantOccl); occlAllow = wantOccl; }
           nclipOn = this._setPlacementNclip(p.nclip, nclipOn);
           const wantMean = Number(p.meanDepth) || 0;
@@ -1281,7 +1284,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
         hazeOn = !!p.hazeDeco;
       }
-      const wantOccl = p.noOccl ? 0 : 1;
+      const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
       if (wantOccl !== blendOccl) { gl.uniform1i(this.locOcclAllow, wantOccl); blendOccl = wantOccl; }
       nclipOn = this._setPlacementNclip(p.nclip, nclipOn);
       const wantMean = Number(p.meanDepth) || 0;
