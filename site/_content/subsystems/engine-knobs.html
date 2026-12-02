@@ -22,7 +22,7 @@
   <p class="provenance"><code>OptionsState::lighting_time_of_day</code>, default <code>auto</code>. Key <code>F8</code> cycles it; the launcher's Time of day row and the page's time-of-day selector.</p>
 
   <h4 id="knob-see-through-walls">See-through walls (the camera-occlusion fade)</h4>
-  <p>When a ray-cast visibility gate finds the character <strong>completely</strong> hidden, the covering geometry dissolves to a screen-door dither in a circle around them, above the line of their feet so the ground in front of them never fades. A partially visible character never fades. Retail relies on authored camera framing instead and can bury the player.</p>
+  <p>When a ray-cast visibility gate finds the character <strong>completely</strong> hidden, the meshes standing between the camera and them dissolve to a screen-door dither in a circle around them, above the line of their feet so the ground in front of them never fades. Walls beside or behind the character stay solid, and a surface seen from its back (a sky panel the camera has been pulled out past) hides nothing, since the field never draws it. A partially visible character never fades. Retail relies on authored camera framing instead and can bury the player.</p>
   <p>The fade stands down while a script record holds the player and its shot (<a href="renderer.html">renderer: camera-occlusion fade</a>). It is presentation only, and replays force it off.</p>
   <p class="provenance"><code>Renderer::set_occlusion_fade</code>, persisted as <code>OptionsState::occlusion_fade</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. Key <code>F4</code> on both hosts; <code>--no-occlusion-fade</code> disables for the session; the "See-through walls" row and checkbox.</p>
 

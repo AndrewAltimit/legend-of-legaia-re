@@ -238,7 +238,7 @@
         <li>A lamp whose cell the visible-tile crop leaves out keeps shading the cells that draw but has no halo, which would float over the clear colour.</li>
       </ul>
       The derivation lives in the shared kernel so both hosts light from the same values; per-light shadows are the part only wgpu has.</li>
-    <li><strong>Camera-occlusion fade</strong> dissolves environment fragments that stand between the camera and the player into a 4x4 screen-door pattern, armed only when a five-point ray-cast finds the character completely hidden by geometry the frame actually draws (a wall the visible-tile crop or the actor cull dropped does not count). It is a fragment discard, not a per-body cull.</li>
+    <li><strong>Camera-occlusion fade</strong> dissolves environment fragments that stand between the camera and the player into a 4x4 screen-door pattern, armed only when a five-point ray-cast finds the character completely hidden by geometry the frame actually draws (a wall the visible-tile crop or the actor cull dropped does not count, nor does a back face the field culls, such as a sky panel seen from outside). Only the meshes on those rays dissolve; walls beside or behind the character stay solid. It is a fragment discard, not a per-body cull.</li>
     <li><strong>Volumetric ground fog</strong> is separate from the retail <a href="field-ambient-fx.html#fog">fog pool</a> and never touches it. It lies on the ground the scene actually draws.
       <ul class="bullets">
         <li><strong>Coverage.</strong> A coverage field rasterised once per scene from the static geometry stops the bank over open air (the Sky Gardens' tower top carries no flat sheet across the sky).</li>

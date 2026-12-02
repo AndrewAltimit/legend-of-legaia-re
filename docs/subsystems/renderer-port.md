@@ -832,10 +832,14 @@ draw, and the gate asks the shared `field_view_window::OccluderGate` for
 each range (the terrain crop; for a placed object the tests its own draw
 loop makes - not parked at the hide box, live on the windowed static-object
 list, through the actor cull at its base position), so a wall the frame does
-not draw cannot open a hole over the player. A fragment then fades
-only when its draw is environment geometry (the
-`set_occlusion_env_draws` watermark exempts the player / NPC draws via
-`flags[2]`), it is nearer the camera than the player by more than a small
+not draw cannot open a hole over the player. The gate's ray-cast is one-sided (a culled back face, such as a sky panel
+seen from outside, hides nothing), and when it arms it also names the draws
+on the eye-to-body segments (`FieldOccluders::occluding_draws_where`). A
+fragment then fades only when its draw is environment geometry the gate
+named (the `set_occlusion_env_draws` watermark exempts the player / NPC
+draws, `set_occlusion_fade_draws` stages the rest of the environment solid;
+both through the `flags[2]` word `occlusion_fade::OCCL_WORD_*`), it is
+nearer the camera than the player by more than a small
 depth margin (16 units - hugging occluders still open, actors are
 protected by the watermark instead), and it lies inside a screen-space
 circle around the player's projected centre and above the line through the
