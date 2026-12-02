@@ -1945,6 +1945,11 @@ impl World {
             cam.observe_active_commits(commits);
             cam.observe_active_installs(installs);
         }
+        // The clip-tag arms read the cursor the advance left, ahead of the
+        // draw that poses the bodies there (`World::tick_battle_clip_arms`),
+        // and the tag-`0x67` arm's ribbon call deals its words with them.
+        self.tick_battle_clip_arms();
+        self.deal_clip_ribbon();
         // The draw's preamble, ahead of any body: the cast tick's census
         // and its effect-child drive (`jal 0x801E09F8` at `0x80048130`).
         // What a landing stages here commits on the victim's next node

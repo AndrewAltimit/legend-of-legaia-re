@@ -1242,7 +1242,6 @@ impl World {
         // into the defeat fade itself (see the stand-in below).
         const DEAD_IDLE_FADE_PASSES: u8 = 8;
         use legaia_engine_battle_vm::battle_formulas::{FadeInputs, TintWords, tint_sm_step};
-        use legaia_engine_battle_vm::battle_impact_fx as ifx;
         // The tag-`0x67` ribbon is a per-frame call in retail: re-derived
         // below every tick, so it drops the frame the window closes.
         self.battle.clip_ribbon = None;
@@ -1385,8 +1384,34 @@ impl World {
             self.emit_battle_burn_sprites(8);
         }
         self.tick_jette_shatter_hook();
-        // The per-clip arms: the acting actor's committed record key + cursor
-        // window select the writes onto it and its target.
+        // On retail's cadence the clip pass reads the cursor the pass's
+        // advance left (`World::tick_battle_anim_pass`).
+        if !self.toggles.battle_sm_frame_cadence {
+            self.tick_battle_clip_arms();
+        }
+    }
+
+    /// The clip-tag arms of `FUN_8004CE2C` (`0x8004D01C..0x8004D32C`): the
+    /// acting actor's committed record key and node cursor `+0x68` select
+    /// the writes onto it and its target.
+    ///
+    /// The pass reads the cursor the frame's node advance left, which is the
+    /// pose the frame then draws: a Thunder Punch recording
+    /// (`battle_garmel_party_gala_thunder_punch_open`, `--fx-spawns
+    /// --ghost-trace`) shows Gala's tag-`0x17` clip at cursor `0x40` from
+    /// the end of one frame's work, and the target's selector-`2` puffs
+    /// (`FUN_801DFDF0` from `0x8004A838`, the target's facing) in the very
+    /// next draw. Read ahead of the advance, the port's target took the
+    /// tint a pass late, its first two puffs and their `rand()` words a
+    /// pass after retail's, and the stream parted there for the rest of the
+    /// return.
+    // PORT: FUN_8004CE2C (`0x8004D01C..0x8004D32C`, the clip-tag arms)
+    pub(in crate::world) fn tick_battle_clip_arms(&mut self) {
+        use legaia_engine_battle_vm::battle_impact_fx as ifx;
+        self.battle.clip_ribbon = None;
+        if self.mode != SceneMode::Battle {
+            return;
+        }
         let acting = self.battle_ctx.active_actor as usize;
         let Some(actor) = self.actors.get(acting) else {
             return;

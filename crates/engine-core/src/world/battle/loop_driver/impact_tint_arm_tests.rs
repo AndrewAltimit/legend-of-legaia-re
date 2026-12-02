@@ -132,8 +132,10 @@ fn the_clip_sweep_draws_noas_rand_once_a_pass_at_any_step() {
     for vsyncs in [1u8, 2, 3, 4] {
         let mut tagged = noa_acting_with_tag(0x29, vsyncs);
         let mut plain = noa_acting_with_tag(0, vsyncs);
-        tagged.tick_battle_animations_walk_of(true, None);
-        plain.tick_battle_animations_walk_of(true, None);
+        // On retail's cadence the clip pass runs once a pass, behind the
+        // pass's walk (`World::tick_battle_anim_pass`).
+        tagged.tick_battle_clip_arms();
+        plain.tick_battle_clip_arms();
         let one_more = legaia_engine_system::rand::world_lcg_step(plain.rng_state);
         assert_eq!(
             tagged.rng_state, one_more,

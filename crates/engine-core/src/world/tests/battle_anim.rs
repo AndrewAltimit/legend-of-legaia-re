@@ -913,6 +913,9 @@ fn gala_clip_key_0x18_freezes_the_target_in_window() {
     use legaia_engine_battle_vm::battle_anim_rate::{RATE_FROZEN, RATE_NORMAL};
     let mut world = World::new();
     world.enter_battle(1, 0);
+    // The per-vsync cadence, where the clip pass runs inside the anim
+    // tick ahead of the advance.
+    world.toggles.battle_sm_frame_cadence = false;
     // Seat Gala (roster slot 2 -> retail char id 3) at battle ordinal 0.
     world.set_active_party(vec![2]);
     world.battle_ctx.active_actor = 0;
@@ -954,6 +957,7 @@ fn gala_clip_key_0x18_freezes_the_target_in_window() {
     // elsewhere) - the target keeps its normal rate.
     let mut world2 = World::new();
     world2.enter_battle(1, 0);
+    world2.toggles.battle_sm_frame_cadence = false;
     world2.set_active_party(vec![0]); // Vahn
     world2.battle_ctx.active_actor = 0;
     world2.actors[0].battle.active_target = 1;
@@ -978,6 +982,9 @@ fn gala_clip_key_0x67_raises_the_ribbon_at_the_target_seat_in_window() {
     use legaia_engine_battle_vm::battle_impact_fx as ifx;
     let mut world = World::new();
     world.enter_battle(1, 0);
+    // The per-vsync cadence, where the clip pass runs inside the anim
+    // tick ahead of the advance.
+    world.toggles.battle_sm_frame_cadence = false;
     world.set_active_party(vec![2]);
     world.battle_ctx.active_actor = 0;
     world.actors[0].battle.active_target = 1;
