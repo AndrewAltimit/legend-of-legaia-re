@@ -2,6 +2,8 @@
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; modding + translation</div>
   <h1>Modding and translation</h1>
   <p class="lede">A retail disc is a sealed box, but it can still be rewritten in place: shuffle what monsters drop, re-key doors, change a boss's stats, swap a texture, or put the whole script into another language. <code>legaia-patcher</code> does all of that against a disc image you supply and hands you a small, shareable patch file: a PPF, the PlayStation patch format, which lists only the bytes that change. Every edit overwrites bytes in place without changing a sector's size, and each touched sector gets its error-detection and error-correction fields (EDC/ECC) re-encoded, so patched images stay valid discs. Commands use the bare <code>./tool</code> form (source builds live at <code>target/release/</code>).</p>
+  <div class="callout callout-warn"><p class="callout-title">For emulators and original PlayStation hardware, not the port</p><p>A patched disc is for an emulator or a real PS1. The port boots a patched USA disc and reads its data tables (encounters, drops, shops, text), but options that rewrite the game's own code - the Delilas Challenge, custom items, the enemy HP bar and the other code hooks - do nothing there. To change the port, use its own settings (<em>Battle tuning</em>: EXP rate, gold rate, enemy strength) and its mods (<a href="installing-mods.html">installing mods</a>). Many of the patcher's options already have a port counterpart, and the aim is for the two to offer the same mods.</p></div>
+
 </header>
 
 <section class="doc-section" id="at-a-glance">
