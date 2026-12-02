@@ -1567,6 +1567,17 @@ pub(crate) enum Cmd {
         /// Colour grade row stores it.
         #[arg(long, value_name = "PRESET", value_parser = parse_color_grade)]
         color_grade: Option<legaia_engine_camera::post_fx::ColorGrade>,
+        /// Texture filtering for the 3D scene, for this session: `nearest`
+        /// (the original's one texel per pixel), `bilinear` (four
+        /// palette-resolved texels blended, kept inside each primitive's
+        /// texture rectangle, cutout edges smoothed without fringes) or `xbr`
+        /// (edge-directed: flat areas stay crisp, staircase and cutout edges
+        /// become clean diagonals). Text, menus and the HUD are never
+        /// filtered, and the PlayStation pixel look always samples nearest.
+        /// The launcher's Texture filter row stores it. A scripted run
+        /// (`--screenshot`) samples nearest unless this is given.
+        #[arg(long, value_name = "FILTER", value_parser = parse_texture_filter)]
+        texture_filter: Option<legaia_engine_camera::texture_filter::TextureFilter>,
         /// Start in PSX-faithful rasterisation: the whole frame drawn at the
         /// display's own 320x240 and magnified nearest-neighbour, with the
         /// vertex snap, the GPU's fill rule and 15-bit ordered dithering (the
@@ -1666,7 +1677,8 @@ pub(crate) enum Cmd {
             default_value_t = false,
             conflicts_with_all = ["no_dynamic_lighting", "no_dyn_shadows",
                 "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "temporal_aa",
-                "spatial_aa", "sharpen", "color_grade", "display_filter", "smart_monsters",
+                "spatial_aa", "sharpen", "color_grade", "display_filter", "texture_filter",
+                "smart_monsters",
                 "arts_saved_list", "no_smooth_motion", "load_pauses", "no_instant_controls",
                 "no_shiny_seru", "flee_exp", "exp_rate", "gold_rate", "no_fortress_encounter_fix", "no_tetsu_spar_fix", "no_enemy_item_cursor_fix", "jewel_fix",
                 "no_hp_readout_guard", "heal_numerals", "no_stone_scale_fix", "no_bio_castle_approach", "spirit_ap", "damage_ap", "seru_catch_rate",
@@ -2213,6 +2225,13 @@ fn parse_spatial_aa(s: &str) -> Result<legaia_engine_camera::post_fx::SpatialAa,
 fn parse_color_grade(s: &str) -> Result<legaia_engine_camera::post_fx::ColorGrade, String> {
     legaia_engine_camera::post_fx::ColorGrade::from_label(s)
         .ok_or_else(|| format!("`{s}`: expected off, vivid, warm, cool or crt"))
+}
+
+fn parse_texture_filter(
+    s: &str,
+) -> Result<legaia_engine_camera::texture_filter::TextureFilter, String> {
+    legaia_engine_camera::texture_filter::TextureFilter::from_label(s)
+        .ok_or_else(|| format!("unknown texture filter {s:?} (nearest, bilinear, xbr)"))
 }
 
 fn parse_ui_layout(s: &str) -> Result<legaia_engine_camera::widescreen::UiLayoutPreset, String> {

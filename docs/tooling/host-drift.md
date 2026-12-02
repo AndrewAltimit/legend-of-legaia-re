@@ -1316,6 +1316,7 @@ table; a switch with no page twin is a host difference, not a world default.
 | `--spatial-aa`, `--sharpen`, `--color-grade` | the page's *Anti-aliasing*, *Sharpening* and *Colour grade* rows (`set_spatial_aa`, `set_sharpen`, `set_color_grade`), persisted with the other options; the page draws the chain through `site/js/webgl-post-fx.js` from the runtime's packet (`play_post_fx_params`) and SMAA's generated tables (`play_smaa_area_tex`, `play_smaa_search_tex`) |
 | `--display-filter` | the page's *Display filter* row (`set_display_filter`), persisted with the other options; the page draws it on a canvas of its own over the GL view (`site/js/webgl-display-filter.js`) |
 | `--ui-layout` | the page's *UI layout* row and its preset pictures (`set_ui_layout`, `ui_layout_previews_json`), persisted with the other options; a `?ui-layout=` URL names a preset for the session (`set_ui_layout_session`), and an automated browser that names none draws Original, as a scripted window run does |
+| `--texture-filter` | the page's *Texture filter* select (`set_texture_filter`, `texture_filter_code`), persisted with the other options; the view stages it as `u_tex_filter`, nearest under PSX rasterisation |
 | `--ui-layout-file` | `set_ui_layout_file` takes the same TOML for the session (a page that hands it none keeps the shipped presets); an expansion pack's `assets/ui_layout.toml` reaches both hosts with the pack |
 | `--party` | `set_active_party_spec`; both, and the `F12` Tools row, seat through `party_spec::seat_party_spec` |
 | `--card`, `--resume-save`, `--boot-ui`, `--world-map` | the card rack, a card Load, the boot title, the scene picker |
@@ -2717,6 +2718,12 @@ beside the first in `crates/engine-render/src/tests/`:
   reverse-Z and both of the page's depth encodings, the vertex stage over the
   sheet stack, the haze layer's deeper stack and the spill's outward spread,
   on the clip position and every varying.
+- **The texture filters** (`texture_filter_parity`): the native
+  `shaders/texture_filter.rs` against the page's transcription over
+  triangles with known corner UVs, per fragment the primitive rectangle each
+  host reads back from its gradients, then the bilinear and xBR samples'
+  class and colour; every native VRAM read must stay inside the rectangle.
+  `shading_law_parity` runs the whole textured grid again under both filters.
 
 Running them found four more real differences, each fixed on the side that
 departed: the native colour mesh never applied the PSX snap and the native

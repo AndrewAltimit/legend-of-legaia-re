@@ -353,7 +353,7 @@ impl Renderer {
             snap,
             dither, // .w = dither_enable (the psx_mode flag)
         ];
-        let tex_window_packed = pack_tex_window(self.tex_window.get());
+        let tex_window_packed = self.tex_window_word();
         let (clips_textured, clips_color) = self.draw_clips.borrow().clone();
         let nclip_textured = self.draw_nclip.borrow().clone();
         let nclip_color = self.color_draw_nclip.borrow().clone();

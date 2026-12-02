@@ -148,11 +148,12 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) front_facing: bool) -> @loc
     }
     let tsb = in.cba_tsb.y;
     let cba = in.cba_tsb.x;
-    var word = fetch_vram_word(psx_texel_uv(in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy), cba, tsb);
-    if u.palette.w > 0.5 && palette_law_reaches(cba, tsb) {
-        word = palette_law_word(word);
-    }
-    if bgr555_to_rgba(word).a <= 0.0 {
+    let texel = sample_prim_texel(
+        psx_texel_uv(in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy),
+        in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy, cba, tsb, u.palette.w > 0.5,
+    );
+    let word = texel.word;
+    if texel.color.a <= 0.0 {
         discard;
     }
     if u.flags.y >= 0.5 && ((tsb & 0x8000u) != 0u || u.flags.y >= 1.5)

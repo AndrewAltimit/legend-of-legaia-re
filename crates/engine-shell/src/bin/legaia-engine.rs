@@ -528,6 +528,7 @@ fn main() -> Result<()> {
             spatial_aa,
             sharpen,
             color_grade,
+            texture_filter,
             no_volumetric_fog,
             psx_render,
             fullscreen,
@@ -707,7 +708,8 @@ fn main() -> Result<()> {
                         .with_pillarbox(pillarbox_cutscenes)
                         .with_ui_layout(ui_layout)
                         .with_temporal_aa(temporal_aa, temporal_aa_quality)
-                        .with_display_filter(display_filter),
+                        .with_display_filter(display_filter)
+                        .with_texture_filter(texture_filter),
                 }
             },
             window::DebugSeeds::from_args(&learn_spell, &set_flag, resume_save)?

@@ -280,6 +280,7 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Enhancements | Anti-aliasing (off, FXAA, SMAA; `--spatial-aa`) | `legaia-options.toml` | - | off |
 | Enhancements | Sharpening (0-100%; `--sharpen`) | `legaia-options.toml` | - | off |
 | Enhancements | Colour grade (off, vivid, warm, cool, CRT gamma; `--color-grade`) | `legaia-options.toml` | - | off |
+| Enhancements | Texture filter: Nearest, Bilinear, xBR (`--texture-filter`) | `legaia-options.toml` | - | Nearest |
 | Enhancements | Ground fog | `legaia-options.toml` | `F9` | off |
 | Enhancements | See-through walls | `legaia-options.toml` | `F4` | on |
 | Enhancements | Smooth motion: cameras, walking, townsfolk and their animations, and the map screen move every frame (off = `--no-smooth-motion`) | `launcher.toml` | - | on |

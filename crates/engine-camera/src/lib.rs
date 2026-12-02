@@ -28,4 +28,5 @@ pub mod projection;
 pub mod psx_camera;
 pub mod retail_cam;
 pub mod temporal_aa;
+pub mod texture_filter;
 pub mod widescreen;

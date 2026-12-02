@@ -336,6 +336,14 @@ pub struct OptionsState {
     /// off**; `pin_retail` pins it off. Presentation only: every capture reads
     /// the unfiltered frame.
     pub display_filter: legaia_engine_camera::display_filter::DisplayFilter,
+    /// Texture filtering for the 3D scene (engine-only, non-retail): how
+    /// VRAM-textured draws sample their CLUT-indexed textures
+    /// (`legaia_engine_camera::texture_filter::TextureFilter`;
+    /// `Renderer::set_texture_filter` on the native window, the page's
+    /// *Texture filter* select, `--texture-filter`). **Default nearest**,
+    /// retail's rule. PSX mode always samples nearest; text, menus and the
+    /// HUD are never filtered. Pure presentation.
+    pub texture_filter: legaia_engine_camera::texture_filter::TextureFilter,
     /// Native window: open borderless fullscreen (`F11` / `Alt+Enter` in
     /// `play-window`, `--fullscreen`; the launcher's row). Window chrome,
     /// not a render knob: the frame is drawn the same at any surface, and a
@@ -455,6 +463,7 @@ impl Default for OptionsState {
             sharpen: 0,
             color_grade: legaia_engine_camera::post_fx::ColorGrade::Off,
             display_filter: legaia_engine_camera::display_filter::DisplayFilter::Off,
+            texture_filter: legaia_engine_camera::texture_filter::TextureFilter::Nearest,
             fullscreen: false,
             ui_theme: UiTheme::System,
             window_scale: 3,
@@ -493,6 +502,7 @@ impl OptionsState {
         self.sharpen = 0;
         self.color_grade = legaia_engine_camera::post_fx::ColorGrade::Off;
         self.display_filter = legaia_engine_camera::display_filter::DisplayFilter::Off;
+        self.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Nearest;
         self.view_aspect = legaia_engine_camera::widescreen::ViewAspect::Original;
         self.ui_layout = legaia_engine_camera::widescreen::UiLayoutPreset::Original;
     }
@@ -501,8 +511,8 @@ impl OptionsState {
     /// Put every presentation knob back at its shipped default - the play
     /// page's **Reset to defaults** in its Visual enhancements panel. Covers
     /// exactly the knobs that panel groups: enhanced lighting and its time of
-    /// day, lamp shadows, bloom, ground fog, the occlusion fade, the
-    /// camera-distance preset and the two retail tile windows. Movement,
+    /// day, lamp shadows, bloom, ground fog, the occlusion fade, the texture
+    /// filter, the camera-distance preset and the two retail tile windows. Movement,
     /// flash guard, audio and the retail options-screen rows are not
     /// presentation and keep the player's values.
     pub fn reset_visual_enhancements(&mut self) {
@@ -523,6 +533,7 @@ impl OptionsState {
         self.sharpen = d.sharpen;
         self.color_grade = d.color_grade;
         self.display_filter = d.display_filter;
+        self.texture_filter = d.texture_filter;
         self.view_aspect = d.view_aspect;
         self.render_scale = d.render_scale;
         self.pillarbox_cutscenes = d.pillarbox_cutscenes;
@@ -594,6 +605,9 @@ impl OptionsState {
         if knobs & DISPLAY_FILTER != 0 {
             self.display_filter = from.display_filter;
         }
+        if knobs & TEXTURE_FILTER != 0 {
+            self.texture_filter = from.texture_filter;
+        }
         if knobs & WIDESCREEN != 0 {
             self.view_aspect = from.view_aspect;
             self.ui_layout = from.ui_layout;
@@ -651,6 +665,9 @@ impl OptionsState {
         }
         if self.display_filter != legaia_engine_camera::display_filter::DisplayFilter::Off {
             out.push("display_filter");
+        }
+        if self.texture_filter != legaia_engine_camera::texture_filter::TextureFilter::Nearest {
+            out.push("texture_filter");
         }
         if self.view_aspect != legaia_engine_camera::widescreen::ViewAspect::Original {
             out.push("view_aspect");
@@ -1515,6 +1532,8 @@ pub mod options_pin {
     /// `display_filter` - in the free run between the last retail-row bit
     /// (`ROW_FIRST << 8`, bit 17) and [`BLOOM`].
     pub const DISPLAY_FILTER: u32 = 1 << 18;
+    /// `texture_filter`.
+    pub const TEXTURE_FILTER: u32 = 1 << 19;
     /// `bloom` - clear of the retail-row bits above [`ROW_FIRST`].
     pub const BLOOM: u32 = 1 << 24;
     /// `ssao`.
@@ -1546,7 +1565,8 @@ pub mod options_pin {
         | SPATIAL_AA
         | SHARPEN
         | COLOR_GRADE
-        | DISPLAY_FILTER;
+        | DISPLAY_FILTER
+        | TEXTURE_FILTER;
 }
 
 /// Session-only overrides of persisted options, and what to persist under
@@ -1750,6 +1770,43 @@ mod tests {
         assert!(!back.precise_movement, "a chosen off stays off");
     }
 
+    /// Every knob's pin bit is its own, none lands on a retail row's, and
+    /// [`options_pin::RETAIL`] is exactly the knob bits.
+    #[test]
+    fn option_pin_bits_are_distinct() {
+        use options_pin::*;
+        let knobs = [
+            CAMERA_DISTANCE,
+            PRECISE_MOVEMENT,
+            REDUCE_FLASHING,
+            STATIC_WINDOW,
+            VIEW_WINDOW,
+            VOLUMETRIC_FOG,
+            ENHANCED_LIGHTING,
+            LIGHT_SHADOWS,
+            OCCLUSION_FADE,
+            DISPLAY_FILTER,
+            TEXTURE_FILTER,
+            BLOOM,
+            SSAO,
+            WIDESCREEN,
+            TEMPORAL_AA,
+            SPATIAL_AA,
+            SHARPEN,
+            COLOR_GRADE,
+        ];
+        let rows = OptionsSetting::ALL
+            .iter()
+            .fold(0u32, |acc, s| acc | s.pin_bit());
+        let mut seen = rows;
+        for k in knobs {
+            assert_eq!(k.count_ones(), 1, "{k:#x}");
+            assert_eq!(seen & k, 0, "{k:#x} collides");
+            seen |= k;
+        }
+        assert_eq!(seen & !rows, RETAIL);
+    }
+
     #[test]
     fn pinned_options_report_no_retail_deviation() {
         let mut o = OptionsState::default();
@@ -1779,6 +1836,9 @@ mod tests {
         // The upscale ladder is the player's machine, like the render scale.
         o.temporal_aa_quality = legaia_engine_camera::temporal_aa::UpscaleQuality::Performance;
         assert_eq!(o.retail_deviations().len(), 14);
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Xbr;
+        assert_eq!(o.retail_deviations().len(), 15);
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Nearest;
         // The render scale is the player's machine, like the window size.
         o.render_scale = legaia_engine_camera::widescreen::RenderScale::X2;
         assert_eq!(o.retail_deviations().len(), 14);

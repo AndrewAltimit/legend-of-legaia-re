@@ -1289,6 +1289,13 @@ void main() { o_color = texture(u_layer, v_uv); }
       this.displayFilter = String(label || 'off');
     }
 
+    /* Texture filter (the native window's Texture filter row): the shader
+     * code of `rt.texture_filter_code` - 0 nearest, 1 bilinear, 2 xBR. The
+     * renderer samples nearest under PSX rasterisation whatever is set. */
+    setTextureFilter(code) {
+      this.renderer.setTextureFilter(code | 0);
+    }
+
     /* Ambient occlusion + contact shadows (the native window's Home): the
      * scene pass asks the engine for this frame's packet through the hook
      * (`play_ssao_frame`, empty while the persisted option is off) and runs

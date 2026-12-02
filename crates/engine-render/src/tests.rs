@@ -21,6 +21,7 @@ mod fog_volume_parity;
 mod page_glsl;
 mod shader_eval;
 mod shading_law_parity;
+mod texture_filter_parity;
 mod vertex_law_parity;
 // The field ground's free-vantage drop, swept over a disc scene.
 mod field_ground_drop_sweep_disc;

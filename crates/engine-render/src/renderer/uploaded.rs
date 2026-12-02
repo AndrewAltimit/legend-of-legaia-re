@@ -128,6 +128,19 @@ pub(super) fn pack_tex_window(w: [u32; 4]) -> u32 {
     (w[0] & 0xFF) | ((w[1] & 0xFF) << 8) | ((w[2] & 0xFF) << 16) | ((w[3] & 0xFF) << 24)
 }
 
+/// The draws' texture-window lane: [`pack_tex_window`] with the texture
+/// filter's shader code in bits 5..6 (`tex_filter_mode`), clear of the
+/// window's 5-bit mask. Nearest - and any filter under PSX mode - adds
+/// nothing, so the lane is the unfiltered renderer's word bit for bit.
+pub(super) fn tex_window_word_for(
+    w: [u32; 4],
+    filter: legaia_engine_camera::texture_filter::TextureFilter,
+    psx_mode: bool,
+) -> u32 {
+    let code = if psx_mode { 0 } else { filter.shader_code() };
+    pack_tex_window(w) | (code << 5)
+}
+
 /// IEEE half of `v` (round to nearest), for the shader's `unpack2x16float`.
 fn f16_bits(v: f32) -> u32 {
     let b = v.to_bits();
@@ -699,5 +712,29 @@ mod clip_pack_tests {
         }));
         assert_eq!(p, [0x3C00 << 16, 0x3C00 << 16, 0xEC00]);
         assert_eq!(pack_tex_window([1, 2, 3, 4]), 0x0403_0201);
+    }
+
+    #[test]
+    fn nearest_and_psx_mode_leave_the_window_lane_unfiltered() {
+        use legaia_engine_camera::texture_filter::TextureFilter;
+        for w in [[0; 4], [31, 31, 31, 31], [1, 2, 3, 4], [16, 0, 31, 8]] {
+            let plain = pack_tex_window(w);
+            assert_eq!(
+                plain & (3 << 5),
+                0,
+                "the window never reaches the filter bits"
+            );
+            assert_eq!(tex_window_word_for(w, TextureFilter::Nearest, false), plain);
+            for f in TextureFilter::ALL {
+                assert_eq!(
+                    tex_window_word_for(w, f, true),
+                    plain,
+                    "PSX mode samples nearest"
+                );
+                let lane = tex_window_word_for(w, f, false);
+                assert_eq!((lane >> 5) & 3, f.shader_code());
+                assert_eq!(lane & !(3 << 5), plain);
+            }
+        }
     }
 }

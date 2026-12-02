@@ -338,6 +338,12 @@ fn clamp_out(v: &Val) -> [f32; 3] {
     ]
 }
 
+thread_local! {
+    /// The texture filter the grid draws under (`TextureFilter::shader_code`;
+    /// 0 = nearest, every test but the filtered grid's).
+    static FILTER: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// The native renderer: the VRAM-mesh pipeline for a textured fragment, the
 /// colour-mesh pipeline for an untextured one, each with the uniforms
 /// `Renderer` stages for `scene`.
@@ -358,6 +364,10 @@ fn run_native(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
     m.set_uniform("palette", Val::f(&scene.palette));
     m.set_uniform("cue_ramp", Val::f(&ramp));
     stage_native_enhancements(m, scene.enh);
+    let filter = FILTER.with(|f| f.get());
+    if filter != 0 && scene.enh.is_none() {
+        m.set_uniform("tex_window", Val::u(&[filter << 5, 0, 0, 0]));
+    }
     let g = &frag.geo;
     m.gradients
         .insert("world_pos".into(), (g.dpos.0.to_vec(), g.dpos.1.to_vec()));
@@ -651,6 +661,10 @@ fn run_page(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
     m.set_uniform("u_use_flat_colors", Val::I(vec![1]));
     m.set_uniform("u_pair_front", Val::I(vec![1]));
     stage_page_enhancements(m, scene.enh);
+    m.set_uniform(
+        "u_tex_filter",
+        Val::I(vec![FILTER.with(|f| f.get()) as i32]),
+    );
     let g = &frag.geo;
     // The page frame is (x, -y, z), and GL counts rows from the bottom, so
     // its y screen gradient is the native one negated.
@@ -1018,6 +1032,38 @@ fn textured_fragments_shade_identically_on_both_hosts() {
         }
     }
     report(&compare(&frags));
+}
+
+/// The texture filters through the whole fragment stage: the same textured
+/// grid under bilinear and xBR (the filters' own reads are held by
+/// `texture_filter_parity`), so the routing stand-in word and the filtered
+/// colour reach the opaque and blend passes alike on both hosts.
+#[test]
+fn filtered_textured_fragments_shade_identically_on_both_hosts() {
+    let mut frags = Vec::new();
+    for row in CLUT_ROWS {
+        for (abe, blend) in PASSES {
+            for (k, colour) in COLOURS.iter().enumerate().step_by(3) {
+                for u in (0..256u32).step_by(TEXEL_STEP * 2) {
+                    frags.push(Fragment {
+                        tex: Some((row << 6, TSB_8BPP | abe, u)),
+                        flat_bits: 0,
+                        colour: *colour,
+                        px: (16 + (u + k as u32) % 4, 32 + (u / 4) % 4),
+                        view_z: DEPTHS[1],
+                        blend,
+                        geo: NO_GEOMETRY,
+                    });
+                }
+            }
+        }
+    }
+    for filter in [1, 2] {
+        FILTER.with(|f| f.set(filter));
+        let t = compare(&frags);
+        FILTER.with(|f| f.set(0));
+        report(&t);
+    }
 }
 
 /// Untextured prims: the packet colour is the shading, with and without the

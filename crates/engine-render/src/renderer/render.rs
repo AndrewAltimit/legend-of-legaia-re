@@ -143,7 +143,7 @@ impl Renderer {
                             snap,
                             dither, // .w = dither_enable (the psx_mode flag)
                         ],
-                        tex_window: [pack_tex_window(self.tex_window.get()), 0, 0, 0],
+                        tex_window: [self.tex_window_word(), 0, 0, 0],
                         grade: self.color_grade.get(),
                         flags: [
                             self.backface_cull.get(),

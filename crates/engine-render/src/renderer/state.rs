@@ -64,6 +64,8 @@ pub struct Renderer {
     pub(super) ssao_pass: std::cell::RefCell<Option<ssao::SsaoPass>>,
     /// Whether SSAO is on (default off).
     pub(super) ssao_on: std::cell::Cell<bool>,
+    /// The 3D scene's texture filter ([`Renderer::set_texture_filter`]).
+    pub(super) texture_filter: std::cell::Cell<legaia_engine_camera::texture_filter::TextureFilter>,
     /// The scene camera SSAO reconstructs view space from
     /// ([`Renderer::set_ssao_camera`]); `None` leaves the pass inert.
     pub(super) ssao_camera: std::cell::Cell<Option<Mat4>>,
@@ -541,6 +543,33 @@ impl Renderer {
     /// is on regardless of the strict-PS1 jitter / dither knobs.
     pub fn set_semi_blend(&self, enable: bool) {
         self.semi_blend.set(enable);
+    }
+
+    /// Choose how the 3D scene's VRAM-textured draws sample their textures
+    /// (the texture-filter enhancement; see `shaders/texture_filter.rs`).
+    /// Nearest (`legaia_engine_camera::texture_filter::TextureFilter`), the
+    /// default, is retail's rule and draws the frame exactly as without the
+    /// feature; PSX mode ([`Self::set_psx_mode`]) always samples
+    /// nearest, whatever is set here. The 2D layers (text, menu sprites, the
+    /// screen-primitive overlay) are never filtered. The play hosts mirror
+    /// the persisted `OptionsState::texture_filter` into it.
+    pub fn set_texture_filter(&self, filter: legaia_engine_camera::texture_filter::TextureFilter) {
+        self.texture_filter.set(filter);
+    }
+
+    /// The texture filter set with [`Self::set_texture_filter`].
+    pub fn texture_filter(&self) -> legaia_engine_camera::texture_filter::TextureFilter {
+        self.texture_filter.get()
+    }
+
+    /// The draws' packed texture-window word with the filter's mode in bits
+    /// 5..6 (`tex_filter_mode` in the shader): nearest under PSX mode.
+    pub(super) fn tex_window_word(&self) -> u32 {
+        tex_window_word_for(
+            self.tex_window.get(),
+            self.texture_filter.get(),
+            self.psx_mode.get(),
+        )
     }
 
     /// Confine the **3D scene pass** and the **screen-primitive overlay** to a

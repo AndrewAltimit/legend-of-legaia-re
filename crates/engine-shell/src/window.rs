@@ -230,6 +230,7 @@ impl PlayWindowApp {
             });
             r.set_display_filter(self.options_state.display_filter);
             r.set_display_filter_whole_steps(self.options_state.integer_scale);
+            r.set_texture_filter(self.texture_filter());
         }
     }
 }

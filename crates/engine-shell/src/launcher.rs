@@ -1795,6 +1795,7 @@ pub enum OptionRow {
     Sharpen,
     /// The colour-grade preset (`OptionsState::color_grade`).
     ColorGrade,
+    TextureFilter,
     PsxRender,
     CameraDistance,
     PreciseMovement,
@@ -1840,7 +1841,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 61] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 62] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
@@ -1863,6 +1864,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 61] = [
     (None, OptionRow::SpatialAa),
     (None, OptionRow::Sharpen),
     (None, OptionRow::ColorGrade),
+    (None, OptionRow::TextureFilter),
     (None, OptionRow::GroundFog),
     (None, OptionRow::SeeThroughWalls),
     (None, OptionRow::SmoothMotion),
@@ -2040,6 +2042,7 @@ impl OptionRow {
             Self::SpatialAa => "Anti-aliasing",
             Self::Sharpen => "Sharpening",
             Self::ColorGrade => "Colour grade",
+            Self::TextureFilter => "Texture filter",
             Self::PsxRender => "PlayStation pixel look",
             Self::CameraDistance => "Camera distance",
             Self::PreciseMovement => "Free-angle movement",
@@ -2161,6 +2164,10 @@ impl OptionRow {
             Self::ColorGrade => {
                 "A colour look for the 3D picture: Vivid, Warm, Cool, or CRT gamma \
                  (the darker midtones of a TV of the day)."
+            }
+            Self::TextureFilter => {
+                "Smooth 3D textures: Bilinear blends softly, xBR smooths only \
+                 jagged edges. Text stays sharp."
             }
             Self::PsxRender => {
                 "The PlayStation's own 320x240 picture, magnified, with its wobbling \
@@ -2404,6 +2411,7 @@ impl OptionRow {
                 }
             }
             Self::ColorGrade => opts.color_grade.title().to_string(),
+            Self::TextureFilter => opts.texture_filter.title().to_string(),
             Self::PsxRender => on_off(s.switches.psx_render),
             Self::CameraDistance => capitalise(opts.camera_distance.label()),
             Self::PreciseMovement => on_off(opts.precise_movement),
@@ -2597,6 +2605,7 @@ impl OptionRow {
             Self::SpatialAa => opts.spatial_aa = o.spatial_aa,
             Self::Sharpen => opts.sharpen = o.sharpen,
             Self::ColorGrade => opts.color_grade = o.color_grade,
+            Self::TextureFilter => opts.texture_filter = o.texture_filter,
             Self::PsxRender => w.psx_render = d.psx_render,
             Self::CameraDistance => opts.camera_distance = o.camera_distance,
             Self::PreciseMovement => opts.precise_movement = o.precise_movement,
@@ -2668,6 +2677,7 @@ impl OptionRow {
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes ^= true,
             Self::UiLayout => opts.ui_layout = opts.ui_layout.stepped(dir),
             Self::DisplayFilter => opts.display_filter = opts.display_filter.stepped(dir),
+            Self::TextureFilter => opts.texture_filter = opts.texture_filter.stepped(dir),
             Self::Theme => opts.ui_theme = opts.ui_theme.stepped(dir),
             Self::WindowSize => {
                 let (lo, hi) = WINDOW_SCALES;
@@ -4068,6 +4078,7 @@ mod tests {
             SpatialAa => "play-spatial-aa",
             Sharpen => "play-sharpen",
             ColorGrade => "play-color-grade",
+            TextureFilter => "play-texture-filter",
             PsxRender => "play-psx-render",
             CameraDistance => "play-camera-distance",
             PreciseMovement => "play-precise-move",

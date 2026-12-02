@@ -33,6 +33,19 @@ impl PlayWindowApp {
         self.options_state.ui_layout
     }
 
+    /// The session's texture filter: `--texture-filter`, else the persisted
+    /// option (nearest while `--retail` pins it). A scripted run samples
+    /// nearest unless the flag names a filter, like the 4:3 view above.
+    pub(super) fn texture_filter(&self) -> legaia_engine_camera::texture_filter::TextureFilter {
+        if let Some(f) = self.window_launch.texture_filter {
+            return f;
+        }
+        if self.scripted_run() {
+            return legaia_engine_camera::texture_filter::TextureFilter::Nearest;
+        }
+        self.options_state.texture_filter
+    }
+
     /// The frame the UI layout places this frame's 2D lists in on a
     /// `(w, h)` target: the 3D view's current width, the pillarbox ease
     /// included, so a held cutscene draws its boxes inside its bars.

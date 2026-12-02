@@ -1237,6 +1237,70 @@ pixel, Scanlines four, CRT eight. A full-resolution frame adds one
 window-sized colour target. Nothing on the CPU beyond one uniform write a
 frame.
 
+## Texture filtering (enhancement, NOT retail)
+
+Retail's GPU takes one texel per pixel, the one under the UV, out of a
+CLUT-indexed VRAM page; colour `0x0000` is transparent and the STP bit routes
+a semi-transparent prim's texel to the blend equation. `Renderer::set_texture_filter`
+(`legaia_engine_camera::texture_filter::TextureFilter`) offers the filters
+PlayStation emulators do. **Nearest is the default, and nearest IS the frame
+without the feature**: the filter's code rides in bits 5..6 of the
+`tex_window` lane, clear of the window's 5-bit mask, so a nearest draw stages
+the unfiltered word bit for bit and the shader runs the unfiltered texel
+arithmetic. PSX mode stages nearest whatever is set, so the native target and
+`retail-compare` never filter.
+
+The filters live in `shaders/texture_filter.rs`, appended to the VRAM-mesh
+shader; the opaque pass, the blend pass and the SSAO pre-pass all take their
+texel through `sample_prim_texel`, so the three agree on coverage.
+
+- **Taps resolve through the CLUT first.** A texel is a palette index, so
+  each tap is decoded to its BGR555 word before anything is blended.
+- **Taps stay in the primitive's rectangle.** The corner UVs are not on the
+  fragment, but the UV and the corner weights (`prim_bary`) are both affine
+  over the triangle, so their screen gradients give the three corner UVs back
+  (`prim_uv_limits`). Taps clamp to that rectangle, the far bound one short
+  of the largest corner (the texel the rasteriser stops before), so an atlas
+  neighbour never bleeds in. An axis that spans a whole power-of-two tile
+  (8 to 256 texels, from a multiple of its size) is a repeating surface - the
+  ground's cells - and wraps over the tile instead. A vertex with no
+  primitive record reads the open page.
+- **Classes, not alpha.** Each tap is transparent, opaque, or semi-transparent
+  (STP set on a prim whose STP texels the blend pass draws). The class with
+  the most weight wins and only its taps blend, renormalised: a cutout edge
+  follows the smooth 50% contour of its coverage with no dark fringe from the
+  transparent black, and the opaque and blend passes split a prim on the same
+  contour, so no fragment draws twice or not at all.
+
+**Bilinear** blends the four texels around the sample. **xBR** is Hyllian's
+level-1 rule per fragment: in the quarter of the texel toward its nearest
+corner, an edge running across that corner (weighted colour distances along
+the two diagonals over twelve taps) cuts the corner off along a 45-degree
+line, anti-aliased over the fragment's texel footprint. Flat areas stay as
+crisp as nearest; staircase edges, cutout edges included, become clean
+diagonals. A JINC2 filter is not offered: its 16 taps are 32 VRAM reads per
+fragment, and its negative lobes ring on the 15-bit palettes.
+
+The 2D layers - text, menu sprites, the screen-primitive overlay - draw
+through their own shaders and are never filtered: retail's fonts and windows
+are pixel art laid on the display grid, and text stays crisp.
+
+The filter rectangle has a limit: a ground cell whose UVs cover only part of
+a repeating tile clamps at its own edge, so bilinear shows the cell's border
+as a faint line where nearest shows the same texel step.
+
+The browser play page carries the same functions in `webgl-shaders.js`
+(`u_tex_filter`, staged by `setTextureFilter`, nearest under PSX
+rasterisation). `texture_filter_parity` evaluates the rectangle read, the
+bilinear and the xBR samples on both hosts through `shader_eval` over
+triangles with known corners - checking every native VRAM read stays inside
+the rectangle - and `shading_law_parity` runs the whole fragment stage under
+both filters.
+
+**Cost.** Bilinear reads up to eight VRAM words per fragment, xBR up to 24;
+uncapped on a GB10 over Rim Elm at a 1440x1080 view, bilinear adds about
+half a millisecond of frame time and xBR about one.
+
 ## Screen-space ambient occlusion (enhancement, NOT retail)
 
 `Renderer::set_ssao(true)` plus a per-frame `Renderer::set_ssao_camera`

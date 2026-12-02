@@ -272,6 +272,7 @@ class TmdRenderer {
     this.locEclipB     = gl.getUniformLocation(this.program, 'u_eclip_b');
     this.locOcclLift   = gl.getUniformLocation(this.program, 'u_occl_lift');
     this.locPsx      = gl.getUniformLocation(this.program, 'u_psx');
+    this.locTexFilter = gl.getUniformLocation(this.program, 'u_tex_filter');
     /* The scene pass drawn upside down (renderAssembled's `sceneFlip`). */
     this.locFlipY    = gl.getUniformLocation(this.program, 'u_flip_y');
     this.sceneFlip = null;
@@ -370,6 +371,7 @@ class TmdRenderer {
     /* The two native-only render toggles, both OFF by default and both the
      * identity when off (see setPsxMode / setDynamicLighting). */
     this.psxMode = false;
+    this.textureFilter = 0;
     this.dynLighting = false;
     /* What the 3D pass clears to, as linear RGBA. The default is the dark
      * ground every viewer page draws on; the play page overwrites it per

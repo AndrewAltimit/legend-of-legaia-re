@@ -916,6 +916,16 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>Colour grade (OptionsState::color_grade, the native window's Colour grade row and --color-grade, persisted): Vivid lifts muted colours more than saturated ones and adds a gentle contrast curve; Warm and Cool shift the white balance at the same brightness; CRT gamma shows the picture through a 2.5 television response on a 2.2 monitor, as the game was graded for. Runs last, after anti-aliasing and sharpening. Not retail; the HUD keeps its colours. Presentation only.</p></details>
             </li>
             <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-texture-filter">
+                <option value="nearest">Nearest (original)</option>
+                <option value="bilinear">Bilinear</option>
+                <option value="xbr">xBR</option>
+              </select> <span class="play-vis-name">Texture filter</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Smooths the 3D scene's blocky textures: Bilinear blends them softly, xBR keeps them crisp and smooths only their staircase edges. Text and menus stay sharp.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Texture filter (OptionsState::texture_filter, the native window's row of the same name and its --texture-filter, persisted): the game reads one texel per pixel from its palette-indexed textures. Bilinear resolves the four nearest texels through their palette and blends them; xBR finds staircase edges and redraws them as clean diagonals while flat areas stay crisp. Both stay inside each polygon's own patch of the texture page, leave transparent texels out of the blend so cutout leaves, fences and hair keep clean edges, and split semi-transparent texels the same way the game does. Text, menus and the HUD are never filtered; the PlayStation pixel look and Original game sample nearest. A filter over your own disc's textures at draw time - nothing is redrawn or stored.</p></details>
+            </li>
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-ground-fog"> <span class="play-vis-name">Ground fog</span> <kbd>F9</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">A low drifting mist over misty and night scenes that parts as characters walk through it.</p>
@@ -4254,6 +4264,7 @@ div.play-vis-head { cursor: default; }
     const v = +sharpenEl.value;
     sharpenValueEl.textContent = v > 0 ? `${v}%` : 'Off';
   }
+  const textureFilterEl = document.getElementById('play-texture-filter');
   const integerScaleEl = document.getElementById('play-integer-scale');
   const viewAspectEl = document.getElementById('play-view-aspect');
   const renderScaleEl = document.getElementById('play-render-scale');
@@ -4363,6 +4374,7 @@ div.play-vis-head { cursor: default; }
           rt.set_sharpen(+sharpenEl.value);
           colorGradeEl.value = rt.set_color_grade(colorGradeEl.value);
         }
+        if (typeof rt.set_texture_filter === 'function') rt.set_texture_filter(textureFilterEl.value);
         if (typeof rt.set_integer_scale === 'function') rt.set_integer_scale(!!integerScaleEl.checked);
       } catch (e) {}
     }
@@ -4378,6 +4390,9 @@ div.play-vis-head { cursor: default; }
     if (view.setBloom) view.setBloom(!!bloomEl.checked);
     if (view.setSsao) view.setSsao(!!ssaoEl.checked);
     if (view.setTemporalAa) view.setTemporalAa(temporalAaEl.value !== 'off');
+    if (view.setTextureFilter && rt && typeof rt.texture_filter_code === 'function') {
+      try { view.setTextureFilter(rt.texture_filter_code()); } catch (e) {}
+    }
     showQualitySteps(view.qualitySteps());
     fitPixelExact();
   }
@@ -4482,6 +4497,10 @@ div.play-vis-head { cursor: default; }
           sharpenEl.value = String(rt.sharpen());
           colorGradeEl.value = rt.color_grade();
         }
+        if (typeof rt.texture_filter === 'function') textureFilterEl.value = rt.texture_filter();
+        if (view && view.setTextureFilter && typeof rt.texture_filter_code === 'function') {
+          view.setTextureFilter(rt.texture_filter_code());
+        }
         if (typeof rt.occlusion_fade === 'function') seeThroughEl.checked = !!rt.occlusion_fade();
         if (typeof rt.integer_scale === 'function') integerScaleEl.checked = !!rt.integer_scale();
         if (typeof rt.view_aspect === 'function') {
@@ -4510,6 +4529,7 @@ div.play-vis-head { cursor: default; }
   uiLayoutEl.addEventListener('change', () => { applyUiLayout(); canvas.focus(); });
   displayFilterEl.addEventListener('change', () => { applyDisplayFilter(); canvas.focus(); });
   dynLightEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  textureFilterEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   timeOfDayEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   dynShadowsEl.addEventListener('change', () => {
     if (view) view.noteQualityChoice('shadows');

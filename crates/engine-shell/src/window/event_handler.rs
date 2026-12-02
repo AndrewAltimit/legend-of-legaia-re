@@ -128,6 +128,7 @@ impl ApplicationHandler for PlayWindowApp {
             });
             r.set_display_filter(self.options_state.display_filter);
             r.set_display_filter_whole_steps(self.options_state.integer_scale);
+            r.set_texture_filter(self.texture_filter());
             // The window's own drawn-table price (`redraw_gpu_cost`), off a
             // CPU copy of every upload, is read only by the GPU-cost step
             // and the census's window-count source; the default census

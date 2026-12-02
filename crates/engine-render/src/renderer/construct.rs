@@ -217,6 +217,7 @@ impl Renderer {
             display_filter_pass: std::cell::RefCell::new(None),
             display_filter: std::cell::Cell::new(display_filter::DisplayFilter::Off),
             display_filter_whole_steps: std::cell::Cell::new(false),
+            texture_filter: std::cell::Cell::new(Default::default()),
             ssao_pass: std::cell::RefCell::new(None),
             ssao_on: std::cell::Cell::new(false),
             ssao_camera: std::cell::Cell::new(None),

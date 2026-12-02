@@ -71,6 +71,7 @@ fn look_options(
         u8,
         legaia_engine_camera::post_fx::ColorGrade,
         legaia_engine_camera::display_filter::DisplayFilter,
+        legaia_engine_camera::texture_filter::TextureFilter,
     ),
 ) {
     (
@@ -96,7 +97,13 @@ fn look_options(
             o.ui_layout,
             o.temporal_aa,
         ),
-        (o.spatial_aa, o.sharpen, o.color_grade, o.display_filter),
+        (
+            o.spatial_aa,
+            o.sharpen,
+            o.color_grade,
+            o.display_filter,
+            o.texture_filter,
+        ),
     )
 }
 
@@ -155,6 +162,9 @@ mod tests {
             LookAndFeel::Enhanced,
             "machine, not look"
         );
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Bilinear;
+        assert_eq!(look_and_feel(&o, &s), LookAndFeel::Custom);
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Nearest;
         o.bloom ^= true;
         assert_eq!(look_and_feel(&o, &s), LookAndFeel::Custom);
         assert!(toggle_original(&mut s));

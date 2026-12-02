@@ -96,6 +96,10 @@ pub struct WindowLaunch {
     /// `--display-filter`: the display filter for the session
     /// (`OptionsState::display_filter` otherwise; never under `--retail`).
     pub display_filter: Option<legaia_engine_camera::display_filter::DisplayFilter>,
+    /// `--texture-filter`: the 3D scene's texture filter for the session
+    /// (`OptionsState::texture_filter` otherwise; a scripted run's is
+    /// nearest).
+    pub texture_filter: Option<legaia_engine_camera::texture_filter::TextureFilter>,
 }
 
 impl WindowLaunch {
@@ -117,6 +121,7 @@ impl WindowLaunch {
             temporal_aa: None,
             temporal_aa_quality: None,
             display_filter: None,
+            texture_filter: None,
         }
     }
 
@@ -140,6 +145,17 @@ impl WindowLaunch {
     ) -> Self {
         Self {
             display_filter,
+            ..self
+        }
+    }
+
+    /// With the `--texture-filter` override.
+    pub fn with_texture_filter(
+        self,
+        texture_filter: Option<legaia_engine_camera::texture_filter::TextureFilter>,
+    ) -> Self {
+        Self {
+            texture_filter,
             ..self
         }
     }

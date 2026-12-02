@@ -20,7 +20,8 @@
 /// texture blend, `texel * colour / 128`. `0x80` is neutral, below darkens,
 /// above brightens (to nearly 2x). See [`psx_modulate`] and
 /// [`crate::renderer::Renderer::set_depth_cue`].
-pub(crate) const VRAM_MESH_SHADER_SRC: &str = r#"
+pub(crate) const VRAM_MESH_SHADER_SRC: &str = concat!(
+    r#"
 struct MeshUniforms {
     mvp: mat4x4<f32>,
     // GTE depth cue: (far_r, far_g, far_b, ir0), all 0..1. ir0 = 0 = identity.
@@ -466,17 +467,28 @@ fn fetch_vram_word(uv_affine: vec2<f32>, cba: u32, tsb: u32) -> u32 {
     // Truncate (PSX behaviour: GP0 G3 commands transmit signed 8-bit UV
     // bytes; the rasterizer takes the integer part of the interpolated
     // position).
-    var u_pix = u32(max(uv_affine.x, 0.0)) & 0xFFu;
-    var v_pix = u32(max(uv_affine.y, 0.0)) & 0xFFu;
+    let u_pix = u32(max(uv_affine.x, 0.0)) & 0xFFu;
+    let v_pix = u32(max(uv_affine.y, 0.0)) & 0xFFu;
+    return vram_texel_word(u_pix, v_pix, cba, tsb);
+}
+
+// The raw BGR555+STP word of texel `(u_in, v_in)` (0..=255 each) of the
+// prim's page: texture-window remap, page origin, 4/8/15bpp decode + CLUT
+// lookup.
+fn vram_texel_word(u_in: u32, v_in: u32, cba: u32, tsb: u32) -> u32 {
+    var u_pix = u_in;
+    var v_pix = v_in;
     // Apply GP0(0xE2) texture-window register, in pixel space:
     //   coord = (coord & ~(mask*8)) | ((offset & mask) * 8)
     // No-op when mask == 0 (the all-zero default) since the AND-NOT is
     // identity and the OR adds zero. Hardware reference: GPU command list
     // section "GP0(E2h) - Texture Window setting (Mask/Offset)".
-    // `tex_window.x` packs (mask_x, mask_y, off_x, off_y) one byte each;
-    // the other three lanes are the object-effect clip (`effect_clipped`).
+    // `tex_window.x` packs (mask_x, mask_y, off_x, off_y) one byte each,
+    // the texture filter in bits 5..6 above the 5-bit mask_x
+    // (`tex_filter_mode`); the other three lanes are the object-effect clip
+    // (`effect_clipped`).
     let tw = u.tex_window.x;
-    let tw_mx = tw & 0xFFu;
+    let tw_mx = tw & 0x1Fu;
     let tw_my = (tw >> 8u) & 0xFFu;
     let mask_x = tw_mx * 8u;
     let mask_y = tw_my * 8u;
@@ -920,17 +932,19 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     }
     let tsb = in.cba_tsb.y;
     let cba = in.cba_tsb.x;
-    var word = fetch_vram_word(fragment_sample_uv(in, uv_dx, uv_dy, bary_dx, bary_dy), cba, tsb);
     // Prologue palette-collapse grade: retail rewrites the scene's uploaded
     // CLUTs (and TMD colour words) to the gold law at load; the engine's
     // VRAM carries the disc palettes, so the law applies per decoded texel
     // (exactly equivalent - see `palette_law_word`). Transparency is judged
-    // on the raw word below, which the law preserves (0 -> 0, STP kept).
+    // on the word below, which the law preserves (0 -> 0, STP kept). The
+    // texel is the nearest one, or the opt-in filter's (`sample_prim_texel`).
     let palette_on = u.palette.w > 0.5;
-    if palette_on && palette_law_reaches(cba, tsb) {
-        word = palette_law_word(word);
-    }
-    let color = bgr555_to_rgba(word);
+    let texel = sample_prim_texel(
+        fragment_sample_uv(in, uv_dx, uv_dy, bary_dx, bary_dy),
+        in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
+    );
+    let word = texel.word;
+    let color = texel.color;
 
     // Discard fully transparent texels (PSX STP=0 with all-zero pixel) so
     // characters with cutout textures don't render solid black quads.
@@ -1068,19 +1082,20 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     }
     let tsb = in.cba_tsb.y;
     let cba = in.cba_tsb.x;
-    var word = fetch_vram_word(fragment_sample_uv(in, uv_dx, uv_dy, bary_dx, bary_dy), cba, tsb);
+    // Same prologue palette-collapse and texel as the opaque pass (the law
+    // preserves 0 and STP, so the discard test below reads the same).
+    let palette_on = u.palette.w > 0.5;
+    let texel = sample_prim_texel(
+        fragment_sample_uv(in, uv_dx, uv_dy, bary_dx, bary_dy),
+        in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy, cba, tsb, palette_on,
+    );
+    let word = texel.word;
     // Texel 0x0000 never draws; STP=0 texels were already drawn opaque by
     // the first pass. 0x8000 (black + STP) correctly blends.
     if word == 0u || ((word >> 15u) & 1u) == 0u {
         discard;
     }
-    // Same prologue palette-collapse as the opaque pass (STP preserved, so
-    // the discard test above is unaffected by ordering).
-    let palette_on = u.palette.w > 0.5;
-    if palette_on && palette_law_reaches(cba, tsb) {
-        word = palette_law_word(word);
-    }
-    let color = bgr555_to_rgba(word);
+    let color = texel.color;
     // Semi-transparent prims are texture-blended by the GPU exactly like the
     // opaque ones - the modulation happens before the blend equation, so it
     // applies here too, and the opt-in dynamic light matches the opaque pass
@@ -1188,4 +1203,6 @@ fn fs_blend_sub(in: VsOut, @builtin(front_facing) front_facing: bool) -> @locati
 fn fs_blend_quarter(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
     return blend_pass_color(in, front_facing, 3u);
 }
-"#;
+"#,
+    super::texture_filter::texture_filter_wgsl!()
+);
