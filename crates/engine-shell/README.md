@@ -78,15 +78,16 @@ The backend is the default-off `dlss` feature (engine-render's `dlss`, over
 the `dlss_wgpu` crate), because the NVIDIA DLSS SDK it links cannot be
 redistributed: no default build, CI job or wasm bundle needs or contains it.
 
-Building one needs, on Linux x86_64 or Windows x86_64 (`dlss_wgpu` 6 also
-names `Linux_aarch64` / Windows arm64 library folders, where the SDK ships
-them):
+Building one needs, on Linux or Windows (x86_64 or aarch64 - the SDK ships
+`Linux_aarch64` and Windows arm64 libraries too, and the backend runs on an
+aarch64 Linux NVIDIA GB10):
 
 - the [DLSS Super Resolution SDK v310.9.1](https://github.com/NVIDIA/DLSS/tree/v310.9.1)
   cloned **outside this repository** under its licence, with `DLSS_SDK` set to
   its absolute path;
-- the Vulkan SDK, with `VULKAN_SDK` set, and clang (the bindings are
-  generated at build time).
+- the Vulkan headers, with `VULKAN_SDK` set to the folder holding their
+  `include/` (the LunarG SDK, or `/usr` for a distro's `libvulkan-dev`), and
+  clang (the bindings are generated at build time).
 
 ```bash
 DLSS_SDK=/abs/path/to/DLSS VULKAN_SDK=/abs/path/to/vulkan/x86_64 \
@@ -94,7 +95,7 @@ DLSS_SDK=/abs/path/to/DLSS VULKAN_SDK=/abs/path/to/vulkan/x86_64 \
 ```
 
 **Shipping it.** Copy the runtime library beside the binary -
-`$DLSS_SDK/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.1` on Linux,
+`$DLSS_SDK/lib/Linux_<arch>/rel/libnvidia-ngx-dlss.so.310.9.1` on Linux,
 `$DLSS_SDK/lib/Windows_x86_64/rel/nvngx_dlss.dll` on Windows - and include the
 copyright and licence text from section 9.5 of
 `$DLSS_SDK/doc/DLSS_Programming_Guide_Release.pdf` with the archive. Neither
