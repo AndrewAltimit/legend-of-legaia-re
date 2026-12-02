@@ -3353,6 +3353,7 @@
     "web-minigames",
     "web-patcher",
     "web-play",
+    "web-save-editor",
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/font/README.md"
@@ -3438,6 +3439,7 @@
     "web-minigames",
     "web-patcher",
     "web-play",
+    "web-save-editor",
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/game-tables/README.md"
@@ -5155,17 +5157,20 @@
   "web-save-editor": {
    "package": "legaia-web-save-editor",
    "deps": [
+    "font",
+    "game-tables",
     "save"
    ],
    "dev_deps": [],
    "bins": [],
    "lib": true,
    "modules": [
-    "editor"
+    "editor",
+    "names"
    ],
    "band": "hosts",
    "track": "engine",
-   "scope": "The site's save editor as wasm exports over <code>save</code>: load a memory card or single save in any common emulator format, edit coins, gold, party stats and item counts within the game's ranges, export in the same or another format. Names no engine crate. An rlib.",
+   "scope": "The site's save editor as wasm exports over <code>save</code>: load a memory card or single save in any common emulator format, edit coins, gold, party stats and item counts within the game's ranges (items named from the player's own disc), export in the same or another format. Names no engine crate. An rlib.",
    "dependents": [
     "web-viewer"
    ],

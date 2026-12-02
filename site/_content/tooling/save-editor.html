@@ -9,6 +9,7 @@
   <ol class="steps steps-vertical">
     <li><b>Copy your card first.</b><span>Close the emulator (or eject the card) so it is not writing to the file, and keep a copy of the original somewhere safe.</span></li>
     <li><b>Open the card or save.</b><span>Pick the file in the first field. The page lists every save on it; Legend of Legaia saves (the USA release, <code>SCUS-94254</code>, patched discs included) can be opened, others are shown and left alone.</span></li>
+    <li><b>Name the items (optional).</b><span>The page shows items by number unless it can read their names from your own disc: pick your Legend of Legaia <code>.bin</code> under <em>Item names</em>, or let it use the disc you already gave the <a href="rom-patcher.html">ROM patcher</a> or another page here. Only the game's executable is read out of the image.</span></li>
     <li><b>Fix the warnings, then edit.</b><span>A value outside what the game allows is flagged at the top, with a <em>Fix</em> button where the right value is known. Every editable value is held to the game's own range.</span></li>
     <li><b>Check the changes and download.</b><span>The list under the editor shows every value you changed, before and after. The download keeps the format you opened unless you pick another one. Put the file back where your emulator keeps its cards and start the game from the title screen's Continue, not from an emulator save state.</span></li>
   </ol>
@@ -22,6 +23,15 @@
       <input type="file" id="se-file" accept=".mcr,.mcd,.mc,.srm,.ps,.ddf,.mem,.vgs,.gme,.vmp,.mcs,.ps1,.psx,.mcb,.mcx,.pda,.psv,.bin,.sav,application/octet-stream">
     </label>
     <div id="se-status" class="se-status" role="status">Choose a file to begin.</div>
+    <div class="se-names" id="se-names">
+      <span class="se-label">Item names (optional)</span>
+      <p id="se-names-status" class="se-note" role="status">Without your disc, items are listed by number.</p>
+      <div class="se-buttons">
+        <button type="button" id="se-names-cached" class="btn btn-ghost" hidden>Read names from the cached disc</button>
+        <label class="btn btn-ghost se-pick">Load item names from your disc (.bin)<input type="file" id="se-names-file" accept=".bin,.img,.iso"></label>
+        <button type="button" id="se-names-forget" class="btn btn-ghost" hidden>Forget names</button>
+      </div>
+    </div>
     <div id="se-format" class="se-format" hidden></div>
     <div id="se-saves" class="se-saves" hidden></div>
     <div id="se-warnings" class="se-warnings" hidden></div>
@@ -68,8 +78,11 @@
   <ul>
     <li><strong>Money</strong> - casino coins (up to 9,999,999) and gold (up to 99,999,999).</li>
     <li><strong>Each party member</strong> - level (1-99), EXP (up to 9,999,999), current HP and MP, and the base stats the game builds the rest from: max HP, max MP, AGL (up to 280), ATK, UDF, LDF, SPD and INT (up to 999). The maximums with equipment and the next-level EXP are shown and recalculated by the game itself.</li>
-    <li><strong>Items</strong> - the count of each stack in the bag (1-99), shown by slot and item number.</li>
+    <li><strong>Items</strong> - the count of each stack in the bag (1-99), shown by slot and item number, and by name once the page has read your disc.</li>
   </ul>
+  <h3 id="item-names">Item names come from your disc</h3>
+  <p>The item names are the game's own text, so this site does not carry them. The page reads them out of the disc image you pick - its boot executable only, a few hundred kilobytes, read straight out of the file without loading the rest - or out of the disc this browser already holds from the <a href="rom-patcher.html">ROM patcher</a>, the play page or another page that asked for it. A patched or translated disc gives the names that disc uses. A hero's renamed weapon (Vahn's, Noa's and Gala's starting ones) takes the name in the save.</p>
+  <p>The names are kept in this browser's local storage, so the next visit shows them at once; <em>Forget names</em> deletes them (the cached disc itself is the site's, cleared from the disc chip in the top bar). Nothing is uploaded. Saves come from the USA release. Names read from the French, German or Italian disc are shown with a note that they come from that disc; any other build (the English European and the Japanese discs) is refused, because where its item table sits is not known.</p>
   <p>Each edit changes that value and the save's checksum, so the game accepts the save. A party member's level, HP and MP also appear on the load screen's preview, and that copy is updated with them. The <em>Changes</em> list reports any other byte that changed; it should always read none.</p>
   <h3 id="delilas-coins">Coins broken by an older Delilas Challenge</h3>
   <p>An older build of the <a href="randomizer-delilas.html">Delilas Challenge</a> broke the casino coin count when the course was cleared: instead of gaining 5000 coins, the bank went past the game's limit, read as 0 or negative, and never came back. Patch your disc again with the current <a href="rom-patcher.html">ROM patcher</a>, then open the save here: the coin count is flagged, and <em>Fix</em> takes off exactly what the broken clear added, leaving the coins you had plus the 5000 the clear was meant to pay. A count that this does not explain is set to the 9,999,999 maximum instead.</p>
@@ -104,7 +117,16 @@
   .se-export { display: flex; flex-direction: column; gap: 0.6rem; }
   .se-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .se-note { font-size: 0.88em; color: var(--text-dim); }
+  .se-names { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.6rem 0.8rem; border: 1px dashed var(--border); border-radius: 6px; }
+  .se-names .se-note { margin: 0; }
+  .se-names [hidden] { display: none; }
+  .se-pick { position: relative; overflow: hidden; cursor: pointer; }
+  .se-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .se-id { font-family: var(--font-mono, monospace); color: var(--text-dim); font-size: 0.9em; }
+  .se-group .se-hint { margin: 0 0 0.5rem; }
   @media (pointer: coarse) { .se-buttons .btn, .se-warn .btn { min-height: 44px; } }
 </style>
 
+<script src="../js/rom-cache.js"></script>
+<script src="../js/disc-info.js"></script>
 <script src="../js/save-editor-app.js"></script>

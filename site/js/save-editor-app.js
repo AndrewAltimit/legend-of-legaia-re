@@ -11,6 +11,13 @@
  *   save_editor_diff(before, after)         -> JSON: changed fields, restamped
  *                                              checksums, stray byte counts
  *   save_editor_export(bytes, target, blk)  -> the container in another format
+ *   save_editor_item_names(exe, exe_name)   -> JSON: the disc's item names
+ *
+ * Item names are the game's text, so the site carries none: the page reads
+ * the boot executable out of the player's own disc image (DiscInfo.readBootExe,
+ * Blob.slice reads only, from a picked file or the site's cached disc in
+ * RomCache) and keeps the decoded names in localStorage under NAMES_KEY. A row
+ * with no name shows its item number.
  *
  * Nothing is uploaded: the file is read with the File API and the result is
  * handed back through LegaiaUtil.downloadFile. Classic script. */
@@ -19,6 +26,11 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = window.escapeHtml;
+
+  /* The decoded names, in this browser only. NAMES_OFF marks a visitor who
+   * chose Forget names: the cached disc is then not read again on its own. */
+  var NAMES_KEY = 'legaia-save-editor-item-names';
+  var NAMES_OFF = 'legaia-save-editor-item-names-off';
 
   var state = {
     name: '',        /* the picked file's name */
@@ -29,6 +41,7 @@
     block: null,     /* the selected save's block */
     originalListing: null, /* save_editor_open(original) */
     mod: null,
+    names: null,     /* save_editor_item_names(...) + { disc: {name, size} } */
   };
 
   function setStatus(text, kind) {
@@ -91,6 +104,41 @@
     return null;
   }
 
+  /* ---------------- item names ---------------- */
+
+  /* Record `n`'s name in the save at `block` (the hero groups' labels). */
+  function recordName(block, n) {
+    var label = groupLabel(block, 'char' + n);
+    return label === 'char' + n ? null : label;
+  }
+
+  /* Item `id`'s name from the loaded disc, a hero's weapon under the save's
+   * own name for that hero; null without names. */
+  function itemName(id, block) {
+    var n = state.names;
+    if (!n || id === null || id === undefined) return null;
+    var pn = n.party_named || [];
+    for (var i = 0; i < pn.length; i++) {
+      if (pn[i].id !== id) continue;
+      var who = recordName(block, pn[i].record);
+      if (who) return who + pn[i].rest;
+    }
+    return (n.names || [])[id] || null;
+  }
+
+  function hex2(id) {
+    return '0x' + (id < 16 ? '0' : '') + id.toString(16).toUpperCase();
+  }
+
+  /* An inventory row's label as HTML: the name and its number with names,
+   * the model's "Slot N: item 0xNN" without. */
+  function itemLabelHtml(f, block) {
+    var name = itemName(f.item, block);
+    if (!name) return esc(f.label);
+    var slot = String(f.field || f.id).replace(/^item\./, '');
+    return esc('Slot ' + slot + ': ' + name) + ' <span class="se-id">' + hex2(f.item) + '</span>';
+  }
+
   /* ---------------- render ---------------- */
 
   function renderFormat() {
@@ -141,7 +189,7 @@
   function fieldHtml(save, f, warned) {
     var changed = originalValue(save.block, f.id) !== f.value;
     var cls = 'se-field' + (changed ? ' is-changed' : '') + (warned[f.id] ? ' is-warn' : '');
-    var label = '<span>' + esc(f.label) + '</span>';
+    var label = '<span>' + (f.item !== null && f.item !== undefined ? itemLabelHtml(f, save.block) : esc(f.label)) + '</span>';
     if (!f.editable) {
       return '<div class="' + cls + '">' + label + '<span class="se-ro">' + num(f.value) + '</span></div>';
     }
@@ -164,7 +212,10 @@
     el.innerHTML = (save.groups || []).map(function (g) {
       var fs = (save.fields || []).filter(function (f) { return f.group === g.id; });
       if (!fs.length) return '';
-      return '<fieldset class="se-group"><legend>' + esc(g.label) + '</legend><div class="se-grid">'
+      var hint = g.id === 'items' && !state.names
+        ? '<p class="se-note se-hint">Listed by item number: load item names from your disc above to see them by name.</p>'
+        : '';
+      return '<fieldset class="se-group"><legend>' + esc(g.label) + '</legend>' + hint + '<div class="se-grid">'
         + fs.map(function (f) { return fieldHtml(save, f, warned); }).join('')
         + '</div></fieldset>';
     }).join('');
@@ -175,7 +226,8 @@
     var changes = d.changes || [];
     var html = changes.length
       ? '<ul class="se-diff-list">' + changes.map(function (c) {
-        return '<li>Block ' + c.block + ': ' + esc(c.label)
+        return '<li>Block ' + c.block + ': '
+          + (c.item !== null && c.item !== undefined ? itemLabelHtml(c, c.block) : esc(c.label))
           + (c.group && c.group.indexOf('char') === 0 ? ' (' + esc(groupLabel(c.block, c.group)) + ')' : '')
           + ' ' + num(c.before) + ' &rarr; ' + num(c.after) + '</li>';
       }).join('') + '</ul>'
@@ -247,6 +299,122 @@
     $('se-out').hidden = false;
     renderTargets();
     renderDiff();
+  }
+
+  /* ---------------- names from the disc ---------------- */
+
+  function storeGet(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function storeSet(key, value) {
+    try {
+      if (value === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, value);
+    } catch (e) { /* storage refused: names last this visit only */ }
+  }
+
+  function loadStoredNames() {
+    var raw = storeGet(NAMES_KEY);
+    if (!raw) return null;
+    try {
+      var n = JSON.parse(raw);
+      return n && n.names && n.names.length ? n : null;
+    } catch (e) { return null; }
+  }
+
+  function setNamesStatus(text, kind) {
+    var el = $('se-names-status');
+    el.textContent = text;
+    el.className = 'se-note' + (kind ? ' se-status is-' + kind : '');
+  }
+
+  function renderNames(cachedMeta) {
+    var n = state.names;
+    var cachedBtn = $('se-names-cached');
+    if (n) {
+      setNamesStatus(n.named + ' item names from ' + (n.disc && n.disc.name ? n.disc.name : 'your disc')
+        + ' (' + n.exe + '), kept in this browser only.'
+        + (n.usa ? '' : ' This is not the USA disc the saves come from: the names are the ones that disc uses.'),
+        n.usa ? 'good' : '');
+    } else {
+      setNamesStatus('Without your disc, items are listed by number. The names are read from your own disc image in this tab; nothing is uploaded.');
+    }
+    $('se-names-forget').hidden = !n;
+    var offerCached = !!(cachedMeta && cachedMeta.name)
+      && !(n && n.disc && n.disc.name === cachedMeta.name && n.disc.size === cachedMeta.size);
+    cachedBtn.hidden = !offerCached;
+    if (offerCached) cachedBtn.textContent = 'Read names from the cached disc (' + cachedMeta.name + ')';
+  }
+
+  function cachedMeta() {
+    if (!window.RomCache || !window.RomCache.meta) return Promise.resolve(null);
+    return window.RomCache.meta().catch(function () { return null; });
+  }
+
+  /* Read the item names out of `source` ({name, size, blob} or a File). */
+  var namesBusy = null;
+  function namesFrom(source) {
+    var key = source.name + '|' + source.size;
+    if (namesBusy === key) return Promise.resolve();
+    namesBusy = key;
+    setNamesStatus('Reading the item names from ' + source.name + '...');
+    var reader = window.DiscInfo.readerFor(source.blob ? source : { name: source.name, size: source.size, blob: source });
+    return Promise.all([window.DiscInfo.readBootExe(reader), window.LegaiaWasm.load()]).then(function (r) {
+      var exe = r[0];
+      var n = JSON.parse(r[1].save_editor_item_names(exe.bytes, exe.name));
+      n.disc = { name: source.name, size: source.size };
+      state.names = n;
+      storeSet(NAMES_KEY, JSON.stringify(n));
+      storeSet(NAMES_OFF, null);
+      return cachedMeta().then(function (m) {
+        renderNames(m);
+        if (state.listing) render();
+      });
+    }).catch(function (err) {
+      return cachedMeta().then(function (m) {
+        renderNames(m);
+        setNamesStatus('Could not read item names from ' + source.name + ': ' + errText(err)
+          + (state.names ? ' The names already loaded are kept.' : ''), 'bad');
+      });
+    }).then(function () { namesBusy = null; });
+  }
+
+  function namesFromCache() {
+    if (!window.RomCache || !window.RomCache.get) return Promise.resolve();
+    return window.RomCache.get().then(function (rec) {
+      if (rec && rec.blob) return namesFrom(rec);
+    });
+  }
+
+  /* Names on arrival: the stored ones at once, then - unless the visitor chose
+   * Forget names - the site's cached disc when it is not the disc the stored
+   * names came from (a swapped or newly patched disc). */
+  function initNames() {
+    state.names = loadStoredNames();
+    cachedMeta().then(function (m) {
+      renderNames(m);
+      if (!m || !m.name || storeGet(NAMES_OFF)) return;
+      var n = state.names;
+      if (n && n.disc && n.disc.name === m.name && n.disc.size === m.size) return;
+      return namesFromCache();
+    });
+    window.addEventListener('legaia-disc-cache', function (e) {
+      var m = e.detail;
+      if (!m || storeGet(NAMES_OFF)) { renderNames(m); return; }
+      var n = state.names;
+      if (n && n.disc && n.disc.name === m.name && n.disc.size === m.size) { renderNames(m); return; }
+      namesFromCache();
+    });
+  }
+
+  function forgetNames() {
+    state.names = null;
+    storeSet(NAMES_KEY, null);
+    storeSet(NAMES_OFF, '1');
+    cachedMeta().then(function (m) {
+      renderNames(m);
+      if (state.listing) render();
+    });
   }
 
   /* ---------------- events ---------------- */
@@ -346,6 +514,21 @@
       if (e.target.matches('input[data-field]')) onFieldChange(e.target);
     });
     $('se-target').addEventListener('change', renderTargetNote);
+    $('se-names-file').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      /* Names first; then the disc joins the site's cache, as a pick on any
+         disc page does, so the next page needs no pick either. */
+      namesFrom(f).then(function () {
+        if (state.names && state.names.disc.name === f.name && window.RomCache && window.RomCache.put) {
+          return window.RomCache.put(f).catch(function () { /* quota: names still kept */ });
+        }
+      });
+    });
+    $('se-names-cached').addEventListener('click', function () { namesFromCache(); });
+    $('se-names-forget').addEventListener('click', forgetNames);
+    initNames();
     $('se-download').addEventListener('click', download);
     $('se-reset').addEventListener('click', function () {
       if (!state.original) return;

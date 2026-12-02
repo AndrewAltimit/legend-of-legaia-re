@@ -494,12 +494,51 @@
     });
   }
 
+  /* The disc's boot executable, read out of the image sector by sector:
+   * resolves { name, serial, bytes } (`name` as SYSTEM.CNF's BOOT line gives
+   * it), or rejects with a sentence for the page. Costs the volume
+   * descriptor, the root directory, SYSTEM.CNF and the executable's own
+   * sectors - well under a megabyte of a 700 MB image. */
+  function readBootExe(reader) {
+    return reader.read(0, Math.min(reader.size, 0x80c + 4)).then(function (head) {
+      return detectMode(head, reader);
+    }).then(function (mode) {
+      if (mode !== 'bin2352' && mode !== 'iso2048') {
+        throw new Error('this is not a disc image (.bin or .iso)');
+      }
+      var readSectors = makeSectorReader(reader, mode);
+      return readSectors(16, 1).then(function (pvd) {
+        if (ascii(pvd, 1, 6) !== 'CD001') throw new Error('no ISO9660 volume on this image');
+        var rootLba = u32le(pvd, 156 + 2);
+        var rootSize = u32le(pvd, 156 + 10);
+        var rootSectors = Math.max(1, Math.min(16, Math.ceil(rootSize / DATA)));
+        return readSectors(rootLba, rootSectors).then(function (rootBuf) {
+          var files = parseDirRecords(rootBuf.subarray(0, rootSize));
+          var sysCnf = findFile(files, 'SYSTEM.CNF');
+          if (!sysCnf) throw new Error('no SYSTEM.CNF: not a PlayStation disc');
+          return readSectors(sysCnf.lba, 1).then(function (b) {
+            var m = /BOOT\s*=\s*cdrom:\\?([^\s;]+)/i.exec(ascii(b, 0, sysCnf.size || DATA));
+            if (!m) throw new Error('SYSTEM.CNF names no boot executable');
+            var exeName = m[1].replace(/^.*\\/, '');
+            var exe = findFile(files, exeName);
+            if (!exe) throw new Error(exeName + ' is not on this disc');
+            if (exe.size > 4 * 1024 * 1024) throw new Error(exeName + ' is too large to be the game');
+            return readSectors(exe.lba, Math.ceil(exe.size / DATA)).then(function (bytes) {
+              return { name: exeName, serial: serialFromExeName(exeName), bytes: bytes.subarray(0, exe.size) };
+            });
+          });
+        });
+      });
+    });
+  }
+
   // ---------------------------------------------------------------------
   // Browser layer: reader over a Blob, panel rendering, RomCache hook.
   // ---------------------------------------------------------------------
   if (typeof window === 'undefined') {
     module.exports = {
       identify: identify,
+      readBootExe: readBootExe,
       serialFromExeName: serialFromExeName,
       KNOWN_BUILDS: KNOWN_BUILDS,
       makeSha: makeSha,
@@ -860,6 +899,8 @@
 
   window.DiscInfo = {
     identify: identify,
+    readBootExe: readBootExe,
+    readerFor: readerFromSource,
     onDisc: onDisc,
     clearFor: clearFor,
     attachInput: attachInput,

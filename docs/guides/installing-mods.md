@@ -263,6 +263,14 @@ download keeps the format you opened; you can pick another, a card as one
 save or a save as a card. `.vmp` and `.psv` files are signed by the console, so
 an edited one is downloaded as a raw card or a `.mcs` for an emulator instead.
 
+Items are listed by number until the page has your disc: the item names are
+the game's text, so the site carries none and reads them from your own
+image. Pick your `.bin` under *Item names*, or the page uses the disc this
+browser already holds from the ROM patcher or another page. Only the game's
+executable is read out of the image, and the names are kept in the browser
+(*Forget names* deletes them). A patched or translated disc gives the names
+it uses.
+
 ### Coins lost to an older Delilas Challenge
 
 An older build of the Delilas Challenge broke the casino coin count when you
