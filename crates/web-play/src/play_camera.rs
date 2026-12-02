@@ -77,7 +77,7 @@ impl LegaiaRuntime {
     /// Read-only sibling: [`Self::cutscene_owns_frame`] answers the gate
     /// alone, for the exports that need the answer without advancing the
     /// glide - this one is a per-frame STEP, not a query.
-    fn resolve_camera_frame(&mut self) -> FieldCameraFrame {
+    pub(crate) fn resolve_camera_frame(&mut self) -> FieldCameraFrame {
         if self.scene_host.host().is_none() {
             return FieldCameraFrame::HostDebugOrbit;
         }

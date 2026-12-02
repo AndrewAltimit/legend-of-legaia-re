@@ -1163,13 +1163,9 @@ impl PlayWindowApp {
 const NPC_POSE_CACHE_CAP: usize = 4096;
 
 /// A posed field actor's vertices placed through the GTE's integer pipeline
-/// (`legaia_render_kernels::gte::field_actor_bones`), handed back in the
-/// world space the frame's camera draws: the eye-space point less the field
-/// base matrix's scale, through the inverse of the camera's view.
-pub(super) struct ExactActorPlace {
-    gte: legaia_render_kernels::gte::FieldGteView,
-    view_inv: glam::Mat4,
-}
+/// (`legaia_render_kernels::gte::ActorGtePlace`, the placement the play page
+/// takes too).
+pub(super) struct ExactActorPlace(legaia_render_kernels::gte::ActorGtePlace);
 
 impl PlayWindowApp {
     /// The GTE placement this redraw's field bodies take: PSX mode, a field
@@ -1184,42 +1180,18 @@ impl PlayWindowApp {
             && std::env::var_os("LEGAIA_DIAG_FLOAT_ACTORS").is_none())
         .then_some(self.last_frame_field_view)
         .flatten()
-        .map(ExactActorPlace::new)
+        .map(|v| ExactActorPlace(legaia_render_kernels::gte::ActorGtePlace::new(&v)))
     }
 }
 
 impl ExactActorPlace {
-    pub(super) fn new(view: legaia_engine_camera::psx_camera::FieldCameraView) -> Self {
-        use legaia_engine_camera::psx_camera::{
-            WORLD_FLIP, camera_rotation, mat4_mul, mat4_translation,
-        };
-        let r = camera_rotation(view.pitch, view.yaw, view.roll);
-        let v = mat4_mul(
-            &mat4_translation(view.tr_eye),
-            &mat4_mul(
-                &r,
-                &mat4_mul(
-                    &mat4_translation([-view.focus[0], -view.focus[1], -view.focus[2]]),
-                    &WORLD_FLIP,
-                ),
-            ),
-        );
-        Self {
-            gte: legaia_render_kernels::gte::FieldGteView::from_field_view(
-                &view,
-                legaia_engine_camera::projection::GTE_OFY as i32,
-            ),
-            view_inv: glam::Mat4::from_cols_array(&v).inverse(),
-        }
-    }
-
     /// The GTE state of each object of the body `pose` stands in.
     pub(super) fn bones(
         &self,
         pose: &legaia_engine_core::world::NpcDrawPose,
         bones: &[([i16; 3], [i16; 3])],
     ) -> Vec<legaia_render_kernels::gte::ActorGteBone> {
-        self.bones_at(
+        self.0.bones_at(
             pose.pos,
             [pose.pitch, pose.yaw, pose.roll],
             pose.scale,
@@ -1227,8 +1199,7 @@ impl ExactActorPlace {
         )
     }
 
-    /// [`Self::bones`] from the actor's world position, angle triple
-    /// (`+0x24..+0x28`) and render scale.
+    /// [`legaia_render_kernels::gte::ActorGtePlace::bones_at`].
     pub(super) fn bones_at(
         &self,
         pos: [f32; 3],
@@ -1236,29 +1207,15 @@ impl ExactActorPlace {
         scale: f32,
         bones: &[([i16; 3], [i16; 3])],
     ) -> Vec<legaia_render_kernels::gte::ActorGteBone> {
-        legaia_render_kernels::gte::field_actor_bones(
-            &self.gte,
-            pos.map(|c| c.round() as i16),
-            angles.map(|a| a as i16),
-            (scale * 4096.0).round() as u16,
-            bones,
-        )
+        self.0.bones_at(pos, angles, scale, bones)
     }
 
-    /// Where vertex `v` of an object with GTE state `bone` stands in world
-    /// space; an object past the clip's bones stands at the origin, as the
-    /// count-equality contract leaves no such object drawn.
+    /// [`legaia_render_kernels::gte::ActorGtePlace::world`].
     pub(super) fn world(
         &self,
         bone: Option<&legaia_render_kernels::gte::ActorGteBone>,
         v: [i16; 3],
     ) -> [f32; 3] {
-        let Some(b) = bone else {
-            return [0.0; 3];
-        };
-        let k = 4096.0 / f32::from(legaia_render_kernels::gte::FIELD_BASE_Q12);
-        let e = b.eye_point(v).map(|c| c as f32 * k);
-        let w = self.view_inv * glam::Vec4::new(e[0], e[1], e[2], 1.0);
-        [w.x, -w.y, w.z]
+        self.0.world(bone, v)
     }
 }

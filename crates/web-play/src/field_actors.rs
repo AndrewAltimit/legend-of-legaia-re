@@ -688,23 +688,11 @@ impl FieldActors {
     /// Current pose of catalog entry `i`'s live clip, 6 `i32` per bone, read
     /// without advancing the playhead. Empty with no live clip.
     pub fn live_bones(&self, i: u32, host: Option<&SceneHost>) -> Vec<i32> {
-        let Some(e) = self.entry(i) else {
+        let Some(bones) = self.live_bone_outputs(i, host) else {
             return Vec::new();
         };
-        let slot = e.placement.index as u8;
-        let Some(c) = self.clips.get(&slot) else {
-            return Vec::new();
-        };
-        let mut pose = host
-            .and_then(|h| h.world.field_npc_drawn_clip_cursor(slot))
-            .map_or_else(|| c.player.current_pose(), |d| c.player.drawn_pose(d));
-        // The script's look rotation on one object (`4C 45`), the kernel the
-        // native window folds into the same pose.
-        if let Some(l) = look_of(host, slot) {
-            legaia_engine_field::actor_look::apply_look(&mut pose.bone_outputs, l);
-        }
-        let mut out = Vec::with_capacity(pose.bone_outputs.len() * 6);
-        for (t, r) in pose.bone_outputs {
+        let mut out = Vec::with_capacity(bones.len() * 6);
+        for (t, r) in bones {
             out.extend([
                 t[0] as i32,
                 t[1] as i32,
@@ -715,6 +703,61 @@ impl FieldActors {
             ]);
         }
         out
+    }
+
+    /// [`Self::live_bones`] as the clip sampler's `(translation, angles)`
+    /// pairs, the look rotation folded in. `None` with no live clip.
+    pub fn live_bone_outputs(
+        &self,
+        i: u32,
+        host: Option<&SceneHost>,
+    ) -> Option<Vec<([i16; 3], [i16; 3])>> {
+        let e = self.entry(i)?;
+        let slot = e.placement.index as u8;
+        let c = self.clips.get(&slot)?;
+        let mut pose = host
+            .and_then(|h| h.world.field_npc_drawn_clip_cursor(slot))
+            .map_or_else(|| c.player.current_pose(), |d| c.player.drawn_pose(d));
+        // The script's look rotation on one object (`4C 45`), the kernel the
+        // native window folds into the same pose.
+        if let Some(l) = look_of(host, slot) {
+            legaia_engine_field::actor_look::apply_look(&mut pose.bone_outputs, l);
+        }
+        Some(pose.bone_outputs)
+    }
+
+    /// Catalog entry `i`'s corners placed where the GTE puts them through
+    /// `place` (`legaia_render_kernels::gte::ActorGtePlace`, the native
+    /// window's PSX-mode NPC placement), raw Y-down world space, flat:
+    /// `base` / `object_ids` the page's object-local mesh. Empty while the
+    /// entry has no live clip or is not drawn.
+    pub fn exact_positions(
+        &self,
+        host: &SceneHost,
+        place: &legaia_render_kernels::gte::ActorGtePlace,
+        i: u32,
+        base: &[f32],
+        object_ids: &[u32],
+    ) -> Vec<f32> {
+        let Some(e) = self.entry(i) else {
+            return Vec::new();
+        };
+        let slot = e.placement.index as u8;
+        let spawn = (e.placement.world_x, e.placement.world_z);
+        let (Some(pose), Some(bones)) = (
+            host.world.field_npc_drawn_pose(slot, spawn),
+            self.live_bone_outputs(i, Some(host)),
+        ) else {
+            return Vec::new();
+        };
+        let gte = place.bones_at(
+            pose.pos,
+            [pose.pitch, pose.yaw, pose.roll],
+            pose.scale,
+            &bones,
+        );
+        let corners: Vec<[f32; 3]> = base.as_chunks::<3>().0.to_vec();
+        place.place_vertices(&gte, &corners, object_ids)
     }
 
     /// `[x, y, z, facing, ...]` per catalog entry from the world: live

@@ -96,6 +96,97 @@ pub fn field_actor_bones(
         .collect()
 }
 
+/// A posed field actor's vertices placed through the GTE's integer pipeline
+/// ([`field_actor_bones`]) and handed back in the raw Y-down world space the
+/// hosts' camera draws: the eye-space point less the field base matrix's
+/// scale, through the inverse of the camera's `f32` view
+/// ([`legaia_engine_camera::psx_camera::psx_camera_vp`] without its
+/// projection). A body placed this way draws through the camera alone. Both
+/// hosts place through this one type: the native window from its posed
+/// builders' hook, the play page from its mesh's object-local corners
+/// ([`Self::place_vertices`]).
+#[derive(Debug, Clone, Copy)]
+pub struct ActorGtePlace {
+    gte: FieldGteView,
+    view_inv: glam::Mat4,
+}
+
+impl ActorGtePlace {
+    /// The placement through the frame's camera `view`.
+    pub fn new(view: &legaia_engine_camera::psx_camera::FieldCameraView) -> Self {
+        use legaia_engine_camera::psx_camera::{
+            WORLD_FLIP, camera_rotation, mat4_mul, mat4_translation,
+        };
+        let r = camera_rotation(view.pitch, view.yaw, view.roll);
+        let v = mat4_mul(
+            &mat4_translation(view.tr_eye),
+            &mat4_mul(
+                &r,
+                &mat4_mul(
+                    &mat4_translation([-view.focus[0], -view.focus[1], -view.focus[2]]),
+                    &WORLD_FLIP,
+                ),
+            ),
+        );
+        Self {
+            gte: FieldGteView::from_field_view(
+                view,
+                legaia_engine_camera::projection::GTE_OFY as i32,
+            ),
+            view_inv: glam::Mat4::from_cols_array(&v).inverse(),
+        }
+    }
+
+    /// The GTE state of each object of a body at world position `pos`
+    /// (raw, Y down), angle triple `angles` (`+0x24..+0x28`) and render scale
+    /// `scale` (`1.0` = `0x1000`).
+    pub fn bones_at(
+        &self,
+        pos: [f32; 3],
+        angles: [u16; 3],
+        scale: f32,
+        bones: &[([i16; 3], [i16; 3])],
+    ) -> Vec<ActorGteBone> {
+        field_actor_bones(
+            &self.gte,
+            pos.map(|c| c.round() as i16),
+            angles.map(|a| a as i16),
+            (scale * 4096.0).round() as u16,
+            bones,
+        )
+    }
+
+    /// Where vertex `v` of an object with GTE state `bone` stands in raw world
+    /// space; an object past the clip's bones stands at the origin, as the
+    /// count-equality contract leaves no such object drawn.
+    pub fn world(&self, bone: Option<&ActorGteBone>, v: [i16; 3]) -> [f32; 3] {
+        let Some(b) = bone else {
+            return [0.0; 3];
+        };
+        let k = 4096.0 / f32::from(super::FIELD_BASE_Q12);
+        let e = b.eye_point(v).map(|c| c as f32 * k);
+        let w = self.view_inv * glam::Vec4::new(e[0], e[1], e[2], 1.0);
+        [w.x, -w.y, w.z]
+    }
+
+    /// Every corner of a mesh placed in raw world space, flat `[x, y, z]`:
+    /// `base` the object-local corners (whole units), `object_ids` each
+    /// corner's object - the play page's mesh layout.
+    pub fn place_vertices(
+        &self,
+        bones: &[ActorGteBone],
+        base: &[[f32; 3]],
+        object_ids: &[u32],
+    ) -> Vec<f32> {
+        let mut out = Vec::with_capacity(base.len() * 3);
+        for (i, p) in base.iter().enumerate() {
+            let bone = object_ids.get(i).and_then(|&o| bones.get(o as usize));
+            out.extend(self.world(bone, p.map(|c| c.round() as i16)));
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -34,6 +34,7 @@ use legaia_engine_scene::scene::{ProtIndex, Scene};
 use legaia_engine_scene::scene_resources::SceneResources;
 
 mod dynamic_actor_mesh;
+mod exact_actors;
 mod field_mesh;
 mod npc_exports;
 mod placements;

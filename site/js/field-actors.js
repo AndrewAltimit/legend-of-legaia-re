@@ -164,6 +164,7 @@
       morph_base: f('morph_base'),
       shatter_states: f('shatter_states'),
       shatter: f('shatter'),
+      exact_positions: f('exact_positions'),
     };
   }
 
@@ -293,8 +294,26 @@
       let posed = false;
       let deferred = null;
       let deferredReach = 0;
+      /* PSX mode (`opts.exact`): the engine places the corners where the GTE
+       * puts them, in world space (`exact_positions`, the native window's
+       * `npc_exact` through the one kernel `ActorGtePlace`), and the draw
+       * goes through the camera alone. Recomputed every frame: the GTE's
+       * truncations move with the camera. Empty = pose as below. */
+      let exactPlaced = false;
+      if (o.exact && a.exact_positions && !(shatterStates && shatterStates[n.i])) {
+        const ex = a.exact_positions(n.i, n.base, n.objectIds);
+        if (ex.length && ex.length === n.base.length) {
+          renderer.updateSceneMeshPositions(n.meshId, ex);
+          exactPlaced = true;
+          n.lastFrame = undefined;
+          n.lastGen = undefined;
+          n.heldBones = null;
+        }
+      }
       const cs = n.i * CLIP_STATE_STRIDE;
-      if (clipStates && cs + CLIP_STATE_STRIDE <= clipStates.length) {
+      if (exactPlaced) {
+        /* placed above */
+      } else if (clipStates && cs + CLIP_STATE_STRIDE <= clipStates.length) {
         const f = clipStates[cs];
         /* The clip's identity plus the look key's two halves
          * (`ActorLook::pose_key_bits`): a re-target, or a head turning on a
@@ -416,6 +435,8 @@
           actorDraw.x, actorDraw.y, actorDraw.z,
           actorDraw.rotX, yaw * A2R, actorDraw.rotZ, actorDraw.scale);
       }
+      /* Placed corners are world space: the model is the frame flip alone. */
+      if (exactPlaced) actorDraw.model = placementModelEuler(0, 0, 0, 0, 0, 0, 1);
       draws.push(actorDraw);
     }
   }

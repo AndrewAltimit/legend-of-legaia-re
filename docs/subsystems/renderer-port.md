@@ -492,8 +492,8 @@ cracks.
 
 ### A posed body stands where the GTE puts it
 
-In PSX mode the native window places every vertex of a posed field body (the
-placed NPCs and the player) where
+In PSX mode both hosts place every vertex of a posed field body (the placed
+NPCs and the player) where
 retail's integer pipeline puts it, not where the `f32` skin and model matrix
 do. The actor draw walk `FUN_8001ADA4` runs `MVMVA` (`sf = 1`) of the actor's
 world position through the camera matrix into its eye-space translation
@@ -505,13 +505,20 @@ the TMD renderer's `RTPS`. Every one of those steps truncates toward minus
 infinity, so each translation sits up to a whole eye unit below the exact
 value, and at a close-up's depth the sum is about half a stage pixel on every
 edge of a character. Port: `legaia_render_kernels::gte::field_actor_bones`
-(the per-object `RT` / `TR`), `tmd_to_vram_mesh_posed_with` /
-`tmd_to_color_mesh_posed_with` (the posed builders with each vertex placed
-by a hook), and the window's `ExactActorPlace`, which hands the eye-space
+(the per-object `RT` / `TR`) and `ActorGtePlace`, which hands each eye-space
 point back through the inverse of the frame's camera view so the body draws
-through the camera alone. The placement moves with the camera, so the NPCs'
-meshes are rebuilt every redraw (`npc_exact`) instead of memoised per pose;
-`LEGAIA_DIAG_FLOAT_ACTORS=1` keeps the `f32` skin as a probe.
+through the camera alone. The window places through its posed builders' hook
+(`tmd_to_vram_mesh_posed_with` / `tmd_to_color_mesh_posed_with`); the play
+page asks `play_npc_exact_positions` / `player_exact_positions` over its
+object-local mesh and draws the answer under the frame flip alone
+(`field-actors.js`, `play-view-frame.js`). `web-play`'s
+`both_hosts_place_a_body_on_the_same_corners` holds the two on the same
+corners, and the host pair's `town_walk` and `dialog` under `--mode retail`
+read `0.00%` apart (`0.04%` with the page alone on the `f32` skin). The
+placement moves with the camera, so the window rebuilds its NPC meshes every
+redraw (`npc_exact`) instead of memoising them per pose.
+`LEGAIA_DIAG_FLOAT_ACTORS=1` keeps the window on the `f32` skin as a probe,
+`window.__psxFloatActors = true` the page.
 
 Measured on `town0e_epilogue_mei_closeup` against the packets on the state's
 own ordering tables (`LEGAIA_DIAG_DRAW_TRIS` beside `mednafen-state
@@ -524,8 +531,7 @@ integer and all but one `y`. The image score goes from `.968` to
 `.978` to `1`, `urudre2_king_nebular_dialog` `.980` to `.996`) and the largest
 fall is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands between
 the two ordering tables' turn phases either way). The dance floor's bodies, the world
-map's player and battle bodies still draw through the `f32` skin, and so does
-the play page.
+map's player and battle bodies still draw through the `f32` skin.
 
 ### The field sorts by each primitive's link
 
