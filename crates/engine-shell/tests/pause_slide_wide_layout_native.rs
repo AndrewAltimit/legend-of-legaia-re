@@ -9,10 +9,11 @@
 //! the stage before the layout moved it, a window sliding in showed the
 //! trimmed part as a cutout inside the wide frame.
 //!
-//! What is pinned, at 16:9 under Wide Large, opening the Status screen and
-//! backing out: every chrome quad drawn mid-slide is either a whole piece
-//! (one a settled frame draws) or trimmed only where another drawn quad
-//! covers the part it lost, or past the surface's edge.
+//! What is pinned, under Wide Large at 1708x960, 1280x720 and 2560x1080,
+//! opening the Items, Magic, Equip and Status screens and backing out of
+//! each: every chrome quad drawn mid-slide is either a whole piece (one a
+//! settled frame draws) or trimmed only where another drawn quad covers the
+//! part it lost, or past the surface's edge.
 //!
 //! Skips + passes when `LEGAIA_DISC_BIN` is unset.
 
@@ -22,13 +23,14 @@ use std::collections::HashSet;
 const SURFACE: (u32, u32) = (1708, 960);
 const TRIANGLE: u16 = 0x1000;
 const DOWN: u16 = 0x0040;
+const UP: u16 = 0x0010;
 const CROSS: u16 = 0x4000;
 const CIRCLE: u16 = 0x2000;
 
 type Quad = ([i32; 4], [u32; 4]);
 
-fn chrome(w: &HeadlessPlayWindow) -> Vec<Quad> {
-    w.overlay_chrome_quads(SURFACE.0, SURFACE.1)
+fn chrome(w: &HeadlessPlayWindow, surface: (u32, u32)) -> Vec<Quad> {
+    w.overlay_chrome_quads(surface.0, surface.1)
         .into_iter()
         .filter(|(d, _)| d[2] > 0 && d[3] > 0)
         .collect()
@@ -37,8 +39,8 @@ fn chrome(w: &HeadlessPlayWindow) -> Vec<Quad> {
 /// Pixels a trimmed quad lost that no other quad covers, inside the surface.
 /// A quad is trimmed when its source rect is no whole piece of `whole`; its
 /// whole piece is the smallest that holds its source rect.
-fn holes(frame: &[Quad], whole: &HashSet<[u32; 4]>) -> i64 {
-    let (w, h) = (SURFACE.0 as i64, SURFACE.1 as i64);
+fn holes(frame: &[Quad], whole: &HashSet<[u32; 4]>, surface: (u32, u32)) -> i64 {
+    let (w, h) = (surface.0 as i64, surface.1 as i64);
     let mut cover = vec![0u16; (w * h) as usize];
     for (d, _) in frame {
         let d = d.map(i64::from);
@@ -85,6 +87,67 @@ fn holes(frame: &[Quad], whole: &HashSet<[u32; 4]>) -> i64 {
     lost
 }
 
+/// Open the root list's `row`th screen and back out, on a `surface` frame:
+/// the failures, each `(screen, press, frame, pixels)`.
+fn slide_failures(
+    w: &mut HeadlessPlayWindow,
+    surface: (u32, u32),
+    row: usize,
+    screen: &str,
+) -> Vec<String> {
+    let press = |w: &mut HeadlessPlayWindow, pad: u16, settle: usize| {
+        for _ in 0..4 {
+            w.display_frame(pad, 1);
+        }
+        for _ in 0..settle {
+            w.display_frame(0, 1);
+        }
+    };
+    for _ in 0..row {
+        press(w, DOWN, 12);
+    }
+    let mut failures = Vec::new();
+    for (pad, name) in [(CROSS, "open"), (CIRCLE, "back out")] {
+        let mut settled: Vec<Vec<Quad>> = Vec::new();
+        for _ in 0..12 {
+            w.display_frame(0, 1);
+            settled.push(chrome(w, surface));
+        }
+        let mut slide = Vec::new();
+        for f in 0..30 {
+            w.display_frame(if f < 4 { pad } else { 0 }, 1);
+            slide.push(chrome(w, surface));
+        }
+        for _ in 0..30 {
+            w.display_frame(0, 1);
+            settled.push(chrome(w, surface));
+        }
+        let moving = slide.windows(2).filter(|p| p[0] != p[1]).count();
+        assert!(
+            moving >= 8,
+            "{screen} {name}: the windows slide ({moving} frames)"
+        );
+        let whole: HashSet<[u32; 4]> = settled.iter().flatten().map(|(_, s)| *s).collect();
+        let lost: Vec<(usize, i64)> = slide
+            .iter()
+            .enumerate()
+            .map(|(f, q)| (f, holes(q, &whole, surface)))
+            .filter(|&(_, n)| n > 16)
+            .collect();
+        if !lost.is_empty() {
+            failures.push(format!(
+                "{screen} {name} {}x{}: chrome lost mid-slide with nothing over it, (frame, pixels): {lost:?}",
+                surface.0, surface.1
+            ));
+        }
+    }
+    // Back on the root list's first row.
+    for _ in 0..row {
+        press(w, UP, 12);
+    }
+    failures
+}
+
 #[test]
 fn native_wide_layout_menu_windows_slide_whole_or_skip() {
     let Some(disc) = std::env::var("LEGAIA_DISC_BIN")
@@ -102,47 +165,24 @@ fn native_wide_layout_menu_windows_slide_whole_or_skip() {
     for _ in 0..0x80 {
         w.display_frame(0, 1);
     }
-    let press = |w: &mut HeadlessPlayWindow, pad: u16, settle: usize| {
-        for _ in 0..4 {
-            w.display_frame(pad, 1);
-        }
-        for _ in 0..settle {
-            w.display_frame(0, 1);
-        }
-    };
-    press(&mut w, TRIANGLE, 90);
-    assert!(!chrome(&w).is_empty(), "the pause menu draws its chrome");
-    // The root list's fourth row is Status; then back out to the root.
-    for _ in 0..3 {
-        press(&mut w, DOWN, 12);
+    for _ in 0..4 {
+        w.display_frame(TRIANGLE, 1);
     }
-    for (pad, name) in [(CROSS, "open Status"), (CIRCLE, "back out")] {
-        let mut settled: Vec<Vec<Quad>> = Vec::new();
-        for _ in 0..12 {
-            w.display_frame(0, 1);
-            settled.push(chrome(&w));
-        }
-        let mut slide = Vec::new();
-        for f in 0..30 {
-            w.display_frame(if f < 4 { pad } else { 0 }, 1);
-            slide.push(chrome(&w));
-        }
-        for _ in 0..30 {
-            w.display_frame(0, 1);
-            settled.push(chrome(&w));
-        }
-        let moving = slide.windows(2).filter(|p| p[0] != p[1]).count();
-        assert!(moving >= 8, "{name}: the windows slide ({moving} frames)");
-        let whole: HashSet<[u32; 4]> = settled.iter().flatten().map(|(_, s)| *s).collect();
-        let lost: Vec<(usize, i64)> = slide
-            .iter()
-            .enumerate()
-            .map(|(f, q)| (f, holes(q, &whole)))
-            .filter(|&(_, n)| n > 16)
-            .collect();
-        assert!(
-            lost.is_empty(),
-            "{name}: chrome lost mid-slide with nothing over it, (frame, pixels): {lost:?}"
-        );
+    for _ in 0..90 {
+        w.display_frame(0, 1);
     }
+    assert!(
+        !chrome(&w, SURFACE).is_empty(),
+        "the pause menu draws its chrome"
+    );
+    let mut failures = Vec::new();
+    // Items, Magic, Equip (its main window over the item list's lower
+    // span) and Status, each at 16:9 (the stage's scale at 720 lines, the
+    // larger one at 960) and 21:9.
+    for surface in [SURFACE, (1280, 720), (2560, 1080)] {
+        for (row, screen) in [(0, "Items"), (1, "Magic"), (2, "Equip"), (3, "Status")] {
+            failures.extend(slide_failures(&mut w, surface, row, screen));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

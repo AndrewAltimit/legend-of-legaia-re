@@ -1237,10 +1237,16 @@ keep a window's draws whole while any of it is on the stage and drop them
 once it is wholly off (`pause_menu::clip_to_stage_by_window`; a draw in no
 window still trims to the stage), and the screen carry leaves the overlap to
 after the layout (`PauseScreenCarry::set_defer_occlusion`), which cuts each
-draw under every lower-id window where both were placed and only as far as
-the covering window draws (`pause_menu::occlude_placed`). The original layout,
-and a frame with no room to rearrange, keep the stage clip and the stage-space
-cut.
+text draw under every lower-id window where both were placed and only as far
+as the covering window draws (`pause_menu::occlude_placed`). Sprites are not
+cut but stacked: the carry's sprite draws are reordered so the higher ids
+draw first and the lowest last, on top. A cut keeps only one part of the draw
+it splits (the lists are placed in place), and on a 720-line surface the
+window sliding in over a corner of a fill tile split it, leaving a black
+strip where nothing covered it. Each placed window's frame is read off the
+box its draws span before and after the layout, to the surface pixel. The
+original layout, and a frame with no room to rearrange, keep the stage clip
+and the stage-space cut.
 
 The carry gives each draw of the leaving screen to the window it rides out
 with. Where two closing windows' frames overlap at rest (the Equip page's

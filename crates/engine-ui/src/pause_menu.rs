@@ -2343,6 +2343,7 @@ mod clip_to_stage_tests {
                 before: &before,
                 at: 0,
                 ids: &ids,
+                sprites: false,
             }],
             &frames,
         );
@@ -2355,6 +2356,7 @@ mod clip_to_stage_tests {
                 before: &before,
                 at: 0,
                 ids: &ids,
+                sprites: false,
             }],
             &frames,
         );
@@ -2363,6 +2365,36 @@ mod clip_to_stage_tests {
             ((50, 10, 75, 10), (25, 0, 75, 10))
         );
         assert_eq!(placed[0].dst, (0, 0, 50, 40), "the lower id is never cut");
+    }
+
+    /// A sprite list stacks its windows by order: the lower id last, on
+    /// top, and nothing cut, so no part of a draw a cover would split is
+    /// dropped. A draw in no window keeps its place after the draw before it.
+    #[test]
+    fn sprites_stack_by_id_and_are_never_cut() {
+        let frames = [(3, (40, 0, 20, 40)), (9, (0, 0, 100, 40))];
+        let before = vec![
+            quad((40, 0, 20, 40), (0, 0, 20, 40)),
+            quad((0, 10, 100, 10), (0, 0, 100, 10)),
+            quad((0, 20, 8, 8), (0, 0, 8, 8)),
+        ];
+        let ids = [Some(3), Some(9), None];
+        let mut placed = before.clone();
+        occlude_placed(
+            &mut [PlacedList {
+                placed: &mut placed,
+                before: &before,
+                at: 0,
+                ids: &ids,
+                sprites: true,
+            }],
+            &frames,
+        );
+        assert_eq!(
+            placed.iter().map(|d| d.dst).collect::<Vec<_>>(),
+            vec![(0, 10, 100, 10), (0, 20, 8, 8), (40, 0, 20, 40)],
+            "window 9's draws first, whole; window 3's last"
+        );
     }
 }
 
@@ -2617,6 +2649,13 @@ impl PauseScreenCarry {
         self.defer = on;
     }
 
+    /// Whether the last [`Self::frame`] was a press frame, its list the
+    /// screen the press left, whole ([`Self::carried`] counts only the
+    /// draws riding closing windows).
+    pub fn held_press_frame(&self) -> bool {
+        self.held
+    }
+
     /// The last deferred [`Self::frame`]'s windows: each output draw's
     /// window and every window's frame on the stage (surface pixels). Empty
     /// when the frame cut on the stage or carried nothing.
@@ -2650,20 +2689,44 @@ pub struct PlacedList<'a> {
 /// ([`PauseScreenCarry::set_defer_occlusion`]). Retail draws the lowest id
 /// on top, and the hosts draw every text quad after every sprite.
 ///
-/// Each window's place is read off one of its draws, before the layout and
-/// after: the layout moves a window as a whole, by one scale and offset.
-/// `frames` are [`PauseScreenCarry::placed_windows`]'s. A draw a cover
-/// would split in two keeps its larger part: the lists are placed in
-/// place, so no draw can be added.
+/// Each window's place is read off the box its draws span, before the
+/// layout and after: the layout moves a window as a whole, by one scale and
+/// offset. `frames` are [`PauseScreenCarry::placed_windows`]'s. A sprite
+/// list ([`PlacedList::sprites`]) is stacked by reordering instead, the
+/// lowest id drawn last. In a text list a draw a cover would split in two
+/// keeps its larger part: the lists are placed in place, so no draw can be
+/// added.
 pub fn occlude_placed(lists: &mut [PlacedList<'_>], frames: &[WindowFrame]) {
     if frames.is_empty() {
         return;
     }
-    // Each window's frame where the layout put it: the scale and offset
-    // most of its draws agree on (a draw the stage clip trimmed reads
-    // another).
+    // Each window's frame where the layout put it, read off the box its
+    // draws span before the layout and after: the layout moves a window
+    // whole, and its border pieces stand on its frame, so the frame lands
+    // where they do to the surface pixel. Read off a scale and offset
+    // (rounded to a 64th and a pixel, voted over the draws) it missed by a
+    // pixel or more where the layout's scale is no 64th (the half-pixel
+    // step over a stage scale of 3 on a 720-line surface), and the cut ran
+    // past the covering window's edge: a hairline cut into the window
+    // under it, with nothing over it.
     let placed_frame = |id: usize, f: (i32, i32, i32, i32), lists: &[PlacedList<'_>]| {
-        let mut votes: std::collections::HashMap<(i32, i32, i32), usize> = Default::default();
+        let grow = |u: Option<[i32; 4]>, d: &TextDraw| {
+            let r = [
+                d.dst.0,
+                d.dst.1,
+                d.dst.0 + d.dst.2 as i32,
+                d.dst.1 + d.dst.3 as i32,
+            ];
+            Some(u.map_or(r, |u| {
+                [
+                    u[0].min(r[0]),
+                    u[1].min(r[1]),
+                    u[2].max(r[2]),
+                    u[3].max(r[3]),
+                ]
+            }))
+        };
+        let (mut before, mut after) = (None, None);
         for l in lists {
             for (k, wid) in l.ids.iter().enumerate() {
                 if *wid != Some(id) {
@@ -2676,24 +2739,23 @@ pub fn occlude_placed(lists: &mut [PlacedList<'_>], frames: &[WindowFrame]) {
                 if a.dst.2 == 0 || a.dst.3 == 0 || b.dst.2 == 0 || b.dst.3 == 0 {
                     continue;
                 }
-                let k = b.dst.2 as f32 / a.dst.2 as f32;
-                let ox = b.dst.0 as f32 - a.dst.0 as f32 * k;
-                let oy = b.dst.1 as f32 - a.dst.1 as f32 * k;
-                let key = (
-                    (k * 64.0).round() as i32,
-                    ox.round() as i32,
-                    oy.round() as i32,
-                );
-                *votes.entry(key).or_default() += 1;
+                before = grow(before, a);
+                after = grow(after, b);
             }
         }
-        let ((k64, ox, oy), _) = votes.into_iter().max_by_key(|&(key, n)| (n, key))?;
-        let k = k64 as f32 / 64.0;
-        let (ox, oy) = (ox as f32, oy as f32);
-        let x0 = (f.0 as f32 * k + ox).round() as i32;
-        let y0 = (f.1 as f32 * k + oy).round() as i32;
-        let x1 = ((f.0 + f.2) as f32 * k + ox).round() as i32;
-        let y1 = ((f.1 + f.3) as f32 * k + oy).round() as i32;
+        let (a, b) = (before?, after?);
+        let ratio = |b0: i32, b1: i32, a0: i32, a1: i32| {
+            (a1 > a0).then(|| (b1 - b0) as f32 / (a1 - a0) as f32)
+        };
+        let kx = ratio(b[0], b[2], a[0], a[2]);
+        let ky = ratio(b[1], b[3], a[1], a[3]);
+        let (kx, ky) = (kx.or(ky)?, ky.or(kx)?);
+        let edge =
+            |at: i32, from: i32, to: i32, k: f32| at + ((to - from) as f32 * k).round() as i32;
+        let x0 = edge(b[0], a[0], f.0, kx);
+        let y0 = edge(b[1], a[1], f.1, ky);
+        let x1 = edge(b[2], a[2], f.0 + f.2, kx);
+        let y1 = edge(b[3], a[3], f.1 + f.3, ky);
         Some((x0, y0, x1 - x0, y1 - y0))
     };
     let placed: Vec<(usize, (i32, i32, i32, i32))> = frames
@@ -2729,6 +2791,29 @@ pub fn occlude_placed(lists: &mut [PlacedList<'_>], frames: &[WindowFrame]) {
         })
         .collect();
     for l in lists.iter_mut() {
+        if l.sprites {
+            // A sprite the cover would split keeps only its larger part (the
+            // list is placed in place, so no draw can be added), and the
+            // part dropped showed where nothing covered it: a window's fill
+            // tile split by the corner of the window coming in over it left
+            // a black strip. Stacked by order instead, nothing is lost. A
+            // draw in no window stays with the draw before it.
+            let n = l.ids.len().min(l.placed.len().saturating_sub(l.at));
+            let mut last = usize::MAX;
+            let mut keyed: Vec<(usize, TextDraw)> = (0..n)
+                .map(|k| {
+                    if let Some(id) = l.ids[k] {
+                        last = id;
+                    }
+                    (last, l.placed[l.at + k])
+                })
+                .collect();
+            keyed.sort_by_key(|&(id, _)| std::cmp::Reverse(id));
+            for (k, (_, d)) in keyed.into_iter().enumerate() {
+                l.placed[l.at + k] = d;
+            }
+            continue;
+        }
         for (k, wid) in l.ids.iter().enumerate() {
             let Some(id) = *wid else { continue };
             let Some(d) = l.placed.get_mut(l.at + k) else {
