@@ -2377,3 +2377,14 @@ changes = [
   ["states/vera_summon_mid_cast/cast_level", -0.0027, -0.003],
   ["states/viguro_summon_mid_cast/cast_level", -0.1297, -0.13],
 ]
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Under PSX rasterisation (opt-in for players, the retail profile here) the play page now places field, battle and dance bodies through the shared GTE fixed-point kernel, so it receives every posed body's placed vertices each frame; the camera moves in all three scenarios, so the bytes cannot be skipped when unchanged. Sending each body's GTE state instead and placing in JS is the follow-up. The bundle grows 0.96% for the wave: the save editor crate, the GTE placement export, the occlusion fade mask export and the gold-rate and layout code. The two native allocation rows sit within 2 allocations of the baseline after the in-place re-placement fix."
+changes = [
+  ["counts/browser/battle/retail/wasm_bytes_per_frame", 117091, 192312],
+  ["counts/browser/cast/retail/wasm_bytes_per_frame", 103708, 140521],
+  ["counts/browser/town01/retail/wasm_bytes_per_frame", 46323, 70216],
+  ["counts/bundle/gzip_bytes", 7612171, 7685671],
+  ["counts/native/battle/retail/allocs_per_frame", 1370.3, 1370.6],
+  ["counts/native/summon_cast/retail/allocs_per_frame", 1390.3, 1392.1],
+]
