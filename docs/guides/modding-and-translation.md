@@ -79,8 +79,11 @@ spell costs, equipment, and code-hook extras (`--equipment-drops`,
 `--flee-exp`, `--enemy-ally`, `--shiny-seru`, ...). Read-only preview
 subcommands - `drops`, `chests`, `steals`, `arts`, `doors`, `shops`,
 `monster-stats`, `spell-costs`, and more - list what a feature would touch
-before you commit. Full feature reference:
-[randomizer.md](../tooling/randomizer.md).
+before you commit. Seedless tuning sliders sit beside them: `--exp-scale` and
+`--gold-scale` (`0.1` to `5`) multiply every monster's EXP and gold, and
+`--enemy-stat-scale` its stats; the port's *EXP rate*, *Gold rate* and
+*Enemy strength* rows do the same without a patched disc. Full feature
+reference: [randomizer.md](../tooling/randomizer.md).
 
 ## 2. The region guard
 
