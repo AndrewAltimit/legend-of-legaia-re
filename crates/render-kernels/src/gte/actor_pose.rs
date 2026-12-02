@@ -75,25 +75,38 @@ pub fn field_actor_bones(
     scale: u16,
     bones: &[([i16; 3], [i16; 3])],
 ) -> Vec<ActorGteBone> {
+    let mut out = Vec::with_capacity(bones.len());
+    field_actor_bones_into(view, pos, angles, scale, bones, &mut out);
+    out
+}
+
+/// [`field_actor_bones`] into a caller's buffer: `out` is cleared and
+/// refilled, so a host that keeps it between frames allocates nothing.
+pub fn field_actor_bones_into(
+    view: &FieldGteView,
+    pos: [i16; 3],
+    angles: [i16; 3],
+    scale: u16,
+    bones: &[([i16; 3], [i16; 3])],
+    out: &mut Vec<ActorGteBone>,
+) {
     let actor = crate::battle_intro::euler_rot_psx((angles[0], angles[1], angles[2]));
     let mut rot = view.rot.mul(&actor);
     if scale != 0x1000 {
         rot = scale_matrix_columns(&rot, [i32::from(scale); 3]);
     }
     let tr = actor_eye_translation(view, pos);
-    bones
-        .iter()
-        .map(|&(t, r)| {
-            let angle = |a: i16| (a as u16) & 0xFFF;
-            ActorGteBone {
-                rot: rot
-                    .mul(&GteMat3::rot_z_psx(angle(r[2])))
-                    .mul(&GteMat3::rot_y_psx(angle(r[1])))
-                    .mul(&GteMat3::rot_x_psx(angle(r[0]))),
-                tr: mvmva(&rot, tr, t),
-            }
-        })
-        .collect()
+    out.clear();
+    out.extend(bones.iter().map(|&(t, r)| {
+        let angle = |a: i16| (a as u16) & 0xFFF;
+        ActorGteBone {
+            rot: rot
+                .mul(&GteMat3::rot_z_psx(angle(r[2])))
+                .mul(&GteMat3::rot_y_psx(angle(r[1])))
+                .mul(&GteMat3::rot_x_psx(angle(r[0]))),
+            tr: mvmva(&rot, tr, t),
+        }
+    }));
 }
 
 /// A posed field actor's vertices placed through the GTE's integer pipeline
@@ -182,13 +195,28 @@ impl ActorGtePlace {
         scale: f32,
         bones: &[([i16; 3], [i16; 3])],
     ) -> Vec<ActorGteBone> {
-        field_actor_bones(
+        let mut out = Vec::with_capacity(bones.len());
+        self.bones_at_into(pos, angles, scale, bones, &mut out);
+        out
+    }
+
+    /// [`Self::bones_at`] into a caller's buffer, cleared and refilled.
+    pub fn bones_at_into(
+        &self,
+        pos: [f32; 3],
+        angles: [u16; 3],
+        scale: f32,
+        bones: &[([i16; 3], [i16; 3])],
+        out: &mut Vec<ActorGteBone>,
+    ) {
+        field_actor_bones_into(
             &self.gte,
             pos.map(|c| c.round() as i16),
             angles.map(|a| a as i16),
             (scale * 4096.0).round() as u16,
             bones,
-        )
+            out,
+        );
     }
 
     /// Where vertex `v` of an object with GTE state `bone` stands in raw world

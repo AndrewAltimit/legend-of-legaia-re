@@ -152,12 +152,33 @@ pub fn rot_zyx(v: [f32; 3], cx: f32, sx: f32, cy: f32, sy: f32, cz: f32, sz: f32
 /// positions in singleton-face bins (which the renderer treats as "fall
 /// back to screen-space derivatives").
 pub(crate) fn compute_smooth_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
+    let mut out = Vec::new();
+    smooth_normals_into(positions, indices, &mut NormalBins::default(), &mut out);
+    out
+}
+
+/// The position bins [`smooth_normals_into`] reuses between calls.
+#[derive(Debug, Clone, Default)]
+pub struct NormalBins(FastMap<(i32, i32, i32), [f32; 3]>);
+
+/// [`compute_smooth_normals`] into a caller's buffers: `out` is cleared and
+/// refilled, and a caller that keeps `out` and `bins` between frames
+/// allocates nothing once they have grown to its largest mesh. Each bin
+/// sums its face normals in the same triangle order, so the normals are the
+/// same bits either way.
+pub(crate) fn smooth_normals_into(
+    positions: &[[f32; 3]],
+    indices: &[u32],
+    bins: &mut NormalBins,
+    out: &mut Vec<[f32; 3]>,
+) {
     type Key = (i32, i32, i32);
     let key_of = |p: &[f32; 3]| -> Key { (p[0] as i32, p[1] as i32, p[2] as i32) };
     // The bins are only ever looked up, never walked, so the hasher cannot
     // change the result: a multiply-rotate hash in place of SipHash.
-    let mut bins: FastMap<Key, [f32; 3]> =
-        FastMap::with_capacity_and_hasher(positions.len(), Default::default());
+    let bins = &mut bins.0;
+    bins.clear();
+    bins.reserve(positions.len());
     for tri in indices.as_chunks::<3>().0 {
         let (a, b, c) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
         if a >= positions.len() || b >= positions.len() || c >= positions.len() {
@@ -184,18 +205,16 @@ pub(crate) fn compute_smooth_normals(positions: &[[f32; 3]], indices: &[u32]) ->
             bin[2] += n[2];
         }
     }
-    positions
-        .iter()
-        .map(|p| {
-            let v = bins.get(&key_of(p)).copied().unwrap_or([0.0; 3]);
-            let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-            if len > 1e-6 {
-                [v[0] / len, v[1] / len, v[2] / len]
-            } else {
-                [0.0, 0.0, 0.0]
-            }
-        })
-        .collect()
+    out.clear();
+    out.extend(positions.iter().map(|p| {
+        let v = bins.get(&key_of(p)).copied().unwrap_or([0.0; 3]);
+        let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        if len > 1e-6 {
+            [v[0] / len, v[1] / len, v[2] / len]
+        } else {
+            [0.0, 0.0, 0.0]
+        }
+    }));
 }
 
 /// A fast non-cryptographic hasher for integer keys (the FxHash mix): the
