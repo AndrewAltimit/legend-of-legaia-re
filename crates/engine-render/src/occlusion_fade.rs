@@ -15,7 +15,11 @@
 //!    scene camera ([`crate::Renderer::set_occlusion_focus`]); the renderer
 //!    projects it to framebuffer pixels + view depth into the per-frame
 //!    scene-lights uniform (group 2, always staged).
-//! 2. A fragment fades only when **both** hold:
+//! 2. A fragment fades only when its draw may - the host names the
+//!    environment draws that stand between the eye and the player
+//!    ([`crate::Renderer::set_occlusion_fade_draws`], the
+//!    [`OCCL_WORD_ENV_FADE`] / [`OCCL_WORD_ENV_SOLID`] words), so a wall
+//!    beside or behind the character stays solid - and **both** hold:
 //!    * it is nearer the camera than the player by more than
 //!      [`OCCL_DEPTH_MARGIN`] view units (so the floor at the player's feet,
 //!      the player mesh itself, and geometry behind it never fade), and
@@ -57,6 +61,20 @@
 //! This module is the CPU mirror of the WGSL (`occl_bayer` in the shader
 //! prelude, `occl_keep` in the scene-lights layer), kept in lockstep like
 //! [`crate::psx_dither`] / [`crate::dyn_light`].
+
+/// The per-draw occlusion word in `MeshUniforms.flags[2]` (`flags.z`) for an
+/// **actor** draw - the player, NPCs, battle bodies: never fades, and SSAO
+/// writes it as a non-receiver. WGSL readers: `flags.z < 0.25`.
+pub const OCCL_WORD_ACTOR: f32 = 0.0;
+/// The occlusion word for an **environment** draw the fade leaves solid this
+/// frame - it hides nothing (`Renderer::set_occlusion_fade_draws`). Still
+/// environment to SSAO (`>= 0.25`), never faded (`flags.z % 2 <= 0.75`), and
+/// below the overworld's order word (`u32(flags.z / 2) == 0`).
+pub const OCCL_WORD_ENV_SOLID: f32 = 0.5;
+/// The occlusion word for an **environment** draw the fade may dissolve.
+/// WGSL readers: `(flags.z % 2.0) > 0.75` (the overworld's order word rides
+/// above it in steps of `2.0`).
+pub const OCCL_WORD_ENV_FADE: f32 = 1.0;
 
 /// Fade-circle radius in **world units** around the focus point - the
 /// quantity the hole is really made of. [`radius_px`] projects it through

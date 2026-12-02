@@ -97,11 +97,13 @@ const SSAO_PREPASS_COMMON_WGSL: &str = r#"
 
 fn ssao_gbuffer_word(frag: vec4<f32>) -> vec4<f32> {
     let w = 1.0 / max(frag.w, 1e-8);
-    // An actor draw (`flags[2] == 0`: the player, NPCs, battle bodies)
-    // writes the receiver-less word: its depth, so it still occludes the
-    // ground around it, and a zero normal, which the passes read as "no
-    // AO on this pixel" (`ssao_is_actor`).
-    if (u.flags.z < 0.5) {
+    // An actor draw (`flags[2] == 0`, `OCCL_WORD_ACTOR`: the player, NPCs,
+    // battle bodies) writes the receiver-less word: its depth, so it still
+    // occludes the ground around it, and a zero normal, which the passes
+    // read as "no AO on this pixel" (`ssao_is_actor`). An environment draw
+    // the occlusion fade leaves solid (`OCCL_WORD_ENV_SOLID`, `0.5`) is
+    // still a receiver.
+    if (u.flags.z < 0.25) {
         return vec4<f32>(0.0, 0.0, 0.0, w);
     }
     let p = ssao_view_pos(ssao_frame, frag.xy, w);
@@ -140,7 +142,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) front_facing: bool) -> @loc
     if (in.cba_tsb.x & 0x8000u) != 0u && front_facing {
         discard;
     }
-    if (u.flags.z > 0.5
+    if ((u.flags.z % 2.0) > 0.75
         && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
         discard;
     }
@@ -179,7 +181,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) front_facing: bool) -> @loc
     if (u.flags.y >= 0.5 && ((in.blend & 0x8000u) != 0u || u.flags.y >= 1.5)) {
         discard;
     }
-    if (u.flags.z > 0.5
+    if ((u.flags.z % 2.0) > 0.75
         && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
         discard;
     }
@@ -1059,7 +1061,7 @@ mod tests {
     /// ground at its feet.
     #[test]
     fn actor_pixels_occlude_but_receive_no_ao() {
-        assert!(SSAO_PREPASS_COMMON_WGSL.contains("if (u.flags.z < 0.5)"));
+        assert!(SSAO_PREPASS_COMMON_WGSL.contains("if (u.flags.z < 0.25)"));
         assert!(SSAO_PREPASS_COMMON_WGSL.contains("return vec4<f32>(0.0, 0.0, 0.0, w);"));
         assert!(SSAO_FRAME_WGSL.contains("fn ssao_is_actor(g: vec4<f32>) -> bool"));
         for gate in [

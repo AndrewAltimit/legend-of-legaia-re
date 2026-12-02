@@ -231,6 +231,10 @@ struct Occl {
     strength: f32,
     radius: f32,
     feet: Option<[f32; 2]>,
+    /// The draw is environment the fade leaves solid this frame - it hides
+    /// nothing (`Renderer::set_occlusion_fade_draws`): native
+    /// `OCCL_WORD_ENV_SOLID` on `flags.z`, the page's `u_occl_allow == 2`.
+    solid: bool,
 }
 
 /// The textured CLUT rows the grid draws through: 480 is inside the rect
@@ -475,7 +479,12 @@ fn stage_native_enhancements(m: &mut Machine<'_>, enh: Option<&Enhance>) {
     m.set_uniform("lights", Val::Arr(lights));
     match e.occl {
         Some(o) => {
-            m.set_uniform("flags", Val::f(&[0.0, 1.0, 1.0, 0.0]));
+            let word = if o.solid {
+                crate::occlusion_fade::OCCL_WORD_ENV_SOLID
+            } else {
+                crate::occlusion_fade::OCCL_WORD_ENV_FADE
+            };
+            m.set_uniform("flags", Val::f(&[0.0, 1.0, word, 0.0]));
             m.set_uniform(
                 "occl_focus",
                 Val::f(&[o.focus[0], o.focus[1], o.focus_z, o.strength]),
@@ -585,7 +594,7 @@ fn stage_page_enhancements(m: &mut Machine<'_>, enh: Option<&Enhance>) {
     }
     match e.occl {
         Some(o) => {
-            m.set_uniform("u_occl_allow", Val::I(vec![1]));
+            m.set_uniform("u_occl_allow", Val::I(vec![if o.solid { 2 } else { 1 }]));
             m.set_uniform(
                 "u_occl_focus",
                 Val::f(&[o.focus[0], STAGE_H - o.focus[1], o.focus_z, o.strength]),
@@ -1111,6 +1120,20 @@ static ENH_FADE_FULL: Enhance = Enhance {
         strength: 1.0,
         radius: 60.0,
         feet: Some([160.0, 165.0]),
+        solid: false,
+    }),
+    ..ENH_LIGHT
+};
+/// [`ENH_FADE_FULL`] on a draw the fade leaves solid (a wall beside the
+/// player, not between the lens and them): every fragment keeps.
+static ENH_FADE_SOLID: Enhance = Enhance {
+    occl: Some(Occl {
+        focus: [160.0, 120.0],
+        focus_z: 800.0,
+        strength: 1.0,
+        radius: 60.0,
+        feet: Some([160.0, 165.0]),
+        solid: true,
     }),
     ..ENH_LIGHT
 };
@@ -1121,6 +1144,7 @@ static ENH_FADE_HALF: Enhance = Enhance {
         strength: 0.5,
         radius: 60.0,
         feet: None,
+        solid: false,
     }),
     ..ENH_LIGHT
 };
@@ -1579,8 +1603,56 @@ fn the_occlusion_fade_discards_the_same_fragments_on_both_hosts() {
     let scenes = [
         enh_scene(&ENH_FADE_FULL, false),
         enh_scene(&ENH_FADE_HALF, false),
+        enh_scene(&ENH_FADE_SOLID, false),
     ];
     report(&compare_against(&frags, &page_fragment_glsl(), &scenes));
+}
+
+/// The environment the fade leaves solid (it stands beside or behind the
+/// player, not between the lens and them) keeps every fragment on both
+/// hosts, where the same draw allowed to fade discards some - the
+/// comparison above would pass if both hosts dropped the word alike.
+#[test]
+fn environment_the_fade_leaves_solid_keeps_every_fragment_on_both_hosts() {
+    let mut frags = Vec::new();
+    for y in [90u32, 105, 118, 120, 135] {
+        for x in [125u32, 150, 159, 160, 161, 175] {
+            frags.push(Fragment {
+                tex: Some((CLUT_ROWS[1] << 6, TSB_8BPP, 40)),
+                flat_bits: 0,
+                colour: [0x80, 0x80, 0x80],
+                px: (x, y),
+                view_z: 300.0,
+                blend: None,
+                geo: NO_GEOMETRY,
+            });
+        }
+    }
+    let v = std::rc::Rc::new(vram());
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_fragment_glsl());
+    let mut mn = Machine::new(&native, fetcher(v.clone()));
+    let mut mp = Machine::new(&page, fetcher(v));
+    mn.sample = Some(shadow_sampler(MapHost::Native));
+    mp.sample = Some(shadow_sampler(MapHost::Page));
+    let mut discarded = |enh: &'static Enhance| {
+        let scene = enh_scene(enh, false);
+        let n = frags
+            .iter()
+            .filter(|f| run_native(&mut mn, &scene, f).is_none())
+            .count();
+        let p = frags
+            .iter()
+            .filter(|f| run_page(&mut mp, &scene, f).is_none())
+            .count();
+        (n, p)
+    };
+    let (n, p) = discarded(&ENH_FADE_FULL);
+    assert!(
+        n > 0 && n == p,
+        "a fading draw dissolves: native {n}, page {p}"
+    );
+    assert_eq!(discarded(&ENH_FADE_SOLID), (0, 0));
 }
 
 /// The object-effect clip on both families: mesh points either side of and

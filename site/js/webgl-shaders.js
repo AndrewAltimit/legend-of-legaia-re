@@ -998,9 +998,12 @@ uniform vec4 u_occl_params;
 /* Feet-line rule: xy = the player's projected feet (gl_FragCoord space),
  * zw = occlLiftAxis. A zero axis (the GL default) switches the rule off. */
 uniform vec4 u_occl_lift;
-/* Per-draw occlusion-fade permission: 1 on environment draws (terrain /
- * placements / ground), 0 (the GL default) on actor draws - the player and
- * NPCs must never dissolve - and on every page that never stages a focus. */
+/* Per-draw occlusion-fade permission: 1 on environment draws the fade may
+ * dissolve, 2 on environment draws it leaves solid this frame (they stand
+ * beside or behind the player, not between the lens and them - the engine's
+ * field_occluded_draws mask; still environment to SSAO), 0 (the GL default)
+ * on actor draws - the player and NPCs must never dissolve - and on every
+ * page that never stages a focus. Native twin: occlusion_fade::OCCL_WORD_*. */
 uniform int u_occl_allow;
 /* PSX rasterisation word, shared with the vertex stage (see there):
  * xy = framebuffer size, w = 15-bit dither on. */
@@ -1523,12 +1526,13 @@ void main() {
   if (u_nclip_cull >= 2 && frontFacing()) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so
-   * both prim families fade; identity while u_occl_focus.w is zero, and
-   * actor draws (u_occl_allow == 0) never fade. */
+   * both prim families fade; identity while u_occl_focus.w is zero; actor
+   * draws (u_occl_allow == 0) and environment the fade leaves solid
+   * (u_occl_allow == 2) never fade. */
   /* The Bayer threshold is authored top-down, as the native renderer reads
    * it off its top-left pixel origin; the keep circle is in gl_FragCoord
    * space, where its focus is staged. */
-  if (u_occl_allow != 0
+  if (u_occl_allow == 1
       && occl_bayer(frag_top_px()) >= occl_keep(fragCoord().xy, gl_FragCoord.w)) discard;
   uint u_pix = uint(v_uv.x) & 255u;
   uint v_pix = uint(v_uv.y) & 255u;
