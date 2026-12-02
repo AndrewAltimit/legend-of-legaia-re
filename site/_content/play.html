@@ -1987,7 +1987,7 @@ div.play-vis-head { cursor: default; }
    * with no party sets it before the first await, so a caller that reads it
    * straight after the call sees the outcome. */
   let lastExpansionInfo = null;
-  async function loadExpansionBytes(bytes, from) {
+  async function loadExpansionBytes(bytes, from, setLabel) {
     lastExpansionInfo = { ok: false, errors: ['no engine'] };
     if (!runtime || typeof runtime.load_expansion !== 'function') {
       expansionMsg('This build of the engine has no expansion-pack support.', true);
@@ -2048,7 +2048,7 @@ div.play-vis-head { cursor: default; }
     const by = p.authors && p.authors.length ? ` by ${p.authors.join(', ')}` : '';
     const warn = info.warnings && info.warnings.length ? ` (${info.warnings.length} warning(s))` : '';
     const restored = partyRestored && !info.party_needed ? ' The original party is back: enter the game again.' : '';
-    expansionMsg(`On: ${p.name} ${p.version}${by}${warn}${restored} - experimental and incomplete, still changing. Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.`);
+    expansionMsg(`On: ${setLabel || `${p.name} ${p.version}`}${by}${warn}${restored} - experimental and incomplete, still changing. Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.`);
     expansionShow(info);
   }
 
@@ -2190,7 +2190,7 @@ div.play-vis-head { cursor: default; }
    * remove it. */
   const packLibrary = window.LegaiaPackLibrary ? window.LegaiaPackLibrary.attach({
     runtime: () => runtime,
-    load: async (bytes, from) => { await loadExpansionBytes(bytes, from); return lastExpansionInfo; },
+    load: async (bytes, from, setLabel) => { await loadExpansionBytes(bytes, from, setLabel); return lastExpansionInfo; },
     status: expansionMsg,
     /* The last pack of a set turned off: the card's Disable. */
     unload: () => expansionUnload(),

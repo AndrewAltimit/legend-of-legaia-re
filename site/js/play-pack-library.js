@@ -57,7 +57,8 @@
  * active, setActive, recordFor, attach, BUILTIN }. The workbench calls `put` /
  * `recordFor` for "Add to library"; the play page calls `attach(api)` once:
  *   runtime()           the live LegaiaRuntime (or null)
- *   load(bytes, from)   load + activate a pack; the engine's info JSON
+ *   load(bytes, from, setLabel)  load + activate a pack (a set: `setLabel` names
+ *                       each member with its version); the engine's info JSON
  *   status(text, bad)   the page's expansion status line
  *   mount               the element the list renders into
  */
@@ -198,6 +199,7 @@
       if (!ids.length) return false;
       const parts = [];
       const names = [];
+      const labels = [];
       for (const id of ids) {
         let b = null;
         try { b = await bytesOf(id); } catch (e) { b = null; }
@@ -205,6 +207,7 @@
         parts.push(b);
         const rec = (await get(id)) || builtin(id);
         names.push((rec && rec.name) || id);
+        labels.push(rec && rec.version ? `${rec.name || id} ${rec.version}` : ((rec && rec.name) || id));
       }
       let bytes = parts[0];
       setReport = null;
@@ -216,7 +219,14 @@
         try { setReport = JSON.parse(Ctor.expansion_set_check(parts)); } catch (e) { setReport = null; }
         if (!setReport || !setReport.ok) {
           refusedClashes = (setReport && setReport.clashes) || [];
-          const errs = (setReport && setReport.errors) || ['the packs could not be read'];
+          /* A refused clash by its packs' names, as the rows word it; the
+           * report's own line names them by id. Any other error as given. */
+          const nameOf = (pid) => names[ids.indexOf(pid)] || pid;
+          const refused = refusedClashes.filter((c) => c.outcome === 'refused');
+          const clashLines = refused.map((c) => `${nameOf(c.earlier)} and ${nameOf(c.later)} both change ${c.target}`);
+          const other = ((setReport && setReport.errors) || ['the packs could not be read'])
+            .filter((e) => !refused.length || !/ both change /.test(e));
+          const errs = clashLines.concat(other);
           api.status(`These packs cannot play together: ${errs.slice(0, 3).join('; ')}. The packs that were on stay on.`, true);
           return false;
         }
@@ -245,7 +255,9 @@
         api.status('Not loaded: the party would have changed.');
         return false;
       }
-      const info = await api.load(bytes, from || names.join(' + '));
+      /* A set's status line names each member with its own version (the
+       * composed manifest carries the first member's). */
+      const info = await api.load(bytes, from || names.join(' + '), parts.length > 1 ? labels.join(' + ') : null);
       const ok = !!(info && info.ok);
       if (ok) {
         refusedClashes = [];
