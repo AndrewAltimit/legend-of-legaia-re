@@ -456,7 +456,8 @@ Windows and macOS), so key bindings (`legaia-input.toml`), options
 started; the *Saves folder* button opens it. Right-click or `Shift+Enter` on that
 button (Triangle on a controller), or dropping the file on the window, picks
 a memory card from another emulator (`.mcr`, `.mcd`, `.srm`, DexDrive `.gme`,
-single-save `.mcs`) as the save screen's **card 2**: the launcher mounts it
+VGS `.vgs`, a single save in `.mcs`, Action Replay `.psx` or raw form) as the
+save screen's **card 2**: the launcher mounts it
 through the game's own reader, says how many Legend of Legaia saves it holds
 (the disc card's first line keeps naming the card and its save count while it
 is mounted), remembers it (`card` in `launcher.toml`) and starts the game with `--card`, so
@@ -464,7 +465,10 @@ those saves load and save in place - what the browser play page's card import
 does. `Delete` on the button removes it. The last few cards are remembered
 too (`recent_cards`): the same right-click steps through those that still
 read, newest first, then offers the file dialog, so moving between two
-emulators' cards takes no browsing. While the game runs, dropping a card
+emulators' cards takes no browsing. To check or change a value on a card
+first (coins, gold, stats, items), open it in the site's
+[save editor](installing-mods.md#the-save-editor), which also converts a
+signed PSP / Vita `.vmp` or PS3 `.psv` into a card the launcher reads. While the game runs, dropping a card
 file on the game window swaps it into card 2 for the rest of the session
 (the notice line names it, or says the file is not a card); the launcher's
 remembered card is left as it was. A `.lgsf` save file dropped there (the

@@ -1,0 +1,110 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; Save editor</div>
+  <h1>Save editor (in browser)</h1>
+  <p class="lede">Open a Legend of Legaia memory card or save file from your emulator, check and fix its values, and download it again in the same format or another one. Everything runs in this tab as WebAssembly - the file never leaves your machine and nothing is uploaded.</p>
+</header>
+
+<section class="doc-section" id="how">
+  <h2>How to use this page</h2>
+  <ol class="steps steps-vertical">
+    <li><b>Copy your card first.</b><span>Close the emulator (or eject the card) so it is not writing to the file, and keep a copy of the original somewhere safe.</span></li>
+    <li><b>Open the card or save.</b><span>Pick the file in the first field. The page lists every save on it; Legend of Legaia saves (the USA release, <code>SCUS-94254</code>, patched discs included) can be opened, others are shown and left alone.</span></li>
+    <li><b>Fix the warnings, then edit.</b><span>A value outside what the game allows is flagged at the top, with a <em>Fix</em> button where the right value is known. Every editable value is held to the game's own range.</span></li>
+    <li><b>Check the changes and download.</b><span>The list under the editor shows every value you changed, before and after. The download keeps the format you opened unless you pick another one. Put the file back where your emulator keeps its cards and start the game from the title screen's Continue, not from an emulator save state.</span></li>
+  </ol>
+</section>
+
+<section class="doc-section" id="editor">
+  <h2>The editor</h2>
+  <div class="se">
+    <label class="se-row">
+      <span class="se-label">Memory card or save file</span>
+      <input type="file" id="se-file" accept=".mcr,.mcd,.mc,.srm,.ps,.ddf,.mem,.vgs,.gme,.vmp,.mcs,.ps1,.psx,.mcb,.mcx,.pda,.psv,.bin,.sav,application/octet-stream">
+    </label>
+    <div id="se-status" class="se-status" role="status">Choose a file to begin.</div>
+    <div id="se-format" class="se-format" hidden></div>
+    <div id="se-saves" class="se-saves" hidden></div>
+    <div id="se-warnings" class="se-warnings" hidden></div>
+    <div id="se-fields" class="se-fields" hidden></div>
+    <div id="se-out" class="se-out" hidden>
+      <h3>Changes</h3>
+      <div id="se-diff"></div>
+      <div class="se-export">
+        <label class="se-row">
+          <span class="se-label">Download as</span>
+          <select id="se-target"></select>
+        </label>
+        <div class="se-buttons">
+          <button type="button" id="se-download" class="btn btn-primary">Download</button>
+          <button type="button" id="se-reset" class="btn btn-ghost">Undo all changes</button>
+        </div>
+        <div id="se-target-note" class="se-note"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="doc-section" id="formats">
+  <h2>Supported files</h2>
+  <p>The page recognises a file by what is in it, not by its extension, so a renamed file still opens.</p>
+  <table>
+    <thead><tr><th>Kind</th><th>Extensions</th><th>Written by</th><th>Download</th></tr></thead>
+    <tbody>
+      <tr><td>Raw memory card (128 KB)</td><td><code>.mcr</code> <code>.mcd</code> <code>.mc</code> <code>.srm</code> <code>.ps</code> <code>.ddf</code> <code>.mem</code></td><td>ePSXe, DuckStation, PCSX-Redux, Mednafen and Beetle PSX, RetroArch, most card tools</td><td>yes</td></tr>
+      <tr><td>DexDrive card</td><td><code>.gme</code></td><td>DexDrive, MemcardRex</td><td>yes</td></tr>
+      <tr><td>VGS / Bleem! card</td><td><code>.vgs</code> <code>.mem</code></td><td>Connectix Virtual Game Station, Bleem!</td><td>yes</td></tr>
+      <tr><td>PSP / Vita card</td><td><code>.vmp</code></td><td>PSP, PS Vita</td><td>as another format</td></tr>
+      <tr><td>Single save</td><td><code>.mcs</code> <code>.ps1</code></td><td>PSXGameEdit, Memory Juggler, MemcardRex</td><td>yes</td></tr>
+      <tr><td>Single save</td><td><code>.psx</code> <code>.mcb</code> <code>.mcx</code> <code>.pda</code></td><td>Action Replay, GameShark, Xploder, Datel</td><td>yes</td></tr>
+      <tr><td>PS3 single save</td><td><code>.psv</code></td><td>PS3 memory card utility</td><td>as another format</td></tr>
+      <tr><td>Raw single save</td><td>any (no header)</td><td>card tools' "raw save" export</td><td>yes</td></tr>
+    </tbody>
+  </table>
+  <p><code>.vmp</code> and <code>.psv</code> files are signed by the console with a key this page does not hold, so an edited copy would be refused there. They open and can be edited here, and the download is offered as a raw card (<code>.mcr</code>) or a single save (<code>.mcs</code>) for an emulator instead. Any card can also be downloaded as a single save of the selected save, and any single save as a card holding it.</p>
+</section>
+
+<section class="doc-section" id="fields">
+  <h2>What it edits</h2>
+  <ul>
+    <li><strong>Money</strong> - casino coins (up to 9,999,999) and gold (up to 99,999,999).</li>
+    <li><strong>Each party member</strong> - level (1-99), EXP (up to 9,999,999), current HP and MP, and the base stats the game builds the rest from: max HP, max MP, AGL (up to 280), ATK, UDF, LDF, SPD and INT (up to 999). The maximums with equipment and the next-level EXP are shown and recalculated by the game itself.</li>
+    <li><strong>Items</strong> - the count of each stack in the bag (1-99), shown by slot and item number.</li>
+  </ul>
+  <p>Each edit changes that value and the save's checksum, so the game accepts the save. A party member's level, HP and MP also appear on the load screen's preview, and that copy is updated with them. The <em>Changes</em> list reports any other byte that changed; it should always read none.</p>
+  <h3 id="delilas-coins">Coins broken by an older Delilas Challenge</h3>
+  <p>An older build of the <a href="randomizer-delilas.html">Delilas Challenge</a> broke the casino coin count when the course was cleared: instead of gaining 5000 coins, the bank went past the game's limit, read as 0 or negative, and never came back. Patch your disc again with the current <a href="rom-patcher.html">ROM patcher</a>, then open the save here: the coin count is flagged, and <em>Fix</em> takes off exactly what the broken clear added, leaving the coins you had plus the 5000 the clear was meant to pay. A count that this does not explain is set to the 9,999,999 maximum instead.</p>
+</section>
+
+<style>
+  .se { display: flex; flex-direction: column; gap: 0.9rem; }
+  .se-row { display: flex; flex-direction: column; gap: 0.3rem; }
+  .se-label { font-size: 0.88em; color: var(--text-dim); }
+  .se-status { font-family: var(--font-mono, monospace); font-size: 0.9em; }
+  .se-status.is-bad { color: var(--err, #c55); }
+  .se-status.is-good { color: var(--ok, #4c8); }
+  .se-format { font-size: 0.9em; color: var(--text-dim); }
+  .se-saves { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .se-save { text-align: left; padding: 0.5rem 0.7rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); color: var(--text); cursor: pointer; font: inherit; font-size: 0.88em; }
+  .se-save[aria-pressed="true"] { border-color: var(--acc, #6af); box-shadow: 0 0 0 1px var(--acc, #6af); }
+  .se-save[disabled] { opacity: 0.55; cursor: default; }
+  .se-save b { display: block; color: var(--text-bright); }
+  .se-warn { display: flex; gap: 0.8rem; align-items: flex-start; justify-content: space-between; padding: 0.6rem 0.8rem; border: 1px solid var(--border); border-left: 3px solid var(--trap, #d93); border-radius: 4px; margin-bottom: 0.5rem; font-size: 0.9em; }
+  .se-warn p { margin: 0; }
+  .se-group { border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem 0.8rem; margin: 0 0 0.8rem; }
+  .se-group legend { padding: 0 0.3rem; color: var(--text-bright); }
+  .se-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem 1rem; }
+  .se-field { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.88em; }
+  .se-field input { font: inherit; padding: 0.25rem 0.4rem; max-width: 10rem; }
+  .se-field.is-changed input { border-color: var(--acc, #6af); }
+  .se-field.is-warn input, .se-field input:invalid { border-color: var(--trap, #d93); }
+  .se-field .se-ro { font-family: var(--font-mono, monospace); color: var(--text-dim); }
+  .se-field .se-err { color: var(--err, #c55); font-size: 0.9em; }
+  .se-out h3 { margin-top: 0; }
+  .se-diff-list { margin: 0.3rem 0 0.6rem; padding-left: 1.2rem; font-size: 0.9em; }
+  .se-export { display: flex; flex-direction: column; gap: 0.6rem; }
+  .se-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .se-note { font-size: 0.88em; color: var(--text-dim); }
+  @media (pointer: coarse) { .se-buttons .btn, .se-warn .btn { min-height: 44px; } }
+</style>
+
+<script src="../js/save-editor-app.js"></script>
