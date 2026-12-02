@@ -4476,8 +4476,8 @@ level tracks a frame-stepped retail one within `8` units across the ramp.
 | `gi_delilas_blazing_slash_mid_cast` | `0.890` | `-0.06` dB | | Blazing Slash from inside the capture band's seek; the voice `XA20` channel `0` |
 | `che_delilas_megaton_press_mid_cast` | `0.962` | `0.00` dB | | Megaton Press, the same; channel `1` |
 | `lu_delilas_plasma_strike_mid_cast` | `0.996` | `-0.02` dB | | Plasma Strike, the same; channel `2`, [read from inside the file](#plasma-strikes-voice-starts-inside-its-file) |
-| `cort_evolved_final_crisis_mid_cast` | `0.927` | `-0.12` dB | | Final Crisis from inside its voice, `XA25` |
-| `cort_evolved_ultra_charge_mid_cast` | `0.145` | `-1.96` dB | | two windows: retail's arm `1` frames overrun their step, so its voice stands `38` vsyncs further in and its arm closes later ([below](#ultra-charges-gate-is-inside-a-long-arm)) |
+| `cort_evolved_final_crisis_mid_cast` | `0.994` | `-0.10` dB | | Final Crisis from inside its voice, `XA25`, [seated off the drive head](#a-voice-under-the-gate-stands-on-the-states-drive-head) |
+| `cort_evolved_ultra_charge_mid_cast` | `0.994` | `0.00` dB | | two windows; retail's arm `1` frames overrun their step ([below](#ultra-charges-gate-is-inside-a-long-arm)), and the voice is [seated off the drive head](#a-voice-under-the-gate-stands-on-the-states-drive-head) |
 
 The channel also scores the rest of the Seru the library holds mid-cast, and Evil Medallion's Rage.
 Five of them first read `0.14..0.33` with their level envelopes matching retail only `0.62..1.35` s
@@ -4634,7 +4634,7 @@ rest of that gap is the [frame step](#the-casts-step-is-pcsx-reduxs) and the pus
 | `gi_delilas_blazing_slash_mid_cast` | `0.890` | `0.998` | `0.61` |
 | `che_delilas_megaton_press_mid_cast` | `0.962` | `0.9995` | `0.97` |
 | `lu_delilas_plasma_strike_mid_cast` | `0.996` | `0.995` | `0.59` |
-| `cort_evolved_final_crisis_mid_cast` | `0.927` | `0.999` | `0.40` |
+| `cort_evolved_final_crisis_mid_cast` | `0.994` | `0.999` | `0.40` |
 | `battle_gimard_tail_fire_a`, `_b` | `0.992`, `0.999` | `0.984`, `0.971` | two windows each |
 
 Taken out of the score, every summon and boss cast reads `0.99` or better at the median but Mystic Circle
@@ -4796,8 +4796,25 @@ recording `311` vsyncs into its `387`-vsync arm, with `3072 - 311 * 8 = 584` lef
 on the state's countdown. Retail's frames do not run their step there: frame-stepped, arm 1's
 frames take `5` vsyncs (one `6`) under step byte `4`, so the `584` drain in `95` vsyncs where the
 engine's take `76`, and the voice the countdown started stands `38` vsyncs further into its clip
-at the state. Both of the row's windows are that overrun, a frame cost past the step's top rung,
-not a sound or a gate defect.
+at the state. Both of the row's windows were that overrun, a frame cost past the step's top rung,
+not a sound or a gate defect; the voice is now seated where the state's stands (below).
+
+<a id="a-voice-under-the-gate-stands-on-the-states-drive-head"></a>
+**A voice under the gate stands on the state's drive head.** The gate keeps the game's clock, and a
+voice keyed before it keeps the wall clock, which overrunning frames move without moving the game's.
+A state saved while a battle clip plays holds the drive reading it (`DriveStatus` `5`, the drive word
+`0x8007BC20` set), its head `CurSector` past the `CdlSetloc` target `SeekTarget` the clip started from,
+filtering channel `FilterChan`. Placed against the decoded channel, each recording's voice stands
+`FilterChan + 2.6` sectors behind that head at `150` sectors a second, within a sector over six states
+(Ultra Charge's `865` against `862.0`, Guilty Cross's `174` on channel `5` against `166.2`, the melee
+spark's `154` on channel `9` against `142.4`). `audio-pcm.py` reads that position off the state and
+the recorder stands the engine's sounding clip there at its gate (`LEGAIA_SEAT_GATE_XA_SECONDS`,
+`StreamResampler::seat_xa_seconds`) when the two stand further apart than the frame step: inside a step
+the gap is the gate's own placement off the state's instant, which the cast offset fit takes with the
+cues. Ultra Charge's voice moves `0.63` s and reads `cast` `0.994` and `cast_core` `0.9995` where it
+read `0.145` and `0.105`; Final Crisis's moves `0.039` s and its `cast` reads `0.994` where it read
+`0.927`. Call Wave, Guilty Cross, Mystic Shield, Mystic Circle and the melee spark stand within their
+step and are not seated. Harness-only: the gap is the engine's frame-overrun model against mednafen's.
 
 <a id="plasma-strikes-voice-starts-inside-its-file"></a>
 **Plasma Strike's voice starts inside its file.** The Delilas trio's finishers all play from

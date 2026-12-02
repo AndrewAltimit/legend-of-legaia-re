@@ -748,6 +748,28 @@ impl PlayWindowApp {
                     std::sync::atomic::Ordering::Relaxed,
                 );
             }
+            // `LEGAIA_SEAT_GATE_XA_SECONDS`: how far into the sounding clip the
+            // state's voice stands (`audio-pcm.py`, off the state's drive head).
+            // A gate matched on a module countdown keeps the game clock while
+            // retail's frames that overrun their step move the wall clock under
+            // the clip, and the replay's voice stands elsewhere in it. A gap
+            // within the frame step is the gate's own placement, up to a step
+            // off the state's instant, which the cast offset fit absorbs with
+            // the cues; only a gap past it is seated.
+            if let Some(seconds) = std::env::var("LEGAIA_SEAT_GATE_XA_SECONDS")
+                .ok()
+                .and_then(|v| v.trim().parse::<f64>().ok())
+            {
+                let step = f64::from(self.session.host.world.battle.frame_clock.step.max(1));
+                let reach = step * legaia_parity::pcm_retail::RETAIL_VSYNC_SAMPLES / 44_100.0;
+                let seated = director.audio().with_core(|core| {
+                    let (was, _) = core.xa_position_seconds()?;
+                    ((was - seconds).abs() > reach).then(|| core.seat_xa_seconds(seconds))?
+                });
+                eprintln!(
+                    "audio wav: gate XA seat {seconds:.3} s, reach {reach:.3} s (was/now {seated:?})"
+                );
+            }
             rec.start = Some(tick);
         }
         let want = ticks as f64 * legaia_parity::pcm_retail::RETAIL_VSYNC_SAMPLES + rec.carry;
