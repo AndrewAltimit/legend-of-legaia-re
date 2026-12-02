@@ -132,10 +132,26 @@ body, the contest entry `FUN_801CEA6C`.
 
 The mode-24 door-warp sub-id 1 and 2 slot-A occupants (base `0x801CE818`; see
 the sub-id table in [`script-vm.md`](../../subsystems/script-vm.md)). Both are
-primitive/clip test harnesses rather than game content - `OTHER2` heads with the
-string list `OTHER2 / CICLE1 / SPRITE1 / THERNDER1 / NORMAL / COLOR / NOT BACK
-CLIP / 3D CLIP / SPREAD / GT4 DIV16`. Neither had a dump attributable to its
-image before; both partition cleanly at their own base.
+test harnesses rather than game content, and both partition cleanly at their own
+base.
+
+`OTHER2` is a **render-mode viewer**. It heads with the string list `OTHER2 /
+CICLE1 / SPRITE1 / THERNDER1 / NORMAL / COLOR / NOT BACK CLIP / 3D CLIP /
+SPREAD / GT4 DIV16`, and its worker `FUN_801CEB58` draws one test object per
+mode: the render-mode-4 emitters (`FUN_80028158` for the circle, the `0x4000`
+sprite arm `FUN_8002A5A4`, and a call to `0x801CFA48`, the battle overlay's
+ribbon emitter, for the thunder - an address past the module's own `0x800`
+bytes, so that mode draws whatever slot A holds there), then the TMD renderer
+`FUN_8002735C` under the draw flags the next strings name and the shatter
+renderer `FUN_80029888` for `SPREAD`.
+
+`OTHER3` is a **BGM sound test**. Its 81-record roster is the music list,
+each label an `M`-numbered track and the scene it scores, and the bring-up
+`FUN_801CE85C` streams the entry the cursor names
+(`FUN_8001FC00(index + 0x3DE, ...)` at `0x801CEB34`) and installs it through
+the chunk installer `FUN_8001E54C`, the bank-and-score path every BGM takes
+([audio](../../subsystems/audio.md)). The `vol %d` and `read ret %d`
+readouts are its volume and CD-return lines.
 
 | Address | Role |
 |---|---|
