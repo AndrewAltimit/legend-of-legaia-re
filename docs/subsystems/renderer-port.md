@@ -1242,6 +1242,15 @@ the covering window draws (`pause_menu::occlude_placed`). The original layout,
 and a frame with no room to rearrange, keep the stage clip and the stage-space
 cut.
 
+The carry gives each draw of the leaving screen to the window it rides out
+with. Where two closing windows' frames overlap at rest (the Equip page's
+main window over the lower span of the item list), a draw inside both is the
+window's the draw before it was: each window's chrome and text are emitted as
+one run starting at its top-left, inside that window alone. Taken for the
+last window holding its corner, the main window's right part rode the list
+off to the right and the rest of the main window was cut under itself, in
+every layout.
+
 A cursor a window's renderer draws past the window's frame belongs to that
 window wherever its bob takes it (`WindowElement::reach`). The Status pager's
 triangles stand beside "Condition" (`FUN_801D30A4`: kinds 2 / 3 at `WX-0x10`

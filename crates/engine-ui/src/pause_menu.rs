@@ -2485,13 +2485,57 @@ impl PauseScreenCarry {
         // Each draw with the window it belongs to: a carried draw rides its
         // closing window, a draw of the new screen belongs to the lowest open
         // window its corner stands in (none: drawn whole).
+        //
+        // A carried draw wholly inside two closing windows' frames where they
+        // overlap at rest (the Equip screen's main window over the lower
+        // span of the item list, `window_ids::EQUIP_LIST`) is the window's
+        // the draw before it was, when that is one of them: each window's
+        // chrome and text are emitted as one run, which starts at its
+        // window's top-left, inside that window alone. With no such
+        // neighbour it rides the lower id, the window retail draws on top.
+        // Taken by its corner for the last window holding it, the main
+        // window's right part rode the list off to the right and the rest of
+        // it was cut under the main window; taken for the lower id, the
+        // list's lower span rode the main window under it and the list slid
+        // out cut short. Frames that only touch (a tab's foot on the window
+        // under it) keep the corner's rule.
+        let holds = |(fx, fy, fw, fh): StageRect, d: &TextDraw| {
+            d.dst.0 >= fx
+                && d.dst.1 >= fy
+                && d.dst.0 + d.dst.2 as i32 <= fx + fw
+                && d.dst.1 + d.dst.3 as i32 <= fy + fh
+        };
+        // Overlapping by more than a border's width both ways.
+        let overlap = |(ax, ay, aw, ah): StageRect, (bx, by, bw, bh): StageRect| {
+            let w = (ax + aw).min(bx + bw) - ax.max(bx);
+            let h = (ay + ah).min(by + bh) - ay.max(by);
+            w > 16 * s && h > 16 * s
+        };
+        type Moving = (usize, StageRect, (i32, i32));
+        let mut prev: Option<usize> = None;
         let mut tagged: Vec<(bool, Option<usize>, TextDraw)> = snap
             .iter()
             .filter_map(|d| {
-                let (id, _, (dx, dy)) = moving
-                    .iter()
-                    .rev()
-                    .find(|(_, f, _)| inside(*f, d.dst.0, d.dst.1))?;
+                let holding: Vec<&Moving> =
+                    moving.iter().filter(|(_, f, _)| holds(*f, d)).collect();
+                let stacked = holding.len() >= 2
+                    && holding
+                        .iter()
+                        .all(|a| holding.iter().all(|b| a.0 == b.0 || overlap(a.1, b.1)));
+                let pick = if stacked {
+                    holding
+                        .iter()
+                        .find(|m| Some(m.0) == prev)
+                        .or_else(|| holding.iter().min_by_key(|m| m.0))
+                        .copied()
+                } else {
+                    moving
+                        .iter()
+                        .rev()
+                        .find(|(_, f, _)| inside(*f, d.dst.0, d.dst.1))
+                };
+                prev = pick.map(|m| m.0);
+                let (id, _, (dx, dy)) = pick?;
                 let mut d = *d;
                 d.dst.0 += dx;
                 d.dst.1 += dy;
@@ -2820,6 +2864,48 @@ mod carry_tests {
             at,
             vec![(28, 50, 8, 8), (30, 30, 8, 6), (110, 60, 8, 8)],
             "the carried draw rides 13 whole; 50's draws keep what 13's frame leaves"
+        );
+    }
+
+    /// Two closing windows that overlap at rest: the Equip screen's main
+    /// window (22, frame `x 6..314`, `y 88..212`) over the lower span of the
+    /// item list (23, frame `x 166..314`, `y 14..212`). The main window
+    /// slides down, the list right. Each draw rides its own window: the
+    /// list's run (corner piece first) its list, the main window's run its
+    /// main window, also where a draw stands inside both frames. The
+    /// list's draw under the main window is then cut where the main window
+    /// (the lower id) covers it.
+    #[test]
+    fn overlapping_closing_windows_each_keep_their_own_draws() {
+        let rects = MenuRects::new(None);
+        let mut c = PauseScreenCarry::default();
+        let mut snap = [None; LIVE_WINDOW_SLOTS];
+        snap[window_ids::EQUIP_MAIN] = Some((14, 96));
+        snap[window_ids::EQUIP_LIST] = Some((174, 22));
+        // The list's run (its corner, then a tile in the overlap), then the
+        // main window's (its corner, then a tile in the overlap).
+        let list_run = [quad(166, 14), quad(250, 150)];
+        let main_run = [quad(6, 88), quad(200, 160)];
+        let old: Vec<TextDraw> = list_run.iter().chain(&main_run).copied().collect();
+        c.frame(old, Some(snap), false, &[], &rects, (0, 0), 1);
+        let closing = [
+            (window_ids::EQUIP_MAIN, (14, 108)),
+            (window_ids::EQUIP_LIST, (190, 22)),
+        ];
+        let out = c.frame(vec![], Some(snap), false, &closing, &rects, (0, 0), 1);
+        let at: Vec<_> = out.iter().map(|d| (d.dst.0, d.dst.1)).collect();
+        assert!(
+            at.contains(&(182, 14)),
+            "the list's corner rides it: {at:?}"
+        );
+        assert!(at.contains(&(6, 100)), "the main corner rides it: {at:?}");
+        assert!(
+            at.contains(&(200, 172)),
+            "the main window's draw inside both frames rides the main window: {at:?}"
+        );
+        assert!(
+            !at.contains(&(266, 150)) && !at.contains(&(250, 162)),
+            "the list's draw under the main window is not taken for the main window's: {at:?}"
         );
     }
 }
