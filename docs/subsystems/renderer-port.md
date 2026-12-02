@@ -1285,9 +1285,15 @@ The 2D layers - text, menu sprites, the screen-primitive overlay - draw
 through their own shaders and are never filtered: retail's fonts and windows
 are pixel art laid on the display grid, and text stays crisp.
 
-The filter rectangle has a limit: a ground cell whose UVs cover only part of
-a repeating tile clamps at its own edge, so bilinear shows the cell's border
-as a faint line where nearest shows the same texel step.
+Bilinear draws some polygon borders as faint straight lines - Rim Elm's
+ground cells, the battle cliff's panels. These are not the rectangle's clamp:
+widening it to the aligned power-of-two tile around the polygon moves no
+visible pixel there. The neighbouring polygons map discontinuous texture
+(Rim Elm's ground cells jump in both `U` and `V` across the border; the cliff
+crosses an edge of its texture that does not tile), and nearest draws the
+same step, hidden in the texture's noise. A texture filter reads only the
+fragment's own polygon, so it cannot blend across them; the clamp stays at
+the polygon, which keeps the protection against atlas neighbours whole.
 
 The browser play page carries the same functions in `webgl-shaders.js`
 (`u_tex_filter`, staged by `setTextureFilter`, nearest under PSX
