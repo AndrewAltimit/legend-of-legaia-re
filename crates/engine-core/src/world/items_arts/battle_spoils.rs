@@ -278,8 +278,13 @@ impl World {
                 def.exp,
                 self.run_exp_permille(),
             )));
+            // `WorldToggles::gold_rate_permille` (the `--gold-scale` twin)
+            // scales each record's gold before the `>> 1`, as the patch
+            // scales the record field; `1000` is the identity.
             gold_acc = gold_acc.saturating_add(
-                legaia_engine_battle_vm::battle_formulas::victory_gold_per_monster(def.gold),
+                legaia_engine_battle_vm::battle_formulas::victory_gold_per_monster(
+                    crate::world::scale_gold_permille(def.gold, self.toggles.gold_rate_permille),
+                ),
             );
         }
         let no_reward = self.special_battle_word() != 0;

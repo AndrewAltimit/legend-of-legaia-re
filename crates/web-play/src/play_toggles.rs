@@ -2,7 +2,7 @@
 //! native-only: `--retail`, `--set-flag`, `--no-entry-pulse`,
 //! `LEGAIA_SMART_MONSTERS`, `LEGAIA_WORLD_MAP_MARKERS`,
 //! `LEGAIA_BATTLE_FRAME_CADENCE`, `LEGAIA_ARTS_SAVED_LIST` and the gameplay
-//! tweaks (`--no-shiny-seru`, `--flee-exp`, `--exp-rate`,
+//! tweaks (`--no-shiny-seru`, `--flee-exp`, `--exp-rate`, `--gold-rate`,
 //! `--no-fortress-encounter-fix`, `--jewel-fix`, `--no-hp-readout-guard`).
 //!
 //! Each writes the same engine state the native launch writes - the world's
@@ -365,6 +365,19 @@ impl LegaiaRuntime {
     /// The rate [`Self::set_exp_rate_permille`] set.
     pub fn exp_rate_permille(&self) -> u16 {
         self.page_toggles.tweaks.exp_rate_permille
+    }
+
+    /// The gold rate in permille, the native `--gold-rate` (`1000` =
+    /// retail); clamped to the engine's range when applied. Retail mode holds
+    /// `1000`.
+    pub fn set_gold_rate_permille(&mut self, permille: u16) {
+        self.page_toggles.tweaks.gold_rate_permille = permille;
+        self.apply_page_toggles();
+    }
+
+    /// The rate [`Self::set_gold_rate_permille`] set.
+    pub fn gold_rate_permille(&self) -> u16 {
+        self.page_toggles.tweaks.gold_rate_permille
     }
 
     /// The Fortress encounter fix, the native `--no-fortress-encounter-fix`
@@ -1133,6 +1146,9 @@ mod tests {
         rt.set_bio_castle_approach(true);
         assert!(!rt.flee_exp() && !rt.jewel_fix() && !rt.heal_numerals());
         assert_eq!(rt.exp_rate_permille(), 1000);
+        assert_eq!(rt.gold_rate_permille(), 1000);
+        rt.set_gold_rate_permille(3000);
+        assert_eq!(rt.gold_rate_permille(), 3000);
         rt.set_shiny_seru(false);
         rt.set_flee_exp(true);
         rt.set_exp_rate_permille(2000);
@@ -1150,6 +1166,7 @@ mod tests {
             "set_shiny_seru",
             "set_flee_exp",
             "set_exp_rate_permille",
+            "set_gold_rate_permille",
             "set_fortress_encounter_fix",
             "set_tetsu_spar_fix",
             "set_enemy_item_cursor_fix",
@@ -1190,6 +1207,7 @@ mod tests {
         let i = |v: &[i16]| v.iter().map(|&x| i64::from(x)).collect::<Vec<_>>();
         let u = |v: &[u16]| v.iter().map(|&x| i64::from(x)).collect::<Vec<_>>();
         assert_eq!(options("play-exp-rate"), s(&u(&T::EXP_RATES)));
+        assert_eq!(options("play-gold-rate"), s(&u(&T::GOLD_RATES)));
         assert_eq!(options("play-spirit-ap"), s(&i(&T::SPIRIT_AP_STEPS)));
         assert_eq!(options("play-damage-ap"), s(&i(&T::DAMAGE_AP_STEPS)));
         assert_eq!(options("play-enemy-attacks"), s(&u(&T::ENEMY_ATTACK_RATES)));

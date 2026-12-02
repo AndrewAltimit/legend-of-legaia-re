@@ -956,6 +956,14 @@ pub fn play_args_with(info: &DiscInfo, settings: &LauncherSettings) -> Vec<std::
         args.push("--exp-rate".into());
         args.push(format!("{}", f64::from(rate) / 1000.0).into());
     }
+    if let Some(rate) = settings
+        .switches
+        .gold_rate_permille
+        .filter(|&r| r != GOLD_RATE_RETAIL)
+    {
+        args.push("--gold-rate".into());
+        args.push(format!("{}", f64::from(rate) / 1000.0).into());
+    }
     if settings.switches.no_fortress_encounter_fix {
         args.push("--no-fortress-encounter-fix".into());
     }
@@ -1733,6 +1741,7 @@ fn step_opt<T: PartialEq + Copy>(v: &mut Option<T>, steps: &[T], dir: i8) {
 
 /// The EXP rate the launcher starts from and never passes: retail's `1x`.
 const EXP_RATE_RETAIL: u16 = legaia_engine_core::world::EXP_RATE_RETAIL;
+const GOLD_RATE_RETAIL: u16 = legaia_engine_core::world::GOLD_RATE_RETAIL;
 /// One press of the Master volume row, in percent.
 const MASTER_VOLUME_STEP: u8 = 5;
 
@@ -1794,6 +1803,7 @@ pub enum OptionRow {
     ShinySeru,
     FleeExp,
     ExpRate,
+    GoldRate,
     FortressFix,
     TetsuSparFix,
     EnemyItemCursorFix,
@@ -1816,7 +1826,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 54] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 55] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
@@ -1859,6 +1869,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 54] = [
     (None, OptionRow::StoneScaleFix),
     (None, OptionRow::BioCastleApproach),
     (Some("Battle tuning"), OptionRow::ExpRate),
+    (None, OptionRow::GoldRate),
     (None, OptionRow::EnemyStats),
     (None, OptionRow::EnemyAttacks),
     (None, OptionRow::SpiritAp),
@@ -1891,6 +1902,7 @@ fn original_state() -> (legaia_engine_menus::options::OptionsState, LauncherSett
     w.no_shiny_seru = true;
     w.flee_exp = false;
     w.exp_rate_permille = None;
+    w.gold_rate_permille = None;
     w.no_fortress_encounter_fix = true;
     w.no_tetsu_spar_fix = true;
     w.no_enemy_item_cursor_fix = true;
@@ -2012,6 +2024,7 @@ impl OptionRow {
             Self::ShinySeru => "Shiny Seru",
             Self::FleeExp => "Run-away EXP",
             Self::ExpRate => "EXP rate",
+            Self::GoldRate => "Gold rate",
             Self::FortressFix => "Fortress battles fix",
             Self::TetsuSparFix => "Tetsu spar order fix",
             Self::EnemyItemCursorFix => "Enemy items aim at enemies",
@@ -2153,6 +2166,7 @@ impl OptionRow {
                  original gives nothing for fleeing."
             }
             Self::ExpRate => "Multiplies the experience every monster gives; 1x is the original.",
+            Self::GoldRate => "Multiplies the gold every monster gives; 1x is the original.",
             Self::FortressFix => {
                 "Fixes Jette's fortress having no battles and a dead Door of Light after \
                  escaping the floating castle with under a minute left."
@@ -2250,6 +2264,7 @@ impl OptionRow {
                 | Self::ShinySeru
                 | Self::FleeExp
                 | Self::ExpRate
+                | Self::GoldRate
                 | Self::FortressFix
                 | Self::TetsuSparFix
                 | Self::EnemyItemCursorFix
@@ -2337,6 +2352,11 @@ impl OptionRow {
             Self::ExpRate => {
                 legaia_engine_session::session_switches::GameplayTweaks::exp_rate_label(
                     s.switches.exp_rate_permille.unwrap_or(EXP_RATE_RETAIL),
+                )
+            }
+            Self::GoldRate => {
+                legaia_engine_session::session_switches::GameplayTweaks::exp_rate_label(
+                    s.switches.gold_rate_permille.unwrap_or(GOLD_RATE_RETAIL),
                 )
             }
             Self::FortressFix => on_off(!s.switches.no_fortress_encounter_fix),
@@ -2515,6 +2535,7 @@ impl OptionRow {
             Self::ShinySeru => w.no_shiny_seru = d.no_shiny_seru,
             Self::FleeExp => w.flee_exp = d.flee_exp,
             Self::ExpRate => w.exp_rate_permille = d.exp_rate_permille,
+            Self::GoldRate => w.gold_rate_permille = d.gold_rate_permille,
             Self::FortressFix => w.no_fortress_encounter_fix = d.no_fortress_encounter_fix,
             Self::TetsuSparFix => w.no_tetsu_spar_fix = d.no_tetsu_spar_fix,
             Self::EnemyItemCursorFix => w.no_enemy_item_cursor_fix = d.no_enemy_item_cursor_fix,
@@ -2633,6 +2654,13 @@ impl OptionRow {
                     dir,
                 );
                 s.switches.exp_rate_permille = (next != EXP_RATE_RETAIL).then_some(next);
+            }
+            Self::GoldRate => {
+                let next = legaia_engine_session::session_switches::GameplayTweaks::step_gold_rate(
+                    s.switches.gold_rate_permille.unwrap_or(GOLD_RATE_RETAIL),
+                    dir,
+                );
+                s.switches.gold_rate_permille = (next != GOLD_RATE_RETAIL).then_some(next);
             }
             Self::FortressFix => s.switches.no_fortress_encounter_fix ^= true,
             Self::TetsuSparFix => s.switches.no_tetsu_spar_fix ^= true,
@@ -3830,10 +3858,13 @@ mod tests {
         assert_eq!(OptionRow::FortressFix.value(&o, &s), "On");
         assert_eq!(OptionRow::FleeExp.value(&o, &s), "Off");
         assert_eq!(OptionRow::ExpRate.value(&o, &s), "1x");
+        assert_eq!(OptionRow::GoldRate.value(&o, &s), "1x");
         let plain = play_args_with(&info, &s);
         OptionRow::ShinySeru.adjust(&mut o, &mut s, 1);
         OptionRow::FleeExp.adjust(&mut o, &mut s, 1);
         OptionRow::ExpRate.adjust(&mut o, &mut s, 1);
+        OptionRow::GoldRate.adjust(&mut o, &mut s, 1);
+        OptionRow::GoldRate.adjust(&mut o, &mut s, 1);
         OptionRow::FortressFix.adjust(&mut o, &mut s, 1);
         OptionRow::JewelFix.adjust(&mut o, &mut s, 1);
         assert_eq!(OptionRow::HpReadoutGuard.value(&o, &s), "On");
@@ -3866,11 +3897,14 @@ mod tests {
         assert_eq!(OptionRow::SeruCatchRate.value(&o, &s), "25%");
         assert_eq!(OptionRow::ExpRate.value(&o, &s), "1.5x");
         assert!(!OptionRow::ExpRate.is_game_option());
+        assert_eq!(OptionRow::GoldRate.value(&o, &s), "2x");
+        assert!(!OptionRow::GoldRate.is_game_option());
         let a = play_args_with(&info, &s);
         for flag in [
             "--no-shiny-seru",
             "--flee-exp",
             "--exp-rate",
+            "--gold-rate",
             "--no-fortress-encounter-fix",
             "--jewel-fix",
             "--no-hp-readout-guard",
@@ -3887,9 +3921,13 @@ mod tests {
             assert!(!plain.iter().any(|x| x == flag), "{flag} off by default");
         }
         assert!(a.iter().any(|x| x == "1.5"));
+        assert!(a.iter().any(|x| x == "2"));
         // Back to 1x writes no rate.
         OptionRow::ExpRate.adjust(&mut o, &mut s, -1);
         assert_eq!(s.switches.exp_rate_permille, None);
+        OptionRow::GoldRate.adjust(&mut o, &mut s, -1);
+        OptionRow::GoldRate.adjust(&mut o, &mut s, -1);
+        assert_eq!(s.switches.gold_rate_permille, None);
         let retail = LauncherSettings {
             switches: PersistedSwitches {
                 retail: true,
@@ -3898,10 +3936,10 @@ mod tests {
             ..s
         };
         let a = play_args_with(&info, &retail);
-        assert!(
-            !a.iter()
-                .any(|x| x == "--flee-exp" || x == "--jewel-fix" || x == "--heal-numerals")
-        );
+        assert!(!a.iter().any(|x| x == "--flee-exp"
+            || x == "--jewel-fix"
+            || x == "--heal-numerals"
+            || x == "--gold-rate"));
     }
 
     /// The play page's control for each launcher row, `None` where a browser
@@ -3947,6 +3985,7 @@ mod tests {
             ShinySeru => "play-shiny-seru",
             FleeExp => "play-flee-exp",
             ExpRate => "play-exp-rate",
+            GoldRate => "play-gold-rate",
             FortressFix => "play-fortress-fix",
             TetsuSparFix => "play-tetsu-spar-fix",
             EnemyItemCursorFix => "play-enemy-item-cursor-fix",

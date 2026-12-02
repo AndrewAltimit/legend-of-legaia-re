@@ -6100,6 +6100,7 @@ mod tests {
                 no_shiny_seru: true,
                 flee_exp: true,
                 exp_rate_permille: Some(2000),
+                gold_rate_permille: Some(3000),
                 no_fortress_encounter_fix: true,
                 no_tetsu_spar_fix: true,
                 no_enemy_item_cursor_fix: true,
@@ -6124,6 +6125,7 @@ mod tests {
                 no_shiny_seru,
                 flee_exp,
                 exp_rate,
+                gold_rate,
                 no_fortress_encounter_fix,
                 no_tetsu_spar_fix,
                 no_enemy_item_cursor_fix,
@@ -6153,6 +6155,7 @@ mod tests {
                 assert!(no_stone_scale_fix);
                 assert!(no_bio_castle_approach);
                 assert_eq!(exp_rate, Some(2000));
+                assert_eq!(gold_rate, Some(3000));
             }
             other => panic!("expected play-window, got {other:?}"),
         }

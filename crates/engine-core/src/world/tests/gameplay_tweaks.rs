@@ -107,6 +107,68 @@ fn exp_rate_scales_the_victory_payout() {
     assert_eq!(payout(500), 20);
 }
 
+/// The gold rate scales each record's gold before the victory halving, as a
+/// `--gold-scale` patch scales the record field; at `1000` (retail) the
+/// whole battle end - credited gold, purse, EXP and the `rand()` stream - is
+/// the untouched engine's.
+#[test]
+fn gold_rate_scales_the_victory_gold_and_1x_is_retail() {
+    use legaia_engine_battle::monster_catalog::{MonsterCatalog, MonsterDef};
+    use legaia_engine_battle_vm::battle_formulas::{
+        victory_gold_finalize, victory_gold_per_monster,
+    };
+    let end = |rate: Option<u16>| {
+        let mut cat = MonsterCatalog::new();
+        let mut def = MonsterDef::new(7, "Slime", 10, 5);
+        def.exp = 40;
+        def.gold = 123;
+        cat.insert(def);
+        let formation = FormationDef::new(1000, vec![FormationSlot::new(7), FormationSlot::new(7)]);
+        let mut world = World {
+            party: legaia_engine_menus::party_state::PartyState {
+                party_count: 1,
+                money: 500,
+                ..Default::default()
+            },
+            ..World::default()
+        };
+        if let Some(rate) = rate {
+            world.toggles.gold_rate_permille = rate;
+        }
+        world.rng_state = 0x0BAD_F00D;
+        world.actors[0].battle.hp = 100;
+        let r = world.apply_battle_loot(&formation, &cat);
+        (r.gold, r.xp, world.party.money, world.rng_state)
+    };
+    let untouched = end(None);
+    assert_eq!(
+        end(Some(GOLD_RATE_RETAIL)),
+        untouched,
+        "1x is the engine as shipped"
+    );
+    let retail_gold = victory_gold_finalize(2 * victory_gold_per_monster(123), false);
+    assert_eq!(untouched.0, retail_gold);
+    assert_eq!(untouched.2, 500 + retail_gold as i32);
+    // 2x: each record pays 246, the halvings follow.
+    let doubled = end(Some(2000));
+    assert_eq!(
+        doubled.0,
+        victory_gold_finalize(2 * victory_gold_per_monster(246), false)
+    );
+    assert!(doubled.0 > untouched.0);
+    assert_eq!(
+        (doubled.1, doubled.3),
+        (untouched.1, untouched.3),
+        "EXP and the stream untouched"
+    );
+    let halved = end(Some(500));
+    assert!(halved.0 < untouched.0);
+    let mut t = WorldToggles::new();
+    t.gold_rate_permille = 3000;
+    t.pin_retail();
+    assert_eq!(t.gold_rate_permille, GOLD_RATE_RETAIL);
+}
+
 /// The Fortress fix: in `deroa` / `chitei2` the condition walk reads the
 /// castle's stale flag `0x15` as clear, so it falls past the castle's copied
 /// "no battles" group; off (retail), a save carrying the flag finds that

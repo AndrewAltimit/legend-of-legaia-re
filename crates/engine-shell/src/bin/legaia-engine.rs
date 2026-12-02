@@ -504,6 +504,7 @@ fn main() -> Result<()> {
             no_shiny_seru,
             flee_exp,
             exp_rate,
+            gold_rate,
             no_fortress_encounter_fix,
             no_tetsu_spar_fix,
             no_enemy_item_cursor_fix,
@@ -648,6 +649,8 @@ fn main() -> Result<()> {
                             legaia_engine_session::session_switches::GameplayTweaks::default()
                                 .exp_rate_permille,
                         ),
+                        gold_rate_permille: gold_rate
+                            .unwrap_or(legaia_engine_core::world::GOLD_RATE_RETAIL),
                         fortress_encounter_fix: !no_fortress_encounter_fix,
                         tetsu_spar_fix: !no_tetsu_spar_fix,
                         enemy_item_cursor_fix: !no_enemy_item_cursor_fix,

@@ -83,7 +83,7 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>The ten carried flags:</strong> <code>--shiny-seru</code>, <code>--flee-exp</code>, <code>--exp-scale</code>, <code>--fortress-encounter-fix</code>, <code>--jewel-fix</code>, <code>--equipment-drops</code>, <code>--spirit-ap</code>, <code>--damage-ap</code>, <code>--seru-catch-rate</code>, <code>--enemy-attack-count</code>.</li>
+    <li><strong>The eleven carried flags:</strong> <code>--shiny-seru</code>, <code>--flee-exp</code>, <code>--exp-scale</code>, <code>--gold-scale</code>, <code>--fortress-encounter-fix</code>, <code>--jewel-fix</code>, <code>--equipment-drops</code>, <code>--spirit-ap</code>, <code>--damage-ap</code>, <code>--seru-catch-rate</code>, <code>--enemy-attack-count</code>.</li>
     <li><strong>The five open flags:</strong> <code>--enemy-hp-bar</code>, <code>--enemy-ally</code>, <code>--seru-trade</code>, <code>--show-super-arts</code>, <code>--oscillating-ap</code>.</li>
   </ul>
 
@@ -110,6 +110,7 @@
       <tr><td>Shiny Seru</td><td><code>--no-shiny-seru</code></td><td>on</td><td>off</td></tr>
       <tr><td>Run-away EXP</td><td><code>--flee-exp</code></td><td>off</td><td>off</td></tr>
       <tr><td>EXP rate</td><td><code>--exp-rate MULT</code> (<code>0.1..=5</code>)</td><td>1x</td><td>1x</td></tr>
+      <tr><td>Gold rate</td><td><code>--gold-rate MULT</code> (<code>0.1..=5</code>)</td><td>1x</td><td>1x</td></tr>
       <tr><td>Fortress battles fix</td><td><code>--no-fortress-encounter-fix</code></td><td>on</td><td>off</td></tr>
       <tr><td>Tetsu spar order fix</td><td><code>--no-tetsu-spar-fix</code></td><td>on</td><td>off</td></tr>
       <tr><td>Enemy items aim at enemies</td><td><code>--no-enemy-item-cursor-fix</code></td><td>on</td><td>off</td></tr>
@@ -147,6 +148,9 @@
 
   <h3 id="exp-rate">EXP rate</h3>
   <p>Each monster record&rsquo;s base EXP is scaled before the victory sum with the patcher&rsquo;s arithmetic (round half up, zero stays zero, otherwise <code>1..=65535</code>). Retail&rsquo;s 3/4 scale and the per-member split run on the scaled sum.</p>
+
+  <h3 id="gold-rate">Gold rate</h3>
+  <p>Each monster record&rsquo;s base gold is scaled before the victory sum halves it, with the patcher&rsquo;s <code>--gold-scale</code> arithmetic (the EXP rule on the gold halfword). The Golden Book&rsquo;s bonus and the final halving run on the scaled sum, so the engine pays what a patched disc pays; at <code>1x</code> the battle end is the unscaled one.</p>
 
   <h3 id="fortress-fix">Fortress battles fix</h3>
   <p>The encounter condition walk reads system flag <code>0x15</code> as clear in <code>deroa</code> and <code>chitei2</code>, falling past the Floating Castle&rsquo;s copied "no battles" group (<a href="../writeups/glitches/field-oddities.html">field oddities</a>).</p>

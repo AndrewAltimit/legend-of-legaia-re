@@ -537,6 +537,12 @@ pub struct WorldToggles {
     /// ([`scale_exp_permille`]). [`EXP_RATE_RETAIL`] (`1000`) is retail and
     /// the default; [`Self::pin_retail`] restores it.
     pub exp_rate_permille: u16,
+    /// Gold multiplier, in permille (the engine twin of the patcher's
+    /// `--gold-scale`): each monster's base gold reward is scaled by this
+    /// before the victory payout halves and sums it, with the patcher's
+    /// arithmetic ([`scale_gold_permille`]). [`GOLD_RATE_RETAIL`] (`1000`) is
+    /// retail and the default; [`Self::pin_retail`] restores it.
+    pub gold_rate_permille: u16,
     /// Fortress encounter fix (the engine twin of the patcher's
     /// `--fortress-encounter-fix`): in Jette's Absolute Fortress
     /// ([`FORTRESS_ENCOUNTER_SCENES`]) the encounter condition walk reads
@@ -751,6 +757,13 @@ pub const EXP_RATE_RETAIL: u16 = 1000;
 /// patcher's `--exp-scale` range.
 pub const EXP_RATE_RANGE: std::ops::RangeInclusive<u16> = 100..=5000;
 
+/// [`WorldToggles::gold_rate_permille`] at retail: every reward as authored.
+pub const GOLD_RATE_RETAIL: u16 = 1000;
+
+/// The range [`WorldToggles::gold_rate_permille`] is held to: `0.1x..=5x`, the
+/// patcher's `--gold-scale` range.
+pub const GOLD_RATE_RANGE: std::ops::RangeInclusive<u16> = 100..=5000;
+
 /// The share of a fled formation's EXP [`WorldToggles::flee_exp`] banks, in
 /// percent: the patcher's `--flee-exp-pct` default.
 pub const FLEE_EXP_PCT: u32 = 5;
@@ -838,6 +851,14 @@ pub fn scale_exp_permille(exp: u16, permille: u16) -> u16 {
     scaled.clamp(1, u32::from(u16::MAX)) as u16
 }
 
+/// Scale one monster's base gold reward by `permille`, with the patcher's
+/// `--gold-scale` arithmetic (`legaia_patcher::rewards::scale_gold_value`):
+/// the EXP rule ([`scale_exp_permille`]) on the record's gold halfword.
+/// `1000` is exactly the identity.
+pub fn scale_gold_permille(gold: u16, permille: u16) -> u16 {
+    scale_exp_permille(gold, permille)
+}
+
 impl WorldToggles {
     pub fn new() -> Self {
         Self {
@@ -900,6 +921,7 @@ impl WorldToggles {
             battle_memo_verify: false,
             flee_exp: false,
             exp_rate_permille: EXP_RATE_RETAIL,
+            gold_rate_permille: GOLD_RATE_RETAIL,
             fortress_encounter_fix: true,
             tetsu_spar_fix: true,
             enemy_item_cursor_fix: true,
@@ -958,6 +980,7 @@ impl WorldToggles {
         self.shiny_seru = false;
         self.flee_exp = false;
         self.exp_rate_permille = EXP_RATE_RETAIL;
+        self.gold_rate_permille = GOLD_RATE_RETAIL;
         self.fortress_encounter_fix = false;
         self.tetsu_spar_fix = false;
         self.enemy_item_cursor_fix = false;
@@ -1037,6 +1060,9 @@ impl WorldToggles {
         }
         if self.exp_rate_permille != EXP_RATE_RETAIL {
             out.push("exp_rate_permille");
+        }
+        if self.gold_rate_permille != GOLD_RATE_RETAIL {
+            out.push("gold_rate_permille");
         }
         if self.fortress_encounter_fix {
             out.push("fortress_encounter_fix");
@@ -1170,6 +1196,7 @@ mod fidelity_tests {
         t.arts_saved_list = true;
         t.flee_exp = true;
         t.exp_rate_permille = 2000;
+        t.gold_rate_permille = 2000;
         t.jewel_fix = true;
         t.heal_numerals = true;
         t.spirit_ap = 64;
@@ -1180,7 +1207,7 @@ mod fidelity_tests {
         t.bonus_drop = true;
         t.save_anywhere = true;
         t.action_movement = true;
-        assert_eq!(t.retail_deviations().len(), 36);
+        assert_eq!(t.retail_deviations().len(), 37);
         t.pin_retail();
         assert!(t.retail_deviations().is_empty());
     }
@@ -1207,6 +1234,11 @@ mod fidelity_tests {
         assert_eq!(s(1, 100), 1); // never scaled away
         assert_eq!(s(15, 1500), 23); // 22.5 rounds half up
         assert_eq!(s(u16::MAX, 5000), u16::MAX);
+        use super::scale_gold_permille as g;
+        assert_eq!(g(120, 1000), 120);
+        assert_eq!(g(0, 5000), 0);
+        assert_eq!(g(3, 1500), 5); // 4.5 rounds half up
+        assert_eq!(g(u16::MAX, 2000), u16::MAX);
     }
 
     #[test]
