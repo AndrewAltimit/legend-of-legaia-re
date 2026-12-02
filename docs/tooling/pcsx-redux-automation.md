@@ -259,6 +259,14 @@ keeps the SPU's ratio to the emulated clock at 1, lowers that and does not remov
 A recording that would not differ needs the SPU stepped from the emulated clock,
 which is a change to the emulator.
 
+A headless **cold boot** (`LEGAIA_NO_SSTATE=1`) runs windowed on a private X
+server (`xvfb-run -a`) instead of under `-no-ui`. With no GL context, the
+software GPU's vblank (`SoftGPU::updateDisplay`, `src/gpu/soft/gpu.cc`) calls
+`glClearColor` through a null pointer whenever the guest has the display
+disabled, which the game does during its init; the emulator segfaults a few
+frames into the boot. A save state resumes with the display on and never takes
+that branch, so state-loading runs keep `-no-ui`.
+
 `--turbo` is `--headless` with the disc in memory and the scaler at
 `LEGAIA_SCALER` (default `2000`). It is for **making states**, where any valid run of
 the game is as good as another: a door hop or a harvest. Never for a recording that
@@ -1393,6 +1401,7 @@ loads a memory card, or re-applies the patch's resident bytes (`LEGAIA_POKES`, t
 |---|---|---|---|
 | [`autorun_super_arts_pack_load.lua`](../../scripts/pcsx-redux/autorun_super_arts_pack_load.lua) | Head bytes + first name string of the block at `0x801FD000` at the injected battle-load stub's return; checks the landing zone is clear first | patched disc + retail `karisto_sol_pre_encounter`, `LEGAIA_POKES`, holds RIGHT into an encounter | The stub streams the block ([Super Arts Pack](randomizer.md#super-arts-pack-by-zetaphoenix)) | |
 | [`autorun_oscillating_ap_roll.lua`](../../scripts/pcsx-redux/autorun_oscillating_ap_roll.lua) | Exec-bps on the roll's entry in `SLOT6` and the setup site's resume word: the 16-byte side table + counter (expects 16 draws); counts guard / debit / damage hits | same shape as the pack probe | The per-battle roll runs ([oscillating AP](randomizer.md#oscillating-ap-costs)) | |
+| [`autorun_point_card_strike.lua`](../../scripts/pcsx-redux/autorun_point_card_strike.lua) | Rewrites the acting seat's queued action at state `0x0A` into item `0xFE` on a monster; logs every applier call, every cue through `FUN_8004FCC8`, the target's HP and the bank `0x800845B4` | `party_basic_attack_vs_gobu_gobu` + `LEGAIA_POKES` from `scus-pokes` (none on retail) | The strike spends `min(bank, 9999)` as damage with no item chime `0x20C`; a custom-items build that overwrote arm 14 plays the chime and spends nothing | |
 | [`autorun_oscillating_ap_damage.lua`](../../scripts/pcsx-redux/autorun_oscillating_ap_damage.lua) | `s0 - s1` at the damage routine's entry and its return word; derives each strike's row from the art bank at `record0[+0x58]` | `battle_vahn_tri_somersault_super` + `LEGAIA_POKES` + the four 0898 detour words; `LEGAIA_FORCE_GRANT=0` is the cost-side control | An art's strike is `floor(dmg * pct / 100)`; a swing or connector is untouched | |
 | [`autorun_enemy_hp_bar_inject.lua`](../../scripts/pcsx-redux/autorun_enemy_hp_bar_inject.lua) | Writes the planned edits into RAM (from the module's `dump_ram_edits` test); screenshots + CSV of every gauge / icon / projector call | mid-battle state | Direct test of the routine ([enemy HP bars](randomizer.md#enemy-hp-bars)). The pass runs with the **stack in the scratchpad**: read its frame with the scratchpad reader. Cold-boot check: `capture_battle_mesh.sh` | |
 | [`autorun_shiny_recon.lua`](../../scripts/pcsx-redux/autorun_shiny_recon.lua) | Static: whether each of the 8 shiny detour sites is patched (`j`) and whether SCUS gap `0x80077728` carries routines. Live: the shiny marker `+0x226` on a boosted enemy, the `0x80` flag in party Seru level bytes (`record+0x161`) | the booted patched disc (`legaia_shiny_100.bin`) | Shiny-Seru install check; the `+35%` damage is read-side | |
