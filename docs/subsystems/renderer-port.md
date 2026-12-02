@@ -284,6 +284,10 @@ the screen in fullscreen, stays letterbox (`fitPixelExact` in
 [`play.html`](../../site/_content/play.html)). Stretched to the layout's width,
 a stage pixel came out two or three device pixels wide by turns.
 
+A display filter replaces the nearest-neighbour blit and fills the window at
+the frame's aspect ([display filter](#display-filter-enhancement-not-retail));
+the capture still reads the native frame itself.
+
 Off PSX mode the same target serves one presentation case
 (`fill_target_for`): a window just short of a whole step of the stage - at
 least `FILL_MIN_RATIO` (0.95) of the next one, as a 960x720 window that a
@@ -1088,6 +1092,7 @@ flipped, and the native motion against the kernel.
 and five motion texel loads, five bilinear history taps per pixel), plus the
 SSAO pre-pass when SSAO is off; below Native the 3D half itself draws
 `ratio^2` of the pixels.
+
 ## Spatial post-processing (enhancement, NOT retail)
 
 `Renderer::set_post_fx` takes three knobs that filter the resolved 3D frame:
@@ -1148,6 +1153,89 @@ up to 16 steps each way on edge pixels only. The closing pass: 5 taps. Each
 adds one full-resolution copy target on the native host (two with both
 anti-aliasing and a closing pass, plus SMAA's edge and weight targets); the
 page adds one resolve blit.
+
+## Display filter (enhancement, NOT retail)
+
+`Renderer::set_display_filter` picks the last pass over the whole presented
+frame - the 3D, the screen layers, the HUD and the text alike - which
+magnifies the finished picture onto the window
+(`legaia_engine_camera::display_filter::DisplayFilter`). **Off by default,
+and off IS the present the renderer always had**: `display_filter::present_plan`
+sends an unfiltered frame straight to the surface or through the native
+target's nearest-neighbour blit, and no filter pipeline is built.
+
+- **Sharp bilinear** holds each stage pixel's centre inside the pixel and
+  blends to the neighbour over the last half window pixel either side, so a
+  picture stretched to a non-integer scale neither shimmers nor shows blocks
+  of uneven width. At a whole-step scale it is the nearest-neighbour magnify
+  byte for byte (`display_filter_gpu`).
+- **Scanlines** draws a beam across each line: a Gaussian per channel whose
+  width follows the channel's brightness (`0.22` to `0.36` of a line), of unit
+  area so a flat field keeps its brightness, summed with the neighbouring
+  line's tail and worked in linear light (`2.2` gamma in and out). The beam
+  is averaged over two points of each window pixel's height so a
+  non-integer pixels-per-line count does not beat against the window rows.
+- **CRT** is that beam at full strength plus a three-pixel aperture-grille
+  mask (the two dimmed stripes' loss given back to the lit one), a barrel
+  curvature of `1/32` across and `1/24` down at the corners, rounded corners
+  with a one-pixel anti-aliased edge, a vignette and a mild glow from four
+  taps a line and a half out. It is written for this port in the spirit of
+  the public-domain `crt-lottes`; no shader source is transcribed.
+- **LCD** draws the stage pixel grid as one-window-pixel dark gaps over the
+  sharp-bilinear picture, the cells' light raised by the gaps' mean loss
+  (`lcd_gain`) so the picture keeps its brightness.
+
+### The line grid
+
+Every filter keys to the display's 240 lines. A frame drawn at 240 lines (PSX
+mode's native target, the *Native* render scale) is that grid, and the beam
+reconstructs each line from its own texel row. A taller frame (the window's
+own size, a `2x`..`4x` render scale) sits under a virtual 240-line grid:
+each window pixel keeps its full-resolution colour and the beam profile
+modulates it, so text and geometry keep their resolution. A 480-line grid
+was the other choice; it reads as a fine texture, not a television's lines,
+and falls to 2.25 window pixels a line at 1080 lines, where a beam moirés.
+The columns the mask and the LCD grid use are the lines at the frame's
+aspect (`320` at 4:3, `427` at 16:9).
+
+On a small picture the structure fades rather than aliases: the beam is at
+full strength from `2.75` window pixels a line and gone at `1.5`, the LCD
+grid likewise by its cells' size, and the CRT mask reaches its strength at a
+`960`-line picture from none at `480`, which keeps the HUD readable in a
+small window (`legaia_render_kernels::display_filter`).
+
+### Where it sits
+
+On the native target the filter replaces the nearest-neighbour blit and fills
+the window at the frame's aspect (`filtered_present_rect`); under *Pixel-exact
+scaling* it keeps whole steps. A full-resolution frame draws into a
+window-sized offscreen target, which the filter then copies onto the window.
+Widescreen needs nothing of its own: the picture rect is the frame's, and a
+pillarboxed 4:3 view keeps its bars inside the filtered picture. PSX mode's
+15-bit scanout is applied to each tap the filter reads.
+
+Only `Renderer::render` presents through it. `capture_rgba`, the `Print
+Screen` shot, the framebuffer grab, the battle-intro capture and the
+retail-compare readback all encode the frame into their own target and read
+it unfiltered: a screenshot is the game's frame at the size it was drawn,
+and the comparison image channel scores the native image the filter never
+touches. `--retail` and `pin_retail` pin the filter off.
+
+The browser play page draws the same pass through
+`site/js/webgl-display-filter.js` on a canvas of its own, laid over the GL
+canvas and the menu overlay at the screen's pixel size. After the frame is
+complete (the PSX target presented, every read of the frame made) the menu
+overlay is composited into the GL frame and the GL canvas is uploaded as the
+filter's texture; the page's screenshot skips the filter's canvas. The uniform
+block is the engine's (`play_display_filter_uniforms`), and the
+`display_filter_parity` test evaluates the fragment stage on both hosts
+through `shader_eval` over every filter, a PSX-mode frame and a
+full-resolution widescreen one.
+
+**Cost.** One full-window pass: Sharp bilinear and LCD take one texture tap a
+pixel, Scanlines four, CRT eight. A full-resolution frame adds one
+window-sized colour target. Nothing on the CPU beyond one uniform write a
+frame.
 
 ## Screen-space ambient occlusion (enhancement, NOT retail)
 

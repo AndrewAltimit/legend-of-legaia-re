@@ -327,6 +327,15 @@ pub struct OptionsState {
     /// non-retail; `--color-grade`): off, vivid, warm, cool or a CRT
     /// television's gamma. **Default off**. Pure presentation.
     pub color_grade: legaia_engine_camera::post_fx::ColorGrade,
+    /// The display filter (engine-only, non-retail): the last pass over the
+    /// whole presented frame, HUD and text included - sharp-bilinear,
+    /// scanlines, a CRT or an LCD grid
+    /// (`legaia_engine_camera::display_filter::DisplayFilter`;
+    /// `Renderer::set_display_filter` on the native window, the page's
+    /// selector, the *Display filter* row, `--display-filter`). **Default
+    /// off**; `pin_retail` pins it off. Presentation only: every capture reads
+    /// the unfiltered frame.
+    pub display_filter: legaia_engine_camera::display_filter::DisplayFilter,
     /// Native window: open borderless fullscreen (`F11` / `Alt+Enter` in
     /// `play-window`, `--fullscreen`; the launcher's row). Window chrome,
     /// not a render knob: the frame is drawn the same at any surface, and a
@@ -445,6 +454,7 @@ impl Default for OptionsState {
             spatial_aa: legaia_engine_camera::post_fx::SpatialAa::Off,
             sharpen: 0,
             color_grade: legaia_engine_camera::post_fx::ColorGrade::Off,
+            display_filter: legaia_engine_camera::display_filter::DisplayFilter::Off,
             fullscreen: false,
             ui_theme: UiTheme::System,
             window_scale: 3,
@@ -482,6 +492,7 @@ impl OptionsState {
         self.spatial_aa = legaia_engine_camera::post_fx::SpatialAa::Off;
         self.sharpen = 0;
         self.color_grade = legaia_engine_camera::post_fx::ColorGrade::Off;
+        self.display_filter = legaia_engine_camera::display_filter::DisplayFilter::Off;
         self.view_aspect = legaia_engine_camera::widescreen::ViewAspect::Original;
         self.ui_layout = legaia_engine_camera::widescreen::UiLayoutPreset::Original;
     }
@@ -511,6 +522,7 @@ impl OptionsState {
         self.spatial_aa = d.spatial_aa;
         self.sharpen = d.sharpen;
         self.color_grade = d.color_grade;
+        self.display_filter = d.display_filter;
         self.view_aspect = d.view_aspect;
         self.render_scale = d.render_scale;
         self.pillarbox_cutscenes = d.pillarbox_cutscenes;
@@ -579,6 +591,9 @@ impl OptionsState {
         if knobs & COLOR_GRADE != 0 {
             self.color_grade = from.color_grade;
         }
+        if knobs & DISPLAY_FILTER != 0 {
+            self.display_filter = from.display_filter;
+        }
         if knobs & WIDESCREEN != 0 {
             self.view_aspect = from.view_aspect;
             self.ui_layout = from.ui_layout;
@@ -633,6 +648,9 @@ impl OptionsState {
         }
         if self.color_grade != legaia_engine_camera::post_fx::ColorGrade::Off {
             out.push("color_grade");
+        }
+        if self.display_filter != legaia_engine_camera::display_filter::DisplayFilter::Off {
+            out.push("display_filter");
         }
         if self.view_aspect != legaia_engine_camera::widescreen::ViewAspect::Original {
             out.push("view_aspect");
@@ -1494,6 +1512,9 @@ pub mod options_pin {
     /// for the session - the retail-compare child's Battle Camera word - so
     /// neither the options file nor a loaded save moves it.
     pub const ROW_FIRST: u32 = 1 << 9;
+    /// `display_filter` - in the free run between the last retail-row bit
+    /// (`ROW_FIRST << 8`, bit 17) and [`BLOOM`].
+    pub const DISPLAY_FILTER: u32 = 1 << 18;
     /// `bloom` - clear of the retail-row bits above [`ROW_FIRST`].
     pub const BLOOM: u32 = 1 << 24;
     /// `ssao`.
@@ -1524,7 +1545,8 @@ pub mod options_pin {
         | TEMPORAL_AA
         | SPATIAL_AA
         | SHARPEN
-        | COLOR_GRADE;
+        | COLOR_GRADE
+        | DISPLAY_FILTER;
 }
 
 /// Session-only overrides of persisted options, and what to persist under
@@ -1879,6 +1901,31 @@ mod tests {
         );
     }
 
+    /// The display filter defaults off, an options file written before the
+    /// knob existed reads it as off, a chosen filter persists by its label,
+    /// and the retail pin turns it off.
+    #[test]
+    fn display_filter_defaults_off_persists_and_pins_off() {
+        use legaia_engine_camera::display_filter::DisplayFilter;
+        let opts = OptionsState::default();
+        assert_eq!(opts.display_filter, DisplayFilter::Off);
+        let old: OptionsState = toml::from_str("muted = true\n").unwrap();
+        assert_eq!(old.display_filter, DisplayFilter::Off);
+        let on = OptionsState {
+            display_filter: DisplayFilter::Crt,
+            ..opts
+        };
+        let text = toml::to_string(&on).unwrap();
+        assert!(text.contains("display_filter = \"crt\""), "{text}");
+        let back: OptionsState = toml::from_str(&text).unwrap();
+        assert_eq!(back.display_filter, DisplayFilter::Crt);
+        assert!(back.retail_deviations().contains(&"display_filter"));
+        let mut pinned = back.clone();
+        pinned.pin_retail();
+        assert_eq!(pinned.display_filter, DisplayFilter::Off);
+        assert!(!pinned.retail_deviations().contains(&"display_filter"));
+    }
+
     /// SSAO defaults on, an options file written before the knob existed
     /// reads it as on, and the retail pin turns it off.
     #[test]
@@ -1954,6 +2001,7 @@ mod tests {
         o.pin_retail();
         o.bloom = true;
         o.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Dlss;
+        o.display_filter = legaia_engine_camera::display_filter::DisplayFilter::Lcd;
         o.volumetric_fog = true;
         o.lighting_time_of_day = "night".to_string();
         o.bgm_volume = 3;
@@ -1963,6 +2011,7 @@ mod tests {
         assert_eq!(o.lighting_time_of_day, d.lighting_time_of_day);
         assert_eq!(o.light_shadows, d.light_shadows);
         assert_eq!(o.bloom, d.bloom);
+        assert_eq!(o.display_filter, d.display_filter);
         assert_eq!(o.ssao, d.ssao);
         assert_eq!(o.temporal_aa, d.temporal_aa);
         assert_eq!(o.volumetric_fog, d.volumetric_fog);

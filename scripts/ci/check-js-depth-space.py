@@ -67,6 +67,8 @@ WAIVED = {
     ("webgl-bloom.js", "FS_COMPOSITE"): "the bloom composite draws with the "
     "depth test disabled and the depth mask off, so its fragment depth is "
     "neither compared nor written",
+    ("webgl-display-filter.js", "FS_FILTER"): "the display filter draws on "
+    "its own canvas's context, created with no depth buffer",
     ("webgl-ssao.js", "FS_AO"): "the SSAO term draws into its own R8 target "
     "with no depth attachment",
     ("webgl-ssao.js", "FS_BLUR"): "the SSAO blur draws into its own R8 "

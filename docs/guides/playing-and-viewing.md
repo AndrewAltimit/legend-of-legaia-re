@@ -266,6 +266,7 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Display | Resolution: Window, Native 240p, 2x, 3x, 4x (`--render-scale`) | `legaia-options.toml` | - | Window |
 | Display | Pillarbox cutscenes (`--pillarbox-cutscenes`) | `legaia-options.toml` | - | off |
 | Display | UI layout: Original, Wide, Wide Large (`--ui-layout`) | `legaia-options.toml` | - | Wide Large |
+| Display | Display filter: Off, Sharp bilinear, Scanlines, CRT, LCD (`--display-filter`) | `legaia-options.toml` | - | off |
 | Display | Menu colours (System, Light, Dark) | `legaia-options.toml` | - | System |
 | Display | Camera distance (retail, far, farther) | `legaia-options.toml` | `T` | far |
 | Display | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |

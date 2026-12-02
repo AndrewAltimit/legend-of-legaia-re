@@ -852,9 +852,11 @@
         const gl = this.renderer && this.renderer.gl;
         if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         ctx.drawImage(src, 0, 0);
+        /* The display filter's canvas is a presentation of this frame, not a
+         * layer of it: a shot is the unfiltered frame, as on the window. */
         for (const c of src.parentNode ? src.parentNode.querySelectorAll('canvas') : []) {
           if (c !== src && !c.hidden && c.style.visibility !== 'hidden'
-              && c.style.display !== 'none') {
+              && c.style.display !== 'none' && !c.dataset.displayFilter) {
             ctx.drawImage(c, 0, 0, out.width, out.height);
           }
         }
@@ -1259,10 +1261,12 @@
       const name = {
         ssao: 'Ambient occlusion', bloom: 'Bloom', volumetric_fog: 'Ground fog',
         temporal_aa: 'Temporal AA', post_fx: 'Anti-aliasing and sharpening',
+        display_filter: 'Display filter',
       }[id] || id;
       const box = {
         ssao: 'play-ssao', bloom: 'play-bloom', volumetric_fog: 'play-ground-fog',
         temporal_aa: 'play-temporal-aa', post_fx: 'play-spatial-aa',
+        display_filter: 'play-display-filter',
       }[id];
       if (typeof this._hotkeyNotice === 'function') {
         this._hotkeyNotice(`${name}: not available in this browser`);
@@ -1273,6 +1277,48 @@
         label.title = `${name} could not start on this browser's graphics driver; it stays off for this visit. `
           + (label.title || '');
         label.classList.add('is-unavailable');
+      }
+    }
+
+    /* The display filter (an enhancement, off by default - the native
+     * renderer's display filter twin): the last pass, over the whole finished
+     * picture, HUD and text included, drawn on a canvas of its own over the GL
+     * view (webgl-display-filter.js). Runs after the frame is complete - the
+     * PSX target presented, every read of the frame (the intro capture, the
+     * photo grab, the screenshot key) already made - so nothing reads it.
+     * The menu overlay is composited into the GL frame first, unless this
+     * frame's screen-prim pass already put it there. Hidden while off, while
+     * VR presents, under a movie and in the workbench preview. */
+    _drawDisplayFilter(skipDraw) {
+      const on = !!this.displayFilter && this.displayFilter !== 'off' && !this._displayFilterBroken
+        && !(this.vr && this.vr.isActive()) && !this._movieCovers()
+        && this.canvas && this.canvas.style.visibility !== 'hidden'
+        && !document.body.classList.contains('xw-preview');
+      if (!on) {
+        if (this._displayFilter) this._displayFilter.show(false);
+        return;
+      }
+      if (skipDraw) return;
+      const rt = this.rt;
+      if (!rt || typeof rt.play_display_filter_uniforms !== 'function'
+          || typeof window.LegaiaDisplayFilterPass !== 'function') return;
+      try {
+        if (!this._displayFilter) {
+          this._displayFilter = new window.LegaiaDisplayFilterPass(this.canvas, this.menuOverlay);
+        }
+        const ov = this.menuOverlay;
+        if (!this._layersInGl && ov && !ov.hidden && ov.style.visibility !== 'hidden'
+            && ov.width > 0 && ov.height > 0 && this._screenPrims && !this._screenPrimBroken) {
+          this._screenPrims.drawLayer(ov);
+        }
+        const ok = this._displayFilter.draw((sw, sh, ow, oh) =>
+          rt.play_display_filter_uniforms(sw, sh, ow, oh, false));
+        this._displayFilter.show(ok);
+      } catch (e) {
+        this._displayFilterBroken = true;
+        if (this._displayFilter) this._displayFilter.show(false);
+        try { console.warn('display filter disabled:', e); } catch (_) { /* no console */ }
+        this._passUnavailable('display_filter');
       }
     }
 

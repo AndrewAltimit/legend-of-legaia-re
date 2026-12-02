@@ -311,6 +311,18 @@ impl PlayWindowApp {
         }
         self.psx_render |= fidelity.psx_render;
         self.window_launch = fidelity.window;
+        // `--display-filter`: the session's filter, pinned so the options
+        // file keeps the player's own. `--retail` has pinned it off above
+        // and the flag conflicts with it.
+        if let Some(f) = fidelity.window.display_filter
+            && !fidelity.retail
+        {
+            self.options_pins.pin(
+                &self.options_state,
+                legaia_engine_menus::options::options_pin::DISPLAY_FILTER,
+            );
+            self.options_state.display_filter = f;
+        }
         if let Some(info) = self.session.equip_restrictions.clone() {
             self.menu_runtime.install_equip_info(info);
             self.menu_runtime.retail_equipment_buy = true;

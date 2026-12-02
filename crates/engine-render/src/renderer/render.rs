@@ -46,9 +46,10 @@ impl Renderer {
         // queue with vsync off) this is where the CPU blocks, so keeping it as
         // its own profiler stage stops it from being misread as GPU-submit cost.
         crate::profile::mark("acquire");
+        let plan = display_filter::present_plan(self.display_filter.get(), self.native.is_some());
         match &self.native {
             // The native target: the frame draws at the display's own size,
-            // then the window magnifies it.
+            // then the window magnifies it (or the display filter does).
             Some(native) => {
                 let persist = self.frame_persist.get() && self.psx_mode.get();
                 if persist {
@@ -58,7 +59,18 @@ impl Renderer {
                 if persist || (self.frame_ring_keep.get() && self.psx_mode.get()) {
                     self.store_persisted_frame();
                 }
-                self.present_native(native, &view);
+                if plan == display_filter::PresentPlan::Filtered {
+                    self.present_filtered(&view);
+                } else {
+                    self.present_native(native, &view);
+                }
+            }
+            // A full-resolution frame under a display filter draws into the
+            // filter's window-sized target, which the filter then presents.
+            None if plan == display_filter::PresentPlan::Filtered => {
+                let frame_view = self.display_filter_frame_view();
+                self.encode_frame(target, &frame_view)?;
+                self.present_filtered(&view);
             }
             None => self.encode_frame(target, &view)?,
         }

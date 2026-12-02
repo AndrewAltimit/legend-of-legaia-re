@@ -1773,6 +1773,9 @@ pub enum OptionRow {
     /// Where the HUD, dialogue and menus sit in widescreen
     /// (`OptionsState::ui_layout`).
     UiLayout,
+    /// The last pass over the presented picture: sharp-bilinear,
+    /// scanlines, CRT or LCD (`OptionsState::display_filter`).
+    DisplayFilter,
     Theme,
     EnhancedLighting,
     TimeOfDay,
@@ -1837,7 +1840,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 60] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 61] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
@@ -1846,6 +1849,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 60] = [
     (None, OptionRow::RenderScale),
     (None, OptionRow::PillarboxCutscenes),
     (None, OptionRow::UiLayout),
+    (None, OptionRow::DisplayFilter),
     (None, OptionRow::Theme),
     (None, OptionRow::CameraDistance),
     (None, OptionRow::PsxRender),
@@ -2022,6 +2026,7 @@ impl OptionRow {
             Self::RenderScale => "Resolution",
             Self::PillarboxCutscenes => "Pillarbox cutscenes",
             Self::UiLayout => "UI layout",
+            Self::DisplayFilter => "Display filter",
             Self::Theme => "Menu colours",
             Self::EnhancedLighting => "Enhanced lighting",
             Self::TimeOfDay => "Time of day",
@@ -2105,6 +2110,10 @@ impl OptionRow {
             Self::PillarboxCutscenes => {
                 "Play scripted scenes at 4:3 with black bars while the rest of the game \
                  stays widened. The bars ease in as a scene starts and out after."
+            }
+            Self::DisplayFilter => {
+                "The picture's last pass: crisp pixels at any size, TV scanlines, \
+                 a CRT or an LCD grid."
             }
             Self::UiLayout => {
                 "The HUD, menus and boxes in widescreen: kept 4:3, moved out to \
@@ -2376,6 +2385,7 @@ impl OptionRow {
             Self::RenderScale => render_scale_label(opts.render_scale).to_string(),
             Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
             Self::UiLayout => opts.ui_layout.title().to_string(),
+            Self::DisplayFilter => opts.display_filter.title().to_string(),
             Self::EnhancedLighting => on_off(opts.enhanced_lighting),
             Self::TimeOfDay => capitalise(&opts.lighting_time_of_day),
             Self::LampShadows => on_off(opts.light_shadows),
@@ -2574,6 +2584,7 @@ impl OptionRow {
             Self::RenderScale => opts.render_scale = o.render_scale,
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes = o.pillarbox_cutscenes,
             Self::UiLayout => opts.ui_layout = o.ui_layout,
+            Self::DisplayFilter => opts.display_filter = o.display_filter,
             Self::EnhancedLighting => opts.enhanced_lighting = o.enhanced_lighting,
             Self::TimeOfDay => opts.lighting_time_of_day = o.lighting_time_of_day,
             Self::LampShadows => opts.light_shadows = o.light_shadows,
@@ -2656,6 +2667,7 @@ impl OptionRow {
             Self::RenderScale => opts.render_scale = opts.render_scale.stepped(dir),
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes ^= true,
             Self::UiLayout => opts.ui_layout = opts.ui_layout.stepped(dir),
+            Self::DisplayFilter => opts.display_filter = opts.display_filter.stepped(dir),
             Self::Theme => opts.ui_theme = opts.ui_theme.stepped(dir),
             Self::WindowSize => {
                 let (lo, hi) = WINDOW_SCALES;
@@ -4041,6 +4053,7 @@ mod tests {
             RenderScale => "play-render-scale",
             PillarboxCutscenes => "play-pillarbox-cutscenes",
             UiLayout => "play-ui-layout",
+            DisplayFilter => "play-display-filter",
             // The page's Look and feel selector, over the same shared preset.
             Preset => "play-look-and-feel",
             Fullscreen => "play-fullscreen",

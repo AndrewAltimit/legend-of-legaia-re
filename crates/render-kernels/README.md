@@ -107,6 +107,11 @@ or cpal, so it builds for native and `wasm32` alike.
   modulation and the dialog font CLUTs' own shadow colours.
 - `bloom` - the bloom enhancement's response (not retail): threshold and
   strength per enhanced-lighting mood; the passes are host code.
+- `display_filter` - the display filter's uniform block (not retail):
+  the 240-line grid, the fades that keep a small picture free of moire,
+  and the filtered picture rect; the passes are host code (`engine-render`'s
+  `renderer/display_filter.rs`, the play page's
+  `site/js/webgl-display-filter.js`).
 - `ssao` - the ambient-occlusion enhancement's constants and per-sample
   law (not retail): view-space reconstruction, sample spiral, Alchemy term,
   depth-aware blur, and the contact-shadow march toward enhanced

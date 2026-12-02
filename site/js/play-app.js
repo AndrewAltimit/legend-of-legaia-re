@@ -607,6 +607,8 @@ void main() { o_color = texture(u_layer, v_uv); }
            * over. */
           this._psxTarget.present(!this.ssao && !this.bloom && !this._fogDrew && !this._postFxWords(this.rt));
         }
+        /* The display filter, last, over the finished picture. */
+        this._drawDisplayFilter(skipDraw);
         return r;
       };
       /* Every scene mesh carries its primitives' corners for retail's
@@ -1278,6 +1280,13 @@ void main() { o_color = texture(u_layer, v_uv); }
      * finished 3D frame. Off unless the player ticked it. */
     setBloom(on) {
       this.bloom = !!on;
+    }
+
+    /* The display filter (`OptionsState::display_filter`, the window's row of
+     * the same name): `off`, `sharp-bilinear`, `scanlines`, `crt` or `lcd`,
+     * drawn by `_drawDisplayFilter` over the finished picture. */
+    setDisplayFilter(label) {
+      this.displayFilter = String(label || 'off');
     }
 
     /* Ambient occlusion + contact shadows (the native window's Home): the

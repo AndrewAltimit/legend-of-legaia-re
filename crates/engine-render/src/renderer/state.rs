@@ -52,6 +52,13 @@ pub struct Renderer {
     pub(super) post_fx_pass: std::cell::RefCell<Option<post_fx::PostFxPass>>,
     /// The spatial post-processing settings (default: every knob off).
     pub(super) post_fx: std::cell::Cell<post_fx::PostFx>,
+    /// The display filter's pass and its full-resolution frame target,
+    /// built on the first filtered frame ([`Renderer::set_display_filter`]).
+    pub(super) display_filter_pass: std::cell::RefCell<Option<display_filter::DisplayFilterPass>>,
+    /// The display filter in force (default off).
+    pub(super) display_filter: std::cell::Cell<display_filter::DisplayFilter>,
+    /// Whether a filtered native frame keeps whole-step scales.
+    pub(super) display_filter_whole_steps: std::cell::Cell<bool>,
     /// The SSAO enhancement's pre-pass, passes and targets, built on the
     /// first frame it runs ([`Renderer::set_ssao`]).
     pub(super) ssao_pass: std::cell::RefCell<Option<ssao::SsaoPass>>,

@@ -34,6 +34,7 @@ pub mod play_cutscene;
 pub mod play_dance_art;
 pub mod play_dev_menu;
 pub mod play_dialog;
+pub mod play_display_filter;
 pub mod play_expansion;
 pub mod play_expansion_live;
 pub mod play_field_fx;

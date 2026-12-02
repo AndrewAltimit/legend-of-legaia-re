@@ -17,6 +17,7 @@ mod construct;
 mod depth;
 #[cfg(feature = "dlss")]
 mod dlss;
+pub mod display_filter;
 mod fog_volume;
 mod letterbox;
 mod native_target;
@@ -42,6 +43,10 @@ pub(crate) use fog_volume::FOG_SHADER_SRC;
 // The bloom passes' WGSL, for the host-parity test.
 #[cfg(test)]
 pub(crate) use bloom::BLOOM_SHADER_SRC;
+// The display filter's WGSL, for the host-parity test.
+#[cfg(test)]
+pub(crate) use display_filter::DISPLAY_FILTER_SHADER_SRC;
+pub use display_filter::DisplayFilter;
 pub(crate) use letterbox::letterbox_scale;
 pub use native_target::{FILL_MIN_RATIO, PSX_DISPLAY_SIZE, PsxTexelRule, fill_target_for};
 // The spatial post-processing passes' WGSL, for the host-parity test.

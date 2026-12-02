@@ -541,6 +541,7 @@ fn main() -> Result<()> {
             pillarbox_cutscenes,
             ui_layout,
             ui_layout_file,
+            display_filter,
             retail,
             learn_spell,
             set_flag,
@@ -705,7 +706,8 @@ fn main() -> Result<()> {
                         )
                         .with_pillarbox(pillarbox_cutscenes)
                         .with_ui_layout(ui_layout)
-                        .with_temporal_aa(temporal_aa, temporal_aa_quality),
+                        .with_temporal_aa(temporal_aa, temporal_aa_quality)
+                        .with_display_filter(display_filter),
                 }
             },
             window::DebugSeeds::from_args(&learn_spell, &set_flag, resume_save)?

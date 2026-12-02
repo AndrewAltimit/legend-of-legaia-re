@@ -1642,6 +1642,15 @@ pub(crate) enum Cmd {
         /// pack's `assets/ui_layout.toml` is laid over it.
         #[arg(long, value_name = "FILE")]
         ui_layout_file: Option<PathBuf>,
+        /// The display filter for this session, the last pass over the whole
+        /// presented picture (HUD and text included): `off` (the default),
+        /// `sharp-bilinear` (crisp pixels at any scale), `scanlines`, `crt`
+        /// (a consumer television: beam, mask, curvature, glow) or `lcd` (a
+        /// handheld grid). Keyed to the PlayStation's 240 lines. Screenshots
+        /// and every capture stay unfiltered. The launcher's Display filter
+        /// row stores it.
+        #[arg(long, value_name = "FILTER", value_parser = parse_display_filter)]
+        display_filter: Option<legaia_engine_camera::display_filter::DisplayFilter>,
         /// Run retail-faithful: every enhancement off (enhanced lighting and
         /// its shadows, bloom, ambient occlusion, the spatial post-processing
         /// (anti-aliasing, sharpening, colour grade), the volumetric fog, the
@@ -1657,7 +1666,7 @@ pub(crate) enum Cmd {
             default_value_t = false,
             conflicts_with_all = ["no_dynamic_lighting", "no_dyn_shadows",
                 "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "temporal_aa",
-                "spatial_aa", "sharpen", "color_grade", "smart_monsters",
+                "spatial_aa", "sharpen", "color_grade", "display_filter", "smart_monsters",
                 "arts_saved_list", "no_smooth_motion", "load_pauses", "no_instant_controls",
                 "no_shiny_seru", "flee_exp", "exp_rate", "gold_rate", "no_fortress_encounter_fix", "no_tetsu_spar_fix", "no_enemy_item_cursor_fix", "jewel_fix",
                 "no_hp_readout_guard", "heal_numerals", "no_stone_scale_fix", "no_bio_castle_approach", "spirit_ap", "damage_ap", "seru_catch_rate",
@@ -2225,6 +2234,13 @@ fn parse_temporal_aa_quality(
              ultra-performance)"
         )
     })
+}
+
+fn parse_display_filter(
+    s: &str,
+) -> Result<legaia_engine_camera::display_filter::DisplayFilter, String> {
+    legaia_engine_camera::display_filter::DisplayFilter::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected off, sharp-bilinear, scanlines, crt or lcd"))
 }
 
 fn parse_render_scale(s: &str) -> Result<legaia_engine_camera::widescreen::RenderScale, String> {

@@ -994,6 +994,18 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows, the post-battle report, the pause menu and the shops. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large draws an eighth larger (by whole pixels where that is close, so text stays crisp) and keeps every window a safe margin in from the edges. Dialogue boxes snap to the top or bottom edge; the pause menu's and the shops' columns part toward the edges, and under Wide Large draw an eighth larger where the screen is tall enough. Original game only pins Original. The pictures are drawn from the presets' own rules.</p></details>
             </li>
             <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-display-filter">
+                <option value="off">Off</option>
+                <option value="sharp-bilinear">Sharp bilinear</option>
+                <option value="scanlines">Scanlines</option>
+                <option value="crt">CRT</option>
+                <option value="lcd">LCD</option>
+              </select> <span class="play-vis-name">Display filter</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">How the finished picture meets your screen: crisp pixels at any size (Sharp bilinear), TV scanlines, a CRT television or a handheld LCD grid. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Display filter (OptionsState::display_filter, the native window's row of the same name, persisted with the other options): the last pass over the whole picture, the HUD and text included. Every filter keys to the PlayStation's 240 lines: under PlayStation pixel look each line is one of the frame's own; a sharper picture keeps its resolution under a 240-line grid. Sharp bilinear magnifies each pixel as a crisp block with a one-screen-pixel blend at its edge, so a picture stretched to any size neither shimmers nor shows uneven pixels. Scanlines draws a beam across each line, wider on bright lines, with the brightness kept. CRT adds an aperture-grille mask, a slight curve with rounded corners, a vignette and a soft glow. LCD draws the pixel grid as thin gaps. On a small picture the lines and the mask fade out rather than shimmer. Screenshots stay unfiltered. Original game only turns it off.</p></details>
+            </li>
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-retail-view-window" checked> <span class="play-vis-name">Original ground culling</span>
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Draws only the ground tiles the PS1 camera would see, so scenery behind the camera stays out of shot. Off draws the whole map.</p>
@@ -1551,6 +1563,7 @@ div.play-vis-head { cursor: default; }
 <script src="js/webgl-bloom.js"></script>
 <script src="js/webgl-taa.js"></script>
 <script src="js/webgl-post-fx.js"></script>
+<script src="js/webgl-display-filter.js"></script>
 <script src="js/webgl-ssao.js"></script>
 <script src="js/webgl-psx-target.js"></script>
 <script src="js/play-quality-ladder.js"></script>
@@ -4246,6 +4259,7 @@ div.play-vis-head { cursor: default; }
   const renderScaleEl = document.getElementById('play-render-scale');
   const pillarboxEl = document.getElementById('play-pillarbox-cutscenes');
   const uiLayoutEl = document.getElementById('play-ui-layout');
+  const displayFilterEl = document.getElementById('play-display-filter');
   const uiLayoutPickerEl = document.getElementById('play-ui-layout-picker');
   /* The UI layout picker: one schematic preview per preset, drawn from the
    * presets' own rules (`LegaiaRuntime::ui_layout_previews_json`, the rects
@@ -4320,6 +4334,18 @@ div.play-vis-head { cursor: default; }
     view.setRenderScale(renderScaleEl.value);
   }
   window.__playApplyViewShape = applyViewShape;
+  /* The display filter (the window's Display filter row): the runtime
+   * persists it, the view draws it over the finished picture. */
+  function applyDisplayFilter() {
+    const rt = window.__playRuntime;
+    if (rt && typeof rt.set_display_filter === 'function') {
+      try {
+        rt.set_display_filter(displayFilterEl.value);
+        displayFilterEl.value = rt.display_filter();
+      } catch (e) {}
+    }
+    if (view && view.setDisplayFilter) view.setDisplayFilter(displayFilterEl.value);
+  }
   function applyRenderToggles() {
     const rt = window.__playRuntime;
     if (rt && typeof rt.set_enhanced_lighting === 'function') {
@@ -4463,6 +4489,8 @@ div.play-vis-head { cursor: default; }
           renderScaleEl.value = rt.render_scale();
           pillarboxEl.checked = !!rt.pillarbox_cutscenes();
           if (typeof rt.ui_layout === 'function') uiLayoutEl.value = rt.ui_layout();
+          if (typeof rt.display_filter === 'function') displayFilterEl.value = rt.display_filter();
+          if (view && view.setDisplayFilter) view.setDisplayFilter(displayFilterEl.value);
           drawUiLayoutPicker();
           if (view && view.setViewAspect) {
             view.setViewAspect(viewAspectEl.value);
@@ -4480,6 +4508,7 @@ div.play-vis-head { cursor: default; }
   renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
   uiLayoutEl.addEventListener('change', () => { applyUiLayout(); canvas.focus(); });
+  displayFilterEl.addEventListener('change', () => { applyDisplayFilter(); canvas.focus(); });
   dynLightEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   timeOfDayEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   dynShadowsEl.addEventListener('change', () => {

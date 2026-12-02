@@ -93,6 +93,9 @@ pub struct WindowLaunch {
     pub temporal_aa: Option<legaia_engine_camera::temporal_aa::TemporalAa>,
     /// `--temporal-aa-quality`: its upscale quality for the session.
     pub temporal_aa_quality: Option<legaia_engine_camera::temporal_aa::UpscaleQuality>,
+    /// `--display-filter`: the display filter for the session
+    /// (`OptionsState::display_filter` otherwise; never under `--retail`).
+    pub display_filter: Option<legaia_engine_camera::display_filter::DisplayFilter>,
 }
 
 impl WindowLaunch {
@@ -113,6 +116,7 @@ impl WindowLaunch {
             ui_layout: None,
             temporal_aa: None,
             temporal_aa_quality: None,
+            display_filter: None,
         }
     }
 
@@ -125,6 +129,17 @@ impl WindowLaunch {
         Self {
             temporal_aa,
             temporal_aa_quality,
+            ..self
+        }
+    }
+
+    /// With the `--display-filter` override.
+    pub fn with_display_filter(
+        self,
+        display_filter: Option<legaia_engine_camera::display_filter::DisplayFilter>,
+    ) -> Self {
+        Self {
+            display_filter,
             ..self
         }
     }
@@ -2381,5 +2396,28 @@ mod ssao_launch_tests {
             super::key_from_name("HOME"),
             Some(winit::keyboard::KeyCode::Home)
         );
+    }
+}
+
+#[cfg(test)]
+mod display_filter_launch_tests {
+    use super::{LaunchFidelity, WindowLaunch};
+    use legaia_engine_camera::display_filter::DisplayFilter;
+
+    /// No launch names a display filter unless `--display-filter` does, and
+    /// the retail pin lowers a persisted one: a retail-compare child and a
+    /// replay present the unfiltered frame.
+    #[test]
+    fn the_display_filter_is_a_session_override_and_retail_pins_it_off() {
+        assert_eq!(LaunchFidelity::retail().window.display_filter, None);
+        assert_eq!(LaunchFidelity::enhanced().window.display_filter, None);
+        let w = WindowLaunch::default().with_display_filter(Some(DisplayFilter::Crt));
+        assert_eq!(w.display_filter, Some(DisplayFilter::Crt));
+        let mut o = legaia_engine_menus::options::OptionsState {
+            display_filter: DisplayFilter::Scanlines,
+            ..Default::default()
+        };
+        o.pin_retail();
+        assert_eq!(o.display_filter, DisplayFilter::Off);
     }
 }

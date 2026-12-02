@@ -228,6 +228,8 @@ impl PlayWindowApp {
                 sharpen: self.options_state.sharpen,
                 grade: self.options_state.color_grade,
             });
+            r.set_display_filter(self.options_state.display_filter);
+            r.set_display_filter_whole_steps(self.options_state.integer_scale);
         }
     }
 }

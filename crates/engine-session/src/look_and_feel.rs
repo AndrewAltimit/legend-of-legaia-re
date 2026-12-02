@@ -70,6 +70,7 @@ fn look_options(
         legaia_engine_camera::post_fx::SpatialAa,
         u8,
         legaia_engine_camera::post_fx::ColorGrade,
+        legaia_engine_camera::display_filter::DisplayFilter,
     ),
 ) {
     (
@@ -95,7 +96,7 @@ fn look_options(
             o.ui_layout,
             o.temporal_aa,
         ),
-        (o.spatial_aa, o.sharpen, o.color_grade),
+        (o.spatial_aa, o.sharpen, o.color_grade, o.display_filter),
     )
 }
 
