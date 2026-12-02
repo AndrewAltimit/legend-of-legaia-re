@@ -529,7 +529,7 @@
     <li><b>A Phoenix works.</b> Used on the standing member the next round, the item&#x27;s revive arm runs: HP 0 to 5215, the HP counter counts up, and the member takes turns again from the round after.</li>
     <li><b>A whole-party move still lands on the seat, and can hang the battle.</b> With no revive, Gaza&#x27;s Neo Star Slash hit the two living members and then waited for ever: the move&#x27;s last step waits until every party member is back on their idle pose or, at 0 HP, on the knocked-down pose, and the standing member is on idle at 0 HP. The same move with no kill finishes in about four seconds. Chaos Breath and Doomsday wait the same way.</li>
   </ul>
-  <p>Open: whether a monster&#x27;s single-target pick can choose the standing member. Other builds were not read for this entry.</p>
+  <p>A monster&#x27;s single-target move never lands on the standing member. The AI picks a party seat at random without looking at HP, but the re-aim that runs right after every monster pick treats a seat at 0 HP as fallen and draws again until it finds one with HP, for a strike and for any attack spell; the port re-aims the same way. Other builds were not read for this entry.</p>
 </section>
 
 <section class="doc-section" id="jp-coin-vendor-99">
@@ -726,7 +726,7 @@
     <tbody>
       <tr><td><code>0x378</code></td><td>8 fights</td><td><code>map03</code> P2[15] and scripts in nine other scenes</td></tr>
       <tr><td><code>0x382</code></td><td>11 fights</td><td><code>taiku</code> P2[16] (Zora's Floating Castle), the one story site; ten more are developer warp menus</td></tr>
-      <tr><td><code>0x471</code></td><td>12 fights</td><td><code>chitei2</code> P1[0] only (Jette's Fortress), after a staged fight that precedes the Jette fight</td></tr>
+      <tr><td><code>0x471</code></td><td>12 fights</td><td><code>chitei2</code> P1[0] only (Jette's Fortress), on the first scene entry after the Jette fight</td></tr>
     </tbody>
   </table></div>
   <p>The tests overwrite one another in order, so the last missing flag decides: with all three missing the course runs 12 fights.</p>
@@ -772,7 +772,7 @@
 
   <h3>Verifying it</h3>
   <p>From a save with flag <code>0x471</code> clear, win the Master course. It ends after fight 12; a breakpoint at <code>0x801D1124</code> shows the branch taken and the item add skipped; after the lobby scene, byte <code>0x80085831</code> has bit <code>0x10</code> set. The counter-test: clear that bit, set <code>0x471</code>, win thirteen fights, and the item arrives. Clearing bit <code>0x10</code> at <code>0x80085831</code> should repair an affected save.</p>
-  <p>Open: whether the party can leave Jette's Fortress between the last flag being set and the Jette fight was not checked.</p>
+  <p>The 12-fight cut lasts exactly until Jette is beaten: flag <code>0x471</code> is set by the fortress's scene-entry script once <code>0x470</code> is set, and <code>0x470</code> is set only by the first instruction of the Jette encounter itself, which then stages the Jette fight with no scene change in between. So there is no stretch with <code>0x471</code> set and Jette still standing.</p>
 </section>
 
 <section class="doc-section" id="throw-out-confirm-count">
