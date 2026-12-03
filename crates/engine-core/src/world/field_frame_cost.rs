@@ -2021,8 +2021,8 @@ mod tests {
         w.score_vsync_note_ons = std::mem::take(&mut w.score_vsync_pending);
         w.charge_score_vblank();
         let burst = w.clock.frame_cost.unwrap();
-        assert!((511..=513).contains(&burst), "{burst}");
-        // The second vblank lies past a `513`-hblank frame's time.
+        assert!((515..=517).contains(&burst), "{burst}");
+        // The second vblank lies past a `516`-hblank frame's time.
         w.clock.actor_vsync_accum = 2;
         w.charge_score_vblank();
         assert_eq!(w.clock.frame_cost, Some(burst));

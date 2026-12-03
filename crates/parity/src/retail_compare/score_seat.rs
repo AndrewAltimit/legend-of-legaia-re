@@ -2,7 +2,8 @@
 //!
 //! The vblank handler runs the score calc `FUN_80062F98` every vsync, and a
 //! vsync whose calc keys several notes costs the frame that spans it about
-//! `4935` cycles a note-on (`field_frame_units::SCORE_NOTE_ON_CYCLES`). A
+//! `5860` cycles a note-on on PCSX-Redux's films
+//! (`field_frame_units::score_note_ons_x100`). A
 //! play host hands the world its own sequencer's count each vsync
 //! (`World::note_score_vsync`); a film's session plays no score, so the film
 //! runs one here: the state's track, stepped vsync by vsync until the
