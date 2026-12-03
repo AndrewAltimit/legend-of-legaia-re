@@ -5923,6 +5923,16 @@ those tables. Noa crumples between the screen and the other buffer too. No
 cursor of clip `19` gives the screen's dome, so the figure took the clip
 inside the display lag; the actor keeps no earlier clip (`+0x5E` is `19`
 too), and the residue is the seat, not face culling, link order or shading.
+The gate's record (flat `55`) binds both bodies in one pass - `A2 25 13`
+(the figure, clip `19`, off clip `20`) and `A2 28 0C` (Noa, clip `12`) -
+and parks at PC `2893` on `AD 28 08`, Noa's end latch; the engine meets the
+gate on the tick it binds them. Taken one game frame earlier
+(`LEGAIA_DIAG_CAPTURE_TICK` four ticks back on the step-`4` frame), both
+bodies still on their previous clips, the frame reads `.999`. Both RAM
+cursors stand at `96`, three steps of `32` past a bind at `0`, so the
+two-frame lag puts the screen one step past the bind - yet it shows the
+poses the clips held before it. Which pass draws a bind's first pose is
+not read; no seat takes a capture back past a gate's bind yet.
 
 ### A PCSX-Redux frame keeps what the console floors
 
