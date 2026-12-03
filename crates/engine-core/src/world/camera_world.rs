@@ -29,6 +29,33 @@ impl World {
     /// `nilboa_delilas_family_pose` (`176` / `178`).
     ///
     /// REF: FUN_801DD310, FUN_80020DE0, FUN_80020454, FUN_8002519C
+    /// The script-side glide count (`CameraState::glide_frames`, the count a
+    /// `4C CD` waits on) for an op-`0x45` glide of `apply` frames armed now.
+    ///
+    /// A glide armed while a mover still lives re-arms that mover in place:
+    /// `FUN_801DD310` looks the live one up by its tick word
+    /// (`jal 0x8003CF04` with `0x801DC0BC` at `0x801DD348`) and, found, reseeds
+    /// its pair block and clears its progress (`0x801DD39C..0x801DD49C`) with no
+    /// new node. The mover keeps the place the spawn gave it, the tail of list
+    /// `0` behind the record contexts, so a record context that re-arms it is
+    /// walked ahead of it and the mover credits the step on the arming frame,
+    /// where a fresh one ([`Self::glide_armed_after_walk`]) waits a frame. The
+    /// count spends this vsync's unit at once; the frame's other vsyncs spend
+    /// theirs as on any frame. A placement's or a talk's record runs after list
+    /// `0` and its re-arm waits as a fresh arm does.
+    ///
+    /// REF: FUN_801DD310, FUN_8003CF04, FUN_8002519C
+    pub(crate) fn armed_glide_frames(&self, apply: i32) -> i32 {
+        let rearm_on_frame = apply > 0
+            && self.camera.state.glide_frames > 0
+            && self.field_vm.in_spawned_record_slice;
+        if rearm_on_frame {
+            apply - 1
+        } else {
+            apply.max(0)
+        }
+    }
+
     pub(crate) fn glide_armed_after_walk(&self) -> bool {
         // A placement's or object's record runs on list `2`, walked after
         // the whole of list `0`, so its mover never steps on the arming frame.
@@ -591,6 +618,30 @@ mod tests {
         w.clock.credited_frames = 100;
         c.tick(&w);
         assert_eq!(c.globals.tr_eye()[2], mid, "the shot holds mid-glide");
+    }
+
+    /// A record context that re-arms a live mover is walked ahead of it, so
+    /// the script-side count spends the arming vsync's unit; a fresh arm, or
+    /// a re-arm from outside the record contexts, waits a frame
+    /// (`FUN_801DD310`'s lookup at `0x801DD348`).
+    #[test]
+    fn a_record_re_arming_a_live_glide_credits_the_arming_frame() {
+        let mut w = World::default();
+        w.field_vm.in_spawned_record_slice = true;
+        assert_eq!(w.armed_glide_frames(60), 60, "a fresh mover waits a frame");
+        w.camera.state.glide_frames = 331;
+        assert_eq!(
+            w.armed_glide_frames(60),
+            59,
+            "a live mover steps on the arm"
+        );
+        assert_eq!(w.armed_glide_frames(0), 0, "a snap leaves no glide");
+        w.field_vm.in_spawned_record_slice = false;
+        assert_eq!(
+            w.armed_glide_frames(60),
+            60,
+            "a list-2 record walks after the mover"
+        );
     }
 
     /// Op-`0x45` LOAD carries one 18-byte camera-region record, and the

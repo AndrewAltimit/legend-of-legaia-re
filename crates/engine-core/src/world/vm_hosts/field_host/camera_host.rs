@@ -63,7 +63,9 @@ impl<'a> FieldCameraHost for FieldHostImpl<'a> {
     fn camera_apply(&mut self, apply_trigger: i16, mode: u8) {
         // APPLY composes the follow pose and glides to it over the trigger's
         // frames, or snaps (killing the mover) on a zero trigger.
-        self.world.camera.state.glide_frames = i32::from(apply_trigger.max(0));
+        self.world.camera.state.glide_frames = self
+            .world
+            .armed_glide_frames(i32::from(apply_trigger.max(0)));
         self.world.camera.glide_arm_after_walk =
             apply_trigger > 0 && self.world.glide_armed_after_walk();
         // The arm composes the player's zone shot INTO the staging block the

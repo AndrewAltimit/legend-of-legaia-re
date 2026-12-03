@@ -429,6 +429,7 @@
     </tbody>
   </table>
   </div>
+  <p>A glide armed while a mover still lives is the engine&rsquo;s to time, not the state&rsquo;s. <code>FUN_801DD310</code> looks the live mover up by its tick word (<code>jal 0x8003CF04</code> with <code>0x801DC0BC</code> at <code>0x801DD348</code>) and re-arms it in place (<code>0x801DD39C..0x801DD49C</code>), so it keeps the node the first spawn gave it, behind the record contexts, and a record context that re-arms it is walked ahead of it: the mover credits the step on the arming frame. The engine&rsquo;s script-side count does the same (<code>World::armed_glide_frames</code>), as its camera mover already did. <code>dream_noa_purple</code>&rsquo;s record re-arms a glide with <code>331</code> frames left to <code>60</code> and walks the player beside it; counted from the frame after, the gate stood the player one step past retail&rsquo;s (position <code>.984</code> to <code>1</code>).</p>
 
   <h4 id="ms-box-behind-collapse">A fresh box behind a collapse</h4>
   <p>After the <code>0x48</code> collapse the pager counts <code>_DAT_801F273C</code> down from <code>0x18</code> with no box drawn, then loads the next page (state <code>2</code>); the row table still holds the page before. A state in that window carries the count as the pager phase&rsquo;s counter, and the gate is met on the gate&rsquo;s own page once the engine&rsquo;s box has collapsed and counted as far (<code>RowWindow::box_gone</code>).</p>

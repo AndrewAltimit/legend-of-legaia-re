@@ -1309,6 +1309,18 @@ the step above retail's frames left (`ScriptGate::glide_lead`):
 facing `.941` and npcs `.929` to `1`, `juui1_vortex_party_flying` image
 `.979` to `.999`.
 
+A glide armed while a mover still lives is the engine's to time, not the
+state's. `FUN_801DD310` looks the live mover up by its tick word (`jal
+0x8003CF04` with `0x801DC0BC` at `0x801DD348`) and re-arms it in place
+(`0x801DD39C..0x801DD49C`), so it keeps the node the first spawn gave it,
+behind the record contexts, and a record context that re-arms it is walked
+ahead of it: the mover credits the step on the arming frame. The engine's
+script-side count does the same (`World::armed_glide_frames`), as its camera
+mover already did. `dream_noa_purple`'s record re-arms a glide with `331`
+frames left to `60` and walks the player beside it; counted from the frame
+after, the gate stood the player one step past retail's (position `.984` to
+`1`).
+
 **A fresh box behind a collapse.** After the `0x48` collapse the pager
 counts `_DAT_801F273C` down from `0x18` with no box drawn, then loads the
 next page (state `2`); the row table still holds the page before. A state in
