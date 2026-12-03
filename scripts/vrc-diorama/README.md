@@ -102,9 +102,8 @@ bash scripts/pcsx-redux/run_probe.sh \
 ```
 
 Requirements: membership in the `audio` group (so `/dev/snd/midiC*` is writable
-without root) and `alsa-utils` (`amidi`/`aconnect`/`aseqdump`). If MIDI-under-
-Proton turns out flaky, the fallback is the pixel-strip transport (PRD M7),
-which reuses this same encoder output.
+without root) and `alsa-utils` (`amidi`/`aconnect`/`aseqdump`). Whether MIDI
+survives Proton is the open hop below.
 
 ## What is proven, and what isn't
 
