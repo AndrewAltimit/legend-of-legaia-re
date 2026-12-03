@@ -454,6 +454,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
     <p class="callout-title">Exception: a party member's arts shout</p>
     <p>The port's census counts a frame's own work, and under the polls retail's frames carry more than that: the interrupt exits ride the polls.</p>
     <p>Held against the engine's census on the paired frames of four CD-traced arts recordings (Flying Knee, Tri-Somersault, Gala's Chain, Sonic Javelin), an arts shout's polled frames cost about <code>3.2</code> times the census, which puts the frame's length on retail's vsync count about half again as often as <code>2.78</code> (<code>frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI</code>, PCSX-Redux's timing only).</p>
+    <p>Over the whole arts film set a share of <code>3.1</code> puts more polled frames on retail's length, but filmed it is a wash (one film falls <code>.0145</code>), so the port keeps <code>3.2</code>. A monster cast's own voice line has the same shape at <code>2.78</code>, and no single share fits every cast: Death Game's frames under its line stay inside the step while Lapis Wave's run long. The share is a toggle for measuring (<code>LEGAIA_BATTLE_MODULE_LINE_RATIO</code>), left at <code>2.78</code>.</p>
   </aside>
 
   <h3 id="the-census">The census: counting what retail would link</h3>

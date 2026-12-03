@@ -3181,6 +3181,21 @@ reads `3.06` to `3.38` by film, and `3.2` puts the frame's span on retail's vsyn
 (`arts_shout_census_cost`), on PCSX-Redux's timing only. The fit holds arts shouts alone, so
 every other line keeps `2.78`. Grade `capture`.
 
+Over the whole arts film set (`424` fully polled frames) the ratio that puts the most frames on
+retail's length is `3.1` (`.73` of them, against `.68` at `3.2`), but filmed it moves the set's
+mean by `+.0007` with Tornado Flame down `.0145`, so the port keeps `3.2`. The census reads these
+fights' unloaded frames about `8` hblanks high, and the ratio multiplies that error, so a polled
+frame's length near a vsync boundary is decided by the fight's offset
+([a fight's offset](#a-fights-offset-is-the-price)). A capture-band module's line reads the
+same way over the enemy films: at `2.78` the engine's frames under one run `13850` vsyncs where
+retail's run `14316`, and `2.9` (`WorldToggles::battle_module_line_ratio_milli`,
+`LEGAIA_BATTLE_MODULE_LINE_RATIO=2900`) balances the total, but no single share fits the casts.
+Filmed at `2.9`, the `79` enemy films a line loads read `.9752` against `.9774`, `27` up and `14`
+down: Blazing Slash, Big Wave and Aluru Cannon gain `.011` to `.013`, while Megaton Press falls
+`.160`, Death Game `.055` (its frames under the line run inside the step) and Call Wave `.037`.
+The share is a per-line quantity the census does not hold, so the default stays `2.78`.
+Grade `capture`.
+
 A polled frame's end also runs under the polls: over the `80` fully polled frames of five
 recordings (the four above and Vahn's Chain late) the recorded cost reads the frame's vsync
 count right on `79` for any frame end from `28` to `40` hblanks, and on `76` at the unloaded
@@ -3465,11 +3480,13 @@ read `4`. Grade `disassembly` for the walk (`FUN_80049348` re-runs `FUN_80048A08
 ghost), `capture` for the cost.
 
 Not every ghost frame fits one number. Where an art's shot stands close on the member, or
-monsters are down, the frame's base falls well under the table's row: Super Ironhead with
-one Theeder left alive costs `442` bare and `615` to `647` under both ghosts, so its slow
-motion runs step `3` where the table's `622` puts the port on `4`, and Sonic Javelin's
-return frames cost `665` to `714` under both. The base is what the port does not model
-there ([the open thread](../reference/open-rev-eng-threads.md)).
+monsters are down, the frame's base falls well under the action-state table's row: Super
+Ironhead with one Theeder left alive costs `442` bare and `615` to `647` under both ghosts,
+and Sonic Javelin's return frames cost `665` to `714` under both. The census counts what
+the shot links, so it holds these frames where the table could not: Super Ironhead's film
+runs retail's step on all but `2` of its `223` frames, both within `25` hblanks of an edge
+([the party arts' frame cost](../reference/open-rev-eng-threads.md#the-party-arts-frame-cost)).
+Grade `capture`.
 
 <a id="a-voice-line-loads-no-done-band-frame"></a>
 
