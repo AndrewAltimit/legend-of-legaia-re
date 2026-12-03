@@ -288,7 +288,7 @@
   <h3 id="port-launcher">The launcher</h3>
   <p>The launcher is the screen a double-click opens. It remembers your disc, holds every option, and starts the game.</p>
   <figure class="screenshot">
-    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, with the file name and its folder; a gold-ringed Update to 1.46.2 button above Play, Play online, Change disc, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the header's right; and the grouped option list with its scroll bar, opening on the Look and feel row, then the Display rows (fullscreen, window size, pixel-exact scaling, aspect, resolution, pillarbox cutscenes, UI layout, menu colours, camera distance, the PlayStation pixel look) and Enhancements, each row with a key of its own naming it after its label" loading="lazy">
+    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, with the file name and its folder; a gold-ringed Update to 1.47.0 button above Play, Play online, Change disc, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the header's right; and the grouped option list with its scroll bar, opening on Start here (Look and feel, Picture), then the Window rows (fullscreen, window size, pixel-exact scaling, aspect, resolution, UI layout, pillarbox cutscenes, menu colours) and Graphics (the PlayStation pixel look, texture filter, temporal AA, and a faint Upscale quality row), each row with a key of its own naming it after its label" loading="lazy">
     <figcaption>The launcher with a newer release out: the gold-ringed <em>Update</em> button stands above <em>Play</em> only while there is one. Once it knows your disc it letters itself in the game's own font.</figcaption>
   </figure>
   <p>It scales in whole steps to stay sharp (a 640x480 window takes 4/3 so it fills). A taller window shows more of the option list, and a wider one widens both columns up to a 16:9 shape; past that, as on an ultrawide monitor, the rest is margin.</p>
@@ -305,7 +305,7 @@
     <dt>The disc card</dt><dd>At the top. It says whether the disc is ready, or what is wrong with it: moved, not a disc image, another region's disc, or a damaged or partial dump. A file that is not a raw <code>.bin</code> is named for what it is, with what to choose instead (<a href="#disc-image">the table above</a>).</dd>
     <dt>The help box</dt><dd>Under the buttons. It explains whichever row is focused.</dd>
     <dt><em>Recent</em></dt><dd><p>The discs and memory cards used before, with their state, and the saves on your cards: <kbd>Enter</kbd> on a save starts the game on it without the title screen.</p><p><em>Find a disc on this computer...</em> opens the same disc finder from the keyboard; <kbd>Backspace</kbd> goes up a folder. With a controller, choosing a memory card or an expansion pack past the ones used before opens the finder on those files too, with your emulators' card folders (DuckStation, Mednafen, RetroArch, ePSXe) at the top of its places.</p></dd>
-    <dt>The options</dt><dd>Turn the enhancements on or off before you start, in a scrolling list grouped as Display, Enhancements, Play, Gameplay tweaks, Battle tuning, Sound and Original game. They are the same settings the in-game keys below change, and a row with a key of its own names it after its label (<em>Bloom F10</em>).</dd>
+    <dt>The options</dt><dd>Turn the enhancements on or off before you start, in a scrolling list grouped as Window, Graphics, Lighting, Camera and motion, Play, Gameplay tweaks, Battle tuning, Sound and Original game. They are the same settings the in-game keys below change, and a row with a key of its own names it after its label (<em>Bloom F10</em>).</dd>
     <dt><em>Update to x.y.z</em></dt><dd>Above <em>Play</em>, only while a newer release is out. One click downloads it, checks it against the release's checksums, installs it over the release folder and opens the launcher again; settings and saves are kept.</dd>
     <dt><em>Mods...</em></dt><dd>Opens the Mods page: expansion packs to turn on, off and order, and the patched disc copies (<a href="installing-mods.html#mods-page">installing mods</a>).</dd>
     <dt><em>Controls</em></dt><dd>Shows your key bindings, and changes them (<a href="#port-controls">below</a>).</dd>
@@ -461,7 +461,7 @@
   <p>The help and the controls line speak the device you last pressed: <em>Enter insert</em> and <em>Esc close</em> on the keyboard, the controller&rsquo;s own button labels on a pad. A state the original game does not have is drawn green, as on the launcher.</p>
   <h4 id="port-f12-settings">Settings</h4>
   <figure class="screenshot">
-    <img src="../img/desktop/port-settings.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Settings page: Look and feel focused on Enhanced, then fullscreen, pixel-exact scaling, aspect, resolution, pillarbox cutscenes, menu colours, camera distance, the PlayStation pixel look, enhanced lighting, time of day, lamp shadows and bloom, each toggle with its key after its label, and the focused row's help and the controls line below" loading="lazy">
+    <img src="../img/desktop/port-settings.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Settings page: Look and feel focused on Enhanced, then picture, fullscreen, pixel-exact scaling, aspect, resolution, UI layout, pillarbox cutscenes, menu colours, the PlayStation pixel look, texture filter and temporal AA, each toggle with its key after its label, and the focused row's help and the controls line below" loading="lazy">
     <figcaption>The Settings page, the panel's first, opened on <em>Look and feel</em>. The gold bar at the row's left edge marks the focused row, as on the launcher.</figcaption>
   </figure>
   <ul class="bullets">
@@ -469,6 +469,7 @@
     <li>The game is held still, and the change shows behind the panel at once.</li>
     <li>It writes the same <code>legaia-options.toml</code> as the launcher.</li>
     <li>It carries every launcher row but the window size, the gameplay tweaks and battle tuning among them, under a heading naming the row's group. Each row with a key of its own names the key after its label.</li>
+    <li>A faint row reads as on the launcher, label and value, and its help ends with the same reason (<em>No effect while Temporal AA is Off.</em>).</li>
     <li>Its first row is <em>Look and feel</em>: one Right press plays the original game, the next gives your mix back, and <kbd>Delete</kbd> returns to <em>Enhanced</em>.</li>
     <li>The launcher's own rows change the game live too, and the launcher remembers them for the next Play.</li>
   </ul>

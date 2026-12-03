@@ -675,7 +675,9 @@ next gives the mix back; `Delete` on it puts every row it speaks for back on
 fog F9*, *Enhanced lighting I*), dimmed while the original game holds the row.
 The heading names the launcher group the focused row is in (*Settings: Battle
 tuning*); the focused row is marked as on the launcher, a lighter band with a
-gold bar down its left edge, on every page of the panel. Up / Down pick a row and Left / Right (Cross, or `Enter`) change it,
+gold bar down its left edge, on every page of the panel. The band is a shade
+every value colour holds the WCAG AA 4.5:1 on, so the row being read is never
+the one that reads worst. Up / Down pick a row and Left / Right (Cross, or `Enter`) change it,
 `Delete` (Square on a controller) puts it back on its default as on the launcher, with the row's help
 underneath; a change takes effect behind the panel at once, and the list
 scrolls under the plate. Options go to `legaia-options.toml`; the launcher's
@@ -684,7 +686,10 @@ movement, smarter monsters, the saved-chain Arts list, the tweaks and tuning,
 *Original game only*) go to `launcher.toml`, the one field a change moved and
 nothing else, so the next Play starts the way this game ended, as the play
 page remembers its boxes. While *Original game only* is on, the rows it holds
-read *Original* and do not change, as on the launcher. `L1` / `R1` (`Tab`)
+read *Original* and do not change, as on the launcher. A faint row (one
+*Original game only* holds, or one another row switches off) is faint label
+and value alike, and its help ends with the launcher's reason (*No effect
+while Temporal AA is Off.*, *Off while Original game only is on.*). `L1` / `R1` (`Tab`)
 flip to the **Cheats** page ([below](#cheats)), then to the **Scenes** page,
 then to the **Tools** page, then to the **Keys** page; each page names its
 flip key at its heading's right in the words of the device used last (*Tab:
@@ -746,7 +751,8 @@ close*). The row helps and the value column's press labels follow the same
 device: on the keyboard they say *Enter* and *Esc* for the panel's Cross and
 Circle and name the key bound to any other button (*X on its list*), on a
 controller its own labels (*A insert*, *X: back to Enhanced*). The Settings
-page shows thirteen rows so a three-line help and the controls line both fit,
+page shows twelve rows so a four-line help (the longest help with a faint
+row's reason after it) and the controls line both fit,
 and the Keys page stands on the same plate as the list pages, its text scaled
 to fit inside it. A state the original game does
 not have is drawn green (*Enhanced lighting: on*), the same marking and the

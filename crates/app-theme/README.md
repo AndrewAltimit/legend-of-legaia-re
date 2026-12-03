@@ -44,16 +44,19 @@ still-sRGB-encoded `[r, g, b, 1.0]` a texture-modulating draw expects. Each
 `Palette` names roles, not hues: `ground` / `band` / `card` / `stripe` for
 surfaces from deepest up, `stage` for the mid-tone backdrop behind a preview
 (Explorer's 3D view: a near-black mesh and a bright one both stand off it), `raised` / `hover` / `pressed` / `open` for a
-button's states, `rule` for separators, `outline` for a control's edge and `focus` for the ring round the control with keyboard or controller focus (a blue no fill uses, so focus never reads as the gold of a selection),
+button's states, `focus_fill` for the band under the focused row of an option list (the launcher's, the `F12` pages'), `rule` for separators, `outline` for a control's edge and `focus` for the ring round the control with keyboard or controller focus (a blue no fill uses, so focus never reads as the gold of a selection),
 `ink` / `ink_dim` / `ink_faint` for text, `accent` (the gold of the game's
 title lettering) with `accent_fill` / `on_accent` for the one primary button a
 screen has, and `good` / `warn` / `error` / `info` for status lines.
 
 `DARK` is the launcher's palette, each of its original float colours rounded
 to the nearest 8-bit step. `LIGHT` carries the same hues on white, with the
-accent darkened until it reads there. Explorer's light theme applies the
+accent darkened until it reads there. Explorer's themes apply the
 surface, button (`raised` / `hover` / `pressed` / `open`), accent, selection,
-error and outline roles over egui's own light text; in both themes a control at rest carries the `outline` edge, without
+error, outline and text roles: a label is `ink_dim` (the launcher's help box),
+a button's label and strong text `ink` (the launcher's buttons), separators
+`rule`, and a disabled control fades until its label lands near `ink_faint`,
+as a faint launcher row's does. In both themes a control at rest carries the `outline` edge, without
 which an unticked check box all but vanishes into the panel, and weak text
 (hints such as the start page's drop line) is `ink_faint`, where egui's own
 alpha-faded grey fell under 3:1. A hint is text a player is meant to read
@@ -93,6 +96,10 @@ strings); the palette does not.
   than `ink_dim`; `outline` at least 3:1 (the WCAG floor for a control's
   boundary); button and selected-row text, the accent on a button, and
   the primary button's label, likewise.
+- The focused option row: its label 7:1 and every value ink (`ink_dim`,
+  `accent`, `good`, `warn`, `info`) 4.5:1 on `focus_fill`, a faint row's
+  `ink_faint` at least 3:1 (the floor for an inactive control's text, which
+  WCAG exempts), and the band visibly apart from the card under the list.
 - The notice plate over the worst picture behind it (white behind the dark
   plate, black behind the light one): the heading and key inks at least
   4.5:1.
