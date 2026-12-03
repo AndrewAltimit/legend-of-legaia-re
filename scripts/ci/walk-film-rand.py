@@ -26,7 +26,9 @@ draw burst), up to three leading entries are dropped from either side to
 absorb the vsync the state was saved on, and the entries are compared in
 order until the first that differs. `agree` is that run's length and `draws`
 the retail film's entries; a film that agrees to its end reads `agree ==
-draws` (or one short, when the film's last retail vsync drew).
+draws` (or one short, when the film's last retail vsync drew). A retail
+entry read inside its game frame (the next entry in the same frame) agrees
+when the frame's closing entry matches the engine's.
 
 A baselined film fails `--check` when its `agree` falls. A film whose retail
 recording has another number of entries than the baseline's was re-recorded
@@ -63,32 +65,53 @@ DRIVER = REPO / "scripts" / "ci" / "walk-film.py"
 LEAD = 4
 
 
-def changes(path: Path, clock: str) -> list[tuple[int, str]]:
-    """`(vsync, word)` on each row whose `rng` word differs from the row before."""
-    out: list[tuple[int, str]] = []
+def changes(path: Path, clock: str) -> list[tuple[int, str, bool]]:
+    """`(vsync, word, inside)` on each row whose `rng` word differs from the row before.
+
+    `inside` marks a retail entry its own game frame moves on from: the next entry
+    falls in the same frame (the pacer ring cursor, `cursor`, unchanged), so the
+    vsync read the word while the frame's pass was still drawing. The engine runs a
+    frame's pass on the tick that opens it and writes the word after it, so such an
+    entry has no engine counterpart. `agreement` reads the flag on the retail side
+    only.
+    """
+    rows: list[tuple[int, str, str | None]] = []
     with open(path, newline="") as f:
         for r in csv.DictReader(f):
-            if not out or out[-1][1] != r["rng"]:
-                out.append((int(r[clock]), r["rng"]))
-    return out
+            if not rows or rows[-1][1] != r["rng"]:
+                rows.append((int(r[clock]), r["rng"], r.get("cursor")))
+    return [
+        (v, w, cur is not None and i + 1 < len(rows) and rows[i + 1][2] == cur and rows[i + 1][0] > v)
+        for i, (v, w, cur) in enumerate(rows)
+    ]
 
 
-def agreement(retail: list[tuple[int, str]], engine: list[tuple[int, str]]) -> dict:
-    """The longest run of equal words from a start within `LEAD` of each side's."""
-    best = (-1, 0, 0)
+def agreement(retail: list[tuple], engine: list[tuple]) -> dict:
+    """The longest run of equal words from a start within `LEAD` of each side's.
+
+    A retail entry read inside its frame (`changes`) agrees when the frame's own
+    closing entry, the next, matches the engine's: the run counts it and steps
+    retail alone.
+    """
+    best = (-1, 0, 0, 0)
     for a in range(LEAD):
         for b in range(LEAD):
-            n = 0
-            while a + n < len(retail) and b + n < len(engine) and retail[a + n][1] == engine[b + n][1]:
-                n += 1
-            if n > best[0]:
-                best = (n, a, b)
-    n, a, b = best
-    ended = a + n >= len(retail) or b + n >= len(engine)
+            i, j = a, b
+            while i < len(retail) and j < len(engine):
+                if retail[i][1] == engine[j][1]:
+                    i, j = i + 1, j + 1
+                elif len(retail[i]) > 2 and retail[i][2] and i + 1 < len(retail) and retail[i + 1][1] == engine[j][1]:
+                    i += 1
+                else:
+                    break
+            if i - a > best[0]:
+                best = (i - a, a, i, j)
+    n, a, i, j = best
+    ended = i >= len(retail) or j >= len(engine)
     return {
         "agree": n,
         "draws": len(retail),
-        "parts_at": None if ended else retail[a + n][0],
+        "parts_at": None if ended else retail[i][0],
     }
 
 
@@ -174,6 +197,15 @@ def self_test() -> int:
     whole = agreement(r, r[1:])
     if whole["agree"] != 5 or whole["parts_at"] is not None:
         print(f"self-test: whole {whole}")
+        bad += 1
+    inside = [(0, "1", False), (1, "2", False), (2, "3", True), (3, "4", False), (6, "5", False)]
+    split = agreement(inside, [(i, w) for i, w in enumerate("1245")])
+    if split["agree"] != 5 or split["parts_at"] is not None:
+        print(f"self-test: inside a frame {split}")
+        bad += 1
+    held = agreement(inside, [(i, w) for i, w in enumerate("1255")])
+    if held["agree"] != 2 or held["parts_at"] != 2:
+        print(f"self-test: inside a frame, parted {held}")
         bad += 1
     base = {"a": {"agree": 5, "draws": 6}, "b": {"agree": 2, "draws": 6}, "c": {"agree": 1, "draws": 3},
             "d": {"agree": 1, "draws": 1}}

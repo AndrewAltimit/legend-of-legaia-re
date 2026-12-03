@@ -205,11 +205,10 @@ The retail recorder writes the pacer's side of each vsync (`ring_cur`, the slot 
 | `0x801D371C`, `0x801D4600` | the move-VM extension `FUN_801D362C`: an ambient part's random operand | one an op |
 | `0x80038C74`, `0x80039080` | the scripted-motion VM `FUN_80038158`: a wanderer's stream | one a decision |
 
-Every film that parts before its end parts on one of four causes, read off that probe at the first parted pass:
+Every film that parts before its end parts on one of three causes, read off that probe at the first parted pass:
 
 | Cause | Films | Kind |
 |---|---|---|
-| A pass that straddles a vblank: retail's emitter draws on one vsync and the part walk's one draw on the next, where the engine's pass draws both on its tick; the word sequences agree again on the next pass | `garmel_zeto_appears_rising` | retail's frame time |
 | A wanderer's stream on another phase than the state's: flat `21` stands under its prologue's turn `38 80 3C` at the save (`+0x54` at `39` of `60`) and its stream defers to it ([below](#a-turn-in-flight-at-the-save)) | `doman_field_card_boot` | engine (the turn) and seat |
 | A scene load the engine answers in the pass that departs: the last world-map pass, the new scene's entry draws and its first pass land on one tick, where retail reads the scene for `45` vsyncs between them | `son_arrival_from_doman` | engine (load timing) |
 | The measured step changing inside the film | `korout_field_door_hop`, `field_walled_collision_pin` | retail's frame time |
@@ -268,6 +267,14 @@ frame the state was saved on, and the entries are compared in order up to the fi
 that differs: `agree` is that run's length, `draws` the retail film's entries. A film
 that agrees to its end reads `agree == draws`, or one short when retail's last vsync
 drew.
+
+A retail entry its own game frame moves on from agrees when that frame's closing entry
+matches the engine's. Its vsync read the word while the frame's pass was still drawing:
+the next entry falls in the same frame (the pacer ring cursor `cursor` unchanged), as on
+`garmel_zeto_appears_rising`'s vsync `11`, where the emitter has drawn and the part
+walk's one draw lands on vsync `12`. The engine runs a frame's pass on the tick that
+opens it and writes the word after it, so the entry has no engine counterpart; the
+film's words agree with retail's to its end (`146` of `146`).
 
 A baselined film fails `--check` when its `agree` falls, or when it produces no
 engine film. A cached state the engine writes no film for (one saved inside a scene
