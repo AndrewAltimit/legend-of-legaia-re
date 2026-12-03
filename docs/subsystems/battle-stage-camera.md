@@ -3222,6 +3222,83 @@ runner against the census's `362`; the rest of its polled frames' `447` is the p
 lengthening of the work. Grade `disassembly` for the `+0x42` writes, `capture` (runner) for the
 counts.
 
+<a id="the-ring-builds"></a>
+
+**The ring builds.** The leaves price a kind-4 effect node's links and its part's tick, not its
+mesh build. The ring builder `FUN_80028158` costs one price per mode and count, on a line per
+mode: the retail runner (`retail-exec battle-cost --mode builds`, four frames of every film state
+and of states inside Call Wave and Neo Star Slash, `3958` calls) reads every call within a few
+cycles of it.
+
+| Shape | Texture | Fixed | A count | Counts read |
+|---|---|---:|---:|---|
+| `0` | none | `786` | `291` | `6..32` (a shadow's `24`: `7768`) |
+| `0` | `1` | `1012` | `1580` | `16`, `24` |
+| `0` | `2` | `885` | `1466` | `6`, `10`, `12` |
+| `0` | `3` | `889` | `1477` | `8`, `16` |
+| `1` | | `782` | `989` | `1`, `4`, `10` |
+| `3` | | `786` | `983` | `3..32` |
+
+Inside Zeto's Call Wave (`garmel_zeto_pre_call_wave`, states `104`, `404` and `560` vsyncs into
+the recording) the builder runs `27` to `38` times a frame for `74` to `107` hblanks, and the
+leaves read the runner's work `60` to `100` under on the frames that carry them (arm 3's unloaded
+frames `447` against `516`). Priced at the builder's own cycles, unscaled like the walker's
+(`frame_clock::leaf_build_work` over the census's `DerivedUnits::effect_build_cycles`, the
+shadows' builds left to the shadow unit), the leaves land within about `15` of the runner there,
+and Doomsday's arms 4 and 5 (`cort_evolved_card_pre_doomsday__B4`) run `33` and `16` passes for
+retail's `32` and `16`, against `40` and `21`. The derived table's build price (`6386` and `59` a
+segment) matches the shadow's count alone. Port: `WorldToggles::battle_leaf_builds`
+(`LEGAIA_BATTLE_LEAF_BUILDS`), a node the list walk skips (`+0x10 & 0xA`) building nothing.
+Grade `capture` (runner).
+
+Under a module line the builds are what the polls' share was missing. On the enemy films'
+fully polled frames (`6200` on the `79` line-loaded films, each paired with retail's frame by
+state and ordinal) `3.2` times the leaves' work puts the frame's span on retail's vsync count for
+`.634` of them with the builds and far-arm parts priced, against `.432` without, and the spans
+summed run `525` vsyncs under retail's against `4446`: the arts shouts' share is the lines' too.
+Filmed with both terms and the polled-leaf price
+(`WorldToggles::battle_polled_leaf_cost`), the `79` films read `.9778` against `.9777` (`10` up,
+`6` down): Blazing Slash `+.029`, Megaton Press `+.015` (which the polled price alone dropped),
+Big Wave `+.013`, Lucifer's Cross Beam `+.012`, Orb's Heal `+.010`; Call Wave `-.046` (lone
+target) and `-.018` (whole party), Rolling Flare `-.037`, Spore Gas `-.008`. The builds term
+alone moves the `110` enemy films by `-.0005` (Rolling Flare `-.037`, Blazing Slash `-.006`,
+Doomsday `+.002`). All three stay off.
+
+What holds them is not the price. Call Wave's arm 2 now runs retail's `58` step-`4` passes and
+its line ends within one pass of retail's (whole party) or four (lone target), against six past
+it by default; arm 3's image follows the pass the line ends on, a three-pass cycle of its
+effect's draws (`.78` against `.91`). Rolling Flare's engine scene holds `5` to `9` effect parts
+and `8` ring nodes from arm 1 (`1078..1350` primitives), drawn as a red ring and a fire pillar
+retail does not show; the retail runner on states `1`, `5` and `21` vsyncs into the recording
+ticks no move-VM part and builds only the four shadows, so the builds term prices an early spawn
+the port draws, and arms 1 and 2 cross `0x2D0`. Grade `capture`.
+
+<a id="a-far-arm-part"></a>
+
+**A far-arm part.** Neo Star Slash's arm 6 frame (`state_01253`, inside
+`gaza2_card_pre_neo_star_slash`) calls the table renderer `FUN_8002735C` `13` times outside any
+body draw, each directly under the actor render's second list (`0x8007C350`, the effect nodes)
+and each followed by two ring nodes' builds (counts `6` and `12`): `13` model parts with their
+`+0x42` raised, which the model loop sends down its far arm (`bne s7,zero` at `0x8001B454`),
+`31k` to `45k` cycles each, `222` hblanks of the frame. PROT 0960's body writes `+0x42` only on
+the caster's node (`0x801F7044`, `0x801F74A4`), so the parts' come from their own move-VM state.
+The census walks such a part's objects as a floor-clipped body's (`SummonPartDraw::far_arm`,
+`WorldToggles::battle_far_arm_parts`, `LEGAIA_BATTLE_FAR_ARM_PARTS`): arm 6 reads `1267..1391`
+against the runner's `1349` and the default's `1064..1135`. The film does not move, its arms
+being table-stepped. Grade `disassembly` for the arm, `capture` (runner) for the calls.
+
+<a id="viguros-offset-is-the-hud"></a>
+
+**Viguro's offset is the HUD.** Thunder Burst (`jou_viguro_v3_thunder_burst`) prices its `0x2B`
+frames `491..498` where retail's ring reads `503..533`, and the step falls to `2` once the
+opening's dear entries leave the ring. On the runner (states `5`, `11` and `17` vsyncs in) the
+frames cost `481..487` interrupts out, so retail's are the runner's plus `18..41` of interrupts;
+the census's counts match the runner's leaf for leaf, and the derived pricing's `12` hblanks
+short of the runner are the template tick: `46562` cycles a frame (`168` packets, the roster
+panels up) against the table's `23750`. Under the HUD term (`LEGAIA_BATTLE_LEAF_HUD=1`) the frames
+price `500..507`, still under the `0x1FF` rung retail's `513..533` entries cross, and the film
+does not move. Grade `capture` (runner).
+
 The module lines price the polled frame at `2.78` times the one-price line, under the census
 leaves' work. Priced like an arts shout's, at `3.2` times the leaves' work
 (`WorldToggles::battle_polled_leaf_cost`, `LEGAIA_BATTLE_POLLED_LEAF=1`), the enemy films'
