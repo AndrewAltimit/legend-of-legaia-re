@@ -250,6 +250,7 @@ impl CameraWorld for World {
     }
 
     fn set_rng_state(&mut self, state: u32) {
+        self.diag_rand_span(self.rng_state, state, "camera_world:253");
         self.rng_state = state;
     }
 }

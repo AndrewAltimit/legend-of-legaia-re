@@ -84,10 +84,50 @@ impl World {
     ///
     /// Not a retail draw: a port of a `jal 0x80056798` site goes through
     /// [`Self::next_rand`]. The raw word's low bits have short periods.
+    #[track_caller]
     pub fn next_rng(&mut self) -> u32 {
         // The BIOS `rand()` step (`world_lcg_step`).
+        let from = self.rng_state;
         self.rng_state = legaia_engine_system::rand::world_lcg_step(self.rng_state);
+        if diag_rand_callers_on() {
+            let at = std::panic::Location::caller();
+            self.diag_rand_draws(from, 1, &format!("{}:{}", at.file(), at.line()));
+        }
         self.rng_state
+    }
+
+    /// `LEGAIA_DIAG_RAND_CALLERS=<file>`: one row per draw off the world
+    /// stream (`display_frames,seed,draws,site`), the seed being the word
+    /// the draw steps from - the engine's half of a `--rand-callers` film,
+    /// beside retail's `randcall.csv`. A batch dealer that steps a copy of
+    /// the stream writes its whole run as one row
+    /// ([`Self::diag_rand_span`]). A diagnostic: it moves no draw.
+    pub fn diag_rand_draws(&self, from: u32, draws: u32, site: &str) {
+        use std::io::Write as _;
+        if let Some(Some(log)) = DIAG_RAND_LOG.get()
+            && let Ok(mut f) = log.lock()
+        {
+            let _ = writeln!(
+                f,
+                "{},{},{},{}",
+                self.clock.display_frames, from, draws, site
+            );
+        }
+    }
+
+    /// [`Self::diag_rand_draws`] for a dealer that stepped a copy of the
+    /// stream from `from` to `to` (the draws counted on the LCG).
+    pub fn diag_rand_span(&self, from: u32, to: u32, site: &str) {
+        if !diag_rand_callers_on() || from == to {
+            return;
+        }
+        let mut s = from;
+        let mut n = 0u32;
+        while s != to && n < 100_000 {
+            s = legaia_engine_system::rand::world_lcg_step(s);
+            n += 1;
+        }
+        self.diag_rand_draws(from, n, site);
     }
 
     /// One retail **`rand()`** draw: the next [`Self::next_rng`] state shaped
@@ -101,6 +141,7 @@ impl World {
     /// kernel seed shared by every caller in SCUS and every overlay (the
     /// executable carries no `srand` thunk), which is why this is one world
     /// stream rather than a generator per subsystem.
+    #[track_caller]
     pub fn next_rand(&mut self) -> u32 {
         legaia_engine_system::rand::bios_rand_shape(self.next_rng())
     }
@@ -135,4 +176,20 @@ impl World {
         self.input.set_pad_unrecorded(mask);
         self.locomotion.run_button_held = mask & self.locomotion.run_button_mask != 0;
     }
+}
+
+type DiagRandLog = std::sync::Mutex<std::io::LineWriter<std::fs::File>>;
+static DIAG_RAND_LOG: std::sync::OnceLock<Option<DiagRandLog>> = std::sync::OnceLock::new();
+
+/// Whether `LEGAIA_DIAG_RAND_CALLERS` names a log ([`World::diag_rand_draws`]).
+pub(crate) fn diag_rand_callers_on() -> bool {
+    DIAG_RAND_LOG
+        .get_or_init(|| {
+            let path = std::env::var_os("LEGAIA_DIAG_RAND_CALLERS")?;
+            let mut f = std::io::LineWriter::new(std::fs::File::create(path).ok()?);
+            use std::io::Write as _;
+            writeln!(f, "display_frames,seed,draws,site").ok()?;
+            Some(std::sync::Mutex::new(f))
+        })
+        .is_some()
 }

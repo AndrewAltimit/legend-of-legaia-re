@@ -40,6 +40,8 @@
 --   fxspawn.csv  with LEGAIA_FX_SPAWNS=1 (breakpoint core): every effect-pool
 --                spawn (FUN_801DFDF0 / FUN_801DFDF8) and prototype seat
 --                (FUN_80050ED4), a0..a3, ra and the rand() seed word.
+--   randcall.csv with LEGAIA_RAND_CALLERS=1 (breakpoint core): every rand()
+--                draw (FUN_80056798) with its ra and the seed it steps from
 --   sfxcall.csv  with LEGAIA_SFX_CALLERS=1 (breakpoint core): every call
 --                into the cue producers FUN_80035B50 / FUN_80035BD0, the
 --                battle router FUN_8004FE5C and the dispatcher FUN_8004FCC8,
@@ -824,6 +826,15 @@ probe.run({
                 local r = PCSX.getRegisters()
                 calls:row("%d,store,%d,%d,0x%08X", last_elapsed, tou32(r.pc),
                     -1, tou32(r.GPR.n.ra))
+            end)
+        end
+        if probe.getenv_num("LEGAIA_RAND_CALLERS", 0) ~= 0 then
+            -- Every draw off the BIOS rand() stream: the SCUS thunk
+            -- FUN_80056798 with its return address and the seed word
+            -- 0x80009010 it steps from, in call order (breakpoint core).
+            local rc = probe.csv_open(probe.out_path("randcall.csv"), "vsync,ra,seed")
+            probe.arm_breakpoint(0x80056798, "Exec", 4, "randcall", function()
+                rc:row("%d,0x%08X,%d", last_elapsed, tou32(PCSX.getRegisters().GPR.n.ra), u32(0x80009010))
             end)
         end
         if probe.getenv_num("LEGAIA_FX_SPAWNS", 0) ~= 0 then

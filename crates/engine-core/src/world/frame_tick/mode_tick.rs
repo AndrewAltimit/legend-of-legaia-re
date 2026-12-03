@@ -657,6 +657,7 @@ impl World {
             if actor_tick_fired && !intro_rebuilt_lists {
                 let mut rng = crate::world::WorldRng::new(self.rng_state);
                 self.tick_cutscene_elements(delta, || rng.step());
+                self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:660");
                 self.rng_state = rng.state();
             }
             // The fog pool's render step (`FUN_8003F348`, run from the field
