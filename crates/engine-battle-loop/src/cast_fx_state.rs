@@ -255,6 +255,10 @@ pub struct CastFxState {
     pub module_rock_burst: Option<u8>,
     /// PROT 0964's Thunder spray records, for the frame the host opens.
     pub module_spray: Option<[u32; 2]>,
+    /// The height of the last spray round seated (`sp+0x22`, `0x801F76F4`):
+    /// the arm's `k = 5` cut hands the same stack trio to the shot builder as
+    /// its focus, so the closing shot's focus height is this draw.
+    pub module_spray_last_y: i16,
     /// PROT 0941's ring records and rot trio, for the frame the host opens.
     pub module_ring: Option<([u32; 3], [i16; 3])>,
     /// PROT 0957's arms 4 to 6 seat their scatter pairs this pass
@@ -712,6 +716,7 @@ impl CastFxState {
             module_trail: None,
             module_rock_burst: None,
             module_spray: None,
+            module_spray_last_y: 0,
             module_ring: None,
             module_scatter_pairs: false,
             module_scatter_level: None,

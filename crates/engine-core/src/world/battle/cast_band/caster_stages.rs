@@ -109,7 +109,7 @@ impl World {
                 });
             self.spawn_cast_module_stager_records(spell_id, origin);
         }
-        let Some(run) = self.run_cast_module_code(spell_id, arm) else {
+        let Some(mut run) = self.run_cast_module_code(spell_id, arm) else {
             if self.close_caster_stages() {
                 return true;
             }
@@ -281,25 +281,36 @@ impl World {
                     );
                 }
             }
-            if let Some(records) = self.casting.module_spray.take()
-                && opens_pass
-            {
-                // Two rounds a pass (`sltiu v0,s8,0x2` / `bne` at
-                // `0x801F7710`), each two draws and the pair on them.
-                let mut seated = Vec::with_capacity(2 * records.len());
-                for _ in 0..legaia_engine_cast::cast_module_camera::THUNDER_SPRAY_ROUNDS {
-                    let x = 0x80 - (self.next_rand() % 257) as i16;
-                    let y = 0x80 - (self.next_rand() % 257) as i16;
-                    seated.extend(records.iter().map(|&r| cmc::ModuleSpawn {
-                        record: cmc::SpawnRecord::Module(r),
-                        anchor: cmc::SpawnAnchor::LiteralScaled {
-                            pos: [x, y, 0x100],
-                            rot: [0; 3],
-                            scale: 0x1000,
-                        },
-                    }));
+            if let Some(records) = self.casting.module_spray.take() {
+                if opens_pass {
+                    // Two rounds a pass (`sltiu v0,s8,0x2` / `bne` at
+                    // `0x801F7710`), each two draws and the pair on them.
+                    let mut seated = Vec::with_capacity(2 * records.len());
+                    for _ in 0..legaia_engine_cast::cast_module_camera::THUNDER_SPRAY_ROUNDS {
+                        let x = 0x80 - (self.next_rand() % 257) as i16;
+                        let y = 0x80 - (self.next_rand() % 257) as i16;
+                        self.casting.module_spray_last_y = y;
+                        seated.extend(records.iter().map(|&r| cmc::ModuleSpawn {
+                            record: cmc::SpawnRecord::Module(r),
+                            anchor: cmc::SpawnAnchor::LiteralScaled {
+                                pos: [x, y, 0x100],
+                                rot: [0; 3],
+                                scale: 0x1000,
+                            },
+                        }));
+                    }
+                    self.stage_module_arm_spawns(run.prot_entry, &seated, run.camera_shot, None);
                 }
-                self.stage_module_arm_spawns(run.prot_entry, &seated, run.camera_shot, None);
+                // The spray's point is the arm's stack trio `sp+0x20`, the one
+                // the `k = 5` cut hands the shot builder as its focus
+                // (`move a2,s1` at `0x801F77B4`, `jal 0x801D829C` at
+                // `0x801F87C8`). The tail stores the caster's negated `x` and
+                // `z` over it (`0x801F8798`, `0x801F87A8`) and nothing stores
+                // `sp+0x22` after the last round's `y` (`0x801F76F4`), so the
+                // closing shot's focus height is that pass's last draw.
+                if let Some(shot) = run.camera_shot.as_mut() {
+                    shot.focus[1] = self.casting.module_spray_last_y;
+                }
             }
             if let Some((record, count)) = self.casting.module_scatter.take()
                 && opens_pass
