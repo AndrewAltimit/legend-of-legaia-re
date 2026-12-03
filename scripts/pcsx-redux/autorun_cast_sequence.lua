@@ -145,7 +145,8 @@
 --                        (_DAT_8007BD30) with its frame count, cursor and position
 --   LEGAIA_POSE_OBJECTS  1 = pose.csv (breakpoint core): at each burning-body emit
 --                        on the summon creature, its cursor, pair, facing and
---                        decoded object table
+--                        decoded object table; LEGAIA_POSE_OBJECTS_SLOT picks
+--                        another pool slot (a struck party member)
 --   LEGAIA_PRIM_CALLS    1 = primcall.csv (breakpoint core): each prim dispatcher
 --                        FUN_80043390 entry with its colour word, level, caller
 --                        and first group words, and each cued leaf it reaches
@@ -782,14 +783,16 @@ probe.run({
             -- The burning-body emitter's loop head (FUN_8004998C,
             -- 0x8004A61C): s3 the decoded actor, s2 its object table (the
             -- pose the draw just decoded, 12 bytes an object), s4 the
-            -- stream's part count. One row per emit on the creature (pool
-            -- slot 7): its node cursor +0x68, its live pair and every
-            -- object's translation.
+            -- stream's part count. One row per emit on the pool slot
+            -- LEGAIA_POSE_OBJECTS_SLOT names (default 7, the creature): its
+            -- node cursor +0x68, its live pair and every object's
+            -- translation.
+            local pose_slot = probe.getenv_num("LEGAIA_POSE_OBJECTS_SLOT", 7)
             local pose = probe.csv_open(probe.out_path("pose.csv"), "vsync,cursor,x,y,z,facing,count,objects")
             probe.arm_breakpoint(0x8004A61C, "Exec", 4, "poseobj", function()
                 local r = PCSX.getRegisters().GPR.n
                 local a = tou32(r.s3)
-                if a ~= actor(7) then return end
+                if a ~= actor(pose_slot) then return end
                 local tbl, n = tou32(r.s2), u8(tou32(r.s4))
                 local node = u32(a + 0x22C)
                 local objs = {}

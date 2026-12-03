@@ -1418,9 +1418,14 @@ impl PlayWindowApp {
         }
         // And `pose.csv`: the summon creature's playing pose each tick - its
         // cursor, live pair, facing and every stream part's translation, the
-        // engine half of the probe's `--pose-objects`.
+        // engine half of the probe's `--pose-objects`. `LEGAIA_POSE_OBJECTS_SLOT`
+        // names another actor slot (a struck party member), as it does the
+        // probe's.
+        let pose_slot = std::env::var("LEGAIA_POSE_OBJECTS_SLOT")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok());
         if std::env::var_os("LEGAIA_DIAG_CAST_PARTS").is_some()
-            && let Some(slot) = w.casting.summon_actor_slot.map(usize::from)
+            && let Some(slot) = pose_slot.or(w.casting.summon_actor_slot.map(usize::from))
             && let Some(objs) = w.battle_stream_pose_translations(slot)
             && let Some(a) = w.actors.get(slot)
             && let Ok(mut f) = std::fs::OpenOptions::new()
