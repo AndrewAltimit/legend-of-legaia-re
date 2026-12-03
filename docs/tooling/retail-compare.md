@@ -5879,6 +5879,18 @@ A frame near neither buffer is not cleared by this test, and a seat the child
 already took back reads closer to the displayed one by construction, so only a
 large margin in the other buffer's favour carries weight.
 
+A body can also stand on a clip the RAM no longer names. On
+`urudre2_dark_floor` the hooded figure (flat `37`, clip `19`, RAM cursor `96`
+at step `8` on a step-`4` frame, seated at the displayed `32`) shows as a
+closed dark dome on the screen, while the other buffer, and the state's next
+two ordering tables rasterised from RAM dumped at each `DrawOTag`
+(`0x80058704`), show it tall with its hood open on a light inner face - the
+pose the port draws at cursors `32`, `96` and `128`, the last two matching
+those tables. Noa crumples between the screen and the other buffer too. No
+cursor of clip `19` gives the screen's dome, so the figure took the clip
+inside the display lag; the actor keeps no earlier clip (`+0x5E` is `19`
+too), and the residue is the seat, not face culling, link order or shading.
+
 ### A PCSX-Redux frame keeps what the console floors
 
 The console adds a `-4..3` offset to a Gouraud polygon's 8-bit channel and floors
