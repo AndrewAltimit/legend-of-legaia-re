@@ -3186,14 +3186,38 @@ retail's length is `3.1` (`.73` of them, against `.68` at `3.2`), but filmed it 
 mean by `+.0007` with Tornado Flame down `.0145`, so the port keeps `3.2`. The census reads these
 fights' unloaded frames about `8` hblanks high, and the ratio multiplies that error, so a polled
 frame's length near a vsync boundary is decided by the fight's offset
-([a fight's offset](#a-fights-offset-is-the-price)). A capture-band module's line reads the
-same way over the enemy films: at `2.78` the engine's frames under one run `13850` vsyncs where
-retail's run `14316`, and `2.9` (`WorldToggles::battle_module_line_ratio_milli`,
-`LEGAIA_BATTLE_MODULE_LINE_RATIO=2900`) balances the total, but no single share fits the casts.
-Filmed at `2.9`, the `79` enemy films a line loads read `.9752` against `.9774`, `27` up and `14`
-down: Blazing Slash, Big Wave and Aluru Cannon gain `.011` to `.013`, while Megaton Press falls
-`.160`, Death Game `.055` (its frames under the line run inside the step) and Call Wave `.037`.
-The share is a per-line quantity the census does not hold, so the default stays `2.78`.
+([a fight's offset](#a-fights-offset-is-the-price)).
+
+<a id="the-polls-share-is-one-law"></a>
+
+**The polls' share is one law.** Each poll is a command, its answer `0x800` cycles on, and the
+response dispatcher's work, issued back to back from the CD interrupt, so a polled frame's
+share of the CPU does not depend on which clip polls. The `75` enemy `--cd-trace` recordings
+read it: over their `7784` fully polled frames (more than `50` polls) a frame costs `2.91`
+times its work less the CD interrupt spans (quartiles `2.89` and `2.95`, film medians `2.88` to
+`2.99`), one poll every `5440` cycles, and the drive raises almost no data interrupt during a
+line (one to four a recording), so the clip's sectors add nothing. What the lines differ in is
+the census's work against retail's on those frames: Death Game's polled frames read `1.02`
+times the census line, Lapis Wave's `1.11`, Doomsday's `1.12`, Xain's strike `1.43`. The
+census's error on the same fights' unloaded frames does not carry over (Lapis Wave's unloaded
+frames read `.977` of the census), so the per-fight offset is not what parts the lines, and
+taking it out first is not grounded. Neo Star Slash's arms show what the census misses: arm 6's
+frames cost retail `1448` hblanks of work where the census prices `912`, arm 5's `956`
+against `680`.
+
+The module lines priced the polled frame at `2.78` times the one-price line, under the census
+leaves' work. Priced like an arts shout's, at `3.2` times the leaves' work
+(`WorldToggles::battle_polled_leaf_cost`, `LEGAIA_BATTLE_POLLED_LEAF=1`), the enemy films'
+fully polled frames land on retail's vsync count on `.491` of `2561` against `.346`, the step
+agreement goes `.952` to `.955`, and Neo Star Slash's cues come to `1.0`. Filmed over the `79`
+enemy films a line loads, the mean goes `.9773` to `.9782` (`26` up, `21` down): Blazing Slash
+`+.037`, Big Wave `+.013`, Lucifer's Cross Beam `+.012`, Orb's Heal `+.010`, but Call Wave on
+the whole party falls `.017` (the arm after its line, `.91` to `.77`), Spore Gas `.008` and
+Megaton Press `.006`. One drop past `.01` keeps it off by default. The arts films do not move.
+The ratio over the line stays a toggle as well (`WorldToggles::battle_module_line_ratio_milli`,
+`LEGAIA_BATTLE_MODULE_LINE_RATIO`): at `2.9` the same films read `.9752` against `.9774`
+(Megaton Press `-.160`, Death Game `-.055`, Call Wave `-.037`), the arms under Megaton Press's
+line running past retail's.
 Grade `capture`.
 
 A polled frame's end also runs under the polls: over the `80` fully polled frames of five
