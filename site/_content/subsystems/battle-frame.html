@@ -306,7 +306,7 @@
   <p>The port therefore counts a line a second time on retail&rsquo;s frames, and when the action reaches the Done band the load is cut to what that count has left: a cast&rsquo;s line is spent, a line cued a few passes earlier is not. The drive itself stays busy for the line&rsquo;s own span.</p>
 
   <h3>Frames that sit on a step threshold</h3>
-  <p>Some films sit right on a threshold. Dragon Fangs drifts on one frame: the pass after the slow motion&rsquo;s lone ghost costs <code>716</code> hblanks on retail, four under step 4, and the port prices it at <code>745</code>. Set that one frame to the port&rsquo;s step and an otherwise retail-paced film falls from <code>.950</code> to <code>.905</code>.</p>
+  <p>Some films sit right on a threshold. Dragon Fangs drifts on one frame: the pass after the slow motion&rsquo;s lone ghost costs <code>716</code> hblanks on retail, four under step 4, and the port prices it at <code>745</code>. An otherwise retail-paced film reads <code>.950</code>, and <code>.905</code> with that one frame set to the port&rsquo;s step.</p>
   <p>What the port counts there is retail&rsquo;s. A recording that saves states inside the strike lets the retail interpreter run that very pass, and its primitive dispatcher links, culls and rejects within a few primitives of the port&rsquo;s count. The difference is the price per primitive, which no census model (a model that prices a frame from a count of what it draws) holds to four hblanks.</p>
   <p>The same reading caught one count the opt-in derived pricing had wrong: a draw-kind-4 effect node is built by one of three emitters its flag word picks, and the twelve sprite-arm sparks of Dragon Fangs cost <code>472</code> cycles each, not the ring builder&rsquo;s <code>6386</code>. Details on <a href="battle-internals.html#frame-step">battle internals</a>.</p>
 
@@ -316,7 +316,7 @@
     <li><strong>The interrupts.</strong> A recorded frame runs about <code>10</code> hblanks over the interpreter's even when it crosses no vblank, and a vblank's own interrupt on top of that, so a model that charges only the vblanks reads every frame low.</li>
     <li><strong>The near floor.</strong> A triangle the near test drops has already been transformed and averaged, and costs about twice what a back-facing one does, so a close shot of the stage, where most culled triangles are near rejects, reads some ten hblanks under.</li>
   </ul>
-  <p>With both, Death Game's capture band lands on retail's step on almost every pass and Neo Grude's strike film rises from <code>.965</code> to <code>.985</code>.</p>
+  <p>With both, Death Game's capture band lands on retail's step on almost every pass and Neo Grude's strike film reads <code>.985</code>, against <code>.965</code> without them.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">Still opt-in</p>
     <p>The pricing stays opt-in: it still loses Cort's strike, and its remaining error is mostly the HUD's packet count, which a Super Art's frame keeps at a third of what the table charges.</p>

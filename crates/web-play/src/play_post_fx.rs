@@ -103,4 +103,59 @@ impl LegaiaRuntime {
     pub fn play_smaa_search_tex(&self) -> Vec<u8> {
         post_fx::smaa_search_tex().to_vec()
     }
+
+    /// The *Picture* preset the filter rows add up to - `Crisp`, `Smooth`,
+    /// `Scanlines`, `CRT`, `LCD` or `Custom` - through the shared
+    /// `legaia_engine_session::picture_preset`, the native launcher's and
+    /// `F12` panel's own row.
+    pub fn picture_preset(&self) -> String {
+        legaia_engine_session::picture_preset::picture_preset(&self.options_state)
+            .label()
+            .to_string()
+    }
+
+    /// Pick a *Picture* preset (the page's selector): set every filter row
+    /// it speaks for - texture filter, temporal AA, anti-aliasing,
+    /// sharpening, colour grade, display filter - persisted. `Custom` and an
+    /// unknown name change nothing. Returns the preset now in effect; the
+    /// page's rows read their values back after.
+    pub fn set_picture_preset(&mut self, name: &str) -> String {
+        use legaia_engine_session::picture_preset::{self as pp, PicturePreset};
+        if let Some(p) = PicturePreset::from_label(name)
+            && p != PicturePreset::Custom
+        {
+            let before = self.options_state.clone();
+            pp::apply_picture_preset(&mut self.options_state, p);
+            if self.options_state != before {
+                self.persist_and_apply_options();
+            }
+        }
+        self.picture_preset()
+    }
+}
+
+#[cfg(test)]
+mod picture_tests {
+    use super::*;
+
+    /// The page's Picture selector is the native row: each look sets the
+    /// rows the shared kernel names, a row moved by hand reads Custom, and
+    /// Custom changes nothing.
+    #[test]
+    fn picture_preset_sets_the_shared_rows() {
+        let mut rt = LegaiaRuntime::new();
+        assert_eq!(rt.picture_preset(), "Crisp");
+        assert_eq!(rt.set_picture_preset("crt"), "CRT");
+        assert_eq!(rt.display_filter(), "crt");
+        assert_eq!(rt.color_grade(), "crt");
+        assert_eq!(rt.set_picture_preset("Smooth"), "Smooth");
+        assert_eq!(rt.temporal_aa(), "taa");
+        assert_eq!(rt.display_filter(), "off");
+        rt.set_spatial_aa("fxaa");
+        assert_eq!(rt.picture_preset(), "Custom");
+        assert_eq!(rt.set_picture_preset("Custom"), "Custom");
+        assert_eq!(rt.spatial_aa(), "fxaa");
+        assert_eq!(rt.set_picture_preset("Crisp"), "Crisp");
+        assert_eq!(rt.spatial_aa(), "off");
+    }
 }

@@ -246,6 +246,10 @@ pub struct SummonPartDraw {
     /// vantage stands in. `None` measures along the part's own axes
     /// ([`legaia_render_kernels::shatter::SweepFrame::MODEL`]).
     pub shatter_sweep: Option<legaia_render_kernels::shatter::SweepFrame>,
+    /// The part's `+0x42` is raised: the actor render's model loop sends it
+    /// down its far arm (`bne s7,zero` at `0x8001B454`), through the table
+    /// renderer `FUN_8002735C` instead of the prim dispatcher.
+    pub far_arm: bool,
 }
 
 impl SummonPartDraw {

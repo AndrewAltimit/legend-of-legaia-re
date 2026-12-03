@@ -256,42 +256,57 @@ window and the sound levels. *Enhanced* is the first-start set, *Original* is
 it reads once a row has moved. Stepping it to *Original* and back leaves a mix
 where it was; `Delete` on the row puts all of them back on *Enhanced*.
 
+The second row, *Picture*, is one switch over the *Graphics* filters: *Crisp*
+(every filter off, the first-start picture), *Smooth* (temporal AA, xBR
+textures and 20% sharpening), *Scanlines*, *CRT* (the CRT display filter with
+CRT gamma) or *LCD*, and *Custom* once a filter row has moved by hand. It
+leaves the PlayStation pixel look, the lighting and the upscale quality alone.
+The play page's *Picture* selector is the same preset
+(`legaia_engine_session::picture_preset`).
+
+A row another row switches off reads faint and its help says why: *Upscale
+quality* while temporal AA is off, *Time of day* and *Lamp shadows* under plain
+lighting, and temporal AA, anti-aliasing, the texture filter and the resolution
+under the PlayStation pixel look. Its value still steps, ready for when it
+applies.
+
 | Group | Row | Stored in | In game | Default |
 |---|---|---|---|---|
 | Start here | Look and feel (Enhanced, Original, Custom) | both | - | Enhanced |
-| Display | Fullscreen (borderless) | `legaia-options.toml` | `F11`, `Alt+Enter` | off |
-| Display | Window size (640x480 .. 1920x1440, steps of 320x240) | `legaia-options.toml` | - | 960x720 |
-| Display | Pixel-exact scaling: whole steps of 320x240 only | `legaia-options.toml` | - | off |
-| Display | Aspect: 4:3, 16:9, 16:10, 21:9, Match window (`--aspect`) | `legaia-options.toml` | - | Match window |
-| Display | Resolution: Window, Native 240p, 2x, 3x, 4x (`--render-scale`) | `legaia-options.toml` | - | Window |
-| Display | Pillarbox cutscenes (`--pillarbox-cutscenes`) | `legaia-options.toml` | - | off |
-| Display | UI layout: Original, Wide, Wide Large (`--ui-layout`) | `legaia-options.toml` | - | Wide Large |
-| Display | Display filter: Off, Sharp bilinear, Scanlines, CRT, LCD (`--display-filter`) | `legaia-options.toml` | - | off |
-| Display | Menu colours (System, Light, Dark) | `legaia-options.toml` | - | System |
-| Display | Camera distance (retail, far, farther) | `legaia-options.toml` | `T` | far |
-| Display | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |
-| Enhancements | Enhanced lighting | `legaia-options.toml` | `I` | on |
-| Enhancements | Time of day (auto, day, dusk, night) | `legaia-options.toml` | `F8` | auto |
-| Enhancements | Lamp shadows | `legaia-options.toml` | `Y` | on |
-| Enhancements | Bloom | `legaia-options.toml` | `F10` | off |
-| Enhancements | Ambient occlusion | `legaia-options.toml` | `Home` | on |
-| Enhancements | Temporal AA: off, TAA or DLSS (`--temporal-aa`) | `legaia-options.toml` | `Insert` | off |
-| Enhancements | Upscale quality: Native (DLAA), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
-| Enhancements | Anti-aliasing (off, FXAA, SMAA; `--spatial-aa`) | `legaia-options.toml` | - | off |
-| Enhancements | Sharpening (0-100%; `--sharpen`) | `legaia-options.toml` | - | off |
-| Enhancements | Colour grade (off, vivid, warm, cool, CRT gamma; `--color-grade`) | `legaia-options.toml` | - | off |
-| Enhancements | Texture filter: Nearest, Bilinear, xBR (`--texture-filter`) | `legaia-options.toml` | - | Nearest |
-| Enhancements | Ground fog | `legaia-options.toml` | `F9` | off |
-| Enhancements | See-through walls | `legaia-options.toml` | `F4` | on |
-| Enhancements | Smooth motion: cameras, walking, townsfolk and their animations, and the map screen move every frame (off = `--no-smooth-motion`) | `launcher.toml` | - | on |
-| Enhancements | Living ground pulse (off = `--no-entry-pulse`) | `launcher.toml` | - | on |
-| Enhancements | Heal numbers (on = `--heal-numerals`) | `launcher.toml` | - | off |
+| Start here | Picture (Crisp, Smooth, Scanlines, CRT, LCD, Custom) | `legaia-options.toml` | - | Crisp |
+| Window | Fullscreen (borderless) | `legaia-options.toml` | `F11`, `Alt+Enter` | off |
+| Window | Window size (640x480 .. 1920x1440, steps of 320x240) | `legaia-options.toml` | - | 960x720 |
+| Window | Pixel-exact scaling: whole steps of 320x240 only | `legaia-options.toml` | - | off |
+| Window | Aspect: 4:3, 16:9, 16:10, 21:9, Match window (`--aspect`) | `legaia-options.toml` | - | Match window |
+| Window | Resolution: Window, Native 240p, 2x, 3x, 4x (`--render-scale`) | `legaia-options.toml` | - | Window |
+| Window | UI layout: Original, Wide, Wide Large (`--ui-layout`) | `legaia-options.toml` | - | Wide Large |
+| Window | Pillarbox cutscenes (`--pillarbox-cutscenes`) | `legaia-options.toml` | - | off |
+| Window | Menu colours (System, Light, Dark) | `legaia-options.toml` | - | System |
+| Graphics | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |
+| Graphics | Texture filter: Nearest, Bilinear, xBR (`--texture-filter`) | `legaia-options.toml` | - | Nearest |
+| Graphics | Temporal AA: off, TAA or DLSS (`--temporal-aa`) | `legaia-options.toml` | `Insert` | off |
+| Graphics | Upscale quality: Native (DLAA), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
+| Graphics | Anti-aliasing (off, FXAA, SMAA; `--spatial-aa`) | `legaia-options.toml` | - | off |
+| Graphics | Sharpening (0-100%; `--sharpen`) | `legaia-options.toml` | - | off |
+| Graphics | Colour grade (off, vivid, warm, cool, CRT gamma; `--color-grade`) | `legaia-options.toml` | - | off |
+| Graphics | Display filter: Off, Sharp bilinear, Scanlines, CRT, LCD (`--display-filter`) | `legaia-options.toml` | - | off |
+| Lighting | Enhanced lighting | `legaia-options.toml` | `I` | on |
+| Lighting | Time of day (auto, day, dusk, night) | `legaia-options.toml` | `F8` | auto |
+| Lighting | Lamp shadows | `legaia-options.toml` | `Y` | on |
+| Lighting | Bloom | `legaia-options.toml` | `F10` | off |
+| Lighting | Ambient occlusion | `legaia-options.toml` | `Home` | on |
+| Lighting | Ground fog | `legaia-options.toml` | `F9` | off |
+| Camera and motion | Camera distance (retail, far, farther) | `legaia-options.toml` | `T` | far |
+| Camera and motion | See-through walls | `legaia-options.toml` | `F4` | on |
+| Camera and motion | Smooth motion: cameras, walking, townsfolk and their animations, and the map screen move every frame (off = `--no-smooth-motion`) | `launcher.toml` | - | on |
+| Camera and motion | Living ground pulse (off = `--no-entry-pulse`) | `launcher.toml` | - | on |
 | Play | Free-angle movement | `legaia-options.toml` | `R` | on |
 | Play | Action movement: Square jumps (twice in the air), R2 dashes (`--action-movement`) | `launcher.toml` | - | off |
 | Play | Instant controls: a press acts on the frame it lands (off = `--no-instant-controls`) | `launcher.toml` | - | on |
 | Play | Skip loading pauses around menus, shops, doors and a battle's end (off = `--load-pauses`) | `launcher.toml` | - | on |
 | Play | Smarter monsters (`--smart-monsters`) | `launcher.toml` | - | off |
 | Play | Saved-chain Arts list: in battle, Arts picks from your saved combos (`--arts-saved-list`) | `launcher.toml` | - | off |
+| Play | Heal numbers (on = `--heal-numerals`) | `launcher.toml` | - | off |
 | Play | Reduce flashing | `legaia-options.toml` | - | on |
 | Play | Pause when not focused: the game and its music hold still while you are in another window (the play page: another window or tab) | `legaia-options.toml` | - | off |
 | Play | Stick dead zone: how far a controller's stick moves before it walks (20% to 80%) | `legaia-options.toml` | - | 50% |
@@ -651,16 +666,18 @@ which with `L1` and `R1` also held stays the original game's soft reset. The
 game holds still under it, and the field party readout, which the panel's
 plate covers, is not drawn until it closes. Its first page, **Settings**, lists what the game
 reads live: every launcher row but the window size, in the launcher's order
-and words - *Look and feel* first, then the display and enhancement rows, the
-play rows, the gameplay tweaks, the battle tuning, the volumes and *Original
-game only*. The panel opens on *Look and feel*, so one Right press plays the
+and words - *Look and feel* and *Picture* first, then the window, graphics,
+lighting, camera and motion and play rows, the gameplay tweaks, the battle
+tuning, the volumes and *Original game only*. The panel opens on *Look and feel*, so one Right press plays the
 original game (*Original game only* with the PlayStation pixel look) and the
 next gives the mix back; `Delete` on it puts every row it speaks for back on
 *Enhanced*. A row with a window key letters the key after its label (*Ground
 fog F9*, *Enhanced lighting I*), dimmed while the original game holds the row.
 The heading names the launcher group the focused row is in (*Settings: Battle
 tuning*); the focused row is marked as on the launcher, a lighter band with a
-gold bar down its left edge, on every page of the panel. Up / Down pick a row and Left / Right (Cross, or `Enter`) change it,
+gold bar down its left edge, on every page of the panel. The band is a shade
+every value colour holds the WCAG AA 4.5:1 on, so the row being read is never
+the one that reads worst. Up / Down pick a row and Left / Right (Cross, or `Enter`) change it,
 `Delete` (Square on a controller) puts it back on its default as on the launcher, with the row's help
 underneath; a change takes effect behind the panel at once, and the list
 scrolls under the plate. Options go to `legaia-options.toml`; the launcher's
@@ -669,7 +686,10 @@ movement, smarter monsters, the saved-chain Arts list, the tweaks and tuning,
 *Original game only*) go to `launcher.toml`, the one field a change moved and
 nothing else, so the next Play starts the way this game ended, as the play
 page remembers its boxes. While *Original game only* is on, the rows it holds
-read *Original* and do not change, as on the launcher. `L1` / `R1` (`Tab`)
+read *Original* and do not change, as on the launcher. A faint row (one
+*Original game only* holds, or one another row switches off) is faint label
+and value alike, and its help ends with the launcher's reason (*No effect
+while Temporal AA is Off.*, *Off while Original game only is on.*). `L1` / `R1` (`Tab`)
 flip to the **Cheats** page ([below](#cheats)), then to the **Scenes** page,
 then to the **Tools** page, then to the **Keys** page; each page names its
 flip key at its heading's right in the words of the device used last (*Tab:
@@ -731,7 +751,8 @@ close*). The row helps and the value column's press labels follow the same
 device: on the keyboard they say *Enter* and *Esc* for the panel's Cross and
 Circle and name the key bound to any other button (*X on its list*), on a
 controller its own labels (*A insert*, *X: back to Enhanced*). The Settings
-page shows thirteen rows so a three-line help and the controls line both fit,
+page shows twelve rows so a four-line help (the longest help with a faint
+row's reason after it) and the controls line both fit,
 and the Keys page stands on the same plate as the list pages, its text scaled
 to fit inside it. A state the original game does
 not have is drawn green (*Enhanced lighting: on*), the same marking and the

@@ -597,7 +597,7 @@ On the play hosts a leg's opponent is the battle's own monster AI. Where the ses
 
 At `Begin` the session runs the picker's generic core (`rand() % (1 + magic count)`, MP-gated cast or strike, party target roll), `monster_ai::decide` and the recent-target ring, then on a strike `enemy_action_budget` over the monster's own candidate swings; the stream holds archive entry indices, which the play-out stages as the monster's own clips (`ChoreoClips::by_entry`). A cast goes through the session's cast path with the monster's spells as slot 1's loadout. The draws come off the damage model's `rand()` stream.
 
-Every host closes the opponent's selection through `MuscleDomeSession::opponent_commit`, the minigames page's `muscle_end_selection` included; that binding used to fill the opponent with the player's direction bytes, so its swing looked up archive entry `0x0C` - past the end of a small monster's table - and acted out a stand-in clip (`web-minigames/tests/muscle_opponent_swing_real.rs`).
+Every host closes the opponent's selection through `MuscleDomeSession::opponent_commit`, the minigames page's `muscle_end_selection` included; filled with the player's direction bytes instead, the opponent's swing would look up archive entry `0x0C` - past the end of a small monster's table - and act out a stand-in clip (`web-minigames/tests/muscle_opponent_swing_real.rs`).
 
 <a id="round-resolution"></a>
 
@@ -1126,7 +1126,7 @@ The port models the same two layers and shares every rule between the native `pl
 
 The leg's fighter is Vahn alone: the hub's prologue stores the present-party list `DAT_8007BD10 = [1, 0, 0]` every frame (`0x801CF884..0x801CF8A0`), so retail offers no fighter pick *(disassembly)*. The port swaps the party list for one record and puts it back at the exit; the record is `World::muscle_fighter_record`, retail's Vahn unless a host picks Noa or Gala (`World::set_muscle_fighter`, the minigames page's "Fight as" through `play_mg_set_muscle_fighter`) - a port option, refused for a record the roster does not fill.
 
-The same word picks the body the dome surface assembles (`MuscleDomeSurface::frame_at`'s battle-file slot) on both play hosts, so the hub and the leg session draw the fighter the battle seats; the native window and the browser page used to pin that body to Vahn's file whatever the pick.
+The same word picks the body the dome surface assembles (`MuscleDomeSurface::frame_at`'s battle-file slot) on both play hosts, so the hub and the leg session draw the fighter the battle seats, not Vahn's file whatever the pick.
 
 The special-battle word is the arena's (`dome_special_word`, so the battle's own ring crosses out Item / Ra-Seru and its spoils gates read non-zero), and the door adds the rung's PROT 867 record to the monster catalog.
 

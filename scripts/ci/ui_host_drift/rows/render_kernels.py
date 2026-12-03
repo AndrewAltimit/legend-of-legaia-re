@@ -173,9 +173,10 @@ RENDER_KERNEL_RULES: list[dict[str, object]] = [
         "before-the-atlas fallback rather than as the draw. The emit is one "
         "function now (`engine-screens::battle_value_readout::"
         "value_readout_prims`), so a host satisfies the rule by calling it",
-        # A `mod battle_value_readout;` line declares the module; it resolves
-        # nothing.
-        "trigger": r"(?<!mod )\bbattle_value_readout\b",
+        # A `mod battle_value_readout;` line declares the module, and naming
+        # its `ComboStyle` enum (a host seating a capture's combo readout)
+        # picks a style; neither resolves the layout.
+        "trigger": r"(?<!mod )\bbattle_value_readout\b(?!::ComboStyle\b)",
         "requires": [
             r"\b(?:battle_numerals|value_readout_prims)\b",
             r"\b(?:digit_run_prims|combo_cluster_prims|digit_quad|readout_quad|value_readout_prims)\b",

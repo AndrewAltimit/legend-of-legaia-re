@@ -137,7 +137,8 @@ impl LegaiaRuntime {
     /// both hosts.
     pub(crate) fn rebuild_screen_geom(&mut self) {
         use legaia_render_kernels::screen_prim::{
-            DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, build_geometry_widened, split_backdrop,
+            DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, append_geometry_each, build_geometry_widened,
+            split_backdrop, split_scene_sorted,
         };
         let widen = self.page_toggles.view_widen;
         let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
@@ -174,6 +175,7 @@ impl LegaiaRuntime {
             self.battle_intro_geom = None;
             self.screen_over_run_start = 0;
             self.screen_backdrop_run_end = 0;
+            self.screen_sorted.clear();
             return;
         }
         let (w, h) = (PSX_DISPLAY_W as u32, PSX_DISPLAY_H as u32);
@@ -199,6 +201,38 @@ impl LegaiaRuntime {
                     ..r
                 }));
             };
+        // The scene-sorted primitives (the actors' drop shadows) follow the
+        // backdrops, each staged alone so the page's blend pass can draw it
+        // at its own key, as the native renderer's does.
+        let (sorted, under) = split_scene_sorted(&under);
+        self.screen_sorted.clear();
+        let mut spans = Vec::with_capacity(sorted.len());
+        append_geometry_each(&mut geom, &sorted, w, h, widen, |k, runs| {
+            spans.push((k, runs))
+        });
+        for (k, runs) in spans {
+            let rect = ndc_box(
+                geom.runs[runs.clone()]
+                    .iter()
+                    .flat_map(|r| {
+                        let i = r.index_start as usize;
+                        &geom.indices[i..i + r.index_count as usize]
+                    })
+                    .map(|&i| &geom.vertices[i as usize]),
+            );
+            let (Some(key), Some(rect)) = (sorted[k].scene_key(), rect) else {
+                continue;
+            };
+            self.screen_sorted.push([
+                key,
+                runs.start as f32,
+                runs.end as f32,
+                rect[0],
+                rect[1],
+                rect[2],
+                rect[3],
+            ]);
+        }
         append(&mut geom, &under);
         self.screen_over_run_start = geom.runs.len() as u32;
         append(&mut geom, &over);
@@ -495,6 +529,19 @@ impl LegaiaRuntime {
         self.screen_backdrop_run_end
     }
 
+    /// The scene-sorted screen primitives (the actors' drop shadows,
+    /// `screen_prim::split_scene_sorted`), seven words each: the depth key
+    /// (the clip `w` the page's blend pass keys its scene prims by), the run
+    /// span `[start, end)` - which follows the backdrops - and the NDC box
+    /// `x0, y0, x1, y1`. The page draws each inside its blend pass at its
+    /// key; runs it did not draw there are the under list's first ones.
+    pub fn play_screen_prim_sorted(&self) -> Vec<f32> {
+        if self.battle_intro_geom.is_none() {
+            return Vec::new();
+        }
+        self.screen_sorted.iter().flatten().copied().collect()
+    }
+
     /// How many of [`Self::play_screen_prim_runs`]' runs belong to the
     /// **under** list: the page draws its backdrops
     /// ([`Self::play_screen_prim_backdrop_run_end`]) before the 3D scene, the
@@ -516,5 +563,67 @@ impl LegaiaRuntime {
             .as_ref()
             .map(|(_, g)| g.run_words())
             .unwrap_or_default()
+    }
+}
+
+/// The NDC box of a staged primitive's corners, `None` for none.
+fn ndc_box<'a>(
+    mut verts: impl Iterator<Item = &'a legaia_render_kernels::screen_prim::ScreenVertex>,
+) -> Option<[f32; 4]> {
+    let first = verts.next()?;
+    Some(verts.fold(
+        [first.pos[0], first.pos[1], first.pos[0], first.pos[1]],
+        |b, v| {
+            [
+                b[0].min(v.pos[0]),
+                b[1].min(v.pos[1]),
+                b[2].max(v.pos[0]),
+                b[3].max(v.pos[1]),
+            ]
+        },
+    ))
+}
+
+#[cfg(test)]
+mod sorted_tests {
+    use super::*;
+
+    /// A field frame's drop shadows reach the page as scene-sorted runs:
+    /// staged right after the backdrops, each with a key and an NDC box, and
+    /// the under list's runs start past them.
+    #[test]
+    fn field_drop_shadows_stage_as_scene_sorted_runs() {
+        let Ok(disc) = std::env::var("LEGAIA_DISC_BIN") else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+            return;
+        };
+        let Ok(bytes) = std::fs::read(&disc) else {
+            eprintln!("[skip] disc unreadable");
+            return;
+        };
+        let mut rt = LegaiaRuntime::new();
+        rt.load_disc(bytes, String::new()).expect("load disc");
+        rt.enter_field("town01").expect("enter town01");
+        for _ in 0..30 {
+            rt.tick_frame().expect("tick");
+        }
+        rt.rebuild_screen_geom();
+        let words = rt.play_screen_prim_sorted();
+        assert!(
+            !words.is_empty(),
+            "the player's blob stages as scene-sorted runs"
+        );
+        assert_eq!(words.len() % 7, 0);
+        let back = rt.play_screen_prim_backdrop_run_end() as f32;
+        let over = rt.play_screen_prim_over_run_start() as f32;
+        let mut next = back;
+        for w in words.chunks(7) {
+            assert!(w[0] > 0.0, "a key in front of the eye: {w:?}");
+            assert_eq!(w[1], next, "each blob cell's runs follow the last: {w:?}");
+            assert!(w[2] > w[1] && w[2] <= over, "{w:?}");
+            assert!(w[3] <= w[5] && w[4] <= w[6], "an NDC box: {w:?}");
+            next = w[2];
+        }
+        eprintln!("[ran] {} scene-sorted blob cells", words.len() / 7);
     }
 }

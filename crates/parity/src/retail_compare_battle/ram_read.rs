@@ -671,6 +671,34 @@ pub(super) fn arrival_walk_cursor(ram: &[u8], slot: u32) -> Option<u16> {
 /// `0x80049460`).
 const GHOST_RING_ID_MIN: u8 = 0x11;
 
+/// Party pool slot `slot`'s tint blend `+0x0C` on the displayed frame, when
+/// its tint state machine sits in the decay arm with its lanes home
+/// (`+0x21C == 0`, `+0x04 == 0x20080200`), else `None`.
+///
+/// There the blend is all that is left of a flash: the cue-group expander
+/// `FUN_801E22C8` stamps `+0x0C = 0x2000` beside a non-neutral colour word
+/// (`0x801E24EC..0x801E24F0`), and the decay arm of `FUN_80050120` drains it
+/// by `0x20` a vsync once the lanes are home. Until it reaches zero the tint
+/// pass `FUN_8004A908` copies it to the node's `+0x78` and skips the
+/// distance fade (`bne v0,zero` on `+0x0C` at `0x8004AA04`), so a far body
+/// draws at its own colour where a drained one draws darker. A replay keeps
+/// no record of when the flash fired (`taiku_topaz_pre_hyper_heal` holds
+/// `0x17C0` on all three seats, `rugi_berserker_3_pre_spore_gas` on Vahn and
+/// Gala). The displayed frame drew `lag` vsyncs of drain earlier.
+pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<u16> {
+    const NEUTRAL: u32 = 0x2008_0200;
+    const FLASH: u32 = 0x2000;
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+    if !in_ram(p)
+        || game_anchors::u8_at(ram, p + 0x21C) != 0
+        || game_anchors::u32_at(ram, p + 0x04) != NEUTRAL
+    {
+        return None;
+    }
+    let blend = game_anchors::u32_at(ram, p + 0x0C);
+    (blend != 0).then(|| (blend + 0x20 * u32::from(lag)).min(FLASH.max(blend)) as u16)
+}
+
 /// Every after-image ghost the **displayed** frame drew, as the history
 /// ring holds it ([`legaia_engine_capture::ghost_ring`]).
 ///
@@ -1112,7 +1140,7 @@ impl RetailBattle {
             ACTOR_TABLE + u32::from(active_actor.min(7)) * 4,
         ))
         .filter(|&p| in_ram(p));
-        let (displayed_cam_live, displayed_ghost_pose, displayed_cam_alt) = {
+        let (displayed_cam_live, displayed_ghost_pose, displayed_cam_alt, walk_entry_poses) = {
             let passes = tween_passes_back(
                 action_state,
                 game_anchors::u16_at(ram, ctx + 0x6DA),
@@ -1241,6 +1269,7 @@ impl RetailBattle {
             // every pass) carries the second root to the image child.
             let plain = displayed_module_drift_live(ram, ctx, action_state, &steps).is_none()
                 && action_state != CAPTURE_FADE_STATE
+                && !capture_fade_exit_pass(ram, ctx)
                 && !module_shot
                 && !unarmed_setup
                 && !chain_terminator_pass(
@@ -1256,7 +1285,7 @@ impl RetailBattle {
             let walk = |steps: &[u8]| {
                 if let Some(p) = displayed_module_drift_live(ram, ctx, action_state, steps) {
                     p
-                } else if action_state == CAPTURE_FADE_STATE {
+                } else if action_state == CAPTURE_FADE_STATE || capture_fade_exit_pass(ram, ctx) {
                     displayed_cam_live_steps(
                         ram,
                         ctx,
@@ -1327,7 +1356,7 @@ impl RetailBattle {
             // The second root only where the shown pose is the plain walk's
             // own (no later rule moved it).
             let alt = displayed_alt.filter(|_| shown == plain_walk(&steps, false).0);
-            (shown, ghost, alt)
+            (shown, ghost, alt, walk_entry_poses(ram, ctx, &steps))
         };
         Ok(Self {
             party_count,
@@ -1399,6 +1428,9 @@ impl RetailBattle {
                         )
                     })
                 })
+                .collect(),
+            party_tint_blends: (0..u32::from(party_count))
+                .map(|s| displayed_tint_blend(ram, s, display_lag_vsyncs(ram)))
                 .collect(),
             monsters: (0..u32::from(monster_count))
                 .map(|m| combatant(ram, 3 + m))
@@ -1512,6 +1544,7 @@ impl RetailBattle {
             recent_steps: recent_pass_steps(ram),
             displayed_cam_live,
             displayed_cam_alt,
+            walk_entry_poses,
             displayed_ghost_pose,
             displayed_cam_end: {
                 // The endpoints the displayed frame's own pass chased, where
@@ -1564,6 +1597,7 @@ impl RetailBattle {
             hud_glides_landed: (0..HUD_GLIDE_SLOTS).all(|s| {
                 game_anchors::u8_at(ram, ctx + HUD_GLIDE_TABLE + s * HUD_GLIDE_STRIDE) == 0
             }),
+            combo_close: combo_close_values(ram, ctx),
             hud_glides: {
                 // Taken back over the two passes' own steps, as the
                 // round-prompt and landed seats below are: a glide's

@@ -139,6 +139,12 @@ stored options and launch switches (Enhanced, Original, Custom): the native
 launcher's and `F12` panel's first row and the play page's selector all read
 and step it here.
 
+[`picture_preset`](src/picture_preset.rs) is the *Picture* preset over the
+picture-filter options (texture filter, temporal AA, anti-aliasing,
+sharpening, colour grade, display filter): Crisp, Smooth, Scanlines, CRT, LCD
+or Custom. The launcher's and `F12` panel's second row and the play page's
+*Picture* selector read and step it here.
+
 `BootSession::claim_tick` (`session/tick_owner.rs`) is the one order both play
 hosts hand each sim tick through: a host-held screen, the naming prompt, the
 prologue skip, the pause menu's spawn and press, a menu-overlay screen that

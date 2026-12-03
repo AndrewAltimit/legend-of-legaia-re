@@ -290,6 +290,59 @@ void main() { o_color = texture(u_layer, v_uv); }
   const SCREEN_VERTEX_OFF_FLAGS = 40;
   const SCREEN_VERTEX_OFF_DEPTH = 44;
 
+  /* Whether two staged quads (two triangles each, `[x, y]` x 6) share
+   * interior: some pair of their triangles with no separating edge normal,
+   * projections that only touch counting as separated. A triangle wholly off
+   * the clip square draws no pixel and meets nothing; a corner that is not
+   * finite meets everything (`screen_prim::tris_meet`). */
+  function screenQuadsMeet(a, b) {
+    for (let i = 0; i < 2; i++) {
+      for (let j = 0; j < 2; j++) {
+        if (screenTrisMeet(a, i * 6, b, j * 6)) return true;
+      }
+    }
+    return false;
+  }
+  function screenTrisMeet(a, ao, b, bo) {
+    for (let k = 0; k < 6; k++) {
+      if (!Number.isFinite(a[ao + k]) || !Number.isFinite(b[bo + k])) return true;
+    }
+    /* A triangle wholly off the clip square draws no pixel. */
+    const off = (t, o) => {
+      for (let c = 0; c < 2; c++) {
+        let hi = true, lo = true;
+        for (let k = 0; k < 3; k++) {
+          const v = t[o + k * 2 + c];
+          if (v < 1) hi = false;
+          if (v > -1) lo = false;
+        }
+        if (hi || lo) return true;
+      }
+      return false;
+    };
+    if (off(a, ao) || off(b, bo)) return false;
+    const span = (t, o, nx, ny) => {
+      let lo = Infinity, hi = -Infinity;
+      for (let k = 0; k < 3; k++) {
+        const d = Math.fround(Math.fround(t[o + k * 2] * nx) + Math.fround(t[o + k * 2 + 1] * ny));
+        if (d < lo) lo = d;
+        if (d > hi) hi = d;
+      }
+      return [lo, hi];
+    };
+    for (const [t, o] of [[a, ao], [b, bo]]) {
+      for (let e = 0; e < 3; e++) {
+        const px = t[o + e * 2], py = t[o + e * 2 + 1];
+        const qx = t[o + ((e + 1) % 3) * 2], qy = t[o + ((e + 1) % 3) * 2 + 1];
+        const nx = Math.fround(qy - py), ny = Math.fround(px - qx);
+        const [alo, ahi] = span(a, ao, nx, ny);
+        const [blo, bhi] = span(b, bo, nx, ny);
+        if (ahi <= blo || bhi <= alo) return false;
+      }
+    }
+    return true;
+  }
+
   class ScreenPrimPass {
     /* `renderer` is the live TmdRenderer: this pass borrows its GL context,
      * its uploaded VRAM texture and its ABR blend table rather than keeping
@@ -358,18 +411,35 @@ void main() { o_color = texture(u_layer, v_uv); }
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, vertexBytes, gl.STREAM_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STREAM_DRAW);
+      /* As much again past the indices, for the merged runs `_mergeRuns`
+       * gathers out of order. */
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices.byteLength * 2, gl.STREAM_DRAW);
+      gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, indices);
       gl.bindVertexArray(null);
+      this.scratchAt = indices.length;
+      this.scratchEnd = indices.length * 2;
       this.runs = runs;
       this.depthAffine = depthAffine;
+      /* The corners and indices on the CPU side too, for `_mergeRuns`. */
+      const vb = (vertexBytes.byteOffset & 3) ? vertexBytes.slice() : vertexBytes;
+      this.cpuPos = new Float32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
+      this.cpuIdx = indices;
     }
 
     /* Draw runs `[from, to)` of the uploaded frame over whatever is already
-     * in the framebuffer. */
-    drawRuns(from, to) {
+     * in the framebuffer. With `spans` (a list of `[from, to)` run ranges,
+     * drawn in order in place of `from, to`), runs drawn one after another
+     * merge into one draw where the picture allows (`_mergeRuns`). */
+    drawRuns(from, to, spans) {
       const gl = this.gl;
-      const runs = this.runs;
+      let runs = this.runs;
       const depthAffine = this.depthAffine;
+      if (runs && spans) {
+        gl.bindVertexArray(this.vao);
+        runs = this._mergeRuns(spans);
+        from = 0;
+        to = runs.length / 3;
+      }
       if (!runs || to <= from) return;
       gl.bindVertexArray(this.vao);
       gl.useProgram(this.program);
@@ -436,6 +506,76 @@ void main() { o_color = texture(u_layer, v_uv); }
       if (!depthWasOn) gl.disable(gl.DEPTH_TEST);
       gl.bindVertexArray(null);
       if (flipped) this.flip.end(false);
+    }
+
+    /* The runs of `spans` as `[code, start, count]` triples, a run joining
+     * the one drawn before it when it is of the same class, draws one quad,
+     * and - semi-transparent - its triangles share no interior with the
+     * merged run's (a separating axis; touching is not sharing). A semi run
+     * draws in two passes (STP-clear texels, then the blend), so quads that
+     * share no pixel draw the same in one run as in two; opaque quads draw
+     * in order either way. The native renderer's rule
+     * (`screen_prim::merge_disjoint_runs`). A merged run whose pieces do not
+     * follow on in the index buffer is gathered, in order, past the frame's
+     * indices (the VAO bound). */
+    _mergeRuns(spans) {
+      const gl = this.gl;
+      const runs = this.runs, pos = this.cpuPos, idx = this.cpuIdx;
+      const S = SCREEN_VERTEX_STRIDE >> 2;
+      const quadOf = (start, count) => {
+        if (count !== 6 || !pos || !idx || start + 6 > idx.length) return null;
+        const q = new Float64Array(12);
+        for (let k = 0; k < 6; k++) {
+          const v = idx[start + k] * S;
+          if (v + 1 >= pos.length) return null;
+          q[k * 2] = pos[v];
+          q[k * 2 + 1] = pos[v + 1];
+        }
+        return q;
+      };
+      const groups = [];
+      let chain = [];
+      for (const [from, to] of spans) {
+        for (let i = from; i < to && i * 3 + 2 < runs.length; i++) {
+          const code = runs[i * 3], start = runs[i * 3 + 1], count = runs[i * 3 + 2];
+          if (!count) continue;
+          const q = quadOf(start, count);
+          const g = groups[groups.length - 1];
+          if (q && chain.length && g.code === code
+              && (code === 0 || !chain.some((c) => screenQuadsMeet(c, q)))) {
+            g.parts.push(start, count);
+            chain.push(q);
+            continue;
+          }
+          groups.push({ code, parts: [start, count] });
+          chain = q ? [q] : [];
+        }
+      }
+      const out = [];
+      for (const g of groups) {
+        const p = g.parts;
+        let total = 0, follows = true;
+        for (let k = 0; k < p.length; k += 2) {
+          total += p[k + 1];
+          if (k && p[k - 2] + p[k - 1] !== p[k]) follows = false;
+        }
+        if (follows) {
+          out.push(g.code, p[0], total);
+        } else if (idx && this.scratchAt + total <= this.scratchEnd) {
+          const gather = new Uint32Array(total);
+          let at = 0;
+          for (let k = 0; k < p.length; k += 2) {
+            gather.set(idx.subarray(p[k], p[k] + p[k + 1]), at);
+            at += p[k + 1];
+          }
+          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, this.scratchAt * 4, gather);
+          out.push(g.code, this.scratchAt, total);
+          this.scratchAt += total;
+        } else {
+          for (let k = 0; k < p.length; k += 2) out.push(g.code, p[k], p[k + 1]);
+        }
+      }
+      return out;
     }
 
     /* Composite a 2D canvas (the page's text / HUD layer) into the GL frame,

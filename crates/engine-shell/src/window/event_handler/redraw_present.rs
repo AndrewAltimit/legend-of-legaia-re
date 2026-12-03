@@ -874,7 +874,8 @@ impl PlayWindowApp {
     /// `LEGAIA_DIAG_SFX_LOG=<path>`: every sound cue the audio director was
     /// handed, one `tick,id,kind,mode,menu` row each - `queue` off the delay
     /// scheduler (the hosts' screen blips, `AudioDirector::queue_ui_cue`),
-    /// `ring` off the retail ring, `now` a direct blip - with the scene mode
+    /// `ring` off the retail ring, `now` a direct blip, `release` the
+    /// sustained-cue teardown `FUN_80017910` (id `-1`) - with the scene mode
     /// and whether the pause menu is open. Whatever the scene, so the pause,
     /// shop and save screens' blips can be filmed against retail's cue ring.
     /// A harness reading: a `--screenshot` child runs one tick a redraw.
@@ -907,6 +908,7 @@ impl PlayWindowApp {
                 C::SfxDue(id) => (i32::from(id), "queue"),
                 C::RingDue(id) => (i32::from(id), "ring"),
                 C::SfxNow(id) => (i32::from(id), "now"),
+                C::SfxReleaseSustained => (-1, "release"),
                 _ => continue,
             };
             let _ = writeln!(log.0, "{tick},{id},{kind},{mode:?},{menu}");
@@ -1416,9 +1418,14 @@ impl PlayWindowApp {
         }
         // And `pose.csv`: the summon creature's playing pose each tick - its
         // cursor, live pair, facing and every stream part's translation, the
-        // engine half of the probe's `--pose-objects`.
+        // engine half of the probe's `--pose-objects`. `LEGAIA_POSE_OBJECTS_SLOT`
+        // names another actor slot (a struck party member), as it does the
+        // probe's.
+        let pose_slot = std::env::var("LEGAIA_POSE_OBJECTS_SLOT")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok());
         if std::env::var_os("LEGAIA_DIAG_CAST_PARTS").is_some()
-            && let Some(slot) = w.casting.summon_actor_slot.map(usize::from)
+            && let Some(slot) = pose_slot.or(w.casting.summon_actor_slot.map(usize::from))
             && let Some(objs) = w.battle_stream_pose_translations(slot)
             && let Some(a) = w.actors.get(slot)
             && let Ok(mut f) = std::fs::OpenOptions::new()
@@ -1666,6 +1673,54 @@ impl PlayWindowApp {
                 );
             }
             let _ = writeln!(f, "{tick},{}", cols.join(","));
+        }
+        // `LEGAIA_DIAG_CAST_GHOSTS=1`: `ghosts.csv` (no header), one row per
+        // after-image ghost the walk plans this tick - `tick,depth,seat`, the
+        // ghost's ring position and whole-keyframe cursor, then the live ring
+        // slot's - the engine half of the probe's `ghosts.csv`
+        // (`--ghost-trace`).
+        if std::env::var_os("LEGAIA_DIAG_CAST_GHOSTS").is_some()
+            && let Ok(f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(rec.dir.join("ghosts.csv"))
+        {
+            use legaia_engine_battle::battle_afterimage as ai;
+            let mut f = std::io::BufWriter::new(f);
+            let per_frame = w.ghost_ring_slots_per_frame();
+            for (i, a) in w.actors.iter().enumerate().take(pc + 5) {
+                let hist = &a.battle_pose_history;
+                let (Some(live), true) = (hist.front(), a.active) else {
+                    continue;
+                };
+                let monster = w.battle_seat_walks_as_monster(i);
+                for depth in ai::ghost_depths(a.battle.anim_rate.get(), monster)
+                    .into_iter()
+                    .flatten()
+                {
+                    let Some(g) = hist.get(per_frame * depth).filter(|g| g.ghost_eligible) else {
+                        continue;
+                    };
+                    let _ = writeln!(
+                        f,
+                        "{tick},{depth},{},{},{},{},{},{},{},{},{},{}",
+                        seat_of(i),
+                        g.pos[0],
+                        g.pos[1],
+                        g.pos[2],
+                        g.frame,
+                        live.pos[0],
+                        live.pos[1],
+                        live.pos[2],
+                        live.frame,
+                        g.morphs
+                            .iter()
+                            .map(|(l, w)| format!("{l}:{w}"))
+                            .collect::<Vec<_>>()
+                            .join(";")
+                    );
+                }
+            }
         }
         // `LEGAIA_DIAG_CAST_PARTS=1`: `tint.csv` (no header), per tick and
         // per retail seat 0..7 the tint state machine's words - colour

@@ -182,7 +182,14 @@ impl<'a> HostView<'a> {
                         None => Some(*q),
                     })
                     .map(|q| {
-                        fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth)
+                        let mut prim =
+                            fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth);
+                        // The field's sheets sort among the scene's blended
+                        // primitives at their link (`FogQuad::scene_key`).
+                        if let (ScreenPrim::Textured(t), Some(key)) = (&mut prim, q.scene_key) {
+                            t.depth = t.depth.map(|d| d.with_scene_key(key));
+                        }
+                        prim
                     }),
             );
         }
@@ -255,7 +262,7 @@ impl<'a> HostView<'a> {
         self.world
             .field_drop_shadows(&view, link_order)
             .iter()
-            .map(|q| drop_shadow_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth))
+            .map(drop_shadow_prim)
             .collect()
     }
 

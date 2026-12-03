@@ -231,6 +231,11 @@ impl PlayWindowApp {
                     .monster_ai_state
                     .set_counter(n);
             }
+            if due {
+                for &(slot, blend) in &sc.seat_tint_blends {
+                    self.session.host.world.seat_battle_tint_blend(slot, blend);
+                }
+            }
             if due && sc.seat_hud_glides_landed {
                 self.session.host.world.battle.land_battle_hud_glides();
             }
@@ -255,6 +260,26 @@ impl PlayWindowApp {
                         if let Some(c) = self.battle_hud.combo.as_mut() {
                             c.age = u16::from(g.elapsed);
                         }
+                    } else if g.target == [328, 168]
+                        && let Some((hits, total)) = sc.seat_combo_close
+                    {
+                        // The `0x51` close sends it back out to seat A; a
+                        // replay that starts on the next actor never
+                        // counted its hits, so the capture names them.
+                        use legaia_engine_battle_vm::battle_value_readout::ComboStyle;
+                        self.battle_hud.combo =
+                            Some(legaia_engine_battle::battle_hud_state::ComboReadout {
+                                style: if hits > 1 {
+                                    ComboStyle::HitTotal
+                                } else {
+                                    ComboStyle::Damage
+                                },
+                                hits,
+                                total,
+                                age: u16::from(g.elapsed),
+                                closing: true,
+                                hidden: false,
+                            });
                     } else {
                         // A row-aimed cast's value window: each row's name
                         // plate (records `0x60..`, seat B on row `192`) opens
@@ -351,8 +376,13 @@ impl PlayWindowApp {
                 let step = world.clock.frame_step.max(1);
                 let lead = (want - have).max(0) as u16 / u16::from(step);
                 let mut fx = std::mem::take(&mut world.presentation.fx);
-                for _ in 0..lead {
-                    fx.advance_sprites(step, |i| world.system_flag_test(i));
+                // The RAM's own widgets where the two sides hold as many:
+                // the lines' clocks are their spawns' history, which the
+                // record's wait only estimates. Run on by the wait otherwise.
+                if !fx.seat_sprites(&sc.seat_sprites) {
+                    for _ in 0..lead {
+                        fx.advance_sprites(step, |i| world.system_flag_test(i));
+                    }
                 }
                 world.presentation.fx_frame = fx.tick(0, |i| world.system_flag_test(i));
                 world.presentation.fx = fx;
@@ -403,6 +433,12 @@ impl PlayWindowApp {
                         .host
                         .world
                         .seed_placement_heading(w.flat, w.x, w.z, w.heading);
+                }
+                for &(flat, pitch, roll) in &sc.seat_tilts {
+                    self.session
+                        .host
+                        .world
+                        .seed_placement_tilt(flat, pitch, roll);
                 }
                 for w in &sc.seat_walkers {
                     self.session
@@ -655,6 +691,21 @@ impl PlayWindowApp {
                         .map(|c| c.framing_pose())
                 })
                 .flatten();
+            // A walk-in capture's walk back across arm 0: the style candidate
+            // nearest the replay's own pose stands in for it, every component
+            // and the ghost bits alike (`LEGAIA_BATTLE_CAM_WALK_ENTRY`).
+            // HARNESS.
+            let walk_entry = own_displayed
+                .filter(|_| std::env::var_os("LEGAIA_DIAG_CAPTURE_TICK").is_some())
+                .and_then(|own| {
+                    self.screenshot.as_ref().and_then(|sc| {
+                        legaia_engine_capture::camera_align::pick_walk_entry(
+                            &sc.battle_cam_walk_entry,
+                            own,
+                        )
+                    })
+                });
+            let own_displayed = own_displayed.filter(|_| walk_entry.is_none());
             // A magic-band capture whose oldest re-armed pass has two exact
             // roots: each component takes the one the replay's own passes
             // land nearer (`pick_displayed_roots`), the replay's gate pose
@@ -777,7 +828,12 @@ impl PlayWindowApp {
             // walked back is the displayed frame's on every component, whatever
             // the replay's body pairs put the framing on
             // (`RetailBattle::stand_on_displayed_pose`).
-            let mask = if self
+            let mask = if let Some(pose) = walk_entry
+                && let Some(cam) = self.session.host.world.battle.camera.as_mut()
+            {
+                cam.stand_on_pose(pose);
+                0xFF
+            } else if self
                 .screenshot
                 .as_ref()
                 .is_some_and(|sc| sc.battle_cam_stand_displayed)
@@ -837,7 +893,11 @@ impl PlayWindowApp {
                 }
                 cam.stand_on_pose(pose);
             }
-            let ghost_pose = self.screenshot.as_ref().and_then(|sc| sc.battle_ghost_pose);
+            // The walk-in candidate is the displayed pose, and the ghost bits
+            // are read on it: the pass behind it walked the band entry's
+            // table, which the RAM no longer holds.
+            let ghost_pose =
+                walk_entry.or_else(|| self.screenshot.as_ref().and_then(|sc| sc.battle_ghost_pose));
             let world = &mut self.session.host.world;
             // The near-camera ghost bits are derived from the pose, and the
             // tick computed them on the unaligned one. Re-derive them only
@@ -1113,9 +1173,13 @@ impl PlayWindowApp {
             } else {
                 matches!(world.battle_ctx.action_state, 0x28 | 0x3C)
             };
-            if seat_cursor && let Some((clip, cursor)) = sc.cast_seq_seat_cursor.take() {
+            if seat_cursor && let Some((clip, cursor, walks)) = sc.cast_seq_seat_cursor.take() {
                 let slot = usize::from(world.battle_ctx.active_actor);
-                world.seat_acting_clip_cursor(slot, clip, cursor);
+                if world.seat_acting_clip_cursor(slot, clip, cursor)
+                    && let Some((effect, cue)) = walks
+                {
+                    world.seat_battle_walk_cursors(slot, effect, cue);
+                }
                 // ... and a capture director's saved pairs on the ground the
                 // gate stood the seats on.
                 if on_gate {

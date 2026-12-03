@@ -117,16 +117,22 @@ impl World {
                 && let Some(q) = drop_shadow(pos, curve_bias, DROP_SHADOW_OT_SHIFT, near, project)
             {
                 out.extend(q.map(|mut cell| {
+                    // The cell's link in the `SZ` the field's flat primitives
+                    // compare in: the slot is `SZ / 4`, and a near actor's
+                    // ten slots of the table base are `320` `SZ`, as in
+                    // `prim_mean_depth`.
+                    let near_undo = if near { SHADOW_NEAR_SLOTS } else { 0 };
+                    let sz = (cell.ot_index + near_undo) * 4;
+                    let sz = sz.saturating_sub(if near { 320 } else { 0 });
                     if link_order {
-                        // The cell's link in the `SZ` the field's flat primitives
-                        // compare in: the slot is `SZ / 4`, and a near actor's
-                        // ten slots of the table base are `320` `SZ`, as in
-                        // `prim_mean_depth`.
-                        let near_undo = if near { SHADOW_NEAR_SLOTS } else { 0 };
-                        let sz = (cell.ot_index + near_undo) * 4;
-                        let sz = sz.saturating_sub(if near { 320 } else { 0 });
                         cell.depth = proj.ndc_at_sz(sz as f32).map(|d| [d; 4]);
                     }
+                    // The same link sorts the cell among the scene's blended
+                    // primitives: retail's table holds the blob and every
+                    // effect packet, so the Genesis Tree's additive rays,
+                    // linked nearer, wash over the blobs under Vahn and Noa
+                    // (`vozz_tree_burst`).
+                    cell.scene_key = Some(proj.w_at_sz(sz as f32));
                     cell
                 }));
             }

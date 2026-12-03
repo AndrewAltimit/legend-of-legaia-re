@@ -89,6 +89,26 @@ impl ScreenFxHost {
         self.letterbox = Letterbox::from_config(payload);
     }
 
+    /// Stand the live sprite widgets on a retail state's, pairing them in
+    /// spawn order (retail's list order: the spawn links each at its list's
+    /// tail). Returns whether it took: the two sides hold as many live
+    /// widgets. A capture-alignment aid for the retail-compare image child
+    /// (`LEGAIA_SEAT_SPRITES`), not a game path.
+    pub fn seat_sprites(&mut self, seats: &[SpriteSeat]) -> bool {
+        let live: Vec<usize> = (0..self.sprites.len())
+            .filter(|&i| !self.sprites[i].0.killed)
+            .collect();
+        if live.len() != seats.len() {
+            return false;
+        }
+        for (&i, s) in live.iter().zip(seats) {
+            let w = &mut self.sprites[i].0;
+            (w.x, w.y, w.start_x, w.start_y, w.t) = (s.x, s.y, s.start_x, s.start_y, s.t);
+            (w.rgb, w.start_rgb) = (s.rgb, s.start_rgb);
+        }
+        true
+    }
+
     /// Advance the sprite widgets alone one frame of `frame_delta`, drawing
     /// nothing: a seat that runs the sprites' clocks on past the frame the
     /// rest of the scene stands on (the retail-compare image child's

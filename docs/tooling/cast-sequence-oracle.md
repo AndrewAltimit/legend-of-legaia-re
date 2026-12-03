@@ -140,9 +140,10 @@ Flags worth knowing:
 | `--hit-trace` damage columns | `damage.csv`: each landed hit's roll, its inputs at the attacker draw's delay slot (`0x801ECE7C`: folded ATK `s0`, defence half `s1`, scalar index `sp+0x18`, juggle `ctx[+0x0A]`, approach terms, attacker HP and clip) and the two rolled sides `s0` / `s1` at the guard ladder's head (`0x801ED5CC`), whose difference is the numeral; `LEGAIA_DIAG_DAMAGE=1` prints the engine's ([a party strike's damage](#a-party-strikes-damage)) |
 | `--ribbon-trace` | Retail: each streak-ribbon call `FUN_801E1D98` to `retail/ribbons.csv` (breakpoint core), read at `0x801E1E4C` past its billboard projection: the seed word, the caller, the anchor trio, the four projected corners and the GTE view (`R`, `TR`, `OFX`, `OFY`, `H`), the inputs a ribbon's segment count and so its `rand()` draws read |
 | `--popup-trace` | Retail: each damage numeral `FUN_801DF6B8` projects to `retail/popups.csv` (breakpoint core), read at `0x801DF820`: the ring timer, the projected corners, the ordering-table depth and the GTE view |
-| `--ghost-trace` | Retail: each after-image ghost the draw tick's walk `FUN_80049348` draws to `retail/ghosts.csv` (breakpoint core), a row per `jal 0x80048A08` at `0x8004950C` with the frame counter, the ring depth and the seat: the ghosts a frame's `cost` was measured with |
+| `--ghost-trace` | Retail: each after-image ghost the draw tick's walk `FUN_80049348` draws to `retail/ghosts.csv` (breakpoint core), a row per `jal 0x80048A08` at `0x8004950C` with the frame counter, the ring depth, the seat, the ghost's ring pose and the live ring slot 0 ([below](#the-ghost-trace)) |
 | `--range-trace` | Retail: each call of the range law `FUN_8004E2F0` to `retail/range.csv` (breakpoint core): its caller, the attacker's live pair and the target's live pair, body pair, heading, node cursor and clip, the inputs a walk-in's reach poll reads |
 | `--wrapper-trace` | Retail: each capture-class damage roll to `retail/wrappers.csv` (breakpoint core): at the entry of `FUN_801DD4B0` / `FUN_801DD6B4` the power, slots, seed word and the stat words the rolls read, then the two roll words `sp+0x18` / `sp+0x1C` before and after the finisher ([a roll against retail's](#a-capture-class-roll-against-retails)) |
+| `--rand-callers` | Retail: a breakpoint on the `rand()` thunk `FUN_80056798`, each draw's `ra` and the seed word it steps from to `retail/randcall.csv` (breakpoint core); engine: each draw's call site to `engine-randcall.csv` (`LEGAIA_DIAG_RAND_CALLERS`). Matched by seed word, they name the consumer that took each word ([below](#rand-callers)) |
 | `--sfx-callers` | Retail: breakpoints on the cue producers `FUN_80035B50` / `FUN_80035BD0`, the battle router `FUN_8004FE5C` and the dispatcher `FUN_8004FCC8`, each call's `a0` / `a1` / `ra` to `retail/sfxcall.csv` (breakpoint core): who fired a cue |
 | `--gpu-cost` | Retail: `gpu.csv`, per vsync the frame-cost words `gp+0x3A8` / `gp+0x3AC`, the ring's newest entry, the GPU draw-time model of the table the GPU was handed last (`lib/probe/gpu_cost.lua`, draw and DMA in hblanks, polygons) and the PC and `ra` at the vsync; [`frame-cost-agreement.py`](../../scripts/ci/frame-cost-agreement.py) scores it ([a real console's frame cost](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)) |
 | `--cd-trace` | Retail: `cd.csv` (breakpoint core), each libcd command call (`FUN_8005CF80` / `FUN_8005D0B8` / `FUN_8005CCB4`, the command, its first parameter byte, `ra`), CdSync's entry and return, the response dispatcher `FUN_8005DAB0`'s entry, interrupt causes, callbacks and exit, every exception at `0x80000080`, and the frame's `VSync(n)` return and CPU-done marks, each with the CPU cycle. [`cd-poll-steps.py`](../../scripts/ci/cd-poll-steps.py) prices each frame's CD interrupt time ([the CD stop watch](../subsystems/battle-stage-camera.md#the-cd-stop-watch)) |
@@ -356,7 +357,7 @@ struck instead, and the recorder logged no cast frame.
 A monster those turns killed is seated dead and faded out (`0` HP, `d0`) where the state stands it alive: `battle_garmel_zenoir_strike`'s harvest rounds left seat 3 at `0`, the state at `279`. Neither that film's frames nor its roll moved, so the dead seat is not the film's residue: the roll is the frame step's (on `--retail-steps` the burst lands retail's `91` on retail's pass, plain `33` frames run step `3` where retail runs `2`). A harness seat.
 
 A `--physical` film keeps the state's drive, which commits Spirit for the whole party while a monster casts (`BattleDrive::Action`), so on its own its victims stand guarded whatever retail's party held.
-The film therefore stands the party in the recording's stance exactly on its gate tick (`LEGAIA_FILM_GUARD`: the recording's `guard=`, else the state's own `+0x1DE`), a member out of the stance included, and sets the world `rand()` stream to the state's own seed word `0x80009010` there (`LEGAIA_FILM_RAND`; `--no-state-rand` leaves it, `--rand-at` / `--rand-track` replace it, and a `--strike-deal` film, which seats every hit on its own word, does without it: on top of the deal it moved `battle_map02_mad_ogre_strike`'s landed hit onto the other swing).
+The film therefore stands the party in the recording's stance exactly on its gate tick (`LEGAIA_FILM_GUARD`: the recording's `guard=`, else the state's own `+0x1DE`), a member out of the stance included, and sets the world `rand()` stream to the state's own seed word `0x80009010` there (`LEGAIA_FILM_RAND`; `--no-state-rand` leaves it, `--rand-at` replaces it, `--rand-track` keeps it for the key the track leaves out, and a `--strike-deal` film, which seats every hit on its own word, does without it: on top of the deal it moved `battle_map02_mad_ogre_strike`'s landed hit onto the other swing).
 The gate is the state's instant, so both are the state's, and the replay's draws and commits before it stop mattering.
 `battle_chitei2_gilium_thunder_storm_mid_cast` had landed `147` / `157` / `130` on a guarded party against retail's unguarded `583` / `745` / `544`; seated it lands `583` / `745` / `544`, and its film reads `.893` to `.963`. `battle_tunnelc_xain_terio_punch_mid_cast` lands retail's `366` / `362` / `347` and reads `.857` to `.958`.
 `battle_korb2_ghost_knight_neo_windhash_mid_cast` reads `.893` to `.967`. Harness seats. Seated, its two streams agreed draw for draw through module phase 3, and the hit pass drew five `rand()` in retail and four in the engine: the engine lacked Neo Windhash's Curse roll ahead of the damage call ([cast module](../subsystems/cast-module.md#prot-0947-v-windhash-and-neo-windhash)). With it the hit lands retail's `771` (not `807`) and the film reads `.971`.
@@ -474,6 +475,33 @@ than its countdown says: the frame step stops at 4 while a heavy arm's real fram
 past 4 vsyncs, so the module's word drains slower per vsync. Ozma's arm 6 runs 462
 vsyncs to the engine's 191. The pairing keys on arms, so those frames pair by arm.
 
+### The ghost trace
+
+`--ghost-trace` stops at the after-image walk's draw call (`jal 0x80048A08` at
+`0x8004950C`), where the node `s1` already holds the ghost's ring slot: its
+position `+0x14..+0x18` (`gx`, `gy`, `gz`), cursor `+0x68` (`gcur`, sixteenths of a
+keyframe) and clip record `+0x4C` (`grec`). Beside them stand the actor `s4`'s
+live ring slot 0 (`lx`, `ly`, `lz`, `lcur`, `lrec`), its rate `+0x21D`, the ghost
+entry's part and frame counts (`parts`, `frames`, the `+0x88` header) and loop window
+(`loop_to` `+0x85`, `loop_end` `+0x86`), the live actor's `+0x21B`, `+0x1DA`, `+0x14C`
+and `+0x1DC` (the words `FUN_8004998C`'s next-entry rule reads off the live actor
+whatever entry it decodes), and each clip-morph slot's keys (`m1`, `m2`, bytes 1..4 of
+the slot `+0x04` / `+0x08` points at, `-` empty). The engine writes the same rows with
+`--engine-env LEGAIA_DIAG_CAST_GHOSTS=1` (`engine/ghosts.csv`, no header: `tick`,
+`depth`, `seat`, the ghost's position and whole-keyframe cursor, the history's front
+slot's, then the ghost's morph lanes as `lane:weight`), the walk's plan off the pose
+history.
+
+On `battle_korb2_kemaro_strike`'s walk back the two files part on one word: at the
+same ghost position retail's morph weight is a pass behind the engine's (cursor `80`,
+weight `0`, where the engine's slot held `1024`), and the engine's front slot stood a
+pass behind its body's drawn position. The node tick shifts the ring after the pass's
+root motion, and the engine had pushed it before, so every ghost stood a pass further
+back than its pose ([battle-actor-rendering](../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)).
+The next-entry rule never reaches the ghosts here: of the three films' ghosts only two
+sit on a clip's last keyframe with a fraction, so the live actor's words it reads are
+not what parts them.
+
 ## The camera against the step
 
 `cam.csv` on both sides read at the score's own pairs (`shown_vsync` on retail's
@@ -523,6 +551,16 @@ retail's. Over the fifty-three, the port's census price for the `0x28` frame sit
 hblanks under the recording's (`-32` to `+22`), and only Orb's Jewel Beam crosses the `0x1FF`
 rung on it (`516` against `503`).
 
+A film that opens on the capture's gate has no arming pass of its own to re-time: the
+gate tick stands inside retail's frame at the state's instant, which the engine opens on
+the seated cost ring's step. That need not be the step byte the state's frame was paced
+on, and the frame-phase seat (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT`, the vsyncs to the
+recording's next pass) only lands on the recording's own step. On a track the gate's
+frame takes the recording's step first (`World::seat_retail_gate_step`).
+`battle_bylon_gimard_v2_tail_fire_mid_cast` opens on step `2` with a ring whose law
+reads `3`: its first pass ran a tick late on a step-`3` frame, and every later pass of
+`0x2B` sat a step behind retail's on the film's clock.
+
 <a id="a-frames-step-belongs-to-its-own-pass"></a>
 
 **A frame's step belongs to its own pass.** A track line is one value of the frame
@@ -547,17 +585,35 @@ A recording that opens on a state's own instant can open on a frame whose pass r
 the first row; no `rand()` draw lands in it (every battle pass makes the frame driver's
 discarded draw), and the track leaves it out. Handed on, its step ran Lip King's first
 arm-1 pass on the leftover step `3`, and Kiss of Death read `.899` where it reads `.993`.
-The rows cannot see a draw on the first row itself, though: a first frame of one row is
-its logic's own row and shows one word throughout. The state's seed word (`0x80009010`)
-can. Where a one-row first frame's word differs from the state's, that frame's pass drew
+The rows cannot see a draw ahead of the first row, though: a first frame whose logic ran
+before the recording shows one word throughout. The state's seed word (`0x80009010`)
+can. Where the first frame's word differs from the state's, that frame's pass drew
 between the state and the recording, the engine runs it from the gate (its first pass
-draws onto the first row's word), and the track keeps it. Left out, every later pass of
+draws onto the first row's word), and the track keeps it, however many rows it holds.
+That pass opened on the state's instant, so the track keys it on the state's own key
+(`ctx[+0x07]`, and `ctx[+0x279]` inside the bands), not the first row's, which already
+holds the state the pass left: a strike state's opening pass leaves `0x1E` for `0x1F`, a
+capture band's leaves phase `0` for `1`, and keyed on the row, the kept step went to the
+pass after it (`tunnelb_mush_mush_strike` `.960` to `.905`, Lip King's Kiss of Death `.994`
+to `.895`, Chaos Breath `.984` to `.719`). Dropped where the key holds, `0x2B` of
+`battle_jou_zenoir_v3_grand_claw_mid_cast` handed out its first step `4` a pass early
+(`.967`, kept `.999`), and so did King Frog's strike (`.958`, kept `.982`) and Neo Grude's
+(`.975`, kept `.994`). Left out, every later pass of
 `battle_garmel_zenoir_fire_claw_mid_cast`'s film ran the step of the frame after
 retail's: the projectile flew a step-`3` pass where retail's flew a step-`2` one, and the
 trail it drops stood `29` units along the flight. On `--retail-steps`, `0x2B` reads
 `.883` to `.973` and the film `.933` to `.970`; Moldy Breath `.977` to `.997`, Thunder
 Burst `.986` to `.990`; Kiss of Death, Twin Tomb's strike, Kemaro's `0x90` and Plasma
 Strike read the same. A harness seat.
+
+On a strike state the kept frame is the walk's: `battle_retona_king_frog_strike`'s state
+holds the walk's cursor `168`, its first row `192`, and the engine walks `168` to `192` on
+its first pass. Left out, the frame handed each later pass the step of the frame after
+retail's: the walk's step-`4` passes landed a pass early, its cursor stepped `32` where
+retail's stepped `24`, and the camera stood a pass ahead. Kept, the camera stands on
+retail's every row, and Nova Lv3's strike reads `.984` to `.989`. Keyed on the first row's
+phase instead of the state's, a capture band kept its frame on the wrong key: Kiss of Death
+`.894`, Thunder Storm `.996` to `.927`, White Shield `.995` to `.851`. A harness seat.
 
 `body.csv` and `seats.csv` are read at another point in the vsync than `rates.csv`, so on a
 commit vsync the clip column can still name the outgoing clip while the cursor is already
@@ -963,7 +1019,11 @@ look, Earthquake's rocks or a ray fan, plays another pattern every time.
 `--no-cast-rand` leaves the replay's stream, and `--rand-at` / `--rand-track`
 replace the seat. A `--physical` film takes the state's own word at its gate
 (`LEGAIA_FILM_RAND`), a dealt strike too, whose hit words then re-seat the stream on
-each hit. A harness seat.
+each hit, and a `--rand-track` film too: the track leaves out the key the recording
+opens on, and the gate's own pass draws there. Death Game deals its four cards on that
+pass (arm 0, `DeathGame::deal`); dealt off the replay's stream, the dead card stood
+second where retail's stands fourth and the module ran out to another verdict
+(`--retail-steps` `.926`, `.996` seated). A harness seat.
 
 The key counts the module phase only inside the module bands (`0x35`, `0x36`,
 `0x70`), as the step and rand tracks key a frame. Retail's `ctx[+0x279]` keeps the
@@ -1864,6 +1924,25 @@ recordings of one cast deal apart, and the fresh one is the measurement. The fil
 it (`--retail-from`), and the film reads `.845` against it with every cue matched, where the
 older recording read `.853`.
 
+<a id="rand-callers"></a>
+
+### Who drew each word: `--rand-callers`
+
+A rand track holds a pass on retail's word; it does not say which consumer took it. A
+`--rand-callers` film records both sides' draws: retail's breakpoint on the `rand()`
+thunk `FUN_80056798` writes each draw's `ra` and the seed word `0x80009010` it steps
+from (`retail/randcall.csv`), and the engine writes each `World::next_rng` draw's call
+site (`#[track_caller]`) and each batch dealer's run (`engine-randcall.csv`,
+`LEGAIA_DIAG_RAND_CALLERS`). Matched by seed word, two streams that agree word for word
+can still hand the words to other consumers, which a per-pass count cannot see: on
+Thunder Break the two streams held every word alike while the engine's frame driver
+took the word retail's ribbon took, a pass's burning puffs one short in the engine. The
+test is the frame driver's draw (`ra` `0x80046D34`, `frame_clock.rs` in the engine):
+where the two sides' frame-driver words agree, every pass opens on retail's word.
+Tail Fire, Thunder Break, Hyper Heal, Rolling Flare and Hells Rat's Steal agree on every
+frame-driver word on `--retail-steps` with the seats above; what is left in their films
+is not the stream.
+
 ## The game clock
 
 Retail's frames do not all last their step. The frame driver `FUN_80016B6C`
@@ -1891,6 +1970,20 @@ time, those ticks left a voiced cast's magic band a pass behind retail's for
 every four it ran: Gaza's Astral Wave read its `0x2B` burst some `45` ticks
 late, `.809` with cues `.500`, and on the clock `.887` with cues `.750`. A capture without the `frame` column
 pairs on wall vsyncs, and the report says which clock it used.
+
+A film that opens on a state's own instant opens inside a pass on both sides, and the two
+clocks have to agree where it ends. On retail's side the recording's first counter run is
+cut by its start, so its wait end is guessed a step ahead of the next bump; a guessed end
+whose next row carries the same `rand()` word let no pass go (every battle pass draws at
+its head), and the clock's lead then covers the rows up to the next run's draw instead.
+`battle_korb2_aluru_cannon_mid_cast` opens on four rows of one word: counted as a wait
+end, row `0` gave the film a phantom pass, every later pass of `0x2B` sat a game vsync
+past the engine's, and each grab of a pass's last row paired with the engine's next pass
+(`--retail-steps` `.859`, `.973` without it). On the engine's side the ticks ahead of its
+first pass count whatever their `over` reads, as retail's rows ahead of its first wait end
+count on the lead: `battle_kor_gaza_166_astral_wave_mid_cast`'s gate tick stands inside an
+overrun frame, its first pass sat on the clock of the tick before it, and the film read
+`.900` on `--retail-steps` (`.985` counted).
 
 The segment table shows both: `retail vsyncs` (wall), `retail game` (the
 clock), and `slow frames`, the frames that ran past their step and the vsyncs
@@ -2124,7 +2217,31 @@ scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --eve
   meets its gate on, and `balden_orb_v2_strike` read `.927` for `.986`. On `--retail-steps` Fire Claw's
   `0x2C` / `0x2D` read `.795` / `.834` to `.945` / `.960` (the film `.970` to `.990`);
   plain, the film `.9169` to `.9210`. Over the enemy set's other physical films only
-  Hyper Lightning moves (`-.0007`). A harness seat.
+  Hyper Lightning moves (`-.0007`). A spell film opens on the cast's begin, not on the
+  state, so the driver winds the state's word on by `step << 3` for every pass the
+  recording runs up to the begin, a pass being a move of the `rand` column (the frame
+  driver's discarded draw at its head), and seats that (`retail_cast_burn_accum`).
+  Left on the replay's passes, `retona_viguro_v2_pre_thunder_break` entered the cast on
+  the other half of the step-`3` pair, its burning body shed one puff a pass where
+  retail's shed two, and the walker's spawns and the next frame driver's draw took the
+  neighbouring words: `.957` to `.994` on `--retail-steps`, `.950` to `.967` plain,
+  Orb's Jewel Beam `.969` to `.993` on the recording's steps. A harness seat.
+- **Walk cursors.** The acting body's effect-script record cursor `+0x1F5` and its
+  cue-track cursor `+0x1F6` ride with its clip cursor
+  (`LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR=clip,cursor,effect,cue`,
+  `World::seat_battle_walk_cursors`). A replay that reached the gate past the state's
+  clip cursor has walked records the state's walk has not, and seated back on the clip
+  cursor alone they never fire again: Gimard's Tail Fire state stands on record `3` at
+  cursor `40`, the replay's on `4`, so the tail flame's puff at keyframe `4` (effect
+  `0xB`, `FUN_801DEA50` to `FUN_801DFDF0`) spawned two passes after retail's and its
+  walker's mirror draw was missing from the first pass. A harness seat.
+- **Framing counters.** The pitch ramp `ctx[+0x26E]`, its latch `+0x26F`, the death
+  ramp `+0x270` and the close-up accumulator `+0x87C` as the state holds them
+  (`LEGAIA_SEAT_ATTACK_CAM`, `BattleCamera::seat_attack_counters`). Tail Fire's dolly
+  frames off the accumulator, which the replay carried at `72` where the state holds
+  `64`: its first pass moved TR z `38` where retail's moved `25`. Seated with the walk
+  cursors, Tail Fire reads `.960` to `.989` on `--retail-steps` and `.948` to `.974`
+  plain. A harness seat.
 - **Target bytes.** The release at the gate also aims every seat but the acting
   one at the target its RAM holds (`+0x1DD`, `LEGAIA_BATTLE_SEAT_TARGETS`, a
   physical film only: an injected cast acts from another seat). The replay
@@ -2561,7 +2678,18 @@ that carries `--retail-from` makes that symlink itself, so the set names the rec
 baselined film fails when its cue score falls or it matches fewer cues; one whose
 retail side holds another number of cues was re-recorded and is listed, not scored; one
 with no report is counted as a skip, not a pass. `--propose` writes a candidate
-baseline, each film at the better of baseline and measurement. A lower value needs a
+baseline, each film at the better of baseline and measurement. A film whose recording
+was made with `--sfx-callers` also carries its CD-XA clips (the report's **CD-XA clips**,
+`voice` / `voice_matched` / `retail_voices` in the baseline), held the same way once
+baselined: the voice clip is the only sound a cast plays outside the ring, and a cue
+score of `1.000` on a clip-only cast is `0` of `0`. The film sets are recorded on the
+recompiler, which `--sfx-callers` gives up for the breakpoint core, and the breakpoint
+core moves the cast's clock: recorded again without the flag, `s81` and `s88` reproduce
+their cached recordings' cue logs byte for byte (Done band at `1350` and `1442`), while
+with it the late cues and the Done band run `1` vsync later on `s81` and `8` to `9`
+later on `s88`, whose frame counter falls six frames behind by then. A `--sfx-callers`
+recording is therefore another measurement of the cast, not the film's recording with a
+log added, so no set carries the flag and no film has a voice row. A lower value needs a
 [`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry, which
 [`check-baseline-loosening.py`](ratchet-integrity.md) enforces on the file alone.
 

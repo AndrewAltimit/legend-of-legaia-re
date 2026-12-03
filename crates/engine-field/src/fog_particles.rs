@@ -300,6 +300,16 @@ pub struct FogQuad {
     /// buried particle covers it (`vell`'s band under the party HUD). `None`
     /// only when the depth does not project (`SZ <= 0`).
     pub depth: Option<f32>,
+    /// The depth the half sorts at among the host's blended scene primitives
+    /// (`legaia_render_kernels::screen_prim::CornerDepth::with_scene_key`):
+    /// the particle's `SZ` as the mesh frame's clip `w`, on the field only.
+    /// Retail links the sheet into the ordering table the field's
+    /// semi-transparent primitives link into, so one linked nearer blends
+    /// over it: `conc3`'s light shaft over the fountain (clut `0x7F84`, ABR
+    /// `0`, bucket `151`) averages the sheets behind it (buckets
+    /// `156..261`). Composited after the 3D pass, every sheet stood over the
+    /// shaft at full strength.
+    pub scene_key: Option<f32>,
     /// The half as the pass emitted it, so a draw through a camera that has
     /// moved since the pass can project it again ([`Self::reproject`]);
     /// `None` for a quad built at draw time.
@@ -460,8 +470,14 @@ impl FogView {
     /// `sz` (the base matrix's scaled space, `1x` eye depth times
     /// [`crate::camera::CUTSCENE_WORLD_SCALE`]); `None` for `sz <= 0`.
     pub fn ndc_at_sz(&self, sz: f32) -> Option<f32> {
-        let w = sz / crate::camera::CUTSCENE_WORLD_SCALE * self.depth_scale;
+        let w = self.w_at_sz(sz);
         (w.is_finite() && w > 0.5).then(|| crate::overworld_draw_order::ndc_at_w(&self.vp, w))
+    }
+
+    /// The mesh frame's clip `w` of a point at retail view depth `sz`, the
+    /// scale its blended primitives are keyed on for the far-to-near sort.
+    pub fn w_at_sz(&self, sz: f32) -> f32 {
+        sz / crate::camera::CUTSCENE_WORLD_SCALE * self.depth_scale
     }
 
     /// Project a raw retail world point (Y-down). Returns `(sx, sy, sz)` in
@@ -1163,6 +1179,9 @@ pub fn emit_half_in_view(
             } else {
                 view.ndc_at_sz(sz)
             },
+            scene_key: (!overworld)
+                .then(|| view.w_at_sz(sz))
+                .filter(|w| w.is_finite() && *w > 0.0),
             source: Some(FogSheetSource {
                 p,
                 dx: [dx0, dx1],

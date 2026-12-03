@@ -21,7 +21,9 @@ A film directory's `retail/` may be a symlink to an existing recording; the
 batch driver reuses it. Each film's `report.json` (written by
 `legaia-engine cast-sequence-score`) gives the cue score and the matched cues.
 A baselined film fails when its score falls below the baseline or it matches
-fewer cues. A film measured against another retail recording than the
+fewer cues. A film recorded with `--sfx-callers` also carries its CD-XA clips
+(the report's `voice`: the dispatcher's calls at `id >= 0x100` against the
+engine's `xa.csv`), held the same way once baselined. A film measured against another retail recording than the
 baseline's (a digest of the recording's cue log tells them apart) is listed
 and not scored, since the two are not the same measurement. A baselined film with no report is a
 skip, not a pass, and is counted as one.
@@ -140,12 +142,23 @@ def measure(film: Path) -> dict | None:
         return None
     log = film / "retail" / "sfx.csv"
     digest = hashlib.sha1(log.read_bytes()).hexdigest()[:12] if log.is_file() else ""
-    return {
+    got = {
         "cue": round(float(sound["score"]), 4),
         "matched": len(sound.get("matched") or []),
         "retail_cues": int(sound.get("retail_cues") or 0),
         "recording": digest,
     }
+    # The CD-XA clips: a `--sfx-callers` recording's dispatcher calls at
+    # `id >= 0x100` against the engine's `xa.csv`, the report's `voice`. Only a
+    # recording with that log carries it, so a film without it has no voice row.
+    voice = sound.get("voice")
+    if voice and voice.get("score") is not None:
+        got |= {
+            "voice": round(float(voice["score"]), 4),
+            "voice_matched": len(voice.get("matched") or []),
+            "retail_voices": int(voice.get("retail_cues") or 0),
+        }
+    return got
 
 
 def measure_dirs(dirs: list[Path]) -> dict[str, dict]:
@@ -177,6 +190,14 @@ def compare(base: dict[str, dict], films: dict[str, dict]) -> tuple[list[str], l
                 f"{name}: cue {want['cue']:.3f} -> {got['cue']:.3f}, "
                 f"matched {want['matched']} -> {got['matched']} of {got['retail_cues']}"
             )
+        # A baselined voice row is owed: the same recording carries its log.
+        if "voice" in want and (got.get("voice", -1.0) < want["voice"]
+                                or got.get("voice_matched", -1) < want["voice_matched"]):
+            failures.append(
+                f"{name}: voice {want['voice']:.3f} -> {got.get('voice', float('nan')):.3f}, "
+                f"matched {want['voice_matched']} -> {got.get('voice_matched', 0)} "
+                f"of {got.get('retail_voices', want['retail_voices'])}"
+            )
     return failures, rerecorded, skipped
 
 
@@ -197,6 +218,10 @@ def propose(base: dict[str, dict], films: dict[str, dict]) -> dict[str, dict]:
         else:
             want["cue"] = max(want["cue"], got["cue"])
             want["matched"] = max(want["matched"], got["matched"])
+            if "voice" in got:
+                want["voice"] = max(want.get("voice", got["voice"]), got["voice"])
+                want["voice_matched"] = max(want.get("voice_matched", 0), got["voice_matched"])
+                want["retail_voices"] = got["retail_voices"]
     return dict(sorted(out.items()))
 
 
@@ -206,23 +231,31 @@ def self_test() -> int:
         "b": {"cue": 0.8, "matched": 4, "retail_cues": 5},
         "c": {"cue": 1.0, "matched": 2, "retail_cues": 2, "recording": "a"},
         "d": {"cue": 1.0, "matched": 1, "retail_cues": 1},
+        "f": {"cue": 1.0, "matched": 1, "retail_cues": 1,
+              "voice": 1.0, "voice_matched": 1, "retail_voices": 1},
+        "g": {"cue": 1.0, "matched": 1, "retail_cues": 1},
     }
     films = {
         "a": {"cue": 0.889, "matched": 4, "retail_cues": 5},
         "b": {"cue": 0.9, "matched": 4, "retail_cues": 5},
         "c": {"cue": 1.0, "matched": 3, "retail_cues": 2, "recording": "b"},
         "e": {"cue": 0.5, "matched": 1, "retail_cues": 2},
+        "f": {"cue": 1.0, "matched": 1, "retail_cues": 1,
+              "voice": 0.0, "voice_matched": 0, "retail_voices": 1},
+        "g": {"cue": 1.0, "matched": 1, "retail_cues": 1,
+              "voice": 0.5, "voice_matched": 1, "retail_voices": 2},
     }
     failures, rerecorded, skipped = compare(base, films)
     bad = 0
-    if [f.split(":")[0] for f in failures] != ["a"]:
+    if [f.split(":")[0] for f in failures] != ["a", "f"]:
         print(f"self-test: failures {failures}")
         bad += 1
     if [r.split(":")[0] for r in rerecorded] != ["c"] or skipped != ["d"]:
         print(f"self-test: rerecorded {rerecorded} skipped {skipped}")
         bad += 1
     p = propose(base, films)
-    if p["a"]["cue"] != 1.0 or p["b"]["cue"] != 0.9 or p["c"]["matched"] != 3 or "e" not in p:
+    if (p["a"]["cue"] != 1.0 or p["b"]["cue"] != 0.9 or p["c"]["matched"] != 3 or "e" not in p
+            or p["f"]["voice"] != 1.0 or p["g"].get("voice") != 0.5):
         print(f"self-test: propose {p}")
         bad += 1
     unmet = owed(["a", "c", "d", "e"], base, films)

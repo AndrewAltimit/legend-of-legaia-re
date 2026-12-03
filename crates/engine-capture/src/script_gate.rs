@@ -178,6 +178,22 @@ pub struct ScriptGate {
     /// record on its PC for the whole clip, so the PC alone meets the gate
     /// on the clip's first frame.
     pub latch: Option<i16>,
+    /// A gate parked on another actor's clip end-latch spin (`AD <t> 08`,
+    /// `t` a placement or object): the target byte, its clip (`+0x5C`) and
+    /// its clip cursor (`+0x68`) at the capture. As on the player's
+    /// ([`Self::latch`]), the PC alone meets the gate on the clip's first
+    /// frame, and a clip the record bound inside the display lag was bound
+    /// after the displayed frame was built: the bind's own clip call steps the new cursor once
+    /// (`0x801DEAB4`) ahead of the actor's tick, so a cursor of `3 * step`
+    /// is one pass past the bind and the screen shows the pass before it
+    /// (`urudre2_dark_floor`). Met on the cursor, with the frame taken the
+    /// lag back ([`Self::takes_displayed_frame`]).
+    pub clip_latch: Option<(u8, u8, i16)>,
+    /// Set once [`Self::clip_latch`] is reached, cleared while the target
+    /// plays another clip: the capture's clip seat stands the cursor back on
+    /// the displayed frame, under the RAM's, so the latch holds from the
+    /// tick the engine's cursor on that clip first reaches it.
+    pub clip_latch_met: std::cell::Cell<bool>,
     /// A gate parked on a cross-context op whose target placement is still
     /// walking a compass leg the record armed (`B7` / `C1 <id> b0 b1`): the
     /// target byte and the leg's spent units (`+0x54`) at the capture. The
@@ -287,6 +303,10 @@ impl ScriptGate {
             .map(|(r, c)| format!(":t{r}.{c}"))
             .unwrap_or_default();
         let latch = self.latch.map(|c| format!(":l{c}")).unwrap_or_default();
+        let clip_latch = self
+            .clip_latch
+            .map(|(t, k, c)| format!(":c{t}.{k}.{c}"))
+            .unwrap_or_default();
         let walk = self
             .walk
             .map(|(t, a)| format!(":w{t}.{a}"))
@@ -318,7 +338,7 @@ impl ScriptGate {
             .map(|(t, a)| format!(":f{t}.{a}"))
             .unwrap_or_default();
         format!(
-            "{}:{hex}:{}:{}:{}{glide}{system}{typing}{latch}{walk}{pager}{tile_walk}{lead}{face}",
+            "{}:{hex}:{}:{}:{}{glide}{system}{typing}{latch}{clip_latch}{walk}{pager}{tile_walk}{lead}{face}",
             self.flat_index, self.pc, self.wait, self.op
         )
     }
@@ -335,6 +355,7 @@ impl ScriptGate {
         let mut system_pc = None;
         let mut typing = None;
         let mut latch = None;
+        let mut clip_latch = None;
         let mut walk = None;
         let mut pager = None;
         let mut tile_walk = None;
@@ -376,6 +397,13 @@ impl ScriptGate {
                 walk = Some((t.parse().ok()?, a.parse().ok()?));
             } else if let Some(c) = tail.strip_prefix('l') {
                 latch = Some(c.parse().ok()?);
+            } else if let Some(c) = tail.strip_prefix('c') {
+                let mut f = c.split('.');
+                clip_latch = Some((
+                    f.next()?.parse().ok()?,
+                    f.next()?.parse().ok()?,
+                    f.next()?.parse().ok()?,
+                ));
             } else if let Some(p) = tail.strip_prefix('s') {
                 system_pc = Some(p.parse().ok()?);
             } else if let Some(t) = tail.strip_prefix('t') {
@@ -406,6 +434,8 @@ impl ScriptGate {
             typing,
             pager,
             latch,
+            clip_latch,
+            clip_latch_met: std::cell::Cell::new(false),
             walk,
             tile_walk,
             face,
@@ -414,10 +444,10 @@ impl ScriptGate {
 
     /// A gate whose displayed frame the image child takes `display_lag`
     /// ticks before the tick it meets the gate on
-    /// (`LEGAIA_CAPTURE_DISPLAY_LAG`): one on the player's clip latch, met on
-    /// the RAM's cursor, one behind a landed face leg ([`FACE_LANDED`]), met
-    /// on the RAM's landing, and a text gate mid-page, met on the RAM's pager
-    /// phase. Each tick since the engine took up the gate's record is a
+    /// (`LEGAIA_CAPTURE_DISPLAY_LAG`): one on a clip latch (the player's or
+    /// another actor's), met on the RAM's cursor, one behind a landed face
+    /// leg ([`FACE_LANDED`]), met on the RAM's landing, and a text gate
+    /// mid-page, met on the RAM's pager phase. Each tick since the engine took up the gate's record is a
     /// frame retail drew too.
     ///
     /// A menu taking input is the exception: its slide ended frames before
@@ -426,6 +456,7 @@ impl ScriptGate {
     /// takes input on.
     pub fn takes_displayed_frame(&self) -> bool {
         self.latch.is_some()
+            || self.clip_latch.is_some()
             || self.typing.is_some()
             || self
                 .pager
@@ -502,6 +533,12 @@ impl ScriptGate {
             world
                 .player_script_clip_cursor()
                 .is_some_and(|c| c >= cursor)
+        }) && self.clip_latch.is_none_or(|(t, clip, cursor)| {
+            let reached = world
+                .npc_clip_for_target(t)
+                .is_some_and(|(k, c)| k == clip && (self.clip_latch_met.get() || c >= cursor));
+            self.clip_latch_met.set(reached);
+            reached
         }) && self.walk_reached(world)
     }
 
@@ -1586,6 +1623,8 @@ mod tests {
             typing: None,
             pager: None,
             latch: None,
+            clip_latch: None,
+            clip_latch_met: std::cell::Cell::new(false),
             walk: None,
             tile_walk: None,
             face: None,
@@ -1601,6 +1640,7 @@ mod tests {
             glide_left: Some(277),
             typing: Some((1, 15)),
             latch: Some(-3),
+            clip_latch: Some((0x28, 12, 96)),
             walk: Some((59, 8)),
             tile_walk: Some((0xF8, 5952, 5952, 544)),
             ..g
@@ -1640,6 +1680,7 @@ mod tests {
         // takes the displayed frame, the input arm its own.
         let slide = ScriptGate {
             latch: None,
+            clip_latch: None,
             walk: None,
             tile_walk: None,
             pager: Some(PagerPhase {

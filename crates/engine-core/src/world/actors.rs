@@ -1277,12 +1277,12 @@ impl World {
     /// (`legaia_engine_ui::battle_numerals::arts_banner_prims`).
     ///
     /// Retail's `FUN_801E2524` draws every layer from `ctx[+0x28C]` and only
-    /// then advances the clock by the frame step. The port advances the clock
-    /// in the world tick and this read draws the *advanced* value (layer set
-    /// recomputed at `frame_delta = 0`); the hosts' display lag puts that on
-    /// the frame retail shows, and drawing the pre-walk clock instead scores
-    /// worse on the arts films (`docs/subsystems/battle-hud.md`). Empty
-    /// outside battle and on an idle banner.
+    /// then advances the clock by the frame step. On retail's cadence the
+    /// port steps the clock in the pass's draw and this read draws the clock
+    /// that draw read, before its walk (`BattleState::arts_banner_drawn_level`);
+    /// on the per-vsync cadence it draws the walked clock (layer set
+    /// recomputed at `frame_delta = 0`). Empty outside battle and on an idle
+    /// banner.
     pub fn battle_arts_banner_quads(
         &self,
     ) -> Vec<legaia_engine_battle_vm::battle_action::FlashQuad> {
@@ -1290,7 +1290,10 @@ impl World {
         if self.mode != SceneMode::Battle {
             return Vec::new();
         }
-        let level = self.battle_ctx.arts_banner_level;
+        let level = self
+            .battle
+            .arts_banner_drawn_level
+            .unwrap_or(self.battle_ctx.arts_banner_level);
         // `frame_delta = 0`: the layer set for this clock, with no walk.
         let frame = fr::step_flash_ramp(self.battle_ctx.arts_banner_stage, level, 0);
         frame

@@ -251,6 +251,9 @@
        * after its clear and before its first draw (`preSceneHook`). */
       this._screenStaged = false;
       this.renderer.preSceneHook = skipDraw ? null : () => this._drawScreenPrimsBackdrop(rt);
+      /* Its scene-sorted ones (the actors' drop shadows) draw inside the 3D
+       * pass's blend pass, each at its key (`sortedOverlayHook`). */
+      this.renderer.sortedOverlayHook = skipDraw ? null : () => this._screenSortedOverlays(rt);
       /* The scene clear colour too: the engine's `World::frame_clear_rgb`
        * already answers black for the four minigame modes (the native
        * window clears every venue to it), but the page applied it only on
@@ -1095,7 +1098,21 @@
         runs,
         (typeof rt.play_fx_depth_affine === 'function') ? rt.play_fx_depth_affine() : null,
       );
-      this._screenSpans = { back, split, total, backDrawn: false };
+      /* The scene-sorted primitives (`play_screen_prim_sorted`): seven
+       * words each - key, run span, NDC box - staged right after the
+       * backdrops. A cached WASM predating them has none. */
+      const sorted = [];
+      let sortedEnd = back;
+      if (typeof rt.play_screen_prim_sorted === 'function') {
+        const words = rt.play_screen_prim_sorted();
+        for (let i = 0; i + 6 < words.length; i += 7) {
+          const a = words[i + 1] >>> 0, b = words[i + 2] >>> 0;
+          if (a < back || b > split || b <= a) continue;
+          sorted.push({ key: words[i], a, b, rect: [words[i + 3], words[i + 4], words[i + 5], words[i + 6]] });
+          if (b > sortedEnd) sortedEnd = b;
+        }
+      }
+      this._screenSpans = { back, split, total, backDrawn: false, sorted, sortedEnd, sortedDrawn: false };
       return this._screenSpans;
     }
 
@@ -1141,6 +1158,32 @@
       }
     }
 
+    /* The scene-sorted screen primitives for the 3D pass's blend pass
+     * (`sortedOverlayHook`): the items and the draw the renderer calls for
+     * each list of them it draws back to back. Handing them over commits the
+     * renderer to drawing every one, so the under list starts past them. */
+    _screenSortedOverlays(rt) {
+      const sp = this._stageScreenPrims(rt);
+      if (!sp || !sp.sorted.length || !sp.backDrawn) return null;
+      sp.sortedDrawn = true;
+      return { items: sp.sorted, draw: (list) => this._drawSortedOverlays(list) };
+    }
+
+    /* Draw scene-sorted primitives back to back, in order. Each is staged
+     * as runs of its own; the list draws as one call whose runs merge where
+     * no two quads of a merged run share a pixel (`ScreenPrimPass.drawRuns`'
+     * `spans`, the native renderer's `merge_disjoint_runs`), so the picture
+     * is the one drawn a primitive at a time. */
+    _drawSortedOverlays(list) {
+      const spans = [];
+      for (const o of list) {
+        const last = spans[spans.length - 1];
+        if (last && last[1] === o.a) last[1] = o.b;
+        else spans.push([o.a, o.b]);
+      }
+      this._screenPrims.drawRuns(0, 0, spans);
+    }
+
     /* *Pillarbox cutscenes* (the native window's `view_frame` ease): while
      * a script owns the field shot, black bars ease in over the widened
      * canvas's side margins. The projection is horizontal-plus, so the
@@ -1177,7 +1220,8 @@
         if (!sp) return;
         /* A frame whose 3D pass never ran the hook (no scene drawn) still
          * draws its backdrops, here, first. */
-        this._screenPrims.drawRuns(sp.backDrawn ? sp.back : 0, sp.split);
+        if (!sp.backDrawn) this._screenPrims.drawRuns(0, sp.back);
+        this._screenPrims.drawRuns(sp.sortedDrawn ? sp.sortedEnd : sp.back, sp.split);
         if (sp.split < sp.total) this._screenOver = [sp.split, sp.total];
       } catch (e) {
         this._screenPrimBroken = true;

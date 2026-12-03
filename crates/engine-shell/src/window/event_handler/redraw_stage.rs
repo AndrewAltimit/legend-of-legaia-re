@@ -32,6 +32,9 @@ pub(super) struct BattleGhostUpload {
     /// The ghost's NCLIP word (`BattleGhostDraw::nclip_mode`): single-sided,
     /// as the walk's draw word leaves it.
     pub nclip: u32,
+    /// The mesh stands where the GTE puts it (PSX mode, as the live body's):
+    /// world space already, drawn through the camera alone.
+    pub exact: bool,
 }
 
 /// The frame's skinned and re-posed meshes, owned by the frame.

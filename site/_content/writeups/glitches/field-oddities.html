@@ -991,7 +991,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
       <text x="120" y="428" class="dg-sub dg-start">enters the same vector again - forever. The picture stops.</text>
       <text x="120" y="456" class="dg-sub dg-start">Before: 00001A3C 800C5A27 08004003 (the BIOS jump to its handler).</text>
     </svg>
-    <figcaption>Top: free heap in this room as the docs measure it, drawn to scale; the console-speed row is PCSX-Redux at console speed, which passes. The fast-CPU row is where SwanStation at 125 % and above and PCSX-ReARMed at its default end up. At 200 % SwanStation the allocation fails about 70 vsyncs into the crossing, before any text page; on PCSX-ReARMed&#x27;s default about 560 vsyncs in, around the first page. Bottom: the 0x88-byte, four-lane copy through the NULL pointer, to scale over the first 256 bytes of RAM.</figcaption>
+    <figcaption>Top: free heap in this room as the docs measure it, drawn to scale; the console-speed row is PCSX-Redux at console speed, which passes. The fast-CPU row is where SwanStation at 125 % and above and PCSX-ReARMed at its default end up. Bottom: the 0x88-byte, four-lane copy through the NULL pointer, to scale over the first 256 bytes of RAM.</figcaption>
   </figure>
 
   <h3 id="conkram-the-scene">The scene</h3>

@@ -40,6 +40,8 @@
 --   fxspawn.csv  with LEGAIA_FX_SPAWNS=1 (breakpoint core): every effect-pool
 --                spawn (FUN_801DFDF0 / FUN_801DFDF8) and prototype seat
 --                (FUN_80050ED4), a0..a3, ra and the rand() seed word.
+--   randcall.csv with LEGAIA_RAND_CALLERS=1 (breakpoint core): every rand()
+--                draw (FUN_80056798) with its ra and the seed it steps from
 --   sfxcall.csv  with LEGAIA_SFX_CALLERS=1 (breakpoint core): every call
 --                into the cue producers FUN_80035B50 / FUN_80035BD0, the
 --                battle router FUN_8004FE5C and the dispatcher FUN_8004FCC8,
@@ -52,7 +54,8 @@
 --                rate +0x21D and node cursor +0x68, off which a reaction's
 --                pace reads.
 --   ghosts.csv   with LEGAIA_GHOST_TRACE=1 (breakpoint core): one row per
---                after-image ghost drawn (`jal 0x80048A08` at 0x8004950C)
+--                after-image ghost drawn (`jal 0x80048A08` at 0x8004950C),
+--                with the ghost's ring pose and the live slot 0
 --   hits.csv     with LEGAIA_HIT_TRACE=1 (breakpoint core): one row per melee
 --                hit FUN_801EC3E4 resolves, at the head of its hit body
 --                (0x801EC5A8): the attacker, its target and the BIOS rand()
@@ -145,7 +148,8 @@
 --                        (_DAT_8007BD30) with its frame count, cursor and position
 --   LEGAIA_POSE_OBJECTS  1 = pose.csv (breakpoint core): at each burning-body emit
 --                        on the summon creature, its cursor, pair, facing and
---                        decoded object table
+--                        decoded object table; LEGAIA_POSE_OBJECTS_SLOT picks
+--                        another pool slot (a struck party member)
 --   LEGAIA_PRIM_CALLS    1 = primcall.csv (breakpoint core): each prim dispatcher
 --                        FUN_80043390 entry with its colour word, level, caller
 --                        and first group words, and each cued leaf it reaches
@@ -782,14 +786,16 @@ probe.run({
             -- The burning-body emitter's loop head (FUN_8004998C,
             -- 0x8004A61C): s3 the decoded actor, s2 its object table (the
             -- pose the draw just decoded, 12 bytes an object), s4 the
-            -- stream's part count. One row per emit on the creature (pool
-            -- slot 7): its node cursor +0x68, its live pair and every
-            -- object's translation.
+            -- stream's part count. One row per emit on the pool slot
+            -- LEGAIA_POSE_OBJECTS_SLOT names (default 7, the creature): its
+            -- node cursor +0x68, its live pair and every object's
+            -- translation.
+            local pose_slot = probe.getenv_num("LEGAIA_POSE_OBJECTS_SLOT", 7)
             local pose = probe.csv_open(probe.out_path("pose.csv"), "vsync,cursor,x,y,z,facing,count,objects")
             probe.arm_breakpoint(0x8004A61C, "Exec", 4, "poseobj", function()
                 local r = PCSX.getRegisters().GPR.n
                 local a = tou32(r.s3)
-                if a ~= actor(7) then return end
+                if a ~= actor(pose_slot) then return end
                 local tbl, n = tou32(r.s2), u8(tou32(r.s4))
                 local node = u32(a + 0x22C)
                 local objs = {}
@@ -820,6 +826,15 @@ probe.run({
                 local r = PCSX.getRegisters()
                 calls:row("%d,store,%d,%d,0x%08X", last_elapsed, tou32(r.pc),
                     -1, tou32(r.GPR.n.ra))
+            end)
+        end
+        if probe.getenv_num("LEGAIA_RAND_CALLERS", 0) ~= 0 then
+            -- Every draw off the BIOS rand() stream: the SCUS thunk
+            -- FUN_80056798 with its return address and the seed word
+            -- 0x80009010 it steps from, in call order (breakpoint core).
+            local rc = probe.csv_open(probe.out_path("randcall.csv"), "vsync,ra,seed")
+            probe.arm_breakpoint(0x80056798, "Exec", 4, "randcall", function()
+                rc:row("%d,0x%08X,%d", last_elapsed, tou32(PCSX.getRegisters().GPR.n.ra), u32(0x80009010))
             end)
         end
         if probe.getenv_num("LEGAIA_FX_SPAWNS", 0) ~= 0 then
@@ -1014,12 +1029,30 @@ probe.run({
             -- 0x80049458..0x80049544. One row per ghost with the ring depth
             -- `s0` and the seat `s3`, so the rows under one frame counter
             -- count that frame's ghosts.
+            -- The node `s1` then holds the ghost's ring position (`+0x14..+0x18`),
+            -- cursor `+0x68` and clip record `+0x4C`; the actor `s4` holds
+            -- the live ring slot 0 (`+0x4C` position, `+0x17A` cursor).
             local ghosts = probe.csv_open(probe.out_path("ghosts.csv"),
-                "vsync,frame,depth,seat")
+                "vsync,frame,depth,seat,gx,gy,gz,gcur,grec,lx,ly,lz,lcur,lrec,rate,parts,frames,loop_to,loop_end,a21b,a1da,a14c,a1dc,m1,m2")
             probe.arm_breakpoint(0x8004950C, "Exec", 4, "ghost", function()
                 local r = PCSX.getRegisters().GPR.n
-                ghosts:row("%d,%d,%d,%d", last_elapsed, u32(FRAME_COUNTER),
-                    tou32(r.s0), tou32(r.s3))
+                local nd, ac = tou32(r.s1), tou32(r.s4)
+                local rec = u32(nd + 0x4C)
+                local hdr = u32(rec + 0x88)
+                local rd = function(a) return probe.read_u8(a) or 0 end
+                -- A clip-morph slot's key bytes 1..4 (FUN_800495C8), `-` empty.
+                local morph_keys = function(slot)
+                    local m = u32(slot)
+                    if m == 0 then return "-" end
+                    return string.format("%d:%d:%d:%d", rd(m + 1), rd(m + 2), rd(m + 3), rd(m + 4))
+                end
+                ghosts:row("%d,%d,%d,%d,%d,%d,%d,%d,0x%08X,%d,%d,%d,%d,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s",
+                    last_elapsed, u32(FRAME_COUNTER), tou32(r.s0), tou32(r.s3),
+                    s16(nd + 0x14), s16(nd + 0x16), s16(nd + 0x18), u16(nd + 0x68), rec,
+                    s16(ac + 0x4C), s16(ac + 0x4E), s16(ac + 0x50), u16(ac + 0x17A), u32(ac + 0x234),
+                    rd(ac + 0x21D), rd(hdr), rd(hdr + 1), rd(rec + 0x85), rd(rec + 0x86),
+                    rd(ac + 0x21B), rd(ac + 0x1DA), u16(ac + 0x14C), rd(ac + 0x1DC),
+                    morph_keys(rec + 4), morph_keys(rec + 8))
             end)
         end
         if probe.getenv_num("LEGAIA_RANGE_TRACE", 0) ~= 0 then

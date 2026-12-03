@@ -521,19 +521,68 @@ pub fn retail_attached_lights(ram: &[u8]) -> Vec<legaia_engine_core::world::Atta
 pub(super) const SPRITE_TICK: u32 = 0x801F_7A9C;
 
 /// Whether a retail state's actor lists hold a live sprite widget - the
-/// ending crawl's lines, each a `43 10` spawn from the credits record.
-///
-/// The image child meets the field gate on the displayed frame (the
-/// record's wait less the display lag), but a PCSX-Redux film of `edlast`
-/// (`captures/w49-F/edlast_from_edson_panel`, 2 vsyncs a shot) shows each
-/// crawl line at the RAM's `+0x16` (less its glyph's top row) on the same
-/// vsync: the `Casting` line's top row is `+0x16 + 5` at every shot from
-/// `t408` to `t448`, no lag. So the child runs the sprites on by the lag
-/// the gate took off.
+/// ending crawl's lines and the vignettes' credit names, each a `43 10`
+/// spawn from the credits record. The image child stands the engine's
+/// widgets on them ([`retail_sprite_seats`], [`displayed_sprite_seats`]).
 pub fn retail_has_sprite_widget(ram: &[u8]) -> bool {
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
         .any(|n| game_anchors::u32_at(ram, n + 0x0C) == SPRITE_TICK)
+}
+
+/// Every live sprite widget on a retail state's actor lists, in list order
+/// (the spawn links each at its list's tail, so spawn order), as the image
+/// child stands the engine's on them (`LEGAIA_SEAT_SPRITES`). A widget whose
+/// kill bit (`+0x10 & 8`, sub-op `0`) is up draws nothing and is left out.
+pub fn retail_sprite_seats(ram: &[u8]) -> Vec<legaia_engine_effects::screen_fx::SpriteSeat> {
+    let rgb = |n: u32| {
+        [
+            game_anchors::u8_at(ram, n),
+            game_anchors::u8_at(ram, n + 1),
+            game_anchors::u8_at(ram, n + 2),
+        ]
+    };
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == SPRITE_TICK)
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x10) & 8 == 0)
+        .map(|n| legaia_engine_effects::screen_fx::SpriteSeat {
+            x: game_anchors::i16_at(ram, n + 0x14),
+            y: game_anchors::i16_at(ram, n + 0x16),
+            start_x: game_anchors::i16_at(ram, n + 0x3C),
+            start_y: game_anchors::i16_at(ram, n + 0x3E),
+            t: game_anchors::i16_at(ram, n + 0x9C),
+            rgb: rgb(n + 0x74),
+            start_rgb: rgb(n + 0x7C),
+        })
+        .collect()
+}
+
+/// [`retail_sprite_seats`] on the displayed frame: a tween in flight with its
+/// clock `+0x9C` taken back the display lag (`lag` vsyncs; the clock credits
+/// the frame step a frame, as the lag does). The engine's widget then
+/// re-derives its position and colour from that clock on the capture frame
+/// (`SpriteWidget::tick` with no delta). A widget whose clock stands inside
+/// the lag, or at rest (`0`), keeps the RAM's fields.
+///
+/// `credits_edlast_casting_pcsx`'s `Casting` line holds `+0x16 = 100` at
+/// clock `432` of its `832`-frame climb from `208`, and its glyph rows
+/// stand one row lower on the displayed frame: `101`, the climb at `428`.
+pub fn displayed_sprite_seats(
+    seats: &[legaia_engine_effects::screen_fx::SpriteSeat],
+    lag: u16,
+) -> Vec<legaia_engine_effects::screen_fx::SpriteSeat> {
+    let lag = lag as i16;
+    seats
+        .iter()
+        .map(|s| {
+            let mut s = *s;
+            if s.t > lag {
+                s.t -= lag;
+            }
+            s
+        })
+        .collect()
 }
 
 /// The image-panel widget's handler (`FUN_801F849C`, PROT 0900).
@@ -860,6 +909,64 @@ fn object_clips_back(ram: &[u8], lag_frames: u16) -> Vec<ObjectClipSeed> {
         .collect()
 }
 
+/// The ramp scheduler's pool (`FUN_8003C5F0` installs, `FUN_80036D80`
+/// ticks): 64 slots of `0x20`, slot 0 the list header.
+const RAMP_POOL: u32 = 0x801C_66A0;
+
+/// The drawn field placements' X / Z Euler angles (`+0x24` / `+0x28`, the
+/// pair `FUN_8001ADA4` hands the three-angle composer with the heading) as
+/// the displayed frame drew them, per flat MAN index: what
+/// `LEGAIA_SEAT_TILTS` stands the engine's placements on. A word a live
+/// ramp-pool slot drives (`kind 2`, the motion stream's `0x15` / `0x16` or
+/// the field VM's `4C 43` / `4C 44`) is taken back the display lag on the
+/// slot's own law: the tick subtracts the frame step from `remaining`
+/// (`+0x14`) and stores `end + (start - end) * remaining / total`, so the
+/// displayed frame's value is the same lerp `lag * step` higher, the
+/// install's `start` at most. `juui1_vortex_tunnel` holds Gala's `16 00 00
+/// 3C 00` two passes in (`-20 -> 0` over `60`, `54` left): the RAM's `-18`,
+/// the displayed `-20`.
+///
+/// REF: FUN_80036D80
+pub fn retail_object_tilts(ram: &[u8]) -> Vec<(u16, i16, i16)> {
+    let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
+    let back = step * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES);
+    let displayed = |dest: u32, live: i16| -> i16 {
+        (1..64u32)
+            .map(|i| RAMP_POOL + i * 0x20)
+            .find(|&s| {
+                game_anchors::u16_at(ram, s + 0x1E) != 0
+                    && game_anchors::u32_at(ram, s + 4) == dest
+                    && game_anchors::u16_at(ram, s + 0x18) == 2
+            })
+            .and_then(|s| {
+                let start = game_anchors::u32_at(ram, s + 8) as i32;
+                let end = game_anchors::u32_at(ram, s + 0xC) as i32;
+                let total = game_anchors::u32_at(ram, s + 0x10) as i32;
+                let left = game_anchors::u32_at(ram, s + 0x14) as i32;
+                (total > 0).then(|| {
+                    let left = (left + back).min(total);
+                    (end + (start - end) * left / total) as i16
+                })
+            })
+            .unwrap_or(live)
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            seen.insert(flat).then(|| {
+                (
+                    flat,
+                    displayed(n + 0x24, game_anchors::i16_at(ram, n + 0x24)),
+                    displayed(n + 0x28, game_anchors::i16_at(ram, n + 0x28)),
+                )
+            })
+        })
+        .collect()
+}
+
 /// The player's clip words as the displayed frame stood them. The player's
 /// node ticks through its own handler `FUN_801D2298`, so
 /// [`retail_object_clips`] does not list it, and a seat stands it idle; a
@@ -1014,6 +1121,50 @@ pub fn retail_walkers(ram: &[u8]) -> Vec<WalkerSeed> {
                 DISPLAY_LAG_FRAMES,
             );
             seen.insert(flat).then(|| WalkerSeed {
+                flat,
+                x,
+                z,
+                heading: game_anchors::u16_at(ram, n + 0x26) & 0x0FFF,
+            })
+        })
+        .collect()
+}
+
+/// Every other field-actor-ticked placement the RAM catches mid-move, at its
+/// **displayed** seat: a node whose `+0x14` / `+0x18` stands off the
+/// `+0x1C` / `+0x20` the tick iterator copied before its tick
+/// ([`walker_displayed_seat`]) moved this frame, whatever moved it - a
+/// script's move op, a motion VM - and the screen shows it
+/// [`DISPLAY_LAG_FRAMES`] steps back. The ambient walkers
+/// ([`retail_walkers`]) and the player are left to their own seats.
+/// `credits_edstati3_fullscreen_pcsx`'s departing train (flats `25..=32`,
+/// eight units a frame) and the three bodies beside it (`49..=51`, sixteen)
+/// stood a frame's step past the capture on the RAM's seats: `.983` (`.996`
+/// under the console's fill rule, which put every slanted edge a pixel
+/// right) to `1.000`.
+pub fn retail_displayed_movers(ram: &[u8]) -> Vec<WalkerSeed> {
+    let player = game_anchors::player_ptr(ram);
+    let walkers: std::collections::BTreeSet<u16> =
+        retail_walkers(ram).iter().map(|w| w.flat).collect();
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let pos = (
+                game_anchors::i16_at(ram, n + 0x14),
+                game_anchors::i16_at(ram, n + 0x18),
+            );
+            let prev = (
+                game_anchors::i16_at(ram, n + 0x1C),
+                game_anchors::i16_at(ram, n + 0x20),
+            );
+            if pos == prev || walkers.contains(&flat) || !seen.insert(flat) {
+                return None;
+            }
+            let (x, z) = walker_displayed_seat(pos, prev, DISPLAY_LAG_FRAMES);
+            Some(WalkerSeed {
                 flat,
                 x,
                 z,
@@ -3182,5 +3333,50 @@ mod displayed_stream_model_tests {
             displayed_stream_model(&ram(12, 6), NODE, 0x1C, &steps),
             None
         );
+    }
+}
+
+#[cfg(test)]
+mod object_tilt_tests {
+    use super::retail_object_tilts;
+
+    const NODE: u32 = 0x8001_0000;
+
+    fn put(r: &mut [u8], va: u32, bytes: &[u8]) {
+        let o = (va & 0x1F_FFFF) as usize;
+        r[o..o + bytes.len()].copy_from_slice(bytes);
+    }
+
+    /// One field placement (flat `11`) at roll `roll`, under a frame step of
+    /// `3`, with a roll ramp `-20 -> 0` over `60` holding `left` when
+    /// `Some` (`juui1_vortex_tunnel`'s Gala, `54` left).
+    fn ram(roll: i16, left: Option<i32>) -> Vec<u8> {
+        let mut r = vec![0u8; 0x20_0000];
+        put(&mut r, 0x8007_B8F0, &3u32.to_le_bytes());
+        put(&mut r, 0x8007_C34C, &NODE.to_le_bytes());
+        put(&mut r, NODE + 0x0C, &0x8003_BC08u32.to_le_bytes());
+        put(&mut r, NODE + 0x50, &11u16.to_le_bytes());
+        put(&mut r, NODE + 0x28, &roll.to_le_bytes());
+        if let Some(left) = left {
+            let s = 0x801C_66A0 + 3 * 0x20;
+            put(&mut r, s, &NODE.to_le_bytes());
+            put(&mut r, s + 4, &(NODE + 0x28).to_le_bytes());
+            put(&mut r, s + 8, &(-20i32).to_le_bytes());
+            put(&mut r, s + 0x10, &60i32.to_le_bytes());
+            put(&mut r, s + 0x14, &left.to_le_bytes());
+            put(&mut r, s + 0x18, &2u16.to_le_bytes());
+            put(&mut r, s + 0x1E, &1u16.to_le_bytes());
+        }
+        r
+    }
+
+    /// A ramped word is taken back two passes on the slot's own lerp, to the
+    /// install's start at most; a word no slot drives is the RAM's.
+    #[test]
+    fn a_ramped_angle_draws_the_displayed_frames_value() {
+        assert_eq!(retail_object_tilts(&ram(-18, Some(54))), vec![(11, 0, -20)]);
+        assert_eq!(retail_object_tilts(&ram(-2, Some(6))), vec![(11, 0, -4)]);
+        assert_eq!(retail_object_tilts(&ram(-19, Some(57))), vec![(11, 0, -20)]);
+        assert_eq!(retail_object_tilts(&ram(-7, None)), vec![(11, 0, -7)]);
     }
 }

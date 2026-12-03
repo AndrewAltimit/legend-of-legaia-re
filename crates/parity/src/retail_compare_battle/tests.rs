@@ -3885,3 +3885,200 @@ fn the_wait_arms_yaw_walks_back_on_the_turns_begun_fork() {
     put32(&mut ram, 0x801F_69D0, 2);
     assert_eq!(back(&ram), -8);
 }
+
+/// A draining flash's blend comes out lag-corrected on a seat whose lanes
+/// are home, and nothing on a seat still tinted or under another arm.
+#[test]
+fn a_draining_tint_blend_is_read_only_on_home_lanes() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let base = 0x800E_C9E8;
+    put32(&mut ram, ACTOR_TABLE, base);
+    put32(&mut ram, base + 0x04, 0x2008_0200);
+    put32(&mut ram, base + 0x0C, 0x17C0);
+    // Three vsyncs of drain at `0x20` a vsync stood between.
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), Some(0x1820));
+    // Never past the expander's stamp.
+    assert_eq!(displayed_tint_blend(&ram, 0, 200), Some(0x2000));
+    // A drained seat reads nothing to seat.
+    put32(&mut ram, base + 0x0C, 0);
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+    // Lanes still easing, or a colour arm up: not the decay phase.
+    put32(&mut ram, base + 0x0C, 0x1000);
+    put32(&mut ram, base + 0x04, 0x2008_0300);
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+    put32(&mut ram, base + 0x04, 0x2008_0200);
+    put8(&mut ram, base + 0x21C, 1);
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+}
+
+/// The combo cluster's values come out only while its anchor glides back
+/// out to seat A with the cluster still drawn (`ctx[+0x271]`).
+#[test]
+fn the_combo_close_reads_the_leaving_cluster() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let rec = ctx + HUD_GLIDE_TABLE + 2 * HUD_GLIDE_STRIDE;
+    put8(&mut ram, rec, 16);
+    put8(&mut ram, rec + 1, 15);
+    put16(&mut ram, rec + 4, 328);
+    put16(&mut ram, rec + 6, 168);
+    put16(&mut ram, rec + 8, 168);
+    put16(&mut ram, rec + 10, 168);
+    put8(&mut ram, ctx + 0x271, 2);
+    put8(&mut ram, ctx + 0x273, 2);
+    put16(&mut ram, 0x8007_BD14, 264);
+    assert_eq!(combo_close_values(&ram, ctx), Some((2, 264)));
+    // Landed (`total == 0`): nothing is leaving.
+    put8(&mut ram, rec, 0);
+    assert_eq!(combo_close_values(&ram, ctx), None);
+    // The incoming glide is not the close.
+    put8(&mut ram, rec, 16);
+    put16(&mut ram, rec + 4, 168);
+    put16(&mut ram, rec + 8, 328);
+    assert_eq!(combo_close_values(&ram, ctx), None);
+    // The cluster's own gate down: nothing drawn.
+    put16(&mut ram, rec + 4, 328);
+    put16(&mut ram, rec + 8, 168);
+    put8(&mut ram, ctx + 0x271, 0);
+    assert_eq!(combo_close_values(&ram, ctx), None);
+}
+
+/// `battle_taiku_topaz_hyper_heal_mid_cast`'s words: `0x3E` arms case 6 on
+/// Topaz (heading `2147`) every pass, and the RAM's pass at step `4` drifted
+/// the counter to `2093` before it armed yaw `4042`. The two passes behind it
+/// chased `4037` and `4033`, so the walk back stands `9` units further on
+/// over three passes than on the RAM's endpoint alone.
+#[test]
+fn a_case_six_walk_back_runs_against_the_counters_drift() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let caster = 0x800E_D264u32;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x3E);
+    put8(&mut ram, ctx + 0x13, 3);
+    put16(&mut ram, ctx + 0x6DA, 2093);
+    put32(&mut ram, ACTOR_TABLE + 3 * 4, caster);
+    put16(&mut ram, caster + 0x46, 2147);
+    put8(&mut ram, caster + 0x1DD, 3);
+    put8(&mut ram, RUN_STATE, 0xFF);
+    put16(&mut ram, 0x8007_B792, 3979);
+    put16(&mut ram, rec(1), 8);
+    put16(&mut ram, rec(1) + 2, 4042);
+    put32(&mut ram, 0x8008_40C0, 5018);
+    put16(&mut ram, rec(5), 13);
+    put16(&mut ram, rec(5) + 2, 4915);
+    let steps = [4, 3, 3];
+    assert_eq!(
+        camera_align::case6_counter_yaw_drift(&ram, ctx, &steps),
+        Some(vec![0, -5, -9])
+    );
+    let p =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &steps, true, [None; 9], [0; 9], false);
+    assert_eq!((p.yaw, p.tr[2]), (3878.0, 5196.0));
+    // An odd style adds the half turn, so the same endpoint no longer fits.
+    put8(&mut ram, ctx + 0xD, 1);
+    assert!(camera_align::case6_counter_yaw_drift(&ram, ctx, &steps).is_none());
+    put8(&mut ram, ctx + 0xD, 0);
+    // Camera option `2` stops the drift.
+    put32(&mut ram, 0x8008_46C0, 2);
+    assert!(camera_align::case6_counter_yaw_drift(&ram, ctx, &steps).is_none());
+    let q =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &steps, true, [None; 9], [0; 9], false);
+    assert_eq!(q.yaw, 3869.0);
+}
+
+/// `battle_tunnelc_xain_bloody_horns_2_mid_cast`'s words: one pass past
+/// Bloody Horns' arm 0 (counter `514` at step `2`), arm 1's case 6 on
+/// Xain's ring slot `1`. Arm 0 armed from slot `2` toward `0x200` less the
+/// heading `2996` on the style it rolled; the even styles walk back onto the
+/// film's `3105`, the tilted ones onto pitch `12` over TR y `1250`.
+#[test]
+fn a_walk_in_capture_walks_back_across_arm_zero_per_style() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let (caster, victim) = (0x800E_D264u32, 0x800E_CF90u32);
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 7, 0x70);
+    put8(&mut ram, ctx + 0xD, 1);
+    put8(&mut ram, ctx + 0x13, 3);
+    put8(&mut ram, ctx + 0x279, 1);
+    put16(&mut ram, ctx + 0x6DA, 514);
+    put32(&mut ram, ACTOR_TABLE + 3 * 4, caster);
+    put32(&mut ram, ACTOR_TABLE + 2 * 4, victim);
+    put8(&mut ram, caster + 0x1DD, 2);
+    put16(&mut ram, caster + 0x46, 2997);
+    put16(&mut ram, victim + 0x3C, (-749i16) as u16);
+    put16(&mut ram, victim + 0x40, 44);
+    for (k, (x, z)) in [(506i32, 190i32), (550, 196), (594, 202)]
+        .into_iter()
+        .enumerate()
+    {
+        put32(&mut ram, caster + POSITION_RING + k as u32 * 8, x as u32);
+        put32(
+            &mut ram,
+            caster + POSITION_RING + k as u32 * 8 + 4,
+            z as u32,
+        );
+    }
+    put16(&mut ram, 0x8007_B790, 26);
+    put16(&mut ram, rec(0), 3);
+    put16(&mut ram, 0x8007_B792, 2991);
+    put16(&mut ram, rec(1), 68);
+    put16(&mut ram, rec(1) + 2, 3661);
+    put32(&mut ram, 0x8008_40BC, 1224);
+    put16(&mut ram, rec(4), 6);
+    put16(&mut ram, rec(4) + 2, 1280);
+    put32(&mut ram, 0x8008_40C0, 5090);
+    put16(&mut ram, rec(5), 14);
+    put16(&mut ram, rec(5) + 2, 5222);
+    put32(&mut ram, 0x8008_9118, (-599i32) as u32);
+    put16(&mut ram, rec(6), 5);
+    put16(&mut ram, rec(6) + 2, (-550i16) as u16);
+    put32(&mut ram, 0x8008_9120, (-168i32) as u32);
+    put16(&mut ram, rec(8), 3);
+    put16(&mut ram, rec(8) + 2, (-196i16) as u16);
+
+    let poses = camera_align::walk_entry_poses(&ram, ctx, &[2, 2]).expect("one pass past arm 0");
+    let read = |p: legaia_engine_camera::projection::BattleCamPose| {
+        (p.pitch, p.yaw, p.tr[1], p.tr[2], p.focus[0], p.focus[2])
+    };
+    assert_eq!(read(poses[0]), (40.0, 3105.0, 1198.0, 5030.0, 613.0, 154.0));
+    assert_eq!(read(poses[2]), (12.0, 3105.0, 1250.0, 5030.0, 613.0, 154.0));
+    assert_eq!(poses[1].yaw, 2693.0);
+    // A pass later the counter has left the rung.
+    put16(&mut ram, ctx + 0x6DA, 516);
+    assert!(camera_align::walk_entry_poses(&ram, ctx, &[2, 2]).is_none());
+}
+
+/// `battle_stone_gizam_v2_water_column_mid_cast`'s words: the RAM reads
+/// `0x70` under module arm `0` on style `0`, and the yaw table (`15` with
+/// `130` to go at step `3`) is the one its own pass re-armed, so that pass
+/// was the fade's last (`0x6F` stores `0x70` as it leaves, and a `0x70` pass
+/// would have pinned style `1`).
+#[test]
+fn a_capture_fades_last_pass_reads_as_the_fade() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 7, 0x70);
+    put8(&mut ram, ctx + 0x279, 0);
+    put8(&mut ram, ctx + 0xD, 0);
+    put16(&mut ram, frame_step::STEP_MODE, 0x10);
+    put16(&mut ram, frame_step::FRAME_HISTORY, 623);
+    put32(&mut ram, frame_step::FRAME_HISTORY_CURSOR, 1);
+    put16(&mut ram, 0x8007_B792, 4089);
+    put16(&mut ram, rec(1), 15);
+    put16(&mut ram, rec(1) + 2, 4219);
+    assert!(camera_align::capture_fade_exit_pass(&ram, ctx));
+    // A `0x70` pass has pinned the style.
+    put8(&mut ram, ctx + 0xD, 1);
+    assert!(!camera_align::capture_fade_exit_pass(&ram, ctx));
+    put8(&mut ram, ctx + 0xD, 0);
+    // A table walked a pass on without a re-arm is not the fade's own pass.
+    put16(&mut ram, 0x8007_B792, 4134);
+    assert!(!camera_align::capture_fade_exit_pass(&ram, ctx));
+}

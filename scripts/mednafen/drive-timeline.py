@@ -19,6 +19,8 @@ Steps the emulator with mednafen's advance-frame and save-state keys through xdo
 `--steps-out` also writes the recording's own frame steps as a `LEGAIA_CAST_STEP_TRACK`
 (`state phase step cost`, one line per game frame, keyed off the frame counter `gp+0x480`;
 `cost` is the frame's measured time, the pacer's sample the next frame shows): the `cast_steps` channel of `scripts/ci/audio-pcm.py` runs the engine's cast on them.
+`--seats-out` writes, per row, the drainer's sustained-cue latch `gp+0x40C` and held count
+`gp+0x5D0` beside every seat's anim bytes `+0x1D9..+0x1DC`: which commit released a sustained run.
 """
 
 import argparse
@@ -47,6 +49,9 @@ FRAME_COUNT = 0x7B798  # gp+0x480, the main loop's frame counter
 SILENT_INDEX = 0x1CE204  # _DAT_801CE204, the libsnd flush's history index: +1 a calc
 COST_RING = 0x84098  # DAT_80084098[16], each frame's time in hblanks (clamped to 0x2BC)
 COST_CURSOR = 0x7B758  # gp+0x440, the slot the next frame stores to
+SUSTAINED_CUE = 0x7B724  # gp+0x40C, the sustained cue the drainer last keyed (-1 after the teardown)
+SUSTAINED_HELD = 0x7B8E8  # gp+0x5D0, the voices the held sustained run keeps
+SEATS = 8
 CDC_VARS = ["DriveStatus", "CurSector", "SeekTarget", "PSRCounter", "PendingCommand",
             "PendingCommandCounter", "StatusAfterSeek"]
 
@@ -69,6 +74,20 @@ def var(b: bytes, name: str, after: int = 0) -> int | None:
 
 
 _last_ram = [None]
+_seat_rows: list[list] = []
+
+
+def seat_row(ram: bytes) -> list:
+    """`--seats-out`: the drainer's sustained latch and held count, and every
+    seat's anim bytes `+0x1D9` current, `+0x1DA` staged, `+0x1DB` latched,
+    `+0x1DC` flags: which commit tore a sustained run down (`FUN_8004AD80`
+    compares `+0x1DB` with `+0x1DA` ahead of `FUN_80017910`)."""
+    out = [struct.unpack_from("<I", ram, VCOUNT)[0], struct.unpack_from("<i", ram, SUSTAINED_CUE)[0],
+           struct.unpack_from("<I", ram, SUSTAINED_HELD)[0] & 0xFF]
+    for seat in range(SEATS):
+        actor = struct.unpack_from("<I", ram, ACTOR_TABLE + 4 * seat)[0] & 0x1FFFFF
+        out += [ram[actor + o] if actor else -1 for o in (0x1D9, 0x1DA, 0x1DB, 0x1DC)]
+    return out
 
 
 def row(path: Path) -> list | None:
@@ -99,6 +118,7 @@ def row(path: Path) -> list | None:
     seat = ram[ctx + 0x13] & 7
     actor = struct.unpack_from("<I", ram, ACTOR_TABLE + 4 * seat)[0] & 0x1FFFFF
     anims = [seat] + [ram[actor + o] if actor else -1 for o in (0x1D9, 0x1DA, 0x1DC)] + [ram[ctx + 0x15]]
+    _seat_rows.append(seat_row(ram))
     return [struct.unpack_from("<I", ram, VCOUNT)[0], ram[ctx + 0x279], ram[ctx + 0x276],
             struct.unpack_from("<I", ram, DRIVE_STATE)[0], ram[ctx + 7],
             struct.unpack_from("<i", ram, DUCK_CELL)[0]] + anims + [var(b, v, max(cdc, 0)) for v in CDC_VARS] + \
@@ -150,6 +170,7 @@ def main() -> int:
     ap.add_argument("--frames", type=int, default=120)
     ap.add_argument("--out", required=True)
     ap.add_argument("--steps-out", help="also write the recording's frame steps here")
+    ap.add_argument("--seats-out", help="also write the sustained-cue latch and every seat's anim bytes here")
     ap.add_argument("--display", type=int, default=278)
     ap.add_argument("--settle", type=float, default=0.6,
                     help="seconds between launch and pausing; the game runs meanwhile, so a "
@@ -213,6 +234,12 @@ def main() -> int:
             server.terminate()
     Path(a.out).write_text("\n".join(",".join(str(v) for v in r) for r in rows) + "\n")
     print(f"{a.state}: {len(rows) - 1} frames -> {a.out}")
+    if a.seats_out:
+        head = ["vsync", "sustained_cue", "sustained_held"] + \
+            [f"s{n}_{k}" for n in range(SEATS) for k in ("cur", "staged", "latched", "flags")]
+        Path(a.seats_out).write_text("\n".join(",".join(str(v) for v in r)
+                                               for r in [head, *_seat_rows]) + "\n")
+        print(f"{a.state}: seats -> {a.seats_out}")
     if a.steps_out:
         Path(a.steps_out).write_text(step_track(rows[1:]))
         print(f"{a.state}: frame steps -> {a.steps_out}")

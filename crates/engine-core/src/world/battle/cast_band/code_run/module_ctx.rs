@@ -319,10 +319,13 @@ impl World {
     /// ([`legaia_engine_cast::cast_module_camera::ModuleCamState::body_pass_now`]):
     /// the camera state is fed as the call ahead of the body feeds it, on
     /// the phase the body moved to. `None` with no director or no latched
-    /// victim, and on the pass that seats the creature: retail's installer
+    /// victim. On the pass that seats the creature retail's installer
     /// (`FUN_801F19EC`) stands it ahead of the pass's shot, where the host
-    /// seats it after the tick (PROT 0911's arm 3 frames Orb on its seat), so
-    /// that pass is left to the next arm's first tick.
+    /// seats it after the tick, so the shot frames the seat the host is about
+    /// to make ([`World::predicted_summon_seat`]): PROT 0911's arm 3 frames
+    /// Orb on its seat, and the `0x89` recording's camera leaves pitch
+    /// `3776` on the first row of arm 4 (left to the next arm's first tick,
+    /// the port's pull ran a pass behind for the whole arm).
     pub(in crate::world::battle::cast_band) fn body_paced_pass_now(
         &mut self,
         entry: u32,
@@ -331,25 +334,38 @@ impl World {
     ) -> Option<legaia_engine_cast::cast_module_camera::ArmDirection> {
         let direct = legaia_engine_cast::cast_module_camera::module_director(entry)?;
         let latched = self.casting.module_cam.victim_slot?;
-        if self.casting.summon_seat_owed.is_some() || self.casting.pending_summon_spawn.is_some() {
-            return None;
-        }
-        // The seat the body's pass moved the creature to (PROT 0911's arm-5
-        // step and lift), which the pass's own cut frames.
-        self.orb_land_deferred_seat();
-        if let Some(c) = self
-            .casting
-            .summon_actor_slot
-            .and_then(|s| self.actors.get(usize::from(s)))
-            .filter(|a| a.active)
-        {
+        // A seat owed to a later arm still holds the pass for the next arm's
+        // first tick.
+        let seating = match self.casting.summon_seat_owed {
+            Some((arm, spell, at)) => {
+                if !legaia_engine_battle_loop::module_seat_arm::seat_due(Some(entry), arm, phase) {
+                    return None;
+                }
+                Some((spell, at))
+            }
+            None => self.casting.pending_summon_spawn,
+        };
+        if let Some((spell, at)) = seating {
             self.casting.module_cam.creature_live =
-                Some(legaia_engine_cast::cast_module_camera::ModuleSeat {
-                    x: c.move_state.world_x,
-                    y: c.move_state.world_y,
-                    z: c.move_state.world_z,
-                    facing: c.battle.facing_angle & 0xFFF,
-                });
+                Some(self.predicted_summon_seat(caster_slot, spell, at));
+        } else {
+            // The seat the body's pass moved the creature to (PROT 0911's
+            // arm-5 step and lift), which the pass's own cut frames.
+            self.orb_land_deferred_seat();
+            if let Some(c) = self
+                .casting
+                .summon_actor_slot
+                .and_then(|s| self.actors.get(usize::from(s)))
+                .filter(|a| a.active)
+            {
+                self.casting.module_cam.creature_live =
+                    Some(legaia_engine_cast::cast_module_camera::ModuleSeat {
+                        x: c.move_state.world_x,
+                        y: c.move_state.world_y,
+                        z: c.move_state.world_z,
+                        facing: c.battle.facing_angle & 0xFFF,
+                    });
+            }
         }
         let seats = self.module_cam_seats(caster_slot, latched);
         let mut st = self.module_cam_with_yaw_base();

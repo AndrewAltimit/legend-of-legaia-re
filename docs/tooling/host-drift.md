@@ -1394,6 +1394,18 @@ the Visual enhancements panel alone. Pinned by
 exactly `OptionRow::in_preset`) and
 `play_toggles::tests::look_and_feel_steps_as_the_native_row`.
 
+### The Picture preset
+
+The second row on the launcher and the `F12` panel and the page's *Picture*
+selector are one switch over the picture filters (texture filter, temporal AA,
+anti-aliasing, sharpening, colour grade, display filter), read back as Crisp,
+Smooth, Scanlines, CRT, LCD or Custom. All three answer through
+`legaia_engine_session::picture_preset`. Temporal AA is read as on or off, so
+a stored DLSS reads as Smooth and a Smooth step keeps it; the upscale quality
+is the player's machine and stays out. Every row it sets is one the Look and
+feel preset speaks for, and Crisp is the look Enhanced resets to. Pinned by
+the kernel's tests and `play_post_fx::picture_tests`.
+
 ## Output level: the field image
 
 The frame-body trace samples what the two worlds hold. The field's texture
@@ -1674,6 +1686,7 @@ an average mesh keyed is still one draw. Across meshes it is the merge:
 | the one exception | Average prims of two placements of one mesh (`semiUnordered`). `town01` places one mesh of 182 average prims three times over one another: ordered, it drew 88 draws a frame under PSX rasterisation against 44, and the host pair drew the same pixels either way |
 | the order | The window's key (clip `w` of the centroid, snapped to a whole `SZ`) and its tie: the entry submitted later first, where the window submits every textured draw's prims and then every untextured draw's |
 | the draws | An entry joins the last batch of its own placement and mode when no batch after that one holds a prim that both overlaps it, by the same test, and is ordered against it. A batch's indices are written past the mesh's semi tail, so a frame without a merge still draws from the tail |
+| the drop shadows | The actors' blobs are screen primitives with a scene sort key (`ScreenPrim::scene_key`). The page stages them right after the backdrops (`play_screen_prim_sorted`: key, run span, NDC box) and hands them to the scene pass (`sortedOverlayHook`); each joins the merge as an average item of its own, drawn through the screen-primitive pass with the scene's flip closed around it. A blob that meets no blend draws after the per-mesh loop |
 
 The usual group is a fight's additive effect stream against its subtractive
 ground shadows. The draw count is the cost, and the snapped-triangle test took
@@ -1939,6 +1952,7 @@ reverse-engineering questions, so they are not on
 | default key layout | Two named layouts in the engine, on purpose: `Mapping::default` natively (`X` Square, `A` Triangle, `S` Circle, `W` R1) and `Mapping::web_default` on the page (`WASD` walks, `X` Circle, `C` Triangle, `V` Square, `E` R1). A map holds one button per key, so the desktop layout and `WASD` walking cannot share a table; Key Config edits either. |
 | output level | Closed: both hosts keep `OptionsState::master_volume` (`0..=100` percent, default `25`) in their options store and sound the finished mix at `pct / 100`; the page folds its site trim into the gain it parks on the output node (`play_page_gain`), and its site-wide sound switch zeroes that node over it. |
 | look-and-feel preset | Closed: the page's *Look and feel* selector is the launcher's row over the same kernel ([above](#the-look-and-feel-preset)). The page keeps Original game only and PlayStation pixel look as boxes too, which the window's `F12` panel also carries live (*Original game only*, *PlayStation pixel look*). |
+| picture preset | Closed: the page's *Picture* selector is the launcher's second row over the same kernel ([above](#the-picture-preset)). |
 | settings panel | Native only by choice: `F12` or `Select` + `Start` is a settings page inside the frame because a window has nowhere else; the page's panel sits beside the canvas. |
 | debug spawn and entry keys | Native only: `F5`, `F`, `G`, `H`, `J` hand-spawn effects, `N` opens the naming prompt, and `K`, `U`, `L`, `O`, `M`, `B` enter a minigame. The page's minigame picker (`play_mg_debug_warp`, and `play_mg_dance_how_to` for `U`'s tutorial floor) and its debug exports are its entries; no retail flow needs a key. |
 | offline Multiplayer screen | Native only: `Tab` out of a room opens a host-or-join screen in the frame, where `play-window` has no other form. The page's Online panel is the same step, and out of a room `Tab` stays the browser's focus key. |

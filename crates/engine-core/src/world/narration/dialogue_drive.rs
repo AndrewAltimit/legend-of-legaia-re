@@ -1847,6 +1847,19 @@ impl World {
         self.npcs.positions.get(&slot).copied()
     }
 
+    /// The clip (`+0x5C`) and cursor (`+0x68`) of the actor a cross-context
+    /// target byte names, which a record's `AD <t> 08` end-latch spin waits
+    /// on: a placement's world-owned cursor, else the clip a script poked on
+    /// an object bind. `None` when `t` names neither, or no clip is bound.
+    ///
+    /// REF: FUN_800204F8
+    pub fn npc_clip_for_target(&self, t: u8) -> Option<(u8, i16)> {
+        self.placement_slot_for_target(t)
+            .and_then(|slot| self.npcs.clip_cursors.get(&slot))
+            .or_else(|| self.props.bank.actor_clip(t))
+            .map(|c| (c.anim_id, c.cursor))
+    }
+
     /// How far the compass-walk leg (`B7` / `C1 <t> b0 b1`) a script armed on
     /// the placement target byte `t` names has run: the spent units the walk
     /// kernel keeps on the actor's `+0x54` (one per vsync, the frame step a

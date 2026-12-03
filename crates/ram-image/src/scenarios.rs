@@ -167,6 +167,14 @@ pub struct Scenario {
     /// harness reproduces by spawning the scene with them raised.
     #[serde(default)]
     pub spawned_under_flags: Vec<u16>,
+    /// System flags that stood when the scene's entry script ran and that
+    /// the entry itself lowered: a card load of the state replays the entry
+    /// on the lowered flags and takes the other arm, so a seeding harness
+    /// raises them for the entry. `doman`'s `P1[0]` clears `0x57F`, then
+    /// raises it again and clears `0x58C` while `0x58C` (the dream marker the
+    /// cook's stay sets) is up.
+    #[serde(default)]
+    pub entered_under_flags: Vec<u16>,
     /// The track a door's op-`0x35` sub-op `6` kept sounding into this scene
     /// from the one before, under the scene's own track word: history a card
     /// load does not replay, which a seeding harness starts before the entry

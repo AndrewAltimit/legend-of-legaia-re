@@ -394,3 +394,42 @@ fn ext_0x29_writes_and_ramps_the_floor_ladder() {
     let _ = world.step_move_vm(0, &bc);
     assert_eq!(world.terrain.floor_height_lut[0], 0);
 }
+
+/// Op `0x3B` on the field reads the placement's own position, where its
+/// walk writes it (`0x801D48C4..0x801D48F8`), not the context's seat:
+/// `map03`'s smoke spawner stands on the object crossing the map.
+#[test]
+fn ext_scene_actor_lookup_reads_a_walking_placement_live() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let mut world = World {
+        mode: legaia_engine_mode::mode::SceneMode::Field,
+        ..World::default()
+    };
+    world.actors[0].active = true;
+    // Partition-0 count `25`: `op[2] = 0` names script id `26`.
+    let mut man = vec![0u8; 0x24];
+    man[0x22] = 25;
+    world.field_vm.channels_man = Some(std::sync::Arc::new(man));
+    world.field_vm.channels = vec![FieldChannel {
+        placement_index: 26,
+        ctx: FieldCtx {
+            script_id: 26,
+            world_x: 8256,
+            world_y: (-900i16) as u16,
+            world_z: 1472,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    world.npcs.positions.insert(26, (8256, 6304));
+    let bc = vec![0x002F, 0x003B, 0x0000, 0x0000, 0xAAAA, 0xAAAA, 0xAAAA];
+    world.set_move_bytecode(0, Some(bc.clone()));
+    let _ = world.step_move_vm(0, &bc);
+    assert_eq!(world.move_vm.bytecode[0][4], 8256u16);
+    assert_eq!(world.move_vm.bytecode[0][5], (-900i16) as u16);
+    assert_eq!(world.move_vm.bytecode[0][6], 6304u16);
+}

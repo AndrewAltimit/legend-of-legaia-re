@@ -124,7 +124,7 @@ Needs a current stable Rust toolchain; on Linux also ALSA and udev headers and `
 cargo build --release          # every binary lands in target/release/
 ```
 
-`legaia-relay` and `pcsxr-state` are built here but not shipped in the release archives. The browser pages need their own build: [run the browser version locally](docs/guides/playing-and-viewing.md#10-run-the-browser-version-locally).
+`legaia-relay`, `pcsxr-state`, `retail-exec` and `note-trace` are built here but not shipped in the release archives. The browser pages need their own build: [run the browser version locally](docs/guides/playing-and-viewing.md#10-run-the-browser-version-locally).
 
 ### The commands worth knowing
 

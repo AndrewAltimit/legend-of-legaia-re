@@ -1248,16 +1248,36 @@ impl World {
     }
 
     pub(in crate::world) fn tick_battle_impact_fx(&mut self) {
-        // Passes a monster stands dead and idle before the tint pass puts it
-        // into the defeat fade itself (see the stand-in below).
-        const DEAD_IDLE_FADE_PASSES: u8 = 8;
-        use legaia_engine_battle_vm::battle_formulas::{FadeInputs, TintWords, tint_sm_step};
         // The tag-`0x67` ribbon is a per-frame call in retail: re-derived
         // below every tick, so it drops the frame the window closes.
         self.battle.clip_ribbon = None;
         if self.mode != SceneMode::Battle {
             return;
         }
+        self.tick_battle_tint_sm(None);
+        self.tick_battle_defeat_sink();
+        // On retail's cadence the draw that closes the pass sheds the puffs
+        // (`World::tick_battle_anim_pass`), after the advance and the walk.
+        if !self.toggles.battle_sm_frame_cadence {
+            self.emit_battle_burn_sprites(8);
+        }
+        self.tick_jette_shatter_hook();
+        // On retail's cadence the clip pass reads the cursor the pass's
+        // advance left (`World::tick_battle_anim_pass`).
+        if !self.toggles.battle_sm_frame_cadence {
+            self.tick_battle_clip_arms();
+        }
+    }
+
+    /// The per-actor arms of the presentation tint SM `FUN_80050120` over
+    /// every seated battle actor, or over `only` (the seat pass's new
+    /// creature, [`Self::seat_summon_actor`]).
+    // REF: FUN_80050120 (the per-actor walk; the arms are `tint_sm_step`)
+    pub(in crate::world) fn tick_battle_tint_sm(&mut self, only: Option<usize>) {
+        // Passes a monster stands dead and idle before the tint pass puts it
+        // into the defeat fade itself (see the stand-in below).
+        const DEAD_IDLE_FADE_PASSES: u8 = 8;
+        use legaia_engine_battle_vm::battle_formulas::{FadeInputs, TintWords, tint_sm_step};
         // Whether each actor's reaction channel holds its knockdown entry
         // `+0x1F1` (which is the flinch entry on an actor without one).
         // Per actor: `Some(true)` with the knockdown playing on the reaction
@@ -1287,6 +1307,9 @@ impl World {
         for (i, (a, (on_knockdown, cached_knockdown))) in
             self.actors.iter_mut().zip(knockdown).enumerate()
         {
+            if only.is_some_and(|o| o != i) {
+                continue;
+            }
             // `+0x22C == 0` (no battle record) skips the slot.
             if !a.active {
                 continue;
@@ -1386,18 +1409,6 @@ impl World {
                     legaia_engine_battle_vm::battle_action::ActorFlags::WINDUP_DONE,
                 );
             }
-        }
-        self.tick_battle_defeat_sink();
-        // On retail's cadence the draw that closes the pass sheds the puffs
-        // (`World::tick_battle_anim_pass`), after the advance and the walk.
-        if !self.toggles.battle_sm_frame_cadence {
-            self.emit_battle_burn_sprites(8);
-        }
-        self.tick_jette_shatter_hook();
-        // On retail's cadence the clip pass reads the cursor the pass's
-        // advance left (`World::tick_battle_anim_pass`).
-        if !self.toggles.battle_sm_frame_cadence {
-            self.tick_battle_clip_arms();
         }
     }
 

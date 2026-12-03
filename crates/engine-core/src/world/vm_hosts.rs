@@ -624,11 +624,18 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
                 .channels
                 .iter()
                 .find(|c| c.ctx.script_id == id)?;
-            return Some([
-                ch.ctx.world_x as i16,
-                ch.ctx.world_y as i16,
-                ch.ctx.world_z as i16,
-            ]);
+            // Retail reads the actor's own `+0x14 / +0x16 / +0x18`
+            // (`0x801D48C4..0x801D48F8`), where its walk writes each frame;
+            // the port's walking placement keeps its live `(X, Z)` in
+            // `npcs.positions` and leaves the context on its seat.
+            // `map03`'s smoke rose off the crossing object's MAN seat
+            // `(8256, 1472)` while the object walked on past `z 6300`.
+            let live = (!ch.object_bind)
+                .then(|| u8::try_from(ch.placement_index).ok())
+                .flatten()
+                .and_then(|slot| self.world.npcs.positions.get(&slot).copied());
+            let (x, z) = live.unwrap_or((ch.ctx.world_x as i16, ch.ctx.world_z as i16));
+            return Some([x, ch.ctx.world_y as i16, z]);
         }
         let actor_slot = *self.world.party.party_actor_slots.get(slot as usize)?;
         let actor_slot = actor_slot? as usize;

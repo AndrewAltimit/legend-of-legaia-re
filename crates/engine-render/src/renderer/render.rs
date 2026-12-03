@@ -14,6 +14,11 @@ pub use capture::*;
 const NORMALISED: &str =
     "RenderTarget::SceneWithScreenPrims is rebound to Scene before these matches";
 
+/// The blend-list `draw_index` of a scene-sorted screen primitive
+/// (`Renderer::screen_overlay_sorted`): its `first_index` is the primitive's
+/// index in that list.
+const SORTED_OVERLAY_DRAW: u32 = u32::MAX;
+
 impl Renderer {
     /// Render the scene. Dispatches by [`RenderTarget`]:
     /// * `Clear` - clear to dark gray, no draws.
@@ -566,7 +571,15 @@ impl Renderer {
                             .color_draws
                             .iter()
                             .any(|d| d.mesh.has_semi_prims() || forced(d.cue).is_some());
-                    if self.semi_blend.get() && any_semi {
+                    // The composited primitives retail links into the same
+                    // table (the actors' drop shadows) sort in with them.
+                    let sorted_overlay = self.screen_overlay_sorted.borrow();
+                    let sorted_overlay: &[_] = if composite_overlay {
+                        &sorted_overlay
+                    } else {
+                        &[]
+                    };
+                    if self.semi_blend.get() && (any_semi || !sorted_overlay.is_empty()) {
                         rp.set_blend_constant(self.mode0_blend_color());
                         let color_base =
                             scene.draws.len() as u32 + scene.overlay_lines.is_some() as u32;
@@ -644,6 +657,28 @@ impl Renderer {
                                 draw.mesh.semi_prims(),
                             );
                         }
+                        // Staged in draw order: a tie draws the earlier
+                        // entry first, so it takes the higher `seq`.
+                        let seq_top = (list.len() + sorted_overlay.len()) as u32;
+                        for (i, o) in sorted_overlay.iter().enumerate() {
+                            // One wholly off the screen draws nothing, so it
+                            // splits no run of the scene's.
+                            if o.tris
+                                .as_ref()
+                                .is_some_and(legaia_render_kernels::screen_prim::quad_off_screen)
+                            {
+                                continue;
+                            }
+                            list.push(psx_blend::BlendListEntry {
+                                key: o.key,
+                                seq: seq_top - 1 - i as u32,
+                                untextured: false,
+                                draw_index: SORTED_OVERLAY_DRAW,
+                                mode: 0,
+                                first_index: i as u32,
+                                count: 1,
+                            });
+                        }
                         psx_blend::sort_blend_list(&mut list);
                         // Emit with state caching: rebind buffers + uniform
                         // offset only when the owning draw changes, switch
@@ -652,7 +687,39 @@ impl Renderer {
                         // (`coalesce_sorted`).
                         let mut bound_draw: Option<(bool, u32)> = None;
                         let mut bound_pipe: Option<(bool, u8)> = None;
+                        // The scene-sorted primitives the order draws back
+                        // to back, drawn as one stretch when a scene draw or
+                        // the end comes. Between two of its pieces lie only
+                        // primitives left out as off the screen, which draw
+                        // nothing wherever they go.
+                        let mut overlay_stretch: Option<std::ops::Range<usize>> = None;
+                        let flush_overlays =
+                            |rp: &mut wgpu::RenderPass<'_>,
+                             stretch: &mut Option<std::ops::Range<usize>>| {
+                                let Some(r) = stretch.take() else {
+                                    return false;
+                                };
+                                self.draw_screen_overlay_sorted(rp, scene.vram, r);
+                                // The overlay pipeline rebound group 0 and the
+                                // buffers; the scene draws after it bind
+                                // theirs again.
+                                rp.set_bind_group(1, &scene.vram.bind_group, &[]);
+                                rp.set_bind_group(2, &self.scene_lights_bg, &[]);
+                                true
+                            };
                         psx_blend::coalesce_sorted(&list, |head, start, count| {
+                            if head.draw_index == SORTED_OVERLAY_DRAW {
+                                let (start, count) = (start as usize, count as usize);
+                                overlay_stretch = Some(match overlay_stretch.take() {
+                                    Some(r) => r.start..start + count,
+                                    None => start..start + count,
+                                });
+                                return;
+                            }
+                            if flush_overlays(&mut rp, &mut overlay_stretch) {
+                                bound_draw = None;
+                                bound_pipe = None;
+                            }
                             let draw_key = (head.untextured, head.draw_index);
                             if bound_draw != Some(draw_key) {
                                 let (vbuf, ibuf, off) = if head.untextured {
@@ -683,6 +750,7 @@ impl Renderer {
                             }
                             rp.draw_indexed(start..start + count, 0, 0..1);
                         });
+                        flush_overlays(&mut rp, &mut overlay_stretch);
                     }
                     // Enhanced lighting's glow sprites (halos + light shafts):
                     // additive, depth-tested, after every opaque and blended

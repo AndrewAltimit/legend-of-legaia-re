@@ -502,8 +502,8 @@ pub(super) fn run_one(
                     // never read, and the gate's record never reaches its
                     // phase by the deadline. A harness seat.
                     env.push(("LEGAIA_DIAG_IMMEDIATE_PAD", "1".to_string()));
-                    // A gate on the player's clip latch is met on the RAM's
-                    // cursor, and a text gate mid-page on the RAM's pager
+                    // A gate on a clip latch (the player's or another
+                    // actor's) is met on the RAM's cursor, and a text gate mid-page on the RAM's pager
                     // phase, neither with a wait to take the lag off: the
                     // child takes the frame `display_lag` ticks back, while
                     // the record it replays already ran.
@@ -521,6 +521,15 @@ pub(super) fn run_one(
                         && let Some(s) = retail.scripts.running.first()
                     {
                         env.push(("LEGAIA_SEAT_SPRITE_WAIT", s.wait.max(0).to_string()));
+                        env.push((
+                            "LEGAIA_SEAT_SPRITES",
+                            legaia_engine_effects::screen_fx::SpriteSeat::list_to_env(
+                                &super::displayed_sprite_seats(
+                                    &retail.sprite_seats,
+                                    retail.scripts.display_lag,
+                                ),
+                            ),
+                        ));
                     }
                     env.extend(retail.seat_env(opts.out_dir, &entry.label));
                     if let Some(n) = retail.hud_countdown {

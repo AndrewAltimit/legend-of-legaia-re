@@ -402,10 +402,26 @@ const VBLANK_HANDLER_X100: i64 = 1100;
 /// vblank handler.
 pub const SCORE_NOTE_ON_CYCLES: i64 = 4_935;
 
+/// What a note-on costs a PCSX-Redux film's frame past
+/// [`SCORE_NOTE_ON_CYCLES`], the interpreter's price of its calls. Read off
+/// the frame-cost films (`13,428` game frames under the `0x2D0` rung): each
+/// frame's measured time less the model's price, less its film's median
+/// over frames that span no note, against the note-ons of the vblanks the
+/// frame's time spans, rises `0.43` hblanks a note (the median ratio over
+/// the `774` frames with a burst; `0.45` by least squares, which the few
+/// eight-note frames pull up), with a spread of about `5` hblanks a frame
+/// at any count. The films measure the whole
+/// interrupt on the emulator's clock, as [`FRAME_INTERRUPT_X100`] is read,
+/// so this is the same scale's share of a note that the profiled calls do
+/// not see.
+pub const SCORE_NOTE_ON_FILM_EXCESS_CYCLES: i64 = 925;
+
 /// What `n` note-ons in one vblank add to the frame that spans it, in
-/// hblanks x 100 ([`SCORE_NOTE_ON_CYCLES`]).
+/// hblanks x 100 ([`SCORE_NOTE_ON_CYCLES`] plus
+/// [`SCORE_NOTE_ON_FILM_EXCESS_CYCLES`]).
 pub fn score_note_ons_x100(n: u32) -> i64 {
-    i64::from(n) * SCORE_NOTE_ON_CYCLES * 10_000 / CYCLES_PER_HBLANK_X100
+    i64::from(n) * (SCORE_NOTE_ON_CYCLES + SCORE_NOTE_ON_FILM_EXCESS_CYCLES) * 10_000
+        / CYCLES_PER_HBLANK_X100
 }
 
 /// The interrupt time, in hblanks x 100, of a frame whose work is
@@ -936,12 +952,13 @@ mod tests {
     }
 
     /// Ten note-ons in one vblank: `korout_field_door_hop`'s burst, about
-    /// `23` hblanks of score calc on the interpreter's scale.
+    /// `23` hblanks of score calc on the interpreter's scale and `4.5` more
+    /// on the films'.
     #[test]
     fn a_note_burst_prices_its_note_ons() {
         assert_eq!(score_note_ons_x100(0), 0);
         let ten = score_note_ons_x100(10);
-        assert!((2_250..=2_350).contains(&ten), "{ten}");
+        assert!((2_700..=2_800).contains(&ten), "{ten}");
     }
 
     /// A player behind the near reject draws nothing: `garmel`'s Zeto

@@ -190,16 +190,43 @@ impl ScreenQuad {
 /// so a corner at a mesh vertex's depth compares equal to it.
 ///
 /// Stored as `f32` bit patterns so the primitive types keep `Eq`.
+///
+/// A quad may also carry a **scene sort key** ([`Self::with_scene_key`]): the
+/// depth retail links it at, on the scale the hosts key their blended 3D
+/// primitives by (the mesh frame's clip `w`). Such a quad is not composited
+/// after the 3D pass but sorted into its semi-transparent primitives
+/// ([`split_scene_sorted`]), because retail's ordering table interleaves the
+/// two: an additive effect linked nearer than the quad draws over it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CornerDepth([u32; 4]);
+pub struct CornerDepth {
+    bits: [u32; 4],
+    scene_key: Option<u32>,
+}
 
 impl CornerDepth {
     pub fn new(depth: [f32; 4]) -> Self {
-        Self(depth.map(f32::to_bits))
+        Self {
+            bits: depth.map(f32::to_bits),
+            scene_key: None,
+        }
     }
 
     pub fn get(&self) -> [f32; 4] {
-        self.0.map(f32::from_bits)
+        self.bits.map(f32::from_bits)
+    }
+
+    /// The same depth, sorted into the scene's blended primitives at view
+    /// depth `key` (see the type docs).
+    pub fn with_scene_key(self, key: f32) -> Self {
+        Self {
+            scene_key: Some(key.to_bits()),
+            ..self
+        }
+    }
+
+    /// The scene sort key, when the quad carries one.
+    pub fn scene_key(&self) -> Option<f32> {
+        self.scene_key.map(f32::from_bits)
     }
 }
 
@@ -276,6 +303,17 @@ impl ScreenPrim {
         depth.is_some_and(|d| d.get().iter().all(|&z| z >= 1.0))
     }
 
+    /// The view depth this primitive sorts at among the scene's blended 3D
+    /// primitives ([`CornerDepth::with_scene_key`]), `None` for a primitive
+    /// composited after the 3D pass.
+    pub fn scene_key(&self) -> Option<f32> {
+        let depth = match self {
+            ScreenPrim::Textured(q) => q.depth,
+            ScreenPrim::Flat(q) => q.depth,
+        };
+        depth.and_then(|d| d.scene_key())
+    }
+
     /// Whether this primitive samples any texel of the VRAM rect
     /// `(x, y, w, h)`: a textured quad whose page-relative UV box, placed on
     /// its texture page at the page's colour depth, overlaps the rect. Flat
@@ -320,6 +358,15 @@ impl ScreenPrim {
 /// the 3D scene and the second after it.
 pub fn split_backdrop(prims: &[ScreenPrim]) -> (Vec<ScreenPrim>, Vec<ScreenPrim>) {
     prims.iter().cloned().partition(|p| p.is_backdrop())
+}
+
+/// Split a list into its scene-sorted primitives ([`ScreenPrim::scene_key`])
+/// and the rest, each in its original order. A host that sorts its blended 3D
+/// primitives far to near draws the first list inside that sort, at each
+/// primitive's key; a host that does not draws both after the 3D pass, as
+/// one list.
+pub fn split_scene_sorted(prims: &[ScreenPrim]) -> (Vec<ScreenPrim>, Vec<ScreenPrim>) {
+    prims.iter().cloned().partition(|p| p.scene_key().is_some())
 }
 
 /// Which pipeline draws a run of quads.
@@ -431,36 +478,39 @@ pub fn fog_puff_prim(
 /// One cell of a field actor's drop shadow as the `POLY_FT4` retail's
 /// `FUN_8001C394` links: textured, semi-transparent, texture-blended
 /// (command `0x2E`, colour `0x808080`), texpage `0x001F` - ABR 0, so the
-/// blob's grey averages with the ground under it. The fields are the
-/// engine-core `drop_shadow::DropShadowQuad` both hosts take from
+/// blob's grey averages with the ground under it. The cell is the
+/// `drop_shadow::DropShadowQuad` both hosts take from
 /// `World::field_drop_shadows`; both wrap through this so the blend class and
 /// vertex order cannot differ.
 ///
-/// `depth` is the cell's per-corner scene depth ([`CornerDepth`]): retail's
+/// Its `depth` is the per-corner scene depth ([`CornerDepth`]): retail's
 /// blob sorts behind the actor standing on it and in front of the far-bucket
 /// ground, which a host with a depth buffer gets by testing it against the
 /// scene it already drew ([`FLAG_DEPTH_TESTED`]).
 ///
+/// Its `scene_key` is the depth of the cell's link (the `+0xA0` bias
+/// included) as the mesh frame's clip `w`, which sorts it among the scene's blended primitives
+/// ([`CornerDepth::with_scene_key`]): retail links the blob into the same
+/// table as every effect packet, so an additive effect nearer than the blob
+/// lands over it and one farther lands under it.
+///
 /// REF: FUN_8001C394
-pub fn drop_shadow_prim(
-    xy: [(i16, i16); 4],
-    uv: [(u8, u8); 4],
-    clut: u16,
-    tpage: u16,
-    rgb: [u8; 3],
-    ot_index: u32,
-    depth: Option<[f32; 4]>,
-) -> ScreenPrim {
+pub fn drop_shadow_prim(cell: &crate::drop_shadow::DropShadowQuad) -> ScreenPrim {
+    let depth = cell.depth.map(|d| {
+        let d = CornerDepth::new(d);
+        cell.scene_key.map_or(d, |k| d.with_scene_key(k))
+    });
+    let rgb = cell.rgb;
     ScreenPrim::Textured(ScreenQuad {
-        xy,
-        uv,
-        clut,
-        tpage,
+        xy: cell.xy,
+        uv: cell.uv,
+        clut: cell.clut,
+        tpage: cell.tpage,
         color: (u32::from(rgb[0]) << 16) | (u32::from(rgb[1]) << 8) | u32::from(rgb[2]),
         gouraud: None,
         semi_transparent: true,
-        ot_index,
-        depth: depth.map(CornerDepth::new),
+        ot_index: cell.ot_index,
+        depth,
     })
 }
 
@@ -1041,20 +1091,77 @@ pub fn build_geometry_widened(
     let mut geo = build_geometry_in_order(prims, &order, surf_w, surf_h);
     let span = surf_w as i32;
     for (k, &pi) in order.iter().enumerate() {
-        let edge = reaches_display_edge(&prims[pi], span);
-        let xs = prims[pi].corners().map(|c| c.0 as i32);
-        for (i, v) in geo.vertices.iter_mut().skip(k * 4).take(4).enumerate() {
-            if !edge[i] {
-                v.pos[0] /= widen;
-            } else if xs[i] <= 0 {
-                v.pos[0] = v.pos[0].min(-1.0);
-            } else {
-                v.pos[0] = v.pos[0].max(1.0);
-            }
-        }
+        widen_quad(&mut geo.vertices[k * 4..], &prims[pi], span, widen);
     }
     batch_runs(&mut geo);
     geo
+}
+
+/// Place one built quad's four corners (`verts[..4]`) in a viewport `widen`
+/// times wider than the stage ([`build_geometry_widened`]).
+fn widen_quad(verts: &mut [ScreenVertex], prim: &ScreenPrim, span: i32, widen: f32) {
+    let edge = reaches_display_edge(prim, span);
+    let xs = prim.corners().map(|c| c.0 as i32);
+    for (i, v) in verts.iter_mut().take(4).enumerate() {
+        if !edge[i] {
+            v.pos[0] /= widen;
+        } else if xs[i] <= 0 {
+            v.pos[0] = v.pos[0].min(-1.0);
+        } else {
+            v.pos[0] = v.pos[0].max(1.0);
+        }
+    }
+}
+
+/// Append `prims` to `geo` one run each, in list order: what building each
+/// primitive alone with [`build_geometry_widened`] and appending its tail
+/// gives, without the build's per-call lists. A host staging primitives it
+/// draws one at a time (the scene-sorted ones, [`split_scene_sorted`]) calls
+/// it once a frame. `each(k, runs)` receives primitive `k`'s span of
+/// `geo.runs`.
+pub fn append_geometry_each(
+    geo: &mut OverlayGeometry,
+    prims: &[ScreenPrim],
+    surf_w: u32,
+    surf_h: u32,
+    widen: f32,
+    mut each: impl FnMut(usize, std::ops::Range<usize>),
+) {
+    let (sw, sh) = (surf_w.max(1) as f32, surf_h.max(1) as f32);
+    let extra = (surf_w as f32 * (widen - 1.0) / 2.0).ceil() as i16;
+    geo.vertices.reserve(prims.len() * 4);
+    geo.indices.reserve(prims.len() * 6);
+    geo.runs.reserve(prims.len());
+    for (k, p) in prims.iter().enumerate() {
+        let from = geo.runs.len();
+        let one = std::slice::from_ref(p);
+        if widen > 1.0
+            && !crate::cast_colour_wash::scanline_margin_strips(one, extra, surf_w as i16)
+                .is_empty()
+        {
+            // A wash strip grows margin strips of its own: the full build.
+            let tail = build_geometry_widened(one, surf_w, surf_h, widen);
+            let (vbase, ibase) = (geo.vertices.len() as u32, geo.indices.len() as u32);
+            geo.vertices.extend(tail.vertices);
+            geo.indices.extend(tail.indices.iter().map(|i| i + vbase));
+            geo.runs.extend(tail.runs.into_iter().map(|mut r| {
+                r.index_start += ibase;
+                r
+            }));
+        } else {
+            let (vstart, run_start) = (geo.vertices.len(), geo.indices.len() as u32);
+            push_prim(&mut geo.vertices, &mut geo.indices, p, sw, sh);
+            if widen > 1.0 {
+                widen_quad(&mut geo.vertices[vstart..], p, surf_w as i32, widen);
+            }
+            geo.runs.push(DrawRun {
+                class: p.blend_class(),
+                index_start: run_start,
+                index_count: geo.indices.len() as u32 - run_start,
+            });
+        }
+        each(k, from..geo.runs.len());
+    }
 }
 
 /// Which of an untextured primitive's corners are drawn to the display's
@@ -1207,6 +1314,63 @@ pub(crate) fn build_geometry_ordered(
     build_geometry_in_order(prims, &order_primitives(prims), surf_w, surf_h)
 }
 
+/// Push one primitive's quad onto `verts` / `idx` (the build's per-primitive
+/// step, shared by [`build_geometry_in_order`] and [`append_geometry_each`]).
+fn push_prim(
+    verts: &mut Vec<ScreenVertex>,
+    idx: &mut Vec<u32>,
+    prim: &ScreenPrim,
+    sw: f32,
+    sh: f32,
+) {
+    match prim {
+        ScreenPrim::Textured(q) => push_quad(
+            verts,
+            idx,
+            q.xy,
+            q.uv,
+            [q.clut as u32, q.tpage as u32],
+            match q.gouraud {
+                Some(c) => std::array::from_fn(|i| tex_mod_factor(c[i])),
+                None => [tex_mod_factor(q.color); 4],
+            },
+            if q.gouraud.is_some() {
+                FLAG_TEXTURED | FLAG_GOURAUD
+            } else {
+                FLAG_TEXTURED
+            },
+            q.depth,
+            sw,
+            sh,
+        ),
+        ScreenPrim::Flat(q) => {
+            let corner = |c: [u8; 4]| {
+                [
+                    c[0] as f32 / 255.0,
+                    c[1] as f32 / 255.0,
+                    c[2] as f32 / 255.0,
+                    c[3] as f32 / 255.0,
+                ]
+            };
+            push_quad(
+                verts,
+                idx,
+                q.xy,
+                [(0, 0); 4],
+                [0, 0],
+                match q.gouraud {
+                    Some(g) => std::array::from_fn(|i| corner(g[i])),
+                    None => [flat_gpu_color(q.color); 4],
+                },
+                if q.gouraud.is_some() { FLAG_GOURAUD } else { 0 },
+                q.depth,
+                sw,
+                sh,
+            )
+        }
+    }
+}
+
 /// [`build_geometry_ordered`] over an [`order_primitives`] order the caller
 /// already holds.
 fn build_geometry_in_order(
@@ -1225,52 +1389,7 @@ fn build_geometry_in_order(
     for &pi in order {
         let class = prims[pi].blend_class();
         let run_start = idx.len() as u32;
-        match &prims[pi] {
-            ScreenPrim::Textured(q) => push_quad(
-                &mut verts,
-                &mut idx,
-                q.xy,
-                q.uv,
-                [q.clut as u32, q.tpage as u32],
-                match q.gouraud {
-                    Some(c) => std::array::from_fn(|i| tex_mod_factor(c[i])),
-                    None => [tex_mod_factor(q.color); 4],
-                },
-                if q.gouraud.is_some() {
-                    FLAG_TEXTURED | FLAG_GOURAUD
-                } else {
-                    FLAG_TEXTURED
-                },
-                q.depth,
-                sw,
-                sh,
-            ),
-            ScreenPrim::Flat(q) => {
-                let corner = |c: [u8; 4]| {
-                    [
-                        c[0] as f32 / 255.0,
-                        c[1] as f32 / 255.0,
-                        c[2] as f32 / 255.0,
-                        c[3] as f32 / 255.0,
-                    ]
-                };
-                push_quad(
-                    &mut verts,
-                    &mut idx,
-                    q.xy,
-                    [(0, 0); 4],
-                    [0, 0],
-                    match q.gouraud {
-                        Some(g) => std::array::from_fn(|i| corner(g[i])),
-                        None => [flat_gpu_color(q.color); 4],
-                    },
-                    if q.gouraud.is_some() { FLAG_GOURAUD } else { 0 },
-                    q.depth,
-                    sw,
-                    sh,
-                )
-            }
-        }
+        push_prim(&mut verts, &mut idx, &prims[pi], sw, sh);
         let added = idx.len() as u32 - run_start;
         match runs.last_mut() {
             Some(last) if last.class == class => last.index_count += added,
@@ -1287,6 +1406,113 @@ fn build_geometry_in_order(
         indices: idx,
         runs,
     }
+}
+
+/// One staged quad's two triangles in NDC, as its run draws them: the shape
+/// [`merge_disjoint_runs`] tests for a shared pixel.
+pub type QuadTris = [[f32; 2]; 6];
+
+/// Append `runs` to `out` in order, extending the last run where the picture
+/// allows: a run joins it when it is of the same class, starts where it ends
+/// in the index buffer, carries its quad's triangles (`runs`' second field,
+/// [`run_tris`]), and - semi-transparent - none of them overlaps a triangle
+/// already in it. A semi run draws in two passes (STP-clear texels, then the
+/// blend), so quads that share no pixel draw the same in one run as in two;
+/// opaque quads draw in order within one draw as across several. Overlap is
+/// the triangles' interiors (a separating axis), so two cells of one drop
+/// shadow that only share an edge merge: the rasteriser's fill rule gives
+/// each pixel on it to one of them either way. A host drawing primitives
+/// staged one run each (the scene-sorted ones, [`append_geometry_each`])
+/// draws a stretch of them with one draw per merged run. `chain` is working
+/// storage.
+pub fn merge_disjoint_runs(
+    runs: impl IntoIterator<Item = (DrawRun, Option<QuadTris>)>,
+    out: &mut Vec<DrawRun>,
+    chain: &mut Vec<QuadTris>,
+) {
+    let mut open = false;
+    for (r, tris) in runs {
+        if open
+            && let Some(t) = tris
+            && let Some(last) = out.last_mut()
+            && last.class == r.class
+            && last.index_start + last.index_count == r.index_start
+            && (r.class == BlendClass::Opaque || !chain.iter().any(|c| quads_meet(c, &t)))
+        {
+            last.index_count += r.index_count;
+            chain.push(t);
+            continue;
+        }
+        out.push(r);
+        chain.clear();
+        chain.extend(tris);
+        open = tris.is_some();
+    }
+}
+
+/// The two triangles of a run that draws one quad (six indices), `None` for
+/// any other run.
+pub fn run_tris(geo: &OverlayGeometry, run: &DrawRun) -> Option<QuadTris> {
+    if run.index_count != 6 {
+        return None;
+    }
+    let i = run.index_start as usize;
+    let idx = geo.indices.get(i..i + 6)?;
+    let mut out = [[0.0; 2]; 6];
+    for (o, &v) in out.iter_mut().zip(idx) {
+        *o = geo.vertices.get(v as usize)?.pos;
+    }
+    Some(out)
+}
+
+/// Whether a staged quad lies wholly off the clip square, so draws no pixel.
+pub fn quad_off_screen(q: &QuadTris) -> bool {
+    tri_off_screen(&[q[0], q[1], q[2]]) && tri_off_screen(&[q[3], q[4], q[5]])
+}
+
+/// Whether a triangle lies wholly off the clip square (all its corners past
+/// one of its edges), so draws no pixel.
+fn tri_off_screen(t: &[[f32; 2]; 3]) -> bool {
+    (0..2).any(|k| t.iter().all(|v| v[k] >= 1.0) || t.iter().all(|v| v[k] <= -1.0))
+}
+
+/// Whether two quads' triangles share interior (touching is not sharing).
+fn quads_meet(a: &QuadTris, b: &QuadTris) -> bool {
+    let tri = |q: &QuadTris, k: usize| [q[k * 3], q[k * 3 + 1], q[k * 3 + 2]];
+    (0..2).any(|i| (0..2).any(|j| tris_meet(&tri(a, i), &tri(b, j))))
+}
+
+/// Whether two triangles' interiors meet: no edge normal of either separates
+/// them, projections that only touch counting as separated. A triangle wholly
+/// off the clip square or of zero area draws no pixel and meets nothing; a
+/// corner that is not finite meets everything.
+fn tris_meet(a: &[[f32; 2]; 3], b: &[[f32; 2]; 3]) -> bool {
+    if a.iter().chain(b).flatten().any(|c| !c.is_finite()) {
+        return true;
+    }
+    // A triangle wholly off the clip square draws no pixel.
+    if tri_off_screen(a) || tri_off_screen(b) {
+        return false;
+    }
+    let span = |t: &[[f32; 2]; 3], n: [f32; 2]| {
+        t.iter()
+            .map(|v| v[0] * n[0] + v[1] * n[1])
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), x| {
+                (lo.min(x), hi.max(x))
+            })
+    };
+    for t in [a, b] {
+        for i in 0..3 {
+            let (p, q) = (t[i], t[(i + 1) % 3]);
+            let n = [q[1] - p[1], p[0] - q[0]];
+            let (alo, ahi) = span(a, n);
+            let (blo, bhi) = span(b, n);
+            if ahi <= blo || bhi <= alo {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// Merge an ordered overlay's [`DrawRun`]s where the picture allows: a host
@@ -1615,6 +1841,41 @@ mod tests {
     /// A far-plane quad (the colour wash's band) is a backdrop and splits
     /// out ahead of the rest, order kept; a depth-less or nearer quad is not.
     #[test]
+    fn drop_shadow_cells_with_a_key_sort_into_the_scene() {
+        let cell = |key: Option<f32>, ot: u32| {
+            drop_shadow_prim(&crate::drop_shadow::DropShadowQuad {
+                xy: [(0, 0), (8, 0), (0, 8), (8, 8)],
+                uv: [(0xE0, 0), (0xE7, 0), (0xE0, 7), (0xE7, 7)],
+                clut: 0x7F86,
+                tpage: 0x001F,
+                rgb: [0x80; 3],
+                ot_index: ot,
+                depth: Some([0.25; 4]),
+                scene_key: key,
+            })
+        };
+        let prims = [
+            cell(None, 3),
+            cell(Some(812.0), 203),
+            cell(Some(790.0), 197),
+        ];
+        assert_eq!(prims[0].scene_key(), None);
+        assert_eq!(prims[1].scene_key(), Some(812.0));
+        // The key leaves the depth test alone.
+        let depth = |p: &ScreenPrim| match p {
+            ScreenPrim::Textured(q) => q.depth.map(|d| d.get()),
+            ScreenPrim::Flat(q) => q.depth.map(|d| d.get()),
+        };
+        assert_eq!(depth(&prims[1]), Some([0.25; 4]));
+        let (sorted, rest) = split_scene_sorted(&prims);
+        assert_eq!(
+            sorted.iter().map(|p| p.ot_index()).collect::<Vec<_>>(),
+            [203, 197]
+        );
+        assert_eq!(rest.iter().map(|p| p.ot_index()).collect::<Vec<_>>(), [3]);
+    }
+
+    #[test]
     fn far_plane_quads_split_out_as_backdrops() {
         let quad = |depth: Option<[f32; 4]>, ot: u32| {
             ScreenPrim::Flat(FlatQuad {
@@ -1744,6 +2005,104 @@ mod tests {
             ot_index: ot,
             depth: None,
         })
+    }
+
+    /// [`append_geometry_each`] stages what building each primitive alone and
+    /// appending its tail stages, at the stage width and widened, with each
+    /// primitive's run span reported in order.
+    #[test]
+    fn append_each_matches_one_build_per_primitive() {
+        let mut prims: Vec<ScreenPrim> = (0..4)
+            .map(|i| {
+                let mut p = tex(100 - i * 10);
+                if let ScreenPrim::Textured(q) = &mut p {
+                    let x = 10 * i as i16;
+                    q.xy = [(x, 0), (x + 8, 0), (x, 8), (x + 8, 8)];
+                }
+                p
+            })
+            .collect();
+        prims.push(ScreenPrim::Flat(FlatQuad {
+            xy: [(0, 0), (320, 0), (0, 16), (320, 16)],
+            color: [0, 0, 0, 255],
+            gouraud: None,
+            semi_transparent: false,
+            abr_mode: 0,
+            ot_index: 1,
+            depth: None,
+        }));
+        for widen in [1.0, 1.333] {
+            let mut want = build_geometry_widened(&prims[..1], 320, 240, widen);
+            let mut spans_want = Vec::new();
+            spans_want.push(0..want.runs.len());
+            for p in &prims[1..] {
+                let tail = build_geometry_widened(std::slice::from_ref(p), 320, 240, widen);
+                let (vbase, ibase) = (want.vertices.len() as u32, want.indices.len() as u32);
+                let from = want.runs.len();
+                want.vertices.extend(tail.vertices);
+                want.indices.extend(tail.indices.iter().map(|i| i + vbase));
+                want.runs.extend(tail.runs.into_iter().map(|mut r| {
+                    r.index_start += ibase;
+                    r
+                }));
+                spans_want.push(from..want.runs.len());
+            }
+            let mut got = build_geometry_widened(&prims[..1], 320, 240, widen);
+            let mut spans = Vec::new();
+            spans.push(0..got.runs.len());
+            append_geometry_each(&mut got, &prims[1..], 320, 240, widen, |_, r| spans.push(r));
+            assert_eq!(got, want, "widen {widen}");
+            assert_eq!(spans, spans_want, "widen {widen}");
+        }
+    }
+
+    /// Staged one run each, quads that share only an edge or a corner merge
+    /// into one run; one that overlaps a quad already merged, a run of
+    /// another class, or a run with no triangles starts a new one.
+    #[test]
+    fn merge_disjoint_runs_joins_what_shares_no_pixel() {
+        let quad = |x: i16, y: i16, w: i16| {
+            let mut p = tex(10);
+            if let ScreenPrim::Textured(q) = &mut p {
+                q.xy = [(x, y), (x + w, y), (x, y + w), (x + w, y + w)];
+            }
+            p
+        };
+        let prims = [
+            quad(0, 0, 8),
+            quad(8, 0, 8),  // shares an edge with the first
+            quad(16, 8, 8), // shares a corner with the second
+            quad(20, 4, 8), // overlaps the third
+            quad(40, 0, 8),
+        ];
+        let mut geo = OverlayGeometry::default();
+        let mut spans = Vec::new();
+        append_geometry_each(&mut geo, &prims, 320, 240, 1.0, |_, r| spans.push(r));
+        let runs: Vec<_> = geo.runs.iter().map(|r| (*r, run_tris(&geo, r))).collect();
+        assert!(runs.iter().all(|(_, t)| t.is_some()));
+        let (mut out, mut chain) = (Vec::new(), Vec::new());
+        merge_disjoint_runs(runs.iter().copied(), &mut out, &mut chain);
+        assert_eq!(
+            out.iter().map(|r| r.index_count / 6).collect::<Vec<_>>(),
+            vec![3, 2]
+        );
+        // Two quads over each other wholly off the screen draw no pixel.
+        let off = [quad(400, 0, 8), quad(402, 2, 8)];
+        let mut g = OverlayGeometry::default();
+        append_geometry_each(&mut g, &off, 320, 240, 1.0, |_, _| {});
+        let r: Vec<_> = g.runs.iter().map(|r| (*r, run_tris(&g, r))).collect();
+        let mut o = Vec::new();
+        merge_disjoint_runs(r, &mut o, &mut chain);
+        assert_eq!(o.len(), 1);
+        // No triangles: nothing merges into or onto it.
+        let mut cut = runs.clone();
+        cut[1].1 = None;
+        out.clear();
+        merge_disjoint_runs(cut.iter().copied(), &mut out, &mut chain);
+        assert_eq!(
+            out.iter().map(|r| r.index_count / 6).collect::<Vec<_>>(),
+            vec![1, 1, 1, 2]
+        );
     }
 
     #[test]

@@ -1392,6 +1392,32 @@ links that floor's quad under a dancer into the blob's own slot and draws the
 floor first (`minigame_dance_retail_go_in`: CLUT `0x7E80` quads and the blob's
 cells both in slot `2220`), so the blob lands on it.
 
+The depth test settles the blob against opaque geometry; against blended
+geometry the order does. Retail's blob shares the ordering table with every
+effect packet, so an additive packet linked nearer draws over it. The Genesis
+Tree's burst (`vozz_tree_burst`) shows it: the state's packet buffer holds all
+three party blobs (`0x2E808080`, CLUT `0x7F86`), each linked under the burst's
+additive rays (CLUT `0x7F84`, texpage `0x3F`), and the frame shows none of
+them, since the blob halves a floor that is still dark and the rays light it
+afterwards. Each cell therefore carries its link's depth as a scene sort key
+(`CornerDepth::with_scene_key`, the `+0xA0` bias included, converted to the
+mesh frame's clip `w`, the scale the blended primitives are keyed on), and the native
+renderer draws it inside its semi-transparency pass, sorted far to near with
+the blended 3D primitives, instead of after the 3D pass. The play page joins
+each cell to its blend merge the same way
+([host drift](../tooling/host-drift.md#the-cross-mesh-blend-merge)).
+
+Each cell stages as a run of its own, so the pass can place it, but cells
+the pass draws back to back go out as one draw where the picture allows
+(`screen_prim::merge_disjoint_runs`, the page's `ScreenPrimPass._mergeRuns`):
+a cell joins the run before it when no triangle of it shares interior with
+one already in the run, a shared edge or corner not counting. A semi run
+draws in two passes (its STP-clear texels, then the blend), so cells that
+share no pixel draw the same in one run as in several. The native renderer
+stages the cells in the order its pass draws them (key far to near, a tie
+latest first) and leaves a cell wholly off the clip square out of the blend
+list, where it would only split the scene's runs.
+
 The blob's darkening is the blend arithmetic, not its texel: the blob texel
 is grey `3` (`0x8C63`) under ABR `0`, and the GPU averages in 5-bit,
 `(B + F) >> 1`, so a floor at `3` stays `3` and one at `4` reads `3`. The
@@ -2380,6 +2406,17 @@ depth-tested, so nearer geometry covers a sheet as retail's shared ordering
 table does: the particle's own `SZ` on the field, the bucket depth on the
 overworld, where ridges stand in front of the fog behind them.
 
+A depth test covers a sheet with nearer opaque geometry, not with nearer
+semi-transparent geometry, which writes no depth. So a field sheet also
+sorts among the scene's blended primitives at its `SZ` (`FogQuad::scene_key`,
+the drop shadows' route): a semi-transparent primitive linked nearer blends
+over it, as it does in retail's table. `conc3_ceremony_mist_monsters` shows
+it: the light shaft over the fountain (CLUT `0x7F84`, page `0x1F`, ABR `0`,
+bucket `151`) averages the sheets behind it (buckets `156..261`), and
+composited after the 3D pass every sheet stood over the shaft at full
+strength, a white haze retail lacks (image `.935` to `.953`). The overworld
+keeps its own bucket rule.
+
 ### The field-to-battle transition emitter
 
 `battle_intro` is the consumer the capture and the screen-prim pass exist
@@ -2608,9 +2645,9 @@ The field FX parts (`World::active_field_fx_part_draws`) hand it on as
 faces before baking its both-sided effect mesh, so `opdeene`'s light cone
 (`0xC9000000`) is not dropped by the field pass's cull. The field's
 draw-kind-4 sheets take the battle rule: `kor`'s camera-facing steam sheets
-carry `0xC9000000` and keep both faces on both hosts, where the native
-field pass's own cull used to judge them by winding and the play page drew
-every node both-sided.
+carry `0xC9000000` and keep both faces on both hosts, rather than being
+judged by winding in the native field pass's own cull or drawn both-sided
+as every node on the play page.
 The overworld and the minigame venues keep drawing these both-sided.
 
 A draw-kind-4 node is built by its emitter and then falls into the ordinary
@@ -3490,8 +3527,8 @@ rather than the cutscene arm: Vahn's front door (`P0[29]`, `44 5E`) spawns
 it as a concurrent record, so the modal-timeline cutscene arm never takes the
 frame and its shots reach the screen through the follow arm. Its walk-in
 (`C7 F8 ..` legs under the `45 07 ..` shot at `+0x471`) puts the entrance
-hallway's wall between Vahn and the lens, and before this term the hallway
-dissolved there. Under a script hold the gate does not run and the ramp eases
+hallway's wall between Vahn and the lens, and without this term the hallway
+dissolves there. Under a script hold the gate does not run and the ramp eases
 out from where it stood, a quarter of the gap per frame - a shot that opens
 with the player behind a wall releases the screen-door the way walking out
 from cover does, one that opens at rest never touches the scene - and when
@@ -3683,7 +3720,7 @@ the boot UI, the minigame venues and a VR session draw no bank.
 **On the drawn ground, spilling off its rims.** The walk grid covers the
 whole `0x80 x 0x80` tile map, so on its own it cannot say where the floor
 ends: `teien` (the Sky Gardens, a tower top ringed by open sky) reads as one
-floor out to the map's edge, and the bank used to lie flat across the empty
+floor out to the map's edge, and a bank on the grid alone lies flat across the empty
 air. Each field scene therefore carries a **ground coverage field**
 ([`fog_volume::FogGround`](../../crates/render-kernels/src/fog_volume/ground.rs),
 built at scene load by

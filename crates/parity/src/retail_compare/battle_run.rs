@@ -1121,6 +1121,18 @@ pub(super) fn battle_image(
             && battle.walk_entry_displayed()
         {
             env.push(("LEGAIA_BATTLE_CAM_OWN_DISPLAYED", "1".to_string()));
+            // The walk back across arm 0, once per style it may have rolled:
+            // the child stands on the one its own replay lands nearest.
+            if let Some(poses) = battle.walk_entry_poses {
+                env.push((
+                    "LEGAIA_BATTLE_CAM_WALK_ENTRY",
+                    poses
+                        .iter()
+                        .map(legaia_engine_capture::camera_align::cam_pose_to_env)
+                        .collect::<Vec<_>>()
+                        .join(";"),
+                ));
+            }
         }
         // The displayed pose's other walk-back root, for the child to pick
         // between on its own passes (`pick_displayed_roots`).
@@ -1249,6 +1261,17 @@ pub(super) fn battle_image(
     if battle.camera_behind_commit() {
         env.push(("LEGAIA_SEAT_CAM_BEHIND_COMMIT", "1".to_string()));
     }
+    // A flash's blend still draining on a party seat whose lanes are home:
+    // time since the flash, which no replay keeps (`displayed_tint_blend`).
+    let blends: Vec<String> = battle
+        .party_tint_blends
+        .iter()
+        .enumerate()
+        .filter_map(|(s, b)| b.map(|b| format!("{s}:{b}")))
+        .collect();
+    if !blends.is_empty() {
+        env.push(("LEGAIA_SEAT_TINT_BLENDS", blends.join(",")));
+    }
     // Glides still in flight: each seated on the elapsed the displayed
     // frame shows (`HudGlideSeat`).
     if !battle.hud_glides.is_empty() && !displayed_menu {
@@ -1256,6 +1279,11 @@ pub(super) fn battle_image(
             "LEGAIA_SEAT_HUD_GLIDES",
             legaia_engine_capture::hud_glide::HudGlideSeat::to_env(&battle.hud_glides),
         ));
+    }
+    // The combo cluster still leaving: the values it shows, which a replay
+    // that starts on the next actor never counted.
+    if let Some((hits, total)) = battle.combo_close.filter(|_| !displayed_menu) {
+        env.push(("LEGAIA_SEAT_COMBO_CLOSE", format!("{hits}:{total}")));
     }
     // Who the Done band's closing glides name: the finished actor and the
     // bar's member, on engine seats.

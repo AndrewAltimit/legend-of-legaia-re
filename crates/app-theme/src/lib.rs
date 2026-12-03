@@ -122,6 +122,12 @@ pub struct Palette {
     pub raised: Rgb,
     /// A button under the pointer or keyboard focus.
     pub hover: Rgb,
+    /// The band under a list row with keyboard (or controller) focus: the
+    /// launcher's option list and the play window's `F12` pages. Every value
+    /// ink a row draws holds the WCAG AA 4.5:1 on it, so the row a player is
+    /// reading is never the one that reads worst; a faint (inactive) row's
+    /// text keeps at least 3:1.
+    pub focus_fill: Rgb,
     /// A button held down.
     pub pressed: Rgb,
     /// An open combo box or menu button.
@@ -179,6 +185,7 @@ pub const DARK: Palette = Palette {
     stripe: Rgb(28, 31, 46),
     raised: Rgb(38, 41, 61),
     hover: Rgb(51, 59, 92),
+    focus_fill: Rgb(46, 52, 82),
     pressed: Rgb(70, 62, 40),
     open: Rgb(46, 50, 74),
     rule: Rgb(61, 66, 92),
@@ -210,14 +217,15 @@ pub const LIGHT: Palette = Palette {
     stripe: Rgb(234, 235, 242),
     raised: Rgb(231, 231, 239),
     hover: Rgb(214, 217, 230),
+    focus_fill: Rgb(224, 227, 238),
     pressed: Rgb(246, 226, 180),
     open: Rgb(222, 224, 234),
     rule: Rgb(200, 203, 215),
     outline: Rgb(128, 132, 148),
     ink: Rgb(24, 26, 36),
     ink_dim: Rgb(80, 86, 104),
-    ink_faint: Rgb(100, 106, 122),
-    accent: Rgb(140, 93, 10),
+    ink_faint: Rgb(94, 100, 116),
+    accent: Rgb(132, 87, 8),
     accent_fill: Rgb(224, 179, 66),
     accent_fill_focus: Rgb(240, 196, 84),
     on_accent: Rgb(26, 20, 10),
@@ -225,8 +233,8 @@ pub const LIGHT: Palette = Palette {
     selection_stroke: Rgb(110, 72, 0),
     hover_stroke: Rgb(190, 140, 40),
     focus: Rgb(30, 90, 170),
-    good: Rgb(30, 120, 40),
-    warn: Rgb(170, 80, 10),
+    good: Rgb(28, 112, 38),
+    warn: Rgb(160, 74, 8),
     error: Rgb(176, 32, 32),
     info: Rgb(30, 90, 170),
 };
@@ -267,6 +275,7 @@ pub enum Role {
     Card,
     Raised,
     Hover,
+    FocusFill,
     Rule,
     Ink,
     InkDim,
@@ -289,6 +298,7 @@ impl Palette {
             Role::Card => self.card,
             Role::Raised => self.raised,
             Role::Hover => self.hover,
+            Role::FocusFill => self.focus_fill,
             Role::Rule => self.rule,
             Role::Ink => self.ink,
             Role::InkDim => self.ink_dim,
@@ -329,6 +339,8 @@ pub mod chrome {
         pub changed: [f32; 4],
         pub faint: [f32; 4],
         pub hover: [f32; 4],
+        /// The band under the focused row of a panel list.
+        pub focus_fill: [f32; 4],
         pub rule: [f32; 4],
         /// The plate under chrome text, RGB: the palette's ground.
         pub scrim: [f32; 3],
@@ -346,6 +358,7 @@ pub mod chrome {
             changed: palette.get(CHANGED).to_f32(),
             faint: palette.ink_faint.to_f32(),
             hover: palette.hover.to_f32(),
+            focus_fill: palette.focus_fill.to_f32(),
             rule: palette.rule.to_f32(),
             scrim: [g[0], g[1], g[2]],
         }
@@ -497,6 +510,29 @@ mod tests {
         assert!(
             p.ink.contrast(p.selection) >= 4.5,
             "{name}: selected row text"
+        );
+        // The focused row of an option list: its label and every value ink
+        // at AA, a faint row's text over the 3:1 an inactive control's text
+        // is held to, and the band visibly apart from the card it crosses.
+        let row = p.focus_fill;
+        assert!(p.ink.contrast(row) >= 7.0, "{name}: focused row label");
+        for (what, ink) in [
+            ("ink_dim", p.ink_dim),
+            ("accent", p.accent),
+            ("good", p.good),
+            ("warn", p.warn),
+            ("info", p.info),
+        ] {
+            let r = ink.contrast(row);
+            assert!(r >= 4.5, "{name}: {what} on the focused row is {r:.2}:1");
+        }
+        assert!(
+            p.ink_faint.contrast(row) >= 3.0,
+            "{name}: a faint row's text on the focus band"
+        );
+        assert!(
+            row.contrast(p.card) >= 1.15,
+            "{name}: the focus band against the card"
         );
         for f in [p.accent_fill, p.accent_fill_focus] {
             assert!(

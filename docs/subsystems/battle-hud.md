@@ -2403,22 +2403,23 @@ where retail's take forty, and the Hyper Art films rise on the fix (Tornado Flam
 Grade `disassembly` (the call site) and `capture` (the films).
 
 The emitter draws every layer before it walks the clock (`0x801E2560..0x801E25FC`, then
-`0x801E2600..0x801E2630`), and the port draws from the walked clock. Drawn from the clock
-before the walk instead, the films fall (Tri-Somersault `.941` to `.926`, Thunder Punch
-`.917` to `.894`): the films' display lag already pairs the port's walked clock with the
-frame retail shows. Tri-Somersault's banner still stands some `10` pixels off retail's on
-its worst frames (`0x1E`, about `317` game ticks in) at the same letter height, so the
-clock is not what parts them. Grade `capture`.
+`0x801E2600..0x801E2630`), and the draw tick runs behind every node tick of its pass
+(`jal 0x801E2524` at `0x80048140`, after the cast tick at `0x80048130`). The pass whose
+node tick raised the banner, through the SpecialStarter commit that clears the clock,
+therefore draws it at `0` and walks it by that pass's own step. Thunder Punch's
+`--retail-parts` recording raises on a step-`3` pass at vsync `6` and reads `24`, `56`, `88`
+on the passes after, `32` a step-`4` pass.
 
-The emitter's travel term, its four seat rows and its texel rows match the routine
-(`0x801E26F0..0x801E2908`), so the geometry does not part them either. What the film
-shows is the clock's phase: the slide walks `8 * step` a frame, `32` on that stretch's
-step-`4` frames, so a draw can only part from retail's by a frame's walk or by the step
-of the frame that raised it. Retail runs the frame ahead of the banner's first big draw
-at step `3` (nine vsyncs long) and the engine its matching frame at step `3` and then
-`4` a vsync apart, and a raise on a step-`3` frame leaves the clock `8` units (`16`
-pixels of travel, under `3` of height a side) off a raise on a step-`4` one for the
-whole slide. Grade `capture` for the steps, `inference` for the raise frame.
+On retail's cadence the port steps the clock in the pass's draw, behind the cast tick
+(`World::tick_battle_anim_pass`), and draws the clock that draw read before its walk
+(`BattleState::arts_banner_drawn_level`). Stepped ahead of the node ticks, the raise
+pass walked nothing and the draw read the clock past the next walk: `32`, `64`, `96`
+where retail drew `24`, `56`, `88`, a raise step's `8` units (`16` pixels of travel) ahead
+for the whole slide. Drawing the pre-walk clock alone, without the raise pass's walk,
+put the draw a whole walk behind and scored worse still. The Hyper and Super Arts films
+rise by `.013` to `.022` (Thunder Punch `.952` to `.974`, Frost Breath `.958` to `.977`,
+Dragon Fangs `.899` to `.915`). Grade `disassembly` (the call order) and `capture` (the
+clock words and the films).
 
 <a id="battle-hud-model"></a>
 ## Engine port: the battle HUD model

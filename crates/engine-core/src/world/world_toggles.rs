@@ -190,6 +190,19 @@ pub struct WorldToggles {
     /// the arts films it lifts the image and costs the Super Arts' camera. The
     /// native session sets it either way from `LEGAIA_BATTLE_ARTS_SHOUT_CD`.
     pub battle_arts_shout_cd: bool,
+    /// What a frame a capture-band module's own line (or the cue funnel's
+    /// clip) loads costs over the census's work of the pass, in thousandths
+    /// (`frame_clock::module_line_polled_cost`). The default is
+    /// `frame_clock::XA_POLL_WORK_RATIO_MILLI`, the share the capture-band
+    /// lines read on retail's own work. The native session takes another
+    /// from `LEGAIA_BATTLE_MODULE_LINE_RATIO` (thousandths).
+    pub battle_module_line_ratio_milli: u32,
+    /// A frame a capture-band module's line or the cue funnel's clip polls
+    /// costs `frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI` times the census's
+    /// priced work of the pass, the share an arts shout's frames take, in
+    /// place of `battle_module_line_ratio_milli` over the one-price line.
+    /// The native session sets it either way from `LEGAIA_BATTLE_POLLED_LEAF`.
+    pub battle_polled_leaf_cost: bool,
     /// Opt-in census term, off by default: the effect pool's share of a
     /// census-priced battle frame is the retail walker's branches since the
     /// last priced pass, each at its cycle count
@@ -264,6 +277,16 @@ pub struct WorldToggles {
     /// [`Self::battle_leaf_hud`], whose arts films it was fitted beside; the
     /// session raises it from `LEGAIA_BATTLE_LEAF_PART_WALK=1`.
     pub battle_leaf_part_walk: bool,
+    /// Under [`Self::battle_census_retail_culls`], each effect node's kind-4
+    /// ring build priced at the builder's own cycles
+    /// (`frame_clock::leaf_build_work`). The session sets it either way from
+    /// `LEGAIA_BATTLE_LEAF_BUILDS`.
+    pub battle_leaf_builds: bool,
+    /// The battle census walks an effect part whose `+0x42` is raised
+    /// through the table renderer's price (the actor render's far arm,
+    /// `FUN_8002735C`) instead of the prim dispatcher's. The session sets it
+    /// either way from `LEGAIA_BATTLE_FAR_ARM_PARTS`.
+    pub battle_far_arm_parts: bool,
     /// Which machine's CD response timing a battle frame's cost reads while a
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
@@ -899,6 +922,9 @@ impl WorldToggles {
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
             battle_arts_shout_cd: false,
+            battle_module_line_ratio_milli:
+                legaia_engine_battle_loop::frame_clock::XA_POLL_WORK_RATIO_MILLI,
+            battle_polled_leaf_cost: false,
             battle_effect_walk_cost: false,
             derived_frame_cost: true,
             battle_derived_frame_cost: false,
@@ -908,6 +934,8 @@ impl WorldToggles {
             battle_leaf_walker: true,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
+            battle_leaf_builds: false,
+            battle_far_arm_parts: false,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,

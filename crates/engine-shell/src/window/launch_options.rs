@@ -369,6 +369,13 @@ pub struct ScreenshotConfig {
     /// the RAM no longer holds (`RetailBattle::walk_entry_displayed`). Set
     /// by the retail-compare image channel.
     pub battle_cam_own_displayed: bool,
+    /// `LEGAIA_BATTLE_CAM_WALK_ENTRY=<pose>;<pose>;..`: beside
+    /// [`Self::battle_cam_own_displayed`], the displayed pose walked back
+    /// across a walk-in body's arm 0 once per style it may have rolled; the
+    /// retake stands on the one nearest the replay's own pose
+    /// (`legaia_engine_capture::camera_align::pick_walk_entry`). Set by the
+    /// retail-compare image channel.
+    pub battle_cam_walk_entry: Vec<legaia_engine_camera::projection::BattleCamPose>,
     /// `LEGAIA_BATTLE_CAM_START=<engine slot>;<18 numbers>`: retail's live
     /// camera and endpoints at the capture's own cast's `0x0A`, off its
     /// pre-cast state, seated on the first tick that slot's action sits in
@@ -508,6 +515,17 @@ pub struct ScreenshotConfig {
     /// `0x801C8FE4`, the roll PROT 0964's strike forks on. Set by the
     /// retail-compare image channel.
     pub seat_ai_counter: Option<i32>,
+    /// `LEGAIA_SEAT_TINT_BLENDS=slot:blend,...`: a party seat's tint blend
+    /// `+0x0C` as the capture's displayed frame drew it, on a seat whose
+    /// lanes are home and whose flash is still draining
+    /// (`World::seat_battle_tint_blend`). Time since the flash, which a
+    /// replay does not keep. Set by the retail-compare image channel.
+    pub seat_tint_blends: Vec<(u8, u32)>,
+    /// `LEGAIA_SEAT_COMBO_CLOSE=hits:total`: the combo cluster's values
+    /// while its anchor glides back out (the glide itself rides
+    /// `LEGAIA_SEAT_HUD_GLIDES`, target `(328, 168)`). Set by the
+    /// retail-compare image channel.
+    pub seat_combo_close: Option<(u16, u32)>,
     /// `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>`: the recording drive's seek into
     /// the first `summon.dat` slot, in place of the modelled drive's
     /// (`CastFxState::sideband_first_seek_seat`). Set by the cast-sequence
@@ -658,6 +676,11 @@ pub struct ScreenshotConfig {
     /// (`legaia_parity::retail_compare::scripted_heading_seats`), turned on
     /// the capture frame (`World::seed_placement_heading`).
     pub seat_headings: Vec<legaia_engine_capture::field_seeds::WalkerSeed>,
+    /// `LEGAIA_SEAT_TILTS=<flat>:<pitch>:<roll>,..`: a retail state's
+    /// placements' X / Z Euler angles as the displayed frame drew them
+    /// (`legaia_parity::retail_compare::retail_object_tilts`), stood on the
+    /// capture frame (`World::seed_placement_tilt`).
+    pub seat_tilts: Vec<(u16, i16, i16)>,
     /// `LEGAIA_SEAT_PANEL=<fields>`: a retail state's live image-panel
     /// widget (`legaia_parity::retail_compare::retail_panel`), installed on
     /// the capture frame - the vignette record that spawned it ran before
@@ -676,12 +699,17 @@ pub struct ScreenshotConfig {
     /// which the seed's quicker paging shortens.
     pub seat_lights: Vec<legaia_engine_core::world::AttachedLightSeed>,
     /// `LEGAIA_SEAT_SPRITE_WAIT=<units>`: the gate record's wait in the
-    /// retail state's RAM. The field gate stands the scene on the displayed
-    /// frame, the wait less the display lag, but a PCSX-Redux film of the
-    /// ending crawl shows each line where the RAM holds it at the same vsync,
-    /// so on the capture frame the screen-effect sprites run on, in frame
-    /// steps, by this wait less the engine context's.
+    /// retail state's RAM. Where [`Self::seat_sprites`] does not take (the
+    /// two sides hold different counts of live widgets), the screen-effect
+    /// sprites run on, in frame steps, by this wait less the engine
+    /// context's on the capture frame.
     pub seat_sprite_wait: Option<i16>,
+    /// `LEGAIA_SEAT_SPRITES`: the retail state's live sprite widgets on the
+    /// displayed frame (`SpriteSeat::list_to_env`, each tween's clock taken
+    /// back the display lag). On the capture frame the engine's stand on them
+    /// where the two sides hold as many, and re-derive their place from the
+    /// clock; otherwise [`Self::seat_sprite_wait`] runs them on.
+    pub seat_sprites: Vec<legaia_engine_effects::screen_fx::SpriteSeat>,
     /// `LEGAIA_SEAT_CLEAR=r,g,b`: a retail state's frame clear colour (the
     /// draw environment's `r0 / g0 / b0`), written over the engine's on the
     /// capture frame - the system script's op-`4C 13` history.
@@ -839,7 +867,12 @@ pub struct ScreenshotConfig {
     /// has its own phase. A gate film (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`)
     /// seats it on the gate's tick: the state's own RAM cursor, where the
     /// capture's clip seeds stand the displayed frame's. Taken once.
-    pub cast_seq_seat_cursor: std::cell::Cell<Option<(u8, i32)>>,
+    ///
+    /// A gate film's value carries the body's effect-script and cue-track
+    /// walk cursors (`+0x1F5`, `+0x1F6`) behind them
+    /// (`clip,cursor,effect,cue`), seated with the clip cursor
+    /// (`World::seat_battle_walk_cursors`).
+    pub cast_seq_seat_cursor: std::cell::Cell<Option<SeatCursor>>,
     /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS=slot:clip:cursor,..`: every other
     /// body's clip and cursor, on engine slots, seated with the acting body's
     /// ([`Self::cast_seq_seat_cursor`]): a gate film's from the state's own
@@ -1490,6 +1523,13 @@ impl ScreenshotConfig {
                     ))
                 }),
             battle_cam_own_displayed: std::env::var_os("LEGAIA_BATTLE_CAM_OWN_DISPLAYED").is_some(),
+            battle_cam_walk_entry: std::env::var("LEGAIA_BATTLE_CAM_WALK_ENTRY")
+                .map(|v| {
+                    v.split(';')
+                        .filter_map(legaia_engine_capture::camera_align::cam_pose_from_env)
+                        .collect()
+                })
+                .unwrap_or_default(),
             battle_cam_start: std::env::var("LEGAIA_BATTLE_CAM_START").ok().and_then(|v| {
                 let (slot, tween) = v.split_once(';')?;
                 Some((
@@ -1575,6 +1615,20 @@ impl ScreenshotConfig {
             seat_ai_counter: std::env::var("LEGAIA_SEAT_AI_COUNTER")
                 .ok()
                 .and_then(|v| v.parse().ok()),
+            seat_combo_close: std::env::var("LEGAIA_SEAT_COMBO_CLOSE").ok().and_then(|v| {
+                let (h, t) = v.split_once(':')?;
+                Some((h.trim().parse().ok()?, t.trim().parse().ok()?))
+            }),
+            seat_tint_blends: std::env::var("LEGAIA_SEAT_TINT_BLENDS")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let (s, b) = e.split_once(':')?;
+                            Some((s.trim().parse().ok()?, b.trim().parse().ok()?))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             seat_sideband_seek: std::env::var("LEGAIA_SEAT_SIDEBAND_SEEK")
                 .ok()
                 .and_then(|v| v.parse().ok()),
@@ -1730,6 +1784,9 @@ impl ScreenshotConfig {
             seat_sprite_wait: std::env::var("LEGAIA_SEAT_SPRITE_WAIT")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),
+            seat_sprites: std::env::var("LEGAIA_SEAT_SPRITES")
+                .map(|v| legaia_engine_effects::screen_fx::SpriteSeat::list_from_env(&v))
+                .unwrap_or_default(),
             seat_walkers: std::env::var("LEGAIA_SEAT_WALKERS")
                 .map(|v| legaia_engine_capture::field_seeds::walkers_from_env(&v))
                 .unwrap_or_default(),
@@ -1738,6 +1795,9 @@ impl ScreenshotConfig {
                 .unwrap_or_default(),
             seat_headings: std::env::var("LEGAIA_SEAT_HEADINGS")
                 .map(|v| legaia_engine_capture::field_seeds::walkers_from_env(&v))
+                .unwrap_or_default(),
+            seat_tilts: std::env::var("LEGAIA_SEAT_TILTS")
+                .map(|v| legaia_engine_capture::field_seeds::tilts_from_env(&v))
                 .unwrap_or_default(),
             seat_morphs: std::env::var("LEGAIA_SEAT_MORPHS")
                 .map(|v| legaia_engine_capture::field_seeds::morphs_from_env(&v))
@@ -1823,8 +1883,12 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR")
                     .ok()
                     .and_then(|v| {
-                        let (c, k) = v.split_once(',')?;
-                        Some((c.trim().parse().ok()?, k.trim().parse().ok()?))
+                        let f: Vec<&str> = v.split(',').map(str::trim).collect();
+                        let walks = match f[..] {
+                            [_, _, e, c] => Some((e.parse().ok()?, c.parse().ok()?)),
+                            _ => None,
+                        };
+                        Some((f.first()?.parse().ok()?, f.get(1)?.parse().ok()?, walks))
                     }),
             ),
             seat_body_pairs: std::cell::Cell::new(
@@ -2437,3 +2501,7 @@ mod display_filter_launch_tests {
         assert_eq!(o.display_filter, DisplayFilter::Off);
     }
 }
+
+/// `LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR`'s value: the clip, its cursor, and on a
+/// gate film the body's effect-script and cue-track walk cursors.
+pub type SeatCursor = (u8, i32, Option<(u8, u8)>);

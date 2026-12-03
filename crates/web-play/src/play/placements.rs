@@ -199,8 +199,15 @@ impl LegaiaRuntime {
         f.placements
             .iter()
             .zip(&f.placement_keys)
-            .map(|(d, r)| {
-                u8::from(d.far_corner_order) + 2 * u8::from(r.is_some_and(|r| near.contains(&r)))
+            .enumerate()
+            .map(|(i, (d, r))| {
+                // An overworld landmark's own floor sample (the landmarks
+                // lead the list, `decoration_start` ends them), the native
+                // world-map branch's rule.
+                let landmark =
+                    i < f.decoration_start && h.world.landmark_near_buckets(d.world_x, d.world_z);
+                u8::from(d.far_corner_order)
+                    + 2 * u8::from(landmark || r.is_some_and(|r| near.contains(&r)))
             })
             .collect()
     }

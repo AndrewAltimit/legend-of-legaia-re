@@ -128,6 +128,10 @@ pub fn battle_ground_shadow(
     Some(legaia_engine_effects::effect_ribbon::RibbonDraw {
         builder: legaia_engine_effects::effect_ribbon::Kind4Builder::Ring,
         mesh,
+        build_cycles: legaia_engine_effects::effect_default_arm::ring_build_cycles(
+            legaia_engine_effects::effect_default_arm::SHADOW_BUILD_MODE,
+            legaia_engine_effects::effect_default_arm::SHADOW_SEGMENTS,
+        ),
         node: None,
         world_pos: [
             f32::from(m.world_x.wrapping_add(dx)) + shift[0],

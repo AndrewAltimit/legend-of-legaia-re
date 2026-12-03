@@ -61,6 +61,7 @@ impl World {
             Some(legaia_engine_system::rand::BiosRand::new(self.rng_state));
         let result = self.party.level_up_tracker.grant_xp(char_id, xp);
         if let Some(rng) = self.party.level_up_tracker.jitter_rng.take() {
+            self.diag_rand_span(self.rng_state, rng.state(), "battle_spoils:64");
             self.rng_state = rng.state();
         }
         // Retail (`FUN_801E9504`) maintains the record's cumulative XP

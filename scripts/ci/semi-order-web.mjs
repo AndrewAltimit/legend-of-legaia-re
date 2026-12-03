@@ -115,6 +115,9 @@ check(semiUnordered({ m: meshA }, 4, { m: meshA }, 4), "two placements of one me
 check(!semiUnordered({ m: meshA }, 4, { m: meshB }, 4), "two meshes' average prims are ordered");
 check(!semiUnordered({ m: meshA, forced: true }, 4, { m: meshA }, 4), 'a forced placement is ordered against its mesh');
 check(!semiUnordered({ m: meshA }, 1, { m: meshA }, 2), 'an add and a subtraction are ordered, one mesh or two');
+/* A scene-sorted screen primitive (an actor's drop shadow, `m: null`) is an average blend
+ * of its own: ordered against any mesh's additive rays, as the window's one list orders it. */
+check(!semiUnordered({ m: null, overlay: {} }, 4, { m: meshA }, 1), "a drop shadow is ordered against a mesh's additive prims");
 
 if (failures.length) {
   console.error(`\n${failures.length} failure(s):\n  ${failures.join('\n  ')}`);

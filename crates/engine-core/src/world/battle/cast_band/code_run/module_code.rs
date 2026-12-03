@@ -472,6 +472,18 @@ impl World {
             {
                 self.dead_end_crisis_seats(ctx.phase);
             }
+            // PROT 0960's Neo Star Slash raises the caster's render node
+            // `+0x42` as arm 4 hands over (`sh v0,0x42(v1)` at
+            // `0x801F7044`, through the caster's node `+0x22C`) and drops it
+            // in its `0xFF` arm (`0x801F74A4`): arms 5 and 6 draw the card
+            // through the table renderer `FUN_8002735C` under the floor row's
+            // clip, as a sinking body draws.
+            if entry == 960
+                && body == Some(legaia_engine_cast::cast_module_camera::NEO_STAR_SLASH_BODY)
+                && let Some(a) = self.actors.get_mut(usize::from(caster_slot))
+            {
+                a.battle.floor_clip = matches!(ctx.phase, 5 | 6);
+            }
             let seats = self.module_cam_seats(caster_slot, victim_slot);
             let mut st = self.module_cam_with_yaw_base();
             self.feed_capture_cam(caster_slot, victim_slot, &mut st);

@@ -173,6 +173,21 @@ impl World {
         self.seat_clip_cursor(slot, clip, cursor, true)
     }
 
+    /// Seat battle slot `slot`'s walk cursors over its committed clip: the
+    /// effect-script record cursor (`+0x1F5`, [`Actor::battle_effect_cursor`])
+    /// and the cue-track cursor (`+0x1F6`, [`Actor::battle_anim_cue_cursor`]),
+    /// as a state's RAM holds them beside the clip cursor a film seats
+    /// ([`Self::seat_acting_clip_cursor`]). A replay that reached the gate
+    /// with its clip cursor past the state's has walked records and cues the
+    /// state's walks have not; seated back on the clip cursor alone, those
+    /// never fire again. A harness seat.
+    pub fn seat_battle_walk_cursors(&mut self, slot: usize, effect: u8, cue: u8) {
+        if let Some(a) = self.actors.get_mut(slot) {
+            a.battle_effect_cursor = effect;
+            a.battle_anim_cue_cursor = cue;
+        }
+    }
+
     fn seat_clip_cursor(&mut self, slot: usize, clip: u8, cursor: i32, one_shots: bool) -> bool {
         // A party member the capture holds downed plays entry `8`, the kneel
         // that re-commits itself at every natural end
@@ -591,6 +606,7 @@ impl World {
                 };
                 let ghost_eligible =
                     legaia_engine_battle::battle_afterimage::ghost_eligible(ring_id);
+                self.battle.ring_pushed.push(i);
                 actor.battle_pose_history.push_front(BattleGhostFrame {
                     pose: pose.clone(),
                     pos: [
@@ -1441,16 +1457,9 @@ impl World {
             self.battle_ctx.arts_banner_stage = stage;
             self.battle_ctx.arts_banner_level = level;
         }
-        // The sustained-cue teardown (`lbu v1,0x1db(s1)` / `lbu v0,0x1da(s1)`
-        // / `beq` / `jal 0x80017910` at `0x8004AE54..0x8004AE68`): a commit
-        // whose staged clip differs from the latched one keys off the held
-        // sustained SFX run, whichever actor keyed it. This is what ends a
-        // looping attack sound when its clip gives way to the next; a
-        // re-commit of the same clip leaves it sounding.
-        // REF: FUN_80017910
-        if self.actors[i].battle.latched_anim != q {
-            self.audio.sfx_ring_ops.push(SfxRingOp::ReleaseSustained);
-        }
+        // The sustained-cue teardown, against the latch both clip channels
+        // share ([`Self::commit_sustained_teardown`]).
+        self.commit_sustained_teardown(i, q);
         // The art-name label's close (`0x8004AE70..0x8004AEAC`): a party seat
         // (`sltiu v0,s3,0x3`) whose outgoing clip sits on dynamic slot
         // `0x11` - every art constant and the SpecialStarter install there -

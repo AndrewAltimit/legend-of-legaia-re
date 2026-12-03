@@ -787,17 +787,33 @@ impl PlayWindowApp {
                 {
                     world.seat_battle_xa_left(left);
                 }
+                // The framing prologue's counters as the state's RAM holds
+                // them (`LEGAIA_SEAT_ATTACK_CAM=ramp,latch,death_ramp,accum`):
+                // the replay counted its own passes since the clip commit
+                // that zeroed them.
+                if let Some(v) = std::env::var("LEGAIA_SEAT_ATTACK_CAM").ok().and_then(|v| {
+                    let f: Vec<u32> = v.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+                    match f[..] {
+                        [r, l, d, a] => Some((r as u8, l as u8, d as u8, a)),
+                        _ => None,
+                    }
+                }) && let Some(cam) = world.battle.camera.as_mut()
+                {
+                    cam.seat_attack_counters(v.0, v.1, v.2, v.3);
+                }
                 // The recording's frame phase (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT=
                 // left,step`): the vsyncs before its next pass shows, which a
                 // save taken inside a frame leaves short of the engine's fresh
-                // one; seated only on the recording's own step.
+                // one; seated only on the recording's own step. A film on
+                // retail's steps runs the gate's frame on that step first
+                // (`World::seat_retail_gate_step`).
                 if let Some((left, step)) = std::env::var("LEGAIA_DIAG_CAST_SEQ_PASS_LEFT")
                     .ok()
                     .and_then(|v| {
                         let (l, s) = v.split_once(',')?;
                         Some((l.trim().parse::<u8>().ok()?, s.trim().parse::<u8>().ok()?))
                     })
-                    && world.battle.frame_clock.step == step
+                    && (world.battle.frame_clock.step == step || world.seat_retail_gate_step(step))
                 {
                     world.seat_battle_frame_phase(left);
                 }

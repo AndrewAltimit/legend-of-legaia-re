@@ -341,9 +341,9 @@ they paint variant 2 underneath. The marks are what the GPU draws: the uploaded
 CLUTs carry STP, so the variant-2 copy knocks the area out to black and the
 variant-1 face adds over it
 ([which hub packets blend](#which-hub-packets-blend)). `muscle_dome_hud::hub_screen_quads` takes draws in
-emit order and returns paint order. Before this, the hosts painted in emit
-order - the shadow over the face - and the title art was
-listed shadow-first, which left the face inheriting the shadow's write-back
+emit order and returns paint order. Painted in emit
+order, the shadow lands over the face, and title art
+listed shadow-first leaves the face inheriting the shadow's write-back
 into record 4 (`semi = 1`, page `2`); retail clears that byte before each face
 draw (`sb zero,0x176b` at `0x801CFAF8`), and `title_art_quads` does too.
 

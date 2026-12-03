@@ -21,33 +21,22 @@ impl World {
         let Some(w) = seat_arm_write(prot_entry) else {
             return;
         };
-        let victim = self.casting.module_cam.victim_slot.or_else(|| {
-            let caster = self.casting.summon_stager.as_ref()?.caster;
-            self.actors
-                .get(usize::from(caster))
-                .map(|a| a.battle.active_target)
-        });
-        let victim_pos = victim
-            .and_then(|v| self.actors.get(usize::from(v)))
-            .map(|a| (a.move_state.world_x, a.move_state.world_z));
+        let Some(a) = self.actors.get(slot) else {
+            return;
+        };
+        let at = [
+            a.move_state.world_x,
+            a.move_state.world_y,
+            a.move_state.world_z,
+        ];
+        let (pos, facing) = self.seat_arm_place(&w, at, a.battle.facing_angle);
         let Some(a) = self.actors.get_mut(slot) else {
             return;
         };
-        let (sin, cos) = legaia_engine_system::trig::trig12(a.battle.facing_angle & 0xFFF);
-        let resolve = |c: SeatCoord, cur: i16, victim: Option<i16>, table: i16| match c {
-            Keep => cur,
-            Lit(v) => v,
-            SeatPlus(d) => cur.wrapping_add(d),
-            VictimPlus(d) => victim.map_or(cur, |v| v.wrapping_add(d)),
-            SeatCoord::AlongFacing(div) => cur.wrapping_add(table / div),
-        };
-        let ms = &mut a.move_state;
-        ms.world_x = resolve(w.x, ms.world_x, victim_pos.map(|p| p.0), sin);
-        ms.world_y = resolve(w.y, ms.world_y, None, 0);
-        ms.world_z = resolve(w.z, ms.world_z, victim_pos.map(|p| p.1), cos);
-        if let Some(f) = w.facing {
-            a.battle.facing_angle = f;
-        }
+        a.move_state.world_x = pos[0];
+        a.move_state.world_y = pos[1];
+        a.move_state.world_z = pos[2];
+        a.battle.facing_angle = facing;
         if let Some(r) = w.rate {
             a.battle.anim_rate = legaia_engine_battle_vm::battle_anim_rate::AnimRate(r);
         }
@@ -78,6 +67,41 @@ impl World {
         {
             a.pose_frame = Some(p.seat_cursor(cursor));
         }
+    }
+
+    /// Where seat-arm row `w` stands a creature the installer left on
+    /// `at` facing `facing`: its ground pair, height and facing stores.
+    pub(in crate::world) fn seat_arm_place(
+        &self,
+        w: &SeatArmWrite,
+        at: [i16; 3],
+        facing: u16,
+    ) -> ([i16; 3], u16) {
+        let victim = self.casting.module_cam.victim_slot.or_else(|| {
+            let caster = self.casting.summon_stager.as_ref()?.caster;
+            self.actors
+                .get(usize::from(caster))
+                .map(|a| a.battle.active_target)
+        });
+        let victim_pos = victim
+            .and_then(|v| self.actors.get(usize::from(v)))
+            .map(|a| (a.move_state.world_x, a.move_state.world_z));
+        let (sin, cos) = legaia_engine_system::trig::trig12(facing & 0xFFF);
+        let resolve = |c: SeatCoord, cur: i16, victim: Option<i16>, table: i16| match c {
+            Keep => cur,
+            Lit(v) => v,
+            SeatPlus(d) => cur.wrapping_add(d),
+            VictimPlus(d) => victim.map_or(cur, |v| v.wrapping_add(d)),
+            SeatCoord::AlongFacing(div) => cur.wrapping_add(table / div),
+        };
+        (
+            [
+                resolve(w.x, at[0], victim_pos.map(|p| p.0), sin),
+                resolve(w.y, at[1], None, 0),
+                resolve(w.z, at[2], victim_pos.map(|p| p.1), cos),
+            ],
+            w.facing.unwrap_or(facing),
+        )
     }
 
     /// The creature stores of a module's later arms that the engine runs

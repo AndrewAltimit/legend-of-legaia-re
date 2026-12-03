@@ -225,10 +225,9 @@ The line is not simply where a library ends. It depends on what a player can obs
 
 **What it cannot see.** Fidelity. The ladder proves the game can be finished and compares nothing with retail, and the soak harness's detectors are internal-consistency checks. [Gate replay](tooling/gate-replay.md) carries a ladder run across: it plays the engine's own pad on retail beat by beat, resynchronised at each state gate, and reports the gaps, positions and random draws per beat.
 
-It also cannot see past its own hand. A playthrough harness can reach a state only the pad reaches by writing
-world state directly, or by sending the pad around a gate the hosts apply, and a softlock that only shows on a host
-then hides from it. So the hand's presses go through the hosts' pad gate, and every other write it makes of that
-kind is a named, counted [shortcut](tooling/full-game-ladder.md#shortcuts) ([the trap](#traps-a-newcomer-hits)).
+It also cannot see past its own hand: a write the pad could not make can hide a softlock that only shows on a host
+([the trap](#traps-a-newcomer-hits)). So the hand's presses go through the hosts' pad gate, and every other write it
+makes of that kind is a named, counted [shortcut](tooling/full-game-ladder.md#shortcuts).
 
 **An example.** A stall is a diagnosis rather than a red light. The report names the script instruction that parked, the door gate that refused, the story flag never set and the disc records that set it ([how to read a stall](tooling/full-game-ladder.md#how-to-read-a-stall)). The page also says what the ladder cannot claim, such as a segmented tier that places the player proving doors and scripts but not locomotion ([what it cannot measure](tooling/full-game-ladder.md#what-it-cannot-measure)).
 

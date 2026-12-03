@@ -13,6 +13,11 @@ pub(in crate::world::battle::cast_band) struct ImpactOpen {
     pub monster_shown: [bool; 4],
 }
 
+/// The character record's `+0x6C0` bit PROT 0958's arm-24 exit reads on a
+/// felled victim (`andi v0,v0,0x80` at `0x801F8B78`): with it up the arm
+/// still puts the victim's fire out.
+const VICTIM_STANDS_FELLED: u32 = 0x80;
+
 impl World {
     /// [`ImpactOpen`] as the tick opens.
     pub(in crate::world::battle::cast_band) fn impact_open(&self, victim: u8) -> ImpactOpen {
@@ -65,6 +70,17 @@ impl World {
         for m in module_impacts_due(entry, body, arm, passed, countdown) {
             let seats: Vec<u8> = match m.seat {
                 ImpactSeat::Victim => vec![victim],
+                ImpactSeat::StandingVictim => {
+                    let standing = self
+                        .actors
+                        .get(usize::from(victim))
+                        .is_some_and(|a| a.battle.hp != 0)
+                        || (victim < party
+                            && self.party_ability_word_f8(usize::from(victim))
+                                & VICTIM_STANDS_FELLED
+                                != 0);
+                    if standing { vec![victim] } else { Vec::new() }
+                }
                 ImpactSeat::UnstonedVictim => {
                     if opened.victim_stoned {
                         Vec::new()

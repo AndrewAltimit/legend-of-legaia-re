@@ -2747,7 +2747,7 @@ Its callers:
 | Caller | Site | When |
 |---|---|---|
 | mode init `FUN_8001DCF8` | `0x8001DDA8` | every mode entry - the battle intro's init (`0x801CE974`), a battle's start and the field init after it |
-| battle anim commit `FUN_8004AD80` | `0x8004AE68` | any actor's commit whose staged clip `+0x1DA` differs from its latched clip `+0x1DB` (`0x8004AE54..0x8004AE60`); a re-commit of the same clip leaves the run sounding |
+| battle anim commit `FUN_8004AD80` | `0x8004AE68` | any actor's commit whose staged clip `+0x1DA` differs from its latched clip `+0x1DB` (`0x8004AE54..0x8004AE60`), a hit reaction's install and its hand-off to idle included ([below](#a-reactions-commits-release-the-run)); a re-commit of the same clip leaves the run sounding |
 | battle tint pass `FUN_80050120` | `0x8005040C` | a monster seat (`3..=6`) in its fade arm, while the low 24 bits of its render node's `+0x74` word are non-zero |
 | debug sound test | `overlay_debug_menu` | "stop all" |
 
@@ -2762,6 +2762,40 @@ queues it (`World::release_sustained_sfx`), and the defeat-fade pass
 ahead of the sink's absorb / capture gates, as the tint pass's call sits. Measured on the same harness: the `map03` fight keys
 `0x202` on voice 7, the next clip commit keys it off, and no cue voice sounds
 for longer than a clip.
+
+<a id="a-reactions-commits-release-the-run"></a>
+**A hit reaction's commits release the run too.** Retail has one clip channel, so the
+victim's flinch, its knockdown and the hand-off back to idle are each a commit
+`FUN_8004AD80`, and each latches its staged id into `+0x1DB` and tears down a held run
+when that id differs from the one before. Frame-stepped from `theeder_summon_mid_cast`
+with every seat's anim bytes and the drainer's latch logged
+(`scripts/mednafen/drive-timeline.py --seats-out`), the three struck monsters commit their
+knockdown `4` at `+881`, `+890` and `+917` vsyncs from the state, and each knockdown rings the
+sustained cue `0x27A` `36` vsyncs in. Seat 3's keys at `+918` and `gp+0x40C` reads `0x27A`
+with one voice held; seat 5's push at `+926` is a held repeat and is dropped; seat 3's
+hand-off to idle at `+941` (`+0x1DB` `4`, staged `0`) writes `-1` and releases the voice,
+so seat 4's push at `+953` keys again, and seat 4's own hand-off at `+977` releases that. The
+engine plays reactions on a channel of its own, whose commits ran no teardown, so the cue
+latched at the first knockdown dropped both later pushes and sounded to the cast's end:
+the recording held `4.7` dB more than the engine's render in the cast's last second. The
+reaction channel's commits now run the teardown against a latch both channels share
+(`Actor::battle_commit_latch`, `World::commit_sustained_teardown`). On the engine's own
+steps the struck seats' knockdowns commit a few ticks apart from retail's, so seat 4's
+knockdown lands just after seat 3's cue and tears it down, and the engine keys three
+`0x27A` where retail keys two. That is pacing, not a missing law: the three hits land a
+constant `6` ticks off retail's and each knockdown rings its cue `36` vsyncs in on both
+sides, while the flinches run `99`, `100` and `102` ticks where retail's run `98`, `99`
+and `98`. Retail's seat 4 commits its knockdown on the vsync before seat 3's cue drains
+(`+917` against `+918`), so its teardown finds nothing held; the engine's comes three
+ticks after. The child run on the recording's own steps (`LEGAIA_CAST_STEP_TRACK`) leaves
+those flinch ends where they were.
+
+A dead monster's death arm runs inside a commit as well, and its staged id decides it.
+For a monster at HP `0` the knockdown's ladder row writes neither `+0x1DA` nor `+0x1DC`
+(`0x8004BEB4..0x8004BEE0`), so the knockdown's natural end commits the knockdown's own
+id and releases nothing, unless `+0x1DC` bit 2 survived into the knockdown (the cut
+commit masks `0xFC`, `0x80047A38`), when it stages `0` (`0x80047B44`) and the run is
+released. The held knockdown's later passes commit that same id again.
 
 ### Retail capture of the slot-2 / slot-6 residency
 
@@ -4194,8 +4228,8 @@ level: `FUN_80067550`'s head has no cap, so a bank master above `127` carries a 
 (`0x4B63` on the rows that reach it), where the port clamped. And one voice rule: a one-shot pass stops
 its voice before programming it, which cancels a key-on the same cue staged there a pass earlier
 ([sfx-table](../formats/sfx-table.md#voice-allocation-one-shots-descend-from-23-sustained-cues-ascend-from-7)),
-so a field row with more voices than the limit's two keeps only its last two passes. The port keyed every
-pass that resolved; `jouina`..`jouind`, `jiji`, `rugi`, `uru` and `kor5` now read alike. A state saved
+so a field row with more voices than the limit's two keeps only its last two passes. The port keeps
+the same last two, so `jouina`..`jouind`, `jiji`, `rugi`, `uru` and `kor5` read alike on both sides. A state saved
 in Monaural folds each cue voice to its larger side in retail's key-on chain and at the port's mix, so
 the probe folds the port's registers to compare. What remains is not a defect:
 
@@ -4271,6 +4305,17 @@ resolves through a symlink, so an engine render cannot land among the retail WAV
 Each recording has a private home, disc stage and X server, so `--capture --jobs N`
 runs them side by side with the same bytes. `-nothrottle` changes neither the bytes
 nor the speed: the emulator is not being held back by its throttle here.
+
+**The numbers.** Each channel's `corr` is the median, over the half-second windows the
+recording does not hold silent, of the correlation at the window's best lag; `level` is
+retail's energy over the engine's across those windows, in dB, so a positive level is an
+engine that plays quieter. A row reading `0.0` or `-0.0` dB is a level match inside the
+`0.005` dB rounding, not an unscored row: `keikoku_chest_pre`, `mei_house_inside`,
+`minigame_baka_fighter`, `sebucus_overworld_resident`, `title_screen_new_game` and
+`terra_party_battle` each score their `88` windows (the title screen's `18`), and their
+correlation beside it says the same. A row the oracle cannot score reads correlation `-1`,
+and so does a recording whose windows are all silent, which the oracle's empty score
+would otherwise report as correlation `0` at `0.0` dB, a level match.
 
 **The channels.**
 
@@ -4380,11 +4425,11 @@ with its sequences silenced reads `0.92` against the recording, and the replay `
 replay voice on the block the state's voice reads, the same bank at a base `0xF010` bytes lower.
 Per octave band the two sides' levels agree within `0.5` dB while the coherence below `250` Hz
 falls to `0.3`..`0.6`, the signature of a phase and not of a level or a note. The `cast` and
-`cast_steps` channels now seat every sounding voice of the replay on the state's voice of the same
+`cast_steps` channels seat every sounding voice of the replay on the state's voice of the same
 tone and pitch, at the track's lag (`pcm_retail::reseat_sounding_voices`, `Voice::take_position_from`):
 the decoder, the pitch counter and the envelope move, while the registers and the note's owner stay
-the replay's, so its note-offs still find it. Theeder's `cast` row reads `0.954` where it read
-`0.712`, its seconds `1..13` `0.82..0.99` where they read `0.52..0.98`; every other cast row holds
+the replay's, so its note-offs still find it. Theeder's `cast` row reads `0.954`, against
+`0.712` unseated, its seconds `1..13` `0.82..0.99` against `0.52..0.98`; every other cast row holds
 within `0.0005`. Harness-only: the replay is the oracle's reconstruction of the state, not the engine's
 battle. Why the replay's held pad stands off the state's phase is not established.
 
@@ -4741,10 +4786,10 @@ seek) fits its cast `2.46` vsyncs before the gate. Inside the step's reach the f
 vsyncs off, and the whole-recording lag then followed the loud cast and left the score `1.74` vsyncs
 off it: the seconds the score carries (`10` and `14`) read `0.31` and `0.45`. The `cast_core` channel
 never showed it, since a resumed SPU is quiet enough for that lag to follow the cast alone. A state the
-child seats inside a seek now takes one more reach, the step and a vsync (`pcm-retail
+child seats inside a seek takes one more reach, the step and a vsync (`pcm-retail
 --cast-reach-extra 1`, passed by `audio-pcm.py` beside `LEGAIA_SEAT_CAPTURE_SEEK_LEFT`), kept like the
-others only where it scores better: Blazing Slash reads `0.995` where it read `0.890`, Megaton Press
-`0.999` where it read `0.962`, Rage `0.659` where it read `0.633`; Glare, Evil Seru Magic and Plasma
+others only where it scores better: Blazing Slash reads `0.995` against `0.890` without it, Megaton Press
+`0.999` against `0.962`, Rage `0.659` against `0.633`; Glare, Evil Seru Magic and Plasma
 Strike hold. Harness-only.
 
 <a id="the-pre-action-wait-polls-the-selectors-seek"></a>
@@ -4932,10 +4977,10 @@ gate (Theeder, Zenoir and Aluru test their band word on the arm ahead of the pol
 
 <a id="the-side-band-hold-ends-at-the-gate"></a>
 **The side-band hold ends at the gate.** A replay whose state stands on a side-band wait arm holds
-that arm busy until the band's other clocks reach the frame (`PhaseGate::steer`). The hold ran on for
-as long as the engine stood on the arm, so a child that plays on past its gate never ran the arm on
-the engine's own stage: `jedo_summon_mid_cast`'s arm 2 held until `0x35` ended, `76` vsyncs past
-retail's exit, and the voice keyed `1.3` s late. The hold now ends on the gated frame
+that arm busy until the band's other clocks reach the frame (`PhaseGate::steer`). A hold that runs on for
+as long as the engine stands on the arm keeps a child that plays on past its gate from ever running the arm on
+the engine's own stage: `jedo_summon_mid_cast`'s arm 2 would hold until `0x35` ended, `76` vsyncs past
+retail's exit, and key the voice `1.3` s late. The hold ends on the gated frame
 (`PhaseGate::release`). Harness-only.
 
 **The recording opens on the band word.** The gate places a summon band's state at its arm's entry;
@@ -4988,10 +5033,10 @@ summon band still hid it; a hidden body does not tick (`0x800474D4`), its knockd
 skips a reacting seat, and arm 14's row poll held the cast past the recording with the score still ducked:
 the `+2.32` dB the row read was retail's score coming back up `17` s in. PROT 0904's one damage site stores
 the hit's presentation beside the HP write (`+0x04 = 0x3FF00000`, render flag `0`, `+0x21F = 2`,
-`0x801F7D9C` / `0x801F7DB4`); the fold now carries those stores to every monster it sets reacting
-(`World::show_theeder_fold_targets`), and the cast ends on retail's second. The row's correlation fell
-because the score's window is the cast's own seconds, and the cast now ends: the per-second readings over
-the first `14` s are unchanged.
+`0x801F7D9C` / `0x801F7DB4`); the fold carries those stores to every monster it sets reacting
+(`World::show_theeder_fold_targets`), and the cast ends on retail's second. The row's correlation reads lower
+with the stores because the score's window is the cast's own seconds, and the cast ends inside it: the per-second readings over
+the first `14` s are the same either way.
 
 Per octave band the level difference is under `0.1` dB wherever no retail cue is
 in the window. Mix level, panning, pitch, envelope and reverb topology are not
@@ -5003,8 +5048,8 @@ engine's render into one stem per note (`pcm-retail --stems`), and fits each not
 offset and gain against the recording by coordinate descent. The offsets are the measurement:
 plotted against pitch, against how many voices the flush keyed and against the vsync grid, each
 of the three defects below read as a straight line or a clean cluster before anything changed.
-The fit's own ceiling on `menu_status_town` was `0.976` when the track channel read `0.931`; it now
-reads `0.9995` against `0.998`, with no term left in pitch or in the flush.
+With the three modelled, the fit's own ceiling on `menu_status_town`
+reads `0.9995` against the track channel's `0.998` (`0.976` against `0.931` without them), with no term left in pitch or in the flush.
 
 <a id="the-key-ons-start"></a>
 **The key-on's start.** A note's offset against the fit was `d = 4 - 3 / p` samples for a pitch

@@ -1124,7 +1124,7 @@ pub(in crate::window) fn focus_row_draws(
         TextDraw {
             dst: (x0 + 2, y, w, h),
             src,
-            color: ink.hover,
+            color: ink.focus_fill,
         },
         TextDraw {
             dst: (x0 + 2, y, FOCUS_BAR_W as u32, h),
@@ -1565,12 +1565,13 @@ mod focus_row_tests {
             assert_eq!(bar.color, ink.heading);
             let p = ink.palette;
             assert!(
-                p.accent.contrast(p.hover) >= 3.0,
+                p.accent.contrast(p.focus_fill) >= 3.0,
                 "dark={dark}: bar {:.2}:1 on the fill",
-                p.accent.contrast(p.hover)
+                p.accent.contrast(p.focus_fill)
             );
+            assert_eq!(fill.color, ink.focus_fill);
             assert!(
-                p.hover.contrast(p.ground) < 3.0,
+                p.focus_fill.contrast(p.ground) < 3.0,
                 "dark={dark}: the fill alone is the weak cue the bar is for"
             );
         }

@@ -156,6 +156,32 @@ fn psx_native_centre(clip: vec4<f32>, vp_w: f32, vp_h: f32) -> vec4<f32> {
     return vec4<f32>(clip.x + clip.w / vp_w, clip.y - clip.w / vp_h, clip.z, clip.w);
 }
 
+// How far short of a whole stage pixel the PCSX-Redux span sample sits
+// (`psx_native_centre_rule`), in stage pixels: far below any edge's
+// fixed-point step and far above the float error of a snapped corner.
+const PCSX_SPAN_EPS: f32 = 1.0 / 256.0;
+
+// `psx_native_centre` under the native target's texel rule `z`
+// (`psx_params.z`). On `z > 2.5` - the PCSX-Redux instrument, scoring a frame
+// against that emulator's captures - a row covers what its software GPU's
+// span covers: it walks each edge from the corner's whole `x` in 16.16 and
+// fills `[left >> 16, (right >> 16) - 1]` (`src/gpu/soft/soft.cc`, every
+// `drawPoly*` row loop: `xmin = m_leftX >> 16`, `xmax = (m_rightX >> 16) - 1`),
+// so pixel `j` is drawn when `left < j + 1 <= right`: the console's test at
+// the integer point `j + 1`, with the tie on the other side. A snapped
+// vertex then moves a hair under half a stage pixel left, which puts the
+// host's pixel centre at that point; a whole-pixel edge (a snapped corner's
+// own column) covers what it covers under the console's rule. Rows are the
+// console's (`m_yMin = y1`, `m_yMax = y3 - 1`), so the vertical half pixel is
+// kept.
+fn psx_native_centre_rule(clip: vec4<f32>, vp_w: f32, vp_h: f32, z: f32) -> vec4<f32> {
+    if z <= 2.5 || vp_w <= 0.0 || vp_h <= 0.0 || clip.w <= 0.0 {
+        return psx_native_centre(clip, vp_w, vp_h);
+    }
+    let dx = -(1.0 - 2.0 * PCSX_SPAN_EPS) * clip.w / vp_w;
+    return vec4<f32>(clip.x + dx, clip.y - clip.w / vp_h, clip.z, clip.w);
+}
+
 // Full-scene colour grade. `grade.rgb` is a per-channel multiply tint and
 // `grade.a` the strength: the shaded pixel is cross-faded toward
 // `rgb * grade.rgb`. strength 0 (the identity default) passes the colour

@@ -153,7 +153,8 @@ the cache, and the subcommand refuses `--cache` beside a baseline flag. Use
 ### Probing the image child's seat
 
 Three variables expose what a battle state hands its `play-window` child.
-`LEGAIA_RC_CHILD_ENV=1` prints the seat variables, `LEGAIA_RC_CHILD_CMD=1` the
+`LEGAIA_RC_CHILD_ENV=1` prints the seat variables (a field or overworld state's
+child prints its own), `LEGAIA_RC_CHILD_CMD=1` the
 whole command line (enough to re-run the child by hand from its work
 directory), and `LEGAIA_RC_ENV_OVERRIDE="K=V;K=V"` replaces seat variables after
 the seat is computed, an empty value removing one. Entries split on newlines,
@@ -610,6 +611,16 @@ engine verdict:
   the `23 76 68` / `41 06 01` arm its record takes with `0x2A7` up, and a
   load with the flag down leaves it on its MAN seat `(14784, 12864)` (`npcs`
   `.975` to `1` on both).
+  An entry run under a flag it lowered itself is its sibling. The seed's card
+  load replays the scene's entry on the flags the state holds, after the
+  entry retail ran had already changed them, so an entry that tests a flag
+  and clears it takes the other arm. The scenario names those flags
+  (`entered_under_flags`) and the seed's save raises them
+  (`RetailObs::seed_save`). `doman`'s `P1[0]` clears `0x57F`, then raises it
+  again and clears `0x58C` while the cook's dream marker `0x58C` is up
+  ([inn](../subsystems/inn.md#the-dream-hand-off)); `doman_inn_wake_hud`,
+  saved after the dream returned, holds `0x57F` up and `0x58C` down, and the
+  replay on those flags lowered `0x57F` (`flags` `.998` to `1`).
   A walk-on beat's draw flags are seated too: an object actor whose `+0x74`
   word carries the semi-transparency bit (field-VM `4C D6`) hands its flag
   byte to the image child (`retail_object_draw_flags`,
@@ -618,6 +629,20 @@ engine verdict:
   its pillars blending ABR 3 (`image` `.815` to `1.000`); its twin
   `chitei2_corridor_pillars_before` stands at the corridor's door, the pillars
   opaque.
+  A placement's pitch and roll are seated the same way. The X / Z Euler
+  angles `+0x24` / `+0x28` that `FUN_8001ADA4` composes with the heading are
+  tweened by the placement's own motion stream (ops `0x15` / `0x16`) and by
+  the field VM (`4C 43` / `4C 44`), on clocks that run through the scene's
+  text boxes, which the replay pages at its own pace. The seed reads both
+  words (`retail_object_tilts`), takes a word that a live ramp-pool slot
+  drives back the display lag on the slot's own lerp, and the image child
+  stands every placement on them over both writers' copies (`LEGAIA_SEAT_TILTS`,
+  `World::seed_placement_tilt`). The party in `juui1` sways on looping
+  streams that the gate meets out of phase: the replay drew Vahn rolled
+  `-137` and Noa `-251` where retail held them upright, and Gala upright where
+  retail's `16 00 00 3C 00` had just begun her `-20` to `0` ramp. With the
+  angles seated, `juui1_vortex_tunnel` goes from `image` `.958` to `1.000`
+  and `juui1_vortex_entry` from `.970` to `.981`.
   The field menu lock is the same kind of history. A record raises it with
   `2E 1B` into the scratchpad story word `_DAT_1F800394` (`0x0800_0000`),
   which the save does not hold, and the field party HUD `FUN_801D0D38` bails
@@ -968,7 +993,13 @@ engine verdict:
   twice by that one tick's move (`walker_displayed_seat`; a still walker
   keeps its place). `rikuroa_pre_caruban`'s Caruban walks `+32` Z a tick:
   seated at the RAM's `9792` it drew about eight pixels right of retail's
-  frame, which shows `9728`. The headless seed stands the
+  frame, which shows `9728`. Any other placement the RAM catches mid-move
+  (`+0x14` / `+0x18` off `+0x1C` / `+0x20`, whatever moved it) takes the
+  same step back in the image child, through `LEGAIA_SEAT_PLACEMENTS`
+  behind the scripted seats (`retail_displayed_movers`):
+  `credits_edstati3_fullscreen_pcsx`'s departing train moves `-8` X a
+  frame, and on the RAM's seats it drew a pixel left of the capture
+  (`.983` to `1.000`; `juui1_vortex_entry` `.984` to `1.000`). The headless seed stands the
   same walkers - engaged ones too - at the resume tick, before a talk is
   engaged, because the talk snap turns a placement to the bearing from its
   own seat: `town01_npc16_dialogue_first_page`'s `P1[16]` had wandered off
@@ -1046,19 +1077,28 @@ engine verdict:
   columns to cover them. A seed cut at the image's width left those texels
   unseeded and the panel's right edge drew whatever the engine held there.
 
-  The ending crawl's lines are not seated: the child replays the credits
-  record that spawns them (`43 10`, the sprite widget `FUN_801F7A9C`). But
-  they show the RAM's frame where the gate stands the scene on the displayed
-  one. A PCSX-Redux film of `edlast` (a shot every two vsyncs) puts each
-  line's top row at its `+0x16` plus the glyph's offset on the same vsync,
-  from `t408` to `t448`, so a state holding a sprite widget
-  (`retail_has_sprite_widget`) hands the child the record's RAM wait as
-  `LEGAIA_SEAT_SPRITE_WAIT`, and on the capture frame the child runs the
-  sprites alone on, in frame steps, by that wait less its own context's: the
-  lag the gate took off, none where a wait under the lag kept the gate on
-  the PC's first frame (`credits_edstati3_panel_pcsx`, wait `2`). On the
-  gate's frame alone the `Casting` line stood two rows low
-  (`credits_edlast_casting_pcsx` image `.925`, `.996` led).
+  The ending crawl's lines, the credit names beside a vignette's panel, are
+  the sprite widget `FUN_801F7A9C` (`43 10`), and a state holding one hands
+  the child every live widget's fields (`retail_sprite_seats`,
+  `LEGAIA_SEAT_SPRITES`): position `+0x14 / +0x16`, tween start
+  `+0x3C / +0x3E`, clock `+0x9C`, colours. Each line stands on the
+  displayed frame as the rest of the scene does: a tween in flight takes its
+  clock back the display lag and the engine's widget re-derives its place
+  from it (`displayed_sprite_seats`). `credits_edlast_casting_pcsx`'s
+  `Casting` line holds `+0x16 = 100` at clock `432` of its `832`-frame climb
+  from `208`, and its glyphs stand a row lower on the frame, at the climb's
+  `428`. Where the two sides hold different counts of live widgets the
+  child runs its own on by the record's RAM wait less its context's
+  (`LEGAIA_SEAT_SPRITE_WAIT`).
+
+  A `SPRT` samples texel `u + i` at pixel `x + i`, so the widget's quad
+  ends on `u + w`, and a `256`-wide crawl line ends on texel `255` with that
+  column drawn as its own quad (`screen_fx::frame`, `sprt_spans`). Drawn
+  over `u + w - 1`, every name trailed its texels by a pixel right and down
+  from the second column and row on, which a run-on of the crawl by two
+  frames past the displayed one had hidden on `edlast`. The vignette panels'
+  credit names (`credits_edson_panel_pcsx` `.971`, `credits_edstati3_panel_pcsx`
+  `.988`, `credits_edteien_panel_pcsx` `.991`) read `1` with it.
 
   So is the scene's held op-`0x34` grade. It is the history of the record
   that ran it: `urudre1`'s entry script grades `(48, 48, 0)` or
@@ -1307,6 +1347,18 @@ the step above retail's frames left (`ScriptGate::glide_lead`):
 `ending_vignette_rimelm_walkaway` `.982` to `1`, `conc3_mist_night_free`
 facing `.941` and npcs `.929` to `1`, `juui1_vortex_party_flying` image
 `.979` to `.999`.
+
+A glide armed while a mover still lives is the engine's to time, not the
+state's. `FUN_801DD310` looks the live mover up by its tick word (`jal
+0x8003CF04` with `0x801DC0BC` at `0x801DD348`) and re-arms it in place
+(`0x801DD39C..0x801DD49C`), so it keeps the node the first spawn gave it,
+behind the record contexts, and a record context that re-arms it is walked
+ahead of it: the mover credits the step on the arming frame. The engine's
+script-side count does the same (`World::armed_glide_frames`), as its camera
+mover already did. `dream_noa_purple`'s record re-arms a glide with `331`
+frames left to `60` and walks the player beside it; counted from the frame
+after, the gate stood the player one step past retail's (position `.984` to
+`1`).
 
 **A fresh box behind a collapse.** After the `0x48` collapse the pager
 counts `_DAT_801F273C` down from `0x18` with no box drawn, then loads the
@@ -1617,8 +1669,8 @@ for a reason that is not a port defect:
 | [Seat the capture's order](#the-seat-order-is-the-captures) | formation cells `0x8007BD0C[0..4]` as battle init left them | `EncounterState::seat_pin`, `LEGAIA_BATTLE_SEATS` |
 | [Pin the stream](#the-stream-at-the-entry) | nothing - the capture holds the stream at the capture, not at the entry | `LEGAIA_BATTLE_RNG_SEED`, `BATTLE_RNG_SEEDS`, `EncounterState::rng_hold` |
 | [Match the image child](#the-image-child-plays-the-same-fight) | - | `LEGAIA_BATTLE_SETTLE`, `LEGAIA_BATTLE_BARS`, `BootSession::fog_render_tick` |
-| [Stand the combatants](#where-the-combatants-stand) | live ground `+0x34` / `+0x38`, heading `+0x46`, tint lanes `+0x04` | `RetailBattle::seeded_ground`, the `:x:z[:facing][:d<hex>]` tail of `LEGAIA_BATTLE_BARS` |
-| [Land the HUD](#hud-glides-the-capture-had-landed) | glide records at `ctx[+0x11B4]` | `LEGAIA_SEAT_HUD_GLIDES_LANDED`, `LEGAIA_SEAT_HUD_GLIDES`, `LEGAIA_SEAT_HUD_CLOSE` |
+| [Stand the combatants](#where-the-combatants-stand) | live ground `+0x34` / `+0x38`, heading `+0x46`, tint lanes `+0x04`, a draining blend `+0x0C` | `RetailBattle::seeded_ground`, the `:x:z[:facing][:d<hex>]` tail of `LEGAIA_BATTLE_BARS`, `LEGAIA_SEAT_TINT_BLENDS` |
+| [Land the HUD](#hud-glides-the-capture-had-landed) | glide records at `ctx[+0x11B4]` | `LEGAIA_SEAT_HUD_GLIDES_LANDED`, `LEGAIA_SEAT_HUD_GLIDES`, `LEGAIA_SEAT_HUD_CLOSE`, `LEGAIA_SEAT_COMBO_CLOSE` |
 | [Take back double pushes](#a-push-the-capture-already-holds) | - (measured from the engine's own replay) | `RetailBattle::undrift`, `ground_residual` |
 | [Sit out spent turns](#combatants-that-had-already-acted) | initiative keys `+0x16C` | `RetailBattle::engine_init_keys`, the `:k[<key>]` tail of `LEGAIA_BATTLE_BARS` |
 | [Raise the Mystic Shield](#the-mystic-shield-a-capture-already-holds) | the shield word `_DAT_8007BD84` | `World::raise_mystic_shield`, `LEGAIA_BATTLE_MYSTIC_SHIELD=1` |
@@ -2020,6 +2072,21 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   them to black and is no longer drawn; without the field a `0`-HP body with
   resting lanes stands in the frame (`noa_levelup_banner`'s results camera sits
   inside the dead Gobu Gobu).
+- **A flash still draining.** The cue-group expander `FUN_801E22C8` stamps a
+  body's tint blend `+0x0C = 0x2000` beside a non-neutral colour word
+  (`0x801E24EC..0x801E24F0`), and once the lanes are home the tint state
+  machine drains it `0x20` a vsync. While it is non-zero the tint pass
+  `FUN_8004A908` weights the body by it instead of the distance fade
+  (`0x8004AA04`), and with neutral lanes that is the body's own colour, so a far
+  body draws undimmed. When the flash fired is the replay's own timing, so a
+  party seat in that phase (`+0x21C == 0`, `+0x04` neutral) takes its blend,
+  less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend`,
+  `World::seat_battle_tint_blend`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
+  on all three seats and reads `.991` to `1.0`, `rugi_berserker_3_pre_spore_gas`
+  `.994` to `1.0`. On `battle_taiku_topaz_hyper_heal_mid_cast` (`.988` to `.977`)
+  retail draws far Vahn with the near-camera ghost's mode bits, which the
+  engine's frame does not raise, and undimmed he stands out brighter than the
+  dimmed body did. This is a harness seat.
 
 ### HUD glides the capture had landed
 
@@ -2052,6 +2119,18 @@ engine's plates still mid-rise while retail's had long since landed
   it moves read their bottom rows off it (`noaru_barra_v2_pre_multi_cutter`
   `.884` to `1.0`); the two Slippery states, whose replay ends on the same
   Spirit turn retail's did, gain theirs from the game-side close alone.
+- **The combo cluster leaving.** The `0x51` close sends the cluster's anchor
+  (record 80) back from `(168, 168)` to `(328, 168)`, and the readout pass
+  `FUN_801E805C` draws the cluster off it while `ctx[+0x271]` is non-zero
+  (`0x801E88E0..0x801E88E8`): `DAMAGE` on a hit count `ctx[+0x273]` of one,
+  `HIT` / `TOTAL` otherwise, over the value `DAT_8007BD14`. The glide outlives
+  the action, so the next actor's `0x0A` still shows the label leaving at the
+  right edge, and a replay that starts on that actor never counted the hits.
+  The child names them (`LEGAIA_SEAT_COMBO_CLOSE=hits:total`) and seats a
+  closing cluster on the glide's elapsed. `deene_ironman_pre_jagged_earth`
+  reads `.994` to `1.0`, `taiku_thermo_pre_void_accessories` `.992` to `.999`,
+  `chitei2_kemaro_v2_pre_lava_breath` `.979` to `.988`. This is a harness
+  seat.
 
 **Landed on the frozen pass.** A table that reads every record landed is not
 proof the frame on screen shows them landed: the displayed frame is two frame
@@ -4893,7 +4972,8 @@ texel rounding and dither. Its capture is the native frame, compared pixel
 for pixel with the crop. A state made in PCSX-Redux is the one exception to
 the console's rules: that emulator's software GPU takes the texel without the
 console's half-texel bias, [walks a flat-shaded quad along its outline](../subsystems/renderer-port.md#the-native-target)
-instead of splitting it and dithers on its own table
+instead of splitting it, starts and ends a row's span on a slanted edge a
+pixel further left, and dithers on its own table
 ([below](#a-pcsx-redux-frame-keeps-what-the-console-floors)), so its child runs with
 `LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux` (`PsxTexelRule::PcsxRedux`) and the
 score measures the engine, not the capture's rasteriser. A Mednafen capture
@@ -5441,10 +5521,24 @@ arm 0's may have framed the other side. `tunnelc_xain_pre_bloody_horns`'s film
 shows it. The pass its twin still holds (yaw `2991`, counter `514`) re-armed
 toward `3661`, arm 0's pass (counter `512`) toward `1612` (style `0`, `0x200`
 less the heading `2996`), and the frame on screen stood at `3105` on the
-`0x6F` table, where the walk back reads `2719`. There the image child keeps
-its own replay's pose and ghost bits (`RetailBattle::walk_entry_displayed`,
-`LEGAIA_BATTLE_CAM_OWN_DISPLAYED`), once the replay set out from retail's cast
-start (below).
+`0x6F` table, where the module's once-built walk back read `2719`.
+
+That frame is the re-arm law's across arm 0. Arm 0 (`0x801F71D0..0x801F72E8`)
+turns the caster onto the victim's body pair and arms case 6 on the caster's
+pair before the pass's root motion moves it, so its endpoint is the caster's
+ring slot `2`, the yaw `0x200` less the heading off that slot, and the style's
+pitch and TR y. Undoing the RAM's pass on its own increments and arm 0's on
+`ceil(gap / 0xC)` to those endpoints lands on the film's `3105` exactly, once
+per style arm 0 may have rolled (`camera_align::walk_entry_poses`). The RAM does
+not say which style, and the half turn or the `0x80` of pitch part the four
+by far more than the replay misses by, so the image child, which keeps its own
+replay set out from retail's cast start (below), stands on the candidate
+nearest its own pose, the ghost bits read on it as well
+(`RetailBattle::walk_entry_displayed`, `LEGAIA_BATTLE_CAM_WALK_ENTRY`,
+`camera_align::pick_walk_entry`). The twin's own pose reads pitch `16`, yaw
+`3095`, so arm 0 rolled a tilted style there (pitch `12`, TR y `1250`), and the
+replay's focus stood `76` units of x short of the walk back's, which is where
+Xain stood off retail's in its frame.
 
 **The cast's own start.** A mid-cast RAM does not hold the camera its cast set
 out from, and the band entry's ease (`0x28` to `0x6F`, re-armed every pass on
@@ -5476,11 +5570,13 @@ ground and the camera within `5` yaw units (`2986` against `2991`). It names
 `tunnelc_xain_pre_bloody_horns` as its `cast_start_source` too. Set out from the
 seed's camera its band entry eased onto yaw `3056` against retail's about `3100`
 and the still kept the walk back (`.854`); set out from the twin's cast start it
-keeps its own replay's pose and reads `.918`. What is left is Noa's ghost: she
-stands within a few units of the pass's radius, and the replay's displayed pass
-leaves her solid where retail's frame ghosts her
+kept its own replay's pose and read `.913`, Noa solid there: she stood `4` units
+outside the pass's radius on the replay's focus, and `69` inside it on the walk
+back's, where retail's frame ghosts her
 ([battle-actor-rendering](../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)).
-A stand-in, not the still's own history: a harness seat.
+On the walk back across arm 0 both stills read `1.000` (`.926` before on the twin),
+each on a plain or a tilted even style. The twin's cast start is a stand-in for
+the earlier still's own history, a harness seat; the pose is the RAM's.
 
 #### A caster's heading on a cast on itself
 
@@ -5596,6 +5692,13 @@ on the passes the table no longer holds. `clip_clock_end_shift` reads that move
 off the cursor ring when the RAM's endpoint fits the case's law, and the walk back
 runs against it (`displayed_cam_live_steps`'s `end_shift`). This is a read of the
 capture and changes no game state.
+
+#### A case-6 framing's yaw walks with the counter
+
+The states that arm case 6 before anything else on every pass (`0x14..=0x19`, `0x32`, `0x37`, `0x3C..=0x40`, `0x46`, `0x47`; `0x3E` at `0x801E3E14`) aim the yaw at `ctx[+0x6DA] - facing`, half a turn on for an odd style, and the action SM's prologue drifts that counter `step * 4 / 3` (at least `1`) on every pass ahead of the arm (`0x801E29E4..0x801E2A24`, skipped under camera option `2`).
+So each pass back chased an endpoint its successor's drift short of the RAM's, and the walk back runs against those drifts pass by pass (`case6_counter_yaw_drift`), wherever the RAM's yaw endpoint is that law over the seat or its target.
+
+`battle_taiku_topaz_hyper_heal_mid_cast` is the knife edge it settles: the RAM arms `4042` on counter `2093` at step `4`, so the passes behind it chased `4037` and `4033`, and the ghost pose lands on yaw `3878` (`3869` on the RAM's endpoint). The near-camera test there puts Vahn `1293` from the test point against a radius of `1299`, where the RAM's endpoint left him `1300` out, one unit past it, and retail draws him as the ghost (`image` `.974` to `1.000`). Grade `disassembly`.
 
 #### A shot that re-aims every pass
 
@@ -5800,6 +5903,7 @@ Shapes the corpus separates, each with what it indicates:
 | a town label over the overworld's `H`, word `2000` and fog gate | a door caught before the town's field init ran; scored as the overworld `0x80084540` names ([below](#arrival-states-are-captured-before-the-town-runs)) |
 | retail word held by a flag the entry script already consumed (`garmel`'s `0x196`) | script progress: the track was started by a beat that has since cleared its trigger flag, so a card load would not restart it |
 | camera depth and position off on an ending vignette (`ending_vignette_rimelm_walkaway`) | the credits walk against the camera glide: a frame of residue left ([below](#ending-vignettes-are-mid-script)) |
+| camera eye X / Y a few units off retail's on a scripted glide whose law lands every other axis exactly (`urudre2_dark_floor` `(0, -5)`, `conc3_ceremony_mist_monsters` `(12, -13)`) | the screen shake (`_DAT_8007B630 != 0`): the RAM eye carries that frame's jitter pair (scene control block `*(0x801C6EA4)` `+0x18` / `+0x1C`, two `rand()` draws), and the displayed frame is the pass before, whose pair the RAM no longer holds |
 | a translucent near-camera body brighter or wider in the engine frame (`theeder_summon_mid_cast`, `nivora_duel_pre_megaton_press`) | the near-camera ghost (`0x8300_0000`, bank 2, `B + F/4`) a frame or two off the displayed one, not a blend defect ([below](#a-near-camera-ghost-is-checked-against-retails-own-packets)) |
 
 ### The other framebuffer
@@ -5830,6 +5934,42 @@ four read `.904` / `.996` against the displayed buffer.
 A frame near neither buffer is not cleared by this test, and a seat the child
 already took back reads closer to the displayed one by construction, so only a
 large margin in the other buffer's favour carries weight.
+
+A body can also stand on a clip the RAM no longer names. On
+`urudre2_dark_floor` the hooded figure (flat `37`, clip `19`, RAM cursor `96`
+at step `8` on a step-`4` frame, seated at the displayed `32`) shows as a
+closed dark dome on the screen, while the other buffer, and the state's next
+two ordering tables rasterised from RAM dumped at each `DrawOTag`
+(`0x80058704`), show it tall with its hood open on a light inner face - the
+pose the port draws at cursors `32`, `96` and `128`, the last two matching
+those tables. Noa crumples between the screen and the other buffer too. No
+cursor of clip `19` gives the screen's dome, so the figure took the clip
+inside the display lag; the actor keeps no earlier clip (`+0x5E` is `19`
+too), and the residue is the seat, not face culling, link order or shading.
+The gate's record (flat `55`) binds both bodies in one pass - `A2 25 13`
+(the figure, clip `19`, off clip `20`) and `A2 28 0C` (Noa, clip `12`) -
+and parks at PC `2893` on `AD 28 08`, Noa's end latch.
+
+The bind pass draws a bound clip two steps in. The `A2` arm calls the clip
+driver itself (`jal 0x800204F8` at `0x801DEAB4`), which rebinds, zeroes the
+cursor and steps it once; the bound actor's own tick (`FUN_800204F8` from
+`0x8003BDCC`) steps it again, and the pose read (`0x8001BAC0` in
+`FUN_8001B964`) comes after both. An exec-breakpoint probe run on from the
+state shows it on every bind it meets (`A2 25 14`, `A2 25 15`, `A2 2C 36`,
+`A2 23 25`): cursor `0` at the arm, `32` after its call, `64` after the
+tick, posed at `64` and linked into that pass's table. The engine's bind
+already takes both steps (`World::bind_npc_scene_clip`).
+
+So the RAM's `96` is one pass past the bind, not three. The state is saved
+just before the frame-end `DrawOTag` (the probe's first hit after the load
+is the `DrawOTag`, and the next table poses the RAM's `96`); the other
+buffer holds the bind pass's table and the screen the pass before it, both
+bodies still on their previous clips. The gate meets the record's PC on the
+bind pass, a pass after the displayed one. Gated on Noa's latch cursor
+([above](#a-capture-parked-on-an-end-latch-gates-on-the-clip-cursor)), the
+engine meets it a pass after the bind and the frame is taken the lag back,
+on the displayed pass: `.999`, as `LEGAIA_DIAG_CAPTURE_TICK` four ticks
+before the old gate read.
 
 ### A PCSX-Redux frame keeps what the console floors
 
@@ -6893,6 +7033,16 @@ engine started replaying the record). `minigame_baka_pcsx` reads `0.965`
 and `minigame_slot_machine_pcsx` `0.993` (from `0.961` / `0.990`); the
 remaining blocks are the floor emblem's palette cycle.
 
+A spin on another actor's end latch (`AD <t> 08`, `t` a placement or an
+object) gates the same way: the gate carries the target, its clip `+0x5C` and
+its cursor `+0x68` (`ScriptGate::clip_latch`), and is met once the engine's
+clip on that target (`World::npc_clip_for_target`) is the same and has run
+as far. The clip seat stands the cursor back on the displayed frame once the
+gate holds, so the gate keeps the latch from the tick it is first reached
+while the target stays on that clip. This is what dates a bind the record
+made inside the display lag ([below](#the-other-framebuffer)):
+`urudre2_dark_floor` reads `.999` (from `.974`).
+
 ### A capture held behind a walking placement gates on the leg
 
 A compass walk on a placement (`B7` / `C1 <id> b0 b1`) does not park its
@@ -7380,6 +7530,21 @@ every pass, so it moves with the phase of both clips):
   the table's walk put it at `126`, the backdrop eight pixels across
   (`image` `.824` to `.916`; `battle_bubu2_wailing_bird_power_up_mid_cast`
   `.927` to `.940`; `zora_glare_petrify_pre` holds `.999`).
+  The yaw endpoint walks with the counter's drift as well
+  ([above](#a-case-6-framings-yaw-walks-with-the-counter)). And a capture
+  that reads `0x70` may be this pass still: once the load is done `0x6F`
+  stores `0x70` and module arm `0` in the pass that ramped and re-armed
+  (`0x801E5024..0x801E5048`), and every `0x70` pass pins the style
+  `ctx[+0xD] = 1` ahead of the module tick (`0x801E50CC`), so arm `0` under
+  another style, with the yaw increment the RAM's own pass re-armed, walks
+  back as the fade (`capture_fade_exit_pass`).
+  `battle_stone_gizam_v2_water_column_mid_cast` is one (style `0`, yaw `15` with
+  `130` to go at step `3`): on the fade's walk its ghost pose stands on yaw
+  `3912` and TR z `4485` (`3903` / `4572` on a fixed endpoint), and the
+  near-camera test leaves the second monster (seat `3`, `1152` from the test
+  point against a radius of `1143`) solid as retail draws it, where it had
+  ghosted on the edge (`1143`) and drawn too faint to show (`image` `.993` to
+  `1.000`). Grade `disassembly`.
 - **A park lasts as long as retail sat in it.**
   `battle_gaza2_park_0x19_summon_melee` is a live-caught park: Gaza's
   fallback Move clip dies short of its target and the action holds in `0x19`

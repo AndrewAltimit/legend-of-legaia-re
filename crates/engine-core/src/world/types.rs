@@ -670,6 +670,13 @@ pub struct Actor {
     /// against the knockdown slot `+0x1F1`.
     pub battle_reaction_entry: Option<u8>,
 
+    /// Retail's `+0x1DB` as both clip channels leave it: the staged id the
+    /// last commit `FUN_8004AD80` latched (`0x8004AEB0..0x8004AEB8`), a hit
+    /// reaction's entry and the idle `0` its hand-off commits included. The
+    /// commit's sustained-cue teardown compares it with the id it commits
+    /// ([`crate::world::World::commit_sustained_teardown`]).
+    pub battle_commit_latch: u8,
+
     /// The entry staged behind the playing reaction (retail `+0x1DA` as the
     /// commit's clip-tag ladder leaves it): the get-up behind a knockdown,
     /// entry `7` / `8` of a downed party member's chain. Committed at the

@@ -35,6 +35,35 @@ const COMBO_START: [i16; 2] = [328, 168];
 const COMBO_TARGET: [i16; 2] = [168, 168];
 const COMBO_TOTAL: u8 = 16;
 
+/// The combo cluster's values `(hits, total)` while its anchor (record 80)
+/// glides back out to seat A, `None` otherwise.
+///
+/// The `0x51` close sends the anchor from `(168, 168)` back to `(328, 168)`
+/// and the readout pass `FUN_801E805C` keeps drawing the cluster off it
+/// while `ctx[+0x271]` is non-zero (`lbu s6,0x271(a0)` / `beq s6,zero` at
+/// `0x801E88E0..0x801E88E8`), the word `DAMAGE` on a count `ctx[+0x273]` of
+/// one and `HIT` / `TOTAL` otherwise, the value `DAT_8007BD14`. The glide
+/// outlives the action: the next actor's pre-action wait `0x0A` still shows
+/// the label leaving at the right edge (`taiku_thermo_pre_void_accessories`'
+/// `TOTAL`, `chitei2_kemaro_v2_pre_lava_breath`'s `DAMAGE`), and a replay
+/// that starts on that actor never counted the hits.
+pub(super) fn combo_close_values(ram: &[u8], ctx: u32) -> Option<(u8, u32)> {
+    let closing = (0..HUD_GLIDE_SLOTS).any(|s| {
+        let r = ctx + HUD_GLIDE_TABLE + s * HUD_GLIDE_STRIDE;
+        game_anchors::u8_at(ram, r) != 0
+            && game_anchors::i16_at(ram, r + 4) == COMBO_START[0]
+            && game_anchors::i16_at(ram, r + 6) == COMBO_START[1]
+            && game_anchors::i16_at(ram, r + 8) == COMBO_TARGET[0]
+            && game_anchors::i16_at(ram, r + 10) == COMBO_TARGET[1]
+    });
+    let hits = game_anchors::u8_at(ram, ctx + 0x273);
+    (closing && game_anchors::u8_at(ram, ctx + 0x271) != 0 && hits != 0)
+        .then(|| (hits, u32::from(game_anchors::u16_at(ram, COMBO_VALUE))))
+}
+
+/// `DAT_8007BD14`, the cluster's value word.
+const COMBO_VALUE: u32 = 0x8007_BD14;
+
 /// The combo cluster's glide on the **displayed** frame, timed off the
 /// damage numeral's ring timer when its record has already retired.
 ///

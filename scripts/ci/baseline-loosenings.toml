@@ -2388,3 +2388,118 @@ changes = [
   ["counts/native/battle/retail/allocs_per_frame", 1370.3, 1370.6],
   ["counts/native/summon_cast/retail/allocs_per_frame", 1390.3, 1392.1],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The PCSX-Redux scoring mode now fills each polygon row the way that emulator's software GPU spans it (src/gpu/soft/soft.cc: [left>>16, (right>>16)-1], U/V from the left edge). Across the library 256 rows rise (+1.237) and these fall; reverting only that shader rule restores every one of them to its old value, and on most of them the mean pixel error drops while 8x8 blocks at the tolerance edge flip. Dohati and Ironman Jagged Earth already sat a pixel left of the capture before the rule; songi's legs were already off."
+changes = [
+  ["states/battle_bubu2_spoon_white_shield_mid_cast/image", 0.956, 0.955],
+  ["states/battle_cave01_theeder_strike/image", 0.976, 0.974],
+  ["states/battle_cave01_theeder_thunderbolt_mid_cast/image", 0.979, 0.977],
+  ["states/battle_deene_ironman_jagged_earth_mid_cast/image", 0.99, 0.983],
+  ["states/battle_deene_neo_bison_strike/image", 0.999, 0.997],
+  ["states/battle_deroa_iota_v2_strike/image", 0.993, 0.992],
+  ["states/battle_deroa_spoon_v2_strike/image", 0.999, 0.998],
+  ["states/battle_dohaty_dohati_strike/image", 0.998, 0.99],
+  ["states/battle_garmel_party_vahn_hyper_elbow_mid/image", 0.988, 0.987],
+  ["states/battle_garmel_zeto_strike/image", 0.991, 0.99],
+  ["states/battle_geremi_spikefish_strike/image", 1.0, 0.999],
+  ["states/battle_item_target_gaza2_retail/image", 0.998, 0.997],
+  ["states/battle_jagaroom_van_saryu_strike/image", 0.998, 0.996],
+  ["states/battle_jou_aluru_v3_aluru_cannon_mid_cast/image", 0.951, 0.948],
+  ["states/battle_jou_noa_finisher_hold_retail/image", 0.998, 0.997],
+  ["states/battle_jou_party_gala_chain_mid/image", 0.993, 0.991],
+  ["states/battle_kor_shade_fatal_decision_mid_cast/image", 0.999, 0.998],
+  ["states/battle_korb2_ghost_knight_windhash_mid_cast/image", 0.999, 0.998],
+  ["states/battle_map02_killer_bison_strike/image", 0.998, 0.997],
+  ["states/battle_map03_gold_bison_strike/image", 1.0, 0.999],
+  ["states/battle_map03_scale_lizard_strike/image", 1.0, 0.999],
+  ["states/battle_nilboa_aluru_v2_strike/image", 0.994, 0.991],
+  ["states/battle_nilboa_amethyst_heal_mid_cast/image", 0.985, 0.984],
+  ["states/battle_nilboa_koru_dead_end_crisis_mid_cast/image", 0.998, 0.997],
+  ["states/battle_nilboa_lucifer_strike/image", 0.993, 0.99],
+  ["states/battle_noaru_barra_v2_multi_cutter_mid_cast/image", 0.999, 0.995],
+  ["states/battle_noaru_slippery_v2_strike/image", 0.988, 0.982],
+  ["states/battle_noaru_songi_strike/image", 0.97, 0.957],
+  ["states/battle_retockin_evil_shadow_strike/image", 0.994, 0.993],
+  ["states/battle_ropeway_orb_heal_mid_cast/image", 0.995, 0.993],
+  ["states/battle_ropeway_party_gala_flying_knee_mid/image", 0.987, 0.985],
+  ["states/battle_ropeway_party_vahn_slash_kick_mid/image", 0.978, 0.976],
+  ["states/battle_rugi_barra_windcutter_mid_cast/image", 0.994, 0.993],
+  ["states/battle_rugi_puera_v2_strike/image", 0.989, 0.988],
+  ["states/battle_rugi_rogue_rogue_flame_mid_cast/image", 0.996, 0.988],
+  ["states/battle_run_confirm_gaza2_retail/image", 0.999, 0.998],
+  ["states/battle_tunnelb_mush_mush_strike/image", 1.0, 0.999],
+  ["states/battle_tunnelb_stone_lizard_strike/image", 0.999, 0.997],
+  ["states/battle_vozz_mushrin_strike/image", 0.99, 0.986],
+  ["states/conc3_ceremony_mist_monsters/image", 0.955, 0.953],
+  ["states/conc3_ceremony_mist_pillar/image", 0.99, 0.988],
+  ["states/concnow_field_door_hop_settled/image", 0.994, 0.993],
+  ["states/credits_rimelm_walkaway_pcsx/image", 0.998, 0.997],
+  ["states/delilas_gi_spirit_artifact/image", 0.974, 0.973],
+  ["states/gimard_burning_attack/image", 0.932, 0.929],
+  ["states/juui1_vortex_exit_flash/image", 0.988, 0.981],
+  ["states/kor_field_route_walk/image", 0.925, 0.922],
+  ["states/koru_blade_breath_mid_cast/image", 0.997, 0.996],
+  ["states/koru_gigaton_press_mid_cast/image", 0.997, 0.996],
+  ["states/koru_pre_blade_breath/image", 0.988, 0.985],
+  ["states/koru_pre_gigaton_press/image", 0.988, 0.985],
+  ["states/koru_pre_thunder_needle/image", 0.988, 0.985],
+  ["states/koru_thunder_needle_mid_cast/image", 0.997, 0.996],
+  ["states/minigame_dance_pcsx/image", 0.871, 0.867],
+  ["states/minigame_fishing_retail_exchange_list/image", 1.0, 0.999],
+  ["states/minigame_muscle_dome_retail_tornado_flame/image", 0.999, 0.997],
+  ["states/nivora_duel_mid_blazing_slash/image", 0.999, 0.996],
+  ["states/rim_elm_gimard_victory_load_window_late/image", 0.999, 0.998],
+  ["states/shiny_refactor_gimard_plus35/image", 0.91, 0.907],
+  ["states/shiny_refactor_gimard_precast/image", 0.961, 0.954],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "A 0x70 capture on the fade's last pass now walks back as the fade (the action SM's case-6 counter drift is applied pass by pass, from the disassembly). The rule lifts Topaz, both Xain Bloody Horns stills and Gizam to 1.000 and nets +.224 over the battle class; on these three fade-exit stills it lands a few units off retail's yaw. No discriminator in the state separates them from the rows it lifts."
+changes = [
+  ["states/battle_deroa_jette_clone_mid_cast/image", 1.0, 0.998],
+  ["states/battle_jagaroom_van_saryu_earthquake_mid_cast/image", 1.0, 0.999],
+  ["states/battle_tunnelc_xain_terio_punch_2_mid_cast/image", 0.999, 0.997],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The walk-back now applies the yaw counter's per-pass drift (0x801E29E4..0x801E2A24) that retail's action SM prologue adds before re-arming case 6. Patched-disc states, outside the ratchet; the same rule lifts the retail battle rows it was measured on."
+changes = [
+  ["states/battle_gaza2_park_0x19_summon_melee/image", 1.0, 0.998],
+  ["states/battle_gaza2_park_0x19_target_vahn/image", 1.0, 0.999],
+]
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Drop shadows and field fog now sort among the scene's blended primitives, as retail's ordering table draws them (native and play page). On the page each shadow cell draws at its sort position inside the blend pass: back-to-back and non-overlapping cells merge into one draw, overlapping cells keep separate runs to hold the draw order. The page reads the cells through the new play_screen_prim_sorted export (seven words a cell), which adds the wasm bytes per frame; the bundle grows with this wave's new code. town01 retail rose from a baseline taken before shadows sorted into the scene (the PSX-mode page bug that blanked that scene is fixed). The battle and cast rows rise a fraction of a draw with this wave's ghost placement and backdrop twin order. Native allocation rises are under half a percent."
+changes = [
+  ["counts/browser/battle/enhanced/gl_draws_per_frame", 127.86, 128.35],
+  ["counts/browser/battle/enhanced/wasm_bytes_per_frame", 120517, 120558],
+  ["counts/browser/battle/retail/wasm_bytes_per_frame", 192312, 192349],
+  ["counts/browser/cast/enhanced/gl_draws_per_frame", 92.48, 92.82],
+  ["counts/browser/cast/enhanced/wasm_bytes_per_frame", 109219, 109250],
+  ["counts/browser/cast/retail/wasm_bytes_per_frame", 140521, 140586],
+  ["counts/browser/town01/enhanced/gl_draws_per_frame", 71.7, 77.05],
+  ["counts/browser/town01/enhanced/wasm_bytes_per_frame", 53094, 56623],
+  ["counts/browser/town01/retail/gl_draws_per_frame", 44.29, 63.91],
+  ["counts/browser/town01/retail/wasm_bytes_per_frame", 70216, 73488],
+  ["counts/browser/world_map/enhanced/gl_draws_per_frame", 414.55, 416.37],
+  ["counts/browser/world_map/enhanced/wasm_bytes_per_frame", 288224, 288376],
+  ["counts/browser/world_map/retail/gl_draws_per_frame", 317.93, 318.11],
+  ["counts/browser/world_map/retail/wasm_bytes_per_frame", 290528, 290676],
+  ["counts/bundle/gzip_bytes", 7685671, 7711037],
+  ["counts/bundle/play_gzip_bytes", 5508212, 5532835],
+  ["counts/native/battle/enhanced/allocs_per_frame", 1389.7, 1389.8],
+  ["counts/native/battle/retail/allocs_per_frame", 1370.6, 1370.8],
+  ["counts/native/summon_cast/enhanced/allocs_per_frame", 1406.3, 1406.5],
+  ["counts/native/summon_cast/retail/alloc_kb_per_frame", 4010.4, 4010.8],
+  ["counts/native/summon_cast/retail/allocs_per_frame", 1392.1, 1392.4],
+  ["counts/native/town01/enhanced/alloc_kb_per_frame", 1526.0, 1539.6],
+  ["counts/native/world_map/enhanced/alloc_kb_per_frame", 1432.0, 1435.9],
+  ["counts/native/world_map/enhanced/allocs_per_frame", 1851.2, 1854.2],
+  ["counts/native/world_map/retail/alloc_kb_per_frame", 1171.0, 1175.0],
+  ["counts/native/world_map/retail/allocs_per_frame", 1715.2, 1718.1],
+]
+

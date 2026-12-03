@@ -306,7 +306,7 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
   <h4 id="both-stores-read-the-drained-word">Both of Rolling Flare&rsquo;s stores read the drained word</h4>
   <p>Arm 3 stores the word less <code>scalar * delta</code> (<code>sw v1,-0x7950(s0)</code> at <code>0x801F7ED8</code>) and loads it back for each test (<code>lw</code> at <code>0x801F7F10</code> and <code>0x801F7F30</code>), so the red and the selector land on the pass whose drain takes the word to <code>scalar * 0x60</code> and <code>scalar &lt;&lt; 6</code>.</p>
   <p>The pass also adds <code>scalar &lt;&lt; 6</code> to the drained word for arm 4 (<code>0x801F7F64..0x801F7F74</code>).</p>
-  <p>Tested on the word the pass opened on, both stores came a pass late, the fire started a frame behind retail&rsquo;s, and its <code>rand()</code> draws parted from the recording there: <code>rugi_gola_gola_v2_rolling_flare</code> reads <code>.906</code> to <code>.956</code> plain, <code>.915</code> to <code>.971</code> on <code>--retail-steps</code> and <code>.972</code> to <code>.974</code> on arm 3 with <code>--rand-track</code>.</p>
+  <p>Tested on the word the pass opened on, both stores come a pass late, the fire starts a frame behind retail&rsquo;s, and its <code>rand()</code> draws part from the recording there: <code>rugi_gola_gola_v2_rolling_flare</code> reads <code>.956</code> against <code>.906</code> on the opening word plain, <code>.971</code> against <code>.915</code> on <code>--retail-steps</code> and <code>.974</code> against <code>.972</code> on arm 3 with <code>--rand-track</code>.</p>
   <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
   <h4 id="prot-0964-element-strike-tint">PROT 0964&rsquo;s Element Strike body</h4>
   <p>The Element Strike body writes through the standing-in creature (seat 7) and its hit loops.</p>
@@ -327,7 +327,7 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
   </div>
   <p><code>k = 4</code>'s every-pass store reads the prologue&rsquo;s stack word <code>1</code> (<code>lbu t3,0x28(sp)</code>), on Thunder too.</p>
   <p>The hit loops skip a seat with no HP or with <code>+0x16E &amp; 4</code> ahead of the hit (<code>0x801F850C..0x801F8528</code>); the host reads the HP after the tick&rsquo;s hits and does not read the status bit.</p>
-  <p>With these the Rogue Flame recording&rsquo;s arm-6 <code>rand()</code> draws read <code>293</code> against retail&rsquo;s <code>645</code> (<code>27</code> before), arm 7 <code>791</code> against <code>1590</code>.</p>
+  <p>With these the Rogue Flame recording&rsquo;s arm-6 <code>rand()</code> draws read <code>293</code> against retail&rsquo;s <code>645</code> (<code>27</code> without them), arm 7 <code>791</code> against <code>1590</code>.</p>
   <p class="provenance">Grade <code>disassembly</code>.</p>
   <p><strong>What the burn still sheds in retail</strong> shows on a rand-word watch of the same cast (<code>--watch 0x80009010</code>, each draw with its caller).</p>
   <p>Through arm 7 retail runs <code>322</code> burning-body emits (<code>0x8004A61C</code>, four draws each, <code>ra</code> <code>0x8004A634</code>, <code>0x8004A670</code>, <code>0x8004A6B0</code>, <code>0x8004A744</code>) over its <code>49</code> passes, some six a pass to the arm&rsquo;s end, beside <code>200</code> draws from <code>0x801E01D4</code> and one frame-driver draw a pass (<code>0x80046D34</code>).</p>
@@ -364,23 +364,23 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
         </tbody>
       </table>
       </div>
-      <p>Zenoir&rsquo;s arm 4 drew <code>97</code> words on its pass and <code>8</code> a frame after it, which the port never made, and the plain <code>0x86</code> film left retail&rsquo;s stream at arm 5: with the two spawns it holds it to arm 11, and the film reads <code>.964</code> against <code>.924</code> (arm 7, the rays stager arm 1 jitters, <code>.807</code> to <code>.962</code>).</p>
-      <p>Vera&rsquo;s and Kemaro&rsquo;s films now hold retail&rsquo;s words to the end of the cast.</p>
+      <p>Zenoir&rsquo;s arm 4 draws <code>97</code> words on its pass and <code>8</code> a frame after it; without the two spawns the plain <code>0x86</code> film leaves retail&rsquo;s stream at arm 5, with them it holds it to arm 11, and the film reads <code>.964</code> against <code>.924</code> (arm 7, the rays stager arm 1 jitters, <code>.962</code> against <code>.807</code>).</p>
+      <p>Vera&rsquo;s and Kemaro&rsquo;s films hold retail&rsquo;s words to the end of the cast.</p>
     </li>
     <li><strong>Theeder&rsquo;s creature sheds sparks through arm 5</strong> (the selector row above): twelve emitter words a frame.</li>
     <li><strong>Mushura&rsquo;s arm 0 scatters the empty monster seats.</strong> For each retail seat <code>3 + i</code>, <code>i</code> from <code>ctx[+1]</code> to <code>3</code>, the ground pair takes <code>rand() % 1025 - 0x200</code>, <code>x</code> first (<code>0x801F6BC8..0x801F6C58</code>): six words on a lone-monster fight, ahead of every later deal of the cast.</li>
     <li><strong>Orb&rsquo;s arm 2 seats its sixteen stars on its own pass</strong> (forty words, <code>0x801F6CDC..0x801F6D70</code>), not on arm 3&rsquo;s first tick with the flash discs the body-paced director hands over.</li>
     <li>
       <p><strong>Iota&rsquo;s stager caller lives to late in arm 9.</strong> Arm 3 seats record <code>0x801F8420</code>, which calls the stager every frame (three words a call, <code>0x801F8050..0x801F8100</code>), and parks it in handle <code>0x801F8C3C</code>.</p>
-      <p>Arm 9 halts it only on a held pass that finds the drained countdown at or under <code>scalar &lt;&lt; 6</code>, and clears the handle (<code>0x801F790C..0x801F794C</code>); the presentation decoder placed that kill on the arm&rsquo;s first pass, since a <code>beq</code> on the handle stands between the guard and the store, and the volley stopped a whole arm early.</p>
-      <p>The hand port makes the kill (<code>World::apply_iota_writes</code>): the <code>0x93</code> film reads <code>.995</code> against <code>.986</code> (arm 9 <code>.913</code> to <code>.996</code>) and holds retail&rsquo;s words to the Done band.</p>
+      <p>Arm 9 halts it only on a held pass that finds the drained countdown at or under <code>scalar &lt;&lt; 6</code>, and clears the handle (<code>0x801F790C..0x801F794C</code>); the presentation decoder places that kill on the arm&rsquo;s first pass, since a <code>beq</code> on the handle stands between the guard and the store, and stops the volley a whole arm early.</p>
+      <p>The hand port makes the kill (<code>World::apply_iota_writes</code>): the <code>0x93</code> film reads <code>.995</code> against <code>.986</code> (arm 9 <code>.996</code> against <code>.913</code>) and holds retail&rsquo;s words to the Done band.</p>
     </li>
     <li><strong>Orb&rsquo;s heal effects fall on arm 9&rsquo;s own pass.</strong> The arm&rsquo;s pool spawns (<code>0x801F7A4C..0x801F7A60</code>) are made from <code>World::orb_arm_writes</code> on the pass.</li>
     <li><strong>Juggernaut&rsquo;s row sweeps fall on the caller&rsquo;s frame.</strong> Stager arms 3 and 4 roll the summon damage inside the calling part&rsquo;s step (<code>0x801F8698</code> falls into arm 4); their rolls run with the frame&rsquo;s other stager calls (<code>World::run_juggernaut_sweeps_now</code>), and the fades and shakes the same calls make stay on the module&rsquo;s tick.</li>
     <li>
       <p><strong>Jedo&rsquo;s sparks are jittered.</strong> Arms 5..7 seat record <code>0x801F8E20</code> every pass at <code>x = rand() % 0x301 - 0x180</code>, <code>y = rand() % 0x301 - 0x600</code>, on the creature&rsquo;s <code>z + 0x180</code> (<code>0x801F6FA0..0x801F7028</code> and its two copies).</p>
       <p>Arm 7 seats it only while its drained word stands at <code>0xA1</code> or more (<code>slti v0,v0,0xa1</code> at <code>0x801F72A0</code>, which branches past the spark to the ring shrink): arm 6&rsquo;s pass leaves the word <code>0xC0</code> up, so a <code>--watch</code> of the seed reads seven sparks over the arm&rsquo;s 48 passes.</p>
-      <p>Seated on every pass, the port drew <code>81</code> words more in the arm and every later deal stood off retail&rsquo;s; gated, the <code>0x9D</code> film reads <code>.981</code> against <code>.973</code> (arm 7 <code>.867</code> to <code>.979</code>).</p>
+      <p>Seated on every pass, the spark draws <code>81</code> words more in the arm and every later deal stands off retail&rsquo;s; gated, the <code>0x9D</code> film reads <code>.981</code> against <code>.973</code> (arm 7 <code>.979</code> against <code>.867</code>).</p>
     </li>
   </ul>
   <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
@@ -446,13 +446,13 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
   <p>Zora&rsquo;s rate drops to <code>4</code> on the same passes (<code>0x801F6C90..0x801F6C9C</code>).</p>
   <p>Ultra Charge&rsquo;s <code>0xB5</code> formation stores rate <code>4</code> on both arms (<code>0x801F6AF4</code>, <code>0x801F6C30</code>).</p>
   <p>Ports: the bodies&rsquo; directors (<code>CaptureSeatWrite::loop_release</code>, <code>CaptureCamArm::others_every_pass</code>).</p>
-  <p>Over the enemy set the six films read <code>.952</code> to <code>.987</code> (Glare), <code>.839</code> to <code>.864</code> (Ultra Charge), <code>.900</code> to <code>.913</code> (Rolling Flare), <code>.899</code> to <code>.904</code> (Hyper Crush) and <code>.988</code> to <code>.990</code> (Van Saryu&rsquo;s Earthquake) on the plain seat, with no cue moved.</p>
+  <p>Over the enemy set, with the closing stores against without them, the films read <code>.987</code> against <code>.952</code> (Glare), <code>.864</code> against <code>.839</code> (Ultra Charge), <code>.913</code> against <code>.900</code> (Rolling Flare), <code>.904</code> against <code>.899</code> (Hyper Crush) and <code>.990</code> against <code>.988</code> (Van Saryu&rsquo;s Earthquake) on the plain seat, with no cue moved.</p>
   <p>A body whose closing store is not ported keeps the one play and the converge on idle.</p>
   <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
   <h4 id="the-close-decides-the-done-bands-rates">The close decides the Done band&rsquo;s rates</h4>
   <p>Plasma Strike&rsquo;s trio comes with the <code>+0x1DC</code> bump, so Lu Delilas is on idle when the band leaves.</p>
-  <p>The action SM&rsquo;s rate restore <code>FUN_801E93C8</code> runs only while the acting monster&rsquo;s committed clip carries a zero <code>+0x87</code>, and the close clip <code>0x0F</code> is a solo clip: left to play out, it held the caster on rate <code>2</code> and the victim on <code>4</code> through <code>0x51</code> where the recording reads <code>8</code> on both from the band&rsquo;s first pass.</p>
-  <p>With the store the film&rsquo;s <code>0x71</code> reads <code>.782</code> to <code>.987</code> and <code>0x51</code> <code>.955</code> to <code>.985</code>.</p>
+  <p>The action SM&rsquo;s rate restore <code>FUN_801E93C8</code> runs only while the acting monster&rsquo;s committed clip carries a zero <code>+0x87</code>, and the close clip <code>0x0F</code> is a solo clip: left to play out, it holds the caster on rate <code>2</code> and the victim on <code>4</code> through <code>0x51</code> where the recording reads <code>8</code> on both from the band&rsquo;s first pass.</p>
+  <p>With the store the film&rsquo;s <code>0x71</code> reads <code>.987</code> against <code>.782</code> without it and <code>0x51</code> <code>.985</code> against <code>.955</code>.</p>
   <h4 id="what-the-films-still-list">What the films still list</h4>
   <p>A pass over every enemy film on the recording&rsquo;s own steps, holding each seat&rsquo;s clip, cursor (off the idle) and rate against retail&rsquo;s at each pair, lists no other capture caster on another clip than retail&rsquo;s for more than a handful of pairs: the rows of <code>CAPTURE_CASTER_STAGES</code> whose clips park on a window never reach a natural end while staged, and Ultra Charge is the one whose clip wraps there.</p>
   <p>Cross Beam&rsquo;s caster stands on clip <code>8</code>, cursor <code>416</code>, for the three passes of <code>0x71</code> and <code>0x50</code> where the port&rsquo;s is already on idle.</p>

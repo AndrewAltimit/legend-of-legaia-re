@@ -239,7 +239,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     <li><strong>Any record context opens one.</strong> The crawl op is not the modal timeline&rsquo;s alone. Terra&rsquo;s speech to Noa on Mt. Rikuroa after the Genesis Tree revives is a partition-2 record (partition 2 is the part of a MAN that holds named script records such as the timelines) the scene&rsquo;s entry script spawns, which the engine runs as a helper context beside the field, and its arm opens the roller the same way. Both installs parse the record&rsquo;s narration blocks, and an executed <code>0x21</code> ends a spawned record for good (<a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">script VM</a>).</li>
     <li><strong>Presentation.</strong> A bottom-up roller actor (handler <code>FUN_80037174</code>) spawned as a child, so the camera cuts authored between crawl blocks play <em>under</em> the text. Lines are centred and enter and leave a clip window a pixel at a time. Retail's per-scene geometry (window top, visible lines, scroll cadence) comes from a 10-byte config op and is tabulated on <a href="cutscene-internals.html#roller">internals</a>.
       <ul class="bullets">
-        <li><strong>One pixel left of centre.</strong> The roller measures each page with its <code>0x1F</code> lead byte still on, which adds one pixel, then draws the text without it, so every line sits one pixel left of true centre. The port places lines the same way, and on Ozma's crawl in East Voz Forest the text columns now line up with retail's exactly.</li>
+        <li><strong>One pixel left of centre.</strong> The roller measures each page with its <code>0x1F</code> lead byte still on, which adds one pixel, then draws the text without it, so every line sits one pixel left of true centre. The port places lines the same way, and on Ozma's crawl in East Voz Forest the text columns line up with retail's exactly.</li>
         <li><strong>The clip window.</strong> The roller links a draw-area pair after its lines, which runs before them, and a second pair restoring the full area ahead of them.</li>
       </ul>
     </li>
@@ -293,13 +293,13 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     </svg>
     <figcaption>Retail&rsquo;s clip tick <code>FUN_800204F8</code> binds, seats a restart and steps in one call, all before the frame&rsquo;s draw reads the cursor. A PCSX-Redux film from a retail state at the beat draws the reversed clip from cursor 136 on its first frame.</figcaption>
   </figure>
-  <p>Two things had to match retail for this beat to draw correctly:</p>
+  <p>Two things have to match retail for this beat to draw correctly:</p>
   <ul class="bullets">
     <li><strong>The pop.</strong> Drawn from the bound cursor before the restart is consumed, the pose would show record 45&rsquo;s frame 0 for one vsync, hand at his side and head up, in the default mode and under <code>--retail</code> (the port's retail-faithful mode) alike. The port seats the restart - moves the cursor to where the reversed clip starts - before the pose is drawn (<code>FieldClipPlayer::tick_with</code>), and a <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> test walks the opening from New Game to the name entry in both modes and fails on any one-vsync pose pop.</li>
     <li><strong>The player steps on the game-frame grid.</strong> Retail runs that tick once a game frame with its step multiplied by the frame step, as it does for every villager.
       <ul class="bullets">
-        <li>The port stepped the player half a step every vsync and drew before the step, so every pose of Vahn&rsquo;s was a vsync behind retail&rsquo;s and a one-shot clip&rsquo;s end landed a vsync late.</li>
-        <li>The player&rsquo;s clip now steps once a game frame and draws after the step; the opening&rsquo;s cursor matches the retail film on every vsync, and a walk film of the player in Koru agrees with retail&rsquo;s cursor on about half its rows, up from a sixth.</li>
+        <li>Stepped half a step every vsync and drawn before the step, every pose of Vahn&rsquo;s would stand a vsync behind retail&rsquo;s and a one-shot clip&rsquo;s end would land a vsync late.</li>
+        <li>The port steps the player&rsquo;s clip once a game frame and draws after the step; the opening&rsquo;s cursor matches the retail film on every vsync, and a walk film of the player in Koru agrees with retail&rsquo;s cursor on about half its rows, against a sixth stepped every vsync.</li>
       </ul>
     </li>
   </ul>
@@ -413,10 +413,10 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   <h3>A cutscene&rsquo;s last shot stands</h3>
   <p>When a timeline ends with no hand-back op, the follow camera keeps the shot until Vahn moves, then eases from it. The port snapped to the zone pose and the focus clamp; at the Genesis Tree in East Voz Forest the focus jumped about 700 units for the rest of the scene. Camera rows off retail <code>364</code> to <code>16</code>.</p>
   <h3>A voice line slows the frame that starts it</h3>
-  <p>The clip&rsquo;s start issues its CD commands mid-frame and its polls load the rest, so in retail that frame already runs five vsyncs and the pacer (the routine that sets the frame step) steps up from the next. The port priced the frame before its scripts ran and fell two vsyncs off retail&rsquo;s grid for the whole line; over Zeto&rsquo;s defeat the camera rows off retail fall from <code>531</code> to <code>204</code>.</p>
+  <p>The clip&rsquo;s start issues its CD commands mid-frame and its polls load the rest, so in retail that frame already runs five vsyncs and the pacer (the routine that sets the frame step) steps up from the next. A frame priced before its scripts run falls two vsyncs off retail&rsquo;s grid for the whole line, so the port re-prices it; over Zeto&rsquo;s defeat the camera rows off retail read <code>204</code> re-priced against <code>531</code> priced before.</p>
   <p>Unlike the two list-order rules above, this one is a priced cost with settings behind it: the engine prices a field frame under a clip&rsquo;s read (<code>World::field_xa_polled_cost</code>) behind <code>WorldToggles::field_frame_span_law</code>, on the machine that <code>WorldToggles::field_cd_timing</code> names. Play runs a console&rsquo;s timing; the harnesses, films and comparison runs use PCSX-Redux&rsquo;s, the recordings&rsquo; machine.</p>
   <h3>An op on a placement reads where it stands</h3>
-  <p>Retail keeps one position per actor, which the actor&rsquo;s walks write and every script op aimed at it reads. The port keeps the walked position apart from the copy a script last seated, so before any op on a placement it takes the walked position onto that copy. A timeline&rsquo;s box test on a placement that had walked into the box once read the old seat and missed it.</p>
+  <p>Retail keeps one position per actor, which the actor&rsquo;s walks write and every script op aimed at it reads. The port keeps the walked position apart from the copy a script last seated, so before any op on a placement it takes the walked position onto that copy. Without that, a timeline&rsquo;s box test on a placement that has walked into the box reads the old seat and misses it.</p>
 </section>
 
 <section class="doc-section" id="ending-credits" data-doc="-">

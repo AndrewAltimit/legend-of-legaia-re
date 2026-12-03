@@ -757,6 +757,17 @@ fn walk_back_pose(
         && (0..9u32)
             .filter(|&k| k != 2)
             .any(|k| rec(k).0 != 0 && gap(k) != 0);
+    // Where each earlier pass's endpoint stood off the RAM's: `end_shift` a
+    // pass, and on the yaw of a case-6 framing re-armed every pass the
+    // counter's own drift, pass by pass ([`case6_counter_yaw_drift`]).
+    let drift = case6_counter_yaw_drift(ram, ctx, steps);
+    let shift_at = |k: u32, n: usize| {
+        let base = end_shift[k as usize] * n as i32;
+        match &drift {
+            Some(d) if k == 1 => base + d.get(n).copied().unwrap_or(0),
+            _ => base,
+        }
+    };
     let mut back = [0i32; 9];
     for k in (0..9u32).filter(|&k| k != 2) {
         let (inc, _) = rec(k);
@@ -805,7 +816,7 @@ fn walk_back_pose(
             // An endpoint that moved past the pose (the attacker turning
             // across the yaw it frames) was chased from the other side: that
             // pass stepped toward `-dir`, and the pose stood further on.
-            let wide = g.abs() + moved + dir * end_shift[k as usize] * n as i32;
+            let wide = g.abs() + moved + dir * shift_at(k, n);
             let mut step = wide.signum() * ((wide.abs() + (d - fs_n) - 1) / (d - fs_n));
             // The oldest pass's upper root (`displayed_cam_live_alt`).
             if upper_root && n + 1 == passes && wide != 0 {
@@ -843,6 +854,228 @@ fn walk_back_pose(
         ],
         roll: 0.0,
     }
+}
+
+/// The action states that arm case 6 on every pass before anything else
+/// (`FUN_801D5854(seat, 6)`; `0x3E` at `0x801E3E14..0x801E3E1C`), so the
+/// table the RAM holds is the last of a re-armed chase.
+const CASE6_EVERY_PASS: [std::ops::RangeInclusive<u8>; 6] = [
+    0x14..=0x19,
+    0x32..=0x32,
+    0x37..=0x37,
+    0x3C..=0x40,
+    0x46..=0x46,
+    0x47..=0x47,
+];
+
+/// Whether a capture reading `0x70` is the magic-capture fade's last pass:
+/// `0x6F` ramps the depth, re-arms case 6 and, once the load is done, stores
+/// `0x70` and module arm `0` in the same pass (`0x801E4FFC..0x801E5048`), so a
+/// RAM saved before the first `0x70` pass holds `0x70` over a table `0x6F`
+/// armed. Every `0x70` pass pins the style `ctx[+0xD] = 1` ahead of the module
+/// tick (`sb v0,0xd(v1)` in the delay slot at `0x801E50CC`), so a style other
+/// than `1` under arm `0`, with the table's yaw increment the re-arm's on the
+/// RAM's own pass, says no `0x70` pass has run. `battle_stone_gizam_v2_water_column_mid_cast`
+/// (style `0`, yaw `15` with `130` to go at step `3`) is one.
+pub(super) fn capture_fade_exit_pass(ram: &[u8], ctx: u32) -> bool {
+    if game_anchors::u8_at(ram, ctx + 7) != 0x70
+        || game_anchors::u8_at(ram, ctx + 0x279) != 0
+        || game_anchors::u8_at(ram, ctx + 0xD) == 1
+    {
+        return false;
+    }
+    let step = i32::from(super::frame_step::pass_steps(ram)[0].max(1));
+    let inc = i32::from(game_anchors::u16_at(ram, ctx + TWEEN_TABLE + 4) as i16).abs();
+    let end = game_anchors::u16_at(ram, ctx + TWEEN_TABLE + 4 + 2) as i16;
+    let gap = i32::from(end.wrapping_sub(game_anchors::u16_at(ram, 0x8007_B792) as i16)).abs();
+    inc > 0 && inc == (gap + step * inc + SHOT_TWEEN_DIVISOR - 1) / SHOT_TWEEN_DIVISOR
+}
+
+/// The camera option word (`0x800846C0`): option `2` skips the prologue's
+/// yaw-counter drift (`beq v1,2` at `0x801E29DC`).
+const CAMERA_OPTION: u32 = 0x8008_46C0;
+
+/// The yaw drift of a case-6 framing re-armed every pass: where pass `n`
+/// back's yaw endpoint stood off the RAM's, for `n` in `0..steps.len()`
+/// (`[0]` is `0`), in the walker's raw space.
+///
+/// Case 6's in-fight arm aims the yaw at `ctx[+0x6DA] - actor[+0x46]`, half
+/// a turn on for an odd style `ctx[+0xD]` (`0x801D64C4`), and every action-SM pass drifts that counter in its
+/// prologue, ahead of the state's arm: `+= step * 4 / 3`, `+1` where that
+/// reads `0` (`0x801E29E4..0x801E2A24`, `0x1F800393` the pass's step). So the
+/// pass before the RAM's chased an endpoint its own pass's drift short, and
+/// each pass further back the drift of the pass after it shorter again:
+/// `battle_taiku_topaz_hyper_heal_mid_cast` arms `4042` on counter `2093` at
+/// step `4`, so the two passes behind it chased `4037` and `4033`.
+///
+/// The magic-capture fade `0x6F` re-arms case 6 the same way
+/// (`0x801E501C`), and so does a `0x70` capture on its last pass
+/// ([`capture_fade_exit_pass`]).
+///
+/// `None` off those states, under camera option `2`, on the battle-over arm
+/// (`0x8007BD71 == 0xFE` on a party seat, which aims off the heading alone),
+/// or when the RAM's yaw endpoint is not the counter less the facing of the
+/// seat or its target (another framing owns the table).
+pub(super) fn case6_counter_yaw_drift(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<Vec<i32>> {
+    let state = game_anchors::u8_at(ram, ctx + 7);
+    let every_pass = CASE6_EVERY_PASS.iter().any(|r| r.contains(&state))
+        || state == 0x6F
+        || capture_fade_exit_pass(ram, ctx);
+    if !every_pass || game_anchors::u32_at(ram, CAMERA_OPTION) == 2 {
+        return None;
+    }
+    let seat = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    if seat > 7 || (game_anchors::u8_at(ram, RUN_STATE) == 0xFE && seat < 3) {
+        return None;
+    }
+    let actor = game_anchors::u32_at(ram, ACTOR_TABLE + seat * 4);
+    if !in_ram(actor) {
+        return None;
+    }
+    // An odd style `ctx[+0xD]` adds the half turn.
+    let half = if game_anchors::u8_at(ram, ctx + 0xD) & 1 == 1 {
+        0x800
+    } else {
+        0
+    };
+    let counter = i32::from(game_anchors::u16_at(ram, ctx + 0x6DA)) + half;
+    let end = i32::from(game_anchors::u16_at(ram, ctx + TWEEN_TABLE + 4 + 2));
+    let fits = |a: u32| {
+        in_ram(a) && (counter - i32::from(game_anchors::u16_at(ram, a + 0x46)) - end) & 0xFFF == 0
+    };
+    let target_slot = u32::from(game_anchors::u8_at(ram, actor + 0x1DD));
+    let target =
+        (target_slot <= 7).then(|| game_anchors::u32_at(ram, ACTOR_TABLE + target_slot * 4));
+    if !fits(actor) && !target.is_some_and(fits) {
+        return None;
+    }
+    let drift = |s: u8| (i32::from(s.max(1)) * 4 / 3).max(1);
+    let mut at = 0;
+    Some(
+        (0..steps.len())
+            .map(|n| {
+                if n > 0 {
+                    at -= drift(steps[n - 1]);
+                }
+                at
+            })
+            .collect(),
+    )
+}
+
+/// The displayed pose of a walk-in body's capture one pass past arm 0, once
+/// per style arm 0 may have rolled (`ctx[+0xD] = rand() % 4`, styles `0..=3`
+/// in order), or `None` where the RAM does not hold that shape.
+///
+/// A walk-in body's arm 0 (PROT 0952 `0x801F71D0..0x801F72E8` on Bloody
+/// Horns) stores the counter's `0x200` rung, turns the caster onto the
+/// victim's body pair (`FUN_80019B28(victim[+0x40], victim[+0x3C],
+/// caster[+0x38], caster[+0x34]) + 0x800`) and arms case 6 on it, ahead of
+/// the pass's root motion; arm 1 does the same on every later pass on style
+/// `1`. So a capture whose counter still stands within a rung of `0x200`
+/// holds arm 1's first table, and the pass before it re-armed case 6 from the
+/// caster's ring slot `2` on arm 0's style: yaw `0x200 - heading`, half a turn
+/// on for an odd style, pitch `0x80` over TR y `0x400` for styles `2` and
+/// `3` (`0` over `0x500` otherwise), the RAM's TR z, the focus that pair. The
+/// walk back undoes the RAM's pass on its own increments and arm 0's on the
+/// re-arm law to each style's endpoints (`d = 0xC`, the lower root).
+///
+/// `battle_tunnelc_xain_bloody_horns_2_mid_cast`'s film stands its displayed
+/// frame on yaw `3105`, which the even styles land on exactly (arm 0 toward
+/// `1612`); the RAM does not say which style, and the image child takes the
+/// candidate nearest its own replay's pose (`LEGAIA_BATTLE_CAM_WALK_ENTRY`).
+///
+/// `None` off `0x70`, off module arm `1`, with the counter past the first
+/// rung, or where the RAM's pass does not read as arm 1's case 6 (the
+/// caster's heading off the bearing from ring slot `1`, or the yaw endpoint
+/// off `0x200 + drift - heading` on style `1`).
+pub(super) fn walk_entry_poses(
+    ram: &[u8],
+    ctx: u32,
+    steps: &[u8],
+) -> Option<[legaia_engine_camera::projection::BattleCamPose; 4]> {
+    use legaia_engine_battle_vm::battle_action::bearing_12bit_approx;
+    const RUNG: i32 = 0x200;
+    if game_anchors::u8_at(ram, ctx + 7) != 0x70
+        || game_anchors::u8_at(ram, ctx + 0x279) != 1
+        || game_anchors::u8_at(ram, ctx + 0xD) != 1
+        || steps.len() < 2
+    {
+        return None;
+    }
+    let step0 = steps[0].max(1);
+    let drift =
+        i32::from(legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(step0));
+    let counter = i32::from(game_anchors::u16_at(ram, ctx + 0x6DA));
+    if counter != RUNG + drift {
+        return None;
+    }
+    let seat = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    let caster = game_anchors::u32_at(ram, ACTOR_TABLE + seat.min(7) * 4);
+    if seat > 7 || !in_ram(caster) {
+        return None;
+    }
+    let victim_slot = u32::from(game_anchors::u8_at(ram, caster + 0x1DD));
+    let victim = game_anchors::u32_at(ram, ACTOR_TABLE + victim_slot.min(7) * 4);
+    if victim_slot > 7 || !in_ram(victim) {
+        return None;
+    }
+    let ring = |k: u32| {
+        let at = caster + POSITION_RING + k * 8;
+        (
+            game_anchors::u32_at(ram, at) as i32 as i16,
+            game_anchors::u32_at(ram, at + 4) as i32 as i16,
+        )
+    };
+    let (vx, vz) = (
+        game_anchors::i16_at(ram, victim + 0x3C),
+        game_anchors::i16_at(ram, victim + 0x40),
+    );
+    let heading = |k: u32| {
+        let (x, z) = ring(k);
+        i32::from(bearing_12bit_approx(vz, vx, z, x).wrapping_add(0x800) & 0xFFF)
+    };
+    let end_yaw = i32::from(game_anchors::u16_at(ram, ctx + TWEEN_TABLE + 4 + 2));
+    let facing = i32::from(game_anchors::u16_at(ram, caster + 0x46));
+    if facing != heading(1) || (counter + 0x800 - facing - end_yaw) & 0xFFF != 0 {
+        return None;
+    }
+    // The pose before the RAM's pass, then arm 0's re-arm undone per style.
+    let p1 = displayed_cam_live_steps(ram, ctx, &steps[..1], false, [None; 9], [0; 9], false);
+    let fs = i32::from(steps[1].max(1));
+    let back = |pos: f32, end: f32, wrap: bool| {
+        let w = if wrap {
+            (end - pos + 2048.0).rem_euclid(4096.0) - 2048.0
+        } else {
+            end - pos
+        } as i32;
+        let inc = (w.abs() + (SHOT_TWEEN_DIVISOR - fs) - 1) / (SHOT_TWEEN_DIVISOR - fs);
+        let p = pos - (w.signum() * fs * inc) as f32;
+        if wrap { p.rem_euclid(4096.0) } else { p }
+    };
+    let (sx, sz) = ring(2);
+    let h2 = heading(2);
+    let tr_z = f32::from(game_anchors::u16_at(ram, ctx + TWEEN_TABLE + 5 * 4 + 2) as i16);
+    Some(std::array::from_fn(|style| {
+        let tilted = style & 2 != 0;
+        let half = if style & 1 != 0 { 0x800 } else { 0 };
+        let yaw = ((RUNG - h2 + half).rem_euclid(4096)) as f32;
+        legaia_engine_camera::projection::BattleCamPose {
+            pitch: back(p1.pitch, if tilted { 128.0 } else { 0.0 }, true),
+            yaw: back(p1.yaw, yaw, true),
+            tr: [
+                p1.tr[0],
+                back(p1.tr[1], if tilted { 1024.0 } else { 1280.0 }, false),
+                back(p1.tr[2], tr_z, false),
+            ],
+            focus: [
+                back(p1.focus[0], f32::from(sx), false),
+                p1.focus[1],
+                back(p1.focus[2], f32::from(sz), false),
+            ],
+            roll: p1.roll,
+        }
+    }))
 }
 
 /// How far a component that landed on the RAM's pass stood from its endpoint

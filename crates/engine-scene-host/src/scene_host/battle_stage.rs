@@ -219,6 +219,7 @@ pub fn backdrop_shell_mesh(
             t.swap(1, 2);
         }
         out.append_scaled(&reversed, second.scale());
+        interleave_both_sided_copy(&mut out.indices, first.indices.len());
     }
     out
 }
@@ -239,8 +240,52 @@ pub fn backdrop_shell_color_mesh(
             t.swap(1, 2);
         }
         out.append_scaled(&reversed, second.scale());
+        interleave_both_sided_copy(&mut out.indices, first.indices.len());
     }
     out
+}
+
+/// Reorder a both-sided copy B's two index runs (`[n, 2n)` forward,
+/// `[2n, 3n)` reversed) so each triangle's reversed twin follows it, keeping
+/// the copy in its primitives' own order.
+///
+/// Under the `0x48000000` word retail draws both windings of every prim, so a
+/// TMD that authors one wall twice - once a side, the two faces over one
+/// outline - has both faces on screen at one ordering-table link, and the face
+/// linked first paints last and wins whichever way it winds (a bucket draws
+/// its newest link first). The engine keeps the first-drawn face of a depth
+/// tie, so it needs each face's survivor of the cull at that face's own place
+/// in the list: with the reversed run appended whole, a face that winds away
+/// in the forward run only reached the frame after every forward face, and
+/// lost the tie to its twin. Garmel's stage wall band (CLUT `0x7643`) is two
+/// such faces, top colours `87` / `127` and `47`, and retail's frame shows the
+/// `47` face its table holds last (`battle_garmel_party_vahn_tornado_flame_open`).
+///
+/// The unit is the primitive, not the triangle: a quad is two consecutive
+/// triangles sharing an edge, the pairing the renderer reads its corners
+/// from (`legaia_render_kernels::prim_near_reject::prim_corner_plan`), so
+/// each run moves a quad's two triangles together.
+fn interleave_both_sided_copy(indices: &mut Vec<u32>, n: usize) {
+    if indices.len() != 3 * n {
+        return;
+    }
+    let tail = indices.split_off(n);
+    let (fwd, rev) = tail.split_at(n);
+    let (fwd, rev) = (fwd.as_chunks::<3>().0, rev.as_chunks::<3>().0);
+    let mut i = 0;
+    while i < fwd.len() {
+        let quad = fwd
+            .get(i + 1)
+            .is_some_and(|b| b.iter().filter(|v| fwd[i].contains(v)).count() == 2);
+        let len = if quad { 2 } else { 1 };
+        for t in &fwd[i..i + len] {
+            indices.extend_from_slice(t);
+        }
+        for t in &rev[i..i + len] {
+            indices.extend_from_slice(t);
+        }
+        i += len;
+    }
 }
 
 /// The NCLIP word the fixed backdrop shell ([`backdrop_shell_mesh`]) draws
@@ -519,6 +564,47 @@ mod tests {
             backdrop_shell_nclip(SecondCopy::MirrorX),
             legaia_engine_core::world::BATTLE_BODY_NCLIP
         );
+    }
+
+    /// Two faces over one outline (a wall authored once a side): each face's
+    /// reversed twin follows it, a quad's two triangles together, so the face first in the TMD keeps the
+    /// depth tie whichever way it winds, as its first link paints last in
+    /// retail's bucket.
+    #[test]
+    fn a_both_sided_copy_keeps_each_faces_twin_beside_it() {
+        let first = legaia_tmd::mesh::VramMesh {
+            positions: vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            uvs: vec![[0, 0]; 3],
+            cba_tsb: vec![[0, 0]; 3],
+            indices: vec![0, 2, 1, 0, 1, 2],
+            normals: vec![[0.0, 0.0, 1.0]; 3],
+            colors: vec![[128, 128, 128]; 3],
+        };
+        let mirror = backdrop_shell_mesh(&first, SecondCopy::MirrorX);
+        assert_eq!(mirror.indices.len(), 18);
+        // Copy B's run: face 0, its twin, face 1, its twin.
+        let at = |i: u32| mirror.positions[i as usize];
+        let tri = |k: usize| {
+            let t = &mirror.indices[6 + 3 * k..9 + 3 * k];
+            [at(t[0]), at(t[1]), at(t[2])]
+        };
+        let rev = |t: [[f32; 3]; 3]| [t[0], t[2], t[1]];
+        assert_eq!(tri(1), rev(tri(0)));
+        assert_eq!(tri(3), rev(tri(2)));
+        assert_eq!(tri(2), rev(tri(0)), "face 1 is face 0's other side");
+        // A quad's two triangles stay together, then their twins.
+        let quad = legaia_tmd::mesh::VramMesh {
+            positions: vec![[0.0; 3]; 4],
+            uvs: vec![[0, 0]; 4],
+            cba_tsb: vec![[0, 0]; 4],
+            indices: vec![0, 1, 2, 1, 3, 2],
+            normals: vec![[0.0, 0.0, 1.0]; 4],
+            colors: vec![[128, 128, 128]; 4],
+        };
+        let q = backdrop_shell_mesh(&quad, SecondCopy::MirrorX);
+        let b = &q.indices[6..];
+        assert_eq!(&b[0..6], &[4, 6, 5, 5, 6, 7]);
+        assert_eq!(&b[6..12], &[8, 9, 10, 9, 11, 10]);
     }
 
     #[test]

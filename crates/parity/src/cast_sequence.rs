@@ -436,7 +436,25 @@ impl Side {
                 // (`battle_jouind_gilium_lv3_strike` `.970` to `.875`). A wait
                 // end ahead of the first row is not in the recording; the
                 // game clock's lead then covers the rows up to the next one.
+                //
+                // The words still say whether that guess is a wait end: a
+                // pass draws at its head, so a guessed end whose next row
+                // carries the same word let no pass go, and the wait end
+                // lies ahead of the recording. `battle_korb2_aluru_cannon_mid_cast`
+                // opens on four rows of one word, the next run's draw on its
+                // second row: counted as a wait end, row `0` gave the cast a
+                // phantom pass, every later pass of `0x2B` sat a game vsync
+                // past the engine's, and each grab of a pass's last row paired
+                // with the engine's next pass (`--retail-steps` `.859`).
                 (None, None) => match j.checked_sub(usize::from(paced)) {
+                    Some(w)
+                        if self.rows.get(w.max(i) + 1).is_some_and(|n| {
+                            matches!((n.rand, self.rows[w.max(i)].rand),
+                                     (Some(a), Some(b)) if a == b)
+                        }) =>
+                    {
+                        continue;
+                    }
                     Some(w) => w.max(i),
                     None => continue,
                 },
@@ -815,6 +833,24 @@ pub struct DriveWait {
     pub live_shift: i64,
 }
 
+/// The engine's clock the pairing measures its offsets on
+/// ([`compare_with`]): one per tick, less the ticks an absorbed seek held
+/// whole (`frozen`) and the ticks a frame overran ([`Row::over`]), except
+/// the overrun ticks ahead of the recording's first pass.
+fn pairing_clock(rows: &[Row], frozen: &std::collections::BTreeSet<u64>) -> BTreeMap<u64, u64> {
+    let mut live = BTreeMap::new();
+    let mut n = 0u64;
+    let mut leading = true;
+    for r in rows {
+        live.insert(r.t, n);
+        leading &= r.over;
+        if !frozen.contains(&r.t) && (!r.over || leading) {
+            n += 1;
+        }
+    }
+    live
+}
+
 /// [`compare`], with the drive wait's tolerance on or off (`strict`).
 pub fn compare_with(
     label: &str,
@@ -930,14 +966,15 @@ pub fn compare_with(
     }
     // The engine's clock for the pairing offset: one per tick, less the ticks
     // an absorbed seek held whole.
-    let mut live: BTreeMap<u64, u64> = BTreeMap::new();
-    let mut n = 0u64;
-    for r in &engine.rows {
-        live.insert(r.t, n);
-        if !frozen.contains(&r.t) && !r.over {
-            n += 1;
-        }
-    }
+    //
+    // The ticks ahead of the recording's first pass count whatever their
+    // `over` reads, as retail's rows ahead of its first wait end count on
+    // [`Side::game_clock`]'s lead: a seat that opens inside an overrun
+    // frame (`battle_kor_gaza_166_astral_wave_mid_cast`'s gate tick) left
+    // the engine's first pass on the clock of the tick before it, a game
+    // vsync behind retail's, and each grab of a pass's last row paired
+    // with the engine's next pass (`--retail-steps` `.900`).
+    let live = pairing_clock(&engine.rows, &frozen);
     let last_wait_ri = wait_segs.iter().map(|&(ri, _)| ri).max();
     // The engine ticks the absorbed shift may move a pair across: from the
     // wait's first arm to the end of the module band.
@@ -1786,6 +1823,44 @@ mod tests {
         let c = s.live_clock();
         let got: Vec<u64> = s.rows.iter().map(|r| c[&r.t]).collect();
         assert_eq!(got, [0, 1, 2, 3, 4, 4, 5, 6, 7, 8]);
+    }
+
+    /// The pairing's clock counts the overrun ticks ahead of the first
+    /// pass, as retail's game clock counts its rows ahead of the first wait
+    /// end; later overrun ticks still drain nothing.
+    #[test]
+    fn pairing_clock_counts_a_leading_overrun() {
+        let mut s = side(&[(1, 4, 1), (2, 4, 5)]);
+        for (i, r) in s.rows.iter_mut().enumerate() {
+            r.over = i == 0 || i == 5;
+        }
+        let c = pairing_clock(&s.rows, &Default::default());
+        let got: Vec<u64> = s.rows.iter().map(|r| c[&r.t]).collect();
+        assert_eq!(got, [0, 1, 2, 3, 4, 5]);
+    }
+
+    /// A recording cut by its start whose first counter run holds one word
+    /// let no pass go there: the guessed wait end on its first row is not one,
+    /// and the clock's lead covers the rows up to the draw the next run makes.
+    #[test]
+    fn game_clock_drops_a_first_wait_end_no_draw_follows() {
+        let mut s = side(&[(1, 4, 4), (2, 4, 5), (3, 4, 5)]);
+        for (i, r) in s.rows.iter_mut().enumerate() {
+            // A pass draws on the row after its wait end: rows 5 and 10.
+            r.rand = Some(u32::from(i >= 5) + u32::from(i >= 10));
+        }
+        assert_eq!(
+            s.wait_ends()
+                .unwrap()
+                .iter()
+                .map(|w| w.0)
+                .collect::<Vec<_>>(),
+            [4, 9]
+        );
+        let c = s.game_clock().unwrap();
+        // The first pass in the recording opens on row 5, a step past the
+        // first row: the rows ahead of it are the lead's.
+        assert_eq!((c[0], c[1], c[4], c[5]), (0, 0, 3, 4));
     }
 
     /// A shot shows the pass two wait ends back, so a slow frame holds the

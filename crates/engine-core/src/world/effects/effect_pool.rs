@@ -303,6 +303,7 @@ impl World {
         {
             scene.deal_draw_rands(&mut next);
         }
+        self.diag_rand_span(self.rng_state, state, "effect_pool:306");
         self.rng_state = state;
         // A part the module's tick seated ahead of this draw has not run
         // its program yet: the part tick behind the draw deals it
@@ -348,6 +349,7 @@ impl World {
         }
         self.casting.summon_parts_dealt = scene.parts.len();
         self.casting.summon_parts_ticked = scene.parts.len();
+        self.diag_rand_span(self.rng_state, state, "effect_pool:351");
         self.rng_state = state;
     }
 
@@ -439,6 +441,7 @@ impl World {
             trail,
             self.rng_state,
         );
+        self.diag_rand_span(self.rng_state, state, "effect_pool:442");
         self.rng_state = state;
         self.battle.move_fx_streak_quads = Some(quads);
     }
@@ -514,6 +517,7 @@ impl World {
                 *seed,
             );
             quads.push(built);
+            self.diag_rand_span(self.rng_state, state, "effect_pool:517");
             self.rng_state = state;
         }
         (seeds, quads)

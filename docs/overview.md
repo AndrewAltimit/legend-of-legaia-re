@@ -92,7 +92,7 @@ flowchart TD
     end
     subgraph port["The port"]
         vm["engine-vm, engine-battle-vm, engine-cast, engine-motion-vm"]
-        kernels["World-free kernels<br/>engine-system, engine-mode, engine-dialog, engine-camera, engine-dev-menu, engine-battle,<br/>engine-effects, engine-field, engine-fishing, engine-minigames,<br/>engine-menus, engine-battle-menus, engine-title, engine-minigame-scenes"]
+        kernels["World-free kernels<br/>engine-system, engine-mode, engine-dialog, engine-camera, engine-dev-menu, engine-run-rules, engine-battle,<br/>engine-effects, engine-field, engine-fishing, engine-minigames, engine-modes, engine-expansion,<br/>engine-menus, engine-battle-menus, engine-title, engine-minigame-scenes, engine-battle-loop"]
         scene["engine-scene: scene resolution + loading"]
         core["engine-core: World and its tick"]
         drivers["World drivers<br/>engine-scene-host, engine-menu-runtime, engine-battle-hud,<br/>engine-world-views, engine-cheats, engine-save-state"]
@@ -134,11 +134,14 @@ Over them sit the format-family crates: `container-formats` (asset dispatch, chu
 
 Directly below `engine-core`, `engine-scene` is the disc-facing half: it resolves a scene to its PROT entries and loads what the scene is built from, without naming `World`.
 
-Below that sit the kernels that never touch `World` - `engine-battle`, `engine-field`, `engine-menus` with its siblings `engine-battle-menus` (the battle command picker) and `engine-title` (the title front end), `engine-dialog`, `engine-effects`, `engine-system`, `engine-mode`, `engine-camera` (the shared GTE camera), `engine-dev-menu` (the developer-menu bodies), `engine-minigames` and `engine-fishing`, and `engine-minigame-scenes` over both - and the ported VMs in `engine-vm`, `engine-battle-vm` (the battle side, with the slot-B cast / summon modules one rank above it in `engine-cast`) and `engine-motion-vm`. No crate re-exports another, so a path's first segment is the crate that owns the code.
+Below that sit the kernels that never touch `World` - `engine-battle`, `engine-field`, `engine-menus` with its siblings `engine-battle-menus` (the battle command picker) and `engine-title` (the title front end), `engine-dialog`, `engine-effects`, `engine-system`, `engine-mode`, `engine-camera` (the shared GTE camera), `engine-dev-menu` (the developer-menu bodies), `engine-minigames` and `engine-fishing`, and `engine-minigame-scenes` over both, `engine-battle-loop` (the battle loop's state below `World`), `engine-run-rules` (difficulty presets, New Game+, the randomizer seed), `engine-modes` (the port's own game modes) and `engine-expansion` (an expansion pack's runtime) -
+and the ported VMs in `engine-vm`, `engine-battle-vm` (the battle side, with the slot-B cast / summon modules one rank above it in `engine-cast`) and `engine-motion-vm`. No crate re-exports another, so a path's first segment is the crate that owns the code.
 
 On the presentation side, `engine-ui` builds renderer-agnostic draw lists over the shared `render-kernels`; `engine-screens` composes the screens both hosts draw (shop family, battle HUD, pause menu) once; `engine-session` is the `BootSession` and BGM director every play host ticks. `engine-render` (winit + wgpu) is the native renderer and `engine-audio` (SPU + sequencer; cpal natively, WebAudio in the browser) the audio stack both hosts link, `engine-shell` is the `legaia-engine` binary, `engine-export` the `.glb` exporter behind `export-glb`, and `parity` holds the retail oracles over the capture seeds in `engine-capture`.
 
-`asset-viewer`, the `web-play` browser hosts and the two WASM bundles that ship them (`web-play-bundle` for the play, minigames and game-modes pages, `web-viewer` for every other page) sit beside them.
+`asset-viewer`, the `web-play` browser hosts and the WASM modules that ship them (`web-play-bundle` for the play, minigames and game-modes pages, `web-viewer` for every other page, `web-party` loaded only when a pack names a party) sit beside them. `engine-netplay` puts the `netplay` crate's rooms and lockstep cores into the play hosts.
+
+**Mods and the desktop programs.** `expansion-format` is the expansion-pack format and `mod-sdk` (the `legaia-mod` binary) builds packs from text; `randomizer` holds the seeded planning both the patcher and the run rules use. `explorer` (Legaia Explorer) and the game launcher share `app-theme` and `updater`, and `release-version` is the number every shipped program reports.
 
 The port ships three hosts on that one engine: the native `play-window`, the browser play page, and the browser minigames page. `engine-session`, `engine-screens` and `engine-ui` carry no wgpu or winit dependency (and reach cpal only through `engine-audio` on native targets), which is what lets the same session code run natively and in `wasm32`. The gates that keep the hosts in step are in [`tooling/host-drift.md`](tooling/host-drift.md).
 

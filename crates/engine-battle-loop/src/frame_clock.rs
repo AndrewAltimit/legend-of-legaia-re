@@ -874,6 +874,20 @@ pub fn leaf_walker_work(c: &EffectWalkCounts) -> u16 {
     d::hblanks(d::walker_cycles(c).saturating_sub(fixed)).min(u64::from(u16::MAX)) as u16
 }
 
+/// The kind-4 ring builds of a leaf-priced battle frame past the bodies'
+/// ground shadows, in hblanks: each effect node the ring builder
+/// `FUN_80028158` meshes this frame at its own cycles
+/// ([`crate::derived_cost::DerivedUnits::effect_build_cycles`]). The leaves'
+/// fit prices such a node's links and its part's tick, not its build, and
+/// the fit's frames hold a shadow's build a body. Unscaled, like
+/// [`leaf_walker_work`]: on the retail runner inside Zeto's Call Wave
+/// (`garmel_zeto_pre_call_wave`, states at vsyncs `104`, `404` and `560`)
+/// the builder runs `27` to `38` times a frame for `74` to `107` hblanks,
+/// which the leaves read `60` to `100` under.
+pub fn leaf_build_work(u: &crate::derived_cost::DerivedUnits) -> u16 {
+    crate::derived_cost::hblanks(u64::from(u.effect_build_cycles)).min(u64::from(u16::MAX)) as u16
+}
+
 /// The units [`leaf_frame_work`] prices, in [`LEAF_UNIT_MILLI`]'s order.
 pub const fn leaf_units(u: &crate::derived_cost::DerivedUnits, shadows: u32) -> [u32; 11] {
     [
@@ -964,6 +978,18 @@ pub const XA_POLL_WORK_RATIO_MILLI: u32 = 2780;
 /// PCSX-Redux ([`XA_POLL_WORK_RATIO_MILLI`]).
 pub const fn xa_polled_work_cost(work: u16) -> u16 {
     let c = (work as u32 * XA_POLL_WORK_RATIO_MILLI + 500) / 1000;
+    if c > u16::MAX as u32 {
+        u16::MAX
+    } else {
+        c as u16
+    }
+}
+
+/// What a frame of `work` hblanks of its own costs under a module line's polls
+/// at `ratio_milli` thousandths of it ([`xa_polled_work_cost`] at
+/// [`XA_POLL_WORK_RATIO_MILLI`]).
+pub const fn module_line_polled_cost(work: u16, ratio_milli: u32) -> u16 {
+    let c = (work as u32 * ratio_milli + 500) / 1000;
     if c > u16::MAX as u32 {
         u16::MAX
     } else {
@@ -1599,6 +1625,23 @@ mod tests {
         assert_eq!(leaf_walker_work(&step3), 4);
     }
 
+    /// The leaves take an effect node's ring build at the builder's cycles:
+    /// a Call Wave frame's `206936` (thirty-five calls) less its two shadows'
+    /// `7768` each is `89` hblanks.
+    #[test]
+    fn the_leaves_price_effect_ring_builds_unscaled() {
+        assert_eq!(
+            leaf_build_work(&crate::derived_cost::DerivedUnits::default()),
+            0
+        );
+        let u = crate::derived_cost::DerivedUnits {
+            builds: 35,
+            effect_build_cycles: 206_936 - 2 * 7768,
+            ..Default::default()
+        };
+        assert_eq!(leaf_build_work(&u), 89);
+    }
+
     /// The `--cd-trace` recordings' `CdlReadS`-to-`Pause` spans, each within a
     /// vsync of the tail.
     #[test]
@@ -1644,6 +1687,18 @@ mod tests {
         let two = leaf_frame_work(&DerivedUnits { ghosts: 2, ..u }, 120, true, 0);
         assert_eq!(leaf_units(&u, 120)[7], 1);
         assert!(two > one && two - one <= 1 + (LEAF_UNIT_MILLI[7] / 1000) as u16);
+    }
+
+    /// A module line's share at its default is the stop watch's poll ratio.
+    #[test]
+    fn a_module_lines_default_share_is_the_poll_ratio() {
+        for work in [0u16, 331, 665, 2000, u16::MAX] {
+            assert_eq!(
+                module_line_polled_cost(work, XA_POLL_WORK_RATIO_MILLI),
+                xa_polled_work_cost(work)
+            );
+        }
+        assert!(module_line_polled_cost(665, 2900) > xa_polled_work_cost(665));
     }
 
     /// Frost Breath on a full party: the shout from Noa's parked bank loads

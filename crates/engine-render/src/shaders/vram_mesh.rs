@@ -376,7 +376,7 @@ fn mesh_vertex_clip(
         clip = psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
     }
     if u.psx_params.z >= 1.5 {
-        clip = psx_native_centre(clip, PSX_STAGE_W, PSX_STAGE_H);
+        clip = psx_native_centre_rule(clip, PSX_STAGE_W, PSX_STAGE_H, u.psx_params.z);
     }
     return clip;
 }
@@ -574,6 +574,11 @@ fn psx_row_reach(bary: vec4<f32>, step: vec4<f32>) -> f32 {
 // another, a line of the neighbour's texels.
 const PSX_ROW_EDGE_MARGIN: f32 = 1.0 / 64.0;
 
+// How far back along its row the PCSX-Redux texel rule looks for the
+// fragment's left edge, in stage pixels: past any primitive that GPU draws
+// (its size limit is 1023 columns).
+const PCSX_SPAN_PROBE: f32 = 1024.0;
+
 // PSX mode's texel sample row. The GPU walks a polygon one scanline at a
 // time and takes each pixel's texel at the scanline's own row: the interpolated
 // `V` of stage row `y` is the value at `y`, not at the row's centre `y + 0.5`
@@ -637,6 +642,7 @@ fn psx_texel_uv(
     bary: vec4<f32>,
     bary_dx: vec4<f32>,
     bary_dy: vec4<f32>,
+    frag_x: f32,
 ) -> vec2<f32> {
     if u.psx_params.z < 1.5 {
         return psx_sample_uv(uv, uv_dy, bary, bary_dy);
@@ -645,15 +651,28 @@ fn psx_texel_uv(
         return uv + vec2<f32>(0.5 + PSX_TEXEL_TIE_BIAS, 0.5 + PSX_TEXEL_TIE_BIAS);
     }
     // PCSX-Redux's software GPU (`PsxTexelRule::PcsxRedux`, an instrument
-    // for scoring against its captures): no texel bias - the texel at the
-    // pixel centre along the row and at the row itself, the move along the
-    // row stopping `PSX_ROW_EDGE_MARGIN` inside the fragment's triangle.
-    let cols = 0.5;
+    // for scoring against its captures): no texel bias, and each row's span
+    // starts from its left edge's own `U` / `V` at pixel `left >> 16` and
+    // steps a whole pixel's worth per pixel (`src/gpu/soft/soft.cc`, the
+    // `drawPoly*` row loops: `posX = m_leftU`, `posX += difX`), so pixel `j`
+    // takes the value at `j + fract(left)`. The host's pixel centre stands at
+    // that GPU's span point `j + 1` (`psx_native_centre_rule`); the left edge
+    // is where the row leaves the fragment's triangle going back, and the
+    // move stops `PSX_ROW_EDGE_MARGIN` inside it, so a left-edge pixel reads
+    // the edge's own texel. A fragment with no corner record (`bary_dx`
+    // finding no edge) takes the value half a pixel back, as the row's
+    // average. The row itself is the console's.
     let margin = PSX_ROW_EDGE_MARGIN;
-    let probe = cols + margin;
-    let reach = psx_row_reach(bary, bary_dx * probe) * probe;
     let rows = psx_row_inset(bary, bary_dy, margin);
-    return uv + uv_dx * clamp(reach - margin, 0.0, cols) + uv_dy * rows;
+    let t = psx_row_reach(bary, -bary_dx * PCSX_SPAN_PROBE);
+    var back = 0.5 - PCSX_SPAN_EPS;
+    if t < 1.0 {
+        let g = floor(frag_x) + 1.0 - PCSX_SPAN_EPS;
+        back = 1.0 - PCSX_SPAN_EPS - fract(g - t * PCSX_SPAN_PROBE);
+    }
+    let probe = back + margin;
+    let reach = psx_row_reach(bary, -bary_dx * probe) * probe;
+    return uv - uv_dx * clamp(reach - margin, 0.0, back) + uv_dy * rows;
 }
 
 // How far down (in rows) a fragment on its triangle's top edge moves to sit
@@ -930,7 +949,7 @@ fn fragment_sample_uv(
     if u.psx_params.z > 2.5 && in.quad_u.x >= 0.0 {
         return quad_walk_uv(floor(in.clip_pos.xy), in.quad_x, in.quad_y, in.quad_u, in.quad_v);
     }
-    return psx_texel_uv(in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy);
+    return psx_texel_uv(in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy, in.clip_pos.x);
 }
 
 @fragment

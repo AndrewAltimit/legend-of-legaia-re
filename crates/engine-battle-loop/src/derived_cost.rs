@@ -492,6 +492,10 @@ pub struct DerivedUnits {
     /// the ring builder `FUN_80028158`'s.
     pub builds: u32,
     pub build_segments: u32,
+    /// The ring builder's own cycles over the effect nodes' builds (the
+    /// shadows' left out), each on its shape's law
+    /// (`legaia_engine_effects::effect_default_arm::ring_build_cycles`).
+    pub effect_build_cycles: u32,
     /// Kind-4 nodes the sprite arm `FUN_8002A5A4` builds (`+0x9E & 0x4000`),
     /// one quad each, at [`SPRITE_ARM_CYCLES`].
     pub sprite_builds: u32,

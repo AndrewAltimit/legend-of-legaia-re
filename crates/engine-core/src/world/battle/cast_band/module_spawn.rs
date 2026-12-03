@@ -206,6 +206,51 @@ impl World {
         }
     }
 
+    /// Where [`Self::seat_summon_actor`] will stand the creature a host
+    /// seats behind this tick: the installer's seat on the caster (or the
+    /// stager's spawn), the seat arm's stores over it, and a placement the
+    /// director already made, for a cast of `spell_id` by `caster` whose
+    /// stager spawn is `spawn`.
+    ///
+    /// Retail's installer runs inside the module call, so a shot the seating
+    /// pass arms frames the creature where it now stands; the engine's hosts
+    /// seat it after the tick, and a director that waited for that seat
+    /// armed the pass's shot a pass late ([`Self::body_paced_pass_now`]).
+    pub(in crate::world) fn predicted_summon_seat(
+        &self,
+        caster: u8,
+        spell_id: u8,
+        spawn: [i16; 3],
+    ) -> legaia_engine_cast::cast_module_camera::ModuleSeat {
+        let c = self.actors.get(usize::from(caster));
+        let mut pos = match c.filter(|_| self.module_seats_on_caster(spell_id)) {
+            Some(c) => [
+                c.move_state.world_x,
+                c.move_state.world_y,
+                c.move_state.world_z,
+            ],
+            None => spawn,
+        };
+        let mut facing = c.map(|a| a.battle.facing_angle).unwrap_or(0);
+        if let Some(w) = self
+            .cast_module_for(spell_id)
+            .and_then(legaia_engine_battle_loop::module_seat_arm::seat_arm_write)
+        {
+            (pos, facing) = self.seat_arm_place(&w, pos, facing);
+        }
+        if let Some(c) = self.casting.module_cam.creature {
+            pos[0] = c.x;
+            pos[2] = c.z;
+            facing = c.facing;
+        }
+        legaia_engine_cast::cast_module_camera::ModuleSeat {
+            x: pos[0],
+            y: pos[1],
+            z: pos[2],
+            facing: facing & 0xFFF,
+        }
+    }
+
     /// The seat pass's own node tick for a creature the host seats after the
     /// pass's anim walk has run.
     ///
@@ -233,6 +278,16 @@ impl World {
         }
         let phase = self.casting.module_phase;
         self.apply_seru_seat_writes(entry, phase);
+        // The frame driver `FUN_80046A20` calls the presentation tint SM
+        // `FUN_80050120` (`jal` at `0x8004712C`) after the action SM
+        // (`0x80047048`) whose module call ran the installer, and the actor
+        // list draws later still, so the new seat's colour word takes the
+        // pass's ease before its first draw. The installer leaves it at `-1`
+        // (`0x801F1D5C`): un-eased, its equal lanes pack to white, which the
+        // outdoor-stage arm inverts to a zero word the draw tick skips
+        // (`0x800481BC..0x800481CC`), and Mule's creature stood a pass late
+        // on grass where retail's showed on its seat pass.
+        self.tick_battle_tint_sm(Some(slot));
         // The node is new: its `+0x74` holds no tint pass's word yet, so the
         // zero-colour skip (`0x800474D4..0x800474E0`) cannot stop its first
         // advance, and the seat pass's draw then latches the word the seat

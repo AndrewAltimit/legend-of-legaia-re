@@ -67,6 +67,11 @@
 #                                     the seats their records took under them;
 #                                     retail-compare spawns the scene with them
 #                                     raised to find those seats.
+#   entered_under_flags        list   system flags that stood when the scene's
+#                                     entry script ran and that the entry
+#                                     lowered itself; retail-compare raises
+#                                     them in the seed's save so its replay of
+#                                     the entry takes retail's arm.
 #   cast_start_source          str    label of the same run's pre-cast state
 #                                     (LEGAIA_SAVE_PRE, the caster's 0x0A);
 #                                     retail-compare's image child starts the
@@ -9291,6 +9296,7 @@ topics = ["field", "dream", "Noa", "cutscene", "scene coverage"]
 
 [[scenarios]]
 label = "doman_inn_wake_hud"
+entered_under_flags = [0x58C]
 backup_fingerprint = "edf9083620603a11d67b702484381bce49c62224b766032b671bfe352afc5a8f"
 description = "Doman, Usha Research Center: Vahn awake in the guest room after Noa's dream, party HUD up. RETAIL disc: doman_field_card_boot played forward on PCSX-Redux, pad only, no RAM pokes: autorun_walk_route.lua walked to Dr. Usha (doman P1[15]) and paged his talk with Cross (sets 0x379), then to Mrs. Usha (P1[3]), whose quiz autorun_story_forward.lua's picker drive answers rows 2,1,3,1 (sets 0x4FF); then the Usha Research Center's cook (P1[5]) talked to with the stay picker answered (rows 1 then 0: no meal, sleep), Cross every 20 vsyncs. The stay's dream gate (0x35D set, 0x35E / 0x3EF / 0x57F clear) passed its random roll (field op 4E sub-op 4, Rand() & 0xFF < 0x7F) and changed the scene to dream, which returns to doman; saved 1307 vsyncs after doman reloaded."
 phase = "field"

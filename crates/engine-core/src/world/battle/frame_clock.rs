@@ -61,7 +61,7 @@ impl World {
     fn push_frame_cost(&mut self, arm_step: Option<u8>) -> u16 {
         use legaia_engine_battle_loop::frame_clock::{
             CdTiming, XA_STREAM_ONSET_COST, cost_of_step, linked_frame_work,
-            measured_frame_cost_at, polygon_frame_work, xa_polled_work_cost,
+            measured_frame_cost_at, module_line_polled_cost, polygon_frame_work,
         };
         let state = self.battle_ctx.action_state;
         let passes = match self.battle.frame_cost_state {
@@ -212,11 +212,19 @@ impl World {
                         } else {
                             hud
                         };
+                        // The effect nodes' kind-4 ring builds
+                        // (`frame_clock::leaf_build_work`).
+                        let builds = if self.toggles.battle_leaf_builds {
+                            legaia_engine_battle_loop::frame_clock::leaf_build_work(&u)
+                        } else {
+                            0
+                        };
                         let w = legaia_engine_battle_loop::frame_clock::leaf_frame_work(
                             &u, c.shadows, backdrop, tick,
                         )
                         .saturating_add(walk)
                         .saturating_add(walker)
+                        .saturating_add(builds)
                         .saturating_sub(short);
                         if hud >= 0 {
                             w.saturating_add(hud as u16)
@@ -277,6 +285,7 @@ impl World {
         // them under a capture-band module's line (below), on the line its
         // poll ratio was fitted over.
         let arm_census = census_line.filter(|_| self.toggles.battle_poly_frame_cost);
+        let arm_census_leaf = census.filter(|_| self.toggles.battle_poly_frame_cost);
         let census = census.filter(|_| !table_kept);
         let poly = census.filter(|_| self.toggles.battle_poly_frame_cost);
         let poly_line = census_line
@@ -365,7 +374,16 @@ impl World {
                     (Some(_), CdTiming::PcsxRedux, None) => match n {
                         0 => work,
                         1 => work_line.saturating_add(XA_STREAM_ONSET_COST),
-                        _ => xa_polled_work_cost(work_line),
+                        // A polled frame costs a fixed multiple of its own
+                        // work, whichever line polls
+                        // (`WorldToggles::battle_polled_leaf_cost`).
+                        _ if self.toggles.battle_polled_leaf_cost => {
+                            legaia_engine_battle_loop::frame_clock::arts_shout_census_cost(work)
+                        }
+                        _ => module_line_polled_cost(
+                            work_line,
+                            self.toggles.battle_module_line_ratio_milli,
+                        ),
                     },
                     _ => legaia_engine_battle_loop::frame_clock::xa_stream_pass_cost(
                         n,
@@ -421,7 +439,17 @@ impl World {
             (None, _) | (Some(_), Some(_)) => cost,
             (Some(_), None) if self.audio.battle_xa_poll_load => loaded.unwrap_or(0),
             (Some(_), None) => match (xa_passes, arm_census, self.toggles.battle_cd_timing) {
-                (Some(_), Some(work), CdTiming::PcsxRedux) => xa_polled_work_cost(work),
+                (Some(_), Some(work), CdTiming::PcsxRedux) => {
+                    match arm_census_leaf.filter(|_| self.toggles.battle_polled_leaf_cost) {
+                        Some(leaf) => {
+                            legaia_engine_battle_loop::frame_clock::arts_shout_census_cost(leaf)
+                        }
+                        None => module_line_polled_cost(
+                            work,
+                            self.toggles.battle_module_line_ratio_milli,
+                        ),
+                    }
+                }
                 _ => 0,
             },
         }
@@ -1464,6 +1492,34 @@ impl World {
         }
     }
 
+    /// A film on a retail step track (not yet armed) that opens on the
+    /// capture's gate: the frame the gate tick stands in is retail's frame
+    /// at the state's instant, so it takes the recording's step from the
+    /// tick it opened on, as every frame after it does once the track arms
+    /// ([`Self::arm_retail_step_track`]). The engine's gate step comes off
+    /// the seated cost ring's law, which need not be the step byte the
+    /// state's frame was paced on: `battle_bylon_gimard_v2_tail_fire_mid_cast`
+    /// opens on step `2` with a ring whose law reads `3`, and its first pass
+    /// drained three vsyncs of the camera's dolly a tick late, every later
+    /// pass of `0x2B` a step behind retail's on the film's clock. `false`
+    /// without an unarmed track. A harness seat.
+    pub fn seat_retail_gate_step(&mut self, step: u8) -> bool {
+        if !self
+            .battle
+            .retail_step_track
+            .as_ref()
+            .is_some_and(|t| !t.armed())
+        {
+            return false;
+        }
+        let tick = self.clock.display_frames;
+        self.battle.frame_clock.retime_open_frame(tick, step);
+        if let Some(cam) = self.battle.camera.as_mut() {
+            cam.set_frame_step(step.max(1));
+        }
+        true
+    }
+
     /// The step of the battle frame this tick belongs to, as a module arm
     /// that runs inside the pass reads it: the step the frame claimed when
     /// it opened ([`Self::take_pending_frame_step`]). A film's retail step
@@ -1933,6 +1989,7 @@ impl World {
         if hits {
             self.begin_battle_hit_pass();
         }
+        self.battle.ring_pushed.clear();
         let own = self.tick_battle_animations_walk(hits);
         // Every commit an actor's own slice made is walked again.
         let mut rewalk: Vec<usize> = own
@@ -1947,6 +2004,25 @@ impl World {
             for k in std::mem::take(&mut self.battle.hit_commit_rewalk) {
                 if !rewalk.contains(&k) {
                     rewalk.push(k);
+                }
+            }
+        }
+        // The node tick shifts its history ring after the pass's root motion
+        // (`0x80047E58`, past `0x80047D20..0x80047E18`), so slot 0 holds the
+        // position the body draws at this pass, beside the cursor it was
+        // pushed with: the after-image walk reads both off one slot. Pushed
+        // ahead of the root motion, every ghost stood a pass further back
+        // than its pose (`korb2_kemaro_strike`'s walk back).
+        // PORT: FUN_80047430 (the ring shift's place after the root motion)
+        for i in std::mem::take(&mut self.battle.ring_pushed) {
+            if let Some(a) = self.actors.get_mut(i) {
+                let pos = [
+                    i32::from(a.move_state.world_x),
+                    i32::from(a.move_state.world_y),
+                    i32::from(a.move_state.world_z),
+                ];
+                if let Some(front) = a.battle_pose_history.front_mut() {
+                    front.pos = pos;
                 }
             }
         }
@@ -2001,7 +2077,23 @@ impl World {
         //
         // The effect-pool walker comes first (`jal 0x801E0080` at
         // `0x80048128`), with the sweeps the mode tick left it.
-        for _ in 0..std::mem::take(&mut self.battle.walker_sweeps_owed) {
+        //
+        // The pool masters this pass's anim tick queued are seated ahead of
+        // it, where the effect-script walk calls `FUN_801DFDF0`
+        // (`0x801DEEA4`): the spawn draws its children's planar legs there
+        // (two `rand()` a record), and the walker then seeds
+        // the master's first batch in slot order among the rest. Seated in
+        // the frame tail and caught up, the legs drew after the walker's
+        // mirror draws and the burning bodies' puffs, so the same words fell
+        // to other children: a `--fx-spawns` recording of Jewel Beam's
+        // landing (`balden_orb_v2_pre_jewel_beam`) spawns effect `1` one draw
+        // into its frame, its legs take the next `32`, and the walker and
+        // the puffs follow.
+        let walker_sweeps = std::mem::take(&mut self.battle.walker_sweeps_owed);
+        if walker_sweeps > 0 {
+            self.seat_queued_pool_spawns_ahead_of_walker();
+        }
+        for _ in 0..walker_sweeps {
             self.tick_effects();
         }
         if cast_tick_due {
@@ -2012,6 +2104,20 @@ impl World {
             self.tick_battle_cast_drive(n);
             self.battle.in_draw_cast_tick = false;
         }
+        // The Arts banner, behind the cast tick in the same draw tick
+        // (`jal 0x801E2524` at `0x80048140`): it draws its layers off the
+        // clock as it stands and then walks it by the frame step. The pass
+        // whose node tick raised the banner (the SpecialStarter commit,
+        // which clears the clock) therefore draws it at `0` and walks it by
+        // its own step: Thunder Punch's `--retail-parts` recording raises on
+        // a step-`3` pass and reads `24`, `56`, `88` on the passes after.
+        // Stepped ahead of the node ticks, the raise pass walked nothing and
+        // the draw read the clock past the next walk, `8` units (a raise
+        // step's difference) ahead of retail's for the whole slide.
+        // PORT: FUN_801E2524 (the draw-then-walk order in the pass)
+        // REF: FUN_800480D8
+        self.battle.arts_banner_drawn_level = Some(self.battle_ctx.arts_banner_level);
+        self.tick_arts_banner(self.battle.anim_pass_vsyncs);
         // The draw: every drawn body's pair from the pose the pass left, for
         // the next pass's SM and camera to read - a seat the root-motion pass
         // has not seeded yet included; a body the frame does not draw keeps

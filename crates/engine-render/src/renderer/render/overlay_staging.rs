@@ -154,7 +154,7 @@ impl Renderer {
             legaia_render_kernels::vram_capture::PSX_SCREEN_HEIGHT as u32,
         );
         use legaia_render_kernels::screen_prim::{
-            OverlayGeometry, build_geometry_widened, split_backdrop,
+            OverlayGeometry, append_geometry_each, build_geometry_widened, run_tris, split_backdrop,
         };
         let widen = self.screen_widen();
         let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
@@ -174,9 +174,49 @@ impl Renderer {
                     r
                 }));
             };
-        let (backdrop, under) = split_backdrop(under);
+        let (backdrop, mut under) = split_backdrop(under);
+        // The scene-sorted primitives, into working lists that live on
+        // between frames.
+        let mut scratch = self.screen_overlay_sorted_staging.borrow_mut();
+        let (sorted, order) = &mut *scratch;
+        sorted.clear();
+        sorted.extend(under.iter().filter(|p| p.scene_key().is_some()).copied());
+        under.retain(|p| p.scene_key().is_none());
         let mut geo = build_geometry(&backdrop, w, h);
         self.screen_overlay_backdrop_runs.set(geo.runs.len());
+        // Each scene-sorted primitive stages alone, so the blend pass can
+        // draw it at its own key, and in the order that pass draws them: key
+        // far to near, a tie latest first (`psx_blend::sort_blend_list` on
+        // their list positions). A stretch the pass draws back to back is
+        // then one stretch of runs, which merges into few draws.
+        {
+            let key = |p: &legaia_render_kernels::screen_prim::ScreenPrim| {
+                crate::psx_blend::snap_depth_key(p.scene_key().unwrap_or(f32::NAN))
+            };
+            // `(source index, primitive)` in draw order.
+            order.clear();
+            order.extend(sorted.iter().copied().enumerate());
+            order.sort_by(|(a, pa), (b, pb)| key(pb).total_cmp(&key(pa)).then(b.cmp(a)));
+            sorted.clear();
+            sorted.extend(order.iter().map(|&(_, p)| p));
+            let mut spans = self.screen_overlay_sorted.borrow_mut();
+            spans.clear();
+            append_geometry_each(&mut geo, sorted, w, h, widen, |k, runs| {
+                spans.push(crate::renderer::state::SortedOverlay {
+                    key: key(&sorted[k]),
+                    runs,
+                    tris: None,
+                    source: order[k].0,
+                });
+            });
+            for o in spans.iter_mut() {
+                o.tris = match &geo.runs[o.runs.clone()] {
+                    [r] => run_tris(&geo, r),
+                    _ => None,
+                };
+            }
+        }
+        self.screen_overlay_sorted_drawn.set(false);
         append(&mut geo, &under);
         self.screen_overlay_under_runs.set(geo.runs.len());
         append(&mut geo, over);
@@ -389,12 +429,63 @@ impl Renderer {
         let all = self.screen_overlay_runs.borrow();
         let split = self.screen_overlay_under_runs.get().min(all.len());
         let back = self.screen_overlay_backdrop_runs.get().min(split);
+        // The scene-sorted primitives follow the backdrops; the blend pass
+        // drew them already unless no blend pass ran, and then they draw
+        // here first, in their list order.
+        let sorted = self.screen_overlay_sorted.borrow();
+        let sorted_end = sorted
+            .iter()
+            .map(|o| o.runs.end)
+            .max()
+            .unwrap_or(back)
+            .clamp(back, split);
         let runs = if under {
-            &all[back..split]
+            if !self.screen_overlay_sorted_drawn.get() && !sorted.is_empty() {
+                let mut by_source: Vec<&crate::renderer::state::SortedOverlay> =
+                    sorted.iter().collect();
+                by_source.sort_by_key(|o| o.source);
+                for o in by_source {
+                    if let Some(runs) = all.get(o.runs.clone()) {
+                        self.draw_runs(rp, vram, runs);
+                    }
+                }
+            }
+            &all[sorted_end..split]
         } else {
             &all[split..]
         };
         self.draw_runs(rp, vram, runs);
+    }
+
+    /// Draw the scene-sorted primitives `spans` of
+    /// [`Self::screen_overlay_sorted`] (indices into that list, which the
+    /// blend pass draws in list order) from inside the scene pass's blend
+    /// pass, and mark them drawn. Their runs merge where no two quads of a
+    /// merged run share a pixel (`screen_prim::merge_disjoint_runs`), so the
+    /// stretch costs a draw per merged run, not per primitive.
+    pub(super) fn draw_screen_overlay_sorted(
+        &self,
+        rp: &mut wgpu::RenderPass<'_>,
+        vram: &UploadedVram,
+        spans: std::ops::Range<usize>,
+    ) {
+        let all = self.screen_overlay_runs.borrow();
+        let sorted = self.screen_overlay_sorted.borrow();
+        let mut scratch = self.screen_overlay_sorted_scratch.borrow_mut();
+        let (merged, chain) = &mut *scratch;
+        merged.clear();
+        legaia_render_kernels::screen_prim::merge_disjoint_runs(
+            sorted.get(spans).unwrap_or_default().iter().flat_map(|o| {
+                all.get(o.runs.clone())
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|r| (*r, o.tris))
+            }),
+            merged,
+            chain,
+        );
+        self.draw_runs(rp, vram, merged);
+        self.screen_overlay_sorted_drawn.set(true);
     }
 
     /// Draw the staged backdrops - the screen primitives at the far plane,

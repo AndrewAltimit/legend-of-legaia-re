@@ -520,6 +520,7 @@
              * a de-indexed companion of the ghost mesh, as the body's shards
              * are. Guarded against a cached WASM without the export. */
             let ghostMeshId = a.ghostMeshIds[g];
+            let ghostPlaced = false;
             const gsp = (typeof rt.play_battle_actor_ghost_shatter === 'function')
               ? rt.play_battle_actor_ghost_shatter(i, g) : null;
             if (gsp && gsp.length) {
@@ -536,7 +537,19 @@
               this.renderer.updateSceneMeshPositions(gs.meshId, gs.out);
               ghostMeshId = gs.meshId;
             } else {
-              poseInto(a.out, gsrc, a.objectIds, pose, pose.length / 6, 0);
+              /* PSX mode places a ghost's corners as it places the body's
+               * (the walk re-runs the body's own draw on the live node, so
+               * its rotation trio and +0x72 scale ride along, at the ghost's
+               * ring position), drawn under the identity model. Guarded
+               * against a cached WASM without the export. */
+              const gex = (exactOn && typeof rt.play_battle_actor_ghost_exact_positions === 'function')
+                ? rt.play_battle_actor_ghost_exact_positions(i, g, gsrc, a.objectIds) : null;
+              if (gex && gex.length === gsrc.length) {
+                a.out.set(gex);
+                ghostPlaced = true;
+              } else {
+                poseInto(a.out, gsrc, a.objectIds, pose, pose.length / 6, 0);
+              }
               hideObjects(a.out, a.objectIds, hiddenOf(rt, i, g));
               this.renderer.updateSceneMeshPositions(a.ghostMeshIds[g], a.out);
             }
@@ -567,6 +580,8 @@
                 nearZ: -1, farZ: 0, maxIr0: 1,
               },
             });
+            /* Placed corners are the world-scaled render frame already. */
+            if (ghostPlaced) draws[draws.length - 1].model = IDENTITY_MODEL;
           }
         }
       }

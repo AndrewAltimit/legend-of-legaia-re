@@ -31,6 +31,13 @@ pub enum ImpactSeat {
     /// hits that skip a Stoned victim with their tint (PROT 0908's arms 8
     /// and 11, `andi 4` at `0x801F76B8` / `0x801F7C00`).
     UnstonedVictim,
+    /// [`Self::Victim`] while it stands: HP `+0x14C` non-zero, or a party
+    /// victim whose character record's `+0x6C0` word carries `0x80`
+    /// (`lhu 0x14c` / `bnez`, then `lw 0x6c0` / `andi 0x80` off the
+    /// `0x80084140` record base). PROT 0958's arm-24 exit tests both before
+    /// its store and takes the other path, the battle-end signal, for a
+    /// victim it has felled.
+    StandingVictim,
     /// The monster seats other than the victim that stood shown
     /// (`+0x21C == 0`), living and out of Stone as the tick opened: PROT
     /// 0908's arm-11 splash loop (`0x801F7DB0..0x801F7DEC`).
@@ -283,6 +290,23 @@ pub const MODULE_IMPACTS: &[ModuleImpact] = &[
         selector: Some(1),
         tint_state: None,
     },
+    // Arm 24's leaving pass, once the victim has left its knockdown clip,
+    // puts the victim's fire out (`sb zero,0x21f(s1)` in the `j` delay slot
+    // at `0x801F8B84..0x801F8B88`, `s1` the victim), unless the victim fell:
+    // then the arm raises the battle-end signal instead and the selector
+    // stands. The fire the arm-6 / arm-7 stores lit would otherwise shed
+    // puffs over the hand-back framing of arm 25, where retail's are gone.
+    ModuleImpact {
+        entry: 958,
+        body: crate::cast_module_ticks::BLAZING_SLASH_TICK,
+        arm: 24,
+        edge: ImpactEdge::Pass,
+        seat: ImpactSeat::StandingVictim,
+        colour: None,
+        full_blend: false,
+        selector: Some(0),
+        tint_state: None,
+    },
     // PROT 0960 Plasma Strike's burst, arm `0x0D`
     // (`sw 0x3FF00000, 0x1000` then `sb v1,0x21f(s3)` at `0x801F81D4..0x801F8200`).
     ModuleImpact {
@@ -501,6 +525,25 @@ mod tests {
         assert_eq!(reddens(SPEED_SCALAR * 0x60 + 1), 0);
         assert_eq!(reddens(SPEED_SCALAR * 0x60), 2);
         assert_eq!(reddens(top), 2);
+    }
+
+    #[test]
+    fn blazing_slash_puts_a_standing_victims_fire_out_as_arm_24_leaves() {
+        let body = crate::cast_module_ticks::BLAZING_SLASH_TICK;
+        // Arms 6 and 7 light it on every pass, held or not.
+        for arm in [6, 7] {
+            let lit: Vec<_> = module_impacts_due(958, body, arm, false, 0).collect();
+            assert_eq!(lit.len(), 1);
+            assert_eq!(lit[0].selector, Some(1));
+        }
+        // Arm 24 holds on the knockdown clip with the fire standing, and the
+        // leaving pass clears it on a victim still standing.
+        assert_eq!(module_impacts_due(958, body, 24, false, 0).count(), 0);
+        let out: Vec<_> = module_impacts_due(958, body, 24, true, 0).collect();
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].seat, ImpactSeat::StandingVictim);
+        assert_eq!(out[0].selector, Some(0));
+        assert_eq!(out[0].colour, None);
     }
 
     #[test]

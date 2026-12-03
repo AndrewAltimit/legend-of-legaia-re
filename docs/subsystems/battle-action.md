@@ -1582,6 +1582,18 @@ steps for a seat whose clip was committed after that slice; installed whole, the
 reaction slid a pass early and every blocked swing left both bodies `12` units
 further down the stage.
 
+The heading is the slice's too. The hit walk turns its defender to face the
+attacker (`0x801EEC34..0x801EECBC`), and on a party seat it does so after that
+seat's root motion has stepped along the heading it held, so the turn steers the
+slide from the next pass. `drive_playing_root_motion` steps every seat along the
+heading its own slice left (`BattleState::anim_slice_roots`), whether or not a
+clip was committed after it. Turned first, Vahn slid `-8` units in x on the pass
+Neo Grude's swing turned him where retail's slid `-7`, his later re-faces read off
+the drifted pairs, and the camera, which frames those pairs, stood `6` to `9` units
+off from `0x1F` to the Done band (`battle_nilboa_neo_grude_strike` `.9936` to
+`.9960` on `--retail-steps`, its camera then on retail's every row, as are
+`korb2_mage`'s and `tunnelb_mush_mush`'s).
+
 **The third gate is not a character level.** `slti v0,v0,0x2` at `0x801EEAB8` reads
 `_DAT_8007BC20`, which the executable itself prints as the **`xa_flag`** debug
 counter - `FUN_80016B6C` loads it at `0x80016EB8` and passes it straight to the

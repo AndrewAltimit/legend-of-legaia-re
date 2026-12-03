@@ -538,6 +538,7 @@ impl SummonScene {
                     shatter: crate::part_shatter::part_shatter_word(s),
                     shatter_row: row_of(s.face_rotation),
                     shatter_sweep: None,
+                    far_arm: s.field_42 != 0,
                 }
             })
             .collect()
@@ -576,6 +577,7 @@ impl SummonScene {
                 (!mesh.indices.is_empty()).then(|| crate::effect_ribbon::RibbonDraw {
                     builder: crate::effect_ribbon::Kind4Builder::Ribbon,
                     mesh,
+                    build_cycles: 0,
                     node: Some(i as u32),
                     world_pos: [s.world_x as f32, s.world_y as f32, s.world_z as f32],
                     rot: crate::effect_ribbon::node_rotation(s),

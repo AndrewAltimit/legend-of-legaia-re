@@ -144,6 +144,25 @@ pub fn pick_displayed_roots(
     out
 }
 
+/// Of a walk-in capture's displayed-pose candidates (one per style arm 0 may
+/// have rolled, `legaia-parity`'s `walk_entry_poses`), the one nearest the
+/// replay's own pose on the same tick, by its pitch and yaw. The styles part
+/// those by a half turn or `0x80` of pitch, so the replay, which set out from
+/// retail's cast start, names the style even where it lands a few units off.
+/// `None` for no candidates. A harness seat.
+pub fn pick_walk_entry(
+    candidates: &[legaia_engine_camera::projection::BattleCamPose],
+    own: legaia_engine_camera::projection::BattleCamPose,
+) -> Option<legaia_engine_camera::projection::BattleCamPose> {
+    let diff = |a: f32, b: f32| ((a - b + 2048.0).rem_euclid(4096.0) - 2048.0).abs();
+    candidates.iter().copied().min_by(|a, b| {
+        let d = |p: &legaia_engine_camera::projection::BattleCamPose| {
+            diff(p.pitch, own.pitch) + diff(p.yaw, own.yaw)
+        };
+        d(a).total_cmp(&d(b))
+    })
+}
+
 #[cfg(test)]
 mod root_pick_tests {
     use super::*;
@@ -183,5 +202,22 @@ mod root_pick_tests {
             pick_displayed_roots(low, high, astray, gate, ram).yaw,
             3562.0
         );
+    }
+
+    /// `battle_tunnelc_xain_bloody_horns_2_mid_cast`: the replay stood on
+    /// pitch `16`, yaw `3095`, and of the four styles' walk backs the tilted
+    /// even one (`12`, `3105`) is nearest; the plain even one (`40`, `3105`)
+    /// parts on the pitch, the odd ones by a half turn.
+    #[test]
+    fn a_walk_entry_takes_the_style_its_replay_lands_nearest() {
+        let c = [
+            pose(40.0, 3105.0, 1198.0, 5030.0, 154.0),
+            pose(40.0, 2688.0, 1198.0, 5030.0, 154.0),
+            pose(12.0, 3105.0, 1250.0, 5030.0, 154.0),
+            pose(12.0, 2688.0, 1250.0, 5030.0, 154.0),
+        ];
+        let own = pose(16.0, 3095.0, 1242.0, 5030.0, 140.0);
+        assert_eq!(pick_walk_entry(&c, own), Some(c[2]));
+        assert_eq!(pick_walk_entry(&[], own), None);
     }
 }

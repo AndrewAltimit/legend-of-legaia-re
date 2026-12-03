@@ -851,6 +851,34 @@ mod npc_draw_pose_tests {
         );
     }
 
+    /// The capture seat stands a placement on retail's angles over both
+    /// writers' copies, a zero pair included: `juui1_vortex_tunnel`'s Vahn
+    /// draws upright where the engine's sway had him rolled.
+    #[test]
+    fn the_tilt_seat_overwrites_both_writers() {
+        let mut w = World::default();
+        w.field_vm
+            .channels
+            .push(legaia_engine_field::field_channels::FieldChannel {
+                placement_index: 3,
+                ctx: legaia_engine_vm::field::FieldCtx {
+                    script_id: 9,
+                    field_28: -137,
+                    ..Default::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: false,
+                object_bind: false,
+            });
+        w.npcs.tilts.insert(3, (0, -137));
+        assert!(!w.seed_placement_tilt(10, 0, 0), "no placement for flat 10");
+        assert!(w.seed_placement_tilt(9, 0, 0));
+        assert_eq!(w.field_npc_tilt(3), None);
+        assert!(w.seed_placement_tilt(9, 0, -20));
+        assert_eq!(w.field_npc_tilt(3), Some((0, -20)));
+    }
+
     /// A tilt is the tweening actor's own `+0x24` / `+0x28`, and a scene load
     /// re-spawns every actor: the next scene's slot 3 stands untilted.
     #[test]

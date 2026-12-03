@@ -943,7 +943,18 @@ pub fn capture_director_seats_all(prot_entry: u32, body: Option<u32>) -> bool {
         // Chaos Breath seats its two records through its director; Mystic
         // Circle's tables are the image's own.
         938 if body == Some(super::CHAOS_BREATH_BODY) => true,
-        950 if body == Some(super::SHADOW_BREAK_BODY) => true,
+        // Rolling Flare's body (`0x801F79F8`) calls neither
+        // `FUN_80021B04` nor `FUN_80050ED4`, and nothing reaches the stager:
+        // a `--retail-parts` recording holds no live part until the hit's
+        // burn at vsync `232`. Paged whole, the cell's Shadow Break records
+        // drew a floor ring and a fire pillar from arm 1.
+        950 if matches!(
+            body,
+            Some(super::SHADOW_BREAK_BODY | super::ROLLING_FLARE_BODY)
+        ) =>
+        {
+            true
+        }
         964 => true,
         963 => body == Some(super::GENOCIDAL_CANNON_BODY),
         947 | 948 => true,
@@ -994,7 +1005,10 @@ pub fn capture_spawns_per_arm(prot_entry: u32, body: Option<u32>) -> bool {
         935..=937 | 939 | 953 => true,
         964 => true,
         938 => matches!(body, Some(0x801F_69EC | super::CHAOS_BREATH_BODY)),
-        950 if body == Some(super::SHADOW_BREAK_BODY) => true,
+        950 => matches!(
+            body,
+            Some(super::SHADOW_BREAK_BODY | super::ROLLING_FLARE_BODY)
+        ),
         940 => matches!(body, Some(0x801F_7240 | super::GLARE_BODY)),
         944 => matches!(body, Some(0x801F_6A04 | super::CURSE_ALL_BODY)),
         946..=949 => true,
@@ -1204,7 +1218,9 @@ pub fn capture_arm_spawns_for(prot_entry: u32, phase: u8, action: u8) -> &'stati
         // PROT 0938's per-arm tables are Mystic Circle's; Chaos Breath's two
         // records are its director's.
         (938, _) if action == 0x4E => &[],
-        // PROT 0950's per-arm tables are Shadow Break's alone.
+        // PROT 0950's per-arm tables are Shadow Break's alone: Rolling
+        // Flare's body seats nothing.
+        (950, _) if action == 0x5A => &[],
         (950, 0) if action == 0xAB => &E950_AB_0,
         (950, 2) if action == 0xAB => &E950_AB_2,
         (950, 8) if action == 0xAB => &E950_AB_8,

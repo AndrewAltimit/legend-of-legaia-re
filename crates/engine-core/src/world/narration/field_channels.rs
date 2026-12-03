@@ -181,6 +181,21 @@ impl World {
             .collect()
     }
 
+    /// Whether an overworld landmark standing at `(x, z)` draws ten buckets
+    /// nearer. A landmark is a placed object's actor, and the field actor
+    /// tick `FUN_8003BC08` hands every placement it does not cull or hold to
+    /// the floor sampler (`jal 0x80019278` at `0x8003BC98` / `0x8003BCBC`),
+    /// which raises `+0x10 & 0x800000` over an object-grid cell without bit
+    /// `0x1000` - the cell rule [`Self::player_near_buckets`] reads. On
+    /// `map01_tree_revival_cutscene` it names the three landmarks' bits
+    /// exactly: the Genesis Tree's castle at `(9152, 10432)` and the
+    /// `(12352, 3008)` one carry it, Rim Elm at `(6976, 8256)` does not.
+    /// `false` off the overworld, where the bound channel's own flags decide
+    /// ([`Self::near_bucket_object_records`]).
+    pub fn landmark_near_buckets(&self, x: i32, z: i32) -> bool {
+        self.mode == legaia_engine_mode::mode::SceneMode::WorldMap && self.player_near_buckets(x, z)
+    }
+
     /// Whether the player draws ten buckets nearer: the floor sampler
     /// `FUN_80019278` raises `+0x10 & 0x800000` per step on an object-grid
     /// cell without bit `0x1000` (`0x80019314..0x80019328`).

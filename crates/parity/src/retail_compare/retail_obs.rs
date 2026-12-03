@@ -342,6 +342,10 @@ pub struct RetailObs {
     /// ([`retail_object_clips_ram`]): the walk film's seat, which runs on
     /// from the RAM's pass rather than drawing the displayed one.
     pub object_clips_ram: Vec<ObjectClipSeed>,
+    /// Drawn field placements' X / Z Euler angles as the displayed frame
+    /// drew them ([`retail_object_tilts`]), handed to the image child as
+    /// `LEGAIA_SEAT_TILTS`.
+    pub object_tilts: Vec<(u16, i16, i16)>,
     /// Each bind record's collision-exempt bits `+0x10 & 3`
     /// ([`retail_object_exempt_bits`]): the walk film's seat of a door the
     /// state holds open.
@@ -368,6 +372,10 @@ pub struct RetailObs {
     /// Ambient walkers' live seats ([`retail_walkers`]), handed to the image
     /// child as `LEGAIA_SEAT_WALKERS`.
     pub walkers: Vec<WalkerSeed>,
+    /// Every other placement the RAM catches mid-move, at its displayed
+    /// seat ([`retail_displayed_movers`]): the image child's only, ahead of
+    /// the scripted seats in `LEGAIA_SEAT_PLACEMENTS`.
+    pub displayed_movers: Vec<WalkerSeed>,
     /// Every ambient stream's live state in actor-list order
     /// ([`retail_ambient_streams`]): what a run resuming from the state, so
     /// its `rand()` stream can match retail's, seats after the settle.
@@ -394,6 +402,10 @@ pub struct RetailObs {
     /// scene under its own word, which the seed starts before the card-load
     /// entry with the keep raised (`seed_and_settle`).
     pub kept_bgm: Option<u16>,
+    /// The scenario's `entered_under_flags`: system flags the scene's entry
+    /// ran under and lowered itself, raised in [`Self::seed_save`] so the
+    /// seed's replay of the entry takes retail's arm.
+    pub entered_under_flags: Vec<u16>,
     /// The live image-panel widget ([`retail_panel`]), handed to the image
     /// child as `LEGAIA_SEAT_PANEL`; the texels it shows ride the
     /// `LEGAIA_SEAT_VRAM_RECTS` file beside the scroller rects.
@@ -410,6 +422,8 @@ pub struct RetailObs {
     /// ([`retail_has_sprite_widget`], the ending crawl's lines): the image
     /// child runs those on to the record's RAM wait (`LEGAIA_SEAT_SPRITE_WAIT`).
     pub sprite_widgets: bool,
+    /// The live sprite widgets' fields ([`retail_sprite_seats`]).
+    pub sprite_seats: Vec<legaia_engine_effects::screen_fx::SpriteSeat>,
     /// The frame's clear colour - the draw environment's `r0 / g0 / b0`
     /// (`0x8007BF5D..5F`) - handed to the image child as `LEGAIA_SEAT_CLEAR`
     /// ([`retail_clear_rgb`]).
@@ -687,6 +701,7 @@ impl RetailObs {
             cue_clut_source: None,
             panel: None,
             sprite_widgets: false,
+            sprite_seats: Vec::new(),
             grade: matches!(class, StateClass::Field)
                 .then(|| retail_scene_grade(ram))
                 .flatten(),
@@ -698,10 +713,16 @@ impl RetailObs {
             scripted_seats: Vec::new(),
             scripted_headings: Vec::new(),
             kept_bgm: None,
+            entered_under_flags: Vec::new(),
             movie: (class == StateClass::Cutscene)
                 .then(|| super::movie_run::RetailMovie::from_ram(ram)),
             walkers: if matches!(class, StateClass::Field) {
                 retail_walkers(ram)
+            } else {
+                Vec::new()
+            },
+            displayed_movers: if matches!(class, StateClass::Field) {
+                retail_displayed_movers(ram)
             } else {
                 Vec::new()
             },
@@ -762,6 +783,11 @@ impl RetailObs {
             },
             object_clips: if matches!(class, StateClass::Field) {
                 retail_object_clips(ram)
+            } else {
+                Vec::new()
+            },
+            object_tilts: if matches!(class, StateClass::Field) {
+                retail_object_tilts(ram)
             } else {
                 Vec::new()
             },
@@ -974,6 +1000,9 @@ impl RetailObs {
     pub fn seed_save(&self) -> Option<legaia_save::SaveFile> {
         let mut save = self.save.clone()?;
         clear_system_flags(&mut save, &self.seed_latches());
+        for &f in &self.entered_under_flags {
+            set_system_flag(&mut save, f, true);
+        }
         Some(save)
     }
 
@@ -1000,6 +1029,7 @@ impl RetailObs {
             self.scroll_rects = retail_scroll_rects(ram, v);
             self.panel = retail_panel(ram);
             self.sprite_widgets = retail_has_sprite_widget(ram);
+            self.sprite_seats = retail_sprite_seats(ram);
             if let Some(p) = self.panel {
                 self.scroll_rects.extend(panel_source_rects(&p, v));
             }
@@ -1113,6 +1143,9 @@ impl RetailObs {
         if let Some(c) = self.player_clip {
             env.push(("LEGAIA_SEAT_PLAYER_CLIP", object_clips_env(&[c])));
         }
+        if !self.object_tilts.is_empty() {
+            env.push(("LEGAIA_SEAT_TILTS", tilts_env(&self.object_tilts)));
+        }
         if !self.morphs.is_empty() {
             env.push(("LEGAIA_SEAT_MORPHS", morphs_env(&self.morphs)));
         }
@@ -1138,8 +1171,17 @@ impl RetailObs {
         if !self.walkers.is_empty() {
             env.push(("LEGAIA_SEAT_WALKERS", walkers_env(&self.walkers)));
         }
-        if !self.scripted_seats.is_empty() {
-            env.push(("LEGAIA_SEAT_PLACEMENTS", walkers_env(&self.scripted_seats)));
+        // A scripted seat names a finished beat's tile, which outranks a
+        // mover's extrapolated one for the same placement.
+        let mut placements: Vec<WalkerSeed> = self
+            .displayed_movers
+            .iter()
+            .filter(|m| !self.scripted_seats.iter().any(|s| s.flat == m.flat))
+            .copied()
+            .collect();
+        placements.extend(self.scripted_seats.iter().copied());
+        if !placements.is_empty() {
+            env.push(("LEGAIA_SEAT_PLACEMENTS", walkers_env(&placements)));
         }
         if !self.scripted_headings.is_empty() {
             env.push(("LEGAIA_SEAT_HEADINGS", walkers_env(&self.scripted_headings)));
@@ -1757,6 +1799,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .ok()
                 .and_then(|s| retail_frame_table(ram, s));
             obs.kept_bgm = entry.kept_bgm;
+            obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
         }
         _ => {
@@ -1778,6 +1821,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .scratchpad()
                 .and_then(|s| retail_frame_table(st.main_ram(), s));
             obs.kept_bgm = entry.kept_bgm;
+            obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
         }
     }

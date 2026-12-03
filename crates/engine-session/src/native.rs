@@ -332,6 +332,15 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     if std::env::var("LEGAIA_BATTLE_WALK_COST").is_ok_and(|v| v.trim() == "1") {
         toggles.battle_effect_walk_cost = true;
     }
+    // A module line's polled frames over the census's work, in thousandths
+    // (`WorldToggles::battle_module_line_ratio_milli`).
+    if let Some(r) = std::env::var("LEGAIA_BATTLE_MODULE_LINE_RATIO")
+        .ok()
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|r| (1000..=6000).contains(r))
+    {
+        toggles.battle_module_line_ratio_milli = r;
+    }
     // The battle frame-cost model's two halves, on by default, either way
     // over it: each frame spans what retail's `VSync` law gives its cost
     // (`WorldToggles::battle_frame_span_law`), and its work is priced off
@@ -358,6 +367,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_ARTS_SHOUT_CD",
             &mut toggles.battle_arts_shout_cd,
         ),
+        (
+            "LEGAIA_BATTLE_POLLED_LEAF",
+            &mut toggles.battle_polled_leaf_cost,
+        ),
         // The derived per-unit frame cost: the field's
         // (`WorldToggles::derived_frame_cost`, on by default) and the
         // battle's (`WorldToggles::battle_derived_frame_cost`, off).
@@ -378,6 +391,11 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_BATTLE_LEAF_PART_WALK",
             &mut toggles.battle_leaf_part_walk,
+        ),
+        ("LEGAIA_BATTLE_LEAF_BUILDS", &mut toggles.battle_leaf_builds),
+        (
+            "LEGAIA_BATTLE_FAR_ARM_PARTS",
+            &mut toggles.battle_far_arm_parts,
         ),
         (
             "LEGAIA_BATTLE_DERIVED_FRAME_COST",

@@ -178,9 +178,9 @@ and the caller `0x801F78CC` seats a set every eleven vsyncs, so a ring's radius
 is the frame step's sum. Retail's step falls from `4` to `3` at vsync `531`, the
 pass after its frame cost leaves the XA stream's clamp (`700` from vsync `37`,
 `494` vsyncs for clip `10`'s `479`). Held at its arm table's `4` to the
-capture-3 opening, `519` ticks, the port's rings ran a step long for about forty
-vsyncs; the arm now prices its own work once the line's read ends, and the step
-falls within four vsyncs of retail's (the film `.941` to `.970`,
+capture-3 opening, `519` ticks, the rings would run a step long for about forty
+vsyncs; the arm prices its own work once the line's read ends, and the step
+falls within four vsyncs of retail's (the film `.970`, `.941` held at the table,
 [where a line's clamp ends](battle-stage-camera.md#where-a-lines-clamp-ends)).
 
 **A draw can force semi-transparency on every prim.** Retail's prim
@@ -282,7 +282,7 @@ stage takes the largest whole multiple of `320` device pixels (`devicePixelRatio
 times the CSS width) that the layout offers, and the rest of the column, or of
 the screen in fullscreen, stays letterbox (`fitPixelExact` in
 [`play.html`](../../site/_content/play.html)). Stretched to the layout's width,
-a stage pixel came out two or three device pixels wide by turns.
+a stage pixel would come out two or three device pixels wide by turns.
 
 A display filter replaces the nearest-neighbour blit and fills the window at
 the frame's aspect ([display filter](#display-filter-enhancement-not-retail));
@@ -316,14 +316,14 @@ centroid (`centroid` on `v_uv_pw`, `v_affine_w`, `v_flat_rgba_pw`,
 edge pixel the primitive only partly covers is otherwise shaded at the pixel
 centre outside it, and the UV extrapolated there reads past the primitive's
 texels. On the battle ground grid that is the VRAM round the tile's
-`(192..=255)²` window, palette entry `0`, so every grid seam drew as a dashed
+`(192..=255)²` window, palette entry `0`, so every grid seam would draw as a dashed
 bright line, green on `map01` (`map01` battle frames: hundreds of such pixels
-per frame before, none after). A single-sample target shades at the centre
+per frame shaded at the centre, none at the centroid). A single-sample target shades at the centre
 either way, so the PSX frame is unchanged.
 That framebuffer runs bottom-up, so where a snapped edge lies exactly on a row
 of pixel centres its rasteriser hands the tie to the other side from the window's
-top-left rule: every flat 3D edge drew a row low, and a slanted edge through pixel
-centres, or the seam of a rotated quad's two triangles, gave its pixels to the
+top-left rule: every flat 3D edge would draw a row low, and a slanted edge through pixel
+centres, or the seam of a rotated quad's two triangles, would give its pixels to the
 other triangle (a cast's shards in hairlines). So both PSX passes on the native
 target draw upside down into a copy of the frame and flip the copy back, which
 gives every edge the window's rule: the screen primitives
@@ -367,6 +367,43 @@ PCSX-Redux state reads as a miss that is the capture's rasteriser, not the
 engine. `Renderer::set_psx_texel_rule(PsxTexelRule::PcsxRedux)` samples that
 rule instead; it is an instrument, not a player mode
 ([retail-compare](../tooling/retail-compare.md#the-image-channel)).
+
+That GPU's rows also cover other pixels than the console's. It walks each
+edge in 16.16 from the corner's whole `x` and fills `[left >> 16, (right >>
+16) - 1]` on every row (`src/gpu/soft/soft.cc`, the `drawPoly*` row loops:
+`xmin = m_leftX >> 16`, `xmax = (m_rightX >> 16) - 1`), so pixel `j` is drawn
+when `left < j + 1 <= right` - the console's test at the integer point
+`j + 1`, with the tie on the other side. An edge on a whole pixel (a snapped
+corner's own column) covers the same pixels either way; a slanted edge's row
+starts and ends one pixel further left. Its rows are the console's
+(`m_yMin = y1`, `m_yMax = y3 - 1`). Under the rule the snapped vertex moves a
+hair under half a stage pixel left instead of half a pixel right
+(`psx_native_centre_rule`), which puts the host's pixel centre on that point.
+The span also starts from the left edge's own `U` / `V` and steps a whole
+pixel per pixel (`posX = m_leftU`, `posX += difX`), so pixel `j` takes the
+value at `j + fract(left)`: the fragment finds its row's left edge back along
+the row from its barycentric weights (`PCSX_SPAN_PROBE`) and samples there,
+stopping `PSX_ROW_EDGE_MARGIN` inside the triangle, so a left-edge pixel
+reads the edge's own texel. `koin3_disco_king_points_box` shows it: a dance-hall
+beam's left edge maps the bright first row of its strip texture
+(`V = 0x40`), which the capture draws as a solid one-pixel line one column
+left of where the console's rule puts the beam's first pixel.
+
+One row loop keeps a pixel the rule drops: an opaque flat-shaded textured
+triangle on a 4- or 8-bit page (`drawPoly3TEx4` / `drawPoly3TEx8`, the path
+without semi-transparency or the mask test) fills `xmax = right >> 16`, less
+one only when that leaves the span non-empty, so a row narrower than a pixel
+inside one column still draws that column. Every other polygon path - flat,
+Gouraud, textured or not, semi-transparent or not, the 15-bit pages, the
+outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and fills are
+whole rectangles. The port does not model the exception. Against that
+emulator's own frames (a probe dumps RAM at one `DrawOTag`, `0x80058704`, and
+a save state at the next, which holds the table's raster in VRAM) a raster of
+the table with the exception differs from one without at `3`, `8`, `25` and
+`40` pixels of four frames, with the exception nearer the capture at `72` of them and farther at `3`, where the
+row-fill rule above moves `2797` to `6386` pixels per frame, between half and
+three quarters of them toward the capture: a triangle's tip pixel and an edge-on sliver,
+under the block score's resolution.
 
 The same emulator draws a `POLY_FT4` whole. The console splits every quad into
 two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but
@@ -532,8 +569,8 @@ own ordering tables (`LEGAIA_DIAG_DRAW_TRIS` beside `mednafen-state
 display-list --json`): with the `f32` skin Mei's corners sat about half a
 stage pixel right of retail's, while the floor's in the same frame matched
 across to `0.1`; placed through the GTE, every corner's `x` lands on retail's
-integer and all but one `y`. The image score goes from `.968` to
-`.998`. Across the corpus, against the same binary under
+integer and all but one `y`. The image score reads `.998`, against
+`.968` with the `f32` skin. Across the corpus, against the same binary under
 `LEGAIA_DIAG_FLOAT_ACTORS=1`, the rises are the close-ups (`vozz_ozma_hatching_crawl`
 `.978` to `1`, `urudre2_king_nebular_dialog` `.980` to `.996`) and the largest
 fall is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands between
@@ -613,7 +650,13 @@ The overworld's actors and landmarks go through the same draw kernels as a town'
 by link on the world map as well. A landmark or decoration record carrying `0x800`
 sorts at its farthest corner: on `map03` the Conkram plaza's records carry it, and a
 player standing there (a retail frame with him poked onto `(66, 103)`, footing `-96`)
-paints over it, retail's draw order, where per-pixel depth buries all but his hair. The ground cells
+paints over it, retail's draw order, where per-pixel depth buries all but his hair.
+A landmark takes the ten nearer buckets from its own floor, as a town's placement does: the field
+actor tick hands it to the floor sampler (`jal 0x80019278` at `0x8003BC98`), which raises
+`0x800000` over a cell without bit `0x1000` (`World::landmark_near_buckets`). On
+`map01_tree_revival_cutscene` the Genesis Tree's castle carries it (`+0x10 = 0x08808880`), and its
+walls link ten buckets in front of the revival's additive cloud sheet behind them; without it the
+sheet washed the castle's lower half (`.961` to `.966`). The ground cells
 keep their own `(max SZ >> 5) + 14` bucket (`FUN_801F89B8`). The stage's `flags.w` lane
 carries the curvature scale on the world map, so the draw-order word rides in `flags.z`
 above the occlusion bit, and the near-bucket shift of `320` `SZ` is taken by that scale.
@@ -647,8 +690,8 @@ per-pixel depth alone buried King Drake in his throne and Vahn in the cliff behi
 A shift moves the depth test, not the clip volume. Within ten buckets of the eye
 the shifted key is nearer than the near plane, and on the window's reversed-Z
 target a depth past `1` clips the vertex: under `edbylon`'s close shot the lead's
-near-shifted hair lost its crown on the window alone, where the page's log-of-`w`
-depth never reaches the clip. Both now test such a vertex at the near plane
+near-shifted hair would lose its crown on the window alone, where the page's log-of-`w`
+depth never reaches the clip. Both test such a vertex at the near plane
 (`keyed_clip_depth` in `prim_reject.rs`, for every order key the window writes into
 clip `z`); a vertex nearer than the plane itself still clips.
 
@@ -728,6 +771,9 @@ reversed-Z buffer, `LESS` on the page), and each blend pass keeps the equal
 test. The page bakes those nodes into one stream in the window's draw order,
 so the tie lands on the same node on both
 ([host drift](../tooling/host-drift.md#what-it-has-found)).
+
+A backdrop wall authored once a side, two faces over one outline with opposite windings, ties the same way, and the mirrored copy draws both. Its colour word `0x48000000` lowers the dispatcher's winding mask to `0x7FFFFFFF` (`0x80043520..0x80043540`), which every leaf's two-half `NCLIP` test then cannot fail (`0x80044E68..0x80044EAC` in `FUN_80044DC8`), so both faces reach one bucket and the one linked first paints last, whichever way it winds (a bucket draws its newest link first).
+`backdrop_shell_mesh` carries that copy once per winding and draws it under the cull, so each face's surviving twin has to stand at its face's own place in the list: it runs each primitive's reversed twin directly after it (a quad's two triangles together, the pairing its corners are read from), and the face first in the TMD keeps the tie. With the reversed run appended whole, a face that winds away in the forward run reached the frame after every forward face and lost; on `garmel`'s stage the wall band (`POLY_GT4`, CLUT `0x7643`) then drew its lit face (top colour `87` or `127`) over the `47` face retail's table draws last (`battle_garmel_party_vahn_tornado_flame_open` `.993` to `.997`, `battle_garmel_party_gala_flying_knee_mid` `.989` to `.994`). Grade `disassembly` + `capture`.
 
 An arts after-image ghost links twenty buckets behind its own corners. The ghost
 walk draws each ghost through the body draw `FUN_80048A08` on a node whose `+0x10`
@@ -1957,9 +2003,9 @@ semi-transparent run moves as a whole, since its two passes group its quads,
 and two semi runs that overlap never merge. Every pixel sees its primitives
 in the same order and pass grouping as unmerged; only the draw count falls.
 The battle-entry shatter is what it is for: each tile's four blended and six
-opaque faces sort among every other tile's, which drew a run or two per quad
+opaque faces sort among every other tile's, which unmerged draws a run or two per quad
 (1,242 GL draw calls in one frame at 4:3, 2,385 at 16:9 with the margin
-columns) and now draws in about a hundred runs.
+columns) and merged about a hundred runs.
 
 The corner projection itself is ported in [`billboard`](../../crates/render-kernels/src/billboard.rs)
 (`FUN_800195a8`): `project_billboard` transforms a center point to view
