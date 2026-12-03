@@ -480,16 +480,26 @@ vsyncs to the engine's 191. The pairing keys on arms, so those frames pair by ar
 `0x8004950C`), where the node `s1` already holds the ghost's ring slot: its
 position `+0x14..+0x18` (`gx`, `gy`, `gz`), cursor `+0x68` (`gcur`, sixteenths of a
 keyframe) and clip record `+0x4C` (`grec`). Beside them stand the actor `s4`'s
-live ring slot 0 (`lx`, `ly`, `lz`, `lcur`, `lrec`) and its rate `+0x21D`. The engine
-writes the same rows with `--engine-env LEGAIA_DIAG_CAST_GHOSTS=1`
-(`engine/ghosts.csv`, no header: `tick`, `depth`, `seat`, the ghost's position and
-whole-keyframe cursor, then the live slot's), the walk's plan off the pose history.
+live ring slot 0 (`lx`, `ly`, `lz`, `lcur`, `lrec`), its rate `+0x21D`, the ghost
+entry's part and frame counts (`parts`, `frames`, the `+0x88` header) and loop window
+(`loop_to` `+0x85`, `loop_end` `+0x86`), the live actor's `+0x21B`, `+0x1DA`, `+0x14C`
+and `+0x1DC` (the words `FUN_8004998C`'s next-entry rule reads off the live actor
+whatever entry it decodes), and each clip-morph slot's keys (`m1`, `m2`, bytes 1..4 of
+the slot `+0x04` / `+0x08` points at, `-` empty). The engine writes the same rows with
+`--engine-env LEGAIA_DIAG_CAST_GHOSTS=1` (`engine/ghosts.csv`, no header: `tick`,
+`depth`, `seat`, the ghost's position and whole-keyframe cursor, the history's front
+slot's, then the ghost's morph lanes as `lane:weight`), the walk's plan off the pose
+history.
 
-On `battle_korb2_kemaro_strike`'s walk back the two files agree ghost for ghost:
-depths `2` and `4`, the same positions, each ghost's cursor the live body's of that
-pass. What still parts the film's `0x20` band (`.954` on `--retail-steps`) is the
-ghosts' drawn shape: dropping both ghosts reads `.932`, and neither moving the ring
-slot a pass, dropping any one object nor either backface rule reads better.
+On `battle_korb2_kemaro_strike`'s walk back the two files part on one word: at the
+same ghost position retail's morph weight is a pass behind the engine's (cursor `80`,
+weight `0`, where the engine's slot held `1024`), and the engine's front slot stood a
+pass behind its body's drawn position. The node tick shifts the ring after the pass's
+root motion, and the engine had pushed it before, so every ghost stood a pass further
+back than its pose ([battle-actor-rendering](../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)).
+The next-entry rule never reaches the ghosts here: of the three films' ghosts only two
+sit on a clip's last keyframe with a fraction, so the live actor's words it reads are
+not what parts them.
 
 ## The camera against the step
 

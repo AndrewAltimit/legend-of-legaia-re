@@ -1703,7 +1703,7 @@ impl PlayWindowApp {
                     };
                     let _ = writeln!(
                         f,
-                        "{tick},{depth},{},{},{},{},{},{},{},{},{}",
+                        "{tick},{depth},{},{},{},{},{},{},{},{},{},{}",
                         seat_of(i),
                         g.pos[0],
                         g.pos[1],
@@ -1712,7 +1712,12 @@ impl PlayWindowApp {
                         live.pos[0],
                         live.pos[1],
                         live.pos[2],
-                        live.frame
+                        live.frame,
+                        g.morphs
+                            .iter()
+                            .map(|(l, w)| format!("{l}:{w}"))
+                            .collect::<Vec<_>>()
+                            .join(";")
                     );
                 }
             }

@@ -1022,15 +1022,26 @@ probe.run({
             -- cursor `+0x68` and clip record `+0x4C`; the actor `s4` holds
             -- the live ring slot 0 (`+0x4C` position, `+0x17A` cursor).
             local ghosts = probe.csv_open(probe.out_path("ghosts.csv"),
-                "vsync,frame,depth,seat,gx,gy,gz,gcur,grec,lx,ly,lz,lcur,lrec,rate")
+                "vsync,frame,depth,seat,gx,gy,gz,gcur,grec,lx,ly,lz,lcur,lrec,rate,parts,frames,loop_to,loop_end,a21b,a1da,a14c,a1dc,m1,m2")
             probe.arm_breakpoint(0x8004950C, "Exec", 4, "ghost", function()
                 local r = PCSX.getRegisters().GPR.n
                 local nd, ac = tou32(r.s1), tou32(r.s4)
-                ghosts:row("%d,%d,%d,%d,%d,%d,%d,%d,0x%08X,%d,%d,%d,%d,0x%08X,%d",
+                local rec = u32(nd + 0x4C)
+                local hdr = u32(rec + 0x88)
+                local rd = function(a) return probe.read_u8(a) or 0 end
+                -- A clip-morph slot's key bytes 1..4 (FUN_800495C8), `-` empty.
+                local morph_keys = function(slot)
+                    local m = u32(slot)
+                    if m == 0 then return "-" end
+                    return string.format("%d:%d:%d:%d", rd(m + 1), rd(m + 2), rd(m + 3), rd(m + 4))
+                end
+                ghosts:row("%d,%d,%d,%d,%d,%d,%d,%d,0x%08X,%d,%d,%d,%d,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s",
                     last_elapsed, u32(FRAME_COUNTER), tou32(r.s0), tou32(r.s3),
-                    s16(nd + 0x14), s16(nd + 0x16), s16(nd + 0x18), u16(nd + 0x68), u32(nd + 0x4C),
+                    s16(nd + 0x14), s16(nd + 0x16), s16(nd + 0x18), u16(nd + 0x68), rec,
                     s16(ac + 0x4C), s16(ac + 0x4E), s16(ac + 0x50), u16(ac + 0x17A), u32(ac + 0x234),
-                    probe.read_u8(ac + 0x21D) or 0)
+                    rd(ac + 0x21D), rd(hdr), rd(hdr + 1), rd(rec + 0x85), rd(rec + 0x86),
+                    rd(ac + 0x21B), rd(ac + 0x1DA), u16(ac + 0x14C), rd(ac + 0x1DC),
+                    morph_keys(rec + 4), morph_keys(rec + 8))
             end)
         end
         if probe.getenv_num("LEGAIA_RANGE_TRACE", 0) ~= 0 then
