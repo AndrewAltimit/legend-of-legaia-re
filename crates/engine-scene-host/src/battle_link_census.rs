@@ -939,7 +939,15 @@ pub fn battle_link_count(
         units.objects += objects;
         units.prims.add(&tally);
     }
-    out.effects = count_effects(world, geom, &pose, &actor_cam, &mut units, scratch);
+    out.effects = count_effects(
+        world,
+        geom,
+        &pose,
+        &actor_cam,
+        &mut units,
+        &mut out.floor_clip_walk,
+        scratch,
+    );
     out.sprites = world.active_effect_sprites().len() as u32;
     {
         use legaia_engine_world_views::screen_passes::{
@@ -965,6 +973,7 @@ fn count_effects(
     pose: &legaia_engine_camera::projection::BattleCamPose,
     fx_cam: &Mat4,
     units: &mut DerivedUnits,
+    table_walk: &mut u32,
     scratch: &mut LinkScratch,
 ) -> u32 {
     use legaia_engine_core::world::BATTLE_BODY_NCLIP;
@@ -984,6 +993,16 @@ fn count_effects(
         let Some((_, mesh)) = geom.parts.get(&p.draw.model_index) else {
             continue;
         };
+        // A part with its `+0x42` raised leaves the prim dispatcher for the
+        // model loop's far arm (`0x8001B454`): the table renderer
+        // `FUN_8002735C` walks its objects whole, as a floor-clipped body's.
+        if p.draw.far_arm && world.toggles.battle_far_arm_parts {
+            let prims: u32 = mesh.objects.iter().map(|o| o.prims.len() as u32).sum();
+            *table_walk += prims;
+            units.floor_clip_objects += mesh.objects.len() as u32;
+            units.floor_clip_kept += prims;
+            continue;
+        }
         let m = *fx_cam * Mat4::from_cols_array(&p.model);
         let faces = if p.single_sided { single } else { Faces::Both };
         n += if p.draw.colour.split_quads {
@@ -1005,6 +1024,9 @@ fn count_effects(
         let links = if k.tessellated { tris } else { tris / 2 };
         n += links;
         tally_kind4_build(k.builder, tris, k.tessellated, units);
+        if k.builder == legaia_engine_effects::effect_ribbon::Kind4Builder::Ring {
+            units.effect_build_cycles += k.build_cycles;
+        }
         units.objects += 1;
         if k.tessellated {
             units.prims.tris_linked += links;

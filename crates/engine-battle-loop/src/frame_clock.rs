@@ -874,6 +874,20 @@ pub fn leaf_walker_work(c: &EffectWalkCounts) -> u16 {
     d::hblanks(d::walker_cycles(c).saturating_sub(fixed)).min(u64::from(u16::MAX)) as u16
 }
 
+/// The kind-4 ring builds of a leaf-priced battle frame past the bodies'
+/// ground shadows, in hblanks: each effect node the ring builder
+/// `FUN_80028158` meshes this frame at its own cycles
+/// ([`crate::derived_cost::DerivedUnits::effect_build_cycles`]). The leaves'
+/// fit prices such a node's links and its part's tick, not its build, and
+/// the fit's frames hold a shadow's build a body. Unscaled, like
+/// [`leaf_walker_work`]: on the retail runner inside Zeto's Call Wave
+/// (`garmel_zeto_pre_call_wave`, states at vsyncs `104`, `404` and `560`)
+/// the builder runs `27` to `38` times a frame for `74` to `107` hblanks,
+/// which the leaves read `60` to `100` under.
+pub fn leaf_build_work(u: &crate::derived_cost::DerivedUnits) -> u16 {
+    crate::derived_cost::hblanks(u64::from(u.effect_build_cycles)).min(u64::from(u16::MAX)) as u16
+}
+
 /// The units [`leaf_frame_work`] prices, in [`LEAF_UNIT_MILLI`]'s order.
 pub const fn leaf_units(u: &crate::derived_cost::DerivedUnits, shadows: u32) -> [u32; 11] {
     [
@@ -1609,6 +1623,23 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(leaf_walker_work(&step3), 4);
+    }
+
+    /// The leaves take an effect node's ring build at the builder's cycles:
+    /// a Call Wave frame's `206936` (thirty-five calls) less its two shadows'
+    /// `7768` each is `89` hblanks.
+    #[test]
+    fn the_leaves_price_effect_ring_builds_unscaled() {
+        assert_eq!(
+            leaf_build_work(&crate::derived_cost::DerivedUnits::default()),
+            0
+        );
+        let u = crate::derived_cost::DerivedUnits {
+            builds: 35,
+            effect_build_cycles: 206_936 - 2 * 7768,
+            ..Default::default()
+        };
+        assert_eq!(leaf_build_work(&u), 89);
     }
 
     /// The `--cd-trace` recordings' `CdlReadS`-to-`Pause` spans, each within a

@@ -277,6 +277,16 @@ pub struct WorldToggles {
     /// [`Self::battle_leaf_hud`], whose arts films it was fitted beside; the
     /// session raises it from `LEGAIA_BATTLE_LEAF_PART_WALK=1`.
     pub battle_leaf_part_walk: bool,
+    /// Under [`Self::battle_census_retail_culls`], each effect node's kind-4
+    /// ring build priced at the builder's own cycles
+    /// (`frame_clock::leaf_build_work`). The session sets it either way from
+    /// `LEGAIA_BATTLE_LEAF_BUILDS`.
+    pub battle_leaf_builds: bool,
+    /// The battle census walks an effect part whose `+0x42` is raised
+    /// through the table renderer's price (the actor render's far arm,
+    /// `FUN_8002735C`) instead of the prim dispatcher's. The session sets it
+    /// either way from `LEGAIA_BATTLE_FAR_ARM_PARTS`.
+    pub battle_far_arm_parts: bool,
     /// Which machine's CD response timing a battle frame's cost reads while a
     /// CD-XA voice clip plays: PCSX-Redux's, where the clip player's stop
     /// watch polls the drive on two thirds of the CPU and a voiced arm's
@@ -924,6 +934,8 @@ impl WorldToggles {
             battle_leaf_walker: true,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
+            battle_leaf_builds: false,
+            battle_far_arm_parts: false,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,

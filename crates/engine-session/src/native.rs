@@ -392,6 +392,11 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_LEAF_PART_WALK",
             &mut toggles.battle_leaf_part_walk,
         ),
+        ("LEGAIA_BATTLE_LEAF_BUILDS", &mut toggles.battle_leaf_builds),
+        (
+            "LEGAIA_BATTLE_FAR_ARM_PARTS",
+            &mut toggles.battle_far_arm_parts,
+        ),
         (
             "LEGAIA_BATTLE_DERIVED_FRAME_COST",
             &mut toggles.battle_derived_frame_cost,

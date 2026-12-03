@@ -1055,9 +1055,11 @@ pub fn default_arm_draw_row(
         crate::part_shatter::part_shatter_word(s),
         row,
     );
+    let build_cycles = call_args(s).map_or(0, |(mode, packed, _)| ring_build_cycles(mode, packed));
     Some(crate::effect_ribbon::RibbonDraw {
         builder: crate::effect_ribbon::Kind4Builder::Ring,
         mesh,
+        build_cycles,
         node: None,
         world_pos: [s.world_x as f32, s.world_y as f32, s.world_z as f32],
         rot: crate::effect_ribbon::node_rotation(s),
@@ -1077,6 +1079,43 @@ pub fn default_arm_draw_row(
         shattered: crate::part_shatter::part_shatter_word(s) != 0,
     })
 }
+
+/// What the ring builder `FUN_80028158` costs for one call on PCSX-Redux's
+/// clock: a fixed part and a price a count (`packed & 0xFF`), by the shape
+/// (`(mode >> 3) & 0xF`) and, for shape `0`, the texture mode (`mode >> 8`).
+/// The retail runner (`retail-exec battle-cost --mode builds`, four frames of
+/// each film state and states inside Call Wave and Neo Star Slash, `3958`
+/// calls) reads every call of one mode and count at one price, and each
+/// mode's prices on one line within a tenth of a percent:
+///
+/// | shape | texture | fixed | a count | read at counts |
+/// |---|---|---:|---:|---|
+/// | `0` | none | `786` | `291` | `6..32` (the shadows' `24`: `7768`) |
+/// | `0` | `1` | `1012` | `1580` | `16`, `24` |
+/// | `0` | `2` | `885` | `1466` | `6`, `10`, `12` |
+/// | `0` | `3` | `889` | `1477` | `8`, `16` |
+/// | `1` | | `782` | `989` | `1`, `4`, `10` |
+/// | `3` | | `786` | `983` | `3..32` |
+///
+/// No call of shapes `2` or `4..=7` runs on those states; they take shape
+/// `0`'s untextured price.
+///
+/// REF: FUN_80028158
+pub const fn ring_build_cycles(mode: u32, packed: u32) -> u32 {
+    let count = packed & 0xFF;
+    let (fixed, each) = match ((mode >> 3) & 0xF, (mode >> 8) & 0xF) {
+        (1, _) => (782, 989),
+        (3, _) => (786, 983),
+        (0, 1) => (1012, 1580),
+        (0, 2) => (885, 1466),
+        (0, 3) => (889, 1477),
+        _ => (786, 291),
+    };
+    fixed + each * count
+}
+
+/// The ground shadow's builder mode (`1`: the XZ plane, shape `0`).
+pub const SHADOW_BUILD_MODE: u32 = 1;
 
 /// The `src` block the battle per-actor draw hands the builder for the
 /// ground shadow (`0x80049204..0x80049280`): the centre / rim colours at
@@ -1168,6 +1207,37 @@ fn build_disc_mesh(
 mod tests {
     use super::*;
     use crate::effect_ribbon::AnalyticTrig;
+
+    /// The runner's builder cycles, call for call (`retail-exec battle-cost
+    /// --mode builds`): each within a few cycles of its mode's line.
+    #[test]
+    fn ring_build_cycles_follow_the_runner() {
+        let read = [
+            (0x1, 6, 2530),
+            (0x1, 24, 7768),
+            (0x1, 32, 10096),
+            (0x0, 16, 5444),
+            (0x101, 16, 26288),
+            (0x100, 24, 38932),
+            (0x201, 6, 9681),
+            (0x201, 12, 18477),
+            (0x300, 8, 12705),
+            (0x300, 16, 24521),
+            (0x8, 1, 1771),
+            (0x8, 10, 10672),
+            (0x18, 3, 3735),
+            (0x18, 32, 32242),
+        ];
+        for (mode, count, cycles) in read {
+            let got = ring_build_cycles(mode, count) as i64;
+            assert!(
+                (got - cycles).abs() <= 12,
+                "mode {mode:#x} count {count}: {got} vs {cycles}"
+            );
+        }
+        // The shadow's build: shape `0`, `24` segments.
+        assert_eq!(ring_build_cycles(SHADOW_BUILD_MODE, SHADOW_SEGMENTS), 7770);
+    }
 
     fn src(r0: i16, r1: i16, c0: i16, c1: i16) -> [u8; 0x24] {
         let mut s = [0u8; 0x24];

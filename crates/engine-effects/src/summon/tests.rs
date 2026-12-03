@@ -551,6 +551,7 @@ fn colour_render_state_packs_the_blend_word_and_scale() {
         shatter: 0,
         shatter_row: Default::default(),
         shatter_sweep: None,
+        far_arm: false,
     };
     let mut mesh = legaia_tmd::mesh::ColorMesh {
         positions: vec![[1.0, 2.0, 3.0]; 3],

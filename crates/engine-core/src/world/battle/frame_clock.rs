@@ -212,11 +212,19 @@ impl World {
                         } else {
                             hud
                         };
+                        // The effect nodes' kind-4 ring builds
+                        // (`frame_clock::leaf_build_work`).
+                        let builds = if self.toggles.battle_leaf_builds {
+                            legaia_engine_battle_loop::frame_clock::leaf_build_work(&u)
+                        } else {
+                            0
+                        };
                         let w = legaia_engine_battle_loop::frame_clock::leaf_frame_work(
                             &u, c.shadows, backdrop, tick,
                         )
                         .saturating_add(walk)
                         .saturating_add(walker)
+                        .saturating_add(builds)
                         .saturating_sub(short);
                         if hud >= 0 {
                             w.saturating_add(hud as u16)

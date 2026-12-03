@@ -808,6 +808,11 @@ pub struct RibbonDraw {
     pub builder: Kind4Builder,
     /// [`ribbon_vram_mesh`] of the node's current state.
     pub mesh: legaia_tmd::mesh::VramMesh,
+    /// The ring builder `FUN_80028158`'s own cycles for this node's mesh on
+    /// PCSX-Redux's clock
+    /// ([`crate::effect_default_arm::ring_build_cycles`]); `0` for the
+    /// sprite arm and the ribbon emitter, which are not that builder.
+    pub build_cycles: u32,
     /// The node this draw comes from, as [`crate::summon::SummonPartDraw::node`];
     /// `None` for a draw no scene part made.
     pub node: Option<u32>,
