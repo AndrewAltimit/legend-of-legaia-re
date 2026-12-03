@@ -140,7 +140,7 @@ Flags worth knowing:
 | `--hit-trace` damage columns | `damage.csv`: each landed hit's roll, its inputs at the attacker draw's delay slot (`0x801ECE7C`: folded ATK `s0`, defence half `s1`, scalar index `sp+0x18`, juggle `ctx[+0x0A]`, approach terms, attacker HP and clip) and the two rolled sides `s0` / `s1` at the guard ladder's head (`0x801ED5CC`), whose difference is the numeral; `LEGAIA_DIAG_DAMAGE=1` prints the engine's ([a party strike's damage](#a-party-strikes-damage)) |
 | `--ribbon-trace` | Retail: each streak-ribbon call `FUN_801E1D98` to `retail/ribbons.csv` (breakpoint core), read at `0x801E1E4C` past its billboard projection: the seed word, the caller, the anchor trio, the four projected corners and the GTE view (`R`, `TR`, `OFX`, `OFY`, `H`), the inputs a ribbon's segment count and so its `rand()` draws read |
 | `--popup-trace` | Retail: each damage numeral `FUN_801DF6B8` projects to `retail/popups.csv` (breakpoint core), read at `0x801DF820`: the ring timer, the projected corners, the ordering-table depth and the GTE view |
-| `--ghost-trace` | Retail: each after-image ghost the draw tick's walk `FUN_80049348` draws to `retail/ghosts.csv` (breakpoint core), a row per `jal 0x80048A08` at `0x8004950C` with the frame counter, the ring depth and the seat: the ghosts a frame's `cost` was measured with |
+| `--ghost-trace` | Retail: each after-image ghost the draw tick's walk `FUN_80049348` draws to `retail/ghosts.csv` (breakpoint core), a row per `jal 0x80048A08` at `0x8004950C` with the frame counter, the ring depth, the seat, the ghost's ring pose and the live ring slot 0 ([below](#the-ghost-trace)) |
 | `--range-trace` | Retail: each call of the range law `FUN_8004E2F0` to `retail/range.csv` (breakpoint core): its caller, the attacker's live pair and the target's live pair, body pair, heading, node cursor and clip, the inputs a walk-in's reach poll reads |
 | `--wrapper-trace` | Retail: each capture-class damage roll to `retail/wrappers.csv` (breakpoint core): at the entry of `FUN_801DD4B0` / `FUN_801DD6B4` the power, slots, seed word and the stat words the rolls read, then the two roll words `sp+0x18` / `sp+0x1C` before and after the finisher ([a roll against retail's](#a-capture-class-roll-against-retails)) |
 | `--sfx-callers` | Retail: breakpoints on the cue producers `FUN_80035B50` / `FUN_80035BD0`, the battle router `FUN_8004FE5C` and the dispatcher `FUN_8004FCC8`, each call's `a0` / `a1` / `ra` to `retail/sfxcall.csv` (breakpoint core): who fired a cue |
@@ -473,6 +473,23 @@ state `0x65`, so the Spikefish cast ends cleanly. A cast's arm can run longer in
 than its countdown says: the frame step stops at 4 while a heavy arm's real frame runs
 past 4 vsyncs, so the module's word drains slower per vsync. Ozma's arm 6 runs 462
 vsyncs to the engine's 191. The pairing keys on arms, so those frames pair by arm.
+
+### The ghost trace
+
+`--ghost-trace` stops at the after-image walk's draw call (`jal 0x80048A08` at
+`0x8004950C`), where the node `s1` already holds the ghost's ring slot: its
+position `+0x14..+0x18` (`gx`, `gy`, `gz`), cursor `+0x68` (`gcur`, sixteenths of a
+keyframe) and clip record `+0x4C` (`grec`). Beside them stand the actor `s4`'s
+live ring slot 0 (`lx`, `ly`, `lz`, `lcur`, `lrec`) and its rate `+0x21D`. The engine
+writes the same rows with `--engine-env LEGAIA_DIAG_CAST_GHOSTS=1`
+(`engine/ghosts.csv`, no header: `tick`, `depth`, `seat`, the ghost's position and
+whole-keyframe cursor, then the live slot's), the walk's plan off the pose history.
+
+On `battle_korb2_kemaro_strike`'s walk back the two files agree ghost for ghost:
+depths `2` and `4`, the same positions, each ghost's cursor the live body's of that
+pass. What still parts the film's `0x20` band (`.954` on `--retail-steps`) is the
+ghosts' drawn shape: dropping both ghosts reads `.932`, and neither moving the ring
+slot a pass, dropping any one object nor either backface rule reads better.
 
 ## The camera against the step
 

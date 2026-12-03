@@ -1674,6 +1674,49 @@ impl PlayWindowApp {
             }
             let _ = writeln!(f, "{tick},{}", cols.join(","));
         }
+        // `LEGAIA_DIAG_CAST_GHOSTS=1`: `ghosts.csv` (no header), one row per
+        // after-image ghost the walk plans this tick - `tick,depth,seat`, the
+        // ghost's ring position and whole-keyframe cursor, then the live ring
+        // slot's - the engine half of the probe's `ghosts.csv`
+        // (`--ghost-trace`).
+        if std::env::var_os("LEGAIA_DIAG_CAST_GHOSTS").is_some()
+            && let Ok(f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(rec.dir.join("ghosts.csv"))
+        {
+            use legaia_engine_battle::battle_afterimage as ai;
+            let mut f = std::io::BufWriter::new(f);
+            let per_frame = w.ghost_ring_slots_per_frame();
+            for (i, a) in w.actors.iter().enumerate().take(pc + 5) {
+                let hist = &a.battle_pose_history;
+                let (Some(live), true) = (hist.front(), a.active) else {
+                    continue;
+                };
+                let monster = w.battle_seat_walks_as_monster(i);
+                for depth in ai::ghost_depths(a.battle.anim_rate.get(), monster)
+                    .into_iter()
+                    .flatten()
+                {
+                    let Some(g) = hist.get(per_frame * depth).filter(|g| g.ghost_eligible) else {
+                        continue;
+                    };
+                    let _ = writeln!(
+                        f,
+                        "{tick},{depth},{},{},{},{},{},{},{},{},{}",
+                        seat_of(i),
+                        g.pos[0],
+                        g.pos[1],
+                        g.pos[2],
+                        g.frame,
+                        live.pos[0],
+                        live.pos[1],
+                        live.pos[2],
+                        live.frame
+                    );
+                }
+            }
+        }
         // `LEGAIA_DIAG_CAST_PARTS=1`: `tint.csv` (no header), per tick and
         // per retail seat 0..7 the tint state machine's words - colour
         // `+0x04`, blend `+0x0C`, state `+0x21C`, impact selector `+0x21F` -

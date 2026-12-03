@@ -52,7 +52,8 @@
 --                rate +0x21D and node cursor +0x68, off which a reaction's
 --                pace reads.
 --   ghosts.csv   with LEGAIA_GHOST_TRACE=1 (breakpoint core): one row per
---                after-image ghost drawn (`jal 0x80048A08` at 0x8004950C)
+--                after-image ghost drawn (`jal 0x80048A08` at 0x8004950C),
+--                with the ghost's ring pose and the live slot 0
 --   hits.csv     with LEGAIA_HIT_TRACE=1 (breakpoint core): one row per melee
 --                hit FUN_801EC3E4 resolves, at the head of its hit body
 --                (0x801EC5A8): the attacker, its target and the BIOS rand()
@@ -1017,12 +1018,19 @@ probe.run({
             -- 0x80049458..0x80049544. One row per ghost with the ring depth
             -- `s0` and the seat `s3`, so the rows under one frame counter
             -- count that frame's ghosts.
+            -- The node `s1` then holds the ghost's ring position (`+0x14..+0x18`),
+            -- cursor `+0x68` and clip record `+0x4C`; the actor `s4` holds
+            -- the live ring slot 0 (`+0x4C` position, `+0x17A` cursor).
             local ghosts = probe.csv_open(probe.out_path("ghosts.csv"),
-                "vsync,frame,depth,seat")
+                "vsync,frame,depth,seat,gx,gy,gz,gcur,grec,lx,ly,lz,lcur,lrec,rate")
             probe.arm_breakpoint(0x8004950C, "Exec", 4, "ghost", function()
                 local r = PCSX.getRegisters().GPR.n
-                ghosts:row("%d,%d,%d,%d", last_elapsed, u32(FRAME_COUNTER),
-                    tou32(r.s0), tou32(r.s3))
+                local nd, ac = tou32(r.s1), tou32(r.s4)
+                ghosts:row("%d,%d,%d,%d,%d,%d,%d,%d,0x%08X,%d,%d,%d,%d,0x%08X,%d",
+                    last_elapsed, u32(FRAME_COUNTER), tou32(r.s0), tou32(r.s3),
+                    s16(nd + 0x14), s16(nd + 0x16), s16(nd + 0x18), u16(nd + 0x68), u32(nd + 0x4C),
+                    s16(ac + 0x4C), s16(ac + 0x4E), s16(ac + 0x50), u16(ac + 0x17A), u32(ac + 0x234),
+                    probe.read_u8(ac + 0x21D) or 0)
             end)
         end
         if probe.getenv_num("LEGAIA_RANGE_TRACE", 0) ~= 0 then
