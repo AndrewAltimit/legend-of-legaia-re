@@ -61,7 +61,7 @@ impl World {
     fn push_frame_cost(&mut self, arm_step: Option<u8>) -> u16 {
         use legaia_engine_battle_loop::frame_clock::{
             CdTiming, XA_STREAM_ONSET_COST, cost_of_step, linked_frame_work,
-            measured_frame_cost_at, polygon_frame_work, xa_polled_work_cost,
+            measured_frame_cost_at, module_line_polled_cost, polygon_frame_work,
         };
         let state = self.battle_ctx.action_state;
         let passes = match self.battle.frame_cost_state {
@@ -365,7 +365,10 @@ impl World {
                     (Some(_), CdTiming::PcsxRedux, None) => match n {
                         0 => work,
                         1 => work_line.saturating_add(XA_STREAM_ONSET_COST),
-                        _ => xa_polled_work_cost(work_line),
+                        _ => module_line_polled_cost(
+                            work_line,
+                            self.toggles.battle_module_line_ratio_milli,
+                        ),
                     },
                     _ => legaia_engine_battle_loop::frame_clock::xa_stream_pass_cost(
                         n,
@@ -421,7 +424,9 @@ impl World {
             (None, _) | (Some(_), Some(_)) => cost,
             (Some(_), None) if self.audio.battle_xa_poll_load => loaded.unwrap_or(0),
             (Some(_), None) => match (xa_passes, arm_census, self.toggles.battle_cd_timing) {
-                (Some(_), Some(work), CdTiming::PcsxRedux) => xa_polled_work_cost(work),
+                (Some(_), Some(work), CdTiming::PcsxRedux) => {
+                    module_line_polled_cost(work, self.toggles.battle_module_line_ratio_milli)
+                }
                 _ => 0,
             },
         }

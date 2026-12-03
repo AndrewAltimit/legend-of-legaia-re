@@ -971,6 +971,18 @@ pub const fn xa_polled_work_cost(work: u16) -> u16 {
     }
 }
 
+/// What a frame of `work` hblanks of its own costs under a module line's polls
+/// at `ratio_milli` thousandths of it ([`xa_polled_work_cost`] at
+/// [`XA_POLL_WORK_RATIO_MILLI`]).
+pub const fn module_line_polled_cost(work: u16, ratio_milli: u32) -> u16 {
+    let c = (work as u32 * ratio_milli + 500) / 1000;
+    if c > u16::MAX as u32 {
+        u16::MAX
+    } else {
+        c as u16
+    }
+}
+
 /// What a frame an arts shout's polls load costs over the census's work of the
 /// same pass ([`linked_frame_work`]), in thousandths. The census prices a pass's
 /// own work, which under the polls reads below retail's: the work left between
@@ -1644,6 +1656,18 @@ mod tests {
         let two = leaf_frame_work(&DerivedUnits { ghosts: 2, ..u }, 120, true, 0);
         assert_eq!(leaf_units(&u, 120)[7], 1);
         assert!(two > one && two - one <= 1 + (LEAF_UNIT_MILLI[7] / 1000) as u16);
+    }
+
+    /// A module line's share at its default is the stop watch's poll ratio.
+    #[test]
+    fn a_module_lines_default_share_is_the_poll_ratio() {
+        for work in [0u16, 331, 665, 2000, u16::MAX] {
+            assert_eq!(
+                module_line_polled_cost(work, XA_POLL_WORK_RATIO_MILLI),
+                xa_polled_work_cost(work)
+            );
+        }
+        assert!(module_line_polled_cost(665, 2900) > xa_polled_work_cost(665));
     }
 
     /// Frost Breath on a full party: the shout from Noa's parked bank loads

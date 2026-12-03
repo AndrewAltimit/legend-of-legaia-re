@@ -190,6 +190,13 @@ pub struct WorldToggles {
     /// the arts films it lifts the image and costs the Super Arts' camera. The
     /// native session sets it either way from `LEGAIA_BATTLE_ARTS_SHOUT_CD`.
     pub battle_arts_shout_cd: bool,
+    /// What a frame a capture-band module's own line (or the cue funnel's
+    /// clip) loads costs over the census's work of the pass, in thousandths
+    /// (`frame_clock::module_line_polled_cost`). The default is
+    /// `frame_clock::XA_POLL_WORK_RATIO_MILLI`, the share the capture-band
+    /// lines read on retail's own work. The native session takes another
+    /// from `LEGAIA_BATTLE_MODULE_LINE_RATIO` (thousandths).
+    pub battle_module_line_ratio_milli: u32,
     /// Opt-in census term, off by default: the effect pool's share of a
     /// census-priced battle frame is the retail walker's branches since the
     /// last priced pass, each at its cycle count
@@ -899,6 +906,8 @@ impl WorldToggles {
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
             battle_arts_shout_cd: false,
+            battle_module_line_ratio_milli:
+                legaia_engine_battle_loop::frame_clock::XA_POLL_WORK_RATIO_MILLI,
             battle_effect_walk_cost: false,
             derived_frame_cost: true,
             battle_derived_frame_cost: false,
