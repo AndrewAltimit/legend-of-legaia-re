@@ -1379,8 +1379,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (!list.length) return;
       flipEnd(flipped);
       try { overlayDraw(list); } catch (e) { /* presentation-only */ }
-      flipped = flipped && flipBegin();
+      /* The scene program first: reopening the flip sets its `u_flip_y`. */
       gl.useProgram(this.program);
+      flipped = flipped && flipBegin();
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(strictOn ? gl.LESS : gl.LEQUAL);
       gl.depthMask(false);
@@ -1481,9 +1482,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
               if (c.gi === gi && c.mode === mode && c.prims) { at = b; break; }
               if (semiUnordered(it, bit, group[c.gi], c.bit) || x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
               /* The batch's box meets the entry's; its prims decide, the
-               * snapped triangles where there are some. Past the budget it
-               * is a bar. */
-              tests += c.prims ? c.prims.length : SEMI_BATCH_BUDGET;
+               * snapped triangles where there are some. A batch with no prim
+               * list (a forced mesh's whole range, a scene-sorted screen
+               * primitive) is a bar, and so is one past the budget. */
+              if (!c.prims) break;
+              tests += c.prims.length;
               if (tests > SEMI_BATCH_BUDGET || this._semiBatchMeets(group, gi, k, x0, y0, x1, y1, c)) break;
             }
           }
