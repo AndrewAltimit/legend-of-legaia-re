@@ -1269,6 +1269,7 @@ impl RetailBattle {
             // every pass) carries the second root to the image child.
             let plain = displayed_module_drift_live(ram, ctx, action_state, &steps).is_none()
                 && action_state != CAPTURE_FADE_STATE
+                && !capture_fade_exit_pass(ram, ctx)
                 && !module_shot
                 && !unarmed_setup
                 && !chain_terminator_pass(
@@ -1284,7 +1285,7 @@ impl RetailBattle {
             let walk = |steps: &[u8]| {
                 if let Some(p) = displayed_module_drift_live(ram, ctx, action_state, steps) {
                     p
-                } else if action_state == CAPTURE_FADE_STATE {
+                } else if action_state == CAPTURE_FADE_STATE || capture_fade_exit_pass(ram, ctx) {
                     displayed_cam_live_steps(
                         ram,
                         ctx,

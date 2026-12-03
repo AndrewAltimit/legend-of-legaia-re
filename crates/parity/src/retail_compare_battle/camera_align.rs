@@ -868,6 +868,29 @@ const CASE6_EVERY_PASS: [std::ops::RangeInclusive<u8>; 6] = [
     0x47..=0x47,
 ];
 
+/// Whether a capture reading `0x70` is the magic-capture fade's last pass:
+/// `0x6F` ramps the depth, re-arms case 6 and, once the load is done, stores
+/// `0x70` and module arm `0` in the same pass (`0x801E4FFC..0x801E5048`), so a
+/// RAM saved before the first `0x70` pass holds `0x70` over a table `0x6F`
+/// armed. Every `0x70` pass pins the style `ctx[+0xD] = 1` ahead of the module
+/// tick (`sb v0,0xd(v1)` in the delay slot at `0x801E50CC`), so a style other
+/// than `1` under arm `0`, with the table's yaw increment the re-arm's on the
+/// RAM's own pass, says no `0x70` pass has run. `battle_stone_gizam_v2_water_column_mid_cast`
+/// (style `0`, yaw `15` with `130` to go at step `3`) is one.
+pub(super) fn capture_fade_exit_pass(ram: &[u8], ctx: u32) -> bool {
+    if game_anchors::u8_at(ram, ctx + 7) != 0x70
+        || game_anchors::u8_at(ram, ctx + 0x279) != 0
+        || game_anchors::u8_at(ram, ctx + 0xD) == 1
+    {
+        return false;
+    }
+    let step = i32::from(super::frame_step::pass_steps(ram)[0].max(1));
+    let inc = i32::from(game_anchors::u16_at(ram, ctx + TWEEN_TABLE + 4) as i16).abs();
+    let end = game_anchors::u16_at(ram, ctx + TWEEN_TABLE + 4 + 2) as i16;
+    let gap = i32::from(end.wrapping_sub(game_anchors::u16_at(ram, 0x8007_B792) as i16)).abs();
+    inc > 0 && inc == (gap + step * inc + SHOT_TWEEN_DIVISOR - 1) / SHOT_TWEEN_DIVISOR
+}
+
 /// The camera option word (`0x800846C0`): option `2` skips the prologue's
 /// yaw-counter drift (`beq v1,2` at `0x801E29DC`).
 const CAMERA_OPTION: u32 = 0x8008_46C0;
@@ -885,15 +908,20 @@ const CAMERA_OPTION: u32 = 0x8008_46C0;
 /// `battle_taiku_topaz_hyper_heal_mid_cast` arms `4042` on counter `2093` at
 /// step `4`, so the two passes behind it chased `4037` and `4033`.
 ///
+/// The magic-capture fade `0x6F` re-arms case 6 the same way
+/// (`0x801E501C`), and so does a `0x70` capture on its last pass
+/// ([`capture_fade_exit_pass`]).
+///
 /// `None` off those states, under camera option `2`, on the battle-over arm
 /// (`0x8007BD71 == 0xFE` on a party seat, which aims off the heading alone),
 /// or when the RAM's yaw endpoint is not the counter less the facing of the
 /// seat or its target (another framing owns the table).
 pub(super) fn case6_counter_yaw_drift(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<Vec<i32>> {
     let state = game_anchors::u8_at(ram, ctx + 7);
-    if !CASE6_EVERY_PASS.iter().any(|r| r.contains(&state))
-        || game_anchors::u32_at(ram, CAMERA_OPTION) == 2
-    {
+    let every_pass = CASE6_EVERY_PASS.iter().any(|r| r.contains(&state))
+        || state == 0x6F
+        || capture_fade_exit_pass(ram, ctx);
+    if !every_pass || game_anchors::u32_at(ram, CAMERA_OPTION) == 2 {
         return None;
     }
     let seat = u32::from(game_anchors::u8_at(ram, ctx + 0x13));

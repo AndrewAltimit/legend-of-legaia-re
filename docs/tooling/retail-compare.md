@@ -7506,6 +7506,21 @@ every pass, so it moves with the phase of both clips):
   the table's walk put it at `126`, the backdrop eight pixels across
   (`image` `.824` to `.916`; `battle_bubu2_wailing_bird_power_up_mid_cast`
   `.927` to `.940`; `zora_glare_petrify_pre` holds `.999`).
+  The yaw endpoint walks with the counter's drift as well
+  ([above](#a-case-6-framings-yaw-walks-with-the-counter)). And a capture
+  that reads `0x70` may be this pass still: once the load is done `0x6F`
+  stores `0x70` and module arm `0` in the pass that ramped and re-armed
+  (`0x801E5024..0x801E5048`), and every `0x70` pass pins the style
+  `ctx[+0xD] = 1` ahead of the module tick (`0x801E50CC`), so arm `0` under
+  another style, with the yaw increment the RAM's own pass re-armed, walks
+  back as the fade (`capture_fade_exit_pass`).
+  `battle_stone_gizam_v2_water_column_mid_cast` is one (style `0`, yaw `15` with
+  `130` to go at step `3`): on the fade's walk its ghost pose stands on yaw
+  `3912` and TR z `4485` (`3903` / `4572` on a fixed endpoint), and the
+  near-camera test leaves the second monster (seat `3`, `1152` from the test
+  point against a radius of `1143`) solid as retail draws it, where it had
+  ghosted on the edge (`1143`) and drawn too faint to show (`image` `.993` to
+  `1.000`). Grade `disassembly`.
 - **A park lasts as long as retail sat in it.**
   `battle_gaza2_park_0x19_summon_melee` is a live-caught park: Gaza's
   fallback Move clip dies short of its target and the action holds in `0x19`

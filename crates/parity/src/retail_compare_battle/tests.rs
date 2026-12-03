@@ -4052,3 +4052,33 @@ fn a_walk_in_capture_walks_back_across_arm_zero_per_style() {
     put16(&mut ram, ctx + 0x6DA, 516);
     assert!(camera_align::walk_entry_poses(&ram, ctx, &[2, 2]).is_none());
 }
+
+/// `battle_stone_gizam_v2_water_column_mid_cast`'s words: the RAM reads
+/// `0x70` under module arm `0` on style `0`, and the yaw table (`15` with
+/// `130` to go at step `3`) is the one its own pass re-armed, so that pass
+/// was the fade's last (`0x6F` stores `0x70` as it leaves, and a `0x70` pass
+/// would have pinned style `1`).
+#[test]
+fn a_capture_fades_last_pass_reads_as_the_fade() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 7, 0x70);
+    put8(&mut ram, ctx + 0x279, 0);
+    put8(&mut ram, ctx + 0xD, 0);
+    put16(&mut ram, frame_step::STEP_MODE, 0x10);
+    put16(&mut ram, frame_step::FRAME_HISTORY, 623);
+    put32(&mut ram, frame_step::FRAME_HISTORY_CURSOR, 1);
+    put16(&mut ram, 0x8007_B792, 4089);
+    put16(&mut ram, rec(1), 15);
+    put16(&mut ram, rec(1) + 2, 4219);
+    assert!(camera_align::capture_fade_exit_pass(&ram, ctx));
+    // A `0x70` pass has pinned the style.
+    put8(&mut ram, ctx + 0xD, 1);
+    assert!(!camera_align::capture_fade_exit_pass(&ram, ctx));
+    put8(&mut ram, ctx + 0xD, 0);
+    // A table walked a pass on without a re-arm is not the fade's own pass.
+    put16(&mut ram, 0x8007_B792, 4134);
+    assert!(!camera_align::capture_fade_exit_pass(&ram, ctx));
+}
