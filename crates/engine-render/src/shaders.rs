@@ -12,6 +12,7 @@ mod scene_lights;
 mod screen_overlay;
 mod shadow_mesh;
 mod text;
+mod texture_filter;
 mod vram_mesh;
 
 pub(crate) use bare_mesh::*;

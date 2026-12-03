@@ -452,6 +452,9 @@ pub struct LegaiaRuntime {
     /// ([`legaia_engine_menus::options::OptionsPins`]): the store gets them as
     /// they were before the pin, the native window's rule.
     pub(crate) options_pins: legaia_engine_menus::options::OptionsPins,
+    /// The temporal anti-aliasing history bookkeeping
+    /// ([`crate::play_taa`], shared with the native renderer).
+    pub(crate) taa_tracker: legaia_render_kernels::temporal_aa::TemporalTracker,
     /// A title -> load score hand-off the page asked for before entering the
     /// save's scene ([`crate::play_bgm`]'s `play_bgm_title_handoff`): run by
     /// the scene entry once the save has landed, or by the next tick when
@@ -564,6 +567,7 @@ impl LegaiaRuntime {
             dev_menu_enabled: false,
             options_state,
             options_pins: Default::default(),
+            taa_tracker: Default::default(),
             live_battles: true,
             pending_card_resume: None,
             battle_bgm: None,

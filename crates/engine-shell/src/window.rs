@@ -217,6 +217,20 @@ impl PlayWindowApp {
             r.set_occlusion_fade(self.options_state.occlusion_fade);
             r.set_bloom(self.options_state.bloom);
             r.set_ssao(self.options_state.ssao);
+            r.set_temporal_aa(self.options_state.temporal_aa);
+            r.set_temporal_aa_quality(
+                self.window_launch
+                    .temporal_aa_quality
+                    .unwrap_or(self.options_state.temporal_aa_quality),
+            );
+            r.set_post_fx(legaia_render_kernels::post_fx::PostFx {
+                aa: self.options_state.spatial_aa,
+                sharpen: self.options_state.sharpen,
+                grade: self.options_state.color_grade,
+            });
+            r.set_display_filter(self.options_state.display_filter);
+            r.set_display_filter_whole_steps(self.options_state.integer_scale);
+            r.set_texture_filter(self.texture_filter());
         }
     }
 }

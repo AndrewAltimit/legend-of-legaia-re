@@ -1550,6 +1550,34 @@ pub(crate) enum Cmd {
         /// `Home` key.
         #[arg(long, default_value_t = false)]
         no_ssao: bool,
+        /// Spatial anti-aliasing ENHANCEMENT over the 3D picture for this
+        /// session: `off`, `fxaa` (one light pass) or `smaa` (SMAA 1x, more
+        /// detail kept). Off by default; the HUD is never filtered. The
+        /// launcher's Anti-aliasing row stores it.
+        #[arg(long, value_name = "MODE", value_parser = parse_spatial_aa)]
+        spatial_aa: Option<legaia_engine_camera::post_fx::SpatialAa>,
+        /// Contrast-adaptive sharpening ENHANCEMENT (AMD FidelityFX RCAS) of
+        /// the 3D picture for this session, 0..=100 percent (0 = none, the
+        /// default). The launcher's Sharpening row stores it.
+        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(0..=100))]
+        sharpen: Option<u8>,
+        /// Colour-grade ENHANCEMENT over the 3D picture for this session:
+        /// `off` (the default), `vivid`, `warm`, `cool` or `crt` (a CRT
+        /// television's 2.5 gamma shown on a 2.2 monitor). The launcher's
+        /// Colour grade row stores it.
+        #[arg(long, value_name = "PRESET", value_parser = parse_color_grade)]
+        color_grade: Option<legaia_engine_camera::post_fx::ColorGrade>,
+        /// Texture filtering for the 3D scene, for this session: `nearest`
+        /// (the original's one texel per pixel), `bilinear` (four
+        /// palette-resolved texels blended, kept inside each primitive's
+        /// texture rectangle, cutout edges smoothed without fringes) or `xbr`
+        /// (edge-directed: flat areas stay crisp, staircase and cutout edges
+        /// become clean diagonals). Text, menus and the HUD are never
+        /// filtered, and the PlayStation pixel look always samples nearest.
+        /// The launcher's Texture filter row stores it. A scripted run
+        /// (`--screenshot`) samples nearest unless this is given.
+        #[arg(long, value_name = "FILTER", value_parser = parse_texture_filter)]
+        texture_filter: Option<legaia_engine_camera::texture_filter::TextureFilter>,
         /// Start in PSX-faithful rasterisation: the whole frame drawn at the
         /// display's own 320x240 and magnified nearest-neighbour, with the
         /// vertex snap, the GPU's fill rule and 15-bit ordered dithering (the
@@ -1588,6 +1616,23 @@ pub(crate) enum Cmd {
         /// window. PSX rasterisation always draws its native 240 lines.
         #[arg(long, value_name = "SCALE", value_parser = parse_render_scale)]
         render_scale: Option<legaia_engine_camera::widescreen::RenderScale>,
+        /// Temporal anti-aliasing for this session: `off`, `taa` (the
+        /// engine's own temporal resolve: jittered frames accumulated against
+        /// a reprojected history, so edges and foliage stop shimmering) or
+        /// `dlss` (NVIDIA DLSS Super Resolution on a build with the `dlss`
+        /// feature, a Vulkan device and an RTX card; TAA anywhere else). The
+        /// launcher's Temporal AA row stores it; `Insert` cycles it in game.
+        /// A scripted run (`--screenshot`) draws without it unless this is
+        /// given.
+        #[arg(long, value_name = "MODE", value_parser = parse_temporal_aa)]
+        temporal_aa: Option<legaia_engine_camera::temporal_aa::TemporalAa>,
+        /// How many pixels temporal AA draws the 3D with against the frame it
+        /// shows, for this session: `native` (DLAA), `quality` (1/1.5 per
+        /// axis), `balanced` (1/1.72), `performance` (1/2) or
+        /// `ultra-performance` (1/3). The launcher's Upscale quality row
+        /// stores it.
+        #[arg(long, value_name = "QUALITY", value_parser = parse_temporal_aa_quality)]
+        temporal_aa_quality: Option<legaia_engine_camera::temporal_aa::UpscaleQuality>,
         /// Draw scripted field scenes at 4:3 with black bars while the rest
         /// of the game is widened, for this session (the launcher's
         /// Pillarbox cutscenes row; off by default).
@@ -1608,8 +1653,18 @@ pub(crate) enum Cmd {
         /// pack's `assets/ui_layout.toml` is laid over it.
         #[arg(long, value_name = "FILE")]
         ui_layout_file: Option<PathBuf>,
+        /// The display filter for this session, the last pass over the whole
+        /// presented picture (HUD and text included): `off` (the default),
+        /// `sharp-bilinear` (crisp pixels at any scale), `scanlines`, `crt`
+        /// (a consumer television: beam, mask, curvature, glow) or `lcd` (a
+        /// handheld grid). Keyed to the PlayStation's 240 lines. Screenshots
+        /// and every capture stay unfiltered. The launcher's Display filter
+        /// row stores it.
+        #[arg(long, value_name = "FILTER", value_parser = parse_display_filter)]
+        display_filter: Option<legaia_engine_camera::display_filter::DisplayFilter>,
         /// Run retail-faithful: every enhancement off (enhanced lighting and
-        /// its shadows, bloom, ambient occlusion, the volumetric fog, the
+        /// its shadows, bloom, ambient occlusion, the spatial post-processing
+        /// (anti-aliasing, sharpening, colour grade), the volumetric fog, the
         /// occlusion fade, the entry pulse), every gameplay tweak and fix held
         /// at retail, and every persisted engine-only option pinned to its retail
         /// value for this session (retail camera distance, the 8-way movement
@@ -1621,7 +1676,9 @@ pub(crate) enum Cmd {
             long,
             default_value_t = false,
             conflicts_with_all = ["no_dynamic_lighting", "no_dyn_shadows",
-                "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "smart_monsters",
+                "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "temporal_aa",
+                "spatial_aa", "sharpen", "color_grade", "display_filter", "texture_filter",
+                "smart_monsters",
                 "arts_saved_list", "no_smooth_motion", "load_pauses", "no_instant_controls",
                 "no_shiny_seru", "flee_exp", "exp_rate", "gold_rate", "no_fortress_encounter_fix", "no_tetsu_spar_fix", "no_enemy_item_cursor_fix", "jewel_fix",
                 "no_hp_readout_guard", "heal_numerals", "no_stone_scale_fix", "no_bio_castle_approach", "spirit_ap", "damage_ap", "seru_catch_rate",
@@ -2160,9 +2217,49 @@ fn parse_view_aspect(s: &str) -> Result<legaia_engine_camera::widescreen::ViewAs
         .ok_or_else(|| format!("`{s}`: expected 4:3, 16:9, 16:10, 21:9 or window"))
 }
 
+fn parse_spatial_aa(s: &str) -> Result<legaia_engine_camera::post_fx::SpatialAa, String> {
+    legaia_engine_camera::post_fx::SpatialAa::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected off, fxaa or smaa"))
+}
+
+fn parse_color_grade(s: &str) -> Result<legaia_engine_camera::post_fx::ColorGrade, String> {
+    legaia_engine_camera::post_fx::ColorGrade::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected off, vivid, warm, cool or crt"))
+}
+
+fn parse_texture_filter(
+    s: &str,
+) -> Result<legaia_engine_camera::texture_filter::TextureFilter, String> {
+    legaia_engine_camera::texture_filter::TextureFilter::from_label(s)
+        .ok_or_else(|| format!("unknown texture filter {s:?} (nearest, bilinear, xbr)"))
+}
+
 fn parse_ui_layout(s: &str) -> Result<legaia_engine_camera::widescreen::UiLayoutPreset, String> {
     legaia_engine_camera::widescreen::UiLayoutPreset::from_label(s)
         .ok_or_else(|| format!("`{s}`: expected original, wide or wide-large"))
+}
+
+fn parse_temporal_aa(s: &str) -> Result<legaia_engine_camera::temporal_aa::TemporalAa, String> {
+    legaia_engine_camera::temporal_aa::TemporalAa::from_label(s)
+        .ok_or_else(|| format!("unknown temporal AA mode `{s}` (off, taa, dlss)"))
+}
+
+fn parse_temporal_aa_quality(
+    s: &str,
+) -> Result<legaia_engine_camera::temporal_aa::UpscaleQuality, String> {
+    legaia_engine_camera::temporal_aa::UpscaleQuality::from_label(s).ok_or_else(|| {
+        format!(
+            "unknown upscale quality `{s}` (native, quality, balanced, performance, \
+             ultra-performance)"
+        )
+    })
+}
+
+fn parse_display_filter(
+    s: &str,
+) -> Result<legaia_engine_camera::display_filter::DisplayFilter, String> {
+    legaia_engine_camera::display_filter::DisplayFilter::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected off, sharp-bilinear, scanlines, crt or lcd"))
 }
 
 fn parse_render_scale(s: &str) -> Result<legaia_engine_camera::widescreen::RenderScale, String> {

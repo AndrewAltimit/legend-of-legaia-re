@@ -72,6 +72,10 @@ BRANCH_OWNED = {
     "the non-battle path turns it back on, every frame",
     "setFogOrigin": "not called by the play page",
     "setOceanColor": "not called by the play page",
+    "setTextureFilter": "the persisted Texture filter option, staged from "
+    "`applyRenderToggles` and the options load; every draw branch samples "
+    "under the same value (PSX mode forces nearest inside the renderer), so "
+    "no branch has a value of its own to leak",
 }
 
 METHOD_RE = re.compile(r"^  (set[A-Z]\w*)\s*\([^)]*\)\s*\{\s*$")

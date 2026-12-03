@@ -311,6 +311,18 @@ impl PlayWindowApp {
         }
         self.psx_render |= fidelity.psx_render;
         self.window_launch = fidelity.window;
+        // `--display-filter`: the session's filter, pinned so the options
+        // file keeps the player's own. `--retail` has pinned it off above
+        // and the flag conflicts with it.
+        if let Some(f) = fidelity.window.display_filter
+            && !fidelity.retail
+        {
+            self.options_pins.pin(
+                &self.options_state,
+                legaia_engine_menus::options::options_pin::DISPLAY_FILTER,
+            );
+            self.options_state.display_filter = f;
+        }
         if let Some(info) = self.session.equip_restrictions.clone() {
             self.menu_runtime.install_equip_info(info);
             self.menu_runtime.retail_equipment_buy = true;
@@ -362,6 +374,55 @@ impl PlayWindowApp {
                 legaia_engine_menus::options::options_pin::SSAO,
             );
             self.options_state.ssao = false;
+        }
+        // `--temporal-aa` holds the temporal backend for this session; a
+        // scripted run (a capture) draws without it unless the flag names
+        // one. Pinned, so `Insert` still cycles it live and the stored value
+        // is what persists. `--retail` pinned it off above.
+        let temporal = match self.window_launch.temporal_aa {
+            Some(t) => Some(t),
+            None if self.scripted_run() => Some(legaia_engine_camera::temporal_aa::TemporalAa::Off),
+            None => None,
+        };
+        if let Some(t) = temporal
+            && !fidelity.retail
+        {
+            self.options_pins.pin(
+                &self.options_state,
+                legaia_engine_menus::options::options_pin::TEMPORAL_AA,
+            );
+            self.options_state.temporal_aa = t;
+        }
+        // `--spatial-aa` / `--sharpen` / `--color-grade`: the same
+        // session-only pin, set to the given value. A scripted run (a
+        // capture) draws without anti-aliasing unless the flag names a mode,
+        // whatever the saved setting, as with temporal AA; `--retail` pinned
+        // it off above.
+        {
+            use legaia_engine_menus::options::options_pin;
+            let p = fidelity.post_fx;
+            let spatial_aa = match p.spatial_aa {
+                Some(v) => Some(v),
+                None if self.scripted_run() && !fidelity.retail => {
+                    Some(legaia_engine_camera::post_fx::SpatialAa::Off)
+                }
+                None => None,
+            };
+            if let Some(v) = spatial_aa {
+                self.options_pins
+                    .pin(&self.options_state, options_pin::SPATIAL_AA);
+                self.options_state.spatial_aa = v;
+            }
+            if let Some(v) = p.sharpen {
+                self.options_pins
+                    .pin(&self.options_state, options_pin::SHARPEN);
+                self.options_state.sharpen = v;
+            }
+            if let Some(v) = p.color_grade {
+                self.options_pins
+                    .pin(&self.options_state, options_pin::COLOR_GRADE);
+                self.options_state.color_grade = v;
+            }
         }
         // `LEGAIA_BATTLE_CAMERA_OPTION=<0|1|2>`: the retail-compare image
         // child plays the capture's own Battle Camera word (`0x800846C0`).

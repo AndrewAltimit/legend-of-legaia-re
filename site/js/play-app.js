@@ -571,14 +571,14 @@ void main() { o_color = texture(u_layer, v_uv); }
           /* A cast's frames build on earlier ones, the native window's
            * `Renderer::set_frame_persist`. The question is asked at the scene's
            * clear, after this frame's ticks, as the window asks it after its
-           * own; bloom reads the frame it adds to, so it stands the frames
-           * down, as the native renderer's bloom target does. */
+           * own; bloom and the post chain read the frame they filter, so they
+           * stand the frames down, as the native renderer's targets do. */
           const rt = this.rt;
           this._fogDrew = false;
           this._psxTarget.begin(typeof rt.play_cast_module_resident === 'function'
-            && rt.play_cast_module_resident(), !this.ssao && !this.bloom);
+            && rt.play_cast_module_resident(), !this.ssao && !this.bloom && !this._postFxWords(rt));
           this.renderer.loadFrameHook = () => {
-            if (this.bloom || typeof rt.play_cast_frame_persists !== 'function'
+            if (this.bloom || this._postFxWords(rt) || typeof rt.play_cast_frame_persists !== 'function'
               || !rt.play_cast_frame_persists()) return false;
             /* Two battle frames back, in presented frames: the native window's
              * `set_frame_persist_depth` off the same world word. */
@@ -602,10 +602,13 @@ void main() { o_color = texture(u_layer, v_uv); }
           this.renderer.sceneFlip = null;
           this.renderer.loadFrameHook = null;
           /* The 15-bit readout, on the native gate (`Renderer::scanout_15bit`):
-           * off under SSAO and bloom, which the window keys on their options,
-           * and under a frame the volumetric fog drew over. */
-          this._psxTarget.present(!this.ssao && !this.bloom && !this._fogDrew);
+           * off under SSAO, bloom and the spatial post chain, which the window
+           * keys on their options, and under a frame the volumetric fog drew
+           * over. */
+          this._psxTarget.present(!this.ssao && !this.bloom && !this._fogDrew && !this._postFxWords(this.rt));
         }
+        /* The display filter, last, over the finished picture. */
+        this._drawDisplayFilter(skipDraw);
         return r;
       };
       /* Every scene mesh carries its primitives' corners for retail's
@@ -1178,6 +1181,7 @@ void main() { o_color = texture(u_layer, v_uv); }
     setPsxRender(on) {
       this.psxRender = !!on;
       this._applyNativeResolution();
+      if (this.temporalAa) this.setTemporalAa(true);
     }
 
     _applyNativeResolution() {
@@ -1278,16 +1282,49 @@ void main() { o_color = texture(u_layer, v_uv); }
       this.bloom = !!on;
     }
 
+    /* The display filter (`OptionsState::display_filter`, the window's row of
+     * the same name): `off`, `sharp-bilinear`, `scanlines`, `crt` or `lcd`,
+     * drawn by `_drawDisplayFilter` over the finished picture. */
+    setDisplayFilter(label) {
+      this.displayFilter = String(label || 'off');
+    }
+
+    /* Texture filter (the native window's Texture filter row): the shader
+     * code of `rt.texture_filter_code` - 0 nearest, 1 bilinear, 2 xBR. The
+     * renderer samples nearest under PSX rasterisation whatever is set. */
+    setTextureFilter(code) {
+      this.renderer.setTextureFilter(code | 0);
+    }
+
     /* Ambient occlusion + contact shadows (the native window's Home): the
      * scene pass asks the engine for this frame's packet through the hook
      * (`play_ssao_frame`, empty while the persisted option is off) and runs
      * webgl-ssao.js between its opaque and blend draws. */
     setSsao(on) {
       this.ssao = !!on;
-      this.renderer.ssaoFrame = this.ssao && !this._qualityOff('ssao')
+      /* Temporal AA reads the pass's G-buffer for its motion, so the hook
+       * stays installed while either is on; the engine's packet says
+       * whether the AO itself runs (`play_ssao_frame`). */
+      const gbufForTaa = !!this.temporalAa && !this.psxRender;
+      this.renderer.ssaoFrame = (this.ssao && !this._qualityOff('ssao')) || gbufForTaa
         ? (vp) => (this.rt && typeof this.rt.play_ssao_frame === 'function'
           ? this.rt.play_ssao_frame(vp) : null)
         : null;
+    }
+
+    /* Temporal AA (the native window's Insert): the scene pass asks the
+     * engine for this frame's packet through the hook (`play_taa_frame`,
+     * empty while the persisted option is off), jitters its camera by it,
+     * and the frame loop resolves it (webgl-taa.js). Off under the
+     * PlayStation pixel look, as on the native window. */
+    setTemporalAa(on) {
+      this.temporalAa = !!on;
+      const active = this.temporalAa && !this.psxRender;
+      this.renderer.taaFrame = active
+        ? (vp, w, h) => (this.rt && typeof this.rt.play_taa_frame === 'function'
+          ? this.rt.play_taa_frame(vp, w, h) : null)
+        : null;
+      this.setSsao(this.ssao);
     }
 
     /* The automatic step-down (play-quality-ladder.js), armed by the play page.

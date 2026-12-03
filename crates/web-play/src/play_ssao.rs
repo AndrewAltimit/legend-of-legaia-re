@@ -13,8 +13,13 @@ use crate::runtime::LegaiaRuntime;
 use legaia_render_kernels::ssao::{self, SsaoParams};
 use wasm_bindgen::prelude::*;
 
-/// Floats in [`LegaiaRuntime::play_ssao_frame`]'s packet.
+/// Floats in [`ssao_frame_packet`]'s packet.
 pub const SSAO_FRAME_FLOATS: usize = 24;
+
+/// Floats in [`LegaiaRuntime::play_ssao_frame`]'s packet: the
+/// [`ssao_frame_packet`] and a last word, `1` to run the whole pass, `0` to
+/// fill the G-buffer alone (temporal AA's motion source with SSAO off).
+pub const SSAO_PAGE_FRAME_FLOATS: usize = SSAO_FRAME_FLOATS + 1;
 
 /// The page's SSAO packet for one frame drawn through `view_proj`
 /// (column-major, the matrix the page's scene pass uses):
@@ -84,11 +89,15 @@ impl LegaiaRuntime {
     }
 
     /// This frame's SSAO packet for the page's passes
-    /// ([`ssao_frame_packet`]), against the view-projection the scene pass
-    /// draws with. Empty while the option is off or the matrix is
-    /// degenerate - the page then draws the frame without the passes.
+    /// ([`ssao_frame_packet`] plus the full-pass word,
+    /// [`SSAO_PAGE_FRAME_FLOATS`]), against the view-projection the scene
+    /// pass draws with. With SSAO off but temporal AA on, the packet asks
+    /// for the G-buffer alone - the motion vectors' depth, as the native
+    /// renderer runs its pre-pass. Empty while neither is on or the matrix
+    /// is degenerate - the page then draws the frame without the passes.
     pub fn play_ssao_frame(&self, view_proj: &[f32]) -> Vec<f32> {
-        if !self.options_state.ssao {
+        let full = self.options_state.ssao;
+        if !full && !self.options_state.temporal_aa.is_on() {
             return Vec::new();
         }
         // The window's gate on the same frame (`ssao_scope`): no pass while a
@@ -104,7 +113,7 @@ impl LegaiaRuntime {
             return Vec::new();
         };
         let mood = self.lighting_mood();
-        ssao_frame_packet(
+        let mut out = ssao_frame_packet(
             &SsaoParams::default(),
             &vp,
             self.play_battle_active(),
@@ -112,7 +121,11 @@ impl LegaiaRuntime {
             mood.key_dir,
             mood.key_rgb,
             self.options_state.enhanced_lighting,
-        )
+        );
+        if !out.is_empty() {
+            out.push(if full { 1.0 } else { 0.0 });
+        }
+        out
     }
 }
 

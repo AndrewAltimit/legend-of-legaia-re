@@ -879,6 +879,53 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>Ambient occlusion: soft contact shadows where walls meet floors, under tables and eaves and at characters' feet, plus - with enhanced lighting on - a short shadow each character and prop casts from the mood's sun or moon right where it meets the ground (the native window's Home, persisted). Not retail - the game has no light source to occlude. Presentation only.</p></details>
             </li>
             <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-temporal-aa">
+                <option value="off">Off</option>
+                <option value="taa">TAA</option>
+              </select> <span class="play-vis-name">Temporal AA</span> <kbd>Ins</kbd>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Smooths jagged edges, fences and shimmering foliage by blending several slightly shifted frames.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Temporal anti-aliasing (OptionsState::temporal_aa, the native window's Insert, persisted): every frame the 3D picture is drawn shifted by a fraction of a pixel and blended with the frames before it, re-projected through the camera's motion, so edges settle into smooth lines. The HUD and text draw after it and never smear. The desktop build can also use NVIDIA DLSS on an RTX card; a browser cannot, so this page offers TAA alone and runs it in place of a stored DLSS. Off under the PlayStation pixel look and Original game only. Presentation only.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-spatial-aa">
+                <option value="off">Off</option>
+                <option value="fxaa">FXAA</option>
+                <option value="smaa">SMAA</option>
+              </select> <span class="play-vis-name">Anti-aliasing</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Smooths the jagged edges of the 3D picture: FXAA is light, SMAA keeps more detail. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Spatial anti-aliasing (OptionsState::spatial_aa, the native window's Anti-aliasing row and --spatial-aa, persisted): FXAA (after the 3.11 quality variant) finds each luma edge's run and blends across it in one pass; SMAA 1x detects edges, measures each line's shape against two lookup tables and blends only along it, so texture detail stays sharper. Off by default, and never under the PlayStation pixel look or Original game. Not retail; the HUD and text are never filtered. Presentation only.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><input type="range" id="play-sharpen" min="0" max="100" step="10" value="0"> <span class="play-vis-name">Sharpening</span> <output id="play-sharpen-value" for="play-sharpen">Off</output>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Crisper 3D detail, strongest at 100%. Most useful at a lower resolution or with anti-aliasing on. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Contrast-adaptive sharpening (OptionsState::sharpen, the native window's Sharpening row and --sharpen, persisted): AMD FidelityFX's RCAS, which sharpens each pixel against its four neighbours only as far as it can without overshooting them, and less where the neighbourhood reads as noise. Runs after anti-aliasing. Not retail; the HUD is never sharpened. Presentation only.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-color-grade">
+                <option value="off">Off</option>
+                <option value="vivid">Vivid</option>
+                <option value="warm">Warm</option>
+                <option value="cool">Cool</option>
+                <option value="crt">CRT gamma</option>
+              </select> <span class="play-vis-name">Colour grade</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">A colour look for the 3D picture: Vivid, Warm, Cool, or CRT gamma - the darker midtones of a TV of the day. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Colour grade (OptionsState::color_grade, the native window's Colour grade row and --color-grade, persisted): Vivid lifts muted colours more than saturated ones and adds a gentle contrast curve; Warm and Cool shift the white balance at the same brightness; CRT gamma shows the picture through a 2.5 television response on a 2.2 monitor, as the game was graded for. Runs last, after anti-aliasing and sharpening. Not retail; the HUD keeps its colours. Presentation only.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-texture-filter">
+                <option value="nearest">Nearest (original)</option>
+                <option value="bilinear">Bilinear</option>
+                <option value="xbr">xBR</option>
+              </select> <span class="play-vis-name">Texture filter</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Smooths the 3D scene's blocky textures: Bilinear blends them softly, xBR keeps them crisp and smooths only their staircase edges. Text and menus stay sharp.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Texture filter (OptionsState::texture_filter, the native window's row of the same name and its --texture-filter, persisted): the game reads one texel per pixel from its palette-indexed textures. Bilinear resolves the four nearest texels through their palette and blends them; xBR finds staircase edges and redraws them as clean diagonals while flat areas stay crisp. Both stay inside each polygon's own patch of the texture page, leave transparent texels out of the blend so cutout leaves, fences and hair keep clean edges, and split semi-transparent texels the same way the game does. Text, menus and the HUD are never filtered; the PlayStation pixel look and Original game sample nearest. A filter over your own disc's textures at draw time - nothing is redrawn or stored.</p></details>
+            </li>
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-ground-fog"> <span class="play-vis-name">Ground fog</span> <kbd>F9</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">A low drifting mist over misty and night scenes that parts as characters walk through it.</p>
@@ -955,6 +1002,18 @@ div.play-vis-head { cursor: default; }
               <p class="play-vis-desc">Where the HUD, dialogue boxes, menus and shops sit in widescreen: Wide moves them to the screen&rsquo;s edges, Wide Large also draws them an eighth larger, Original keeps the 4:3 layout. On a 4:3 picture every choice is the original.</p>
               <div class="play-ui-layout-picker" id="play-ui-layout-picker" role="radiogroup" aria-label="UI layout presets"></div>
               <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows, the post-battle report, the pause menu and the shops. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large draws an eighth larger (by whole pixels where that is close, so text stays crisp) and keeps every window a safe margin in from the edges. Dialogue boxes snap to the top or bottom edge; the pause menu's and the shops' columns part toward the edges, and under Wide Large draw an eighth larger where the screen is tall enough. Original game only pins Original. The pictures are drawn from the presets' own rules.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-display-filter">
+                <option value="off">Off</option>
+                <option value="sharp-bilinear">Sharp bilinear</option>
+                <option value="scanlines">Scanlines</option>
+                <option value="crt">CRT</option>
+                <option value="lcd">LCD</option>
+              </select> <span class="play-vis-name">Display filter</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">How the finished picture meets your screen: crisp pixels at any size (Sharp bilinear), TV scanlines, a CRT television or a handheld LCD grid. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Display filter (OptionsState::display_filter, the native window's row of the same name, persisted with the other options): the last pass over the whole picture, the HUD and text included. Every filter keys to the PlayStation's 240 lines: under PlayStation pixel look each line is one of the frame's own; a sharper picture keeps its resolution under a 240-line grid. Sharp bilinear magnifies each pixel as a crisp block with a one-screen-pixel blend at its edge, so a picture stretched to any size neither shimmers nor shows uneven pixels. Scanlines draws a beam across each line, wider on bright lines, with the brightness kept. CRT adds an aperture-grille mask, a slight curve with rounded corners, a vignette and a soft glow. LCD draws the pixel grid as thin gaps. On a small picture the lines and the mask fade out rather than shimmer. Screenshots stay unfiltered. Original game only turns it off.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-retail-view-window" checked> <span class="play-vis-name">Original ground culling</span>
@@ -1512,6 +1571,9 @@ div.play-vis-head { cursor: default; }
 <script src="js/webgl-tmd-assembled-scene.js"></script>
 <script src="js/webgl-fog-volume.js"></script>
 <script src="js/webgl-bloom.js"></script>
+<script src="js/webgl-taa.js"></script>
+<script src="js/webgl-post-fx.js"></script>
+<script src="js/webgl-display-filter.js"></script>
 <script src="js/webgl-ssao.js"></script>
 <script src="js/webgl-psx-target.js"></script>
 <script src="js/play-quality-ladder.js"></script>
@@ -4193,11 +4255,22 @@ div.play-vis-head { cursor: default; }
   const dynShadowsEl = document.getElementById('play-dyn-shadows');
   const bloomEl = document.getElementById('play-bloom');
   const ssaoEl = document.getElementById('play-ssao');
+  const temporalAaEl = document.getElementById('play-temporal-aa');
+  const spatialAaEl = document.getElementById('play-spatial-aa');
+  const sharpenEl = document.getElementById('play-sharpen');
+  const sharpenValueEl = document.getElementById('play-sharpen-value');
+  const colorGradeEl = document.getElementById('play-color-grade');
+  function showSharpen() {
+    const v = +sharpenEl.value;
+    sharpenValueEl.textContent = v > 0 ? `${v}%` : 'Off';
+  }
+  const textureFilterEl = document.getElementById('play-texture-filter');
   const integerScaleEl = document.getElementById('play-integer-scale');
   const viewAspectEl = document.getElementById('play-view-aspect');
   const renderScaleEl = document.getElementById('play-render-scale');
   const pillarboxEl = document.getElementById('play-pillarbox-cutscenes');
   const uiLayoutEl = document.getElementById('play-ui-layout');
+  const displayFilterEl = document.getElementById('play-display-filter');
   const uiLayoutPickerEl = document.getElementById('play-ui-layout-picker');
   /* The UI layout picker: one schematic preview per preset, drawn from the
    * presets' own rules (`LegaiaRuntime::ui_layout_previews_json`, the rects
@@ -4272,6 +4345,18 @@ div.play-vis-head { cursor: default; }
     view.setRenderScale(renderScaleEl.value);
   }
   window.__playApplyViewShape = applyViewShape;
+  /* The display filter (the window's Display filter row): the runtime
+   * persists it, the view draws it over the finished picture. */
+  function applyDisplayFilter() {
+    const rt = window.__playRuntime;
+    if (rt && typeof rt.set_display_filter === 'function') {
+      try {
+        rt.set_display_filter(displayFilterEl.value);
+        displayFilterEl.value = rt.display_filter();
+      } catch (e) {}
+    }
+    if (view && view.setDisplayFilter) view.setDisplayFilter(displayFilterEl.value);
+  }
   function applyRenderToggles() {
     const rt = window.__playRuntime;
     if (rt && typeof rt.set_enhanced_lighting === 'function') {
@@ -4281,6 +4366,15 @@ div.play-vis-head { cursor: default; }
         if (typeof rt.set_light_shadows === 'function') rt.set_light_shadows(!!dynShadowsEl.checked);
         if (typeof rt.set_bloom === 'function') rt.set_bloom(!!bloomEl.checked);
         if (typeof rt.set_ssao === 'function') rt.set_ssao(!!ssaoEl.checked);
+        if (typeof rt.set_temporal_aa === 'function') rt.set_temporal_aa(temporalAaEl.value);
+        /* The spatial post-processing knobs: the runtime persists them and
+         * hands the view its packet each frame (`play_post_fx_params`). */
+        if (typeof rt.set_spatial_aa === 'function') {
+          spatialAaEl.value = rt.set_spatial_aa(spatialAaEl.value);
+          rt.set_sharpen(+sharpenEl.value);
+          colorGradeEl.value = rt.set_color_grade(colorGradeEl.value);
+        }
+        if (typeof rt.set_texture_filter === 'function') rt.set_texture_filter(textureFilterEl.value);
         if (typeof rt.set_integer_scale === 'function') rt.set_integer_scale(!!integerScaleEl.checked);
       } catch (e) {}
     }
@@ -4295,6 +4389,10 @@ div.play-vis-head { cursor: default; }
     view.setDynShadows(!!dynShadowsEl.checked);
     if (view.setBloom) view.setBloom(!!bloomEl.checked);
     if (view.setSsao) view.setSsao(!!ssaoEl.checked);
+    if (view.setTemporalAa) view.setTemporalAa(temporalAaEl.value !== 'off');
+    if (view.setTextureFilter && rt && typeof rt.texture_filter_code === 'function') {
+      try { view.setTextureFilter(rt.texture_filter_code()); } catch (e) {}
+    }
     showQualitySteps(view.qualitySteps());
     fitPixelExact();
   }
@@ -4390,6 +4488,19 @@ div.play-vis-head { cursor: default; }
         if (typeof rt.light_shadows === 'function') dynShadowsEl.checked = !!rt.light_shadows();
         if (typeof rt.bloom === 'function') bloomEl.checked = !!rt.bloom();
         if (typeof rt.ssao === 'function') ssaoEl.checked = !!rt.ssao();
+        /* A stored `dlss` (the desktop build's backend) runs TAA here. */
+        if (typeof rt.temporal_aa === 'function') {
+          temporalAaEl.value = rt.temporal_aa() === 'off' ? 'off' : 'taa';
+        }
+        if (typeof rt.spatial_aa === 'function') {
+          spatialAaEl.value = rt.spatial_aa();
+          sharpenEl.value = String(rt.sharpen());
+          colorGradeEl.value = rt.color_grade();
+        }
+        if (typeof rt.texture_filter === 'function') textureFilterEl.value = rt.texture_filter();
+        if (view && view.setTextureFilter && typeof rt.texture_filter_code === 'function') {
+          view.setTextureFilter(rt.texture_filter_code());
+        }
         if (typeof rt.occlusion_fade === 'function') seeThroughEl.checked = !!rt.occlusion_fade();
         if (typeof rt.integer_scale === 'function') integerScaleEl.checked = !!rt.integer_scale();
         if (typeof rt.view_aspect === 'function') {
@@ -4397,6 +4508,8 @@ div.play-vis-head { cursor: default; }
           renderScaleEl.value = rt.render_scale();
           pillarboxEl.checked = !!rt.pillarbox_cutscenes();
           if (typeof rt.ui_layout === 'function') uiLayoutEl.value = rt.ui_layout();
+          if (typeof rt.display_filter === 'function') displayFilterEl.value = rt.display_filter();
+          if (view && view.setDisplayFilter) view.setDisplayFilter(displayFilterEl.value);
           drawUiLayoutPicker();
           if (view && view.setViewAspect) {
             view.setViewAspect(viewAspectEl.value);
@@ -4405,6 +4518,7 @@ div.play-vis-head { cursor: default; }
         }
       } catch (e) {}
     }
+    showSharpen();
     fitPixelExact();
   }
   psxRenderEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
@@ -4413,7 +4527,9 @@ div.play-vis-head { cursor: default; }
   renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
   uiLayoutEl.addEventListener('change', () => { applyUiLayout(); canvas.focus(); });
+  displayFilterEl.addEventListener('change', () => { applyDisplayFilter(); canvas.focus(); });
   dynLightEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  textureFilterEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   timeOfDayEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   dynShadowsEl.addEventListener('change', () => {
     if (view) view.noteQualityChoice('shadows');
@@ -4421,6 +4537,11 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
   bloomEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  temporalAaEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  spatialAaEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  sharpenEl.addEventListener('input', showSharpen);
+  sharpenEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  colorGradeEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   ssaoEl.addEventListener('change', () => {
     if (view) view.noteQualityChoice('ssao');
     applyRenderToggles();
@@ -5424,6 +5545,7 @@ div.play-vis-head { cursor: default; }
       applyRenderToggles();
     },
     bloom: () => { syncRenderToggles(); applyRenderToggles(); },
+    temporal_aa: () => { syncRenderToggles(); applyRenderToggles(); },
     ssao: () => {
       if (view) view.noteQualityChoice('ssao');
       syncRenderToggles();

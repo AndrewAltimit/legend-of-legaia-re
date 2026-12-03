@@ -25,7 +25,11 @@ builds for native and `wasm32` alike.
 | `battle_camera` | The camera-angle tween step table (`FUN_801D829C`) and the shake jitter (`FUN_801D9D30`). |
 | `retail_cam` | The ten live camera globals as one value. |
 | `camera_rel_actor` / `camera_rel_glide` | The camera-relative effect-actor spawn `FUN_80021248` and its glide tick `FUN_8002149C`. |
+| `texture_filter` | The 3D scene's texture-filter setting (`TextureFilter`: nearest, bilinear, xBR), held here beside the view knobs because the options store and the renderer both sit above this crate. |
 | `widescreen` | The view aspect (`ViewAspect`), the internal render scale (`RenderScale`), the UI layout preset choice (`UiLayoutPreset`) and the horizontal-plus view rect both hosts draw the 3D pass in around the 4:3 stage. |
+| `temporal_aa` | The temporal anti-aliasing knob (`TemporalAa`), its upscale ladder (`UpscaleQuality`), the Halton sub-pixel jitter and the internal-resolution law the temporal pass draws the 3D half at. |
+| `post_fx` | The spatial post-processing knobs (`SpatialAa`: off, FXAA, SMAA; the sharpening percent; `ColorGrade` presets); the response is `legaia-render-kernels::post_fx`'s. |
+| `display_filter` | The display filter choice (`DisplayFilter`: off, sharp-bilinear, scanlines, CRT, LCD); the shading law is `legaia-render-kernels::display_filter`'s. |
 | `camera_distance` | `CameraDistance`, the field follow camera's eye-back preset (retail / far / farther): an engine enhancement knob the field camera scales by and the options screen persists. |
 
 The pose builders that pick a `BattleCamPose` per battle phase stay with the

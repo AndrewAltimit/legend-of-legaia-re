@@ -199,6 +199,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     this.psxMode = !!on;
   }
 
+  /* The texture-filter enhancement (the native renderer's
+   * `set_texture_filter`): 0 nearest (retail, the default), 1 bilinear,
+   * 2 xBR - `TextureFilter::shader_code`. PSX mode always samples nearest. */
+  setTextureFilter(code) {
+    this.textureFilter = code | 0;
+  }
+
   /* Dynamic lighting (the native renderer's `set_dynamic_lighting`, the
    * native window's `I` / `--dynamic-lighting`): a soft warm directional
    * light off smoothed normals plus a screen-centred light pool, capped at
@@ -240,6 +247,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* The vertex snap's grid, for the blend merge's prim overlap test
      * (semiPrimRects); null off PSX mode. */
     this.psxSnapGrid = this.psxMode ? [w, h] : null;
+    if (this.locTexFilter) {
+      gl.uniform1i(this.locTexFilter, this.psxMode ? 0 : (this.textureFilter | 0));
+    }
     if (this.locDynDir) {
       /* The mood comes from the engine with this frame's lighting packet;
        * without one (every page but the play page) the enable stays 0. */

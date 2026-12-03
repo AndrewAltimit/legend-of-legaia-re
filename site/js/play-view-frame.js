@@ -267,6 +267,10 @@
        * `bloom_scene_target` asks no mode). It used to ride the fog's
        * field-and-battle flag, so a venue never bloomed on this page. */
       this._venueFrame = false;
+      /* Temporal AA: the scene pass (renderAssembled) raises its packet
+       * when it draws; a frame that draws none (a menu, the title) leaves
+       * it null and the history starts over. */
+      if (this.renderer) this.renderer.lastTaa = null;
       /* The expansion editor's volumes (play-view-editor-overlay.js) go
        * over field frames only; the field branch raises this. */
       this._editorFrame = false;
@@ -716,6 +720,19 @@
       /* Bloom (an enhancement, off by default - the native renderer's bloom
        * pass twin): over the fogged 3D frame, under the screen prims and HUD. */
       if (!skipDraw && (this._fogFrameOk || this._venueFrame) && this.bloom) this._drawBloom(rt);
+      /* Temporal AA (an enhancement, off by default - the native renderer's
+       * resolve twin): over the bloomed 3D frame, under the screen prims and
+       * HUD, so the HUD never ghosts. */
+      if (!skipDraw && (this._fogFrameOk || this._venueFrame) && this.renderer.lastTaa) {
+        this._drawTaa();
+      } else if (typeof rt.play_taa_idle === 'function') {
+        rt.play_taa_idle();
+      }
+      /* Spatial post-processing (anti-aliasing, sharpening, the colour grade
+       * - an enhancement, off by default, the native renderer's post chain
+       * twin): over the bloomed, temporally resolved 3D frame, under the
+       * screen prims and HUD. */
+      if (!skipDraw && (this._fogFrameOk || this._venueFrame)) this._drawPostFx(rt);
       /* The expansion workbench preview's editor volumes, over the finished
        * field picture and under the screen prims (a no-op elsewhere). */
       if (this._editorFrame && this.editorOverlayOn) this._drawEditorOverlay();
@@ -835,9 +852,11 @@
         const gl = this.renderer && this.renderer.gl;
         if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         ctx.drawImage(src, 0, 0);
+        /* The display filter's canvas is a presentation of this frame, not a
+         * layer of it: a shot is the unfiltered frame, as on the window. */
         for (const c of src.parentNode ? src.parentNode.querySelectorAll('canvas') : []) {
           if (c !== src && !c.hidden && c.style.visibility !== 'hidden'
-              && c.style.display !== 'none') {
+              && c.style.display !== 'none' && !c.dataset.displayFilter) {
             ctx.drawImage(c, 0, 0, out.width, out.height);
           }
         }
@@ -1239,8 +1258,16 @@
       if (!this._passesUnavailable) this._passesUnavailable = new Set();
       if (this._passesUnavailable.has(id)) return;
       this._passesUnavailable.add(id);
-      const name = { ssao: 'Ambient occlusion', bloom: 'Bloom', volumetric_fog: 'Ground fog' }[id] || id;
-      const box = { ssao: 'play-ssao', bloom: 'play-bloom', volumetric_fog: 'play-ground-fog' }[id];
+      const name = {
+        ssao: 'Ambient occlusion', bloom: 'Bloom', volumetric_fog: 'Ground fog',
+        temporal_aa: 'Temporal AA', post_fx: 'Anti-aliasing and sharpening',
+        display_filter: 'Display filter',
+      }[id] || id;
+      const box = {
+        ssao: 'play-ssao', bloom: 'play-bloom', volumetric_fog: 'play-ground-fog',
+        temporal_aa: 'play-temporal-aa', post_fx: 'play-spatial-aa',
+        display_filter: 'play-display-filter',
+      }[id];
       if (typeof this._hotkeyNotice === 'function') {
         this._hotkeyNotice(`${name}: not available in this browser`);
       }
@@ -1250,6 +1277,48 @@
         label.title = `${name} could not start on this browser's graphics driver; it stays off for this visit. `
           + (label.title || '');
         label.classList.add('is-unavailable');
+      }
+    }
+
+    /* The display filter (an enhancement, off by default - the native
+     * renderer's display filter twin): the last pass, over the whole finished
+     * picture, HUD and text included, drawn on a canvas of its own over the GL
+     * view (webgl-display-filter.js). Runs after the frame is complete - the
+     * PSX target presented, every read of the frame (the intro capture, the
+     * photo grab, the screenshot key) already made - so nothing reads it.
+     * The menu overlay is composited into the GL frame first, unless this
+     * frame's screen-prim pass already put it there. Hidden while off, while
+     * VR presents, under a movie and in the workbench preview. */
+    _drawDisplayFilter(skipDraw) {
+      const on = !!this.displayFilter && this.displayFilter !== 'off' && !this._displayFilterBroken
+        && !(this.vr && this.vr.isActive()) && !this._movieCovers()
+        && this.canvas && this.canvas.style.visibility !== 'hidden'
+        && !document.body.classList.contains('xw-preview');
+      if (!on) {
+        if (this._displayFilter) this._displayFilter.show(false);
+        return;
+      }
+      if (skipDraw) return;
+      const rt = this.rt;
+      if (!rt || typeof rt.play_display_filter_uniforms !== 'function'
+          || typeof window.LegaiaDisplayFilterPass !== 'function') return;
+      try {
+        if (!this._displayFilter) {
+          this._displayFilter = new window.LegaiaDisplayFilterPass(this.canvas, this.menuOverlay);
+        }
+        const ov = this.menuOverlay;
+        if (!this._layersInGl && ov && !ov.hidden && ov.style.visibility !== 'hidden'
+            && ov.width > 0 && ov.height > 0 && this._screenPrims && !this._screenPrimBroken) {
+          this._screenPrims.drawLayer(ov);
+        }
+        const ok = this._displayFilter.draw((sw, sh, ow, oh) =>
+          rt.play_display_filter_uniforms(sw, sh, ow, oh, false));
+        this._displayFilter.show(ok);
+      } catch (e) {
+        this._displayFilterBroken = true;
+        if (this._displayFilter) this._displayFilter.show(false);
+        try { console.warn('display filter disabled:', e); } catch (_) { /* no console */ }
+        this._passUnavailable('display_filter');
       }
     }
 
@@ -1267,6 +1336,52 @@
         this._bloomBroken = true;
         try { console.warn('bloom pass disabled:', e); } catch (_) { /* no console */ }
         this._passUnavailable('bloom');
+      }
+    }
+
+    /* Temporal AA over the finished 3D frame, with the engine's packet the
+     * scene pass staged (`play_taa_frame`) and the SSAO G-buffer when it
+     * ran. A driver that cannot build the pass disables it for the
+     * session; the page keeps playing without it. */
+    _drawTaa() {
+      const r = this.renderer;
+      if (r._taaBroken || typeof window.LegaiaTaaPass !== 'function') return;
+      try {
+        if (!this._taaPass) this._taaPass = new window.LegaiaTaaPass(r.gl);
+        this._taaPass.draw(r.lastTaa, r.lastGbuf || null);
+      } catch (e) {
+        r._taaBroken = true;
+        try { console.warn('temporal aa pass disabled:', e); } catch (_) { /* no console */ }
+        this._passUnavailable('temporal_aa');
+      }
+    }
+
+    /* Whether the spatial post chain draws this frame: the engine's packet
+     * (`play_post_fx_params`) is empty while every knob is off. */
+    _postFxWords(rt) {
+      if (this._postFxBroken || typeof rt.play_post_fx_params !== 'function') return null;
+      const w = rt.play_post_fx_params();
+      return w && w.length >= 12 ? w : null;
+    }
+
+    /* Anti-aliasing, sharpening and the colour grade over the finished 3D
+     * frame. SMAA's lookup tables come from the engine once; a driver that
+     * cannot link the passes disables them for the session. */
+    _drawPostFx(rt) {
+      const words = this._postFxWords(rt);
+      if (!words || typeof window.LegaiaPostFxPass !== 'function') return;
+      try {
+        if (!this._postFxPass) {
+          const luts = typeof rt.play_smaa_area_tex === 'function'
+            ? { area: rt.play_smaa_area_tex(), search: rt.play_smaa_search_tex() }
+            : null;
+          this._postFxPass = new window.LegaiaPostFxPass(this.renderer.gl, luts);
+        }
+        this._postFxPass.draw(words);
+      } catch (e) {
+        this._postFxBroken = true;
+        try { console.warn('post-fx pass disabled:', e); } catch (_) { /* no console */ }
+        this._passUnavailable('post_fx');
       }
     }
 

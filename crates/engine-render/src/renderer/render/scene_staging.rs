@@ -41,7 +41,7 @@ impl Renderer {
         self.queue.write_buffer(
             &self.glow_uniforms_buf,
             0,
-            bytemuck::cast_slice(&[reverse_z(vp).to_cols_array_2d()]),
+            bytemuck::cast_slice(&[self.temporal_jitter(reverse_z(vp)).to_cols_array_2d()]),
         );
         let buf = self
             .device
@@ -94,6 +94,12 @@ impl Renderer {
         u.prim_near = self.prim_near.get();
         u.gte_sat = self.gte_sat.get();
         u.ground_drop = self.ground_drop.get();
+        // A temporal frame's jitter: the textured entries undo it on the
+        // texel lookup so a magnified texel keeps its footprint frame to
+        // frame (zero, and so inert, whenever the temporal pass is off).
+        if let Some(f) = self.temporal_frame.get() {
+            u.taa_jitter = [f.jitter_px[0], f.jitter_px[1], 0.0, 0.0];
+        }
         // Camera-occlusion fade focus: project the host-staged player clip
         // position to framebuffer pixels + view depth, carrying the host's
         // eased fade strength in `.w`. The zeroed default (strength 0) is
@@ -107,8 +113,11 @@ impl Renderer {
         {
             use crate::occlusion_fade as of;
             let c = f.clip;
-            let vw = self.target_size().0 as f32;
-            let vh = self.target_size().1 as f32;
+            // A temporal frame draws the 3D half at the target scaled by
+            // its upscale ratio; the focus is in those pixels.
+            let [ksx, ksy] = self.temporal_pixel_scale();
+            let vw = self.target_size().0 as f32 * ksx;
+            let vh = self.target_size().1 as f32 * ksy;
             let px = (c[0] / c[3] * 0.5 + 0.5) * vw;
             // WebGPU NDC y is up, framebuffer y is down.
             let py = (0.5 - c[1] / c[3] * 0.5) * vh;
@@ -341,13 +350,16 @@ impl Renderer {
         let total = needed * stride;
         let mut bytes = vec![0u8; total];
         let (snap, dither) = self.psx_snap_params();
+        // A temporal frame draws at the target scaled by its upscale ratio
+        // (`1` otherwise), and its clip matrices carry the frame's jitter.
+        let [ksx, ksy] = self.temporal_pixel_scale();
         let psx_params = [
-            self.target_size().0 as f32,
-            self.target_size().1 as f32,
+            self.target_size().0 as f32 * ksx,
+            self.target_size().1 as f32 * ksy,
             snap,
             dither, // .w = dither_enable (the psx_mode flag)
         ];
-        let tex_window_packed = pack_tex_window(self.tex_window.get());
+        let tex_window_packed = self.tex_window_word();
         let (clips_textured, clips_color) = self.draw_clips.borrow().clone();
         let nclip_textured = self.draw_nclip.borrow().clone();
         let nclip_color = self.color_draw_nclip.borrow().clone();
@@ -478,7 +490,9 @@ impl Renderer {
                 // Reversed-Z applied centrally (see `reverse_z`).
                 // The model rows above were recovered from the unbiased
                 // matrix; only the staged clip matrix carries the offset.
-                mvp: reverse_z(fold_screen_rows(mvp, curve_bias)).to_cols_array_2d(),
+                mvp: self
+                    .temporal_jitter(reverse_z(fold_screen_rows(mvp, curve_bias)))
+                    .to_cols_array_2d(),
                 depth_cue,
                 psx_params,
                 tex_window,

@@ -123,6 +123,11 @@ oracles = ["dep:legaia-parity"]
 # Measurement build: the frame profiler's per-stage allocation counts
 # (`profile::CountingAlloc` as the global allocator). `scripts/ci/frame-bench.py`.
 bench-alloc = []
+# NVIDIA DLSS Super Resolution as the `Dlss` temporal-AA backend of
+# `legaia-engine play-window` (engine-render's `dlss` feature). Off by
+# default: it needs the DLSS SDK at build time and its runtime library beside
+# the binary. crates/engine-shell/README.md#dlss-builds.
+dlss = ["legaia-engine-render/dlss"]
 
 # SIGPIPE reset in the bin's main() so piping stdout into `head` exits
 # quietly instead of panicking on a broken pipe.

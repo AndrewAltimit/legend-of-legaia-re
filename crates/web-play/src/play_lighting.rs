@@ -205,6 +205,31 @@ impl LegaiaRuntime {
         self.options_state.bloom
     }
 
+    /// Set the 3D scene's texture filter by its label (`nearest`, `bilinear`,
+    /// `xbr` - the page's *Texture filter* select, `--texture-filter` on the
+    /// native window), persisted with the other options
+    /// (`OptionsState::texture_filter`). An unknown label is ignored.
+    pub fn set_texture_filter(&mut self, label: &str) {
+        if let Some(f) = legaia_engine_camera::texture_filter::TextureFilter::from_label(label)
+            && self.options_state.texture_filter != f
+        {
+            self.options_state.texture_filter = f;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// The persisted texture filter's label - what the page's select shows.
+    pub fn texture_filter(&self) -> String {
+        self.options_state.texture_filter.label().to_string()
+    }
+
+    /// The texture filter's shader code for the page's `u_tex_filter`
+    /// (`TextureFilter::shader_code`: 0 nearest, 1 bilinear, 2 xBR). The view
+    /// forces 0 under PSX rasterisation, as the native renderer does.
+    pub fn texture_filter_code(&self) -> u32 {
+        self.options_state.texture_filter.shader_code()
+    }
+
     // --- lane Q ---
     /// The Visual enhancements panel's **Reset to defaults**: every
     /// presentation knob back at its shipped default

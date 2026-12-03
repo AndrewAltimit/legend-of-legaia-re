@@ -299,6 +299,54 @@ pub struct OptionsState {
     /// Opaque scene geometry only: semi-transparent prims, sprites,
     /// effects and the HUD never darken. Pure presentation.
     pub ssao: bool,
+    /// Temporal anti-aliasing (engine-only, non-retail): the 3D half drawn
+    /// with a per-frame sub-pixel jitter and resolved against a reprojected
+    /// history, so edges and thin geometry settle (`Renderer::set_temporal_aa`
+    /// on the native window, the page's selector; `Insert` on both cycles it,
+    /// `--temporal-aa`). `Dlss` is NVIDIA DLSS on a native build with the
+    /// `dlss` feature and an RTX adapter, TAA anywhere else. **Default off**
+    /// while the look matures. The HUD and every screen-space layer draw
+    /// after the resolve; nothing reaches the simulation.
+    pub temporal_aa: legaia_engine_camera::temporal_aa::TemporalAa,
+    /// How many pixels the temporal pass draws the 3D half with against the
+    /// frame it shows (`legaia_engine_camera::temporal_aa::UpscaleQuality`;
+    /// `--temporal-aa-quality`). Inert while [`Self::temporal_aa`] is off.
+    /// The player's machine, like [`Self::render_scale`]: `pin_retail`
+    /// leaves it.
+    pub temporal_aa_quality: legaia_engine_camera::temporal_aa::UpscaleQuality,
+    /// Spatial anti-aliasing over the resolved 3D frame (engine-only,
+    /// non-retail): FXAA or SMAA 1x (`Renderer::set_post_fx` on the native
+    /// window, the page's selector; `--spatial-aa`). **Default off**: the
+    /// point-sampled PlayStation picture reads sharpest without it.
+    /// `pin_retail`, PSX mode (`PostFx::under_psx`) and scripted captures
+    /// draw without it whatever the setting. The HUD is never filtered. Pure
+    /// presentation.
+    pub spatial_aa: legaia_engine_camera::post_fx::SpatialAa,
+    /// Contrast-adaptive sharpening (AMD FidelityFX RCAS) of the resolved
+    /// 3D frame, `0..=100` percent (engine-only, non-retail; `--sharpen`).
+    /// **Default 0** - no pass. Pure presentation.
+    pub sharpen: u8,
+    /// Colour-grade preset over the resolved 3D frame (engine-only,
+    /// non-retail; `--color-grade`): off, vivid, warm, cool or a CRT
+    /// television's gamma. **Default off**. Pure presentation.
+    pub color_grade: legaia_engine_camera::post_fx::ColorGrade,
+    /// The display filter (engine-only, non-retail): the last pass over the
+    /// whole presented frame, HUD and text included - sharp-bilinear,
+    /// scanlines, a CRT or an LCD grid
+    /// (`legaia_engine_camera::display_filter::DisplayFilter`;
+    /// `Renderer::set_display_filter` on the native window, the page's
+    /// selector, the *Display filter* row, `--display-filter`). **Default
+    /// off**; `pin_retail` pins it off. Presentation only: every capture reads
+    /// the unfiltered frame.
+    pub display_filter: legaia_engine_camera::display_filter::DisplayFilter,
+    /// Texture filtering for the 3D scene (engine-only, non-retail): how
+    /// VRAM-textured draws sample their CLUT-indexed textures
+    /// (`legaia_engine_camera::texture_filter::TextureFilter`;
+    /// `Renderer::set_texture_filter` on the native window, the page's
+    /// *Texture filter* select, `--texture-filter`). **Default nearest**,
+    /// retail's rule. PSX mode always samples nearest; text, menus and the
+    /// HUD are never filtered. Pure presentation.
+    pub texture_filter: legaia_engine_camera::texture_filter::TextureFilter,
     /// Native window: open borderless fullscreen (`F11` / `Alt+Enter` in
     /// `play-window`, `--fullscreen`; the launcher's row). Window chrome,
     /// not a render knob: the frame is drawn the same at any surface, and a
@@ -412,6 +460,13 @@ impl Default for OptionsState {
             occlusion_fade: true,
             bloom: false,
             ssao: true,
+            temporal_aa: legaia_engine_camera::temporal_aa::TemporalAa::Off,
+            temporal_aa_quality: legaia_engine_camera::temporal_aa::UpscaleQuality::Native,
+            spatial_aa: legaia_engine_camera::post_fx::SpatialAa::Off,
+            sharpen: 0,
+            color_grade: legaia_engine_camera::post_fx::ColorGrade::Off,
+            display_filter: legaia_engine_camera::display_filter::DisplayFilter::Off,
+            texture_filter: legaia_engine_camera::texture_filter::TextureFilter::Nearest,
             fullscreen: false,
             ui_theme: UiTheme::System,
             window_scale: 3,
@@ -445,6 +500,12 @@ impl OptionsState {
         self.occlusion_fade = false;
         self.bloom = false;
         self.ssao = false;
+        self.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Off;
+        self.spatial_aa = legaia_engine_camera::post_fx::SpatialAa::Off;
+        self.sharpen = 0;
+        self.color_grade = legaia_engine_camera::post_fx::ColorGrade::Off;
+        self.display_filter = legaia_engine_camera::display_filter::DisplayFilter::Off;
+        self.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Nearest;
         self.view_aspect = legaia_engine_camera::widescreen::ViewAspect::Original;
         self.ui_layout = legaia_engine_camera::widescreen::UiLayoutPreset::Original;
     }
@@ -453,8 +514,8 @@ impl OptionsState {
     /// Put every presentation knob back at its shipped default - the play
     /// page's **Reset to defaults** in its Visual enhancements panel. Covers
     /// exactly the knobs that panel groups: enhanced lighting and its time of
-    /// day, lamp shadows, bloom, ground fog, the occlusion fade, the
-    /// camera-distance preset and the two retail tile windows. Movement,
+    /// day, lamp shadows, bloom, ground fog, the occlusion fade, the texture
+    /// filter, the camera-distance preset and the two retail tile windows. Movement,
     /// flash guard, audio and the retail options-screen rows are not
     /// presentation and keep the player's values.
     pub fn reset_visual_enhancements(&mut self) {
@@ -469,6 +530,13 @@ impl OptionsState {
         self.occlusion_fade = d.occlusion_fade;
         self.bloom = d.bloom;
         self.ssao = d.ssao;
+        self.temporal_aa = d.temporal_aa;
+        self.temporal_aa_quality = d.temporal_aa_quality;
+        self.spatial_aa = d.spatial_aa;
+        self.sharpen = d.sharpen;
+        self.color_grade = d.color_grade;
+        self.display_filter = d.display_filter;
+        self.texture_filter = d.texture_filter;
         self.view_aspect = d.view_aspect;
         self.render_scale = d.render_scale;
         self.pillarbox_cutscenes = d.pillarbox_cutscenes;
@@ -525,6 +593,24 @@ impl OptionsState {
         if knobs & SSAO != 0 {
             self.ssao = from.ssao;
         }
+        if knobs & TEMPORAL_AA != 0 {
+            self.temporal_aa = from.temporal_aa;
+        }
+        if knobs & SPATIAL_AA != 0 {
+            self.spatial_aa = from.spatial_aa;
+        }
+        if knobs & SHARPEN != 0 {
+            self.sharpen = from.sharpen;
+        }
+        if knobs & COLOR_GRADE != 0 {
+            self.color_grade = from.color_grade;
+        }
+        if knobs & DISPLAY_FILTER != 0 {
+            self.display_filter = from.display_filter;
+        }
+        if knobs & TEXTURE_FILTER != 0 {
+            self.texture_filter = from.texture_filter;
+        }
         if knobs & WIDESCREEN != 0 {
             self.view_aspect = from.view_aspect;
             self.ui_layout = from.ui_layout;
@@ -567,6 +653,24 @@ impl OptionsState {
         }
         if self.ssao {
             out.push("ssao");
+        }
+        if self.temporal_aa.is_on() {
+            out.push("temporal_aa");
+        }
+        if self.spatial_aa != legaia_engine_camera::post_fx::SpatialAa::Off {
+            out.push("spatial_aa");
+        }
+        if self.sharpen > 0 {
+            out.push("sharpen");
+        }
+        if self.color_grade != legaia_engine_camera::post_fx::ColorGrade::Off {
+            out.push("color_grade");
+        }
+        if self.display_filter != legaia_engine_camera::display_filter::DisplayFilter::Off {
+            out.push("display_filter");
+        }
+        if self.texture_filter != legaia_engine_camera::texture_filter::TextureFilter::Nearest {
+            out.push("texture_filter");
         }
         if self.view_aspect != legaia_engine_camera::widescreen::ViewAspect::Original {
             out.push("view_aspect");
@@ -1428,12 +1532,25 @@ pub mod options_pin {
     /// for the session - the retail-compare child's Battle Camera word - so
     /// neither the options file nor a loaded save moves it.
     pub const ROW_FIRST: u32 = 1 << 9;
+    /// `display_filter` - in the free run between the last retail-row bit
+    /// (`ROW_FIRST << 8`, bit 17) and [`BLOOM`].
+    pub const DISPLAY_FILTER: u32 = 1 << 18;
+    /// `texture_filter`.
+    pub const TEXTURE_FILTER: u32 = 1 << 19;
     /// `bloom` - clear of the retail-row bits above [`ROW_FIRST`].
     pub const BLOOM: u32 = 1 << 24;
     /// `ssao`.
     pub const SSAO: u32 = 1 << 25;
     /// `view_aspect` and `ui_layout` (widescreen).
     pub const WIDESCREEN: u32 = 1 << 26;
+    /// `temporal_aa`.
+    pub const TEMPORAL_AA: u32 = 1 << 27;
+    /// `spatial_aa`.
+    pub const SPATIAL_AA: u32 = 1 << 28;
+    /// `sharpen`.
+    pub const SHARPEN: u32 = 1 << 29;
+    /// `color_grade`.
+    pub const COLOR_GRADE: u32 = 1 << 30;
     /// Every knob [`super::OptionsState::pin_retail`] writes.
     pub const RETAIL: u32 = CAMERA_DISTANCE
         | PRECISE_MOVEMENT
@@ -1446,7 +1563,13 @@ pub mod options_pin {
         | OCCLUSION_FADE
         | BLOOM
         | SSAO
-        | WIDESCREEN;
+        | WIDESCREEN
+        | TEMPORAL_AA
+        | SPATIAL_AA
+        | SHARPEN
+        | COLOR_GRADE
+        | DISPLAY_FILTER
+        | TEXTURE_FILTER;
 }
 
 /// Session-only overrides of persisted options, and what to persist under
@@ -1650,6 +1773,43 @@ mod tests {
         assert!(!back.precise_movement, "a chosen off stays off");
     }
 
+    /// Every knob's pin bit is its own, none lands on a retail row's, and
+    /// [`options_pin::RETAIL`] is exactly the knob bits.
+    #[test]
+    fn option_pin_bits_are_distinct() {
+        use options_pin::*;
+        let knobs = [
+            CAMERA_DISTANCE,
+            PRECISE_MOVEMENT,
+            REDUCE_FLASHING,
+            STATIC_WINDOW,
+            VIEW_WINDOW,
+            VOLUMETRIC_FOG,
+            ENHANCED_LIGHTING,
+            LIGHT_SHADOWS,
+            OCCLUSION_FADE,
+            DISPLAY_FILTER,
+            TEXTURE_FILTER,
+            BLOOM,
+            SSAO,
+            WIDESCREEN,
+            TEMPORAL_AA,
+            SPATIAL_AA,
+            SHARPEN,
+            COLOR_GRADE,
+        ];
+        let rows = OptionsSetting::ALL
+            .iter()
+            .fold(0u32, |acc, s| acc | s.pin_bit());
+        let mut seen = rows;
+        for k in knobs {
+            assert_eq!(k.count_ones(), 1, "{k:#x}");
+            assert_eq!(seen & k, 0, "{k:#x} collides");
+            seen |= k;
+        }
+        assert_eq!(seen & !rows, RETAIL);
+    }
+
     #[test]
     fn pinned_options_report_no_retail_deviation() {
         let mut o = OptionsState::default();
@@ -1674,9 +1834,17 @@ mod tests {
         assert_eq!(o.retail_deviations().len(), 12);
         o.bloom = true;
         assert_eq!(o.retail_deviations().len(), 13);
+        o.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Taa;
+        assert_eq!(o.retail_deviations().len(), 14);
+        // The upscale ladder is the player's machine, like the render scale.
+        o.temporal_aa_quality = legaia_engine_camera::temporal_aa::UpscaleQuality::Performance;
+        assert_eq!(o.retail_deviations().len(), 14);
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Xbr;
+        assert_eq!(o.retail_deviations().len(), 15);
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Nearest;
         // The render scale is the player's machine, like the window size.
         o.render_scale = legaia_engine_camera::widescreen::RenderScale::X2;
-        assert_eq!(o.retail_deviations().len(), 13);
+        assert_eq!(o.retail_deviations().len(), 14);
         let rows = (o.battle_camera, o.field_move, o.audio);
         o.pin_retail();
         assert!(o.retail_deviations().is_empty());
@@ -1696,6 +1864,29 @@ mod tests {
         assert_eq!(o.camera_distance, CameraDistance::Farther);
         assert_eq!(o.cycle_camera_distance(), CameraDistance::Retail);
         assert_eq!(o.cycle_camera_distance(), CameraDistance::Far);
+    }
+
+    #[test]
+    fn temporal_aa_defaults_off_and_persists_its_mode_and_quality() {
+        use legaia_engine_camera::temporal_aa::{TemporalAa, UpscaleQuality};
+        let opts = OptionsState::default();
+        assert_eq!(opts.temporal_aa, TemporalAa::Off);
+        let old: OptionsState = toml::from_str("muted = true\n").unwrap();
+        assert_eq!(old.temporal_aa, TemporalAa::Off);
+        let on = OptionsState {
+            temporal_aa: TemporalAa::Dlss,
+            temporal_aa_quality: UpscaleQuality::Balanced,
+            ..OptionsState::default()
+        };
+        let text = toml::to_string(&on).unwrap();
+        assert!(text.contains("temporal_aa = \"dlss\""), "{text}");
+        let back: OptionsState = toml::from_str(&text).unwrap();
+        assert_eq!(back.temporal_aa, TemporalAa::Dlss);
+        assert_eq!(back.temporal_aa_quality, UpscaleQuality::Balanced);
+        let mut pinned = back.clone();
+        pinned.pin_retail();
+        assert_eq!(pinned.temporal_aa, TemporalAa::Off);
+        assert_eq!(pinned.temporal_aa_quality, UpscaleQuality::Balanced);
     }
 
     /// Enhanced lighting defaults on under the scene's own mood, and an
@@ -1730,6 +1921,74 @@ mod tests {
         let mut pinned = back.clone();
         pinned.pin_retail();
         assert!(!pinned.bloom);
+    }
+
+    /// The spatial post-processing knobs default off, persist by name, read
+    /// as off from a file written before they existed, are each a retail
+    /// deviation, and the retail pin clears them.
+    #[test]
+    fn post_fx_knobs_default_off_persist_and_pin() {
+        use legaia_engine_camera::post_fx::{ColorGrade, SpatialAa};
+        let opts = OptionsState::default();
+        assert_eq!(
+            (opts.spatial_aa, opts.sharpen, opts.color_grade),
+            (SpatialAa::Off, 0, ColorGrade::Off)
+        );
+        let old: OptionsState = toml::from_str("muted = true\n").unwrap();
+        assert_eq!(old.spatial_aa, SpatialAa::Off);
+        let chose_smaa: OptionsState = toml::from_str("spatial_aa = \"smaa\"\n").unwrap();
+        assert_eq!(chose_smaa.spatial_aa, SpatialAa::Smaa);
+        let on = OptionsState {
+            spatial_aa: SpatialAa::Smaa,
+            sharpen: 40,
+            color_grade: ColorGrade::CrtGamma,
+            ..opts
+        };
+        let text = toml::to_string(&on).unwrap();
+        assert!(text.contains("spatial_aa = \"smaa\"") && text.contains("color_grade = \"crt\""));
+        let back: OptionsState = toml::from_str(&text).unwrap();
+        assert_eq!(back, on);
+        let dev = back.retail_deviations();
+        for k in ["spatial_aa", "sharpen", "color_grade"] {
+            assert!(dev.contains(&k), "{k}");
+        }
+        let mut pinned = back.clone();
+        pinned.pin_retail();
+        assert_eq!(
+            (pinned.spatial_aa, pinned.sharpen, pinned.color_grade),
+            (SpatialAa::Off, 0, ColorGrade::Off)
+        );
+        // An unknown preset name drops that row alone.
+        let lenient = OptionsState::from_toml_lenient("color_grade = \"sepia\"\nsharpen = 20\n");
+        assert_eq!(
+            (lenient.color_grade, lenient.sharpen),
+            (ColorGrade::Off, 20)
+        );
+    }
+
+    /// The display filter defaults off, an options file written before the
+    /// knob existed reads it as off, a chosen filter persists by its label,
+    /// and the retail pin turns it off.
+    #[test]
+    fn display_filter_defaults_off_persists_and_pins_off() {
+        use legaia_engine_camera::display_filter::DisplayFilter;
+        let opts = OptionsState::default();
+        assert_eq!(opts.display_filter, DisplayFilter::Off);
+        let old: OptionsState = toml::from_str("muted = true\n").unwrap();
+        assert_eq!(old.display_filter, DisplayFilter::Off);
+        let on = OptionsState {
+            display_filter: DisplayFilter::Crt,
+            ..opts
+        };
+        let text = toml::to_string(&on).unwrap();
+        assert!(text.contains("display_filter = \"crt\""), "{text}");
+        let back: OptionsState = toml::from_str(&text).unwrap();
+        assert_eq!(back.display_filter, DisplayFilter::Crt);
+        assert!(back.retail_deviations().contains(&"display_filter"));
+        let mut pinned = back.clone();
+        pinned.pin_retail();
+        assert_eq!(pinned.display_filter, DisplayFilter::Off);
+        assert!(!pinned.retail_deviations().contains(&"display_filter"));
     }
 
     /// SSAO defaults on, an options file written before the knob existed
@@ -1806,6 +2065,8 @@ mod tests {
         let mut o = OptionsState::default();
         o.pin_retail();
         o.bloom = true;
+        o.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Dlss;
+        o.display_filter = legaia_engine_camera::display_filter::DisplayFilter::Lcd;
         o.volumetric_fog = true;
         o.lighting_time_of_day = "night".to_string();
         o.bgm_volume = 3;
@@ -1815,7 +2076,9 @@ mod tests {
         assert_eq!(o.lighting_time_of_day, d.lighting_time_of_day);
         assert_eq!(o.light_shadows, d.light_shadows);
         assert_eq!(o.bloom, d.bloom);
+        assert_eq!(o.display_filter, d.display_filter);
         assert_eq!(o.ssao, d.ssao);
+        assert_eq!(o.temporal_aa, d.temporal_aa);
         assert_eq!(o.volumetric_fog, d.volumetric_fog);
         assert_eq!(o.occlusion_fade, d.occlusion_fade);
         assert_eq!(o.camera_distance, d.camera_distance);

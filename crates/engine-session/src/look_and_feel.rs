@@ -64,6 +64,14 @@ fn look_options(
         legaia_engine_camera::widescreen::ViewAspect,
         bool,
         legaia_engine_camera::widescreen::UiLayoutPreset,
+        legaia_engine_camera::temporal_aa::TemporalAa,
+    ),
+    (
+        legaia_engine_camera::post_fx::SpatialAa,
+        u8,
+        legaia_engine_camera::post_fx::ColorGrade,
+        legaia_engine_camera::display_filter::DisplayFilter,
+        legaia_engine_camera::texture_filter::TextureFilter,
     ),
 ) {
     (
@@ -83,7 +91,19 @@ fn look_options(
             o.retail_view_window,
             o.retail_static_window,
         ),
-        (o.view_aspect, o.pillarbox_cutscenes, o.ui_layout),
+        (
+            o.view_aspect,
+            o.pillarbox_cutscenes,
+            o.ui_layout,
+            o.temporal_aa,
+        ),
+        (
+            o.spatial_aa,
+            o.sharpen,
+            o.color_grade,
+            o.display_filter,
+            o.texture_filter,
+        ),
     )
 }
 
@@ -142,6 +162,9 @@ mod tests {
             LookAndFeel::Enhanced,
             "machine, not look"
         );
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Bilinear;
+        assert_eq!(look_and_feel(&o, &s), LookAndFeel::Custom);
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Nearest;
         o.bloom ^= true;
         assert_eq!(look_and_feel(&o, &s), LookAndFeel::Custom);
         assert!(toggle_original(&mut s));

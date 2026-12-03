@@ -266,6 +266,7 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Display | Resolution: Window, Native 240p, 2x, 3x, 4x (`--render-scale`) | `legaia-options.toml` | - | Window |
 | Display | Pillarbox cutscenes (`--pillarbox-cutscenes`) | `legaia-options.toml` | - | off |
 | Display | UI layout: Original, Wide, Wide Large (`--ui-layout`) | `legaia-options.toml` | - | Wide Large |
+| Display | Display filter: Off, Sharp bilinear, Scanlines, CRT, LCD (`--display-filter`) | `legaia-options.toml` | - | off |
 | Display | Menu colours (System, Light, Dark) | `legaia-options.toml` | - | System |
 | Display | Camera distance (retail, far, farther) | `legaia-options.toml` | `T` | far |
 | Display | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |
@@ -274,6 +275,12 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Enhancements | Lamp shadows | `legaia-options.toml` | `Y` | on |
 | Enhancements | Bloom | `legaia-options.toml` | `F10` | off |
 | Enhancements | Ambient occlusion | `legaia-options.toml` | `Home` | on |
+| Enhancements | Temporal AA: off, TAA or DLSS (`--temporal-aa`) | `legaia-options.toml` | `Insert` | off |
+| Enhancements | Upscale quality: Native (DLAA), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
+| Enhancements | Anti-aliasing (off, FXAA, SMAA; `--spatial-aa`) | `legaia-options.toml` | - | off |
+| Enhancements | Sharpening (0-100%; `--sharpen`) | `legaia-options.toml` | - | off |
+| Enhancements | Colour grade (off, vivid, warm, cool, CRT gamma; `--color-grade`) | `legaia-options.toml` | - | off |
+| Enhancements | Texture filter: Nearest, Bilinear, xBR (`--texture-filter`) | `legaia-options.toml` | - | Nearest |
 | Enhancements | Ground fog | `legaia-options.toml` | `F9` | off |
 | Enhancements | See-through walls | `legaia-options.toml` | `F4` | on |
 | Enhancements | Smooth motion: cameras, walking, townsfolk and their animations, and the map screen move every frame (off = `--no-smooth-motion`) | `launcher.toml` | - | on |
@@ -603,6 +610,7 @@ enhancement has a retail-faithful off position
 | `F9` | Volumetric ground fog | off, remembered | `--no-volumetric-fog` |
 | `F10` | Bloom: lamps, glowing props, lit windows and bright sky glow softly, stronger at night | off, remembered | - |
 | `Home` | Ambient occlusion: soft contact shadows where walls meet floors and at characters' feet | on, remembered | `--no-ssao` |
+| `Insert` | Temporal anti-aliasing: off, TAA, DLSS (DLSS needs a DLSS build and an NVIDIA RTX card, and runs TAA otherwise; the page offers off and TAA) | off, remembered | `--temporal-aa off\|taa\|dlss` |
 | `R` | Free-angle movement | on (off is retail 4/8-way movement), remembered | - |
 | `T` | Camera distance preset: retail, far, farther | far, remembered | - |
 | `F3` | Wide debug orbit camera | off | - |

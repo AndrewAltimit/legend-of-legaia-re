@@ -40,6 +40,9 @@ pub struct LaunchFidelity {
     /// Screen-space ambient occlusion (`--no-ssao` turns it off for the
     /// session).
     pub ssao: bool,
+    /// `--spatial-aa` / `--sharpen` / `--color-grade`: the spatial
+    /// post-processing knobs for the session, over the persisted options.
+    pub post_fx: PostFxLaunch,
     /// Pin every persisted engine-only option to its retail value for the
     /// session (`OptionsState::pin_retail`): the framing, the movement
     /// decode, the photosensitivity slew, the tile windows.
@@ -53,6 +56,17 @@ pub struct LaunchFidelity {
     /// fidelity: carried here so the one launch value reaches the window,
     /// and left at its default by both constructors below.
     pub window: WindowLaunch,
+}
+
+/// `play-window`'s spatial post-processing launch flags. `None` takes the
+/// persisted option (`OptionsState::spatial_aa` / `sharpen` /
+/// `color_grade`); a given value is pinned for the session, the way
+/// `--no-ssao` pins its knob, so it is not written back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PostFxLaunch {
+    pub spatial_aa: Option<legaia_engine_camera::post_fx::SpatialAa>,
+    pub sharpen: Option<u8>,
+    pub color_grade: Option<legaia_engine_camera::post_fx::ColorGrade>,
 }
 
 /// `play-window`'s window launch flags: `--fullscreen` / `--windowed` and
@@ -74,6 +88,18 @@ pub struct WindowLaunch {
     /// session (`OptionsState::ui_layout` otherwise; a scripted run's is
     /// *Original*).
     pub ui_layout: Option<legaia_engine_camera::widescreen::UiLayoutPreset>,
+    /// `--temporal-aa`: the temporal anti-aliasing backend for the session
+    /// (`OptionsState::temporal_aa` otherwise; a scripted run's is off).
+    pub temporal_aa: Option<legaia_engine_camera::temporal_aa::TemporalAa>,
+    /// `--temporal-aa-quality`: its upscale quality for the session.
+    pub temporal_aa_quality: Option<legaia_engine_camera::temporal_aa::UpscaleQuality>,
+    /// `--display-filter`: the display filter for the session
+    /// (`OptionsState::display_filter` otherwise; never under `--retail`).
+    pub display_filter: Option<legaia_engine_camera::display_filter::DisplayFilter>,
+    /// `--texture-filter`: the 3D scene's texture filter for the session
+    /// (`OptionsState::texture_filter` otherwise; a scripted run's is
+    /// nearest).
+    pub texture_filter: Option<legaia_engine_camera::texture_filter::TextureFilter>,
 }
 
 impl WindowLaunch {
@@ -92,6 +118,45 @@ impl WindowLaunch {
             render_scale: None,
             pillarbox_cutscenes: false,
             ui_layout: None,
+            temporal_aa: None,
+            temporal_aa_quality: None,
+            display_filter: None,
+            texture_filter: None,
+        }
+    }
+
+    /// With the `--temporal-aa` / `--temporal-aa-quality` overrides.
+    pub fn with_temporal_aa(
+        self,
+        temporal_aa: Option<legaia_engine_camera::temporal_aa::TemporalAa>,
+        temporal_aa_quality: Option<legaia_engine_camera::temporal_aa::UpscaleQuality>,
+    ) -> Self {
+        Self {
+            temporal_aa,
+            temporal_aa_quality,
+            ..self
+        }
+    }
+
+    /// With the `--display-filter` override.
+    pub fn with_display_filter(
+        self,
+        display_filter: Option<legaia_engine_camera::display_filter::DisplayFilter>,
+    ) -> Self {
+        Self {
+            display_filter,
+            ..self
+        }
+    }
+
+    /// With the `--texture-filter` override.
+    pub fn with_texture_filter(
+        self,
+        texture_filter: Option<legaia_engine_camera::texture_filter::TextureFilter>,
+    ) -> Self {
+        Self {
+            texture_filter,
+            ..self
         }
     }
 
@@ -140,6 +205,7 @@ impl LaunchFidelity {
             occlusion_fade: true,
             volumetric_fog: true,
             ssao: true,
+            post_fx: PostFxLaunch::default(),
             retail: false,
             psx_render: false,
             window: WindowLaunch::default(),
@@ -160,6 +226,7 @@ impl LaunchFidelity {
             occlusion_fade: false,
             volumetric_fog: false,
             ssao: false,
+            post_fx: PostFxLaunch::default(),
             retail: true,
             psx_render: false,
             window: WindowLaunch::default(),
@@ -1950,6 +2017,8 @@ pub(super) fn key_from_name(name: &str) -> Option<KeyCode> {
         "F10" => KeyCode::F10,
         // The SSAO toggle (`option_keys::key_ssao`).
         "HOME" => KeyCode::Home,
+        // The temporal-AA cycle (`option_keys::key_temporal_aa`).
+        "INSERT" => KeyCode::Insert,
         // The hotkey help panel (`help_key`): `F12`, or the `?` key.
         "F12" => KeyCode::F12,
         // The pack reload (`window::pack_reload`).
@@ -2163,6 +2232,7 @@ mod key_script_tests {
         names.push("PageUp".to_string());
         names.push("PageDown".to_string());
         names.push("Home".to_string());
+        names.push("Insert".to_string());
         names.push("Delete".to_string());
         names.push("Backspace".to_string());
         names.push("-".to_string());
@@ -2342,5 +2412,28 @@ mod ssao_launch_tests {
             super::key_from_name("HOME"),
             Some(winit::keyboard::KeyCode::Home)
         );
+    }
+}
+
+#[cfg(test)]
+mod display_filter_launch_tests {
+    use super::{LaunchFidelity, WindowLaunch};
+    use legaia_engine_camera::display_filter::DisplayFilter;
+
+    /// No launch names a display filter unless `--display-filter` does, and
+    /// the retail pin lowers a persisted one: a retail-compare child and a
+    /// replay present the unfiltered frame.
+    #[test]
+    fn the_display_filter_is_a_session_override_and_retail_pins_it_off() {
+        assert_eq!(LaunchFidelity::retail().window.display_filter, None);
+        assert_eq!(LaunchFidelity::enhanced().window.display_filter, None);
+        let w = WindowLaunch::default().with_display_filter(Some(DisplayFilter::Crt));
+        assert_eq!(w.display_filter, Some(DisplayFilter::Crt));
+        let mut o = legaia_engine_menus::options::OptionsState {
+            display_filter: DisplayFilter::Scanlines,
+            ..Default::default()
+        };
+        o.pin_retail();
+        assert_eq!(o.display_filter, DisplayFilter::Off);
     }
 }

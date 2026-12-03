@@ -33,6 +33,11 @@ impl LegaiaRuntime {
             return String::new();
         }
         if apply_options_hotkey(&mut self.options_state, hotkey) {
+            // DLSS is native-only: the page's `Insert` cycles off / TAA.
+            if self.options_state.temporal_aa == legaia_engine_camera::temporal_aa::TemporalAa::Dlss
+            {
+                self.options_state.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Off;
+            }
             self.persist_and_apply_options();
         }
         hotkey.id().to_string()

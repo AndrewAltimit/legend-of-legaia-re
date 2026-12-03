@@ -57,6 +57,9 @@ pub enum HostHotkey {
     /// `Home`: the screen-space ambient occlusion enhancement and the contact
     /// shadows folded into it ([`OptionsState::ssao`]).
     AmbientOcclusion,
+    /// `Insert`: cycle temporal anti-aliasing off / TAA / DLSS
+    /// ([`OptionsState::temporal_aa`]).
+    TemporalAa,
     /// `End`: reload the active expansion pack from where it came from (the
     /// native window's `--expansion` folder or bundle, the play page's pack
     /// library) and re-enter the pack map the player is on, where they stand.
@@ -74,7 +77,7 @@ pub enum HostHotkey {
 }
 
 /// Every hotkey with its `KeyboardEvent.code`.
-pub const HOST_HOTKEYS: [(HostHotkey, &str); 18] = [
+pub const HOST_HOTKEYS: [(HostHotkey, &str); 19] = [
     (HostHotkey::DiagRows, "F1"),
     (HostHotkey::AudioMute, "F2"),
     (HostHotkey::DebugCamera, "F3"),
@@ -90,6 +93,7 @@ pub const HOST_HOTKEYS: [(HostHotkey, &str); 18] = [
     // --- lane L ---
     (HostHotkey::Bloom, "F10"),
     (HostHotkey::AmbientOcclusion, "Home"),
+    (HostHotkey::TemporalAa, "Insert"),
     (HostHotkey::ReloadPack, "End"),
     (HostHotkey::Screenshot, "PrintScreen"),
     (HostHotkey::QuickSave, "PageUp"),
@@ -132,6 +136,7 @@ impl HostHotkey {
             HostHotkey::PreciseMovement => "precise_movement",
             HostHotkey::Bloom => "bloom",
             HostHotkey::AmbientOcclusion => "ssao",
+            HostHotkey::TemporalAa => "temporal_aa",
             HostHotkey::ReloadPack => "reload_pack",
             HostHotkey::Screenshot => "screenshot",
             HostHotkey::QuickSave => "quick_save",
@@ -157,6 +162,7 @@ impl HostHotkey {
             HostHotkey::PreciseMovement => "Free-angle movement",
             HostHotkey::Bloom => "Bloom",
             HostHotkey::AmbientOcclusion => "Ambient occlusion",
+            HostHotkey::TemporalAa => "Temporal AA",
             HostHotkey::ReloadPack => "Reload pack",
             HostHotkey::Screenshot => "Screenshot",
             HostHotkey::QuickSave => "Quick save",
@@ -171,6 +177,7 @@ impl HostHotkey {
             "PrintScreen" => return "PrtSc",
             "PageUp" => return "PgUp",
             "PageDown" => return "PgDn",
+            "Insert" => return "Ins",
             _ => {}
         }
         code.strip_prefix("Key").unwrap_or(code)
@@ -277,6 +284,7 @@ pub fn apply_options_hotkey(opts: &mut OptionsState, hotkey: HostHotkey) -> bool
         HostHotkey::LightShadows => opts.light_shadows = !opts.light_shadows,
         HostHotkey::Bloom => opts.bloom = !opts.bloom,
         HostHotkey::AmbientOcclusion => opts.ssao = !opts.ssao,
+        HostHotkey::TemporalAa => opts.temporal_aa = opts.temporal_aa.stepped(1),
         HostHotkey::DiagRows
         | HostHotkey::DebugCamera
         | HostHotkey::CheatMaxAp
@@ -310,6 +318,7 @@ pub fn options_hotkey_state(opts: &OptionsState, hotkey: HostHotkey) -> Option<S
         HostHotkey::LightShadows => on_off(opts.light_shadows),
         HostHotkey::Bloom => on_off(opts.bloom),
         HostHotkey::AmbientOcclusion => on_off(opts.ssao),
+        HostHotkey::TemporalAa => opts.temporal_aa.display().to_string(),
         HostHotkey::DiagRows
         | HostHotkey::DebugCamera
         | HostHotkey::CheatMaxAp
@@ -480,6 +489,17 @@ mod tests {
         assert!(o.bloom);
         assert!(apply_options_hotkey(&mut o, HostHotkey::AmbientOcclusion));
         assert!(!o.ssao);
+        use legaia_engine_camera::temporal_aa::TemporalAa;
+        assert!(apply_options_hotkey(&mut o, HostHotkey::TemporalAa));
+        assert_eq!(o.temporal_aa, TemporalAa::Taa);
+        assert_eq!(
+            options_hotkey_state(&o, HostHotkey::TemporalAa).as_deref(),
+            Some("TAA")
+        );
+        assert!(apply_options_hotkey(&mut o, HostHotkey::TemporalAa));
+        assert!(apply_options_hotkey(&mut o, HostHotkey::TemporalAa));
+        assert_eq!(o.temporal_aa, TemporalAa::Off);
+        assert_eq!(HostHotkey::TemporalAa.key_label(), "Ins");
         let before = o.clone();
         assert!(!apply_options_hotkey(&mut o, HostHotkey::DebugCamera));
         assert_eq!(o, before);

@@ -63,6 +63,17 @@ impl PlayWindowApp {
         let ssao_on_frame =
             legaia_engine_session::ssao_scope::ssao_applies(&self.session.host.world);
         r.set_ssao_camera(ssao_on_frame.then_some(ssao_cam));
+        // Temporal AA reprojects through the same camera, and drops its
+        // history when the mode or the scene changes.
+        r.set_temporal_scene({
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            self.session.host.world.mode.name().hash(&mut h);
+            if let Some(s) = self.session.host.scene.as_ref() {
+                s.name.hash(&mut h);
+            }
+            h.finish()
+        });
         // The stage model's Y flip hands the camera retail Y-down points,
         // which the contact shadows' key-light aim needs to know.
         r.set_ssao_camera_y_down(battle);

@@ -525,6 +525,10 @@ fn main() -> Result<()> {
             action_movement,
             no_occlusion_fade,
             no_ssao,
+            spatial_aa,
+            sharpen,
+            color_grade,
+            texture_filter,
             no_volumetric_fog,
             psx_render,
             fullscreen,
@@ -533,9 +537,12 @@ fn main() -> Result<()> {
             aspect,
             no_widescreen,
             render_scale,
+            temporal_aa,
+            temporal_aa_quality,
             pillarbox_cutscenes,
             ui_layout,
             ui_layout_file,
+            display_filter,
             retail,
             learn_spell,
             set_flag,
@@ -629,7 +636,8 @@ fn main() -> Result<()> {
                             render_scale,
                         )
                         .with_pillarbox(pillarbox_cutscenes)
-                        .with_ui_layout(ui_layout),
+                        .with_ui_layout(ui_layout)
+                        .with_temporal_aa(temporal_aa, temporal_aa_quality),
                     ..window::LaunchFidelity::retail()
                 }
             } else {
@@ -680,6 +688,11 @@ fn main() -> Result<()> {
                     },
                     occlusion_fade: !no_occlusion_fade,
                     ssao: !no_ssao,
+                    post_fx: window::PostFxLaunch {
+                        spatial_aa,
+                        sharpen,
+                        color_grade,
+                    },
                     volumetric_fog: !no_volumetric_fog,
                     retail: false,
                     psx_render,
@@ -693,7 +706,10 @@ fn main() -> Result<()> {
                             render_scale,
                         )
                         .with_pillarbox(pillarbox_cutscenes)
-                        .with_ui_layout(ui_layout),
+                        .with_ui_layout(ui_layout)
+                        .with_temporal_aa(temporal_aa, temporal_aa_quality)
+                        .with_display_filter(display_filter)
+                        .with_texture_filter(texture_filter),
                 }
             },
             window::DebugSeeds::from_args(&learn_spell, &set_flag, resume_save)?

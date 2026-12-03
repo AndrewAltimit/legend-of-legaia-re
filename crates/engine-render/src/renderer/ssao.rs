@@ -148,11 +148,13 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) front_facing: bool) -> @loc
     }
     let tsb = in.cba_tsb.y;
     let cba = in.cba_tsb.x;
-    var word = fetch_vram_word(psx_texel_uv(in.uv_affine, uv_dx, uv_dy, in.prim_bary, bary_dx, bary_dy), cba, tsb);
-    if u.palette.w > 0.5 && palette_law_reaches(cba, tsb) {
-        word = palette_law_word(word);
-    }
-    if bgr555_to_rgba(word).a <= 0.0 {
+    let tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
+    let texel = sample_prim_texel(
+        psx_texel_uv(tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy),
+        tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, cba, tsb, u.palette.w > 0.5,
+    );
+    let word = texel.word;
+    if texel.color.a <= 0.0 {
         discard;
     }
     if u.flags.y >= 0.5 && ((tsb & 0x8000u) != 0u || u.flags.y >= 1.5)
@@ -829,13 +831,17 @@ impl Renderer {
         self.ssao_debug.set(enable);
     }
 
-    /// Whether this frame runs SSAO: on, a camera staged and a usable
-    /// projection. Builds the pass and sizes its targets, and writes the
-    /// frame blocks.
-    pub(super) fn ssao_stage(&self, scene_vp: Option<(u32, u32, u32, u32)>) -> bool {
-        let Some(k) = ssao_gate(self.ssao_on.get(), self.ssao_camera.get()) else {
-            return false;
-        };
+    /// Whether this frame runs SSAO: on (or its G-buffer wanted by the
+    /// temporal pass, `want_gbuf`), a camera staged and a usable projection.
+    /// Builds the pass and sizes its targets, and writes the frame blocks.
+    /// `Some(true)` runs the whole pass, `Some(false)` the pre-pass alone.
+    pub(super) fn ssao_stage(
+        &self,
+        scene_vp: Option<(u32, u32, u32, u32)>,
+        want_gbuf: bool,
+    ) -> Option<bool> {
+        let full = self.ssao_on.get();
+        let k = ssao_gate(full || want_gbuf, self.ssao_camera.get())?;
         let mut slot = self.ssao_pass.borrow_mut();
         let pass = slot.get_or_insert_with(|| SsaoPass::new(self));
         let (w, h) = self.target_size();
@@ -884,17 +890,25 @@ impl Renderer {
         for (buf, b) in pass.ubufs.iter().zip(blocks) {
             self.queue.write_buffer(buf, 0, bytemuck::cast_slice(&[b]));
         }
-        true
+        Some(full)
     }
 
-    /// Encode the pre-pass and the AO + blur passes for `scene`, ahead of
-    /// the main pass. The pre-pass borrows the main depth target, which the
-    /// main pass clears again.
+    /// The pre-pass G-buffer (`w` = linear view depth), the temporal pass's
+    /// motion source. `None` before the pass is built.
+    pub(super) fn ssao_gbuf_view(&self) -> Option<wgpu::TextureView> {
+        let slot = self.ssao_pass.borrow();
+        slot.as_ref()?.targets.as_ref().map(|t| t.gbuf_view.clone())
+    }
+
+    /// Encode the pre-pass and (with `full`) the AO + blur passes for
+    /// `scene`, ahead of the main pass. The pre-pass borrows the main depth
+    /// target, which the main pass clears again.
     pub(super) fn encode_ssao_passes(
         &self,
         enc: &mut wgpu::CommandEncoder,
         scene: &Scene<'_>,
         scene_vp: Option<(u32, u32, u32, u32)>,
+        full: bool,
     ) {
         let slot = self.ssao_pass.borrow();
         let Some(pass) = slot.as_ref() else {
@@ -953,6 +967,9 @@ impl Renderer {
                     rp.draw_indexed(0..draw.mesh.index_count, 0, 0..1);
                 }
             }
+        }
+        if !full {
+            return;
         }
         SsaoPass::fullscreen(enc, &pass.ao, &t.bg_ao, &t.a_view);
         SsaoPass::fullscreen(enc, &pass.blur, &t.bg_h, &t.b_view);

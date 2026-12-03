@@ -235,7 +235,7 @@ itself is the GPU's 5-bit arithmetic too, on the console's rule or the
 PCSX-Redux instrument's, and the native target presents and captures the
 frame as the 15-bit framebuffer it models (`fs_scanout15`). The play page's PSX
 target copies its frame to the canvas through the same readout, on the same gate:
-no SSAO, no bloom, no fog drawn over the frame. Read raw, a blended pixel keeps the
+no SSAO, no bloom, no spatial post-processing, no fog drawn over the frame. Read raw, a blended pixel keeps the
 background's low bits and stands up to seven levels off the window's; on the host
 pair's `cast` scene at a 4-level threshold the share of pixels apart is under 3%
 through the readout against about 17% read raw. The instrument stays the window's alone: the page scores
@@ -283,6 +283,10 @@ times the CSS width) that the layout offers, and the rest of the column, or of
 the screen in fullscreen, stays letterbox (`fitPixelExact` in
 [`play.html`](../../site/_content/play.html)). Stretched to the layout's width,
 a stage pixel came out two or three device pixels wide by turns.
+
+A display filter replaces the nearest-neighbour blit and fills the window at
+the frame's aspect ([display filter](#display-filter-enhancement-not-retail));
+the capture still reads the native frame itself.
 
 Off PSX mode the same target serves one presentation case
 (`fill_target_for`): a window just short of a whole step of the stage - at
@@ -981,6 +985,355 @@ requires them to agree.
 **Cost.** One full-resolution composite pass plus five passes over a
 sixteenth of the pixels; on the page, one extra resolve blit. Nothing on the
 CPU beyond two uniform writes a frame.
+
+## Temporal anti-aliasing and upscaling (enhancement, NOT retail)
+
+`Renderer::set_temporal_aa(TemporalAa::Taa)` accumulates the 3D half of the
+frame over time: each frame is drawn with its projection nudged by a
+different sub-pixel offset, and a resolve blends it into a history
+reprojected through the camera, so edges, fences, railings and foliage stop
+crawling. **Off by default, and off IS the frame without it**: no jitter is
+staged (the clip matrices are not even multiplied by an identity), no target
+or pass is built, and the frame is the one it always was. PSX mode never
+runs it - its vertex snap and dither are retail's own picture - and neither
+does any frame that is not a `RenderTarget::Scene`. `play-window` and the
+play page take it from the persisted `temporal_aa` option (`Insert` cycles
+off / TAA / DLSS, `--temporal-aa`, the launcher's and the `F12` panel's
+*Temporal AA* row, the page's selector); `--retail` and Retail-faithful pin
+it off, and a scripted capture draws without it unless the flag names it.
+
+**Where it sits.** The 3D draws, the SSAO apply, the blend pass, the glow
+sprites, the volumetric fog and the bloom composite all land on an offscreen
+target; the resolve then writes the spatial chain's input (or, with the chain
+off, the presented target), and every
+screen-space layer (the attached-light pools, sprites, text, the composited
+ordering-table tail) draws after it, so the HUD never ghosts. A later
+spatial pass takes the resolved colour as it stands.
+
+**Internal resolution (TAAU).** The frame target is still the one the
+resolution machinery picks (`RenderScale`, the native target): the temporal
+pass never changes what the HUD or the window draw at. The upscale quality
+(`OptionsState::temporal_aa_quality`, `--temporal-aa-quality`) draws the 3D
+half in an *internal rect*, the shown scene rect scaled about the target's
+origin by `UpscaleQuality::ratio` (DLSS's ladder: 1, 1/1.5, 1/1.72, 1/2,
+1/3), inside the same target-sized colour, depth and G-buffer textures; the
+pixel-space terms the scene shaders derive from the target size (the
+screen-centred pool, the occlusion-fade focus) scale with it. At Native the
+internal rect is the shown one and the pass is plain TAA.
+
+**De-jittered texture sampling.** The textures are point-sampled, carry no
+mips and are magnified several times over, so a jitter that moved which
+texel each pixel reads would have the history converge on a box-filtered
+texture: hard texel detail averaged away, the frame visibly softer than with
+no anti-aliasing. The textured scene entries (`fs_main`, the blend pass, the
+SSAO pre-pass) therefore take their texel at the *unjittered* pixel
+(`taa_dejittered` in `shaders/vram_mesh.rs`): the jitter `j` (pixels, `+y`
+down, staged in the per-frame scene-lights block as `taa_jitter`) moved the
+geometry by `j`, so the attributes the unjittered frame has at a pixel are
+the jittered frame's at `p + j`, and the UV and the corner weights the texel
+rule and the texture filters bound the primitive by both step to
+`v + dpdx(v) * j.x + dpdy(v) * j.y` before any page or window wrapping and
+before the filter. A pixel then reads the same texel every frame while the
+coverage - the geometry's edges - still moves with the jitter and is
+anti-aliased. With the temporal pass off the word is zero and the entries
+take the fragment untouched; the single-mesh pipelines, never jittered,
+carry a zero stub. The page's twin is the `u_taa_jitter` uniform in
+`site/js/webgl-shaders.js` (its `dFdy` runs a row up, so the row term
+flips), and `texture_filter_parity` holds both hosts' `taa_unjittered` to
+the unjittered triangle's attributes.
+
+**The passes** (`renderer/temporal_aa.rs`):
+
+1. **prep** - at the internal size: the colour copied out of the internal
+   rect, the motion vectors, and an inverted depth an upscaler can take;
+2. **resolve** - at the shown rect: the current frame's colour - at Native
+   the pixel itself, whose texel is already the unjittered one; below Native
+   a Gaussian-weighted 3x3 gather of the internal pixels around each shown
+   pixel (accounting for the jitter: the pixel centre `c` shows the scene
+   point `c - jitter`) - the history through
+   a five-tap Catmull-Rom at the reprojected position, clipped to the 3x3
+   neighbourhood's YCoCg variance box (`CLIP_GAMMA` standard deviations,
+   bounded by its min/max), and blended with a luminance-weighted share of
+   the current frame that grows from `ALPHA_MIN` to `ALPHA_MAX` with the
+   pixel's motion; when upsampling, a shown pixel no internal sample landed
+   near leans further on the history. Written to the presented target and
+   the next history (ping-pong `Rgba16Float`).
+
+**Motion vectors are the camera's.** The SSAO pre-pass G-buffer's `w` (linear
+view depth; run alone when SSAO itself is off) and the unjittered pixel give
+the world point through the current camera with its `z` row replaced
+(`legaia_render_kernels::temporal_aa::reproject_basis`): the draw-order depth
+tricks move clip `z` and never `w`, so the hardware depth would misplace the
+field ground. The previous camera puts the point where it stood. A moving
+actor's own motion is not in the vectors - per-draw previous transforms would
+need a velocity attachment on every scene pipeline - so its pixels lean on
+the neighbourhood clip: a faint softening on a fast-moving body, not a
+trail. Semi-transparent prims take the motion of what is behind them. The
+camera is the one the hosts stage for SSAO (`set_ssao_camera`); a minigame
+venue stages none, and its frames resolve with zero motion.
+
+**The history is dropped** (the resolve takes the current gather alone) on a
+camera cut (`camera_cut`: the view axis turned past 25 degrees or the zoom
+changed past 15 percent), a changed target, rect, ratio or backend, a frame
+that ran no temporal pass, a changed scene (`set_temporal_scene`, which the
+hosts key on the mode and the scene name), and `reset_temporal_history`. The
+bookkeeping is `TemporalTracker`, shared with the page.
+
+**Upscaler backends.** `Dlss` hands the prep pass's outputs (colour, inverted
+depth, motion, jitter, reset, render and output size) to a `TemporalUpscaler`
+in place of the resolve, and blits its output onto the shown rect. The trait
+is the seam a backend plugs into, so the TAA plumbing never names a vendor
+type; where no backend is built in or it fails to come up, `Dlss` resolves
+with TAA and the settings rows say why
+(`legaia_engine_render::dlss_unavailable_reason`).
+
+The one backend today is NVIDIA DLSS Super Resolution (`renderer/dlss.rs`,
+the default-off `dlss` feature over `dlss_wgpu`). On a `dlss` build the window
+opens its device through `dlss_wgpu` (a Vulkan instance and device carrying
+NGX's extensions, on an NVIDIA adapter) and starts NGX, falling back to the
+ordinary device when a step fails. The feature is created with
+`LowResolutionMotionVectors | InvertedDepth`; the motion is scaled from
+render-rect UV to render pixels, the render size is the engine's ladder held
+inside the range NGX accepts for the mode (Native maps to DLAA), and the
+jitter goes over as the offset the projection moved the geometry by. NGX
+keeps its own history; the renderer only blits its output onto the shown
+rect. Building, the SDK and the runtime library:
+[engine-shell README](../../crates/engine-shell/README.md#dlss-builds).
+
+The browser play page draws the same law through `site/js/webgl-taa.js`, at
+its canvas size (no upscale; DLSS is native-only): the scene pass jitters
+its view-projection by the engine's packet (`play_taa_frame`), the SSAO
+pre-pass fills the G-buffer (a G-buffer-only packet word when SSAO is off),
+and after the fog and bloom the pass blits the frame, builds the motion,
+resolves into a half-float history and copies it back. GL's rows run
+bottom-up; the page's texel helpers flip them so the shared functions work
+in top-down pixels, and the scene pass hands the textured fragment the
+packet's jitter for its de-jittered texel. The `taa_parity` test evaluates
+`taa_resolve` and `taa_motion` on both hosts through `shader_eval`, with the
+page's mocks flipped, and the native motion against the kernel.
+
+**Cost.** One prep pass and one resolve pass at the shown size (nine colour
+and five motion texel loads, five bilinear history taps per pixel), plus the
+SSAO pre-pass when SSAO is off; below Native the 3D half itself draws
+`ratio^2` of the pixels.
+
+## Spatial post-processing (enhancement, NOT retail)
+
+`Renderer::set_post_fx` takes three knobs that filter the resolved 3D frame:
+spatial anti-aliasing (`SpatialAa`: off, FXAA, SMAA), contrast-adaptive
+sharpening (`0..=100` percent) and a colour-grade preset (`ColorGrade`: off,
+vivid, warm, cool, CRT gamma). **Every knob off IS the frame without it**:
+`post_fx_scene_target` stages nothing, no target is built and the scene is
+the single pass it always was. A GPU test (`tests/post_fx_gpu.rs`) holds that
+gate. Every knob also defaults off in the persisted options on both play hosts:
+the point-sampled picture reads sharpest without anti-aliasing. PSX mode never runs the anti-aliasing
+(`PostFx::under_psx`, as it never runs temporal AA), `--retail` and
+`pin_retail` force all three off, and a scripted capture draws without
+anti-aliasing unless `--spatial-aa` names a mode.
+
+With any knob on, the scene half of a `RenderTarget::Scene` frame - the 3D
+draws, the glow sprites, the volumetric fog, bloom's composite when bloom is
+on and the temporal resolve when temporal AA is on - lands in the chain's
+offscreen input, and `renderer/post_fx.rs` carries it onto the presented
+target:
+
+1. **anti-aliasing** - FXAA after the 3.11 "quality" variant (preset 29 step
+   lengths, sub-pixel weight 0.5, so the game's magnified textures stay
+   crisp), one pass; or SMAA 1x at the reference HIGH preset, three passes:
+   luma edge detection into an `RG8` target, blend weights (the diagonal
+   and orthogonal line searches, corner rounding) into an `RGBA8` target,
+   and neighbourhood blending;
+2. **sharpening** - AMD FidelityFX RCAS: a five-tap cross whose negative
+   lobe is capped so the result cannot leave the cross's range, damped where
+   the cross reads as noise; the strength maps to RCAS's `exp2(-stops)`
+   weight (`rcas_sharpness`, 2 stops at the first notch to 0 at 100%);
+3. **colour grade** - `GradeParams`: a display exponent (CRT gamma is
+   `2.5 / 2.2`), a white-balance gain normalised to keep a grey's luma
+   (warm, cool), vibrance and saturation about the pixel's luma, and a
+   smoothstep contrast curve blended in (vivid).
+
+Sharpening and the grade share the closing pass; with neither on, the
+anti-aliasing pass writes the presented target itself. Under a render scale
+the chain runs on the frame target, before the magnify to the window. The
+screen-space layers draw afterwards, so the HUD and text are never filtered.
+
+SMAA reads two lookup tables, the area texture (160 x 560, `RG8`) and the
+search texture (64 x 16, `R8`). `legaia_render_kernels::post_fx` generates
+them from ports of the reference repository's `AreaTex.py` and `SearchTex.py`
+(MIT) instead of embedding them; only the area texture's 1x subsample slice
+is filled. With `SMAA_REFERENCE_DIR` naming a directory holding the
+reference `AreaTex.h` and `SearchTex.h`, a test compares both byte for byte.
+
+The browser play page draws the same passes through
+`site/js/webgl-post-fx.js`, after bloom and before the screen-prim layer: it
+blits the finished default framebuffer into a texture, as bloom does, and
+takes the settings packet (`play_post_fx_params`) and the two lookup tables
+(`play_smaa_area_tex`, `play_smaa_search_tex`) from the engine. The
+`post_fx_parity` test evaluates all five fragment stages on both hosts
+through `shader_eval` over every pixel of a synthetic frame, SMAA's second
+and third passes over the edges and weights the native pass before them
+produced, and requires them to agree. Under PSX mode the chain stands the
+15-bit readout and the frame persistence down, as bloom does.
+
+**Cost.** FXAA: one full-resolution pass of up to 33 taps on an edge pixel
+and 5 elsewhere. SMAA: three full-resolution passes; the weight pass walks
+up to 16 steps each way on edge pixels only. The closing pass: 5 taps. Each
+adds one full-resolution copy target on the native host (two with both
+anti-aliasing and a closing pass, plus SMAA's edge and weight targets); the
+page adds one resolve blit.
+
+## Display filter (enhancement, NOT retail)
+
+`Renderer::set_display_filter` picks the last pass over the whole presented
+frame - the 3D, the screen layers, the HUD and the text alike - which
+magnifies the finished picture onto the window
+(`legaia_engine_camera::display_filter::DisplayFilter`). **Off by default,
+and off IS the present the renderer always had**: `display_filter::present_plan`
+sends an unfiltered frame straight to the surface or through the native
+target's nearest-neighbour blit, and no filter pipeline is built.
+
+- **Sharp bilinear** holds each stage pixel's centre inside the pixel and
+  blends to the neighbour over the last half window pixel either side, so a
+  picture stretched to a non-integer scale neither shimmers nor shows blocks
+  of uneven width. At a whole-step scale it is the nearest-neighbour magnify
+  byte for byte (`display_filter_gpu`).
+- **Scanlines** draws a beam across each line: a Gaussian per channel whose
+  width follows the channel's brightness (`0.22` to `0.36` of a line), of unit
+  area so a flat field keeps its brightness, summed with the neighbouring
+  line's tail and worked in linear light (`2.2` gamma in and out). The beam
+  is averaged over two points of each window pixel's height so a
+  non-integer pixels-per-line count does not beat against the window rows.
+- **CRT** is that beam at full strength plus a three-pixel aperture-grille
+  mask (the two dimmed stripes' loss given back to the lit one), a barrel
+  curvature of `1/32` across and `1/24` down at the corners, rounded corners
+  with a one-pixel anti-aliased edge, a vignette and a mild glow from four
+  taps a line and a half out. It is written for this port in the spirit of
+  the public-domain `crt-lottes`; no shader source is transcribed.
+- **LCD** draws the stage pixel grid as one-window-pixel dark gaps over the
+  sharp-bilinear picture, the cells' light raised by the gaps' mean loss
+  (`lcd_gain`) so the picture keeps its brightness.
+
+### The line grid
+
+Every filter keys to the display's 240 lines. A frame drawn at 240 lines (PSX
+mode's native target, the *Native* render scale) is that grid, and the beam
+reconstructs each line from its own texel row. A taller frame (the window's
+own size, a `2x`..`4x` render scale) sits under a virtual 240-line grid:
+each window pixel keeps its full-resolution colour and the beam profile
+modulates it, so text and geometry keep their resolution. A 480-line grid
+was the other choice; it reads as a fine texture, not a television's lines,
+and falls to 2.25 window pixels a line at 1080 lines, where a beam moirés.
+The columns the mask and the LCD grid use are the lines at the frame's
+aspect (`320` at 4:3, `427` at 16:9).
+
+On a small picture the structure fades rather than aliases: the beam is at
+full strength from `2.75` window pixels a line and gone at `1.5`, the LCD
+grid likewise by its cells' size, and the CRT mask reaches its strength at a
+`960`-line picture from none at `480`, which keeps the HUD readable in a
+small window (`legaia_render_kernels::display_filter`).
+
+### Where it sits
+
+On the native target the filter replaces the nearest-neighbour blit and fills
+the window at the frame's aspect (`filtered_present_rect`); under *Pixel-exact
+scaling* it keeps whole steps. A full-resolution frame draws into a
+window-sized offscreen target, which the filter then copies onto the window.
+Widescreen needs nothing of its own: the picture rect is the frame's, and a
+pillarboxed 4:3 view keeps its bars inside the filtered picture. PSX mode's
+15-bit scanout is applied to each tap the filter reads.
+
+Only `Renderer::render` presents through it. `capture_rgba`, the `Print
+Screen` shot, the framebuffer grab, the battle-intro capture and the
+retail-compare readback all encode the frame into their own target and read
+it unfiltered: a screenshot is the game's frame at the size it was drawn,
+and the comparison image channel scores the native image the filter never
+touches. `--retail` and `pin_retail` pin the filter off.
+
+The browser play page draws the same pass through
+`site/js/webgl-display-filter.js` on a canvas of its own, laid over the GL
+canvas and the menu overlay at the screen's pixel size. After the frame is
+complete (the PSX target presented, every read of the frame made) the menu
+overlay is composited into the GL frame and the GL canvas is uploaded as the
+filter's texture; the page's screenshot skips the filter's canvas. The uniform
+block is the engine's (`play_display_filter_uniforms`), and the
+`display_filter_parity` test evaluates the fragment stage on both hosts
+through `shader_eval` over every filter, a PSX-mode frame and a
+full-resolution widescreen one.
+
+**Cost.** One full-window pass: Sharp bilinear and LCD take one texture tap a
+pixel, Scanlines four, CRT eight. A full-resolution frame adds one
+window-sized colour target. Nothing on the CPU beyond one uniform write a
+frame.
+
+## Texture filtering (enhancement, NOT retail)
+
+Retail's GPU takes one texel per pixel, the one under the UV, out of a
+CLUT-indexed VRAM page; colour `0x0000` is transparent and the STP bit routes
+a semi-transparent prim's texel to the blend equation. `Renderer::set_texture_filter`
+(`legaia_engine_camera::texture_filter::TextureFilter`) offers the filters
+PlayStation emulators do. **Nearest is the default, and nearest IS the frame
+without the feature**: the filter's code rides in bits 5..6 of the
+`tex_window` lane, clear of the window's 5-bit mask, so a nearest draw stages
+the unfiltered word bit for bit and the shader runs the unfiltered texel
+arithmetic. PSX mode stages nearest whatever is set, so the native target and
+`retail-compare` never filter.
+
+The filters live in `shaders/texture_filter.rs`, appended to the VRAM-mesh
+shader; the opaque pass, the blend pass and the SSAO pre-pass all take their
+texel through `sample_prim_texel`, so the three agree on coverage.
+
+- **Taps resolve through the CLUT first.** A texel is a palette index, so
+  each tap is decoded to its BGR555 word before anything is blended.
+- **Taps stay in the primitive's rectangle.** The corner UVs are not on the
+  fragment, but the UV and the corner weights (`prim_bary`) are both affine
+  over the triangle, so their screen gradients give the three corner UVs back
+  (`prim_uv_limits`). Taps clamp to that rectangle, the far bound one short
+  of the largest corner (the texel the rasteriser stops before), so an atlas
+  neighbour never bleeds in. An axis that spans a whole power-of-two tile
+  (8 to 256 texels, from a multiple of its size) is a repeating surface - the
+  ground's cells - and wraps over the tile instead. A vertex with no
+  primitive record reads the open page.
+- **Classes, not alpha.** Each tap is transparent, opaque, or semi-transparent
+  (STP set on a prim whose STP texels the blend pass draws). The class with
+  the most weight wins and only its taps blend, renormalised: a cutout edge
+  follows the smooth 50% contour of its coverage with no dark fringe from the
+  transparent black, and the opaque and blend passes split a prim on the same
+  contour, so no fragment draws twice or not at all.
+
+**Bilinear** blends the four texels around the sample. **xBR** is Hyllian's
+level-1 rule per fragment: in the quarter of the texel toward its nearest
+corner, an edge running across that corner (weighted colour distances along
+the two diagonals over twelve taps) cuts the corner off along a 45-degree
+line, anti-aliased over the fragment's texel footprint. Flat areas stay as
+crisp as nearest; staircase edges, cutout edges included, become clean
+diagonals. A JINC2 filter is not offered: its 16 taps are 32 VRAM reads per
+fragment, and its negative lobes ring on the 15-bit palettes.
+
+The 2D layers - text, menu sprites, the screen-primitive overlay - draw
+through their own shaders and are never filtered: retail's fonts and windows
+are pixel art laid on the display grid, and text stays crisp.
+
+Bilinear draws some polygon borders as faint straight lines - Rim Elm's
+ground cells, the battle cliff's panels. These are not the rectangle's clamp:
+widening it to the aligned power-of-two tile around the polygon moves no
+visible pixel there. The neighbouring polygons map discontinuous texture
+(Rim Elm's ground cells jump in both `U` and `V` across the border; the cliff
+crosses an edge of its texture that does not tile), and nearest draws the
+same step, hidden in the texture's noise. A texture filter reads only the
+fragment's own polygon, so it cannot blend across them; the clamp stays at
+the polygon, which keeps the protection against atlas neighbours whole.
+
+The browser play page carries the same functions in `webgl-shaders.js`
+(`u_tex_filter`, staged by `setTextureFilter`, nearest under PSX
+rasterisation). `texture_filter_parity` evaluates the rectangle read, the
+bilinear and the xBR samples on both hosts through `shader_eval` over
+triangles with known corners - checking every native VRAM read stays inside
+the rectangle - and `shading_law_parity` runs the whole fragment stage under
+both filters.
+
+**Cost.** Bilinear reads up to eight VRAM words per fragment, xBR up to 24;
+uncapped on a GB10 over Rim Elm at a 1440x1080 view, bilinear adds about
+half a millisecond of frame time and xBR about one.
 
 ## Screen-space ambient occlusion (enhancement, NOT retail)
 

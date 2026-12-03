@@ -46,9 +46,10 @@ impl Renderer {
         // queue with vsync off) this is where the CPU blocks, so keeping it as
         // its own profiler stage stops it from being misread as GPU-submit cost.
         crate::profile::mark("acquire");
+        let plan = display_filter::present_plan(self.display_filter.get(), self.native.is_some());
         match &self.native {
             // The native target: the frame draws at the display's own size,
-            // then the window magnifies it.
+            // then the window magnifies it (or the display filter does).
             Some(native) => {
                 let persist = self.frame_persist.get() && self.psx_mode.get();
                 if persist {
@@ -58,7 +59,18 @@ impl Renderer {
                 if persist || (self.frame_ring_keep.get() && self.psx_mode.get()) {
                     self.store_persisted_frame();
                 }
-                self.present_native(native, &view);
+                if plan == display_filter::PresentPlan::Filtered {
+                    self.present_filtered(&view);
+                } else {
+                    self.present_native(native, &view);
+                }
+            }
+            // A full-resolution frame under a display filter draws into the
+            // filter's window-sized target, which the filter then presents.
+            None if plan == display_filter::PresentPlan::Filtered => {
+                let frame_view = self.display_filter_frame_view();
+                self.encode_frame(target, &frame_view)?;
+                self.present_filtered(&view);
             }
             None => self.encode_frame(target, &view)?,
         }
@@ -92,6 +104,10 @@ impl Renderer {
         if composited_vram.is_some() {
             self.stage_screen_overlay_split(under_prims, composited_prims);
         }
+        // The temporal enhancement decides its frame first: the jitter and
+        // the internal rect reach the staged uniforms below. `None` (off,
+        // PSX mode, a non-scene target) stages nothing new.
+        let temporal = self.temporal_begin(matches!(target, RenderTarget::Scene(_)));
         // Stage uniform writes before begin_render_pass.
         match &target {
             RenderTarget::Texture(t) => {
@@ -127,7 +143,7 @@ impl Renderer {
                             snap,
                             dither, // .w = dither_enable (the psx_mode flag)
                         ],
-                        tex_window: [pack_tex_window(self.tex_window.get()), 0, 0, 0],
+                        tex_window: [self.tex_window_word(), 0, 0, 0],
                         grade: self.color_grade.get(),
                         flags: [
                             self.backface_cull.get(),
@@ -197,7 +213,26 @@ impl Renderer {
             RenderTarget::Scene(_) => self.bloom_scene_target(),
             _ => None,
         };
-        let scene_view: &wgpu::TextureView = bloom_target.as_ref().unwrap_or(view);
+        // The spatial post-processing enhancement (anti-aliasing,
+        // sharpening, the colour grade): the finished 3D half - bloom's
+        // composite and the temporal resolve included - lands in its input,
+        // and its chain writes `view`. `None` (every knob off, a non-scene
+        // target) leaves the frame as it was.
+        let post_target = match &target {
+            RenderTarget::Scene(_) => self.post_fx_scene_target(),
+            _ => None,
+        };
+        // The spatial chain's input, or `view` without one: where the
+        // temporal resolve (or, without it, bloom's composite or the 3D
+        // half) lands.
+        let resolved_view: &wgpu::TextureView = post_target.as_ref().unwrap_or(view);
+        // The temporal enhancement: the 3D half (and the bloom composite)
+        // lands on its offscreen target, and its resolve writes
+        // `resolved_view`.
+        let temporal_target = temporal.and_then(|_| self.temporal_scene_target());
+        // Where bloom's composite (or, without bloom, the 3D half) lands.
+        let composite_view: &wgpu::TextureView = temporal_target.as_ref().unwrap_or(resolved_view);
+        let scene_view: &wgpu::TextureView = bloom_target.as_ref().unwrap_or(composite_view);
         let mut enc = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -210,20 +245,25 @@ impl Renderer {
         // ahead of the main pass, applied inside it after the opaque draws.
         // Off (the default), no camera staged or a non-scene target: nothing
         // is encoded and the frame is the one it always was.
+        // The temporal pass reads the pre-pass's linear depth for its
+        // motion, so it runs the pre-pass alone when SSAO itself is off.
         let ssao_on = match &target {
             RenderTarget::Scene(scene) => {
                 let (full_w, full_h) = self.target_size();
-                let vp = self
-                    .scene_viewport
-                    .get()
-                    .filter(|&(x, y, w, h)| w > 0 && h > 0 && x + w <= full_w && y + h <= full_h);
-                if self.ssao_stage(vp) {
-                    crate::profile::mark("encode");
-                    self.encode_ssao_passes(&mut enc, scene, vp);
-                    crate::profile::mark("ssao");
-                    true
-                } else {
-                    false
+                let vp = match temporal {
+                    Some(f) => Some(f.internal),
+                    None => self.scene_viewport.get().filter(|&(x, y, w, h)| {
+                        w > 0 && h > 0 && x + w <= full_w && y + h <= full_h
+                    }),
+                };
+                match self.ssao_stage(vp, temporal.is_some()) {
+                    Some(full) => {
+                        crate::profile::mark("encode");
+                        self.encode_ssao_passes(&mut enc, scene, vp, full);
+                        crate::profile::mark("ssao");
+                        full
+                    }
+                    None => false,
                 }
             }
             _ => false,
@@ -238,8 +278,11 @@ impl Renderer {
             // is the single pass it always was.
             let fog_split =
                 self.fog_volume_active.get() && matches!(target, RenderTarget::Scene(_));
-            // Either enhancement ends the 3D half in a pass of its own.
-            let scene_split = fog_split || bloom_target.is_some();
+            // Any of these enhancements ends the 3D half in a pass of its own.
+            let scene_split = fog_split
+                || bloom_target.is_some()
+                || temporal_target.is_some()
+                || post_target.is_some();
             let depth_attachment = matches!(
                 target,
                 RenderTarget::Mesh { .. }
@@ -304,6 +347,8 @@ impl Renderer {
                 && self.native.is_some()
                 && self.psx_mode.get()
                 && bloom_target.is_none()
+                && temporal_target.is_none()
+                && post_target.is_none()
                 && matches!(target, RenderTarget::Scene(_));
             let viewport_fill = viewport_fill.is_some() && !persist;
             let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -336,6 +381,16 @@ impl Renderer {
                 .filter(|&(x, y, w, h)| w > 0 && h > 0 && x + w <= full_w && y + h <= full_h);
             let set_scene_vp = |rp: &mut wgpu::RenderPass<'_>| {
                 if let Some((x, y, w, h)) = scene_vp {
+                    rp.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
+                }
+            };
+            // The rect the 3D half draws in: the scene viewport, or the
+            // temporal frame's internal rect (the viewport scaled by the
+            // upscale ratio) while that runs. Every screen layer after the
+            // resolve takes the scene viewport itself.
+            let draw_vp = temporal.map(|f| f.internal).or(scene_vp);
+            let set_draw_vp = |rp: &mut wgpu::RenderPass<'_>| {
+                if let Some((x, y, w, h)) = draw_vp {
                     rp.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
                 }
             };
@@ -405,7 +460,7 @@ impl Renderer {
                     rp.draw_indexed(0..mesh.index_count, 0, 0..1);
                 }
                 RenderTarget::Scene(scene) => {
-                    set_scene_vp(&mut rp);
+                    set_draw_vp(&mut rp);
                     if viewport_fill {
                         // Depth test passes against the cleared far plane and
                         // the pipeline writes no depth, so every 3D draw
@@ -642,17 +697,30 @@ impl Renderer {
                     // draw (depth-tested against them, writing none), before
                     // every screen-space layer and the HUD.
                     // Bloom then reads that finished 3D half and composites
-                    // it onto the presented target, under every screen layer.
+                    // it onto the presented target - or the post chain's
+                    // input, which the chain carries onto the presented
+                    // target - under every screen layer.
                     if scene_split {
                         drop(rp);
                         if fog_split {
-                            self.encode_fog_volume_pass(&mut enc, scene_view, scene_vp);
+                            self.encode_fog_volume_pass(&mut enc, scene_view, draw_vp);
                         }
                         if bloom_target.is_some() {
-                            self.encode_bloom_passes(&mut enc, view);
+                            self.encode_bloom_passes(&mut enc, composite_view);
+                        }
+                        // Temporal AA: the finished 3D half, resolved
+                        // against the history onto the spatial chain's input
+                        // (or `view`).
+                        if temporal_target.is_some() {
+                            self.encode_temporal(&mut enc, resolved_view, clear_rgba);
+                            crate::profile::mark("taa");
+                        }
+                        // The spatial chain (AA, sharpen, grade) onto `view`.
+                        if post_target.is_some() {
+                            self.encode_post_fx_passes(&mut enc, view);
                         }
                         rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                            label: Some("legaia frame pass (after fog / bloom)"),
+                            label: Some("legaia frame pass (after fog / bloom / taa)"),
                             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                                 view,
                                 depth_slice: None,

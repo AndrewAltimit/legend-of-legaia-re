@@ -69,6 +69,9 @@ pub(crate) struct NativeTarget {
     pub(super) view: wgpu::TextureView,
     /// The frame as the blit pipeline's group 0 (texture + nearest sampler).
     pub(super) blit_bg: wgpu::BindGroup,
+    /// The frame as the display filter's source, built on the first
+    /// filtered present (`renderer::display_filter`).
+    pub(super) filter_bg: std::cell::OnceCell<wgpu::BindGroup>,
 }
 
 /// How close a window has to come to the next whole step of the 320x240
@@ -190,6 +193,7 @@ impl Renderer {
             texture: tex,
             view,
             blit_bg,
+            filter_bg: std::cell::OnceCell::new(),
         }
     }
 

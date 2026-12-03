@@ -1357,6 +1357,182 @@ bool palette_law_reaches(uint cba, uint depth) {
   return depth < 2u && cx < 320u && row;
 }
 
+/* The texture-filter enhancement (u_tex_filter: 0 nearest = retail, 1
+ * bilinear, 2 xBR). Twin of engine-render's shaders/texture_filter.rs, held
+ * by the texture_filter_parity test: each tap is resolved through the CLUT
+ * before any blend, kept inside the primitive's UV rectangle (wrapped over a
+ * whole power-of-two tile), and the class with the most weight - transparent,
+ * opaque, semi-transparent - wins, blending only its own taps. */
+uniform int u_tex_filter;
+
+struct UvRect { vec2 lo; vec2 hi; vec2 wrap; };
+struct PrimTexel { uint word; vec4 color; };
+
+uint vram_texel_word(uint u_pix, uint v_pix, uint cba, uint tsb) {
+  uint tpage_x = (tsb & 15u) * 64u;
+  uint tpage_y = ((tsb >> 4u) & 1u) * 256u;
+  uint depth = (tsb >> 7u) & 3u;
+  if (depth == 0u) {
+    uint word = texelFetch(u_vram, ivec2(int(tpage_x + (u_pix >> 2u)), int(tpage_y + v_pix)), 0).r;
+    uint pal_idx = (word >> ((u_pix & 3u) * 4u)) & 15u;
+    return texelFetch(u_vram, ivec2(int((cba & 63u) * 16u + pal_idx), int((cba >> 6u) & 511u)), 0).r;
+  } else if (depth == 1u) {
+    uint word = texelFetch(u_vram, ivec2(int(tpage_x + (u_pix >> 1u)), int(tpage_y + v_pix)), 0).r;
+    uint pal_idx = (word >> ((u_pix & 1u) * 8u)) & 255u;
+    return texelFetch(u_vram, ivec2(int((cba & 63u) * 16u + pal_idx), int((cba >> 6u) & 511u)), 0).r;
+  }
+  return texelFetch(u_vram, ivec2(int(tpage_x + u_pix), int(tpage_y + v_pix)), 0).r;
+}
+
+uint tap_class(uint word, bool stp_routes) {
+  if (word == 0u) return 0u;
+  if (stp_routes && ((word >> 15u) & 1u) == 1u) return 2u;
+  return 1u;
+}
+
+uint filter_tap_word(vec2 t, UvRect r, uint cba, uint tsb, bool palette_on) {
+  vec2 period = max(r.wrap, vec2(1.0));
+  vec2 wrapped = r.lo + (t - r.lo) - period * floor((t - r.lo) / period);
+  vec2 c = clamp(t, r.lo, r.hi);
+  if (r.wrap.x > 0.0) c.x = wrapped.x;
+  if (r.wrap.y > 0.0) c.y = wrapped.y;
+  uint w = vram_texel_word(uint(c.x) & 255u, uint(c.y) & 255u, cba, tsb);
+  if (palette_on && palette_law_reaches(cba, (tsb >> 7u) & 3u)) w = palette_law_word(w);
+  return w;
+}
+
+vec3 filter_tap_rgb(uint w) {
+  return vec3(float(w & 31u), float((w >> 5u) & 31u), float((w >> 10u) & 31u)) / 31.0;
+}
+
+uint class_word(uint cls) {
+  if (cls == 0u) return 0u;
+  if (cls == 2u) return 0x8001u;
+  return 1u;
+}
+
+float uv_axis_period(float lo, float hi) {
+  for (uint k = 3u; k <= 8u; k++) {
+    float p = float(1u << k);
+    if ((hi - lo == p || hi - lo == p - 1.0) && (lo - p * floor(lo / p)) == 0.0) return p;
+  }
+  return 0.0;
+}
+
+UvRect prim_uv_limits(vec2 uv, vec2 uv_dx, vec2 uv_dy, vec4 bary, vec4 bary_dx, vec4 bary_dy) {
+  UvRect open = UvRect(vec2(0.0), vec2(255.0), vec2(0.0));
+  int live0 = 0;
+  int live1 = 0;
+  int n = 0;
+  for (int i = 0; i < 4; i++) {
+    if (bary_dx[i] != 0.0 || bary_dy[i] != 0.0) {
+      if (n == 0) live0 = i;
+      if (n == 1) live1 = i;
+      n++;
+    }
+  }
+  if (n != 3) return open;
+  float ax = bary_dx[live0];
+  float ay = bary_dy[live0];
+  float bx = bary_dx[live1];
+  float by = bary_dy[live1];
+  float det = ax * by - bx * ay;
+  if (abs(det) < 1e-12) return open;
+  vec2 da = (by * uv_dx - bx * uv_dy) / det;
+  vec2 db = (ax * uv_dy - ay * uv_dx) / det;
+  vec2 uc = uv - bary[live0] * da - bary[live1] * db;
+  vec2 ua = uc + da;
+  vec2 ub = uc + db;
+  vec2 lo = floor(min(ua, min(ub, uc)) + 0.5);
+  vec2 hi = floor(max(ua, max(ub, uc)) + 0.5);
+  bool ok = all(greaterThanEqual(lo, vec2(-1.0))) && all(lessThanEqual(hi, vec2(257.0)))
+    && all(lessThanEqual(lo, hi));
+  if (!ok) return open;
+  UvRect r;
+  r.lo = clamp(lo, vec2(0.0), vec2(255.0));
+  vec2 hi1 = vec2(hi.x > lo.x ? hi.x - 1.0 : hi.x, hi.y > lo.y ? hi.y - 1.0 : hi.y);
+  r.hi = clamp(hi1, r.lo, vec2(255.0));
+  r.wrap = vec2(uv_axis_period(r.lo.x, hi.x), uv_axis_period(r.lo.y, hi.y));
+  return r;
+}
+
+PrimTexel bilinear_prim_texel(vec2 p_uv, UvRect lim, uint cba, uint tsb, bool palette_on, bool stp_routes) {
+  vec2 p = p_uv - vec2(0.5);
+  vec2 base = floor(p);
+  vec2 f = p - base;
+  float cw[3] = float[3](0.0, 0.0, 0.0);
+  vec3 crgb[3] = vec3[3](vec3(0.0), vec3(0.0), vec3(0.0));
+  for (int k = 0; k < 4; k++) {
+    vec2 o = vec2(float(k & 1), float(k >> 1));
+    float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y);
+    uint word = filter_tap_word(base + o, lim, cba, tsb, palette_on);
+    uint cls = tap_class(word, stp_routes);
+    cw[cls] += w;
+    crgb[cls] += filter_tap_rgb(word) * w;
+  }
+  uint cls = 1u;
+  if (cw[2] > cw[1]) cls = 2u;
+  if (cw[0] > max(cw[1], cw[2])) cls = 0u;
+  PrimTexel o;
+  o.word = class_word(cls);
+  o.color = cls == 0u ? vec4(0.0) : vec4(crgb[cls] / max(cw[cls], 1e-6), 1.0);
+  return o;
+}
+
+float xbr_dist(uint a, uint b, bool stp_routes) {
+  vec3 d = filter_tap_rgb(a) - filter_tap_rgb(b);
+  float y = abs(0.299 * d.r + 0.587 * d.g + 0.114 * d.b);
+  float cu = abs(-0.169 * d.r - 0.331 * d.g + 0.5 * d.b);
+  float cv = abs(0.5 * d.r - 0.419 * d.g - 0.081 * d.b);
+  return 48.0 * y + 7.0 * cu + 6.0 * cv
+    + (tap_class(a, stp_routes) != tap_class(b, stp_routes) ? 64.0 : 0.0);
+}
+
+PrimTexel xbr_prim_texel(vec2 p_uv, vec2 uv_dx, vec2 uv_dy, UvRect lim, uint cba, uint tsb,
+                         bool palette_on, bool stp_routes) {
+  vec2 e0 = floor(p_uv);
+  vec2 fr = p_uv - e0;
+  vec2 s = vec2(fr.x >= 0.5 ? 1.0 : -1.0, fr.y >= 0.5 ? 1.0 : -1.0);
+  vec2 q = vec2(fr.x >= 0.5 ? fr.x : 1.0 - fr.x, fr.y >= 0.5 ? fr.y : 1.0 - fr.y);
+  uint E = filter_tap_word(e0, lim, cba, tsb, palette_on);
+  uint B = filter_tap_word(e0 + s * vec2(0.0, -1.0), lim, cba, tsb, palette_on);
+  uint C = filter_tap_word(e0 + s * vec2(1.0, -1.0), lim, cba, tsb, palette_on);
+  uint D = filter_tap_word(e0 + s * vec2(-1.0, 0.0), lim, cba, tsb, palette_on);
+  uint F = filter_tap_word(e0 + s * vec2(1.0, 0.0), lim, cba, tsb, palette_on);
+  uint G = filter_tap_word(e0 + s * vec2(-1.0, 1.0), lim, cba, tsb, palette_on);
+  uint H = filter_tap_word(e0 + s * vec2(0.0, 1.0), lim, cba, tsb, palette_on);
+  uint I = filter_tap_word(e0 + s * vec2(1.0, 1.0), lim, cba, tsb, palette_on);
+  uint F4 = filter_tap_word(e0 + s * vec2(2.0, 0.0), lim, cba, tsb, palette_on);
+  uint H5 = filter_tap_word(e0 + s * vec2(0.0, 2.0), lim, cba, tsb, palette_on);
+  uint I4 = filter_tap_word(e0 + s * vec2(2.0, 1.0), lim, cba, tsb, palette_on);
+  uint I5 = filter_tap_word(e0 + s * vec2(1.0, 2.0), lim, cba, tsb, palette_on);
+  float wd_edge = xbr_dist(E, C, stp_routes) + xbr_dist(E, G, stp_routes)
+    + xbr_dist(I, F4, stp_routes) + xbr_dist(I, H5, stp_routes)
+    + 4.0 * xbr_dist(H, F, stp_routes);
+  float wd_flat = xbr_dist(H, D, stp_routes) + xbr_dist(H, I5, stp_routes)
+    + xbr_dist(F, B, stp_routes) + xbr_dist(F, I4, stp_routes)
+    + 4.0 * xbr_dist(E, I, stp_routes);
+  float ef = xbr_dist(E, F, stp_routes);
+  float eh = xbr_dist(E, H, stp_routes);
+  uint ce = tap_class(E, stp_routes);
+  PrimTexel o;
+  o.word = class_word(ce);
+  o.color = vec4(filter_tap_rgb(E), ce == 0u ? 0.0 : 1.0);
+  if (!(wd_edge < wd_flat && ef > 0.0 && eh > 0.0)) return o;
+  uint P = ef <= eh ? F : H;
+  uint cp = tap_class(P, stp_routes);
+  float foot = 0.5 * (abs(uv_dx.x) + abs(uv_dx.y) + abs(uv_dy.x) + abs(uv_dy.y));
+  float wdt = clamp(0.5 * foot, 0.002, 0.5);
+  float t = smoothstep(-wdt, wdt, q.x + q.y - 1.5);
+  if (cp == ce) {
+    if (ce != 0u) o.color = vec4(mix(filter_tap_rgb(E), filter_tap_rgb(P), t), 1.0);
+  } else if (t >= 0.5) {
+    o.word = class_word(cp);
+    o.color = vec4(filter_tap_rgb(P), cp == 0u ? 0.0 : 1.0);
+  }
+  return o;
+}
+
 /* The packet-colour half: the prologue scripts' two 4C E6 ops
  * (FUN_801D8280 -> FUN_801D5E20) rewrite every baked colour word of every
  * resident TMD through the SCUS HSV pair, and composed the result depends on
@@ -1473,6 +1649,23 @@ vec2 psxSampleUv(vec2 uv, vec2 uv_dy, vec4 bary, vec4 bary_dy) {
   return uv + uv_dy * clamp(reach - margin, 0.0, rows);
 }
 
+/* The temporal frame's jitter in pixels, +y down (play_taa_frame's packet
+ * [2..4], staged by renderAssembled while the temporal pass runs; zero - the
+ * GL default - otherwise). The textured fragment takes its texel at the
+ * unjittered pixel - the twin of engine-render's taa_dejittered: the jitter
+ * moved the geometry by j, so the attributes the unjittered frame has at a
+ * pixel are this frame's j away. A magnified texel then keeps its footprint
+ * frame to frame and the resolve converges on the point-sampled texture,
+ * not on its box-filtered average. */
+uniform vec2 u_taa_jitter;
+
+/* One attribute at the unjittered pixel - the twin of engine-render's
+ * taa_unjittered. v_dy is GL's dFdy, a row up, and j.y runs down, so the
+ * row term flips. */
+vec4 taa_unjittered(vec4 v, vec4 v_dx, vec4 v_dy, vec2 j) {
+  return v + v_dx * j.x - v_dy * j.y;
+}
+
 void main() {
   v_uv = v_uv_pw / v_affine_w;
   /* PSX mode's texel sample row - the twin of engine-render's psx_sample_uv:
@@ -1484,8 +1677,18 @@ void main() {
    * and a sliver's huge UV row step would otherwise reach far outside its
    * texels. Taken ahead of any discard. */
   vec2 uv_dy = dFdy(v_uv);
+  vec2 uv_dx = dFdx(v_uv);
   v_prim_bary = v_prim_bary_pw / v_affine_w;
   vec4 bary_dy = dFdy(v_prim_bary);
+  vec4 bary_dx = dFdx(v_prim_bary);
+  if (u_taa_jitter != vec2(0.0)) {
+    /* A flipped scene pass (u_flip_y) runs its window rows down already. */
+    float fy = u_flip_y != 0 ? -1.0 : 1.0;
+    v_uv = taa_unjittered(vec4(v_uv, 0.0, 0.0), vec4(uv_dx, 0.0, 0.0),
+      vec4(uv_dy * fy, 0.0, 0.0), u_taa_jitter).xy;
+    v_prim_bary = taa_unjittered(v_prim_bary, bary_dx, bary_dy * fy, u_taa_jitter);
+  }
+  vec2 uv_raw = v_uv;
   if (u_gbuf != 0) g_word = gbuf_word();
   v_uv = psxSampleUv(v_uv, uv_dy, v_prim_bary, bary_dy);
   v_flat_rgba = v_flat_rgba_pw / v_affine_w;
@@ -1607,6 +1810,23 @@ void main() {
   }
 
   uint raw;
+  vec4 color;
+  bool palette_on = u_palette.w > 0.5;
+  if (u_tex_filter != 0) {
+    /* The opt-in filter (see bilinear_prim_texel / xbr_prim_texel): raw
+     * becomes the winning class's stand-in word, the palette law already
+     * applied per tap. */
+    bool stp_routes = prim_semi && u_semi_pass >= 0;
+    UvRect lim = prim_uv_limits(uv_raw, uv_dx, uv_dy, v_prim_bary, bary_dx, bary_dy);
+    PrimTexel ft;
+    if (u_tex_filter == 1) {
+      ft = bilinear_prim_texel(v_uv, lim, cba, tsb, palette_on, stp_routes);
+    } else {
+      ft = xbr_prim_texel(v_uv, uv_dx, uv_dy, lim, cba, tsb, palette_on, stp_routes);
+    }
+    raw = ft.word;
+    color = ft.color;
+  } else {
   if (depth == 0u) {
     /* 4bpp: 4 nibbles per VRAM word */
     int vx = int(tpage_x + (u_pix >> 2u));
@@ -1637,9 +1857,9 @@ void main() {
    * uploaded CLUTs at load, so the law runs on the decoded texel word here
    * (exactly equivalent). Applied BEFORE the transparency test, which the
    * law preserves (0 -> 0, STP kept). */
-  bool palette_on = u_palette.w > 0.5;
   if (palette_on && palette_law_reaches(cba, depth)) raw = palette_law_word(raw);
-  vec4 color = bgr555_to_rgba(raw);
+  color = bgr555_to_rgba(raw);
+  }
   /* PSX per-texel semi-transparency gate: inside an ABE prim, only texels
    * with the STP bit set blend; STP=0 texels stay opaque. */
   bool texel_blends = prim_semi && ((raw >> 15u) & 1u) == 1u;

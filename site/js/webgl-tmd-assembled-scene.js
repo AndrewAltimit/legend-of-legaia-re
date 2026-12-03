@@ -603,6 +603,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (this.locPrimNear) gl.uniform4f(this.locPrimNear, 0, 0, 0, 0);
     if (this.locGroundDrop) gl.uniform1f(this.locGroundDrop, 0);
     if (this.locGteSat) gl.uniform4f(this.locGteSat, 0, 0, 0, 0);
+    if (this.locTaaJitter) gl.uniform2f(this.locTaaJitter, 0, 0);
     if (this.locNclipCull) gl.uniform1i(this.locNclipCull, 0);
     if (this.locGrade) gl.uniform4f(this.locGrade, 1, 1, 1, 0);
     if (this.locPalette) gl.uniform4f(this.locPalette, 1, 1, 1, 0);
@@ -834,9 +835,24 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * opts into the perspective orbit path (the world-overview page and
      * viewer.html's full-map mode both do); cams without it keep the
      * ortho projection. */
-    const vp = (cam && cam.yaw != null)
+    let vp = (cam && cam.yaw != null)
       ? buildWorldOrbitVp(w, h, worldExtent, cam)
       : buildTopDownVp(w, h, worldExtent, cam);
+    /* Temporal AA (webgl-taa.js, an enhancement): `taaFrame(vp, w, h)` is
+     * the page's hook into the engine's packet (`play_taa_frame`); it opens
+     * the frame against the unjittered camera, and the scene draws through
+     * the camera nudged by the frame's sub-pixel jitter. Empty = off. The
+     * SSAO G-buffer this frame fills (`lastGbuf`) feeds its motion. */
+    this.lastTaa = null;
+    this.lastGbuf = null;
+    if (this.taaFrame && window.LegaiaTaaPass && !this._taaBroken) {
+      let packet = null;
+      try { packet = this.taaFrame(vp, w, h); } catch (e) { packet = null; }
+      if (packet && packet.length >= 42) {
+        this.lastTaa = packet instanceof Float32Array ? packet : Float32Array.from(packet);
+        vp = window.LegaiaTaaPass.jitterVp(vp, this.lastTaa[0], this.lastTaa[1]);
+      }
+    }
     /* Log-depth write (webgl-shaders.js LOG_DEPTH_GLSL): opt-in by the play
      * page, and only under a perspective camera - an ortho frame's w is
      * constant. The screen-prim pass reads the flag back. */
@@ -1021,6 +1037,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (this.locGroundDrop) gl.uniform1f(this.locGroundDrop, this.groundDrop || 0);
     /* The GTE's register limits (off unless the play page staged them). */
     if (this.locGteSat) gl.uniform4fv(this.locGteSat, this.gteSat);
+    /* Temporal AA's de-jittered texel lookup: the frame's jitter in pixels
+     * while the pass runs (packet [2..4]), zero - the identity - otherwise. */
+    if (this.locTaaJitter) {
+      const t = this.lastTaa;
+      gl.uniform2f(this.locTaaJitter, t ? t[2] : 0, t ? t[3] : 0);
+    }
     /* Prologue grade + depth cue (identity / off unless the play page
      * staged them this frame). */
     this._applyGradeCue();
@@ -1485,7 +1507,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         drawOpaque();
         gl.uniform1i(this.locGbuf, 0);
         gl.bindVertexArray(null);
-        pass.resolve(frame, outFbo, !!this.ssaoDebug);
+        /* The packet's last word: `0` fills the G-buffer alone (temporal
+         * AA's motion source while SSAO itself is off). */
+        if (frame.length < 25 || frame[24] > 0.5) {
+          pass.resolve(frame, outFbo, !!this.ssaoDebug);
+        }
+        this.lastGbuf = pass.targets.gbuf;
       }
     } catch (e) {
       this._ssaoBroken = true;

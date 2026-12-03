@@ -299,7 +299,13 @@ impl PlayWindowApp {
         let mut put = |s: &str, at: (i32, i32), color: [f32; 4]| {
             out.extend(text_draws_for(&self.font.layout_ascii(s), at, color));
         };
-        put("Keys", (l.x0, l.y0), ink.heading);
+        put(HELP_TITLE, (l.x0, l.y0), ink.heading);
+        let title_w = self.font.layout_ascii(HELP_TITLE).advance_x as i32;
+        put(
+            HELP_LEGEND,
+            (l.x0 + title_w + COLUMN_GAP, l.y0),
+            ink.changed,
+        );
         if self.netplay.is_none() && self.netplay_menu.is_none() {
             let back = self.flip_hint("settings");
             let w = self.font.layout_ascii(&back).advance_x as i32;
@@ -342,7 +348,6 @@ impl PlayWindowApp {
             y += l.line_h;
         }
         put(HELP_MOUSE, (l.x0, y + 2), ink.text);
-        put(HELP_LEGEND, (l.x0, y + 2 + l.line_h), ink.changed);
         let cross = self.last_pad.map(|style| {
             self.mapping
                 .prompt_label("Cross", Some(style))
@@ -359,7 +364,7 @@ impl PlayWindowApp {
             KeysReset::Idle => ink.heading,
             KeysReset::Armed | KeysReset::Done => ink.changed,
         };
-        put(&footer, (l.x0, y + 2 + 2 * l.line_h), footer_ink);
+        put(&footer, (l.x0, y + 2 + l.line_h), footer_ink);
         out
     }
 
@@ -1086,8 +1091,15 @@ pub(in crate::window) fn keys_footer(reset: KeysReset, holds: bool, cross: Optio
 /// The mouse's camera controls (`window/camera.rs`): drag orbits and tilts,
 /// the wheel zooms, a double-click puts the retail framing back.
 const HELP_MOUSE: &str = "Mouse: drag turns, wheel zooms, double-click resets";
-/// The help panel's key to its green states.
-const HELP_LEGEND: &str = "Green: not as in the original game";
+/// The help panel's key to its green states, on the title row beside
+/// "Keys": the panel is full at the disc font's metrics, so the legend
+/// takes no line of its own.
+const HELP_LEGEND: &str = "Green: not original";
+/// The panel's title.
+const HELP_TITLE: &str = "Keys";
+/// The widest page-flip hint the title row carries on its right
+/// (`flip_hint`: `Tab` on the keyboard, a pad's `R1` label otherwise).
+const HELP_FLIP_RESERVE: &str = "R1: settings";
 
 /// The fullscreen key's help row. Window chrome outside the shared
 /// [`HOST_HOTKEYS`](legaia_engine_session::hotkeys::HOST_HOTKEYS) table:
@@ -1265,9 +1277,15 @@ fn help_panel_layout_with(
         let body = (left_w + right_w)
             .max(HELP_FOOTERS.iter().map(|f| width(f)).max().unwrap_or(0))
             .max(width(HELP_MOUSE))
-            .max(width(HELP_LEGEND))
+            .max(
+                width(HELP_TITLE)
+                    + COLUMN_GAP
+                    + width(HELP_LEGEND)
+                    + COLUMN_GAP
+                    + width(HELP_FLIP_RESERVE),
+            )
             .max(pad_w);
-        let height = (rows as i32 + 5 + pad.len() as i32) * line_h + 12;
+        let height = (rows as i32 + 4 + pad.len() as i32) * line_h + 12;
         (left_w, body, rows, height, keys)
     };
     let even = n.div_ceil(2);

@@ -107,12 +107,27 @@ or cpal, so it builds for native and `wasm32` alike.
   modulation and the dialog font CLUTs' own shadow colours.
 - `bloom` - the bloom enhancement's response (not retail): threshold and
   strength per enhanced-lighting mood; the passes are host code.
+- `display_filter` - the display filter's uniform block (not retail):
+  the 240-line grid, the fades that keep a small picture free of moire,
+  and the filtered picture rect; the passes are host code (`engine-render`'s
+  `renderer/display_filter.rs`, the play page's
+  `site/js/webgl-display-filter.js`).
+- `post_fx` - the spatial post-processing enhancement's response (not
+  retail): the colour-grade presets' shader words, the sharpening
+  strength's RCAS weight, and SMAA's area and search lookup tables,
+  generated rather than embedded; the passes are host code (`engine-render`'s
+  `renderer/post_fx.rs`, the play page's `site/js/webgl-post-fx.js`).
 - `ssao` - the ambient-occlusion enhancement's constants and per-sample
   law (not retail): view-space reconstruction, sample spiral, Alchemy term,
   depth-aware blur, and the contact-shadow march toward enhanced
   lighting's key light folded into it; the pre-pass and passes are host
   code (`engine-render`'s `renderer/ssao.rs`, the play page's
   `site/js/webgl-ssao.js`).
+- `temporal_aa` - the temporal anti-aliasing enhancement's CPU half (not
+  retail): the resolve response, the camera-reprojection basis the motion
+  vectors come from, the camera-cut test that drops the history, and the
+  depth an upscaler is handed; the passes are host code
+  (`engine-render`'s `renderer/temporal_aa.rs`, `site/js/webgl-taa.js`).
 
 This crate depends on `legaia-engine-camera` (the GTE camera and projection
 constants) and `legaia-engine-vm` (`move_ext_strip`, `field_actor_billboard`
