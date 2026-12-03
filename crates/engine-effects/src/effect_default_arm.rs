@@ -1055,7 +1055,11 @@ pub fn default_arm_draw_row(
         crate::part_shatter::part_shatter_word(s),
         row,
     );
-    let build_cycles = call_args(s).map_or(0, |(mode, packed, _)| ring_build_cycles(mode, packed));
+    // The list walk skips a node whose `+0x10` carries `0xA` before its
+    // draw kind's case (`0x8001AE4C..0x8001AE58`): no build runs for it.
+    let build_cycles = call_args(s)
+        .filter(|_| s.flags & 0xA == 0)
+        .map_or(0, |(mode, packed, _)| ring_build_cycles(mode, packed));
     Some(crate::effect_ribbon::RibbonDraw {
         builder: crate::effect_ribbon::Kind4Builder::Ring,
         mesh,

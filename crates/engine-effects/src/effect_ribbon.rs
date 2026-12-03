@@ -811,7 +811,8 @@ pub struct RibbonDraw {
     /// The ring builder `FUN_80028158`'s own cycles for this node's mesh on
     /// PCSX-Redux's clock
     /// ([`crate::effect_default_arm::ring_build_cycles`]); `0` for the
-    /// sprite arm and the ribbon emitter, which are not that builder.
+    /// sprite arm and the ribbon emitter, which are not that builder, and for
+    /// a node the actor render's list walk skips (`+0x10 & 0xA`).
     pub build_cycles: u32,
     /// The node this draw comes from, as [`crate::summon::SummonPartDraw::node`];
     /// `None` for a draw no scene part made.
