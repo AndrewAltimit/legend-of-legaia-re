@@ -1997,3 +1997,16 @@ fn palma_sky_slides_and_points_the_wash_off_the_camera() {
     sky.slide(0, false, 16);
     assert_eq!(sky, PalmaSky::default());
 }
+
+/// Rolling Flare's body (`0x801F79F8`) seats no record of PROT 0950's image:
+/// none on the band's first tick and none on its arms, where Shadow Break's
+/// arms keep theirs.
+#[test]
+fn rolling_flare_seats_none_of_its_cells_records() {
+    assert!(capture_spawns_per_arm(950, Some(ROLLING_FLARE_BODY)));
+    assert!(capture_director_seats_all(950, Some(ROLLING_FLARE_BODY)));
+    for arm in 0..=0x10 {
+        assert!(capture_arm_spawns_for(950, arm, 0x5A).is_empty());
+    }
+    assert!(!capture_arm_spawns_for(950, 0, 0xAB).is_empty());
+}
