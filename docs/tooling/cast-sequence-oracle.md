@@ -2566,8 +2566,13 @@ was made with `--sfx-callers` also carries its CD-XA clips (the report's **CD-XA
 `voice` / `voice_matched` / `retail_voices` in the baseline), held the same way once
 baselined: the voice clip is the only sound a cast plays outside the ring, and a cue
 score of `1.000` on a clip-only cast is `0` of `0`. The film sets are recorded on the
-recompiler, which `--sfx-callers` gives up for the breakpoint core, so no set carries
-the flag yet and no film has a voice row. A lower value needs a
+recompiler, which `--sfx-callers` gives up for the breakpoint core, and the breakpoint
+core moves the cast's clock: recorded again without the flag, `s81` and `s88` reproduce
+their cached recordings' cue logs byte for byte (Done band at `1350` and `1442`), while
+with it the late cues and the Done band run `1` vsync later on `s81` and `8` to `9`
+later on `s88`, whose frame counter falls six frames behind by then. A `--sfx-callers`
+recording is therefore another measurement of the cast, not the film's recording with a
+log added, so no set carries the flag and no film has a voice row. A lower value needs a
 [`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry, which
 [`check-baseline-loosening.py`](ratchet-integrity.md) enforces on the file alone.
 
