@@ -2006,7 +2006,23 @@ impl World {
         //
         // The effect-pool walker comes first (`jal 0x801E0080` at
         // `0x80048128`), with the sweeps the mode tick left it.
-        for _ in 0..std::mem::take(&mut self.battle.walker_sweeps_owed) {
+        //
+        // The pool masters this pass's anim tick queued are seated ahead of
+        // it, where the effect-script walk calls `FUN_801DFDF0`
+        // (`0x801DEEA4`): the spawn draws its children's planar legs there
+        // (two `rand()` a record), and the walker then seeds
+        // the master's first batch in slot order among the rest. Seated in
+        // the frame tail and caught up, the legs drew after the walker's
+        // mirror draws and the burning bodies' puffs, so the same words fell
+        // to other children: a `--fx-spawns` recording of Jewel Beam's
+        // landing (`balden_orb_v2_pre_jewel_beam`) spawns effect `1` one draw
+        // into its frame, its legs take the next `32`, and the walker and
+        // the puffs follow.
+        let walker_sweeps = std::mem::take(&mut self.battle.walker_sweeps_owed);
+        if walker_sweeps > 0 {
+            self.seat_queued_pool_spawns_ahead_of_walker();
+        }
+        for _ in 0..walker_sweeps {
             self.tick_effects();
         }
         if cast_tick_due {

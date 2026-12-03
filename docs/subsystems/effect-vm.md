@@ -296,6 +296,21 @@ cursor `8` / wait `8` against retail's `12` / `8`, and reads `8` / `0` with
 it. The pass that remains is Vahn's reaction clip itself, `100` sixteenths
 on the engine's frame against retail's `104`.
 
+**On the battle's frame cadence the spawn is seated ahead of the walker.** The
+spawn itself draws: `FUN_801DFDF0` rewrites each record's two planar legs with
+`rand() % (2 spread) - spread` when the script's flag bit 0 is up, two draws a
+record, before the walker seeds any child. A `--fx-spawns` recording of Jewel
+Beam's landing (`balden_orb_v2_pre_jewel_beam`) spawns effect `1` one draw into
+its frame and takes the next `32` words for its sixteen legs; the walker's
+mirror draws and the burning body's puffs follow. Seated in the frame tail, the
+legs drew after both and took other words, so every ground puff landed
+elsewhere. `World::tick_battle_anim_pass` seats the masters the anim tick
+queued just before it runs the walker, which then sweeps them in slot order with
+the rest, and the frame-tail routing keeps only what the draw queues after it
+(and the per-vsync cadence, which has no anim pass). Against that recording the
+effect pool's child positions agree on `36` of `37` and the film reads `.989`
+against `.981`. Grade `capture`.
+
 A summon part's stager spawn is the same case. PROT 0919's arm 1 spawns
 effect `0x14` inside the calling part's move-VM step (`FUN_801F8578`), in the
 tick pass ahead of the walker, and the engine runs the part tick behind it,

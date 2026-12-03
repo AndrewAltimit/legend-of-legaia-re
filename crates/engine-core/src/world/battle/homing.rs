@@ -449,6 +449,28 @@ impl World {
         }
     }
 
+    /// Seat the pool masters the anim tick queued (the direct form of
+    /// [`Self::battle`]`.effect_spawns`) with no catch-up, ahead of the
+    /// frame's walker, which sweeps them with the rest; the table form stays
+    /// queued for the host's routing.
+    ///
+    /// REF: FUN_801DEA50, FUN_801DFDF0
+    pub(in crate::world) fn seat_queued_pool_spawns_ahead_of_walker(&mut self) {
+        if !self.battle.effect_spawns.iter().any(|s| s.direct) {
+            return;
+        }
+        let queued = std::mem::take(&mut self.battle.effect_spawns);
+        for s in queued {
+            if s.direct {
+                let at = [s.at.0, s.at.1, s.at.2]
+                    .map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
+                self.spawn_effect_caught_up(s.effect, at, s.facing, 0);
+            } else {
+                self.battle.effect_spawns.push(s);
+            }
+        }
+    }
+
     /// The landing flash's fade actor.
     fn push_homing_flash(&mut self) {
         let (mut t, id) = legaia_engine_effects::action_effect_script::homing_flash_template();
