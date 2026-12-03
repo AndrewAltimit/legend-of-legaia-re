@@ -687,11 +687,19 @@ impl World {
                 .get(slot)
                 .zip(self.actors.get(slot))
                 .is_some_and(|(&c, a)| c != a.battle_clip_commits);
-        let slice_root = staged_after_slice
+        let slice_root = self
+            .toggles
+            .battle_sm_frame_cadence
             .then(|| self.battle.anim_slice_roots.get(slot).copied())
             .flatten();
+        // The heading is the one this seat's own tick held too: a later
+        // seat's hit walk re-faces it (`0x801EEC34..0x801EECBC`) after its
+        // root motion has stepped. `battle_nilboa_neo_grude_strike`'s Vahn
+        // slid `-8` units in x on the pass Neo Grude's swing turned him where
+        // retail's slid `-7`, and his re-faces drifted from there.
         let (motion, slice_facing) = match slice_root {
-            Some((motion, facing)) => (motion, Some(facing)),
+            Some((motion, facing)) if staged_after_slice => (motion, Some(facing)),
+            Some((_, facing)) => (self.battle_playing_root_motion(slot), Some(facing)),
             None => (self.battle_playing_root_motion(slot), None),
         };
         let Some((speed, scale)) = motion else {

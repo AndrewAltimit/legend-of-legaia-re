@@ -2288,6 +2288,35 @@ fn the_rings_front_slot_holds_the_position_after_the_passs_root_motion() {
     );
 }
 
+/// A later seat's hit walk re-faces a seat after its own slice
+/// (`0x801EEC34..0x801EECBC`); the seat's root motion has already stepped
+/// along the heading its tick held.
+#[test]
+fn a_reface_after_the_seats_slice_does_not_steer_its_slide() {
+    let run = |reface: bool| {
+        let mut world = World::new();
+        world.enter_battle(1, 1);
+        let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 12];
+        clips[0] = Some(pose_test_clip(0, 4, 0));
+        clips[11] = Some(root_speed_clip(11, -12));
+        world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+        world.apply_battle_pose(0, legaia_engine_battle_vm::battle_action::Pose::Idle as u8);
+        assert!(world.commit_battle_reaction_entry(0, 11));
+        world.actors[0].battle.facing_angle = 324;
+        world.battle.anim_pass_vsyncs = 3;
+        world.tick_battle_animations_walk(true);
+        if reface {
+            world.actors[0].battle.facing_angle = 1024;
+        }
+        world.tick_battle_locomotion_dt(3);
+        (
+            world.actors[0].move_state.world_x,
+            world.actors[0].move_state.world_z,
+        )
+    };
+    assert_eq!(run(true), run(false));
+}
+
 /// A clip a seat's own slice commits behind its advance - here the natural
 /// end of a one-shot swing installing the swing staged behind it - is drawn
 /// on its first keyframe on that pass: `FUN_8004AD80` zeroes the cursor
