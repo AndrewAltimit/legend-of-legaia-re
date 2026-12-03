@@ -155,6 +155,34 @@ impl World {
         Some(monster_reaction_map(&tags))
     }
 
+    /// The commit's sustained-cue teardown (`lbu v1,0x1db(s1)` /
+    /// `lbu v0,0x1da(s1)` / `beq` / `jal 0x80017910` at
+    /// `0x8004AE54..0x8004AE68`): a commit whose staged id differs from the
+    /// one the seat latched keys off the held sustained SFX run, whichever
+    /// actor keyed it, and the latch then takes the staged id
+    /// (`0x8004AEB0..0x8004AEB8`). Retail has one clip channel, so a hit
+    /// reaction's install and its hand-off back to idle are commits like any
+    /// other: a victim's flinch cuts a looping attack sound, and the end of
+    /// the reaction that keyed a sustained cue releases it, so the next seat's
+    /// push of that cue is no longer a held repeat
+    /// ([the repeat rule](../../../../../docs/formats/sfx-table.md#a-held-sustained-cue-drops-its-repeat)).
+    /// The engine plays reactions on a channel of its own, so the latch is
+    /// kept apart from [`legaia_engine_battle_vm::battle_action::BattleActor::latched_anim`],
+    /// which only the action channel's commit writes.
+    // REF: FUN_8004AD80, FUN_80017910
+    pub(in crate::world) fn commit_sustained_teardown(&mut self, slot: usize, staged: u8) {
+        let Some(a) = self.actors.get_mut(slot) else {
+            return;
+        };
+        let differs = a.battle_commit_latch != staged;
+        a.battle_commit_latch = staged;
+        if differs {
+            self.audio
+                .sfx_ring_ops
+                .push(legaia_engine_system::sound_state::SfxRingOp::ReleaseSustained);
+        }
+    }
+
     /// Commit action entry `entry` onto actor `slot`'s reaction channel: the
     /// engine's half of the commit `FUN_8004AD80` for an entry the damage
     /// primitive or the ladder staged. Runs the ladder on the entry's tag
@@ -174,6 +202,7 @@ impl World {
         else {
             return false;
         };
+        self.commit_sustained_teardown(slot, entry);
         let Some(player) =
             legaia_engine_battle::battle_anim::MonsterAnimPlayer::new_one_shot(&clip)
         else {
@@ -578,6 +607,7 @@ impl World {
         // when its get-up ends.
         if idle {
             Self::release_battle_reaction_to_idle(&mut self.actors[slot]);
+            self.commit_sustained_teardown(slot, 0);
             self.raise_absorb_idle_fade(slot, 0);
             return;
         }
@@ -586,6 +616,7 @@ impl World {
             // no get-up entry): the reaction channel lets go.
             Some(0) => {
                 Self::release_battle_reaction_to_idle(&mut self.actors[slot]);
+                self.commit_sustained_teardown(slot, 0);
                 self.raise_absorb_idle_fade(slot, 0);
             }
             Some(next) => {
@@ -603,7 +634,10 @@ impl World {
             }
             // A dead actor whose chain has nowhere to go holds its frame.
             None if playing == 4 && hp_zero => {}
-            None => Self::release_battle_reaction_to_idle(&mut self.actors[slot]),
+            None => {
+                Self::release_battle_reaction_to_idle(&mut self.actors[slot]);
+                self.commit_sustained_teardown(slot, 0);
+            }
         }
     }
 
@@ -682,7 +716,8 @@ impl World {
         }
         Self::end_battle_reaction(a);
         a.battle_pose = None;
-        if a.battle_action_clips.is_some() {
+        self.commit_sustained_teardown(slot, 0);
+        if self.actors[slot].battle_action_clips.is_some() {
             self.apply_battle_pose(
                 slot,
                 legaia_engine_battle_vm::battle_action::Pose::Idle as u8,
@@ -715,6 +750,50 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn releases(world: &mut World) -> usize {
+        std::mem::take(&mut world.audio.sfx_ring_ops)
+            .iter()
+            .filter(|op| {
+                matches!(
+                    op,
+                    legaia_engine_system::sound_state::SfxRingOp::ReleaseSustained
+                )
+            })
+            .count()
+    }
+
+    /// A reaction's hand-off to idle is a commit of `0` against the
+    /// reaction's latched entry, so it runs the sustained-cue teardown
+    /// (`0x8004AE54..0x8004AE68`): `theeder_summon_mid_cast`'s first victim
+    /// returning to idle releases the `0x27A` its knockdown rang. A second
+    /// commit of the same id does not.
+    #[test]
+    fn a_reactions_hand_off_to_idle_runs_the_teardown() {
+        let mut world = World {
+            party: legaia_engine_menus::party_state::PartyState {
+                party_count: 1,
+                ..Default::default()
+            },
+            ..World::default()
+        };
+        let m = &mut world.actors[1];
+        m.active = true;
+        m.battle_monster_id = Some(10);
+        m.battle_action_clips = Some(std::sync::Arc::new(vec![None; 8]));
+        m.battle.hp = 5;
+        m.battle_commit_latch = 4;
+        m.battle_reaction = Some(4);
+        m.battle_reaction_entry = Some(4);
+        m.battle_reaction_next = Some(0);
+        world.finish_battle_reaction(1, 3);
+        assert_eq!(releases(&mut world), 1);
+        assert_eq!(world.actors[1].battle_commit_latch, 0);
+        world.commit_sustained_teardown(1, 0);
+        assert_eq!(releases(&mut world), 0);
+        world.commit_sustained_teardown(1, 3);
+        assert_eq!(releases(&mut world), 1);
+    }
 
     /// The monster-death arm puts the body into the defeat fade
     /// (`+0x21C = 2` at `0x8004B66C`), from the neutral word the engine's

@@ -379,6 +379,7 @@
     <li>The script producer <code>FUN_80035B50</code> has no compare.</li>
   </ul>
   <p>A walk clip re-commits every cycle and its track rings again, so this is what keeps Nova's Scythe Wind walk (cue <code>0xB7</code>, runtime row <code>0x253</code>) on one key-on where its cursor <code>+0x1F6</code> steps twice (state <code>tunnelb_nova_pre_scythe_wind</code>). Port: <code>SfxRingOp::PushUnlessSustained</code>, <code>SfxBank::latch_sustained_cue</code>.</p>
+  <p>So which pushes of a sustained cue sound depends on which clip commits fall between them, and a hit reaction's install and its return to idle are commits like any other. Theeder knocks down three monsters and each knockdown rings the sustained cue <code>0x27A</code>: the second push comes while the first still holds the word and is dropped; the first victim's return to idle then tears the run down, so the third push keys. The engine plays reactions on a channel of its own, and its commits now run the same teardown.</p>
   <p>Port of the allocator: <code>legaia_engine_audio::SfxBank</code> carries the cursor, limit and held count (<code>set_field_family</code> selects the limit, called per tick from the world's mode). The sequencer drops a note whose voice was re-keyed under it (<code>Voice::key_on_count</code>).</p>
 </section>
 

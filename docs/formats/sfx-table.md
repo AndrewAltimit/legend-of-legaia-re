@@ -240,6 +240,12 @@ key-on where its cursor `+0x1F6` steps twice (`tunnelb_nova_pre_scythe_wind`). T
 script producer `FUN_80035B50` has no compare. Port:
 `SfxRingOp::PushUnlessSustained`, `SfxBank::latch_sustained_cue`.
 
+So which pushes of a sustained cue sound depends on which commits fall between them. A
+summon that knocks down three monsters rings `0x27A` on each knockdown: the second push
+comes while the first still holds the word and is dropped, and the third comes after the
+first victim's hand-off to idle tore the run down, and keys
+([audio](../subsystems/audio.md#a-reactions-commits-release-the-run)).
+
 Port: `legaia_engine_audio::SfxBank` carries the cursor, limit and held count
 (`set_field_family` selects the limit, called per tick from the world's mode);
 the sequencer drops a note whose voice was re-keyed under it

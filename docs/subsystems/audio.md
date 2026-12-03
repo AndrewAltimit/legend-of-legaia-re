@@ -2747,7 +2747,7 @@ Its callers:
 | Caller | Site | When |
 |---|---|---|
 | mode init `FUN_8001DCF8` | `0x8001DDA8` | every mode entry - the battle intro's init (`0x801CE974`), a battle's start and the field init after it |
-| battle anim commit `FUN_8004AD80` | `0x8004AE68` | any actor's commit whose staged clip `+0x1DA` differs from its latched clip `+0x1DB` (`0x8004AE54..0x8004AE60`); a re-commit of the same clip leaves the run sounding |
+| battle anim commit `FUN_8004AD80` | `0x8004AE68` | any actor's commit whose staged clip `+0x1DA` differs from its latched clip `+0x1DB` (`0x8004AE54..0x8004AE60`), a hit reaction's install and its hand-off to idle included ([below](#a-reactions-commits-release-the-run)); a re-commit of the same clip leaves the run sounding |
 | battle tint pass `FUN_80050120` | `0x8005040C` | a monster seat (`3..=6`) in its fade arm, while the low 24 bits of its render node's `+0x74` word are non-zero |
 | debug sound test | `overlay_debug_menu` | "stop all" |
 
@@ -2762,6 +2762,27 @@ queues it (`World::release_sustained_sfx`), and the defeat-fade pass
 ahead of the sink's absorb / capture gates, as the tint pass's call sits. Measured on the same harness: the `map03` fight keys
 `0x202` on voice 7, the next clip commit keys it off, and no cue voice sounds
 for longer than a clip.
+
+<a id="a-reactions-commits-release-the-run"></a>
+**A hit reaction's commits release the run too.** Retail has one clip channel, so the
+victim's flinch, its knockdown and the hand-off back to idle are each a commit
+`FUN_8004AD80`, and each latches its staged id into `+0x1DB` and tears down a held run
+when that id differs from the one before. Frame-stepped from `theeder_summon_mid_cast`
+with every seat's anim bytes and the drainer's latch logged
+(`scripts/mednafen/drive-timeline.py --seats-out`), the three struck monsters commit their
+knockdown `4` at `+881`, `+890` and `+917` vsyncs from the state, and each knockdown rings the
+sustained cue `0x27A` `36` vsyncs in. Seat 3's keys at `+918` and `gp+0x40C` reads `0x27A`
+with one voice held; seat 5's push at `+926` is a held repeat and is dropped; seat 3's
+hand-off to idle at `+941` (`+0x1DB` `4`, staged `0`) writes `-1` and releases the voice,
+so seat 4's push at `+953` keys again, and seat 4's own hand-off at `+977` releases that. The
+engine plays reactions on a channel of its own, whose commits ran no teardown, so the cue
+latched at the first knockdown dropped both later pushes and sounded to the cast's end:
+the recording held `4.7` dB more than the engine's render in the cast's last second. The
+reaction channel's commits now run the teardown against a latch both channels share
+(`Actor::battle_commit_latch`, `World::commit_sustained_teardown`). On the engine's own
+steps the struck seats' knockdowns commit a few ticks apart from retail's, so seat 4's
+knockdown lands just after seat 3's cue and tears it down, and the engine keys three
+`0x27A` where retail keys two.
 
 ### Retail capture of the slot-2 / slot-6 residency
 
