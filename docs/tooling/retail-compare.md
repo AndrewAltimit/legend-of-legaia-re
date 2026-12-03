@@ -629,6 +629,20 @@ engine verdict:
   its pillars blending ABR 3 (`image` `.815` to `1.000`); its twin
   `chitei2_corridor_pillars_before` stands at the corridor's door, the pillars
   opaque.
+  A placement's pitch and roll are seated the same way. The X / Z Euler
+  angles `+0x24` / `+0x28` that `FUN_8001ADA4` composes with the heading are
+  tweened by the placement's own motion stream (ops `0x15` / `0x16`) and by
+  the field VM (`4C 43` / `4C 44`), on clocks that run through the scene's
+  text boxes, which the replay pages at its own pace. The seed reads both
+  words (`retail_object_tilts`), takes a word that a live ramp-pool slot
+  drives back the display lag on the slot's own lerp, and the image child
+  stands every placement on them over both writers' copies (`LEGAIA_SEAT_TILTS`,
+  `World::seed_placement_tilt`). The party in `juui1` sways on looping
+  streams that the gate meets out of phase: the replay drew Vahn rolled
+  `-137` and Noa `-251` where retail held them upright, and Gala upright where
+  retail's `16 00 00 3C 00` had just begun her `-20` to `0` ramp. With the
+  angles seated, `juui1_vortex_tunnel` goes from `image` `.958` to `1.000`
+  and `juui1_vortex_entry` from `.970` to `.981`.
   The field menu lock is the same kind of history. A record raises it with
   `2E 1B` into the scratchpad story word `_DAT_1F800394` (`0x0800_0000`),
   which the save does not hold, and the field party HUD `FUN_801D0D38` bails

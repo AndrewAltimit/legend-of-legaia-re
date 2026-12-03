@@ -409,6 +409,12 @@ impl PlayWindowApp {
                         .world
                         .seed_placement_heading(w.flat, w.x, w.z, w.heading);
                 }
+                for &(flat, pitch, roll) in &sc.seat_tilts {
+                    self.session
+                        .host
+                        .world
+                        .seed_placement_tilt(flat, pitch, roll);
+                }
                 for w in &sc.seat_walkers {
                     self.session
                         .host

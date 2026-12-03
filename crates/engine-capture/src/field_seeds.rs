@@ -253,6 +253,30 @@ pub fn object_clips_from_env(v: &str) -> Vec<ObjectClipSeed> {
         .collect()
 }
 
+/// `LEGAIA_SEAT_TILTS`: `flat:pitch:roll`, `,`-joined - each placement's
+/// X / Z Euler angles (`+0x24` / `+0x28`).
+pub fn tilts_env(tilts: &[(u16, i16, i16)]) -> String {
+    tilts
+        .iter()
+        .map(|(f, p, r)| format!("{f}:{p}:{r}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Inverse of [`tilts_env`]; a malformed entry is dropped.
+pub fn tilts_from_env(v: &str) -> Vec<(u16, i16, i16)> {
+    v.split(',')
+        .filter_map(|e| {
+            let mut f = e.split(':').map(str::trim);
+            Some((
+                f.next()?.parse().ok()?,
+                f.next()?.parse().ok()?,
+                f.next()?.parse().ok()?,
+            ))
+        })
+        .collect()
+}
+
 /// One ambient walker's live seat: flat MAN index `+0x50`, `+0x14` /
 /// `+0x18`, and the retail-space heading `+0x26`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -811,5 +835,18 @@ mod morph_weight_seed_tests {
         assert_eq!(slot_table_from_env(&slot_table_env(&table)), Some(table));
         assert_eq!(slot_table_from_env("256:1"), None);
         assert_eq!(slot_table_from_env("1"), None);
+    }
+}
+
+#[cfg(test)]
+mod tilt_env_tests {
+    use super::{tilts_env, tilts_from_env};
+
+    #[test]
+    fn tilts_round_trip_through_the_env() {
+        let t = vec![(9, 0, 0), (11, 1894, -20)];
+        assert_eq!(tilts_env(&t), "9:0:0,11:1894:-20");
+        assert_eq!(tilts_from_env(&tilts_env(&t)), t);
+        assert_eq!(tilts_from_env("9:0,x:1:2,4:5:6"), vec![(4, 5, 6)]);
     }
 }

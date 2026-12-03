@@ -342,6 +342,10 @@ pub struct RetailObs {
     /// ([`retail_object_clips_ram`]): the walk film's seat, which runs on
     /// from the RAM's pass rather than drawing the displayed one.
     pub object_clips_ram: Vec<ObjectClipSeed>,
+    /// Drawn field placements' X / Z Euler angles as the displayed frame
+    /// drew them ([`retail_object_tilts`]), handed to the image child as
+    /// `LEGAIA_SEAT_TILTS`.
+    pub object_tilts: Vec<(u16, i16, i16)>,
     /// Each bind record's collision-exempt bits `+0x10 & 3`
     /// ([`retail_object_exempt_bits`]): the walk film's seat of a door the
     /// state holds open.
@@ -773,6 +777,11 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            object_tilts: if matches!(class, StateClass::Field) {
+                retail_object_tilts(ram)
+            } else {
+                Vec::new()
+            },
             // A kingdom map's placements tick through the same driver
             // (`FUN_8003BC08`), so their clips seat the same way (`map01`'s
             // parked flats `15..=17` hold cursor `132` in the state).
@@ -1124,6 +1133,9 @@ impl RetailObs {
         }
         if let Some(c) = self.player_clip {
             env.push(("LEGAIA_SEAT_PLAYER_CLIP", object_clips_env(&[c])));
+        }
+        if !self.object_tilts.is_empty() {
+            env.push(("LEGAIA_SEAT_TILTS", tilts_env(&self.object_tilts)));
         }
         if !self.morphs.is_empty() {
             env.push(("LEGAIA_SEAT_MORPHS", morphs_env(&self.morphs)));

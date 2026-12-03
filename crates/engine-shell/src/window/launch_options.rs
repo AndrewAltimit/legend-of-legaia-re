@@ -658,6 +658,11 @@ pub struct ScreenshotConfig {
     /// (`legaia_parity::retail_compare::scripted_heading_seats`), turned on
     /// the capture frame (`World::seed_placement_heading`).
     pub seat_headings: Vec<legaia_engine_capture::field_seeds::WalkerSeed>,
+    /// `LEGAIA_SEAT_TILTS=<flat>:<pitch>:<roll>,..`: a retail state's
+    /// placements' X / Z Euler angles as the displayed frame drew them
+    /// (`legaia_parity::retail_compare::retail_object_tilts`), stood on the
+    /// capture frame (`World::seed_placement_tilt`).
+    pub seat_tilts: Vec<(u16, i16, i16)>,
     /// `LEGAIA_SEAT_PANEL=<fields>`: a retail state's live image-panel
     /// widget (`legaia_parity::retail_compare::retail_panel`), installed on
     /// the capture frame - the vignette record that spawned it ran before
@@ -1746,6 +1751,9 @@ impl ScreenshotConfig {
                 .unwrap_or_default(),
             seat_headings: std::env::var("LEGAIA_SEAT_HEADINGS")
                 .map(|v| legaia_engine_capture::field_seeds::walkers_from_env(&v))
+                .unwrap_or_default(),
+            seat_tilts: std::env::var("LEGAIA_SEAT_TILTS")
+                .map(|v| legaia_engine_capture::field_seeds::tilts_from_env(&v))
                 .unwrap_or_default(),
             seat_morphs: std::env::var("LEGAIA_SEAT_MORPHS")
                 .map(|v| legaia_engine_capture::field_seeds::morphs_from_env(&v))

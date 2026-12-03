@@ -279,6 +279,41 @@ impl World {
         true
     }
 
+    /// Capture alignment for the retail comparison (`LEGAIA_SEAT_TILTS`):
+    /// stand the placement whose flat MAN index is `flat` on retail's X / Z
+    /// Euler angles (`+0x24` / `+0x28`) as the displayed frame drew them.
+    /// The two words are tweened by the placement's own motion stream (ops
+    /// `0x15` / `0x16`) and by the field VM (`4C 43` / `4C 44`), on clocks
+    /// that run through the scene's text boxes, which the replay pages at
+    /// its own pace: `juui1`'s flying party sways on loops the gate does not
+    /// meet in phase. Both writers' copies are overwritten, so the draw
+    /// (`World::field_npc_tilt`) reads the seat whichever wrote last.
+    /// Returns whether the placement was found.
+    pub fn seed_placement_tilt(&mut self, flat: u16, pitch: i16, roll: i16) -> bool {
+        let Some(slot) = self.ambient_seat_slot(flat) else {
+            return false;
+        };
+        if (pitch, roll) != (0, 0) {
+            self.npcs.tilts.insert(slot, (pitch, roll));
+        } else {
+            self.npcs.tilts.remove(&slot);
+        }
+        if let Some(chan) = self.npcs.ambient.get_mut(&slot) {
+            chan.vm.pitch = pitch;
+            chan.vm.roll = roll;
+        }
+        for c in self
+            .field_vm
+            .channels
+            .iter_mut()
+            .filter(|c| !c.object_bind && c.placement_index == usize::from(slot))
+        {
+            c.ctx.field_24 = pitch;
+            c.ctx.field_28 = roll;
+        }
+        true
+    }
+
     pub(crate) fn resync_ambient_start_positions(&mut self) {
         for (slot, chan) in self.npcs.ambient.iter_mut() {
             if chan.live.is_some() {

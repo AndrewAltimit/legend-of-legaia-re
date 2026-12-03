@@ -909,6 +909,64 @@ fn object_clips_back(ram: &[u8], lag_frames: u16) -> Vec<ObjectClipSeed> {
         .collect()
 }
 
+/// The ramp scheduler's pool (`FUN_8003C5F0` installs, `FUN_80036D80`
+/// ticks): 64 slots of `0x20`, slot 0 the list header.
+const RAMP_POOL: u32 = 0x801C_66A0;
+
+/// The drawn field placements' X / Z Euler angles (`+0x24` / `+0x28`, the
+/// pair `FUN_8001ADA4` hands the three-angle composer with the heading) as
+/// the displayed frame drew them, per flat MAN index: what
+/// `LEGAIA_SEAT_TILTS` stands the engine's placements on. A word a live
+/// ramp-pool slot drives (`kind 2`, the motion stream's `0x15` / `0x16` or
+/// the field VM's `4C 43` / `4C 44`) is taken back the display lag on the
+/// slot's own law: the tick subtracts the frame step from `remaining`
+/// (`+0x14`) and stores `end + (start - end) * remaining / total`, so the
+/// displayed frame's value is the same lerp `lag * step` higher, the
+/// install's `start` at most. `juui1_vortex_tunnel` holds Gala's `16 00 00
+/// 3C 00` two passes in (`-20 -> 0` over `60`, `54` left): the RAM's `-18`,
+/// the displayed `-20`.
+///
+/// REF: FUN_80036D80
+pub fn retail_object_tilts(ram: &[u8]) -> Vec<(u16, i16, i16)> {
+    let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
+    let back = step * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES);
+    let displayed = |dest: u32, live: i16| -> i16 {
+        (1..64u32)
+            .map(|i| RAMP_POOL + i * 0x20)
+            .find(|&s| {
+                game_anchors::u16_at(ram, s + 0x1E) != 0
+                    && game_anchors::u32_at(ram, s + 4) == dest
+                    && game_anchors::u16_at(ram, s + 0x18) == 2
+            })
+            .and_then(|s| {
+                let start = game_anchors::u32_at(ram, s + 8) as i32;
+                let end = game_anchors::u32_at(ram, s + 0xC) as i32;
+                let total = game_anchors::u32_at(ram, s + 0x10) as i32;
+                let left = game_anchors::u32_at(ram, s + 0x14) as i32;
+                (total > 0).then(|| {
+                    let left = (left + back).min(total);
+                    (end + (start - end) * left / total) as i16
+                })
+            })
+            .unwrap_or(live)
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            seen.insert(flat).then(|| {
+                (
+                    flat,
+                    displayed(n + 0x24, game_anchors::i16_at(ram, n + 0x24)),
+                    displayed(n + 0x28, game_anchors::i16_at(ram, n + 0x28)),
+                )
+            })
+        })
+        .collect()
+}
+
 /// The player's clip words as the displayed frame stood them. The player's
 /// node ticks through its own handler `FUN_801D2298`, so
 /// [`retail_object_clips`] does not list it, and a seat stands it idle; a
@@ -3231,5 +3289,50 @@ mod displayed_stream_model_tests {
             displayed_stream_model(&ram(12, 6), NODE, 0x1C, &steps),
             None
         );
+    }
+}
+
+#[cfg(test)]
+mod object_tilt_tests {
+    use super::retail_object_tilts;
+
+    const NODE: u32 = 0x8001_0000;
+
+    fn put(r: &mut [u8], va: u32, bytes: &[u8]) {
+        let o = (va & 0x1F_FFFF) as usize;
+        r[o..o + bytes.len()].copy_from_slice(bytes);
+    }
+
+    /// One field placement (flat `11`) at roll `roll`, under a frame step of
+    /// `3`, with a roll ramp `-20 -> 0` over `60` holding `left` when
+    /// `Some` (`juui1_vortex_tunnel`'s Gala, `54` left).
+    fn ram(roll: i16, left: Option<i32>) -> Vec<u8> {
+        let mut r = vec![0u8; 0x20_0000];
+        put(&mut r, 0x8007_B8F0, &3u32.to_le_bytes());
+        put(&mut r, 0x8007_C34C, &NODE.to_le_bytes());
+        put(&mut r, NODE + 0x0C, &0x8003_BC08u32.to_le_bytes());
+        put(&mut r, NODE + 0x50, &11u16.to_le_bytes());
+        put(&mut r, NODE + 0x28, &roll.to_le_bytes());
+        if let Some(left) = left {
+            let s = 0x801C_66A0 + 3 * 0x20;
+            put(&mut r, s, &NODE.to_le_bytes());
+            put(&mut r, s + 4, &(NODE + 0x28).to_le_bytes());
+            put(&mut r, s + 8, &(-20i32).to_le_bytes());
+            put(&mut r, s + 0x10, &60i32.to_le_bytes());
+            put(&mut r, s + 0x14, &left.to_le_bytes());
+            put(&mut r, s + 0x18, &2u16.to_le_bytes());
+            put(&mut r, s + 0x1E, &1u16.to_le_bytes());
+        }
+        r
+    }
+
+    /// A ramped word is taken back two passes on the slot's own lerp, to the
+    /// install's start at most; a word no slot drives is the RAM's.
+    #[test]
+    fn a_ramped_angle_draws_the_displayed_frames_value() {
+        assert_eq!(retail_object_tilts(&ram(-18, Some(54))), vec![(11, 0, -20)]);
+        assert_eq!(retail_object_tilts(&ram(-2, Some(6))), vec![(11, 0, -4)]);
+        assert_eq!(retail_object_tilts(&ram(-19, Some(57))), vec![(11, 0, -20)]);
+        assert_eq!(retail_object_tilts(&ram(-7, None)), vec![(11, 0, -7)]);
     }
 }
