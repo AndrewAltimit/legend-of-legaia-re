@@ -367,6 +367,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_ARTS_SHOUT_CD",
             &mut toggles.battle_arts_shout_cd,
         ),
+        (
+            "LEGAIA_BATTLE_POLLED_LEAF",
+            &mut toggles.battle_polled_leaf_cost,
+        ),
         // The derived per-unit frame cost: the field's
         // (`WorldToggles::derived_frame_cost`, on by default) and the
         // battle's (`WorldToggles::battle_derived_frame_cost`, off).

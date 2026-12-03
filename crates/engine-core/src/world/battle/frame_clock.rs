@@ -277,6 +277,7 @@ impl World {
         // them under a capture-band module's line (below), on the line its
         // poll ratio was fitted over.
         let arm_census = census_line.filter(|_| self.toggles.battle_poly_frame_cost);
+        let arm_census_leaf = census.filter(|_| self.toggles.battle_poly_frame_cost);
         let census = census.filter(|_| !table_kept);
         let poly = census.filter(|_| self.toggles.battle_poly_frame_cost);
         let poly_line = census_line
@@ -365,6 +366,12 @@ impl World {
                     (Some(_), CdTiming::PcsxRedux, None) => match n {
                         0 => work,
                         1 => work_line.saturating_add(XA_STREAM_ONSET_COST),
+                        // A polled frame costs a fixed multiple of its own
+                        // work, whichever line polls
+                        // (`WorldToggles::battle_polled_leaf_cost`).
+                        _ if self.toggles.battle_polled_leaf_cost => {
+                            legaia_engine_battle_loop::frame_clock::arts_shout_census_cost(work)
+                        }
                         _ => module_line_polled_cost(
                             work_line,
                             self.toggles.battle_module_line_ratio_milli,
@@ -425,7 +432,15 @@ impl World {
             (Some(_), None) if self.audio.battle_xa_poll_load => loaded.unwrap_or(0),
             (Some(_), None) => match (xa_passes, arm_census, self.toggles.battle_cd_timing) {
                 (Some(_), Some(work), CdTiming::PcsxRedux) => {
-                    module_line_polled_cost(work, self.toggles.battle_module_line_ratio_milli)
+                    match arm_census_leaf.filter(|_| self.toggles.battle_polled_leaf_cost) {
+                        Some(leaf) => {
+                            legaia_engine_battle_loop::frame_clock::arts_shout_census_cost(leaf)
+                        }
+                        None => module_line_polled_cost(
+                            work,
+                            self.toggles.battle_module_line_ratio_milli,
+                        ),
+                    }
                 }
                 _ => 0,
             },

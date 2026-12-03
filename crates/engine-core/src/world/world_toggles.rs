@@ -197,6 +197,12 @@ pub struct WorldToggles {
     /// lines read on retail's own work. The native session takes another
     /// from `LEGAIA_BATTLE_MODULE_LINE_RATIO` (thousandths).
     pub battle_module_line_ratio_milli: u32,
+    /// A frame a capture-band module's line or the cue funnel's clip polls
+    /// costs `frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI` times the census's
+    /// priced work of the pass, the share an arts shout's frames take, in
+    /// place of `battle_module_line_ratio_milli` over the one-price line.
+    /// The native session sets it either way from `LEGAIA_BATTLE_POLLED_LEAF`.
+    pub battle_polled_leaf_cost: bool,
     /// Opt-in census term, off by default: the effect pool's share of a
     /// census-priced battle frame is the retail walker's branches since the
     /// last priced pass, each at its cycle count
@@ -908,6 +914,7 @@ impl WorldToggles {
             battle_arts_shout_cd: false,
             battle_module_line_ratio_milli:
                 legaia_engine_battle_loop::frame_clock::XA_POLL_WORK_RATIO_MILLI,
+            battle_polled_leaf_cost: false,
             battle_effect_walk_cost: false,
             derived_frame_cost: true,
             battle_derived_frame_cost: false,
