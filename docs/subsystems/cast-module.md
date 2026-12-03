@@ -6265,6 +6265,20 @@ flushes the pool and cuts to the caster at `(0, 0x1C0)` on clip `0x0D`. Arm
 24 waits for the victim to leave its knockdown clip, and arm 25 clears both
 stages, zeroes `ctx[+0x6DA]` and cuts to the hand-back framing.
 
+**Arm 24 puts the victim's fire out.** Arms 6 and 7 store the impact selector
+`+0x21F = 1` on the victim every pass (`0x801F7440`, `0x801F7574`), which is
+what makes it shed fire puffs through the rest of the cast. Arm 24's leaving
+pass clears it (`sb zero,0x21f(s1)` in the delay slot at `0x801F8B88`) when the
+victim still stands: HP `+0x14C` non-zero, or a felled party victim whose
+character record's `+0x6C0` word carries `0x80`. A felled victim takes the
+other branch, which raises the battle-end signal and closes the move label
+(`FUN_800319A8(0x21)`), and keeps its selector. A `--retail-parts` recording of
+`nivora_duel_mid_blazing_slash` holds Vahn's selector at `1` from arm 6 through
+arm 24 and `0` from arm 25 on (`tint.csv`). The port's table row
+(`cast_module_impact`, `ImpactSeat::StandingVictim`) ends the puffs there, where
+they had burned on over the hand-back framing: arm 25 reads `.943` against
+`.902`. Grade `disassembly` + `capture`.
+
 Records: arm 0 `0x801F8EB8`, arm 5 `0x801F9164`, arms 9 / 12 / 15
 `0x801F91EC` / `0x801F9260` / `0x801F92D4`, arm 21 `0x801F9164` and
 `0x801F9348`, all on the caster's live trio; arms 4, 6 and 22 flush.
