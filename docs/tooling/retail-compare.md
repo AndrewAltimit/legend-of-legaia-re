@@ -611,6 +611,16 @@ engine verdict:
   the `23 76 68` / `41 06 01` arm its record takes with `0x2A7` up, and a
   load with the flag down leaves it on its MAN seat `(14784, 12864)` (`npcs`
   `.975` to `1` on both).
+  An entry run under a flag it lowered itself is its sibling. The seed's card
+  load replays the scene's entry on the flags the state holds, after the
+  entry retail ran had already changed them, so an entry that tests a flag
+  and clears it takes the other arm. The scenario names those flags
+  (`entered_under_flags`) and the seed's save raises them
+  (`RetailObs::seed_save`). `doman`'s `P1[0]` clears `0x57F`, then raises it
+  again and clears `0x58C` while the cook's dream marker `0x58C` is up
+  ([inn](../subsystems/inn.md#the-dream-hand-off)); `doman_inn_wake_hud`,
+  saved after the dream returned, holds `0x57F` up and `0x58C` down, and the
+  replay on those flags lowered `0x57F` (`flags` `.998` to `1`).
   A walk-on beat's draw flags are seated too: an object actor whose `+0x74`
   word carries the semi-transparency bit (field-VM `4C D6`) hands its flag
   byte to the image child (`retail_object_draw_flags`,

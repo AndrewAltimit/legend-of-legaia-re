@@ -394,6 +394,10 @@ pub struct RetailObs {
     /// scene under its own word, which the seed starts before the card-load
     /// entry with the keep raised (`seed_and_settle`).
     pub kept_bgm: Option<u16>,
+    /// The scenario's `entered_under_flags`: system flags the scene's entry
+    /// ran under and lowered itself, raised in [`Self::seed_save`] so the
+    /// seed's replay of the entry takes retail's arm.
+    pub entered_under_flags: Vec<u16>,
     /// The live image-panel widget ([`retail_panel`]), handed to the image
     /// child as `LEGAIA_SEAT_PANEL`; the texels it shows ride the
     /// `LEGAIA_SEAT_VRAM_RECTS` file beside the scroller rects.
@@ -698,6 +702,7 @@ impl RetailObs {
             scripted_seats: Vec::new(),
             scripted_headings: Vec::new(),
             kept_bgm: None,
+            entered_under_flags: Vec::new(),
             movie: (class == StateClass::Cutscene)
                 .then(|| super::movie_run::RetailMovie::from_ram(ram)),
             walkers: if matches!(class, StateClass::Field) {
@@ -974,6 +979,9 @@ impl RetailObs {
     pub fn seed_save(&self) -> Option<legaia_save::SaveFile> {
         let mut save = self.save.clone()?;
         clear_system_flags(&mut save, &self.seed_latches());
+        for &f in &self.entered_under_flags {
+            set_system_flag(&mut save, f, true);
+        }
         Some(save)
     }
 
@@ -1757,6 +1765,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .ok()
                 .and_then(|s| retail_frame_table(ram, s));
             obs.kept_bgm = entry.kept_bgm;
+            obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
         }
         _ => {
@@ -1778,6 +1787,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .scratchpad()
                 .and_then(|s| retail_frame_table(st.main_ram(), s));
             obs.kept_bgm = entry.kept_bgm;
+            obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
         }
     }
