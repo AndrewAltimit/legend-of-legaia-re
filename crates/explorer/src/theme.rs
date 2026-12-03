@@ -21,10 +21,10 @@ pub fn install(ctx: &egui::Context) {
         v.code_bg_color = c(p.raised);
         v.widgets.noninteractive.bg_fill = c(p.card);
     });
-    // The light theme keeps egui's own text and code greys; the surfaces,
-    // the buttons' states, the accent, the selection and the control edges
-    // take the palette, so a button reads as the launcher's in either theme
-    // (a pressed one goes gold, not egui's mid grey).
+    // The light theme keeps egui's own code greys; the surfaces, the text
+    // inks, the buttons' states, the accent, the selection and the control
+    // edges take the palette, so a button reads as the launcher's in either
+    // theme (a pressed one goes gold, not egui's mid grey).
     ctx.style_mut_of(egui::Theme::Light, |s| surfaces(&mut s.visuals, &LIGHT));
     for theme in [egui::Theme::Dark, egui::Theme::Light] {
         ctx.style_mut_of(theme, |s| {
@@ -74,6 +74,33 @@ fn surfaces(v: &mut egui::Visuals, p: &Palette) {
     v.widgets.active.bg_fill = c(p.pressed);
     v.widgets.open.weak_bg_fill = c(p.open);
     v.warn_fg_color = c(p.warn);
+    // The text inks are the launcher's: a label in the secondary ink (the
+    // launcher's help box), a button's label and strong text in the body
+    // ink (the launcher's buttons and disc name). egui's own are neutral
+    // greys, so beside the launcher's blue-grey inks Explorer read as
+    // another program's.
+    v.widgets.noninteractive.fg_stroke.color = c(p.ink_dim);
+    for w in [
+        &mut v.widgets.inactive,
+        &mut v.widgets.hovered,
+        &mut v.widgets.active,
+        &mut v.widgets.open,
+    ] {
+        w.fg_stroke.color = c(p.ink);
+    }
+    // Separators and window edges in the palette's rule, as the launcher's.
+    v.widgets.noninteractive.bg_stroke.color = c(p.rule);
+    v.window_stroke.color = c(p.rule);
+    v.disabled_alpha = disabled_alpha(p);
+}
+
+/// How far egui fades a disabled control (a tab with nothing to show, *Play*
+/// with no disc): far enough that its label lands near the hint ink, where
+/// a faint launcher row's does, and no further, so it still reads. egui's
+/// 0.5 does that on the dark band; on the light one it left the label at
+/// 3.3:1.
+fn disabled_alpha(p: &Palette) -> f32 {
+    if p.ground == DARK.ground { 0.5 } else { 0.62 }
 }
 
 /// The focus ring's width in points: wider than a resting control's 1 pt
@@ -177,6 +204,38 @@ mod tests {
                     weak.contrast(s)
                 );
             }
+        }
+    }
+
+    /// `top` at `alpha` over `under`, blended in sRGB as egui does.
+    fn over(top: Rgb, under: Rgb, alpha: f32) -> Rgb {
+        let mix = |t: u8, u: u8| (t as f32 * alpha + u as f32 * (1.0 - alpha)).round() as u8;
+        Rgb(
+            mix(top.0, under.0),
+            mix(top.1, under.1),
+            mix(top.2, under.2),
+        )
+    }
+
+    /// Labels, button text and separators take the launcher's inks in both
+    /// themes, and a disabled button's faded label still holds the hint
+    /// floor on the panel, as a faint launcher row does.
+    #[test]
+    fn text_takes_the_palette_inks_in_both_themes() {
+        let ctx = egui::Context::default();
+        install(&ctx);
+        let rgb = |c: Color32| Rgb(c.r(), c.g(), c.b());
+        for (theme, p) in [(egui::Theme::Dark, &DARK), (egui::Theme::Light, &LIGHT)] {
+            let v = ctx.style_of(theme).visuals.clone();
+            assert_eq!(rgb(v.widgets.noninteractive.fg_stroke.color), p.ink_dim);
+            assert_eq!(rgb(v.widgets.inactive.fg_stroke.color), p.ink);
+            assert_eq!(rgb(v.strong_text_color()), p.ink);
+            assert_eq!(rgb(v.widgets.noninteractive.bg_stroke.color), p.rule);
+            let faded = over(p.ink, p.band, v.disabled_alpha());
+            let r = faded.contrast(p.band);
+            assert!(r >= 4.5, "{theme:?}: a disabled label is {r:.2}:1");
+            // ... and still reads as off beside an enabled one.
+            assert!(p.ink.contrast(p.band) > r * 1.5, "{theme:?}");
         }
     }
 
