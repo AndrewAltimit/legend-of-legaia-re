@@ -873,6 +873,25 @@ impl World {
             {
                 capture_held = true;
             }
+            // Water Column's settle shows the caster outright on the pass it
+            // leaves: the neutral colour word and a clear render selector
+            // (`sw v1,0x4(s3)` with `0x20080200`, `sb zero,0x21c(s3)` at
+            // `0x801F76C0..0x801F76C4`), beside the two rate stores. No fade
+            // brings it in.
+            if phase_in == settle_arm
+                && !capture_held
+                && entry == 945
+                && body == Some(ticks::WATER_COLUMN_TICK)
+            {
+                self.apply_capture_seat_writes(
+                    caster_slot,
+                    legaia_engine_cast::cast_module_camera::CaptureSeatWrite {
+                        colour: Some(0x2008_0200),
+                        render_flag: Some(0),
+                        ..Default::default()
+                    },
+                );
+            }
             if phase_in == hit_arm && self.casting.module_hit_arm != Some(hit_arm) {
                 self.casting.module_hit_arm = Some(hit_arm);
                 // PROT 0945's Water Column draws its Venom ahead of the hit:
