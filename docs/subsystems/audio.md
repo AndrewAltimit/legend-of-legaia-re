@@ -2782,7 +2782,20 @@ reaction channel's commits now run the teardown against a latch both channels sh
 (`Actor::battle_commit_latch`, `World::commit_sustained_teardown`). On the engine's own
 steps the struck seats' knockdowns commit a few ticks apart from retail's, so seat 4's
 knockdown lands just after seat 3's cue and tears it down, and the engine keys three
-`0x27A` where retail keys two.
+`0x27A` where retail keys two. That is pacing, not a missing law: the three hits land a
+constant `6` ticks off retail's and each knockdown rings its cue `36` vsyncs in on both
+sides, while the flinches run `99`, `100` and `102` ticks where retail's run `98`, `99`
+and `98`. Retail's seat 4 commits its knockdown on the vsync before seat 3's cue drains
+(`+917` against `+918`), so its teardown finds nothing held; the engine's comes three
+ticks after. The child run on the recording's own steps (`LEGAIA_CAST_STEP_TRACK`) leaves
+those flinch ends where they were.
+
+A dead monster's death arm runs inside a commit as well, and its staged id decides it.
+For a monster at HP `0` the knockdown's ladder row writes neither `+0x1DA` nor `+0x1DC`
+(`0x8004BEB4..0x8004BEE0`), so the knockdown's natural end commits the knockdown's own
+id and releases nothing, unless `+0x1DC` bit 2 survived into the knockdown (the cut
+commit masks `0xFC`, `0x80047A38`), when it stages `0` (`0x80047B44`) and the run is
+released. The held knockdown's later passes commit that same id again.
 
 ### Retail capture of the slot-2 / slot-6 residency
 
