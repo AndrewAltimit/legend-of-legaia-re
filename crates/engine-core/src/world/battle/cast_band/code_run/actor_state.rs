@@ -270,12 +270,23 @@ impl World {
         a.battle.hp = st.hp;
         a.battle.field_flags = st.flags & !tracked;
         // A reaction a module stages on a combatant with the commit bit
-        // (`+0x1DC |= 1`) - one of its `+0x1EF..+0x1F2` entries - plays at
-        // once on the reaction channel, the engine's seat of retail's
-        // `FUN_8004AD80` for an entry a hit staged
-        // (`World::commit_battle_reaction_entry`): its tag ladder, its effect
-        // script (the hit spark) and the death arm at its natural end. A
-        // caster's own clip stays on the action channel.
+        // (`+0x1DC |= 1`) - one of its `+0x1EF..+0x1F2` entries - plays on
+        // the reaction channel, the engine's seat of retail's `FUN_8004AD80`
+        // for an entry a hit staged (`World::commit_battle_reaction_entry`):
+        // its tag ladder, its effect script (the hit spark) and the death arm
+        // at its natural end. A caster's own clip stays on the action channel.
+        //
+        // The module only stages it: the seat's own node tick commits it
+        // behind its advance, and the cut first carries the body along its
+        // facing by the outgoing entry's `+0x0E` pro-rated by the advanced
+        // cursor frame (`0x80047950..0x80047A28`), as it does for a hit's
+        // stage (`World::stage_battle_reaction_entry`). A flinch a module
+        // restages over itself keeps the share of its travel each cut
+        // leaves: Swordie's slashes cut Gobu Gobu's flinch on cursor `128`
+        // three times in arm 10, and a `--watch` on its `+0x38` reads `+23`
+        // from `0x800479CC` on each. Committed at once, from ahead of the
+        // seat's slice, the flinch carried nothing and the victim stood `69`
+        // units short by the arm's end.
         let reaction = (!creature
             && st.restage & 1 != 0
             && st.staged_anim != 0
@@ -348,7 +359,7 @@ impl World {
             *s = Some((st.udf, st.ldf));
         }
         if let Some(entry) = reaction {
-            self.commit_battle_reaction_entry(slot as usize, entry);
+            self.stage_battle_reaction_entry(slot as usize, entry, st.restage);
         }
         // The bump's commit is the anim tick's, and the tick skips a monster
         // whose node colour word last latched zero (`0x800474D4..0x800474E0`):

@@ -2748,6 +2748,22 @@ victim (`+0x14C == 0`) holds the arm until its defeat fade has walked the render
 Gobu film the arm ran `173` ticks where retail's runs `185`; on the fade it runs `185`,
 and the Done band behind it reads `.972` to `.984`. Grade `disassembly` + `capture`.
 
+Arm 10 makes its four slash calls ahead of its sway (`jal 0x801F81DC` at `0x801F7A08`,
+then the hit count read at `0x801F7B04`), so the sway adds the yaw of the count this
+pass's slashes leave. Each landing stages the victim's reaction with the bump
+(`sb v0,0x1DA` / `ori 1` at `0x801F8960..0x801F8980`) and the victim's own node tick
+cuts its playing flinch there, carrying the body along its facing by the flinch's
+`+0x0E` pro-rated by the advanced cursor (`0x80047950..0x80047A28`): a `--watch` on Gobu
+Gobu's `+0x38` reads `+23` from `0x800479CC` on each of the three cuts of arm 10. The
+port's director runs ahead of the body and read the count the pass before, re-arming
+the landed slash's sway a pass late (`+116` units of yaw where retail turns `-228`), and
+a module's stage committed at once from ahead of the seat's tick carried nothing, which
+left the victim `69` units short by the arm's end. The director now reads the count
+this pass's slash calls leave (`World::feed_seru_cam`), and a module's reaction is staged
+for the seat's own tick (`World::stage_battle_reaction_entry`). Both sides then hold the
+victim's pairs and the camera to the unit through the arm: arm 10 reads `.911` to
+`.984` and `s88` `.975` to `.987`. Grade `disassembly` + `capture`.
+
 The strike's after-images are a store of the module's, not the disc's. Arm 7's pass
 writes the solo byte `1` into the creature record's third part entry (`lw v0,-0x6CA8(v0)`
 the record `0x801C9358`, `lw v0,0x54(v0)`, `sb s8,0x87(v0)` at `0x801F7708`), clip `2`, the

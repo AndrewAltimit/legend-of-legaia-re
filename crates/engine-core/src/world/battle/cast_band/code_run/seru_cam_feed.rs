@@ -85,8 +85,25 @@ impl World {
             .engine(3)
             .and_then(|e| self.actors.get(usize::from(e)))
             .is_none_or(|a| a.battle.hp == 0);
+        // PROT 0910's settle arm makes its four slash calls ahead of the
+        // sway (`jal 0x801F81DC` at `0x801F7A08`, then the hit count read at
+        // `0x801F7B04`), so its yaw adds the count this pass's slashes leave.
+        // The director runs ahead of the body here; read the words it left
+        // the pass before and the landed slash's sway re-armed a pass late,
+        // `+116` units of yaw where retail's turned `-228` on Gobu Gobu.
         if entry == 910 {
-            let s = &self.casting.module_swordie;
+            use legaia_engine_cast::seru_magic_ticks as seru;
+            let mut s = self.casting.module_swordie;
+            if self.casting.module_phase == seru::SWORDIE_SETTLE_PHASE {
+                let clock = seru::SwordieClock {
+                    rate: 1,
+                    speed: legaia_engine_battle_vm::battle_anim_rate::RATE_NORMAL,
+                };
+                let mut victim = legaia_engine_cast::cast_module_ticks::CastActorState::default();
+                for slash in 0..seru::SWORDIE_SLASHES {
+                    let _ = seru::swordie_slash_step(&mut s, slash, &mut victim, clock, || 0);
+                }
+            }
             st.module_words = [s.hits as i32, s.progress[3] as i32];
         }
         // PROT 0913's module countdown `0x801F9124` as the body last left it:
