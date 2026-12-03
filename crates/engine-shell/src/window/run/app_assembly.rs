@@ -394,9 +394,10 @@ impl PlayWindowApp {
             self.options_state.temporal_aa = t;
         }
         // `--spatial-aa` / `--sharpen` / `--color-grade`: the same
-        // session-only pin, set to the given value. Anti-aliasing defaults
-        // on, so a scripted run (a capture) draws without it unless the flag
-        // names a mode, as with temporal AA; `--retail` pinned it off above.
+        // session-only pin, set to the given value. A scripted run (a
+        // capture) draws without anti-aliasing unless the flag names a mode,
+        // whatever the saved setting, as with temporal AA; `--retail` pinned
+        // it off above.
         {
             use legaia_engine_menus::options::options_pin;
             let p = fidelity.post_fx;

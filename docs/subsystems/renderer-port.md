@@ -1125,9 +1125,8 @@ sharpening (`0..=100` percent) and a colour-grade preset (`ColorGrade`: off,
 vivid, warm, cool, CRT gamma). **Every knob off IS the frame without it**:
 `post_fx_scene_target` stages nothing, no target is built and the scene is
 the single pass it always was. A GPU test (`tests/post_fx_gpu.rs`) holds that
-gate. The renderer's own default is every knob off; the persisted option
-(`OptionsState::spatial_aa`) defaults to SMAA on both play hosts, while
-sharpening and the grade default off. PSX mode never runs the anti-aliasing
+gate. Every knob also defaults off in the persisted options on both play hosts:
+the point-sampled picture reads sharpest without anti-aliasing. PSX mode never runs the anti-aliasing
 (`PostFx::under_psx`, as it never runs temporal AA), `--retail` and
 `pin_retail` force all three off, and a scripted capture draws without
 anti-aliasing unless `--spatial-aa` names a mode.

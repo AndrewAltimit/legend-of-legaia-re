@@ -1,8 +1,8 @@
 //! The play page's **spatial post-processing** - anti-aliasing, sharpening
 //! and the colour grade over the resolved 3D frame, the browser twin of the
 //! native renderer's post chain (`legaia_engine_render`'s
-//! `renderer/post_fx.rs`). NOT retail; anti-aliasing defaults to SMAA
-//! (never under PSX mode), sharpening and the grade default off.
+//! `renderer/post_fx.rs`). NOT retail; every knob off by default, and
+//! PSX mode never runs the anti-aliasing.
 //!
 //! The page draws the passes (`site/js/webgl-post-fx.js`); this side owns
 //! the persisted settings (`OptionsState::spatial_aa`, `sharpen`,

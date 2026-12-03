@@ -891,11 +891,11 @@ div.play-vis-head { cursor: default; }
               <label class="play-vis-head"><select id="play-spatial-aa">
                 <option value="off">Off</option>
                 <option value="fxaa">FXAA</option>
-                <option value="smaa" selected>SMAA</option>
+                <option value="smaa">SMAA</option>
               </select> <span class="play-vis-name">Anti-aliasing</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Smooths the jagged edges of the 3D picture: FXAA is light, SMAA keeps more detail. SMAA by default.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Spatial anti-aliasing (OptionsState::spatial_aa, the native window's Anti-aliasing row and --spatial-aa, persisted): FXAA (after the 3.11 quality variant) finds each luma edge's run and blends across it in one pass; SMAA 1x detects edges, measures each line's shape against two lookup tables and blends only along it, so texture detail stays sharper. SMAA by default; off under the PlayStation pixel look and Original game. Not retail; the HUD and text are never filtered. Presentation only.</p></details>
+              <p class="play-vis-desc">Smooths the jagged edges of the 3D picture: FXAA is light, SMAA keeps more detail. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Spatial anti-aliasing (OptionsState::spatial_aa, the native window's Anti-aliasing row and --spatial-aa, persisted): FXAA (after the 3.11 quality variant) finds each luma edge's run and blends across it in one pass; SMAA 1x detects edges, measures each line's shape against two lookup tables and blends only along it, so texture detail stays sharper. Off by default, and never under the PlayStation pixel look or Original game. Not retail; the HUD and text are never filtered. Presentation only.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="range" id="play-sharpen" min="0" max="100" step="10" value="0"> <span class="play-vis-name">Sharpening</span> <output id="play-sharpen-value" for="play-sharpen">Off</output>

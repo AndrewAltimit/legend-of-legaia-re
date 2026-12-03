@@ -277,7 +277,7 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Enhancements | Ambient occlusion | `legaia-options.toml` | `Home` | on |
 | Enhancements | Temporal AA: off, TAA or DLSS (`--temporal-aa`) | `legaia-options.toml` | `Insert` | off |
 | Enhancements | Upscale quality: Native (DLAA), Quality, Balanced, Performance, Ultra Performance (`--temporal-aa-quality`) | `legaia-options.toml` | - | Native |
-| Enhancements | Anti-aliasing (off, FXAA, SMAA; `--spatial-aa`) | `legaia-options.toml` | - | SMAA |
+| Enhancements | Anti-aliasing (off, FXAA, SMAA; `--spatial-aa`) | `legaia-options.toml` | - | off |
 | Enhancements | Sharpening (0-100%; `--sharpen`) | `legaia-options.toml` | - | off |
 | Enhancements | Colour grade (off, vivid, warm, cool, CRT gamma; `--color-grade`) | `legaia-options.toml` | - | off |
 | Enhancements | Texture filter: Nearest, Bilinear, xBR (`--texture-filter`) | `legaia-options.toml` | - | Nearest |
