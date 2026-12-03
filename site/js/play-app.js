@@ -411,8 +411,13 @@ void main() { o_color = texture(u_layer, v_uv); }
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, vertexBytes, gl.STREAM_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STREAM_DRAW);
+      /* As much again past the indices, for the merged runs `_mergeRuns`
+       * gathers out of order. */
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices.byteLength * 2, gl.STREAM_DRAW);
+      gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, indices);
       gl.bindVertexArray(null);
+      this.scratchAt = indices.length;
+      this.scratchEnd = indices.length * 2;
       this.runs = runs;
       this.depthAffine = depthAffine;
       /* The corners and indices on the CPU side too, for `_mergeRuns`. */
@@ -422,15 +427,16 @@ void main() { o_color = texture(u_layer, v_uv); }
     }
 
     /* Draw runs `[from, to)` of the uploaded frame over whatever is already
-     * in the framebuffer. With `merge`, adjacent runs of one class whose
-     * index ranges follow on draw as one where the picture allows
-     * (`_mergeRuns`). */
-    drawRuns(from, to, merge) {
+     * in the framebuffer. With `spans` (a list of `[from, to)` run ranges,
+     * drawn in order in place of `from, to`), runs drawn one after another
+     * merge into one draw where the picture allows (`_mergeRuns`). */
+    drawRuns(from, to, spans) {
       const gl = this.gl;
       let runs = this.runs;
       const depthAffine = this.depthAffine;
-      if (runs && merge && to > from) {
-        runs = this._mergeRuns(from, to);
+      if (runs && spans) {
+        gl.bindVertexArray(this.vao);
+        runs = this._mergeRuns(spans);
         from = 0;
         to = runs.length / 3;
       }
@@ -502,15 +508,18 @@ void main() { o_color = texture(u_layer, v_uv); }
       if (flipped) this.flip.end(false);
     }
 
-    /* Runs `[from, to)` as `[code, start, count]` triples, a run extending
-     * the one before it when it is of the same class, starts where that one
-     * ends, draws one quad, and - semi-transparent - its triangles share no
-     * interior with the merged run's (a separating axis; touching is not
-     * sharing). A semi run draws in two passes (STP-clear texels, then the
-     * blend), so quads that share no pixel draw the same in one run as in
-     * two; opaque quads draw in order either way. The native renderer's rule
-     * (`screen_prim::merge_disjoint_runs`). */
-    _mergeRuns(from, to) {
+    /* The runs of `spans` as `[code, start, count]` triples, a run joining
+     * the one drawn before it when it is of the same class, draws one quad,
+     * and - semi-transparent - its triangles share no interior with the
+     * merged run's (a separating axis; touching is not sharing). A semi run
+     * draws in two passes (STP-clear texels, then the blend), so quads that
+     * share no pixel draw the same in one run as in two; opaque quads draw
+     * in order either way. The native renderer's rule
+     * (`screen_prim::merge_disjoint_runs`). A merged run whose pieces do not
+     * follow on in the index buffer is gathered, in order, past the frame's
+     * indices (the VAO bound). */
+    _mergeRuns(spans) {
+      const gl = this.gl;
       const runs = this.runs, pos = this.cpuPos, idx = this.cpuIdx;
       const S = SCREEN_VERTEX_STRIDE >> 2;
       const quadOf = (start, count) => {
@@ -524,21 +533,47 @@ void main() { o_color = texture(u_layer, v_uv); }
         }
         return q;
       };
-      const out = [];
+      const groups = [];
       let chain = [];
-      for (let i = from; i < to && i * 3 + 2 < runs.length; i++) {
-        const code = runs[i * 3], start = runs[i * 3 + 1], count = runs[i * 3 + 2];
-        if (!count) continue;
-        const q = quadOf(start, count);
-        const n = out.length;
-        if (q && chain.length && out[n - 3] === code && out[n - 2] + out[n - 1] === start
-            && (code === 0 || !chain.some((c) => screenQuadsMeet(c, q)))) {
-          out[n - 1] += count;
-          chain.push(q);
-          continue;
+      for (const [from, to] of spans) {
+        for (let i = from; i < to && i * 3 + 2 < runs.length; i++) {
+          const code = runs[i * 3], start = runs[i * 3 + 1], count = runs[i * 3 + 2];
+          if (!count) continue;
+          const q = quadOf(start, count);
+          const g = groups[groups.length - 1];
+          if (q && chain.length && g.code === code
+              && (code === 0 || !chain.some((c) => screenQuadsMeet(c, q)))) {
+            g.parts.push(start, count);
+            chain.push(q);
+            continue;
+          }
+          groups.push({ code, parts: [start, count] });
+          chain = q ? [q] : [];
         }
-        out.push(code, start, count);
-        chain = q ? [q] : [];
+      }
+      const out = [];
+      for (const g of groups) {
+        const p = g.parts;
+        let total = 0, follows = true;
+        for (let k = 0; k < p.length; k += 2) {
+          total += p[k + 1];
+          if (k && p[k - 2] + p[k - 1] !== p[k]) follows = false;
+        }
+        if (follows) {
+          out.push(g.code, p[0], total);
+        } else if (idx && this.scratchAt + total <= this.scratchEnd) {
+          const gather = new Uint32Array(total);
+          let at = 0;
+          for (let k = 0; k < p.length; k += 2) {
+            gather.set(idx.subarray(p[k], p[k] + p[k + 1]), at);
+            at += p[k + 1];
+          }
+          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, this.scratchAt * 4, gather);
+          out.push(g.code, this.scratchAt, total);
+          this.scratchAt += total;
+        } else {
+          for (let k = 0; k < p.length; k += 2) out.push(g.code, p[k], p[k + 1]);
+        }
       }
       return out;
     }

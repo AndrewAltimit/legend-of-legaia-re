@@ -1170,19 +1170,18 @@
     }
 
     /* Draw scene-sorted primitives back to back, in order. Each is staged
-     * as runs of its own; a stretch staged one after another draws as one
-     * span, its runs merged where no two quads of a merged run share a
-     * pixel (`ScreenPrimPass.drawRuns`' `merge`, the native renderer's
-     * `merge_disjoint_runs`), so the picture is the one drawn a primitive at
-     * a time. */
+     * as runs of its own; the list draws as one call whose runs merge where
+     * no two quads of a merged run share a pixel (`ScreenPrimPass.drawRuns`'
+     * `spans`, the native renderer's `merge_disjoint_runs`), so the picture
+     * is the one drawn a primitive at a time. */
     _drawSortedOverlays(list) {
-      let i = 0;
-      while (i < list.length) {
-        const a = list[i].a;
-        let b = a;
-        while (i < list.length && list[i].a === b) b = list[i++].b;
-        this._screenPrims.drawRuns(a, b, true);
+      const spans = [];
+      for (const o of list) {
+        const last = spans[spans.length - 1];
+        if (last && last[1] === o.a) last[1] = o.b;
+        else spans.push([o.a, o.b]);
       }
+      this._screenPrims.drawRuns(0, 0, spans);
     }
 
     /* *Pillarbox cutscenes* (the native window's `view_frame` ease): while
