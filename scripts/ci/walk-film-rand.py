@@ -26,9 +26,12 @@ draw burst), up to three leading entries are dropped from either side to
 absorb the vsync the state was saved on, and the entries are compared in
 order until the first that differs. `agree` is that run's length and `draws`
 the retail film's entries; a film that agrees to its end reads `agree ==
-draws` (or one short, when the film's last retail vsync drew). A retail
-entry read inside its game frame (the next entry in the same frame) agrees
-when the frame's closing entry matches the engine's.
+draws` (a draw on retail's last vsync, past the engine film's last tick, is
+counted with the run that reached it). A retail entry read inside its game
+frame (the next entry in the same frame) agrees when the frame's closing
+entry matches the engine's, and so does a run of entries read under the
+field init of a scene change (game mode `2`), which the engine folds into
+the tick that departs.
 
 A baselined film fails `--check` when its `agree` falls. A film whose retail
 recording has another number of entries than the baseline's was re-recorded
@@ -65,33 +68,65 @@ DRIVER = REPO / "scripts" / "ci" / "walk-film.py"
 LEAD = 4
 
 
-def changes(path: Path, clock: str) -> list[tuple[int, str, bool]]:
-    """`(vsync, word, inside)` on each row whose `rng` word differs from the row before.
+def changes(path: Path, clock: str) -> list[tuple[int, str, bool, bool]]:
+    """`(vsync, word, inside, init)` on each row whose `rng` word differs from the row before.
 
     `inside` marks a retail entry its own game frame moves on from: the next entry
     falls in the same frame (the pacer ring cursor, `cursor`, unchanged), so the
     vsync read the word while the frame's pass was still drawing. The engine runs a
     frame's pass on the tick that opens it and writes the word after it, so such an
-    entry has no engine counterpart. `agreement` reads the flag on the retail side
-    only.
+    entry has no engine counterpart. `init` marks a retail entry read under game
+    mode `2`, the field init of a scene change. `agreement` reads both flags on the
+    retail side only.
     """
-    rows: list[tuple[int, str, str | None]] = []
+    rows: list[tuple[int, str, str | None, str | None]] = []
     with open(path, newline="") as f:
         for r in csv.DictReader(f):
             if not rows or rows[-1][1] != r["rng"]:
-                rows.append((int(r[clock]), r["rng"], r.get("cursor")))
+                rows.append((int(r[clock]), r["rng"], r.get("cursor"), r.get("mode")))
     return [
-        (v, w, cur is not None and i + 1 < len(rows) and rows[i + 1][2] == cur and rows[i + 1][0] > v)
-        for i, (v, w, cur) in enumerate(rows)
+        (v, w, cur is not None and i + 1 < len(rows) and rows[i + 1][2] == cur and rows[i + 1][0] > v, mode == "2")
+        for i, (v, w, cur, mode) in enumerate(rows)
     ]
 
 
-def agreement(retail: list[tuple], engine: list[tuple]) -> dict:
+def last_clock(path: Path, clock: str) -> int:
+    """The clock value of a film's last row."""
+    last = -1
+    with open(path, newline="") as f:
+        for r in csv.DictReader(f):
+            last = int(r[clock])
+    return last
+
+
+def init_run(retail: list[tuple], i: int, word: str) -> int:
+    """How many retail entries from `i` a scene change folds into the engine's `word`.
+
+    Retail's departing frame draws its pass and stores game mode `2`; the field
+    init then draws the new scene's entry spawns some tens of vsyncs into its
+    reads, with nothing else running between. The engine loads the destination on
+    the tick that departs and holds the init's vsyncs after it, so the departing
+    pass and the entry draws land on one tick and only the init's closing word has
+    an engine counterpart. Returns the entries to step over (`0`: no such run).
+    """
+    k = i
+    while k < len(retail) and len(retail[k]) > 3 and retail[k][3]:
+        if k > i and retail[k][1] == word:
+            return k - i
+        k += 1
+    return 0
+
+
+def agreement(retail: list[tuple], engine: list[tuple], engine_end: int | None = None) -> dict:
     """The longest run of equal words from a start within `LEAD` of each side's.
 
     A retail entry read inside its frame (`changes`) agrees when the frame's own
     closing entry, the next, matches the engine's: the run counts it and steps
-    retail alone.
+    retail alone. So do the entries a scene change's field init folds into one
+    engine tick (`init_run`). A run that uses the engine's film up counts the
+    retail entries past the engine's last tick `engine_end` too: the engine film
+    is ticks `0..frames-1` against retail's vsyncs `1..frames`, so a draw on
+    retail's last vsync has no engine row to meet.
     """
     best = (-1, 0, 0, 0)
     for a in range(LEAD):
@@ -102,8 +137,13 @@ def agreement(retail: list[tuple], engine: list[tuple]) -> dict:
                     i, j = i + 1, j + 1
                 elif len(retail[i]) > 2 and retail[i][2] and i + 1 < len(retail) and retail[i + 1][1] == engine[j][1]:
                     i += 1
+                elif (skip := init_run(retail, i, engine[j][1])):
+                    i += skip
                 else:
                     break
+            if j >= len(engine) and engine_end is not None:
+                while i < len(retail) and retail[i][0] > engine_end:
+                    i += 1
             if i - a > best[0]:
                 best = (i - a, a, i, j)
     n, a, i, j = best
@@ -149,7 +189,8 @@ def film(label: str, out: Path, exe: str, timeout: int) -> tuple[str, dict | Non
     if not (work / "engine.csv").is_file():
         return label, None, f"no engine film (exit {rc}, see {out / (label + '.log')})"
     try:
-        got = agreement(changes(work / "walk_film.csv", "vsync"), changes(work / "engine.csv", "tick"))
+        got = agreement(changes(work / "walk_film.csv", "vsync"), changes(work / "engine.csv", "tick"),
+                        last_clock(work / "engine.csv", "tick"))
     except (KeyError, ValueError) as e:
         return label, None, f"unreadable film: {e}"
     return label, got, ""
@@ -206,6 +247,26 @@ def self_test() -> int:
     held = agreement(inside, [(i, w) for i, w in enumerate("1255")])
     if held["agree"] != 2 or held["parts_at"] != 2:
         print(f"self-test: inside a frame, parted {held}")
+        bad += 1
+    # A scene change: the departing pass (mode 2 stored) and the init's entry
+    # draws fold into the engine's one tick.
+    door = [(0, "1", False, False), (3, "2", False, True), (40, "3", True, True), (41, "4", False, True), (90, "5", False, False)]
+    folded = agreement(door, [(0, "1"), (3, "4"), (90, "5")])
+    if folded["agree"] != 5 or folded["parts_at"] is not None:
+        print(f"self-test: field init {folded}")
+        bad += 1
+    wrong = agreement(door, [(0, "1"), (3, "9"), (90, "5")])
+    if wrong["agree"] != 1 or wrong["parts_at"] != 3:
+        print(f"self-test: field init, parted {wrong}")
+        bad += 1
+    # A draw on retail's last vsync, past the engine film's last tick.
+    tail = agreement([(1, "1", False, False), (2, "2", False, False), (300, "3", False, False)], [(0, "1"), (2, "2")], 299)
+    if tail["agree"] != 3 or tail["parts_at"] is not None:
+        print(f"self-test: last vsync {tail}")
+        bad += 1
+    short = agreement([(1, "1", False, False), (2, "2", False, False), (200, "3", False, False)], [(0, "1"), (2, "2")], 299)
+    if short["agree"] != 2:
+        print(f"self-test: missing draw inside the film {short}")
         bad += 1
     base = {"a": {"agree": 5, "draws": 6}, "b": {"agree": 2, "draws": 6}, "c": {"agree": 1, "draws": 3},
             "d": {"agree": 1, "draws": 1}}

@@ -210,7 +210,7 @@ Every film that parts before its end parts on one of three causes, read off that
 | Cause | Films | Kind |
 |---|---|---|
 | A wanderer's stream on another phase than the state's: flat `21` stands under its prologue's turn `38 80 3C` at the save (`+0x54` at `39` of `60`) and its stream defers to it ([below](#a-turn-in-flight-at-the-save)) | `doman_field_card_boot` | engine (the turn) and seat |
-| A scene load the engine answers in the pass that departs: the last world-map pass, the new scene's entry draws and its first pass land on one tick, where retail reads the scene for `45` vsyncs between them | `son_arrival_from_doman` | engine (load timing) |
+| The first pass after a scene load: the engine's first `doman` pass draws `101` times on tick `301`, retail's `86` on vsync `298` | `doman_arrival_from_korb2` | engine (arrival pass) |
 | The measured step changing inside the film | `korout_field_door_hop`, `field_walled_collision_pin` | retail's frame time |
 
 `koin6_field_route_walk` and `balden_field_route_walk` parted on the tick order inside the pass: the ambient parts are walked before the placements ([field-ambient-fx](../subsystems/field-ambient-fx.md#the-part-pool-and-the-halted-part-free)), and with the parts ticked after them each wanderer drew the value retail hands a part. Both now agree to their ends (`13` to `91` of `91`, `58` to `150` of `150`), and every placement in both holds retail's heading and seat for the whole film.
@@ -222,7 +222,7 @@ Three more parted on the ambient parts. A spawner part's op `0x25` child runs it
 Two more parted on the fog pool's seat, each a history the state holds and the seed had not taken:
 
 - **The camera offset.** The fog walk takes the smoothed camera offset `_DAT_8007BCAC` off a record's height before the player-box test that ages it twice (`FUN_8003F3FC`, `0x8003F64C..0x8003F710`). The seed's short settle left the offset on the per-scene initialiser's `0x3C`, still easing down, while `teien_field_run` holds `0`; slot `79`, at height `-112` under the standing player, missed the box, aged at half retail's rate and stayed up a pass longer, so the pool was full when retail's spawner seated a point. The film seats the word (`RetailObs::fog_offset`; `LEGAIA_RC_NO_OFFSET_SEAT=1` keeps the seed's), and the film agrees from `38` to `100` of `101`.
-- **The record in flight.** The walk clears a record's alive byte `+5` at `0x8003F734`, after its age and drift are stored, and ORs each half's on-screen result back in (`0x8003F79C`, `0x8003F7DC`); a record left down goes back on the free stack at `0x8003F800`. An allocated record with the byte down is the one the walk was drawing at the save (`retail_fog_in_flight`). `son_arrival_from_doman` holds slot `52` that way, the live word at `46`, the walked survivors below it; read by its alive byte, the seat dropped it, and the engine's pool ran one short of retail's cap. The seat now lists it, walked, and the film agrees from `4` to `13` of `17`, parting on the load in the table above.
+- **The record in flight.** The walk clears a record's alive byte `+5` at `0x8003F734`, after its age and drift are stored, and ORs each half's on-screen result back in (`0x8003F79C`, `0x8003F7DC`); a record left down goes back on the free stack at `0x8003F800`. An allocated record with the byte down is the one the walk was drawing at the save (`retail_fog_in_flight`). `son_arrival_from_doman` holds slot `52` that way, the live word at `46`, the walked survivors below it; read by its alive byte, the seat dropped it, and the engine's pool ran one short of retail's cap. The seat now lists it, walked, and the film agrees from `4` to `13` of `17`, up to the scene load ([the rand ratchet](#the-rand-ratchet) counts across it).
 
 The pass clock is the cause only in the last row: with the ring seated, every other film whose emitter draws each pass opens its passes on retail's vsyncs up to the pass it parts on.
 
@@ -265,8 +265,10 @@ Each side's word column is reduced to its changes, one entry a draw burst. Up to
 three leading entries are dropped from either side, which absorbs the vsync inside its
 frame the state was saved on, and the entries are compared in order up to the first
 that differs: `agree` is that run's length, `draws` the retail film's entries. A film
-that agrees to its end reads `agree == draws`, or one short when retail's last vsync
-drew.
+that agrees to its end reads `agree == draws`. The engine film is ticks `0..frames-1`
+against retail's vsyncs `1..frames`, so a draw on retail's last vsync has no engine row
+to meet: a run that uses the engine's film up counts the retail entries past its last
+tick.
 
 A retail entry its own game frame moves on from agrees when that frame's closing entry
 matches the engine's. Its vsync read the word while the frame's pass was still drawing:
@@ -275,6 +277,18 @@ the next entry falls in the same frame (the pacer ring cursor `cursor` unchanged
 walk's one draw lands on vsync `12`. The engine runs a frame's pass on the tick that
 opens it and writes the word after it, so the entry has no engine counterpart; the
 film's words agree with retail's to its end (`146` of `146`).
+
+The entries a scene change folds together agree the same way. Retail's departing
+frame draws its pass and stores game mode `2`; the field init then draws the new
+scene's entry spawns some tens of vsyncs into its reads (`doman_arrival_from_korb2`
+at vsync `143`, `87` after the departure at `56`), with nothing else running between.
+The engine loads the destination on the tick that departs and holds the init's vsyncs
+after it, so the departing pass and the entry draws land on one tick, and only the
+init's closing word has an engine counterpart: a run of retail entries read under mode
+`2` agrees when its last matches the engine's entry. `s2_rimelm_town01` and
+`son_arrival_from_doman` agree to their ends that way (`18` of `18`, `17` of `17`);
+`doman_arrival_from_korb2` reads `21` of `22`, its first pass in `doman` drawing `101`
+times on the engine's tick `301` where retail's draws `86` on vsync `298`.
 
 A baselined film fails `--check` when its `agree` falls, or when it produces no
 engine film. A cached state the engine writes no film for (one saved inside a scene
