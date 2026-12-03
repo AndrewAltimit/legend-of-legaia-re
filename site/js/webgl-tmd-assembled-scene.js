@@ -1371,12 +1371,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         }
       } catch (e) { overlays = null; }
     }
-    /* Draw one overlay from inside the blend pass: the screen pass has a
-     * program, a flip and GL state of its own, so the scene's flip closes
-     * around it and the blend pass's state comes back after it. */
-    const drawOverlay = (o) => {
+    /* Draw overlays drawn back to back from inside the blend pass, in
+     * order: the screen pass has a program, a flip and GL state of its own,
+     * so the scene's flip closes around them and the blend pass's state
+     * comes back after them. */
+    const drawOverlays = (list) => {
+      if (!list.length) return;
       flipEnd(flipped);
-      try { overlayDraw(o); } catch (e) { /* presentation-only */ }
+      try { overlayDraw(list); } catch (e) { /* presentation-only */ }
       flipped = flipped && flipBegin();
       gl.useProgram(this.program);
       gl.enable(gl.DEPTH_TEST);
@@ -1436,10 +1438,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
     }
     if (overlays) {
-      for (const o of overlays) {
-        if (o.grouped) continue;
+      const loose = overlays.filter((o) => !o.grouped);
+      if (loose.length) {
         beginBlend();
-        drawOverlay(o);
+        drawOverlays(loose);
       }
     }
     /* The merged groups: one far-to-near order across the group's meshes,
@@ -1496,11 +1498,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             if (y1 > c.y1) c.y1 = y1;
           }
         }
+        /* Overlays the order draws back to back go to the screen pass as
+         * one list. */
+        const run = [];
         for (const c of batches) {
           const it = group[c.gi];
           if (c.overlay) {
-            drawOverlay(it.overlay);
+            run.push(it.overlay);
             continue;
+          }
+          if (run.length) {
+            drawOverlays(run);
+            run.length = 0;
           }
           stageMesh(it.m);
           stagePlacement(it.p, it.m);
@@ -1520,6 +1529,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           this._setSemiBlend(c.mode, this.locSemiMode);
           gl.drawElements(gl.TRIANGLES, at, gl.UNSIGNED_INT, room * 4);
         }
+        drawOverlays(run);
       }
     }
     if (cueOn !== undefined && cueOn !== this.cueParams) {

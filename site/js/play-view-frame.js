@@ -1160,13 +1160,29 @@
 
     /* The scene-sorted screen primitives for the 3D pass's blend pass
      * (`sortedOverlayHook`): the items and the draw the renderer calls for
-     * each. Handing them over commits the renderer to drawing every one, so
-     * the under list starts past them. */
+     * each list of them it draws back to back. Handing them over commits the
+     * renderer to drawing every one, so the under list starts past them. */
     _screenSortedOverlays(rt) {
       const sp = this._stageScreenPrims(rt);
       if (!sp || !sp.sorted.length || !sp.backDrawn) return null;
       sp.sortedDrawn = true;
-      return { items: sp.sorted, draw: (o) => this._screenPrims.drawRuns(o.a, o.b) };
+      return { items: sp.sorted, draw: (list) => this._drawSortedOverlays(list) };
+    }
+
+    /* Draw scene-sorted primitives back to back, in order. Each is staged
+     * as runs of its own; a stretch staged one after another draws as one
+     * span, its runs merged where no two quads of a merged run share a
+     * pixel (`ScreenPrimPass.drawRuns`' `merge`, the native renderer's
+     * `merge_disjoint_runs`), so the picture is the one drawn a primitive at
+     * a time. */
+    _drawSortedOverlays(list) {
+      let i = 0;
+      while (i < list.length) {
+        const a = list[i].a;
+        let b = a;
+        while (i < list.length && list[i].a === b) b = list[i++].b;
+        this._screenPrims.drawRuns(a, b, true);
+      }
     }
 
     /* *Pillarbox cutscenes* (the native window's `view_frame` ease): while

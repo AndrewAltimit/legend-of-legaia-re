@@ -1407,6 +1407,17 @@ the blended 3D primitives, instead of after the 3D pass. The play page joins
 each cell to its blend merge the same way
 ([host drift](../tooling/host-drift.md#the-cross-mesh-blend-merge)).
 
+Each cell stages as a run of its own, so the pass can place it, but cells
+the pass draws back to back go out as one draw where the picture allows
+(`screen_prim::merge_disjoint_runs`, the page's `ScreenPrimPass._mergeRuns`):
+a cell joins the run before it when no triangle of it shares interior with
+one already in the run, a shared edge or corner not counting. A semi run
+draws in two passes (its STP-clear texels, then the blend), so cells that
+share no pixel draw the same in one run as in several. The native renderer
+stages the cells in the order its pass draws them (key far to near, a tie
+latest first) and leaves a cell wholly off the clip square out of the blend
+list, where it would only split the scene's runs.
+
 The blob's darkening is the blend arithmetic, not its texel: the blob texel
 is grey `3` (`0x8C63`) under ABR `0`, and the GPU averages in 5-bit,
 `(B + F) >> 1`, so a floor at `3` stays `3` and one at `4` reads `3`. The

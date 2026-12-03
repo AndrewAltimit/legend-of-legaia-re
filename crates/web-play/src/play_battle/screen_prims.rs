@@ -137,8 +137,8 @@ impl LegaiaRuntime {
     /// both hosts.
     pub(crate) fn rebuild_screen_geom(&mut self) {
         use legaia_render_kernels::screen_prim::{
-            DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, build_geometry_widened, split_backdrop,
-            split_scene_sorted,
+            DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, append_geometry_each, build_geometry_widened,
+            split_backdrop, split_scene_sorted,
         };
         let widen = self.page_toggles.view_widen;
         let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
@@ -206,17 +206,27 @@ impl LegaiaRuntime {
         // at its own key, as the native renderer's does.
         let (sorted, under) = split_scene_sorted(&under);
         self.screen_sorted.clear();
-        for p in &sorted {
-            let (runs, verts) = (geom.runs.len() as u32, geom.vertices.len());
-            append(&mut geom, std::slice::from_ref(p));
-            let (Some(key), Some(rect)) = (p.scene_key(), ndc_box(&geom.vertices[verts..])) else {
+        let mut spans = Vec::with_capacity(sorted.len());
+        append_geometry_each(&mut geom, &sorted, w, h, widen, |k, runs| {
+            spans.push((k, runs))
+        });
+        for (k, runs) in spans {
+            let rect = ndc_box(
+                geom.runs[runs.clone()]
+                    .iter()
+                    .flat_map(|r| {
+                        let i = r.index_start as usize;
+                        &geom.indices[i..i + r.index_count as usize]
+                    })
+                    .map(|&i| &geom.vertices[i as usize]),
+            );
+            let (Some(key), Some(rect)) = (sorted[k].scene_key(), rect) else {
                 continue;
             };
-            let end = geom.runs.len() as u32;
             self.screen_sorted.push([
                 key,
-                runs as f32,
-                end as f32,
+                runs.start as f32,
+                runs.end as f32,
                 rect[0],
                 rect[1],
                 rect[2],
@@ -557,9 +567,11 @@ impl LegaiaRuntime {
 }
 
 /// The NDC box of a staged primitive's corners, `None` for none.
-fn ndc_box(verts: &[legaia_render_kernels::screen_prim::ScreenVertex]) -> Option<[f32; 4]> {
-    let first = verts.first()?;
-    Some(verts.iter().fold(
+fn ndc_box<'a>(
+    mut verts: impl Iterator<Item = &'a legaia_render_kernels::screen_prim::ScreenVertex>,
+) -> Option<[f32; 4]> {
+    let first = verts.next()?;
+    Some(verts.fold(
         [first.pos[0], first.pos[1], first.pos[0], first.pos[1]],
         |b, v| {
             [
