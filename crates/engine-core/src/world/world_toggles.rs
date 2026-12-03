@@ -255,6 +255,33 @@ pub struct WorldToggles {
     /// (`frame_clock::leaf_party_shortfall`). On by default; the session
     /// lowers it from `LEGAIA_BATTLE_LEAF_PARTY=0`.
     pub battle_leaf_party: bool,
+    /// Under [`Self::battle_census_retail_culls`], the leaves' backdrop
+    /// share (`frame_clock::LEAF_BACKDROP_WORK`) charged only while the
+    /// ground grid draws: the share is the grid's walk of every cell
+    /// (`FUN_801D02C0`'s pass 1, `derived_cost::GRID_FIXED_CYCLES`), which
+    /// `FUN_8001D058` skips with the rest of the routine while bit 3 of
+    /// `0x1F800394` is clear, and the backdrop pair's primitives are priced
+    /// by their fates. Off, a frame that draws the pair without the grid (a
+    /// Super Art's slow-motion return) keeps the share, which read those
+    /// frames about `50` hblanks over retail's. On by default; the session
+    /// lowers it from `LEGAIA_BATTLE_LEAF_GRID_WALK=0`.
+    pub battle_leaf_grid_walk: bool,
+    /// An arts shout's polls end where retail's stop watch pauses the drive:
+    /// the window runs from the read the seek opens to
+    /// `frame_clock::ARTS_SHOUT_READ_TAIL_VSYNCS` past the clip's span, and
+    /// the pass the `Pause` lands in runs the rest of its work at full speed
+    /// (`frame_clock::xa_poll_tail_cost`), the census ratio unchanged. Off,
+    /// the window is the cue's span plus the drive word's tail
+    /// (`frame_clock::XA_READ_TAIL_VSYNCS`), three vsyncs past retail's on a
+    /// seeking shout and six on a parked one. Off by default; the session
+    /// sets it either way from `LEGAIA_BATTLE_ARTS_SHOUT_WINDOW`.
+    pub battle_arts_shout_window: bool,
+    /// What a frame an arts shout's polls load costs over the census's
+    /// priced work of the pass, in thousandths
+    /// (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI` by default). The native
+    /// session takes another from `LEGAIA_BATTLE_ARTS_SHOUT_RATIO`
+    /// (thousandths).
+    pub battle_arts_shout_ratio_milli: u32,
     /// Under [`Self::battle_census_retail_culls`], the effect pool priced by
     /// the walker's branches at the retail walker's own cycles
     /// (`frame_clock::leaf_walker_work`), retired children's overrun
@@ -931,6 +958,10 @@ impl WorldToggles {
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
+            battle_leaf_grid_walk: true,
+            battle_arts_shout_window: false,
+            battle_arts_shout_ratio_milli:
+                legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI,
             battle_leaf_walker: true,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,

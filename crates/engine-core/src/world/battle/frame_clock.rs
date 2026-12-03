@@ -219,8 +219,19 @@ impl World {
                         } else {
                             0
                         };
+                        // The leaves' backdrop share is the grid's walk of
+                        // every cell, which runs only while the grid draws
+                        // (`WorldToggles::battle_leaf_grid_walk`).
+                        let leaf_backdrop = if self.toggles.battle_leaf_grid_walk {
+                            wash || self.battle_ground_grid_drawn()
+                        } else {
+                            backdrop
+                        };
                         let w = legaia_engine_battle_loop::frame_clock::leaf_frame_work(
-                            &u, c.shadows, backdrop, tick,
+                            &u,
+                            c.shadows,
+                            leaf_backdrop,
+                            tick,
                         )
                         .saturating_add(walk)
                         .saturating_add(walker)
@@ -341,7 +352,22 @@ impl World {
                     (Some(_), CdTiming::PcsxRedux, Some(wait)) => {
                         use legaia_engine_battle_loop::frame_clock as fc;
                         if !self.toggles.battle_arts_shout_cd {
-                            fc::xa_partly_polled_cost(wait, work, fc::arts_shout_census_cost)
+                            let ratio = self.toggles.battle_arts_shout_ratio_milli;
+                            let c = fc::xa_partly_polled_cost(wait, work, |w| {
+                                fc::module_line_polled_cost(w, ratio)
+                            });
+                            // The stop watch's `Pause` ends the polls part
+                            // way into the window's last pass
+                            // (`WorldToggles::battle_arts_shout_window`).
+                            if self.toggles.battle_arts_shout_window {
+                                fc::xa_poll_tail_cost(
+                                    u32::from(self.audio.battle_xa_load_frames),
+                                    work,
+                                    c,
+                                )
+                            } else {
+                                c
+                            }
                         } else {
                             let c = fc::xa_partly_polled_cost(
                                 wait,
@@ -3800,5 +3826,52 @@ mod tests {
         assert_eq!(pass(0x36, 9), 3);
         // A capture cast's hold keeps its frame's cost.
         assert_eq!(pass(0x70, 9), pass(0x70, 0));
+    }
+
+    /// The leaves' backdrop share is the grid's walk: a frame that draws the
+    /// backdrop pair with the grid's gate closed (a Super Art's slow-motion
+    /// return, the pair fading out) does not carry it.
+    #[test]
+    fn the_leaves_backdrop_share_follows_the_grids_gate() {
+        use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
+        use legaia_engine_battle_loop::frame_clock::{
+            LEAF_BACKDROP_WORK, LinkClasses, leaf_frame_work,
+        };
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        w.battle_ctx.action_state = 0x20;
+        w.toggles.battle_poly_frame_cost = true;
+        let units = DerivedUnits {
+            prims: PrimTally {
+                tris_linked: 500,
+                quads_linked: 600,
+                ..Default::default()
+            },
+            objects: 70,
+            bodies: 4,
+            body_objects: 60,
+            grid_cells: None,
+            ..Default::default()
+        };
+        // The pair draws (its cue weight is not the full fade), the grid's
+        // gate is closed.
+        w.seat_battle_backdrop_cue(0);
+        w.battle.ground_grid_drawn = false;
+        assert!(w.battle_backdrop_drawn() && !w.battle_ground_grid_drawn());
+        let mut price = |w: &mut World| {
+            w.note_linked_polys(1100);
+            w.note_derived_units(units);
+            w.note_link_classes(LinkClasses::default());
+            w.push_frame_cost(None);
+            w.battle.frame_work
+        };
+        let bare = leaf_frame_work(&units, 0, false, 0);
+        assert_eq!(price(&mut w), bare, "no grid walk, no share");
+        w.toggles.battle_leaf_grid_walk = false;
+        assert_eq!(price(&mut w), bare + LEAF_BACKDROP_WORK, "off: the pair");
+        w.toggles.battle_leaf_grid_walk = true;
+        w.battle.ground_grid_drawn = true;
+        assert_eq!(price(&mut w), bare + LEAF_BACKDROP_WORK, "the grid walks");
     }
 }

@@ -341,6 +341,15 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     {
         toggles.battle_module_line_ratio_milli = r;
     }
+    // An arts shout's polled frames over the census's work, in thousandths
+    // (`WorldToggles::battle_arts_shout_ratio_milli`).
+    if let Some(r) = std::env::var("LEGAIA_BATTLE_ARTS_SHOUT_RATIO")
+        .ok()
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|r| (1000..=6000).contains(r))
+    {
+        toggles.battle_arts_shout_ratio_milli = r;
+    }
     // The battle frame-cost model's two halves, on by default, either way
     // over it: each frame spans what retail's `VSync` law gives its cost
     // (`WorldToggles::battle_frame_span_law`), and its work is priced off
@@ -386,6 +395,14 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             &mut toggles.battle_floor_walk_whole,
         ),
         ("LEGAIA_BATTLE_LEAF_PARTY", &mut toggles.battle_leaf_party),
+        (
+            "LEGAIA_BATTLE_ARTS_SHOUT_WINDOW",
+            &mut toggles.battle_arts_shout_window,
+        ),
+        (
+            "LEGAIA_BATTLE_LEAF_GRID_WALK",
+            &mut toggles.battle_leaf_grid_walk,
+        ),
         ("LEGAIA_BATTLE_LEAF_WALKER", &mut toggles.battle_leaf_walker),
         ("LEGAIA_BATTLE_LEAF_HUD", &mut toggles.battle_leaf_hud),
         (

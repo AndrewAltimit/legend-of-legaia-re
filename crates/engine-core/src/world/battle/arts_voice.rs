@@ -162,7 +162,9 @@ impl World {
         // The polls run from the read the seek opens to `14` past the span
         // (`ARTS_SHOUT_READ_TAIL_VSYNCS`), not the cue's span plus the drive
         // word's tail.
-        if self.toggles.battle_arts_shout_cd && self.toggles.battle_frame_span_law {
+        if (self.toggles.battle_arts_shout_cd || self.toggles.battle_arts_shout_window)
+            && self.toggles.battle_frame_span_law
+        {
             let span = duration.min(u32::from(u16::MAX)) as u16;
             let open = wait.div_ceil(fc::HBLANKS_PER_VSYNC) as u16;
             let window = open
