@@ -1484,6 +1484,34 @@ impl World {
         }
     }
 
+    /// A film on a retail step track (not yet armed) that opens on the
+    /// capture's gate: the frame the gate tick stands in is retail's frame
+    /// at the state's instant, so it takes the recording's step from the
+    /// tick it opened on, as every frame after it does once the track arms
+    /// ([`Self::arm_retail_step_track`]). The engine's gate step comes off
+    /// the seated cost ring's law, which need not be the step byte the
+    /// state's frame was paced on: `battle_bylon_gimard_v2_tail_fire_mid_cast`
+    /// opens on step `2` with a ring whose law reads `3`, and its first pass
+    /// drained three vsyncs of the camera's dolly a tick late, every later
+    /// pass of `0x2B` a step behind retail's on the film's clock. `false`
+    /// without an unarmed track. A harness seat.
+    pub fn seat_retail_gate_step(&mut self, step: u8) -> bool {
+        if !self
+            .battle
+            .retail_step_track
+            .as_ref()
+            .is_some_and(|t| !t.armed())
+        {
+            return false;
+        }
+        let tick = self.clock.display_frames;
+        self.battle.frame_clock.retime_open_frame(tick, step);
+        if let Some(cam) = self.battle.camera.as_mut() {
+            cam.set_frame_step(step.max(1));
+        }
+        true
+    }
+
     /// The step of the battle frame this tick belongs to, as a module arm
     /// that runs inside the pass reads it: the step the frame claimed when
     /// it opened ([`Self::take_pending_frame_step`]). A film's retail step
