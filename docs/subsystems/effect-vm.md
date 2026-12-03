@@ -311,6 +311,27 @@ the rest, and the frame-tail routing keeps only what the draw queues after it
 effect pool's child positions agree on `36` of `37` and the film reads `.989`
 against `.981`. Grade `capture`.
 
+The same order holds the Tornado Flame film's burning puffs. A `--watch 0x80009010`
+recording reads, a pass, the puffs' eight draws (`ra` `0x8004A634..0x8004A744`),
+the frame driver's one and the walker's two or four (`0x801E01D4`); caught up in
+the frame tail, a master's child seat drew behind the next pass's puffs, so every
+second pass's puffs took other words and shed from other limbs of the burning
+Zenoir. Seated ahead of the walker, `garmel_vahn_tornado_flame_open` reads `.968`
+to `.983`. Grade `capture`.
+
+The burst-trigger ids `4` / `0x13` keep the frame-tail route: their spawn seats a
+move-VM trigger whose burst (`FUN_801F30C4`) the frame tail runs right behind it
+(`World::seat_run_hit_bursts`), and seated ahead of the walker apart from its
+burst, `jou_noa_chain_mid`'s hit sparks drew other words (`.997` to `.968`,
+`jou_vahn_chain_open` `.987` to `.980`). Grade `capture`.
+
+`jou_viguro_v3_thunder_burst` reads `.989` to `.944` under the seat, and not
+through the draw: the census counts are the same pass for pass, but the walker's
+price on the pass that seats Viguro's charge (`d_walker`) falls from `94653` to
+`67977` cycles, the frame prices `498` for `511`, and the next frame runs step `2`
+where retail's runs `3`, which holds `0x2B` four ticks longer. That is the frame
+cost model's walker term on the new seat ([the step law](../tooling/cast-sequence-oracle.md#the-step-agreement-table)), not the pool order.
+
 A summon part's stager spawn is the same case. PROT 0919's arm 1 spawns
 effect `0x14` inside the calling part's move-VM step (`FUN_801F8578`), in the
 tick pass ahead of the walker, and the engine runs the part tick behind it,

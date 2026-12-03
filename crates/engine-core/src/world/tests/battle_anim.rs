@@ -693,6 +693,36 @@ fn an_art_clip_turns_effect_code_zero_into_nine() {
     }
 }
 
+/// On retail's cadence the pass's walker seats a direct record ahead of its
+/// sweeps, as the anim tick's walk hands it to `FUN_801DFDF0` before the
+/// draw tick walks the pool; a burst trigger (id `4`) stays queued for the
+/// frame tail, which runs its burst right behind it.
+#[test]
+fn the_walker_seats_direct_records_but_not_burst_triggers() {
+    for (code, queued) in [(0x86u8, 0usize), (0x84, 1)] {
+        let mut world = World::new();
+        world.enter_battle(1, 1);
+        world.toggles.battle_sm_frame_cadence = true;
+        let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 16];
+        clips[0] = Some(pose_test_clip(0, 2, 0));
+        clips[0x0C] = Some(scripted_clip(0x0C, (1, code, 0, 300, 250)));
+        world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+        world.actors[0].battle.queued_anim = 0x0C;
+        world.battle.anim_pass_vsyncs = 2;
+        world.battle.walker_sweeps_owed = 2;
+        world.tick_battle_anim_pass();
+        assert_eq!(
+            world.actors[0].battle_effect_cursor, 1,
+            "code {code:#x} fired"
+        );
+        assert_eq!(
+            world.drain_battle_effect_spawns().len(),
+            queued,
+            "code {code:#x}"
+        );
+    }
+}
+
 /// On retail's cadence a clip the pass commits fires its frame-0 records on
 /// that pass: `FUN_80047430` walks the new clip again after its commits
 /// (`0x80047BC4..0x80047C38`), so the effect does not wait a battle frame.

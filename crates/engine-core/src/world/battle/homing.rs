@@ -454,14 +454,24 @@ impl World {
     /// frame's walker, which sweeps them with the rest; the table form stays
     /// queued for the host's routing.
     ///
+    /// The burst-trigger ids `4` / `0x13` stay queued too: their spawn seats
+    /// a move-VM trigger whose burst (`FUN_801F30C4`, thirty-six draws) the
+    /// host's routing runs right behind it (`World::seat_run_hit_bursts`),
+    /// and seated here apart from its burst, the trigger's draws moved
+    /// ahead of the pass's walker while the burst's stayed behind it:
+    /// `jou_noa_chain_mid`'s hit sparks drew other words (`.997` to `.968`).
+    ///
     /// REF: FUN_801DEA50, FUN_801DFDF0
     pub(in crate::world) fn seat_queued_pool_spawns_ahead_of_walker(&mut self) {
-        if !self.battle.effect_spawns.iter().any(|s| s.direct) {
+        let early = |s: &legaia_engine_battle::battle_events::BattleEffectSpawn| {
+            s.direct && vm::battle_burst::trigger_for_effect(s.effect).is_none()
+        };
+        if !self.battle.effect_spawns.iter().any(early) {
             return;
         }
         let queued = std::mem::take(&mut self.battle.effect_spawns);
         for s in queued {
-            if s.direct {
+            if early(&s) {
                 let at = [s.at.0, s.at.1, s.at.2]
                     .map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
                 self.spawn_effect_caught_up(s.effect, at, s.facing, 0);
