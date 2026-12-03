@@ -372,6 +372,10 @@ pub struct RetailObs {
     /// Ambient walkers' live seats ([`retail_walkers`]), handed to the image
     /// child as `LEGAIA_SEAT_WALKERS`.
     pub walkers: Vec<WalkerSeed>,
+    /// Every other placement the RAM catches mid-move, at its displayed
+    /// seat ([`retail_displayed_movers`]): the image child's only, ahead of
+    /// the scripted seats in `LEGAIA_SEAT_PLACEMENTS`.
+    pub displayed_movers: Vec<WalkerSeed>,
     /// Every ambient stream's live state in actor-list order
     /// ([`retail_ambient_streams`]): what a run resuming from the state, so
     /// its `rand()` stream can match retail's, seats after the settle.
@@ -714,6 +718,11 @@ impl RetailObs {
                 .then(|| super::movie_run::RetailMovie::from_ram(ram)),
             walkers: if matches!(class, StateClass::Field) {
                 retail_walkers(ram)
+            } else {
+                Vec::new()
+            },
+            displayed_movers: if matches!(class, StateClass::Field) {
+                retail_displayed_movers(ram)
             } else {
                 Vec::new()
             },
@@ -1162,8 +1171,17 @@ impl RetailObs {
         if !self.walkers.is_empty() {
             env.push(("LEGAIA_SEAT_WALKERS", walkers_env(&self.walkers)));
         }
-        if !self.scripted_seats.is_empty() {
-            env.push(("LEGAIA_SEAT_PLACEMENTS", walkers_env(&self.scripted_seats)));
+        // A scripted seat names a finished beat's tile, which outranks a
+        // mover's extrapolated one for the same placement.
+        let mut placements: Vec<WalkerSeed> = self
+            .displayed_movers
+            .iter()
+            .filter(|m| !self.scripted_seats.iter().any(|s| s.flat == m.flat))
+            .copied()
+            .collect();
+        placements.extend(self.scripted_seats.iter().copied());
+        if !placements.is_empty() {
+            env.push(("LEGAIA_SEAT_PLACEMENTS", walkers_env(&placements)));
         }
         if !self.scripted_headings.is_empty() {
             env.push(("LEGAIA_SEAT_HEADINGS", walkers_env(&self.scripted_headings)));

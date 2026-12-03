@@ -1130,6 +1130,50 @@ pub fn retail_walkers(ram: &[u8]) -> Vec<WalkerSeed> {
         .collect()
 }
 
+/// Every other field-actor-ticked placement the RAM catches mid-move, at its
+/// **displayed** seat: a node whose `+0x14` / `+0x18` stands off the
+/// `+0x1C` / `+0x20` the tick iterator copied before its tick
+/// ([`walker_displayed_seat`]) moved this frame, whatever moved it - a
+/// script's move op, a motion VM - and the screen shows it
+/// [`DISPLAY_LAG_FRAMES`] steps back. The ambient walkers
+/// ([`retail_walkers`]) and the player are left to their own seats.
+/// `credits_edstati3_fullscreen_pcsx`'s departing train (flats `25..=32`,
+/// eight units a frame) and the three bodies beside it (`49..=51`, sixteen)
+/// stood a frame's step past the capture on the RAM's seats: `.983` (`.996`
+/// under the console's fill rule, which put every slanted edge a pixel
+/// right) to `1.000`.
+pub fn retail_displayed_movers(ram: &[u8]) -> Vec<WalkerSeed> {
+    let player = game_anchors::player_ptr(ram);
+    let walkers: std::collections::BTreeSet<u16> =
+        retail_walkers(ram).iter().map(|w| w.flat).collect();
+    let mut seen = std::collections::BTreeSet::new();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let pos = (
+                game_anchors::i16_at(ram, n + 0x14),
+                game_anchors::i16_at(ram, n + 0x18),
+            );
+            let prev = (
+                game_anchors::i16_at(ram, n + 0x1C),
+                game_anchors::i16_at(ram, n + 0x20),
+            );
+            if pos == prev || walkers.contains(&flat) || !seen.insert(flat) {
+                return None;
+            }
+            let (x, z) = walker_displayed_seat(pos, prev, DISPLAY_LAG_FRAMES);
+            Some(WalkerSeed {
+                flat,
+                x,
+                z,
+                heading: game_anchors::u16_at(ram, n + 0x26) & 0x0FFF,
+            })
+        })
+        .collect()
+}
+
 /// One actor's ambient stream exactly as the RAM holds it on the state's
 /// newest tick: the stream state a retail-seeded run resumes, and the seat
 /// and raw heading it resumes from. [`retail_walkers`] holds the *displayed*

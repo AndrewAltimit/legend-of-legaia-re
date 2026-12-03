@@ -993,7 +993,13 @@ engine verdict:
   twice by that one tick's move (`walker_displayed_seat`; a still walker
   keeps its place). `rikuroa_pre_caruban`'s Caruban walks `+32` Z a tick:
   seated at the RAM's `9792` it drew about eight pixels right of retail's
-  frame, which shows `9728`. The headless seed stands the
+  frame, which shows `9728`. Any other placement the RAM catches mid-move
+  (`+0x14` / `+0x18` off `+0x1C` / `+0x20`, whatever moved it) takes the
+  same step back in the image child, through `LEGAIA_SEAT_PLACEMENTS`
+  behind the scripted seats (`retail_displayed_movers`):
+  `credits_edstati3_fullscreen_pcsx`'s departing train moves `-8` X a
+  frame, and on the RAM's seats it drew a pixel left of the capture
+  (`.983` to `1.000`; `juui1_vortex_entry` `.984` to `1.000`). The headless seed stands the
   same walkers - engaged ones too - at the resume tick, before a talk is
   engaged, because the talk snap turns a placement to the bearing from its
   own seat: `town01_npc16_dialogue_first_page`'s `P1[16]` had wandered off
