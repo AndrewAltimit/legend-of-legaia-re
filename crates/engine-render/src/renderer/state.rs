@@ -422,10 +422,23 @@ pub struct Renderer {
     /// pass draws before any 3D draw.
     pub(super) screen_overlay_backdrop_runs: std::cell::Cell<usize>,
     /// The under list's scene-sorted primitives (`ScreenPrim::scene_key`),
-    /// one entry each: its key and its span of [`Self::screen_overlay_runs`]
-    /// (which follows the backdrops). The scene pass's semi-transparency
+    /// one entry each, staged in the order the blend pass draws them (key
+    /// far to near, a tie in reverse list order, as `sort_blend_list` orders
+    /// them): see [`SortedOverlay`]. They follow the backdrops in
+    /// [`Self::screen_overlay_runs`]. The scene pass's semi-transparency
     /// blend pass draws each at its key among the blended 3D primitives.
-    pub(super) screen_overlay_sorted: std::cell::RefCell<Vec<(f32, std::ops::Range<usize>)>>,
+    pub(super) screen_overlay_sorted: std::cell::RefCell<Vec<SortedOverlay>>,
+    /// Working lists for staging [`Self::screen_overlay_sorted`]: the
+    /// primitives in draw order, and each with its index in the under list's
+    /// scene-sorted ones.
+    pub(super) screen_overlay_sorted_staging: std::cell::RefCell<SortedStaging>,
+    /// Working lists for drawing a stretch of
+    /// [`Self::screen_overlay_sorted`]: its merged runs and the triangles of
+    /// the one being extended (`screen_prim::merge_disjoint_runs`).
+    pub(super) screen_overlay_sorted_scratch: std::cell::RefCell<(
+        Vec<legaia_render_kernels::screen_prim::DrawRun>,
+        Vec<legaia_render_kernels::screen_prim::QuadTris>,
+    )>,
     /// Whether this frame's blend pass drew [`Self::screen_overlay_sorted`];
     /// when it did not (no blend pass ran), the under list draws them first.
     pub(super) screen_overlay_sorted_drawn: std::cell::Cell<bool>,
@@ -1145,4 +1158,26 @@ impl Renderer {
     pub fn surface_size(&self) -> (u32, u32) {
         self.target_size()
     }
+}
+
+/// [`Renderer::screen_overlay_sorted_staging`]: the scene-sorted primitives in
+/// draw order, and each with its index among them as staged.
+pub(super) type SortedStaging = (
+    Vec<legaia_render_kernels::screen_prim::ScreenPrim>,
+    Vec<(usize, legaia_render_kernels::screen_prim::ScreenPrim)>,
+);
+
+/// One scene-sorted screen primitive of [`Renderer::screen_overlay_sorted`].
+#[derive(Debug, Clone)]
+pub(super) struct SortedOverlay {
+    /// Its blend-list key (`psx_blend::snap_depth_key` of the scene key).
+    pub key: f32,
+    /// Its span of [`Renderer::screen_overlay_runs`].
+    pub runs: std::ops::Range<usize>,
+    /// Its quad's triangles when it stages as one quad
+    /// (`screen_prim::run_tris`); `None` draws it unmerged.
+    pub tris: Option<legaia_render_kernels::screen_prim::QuadTris>,
+    /// Its index in the under list's scene-sorted primitives, the order a
+    /// frame with no blend pass draws them in.
+    pub source: usize,
 }

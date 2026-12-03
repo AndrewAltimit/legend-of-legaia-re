@@ -342,6 +342,8 @@ impl Renderer {
             screen_overlay_under_runs: std::cell::Cell::new(0),
             screen_overlay_backdrop_runs: std::cell::Cell::new(0),
             screen_overlay_sorted: std::cell::RefCell::new(Vec::new()),
+            screen_overlay_sorted_scratch: std::cell::RefCell::default(),
+            screen_overlay_sorted_staging: std::cell::RefCell::default(),
             screen_overlay_sorted_drawn: std::cell::Cell::new(false),
             viewport_fill_vbuf,
             viewport_fill_ibuf,
