@@ -1288,6 +1288,11 @@ pub struct BattleState {
     /// attacker's (`World::tick_battle_hit_events` records them,
     /// `World::tick_battle_anim_pass` walks them again).
     pub hit_commit_rewalk: Vec<usize>,
+    /// The actors whose anim walk pushed a pose-history slot this pass: the
+    /// node tick shifts the ring after its root motion (`0x80047E58`, past
+    /// `0x80047D20..0x80047E18`), so `World::tick_battle_anim_pass` re-seats
+    /// each pushed slot's position once the pass's root motion has run.
+    pub ring_pushed: Vec<usize>,
     /// Each actor's clip-commit count as its own slice of the last anim
     /// walk left it (retail's cadence; `World::tick_battle_animations_walk`).
     /// A commit landed on the seat after that - by the SM's pass, a cast
@@ -2203,6 +2208,7 @@ impl BattleState {
             cast_census_drawn: false,
             arts_banner_drawn_level: None,
             hit_commit_rewalk: Vec::new(),
+            ring_pushed: Vec::new(),
             anim_slice_commits: Vec::new(),
             anim_slice_roots: Vec::new(),
             readout_trios: Vec::new(),

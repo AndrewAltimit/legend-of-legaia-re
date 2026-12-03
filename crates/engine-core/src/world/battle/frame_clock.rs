@@ -1953,6 +1953,7 @@ impl World {
         if hits {
             self.begin_battle_hit_pass();
         }
+        self.battle.ring_pushed.clear();
         let own = self.tick_battle_animations_walk(hits);
         // Every commit an actor's own slice made is walked again.
         let mut rewalk: Vec<usize> = own
@@ -1967,6 +1968,25 @@ impl World {
             for k in std::mem::take(&mut self.battle.hit_commit_rewalk) {
                 if !rewalk.contains(&k) {
                     rewalk.push(k);
+                }
+            }
+        }
+        // The node tick shifts its history ring after the pass's root motion
+        // (`0x80047E58`, past `0x80047D20..0x80047E18`), so slot 0 holds the
+        // position the body draws at this pass, beside the cursor it was
+        // pushed with: the after-image walk reads both off one slot. Pushed
+        // ahead of the root motion, every ghost stood a pass further back
+        // than its pose (`korb2_kemaro_strike`'s walk back).
+        // PORT: FUN_80047430 (the ring shift's place after the root motion)
+        for i in std::mem::take(&mut self.battle.ring_pushed) {
+            if let Some(a) = self.actors.get_mut(i) {
+                let pos = [
+                    i32::from(a.move_state.world_x),
+                    i32::from(a.move_state.world_y),
+                    i32::from(a.move_state.world_z),
+                ];
+                if let Some(front) = a.battle_pose_history.front_mut() {
+                    front.pos = pos;
                 }
             }
         }

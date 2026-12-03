@@ -2256,6 +2256,38 @@ fn a_reaction_staged_after_the_seats_slice_slides_from_its_next_tick() {
     assert_ne!(pair(&world), stood, "the block slides from the next tick");
 }
 
+/// The node tick shifts its history ring after the pass's root motion
+/// (`0x80047E58`, past `0x80047D20..0x80047E18`): the front slot pairs the
+/// position the body draws at this pass with the pose it was pushed with, so
+/// a ghost's place and pose come from one pass.
+#[test]
+fn the_rings_front_slot_holds_the_position_after_the_passs_root_motion() {
+    let mut world = World::new();
+    world.enter_battle(1, 1);
+    let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 12];
+    clips[0] = Some(pose_test_clip(0, 4, 0));
+    clips[11] = Some(root_speed_clip(11, -4));
+    world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+    world.apply_battle_pose(0, legaia_engine_battle_vm::battle_action::Pose::Idle as u8);
+    assert!(world.commit_battle_reaction_entry(0, 11));
+    world.battle.anim_pass_vsyncs = 3;
+    world.battle.anim_slot_reached = true;
+    let before = (
+        world.actors[0].move_state.world_x,
+        world.actors[0].move_state.world_z,
+    );
+    world.tick_battle_anim_pass();
+    let a = &world.actors[0];
+    let now = (a.move_state.world_x, a.move_state.world_z);
+    assert_ne!(now, before, "the slide moved the body this pass");
+    let front = a.battle_pose_history.front().unwrap();
+    assert_eq!(
+        (front.pos[0], front.pos[2]),
+        (i32::from(now.0), i32::from(now.1)),
+        "slot 0 stands where the body draws"
+    );
+}
+
 /// A clip a seat's own slice commits behind its advance - here the natural
 /// end of a one-shot swing installing the swing staged behind it - is drawn
 /// on its first keyframe on that pass: `FUN_8004AD80` zeroes the cursor

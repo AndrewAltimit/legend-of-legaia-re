@@ -591,6 +591,7 @@ impl World {
                 };
                 let ghost_eligible =
                     legaia_engine_battle::battle_afterimage::ghost_eligible(ring_id);
+                self.battle.ring_pushed.push(i);
                 actor.battle_pose_history.push_front(BattleGhostFrame {
                     pose: pose.clone(),
                     pos: [
