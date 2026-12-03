@@ -1060,6 +1060,19 @@ scores over each other, which retail never does. The compressed close keeps both
 things the player hears: the battle score ends in a fade, and the field's track is
 at its head when the field appears.
 
+The recordings of [real retail PCM](#real-retail-pcm) hold the same return. `noa_levelup_fight_pre`
+plays on with no input through its last blow, the results and the load: mednafen's score ramps down
+from `16.7` s to silence at `19.3` s and the field's track opens at `19.35` s. The engine's own mix of
+the seeded fight, music bus included (`LEGAIA_DIAG_AUDIO_WAV_BUS=all`, the cast channel's child run on
+past its Done band), cuts the battle score and opens the field's track from its head, and that head
+reads `0.996` and `0.994` against the recording's over its first two half-seconds at `0.00` dB.
+`rim_elm_gimard_seru_capture_after` reads `0.89` to `0.94` over four seconds with Rim Elm's river
+under it. Past the first second the best lag walks about `-120` samples a second: the child pulls a
+console vsync of samples a tick (`737.14`) while the sequencer flushes every `735`, so the walk is the
+harness's two clocks and not a tempo. What the pairing cannot give is the results' length: the
+replayed fight resolves its hits on its own stream past the gate, and on this state its kill comes a
+party action later than retail's.
+
 The load's length is the scene's, so the offsets move and the order does not. From
 `rim_elm_gimard_victory` (`town0b`, a scripted fight on the scene-local `1000`), with `E` the
 mode-`2` store: the battle score plays at `107` through the results hold, its ramp starts at
