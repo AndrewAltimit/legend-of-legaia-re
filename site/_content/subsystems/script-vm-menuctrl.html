@@ -169,7 +169,7 @@
   <h3 id="model-swap">Model swap (sub 0)</h3>
   <p>Sub 0, <code>[4C, 50, model:u16]</code>, re-stages the actor on another mesh. An id below <code>0xF0</code> names the scene&rsquo;s model bank; one at or above it names the player bank.</p>
   <p>A swap lasts as long as the actor it re-staged, which is one map install. Every placement&rsquo;s actor is allocated fresh on each scene load from its placement header&rsquo;s model, so no swap reaches the next scene, a return from battle included.</p>
-  <p>The port keeps live models per placement slot rather than per actor and clears them on every scene entry. It once kept them, and a slot then named the previous scene&rsquo;s model in the new scene&rsquo;s bank - after a beat in Uru Mais, the Buma villagers in the same slots drew a floor pelt from Buma&rsquo;s bank, and one of them walked its loop as it.</p>
+  <p>The port keeps live models per placement slot rather than per actor and clears them on every scene entry. Kept, a slot would name the previous scene&rsquo;s model in the new scene&rsquo;s bank - after a beat in Uru Mais, the Buma villagers in the same slots would draw a floor pelt from Buma&rsquo;s bank, and one of them would walk its loop as it.</p>
   <h3>Sub 1 of nibble 5: the seat binds its move clip</h3>
   <p><code>[4C, 51, x, z, depth, move_id]</code> is a seat, not a walk: no walk kernel is armed. On the actor the op resolves (the executing context, or a cross-context target), the arm writes four things in order:</p>
   <figure class="diagram">

@@ -1113,11 +1113,11 @@ so every scene entry clears it (`World::seed_field_channels`,
 retired placement, which allocates through the same `FUN_8003A1E4`: the new
 actor draws its header model, with the pitch and roll, the face row and the
 playing clip the allocator `FUN_80020DE0` zeroes (`+0x24` / `+0x28`,
-`+0x6D` / `+0x7A`, `+0x5E = -1`) dropped with it. Kept, a slot inherited the previous
-scene's id and resolved it through the new scene's bank: after `uru`'s
+`+0x6D` / `+0x7A`, `+0x5E = -1`) dropped with it. Kept, a slot would inherit the previous
+scene's id and resolve it through the new scene's bank: after `uru`'s
 beat (`P2[35]`, `CC 1C..23 50 4B 00`) the `bubu1` villagers in
-placements 7..14 drew `bubu1`'s one-object bank model `0x4B`, a floor pelt,
-and placement 14 walked its loop as it. The oracle is
+placements 7..14 would draw `bubu1`'s one-object bank model `0x4B`, a floor pelt,
+and placement 14 would walk its loop as it. The oracle is
 [`npc_live_model_scene_scope_disc.rs`](../../crates/engine-scene-host/tests/npc_live_model_scene_scope_disc.rs).
 
 #### Sub-1: the seat binds its move clip

@@ -1355,8 +1355,8 @@ lead adds `widths[0x1F] + DAT_800740E8 + 1`: the SCUS width byte for `0x1F` (`0x
 and the glyph pad reads `0` under the crawl, one pixel in all. A line therefore sits one pixel left
 of `160 - advance / 2` whatever its advance's parity (`engine-ui::crawl_line_left_x`, held to
 `FUN_80035F04` by the retail differential `a_crawl_page_measures_its_lead`). Centred on `160`, every
-line of `vozz_ozma_hatching_crawl` stood one pixel right of retail's; placed this way the text
-columns coincide and the state's image reads `.942` to `.953`. Grade `disassembly` + `capture`.
+line of `vozz_ozma_hatching_crawl` stands one pixel right of retail's; placed this way the text
+columns coincide and the state's image reads `.953`, against `.942` centred. Grade `disassembly` + `capture`.
 
 **Port.** [`CutsceneNarration`](../../crates/engine-field/src/cutscene_narration.rs); its
 `RollerSeed` is read off the seed op before each block. Both hosts draw the crawl through
@@ -1823,10 +1823,10 @@ for the frames after, and the frame runs `5` vsyncs at step `2`. The pacer store
 its ring, so the next frame already runs at step `4`. The engine prices a field frame as it
 opens, before its scripts, so a line the frame's own scripts start stretches the frame after
 the fact and replaces its ring sample (`World::stretch_frame_for_xa_start`,
-`FrameStepTelemetry::revise_last`). Priced unloaded, that frame stayed two vsyncs long and the
-step stayed `2`, and every loaded frame of the line ran on another grid than retail's: filmed
-camera rows off retail fall from `531` to `204` over Zeto's defeat (`700` vsyncs), `281` to `38`
-over the shorter defeat film and `112` to `48` over the approach.
+`FrameStepTelemetry::revise_last`). Priced unloaded, that frame stays two vsyncs long and the
+step stays `2`, and every loaded frame of the line runs on another grid than retail's: filmed
+camera rows off retail read `204` with the stretch against `531` without it over Zeto's defeat (`700` vsyncs), `38` against `281`
+over the shorter defeat film and `48` against `112` over the approach.
 
 The rest of those rows were two defects in the record's timing and the frame's price. The
 record fades flat `29`'s CLUT cells twice in a row, `CC 1D 61 .. 08 00` at `+0x2EC` and again at `+0x2FD`: the
@@ -2317,9 +2317,9 @@ spawned alongside a cutscene timeline in
   The other way round, the op reads the placement where it stands: retail has one `+0x14` /
   `+0x18` per actor, which its walks write and the op's `s5` reads, so a placement's walked,
   wandered or eased position is taken onto its context before any op on it runs
-  (`World::seat_ctx_on_live_npc`; a seat the same slice already wrote stays). A `CD <id>` box
-  test from a timeline, a talk or a placement slice once read the seat the context last took
-  and missed an actor that had walked into the box.
+  (`World::seat_ctx_on_live_npc`; a seat the same slice already wrote stays). Without it a `CD <id>` box
+  test from a timeline, a talk or a placement slice reads the seat the context last took
+  and misses an actor that has walked into the box.
 - A `0x4B` poke is not a clip cue: the arm writes the actor's VDF morph lanes (the sub-entry
   bytes at `+0xB0`, the ramp velocities at `+0xB8` / `+0xC8`) and never touches `+0x5C`, so it
   lands on `World::npcs.morphs`

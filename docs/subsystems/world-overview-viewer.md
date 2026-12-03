@@ -487,11 +487,11 @@ Setter `TmdRenderer.setDistanceHaze`; the per-draw staging is `_setHazeDraw`
 in `webgl-tmd-frame-state.js`. The ocean backdrop takes the ground's cue so
 it stays one layer with the heightfield's water cells.
 
-The toggle used to mix toward a hand-set per-kingdom tint by a "fog LUT"
+The toggle does not mix toward a hand-set per-kingdom tint by a "fog LUT"
 found in `SCUS_942.54`. That table is the arctan LUT `FUN_80019B28` reads
 ([do-not-re-walk](../reference/re-do-not-re-walk.md#world-map--kingdom-bundles)),
-and the page's depth term reached under 4% of it at any framing, so the
-toggle drew nothing visible. Retail has no per-kingdom haze colour to take
+and a depth term over it reaches under 4% of it at any framing, so such a
+toggle draws nothing visible. Retail has no per-kingdom haze colour to take
 instead: both far colours are fixed in PROT 0901's code. Not a haze source
 either, in case the reading recurs: `FUN_801E3E00` is the keyframe script of
 the field-VM's attached light, and its `+0x74` is the light pool's centre

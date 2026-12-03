@@ -46,8 +46,8 @@ Part of the [key function directory](../functions.md) - the conventions for read
 | `80038158` | **Per-actor motion / bytecode VM** (second motion VM; dispatched by `FUN_8003BC08` when actor `+0x10 & 0x80`), stream at `actor+0x80` + PC `+0x84`. Op-`7` **sets** / op-`8` **clears** the story-flag bank `DAT_80085758` (flag = `operand[1] \| operand[2] << 8`). Carrier = **MAN tail-section 1** (installer `FUN_8003A9D4`, parser `legaia_scene_formats::man_motion`); layout + op-width table in [`motion-vm.md`](../../subsystems/motion-vm.md#the-second-motion-vm---fun_80038158). Census `man-scripts --motion-flag-census`: no spine gate appears in any motion stream - `0x142`/`0x482`/`0x1BE` are field-VM script bytes in the streaming variant MAN carriers ([script-vm.md](../../subsystems/script-vm.md)); `549` remains a direct code path. `see ghidra/scripts/funcs/80038158.txt`. |
 
 The port's counterpart to that last write is `Camera::reset_globals_for_scene_entry`,
-run on every field entry. It used to seed the window once, at camera
-construction, which let a scene that scripted a wide window hand it to the next
+run on every field entry. Seeded once, at camera
+construction, the window would let a scene that scripted a wide window hand it to the next
 scene's clamp - the primer is what makes "per entry" true.
 
 ## Game-mode state machine

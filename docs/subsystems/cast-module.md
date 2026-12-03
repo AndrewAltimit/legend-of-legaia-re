@@ -1122,10 +1122,10 @@ the plain films parted named one unported site:
   | 0911 Orb | 9, pass, behind each live member's ring (`0x801F7A4C..0x801F7A60`) | `0x14` | the member's `+0x34` | its heading less `0x800` |
   | 0918 Kemaro | 8, pass (`0x801F773C..0x801F774C`) | `1` | the creature, grounded (`+0x36 = 0`) | `0` |
 
-  Zenoir's arm 4 drew `97` words on its pass and `8` a frame after it, which the port
-  never made, and the plain `0x86` film left retail's stream at arm 5: with the two
-  spawns it holds it to arm 11, and the film reads `.964` against `.924` (arm 7, the rays
-  stager arm 1 jitters, `.807` to `.962`). Vera's and Kemaro's films now hold retail's
+  Zenoir's arm 4 draws `97` words on its pass and `8` a frame after it; without the two
+  spawns the plain `0x86` film leaves retail's stream at arm 5, with them it holds it
+  to arm 11, and the film reads `.964` against `.924` (arm 7, the rays
+  stager arm 1 jitters, `.962` against `.807`). Vera's and Kemaro's films hold retail's
   words to the end of the cast.
 - **Theeder's creature sheds sparks through arm 5** (the selector row above): twelve
   emitter words a frame.
@@ -2455,10 +2455,9 @@ where the disc's edge stands. Arm `0` seats its eight rays at
 (`jal 0x8003F2B8` / `bne` to the busy return at `0x801F6E20..0x801F6E28`) ahead
 of the installer (`0x801F6FC0`) and stands the creature on its stage point
 right behind it, so retail's creature is first drawn there with one advance
-(cursor `4`, phase byte `5`). Seated as the phase reached arm 4, as the port
-once did, it stood one pass early on the caster's point and took an extra
+(cursor `4`, phase byte `5`). Seated as the phase reaches arm 4, it would stand one pass early on the caster's point and take an extra
 step-`1` advance (`4`, `8` against `4`). PROT 0903 and 0906 poll the same way
-(`module_seat_arm::SEATS_ON_PASS`); Gimard's first rows now read `2`, `8` and
+(`module_seat_arm::SEATS_ON_PASS`); Gimard's first rows read `2`, `8` and
 Zenoir's `4`, `16`, `32`, retail's. What still differs is the seat pass's
 length: retail's overruns to three vsyncs, the engine's runs one, which is the
 [frame span](battle-stage-camera.md#a-frames-span)'s. Grade `disassembly` +
@@ -2662,11 +2661,11 @@ fall in retail's order: counted in LCG steps between the seed word's per-vsync s
 the frame driver's discard and the sixteen calls come first (`253`), then two words, then
 the burning bodies' twelve, on both sides; and a `--ribbon-trace` recording's seed for every
 call matches the engine's deal, the three anchors whose top edge spans more than `0x40`
-(`0x801E1E5C`) drawing nothing on both. The bolts still differed, because the hosts
-re-ran each call on the drawn frame's camera and the point as it stood at the draw, a
+(`0x801E1E5C`) drawing nothing on both. The bolts still differ when the hosts
+re-run each call on the drawn frame's camera and the point as it stood at the draw, a
 few units off the pass's: every jitter draw is taken modulo a span read off the
-projected box (`rand() % (w / 2 + 1)`, `0x801E1EA0`), so the same words drew other
-bolts. The deal now keeps the packets each call built
+projected box (`rand() % (w / 2 + 1)`, `0x801E1EA0`), so the same words would draw other
+bolts. The deal keeps the packets each call built
 (`BattleState::cast_ribbon_quads`, `flight_ribbon_quads`) and the hosts draw those, as
 retail's frame shows the packets the call linked. Arm 12 reads `.881` against `.755`
 on `--rand-track` and the film `.964` against `.935`; the same draw serves every module
@@ -2969,10 +2968,10 @@ every pass of arms 13..17 draws retail's count on the rand track, and arm 16 rea
 Each yaw lands before the ring's program has turned it, and the program's spin
 (`+0x26` by `128` a vsync) adds to it from the ring's first tick. The port seats the
 ring after the pass, so its program has turned it once from `0` when the held store
-lands: a plain store dropped that first pass's turn, and every ring stood `512` behind
+lands: a plain store drops that first pass's turn and stands every ring `512` behind
 retail's through arms 14..16 (a `--retail-parts` recording of `s8B` against
 `LEGAIA_DIAG_CAST_PARTS`, every `0x801F8DC0` ring). The held store adds. `s8B` reads
-`.969` to `.992`, arm 16 `.836` to `.995`. Grade `capture`.
+`.992` (`.969` on a plain store), arm 16 `.995` (`.836`). Grade `capture`.
 
 ### The shatter effect on monsters
 
@@ -4205,8 +4204,8 @@ Horn's heal arm `0xA` cures as well as it heals: the loop over every seat below 
 stores `+0x14C += max - hp`, then clears the status word (`sh zero,0x16e` at
 `0x801F7ACC`) whatever it held, first reloading the seat's palette row and raising its
 limb bytes `+0x220..+0x223` for a Stone or Rot bit (`andi 0x3C` at `0x801F7A50`).
-The port cleared nothing, so a Venomed or Stoned member kept the ailment through the
-summon; it now clears each seat's status list on the arm's pass
+Without it a Venomed or Stoned member would keep the ailment through the
+summon; the port clears each seat's status list on the arm's pass
 (`World::horn_cures_the_party`), and the summon walk compares it. Grade `disassembly`
 + differential.
 Mushura's arms 0 and 1 show the latched victim the band's freeze hid
@@ -4781,14 +4780,14 @@ What held the arm there was the ring, not the spray. Arm `0x68`'s leaving pass s
 `0x801F9A34` ribbons round the caster (`0x801F73C8..0x801F7460`) and stores each one's seed
 `+0xB8 = 0x56CE - (k << 5)` (`sh v1,0xB8(v0)` at `0x801F7458`) over the `0x3039` its
 `DK4_RIBBON` op wrote. The seed is the ribbon's own `rand()` stream, so it picks every segment of
-the arcs that fill the `k = 5` frame. The port kept `0x3039` on all eight, which drew the same arc
+the arcs that fill the `k = 5` frame. Keeping `0x3039` on all eight draws the same arc
 eight times; a `--retail-parts` recording against `LEGAIA_DIAG_CAST_PARTS` holds retail's seeds
-`22226, 22194, ..` (one channel-rate step on) where the port's read `12349`, while the spray stood
+`22226, 22194, ..` (one channel-rate step on) where that store reads `12349`, while the spray stood
 on retail's points to the unit. With the store (`seated_ribbon_seed`, which also carries
 Ozma's and Death Game's runs (`ozma_ray_seed`) and Gilium's six-ribbon ring, `0x801F928C`,
-`0x801F6F50`) `rugi_rogue_pre_rogue_thunder__B1` reads `.903` to `.936` (arm `0x69` `.736` to
-`.876`), and `.927` to `.968` on `--retail-steps --rand-track` (arm `0x69` `.828` to `.998`);
-`s95` `.981` to `.982`. Grade `disassembly` + `capture`.
+`0x801F6F50`) `rugi_rogue_pre_rogue_thunder__B1` reads `.936` against `.903` on the op's seed (arm `0x69` `.876`
+against `.736`), and `.968` against `.927` on `--retail-steps --rand-track` (arm `0x69` `.998` against `.828`);
+`s95` `.982` against `.981`. Grade `disassembly` + `capture`.
 
 Arm 1 holds the opening's ray emitter `0x801F8FF0` through its countdown: every
 eleven units its op `0x20` calls `FUN_801F8BF8`'s arm 1, four `0x801F9008` rays on
@@ -4831,8 +4830,8 @@ hides nothing.
 Arm 1's pass halts the part pool (`jal 0x80050E74` at `0x801F6BF0`) ahead of the cut
 and the ring, so the charge and its column are gone once the stones rise, and arm 3's
 pass halts it again (`0x801F71D0`). The port marks both passes `flushes_pool`
-(`stone_circle_camera`). On the cast-sequence film the column had stood beside the
-stones through arm 2 (arm 2 `0.784` to `0.790`, arm 4 `0.906` to `0.915`); what
+(`stone_circle_camera`). Without the halts the cast-sequence film stands the column beside the
+stones through arm 2 (with them arm 2 reads `0.790` against `0.784`, arm 4 `0.915` against `0.906`); what
 stays apart there is which stones are up, each rising off its `rand() % 8` slot.
 
 ### The stagers of the enemy cells
@@ -5718,15 +5717,15 @@ unchanged. On retail's cadence the pass is already a frame.
 The pass that hands over still drifts the camera globals by `k * delta` before
 it stores the phase (Gola Gola's arm `0xB` adds `yaw += 4 p` and only then tests
 the park). The port's pass stops on the tick that hands over, so on a step-`4`
-pass that tick drifted a quarter of retail's: Gola's arm 12 opened `96` yaw units
-short and stood `128` short to the band's end. `World::module_pass` re-applies
+pass that tick alone drifts a quarter of retail's: Gola's arm 12 would open `96` yaw units
+short and stand `128` short to the band's end. `World::module_pass` re-applies
 the handing-over tick's own drift (`CastFxState::module_tick_drift`) for the
 ticks of the pass it does not run. A body-paced director's first tick in an arm
 carries the new arm's drift (`drift_after_shot`), which is left out. So does a
 pass that drifts and then cuts: PROT 0933's arm 8 drifts the globals ahead of its
 gate (`0x801F73C4..0x801F7424`) and its passing pass then builds its shot from
 them (`0x801F7504`), so the shot's pose is where the pass leaves the camera. Re-applied
-after the shot, the rest of the pass stood Terra's arm 9 `12` yaw units off the cut it
+after the shot, the rest of the pass would stand Terra's arm 9 `12` yaw units off the cut it
 opens on, and arms `0xA` / `0xB` `36` TR units off; the summon band drops the rest
 when the handing-over tick armed a shot ahead of its drift. Grade `disassembly` +
 `capture`.
@@ -5735,13 +5734,13 @@ A shot built over the drift keeps the rest of it. Gola Gola's hit arm `0xD` drif
 pitch and TR z by the whole pass (`0x801F74F0..0x801F74FC`) and then reads the yaw global
 back for its `0x40`-frame framing of the target (`0x801F7630`), so the shot's yaw has no
 gap: its increment is `0` and the walker leaves the lane to arm `0xE`'s drift. The port's
-director aims the yaw at the whole pass's drift, but the band dropped the rest of the pass
-behind the shot, so on a pass that handed over on its first tick the lane opened `64`
-units short, walked them as a tween and stored its endpoint over arm `0xE`'s drift when
-it landed: the `0x8C` film's yaw fell back `252` units forty vsyncs into the arm. The
-director now raises `ArmDirection::drift_first` there, and the band drifts the rest of
+director aims the yaw at the whole pass's drift, and a band that drops the rest of the pass
+behind the shot would, on a pass that hands over on its first tick, open the lane `64`
+units short, walk them as a tween and store its endpoint over arm `0xE`'s drift when
+it lands: the `0x8C` film's yaw would fall back `252` units forty vsyncs into the arm. The
+director raises `ArmDirection::drift_first` there, and the band drifts the rest of
 the pass and arms the shot again over it (`World::module_pass`, the capture band's
-drift-first order); the film's arm `0xE` reads `.956` to `.996` and its camera holds
+drift-first order); the film's arm `0xE` reads `.996` (`.956` without it) and its camera holds
 retail's yaw to the unit. Grade `disassembly` + `capture`.
 
 That drift goes in **ahead of** the pass's stores and shot when the director runs
@@ -6173,9 +6172,9 @@ Arm `0x0A`'s passing pass sinks the victim by its whole step ahead of the gate
 (`0x801F75BC..0x801F75C8`) and only then stores its height `-0x780`
 (`0x801F7674`). The port's pass hands over on its first tick and repeats the
 held arm's seat moves for the ticks it owes (`World::repeat_module_seat_moves`),
-so it sank the victim again after the store: Gala stood `24` units under Che
-through arms `0x0B`..`0x0E`, a body the frame holds beside Che's, which read as
-Che drawn `8` pixels off. A passing tick's store now takes that axis out of
+so it would sink the victim again after the store: Gala stands `24` units under Che
+through arms `0x0B`..`0x0E`, a body the frame holds beside Che's, which reads as
+Che drawn `8` pixels off. A passing tick's store takes that axis out of
 the repeat. On retail's steps the film's arms `0x0B` and `0x0C` read `.950` and
 `.899` to `.999`, the cast `.966` to `.978`. Grade `disassembly` + `capture`
 (a `LEGAIA_RAM_AT` image of the victim's `+0x36`).

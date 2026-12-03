@@ -1302,9 +1302,9 @@ kills the Killer Bee, the stand-off arm for the gone node pulled the pitch from
 Done arm's pass. The port holds the framing for that pass
 (`BattleCamInputs::return_exit_pass`, `BattleCamera::observe_return_exit_pass`:
 the newest pass ran `0x20` and stored `0x50`), stepping only the tween that
-stands. Over the party-strike films the Done band's first pair rises from `.668`
-to `.980` (Gala's Flying Knee), `.677` to `.824` (Vahn's chain) and `.713` to
-`.729` (Noa's Lizard Tail). Grade `disassembly` for the exit pass, `capture`
+stands. Over the party-strike films the Done band's first pair reads `.980`
+with the hold against `.668` without (Gala's Flying Knee), `.824` against `.677` (Vahn's chain) and `.729`
+against `.713` (Noa's Lizard Tail). Grade `disassembly` for the exit pass, `capture`
 for the films.
 
 The Spirit / Item band's exit frames the patient. `0x3F` and `0x40` arm case 6 on the
@@ -2036,9 +2036,9 @@ agreement over the game time):
 | Seru casts | 29 | `.9567` / `1.0` / `.993` | `.9567` / `1.0` / `.992` |
 | Enemy casts | 110 | `.9347` / `.9985` / `.841` | `.9355` / `.9991` / `.867` |
 
-Over the four sets step agreement goes `.909` to `.926`. Priced, the arts' strike states
+Over the four sets step agreement reads `.926`, against `.909` on the table. Priced, the arts' strike states
 agree with retail on `.90` to `.94` of their game time and Tri-Somersault's arts voice lands
-(`.964` to `1.0`); the enemy casts' `0x2B..0x2E` and Done band agree further, and Gimard's
+(`1.0`, `.964` on the table); the enemy casts' `0x2B..0x2E` and Done band agree further, and Gimard's
 Tail Flare plays all fifteen cues with no window.
 
 <a id="the-derived-table"></a>
@@ -2233,7 +2233,7 @@ the line's, every cue, camera `2.50` to `2.11`, Kor's Gaza's Astral Slash back t
 Zenoir's Fire Claw back to the line's `.9165`, Rogue Wind's `.9327` against `.9312`), the
 arts' image and cues, the Seru frames and the overall step agreement, but not the strikes
 (image `.9808` against `.9847`, a cue, camera `.61` against `.35`) or the arts' camera.
-Its strike bands now read retail's counts, and their frames price within a few percent
+Its strike bands read retail's counts, and their frames price within a few percent
 either side of the recordings' (Devil Pump's `0x1F` `629` against `643`, Orb's `698`
 against `679`, Ironman's `658` against `670`); the Done band (`0x51`) still reads `16`
 hblanks under. So it stays opt-in.
@@ -2273,11 +2273,11 @@ It is what lands the Super Arts' edge frames on retail's step together: Tri-Some
 one-ghost frame `1521` prices `707` (retail `692`, the line `721`), Gala's Chain's commit
 pass `719` (retail `717`, the line `723`), Dragon Fangs' two-ghost frames `709..717`
 (retail `685..707`, the line `724..734`). Port: `WorldToggles::battle_census_retail_culls`,
-on by default (`LEGAIA_CENSUS_RETAIL_CULLS=0` restores the float rules and the line). The
-film sets move: arts `.9517` to `.9656` (Tri-Somersault `.817` to `.939`, Gala's Chain back
-to `.992` / `.994`, Vahn's Chain `.966` / `.982`, Dragon Fangs `.868` to `.890`), strikes
-`.9849` to `.9882` with none down (Kemaro `.897` to `.970`, Mush Mush `.897` to `.953`),
-enemy casts `.9620` to `.9634`.
+on by default (`LEGAIA_CENSUS_RETAIL_CULLS=0` restores the float rules and the line). Against the
+float rules the film sets read: arts `.9656` against `.9517` (Tri-Somersault `.939` against `.817`, Gala's Chain
+`.992` / `.994`, Vahn's Chain `.966` / `.982`, Dragon Fangs `.890` against `.868`), strikes
+`.9882` against `.9849` with none down (Kemaro `.970` against `.897`, Mush Mush `.953` against `.897`),
+enemy casts `.9634` against `.9620`.
 
 **A short party.** The leaves' constants stand on full parties, so their intercept holds three
 members' work that no counted unit carries: each seat's actor pass through the tick walk
@@ -2291,8 +2291,8 @@ of retail's. The leaves take the empty seats off (`frame_clock::leaf_party_short
 `WorldToggles::battle_leaf_party`, on; `LEGAIA_BATTLE_LEAF_PARTY=0` restores the full-party
 intercept). On the films of short parties it trades: the enemy casts' step agrees with
 retail's on `.945` of frames against `.929` (Blazing Slash's capture band `.94` against `.78`)
-and their camera reads `2.27` px against `2.33`, while the monster strikes fall `.996` to
-`.969` and Caruban's strike reads `.916` against `.940`: its frames straddle the `0x1FF` rung
+and their camera reads `2.27` px against `2.33`, while the monster strikes read `.969` against
+`.996` and Caruban's strike reads `.916` against `.940`: its frames straddle the `0x1FF` rung
 (retail `490..540`), and the full-party intercept had held one retail spike's sixteen-frame
 step. Image means move `.0005` or less. The walker priced at its own cycles takes that spike back
 ([below](#the-walker-at-its-own-cycles)). Grade `capture` (runner) for the cycles, `capture`
@@ -2377,7 +2377,7 @@ difference, and only on the average fight. Grade `capture`.
 **Retail's per-unit cycles against the fitted leaves.** The fight's offset was the target of a
 re-measurement from the runner up. `retail-exec battle-cost --mode parts` over every retail battle
 state in the library (`459` states, five whole frames each, `2295` frames, interrupts out) prices
-each leaf as `derived_cost::LEAF_COSTS` does, to the cycle. The census now counts each primitive by
+each leaf as `derived_cost::LEAF_COSTS` does, to the cycle. The census counts each primitive by
 the leaf that runs it (`PrimTally::leaves`, the `leaves` column of a film's `units.csv`): a kind's
 row by its group flags, and bank 2's kind-18 / kind-19 leaves for a body or ghost whose colour word
 carries `0x04000000` without `0x20000000`, the dispatcher's bank pick (`0x800434D8..0x800434E8`),
@@ -2593,7 +2593,7 @@ line against the derived pricing):
 | Seru casts | `29` | `.9809` | `.9809` | `0` / `0` |
 | Enemy casts | `110` | `.9713` | `.9717` | `7` / `4` |
 
-The films the derived pricing lost before move to it (Neo Grude's strike `.965` to `.985`,
+The films the derived pricing loses without the two terms move to it (Neo Grude's strike `.985`, `.965` without them,
 Death Game, King Frog and Nova within `.005` of the line); it loses Cort's strike
 (`jou_cort_181_strike` `.985` to `.961`, its opening passes priced `727..769` where retail's
 cost `692..698`, a count the census and the walker make `65` hblanks over retail's on those

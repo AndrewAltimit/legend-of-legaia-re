@@ -178,9 +178,9 @@ and the caller `0x801F78CC` seats a set every eleven vsyncs, so a ring's radius
 is the frame step's sum. Retail's step falls from `4` to `3` at vsync `531`, the
 pass after its frame cost leaves the XA stream's clamp (`700` from vsync `37`,
 `494` vsyncs for clip `10`'s `479`). Held at its arm table's `4` to the
-capture-3 opening, `519` ticks, the port's rings ran a step long for about forty
-vsyncs; the arm now prices its own work once the line's read ends, and the step
-falls within four vsyncs of retail's (the film `.941` to `.970`,
+capture-3 opening, `519` ticks, the rings would run a step long for about forty
+vsyncs; the arm prices its own work once the line's read ends, and the step
+falls within four vsyncs of retail's (the film `.970`, `.941` held at the table,
 [where a line's clamp ends](battle-stage-camera.md#where-a-lines-clamp-ends)).
 
 **A draw can force semi-transparency on every prim.** Retail's prim
@@ -282,7 +282,7 @@ stage takes the largest whole multiple of `320` device pixels (`devicePixelRatio
 times the CSS width) that the layout offers, and the rest of the column, or of
 the screen in fullscreen, stays letterbox (`fitPixelExact` in
 [`play.html`](../../site/_content/play.html)). Stretched to the layout's width,
-a stage pixel came out two or three device pixels wide by turns.
+a stage pixel would come out two or three device pixels wide by turns.
 
 A display filter replaces the nearest-neighbour blit and fills the window at
 the frame's aspect ([display filter](#display-filter-enhancement-not-retail));
@@ -316,14 +316,14 @@ centroid (`centroid` on `v_uv_pw`, `v_affine_w`, `v_flat_rgba_pw`,
 edge pixel the primitive only partly covers is otherwise shaded at the pixel
 centre outside it, and the UV extrapolated there reads past the primitive's
 texels. On the battle ground grid that is the VRAM round the tile's
-`(192..=255)²` window, palette entry `0`, so every grid seam drew as a dashed
+`(192..=255)²` window, palette entry `0`, so every grid seam would draw as a dashed
 bright line, green on `map01` (`map01` battle frames: hundreds of such pixels
-per frame before, none after). A single-sample target shades at the centre
+per frame shaded at the centre, none at the centroid). A single-sample target shades at the centre
 either way, so the PSX frame is unchanged.
 That framebuffer runs bottom-up, so where a snapped edge lies exactly on a row
 of pixel centres its rasteriser hands the tie to the other side from the window's
-top-left rule: every flat 3D edge drew a row low, and a slanted edge through pixel
-centres, or the seam of a rotated quad's two triangles, gave its pixels to the
+top-left rule: every flat 3D edge would draw a row low, and a slanted edge through pixel
+centres, or the seam of a rotated quad's two triangles, would give its pixels to the
 other triangle (a cast's shards in hairlines). So both PSX passes on the native
 target draw upside down into a copy of the frame and flip the copy back, which
 gives every edge the window's rule: the screen primitives
@@ -532,8 +532,8 @@ own ordering tables (`LEGAIA_DIAG_DRAW_TRIS` beside `mednafen-state
 display-list --json`): with the `f32` skin Mei's corners sat about half a
 stage pixel right of retail's, while the floor's in the same frame matched
 across to `0.1`; placed through the GTE, every corner's `x` lands on retail's
-integer and all but one `y`. The image score goes from `.968` to
-`.998`. Across the corpus, against the same binary under
+integer and all but one `y`. The image score reads `.998`, against
+`.968` with the `f32` skin. Across the corpus, against the same binary under
 `LEGAIA_DIAG_FLOAT_ACTORS=1`, the rises are the close-ups (`vozz_ozma_hatching_crawl`
 `.978` to `1`, `urudre2_king_nebular_dialog` `.980` to `.996`) and the largest
 fall is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands between
@@ -647,8 +647,8 @@ per-pixel depth alone buried King Drake in his throne and Vahn in the cliff behi
 A shift moves the depth test, not the clip volume. Within ten buckets of the eye
 the shifted key is nearer than the near plane, and on the window's reversed-Z
 target a depth past `1` clips the vertex: under `edbylon`'s close shot the lead's
-near-shifted hair lost its crown on the window alone, where the page's log-of-`w`
-depth never reaches the clip. Both now test such a vertex at the near plane
+near-shifted hair would lose its crown on the window alone, where the page's log-of-`w`
+depth never reaches the clip. Both test such a vertex at the near plane
 (`keyed_clip_depth` in `prim_reject.rs`, for every order key the window writes into
 clip `z`); a vertex nearer than the plane itself still clips.
 
@@ -1957,9 +1957,9 @@ semi-transparent run moves as a whole, since its two passes group its quads,
 and two semi runs that overlap never merge. Every pixel sees its primitives
 in the same order and pass grouping as unmerged; only the draw count falls.
 The battle-entry shatter is what it is for: each tile's four blended and six
-opaque faces sort among every other tile's, which drew a run or two per quad
+opaque faces sort among every other tile's, which unmerged draws a run or two per quad
 (1,242 GL draw calls in one frame at 4:3, 2,385 at 16:9 with the margin
-columns) and now draws in about a hundred runs.
+columns) and merged about a hundred runs.
 
 The corner projection itself is ported in [`billboard`](../../crates/render-kernels/src/billboard.rs)
 (`FUN_800195a8`): `project_billboard` transforms a center point to view

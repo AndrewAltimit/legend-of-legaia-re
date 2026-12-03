@@ -181,7 +181,7 @@
     <div class="disclosure-body"><p>An earlier reading had most XA sound groups failing validation and inferred a bespoke interleave. That was Form-1 truncation damage in the old extractor, not the format. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p></div>
   </details>
 
-  <p>An enemy's swing already sounds as it should. Given the same swings and the same dice as a recording of the original, nearly every fight we measured puts each swing, block or flinch voice and impact sound in the same place. Two fights sound different because they deal different hands, not because a sound is wrong. Glare's landing sound and its Stone now come at the moment the stare lands, about two seconds before the cast ends. A heal's voice waits for the monster's idle animation to finish, so how soon you hear it depends on where that loop stood.</p>
+  <p>An enemy's swing already sounds as it should. Given the same swings and the same dice as a recording of the original, nearly every fight we measured puts each swing, block or flinch voice and impact sound in the same place. Two fights sound different because they deal different hands, not because a sound is wrong. Glare's landing sound and its Stone come at the moment the stare lands, about two seconds before the cast ends. A heal's voice waits for the monster's idle animation to finish, so how soon you hear it depends on where that loop stood.</p>
 
   <h3 id="summon-voice-timing">When a summon's voice is heard</h3>
   <p>A summon's voice waits for its module (the per-spell code that runs the cast). The line is called on one step of the cast, after the module has parked the drive and polled it, so Theeder's line comes about two seconds after the cast begins and Juggernaut's almost at once.</p>
@@ -284,7 +284,7 @@
   <p>The port runs the hold and the ramp on both hosts and applies the level one frame back, as the frame driver does. Two neighbours of the same arm:</p>
   <ul class="bullets">
     <li>The pause menu's Load runs the same arm with the word down and leaves the level alone.</li>
-    <li>A New Game's black is the same arm: the title theme swells and fades under it and is stopped on the launch frame, and the port now holds the opening scene's music for that frame instead of stopping the theme at the confirm.</li>
+    <li>A New Game's black is the same arm: the title theme swells and fades under it and is stopped on the launch frame, and the port holds the opening scene's music for that frame rather than stopping the theme at the confirm.</li>
   </ul>
   <p>The load after the launch is silent too. A key-on census of a retail New Game reads:</p>
   <table class="data-table compact narrow">

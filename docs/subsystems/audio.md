@@ -4194,8 +4194,8 @@ level: `FUN_80067550`'s head has no cap, so a bank master above `127` carries a 
 (`0x4B63` on the rows that reach it), where the port clamped. And one voice rule: a one-shot pass stops
 its voice before programming it, which cancels a key-on the same cue staged there a pass earlier
 ([sfx-table](../formats/sfx-table.md#voice-allocation-one-shots-descend-from-23-sustained-cues-ascend-from-7)),
-so a field row with more voices than the limit's two keeps only its last two passes. The port keyed every
-pass that resolved; `jouina`..`jouind`, `jiji`, `rugi`, `uru` and `kor5` now read alike. A state saved
+so a field row with more voices than the limit's two keeps only its last two passes. The port keeps
+the same last two, so `jouina`..`jouind`, `jiji`, `rugi`, `uru` and `kor5` read alike on both sides. A state saved
 in Monaural folds each cue voice to its larger side in retail's key-on chain and at the port's mix, so
 the probe folds the port's registers to compare. What remains is not a defect:
 
@@ -4380,11 +4380,11 @@ with its sequences silenced reads `0.92` against the recording, and the replay `
 replay voice on the block the state's voice reads, the same bank at a base `0xF010` bytes lower.
 Per octave band the two sides' levels agree within `0.5` dB while the coherence below `250` Hz
 falls to `0.3`..`0.6`, the signature of a phase and not of a level or a note. The `cast` and
-`cast_steps` channels now seat every sounding voice of the replay on the state's voice of the same
+`cast_steps` channels seat every sounding voice of the replay on the state's voice of the same
 tone and pitch, at the track's lag (`pcm_retail::reseat_sounding_voices`, `Voice::take_position_from`):
 the decoder, the pitch counter and the envelope move, while the registers and the note's owner stay
-the replay's, so its note-offs still find it. Theeder's `cast` row reads `0.954` where it read
-`0.712`, its seconds `1..13` `0.82..0.99` where they read `0.52..0.98`; every other cast row holds
+the replay's, so its note-offs still find it. Theeder's `cast` row reads `0.954`, against
+`0.712` unseated, its seconds `1..13` `0.82..0.99` against `0.52..0.98`; every other cast row holds
 within `0.0005`. Harness-only: the replay is the oracle's reconstruction of the state, not the engine's
 battle. Why the replay's held pad stands off the state's phase is not established.
 
@@ -4741,10 +4741,10 @@ seek) fits its cast `2.46` vsyncs before the gate. Inside the step's reach the f
 vsyncs off, and the whole-recording lag then followed the loud cast and left the score `1.74` vsyncs
 off it: the seconds the score carries (`10` and `14`) read `0.31` and `0.45`. The `cast_core` channel
 never showed it, since a resumed SPU is quiet enough for that lag to follow the cast alone. A state the
-child seats inside a seek now takes one more reach, the step and a vsync (`pcm-retail
+child seats inside a seek takes one more reach, the step and a vsync (`pcm-retail
 --cast-reach-extra 1`, passed by `audio-pcm.py` beside `LEGAIA_SEAT_CAPTURE_SEEK_LEFT`), kept like the
-others only where it scores better: Blazing Slash reads `0.995` where it read `0.890`, Megaton Press
-`0.999` where it read `0.962`, Rage `0.659` where it read `0.633`; Glare, Evil Seru Magic and Plasma
+others only where it scores better: Blazing Slash reads `0.995` against `0.890` without it, Megaton Press
+`0.999` against `0.962`, Rage `0.659` against `0.633`; Glare, Evil Seru Magic and Plasma
 Strike hold. Harness-only.
 
 <a id="the-pre-action-wait-polls-the-selectors-seek"></a>
@@ -4932,10 +4932,10 @@ gate (Theeder, Zenoir and Aluru test their band word on the arm ahead of the pol
 
 <a id="the-side-band-hold-ends-at-the-gate"></a>
 **The side-band hold ends at the gate.** A replay whose state stands on a side-band wait arm holds
-that arm busy until the band's other clocks reach the frame (`PhaseGate::steer`). The hold ran on for
-as long as the engine stood on the arm, so a child that plays on past its gate never ran the arm on
-the engine's own stage: `jedo_summon_mid_cast`'s arm 2 held until `0x35` ended, `76` vsyncs past
-retail's exit, and the voice keyed `1.3` s late. The hold now ends on the gated frame
+that arm busy until the band's other clocks reach the frame (`PhaseGate::steer`). A hold that runs on for
+as long as the engine stands on the arm keeps a child that plays on past its gate from ever running the arm on
+the engine's own stage: `jedo_summon_mid_cast`'s arm 2 would hold until `0x35` ended, `76` vsyncs past
+retail's exit, and key the voice `1.3` s late. The hold ends on the gated frame
 (`PhaseGate::release`). Harness-only.
 
 **The recording opens on the band word.** The gate places a summon band's state at its arm's entry;
@@ -4988,10 +4988,10 @@ summon band still hid it; a hidden body does not tick (`0x800474D4`), its knockd
 skips a reacting seat, and arm 14's row poll held the cast past the recording with the score still ducked:
 the `+2.32` dB the row read was retail's score coming back up `17` s in. PROT 0904's one damage site stores
 the hit's presentation beside the HP write (`+0x04 = 0x3FF00000`, render flag `0`, `+0x21F = 2`,
-`0x801F7D9C` / `0x801F7DB4`); the fold now carries those stores to every monster it sets reacting
-(`World::show_theeder_fold_targets`), and the cast ends on retail's second. The row's correlation fell
-because the score's window is the cast's own seconds, and the cast now ends: the per-second readings over
-the first `14` s are unchanged.
+`0x801F7D9C` / `0x801F7DB4`); the fold carries those stores to every monster it sets reacting
+(`World::show_theeder_fold_targets`), and the cast ends on retail's second. The row's correlation reads lower
+with the stores because the score's window is the cast's own seconds, and the cast ends inside it: the per-second readings over
+the first `14` s are the same either way.
 
 Per octave band the level difference is under `0.1` dB wherever no retail cue is
 in the window. Mix level, panning, pitch, envelope and reverb topology are not
@@ -5003,8 +5003,8 @@ engine's render into one stem per note (`pcm-retail --stems`), and fits each not
 offset and gain against the recording by coordinate descent. The offsets are the measurement:
 plotted against pitch, against how many voices the flush keyed and against the vsync grid, each
 of the three defects below read as a straight line or a clean cluster before anything changed.
-The fit's own ceiling on `menu_status_town` was `0.976` when the track channel read `0.931`; it now
-reads `0.9995` against `0.998`, with no term left in pitch or in the flush.
+With the three modelled, the fit's own ceiling on `menu_status_town`
+reads `0.9995` against the track channel's `0.998` (`0.976` against `0.931` without them), with no term left in pitch or in the flush.
 
 <a id="the-key-ons-start"></a>
 **The key-on's start.** A note's offset against the fit was `d = 4 - 3 / p` samples for a pitch

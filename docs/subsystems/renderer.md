@@ -2608,9 +2608,9 @@ The field FX parts (`World::active_field_fx_part_draws`) hand it on as
 faces before baking its both-sided effect mesh, so `opdeene`'s light cone
 (`0xC9000000`) is not dropped by the field pass's cull. The field's
 draw-kind-4 sheets take the battle rule: `kor`'s camera-facing steam sheets
-carry `0xC9000000` and keep both faces on both hosts, where the native
-field pass's own cull used to judge them by winding and the play page drew
-every node both-sided.
+carry `0xC9000000` and keep both faces on both hosts, rather than being
+judged by winding in the native field pass's own cull or drawn both-sided
+as every node on the play page.
 The overworld and the minigame venues keep drawing these both-sided.
 
 A draw-kind-4 node is built by its emitter and then falls into the ordinary
@@ -3490,8 +3490,8 @@ rather than the cutscene arm: Vahn's front door (`P0[29]`, `44 5E`) spawns
 it as a concurrent record, so the modal-timeline cutscene arm never takes the
 frame and its shots reach the screen through the follow arm. Its walk-in
 (`C7 F8 ..` legs under the `45 07 ..` shot at `+0x471`) puts the entrance
-hallway's wall between Vahn and the lens, and before this term the hallway
-dissolved there. Under a script hold the gate does not run and the ramp eases
+hallway's wall between Vahn and the lens, and without this term the hallway
+dissolves there. Under a script hold the gate does not run and the ramp eases
 out from where it stood, a quarter of the gap per frame - a shot that opens
 with the player behind a wall releases the screen-door the way walking out
 from cover does, one that opens at rest never touches the scene - and when
@@ -3683,7 +3683,7 @@ the boot UI, the minigame venues and a VR session draw no bank.
 **On the drawn ground, spilling off its rims.** The walk grid covers the
 whole `0x80 x 0x80` tile map, so on its own it cannot say where the floor
 ends: `teien` (the Sky Gardens, a tower top ringed by open sky) reads as one
-floor out to the map's edge, and the bank used to lie flat across the empty
+floor out to the map's edge, and a bank on the grid alone lies flat across the empty
 air. Each field scene therefore carries a **ground coverage field**
 ([`fog_volume::FogGround`](../../crates/render-kernels/src/fog_volume/ground.rs),
 built at scene load by
