@@ -1666,12 +1666,17 @@ impl World {
         let a = self.actors.get(slot)?;
         let player = a.battle_animation.as_ref()?;
         let queued: u8 = if a.battle_reaction.is_some() {
-            if a.battle.flag_bits.has(ActorFlags::EXIT) {
+            // A knockdown whose ladder row stages a next entry also clears
+            // `+0x1DC` on the same commit (`sb zero,0x1dc`, the tag-`4` rows),
+            // so a bit 2 the engine still holds from before the knockdown is
+            // not the one retail's decoder reads: the natural end clears it
+            // ahead of its own idle test (`World::finish_battle_reaction`).
+            if let Some(next) = self.knockdown_staged_next(slot) {
+                next
+            } else if a.battle.flag_bits.has(ActorFlags::EXIT) {
                 0
             } else {
-                a.battle_reaction_next
-                    .or_else(|| self.knockdown_staged_next(slot))
-                    .unwrap_or(0)
+                a.battle_reaction_next.unwrap_or(0)
             }
         } else if let Some(id) = a.battle_staged_anim {
             if player.is_looping() || a.battle.queued_anim != id {
