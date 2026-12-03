@@ -529,6 +529,20 @@ impl World {
         a.battle.flag_bits = ActorFlags(flags);
         // The monster-death arm: previous entry tagged 4, monster seat, HP 0.
         // It runs whatever bit 2 staged - it re-installs the entry itself.
+        // The death arm is reached through a commit, which tears a held
+        // sustained run down when its staged id differs from the latched
+        // knockdown (`0x8004AE54..0x8004AE68`). The knockdown's ladder row
+        // writes neither `+0x1DA` nor `+0x1DC` for a monster at HP `0`
+        // (`0x8004BEB4..0x8004BEE0`), so the natural end stages the
+        // knockdown's own id - no teardown - unless `+0x1DC` bit 2 survived
+        // into it (the cut commit masks `0xFC` at `0x80047A38`, keeping it),
+        // in which case it stages `0` (`0x80047B44`) and the run is released.
+        // Later passes of the held knockdown commit the same id again: the
+        // latch already holds it.
+        if playing == 4 && hp_zero && !is_party && idle {
+            self.commit_sustained_teardown(slot, 0);
+        }
+        let a = &mut self.actors[slot];
         if playing == 4 && hp_zero && !is_party {
             let victim_flags = a.battle.flag_bits.0;
             a.battle.flag_bits.set(ANIM_FLAG_ROOT_LATCH);
@@ -793,6 +807,34 @@ mod tests {
         assert_eq!(releases(&mut world), 0);
         world.commit_sustained_teardown(1, 3);
         assert_eq!(releases(&mut world), 1);
+    }
+
+    /// A dead monster's knockdown end stages its own id unless `+0x1DC`
+    /// bit 2 survived into the knockdown, so only then does the death arm's
+    /// commit release a held sustained run; the held knockdown's later
+    /// passes release nothing.
+    #[test]
+    fn a_dead_monsters_knockdown_end_releases_only_behind_bit_2() {
+        let mut world = World {
+            party: legaia_engine_menus::party_state::PartyState {
+                party_count: 1,
+                ..Default::default()
+            },
+            ..World::default()
+        };
+        let m = &mut world.actors[1];
+        m.active = true;
+        m.battle_monster_id = Some(10);
+        m.battle_action_clips = Some(std::sync::Arc::new(vec![None; 8]));
+        m.battle.hp = 0;
+        m.battle_commit_latch = 4;
+        world.finish_battle_reaction(1, 4);
+        assert_eq!(releases(&mut world), 0);
+        world.actors[1].battle.flag_bits = ActorFlags(ANIM_FLAG_IDLE_AT_END);
+        world.finish_battle_reaction(1, 4);
+        assert_eq!(releases(&mut world), 1);
+        world.finish_battle_reaction(1, 4);
+        assert_eq!(releases(&mut world), 0);
     }
 
     /// The monster-death arm puts the body into the defeat fade
