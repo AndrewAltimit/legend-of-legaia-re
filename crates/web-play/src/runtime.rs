@@ -242,6 +242,11 @@ pub struct LegaiaRuntime {
     /// list's backdrops, which the page draws before the 3D scene
     /// ([`Self::play_screen_prim_backdrop_run_end`]).
     pub(crate) screen_backdrop_run_end: u32,
+    /// The `under` list's scene-sorted primitives (`ScreenPrim::scene_key`),
+    /// staged right after the backdrops, one entry each: its key, its run
+    /// span and its NDC box
+    /// ([`Self::play_screen_prim_sorted`]).
+    pub(crate) screen_sorted: Vec<[f32; 7]>,
     /// The last tick's host-projected screen layers, recomposed with the
     /// world's live layers and the shop / pause fades by
     /// [`crate::play_battle`]'s `rebuild_screen_geom`.
@@ -531,6 +536,7 @@ impl LegaiaRuntime {
             battle_intro_geom: None,
             screen_over_run_start: 0,
             screen_backdrop_run_end: 0,
+            screen_sorted: Vec::new(),
             screen_prims_base: Default::default(),
             netplay: None,
             netplay_props_scene: None,

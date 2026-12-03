@@ -1403,8 +1403,9 @@ afterwards. Each cell therefore carries its link's depth as a scene sort key
 (`CornerDepth::with_scene_key`, the `+0xA0` bias included, converted to the
 mesh frame's clip `w`, the scale the blended primitives are keyed on), and the native
 renderer draws it inside its semi-transparency pass, sorted far to near with
-the blended 3D primitives, instead of after the 3D pass. The play page still
-composites the blob after its 3D pass.
+the blended 3D primitives, instead of after the 3D pass. The play page joins
+each cell to its blend merge the same way
+([host drift](../tooling/host-drift.md#the-cross-mesh-blend-merge)).
 
 The blob's darkening is the blend arithmetic, not its texel: the blob texel
 is grey `3` (`0x8C63`) under ABR `0`, and the GPU averages in 5-bit,

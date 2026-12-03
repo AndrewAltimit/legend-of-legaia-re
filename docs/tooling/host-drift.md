@@ -1686,6 +1686,7 @@ an average mesh keyed is still one draw. Across meshes it is the merge:
 | the one exception | Average prims of two placements of one mesh (`semiUnordered`). `town01` places one mesh of 182 average prims three times over one another: ordered, it drew 88 draws a frame under PSX rasterisation against 44, and the host pair drew the same pixels either way |
 | the order | The window's key (clip `w` of the centroid, snapped to a whole `SZ`) and its tie: the entry submitted later first, where the window submits every textured draw's prims and then every untextured draw's |
 | the draws | An entry joins the last batch of its own placement and mode when no batch after that one holds a prim that both overlaps it, by the same test, and is ordered against it. A batch's indices are written past the mesh's semi tail, so a frame without a merge still draws from the tail |
+| the drop shadows | The actors' blobs are screen primitives with a scene sort key (`ScreenPrim::scene_key`). The page stages them right after the backdrops (`play_screen_prim_sorted`: key, run span, NDC box) and hands them to the scene pass (`sortedOverlayHook`); each joins the merge as an average item of its own, drawn through the screen-primitive pass with the scene's flip closed around it. A blob that meets no blend draws after the per-mesh loop |
 
 The usual group is a fight's additive effect stream against its subtractive
 ground shadows. The draw count is the cost, and the snapped-triangle test took
