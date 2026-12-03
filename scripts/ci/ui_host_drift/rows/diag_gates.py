@@ -41,6 +41,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes the battle VRAM at one tick beside a cast recording; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_CAST_GHOSTS",
+        "additive": False,
+        "note": "writes each after-image ghost's ring pose beside a cast recording (`ghosts.csv`); draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_FX",
         "additive": True,
         "web_toggle": "FX_OUTLINE",
