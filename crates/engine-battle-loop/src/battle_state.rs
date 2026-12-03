@@ -1276,6 +1276,12 @@ pub struct BattleState {
     /// battle entered mid-flight has no draw behind its first pass, which
     /// measures the census at its own head instead.
     pub cast_census_drawn: bool,
+    /// The Arts banner's slide clock `ctx[+0x28C]` as this pass's draw read
+    /// it, before the walk behind the draw (`FUN_801E2524` draws its layers
+    /// at `0x801E2560..0x801E25FC`, then walks the clock at
+    /// `0x801E2600..0x801E2630`). `None` where the draw reads the walked
+    /// clock instead (the per-vsync cadence).
+    pub arts_banner_drawn_level: Option<u8>,
     /// The actors this pass's hit walk committed a clip on inside their own
     /// anim tick in retail's order: the attacker's own event cut, and a
     /// reaction landed on a seat the actor walk reaches after the
@@ -2195,6 +2201,7 @@ impl BattleState {
             draw_flashes: 0,
             in_draw_cast_tick: false,
             cast_census_drawn: false,
+            arts_banner_drawn_level: None,
             hit_commit_rewalk: Vec::new(),
             anim_slice_commits: Vec::new(),
             anim_slice_roots: Vec::new(),

@@ -2012,6 +2012,20 @@ impl World {
             self.tick_battle_cast_drive(n);
             self.battle.in_draw_cast_tick = false;
         }
+        // The Arts banner, behind the cast tick in the same draw tick
+        // (`jal 0x801E2524` at `0x80048140`): it draws its layers off the
+        // clock as it stands and then walks it by the frame step. The pass
+        // whose node tick raised the banner (the SpecialStarter commit,
+        // which clears the clock) therefore draws it at `0` and walks it by
+        // its own step: Thunder Punch's `--retail-parts` recording raises on
+        // a step-`3` pass and reads `24`, `56`, `88` on the passes after.
+        // Stepped ahead of the node ticks, the raise pass walked nothing and
+        // the draw read the clock past the next walk, `8` units (a raise
+        // step's difference) ahead of retail's for the whole slide.
+        // PORT: FUN_801E2524 (the draw-then-walk order in the pass)
+        // REF: FUN_800480D8
+        self.battle.arts_banner_drawn_level = Some(self.battle_ctx.arts_banner_level);
+        self.tick_arts_banner(self.battle.anim_pass_vsyncs);
         // The draw: every drawn body's pair from the pose the pass left, for
         // the next pass's SM and camera to read - a seat the root-motion pass
         // has not seeded yet included; a body the frame does not draw keeps

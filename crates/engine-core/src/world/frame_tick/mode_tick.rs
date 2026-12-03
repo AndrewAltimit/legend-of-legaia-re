@@ -745,7 +745,12 @@ impl World {
                 // step-3 frame and landed in a dozen vsyncs where retail's
                 // takes forty.
                 // REF: FUN_800480D8
-                if self.battle.anim_pass_vsyncs > 0 {
+                //
+                // On retail's cadence the step runs in the pass's draw
+                // instead, behind the node ticks whose commit raises the
+                // banner (`World::tick_battle_anim_pass`).
+                if self.battle.anim_pass_vsyncs > 0 && !self.toggles.battle_sm_frame_cadence {
+                    self.battle.arts_banner_drawn_level = None;
                     self.tick_arts_banner(self.battle.anim_pass_vsyncs);
                 }
                 // In-battle dialogue box (the tutorial text the engage script
