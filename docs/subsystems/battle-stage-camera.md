@@ -644,8 +644,8 @@ bake the fixed shell as one mesh that carries a both-sided copy B twice,
 once per winding, and draw it under copy A's word
 (`scene_host::backdrop_shell_mesh` / `backdrop_shell_nclip`): of each
 reversed pair exactly one triangle survives the cull. Drawn without a cull,
-the copy-A crystal came out as bright as the mirrored one (`image` `.945` to
-`.976`). The untextured `F*` / `G*` prims take the same rule on both hosts: the
+the copy-A crystal comes out as bright as the mirrored one (`image` `.976` with the cull against
+`.945` without). The untextured `F*` / `G*` prims take the same rule on both hosts: the
 browser page's hybrid mesh carries them inside the one cull, and the native
 window builds its colour-pipeline half the same way
 (`backdrop_shell_color_mesh`) and draws it under the same word
