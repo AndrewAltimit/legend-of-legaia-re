@@ -3256,22 +3256,21 @@ fully polled frames (`6200` on the `79` line-loaded films, each paired with reta
 state and ordinal) `3.2` times the leaves' work puts the frame's span on retail's vsync count for
 `.634` of them with the builds and far-arm parts priced, against `.432` without, and the spans
 summed run `525` vsyncs under retail's against `4446`: the arts shouts' share is the lines' too.
-Filmed with both terms and the polled-leaf price
-(`WorldToggles::battle_polled_leaf_cost`), the `79` films read `.9778` against `.9777` (`10` up,
-`6` down): Blazing Slash `+.029`, Megaton Press `+.015` (which the polled price alone dropped),
-Big Wave `+.013`, Lucifer's Cross Beam `+.012`, Orb's Heal `+.010`; Call Wave `-.046` (lone
-target) and `-.018` (whole party), Rolling Flare `-.037`, Spore Gas `-.008`. The builds term
-alone moves the `110` enemy films by `-.0005` (Rolling Flare `-.037`, Blazing Slash `-.006`,
-Doomsday `+.002`). All three stay off.
+Filmed with both terms (Rolling Flare's body seating no record,
+[cast module](cast-module.md)), the four sets move by `-.0056` summed
+over `226` films with no film down past `.01`: the `110` enemy casts `.9774` to `.9773` (Blazing
+Slash `-.006`, Neo Grude's Power Up `-.004`, Doomsday `+.0025`), the `22` arts `.9814` to `.9822`
+(Frost Breath `+.017`), the Seru films unmoved, the `65` strikes `.9928` to `.9926` (Cort's
+strike `-.008`). With the polled-leaf price as well
+(`WorldToggles::battle_polled_leaf_cost`), the line-loaded enemy films read `.9797` against
+`.9802` (`10` up, `4` down): Blazing Slash `+.030`, Megaton Press `+.015`, Lucifer's Cross Beam
+`+.013`, Big Wave `+.013`, Orb's Heal `+.010`; Call Wave `-.046` (lone target) and `-.019`
+(whole party), Spore Gas `-.007`, Astral Wave `-.006`. All three stay off.
 
-What holds them is not the price. Call Wave's arm 2 now runs retail's `58` step-`4` passes and
-its line ends within one pass of retail's (whole party) or four (lone target), against six past
-it by default; arm 3's image follows the pass the line ends on, a three-pass cycle of its
-effect's draws (`.78` against `.91`). Rolling Flare's engine scene holds `5` to `9` effect parts
-and `8` ring nodes from arm 1 (`1078..1350` primitives), drawn as a red ring and a fire pillar
-retail does not show; the retail runner on states `1`, `5` and `21` vsyncs into the recording
-ticks no move-VM part and builds only the four shadows, so the builds term prices an early spawn
-the port draws, and arms 1 and 2 cross `0x2D0`. Grade `capture`.
+What holds the polled price is Call Wave's line end. Its arm 2 runs retail's `58` step-`4`
+passes, and the line ends within one pass of retail's (whole party) or four (lone target),
+against two short by default; arm 3's image follows the pass the line ends on, a three-pass
+cycle of its effect's draws (`.71` and `.79` against `.93` and `.91`). Grade `capture`.
 
 <a id="a-far-arm-part"></a>
 
