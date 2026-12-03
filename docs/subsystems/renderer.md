@@ -2395,6 +2395,17 @@ depth-tested, so nearer geometry covers a sheet as retail's shared ordering
 table does: the particle's own `SZ` on the field, the bucket depth on the
 overworld, where ridges stand in front of the fog behind them.
 
+A depth test covers a sheet with nearer opaque geometry, not with nearer
+semi-transparent geometry, which writes no depth. So a field sheet also
+sorts among the scene's blended primitives at its `SZ` (`FogQuad::scene_key`,
+the drop shadows' route): a semi-transparent primitive linked nearer blends
+over it, as it does in retail's table. `conc3_ceremony_mist_monsters` shows
+it: the light shaft over the fountain (CLUT `0x7F84`, page `0x1F`, ABR `0`,
+bucket `151`) averages the sheets behind it (buckets `156..261`), and
+composited after the 3D pass every sheet stood over the shaft at full
+strength, a white haze retail lacks (image `.935` to `.953`). The overworld
+keeps its own bucket rule.
+
 ### The field-to-battle transition emitter
 
 `battle_intro` is the consumer the capture and the screen-prim pass exist

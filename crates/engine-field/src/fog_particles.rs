@@ -300,6 +300,16 @@ pub struct FogQuad {
     /// buried particle covers it (`vell`'s band under the party HUD). `None`
     /// only when the depth does not project (`SZ <= 0`).
     pub depth: Option<f32>,
+    /// The depth the half sorts at among the host's blended scene primitives
+    /// (`legaia_render_kernels::screen_prim::CornerDepth::with_scene_key`):
+    /// the particle's `SZ` as the mesh frame's clip `w`, on the field only.
+    /// Retail links the sheet into the ordering table the field's
+    /// semi-transparent primitives link into, so one linked nearer blends
+    /// over it: `conc3`'s light shaft over the fountain (clut `0x7F84`, ABR
+    /// `0`, bucket `151`) averages the sheets behind it (buckets
+    /// `156..261`). Composited after the 3D pass, every sheet stood over the
+    /// shaft at full strength.
+    pub scene_key: Option<f32>,
     /// The half as the pass emitted it, so a draw through a camera that has
     /// moved since the pass can project it again ([`Self::reproject`]);
     /// `None` for a quad built at draw time.
@@ -1169,6 +1179,9 @@ pub fn emit_half_in_view(
             } else {
                 view.ndc_at_sz(sz)
             },
+            scene_key: (!overworld)
+                .then(|| view.w_at_sz(sz))
+                .filter(|w| w.is_finite() && *w > 0.0),
             source: Some(FogSheetSource {
                 p,
                 dx: [dx0, dx1],
