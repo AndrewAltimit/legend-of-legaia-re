@@ -2561,7 +2561,13 @@ that carries `--retail-from` makes that symlink itself, so the set names the rec
 baselined film fails when its cue score falls or it matches fewer cues; one whose
 retail side holds another number of cues was re-recorded and is listed, not scored; one
 with no report is counted as a skip, not a pass. `--propose` writes a candidate
-baseline, each film at the better of baseline and measurement. A lower value needs a
+baseline, each film at the better of baseline and measurement. A film whose recording
+was made with `--sfx-callers` also carries its CD-XA clips (the report's **CD-XA clips**,
+`voice` / `voice_matched` / `retail_voices` in the baseline), held the same way once
+baselined: the voice clip is the only sound a cast plays outside the ring, and a cue
+score of `1.000` on a clip-only cast is `0` of `0`. The film sets are recorded on the
+recompiler, which `--sfx-callers` gives up for the breakpoint core, so no set carries
+the flag yet and no film has a voice row. A lower value needs a
 [`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry, which
 [`check-baseline-loosening.py`](ratchet-integrity.md) enforces on the file alone.
 
