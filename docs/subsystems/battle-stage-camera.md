@@ -3201,9 +3201,26 @@ the census's work against retail's on those frames: Death Game's polled frames r
 times the census line, Lapis Wave's `1.11`, Doomsday's `1.12`, Xain's strike `1.43`. The
 census's error on the same fights' unloaded frames does not carry over (Lapis Wave's unloaded
 frames read `.977` of the census), so the per-fight offset is not what parts the lines, and
-taking it out first is not grounded. Neo Star Slash's arms show what the census misses: arm 6's
-frames cost retail `1448` hblanks of work where the census prices `912`, arm 5's `956`
-against `680`.
+taking it out first is not grounded.
+
+What the census misses on those arms is read off the retail frame runner on states written
+inside the films (`LEGAIA_RAM_AT`, `retail-exec battle-cost`). Neo Star Slash's arms 5 and 6
+cost retail `956` and `1448` hblanks of work where the census priced `680` and `912`. On the
+runner, arm 5's frame spends `653k` cycles in `20` calls of the table renderer `FUN_8002735C`
+and arm 6's `1.24M` in `33`, and `--mode bodies` puts `20` of them on the caster's seat: PROT
+0960 raises the caster's render node `+0x42` as arm 4 hands over (`sh v0,0x42(v1)` at
+`0x801F7044`) and clears it in its `0xFF` arm (`0x801F74A4`), so the card draws through the
+table renderer under the floor row's clip, as a sinking body does. The port seats the caster as
+a floor-clipped body for those arms (`World` capture band, PROT 0960), and the census prices
+the walk whole: arm 5 reads `884`, arm 6 `1106`. Arm 6's other `13` calls are an actor-list
+draw (`FUN_8001ADA4`, its second list) of an actor with `+0x42` raised that the port does not
+seat yet. Doomsday's arms 4 and 5 run unpolled and still read `867` and `859` against the
+census's `696` and `690`; the derived pricing reads `776` and `785`, its kind-4 mesh builds
+(`38` a frame in arm 3, `177` hblanks on the runner) holding most of the difference, where the
+leaves' line charges the pool's children at a flat price. Lapis Wave's arm 1 reads `395` on the
+runner against the census's `362`; the rest of its polled frames' `447` is the polls' own
+lengthening of the work. Grade `disassembly` for the `+0x42` writes, `capture` (runner) for the
+counts.
 
 The module lines price the polled frame at `2.78` times the one-price line, under the census
 leaves' work. Priced like an arts shout's, at `3.2` times the leaves' work
@@ -3214,6 +3231,12 @@ enemy films a line loads, the mean reads `.9782` against `.9773` (`26` up, `21` 
 `+.037`, Big Wave `+.013`, Lucifer's Cross Beam `+.012`, Orb's Heal `+.010`, but Call Wave on
 the whole party falls `.017` (the arm after its line, `.77` against `.91`), Spore Gas `.008` and
 Megaton Press `.006`. One drop past `.01` keeps it off by default. The arts films do not move.
+Call Wave's fall is not its arm 3's frames: under the toggle they run retail's steps and spans
+pass for pass where the default runs its first two passes a step long. It is the arm before:
+in both runs the engine's line loads arm 2's last six passes at step `4` and `6` to `8` vsyncs
+where retail's line has ended and its frames run `2` to `4` vsyncs at step `3`, so arm 2 ends
+`4` game units ahead of retail's, and under the toggle one pass and `5` units ahead. Arm 3 then
+reads on another phase of the frame lattice. The line's end, not the share, is what holds it.
 The ratio over the line stays a toggle as well (`WorldToggles::battle_module_line_ratio_milli`,
 `LEGAIA_BATTLE_MODULE_LINE_RATIO`): at `2.9` the same films read `.9752` against `.9774`
 (Megaton Press `-.160`, Death Game `-.055`, Call Wave `-.037`), the arms under Megaton Press's
