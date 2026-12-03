@@ -30,40 +30,41 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *Original game only*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS: [OptionRow; 61] = [
+pub(super) const SETTINGS_ROWS: [OptionRow; 62] = [
     OptionRow::Preset,
+    OptionRow::Picture,
     OptionRow::Fullscreen,
     OptionRow::WholeStepScale,
     OptionRow::Aspect,
     OptionRow::RenderScale,
-    OptionRow::PillarboxCutscenes,
     OptionRow::UiLayout,
-    OptionRow::DisplayFilter,
+    OptionRow::PillarboxCutscenes,
     OptionRow::Theme,
-    OptionRow::CameraDistance,
     OptionRow::PsxRender,
-    OptionRow::EnhancedLighting,
-    OptionRow::TimeOfDay,
-    OptionRow::LampShadows,
-    OptionRow::Bloom,
-    OptionRow::AmbientOcclusion,
+    OptionRow::TextureFilter,
     OptionRow::TemporalAa,
     OptionRow::TemporalAaQuality,
     OptionRow::SpatialAa,
     OptionRow::Sharpen,
     OptionRow::ColorGrade,
-    OptionRow::TextureFilter,
+    OptionRow::DisplayFilter,
+    OptionRow::EnhancedLighting,
+    OptionRow::TimeOfDay,
+    OptionRow::LampShadows,
+    OptionRow::Bloom,
+    OptionRow::AmbientOcclusion,
     OptionRow::GroundFog,
+    OptionRow::CameraDistance,
     OptionRow::SeeThroughWalls,
     OptionRow::SmoothMotion,
     OptionRow::EntryPulse,
-    OptionRow::HealNumerals,
     OptionRow::PreciseMovement,
     OptionRow::ActionMovement,
     OptionRow::InstantControls,
     OptionRow::SkipLoadPauses,
     OptionRow::SmartMonsters,
     OptionRow::ArtsSavedList,
+    OptionRow::HealNumerals,
     OptionRow::ReduceFlashing,
     OptionRow::PauseOnFocusLoss,
     OptionRow::StickDeadZone,
@@ -962,6 +963,12 @@ impl PlayWindowApp {
             // Under *Original game only* a row it holds reads "Original",
             // faint, as on the launcher, and does not step.
             let muted = retail && row.overridden_by_retail();
+            // A row another row switches off reads faint, as on the
+            // launcher; its value still steps.
+            let idle = !muted
+                && row
+                    .inactive_reason(&self.options_state, &switches)
+                    .is_some();
             // The row's window key after its label, in the key ink the
             // Keys page letters it in, so a toggle is learned where it is;
             // faint while the original game holds the row, as its value is.
@@ -979,7 +986,7 @@ impl PlayWindowApp {
             };
             // The launcher's value inks (`chrome::option_value`), so a row
             // reads alike in both lists.
-            let ink = if muted {
+            let ink = if muted || idle {
                 faint
             } else {
                 self.chrome()

@@ -45,6 +45,7 @@ pub mod mode_trace;
 pub mod native;
 pub mod party_override;
 pub mod party_spec;
+pub mod picture_preset;
 pub mod quick_save;
 pub mod run_rules;
 pub mod scene_actors;

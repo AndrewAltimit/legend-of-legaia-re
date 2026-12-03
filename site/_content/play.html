@@ -831,13 +831,25 @@ div.play-vis-head { cursor: default; }
               </select>
             </label>
             <label class="play-dev-menu">
+              Picture
+              <select id="play-picture">
+                <option value="Crisp">Crisp</option>
+                <option value="Smooth">Smooth</option>
+                <option value="Scanlines">Scanlines</option>
+                <option value="CRT">CRT</option>
+                <option value="LCD">LCD</option>
+                <option value="Custom">Custom</option>
+              </select>
+            </label>
+            <label class="play-dev-menu">
               <input type="checkbox" id="play-retail-mode"> Original game only (all enhancements off; your settings kept)
             </label>
             <button id="play-visuals-reset" type="button">Reset to defaults</button>
           </div>
-          <details class="play-vis-more play-vis-more-actions"><summary>What these three controls do</summary>
+          <details class="play-vis-more play-vis-more-actions"><summary>What these four controls do</summary>
             <ul>
               <li><strong>Look and feel.</strong> The desktop launcher's and the game window's F12 first row, over the same preset (legaia_engine_session::look_and_feel). Enhanced: every setting on this page that changes how the game looks or plays back on the port's choices (the sound levels stay yours). Original: as on a PlayStation - Original game only plus PlayStation pixel look. Custom: any other mix; picking it from Original goes back to the mix you left.</li>
+              <li><strong>Picture.</strong> The desktop launcher's and the game window's F12 second row, over the same preset (legaia_engine_session::picture_preset): the picture filters below at once. Crisp: every filter off, the sharp point-sampled picture (the default). Smooth: Temporal AA, xBR textures and light sharpening. Scanlines, CRT (the CRT filter with CRT gamma) and LCD: the display filter over the crisp picture. Custom: any other mix of the filter rows; picking it changes nothing.</li>
               <li><strong>Original game only.</strong> Original game only (the native --retail): every enhancement off - the scene-entry pulse, smart monsters, overworld markers, the saved-chain Arts list and the ledge-hop landing guard off, the battle kernels on retail's own, and every engine-only option pinned to retail (enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, 4/8-way movement, no flash slew, retail tile windows). Your own settings are not overwritten, and the box is remembered for your next visit, as the launcher remembers its Retail row; untick to get your settings back.</li>
               <li><strong>Reset to defaults.</strong> Put every setting in this panel back to the port's shipped defaults (stored like your other options).</li>
             </ul>
@@ -4520,6 +4532,9 @@ div.play-vis-head { cursor: default; }
     }
     showSharpen();
     fitPixelExact();
+    /* A hotkey (Insert) or a reset moved a filter row: the Picture preset
+     * may now read another look. */
+    if (window.__playSyncPicture) window.__playSyncPicture();
   }
   psxRenderEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   integerScaleEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
@@ -4904,6 +4919,7 @@ div.play-vis-head { cursor: default; }
       applyRenderToggles();
     }
     if (window.__playSyncLookAndFeel) window.__playSyncLookAndFeel();
+    if (window.__playSyncPicture) window.__playSyncPicture();
   }
   window.__playSyncAfterRuntime = syncAfterRuntime;
 
@@ -4974,6 +4990,7 @@ div.play-vis-head { cursor: default; }
     applySeeThrough();
     applyRenderToggles();
     syncLookAndFeel();
+    syncPicture();
   }
   lookEl.addEventListener('change', () => {
     if (view) view.restoreQuality();
@@ -4982,14 +4999,33 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
   lookEl.addEventListener('focus', syncLookAndFeel);
+  /* Picture - the launcher's / F12 panel's second row
+   * (legaia_engine_session::picture_preset): the engine sets the filter
+   * rows, the boxes read them back and the view draws them. */
+  const pictureEl = document.getElementById('play-picture');
+  function syncPicture() {
+    const v = rtCall('picture_preset');
+    if (v !== undefined) pictureEl.value = v;
+  }
+  pictureEl.addEventListener('change', () => {
+    rtCall('set_picture_preset', pictureEl.value);
+    syncRenderToggles();
+    applyRenderToggles();
+    syncPicture();
+    syncLookAndFeel();
+    canvas.focus();
+  });
+  pictureEl.addEventListener('focus', syncPicture);
   /* Any other setting box moved: the preset may now read Custom. */
   document.addEventListener('change', (e) => {
     if (e.target !== lookEl && e.target.closest &&
         e.target.closest('#play-visuals, #play-gameplay-tweaks, #play-battle-tuning, #play-battle-tools, #play-precise-move, #play-reduce-flashing')) {
       setTimeout(syncLookAndFeel, 0);
+      if (e.target !== pictureEl) setTimeout(syncPicture, 0);
     }
   });
   window.__playSyncLookAndFeel = syncLookAndFeel;
+  window.__playSyncPicture = syncPicture;
 
   /* Visual enhancements panel: Reset to defaults. Original game only is a
    * session pin over the stored options, so it is released first - the

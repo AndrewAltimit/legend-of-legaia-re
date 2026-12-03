@@ -1760,6 +1760,9 @@ pub const GAME_LOG: &str = "legaia-engine-game.log";
 pub enum OptionRow {
     /// One switch over the rows below: Enhanced, Original or Custom.
     Preset,
+    /// One switch over the picture-filter rows: Crisp, Smooth, Scanlines,
+    /// CRT, LCD or Custom (`legaia_engine_session::picture_preset`).
+    Picture,
     Fullscreen,
     WindowSize,
     /// Show the picture at a whole multiple of 320x240 only.
@@ -1841,41 +1844,42 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 62] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 63] = [
     (Some("Start here"), OptionRow::Preset),
-    (Some("Display"), OptionRow::Fullscreen),
+    (None, OptionRow::Picture),
+    (Some("Window"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
     (None, OptionRow::WholeStepScale),
     (None, OptionRow::Aspect),
     (None, OptionRow::RenderScale),
-    (None, OptionRow::PillarboxCutscenes),
     (None, OptionRow::UiLayout),
-    (None, OptionRow::DisplayFilter),
+    (None, OptionRow::PillarboxCutscenes),
     (None, OptionRow::Theme),
-    (None, OptionRow::CameraDistance),
-    (None, OptionRow::PsxRender),
-    (Some("Enhancements"), OptionRow::EnhancedLighting),
-    (None, OptionRow::TimeOfDay),
-    (None, OptionRow::LampShadows),
-    (None, OptionRow::Bloom),
-    (None, OptionRow::AmbientOcclusion),
+    (Some("Graphics"), OptionRow::PsxRender),
+    (None, OptionRow::TextureFilter),
     (None, OptionRow::TemporalAa),
     (None, OptionRow::TemporalAaQuality),
     (None, OptionRow::SpatialAa),
     (None, OptionRow::Sharpen),
     (None, OptionRow::ColorGrade),
-    (None, OptionRow::TextureFilter),
+    (None, OptionRow::DisplayFilter),
+    (Some("Lighting"), OptionRow::EnhancedLighting),
+    (None, OptionRow::TimeOfDay),
+    (None, OptionRow::LampShadows),
+    (None, OptionRow::Bloom),
+    (None, OptionRow::AmbientOcclusion),
     (None, OptionRow::GroundFog),
+    (Some("Camera and motion"), OptionRow::CameraDistance),
     (None, OptionRow::SeeThroughWalls),
     (None, OptionRow::SmoothMotion),
     (None, OptionRow::EntryPulse),
-    (None, OptionRow::HealNumerals),
     (Some("Play"), OptionRow::PreciseMovement),
     (None, OptionRow::ActionMovement),
     (None, OptionRow::InstantControls),
     (None, OptionRow::SkipLoadPauses),
     (None, OptionRow::SmartMonsters),
     (None, OptionRow::ArtsSavedList),
+    (None, OptionRow::HealNumerals),
     (None, OptionRow::ReduceFlashing),
     (None, OptionRow::PauseOnFocusLoss),
     (None, OptionRow::StickDeadZone),
@@ -2021,6 +2025,7 @@ impl OptionRow {
     pub fn label(self) -> &'static str {
         match self {
             Self::Preset => "Look and feel",
+            Self::Picture => "Picture",
             Self::Fullscreen => "Fullscreen",
             Self::WindowSize => "Window size",
             Self::WholeStepScale => "Pixel-exact scaling",
@@ -2090,6 +2095,10 @@ impl OptionRow {
         match self {
             Self::Preset => {
                 "Enhanced: the port's choices. Original: as on a PlayStation. Delete: back to Enhanced."
+            }
+            Self::Picture => {
+                "Every Graphics filter at once: Crisp (all off), Smooth (temporal AA, \
+                 xBR, sharpening), Scanlines, CRT or LCD."
             }
             Self::Fullscreen => {
                 "Fill the screen with a borderless window. In game: F11 or Alt+Enter."
@@ -2381,6 +2390,9 @@ impl OptionRow {
     ) -> String {
         match self {
             Self::Preset => preset_of(opts, s).to_string(),
+            Self::Picture => legaia_engine_session::picture_preset::picture_preset(opts)
+                .label()
+                .to_string(),
             Self::Fullscreen => on_off(opts.fullscreen),
             Self::Theme => opts.ui_theme.name().to_string(),
             Self::WindowSize => {
@@ -2552,6 +2564,40 @@ impl OptionRow {
             .is_some_and(|o| o != self.value(opts, s))
     }
 
+    /// Why the row has no effect with the other rows as they are (temporal
+    /// AA's upscale quality while temporal AA is off, the lamp rows under
+    /// plain lighting, the clean-picture rows under the PlayStation pixel
+    /// look), or `None` while it acts. Both option lists draw such a row
+    /// faint and add the reason to its help; its value still steps, so it is
+    /// set for when it applies.
+    pub fn inactive_reason(
+        self,
+        opts: &legaia_engine_menus::options::OptionsState,
+        s: &LauncherSettings,
+    ) -> Option<&'static str> {
+        if s.switches.psx_render
+            && matches!(
+                self,
+                Self::TemporalAa
+                    | Self::TemporalAaQuality
+                    | Self::SpatialAa
+                    | Self::TextureFilter
+                    | Self::RenderScale
+            )
+        {
+            return Some("No effect under the PlayStation pixel look.");
+        }
+        match self {
+            Self::TemporalAaQuality if !opts.temporal_aa.is_on() => {
+                Some("No effect while Temporal AA is Off.")
+            }
+            Self::TimeOfDay | Self::LampShadows if !opts.enhanced_lighting => {
+                Some("No effect while Enhanced lighting is Off.")
+            }
+            _ => None,
+        }
+    }
+
     /// The row's value on a first start: the game's own option default, or
     /// the launch switch's, as [`Self::value`] shows it.
     pub fn default_value(self) -> String {
@@ -2584,6 +2630,10 @@ impl OptionRow {
             Self::Preset => {
                 legaia_engine_session::look_and_feel::reset_to_enhanced(opts, &mut s.switches)
             }
+            Self::Picture => legaia_engine_session::picture_preset::apply_picture_preset(
+                opts,
+                legaia_engine_session::picture_preset::picture_preset(&o),
+            ),
             Self::Fullscreen => opts.fullscreen = o.fullscreen,
             Self::Theme => opts.ui_theme = o.ui_theme,
             Self::WindowSize => opts.window_scale = o.window_scale,
@@ -2669,6 +2719,9 @@ impl OptionRow {
             // values: stepping away finds a Custom mix where it was left.
             Self::Preset => {
                 legaia_engine_session::look_and_feel::toggle_original(&mut s.switches);
+            }
+            Self::Picture => {
+                legaia_engine_session::picture_preset::step_picture_preset(opts, dir);
             }
             Self::Fullscreen => opts.fullscreen ^= true,
             Self::WholeStepScale => opts.integer_scale ^= true,
@@ -4066,6 +4119,7 @@ mod tests {
             DisplayFilter => "play-display-filter",
             // The page's Look and feel selector, over the same shared preset.
             Preset => "play-look-and-feel",
+            Picture => "play-picture",
             Fullscreen => "play-fullscreen",
             EnhancedLighting => "play-dyn-light",
             TimeOfDay => "play-time-of-day",

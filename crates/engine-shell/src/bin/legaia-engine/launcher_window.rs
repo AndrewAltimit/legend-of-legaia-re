@@ -19,8 +19,13 @@
 //!   (written to its own `legaia-options.toml`, the value the in-game keys
 //!   toggle) and the launch switches with no option behind them
 //!   (`--psx-render`, `--retail`, `--no-entry-pulse`, `--smart-monsters`,
-//!   the gameplay tweaks, kept in `launcher.toml`), in six groups. The list scrolls when it is
-//!   longer than the panel: focus keeps the selected row in view, and a bar
+//!   the gameplay tweaks, kept in `launcher.toml`), in nine groups (window,
+//!   graphics, lighting, camera and motion, play, gameplay tweaks, battle
+//!   tuning, sound, the original game) under the *Look and feel* and
+//!   *Picture* presets. A row another row switches off (the upscale quality
+//!   with temporal AA off) reads faint and its help says why. The list
+//!   scrolls when it is longer than the panel: focus keeps the selected row
+//!   in view, and a bar
 //!   on the panel's edge shows where the view is. Every row says what it
 //!   does in the help box; a value the original game does not have reads
 //!   green, the original's own dim (`OptionRow::original_value`).
@@ -3758,7 +3763,10 @@ impl LauncherApp {
                 c.focus_row(r);
             }
             let muted = retail && row.overridden_by_retail();
-            let ink = if muted { FAINT } else { INK };
+            // A row another row switches off (the upscale quality with
+            // temporal AA off, ...) keeps its value but reads faint.
+            let idle = !muted && row.inactive_reason(&self.options, &self.settings).is_some();
+            let ink = if muted || idle { FAINT } else { INK };
             c.text(panel.x + 10, y, row.label(), ink);
             // The row's in-game key after its label, in the key ink the
             // `F12` page and the Controls list letter keys in, so a toggle's
@@ -3774,7 +3782,7 @@ impl LauncherApp {
             };
             // The one value-ink rule the play window's settings page uses
             // too (`chrome::option_value`).
-            let vink = if muted {
+            let vink = if muted || idle {
                 FAINT
             } else {
                 legaia_app_theme::chrome::option_value(&value, row.original_value().as_deref())
@@ -4065,6 +4073,9 @@ impl LauncherApp {
                 let mut s = row.help().to_string();
                 if self.settings.switches.retail && row.overridden_by_retail() {
                     s.push_str(" Off while Original game only is on.");
+                } else if let Some(why) = row.inactive_reason(&self.options, &self.settings) {
+                    s.push(' ');
+                    s.push_str(why);
                 }
                 s
             }
