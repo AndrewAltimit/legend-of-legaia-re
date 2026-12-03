@@ -1663,8 +1663,8 @@ for a reason that is not a port defect:
 | [Seat the capture's order](#the-seat-order-is-the-captures) | formation cells `0x8007BD0C[0..4]` as battle init left them | `EncounterState::seat_pin`, `LEGAIA_BATTLE_SEATS` |
 | [Pin the stream](#the-stream-at-the-entry) | nothing - the capture holds the stream at the capture, not at the entry | `LEGAIA_BATTLE_RNG_SEED`, `BATTLE_RNG_SEEDS`, `EncounterState::rng_hold` |
 | [Match the image child](#the-image-child-plays-the-same-fight) | - | `LEGAIA_BATTLE_SETTLE`, `LEGAIA_BATTLE_BARS`, `BootSession::fog_render_tick` |
-| [Stand the combatants](#where-the-combatants-stand) | live ground `+0x34` / `+0x38`, heading `+0x46`, tint lanes `+0x04` | `RetailBattle::seeded_ground`, the `:x:z[:facing][:d<hex>]` tail of `LEGAIA_BATTLE_BARS` |
-| [Land the HUD](#hud-glides-the-capture-had-landed) | glide records at `ctx[+0x11B4]` | `LEGAIA_SEAT_HUD_GLIDES_LANDED`, `LEGAIA_SEAT_HUD_GLIDES`, `LEGAIA_SEAT_HUD_CLOSE` |
+| [Stand the combatants](#where-the-combatants-stand) | live ground `+0x34` / `+0x38`, heading `+0x46`, tint lanes `+0x04`, a draining blend `+0x0C` | `RetailBattle::seeded_ground`, the `:x:z[:facing][:d<hex>]` tail of `LEGAIA_BATTLE_BARS`, `LEGAIA_SEAT_TINT_BLENDS` |
+| [Land the HUD](#hud-glides-the-capture-had-landed) | glide records at `ctx[+0x11B4]` | `LEGAIA_SEAT_HUD_GLIDES_LANDED`, `LEGAIA_SEAT_HUD_GLIDES`, `LEGAIA_SEAT_HUD_CLOSE`, `LEGAIA_SEAT_COMBO_CLOSE` |
 | [Take back double pushes](#a-push-the-capture-already-holds) | - (measured from the engine's own replay) | `RetailBattle::undrift`, `ground_residual` |
 | [Sit out spent turns](#combatants-that-had-already-acted) | initiative keys `+0x16C` | `RetailBattle::engine_init_keys`, the `:k[<key>]` tail of `LEGAIA_BATTLE_BARS` |
 | [Raise the Mystic Shield](#the-mystic-shield-a-capture-already-holds) | the shield word `_DAT_8007BD84` | `World::raise_mystic_shield`, `LEGAIA_BATTLE_MYSTIC_SHIELD=1` |
@@ -2066,6 +2066,21 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   them to black and is no longer drawn; without the field a `0`-HP body with
   resting lanes stands in the frame (`noa_levelup_banner`'s results camera sits
   inside the dead Gobu Gobu).
+- **A flash still draining.** The cue-group expander `FUN_801E22C8` stamps a
+  body's tint blend `+0x0C = 0x2000` beside a non-neutral colour word
+  (`0x801E24EC..0x801E24F0`), and once the lanes are home the tint state
+  machine drains it `0x20` a vsync. While it is non-zero the tint pass
+  `FUN_8004A908` weights the body by it instead of the distance fade
+  (`0x8004AA04`), and with neutral lanes that is the body's own colour, so a far
+  body draws undimmed. When the flash fired is the replay's own timing, so a
+  party seat in that phase (`+0x21C == 0`, `+0x04` neutral) takes its blend,
+  less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend`,
+  `World::seat_battle_tint_blend`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
+  on all three seats and reads `.991` to `1.0`, `rugi_berserker_3_pre_spore_gas`
+  `.994` to `1.0`. On `battle_taiku_topaz_hyper_heal_mid_cast` (`.988` to `.977`)
+  retail draws far Vahn with the near-camera ghost's mode bits, which the
+  engine's frame does not raise, and undimmed he stands out brighter than the
+  dimmed body did. This is a harness seat.
 
 ### HUD glides the capture had landed
 
@@ -2098,6 +2113,18 @@ engine's plates still mid-rise while retail's had long since landed
   it moves read their bottom rows off it (`noaru_barra_v2_pre_multi_cutter`
   `.884` to `1.0`); the two Slippery states, whose replay ends on the same
   Spirit turn retail's did, gain theirs from the game-side close alone.
+- **The combo cluster leaving.** The `0x51` close sends the cluster's anchor
+  (record 80) back from `(168, 168)` to `(328, 168)`, and the readout pass
+  `FUN_801E805C` draws the cluster off it while `ctx[+0x271]` is non-zero
+  (`0x801E88E0..0x801E88E8`): `DAMAGE` on a hit count `ctx[+0x273]` of one,
+  `HIT` / `TOTAL` otherwise, over the value `DAT_8007BD14`. The glide outlives
+  the action, so the next actor's `0x0A` still shows the label leaving at the
+  right edge, and a replay that starts on that actor never counted the hits.
+  The child names them (`LEGAIA_SEAT_COMBO_CLOSE=hits:total`) and seats a
+  closing cluster on the glide's elapsed. `deene_ironman_pre_jagged_earth`
+  reads `.994` to `1.0`, `taiku_thermo_pre_void_accessories` `.992` to `.999`,
+  `chitei2_kemaro_v2_pre_lava_breath` `.979` to `.988`. This is a harness
+  seat.
 
 **Landed on the frozen pass.** A table that reads every record landed is not
 proof the frame on screen shows them landed: the displayed frame is two frame

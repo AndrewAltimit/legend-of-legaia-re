@@ -508,6 +508,17 @@ pub struct ScreenshotConfig {
     /// `0x801C8FE4`, the roll PROT 0964's strike forks on. Set by the
     /// retail-compare image channel.
     pub seat_ai_counter: Option<i32>,
+    /// `LEGAIA_SEAT_TINT_BLENDS=slot:blend,...`: a party seat's tint blend
+    /// `+0x0C` as the capture's displayed frame drew it, on a seat whose
+    /// lanes are home and whose flash is still draining
+    /// (`World::seat_battle_tint_blend`). Time since the flash, which a
+    /// replay does not keep. Set by the retail-compare image channel.
+    pub seat_tint_blends: Vec<(u8, u32)>,
+    /// `LEGAIA_SEAT_COMBO_CLOSE=hits:total`: the combo cluster's values
+    /// while its anchor glides back out (the glide itself rides
+    /// `LEGAIA_SEAT_HUD_GLIDES`, target `(328, 168)`). Set by the
+    /// retail-compare image channel.
+    pub seat_combo_close: Option<(u16, u32)>,
     /// `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>`: the recording drive's seek into
     /// the first `summon.dat` slot, in place of the modelled drive's
     /// (`CastFxState::sideband_first_seek_seat`). Set by the cast-sequence
@@ -1585,6 +1596,20 @@ impl ScreenshotConfig {
             seat_ai_counter: std::env::var("LEGAIA_SEAT_AI_COUNTER")
                 .ok()
                 .and_then(|v| v.parse().ok()),
+            seat_combo_close: std::env::var("LEGAIA_SEAT_COMBO_CLOSE").ok().and_then(|v| {
+                let (h, t) = v.split_once(':')?;
+                Some((h.trim().parse().ok()?, t.trim().parse().ok()?))
+            }),
+            seat_tint_blends: std::env::var("LEGAIA_SEAT_TINT_BLENDS")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let (s, b) = e.split_once(':')?;
+                            Some((s.trim().parse().ok()?, b.trim().parse().ok()?))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             seat_sideband_seek: std::env::var("LEGAIA_SEAT_SIDEBAND_SEEK")
                 .ok()
                 .and_then(|v| v.parse().ok()),

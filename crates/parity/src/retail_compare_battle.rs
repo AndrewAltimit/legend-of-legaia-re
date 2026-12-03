@@ -458,6 +458,13 @@ pub struct RetailBattle {
     /// stand off the live HP `+0x14C` while a heal or a hit rolls the figure
     /// (`FUN_80047430`). `None` for an empty seat.
     pub party_hp_shown: Vec<Option<(u16, i32)>>,
+    /// Each party seat's tint blend `+0x0C` as the displayed frame drew it,
+    /// on a seat whose tint state machine sits in its decay arm with the
+    /// lanes home (`+0x21C == 0`, `+0x04` neutral): there the blend is
+    /// all that is left of a flash, draining `0x20` a vsync
+    /// (`ram_read::displayed_tint_blend`). `None`
+    /// for any other seat.
+    pub party_tint_blends: Vec<Option<u16>>,
     /// Monster seats (pool slots `3..3 + monster_count`).
     pub monsters: Vec<Option<Combatant>>,
     /// `ctx[+0x13]` - the seat the action SM is running; ahead of the seed
@@ -668,6 +675,9 @@ pub struct RetailBattle {
     /// The HUD widget glides in flight, each as the displayed frame shows
     /// it ([`HudGlideSeat`]); empty when every record has landed.
     pub hud_glides: Vec<HudGlideSeat>,
+    /// The combo cluster's closing values `(hits, total)` while its anchor
+    /// glides back out (`hud_glide::combo_close_values`).
+    pub combo_close: Option<(u8, u32)>,
     /// The glide table holds records and every one of them was spawned
     /// after the displayed frame was built: its raw `elapsed` is under
     /// [`Self::display_lag`]. The menu state the RAM holds opened its

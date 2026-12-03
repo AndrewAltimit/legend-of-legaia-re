@@ -231,6 +231,11 @@ impl PlayWindowApp {
                     .monster_ai_state
                     .set_counter(n);
             }
+            if due {
+                for &(slot, blend) in &sc.seat_tint_blends {
+                    self.session.host.world.seat_battle_tint_blend(slot, blend);
+                }
+            }
             if due && sc.seat_hud_glides_landed {
                 self.session.host.world.battle.land_battle_hud_glides();
             }
@@ -255,6 +260,26 @@ impl PlayWindowApp {
                         if let Some(c) = self.battle_hud.combo.as_mut() {
                             c.age = u16::from(g.elapsed);
                         }
+                    } else if g.target == [328, 168]
+                        && let Some((hits, total)) = sc.seat_combo_close
+                    {
+                        // The `0x51` close sends it back out to seat A; a
+                        // replay that starts on the next actor never
+                        // counted its hits, so the capture names them.
+                        use legaia_engine_battle_vm::battle_value_readout::ComboStyle;
+                        self.battle_hud.combo =
+                            Some(legaia_engine_battle::battle_hud_state::ComboReadout {
+                                style: if hits > 1 {
+                                    ComboStyle::HitTotal
+                                } else {
+                                    ComboStyle::Damage
+                                },
+                                hits,
+                                total,
+                                age: u16::from(g.elapsed),
+                                closing: true,
+                                hidden: false,
+                            });
                     } else {
                         // A row-aimed cast's value window: each row's name
                         // plate (records `0x60..`, seat B on row `192`) opens

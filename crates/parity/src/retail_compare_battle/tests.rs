@@ -3885,3 +3885,60 @@ fn the_wait_arms_yaw_walks_back_on_the_turns_begun_fork() {
     put32(&mut ram, 0x801F_69D0, 2);
     assert_eq!(back(&ram), -8);
 }
+
+/// A draining flash's blend comes out lag-corrected on a seat whose lanes
+/// are home, and nothing on a seat still tinted or under another arm.
+#[test]
+fn a_draining_tint_blend_is_read_only_on_home_lanes() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let base = 0x800E_C9E8;
+    put32(&mut ram, ACTOR_TABLE, base);
+    put32(&mut ram, base + 0x04, 0x2008_0200);
+    put32(&mut ram, base + 0x0C, 0x17C0);
+    // Three vsyncs of drain at `0x20` a vsync stood between.
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), Some(0x1820));
+    // Never past the expander's stamp.
+    assert_eq!(displayed_tint_blend(&ram, 0, 200), Some(0x2000));
+    // A drained seat reads nothing to seat.
+    put32(&mut ram, base + 0x0C, 0);
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+    // Lanes still easing, or a colour arm up: not the decay phase.
+    put32(&mut ram, base + 0x0C, 0x1000);
+    put32(&mut ram, base + 0x04, 0x2008_0300);
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+    put32(&mut ram, base + 0x04, 0x2008_0200);
+    put8(&mut ram, base + 0x21C, 1);
+    assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+}
+
+/// The combo cluster's values come out only while its anchor glides back
+/// out to seat A with the cluster still drawn (`ctx[+0x271]`).
+#[test]
+fn the_combo_close_reads_the_leaving_cluster() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let rec = ctx + HUD_GLIDE_TABLE + 2 * HUD_GLIDE_STRIDE;
+    put8(&mut ram, rec, 16);
+    put8(&mut ram, rec + 1, 15);
+    put16(&mut ram, rec + 4, 328);
+    put16(&mut ram, rec + 6, 168);
+    put16(&mut ram, rec + 8, 168);
+    put16(&mut ram, rec + 10, 168);
+    put8(&mut ram, ctx + 0x271, 2);
+    put8(&mut ram, ctx + 0x273, 2);
+    put16(&mut ram, 0x8007_BD14, 264);
+    assert_eq!(combo_close_values(&ram, ctx), Some((2, 264)));
+    // Landed (`total == 0`): nothing is leaving.
+    put8(&mut ram, rec, 0);
+    assert_eq!(combo_close_values(&ram, ctx), None);
+    // The incoming glide is not the close.
+    put8(&mut ram, rec, 16);
+    put16(&mut ram, rec + 4, 168);
+    put16(&mut ram, rec + 8, 328);
+    assert_eq!(combo_close_values(&ram, ctx), None);
+    // The cluster's own gate down: nothing drawn.
+    put16(&mut ram, rec + 4, 328);
+    put16(&mut ram, rec + 8, 168);
+    put8(&mut ram, ctx + 0x271, 0);
+    assert_eq!(combo_close_values(&ram, ctx), None);
+}

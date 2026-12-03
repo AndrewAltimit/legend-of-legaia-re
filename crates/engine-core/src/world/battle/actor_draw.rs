@@ -566,6 +566,32 @@ impl World {
         })
     }
 
+    /// Seat retail table slot `slot`'s tint blend `+0x0C` (a capture seat).
+    ///
+    /// Only on a body whose tint state machine sits in its decay arm with the
+    /// lanes home (`+0x21C == 0`, `+0x04` neutral), where the blend is the
+    /// last of a flash draining `0x20` a vsync: the cue-group expander
+    /// `FUN_801E22C8` stamps `0x2000` there (`0x801E24EC..0x801E24F0`), and
+    /// while it is non-zero the tint pass `FUN_8004A908` weights the body by
+    /// it instead of the distance fade (`0x8004AA04`). With neutral lanes
+    /// that is the body's own colour, so a far body a replay has drained
+    /// draws darker than retail's. When the flash fired is a replay's own
+    /// timing, which the capture names.
+    // REF: FUN_8004A908, FUN_801E22C8
+    pub fn seat_battle_tint_blend(&mut self, slot: u8, blend: u32) {
+        let Some(idx) = self.retail_table_actor(usize::from(slot)) else {
+            return;
+        };
+        let b = &mut self.actors[idx].battle;
+        let neutral = matches!(
+            b.render_color,
+            0 | legaia_engine_battle_vm::battle_impact_fx::IMPACT_NEUTRAL_STATE
+        );
+        if b.render_flag == 0 && neutral {
+            b.render_blend = blend;
+        }
+    }
+
     /// Whether the tint pass leaves actor `actor_idx`'s node colour word `+0x74`
     /// at zero in its low 24 bits: the hide, or a defeat fade (`+0x21C = 2`)
     /// that has drained `+0x04` to nothing, since `FUN_8004A908` packs the
