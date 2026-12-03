@@ -460,8 +460,14 @@ impl FogView {
     /// `sz` (the base matrix's scaled space, `1x` eye depth times
     /// [`crate::camera::CUTSCENE_WORLD_SCALE`]); `None` for `sz <= 0`.
     pub fn ndc_at_sz(&self, sz: f32) -> Option<f32> {
-        let w = sz / crate::camera::CUTSCENE_WORLD_SCALE * self.depth_scale;
+        let w = self.w_at_sz(sz);
         (w.is_finite() && w > 0.5).then(|| crate::overworld_draw_order::ndc_at_w(&self.vp, w))
+    }
+
+    /// The mesh frame's clip `w` of a point at retail view depth `sz`, the
+    /// scale its blended primitives are keyed on for the far-to-near sort.
+    pub fn w_at_sz(&self, sz: f32) -> f32 {
+        sz / crate::camera::CUTSCENE_WORLD_SCALE * self.depth_scale
     }
 
     /// Project a raw retail world point (Y-down). Returns `(sx, sy, sz)` in

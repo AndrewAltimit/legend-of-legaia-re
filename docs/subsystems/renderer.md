@@ -1392,6 +1392,20 @@ links that floor's quad under a dancer into the blob's own slot and draws the
 floor first (`minigame_dance_retail_go_in`: CLUT `0x7E80` quads and the blob's
 cells both in slot `2220`), so the blob lands on it.
 
+The depth test settles the blob against opaque geometry; against blended
+geometry the order does. Retail's blob shares the ordering table with every
+effect packet, so an additive packet linked nearer draws over it. The Genesis
+Tree's burst (`vozz_tree_burst`) shows it: the state's packet buffer holds all
+three party blobs (`0x2E808080`, CLUT `0x7F86`), each linked under the burst's
+additive rays (CLUT `0x7F84`, texpage `0x3F`), and the frame shows none of
+them, since the blob halves a floor that is still dark and the rays light it
+afterwards. Each cell therefore carries its link's depth as a scene sort key
+(`CornerDepth::with_scene_key`, the `+0xA0` bias included, converted to the
+mesh frame's clip `w`, the scale the blended primitives are keyed on), and the native
+renderer draws it inside its semi-transparency pass, sorted far to near with
+the blended 3D primitives, instead of after the 3D pass. The play page still
+composites the blob after its 3D pass.
+
 The blob's darkening is the blend arithmetic, not its texel: the blob texel
 is grey `3` (`0x8C63`) under ABR `0`, and the GPU averages in 5-bit,
 `(B + F) >> 1`, so a floor at `3` stays `3` and one at `4` reads `3`. The

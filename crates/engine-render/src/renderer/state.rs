@@ -421,6 +421,14 @@ pub struct Renderer {
     /// under list's backdrops (`ScreenPrim::is_backdrop`), which the scene
     /// pass draws before any 3D draw.
     pub(super) screen_overlay_backdrop_runs: std::cell::Cell<usize>,
+    /// The under list's scene-sorted primitives (`ScreenPrim::scene_key`),
+    /// one entry each: its key and its span of [`Self::screen_overlay_runs`]
+    /// (which follows the backdrops). The scene pass's semi-transparency
+    /// blend pass draws each at its key among the blended 3D primitives.
+    pub(super) screen_overlay_sorted: std::cell::RefCell<Vec<(f32, std::ops::Range<usize>)>>,
+    /// Whether this frame's blend pass drew [`Self::screen_overlay_sorted`];
+    /// when it did not (no blend pass ran), the under list draws them first.
+    pub(super) screen_overlay_sorted_drawn: std::cell::Cell<bool>,
     /// One flat quad covering the scene viewport, drawn first in a scene pass
     /// in the frame's clear colour when a [`Self::scene_viewport`] is set.
     /// Separate from the screen-overlay buffers because those hold the

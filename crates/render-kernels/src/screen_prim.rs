@@ -190,16 +190,43 @@ impl ScreenQuad {
 /// so a corner at a mesh vertex's depth compares equal to it.
 ///
 /// Stored as `f32` bit patterns so the primitive types keep `Eq`.
+///
+/// A quad may also carry a **scene sort key** ([`Self::with_scene_key`]): the
+/// depth retail links it at, on the scale the hosts key their blended 3D
+/// primitives by (the mesh frame's clip `w`). Such a quad is not composited
+/// after the 3D pass but sorted into its semi-transparent primitives
+/// ([`split_scene_sorted`]), because retail's ordering table interleaves the
+/// two: an additive effect linked nearer than the quad draws over it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CornerDepth([u32; 4]);
+pub struct CornerDepth {
+    bits: [u32; 4],
+    scene_key: Option<u32>,
+}
 
 impl CornerDepth {
     pub fn new(depth: [f32; 4]) -> Self {
-        Self(depth.map(f32::to_bits))
+        Self {
+            bits: depth.map(f32::to_bits),
+            scene_key: None,
+        }
     }
 
     pub fn get(&self) -> [f32; 4] {
-        self.0.map(f32::from_bits)
+        self.bits.map(f32::from_bits)
+    }
+
+    /// The same depth, sorted into the scene's blended primitives at view
+    /// depth `key` (see the type docs).
+    pub fn with_scene_key(self, key: f32) -> Self {
+        Self {
+            scene_key: Some(key.to_bits()),
+            ..self
+        }
+    }
+
+    /// The scene sort key, when the quad carries one.
+    pub fn scene_key(&self) -> Option<f32> {
+        self.scene_key.map(f32::from_bits)
     }
 }
 
@@ -276,6 +303,17 @@ impl ScreenPrim {
         depth.is_some_and(|d| d.get().iter().all(|&z| z >= 1.0))
     }
 
+    /// The view depth this primitive sorts at among the scene's blended 3D
+    /// primitives ([`CornerDepth::with_scene_key`]), `None` for a primitive
+    /// composited after the 3D pass.
+    pub fn scene_key(&self) -> Option<f32> {
+        let depth = match self {
+            ScreenPrim::Textured(q) => q.depth,
+            ScreenPrim::Flat(q) => q.depth,
+        };
+        depth.and_then(|d| d.scene_key())
+    }
+
     /// Whether this primitive samples any texel of the VRAM rect
     /// `(x, y, w, h)`: a textured quad whose page-relative UV box, placed on
     /// its texture page at the page's colour depth, overlaps the rect. Flat
@@ -320,6 +358,15 @@ impl ScreenPrim {
 /// the 3D scene and the second after it.
 pub fn split_backdrop(prims: &[ScreenPrim]) -> (Vec<ScreenPrim>, Vec<ScreenPrim>) {
     prims.iter().cloned().partition(|p| p.is_backdrop())
+}
+
+/// Split a list into its scene-sorted primitives ([`ScreenPrim::scene_key`])
+/// and the rest, each in its original order. A host that sorts its blended 3D
+/// primitives far to near draws the first list inside that sort, at each
+/// primitive's key; a host that does not draws both after the 3D pass, as
+/// one list.
+pub fn split_scene_sorted(prims: &[ScreenPrim]) -> (Vec<ScreenPrim>, Vec<ScreenPrim>) {
+    prims.iter().cloned().partition(|p| p.scene_key().is_some())
 }
 
 /// Which pipeline draws a run of quads.
@@ -431,36 +478,39 @@ pub fn fog_puff_prim(
 /// One cell of a field actor's drop shadow as the `POLY_FT4` retail's
 /// `FUN_8001C394` links: textured, semi-transparent, texture-blended
 /// (command `0x2E`, colour `0x808080`), texpage `0x001F` - ABR 0, so the
-/// blob's grey averages with the ground under it. The fields are the
-/// engine-core `drop_shadow::DropShadowQuad` both hosts take from
+/// blob's grey averages with the ground under it. The cell is the
+/// `drop_shadow::DropShadowQuad` both hosts take from
 /// `World::field_drop_shadows`; both wrap through this so the blend class and
 /// vertex order cannot differ.
 ///
-/// `depth` is the cell's per-corner scene depth ([`CornerDepth`]): retail's
+/// Its `depth` is the per-corner scene depth ([`CornerDepth`]): retail's
 /// blob sorts behind the actor standing on it and in front of the far-bucket
 /// ground, which a host with a depth buffer gets by testing it against the
 /// scene it already drew ([`FLAG_DEPTH_TESTED`]).
 ///
+/// Its `scene_key` is the depth of the cell's link (the `+0xA0` bias
+/// included) as the mesh frame's clip `w`, which sorts it among the scene's blended primitives
+/// ([`CornerDepth::with_scene_key`]): retail links the blob into the same
+/// table as every effect packet, so an additive effect nearer than the blob
+/// lands over it and one farther lands under it.
+///
 /// REF: FUN_8001C394
-pub fn drop_shadow_prim(
-    xy: [(i16, i16); 4],
-    uv: [(u8, u8); 4],
-    clut: u16,
-    tpage: u16,
-    rgb: [u8; 3],
-    ot_index: u32,
-    depth: Option<[f32; 4]>,
-) -> ScreenPrim {
+pub fn drop_shadow_prim(cell: &crate::drop_shadow::DropShadowQuad) -> ScreenPrim {
+    let depth = cell.depth.map(|d| {
+        let d = CornerDepth::new(d);
+        cell.scene_key.map_or(d, |k| d.with_scene_key(k))
+    });
+    let rgb = cell.rgb;
     ScreenPrim::Textured(ScreenQuad {
-        xy,
-        uv,
-        clut,
-        tpage,
+        xy: cell.xy,
+        uv: cell.uv,
+        clut: cell.clut,
+        tpage: cell.tpage,
         color: (u32::from(rgb[0]) << 16) | (u32::from(rgb[1]) << 8) | u32::from(rgb[2]),
         gouraud: None,
         semi_transparent: true,
-        ot_index,
-        depth: depth.map(CornerDepth::new),
+        ot_index: cell.ot_index,
+        depth,
     })
 }
 
@@ -1614,6 +1664,41 @@ mod tests {
 
     /// A far-plane quad (the colour wash's band) is a backdrop and splits
     /// out ahead of the rest, order kept; a depth-less or nearer quad is not.
+    #[test]
+    fn drop_shadow_cells_with_a_key_sort_into_the_scene() {
+        let cell = |key: Option<f32>, ot: u32| {
+            drop_shadow_prim(&crate::drop_shadow::DropShadowQuad {
+                xy: [(0, 0), (8, 0), (0, 8), (8, 8)],
+                uv: [(0xE0, 0), (0xE7, 0), (0xE0, 7), (0xE7, 7)],
+                clut: 0x7F86,
+                tpage: 0x001F,
+                rgb: [0x80; 3],
+                ot_index: ot,
+                depth: Some([0.25; 4]),
+                scene_key: key,
+            })
+        };
+        let prims = [
+            cell(None, 3),
+            cell(Some(812.0), 203),
+            cell(Some(790.0), 197),
+        ];
+        assert_eq!(prims[0].scene_key(), None);
+        assert_eq!(prims[1].scene_key(), Some(812.0));
+        // The key leaves the depth test alone.
+        let depth = |p: &ScreenPrim| match p {
+            ScreenPrim::Textured(q) => q.depth.map(|d| d.get()),
+            ScreenPrim::Flat(q) => q.depth.map(|d| d.get()),
+        };
+        assert_eq!(depth(&prims[1]), Some([0.25; 4]));
+        let (sorted, rest) = split_scene_sorted(&prims);
+        assert_eq!(
+            sorted.iter().map(|p| p.ot_index()).collect::<Vec<_>>(),
+            [203, 197]
+        );
+        assert_eq!(rest.iter().map(|p| p.ot_index()).collect::<Vec<_>>(), [3]);
+    }
+
     #[test]
     fn far_plane_quads_split_out_as_backdrops() {
         let quad = |depth: Option<[f32; 4]>, ot: u32| {

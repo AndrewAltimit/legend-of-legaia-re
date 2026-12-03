@@ -14,6 +14,11 @@ pub use capture::*;
 const NORMALISED: &str =
     "RenderTarget::SceneWithScreenPrims is rebound to Scene before these matches";
 
+/// The blend-list `draw_index` of a scene-sorted screen primitive
+/// (`Renderer::screen_overlay_sorted`): its `first_index` is the primitive's
+/// index in that list.
+const SORTED_OVERLAY_DRAW: u32 = u32::MAX;
+
 impl Renderer {
     /// Render the scene. Dispatches by [`RenderTarget`]:
     /// * `Clear` - clear to dark gray, no draws.
@@ -566,7 +571,18 @@ impl Renderer {
                             .color_draws
                             .iter()
                             .any(|d| d.mesh.has_semi_prims() || forced(d.cue).is_some());
-                    if self.semi_blend.get() && any_semi {
+                    // The composited primitives retail links into the same
+                    // table (the actors' drop shadows) sort in with them.
+                    let sorted_overlay = if composite_overlay {
+                        self.screen_overlay_sorted
+                            .borrow()
+                            .iter()
+                            .map(|(key, _)| psx_blend::snap_depth_key(*key))
+                            .collect::<Vec<_>>()
+                    } else {
+                        Vec::new()
+                    };
+                    if self.semi_blend.get() && (any_semi || !sorted_overlay.is_empty()) {
                         rp.set_blend_constant(self.mode0_blend_color());
                         let color_base =
                             scene.draws.len() as u32 + scene.overlay_lines.is_some() as u32;
@@ -644,6 +660,18 @@ impl Renderer {
                                 draw.mesh.semi_prims(),
                             );
                         }
+                        for (i, &key) in sorted_overlay.iter().enumerate() {
+                            let seq = list.len() as u32;
+                            list.push(psx_blend::BlendListEntry {
+                                key,
+                                seq,
+                                untextured: false,
+                                draw_index: SORTED_OVERLAY_DRAW,
+                                mode: 0,
+                                first_index: i as u32,
+                                count: 1,
+                            });
+                        }
                         psx_blend::sort_blend_list(&mut list);
                         // Emit with state caching: rebind buffers + uniform
                         // offset only when the owning draw changes, switch
@@ -653,6 +681,22 @@ impl Renderer {
                         let mut bound_draw: Option<(bool, u32)> = None;
                         let mut bound_pipe: Option<(bool, u8)> = None;
                         psx_blend::coalesce_sorted(&list, |head, start, count| {
+                            if head.draw_index == SORTED_OVERLAY_DRAW {
+                                let (start, count) = (start as usize, count as usize);
+                                self.draw_screen_overlay_sorted(
+                                    &mut rp,
+                                    scene.vram,
+                                    start..start + count,
+                                );
+                                // The overlay pipeline rebound group 0 and the
+                                // buffers; the scene draws after it bind theirs
+                                // again.
+                                rp.set_bind_group(1, &scene.vram.bind_group, &[]);
+                                rp.set_bind_group(2, &self.scene_lights_bg, &[]);
+                                bound_draw = None;
+                                bound_pipe = None;
+                                return;
+                            }
                             let draw_key = (head.untextured, head.draw_index);
                             if bound_draw != Some(draw_key) {
                                 let (vbuf, ibuf, off) = if head.untextured {

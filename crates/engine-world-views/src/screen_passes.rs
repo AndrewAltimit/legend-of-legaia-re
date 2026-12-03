@@ -255,7 +255,7 @@ impl<'a> HostView<'a> {
         self.world
             .field_drop_shadows(&view, link_order)
             .iter()
-            .map(|q| drop_shadow_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth))
+            .map(drop_shadow_prim)
             .collect()
     }
 

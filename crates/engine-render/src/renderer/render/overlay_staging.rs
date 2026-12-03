@@ -154,7 +154,7 @@ impl Renderer {
             legaia_render_kernels::vram_capture::PSX_SCREEN_HEIGHT as u32,
         );
         use legaia_render_kernels::screen_prim::{
-            OverlayGeometry, build_geometry_widened, split_backdrop,
+            OverlayGeometry, build_geometry_widened, split_backdrop, split_scene_sorted,
         };
         let widen = self.screen_widen();
         let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
@@ -175,8 +175,23 @@ impl Renderer {
                 }));
             };
         let (backdrop, under) = split_backdrop(under);
+        let (sorted, under) = split_scene_sorted(&under);
         let mut geo = build_geometry(&backdrop, w, h);
         self.screen_overlay_backdrop_runs.set(geo.runs.len());
+        // Each scene-sorted primitive stages alone, so the blend pass can
+        // draw it at its own key.
+        {
+            let mut spans = self.screen_overlay_sorted.borrow_mut();
+            spans.clear();
+            for p in &sorted {
+                let from = geo.runs.len();
+                append(&mut geo, std::slice::from_ref(p));
+                if let Some(key) = p.scene_key() {
+                    spans.push((key, from..geo.runs.len()));
+                }
+            }
+        }
+        self.screen_overlay_sorted_drawn.set(false);
         append(&mut geo, &under);
         self.screen_overlay_under_runs.set(geo.runs.len());
         append(&mut geo, over);
@@ -389,12 +404,43 @@ impl Renderer {
         let all = self.screen_overlay_runs.borrow();
         let split = self.screen_overlay_under_runs.get().min(all.len());
         let back = self.screen_overlay_backdrop_runs.get().min(split);
+        // The scene-sorted primitives follow the backdrops; the blend pass
+        // drew them already unless no blend pass ran.
+        let sorted_end = self
+            .screen_overlay_sorted
+            .borrow()
+            .last()
+            .map_or(back, |(_, r)| r.end)
+            .clamp(back, split);
         let runs = if under {
-            &all[back..split]
+            if self.screen_overlay_sorted_drawn.get() {
+                &all[sorted_end..split]
+            } else {
+                &all[back..split]
+            }
         } else {
             &all[split..]
         };
         self.draw_runs(rp, vram, runs);
+    }
+
+    /// Draw the scene-sorted primitives `spans` of
+    /// [`Self::screen_overlay_sorted`] (indices into that list) from inside
+    /// the scene pass's blend pass, and mark them drawn.
+    pub(super) fn draw_screen_overlay_sorted(
+        &self,
+        rp: &mut wgpu::RenderPass<'_>,
+        vram: &UploadedVram,
+        spans: std::ops::Range<usize>,
+    ) {
+        let all = self.screen_overlay_runs.borrow();
+        let sorted = self.screen_overlay_sorted.borrow();
+        for (_, runs) in sorted.get(spans).unwrap_or_default() {
+            if let Some(runs) = all.get(runs.clone()) {
+                self.draw_runs(rp, vram, runs);
+            }
+        }
+        self.screen_overlay_sorted_drawn.set(true);
     }
 
     /// Draw the staged backdrops - the screen primitives at the far plane,

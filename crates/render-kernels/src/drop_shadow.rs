@@ -126,6 +126,12 @@ pub struct DropShadowQuad {
     /// front of the blob's `+0xA0` bias, which a host with a depth buffer
     /// reproduces by testing the blob against the scene it already drew.
     pub depth: Option<[f32; 4]>,
+    /// The depth the cell sorts at among the host's blended scene primitives
+    /// (`legaia_render_kernels::screen_prim::CornerDepth::with_scene_key`):
+    /// its link's depth, `+0xA0` bias included, as the mesh frame's clip `w`.
+    /// `None` from [`shadow_quads`]; the world view fills it from its own
+    /// camera.
+    pub scene_key: Option<f32>,
 }
 
 /// The four cells of one actor's blob from its transformed grid - the
@@ -149,6 +155,7 @@ pub fn shadow_quads(
         rgb: SHADOW_RGB,
         ot_index: 0,
         depth: None,
+        scene_key: None,
     }; 4];
     for r in 0..2 {
         for c in 0..2 {
