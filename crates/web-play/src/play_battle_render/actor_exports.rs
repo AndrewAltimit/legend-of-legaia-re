@@ -584,6 +584,54 @@ impl LegaiaRuntime {
             .map_or(0, |d| d.nclip_mode())
     }
 
+    /// Ghost `g` of battle actor `i`'s corners placed where the GTE puts
+    /// them under PSX mode, in the [`Self::play_battle_actor_exact_positions`]
+    /// shape: `base` the ghost's object-local rig (morphed or not). The walk
+    /// `FUN_80049348` re-runs the body's draw `FUN_80048A08` on the live
+    /// node with only its position, cursor and clip record swapped, so the
+    /// placement is the body's (its rotation trio `+0x24..+0x28` and `+0x72`
+    /// scale, `battle_body_gte_inputs`) at the ghost's ring position and
+    /// pose - the native window's ghost placement. Empty when the ghost is
+    /// not active, shatters, or its body stays on the `f32` skin.
+    pub fn play_battle_actor_ghost_exact_positions(
+        &self,
+        i: u32,
+        g: u32,
+        base: &[f32],
+        object_ids: &[u32],
+    ) -> Vec<f32> {
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let Some(a) = br.actors.get(i as usize) else {
+            return Vec::new();
+        };
+        if host.world.mode != legaia_engine_mode::mode::SceneMode::Battle {
+            return Vec::new();
+        }
+        let draws = legaia_engine_world_views::battle_draws::battle_ghost_draws(&host.world);
+        let Some(d) = draws
+            .iter()
+            .filter(|d| d.actor_slot as usize == a.actor_idx)
+            .nth(g as usize)
+            .filter(|d| d.shatter.is_none() && !d.pose.bone_outputs.is_empty())
+        else {
+            return Vec::new();
+        };
+        let Some((_, angles, scale)) =
+            legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
+                &host.world,
+                a.actor_idx,
+            )
+        else {
+            return Vec::new();
+        };
+        let place = legaia_render_kernels::gte::ActorGtePlace::battle(&self.battle_cam_pose());
+        let gte = place.bones_at(d.pos.map(|c| c as f32), angles, scale, &d.pose.bone_outputs);
+        let corners: Vec<[f32; 3]> = base.as_chunks::<3>().0.to_vec();
+        place.place_vertices(&gte, &corners, object_ids)
+    }
+
     /// Ghost `g` of battle actor `i`'s pose, in the
     /// [`Self::play_battle_actor_pose`] shape (6 `i32` per part). Empty when
     /// the ghost is not active this frame.
