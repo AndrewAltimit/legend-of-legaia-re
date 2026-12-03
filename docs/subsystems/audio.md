@@ -4272,6 +4272,17 @@ Each recording has a private home, disc stage and X server, so `--capture --jobs
 runs them side by side with the same bytes. `-nothrottle` changes neither the bytes
 nor the speed: the emulator is not being held back by its throttle here.
 
+**The numbers.** Each channel's `corr` is the median, over the half-second windows the
+recording does not hold silent, of the correlation at the window's best lag; `level` is
+retail's energy over the engine's across those windows, in dB, so a positive level is an
+engine that plays quieter. A row reading `0.0` or `-0.0` dB is a level match inside the
+`0.005` dB rounding, not an unscored row: `keikoku_chest_pre`, `mei_house_inside`,
+`minigame_baka_fighter`, `sebucus_overworld_resident`, `title_screen_new_game` and
+`terra_party_battle` each score their `88` windows (the title screen's `18`), and their
+correlation beside it says the same. A row the oracle cannot score reads correlation `-1`,
+and so does a recording whose windows are all silent, which the oracle's empty score
+would otherwise report as correlation `0` at `0.0` dB, a level match.
+
 **The channels.**
 
 - **`core`: the SPU model alone.** A scratch copy of the state has the open

@@ -511,7 +511,14 @@ def score(exe: Path, args: list[str], wav: Path, samples: int, out: Path) -> dic
     # Start) is no error: the caller takes the pass that exists.
     if subprocess.run(cmd, cwd=REPO, env=env, stderr=subprocess.DEVNULL).returncode != 0:
         return {"corr_median": -1.0, "level_db": 0.0}
-    return json.loads(out.read_text())
+    s = json.loads(out.read_text())
+    # Every window of the recording under the silence floor scores nothing, and
+    # the oracle's empty score reads corr `0` and level `0` dB: an unscored row
+    # must not pass for a level match, so it reads as a failed score instead.
+    if s.get("windows", 1) == 0:
+        print(f"[unscored] {out.name}: every window of {wav.name} is silent")
+        return {"corr_median": -1.0, "level_db": 0.0}
+    return s
 
 
 def held_cue_voices(log: Path) -> int | None:
@@ -805,7 +812,7 @@ def main() -> int:
                   work / f"{label}.core.json")
         results.setdefault(label, {})
         results[label].update(core_corr=s["corr_median"], core_level=s["level_db"],
-                              core_residual=s["residual_db"])
+                              core_residual=s.get("residual_db", 0.0))
     for label, (channel, start, samples) in XA_STATES.items():
         if not want(label):
             continue
