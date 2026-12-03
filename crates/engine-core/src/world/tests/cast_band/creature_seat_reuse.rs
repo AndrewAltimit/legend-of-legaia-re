@@ -152,3 +152,32 @@ fn the_seat_pass_eases_the_new_creatures_colour_word() {
     world.seat_summon_actor(9);
     assert_eq!(world.actors[9].battle.render_color, u32::MAX);
 }
+
+/// The seat a body-paced director frames on the pass that seats the creature
+/// (`World::body_paced_pass_now`) is the one the host then makes: the
+/// installer's seat on the caster with the seat arm's stores over it
+/// (PROT 0911's arm 3 frames Orb there).
+#[test]
+fn the_predicted_seat_is_the_seat_the_host_makes() {
+    for spell in [0x88u8, 0x89, 0x8A, 0x8B, 0x9B] {
+        let mut world = module_code_world();
+        world.actors[0].move_state.world_x = 300;
+        world.actors[0].move_state.world_z = -500;
+        world.actors[0].battle.facing_angle = 0x123;
+        world.arm_summon_stager(0, spell);
+        let spawn = world.casting.summon_stager.as_ref().expect("armed").spawn;
+        let want = world.predicted_summon_seat(0, spell, spawn);
+        world.seat_summon_actor(9);
+        let a = &world.actors[9];
+        assert_eq!(
+            (want.x, want.y, want.z, want.facing),
+            (
+                a.move_state.world_x,
+                a.move_state.world_y,
+                a.move_state.world_z,
+                a.battle.facing_angle & 0xFFF
+            ),
+            "spell {spell:#04x}"
+        );
+    }
+}

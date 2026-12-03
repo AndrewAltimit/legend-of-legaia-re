@@ -2861,10 +2861,17 @@ alone.
 The arm's drift ahead of its gate is in the globals before the pass builds its
 shot, so the host drifts first on that tick, and a yaw the pass stores straight
 (Nova's arms 3 and 4) replaces the drift's yaw. A pass that seats the creature
-(Orb's arm 3, behind the installer `FUN_801F19EC`) waits for the next arm's
-first tick, where the host has stood it, and that tick carries both: the passed
-arm's shot and the new arm's first drift, armed shot first
-(`ArmDirection::drift_after_shot`). Drifted first there, Freed's arm-16 yaw drift
+(Orb's arm 3, behind the installer `FUN_801F19EC` at `0x801F70B0`) frames it
+where the installer and the seat arm stand it, before the host has seated it
+(`World::predicted_summon_seat`, the seat `World::seat_summon_actor` then
+makes): retail's installer runs inside the module call, ahead of the pass's
+shot, and the `0x89` recording's camera leaves pitch `3776` on arm 4's first
+row. Left to the next arm's first tick, Orb's arm-3 pull ran a pass behind
+retail's for the whole of arm 4 (`.943`, `.986` on the pass). A pass the
+second call does not make (no victim latched yet, or a seat owed to a later
+arm) falls to the next arm's first tick, which carries both the passed arm's
+shot and the new arm's first drift,
+armed shot first (`ArmDirection::drift_after_shot`). Drifted first there, Freed's arm-16 yaw drift
 (`+2P` a pass) enters the arm-15 shot's start (yaw `0x810` onto `0x800`): the
 shot walks the yaw back and then holds it on its endpoint until it lands.
 
