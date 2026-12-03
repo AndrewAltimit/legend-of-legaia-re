@@ -389,6 +389,22 @@ beam's left edge maps the bright first row of its strip texture
 (`V = 0x40`), which the capture draws as a solid one-pixel line one column
 left of where the console's rule puts the beam's first pixel.
 
+One row loop keeps a pixel the rule drops: an opaque flat-shaded textured
+triangle on a 4- or 8-bit page (`drawPoly3TEx4` / `drawPoly3TEx8`, the path
+without semi-transparency or the mask test) fills `xmax = right >> 16`, less
+one only when that leaves the span non-empty, so a row narrower than a pixel
+inside one column still draws that column. Every other polygon path - flat,
+Gouraud, textured or not, semi-transparent or not, the 15-bit pages, the
+outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and fills are
+whole rectangles. The port does not model the exception. Against that
+emulator's own frames (a probe dumps RAM at one `DrawOTag`, `0x80058704`, and
+a save state at the next, which holds the table's raster in VRAM) a raster of
+the table with the exception differs from one without at `3`, `8`, `25` and
+`40` pixels of four frames, with the exception nearer the capture at `72` of them and farther at `3`, where the
+row-fill rule above moves `2797` to `6386` pixels per frame, between half and
+three quarters of them toward the capture: a triangle's tip pixel and an edge-on sliver,
+under the block score's resolution.
+
 The same emulator draws a `POLY_FT4` whole. The console splits every quad into
 two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but
 its `drawPoly4TEx8` walks the flat-shaded quad's left and right outline chains
