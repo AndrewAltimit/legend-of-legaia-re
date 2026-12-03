@@ -4876,8 +4876,13 @@ every other arm returns. Under Shadow Break (`0xAB`, directed per arm) its parts
 it over and over (the engine's film seats a stream of them while the record
 `0x801F85EC` lives), where a whole-set seat at arm 0 stands one; `deroa_jette_shadow_break` reads
 `.971` against `.937` on the whole-set seat plain and `.984` against `.952` on `--retail-steps --rand-track` (arm 1
-`.961` against `.737`). Rolling Flare (`0x5A`) is paged whole and its film reads the same
-(`.907`) either way.
+`.961` against `.737`). Rolling Flare's body (`0x5A`, `0x801F79F8`) seats none of the cell's
+records: it calls neither `FUN_80021B04` nor `FUN_80050ED4`, so no part reaches the stager, and a
+`--retail-parts` recording of `battle_rugi_gola_gola_v2_rolling_flare_mid_cast` holds no live part
+until the hit's burn at vsync `232`. Paged whole, the ten records (`0x801F8240..0x801F8654`) drew a
+red floor ring and a fire pillar from arm 1; the port seats none for it, as for Melt Spray
+(`capture_director_seats_all`), and the film reads `.980` against `.975` plain and on its own
+steps against `.974`. Grade `disassembly` and `capture`.
 
 **PROT 0963's stager** `FUN_801F81A0` (Genocidal Cannon) has four arms, each seat
 through `FUN_80050ED4` on the caller's `+0x24` angles at its scale `+0x72`. Arm 0
