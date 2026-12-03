@@ -559,6 +559,21 @@ trail it drops stood `29` units along the flight. On `--retail-steps`, `0x2B` re
 Burst `.986` to `.990`; Kiss of Death, Twin Tomb's strike, Kemaro's `0x90` and Plasma
 Strike read the same. A harness seat.
 
+A state saved on the strike loop (`0x1E`, `0x1F`, `0x20`) reads the same way with a
+first frame of more rows than one: every row shows the word the frame's pass left, and
+where that word is not the state's, the pass ran between the state and the recording.
+`battle_retona_king_frog_strike`'s state holds the walk's cursor `168`, its first row
+`192`, and the engine walks `168` to `192` on its first pass. Left out, the frame handed
+each later pass the step of the frame after retail's: the walk's step-`4` passes landed
+a pass early, its cursor stepped `32` where retail's stepped `24`, and the camera stood a
+pass ahead. The track keeps that frame, keyed on the state's own action state `ctx[+7]`,
+the one its pass opened on (its first row already shows the state the pass left). On
+`--retail-steps` King Frog reads `.958` to `.982` with the camera on retail's every row,
+Neo Grude `.975` to `.994`, Nova Lv3 `.984` to `.989`, and the strike set's other films
+the same. A mid-cast state keeps the rule above: kept there, Lip King's frame took Kiss
+of Death to `.894`, Thunder Storm `.996` to `.927` and White Shield `.995` to `.851`.
+A harness seat.
+
 `body.csv` and `seats.csv` are read at another point in the vsync than `rates.csv`, so on a
 commit vsync the clip column can still name the outgoing clip while the cursor is already
 `0` and the rate the new clip's. `battle_jou_party_vahn_chain_open` shows clip `0x10` at

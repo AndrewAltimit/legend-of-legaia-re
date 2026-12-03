@@ -1027,14 +1027,26 @@ def retail_step_track(out: Path) -> str:
         rows = list(csv.DictReader(f))
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     state_word = ram_u32(ram, RAND_SEED_VA) if ram else None
-    return frame_step_rows(rows, state_word)
+    return frame_step_rows(rows, state_word, state_action_state(ram) if ram else None)
+
+
+def state_action_state(ram: bytes) -> int | None:
+    """The action state `ctx[+7]` a state was saved under (the battle context
+    pointer `0x8007BD24`), or `None` outside a battle context."""
+    ctx = ram_u32(ram, 0x8007BD24)
+    o = ctx - RAM_BASE
+    return ram[o + 7] if 0 <= o < len(ram) - 8 else None
 
 
 # The BIOS `rand()` seed word.
 RAND_SEED_VA = 0x80009010
+# The strike loop's action states: the walk in `0x1E`, the swing `0x1F`, the
+# walk back `0x20`.
+STRIKE_LOOP_STATES = (0x1E, 0x1F, 0x20)
 
 
-def frame_step_rows(rows: list[dict], state_word: int | None = None) -> str:
+def frame_step_rows(rows: list[dict], state_word: int | None = None,
+                    state_st7: int | None = None) -> str:
     """The step track's lines off `meta.csv` rows ([`retail_step_track`]).
 
     A recording that opens on a state's own instant can open on a frame whose
@@ -1053,7 +1065,21 @@ def frame_step_rows(rows: list[dict], state_word: int | None = None) -> str:
     opens on such a one-row frame: dropped, every later pass of the film ran
     the step of the frame after retail's, the projectile flew a step-`3`
     pass where retail's flew a step-`2` one, and its trail stood `29` units
-    along (`0x2B` `.883`, `.973` with the frame kept)."""
+    along (`0x2B` `.883`, `.973` with the frame kept).
+
+    A first frame of more rows than one, from a state saved on the strike
+    loop, reads the same way: its rows all show the word its pass left, so a
+    word that differs from the state's means the pass ran between the state
+    and the recording, and the engine runs it from the gate. That frame stays
+    too, keyed on the state's own action state
+    (`state_st7`), the one its pass opened on: its first row already shows
+    the state the pass left. `battle_retona_king_frog_strike`'s state holds
+    the walk's cursor `168` and its first row `192`; dropped, every later pass
+    ran the step of the frame after retail's, the walk's step-`4` passes one
+    pass early and the camera a pass ahead (`0x1F` `.963`). A mid-cast state's
+    first frame is still left out: the engine runs the cast's opening passes
+    before its film begins, and keeping Lip King's frame took the film from
+    `.993` to `.894`."""
     frames, first, last = [], None, None
     for r in rows + [None]:
         if last is not None and (r is None or r["frame"] != last["frame"]):
@@ -1065,10 +1091,19 @@ def frame_step_rows(rows: list[dict], state_word: int | None = None) -> str:
     if frames and frames[0][2] is not None and "rand" in frames[0][0]:
         f0, _, nxt = frames[0]
         run0 = [r for r in rows if r["frame"] == f0["frame"]]
-        drew_before = (len(run0) == 1 and state_word is not None
-                       and int(f0["rand"]) & 0xFFFFFFFF != state_word)
-        if all(r["rand"] == nxt["rand"] for r in run0) and not drew_before:
-            frames = frames[1:]
+        drew_before = state_word is not None and int(f0["rand"]) & 0xFFFFFFFF != state_word
+        # Past one row only a state saved on the strike loop: a mid-cast
+        # state's first frame belongs to the cast's opening passes, which the
+        # engine runs before the film begins (Lip King's Kiss of Death).
+        strike_loop = state_st7 in STRIKE_LOOP_STATES
+        if not (len(run0) == 1 or strike_loop):
+            drew_before = False
+        if all(r["rand"] == nxt["rand"] for r in run0):
+            if not drew_before:
+                frames = frames[1:]
+            elif len(run0) > 1:
+                first, last, after = frames[0]
+                frames[0] = ({**first, "st7": str(state_st7)}, last, after)
     return "".join(_step_row(f, l) for f, l, _ in frames)
 
 
