@@ -158,7 +158,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <h3 id="probing-the-image-childs-seat">Probing the image child&rsquo;s seat</h3>
   <p>Three variables expose what a battle state hands its <code>play-window</code> child:</p>
   <dl class="kv">
-    <dt><code>LEGAIA_RC_CHILD_ENV=1</code></dt><dd>Prints the seat variables.</dd>
+    <dt><code>LEGAIA_RC_CHILD_ENV=1</code></dt><dd>Prints the seat variables, and a field or overworld state&rsquo;s child prints its own.</dd>
     <dt><code>LEGAIA_RC_CHILD_CMD=1</code></dt><dd>Prints the whole command line, enough to re-run the child by hand from its work directory.</dd>
     <dt><code>LEGAIA_RC_ENV_OVERRIDE="K=V;K=V"</code></dt><dd>Replaces seat variables after the seat is computed, an empty value removing one. Entries split on newlines, and on a <code>;</code> only where an assignment (<code>NAME=</code>) follows it, so a seat value that is itself a <code>;</code>-joined list (<code>LEGAIA_SEAT_DANCE_PROPS</code>) passes whole.</dd>
   </dl>

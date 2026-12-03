@@ -153,7 +153,8 @@ the cache, and the subcommand refuses `--cache` beside a baseline flag. Use
 ### Probing the image child's seat
 
 Three variables expose what a battle state hands its `play-window` child.
-`LEGAIA_RC_CHILD_ENV=1` prints the seat variables, `LEGAIA_RC_CHILD_CMD=1` the
+`LEGAIA_RC_CHILD_ENV=1` prints the seat variables (a field or overworld state's
+child prints its own), `LEGAIA_RC_CHILD_CMD=1` the
 whole command line (enough to re-run the child by hand from its work
 directory), and `LEGAIA_RC_ENV_OVERRIDE="K=V;K=V"` replaces seat variables after
 the seat is computed, an empty value removing one. Entries split on newlines,

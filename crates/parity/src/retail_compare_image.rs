@@ -518,6 +518,11 @@ pub fn engine_frame_with(
     for (k, v) in env {
         cmd.env(k, v);
     }
+    // Diagnostic: a field or overworld child's whole seat, as handed over
+    // (a battle child's prints in `battle_run`).
+    if std::env::var_os("LEGAIA_RC_CHILD_ENV").is_some() {
+        eprintln!("[rc-env] {label}: {env:?}");
+    }
     // Diagnostic: `LEGAIA_RC_ENV_OVERRIDE="K=V;K=V"` replaces (or, with an
     // empty value, removes) seat variables over the computed seat, to test
     // which one moves a frame without editing the seat code.
