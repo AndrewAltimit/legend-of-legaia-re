@@ -148,12 +148,13 @@ pub(super) fn group_of(row: OptionRow) -> &'static str {
 /// Scenes) a stage margin under its controls line: at fifteen the plate ran
 /// to the stage's last row and its controls line sat on the window's edge.
 pub(super) const SHOWN_ROWS: usize = 14;
-/// The rows the Settings page shows: one fewer than [`SHOWN_ROWS`], so its
-/// plate - as tall as the Scenes plate - holds a three-line help *and* the
-/// controls line. Most rows' help runs to three lines, and at fourteen rows
-/// the third took the controls line's place, so the keys vanished on the
-/// rows a player reads longest.
-pub(super) const SETTINGS_SHOWN: usize = SHOWN_ROWS - 1;
+/// The rows the Settings page shows: two fewer than [`SHOWN_ROWS`], so its
+/// plate - as tall as the Scenes plate - holds a four-line help *and* the
+/// controls line. Most rows' help runs to three lines, and a faint row adds
+/// the reason it is faint after it, as the launcher's help box does; with
+/// a shorter budget the reason fell off the end, or the last line took the
+/// controls line's place.
+pub(super) const SETTINGS_SHOWN: usize = SHOWN_ROWS - 2;
 /// The stage rows a list plate leaves free under it, at the least.
 #[cfg(test)]
 const PLATE_FOOT_MARGIN: i32 = 8;
@@ -280,9 +281,12 @@ pub(in crate::window) const LIST_PLATE: (i32, i32, i32, i32) =
 /// stood on the capitals of the row under it; one row more is the air
 /// between them.
 pub(super) const ROW_H: i32 = 12;
-/// The row help's line budget: the longest row help wraps to this many,
-/// and the Settings plate is sized for them over its controls line.
-const HELP_LINES: usize = 3;
+/// The row help's line budget: the longest row help, with a faint row's
+/// reason after it ([`panel_help`]), wraps to this many, and the Settings
+/// plate is sized for them over its controls line.
+const HELP_LINES: usize = 4;
+/// The help lines the *UI layout* row's preset previews stand as tall as.
+const PREVIEW_LINES: usize = 3;
 const HELP_H: i32 = 12;
 const CONTROLS: &str = "Arrows pick, change  Del default  Esc close";
 /// [`CONTROLS`] while a controller was pressed last ([`pad_controls`]).
@@ -958,8 +962,6 @@ impl PlayWindowApp {
             if focused {
                 self.push_focus_row(&mut out, (X0, y), (WIDTH, ROW_H));
             }
-            let label_at = (left, y - 2);
-            put(&mut out, row.label(), label_at, text);
             // Under *Original game only* a row it holds reads "Original",
             // faint, as on the launcher, and does not step.
             let muted = retail && row.overridden_by_retail();
@@ -969,6 +971,10 @@ impl PlayWindowApp {
                 && row
                     .inactive_reason(&self.options_state, &switches)
                     .is_some();
+            // The label goes faint with its value, as the launcher's does.
+            let label_at = (left, y - 2);
+            let label_ink = if muted || idle { faint } else { text };
+            put(&mut out, row.label(), label_at, label_ink);
             // The row's window key after its label, in the key ink the
             // Keys page letters it in, so a toggle is learned where it is;
             // faint while the original game holds the row, as its value is.
@@ -1009,18 +1015,33 @@ impl PlayWindowApp {
         // The row's help in the controls' words of the device used last,
         // then the controls - or, in their place, what went wrong saving.
         let row = SETTINGS_ROWS[self.settings_cursor];
+        // A faint row says why, in the launcher's words after its help.
+        let reason = row.faint_reason(&self.options_state, &switches);
         // The UI layout row shows its presets as pictures beside a shorter
-        // help: the picker's schematic previews (`ui_layout::preset_thumbnail`).
-        let (help_text, help_w) = if row == OptionRow::UiLayout {
+        // help: the picker's schematic previews (`ui_layout::preset_thumbnail`),
+        // and its reason on the line under them.
+        let help_top = y;
+        let (help, reason_line) = if row == OptionRow::UiLayout {
             let preview_w = self.push_ui_layout_previews(&mut out, (right, y));
-            (UI_LAYOUT_PANEL_HELP, WIDTH - 12 - preview_w - 6)
+            let help_w = WIDTH - 12 - preview_w - 6;
+            (
+                wrap_lines(UI_LAYOUT_PANEL_HELP, help_w, &width),
+                reason.map(|r| self.panel_words(r)),
+            )
         } else {
-            (row.help(), WIDTH - 12)
+            let help = panel_help(row.help(), reason);
+            (
+                wrap_lines(&self.panel_words(&help), WIDTH - 12, &width),
+                None,
+            )
         };
-        let help = wrap_lines(&self.panel_words(help_text), help_w, &width);
         for line in help.iter().take(HELP_LINES) {
             put(&mut out, line, (left, y), text);
             y += HELP_H;
+        }
+        if let Some(r) = reason_line {
+            let at = help_top + PREVIEW_LINES as i32 * HELP_H;
+            put(&mut out, &r, (left, at), text);
         }
         y = controls_y(Y0, height);
         match self.options_save_error.borrow().as_deref() {
@@ -1046,7 +1067,7 @@ impl PlayWindowApp {
         let Some(src) = self.battle_hud_solid_src() else {
             return 0;
         };
-        let h = HELP_LINES as i32 * HELP_H - 2;
+        let h = PREVIEW_LINES as i32 * HELP_H - 2;
         let w = h * 16 / 9;
         let gap = 4;
         let presets = [
@@ -1086,6 +1107,16 @@ impl PlayWindowApp {
             x += w + gap;
         }
         total
+    }
+}
+
+/// A row's help on the page: the launcher's help, and after it why the row
+/// reads faint when it does ([`OptionRow::faint_reason`]), the sentence the
+/// launcher's help box adds.
+pub(super) fn panel_help(help: &str, reason: Option<&str>) -> String {
+    match reason {
+        Some(r) => format!("{help} {r}"),
+        None => help.to_string(),
     }
 }
 
@@ -1329,8 +1360,25 @@ mod tests {
                     assert!(lines.len() <= HELP_LINES, "{row:?}: {lines:?}");
                 }
             }
+            // A faint row's help with its reason after it.
+            let mut over = Vec::new();
+            for row in SETTINGS_ROWS {
+                for reason in faint_reasons(row) {
+                    for table in widest_word_tables() {
+                        let help = device_words(&panel_help(row.help(), Some(reason)), &table);
+                        let lines = wrap_lines(&help, WIDTH - 12, &width);
+                        if row != OptionRow::UiLayout && lines.len() > HELP_LINES {
+                            over.push(format!("{row:?}: {lines:?}"));
+                        }
+                    }
+                    // The UI layout row's reason, on its line under the
+                    // previews.
+                    assert!(width(reason) <= WIDTH - 12, "{reason}");
+                }
+            }
+            assert!(over.is_empty(), "{} over:\n{}", over.len(), over.join("\n"));
             // The UI layout row's help beside its three previews.
-            let h = HELP_LINES as i32 * HELP_H - 2;
+            let h = PREVIEW_LINES as i32 * HELP_H - 2;
             let previews = 3 * (h * 16 / 9) + 2 * 4;
             let lines = wrap_lines(UI_LAYOUT_PANEL_HELP, WIDTH - 12 - previews - 6, &width);
             assert!(lines.len() <= HELP_LINES, "{lines:?}");
@@ -1369,11 +1417,39 @@ mod tests {
         }
     }
 
+    /// Every reason `row` can read faint for: under *Original game only*,
+    /// under the PlayStation pixel look, and with temporal AA or enhanced
+    /// lighting off.
+    fn faint_reasons(row: OptionRow) -> Vec<&'static str> {
+        use legaia_engine_menus::options::OptionsState;
+        let mut out = Vec::new();
+        let base = OptionsState::default();
+        let mut states = Vec::new();
+        let mut s = LauncherSettings::default();
+        s.switches.retail = true;
+        states.push((base.clone(), s));
+        let mut s = LauncherSettings::default();
+        s.switches.psx_render = true;
+        states.push((base.clone(), s));
+        let mut o = base.clone();
+        o.enhanced_lighting = false;
+        o.temporal_aa = Default::default();
+        states.push((o, LauncherSettings::default()));
+        for (o, s) in &states {
+            if let Some(r) = row.faint_reason(o, s)
+                && !out.contains(&r)
+            {
+                out.push(r);
+            }
+        }
+        out
+    }
+
     /// The Settings plate, the taller of the two, stays on the stage with
     /// its controls line clear of the help budget.
     #[test]
     fn the_plate_fits_the_stage_with_a_gap_above_the_controls() {
-        // The Settings plate (three help lines, one row fewer) is the Scenes
+        // The Settings plate (four help lines, two rows fewer) is the Scenes
         // plate's height, so the pages do not change size as they flip.
         let h = plate_height(SETTINGS_SHOWN, HELP_LINES);
         assert_eq!(h, plate_height(SHOWN_ROWS, 2));
@@ -1385,7 +1461,7 @@ mod tests {
             Y0 + h + PLATE_FOOT_MARGIN <= legaia_engine_ui::BOOT_UI_STAGE_H as i32,
             "{h}"
         );
-        // Every help line, the third too, ends a gap above the controls.
+        // Every help line, the last too, ends a gap above the controls.
         let help_top = Y0 + HEAD_H + SETTINGS_SHOWN as i32 * ROW_H + ROWS_GAP;
         let help_end = help_top + HELP_LINES as i32 * HELP_H;
         assert!(foot - help_end >= FOOTER_GAP, "{foot} {help_end}");

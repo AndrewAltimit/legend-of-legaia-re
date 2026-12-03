@@ -4074,9 +4074,7 @@ impl LauncherApp {
             },
             Item::Opt(row) => {
                 let mut s = row.help().to_string();
-                if self.settings.switches.retail && row.overridden_by_retail() {
-                    s.push_str(" Off while Original game only is on.");
-                } else if let Some(why) = row.inactive_reason(&self.options, &self.settings) {
+                if let Some(why) = row.faint_reason(&self.options, &self.settings) {
                     s.push(' ');
                     s.push_str(why);
                 }

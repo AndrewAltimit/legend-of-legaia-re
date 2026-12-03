@@ -1753,6 +1753,10 @@ pub const INPUT_FILE: &str = "legaia-input.toml";
 /// The log a launcher-started game writes, in [`data_dir`].
 pub const GAME_LOG: &str = "legaia-engine-game.log";
 
+/// A row *Original game only* holds: its help's last sentence on both
+/// option lists ([`OptionRow::faint_reason`]).
+pub const RETAIL_HOLDS_ROW: &str = "Off while Original game only is on.";
+
 /// One row of the launcher's option list: a game option (persisted in
 /// [`OPTIONS_FILE`], the same value the in-game key toggles) or a launch
 /// switch (persisted in [`LauncherSettings`]).
@@ -2595,6 +2599,22 @@ impl OptionRow {
                 Some("No effect while Enhanced lighting is Off.")
             }
             _ => None,
+        }
+    }
+
+    /// Why the row reads faint, if it does: held by *Original game only*
+    /// (`retail`, the row [`Self::overridden_by_retail`]), else switched off
+    /// by another row ([`Self::inactive_reason`]). Both option lists put it
+    /// after the row's help, in the same words.
+    pub fn faint_reason(
+        self,
+        opts: &legaia_engine_menus::options::OptionsState,
+        s: &LauncherSettings,
+    ) -> Option<&'static str> {
+        if s.switches.retail && self.overridden_by_retail() {
+            Some(RETAIL_HOLDS_ROW)
+        } else {
+            self.inactive_reason(opts, s)
         }
     }
 
