@@ -143,6 +143,7 @@ Flags worth knowing:
 | `--ghost-trace` | Retail: each after-image ghost the draw tick's walk `FUN_80049348` draws to `retail/ghosts.csv` (breakpoint core), a row per `jal 0x80048A08` at `0x8004950C` with the frame counter, the ring depth, the seat, the ghost's ring pose and the live ring slot 0 ([below](#the-ghost-trace)) |
 | `--range-trace` | Retail: each call of the range law `FUN_8004E2F0` to `retail/range.csv` (breakpoint core): its caller, the attacker's live pair and the target's live pair, body pair, heading, node cursor and clip, the inputs a walk-in's reach poll reads |
 | `--wrapper-trace` | Retail: each capture-class damage roll to `retail/wrappers.csv` (breakpoint core): at the entry of `FUN_801DD4B0` / `FUN_801DD6B4` the power, slots, seed word and the stat words the rolls read, then the two roll words `sp+0x18` / `sp+0x1C` before and after the finisher ([a roll against retail's](#a-capture-class-roll-against-retails)) |
+| `--rand-callers` | Retail: a breakpoint on the `rand()` thunk `FUN_80056798`, each draw's `ra` and the seed word it steps from to `retail/randcall.csv` (breakpoint core); engine: each draw's call site to `engine-randcall.csv` (`LEGAIA_DIAG_RAND_CALLERS`). Matched by seed word, they name the consumer that took each word ([below](#rand-callers)) |
 | `--sfx-callers` | Retail: breakpoints on the cue producers `FUN_80035B50` / `FUN_80035BD0`, the battle router `FUN_8004FE5C` and the dispatcher `FUN_8004FCC8`, each call's `a0` / `a1` / `ra` to `retail/sfxcall.csv` (breakpoint core): who fired a cue |
 | `--gpu-cost` | Retail: `gpu.csv`, per vsync the frame-cost words `gp+0x3A8` / `gp+0x3AC`, the ring's newest entry, the GPU draw-time model of the table the GPU was handed last (`lib/probe/gpu_cost.lua`, draw and DMA in hblanks, polygons) and the PC and `ra` at the vsync; [`frame-cost-agreement.py`](../../scripts/ci/frame-cost-agreement.py) scores it ([a real console's frame cost](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)) |
 | `--cd-trace` | Retail: `cd.csv` (breakpoint core), each libcd command call (`FUN_8005CF80` / `FUN_8005D0B8` / `FUN_8005CCB4`, the command, its first parameter byte, `ra`), CdSync's entry and return, the response dispatcher `FUN_8005DAB0`'s entry, interrupt causes, callbacks and exit, every exception at `0x80000080`, and the frame's `VSync(n)` return and CPU-done marks, each with the CPU cycle. [`cd-poll-steps.py`](../../scripts/ci/cd-poll-steps.py) prices each frame's CD interrupt time ([the CD stop watch](../subsystems/battle-stage-camera.md#the-cd-stop-watch)) |
@@ -1923,6 +1924,25 @@ recordings of one cast deal apart, and the fresh one is the measurement. The fil
 it (`--retail-from`), and the film reads `.845` against it with every cue matched, where the
 older recording read `.853`.
 
+<a id="rand-callers"></a>
+
+### Who drew each word: `--rand-callers`
+
+A rand track holds a pass on retail's word; it does not say which consumer took it. A
+`--rand-callers` film records both sides' draws: retail's breakpoint on the `rand()`
+thunk `FUN_80056798` writes each draw's `ra` and the seed word `0x80009010` it steps
+from (`retail/randcall.csv`), and the engine writes each `World::next_rng` draw's call
+site (`#[track_caller]`) and each batch dealer's run (`engine-randcall.csv`,
+`LEGAIA_DIAG_RAND_CALLERS`). Matched by seed word, two streams that agree word for word
+can still hand the words to other consumers, which a per-pass count cannot see: on
+Thunder Break the two streams held every word alike while the engine's frame driver
+took the word retail's ribbon took, a pass's burning puffs one short in the engine. The
+test is the frame driver's draw (`ra` `0x80046D34`, `frame_clock.rs` in the engine):
+where the two sides' frame-driver words agree, every pass opens on retail's word.
+Tail Fire, Thunder Break, Hyper Heal, Rolling Flare and Hells Rat's Steal agree on every
+frame-driver word on `--retail-steps` with the seats above; what is left in their films
+is not the stream.
+
 ## The game clock
 
 Retail's frames do not all last their step. The frame driver `FUN_80016B6C`
@@ -2197,7 +2217,31 @@ scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --eve
   meets its gate on, and `balden_orb_v2_strike` read `.927` for `.986`. On `--retail-steps` Fire Claw's
   `0x2C` / `0x2D` read `.795` / `.834` to `.945` / `.960` (the film `.970` to `.990`);
   plain, the film `.9169` to `.9210`. Over the enemy set's other physical films only
-  Hyper Lightning moves (`-.0007`). A harness seat.
+  Hyper Lightning moves (`-.0007`). A spell film opens on the cast's begin, not on the
+  state, so the driver winds the state's word on by `step << 3` for every pass the
+  recording runs up to the begin, a pass being a move of the `rand` column (the frame
+  driver's discarded draw at its head), and seats that (`retail_cast_burn_accum`).
+  Left on the replay's passes, `retona_viguro_v2_pre_thunder_break` entered the cast on
+  the other half of the step-`3` pair, its burning body shed one puff a pass where
+  retail's shed two, and the walker's spawns and the next frame driver's draw took the
+  neighbouring words: `.957` to `.994` on `--retail-steps`, `.950` to `.967` plain,
+  Orb's Jewel Beam `.969` to `.993` on the recording's steps. A harness seat.
+- **Walk cursors.** The acting body's effect-script record cursor `+0x1F5` and its
+  cue-track cursor `+0x1F6` ride with its clip cursor
+  (`LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR=clip,cursor,effect,cue`,
+  `World::seat_battle_walk_cursors`). A replay that reached the gate past the state's
+  clip cursor has walked records the state's walk has not, and seated back on the clip
+  cursor alone they never fire again: Gimard's Tail Fire state stands on record `3` at
+  cursor `40`, the replay's on `4`, so the tail flame's puff at keyframe `4` (effect
+  `0xB`, `FUN_801DEA50` to `FUN_801DFDF0`) spawned two passes after retail's and its
+  walker's mirror draw was missing from the first pass. A harness seat.
+- **Framing counters.** The pitch ramp `ctx[+0x26E]`, its latch `+0x26F`, the death
+  ramp `+0x270` and the close-up accumulator `+0x87C` as the state holds them
+  (`LEGAIA_SEAT_ATTACK_CAM`, `BattleCamera::seat_attack_counters`). Tail Fire's dolly
+  frames off the accumulator, which the replay carried at `72` where the state holds
+  `64`: its first pass moved TR z `38` where retail's moved `25`. Seated with the walk
+  cursors, Tail Fire reads `.960` to `.989` on `--retail-steps` and `.948` to `.974`
+  plain. A harness seat.
 - **Target bytes.** The release at the gate also aims every seat but the acting
   one at the target its RAM holds (`+0x1DD`, `LEGAIA_BATTLE_SEAT_TARGETS`, a
   physical film only: an injected cast acts from another seat). The replay
