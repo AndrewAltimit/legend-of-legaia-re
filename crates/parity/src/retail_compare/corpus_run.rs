@@ -521,6 +521,15 @@ pub(super) fn run_one(
                         && let Some(s) = retail.scripts.running.first()
                     {
                         env.push(("LEGAIA_SEAT_SPRITE_WAIT", s.wait.max(0).to_string()));
+                        env.push((
+                            "LEGAIA_SEAT_SPRITES",
+                            legaia_engine_effects::screen_fx::SpriteSeat::list_to_env(
+                                &super::displayed_sprite_seats(
+                                    &retail.sprite_seats,
+                                    retail.scripts.display_lag,
+                                ),
+                            ),
+                        ));
                     }
                     env.extend(retail.seat_env(opts.out_dir, &entry.label));
                     if let Some(n) = retail.hud_countdown {

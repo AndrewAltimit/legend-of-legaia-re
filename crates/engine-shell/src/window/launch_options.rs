@@ -676,12 +676,17 @@ pub struct ScreenshotConfig {
     /// which the seed's quicker paging shortens.
     pub seat_lights: Vec<legaia_engine_core::world::AttachedLightSeed>,
     /// `LEGAIA_SEAT_SPRITE_WAIT=<units>`: the gate record's wait in the
-    /// retail state's RAM. The field gate stands the scene on the displayed
-    /// frame, the wait less the display lag, but a PCSX-Redux film of the
-    /// ending crawl shows each line where the RAM holds it at the same vsync,
-    /// so on the capture frame the screen-effect sprites run on, in frame
-    /// steps, by this wait less the engine context's.
+    /// retail state's RAM. Where [`Self::seat_sprites`] does not take (the
+    /// two sides hold different counts of live widgets), the screen-effect
+    /// sprites run on, in frame steps, by this wait less the engine
+    /// context's on the capture frame.
     pub seat_sprite_wait: Option<i16>,
+    /// `LEGAIA_SEAT_SPRITES`: the retail state's live sprite widgets on the
+    /// displayed frame (`SpriteSeat::list_to_env`, each tween's clock taken
+    /// back the display lag). On the capture frame the engine's stand on them
+    /// where the two sides hold as many, and re-derive their place from the
+    /// clock; otherwise [`Self::seat_sprite_wait`] runs them on.
+    pub seat_sprites: Vec<legaia_engine_effects::screen_fx::SpriteSeat>,
     /// `LEGAIA_SEAT_CLEAR=r,g,b`: a retail state's frame clear colour (the
     /// draw environment's `r0 / g0 / b0`), written over the engine's on the
     /// capture frame - the system script's op-`4C 13` history.
@@ -1730,6 +1735,9 @@ impl ScreenshotConfig {
             seat_sprite_wait: std::env::var("LEGAIA_SEAT_SPRITE_WAIT")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),
+            seat_sprites: std::env::var("LEGAIA_SEAT_SPRITES")
+                .map(|v| legaia_engine_effects::screen_fx::SpriteSeat::list_from_env(&v))
+                .unwrap_or_default(),
             seat_walkers: std::env::var("LEGAIA_SEAT_WALKERS")
                 .map(|v| legaia_engine_capture::field_seeds::walkers_from_env(&v))
                 .unwrap_or_default(),

@@ -414,6 +414,8 @@ pub struct RetailObs {
     /// ([`retail_has_sprite_widget`], the ending crawl's lines): the image
     /// child runs those on to the record's RAM wait (`LEGAIA_SEAT_SPRITE_WAIT`).
     pub sprite_widgets: bool,
+    /// The live sprite widgets' fields ([`retail_sprite_seats`]).
+    pub sprite_seats: Vec<legaia_engine_effects::screen_fx::SpriteSeat>,
     /// The frame's clear colour - the draw environment's `r0 / g0 / b0`
     /// (`0x8007BF5D..5F`) - handed to the image child as `LEGAIA_SEAT_CLEAR`
     /// ([`retail_clear_rgb`]).
@@ -691,6 +693,7 @@ impl RetailObs {
             cue_clut_source: None,
             panel: None,
             sprite_widgets: false,
+            sprite_seats: Vec::new(),
             grade: matches!(class, StateClass::Field)
                 .then(|| retail_scene_grade(ram))
                 .flatten(),
@@ -1008,6 +1011,7 @@ impl RetailObs {
             self.scroll_rects = retail_scroll_rects(ram, v);
             self.panel = retail_panel(ram);
             self.sprite_widgets = retail_has_sprite_widget(ram);
+            self.sprite_seats = retail_sprite_seats(ram);
             if let Some(p) = self.panel {
                 self.scroll_rects.extend(panel_source_rects(&p, v));
             }

@@ -106,6 +106,39 @@ fn rect_corners(l: i16, t: i16, r: i16, b: i16) -> [(i16, i16); 4] {
     [(l, t), (r, t), (l, b), (r, b)]
 }
 
+/// One axis of a `SPRT` as `(start, end, t0, t1)` runs of screen pixels and
+/// the texel edges a quad spans over them.
+///
+/// A `SPRT` samples texel `t + i` at pixel `p + i`, the texel wrapping in its
+/// page's `256` (`FUN_801F7A9C` writes the record's `u, v` and `w, h` into a
+/// GP0 `0x64` packet, `0x801F7F40..0x801F7F9C`), so a quad's far edge is
+/// `t + n`: spread over `t + n - 1` the interpolated texel trails the pixel by
+/// one from the second column on, and every credit name drew a pixel right
+/// and down of retail's. A `u8` corner stops at `255`, so a run that reaches
+/// the page's edge (the `256`-wide lines of the `edlast` crawl) ends its quad
+/// on texel `255`, draws that texel's column as its own one-pixel quad, and
+/// takes up a wrapped remainder from texel `0`.
+pub(super) fn sprt_spans(p: i16, n: i16, t: u8) -> Vec<(i16, i16, u8, u8)> {
+    let n = i32::from(n);
+    let t = i32::from(t);
+    let p = i32::from(p);
+    let span = |a: i32, b: i32, t0: i32, t1: i32| (a as i16, b as i16, t0 as u8, t1 as u8);
+    if t + n <= 255 {
+        return vec![span(p, p + n, t, t + n)];
+    }
+    let head = 255 - t;
+    let mut out = Vec::with_capacity(3);
+    if head > 0 {
+        out.push(span(p, p + head, t, 255));
+    }
+    out.push(span(p + head, p + head + 1, 255, 255));
+    let rest = n - head - 1;
+    if rest > 0 {
+        out.push(span(p + head + 1, p + n, 0, rest.min(255)));
+    }
+    out
+}
+
 impl ScreenFxFrame {
     /// `true` when the frame draws nothing.
     pub fn is_empty(&self) -> bool {
@@ -158,19 +191,21 @@ impl ScreenFxFrame {
             if s.w <= 0 || s.h <= 0 {
                 continue;
             }
-            let u1 = (i32::from(s.u) + i32::from(s.w) - 1).min(255) as u8;
-            let v1 = (i32::from(s.v) + i32::from(s.h) - 1).min(255) as u8;
-            out.push(ScreenFxQuad::Textured {
-                xy: rect_corners(s.x, s.y, s.x + s.w, s.y + s.h),
-                uv: [(s.u, s.v), (u1, s.v), (s.u, v1), (u1, v1)],
-                clut: s.clut as u16,
-                tpage: s.texpage as u16,
-                color: (u32::from(s.rgb[0]) << 16)
-                    | (u32::from(s.rgb[1]) << 8)
-                    | u32::from(s.rgb[2]),
-                semi_transparent: false,
-                ot: OT_SPRITE,
-            });
+            let color =
+                (u32::from(s.rgb[0]) << 16) | (u32::from(s.rgb[1]) << 8) | u32::from(s.rgb[2]);
+            for (x0, x1, u0, u1) in sprt_spans(s.x, s.w, s.u) {
+                for (y0, y1, v0, v1) in sprt_spans(s.y, s.h, s.v) {
+                    out.push(ScreenFxQuad::Textured {
+                        xy: rect_corners(x0, y0, x1, y1),
+                        uv: [(u0, v0), (u1, v0), (u0, v1), (u1, v1)],
+                        clut: s.clut as u16,
+                        tpage: s.texpage as u16,
+                        color,
+                        semi_transparent: false,
+                        ot: OT_SPRITE,
+                    });
+                }
+            }
         }
         // Letterbox - nearest of all. Bands first, then their feather strips.
         out.extend(self.band_quads.iter().filter_map(|q| flat(q, OT_LETTERBOX)));

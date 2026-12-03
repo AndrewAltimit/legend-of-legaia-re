@@ -521,19 +521,68 @@ pub fn retail_attached_lights(ram: &[u8]) -> Vec<legaia_engine_core::world::Atta
 pub(super) const SPRITE_TICK: u32 = 0x801F_7A9C;
 
 /// Whether a retail state's actor lists hold a live sprite widget - the
-/// ending crawl's lines, each a `43 10` spawn from the credits record.
-///
-/// The image child meets the field gate on the displayed frame (the
-/// record's wait less the display lag), but a PCSX-Redux film of `edlast`
-/// (`captures/w49-F/edlast_from_edson_panel`, 2 vsyncs a shot) shows each
-/// crawl line at the RAM's `+0x16` (less its glyph's top row) on the same
-/// vsync: the `Casting` line's top row is `+0x16 + 5` at every shot from
-/// `t408` to `t448`, no lag. So the child runs the sprites on by the lag
-/// the gate took off.
+/// ending crawl's lines and the vignettes' credit names, each a `43 10`
+/// spawn from the credits record. The image child stands the engine's
+/// widgets on them ([`retail_sprite_seats`], [`displayed_sprite_seats`]).
 pub fn retail_has_sprite_widget(ram: &[u8]) -> bool {
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
         .any(|n| game_anchors::u32_at(ram, n + 0x0C) == SPRITE_TICK)
+}
+
+/// Every live sprite widget on a retail state's actor lists, in list order
+/// (the spawn links each at its list's tail, so spawn order), as the image
+/// child stands the engine's on them (`LEGAIA_SEAT_SPRITES`). A widget whose
+/// kill bit (`+0x10 & 8`, sub-op `0`) is up draws nothing and is left out.
+pub fn retail_sprite_seats(ram: &[u8]) -> Vec<legaia_engine_effects::screen_fx::SpriteSeat> {
+    let rgb = |n: u32| {
+        [
+            game_anchors::u8_at(ram, n),
+            game_anchors::u8_at(ram, n + 1),
+            game_anchors::u8_at(ram, n + 2),
+        ]
+    };
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == SPRITE_TICK)
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x10) & 8 == 0)
+        .map(|n| legaia_engine_effects::screen_fx::SpriteSeat {
+            x: game_anchors::i16_at(ram, n + 0x14),
+            y: game_anchors::i16_at(ram, n + 0x16),
+            start_x: game_anchors::i16_at(ram, n + 0x3C),
+            start_y: game_anchors::i16_at(ram, n + 0x3E),
+            t: game_anchors::i16_at(ram, n + 0x9C),
+            rgb: rgb(n + 0x74),
+            start_rgb: rgb(n + 0x7C),
+        })
+        .collect()
+}
+
+/// [`retail_sprite_seats`] on the displayed frame: a tween in flight with its
+/// clock `+0x9C` taken back the display lag (`lag` vsyncs; the clock credits
+/// the frame step a frame, as the lag does). The engine's widget then
+/// re-derives its position and colour from that clock on the capture frame
+/// (`SpriteWidget::tick` with no delta). A widget whose clock stands inside
+/// the lag, or at rest (`0`), keeps the RAM's fields.
+///
+/// `credits_edlast_casting_pcsx`'s `Casting` line holds `+0x16 = 100` at
+/// clock `432` of its `832`-frame climb from `208`, and its glyph rows
+/// stand one row lower on the displayed frame: `101`, the climb at `428`.
+pub fn displayed_sprite_seats(
+    seats: &[legaia_engine_effects::screen_fx::SpriteSeat],
+    lag: u16,
+) -> Vec<legaia_engine_effects::screen_fx::SpriteSeat> {
+    let lag = lag as i16;
+    seats
+        .iter()
+        .map(|s| {
+            let mut s = *s;
+            if s.t > lag {
+                s.t -= lag;
+            }
+            s
+        })
+        .collect()
 }
 
 /// The image-panel widget's handler (`FUN_801F849C`, PROT 0900).

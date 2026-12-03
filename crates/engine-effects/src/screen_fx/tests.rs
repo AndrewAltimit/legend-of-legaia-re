@@ -435,3 +435,24 @@ fn letterbox_bands_and_feathers() {
         (184, 200, false)
     );
 }
+
+/// A `SPRT` samples texel `u + i` at pixel `x + i`, so a strip's quad ends on
+/// `u + w`, and one that reaches its page's edge ends on texel `255` with that
+/// texel's column drawn alone (`FUN_801F7A9C`'s GP0 `0x64` packet).
+#[test]
+fn a_sprite_quad_spans_one_texel_a_pixel() {
+    use super::frame::sprt_spans;
+    // `edson`'s credit names: a 160-wide strip from texel 0.
+    assert_eq!(sprt_spans(32, 160, 0), vec![(32, 192, 0, 160)]);
+    assert_eq!(sprt_spans(32, 16, 0), vec![(32, 48, 0, 16)]);
+    // `edlast`'s crawl lines: 256 wide from texel 0.
+    assert_eq!(
+        sprt_spans(135, 256, 0),
+        vec![(135, 390, 0, 255), (390, 391, 255, 255)]
+    );
+    // A strip that runs past the page's edge takes up texel 0 again.
+    assert_eq!(
+        sprt_spans(0, 20, 250),
+        vec![(0, 5, 250, 255), (5, 6, 255, 255), (6, 20, 0, 14)]
+    );
+}

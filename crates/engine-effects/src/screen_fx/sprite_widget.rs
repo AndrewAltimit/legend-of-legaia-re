@@ -101,6 +101,72 @@ pub struct SpriteWidget {
     pub rec: SpriteRecord,
 }
 
+/// A retail sprite widget's live fields, to stand an engine widget on
+/// ([`super::ScreenFxHost::seat_sprites`]): position `+0x14 / +0x16`, tween
+/// start `+0x3C / +0x3E`, clock `+0x9C`, colour `+0x74..` and its tween start
+/// `+0x7C..`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpriteSeat {
+    pub x: i16,
+    pub y: i16,
+    pub start_x: i16,
+    pub start_y: i16,
+    pub t: i16,
+    pub rgb: [u8; 3],
+    pub start_rgb: [u8; 3],
+}
+
+impl SpriteSeat {
+    /// `x:y:sx:sy:t:r:g:b:sr:sg:sb`, `;`-joined.
+    pub fn list_to_env(seats: &[SpriteSeat]) -> String {
+        seats
+            .iter()
+            .map(|s| {
+                format!(
+                    "{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
+                    s.x,
+                    s.y,
+                    s.start_x,
+                    s.start_y,
+                    s.t,
+                    s.rgb[0],
+                    s.rgb[1],
+                    s.rgb[2],
+                    s.start_rgb[0],
+                    s.start_rgb[1],
+                    s.start_rgb[2]
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(";")
+    }
+
+    /// [`Self::list_to_env`]'s inverse; a malformed entry drops the list.
+    pub fn list_from_env(v: &str) -> Vec<SpriteSeat> {
+        let parse = |e: &str| -> Option<SpriteSeat> {
+            let n: Vec<i16> = e
+                .split(':')
+                .map(|f| f.trim().parse().ok())
+                .collect::<Option<_>>()?;
+            let b = |i: usize| n[i] as u8;
+            (n.len() == 11).then(|| SpriteSeat {
+                x: n[0],
+                y: n[1],
+                start_x: n[2],
+                start_y: n[3],
+                t: n[4],
+                rgb: [b(5), b(6), b(7)],
+                start_rgb: [b(8), b(9), b(10)],
+            })
+        };
+        v.split(';')
+            .filter(|e| !e.trim().is_empty())
+            .map(parse)
+            .collect::<Option<Vec<_>>>()
+            .unwrap_or_default()
+    }
+}
+
 /// Widget-script opcode byte: every sprite sub-op record starts `0x40`.
 pub const SPRITE_SCRIPT_OP: u8 = 0x40;
 

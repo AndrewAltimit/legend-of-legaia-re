@@ -1057,19 +1057,28 @@ engine verdict:
   columns to cover them. A seed cut at the image's width left those texels
   unseeded and the panel's right edge drew whatever the engine held there.
 
-  The ending crawl's lines are not seated: the child replays the credits
-  record that spawns them (`43 10`, the sprite widget `FUN_801F7A9C`). But
-  they show the RAM's frame where the gate stands the scene on the displayed
-  one. A PCSX-Redux film of `edlast` (a shot every two vsyncs) puts each
-  line's top row at its `+0x16` plus the glyph's offset on the same vsync,
-  from `t408` to `t448`, so a state holding a sprite widget
-  (`retail_has_sprite_widget`) hands the child the record's RAM wait as
-  `LEGAIA_SEAT_SPRITE_WAIT`, and on the capture frame the child runs the
-  sprites alone on, in frame steps, by that wait less its own context's: the
-  lag the gate took off, none where a wait under the lag kept the gate on
-  the PC's first frame (`credits_edstati3_panel_pcsx`, wait `2`). On the
-  gate's frame alone the `Casting` line stood two rows low
-  (`credits_edlast_casting_pcsx` image `.925`, `.996` led).
+  The ending crawl's lines, the credit names beside a vignette's panel, are
+  the sprite widget `FUN_801F7A9C` (`43 10`), and a state holding one hands
+  the child every live widget's fields (`retail_sprite_seats`,
+  `LEGAIA_SEAT_SPRITES`): position `+0x14 / +0x16`, tween start
+  `+0x3C / +0x3E`, clock `+0x9C`, colours. Each line stands on the
+  displayed frame as the rest of the scene does: a tween in flight takes its
+  clock back the display lag and the engine's widget re-derives its place
+  from it (`displayed_sprite_seats`). `credits_edlast_casting_pcsx`'s
+  `Casting` line holds `+0x16 = 100` at clock `432` of its `832`-frame climb
+  from `208`, and its glyphs stand a row lower on the frame, at the climb's
+  `428`. Where the two sides hold different counts of live widgets the
+  child runs its own on by the record's RAM wait less its context's
+  (`LEGAIA_SEAT_SPRITE_WAIT`).
+
+  A `SPRT` samples texel `u + i` at pixel `x + i`, so the widget's quad
+  ends on `u + w`, and a `256`-wide crawl line ends on texel `255` with that
+  column drawn as its own quad (`screen_fx::frame`, `sprt_spans`). Drawn
+  over `u + w - 1`, every name trailed its texels by a pixel right and down
+  from the second column and row on, which a run-on of the crawl by two
+  frames past the displayed one had hidden on `edlast`. The vignette panels'
+  credit names (`credits_edson_panel_pcsx` `.971`, `credits_edstati3_panel_pcsx`
+  `.988`, `credits_edteien_panel_pcsx` `.991`) read `1` with it.
 
   So is the scene's held op-`0x34` grade. It is the history of the record
   that ran it: `urudre1`'s entry script grades `(48, 48, 0)` or

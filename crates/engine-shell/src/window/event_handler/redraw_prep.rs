@@ -351,8 +351,13 @@ impl PlayWindowApp {
                 let step = world.clock.frame_step.max(1);
                 let lead = (want - have).max(0) as u16 / u16::from(step);
                 let mut fx = std::mem::take(&mut world.presentation.fx);
-                for _ in 0..lead {
-                    fx.advance_sprites(step, |i| world.system_flag_test(i));
+                // The RAM's own widgets where the two sides hold as many:
+                // the lines' clocks are their spawns' history, which the
+                // record's wait only estimates. Run on by the wait otherwise.
+                if !fx.seat_sprites(&sc.seat_sprites) {
+                    for _ in 0..lead {
+                        fx.advance_sprites(step, |i| world.system_flag_test(i));
+                    }
                 }
                 world.presentation.fx_frame = fx.tick(0, |i| world.system_flag_test(i));
                 world.presentation.fx = fx;
