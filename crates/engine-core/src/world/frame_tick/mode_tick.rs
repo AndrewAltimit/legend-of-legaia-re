@@ -870,6 +870,7 @@ impl World {
                 // A committed battle suspends every field script context
                 // until the fight returns (`Self::field_scripts_held_for_battle`).
                 let scripts_held = self.field_scripts_held_for_battle();
+                let particle_gate_was_up = self.fog.gate;
                 // The entry script's install slice precedes a record spawned
                 // at scene entry (`Self::step_install_slice_ahead_of_records`).
                 let install_ran = !scripts_held && self.step_install_slice_ahead_of_records();
@@ -889,6 +890,23 @@ impl World {
                 // conditions and what one-op-per-tick cost.
                 if !scripts_held && !install_ran {
                     self.step_field_frame_slice();
+                }
+                // The emitter's handler runs behind the scripts in the list
+                // walk, so on the pass a script raises the particle gate
+                // `_DAT_8007B854` (`4C 30`) the emitter already draws: the
+                // installer `FUN_8003AEB0` clears the word on every entry
+                // (`0x8003B690`), and `doman`'s first pass after an arrival
+                // draws the emitter's `72` and its bursts on the vsync the
+                // scene opens on. The element pass above ran ahead of the
+                // scripts with the gate down and drew nothing, so it runs
+                // here for that one pass.
+                // REF: FUN_801D6058, FUN_8003AEB0
+                if actor_tick_fired && !particle_gate_was_up && self.fog.gate {
+                    let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
+                    let mut rng = crate::world::WorldRng::new(self.rng_state);
+                    self.tick_cutscene_elements(delta, || rng.step());
+                    self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:gate-raise");
+                    self.rng_state = rng.state();
                 }
                 // A placement the system script engaged (`B1 <id> 08`) runs
                 // its interaction once the frame is free.

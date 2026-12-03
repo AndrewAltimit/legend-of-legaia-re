@@ -205,12 +205,11 @@ The retail recorder writes the pacer's side of each vsync (`ring_cur`, the slot 
 | `0x801D371C`, `0x801D4600` | the move-VM extension `FUN_801D362C`: an ambient part's random operand | one an op |
 | `0x80038C74`, `0x80039080` | the scripted-motion VM `FUN_80038158`: a wanderer's stream | one a decision |
 
-Every film that parts before its end parts on one of three causes, read off that probe at the first parted pass:
+Every film that parts before its end parts on one of two causes, read off that probe at the first parted pass:
 
 | Cause | Films | Kind |
 |---|---|---|
 | A wanderer's stream on another phase than the state's: flat `21` stands under its prologue's turn `38 80 3C` at the save (`+0x54` at `39` of `60`) and its stream defers to it ([below](#a-turn-in-flight-at-the-save)) | `doman_field_card_boot` | engine (the turn) and seat |
-| The first pass after a scene load: the engine's first `doman` pass draws `101` times on tick `301`, retail's `86` on vsync `298` | `doman_arrival_from_korb2` | engine (arrival pass) |
 | The measured step changing inside the film | `korout_field_door_hop`, `field_walled_collision_pin` | retail's frame time |
 
 `koin6_field_route_walk` and `balden_field_route_walk` parted on the tick order inside the pass: the ambient parts are walked before the placements ([field-ambient-fx](../subsystems/field-ambient-fx.md#the-part-pool-and-the-halted-part-free)), and with the parts ticked after them each wanderer drew the value retail hands a part. Both now agree to their ends (`13` to `91` of `91`, `58` to `150` of `150`), and every placement in both holds retail's heading and seat for the whole film.
@@ -286,9 +285,10 @@ The engine loads the destination on the tick that departs and holds the init's v
 after it, so the departing pass and the entry draws land on one tick, and only the
 init's closing word has an engine counterpart: a run of retail entries read under mode
 `2` agrees when its last matches the engine's entry. `s2_rimelm_town01` and
-`son_arrival_from_doman` agree to their ends that way (`18` of `18`, `17` of `17`);
-`doman_arrival_from_korb2` reads `21` of `22`, its first pass in `doman` drawing `101`
-times on the engine's tick `301` where retail's draws `86` on vsync `298`.
+`son_arrival_from_doman` agree to their ends that way (`18` of `18`, `17` of `17`),
+and so does `doman_arrival_from_korb2` (`22` of `22`), whose first pass in `doman`
+draws on the vsync the scene opens on
+([field-ambient-fx](../subsystems/field-ambient-fx.md#mechanism-4---the-ambient-particle-emitter)).
 
 A baselined film fails `--check` when its `agree` falls, or when it produces no
 engine film. A cached state the engine writes no film for (one saved inside a scene

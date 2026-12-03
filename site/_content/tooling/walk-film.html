@@ -321,14 +321,13 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
     </tbody>
   </table>
   </div>
-  <h3 id="four-causes">The three causes</h3>
-  <p>Every film that parts before its end parts on one of three causes, read off that probe at the first parted pass. The last column says whose it is: the harness&rsquo;s (a history not yet seated), the engine&rsquo;s, or retail&rsquo;s own frame time.</p>
+  <h3 id="four-causes">The two causes</h3>
+  <p>Every film that parts before its end parts on one of two causes, read off that probe at the first parted pass. The last column says whose it is: the harness&rsquo;s (a history not yet seated), the engine&rsquo;s, or retail&rsquo;s own frame time.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Cause</th><th>Films</th><th>Kind</th></tr></thead>
     <tbody>
       <tr><td>A wanderer&rsquo;s stream on another phase than the state&rsquo;s</td><td><code>doman_field_card_boot</code></td><td>engine (the turn) and seat</td></tr>
-      <tr><td>The first pass after a scene load, drawing more than retail&rsquo;s</td><td><code>doman_arrival_from_korb2</code></td><td>engine (arrival pass)</td></tr>
       <tr><td>The measured step changing inside the film</td><td><code>korout_field_door_hop</code>, <code>field_walled_collision_pin</code></td><td>retail&rsquo;s frame time</td></tr>
     </tbody>
   </table>
@@ -397,7 +396,7 @@ scripts/ci/walk-film-rand.py --propose /tmp/rand.json    # a candidate baseline<
   </ol>
   <p>A film that agrees to its end reads <code>agree == draws</code>. The engine film is ticks <code>0..frames-1</code> against retail&rsquo;s vsyncs <code>1..frames</code>, so a draw on retail&rsquo;s last vsync has no engine row to meet: a run that uses the engine&rsquo;s film up counts the retail entries past its last tick.</p>
   <p>A retail entry its own game frame moves on from agrees when that frame&rsquo;s closing entry matches the engine&rsquo;s. Its vsync read the word while the frame&rsquo;s pass was still drawing: the next entry falls in the same frame (the pacer ring cursor <code>cursor</code> unchanged), as on <code>garmel_zeto_appears_rising</code>&rsquo;s vsync <code>11</code>, where the emitter has drawn and the part walk&rsquo;s one draw lands on vsync <code>12</code>. The engine runs a frame&rsquo;s pass on the tick that opens it and writes the word after it, so the entry has no engine counterpart; the film&rsquo;s words agree with retail&rsquo;s to its end (<code>146</code> of <code>146</code>).</p>
-  <p>The entries a scene change folds together agree the same way. Retail&rsquo;s departing frame draws its pass and stores game mode <code>2</code>; the field init then draws the new scene&rsquo;s entry spawns some tens of vsyncs into its reads, with nothing else running between. The engine loads the destination on the tick that departs and holds the init&rsquo;s vsyncs after it, so the departing pass and the entry draws land on one tick. A run of retail entries read under mode <code>2</code> agrees when its last matches the engine&rsquo;s entry: <code>s2_rimelm_town01</code> and <code>son_arrival_from_doman</code> agree to their ends, and <code>doman_arrival_from_korb2</code> reads <code>21</code> of <code>22</code>, its first pass in <code>doman</code> drawing <code>101</code> times where retail&rsquo;s draws <code>86</code>.</p>
+  <p>The entries a scene change folds together agree the same way. Retail&rsquo;s departing frame draws its pass and stores game mode <code>2</code>; the field init then draws the new scene&rsquo;s entry spawns some tens of vsyncs into its reads, with nothing else running between. The engine loads the destination on the tick that departs and holds the init&rsquo;s vsyncs after it, so the departing pass and the entry draws land on one tick. A run of retail entries read under mode <code>2</code> agrees when its last matches the engine&rsquo;s entry: <code>s2_rimelm_town01</code>, <code>son_arrival_from_doman</code> and <code>doman_arrival_from_korb2</code> agree to their ends, the last through its first pass in <code>doman</code> (<a href="../subsystems/field-ambient-fx.html#fog">the fog pool</a>).</p>
   <h3 id="rand-check">What <code>--check</code> does with each film</h3>
   <ul class="bullets">
     <li>A baselined film <strong>fails</strong> when its <code>agree</code> falls, or when it produces no engine film.</li>
