@@ -2,7 +2,7 @@
 //! entrances and the map-mode actors.
 
 use super::*;
-use legaia_engine_render::DRAW_ORDER_FAR_CORNER;
+use legaia_engine_render::{DRAW_ORDER_FAR_CORNER, DRAW_ORDER_NEAR_BUCKETS};
 
 impl<'m> DrawCtx<'_, 'm> {
     /// The world map: the ground heightfield, the placed landmarks (live
@@ -118,7 +118,17 @@ impl<'m> DrawCtx<'_, 'm> {
             ));
             (moved, swaps.get(i).copied().flatten())
         };
+        // A landmark draws ten buckets nearer over a cell its floor sample
+        // marks (`World::landmark_near_buckets`), judged at its record's own
+        // tile, as the browser page's `field_placement_draw_order` judges it.
+        let landmark_near = |model: &Mat4| {
+            app.session
+                .host
+                .world
+                .landmark_near_buckets(model.w_axis.x as i32, model.w_axis.z as i32)
+        };
         for (i, (mesh_idx, model)) in app.world_map_terrain_draws.iter().enumerate() {
+            let near = i < deco_start && landmark_near(model);
             let (model, swap) = if i < deco_start {
                 wm_live(&app.world_map_terrain_keys, &wm_swaps, i, model)
             } else {
@@ -133,8 +143,13 @@ impl<'m> DrawCtx<'_, 'm> {
             };
             if let Some(mesh) = store.meshes.get(mesh_idx) {
                 let mvp = cam * model;
-                if app.world_map_terrain_far.get(i).copied().unwrap_or(false) {
-                    order_marks.push((draws.len(), DRAW_ORDER_FAR_CORNER));
+                let far = app.world_map_terrain_far.get(i).copied().unwrap_or(false);
+                if far || near {
+                    order_marks.push((
+                        draws.len(),
+                        u8::from(far) * DRAW_ORDER_FAR_CORNER
+                            + u8::from(near) * DRAW_ORDER_NEAR_BUCKETS,
+                    ));
                 }
                 draws.push(SceneDraw {
                     mesh,
@@ -151,6 +166,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // colour-only landmarks) on the colour pipeline - the
         // field branch's pairing, which this branch lacked.
         for (i, (mesh_idx, model)) in app.world_map_terrain_color_draws.iter().enumerate() {
+            let near = i < color_deco_start && landmark_near(model);
             let (model, swap) = if i < color_deco_start {
                 wm_live(&app.world_map_terrain_color_keys, &wm_color_swaps, i, model)
             } else {
@@ -165,13 +181,17 @@ impl<'m> DrawCtx<'_, 'm> {
             };
             if let Some(mesh) = store.color_meshes.get(mesh_idx) {
                 let mvp = cam * model;
-                if app
+                let far = app
                     .world_map_terrain_color_far
                     .get(i)
                     .copied()
-                    .unwrap_or(false)
-                {
-                    color_order_marks.push((color_draws.len(), DRAW_ORDER_FAR_CORNER));
+                    .unwrap_or(false);
+                if far || near {
+                    color_order_marks.push((
+                        color_draws.len(),
+                        u8::from(far) * DRAW_ORDER_FAR_CORNER
+                            + u8::from(near) * DRAW_ORDER_NEAR_BUCKETS,
+                    ));
                 }
                 color_draws.push(ColorSceneDraw {
                     mesh,

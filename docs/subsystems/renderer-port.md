@@ -613,7 +613,13 @@ The overworld's actors and landmarks go through the same draw kernels as a town'
 by link on the world map as well. A landmark or decoration record carrying `0x800`
 sorts at its farthest corner: on `map03` the Conkram plaza's records carry it, and a
 player standing there (a retail frame with him poked onto `(66, 103)`, footing `-96`)
-paints over it, retail's draw order, where per-pixel depth buries all but his hair. The ground cells
+paints over it, retail's draw order, where per-pixel depth buries all but his hair.
+A landmark takes the ten nearer buckets from its own floor, as a town's placement does: the field
+actor tick hands it to the floor sampler (`jal 0x80019278` at `0x8003BC98`), which raises
+`0x800000` over a cell without bit `0x1000` (`World::landmark_near_buckets`). On
+`map01_tree_revival_cutscene` the Genesis Tree's castle carries it (`+0x10 = 0x08808880`), and its
+walls link ten buckets in front of the revival's additive cloud sheet behind them; without it the
+sheet washed the castle's lower half (`.961` to `.966`). The ground cells
 keep their own `(max SZ >> 5) + 14` bucket (`FUN_801F89B8`). The stage's `flags.w` lane
 carries the curvature scale on the world map, so the draw-order word rides in `flags.z`
 above the occlusion bit, and the near-bucket shift of `320` `SZ` is taken by that scale.

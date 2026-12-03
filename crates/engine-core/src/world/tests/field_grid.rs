@@ -598,3 +598,19 @@ fn the_player_draws_ten_buckets_nearer_off_a_visible_floor_cell() {
     assert!(world.player_near_buckets(300, 300));
     assert!(!world.player_near_buckets(-1, 300));
 }
+
+#[test]
+fn an_overworld_landmark_draws_ten_buckets_nearer_off_a_visible_floor_cell() {
+    // `FUN_8003BC08` samples every placement's floor; on the overworld the
+    // landmark takes the cell's rule, and off it the channel's flags decide.
+    let mut world = World::new();
+    world.terrain.object_cells = vec![0x1000; 0x4000];
+    world.terrain.object_cells[2 + 2 * 0x80] = 0x0800;
+    assert!(
+        !world.landmark_near_buckets(300, 300),
+        "not on the overworld"
+    );
+    world.mode = SceneMode::WorldMap;
+    assert!(world.landmark_near_buckets(300, 300));
+    assert!(!world.landmark_near_buckets(300 + 128, 300));
+}
