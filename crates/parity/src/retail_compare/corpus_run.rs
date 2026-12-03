@@ -502,8 +502,8 @@ pub(super) fn run_one(
                     // never read, and the gate's record never reaches its
                     // phase by the deadline. A harness seat.
                     env.push(("LEGAIA_DIAG_IMMEDIATE_PAD", "1".to_string()));
-                    // A gate on the player's clip latch is met on the RAM's
-                    // cursor, and a text gate mid-page on the RAM's pager
+                    // A gate on a clip latch (the player's or another
+                    // actor's) is met on the RAM's cursor, and a text gate mid-page on the RAM's pager
                     // phase, neither with a wait to take the lag off: the
                     // child takes the frame `display_lag` ticks back, while
                     // the record it replays already ran.

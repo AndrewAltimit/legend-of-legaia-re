@@ -62,6 +62,10 @@ pub struct RetailScript {
     /// Parked on the player's clip end-latch spin (`AD F8 08`): the player's
     /// clip cursor `+0x68`, how far the poked clip has run.
     pub player_latch: Option<i16>,
+    /// Parked on another actor's clip end-latch spin (`AD <t> 08`): the
+    /// target byte and that actor's clip `+0x5C` and cursor `+0x68`
+    /// ([`clip_latch`]).
+    pub clip_latch: Option<(u8, u8, i16)>,
     /// Parked on a cross-context op whose target placement still walks a
     /// compass leg: the target byte and the leg's spent units `+0x54`
     /// ([`walking_target`]).
@@ -209,6 +213,40 @@ fn turning_target(ram: &[u8], nodes: &[u32], op: u8, target: Option<u8>) -> Opti
 /// end bit.
 fn on_player_latch(op: u8, operands: Option<Vec<u8>>) -> bool {
     op == 0xAD && operands.is_some_and(|o| o == [0xF8, 0x08])
+}
+
+/// Another actor's clip end-latch spin: `AD <t> 08` with `t` a placement or
+/// object (not the player `0xF8` or the system channel `0xFB`), and that
+/// actor's clip `+0x5C` and cursor `+0x68`, off the node whose flat index
+/// `+0x50` is `t`. A reversed clip (`+0x62 & 0x80`) counts its cursor down, which the
+/// gate's "run as far" test does not read, so it names none.
+///
+/// `urudre2_dark_floor`'s record (flat `55`) binds the figure and Noa in one
+/// pass (`A2 25 13`, `A2 28 0C`) and parks on `AD 28 08`. The bind's own clip
+/// call (`0x801DEAB4`) steps the new cursor once and the actor's tick
+/// (`0x8003BDCC`) once more, both before the pass's pose read
+/// (`0x8001BAC0`), so the bind pass draws the clip at two steps: Noa's `96`
+/// on a `32` step is one pass past the bind, and the screen, two passes
+/// behind the RAM, shows the pass before it.
+fn clip_latch(
+    ram: &[u8],
+    nodes: &[u32],
+    op: u8,
+    operands: Option<Vec<u8>>,
+) -> Option<(u8, u8, i16)> {
+    let o = operands.filter(|o| op == 0xAD && o.len() == 2 && o[1] == 0x08)?;
+    let target = o[0];
+    if target == 0xF8 || target == 0xFB {
+        return None;
+    }
+    nodes.iter().find_map(|&n| {
+        let clip = game_anchors::i16_at(ram, n + 0x5C);
+        (game_anchors::u32_at(ram, n + 0x0C) == FIELD_ACTOR_TICK
+            && game_anchors::u16_at(ram, n + 0x50) == u16::from(target)
+            && game_anchors::u16_at(ram, n + 0x62) & 0x80 == 0
+            && (1..0x100).contains(&clip))
+        .then(|| (target, clip as u8, game_anchors::i16_at(ram, n + 0x68)))
+    })
 }
 
 /// The field-script observables of one retail state.
@@ -430,6 +468,12 @@ impl RetailScripts {
                 on_player_latch(op, bytes_at(ram, base.wrapping_add(pc as u32 + 1), 2))
                     .then(|| player.map(|p| game_anchors::i16_at(ram, p + 0x68)))
                     .flatten();
+            let clip_latch = clip_latch(
+                ram,
+                &nodes,
+                op,
+                bytes_at(ram, base.wrapping_add(pc as u32 + 1), 2),
+            );
             let walk = walking_target(
                 ram,
                 &nodes,
@@ -455,6 +499,7 @@ impl RetailScripts {
                 wait: game_anchors::i16_at(ram, node + 0x54),
                 op,
                 player_latch,
+                clip_latch,
                 walk,
                 tile_walk,
                 face,
@@ -558,6 +603,8 @@ pub fn script_gate_from_retail(scripts: &RetailScripts) -> Option<ScriptGate> {
             .clone()
             .filter(|p| s.op & 0x7F < 0x20 && !PagerPhase::is_collapse(p.state)),
         latch: s.player_latch,
+        clip_latch: s.clip_latch,
+        clip_latch_met: std::cell::Cell::new(false),
         walk: s.walk,
         tile_walk: s.tile_walk,
         face: s.face,
@@ -759,6 +806,7 @@ mod tests {
                 head: vec![0x25],
                 latches: Vec::new(),
                 player_latch: None,
+                clip_latch: None,
                 walk: Some((59, 8)),
                 tile_walk: None,
                 face: None,
@@ -830,6 +878,7 @@ mod tests {
                 head: vec![0x07],
                 latches: Vec::new(),
                 player_latch: None,
+                clip_latch: None,
                 walk: None,
                 tile_walk: None,
                 face: Some((0x40, 6)),
@@ -866,6 +915,7 @@ mod tests {
             head: vec![0x1F],
             latches: Vec::new(),
             player_latch: (op == 0xAD).then_some(219),
+            clip_latch: None,
             walk: None,
             tile_walk: None,
             face: None,
@@ -966,5 +1016,30 @@ mod tests {
         ));
         // a list head has no node before it
         assert!(!mover_ticked_on_arming_frame(&ram, &[mover], 0));
+    }
+
+    /// `AD <t> 08` on a placement names the target and its clip cursor; the
+    /// player's spin, another bit, a reversed clip or an unbound actor name
+    /// none.
+    #[test]
+    fn a_placement_end_latch_spin_names_its_cursor() {
+        let mut ram = vec![0u8; 0x20_0000];
+        let n = 0x8008_2D74u32;
+        let o = (n & 0x1F_FFFF) as usize;
+        ram[o + 0x0C..o + 0x10].copy_from_slice(&FIELD_ACTOR_TICK.to_le_bytes());
+        ram[o + 0x50..o + 0x52].copy_from_slice(&0x28u16.to_le_bytes());
+        ram[o + 0x5C..o + 0x5E].copy_from_slice(&12u16.to_le_bytes());
+        ram[o + 0x62..o + 0x64].copy_from_slice(&0x1Du16.to_le_bytes());
+        ram[o + 0x68..o + 0x6A].copy_from_slice(&96u16.to_le_bytes());
+        let nodes = [n];
+        assert_eq!(
+            clip_latch(&ram, &nodes, 0xAD, Some(vec![0x28, 0x08])),
+            Some((0x28, 12, 96))
+        );
+        assert_eq!(clip_latch(&ram, &nodes, 0xAD, Some(vec![0xF8, 0x08])), None);
+        assert_eq!(clip_latch(&ram, &nodes, 0xAD, Some(vec![0x28, 0x07])), None);
+        assert_eq!(clip_latch(&ram, &nodes, 0xAC, Some(vec![0x28, 0x08])), None);
+        ram[o + 0x62..o + 0x64].copy_from_slice(&0x9Du16.to_le_bytes());
+        assert_eq!(clip_latch(&ram, &nodes, 0xAD, Some(vec![0x28, 0x08])), None);
     }
 }

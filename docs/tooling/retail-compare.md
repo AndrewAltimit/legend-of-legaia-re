@@ -5948,14 +5948,28 @@ inside the display lag; the actor keeps no earlier clip (`+0x5E` is `19`
 too), and the residue is the seat, not face culling, link order or shading.
 The gate's record (flat `55`) binds both bodies in one pass - `A2 25 13`
 (the figure, clip `19`, off clip `20`) and `A2 28 0C` (Noa, clip `12`) -
-and parks at PC `2893` on `AD 28 08`, Noa's end latch; the engine meets the
-gate on the tick it binds them. Taken one game frame earlier
-(`LEGAIA_DIAG_CAPTURE_TICK` four ticks back on the step-`4` frame), both
-bodies still on their previous clips, the frame reads `.999`. Both RAM
-cursors stand at `96`, three steps of `32` past a bind at `0`, so the
-two-frame lag puts the screen one step past the bind - yet it shows the
-poses the clips held before it. Which pass draws a bind's first pose is
-not read; no seat takes a capture back past a gate's bind yet.
+and parks at PC `2893` on `AD 28 08`, Noa's end latch.
+
+The bind pass draws a bound clip two steps in. The `A2` arm calls the clip
+driver itself (`jal 0x800204F8` at `0x801DEAB4`), which rebinds, zeroes the
+cursor and steps it once; the bound actor's own tick (`FUN_800204F8` from
+`0x8003BDCC`) steps it again, and the pose read (`0x8001BAC0` in
+`FUN_8001B964`) comes after both. An exec-breakpoint probe run on from the
+state shows it on every bind it meets (`A2 25 14`, `A2 25 15`, `A2 2C 36`,
+`A2 23 25`): cursor `0` at the arm, `32` after its call, `64` after the
+tick, posed at `64` and linked into that pass's table. The engine's bind
+already takes both steps (`World::bind_npc_scene_clip`).
+
+So the RAM's `96` is one pass past the bind, not three. The state is saved
+just before the frame-end `DrawOTag` (the probe's first hit after the load
+is the `DrawOTag`, and the next table poses the RAM's `96`); the other
+buffer holds the bind pass's table and the screen the pass before it, both
+bodies still on their previous clips. The gate meets the record's PC on the
+bind pass, a pass after the displayed one. Gated on Noa's latch cursor
+([above](#a-capture-parked-on-an-end-latch-gates-on-the-clip-cursor)), the
+engine meets it a pass after the bind and the frame is taken the lag back,
+on the displayed pass: `.999`, as `LEGAIA_DIAG_CAPTURE_TICK` four ticks
+before the old gate read.
 
 ### A PCSX-Redux frame keeps what the console floors
 
@@ -7018,6 +7032,16 @@ drives' retake, `LEGAIA_CAPTURE_DISPLAY_LAG`, counted from the tick the
 engine started replaying the record). `minigame_baka_pcsx` reads `0.965`
 and `minigame_slot_machine_pcsx` `0.993` (from `0.961` / `0.990`); the
 remaining blocks are the floor emblem's palette cycle.
+
+A spin on another actor's end latch (`AD <t> 08`, `t` a placement or an
+object) gates the same way: the gate carries the target, its clip `+0x5C` and
+its cursor `+0x68` (`ScriptGate::clip_latch`), and is met once the engine's
+clip on that target (`World::npc_clip_for_target`) is the same and has run
+as far. The clip seat stands the cursor back on the displayed frame once the
+gate holds, so the gate keeps the latch from the tick it is first reached
+while the target stays on that clip. This is what dates a bind the record
+made inside the display lag ([below](#the-other-framebuffer)):
+`urudre2_dark_floor` reads `.999` (from `.974`).
 
 ### A capture held behind a walking placement gates on the leg
 
