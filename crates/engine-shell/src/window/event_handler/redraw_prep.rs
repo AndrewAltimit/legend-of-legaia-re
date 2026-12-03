@@ -691,6 +691,21 @@ impl PlayWindowApp {
                         .map(|c| c.framing_pose())
                 })
                 .flatten();
+            // A walk-in capture's walk back across arm 0: the style candidate
+            // nearest the replay's own pose stands in for it, every component
+            // and the ghost bits alike (`LEGAIA_BATTLE_CAM_WALK_ENTRY`).
+            // HARNESS.
+            let walk_entry = own_displayed
+                .filter(|_| std::env::var_os("LEGAIA_DIAG_CAPTURE_TICK").is_some())
+                .and_then(|own| {
+                    self.screenshot.as_ref().and_then(|sc| {
+                        legaia_engine_capture::camera_align::pick_walk_entry(
+                            &sc.battle_cam_walk_entry,
+                            own,
+                        )
+                    })
+                });
+            let own_displayed = own_displayed.filter(|_| walk_entry.is_none());
             // A magic-band capture whose oldest re-armed pass has two exact
             // roots: each component takes the one the replay's own passes
             // land nearer (`pick_displayed_roots`), the replay's gate pose
@@ -813,7 +828,12 @@ impl PlayWindowApp {
             // walked back is the displayed frame's on every component, whatever
             // the replay's body pairs put the framing on
             // (`RetailBattle::stand_on_displayed_pose`).
-            let mask = if self
+            let mask = if let Some(pose) = walk_entry
+                && let Some(cam) = self.session.host.world.battle.camera.as_mut()
+            {
+                cam.stand_on_pose(pose);
+                0xFF
+            } else if self
                 .screenshot
                 .as_ref()
                 .is_some_and(|sc| sc.battle_cam_stand_displayed)
@@ -873,7 +893,11 @@ impl PlayWindowApp {
                 }
                 cam.stand_on_pose(pose);
             }
-            let ghost_pose = self.screenshot.as_ref().and_then(|sc| sc.battle_ghost_pose);
+            // The walk-in candidate is the displayed pose, and the ghost bits
+            // are read on it: the pass behind it walked the band entry's
+            // table, which the RAM no longer holds.
+            let ghost_pose =
+                walk_entry.or_else(|| self.screenshot.as_ref().and_then(|sc| sc.battle_ghost_pose));
             let world = &mut self.session.host.world;
             // The near-camera ghost bits are derived from the pose, and the
             // tick computed them on the unaligned one. Re-derive them only

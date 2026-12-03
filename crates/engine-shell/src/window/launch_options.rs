@@ -369,6 +369,13 @@ pub struct ScreenshotConfig {
     /// the RAM no longer holds (`RetailBattle::walk_entry_displayed`). Set
     /// by the retail-compare image channel.
     pub battle_cam_own_displayed: bool,
+    /// `LEGAIA_BATTLE_CAM_WALK_ENTRY=<pose>;<pose>;..`: beside
+    /// [`Self::battle_cam_own_displayed`], the displayed pose walked back
+    /// across a walk-in body's arm 0 once per style it may have rolled; the
+    /// retake stands on the one nearest the replay's own pose
+    /// (`legaia_engine_capture::camera_align::pick_walk_entry`). Set by the
+    /// retail-compare image channel.
+    pub battle_cam_walk_entry: Vec<legaia_engine_camera::projection::BattleCamPose>,
     /// `LEGAIA_BATTLE_CAM_START=<engine slot>;<18 numbers>`: retail's live
     /// camera and endpoints at the capture's own cast's `0x0A`, off its
     /// pre-cast state, seated on the first tick that slot's action sits in
@@ -1511,6 +1518,13 @@ impl ScreenshotConfig {
                     ))
                 }),
             battle_cam_own_displayed: std::env::var_os("LEGAIA_BATTLE_CAM_OWN_DISPLAYED").is_some(),
+            battle_cam_walk_entry: std::env::var("LEGAIA_BATTLE_CAM_WALK_ENTRY")
+                .map(|v| {
+                    v.split(';')
+                        .filter_map(legaia_engine_capture::camera_align::cam_pose_from_env)
+                        .collect()
+                })
+                .unwrap_or_default(),
             battle_cam_start: std::env::var("LEGAIA_BATTLE_CAM_START").ok().and_then(|v| {
                 let (slot, tween) = v.split_once(';')?;
                 Some((

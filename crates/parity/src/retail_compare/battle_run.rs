@@ -1121,6 +1121,18 @@ pub(super) fn battle_image(
             && battle.walk_entry_displayed()
         {
             env.push(("LEGAIA_BATTLE_CAM_OWN_DISPLAYED", "1".to_string()));
+            // The walk back across arm 0, once per style it may have rolled:
+            // the child stands on the one its own replay lands nearest.
+            if let Some(poses) = battle.walk_entry_poses {
+                env.push((
+                    "LEGAIA_BATTLE_CAM_WALK_ENTRY",
+                    poses
+                        .iter()
+                        .map(legaia_engine_capture::camera_align::cam_pose_to_env)
+                        .collect::<Vec<_>>()
+                        .join(";"),
+                ));
+            }
         }
         // The displayed pose's other walk-back root, for the child to pick
         // between on its own passes (`pick_displayed_roots`).

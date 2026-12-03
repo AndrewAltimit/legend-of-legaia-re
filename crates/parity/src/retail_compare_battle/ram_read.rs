@@ -1140,7 +1140,7 @@ impl RetailBattle {
             ACTOR_TABLE + u32::from(active_actor.min(7)) * 4,
         ))
         .filter(|&p| in_ram(p));
-        let (displayed_cam_live, displayed_ghost_pose, displayed_cam_alt) = {
+        let (displayed_cam_live, displayed_ghost_pose, displayed_cam_alt, walk_entry_poses) = {
             let passes = tween_passes_back(
                 action_state,
                 game_anchors::u16_at(ram, ctx + 0x6DA),
@@ -1355,7 +1355,7 @@ impl RetailBattle {
             // The second root only where the shown pose is the plain walk's
             // own (no later rule moved it).
             let alt = displayed_alt.filter(|_| shown == plain_walk(&steps, false).0);
-            (shown, ghost, alt)
+            (shown, ghost, alt, walk_entry_poses(ram, ctx, &steps))
         };
         Ok(Self {
             party_count,
@@ -1543,6 +1543,7 @@ impl RetailBattle {
             recent_steps: recent_pass_steps(ram),
             displayed_cam_live,
             displayed_cam_alt,
+            walk_entry_poses,
             displayed_ghost_pose,
             displayed_cam_end: {
                 // The endpoints the displayed frame's own pass chased, where

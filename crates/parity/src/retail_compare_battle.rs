@@ -620,6 +620,10 @@ pub struct RetailBattle {
     /// (`camera_align::displayed_cam_live_alt`): the image child picks between
     /// the two per component on its own forward replay.
     pub displayed_cam_alt: Option<legaia_engine_camera::projection::BattleCamPose>,
+    /// A walk-in body's displayed pose one pass past arm 0, per style arm 0
+    /// may have rolled (`camera_align::walk_entry_poses`): the image child
+    /// stands on the one nearest its own replay's pose.
+    pub walk_entry_poses: Option<[legaia_engine_camera::projection::BattleCamPose; 4]>,
     /// The pose the near-camera ghost pass read for that frame
     /// ([`displayed_ghost_pose`]).
     pub displayed_ghost_pose: legaia_engine_camera::projection::BattleCamPose,

@@ -3988,3 +3988,67 @@ fn a_case_six_walk_back_runs_against_the_counters_drift() {
         camera_align::displayed_cam_live_steps(&ram, ctx, &steps, true, [None; 9], [0; 9], false);
     assert_eq!(q.yaw, 3869.0);
 }
+
+/// `battle_tunnelc_xain_bloody_horns_2_mid_cast`'s words: one pass past
+/// Bloody Horns' arm 0 (counter `514` at step `2`), arm 1's case 6 on
+/// Xain's ring slot `1`. Arm 0 armed from slot `2` toward `0x200` less the
+/// heading `2996` on the style it rolled; the even styles walk back onto the
+/// film's `3105`, the tilted ones onto pitch `12` over TR y `1250`.
+#[test]
+fn a_walk_in_capture_walks_back_across_arm_zero_per_style() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let (caster, victim) = (0x800E_D264u32, 0x800E_CF90u32);
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 7, 0x70);
+    put8(&mut ram, ctx + 0xD, 1);
+    put8(&mut ram, ctx + 0x13, 3);
+    put8(&mut ram, ctx + 0x279, 1);
+    put16(&mut ram, ctx + 0x6DA, 514);
+    put32(&mut ram, ACTOR_TABLE + 3 * 4, caster);
+    put32(&mut ram, ACTOR_TABLE + 2 * 4, victim);
+    put8(&mut ram, caster + 0x1DD, 2);
+    put16(&mut ram, caster + 0x46, 2997);
+    put16(&mut ram, victim + 0x3C, (-749i16) as u16);
+    put16(&mut ram, victim + 0x40, 44);
+    for (k, (x, z)) in [(506i32, 190i32), (550, 196), (594, 202)]
+        .into_iter()
+        .enumerate()
+    {
+        put32(&mut ram, caster + POSITION_RING + k as u32 * 8, x as u32);
+        put32(
+            &mut ram,
+            caster + POSITION_RING + k as u32 * 8 + 4,
+            z as u32,
+        );
+    }
+    put16(&mut ram, 0x8007_B790, 26);
+    put16(&mut ram, rec(0), 3);
+    put16(&mut ram, 0x8007_B792, 2991);
+    put16(&mut ram, rec(1), 68);
+    put16(&mut ram, rec(1) + 2, 3661);
+    put32(&mut ram, 0x8008_40BC, 1224);
+    put16(&mut ram, rec(4), 6);
+    put16(&mut ram, rec(4) + 2, 1280);
+    put32(&mut ram, 0x8008_40C0, 5090);
+    put16(&mut ram, rec(5), 14);
+    put16(&mut ram, rec(5) + 2, 5222);
+    put32(&mut ram, 0x8008_9118, (-599i32) as u32);
+    put16(&mut ram, rec(6), 5);
+    put16(&mut ram, rec(6) + 2, (-550i16) as u16);
+    put32(&mut ram, 0x8008_9120, (-168i32) as u32);
+    put16(&mut ram, rec(8), 3);
+    put16(&mut ram, rec(8) + 2, (-196i16) as u16);
+
+    let poses = camera_align::walk_entry_poses(&ram, ctx, &[2, 2]).expect("one pass past arm 0");
+    let read = |p: legaia_engine_camera::projection::BattleCamPose| {
+        (p.pitch, p.yaw, p.tr[1], p.tr[2], p.focus[0], p.focus[2])
+    };
+    assert_eq!(read(poses[0]), (40.0, 3105.0, 1198.0, 5030.0, 613.0, 154.0));
+    assert_eq!(read(poses[2]), (12.0, 3105.0, 1250.0, 5030.0, 613.0, 154.0));
+    assert_eq!(poses[1].yaw, 2693.0);
+    // A pass later the counter has left the rung.
+    put16(&mut ram, ctx + 0x6DA, 516);
+    assert!(camera_align::walk_entry_poses(&ram, ctx, &[2, 2]).is_none());
+}

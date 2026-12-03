@@ -5521,10 +5521,24 @@ arm 0's may have framed the other side. `tunnelc_xain_pre_bloody_horns`'s film
 shows it. The pass its twin still holds (yaw `2991`, counter `514`) re-armed
 toward `3661`, arm 0's pass (counter `512`) toward `1612` (style `0`, `0x200`
 less the heading `2996`), and the frame on screen stood at `3105` on the
-`0x6F` table, where the walk back reads `2719`. There the image child keeps
-its own replay's pose and ghost bits (`RetailBattle::walk_entry_displayed`,
-`LEGAIA_BATTLE_CAM_OWN_DISPLAYED`), once the replay set out from retail's cast
-start (below).
+`0x6F` table, where the module's once-built walk back read `2719`.
+
+That frame is the re-arm law's across arm 0. Arm 0 (`0x801F71D0..0x801F72E8`)
+turns the caster onto the victim's body pair and arms case 6 on the caster's
+pair before the pass's root motion moves it, so its endpoint is the caster's
+ring slot `2`, the yaw `0x200` less the heading off that slot, and the style's
+pitch and TR y. Undoing the RAM's pass on its own increments and arm 0's on
+`ceil(gap / 0xC)` to those endpoints lands on the film's `3105` exactly, once
+per style arm 0 may have rolled (`camera_align::walk_entry_poses`). The RAM does
+not say which style, and the half turn or the `0x80` of pitch part the four
+by far more than the replay misses by, so the image child, which keeps its own
+replay set out from retail's cast start (below), stands on the candidate
+nearest its own pose, the ghost bits read on it as well
+(`RetailBattle::walk_entry_displayed`, `LEGAIA_BATTLE_CAM_WALK_ENTRY`,
+`camera_align::pick_walk_entry`). The twin's own pose reads pitch `16`, yaw
+`3095`, so arm 0 rolled a tilted style there (pitch `12`, TR y `1250`), and the
+replay's focus stood `76` units of x short of the walk back's, which is where
+Xain stood off retail's in its frame.
 
 **The cast's own start.** A mid-cast RAM does not hold the camera its cast set
 out from, and the band entry's ease (`0x28` to `0x6F`, re-armed every pass on
@@ -5556,11 +5570,13 @@ ground and the camera within `5` yaw units (`2986` against `2991`). It names
 `tunnelc_xain_pre_bloody_horns` as its `cast_start_source` too. Set out from the
 seed's camera its band entry eased onto yaw `3056` against retail's about `3100`
 and the still kept the walk back (`.854`); set out from the twin's cast start it
-keeps its own replay's pose and reads `.918`. What is left is Noa's ghost: she
-stands within a few units of the pass's radius, and the replay's displayed pass
-leaves her solid where retail's frame ghosts her
+kept its own replay's pose and read `.913`, Noa solid there: she stood `4` units
+outside the pass's radius on the replay's focus, and `69` inside it on the walk
+back's, where retail's frame ghosts her
 ([battle-actor-rendering](../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)).
-A stand-in, not the still's own history: a harness seat.
+On the walk back across arm 0 both stills read `1.000` (`.926` before on the twin),
+each on a plain or a tilted even style. The twin's cast start is a stand-in for
+the earlier still's own history, a harness seat; the pose is the RAM's.
 
 #### A caster's heading on a cast on itself
 
