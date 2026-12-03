@@ -1173,9 +1173,13 @@ impl PlayWindowApp {
             } else {
                 matches!(world.battle_ctx.action_state, 0x28 | 0x3C)
             };
-            if seat_cursor && let Some((clip, cursor)) = sc.cast_seq_seat_cursor.take() {
+            if seat_cursor && let Some((clip, cursor, walks)) = sc.cast_seq_seat_cursor.take() {
                 let slot = usize::from(world.battle_ctx.active_actor);
-                world.seat_acting_clip_cursor(slot, clip, cursor);
+                if world.seat_acting_clip_cursor(slot, clip, cursor)
+                    && let Some((effect, cue)) = walks
+                {
+                    world.seat_battle_walk_cursors(slot, effect, cue);
+                }
                 // ... and a capture director's saved pairs on the ground the
                 // gate stood the seats on.
                 if on_gate {

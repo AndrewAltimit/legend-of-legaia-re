@@ -867,7 +867,12 @@ pub struct ScreenshotConfig {
     /// has its own phase. A gate film (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`)
     /// seats it on the gate's tick: the state's own RAM cursor, where the
     /// capture's clip seeds stand the displayed frame's. Taken once.
-    pub cast_seq_seat_cursor: std::cell::Cell<Option<(u8, i32)>>,
+    ///
+    /// A gate film's value carries the body's effect-script and cue-track
+    /// walk cursors (`+0x1F5`, `+0x1F6`) behind them
+    /// (`clip,cursor,effect,cue`), seated with the clip cursor
+    /// (`World::seat_battle_walk_cursors`).
+    pub cast_seq_seat_cursor: std::cell::Cell<Option<SeatCursor>>,
     /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS=slot:clip:cursor,..`: every other
     /// body's clip and cursor, on engine slots, seated with the acting body's
     /// ([`Self::cast_seq_seat_cursor`]): a gate film's from the state's own
@@ -1878,8 +1883,12 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR")
                     .ok()
                     .and_then(|v| {
-                        let (c, k) = v.split_once(',')?;
-                        Some((c.trim().parse().ok()?, k.trim().parse().ok()?))
+                        let f: Vec<&str> = v.split(',').map(str::trim).collect();
+                        let walks = match f[..] {
+                            [_, _, e, c] => Some((e.parse().ok()?, c.parse().ok()?)),
+                            _ => None,
+                        };
+                        Some((f.first()?.parse().ok()?, f.get(1)?.parse().ok()?, walks))
                     }),
             ),
             seat_body_pairs: std::cell::Cell::new(
@@ -2492,3 +2501,7 @@ mod display_filter_launch_tests {
         assert_eq!(o.display_filter, DisplayFilter::Off);
     }
 }
+
+/// `LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR`'s value: the clip, its cursor, and on a
+/// gate film the body's effect-script and cue-track walk cursors.
+pub type SeatCursor = (u8, i32, Option<(u8, u8)>);

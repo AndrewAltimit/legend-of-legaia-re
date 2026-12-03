@@ -1191,6 +1191,22 @@ impl BattleCamera {
         true
     }
 
+    /// Seat the framing prologue's counters as a state's RAM holds them:
+    /// the pitch ramp `ctx[+0x26E]`, its latch `+0x26F`, the death ramp
+    /// `+0x270` and the close-up accumulator `+0x87C`
+    /// (`0x801D58F8..0x801D5960`, `0x801D5900..0x801D5914`). A replay
+    /// reaches a capture's gate on its own passes since the clip commit
+    /// that zeroed them, and the arms that frame off the accumulator (a
+    /// monster special's dolly) carry the difference into every pass. A
+    /// harness seat; nothing in play calls it.
+    pub fn seat_attack_counters(&mut self, ramp: u8, latch: u8, death_ramp: u8, accum: u32) {
+        let c = &mut self.attack.ctx;
+        c.ramp = ramp;
+        c.latch = latch;
+        c.death_ramp = death_ramp;
+        c.accum = accum;
+    }
+
     /// Retail's `ctx[+0x87C]` - the close-up accumulator the framing
     /// prologues advance by `8` a display frame and the active actor's clip
     /// commit zeroes ([`Self::observe_active_commits`]).

@@ -251,6 +251,8 @@ def run_retail(a, out: Path) -> bool:
         env["LEGAIA_PRIM_CALLS"] = "1"
     if a.sfx_callers:
         env["LEGAIA_SFX_CALLERS"] = "1"
+    if a.rand_callers:
+        env["LEGAIA_RAND_CALLERS"] = "1"
     if a.fx_spawns:
         env["LEGAIA_FX_SPAWNS"] = "1"
     if a.pose_objects:
@@ -284,7 +286,7 @@ def run_retail(a, out: Path) -> bool:
         cmd.append("--headless")
     # A forced formation row and the monster-pick rewrite need the breakpoint
     # core; everything else runs on the recompiler (vsync hooks only).
-    if not (a.formation or a.monster_pick or a.sfx_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
+    if not (a.formation or a.monster_pick or a.sfx_callers or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
             or a.range_trace or a.hit_trace or a.wrapper_trace or a.ghost_trace or a.ribbon_trace or a.popup_trace or a.calc_clock or a.cd_trace):
         cmd.insert(5, "--fast")
     print(f"[retail] capturing {a.state} {'strike' if a.physical else f'spell 0x{a.spell:02X}'} (an emulator run, minutes)")
@@ -665,7 +667,15 @@ def state_opening_cursor(out: Path) -> str | None:
     node = ram_u32(ram, a + 0x22C)
     if not RAM_BASE <= node < RAM_TOP - 0x80:
         return None
-    return f"{ram[a - RAM_BASE + 0x1D9]},{state_live_cursor(ram, a, node)}"
+    # The body's walk cursors over its clip's effect script `+0x1F5` and cue
+    # track `+0x1F6` ride along: the replay reached the gate on its own
+    # clip cursor, and walked past the state's cursor its walks had fired
+    # records the state's had not (`battle_bylon_gimard_v2_tail_fire_mid_cast`'s
+    # Gimard stands on record `3` at cursor `40`, the replay's on `4`, and
+    # its tail flame's first puff, effect `0xB` at keyframe `4`, spawned two
+    # passes after retail's).
+    o = a - RAM_BASE
+    return f"{ram[o + 0x1D9]},{state_live_cursor(ram, a, node)},{ram[o + 0x1F5]},{ram[o + 0x1F6]}"
 
 
 def state_body_cursors(out: Path) -> str | None:
@@ -1005,6 +1015,41 @@ def record_key(exe: str, env: dict, args: list[str]) -> str:
             st = (p / "PROT.DAT").stat()
             h.update(f"{st.st_size} {st.st_mtime_ns}\0".encode())
     return h.hexdigest()
+
+
+def retail_cast_burn_accum(out: Path) -> int | None:
+    """The frame driver's burning-puff accumulator `ctx[+0x328]` after the
+    pass that leaves the action SM in the cast's begin (`0x28` / `0x3C`), for
+    a spell film's `LEGAIA_BATTLE_BURN_ACCUM`: the state's own word plus
+    `step << 3` for every pass the recording runs up to it (`FUN_80046A20`,
+    `0x8004713C..0x80047160`, `DAT_1F800393 << 3` a pass). A pass is a draw
+    of the frame driver's discarded `rand()` at its head: a row whose word
+    moved, and the first row where its word is not the state's. Only the low
+    nibble reaches the emitter. A harness seat; `None` without the state's
+    RAM or the `rand` column."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    ctx = ram_u32(ram, 0x8007BD24)
+    if not RAM_BASE <= ctx < RAM_TOP - 0x400:
+        return None
+    acc = ram_u32(ram, ctx + 0x328) & 0xFFFF
+    word = ram_u32(ram, RAND_SEED_VA)
+    try:
+        with open(out / "retail" / "meta.csv") as f:
+            rows = list(csv.DictReader(f))
+    except OSError:
+        return None
+    if not rows or "rand" not in rows[0]:
+        return None
+    for r in rows:
+        w = int(r["rand"]) & 0xFFFFFFFF
+        if w != word:
+            acc += int(r["step"]) << 3
+            word = w
+        if int(r["st7"]) in (0x28, 0x3C):
+            return acc & 0xFFFF
+    return None
 
 
 def retail_step_track(out: Path) -> str:
@@ -1479,12 +1524,37 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # nibble is the phase of the one or two puffs a step-3 pass sheds, which
     # the replay's own fight does not keep. Held until the film begins (lane J
     # harness seat, `LEGAIA_BATTLE_BURN_ACCUM`).
+    # ... and the framing prologue's counters, the pitch ramp ctx[+0x26E],
+    # its latch +0x26F, the death ramp +0x270 and the close-up accumulator
+    # +0x87C: a monster special's dolly frames off the accumulator, and the
+    # replay reached the gate on its own passes since the commit that zeroed
+    # it (`battle_bylon_gimard_v2_tail_fire_mid_cast`: `72` where the state
+    # holds `64`, the first pass a vsync of dolly ahead). A harness seat,
+    # LEGAIA_SEAT_ATTACK_CAM.
+    if a.physical and "LEGAIA_SEAT_ATTACK_CAM" not in env:
+        ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+        if ram:
+            ctx = ram_u32(ram, 0x8007BD24)
+            if RAM_BASE <= ctx < RAM_TOP - 0x900:
+                o = ctx - RAM_BASE
+                env["LEGAIA_SEAT_ATTACK_CAM"] = (
+                    f"{ram[o + 0x26E]},{ram[o + 0x26F]},{ram[o + 0x270]},{ram_u32(ram, ctx + 0x87C)}")
     if a.physical and "LEGAIA_BATTLE_BURN_ACCUM" not in env:
         ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
         if ram:
             ctx = ram_u32(ram, 0x8007BD24)
             if RAM_BASE <= ctx < RAM_TOP - 0x400:
                 env["LEGAIA_BATTLE_BURN_ACCUM"] = str(ram_u32(ram, ctx + 0x328) & 0xFFFF)
+    # A spell film seats it on the cast's begin, where its recording opens:
+    # the state's word wound on by the passes retail ran to the begin
+    # (`retail_cast_burn_accum`). Left on the replay's own passes,
+    # `retona_viguro_v2_pre_thunder_break`'s accumulator entered the cast on
+    # the other half of a step-`3` pair, so every pass of the cast shed one
+    # burning puff where retail's shed two and the rest of the stream went to
+    # other consumers (`--retail-steps` `.960`, `.994` seated).
+    if not a.physical and "LEGAIA_BATTLE_BURN_ACCUM" not in env:
+        if (acc := retail_cast_burn_accum(out)) is not None:
+            env["LEGAIA_BATTLE_BURN_ACCUM"] = str(acc)
     # The recording's drive is PCSX-Redux's, whose first `summon.dat` slot
     # reads with no seek ahead of it; the engine's modelled drive (mednafen's)
     # holds the side-band stage nine vsyncs longer. A harness seat.
@@ -1669,6 +1739,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
             return False, 0, False
         track.write_text(text)
         env["LEGAIA_CAST_RAND_TRACK"] = str(track)
+    if a.rand_callers:
+        env["LEGAIA_DIAG_RAND_CALLERS"] = str(out / "engine-randcall.csv")
     if a.retail_steps:
         track = out / "retail-steps.txt"
         track.write_text(retail_step_track(out))
@@ -1934,6 +2006,10 @@ def main() -> int:
                     help="retail: each capture-class damage roll (FUN_801DD4B0 / FUN_801DD6B4) to "
                          "retail/wrappers.csv (breakpoint core): power, slots, seed, stat words, the roll "
                          "words before and after the finisher")
+    ap.add_argument("--rand-callers", action="store_true",
+                    help="retail: each rand() draw (FUN_80056798) with its ra and the seed it steps from "
+                         "(retail/randcall.csv; breakpoint core), and the engine's draws with their call "
+                         "sites to engine-randcall.csv (LEGAIA_DIAG_RAND_CALLERS)")
     ap.add_argument("--sfx-callers", action="store_true",
                     help="retail: log every call into the cue producers and routers with its ra "
                          "(retail/sfxcall.csv; breakpoint core)")
