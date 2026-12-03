@@ -874,7 +874,8 @@ impl PlayWindowApp {
     /// `LEGAIA_DIAG_SFX_LOG=<path>`: every sound cue the audio director was
     /// handed, one `tick,id,kind,mode,menu` row each - `queue` off the delay
     /// scheduler (the hosts' screen blips, `AudioDirector::queue_ui_cue`),
-    /// `ring` off the retail ring, `now` a direct blip - with the scene mode
+    /// `ring` off the retail ring, `now` a direct blip, `release` the
+    /// sustained-cue teardown `FUN_80017910` (id `-1`) - with the scene mode
     /// and whether the pause menu is open. Whatever the scene, so the pause,
     /// shop and save screens' blips can be filmed against retail's cue ring.
     /// A harness reading: a `--screenshot` child runs one tick a redraw.
@@ -907,6 +908,7 @@ impl PlayWindowApp {
                 C::SfxDue(id) => (i32::from(id), "queue"),
                 C::RingDue(id) => (i32::from(id), "ring"),
                 C::SfxNow(id) => (i32::from(id), "now"),
+                C::SfxReleaseSustained => (-1, "release"),
                 _ => continue,
             };
             let _ = writeln!(log.0, "{tick},{id},{kind},{mode:?},{menu}");
