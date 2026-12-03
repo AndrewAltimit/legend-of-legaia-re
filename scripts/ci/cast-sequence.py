@@ -1027,59 +1027,56 @@ def retail_step_track(out: Path) -> str:
         rows = list(csv.DictReader(f))
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     state_word = ram_u32(ram, RAND_SEED_VA) if ram else None
-    return frame_step_rows(rows, state_word, state_action_state(ram) if ram else None)
-
-
-def state_action_state(ram: bytes) -> int | None:
-    """The action state `ctx[+7]` a state was saved under (the battle context
-    pointer `0x8007BD24`), or `None` outside a battle context."""
-    ctx = ram_u32(ram, 0x8007BD24)
-    o = ctx - RAM_BASE
-    return ram[o + 7] if 0 <= o < len(ram) - 8 else None
+    return frame_step_rows(rows, state_word, state_key(ram) if ram else None)
 
 
 # The BIOS `rand()` seed word.
 RAND_SEED_VA = 0x80009010
-# The strike loop's action states: the walk in `0x1E`, the swing `0x1F`, the
-# walk back `0x20`.
-STRIKE_LOOP_STATES = (0x1E, 0x1F, 0x20)
+
+
+def state_key(ram: bytes) -> tuple[int, int] | None:
+    """The action SM's `(state, module phase)` in a state's RAM: the battle
+    context's `ctx[+0x07]` and `ctx[+0x279]`. `None` without a context."""
+    ctx = ram_u32(ram, 0x8007BD24)
+    if not (RAM_BASE <= ctx < RAM_TOP - 0x400):
+        return None
+    off = ctx - RAM_BASE
+    return ram[off + 0x07], ram[off + 0x279]
 
 
 def frame_step_rows(rows: list[dict], state_word: int | None = None,
-                    state_st7: int | None = None) -> str:
+                    key: tuple[int, int] | None = None) -> str:
     """The step track's lines off `meta.csv` rows ([`retail_step_track`]).
 
     A recording that opens on a state's own instant can open on a frame whose
-    pass ran before the first row: no `rand()` draw lands in it (every battle
-    pass makes the frame driver's discarded draw, `FUN_80046A20`), and its
-    step belongs to no pass the engine runs from the gate. That frame is
-    left out; Lip King's Kiss of Death otherwise ran its first arm-1 pass on
+    pass ran before the first row. Where no `rand()` draw lands between the
+    state and the recording (every battle pass makes the frame driver's
+    discarded draw, `FUN_80046A20`), that pass is not the engine's: the
+    first frame shows the state's own seed word (`state_word`) throughout,
+    its step belongs to no pass the engine runs from the gate, and it is
+    left out. Lip King's Kiss of Death otherwise ran its first arm-1 pass on
     the leftover frame's step `3` and arm 1 a pass long.
 
-    The rows alone cannot see a draw that lands on the first row itself: a
-    frame whose only row is its logic's shows one word throughout. The
-    state's own seed word (`state_word`) can. Where a one-row first frame's
-    word differs from it, that frame's pass drew between the state and the
-    recording, the engine runs it from the gate (its first pass draws onto
-    the first row's word), and the frame stays. `battle_garmel_zenoir_fire_claw_mid_cast`
+    Where the first frame's word differs from the state's, that frame's pass
+    drew between the state and the recording, the engine runs it from the
+    gate (its first pass draws onto the first row's word), and the frame
+    stays, however many rows it holds. `battle_garmel_zenoir_fire_claw_mid_cast`
     opens on such a one-row frame: dropped, every later pass of the film ran
     the step of the frame after retail's, the projectile flew a step-`3`
     pass where retail's flew a step-`2` one, and its trail stood `29` units
-    along (`0x2B` `.883`, `.973` with the frame kept).
+    along (`0x2B` `.883`, `.973` with the frame kept). Grand Claw's two-row
+    frame is the same pass: dropped, `0x2B` handed its first step `4` a pass
+    early and the film read `.967`, kept `.999`. A strike state's frame is
+    the same again: `battle_retona_king_frog_strike`'s state holds the
+    walk's cursor `168` and its first row `192`, and dropped, the walk's
+    step-`4` passes ran a pass early (`.958`, kept `.982`).
 
-    A first frame of more rows than one, from a state saved on the strike
-    loop, reads the same way: its rows all show the word its pass left, so a
-    word that differs from the state's means the pass ran between the state
-    and the recording, and the engine runs it from the gate. That frame stays
-    too, keyed on the state's own action state
-    (`state_st7`), the one its pass opened on: its first row already shows
-    the state the pass left. `battle_retona_king_frog_strike`'s state holds
-    the walk's cursor `168` and its first row `192`; dropped, every later pass
-    ran the step of the frame after retail's, the walk's step-`4` passes one
-    pass early and the camera a pass ahead (`0x1F` `.963`). A mid-cast state's
-    first frame is still left out: the engine runs the cast's opening passes
-    before its film begins, and keeping Lip King's frame took the film from
-    `.993` to `.894`."""
+    That pass opened on the state's instant, so it is keyed on the state's
+    own key (`key`, off its RAM), not the first row's, which already holds
+    the state the pass left: a strike state's first pass leaves `0x1E` for
+    `0x1F`, a capture band's leaves phase `0` for `1`, and keyed on the row
+    the kept step went to the pass after it (`tunnelb_mush_mush_strike`
+    `.960` to `.905`, Kiss of Death `.994` to `.895`)."""
     frames, first, last = [], None, None
     for r in rows + [None]:
         if last is not None and (r is None or r["frame"] != last["frame"]):
@@ -1088,23 +1085,18 @@ def frame_step_rows(rows: list[dict], state_word: int | None = None,
         if r is not None and first is None:
             first = r
         last = r
+    lines = [_step_row(f, l) for f, l, _ in frames]
     if frames and frames[0][2] is not None and "rand" in frames[0][0]:
         f0, _, nxt = frames[0]
         run0 = [r for r in rows if r["frame"] == f0["frame"]]
         drew_before = state_word is not None and int(f0["rand"]) & 0xFFFFFFFF != state_word
-        # Past one row only a state saved on the strike loop: a mid-cast
-        # state's first frame belongs to the cast's opening passes, which the
-        # engine runs before the film begins (Lip King's Kiss of Death).
-        strike_loop = state_st7 in STRIKE_LOOP_STATES
-        if not (len(run0) == 1 or strike_loop):
-            drew_before = False
         if all(r["rand"] == nxt["rand"] for r in run0):
             if not drew_before:
-                frames = frames[1:]
-            elif len(run0) > 1:
-                first, last, after = frames[0]
-                frames[0] = ({**first, "st7": str(state_st7)}, last, after)
-    return "".join(_step_row(f, l) for f, l, _ in frames)
+                lines = lines[1:]
+            elif key is not None:
+                st7, phase = key
+                lines[0] = _step_row({"st7": st7, "phase": phase}, frames[0][1])
+    return "".join(lines)
 
 
 def retail_rand_track(out: Path) -> str:
@@ -1644,8 +1636,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # deal re-seats it on every hit's own word, and the draws between the hits
     # (an art's spark children, a shout's clip pick) come from retail's stream
     # instead of the replay's, so a timing change before the gate no longer
-    # re-deals them. A harness seat.
-    if (a.physical and not (a.rand_at or a.rand_track or a.no_state_rand)
+    # re-deals them. A harness seat. A `--rand-track` film takes it too: the
+    # track leaves out the key the recording opens on, and the gate's own
+    # pass draws there. Death Game deals its four cards on that pass (arm 0,
+    # `DeathGame::deal`), and dealt off the replay's stream the dead card stood
+    # second where retail's stands fourth (`--retail-steps` `.926`, `.996`
+    # seated).
+    if (a.physical and not (a.rand_at or a.no_state_rand)
             and (w := state_rand_word(out)) is not None):
         env["LEGAIA_FILM_RAND"] = str(w)
     if a.physical and not a.no_state_yaw and (y := state_yaw_counter(out)) is not None:
