@@ -3667,8 +3667,8 @@ the record `0x801C9358`, `sb s7,0x87(v0)` at `0x801F72FC`), over the disc's `0`,
 arm `0xC`'s rate ramp to the cast's end (`GOLA_GOLA_SOLO_FLAG`). Arm `0xE` shatters
 the creature, and its ghosts shatter with it
 ([a shattering body's ghosts](battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)):
-drawn whole, they stand across arm `0xE`'s shot as an olive copy of the body, `.897`
-on that arm against `.953` without them. With both, `s8C` reads `.9605` against `.9601`. Grade `disassembly` + `capture`.
+drawn whole, they would stand across arm `0xE`'s shot as an olive copy of the body:
+the arm reads `.953` with them shattered and `.897` with them drawn whole. With both, `s8C` reads `.9605` against `.9601`. Grade `disassembly` + `capture`.
 Ten bodies re-run the target-size framing `FUN_801F0348` at the head of an arm whose
 shot then reads `ctx[+0x6D0]`: 0903, 0906, 0907, 0910, 0913, 0914, 0916, 0917, 0918
 and 0920. Without that call the shot reads the band's `0x600` and frames at half
