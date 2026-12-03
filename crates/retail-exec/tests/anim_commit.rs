@@ -779,6 +779,12 @@ fn a_transition_commit_is_the_worlds() {
             if !is_party {
                 a.battle_monster_id = Some(1);
             }
+            // Retail's `+0x1DB` is two fields on the port: the action
+            // channel's `latched_anim` and the latch both clip channels
+            // share, which the commit's sustained-cue teardown compares
+            // (`World::commit_sustained_teardown`). A seat whose last commit
+            // was on the action channel holds the same id in both.
+            a.battle_commit_latch = latched;
             let b = &mut a.battle;
             b.current_anim = current;
             b.queued_anim = staged;
@@ -818,6 +824,11 @@ fn a_transition_commit_is_the_worlds() {
             "sustained release",
             retail_release.to_string(),
             port_release.to_string(),
+        );
+        check(
+            "shared latch +0x1DB",
+            format!("{:#x}", cpu.mem.rd8(ACTOR + 0x1DB)),
+            format!("{:#x}", w.actors[i].battle_commit_latch),
         );
         let b = &w.actors[i].battle;
         check(
