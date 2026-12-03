@@ -431,6 +431,9 @@ const BODY: Role = Role::Ground;
 const BAND: Role = Role::Band;
 const CARD: Role = Role::Card;
 const FOCUS: Role = Role::Hover;
+/// The band under the focused option row: a shade every value ink holds AA
+/// on, where the button's focus fill left a default value under 4.5:1.
+const ROW_FOCUS: Role = Role::FocusFill;
 const BUTTON: Role = Role::Raised;
 const PRIMARY_FOCUS: Role = Role::AccentFillFocus;
 const RULE: Role = Role::Rule;
@@ -4655,7 +4658,7 @@ impl Canvas<'_> {
     /// row above it.
     fn focus_row(&mut self, r: Rect) {
         let above = self.draws.split_off(self.list_mark.min(self.draws.len()));
-        self.rect(r, FOCUS);
+        self.rect(r, ROW_FOCUS);
         self.rect(Rect::new(r.x, r.y, 2, r.h), GOLD);
         self.draws.extend(above);
     }
@@ -5834,7 +5837,7 @@ mod tests {
     fn a_focus_band_never_covers_the_row_above_it() {
         let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
         let font = legaia_font::Font::placeholder();
-        let focus_ink = legaia_app_theme::palette(true).get(FOCUS).to_f32();
+        let focus_ink = legaia_app_theme::palette(true).get(ROW_FOCUS).to_f32();
         for row in [OptionRow::WholeStepScale, OptionRow::Theme] {
             app.focus = Item::Opt(row);
             app.reveal_focus();
