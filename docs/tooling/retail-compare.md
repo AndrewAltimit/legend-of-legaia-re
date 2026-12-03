@@ -5677,6 +5677,13 @@ off the cursor ring when the RAM's endpoint fits the case's law, and the walk ba
 runs against it (`displayed_cam_live_steps`'s `end_shift`). This is a read of the
 capture and changes no game state.
 
+#### A case-6 framing's yaw walks with the counter
+
+The states that arm case 6 before anything else on every pass (`0x14..=0x19`, `0x32`, `0x37`, `0x3C..=0x40`, `0x46`, `0x47`; `0x3E` at `0x801E3E14`) aim the yaw at `ctx[+0x6DA] - facing`, half a turn on for an odd style, and the action SM's prologue drifts that counter `step * 4 / 3` (at least `1`) on every pass ahead of the arm (`0x801E29E4..0x801E2A24`, skipped under camera option `2`).
+So each pass back chased an endpoint its successor's drift short of the RAM's, and the walk back runs against those drifts pass by pass (`case6_counter_yaw_drift`), wherever the RAM's yaw endpoint is that law over the seat or its target.
+
+`battle_taiku_topaz_hyper_heal_mid_cast` is the knife edge it settles: the RAM arms `4042` on counter `2093` at step `4`, so the passes behind it chased `4037` and `4033`, and the ghost pose lands on yaw `3878` (`3869` on the RAM's endpoint). The near-camera test there puts Vahn `1293` from the test point against a radius of `1299`, where the RAM's endpoint left him `1300` out, one unit past it, and retail draws him as the ghost (`image` `.974` to `1.000`). Grade `disassembly`.
+
 #### A shot that re-aims every pass
 
 The alignment takes only the components whose endpoint the replay's framing agrees

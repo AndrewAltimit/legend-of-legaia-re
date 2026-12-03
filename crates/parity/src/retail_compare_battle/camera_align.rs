@@ -757,6 +757,17 @@ fn walk_back_pose(
         && (0..9u32)
             .filter(|&k| k != 2)
             .any(|k| rec(k).0 != 0 && gap(k) != 0);
+    // Where each earlier pass's endpoint stood off the RAM's: `end_shift` a
+    // pass, and on the yaw of a case-6 framing re-armed every pass the
+    // counter's own drift, pass by pass ([`case6_counter_yaw_drift`]).
+    let drift = case6_counter_yaw_drift(ram, ctx, steps);
+    let shift_at = |k: u32, n: usize| {
+        let base = end_shift[k as usize] * n as i32;
+        match &drift {
+            Some(d) if k == 1 => base + d.get(n).copied().unwrap_or(0),
+            _ => base,
+        }
+    };
     let mut back = [0i32; 9];
     for k in (0..9u32).filter(|&k| k != 2) {
         let (inc, _) = rec(k);
@@ -805,7 +816,7 @@ fn walk_back_pose(
             // An endpoint that moved past the pose (the attacker turning
             // across the yaw it frames) was chased from the other side: that
             // pass stepped toward `-dir`, and the pose stood further on.
-            let wide = g.abs() + moved + dir * end_shift[k as usize] * n as i32;
+            let wide = g.abs() + moved + dir * shift_at(k, n);
             let mut step = wide.signum() * ((wide.abs() + (d - fs_n) - 1) / (d - fs_n));
             // The oldest pass's upper root (`displayed_cam_live_alt`).
             if upper_root && n + 1 == passes && wide != 0 {
@@ -843,6 +854,85 @@ fn walk_back_pose(
         ],
         roll: 0.0,
     }
+}
+
+/// The action states that arm case 6 on every pass before anything else
+/// (`FUN_801D5854(seat, 6)`; `0x3E` at `0x801E3E14..0x801E3E1C`), so the
+/// table the RAM holds is the last of a re-armed chase.
+const CASE6_EVERY_PASS: [std::ops::RangeInclusive<u8>; 6] = [
+    0x14..=0x19,
+    0x32..=0x32,
+    0x37..=0x37,
+    0x3C..=0x40,
+    0x46..=0x46,
+    0x47..=0x47,
+];
+
+/// The camera option word (`0x800846C0`): option `2` skips the prologue's
+/// yaw-counter drift (`beq v1,2` at `0x801E29DC`).
+const CAMERA_OPTION: u32 = 0x8008_46C0;
+
+/// The yaw drift of a case-6 framing re-armed every pass: where pass `n`
+/// back's yaw endpoint stood off the RAM's, for `n` in `0..steps.len()`
+/// (`[0]` is `0`), in the walker's raw space.
+///
+/// Case 6's in-fight arm aims the yaw at `ctx[+0x6DA] - actor[+0x46]`, half
+/// a turn on for an odd style `ctx[+0xD]` (`0x801D64C4`), and every action-SM pass drifts that counter in its
+/// prologue, ahead of the state's arm: `+= step * 4 / 3`, `+1` where that
+/// reads `0` (`0x801E29E4..0x801E2A24`, `0x1F800393` the pass's step). So the
+/// pass before the RAM's chased an endpoint its own pass's drift short, and
+/// each pass further back the drift of the pass after it shorter again:
+/// `battle_taiku_topaz_hyper_heal_mid_cast` arms `4042` on counter `2093` at
+/// step `4`, so the two passes behind it chased `4037` and `4033`.
+///
+/// `None` off those states, under camera option `2`, on the battle-over arm
+/// (`0x8007BD71 == 0xFE` on a party seat, which aims off the heading alone),
+/// or when the RAM's yaw endpoint is not the counter less the facing of the
+/// seat or its target (another framing owns the table).
+pub(super) fn case6_counter_yaw_drift(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<Vec<i32>> {
+    let state = game_anchors::u8_at(ram, ctx + 7);
+    if !CASE6_EVERY_PASS.iter().any(|r| r.contains(&state))
+        || game_anchors::u32_at(ram, CAMERA_OPTION) == 2
+    {
+        return None;
+    }
+    let seat = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    if seat > 7 || (game_anchors::u8_at(ram, RUN_STATE) == 0xFE && seat < 3) {
+        return None;
+    }
+    let actor = game_anchors::u32_at(ram, ACTOR_TABLE + seat * 4);
+    if !in_ram(actor) {
+        return None;
+    }
+    // An odd style `ctx[+0xD]` adds the half turn.
+    let half = if game_anchors::u8_at(ram, ctx + 0xD) & 1 == 1 {
+        0x800
+    } else {
+        0
+    };
+    let counter = i32::from(game_anchors::u16_at(ram, ctx + 0x6DA)) + half;
+    let end = i32::from(game_anchors::u16_at(ram, ctx + TWEEN_TABLE + 4 + 2));
+    let fits = |a: u32| {
+        in_ram(a) && (counter - i32::from(game_anchors::u16_at(ram, a + 0x46)) - end) & 0xFFF == 0
+    };
+    let target_slot = u32::from(game_anchors::u8_at(ram, actor + 0x1DD));
+    let target =
+        (target_slot <= 7).then(|| game_anchors::u32_at(ram, ACTOR_TABLE + target_slot * 4));
+    if !fits(actor) && !target.is_some_and(fits) {
+        return None;
+    }
+    let drift = |s: u8| (i32::from(s.max(1)) * 4 / 3).max(1);
+    let mut at = 0;
+    Some(
+        (0..steps.len())
+            .map(|n| {
+                if n > 0 {
+                    at -= drift(steps[n - 1]);
+                }
+                at
+            })
+            .collect(),
+    )
 }
 
 /// How far a component that landed on the RAM's pass stood from its endpoint

@@ -3942,3 +3942,49 @@ fn the_combo_close_reads_the_leaving_cluster() {
     put8(&mut ram, ctx + 0x271, 0);
     assert_eq!(combo_close_values(&ram, ctx), None);
 }
+
+/// `battle_taiku_topaz_hyper_heal_mid_cast`'s words: `0x3E` arms case 6 on
+/// Topaz (heading `2147`) every pass, and the RAM's pass at step `4` drifted
+/// the counter to `2093` before it armed yaw `4042`. The two passes behind it
+/// chased `4037` and `4033`, so the walk back stands `9` units further on
+/// over three passes than on the RAM's endpoint alone.
+#[test]
+fn a_case_six_walk_back_runs_against_the_counters_drift() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let caster = 0x800E_D264u32;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x3E);
+    put8(&mut ram, ctx + 0x13, 3);
+    put16(&mut ram, ctx + 0x6DA, 2093);
+    put32(&mut ram, ACTOR_TABLE + 3 * 4, caster);
+    put16(&mut ram, caster + 0x46, 2147);
+    put8(&mut ram, caster + 0x1DD, 3);
+    put8(&mut ram, RUN_STATE, 0xFF);
+    put16(&mut ram, 0x8007_B792, 3979);
+    put16(&mut ram, rec(1), 8);
+    put16(&mut ram, rec(1) + 2, 4042);
+    put32(&mut ram, 0x8008_40C0, 5018);
+    put16(&mut ram, rec(5), 13);
+    put16(&mut ram, rec(5) + 2, 4915);
+    let steps = [4, 3, 3];
+    assert_eq!(
+        camera_align::case6_counter_yaw_drift(&ram, ctx, &steps),
+        Some(vec![0, -5, -9])
+    );
+    let p =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &steps, true, [None; 9], [0; 9], false);
+    assert_eq!((p.yaw, p.tr[2]), (3878.0, 5196.0));
+    // An odd style adds the half turn, so the same endpoint no longer fits.
+    put8(&mut ram, ctx + 0xD, 1);
+    assert!(camera_align::case6_counter_yaw_drift(&ram, ctx, &steps).is_none());
+    put8(&mut ram, ctx + 0xD, 0);
+    // Camera option `2` stops the drift.
+    put32(&mut ram, 0x8008_46C0, 2);
+    assert!(camera_align::case6_counter_yaw_drift(&ram, ctx, &steps).is_none());
+    let q =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &steps, true, [None; 9], [0; 9], false);
+    assert_eq!(q.yaw, 3869.0);
+}
