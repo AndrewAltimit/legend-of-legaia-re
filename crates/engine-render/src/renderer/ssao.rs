@@ -150,7 +150,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) front_facing: bool) -> @loc
     let cba = in.cba_tsb.x;
     let tin = taa_dejittered(in, uv_dx, uv_dy, bary_dx, bary_dy);
     let texel = sample_prim_texel(
-        psx_texel_uv(tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy),
+        psx_texel_uv(tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, in.clip_pos.x),
         tin.uv_affine, uv_dx, uv_dy, tin.prim_bary, bary_dx, bary_dy, cba, tsb, u.palette.w > 0.5,
     );
     let word = texel.word;

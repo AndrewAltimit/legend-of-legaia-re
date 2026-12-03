@@ -368,6 +368,27 @@ engine. `Renderer::set_psx_texel_rule(PsxTexelRule::PcsxRedux)` samples that
 rule instead; it is an instrument, not a player mode
 ([retail-compare](../tooling/retail-compare.md#the-image-channel)).
 
+That GPU's rows also cover other pixels than the console's. It walks each
+edge in 16.16 from the corner's whole `x` and fills `[left >> 16, (right >>
+16) - 1]` on every row (`src/gpu/soft/soft.cc`, the `drawPoly*` row loops:
+`xmin = m_leftX >> 16`, `xmax = (m_rightX >> 16) - 1`), so pixel `j` is drawn
+when `left < j + 1 <= right` - the console's test at the integer point
+`j + 1`, with the tie on the other side. An edge on a whole pixel (a snapped
+corner's own column) covers the same pixels either way; a slanted edge's row
+starts and ends one pixel further left. Its rows are the console's
+(`m_yMin = y1`, `m_yMax = y3 - 1`). Under the rule the snapped vertex moves a
+hair under half a stage pixel left instead of half a pixel right
+(`psx_native_centre_rule`), which puts the host's pixel centre on that point.
+The span also starts from the left edge's own `U` / `V` and steps a whole
+pixel per pixel (`posX = m_leftU`, `posX += difX`), so pixel `j` takes the
+value at `j + fract(left)`: the fragment finds its row's left edge back along
+the row from its barycentric weights (`PCSX_SPAN_PROBE`) and samples there,
+stopping `PSX_ROW_EDGE_MARGIN` inside the triangle, so a left-edge pixel
+reads the edge's own texel. `koin3_disco_king_points_box` shows it: a dance-hall
+beam's left edge maps the bright first row of its strip texture
+(`V = 0x40`), which the capture draws as a solid one-pixel line one column
+left of where the console's rule puts the beam's first pixel.
+
 The same emulator draws a `POLY_FT4` whole. The console splits every quad into
 two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but
 its `drawPoly4TEx8` walks the flat-shaded quad's left and right outline chains

@@ -4939,7 +4939,8 @@ texel rounding and dither. Its capture is the native frame, compared pixel
 for pixel with the crop. A state made in PCSX-Redux is the one exception to
 the console's rules: that emulator's software GPU takes the texel without the
 console's half-texel bias, [walks a flat-shaded quad along its outline](../subsystems/renderer-port.md#the-native-target)
-instead of splitting it and dithers on its own table
+instead of splitting it, starts and ends a row's span on a slanted edge a
+pixel further left, and dithers on its own table
 ([below](#a-pcsx-redux-frame-keeps-what-the-console-floors)), so its child runs with
 `LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux` (`PsxTexelRule::PcsxRedux`) and the
 score measures the engine, not the capture's rasteriser. A Mednafen capture
