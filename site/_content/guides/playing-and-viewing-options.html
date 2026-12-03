@@ -17,11 +17,12 @@
     <dt><em>Custom</em></dt><dd>What the row reads once any row it speaks for has moved.</dd>
   </dl>
   <p>Stepping it to <em>Original</em> and back leaves a mix where it was. <kbd>Delete</kbd> on the row puts all of them back on <em>Enhanced</em>. The row is stored in both settings files, since it speaks for rows of both.</p>
+  <p>The second row, <em>Picture</em>, sets the <a href="#opt-graphics">Graphics</a> filters together: <em>Crisp</em> (every filter off, the first-start picture), <em>Smooth</em> (temporal AA, xBR textures, light sharpening), <em>Scanlines</em>, <em>CRT</em> (the CRT filter with CRT gamma) or <em>LCD</em>. It reads <em>Custom</em> once a filter row has moved by hand, and leaves the PlayStation pixel look, the lighting and the upscale quality alone. The browser play page's <em>Picture</em> selector is the same switch.</p>
 
   <h3 id="option-tables">Every option, by group</h3>
   <p>The descriptions are the launcher's own help text. "In game" is the window key that changes the row while you play; every row but <em>Window size</em> is also on the <kbd>F12</kbd> panel. A flag is given for the rows that are launch switches.</p>
 
-  <h4 id="opt-display">Display</h4>
+  <h4 id="opt-window">Window</h4>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Option</th><th>What it does</th><th>Default</th><th>In game</th></tr></thead>
@@ -31,18 +32,33 @@
       <tr><td>Pixel-exact scaling</td><td>Keep the picture at a whole multiple of 320x240, so every pixel is one size. Off: a window just short of a step shows that step shrunk to fit.</td><td>off</td><td>-</td></tr>
       <tr><td>Aspect</td><td>Widescreen: more of the world at the sides; UI layout places the HUD and menus. Match window fills the window.</td><td>Match window</td><td>-</td></tr>
       <tr><td>Resolution</td><td>Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it.</td><td>Window</td><td>-</td></tr>
-      <tr><td>Pillarbox cutscenes</td><td>Play scripted scenes at 4:3 with black bars while the rest of the game stays widened. The bars ease in as a scene starts and out after.</td><td>off</td><td>-</td></tr>
       <tr><td>UI layout</td><td>The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger.</td><td>Wide Large</td><td>-</td></tr>
-      <tr><td>Display filter</td><td>How the finished picture meets your screen: crisp pixels at any size (Sharp bilinear), TV scanlines, a CRT television or an LCD grid.</td><td>off</td><td>-</td></tr>
+      <tr><td>Pillarbox cutscenes</td><td>Play scripted scenes at 4:3 with black bars while the rest of the game stays widened. The bars ease in as a scene starts and out after.</td><td>off</td><td>-</td></tr>
       <tr><td>Menu colours</td><td>The colours of the launcher, the game's settings and Legaia Explorer: System (follow your desktop), Light or Dark.</td><td>System</td><td>-</td></tr>
-      <tr><td>Camera distance</td><td>How far the field camera sits behind your character: retail, far or farther. Retail is the original framing.</td><td>far</td><td><kbd>T</kbd></td></tr>
-      <tr><td>PlayStation pixel look</td><td>The PlayStation's own 320x240 picture, magnified, with its wobbling vertices and dithering. Off draws clean edges.</td><td>off</td><td>-</td></tr>
     </tbody>
   </table>
   </div>
-  <p>These are stored in <code>legaia-options.toml</code>, except <em>PlayStation pixel look</em>, which is a launch switch in <code>launcher.toml</code> (<code>--psx-render</code>). <a href="#window-size">Window size and scaling</a> has the detail on the first three; <a href="#menu-colours">menu colours</a> has its own note below.</p>
+  <p>All stored in <code>legaia-options.toml</code>. <a href="#window-size">Window size and scaling</a> has the detail on the first three; <a href="#menu-colours">menu colours</a> has its own note below.</p>
 
-  <h4 id="opt-enhancements">Enhancements</h4>
+  <h4 id="opt-graphics">Graphics</h4>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Option</th><th>What it does</th><th>Default</th><th>In game</th><th>Flag</th></tr></thead>
+    <tbody>
+      <tr><td>PlayStation pixel look</td><td>The PlayStation's own 320x240 picture, magnified, with its wobbling vertices and dithering. Off draws clean edges.</td><td>off</td><td>-</td><td><code>--psx-render</code></td></tr>
+      <tr><td>Texture filter</td><td>Smooth the 3D scene&rsquo;s textures: Bilinear blends them softly, xBR keeps them crisp and smooths their staircase edges. Text stays sharp.</td><td>Nearest</td><td>-</td><td><code>--texture-filter</code></td></tr>
+      <tr><td>Temporal AA</td><td>Smooths edges, fences and foliage by blending slightly shifted frames: TAA, or NVIDIA DLSS on a build made with it and an RTX card.</td><td>off</td><td><kbd>Insert</kbd></td><td><code>--temporal-aa</code></td></tr>
+      <tr><td>Upscale quality</td><td>How many pixels temporal AA draws the 3D with before it upsamples: Native down to a third per axis. Desktop only.</td><td>Native</td><td>-</td><td><code>--temporal-aa-quality</code></td></tr>
+      <tr><td>Anti-aliasing</td><td>Smooths the 3D picture's jagged edges: FXAA is light, SMAA keeps more detail.</td><td>off</td><td>-</td><td><code>--spatial-aa</code></td></tr>
+      <tr><td>Sharpening</td><td>Crisper 3D detail, strongest at 100%. Most useful at a lower Resolution or with anti-aliasing on.</td><td>off</td><td>-</td><td><code>--sharpen</code></td></tr>
+      <tr><td>Colour grade</td><td>A colour look for the 3D picture: Vivid, Warm, Cool, or CRT gamma (the darker midtones of a TV of the day).</td><td>off</td><td>-</td><td><code>--color-grade</code></td></tr>
+      <tr><td>Display filter</td><td>How the finished picture meets your screen: crisp pixels at any size (Sharp bilinear), TV scanlines, a CRT television or an LCD grid.</td><td>off</td><td>-</td><td><code>--display-filter</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Stored in <code>legaia-options.toml</code>, except <em>PlayStation pixel look</em>, a launch switch in <code>launcher.toml</code>. The <a href="#look-and-feel"><em>Picture</em> row</a> sets the filters together. A row another row switches off reads faint, and its help says why: <em>Upscale quality</em> while temporal AA is off, and temporal AA, anti-aliasing and the texture filter under the PlayStation pixel look.</p>
+
+  <h4 id="opt-lighting">Lighting</h4>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Option</th><th>What it does</th><th>Default</th><th>In game</th><th>Flag</th></tr></thead>
@@ -52,16 +68,25 @@
       <tr><td>Lamp shadows</td><td>Shadows cast by the enhanced lamp lights.</td><td>on</td><td><kbd>Y</kbd></td><td><code>--no-dyn-shadows</code></td></tr>
       <tr><td>Bloom</td><td>Bright lights and lit windows glow softly.</td><td>off</td><td><kbd>F10</kbd></td><td>-</td></tr>
       <tr><td>Ambient occlusion</td><td>Soft contact shadows where walls meet floors and under characters.</td><td>on</td><td><kbd>Home</kbd></td><td><code>--no-ssao</code></td></tr>
-      <tr><td>Texture filter</td><td>Smooth the 3D scene&rsquo;s textures: Bilinear blends them softly, xBR keeps them crisp and smooths their staircase edges. Text stays sharp.</td><td>Nearest</td><td>-</td><td><code>--texture-filter</code></td></tr>
       <tr><td>Ground fog</td><td>A low drifting mist in misty and night scenes.</td><td>off</td><td><kbd>F9</kbd></td><td><code>--no-volumetric-fog</code></td></tr>
-      <tr><td>See-through walls</td><td>Walls between the camera and you fade, except in cutscenes.</td><td>on</td><td><kbd>F4</kbd></td><td><code>--no-occlusion-fade</code></td></tr>
-      <tr><td>Smooth motion</td><td>Cameras, walking, townsfolk and their animations, and the map screen move every frame. Off steps them 15 to 30 times a second, as the original does.</td><td>on</td><td>-</td><td>off = <code>--no-smooth-motion</code></td></tr>
-      <tr><td>Living ground pulse</td><td>Keeps the living-flesh ground of a few scenes rolling, which the original leaves still. Applies from the next scene you enter.</td><td>on</td><td>-</td><td>off = <code>--no-entry-pulse</code></td></tr>
-      <tr><td>Heal numbers</td><td>Show the amount, in green, over a character healed in battle. The original only counts the HP figure up.</td><td>off</td><td>-</td><td>on = <code>--heal-numerals</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>The first seven are stored in <code>legaia-options.toml</code>. <em>Smooth motion</em>, <em>Living ground pulse</em> and <em>Heal numbers</em> are launch switches in <code>launcher.toml</code>.</p>
+  <p>All stored in <code>legaia-options.toml</code>. <em>Time of day</em> and <em>Lamp shadows</em> read faint while enhanced lighting is off.</p>
+
+  <h4 id="opt-camera-motion">Camera and motion</h4>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Option</th><th>What it does</th><th>Default</th><th>In game</th><th>Flag</th></tr></thead>
+    <tbody>
+      <tr><td>Camera distance</td><td>How far the field camera sits behind your character: retail, far or farther. Retail is the original framing.</td><td>far</td><td><kbd>T</kbd></td><td>-</td></tr>
+      <tr><td>See-through walls</td><td>Walls between the camera and you fade, except in cutscenes.</td><td>on</td><td><kbd>F4</kbd></td><td><code>--no-occlusion-fade</code></td></tr>
+      <tr><td>Smooth motion</td><td>Cameras, walking, townsfolk and their animations, and the map screen move every frame. Off steps them 15 to 30 times a second, as the original does.</td><td>on</td><td>-</td><td>off = <code>--no-smooth-motion</code></td></tr>
+      <tr><td>Living ground pulse</td><td>Keeps the living-flesh ground of a few scenes rolling, which the original leaves still. Applies from the next scene you enter.</td><td>on</td><td>-</td><td>off = <code>--no-entry-pulse</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The first two are stored in <code>legaia-options.toml</code>; <em>Smooth motion</em> and <em>Living ground pulse</em> are launch switches in <code>launcher.toml</code>.</p>
 
   <h4 id="opt-play">Play</h4>
   <div class="table-wrap">
@@ -74,13 +99,14 @@
       <tr><td>Skip loading pauses</td><td>Skips the black loading holds around menus, shops, doors and the end of a battle, which the original waits through.</td><td>on</td><td>-</td><td>off = <code>--load-pauses</code></td></tr>
       <tr><td>Smarter monsters</td><td>Monsters aim single-target attacks at your weakest party member, not at random. Harder than the original.</td><td>off</td><td>-</td><td><code>--smart-monsters</code></td></tr>
       <tr><td>Saved-chain Arts list</td><td>In battle, Arts opens a list of your saved combos to pick from, instead of entering each press (<a href="#saved-chain-arts">below</a>).</td><td>off</td><td>-</td><td><code>--arts-saved-list</code></td></tr>
+      <tr><td>Heal numbers</td><td>Show the amount, in green, over a character healed in battle. The original only counts the HP figure up.</td><td>off</td><td>-</td><td>on = <code>--heal-numerals</code></td></tr>
       <tr><td>Reduce flashing</td><td>Softens fast-flashing light effects (a photosensitivity guard). Off shows them exactly as the original does.</td><td>on</td><td>-</td><td>-</td></tr>
       <tr><td>Pause when not focused</td><td>Hold the game and its music still while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming.</td><td>off</td><td>-</td><td>-</td></tr>
       <tr><td>Stick dead zone</td><td>How far a controller's stick moves before it walks or moves a cursor, 20% to 80%. Higher ignores a worn stick's drift; lower answers a lighter push.</td><td>50%</td><td>-</td><td>-</td></tr>
     </tbody>
   </table>
   </div>
-  <p><em>Free-angle movement</em>, <em>Reduce flashing</em>, <em>Pause when not focused</em> and <em>Stick dead zone</em> are stored in <code>legaia-options.toml</code>; the other five are launch switches in <code>launcher.toml</code>. On the play page the three pacing rows (<em>Smooth motion</em>, <em>Instant controls</em>, <em>Skip loading pauses</em>) sit under its <em>Gameplay tweaks</em>, and the stick dead zone is a slider in its <em>Controls</em> card.</p>
+  <p><em>Free-angle movement</em>, <em>Reduce flashing</em>, <em>Pause when not focused</em> and <em>Stick dead zone</em> are stored in <code>legaia-options.toml</code>; the other six are launch switches in <code>launcher.toml</code>. On the play page the three pacing rows (<em>Smooth motion</em>, <em>Instant controls</em>, <em>Skip loading pauses</em>) sit under its <em>Gameplay tweaks</em>, and the stick dead zone is a slider in its <em>Controls</em> card.</p>
 
   <h4 id="opt-tweaks">Gameplay tweaks</h4>
   <div class="table-wrap">
@@ -249,7 +275,7 @@
   </ul>
 
   <h3 id="panel-settings">Settings</h3>
-  <p>The first page lists what the game reads live: every launcher row but the window size, in the launcher's order and words. <em>Look and feel</em> comes first, then the display and enhancement rows, the play rows, the gameplay tweaks, the battle tuning, the volumes and <em>Original game only</em>.</p>
+  <p>The first page lists what the game reads live: every launcher row but the window size, in the launcher's order and words. <em>Look and feel</em> and <em>Picture</em> come first, then the window, graphics, lighting, camera and motion and play rows, the gameplay tweaks, the battle tuning, the volumes and <em>Original game only</em>.</p>
   <ul class="bullets">
     <li><strong>Moving:</strong> Up / Down pick a row. Left / Right (Cross, or <kbd>Enter</kbd>) change it. <kbd>Delete</kbd> (Square on a controller) puts it back on its default, as on the launcher. The row's help is underneath.</li>
     <li><strong>A change takes effect behind the panel at once</strong>, and the list scrolls under the plate.</li>
