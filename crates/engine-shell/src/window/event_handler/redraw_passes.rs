@@ -1252,6 +1252,13 @@ impl PlayWindowApp {
         if std::env::var_os("LEGAIA_DIAG_NO_GHOSTS").is_some() {
             return out;
         }
+        // Under PSX mode a ghost's corners stand where the GTE puts them, as
+        // the live body's do (`ActorGtePlace::battle`): the walk re-runs the
+        // body's own draw `FUN_80048A08` with only the node's position, cursor
+        // and clip record swapped, so the matrix is the live node's rotation
+        // trio `+0x24..+0x28` and `+0x72` scale over the ghost's position.
+        let place = self.battle_actor_place(r);
+        let mut gte = Vec::new();
         for g in legaia_engine_world_views::battle_draws::battle_ghost_draws(world) {
             let i = g.actor_slot as usize;
             let Some(actor) = world.actors.get(i) else {
@@ -1279,6 +1286,7 @@ impl PlayWindowApp {
             // A shattering body's ghost breaks up with it: the walk's draw
             // routes the ghost through the shatter renderer on the node's
             // `+0x7A` (`BattleGhostDraw::shatter`), at the ghost's own pose.
+            let mut exact = false;
             let mut vmesh = match g.shatter.as_ref() {
                 Some(input) => {
                     let (local, object_ids) =
@@ -1294,9 +1302,26 @@ impl PlayWindowApp {
                         |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, true, &view),
                     )
                 }
-                None => {
-                    legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(tmd, raw, &g.pose.bone_outputs)
-                }
+                None => match (
+                    place.as_ref(),
+                    legaia_engine_world_views::battle_draws::battle_body_gte_inputs(world, i),
+                ) {
+                    (Some(place), Some((_, angles, scale))) => {
+                        let pos = g.pos.map(|c| c as f32);
+                        place.bones_at_into(pos, angles, scale, &g.pose.bone_outputs, &mut gte);
+                        exact = true;
+                        let at = |o: usize, v: [i16; 3]| place.world(gte.get(o), v);
+                        legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(
+                            tmd,
+                            raw,
+                            &g.pose.bone_outputs,
+                            &at,
+                        )
+                    }
+                    _ => {
+                        legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(tmd, raw, &g.pose.bone_outputs)
+                    }
+                },
             };
             if vmesh.indices.is_empty() {
                 continue;
@@ -1389,6 +1414,7 @@ impl PlayWindowApp {
                         body_pos: bpos,
                         color: g.color,
                         nclip: g.nclip_mode(),
+                        exact,
                     });
                 }
                 Err(e) => log::warn!("ghost mesh upload: {e:#}"),

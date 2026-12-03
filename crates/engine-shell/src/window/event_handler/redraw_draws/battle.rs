@@ -178,7 +178,11 @@ impl<'m> DrawCtx<'_, 'm> {
             // is a constant full weight toward the ghost colour.
             draws.push(SceneDraw {
                 mesh: &g.mesh,
-                mvp: actor_cam * push * g.model,
+                mvp: if g.exact {
+                    self.cam
+                } else {
+                    actor_cam * push * g.model
+                },
                 cue: Some(legaia_engine_render::DrawCue {
                     far: ai::ghost_far_colour(g.color),
                     near_z: -1.0,
