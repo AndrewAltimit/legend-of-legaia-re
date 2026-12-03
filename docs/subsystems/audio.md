@@ -4357,6 +4357,16 @@ would otherwise report as correlation `0` at `0.0` dB, a level match.
 | `menu_options_field` | | `0.9993` | `-29` dB | `0.00` dB | under the Options page |
 | `door_warp_rim_elm_to_mei_house` | | `0.9991` | `-28` dB | `0.00` dB | across a door into a house |
 | `noa_levelup_banner` | | `0.9991` | `-28` dB | `+0.02` dB | the victory theme (`2026`) under the level-up banner, its first `7` s: the script then leaves the theme, which this channel does not run. Seconds `0..4` read `0.97..0.99`, retail's release tails of two older notes that the render from the score's top does not hold |
+| `v0_1_battle_loading_tetsu` | | `0.9996` | `-31` dB | `0.00` dB | the battle theme's opening bars (`2026` from event `29`) under the fight's loading screen |
+| `v0_1_battle_start_tetsu` | | `0.9996` | `-32` dB | `0.00` dB | the same theme on the fight's first frame |
+| `overworld_battle_bg_angle_a` | | `0.9996` | `-31` dB | `0.00` dB | a turn menu in an overworld fight |
+| `enemy_ally_charm_gobu_slime` | | `0.9990` | `-27` dB | `0.00` dB | `2027` under a two-monster fight |
+| `player_steal_skeleton_banner` | | `0.9993` | `-29` dB | `0.00` dB | `2027` under the steal banner |
+| `rim_elm_gimard_seru_capture_after` | | `0.9955` | `-21` dB | `+0.10` dB | `2027` under the capture banner, its first `11` s; the field init's ramp takes the score from second `12` and the field's track opens at `16` |
+| `keikoku_chest_preload` | | `0.9990` | `-28` dB | `0.00` dB | the overworld beside a scene entrance |
+| `menu_equipment_town` | | `0.9990` | `-27` dB | `0.00` dB | the town's track under the Equipment page |
+| `ending_panel_corner` | | `0.9996` | `-32` dB | `0.00` dB | the credits theme under a cornered panel |
+| `ending_scene_load_gap` | | `0.9995` | `-31` dB | `0.00` dB | the same theme through the black between two vignettes |
 | `zeto_call_wave_mid_cast` | | `0.9995` | `-30` dB | `+5.09` dB | the cast's CD-XA voice, which this channel does not render: `+2` to `+16` dB over the recording's first six seconds, then within `0.11` dB in every two-second window. The [`cast` channel](#the-cast-channel) renders it |
 
 The other mednafen states the channel was run over stay out of it, each for a reason the score does
@@ -4386,6 +4396,7 @@ that in the render the channel reads:
 | `rimelm_npc_press_tetsu` | `2016` | `0.997` | `+0.01` dB |
 | `v0_1_post_battle_tetsu_town` | `2016` | `0.998` | `+0.00` dB |
 | `v0_1_pre_battle_tetsu` | `2016` | `0.998` | `+0.01` dB |
+| `v0_1_tetsu_dialogue_accept` | `2016` | `0.998` | `+0.00` dB |
 
 The same track reads `0.999` in `mei_house_inside` and `menu_status_town`, where no emitter
 sounds. The plain `track` rows of these states keep the river's energy (`0.78` to `0.98`,
