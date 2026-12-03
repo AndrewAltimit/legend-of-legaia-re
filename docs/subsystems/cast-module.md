@@ -7137,6 +7137,18 @@ The engine's hosts seat after the world tick, past the pass's anim walk, so
 `World::seat_summon_actor` lands the held seat writes and then runs the creature's own
 slice of the walk for the pass (`World::run_seat_pass_node_tick`).
 
+The seat pass also eases the new node's colour word before its first draw.
+The frame driver `FUN_80046A20` calls the presentation tint SM `FUN_80050120`
+(`0x8004712C`) after the action SM (`0x80047048`) whose module call ran the
+installer, and the actor list draws later still, so the installer's `+0x04 =
+-1` takes one ease step before the draw tick reads it. Un-eased, its three
+equal lanes pack to white, the outdoor-stage arm of the tint pass inverts that
+to a zero word, and the draw tick skips a zero word (`0x800481BC..0x800481CC`):
+on the grass stage Mule's creature drew a pass after retail's, which shows it on
+its seat pass (the `0x9B` recording's frame shown at vsync `651`). The engine
+runs the creature's SM step behind the seat (`World::tick_battle_tint_sm`).
+Grade `disassembly` + `capture`.
+
 The installer is one battle-overlay routine, shared by every module that
 seats a creature, and what it writes holds band-wide
 (`overlay_muscle_dome_801f19ec.txt`, whose dump is the PROT 0898 image):

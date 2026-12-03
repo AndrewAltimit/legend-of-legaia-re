@@ -233,6 +233,16 @@ impl World {
         }
         let phase = self.casting.module_phase;
         self.apply_seru_seat_writes(entry, phase);
+        // The frame driver `FUN_80046A20` calls the presentation tint SM
+        // `FUN_80050120` (`jal` at `0x8004712C`) after the action SM
+        // (`0x80047048`) whose module call ran the installer, and the actor
+        // list draws later still, so the new seat's colour word takes the
+        // pass's ease before its first draw. The installer leaves it at `-1`
+        // (`0x801F1D5C`): un-eased, its equal lanes pack to white, which the
+        // outdoor-stage arm inverts to a zero word the draw tick skips
+        // (`0x800481BC..0x800481CC`), and Mule's creature stood a pass late
+        // on grass where retail's showed on its seat pass.
+        self.tick_battle_tint_sm(Some(slot));
         // The node is new: its `+0x74` holds no tint pass's word yet, so the
         // zero-colour skip (`0x800474D4..0x800474E0`) cannot stop its first
         // advance, and the seat pass's draw then latches the word the seat

@@ -123,3 +123,32 @@ fn gimards_creature_fades_on_its_walking_clip() {
     assert_eq!(world.actors[9].battle.render_color, 0);
     assert!(world.battle_node_colour_is_zero(9));
 }
+
+/// The seat pass's presentation SM (`FUN_80050120`, called by the frame
+/// driver after the action SM whose module ran the installer) eases the new
+/// creature's `-1` colour word before its first draw: Mule's arm 5 seats it,
+/// and retail draws it on that pass on the grass stage, where an un-eased
+/// white word inverts to the zero word the draw tick skips.
+#[test]
+fn the_seat_pass_eases_the_new_creatures_colour_word() {
+    let mut world = module_code_world();
+    world.toggles.battle_sm_frame_cadence = true;
+    world.battle.anim_pass_vsyncs = 4;
+    world.battle.anim_pass_frame = Some(world.battle_frame_id());
+    world.arm_summon_stager(0, 0x9B);
+    world.seat_summon_actor(9);
+    let b = &world.actors[9].battle;
+    assert_eq!(b.render_flag, 0, "the installer's `+0x21C = 0`");
+    assert_ne!(b.render_color, u32::MAX, "the seat pass eased `+0x04`");
+    let lane = b.render_color & 0x3FF;
+    assert!(
+        lane < 0x3FF && lane > 0x200,
+        "lane {lane:#x} eases toward 0x200"
+    );
+    // Outside the seat pass (a direct seat, no pass running) the word stays
+    // the installer's.
+    let mut world = module_code_world();
+    world.arm_summon_stager(0, 0x9B);
+    world.seat_summon_actor(9);
+    assert_eq!(world.actors[9].battle.render_color, u32::MAX);
+}
