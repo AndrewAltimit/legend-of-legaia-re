@@ -4036,6 +4036,17 @@ sky stands still while retail's slides down and back, and arms 7 to `0xB` of the
 Gobu film (`0x8F`) read `.75` to `.92` on retail's steps; with the scroll they read
 `.97` to `1.00`.
 
+Barra's seek leaves on arm 1's way out. The arm climbs TR y to `0x800` over some hundred
+and thirty passes (`slti` at `0x801F6CF8`), then tests the side-band stage `ctx[+0x276]` and
+seeks (`jal 0x8003EAE4` at `0x801F6D5C`), and arm 2 polls the read (`jal 0x8003F2B8` at
+`0x801F6D7C`) before it seats its three records: a `0x8F` recording holds arm 2 four frames.
+The port issued the seek as arm 1 opened, as it does for a module whose seek arm opens on the
+call, so the drive was long done and the poll never held, four passes and four `rand()` words
+short of retail's from arm 2 on, on every seat. Issued on the pass that leaves arm 1
+(`World::module_seek_on_arm_exit`, as PROT 0905's), the film's seek seat settles and the
+`0x8F` film holds retail's words to the end of the cast on retail's steps (`.9868` for
+`.9828`, arm 8 `1.000` for `.974`). Grade `disassembly` + `capture`.
+
 The module's stage byte `ctx[+0x278]` is ported by hand too
 (`cast_module_camera::barra_stage_byte`): `2` on the passes of arms 2, 4 and `0xC`,
 `3` on arm 3's, and `3` in arm 6 only on the passes whose arc word has reached
