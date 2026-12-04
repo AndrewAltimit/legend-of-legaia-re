@@ -2250,7 +2250,8 @@ read per unit: `frame_clock::leaf_frame_work` prices each primitive by fate and 
 (about `.13` hblanks linked or off screen, `.03` to `.05` culled), each dispatcher object
 (`.6`), each ghost draw (`.7` over its primitives), each visible grid cell (`.29`), each
 swept-band packet (`1.26`) and ground-shadow packet (`.44`), with the effects' tick price
-at `.43` of its old weight, over a base of `34` and `74` more while the backdrop draws.
+at `.43` of its old weight, over a base of `34` and `74` more while the ground grid draws
+([the share is the grid's walk](#the-backdrop-share-is-the-grids-walk)).
 The constants are a least-squares fit on the unpolled census-priced frames of the arts,
 strike and enemy film sets against their PCSX-Redux recordings. With each set held out of
 the fit in turn, the frame cost reads rms `24` / `14` / `30` hblanks against the one-price
@@ -2297,6 +2298,35 @@ and their camera reads `2.27` px against `2.33`, while the monster strikes read 
 step. Image means move `.0005` or less. The walker priced at its own cycles takes that spike back
 ([below](#the-walker-at-its-own-cycles)). Grade `capture` (runner) for the cycles, `capture`
 (films) for the offset.
+
+<a id="the-backdrop-share-is-the-grids-walk"></a>
+
+**The backdrop share is the grid's walk.** The leaves' `74` hblanks over the base were fitted
+on a flag that read "the backdrop pair or the ground grid draws". What the share pays for is the
+grid: `FUN_801D02C0`'s first pass transforms every one of its `28 x 28` cells before it culls
+any, which the retail interpreter counts at `145452` cycles a frame, `68` hblanks
+(`derived_cost::GRID_FIXED_CYCLES`), and `FUN_8001D058` skips the whole routine while bit 3 of
+`0x1F800394` is clear. The pair's own primitives are priced by their fates like any other.
+
+The two gates part on a Super Art's slow-motion return: the grid's gate closes with the solo
+clip and the pair goes on drawing while its depth cue fades. `--cd-trace` recordings of the
+arts films (each engine pass on the recording's step, `--retail-steps`) read those frames
+apart from the rest. Over the `356` fully polled frames that draw the grid, retail's frame cost
+is `3.11` times the leaves' work at the median, `3.08` to `3.16` film by film, and `3.20` on the
+frames that draw neither the grid nor the pair. On the `17` frames of Dragon Fangs, Heaven's
+Drop and Super Ironhead that draw the pair without the grid it is `2.78`: the leaves read them
+about `50` hblanks over. The derived pricing, which charges the grid's walk to the grid, reads
+`3.12` on all three classes.
+
+Port: the leaves charge the share while the grid draws
+(`WorldToggles::battle_leaf_grid_walk`, on; `LEGAIA_BATTLE_LEAF_GRID_WALK=0` restores the
+flag over both), a module's scanline wash keeping it as before. Dragon Fangs' return then runs
+its polled passes on retail's lengths (`4`, `5`, `5`, `6`, `6`, `6`, `6`, `7` vsyncs, and the
+`7`-vsync frames after them, where the old flag ran each a vsync long), and the arts films
+read `.9834` against `.9817`: Dragon Fangs `.939` against `.923`, Heaven's Drop `.987` against
+`.973`, Super Ironhead `.995` against `.985`, none down by more than `.0005`. Grade
+`disassembly` for the gate and the walk's cycles (runner), `capture` for the ratios and the
+films.
 
 <a id="the-walker-at-its-own-cycles"></a>
 
@@ -3187,6 +3217,43 @@ mean by `+.0007` with Tornado Flame down `.0145`, so the port keeps `3.2`. The c
 fights' unloaded frames about `8` hblanks high, and the ratio multiplies that error, so a polled
 frame's length near a vsync boundary is decided by the fight's offset
 ([a fight's offset](#a-fights-offset-is-the-price)).
+
+<a id="an-arts-shouts-window"></a>
+
+**An arts shout's window.** The `--cd-trace` recordings of the arts films time twenty-six
+shouts from `CdlReadS` to the stop watch's `Pause`. The read outlasts the clip's span by `14`
+vsyncs on the `44`..`51`-vsync shouts, `15` on the `54`..`90`, `16` on the Super Arts' `180`
+and `18` on the Hyper Arts' `323`..`366`: `13.7` vsyncs and `12` a thousand of the span, the law
+the module lines' tails read (`xa_read_tail_vsyncs`). A seeking shout issues `CdlReadS` `3.20`
+vsyncs after its `CdlSeekL` and a parked one `0.04` after. Counted from the opening of the cue's
+pass that is `span * 1.012 + 17.5` vsyncs on a seeking shout and `span * 1.012 + 13.8` on a
+parked one (`frame_clock::arts_shout_window_hblanks`), where the default window, the cue's span
+plus the drive word's tail (`XA_READ_TAIL_VSYNCS`), is `span + 20` for both. The polls stop
+part way into a pass, and that pass runs the rest of its work at full speed
+(`xa_poll_tail_cost_hblanks`): Flying Knee's last loaded `0x20` frame runs `5` vsyncs on
+both sides, where the default window ran it `9`.
+
+Port: `WorldToggles::battle_arts_shout_window`, on (`LEGAIA_BATTLE_ARTS_SHOUT_WINDOW=0`
+restores the cue's span plus the drive word's tail). The image channel pairs frames on the game
+clock, so a frame's length shows there only through the passes a window covers, and the arts
+films read `.9835` against `.9834` with no film down (Super Ironhead `+.0014`). The wall clock
+is where it shows: over the arts films' `65` strike-state segments (`0x1E`..`0x20`) the port's
+ticks stand `52` vsyncs from retail's summed film by film, against `123`, and `8936` in all
+against retail's `8938`, where the default window ran `9035`. A flat tail of `13.5` vsyncs, the
+short shouts' reading, ends the long lines two to four vsyncs early: Tri-Somersault's film read
+`.919` on it.
+
+On retail's trajectory the same recordings put the ratio of a polled frame's cost to the
+leaves' work at `3.11`, not `3.2`: the share of the `356` fully polled grid frames whose span
+lands on retail's vsync count reads `.67` / `.81` / `.86` / `.83` / `.77` at `3.0` / `3.05` /
+`3.1` / `3.15` / `3.2`. A plain run does not follow it
+(`WorldToggles::battle_arts_shout_ratio_milli`, `LEGAIA_BATTLE_ARTS_SHOUT_RATIO`, thousandths;
+the default stays `3.2`). With the window at `3.11` the arts set reads `.9821`, Tornado Flame
+`.978` against `.997` (one more pass costs over `0x2D0` under the line's last vsync) and Dragon
+Fangs `.929` against `.939`. Each loaded pass is a knife edge at either ratio: a frame within `25` hblanks of a vsync
+boundary (Super Ironhead's `1581`, `1574` and `1565` at `3.2` against the `1558` that parts six
+vsyncs from seven) moves every later pass boundary by a vsync, and a `Pause` within a vsync of a
+pass boundary decides whether that pass costs over `0x2D0`. Grade `capture`.
 
 <a id="the-polls-share-is-one-law"></a>
 
