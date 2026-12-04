@@ -546,6 +546,16 @@ impl World {
             }
         }
         if let Some(cue) = battle_start_cue {
+            // Retail's write is the ring's slot 0 itself (`sh v0,-0x4928`
+            // at `0x801CF644` / `0x801CF694`, `0x8007B6D8`); the port hands
+            // the cue to the hosts on the battle channel below, so a harness
+            // reading the ring's writes (`World::open_sfx_ring_tap`) is shown
+            // the slot write here.
+            if let Some(tap) = self.audio.sfx_ring_tap.as_mut() {
+                tap.push(legaia_engine_system::sound_state::SfxRingOp::WriteSlot(
+                    0, cue as i16,
+                ));
+            }
             // The battle-start sound (`0x1F` plain / `0x4D` flagged). `kind`
             // is the resolved ring id, which for sub-`0x64` cues is the
             // static SFX descriptor index both hosts' schedulers key their
