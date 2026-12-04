@@ -2530,3 +2530,10 @@ changes = [
   ["states/garmel_zeto_defeat_pre_line/image", 0.998, 0.997],
   ["states/shiny_refactor_gimard_levelup/image", 0.833, 0.826],
 ]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "Wave 69: a picker's commit no longer waits out the pager's collapse and rest (retail rests only on a 0x48 continuation), which moves seed 12's frames and rand stream from the opening on. Its walked run re-deals the Sol Tower B2 to Usha's lab leg, where two examines now take the seat fallback; the run still reaches 35/35 with no reloads and every other shortcut count holds or falls."
+changes = [
+  ["shortcuts/walked/seed_12/examine_seat", 5, 6],
+]
