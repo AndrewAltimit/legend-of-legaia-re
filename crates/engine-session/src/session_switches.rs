@@ -542,6 +542,7 @@ impl SessionSwitches {
             let engine = WorldToggles::new();
             let p = &self.pacing;
             toggles.hop_landing_guard = engine.hop_landing_guard;
+            toggles.slot_quick_collect = engine.slot_quick_collect;
             toggles.skip_load_holds = engine.skip_load_holds && p.skip_load_pauses;
             toggles.immediate_pad = engine.immediate_pad && p.instant_controls;
             toggles.smooth_walk = engine.smooth_walk && p.smooth_motion;

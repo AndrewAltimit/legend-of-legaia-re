@@ -53,7 +53,9 @@ impl World {
     ///   (`0x40`) reel 1, Circle (`0x20`) reel 2. The three tests are
     ///   independent - each gated on its own reel still running - so one
     ///   frame can stop several reels.
-    /// - **Payout**: a [`Cross`] press collects the win into the balance.
+    /// - **Payout**: the win counts itself into the balance; a [`Cross`]
+    ///   press banks the rest at once under
+    ///   [`crate::world::WorldToggles::slot_quick_collect`].
     ///
     /// [`Cross`]: input::PadButton::Cross
     ///
@@ -71,6 +73,7 @@ impl World {
             return;
         };
         m.set_voice_volume(self.audio.levels.voice_volume as u32);
+        m.set_quick_collect(self.toggles.slot_quick_collect);
         // The cabinet's whole frame (`SlotMachine::frame`), shared with the
         // standalone minigames page.
         match m.frame(packed) {

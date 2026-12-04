@@ -221,6 +221,10 @@
   <p>Refuses a field ledge hop whose landing the walk could not leave in any direction. Retail tests no landing, and a diagonal step-up hop can set the player boxed in a raised pocket for good (<a href="field-locomotion.html#vertical-settle">field locomotion: vertical settle and ledge hop, <code>FUN_801D1BA0</code> / <code>FUN_801D1878</code></a>).</p>
   <p class="provenance"><code>World::toggles.hop_landing_guard</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
 
+  <h4 id="knob-slot-quick-collect">Slot machine quick collect</h4>
+  <p>A Cross press while the slot machine counts a win in banks the rest of the tally at once. Retail's payout state reads no pad: the tally moves on every odd frame and the caption holds for 121 frames whatever is pressed (<a href="minigame-slot-machine.html">slot machine</a>).</p>
+  <p class="provenance"><code>World::toggles.slot_quick_collect</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
+
   <h4 id="knob-edge-collision">Leading-edge wall probes</h4>
   <p>Retail's three-probe leading-edge wall footprint (<code>FUN_801cfe4c</code>'s <code>DAT_801f2214</code> table): the player rests about 47 units off a wall plane (<a href="field-locomotion.html#collision-tile">field locomotion: collision, <code>FUN_801CFE4C</code></a>). Off is the single candidate-centre test the locomotion oracles and the breadth-first-search navigation drivers run on, which is why the <code>World</code> field itself still defaults off.</p>
   <p class="provenance"><code>World::locomotion.leading_edge_wall_probes</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. <code>--no-edge-collision</code> disables.</p>

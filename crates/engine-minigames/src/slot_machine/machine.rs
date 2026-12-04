@@ -156,6 +156,9 @@ pub struct SlotMachine {
     /// The overlay's free-running frame counter whose parity paces the tally
     /// (`DAT_801d3c9c`, advanced by the reel renderer's tail).
     pub(super) frame: u32,
+    /// Whether a Cross press in the payout state banks the rest of the
+    /// tally at once ([`SlotMachine::set_quick_collect`]).
+    pub(super) quick_collect: bool,
     /// The sounds this machine raised since the host last took them.
     pub(super) sounds: SlotSounds,
     /// The voice-volume config word `_DAT_80084580` the bonus fanfare halves
@@ -383,6 +386,7 @@ impl SlotMachine {
             win_line: -1,
             // State `0`'s own frame has already stepped it (`0x801CFF14`).
             frame: 1,
+            quick_collect: true,
             sounds: SlotSounds::default(),
             voice_volume: VOICE_VOLUME_COLD_RESET,
             menu_state: 0,
@@ -576,6 +580,24 @@ impl SlotMachine {
     /// The LCG word `DAT_801D3C80`.
     pub fn rng_state(&self) -> u32 {
         self.rng.state()
+    }
+
+    /// Whether a Cross press in the payout state banks the rest of the tally
+    /// at once ([`Self::collect`]). A port convenience, on by default: retail's
+    /// state 4 reads no pad (`0x801CF888..0x801CF940`), so off is retail, the
+    /// tally counting itself in and the caption holding its `0x79` frames
+    /// whatever is pressed.
+    pub fn set_quick_collect(&mut self, on: bool) {
+        self.quick_collect = on;
+    }
+
+    /// Seat the LCG word `DAT_801D3C80` and the animation counter
+    /// `DAT_801D3C9C` (whose low bit paces the tally) on a machine at rest,
+    /// for the retail film (the strips, built at the init, stay as they are).
+    #[doc(hidden)]
+    pub fn seat_lcg(&mut self, state: u32, anim: u32) {
+        self.rng = SlotRng::new(state);
+        self.frame = anim;
     }
 
     /// Seat the BIOS `rand()` stream the feature roll draws, for the retail

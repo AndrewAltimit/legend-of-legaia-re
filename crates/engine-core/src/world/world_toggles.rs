@@ -525,6 +525,13 @@ pub struct WorldToggles {
     /// at `(2880, 2886)`), with no step left to start another hop. Off is
     /// retail's unguarded hop.
     pub hop_landing_guard: bool,
+    /// A Cross press while the slot machine counts a win in banks the rest
+    /// of the tally at once (port, on by default;
+    /// `SlotMachine::set_quick_collect`). Retail's payout state reads no pad
+    /// (`FUN_801cf0d8` state 4, `0x801CF888..0x801CF940`): the tally moves on
+    /// every odd frame and the caption holds `0x79` frames whatever is
+    /// pressed, which is what off runs and what the slot machine film pairs.
+    pub slot_quick_collect: bool,
     /// Skip the CD-wait black holds around the pause menu and behind a door
     /// (port, on by default): retail holds the screen while the menu overlay
     /// loads after the wipe (`LOAD_HOLD_OPEN_VSYNCS`) and while the field
@@ -997,6 +1004,7 @@ impl WorldToggles {
             battle_poly_window_count: false,
             arts_saved_list: false,
             hop_landing_guard: true,
+            slot_quick_collect: true,
             skip_load_holds: true,
             immediate_pad: true,
             smooth_walk: true,
@@ -1056,6 +1064,7 @@ impl WorldToggles {
         self.overworld_marker_overlay = false;
         self.battle_pass_rand_draw = true;
         self.hop_landing_guard = false;
+        self.slot_quick_collect = false;
         self.skip_load_holds = false;
         self.immediate_pad = false;
         self.smooth_walk = false;
@@ -1116,6 +1125,9 @@ impl WorldToggles {
         }
         if self.hop_landing_guard {
             out.push("hop_landing_guard");
+        }
+        if self.slot_quick_collect {
+            out.push("slot_quick_collect");
         }
         if self.skip_load_holds {
             out.push("skip_load_holds");
@@ -1250,6 +1262,7 @@ mod fidelity_tests {
                 "entry_pulse_enabled",
                 "reduce_flashing",
                 "hop_landing_guard",
+                "slot_quick_collect",
                 "skip_load_holds",
                 "immediate_pad",
                 "smooth_walk",
@@ -1293,7 +1306,7 @@ mod fidelity_tests {
         t.bonus_drop = true;
         t.save_anywhere = true;
         t.action_movement = true;
-        assert_eq!(t.retail_deviations().len(), 37);
+        assert_eq!(t.retail_deviations().len(), 38);
         t.pin_retail();
         assert!(t.retail_deviations().is_empty());
     }

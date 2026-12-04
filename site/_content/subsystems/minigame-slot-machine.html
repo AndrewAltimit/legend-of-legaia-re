@@ -411,7 +411,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
     <p class="callout-title">Where the port differs</p>
     <ul class="bullets">
       <li>The BIOS <code>rand</code> stream is a deterministic generator, so replays stay bit-identical.</li>
-      <li>A press collects the rest of a payout tally at once.</li>
+      <li>A Cross press collects the rest of a payout tally at once. Retail reads no pad while it counts a win in; the retail-faithful mode (<code>--retail</code>) does the same.</li>
       <li>The picker&rsquo;s cancel + confirm collision and a press latched on the spin-up&rsquo;s last frame are not reproduced.</li>
     </ul>
   </div>
