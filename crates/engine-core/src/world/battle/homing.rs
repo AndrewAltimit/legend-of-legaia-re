@@ -274,12 +274,31 @@ impl World {
         };
         self.casting.homing = homing;
         // A tracking record drags each slot's handle onto the slot's fresh
-        // position between spawns (`0x801E10CC..0x801E1108`).
+        // position between spawns (`0x801E10CC..0x801E1108`). The handle is
+        // the actor the slot's last table spawn made: the spawn stores it in
+        // `ctx[+0x1018 + slot * 4]` as it links it (`sw v0,0x1018(v1)` at
+        // `0x801E1238`), so the pass after a spawn drags the new node. The
+        // port seats a draw's spawn a pass on (`release_draw_spawns`) and the
+        // host routes it after the tick, so on that pass the handle is the
+        // spawn still pending: its seat takes the drag. Dragging the scene
+        // before it moved the previous ring a step and left the new one a
+        // step short (`korb2_aluru_cannon`'s state `0x2B`, `.968` to `.997`).
         for (slot, pos) in homing.follows.iter().enumerate() {
             let Some(p) = pos else {
                 continue;
             };
             let p = p.map(|v| v.clamp(i16::MIN as i32, i16::MAX as i32) as i16);
+            if let Some(s) = self
+                .battle
+                .effect_spawns
+                .iter_mut()
+                .chain(self.battle.draw_spawns.iter_mut())
+                .filter(|s| !s.direct && s.homing_slot == Some(slot as u8))
+                .last()
+            {
+                s.at = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
+                continue;
+            }
             for scene in &mut self.casting.active_action_fx {
                 if scene.homing_slot == Some(slot as u8) {
                     scene.drag_handle(p);
