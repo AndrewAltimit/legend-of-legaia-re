@@ -93,11 +93,6 @@ stays short: an older correction leaves it and keeps its row in the
   words.** `FUN_801E70BC` compares it against `0x8007656C` (`lw 0x5D0(v0)` at
   `0x801E7208`), so "no consumer has been traced" was stale
   ([battle.md](../subsystems/battle.md#the-three-parallel-spell-arrays)).
-- **The `0x75EA` CD input volume has a writer.** `FUN_8003D764` state `6`
-  sets `a0 = 0x75` at `0x8003D92C` and reaches the shared `jal 0x8003EE7C` at
-  `0x8003D9F4`; a scan for `117` loaded just before a call missed it, and the
-  audio page's open item said the port mixed every line at unity while the
-  port already mixed cues at that level ([settled](re-settled-threads/audio.md)).
 - **The gold shop's 99 cap lives in the list, not the stepper.** The glitch
   page read the stackable path as capped by the stepper's `min(gold / price, 99, 99 - held)`;
   run off the disc, the stepper `FUN_801DB7F4` opened at 99 held still buys the
@@ -105,44 +100,6 @@ stays short: an older correction leaves it and keeps its row in the
   reading overstated it: the USA list builder marks a row built at 99
   (`0x80030F0C`) and the list refuses it before either buy path runs
   ([glitches](glitches/items-and-equipment.md), [shop](../subsystems/shop.md#screen-composition)).
-- **The port's text widths were the draw layout's, not `FUN_80035F04`'s.** The
-  balloon spawner and the world-map labels carried `FUN_80035F04`'s tag over
-  `Font::layout`, which draws author and `0xCE` escapes with other advances;
-  the measurer run off the disc matches `Font::measure`
-  ([dialog-font](../formats/dialog-font.md#what-a-line-measures)). The Muscle
-  Dome page's reading of the same call as a screen projection is corrected
-  too: HUD element `0x1A` measures the fighter's name
-  ([muscle-dome](../subsystems/minigame-muscle-dome.md#hud-elements-fun_801d8de8)).
-- **Every `+0x16E` reader reads the whole halfword.** Seven port readers took
-  one of the port's two halves (raw bits, tracker), so a Confuse the tracker
-  held never reached the pickers and a cured Stone never put its palette back
-  ([status word](../subsystems/battle-action-helpers.md),
-  [palette](../subsystems/battle.md)).
-- **`.MAP` and `.PCH` are field files, not sound-tool intermediates.** The
-  two strings in the sound-driver cluster are referenced once each, by the
-  field-file loader `FUN_8001F7C0` (`0x8001F834`, `0x8001F8CC`): they name a
-  scene's walkability map and walk-on trigger sidecar, both on the retail disc
-  ([settled](re-settled-threads/audio.md),
-  [falsified](re-do-not-re-walk.md#audio--sound-driver)).
-- **No retail entry is a truncated TMD.** The `tmd_size_prefix` class matches
-  nothing on the corrected extraction: all 182 TMD-led stream entries hold the
-  whole mesh, so there was never a tail for a loader to supply
-  ([settled](re-settled-threads/measurement-corpus.md),
-  [falsified](re-do-not-re-walk.md#containers--placeholder-slots)).
-- **The captured "four-level jump" is one level.** Record `+0x00` is the
-  cumulative XP and `+0x04` the next threshold, which `FUN_801E9504` rewrites
-  (`0x801E9FA0`); the diff's `365 -> 730` is Vahn's L3 to L4 threshold beside a
-  level byte `2 -> 3` ([settled](re-settled-threads/battle.md)).
-- **A four-slot event list's beat is decided by the disc, and is rarely
-  `0`.** The read index is the low byte of the entry's RAM address, and the
-  battle heap places each monster block by a fixed law: ids load upward
-  (`0x800543EC..0x800549F0`), each block is carved from the top of the free
-  node, and the first ends at `0x800B9A50` with one member seated. Demon
-  Fly's attack reads `209`, longer than its clip, not a fixed `0` for
-  every fight. The juggle window's measured overrun is the pass grid, not a
-  cursor carry - the commit zeroes the cursor at `0x8004B068`
-  ([settled](re-settled-threads/battle.md),
-  [falsified](re-do-not-re-walk.md#battle--arts--level-up)).
 
 ## Field / locomotion
 
