@@ -109,6 +109,55 @@ They key them off the edge the menu reads (`BootSession::pause_menu_edge` after 
 The session's own menu step keys the blip by the same rule (`field_menu_dispatch::pause_frame_blip`, read back with `BootSession::take_pause_menu_blip`), and the film puts it in the column with a confirm for an open that is not the field VM's, where retail's ring carries them (`LEGAIA_RC_NO_MENU_CUES=1` leaves them out).
 The menu films from `town01_field_card_boot` and `conc_field_card_boot` pair every retail push on its vsync, the open's `0x20` included, and a Down under the open wipe sounds on neither side.
 
+## The music's columns
+
+`--audio` scores the score. The cue ring says what a script asked for; these columns say what the driver did with it and with the music around it: a track swap's walk, a door's close and re-attach, the first note of the new track, a side-band bank load.
+
+```bash
+scripts/ci/walk-film.py korout_field_door_hop --pad 5-200:UP --frames 700 --audio
+scripts/ci/field-sound-films.py --iso <scratch disc> --out captures/films/field-sound   # the committed set
+```
+
+| Side | Columns | Read from |
+|---|---|---|
+| Retail | `scene`, `word`, `req`, `loaded`, `sflags`, `stage` | the scene name `0x8007050C`, the track word `0x8007BAC8`, the swap poller's pair `0x8007BAB8` / `0x8007BA9C`, the sound flags `0x8007B750`, the poller's stage `gp+0x744` |
+| Retail | `f_open`, `f_flags`, `f_off`, `f_vol` | the field-BGM source `0x8007052C` `+0x8`, and its libsnd sequence's play flags `+0x98`, read offset and volume `+0x58` |
+| Retail | `mv`, `cv` | the sounding voice records (`0x801CDB50 + i * 0x36`, `+0x6` non-zero) as two 24-bit masks, the score's and the cue slot's (owner `+0x10 == 0x21`) |
+| Retail | `side_req`, `side_ack`, `side_stage` | the side-band pair `0x8007BABC` / `0x8007BAA0` and its stage `gp+0x748` |
+| Engine | `word`, `track`, `playing`, `swap`, `vol` | the host's track word, the director's attached track and its sequence's volume, the swap walk in flight |
+| Engine | `mk`, `ck`, `mv`, `cv`, `fired` | the tick's key-ons and the sounding voices by bus, and the cue ids the scheduler keyed |
+| Engine | `side_req`, `side_ack` | `World::side_band_pair` |
+
+The engine side opens its session with the hosts' audio director behind a detached output (`LEGAIA_RC_WALK_AUDIO`), settles it as the audio sweep settles one, and steps the audio frame once a tick (`audio_sweep::film_frame`), pulling one video frame of samples through the mix so the sequencer and the voices run on their own clock. Without the flag the film runs as before and the engine's music columns read `-1`.
+
+The report pairs edges, each retail edge with the engine's nearest of the same kind:
+
+| Edge | Retail | Engine |
+|---|---|---|
+| `word` | the track word changes | the host's word changes |
+| `swap` | requested and loaded part | the swap walk opens |
+| `close` | the source's open word falls | the attached track goes |
+| `attach` | the source open with its sequence's play flag up | the attached track changes |
+| `key` | the first new score voice after an attach | the first key-on on the score's bus after one |
+| `side` / `ack` | the side-band pair parts and levels | the same pair |
+| `cuekey` | a cue-slot voice record newly sounding | key-ons on the cue bus |
+
+Retail's attach is the play flag and not the open word: the poller opens the source on its install pass and plays it on the next ([audio](../subsystems/audio.md#the-swap-takes-a-settle-and-a-read)), and pairing the open with the engine's attach hides a frame. A cue-slot record drops for a vsync and returns inside one cue, so a bit that was up within the last three rows is the same key.
+
+Two stretches are left out of the pairing. What the field init does inside its load (the word and the side-band request its entry slice stores, the poller's pairs parting and levelling, all in game mode `2`) is one black hold on screen, so only the close, the attach and the first key are paired there. And a film that runs on into a fight is scored up to the vsync retail leaves the field's modes (`2`, `3`, the menu overlay's `0x17`): the battle's own cues ride another queue.
+
+A film paged with a Cross mash reads a dialogue's pace as well as its sound: a box the engine closes a few vsyncs sooner takes the mash's earlier press, so the offset of every cue behind it steps by the mash period. Read a boxed film's cue order and count first, and its offsets against the last box.
+
+[`film-sets/field-sound.txt`](../../scripts/ci/film-sets/field-sound.txt) names the set and [`field-sound-films.py`](../../scripts/ci/field-sound-films.py) runs it, the retail side cached under `captures/film-retail/field-sound/`. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (`close`, `attach`, `key`) and the script-side ones (`word`, `swap`, `side`, `ack`) the same way.
+
+What the set shows:
+
+- **A committed swap plays three passes after its commit.** `kor5` `P2[5]` closes the old track on vsync `41`, opens the source on `47` and plays on `50` at frame step `3`; `garmel`'s pre-Songi commit closes on `32` and plays on `38` at step `2`. The engine's attach reads `0` on both and its first key-on `-1`.
+- **A mid-scene side-band load is counted in game frames.** `nilboa`'s Delilas intro requests `2093` on vsync `313`: its opening passes fall on frames of `4`, `3` and `3` vsyncs, the read runs `323..379`, and the acknowledge lands on `383`, `70` vsyncs after the store. The record behind its barrier then stores the track word on `395` and rings its hop cues on `603` and `605`; the engine reads `-1`, `0`, `0` and `0`.
+- **A walked door that restarts the music fades it under the load.** `korout` into `kor`: mode `2` on `105`, the sequence's volume stepping `107 -> 1` from `108` to `214`, the source closed on `235`, the new track playing on `291`, its first key on `307`, the side-band bank acknowledged on `345` and mode `3` on `346`. The engine's volume walks the same steps and its close reads `-6`, the door's own walk-out; its attach waits for the first frame (`+49`), since the entry's slice runs behind the hold.
+- **A door behind sub-op 6 changes no sound.** `map01`'s Genesis Tree record into `vozz` and `koin2`'s door into `kor` cross their load with the source open and playing on both sides, and neither side closes, attaches or keys.
+- **A chest, a picker confirm and a shop's cancel ring on retail's vsync** (`chest_open_trace_pcsx` `0x2D` and `0x2C`, `retock_inn_stay_prompt` `0x20`, `shop_arms_root_retock_retail` `0x37`): offset `0` each. The shop's cancel is Circle; Triangle closes it in the port only.
+
 The first pass differs by construction: a state saved mid-walk has one more
 pass of the old pad queued, as `kor3_field_route_walk`'s first row does.
 

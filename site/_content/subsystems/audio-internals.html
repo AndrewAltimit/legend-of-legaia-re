@@ -147,7 +147,7 @@
 
   <h3 id="swap-timing">How long a swap takes on screen</h3>
   <p>The walk takes time on screen. One stage runs per game frame, the 30-vsync settle counts down from the first, and stage 3 waits on the CD read of the track's bank.</p>
-  <p>Measured on retail from a field state, the read is the longer of the two: about 56 vsyncs whatever the bank's length. A track started mid-scene is therefore first heard 66 to 69 vsyncs (a little over a second) after the op, with the old track's slot closed about six vsyncs in.</p>
+  <p>Measured on retail from a field state, the read is the longer of the two: about 56 vsyncs whatever the bank's length. A track started mid-scene is therefore first heard 68 or 69 vsyncs (a little over a second) after the op, with the old track's slot closed about six vsyncs in. The last three stages are one a game frame: the pass that finds the load settled, the install that opens the source, and the re-attach that plays it. A swap a script commits plays three passes after the commit's frame.</p>
   <p>The script stalls on the same clock: the commit <code>0xA</code> re-runs its own instruction until bit 3 rises, and a second sub-op 9 waits while a swap is in flight.</p>
   <p>A scene's entry track is the exception. The field init calls the poller in a loop with no vsync wait, so the settle runs out at once and the read is part of the load. The port runs the same walk on its vsync clock.</p>
   <figure class="diagram">

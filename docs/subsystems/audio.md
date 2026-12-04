@@ -543,6 +543,8 @@ the poller every vsync (frame step 2 throughout):
 | `retock_field_card_boot`, `2022` | 1010, 27 sectors | +1..+5 | +6..+61 | +62 | +66 | +68 |
 | `retock_field_card_boot`, `2044` | 1032, 101 sectors | +1..+5 | +6..+61 | +62 | +66 | +69 |
 
+The stage columns are the stage word as a vsync reads it, which names the stage the next call runs. The install runs on the frame the word turns `6`: the source opens there with its sequence stopped. The re-attach runs on the frame the word returns to `0`, and the play flag and the loaded index rise with it. So the track plays three passes after the word first reads `4`, and behind a commit three passes after the commit's frame: `kor5` `P2[5]` closes the old track on vsync `41`, opens the source on `47` and plays on `50` at frame step `3` ([walk film](../tooling/walk-film.md#the-musics-columns)).
+
 The old track's slot closes at stage 2, about six vsyncs in. The read, not
 the settle, holds the walk: stage 3 waits 56 vsyncs on every entry, from 27
 sectors to 101, so the read's length is not the entry's and the settle has
@@ -551,8 +553,8 @@ over a second after the op.
 
 Engine side: `legaia_engine_system::sound_state::BgmSwapPoller` is the walk
 on the vsync clock, seated at `AudioState::bgm_swap`, with the measured
-stage-4 time as `World::BGM_SWAP_READ_VSYNCS` (62) and two game frames to
-the attach. An op-`0x35` sub-op 1
+stage-4 time as `World::BGM_SWAP_READ_VSYNCS` (62) and three game frames to
+the attach (the settled pass, the install, the re-attach). An op-`0x35` sub-op 1
 or 9 that changes the word outside the field init's install slice starts it
 (the park sentinel and the same word do not), `World::tick_bgm_swap` runs it
 once a tick, and `FieldAudioHost::bgm_ready` holds sub-ops 9 and `0xA` as
@@ -606,7 +608,12 @@ slot's, with `LEGAIA_SIDE_ID` storing the request:
 
 The read is the BGM slot's 56 vsyncs whatever the bank, so a request is
 acknowledged four game frames and the read after its first pass, a little
-over a second. For that second the pair is apart: the requesting script's own
+over a second. The frames are whatever the game takes them at, and the
+poller runs ahead of the field VM, so a script's request meets its first
+pass on the next frame: `nilboa`'s Delilas intro stores `2093` on a frame
+of `4` vsyncs, runs its next two passes on frames of `3`, and is
+acknowledged `70` vsyncs after the store, where a steady frame of `2`
+takes `66`. For that second the pair is apart: the requesting script's own
 sub `2` barrier holds it, any other record's sub `0` cue holds too, and the
 cue drainer walks no ring slot, so a cue another producer makes due in the
 window is dropped
@@ -615,9 +622,11 @@ The field init is the exception, as for the BGM slot: its loop calls the
 poller until both pairs are level (`0x801D72D4..0x801D7320`), so an entry
 script's request is part of the load.
 
-Engine side: `legaia_engine_system::sound_state::SideBandLoad` is the walk on
-the vsync clock (`4 * step + 56`, standing while `BgmSwapPoller` is in flight
-and opening a frame after it), seated at `AudioState::side_band_load`.
+Engine side: `legaia_engine_system::sound_state::SideBandLoad` is the walk,
+counted in game frames around its read (three passes to the kick, 56 vsyncs,
+the pass that finds the read done and two more; standing while
+`BgmSwapPoller` is in flight and opening a frame after it), seated at
+`AudioState::side_band_load`.
 `World::request_side_band` stores the request and `World::tick_side_band_load`
 lands the acknowledge, the bank the hosts stage for it
 (`World::side_band_bank`) and the slot-6 latch together. A request inside the
@@ -712,6 +721,19 @@ of `retock`'s voices reading `town01`'s freshly uploaded bank from the frame aft
 the change, the last for 22 frames; a pick `retock -> town01` all fifteen, and
 `town01 -> rikuroa` `town01`'s ambient loop reading the side-band bank `rikuroa`
 stages in its place.
+
+A door in the retail-faithful mode holds the frame for the init's load
+([engine](engine.md#fidelity-and-enhancements)), and there the close keeps
+retail's clock: the host issues the decrescendo at the door
+(`FUN_80062004(.., 0x78)`'s slide on the sounding sequence) and closes the
+source only when the hold has the poll's reads left
+(`SceneHost::bgm_door_close`), so the old score fades under the black as
+retail's does. A film of `korout` into `kor` reads retail's volume stepping
+`107 -> 1` over vsyncs `108..214` and the engine's on the same steps, the
+close `127` vsyncs after the ramp begins on both. The new track still
+attaches with the first frame, where retail's plays from the end of its own
+read, one side-band read (`55` vsyncs) ahead of the picture.
+Pinned by `engine-session/tests/door_close_ramp_disc.rs`.
 
 Both kinds of scene change take retail's order. The field init's voice
 teardown mutes before it keys off (`World::take_sfx_voice_mutes`,

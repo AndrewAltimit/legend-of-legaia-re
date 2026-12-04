@@ -14,6 +14,7 @@ voices and the side-band load (`report_music`).
 """
 import argparse
 import csv
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -88,6 +89,7 @@ def main():
                     help="record retail on the interpreter (default: the recompiler, falling back to the interpreter when the film stalls)")
     ap.add_argument("--run", action="store_true", help="force the engine's Field Move option to Run (default: the state's own option word, as retail reads it)")
     ap.add_argument("--show", type=int, default=40, help="pass rows printed")
+    ap.add_argument("--json", help="write the cue and music pairings to this file (the sound film set's rows)")
     ap.add_argument("--audio", action="store_true",
                     help="run the engine side with its audio director and score the music columns")
     a = ap.parse_args()
@@ -140,8 +142,11 @@ def main():
             if i < len(rows):
                 print(f"{i:4}  {side}   " + " ".join(f"{rows[i][f]:>9}" for f in fields))
     report_actors(out, a.frames)
-    report_cues(out)
-    report_music(out)
+    cues = report_cues(out)
+    music = report_music(out)
+    if a.json:
+        Path(a.json).write_text(json.dumps({"state": a.label, "pad": a.pad, "frames": a.frames,
+                                            "cues": cues or [], "music": music or []}, indent=1) + "\n")
     return 0
 
 
@@ -247,7 +252,17 @@ def report_music(out, window=90):
         print(f"music: retail in the field init (mode 2) on vsyncs {loads[0]}..{loads[-1]} ({len(loads)})")
     if until is not None:
         print(f"music: retail leaves the field at vsync {until}; scored up to it")
-    used, n_pair, n_miss = set(), 0, 0
+    # What the field init does inside its load - the word and the side-band
+    # request its entry slice stores, the poller's pairs parting and
+    # levelling - is on screen as one black hold: those edges are not paired,
+    # and neither is the word the engine's entry stores as its hold ends.
+    # The source's close, the attach and the first key are heard, and are.
+    in_load = set(loads)
+    internal = ("word", "swap", "side", "ack")
+    retail = [e for e in retail if not (e[0] in internal and e[1] in in_load)]
+    engine = [e for e in engine
+              if not (e[0] in internal and any(abs(e[1] - v) <= 12 for v in (loads[-1:] or [])))]
+    used, n_pair, n_miss, rows = set(), 0, 0, []
     print(f"music: retail {len(retail)} edges, engine {len(engine)}")
     for kind, v, val in retail:
         best = None
@@ -258,18 +273,22 @@ def report_music(out, window=90):
                 best = k
         if best is None:
             n_miss += 1
+            rows.append({"side": "retail", "kind": kind, "at": v, "value": str(val), "dt": None})
             print(f"  R {v:5} {kind:7} {val!s:14} engine: none")
         else:
             used.add(best)
             n_pair += 1
+            rows.append({"side": "retail", "kind": kind, "at": v, "value": str(val), "dt": engine[best][1] - v})
             print(f"  R {v:5} {kind:7} {val!s:14} engine: {engine[best][2]!s:14} dt {engine[best][1] - v:+d}")
     extra = [e for k, e in enumerate(engine) if k not in used and e[0] != "fired"]
     for kind, t, val in extra:
+        rows.append({"side": "engine", "kind": kind, "at": t, "value": str(val), "dt": None})
         print(f"  E {t:5} {kind:7} {val!s:14} engine only")
     fired = [(t, val) for kind, t, val in engine if kind == "fired"]
     if fired:
         print("  engine fired: " + " ".join(f"{t}:{val}" for t, val in fired))
     print(f"music: paired {n_pair}, retail-only {n_miss}, engine-only {len(extra)}")
+    return rows
 
 
 def cue_pushes(film):
@@ -305,7 +324,7 @@ def report_cues(out, window=60):
             # one-shot's start (`xa`) here; only the ids are cue pushes.
             engine.extend((int(r["tick"]), int(i)) for i in c.split(";") if i.lstrip("-").isdigit())
     if not retail and not engine:
-        return
+        return []
     used, rows = set(), []
     for v, cid in retail:
         best = None
@@ -326,6 +345,8 @@ def report_cues(out, window=60):
         print(f"  vsync {v:5} id {cid:#05x}  " + ("missing" if dt is None else f"dt {dt:+d}"))
     for t, cid in extra:
         print(f"  tick  {t:5} id {cid:#05x}  engine only")
+    return ([{"side": "retail", "at": v, "id": cid, "dt": dt} for v, cid, dt in rows]
+            + [{"side": "engine", "at": t, "id": cid, "dt": None} for t, cid in extra])
 
 
 def report_actors(out, frames):
