@@ -34,6 +34,8 @@ const COIN_BANK: u32 = 0x8008_45A4;
 const BATTLE_RETURN_FLAG: u32 = 0x8007_B8B8;
 /// The slot machine's attract state.
 const SLOT_IDLE: i32 = 1;
+/// The slot machine's LCG word (`DAT_801D3C80`).
+const SLOT_LCG: u32 = 0x801D_3C80;
 /// The slot machine's cash-out picker cursor (`DAT_801D4110`).
 const SLOT_CURSOR: u32 = 0x801D_4110;
 /// A menu drive's pad edges, `(tick offset, button)` from the first press.
@@ -161,6 +163,12 @@ pub struct RetailMinigame {
     /// The slot machine's cash-out picker cursor, when its overlay is
     /// resident.
     pub slot_cursor: u32,
+    /// The slot machine's LCG word (`DAT_801D3C80`), which draws once a
+    /// frame whatever the machine does: the film seats the engine's on it.
+    pub slot_lcg: u32,
+    /// The slot machine's animation counter (`DAT_801D3C9C`), one a frame;
+    /// its low bit paces the payout tally.
+    pub slot_anim: u32,
     /// The Baka Fighter's player-select cursor, when its overlay is resident.
     pub baka_cursor: u32,
     /// The player select's three lineup fighters as `(idle frame, actor
@@ -416,6 +424,8 @@ impl RetailMinigame {
             } else {
                 0
             },
+            slot_lcg: game_anchors::u32_at(ram, SLOT_LCG),
+            slot_anim: game_anchors::u32_at(ram, SLOT_LCG + 0x1C),
             fishing_exchange: (minigame == Some(MinigameSubId::Fishing)).then(|| {
                 FishingExchangeWords {
                     list_cursor: game_anchors::u32_at(ram, FISHING_LIST_CURSOR),
@@ -1275,6 +1285,8 @@ mod tests {
             dance_song: None,
             fishing_exchange: None,
             slot_cursor: 0,
+            slot_lcg: 0,
+            slot_anim: 0,
             baka_cursor: 0,
             baka_lineup: None,
         }
@@ -1305,6 +1317,8 @@ mod tests {
             dance_song: None,
             fishing_exchange: None,
             slot_cursor: 0,
+            slot_lcg: 0,
+            slot_anim: 0,
             baka_cursor: 0,
             baka_lineup: None,
         };
@@ -1326,6 +1340,8 @@ mod tests {
             dance_song: None,
             fishing_exchange: None,
             slot_cursor: 0,
+            slot_lcg: 0,
+            slot_anim: 0,
             baka_cursor: 0,
             baka_lineup: None,
         };
@@ -1354,6 +1370,8 @@ mod tests {
         use legaia_engine_system::input::PadButton as B;
         let menu = |state, cursor, balance| RetailMinigame {
             slot_cursor: cursor,
+            slot_lcg: 0,
+            slot_anim: 0,
             ..slot(state, balance, 9_999_999, true)
         };
         for state in [0x32, 0x35, 0x36] {
@@ -1405,6 +1423,8 @@ mod tests {
             dance_song: None,
             fishing_exchange: Some(words),
             slot_cursor: 0,
+            slot_lcg: 0,
+            slot_anim: 0,
             baka_cursor: 0,
             baka_lineup: None,
         };

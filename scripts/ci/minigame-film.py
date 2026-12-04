@@ -101,6 +101,33 @@ SETS = {
     ),
     # The Muscle Dome hub's first visit (PROT 0977): the arm byte and its
     # counter family, each arm's frames by their ordinal in the arm.
+    # The slot machine (PROT 0975): the reel state word, the balance, the
+    # feature words, the reels, the payout and both streams (the LCG the
+    # stops draw, the BIOS rand() the feature roll draws; the engine's is
+    # seated on the capture's, harness). Frames pair by ordinal in a state.
+    "slots": dict(
+        words=[
+            ("state", 0x801D3C84, "s32"), ("balance", 0x801D4114, "s32"), ("net", 0x801D3D40, "s32"),
+            ("mode", 0x801D3CAC, "s32"), ("bonus", 0x801D3CB0, "s32"),
+            ("pos0", 0x801D3CC0, "s32"), ("pos1", 0x801D3CC4, "s32"), ("pos2", 0x801D3CC8, "s32"),
+            ("payout", 0x801D3D38, "s32"), ("line", 0x801D3C8C, "s32"),
+            ("lcg", 0x801D3C80, "u32"), ("rng", 0x80009010, "u32"), ("antic", 0x801D3CA4, "s32"),
+            ("timer", 0x801D3C94, "s32"), ("stopped", 0x801D3D2C, "s32"),
+            ("dt", 0x1F800393, "u8"), ("gframe", 0x8007B798, "u32"), ("edge", 0x8007B874, "u16"),
+        ],
+        # The engine keeps the reels in the payline frame.
+        norm=dict.fromkeys(("pos0", "pos1", "pos2"), lambda v: (v + 0x1000) % 0x1400),
+        # Both streams draw every vsync, so the engine's row 1 (the seat, the
+        # state's own RAM) stands one vsync before retail's first row.
+        lead=1,
+        # ... and so every vsync is a frame of both streams: rows pair by vsync.
+        by_vsync=True,
+        key=lambda r: None,
+        song=lambda r: True,
+        moved=["state", "balance", "pos0", "pos1", "pos2", "payout", "lcg", "rng"],
+        group="state",
+        skip=lambda r: r["state"] < 0,
+    ),
     "hub": dict(
         words=[
             ("arm", 0x801D1A78, "u8"),
@@ -119,7 +146,57 @@ SETS = {
 
 def read(path):
     with open(path) as f:
-        return [{k: int(v) for k, v in r.items()} for r in csv.DictReader(f)]
+        # `cues` is a `;`-joined list; every other column is a number.
+        return [{k: v if k == "cues" else int(v) for k, v in r.items()} for r in csv.DictReader(f)]
+
+
+def cue_stores(rows, ring):
+    """`(vsync, id)` per cue stored. Retail's column is the ring's four slots
+    (`ring`): a store is an id that newly fills one (the ager empties a played
+    slot to `-1` the frame after, so a re-store shows as a new fill). The
+    engine's column is the ids its tick stored (`-` none)."""
+    out, prev = [], ["-1"] * 4
+    for r in rows:
+        c = r.get("cues") or "-"
+        if not ring:
+            out += [(r["vsync"], int(x)) for x in c.split(";") if x.lstrip("-").isdigit()]
+            continue
+        cur = c.split(";")
+        if len(cur) != 4:
+            continue
+        out += [(r["vsync"], int(cur[s])) for s in range(4) if cur[s] != prev[s] and cur[s] != "-1"]
+        prev = cur
+    return out
+
+
+def report_cues(retail, engine, out):
+    """The two sides' cue stores aligned in order (a longest common
+    subsequence of the ids): matched, retail-only and engine-only stores, and
+    each match's vsync offset."""
+    import difflib
+    r, e = cue_stores(retail, True), cue_stores(engine, False)
+    sm = difflib.SequenceMatcher(None, [i for _, i in r], [i for _, i in e], autojunk=False)
+    lines, matched = [], 0
+    for tag, a0, a1, b0, b1 in sm.get_opcodes():
+        if tag == "equal":
+            for k in range(a1 - a0):
+                (rv, cid), (ev, _) = r[a0 + k], e[b0 + k]
+                lines.append(f"{rv}\t{cid:#05x}\t{ev}\t{ev - rv:+d}")
+                matched += 1
+            continue
+        lines += [f"{v}\t{cid:#05x}\t\tretail-only" for v, cid in r[a0:a1]]
+        lines += [f"\t{cid:#05x}\t{v}\tengine-only" for v, cid in e[b0:b1]]
+    total = max(len(r), len(e))
+    print(f"cues: retail {len(r)}, engine {len(e)}, matched in order {matched}"
+          + (f" ({matched / total:.3f})" if total else ""))
+    for line in lines:
+        if line.endswith("only"):
+            print("  " + line.replace("\t", "  "))
+    offs = [int(line.rsplit("\t", 1)[1]) for line in lines if not line.endswith("only")]
+    if offs:
+        print(f"  matched cue offsets engine - retail (vsyncs): first {offs[0]}, min {min(offs)}, max {max(offs)}")
+    with open(out / "film-cues.tsv", "w") as f:
+        f.write("retail_vsync\tid\tengine_vsync\toffset\n" + "\n".join(lines) + "\n")
 
 
 def shift_spans(pad, shift):
@@ -134,7 +211,7 @@ def shift_spans(pad, shift):
 def frames(rows, spec):
     """One row per game frame, keyed for pairing: the pre-song frames on the
     set's own key, the song's frames by their ordinal from its first."""
-    out, seen, n, prev = [], set(), 0, None
+    out, seen, n, prev, visits = [], set(), 0, None, {}
     for r in rows:
         if spec["skip"](r):
             continue
@@ -142,9 +219,12 @@ def frames(rows, spec):
             if prev is None or any(r[c] != prev[c] for c in spec["moved"]):
                 group = r[spec["group"]] if "group" in spec else "song"
                 if "group" in spec and (prev is None or prev[spec["group"]] != group):
+                    # A group the film re-enters (a second round's states) is
+                    # its own run: the key carries which visit this is.
                     n = 0
+                    visits[group] = visits.get(group, 0) + 1
                 n += 1
-                out.append(((group, n), r))
+                out.append(((group, visits.get(group, 1), n), r))
             prev = r
             continue
         k = spec["key"](r)
@@ -168,6 +248,9 @@ def main():
     ap.add_argument("--no-retail", action="store_true", help="reuse the retail film")
     ap.add_argument("--no-engine", action="store_true", help="reuse the engine film")
     ap.add_argument("--show", type=int, default=12, help="diverging frames printed per column")
+    ap.add_argument("--policy", action="store_true",
+                    help="drive the set's closed-loop pad policy on both sides, each on its own words "
+                         "(fishing: a catch), with the engine on its own clock")
     ap.add_argument("--replay", action="store_true",
                     help="rules differential: the engine ticks the session once per retail game frame on "
                          "retail's step and pad words (fishing; harness-only), paired by retail vsync")
@@ -181,7 +264,7 @@ def main():
             os.environ,
             LEGAIA_PAD_SCRIPT=a.pad,
             LEGAIA_FILM_WORDS=",".join(f"{n}=0x{addr:08X}:{k}" for n, addr, k in spec["words"]),
-            LEGAIA_FILM_POLICY=spec.get("policy", "") if a.replay else "",
+            LEGAIA_FILM_POLICY=spec.get("policy", "") if a.replay or a.policy else "",
             LEGAIA_PCSX_PROFILE_DIR=str(out / ".pcsx-profile"),
             TMPDIR=str(out / ".tmp"),
         )
@@ -197,13 +280,15 @@ def main():
     if not a.no_engine:
         env = dict(
             os.environ,
-            LEGAIA_RC_MINIGAME_FILM=shift_spans(a.pad, a.shift),
+            LEGAIA_RC_MINIGAME_FILM=shift_spans(a.pad, a.shift + spec.get("lead", 0)),
             LEGAIA_RC_MINIGAME_FILM_OUT=str(out / "engine.csv"),
             LEGAIA_RC_MINIGAME_FILM_TICKS=str(a.frames),
             RUST_LOG="error",
         )
         if a.replay:
             env["LEGAIA_RC_MINIGAME_FILM_REPLAY"] = str(out / "minigame_film.csv")
+        elif a.policy:
+            env["LEGAIA_RC_MINIGAME_FILM_POLICY"] = spec.get("policy", "")
         exe = os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target" / "release-test" / "legaia-engine"
         subprocess.run(
             [str(exe), "retail-compare", "--out", str(out / "rc"), "--library", str(REPO / "saves/library"),
@@ -212,10 +297,15 @@ def main():
             cwd=REPO, env=env, check=True, stdout=subprocess.DEVNULL,
         )
     retail = read(out / "minigame_film.csv")
-    engine = read(out / "engine.csv")
-    if a.replay:
+    engine = read(out / "engine.csv")[spec.get("lead", 0):]
+    for e in engine:
+        e["vsync"] -= spec.get("lead", 0)
+    for c, fn in spec.get("norm", {}).items():
+        for r in retail:
+            r[c] = fn(r[c])
+    if a.replay or spec.get("by_vsync"):
         by_v = {r["vsync"]: r for r in retail}
-        ef = [(e["vsync"], e) for e in engine[1:]]
+        ef = [(e["vsync"], e) for e in engine[0 if spec.get("by_vsync") else 1:]]
         rf = [(v, by_v[v]) for v, _ in ef if v in by_v]
     else:
         rf = frames(retail, spec)
@@ -224,7 +314,7 @@ def main():
     paired = [(r, by_key.get(k)) for k, r in rf]
     keys = {id(r): k for k, r in rf}
     both = [(r, e) for r, e in paired if e is not None]
-    cols = [c for c in engine[0] if c in retail[0] and c not in ("vsync",)]
+    cols = [c for c in engine[0] if c in retail[0] and c not in ("vsync", "cues")]
     print(f"{a.label}: retail {len(rf)} game frames, engine {len(ef)}, paired {len(both)}")
     if both:
         lag = [e["vsync"] - r["vsync"] for r, e in both]
@@ -250,6 +340,8 @@ def main():
             fr = off[0] if off else None
             f.write(f"{c}\t{ok}\t{n}\t{fr[0]['vsync'] if fr else ''}\t{fr[0][c] if fr else ''}\t"
                     f"{fr[1][c] if fr else ''}\n")
+    if "cues" in retail[0] and "cues" in engine[0]:
+        report_cues(retail, engine, out)
     return 0
 
 

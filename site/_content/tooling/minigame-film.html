@@ -69,11 +69,23 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
   </ul>
 </section>
 
+<section class="doc-section" id="the-cue-column" data-doc="the-cue-column">
+  <h2>The cue column</h2>
+  <p>Both films end on a <code>cues</code> column, so a film scores a minigame's sound beside its rules. Retail's is the cue ring's four ids (<code>0x8007B6D8</code>): a cue is an id that newly fills a slot. The engine's is the ids its tick stored, read off the three doors a minigame's cues leave the world by: the ring's ops, the minigame cue queue and the duel's own. The driver aligns the two id sequences in order, prints the stores only one side made and the vsync offset of each matched pair, and writes <code>film-cues.tsv</code>.</p>
+  <p class="hint">The ring holds one id a slot, so two stores of one id into one slot in one frame read as one cue on retail, which is the count the frame's drainer keys. A voice a minigame keys directly (the reel motor, the dance's good-step sting, the reel's whirr) never enters the ring and is outside the column.</p>
+</section>
+
 <section class="doc-section" id="what-the-dance-film-pins" data-doc="what-the-dance-film-pins">
   <h2>What the dance film pins</h2>
   <p>To <em>pin</em> a word is to show that it agrees on every game frame of the film.</p>
   <p>Hands off, from <code>minigame_dance_retail_ready</code> to the results: the count-in states, the beat phase and song timer, both rivals' scores, gauges, triangle stock, chain cursors and banked combo slots, and the camera key, segment timer, angles and eye, on every game frame of the song. With a press schedule, the human's score, gauge, stock, chain, latch and miss counter too. The words the engine does not keep past their phase (the READY counter after state 3, the song timer past its limit) are the columns that stay apart. The minigame itself: <a href="../subsystems/minigame-dance.html#timing">Noa's dance</a>.</p>
-  <p>The lamp beams ride along as <code>beam1</code> / <code>beam2</code>, the clip cursors of the hall's plain actors on clips 1 and 2, against the port's hall props. They agree on every game frame. They first read a pass behind: through the count-in the port stepped the tiles and props on their own vsync count instead of on the hall frame.</p>
+  <p>The lamp beams ride along as <code>beam1</code> / <code>beam2</code>, the clip cursors of the hall's plain actors on clips 1 and 2, against the port's hall props. They agree on every game frame. With a press train through the song the cue column agrees store for store at one constant offset: the run start, each miss, the combo tier and the four countdown cues. The beams first read a pass behind: through the count-in the port stepped the tiles and props on their own vsync count instead of on the hall frame.</p>
+</section>
+
+<section class="doc-section" id="the-slot-machine-film" data-doc="the-slot-machine-film">
+  <h2>The slot machine film</h2>
+  <p><code>--set slots</code> from <code>minigame_slot_machine_retail_reels</code> with a press train (Square, Circle, Cross in turn every <code>20</code> vsyncs, <code>--shift 2</code>: the probe's press reaches retail's pad words two vsyncs after it is raised). The machine runs a frame a vsync and draws both its generators on every one, so the rows pair by vsync. Three harness seats stand the engine's machine on the capture: the LCG word <code>0x801D3C80</code>, the animation counter <code>0x801D3C9C</code> whose low bit paces the tally, and the BIOS <code>rand()</code> word.</p>
+  <p>Over <code>1600</code> vsyncs of spins, stops and paid lines the state word, balance, net take, feature words, reel positions, payout, winning line and both generators agree on every vsync, and every reel-stop and tally cue lands on retail's vsync. The film runs the retail-faithful machine, where a press reads nothing in the payout state. The minigame itself: <a href="../subsystems/minigame-slot-machine.html">slot machine</a>.</p>
 </section>
 
 <section class="doc-section" id="what-the-hub-film-pins" data-doc="what-the-hub-film-pins">
@@ -89,12 +101,13 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
     <li>Two harness seats stand the pond on the capture: its <code>rand()</code> stream on the state's BIOS seed, and the pad pump's free-running auto-repeat clock <code>_DAT_8007B940</code> on the capture's phase.</li>
   </ul>
   <p>Over a catch, the <code>rand()</code> word and the point total agree on every game frame through the close-up and the result plate. The state column keeps <code>0x1E</code> past the close-up, since the port holds the showcase states <code>0x20..0x22</code> in the venue camera, not the session.</p>
+  <p><code>--policy</code> runs the same closed loop on both sides, each on its own words, with the engine on its own clock: the cue column's film of a cast and a catch. The two fights part once the cadence's phase does, so it compares which cues a catch stores and in what order, not the fight.</p>
   <p class="hint">The replay compares rules, not pace. The pace question is the venue's game tick, in the <a href="../subsystems/minigame-fishing.html#states">fishing state machine</a>.</p>
 </section>
 
 <section class="doc-section" id="the-baka-fighter-film" data-doc="the-baka-fighter-film">
   <h2>The Baka Fighter film</h2>
-  <p><code>--set baka</code> from <code>minigame_baka_fighter_retail_attract</code>, START at vsync <code>30</code> and Cross every <code>20</code> vsyncs: the cabinet's state, its clocks, both fighters' HP, wins, chosen attacks and combo counters, and the <code>rand()</code> word, the cabinet's stream seated on the capture's (a harness seat). Map each side's <code>rand()</code> words to their index in the BIOS stream to read which exchange took which draw; the two sides then agree exchange for exchange through both rounds.</p>
+  <p><code>--set baka</code> from <code>minigame_baka_fighter_retail_attract</code>, START at vsync <code>30</code> and Cross every <code>20</code> vsyncs: the cabinet's state, its clocks, both fighters' HP, wins, chosen attacks and combo counters, and the <code>rand()</code> word, the cabinet's stream seated on the capture's (a harness seat). Map each side's <code>rand()</code> words to their index in the BIOS stream to read which exchange took which draw; the two sides then agree exchange for exchange through both rounds. The cue column reads one hit <code>0x09</code> an exchange on both sides, a drawn exchange included.</p>
   <p class="hint">The cabinet's opponent install (state <code>0x1E</code>) blocks on its CD load for <code>26</code> vsyncs in the film and costs the port one; that is drive time, not game logic.</p>
 </section>
 

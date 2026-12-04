@@ -22,7 +22,9 @@
 --                          hold it under tension 0xB00 and release it to
 --                          0x700); nothing once the catch state 0x1E is up.
 --
--- Output: minigame_film.csv, one row a vsync: `vsync,<name>...`.
+-- Output: minigame_film.csv, one row a vsync: `vsync,<name>...,cues`. `cues`
+-- is the cue ring's four ids (`0x8007B6D8`, `;`-joined, `-1` empty), whose new
+-- ids are the cues stored that vsync.
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -114,6 +116,8 @@ local held = {}
 local fh = assert(io.open(probe.out_path("minigame_film.csv"), "w"))
 local header = { "vsync" }
 for _, w in ipairs(words) do header[#header + 1] = w.name end
+header[#header + 1] = "cues"
+local CUE_RING = 0x8007B6D8 -- DAT_8007B6D8[4], the cue ring's ids (i16, -1 empty)
 fh:write(table.concat(header, ",") .. "\n")
 
 probe.run({
@@ -138,6 +142,9 @@ probe.run({
         end
         local row = { tostring(el) }
         for _, w in ipairs(words) do row[#row + 1] = string.format("%d", read(w)) end
+        local ring = {}
+        for i = 0, 3 do ring[#ring + 1] = string.format("%d", signed(probe.read_u16(CUE_RING + i * 2), 16)) end
+        row[#row + 1] = table.concat(ring, ";")
         fh:write(table.concat(row, ",") .. "\n")
         fh:flush()
     end,

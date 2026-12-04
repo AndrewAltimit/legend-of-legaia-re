@@ -80,6 +80,13 @@ impl MinigameFilm {
         // Harness seat: the pond and the cabinet draw every roll off their
         // own streams, which stand on the capture's `rand()` word at the
         // aligned tick.
+        // Harness seat: the slot machine's LCG draws once a frame from the
+        // init on, so it stands on the capture's word, and the entry fade the
+        // capture is long past is run out.
+        if let Some(s) = session.host.world.minigames.slot_machine.as_mut() {
+            s.seat_lcg(mg.slot_lcg, mg.slot_anim);
+            s.skip_entry_fade();
+        }
         if let Some(seed) = rand_seed {
             let m = &mut session.host.world.minigames;
             match sub {
@@ -93,15 +100,23 @@ impl MinigameFilm {
                         f.seat_rng(seed);
                     }
                 }
+                MinigameSubId::SlotMachine => {
+                    if let Some(s) = m.slot_machine.as_mut() {
+                        s.seat_rand(seed);
+                    }
+                }
                 _ => {}
             }
         }
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
-        writeln!(f, "vsync,aligned_at,{}", columns(sub).join(","))?;
+        writeln!(f, "vsync,aligned_at,{},cues", columns(sub).join(","))?;
         let row = |session: &NativeSession| values(sub, &session.host.world);
+        // The cues up to the aligned tick are the entry's, not the film's.
+        session.host.world.open_sfx_ring_tap();
+        let _ = cues(session);
         writeln!(
             f,
-            "1,{aligned_tick},{}",
+            "1,{aligned_tick},{},-",
             row(session)
                 .iter()
                 .map(i64::to_string)
@@ -111,24 +126,127 @@ impl MinigameFilm {
         if let Some(path) = std::env::var_os("LEGAIA_RC_MINIGAME_FILM_REPLAY") {
             return replay_pond(session, sub, &path, aligned_tick, &mut f);
         }
+        // `LEGAIA_RC_MINIGAME_FILM_POLICY=fishing_catch`: Cross closed-loop on
+        // the pond's own words, the rule the retail probe's policy runs on
+        // retail's (harness).
+        let mut policy = (std::env::var("LEGAIA_RC_MINIGAME_FILM_POLICY").as_deref()
+            == Ok("fishing_catch"))
+        .then(FishingCatchPolicy::default);
+        const POLICY_PAD_LAG: usize = 1;
+        let mut policy_line = std::collections::VecDeque::new();
         for t in 1..self.ticks {
             // The tick that writes row `t + 1` holds that row's pad, as
             // retail's row `v` is the vsync the probe held the pad on.
-            session.host.world.input.set_pad(self.pad_at(t + 1));
+            let mut pad = self.pad_at(t + 1);
+            if let Some(p) = policy.as_mut() {
+                // The probe's press reaches retail's pad words two vsyncs
+                // after it is raised (the slot film's `--shift 2`); the
+                // engine's reaches its next tick, so the policy's answer
+                // waits out the difference.
+                policy_line.push_back(p.cross(&session.host.world));
+                if policy_line.len() > POLICY_PAD_LAG && policy_line.pop_front() == Some(true) {
+                    pad |= 0x4000;
+                }
+            }
+            session.host.world.input.set_pad(pad);
             session.tick()?;
             let _ = session.step_dance_tail();
             writeln!(
                 f,
-                "{},{aligned_tick},{}",
+                "{},{aligned_tick},{},{}",
                 t + 1,
                 row(session)
                     .iter()
                     .map(i64::to_string)
                     .collect::<Vec<_>>()
-                    .join(",")
+                    .join(","),
+                cues(session)
             )?;
         }
         Ok(())
+    }
+}
+
+/// The retail probe's `fishing_catch` policy
+/// (`autorun_minigame_film.lua`) on the engine's pond: tap Cross on the
+/// shore, lock the meter at power `0xF00`, pump the cadence `25` held / `40`
+/// idle until a fish is on, then hold it under tension `0xB00` and release it
+/// to `0x700`; nothing once the catch is up.
+#[derive(Default)]
+struct FishingCatchPolicy {
+    tap: u32,
+    pump: u32,
+    cross: bool,
+    caught: bool,
+}
+
+impl FishingCatchPolicy {
+    fn cross(&mut self, w: &legaia_engine_core::world::World) -> bool {
+        use legaia_engine_fishing::fishing::PondPhase as P;
+        let Some(p) = w.minigames.fishing.as_ref() else {
+            return false;
+        };
+        let phase = p.phase();
+        self.caught |= matches!(phase, P::Landed);
+        self.cross = if self.caught {
+            false
+        } else {
+            match phase {
+                P::Idle => {
+                    self.tap = (self.tap + 1) % 40;
+                    self.tap < 4
+                }
+                P::Power => p.cast_power() >= 0xF00 && !self.cross,
+                P::Hooked => {
+                    if self.cross && p.tension() >= 0xB00 {
+                        false
+                    } else if !self.cross && p.tension() < 0x700 {
+                        true
+                    } else {
+                        self.cross
+                    }
+                }
+                P::Waiting => {
+                    self.pump = (self.pump + 1) % 65;
+                    self.pump < 25
+                }
+                _ => false,
+            }
+        };
+        self.cross
+    }
+}
+
+/// The cues the session stored since the last call, `;`-joined ids (`-`
+/// none): the engine half of the film's `cues` column, a cue being an id
+/// that newly fills a slot of retail's ring `0x8007B6D8`. A minigame's cues
+/// leave the world three ways, and both play hosts drain all three every
+/// frame: the ring's ops (the slot machine, the dance's play loop, the hub),
+/// the minigame cue queue (`World::drain_minigame_sfx_cues`: the fishing hub
+/// and exchange, the count-in) and the duel's own (`BakaFight::take_cues`).
+fn cues(session: &mut NativeSession) -> String {
+    use legaia_engine_system::sound_state::SfxRingOp as O;
+    let w = &mut session.host.world;
+    // The session drains the ring for its director inside the tick; the tap
+    // keeps what it drained, and what is still queued goes through it too.
+    let _ = w.take_sfx_ring_ops();
+    let mut ids: Vec<i64> = w
+        .take_sfx_ring_tap()
+        .into_iter()
+        .filter_map(|op| match op {
+            O::Push(id) | O::ReplaceLast(id) | O::WriteSlot(_, id) => Some(i64::from(id)),
+            O::PushUnlessSustained { id, .. } | O::ArmSlot(_, id, _) => Some(i64::from(id)),
+            _ => None,
+        })
+        .collect();
+    ids.extend(w.drain_minigame_sfx_cues().into_iter().map(i64::from));
+    if let Some(f) = w.minigames.baka_fighter.as_mut() {
+        ids.extend(f.take_cues().into_iter().map(i64::from));
+    }
+    if ids.is_empty() {
+        "-".to_string()
+    } else {
+        ids.iter().map(i64::to_string).collect::<Vec<_>>().join(";")
     }
 }
 
@@ -159,6 +277,10 @@ pub(super) fn columns(sub: MinigameSubId) -> Vec<&'static str> {
             "state", "scene", "stimer", "intro", "round", "mphase", "hp0", "hp1", "wins0", "wins1",
             "type0", "type1", "combo0", "combo1", "rng", "dt", "cost",
         ],
+        MinigameSubId::SlotMachine => vec![
+            "state", "balance", "net", "mode", "bonus", "pos0", "pos1", "pos2", "payout", "line",
+            "lcg", "rng", "antic",
+        ],
         _ => vec!["mode"],
     }
 }
@@ -171,6 +293,7 @@ fn values(sub: MinigameSubId, w: &legaia_engine_core::world::World) -> Vec<i64> 
         MinigameSubId::MuscleDome => hub_values(w),
         MinigameSubId::Fishing => fishing_values(w),
         MinigameSubId::BakaFighter => baka_values(w),
+        MinigameSubId::SlotMachine => slot_values(w),
         _ => vec![w.mode as i64],
     }
 }
@@ -424,15 +547,41 @@ fn replay_pond(
         let vals = values(sub, &session.host.world);
         writeln!(
             f,
-            "{},{aligned_tick},{}",
+            "{},{aligned_tick},{},{}",
             w[1][0],
             vals.iter()
                 .map(i64::to_string)
                 .collect::<Vec<_>>()
-                .join(",")
+                .join(","),
+            cues(session)
         )?;
     }
     Ok(())
+}
+
+/// The slot machine's words (`SlotMachine::frame_row`); the reel positions
+/// are in the machine's payline frame, retail's `+ 0x1000` (the driver folds
+/// retail's the same way).
+fn slot_values(w: &legaia_engine_core::world::World) -> Vec<i64> {
+    let Some(m) = w.minigames.slot_machine.as_ref() else {
+        return vec![-1; columns(MinigameSubId::SlotMachine).len()];
+    };
+    let r = m.frame_row();
+    vec![
+        i64::from(r.state),
+        i64::from(r.balance),
+        i64::from(r.net_take),
+        i64::from(r.mode),
+        i64::from(r.bonus_spins),
+        i64::from(r.reel_pos[0]),
+        i64::from(r.reel_pos[1]),
+        i64::from(r.reel_pos[2]),
+        i64::from(r.payout),
+        i64::from(r.line),
+        i64::from(r.lcg),
+        i64::from(r.rand),
+        i64::from(r.anticipation),
+    ]
 }
 
 fn baka_values(w: &legaia_engine_core::world::World) -> Vec<i64> {

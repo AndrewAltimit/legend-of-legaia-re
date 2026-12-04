@@ -22,6 +22,23 @@ Output goes under `captures/`: it reads retail RAM and stays out of the reposito
 The driver writes `film-score.tsv` beside the two films: each column's agreement and
 its first diverging frame.
 
+## The cue column
+
+Both films end on a `cues` column, so a film scores a minigame's sound beside its
+rules. Retail's is the cue ring's four ids (`0x8007B6D8`, `-1` empty): a cue is an id
+that newly fills a slot. The engine's is the ids its tick stored, read off the three
+doors a minigame's cues leave the world by and both play hosts drain every frame:
+the ring's ops (the slot machine, the dance's play loop, the pond's direct stores),
+the minigame cue queue (`World::drain_minigame_sfx_cues`) and the duel's own
+(`BakaFight::take_cues`). The driver aligns the two id sequences in order, prints
+the stores only one side made and the vsync offset of each matched pair, and writes
+`film-cues.tsv`.
+
+The ring holds one id a slot, so two stores of one id into one slot in one frame
+read as one cue on retail: the count the frame's drainer keys. A voice a minigame
+keys directly (`FUN_80065034`: the reel motor, the dance's good-step sting, the
+reel's whirr) never enters the ring and is outside the column.
+
 The engine side takes the seeded state's warp ([minigame states](retail-compare.md#minigame-states))
 and starts writing on the tick the session stands where the capture does (the
 dance: the READY counter at the state's own value, with no display lag, since the
@@ -52,12 +69,34 @@ stock, chain, latch and miss counter too. The words the engine does not keep pas
 their phase (the READY counter after state 3, the song timer past its limit) are
 the columns that stay apart.
 
+With a press train through the song the cue column agrees store for store at one
+constant offset: the run-start `0x201`, each miss's `0x210`, the combo tier's `0x202`
+and the countdown's `0x209` / `0x208` / `0x207` / `0x206`.
+
 The lamp beams ride along as `beam1` / `beam2`, the clip cursors `+0x68` of the hall's plain
 actors on clips 1 and 2 (`0x80082FFC`, `0x80081E44`, seated by the floor pass) against
 `HallProps`. Hands off from the READY state they agree on every game frame, wrapping `456 -> 0`
 on the same frame. They first read a pass behind: through the count-in the port stepped the
 marker tiles and the props on their own vsync count instead of on the hall frame the count-in
 runs, so the film paired retail's cursor `120` with the engine's `96` from the first frame on.
+
+A film that re-enters a state (a second round's banner states, the next spin's
+state `2`) keys each visit apart, so a pair is the same frame of the same visit.
+
+## The slot machine film
+
+`--set slots` from `minigame_slot_machine_retail_reels` with a press train, e.g.
+Square, Circle, Cross in turn every `20` vsyncs, `--shift 2`: the probe's press
+reaches retail's pad words two vsyncs after it is raised. The machine runs a frame a
+vsync and draws both its generators on every one, so the rows pair by vsync, and
+three harness seats stand the engine's machine on the capture: the LCG word
+`0x801D3C80`, the animation counter `0x801D3C9C` whose low bit paces the tally, and
+the BIOS `rand()` word; the entry fade the capture is long past is run out. Over
+`1600` vsyncs of spins, stops and paid lines the state word, balance, net take,
+feature words, reel positions, payout, winning line and both generators agree on
+every vsync, and every reel-stop and tally cue lands on retail's vsync. The film
+runs the retail-faithful machine: a press reads nothing in the payout state
+([slot machine](../subsystems/minigame-slot-machine.md#engine-port)).
 
 ## What the hub film pins
 
@@ -89,6 +128,11 @@ tick](../subsystems/minigame-fishing.md#the-venues-game-tick). Over a catch the
 and the plate; the state column keeps `0x1E` past the close-up, since the port
 holds the showcase states `0x20..0x22` in the venue camera, not the session.
 
+`--policy` runs the same closed loop on both sides, each on its own words, with
+the engine on its own clock (`LEGAIA_RC_MINIGAME_FILM_POLICY`): the cue column's
+film of a cast and a catch. The two fights part once the cadence's phase does, so
+what it compares is which cues a catch stores and in what order, not the fight.
+
 Without `--replay` the engine runs the pond on its own clock, and the pace is
 the comparison: the engine side writes `edt` (the step the next game frame runs
 on), `ran` (the step this vsync's frame ran on, `0` between frames) and `cost`
@@ -104,7 +148,8 @@ Cross every `20` vsyncs: the cabinet's state, its clocks, both fighters' HP, win
 chosen attacks and combo counters, and the `rand()` word (the cabinet's stream
 seated on the capture's, harness). Map each side's `rand()` words to their index
 in the BIOS stream to read which exchange took which draw; the two sides then
-agree exchange for exchange through both rounds. The cabinet's opponent install
+agree exchange for exchange through both rounds. The cue column reads one hit
+`0x09` an exchange on both sides, a drawn exchange included. The cabinet's opponent install
 (state `0x1E`) blocks on its CD load for `26` vsyncs in the film; the port's
 retail-faithful mode, which the film runs, holds it as long, and the default
 loads at once.
