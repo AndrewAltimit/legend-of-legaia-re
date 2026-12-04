@@ -1234,7 +1234,9 @@ as it passes, so Megaton Press opens the cluster on the barrage's last pass
 already reading `11 HIT` / `TOTAL 378`. Port: `BattleHud::hold_combo`, driven
 by `BattleState::combo_cluster_held`. PROT 0960's Plasma Strike burst does the same
 (`0x801F81BC`, raised by arm `0xF` at `0x801F84BC`): its one number goes up over the
-victim and the `DAMAGE` cluster follows on arm `0xF`'s pass. The summon pre-hits do the same (PROT 0908, 0915, 0928, 0929, 0932, 0933, 0934): their popups go up with no cluster, which opens on the band's fold. PROT 0910's party slashes clear the flag on all but the fourth (`sb zero,-0x49B4(v1)` at `0x801F88DC`, behind a count of the module's own at `0x801F8DAC`), and they run past the band's fold, so Swordie's cluster first slides in on the lethal slash as `4 HIT` / `TOTAL`; the port held it from the cast's start only for the other modules, and the `0x88` film showed `DAMAGE` from the first slash on.
+victim and the `DAMAGE` cluster follows on arm `0xF`'s pass. The summon pre-hits do the same (PROT 0908, 0915, 0928, 0929, 0932, 0933, 0934): their popups go up with no cluster, which opens on the band's fold.
+Mule's fold (PROT 0929) is the last pass of its arm 18, which counts its timer `0x801F9A80` down and strikes the row only on the pass it runs out (`0x801F869C..0x801F8904`): its cluster slides in as `4 HIT` once the arm's `154` vsyncs are over, where the port's had shown the wave's `3 HIT` from the arm's first pass.
+PROT 0910's party slashes clear the flag on all but the fourth (`sb zero,-0x49B4(v1)` at `0x801F88DC`, behind a count of the module's own at `0x801F8DAC`), and they run past the band's fold, so Swordie's cluster first slides in on the lethal slash as `4 HIT` / `TOTAL`; the port held it from the cast's start only for the other modules, and the `0x88` film showed `DAMAGE` from the first slash on.
 
 **Two enemy casts split their hits the same way.** Hyper Lightning's arm 7 (PROT 0937) and
 Spore Gas's arm 4 (PROT 0939) land four wrapper hits each, and every one but the fourth

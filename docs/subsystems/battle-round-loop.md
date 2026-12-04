@@ -385,8 +385,20 @@ Cross tapped every twenty vsyncs from the signal, Cross held throughout - read t
 every state on retail and on the port (results hold `256`, exit fade `66`, return load `424`). A
 level-up adds its window and the jingle `0x50` on the results frame and no time:
 `garmel_levelup_vahn` runs `garmel_vahn_tornado_flame_kill`'s lengths. The only pad read is phase
-0's pose select below. The hold itself runs two or three vsyncs over the port's `254`, where
-retail's passes take three and four vsyncs while the windows glide in and the port's step stays `2`.
+0's pose select below. Grade `disassembly` + `capture`.
+
+**The pose's commit pass is a dear frame.** The pacer `FUN_80016B6C` stores every frame's cost in
+its history whichever arm the frame driver ran, so the sequencer's passes are measured like the
+fight's. The win pose's commit decodes its bank record's `"ME"` stream on its pass (`jal 0x8002B28C`
+at `0x8004BCC8`), mostly the results frame's own: every PCSX-Redux end film reads the clamp `0x2BC`
+there, step `4` on the next pass and `3` for the fifteen behind it while the clamp sits in the ring,
+so the hold runs `256` or `257` vsyncs where a flat step reads `254`. The `cpudone` stamps of the
+`--cd-trace` end films put the commit pass at `732` (`gimard_solo`, Vahn's `0x12`), `875`
+(`garmel`), `913` to `942` (Vahn's `0x14`, Gala's `0x11`) and `1079` hblanks (`ropeway`, Noa's
+`0x12`, a five-vsync frame) against `270` to `510` around it. The port stages a priced pass on each
+sequencer pass, and the commit's decode term (`frame_clock::me_decode_work`) lands in it. That term
+reads the six traced commits `13` to `29` per cent under the stamps, which leaves two of them a rung
+short: `gimard_solo` at `636` (step `3`, the hold `255`) and `ropeway` at `961` (four vsyncs).
 Grade `disassembly` + `capture`.
 
 **The pose actor** is `ctx[+0x13]`, the acting slot, so the member who finished the fight poses.

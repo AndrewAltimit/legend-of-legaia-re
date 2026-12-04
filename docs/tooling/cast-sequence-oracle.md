@@ -3568,10 +3568,10 @@ What the set reads (PCSX-Redux, lengths in vsyncs):
 |---|---|---|---|
 | stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.83` to `1.000` |
 | load hold | `52` to `54`, `54` and `57` at three | the same, film for film | `.83` to `1.000` |
-| results hold | `255` to `257` (`266` on the wipe) | `254` / `255` (`259`) | `.906` to `.993` |
+| results hold | `255` to `257` (`266` on the wipe) | the same on four scenes, one short on `gimard_solo` and `ropeway` (`259`) | `.917` to `1.000` |
 | exit fade | `65` / `66` | `66` | `.860` to `1.000` |
 | escape exit | `195` | `195` | `.919` |
-| return load | `281` to `429` (`442` to the wipe's title) | within `9` on every scene (the wipe's `442`) | black |
+| return load | `281` to `429` (`442` to the wipe's title) | within `5` on every scene, `1` on six (the wipe's `441`) | black |
 | title | - | - | `1.000` |
 | field | - | - | `.905` to `.999`, lower where the child's scene is not the state's |
 
@@ -3581,7 +3581,11 @@ the pose pick's pass, a flee's wait on the teardown read, and the results
 windows taking no input. The mash and held films read `gimard_solo`'s lengths
 state for state on both sides.
 
-Limits. The load hold's three waits follow the drive and the clip read; on
+Limits. The results hold runs on the frame cost ring: the pass that commits the win pose
+decodes its `"ME"` stream past the step-`4` edge, and the port's decode term reads it a rung
+short on two films ([the commit pass](../subsystems/battle-round-loop.md#battle-end-retails-way---the-results-sequencer)).
+The return load's decode follows the scene's main entry, and each pack settles `5` vsyncs
+where the traces read `2` to `8`. The load hold's three waits follow the drive and the clip read; on
 PCSX-Redux the engine prices the clip's read off its sector count
 ([the load is the drive's](../subsystems/battle-round-loop.md)), which is what
 puts every film's load hold on retail's length. The field rows compare
