@@ -3184,7 +3184,28 @@ div.play-vis-head { cursor: default; }
         /* The entry wash of the title a party wipe lands on: retail's title
          * tick adds one white quad over the whole card and drains it 8 a
          * frame, so the menu comes up out of white. */
-        if (draws.wash > 0) {
+        /* Under the PlayStation pixel look the add is the GPU's 5-bit
+         * arithmetic, as the window's 15-bit scanout reads it: each channel
+         * `(c >> 3) + (wash >> 3)`, clamped to 31 and expanded as
+         * `(c5 << 3) | (c5 >> 2)`. A canvas add at 8 bits read 224 where the
+         * window reads 231. */
+        const psxEl = document.getElementById('play-psx-render');
+        if (draws.wash > 0 && psxEl && psxEl.checked) {
+          const w5 = draws.wash >> 3;
+          const lut = new Uint8Array(256);
+          for (let b = 0; b < 256; b++) {
+            const c5 = Math.min(31, (b >> 3) + w5);
+            lut[b] = (c5 << 3) | (c5 >> 2);
+          }
+          const img = ctx.getImageData(0, 0, menuCanvas.width, menuCanvas.height);
+          const px = img.data;
+          for (let i = 0; i < px.length; i += 4) {
+            px[i] = lut[px[i]];
+            px[i + 1] = lut[px[i + 1]];
+            px[i + 2] = lut[px[i + 2]];
+          }
+          ctx.putImageData(img, 0, 0);
+        } else if (draws.wash > 0) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           ctx.fillStyle = `rgb(${draws.wash},${draws.wash},${draws.wash})`;
@@ -3213,7 +3234,13 @@ div.play-vis-head { cursor: default; }
       }
       if (outcome) finish(outcome);   /* new_game */
     };
-    bootTitleRAF = requestAnimationFrame(frame);
+    /* The title a party wipe lands on is painted in the display frame the
+     * hold resolved on, as the window draws it on that frame: the quit
+     * arrives inside the view's own animation frame, and waiting for the
+     * next one left that frame on the held black. The paint runs no tick
+     * (the stepper answers none for a frame that carried no time). */
+    if (afterWipe) frame();
+    else bootTitleRAF = requestAnimationFrame(frame);
   }
   window.__bootTitle = runBootTitle;
 

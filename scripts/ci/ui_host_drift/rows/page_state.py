@@ -34,6 +34,15 @@ PAGE_STATE_RULES = [
         "the title was about to paint",
     },
     {
+        "what": "the title a party wipe lands on paints in the frame the hold resolved on",
+        "path": REPO / "site/_content/play.html",
+        "kind": "contains",
+        "source": "if (afterWipe) frame();",
+        "why": "the first paint waited for the next animation frame, so the page "
+        "showed the held black on the frame the window draws the title under "
+        "its full white wash",
+    },
+    {
         "what": "the title a party wipe lands on starts no publisher logos",
         "path": REPO / "site/_content/play.html",
         "kind": "contains",
