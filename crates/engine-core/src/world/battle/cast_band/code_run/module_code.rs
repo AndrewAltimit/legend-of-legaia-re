@@ -460,6 +460,7 @@ impl World {
         run.roll_store = direction.and_then(|d| d.roll_store);
         run.globals_store = direction.and_then(|d| d.globals_store);
         let mut capture_held = false;
+        let mut water_column_settle = false;
         let mut capture_arm = None;
         let mut capture_vram_move = None;
         let phase_in = ctx.phase;
@@ -874,25 +875,8 @@ impl World {
             {
                 capture_held = true;
             }
-            // Water Column's settle shows the caster outright on the pass it
-            // leaves: the neutral colour word and a clear render selector
-            // (`sw v1,0x4(s3)` with `0x20080200`, `sb zero,0x21c(s3)` at
-            // `0x801F76C0..0x801F76C4`), beside the two rate stores. No fade
-            // brings it in.
-            if phase_in == settle_arm
-                && !capture_held
-                && entry == 945
-                && body == Some(ticks::WATER_COLUMN_TICK)
-            {
-                self.apply_capture_seat_writes(
-                    caster_slot,
-                    legaia_engine_cast::cast_module_camera::CaptureSeatWrite {
-                        colour: Some(0x2008_0200),
-                        render_flag: Some(0),
-                        ..Default::default()
-                    },
-                );
-            }
+            water_column_settle =
+                phase_in == settle_arm && entry == 945 && body == Some(ticks::WATER_COLUMN_TICK);
             if phase_in == hit_arm && self.casting.module_hit_arm != Some(hit_arm) {
                 self.casting.module_hit_arm = Some(hit_arm);
                 // PROT 0945's Water Column draws its Venom ahead of the hit:
@@ -1105,6 +1089,24 @@ impl World {
             ctx.phase = direction
                 .and_then(|d| d.jump)
                 .unwrap_or(ctx.phase.wrapping_add(1));
+        }
+        // Water Column's settle shows the caster outright on the pass it
+        // leaves, and only then: the neutral colour word and a clear render
+        // selector (`sw v1,0x4(s3)` with `0x20080200`, `sb zero,0x21c(s3)` at
+        // `0x801F76C0..0x801F76C4`, `s3` the caster `ctx[+0x13]` names) sit
+        // on the one path that clears the arm's return `s6`. A pass the
+        // arm's countdown `0x801F7E5C` or its victim test holds returns `1`
+        // past them (`0x801F764C`, `0x801F7674`, `0x801F7694`), so the seat
+        // keeps the band's hide until the leaving pass.
+        if water_column_settle && !held {
+            self.apply_capture_seat_writes(
+                caster_slot,
+                legaia_engine_cast::cast_module_camera::CaptureSeatWrite {
+                    colour: Some(0x2008_0200),
+                    render_flag: Some(0),
+                    ..Default::default()
+                },
+            );
         }
         // The summon-creature modules' part spawns, read off each image by
         // arm: the calls on the pass that leaves the arm, and those that run

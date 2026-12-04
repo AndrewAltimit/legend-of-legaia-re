@@ -1594,9 +1594,13 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                             act.battle.render_color = word;
                         }
                     }
-                    // Water Crystals' settle reads the victim's clip: the clip
-                    // the harness stands it on reaches the shadow as well.
-                    if body.entry == 949 && victim_settle == Some(phase) && victim < 8 {
+                    // Water Crystals' and Water Column's settles read the
+                    // victim's clip: the clip the harness stands it on reaches
+                    // the shadow as well.
+                    if (body.entry == 949 || water_column)
+                        && victim_settle == Some(phase)
+                        && victim < 8
+                    {
                         let act = &mut w.actors[victim as usize];
                         act.battle.current_anim = cpu.mem.rd8(va_ + 0x1D9);
                         act.battle_reaction = None;
