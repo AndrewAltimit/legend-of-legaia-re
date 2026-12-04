@@ -1982,9 +1982,17 @@ cuts the idle moves nothing; one that cuts the flinch before it slides the victi
 `retona_songi_hyper_lightning`'s Noa steps `(+12, +6)`, `(+25, +13)`, `(+25, +13)` on hits 2 to
 4, the arm's re-cut on her display pair following her. With the step (`SplitHits::steps_on_cut`)
 the film reads `.9989` against `.9831` on `--retail-steps` and its camera holds retail's to the
-unit. Spore Gas stages the same way (`0x801F73C8..0x801F73D8`), but its recording shows each step
-undone a pass later (`rugi_berserker_2_pre_spore_gas`: Vahn's live `z` reads `-195`, `-275`,
-`-195`), by a store not traced, and the port leaves its victim's seat alone. Grade `disassembly` +
+unit. Spore Gas stages the same way (`0x801F73C8..0x801F73D8`), and the module undoes each step a
+pass later. Arm 0 copies the victim's live `+0x34..+0x3B` into `0x801F7B00`
+(`0x801F6B70..0x801F6B94`) and every pass of arm 4 copies it back at its top, ahead of the hit
+(`0x801F7018..0x801F703C`). A `--watch` recording of `rugi_berserker_2_pre_spore_gas` on Vahn's
+pair holds exactly those two writers: the cut's `sh v1,0x38(s2)` (`0x800479CC`, `-80` on hits 2
+and 3, `-53` on the knockdown's) and the module's restore. So each hit's flash and flinch stand
+at the stepped-back seat for the pass it lands on, and the knockdown slides from the seat the
+last restore left, holding `-207` where the port slid to `-343` without it. The port restores on
+the pass head only (`CastFxState::spore_gas_pin`): Vahn's live and display pairs then read
+retail's to the unit through the knockdown, and the film reads `.9918` against `.9842` on
+`--retail-steps` (arm 4 `.941` to `.962`), `.9828` against `.9762` plain. Grade `disassembly` +
 `capture`.
 
 **Spore Gas's four hits** are not a fold. Arm 3's pass seeds a beat word at `scalar <<

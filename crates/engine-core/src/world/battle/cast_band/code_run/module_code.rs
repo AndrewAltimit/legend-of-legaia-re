@@ -909,6 +909,33 @@ impl World {
             }
         }
         if entry == 939 {
+            // Arm 0 saves the victim's live pair (`0x801F6B70..0x801F6B94`);
+            // arm 4 puts it back at the top of every pass, ahead of its hit
+            // (`0x801F7018..0x801F703C`). A hit's reaction steps the victim
+            // back on the pass it lands, and the next pass returns him, so
+            // each hit's flash spawns at the stepped-back seat and the
+            // knockdown ends where the last pass left him. Retail enters the
+            // module once a pass, so the restore is the pass head's: a step
+            // the hit's cut makes stands for the rest of its pass.
+            if phase_in == 0 {
+                self.casting.spore_gas_pin = self.actors.get(usize::from(victim_slot)).map(|a| {
+                    [
+                        a.move_state.world_x,
+                        a.move_state.world_y,
+                        a.move_state.world_z,
+                    ]
+                });
+            }
+            let st = &self.casting.module_cam;
+            if phase_in == 4
+                && (st.opens_pass || st.frame_step <= 1)
+                && let Some([x, y, z]) = self.casting.spore_gas_pin
+                && let Some(a) = self.actors.get_mut(usize::from(victim_slot))
+            {
+                a.move_state.world_x = x;
+                a.move_state.world_y = y;
+                a.move_state.world_z = z;
+            }
             if phase_in == 3 {
                 self.casting.spore_gas_beat = ticks::SporeGasBeat::armed();
             }

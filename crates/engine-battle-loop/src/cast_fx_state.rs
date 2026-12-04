@@ -141,6 +141,11 @@ pub struct CastFxState {
     pub pending_level_check: Option<(u8, u8, u32)>,
     /// PROT 0939 arm 4's pace, armed by arm 3's pass.
     pub spore_gas_beat: legaia_engine_cast::cast_module_ticks::SporeGasBeat,
+    /// PROT 0939's saved victim pair: arm 0 copies the victim's live
+    /// `+0x34..+0x3B` into `0x801F7B00` (`0x801F6B70..0x801F6B94`) and every
+    /// pass of arm 4 copies it back ahead of the hit (`0x801F7018..
+    /// 0x801F703C`), so each hit's knockback lasts the pass it lands on.
+    pub spore_gas_pin: Option<[i16; 3]>,
     /// The module's hit stages no reaction (PROT 0918's): the fold lands its
     /// HP and leaves the victim's clip alone.
     pub module_fold_quiet: bool,
@@ -689,6 +694,7 @@ impl CastFxState {
             module_hit_xp: 0,
             pending_level_check: None,
             spore_gas_beat: Default::default(),
+            spore_gas_pin: None,
             module_fold_quiet: false,
             module_fold_unstaged: false,
             fatal_decision: None,
