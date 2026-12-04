@@ -706,9 +706,24 @@ impl World {
                     anchor_seats,
                 ),
             };
-            let Some((mut pos, rot)) = point else {
+            let Some((mut pos, mut rot)) = point else {
                 continue;
             };
+            // The creature anchor's `a1` is the seat's whole angle trio
+            // `+0x44..+0x48`, pitch and roll with the facing: PROT 0915's
+            // arm 12 seats a trail disc a pass on the creature it has just
+            // banked into its turn (`sh v0,0x48(s4)` at `0x801F7D10`, then
+            // `addiu a1,s4,0x44` / `jal 0x80021B04` at `0x801F7D68..
+            // 0x801F7D74`), and each disc keeps that bank for its life.
+            if spawn.anchor == legaia_engine_cast::cast_module_camera::SpawnAnchor::Creature
+                && let Some(a) = self
+                    .casting
+                    .summon_actor_slot
+                    .and_then(|c| self.actors.get(usize::from(c)))
+            {
+                rot[0] = a.battle.render_pitch as i16;
+                rot[2] = a.battle.render_roll as i16;
+            }
             // PROT 0934's spray: each of the three records its own point,
             // `rand() % 0x101 - 0x80` on x, then y, at a literal z
             // (`0x801F825C..0x801F82A0`).
