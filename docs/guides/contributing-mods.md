@@ -72,8 +72,8 @@ A pack is a folder of TOML files plus your own assets, bundled into one
 4. **Bundle it.** `asset expansion bundle <dir> --out <id>.lxpack`, or the
    workbench's *Save .lxpack*. Bundling refuses a pack that fails validation.
 5. **Test it** in the port: drop the `.lxpack` on the launcher or the play
-   page, or run `legaia-engine play-window --expansion <dir> --map <id>` to
-   walk straight onto a map (`--expansion-watch` reloads it on every save).
+   page, or run `legaia-engine play-window --disc <your disc.bin> --expansion <dir> --map <id>`
+   to walk straight onto a map (`--expansion-watch` reloads it on every save).
 6. **Share it.** Post the `.lxpack` wherever you like. For a one-click link,
    host the file somewhere that lets other pages read it (a static site, or a
    raw-file URL on a code host) and share
