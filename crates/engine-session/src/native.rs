@@ -445,6 +445,9 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         // The field party HUD's panel in its frame's price
         // (`WorldToggles::field_cost_hud`).
         ("LEGAIA_FIELD_COST_HUD", &mut toggles.field_cost_hud),
+        // The dialogue reading box in its frames' price
+        // (`WorldToggles::field_cost_box`).
+        ("LEGAIA_FIELD_COST_BOX", &mut toggles.field_cost_box),
         // A frame's interrupts by the vblanks it spans
         // (`WorldToggles::field_cost_irq_count`).
         (

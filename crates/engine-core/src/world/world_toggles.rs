@@ -454,6 +454,16 @@ pub struct WorldToggles {
     /// so [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_HUD=0` / `=1` over the default.
     pub field_cost_hud: bool,
+    /// Under [`Self::derived_frame_cost`], price the dialogue reading box
+    /// into every frame the pager draws one (`FUN_801D84D0`, an actor tick:
+    /// the skin, the rows and their glyphs). A timing model like
+    /// [`Self::field_cost_hud`], so [`Self::pin_retail`] leaves it alone; the
+    /// native session takes `LEGAIA_FIELD_COST_BOX=0` / `=1` over the default.
+    /// Off: a state saved with a box up anchors its ring on the boxed price,
+    /// so the term lowers every frame after the box closes, and the boxed
+    /// field-sound films' drift is not the box's (docs/subsystems/engine.md,
+    /// "The dialogue box").
+    pub field_cost_box: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the
     /// interrupts of the vblanks its time spans, a whole vblank's or none
     /// ([`field_frame_units::frame_interrupt_x100`](super::field_frame_units::frame_interrupt_x100)),
@@ -1009,6 +1019,7 @@ impl WorldToggles {
             field_cost_own_draw: true,
             field_cost_prim_outcomes: true,
             field_cost_hud: true,
+            field_cost_box: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,
             field_cost_sprite_near: true,
