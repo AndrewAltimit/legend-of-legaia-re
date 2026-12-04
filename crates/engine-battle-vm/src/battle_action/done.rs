@@ -622,6 +622,10 @@ fn done_band_capture_and_banner_sweep<H: BattleActionHost + ?Sized>(
         return;
     };
     let (target, category) = (actor.active_target, actor.action_category);
+    // The band is retail's pool slots: a small party's first monster sits at
+    // engine slot `party_count`, not at `3`, and tested raw a solo fighter's
+    // target plate never got its closing glide.
+    let target = SeatMap::new(host.party_count()).retail(target).get();
     // `0 < category < 4` - two branches, `beq v0,zero` then `sltiu v0,v0,0x4`
     // at `0x801E6334..0x801E633C`.
     if DONE_TARGET_BANNER_SLOTS.contains(&target) && (1..4).contains(&category) {

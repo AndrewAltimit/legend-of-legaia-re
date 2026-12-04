@@ -419,6 +419,30 @@ fn the_done_band_sweep_raises_the_capture_banner_and_closes_the_target_one() {
     assert!(!events.contains(&Event::Ui(0x51, 1)), "{events:?}");
 }
 
+/// The sweep's slot band is retail's pool slots. A solo fighter's first
+/// monster sits at engine slot `1`, retail's `3`: its plate closes on the
+/// glide a retail film of a Muscle Dome leg shows (five rows a pass from the
+/// teardown on), where the raw engine slot failed the band.
+#[test]
+fn the_done_band_sweep_closes_a_solo_fighters_target_plate() {
+    let (mut ctx, mut host) = fresh(ActionCategory::Magic, 0);
+    host.party_count = 1;
+    ctx.action_state = ActionState::DoneFadeDown.as_byte();
+    ctx.frame_timer = 5;
+    host.actors[0].active_target = 1;
+    step(&mut host, &mut ctx);
+    let events = host.take();
+    assert!(events.contains(&Event::Ui(0x51, 1)), "{events:?}");
+    // The fighter's own seat as the target stays a party slot.
+    let (mut ctx, mut host) = fresh(ActionCategory::Magic, 0);
+    host.party_count = 1;
+    ctx.action_state = ActionState::DoneFadeDown.as_byte();
+    ctx.frame_timer = 5;
+    host.actors[0].active_target = 0;
+    step(&mut host, &mut ctx);
+    assert!(!host.take().contains(&Event::Ui(0x51, 1)));
+}
+
 /// The raise has a close. The `0x52` band's own tail
 /// (`0x801E63F4..0x801E6424`) unloads `0x59` behind the same `ctx[+0x17]`
 /// latch the `0x51` block set, and clears it - so a capture that raised the
