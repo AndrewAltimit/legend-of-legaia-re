@@ -595,6 +595,7 @@ impl World {
             }
             c
         });
+        let cam = self.battle_cam_pose();
         let anchor_seats = legaia_engine_cast::cast_module_camera::AnchorSeats {
             caster,
             caster_body: self.battle_display_trio(caster_slot).and_then(|p| {
@@ -629,6 +630,11 @@ impl World {
                     .flatten()
             }),
             depth: self.battle.camera_frame_height,
+            camera_focus_xz: [
+                cam.focus[0].round() as i32 as i16,
+                cam.focus[2].round() as i32 as i16,
+            ],
+            camera_tr_z: cam.tr[2].round() as i32,
         };
         (creature, victim, anchor_seats)
     }

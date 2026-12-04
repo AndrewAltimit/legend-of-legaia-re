@@ -1662,6 +1662,11 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
                             .then(|| seat_at(&mut cpu.mem, n as u32, false))
                     }),
                     depth: cpu.mem.rd16(CTX + 0x6D0) as i16,
+                    camera_focus_xz: [
+                        (cpu.mem.rd16(FOCUS) as i16).wrapping_neg(),
+                        (cpu.mem.rd16(FOCUS + 8) as i16).wrapping_neg(),
+                    ],
+                    camera_tr_z: cpu.mem.rd32(TR + 8) as i32,
                 };
                 let anchor_victim = seat_at(&mut cpu.mem, victim, false);
                 // The creature's live seat, which the host feeds every tick

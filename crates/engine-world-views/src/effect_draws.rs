@@ -38,7 +38,8 @@ use legaia_engine_core::world::{BattleActorDrawPlan, EffectSprite, World};
 use legaia_engine_effects::summon::SummonPartDraw;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_render_kernels::gte::{
-    PartCameraPose, camera_relative_model_prefix, nclip_area, part_model_place, part_rotation,
+    PartCameraPose, nclip_area, node_model_prefix, part_model_place, part_model_place_node,
+    part_rotation,
 };
 
 const IDENTITY: [f32; 16] = [
@@ -533,12 +534,13 @@ fn effect_model_draws_at(
     // A node's placement: `T(F world_pos)`, or - for a `+0x52 & 0x780`
     // node - the camera-relative prefix `FUN_8001CF50` resolves to; then
     // the rotation and the per-model flip.
-    let node = |flags: u16, pos: [f32; 3], rot: [f32; 3]| -> [f32; 16] {
+    let node_scaled = |flags: u16, pos: [f32; 3], rot: [f32; 3], scale: u16| -> [f32; 16] {
         mat4_mul(
-            &part_model_place(flags, pos, part_cam, battle),
+            &part_model_place_node(flags, pos, rot, scale, part_cam, battle),
             &mat4_mul(&part_rotation(rot, battle), &model_flip),
         )
     };
+    let node = |flags: u16, pos: [f32; 3], rot: [f32; 3]| node_scaled(flags, pos, rot, 0x1000);
     let mut out = FxModelDraws::default();
     if !overworld {
         out.effect_models = world
@@ -558,7 +560,9 @@ fn effect_model_draws_at(
                 if drawn {
                     drawn_node(world, draw.node, &mut draw.world_pos, &mut draw.rot);
                 }
-                let model = node(draw.flags_52, draw.world_pos, draw.rot);
+                // The part's render scale `+0x72` rides in its mesh; the
+                // placement needs it only where retail's halfword lanes wrap.
+                let model = node_scaled(draw.flags_52, draw.world_pos, draw.rot, draw.scale);
                 FxPartModel {
                     model: match part_cam.filter(|_| draw.colour.split_quads) {
                         Some(cam) => mat4_mul(&cam.tessellated_link_nearer(battle), &model),
@@ -582,7 +586,10 @@ fn effect_model_draws_at(
             rb
         })
         .filter_map(|rb| {
-            let model = node(rb.flags_52, rb.world_pos, rb.rot);
+            // The draw-kind-4 arm falls into the model draw (`case 5`), so
+            // its node takes the render scale `+0x72` the mesh carries.
+            let scale = (rb.object_effect_scale * 4096.0).round() as u16;
+            let model = node_scaled(rb.flags_52, rb.world_pos, rb.rot, scale);
             // The draw-kind-4 tail skips a node whose origin stands nearer
             // than its view-depth floor (`effect_ribbon::node_near_reject_depth`),
             // read off the view depth the dispatcher's `MVMVA` stored: the
@@ -661,8 +668,9 @@ fn effect_model_draws_at(
         .active_field_fx_part_draws()
         .into_iter()
         .map(|fp| {
-            let place = camera_relative_model_prefix(fp.flags_52, fp.world_pos, part_cam, false)
-                .unwrap_or_else(|| mat4_translation(fp.world_pos));
+            let place =
+                node_model_prefix(fp.flags_52, fp.world_pos, fp.rot, fp.scale, part_cam, false)
+                    .unwrap_or_else(|| mat4_translation(fp.world_pos));
             FxPartModel {
                 model: mat4_mul(
                     &place,

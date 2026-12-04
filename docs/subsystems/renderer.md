@@ -1599,6 +1599,24 @@ disassembly (`FUN_8005B3A8` is `MulMatrix2`, writing `a0 * a1` back into
 `4x` in battle - so a camera-relative part in battle draws at one and a half
 times a plain part's size.
 
+**The node matrix lives on halfword lanes.** Every stage that builds it keeps
+`4096 = 1.0` in a signed halfword. `ScaleMatrix` (`FUN_8005B4E8`) shifts each
+product down 12 and keeps its low halfword, so a lane past `8.0` wraps to its
+negative; `MulMatrix` (`FUN_8005B3A8`, an `MVMVA` with `lm = 0`) saturates it
+at `0x7FFF`. A `+0x72` past `0x7FFF` therefore turns the node inside out
+before the camera stage, and the skip arm's `* 6` wraps any lane past
+`0x1555` (`8 / 6`): Mule's arm 17 seats its spray at the TR z global `9830`
+(`2.4`), whose `14.4` lane draws as `-1.6`, a ninth of the plain product's
+size and point-reflected through the node. On the clear and `0x400` arms the
+camera or base matrix's `MulMatrix` saturates a lane past `8.0` instead
+(`S_b * s` above `8` with the node's rotation lined up on an axis). The draw-kind-4
+arm falls into the same model draw (`case 4` runs its emitter and falls
+through into `case 5`), so a ring-builder node takes the same lanes. Port:
+`gte::wrapped_node_basis`, applied by both hosts through
+`effect_draws::effect_model_draws` only when a lane leaves the halfword, so
+every other node draws exactly as before. Grade `disassembly` + `capture`
+(`s9B` arm 18 `.959` to `.969` on both seats, the sphere at retail's size).
+
 **Who carries the flags.** Across the 98 mednafen states, 334 of the 3956
 nodes on the actor lists carry one, nearly all move-VM parts (`FUN_80021DF4`,
 written by move-VM op `0x15`): `0x380` (a screen-aligned billboard) on

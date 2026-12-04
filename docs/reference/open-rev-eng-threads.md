@@ -199,7 +199,6 @@ On the displayed frame, frame `16` two passes back, `255` of the top band's `474
 
 **Known.** Read arm by arm on retail's steps, three arms of the player Seru set stay low. Terra's arm-10 whirl (`.976`), whose camera matches the recording's to the unit through the arm. Ozma's bolt arms 7 to 9 (`.97`, the `rand()` stream intact); on arm 8's first pass retail draws none of the eight bolts where the port draws seven.
 Viguro's arm-12 bolts, the same ribbon call, land stroke for stroke on retail's, pass for pass, leaving one-pixel fringes along each segment.
-Mule's arm 17 seats its five records on the camera focus at the TR z global as the scale (`0x801F8548..0x801F85D4`), which a `--retail-parts` recording holds part for part; seated so, the sphere record draws about three times retail's size, so the port keeps the origin at unit scale until the camera-relative draw's scale is read.
 Theeder's first sweep frame, where retail holds a screen-wide wedge the port's projection does not reproduce ([its notes](../subsystems/cast-module.md#prot-0904-theeder)). An arm low on the plain seat alone is the recording's pacing, not the director ([the image table](../tooling/cast-sequence-oracle.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
 
 The arms that closed are in the settled register ([battle](re-settled-threads/battle.md#threads)) and on the [cast module](../subsystems/cast-module.md#summon-creature-directors) page.

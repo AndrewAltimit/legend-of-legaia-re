@@ -907,6 +907,13 @@ pub enum SpawnAnchor {
         rot: [i16; 3],
         scale: u16,
     },
+    /// The live camera focus turned back into a world point on the floor,
+    /// at the TR z global as the scale: `a0 = sp+0x30` holding
+    /// `-*(0x80089118)`, the prologue's zeroed height and `-*(0x80089120)`,
+    /// `a1` the zeroed angle trio, `a3 = *(0x800840C0)`. PROT 0929 arm 17's
+    /// five calls (`0x801F8548..0x801F85D4`), whose spray and its rings stand
+    /// under the shot and grow with its distance.
+    CameraFocusTrZScaled,
     /// The caster seat's position at the literal height `y`, with the zeroed
     /// angle trio the arm's prologue left on its stack: PROT 0913 arm 2 seats
     /// its two vortex records on the creature the installer `FUN_801F19EC`
@@ -1021,6 +1028,11 @@ pub struct AnchorSeats {
     pub party: [Option<ModuleSeat>; 3],
     /// The framing depth `ctx[+0x6D0]`, the scale PROT 0913 passes.
     pub depth: i16,
+    /// The camera focus pair as a world point, `-*(0x80089118)` /
+    /// `-*(0x80089120)`.
+    pub camera_focus_xz: [i16; 2],
+    /// The TR z global `*(0x800840C0)`, in its own (prescaled) units.
+    pub camera_tr_z: i32,
 }
 
 /// Resolve one spawn call's `(a0, a1)` - the position trio and the angle
@@ -1101,6 +1113,10 @@ pub fn spawn_anchor_point_with(
             )
         }
         SpawnAnchor::LiteralScaled { pos, rot, .. } => (pos, rot),
+        SpawnAnchor::CameraFocusTrZScaled => (
+            [seats.camera_focus_xz[0], 0, seats.camera_focus_xz[1]],
+            [0; 3],
+        ),
         SpawnAnchor::CasterUnturned { y } => {
             let c = seats.caster?;
             ([c.x, y, c.z], [0; 3])
@@ -1247,6 +1263,7 @@ pub fn spawn_anchor_scale(
             .filter(|&z| z > 0)
             .map_or(0x1000, |z| ((i32::from(z) << 8) / 0xA0) as u16),
         SpawnAnchor::LiteralScaled { scale, .. } => scale,
+        SpawnAnchor::CameraFocusTrZScaled => seats.camera_tr_z as u16,
         SpawnAnchor::ShotFocusScaled { scale } => scale,
         SpawnAnchor::CreatureScaled { scale } => scale,
         SpawnAnchor::VictimBodyGround { scale } => scale,
