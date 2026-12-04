@@ -167,3 +167,46 @@ fn the_pose_actor_stays_solid_under_its_own_close_up() {
     }
     assert!(checked > 0, "the results hold ran");
 }
+
+/// The results sequencer's passes are priced into the frame cost ring like
+/// any other battle frame (`FUN_80016B6C` measures every frame), so the
+/// win pose's commit - its bank record's `"ME"` decode on its pass - runs
+/// the pass after it at step `4` and the next fifteen at `3` while the
+/// clamped entry stays in the ring, as every PCSX-Redux end film reads.
+#[test]
+fn a_dear_results_pass_raises_the_step_through_the_ring() {
+    let mut w = world_in_a_battle();
+    assert!(w.trigger_scripted_battle(0) || w.trigger_scripted_battle(1));
+    for _ in 0..200 {
+        if w.mode == SceneMode::Battle {
+            break;
+        }
+        w.tick();
+    }
+    let mut seeded = false;
+    let mut steps = Vec::new();
+    for _ in 0..20_000 {
+        let in_results = matches!(
+            w.battle.victory.map(|s| s.phase),
+            Some(VictoryPhase::Results { .. })
+        );
+        if in_results && !seeded {
+            // A commit's decode, which the next priced pass takes.
+            w.battle.me_decode_work = 700;
+            seeded = true;
+        }
+        w.tick();
+        if w.mode != SceneMode::Battle || (seeded && w.battle.victory.is_none()) {
+            break;
+        }
+        if seeded && w.battle.pass_step() != 0 {
+            steps.push(w.battle.pass_step());
+        }
+    }
+    assert!(seeded, "the results hold ran");
+    // The dear pass's own frame, then four, then the clamp's fifteen threes.
+    let after: Vec<u8> = steps.iter().copied().skip(1).take(17).collect();
+    assert_eq!(after[0], 4, "{steps:?}");
+    assert!(after[1..16].iter().all(|&s| s == 3), "{steps:?}");
+    assert_eq!(after[16], 2, "{steps:?}");
+}

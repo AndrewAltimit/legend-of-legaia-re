@@ -393,6 +393,20 @@ impl World {
                 g.step(step);
             }
             self.tick_battle_end_sequence();
+            // The sequencer's passes are frames the pacer measures like any
+            // other: `FUN_80016B6C` stores each one's cost in the history
+            // whatever arm the frame driver ran. The win pose's commit
+            // decodes its bank record's `"ME"` stream on its pass (`jal
+            // 0x8002B28C` at `0x8004BCC8`), which runs that frame past the
+            // step-`4` edge: every PCSX-Redux end film reads the clamp
+            // `0x2BC` on the pose's commit pass, step `4` on the next and
+            // `3` for the fifteen behind it while the clamp sits in the
+            // ring. Unpriced, the hold ran at the fight's step throughout
+            // and closed two or three vsyncs ahead of retail's.
+            // REF: FUN_80016B6C, FUN_8004AD80
+            if step != 0 {
+                self.stage_pass_frame_cost();
+            }
             return None;
         }
 
