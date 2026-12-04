@@ -40,6 +40,21 @@ impl World {
     /// projects from ([`legaia_engine_effects::action_effect_script::MoveFxStreak`]).
     // REF: FUN_80047430 (the retail caller this substitutes for)
     pub(in crate::world) fn step_actor_effect_script(&mut self, i: usize, frame: i16) {
+        self.step_actor_effect_script_from(i, frame, None);
+    }
+
+    /// [`Self::step_actor_effect_script`] with the actor standing on `stand`
+    /// in place of its live position: the post-commit walk reads the
+    /// position ahead of the pass's back-off and root motion (the walks at
+    /// `0x80047BF0..0x80047C34` precede `0x80047C3C..0x80047E18`), which the
+    /// engine's pass has already stepped by the time it re-walks a commit.
+    // REF: FUN_80047430 (the post-commit walk ahead of the root motion)
+    pub(in crate::world) fn step_actor_effect_script_from(
+        &mut self,
+        i: usize,
+        frame: i16,
+        stand: Option<[i16; 3]>,
+    ) {
         use legaia_engine_effects::action_effect_script as fx;
         self.reseat_effect_follow_handle(i);
         let Some(actor) = self.actors.get(i) else {
@@ -52,13 +67,18 @@ impl World {
             return;
         }
         let frame = u8::try_from(frame.max(0)).unwrap_or(u8::MAX);
+        let stand = stand.unwrap_or([
+            actor.move_state.world_x,
+            actor.move_state.world_y,
+            actor.move_state.world_z,
+        ]);
         let script_actor = fx::EffectScriptActor {
             cursor: actor.battle_effect_cursor,
             facing: actor.battle.facing_angle,
             world: (
-                i32::from(actor.move_state.world_x),
-                i32::from(actor.move_state.world_y),
-                i32::from(actor.move_state.world_z),
+                i32::from(stand[0]),
+                i32::from(stand[1]),
+                i32::from(stand[2]),
             ),
             // Retail scales offsets by the render node's scale
             // (`actor[+0x22C][+0x72]`, `BattleActor::render_scale`): unity on
@@ -82,8 +102,8 @@ impl World {
                     let (ref_x, ref_z) =
                         self.battle_seat_of(usize::from(actor.battle.active_target));
                     legaia_engine_battle_vm::battle_approach::ApproachPose {
-                        x: actor.move_state.world_x,
-                        z: actor.move_state.world_z,
+                        x: stand[0],
+                        z: stand[2],
                         ref_x,
                         ref_z,
                     }

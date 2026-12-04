@@ -1998,6 +1998,19 @@ impl World {
             .filter(|&(_, moved)| moved)
             .map(|(k, _)| k)
             .collect();
+        // Where each body stands ahead of the pass's back-off and root
+        // motion, for the post-commit walk below.
+        let stood: Vec<[i16; 3]> = self
+            .actors
+            .iter()
+            .map(|a| {
+                [
+                    a.move_state.world_x,
+                    a.move_state.world_y,
+                    a.move_state.world_z,
+                ]
+            })
+            .collect();
         if hits {
             self.tick_battle_locomotion_dt(self.battle.anim_pass_vsyncs);
             self.fold_new_battle_events(events_before);
@@ -2046,7 +2059,14 @@ impl World {
             else {
                 continue;
             };
-            self.step_actor_effect_script(k, frame);
+            // The walk sits ahead of the node's back-off and root motion
+            // (`0x80047C3C..0x80047E18`), so the reaction's frame-0 records
+            // spawn where the body stood before the clip's first step:
+            // `tunnelb_mush_mush_strike`'s ray bursts stand at
+            // `(-113, -268, -58)`, `(-146, -268, -69)`, `(-178, -268, -84)`,
+            // each one knock-back step `(-15, -8)` short of the live pair
+            // the pass leaves.
+            self.step_actor_effect_script_from(k, frame, stood.get(k).copied());
             self.step_actor_anim_cues(k, frame);
         }
         // A commit this pass zeroed `ctx[+0x87C]` and its ramps on the spot
