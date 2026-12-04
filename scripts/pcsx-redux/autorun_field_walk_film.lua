@@ -38,7 +38,8 @@
 -- record's `+0x98` and `+0x00 - +0x04`), the sounding voice records as two
 -- 24-bit masks (`0x801CDB50 + i * 0x36`, `+0x6` non-zero; `mv` the score's,
 -- `cv` the cue slot's, owner `+0x10 == 0x21`), and the side-band slot's
--- request, acknowledge and stage (`0x8007BABC` / `0x8007BAA0` / `gp+0x748`).
+-- request, acknowledge and stage (`0x8007BABC` / `0x8007BAA0` / `gp+0x748`),
+-- then the sequence's volume (`+0x58`), which a decrescendo walks down.
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -106,7 +107,7 @@ local fh = assert(io.open(probe.out_path("walk_film.csv"), "w"))
 fh:write("vsync,x,y,z,prev_x,prev_z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z," ..
     "st_pitch,st_yaw,st_h,st_eye_x,st_eye_y,st_eye_z,offset_ease,cursor,rate,record,mode,rng," ..
     "ring_cur,frame_cost,step,talk,enc,cues," ..
-    "scene,word,req,loaded,sflags,stage,f_open,f_flags,f_off,mv,cv,side_req,side_ack,side_stage\n")
+    "scene,word,req,loaded,sflags,stage,f_open,f_flags,f_off,mv,cv,side_req,side_ack,side_stage,f_vol\n")
 
 local function scene_name()
     local out = {}
@@ -122,10 +123,11 @@ end
 local function music_cols()
     local seq = probe.read_u16(0x8007052C + 0xA) or 0
     local rec = probe.read_u32(0x801CD2C0 + (seq % 32) * 4) or 0
-    local flags, off = -1, -1
+    local flags, off, vol = -1, -1, -1
     if rec >= 0x80000000 and rec < 0x80200000 then
         flags = probe.read_u32(rec + 0x98) or -1
         off = (probe.read_u32(rec) or 0) - (probe.read_u32(rec + 4) or 0)
+        vol = probe.read_u16(rec + 0x58) or -1
     end
     local mv, cv = 0, 0
     for i = 0, 23 do
@@ -134,11 +136,11 @@ local function music_cols()
             if (probe.read_u16(r + 0x10) or 0) == 0x21 then cv = cv + 2 ^ i else mv = mv + 2 ^ i end
         end
     end
-    return string.format("%s,%d,%d,%d,%d,%d,%d,%d,%d,0x%06x,0x%06x,%d,%d,%d",
+    return string.format("%s,%d,%d,%d,%d,%d,%d,%d,%d,0x%06x,0x%06x,%d,%d,%d,%d",
         scene_name(), s32(0x8007BAC8), s32(0x8007BAB8), s32(0x8007BA9C),
         probe.read_u32(0x8007B750) or 0, probe.read_u32(0x8007BA5C) or 0,
         probe.read_u16(0x8007052C + 8) or 0, flags, off, mv, cv,
-        s32(0x8007BABC), s32(0x8007BAA0), probe.read_u32(0x8007BA60) or 0)
+        s32(0x8007BABC), s32(0x8007BAA0), probe.read_u32(0x8007BA60) or 0, vol)
 end
 
 local afh = assert(io.open(probe.out_path("walk_film_actors.csv"), "w"))

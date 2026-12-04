@@ -168,9 +168,10 @@ def music_events(rows, key, retail, until=None):
     """The music's edges off one side's rows, as `(kind, vsync, value)`.
 
     `word`: the track word changed. `swap`: the poller's pair parted (a load
-    began). `close` / `attach`: the field source closed, and took a track
-    (retail's source word `+0x8`, with the requested index as the value; the
-    engine's attached track, the id). `key`: the score's first key-on after
+    began). `close`: the field source closed (retail's source word `+0x8`;
+    the engine's attached track gone). `attach`: it plays a track (retail's
+    source open with its sequence's play flag up, the requested index as the
+    value; the engine's attached track, the id). `key`: the score's first key-on after
     an attach. `side` / `ack`: the side-band pair parted and levelled.
     `cuekey`: a cue voice keyed (retail: a voice record of owner `0x21` newly
     sounding, a record that drops for a vsync and returns counted once; the
@@ -183,11 +184,15 @@ def music_events(rows, key, retail, until=None):
         if until is not None and v >= until:
             break
         if retail:
+            # The source opens on the poller's install and plays from its
+            # re-attach a frame on (the sequence's play flag, `+0x98` bit 0).
             cur = dict(word=r["word"], apart=r["req"] != r["loaded"], track=r["req"] if r["f_open"] else -1,
-                       open=bool(r["f_open"]), mv=mask(r["mv"]), cv=mask(r["cv"]),
+                       open=bool(r["f_open"]), play=bool(r["f_open"]) and r["f_flags"] > 0 and bool(r["f_flags"] & 1),
+                       mv=mask(r["mv"]), cv=mask(r["cv"]),
                        side=r["side_req"] != r["side_ack"], sreq=r["side_req"])
         else:
             cur = dict(word=r["word"], apart=bool(r["swap"]), track=r["track"], open=r["track"] != -1,
+                       play=r["track"] != -1,
                        mv=mask(r["mv"]), cv=mask(r["cv"]), side=r["side_req"] != r["side_ack"], sreq=r["side_req"])
         if prev is None:
             ev.append(("start", v, f"word {cur['word']} track {cur['track']} voices {bin(cur['mv']).count('1')}"))
@@ -199,7 +204,7 @@ def music_events(rows, key, retail, until=None):
             ev.append(("swap", v, ""))
         if prev["open"] and not cur["open"]:
             ev.append(("close", v, ""))
-        elif cur["open"] and (not prev["open"] or (not retail and cur["track"] != prev["track"])):
+        if cur["play"] and (not prev["play"] or (not retail and cur["track"] != prev["track"])):
             ev.append(("attach", v, cur["track"]))
             await_key = True
         keyed = (r["mk"] > 0) if not retail else bool(cur["mv"] & ~prev["mv"])

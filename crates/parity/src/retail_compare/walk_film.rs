@@ -419,7 +419,7 @@ impl WalkFilm {
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
         writeln!(
             f,
-            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack"
+            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol"
         )?;
         // A placement's flat MAN index is its channel slot past the scene's
         // partition-0 count, which is the scene's own: a film that crosses a
@@ -876,16 +876,17 @@ impl WalkFilm {
                             ids.join(";")
                         };
                         format!(
-                            "{word},{},{},{swap},{},{},{:#08x},{:#08x},{fired},{side_req},{side_ack}",
+                            "{word},{},{},{swap},{},{},{:#08x},{:#08x},{fired},{side_req},{side_ack},{}",
                             a.track.map_or(-1, i32::from),
                             u8::from(a.playing),
                             a.bgm_keys,
                             a.sfx_keys,
                             a.bgm_mask,
                             a.sfx_mask,
+                            a.vol,
                         )
                     }
-                    None => format!("{word},-1,-1,{swap},-1,-1,-,-,-,{side_req},{side_ack}"),
+                    None => format!("{word},-1,-1,{swap},-1,-1,-,-,-,{side_req},{side_ack},-1"),
                 }
             };
             let world = &session.host.world;

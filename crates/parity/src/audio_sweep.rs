@@ -522,6 +522,8 @@ pub(crate) struct FilmAudio {
     /// The attached track, and whether its sequence plays.
     pub track: Option<u16>,
     pub playing: bool,
+    /// The sequence's volume (retail's `+0x58`), `-1` with none attached.
+    pub vol: i32,
 }
 
 /// One walk-film tick of the audio a play host runs: the audio frame (or the
@@ -575,12 +577,9 @@ pub(crate) fn film_frame<S: AudioSink>(
             }
         }
     });
-    out.track = d
-        .audio()
-        .sequencer_progress()
-        .is_some()
-        .then_some(d.last_started)
-        .flatten();
+    let prog = d.audio().sequencer_progress();
+    out.vol = prog.as_ref().map_or(-1, |p| i32::from(p.master_vol));
+    out.track = prog.is_some().then_some(d.last_started).flatten();
     out.playing = d.is_playing();
     Some(out)
 }
