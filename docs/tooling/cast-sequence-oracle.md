@@ -2490,7 +2490,11 @@ Both sides also write `sfx.csv`, one row per sound cue played:
   outside the drainer are the emitter arm and four minigame overlays, so no battle
   voice is keyed around the ring. A CD-XA voice clip (`FUN_8003D53C`) is not a ring
   cue and is scored apart: a `--sfx-callers` recording's dispatcher rows at `id >= 0x100`
-  against the engine's `xa.csv`, under **CD-XA clips** in the report.
+  against the engine's `xa.csv`, under **CD-XA clips** in the report. An art's shout
+  is outside that count on the retail side: the selector `FUN_8004C140` starts its
+  clip itself (`FUN_8003D53C` from `0x8004C464`), past the dispatcher, so an engine
+  shout reads as an extra there. [`autorun_arts_voice_cue.lua`](../../scripts/pcsx-redux/autorun_arts_voice_cue.lua)
+  hooks the starter and settles one.
 - **Engine.** The recorder reads the audio director's command record each
   tick: the cues that came due (`SfxDue` off the delay scheduler, `RingDue`
   off the retail ring, `SfxNow`). The driver drops the child's `--no-audio`

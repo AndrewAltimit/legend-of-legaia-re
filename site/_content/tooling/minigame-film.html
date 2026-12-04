@@ -93,6 +93,11 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
   <p><code>--set hub</code> from <code>minigame_muscle_dome_retail_welcome</code>, hands off: the contest hub's arm byte <code>0x801D1A78</code> and its counter family (<code>0x801D1A70</code>, <code>0x801D1A7C..0x801D1A8C</code>) agree on every game frame from the Welcome hold through the ROUND card's fade-out, and the hub hands the leg over on the same vsync. The engine's own scene mode rides along as an engine-only <code>emode</code> column: retail spends the vsyncs after the hand-over in game mode <code>0x14</code> before the fight's <code>0x15</code>, while the engine enters the fight on the hand-over tick.</p>
 </section>
 
+<section class="doc-section" id="the-muscle-dome-fight" data-doc="the-muscle-dome-fight">
+  <h2>The Muscle Dome fight</h2>
+  <p>A leg of the contest is a battle, so its film is the <a href="cast-sequence-oracle.html">cast-sequence oracle</a>'s: <code>cast-sequence.py --physical --state minigame_muscle_dome_retail_red_piura_vahn_strike</code> films Vahn's string from the mid-swing state through the Tornado Flame finisher and the downed Red Piura, frame by frame with the picture, the cue ring and the <code>rand()</code> word. The picture reads a mean <code>.998</code> over the film's pairs, the <code>rand()</code> word agrees on every pair and every ring cue lands inside the tolerance. The film's low pairs are its last: retail still draws the downed monster's name plate there.</p>
+</section>
+
 <section class="doc-section" id="the-fishing-replay" data-doc="the-fishing-replay">
   <h2>The fishing replay</h2>
   <p><code>--set fishing --replay</code> records a catch from <code>minigame_fishing_retail_shore</code> with Cross driven closed-loop on the fishing globals (<code>LEGAIA_FILM_POLICY=fishing_catch</code>: tap on the shore, lock the meter at <code>0xF00</code>, pump the cadence, then hold under the tension band). The engine side then ticks the pond once per retail game frame on that frame's step and pad words instead of running its own clock (<code>LEGAIA_RC_MINIGAME_FILM_REPLAY</code>), then runs the venue's actor frame on the same step, whose re-target roll and catch trail draw from the pond's <code>rand()</code> stream.</p>

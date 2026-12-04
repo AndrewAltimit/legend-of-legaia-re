@@ -108,6 +108,16 @@ along as an engine-only `emode` column: retail spends the vsyncs after the hand-
 in game mode `0x14` before the fight's `0x15`, while the engine enters the fight on the
 hand-over tick.
 
+## The Muscle Dome fight
+
+A leg of the contest is a battle, so its film is the [cast-sequence oracle](cast-sequence-oracle.md)'s:
+`cast-sequence.py --physical --state minigame_muscle_dome_retail_red_piura_vahn_strike --hit-trace --strike-deal --sfx-callers`
+films Vahn's string from the mid-swing state through the Tornado Flame finisher and
+the downed Red Piura, frame by frame with the picture, the cue ring and the `rand()`
+word. The picture reads a mean `.998` over the film's pairs, the `rand()` word agrees
+on every pair and every ring cue lands inside the tolerance. The film's low pairs are
+its last: retail still draws the downed monster's name plate there.
+
 ## The fishing replay
 
 `--set fishing --replay` records a catch from `minigame_fishing_retail_shore` with
