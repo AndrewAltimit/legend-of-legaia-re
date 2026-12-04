@@ -181,7 +181,7 @@ Flags worth knowing:
 | `LEGAIA_SEAT_DRIVE_SEEK=<vsyncs>` (engine child) | Every seek of the cast drive takes this many vsyncs in place of the modelled law; the driver passes `2` ([the drive seek seat](#the-drive-seek-seat)) |
 | `LEGAIA_SEAT_CREATURE_RESTAGE=1` (engine child) | The state's bare creature seat holds a stage bump an earlier cast of its battle left (`+0x1DC` bit 0 of seat 7), which the next creature's first tick commits on ([the golem's rate](../subsystems/cast-module.md#prot-0964-element-change-rogue-wind--thunder--flame)). The driver reads the byte off the recording's state and sets it; the replay's fresh fight has played no such cast |
 | `LEGAIA_SEAT_VRAM_RECTS_LEAD=<vsyncs>` (engine child) | The vsyncs from the state's instant to the recording's first row, where the seeded VRAM rects land: each seeded rect a live every-pass stage scroller animates is rolled on by them ([Doomsday's backdrop](#a-low-part-shared-by-many-films-is-the-steps)) |
-| `LEGAIA_SEAT_BODY_PAIRS=slot:x:z,..` (engine child) | A `--physical` film's body pairs `+0x3C` / `+0x40` as the state's RAM holds them, on engine slots, seated on the gate: the pass the gate opens reads them before the draw decodes the seated poses ([the Ogre's shot](#a-capture-modules-arm-frames-on-the-states-body-pair)) |
+| `LEGAIA_SEAT_BODY_PAIRS=slot:x:z[:y],..` (engine child) | A `--physical` film's body pairs `+0x3C` / `+0x40` as the state's RAM holds them, with the display height `+0x3E`, on engine slots, seated on the gate: the pass the gate opens reads them before the draw decodes the seated poses ([the Ogre's shot](#a-capture-modules-arm-frames-on-the-states-body-pair)) |
 | `LEGAIA_SEAT_STAGE_CYCLERS=x:y:w:h:H:S:V:rH:rS:rV:gate:pc:wait:l88:l8a:c8c:c8e:lead[:texels][,..]` (engine child) | The mode-3 HSV cyclers the state holds armed, read off the nine move-VM lists at `0x8007C34C`: rect, adds, rates, gate, the program's place, the vsyncs to the cast begin and the inline capture ([Doomsday's backdrop](#a-low-part-shared-by-many-films-is-the-steps)) |
 | `LEGAIA_SEAT_SEED_MP_UNPAID=1` (engine child) | The seeded cast has not paid its MP: the seed credits no price back, and the `0x28` debit wraps on the state's MP as retail's does ([below](#the-casters-mp)). The driver sets it on every non-physical film |
 | `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>` (engine child) | The recording drive's seek into the first `summon.dat` slot; the driver passes `0` ([the side-band read](#the-side-band-reads-seek)), `--engine-env` overrides it |
@@ -2930,6 +2930,14 @@ state's RAM on the gate (`LEGAIA_SEAT_BODY_PAIRS`, `state_body_pairs`); the focu
 `(-783, -567)`, `(-795, -619)`, `(-801, -671)`, `(-801, -681)` on both sides and the film
 reads `.989` on retail's steps where it read `.953`. The two pairs left low are the film's
 first, the state's displayed frame against the gate's.
+
+The seat carries the display height `+0x3E` too, which the same decode stores
+(`0x8004A430..0x8004A458`). A body a module hid before the state was taken is not drawn, so
+it holds the whole trio it last drew with: `battle_vozz_gizam_water_column_mid_cast` stands
+after arm 0 hid Noa, her trio frozen on `(988, -200, 443)` while her idle runs on, and arm 2's
+cut frames TR y `1200` (`-6 * -200`). The engine holds a skipped body's height with its pair
+(`BattleActor::seat_height`); off the live pose the cut read `1224`, and held on the replay's own
+hide it read `1170`. Seated, arms 2 to 4 hold retail's TR y to the unit.
 
 The three kind-`5` parts retail spawns on the party at phase `12` (`0x801F5484`, at
 `(6, -359, 177)`, `(-291, -324, 50)`, `(296, -402, 195)`) are not missing: the engine spawns

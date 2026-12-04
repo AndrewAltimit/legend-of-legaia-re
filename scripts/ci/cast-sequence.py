@@ -751,11 +751,14 @@ def state_body_pairs(out: Path) -> str | None:
             continue
         if seat < 3 and int.from_bytes(ram[a - RAM_BASE + 0x14E:a - RAM_BASE + 0x150], "little") == 0:
             continue
-        pairs[seat] = (s16(a + 0x3C), s16(a + 0x40))
+        pairs[seat] = (s16(a + 0x3C), s16(a + 0x40), s16(a + 0x3E))
     pc = max(1, sum(1 for s in pairs if s < 3))
     # A seat no pose has decoded holds a zero pair (an empty monster slot).
-    pairs = {s: p for s, p in pairs.items() if p != (0, 0)}
-    return ",".join(f"{s if s < 3 else pc + s - 3}:{x}:{z}" for s, (x, z) in sorted(pairs.items())) or None
+    pairs = {s: p for s, p in pairs.items() if p[:2] != (0, 0)}
+    # The display height `+0x3E` rides with the pair: the same decode stores
+    # it, and a body a module hid before the state holds the trio it last drew
+    # with (Water Column's victim, whose arm-2 cut frames on that height).
+    return ",".join(f"{s if s < 3 else pc + s - 3}:{x}:{z}:{y}" for s, (x, z, y) in sorted(pairs.items())) or None
 
 
 def state_rand_word(out: Path) -> int | None:

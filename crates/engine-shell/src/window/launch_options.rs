@@ -5,6 +5,11 @@
 use super::*;
 use legaia_engine_cheats::cheats::WorldCheats;
 
+/// One `LEGAIA_SEAT_BODY_PAIRS` entry: `(slot, x, z, y)`, the body pair
+/// `+0x3C` / `+0x40` and, when the capture carries it, the display height
+/// `+0x3E`.
+pub type BodyPairSeat = (usize, i16, i16, Option<i16>);
+
 /// The launch's fidelity switches: which of the port's enhancements this
 /// session runs with. One value, so "retail-faithful" has one definition on
 /// the command line ([`Self::retail`], the `--retail` flag) instead of a
@@ -891,10 +896,12 @@ pub struct ScreenshotConfig {
     /// frame, which a film never reaches), a spell film's from retail's cast
     /// begin on the engine's (the replay's fresh fight idled them on its own
     /// phases). Loops only. Taken once.
-    /// `LEGAIA_SEAT_BODY_PAIRS=slot:x:z,...` (a `--physical` film): every
+    /// `LEGAIA_SEAT_BODY_PAIRS=slot:x:z[:y],...` (a `--physical` film): every
     /// body's pair `+0x3C` / `+0x40` as the state's RAM holds it, on engine
-    /// slots, seated on the gate with the clips. Taken once.
-    pub seat_body_pairs: std::cell::Cell<Option<Vec<(usize, i16, i16)>>>,
+    /// slots, seated on the gate with the clips, and its display height
+    /// `+0x3E` when the entry carries one (a body a module hid before the
+    /// state keeps the trio it last drew with). Taken once.
+    pub seat_body_pairs: std::cell::Cell<Option<Vec<BodyPairSeat>>>,
     pub cast_seq_seat_clips:
         std::cell::Cell<Option<Vec<legaia_engine_capture::clip_cursors::ClipCursorSeed>>>,
     /// `LEGAIA_CAPTURE_RETAKE_ENTRY=1`: a monster's capture-band gate under
@@ -1918,6 +1925,7 @@ impl ScreenshotConfig {
                                 f.next()?.parse().ok()?,
                                 f.next()?.parse().ok()?,
                                 f.next()?.parse().ok()?,
+                                f.next().and_then(|y| y.parse().ok()),
                             ))
                         })
                         .collect()

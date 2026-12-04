@@ -574,6 +574,12 @@ pub struct BattleActor {
     /// together with the live pair. `None` = not seated yet - hosts fall back
     /// to the live position.
     pub seat: Option<(i16, i16)>,
+    /// `+0x3E` - the display height the same decode stores beside the body
+    /// pair (`0x8004A430..0x8004A458`), as the last drawn frame left it.
+    pub seat_height: Option<i16>,
+    /// The last body-pair store skipped this actor (hidden, or behind the
+    /// lens): its display trio is the one it last drew with, height included.
+    pub seat_held: bool,
     /// `+0x1D9` - current anim ID (read-only here; written by the animation
     /// system).
     pub current_anim: u8,

@@ -204,6 +204,8 @@ impl World {
         // (`World::tick_battle_locomotion`).
         for a in self.actors.iter_mut() {
             a.battle.seat = None;
+            a.battle.seat_height = None;
+            a.battle.seat_held = false;
         }
         // The monster seats' ailments die with their combatants: retail builds
         // each battle's monster actors afresh, and the tracker is indexed by
@@ -555,6 +557,8 @@ impl World {
         }
         for a in self.actors.iter_mut() {
             a.battle.seat = None;
+            a.battle.seat_height = None;
+            a.battle.seat_held = false;
         }
         if self.battle.return_mode == SceneMode::MuscleDome {
             // An abandoned dome leg leaves the arena with its leg undecided;
