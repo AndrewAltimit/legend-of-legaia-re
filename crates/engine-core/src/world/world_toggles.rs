@@ -268,9 +268,9 @@ pub struct WorldToggles {
     pub battle_leaf_grid_walk: bool,
     /// A leaf-priced battle frame's weapon trails cost the sweep driver's
     /// capture walk and band calls at their own cycles, in place of the
-    /// fitted price a packet (`frame_clock::leaf_trail_sweep_work`). Off by
-    /// default; a native session raises it from
-    /// `LEGAIA_BATTLE_LEAF_TRAIL_SWEEP=1`.
+    /// fitted price a packet (`frame_clock::leaf_trail_sweep_work`). On by
+    /// default; a native session lowers it from
+    /// `LEGAIA_BATTLE_LEAF_TRAIL_SWEEP=0`.
     pub battle_leaf_trail_sweep: bool,
     /// An arts shout's polls end where retail's stop watch pauses the drive:
     /// the window runs from the read the seek opens to the `Pause`, the
@@ -313,8 +313,10 @@ pub struct WorldToggles {
     pub battle_leaf_part_walk: bool,
     /// Under [`Self::battle_census_retail_culls`], each effect node's kind-4
     /// ring build priced at the builder's own cycles
-    /// (`frame_clock::leaf_build_work`). The session sets it either way from
-    /// `LEGAIA_BATTLE_LEAF_BUILDS`.
+    /// (`frame_clock::leaf_build_work`). On by default: with the trail's
+    /// sweep it lands Frost Breath's return on retail's step and lifts the
+    /// arts' and enemy casts' step agreement, no film falling past `.01`.
+    /// The session sets it either way from `LEGAIA_BATTLE_LEAF_BUILDS`.
     pub battle_leaf_builds: bool,
     /// The battle census walks an effect part whose `+0x42` is raised
     /// through the table renderer's price (the actor render's far arm,
@@ -966,14 +968,14 @@ impl WorldToggles {
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
             battle_leaf_grid_walk: true,
-            battle_leaf_trail_sweep: false,
+            battle_leaf_trail_sweep: true,
             battle_arts_shout_window: true,
             battle_arts_shout_ratio_milli:
                 legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI,
             battle_leaf_walker: true,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
-            battle_leaf_builds: false,
+            battle_leaf_builds: true,
             battle_far_arm_parts: false,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
