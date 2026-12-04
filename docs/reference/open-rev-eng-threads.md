@@ -71,6 +71,12 @@ once is the cheapest place to look for a claim that is still wrong. The list
 stays short: an older correction leaves it and keeps its row in the
 [settled](re-settled-threads.md) or [falsified](re-do-not-re-walk.md) register.
 
+- **A semi-transparent quad links at its four corners' mean, not at each
+  triangle's centroid.** The blend pass read the centroid as "the GTE avg-Z the
+  table bins on"; the quad leaf `FUN_80043C6C` runs `AVSZ4` over all four
+  saturated `SZ` (`0x80043D58`), so a split quad's halves share one key. On
+  Mystic Shield's degenerate fan quads the centroid sorted the pit over the smoke
+  ([renderer port](../subsystems/renderer-port.md#the-battle-sorts-by-each-primitives-link)).
 - **Zenoir's creature cannot step over its victim.** The step-over reading took
   the range window as the victim's size alone (`14 * 16`, 448 across) against a
   510-unit stride. `FUN_8004E2F0(7, victim)` also sums the creature's size, read
