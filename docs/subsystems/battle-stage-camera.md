@@ -4442,6 +4442,26 @@ the step each arm spends the most vsyncs on. Measured against that and three oth
   passes for retail's `22` / `29` / `88` / `72` / `52`. A flat lift of the frames on a
   rung's edge would be wrong on Zenoir's arm 7, an edge run that reads `3` on both, and the
   engine's own seats cannot gate it: all three members stand hidden through the band.
+- **What the full party adds is its bodies' ticks, stretched by the stop watch.** Hidden
+  members still tick. Priced by the retail runner (`retail-exec battle-cost --mode parts`
+  and `--mode spans`) on states from inside Barra's arm 3, the lone caster's
+  (`party_basic_attack_vs_gobu_gobu`) and Gala's on `battle_kor_spoon_strike` link the same
+  primitives and call every routine as often, except inside the actor-list tick
+  `FUN_8002519C`. There the battle anim tick `FUN_80047430` runs once a body (`2` calls
+  against `5`): about `3700` cycles a monster's, `7600` a party member's, which runs the
+  facial animator `FUN_8004C7B4` inside it (`1` call against `3`), whose eye and mouth
+  MoveImages queue GPU transfers (`FUN_8005A1C0`, `2` against `6`). Two more members and a
+  second monster are `8` to `9` hblanks of interrupt-free work a frame. A voiced arm stretches it: a `--cd-trace` recording of each
+  cast reads the stop watch's polls at `.64` to `.67` of every frame of arms 3 to 6 on both
+  sides, so the frame's work is about a third of its cost. Read that way, the work runs
+  `84` / `95` hblanks a frame on arm 4 (lone / full) and `218` / `224` on arm 6, and the
+  costs `235` / `277` and `610` / `630`. The dear arms are the voiced arms whose small
+  work term the stretch carries across a rung. Arm 3's first frames add the fight's stage
+  besides (the kor walls link `134` primitives on leaf `0x80045584` where `map01`'s sky
+  links `42`), which is the stage, not the party. On a console the polls take about `.065`
+  of the CPU ([the stop watch](#the-cd-stop-watch)), so there a full party adds about the
+  bare work. The engine holds the counts (bodies on the field, party members), but its arm
+  tables carry rungs, not costs, so it has no base to add the term to.
 - **A longer fight runs an arm past its recording.** Gimard's arm 12 on
   `battle_kor_spoon_strike` runs `173` frames, its tail at step `2` (about `278` hblanks).
   The lone arm closes after `67` frames on one `209`-hblank frame, and that row stands for
