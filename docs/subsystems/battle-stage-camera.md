@@ -2393,7 +2393,7 @@ draws, the template tick) another `26000`. Grade `capture` (runner) for the coun
 **The second blank's gap.** A ring entry counts the hblanks from one `VSync` return to the
 frame's end, interrupts in, and a vertical blank's interrupt is a step in it, not a slope.
 Over the arts and strike recordings (`87` films, every frame's entry) no frame costs `514`
-to `526` hblanks, bar five strays, with seven to twenty frames at every value from `480` to
+to `526` hblanks, bar five strays, with five to twenty frames at every value from `480` to
 `513` and from `527` up: the second blank lands `514` into the window, `263 * 2` less the
 dozen hblanks the blank the frame opened on had already spent before `VSync` stored its
 base, and its handler adds the thirteen the gap is wide (`derived_cost::VBLANK_IRQ_CYCLES`
@@ -2405,8 +2405,8 @@ frame of `511..513` is the only step-`3` frame that has taken one interrupt. Fro
 `513`, `532`, `532`, `527`, `512`, `528`: a work of `509..519` with the second interrupt on
 the frames past `513`. The census prices them `508..511`, three to eight hblanks under, and
 a term worth two hblanks either way decides the step: the HUD term takes two off (the
-strike's HUD links `77` packets on the port and `67` hblanks' worth on the retail
-interpreter, both under the level the intercept holds) and the film falls `.022`; the list
+strike's HUD links `77` packets on the port and the interpreter's template tick costs `67`
+packets' worth, both under the level the intercept holds) and the film falls `.022`; the list
 walk puts four back over the thirteen live parts of those frames, where the interpreter
 reads the walk `FUN_8001ADA4` at `35832` cycles against `4518` with none live, `1.12` hblanks
 a part.
