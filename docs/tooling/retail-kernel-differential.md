@@ -2481,7 +2481,4 @@ never closed the gate, and now runs the swap poller's second-slot walk on the vs
 SM's setup states (`setup_yaw`: the prologue to its first call, the wait arm whole) turn the camera
 yaw as `setup_state_yaw_step` does, and found the orbit of `0x00` / `0x0B` skipped under the Battle
 Camera option's Far, which the camera had turned regardless. The pictogram emitter's block-CLUT bit,
-run over the plain element badges, agrees with the atlas bake. The interact probe under its caller's
-rule, with people and placed objects around one probe point in a `World` and in retail's list
-(`interact_probe`), found the touch posted on the last actor boxed, whatever its class, where the port
-answered with the person first and with the nearest object of the interact class.
+run over the plain element badges, agrees with the atlas bake.
