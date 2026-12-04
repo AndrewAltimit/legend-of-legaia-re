@@ -579,13 +579,29 @@ pub fn template_cycles(packets: u32) -> u64 {
         + u64::from(packets.saturating_sub(TEMPLATE_KNEE_PACKETS)) * u64::from(TEMPLATE_CYCLES.2)
 }
 
+/// The streak ribbon `FUN_801E1D98`: `(a call, a packet it links)` in
+/// cycles, its BIOS `rand()` draws inside (seven words with the bottom
+/// segment's packet, four with each one above it, `55` cycles a draw). The
+/// interpreter reads a frame's calls at exactly `758 * calls + 472 * packets`
+/// on Thunder Blast's bolts (`battle_jou_theeder_v3_thunder_blast_mid_cast`,
+/// twelve calls over `48`, `40` and `36` packets, eight over `28`) and
+/// Thunder Burst's (`battle_jou_viguro_v3_thunder_burst_mid_cast`, sixteen
+/// over `52` and `56`, twelve over `44`). A ribbon priced as linked
+/// triangles stood at two fifths of that, `7.6` hblanks short on a
+/// twelve-bolt frame.
+pub const RIBBON_CYCLES: (u32, u32) = (758, 472);
+
 /// A census-priced battle frame on this table.
 pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
     let g = &u.grounded;
-    // The swept bands that are not a weapon trail's (a streak's, a
-    // ribbon's) keep a linked triangle's price a packet.
-    let other_bands = u.trail_packets.saturating_sub(u.weapon_trail_packets);
+    // The streak ribbon's calls and packets at its own law; the swept
+    // bands that are neither a weapon trail's nor a ribbon's (the move-FX
+    // afterimage) keep a linked triangle's price a packet.
+    let other_bands = u
+        .trail_packets
+        .saturating_sub(u.weapon_trail_packets)
+        .saturating_sub(u.ribbon_packets);
     let mut t = GroundedTerms {
         prims: u64::from(u.prims.path_cycles),
         dispatch: c(u.objects, DISPATCH_CALL_CYCLES) + c(u.prims.groups, DISPATCH_GROUP_CYCLES),
@@ -600,6 +616,8 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
         },
         trails: u64::from(u.trail_sweep_cycles)
             + c(u.weapon_trail_packets / 2, dc::TRAIL_BAND_CYCLES)
+            + c(u.ribbon_calls, RIBBON_CYCLES.0)
+            + c(u.ribbon_packets, RIBBON_CYCLES.1)
             + c(other_bands, dc::TRI_LINKED_CYCLES),
         floor: dc::floor_walk_cycles(u),
         ticks: {
@@ -639,6 +657,26 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The streak ribbon on the interpreter's own reading of Thunder
+    /// Blast's bolts: twelve calls over `36` packets cost `26088` cycles; a
+    /// swept band that is no ribbon's keeps a linked triangle's price.
+    #[test]
+    fn a_ribbon_costs_its_calls_and_packets() {
+        let mut u = DerivedUnits {
+            trail_packets: 36,
+            ribbon_calls: 12,
+            ribbon_packets: 36,
+            ..Default::default()
+        };
+        let w = GroundedWorld::default();
+        assert_eq!(frame_terms(&u, &w).trails, 26088);
+        u.trail_packets = 40;
+        assert_eq!(
+            frame_terms(&u, &w).trails,
+            26088 + 4 * u64::from(dc::TRI_LINKED_CYCLES)
+        );
+    }
 
     /// The test's exits on the runner's own counts: kind 18's off-screen
     /// passes run `226` (top), `232` (bottom, first corner), `256` (left)

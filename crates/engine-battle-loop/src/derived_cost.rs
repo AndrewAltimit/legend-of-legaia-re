@@ -550,6 +550,13 @@ pub struct DerivedUnits {
     /// Of [`Self::trail_packets`], the weapon trails' own: two a call of the
     /// band emitter `FUN_800485BC`.
     pub weapon_trail_packets: u32,
+    /// The streak ribbon `FUN_801E1D98`'s calls this frame (a cast ring's
+    /// points, a homing flight's bolts, Gala's clip-tag ribbon, the move-FX
+    /// streak's ribbon arm) and, of [`Self::trail_packets`], the packets they
+    /// link; priced by the grounded table ([`crate::grounded_cost`]).
+    pub ribbon_calls: u32,
+    /// See [`Self::ribbon_calls`].
+    pub ribbon_packets: u32,
     /// The weapon-trail sweeps' capture walks in cycles
     /// ([`trail_sweep_cycles`]): every pose the sweep driver `FUN_80048310`
     /// decodes again this frame.

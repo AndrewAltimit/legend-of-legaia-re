@@ -1093,9 +1093,12 @@ pub fn battle_link_count(
                     legaia_engine_battle_loop::derived_cost::trail_sweep_cycles(*objects, cursors)
                 })
                 .sum();
-        out.trails = (weapon
-            + move_fx_streak_quads(world, &actor_cam).len()
-            + cast_ribbon_prims(world, &actor_cam, ot).len()) as u32;
+        let streak = move_fx_streak_quads(world, &actor_cam).len();
+        let ring = cast_ribbon_prims(world, &actor_cam, ot).len();
+        out.trails = (weapon + streak + ring) as u32;
+        let (calls, packets) = ribbon_work(world, ring as u32);
+        units.ribbon_calls = calls;
+        units.ribbon_packets = packets;
     }
     units.trail_packets = out.trails;
     units.floor_clip_prims = out.floor_clip_walk;
@@ -1106,6 +1109,37 @@ pub fn battle_link_count(
 /// The effects' packets: each part and effect model through the library mesh
 /// it draws, under its own model and winding rule; each draw-kind-4 node's
 /// quads.
+/// The streak ribbon `FUN_801E1D98`'s calls this frame and the packets
+/// they link: a call a point of the cast ring and of a homing flight's bolts
+/// (`ring_packets`, [`cast_ribbon_prims`]'s count), Gala's clip-tag ribbon,
+/// and the move-FX streak's four when its loop takes the ribbon arm (a
+/// monster acting, or a party member's counter under `0x201`; at `0x281` and
+/// over a party member's pass calls the afterimage `FUN_801E1AB0` once).
+///
+/// [`cast_ribbon_prims`]: legaia_engine_world_views::screen_passes::cast_ribbon_prims
+fn ribbon_work(world: &World, ring_packets: u32) -> (u32, u32) {
+    let ring_calls: u32 = [world.battle.cast_ribbons, world.battle.flight_ribbons]
+        .iter()
+        .flatten()
+        .map(|r| u32::from(r.count))
+        .sum();
+    let (mut calls, mut packets) = (ring_calls, ring_packets);
+    if let Some(q) = world.battle.clip_ribbon_quads.as_ref() {
+        calls += 1;
+        packets += q.len() as u32;
+    }
+    if let Some(q) = world.battle.move_fx_streak_quads.as_ref() {
+        let party = world
+            .battle_seat_map()
+            .is_party(world.battle_ctx.active_actor);
+        if !q.is_empty() && !(party && world.casting.move_fx_streak.counter_word >= 0x281) {
+            calls += 4;
+            packets += q.len() as u32;
+        }
+    }
+    (calls, packets)
+}
+
 fn count_effects(
     world: &World,
     geom: &BattleLinkGeometry,
