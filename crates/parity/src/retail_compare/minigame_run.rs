@@ -1072,6 +1072,23 @@ pub(super) fn run_minigame(
             return;
         }
     };
+    // The film's picture channel, when it names shots and the run has the
+    // image child (`--images`).
+    if let (Some(film), Some(exe), Some(save)) =
+        (film.as_ref(), opts.engine_exe, retail.seed_save().as_ref())
+        && let Err(e) = film.shoot(
+            exe,
+            opts.extracted,
+            &departure,
+            &mg,
+            engine.reached.unwrap_or(0),
+            WARP_TICK,
+            retail.rand_seed,
+            save,
+        )
+    {
+        eprintln!("minigame film shots: {e:#}");
+    }
     let mut ch = BTreeMap::new();
     let mode_ok = mg
         .minigame()

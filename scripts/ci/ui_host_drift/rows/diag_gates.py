@@ -96,6 +96,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_HIDE", "additive": False, "note": "leave the cast scene's parts seated from these record VAs out of the draw lists, to name the part a film frame shows; draws less, never more"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR", "additive": False, "note": "cast film: seat the caster's clip and cursor on the cast begin; draws nothing"},
     {"env": "LEGAIA_DIAG_BATTLE_SPECIAL_WORD", "additive": False, "note": "retail-compare image child, a Muscle Dome leg's state: stamp the special-battle word the arena session holds, so the fight's spoils gates read it; draws less (no result window), never more"},
+    {"env": "LEGAIA_DIAG_SLOT_SEAT", "additive": False, "note": "minigame film's picture child: stand the slot machine on the capture's generators and animation counter at one tick; draws nothing of its own"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS", "additive": False, "note": "cast film: seat every other body's loop clip and cursor (a gate film off the state's RAM on the gate, a spell film off retail's begin row on the begin); draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ caster seat filter; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_PRE", "additive": False, "note": "beside a gate-started LEGAIA_DIAG_CAST_SEQ, print the acting seat's walk-in line per tick before the gate (the engine half of the probe's pre.csv); draws nothing"},

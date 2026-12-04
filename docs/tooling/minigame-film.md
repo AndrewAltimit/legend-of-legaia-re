@@ -116,6 +116,24 @@ every vsync, and every reel-stop and tally cue lands on retail's vsync. The film
 runs the retail-faithful machine: a press reads nothing in the payout state
 ([slot machine](../subsystems/minigame-slot-machine.md#engine-port)).
 
+### The picture channel
+
+`--shots 9-1593/16` (a list, or `A-B/N`) scores the film's picture on those vsyncs.
+The retail probe keeps the displayed frame (`shot_<vsync>.raw`); the engine's is a
+`play-window` child a shot, run as the film's session was: the door warp, the
+machine seated at the aligned tick (`LEGAIA_DIAG_SLOT_SEAT`: the two generators and
+the animation counter, the entry fade run out) and the pad train on the same ticks.
+The displayed frame stands two ticks behind the words it shows, so the child's frame
+is taken there; a tick either side reads `.89` on a spinning reel, which turns `0.4`
+of a row a frame. Each pair is scored as a state's frame is, a 640-wide frame
+box-filtered a pixel pair each, into `film-images.tsv` and a `retail | engine | diff`
+PNG a shot.
+
+A hundred frames across the train read a mean `.988`, every one between `.977` and
+`.996`: the reels turn, land and pay on retail's rows. What is left is the
+[640-wide mode's edges](retail-compare.md#minigame-states), the at-rest frame's own
+`.997`.
+
 ## What the hub film pins
 
 `--set hub` from `minigame_muscle_dome_retail_welcome`, hands off: the contest

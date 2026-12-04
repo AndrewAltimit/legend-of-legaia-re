@@ -21,12 +21,19 @@
 --                          cadence 25 held / 40 idle until a fish is on, then
 --                          hold it under tension 0xB00 and release it to
 --                          0x700); nothing once the catch state 0x1E is up.
+--                          `fishing_snap`: the same to the hook, then Cross
+--                          held for good, so the tension runs the line out
+--                          (the break, state 0x28).
 --
 --      LEGAIA_FILM_VOICES  `1`: log the voices an overlay keys or releases
 --                          directly (FUN_80065034 / FUN_800653C8 called from
 --                          `0x801C0000` up: the reel motor, the dance's
 --                          good-step sting, the reel's whirr) in a `voices`
 --                          column. Breakpoints: run WITHOUT --fast.
+--
+--      LEGAIA_FILM_SHOTS   comma-separated vsyncs to keep the displayed frame
+--                          on: `shot_<vsync>.raw` (16-bit, the display's own
+--                          width) and a `.raw.meta` beside it.
 --
 -- Output: minigame_film.csv, one row a vsync: `vsync,<name>...,cues,voices`.
 -- `cues` is the cue ring's four ids (`0x8007B6D8`, `;`-joined, `-1` empty),
@@ -61,7 +68,8 @@ local function fishing_cross()
     elseif st ~= 0x19 then
         cross = false
     elseif hooked ~= 0 then
-        if cross and tension >= 0xB00 then cross = false
+        if POLICY == "fishing_snap" then cross = true
+        elseif cross and tension >= 0xB00 then cross = false
         elseif not cross and tension < 0x700 then cross = true end
     else
         pump = (pump + 1) % 65
@@ -120,6 +128,22 @@ local function read(w)
     end
 end
 
+local SHOTS = {}
+for v in string.gmatch(probe.getenv("LEGAIA_FILM_SHOTS", ""), "%d+") do SHOTS[tonumber(v)] = true end
+local function screenshot(stem)
+    local ok, ss = pcall(PCSX.GPU.takeScreenShot)
+    if not ok or ss == nil then return end
+    local f = io.open(probe.out_path(stem .. ".raw"), "wb")
+    if f == nil then return end
+    f:write(tostring(ss.data)); f:close()
+    local m = io.open(probe.out_path(stem .. ".raw.meta"), "w")
+    if m then
+        m:write(string.format("width=%d\nheight=%d\nbpp=%d\n",
+            ss.width or 320, ss.height or 240, (ss.bpp == "BPP_24") and 24 or 16))
+        m:close()
+    end
+end
+
 local held = {}
 local fh = assert(io.open(probe.out_path("minigame_film.csv"), "w"))
 local header = { "vsync" }
@@ -164,7 +188,9 @@ probe.run({
         for _, s in ipairs(spans) do
             if el >= s.from and el < s.to then want[s.btn] = true end
         end
-        if POLICY == "fishing_catch" and fishing_cross() then want[probe.BTN.CROSS] = true end
+        if (POLICY == "fishing_catch" or POLICY == "fishing_snap") and fishing_cross() then
+            want[probe.BTN.CROSS] = true
+        end
         for btn, _ in pairs(held) do
             if not want[btn] then probe.pad_release(btn); held[btn] = nil end
         end
@@ -181,5 +207,6 @@ probe.run({
         voice_calls = {}
         fh:write(table.concat(row, ",") .. "\n")
         fh:flush()
+        if SHOTS[el] then screenshot(string.format("shot_%05d", el)) end
     end,
 })

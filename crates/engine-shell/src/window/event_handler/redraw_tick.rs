@@ -608,6 +608,19 @@ impl PlayWindowApp {
                 legaia_engine_core::world::FIELD_MENU_LOCK_BIT;
         }
         if self.screenshot.is_some() {
+            // `LEGAIA_DIAG_SLOT_SEAT=tick,lcg,anim,rand` (the minigame film's
+            // picture channel): ahead of tick `tick`'s step, stand the slot
+            // machine on the capture's two generators and its animation
+            // counter with the entry fade run out, as the film's headless
+            // session does at its aligned tick.
+            if let Some((tick, lcg, anim, rand)) = slot_seat_env()
+                && self.tick_no == tick
+                && let Some(m) = self.session.host.world.minigames.slot_machine.as_mut()
+            {
+                m.seat_lcg(lcg, anim);
+                m.skip_entry_fade();
+                m.seat_rand(rand);
+            }
             let scripted_pad = self
                 .screenshot
                 .as_ref()
@@ -1250,5 +1263,20 @@ fn immediate_pad_until() -> Option<u64> {
         std::env::var("LEGAIA_DIAG_IMMEDIATE_PAD_UNTIL")
             .ok()
             .and_then(|v| v.parse().ok())
+    })
+}
+
+/// `LEGAIA_DIAG_SLOT_SEAT=tick,lcg,anim,rand`, read once.
+fn slot_seat_env() -> Option<(u64, u32, u32, u32)> {
+    static SEAT: std::sync::OnceLock<Option<(u64, u32, u32, u32)>> = std::sync::OnceLock::new();
+    *SEAT.get_or_init(|| {
+        let v = std::env::var("LEGAIA_DIAG_SLOT_SEAT").ok()?;
+        let mut it = v.split(',').map(str::trim);
+        Some((
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+        ))
     })
 }

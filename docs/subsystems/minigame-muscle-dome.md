@@ -342,7 +342,7 @@ Port: `muscle_dome::HubScreen` (`engine-minigames`, envelope literals), `muscle_
 
 ### Tally cues
 
-State `0x0A` writes the cue ring `DAT_8007B6D8 = [0x202, 0x202, 0x202, 0x203]` alongside the vsync countdown `DAT_8007C338 = [0, 0x1E, 0x3C, 0x5A]` - four "ka-ching" cues staggered 0 / 30 / 60 / 90 frames (`0x801CFCAC..0x801CFCEC`).
+State `0x0A` writes the cue ring `DAT_8007B6D8 = [0x202, 0x202, 0x202, 0x203]` alongside the vsync countdown `DAT_8007C338 = [0, 0x1E, 0x3C, 0x5A]` - four "ka-ching" cues staggered 0 / 30 / 60 / 90 frames (`0x801CFCAC..0x801CFCEC`). A retail film from the decided first leg through the return to the hub reads the whole ring filled on the first vsync the hub runs arm `0x0A` in mode `0x19`, slot 0 drained at once and slots 1 and 2 thirty and sixty vsyncs on *(capture)*, which is how the port arms them.
 
 Both ids are `>= 0x200`, so the drainer resolves them against the current-bundle slot `_DAT_8007B8D0` ([`sfx-table.md`](../formats/sfx-table.md)), which the arena points at its own bundle: `FUN_801CEA6C` allocates a `0x14000` buffer, stores `buffer + 0x12800` to `_DAT_8007B8D0` (`0x801CEEDC..0x801CEEFC`) and fills it with `FUN_8003EB98(0x220, …)` at `0x801CEF14` - raw TOC `0x220`, extraction **542**, the third slot of the `koin1` block. A `minigame_muscle_dome` state parked in the hub reads those bytes at `*(0x8007B8D0)`.
 

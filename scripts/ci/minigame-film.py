@@ -264,17 +264,29 @@ def main():
     ap.add_argument("--no-retail", action="store_true", help="reuse the retail film")
     ap.add_argument("--no-engine", action="store_true", help="reuse the engine film")
     ap.add_argument("--show", type=int, default=12, help="diverging frames printed per column")
+    ap.add_argument("--shots", default="",
+                    help="retail vsyncs whose displayed frame is scored against the engine's (comma list, or "
+                         "A-B/N for every Nth vsync); the slot machine's film")
     ap.add_argument("--voices", action="store_true",
                     help="retail: log the overlay's direct voice keys and releases (breakpoints, so the "
                          "slower core); the film then scores a `voices` channel beside the cues")
-    ap.add_argument("--policy", action="store_true",
-                    help="drive the set's closed-loop pad policy on both sides, each on its own words "
-                         "(fishing: a catch), with the engine on its own clock")
+    ap.add_argument("--policy", nargs="?", const="", default=None,
+                    help="drive a closed-loop pad policy on both sides, each on its own words, with the "
+                         "engine on its own clock: the set's own (fishing: `fishing_catch`, a catch) or "
+                         "the one named (`fishing_snap`: hold Cross from the hook to the break)")
     ap.add_argument("--replay", action="store_true",
                     help="rules differential: the engine ticks the session once per retail game frame on "
                          "retail's step and pad words (fishing; harness-only), paired by retail vsync")
     a = ap.parse_args()
     spec = SETS[a.set]
+    shots = []
+    for item in filter(None, (i.strip() for i in a.shots.split(","))):
+        if "/" in item:
+            rng, step = item.split("/")
+            lo, hi = (int(x) for x in rng.split("-"))
+            shots += range(lo, hi + 1, int(step))
+        else:
+            shots.append(int(item))
     out = Path(a.out or REPO / "captures" / "minigame-film" / a.label).resolve()
     out.mkdir(parents=True, exist_ok=True)
     if not a.no_retail:
@@ -283,8 +295,9 @@ def main():
             os.environ,
             LEGAIA_PAD_SCRIPT=a.pad,
             LEGAIA_FILM_WORDS=",".join(f"{n}=0x{addr:08X}:{k}" for n, addr, k in spec["words"]),
-            LEGAIA_FILM_POLICY=spec.get("policy", "") if a.replay or a.policy else "",
+            LEGAIA_FILM_POLICY=(a.policy or spec.get("policy", "")) if a.replay or a.policy is not None else "",
             LEGAIA_FILM_VOICES="1" if a.voices else "",
+            LEGAIA_FILM_SHOTS=",".join(map(str, shots)),
             LEGAIA_PCSX_PROFILE_DIR=str(out / ".pcsx-profile"),
             TMPDIR=str(out / ".tmp"),
         )
@@ -308,13 +321,18 @@ def main():
         )
         if a.replay:
             env["LEGAIA_RC_MINIGAME_FILM_REPLAY"] = str(out / "minigame_film.csv")
-        elif a.policy:
-            env["LEGAIA_RC_MINIGAME_FILM_POLICY"] = spec.get("policy", "")
+        elif a.policy is not None:
+            env["LEGAIA_RC_MINIGAME_FILM_POLICY"] = a.policy or spec.get("policy", "")
+        if shots:
+            # The engine's row for a retail vsync stands the set's lead on.
+            lead = spec.get("lead", 0)
+            env["LEGAIA_RC_MINIGAME_FILM_SHOTS"] = ",".join(f"{v}:{v + lead}" for v in shots)
+            env.setdefault("XMODIFIERS", "@im=none")
         exe = os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target" / "release-test" / "legaia-engine"
         subprocess.run(
             [str(exe), "retail-compare", "--out", str(out / "rc"), "--library", str(REPO / "saves/library"),
              "--extracted-root", str(REPO / "extracted"), "--manifest", str(REPO / "scripts/scenarios.toml"),
-             "--filter", f"={a.label}"],
+             "--filter", f"={a.label}", *(["--images"] if shots else [])],
             cwd=REPO, env=env, check=True, stdout=subprocess.DEVNULL,
         )
     retail = read(out / "minigame_film.csv")
@@ -365,6 +383,13 @@ def main():
         report_cues(retail, engine, out)
     if "voices" in retail[0] and "voices" in engine[0] and voice_calls(retail):
         report_cues(retail, engine, out, voices=True)
+    if (out / "film-images.tsv").exists():
+        rows = [r for r in csv.DictReader(open(out / "film-images.tsv"), delimiter="\t") if r["within"] != "-"]
+        if rows:
+            w = [float(r["within"]) for r in rows]
+            low = min(rows, key=lambda r: float(r["within"]))
+            print(f"images: {len(rows)} shots, mean within {sum(w) / len(w):.4f}, min {min(w):.4f} "
+                  f"at vsync {low['retail_vsync']}")
     return 0
 
 
