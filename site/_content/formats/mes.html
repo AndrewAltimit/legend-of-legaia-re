@@ -417,6 +417,29 @@
   <p>The engine runs it as <code>OwnedDialogPanel::tick_at_auto</code> over <code>World::dialog.auto_press</code>, which the op writes; every World dialog path treats the fired press as the player's confirm.</p>
 </section>
 
+<section class="doc-section" id="between-two-boxes" data-doc-sub="between-two-boxes-the-collapse-and-the-rest">
+  <h2>Between two boxes</h2>
+  <p>A press that ends a box does not make it vanish. State <code>0xA</code> ramps the box shut by <code>step &lt;&lt; 9</code> a call up to <code>0x1000</code>; the call that finds it there stores the idle state and a rest word of <code>0x18</code>. At the head of every call the pager counts that word down by the frame step and leaves before doing anything else until it reads zero (<code>0x801D8630..0x801D864C</code>, <code>0x801D92A4..0x801D92F0</code>).</p>
+  <p>So the pager rests after every closed box, and a box a script opens inside the rest sits in its load state and types nothing. At frame step 2 the first live call is the eighteenth after the press, 36 vsyncs on; at step 3 the thirteenth.</p>
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th><code>garmel</code> before the Zeto fight, step 2</th><th>Vsync</th></tr></thead>
+    <tbody>
+      <tr><td>The press; the box collapses (<code>0xA</code>)</td><td>135</td></tr>
+      <tr><td>Idle, the rest armed</td><td>145</td></tr>
+      <tr><td>The script opens the next box (<code>2</code>)</td><td>155</td></tr>
+      <tr><td>Its first row types (<code>0x0B</code>)</td><td>171</td></tr>
+    </tbody>
+  </table></div>
+  <p>A <code>0x24</code> continuation and a <code>0x25</code> teardown neither collapse nor rest. The port keeps the clock as <code>dialog_window::PagerRest</code>, one call a game frame.</p>
+  <h3 id="where-the-press-is-read" data-doc-sub="where-the-press-is-read">Where the press is read</h3>
+  <p>The pager reads the frame's newly pressed bits once, at its head, and dispatches on the state it entered with.</p>
+  <ul class="bullets">
+    <li><strong>A press is the entering state's.</strong> Every arm that stores the page wait leaves for the common tail, so the wait's press test first runs on the next call. A press on the frame that types or scrolls the last row in only raises the skip speed; under a held mash a page waits for the press after that one.</li>
+    <li><strong>A skip acts in the call that reads it,</strong> two vsyncs after the frame whose pad builder latched it at step 2.</li>
+  </ul>
+  <p>The port keeps both on retail's pad pipeline; with the immediate pad a press is delivered on its own vsync and read by the call after. A three-page town talk filmed under a Cross mash reaches every page wait within a vsync of retail's.</p>
+</section>
+
 <section class="doc-section" id="pickers">
   <h2>Choice menus (pickers)</h2>
   <p>Four open bytes - <code>0x27</code>, <code>0x28</code>, <code>0x29</code> and <code>0x2A</code> - open a menu of 2, 3, 4 and 2 options.</p>

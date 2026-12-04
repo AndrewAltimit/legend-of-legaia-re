@@ -197,6 +197,11 @@ pub struct HeldBox {
     /// collapses the box over a few calls, and `0x4C FF`'s idle `7` clears
     /// the rows but keeps the frame up (`0x801D9770`); neither is modelled.
     pub until_next_line: bool,
+    /// The press stored state `9`: the pager collapses the box and rests
+    /// before the next one loads
+    /// ([`legaia_engine_dialog::dialog_window::PagerRest`]). Every dispatch
+    /// byte but `0x24` (state `3`) and `0x25` (state `0`).
+    pub collapses: bool,
 }
 
 /// The pager idle state a `0x24` continuation leaves (`_DAT_801F2734 = 4`):
@@ -222,6 +227,7 @@ impl HeldBox {
         Self {
             panel: panel.held_after_press(),
             until_next_line: dispatch_byte == Some(0x24),
+            collapses: !matches!(dispatch_byte, Some(0x24 | 0x25)),
         }
     }
 

@@ -471,6 +471,12 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
+        // The pager's call of this game frame, while it collapses a closed
+        // box or rests behind one: no box loads or types on such a call
+        // (`PagerRest`).
+        if self.clock.game_tick_fired || !self.clock.game_tick_live {
+            self.dialog.pager_rest_blocks = self.dialog.pager_rest.call(self.clock.frame_step);
+        }
         if actor_tick_fired {
             self.clock.actor_vsync_accum = 0;
             // The ambient move-VM effect parts (jou's CLUT-cell cyclers and

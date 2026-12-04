@@ -246,10 +246,17 @@ fn every_reached_p2_system_flag_wait_is_released_or_skip() {
                     break;
                 }
             }
+            // A cold entry's own script can carry the party out of the scene
+            // under the record (`rikuroa`'s leaves for `map01` a few hundred
+            // ticks in): the record then ends on whatever it was parked on,
+            // which says nothing of the wait's raiser.
+            let left = host.world.active_scene_label != name;
             for &w in &waits {
                 let what = if max_pc > w {
                     passed += 1;
                     "released"
+                } else if left {
+                    "scene left under the record"
                 } else if last_pc == w {
                     stuck.push(format!("{name} P2[{record}] @ {w:#06x} ({ticks} ticks)"));
                     "HELD"

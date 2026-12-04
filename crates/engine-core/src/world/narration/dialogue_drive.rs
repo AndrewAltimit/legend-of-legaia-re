@@ -114,7 +114,16 @@ impl World {
             let menu_was_open = panel.menu_active();
             // The pager runs once a game frame: a frame that outlasts its step
             // credits no pager call on the vsyncs past it (`FrameClock::frame_credited`).
-            if self.clock.frame_credited {
+            // A press over a typing page is this call's own
+            // (`OwnedDialogPanel::confirm_while_typing`).
+            // On retail's pad pipeline the press is the frame's edge word,
+            // which the pager reads inside its call; the immediate pad keeps
+            // the press for the call after, the frame the pipeline costs.
+            let frame_pad = !self.toggles.immediate_pad && self.clock.game_tick_live;
+            // A call the pager's rest returns on reads no press.
+            let confirm = confirm && !self.dialog.pager_rest_blocks;
+            let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+            if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
                 panel.tick_at_auto_drawn(
                     self.clock.frame_step,
                     &mut self.dialog.auto_press,
@@ -123,7 +132,10 @@ impl World {
             }
             // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
             // confirm the player did not make.
-            let confirm = (confirm && live) || panel.take_auto_press();
+            // A press on the call that stored the wait was the typing
+            // arm's (`OwnedDialogPanel::take_wait_entered`).
+            let entered = panel.take_wait_entered() && frame_pad;
+            let confirm = (confirm && live && !typed && !entered) || panel.take_auto_press();
             if confirm {
                 if panel.menu_active() && (!menu_was_open || !panel.picker_takes_input()) {
                     // The menu opened this frame, or still slides in: show it,
@@ -156,7 +168,11 @@ impl World {
                     // continuation keeps it up through the branch's opcodes.
                     // REF: FUN_801D84D0 (0x801D9530..0x801D95A4)
                     let continuation = panel.picker().map(|pk| pk.continuation);
-                    id.held_box = Some(HeldBox::after_press(panel, continuation));
+                    let held = HeldBox::after_press(panel, continuation);
+                    if held.collapses {
+                        self.dialog.pager_rest.collapse();
+                    }
+                    id.held_box = Some(held);
                     id.panel = None;
                 } else if panel.is_done() {
                     // Plain box dismissed: the SM walks the cursor past the
@@ -165,7 +181,11 @@ impl World {
                     // on (`FUN_80038050`).
                     id.pc = legaia_mes::dialog_box::shown_text_end(&panel.bytes, panel.pc);
                     let post = panel.bytes.get(id.pc).map(|b| b & 0x7F);
-                    id.held_box = Some(HeldBox::after_press(panel, post));
+                    let held = HeldBox::after_press(panel, post);
+                    if held.collapses {
+                        self.dialog.pager_rest.collapse();
+                    }
+                    id.held_box = Some(held);
                     id.panel = None;
                     end_talk_at_post_box_byte(&mut id);
                     dismissed = true;
@@ -179,7 +199,11 @@ impl World {
                     if panel.is_done() {
                         id.pc = legaia_mes::dialog_box::shown_text_end(&panel.bytes, panel.pc);
                         let post = panel.bytes.get(id.pc).map(|b| b & 0x7F);
-                        id.held_box = Some(HeldBox::after_press(panel, post));
+                        let held = HeldBox::after_press(panel, post);
+                        if held.collapses {
+                            self.dialog.pager_rest.collapse();
+                        }
+                        id.held_box = Some(held);
                         id.panel = None;
                         end_talk_at_post_box_byte(&mut id);
                         dismissed = true;

@@ -551,7 +551,16 @@ impl World {
             let menu_was_open = panel.menu_active();
             // The pager runs once a game frame: a frame that outlasts its step
             // credits no pager call on the vsyncs past it (`FrameClock::frame_credited`).
-            if self.clock.frame_credited {
+            // A press over a typing page is this call's own
+            // (`OwnedDialogPanel::confirm_while_typing`).
+            // On retail's pad pipeline the press is the frame's edge word,
+            // which the pager reads inside its call; the immediate pad keeps
+            // the press for the call after, the frame the pipeline costs.
+            let frame_pad = !self.toggles.immediate_pad && self.clock.game_tick_live;
+            // A call the pager's rest returns on reads no press.
+            let confirm = confirm && !self.dialog.pager_rest_blocks;
+            let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+            if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
                 panel.tick_at_auto_drawn(
                     self.clock.frame_step,
                     &mut self.dialog.auto_press,
@@ -560,7 +569,10 @@ impl World {
             }
             // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
             // confirm the player did not make.
-            let confirm = (confirm && live) || panel.take_auto_press();
+            // A press on the call that stored the wait was the typing
+            // arm's (`OwnedDialogPanel::take_wait_entered`).
+            let entered = panel.take_wait_entered() && frame_pad;
+            let confirm = (confirm && live && !typed && !entered) || panel.take_auto_press();
             if confirm {
                 self.dialog.input_consumed = true;
                 if panel.menu_active() && (!menu_was_open || !panel.picker_takes_input()) {
@@ -577,7 +589,11 @@ impl World {
                         None => id.done = true,
                     }
                     let continuation = panel.picker().map(|pk| pk.continuation);
-                    id.held_box = Some(HeldBox::after_press(panel, continuation));
+                    let held = HeldBox::after_press(panel, continuation);
+                    if held.collapses {
+                        self.dialog.pager_rest.collapse();
+                    }
+                    id.held_box = Some(held);
                     id.panel = None;
                 } else if panel.is_done() {
                     // Dismissed: resume the record just past the segment -
@@ -587,7 +603,11 @@ impl World {
                     // pager returns to SM state 0 and the script continues -
                     // unless the byte after the box parks the talk.
                     id.pc = panel.pc;
-                    id.held_box = Some(HeldBox::after_press(panel, post_page_byte(panel)));
+                    let held = HeldBox::after_press(panel, post_page_byte(panel));
+                    if held.collapses {
+                        self.dialog.pager_rest.collapse();
+                    }
+                    id.held_box = Some(held);
                     id.panel = None;
                     end_prop_talk_at_post_box_byte(&mut id);
                     dismissed = true;
@@ -596,7 +616,11 @@ impl World {
                     panel.advance_page();
                     if panel.is_done() {
                         id.pc = panel.pc;
-                        id.held_box = Some(HeldBox::after_press(panel, post_page_byte(panel)));
+                        let held = HeldBox::after_press(panel, post_page_byte(panel));
+                        if held.collapses {
+                            self.dialog.pager_rest.collapse();
+                        }
+                        id.held_box = Some(held);
                         id.panel = None;
                         end_prop_talk_at_post_box_byte(&mut id);
                         dismissed = true;

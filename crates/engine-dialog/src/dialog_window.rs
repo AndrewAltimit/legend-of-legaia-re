@@ -60,6 +60,68 @@ pub const SPEED_TYPE: i32 = 0x24;
 /// The speed a confirm press latches (`0x801D89DC` and siblings).
 pub const SPEED_SKIP: i32 = 0x25;
 
+/// The pager between two boxes: the collapse a closing press starts and the
+/// rest that follows it, which hold the next box in its load state.
+///
+/// A press that ends a box stores state `9` (`0x801D8FE0`, the default of
+/// the wait's dispatch: every post-page byte but `0x24`, `0x25` and the
+/// picker opens), and state `0xA` then ramps `_DAT_801F274C` by `step << 9`
+/// a call to `0x1000`. The call that finds it there stores the idle state
+/// `1` and `_DAT_801F273C = 0x18` (`0x801D92B8..0x801D92D4`). At the head of
+/// every call the pager counts that word down by the frame step and returns
+/// before its dispatch until it is zero (`0x801D8630..0x801D864C`). So a box
+/// a script opens inside that window sits in its load state `2` and types
+/// nothing: at frame step 2 the first live call is the eighteenth after the
+/// press, 36 vsyncs on.
+///
+/// `garmel`'s pre-Zeto boxes on PCSX-Redux: a press on vsync 135 reads state
+/// `0xA` for five calls and `1` from 145; the next box's state `2` is stored
+/// on 155 and its first row types on 171. A box opened with the rest run
+/// out types on its second call (`2` on 309, `0x0B` on 311).
+///
+/// PORT: FUN_801D84D0 (0x801D8630..0x801D864C the rest, 0x801D92A4..0x801D92F0 the collapse)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PagerRest {
+    /// `_DAT_801F274C` while state `0xA` runs.
+    ramp: Option<i32>,
+    /// `_DAT_801F273C`.
+    gone: i32,
+}
+
+impl PagerRest {
+    /// A press closed a box on the call just run: state `0xA` opens on the
+    /// next.
+    pub fn collapse(&mut self) {
+        self.ramp = Some(0);
+        self.gone = 0;
+    }
+
+    /// One pager call at frame step `dt`. `true` while the call is the
+    /// collapse's or returns on the rest: no box loads or types on it.
+    pub fn call(&mut self, dt: u8) -> bool {
+        let step = i32::from(dt.clamp(1, 4));
+        if let Some(ramp) = self.ramp {
+            if ramp == 0x1000 {
+                self.ramp = None;
+                self.gone = 0x18;
+            } else {
+                self.ramp = Some((ramp + (step << 9)).min(0x1000));
+            }
+            return true;
+        }
+        if self.gone != 0 {
+            self.gone = (self.gone - step).max(0);
+            return true;
+        }
+        false
+    }
+
+    /// Drop the rest (a scene change rebuilds the pager).
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+}
+
 /// Which pager arm the window is in. [`Self::retail_state`] names the
 /// `_DAT_801F2734` value it mirrors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -477,6 +539,28 @@ impl RowWindow {
                 self.phase = WindowPhase::Wait;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod rest_tests {
+    use super::PagerRest;
+
+    /// Calls after a closing press before a box can load, by frame step:
+    /// the ramp to `0x1000`, the call that finds it there, then `0x18`
+    /// counted down by the step.
+    #[test]
+    fn the_rest_holds_the_next_box_for_the_collapse_and_twenty_four_steps() {
+        let held = |dt: u8| {
+            let mut r = PagerRest::default();
+            r.collapse();
+            (1..100).find(|_| !r.call(dt)).unwrap()
+        };
+        // Step 2: four ramp calls, one that sees it full, twelve of rest.
+        assert_eq!(held(2), 18);
+        // Step 3: three, one, eight.
+        assert_eq!(held(3), 13);
+        assert!(!PagerRest::default().call(2), "nothing rests unasked");
     }
 }
 
