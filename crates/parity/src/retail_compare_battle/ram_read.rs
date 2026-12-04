@@ -1381,6 +1381,7 @@ impl RetailBattle {
             part_ages: retail_part_ages(ram),
             action_fx_parts: retail_action_fx_parts(ram),
             effect_children: retail_effect_children(ram),
+            effect_children_ram: retail_effect_children_ram(ram),
             ghost_ring: retail_ghost_ring(ram, party_count, monster_count),
             backdrop_slot_1_yaw: game_anchors::u16_at(ram, BACKDROP_SLOT_1_YAW),
             monster_ids,

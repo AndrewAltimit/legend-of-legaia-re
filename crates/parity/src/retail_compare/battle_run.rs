@@ -898,6 +898,16 @@ pub(super) fn battle_image(
             legaia_engine_capture::effect_children::effect_children_env(children),
         ));
     }
+    // ... and as the RAM holds them, where the two part: a film's seat
+    // (`cast-sequence.py --physical`). The play window never reads it.
+    if let Some(children) = &battle.effect_children_ram
+        && battle.effect_children.as_ref() != Some(children)
+    {
+        env.push((
+            "LEGAIA_SEAT_EFFECT_CHILDREN_RAM",
+            legaia_engine_capture::effect_children::effect_children_env(children),
+        ));
+    }
     // ... and the after-image ghosts at the keyframes and ground the
     // capture's history ring held: the replay's ring runs on its own frame
     // step, so the walk's depths reach other keyframes of the swing.

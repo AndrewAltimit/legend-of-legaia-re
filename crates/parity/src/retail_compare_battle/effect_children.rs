@@ -72,6 +72,27 @@ pub(super) fn retail_effect_children(ram: &[u8]) -> Option<Vec<EffectChildSeed>>
     Some(out)
 }
 
+/// Every live effect-pool child as the state's RAM holds it, in slot order:
+/// no rewind to the displayed frame and no retired child. A film runs on
+/// from the gate on the RAM's world (its clip cursors, its ground), so its
+/// pool is the RAM's too (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`, which
+/// `cast-sequence.py --physical` seats in place of the displayed frame's).
+/// The rewind drops every child born inside the display lag, so the
+/// displayed frame's list is short of the pool the next frames walk:
+/// `battle_jou_cort_181_strike` holds `128` live children and its displayed
+/// frame's list `104`, and the film's walker ran `24` children under
+/// retail's on every pass. `None` when the state holds no pool.
+pub(super) fn retail_effect_children_ram(ram: &[u8]) -> Option<Vec<EffectChildSeed>> {
+    let pool = Pool::read(ram)?;
+    Some(
+        (0..EFFECT_CHILD_SLOTS)
+            .filter_map(|slot| pool.child(slot))
+            .filter(|(seed, _)| seed.frame_count != 0)
+            .map(|(seed, _)| seed)
+            .collect(),
+    )
+}
+
 /// The newest ordering table by the effect pool, for [`display_phase`]: the
 /// one that draws more of the live children's current quads than of the
 /// quads they drew a pass before (a child that held its frame across the

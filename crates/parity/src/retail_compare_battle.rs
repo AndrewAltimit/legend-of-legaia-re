@@ -433,6 +433,10 @@ pub struct RetailBattle {
     /// own pool on the capture frame (`LEGAIA_SEAT_EFFECT_CHILDREN`) -
     /// an empty pool included. `None` when the state holds no pool.
     pub effect_children: Option<Vec<legaia_engine_core::world::EffectChildSeed>>,
+    /// The same pool as the RAM holds it, with no rewind
+    /// (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`): what a film, which runs on from
+    /// the gate on the RAM's world, stands in its pool.
+    pub effect_children_ram: Option<Vec<legaia_engine_core::world::EffectChildSeed>>,
     /// The after-image ghosts the displayed frame drew, as each body's
     /// history ring held them, which the image child seats over the
     /// replay's ring on the capture frame (`LEGAIA_SEAT_GHOST_RING`).

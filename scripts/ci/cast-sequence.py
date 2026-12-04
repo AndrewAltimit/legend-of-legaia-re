@@ -1522,6 +1522,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     ram_ground = env.pop("LEGAIA_BATTLE_GROUND_SNAP_RAM", None)
     if a.physical and ram_ground is not None:
         env["LEGAIA_BATTLE_GROUND_SNAP"] = ram_ground
+    # The effect pool the same way: the still seats the displayed frame's
+    # children, whose rewind drops every child born inside the display lag,
+    # and a film's walker runs on from the RAM's pool
+    # (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`). A harness seat.
+    ram_children = env.pop("LEGAIA_SEAT_EFFECT_CHILDREN_RAM", None)
+    if a.physical and ram_children is not None:
+        env["LEGAIA_SEAT_EFFECT_CHILDREN"] = ram_children
     # A monster strike's drive (`action,<seat>,<state>,3,...`) plays the
     # state's own queue unless the still already steered it: by its own `q`,
     # or by a gate on the first swing's clip and cursor (`k` / `u`), which
