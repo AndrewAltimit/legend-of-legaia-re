@@ -146,8 +146,6 @@ impl World {
     /// overlay (disc-free battles), for an id outside the prototype table,
     /// or at the concurrency cap. Ticked by [`Self::tick_move_fx`]; drawn
     /// through [`Self::active_move_fx_part_draws`].
-    // PORT: FUN_801DEA50 (the table-form spawn arm; the pool allocator it
-    // calls, FUN_80050ED4, is modeled by the scene list + cap).
     pub fn spawn_action_table_effect(&mut self, effect_id: u8, origin: [i16; 3]) -> bool {
         self.spawn_action_table_effect_posed(
             effect_id,
@@ -179,6 +177,8 @@ impl World {
     /// reads `0x11` (`0x801DF054..0x801DF094`) happens upstream, where the
     /// walk queues the spawn (`World::step_actor_effect_script`), so
     /// `effect_id` arrives already substituted.
+    // PORT: FUN_801DEA50 (the table-form spawn arm; the pool allocator it
+    // calls, FUN_80050ED4, is modeled by the scene list + cap).
     pub fn spawn_action_table_effect_posed(
         &mut self,
         effect_id: u8,
