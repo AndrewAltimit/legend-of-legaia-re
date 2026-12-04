@@ -1016,7 +1016,11 @@ through its chain (`BladeBreathShape::strike_sub_flag`), and PROT 0903 and 0904
 through their tick ports. Theeder's arm 4 stores its creature's `2` right behind the
 installer `FUN_801F19EC` (`0x801F6EC4..0x801F6EDC`), which the host runs after the tick,
 so the store waits for the seat (`ModuleCamState::creature_impact`) as a clip staged on
-the same pass does.
+the same pass does. A store is told from a word the tick left alone by the view's copy
+from before the tick, and the view of a creature not yet seated starts on the words the
+installer leaves (`+0x04 = -1`, `+0x21C = 0`), not on what the slot last held: a hide
+that stores a colour word of `0` over a slot already at `0` is still a store, and a
+flag-only store carries no colour.
 
 **A selector outlives its colour only under a full blend.** The tint pass retires
 `+0x21F` once `+0x0C` has drained to zero, so a hit arm that stamps the selector
@@ -2650,7 +2654,11 @@ phase 3. Arm 7 spawns record `0x801F7F20`, which waits `0x13`, loops a
 20-vsync body six times and calls arm `1`, stepping phase 8. The port queues
 every op-`0x20` call a module's parts make (`CastFxState::module_stager_calls`)
 and runs PROT 0909's through its stager on the module's next tick, so both
-rendezvous fall where the parts' own waits put them. The seating arms `2`, `3`, `4` and
+rendezvous fall where the parts' own waits put them. Arm 7's record is the charge ball,
+seated on the creature's display trio (`a0 = creature + 0x3C`, `0x801F6F6C`): a
+`--retail-parts` recording holds it at `(-3, -269, 386)`, the body's centre, over a seat
+at `(0, 0, 492)`. On the seat anchor the ball stood off the body and showed as a glint
+on one claw (`0x87`'s arms 8 and 9 `.965` / `.967` to `1.000` on retail's steps). The seating arms `2`, `3`, `4` and
 `6` run on the caller's frame instead, right after the frame's part tick
 (`World::seat_viguro_stager_spawns_now`), as retail's call inside the caller's step
 seats them: queued to the next tick, every ring arm 12's emitter `0x801F8158` seats
@@ -3008,6 +3016,14 @@ depth `ctx[+0x6D0]`:
 | 16 | every pass | yaw `+= sin(W / 2) / 2`, `W` the climbing countdown - a fixed step a pass, so two engine ticks take half each |
 | 17, 18 | pass | on the victim: cut pitch `-0x300`, yaw `-v[+0x46]`, TR `(0, 4d, 0)`; pitch `0x40`, yaw `0x800 - v[+0x46]`, TR `(0, 0x600, d)` over `0x80` |
 | 20 | every pass | `FUN_801D5854(caster, 8)` |
+
+Arm `0x13`'s landing pass takes the victim off arm `0x0F`'s red: `sb zero,0x21c(s2)`
+at `0x801F83B8`, ahead of the `+0x16E & 4` guard and the roll. The tint then eases
+home through the knockdown, and the body lies in its own colours when the defeat
+fade takes it. With the arm left raised the victim lay solid red, the dead-idle
+fallback (which wants arm `0`) never put it into the fade, and arm `0x14`'s poll of a
+dead victim's colour held `56` ticks past retail's (`0x8B`'s arm `0x14` `.969` to `.991`
+on retail's steps, `194` ticks to retail's `138`). Grade `disassembly` + `capture`.
 
 Arm 16 turns the victim by `sin(W) / 2` a pass and lifts it `-sin(W) * d >> 14`
 (`nova_motion`), so the shots of arms 14..18 and the lift all scale with the
@@ -3804,6 +3820,15 @@ the seat's null record pointer, its size from RAM `0x1F`, which holds `0x81`
 in every retail image: in reach from anywhere near the field, so it is traded
 again on the next pass and the creature keeps after the row
 (`World::mushura_chase`). Grade `disassembly` + `capture`.
+Each pass of the chase seats a trail disc on the creature it has just banked
+(`sh v0,0x48(s4)` at `0x801F7D10`, then `addiu a1,s4,0x44` / `jal 0x80021B04` at
+`0x801F7D68..0x801F7D74`), and the creature anchor's `a1` is the seat's whole angle
+trio `+0x44..+0x48`, so every disc keeps that pass's bank for its life: a
+`--retail-parts` recording holds each at `+0x28 = 0x100` or `0xF00` through the turns.
+Seated on the facing alone the discs lay flat and the fire trail stood wider and
+brighter than retail's (`0x8D`'s arm `0xC` `.955` to `.998`, arm `0xD` `.977` to `.997`
+on retail's steps). Any record a module seats on `creature + 0x34` / `creature + 0x44`
+takes the pitch and roll with the facing (`World::stage_module_arm_spawns`).
 The chase is one call a pass: the hit loop, the trade and the turn run once on the
 pass's opening tick, the turn by the pass's own frame step. A `--watch` of the target
 word `0x801F8154` reads one store a pass, the traded seats `5, 3, 5, 4` and then `3`
@@ -4091,6 +4116,22 @@ short of retail's from arm 2 on, on every seat. Issued on the pass that leaves a
 (`World::module_seek_on_arm_exit`, as PROT 0905's), the film's seek seat settles and the
 `0x8F` film holds retail's words to the end of the cast on retail's steps (`.9868` for
 `.9828`, arm 8 `1.000` for `.974`). Grade `disassembly` + `capture`.
+
+Barra's dive parts ride on the seats, not the poses. Arm `0xB` seats five records at
+`z = -2 * word` (`0x801F7998..0x801F79B8`), and the word is the creature seat's own `z`,
+which arm 6 walked back by it: a `--retail-parts` recording holds the five, and the
+streak rings the fifth's stager calls seat through arm `0xC`, at the seat's `456` where
+the display pair, carried ahead by the flying clip's root, reads `503`. The port read the
+pair, and every streak of the dive stood `47` units off retail's round a camera that
+sits among them (arm `0xC` `.961` on retail's steps, `1.000` on the seat). The first
+four of those records are kept in the handle block `0x801F932C`, and arm `0xC`'s pass
+and every pass of arm `0xD` copy the victim's position trio `+0x34..+0x3B` over each
+(`lwl` / `lwr` off the victim, `swl` / `swr` to the handle's `+0x14`,
+`0x801F7BA0..0x801F7C30` and `0x801F7D34..0x801F7DC4`): the cone falls with the victim
+from `-8192` and stands round it on the floor. Left on their seat the four hung in
+the sky over the creature (`World::barra_dive_parts_on_victim`; arms `0xD` to `0xF`
+`.956` / `.946` / `.983` to `1.000` / `.990` / `.999`, the `0x8F` film `.987` to `.999`).
+Grade `disassembly` + `capture`.
 
 The module's stage byte `ctx[+0x278]` is ported by hand too
 (`cast_module_camera::barra_stage_byte`): `2` on the passes of arms 2, 4 and `0xC`,

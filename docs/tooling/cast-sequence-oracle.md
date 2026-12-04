@@ -1560,6 +1560,23 @@ overrun is the handing pass's cost, which the band's tail keeps on its measured 
 ([`push_frame_cost`](../subsystems/battle-stage-camera.md#a-frames-span)); on `0x86` and
 `0x9A` the same pass does not overrun.
 
+Read arm by arm on retail's steps against a `--retail-parts` or a `--watch` recording,
+the arms that stayed low were each a store or a seat the port had on the wrong word:
+Theeder's creature colour, ring and packet view
+([cast module](../subsystems/cast-module.md#prot-0904-theeder)), the bank on Mushura's
+trail discs, the depth and the handle copies of Barra's dive parts, the display trio
+under Viguro's charge ball and the tint arm Nova's landing clears. No film of the set
+falls on either seat, and no arm's `rand()` agreement moves:
+
+| Seat | Before | After | Moved |
+|---|---|---|---|
+| plain | `.9883` | `.9897` | `0x8F` `.930` to `.943`, `0x8D` `.987` to `.998`, `0x82` `.983` to `.994`, `0x87` `.990` to `.995` |
+| `--retail-steps` | `.9950` | `.9966` | `0x8F` `.987` to `.999`, `0x82` `.986` to `.998`, `0x8D` `.987` to `.998`, `0x87` `.990` to `.995`, `0x8B` `.994` to `.995` |
+
+A part-for-part read is the quick one for this class: `parts.csv` on both sides names
+the record whose position, angle trio or level differs before any disassembly is open,
+and the arm's spawn call or handle block then says which word retail reads.
+
 ### Evil Seru Magic
 
 Cort's Evil Seru Magic (`0xAD`, PROT 0966) records from `chitei2_cort_pre_mystic_circle`
