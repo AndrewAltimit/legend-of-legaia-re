@@ -2796,6 +2796,19 @@ pass whose frame tail moves the module's phase (Viguro's rendezvous), which the 
 re-keys under the arm it left (`RetailStepTrack::rekey_last`; the `0x87` film read `.9355`
 on retail's steps without it and `.9897` with). Grade `capture`.
 
+On one recording of each of the 29 films, with the arms that held on both seats read in
+their modules ([Mule](../subsystems/move-vm.md#a-part-seated-during-the-walk),
+[Kemaro](../subsystems/cast-module.md#the-tr-y-shakes-are-a-frames),
+[Slippery](../subsystems/cast-module.md#prot-0920-slippery),
+[Theeder](../subsystems/cast-module.md#prot-0904-theeder),
+[Barra](../subsystems/cast-module.md#barras-sky)), no film falling on either seat and the
+cue score `1.000` throughout:
+
+| Seat | Before | After | Moved |
+|---|---|---|---|
+| plain | `.9874` | `.9883` | `0x92` `.986` to `.996`, `0x90` `.989` to `.995`, `0x9B` `.991` to `.996`, `0x8F` `.929` to `.930`, `0x82` `.982` to `.983` |
+| `--retail-steps` | `.9922` | `.9950` | the same five, `0x8F` `.983` to `.987`, and `0x87` on the track's re-key |
+
 ### A low part shared by many films is the step's
 
 The table's worst enemy films share their low part more often than their casts would
