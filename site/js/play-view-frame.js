@@ -85,7 +85,12 @@
       }
       /* The party wipe returned to the title (the engine started the title
        * theme): hand back to the page, which re-runs the boot title. */
-      if (r.quit && this.opts.onQuit) this.opts.onQuit();
+      const handedOver = !!(r.quit && this.opts.onQuit);
+      if (handedOver) this.opts.onQuit();
+      /* The page's title owns the screen from here, and paints the overlay
+       * canvas the stopped view has just handed back: this frame draws
+       * nothing more, or its `over` pass would hide that canvas again. */
+      if (handedOver) return false;
       if (r.menu_ticked) this._afterMenuTicks();
       return true;
     }

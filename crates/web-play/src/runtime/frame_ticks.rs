@@ -150,8 +150,12 @@ impl LegaiaRuntime {
                         if picked == "quit" {
                             // The battle score must not outlive the battle: the
                             // title card plays the title theme (the native
-                            // window's post-wipe hand-off).
-                            let _ = self.play_title_bgm();
+                            // window's post-wipe hand-off). The hold's last
+                            // step stopped the battle track, so this is the
+                            // start alone, as it is in the window.
+                            if let Some(session) = self.scene_host.session_mut() {
+                                let _ = session.start_title_bgm();
+                            }
                             r.quit = true;
                             break;
                         }

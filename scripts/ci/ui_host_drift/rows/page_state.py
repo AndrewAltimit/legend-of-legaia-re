@@ -25,6 +25,15 @@ PAGE_STATE_RULES = [
         "as long as it stood",
     },
     {
+        "what": "the frame a party wipe quits on draws nothing after the hand-over",
+        "path": REPO / "site/js/play-view-frame.js",
+        "kind": "contains",
+        "source": "if (handedOver) return false;",
+        "why": "the quit arrives inside the frame's ticks, and the draw that "
+        "followed composited the layers into GL once more and hid the canvas "
+        "the title was about to paint",
+    },
+    {
         "what": "the title a party wipe lands on starts no publisher logos",
         "path": REPO / "site/_content/play.html",
         "kind": "contains",

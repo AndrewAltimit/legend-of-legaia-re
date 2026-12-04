@@ -2722,8 +2722,18 @@ div.play-vis-head { cursor: default; }
      * (`start_title_bgm`), not under the logos; the click that opened this flow
      * is the user gesture the browser's autoplay policy wants, so audio can
      * come up here. */
+    /* After a party wipe the engine has started the theme itself, on the
+     * frame the hold resolved (the window's `reopen_title_after_wipe`): a
+     * second start here stopped it and began it again a frame later. Sound
+     * that was not up then still starts it on its first gesture. */
+    let themeStarted = false;
+    if (afterWipe) {
+      try { themeStarted = typeof runtime.audio_ready === 'function' && runtime.audio_ready(); }
+      catch (e) { themeStarted = false; }
+    }
     const startTitleBgm = () => {
       try {
+        if (themeStarted) { themeStarted = false; return; }
         if (typeof runtime.audio_init === 'function') {
           if (typeof runtime.audio_ready !== 'function' || !runtime.audio_ready()) {
             /* On the page's one AudioContext (play-app.js); with no gesture
