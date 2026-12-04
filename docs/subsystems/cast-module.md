@@ -2010,6 +2010,12 @@ back in arm 7.
 Arm 7's leaving pass also shows the caster outright: beside the two rate stores it writes the
 neutral colour word and a clear render selector (`sw 0x20080200,0x4(s3)`, `sb zero,0x21c(s3)` at
 `0x801F76C0..0x801F76C4`), so Gizam stands fully lit on the first frame of `0x51` with no fade.
+Those stores sit on the one path that clears the arm's return: the arm first drains the
+countdown arm 6 re-armed (`scalar << 6` on `0x801F7E5C`) and returns `1` while it stays
+positive (`bgtz` at `0x801F764C`), then holds on the victim test (`0x801F7654..0x801F769C`), so
+the caster keeps the band's hide on every pass the arm holds. The retail kernel differential
+(`capture_cameras`, band seats) reads it there; a port that wrote on the first unheld-looking pass
+showed the caster `(0x20080200, 0)` where retail's executed routine leaves `(0, 0xFF)`.
 The arm calls case 8 on the caster every pass ahead of that test
 ([the module's end frame](battle-stage-camera.md#a-modules-call-into-case-8)), and the shot
 frames the victim's body pair through her knockdown. On `--retail-steps`

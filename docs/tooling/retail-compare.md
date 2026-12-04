@@ -2829,7 +2829,15 @@ seats prototypes `12` / `13` of `0x801F6324` (records `0x801F598C` /
 `0x801F59C8`) on each healed seat: a counter-turning pair on library mesh `3`,
 whose program (`asset move-disasm file`) turns it `+-1872` about Y, sets the
 colour word and two morph lanes, ramps the level to `0` (`+0x90 = -2048`) and
-waits `472` before fading out. A capture at the prompt after a heal holds them
+waits `472` before fading out. The pair spawns on the cue actor's rotation blob
+`+0x44..+0x4A` with `+0x46 += 0x800` (`0x801E2338..0x801E236C`, `FUN_80050ED4`'s
+`a1 = sp+0x18` at `0x801E245C`): a `--retail-parts` film of Garnet's Heal
+(`deene_garnet_pre_heal`) reads `+0x26` `4292` / `2420` on `0x40`'s first pass, the
+target's facing `1308` turned half a circle and one turn step either way, with `+0x24` /
+`+0x28` at `0`. The port spawned the pair at yaw `0`, and every ray stood off retail's
+while the round ring hid it; on the cue actor's turned facing (`BattleHostImpl::spawn_cue`)
+the heal films read `.999` (Garnet's Heal), `.997` (Topaz's Hyper Heal) and `.998` (Orb's
+Heal) on `--retail-steps`, from `.978`, `.972` and `.986`. A capture at the prompt after a heal holds them
 on that wait while the replay, which opens on the prompt, spawns none, so the
 seed carries them whole: position, banks, wait and channel block, with the
 program counter `+0x70`, scale, colour word `+0x74`, level, turn and ramp rates
