@@ -724,6 +724,22 @@ impl World {
                 rot[0] = a.battle.render_pitch as i16;
                 rot[2] = a.battle.render_roll as i16;
             }
+            // PROT 0917's arm `0xB` stands its records on `z = -2 * word`
+            // (`0x801F7998..0x801F79B8`), and the word is the seat's own `z`,
+            // which arm 6 walks back by it: a `--retail-parts` recording
+            // holds the five records, and the streak rings their caller
+            // seats, at the seat's `456` where the display pair, carried
+            // ahead by the flying clip's root, reads `503`.
+            if matches!(
+                spawn.anchor,
+                legaia_engine_cast::cast_module_camera::SpawnAnchor::CreatureDepth { .. }
+            ) && let Some(a) = self
+                .casting
+                .summon_actor_slot
+                .and_then(|c| self.actors.get(usize::from(c)))
+            {
+                pos[2] = a.move_state.world_z;
+            }
             // PROT 0934's spray: each of the three records its own point,
             // `rand() % 0x101 - 0x80` on x, then y, at a literal z
             // (`0x801F825C..0x801F82A0`).
