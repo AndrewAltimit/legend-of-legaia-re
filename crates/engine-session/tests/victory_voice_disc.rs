@@ -85,6 +85,11 @@ fn the_win_pose_keys_its_voice_from_slot_7() {
             }
             continue;
         }
+        // Phase 0 (the pose pick and its voice stream) waits out the
+        // side-band stream hold at the sequencer's head.
+        if w.battle.victory.is_some_and(|v| !v.phase_zero_ran) {
+            continue;
+        }
         let voice = w
             .battle
             .victory
