@@ -3091,6 +3091,11 @@ come:
   ticks, its pair count and mean. Lengths that part are a pacing defect. A
   one-tick engine segment against a long retail one is an arm the engine runs
   through without its countdown.
+  The image mean does not carry a length: pairs are taken on the game clock,
+  so a frame that runs a vsync long on one side moves no pair. A set's
+  wall-clock pace is the segments' own, `|retail vsyncs - engine ticks|`
+  summed over them (`retail_len` / `engine_len` in `report.json`): the arts
+  films' strike states read `52` vsyncs over `8938`.
 - **Worst pairs.** The lowest-scoring scene pairs.
 - **Strip.** The rows of `strip.png`, each `retail | engine | |diff|`: the
   worst pair of each of the worst segments, plus evenly spaced pairs, in time

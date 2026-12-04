@@ -2519,6 +2519,19 @@ same, Fire Claw's `0x2B` frames still `14` to `18` hblanks over retail.
 Both terms stay opt-in: the strikes' mean does not rise and Killer Wolf's strike
 (`doman_killer_wolf_strike`, `.982` against `.994`) falls past `.01`.
 
+With the grid's walk and the shout's window priced
+([the backdrop share](#the-backdrop-share-is-the-grids-walk), [an arts shout's window](#an-arts-shouts-window))
+the trade keeps its shape on another recording of the sets. The arts read `.9878` against
+`.9835`, nine films up and none down (Flying Knee `.992` against `.957`, Thunder Punch `.992`
+against `.979`, the Ropeway Flying Knees `.986` and `.994` against `.966` and `.976`), and a plain
+run's step agrees with retail's on `.985` of their frames against `.980`. Fourteen of the enemy
+casts read `.9826` against `.9808` (Element Change `+.019`, Multi Cutter `+.008`, the worst fall
+Shadow Break's `-.0014`). The `65` strikes read `.9923` against `.9929` with none up: Frog's
+strike (`map01_frog_strike`) falls `.022` under the HUD term and Neo Grude's `.012` under the
+list walk, and Killer Wolf's reads `.996` either way. Frog's is the rung itself: retail's return
+frames cost `509`, `513` and `531` across `0x1FF`, and the leaves price them `508..511` with or
+without the term. Grade `capture`.
+
 Each primitive priced on its own leaf over its class's mean on top of the HUD term
 (`derived_cost::LEAF_COSTS`, culled primitives at the class price) narrows the held-out offsets
 further (enemy casts `6.2`, strikes `4.8`) but loses films the HUD term alone keeps (`63` enemy
