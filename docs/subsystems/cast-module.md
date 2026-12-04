@@ -1950,7 +1950,19 @@ Evidence: `battle_map01_green_slime_divide_mid_cast` played forward in PCSX-Redu
 **Spore Gas's cloud** is arm 1's: on the gate the arm hides the victim and seats nine
 records `0x190` ahead of the caster at height `-0x1C2` (`0x801F6C60..0x801F6E24`), stepping
 one stack yaw between calls. Each of arm 4's hits adds a camera-locked burst (`0x801F74BC` at
-`(0, 0, 0x100)`, `0x801F70C8`).
+`(0, 0, 0x100)`, `0x801F70C8`): a `128`-square draw-kind-4 sprite (`+0x52 = 0x780`, colour word
+`0xC9000000`) stepping a `32`-texel flipbook and drifting `-32` in `z` toward the lens. It is the
+purple cloud the victim stands in through the knockdown; the call is the hit's own, made in the
+same pass after `FUN_801DD4B0(0x60)` (`0x801F70E0`) whenever the victim is up and not Stoned.
+
+The port seats each burst on the tick its hit lands (`module_debris_with_hit`), not on the pass's
+opening tick, which is where a held arm's per-tick calls are seated. On retail's steps the fourth hit
+lands mid-pass, and seated by the opening-tick rule it was dropped: a `--retail-parts` recording of
+`rugi_berserker_2_pre_spore_gas` holds four bursts through vsyncs `588..635` where the port held
+three, and the frames there read `.70` with the cloud gone. Seated with the hit, the film reads
+`.9996` against `.9918` on `--retail-steps` (min `.991` against `.695`); the plain seat, whose fourth
+hit already landed on an opening tick, and `teien_berserker_pre_spore_gas` on both seats do not move.
+Grade `disassembly` (the call) + `capture` (the parts table).
 
 <a id="split-casts"></a>
 

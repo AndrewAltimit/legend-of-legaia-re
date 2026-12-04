@@ -286,6 +286,10 @@ pub struct CastFxState {
     /// The held arm's [`Self::module_debris`] is seated from the pass's last
     /// module tick (`CaptureCamArm::spawns_at_pass_end`).
     pub module_debris_at_pass_end: bool,
+    /// The held arm's [`Self::module_debris`] is one call's spawn made with
+    /// a hit (PROT 0939's burst, `0x801F70C8`), so it is seated on the tick
+    /// the hit lands, whichever tick of its pass that is.
+    pub module_debris_with_hit: bool,
     /// The caster height this pass's arm spawns stand on, where the arm
     /// moves the caster after its calls
     /// (`CaptureCamArm::spawn_caster_y`); taken by the pass's staging.
@@ -731,6 +735,7 @@ impl CastFxState {
             module_storm_dealt: false,
             module_debris: Vec::new(),
             module_debris_at_pass_end: false,
+            module_debris_with_hit: false,
             module_spawn_caster_y: None,
             module_palma_sky: Default::default(),
             module_rumble_alternate: 0,

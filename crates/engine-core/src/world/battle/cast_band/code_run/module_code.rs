@@ -943,9 +943,12 @@ impl World {
                 && let Some(hit) = self.casting.spore_gas_beat.tick()
             {
                 self.spore_gas_hit(hit, caster_slot, victim_slot);
+                // The hit's burst (`0x801F70C8`) is the same call's: seated
+                // with the hit, the fourth included, which lands mid-pass.
                 self.casting
                     .module_debris
                     .push(legaia_engine_cast::cast_module_camera::spore_gas_hit_spawn());
+                self.casting.module_debris_with_hit = true;
             }
             caster = self.cast_view(caster_slot);
             victim = self.cast_view(victim_slot);

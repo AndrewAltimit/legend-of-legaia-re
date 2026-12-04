@@ -426,6 +426,7 @@ impl World {
                 // Gigaton Press's debris ring follows its five caster records
                 // on the same pass (drawn ahead of the arm's hit).
                 let debris = std::mem::take(&mut self.casting.module_debris);
+                self.casting.module_debris_with_hit = false;
                 if !debris.is_empty() {
                     self.stage_module_arm_spawns(run.prot_entry, &debris, run.camera_shot, None);
                 }
@@ -435,7 +436,12 @@ impl World {
                 // trail): one battle frame, one call. A call that reads the
                 // pass's drained state is seated from the pass's last tick.
                 let debris = std::mem::take(&mut self.casting.module_debris);
-                let seat_now = if std::mem::take(&mut self.casting.module_debris_at_pass_end) {
+                // A call made with a hit (Spore Gas's burst) is seated with
+                // it: its arm makes one a hit, not one a tick.
+                let with_hit = std::mem::take(&mut self.casting.module_debris_with_hit);
+                let seat_now = if with_hit {
+                    true
+                } else if std::mem::take(&mut self.casting.module_debris_at_pass_end) {
                     self.module_tick_closes_pass()
                 } else {
                     opens_pass

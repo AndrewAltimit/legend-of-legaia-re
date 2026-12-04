@@ -398,7 +398,8 @@
     <li>the finishing arm shows the caster again.</li>
   </ul>
   <p><strong>The cloud</strong> is arm 1&rsquo;s: on the gate the arm hides the victim and seats nine records <code>0x190</code> ahead of the caster at height <code>-0x1C2</code> (<code>0x801F6C60..0x801F6E24</code>), stepping one stack yaw between calls.</p>
-  <p>Each of arm 4&rsquo;s hits adds a camera-locked burst (<code>0x801F74BC</code> at <code>(0, 0, 0x100)</code>, <code>0x801F70C8</code>).</p>
+  <p>Each of arm 4&rsquo;s hits adds a camera-locked burst (<code>0x801F74BC</code> at <code>(0, 0, 0x100)</code>, <code>0x801F70C8</code>): a <code>128</code>-square sprite stepping a flipbook and drifting toward the lens, the purple cloud the victim stands in through the knockdown. The call is the hit&rsquo;s own, made in the same pass after the hit.</p>
+  <p>The port seats each burst on the tick its hit lands, not on the pass&rsquo;s opening tick where a held arm&rsquo;s per-tick calls go. On retail&rsquo;s steps the fourth hit lands mid-pass and the opening-tick rule dropped its burst: a parts recording of <code>rugi_berserker_2_pre_spore_gas</code> holds four bursts where the port held three. Seated with the hit, the film reads <code>.9996</code> against <code>.9918</code> on <code>--retail-steps</code>; the plain seat and the <code>teien</code> film do not move.</p>
   <h4 id="split-casts">Split casts</h4>
   <p>Two enemy bodies cut one cast into four wrapper hits on one victim, each rolled for real and cut to a share, and the band lands each hit itself through one path (<code>SplitHits</code>, <code>World::land_split_hit</code>); the fold owes the cast nothing.</p>
   <p>A hit rolls the body&rsquo;s site, pushes its share as the popup (<code>FUN_801F44A0</code> ahead of the clamp), clamps, writes HP and the bar, stages its reaction with <code>+0x1DC = 1</code> and turns the victim onto the caster; a victim already down or Stoned takes nothing.</p>
