@@ -1018,7 +1018,7 @@ Baka Fighter fires **no** runtime-bank cue (`>= 0x200`): every cue is a **static
 | confirm / cursor / cancel | `0x20` / `0x21` / `0x37` | the menu SM (`FUN_801CF388` family) |
 | score-tally tick | `0x21` | `FUN_801D239C` |
 
-The round-start READY / FIGHT banner, the KO, a drawn exchange's trade, the round-result banners and the victory flourish fire no cue; the only fight sound effect is the hit. Because the ring write sits at the top of `FUN_801D3B18`, a draw (which applies damage twice) queues the hit cue twice. Voice lines are separate: they are XA clips through `FUN_8003D53C`.
+The round-start READY / FIGHT banner, the KO, a drawn exchange's trade, the round-result banners and the victory flourish fire no cue; the only fight sound effect is the hit. The ring write sits at the top of `FUN_801D3B18` and is a store into slot 0 (`sh v0,-0x4928(v1)` at `0x801D3C7C`), so a draw, which applies damage twice in one frame, stores the same id into the same slot twice and the drainer keys it once: a film of drawn exchanges reads one `0x09` an exchange *(capture)*. Voice lines are separate: they are XA clips through `FUN_8003D53C`.
 
 The overlay has thirteen `FUN_8003D53C` sites. Ten belong to the chrome (the intro card's two `XA33` lines, the all-clear announcer's four, the round banner's `XA32` line, the four result lines). Three sit in the cabinet dispatcher itself, each on its arm's first frame:
 

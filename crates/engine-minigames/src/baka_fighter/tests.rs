@@ -269,6 +269,9 @@ fn same_type_is_a_draw_damaging_both() {
     assert!(r.draw);
     assert_eq!(f.hp(0), HP_START - 256);
     assert_eq!(f.hp(1), HP_START - 256);
+    // Both damage calls store the hit into ring slot 0 on the one frame:
+    // one cue, as a retail film of drawn exchanges reads it.
+    assert_eq!(f.take_cues(), vec![BAKA_CUE_HIT]);
 }
 
 /// Throw the special the way the auto-finisher does (it is never a
