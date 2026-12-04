@@ -673,37 +673,35 @@ impl World {
             return;
         }
         // Retail geometry: a single facing-indexed compass probe 64 units
-        // ahead, box-tested at ±72 against each NPC
-        // ([`Self::field_interact_probe_slot`]). A hit posts the touch event
-        // on the matched actor and turns the player toward it - the
-        // face-the-NPC step retail applies to moving-class partners
-        // (`flags & 0x20010 == 0x20000`), which every talk NPC is
-        // (capture-pinned by `rimelm_npc_press_tetsu`).
-        if !self.npcs.positions.is_empty()
-            && let Some((npc_slot, at)) = self.field_interact_probe_hit()
-        {
-            self.dialog.input_consumed = true;
-            self.trigger_field_interact(0, npc_slot);
-            // Toward the actor the probe landed in (the `+0x98` partner):
-            // a talk proxy's own spot, not its speaker's. `casino`'s ticket
-            // counter talk runs a speaker a thousand units to the player's
-            // left, and retail's touch turns the player a few degrees, toward
-            // the counter's proxy.
-            // REF: FUN_801D5B5C
-            self.face_field_point(at);
-            return;
-        }
-        // The same button probe fires the **interact-gated props** (retail's
-        // `FUN_801CF9F4` walks one actor list; the `+0x10 & 0x40020000` class
-        // - Rim Elm's cupboards, `31 1E` in the spawn prologue - is only ever
-        // posted from here, never from body contact). The prop's bind record
-        // then runs through the field VM: swing open, grant + message, swing
-        // shut on dismiss.
-        if let Some(anchor) = self.field_interact_prop_anchor()
-            && self.start_prop_interaction(anchor)
-        {
-            self.dialog.input_consumed = true;
-            return;
+        // ahead, box-tested against every actor of the list, the touch
+        // posted on the last one it boxed ([`Self::field_interact_target`]).
+        match self.field_interact_target() {
+            // A placement: the touch event on the matched actor, and the
+            // player turned toward it - the face-the-NPC step retail applies
+            // to moving-class partners (`flags & 0x20010 == 0x20000`), which
+            // every talk NPC is (capture-pinned by `rimelm_npc_press_tetsu`).
+            Some(crate::world::FieldInteractTarget::Placement { slot, at }) => {
+                self.dialog.input_consumed = true;
+                self.trigger_field_interact(0, slot);
+                // Toward the actor the probe landed in (the `+0x98`
+                // partner): a talk proxy's own spot, not its speaker's.
+                // `casino`'s ticket counter talk runs a speaker a thousand
+                // units to the player's left, and retail's touch turns the
+                // player a few degrees, toward the counter's proxy.
+                // REF: FUN_801D5B5C
+                self.face_field_point(at);
+                return;
+            }
+            // A placed object: its bind record runs through the field VM
+            // (Rim Elm's cupboards, `31 1E` in the spawn prologue: swing
+            // open, grant + message, swing shut on dismiss).
+            Some(crate::world::FieldInteractTarget::Object(anchor)) => {
+                if self.start_prop_interaction(anchor) {
+                    self.dialog.input_consumed = true;
+                    return;
+                }
+            }
+            Some(crate::world::FieldInteractTarget::Unbound) | None => {}
         }
         // A pack map's examine zones (`press = true` triggers): the
         // identity with no pack map active.

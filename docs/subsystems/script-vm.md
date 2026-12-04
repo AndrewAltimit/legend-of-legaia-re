@@ -491,7 +491,18 @@ boxes cover the probe point the later actor in list 2 (`_DAT_8007C354`)
 answers; a dump of that list holds the player, then the partition-1
 placements in the spawner's index order, then the partition-0 objects, with a
 placement a script seats later linked at the tail
-([`autorun_actor_list_order.lua`](../../scripts/pcsx-redux/autorun_actor_list_order.lua); `World::field_interact_probe_hit` ranks by placement index). The touch post `FUN_801D5B5C`
+([`autorun_actor_list_order.lua`](../../scripts/pcsx-redux/autorun_actor_list_order.lua); `World::field_interact_probe_hit` ranks by placement index). The word the probe returns ORs `1` for
+a hit of the touch class (`+0x10 & 0x40020000`) and `4` for any other
+(`0x801CFB44..0x801CFB60`), and the caller posts on bit `1` alone, to the link
+(`0x801D085C..0x801D086C`). So the touch goes to the last actor boxed once any
+boxed actor was of the touch class, which need not be that one: a placed
+object, later in the list, takes the post from a person the same point boxes,
+and among objects the last placed answers (`World::field_interact_target`,
+held to the probe and its caller's rule by `retail-exec`'s `interact_probe`).
+A walk of every scene's placements finds six people a solid object's box
+shadows this way from at least one standing spot, three of them from every
+spot: `jagaroom` `P1[17]` and `koin3` `P1[6]` / `P1[10]`, each standing on an
+object's own footprint, whose record is the idle tail `21 26 FE FF`. The touch post `FUN_801D5B5C`
 (`0x801D5BB0..0x801D5BBC`) then ORs `0x100` into that actor's `+0x10`
 unconditionally, and the context runner `FUN_80039B7C` steps the record from
 `+0x9E` until its `0x21` stop. A capture agrees: in `retock_field_card_boot`

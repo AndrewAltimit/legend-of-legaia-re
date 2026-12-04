@@ -396,7 +396,7 @@ switch (*pbVar43 &amp; 0x7f) {
   <h3 id="a-touch-engages-with-or-without-text">A touch engages a placement whether or not its interaction carries text</h3>
   <p>Nothing on the path reads the script:</p>
   <ol class="seq">
-    <li>The probe <code>FUN_801CF9F4</code> walks the actor list, skips an actor whose <code>+0x10 &amp; 3</code> is non-zero, box-tests the rest and stores the hit in the player's <code>+0x98</code>. It stores every hit and never leaves the walk early, so where two boxes cover the probe point the later actor in the list answers: the placements stand in the list in the spawner's index order, so the higher index.</li>
+    <li>The probe <code>FUN_801CF9F4</code> walks the actor list, skips an actor whose <code>+0x10 &amp; 3</code> is non-zero, box-tests the rest and stores the hit in the player's <code>+0x98</code>. It stores every hit and never leaves the walk early, so where two boxes cover the probe point the later actor in the list answers: the placements stand in the list in the spawner's index order, so the higher index. The caller posts only when a boxed actor was of the touch class (<code>+0x10 &amp; 0x40020000</code>), and posts to the last actor boxed, whatever its class: a placed object, later in the list, takes the touch from a person the same point boxes.</li>
     <li>The touch post <code>FUN_801D5B5C</code> (<code>0x801D5BB0..0x801D5BBC</code>) then ORs <code>0x100</code> into that actor's <code>+0x10</code> unconditionally.</li>
     <li>The context runner <code>FUN_80039B7C</code> steps the record from <code>+0x9E</code> until its <code>0x21</code> stop.</li>
   </ol>
