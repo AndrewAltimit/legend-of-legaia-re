@@ -283,8 +283,7 @@ impl BgmSwapPoller {
 pub const SIDE_BAND_READ_VSYNCS: u16 = 56;
 
 /// The swap poller `FUN_800243F0`'s second-slot walk, from a side-band
-/// request (`_DAT_8007BABC`) to its acknowledge (`_DAT_8007BAA0`), on the
-/// vsync clock.
+/// request (`_DAT_8007BABC`) to its acknowledge (`_DAT_8007BAA0`).
 ///
 /// The walk runs only on a pass that finds the BGM slot settled (`bne
 /// a1,zero,0x800248B4` at `0x8002458C`) and the pair apart (`bne s0,zero` at
@@ -292,11 +291,20 @@ pub const SIDE_BAND_READ_VSYNCS: u16 = 56;
 /// and `1` wait for CD idle, `2` kicks the payload read `FUN_8001FC00`, `3`
 /// waits for it, `4` installs the bank (`FUN_8001E54C`; a slot-3 bank leaves
 /// for stage `10` from here), `10` copies the request onto the acknowledge
-/// cell and zeroes the stage (`0x80024AE0..0x80024AF0`). One stage a call,
-/// one call a game frame, so the acknowledge lands four game frames and the
-/// read after the stage-0 pass - `64` vsyncs at frame step 2, `69` at step 3
-/// (the read rounded up to a frame). A request made while the BGM slot is in
-/// flight waits for that slot's stage 6 and starts one frame later.
+/// cell and zeroes the stage (`0x80024AE0..0x80024AF0`).
+///
+/// One stage a call and one call a game frame, so the walk is counted in
+/// game frames and not in vsyncs: three passes to the kick, the read on the
+/// vsync clock, then the pass that finds it done and two more. The frames
+/// are whatever the game takes them at - a request's own frame is often a
+/// long one. `nivora`'s `P2` request of `2093` runs its opening passes on
+/// frames of `4`, `3` and `3` vsyncs and is acknowledged `70` vsyncs after
+/// the store, where the same walk on frames of `2` takes `66`; `kor5`'s own
+/// `2078` at step `3` takes `72` from the frame ahead of its first pass
+/// (PCSX-Redux, the walk film's `side_stage` column). The poller runs ahead of the field VM in a
+/// frame, so a script's request meets its first pass on the next frame; a
+/// request made while the BGM slot is in flight waits for that slot's stage
+/// 6 and opens on the frame after.
 ///
 /// Until the acknowledge the pair reads apart: op `0x36`'s subs `0` / `2`
 /// hold their scripts, and the cue drainer skips the ring
@@ -305,17 +313,33 @@ pub const SIDE_BAND_READ_VSYNCS: u16 = 56;
 /// PORT: FUN_800243F0 (the second slot's request-to-acknowledge clock: 0x8002458C, 0x800248B4..0x80024B2C)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SideBandLoad {
-    /// Vsyncs to the acknowledge, while a load is in flight.
-    left: Option<u16>,
+    stage: Option<SideBandStage>,
     /// The last tick found the BGM slot in flight.
     held: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SideBandStage {
+    /// Stages `0..=2`: passes left to the read's kick. `skip` is the frame
+    /// the request was stored on, whose pass ran ahead of the store.
+    Opening { passes: u8, skip: bool },
+    /// Stage `3`: vsyncs of the read left.
+    Reading { left: u16 },
+    /// The stage-3 pass that finds the read done, stage `4` and stage `10`:
+    /// passes left to the acknowledge.
+    Closing { passes: u8 },
+}
+
 impl SideBandLoad {
-    /// A request parted the pair: the walk opens at stage 0 on this frame's
-    /// pass. `frame_step` is the vsyncs a game frame takes.
-    pub fn start(&mut self, frame_step: u16) {
-        self.left = Some(4 * frame_step.max(1) + SIDE_BAND_READ_VSYNCS);
+    /// A request parted the pair. `from_script` is a store the field VM made
+    /// this frame, behind the frame's poller call: the walk's first pass is
+    /// the next frame's. A pair found apart by the poller itself opens on
+    /// its next pass.
+    pub fn start(&mut self, from_script: bool) {
+        self.stage = Some(SideBandStage::Opening {
+            passes: 3,
+            skip: from_script,
+        });
         self.held = false;
     }
 
@@ -327,14 +351,15 @@ impl SideBandLoad {
 
     /// A load is between its request and its acknowledge.
     pub fn in_flight(&self) -> bool {
-        self.left.is_some()
+        self.stage.is_some()
     }
 
-    /// Advance `vsyncs`. `bgm_in_flight` holds the walk where it stands;
-    /// the pass after the BGM slot settles is one game frame later. Returns
-    /// `true` on the vsync the acknowledge lands.
-    pub fn tick(&mut self, vsyncs: u16, bgm_in_flight: bool, frame_step: u16) -> bool {
-        let Some(left) = self.left else {
+    /// Advance `vsyncs`; `game_frame` says the tick carries a game frame's
+    /// poller call. `bgm_in_flight` holds the walk where it stands, and the
+    /// pass that finds the BGM slot settled is that slot's own stage 6.
+    /// Returns `true` on the tick the acknowledge lands.
+    pub fn tick(&mut self, vsyncs: u16, bgm_in_flight: bool, game_frame: bool) -> bool {
+        let Some(stage) = self.stage else {
             return false;
         };
         if bgm_in_flight {
@@ -342,19 +367,47 @@ impl SideBandLoad {
             return false;
         }
         if std::mem::take(&mut self.held) {
-            // The BGM slot's stage-6 pass was this frame's: stage 0 is the
-            // next one's.
-            self.left = Some(left + frame_step.max(1));
             return false;
         }
-        let left = left.saturating_sub(vsyncs);
-        if left == 0 {
-            self.left = None;
-            true
-        } else {
-            self.left = Some(left);
-            false
+        let mut stage = stage;
+        if let SideBandStage::Reading { left } = stage {
+            let left = left.saturating_sub(vsyncs);
+            stage = if left == 0 {
+                SideBandStage::Closing { passes: 3 }
+            } else {
+                SideBandStage::Reading { left }
+            };
+        } else if let SideBandStage::Opening { passes, skip } = stage
+            && game_frame
+        {
+            stage = if skip {
+                SideBandStage::Opening {
+                    passes,
+                    skip: false,
+                }
+            } else if passes <= 1 {
+                self.stage = Some(SideBandStage::Reading {
+                    left: SIDE_BAND_READ_VSYNCS,
+                });
+                return false;
+            } else {
+                SideBandStage::Opening {
+                    passes: passes - 1,
+                    skip: false,
+                }
+            };
         }
+        if let SideBandStage::Closing { passes } = stage
+            && game_frame
+        {
+            if passes <= 1 {
+                self.stage = None;
+                return true;
+            }
+            stage = SideBandStage::Closing { passes: passes - 1 };
+        }
+        self.stage = Some(stage);
+        false
     }
 }
 
@@ -623,6 +676,53 @@ mod tests {
             .unwrap();
         // The pass that sees the commit is stage 4's; stages 5 and 6 follow.
         assert_eq!(n, 5);
+    }
+
+    /// The second slot's walk is counted in game frames around its read: at
+    /// a steady frame of two vsyncs a script's request is acknowledged 66
+    /// vsyncs on, and a walk whose opening frames run long takes their
+    /// length (`nivora`: frames of 4, 3 and 3, then 2s, 70 from the store).
+    #[test]
+    fn the_side_band_walk_counts_its_stages_in_game_frames() {
+        let run = |frames: &[u16]| {
+            let mut l = SideBandLoad::default();
+            l.start(true);
+            // The request's own frame ends on vsync 0; each later frame ends
+            // `frames[i]` vsyncs on (the last length repeating).
+            let (mut next, mut i) = (0u16, 0usize);
+            for v in 0..200u16 {
+                let frame = v == next;
+                if frame {
+                    next += frames[i.min(frames.len() - 1)];
+                    i += 1;
+                }
+                if l.tick(1, false, frame) {
+                    return v;
+                }
+            }
+            panic!("never acknowledged");
+        };
+        assert_eq!(run(&[2]), 66);
+        // `kor5`'s `2078`: passes on vsyncs 12, 15 and 18 behind the frame
+        // at 9, the read done by 75, acknowledged on 81.
+        assert_eq!(run(&[3]), 72);
+        assert_eq!(run(&[3, 4, 3, 2]), 70);
+    }
+
+    /// A pair the poller finds apart itself opens on its next pass, and a
+    /// BGM swap in flight stands the walk until the frame after it settles.
+    #[test]
+    fn the_side_band_walk_stands_behind_the_bgm_slot() {
+        let mut l = SideBandLoad::default();
+        l.start(false);
+        for _ in 0..40 {
+            assert!(!l.tick(1, true, true));
+        }
+        // Every tick a frame: the settling pass, three to the kick, the
+        // read, three to the acknowledge.
+        let n = (1..=100u16).find(|_| l.tick(1, false, true)).unwrap();
+        assert_eq!(n, 1 + 3 + SIDE_BAND_READ_VSYNCS + 2);
+        assert!(!l.in_flight());
     }
 
     #[test]

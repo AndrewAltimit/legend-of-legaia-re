@@ -75,6 +75,14 @@ fn the_shatter_cue_plays_out_after_the_track_loads_over_its_bank() {
             0
         };
         s.host.world.set_pad(pad);
+        // The record's own requests (`2010` at its head, `2012` on this
+        // arm) are the init's too: level before the first frame, where a
+        // replay outside the init would walk each one for a second and
+        // leave the beat's cue racing the walk's last frame.
+        let (requested, acked) = s.host.world.side_band_pair();
+        if cue_at.is_none() && requested != acked {
+            s.host.world.seat_side_band_in_flight(requested, requested);
+        }
         s.tick().expect("tick");
         let report = s.step_audio_frame().unwrap_or_default();
         audio.with_spu(|spu| spu.render_into(&mut [0i16; 735 * 2]));

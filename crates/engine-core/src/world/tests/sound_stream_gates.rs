@@ -322,8 +322,10 @@ fn the_timed_release_expires_on_its_deadline_in_vsyncs_at_any_frame_step() {
 }
 
 /// A request outside the field init is not acknowledged by its own store:
-/// the swap poller's second slot walks four game frames and a 56-vsync read
-/// first (PCSX-Redux: 64 vsyncs at step 2). Until then the pair is apart,
+/// the swap poller's second slot walks three game frames to its 56-vsync
+/// read and three past it (PCSX-Redux: 66 vsyncs from a script's store at
+/// frames of 2, 70 where `nivora`'s opening frames run 4, 3 and 3). Until
+/// then the pair is apart,
 /// the sub-`2` barrier behind the request holds, and every frame's ring ops
 /// end on the drainer's stream gate.
 #[test]
@@ -348,7 +350,7 @@ fn a_request_is_acknowledged_a_read_later_and_the_drain_holds_meanwhile() {
         assert_eq!(w.field_pc, 5, "vsync {v}: the barrier holds its PC");
     }
     let landed = landed.expect("the load lands");
-    assert!((62..=66).contains(&landed), "landed after {landed} vsyncs");
+    assert!((62..=70).contains(&landed), "landed after {landed} vsyncs");
     assert_eq!(w.side_band_bank().map(|b| b.request), Some(2018));
 }
 
@@ -404,9 +406,7 @@ fn the_side_band_walk_waits_behind_a_bgm_swap() {
         }
     }
     let (b, l) = (bgm_done.unwrap(), landed.unwrap());
-    assert_eq!(
-        l - b,
-        66,
-        "four frames, the read and the frame after the BGM's"
-    );
+    // No frame clock is live here, so every tick is a pass: the BGM's own
+    // settling pass, three to the kick, the read and three past it.
+    assert_eq!(l - b, 1 + 3 + 56 + 2, "the walk opens behind the BGM's");
 }
