@@ -692,11 +692,20 @@ def _thread_table_hook(kind: str, ctx: Ctx, ids: Ids, counter: Counter):
                 rest = inline(status[len(word.group(1)):].lstrip(" -") if word else status, ctx)
                 head = f'<span class="tag {tagcls}">{word.group(1)}</span>' if word else ""
                 attr = f' data-row="{slug(r[0])}"' if word and LIVE_STATUS_RE.match(plain(status)) else ""
-                close = "".join(body_paras(c, ctx) for c in r[2:] if c.strip())
+                # Four cells: what is known (with its grade) stands as the
+                # card's short line, the next step as its body. Three cells:
+                # everything past the status is the body.
+                known = ""
+                tail = r[2:]
+                if len(hl) >= 4 and hl[2] == "what is known":
+                    if r[2].strip():
+                        known = reg_label("What is known") + inline(r[2], ctx)
+                    tail = r[3:]
+                close = "".join(body_paras(c, ctx) for c in tail if c.strip())
                 if close:
                     close = reg_label("What would close it") + close
                 note = f' <span class="reg-note">{rest}</span>' if rest else ""
-                out.append(reg_row(ident, q, head + note, "", close, attr))
+                out.append(reg_row(ident, q, head + note, known, close, attr))
             else:
                 return None
             counter.rendered += 1
