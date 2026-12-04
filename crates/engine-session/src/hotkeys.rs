@@ -318,7 +318,12 @@ pub fn options_hotkey_state(opts: &OptionsState, hotkey: HostHotkey) -> Option<S
         HostHotkey::LightShadows => on_off(opts.light_shadows),
         HostHotkey::Bloom => on_off(opts.bloom),
         HostHotkey::AmbientOcclusion => on_off(opts.ssao),
-        HostHotkey::TemporalAa => opts.temporal_aa.display().to_string(),
+        // Off in the other rows' lower case: the Keys page and the notice
+        // line read `Bloom: off` beside it. A mode keeps its own name.
+        HostHotkey::TemporalAa => match opts.temporal_aa {
+            legaia_engine_camera::temporal_aa::TemporalAa::Off => on_off(false),
+            mode => mode.display().to_string(),
+        },
         HostHotkey::DiagRows
         | HostHotkey::DebugCamera
         | HostHotkey::CheatMaxAp
@@ -499,6 +504,11 @@ mod tests {
         assert!(apply_options_hotkey(&mut o, HostHotkey::TemporalAa));
         assert!(apply_options_hotkey(&mut o, HostHotkey::TemporalAa));
         assert_eq!(o.temporal_aa, TemporalAa::Off);
+        // Off reads as every other row's off does.
+        assert_eq!(
+            options_hotkey_state(&o, HostHotkey::TemporalAa).as_deref(),
+            Some("off")
+        );
         assert_eq!(HostHotkey::TemporalAa.key_label(), "Ins");
         let before = o.clone();
         assert!(!apply_options_hotkey(&mut o, HostHotkey::DebugCamera));
