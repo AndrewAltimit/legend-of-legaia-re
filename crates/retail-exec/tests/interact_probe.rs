@@ -3,12 +3,13 @@
 //! the probe point, both axes at and either side of the box edge, coordinates
 //! near the `i16` ends.
 //!
-//! It pins the rule rather than a port kernel: the box is the port's
-//! (`FIELD_INTERACT_BOX_HALF`, strict on both sides, the probe point wrapping
-//! as a halfword), and on overlapping boxes the **last** hit in actor-list
-//! order wins, where `World::field_interact_probe_slot` takes the nearest.
-//! The port keeps the nearest until a capture shows the list order a scene
-//! spawns: in `koin1` the probe from door `P1[56]` also boxes `P1[63]`.
+//! The first test pins the rule rather than a port kernel: the box is the
+//! port's (`FIELD_INTERACT_BOX_HALF`, strict on both sides, the probe point
+//! wrapping as a halfword), and on overlapping boxes the **last** hit in
+//! actor-list order wins, which `World::field_interact_probe_hit` follows by
+//! ranking a hit by its placement index. The second holds the placed-object
+//! box to `collision_footprint_offset` and the wall bit to
+//! `World::field_tile_is_wall`.
 
 use crate::common::{Rng, disc, scus_cpu};
 use psx_retail_exec::{Stop, V0};
