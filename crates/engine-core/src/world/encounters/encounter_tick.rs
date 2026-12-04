@@ -269,7 +269,14 @@ impl World {
         // A walked roll stores mode `8` a frame after it rolls, and the
         // window opens on the frame after the store. The jolt's `0xFF`
         // stores (`0x801DA70C..0x801DA718`) sit in the store's own arm.
+        // The lead is game frames: the store is the entity SM's (an actor
+        // tick), so at step `3` it lands three vsyncs after the roll, not
+        // one. `karisto_sol_pre_encounter` rolls on vsync `36` and reads mode
+        // `8` from `39`. A tick with no game-tick clock counts a frame.
         if self.encounters.intro_load_hold.is_none() && self.encounters.intro_store_lead > 0 {
+            if self.clock.game_tick_live && !self.clock.game_tick_fired {
+                return true;
+            }
             self.encounters.intro_store_lead -= 1;
             if self.encounters.intro_store_lead == 0 {
                 self.encounter_rumble();

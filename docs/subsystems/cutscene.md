@@ -3118,7 +3118,10 @@ against the first vsync showing mode `8` (`T`): the field sequence stopped at `T
 at `T + 8`, the battle-start cue's voices at `T + 10`, mode `0x14` at `T + 141`; the window is
 longer than the six-vsync minimum there, the state loaded eleven vsyncs before the roll. So a
 walked roll leads the load window by two ticks (`INTRO_STORE_LEAD_TICKS`): the roll's, and the
-store's, on which the jolt starts. On the window's minimum the port then keys the field off at
+store's, on which the jolt starts. Both are game frames, so the store lands a whole frame step after
+the roll: `karisto_sol_pre_encounter`, a world-map roll at step `3` through the same reader, rolls on
+vsync `36`, reads mode `8` from `39` and stores the battle-start cue on `46`, which the port matches
+by counting the lead on fired game ticks only. On the window's minimum the port then keys the field off at
 `T + 3`, ticks the entity first at `T + 7` and attaches the battle theme at `T + 139`, the order
 of [the battle music timeline](audio.md#the-battle-music-timeline). A fight armed between ticks
 (`World::force_encounter`, a tool's direct battle) has no roll frame and opens the window at once.
