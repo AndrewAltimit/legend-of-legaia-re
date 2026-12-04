@@ -87,6 +87,10 @@
 -- field vsync while that scene is loaded, and LEGAIA_FILM_SHOT_EVERY=N saves
 -- _film_v<vsync> every N field vsyncs there: the passes before a scene
 -- checkpoint, which a film started from the checkpoint cannot see.
+-- LEGAIA_PRESS_LOG=1 writes press.csv on every field vsync: the player's
+-- position, facing and +0x10, the button probe's link (+0x98) with the linked
+-- actor's +0x10, position, object record and touch count, and the box byte.
+-- Beside an ACT or TALK line it says which actor a press was posted on.
 -- No breakpoints are armed, so --fast (dynarec) runs are fine.
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
@@ -114,6 +118,8 @@ local ACT_FACE = probe.getenv_num("LEGAIA_ACT_FACE", 2)
 local ACT_SHOT_EVERY = probe.getenv_num("LEGAIA_ACT_SHOT_EVERY", 0)
 local MASH_FROM = probe.getenv_num("LEGAIA_MASH_FROM", -1)
 local FILM_SCENE = probe.getenv("LEGAIA_FILM_SCENE", "")
+local PRESS_LOG = probe.getenv("LEGAIA_PRESS_LOG", "") == "1"
+local press_fh
 local FILM_SHOT_EVERY = probe.getenv_num("LEGAIA_FILM_SHOT_EVERY", 0)
 local WATCH = nil
 do
@@ -365,6 +371,29 @@ probe.run({
         local pp = probe.read_u32(PLAYER_PTR)
         if not ok_ptr(pp) then return end
         local px, pz = s16(pp + 0x14), s16(pp + 0x18)
+
+        if PRESS_LOG then
+            -- The button probe's link (FUN_801CF9F4 stores every actor it
+            -- boxes in the player's +0x98) and the linked actor's own state:
+            -- +0x10 (bit 0x100 is the touch post's), its object record +0x60
+            -- and its touch count +0x2A.
+            if not press_fh then
+                press_fh = assert(io.open(probe.out_path("press.csv"), "w"))
+                press_fh:write("vsync,x,z,heading,player_flags,link,link_flags,link_x,link_z," ..
+                    "link_record,link_touches,box\n")
+            end
+            local link = probe.read_u32(pp + 0x98)
+            local lf, lx, lz, lr, lt = 0, 0, 0, 0, 0
+            if ok_ptr(link) then
+                lf, lx, lz = probe.read_u32(link + 0x10), s16(link + 0x14), s16(link + 0x18)
+                lr, lt = probe.read_u16(link + 0x60), probe.read_u16(link + 0x2A)
+            end
+            local fcp = probe.read_u32(FIELD_CTL)
+            press_fh:write(string.format("%d,%d,%d,%d,%08X,%08X,%08X,%d,%d,%d,%d,%d\n", vsync, px,
+                pz, s16(pp + 0x26), probe.read_u32(pp + 0x10), link, lf, lx, lz, lr, lt,
+                ok_ptr(fcp) and (probe.read_u8(fcp + 0x62) or 0) or 0))
+            press_fh:flush()
+        end
 
         if FILM_SCENE ~= "" and label == FILM_SCENE then
             film_row(vsync, pp)

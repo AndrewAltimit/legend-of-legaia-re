@@ -145,7 +145,21 @@ stays short: an older correction leaves it and keeps its row in the
 
 ## Field / locomotion
 
-No open threads. Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
+| Thread | Status | What would close it |
+|---|---|---|
+| Does a placed object take a press from the person its box covers? | open (disassembly read, no capture) | A walked retail press whose probe point boxes a touch-class person and a solid, awake object of the other class ([the press and the object behind it](#the-press-and-the-object-behind-it)). |
+
+Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
+
+### The press and the object behind it
+
+`open (disassembly read, no capture)` The button probe `FUN_801CF9F4` stores every actor its point boxes in the player's `+0x98`, whatever the actor's class (`0x801CFB40`), and returns bit `1` when any boxed actor is of the touch class (`+0x10 & 0x40020000`). Its caller posts the touch on bit `1`, to the link (`0x801D085C..0x801D086C`). Read plainly, a solid placed object standing later in the list than a person takes the post from them when one probe point boxes both. The port answers with the person.
+
+No capture shows it happen, and three places that looked like cases are not. A walk of every scene's placements finds three people a solid object shadows from every standing spot: `jagaroom` `P1[17]` and `koin3` `P1[6]` / `P1[10]`, each on an object's own footprint. On retail the `koin3` pair are the dance hall's podium dancers, their podiums solid, awake and of the other class in the actor list (`0x08008880` at `(6400, 12800)` and `(5888, 12800)`), and fenced.
+A pad-only walk toward `P1[6]` from the south stops at `(6438, 12974)`, short of any spot whose probe point reaches the dancer's box.
+`jagaroom` `P1[17]` stands in a part of the scene the `jagaroom_field_door_hop` entry does not connect to. The Gold Card guard `koin3` `P1[2]`, whom the entrance door's box covers from the south-east, answers a walked press at `(6126, 12134)` facing Z-; the door there is open and carries the exempt bit (`0x08008881`), so the probe passes it over and the press says nothing about the rule.
+
+What closes it is a press, walked and not poked (a poked player leaves every actor asleep behind the cull bit), at a spot where the probe point is inside both a talk placement's box and the box of an object whose `+0x10 & 3` is clear: `autorun_walk_route.lua` with `LEGAIA_PRESS_LOG=1` logs the link and the linked actor's words every vsync. `balden` `P1[53]` and `taiku` `P1[10]` are the candidates the placement walk names.
 
 ## Battle / rendering
 
