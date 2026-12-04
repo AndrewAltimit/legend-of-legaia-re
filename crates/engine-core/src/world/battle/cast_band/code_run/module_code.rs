@@ -3268,13 +3268,27 @@ impl World {
             .get(usize::from(hit.saturating_sub(1)))
             .copied()
             .unwrap_or(2);
-        if let Some(clip) = self
+        // The hit stages the reaction with `+0x1DC = 1` (PROT 0937's
+        // `sb v0,0x1da(s2)` / `sb v0,0x1dc(s2)` at `0x801F775C..0x801F7764`),
+        // so the victim's own tick cuts the clip it is in and steps it by
+        // that entry's pro-rated `+0x0E`, along the heading the arm turned it
+        // onto: each bolt of Hyper Lightning slides its victim a little
+        // further back (`retona_songi_hyper_lightning`: `(+12, +6)`,
+        // `(+25, +13)`, `(+25, +13)` on hits 2 to 4).
+        let cut = hits
+            .steps_on_cut
+            .then(|| self.outgoing_clip_cut(v))
+            .flatten();
+        let staged = self
             .battle_reaction_map(v)
-            .map(|m| m[if dead { 2 } else { index }])
-        {
+            .map(|m| m[if dead { 2 } else { index }]);
+        if let Some(clip) = staged {
             self.commit_battle_reaction_entry(v, clip);
         }
         self.turn_victim_to_caster(victim_slot, caster_slot);
+        if staged.is_some() {
+            self.step_clip_cut(v, cut);
+        }
         Some(dead)
     }
 

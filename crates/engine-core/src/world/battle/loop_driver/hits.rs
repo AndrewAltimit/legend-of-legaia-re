@@ -1238,34 +1238,50 @@ impl World {
         // re-commit, and the attacker's walk follows him.
         // The engine installs the reaction now, where retail's tick first
         // advances the outgoing cursor once more and cuts on that frame.
-        let vsyncs = self.battle.anim_pass_vsyncs.max(1);
-        let cut = self.actors.get(target_i).and_then(|a| {
-            let p = a.battle_animation.as_ref()?;
-            let step = p.end_root_step();
-            let locked = p.hit_source().is_some_and(|s| s.event_lock != 0);
-            // A one-shot the engine holds past its natural end has had its
-            // whole `+0x0E` already; retail committed the queued clip there,
-            // and that clip is what the cut would read.
-            if p.finished() {
-                return None;
-            }
-            let frame = p.frame_after_vsyncs(a.battle.anim_rate, false, vsyncs);
-            (step != 0 && !locked).then(|| (step, frame, p.frame_count().min(255) as u8))
-        });
+        let cut = self.outgoing_clip_cut(target_i);
         self.commit_battle_reaction_entry(target_i, entry);
         self.turn_defender_to_attacker(target_i, attacker_i);
         // The cut runs on the tick after the stage, so it steps along the
         // heading the stage just turned the defender onto.
-        // PORT: FUN_80047430 (`0x80047940..0x80047A28`, the bit-0 cut)
-        if let Some((step, frame, frames)) = cut {
-            let a = &mut self.actors[target_i];
-            let (sin, cos) = legaia_engine_system::trig::trig12(a.battle.facing_angle);
-            let (dx, dz) = legaia_engine_battle_vm::battle_action::motion::event_cut_root_step(
-                sin, cos, step, frame, frames,
-            );
-            a.move_state.world_x = a.move_state.world_x.wrapping_add(dx as i16);
-            a.move_state.world_z = a.move_state.world_z.wrapping_add(dz as i16);
+        self.step_clip_cut(target_i, cut);
+    }
+
+    /// The displacement the bit-0 cut of `slot`'s playing clip owes: that
+    /// entry's `+0x0E`, the frame the cut lands on and the stream's frame
+    /// count. `None` for a clip with no step, one whose `+0x76` event lock is
+    /// set, or a one-shot held past its natural end (it has had its whole
+    /// `+0x0E`; retail committed the queued clip there, and that clip is what
+    /// the cut would read). Read before the new clip is installed.
+    // PORT: FUN_80047430 (`0x80047940..0x80047A28`, the bit-0 cut)
+    pub(in crate::world) fn outgoing_clip_cut(&self, slot: usize) -> Option<(i16, i16, u8)> {
+        let vsyncs = self.battle.anim_pass_vsyncs.max(1);
+        let a = self.actors.get(slot)?;
+        let p = a.battle_animation.as_ref()?;
+        let step = p.end_root_step();
+        let locked = p.hit_source().is_some_and(|s| s.event_lock != 0);
+        if p.finished() {
+            return None;
         }
+        let frame = p.frame_after_vsyncs(a.battle.anim_rate, false, vsyncs);
+        (step != 0 && !locked).then(|| (step, frame, p.frame_count().min(255) as u8))
+    }
+
+    /// Move `slot`'s live pair by a cut's displacement
+    /// ([`Self::outgoing_clip_cut`]) along its current heading.
+    // PORT: FUN_80047430 (`0x80047950..0x80047A28`, the cut's pro-rated step)
+    pub(in crate::world) fn step_clip_cut(&mut self, slot: usize, cut: Option<(i16, i16, u8)>) {
+        let Some((step, frame, frames)) = cut else {
+            return;
+        };
+        let Some(a) = self.actors.get_mut(slot) else {
+            return;
+        };
+        let (sin, cos) = legaia_engine_system::trig::trig12(a.battle.facing_angle);
+        let (dx, dz) = legaia_engine_battle_vm::battle_action::motion::event_cut_root_step(
+            sin, cos, step, frame, frames,
+        );
+        a.move_state.world_x = a.move_state.world_x.wrapping_add(dx as i16);
+        a.move_state.world_z = a.move_state.world_z.wrapping_add(dz as i16);
     }
 
     /// The Mystic Shield's tail (`0x801EEB60..0x801EEBEC`), on every swing the

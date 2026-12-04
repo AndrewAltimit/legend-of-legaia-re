@@ -1967,6 +1967,19 @@ multi-hit casts are not this shape: PROT 0959's three Megaton Press sites each b
 power (`hit_site`), and Swordie's four slashes (PROT 0910) and the summons' pre-hits are
 player-summon state machines of their own.
 
+Each bolt also moves its victim. The hit stages the reaction with `+0x1DC = 1`
+(`0x801F775C..0x801F7764`), so the victim's own anim tick cuts the clip it is in and steps the
+live pair by that entry's pro-rated `+0x0E` along the heading the arm turned it onto
+([the end-of-clip step](../formats/monster-animation.md#the-end-of-clip-step-0x0e)). A hit that
+cuts the idle moves nothing; one that cuts the flinch before it slides the victim back, and
+`retona_songi_hyper_lightning`'s Noa steps `(+12, +6)`, `(+25, +13)`, `(+25, +13)` on hits 2 to
+4, the arm's re-cut on her display pair following her. With the step (`SplitHits::steps_on_cut`)
+the film reads `.9989` against `.9831` on `--retail-steps` and its camera holds retail's to the
+unit. Spore Gas stages the same way (`0x801F73C8..0x801F73D8`), but its recording shows each step
+undone a pass later (`rugi_berserker_2_pre_spore_gas`: Vahn's live `z` reads `-195`, `-275`,
+`-195`), by a store not traced, and the port leaves its victim's seat alone. Grade `disassembly` +
+`capture`.
+
 **Spore Gas's four hits** are not a fold. Arm 3's pass seeds a beat word at `scalar <<
 5`; arm 4 counts a hit each time it runs out and re-arms it at `scalar << 4`, so the hits
 land `33`, `49`, `65` and `81` passes in (`SporeGasBeat`). Each rolls `FUN_801DD4B0(0x60)`,
