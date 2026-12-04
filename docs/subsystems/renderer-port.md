@@ -754,6 +754,20 @@ sorted far to near by its triangle's centroid (`psx_blend`); with every
 primitive at its mean, the depth test it runs against the opaque ones is the
 link comparison.
 
+The centroid is the triangle's, where retail links a quad at the `AVSZ4` mean of
+its four corners with each `SZ` saturated at `0`. On most quads the two agree to a
+bucket; on a degenerate fan quad they do not. Mystic Shield's arm-2 pit
+(`chitei2_cort_pre_mystic_shield`, a retail table of the arm rasterised with
+`ot-raster.py`) is two fans of `GT4`s (code `0x3E`, CLUT `0x7F84`, subtractive)
+whose first and third corners are the fan's centre, under `96` additive smoke
+sprites (`0x2E`, CLUT `0x76C0`, buckets `84..186`). A near fan quad reaches past the
+screen's foot and links at bucket `135`, behind half the smoke; its one real
+triangle weights the near rim `2/3` where the mean weights it `1/2`, so the port
+sorts it in front of the smoke and the frame shows the pit's dark wedges over it.
+Keying each split quad's triangles on the quad's own mean is the fix the case
+calls for; it moves every semi quad's key and waits for a stills pass. Grade
+`capture` (the table) + `docs` (the key).
+
 The retail table of Dohati's Chaos Breath, arm 1, shows the class
 (`ot-raster.py` on a RAM image of the recording): the rings' additive `GT4`s
 (code `0x3E`, CLUT `0x7F84`) sit in buckets `50..64` with corners from the top
