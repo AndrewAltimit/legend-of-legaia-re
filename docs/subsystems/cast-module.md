@@ -1043,6 +1043,13 @@ the red the Gola Gola recording's two bodies shed nothing and its `rand()` strea
 four draws a body a battle frame short; with it the draws match retail frame for frame
 and the film reads `.893` against `.878`. Grade `disassembly` + `capture`.
 
+The same pass turns the victim onto the caster: `FUN_80019B28(caster, victim) + 0x800` into
+`+0x46` (`0x801F7FE4..0x801F7FFC`), behind the knockdown's stage, so the knockdown slides along
+that heading and arm 4's shot on the victim's display pair follows it.
+`rugi_gola_gola_v2_rolling_flare`'s Vahn turns `684` to `724` on the hit; unturned, his slide ran
+`40` units of heading off and the film read `.9801` on `--retail-steps`, where it reads `.9976`
+(arm 4 `.994` against `.935`). Grade `disassembly` + `capture`.
+
 **Both stores read the drained word.** Arm 3 stores the word less `scalar * delta`
 (`sw v1,-0x7950(s0)` at `0x801F7ED8`) and loads it back for each test (`lw` at
 `0x801F7F10` and `0x801F7F30`), so the red and the selector land on the pass whose drain
