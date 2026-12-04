@@ -2675,6 +2675,14 @@ The line `0x158` arm 2 cues (`0x801F751C`, `317` vsyncs) loads the frame on vsyn
 
 Owning page: [`retail-compare.md`](../../tooling/retail-compare.md#battle-states).
 
+### Megaton Press's band entry `0x6E`
+
+*Status:* resolved - the entry runs retail's step on the census's pricing. Evidence: `capture`
+
+`nivora_duel_pre_megaton_press` once read `.742` on its band entry under `--retail-steps --rand-track`, the engine's first `0x6E` pass on step `3` where the recording's runs `2`, with case 6's ease a pass ahead from there (yaw `2810` against `2655`). On the leaves' pricing the entry's passes price `347`, `349`, `354`, `369` against retail's `355`, `369`, `355`, `362`, all under the `0x1FF` rung: the first `0x6E` pass runs step `2` on yaw `2655` on a plain run and on the recording's steps alike, `0x6E` reads `.957` on both, `0x6F` `.986` and the module's arm 0 `.986`.
+
+No seat of the step track is involved. What is left of the film is its line-clamped arms ([a module line's frames](../../subsystems/battle-stage-camera.md#a-lines-frames-carry-the-offset)): `.957` plain against `.985` on the recording's steps.
+
 ### Which frame the effect-script walk reads as a loop ends
 
 *Status:* resolved - the advanced cursor, on the walk ahead of the commit. Evidence: `disassembly` + `capture`

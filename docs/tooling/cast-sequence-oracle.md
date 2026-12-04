@@ -3024,7 +3024,10 @@ still prices each pass under both pricings (`p_leaf`, `p_derived`, the raw push 
 what priced it, `p_kind`), so the step law can be replayed over the engine's prices on the one
 trajectory both sides ran. Only census-priced passes take the engine's price; a pass a clip's
 polls load, an arm table or a state table prices, and a frame retail's ring clamped keep
-retail's own entry.
+retail's own entry. The same row holds the leaves' opt-in terms of that census whether or
+not their toggles are up (`p_hud`, the HUD's packets; `p_builds`, the effect nodes' ring
+builds in hblanks; `p_trail`, a weapon trail's sweep over its fitted unit), so one set of
+`--retail-steps` films prices every combination of them.
 
 ```bash
 scripts/ci/film-step-model.py captures/films-rs/arts captures/films-rs/strike captures/films-rs/enemy

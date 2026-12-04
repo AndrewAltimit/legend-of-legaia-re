@@ -2388,6 +2388,37 @@ links at `207` cycles against the class's `230`), and its fixed terms (the frame
 draws, the template tick) another `26000`. Grade `capture` (runner) for the counts, `capture`
 (films) for the offsets.
 
+<a id="the-second-blanks-gap"></a>
+
+**The second blank's gap.** A ring entry counts the hblanks from one `VSync` return to the
+frame's end, interrupts in, and a vertical blank's interrupt is a step in it, not a slope.
+Over the arts and strike recordings (`87` films, every frame's entry) no frame costs `514`
+to `526` hblanks, bar five strays, with seven to twenty frames at every value from `480` to
+`513` and from `527` up: the second blank lands `514` into the window, `263 * 2` less the
+dozen hblanks the blank the frame opened on had already spent before `VSync` stored its
+base, and its handler adds the thirteen the gap is wide (`derived_cost::VBLANK_IRQ_CYCLES`
+reads the handler alone at `11.6`). The first blank lands at `251` by the same count.
+
+The `0x1FF` rung stands three hblanks under the gap, so the gap moves no step on its own: a
+frame of `511..513` is the only step-`3` frame that has taken one interrupt. Frog's strike
+(`map01_frog_strike`) is the film that sits on it. Its return frames cost `509`, `509`,
+`513`, `532`, `532`, `527`, `512`, `528`: a work of `509..519` with the second interrupt on
+the frames past `513`. The census prices them `508..511`, three to eight hblanks under, and
+a term worth two hblanks either way decides the step: the HUD term takes two off (the
+strike's HUD links `77` packets on the port and `67` hblanks' worth on the retail
+interpreter, both under the level the intercept holds) and the film falls `.022`; the list
+walk puts four back over the thirteen live parts of those frames, where the interpreter
+reads the walk `FUN_8001ADA4` at `35832` cycles against `4518` with none live, `1.12` hblanks
+a part.
+
+Taking the step out of the leaves' line was tried and is not the port's. A line fitted
+across the gap holds the interrupt as a slope, so in principle it reads a few hblanks over
+just under `514` and under just past `527`; put back as a step through the middle of each
+stretch (`263` hblanks a field), the `--retail-steps` films read the strikes' frame rms
+`10.6` hblanks against `11.0` and their offsets `6.4` against `6.6`, the arts' `13.4`
+against `13.2`, and Frog's frames go six further under the rung (`.940`). The per-fight
+offset is larger than the term. Grade `capture`.
+
 <a id="what-the-leaves-fit-holds"></a>
 
 **What the leaves' fit holds.** Two terms retail's own leaf costs name stay out of the leaves'
@@ -2439,6 +2470,47 @@ So the census's prices stay the leaves' fitted line: a runner-grounded table bea
 casts by a hblank and loses the arts and strikes. The Seru films' census-priced passes are too few
 outside their arm tables to read. Grade `capture` (runner) for the cycles and counts, `capture`
 (films) for the comparison.
+
+<a id="what-the-fitted-prices-trade"></a>
+
+**What the fitted prices trade.** The leaves' constants are one least-squares fit, and its
+terms stand in for each other. Set term by term against the retail interpreter's own parts
+of the same frame (`retail-exec battle-cost --mode parts`, a film's library state or a
+state from inside it, against the census of the paired pass; hblanks, the leaves' price
+less the interpreter's):
+
+| Term | Frog, `0x20` | King Frog | Neo Grude | Mush Mush |
+|---|---:|---:|---:|---:|
+| Triangles (linked / off screen / culled) | `+24.6` | `+31.4` | `+38.6` | `+13.9` |
+| Quads (linked / off screen / culled) | `-11.9` | `-10.9` | `-8.7` | `-9.4` |
+| Objects, body draws, keyframe decodes | `-11.1` | `-22.6` | `-30.1` | `-21.7` |
+| The ground grid | `+21.8` | `+17.9` | `+20.9` | `+19.4` |
+| Shadows against their builds | `+20.7` | `+34.5` | `+41.4` | `+27.6` |
+
+The counts agree to a few primitives on every row; the prices do not. A linked triangle is
+fitted at `.138` hblanks where its leaves run `.125`, a culled one at `.049` against
+`.032`, a culled quad at `.030` against `.043`; an object at `.605` where its dispatcher
+call, its groups, its body draw's share and its decode come to `.9`; the grid at `74` and
+`.29` a cell where `FUN_801D02C0` costs `68` and `.18`; a shadow at `10.5` hblanks a body
+where its ring build costs `3.6`. The over-priced terms pay for the under-priced ones and
+for the frame's fixed routines on the average fight, and a fight off the average mix keeps
+the difference: the three strike bands that sit off retail's mean step are this. King
+Frog's and Neo Grude's frames are triangle-heavy (`2722` and `2464` triangles through the
+leaves a frame) and price `7` to `20` hblanks over retail's `711..719`, across `0x2D1`;
+Mush Mush's are quad-heavy (`1871` quads against `992` triangles) and price about five
+under, where retail's ring clamps.
+
+Neither grounded price is a correction on its own. Each primitive priced at the
+interpreter's class mean in place of the fitted one, the mean shift taken out, reads the
+`--retail-steps` films' per-film offsets `8.4` / `8.4` / `11.4` hblanks rms (arts, strikes,
+enemy casts; HUD, list walk and builds priced) against the fitted prices' `5.6` / `6.2` /
+`10.8`, and at half weight `6.2` / `6.3` / `10.7`; priced leaf by leaf, `8.4` / `7.6` /
+`11.2`. The residual follows the price difference at a slope of one half (correlation
+`.27`), so half of what the primitives' prices misstate is answered elsewhere in the fit.
+The table that takes every term from the interpreter is the
+[derived pricing](#the-derived-pricing), which reads those four frames `+7`, `+9`, `+10`
+and `0` over retail's. Grade `capture` (runner) for the parts, `capture` (films) for the
+offsets.
 
 <a id="the-hud-a-frame-shows"></a>
 
@@ -2532,11 +2604,91 @@ list walk, and Killer Wolf's reads `.996` either way. Frog's is the rung itself:
 frames cost `509`, `513` and `531` across `0x1FF`, and the leaves price them `508..511` with or
 without the term. Grade `capture`.
 
+The ring builds and a weapon trail's sweep are priced by default
+([the ring builds](#the-ring-builds), [a weapon trail's sweep](#a-weapon-trails-sweep)). All
+four terms on against all four off, on a third recording of the sets, one build both ways:
+
+| Set | Films | Off | On | Plain step agreement off / on | Films past `.002` |
+|---|---:|---:|---:|---|---|
+| Party arts | `22` | `.9862` | `.9912` | `.979` / `.988` | nine up, none down |
+| Monster strikes | `65` | `.9956` | `.9949` | `.988` / `.988` | three down |
+| Enemy casts | `28` | `.9808` | `.9817` | `.951` / `.970` | two up, none down |
+| Seru casts | `10` | `.9949` | `.9949` | | none |
+
+The arts' passes off retail's step fall from `55` to `33` of `2710` (Flying Knee `.997`
+against `.962`, Frost Breath `.999` against `.982`, the Ropeway Flying Knees `.986` and
+`.998` against `.966` and `.980`, Thunder Punch `.996` against `.982`); Element Change reads
+`.990` against `.971` and Multi Cutter `.995` against `.986`; over every band of the three
+sets the game-clock step agreement reads `.975` against `.963`, the capture band `.975`
+against `.949`. The three strikes are Frog's (`-.022`), Neo Grude's (`-.012`) and Caruban's
+(`-.006`), none of which the builds and the sweep move on their own, so the HUD and the
+list walk stay opt-in. Neither fall is a term priced wrong. Frog's strike sits on the `0x1FF` rung
+([the second blank's gap](#the-second-blanks-gap)): with the terms its passes off retail's
+step are `2` of `99` against `4`, and on the recording's own steps the film reads `.998`;
+what falls is two pairs of its return state, either side of a pass the plain run reaches
+one game tick from retail's. Neo Grude's frames price `10` to `20` hblanks over retail's
+before either term ([what the fitted prices trade](#what-the-fitted-prices-trade)), and the
+list walk adds four over their thirteen parts: `13` of `83` passes off against `10`, where
+the HUD term alone reads `6` of `85` and `.969` against `.952`. Scanned on the
+`--retail-steps` films, the list walk's share reads the same from `.3` to `.5` hblanks a
+part and the HUD's level from `92` to `100` packets (the strikes' frame rms `10.4` to
+`10.7`, the arts' `11.2`), so neither constant is what parts them. Grade `capture`.
+
 Each primitive priced on its own leaf over its class's mean on top of the HUD term
 (`derived_cost::LEAF_COSTS`, culled primitives at the class price) narrows the held-out offsets
 further (enemy casts `6.2`, strikes `4.8`) but loses films the HUD term alone keeps (`63` enemy
 films: `.9756` against `.9759`, one up and four down), so the class prices stand. Grade `capture`
 (films).
+
+<a id="a-weapon-trails-sweep"></a>
+
+**A weapon trail's sweep.** The leaves price a weapon trail by its packets, `1.26` hblanks
+each, and the trail's work is not its packets. The sweep driver `FUN_80048310` decodes the
+swinging body's pose again at every cursor of its capture walk, up to sixteen a frame
+(`jal 0x8004998c` at `0x8004836C`, the loop `0x80048348..0x80048408`), before the band
+emitter `FUN_800485BC` links two packets a step. The keyframe decode `FUN_8004998C` runs
+one of two paths by the cursor's low nibble (`andi v0,v1,0xf` / `beq v0,zero,0x8004a284` at
+`0x80049A18`): on a keyframe it unpacks the stream's nine bytes an object, between two it
+unpacks both and interpolates every channel. The retail interpreter
+(`retail-exec frame-cost --funcs 8004998C --calls`, with `--marks` on the object count and
+the nibble) reads `263` calls over the arts and strike film states and three states inside
+Tri-Somersault:
+
+| Path | Fixed | An object | Calls | Rms (cycles) |
+|---|---:|---:|---:|---:|
+| On a keyframe | `406` | `185` | `97` (objects `4..=17`) | `13` |
+| Between two | `310` | `564` | `166` (objects `4..=19`) | `445` |
+
+A band call costs `3925..3949` cycles and a captured step `344` outside its decode. Inside
+Tri-Somersault's slow motion (`battle_jou_party_vahn_tri_somersault_super_open`, a state
+`702` vsyncs in, `LEGAIA_RAM_AT`) Vahn's sixteen-step sweep costs `174481` cycles on a frame
+whose cursors alternate on and off a keyframe and `226873` on the next, where none stands
+on one: `81` and `106` hblanks for `34` packets the unit prices `43`. The rewind is
+`2 * record[+0x78]`, `8` a step, and a step-`3` frame of the slow motion advances the cursor
+`12`, so the two kinds of frame alternate, and retail's ring shows it: the recording's
+entries run `688`, `714`, `681`, `687`, `659`, `675` from the frame whose cursor first
+stands on a keyframe. Those are the frames retail's ring clamps, or holds near the clamp,
+that the census priced `636..701`
+([the arts thread](../reference/open-rev-eng-threads.md#the-party-arts-frame-cost)): `45`
+to `95` hblanks under retail from the pass the trail reaches its second ghost. With the
+sweep priced the census reads `753`, `774`, `713`, `685`, `702`, `676` across retail's
+`769`, `798`, `725`, `716`, `688`, `714` (the clamped entries read off the `--cd-trace`
+recording's cost word), and what is left is one pass: `713` against `725`, across `0x2D1`,
+after which the port's cursor stands a pass behind and its alternation runs out of phase.
+
+Port: the census counts each triggered sweep's walk on the two lines and its band calls at
+theirs (`derived_cost::trail_sweep_cycles`, `DerivedUnits::trail_sweep_cycles` /
+`weapon_trail_packets`, from `battle_draws::battle_weapon_trail_sweep_walks`, which shares
+the trigger and the cursor walk with the trail the hosts draw), and the leaves price them in
+place of the fitted unit on those packets (`frame_clock::leaf_trail_sweep_work`,
+`WorldToggles::battle_leaf_trail_sweep`, `LEGAIA_BATTLE_LEAF_TRAIL_SWEEP`). Nothing is
+fitted. A streak's or a ribbon's packets keep the unit. Of the arts films only
+Tri-Somersault triggers a sweep (`50` of its `239` passes, `8` to `65` hblanks each over the
+unit): the term reads it `.983` against `.982` and its passes off retail's step `4` of
+`238` against `7`, and no other film of the four sets carries a sweep. On by default with
+the ring builds ([below](#the-ring-builds)); `LEGAIA_BATTLE_LEAF_TRAIL_SWEEP=0` restores the
+unit. Grade `disassembly` for the walk and the two paths, `capture` (runner) for the
+cycles.
 
 <a id="a-lines-frames-carry-the-offset"></a>
 
@@ -2585,6 +2737,18 @@ and a frame four hblanks under the edge is inside both. A census model holds Dra
 Fangs, King Frog (`711..719` on retail, `722..729` on the line) and Neo Grude (`685..719`)
 only by chance. Grade `disassembly` for the pushed word, `capture` (runner) for the
 counts and the costs.
+
+The pass is not alone in its price. The `--cd-trace` recording's cost word reads the
+frames round it, clamped or not: retail's entries run `680`, `815`, `826`, `716`, `621`,
+`629` from the last four-body frame through the two-ghost frames, the lone ghost and the
+two after it, and the leaves price them `693`, `822`, `829`, `745`, `643`, `644`: `+13`,
+`+7`, `+3`, `+29`, `+22`, `+15`. The fight stands `13` to `22` hblanks over retail on
+either side of the pass, seven of them the arts frame's HUD
+([the HUD a frame shows](#the-hud-a-frame-shows)); with the four opt-in terms the pass
+prices `738`. What is left there is the fight's offset
+([what the fitted prices trade](#what-the-fitted-prices-trade)): `1111` of the pass's
+triangles go to the off-screen test, priced `.132` hblanks each where their leaves run
+`.113` to `.118`. Grade `capture`.
 
 The same reading found one count the derived table got wrong. A draw-kind-`4` node is
 built by the emitter its `+0x9E` word picks (`FUN_8001ADA4`, `0x8001B0B8..0x8001B15C`):
@@ -3328,7 +3492,8 @@ shadows' builds left to the shadow unit), the leaves land within about `15` of t
 and Doomsday's arms 4 and 5 (`cort_evolved_card_pre_doomsday__B4`) run `33` and `16` passes for
 retail's `32` and `16`, against `40` and `21`. The derived table's build price (`6386` and `59` a
 segment) matches the shadow's count alone. Port: `WorldToggles::battle_leaf_builds`
-(`LEGAIA_BATTLE_LEAF_BUILDS`), a node the list walk skips (`+0x10 & 0xA`) building nothing.
+(`LEGAIA_BATTLE_LEAF_BUILDS`, on; `=0` leaves the builds unpriced), a node the list walk
+skips (`+0x10 & 0xA`) building nothing.
 Grade `capture` (runner).
 
 Under a module line the builds are what the polls' share was missing. On the enemy films'
@@ -3345,12 +3510,45 @@ strike `-.008`). With the polled-leaf price as well
 (`WorldToggles::battle_polled_leaf_cost`), the line-loaded enemy films read `.9797` against
 `.9802` (`10` up, `4` down): Blazing Slash `+.030`, Megaton Press `+.015`, Lucifer's Cross Beam
 `+.013`, Big Wave `+.013`, Orb's Heal `+.010`; Call Wave `-.046` (lone target) and `-.019`
-(whole party), Spore Gas `-.007`, Astral Wave `-.006`. All three stay off.
+(whole party), Spore Gas `-.007`, Astral Wave `-.006`. The far-arm parts and the polled
+price stay off.
+
+Frost Breath's return (`garmel_noa_frost_breath_open`) is the arts film the builds decide.
+Its `0x20` state holds two texture-`1` rings of `24` for nine frames after the shout's polls
+end, `38928` cycles each on the runner (a state `396` vsyncs in: six builder calls for
+`108928` cycles, four shadows among them, against four for `31072` once the rings are
+gone), and the `--cd-trace` recording costs those frames `727..763` and the next `663`.
+The leaves price them `711..719` and step `3` where retail runs `4`; with the builds they
+price over `0x2D0` and the film reads `.999` against `.982`.
+
+The builds are on by default with the trail's sweep
+([a weapon trail's sweep](#a-weapon-trails-sweep)), the far-arm parts and the polled-leaf
+price off. The two on against both off, one build on fresh recordings of the sets:
+
+| Set | Films | Off | On | Plain step agreement off / on | Films past `.002` |
+|---|---:|---:|---:|---|---|
+| Party arts | `22` | `.9862` | `.9870` | `.979` / `.983` | Frost Breath `+.017` |
+| Monster strikes | `65` | `.9956` | `.9955` | `.988` / `.988` | Cort's strike `-.008` |
+| Enemy casts | `28` | `.9808` | `.9807` | `.951` / `.962` | Doomsday `+.0025`, Shadow Break `-.0034` |
+| Seru casts | `10` | `.9949` | `.9949` | | none |
+
+The arts' passes off retail's step fall from `56` to `45` of `2698`. Four strikes carry a
+build at all (Cort's, Grude's, Heavy Grude's, Songi's, four to fifteen passes each): Cort's
+is the one that moves, with no pass off retail's step either way. Grade `capture`.
 
 What holds the polled price is Call Wave's line end. Its arm 2 runs retail's `58` step-`4`
 passes, and the line ends within one pass of retail's (whole party) or four (lone target),
 against two short by default; arm 3's image follows the pass the line ends on, a three-pass
 cycle of its effect's draws (`.71` and `.79` against `.93` and `.91`). Grade `capture`.
+
+With the builds, the HUD and the list walk under the polled price the two lines part
+further. Gigaton Press (`nilboa_koru_pre_gigaton_press`) reads `.996` against `.989`, its
+arm 4 `318` ticks for retail's `348` vsyncs against `297`; Call Wave on the whole party
+reads `.957` against `.980`, its arm 2 `539` ticks for retail's `515` against `491` and its
+arm 3 `.777` against `.911`. So the share at `3.2` runs Gigaton's frames `9%` short and
+Call Wave's `5%` long with every counted term in: the lines differ by more than the terms
+the census lacked, and Call Wave's arm 3 follows the pass its line ends on either way.
+Grade `capture`.
 
 <a id="a-far-arm-part"></a>
 
