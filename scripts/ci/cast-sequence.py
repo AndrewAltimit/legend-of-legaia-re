@@ -1529,6 +1529,14 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     ram_children = env.pop("LEGAIA_SEAT_EFFECT_CHILDREN_RAM", None)
     if a.physical and ram_children is not None:
         env["LEGAIA_SEAT_EFFECT_CHILDREN"] = ram_children
+    # ... and the masters the state caught mid-release, whose children the
+    # walker seeds after the state with no spawn call
+    # (`LEGAIA_SEAT_EFFECT_MASTERS_RAM`). The engine seats the two at the
+    # film's gate when the masters' list is set, an empty one (no master
+    # live) included, which retires the replay's own. A harness seat.
+    ram_masters = env.pop("LEGAIA_SEAT_EFFECT_MASTERS_RAM", "")
+    if a.physical and "LEGAIA_SEAT_EFFECT_CHILDREN" in env:
+        env["LEGAIA_SEAT_EFFECT_MASTERS"] = ram_masters
     # A monster strike's drive (`action,<seat>,<state>,3,...`) plays the
     # state's own queue unless the still already steered it: by its own `q`,
     # or by a gate on the first swing's clip and cursor (`k` / `u`), which

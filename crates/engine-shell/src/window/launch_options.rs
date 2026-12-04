@@ -986,6 +986,15 @@ pub struct ScreenshotConfig {
     /// taken once.
     pub seat_effect_children:
         std::cell::Cell<Option<Vec<legaia_engine_core::world::EffectChildSeed>>>,
+    /// `LEGAIA_SEAT_EFFECT_MASTERS`: a captured state's live effect-pool
+    /// masters as its RAM held them (an empty list included), stood in the
+    /// engine's pool with [`Self::seat_effect_children`] when a
+    /// `LEGAIA_DIAG_CAST_SEQ_BEGIN=gate` film lets go of its drive
+    /// (`World::install_effect_master_snapshot`); taken once. A film's seat
+    /// (`cast-sequence.py --physical`): the children a master still owes
+    /// come out of the walker on the frames after the state.
+    pub seat_effect_masters:
+        std::cell::Cell<Option<Vec<legaia_engine_core::world::EffectMasterSeed>>>,
     /// `LEGAIA_SEAT_BATTLE_CLIPS=slot:clip:cursor,...`: each body's playing
     /// clip cursor as the capture held it, landed on the capture frame
     /// ([`legaia_engine_capture::clip_cursors`]).
@@ -2035,6 +2044,11 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_SEAT_EFFECT_CHILDREN")
                     .ok()
                     .map(|v| legaia_engine_capture::effect_children::effect_children_from_env(&v)),
+            ),
+            seat_effect_masters: std::cell::Cell::new(
+                std::env::var("LEGAIA_SEAT_EFFECT_MASTERS")
+                    .ok()
+                    .map(|v| legaia_engine_capture::effect_children::effect_masters_from_env(&v)),
             ),
             seat_ghost_ring: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_GHOST_RING")

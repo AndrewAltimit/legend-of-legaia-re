@@ -29,7 +29,55 @@ pub struct EffectChildSeed {
     pub velocity: [i16; 3],
 }
 
+/// One live effect-pool master as a captured state holds it (pool
+/// `_DAT_8007BD30 + 0x1010 + slot * 0x1C`): the effect id its script pointer
+/// `+0x18` names, its record count, flags, spawn cursor and 5.3 wait, its
+/// angle and 16.8 origin, and - for a `flags & 1` id - the planar legs the
+/// spawn API scribbled into the resident script's records. Installed by
+/// [`World::install_effect_master_snapshot`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct EffectMasterSeed {
+    pub ui_id: u8,
+    pub child_count: u8,
+    pub flags: u8,
+    pub spawn_cursor: u8,
+    pub wait: u8,
+    pub angle: u16,
+    pub pos: [i32; 3],
+    pub legs: Vec<(i16, i16)>,
+}
+
 impl World {
+    /// Stand the effect pool's masters where a captured state's stood
+    /// (`Pool::install_master_snapshot`): a master the state caught
+    /// mid-release spawned before it, so a replay from the state owes its
+    /// remaining children to the walker, which seeds them with no call of
+    /// the spawn API.
+    pub fn install_effect_master_snapshot(&mut self, seeds: &[EffectMasterSeed]) {
+        let masters: Vec<legaia_engine_vm::effect_vm::MasterSlot> = seeds
+            .iter()
+            .map(|s| legaia_engine_vm::effect_vm::MasterSlot {
+                child_count: s.child_count,
+                flags: s.flags,
+                spawn_cursor: s.spawn_cursor,
+                state: s.wait,
+                angle: s.angle & 0x0FFF,
+                pos_x: s.pos[0],
+                pos_y: s.pos[1],
+                pos_z: s.pos[2],
+                script_offset: u32::from(s.spawn_cursor) * 14,
+                ui_id: s.ui_id,
+                ..Default::default()
+            })
+            .collect();
+        let legs: Vec<(u8, Vec<(i16, i16)>)> = seeds
+            .iter()
+            .filter(|s| s.flags & 1 != 0 && !s.legs.is_empty())
+            .map(|s| (s.ui_id, s.legs.clone()))
+            .collect();
+        self.effect_pool.install_master_snapshot(&masters, &legs);
+    }
+
     /// Stand the effect pool's children where a captured state's stood
     /// (`Pool::install_child_snapshot`): the capture harness's seat for the
     /// 2D billboards, whose placement - a burning body's random pose object

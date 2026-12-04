@@ -908,6 +908,16 @@ pub(super) fn battle_image(
             legaia_engine_capture::effect_children::effect_children_env(children),
         ));
     }
+    // ... and its masters still releasing children, which only a film walks
+    // on from (`cast-sequence.py --physical`); a still draws children only.
+    if let Some(masters) = &battle.effect_masters_ram
+        && !masters.is_empty()
+    {
+        env.push((
+            "LEGAIA_SEAT_EFFECT_MASTERS_RAM",
+            legaia_engine_capture::effect_children::effect_masters_env(masters),
+        ));
+    }
     // ... and the after-image ghosts at the keyframes and ground the
     // capture's history ring held: the replay's ring runs on its own frame
     // step, so the walk's depths reach other keyframes of the swing.

@@ -827,6 +827,21 @@ impl PlayWindowApp {
                 if let Some((entries, cursor)) = env_cost_ring() {
                     world.seed_frame_cost_ring(entries, cursor);
                 }
+                // A physical film's effect pool as the state's RAM holds it
+                // (`LEGAIA_SEAT_EFFECT_MASTERS` beside the RAM's children,
+                // which `cast-sequence.py --physical` hands over together):
+                // the frames after the gate walk on from retail's pool, the
+                // children the RAM holds and the masters it caught
+                // mid-release, whose children the walker seeds with no call
+                // of the spawn API. The replay's own pool is not retail's
+                // (`battle_noaru_songi_strike`'s replay holds no master at
+                // its gate). A seat of the harness.
+                if let Some(masters) = sc.seat_effect_masters.take() {
+                    if let Some(children) = sc.seat_effect_children.take() {
+                        world.install_effect_child_snapshot(&children);
+                    }
+                    world.install_effect_master_snapshot(&masters);
+                }
                 // A capture inside a voice line's read (`LEGAIA_SEAT_XA_LEFT=
                 // <vsyncs>`, the recording's loaded frames from the gate):
                 // the polls run on from where retail's stood.

@@ -795,6 +795,27 @@ impl Pool {
         }
     }
 
+    /// Replace every master slot with `masters`, in order from slot `0`, and
+    /// free the rest; `legs` stands each `flags & 1` id's scribbled planar
+    /// legs ([`Pool::scribbled_legs`]) as the resident script buffer held
+    /// them. The capture harness's seat for an effect a state caught
+    /// mid-release: its master spawned before the state, so no replay from
+    /// the state spawns it, and the children it still owes come out of the
+    /// walker (`FUN_801E0080` pass 1) with no call of the spawn API. The
+    /// children are [`Pool::install_child_snapshot`]'s.
+    pub fn install_master_snapshot(
+        &mut self,
+        masters: &[MasterSlot],
+        legs: &[(u8, Vec<(i16, i16)>)],
+    ) {
+        for (i, slot) in self.master_slots.iter_mut().enumerate() {
+            *slot = masters.get(i).cloned().unwrap_or_default();
+        }
+        for (id, l) in legs {
+            self.scribbled_legs.insert(*id, l.clone());
+        }
+    }
+
     /// Seed one child slot from a spawn record (`FUN_801E0088` pass 1, the
     /// spawn block `0x801E0184..0x801E03F0`).
     fn seed_child(

@@ -437,6 +437,10 @@ pub struct RetailBattle {
     /// (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`): what a film, which runs on from
     /// the gate on the RAM's world, stands in its pool.
     pub effect_children_ram: Option<Vec<legaia_engine_core::world::EffectChildSeed>>,
+    /// The pool's live masters as the RAM holds them
+    /// (`LEGAIA_SEAT_EFFECT_MASTERS_RAM`, a film's seat beside
+    /// [`Self::effect_children_ram`]). `None` when the state holds no pool.
+    pub effect_masters_ram: Option<Vec<legaia_engine_core::world::EffectMasterSeed>>,
     /// The after-image ghosts the displayed frame drew, as each body's
     /// history ring held them, which the image child seats over the
     /// replay's ring on the capture frame (`LEGAIA_SEAT_GHOST_RING`).
