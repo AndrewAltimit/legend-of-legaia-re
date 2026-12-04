@@ -1174,6 +1174,43 @@ pub fn retail_displayed_movers(ram: &[u8]) -> Vec<WalkerSeed> {
         .collect()
 }
 
+/// A player a script is carrying, at its **displayed** seat `(X, Y, Z)`.
+///
+/// The player's node is engaged (`+0x10 & 0x80000`, a record holds it) and
+/// stands off the `+0x1C` / `+0x20` the tick iterator copied before its
+/// tick, so a move op or a glide stepped it this frame, and the screen shows
+/// it [`DISPLAY_LAG_FRAMES`] steps back ([`walker_displayed_seat`]), as it
+/// shows every other mover ([`retail_displayed_movers`]). A pad walk is not
+/// listed: its player is free, and its rewind takes the camera back with it.
+/// `rugi_p2_72_flyin_crossing` flies Vahn `32` a frame through the slab his
+/// raised `+0x42` clips him on: the RAM stands him `64` past its edge, whole,
+/// and the frame on screen has him on the edge, half through.
+pub fn retail_carried_player_seat(ram: &[u8]) -> Option<(i16, i16, i16)> {
+    let p = game_anchors::player_ptr(ram)?;
+    if game_anchors::u32_at(ram, p + 0x10) & 0x0008_0000 == 0 {
+        return None;
+    }
+    let pos = (
+        game_anchors::i16_at(ram, p + 0x14),
+        game_anchors::i16_at(ram, p + 0x18),
+    );
+    let prev = (
+        game_anchors::i16_at(ram, p + 0x1C),
+        game_anchors::i16_at(ram, p + 0x20),
+    );
+    if pos == prev {
+        return None;
+    }
+    let (x, z) = walker_displayed_seat(pos, prev, DISPLAY_LAG_FRAMES);
+    let y = game_anchors::i16_at(ram, p + 0x16);
+    let (y, _) = walker_displayed_seat(
+        (y, 0),
+        (game_anchors::i16_at(ram, p + 0x1E), 0),
+        DISPLAY_LAG_FRAMES,
+    );
+    Some((x, y, z))
+}
+
 /// One actor's ambient stream exactly as the RAM holds it on the state's
 /// newest tick: the stream state a retail-seeded run resumes, and the seat
 /// and raw heading it resumes from. [`retail_walkers`] holds the *displayed*

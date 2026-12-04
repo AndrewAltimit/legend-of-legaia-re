@@ -356,6 +356,10 @@ pub struct RetailObs {
     /// The player's clip words as the RAM holds them
     /// ([`retail_player_clip_ram`]): the walk film's seat.
     pub player_clip_ram: Option<ObjectClipSeed>,
+    /// A script-carried player's displayed seat
+    /// ([`retail_carried_player_seat`]), handed to the image child as
+    /// `LEGAIA_DIAG_S5_CARRIED_PLAYER`.
+    pub carried_player: Option<(i16, i16, i16)>,
     /// Field actors' live VDF morph envelopes ([`retail_morphs`]), handed to
     /// the image child as `LEGAIA_SEAT_MORPHS`.
     pub morphs: Vec<MorphSeed>,
@@ -781,6 +785,11 @@ impl RetailObs {
             } else {
                 None
             },
+            carried_player: if matches!(class, StateClass::Field) {
+                retail_carried_player_seat(ram)
+            } else {
+                None
+            },
             object_clips: if matches!(class, StateClass::Field) {
                 retail_object_clips(ram)
             } else {
@@ -1142,6 +1151,12 @@ impl RetailObs {
         }
         if let Some(c) = self.player_clip {
             env.push(("LEGAIA_SEAT_PLAYER_CLIP", object_clips_env(&[c])));
+        }
+        // A pad walk's rewind seats its own player.
+        if let Some((x, y, z)) = self.carried_player
+            && self.walk.is_none()
+        {
+            env.push(("LEGAIA_DIAG_S5_CARRIED_PLAYER", format!("{x},{y},{z}")));
         }
         if !self.object_tilts.is_empty() {
             env.push(("LEGAIA_SEAT_TILTS", tilts_env(&self.object_tilts)));

@@ -23,6 +23,15 @@ impl PlayWindowApp {
         // world `rand()` stream, used to run here per redraw as well; it is a
         // per-tick session step now - `BootSession::step_field_fog`.)
         let ticks = if self.screenshot.is_some() { 1 } else { ticks };
+        // A carried player seated on the displayed frame for the last draw
+        // goes back where the engine's run had it before the run goes on.
+        if let Some((x, y, z)) = self
+            .screenshot
+            .as_ref()
+            .and_then(|sc| sc.carried_player_restore.take())
+        {
+            self.session.host.world.seed_carried_player_seat(x, y, z);
+        }
         self.poll_pack_watch();
         self.poll_gamepad();
         self.run_sim_ticks(ticks);

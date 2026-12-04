@@ -999,7 +999,15 @@ engine verdict:
   behind the scripted seats (`retail_displayed_movers`):
   `credits_edstati3_fullscreen_pcsx`'s departing train moves `-8` X a
   frame, and on the RAM's seats it drew a pixel left of the capture
-  (`.983` to `1.000`; `juui1_vortex_entry` `.984` to `1.000`). The headless seed stands the
+  (`.983` to `1.000`; `juui1_vortex_entry` `.984` to `1.000`). A player a
+  script is carrying takes the step too (`retail_carried_player_seat`,
+  `LEGAIA_DIAG_S5_CARRIED_PLAYER`, `World::seed_carried_player_seat`): its
+  node is engaged (`+0x10 & 0x80000`) and off its pre-tick pair, where a pad
+  walk's player is free and has the rewind of its own.
+  `rugi_p2_72_flyin_crossing` flies Vahn `32` a frame through the slab his
+  raised `+0x42` clips him on; the RAM stands him `64` past its edge, whole,
+  and the frame on screen has him on the edge with only his head through
+  (`.977` to `.999`). The headless seed stands the
   same walkers - engaged ones too - at the resume tick, before a talk is
   engaged, because the talk snap turns a placement to the bearing from its
   own seat: `town01_npc16_dialogue_first_page`'s `P1[16]` had wandered off

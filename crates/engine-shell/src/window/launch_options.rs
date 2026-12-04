@@ -650,6 +650,17 @@ pub struct ScreenshotConfig {
     /// stood on the capture frame (`World::seed_player_clip`); `<record>` is
     /// `0` for a party-bank clip, `1` for a scene record.
     pub seat_player_clip: Option<legaia_engine_capture::field_seeds::ObjectClipSeed>,
+    /// `LEGAIA_DIAG_S5_CARRIED_PLAYER=<x>,<y>,<z>`: where the displayed frame
+    /// stands a player a script is carrying
+    /// (`legaia_parity::retail_compare::retail_carried_player_seat`), written
+    /// over the player's position on the capture frame
+    /// (`World::seed_carried_player_seat`).
+    pub seat_carried_player: Option<(i16, i16, i16)>,
+    /// Where the engine's own run stood the player before the carried seat
+    /// moved it for the frame: put back ahead of the next tick, so the record
+    /// that carries the player, and a gate that waits on its leg, run on from
+    /// the engine's pass and not from the displayed one.
+    pub carried_player_restore: std::cell::Cell<Option<(i16, i16, i16)>>,
     /// `LEGAIA_SEAT_MORPHS=<fields>`: a retail state's live VDF morph
     /// envelopes (`legaia_parity::retail_compare::retail_morphs`), written
     /// over the engine's on the capture frame (`World::seed_field_morph`).
@@ -1816,6 +1827,13 @@ impl ScreenshotConfig {
                     .first()
                     .copied()
             }),
+            carried_player_restore: std::cell::Cell::new(None),
+            seat_carried_player: std::env::var("LEGAIA_DIAG_S5_CARRIED_PLAYER")
+                .ok()
+                .and_then(|v| {
+                    let mut it = v.split(',').map(|n| n.trim().parse::<i16>());
+                    Some((it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?))
+                }),
             seat_object_flags: std::env::var("LEGAIA_SEAT_OBJECT_FLAGS")
                 .map(|v| {
                     v.split(',')
