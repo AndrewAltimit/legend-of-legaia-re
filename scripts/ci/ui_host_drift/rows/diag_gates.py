@@ -105,6 +105,8 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_END", "additive": False, "note": "end film: keep the LEGAIA_DIAG_CAST_SEQ recording through the battle's end and this many ticks of the field or title behind it; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_END_PRESSES", "additive": False, "note": "end film: scripted pad presses counted from the film's anchors; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_END_RAND", "additive": False, "note": "end film harness seat: stand retail's rand() word of the end signal on the stream the tick after the engine's signal; draws nothing"},
+    {"env": "LEGAIA_DIAG_DOOR_AUDIT_SCENE", "additive": False, "note": "door audit test: walk only the named scene's doorways; draws nothing"},
+    {"env": "LEGAIA_DIAG_DOOR_AUDIT_MAP", "additive": False, "note": "door audit test: print the wall sub-cells round x,z; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_END_ROUND", "additive": False, "note": "end film harness seat: stand the recording's round counter on the fight at the Done band; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_END_XP", "additive": False, "note": "end film harness seat: stand roster slots one experience point short of a level at the Done band; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV", "additive": False, "note": "record the capture child's mix from its gate on to a WAV for the real-PCM cast channel (and the applied audio level beside it); draws nothing"},
