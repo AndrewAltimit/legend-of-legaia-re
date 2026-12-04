@@ -862,7 +862,12 @@ engine verdict:
   rings, walls and crowns. They take the same seat by placement, and also
   their growing channels - the radii `+0xB4` / `+0xB6`, the heights `+0xB8` /
   `+0xBA` and the length `+0xC8` - and their level `+0x78`, each taken back
-  the lag along its own rate (`+0xC0..+0xCA`, `+0x90`). Their spawns fall on
+  the lag along its own rate (`+0xC0..+0xCA`, `+0x90`). Their render scale
+  `+0x72` is taken back on its rate `+0x92` the same way
+  (`displayed_part_scale`): `juui1_vortex_exit_flash`'s two flash discs grow
+  `11` a vsync, `594` in the RAM and `528` on the frame six vsyncs back, and
+  seated on the RAM's they drew a tenth wider than retail's (`.981` to
+  `1.000`). Their spawns fall on
   the frame clock, and retail's step on a busy frame is not the child's
   steady one: `map01`'s Genesis Tree revival grows a ring of `32` columns
   round each of four points every `81` vsyncs at a steady step, and retail's

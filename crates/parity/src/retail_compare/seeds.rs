@@ -1650,7 +1650,10 @@ pub(super) const STAGER_BUNDLE_PTR: u32 = 0x8007_B8D0;
 /// whole; the other kind-4 parts (the default arm's rings and walls) by
 /// placement, their growing channels and their level, the last two taken
 /// back `lag` vsyncs to the displayed frame
-/// (`World::install_sprite_arm_snapshot`).
+/// (`World::install_sprite_arm_snapshot`), and their render scale `+0x72`
+/// with them, on its rate `+0x92`: `juui1_vortex_exit_flash`'s two flash
+/// discs grow `11` a vsync (`594` in the RAM, `528` on the frame six vsyncs
+/// back), and seated on the RAM's they drew a tenth wider than retail's.
 pub fn retail_sprite_arms(
     ram: &[u8],
     lag: u16,
@@ -1677,7 +1680,13 @@ pub fn retail_sprite_arms(
                     ) as i16
                 }),
                 rot: [0x24, 0x26, 0x28].map(|o| game_anchors::i16_at(ram, n + o)),
-                scale: game_anchors::u16_at(ram, n + 0x72),
+                // A sheet is seated whole; a ring or a wall's scale is taken
+                // back with its channels.
+                scale: if sheet {
+                    game_anchors::u16_at(ram, n + 0x72)
+                } else {
+                    displayed_part_scale(ram, n, lag)
+                },
                 colour: game_anchors::u32_at(ram, n + 0x74),
                 level: if sheet {
                     game_anchors::u16_at(ram, n + 0x78)
@@ -1698,6 +1707,21 @@ pub fn retail_sprite_arms(
             })
         })
         .collect()
+}
+
+/// A field part's render scale `+0x72` as the displayed frame held it, `lag`
+/// vsyncs before the RAM. The part tick's default motion block adds the rate
+/// `+0x92` scaled as its other channels are (`0x80022B18..0x80022B7C`; a
+/// vsync's worth is the rate `>> 3`) and clamps at zero
+/// (`0x80022BC0..0x80022C1C`). Under render mode `3` the word is a CLUT-cell
+/// channel and is left alone.
+fn displayed_part_scale(ram: &[u8], node: u32, lag: u16) -> u16 {
+    let h = |o: u32| i32::from(game_anchors::i16_at(ram, node + o));
+    let now = i32::from(game_anchors::u16_at(ram, node + 0x72));
+    if h(0x5A) == 3 {
+        return now as u16;
+    }
+    (now - (h(0x92) >> 3) * i32::from(lag)).clamp(0, i32::from(u16::MAX)) as u16
 }
 
 /// Every live mesh-bearing ambient part on a retail state's actor lists, in
