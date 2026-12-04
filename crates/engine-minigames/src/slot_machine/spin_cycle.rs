@@ -489,6 +489,19 @@ impl SlotMachine {
         }
     }
 
+    /// The marquee's inputs as retail's composer reads them on the frame just
+    /// run: `FUN_801cfff0` is called at the head of the frame routine
+    /// (`jal 0x801cfff0` at `0x801CF114`, ahead of the state dispatch), so it
+    /// composes on the state word, the caption clock and the claims the frame
+    /// before left. A payout's caption therefore starts its drop a frame
+    /// after the caption clock starts: a retail film still shows the idle
+    /// message three frames into a win where the live inputs showed the
+    /// caption's first rows. The hosts draw this; [`Self::marquee`] is the
+    /// live state, which a machine no frame has run on falls back to.
+    pub fn frame_marquee(&self) -> MarqueeFrame {
+        self.marquee_at_open.unwrap_or_else(|| self.marquee())
+    }
+
     /// What the dot matrix shows this frame, as blit placements. Pair with
     /// [`legaia_minigame_formats::minigame_slot_scene::render_marquee`] and a parsed message
     /// bank to rasterise it.

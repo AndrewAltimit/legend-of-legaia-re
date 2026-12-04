@@ -44,9 +44,11 @@ impl PlayWindowApp {
         };
         // The bonus-anticipation latch (`DAT_801d3ca4`, `FUN_801d1af4`)
         // picks the two "reach" legends.
-        self.slot_dots =
-            self.slot_marquee_clock
-                .frame(&m.marquee(), m.anticipation(), &assets.scene.messages);
+        self.slot_dots = self.slot_marquee_clock.frame(
+            &m.frame_marquee(),
+            m.anticipation(),
+            &assets.scene.messages,
+        );
     }
 
     /// Put the slot machine's VRAM on the GPU while the machine is on

@@ -283,6 +283,7 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
     <li><b>Count down</b><span>Each bonus spin still costs 1 coin. When the earned rounds run out the feature ends and the next spin runs long enough to rotate the symbols back on.</span></li>
   </ol>
   <p>The marquee strip across the top reads <code>0 x 0 x 0</code> at the start of a round and fills in each column&rsquo;s number as its reel is stopped; between spins it shows the rounds still owed as three pips. The number drawn on the reel, the number in the tally and the factor in the product are one byte read through one bias, so the three can never disagree.</p>
+  <p>The marquee is composed at the head of each frame, before the machine's state runs, so it shows what the frame before left: a payout's caption starts to drop a frame after its clock starts.</p>
 
   <h3>The reach tease</h3>
   <p>While exactly two reels are stopped, a scanner checks every line for an equal pair of punches or kicks among the landed reels. A pair scrolls the reach legend across the marquee and plays the reach sting once per spin. It is presentation only: it sets no payout and changes no odds.</p>

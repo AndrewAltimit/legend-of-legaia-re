@@ -40,6 +40,9 @@ impl SlotMachine {
         // `0x801CF100`), so the feature roll's draws depend on the frame the
         // bet went down.
         self.rand.next_u15();
+        // ... and composes the marquee next (`jal 0x801cfff0`, `0x801CF114`),
+        // off what the frame before left.
+        self.marquee_at_open = Some(self.marquee());
         let phase = self.phase();
         // State 3 takes the frame's stops ahead of its integrator
         // (`FUN_801D2114` at `0x801CF74C..0x801CF7DC`, then `jal 0x801D0554`),

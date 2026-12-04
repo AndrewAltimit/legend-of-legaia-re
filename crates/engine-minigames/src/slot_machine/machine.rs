@@ -156,6 +156,9 @@ pub struct SlotMachine {
     /// The overlay's free-running frame counter whose parity paces the tally
     /// (`DAT_801d3c9c`, advanced by the reel renderer's tail).
     pub(super) frame: u32,
+    /// The marquee's inputs as the frame in flight opened on them
+    /// ([`SlotMachine::frame_marquee`]).
+    pub(super) marquee_at_open: Option<legaia_minigame_formats::minigame_slot_scene::MarqueeFrame>,
     /// Whether a Cross press in the payout state banks the rest of the
     /// tally at once ([`SlotMachine::set_quick_collect`]).
     pub(super) quick_collect: bool,
@@ -386,6 +389,7 @@ impl SlotMachine {
             win_line: -1,
             // State `0`'s own frame has already stepped it (`0x801CFF14`).
             frame: 1,
+            marquee_at_open: None,
             quick_collect: true,
             sounds: SlotSounds::default(),
             voice_volume: VOICE_VOLUME_COLD_RESET,
