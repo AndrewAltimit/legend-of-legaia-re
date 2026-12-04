@@ -115,11 +115,12 @@ impl BattleCamera {
             ..self.live_action_framing()
         };
         let target = action_framing(actor, f);
-        let mut from = self.pose;
-        let steps = self.steps_of(ACTION_STEPS);
-        let g = Glide::linear(&mut from, target, f.raw_z(), steps, true);
-        self.pose = from;
-        self.module_glide = Some(g);
+        // The builder's per-frame increments on the walker, as a module's
+        // own shot runs: a step-`3` pass covers `3 * ceil(gap / 12)`, not the
+        // `ceil(gap / 4)` of a glide over four passes. Steal's walk
+        // (`retona_hells_rat_steal`) reads TR y `1254`, `1263`, `1269` toward
+        // `1280`.
+        self.arm_module_shot(target, f.raw_z(), ACTION_STEPS * 2);
     }
 
     /// A module arm's call into the action SM's **case 8** on the acting
