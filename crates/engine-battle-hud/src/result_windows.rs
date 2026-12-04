@@ -333,6 +333,7 @@ mod tests {
             stream_landed_at: 0,
             stream_cleared: false,
             rest_after_pick: 0,
+            reward_wait: 0,
             teardown_load_left: 0,
         };
         w.battle.victory = Some(seq(BattleEndCause::MonsterWipe, 2));

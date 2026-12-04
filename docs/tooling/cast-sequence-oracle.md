@@ -3567,7 +3567,7 @@ What the set reads (PCSX-Redux, lengths in vsyncs):
 | State | Retail | Engine | Image |
 |---|---|---|---|
 | stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.83` to `1.000` |
-| load hold | `52` to `54`, `54` and `57` at three | `52`, `54` at three | `.83` to `1.000` |
+| load hold | `52` to `54`, `54` and `57` at three | the same, film for film | `.83` to `1.000` |
 | results hold | `255` to `257` (`266` on the wipe) | `254` / `255` (`259`) | `.906` to `.993` |
 | exit fade | `65` / `66` | `66` | `.860` to `1.000` |
 | escape exit | `195` | `195` | `.919` |
@@ -3581,8 +3581,10 @@ the pose pick's pass, a flee's wait on the teardown read, and the results
 windows taking no input. The mash and held films read `gimard_solo`'s lengths
 state for state on both sides.
 
-Limits. The load hold's three waits follow the drive and the clip read, so
-its length is a row to read, not to match to the vsync. The field rows compare
+Limits. The load hold's three waits follow the drive and the clip read; on
+PCSX-Redux the engine prices the clip's read off its sector count
+([the load is the drive's](../subsystems/battle-round-loop.md)), which is what
+puts every film's load hold on retail's length. The field rows compare
 the engine child's scene with the state's: the child loads the scene fresh, so
 a scene variant a story flag picks (`rugi`'s floor), the player's facing and a
 cutscene's camera can be the child's own. The wipe film's first strike is

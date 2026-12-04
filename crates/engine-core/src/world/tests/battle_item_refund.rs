@@ -88,6 +88,57 @@ fn the_victory_load_hold_follows_the_drive() {
     assert_eq!(held(CdTiming::Console), 115);
 }
 
+/// On PCSX-Redux's drive the hold's first wait is the voice clip's read, so
+/// it follows the clip bank's sector count: the pick's pass, then the clip's
+/// read (`13 + sectors * 2 / 5` vsyncs), then the second read's `33`, each
+/// ending on a pass. Without the `monster.snd` table, or on a seeking drive,
+/// the hold keeps its one measured span.
+#[test]
+fn the_victory_load_hold_follows_the_voice_clip_size() {
+    use legaia_engine_battle_loop::frame_clock::CdTiming;
+    let held = |sectors: Option<u16>, timing: CdTiming| {
+        let mut world = World {
+            party: legaia_engine_menus::party_state::PartyState {
+                party_count: 1,
+                ..Default::default()
+            },
+            ..World::default()
+        };
+        world.mode = SceneMode::Battle;
+        world.toggles.battle_cd_timing = timing;
+        world.actors[0].battle.max_hp = 100;
+        world.actors[0].battle.hp = 100;
+        world.actors[0].battle.liveness = 1;
+        world.tables.victory_pose_table = Some([[0x12; 6]; 4]);
+        // Every pose streams bank 2.
+        world.tables.victory_voice_table = Some([[3; 8]; 4]);
+        world.tables.monster_snd_sectors = sectors.map(|n| std::sync::Arc::from(vec![9, 9, n]));
+        world.battle.end = Some(BattleEndCause::MonsterWipe);
+        world.begin_battle_end_sequence();
+        let mut ticks = 0u16;
+        while matches!(
+            world.battle.victory.map(|v| v.phase),
+            Some(VictoryPhase::Loading { .. })
+        ) {
+            world.tick_battle_end_sequence();
+            ticks += 1;
+            assert!(ticks < 1000);
+        }
+        ticks
+    };
+    let flat = held(None, CdTiming::PcsxRedux);
+    assert_eq!(flat, World::VICTORY_LOAD_FRAMES - 1);
+    // A pass a vsync here: `15 + 33` for six sectors against the flat `50`.
+    assert_eq!(held(Some(6), CdTiming::PcsxRedux), flat - 2);
+    assert_eq!(held(Some(12), CdTiming::PcsxRedux), flat);
+    assert_eq!(held(Some(13), CdTiming::PcsxRedux), flat + 1);
+    assert_eq!(held(Some(21), CdTiming::PcsxRedux), flat + 4);
+    assert_eq!(
+        held(Some(21), CdTiming::Mednafen),
+        held(None, CdTiming::Mednafen)
+    );
+}
+
 #[test]
 fn an_item_whose_turn_never_came_goes_back_in_the_bag() {
     // Both turns taken (keys spent): nothing back.

@@ -319,17 +319,25 @@ archive's stream (`ctx[+0x26B]`, the hold at `0x8004E5C0`), the hero's `monster.
 
 PCSX-Redux answers a seek at once, and its figures are the reads; the voice wait follows the
 clip (Vahn's `0x12` reads `16`, his `0x14` and Gala's `0x11` `18`, Noa's `0x12` `21` at three a
-pass). Under Mednafen each wait opens on a seek of `19` to `23` vsyncs (`DriveStatus` `2`) ahead
+pass). The clip is the voice bank's own span in `monster.snd`'s index table, and `--cd-trace`
+end films read it `6`, `12`, `13` and `21` sectors for those four: each read ends `13` vsyncs past
+its pass plus two for every five sectors (`victory::victory_cd_wait_vsyncs`), the first sector a
+seek's `12` or so in and the rest at the double speed's `2.5` a vsync, and the wait ends on the
+first pass after it. PROT 0889's read is `50` sectors on all seven films and `33` vsyncs.
+Under Mednafen each wait opens on a seek of `19` to `23` vsyncs (`DriveStatus` `2`) ahead
 of its read (`scripts/mednafen/drive-timeline.py --end-out`, frame-stepped; `--tap KP_2:24` plays
 a state parked on a menu to its win). The same
 `noa_levelup_fight_pre` recording reads `119` from the `0x5A` store to the results frame's cue
 `0x50`, two vsyncs ahead of the signal and one behind the frame. The port holds
 `VICTORY_STREAM_FRAMES` to the pass that drops the request, runs phase 0 on the next and opens the
-results `VICTORY_REST_FRAMES` past it on PCSX-Redux's timing (`28`, `50`), and the `_SEEKING`
-figures on a console's or Mednafen's (`41`, `73`; `WorldToggles::battle_cd_timing`,
-`victory::victory_load_window`), so a player's results open `37` vsyncs later than a film's.
-The seeks' length follows where the head stood and the voice wait follows the clip, so a fight's
-hold can differ from the port's by a few vsyncs. Grade `disassembly` (what the hold is made of) +
+results on PCSX-Redux's timing as retail does: the clip's wait from the pick's pass, read off
+the pose's bank in `monster.snd`'s table (`DiscTables::monster_snd_sectors`), then PROT 0889's,
+each ending on a pass, so every traced film's load hold reads retail's length to the vsync. A
+disc-free world keeps the flat `VICTORY_REST_FRAMES` (`28`, `50`), and a console's or Mednafen's
+timing the `_SEEKING` figures (`41`, `73`; `WorldToggles::battle_cd_timing`,
+`victory::victory_load_window`), so a player's results open about `37` vsyncs later than a
+film's. The seeks' length follows where the head stood and the voice clip's size is not priced on
+a seeking drive, so a player's hold can differ from a console's by a few vsyncs. Grade `disassembly` (what the hold is made of) +
 `capture` (its length).
 
 **The level-up jingle keys a vsync after the results frame.** A key-on census from

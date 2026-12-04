@@ -140,6 +140,7 @@ impl World {
             stream_landed_at: load - stream,
             stream_cleared: false,
             rest_after_pick: victory_rest_window(seeking),
+            reward_wait: 0,
             // A flee's exit waits out the teardown staging's read; the
             // port's instant loads skip it with the other load holds.
             teardown_load_left: if cause == BattleEndCause::Escaped && !self.toggles.skip_load_holds
@@ -198,6 +199,13 @@ impl World {
         seq.pose_id = self.pick_victory_pose(seq.pose_actor);
         // ... and streams the pose's voice into VAB slot 7.
         seq.voice_bank = self.victory_voice_bank(seq.pose_actor, seq.pose_id);
+        // ... whose read is the clip bank's own span, so on a drive that
+        // answers a seek at once the hold's first wait is that read's length
+        // and the second read starts behind it.
+        if let Some(sectors) = self.victory_clip_sectors(seq.voice_bank) {
+            seq.rest_after_pick = victory_cd_wait_vsyncs(sectors);
+            seq.reward_wait = victory_cd_wait_vsyncs(VICTORY_REWARD_READ_SECTORS);
+        }
         // ... and, under the Close camera, pulls the framing depth in
         // (`0x8004ED04..0x8004ED48`).
         let depth = victory_pose_camera_depth(
@@ -271,6 +279,22 @@ impl World {
         let table = self.tables.victory_voice_table.as_ref()?;
         let char_id = (self.party_roster_slot(seat) as u8).saturating_add(1);
         legaia_game_tables::victory_pose::victory_voice_bank(table, char_id, pose?)
+    }
+
+    /// The voice clip's read length in sectors, on PCSX-Redux's drive with the
+    /// `monster.snd` index table installed: `None` on a seeking drive, whose
+    /// hold stays the one measured span ([`victory_rest_window`]), and
+    /// disc-free.
+    ///
+    /// PORT: FUN_8003E104 (`subu s1,v1,s0` at `0x8003E1DC`, the read's sectors)
+    fn victory_clip_sectors(&self, bank: Option<u16>) -> Option<u16> {
+        if self.toggles.battle_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+        {
+            return None;
+        }
+        let table = self.tables.monster_snd_sectors.as_ref()?;
+        table.get(usize::from(bank?)).copied()
     }
 
     /// Phase 0's pose pick (`0x8004E78C..0x8004EAF0`) for `seat`.
@@ -357,6 +381,13 @@ impl World {
                     seq.phase = VictoryPhase::Loading {
                         frames_left: frames_left - 1,
                     };
+                } else if self.battle.pass_step() != 0 && seq.reward_wait != 0 {
+                    // Phase 2 on the first pass once the clip is in: it
+                    // starts the second read, which phase 4 waits out.
+                    seq.phase = VictoryPhase::Loading {
+                        frames_left: seq.reward_wait,
+                    };
+                    seq.reward_wait = 0;
                 } else if self.battle.pass_step() != 0 {
                     // The load window is measured in vsyncs (the CD's), but
                     // the results frame is a sequencer pass: it opens on the

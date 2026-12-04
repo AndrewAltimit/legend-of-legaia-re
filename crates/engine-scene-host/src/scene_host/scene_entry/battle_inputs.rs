@@ -30,6 +30,17 @@ impl SceneHost {
             let bank = Arc::clone(bank);
             self.world.install_battle_sfx_bank(&bank);
         }
+        // `monster.snd`'s index table, whose bank spans are the lengths of the
+        // reads the results sequencer waits on (the hero's voice clip).
+        if self.world.tables.monster_snd_sectors.is_none() {
+            use legaia_container_formats::vab_multi_bank as vmb;
+            self.world.tables.monster_snd_sectors = self
+                .index
+                .entry_bytes(vmb::MONSTER_SND_PROT_INDEX as u32)
+                .ok()
+                .and_then(|b| vmb::bank_sector_counts(&b))
+                .map(Arc::from);
+        }
     }
 
     /// Merge the retail monsters an active expansion pack's fights seat from

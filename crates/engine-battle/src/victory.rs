@@ -70,6 +70,26 @@ pub fn victory_load_window(seeking: bool) -> (u16, u16) {
 /// `21`.
 pub const VICTORY_REST_FRAMES: u16 = VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES - 2;
 
+/// Vsyncs from the pass that starts one of the load hold's two reads to its
+/// wait's end on PCSX-Redux, for a read of `sectors`: the drive's first sector
+/// lands `12` to `13` vsyncs past the `CdlReadN` and the rest at the double
+/// speed's `2.5` a vsync. Seven `--cd-trace` end films read the voice clip at
+/// `6`, `12`, `13` and `21` sectors (the clip bank's own span in
+/// `monster.snd`'s index table: Vahn's `0x12` and `0x14`, Gala's `0x11` and
+/// `0x12`, Noa's `0x12`) and the cause word `_DAT_8007BD2C` moving `2 -> 4`
+/// on the first pass `15`, `17`, `18` and `21` vsyncs past the pick's, at two
+/// vsyncs a pass and at three; the second read, `50` sectors on all seven,
+/// ends `33` past its own pass, which is the results frame's pass at three
+/// vsyncs a pass and the one after at two.
+pub const fn victory_cd_wait_vsyncs(sectors: u16) -> u16 {
+    13 + sectors * 2 / 5
+}
+
+/// Sectors of the load hold's second read, the one phase 2 starts and
+/// phase 4 waits out (`0x8004ED98` / `0x8004EDA8`): `50` on every traced end
+/// film.
+pub const VICTORY_REWARD_READ_SECTORS: u16 = 50;
+
 /// [`VICTORY_REST_FRAMES`] on a drive that takes time to seek: each wait
 /// opens on its seek. The three Mednafen recordings run `73`, `73` and `70`
 /// vsyncs from the pose's pass to the results frame.
@@ -195,8 +215,15 @@ pub struct VictorySequence {
     /// stored `33` past it; at two a pass, `28` and `30`.
     pub stream_cleared: bool,
     /// Vsyncs from the pass that runs phase 0 to the results frame
-    /// ([`victory_rest_window`]).
+    /// ([`victory_rest_window`]); on PCSX-Redux's drive with the clip's
+    /// sector count known, to the end of the voice clip's read alone
+    /// ([`victory_cd_wait_vsyncs`]), with [`Self::reward_wait`] behind it.
     pub rest_after_pick: u16,
+    /// Vsyncs of the second read (phase 2's, waited out by phase 4), started
+    /// on the first pass once [`Self::rest_after_pick`] has run out; the
+    /// results frame opens on the first pass once it has. `0` where the
+    /// hold is the one span (a seeking drive, or no `monster.snd` table).
+    pub reward_wait: u16,
     /// Vsyncs the teardown staging's read still has to run on a flee
     /// ([`ESCAPE_TEARDOWN_FRAMES`]): the exit gate holds the battle while it
     /// is non-zero. `0` on every other end, and where the port skips its
@@ -428,6 +455,30 @@ pub fn party_wipe_bark(first_monster: u8, rand: &mut dyn FnMut() -> i32) -> Opti
 mod tests {
     use super::*;
 
+    /// The cause word's `2 -> 4` on the traced end films, from the pick's
+    /// pass, is the first pass the clip's wait has run out on; the results
+    /// frame is the first pass the second read's has.
+    #[test]
+    fn the_load_hold_waits_end_on_the_traced_passes() {
+        let up = |v: u16, step: u16| v.div_ceil(step) * step;
+        // (clip sectors, vsyncs a pass, cause 2 -> 4, pick -> results)
+        for (sectors, step, four, results) in [
+            (6, 2, 16, 50),
+            (12, 2, 18, 52),
+            (13, 2, 18, 52),
+            (13, 3, 18, 51),
+            (21, 3, 21, 54),
+        ] {
+            let p4 = up(victory_cd_wait_vsyncs(sectors), step);
+            assert_eq!(p4, four, "{sectors} sectors at {step}");
+            let r = up(
+                p4 + victory_cd_wait_vsyncs(VICTORY_REWARD_READ_SECTORS),
+                step,
+            );
+            assert_eq!(r, results, "{sectors} sectors at {step}");
+        }
+    }
+
     #[test]
     fn the_side_band_request_covers_the_head_of_the_load_hold_only() {
         let seq = |cause, phase| VictorySequence {
@@ -441,6 +492,7 @@ mod tests {
             stream_landed_at: VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES,
             stream_cleared: false,
             rest_after_pick: VICTORY_REST_FRAMES,
+            reward_wait: 0,
             teardown_load_left: 0,
         };
         // The request drops on the first pass that leaves the hold

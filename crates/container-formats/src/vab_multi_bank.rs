@@ -192,6 +192,29 @@ pub fn bank_bytes(buf: &[u8], index: usize) -> Option<&[u8]> {
     buf.get(b.offset()..b.offset() + b.span())
 }
 
+/// Each bank's sector count, `table[i + 1] - table[i]` off the index table
+/// alone: the length of the read `FUN_8003E104(i, ..)` issues
+/// (`subu s1,v1,s0` at `0x8003E1DC`). Reads only the head, so the archive's
+/// first sector is enough. `None` for a head [`detect`]'s checks refuse, or a
+/// table whose words do not ascend.
+pub fn bank_sector_counts(buf: &[u8]) -> Option<Vec<u16>> {
+    if u32_le(buf, 0)? != 0 {
+        return None;
+    }
+    let count = u32_le(buf, 4)? as usize;
+    if !(4..=1024).contains(&count) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(count);
+    let mut prev = u32_le(buf, 8)?;
+    for i in 1..=count {
+        let next = u32_le(buf, 8 + 4 * i)?;
+        out.push(u16::try_from(next.checked_sub(prev)?).ok()?);
+        prev = next;
+    }
+    Some(out)
+}
+
 pub fn detect(buf: &[u8]) -> Option<VabMultiBank> {
     if buf.len() < 12 {
         return None;
@@ -304,6 +327,21 @@ mod tests {
         // The word after the last bank's start is the archive's own sector
         // count, so the last bank's span ends at the buffer end.
         assert_eq!(last.end_sector as usize * SECTOR, buf.len());
+    }
+
+    #[test]
+    fn sector_counts_read_off_the_head_alone() {
+        let buf = make_archive(5);
+        let r = detect(&buf).unwrap();
+        let want: Vec<u16> = r
+            .banks
+            .iter()
+            .map(|b| (b.end_sector - b.start_sector) as u16)
+            .collect();
+        assert_eq!(bank_sector_counts(&buf[..SECTOR]), Some(want));
+        let mut bad = buf.clone();
+        bad[0] = 1;
+        assert_eq!(bank_sector_counts(&bad), None);
     }
 
     #[test]
