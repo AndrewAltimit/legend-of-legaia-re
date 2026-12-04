@@ -1047,3 +1047,69 @@ fn a_pose_node_rewinds_its_cursor_by_the_lag() {
         vec![packed(512, 256)]
     );
 }
+
+/// Two scenarios naming one backup are one corpus state under the first
+/// label, and the second label still finds it: an exact filter on the alias
+/// keeps the state. `s3_rimelm_freeroam` shares its file with
+/// `first_town_interactive`, and a walk film asked for by the second label ran
+/// no state and wrote no film.
+#[test]
+fn a_backup_two_scenarios_name_answers_to_both_labels() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let emu = dir.path().join("pcsx-redux");
+    std::fs::create_dir_all(&emu).unwrap();
+    std::fs::write(emu.join("aa11.sstate"), b"x").unwrap();
+    std::fs::write(emu.join("bb22.sstate"), b"x").unwrap();
+    let manifest = ScenarioManifest::parse_toml(
+        r#"
+[[scenarios]]
+slot = 255
+label = "first"
+backup_fingerprint = "aa11"
+phase = "field"
+description = "d"
+
+[[scenarios]]
+slot = 255
+label = "other"
+backup_fingerprint = "bb22"
+phase = "field"
+description = "d"
+
+[[scenarios]]
+slot = 255
+label = "second"
+backup_fingerprint = "aa11"
+phase = "field"
+description = "d"
+"#,
+    )
+    .expect("manifest");
+    let corpus = enumerate_corpus(&manifest, dir.path());
+    assert_eq!(corpus.len(), 2, "one state a file");
+    assert_eq!(corpus[0].label, "first");
+    assert_eq!(corpus[0].aliases, ["second"]);
+    assert!(corpus[1].aliases.is_empty());
+    let extracted = dir.path().join("extracted");
+    let kept = |filter: &str| -> Vec<String> {
+        corpus_run::filtered_corpus(&RunOptions {
+            extracted: &extracted,
+            library: dir.path(),
+            manifest: &manifest,
+            engine_exe: None,
+            out_dir: None,
+            filter: Some(filter),
+            order: SeedOrder::default(),
+            jobs: 1,
+            cache: None,
+            progress: false,
+        })
+        .into_iter()
+        .map(|e| e.label)
+        .collect()
+    };
+    assert_eq!(kept("=second"), ["first"], "the alias names the state");
+    assert_eq!(kept("=first"), ["first"]);
+    assert_eq!(kept("=other"), ["other"]);
+    assert!(kept("=sec").is_empty(), "an exact filter stays exact");
+}

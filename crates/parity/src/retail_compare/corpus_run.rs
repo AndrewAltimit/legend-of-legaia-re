@@ -132,7 +132,7 @@ pub struct StateTiming {
 }
 
 /// The states `filter` keeps, in corpus order.
-fn filtered_corpus(opts: &RunOptions<'_>) -> Vec<CorpusEntry> {
+pub(super) fn filtered_corpus(opts: &RunOptions<'_>) -> Vec<CorpusEntry> {
     enumerate_corpus(opts.manifest, opts.library)
         .into_iter()
         .filter(|entry| {
@@ -141,8 +141,14 @@ fn filtered_corpus(opts: &RunOptions<'_>) -> Vec<CorpusEntry> {
                     .filter(|alt| !alt.is_empty())
                     .any(|alt| match alt.strip_prefix('=') {
                         // `=label` names one state exactly (a label that is a
-                        // prefix of its siblings', as the Gaza park states are).
-                        Some(exact) => entry.label == exact,
+                        // prefix of its siblings', as the Gaza park states are),
+                        // by any of the labels its file carries: a film asked
+                        // for by a file's second label (`s3_rimelm_freeroam`,
+                        // the file `first_town_interactive` names first) ran
+                        // no state and wrote no film.
+                        Some(exact) => {
+                            entry.label == exact || entry.aliases.iter().any(|a| a == exact)
+                        }
                         None => entry.label.contains(alt),
                     })
             })
