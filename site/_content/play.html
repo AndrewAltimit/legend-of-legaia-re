@@ -1932,8 +1932,11 @@ div.play-vis-head { cursor: default; }
        * so a consumer can read a named file - an XA voice bank, a movie -
        * without the engine holding a second copy of the image. */
       const count = await disc.loadInto(runtime);
-      prog.done(`${count} PROT entries. Booting to the title screen.`);
-      statusEl.textContent = `Disc loaded (${count} PROT entries). Booting to the title screen.`;
+      /* No promise of where the page goes next: the stage that follows (the
+       * boot logos, a minigame or cast link, a resumed session) writes its
+       * own line in this same task, so this one stands only where none does. */
+      prog.done(`${count} PROT entries.`);
+      statusEl.textContent = `Disc loaded (${count} PROT entries).`;
       modesEl.style.display = 'flex';
       document.getElementById('play-back-to-title').disabled = false;
       document.getElementById('play-title-bar').disabled = false;
