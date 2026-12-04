@@ -146,7 +146,7 @@
     <li><strong>The census is closed.</strong> A scan of the whole executable for both loaders finds sixteen call sites, with constant parameters for the fixed images and computed ones for the bands: a minigame's warp sub-id, a spell's cast module, a battle stage.</li>
     <li><strong>Parameter 0 has one producer: <code>main()</code> itself,</strong> loading the boot logo image before the mode loop starts. Parameter 1 has none, so entry 0896 is unreachable from any loader call.</li>
     <li><strong>Three init handlers load nothing.</strong> The battle mode's setup lives in the executable; the logo mode calls straight into the image <code>main()</code> already loaded; and one dev mode writes mode 0 and bounces back to the debug menu it came from.</li>
-    <li><strong>A wipe is not the game-over image.</strong> A party wipe routes to the title's CONTINUE flow. The game-over overlay 0902 has an init handler and no retail path that stores its mode.</li>
+    <li><strong>A wipe is not the game-over image.</strong> A party wipe routes to the title's own menu: the screen stays black through the loads, then the NEW GAME / CONTINUE rows wash in from white with no Press Start prompt in front of them. The game-over overlay 0902 has an init handler and no retail path that stores its mode.</li>
     <li><strong>Swaps save what they cover.</strong> The minigame and map-display modes back up the scene name or the field image's first <code>0x4000</code> bytes before loading over them, and restore on the way out - which is how a minigame returns you to the room you left.</li>
   </ul>
   <p>The practical consequence for tracing: an address in the overlay window names a routine only together with the image that is resident.</p>

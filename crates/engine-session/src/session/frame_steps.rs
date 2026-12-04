@@ -120,14 +120,21 @@ impl<S: AudioSink> BootSession<S> {
     /// Retail's wipe arm has one exit store - mode 22 CARD INIT with the
     /// title context word set - so the hold has one destination and asks the
     /// player nothing.
-    // REF: FUN_8003AEB0 (`0x8003B5D0` / `0x8003B5E0`, the wipe arm's stores)
+    // REF: FUN_8003AEB0 (`0x8003B5D0` / `0x8003B5E0`, the wipe arm's stores), FUN_801D6704
     pub fn take_party_wipe(&mut self, frame_owned: bool) -> Option<GameOverSession> {
         if frame_owned || !self.host.world.game_over {
             return None;
         }
         self.host.world.game_over = false;
-        log::info!("party wipe -> title screen");
-        Some(GameOverSession::new())
+        // The black between the battle's exit and the title: the field
+        // init's scene reads, CARD INIT's and the title's `Init` in the
+        // retail-faithful mode, one frame with instant loads.
+        let hold = legaia_engine_system::mode_entry_init::party_wipe_hold_vsyncs(
+            self.host.world.toggles.skip_load_holds,
+            self.host.battle_return_reads(),
+        );
+        log::info!("party wipe -> title screen ({hold} vsyncs)");
+        Some(GameOverSession::with_hold(hold))
     }
 
     /// One frame of the return-to-title hold [`Self::take_party_wipe`]

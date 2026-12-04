@@ -124,14 +124,17 @@ fn a_party_wipe_hands_the_frame_to_the_title() {
 /// the transition window retail spends streaming the menu overlay.
 #[test]
 fn the_hold_runs_before_the_title_takes_over() {
-    let mut s = GameOverSession::new();
-    for f in 1..TITLE_HANDOFF_FRAMES {
+    // The retail-faithful hold of a wipe on `map01`
+    // (`mode_entry_init::party_wipe_hold_vsyncs`).
+    const HOLD: u16 = 442;
+    let mut s = GameOverSession::with_hold(HOLD);
+    for f in 1..HOLD {
         s.tick();
         assert_eq!(s.outcome(), None, "resolved early at frame {f}");
         assert_eq!(
             s.phase(),
             GameOverPhase::Hold {
-                frames_remaining: TITLE_HANDOFF_FRAMES - f
+                frames_remaining: HOLD - f
             }
         );
     }

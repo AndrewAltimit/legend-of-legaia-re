@@ -3458,8 +3458,15 @@ segment of the report with its own length on either side and its own image mean:
 | `0xE2` | results hold | `ctx[+0x6CE] == 1` | `VictoryPhase::Results` |
 | `0xE3` | exit fade | `ctx[+0x6CE] >= 2` | `VictoryPhase::Exit` |
 | `0xE4` | escape exit | the signal up in state `0x67` | an `Escaped` sequence |
-| `0xE8` | return load | game mode neither `0x15` nor `3` | out of the battle, the field init hold running |
+| `0xE8` | return load | game mode neither `0x15` nor `3` | out of the battle, the field init hold running (a party wipe's: the hold to the title) |
 | `0xE9` | field | game mode `3` | `SceneMode::Field` / `WorldMap` with the hold spent |
+| `0xEA` | title | game mode `0x17` with the title tick's wash draining or its menu live (`0x801F0204`, `_DAT_8007BAB4`) | the front end's title up |
+
+A `--cd-trace` end film keeps its `cd.csv` through the return's loads: the
+read commands and each sector's data-ready interrupt name every read of the
+field init, which is what the return's hold is built from
+([the return's reads](../subsystems/cutscene.md)). The breakpoints leave its
+mode lengths where a plain recording has them.
 
 `end.csv` on each side holds a row a vsync from the Done band: the state, the
 game mode, the cause word `_DAT_8007BD2C`, the phase halfword, the results hold
@@ -3513,7 +3520,8 @@ What the set reads (PCSX-Redux, lengths in vsyncs):
 | results hold | `255` to `257` (`266` on the wipe) | `254` / `255` (`259`) | `.906` to `.993` |
 | exit fade | `65` / `66` | `66` | `.860` to `1.000` |
 | escape exit | `195` | `195` | `.919` |
-| return load | `281` to `429` | within `9` on five scenes, `53` over on `garmel` and `korb3`, `15` under on `jou` | black |
+| return load | `281` to `429` (`442` to the wipe's title) | within `9` on every scene (the wipe's `442`) | black |
+| title | - | - | `1.000` |
 | field | - | - | `.905` to `.999`, lower where the child's scene is not the state's |
 
 The film's lengths are the instrument's finding on three laws
@@ -3526,8 +3534,11 @@ Limits. The load hold's three waits follow the drive and the clip read, so
 its length is a row to read, not to match to the vsync. The field rows compare
 the engine child's scene with the state's: the child loads the scene fresh, so
 a scene variant a story flag picks (`rugi`'s floor), the player's facing and a
-cutscene's camera can be the child's own, and the wipe film's rows past its
-exit fade set retail's continue screen against the port's title screen. A film
+cutscene's camera can be the child's own. The wipe film's first strike is
+blocked on retail (`blocks.csv` of a `--hit-trace` recording: `173` against
+`208`) and lands on a replay whose `rand()` stream has left retail's by then,
+so its first cue pair reads `81` + `12` against `85` + `6`: the block roll's
+word, not a wrong voice. A film
 that starts on a granted flee (`--run-away`) has no strike to pair its cues on,
 and its cue score is not meaningful.
 

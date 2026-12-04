@@ -156,8 +156,12 @@ impl World {
         self.battle.victory = None;
         // The fade actor dies with the battle scene: the held black of the
         // exit / escape template (`holds_at_end`) comes down here, never in
-        // the world tick.
-        self.presentation.fade = None;
+        // the world tick. A wipe to the title keeps it: the screen stays
+        // black from the exit fade to the title's first frame (a PCSX-Redux
+        // film of a wipe reads luma `0` on every frame of modes `2` and
+        // `0x16`), and the hold's frozen frame is under it until
+        // [`Self::resolve_game_over_hold`].
+        let exit_fade = self.presentation.fade.take();
         self.presentation.module_fades.clear();
         self.presentation.module_fades_next_pass.clear();
         self.battle.entry_fade = None;
@@ -300,6 +304,7 @@ impl World {
             // disc). `resolve_game_over_hold` performs the restore when the
             // host's `GameOverSession` resolves.
             self.game_over_hold = true;
+            self.presentation.fade = exit_fade;
             return;
         }
         // Restore the field actor table captured at the transition, then push
@@ -434,6 +439,7 @@ impl World {
             return;
         }
         self.game_over_hold = false;
+        self.presentation.fade = None;
         if let Some(active) = self.battle.battle_party_restore.take() {
             self.party.active_party = active;
         }

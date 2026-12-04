@@ -1170,9 +1170,11 @@ mode-`2` store: the battle score plays at `107` through the loss's hold and on i
 whose `0xB4` ramp starts at `E + 167` and steps one unit a vsync; mode `0x16` is stored at `E + 169`,
 the CARD init closes both sources at `E + 244` with the score at `31`, nothing sounds for `128`
 vsyncs, and the title theme starts from its head at mode `0x17`, `E + 373`, at `0` and then `107`.
-The port holds the frozen wipe frame for `TITLE_HANDOFF_FRAMES` and then stops the battle score and
-starts the title theme (`NativeSession::step_party_wipe_hold`): the load it does not spend takes the
-ramp and the silence with it, as on the victory return.
+The port holds the black for the reads' length in the retail-faithful mode
+(`mode_entry_init::party_wipe_hold_vsyncs`) and for one frame otherwise, and stops the battle score
+and starts the title theme where the hold resolves (`NativeSession::step_party_wipe_hold`): the ramp
+and the silence are not modelled inside the hold, and the theme starts with the title's wash, `45`
+vsyncs behind retail's mode `0x17`.
 
 **A fight on the park word ends the music.** The return loads what the track word
 names, and the word `0x1000` names nothing. `retockin`'s word is the park, the door

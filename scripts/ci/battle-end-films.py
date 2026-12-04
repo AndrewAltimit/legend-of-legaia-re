@@ -28,7 +28,7 @@ BATCH = REPO / "scripts" / "ci" / "cast-sequence-batch.py"
 # The battle-end states of an end film's st7 column (`cast_sequence::end_film_state_name`).
 STATES = {
     0x5A: "end gate", 0xE0: "stream hold", 0xE1: "load hold", 0xE2: "results hold", 0xE3: "exit fade",
-    0xE4: "escape exit", 0xE8: "return load", 0xE9: "field",
+    0xE4: "escape exit", 0xE8: "return load", 0xE9: "field", 0xEA: "title",
 }
 
 

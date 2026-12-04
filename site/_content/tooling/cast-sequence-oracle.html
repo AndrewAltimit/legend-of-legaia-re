@@ -365,7 +365,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
 <section class="doc-section" id="battle-end-films" data-doc="the-battle-end-films">
   <h2>The battle-end films</h2>
   <p>A film used to stop at the end of its action, so nothing filmed what follows a kill: the wait while the disc loads, the win pose under the result windows, the fade, and the way back to the field. <code>--battle-end</code> keeps both recorders running through all of it.</p>
-  <p>From the moment the fight is decided the battle&rsquo;s own state is stale, so both sides write a battle-end state instead: the stream hold, the load hold, the results hold, the exit fade, the escape exit, the return load and the field. Each becomes a row of the report with its length on retail and on the engine and its own picture score.</p>
+  <p>From the moment the fight is decided the battle&rsquo;s own state is stale, so both sides write a battle-end state instead: the stream hold, the load hold, the results hold, the exit fade, the escape exit, the return load, the field, and the title a party wipe lands on. Each becomes a row of the report with its length on retail and on the engine and its own picture score.</p>
   <ul>
     <li><code>--end-presses</code> scripts pad presses on both sides, counted from the end signal, the results frame, the exit or the field.</li>
     <li><code>--run-away</code> starts the film on a granted flee; <code>--party-hp 1</code> lets a monster&rsquo;s strike end the fight in a loss; <code>--level-up</code> stands a character one experience point short of a level.</li>
@@ -373,6 +373,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   </ul>
   <p><code>battle-end-films.py</code> runs the committed set and prints one table. The set holds a lone member&rsquo;s kill by a strike, by a summon and with a Seru absorbed, a full party with each member finishing in turn, a level-up, the Gaza 2 fight with the cutscene behind it, a loss, a granted flee, and two films of the results with Cross mashed and held. The library has no two-member battle state, so that case is not filmed.</p>
   <p>The films found three things. The win pose was picked one pass early whenever the battle ran at three vsyncs a pass, so those wins could show another pose. A flee left the battle about two seconds early: retail holds the black screen until a disc read behind the fade has finished. And the result windows take no input at all: mashed or held, every state runs the same length on both sides.</p>
+  <p>A film recorded with <code>--cd-trace</code> also names every disc read of the way back, which is what the engine&rsquo;s return hold is built from: the field overlay, the scene, the sound restore and one or two music reads. A loss reads the scene, then the menu overlay and the title, 442 vsyncs of black before the title washes in from white on its NEW GAME / CONTINUE rows.</p>
   <p>Its limits: the load hold follows the disc drive, so its length is read rather than matched to the vsync, and the field rows compare a freshly loaded scene with the one the recording was saved in.</p>
 </section>
 

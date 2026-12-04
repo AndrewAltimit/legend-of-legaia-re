@@ -100,6 +100,7 @@ pub fn end_film_state_name(st7: u8) -> Option<&'static str> {
         0xE4 => "escape exit",
         0xE8 => "return load",
         0xE9 => "field",
+        0xEA => "title",
         _ => return None,
     })
 }

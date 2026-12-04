@@ -555,6 +555,12 @@ So `BattleActionHost::slot_seated` gates the end-of-action `PartyWipe` arm on `p
 
 Harnesses still seed a real party: the pad ladders seed the retail New Game roster (the `0x80078C4C` template, as `BootSession::begin_new_game` does) before scoring a fight, and a wipe is scored as a wipe, because the game-over hold means a wiped battle does not leave `SceneMode::Battle` on its own.
 
+### A wipe under a stage module never reaches the sequencer
+
+The results sequencer's first test is the stage id: `lbu v1,0x332(gp)` (`DAT_8007B64A`) and `bne v1,zero,0x8004FC98` at `0x8004E574` / `0x8004E5B8` leave for the epilogue before any phase runs. A fight under a stage module therefore ends only through the module: the Tetsu spar (stage id `1`, PROT 0967) through its close arm once the lesson index passes the last lesson (`0x801F7358`), whoever stands.
+
+So a party wipe inside the spar has no exit in retail. The `0x5A` gate raises the signal and cause `5`, the action SM stops on the signal, and every frame after it calls a sequencer that returns at once: a PCSX-Redux film of the spar with Vahn's HP poked to `1` (`battle_town01_tetsu_strike`) holds the battle frame with the phase halfword at `0` to the end of the recording. The town01 record raises the scripted-loss latch (story flag `0`) before its `3E FF`, which is the return a loss there was written for, and the port takes it: a wipe in the spar runs the loss window and goes back to the field with flag `1` clear, in both modes. Retail's hang is not ported.
+
 ### The retail wipe destination is the CARD continue screen
 
 The battle-exit mode selector `FUN_80046A20` (SCUS, `0x80046A20`) never reads `_DAT_8007BD2C`: the wipe cause is consumed only by `FUN_801D5854` (camera framing) and `FUN_8004E568`. Its three `game_mode` stores pick between `0` (debug-battle id set), `0x18` / mode 24 OTHER (arena / Muscle Dome, `_DAT_8007BAC0 & 0x100`) and `2` / MAIN INIT, back to the field. The battle always exits the same way; the wipe fork lives one mode later.
@@ -588,13 +594,28 @@ Mode numbers are decimal in these docs and hex in the dumps: `_DAT_8007B83C = 0x
 
 ### The port's hand-off
 
-`game_over::GameOverSession` (`crates/engine-menus/src/game_over.rs`) is the port of the mode-22 store pair, not of a panel. It holds for `TITLE_HANDOFF_FRAMES` - the window retail spends streaming the menu overlay, sized from the title's own `0x11` fade (the screen-fade level `_DAT_8007BAB4` is clamped to `0xFF` where it is consumed and drains `8` per frame at `0x801DDAEC`, so `0xFF / 8` = 32) - draws nothing, reads no button, and resolves to its single outcome `ReturnToTitle`. Both hosts route it into the title session their boot path uses: native pushes `BootUiState::GameOver`, the browser arms the same `GameOverSession`. There is no Continue / Retry / Quit menu, because retail has none.
+`game_over::GameOverSession` (`crates/engine-menus/src/game_over.rs`) is the port of the mode-22 store pair, not of a panel. It holds the black the exit fade left, draws nothing, reads no button, and resolves to its single outcome `ReturnToTitle`. Both hosts route it into the title session their boot path uses: native pushes `BootUiState::GameOver`, the browser arms the same `GameOverSession`. There is no Continue / Retry / Quit menu, because retail has none.
+
+**What the black is made of.** The battle exits to mode `2` like any other, so the field init runs its scene reads before the gate turns the mode. A `--cd-trace` film of a wipe on `map01` (PCSX-Redux) reads:
+
+| Vsyncs from the battle's exit | Mode | What the drive reads |
+|---|---|---|
+| `0..193` | `2` | the field overlay (`74` sectors), `51` sectors, the scene's main entry (`129`), a fixed `40`; no sound restore and no BGM poll |
+| `193..397` | `0x16` | the sound restore's `110` + `5`, then `33`, the menu overlay (`74`) and `110` |
+| `397..442` | `0x17` | the title tick's `Init`: `73` sectors |
+| `442..476` | `0x17` | the title's wash, white down to the card |
+
+Every frame up to `442` is black. `mode_entry_init::party_wipe_hold_vsyncs` builds the hold from those reads for the scene in place, in the retail-faithful mode; with the port's instant loads the hold is one frame. The exit fade's held black stays up under the hold (`World::finish_battle` keeps the fade on a wipe to the title, `resolve_game_over_hold` drops it), so the frozen battle frame never shows.
+
+**The title washes in on its menu.** The stager seeds the wash level `_DAT_8007BAB4` with `0x100` (`0x8002579C`). The title tick's head draws it each frame, clamped to `0xFF`, as one additive white quad over the whole card (`FUN_80024EE4(0, 1, level * 0x10101)`, `0x801DD38C..0x801DD3E8`), and sub-mode `0x11` `AttractDelay` takes `8 * frame_scalar` off it (`0x801DDAD8..0x801DDAEC`) and reads no button; the frame that finds it spent stores `0x10` `AttractIdle` and re-arms the attract countdown.
+
+So the NEW GAME / CONTINUE rows come up out of white over `32` frames, on the row the last title left. Port: `TitleSession::for_front_end_after_wipe` (the menu phase with the wash, no Press Start prompt in front of it), drawn by `title_screens::title_entry_wash_prim` on the native window and by the `wash` level of the page's title draws. The battle-end film `map01_gobu_wipe` reads `442` vsyncs of black and the title at `1.000` on both sides.
 
 The MAIN INIT gate folds into `World::finish_battle`. Its party-wipe arm mirrors the `FUN_8003AEB0` block:
 
 - It reads the scripted-loss latch (story-flag index 0 = system flag 0). When set, it consumes it (`andi 0x7f`, `0x8003B608`) and returns to the field like any battle end.
 - With the latch clear it clears the survived-flag bit (`andi 0xbf`, `0x8003B5A0`), raises `World::game_over`, and queues the BGM pause (`jal 0x800266E0(0x8007052C)` at `0x8003B5EC`, the primitive BGM sub-op 2 wraps) in place of the field-BGM cross-fade.
-- The field restore (actor table, scene mode) is deferred behind `World::game_over_hold`, so the scene stays parked on the final battle frame - retail's frozen wipe frame while mode 22 streams. `World::resolve_game_over_hold` completes the restore when the host's session resolves into the title.
+- The field restore (actor table, scene mode) is deferred behind `World::game_over_hold`, so the scene stays parked on the final battle frame under the exit fade's black. `World::resolve_game_over_hold` completes the restore when the host's session resolves into the title.
 - Retail's field init, which ran the MAN decode, reads the `0x16` back: it skips its BGM poll (`0x801D72DC`), keeps CARD INIT rather than storing MAIN MODE (`0x801D7474`), and closes both BGM sources with their loaded indices at `-1` (`0x801D7498..0x801D74D4`), so no field track sounds before the title. The port's hold queues no field track, and its resolve stops the battle score (`NativeSession::step_party_wipe_hold`); `field_init::the_field_initialiser_seats_what_the_port_seats` drives the arm.
 
 Regression: `crates/engine-core/tests/game_over_routes_to_title.rs`.

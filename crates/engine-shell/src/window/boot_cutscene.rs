@@ -314,6 +314,14 @@ impl PlayWindowApp {
         self.start_title_bgm();
     }
 
+    /// The title a party wipe lands on: retail's own entry, the menu
+    /// washing in from white
+    /// (`TitleSession::for_front_end_after_wipe`), under the title theme.
+    pub(super) fn reopen_title_after_wipe(&mut self) {
+        self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title_after_wipe());
+        self.start_title_bgm();
+    }
+
     /// Tick the boot-UI state machine (when active) using the latest
     /// pad bitmask. Returns `true` if the boot UI is still active and
     /// the scene tick should be skipped this frame.
@@ -766,7 +774,7 @@ impl PlayWindowApp {
                 // resolve (the deferred field restore, the battle track
                 // stopped) is the session's step, the page's too.
                 if self.session.step_party_wipe_hold(session) {
-                    self.reopen_title();
+                    self.reopen_title_after_wipe();
                 }
                 true
             }

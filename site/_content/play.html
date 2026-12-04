@@ -3155,6 +3155,16 @@ div.play-vis-head { cursor: default; }
         if (glyphBlit && draws.glyphs) glyphBlit.blit(ctx, draws.glyphs);
         const fb2 = ensureFont();
         if (fb2) fb2.blit(ctx, draws.texts);
+        /* The entry wash of the title a party wipe lands on: retail's title
+         * tick adds one white quad over the whole card and drains it 8 a
+         * frame, so the menu comes up out of white. */
+        if (draws.wash > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = `rgb(${draws.wash},${draws.wash},${draws.wash})`;
+          ctx.fillRect(0, 0, menuCanvas.width, menuCanvas.height);
+          ctx.restore();
+        }
       }
       if (outcome === 'continue' || outcome === 'options') {
         handoff = outcome;

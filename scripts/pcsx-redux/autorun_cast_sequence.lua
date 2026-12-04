@@ -147,7 +147,8 @@
 --                        results hold (== 1), 0xE3 the exit fade (>= 2), 0xE4
 --                        the escape arm (state 0x67), 0xE8 past the battle
 --                        (game mode neither 0x15 nor the field's 3: the
---                        loads) and 0xE9 the field - and end.csv a row a
+--                        loads), 0xE9 the field and 0xEA the title a party
+--                        wipe lands on - and end.csv a row a
 --                        vsync (the sequencer's words, the BGM id). The run
 --                        ends this many vsyncs after the field (or, on a
 --                        wipe, the game-over screen) first shows, or on
@@ -531,6 +532,17 @@ function probe.end_film.step(cx, st7, acting, elapsed)
                     PCSX.log(string.format("[end t%d] field", elapsed))
                 end
                 out = 0xE9
+            elseif mode == 0x17 and (u32(0x801F0204) == 0x10
+                or (u32(0x801F0204) == 0x11 and u32(0x8007BAB4) < 0x100)) then
+                -- A party wipe's title: CARD MODE with the title tick on the
+                -- live menu, or on AttractDelay with its wash draining (the
+                -- level stands at its 0x100 seed through the tick's first
+                -- read, 41 vsyncs of black).
+                if E.at.f == nil then
+                    E.at.f = elapsed
+                    PCSX.log(string.format("[end t%d] title", elapsed))
+                end
+                out = 0xEA
             else
                 out = 0xE8
             end

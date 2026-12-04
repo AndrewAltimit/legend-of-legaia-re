@@ -1262,7 +1262,23 @@ impl PlayWindowApp {
             use legaia_engine_battle::victory::VictoryPhase as P;
             use legaia_engine_battle_vm::battle_action::BattleEndCause as C;
             let seq = w.battle.victory.as_ref();
-            let state = if past_battle {
+            // A party wipe's way to the title: the hold is retail's modes
+            // `2` and `0x16` (the world parked on the battle under the held
+            // black), and the title is the front end's.
+            let wipe_hold = matches!(self.boot_ui, BootUiState::GameOver(_));
+            let title_up = matches!(self.boot_ui, BootUiState::FrontEnd(_));
+            let state = if wipe_hold {
+                end_film_mark(0, tick);
+                if end_film_mark(2, tick) {
+                    eprintln!("cast sequence: battle left at tick {tick} (party wipe)");
+                }
+                0xE8
+            } else if past_battle && title_up {
+                if end_film_mark(3, tick) {
+                    eprintln!("cast sequence: title at tick {tick}");
+                }
+                0xEA
+            } else if past_battle {
                 end_film_mark(0, tick);
                 if end_film_mark(2, tick) {
                     eprintln!("cast sequence: battle left at tick {tick} ({:?})", w.mode);
