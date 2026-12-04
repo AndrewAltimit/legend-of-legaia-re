@@ -223,11 +223,16 @@ pub fn nova_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) ->
                     },
                     9 => shot([0x40, yaw_from(0x800, f)], [0, 0x600, 0x800], c, 0x80),
                     0x0C => shot([-0x200, yaw_from(0x800, f)], [0, 0x1000, 0x200], c, 0x10),
-                    // The straight stores meet arm 0x0C's pull still
-                    // walking ([`NOVA_SNAP_TR_Z_RAW`]).
+                    // The straight stores meet the pull the arm re-armed
+                    // on this pass still walking ([`NOVA_SNAP_STORE`]).
                     0x0D => ArmDirection {
                         spawns: &NOVA_WHIRLWIND_SPAWNS,
-                        ..on_v(-0x200, 0x800, [0, 0x1000, NOVA_SNAP_TR_Z_RAW], 1)
+                        globals_store: Some(ModuleGlobalsStore {
+                            yaw: yaw_from(0x800, vf),
+                            focus_xz: [v.x, v.z],
+                            ..NOVA_SNAP_STORE
+                        }),
+                        ..ArmDirection::PASS
                     },
                     0x0E => on_v(0x40, 0x800, [0, 0x600, d], 0x40),
                     0x0F => on_v(-0x300, 0x800, [0, d / 2, d.wrapping_neg() / 2], 0x100),
@@ -294,27 +299,39 @@ pub fn nova_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) ->
     )
 }
 
-/// The TR z arm 0x0D's pass leaves. It stores `0x200` into the global
-/// straight (`sw v0,0x8(v1)` at `0x801F7B2C`, `v1 = 0x800840B8`), but arm
-/// 0x0C's `0x10`-frame pull to raw `0x200` is still walking when it does,
-/// and the walker writes the global from that tween on the same frame: a
-/// retail recording reads the pull's endpoint `(0x200 << 8) / 0xA0 = 819`
-/// from arm 0x0E's first row on, where a stored `0x200` read `512` and arm
-/// 0x0F's pull opened `287` short.
-const NOVA_SNAP_TR_Z_RAW: i16 = 0x200;
+/// Arm 0x0D's pass stores the globals straight (`0x801F7B10..0x801F7B5C`):
+/// pitch `-0x200`, TR y `0x1000`, TR z `0x200` in the global's own units
+/// (`sw v0,0x8(v1)`, `v1 = 0x800840B8`), yaw `0x800 - v[+0x46]` and the focus
+/// pair on the victim. It arms no tween and ends none: the arm's every-pass
+/// pull (pitch `-0x200`, TR `(0, 0x1000, 0x200)` on the creature over `0x10`
+/// frames) is still walking, and the walker `FUN_8002149C` steps it on the
+/// same frame. TR z stands past the pull's endpoint `(0x200 << 8) / 0xA0 =
+/// 819`, so it lands back there, and a retail recording reads `819` from arm
+/// 0x0E's first row on (a stored `512` opened arm 0x0F's pull `287` short).
+/// The pitch lane counts down its own arc instead (`0x800214C0..0x80021534`):
+/// re-armed `8` short of the endpoint it steps one more increment past the
+/// stored `-0x200`, and the recording opens arm 0x0E's shot from pitch `3580`.
+/// Cut onto `3584`, the shot's ceiling increment came out `9` a vsync to
+/// retail's `10` and arm 0x0F trailed retail's pitch by up to `44` units.
+const NOVA_SNAP_STORE: ModuleGlobalsStore = ModuleGlobalsStore {
+    pitch: -0x200,
+    yaw: 0,
+    tr_y: 0x1000,
+    tr_z: 0x200,
+    focus_xz: [0, 0],
+};
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn nova_snap_depth_lands_on_the_running_pull() {
-        assert_eq!(
-            legaia_engine_battle_vm::battle_cam_script::prescale_tr_z(i32::from(
-                NOVA_SNAP_TR_Z_RAW
-            )),
-            819.0
-        );
+    fn nova_snap_store_is_the_global_units() {
+        // The store is in the global's own units: below the pull's prescaled
+        // endpoint, which the walker lands it back on.
+        let end = legaia_engine_battle_vm::battle_cam_script::prescale_tr_z(0x200);
+        assert_eq!(end, 819.0);
+        assert!((NOVA_SNAP_STORE.tr_z as f32) < end);
     }
 
     /// Arm 3's spin is one whole turn at the engine's arm length.

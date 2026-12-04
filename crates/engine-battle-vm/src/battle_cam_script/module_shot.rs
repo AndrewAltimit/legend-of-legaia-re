@@ -163,6 +163,30 @@ impl BattleCamera {
         }
     }
 
+    /// A module arm's straight stores of pitch, yaw, TR y, TR z (the
+    /// global's prescaled units) and the focus pair (world units), under the
+    /// walker task in flight: unlike [`Self::set_module_pose`] the armed
+    /// shot keeps its endpoints, increments and remaining arcs, so the next
+    /// walker pass steps on from the stored values (`FUN_8002149C`): an angle
+    /// lane with arc left moves past the store by its increment, a
+    /// translation lane the store put past its endpoint lands back on it,
+    /// and a lane whose increment is `0` keeps the store.
+    pub fn store_module_globals(
+        &mut self,
+        pitch: f32,
+        yaw: f32,
+        tr_y: f32,
+        tr_z: f32,
+        focus_xz: [f32; 2],
+    ) {
+        self.pose.pitch = pitch.rem_euclid(4096.0);
+        self.pose.yaw = yaw.rem_euclid(4096.0);
+        self.pose.tr[1] = tr_y;
+        self.pose.tr[2] = tr_z;
+        self.pose.focus[0] = focus_xz[0];
+        self.pose.focus[2] = focus_xz[1];
+    }
+
     /// A module arm's straight store of the roll global `0x8007B794`
     /// (PROT 0928's arms 3 and 4, `sh` at `0x801F70B4` / `0x801F7208` /
     /// `0x801F73B4`): it holds until the next store.

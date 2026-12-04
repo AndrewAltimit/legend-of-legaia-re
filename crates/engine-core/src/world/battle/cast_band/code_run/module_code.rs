@@ -458,6 +458,7 @@ impl World {
         run.capture_drift_first = direction.is_some_and(|d| d.drift_first);
         run.tr_z_store = direction.and_then(|d| d.tr_z_store);
         run.roll_store = direction.and_then(|d| d.roll_store);
+        run.globals_store = direction.and_then(|d| d.globals_store);
         let mut capture_held = false;
         let mut capture_arm = None;
         let mut capture_vram_move = None;
@@ -2308,6 +2309,7 @@ impl World {
             run.kills_fades |= p.kills_fades;
             run.vram_move = p.vram_move.or(run.vram_move);
             run.camera_end_frame |= p.end_frame;
+            run.globals_store = p.globals_store.or(run.globals_store);
             if let Some(pd) = p.drift {
                 let mut d = run.capture_drift.unwrap_or_default();
                 d.pitch = d.pitch.wrapping_add(pd.pitch);

@@ -280,6 +280,17 @@ impl World {
         {
             cam.store_module_roll(r);
         }
+        if let Some(g) = run.as_ref().and_then(|r| r.globals_store)
+            && let Some(cam) = self.battle.camera.as_mut()
+        {
+            cam.store_module_globals(
+                f32::from(g.pitch),
+                f32::from(g.yaw),
+                g.tr_y as f32,
+                g.tr_z as f32,
+                [f32::from(g.focus_xz[0]), f32::from(g.focus_xz[1])],
+            );
+        }
         if let Some(d) = run
             .as_ref()
             .filter(|r| r.capture_drift_after_shot)

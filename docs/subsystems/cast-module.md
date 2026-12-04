@@ -3081,11 +3081,17 @@ look at its back (arm `0x14` `.966` against `.899` skipped). The yaw add is a st
 passing pass repeats none of it (`ArmDirection::rest_drift`); repeated over that pass's
 second tick it lands twice, and arm 17 opens `1457` yaw units past the recording's.
 Arm 13's straight stores (`0x801F7B10..0x801F7B5C`, TR z `0x200` into `0x800840C0`) meet
-arm 12's `0x10`-frame pull still walking, and the walker writes the globals from it on
-the same frame: the recording reads the pull's endpoint, TR z `819`, from arm 14's first
-row, where a stored `0x200` read `512` and arm 15's pull opened `287` short. The port's
-arm-13 cut lands on that endpoint. With both, the `0x8B` film's camera matches the
-recording's from arm 13 through arm 20. Retail's arm 16 runs 85 passes over its 260
+the arm's every-pass pull (pitch `-0x200`, TR `(0, 0x1000, 0x200)` over `0x10` frames)
+still walking, and the walker `FUN_8002149C` steps the stored globals on the same frame.
+A translation lane lands on its endpoint once at or past it, so TR z goes back to the
+pull's `819`, which the recording reads from arm 14's first row (a stored `0x200` read
+`512` and opened arm 15's pull `287` short). An angle lane counts down its own arc
+instead (`0x800214C0..0x80021534`): re-armed `8` short of `-0x200`, the pitch steps one
+more increment past the store, and arm 14's shot opens from `3580`. Its ceiling increment
+over `0x40` frames is `10` a vsync from there. Cut onto `3584`, the port's came out `9`
+and arm 15 trailed the recording's pitch by up to `44` units (`.960` on retail's steps;
+stored under the running pull, `ArmDirection::globals_store`, `1.000`). With both, the
+`0x8B` film's camera matches the recording's from arm 13 through arm 20. Retail's arm 16 runs 85 passes over its 260
 game ticks on Gobu Gobu (steps `4`, `3`, then `2`), so the port lands each on
 the tick that opens a battle frame (`ModuleCamState::opens_pass`, the body's
 countdown fed through `module_words`) rather than spreading a step-`2`

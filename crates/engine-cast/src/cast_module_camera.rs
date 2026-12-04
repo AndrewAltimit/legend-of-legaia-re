@@ -687,12 +687,34 @@ pub struct ArmDirection {
     /// after [`Self::shot`]: no shot moves the roll, so it holds until the
     /// next store (PROT 0928's arms 3 and 4).
     pub roll_store: Option<i32>,
+    /// Straight stores of the camera globals this pass, landed after
+    /// [`Self::shot`] and under it: the walker task the shot (or an earlier
+    /// one) armed keeps walking from the stored values on its own increments
+    /// and remaining arcs ([`ModuleGlobalsStore`]).
+    pub globals_store: Option<ModuleGlobalsStore>,
     /// `Some` when [`Self::drift`] lands a global on a stored value (a drift
     /// worked out of the live pose, `ModuleCamState::live_pitch_tr`): the
     /// rest of a pass that hands over on this tick repeats only this rate
     /// part (`World::module_pass`), since retail's pass stores the value once
     /// and drifts the rest by `k * delta`. `Some(None)` repeats nothing.
     pub rest_drift: Option<Option<CaptureDrift>>,
+}
+
+/// A module arm's straight stores into the camera globals: pitch
+/// `0x8007B790`, yaw `0x8007B792`, TR y / z `0x800840BC` / `0x800840C0` (TR z
+/// in the global's own prescaled units) and the focus pair `0x80089118` /
+/// `0x80089120` (world units, un-negated). Unlike a cut, a store arms no
+/// walker task and ends none: a tween still walking steps the stored globals
+/// on that frame's walker pass (`FUN_8002149C`), so an angle lane with arc
+/// left moves on from the stored angle, and a translation lane the store put
+/// past its endpoint lands back on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ModuleGlobalsStore {
+    pub pitch: i16,
+    pub yaw: i16,
+    pub tr_y: i32,
+    pub tr_z: i32,
+    pub focus_xz: [i16; 2],
 }
 
 /// A line of text a module arm prints through `FUN_8003541C(0, 0, str, x,
@@ -1317,6 +1339,7 @@ impl ArmDirection {
         ribbons: None,
         tr_z_store: None,
         roll_store: None,
+        globals_store: None,
         rest_drift: None,
     };
     pub(super) const PASS: Self = Self {
@@ -1339,6 +1362,7 @@ impl ArmDirection {
         ribbons: None,
         tr_z_store: None,
         roll_store: None,
+        globals_store: None,
         rest_drift: None,
     };
     pub(super) fn shot(shot: ModuleShot) -> Self {

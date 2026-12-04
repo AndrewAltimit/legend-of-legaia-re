@@ -223,6 +223,14 @@ impl Target {
         if let Some(r) = arm.roll_store {
             self.angles[2] = r;
         }
+        if let Some(g) = arm.globals_store {
+            self.angles[0] = i32::from(g.pitch);
+            self.angles[1] = i32::from(g.yaw);
+            self.tr[1] = g.tr_y;
+            self.tr[2] = g.tr_z;
+            self.focus[0] = -i32::from(g.focus_xz[0]);
+            self.focus[2] = -i32::from(g.focus_xz[1]);
+        }
         if arm.drift_after_shot {
             drift(self);
         }
