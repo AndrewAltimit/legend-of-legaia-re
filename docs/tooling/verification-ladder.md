@@ -136,6 +136,16 @@ A film also separates a wrong routine from a different deal: it logs retail's
 `rand()` seed word on every vsync and can seat the engine's stream on it at a
 named phase ([the rand stream](cast-sequence-oracle.md#the-rand-stream)).
 
+A film is read on up to three seats, and each takes one cause out of its score
+([the probe's options](cast-sequence-oracle.md#running-it), [the Seru set on three seats](cast-sequence-oracle.md#the-seru-set-on-three-seats)). A plain run
+paces itself: the engine's own frame-cost model decides how many vsyncs each
+frame takes. `--retail-steps` runs each engine frame on the recording's own frame
+step, so what is left is the game's law with the frame's cost taken out.
+`--rand-track` also seats the engine's `rand()` stream on retail's word, pass by
+pass, so what is left is not the deal either. A part of a film that reads low on
+the plain seat alone is pacing; one that reads low on every seat is a routine the
+port has wrong. The two tracked seats are harness seats, which no play path sets.
+
 Two report-only tables read a film's pace rather than its picture.
 `film-step-agreement.py` says, band by band, on how many frames the engine ran
 retail's frame step ([the step agreement table](cast-sequence-oracle.md#the-step-agreement-table)),

@@ -222,6 +222,54 @@
     <li><strong>Random draws.</strong> A walk film's <code>rand()</code> word agrees with retail's draw for draw or parts from it. <code>walk-film-rand.py --check</code> holds how far each field state's idle film agrees (<a href="walk-film.html#the-rand-ratchet">the rand ratchet</a>).</li>
   </ul>
   <p>A film also separates a wrong routine from a different deal of random numbers: it logs retail's <code>rand()</code> seed word on every vsync and can seat the engine's stream on it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>).</p>
+  <h3 id="rung-5-seats">One film, three seats: telling pace from a wrong routine</h3>
+  <p>A low score on a film has three possible causes: the engine took a different number of vsyncs over a frame than retail did, it drew different random numbers, or a routine is ported wrong. Only the last is a bug in the game's rules. So a film is read on up to three <em>seats</em>, and each seat takes one cause out of the score by handing the engine that one thing from the recording.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three seats of one film. Plain: the engine paces itself and deals its own random numbers, so a low score can be pace, the deal or a routine. On retail's steps: the frame step comes from the recording, so a low score can be the deal or a routine. On retail's steps and random words: the frame step and the random stream come from the recording, so a low score is a routine the port has wrong.">
+      <text class="dg-sub" x="150" y="18">seat</text>
+      <text class="dg-sub" x="440" y="18">taken from the retail recording</text>
+      <text class="dg-sub" x="740" y="18">what a low score can still be</text>
+
+      <rect class="dg-node" x="30" y="32" width="240" height="68" rx="5"/>
+      <text class="dg-label" x="150" y="60">Plain</text>
+      <text class="dg-sub" x="150" y="80">the engine as a player runs it</text>
+      <rect class="dg-node" x="300" y="32" width="280" height="68" rx="5"/>
+      <text class="dg-label" x="440" y="60">Nothing</text>
+      <text class="dg-sub" x="440" y="80">its own frame cost, its own deal</text>
+      <rect class="dg-node-warn" x="610" y="32" width="260" height="68" rx="5"/>
+      <text class="dg-label" x="740" y="60">Pace, deal or routine</text>
+      <text class="dg-sub" x="740" y="80">the number a player's game earns</text>
+
+      <rect class="dg-node" x="30" y="116" width="240" height="68" rx="5"/>
+      <text class="dg-label" x="150" y="144">On retail's steps</text>
+      <text class="dg-sub" x="150" y="164">--retail-steps</text>
+      <rect class="dg-node-accent" x="300" y="116" width="280" height="68" rx="5"/>
+      <text class="dg-label" x="440" y="144">The frame step</text>
+      <text class="dg-sub" x="440" y="164">vsyncs each frame took, frame by frame</text>
+      <rect class="dg-node-warn" x="610" y="116" width="260" height="68" rx="5"/>
+      <text class="dg-label" x="740" y="144">Deal or routine</text>
+      <text class="dg-sub" x="740" y="164">the frame's cost is taken out</text>
+
+      <rect class="dg-node" x="30" y="200" width="240" height="68" rx="5"/>
+      <text class="dg-label" x="150" y="228">On retail's steps and words</text>
+      <text class="dg-sub" x="150" y="248">--retail-steps --rand-track</text>
+      <rect class="dg-node-accent" x="300" y="200" width="280" height="68" rx="5"/>
+      <text class="dg-label" x="440" y="228">The frame step and the rand() word</text>
+      <text class="dg-sub" x="440" y="248">the stream seated pass by pass</text>
+      <rect class="dg-node-ok" x="610" y="200" width="260" height="68" rx="5"/>
+      <text class="dg-label" x="740" y="228">A routine</text>
+      <text class="dg-sub" x="740" y="248">something the port has wrong</text>
+    </svg>
+    <figcaption>Read down the right-hand column: each seat removes one explanation. A part of a film that reads low on the plain seat alone is pacing; one that reads low on every seat is a routine to go and read in the disassembly.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow">
+    <dl class="kv terms">
+      <dt>Plain</dt><dd>The engine as a player runs it: its own frame cost, its own deal of random numbers. A low score can be pace, the deal or a routine.</dd>
+      <dt>On retail's steps (<code>--retail-steps</code>)</dt><dd>Each engine frame runs on the recording's frame step. A low score can be the deal or a routine; the frame's cost is taken out.</dd>
+      <dt>On retail's steps and words (<code>--retail-steps --rand-track</code>)</dt><dd>The <code>rand()</code> stream is seated on retail's word as well, pass by pass. A low score is a routine the port has wrong.</dd>
+    </dl>
+  </div>
+  <p>The two lower seats are harness seats: nothing a player runs sets them, and the plain seat is the one that describes the game as played. They exist to say where to look. Most of what the <a href="../reference/open-rev-eng-threads.html#battle-rendering">open battle threads</a> still list is a film that reads whole on retail's steps and low plain, which makes it a question about the frame-cost model and not about a spell.</p>
   <h3 id="rung-5-pace">Two report-only tables read pace rather than picture</h3>
   <ul class="bullets">
     <li><code>film-step-agreement.py</code> says, band by band, on how many frames the engine ran retail's frame step (<a href="cast-sequence-oracle.html#step-agreement">the step agreement table</a>).</li>
