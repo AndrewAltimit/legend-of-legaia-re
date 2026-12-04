@@ -143,6 +143,65 @@ pub fn decompress_tracked(input: &[u8], expected_output_size: usize) -> Result<(
     Ok((out, src))
 }
 
+/// Instructions the retail decoder `FUN_8001A55C` executes to decode
+/// `expected_output_size` bytes of `input`, counted off its disassembly:
+///
+/// | Path | Instructions |
+/// |---|---|
+/// | ring clear, `0x405` words | `4` a word (`0x8001A5AC..0x8001A5B8`) |
+/// | token head | `3` (`0x8001A5CC..0x8001A5D4`) and the literal / reference branch `2` (`0x8001A5E8`) |
+/// | flag byte fetch | `4` (`0x8001A5D8..0x8001A5E4`) |
+/// | literal | `9` (`0x8001A5F0..0x8001A610`) |
+/// | reference | `11` (`0x8001A614..0x8001A63C`) and `14` a copied byte (`0x8001A640..0x8001A674`) |
+/// | loop test | `2` (`0x8001A678`) |
+///
+/// The reference copy runs its whole length, as the decoder's does: the
+/// remaining count is tested only between tokens (`bgtz s2` at
+/// `0x8001A678`). The allocator calls around the loop are not counted.
+///
+/// REF: FUN_8001A55C
+pub fn decode_steps(input: &[u8], expected_output_size: usize) -> Result<u64> {
+    const RING_CLEAR: u64 = 0x405 * 4;
+    const HEAD: u64 = 3 + 2 + 2;
+    const FLAG_FETCH: u64 = 4;
+    const LITERAL: u64 = 9;
+    const REFERENCE: u64 = 11;
+    const REFERENCE_BYTE: u64 = 14;
+    let mut steps = RING_CLEAR;
+    let mut left = expected_output_size as i64;
+    let mut src = 0usize;
+    let mut control: u32 = 0;
+    while left > 0 {
+        if (control & 0x100) == 0 {
+            let Some(&b) = input.get(src) else {
+                bail!("EOF reading control byte, {left} bytes left");
+            };
+            control = u32::from(b) | 0xFF00;
+            src += 1;
+            steps += FLAG_FETCH;
+        }
+        steps += HEAD;
+        if (control & 1) != 0 {
+            if src >= input.len() {
+                bail!("EOF reading literal, {left} bytes left");
+            }
+            src += 1;
+            left -= 1;
+            steps += LITERAL;
+        } else {
+            let Some(&b1) = input.get(src + 1) else {
+                bail!("EOF reading back-ref, {left} bytes left");
+            };
+            src += 2;
+            let len = u64::from(b1 & 0x0F) + 3;
+            left -= len as i64;
+            steps += REFERENCE + REFERENCE_BYTE * len;
+        }
+        control >>= 1;
+    }
+    Ok(steps)
+}
+
 // --- Encoder -------------------------------------------------------------
 //
 // The retail game ships only a *decoder* (`FUN_8001A55C`); there is no Sony

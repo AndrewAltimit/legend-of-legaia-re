@@ -560,3 +560,18 @@ fn encoder_streams_truncated_everywhere_match_the_reference() {
         }
     }
 }
+
+#[test]
+fn decode_steps_count_the_retail_loops_paths() {
+    let ring = 0x405 * 4;
+    // Eight literals under one flag byte: 4 + 8 * (7 + 9).
+    let input = [0xFF, b'A', b'B', b'C', b'D', b'E', b'F', b'G', b'H'];
+    assert_eq!(decode_steps(&input, 8).unwrap(), ring + 4 + 8 * 16);
+    // One literal, then a five-byte reference: the copy runs its length.
+    let input = [0x01, b'A', 0x00, 0x02];
+    assert_eq!(
+        decode_steps(&input, 6).unwrap(),
+        ring + 4 + 16 + (7 + 11 + 14 * 5)
+    );
+    assert!(decode_steps(&[0x00, 0x01], 6).is_err());
+}

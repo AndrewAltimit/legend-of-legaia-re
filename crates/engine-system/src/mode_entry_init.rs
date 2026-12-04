@@ -395,6 +395,11 @@ pub struct BattleReturnReads {
     /// on the field's own score (battle sound set `-1`), so the track the
     /// scene asks for is the one still loaded.
     pub track_latched: bool,
+    /// Instructions the LZS decoder `FUN_8001A55C` runs over the main
+    /// entry's descriptors (`psx_lzs::decode_steps`), `0` where the entry is
+    /// not known (a disc-free host): the init's decode then stands at
+    /// [`BATTLE_RETURN_DECODE_VSYNCS`].
+    pub decode_steps: u64,
 }
 
 /// Vsyncs from a battle return's first mode-`2` vsync to the end of the field
@@ -411,15 +416,59 @@ pub const BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS: u16 = 17;
 pub const BATTLE_RETURN_FIXED_READ_VSYNCS: u16 = 29;
 
 /// Vsyncs the init spends between its scene reads and the sound restore with
-/// the drive idle: the scene's decode. It follows the scene (`4` on `jou`,
-/// `6` on `gaza2`, `10` on `map01`, `16` on `rugi`, `17` on `garmel`), and
-/// the middle of that range stands for every scene.
+/// the drive idle where the main entry's decode is not known: the middle of
+/// the traced range (`4` on `jou` to `17` on `garmel`).
+/// [`battle_return_decode_idle_vsyncs`] reads it off the entry.
 pub const BATTLE_RETURN_DECODE_VSYNCS: u16 = 10;
 
-/// Vsyncs a streamed pack adds to the idle time around its own read: the
-/// three traced returns that read one (`town01`, `rikuroa`, `ropeway`) idle
-/// `9`, `19` and `16` vsyncs around it where the others idle
-/// [`BATTLE_RETURN_DECODE_VSYNCS`].
+/// PCSX-Redux cycles an instruction of the LZS decoder (the interpreter's
+/// two, as `frame_clock::me_decode_work` charges the `"ME"` reader).
+pub const FIELD_INIT_DECODE_CYCLES_PER_STEP: u64 = 2;
+
+/// Vsyncs of the init's work from the main entry's read to the sound
+/// restore beside its LZS decode, in thousandths: the descriptor walk's
+/// other handlers and the init's set-up. Over seven `--cd-trace` returns
+/// (`town0b`, `map01`, `garmel`, `rikuroa`, `ropeway`, `rugi`, `korb3`)
+/// the idle behind the fixed read is the decode plus `7.9` to `10.7`
+/// vsyncs, less the fixed read's [`BATTLE_RETURN_FIXED_READ_VSYNCS`].
+pub const BATTLE_RETURN_INIT_REST_MILLI: u64 = 9_250;
+
+/// The fewest vsyncs the drive idles behind the fixed read: a scene whose
+/// decode ends inside that read (`jou`, `16` vsyncs of decode) still idles
+/// `4`.
+pub const BATTLE_RETURN_DECODE_FLOOR_VSYNCS: u16 = 4;
+
+/// PCSX-Redux's CPU cycles a vsync (NTSC, `33_868_800 / 60`).
+const PSX_VSYNC_CYCLES: u64 = 33_868_800 / 60;
+
+/// Vsyncs the drive idles between the fixed `40`-sector read and the next
+/// read of a battle return's field init: the init's descriptor walk
+/// (`FUN_80020224` from `FUN_801D6704` at `0x801D6B0C`) decodes every asset
+/// of the scene's main entry through `FUN_8001A55C` while that read runs, and
+/// issues the next read once the walk is done. The decode is the scene's
+/// share: it is the decoder's own instruction count ([`BattleReturnReads::decode_steps`]),
+/// `16` to `36` vsyncs over the traced scenes, and the rest of the walk is
+/// [`BATTLE_RETURN_INIT_REST_MILLI`]. Against the traces (idle behind the
+/// fixed read, measured / modelled): `town0b` `7` / `8`, `map01` `10` / `9`,
+/// `garmel` `17` / `16`, `rikuroa` `13` / `13`, `ropeway` `8` / `9`, `jou`
+/// `4` / `4`, `rugi` `16` / `15`, `korb3` `6` / `7`, where one flat
+/// [`BATTLE_RETURN_DECODE_VSYNCS`] read them `-7..+6` off.
+///
+/// REF: FUN_8001A55C, FUN_80020224
+pub fn battle_return_decode_idle_vsyncs(decode_steps: u64) -> u32 {
+    if decode_steps == 0 {
+        return u32::from(BATTLE_RETURN_DECODE_VSYNCS);
+    }
+    let work_milli = decode_steps * FIELD_INIT_DECODE_CYCLES_PER_STEP * 1000 / PSX_VSYNC_CYCLES
+        + BATTLE_RETURN_INIT_REST_MILLI;
+    let idle =
+        (work_milli.saturating_sub(u64::from(BATTLE_RETURN_FIXED_READ_VSYNCS) * 1000) + 500) / 1000;
+    (idle as u32).max(u32::from(BATTLE_RETURN_DECODE_FLOOR_VSYNCS))
+}
+
+/// Vsyncs the drive idles behind a streamed pack's read: the three traced
+/// returns that read one (`town0b`, `rikuroa`, `ropeway`) idle `2`, `6` and
+/// `8` there (a texture list, a scene bundle and a mesh pack).
 pub const BATTLE_RETURN_PACK_SETTLE_VSYNCS: u16 = 5;
 
 /// Vsyncs of the sound restore: a `110`-sector read and a `5`-sector one,
@@ -446,11 +495,13 @@ pub const BATTLE_RETURN_TRACK_READ_VSYNCS: u16 = 55;
 /// sound set `_DAT_8007B880` is negative (`0x80024524..0x8002456C`): a fight
 /// on the field's own score reads one `0x34800` block, any other two.
 ///
-/// Measured against the model (mode `0x02` in vsyncs): `garmel` `307` / `300`
-/// and `gaza2` `281` / `286` (both latched), `jou` `324` / `329`, `map01`
-/// `346` / `346`, `rugi` `354` / `345`, and with a pack `town01` `424` /
-/// `428`, `rikuroa` `424` / `419`, `ropeway` `429` / `427`. What is left is
-/// the decode's spread.
+/// Measured against the model on the battle-end films (mode `0x02` in vsyncs,
+/// the scene's decode read off its main entry,
+/// [`battle_return_decode_idle_vsyncs`]): `garmel` `307` / `307` and `gaza2`
+/// (`korb3`) `281` / `283` (both latched), `jou` `324` / `323`, `map01` `346` /
+/// `346`, `rugi` `354` / `351`, and with a pack `town0b` `424` / `429`,
+/// `rikuroa` `424` / `423`, `ropeway` `429` / `428`. What is left is the
+/// pack's own settle ([`BATTLE_RETURN_PACK_SETTLE_VSYNCS`]).
 ///
 /// REF: FUN_801D6704 (the return arm), FUN_800243F0 (`0x80024518..0x80024590`, the track latch)
 pub fn battle_return_mode2_vsyncs(reads: BattleReturnReads) -> u16 {
@@ -466,7 +517,7 @@ pub fn battle_return_mode2_vsyncs(reads: BattleReturnReads) -> u16 {
         + u32::from(BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS)
         + reads.block_read_vsyncs
         + u32::from(BATTLE_RETURN_FIXED_READ_VSYNCS)
-        + u32::from(BATTLE_RETURN_DECODE_VSYNCS)
+        + battle_return_decode_idle_vsyncs(reads.decode_steps)
         + pack
         + u32::from(BATTLE_RETURN_SOUND_RESTORE_VSYNCS)
         + tracks * u32::from(BATTLE_RETURN_TRACK_READ_VSYNCS)
@@ -528,7 +579,7 @@ pub fn party_wipe_hold_vsyncs(skip_load_holds: bool, reads: BattleReturnReads) -
         + u32::from(PARTY_WIPE_EXTRA_READ_VSYNCS)
         + reads.block_read_vsyncs
         + u32::from(BATTLE_RETURN_FIXED_READ_VSYNCS)
-        + u32::from(BATTLE_RETURN_DECODE_VSYNCS)
+        + battle_return_decode_idle_vsyncs(reads.decode_steps)
         + pack;
     let total =
         mode2 + u32::from(PARTY_WIPE_CARD_INIT_VSYNCS) + u32::from(PARTY_WIPE_TITLE_INIT_VSYNCS);
@@ -1134,7 +1185,7 @@ mod tests {
             (47, 0, false, 324),  // jou
             (64, 0, false, 346),  // map01
             (63, 0, false, 354),  // rugi
-            (57, 84, false, 424), // town01
+            (57, 84, false, 424), // town0b
             (83, 49, false, 424), // rikuroa
             (77, 63, false, 429), // ropeway
         ] {
@@ -1142,6 +1193,7 @@ mod tests {
                 block_read_vsyncs: block,
                 pack_read_vsyncs: pack,
                 track_latched: latched,
+                ..Default::default()
             };
             let got = battle_return_hold_vsyncs(false, reads);
             assert!(
@@ -1160,6 +1212,17 @@ mod tests {
             battle_return_hold_vsyncs(true, BattleReturnReads::default()),
             0
         );
+    }
+
+    #[test]
+    fn a_returns_decode_idle_follows_the_main_entrys_decode() {
+        let per_vsync = 33_868_800 / 60 / FIELD_INIT_DECODE_CYCLES_PER_STEP;
+        // Unknown entry: the flat middle of the traced range.
+        assert_eq!(battle_return_decode_idle_vsyncs(0), 10);
+        // A decode inside the fixed read idles the floor (`jou`).
+        assert_eq!(battle_return_decode_idle_vsyncs(16 * per_vsync), 4);
+        // `garmel`'s `35.6` vsyncs of decode: `35.6 + 9.25 - 29`.
+        assert_eq!(battle_return_decode_idle_vsyncs(356 * per_vsync / 10), 16);
     }
 
     #[test]

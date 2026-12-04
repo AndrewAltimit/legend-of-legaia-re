@@ -199,10 +199,12 @@ impl SceneHost {
     /// battle sound set `-1`).
     // REF: FUN_800243F0 (`0x80024524..0x8002456C`)
     pub fn battle_return_reads(&self) -> legaia_engine_system::mode_entry_init::BattleReturnReads {
-        let block_read_vsyncs = self
+        let main = self
             .index
             .block_range_extraction(&self.world.active_scene_label)
-            .and_then(|(start, _)| self.index.entries().get(start as usize + 3))
+            .map(|(start, _)| start + 3);
+        let block_read_vsyncs = main
+            .and_then(|idx| self.index.entries().get(idx as usize))
             .map_or(0, |e| {
                 legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(e.size_sectors)
             });
@@ -210,7 +212,28 @@ impl SceneHost {
             block_read_vsyncs,
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
             track_latched: self.world.audio.battle_sound_set < 0,
+            decode_steps: main.map_or(0, |idx| self.main_entry_decode_steps(idx)),
         }
+    }
+
+    /// The LZS decoder's instructions over every asset of a scene's main
+    /// entry, as the field init's descriptor walk (`FUN_80020224`) decodes
+    /// them (`psx_lzs::decode_steps`); `0` where the entry does not read as a
+    /// descriptor table.
+    // REF: FUN_80020224, FUN_8001A55C
+    fn main_entry_decode_steps(&self, idx: u32) -> u64 {
+        let Ok(bytes) = self.index.entry_bytes(idx) else {
+            return 0;
+        };
+        let mut steps = 0u64;
+        let walked = legaia_container_formats::walk_descriptor_pairs(&bytes, |d| {
+            let src = bytes.get(d.data_offset as usize..).unwrap_or(&[]);
+            if d.size > 0 {
+                steps += psx_lzs::decode_steps(src, d.size as usize).unwrap_or(0);
+            }
+            0
+        });
+        if walked.is_ok() { steps } else { 0 }
     }
 
     /// Arm the field MAIN INIT hold of a battle's return to the field, in the

@@ -2264,14 +2264,27 @@ and on a return it latches the slot without a read when the battle sound set
 the field's own score (a scripted boss whose theme the event started) reads
 one `105`-sector block where any other reads two. `garmel`'s boss and
 `gaza2` return in `307` and `281` vsyncs, `jou` in `324`, `map01` in `346`,
-`rugi` in `354`, and the three with a pack in `424` to `429`.
+`rugi` in `354`, and the three with a pack (`town0b`, `rikuroa`, `ropeway`) in `424` to `429`.
 
 Between the scene reads and the sound restore the drive idles while the init
-decodes the scene, `4` to `17` vsyncs by scene; the model takes `10`
-(`mode_entry_init::battle_return_mode2_vsyncs`), which leaves it within nine
-vsyncs of each film. The retail-faithful mode arms `field_init_hold` from it
-(`SceneHost::battle_return_reads`, `battle_return_hold_vsyncs`) on the tick
-the battle hands back to the field or the overworld.
+decodes the scene, `4` to `17` vsyncs by scene. The init's descriptor walk
+(`FUN_80020224`, called at `0x801D6B0C`) decodes every asset of the main entry
+through the LZS decoder `FUN_8001A55C` while the fixed read runs, and the next
+read goes out once the walk is done, so the idle is the decode less that read.
+The decoder's instructions follow off its disassembly (a literal `16`, a
+reference `18` and `14` a copied byte, a flag byte `4`; `psx_lzs::decode_steps`),
+`16` to `36` vsyncs of decode at two cycles an instruction over the traced
+scenes, and the rest of the walk reads `7.9` to `10.7` vsyncs on seven of them;
+a decode that ends inside the fixed read (`jou`) still idles `4`
+(`mode_entry_init::battle_return_decode_idle_vsyncs`). Against the films
+(retail / model): `garmel` `307` / `307`, `gaza2` (`korb3`) `281` / `283`,
+`jou` `324` / `323`, `map01` `346` / `346`, `rugi` `354` / `351`, `town0b`
+`424` / `429`, `rikuroa` `424` / `423`, `ropeway` `429` / `428`. What is left
+is the pack's own settle, one `5` for every pack where the traces read `2`
+(`town0b`'s texture list), `6` and `8`. The retail-faithful mode arms
+`field_init_hold` from it (`SceneHost::battle_return_reads`,
+`battle_return_hold_vsyncs`) on the tick the battle hands back to the field or
+the overworld.
 
 The last vignette, `edlast` `P2[1]`, ends on a press, not a timer: `4A 08 00` then `42 01 08` /
 `42 01 09` (Circle / Cross held, [op `0x42` mode 1](script-vm.md)) and a `26` back to the wait.
