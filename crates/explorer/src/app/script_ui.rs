@@ -49,6 +49,25 @@ pub(crate) fn line_text(l: &ScriptLine, item: ItemName) -> String {
     s
 }
 
+/// The points left on a wrapping row from where its next control lands.
+/// `Ui::available_width` answers with the whole row there, whatever the row
+/// already holds.
+fn row_left(ui: &egui::Ui) -> f32 {
+    ui.max_rect().right() - ui.cursor().left()
+}
+
+/// The Record picker's widest: room for a placed actor's label.
+const RECORD_PICKER_MAX: f32 = 240.0;
+/// Its narrowest; a row with less left for it than this starts a new one.
+const RECORD_PICKER_MIN: f32 = 140.0;
+
+/// The Record picker's width with `row_left` points left on its toolbar row:
+/// all [`RECORD_PICKER_MAX`] where the row has it, else what the row holds,
+/// so the picker never runs past the pane's edge.
+fn record_picker_width(row_left: f32) -> f32 {
+    row_left.floor().clamp(RECORD_PICKER_MIN, RECORD_PICKER_MAX)
+}
+
 /// A record's heading line, as the tab and *Save script* write it.
 fn record_head(r: &ScriptRecord) -> String {
     format!(
@@ -195,6 +214,17 @@ impl App {
             {
                 go_back = true;
             }
+            // The picker is a container, which a wrapping row places where
+            // the row stands however little is left of it: at the minimum
+            // window width it ran past the pane's edge, and the pane then
+            // laid everything under it out at that wider width, so the
+            // count line was cut instead of wrapped. It starts a new row
+            // when this one has no room for it, and never asks for more
+            // than the row holds.
+            let label_w = small_button_width(ui, "Record:");
+            if row_left(ui) < label_w + RECORD_PICKER_MIN {
+                ui.end_row();
+            }
             ui.label("Record:");
             let picked = match self.script.record {
                 Some(i) => a.scripts[i].label(),
@@ -202,7 +232,10 @@ impl App {
             };
             egui::ComboBox::from_id_salt("script_record")
                 .selected_text(picked)
-                .width(240.0)
+                .width(record_picker_width(row_left(ui)))
+                // A label longer than the picker ends in an ellipsis; left
+                // to extend, it widens the picker past the width asked for.
+                .truncate()
                 .height(420.0)
                 .show_ui(ui, |ui| {
                     ui.selectable_value(
@@ -464,6 +497,16 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Record picker takes its full width on a wide pane and what is
+    /// left of the row on a narrow one, never less than a readable label.
+    #[test]
+    fn the_record_picker_fits_its_row() {
+        assert_eq!(record_picker_width(600.0), RECORD_PICKER_MAX);
+        assert_eq!(record_picker_width(RECORD_PICKER_MAX), RECORD_PICKER_MAX);
+        assert_eq!(record_picker_width(180.7), 180.0);
+        assert_eq!(record_picker_width(20.0), RECORD_PICKER_MIN);
+    }
 
     fn line(pc: usize, text: &str, dialog: Option<&str>, error: bool) -> ScriptLine {
         ScriptLine {
