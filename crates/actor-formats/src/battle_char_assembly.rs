@@ -30,6 +30,7 @@
 mod animation;
 mod art;
 mod assembly;
+mod clip_morph;
 pub mod equip_diff;
 pub mod equip_isolate;
 pub mod equip_item;
@@ -45,6 +46,7 @@ mod tests;
 pub use animation::*;
 pub use art::*;
 pub use assembly::*;
+pub use clip_morph::*;
 pub use swing::*;
 pub use texture::*;
 

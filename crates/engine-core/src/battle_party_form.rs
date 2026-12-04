@@ -160,6 +160,9 @@ impl crate::world::World {
         if let Some(clips) = form.action_clips.take() {
             self.set_actor_battle_action_clips(member, clips);
         }
+        // The lanes the scan stamped into those clips' heads address this
+        // table; a fallback form's is empty.
+        self.set_actor_battle_clip_morphs(member, form.clip_morphs.clone());
         // The loader seats the idle at its drawn phase with the fight; the
         // action SM's later idle requests keep it ([`World::seat_battle_setup_idle`]).
         self.seat_battle_setup_idle(member);

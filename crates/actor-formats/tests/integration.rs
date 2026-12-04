@@ -29,6 +29,7 @@ mod monster_names_pal_real;
 mod monster_readef_group_real;
 mod monster_slim_real;
 mod monster_tmd_reencode_real;
+mod party_clip_morph_real;
 mod player_action_table_real;
 mod player_anm_real;
 mod player_anm_sampler_real;

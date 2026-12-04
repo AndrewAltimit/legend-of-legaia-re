@@ -359,6 +359,12 @@ pub struct PartyBattleForm {
     pub face_tracks: Option<Vec<Option<FaceTracks>>>,
     /// The art bank records' embedded-entry face tracks.
     pub art_face_tracks: Vec<Option<FaceTracks>>,
+    /// The member's clip morphs, addressed by the 1-based lane index the
+    /// load scan stamps into an entry's `+0x04` / `+0x08`
+    /// ([`legaia_actor_formats::battle_char_assembly::party_clip_morphs`]):
+    /// the equipment sections' per-vertex delta records, which the draw
+    /// blends onto the assembled mesh while the entry that names them plays.
+    pub clip_morphs: Arc<Vec<Option<legaia_actor_formats::monster_archive::ClipMorph>>>,
     /// The seat's per-channel model table as `FUN_800513F0` registers it:
     /// identity over the assembled objects plus the two attach pairs and the
     /// pinned ordinal the mesh-variant swap reads. `None` on a fallback form,
@@ -506,7 +512,30 @@ fn assemble(
         }
         Err(e) => log::warn!("battle party {cslot}: swing decode: {e:#}"),
     }
-    let (art_bank, art_face_tracks, art_records) = art_bank(disc, raw, cslot, &asm.anm_bones);
+    let (mut art_bank, art_face_tracks, art_records) = art_bank(disc, raw, cslot, &asm.anm_bones);
+    // The load scan's morph links (`FUN_80052FA0`): each equipment
+    // section's records, copied into the `+0x04` / `+0x08` lanes of the
+    // entries whose key they carry. The lanes are stamped into the clips'
+    // entry heads as the 1-based table index a monster's entry carries.
+    let clip_morphs = match bca::party_clip_morphs(raw, &file_pack, equipped) {
+        Ok(links) => {
+            for (slot, lanes) in links.slot_lanes.iter().enumerate() {
+                if let Some(Some(clip)) = clips.get_mut(slot) {
+                    bca::PartyClipMorphs::stamp(&mut clip.effect_script, *lanes);
+                }
+            }
+            for (k, lanes) in links.art_lanes.iter().enumerate() {
+                if let Some(Some(clip)) = art_bank.get_mut(k) {
+                    bca::PartyClipMorphs::stamp(&mut clip.effect_script, *lanes);
+                }
+            }
+            links.table
+        }
+        Err(e) => {
+            log::warn!("battle party {cslot}: clip-morph scan: {e:#}");
+            Vec::new()
+        }
+    };
 
     let rest_pose = idle
         .frames
@@ -555,6 +584,7 @@ fn assemble(
         face_tracks,
         art_face_tracks,
         model_table,
+        clip_morphs: Arc::new(clip_morphs),
     };
     Some((form, real_band))
 }
@@ -602,6 +632,7 @@ fn fallback(
         face_tracks: None,
         art_face_tracks: Vec::new(),
         model_table: None,
+        clip_morphs: Arc::default(),
     })
 }
 
