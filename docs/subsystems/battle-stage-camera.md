@@ -2725,10 +2725,10 @@ Filmed, one build on the same recordings, the fitted leaves against the grounded
 
 | Set | Films | Fitted | Grounded | Films past `.01` |
 |---|---:|---:|---:|---|
-| Party arts | `22` | `.9870` | `.9954` | seven up, none down |
-| Monster strikes | `65` | `.9954` | `.9949` | one up, three down |
-| Enemy casts | `28` | `.9807` | `.9858` | three up, none down |
-| Seru casts | `10` | `.9966` | `.9966` | none: their passes run their arm tables |
+| Party arts | `22` | `.9872` | `.9955` | seven up, none down |
+| Monster strikes | `65` | `.9955` | `.9950` | one up, three down |
+| Enemy casts | `28` | `.9827` | `.9859` | two up, one down |
+| Seru casts | `10` | `.9969` | `.9969` | none: their passes run their arm tables |
 
 The step agrees with retail's on more passes on every set, and the arts rise by `.008`:
 Dragon Fangs `.999` against `.941`, Flying Knee `.997` against `.962`, Sonic Javelin `.998`
@@ -2737,14 +2737,15 @@ Thunder Punch `.996` against `.982`, Slash Kick `.999` against `.988`, Heaven's 
 passes off `6` against `16`. Mush Mush's strike runs `2` passes off against `9`, Cort's
 reads `.988` against `.980`, Gilium's `.995` against `.983`, Element Change `.990` against
 `.971`, Genocidal Cannon's passes off `28` against `58`, and Caruban's and Killer Wolf's
-strikes do not move. Three films fall past `.01`, all strikes, so the table stays opt-in.
-What each one is:
+strikes do not move. Four films fall past `.01`, three strikes and Thunder Blast, so the
+table stays opt-in. What each one is:
 
 | Film | Fitted | Grounded | What parts it |
 |---|---:|---:|---|
 | Frog's strike | `.995` | `.981` | the second blank ([above](#the-grounded-table)): the work stands a few hblanks under `514` and the blank's own interrupts decide the frame |
 | Neo Grude's strike | `.952` | `.937` | retail's own frames straddle `0x2D0` (ring entries `699..719` between clamped ones); the fitted price stands over the rung on all of them, the grounded among them |
 | King Frog's strike | `.937` | `.921` | the same rung |
+| Theeder's Thunder Blast | `.973` | `.959` | the bolt's step: on its own trajectory the film steps `3`, `3`, `3`, `4` across the bolt where retail steps `2`, `3`, `4`, `4`, so its hit and its ribbons' jitter land a vsync off retail's for twenty frames |
 
 Three more fell before their counts were held. Noa's Chain (`.969`) read under retail by
 her weapon's two morph lanes and ran step `2` for fourteen passes retail ran on `3`; with
@@ -2759,7 +2760,8 @@ primitives where the interpreter links `2268` outside the HUD, then `3138` again
 `3154`). Its first frame costs retail `701` and the next ones clamp (`0x2D0` or over),
 where the table priced `688`, `712` and `719` with the ribbons at a triangle's price, so
 the engine reached step `4` three passes behind; at the ribbon's own law they price `696`,
-`720` and `727`. Grade `capture` (interpreter and recordings).
+`720` and `727`. On the film's own trajectory the step comes a pass early instead (the table
+above), and the image falls past `.01`. Grade `capture` (interpreter and recordings).
 
 **The polls' share on the grounded work.** On the arts' `--cd-trace` recordings a fully
 polled frame costs `3.16` times the grounded price where the grid draws (`356` frames),

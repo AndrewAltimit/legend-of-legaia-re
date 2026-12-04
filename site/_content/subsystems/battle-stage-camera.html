@@ -676,17 +676,18 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <table>
     <thead><tr><th>Set</th><th>Films</th><th>Fitted</th><th>Grounded</th><th>Films past <code>.01</code></th></tr></thead>
     <tbody>
-      <tr><td>Party arts</td><td><code>22</code></td><td><code>.9870</code></td><td><code>.9954</code></td><td>seven up, none down</td></tr>
-      <tr><td>Monster strikes</td><td><code>65</code></td><td><code>.9954</code></td><td><code>.9949</code></td><td>one up, three down</td></tr>
-      <tr><td>Enemy casts</td><td><code>28</code></td><td><code>.9807</code></td><td><code>.9858</code></td><td>three up, none down</td></tr>
-      <tr><td>Seru casts</td><td><code>10</code></td><td><code>.9966</code></td><td><code>.9966</code></td><td>none</td></tr>
+      <tr><td>Party arts</td><td><code>22</code></td><td><code>.9872</code></td><td><code>.9955</code></td><td>seven up, none down</td></tr>
+      <tr><td>Monster strikes</td><td><code>65</code></td><td><code>.9955</code></td><td><code>.9950</code></td><td>one up, three down</td></tr>
+      <tr><td>Enemy casts</td><td><code>28</code></td><td><code>.9827</code></td><td><code>.9859</code></td><td>two up, one down</td></tr>
+      <tr><td>Seru casts</td><td><code>10</code></td><td><code>.9969</code></td><td><code>.9969</code></td><td>none</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The step comes onto retail&rsquo;s on every set that prices a frame, and the arts rise (Dragon Fangs <code>.999</code> against <code>.941</code>, Flying Knee <code>.997</code> against <code>.962</code>). Three films fall past <code>.01</code>, all strikes, so the table stays opt-in, and none of the three is a price:</p>
+  <p>The step comes onto retail&rsquo;s on every set that prices a frame, and the arts rise (Dragon Fangs <code>.999</code> against <code>.941</code>, Flying Knee <code>.997</code> against <code>.962</code>). Four films fall past <code>.01</code>, three strikes and Thunder Blast, so the table stays opt-in, and none of the four is a price:</p>
   <ul>
     <li><strong>Frog&rsquo;s strike</strong> sits on the second blank: its return frames&rsquo; work stands flat a few hblanks under <code>514</code>, and retail&rsquo;s interrupt time, <code>12</code> to <code>21</code> on those frames, decides which of them reach it and take the blank&rsquo;s thirteen.</li>
     <li><strong>Neo Grude&rsquo;s and King Frog&rsquo;s strikes</strong> sit on the step-<code>4</code> rung, where retail&rsquo;s own ring entries straddle it frame to frame.</li>
+    <li><strong>Thunder Blast</strong> steps <code>3</code>, <code>3</code>, <code>3</code>, <code>4</code> across its bolt on its own trajectory where retail steps <code>2</code>, <code>3</code>, <code>4</code>, <code>4</code>, so its hit and its ribbons&rsquo; jitter land a vsync off retail&rsquo;s for twenty frames.</li>
   </ul>
   <p>Three more fell until their counts were held. Noa&rsquo;s Chain ran her weapon&rsquo;s two <a href="../formats/battle-data-pack-animations.html#clip-morphs">clip-morph lanes</a> unpriced; a party member&rsquo;s lanes are linked at load now and it reads <code>.998</code>. Fire Claw was a film seat: its save stands on a frame boundary, the film&rsquo;s cost ring held the gate pass twice and the step fell a pass early; seated, it reads <code>.997</code> against the fitted <code>.922</code>. Thunder Blast&rsquo;s bolt is no late onset: on retail&rsquo;s own steps the census links it on retail&rsquo;s frame. Its bolts are twelve calls of the streak ribbon, which the table priced as linked triangles at two fifths of the routine&rsquo;s cost; at the ribbon&rsquo;s own law (<code>758</code> cycles a call, <code>472</code> a packet, read exactly off Thunder Blast&rsquo;s and Thunder Burst&rsquo;s frames) its bolt frames price <code>696</code>, <code>720</code> and <code>727</code> hblanks where retail&rsquo;s ring reads <code>701</code> and then clamps.</p>
   <p>The counts are held: a party member&rsquo;s clip morph, a part on the morph stage (Frost Breath&rsquo;s calls and vertices are retail&rsquo;s frame for frame), the ribbon, and the effect pool at a film&rsquo;s gate, which a physical film now seats from the state&rsquo;s RAM, children and the masters still releasing them (Songi&rsquo;s pool runs <code>31</code>, <code>35</code>, <code>39</code>, retail&rsquo;s own count). What is left of a battle frame&rsquo;s cost is the interrupt time, which moves with what the blank&rsquo;s handler runs.</p>
