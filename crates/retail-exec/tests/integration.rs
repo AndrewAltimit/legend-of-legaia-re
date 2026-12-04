@@ -375,6 +375,7 @@ mod seq_slot_release;
 mod seru_debuff;
 mod seru_learn;
 mod settle_head;
+mod setup_yaw;
 mod sfx_cue_route;
 mod sfx_drain;
 mod sfx_emitter_release;

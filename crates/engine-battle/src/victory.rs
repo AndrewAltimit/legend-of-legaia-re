@@ -25,6 +25,116 @@ pub const VICTORY_LOAD_FRAMES: u16 = 80;
 /// raised v322..v349 with the signal at v322, the phase walk from v350).
 pub const VICTORY_STREAM_FRAMES: u16 = 28;
 
+/// [`VICTORY_LOAD_FRAMES`] on a drive that takes time to seek. The hold is
+/// three CD waits and nothing else: the win-pose archive's stream
+/// (`ctx[+0x26B]`, the hold at `0x8004E5C0`), the hero's `monster.snd` clip
+/// (`FUN_8003E104` at `0x8004ECE4`, waited out by `FUN_8003DE7C(1)` at
+/// `0x8004ED4C`) and PROT 0889 (`FUN_8001FC00(0x37B, 0xB, ..)` at
+/// `0x8004ED98`, waited out at `0x8004EDA8`). Frame-stepped under Mednafen
+/// (`scripts/mednafen/drive-timeline.py --end-out`), the results frame
+/// stands `117` vsyncs past the end signal from `noa_levelup_fight_pre` and
+/// from `party_battle_gobu_gobu` (played to its win on Cross taps), and
+/// `114` from `rim_elm_gimard_seru_capture_before`: each wait opens on a seek
+/// of `19` to `23` vsyncs (`DriveStatus` `2`), where PCSX-Redux's drive
+/// answers a seek at once. The cause word `_DAT_8007BD2C` reads `0` for
+/// `44` vsyncs on all three, `2` for `28`, `28` and `26`, `4` for `45`, `45`
+/// and `44`. This is the hold at two vsyncs a pass:
+/// [`VICTORY_STREAM_FRAMES_SEEKING`], the pass that drops the request, the
+/// pick's pass and [`VICTORY_REST_FRAMES_SEEKING`].
+pub const VICTORY_LOAD_FRAMES_SEEKING: u16 = 117;
+
+/// [`VICTORY_STREAM_FRAMES`] on a drive that takes time to seek: the three
+/// Mednafen recordings read the request `ctx[+0x26B]` down `42` vsyncs past
+/// the signal, on the pass after the one `40` past it, and the pose stored
+/// on the next (`44`).
+pub const VICTORY_STREAM_FRAMES_SEEKING: u16 = 41;
+
+/// The load hold and the head of it the side-band request stays raised for,
+/// `(load, stream)`, on a drive that seeks in time (`seeking`: a console's or
+/// Mednafen's) or one that does not (PCSX-Redux's).
+pub fn victory_load_window(seeking: bool) -> (u16, u16) {
+    if seeking {
+        (VICTORY_LOAD_FRAMES_SEEKING, VICTORY_STREAM_FRAMES_SEEKING)
+    } else {
+        (VICTORY_LOAD_FRAMES, VICTORY_STREAM_FRAMES)
+    }
+}
+
+/// Vsyncs from the pass that runs phase 0 (the pose pick) to the results
+/// frame: the two CD waits the pick starts, the hero's `monster.snd` clip
+/// (`0x8004ECE4`, waited out at `0x8004ED4C`) and PROT 0889 (`0x8004ED98`,
+/// waited out at `0x8004EDA8`). Under PCSX-Redux the cause word
+/// `_DAT_8007BD2C` reads `2` for `16` vsyncs and `4` for `34` on
+/// `rim_elm_gimard_victory` at two vsyncs a pass (an end film,
+/// `cast-sequence.py --battle-end`); a longer clip holds the first `18` to
+/// `21`.
+pub const VICTORY_REST_FRAMES: u16 = VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES - 2;
+
+/// Vsyncs from the pass that starts one of the load hold's two reads to its
+/// wait's end on PCSX-Redux, for a read of `sectors`: the drive's first sector
+/// lands `12` to `13` vsyncs past the `CdlReadN` and the rest at the double
+/// speed's `2.5` a vsync. Seven `--cd-trace` end films read the voice clip at
+/// `6`, `12`, `13` and `21` sectors (the clip bank's own span in
+/// `monster.snd`'s index table: Vahn's `0x12` and `0x14`, Gala's `0x11` and
+/// `0x12`, Noa's `0x12`) and the cause word `_DAT_8007BD2C` moving `2 -> 4`
+/// on the first pass `15`, `17`, `18` and `21` vsyncs past the pick's, at two
+/// vsyncs a pass and at three; the second read, `50` sectors on all seven,
+/// ends `33` past its own pass, which is the results frame's pass at three
+/// vsyncs a pass and the one after at two.
+pub const fn victory_cd_wait_vsyncs(sectors: u16) -> u16 {
+    13 + sectors * 2 / 5
+}
+
+/// Sectors of the load hold's second read, the one phase 2 starts and
+/// phase 4 waits out (`0x8004ED98` / `0x8004EDA8`): `50` on every traced end
+/// film.
+pub const VICTORY_REWARD_READ_SECTORS: u16 = 50;
+
+/// [`VICTORY_REST_FRAMES`] on a drive that takes time to seek: each wait
+/// opens on its seek. The three Mednafen recordings run `73`, `73` and `70`
+/// vsyncs from the pose's pass to the results frame.
+pub const VICTORY_REST_FRAMES_SEEKING: u16 = 73;
+
+/// [`VICTORY_REST_FRAMES`] for the drive ([`victory_load_window`]).
+pub fn victory_rest_window(seeking: bool) -> u16 {
+    if seeking {
+        VICTORY_REST_FRAMES_SEEKING
+    } else {
+        VICTORY_REST_FRAMES
+    }
+}
+
+/// Vsyncs from a granted flee's end signal to the pass that reads the
+/// teardown staging in. The escape arm frees the enemy buffers and ticks the
+/// staged load of PROT 0978 once a pass (`ctx[+0xC]` `1 -> 2`,
+/// `0x8004E64C..0x8004E6E4`), storing its still-loading return in
+/// `ctx[+0xB]`, and the frame driver will not leave the battle while that
+/// byte is set: with the phase halfword at `0x43` or over it stores `0x42`
+/// back and runs the frame (`0x80046DC0..0x80046DD4`). A flee has no results
+/// hold to cover the read, so the black screen behind the exit fade stands
+/// until it lands. An end film of a flee off `battle_menu_rugi_barra_retail`
+/// under PCSX-Redux reads `ctx[+0xB]` set from `2` vsyncs past the signal to
+/// `192` past it, the halfword pinned at `0x44` / `0x45` from `66`, and game
+/// mode `2` on the next pass, `195` past the signal. The same read on a won
+/// fight runs under the results hold (`179` to `191` vsyncs on five films).
+pub const ESCAPE_TEARDOWN_FRAMES: u16 = 192;
+
+/// [`ESCAPE_TEARDOWN_FRAMES`] on a drive that takes time to seek. Not
+/// measured on a flee: a Mednafen win from
+/// `rim_elm_gimard_seru_capture_before` runs the same staging for `197`
+/// vsyncs from its first seek where PCSX-Redux's five run `185` on average,
+/// and the flee's hold is lengthened by that much.
+pub const ESCAPE_TEARDOWN_FRAMES_SEEKING: u16 = 208;
+
+/// [`ESCAPE_TEARDOWN_FRAMES`] for the drive ([`victory_load_window`]).
+pub fn escape_teardown_window(seeking: bool) -> u16 {
+    if seeking {
+        ESCAPE_TEARDOWN_FRAMES_SEEKING
+    } else {
+        ESCAPE_TEARDOWN_FRAMES
+    }
+}
+
 /// The results hold: `gp+0xA54` counts one per vsync and the exit fade is
 /// spawned once it reaches `0x100` (`0x8004F778` / `0x8004FAF8`).
 pub const VICTORY_RESULTS_HOLD_FRAMES: u16 = 0x100;
@@ -80,6 +190,10 @@ pub struct VictorySequence {
     /// which the pose clip's cue `0xA1` keys. `None` for a wipe / escape or
     /// without the SCUS table.
     pub voice_bank: Option<u16>,
+    /// Whether the sequencer's phase 0 (the pose pick, the voice stream, the
+    /// framing depth) has run: it waits out the side-band stream hold at the
+    /// sequencer's head.
+    pub phase_zero_ran: bool,
     /// Whether the results frame opened its window - the result window
     /// `FUN_801D8DE8(0x41, 0)` on a win (`0x8004F65C`), the loss window
     /// `FUN_801D8DE8(0x42, 0)` on a wipe (`0x8004F900`). A non-zero
@@ -87,19 +201,56 @@ pub struct VictorySequence {
     /// so an arena leg or a Ra-Seru-forbidden fight ends on the bare scene.
     /// `false` until the results frame runs.
     pub window_opened: bool,
+    /// The load hold's `frames_left` at which the win-pose archive has landed
+    /// and `ctx[+0x26B]` drops: the hold less its stream head
+    /// ([`victory_load_window`]).
+    pub stream_landed_at: u16,
+    /// Whether the win-pose archive has landed and the stream tick has
+    /// dropped the request `ctx[+0x26B]`. The frame driver runs the
+    /// sequencer ahead of the loader step that lands the stream
+    /// (`0x800470E4`, then `FUN_800520F0`), so the pass the archive lands in
+    /// has already returned from the sequencer's head, and phase 0 runs on
+    /// the pass after it. Two end films at three vsyncs a pass read the
+    /// request down on the pass `30` vsyncs past the signal and the pose
+    /// stored `33` past it; at two a pass, `28` and `30`.
+    pub stream_cleared: bool,
+    /// Vsyncs from the pass that runs phase 0 to the results frame
+    /// ([`victory_rest_window`]); on PCSX-Redux's drive with the clip's
+    /// sector count known, to the end of the voice clip's read alone
+    /// ([`victory_cd_wait_vsyncs`]), with [`Self::reward_wait`] behind it.
+    pub rest_after_pick: u16,
+    /// Vsyncs of the second read (phase 2's, waited out by phase 4), started
+    /// on the first pass once [`Self::rest_after_pick`] has run out; the
+    /// results frame opens on the first pass once it has. `0` where the
+    /// hold is the one span (a seeking drive, or no `monster.snd` table).
+    pub reward_wait: u16,
+    /// Vsyncs the teardown staging's read still has to run on a flee
+    /// ([`ESCAPE_TEARDOWN_FRAMES`]): the exit gate holds the battle while it
+    /// is non-zero. `0` on every other end, and where the port skips its
+    /// load holds.
+    pub teardown_load_left: u16,
 }
 
 impl VictorySequence {
-    /// `ctx[+0x26B]` as retail holds it through this sequence: raised for the
-    /// first [`VICTORY_STREAM_FRAMES`] vsyncs of a victory's load hold (the
-    /// win-pose archive streaming in), idle from then on and on every other
-    /// end.
+    /// `ctx[+0x26B]` as retail holds it through this sequence: raised from a
+    /// victory's end signal to the first pass [`VICTORY_STREAM_FRAMES`]
+    /// vsyncs or more past it (the win-pose archive streaming in;
+    /// [`VICTORY_STREAM_FRAMES_SEEKING`] on a drive that seeks in time), idle
+    /// from then on and on every other end.
     pub fn side_band_request_up(&self) -> bool {
         matches!(
             (self.cause, self.phase),
-            (BattleEndCause::MonsterWipe, VictoryPhase::Loading { frames_left })
-                if frames_left > VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES
-        )
+            (BattleEndCause::MonsterWipe, VictoryPhase::Loading { .. })
+        ) && !self.stream_cleared
+    }
+
+    /// The stream tick's half of a load-hold pass, behind the sequencer's:
+    /// drop the request once the archive has landed, `frames_left` being the
+    /// hold's count as the pass leaves it.
+    pub fn land_stream(&mut self, frames_left: u16) {
+        if frames_left <= self.stream_landed_at {
+            self.stream_cleared = true;
+        }
     }
 }
 
@@ -304,6 +455,30 @@ pub fn party_wipe_bark(first_monster: u8, rand: &mut dyn FnMut() -> i32) -> Opti
 mod tests {
     use super::*;
 
+    /// The cause word's `2 -> 4` on the traced end films, from the pick's
+    /// pass, is the first pass the clip's wait has run out on; the results
+    /// frame is the first pass the second read's has.
+    #[test]
+    fn the_load_hold_waits_end_on_the_traced_passes() {
+        let up = |v: u16, step: u16| v.div_ceil(step) * step;
+        // (clip sectors, vsyncs a pass, cause 2 -> 4, pick -> results)
+        for (sectors, step, four, results) in [
+            (6, 2, 16, 50),
+            (12, 2, 18, 52),
+            (13, 2, 18, 52),
+            (13, 3, 18, 51),
+            (21, 3, 21, 54),
+        ] {
+            let p4 = up(victory_cd_wait_vsyncs(sectors), step);
+            assert_eq!(p4, four, "{sectors} sectors at {step}");
+            let r = up(
+                p4 + victory_cd_wait_vsyncs(VICTORY_REWARD_READ_SECTORS),
+                step,
+            );
+            assert_eq!(r, results, "{sectors} sectors at {step}");
+        }
+    }
+
     #[test]
     fn the_side_band_request_covers_the_head_of_the_load_hold_only() {
         let seq = |cause, phase| VictorySequence {
@@ -312,22 +487,38 @@ mod tests {
             pose_actor: 0,
             pose_id: None,
             voice_bank: None,
+            phase_zero_ran: false,
             window_opened: false,
+            stream_landed_at: VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES,
+            stream_cleared: false,
+            rest_after_pick: VICTORY_REST_FRAMES,
+            reward_wait: 0,
+            teardown_load_left: 0,
         };
-        let win = |frames_left| {
-            seq(
+        // The request drops on the first pass that leaves the hold
+        // VICTORY_STREAM_FRAMES vsyncs or more in, whatever the pass's step:
+        // at two vsyncs a pass the pass 28 in, at three the pass 30 in.
+        for (step, landed) in [(2u16, 28u16), (3, 30)] {
+            let mut s = seq(
                 BattleEndCause::MonsterWipe,
-                VictoryPhase::Loading { frames_left },
-            )
-        };
-        // The hold counts VICTORY_LOAD_FRAMES down; the request is up for
-        // its first VICTORY_STREAM_FRAMES ticks (v322..v349 of 80).
-        let up: Vec<bool> = (1..=VICTORY_LOAD_FRAMES)
-            .rev()
-            .map(|f| win(f).side_band_request_up())
-            .collect();
-        assert_eq!(up.iter().filter(|&&u| u).count(), 28);
-        assert!(up[..28].iter().all(|&u| u) && up[28..].iter().all(|&u| !u));
+                VictoryPhase::Loading {
+                    frames_left: VICTORY_LOAD_FRAMES,
+                },
+            );
+            let mut cleared_at = None;
+            for k in (step..=VICTORY_LOAD_FRAMES).step_by(usize::from(step)) {
+                assert!(
+                    s.side_band_request_up(),
+                    "step {step}: down ahead of pass {k}"
+                );
+                s.land_stream(VICTORY_LOAD_FRAMES - k);
+                if !s.side_band_request_up() {
+                    cleared_at = Some(k);
+                    break;
+                }
+            }
+            assert_eq!(cleared_at, Some(landed), "step {step}");
+        }
         assert!(
             !seq(
                 BattleEndCause::MonsterWipe,

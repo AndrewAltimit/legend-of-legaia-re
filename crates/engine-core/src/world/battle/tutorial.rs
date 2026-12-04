@@ -157,6 +157,18 @@ impl World {
     /// issuing that op would have left them. A pair already acknowledging
     /// `request` is left alone. Returns whether the op ran. The retail
     /// comparison's seat of the request a state was captured under.
+    /// Stand the side-band pair apart, as a state captured inside a load
+    /// holds it: `acked` is the bank the slot still holds and `requested` the
+    /// one on its way. The swap poller's second-slot walk opens on the next
+    /// tick from its first stage, whoever stored the request
+    /// ([`Self::tick_side_band_load`]); where in its read retail's walk stood
+    /// is not seated. The retail comparison's seat for a mid-load capture.
+    pub fn seat_side_band_in_flight(&mut self, requested: i32, acked: i32) {
+        self.audio.side_band_load.cancel();
+        self.audio.sound_stream =
+            legaia_engine_system::scus_leaf_kernels::SoundStreamRequest { requested, acked };
+    }
+
     pub fn seat_side_band_request(&mut self, request: i16) -> bool {
         if self.audio.sound_stream.acked == i32::from(request)
             && self.audio.sound_stream.requested == i32::from(request)
@@ -164,8 +176,14 @@ impl World {
             return false;
         }
         let mut host = crate::world::vm_hosts::FieldHostImpl { world: self };
-        legaia_engine_vm::field::FieldScreenHost::scene_fade(&mut host, 0x8001, request as u16)
-            == legaia_engine_vm::field::SceneFadeResult::Done
+        let ran =
+            legaia_engine_vm::field::FieldScreenHost::scene_fade(&mut host, 0x8001, request as u16)
+                == legaia_engine_vm::field::SceneFadeResult::Done;
+        // The state was captured with the load behind it.
+        if ran && self.audio.side_band_load.in_flight() {
+            self.land_side_band();
+        }
+        ran
     }
 
     /// Age the box queue one frame. Returns `true` when a box is (still) up and

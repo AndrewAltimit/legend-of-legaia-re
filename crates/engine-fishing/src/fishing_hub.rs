@@ -573,7 +573,10 @@ impl crate::fishing::PondSession {
     // PORT: FUN_801cf3bc (state 0x0c's hub edge, `andi v0,v0,0x110` at 0x801cf9ec)
     pub fn hub_step(&mut self, pad_edge: u32, count_of: impl FnMut(u32) -> i32) -> HubStep {
         let Some(hub) = self.hub.as_mut() else {
-            if self.phase() == crate::fishing::PondPhase::Idle && pad_edge & HUB_OPEN_MASK != 0 {
+            if self.phase() == crate::fishing::PondPhase::Idle
+                && self.shore_fade_level().is_none()
+                && pad_edge & HUB_OPEN_MASK != 0
+            {
                 self.hub = Some(FishingHub::open());
                 return HubStep {
                     sfx: Some(0x21),

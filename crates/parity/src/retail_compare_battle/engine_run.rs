@@ -392,6 +392,16 @@ pub fn run_engine_battle(
         &mut session.host.world.toggles,
         battle.resident_shiny_seru,
     );
+    // ... and on the capture's own CD response, as the image child runs
+    // (`retail_compare_image`'s `LEGAIA_BATTLE_CD_TIMING`): the battle-end
+    // sequencer's stream hold is a CD wait, every pass of it draws `rand()`,
+    // and the win pose is picked behind it, so a seed on another drive's
+    // hold reaches the pick on other words than its child does.
+    if crate::retail_compare_image::capture_emulator() == "mednafen"
+        && std::env::var_os("LEGAIA_BATTLE_CD_TIMING").is_none()
+    {
+        session.host.world.toggles.battle_cd_timing = legaia_engine_core::world::CdTiming::Mednafen;
+    }
     // Player-driven: retail parks every party turn on the command flow, so an
     // auto-resolving engine would spend the settle window fighting.
     let opts = FieldLiveOpts {
@@ -501,6 +511,12 @@ pub fn run_engine_battle(
         .host
         .world
         .seed_battle_map_define(Some(battle.map_define));
+    // A dome leg is a special battle: the seed starts it as a formation,
+    // not through the arena session that owns the word, so it stamps the
+    // capture's (the image child's `LEGAIA_DIAG_BATTLE_SPECIAL_WORD`).
+    if battle.dome_leg() {
+        session.host.world.battle.special_word |= battle.special_word;
+    }
     session
         .host
         .world

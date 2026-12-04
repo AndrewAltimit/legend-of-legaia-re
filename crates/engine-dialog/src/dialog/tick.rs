@@ -195,6 +195,7 @@ impl OwnedDialogPanel {
                 .window
                 .as_ref()
                 .is_some_and(|w| w.typing_row().is_some() && w.pacer.setup);
+        self.wait_entered_now = false;
         if self.done {
             self.state = PanelState::Done;
             return self.state;
@@ -227,8 +228,26 @@ impl OwnedDialogPanel {
         self.rebuild_page();
         if reached_wait {
             self.page_waits();
+            self.wait_entered_now = true;
         }
         self.state
+    }
+
+    /// Whether this vsync's pager call stored the page wait (state `0x19`)
+    /// from another arm; clears it. The pager reads the frame's newly
+    /// pressed bits once and dispatches on the state it entered with, and
+    /// every arm that stores `0x19` leaves for the common tail
+    /// (`0x801D8AD0`, `0x801D8CF4`, `0x801D8F40`, each a `j 0x801D95A8`), so
+    /// the wait's press test (`0x801D8FB4..0x801D8FD4`) first runs on the
+    /// next call. A confirm on this vsync was read by the arm that typed or
+    /// scrolled the page's last row, and turns nothing: a host that routes
+    /// the confirm after the call spends it here.
+    ///
+    /// A film of `kor5` `P2[5]` under a Cross mash holds each page nine
+    /// vsyncs in `0x19` for the press after the one its scroll read
+    /// (`0x0E` to `0x19` on vsync 870, state `4` on 879).
+    pub fn take_wait_entered(&mut self) -> bool {
+        std::mem::take(&mut self.wait_entered_now)
     }
 
     /// The page is shown whole and the window waits (pager state `0x19`):
@@ -265,7 +284,13 @@ impl OwnedDialogPanel {
     }
 
     /// A confirm press while a pager page is still typing or scrolling: the
-    /// next pager call sees it - it latches the skip speed `0x25` and
+    /// next pager call sees it, and a host hands it over ahead of the
+    /// vsync's own call, since the pager reads the frame's pressed bits
+    /// (`lw s1,-0x478c(a0)` at `0x801D85B4`, the edge word `_DAT_8007B874`)
+    /// inside the call that types. Routed after the call, the skip ran a
+    /// game frame late (`garmel`'s pre-Zeto boxes: retail's `0x0D` two
+    /// vsyncs after the frame that read the press, the port's four). It
+    /// latches the skip speed `0x25` and
     /// completes the page (state `0x0D`), clears a short-row hold, or speeds a
     /// scroll (see [`crate::dialog_window`]). Returns `false` (and does
     /// nothing) when the page already waits, a menu is up, the panel is done,

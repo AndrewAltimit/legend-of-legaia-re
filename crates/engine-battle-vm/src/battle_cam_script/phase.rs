@@ -230,6 +230,33 @@ pub const FRAMING_HOLD_STATES: [u8; 3] = [0x00, 0x0A, 0x0B];
 /// drift on a later one (`0x801E2B78..0x801E2BD8`).
 pub const WAIT_ARM_STATE: u8 = 0x0A;
 
+/// The turn a setup state's pass gives the camera yaw `_DAT_8007B792`, in
+/// 12-bit units, at frame step `step`.
+///
+/// - `0x00` / `0x0B`: the prologue's orbit, `-2 * step`
+///   (`0x801E2A28..0x801E2A6C`). The Battle Camera option's Far (`far`,
+///   `_DAT_800846C0 == 2`) skips it with the yaw counter's step: the test at
+///   `0x801E29DC` branches past both.
+/// - [`WAIT_ARM_STATE`], while its poll `func_0x8003F2B8(1)` reads non-zero:
+///   the same `-2 * step` on a round's first turn (`0x801E2BAC..0x801E2BBC`
+///   into the shared store at `0x801E5BF0`), and behind an earlier turn of
+///   the round (`turns_begun`, `_DAT_801F69D0 != 0`) a forward `4 * step / 3`
+///   instead (`0x801E2BC0..0x801E2BF8`). No option test on either.
+///
+/// Every other state returns `0`: its arm frames the action.
+///
+/// PORT: FUN_801E295C (`0x801E29D0..0x801E29DC`, `0x801E2A28..0x801E2A6C`, `0x801E2B9C..0x801E2BF8`, `0x801E5BF0..0x801E5C04`: the setup states' yaw turn)
+pub fn setup_state_yaw_step(state: u8, far: bool, turns_begun: bool, step: u8) -> i16 {
+    let step = i16::from(step);
+    match state {
+        0x00 | 0x0B if far => 0,
+        0x00 | 0x0B => -2 * step,
+        WAIT_ARM_STATE if turns_begun => step * 4 / 3,
+        WAIT_ARM_STATE => -2 * step,
+        _ => 0,
+    }
+}
+
 /// What the Done-band arms read before choosing a framing case
 /// (`0x801E5E90..0x801E5EF4` in `0x50`, `0x801E5FC0..0x801E6018` in `0x51`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

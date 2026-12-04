@@ -49,12 +49,14 @@ fn a_cue_under_the_party_wipe_hold_sounds_on_both_hosts() {
         // window's ahead of its next tick, the page's at the end of one.
         w.display_frame(0, 4);
         rt.frame_ticks(4, 0, 0).expect("ticks");
+        // The hold is as long as the loads behind it: with the port's
+        // instant loads it resolves on its first frame, so both hosts stand
+        // the load holds for this one.
+        w.session_mut().host.world.toggles.skip_load_holds = false;
         w.session_mut().host.world.game_over = true;
-        rt.debug_session_mut()
-            .expect("session")
-            .host
-            .world
-            .game_over = true;
+        let page = &mut rt.debug_session_mut().expect("session").host.world;
+        page.toggles.skip_load_holds = false;
+        page.game_over = true;
         w.display_frame(0, 1);
         rt.frame_ticks(1, 0, 0).expect("ticks");
         assert!(w.boot_ui_active(), "the window holds");

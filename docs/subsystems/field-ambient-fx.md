@@ -956,6 +956,23 @@ table at `0x801CEEB8`. Its only other reader is the field render pass at
 scratchpad `0x1F8002D0` when the game mode is `3` and the gate is set - and
 then draws the pool (below).
 
+The gate and the emitter meet on the pass a script raises the word. The MAN
+installer `FUN_8003AEB0` clears it on every entry (`sw zero,-0x47ac` at
+`0x8003B690`), the scene's script raises it on its first pass, and the
+emitter's handler runs behind the scripts in the list walk, so the first
+pass after an arrival already draws: `doman_arrival_from_korb2` reaches mode
+`3` on vsync `298` and draws the emitter's `72` and two bursts there. The
+port's element pass runs ahead of its script slices, so it runs once more
+behind them on the pass the gate rises.
+
+The pool's live count is older than the scene on that pass. The word
+`_DAT_8007BCA8` is written by the render walk alone, and neither the init
+nor the installer stores it, so the arrival pass's spawner compares the
+count the scene before left: `doman`'s first pass holds `map03`'s `30`
+against its own cap of `24`, calls the spawner for six points and seats
+none, and the walk behind that pass zeroes the word. The port carries the
+count across its scene-entry reset the same way.
+
 The emitter names tiles; it draws nothing. Each burst point goes to
 `FUN_801D629C(tile_x, tile_z)` (the `a2` / `a3` velocity it also loads are
 never read), and everything from there on is the **fog pool** - retail's

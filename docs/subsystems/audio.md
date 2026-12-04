@@ -543,6 +543,8 @@ the poller every vsync (frame step 2 throughout):
 | `retock_field_card_boot`, `2022` | 1010, 27 sectors | +1..+5 | +6..+61 | +62 | +66 | +68 |
 | `retock_field_card_boot`, `2044` | 1032, 101 sectors | +1..+5 | +6..+61 | +62 | +66 | +69 |
 
+The stage columns are the stage word as a vsync reads it, which names the stage the next call runs. The install runs on the frame the word turns `6`: the source opens there with its sequence stopped. The re-attach runs on the frame the word returns to `0`, and the play flag and the loaded index rise with it. So the track plays three passes after the word first reads `4`, and behind a commit three passes after the commit's frame: `kor5` `P2[5]` closes the old track on vsync `41`, opens the source on `47` and plays on `50` at frame step `3` ([walk film](../tooling/walk-film.md#the-musics-columns)).
+
 The old track's slot closes at stage 2, about six vsyncs in. The read, not
 the settle, holds the walk: stage 3 waits 56 vsyncs on every entry, from 27
 sectors to 101, so the read's length is not the entry's and the settle has
@@ -551,8 +553,8 @@ over a second after the op.
 
 Engine side: `legaia_engine_system::sound_state::BgmSwapPoller` is the walk
 on the vsync clock, seated at `AudioState::bgm_swap`, with the measured
-stage-4 time as `World::BGM_SWAP_READ_VSYNCS` (62) and two game frames to
-the attach. An op-`0x35` sub-op 1
+stage-4 time as `World::BGM_SWAP_READ_VSYNCS` (62) and three game frames to
+the attach (the settled pass, the install, the re-attach). An op-`0x35` sub-op 1
 or 9 that changes the word outside the field init's install slice starts it
 (the park sentinel and the same word do not), `World::tick_bgm_swap` runs it
 once a tick, and `FieldAudioHost::bgm_ready` holds sub-ops 9 and `0xA` as
@@ -576,6 +578,59 @@ to the replay, and the theme is first heard at the replay. The port attaches
 the install and pauses it before a sample is mixed
 (`bgm_paused_install_disc.rs`); attached unpaused, the theme started at the
 install and restarted at the replay.
+
+### The side-band slot's walk
+
+The poller's second slot loads the side-band bank a script requests with op
+`0x36` sub `1` (`_DAT_8007BABC` against the acknowledge `_DAT_8007BAA0`). It
+runs only on a pass that finds the BGM slot level (`0x8002458C`) and its own
+pair apart (`0x800248B4`), through its own stage table (`0x800108E8`, stage
+word `gp+0x748`), one stage a game frame:
+
+| Stage | What the pass does |
+|---|---|
+| `0`, `1` | wait for CD idle (`FUN_8003DE7C(1)`) |
+| `2` | kick the payload read `FUN_8001FC00` into slot `3` or `6` |
+| `3` | wait for the read |
+| `4` | install the bank (`FUN_8001E54C`); a slot-3 bank leaves for stage `10`, a slot-6 one reads its second half through stages `5` and `6` |
+| `10` | copy the request onto the acknowledge, zero the stage, and for slot `6` raise the forced-channel latch (`0x80024AE0..0x80024B04`) |
+
+Ahead of the table, a request under the slot-6 latch and the park word are
+levelled with no load (`0x800244C0..0x800244F0`). The same probe as the BGM
+slot's, with `LEGAIA_SIDE_ID` storing the request:
+
+| State, request | Step | Stages 0..2 | Stage 3 (read) | Stage 4 | Stage 10 | Acknowledged |
+|---|---|---|---|---|---|---|
+| `s3_rimelm_freeroam`, `2018` | 2 | +1..+5 | +5..+60 | +61 | +63 | +65 |
+| `s3_rimelm_freeroam`, `2040` | 2 | +1..+5 | +5..+60 | +61 | +63 | +65 |
+| `s3_rimelm_freeroam`, `2018` beside BGM `2001` | 2 | +70..+74 (the BGM attaches at +68) | +74..+129 | +130 | +132 | +134 |
+| `kor5_post_436_organic`, its own `2078` | 3 | +12..+18 (the BGM attaches at +9) | +18..+74 | +75 | +78 | +81 |
+
+The read is the BGM slot's 56 vsyncs whatever the bank, so a request is
+acknowledged four game frames and the read after its first pass, a little
+over a second. The frames are whatever the game takes them at, and the
+poller runs ahead of the field VM, so a script's request meets its first
+pass on the next frame: `nilboa`'s Delilas intro stores `2093` on a frame
+of `4` vsyncs, runs its next two passes on frames of `3`, and is
+acknowledged `70` vsyncs after the store, where a steady frame of `2`
+takes `66`. For that second the pair is apart: the requesting script's own
+sub `2` barrier holds it, any other record's sub `0` cue holds too, and the
+cue drainer walks no ring slot, so a cue another producer makes due in the
+window is dropped
+([`sfx-table.md`](../formats/sfx-table.md#the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another)).
+The field init is the exception, as for the BGM slot: its loop calls the
+poller until both pairs are level (`0x801D72D4..0x801D7320`), so an entry
+script's request is part of the load.
+
+Engine side: `legaia_engine_system::sound_state::SideBandLoad` is the walk,
+counted in game frames around its read (three passes to the kick, 56 vsyncs,
+the pass that finds the read done and two more; standing while
+`BgmSwapPoller` is in flight and opening a frame after it), seated at
+`AudioState::side_band_load`.
+`World::request_side_band` stores the request and `World::tick_side_band_load`
+lands the acknowledge, the bank the hosts stage for it
+(`World::side_band_bank`) and the slot-6 latch together. A request inside the
+field init's window is level on the store.
 
 ### A door keeps its music only behind sub-op 6
 
@@ -666,6 +721,29 @@ of `retock`'s voices reading `town01`'s freshly uploaded bank from the frame aft
 the change, the last for 22 frames; a pick `retock -> town01` all fifteen, and
 `town01 -> rikuroa` `town01`'s ambient loop reading the side-band bank `rikuroa`
 stages in its place.
+
+A door in the retail-faithful mode holds the frame for the init's load
+([engine](engine.md#fidelity-and-enhancements)), and there the close keeps
+retail's clock: the host issues the decrescendo at the door
+(`FUN_80062004(.., 0x78)`'s slide on the sounding sequence) and closes the
+source only when the hold has the poll's reads left
+(`SceneHost::bgm_door_close`), so the old score fades under the black as
+retail's does. A film of `korout` into `kor` reads retail's volume stepping
+`107 -> 1` over vsyncs `108..214` and the engine's on the same steps, the
+close `127` vsyncs after the ramp begins on both. The new track still
+attaches with the first frame, where retail's plays from the end of its own
+read, one side-band read (`55` vsyncs) ahead of the picture: the MAN
+installer runs the entry script's first slice (`FUN_8003AB2C` at
+`0x8003BAD8`) ahead of the init's poll loop, the loop reads the track and
+then the side-band bank the slice asked for (`0x801D72D4..0x801D7320`), and
+stage 6 plays the track as its own read ends. `korout` into `kor` reads the
+slice's word store on vsync `186`, the source closed on `235`, the track
+playing on `291`, the side-band acknowledge on `345` and mode `3` on `346`.
+The port's hold stands for the whole init and the slice runs behind it, so
+its attach is the first frame's. Moving it means running the slice at the
+close and holding the frame for the poll's reads alone, which re-times
+every entry script against its first frame.
+Pinned by `engine-session/tests/door_close_ramp_disc.rs`.
 
 Both kinds of scene change take retail's order. The field init's voice
 teardown mutes before it keys off (`World::take_sfx_voice_mutes`,
@@ -758,7 +836,14 @@ does to the sequence is read off the libsnd call under it:
 | `4` | `0x801E0180`, clears bit 1 | `FUN_80026478` -> `FUN_80062880(id, 1, 1)` -> `FUN_800628F0` | **replay**: `FUN_800628F0` resets the read cursor to the sequence start for every mode, then mode `1` raises the play flag |
 
 So no script word resumes a track mid-phrase: the re-attach plays it again
-from its first event. The engine's `BgmDirector::pause` (sub-ops `2` and `3`)
+from its first event, at the header's tempo. A stopped sequence is rewound
+whole, so the lead-in ahead of the score's first tempo event runs at the
+header's placeholder tempo as it does on a first start: an inn stay's
+closing sub-op replays `retock`'s `2015` on vsync `356` and its first chord
+keys on `372`, the sixteen vsyncs a fresh start takes
+([walk film](../tooling/walk-film.md#the-musics-columns), `inn_stay`). The
+engine's `Sequencer::restart` puts the tempo back with the cursor; left on
+the body's tempo the chord came `51` vsyncs in, on both hosts. The engine's `BgmDirector::pause` (sub-ops `2` and `3`)
 closes the sequencer gate, which keys off the attached sequencer's notes and
 holds the playhead, and `BgmDirector::resume` (sub-op `4`) rewinds before it
 reopens (`AudioOut::rewind_sequencer`, and the browser twin). The held
@@ -1013,7 +1098,7 @@ the fight. Phase 2 only reads the bundle: its `FUN_800567A8` is the debug print 
 `battle bgm %d`. Port: `World::silence_field_audio_for_intro` keys off the track
 (sub-op `3`, set `0` only) and voices `0x10..0x17` on the third tick of the held mode-`8`
 window, `T + 3` (the init's key-offs precede its display capture, which fills the rest of
-the window; a walked roll stores mode `8` a frame after it rolls, so the window opens two ticks
+the window; a walked roll stores mode `8` a game frame after it rolls, so the window opens a frame step
 after the roll, [cutscene](cutscene.md#the-mode-8-window)), and queues the sustained teardown of the init's own mode init `FUN_8001DCF8(0xA)`
 (`jal` at `0x801CE974`, ahead of the voice loop), and
 `World::enter_battle_from_formation` attaches, both hosts through
@@ -1060,6 +1145,17 @@ scores over each other, which retail never does. The compressed close keeps both
 things the player hears: the battle score ends in a fade, and the field's track is
 at its head when the field appears.
 
+The recordings of [real retail PCM](#real-retail-pcm) hold the same return. `noa_levelup_fight_pre`
+plays on with no input through its last blow, the results and the load: mednafen's score ramps down
+from `16.7` s to silence at `19.3` s and the field's track opens at `19.35` s. The engine's own mix of
+the seeded fight, music bus included (`LEGAIA_DIAG_AUDIO_WAV_BUS=all`, the cast channel's child run on
+past its Done band), cuts the battle score and opens the field's track from its head, and that head
+reads `0.996` and `0.994` against the recording's over its first two half-seconds at `0.00` dB.
+`rim_elm_gimard_seru_capture_after` reads `0.89` to `0.94` over four seconds with Rim Elm's river
+under it. Past the first second the best lag walks about `-120` samples a second: the child pulls a
+console vsync of samples a tick (`737.14`) while the sequencer flushes every `735`, so the walk is the
+harness's two clocks and not a tempo.
+
 The load's length is the scene's, so the offsets move and the order does not. From
 `rim_elm_gimard_victory` (`town0b`, a scripted fight on the scene-local `1000`), with `E` the
 mode-`2` store: the battle score plays at `107` through the results hold, its ramp starts at
@@ -1074,9 +1170,11 @@ mode-`2` store: the battle score plays at `107` through the loss's hold and on i
 whose `0xB4` ramp starts at `E + 167` and steps one unit a vsync; mode `0x16` is stored at `E + 169`,
 the CARD init closes both sources at `E + 244` with the score at `31`, nothing sounds for `128`
 vsyncs, and the title theme starts from its head at mode `0x17`, `E + 373`, at `0` and then `107`.
-The port holds the frozen wipe frame for `TITLE_HANDOFF_FRAMES` and then stops the battle score and
-starts the title theme (`NativeSession::step_party_wipe_hold`): the load it does not spend takes the
-ramp and the silence with it, as on the victory return.
+The port holds the black for the reads' length in the retail-faithful mode
+(`mode_entry_init::party_wipe_hold_vsyncs`) and for one frame otherwise, and stops the battle score
+and starts the title theme where the hold resolves (`NativeSession::step_party_wipe_hold`): the ramp
+and the silence are not modelled inside the hold, and the theme starts with the title's wash, `45`
+vsyncs behind retail's mode `0x17`.
 
 **A fight on the park word ends the music.** The return loads what the track word
 names, and the word `0x1000` names nothing. `retockin`'s word is the park, the door
@@ -4357,6 +4455,16 @@ would otherwise report as correlation `0` at `0.0` dB, a level match.
 | `menu_options_field` | | `0.9993` | `-29` dB | `0.00` dB | under the Options page |
 | `door_warp_rim_elm_to_mei_house` | | `0.9991` | `-28` dB | `0.00` dB | across a door into a house |
 | `noa_levelup_banner` | | `0.9991` | `-28` dB | `+0.02` dB | the victory theme (`2026`) under the level-up banner, its first `7` s: the script then leaves the theme, which this channel does not run. Seconds `0..4` read `0.97..0.99`, retail's release tails of two older notes that the render from the score's top does not hold |
+| `v0_1_battle_loading_tetsu` | | `0.9996` | `-31` dB | `0.00` dB | the battle theme's opening bars (`2026` from event `29`) under the fight's loading screen |
+| `v0_1_battle_start_tetsu` | | `0.9996` | `-32` dB | `0.00` dB | the same theme on the fight's first frame |
+| `overworld_battle_bg_angle_a` | | `0.9996` | `-31` dB | `0.00` dB | a turn menu in an overworld fight |
+| `enemy_ally_charm_gobu_slime` | | `0.9990` | `-27` dB | `0.00` dB | `2027` under a two-monster fight |
+| `player_steal_skeleton_banner` | | `0.9993` | `-29` dB | `0.00` dB | `2027` under the steal banner |
+| `rim_elm_gimard_seru_capture_after` | | `0.9955` | `-21` dB | `+0.10` dB | `2027` under the capture banner, its first `11` s; the field init's ramp takes the score from second `12` and the field's track opens at `16` |
+| `keikoku_chest_preload` | | `0.9990` | `-28` dB | `0.00` dB | the overworld beside a scene entrance |
+| `menu_equipment_town` | | `0.9990` | `-27` dB | `0.00` dB | the town's track under the Equipment page |
+| `ending_panel_corner` | | `0.9996` | `-32` dB | `0.00` dB | the credits theme under a cornered panel |
+| `ending_scene_load_gap` | | `0.9995` | `-31` dB | `0.00` dB | the same theme through the black between two vignettes |
 | `zeto_call_wave_mid_cast` | | `0.9995` | `-30` dB | `+5.09` dB | the cast's CD-XA voice, which this channel does not render: `+2` to `+16` dB over the recording's first six seconds, then within `0.11` dB in every two-second window. The [`cast` channel](#the-cast-channel) renders it |
 
 The other mednafen states the channel was run over stay out of it, each for a reason the score does
@@ -4386,10 +4494,13 @@ that in the render the channel reads:
 | `rimelm_npc_press_tetsu` | `2016` | `0.997` | `+0.01` dB |
 | `v0_1_post_battle_tetsu_town` | `2016` | `0.998` | `+0.00` dB |
 | `v0_1_pre_battle_tetsu` | `2016` | `0.998` | `+0.01` dB |
+| `v0_1_tetsu_dialogue_accept` | `2016` | `0.998` | `+0.00` dB |
 
 The same track reads `0.999` in `mei_house_inside` and `menu_status_town`, where no emitter
-sounds. The plain `track` rows of these states keep the river's energy (`0.78` to `0.98`,
-`+0.2` to `+1.7` dB): they guard the score's place, not its sound.
+sounds. The plain track score of these states keeps the river's energy (`0.78` to `0.98`,
+`+0.2` to `+1.7` dB), so it says where the score stands and not how it sounds: the driver
+writes it as `place_corr` / `place_level`, prints it under `--check` and never counts it a
+drop, and the state's ratchet is its `emitter` row.
 
 The engine's own river differs from retail's only in where its loop stands. Recorded from the
 seeded `rimelm_npc_press_tetsu` (the capture child's mix from its still's tick, `LEGAIA_DIAG_AUDIO_WAV_FROM_TICK`, music bus silent) and
@@ -4675,6 +4786,31 @@ read off the state by `audio-pcm.py`). On that stream the steal reads `cast` `0.
 rest of that gap is the [frame step](#the-casts-step-is-pcsx-reduxs) and the push-to-key lead
 ([Rage's string](#rages-string-sounds-retails-cues)). Every other cast row moves under `0.001` but Aluru's
 `cast_core` level (`-0.005` to `-0.08` dB) and Evil Medallion's `cast` (`+0.006`). Harness-only.
+
+<a id="past-the-gate-the-hits-are-their-own-rolls"></a>
+**Past the gate the hits are their own rolls.** Two more things of the seed outlive the gate. Its melee
+amounts are the pushes the state's damage ring held, hits retail landed before the state
+(`BattleState::forced_melee_hits`, `forced_melee_total`), and a replay that plays on prices the next
+string with what is left of them. And it stands the fight on the state's HP before it replays the
+action the state stands in, so a string that HP already carries comes off twice.
+`noa_levelup_fight_pre` stands in `0x51` behind Noa's string, total `19`, with Gobu Gobu on `57`:
+Vahn's three hits past the gate took `18`, `0` and `1` of that total against a monster on `38`, the
+second rang no reaction cue, nothing died, and Gala's turn made the kill four seconds late. The
+recorder drops the seed's melee amounts where it seats the stream and stands each seat on the state's
+HP (`LEGAIA_SEAT_GATE_HP`, the seats' `+0x14C` read off the state by `audio-pcm.py`). Harness-only.
+
+Frame-stepped beside it (`drive-timeline.py --seats-out`, the BIOS seed word and every seat's HP per
+vsync), retail and the engine then make the same fight. Counted on the generator from the state's
+word, both reach the first hit's block roll on draw `64`, `63` draws past the gate, and the hit
+frames draw `6`, `7` and `5`, the effect frames `38` each, the death's frames `37`, `5`, `5`, `5` on
+both sides. The hits roll `48 - 25`, `40 - 25` and `51 - 27` against the `57`, and the ring takes
+retail's ids in retail's order: `17`, `81`, `25`, `7` + `540`, `82`, `25`, `7` + `540`, `81`, `25`,
+`7` + `512`, `22`, `22`, `13`, each on retail's vsync through the second hit and two to four vsyncs
+early from there, where mednafen's frames run at step `3` and the engine's at `2`. The level-up
+jingle `0x50` and the pose's voice cue `573` follow, `38` vsyncs apart on both sides, the jingle
+on retail's results frame once the load hold is the drive's
+([the results sequencer](battle-round-loop.md#battle-end-retails-way---the-results-sequencer)). The row's score does not move: its span ends at the first
+Done band.
 
 | State | `cast` | `cast_core` | `cast_core` p10 |
 |---|---|---|---|

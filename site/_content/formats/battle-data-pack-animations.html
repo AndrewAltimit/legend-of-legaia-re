@@ -37,10 +37,10 @@
     <thead><tr><th>Entry offset</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00</code></td><td>action tag / power run</td><td>Tag equals the slot index in <code>record[0]</code>; on swing and art entries <code>+0x00..+0x03</code> is the per-strike power run</td></tr>
-      <tr><td><code>+0x04</code> / <code>+0x08</code></td><td>attach pointers</td><td><code>0</code> on disc; written by <code>FUN_80052FA0</code>'s attach-key scan</td></tr>
+      <tr><td><code>+0x04</code> / <code>+0x08</code></td><td>clip-morph lanes</td><td><code>0</code> on disc; <code>FUN_80052FA0</code>'s key scan points them at <a href="#clip-morphs">clip morphs</a></td></tr>
       <tr><td><code>+0x10..+0x13</code></td><td>event-frame list</td><td>The clip's hit events (<a href="monster-animation.html#entry-head">monster animation</a>)</td></tr>
       <tr><td><code>+0x14..+0x53</code></td><td>effect script</td><td>Per-frame visual-effect placement records <code>FUN_801DEA50</code> walks (<a href="monster-animation.html#entry-head">monster animation</a>)</td></tr>
-      <tr><td><code>+0x77</code></td><td>attach key</td><td>Matched against equipment attach records; also the runtime clip-identity byte</td></tr>
+      <tr><td><code>+0x77</code></td><td>clip key</td><td>Matched against the equipment sections' clip-morph keys; also the runtime clip-identity byte</td></tr>
       <tr><td><code>+0x78</code></td><td>rate</td><td>Playback rate (<code>FUN_80047430</code> cursor)</td></tr>
       <tr><td><code>+0x84</code></td><td>loop count</td><td>Times the clip replays frames <code>[+0x85, +0x86]</code></td></tr>
       <tr><td><code>+0x88</code></td><td>stream pointer</td><td><code>0</code> on disc; pointed at the stream at load / commit</td></tr>
@@ -99,14 +99,27 @@
   <p>Disc census (every equippable id in every file, disc-gated <code>swing_anim_real</code> test):</p>
   <ul class="bullets">
     <li>Sections 0/1 carry <code>0</code> in both words.</li>
-    <li>Every section-2/3/4 slot carries a valid record at <code>+0x04</code> (and section 4 at <code>+0x08</code>), with <code>parts</code> = the character's skeleton bone count (up to +2 channels on slots with attach objects) and the stream end inside the section footprint.</li>
+    <li>Every section-2/3/4 slot carries a valid record at <code>+0x04</code> (and section 4 at <code>+0x08</code>), with <code>parts</code> = the character's skeleton bone count (up to +2 channels on slots with surplus objects) and the stream end inside the section footprint.</li>
     <li>The record's <code>+0x00</code> byte is <strong>not</strong> the runtime slot and not a class id. It sits in the entry head the art bank uses for the per-strike power run, and the observed band (<code>0x0E..0x1F</code>) lies inside that power encoding (<a href="art-data.html#record-damage-power-byte-pinned-to-record0-0x24">art data</a>).</li>
   </ul>
-  <p>Sections with <code>attach_obj_count &gt; 0</code> additionally carry attach-object records. <code>FUN_80052FA0</code> matches each attach record's <code>+0x07</code> attach key against the action entries' <code>+0x77</code> bytes (then the art bank's <code>+0x9B</code> keys) and links the attach copy into the matching entry's <code>+0x04</code>/<code>+0x08</code> pointer pair (copy helper <code>FUN_80055854</code>). The copy helper pins the record's shape, because its length is discovered by walking rather than read from a header:</p>
-<pre><code>[word][word][u32 outer_count]
-  outer_count × ( [word][word][u32 pair_count] + pair_count × 2 words )</code></pre>
-  <p>Everything is word-granular. Both counts are treated as <strong>signed</strong> (a negative count copies nothing rather than wrapping), source and destination strides are identical, and no pointer inside the copied bytes is relocated - it is a plain <code>memcpy</code> whose extent the two nested counts define. <code>pair_count</code> is doubled before the copy, so it counts <strong>pairs</strong>, not words. The helper returns the advanced destination pointer, which the caller uses as the bump allocator's new high-water mark.</p>
   <p>Parser: <code>legaia_actor_formats::battle_char_assembly::swing_battle_animations</code> (slots <code>0xC..=0xF</code> for a given equipped-id set).</p>
+  <h3 id="clip-morphs">Clip morphs (equipment sections &rarr; entry <code>+0x04</code> / <code>+0x08</code>)</h3>
+  <p>A section's <code>+0x10</code> count and <code>+0x14</code> offsets name its <strong>clip morphs</strong>: per-vertex delta records the battle draw blends onto the assembled mesh while the entry that names them plays. The record is the monster archive's <a href="monster-animation.html#clip-morphs">clip morph</a> byte for byte, with one byte the monster side leaves unread:</p>
+<pre><code>+0x00  u8      unread
++0x01  u8[4]   k1..k4 envelope keys (clip frames)
++0x05  u8[2]   unread
++0x07  u8      key, matched against an entry's +0x77
++0x08  u32     record_count
++0x0C  record[record_count]:
+         u32 object, u32 first_vertex, u32 count, count x (x, y, z, pad) i16</code></pre>
+  <p><code>object</code> indexes the <strong>assembled</strong> mesh's object table. <code>FUN_80052FA0</code> links the records at load (<code>0x80053394..0x80053528</code>), section by section and record by record:</p>
+  <ol>
+    <li>Every action-table slot below <code>section + 0xD</code> whose entry holds the record's key at <code>+0x77</code> takes a copy of it (<code>FUN_80055854</code>): in its <code>+0x04</code> lane, or in <code>+0x08</code> when <code>+0x04</code> is already linked. The section's own swing is spliced before its scan, so a weapon's records reach the swing that weapon brings.</li>
+    <li>Only a record no slot took is offered to the art bank, by the same rule over each record's embedded entry (key at record <code>+0x9B</code>, lanes at <code>+0x28</code> / <code>+0x2C</code>).</li>
+  </ol>
+  <p>The copy helper walks the record to find its length (the run count, then each run's count, both signed) and relocates nothing inside it. The per-actor draw <code>FUN_80048A08</code> then runs the blend <code>FUN_800495C8</code> and the restore <code>FUN_80049858</code> over the committed entry's two lanes on a party seat exactly as on a monster's.</p>
+  <p>Disc census: 36 records across the four files. Retail's draw walks them: two lanes of 65 vertices on Noa's seat through her weapon <code>0x11</code>'s left swing, one of 38 or 39 on Gala's through footwear <code>0x69</code>'s down and up swings. Five of Terra's (keys <code>0x0C</code>, <code>0x0D</code>, <code>0x12</code>) match nothing her table holds.</p>
+  <p>Parser: <code>legaia_actor_formats::battle_char_assembly::{section_clip_morphs, party_clip_morphs}</code>. Both play hosts blend a party member's lanes through <code>World::battle_morphed_tmd</code>, as they do a monster's.</p>
   <h3 id="art-bank-art-animation-bank-record-0-0x58">Art-animation bank (record[0] +0x58)</h3>
   <p>The self-relative word at <code>record[0]</code> <code>+0x58</code> locates the bank: <code>[u32 count]</code> then <code>count</code> <code>0xD0</code>-stride records starting at <code>bank + 4</code>. Each record is a <code>0x24</code>-byte arts-matcher head plus a standard <code>0xAC</code>-byte action entry (<code>0x24 + 0xAC = 0xD0</code> exactly):</p>
   <div class="table-wrap"><table>
@@ -117,8 +130,8 @@
       <tr><td><code>+0x10</code></td><td>char x 20</td><td><code>name</code></td><td>Inline art name (NUL-terminated ASCII); empty on base / un-named records</td></tr>
       <tr><td><code>+0x24</code></td><td>0xAC</td><td>action entry</td><td>The standard header - fields below are record-relative</td></tr>
       <tr><td><code>+0x24</code></td><td>u8 x n</td><td><code>power[]</code></td><td>Per-strike power run, indexed by <code>FUN_801EC3E4</code> with the strike cursor (actor <code>+0x1F4</code>); run length = the entry's event-frame strike count. <code>0x16..0x1F</code> on named arts is the UDF/LDF power encoding (<a href="art-data.html">art data</a>); <code>0</code> on base records</td></tr>
-      <tr><td><code>+0x28</code> / <code>+0x2C</code></td><td>u32</td><td>attach pointers</td><td><code>0</code> on disc; written at runtime by the attach-key scan</td></tr>
-      <tr><td><code>+0x9B</code></td><td>u8</td><td><code>attach_key</code></td><td>Entry <code>+0x77</code>. Matched against equipment attach records; also the clip-identity byte per-clip effect triggers compare (<code>FUN_8005112C</code> weapon trail, <code>FUN_8004CE2C</code> impact freeze/tint arms)</td></tr>
+      <tr><td><code>+0x28</code> / <code>+0x2C</code></td><td>u32</td><td>clip-morph lanes</td><td><code>0</code> on disc; written at load by the key scan</td></tr>
+      <tr><td><code>+0x9B</code></td><td>u8</td><td><code>attach_key</code></td><td>Entry <code>+0x77</code>. Matched against the equipment sections' clip-morph keys; also the clip-identity byte per-clip effect triggers compare (<code>FUN_8005112C</code> weapon trail, <code>FUN_8004CE2C</code> impact freeze/tint arms)</td></tr>
       <tr><td><code>+0x9C</code></td><td>u8</td><td><code>rate</code></td><td>Entry <code>+0x78</code>. Playback rate</td></tr>
       <tr><td><code>+0xA8</code></td><td>u8</td><td><code>loop_count</code></td><td>Entry <code>+0x84</code>. <code>FUN_8004AD80</code> &rarr; actor <code>+0x21B</code> and <code>+0x176&lt;&lt;4</code>; <code>FUN_80047430</code> does the wrap. <code>0xFF</code> marks the base-archive records. Parser field <code>ArtAnimRecord::rate_alt</code></td></tr>
       <tr><td><code>+0xAC</code></td><td>u32</td><td><code>stream_ptr</code></td><td>Entry <code>+0x88</code>. <code>0</code> on disc; pointed at the decoded scratch buffer at commit</td></tr>

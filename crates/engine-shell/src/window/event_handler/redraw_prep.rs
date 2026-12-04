@@ -413,6 +413,12 @@ impl PlayWindowApp {
                         c.record == 1,
                     );
                 }
+                if let Some((x, y, z)) = sc.seat_carried_player {
+                    let was = self.session.host.world.seed_carried_player_seat(x, y, z);
+                    if sc.carried_player_restore.get().is_none() {
+                        sc.carried_player_restore.set(was);
+                    }
+                }
                 for &(record, byte) in &sc.seat_object_flags {
                     self.session.host.world.seed_object_draw_flags(record, byte);
                 }

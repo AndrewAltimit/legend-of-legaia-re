@@ -1234,7 +1234,9 @@ as it passes, so Megaton Press opens the cluster on the barrage's last pass
 already reading `11 HIT` / `TOTAL 378`. Port: `BattleHud::hold_combo`, driven
 by `BattleState::combo_cluster_held`. PROT 0960's Plasma Strike burst does the same
 (`0x801F81BC`, raised by arm `0xF` at `0x801F84BC`): its one number goes up over the
-victim and the `DAMAGE` cluster follows on arm `0xF`'s pass. The summon pre-hits do the same (PROT 0908, 0915, 0928, 0929, 0932, 0933, 0934): their popups go up with no cluster, which opens on the band's fold. PROT 0910's party slashes clear the flag on all but the fourth (`sb zero,-0x49B4(v1)` at `0x801F88DC`, behind a count of the module's own at `0x801F8DAC`), and they run past the band's fold, so Swordie's cluster first slides in on the lethal slash as `4 HIT` / `TOTAL`; the port held it from the cast's start only for the other modules, and the `0x88` film showed `DAMAGE` from the first slash on.
+victim and the `DAMAGE` cluster follows on arm `0xF`'s pass. The summon pre-hits do the same (PROT 0908, 0915, 0928, 0929, 0932, 0933, 0934): their popups go up with no cluster, which opens on the band's fold.
+Mule's fold (PROT 0929) is the last pass of its arm 18, which counts its timer `0x801F9A80` down and strikes the row only on the pass it runs out (`0x801F869C..0x801F8904`): its cluster slides in as `4 HIT` once the arm's `154` vsyncs are over, where the port's had shown the wave's `3 HIT` from the arm's first pass.
+PROT 0910's party slashes clear the flag on all but the fourth (`sb zero,-0x49B4(v1)` at `0x801F88DC`, behind a count of the module's own at `0x801F8DAC`), and they run past the band's fold, so Swordie's cluster first slides in on the lethal slash as `4 HIT` / `TOTAL`; the port held it from the cast's start only for the other modules, and the `0x88` film showed `DAMAGE` from the first slash on.
 
 **Two enemy casts split their hits the same way.** Hyper Lightning's arm 7 (PROT 0937) and
 Spore Gas's arm 4 (PROT 0939) land four wrapper hits each, and every one but the fourth
@@ -1319,11 +1321,12 @@ arm 12 stores `0` (`0x801F7D58`) and the pass that leaves the arm raises it
 (`0x801F7F00`), so Theeder's rows open with arm 13 in the port as in retail, not on
 the first ray's fold (the `0x82` film's retail frames show no plate until arm 13).
 Zenoir's slam raises it on its own exit pass (`0x801F8104`), the fold's pass.
-A held cluster or row set opens two battle frames after the pass that lets it go:
+A held cluster or row set opens on the battle frame after the pass that lets it go:
 the readout pass answers the flag at the head of the next pass (`lbu v0,-0x49B4(s0)`
-at `0x801E8068`), and the records it seats there take their first glide step on the
-pass after. On the `0x82` film the rows' value record stands at `x = 284` on arm 13's
-fourth pass; released on the module's own pass the port's stood there on its second.
+at `0x801E8068`) and seats the records at seat A, and they take their first glide step
+on the pass after. On the `0x82` film, paired on retail's frame steps, the `DAMAGE`
+word stands at `x = 288` on the same pass of arm 13 on both sides. Opened a frame later,
+the port's stood there a pass behind retail's, and arm 13 read `.991` for `.998`.
 Port: `BattleHud::hold_combo_at`. Retail states: `0x8D` reads count `1`, window
 `2574` and `_DAT_8007BD14 = 0` in arm `0xC`; `0x82` and `0x86` read the same shape,
 `+0x1DD` staying `3` under `0x82`. Port: `BattleHud::multi_readout`,

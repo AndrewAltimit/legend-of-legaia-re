@@ -110,6 +110,8 @@ impl World {
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
         let mut diag = None;
+        let mut grounded_diag = None;
+        let mut leaf_terms = (-1i16, 0u16, 0i16);
         let census = if window_source {
             self.battle
                 .drawn_polys
@@ -214,13 +216,50 @@ impl World {
                         };
                         // The effect nodes' kind-4 ring builds
                         // (`frame_clock::leaf_build_work`).
+                        let build_work =
+                            legaia_engine_battle_loop::frame_clock::leaf_build_work(&u);
                         let builds = if self.toggles.battle_leaf_builds {
-                            legaia_engine_battle_loop::frame_clock::leaf_build_work(&u)
+                            build_work
                         } else {
                             0
                         };
+                        // The weapon trails' capture walks and band calls
+                        // at their own cycles (`frame_clock::leaf_trail_sweep_work`).
+                        let trail_work =
+                            legaia_engine_battle_loop::frame_clock::leaf_trail_sweep_work(&u);
+                        let hud = if self.toggles.battle_leaf_trail_sweep {
+                            hud + trail_work
+                        } else {
+                            hud
+                        };
+                        leaf_terms = (
+                            match self.battle.hud_surfaces {
+                                Some(s)
+                                    if legaia_engine_battle_loop::frame_clock::surface_hud_packets(
+                                        self.battle.flow.raw(),
+                                    ) == legaia_engine_battle_loop::frame_clock::HUD_PACKETS_NO_SURFACE =>
+                                {
+                                    legaia_engine_battle_loop::frame_clock::hud_template_packets(&s)
+                                        as i16
+                                }
+                                _ => -1,
+                            },
+                            build_work,
+                            trail_work as i16,
+                        );
+                        // The leaves' backdrop share is the grid's walk of
+                        // every cell, which runs only while the grid draws
+                        // (`WorldToggles::battle_leaf_grid_walk`).
+                        let leaf_backdrop = if self.toggles.battle_leaf_grid_walk {
+                            wash || self.battle_ground_grid_drawn()
+                        } else {
+                            backdrop
+                        };
                         let w = legaia_engine_battle_loop::frame_clock::leaf_frame_work(
-                            &u, c.shadows, backdrop, tick,
+                            &u,
+                            c.shadows,
+                            leaf_backdrop,
+                            tick,
                         )
                         .saturating_add(walk)
                         .saturating_add(walker)
@@ -244,8 +283,12 @@ impl World {
                 let (w, line) = (w.saturating_add(wash_work), line.saturating_add(wash_work));
                 // Both pricings of this census for the recorder, whichever
                 // one the push takes (`BattleState::price_diag`).
+                let mut grounded = None;
                 if let Some(units) = self.battle.derived_units {
                     diag = Some((w, self.derived_battle_terms(&units, wash)));
+                    let (t, gw) = self.grounded_battle_terms(&units, wash, leaf_terms.0);
+                    grounded = Some(t.hblanks());
+                    grounded_diag = Some((t.hblanks(), t, gw));
                 }
                 // Under the derived pricing the census's units are priced
                 // from retail's instruction counts instead, the wash an
@@ -257,8 +300,12 @@ impl World {
                 match (
                     self.toggles.battle_derived_frame_cost,
                     self.battle.derived_units,
+                    grounded.filter(|_| self.toggles.battle_grounded_frame_cost),
                 ) {
-                    (true, Some(units)) => {
+                    // The grounded table, retail's own routines on the
+                    // frame's own paths, interrupts in.
+                    (_, _, Some(g)) => (g, line),
+                    (true, Some(units), _) => {
                         let d = self.derived_battle_work(&units, wash);
                         (d, line)
                     }
@@ -269,6 +316,9 @@ impl World {
         if let Some((leaf, (derived, terms))) = diag {
             let n = self.battle.price_diag.map_or(0, |p| p.0) + 1;
             self.battle.price_diag = Some((n, leaf, derived, terms));
+            self.battle.leaf_terms_diag = leaf_terms;
+            self.battle.grounded_diag = grounded_diag;
+            self.battle.parts_priced = self.battle_frame_load().0;
         }
         // A command surface's frame draws the surface's own windows, rows
         // and cursors through the battle template's tick (`FUN_8004DA00`),
@@ -297,7 +347,9 @@ impl World {
         // The art commits' `"ME"` decodes, which link nothing. The derived
         // work holds its own (`derived_battle_work`).
         let me_decode = std::mem::take(&mut self.battle.me_decode_work);
-        let derived = self.toggles.battle_derived_frame_cost && self.battle.derived_units.is_some();
+        let derived = (self.toggles.battle_derived_frame_cost
+            || self.toggles.battle_grounded_frame_cost)
+            && self.battle.derived_units.is_some();
         self.battle.me_decode_cycles = 0;
         let with_me = |w: u16| {
             if derived {
@@ -341,7 +393,21 @@ impl World {
                     (Some(_), CdTiming::PcsxRedux, Some(wait)) => {
                         use legaia_engine_battle_loop::frame_clock as fc;
                         if !self.toggles.battle_arts_shout_cd {
-                            fc::xa_partly_polled_cost(wait, work, fc::arts_shout_census_cost)
+                            let ratio = self.toggles.battle_arts_shout_ratio_milli;
+                            let c = fc::xa_partly_polled_cost(wait, work, |w| {
+                                fc::module_line_polled_cost(w, ratio)
+                            });
+                            // The stop watch's `Pause` ends the polls part
+                            // way into the window's last pass
+                            // (`WorldToggles::battle_arts_shout_window`).
+                            if self.toggles.battle_arts_shout_window {
+                                let left = (u32::from(self.audio.battle_xa_load_frames)
+                                    * fc::HBLANKS_PER_VSYNC)
+                                    .saturating_sub(u32::from(self.audio.battle_xa_load_short));
+                                fc::xa_poll_tail_cost_hblanks(left, work, c)
+                            } else {
+                                c
+                            }
                         } else {
                             let c = fc::xa_partly_polled_cost(
                                 wait,
@@ -481,6 +547,60 @@ impl World {
         )
     }
 
+    /// A battle frame priced on the grounded table
+    /// (`legaia_engine_battle_loop::grounded_cost`): the census's units and
+    /// path cycles, the seated actors and party seats the fixed routines
+    /// walk, the live move-VM parts, the walker's branches, the HUD's
+    /// packets (`hud_packets`, negative where the census holds no surface
+    /// count: a strike's HUD), the pass's `"ME"` decodes and the scanline
+    /// wash.
+    fn grounded_battle_terms(
+        &self,
+        units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
+        wash: bool,
+        hud_packets: i16,
+    ) -> (
+        legaia_engine_battle_loop::grounded_cost::GroundedTerms,
+        legaia_engine_battle_loop::grounded_cost::GroundedWorld,
+    ) {
+        use legaia_engine_battle_loop::frame_clock as fc;
+        use legaia_engine_battle_loop::grounded_cost as gc;
+        let (parts, _) = self.battle_frame_load();
+        let wash = if wash {
+            u64::from(fc::SCANLINE_WASH_WORK) * 2152
+        } else {
+            0
+        };
+        let party = u32::from(self.party.party_count);
+        let actors = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(i, a)| {
+                a.tmd_binding.is_some() && (a.battle_monster_id.is_some() || (*i as u32) < party)
+            })
+            .count() as u32;
+        let gw = gc::GroundedWorld {
+            action_state: self.battle_ctx.action_state,
+            actors,
+            party,
+            parts: u32::from(parts),
+            spawned: u32::from(parts.saturating_sub(self.battle.parts_priced)),
+            morph_stage: self.battle_part_morph_work(),
+            hud_packets: if hud_packets >= 0 {
+                hud_packets as u32
+            } else {
+                u32::from(fc::HUD_PACKETS_NO_SURFACE)
+            },
+            // The side-band applier's stage (`ctx[+0x276]`) with no clip
+            // holding its read back (`tick_sideband_token`).
+            side_band_read: self.battle_ctx.menu_open != 0 && self.audio.battle_xa_busy_frames == 0,
+            walker: self.effect_walk_counts(),
+            extra_cycles: self.battle.me_decode_cycles + wash,
+        };
+        (gc::frame_terms(units, &gw), gw)
+    }
+
     fn derived_battle_work(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
@@ -618,6 +738,7 @@ impl World {
             _ => 0,
         };
         self.audio.battle_xa_load_frames = self.audio.battle_xa_busy_frames.saturating_add(tail);
+        self.audio.battle_xa_load_short = 0;
         // Retail's polls run the read tail past the span whatever the law.
         self.audio.battle_xa_retail_left =
             self.audio.battle_xa_busy_frames.saturating_add(read_tail);
@@ -644,6 +765,7 @@ impl World {
     pub fn seat_battle_xa_left(&mut self, left: u16) {
         self.audio.battle_xa_load_frames = left;
         self.audio.battle_xa_retail_left = left;
+        self.audio.battle_xa_load_short = 0;
         self.audio.battle_xa_busy_frames = self.audio.battle_xa_busy_frames.max(left);
         self.audio.battle_xa_frame_load = left > 0;
         self.audio.battle_xa_poll_load = left > 0;
@@ -1369,6 +1491,27 @@ impl World {
         if std::mem::take(&mut self.battle.pass_close_deferred) {
             self.close_pass_frame_cost();
         }
+        // A film on a recording's own steps took this pass's step under the
+        // arm it opened on; the recording's frame behind the call reads the
+        // new arm, so the pass is counted there instead (a harness seat).
+        if self
+            .battle
+            .retail_step_track
+            .as_ref()
+            .is_some_and(|t| t.armed())
+        {
+            let state = self.battle_ctx.action_state;
+            let phase = self.casting.module_phase;
+            if self.battle.pending_frame_step.is_some()
+                && let Some(track) = self.battle.retail_step_track.as_mut()
+                && let Some(want) = track.rekey_last(state, phase)
+            {
+                self.battle.pending_frame_step = Some(want);
+                self.battle.pending_frame_cost = track.last_cost();
+                self.battle.pending_frame_step_from = self.battle_frame_id();
+            }
+            return;
+        }
         let Some(before) = self.battle.frame_cost_ring_before else {
             return;
         };
@@ -1998,6 +2141,19 @@ impl World {
             .filter(|&(_, moved)| moved)
             .map(|(k, _)| k)
             .collect();
+        // Where each body stands ahead of the pass's back-off and root
+        // motion, for the post-commit walk below.
+        let stood: Vec<[i16; 3]> = self
+            .actors
+            .iter()
+            .map(|a| {
+                [
+                    a.move_state.world_x,
+                    a.move_state.world_y,
+                    a.move_state.world_z,
+                ]
+            })
+            .collect();
         if hits {
             self.tick_battle_locomotion_dt(self.battle.anim_pass_vsyncs);
             self.fold_new_battle_events(events_before);
@@ -2046,7 +2202,14 @@ impl World {
             else {
                 continue;
             };
-            self.step_actor_effect_script(k, frame);
+            // The walk sits ahead of the node's back-off and root motion
+            // (`0x80047C3C..0x80047E18`), so the reaction's frame-0 records
+            // spawn where the body stood before the clip's first step:
+            // `tunnelb_mush_mush_strike`'s ray bursts stand at
+            // `(-113, -268, -58)`, `(-146, -268, -69)`, `(-178, -268, -84)`,
+            // each one knock-back step `(-15, -8)` short of the live pair
+            // the pass leaves.
+            self.step_actor_effect_script_from(k, frame, stood.get(k).copied());
             self.step_actor_anim_cues(k, frame);
         }
         // A commit this pass zeroed `ctx[+0x87C]` and its ramps on the spot
@@ -3575,6 +3738,71 @@ mod tests {
         assert_eq!(w.battle.me_decode_cycles, 0, "the push takes it");
     }
 
+    /// The grounded pricing takes the census's units in place of the fitted
+    /// leaves and ahead of the derived table, an art's decode in its cycles,
+    /// and records its terms whichever pricing the push took.
+    #[test]
+    fn the_grounded_pricing_replaces_the_census_work() {
+        use legaia_engine_battle_loop::derived_cost::{self as dc, DerivedUnits, PrimTally};
+        use legaia_engine_battle_loop::grounded_cost::{self as gc, GroundedCounts};
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        w.battle_ctx.action_state = 0x1E;
+        w.toggles.battle_poly_frame_cost = true;
+        let units = DerivedUnits {
+            prims: PrimTally {
+                tris_linked: 900,
+                tris_culled: 700,
+                quads_linked: 600,
+                path_cycles: 480_000,
+                groups: 130,
+                ..Default::default()
+            },
+            objects: 70,
+            bodies: 4,
+            body_objects: 60,
+            grid_cells: Some(117),
+            grounded: GroundedCounts {
+                draw_cycles: 52_000,
+                decode_cycles: 25_000,
+                shadow_builds: 4,
+                ghost_draws: 0,
+            },
+            ..Default::default()
+        };
+        w.note_linked_polys(2600);
+        w.note_derived_units(units);
+        w.push_frame_cost(None);
+        let off = w.battle.frame_work;
+        let (g, terms, world) = w
+            .battle
+            .grounded_diag
+            .expect("recorded with the toggle off");
+        assert_eq!(g, terms.hblanks());
+        assert_eq!((world.party, world.action_state), (3, 0x1E));
+        assert_eq!(terms.prims, 480_000);
+        assert_eq!(terms.decodes, 25_000);
+        assert_eq!(terms.builds, 4 * u64::from(gc::SHADOW_BUILD_CYCLES));
+        // The interrupts over the work: the frame's own and the first
+        // blank's at least.
+        assert_eq!(terms.irqs, gc::with_interrupts(terms.work()) - terms.work());
+        assert!(terms.irqs >= gc::FRAME_IRQ_CYCLES + gc::VBLANK_IRQ_CYCLES.0);
+        w.toggles.battle_grounded_frame_cost = true;
+        w.toggles.battle_derived_frame_cost = true;
+        w.push_frame_cost(None);
+        assert_eq!(w.battle.frame_work, g, "ahead of the derived table");
+        assert_ne!(w.battle.frame_work, off);
+        assert!((300..700).contains(&g), "{g}");
+        // An art's decode lands in the grounded work at its cycles.
+        w.battle.me_decode_cycles = dc::me_decode_cycles(15, 13);
+        w.push_frame_cost(None);
+        let (with_me, t, _) = w.battle.grounded_diag.unwrap();
+        assert_eq!(t.extra, dc::me_decode_cycles(15, 13));
+        assert_eq!(w.battle.frame_work, with_me);
+        assert_eq!(w.battle.me_decode_cycles, 0, "the push takes it");
+    }
+
     /// A film's opening pass, priced on the table before the lead-in's census
     /// came back, is priced again on the census once it has counted the
     /// frame, from the capture state's ring where the film names one.
@@ -3759,5 +3987,88 @@ mod tests {
         assert_eq!(pass(0x36, 9), 3);
         // A capture cast's hold keeps its frame's cost.
         assert_eq!(pass(0x70, 9), pass(0x70, 0));
+    }
+
+    /// The leaves' backdrop share is the grid's walk: a frame that draws the
+    /// backdrop pair with the grid's gate closed (a Super Art's slow-motion
+    /// return, the pair fading out) does not carry it.
+    #[test]
+    fn the_leaves_backdrop_share_follows_the_grids_gate() {
+        use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
+        use legaia_engine_battle_loop::frame_clock::{
+            LEAF_BACKDROP_WORK, LinkClasses, leaf_frame_work,
+        };
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        w.battle_ctx.action_state = 0x20;
+        w.toggles.battle_poly_frame_cost = true;
+        let units = DerivedUnits {
+            prims: PrimTally {
+                tris_linked: 500,
+                quads_linked: 600,
+                ..Default::default()
+            },
+            objects: 70,
+            bodies: 4,
+            body_objects: 60,
+            grid_cells: None,
+            ..Default::default()
+        };
+        // The pair draws (its cue weight is not the full fade), the grid's
+        // gate is closed.
+        w.seat_battle_backdrop_cue(0);
+        w.battle.ground_grid_drawn = false;
+        assert!(w.battle_backdrop_drawn() && !w.battle_ground_grid_drawn());
+        let price = |w: &mut World| {
+            w.note_linked_polys(1100);
+            w.note_derived_units(units);
+            w.note_link_classes(LinkClasses::default());
+            w.push_frame_cost(None);
+            w.battle.frame_work
+        };
+        let bare = leaf_frame_work(&units, 0, false, 0);
+        assert_eq!(price(&mut w), bare, "no grid walk, no share");
+        w.toggles.battle_leaf_grid_walk = false;
+        assert_eq!(price(&mut w), bare + LEAF_BACKDROP_WORK, "off: the pair");
+        w.toggles.battle_leaf_grid_walk = true;
+        w.battle.ground_grid_drawn = true;
+        assert_eq!(price(&mut w), bare + LEAF_BACKDROP_WORK, "the grid walks");
+    }
+
+    /// An arts shout's polls stop at the stop watch's `Pause`: the pass the
+    /// window ends in runs the rest of its work at full speed.
+    #[test]
+    fn an_arts_shouts_last_pass_runs_out_past_the_pause() {
+        use legaia_engine_battle_loop::frame_clock::{
+            CdTiming, HBLANKS_PER_VSYNC, arts_shout_census_cost, xa_poll_tail_cost_hblanks,
+        };
+        let pass = |window: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.party.party_count = 3;
+            w.battle_ctx.action_state = 0x20;
+            w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+            w.toggles.battle_poly_frame_cost = true;
+            w.toggles.battle_arts_shout_window = window;
+            // The shout's polls are open from the pass's start and the
+            // `Pause` lands 40 hblanks short of two vsyncs in.
+            w.audio.battle_xa_frame_load = true;
+            w.audio.battle_xa_poll_load = true;
+            w.audio.battle_xa_poll_wait = Some(0);
+            w.audio.battle_xa_load_frames = 2;
+            w.audio.battle_xa_load_short = 40;
+            w.note_linked_polys(2300);
+            w.push_frame_cost(None);
+            (w.battle.frame_work, w.battle.push_diag.0)
+        };
+        let (work, cost) = pass(true);
+        let full = arts_shout_census_cost(work);
+        assert_eq!(
+            cost,
+            xa_poll_tail_cost_hblanks(2 * HBLANKS_PER_VSYNC - 40, work, full)
+        );
+        assert!(work < cost && cost < full, "{work} {cost} {full}");
+        assert_eq!(pass(false).1, full, "off: polled throughout");
     }
 }

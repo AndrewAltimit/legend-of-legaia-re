@@ -455,6 +455,14 @@
   </table>
   </div>
   <p>Escape runs a shorter arm with no results and the same exit gate.</p>
+  <h4 id="the-load-is-the-drives">The load hold is three disc waits</h4>
+  <p>The first eighty vsyncs are three waits on the disc and nothing else: the win-pose archive, the hero&rsquo;s voice clip, and the level-up jingle bank. On PCSX-Redux, whose drive seeks instantly, they run about <code>30</code>, <code>16</code> to <code>21</code> and <code>34</code> vsyncs; the voice clip&rsquo;s wait follows the clip&rsquo;s length on the disc, <code>6</code> to <code>21</code> sectors, and the port reads that length off <code>monster.snd</code>&rsquo;s own table and waits as long. On Mednafen, where each opens on a seek, three recordings read <code>44</code>, <code>26</code> to <code>28</code> and <code>44</code> to <code>45</code>, for <code>114</code>, <code>117</code> and <code>117</code> vsyncs in all. The port holds each drive&rsquo;s figure, so a player&rsquo;s result windows open a little over half a second later than they do in a PCSX-Redux film.</p>
+  <h4 id="the-results-take-no-input">The results take no input</h4>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>The results arm reads no button. The hold counts to 256 vsyncs and the fade follows, whether the pad is untouched, mashed or held. A level-up adds its window and jingle on the results frame and no time.</dd>
+    <dt class="rpe-port">Port</dt><dd>The same: every state of a win runs the same length under all three inputs.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>Three end-of-battle films of one retail win - no input, Cross tapped throughout, Cross held - and the sequencer&rsquo;s disassembly.</dd>
+  </dl>
   <h4 id="the-hold-counts-vsyncs-and-its-first-count-is-the-results-frame">The hold counts vsyncs, and its first count is the results frame</h4>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>The hold counts <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>. The results frame&rsquo;s own frame step is the hold&rsquo;s first count, so the fade comes <code>255</code> vsyncs after the results frame rather than <code>256</code>.</dd>
@@ -476,6 +484,8 @@
   <p>Each of the eight win-pose clips carries a long loop window, so the pose plays to the window&rsquo;s end and loops there through the hold and the exit fade. The port&rsquo;s player runs the same window at the same rate, and the authored loop points sit close enough that the rewind does not jump.</p>
   <h4 id="the-voice">The voice</h4>
   <p>A second table, indexed by character and pose, picks the hero&rsquo;s <code>monster.snd</code> bank, which the sequencer streams into VAB slot 7 over the formation&rsquo;s own bank.</p>
+  <p>The pick waits out the stream hold: the sequencer returns from its head while the win-pose archive is still streaming, so the pose is chosen, and its two random draws taken, on the first pass after it lands. A retail Muscle Dome leg holds sixteen passes there before it stores its pose.</p>
+  <p>The archive lands behind the sequencer in its pass, so the pick falls on the pass after the one the stream finishes in. At two vsyncs a pass that is 30 vsyncs past the signal, at three it is 33. The port picks on the same pass at either pace; it used to pick a pass early at three, on another random word, so those wins could show a different pose.</p>
   <p>Nothing in the sequencer keys it: every win-pose clip&rsquo;s cue track fires the cue that plays it (<a href="audio.html#battle-voice">battle voices</a>). The port carries the bank on the victory sequence and answers it for slot 7 while the sequence runs, on both hosts.</p>
   <h4 id="the-result-window-names-the-finisher-too">The result window names the finisher too</h4>
   <p>A party&rsquo;s victory text opens with a name escape pointed at the lead, and the results frame re-points it at the pose actor before the window opens, so the window credits the finisher&rsquo;s team. A lone lead stays named.</p>
@@ -486,6 +496,12 @@
   <dl class="rpe">
     <dt class="rpe-port">Port</dt><dd>The port takes the same pull on its camera on both hosts.</dd>
     <dt class="rpe-evidence">Evidence</dt><dd>A PCSX-Redux recording of a flee reads that shape pass for pass.</dd>
+  </dl>
+  <h4 id="a-flees-exit-waits-out-the-teardown-read">A flee&rsquo;s exit waits out a disc read</h4>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>The battle cannot leave while the teardown&rsquo;s disc read is still running: the exit gate winds its counter back a step each pass until the read is in. A won fight runs that read under its results hold. A flee has no hold over it, so the screen stays black for about two seconds after the fade: the battle leaves 195 vsyncs after the flee is granted, not 70.</dd>
+    <dt class="rpe-port">Port</dt><dd>In the retail-faithful mode the port holds a flee&rsquo;s exit the same length. With its load holds skipped (the default) the flee leaves on the fade, as every other load does.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>An end-of-battle film of a granted flee, and the frame driver&rsquo;s disassembly.</dd>
   </dl>
 
   <h3>Party wipe</h3>

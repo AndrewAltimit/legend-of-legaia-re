@@ -391,10 +391,14 @@ impl BakaFight {
             // (`0x801D375C`, `0x801D37B8`).
             self.player_untouched = false;
         }
-        // The retail ring write (`_DAT_8007b6d8 = 9`) sits at the top of
-        // FUN_801D3B18, before the damage arithmetic - so a double-KO draw
-        // (which applies damage twice) queues the cue twice, as it does here.
-        self.cues.push(BAKA_CUE_HIT);
+        // The retail write sits at the top of FUN_801D3B18, before the
+        // damage arithmetic, and it is a store into ring slot 0
+        // (`sh v0,-0x4928(v1)` at `0x801D3C7C`), not a push: a drawn
+        // exchange applies damage twice in one frame and stores the same id
+        // into the same slot twice, which the frame's drainer keys once.
+        if self.cues.last() != Some(&BAKA_CUE_HIT) {
+            self.cues.push(BAKA_CUE_HIT);
+        }
         self.f[loser].hits_taken += 1;
         let winner_type = self.f[winner].chosen.map(BakaAttack::type_id).unwrap_or(0);
 

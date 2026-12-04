@@ -426,6 +426,14 @@ pub struct CutsceneTimeline {
     /// stepped past by this width, when the countdown drains.
     // REF: FUN_800204F8 (the latch), FUN_80039B7C (the per-frame re-entry)
     pub player_clip_wait: Option<usize>,
+    /// The record lowered the player's end latch (`AC F8 08`) in the slice
+    /// now running, with no clip poke since. The spin that follows reads the
+    /// bit the clear just wrote, so it cannot pass in that slice whatever
+    /// the clip is doing: the player's clip tick raises the latch again on
+    /// the next frame (a clamped clip resting on its end re-latches every
+    /// tick, `0x800206E4..0x8002072C`) and the spin passes on that visit.
+    // REF: FUN_801DE840 (ops 0x2C / 0x2D), FUN_800204F8
+    pub player_latch_lowered: bool,
     /// Consecutive frames the record has spun on an **NPC** end latch
     /// (`AD <id> 08` against a placement whose clip cursor the world owns).
     /// The spin re-tests each frame until the actor's clip tick
@@ -626,6 +634,7 @@ impl CutsceneTimeline {
             park_landed: None,
             player_clip_ticks: 0,
             player_clip_wait: None,
+            player_latch_lowered: false,
             npc_clip_spin_frames: 0,
             stepped: false,
             held_from_install: false,

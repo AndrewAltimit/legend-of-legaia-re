@@ -369,6 +369,7 @@ impl<S: AudioSink> AudioDirector<S> {
                 SfxRingOp::ReleaseSustained => {
                     self.release_sustained_sfx();
                 }
+                SfxRingOp::HoldDrain => self.sfx_sched.hold_ring_drain(),
             }
         }
     }

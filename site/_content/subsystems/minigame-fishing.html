@@ -118,10 +118,10 @@
     <thead><tr><th>State</th><th>What happens</th></tr></thead>
     <tbody>
       <tr><td class="hex">0x0A</td><td>Run-loop init: tension, line depth and the spawn latch are zeroed, the cast power is seeded at <code>0x40</code>.</td></tr>
-      <tr><td class="hex">0x0B</td><td>Fade in; jumps to the no-lure screen when the party owns no lure.</td></tr>
-      <tr><td class="hex">0x0C</td><td>Idle shore. Cross or Square starts the cast; Triangle or Select opens the hub menu. The D-pad turns the lead angler (and the camera) in <code>0x40</code> steps between <code>0x700</code> and <code>0x900</code>.</td></tr>
+      <tr><td class="hex">0x0B</td><td>Fade in from black over six frames, reading no pad; jumps to the no-lure screen when the party owns no lure. Every return to the shore (a break, an empty line, an accepted catch) comes back through it.</td></tr>
+      <tr><td class="hex">0x0C</td><td>Idle shore. Cross or Square starts the cast, with the confirm cue; Triangle or Select opens the hub menu. The D-pad turns the lead angler (and the camera) in <code>0x40</code> steps between <code>0x700</code> and <code>0x900</code>.</td></tr>
       <tr><td class="hex">0x0D</td><td>Wind-up: for thirteen frames the camera dollies in over the water and tilts down, leaving the shore party behind the eye.</td></tr>
-      <tr><td class="hex">0x14</td><td>Power meter bounces between <code>0x20</code> and <code>0x1000</code>; Cross or Square locks it and spawns the rod, lure and line.</td></tr>
+      <tr><td class="hex">0x14</td><td>Power meter bounces between <code>0x20</code> and <code>0x1000</code>; Cross or Square locks it, sounds the cast's swish and spawns the rod, lure and line.</td></tr>
       <tr><td class="hex">0x15</td><td>Lure in flight. Landing raises the splash cue and adds one to the lifetime cast counter.</td></tr>
       <tr><td class="hex">0x19</td><td>Lure in water: the bite, the fight and every exit happen here.</td></tr>
       <tr><td class="hex">0x1E, 0x20..0x22</td><td>The catch: the rod recover swing and the close-up of the landed fish, then a fixed shot of the party that tilts up and holds for the result plate; the plate&rsquo;s accept word moves on.</td></tr>

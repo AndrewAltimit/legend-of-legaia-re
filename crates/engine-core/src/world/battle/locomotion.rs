@@ -158,6 +158,18 @@ const CAPTURE_APPROACH_SEED_REACH: f32 = 1100.0;
 /// `0x200` rung (`0x801E2F20`) and the `0x14` pass's drift.
 const CAPTURE_APPROACH_WALK_RUNG: u16 = 0x202;
 
+/// The display height `+0x3E` off the actor's current pose: the live `+0x36`
+/// raised by the pose centroid's Y at the render scale `+0x72`
+/// (`+0x3E = +0x36 + (cy * +0x72) >> 12`): a body at half scale (PROT 0933's
+/// row) stands its middle half as far off the floor.
+fn display_height(a: &crate::world::Actor) -> i16 {
+    let cy = i32::from(stream_pose(a).map_or(0, pose_centroid_y));
+    let scale = a.battle.render_scale.map_or(0x1000, i32::from);
+    a.move_state
+        .world_y
+        .wrapping_add(((cy * scale) >> 12) as i16)
+}
+
 impl World {
     /// The display trio `+0x3C / +0x3E / +0x40` of battle seat `slot`: the
     /// body pair ([`Self::refresh_battle_body_pairs`]) plus the display
@@ -170,14 +182,15 @@ impl World {
             .battle
             .seat
             .unwrap_or((a.move_state.world_x, a.move_state.world_z));
-        // `+0x3E = +0x36 + (cy * +0x72) >> 12`: a body at half scale (PROT 0933's
-        // row) stands its middle half as far off the floor.
-        let cy = i32::from(stream_pose(a).map_or(0, pose_centroid_y));
-        let scale = a.battle.render_scale.map_or(0x1000, i32::from);
-        let y = a
-            .move_state
-            .world_y
-            .wrapping_add(((cy * scale) >> 12) as i16);
+        // A body the draw skipped keeps the whole trio it last drew with: the
+        // decode stores `+0x3E` beside the pair (`0x8004A430..0x8004A458`).
+        // Water Column cuts to its hidden victim on the height she stood at
+        // when arm 0 hid her (TR y `1200`, `-6 * -200`), not on her idle's
+        // live centroid.
+        let y = match a.battle.seat_height {
+            Some(h) if a.battle.seat_held => h,
+            _ => display_height(a),
+        };
         Some([f32::from(x), f32::from(y), f32::from(z)])
     }
 
@@ -552,14 +565,20 @@ impl World {
     }
 
     /// Stand each listed seat's body pair `+0x3C` / `+0x40` on a capture's
-    /// value, `(slot, x, z)`, until the next pose decode stores its own. A
-    /// harness seat (`LEGAIA_SEAT_BODY_PAIRS`).
-    pub fn seat_battle_body_pairs(&mut self, pairs: &[(usize, i16, i16)]) {
-        for &(slot, x, z) in pairs {
+    /// value, `(slot, x, z, y)`, until the next pose decode stores its own;
+    /// `y` is the display height `+0x3E` the same decode stores, which a
+    /// body hidden before the capture holds with the pair. A harness seat
+    /// (`LEGAIA_SEAT_BODY_PAIRS`).
+    pub fn seat_battle_body_pairs(&mut self, pairs: &[(usize, i16, i16, Option<i16>)]) {
+        for &(slot, x, z, y) in pairs {
             if let Some(a) = self.actors.get_mut(slot)
                 && a.battle.seat.is_some()
             {
                 a.battle.seat = Some((x, z));
+                if let Some(y) = y {
+                    a.battle.seat_height = Some(y);
+                    a.battle.seat_held = true;
+                }
             }
         }
     }
@@ -630,9 +649,15 @@ impl World {
 
     fn refresh_battle_body_pairs_where(&mut self, keep: impl Fn(usize) -> bool) {
         for (i, a) in self.actors.iter_mut().enumerate() {
-            if a.battle.seat.is_none() || !keep(i) {
+            if a.battle.seat.is_none() {
                 continue;
             }
+            if !keep(i) {
+                a.battle.seat_held = true;
+                continue;
+            }
+            a.battle.seat_height = Some(display_height(a));
+            a.battle.seat_held = false;
             let centroid = stream_pose(a).map(pose_centroid_xz);
             let (dx, dz) = centroid
                 .map(|(cx, cz)| body_offset(a.battle.facing_angle, cx, cz, body_render_scale(a)))

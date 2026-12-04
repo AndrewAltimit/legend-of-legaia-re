@@ -78,7 +78,9 @@ impl LegaiaRuntime {
         ui.prev_phase = phase;
         // The marquee's dot buffer for the shared cabinet builder, off the
         // same `SlotMachine::marquee` state the native window composes from.
-        let marquee = self.slot_session().map(|m| (m.marquee(), m.anticipation()));
+        let marquee = self
+            .slot_session()
+            .map(|m| (m.frame_marquee(), m.anticipation()));
         let messages = self
             .minigame_art()
             .and_then(|a| a.slot_cabinet())

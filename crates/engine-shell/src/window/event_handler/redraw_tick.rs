@@ -23,6 +23,15 @@ impl PlayWindowApp {
         // world `rand()` stream, used to run here per redraw as well; it is a
         // per-tick session step now - `BootSession::step_field_fog`.)
         let ticks = if self.screenshot.is_some() { 1 } else { ticks };
+        // A carried player seated on the displayed frame for the last draw
+        // goes back where the engine's run had it before the run goes on.
+        if let Some((x, y, z)) = self
+            .screenshot
+            .as_ref()
+            .and_then(|sc| sc.carried_player_restore.take())
+        {
+            self.session.host.world.seed_carried_player_seat(x, y, z);
+        }
         self.poll_pack_watch();
         self.poll_gamepad();
         self.run_sim_ticks(ticks);
@@ -599,6 +608,19 @@ impl PlayWindowApp {
                 legaia_engine_core::world::FIELD_MENU_LOCK_BIT;
         }
         if self.screenshot.is_some() {
+            // `LEGAIA_DIAG_SLOT_SEAT=tick,lcg,anim,rand` (the minigame film's
+            // picture channel): ahead of tick `tick`'s step, stand the slot
+            // machine on the capture's two generators and its animation
+            // counter with the entry fade run out, as the film's headless
+            // session does at its aligned tick.
+            if let Some((tick, lcg, anim, rand)) = slot_seat_env()
+                && self.tick_no == tick
+                && let Some(m) = self.session.host.world.minigames.slot_machine.as_mut()
+            {
+                m.seat_lcg(lcg, anim);
+                m.skip_entry_fade();
+                m.seat_rand(rand);
+            }
             let scripted_pad = self
                 .screenshot
                 .as_ref()
@@ -639,7 +661,34 @@ impl PlayWindowApp {
                 }
                 None => 0,
             };
-            self.pad = scripted_pad | scripted_key_pad | gate_pad;
+            // An end film's presses, counted from the battle-end anchors the
+            // recorder marked (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`).
+            let end_pad = super::redraw_present::end_film_pad(self.tick_no);
+            if let Some(seed) = super::redraw_present::end_film_rand_seat() {
+                let world = &mut self.session.host.world;
+                eprintln!(
+                    "end film rand: {seed:#010x} (was {:#010x})",
+                    world.rng_state
+                );
+                world.rng_state = seed;
+            }
+            if let Some(chars) = super::redraw_present::end_film_xp_seat() {
+                let t = &mut self.session.host.world.party.level_up_tracker;
+                for c in chars {
+                    if let Some(next) = t.level.get(c).and_then(|&level| t.threshold_for(c, level))
+                        && let Some(xp) = t.xp.get_mut(c)
+                    {
+                        eprintln!("end film xp: char {c} {} -> {}", *xp, next - 1);
+                        *xp = next.saturating_sub(1);
+                    }
+                }
+            }
+            if let Some(round) = super::redraw_present::end_film_round_seat() {
+                let world = &mut self.session.host.world;
+                eprintln!("end film round: {round} (was {})", world.battle_mode());
+                world.battle.monster_ai_state.mode_flags = round;
+            }
+            self.pad = scripted_pad | scripted_key_pad | gate_pad | end_pad;
         }
     }
 
@@ -777,6 +826,21 @@ impl PlayWindowApp {
                 // up to the gate was pinned to.
                 if let Some((entries, cursor)) = env_cost_ring() {
                     world.seed_frame_cost_ring(entries, cursor);
+                }
+                // A physical film's effect pool as the state's RAM holds it
+                // (`LEGAIA_SEAT_EFFECT_MASTERS` beside the RAM's children,
+                // which `cast-sequence.py --physical` hands over together):
+                // the frames after the gate walk on from retail's pool, the
+                // children the RAM holds and the masters it caught
+                // mid-release, whose children the walker seeds with no call
+                // of the spawn API. The replay's own pool is not retail's
+                // (`battle_noaru_songi_strike`'s replay holds no master at
+                // its gate). A seat of the harness.
+                if let Some(masters) = sc.seat_effect_masters.take() {
+                    if let Some(children) = sc.seat_effect_children.take() {
+                        world.install_effect_child_snapshot(&children);
+                    }
+                    world.install_effect_master_snapshot(&masters);
                 }
                 // A capture inside a voice line's read (`LEGAIA_SEAT_XA_LEFT=
                 // <vsyncs>`, the recording's loaded frames from the gate):
@@ -1241,5 +1305,20 @@ fn immediate_pad_until() -> Option<u64> {
         std::env::var("LEGAIA_DIAG_IMMEDIATE_PAD_UNTIL")
             .ok()
             .and_then(|v| v.parse().ok())
+    })
+}
+
+/// `LEGAIA_DIAG_SLOT_SEAT=tick,lcg,anim,rand`, read once.
+fn slot_seat_env() -> Option<(u64, u32, u32, u32)> {
+    static SEAT: std::sync::OnceLock<Option<(u64, u32, u32, u32)>> = std::sync::OnceLock::new();
+    *SEAT.get_or_init(|| {
+        let v = std::env::var("LEGAIA_DIAG_SLOT_SEAT").ok()?;
+        let mut it = v.split(',').map(str::trim);
+        Some((
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+        ))
     })
 }

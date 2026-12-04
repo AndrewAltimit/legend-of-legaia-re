@@ -49,6 +49,7 @@ impl PondSession {
             tick_entry: PondPhase::Idle,
             exit_requested: false,
             exit_fade: None,
+            shore_fade: None,
             lure_gate_armed: true,
             catch_banner: 0,
             break_banner: 0,
@@ -492,7 +493,35 @@ impl PondSession {
             self.rod_actor = None;
             self.events.push(PondEvent::Recast);
             self.phase = PondPhase::Idle;
+            self.shore_fade = Some(None);
         }
+    }
+
+    /// The shore's fade-in level `DAT_801D905C` on a return to it, `None`
+    /// once the shore takes the pad. State `10` re-inits the cast and stores
+    /// `0xFF` (`0x801CF874..0x801CF878`); state `0xB` takes `step << 4` off
+    /// it a frame and hands over to the shore on the frame it goes negative
+    /// (`0x801CF948..0x801CF970`), six frames on a step of `3`. The tail
+    /// draws it as a subtractive wash while it is non-zero
+    /// (`FUN_80024EE4(1, 2, level * 0x010101)`, `0x801D02B8..0x801D02E4`), so
+    /// every return to the shore cuts to black and fades in, and a press
+    /// inside it is not a cast.
+    pub fn shore_fade_level(&self) -> Option<u8> {
+        self.shore_fade
+            .map(|l| l.map_or(0, |l| l.clamp(0, 0xFF)) as u8)
+    }
+
+    /// One frame of states `10` / `0xB` ([`Self::shore_fade_level`]).
+    // PORT: FUN_801cf3bc (case 10's fade seed, case 0xb's ramp)
+    fn shore_fade_step(&mut self, frame_step: i32) {
+        self.shore_fade = match self.shore_fade {
+            Some(None) => Some(Some(0xFF)),
+            Some(Some(level)) => {
+                let level = level - (frame_step << 4);
+                (level >= 0).then_some(Some(level))
+            }
+            None => None,
+        };
     }
 
     /// The lure tick's line-break arm (`0x801D3C0C..0x801D3C64`): the
@@ -763,6 +792,9 @@ impl PondSession {
         let entry = self.phase;
         self.tick_entry = entry;
         match self.phase {
+            // States `10` and `0xB` stand in front of the shore on a return
+            // to it, and neither reads the pad.
+            PondPhase::Idle if self.shore_fade.is_some() => self.shore_fade_step(fs),
             PondPhase::Idle => {
                 if input.cast_edge {
                     // State `10` seeds the meter for the cast; state `0xC`'s
@@ -1150,6 +1182,7 @@ impl PondSession {
         self.lift_timer = None;
         self.events.push(PondEvent::Recast);
         self.phase = PondPhase::Idle;
+        self.shore_fade = Some(None);
     }
 }
 

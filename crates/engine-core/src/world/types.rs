@@ -52,6 +52,30 @@ pub struct FieldPropCollider {
     pub solid: bool,
 }
 
+/// What a press of the action button posts its touch on
+/// ([`World::field_interact_target`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldInteractTarget {
+    /// A partition-1 placement of the talk family: the slot whose
+    /// conversation runs, and the position of the actor the probe point
+    /// landed in (a talk proxy's own, not its speaker's).
+    Placement { slot: u8, at: (i16, i16) },
+    /// A placed object, by its footprint anchor: its bind record runs.
+    Object((u8, u8)),
+    /// A placed object with no record bound: the post runs nothing, and
+    /// nothing else answers the press.
+    Unbound,
+}
+
+/// The actor the button probe's link holds ([`World::field_interact_link`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldInteractLink {
+    /// As [`FieldInteractTarget::Placement`].
+    Placement { slot: u8, at: (i16, i16) },
+    /// A placed object, by its index among the scene's colliders.
+    Object(usize),
+}
+
 /// A **live** ledge hop: the argument triple retail builds on the stack for
 /// `FUN_801d2404`, plus the two clips the two helper actors that call spawns
 /// carry between frames.

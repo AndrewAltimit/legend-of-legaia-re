@@ -147,23 +147,30 @@ pub fn battle_link_depth(ot: u32) -> f32 {
 /// Off (and for the port's depth-averaged stand-in entry), they composite
 /// over the 3D frame.
 pub fn theeder_prims_by_link(world: &World, by_link: bool) -> Vec<ScreenPrim> {
-    use legaia_engine_ui::cast_theeder::{THEEDER_CHARGE_NEAR_OT, THEEDER_FAN_OT};
     use legaia_render_kernels::screen_prim::CornerDepth;
     let Some(packet) = world.theeder_draw() else {
         return Vec::new();
     };
-    let vp = battle_fx_vp(world);
+    // The packets project through the view the module tick ran under
+    // (`World::theeder_draw_pose`), a pass behind the drawn camera, and as
+    // the routines project them: the billboard projector `FUN_800195A8`
+    // under the integer matrix, whose return is the point's entry.
+    let pose = world
+        .theeder_draw_pose()
+        .unwrap_or_else(|| world.battle_draw_pose());
+    let view = legaia_render_kernels::gte::FieldGteView::from_battle_pose(&pose);
     let mut prims =
-        legaia_engine_ui::cast_theeder::theeder_prims(&packet, world.theeder_trail(), |p| {
-            legaia_render_kernels::battle_trail::project_battle_point(&vp, BATTLE_WORLD_SCALE, p)
+        legaia_engine_ui::cast_theeder::theeder_prims_depth(&packet, world.theeder_trail(), |p| {
+            let v = legaia_render_kernels::battle_trail::project_trail_point(
+                &view,
+                legaia_render_kernels::prim_near_reject::BATTLE_SHIFT_DEFAULT,
+                p,
+            );
+            Some((v.xy, v.otz))
         });
     if by_link {
         for prim in &mut prims {
-            let ot = prim.ot_index();
-            if ot != THEEDER_FAN_OT && ot != THEEDER_CHARGE_NEAR_OT {
-                continue;
-            }
-            let depth = Some(CornerDepth::new([battle_link_depth(ot); 4]));
+            let depth = Some(CornerDepth::new([battle_link_depth(prim.ot_index()); 4]));
             match prim {
                 ScreenPrim::Flat(q) => q.depth = depth,
                 ScreenPrim::Textured(q) => q.depth = depth,

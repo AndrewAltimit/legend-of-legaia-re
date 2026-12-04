@@ -98,10 +98,16 @@ impl World {
             a.battle.impact_state = sel;
         }
         // A colour word and render flag behind the installer (PROT 0906's
-        // arm 4 hide).
+        // arm 4 hide), each only where the tick stored it: PROT 0904's arm 4
+        // raises the blue arm `+0x21C = 4` alone, over the installer's white
+        // word.
         if let Some((colour, flag)) = tint {
-            a.battle.render_color = colour;
-            a.battle.render_flag = flag;
+            if let Some(colour) = colour {
+                a.battle.render_color = colour;
+            }
+            if let Some(flag) = flag {
+                a.battle.render_flag = flag;
+            }
         }
         // An anim-rate store `+0x21D` (PROT 0914's arm `0xC` ramp).
         if let Some(r) = rate {

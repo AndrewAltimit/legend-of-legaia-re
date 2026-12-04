@@ -1022,6 +1022,8 @@ fn orb_anchors_resolve_like_the_arms_build_them() {
         creature_body: None,
         party: [Some(caster), None, None],
         depth: 0xC00,
+        camera_focus_xz: [0; 2],
+        camera_tr_z: 0,
     };
     let at = |a| spawn_anchor_point_with(a, Some(creature), None, None, seats);
     assert_eq!(

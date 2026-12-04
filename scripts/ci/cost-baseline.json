@@ -21,11 +21,11 @@
    },
    "cast": {
     "enhanced": {
-     "gl_draws_per_frame": 92.82,
-     "wasm_bytes_per_frame": 109250
+     "gl_draws_per_frame": 91.99,
+     "wasm_bytes_per_frame": 109249
     },
     "retail": {
-     "gl_draws_per_frame": 68.6,
+     "gl_draws_per_frame": 68.03,
      "wasm_bytes_per_frame": 140586
     }
    },
@@ -35,7 +35,7 @@
      "wasm_bytes_per_frame": 56623
     },
     "retail": {
-     "gl_draws_per_frame": 63.91,
+     "gl_draws_per_frame": 62.77,
      "wasm_bytes_per_frame": 73488
     }
    },
@@ -51,55 +51,55 @@
    }
   },
   "bundle": {
-   "gzip_bytes": 7711037,
-   "play_gzip_bytes": 5532835
+   "gzip_bytes": 7735179,
+   "play_gzip_bytes": 5555220
   },
   "native": {
    "battle": {
     "enhanced": {
-     "alloc_kb_per_frame": 3911.5,
-     "allocs_per_frame": 1389.8,
+     "alloc_kb_per_frame": 3917.9,
+     "allocs_per_frame": 1390.7,
      "draws_per_frame": 342
     },
     "retail": {
-     "alloc_kb_per_frame": 3905.9,
-     "allocs_per_frame": 1370.8,
+     "alloc_kb_per_frame": 3990.2,
+     "allocs_per_frame": 1372.1,
      "draws_per_frame": 342
     }
    },
    "summon_cast": {
     "enhanced": {
-     "alloc_kb_per_frame": 4009.8,
-     "allocs_per_frame": 1406.5,
+     "alloc_kb_per_frame": 4042.6,
+     "allocs_per_frame": 1407.0,
      "draws_per_frame": 342
     },
     "retail": {
-     "alloc_kb_per_frame": 4010.8,
-     "allocs_per_frame": 1392.4,
+     "alloc_kb_per_frame": 4132.3,
+     "allocs_per_frame": 1393.3,
      "draws_per_frame": 342
     }
    },
    "town01": {
     "enhanced": {
-     "alloc_kb_per_frame": 1539.6,
-     "allocs_per_frame": 1069.5,
+     "alloc_kb_per_frame": 1359.6,
+     "allocs_per_frame": 1067.5,
      "draws_per_frame": 68
     },
     "retail": {
-     "alloc_kb_per_frame": 971.4,
-     "allocs_per_frame": 750.5,
+     "alloc_kb_per_frame": 968.1,
+     "allocs_per_frame": 748.2,
      "draws_per_frame": 46
     }
    },
    "world_map": {
     "enhanced": {
-     "alloc_kb_per_frame": 1435.9,
-     "allocs_per_frame": 1854.2,
+     "alloc_kb_per_frame": 1388.7,
+     "allocs_per_frame": 1854.0,
      "draws_per_frame": 374
     },
     "retail": {
-     "alloc_kb_per_frame": 1175.0,
-     "allocs_per_frame": 1718.1,
+     "alloc_kb_per_frame": 1167.7,
+     "allocs_per_frame": 1717.9,
      "draws_per_frame": 374
     }
    }

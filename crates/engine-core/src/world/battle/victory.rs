@@ -62,7 +62,9 @@
 //! SM's `BattleComplete` used to call `finish_battle` on the spot, and
 //! [`World::tick_battle_end_sequence`] walks it one retail frame per tick
 //! while the scene stays in [`SceneMode::Battle`]. The two CD-bound waits are
-//! one constant, `VICTORY_LOAD_FRAMES` - the engine streams nothing, so the
+//! one constant per drive, `VICTORY_LOAD_FRAMES` on PCSX-Redux's timing and
+//! `VICTORY_LOAD_FRAMES_SEEKING` on a console's or Mednafen's
+//! (`WorldToggles::battle_cd_timing`) - the engine streams nothing, so the
 //! measured span is kept as a hold rather than modelled as a drive. The hero
 //! voice clip is the pose's `monster.snd` bank
 //! ([`VictorySequence::voice_bank`]), which both hosts stage over slot 7
@@ -114,10 +116,14 @@ impl World {
             return;
         }
         let cause = self.battle.end.unwrap_or(BattleEndCause::MonsterWipe);
+        // The load hold is three CD waits, so its length is the drive's:
+        // PCSX-Redux's answers a seek at once, a console's and Mednafen's
+        // take the seeks' time ([`victory_load_window`]).
+        let seeking = self.toggles.battle_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux;
+        let (load, stream) = victory_load_window(seeking);
         let phase = match cause {
-            BattleEndCause::MonsterWipe => VictoryPhase::Loading {
-                frames_left: VICTORY_LOAD_FRAMES,
-            },
+            BattleEndCause::MonsterWipe => VictoryPhase::Loading { frames_left: load },
             BattleEndCause::PartyWipe => VictoryPhase::Results { hold: 0 },
             // The `0x67` arm counts `ctx[+0x6CE]` from its battle-start
             // zero; only the victory / wipe fade frame seeds it at 2.
@@ -129,7 +135,20 @@ impl World {
             pose_actor: self.victory_pose_seat(cause),
             pose_id: None,
             voice_bank: None,
+            phase_zero_ran: false,
             window_opened: false,
+            stream_landed_at: load - stream,
+            stream_cleared: false,
+            rest_after_pick: victory_rest_window(seeking),
+            reward_wait: 0,
+            // A flee's exit waits out the teardown staging's read; the
+            // port's instant loads skip it with the other load holds.
+            teardown_load_left: if cause == BattleEndCause::Escaped && !self.toggles.skip_load_holds
+            {
+                escape_teardown_window(seeking)
+            } else {
+                0
+            },
         };
         // The victory arm's pick is a `ctx[+0x13]` store (`sb v1,0x2(s5)`,
         // `0x801E66EC..0x801E6760`), so the acting slot names the pose seat
@@ -139,22 +158,9 @@ impl World {
             self.battle_ctx.active_actor = seq.pose_actor as u8;
         }
         match cause {
-            BattleEndCause::MonsterWipe => {
-                // Phase 0: the pose pick. Retail reads the round count
-                // BEFORE the results frame bumps it.
-                seq.pose_id = self.pick_victory_pose(seq.pose_actor);
-                // ... and streams the pose's voice into VAB slot 7.
-                seq.voice_bank = self.victory_voice_bank(seq.pose_actor, seq.pose_id);
-                // ... and, under the Close camera, pulls the framing depth in
-                // (`0x8004ED04..0x8004ED48`).
-                let depth = victory_pose_camera_depth(
-                    self.battle.camera_frame_height,
-                    self.toggles.battle_camera
-                        == legaia_engine_system::option_values::BattleCameraOpt::Close,
-                    self.victory_seat_char(seq.pose_actor),
-                );
-                self.set_victory_camera_depth(depth);
-            }
+            // Phase 0 (the pose pick) waits out the side-band stream hold at
+            // the sequencer's head ([`Self::run_victory_phase_zero`]).
+            BattleEndCause::MonsterWipe => {}
             BattleEndCause::PartyWipe => {
                 self.open_battle_results_frame(&mut seq);
             }
@@ -176,6 +182,39 @@ impl World {
             }
         }
         self.battle.victory = Some(seq);
+    }
+
+    /// Phase 0 of the sequencer (`0x8004E78C..0x8004ED48`), on its first pass
+    /// past the side-band stream hold. The sequencer returns from its head
+    /// while the request `ctx[+0x26B]` is up (`0x8004E5C0..0x8004E638`), so
+    /// the pick's two `rand()` draws come after every pass of that hold has
+    /// drawn its own: a retail leg of the Muscle Dome enters state `0x5A`,
+    /// holds sixteen passes, and stores its pose on the seventeenth.
+    ///
+    /// PORT: FUN_8004E568 (phase 0, behind the `ctx[+0x26B]` early exit)
+    fn run_victory_phase_zero(&mut self, seq: &mut VictorySequence) {
+        seq.phase_zero_ran = true;
+        // The pose pick. Retail reads the round count BEFORE the results
+        // frame bumps it.
+        seq.pose_id = self.pick_victory_pose(seq.pose_actor);
+        // ... and streams the pose's voice into VAB slot 7.
+        seq.voice_bank = self.victory_voice_bank(seq.pose_actor, seq.pose_id);
+        // ... whose read is the clip bank's own span, so on a drive that
+        // answers a seek at once the hold's first wait is that read's length
+        // and the second read starts behind it.
+        if let Some(sectors) = self.victory_clip_sectors(seq.voice_bank) {
+            seq.rest_after_pick = victory_cd_wait_vsyncs(sectors);
+            seq.reward_wait = victory_cd_wait_vsyncs(VICTORY_REWARD_READ_SECTORS);
+        }
+        // ... and, under the Close camera, pulls the framing depth in
+        // (`0x8004ED04..0x8004ED48`).
+        let depth = victory_pose_camera_depth(
+            self.battle.camera_frame_height,
+            self.toggles.battle_camera
+                == legaia_engine_system::option_values::BattleCameraOpt::Close,
+            self.victory_seat_char(seq.pose_actor),
+        );
+        self.set_victory_camera_depth(depth);
     }
 
     /// The pose seat's character id, `DAT_8007BD10[seat]` (`1` Vahn, `2`
@@ -242,6 +281,22 @@ impl World {
         legaia_game_tables::victory_pose::victory_voice_bank(table, char_id, pose?)
     }
 
+    /// The voice clip's read length in sectors, on PCSX-Redux's drive with the
+    /// `monster.snd` index table installed: `None` on a seeking drive, whose
+    /// hold stays the one measured span ([`victory_rest_window`]), and
+    /// disc-free.
+    ///
+    /// PORT: FUN_8003E104 (`subu s1,v1,s0` at `0x8003E1DC`, the read's sectors)
+    fn victory_clip_sectors(&self, bank: Option<u16>) -> Option<u16> {
+        if self.toggles.battle_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+        {
+            return None;
+        }
+        let table = self.tables.monster_snd_sectors.as_ref()?;
+        table.get(usize::from(bank?)).copied()
+    }
+
     /// Phase 0's pose pick (`0x8004E78C..0x8004EAF0`) for `seat`.
     fn pick_victory_pose(&mut self, seat: usize) -> Option<u8> {
         let table = self.tables.victory_pose_table?;
@@ -287,8 +342,36 @@ impl World {
         if seq.cause == BattleEndCause::PartyWipe {
             self.try_party_wipe_bark();
         }
+        // The staging's read runs on the drive's clock, a vsync a tick. The
+        // gate reads the byte the pass before stored, so the count the pass
+        // enters on is what it tests.
+        let teardown_reading = seq.teardown_load_left != 0;
+        seq.teardown_load_left = seq.teardown_load_left.saturating_sub(1);
+        if let Some(live) = self.battle.victory.as_mut() {
+            live.teardown_load_left = seq.teardown_load_left;
+        }
         match seq.phase {
             VictoryPhase::Loading { frames_left } => {
+                let pass = self.battle.pass_step() != 0;
+                let mut frames_left = frames_left;
+                if !seq.phase_zero_ran
+                    && ((pass && !seq.side_band_request_up()) || frames_left <= 1)
+                {
+                    self.run_victory_phase_zero(&mut seq);
+                    // The two CD waits phase 0 starts (the voice clip, PROT
+                    // 0889) run from this pass, so the results frame follows
+                    // the pick, not the signal: at three vsyncs a pass the
+                    // pick falls three vsyncs later and the results with it.
+                    if pass {
+                        frames_left = seq.rest_after_pick + 1;
+                    }
+                }
+                // The stream tick, behind the sequencer in the pass: the
+                // archive lands and the request drops, for the next pass's
+                // head to read (`VictorySequence::stream_cleared`).
+                if pass || frames_left <= 1 {
+                    seq.land_stream(frames_left.saturating_sub(1));
+                }
                 // `FUN_801D5854(seat, 8)` every load frame (`0x8004EE0C..`).
                 self.victory_frame_pose(
                     seq.pose_actor,
@@ -298,6 +381,13 @@ impl World {
                     seq.phase = VictoryPhase::Loading {
                         frames_left: frames_left - 1,
                     };
+                } else if self.battle.pass_step() != 0 && seq.reward_wait != 0 {
+                    // Phase 2 on the first pass once the clip is in: it
+                    // starts the second read, which phase 4 waits out.
+                    seq.phase = VictoryPhase::Loading {
+                        frames_left: seq.reward_wait,
+                    };
+                    seq.reward_wait = 0;
                 } else if self.battle.pass_step() != 0 {
                     // The load window is measured in vsyncs (the CD's), but
                     // the results frame is a sequencer pass: it opens on the
@@ -356,12 +446,21 @@ impl World {
                 if step == 0 {
                     return;
                 }
-                if phase >= VICTORY_EXIT_PHASE {
-                    self.battle.victory = None;
-                    self.battle.spoils_frames = 0;
-                    self.finish_battle();
-                    return;
-                }
+                // The gate's other half (`0x80046DC0..0x80046DD4`): while
+                // the teardown staging is still reading (`ctx[+0xB]`), the
+                // driver stores `0x42` back and runs the frame, whose
+                // sequencer pass adds the step again.
+                let phase = if phase >= VICTORY_EXIT_PHASE {
+                    if !teardown_reading {
+                        self.battle.victory = None;
+                        self.battle.spoils_frames = 0;
+                        self.finish_battle();
+                        return;
+                    }
+                    VICTORY_EXIT_PHASE - 1
+                } else {
+                    phase
+                };
                 seq.phase = VictoryPhase::Exit {
                     phase: phase.saturating_add(u16::from(step)),
                 };
@@ -636,5 +735,18 @@ impl World {
     /// for the spoils differential.
     pub fn drive_refund_unacted_items(&mut self) {
         self.refund_unacted_items();
+    }
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// Phase 0 of the armed battle-end sequence at once
+    /// (`World::run_victory_phase_zero`), for a differential that calls
+    /// retail's sequencer with the side-band request down.
+    pub fn run_battle_end_phase_zero(&mut self) {
+        if let Some(mut seq) = self.battle.victory {
+            self.run_victory_phase_zero(&mut seq);
+            self.battle.victory = Some(seq);
+        }
     }
 }

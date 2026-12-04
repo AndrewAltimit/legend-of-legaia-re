@@ -280,6 +280,143 @@ pub fn camera_relative_part(
     }
 }
 
+/// The node matrix the render dispatcher builds for a part, with the same
+/// matrix kept whole: the angle trio `+0x24..+0x28` through `FUN_80026988`
+/// (`Rx * Ry * Rz`), and - when the render scale `+0x72` is not `0x1000` -
+/// that rotation behind the scale (`0x8001B240..0x8001B2BC`): identity
+/// (`FUN_8003D178`) scaled by the `+0x72` trio (`FUN_8005B4E8`, each lane
+/// kept to its low halfword, so a scale past `0x7FFF` turns negative), then
+/// `MulMatrix` (`FUN_8005B3A8`, an `MVMVA` whose `IR` lanes saturate).
+///
+/// PORT: FUN_8001ADA4 (`0x8001B240..0x8001B2CC`, the node matrix at
+/// `0x1F8002D4`)
+pub fn retail_node_matrix(rot: [u16; 3], scale: u16) -> (GteMat3, [[i64; 3]; 3]) {
+    let r = GteMat3::IDENTITY
+        .mul(&GteMat3::rot_x_psx(rot[0]))
+        .mul(&GteMat3::rot_y_psx(rot[1]))
+        .mul(&GteMat3::rot_z_psx(rot[2]));
+    let wide =
+        r.m.map(|row| row.map(|e| (i64::from(e) * i64::from(scale)) >> 12));
+    if scale == 0x1000 {
+        return (r, wide);
+    }
+    let s = i32::from(scale);
+    (
+        super::scale_matrix_columns(&GteMat3::IDENTITY, [s; 3]).mul(&r),
+        wide,
+    )
+}
+
+/// `a * b` with the lanes kept whole (`b` already in `4096 = 1.0`).
+fn mul_wide(a: &GteMat3, b: &[[i64; 3]; 3]) -> [[i64; 3]; 3] {
+    std::array::from_fn(|r| {
+        std::array::from_fn(|c| (0..3).map(|k| i64::from(a.m[r][k]) * b[k][c]).sum::<i64>() >> 12)
+    })
+}
+
+/// The basis a node draws with when retail's halfword arithmetic leaves the
+/// plain product of its eye matrix: `None` when the eye matrix is the plain
+/// product to within the GTE's rounding, which the host's composition (and
+/// [`camera_relative_part`]'s basis) already carries.
+///
+/// Every stage of the eye matrix runs on halfword lanes. `ScaleMatrix`
+/// (`FUN_8005B4E8`) keeps each product's low halfword, so a lane past `8.0`
+/// wraps to its negative; `MulMatrix` (`FUN_8005B3A8`) saturates it. The eye
+/// matrix is, by the dispatcher's `+0x52 & 0x780` test (`0x8001B374`):
+///
+/// - clear: the camera matrix `0x1F8003C8` (`S_b * R`) times the node matrix,
+///   saturating ([`retail_node_matrix`]);
+/// - a skip bit: `P * ScaleMatrix(N, 6)` (`FUN_8001CF50`, `0x8001CFF4..
+///   0x8001D03C`), where the `6` wraps first. Mule's arm 17 seats its spray at
+///   the TR z global `9830` (`2.4`), whose `14.4` lane draws as `-1.6`: a
+///   ninth of the plain product's size, turned inside out;
+/// - `0x400`: the base matrix `S_b` times the node matrix, saturating.
+///
+/// Returned row-major in the raw retail frame, in the units of
+/// [`CameraRelativePart::basis`]: the `K` with `S_b * R * K * (s * N) = M`, `N`
+/// the node rotation the host composes after the prefix and `M` retail's eye
+/// matrix.
+// PORT: FUN_8001ADA4 (`0x8001B240..0x8001B3A4`) and FUN_8001CF50 on a node
+// matrix whose lanes leave the halfword
+pub fn wrapped_node_basis(
+    flags: u16,
+    rot: [f32; 3],
+    scale: u16,
+    cam: &PartCameraPose,
+) -> Option<[[f32; 3]; 3]> {
+    if scale == 0 {
+        return None;
+    }
+    let (node, node_wide) = retail_node_matrix(rot.map(super::psx_angle), scale);
+    let (m, wide) = if flags & CAMERA_RELATIVE_MASK == 0 {
+        let full = camera_view_rotation(0, cam.pitch, cam.yaw, cam.roll)?;
+        let sb = (cam.base_scale * 4096.0).round() as i32;
+        let c = super::scale_matrix_columns(&GteMat3::IDENTITY, [sb; 3]).mul(&full);
+        (c.mul(&node), mul_wide(&c, &node_wide))
+    } else {
+        match camera_view_rotation(flags, cam.pitch, cam.yaw, cam.roll) {
+            Some(partial) => {
+                let six = super::scale_matrix_columns(&node, [0x6000; 3]);
+                let six_wide = node_wide.map(|row| row.map(|e| e * 6));
+                (partial.mul(&six), mul_wide(&partial, &six_wide))
+            }
+            None => {
+                let sb = (cam.base_scale * 4096.0).round() as i32;
+                let b = super::scale_matrix_columns(&GteMat3::IDENTITY, [sb; 3]);
+                (b.mul(&node), mul_wide(&b, &node_wide))
+            }
+        }
+    };
+    // Equal to rounding: no lane left the halfword, and the plain basis
+    // stands.
+    let wrapped = (0..3).any(|r| (0..3).any(|c| (wide[r][c] - i64::from(m.m[r][c])).abs() > 4));
+    if !wrapped {
+        return None;
+    }
+    // K = R^T * M * (s * N)^-1 / S_b, N the host's own rotation (its
+    // inverse its transpose).
+    let rt = full_rotation_transpose(cam);
+    let n = glam::Mat4::from_rotation_x(rot[0])
+        * glam::Mat4::from_rotation_y(rot[1])
+        * glam::Mat4::from_rotation_z(rot[2]);
+    let nt: [[f32; 3]; 3] = std::array::from_fn(|r| std::array::from_fn(|c| n.col(r)[c]));
+    let k = 1.0 / (cam.base_scale * f32::from(scale) / 4096.0);
+    let mk = mul3(&mul3(&rt, &gte_to_f32(&m)), &nt);
+    Some(mk.map(|row| row.map(|e| e * k)))
+}
+
+/// The model prefix for a node whose own matrix is known: its angle trio
+/// `rot` (radians, the raw retail frame) and render scale `+0x72`. A node
+/// whose eye matrix leaves retail's halfword lanes takes
+/// [`wrapped_node_basis`] - a camera-relative node in place of its
+/// [`camera_relative_part`] basis, a plain node as a basis in front of its
+/// rotation at its own point; every other node draws exactly as
+/// [`camera_relative_model_prefix`] places it (`None` for a plain node).
+pub fn node_model_prefix(
+    flags: u16,
+    world_pos: [f32; 3],
+    rot: [f32; 3],
+    scale: u16,
+    cam: Option<&PartCameraPose>,
+    frame_flip: bool,
+) -> Option<[f32; 16]> {
+    let c = cam?;
+    let wrapped = wrapped_node_basis(flags, rot, scale, c);
+    let part = match camera_relative_part(flags, world_pos, c) {
+        Some(mut part) => {
+            if let Some(b) = wrapped {
+                part.basis = b;
+            }
+            part
+        }
+        None => CameraRelativePart {
+            pos: world_pos,
+            basis: wrapped?,
+        },
+    };
+    Some(prefix_of(flags, world_pos, &part, frame_flip))
+}
+
 /// The host-side model prefix for a part: `T(pos) * K`, column-major, to put
 /// in place of the `T(world_pos)` a host composes a part with.
 ///
@@ -302,6 +439,15 @@ pub fn camera_relative_model_prefix(
 ) -> Option<[f32; 16]> {
     let cam = cam?;
     let part = camera_relative_part(flags, world_pos, cam)?;
+    Some(prefix_of(flags, world_pos, &part, frame_flip))
+}
+
+fn prefix_of(
+    flags: u16,
+    world_pos: [f32; 3],
+    part: &CameraRelativePart,
+    frame_flip: bool,
+) -> [f32; 16] {
     let sy = if frame_flip { -1.0 } else { 1.0 };
     // Back into the host frame, `F K F` for the basis. The skip arm keeps the
     // full camera's translation (retail leaves `+0x2C` as the full camera put
@@ -316,7 +462,7 @@ pub fn camera_relative_model_prefix(
     let fl = [1.0, sy, 1.0];
     let b = &part.basis;
     let e = |r: usize, c: usize| fl[r] * b[r][c] * fl[c];
-    Some([
+    [
         e(0, 0),
         e(1, 0),
         e(2, 0),
@@ -333,7 +479,7 @@ pub fn camera_relative_model_prefix(
         p[1],
         p[2],
         1.0,
-    ])
+    ]
 }
 
 /// The basis a **camera-facing terrain / decoration cell** draws with, put in
@@ -384,7 +530,22 @@ pub fn part_model_place(
     cam: Option<&PartCameraPose>,
     frame_flip: bool,
 ) -> [f32; 16] {
-    camera_relative_model_prefix(flags, world_pos, cam, frame_flip).unwrap_or_else(|| {
+    part_model_place_node(flags, world_pos, [0.0; 3], 0x1000, cam, frame_flip)
+}
+
+/// [`part_model_place`] for a node whose angle trio `rot` (radians, the raw
+/// retail frame) and render scale `+0x72` are known, so a camera-relative
+/// node whose eye matrix leaves the halfword draws as retail's does
+/// ([`node_model_prefix`]).
+pub fn part_model_place_node(
+    flags: u16,
+    world_pos: [f32; 3],
+    rot: [f32; 3],
+    scale: u16,
+    cam: Option<&PartCameraPose>,
+    frame_flip: bool,
+) -> [f32; 16] {
+    node_model_prefix(flags, world_pos, rot, scale, cam, frame_flip).unwrap_or_else(|| {
         let y = if frame_flip {
             -world_pos[1]
         } else {
@@ -444,6 +605,35 @@ mod tests {
     use super::*;
 
     const EPS: f32 = 2e-3;
+
+    /// Mule's arm 17 spray: a `0x380` node at render scale `9830` (`2.4`).
+    /// `ScaleMatrix` by `0x6000` keeps `14.4`'s low halfword, `-1.6`, so the
+    /// part draws a ninth of the plain product's size and turned inside out;
+    /// a unit-scale node keeps the plain basis.
+    #[test]
+    fn a_skip_arm_node_past_the_halfword_draws_wrapped() {
+        let cam = battle_cam([0.0, 0.0, 0.0]);
+        assert!(wrapped_node_basis(0x0380, [0.0; 3], 0x1000, &cam).is_none());
+        assert!(wrapped_node_basis(0x0380, [0.0; 3], 0x1400, &cam).is_none());
+        let k = wrapped_node_basis(0x0380, [0.0; 3], 9830, &cam).unwrap();
+        // S_b * R * K * s = M, so R * K is M / (S_b * s).
+        let r = full(&cam);
+        let rk = mul3(&r, &k);
+        let lane = -6556.0 / 4096.0 / (BATTLE_BASE_SCALE * 9830.0 / 4096.0);
+        let want = [[lane, 0.0, 0.0], [0.0, lane, 0.0], [0.0, 0.0, lane]];
+        assert_close(&rk, &want);
+        // A plain node folds into the camera matrix `S_b * R`, whose `4x`
+        // lanes saturate past `2.0` rather than wrap.
+        assert!(wrapped_node_basis(0, [0.0; 3], 0x1F00, &cam).is_none());
+        let k = wrapped_node_basis(0, [0.0; 3], 9830, &cam).unwrap();
+        let rk = mul3(&r, &k);
+        let s = BATTLE_BASE_SCALE * 9830.0 / 4096.0;
+        assert!(
+            rk.iter().flatten().all(|e| e.abs() * s <= 8.0 + EPS),
+            "{rk:?}"
+        );
+        assert!(rk[0][0] * s > 7.9, "{rk:?}");
+    }
 
     /// The battle rotation, applied after the per-model flip, is the retail
     /// `Rx * Ry * Rz` applied before it: `R * F == F * R_psx` for a node

@@ -168,6 +168,11 @@ pub struct TitleSession {
     /// the boot lands in `0x11` `AttractDelay` and then `0x10`
     /// `AttractIdle`, which is what a cold-boot capture sees.
     tick: crate::title_overlay::TitleTickState,
+    /// The entry wash `_DAT_8007BAB4` of a title entered through CARD INIT
+    /// with the screen black behind it (a party wipe's): the level the
+    /// `AttractDelay` arm drains by `8` a frame while the tick's head draws
+    /// it as an additive white quad. `0` on a title that opened without one.
+    entry_wash: i32,
 }
 
 impl TitleSession {
@@ -184,7 +189,42 @@ impl TitleSession {
             attract_enabled: false,
             attract_from_prompt: false,
             tick: Self::cold_boot_tick(),
+            entry_wash: 0,
         }
+    }
+
+    /// The title a party wipe lands on: retail's own entry, with none of the
+    /// port's staging in front of it.
+    ///
+    /// MAIN INIT's wipe arm stores CARD INIT with the entry word raised
+    /// (`0x8003B5D0` / `0x8003B5E0`), the SCUS stager seeds the wash level
+    /// `_DAT_8007BAB4` with `0x100` (`0x8002579C`), and the title tick
+    /// `FUN_801DD35C` runs `Init` -> `0x11` `AttractDelay` -> `0x10`
+    /// `AttractIdle`. Every frame's head draws the level, clamped to `0xFF`,
+    /// as one additive white quad over the whole card
+    /// (`FUN_80024EE4(0, 1, level * 0x10101)`, `0x801DD38C..0x801DD3E8`), and
+    /// `AttractDelay` takes `8 * frame_scalar` off it (`0x801DDAD8..0x801DDAEC`),
+    /// so the NEW GAME / CONTINUE menu comes up out of white over 32 frames
+    /// and reads no button until the level is spent. A PCSX-Redux film of a
+    /// wipe on `map01` has the first white frame `442` vsyncs behind the
+    /// battle's exit and the card at full ink `34` later, on the menu with
+    /// the row counter where the last title left it.
+    ///
+    // REF: FUN_801DD35C (the wash `0x801DD38C..0x801DD3E8`, AttractDelay `0x801DDA90..0x801DDB08`)
+    pub fn for_front_end_after_wipe(row: u8) -> Self {
+        let mut s = Self::for_front_end_at(row);
+        s.phase = TitlePhase::MainMenu {
+            cursor: s.row_counter(),
+        };
+        s.entry_wash = crate::title_overlay::ATTRACT_DELAY_SEED;
+        s
+    }
+
+    /// The entry wash this frame draws: the white level `1..=0xFF` of the
+    /// additive full-screen quad, or `None` once it is spent (or on a title
+    /// that opened without one).
+    pub fn entry_wash_level(&self) -> Option<u8> {
+        (self.entry_wash > 0).then(|| self.entry_wash.min(0xFF) as u8)
     }
 
     /// Run retail's front-end entry: `Init` with the boot entry word raised,
@@ -297,6 +337,17 @@ impl TitleSession {
     /// One-frame tick.
     pub fn tick(&mut self, input: TitleInput) -> Vec<TitleEvent> {
         let mut events = Vec::new();
+        // `AttractDelay` under the entry wash: the level drains and nothing
+        // reads the pad. The frame that finds it spent stores `AttractIdle`
+        // and re-arms the countdown (`0x801DDABC..0x801DDAD4`); the menu is
+        // live from the next.
+        if self.entry_wash > 0 {
+            self.entry_wash = (self.entry_wash - 8).max(0);
+            if self.entry_wash == 0 {
+                self.menu.countdown = crate::title_overlay::COUNTDOWN_RESET_VALUE as i32;
+            }
+            return events;
+        }
         let phase = self.phase;
         match phase {
             TitlePhase::FadeIn { frames_remaining } => {
@@ -555,6 +606,35 @@ impl Default for TitleSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wipes_title_washes_in_on_the_menu_and_reads_no_button_under_the_wash() {
+        let mut s = TitleSession::for_front_end_after_wipe(1);
+        assert_eq!(s.phase(), TitlePhase::MainMenu { cursor: 1 });
+        assert_eq!(s.entry_wash_level(), Some(0xFF), "0x100 clamps to 0xFF");
+        let press = TitleInput {
+            cross: true,
+            up: true,
+            ..Default::default()
+        };
+        let mut levels = vec![];
+        while let Some(l) = s.entry_wash_level() {
+            levels.push(l);
+            assert!(s.tick(press).is_empty(), "no input under the wash");
+            assert_eq!(s.phase(), TitlePhase::MainMenu { cursor: 1 });
+        }
+        assert_eq!(levels.len(), 32, "0x100 at 8 a frame");
+        assert_eq!(&levels[..3], &[0xFF, 0xF8, 0xF0]);
+        assert_eq!(levels.last(), Some(&8));
+        // The menu is live from the next frame: CONTINUE confirms.
+        let ev = s.tick(TitleInput {
+            cross: true,
+            ..Default::default()
+        });
+        assert!(ev.contains(&TitleEvent::ContinueSelected));
+        // A title opened any other way has no wash.
+        assert_eq!(TitleSession::for_front_end().entry_wash_level(), None);
+    }
 
     #[test]
     fn fade_in_completes() {

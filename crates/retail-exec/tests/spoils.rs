@@ -440,7 +440,13 @@ fn a_win_pays_what_retail_pays() {
             pose_actor: usize::from(w.pose_seat),
             pose_id: None,
             voice_bank: None,
+            phase_zero_ran: false,
             window_opened: false,
+            stream_landed_at: 0,
+            stream_cleared: false,
+            rest_after_pick: 0,
+            reward_wait: 0,
+            teardown_load_left: 0,
         });
         let port_name = match legaia_engine_battle_hud::battle_result_subject(&world) {
             legaia_engine_battle_vm::battle_party_panel::ResultSubject::LeadsTeam {

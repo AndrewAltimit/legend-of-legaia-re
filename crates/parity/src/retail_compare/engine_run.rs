@@ -465,10 +465,18 @@ fn seed_and_settle_cut(
     retail: &RetailObs,
     order: SeedOrder,
     door: Option<&psx_ram_image::scenarios::ScenarioArrival>,
-    mut listen: Option<&mut crate::audio_sweep::EngineAudio>,
+    listen: Option<&mut crate::audio_sweep::EngineAudio>,
     after: Option<AfterSettle<'_>>,
     film_from_settle: bool,
 ) -> Result<EngineObs> {
+    // A walk film asked to listen (`LEGAIA_RC_WALK_AUDIO`) runs on a session
+    // with the hosts' director behind a detached output, settled as the
+    // audio sweep settles one, so its rows carry the score and the cue
+    // voices ([`super::walk_film`]).
+    let caller_listens = listen.is_some();
+    let mut film_audio = (!caller_listens && super::walk_film::WalkFilm::listens())
+        .then(crate::audio_sweep::EngineAudio::default);
+    let mut listen = listen.or(film_audio.as_mut());
     let cfg = BootConfig {
         scene: retail.scene.clone(),
         enable_audio: listen.is_some(),
@@ -798,7 +806,7 @@ fn seed_and_settle_cut(
     if gate.is_some()
         && met_at.is_none()
         && !film_from_settle
-        && listen.is_none()
+        && !caller_listens
         && retail.pending_scene.is_some()
         && std::env::var_os("LEGAIA_RC_WALK_OUT").is_some()
     {

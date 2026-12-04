@@ -78,10 +78,15 @@ pub fn set_aside_notice(path: &Path, why: &str, kept: Option<&Path>) -> String {
 pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
     let tmp = with_suffix(path, ".tmp");
     let result = (|| {
-        let mut f = fs::File::create(&tmp)?;
-        f.write_all(contents)?;
-        f.sync_all()?;
-        drop(f);
+        // The file closes at the end of its block, ahead of the rename
+        // (Windows refuses to rename over an open handle's target). A block
+        // and not `drop(f)`: on `wasm32` a `File` has no `Drop`, and the
+        // call there is a lint error.
+        {
+            let mut f = fs::File::create(&tmp)?;
+            f.write_all(contents)?;
+            f.sync_all()?;
+        }
         fs::rename(&tmp, path)
     })();
     if result.is_err() {

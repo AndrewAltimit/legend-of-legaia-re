@@ -301,7 +301,7 @@ After `0x25` the idle state `1` draws nothing, so the box lasts the press's own 
 A post-page byte outside the table stores `9` like `0x48` (`li a2,0x9` at `0x801D8FE0`, stored before the byte is tested), so the box collapses; `0x4C FF`'s idle `7` clears the rows and still takes the box branch, so it leaves an empty frame up until the next line.
 
 A picker's commit dispatches the same way on its continuation byte (`0x801D9530..0x801D95A4`): it stores `0`, then `3` for a raw `0x24`, `9` for `0x48` or `6` for `0x4C FF`. `retock`'s innkeeper ends its stay offer on `2A .. 24`, so "Do you want to stay the night?" stays up, with no picker, through Vahn's nod on "Yes" (`A2 F8 04`, `AD F8 08`) until "Thank you!" loads beneath it.
-The port keeps the dismissed panel's rows as `InlineDialogue::held_box` / `CutsceneTimeline::held_box` (`OwnedDialogPanel::held_after_press`), until the next line for a `0x24` and for one tick otherwise, and both hosts draw it when no box is typing. The next line goes on in the same window (`OwnedDialogPanel::resumed_at_segment`): the dialog SM adds one to the idle `4` as it stores the line (`0x80039FDC..0x80039FF0`), and state `5` types beneath the held rows or scrolls first when they fill the window. The `0xA` collapse and the empty `7` frame are drawn for that one tick as the plain box.
+The port keeps the dismissed panel's rows as `InlineDialogue::held_box` / `CutsceneTimeline::held_box` (`OwnedDialogPanel::held_after_press`), until the next line for a `0x24` and for one tick otherwise, and both hosts draw it when no box is typing. The next line goes on in the same window (`OwnedDialogPanel::resumed_at_segment`): the dialog SM adds one to the idle `4` as it stores the line (`0x80039FDC..0x80039FF0`), and state `5` types beneath the held rows or scrolls first when they fill the window. The `0xA` collapse and the empty `7` frame are drawn for that one tick as the plain box; the collapse's clock is kept ([below](#between-two-boxes-the-collapse-and-the-rest)).
 
 The picker states are reached only through this press: a prompt that ends on a picker open byte waits in `0x19` with the advance hand like any other page, and the menu opens on the confirm. The stores of `0x11` / `0x13` / `0x15` / `0x17` at `0x801D9058..0x801D909C` are the only writers of those four states in the pager, and they sit behind `0x19`'s press test (`0x801D8FCC..0x801D8FD0`). The engine does the same: `OwnedDialogPanel` leaves a picker prompt waiting, `advance_page` (the press) opens the menu and the next confirm commits the choice. The `--simple-dialogue` fallback panel keeps an immediate open (`opening_menu_at_wait`), because its host has no page-turn press.
 
@@ -320,6 +320,34 @@ So the picker controls are MES `0x27` / `0x28` / `0x29` **and `0x2A`**:
 Two further instructions settle that `0x12` is a live picker state and not a resize that falls through to something else. The same handler's `bne v1,0x12` carve-outs at `0x801D9474` and `0x801D94D0` make its cursor *clamp* at both ends where every other picker wraps. And the inline-script control handler `FUN_80038050` lists `case 0x2a` alongside `0x27`/`0x28`/`0x29` in the arm that applies the chosen option's relative jump - so a `0x2A` region is read as a jump table by the code that branches on it.
 
 The corpus agrees structurally: retail `0x2A` sites carry exactly two jump entries, a valid continuation byte at `O+5`, and two label segments after it. Every inn's `Yes`/`No` offer is one of these (see [`subsystems/inn.md`](../subsystems/inn.md#the-trigger-the-pickers-own-jump-table)), which is why a decoder that stops at `0x29` finds no inn menu at all.
+
+### Between two boxes: the collapse and the rest
+
+A press that ends a box stores state `9`, and the box does not simply vanish. State `0xA` ramps `_DAT_801F274C` by `step << 9` a call up to `0x1000`, and the call that finds it there stores the idle state `1` and `_DAT_801F273C = 0x18` (`0x801D92A4..0x801D92F0`). At the head of every call the pager counts that word down by the frame step and leaves before its dispatch until it reads zero (`0x801D8630..0x801D864C`).
+
+So the pager rests after every closed box, and a box a script opens inside the rest sits in its load state `2` and types nothing. Counted in calls after the press: the ramp (`4` at frame step 2, `3` at step 3), the call that finds it full, then the rest (`12` at step 2, `8` at step 3). The first live call is the eighteenth at step 2, 36 vsyncs after the press, and the thirteenth at step 3.
+
+| `garmel` pre-Zeto, step 2 | Vsync |
+|---|---|
+| the press, state `0xA` | 135 |
+| idle `1`, the rest armed | 145 |
+| the script stores the next box's `2` | 155 |
+| its first row types (`0x0B`) | 171 |
+
+A box opened with the rest run out types on its second call (state `2` on vsync 309, `0x0B` on 311 in the same film). A `0x24` continuation stores `3` and a `0x25` stores `0`: neither collapses and neither rests. A `0x48` turn inside one conversation takes the same collapse and rest with its rows cleared. A picker's commit is the other way round: it stores `0` before it tests its continuation byte (`0x801D9548`), so it collapses and rests on a `0x48` continuation only, and the box after a `Yes` that continues on a label's `0x1F` (the Disco King's lesson offer, `koin3` `P2[5]`) loads at once; the port's `HeldBox::after_picker_commit`.
+
+Engine side: `legaia_engine_dialog::dialog_window::PagerRest`, held at `World::dialog.pager_rest`, takes one call a game frame from the world's tick; a press that closes a box (`HeldBox::collapses`) starts it, and while its call is the frame's no panel loads, types or reads a press. The `0x48` turn's own collapse stays inside `RowWindow`.
+
+### Where the press is read
+
+The pager reads the frame's newly pressed bits once, at its head (`lw s1,-0x478c(a0)` at `0x801D85B4`, the edge word `_DAT_8007B874` the pad builder latched as the frame before ended), and dispatches on the state it entered with. Two things follow.
+
+- **A press is the entering state's.** Every arm that stores the wait `0x19` leaves for the common tail (`0x801D8AD0`, `0x801D8CF4`, `0x801D8F40`), so the wait's press test (`0x801D8FB4..0x801D8FD4`) first runs on the next call. A press on the frame whose call types or scrolls the last row in is that arm's: it raises the skip speed and turns nothing. A page under a held mash therefore waits for the press after the one its scroll read (`kor5` `P2[5]`: `0x0E` to `0x19` on vsync 870, state `4` on 879, nine vsyncs under a press every eight).
+- **A skip acts in the call that reads it.** A press over a typing page stores `0x0D` in that call, two vsyncs after the frame whose builder latched it at step 2.
+
+The port keeps both on retail's pad pipeline (`WorldToggles::immediate_pad` off): the typing press is handed to the panel ahead of the vsync's call (`OwnedDialogPanel::confirm_while_typing`), and a confirm on the call that stored the wait is spent (`OwnedDialogPanel::take_wait_entered`). With the immediate pad a press is delivered on its own vsync and read by the call after, the frame the pipeline would have cost.
+
+Films under a Cross mash ([walk film](../tooling/walk-film.md#the-musics-columns), the `pager` column on both sides): a three-page town talk (`town01_npc16_dialogue_first_page`) reaches every page wait within a vsync of retail's over three talks, and `garmel`'s pre-Zeto beat rings its cue on retail's vsync.
 
 ### The picker slide (states `0x11` / `0x13` / `0x15` / `0x17`)
 

@@ -804,7 +804,7 @@ impl StreamResampler {
     /// sequence's read cursor to its start before it sets the play flag.
     fn rewind_sequencer(&mut self) {
         if let Some(seq) = self.sequencer.as_mut() {
-            seq.rewind_to(0, &mut self.spu);
+            seq.restart(&mut self.spu);
         }
     }
 

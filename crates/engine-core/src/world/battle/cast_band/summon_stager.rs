@@ -86,6 +86,7 @@ impl World {
         self.casting.module_record_clocks.clear();
         self.casting.module_ring_angle = 0;
         self.casting.module_theeder = Default::default();
+        self.casting.module_theeder_pose = None;
         self.casting.module_swordie = Default::default();
         self.casting.module_rain = Default::default();
         self.casting.module_orb = Default::default();
@@ -278,6 +279,17 @@ impl World {
             && let Some(cam) = self.battle.camera.as_mut()
         {
             cam.store_module_roll(r);
+        }
+        if let Some(g) = run.as_ref().and_then(|r| r.globals_store)
+            && let Some(cam) = self.battle.camera.as_mut()
+        {
+            cam.store_module_globals(
+                f32::from(g.pitch),
+                f32::from(g.yaw),
+                g.tr_y as f32,
+                g.tr_z as f32,
+                [f32::from(g.focus_xz[0]), f32::from(g.focus_xz[1])],
+            );
         }
         if let Some(d) = run
             .as_ref()
@@ -521,10 +533,16 @@ impl World {
         self.feed_module_creature(caster);
         let placed_before = self.casting.module_cam.creature.is_some();
         self.draw_ozma_spray(spell_id, module_arm);
+        let phase_in = self.casting.module_phase;
         let run = self.run_cast_module_code(spell_id, module_arm);
         // PROT 0920's rain routine, which the draw tick calls after the
-        // module's pass while the module's budget word is set.
-        self.step_module_rain();
+        // module's pass while the module's budget word is set. A pass here
+        // is `step` one-vsync ticks, cut short by the one that leaves its
+        // arm (`World::module_pass`): the call is the last one's, where the
+        // words hold the whole pass's stores.
+        let closes_pass =
+            self.casting.module_cam.countdown.1 == 0 || self.casting.module_phase != phase_in;
+        self.step_module_rain(closes_pass);
         if let Some(r) = run.as_ref() {
             // A body-paced director's first tick in an arm drifts after the
             // passed arm's shot is armed (below).

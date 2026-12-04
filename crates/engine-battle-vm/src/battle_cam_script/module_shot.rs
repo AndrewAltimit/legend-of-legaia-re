@@ -48,6 +48,8 @@ impl BattleCamera {
     ///
     /// REF: FUN_801D829C, FUN_8002149C
     pub fn arm_module_shot(&mut self, target: BattleCamPose, raw_tr_z: i32, frames: u32) {
+        // A shot armed after the pass's case 8 replaces its table.
+        self.module_end_frame_fresh = false;
         let mut from = self.pose;
         if self.frames_to_steps(frames) == 1 {
             // A one-frame tween is a cut: retail's walker lands it the frame
@@ -113,11 +115,12 @@ impl BattleCamera {
             ..self.live_action_framing()
         };
         let target = action_framing(actor, f);
-        let mut from = self.pose;
-        let steps = self.steps_of(ACTION_STEPS);
-        let g = Glide::linear(&mut from, target, f.raw_z(), steps, true);
-        self.pose = from;
-        self.module_glide = Some(g);
+        // The builder's per-frame increments on the walker, as a module's
+        // own shot runs: a step-`3` pass covers `3 * ceil(gap / 12)`, not the
+        // `ceil(gap / 4)` of a glide over four passes. Steal's walk
+        // (`retona_hells_rat_steal`) reads TR y `1254`, `1263`, `1269` toward
+        // `1280`.
+        self.arm_module_shot(target, f.raw_z(), ACTION_STEPS * 2);
     }
 
     /// A module arm's call into the action SM's **case 8** on the acting
@@ -127,14 +130,19 @@ impl BattleCamera {
     /// ([`Self::action_end_pose`]), which is the half a module's settle arm
     /// leaves behind for the Done band's case 6.
     ///
-    /// REF: FUN_801D5854 (case 8)
+    ///
+    /// The builder's increments are per display frame (`ceil(|gap| / 0xC)`)
+    /// and the walker adds `increment * frame_step` a pass, so a pass covers
+    /// `step * ceil(gap / 12)`, not the `ceil(gap / (12 / step))` of a glide
+    /// over `12 / step` passes: the same walker a module's own shot runs on
+    /// ([`Self::arm_module_shot`]). Water Column's arm 7
+    /// (`vozz_gizam_water_column`) reads TR z increments `615`, `410`, `273`
+    /// on gaps of `7373`, `4913`, `3273` at step `4`.
+    ///
+    /// REF: FUN_801D5854 (case 8), FUN_801D829C, FUN_8002149C
     pub fn arm_module_end_frame(&mut self) {
         let (target, raw_z) = self.action_end_pose();
-        let mut from = self.pose;
-        let steps = self.steps_of(POST_ACTION_STEPS);
-        let g = Glide::linear(&mut from, target, raw_z, steps, true);
-        self.pose = from;
-        self.module_glide = Some(g);
+        self.arm_module_shot(target, raw_z, POST_ACTION_STEPS * 2);
         self.module_end_frame_fresh = true;
     }
 
@@ -153,6 +161,30 @@ impl BattleCamera {
         if let Some(g) = self.module_glide.as_mut().filter(|g| g.landed()) {
             g.target.tr[2] = tr_z as f32;
         }
+    }
+
+    /// A module arm's straight stores of pitch, yaw, TR y, TR z (the
+    /// global's prescaled units) and the focus pair (world units), under the
+    /// walker task in flight: unlike [`Self::set_module_pose`] the armed
+    /// shot keeps its endpoints, increments and remaining arcs, so the next
+    /// walker pass steps on from the stored values (`FUN_8002149C`): an angle
+    /// lane with arc left moves past the store by its increment, a
+    /// translation lane the store put past its endpoint lands back on it,
+    /// and a lane whose increment is `0` keeps the store.
+    pub fn store_module_globals(
+        &mut self,
+        pitch: f32,
+        yaw: f32,
+        tr_y: f32,
+        tr_z: f32,
+        focus_xz: [f32; 2],
+    ) {
+        self.pose.pitch = pitch.rem_euclid(4096.0);
+        self.pose.yaw = yaw.rem_euclid(4096.0);
+        self.pose.tr[1] = tr_y;
+        self.pose.tr[2] = tr_z;
+        self.pose.focus[0] = focus_xz[0];
+        self.pose.focus[2] = focus_xz[1];
     }
 
     /// A module arm's straight store of the roll global `0x8007B794`
@@ -400,6 +432,16 @@ impl BattleCamera {
     /// One camera step while the module owns the camera: walk the armed shot,
     /// land it on its last step, and otherwise hold the landed pose.
     pub(super) fn step_module_shot(&mut self) {
+        // Case 8 frames from the yaw counter `ctx[+0x6DA]`, and the action
+        // SM's prologue drifts the counter ahead of the state switch that
+        // calls the module (`0x801E29E4..0x801E2A24`). The host arms the end
+        // frame before this step's counters advance, so the table is built
+        // again here, on the counter the pass's own drift left: Water
+        // Column's arm 7 reads yaw endpoint `2219` on the pass the counter
+        // stands at `2699`, not the `2694` of the pass before.
+        if std::mem::take(&mut self.module_end_frame_fresh) {
+            self.arm_module_end_frame();
+        }
         self.module_end_frame_fresh = false;
         let Some(g) = self.module_glide else {
             return;

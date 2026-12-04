@@ -102,6 +102,7 @@
   <ul class="bullets">
     <li><strong>Seated from inside a part's own tick.</strong> The new part runs on the same frame only when something already stood behind the seating part. An emitter that is the newest node seats parts that wait a frame; one with older parts behind it seats parts that move on the frame they appear. Barra's cloud stream is the second kind.</li>
     <li><strong>Seated from a seater's own first run.</strong> The new part lands behind the nodes still to be walked as well: a new node runs its program once as it is seated, so an op <code>0x20</code> call it opens with seats parts the same walk reaches. Viguro's ring emitter (PROT 0909) calls its stager before its first wait, and retail's first ring shows one radius step on the frame it opens. An emitter that opens on <code>WAIT 0</code> seats from the walk instead.</li>
+    <li><strong>Seated from the walk step that follows such a run.</strong> What the first run seated already stands behind the part when the walk reaches it, so the part is no longer the tail and a second call on that frame seats parts the walk reaches too. Mule's bubble emitter (PROT 0929, <code>0x801F9194</code>) seats one volley of twenty-four from its first run and another from its first walk step, and a retail part list holds both one texture frame along at the end of that frame.</li>
   </ul>
   <p>The port models the rule on both hosts.</p>
 </section>

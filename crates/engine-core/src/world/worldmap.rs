@@ -933,6 +933,15 @@ impl World {
             self.world_map.region_tracker = Some(tracker);
             if let Some(roll) = roll {
                 self.world_map.pending_encounter = Some(roll.formation_id as u16);
+                // The roll is the same reader's (`FUN_801D9E1C`, from the
+                // entity SM `FUN_801DA51C`), so its mode-`8` store is the
+                // next game frame's, as a field roll's is. This tick's
+                // encounter clock has already run, so one frame is left.
+                // `karisto_sol_pre_encounter` rolls on vsync `36` at step `3`,
+                // reads mode `8` from `39` and stores the battle-start cue on
+                // `46`; held from the roll's next vsync the engine stored it
+                // on `43`.
+                self.encounters.intro_store_lead = super::encounters::INTRO_STORE_LEAD_TICKS - 1;
             }
         }
     }

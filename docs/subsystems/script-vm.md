@@ -491,7 +491,22 @@ boxes cover the probe point the later actor in list 2 (`_DAT_8007C354`)
 answers; a dump of that list holds the player, then the partition-1
 placements in the spawner's index order, then the partition-0 objects, with a
 placement a script seats later linked at the tail
-([`autorun_actor_list_order.lua`](../../scripts/pcsx-redux/autorun_actor_list_order.lua); `World::field_interact_probe_hit` ranks by placement index). The touch post `FUN_801D5B5C`
+([`autorun_actor_list_order.lua`](../../scripts/pcsx-redux/autorun_actor_list_order.lua); `World::field_interact_probe_hit` ranks by placement index). The word the probe returns ORs `1` for
+a hit of the touch class (`+0x10 & 0x40020000`) and `4` for any other
+(`0x801CFB44..0x801CFB60`), and the caller posts on bit `1` alone, to the link
+(`0x801D085C..0x801D086C`). So the touch goes to the last actor boxed once any
+boxed actor was of the touch class, which need not be that one: a placed
+object, later in the list, takes the post from a person the same point boxes,
+and among objects the last placed answers (`World::field_interact_target`,
+held to the probe and its caller's rule by `retail-exec`'s `interact_probe`).
+A walked retail press against `retock`'s shop counter captures it: the post lands on the
+counter, a touch-class object boxed after the shopkeeper `P1[26]`, and the counter's record hands
+the touch on to him through op `0x31`
+([the press](../reference/re-settled-threads/field.md#the-press-and-the-object-behind-it)).
+A walk of every scene's placements finds six people a solid object's box
+shadows this way from at least one standing spot, three of them from every
+spot: `jagaroom` `P1[17]` and `koin3` `P1[6]` / `P1[10]`, each standing on an
+object's own footprint, whose record is the idle tail `21 26 FE FF`. The touch post `FUN_801D5B5C`
 (`0x801D5BB0..0x801D5BBC`) then ORs `0x100` into that actor's `+0x10`
 unconditionally, and the context runner `FUN_80039B7C` steps the record from
 `+0x9E` until its `0x21` stop. A capture agrees: in `retock_field_card_boot`
@@ -1171,9 +1186,11 @@ waits on the bank.
 The port models the pair as `engine-system::scus_leaf_kernels::SoundStreamRequest` on
 `World::audio.sound_stream`, with `World::audio.dual_mode_gate` pinned at `0`; the arms live in
 the field host's op-`0x36` handler and the gates are covered by
-`engine-core::world::tests::sound_stream_gates`. Because the engine's bank loads are
-synchronous the pair is born settled and a sub-`1` settles in the same call, so no
-script parks - the same "satisfied on arrival" shape the BGM barrier has.
+`engine-core::world::tests::sound_stream_gates`. A sub-`1` stores the request only
+(`World::request_side_band`); the acknowledge is the swap poller's, a CD read later,
+and until it lands the pair reads apart, so a sub-`0` or sub-`2` behind the request
+holds its script as retail's does
+([`audio.md`](audio.md#the-side-band-slots-walk)).
 
 ### 0x37-0x42 (yield, sound, RPG state, dialog, jump)
 

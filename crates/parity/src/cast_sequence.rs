@@ -86,10 +86,32 @@ impl Key {
     }
 }
 
+/// The battle-end states an end film writes in the `st7` column from the end
+/// signal on (`cast-sequence.py --battle-end`, the probe's `LEGAIA_END_FILM`
+/// and the recorder's `LEGAIA_DIAG_CAST_SEQ_END`): the results sequencer
+/// `FUN_8004E568` has the frame, and the action state under it is stale. Each
+/// is a segment of the report, so its length reads on both sides.
+pub fn end_film_state_name(st7: u8) -> Option<&'static str> {
+    Some(match st7 {
+        0xE0 => "stream hold",
+        0xE1 => "load hold",
+        0xE2 => "results hold",
+        0xE3 => "exit fade",
+        0xE4 => "escape exit",
+        0xE8 => "return load",
+        0xE9 => "field",
+        0xEA => "title",
+        _ => return None,
+    })
+}
+
 impl std::fmt::Display for Key {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::State(s) => write!(f, "state 0x{s:02X}"),
+            Self::State(s) => match end_film_state_name(*s) {
+                Some(name) => write!(f, "end: {name}"),
+                None => write!(f, "state 0x{s:02X}"),
+            },
             Self::Module(p) => write!(f, "module phase {p}"),
             Self::Capture(p) => write!(f, "capture phase {p}"),
         }

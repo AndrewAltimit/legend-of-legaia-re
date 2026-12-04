@@ -158,6 +158,9 @@ fn the_win_pose_and_its_camera_are_retails() {
             .set_pad(legaia_engine_system::pad::retail_packed(held));
         world.rng_state = seed;
         world.begin_battle_end_sequence();
+        // Retail's call above ran with the side-band request down, so the
+        // sequencer went straight to phase 0.
+        world.run_battle_end_phase_zero();
         let seq = world.battle.victory.expect("the win arms the sequence");
         let port = (
             seq.pose_id.unwrap_or(0),

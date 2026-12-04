@@ -306,6 +306,142 @@ impl PlayWindowApp {
 pub(super) static CAST_SEQ_STARTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// An end film's anchors (`LEGAIA_DIAG_CAST_SEQ_END`), the ticks the
+/// recorder first saw the end signal, the results frame, the battle's exit
+/// and the field (`u64::MAX` until then): what a scripted press
+/// (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`, [`end_film_pad`]) counts from.
+static END_FILM_ANCHORS: [std::sync::atomic::AtomicU64; 4] = [
+    std::sync::atomic::AtomicU64::new(u64::MAX),
+    std::sync::atomic::AtomicU64::new(u64::MAX),
+    std::sync::atomic::AtomicU64::new(u64::MAX),
+    std::sync::atomic::AtomicU64::new(u64::MAX),
+];
+
+/// Raised on the tick an end film's recorder sees its Done band.
+static END_FILM_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `LEGAIA_DIAG_CAST_SEQ_END_ROUND=<n>`: the round counter `ctx[+0x28A]`
+/// retail's recording held at its end signal, to stand on the engine's fight
+/// once, at the film's Done band. The win-pose tier ages by it
+/// (`0x8004E7EC..0x8004E824`), and the replay's fresh fight reaches its gate
+/// in its own first round whatever round the state was saved in. `Some` once.
+/// A harness seat.
+pub(super) fn end_film_round_seat() -> Option<u8> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering::Relaxed;
+    if !END_FILM_DONE.load(Relaxed) || TAKEN.load(Relaxed) {
+        return None;
+    }
+    TAKEN.store(true, Relaxed);
+    std::env::var("LEGAIA_DIAG_CAST_SEQ_END_ROUND")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+}
+
+/// `LEGAIA_DIAG_CAST_SEQ_END_RAND=<word>`: retail's `rand()` seed word on the
+/// vsync its end signal rose, to stand on the world stream on the tick after
+/// the engine's own. The win pose is two draws of that stream
+/// (`0x8004E870..0x8004EAEC`), so a film whose streams parted before the kill
+/// would otherwise compare two different poses through its whole results
+/// hold. `Some` once. A harness seat.
+pub(super) fn end_film_rand_seat() -> Option<u32> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering::Relaxed;
+    if END_FILM_ANCHORS[0].load(Relaxed) == u64::MAX || TAKEN.load(Relaxed) {
+        return None;
+    }
+    TAKEN.store(true, Relaxed);
+    std::env::var("LEGAIA_DIAG_CAST_SEQ_END_RAND")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+}
+
+/// `LEGAIA_DIAG_CAST_SEQ_END_XP=<char>[,<char>..]`: the roster slots (`0`
+/// Vahn, `1` Noa, `2` Gala) whose experience an end film stands one short of
+/// the next level at its Done band, so the fight's reward levels them on the
+/// results frame, the engine half of the probe's `LEGAIA_XP_TO_LEVEL`. `Some`
+/// once. A harness seat.
+pub(super) fn end_film_xp_seat() -> Option<Vec<usize>> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering::Relaxed;
+    if !END_FILM_DONE.load(Relaxed) || TAKEN.load(Relaxed) {
+        return None;
+    }
+    TAKEN.store(true, Relaxed);
+    let chars: Vec<usize> = std::env::var("LEGAIA_DIAG_CAST_SEQ_END_XP")
+        .ok()?
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    (!chars.is_empty()).then_some(chars)
+}
+
+/// Mark an end film's anchor (`0` signal, `1` results frame, `2` exit, `3`
+/// field) on its first tick; `true` on that tick.
+fn end_film_mark(anchor: usize, tick: u64) -> bool {
+    END_FILM_ANCHORS[anchor]
+        .compare_exchange(
+            u64::MAX,
+            tick,
+            std::sync::atomic::Ordering::Relaxed,
+            std::sync::atomic::Ordering::Relaxed,
+        )
+        .is_ok()
+}
+
+/// `LEGAIA_DIAG_CAST_SEQ_END_PRESSES=<anchor>+<ticks>:<BUTTON>[:<hold>],..`:
+/// the pad mask an end film's scripted presses hold on `tick`, each counted
+/// from its anchor (`s` the end signal, `r` the results frame, `x` the
+/// battle's exit, `f` the field), the engine half of the probe's
+/// `LEGAIA_END_PRESSES`. A harness seat.
+pub(super) fn end_film_pad(tick: u64) -> u16 {
+    // `LEGAIA_DIAG_CAST_SEQ_BEGIN=run`: Right (Run at the round prompt) and
+    // Left (its confirm) by turns, a tap every 40 ticks until the film starts
+    // on a granted flee, the engine half of the probe's `LEGAIA_RUN_AWAY`.
+    static RUN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *RUN.get_or_init(|| std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("run"))
+        && !CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed)
+        && tick % 40 < 4
+    {
+        use legaia_engine_system::input::PadButton;
+        return if (tick / 40).is_multiple_of(2) {
+            PadButton::Right.mask()
+        } else {
+            PadButton::Left.mask()
+        };
+    }
+    type Press = (usize, u64, u16, u64);
+    static PRESSES: std::sync::OnceLock<Vec<Press>> = std::sync::OnceLock::new();
+    let presses = PRESSES.get_or_init(|| {
+        let spec = std::env::var("LEGAIA_DIAG_CAST_SEQ_END_PRESSES").unwrap_or_default();
+        spec.split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .filter_map(|word| {
+                let parsed = (|| {
+                    let (at, rest) = word.split_once(':')?;
+                    let (anchor, off) = at.split_once('+')?;
+                    let anchor = ["s", "r", "x", "f"].iter().position(|a| *a == anchor)?;
+                    let (btn, hold) = rest.split_once(':').unwrap_or((rest, "4"));
+                    let btn = legaia_engine_system::input::PadButton::from_name(btn)?;
+                    Some((anchor, off.parse().ok()?, btn.mask(), hold.parse().ok()?))
+                })();
+                if parsed.is_none() {
+                    eprintln!("cast sequence: unreadable end press '{word}'");
+                }
+                parsed
+            })
+            .collect()
+    });
+    presses
+        .iter()
+        .filter(|&&(anchor, off, _, hold)| {
+            let t0 = END_FILM_ANCHORS[anchor].load(std::sync::atomic::Ordering::Relaxed);
+            t0 != u64::MAX && tick >= t0 + off && tick < t0 + off + hold
+        })
+        .fold(0, |m, p| m | p.2)
+}
+
 impl PlayWindowApp {
     /// `LEGAIA_DIAG_DRAWS=<path>`: write this frame's textured draws as
     /// texture families.
@@ -553,9 +689,24 @@ struct CastSeqRecorder {
     /// on the same instant. The child takes its frame later
     /// (`LEGAIA_DIAG_CAPTURE_TICK`).
     begin_on_gate: bool,
+    /// `LEGAIA_DIAG_CAST_SEQ_BEGIN=run`: start on the run band's wait `0x65`,
+    /// a granted flee, as the probe's `LEGAIA_RUN_AWAY` recording does.
+    begin_on_run: bool,
     start: Option<u64>,
     done: Option<u64>,
     shots: u64,
+    /// `LEGAIA_DIAG_CAST_SEQ_END=<ticks>`: an end film. The recording runs
+    /// through the battle's end and this many ticks of the field after it,
+    /// the `st7` column carrying a battle-end state from the end signal on
+    /// (`0xE0` the stream hold, `0xE1` the rest of the load hold, `0xE2` the
+    /// results hold, `0xE3` the exit fade, `0xE4` the escape arm, `0xE8` out
+    /// of the battle and not in the field, `0xE9` the field), the probe's
+    /// `LEGAIA_END_FILM` numbering.
+    end_film: Option<u64>,
+    /// The acting seat at the end signal, held in the column from there on.
+    end_acting: Option<u8>,
+    /// `end.csv`: a row a tick from the Done band on an end film.
+    end_csv: Option<std::io::BufWriter<std::fs::File>>,
 }
 
 /// The `LEGAIA_DIAG_AUDIO_WAV` recorder's run state
@@ -941,7 +1092,7 @@ impl PlayWindowApp {
             use std::io::Write as _;
             let _ = writeln!(
                 meta,
-                "tick,st7,phase,acting,frames,c6d8,cd,yaw,c87c,fade_white,fade_age,hp0,hp1,hp2,hp3,hp4,hp5,hp6,hp7,shot,rand,drive_seek_arm,drive_poll_arm,drive_busy,fade_level,guard,cost,parts,ghosts,over,work,wash,linked,lk_stage,lk_grid,lk_bodies,lk_ghosts,lk_shadows,lk_fx,lk_sprites,lk_trails,walk,pushes,p_leaf,p_derived,d_units,d_parts,d_walker,d_extra,d_irqs,p_pushed,p_raw,p_kind"
+                "tick,st7,phase,acting,frames,c6d8,cd,yaw,c87c,fade_white,fade_age,hp0,hp1,hp2,hp3,hp4,hp5,hp6,hp7,shot,rand,drive_seek_arm,drive_poll_arm,drive_busy,fade_level,guard,cost,parts,ghosts,over,work,wash,linked,lk_stage,lk_grid,lk_bodies,lk_ghosts,lk_shadows,lk_fx,lk_sprites,lk_trails,walk,pushes,p_leaf,p_derived,d_units,d_parts,d_walker,d_extra,d_irqs,p_pushed,p_raw,p_kind,p_hud,p_builds,p_trail,p_grounded,g_terms,g_world"
             );
             let mut cam = std::io::BufWriter::new(std::fs::File::create(dir.join("cam.csv")).ok()?);
             let _ = writeln!(cam, "tick,st7,phase,pitch,yaw,trx,try,trz,fx,fy,fz,c6da,step");
@@ -974,11 +1125,18 @@ impl PlayWindowApp {
                     .ok()
                     .and_then(|v| v.parse().ok()),
                 begin_on_gate: std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("gate"),
+                begin_on_run: std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("run"),
                 dir,
                 meta,
                 start: None,
                 done: None,
                 shots: 0,
+                end_film: std::env::var("LEGAIA_DIAG_CAST_SEQ_END")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .filter(|&n: &u64| n > 0),
+                end_acting: None,
+                end_csv: None,
             }))
         }) else {
             return;
@@ -992,6 +1150,7 @@ impl PlayWindowApp {
         // before the cast never lands on its first tick.
         let mut due: Vec<(i32, &'static str)> = Vec::new();
         let mut clips: Vec<(u32, u32, u32)> = Vec::new();
+        let mut bgm_starts: Vec<u16> = Vec::new();
         let mut silent: Vec<i16> = Vec::new();
         if let Some(d) = self.session.bgm.as_ref() {
             let log = d.silent_ring();
@@ -1015,12 +1174,15 @@ impl PlayWindowApp {
                     C::RingDue(id) => due.push((i32::from(id), "ring")),
                     C::SfxNow(id) => due.push((i32::from(id), "now")),
                     C::XaClip(clip, channel, dur) => clips.push((clip, channel, dur)),
+                    C::BgmStart(id) | C::BgmStartOwned(id) => bgm_starts.push(id),
                     _ => {}
                 }
             }
         }
         let w = &self.session.host.world;
-        if w.mode != SceneMode::Battle {
+        // An end film runs on past the battle, once it has its Done band.
+        let past_battle = w.mode != SceneMode::Battle;
+        if past_battle && !(rec.end_film.is_some() && rec.done.is_some()) {
             return;
         }
         let st = w.battle_ctx.action_state;
@@ -1067,6 +1229,15 @@ impl PlayWindowApp {
                 CAST_SEQ_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
                 tick
             }
+            None if rec.begin_on_run => {
+                if st != 0x65 {
+                    return;
+                }
+                eprintln!("cast sequence: granted flee at tick {tick}");
+                rec.start = Some(tick);
+                CAST_SEQ_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
+                tick
+            }
             None if (st == CAST_BEGIN_STATE || st == HEAL_BEGIN_STATE)
                 && rec.seat.is_none_or(|s| s == acting) =>
             {
@@ -1081,7 +1252,120 @@ impl PlayWindowApp {
         if rec.done.is_none() && matches!(st, 0x50 | 0x51 | 0x5A | 0x65) {
             eprintln!("cast sequence: done band at tick {tick} (state 0x{st:02X})");
             rec.done = Some(tick);
+            if rec.end_film.is_some() {
+                END_FILM_DONE.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
         }
+        // An end film's state and seat columns from the end signal on, and
+        // its `end.csv` row.
+        let (st, acting) = if rec.end_film.is_some() && rec.done.is_some() {
+            use legaia_engine_battle::victory::VictoryPhase as P;
+            use legaia_engine_battle_vm::battle_action::BattleEndCause as C;
+            let seq = w.battle.victory.as_ref();
+            // A party wipe's way to the title: the hold is retail's modes
+            // `2` and `0x16` (the world parked on the battle under the held
+            // black), and the title is the front end's.
+            let wipe_hold = matches!(self.boot_ui, BootUiState::GameOver(_));
+            let title_up = matches!(self.boot_ui, BootUiState::FrontEnd(_));
+            let state = if wipe_hold {
+                end_film_mark(0, tick);
+                if end_film_mark(2, tick) {
+                    eprintln!("cast sequence: battle left at tick {tick} (party wipe)");
+                }
+                0xE8
+            } else if past_battle && title_up {
+                if end_film_mark(3, tick) {
+                    eprintln!("cast sequence: title at tick {tick}");
+                }
+                0xEA
+            } else if past_battle {
+                end_film_mark(0, tick);
+                if end_film_mark(2, tick) {
+                    eprintln!("cast sequence: battle left at tick {tick} ({:?})", w.mode);
+                }
+                // The return's MAIN INIT hold is still game mode `2` on
+                // retail's side: the field starts when it is spent.
+                if matches!(w.mode, SceneMode::Field | SceneMode::WorldMap)
+                    && !w.game_over
+                    && w.field_init_hold == 0
+                {
+                    if end_film_mark(3, tick) {
+                        eprintln!("cast sequence: field at tick {tick}");
+                    }
+                    0xE9
+                } else {
+                    0xE8
+                }
+            } else if let Some(seq) = seq {
+                if end_film_mark(0, tick) {
+                    eprintln!("cast sequence: end signal at tick {tick} ({:?})", seq.cause);
+                    rec.end_acting = Some(acting);
+                }
+                match (seq.cause, seq.phase) {
+                    (C::Escaped, _) => 0xE4,
+                    (_, P::Loading { .. }) if seq.side_band_request_up() => 0xE0,
+                    (_, P::Loading { .. }) => 0xE1,
+                    (_, P::Results { .. }) => {
+                        if end_film_mark(1, tick) {
+                            eprintln!("cast sequence: results frame at tick {tick}");
+                        }
+                        0xE2
+                    }
+                    (_, P::Exit { .. }) => 0xE3,
+                }
+            } else {
+                st
+            };
+            if rec.end_csv.is_none() {
+                use std::io::Write as _;
+                rec.end_csv = std::fs::File::create(rec.dir.join("end.csv")).ok().map(|f| {
+                    let mut f = std::io::BufWriter::new(f);
+                    let _ = writeln!(f, "tick,state,mode,cause,phase,hold,pose,seat,step,rand,bgm,bgm_start,fade_kind,fade_level,fade_age,round");
+                    f
+                });
+            }
+            let (phase, hold) = match seq.map(|s| s.phase) {
+                Some(P::Loading { frames_left }) => (0, i32::from(frames_left)),
+                Some(P::Results { hold }) => (1, i32::from(hold)),
+                Some(P::Exit { phase }) => (i32::from(phase), -1),
+                None => (-1, -1),
+            };
+            let row = format!(
+                "{tick},{state},{:?},{},{phase},{hold},{},{},{},{},{},{},{},{}",
+                w.mode,
+                seq.map_or_else(|| "-".to_string(), |s| format!("{:?}", s.cause)),
+                seq.and_then(|s| s.pose_id).map_or(-1, i32::from),
+                seq.map_or(-1, |s| s.pose_actor as i32),
+                w.battle.pass_step(),
+                w.rng_state,
+                w.audio.current_bgm.map_or(-1, i32::from),
+                bgm_starts
+                    .iter()
+                    .map(u16::to_string)
+                    .collect::<Vec<_>>()
+                    .join(";"),
+                // The screen fade, whatever its kind: kind, brightest
+                // channel, vsyncs since its load.
+                w.presentation.fade.as_ref().map_or_else(
+                    || "-1,-1,-1".to_string(),
+                    |f| format!(
+                        "{},{},{}",
+                        f.kind,
+                        f.rgb().into_iter().max().unwrap_or(0),
+                        f.age_vsyncs()
+                    )
+                ),
+                w.battle_mode(),
+            );
+            if let Some(f) = rec.end_csv.as_mut() {
+                use std::io::Write as _;
+                let _ = writeln!(f, "{row}");
+                let _ = f.flush();
+            }
+            (state, rec.end_acting.unwrap_or(acting))
+        } else {
+            (st, acting)
+        };
         // The shots crop and box-filter through the parity crate's compared
         // frame (`retail_compare_image`), so they need the `oracles` feature;
         // without it the recorder writes `meta.csv` / `cam.csv` only.
@@ -1220,9 +1504,9 @@ impl PlayWindowApp {
             // Both pricings of the newest push's census
             // (`BattleState::price_diag`), its derived terms in cycles.
             w.battle.price_diag.map_or_else(
-                || "-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1".to_string(),
+                || "-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,-1,,".to_string(),
                 |(n, leaf, derived, t)| format!(
-                    "{n},{leaf},{derived},{},{},{},{},{},{},{},{}",
+                    "{n},{leaf},{derived},{},{},{},{},{},{},{},{},{},{},{},{}",
                     t.units,
                     t.parts,
                     t.walker,
@@ -1230,7 +1514,41 @@ impl PlayWindowApp {
                     t.irqs,
                     w.battle.shadow_cost,
                     w.battle.push_diag.0,
-                    w.battle.push_diag.1
+                    w.battle.push_diag.1,
+                    w.battle.leaf_terms_diag.0,
+                    w.battle.leaf_terms_diag.1,
+                    w.battle.leaf_terms_diag.2,
+                    // The grounded pricing of the same census and its terms
+                    // in cycles (`grounded_cost::GroundedTerms::columns`).
+                    w.battle.grounded_diag.map_or_else(
+                        || "-1,,".to_string(),
+                        |(g, t, gw)| {
+                            let hs = w.battle.hud_surfaces.unwrap_or_default();
+                            format!(
+                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                                t.columns().map(|c| c.to_string()).join(";"),
+                                gw.actors,
+                                gw.party,
+                                gw.parts,
+                                gw.hud_packets,
+                                gw.walker.live_sweeps,
+                                gw.walker.masters,
+                                gw.walker.spawns,
+                                gw.walker.child_waits,
+                                gw.walker.advances,
+                                gw.walker.overruns,
+                                gw.walker.drawn,
+                                gw.spawned,
+                                u8::from(gw.side_band_read),
+                                gw.morph_stage[0],
+                                gw.morph_stage[1],
+                                gw.morph_stage[2],
+                                hs.panels,
+                                u8::from(hs.readout),
+                                hs.readout_numerals
+                            )
+                        }
+                    )
                 )
             ),
         );
@@ -1249,7 +1567,7 @@ impl PlayWindowApp {
                 if fresh {
                     let _ = writeln!(
                         f,
-                        "tick,st7,phase,tris_linked,tris_off,tris_culled,quads_linked,quads_off,quads_culled,objects,bodies,body_objects,ghosts,ghost_objects,grid_cells,builds,segments,trails,floor_clip,stage_linked,stage_off,stage_culled,stage_near,body_linked,body_off,body_culled,body_near,fc_kept,fc_some,fc_none,leaves"
+                        "tick,st7,phase,tris_linked,tris_off,tris_culled,quads_linked,quads_off,quads_culled,objects,bodies,body_objects,ghosts,ghost_objects,grid_cells,builds,segments,trails,floor_clip,stage_linked,stage_off,stage_culled,stage_near,body_linked,body_off,body_culled,body_near,fc_kept,fc_some,fc_none,leaves,g_census"
                     );
                 }
                 let lc = &self.session.host.battle_link_last;
@@ -1266,7 +1584,7 @@ impl PlayWindowApp {
                 };
                 let _ = writeln!(
                     f,
-                    "{tick},{st},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    "{tick},{st},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                     w.casting.module_phase,
                     p.tris_linked,
                     p.tris_off_screen,
@@ -1295,6 +1613,15 @@ impl PlayWindowApp {
                         .map(u32::to_string)
                         .collect::<Vec<_>>()
                         .join(";"),
+                    format_args!(
+                        "{};{};{};{};{};{}",
+                        p.path_cycles,
+                        p.groups,
+                        u.grounded.draw_cycles,
+                        u.grounded.decode_cycles,
+                        u.grounded.shadow_builds,
+                        u.grounded.ghost_draws
+                    ),
                 );
             }
         }
@@ -1867,7 +2194,17 @@ impl PlayWindowApp {
         let _ = rec.sfx.flush();
         let _ = rec.silent.flush();
         let _ = rec.xa.flush();
-        if rec.done.is_some_and(|d| tick >= d + rec.tail) || rec.shots >= rec.max {
+        // An end film stops its length past the field's first tick, or past
+        // an exit no field follows (a wipe's game over).
+        let end_over = rec.end_film.is_some_and(|n| {
+            let at = |i: usize| END_FILM_ANCHORS[i].load(std::sync::atomic::Ordering::Relaxed);
+            match (at(2), at(3)) {
+                (_, f) if f != u64::MAX => tick >= f + n,
+                (x, _) if x != u64::MAX => tick >= x + 600 + n,
+                _ => false,
+            }
+        });
+        if rec.done.is_some_and(|d| tick >= d + rec.tail) || rec.shots >= rec.max || end_over {
             let _ = rec.meta.flush();
             let _ = rec.cam.flush();
             let _ = rec.body.flush();
@@ -1976,12 +2313,45 @@ pub(super) static GATE_RAND_SEAT: std::sync::atomic::AtomicU64 =
 impl PlayWindowApp {
     /// Seat the world stream on the word the audio recorder's gate left
     /// pending (`LEGAIA_SEAT_GATE_RAND`), once, ahead of the tick after the
-    /// gate. A play host never sets it.
+    /// gate, and drop the seed's melee amounts with it: from here the cast's
+    /// hits are their own rolls on that stream. A play host never sets it.
     pub(super) fn seat_gate_rand(&mut self) {
         let pending = GATE_RAND_SEAT.swap(0, std::sync::atomic::Ordering::Relaxed);
         if pending >> 32 != 0 {
             self.session.host.world.rng_state = pending as u32;
             eprintln!("audio wav: gate rand seated {:#010x}", pending as u32);
+            // The seed's melee amounts are the pushes the state's damage ring
+            // held, hits retail landed before the state. Past the gate the
+            // replay has spent the ones it was going to, and what is left
+            // would price the next string: `noa_levelup_fight_pre` carries
+            // Noa's total of `19`, and Vahn's three hits after the gate took
+            // `18`, `0` and `1` of it where their own rolls, on the state's
+            // stream, are `23`, `15` and `23` and kill as retail's do.
+            let battle = &mut self.session.host.world.battle;
+            battle.forced_melee_hits.clear();
+            battle.forced_melee_total = None;
+            battle.forced_melee_own_clip = None;
+            // `LEGAIA_SEAT_GATE_HP=<hp>,<hp>,..`: each seat's HP `+0x14C` as the
+            // state holds it (`audio-pcm.py`, `-1` for no actor). The seed
+            // stands the fight on the state's HP and then replays the action
+            // the state stands in, so a string the state's HP already carries
+            // is taken off a second time: Gobu Gobu stood on `38` at
+            // `noa_levelup_fight_pre`'s gate where the state reads `57`, and
+            // the next string's third hit skipped the block roll's two draws
+            // (`target[+0x0] < hp`, `0x801EC5D0`) that retail's made.
+            if let Ok(list) = std::env::var("LEGAIA_SEAT_GATE_HP") {
+                let world = &mut self.session.host.world;
+                for (i, hp) in list.split(',').map(|v| v.trim().parse::<i32>()).enumerate() {
+                    let (Ok(hp), Some(a)) = (hp, world.actors.get_mut(i)) else {
+                        continue;
+                    };
+                    if hp > 0 && a.active && a.battle.hp > 0 && i32::from(a.battle.hp) != hp {
+                        eprintln!("audio wav: gate hp seat {i}: {} -> {hp}", a.battle.hp);
+                        a.battle.hp = hp as u16;
+                        a.battle.liveness = a.battle.hp;
+                    }
+                }
+            }
         }
     }
 }

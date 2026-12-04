@@ -158,7 +158,17 @@ impl FinishCountdown {
             .map(|(sprite, words)| {
                 let mut state = ActorState::new();
                 state.pc = 2;
-                state.wait_timer = 0;
+                // The seater runs the new part's program once itself
+                // (`jal 0x80023070` at `0x80021DC0`, `FUN_80021B04`), ahead
+                // of the frame's part tick: the setup ops and the delay's
+                // `WAIT` are the spawn's, so the delay counts from the spawn
+                // frame's own tick.
+                state.wait_timer = -1;
+                let mut host = PartHost {
+                    drawn: None,
+                    cue: None,
+                };
+                let _ = actor_tick(&mut host, &mut state, words, 64);
                 FinishPart {
                     sprite: *sprite,
                     words: words.clone(),
@@ -242,5 +252,56 @@ impl FinishCountdown {
             self.phase = 0;
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A countdown part's program with `delay` and `cue`, in the shape the
+    /// four retail programs share (the module docs' listing).
+    fn program(delay: u16, cue: u16) -> Vec<u16> {
+        let draws = [0x0018, 3, 0x0020, 2, 0, 0x0009, 0, 0x0019];
+        let mut w = vec![0xFFFF, 0, 0x000C, 0, 0, 0, 0, 0, 0x000D, 0x0400, 0x000F, 0];
+        w.extend([0x0009, delay, 0x0000, 0, 0, 0]);
+        w.extend(draws);
+        w.extend([0x001D, cue, 0x000D, 0]);
+        w.extend(draws);
+        w.extend([0x000F, 0, 0x000D, 0xFC00]);
+        w.extend(draws);
+        w.push(0x0008);
+        w
+    }
+
+    /// The run (a game frame, three vsyncs) each cue is stored on, the spawn
+    /// run being run `0`.
+    fn cue_runs(parts: &[(u16, Vec<u16>)]) -> Vec<(u32, u16)> {
+        let mut fc = FinishCountdown::new(parts);
+        let mut out = Vec::new();
+        for vsync in 0..400u32 {
+            for c in fc.step().cues {
+                out.push((vsync / u32::from(RUN_VSYNCS), c));
+            }
+        }
+        out
+    }
+
+    /// The seater's own run takes the setup ops and the delay's `WAIT`, so
+    /// the `3` stores its cue four runs after the run that spawned it, as a
+    /// retail film reads it (the frame the wipe accumulator holds `36`), and
+    /// the other three follow `16`, `17` and `17` runs apart.
+    #[test]
+    fn the_countdown_cues_count_from_the_spawn_frame() {
+        let parts = vec![
+            (0x17, program(150, 0x206)),
+            (0x18, program(100, 0x207)),
+            (0x19, program(50, 0x208)),
+            (0x1A, program(0, 0x209)),
+        ];
+        assert_eq!(
+            cue_runs(&parts),
+            [(4, 0x209), (20, 0x208), (37, 0x207), (54, 0x206)]
+        );
     }
 }

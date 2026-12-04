@@ -60,7 +60,9 @@ Each side writes its talk state too: retail's dialogue byte `*(0x801C6EA4) + 0x6
 
 A state saved inside a record's `4A` wait seats the wait as far along as retail's `+0x54`, not past it (`ScriptGate::seat_wait`): the gate meets a wait once the engine's count reaches retail's, and the count climbs by the frame step, so at step `4` it stood up to three past and the wait ran out a game frame early (`concend_field_door_hop`'s `P2[0]` `4A 78`, which bound flat `8`'s clip `26` at vsync `73` against retail's `77`; clip rows off retail `227` to `0`). A harness seat; `LEGAIA_RC_NO_WAIT_SEAT=1` keeps the engine's count.
 
-The film seats each placed object's collision-exempt bits `+0x10 & 3` where the state's RAM holds them (`RetailObs::object_exempt`, `World::seed_object_prop_exempt`): a door the state holds open (`mei_house_door_pcsx`, `0x08008881`, its clip at the open end) stops blocking from the first step. Seated solid, the film's first step struck it and ran its record before retail's walk-on. A harness seat; `LEGAIA_RC_NO_EXEMPT_SEAT=1` keeps the seed's.
+The film seats each placed object's script-owned collision-exempt bit `+0x10 & 1` where the state's RAM holds it (`RetailObs::object_exempt`, `World::seed_object_prop_exempt`): a door the state holds open (`mei_house_door_pcsx`, `0x08008881`, its clip at the open end) stops blocking from the first step. Seated solid, the film's first step struck it and ran its record before retail's walk-on. A harness seat; `LEGAIA_RC_NO_EXEMPT_SEAT=1` keeps the seed's.
+
+Bit 1 of the same word is left alone. It is the visibility cull `FUN_801D79E8` rewrites every actor tick, so in a state it says where the camera's window stood, not what the door is doing: `s4_rimelm_door_transition` holds the house's inner door (`town01` record 32) at `0x08008882` from the street, and retail's word reads `0x08008880` from the vsync the outer door's warp lands. Seated with the bit, the inner door never blocked or touched again, and the film walked the player through it to the far wall where retail takes the warp back out at vsync `286`.
 
 The film seats every drawn actor's clip cursor where the state's RAM holds it (`RetailObs::object_clips_ram`, through `World::seed_object_prop_clip`), so the columns compare how each pose moves from retail's own phase; `LEGAIA_RC_NO_CLIP_SEAT=1` leaves the seed's phases. A placement the state holds on another clip than the seed's entry bound is bound to the state's clip first: `town01`'s ambient villagers stand on their standing move `11` in the state while the entry bound their walk `12`, and the cursor seat skipped them.
 The clip is the actor's move request `+0x5C`, and an ambient stream's VM holds its own copy of that word, so the seat writes the copy too (`World::script_npc_move`): left on the seed's request, the stream's next tick asked for the seed's move and the anim consumer took the seated clip back. `retock_innkeeper_talk_open`'s innkeeper (flat `50`) holds retail's clip `8` under the open talk on the seat, where the seed's stream rebound its `9` a tick in (clip rows off `299` to `0`).
@@ -109,6 +111,63 @@ They key them off the edge the menu reads (`BootSession::pause_menu_edge` after 
 The session's own menu step keys the blip by the same rule (`field_menu_dispatch::pause_frame_blip`, read back with `BootSession::take_pause_menu_blip`), and the film puts it in the column with a confirm for an open that is not the field VM's, where retail's ring carries them (`LEGAIA_RC_NO_MENU_CUES=1` leaves them out).
 The menu films from `town01_field_card_boot` and `conc_field_card_boot` pair every retail push on its vsync, the open's `0x20` included, and a Down under the open wipe sounds on neither side.
 
+## The music's columns
+
+`--audio` scores the score. The cue ring says what a script asked for; these columns say what the driver did with it and with the music around it: a track swap's walk, a door's close and re-attach, the first note of the new track, a side-band bank load.
+
+```bash
+scripts/ci/walk-film.py korout_field_door_hop --pad 5-200:UP --frames 700 --audio
+scripts/ci/field-sound-films.py --iso <scratch disc> --out captures/films/field-sound   # the committed set
+```
+
+| Side | Columns | Read from |
+|---|---|---|
+| Retail | `scene`, `word`, `req`, `loaded`, `sflags`, `stage` | the scene name `0x8007050C`, the track word `0x8007BAC8`, the swap poller's pair `0x8007BAB8` / `0x8007BA9C`, the sound flags `0x8007B750`, the poller's stage `gp+0x744` |
+| Retail | `f_open`, `f_flags`, `f_off`, `f_vol` | the field-BGM source `0x8007052C` `+0x8`, and its libsnd sequence's play flags `+0x98`, read offset and volume `+0x58` |
+| Retail | `mv`, `cv` | the sounding voice records (`0x801CDB50 + i * 0x36`, `+0x6` non-zero) as two 24-bit masks, the score's and the cue slot's (owner `+0x10 == 0x21`) |
+| Retail | `side_req`, `side_ack`, `side_stage` | the side-band pair `0x8007BABC` / `0x8007BAA0` and its stage `gp+0x748` |
+| Retail | `pager` | the field pager's state word `_DAT_801F2734` |
+| Engine | `word`, `track`, `playing`, `swap`, `vol` | the host's track word, the director's attached track and its sequence's volume, the swap walk in flight |
+| Engine | `mk`, `ck`, `mv`, `cv`, `fired` | the tick's key-ons and the sounding voices by bus, and the cue ids the scheduler keyed |
+| Engine | `side_req`, `side_ack` | `World::side_band_pair` |
+| Engine | `pager` | the typing box's window phase as that state (`WindowPhase::retail_state`), `1` with no box |
+
+The engine side opens its session with the hosts' audio director behind a detached output (`LEGAIA_RC_WALK_AUDIO`), settles it as the audio sweep settles one, and steps the audio frame once a tick (`audio_sweep::film_frame`), pulling one video frame of samples through the mix so the sequencer and the voices run on their own clock. Without the flag the film runs as before and the engine's music columns read `-1`.
+
+The report pairs edges, each retail edge with the engine's nearest of the same kind:
+
+| Edge | Retail | Engine |
+|---|---|---|
+| `word` | the track word changes | the host's word changes |
+| `swap` | requested and loaded part | the swap walk opens |
+| `close` | the source's open word falls | the attached track goes |
+| `attach` | the source open with its sequence's play flag up | the attached track changes |
+| `key` | the first new score voice after an attach | the first key-on on the score's bus after one |
+| `stop` | the source stays open and its sequence stops | the attached track stops playing |
+| `side` / `ack` | the side-band pair parts and levels | the same pair |
+| `amb_on` / `amb_off` | any of cue voices `16..21` sounding for six vsyncs, a placed emitter's loop | the same voices on the cue bus |
+| `cuekey` | a cue-slot voice record newly sounding | key-ons on the cue bus |
+
+Retail's attach is the play flag and not the open word: the poller opens the source on its install pass and plays it on the next ([audio](../subsystems/audio.md#the-swap-takes-a-settle-and-a-read)), and pairing the open with the engine's attach hides a frame. A cue-slot record drops for a vsync and returns inside one cue, so a bit that was up within the last three rows is the same key. A retail cue with no ring push on the engine's side pairs with the scheduler's key of that id, and the cue column is read sixteen vsyncs past the field's end, where the battle-start cue lands.
+
+Two stretches are left out of the pairing. What the field init does inside its load (the word and the side-band request its entry slice stores, the poller's pairs parting and levelling, all in game mode `2`) is one black hold on screen, so only the close, the attach and the first key are paired there. And a film that runs on into a fight is scored up to the vsync retail leaves the field's modes (`2`, `3`, the menu overlay's `0x17`): the battle's own cues ride another queue.
+
+A film paged with a Cross mash reads a dialogue's pace as well as its sound: a box the engine closes a few vsyncs sooner takes the mash's earlier press, so the offset of every cue behind it steps by the mash period. Read a boxed film's cue order and count first, and its offsets against the last box.
+
+[`film-sets/field-sound.txt`](../../scripts/ci/film-sets/field-sound.txt) names the set and [`field-sound-films.py`](../../scripts/ci/field-sound-films.py) runs it, the retail side cached under `captures/film-retail/field-sound/`. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (`close`, `stop`, `attach`, `key`), the script-side ones (`word`, `swap`, `side`, `ack`) and the emitter's (`amb_on`, `amb_off`) the same way.
+
+What the set shows:
+
+- **A committed swap plays three passes after its commit.** `kor5` `P2[5]` closes the old track on vsync `41`, opens the source on `47` and plays on `50` at frame step `3`; `garmel`'s pre-Songi commit closes on `32` and plays on `38` at step `2`. The engine's attach reads `0` on both and its first key-on `-1`.
+- **A mid-scene side-band load is counted in game frames.** `nilboa`'s Delilas intro requests `2093` on vsync `313`: its opening passes fall on frames of `4`, `3` and `3` vsyncs, the read runs `323..379`, and the acknowledge lands on `383`, `70` vsyncs after the store. The record behind its barrier then stores the track word on `395` and rings its hop cues on `603` and `605`; the engine reads `-1`, `0`, `0` and `0`.
+- **A walked door that restarts the music fades it under the load.** `korout` into `kor`: mode `2` on `105`, the sequence's volume stepping `107 -> 1` from `108` to `214`, the source closed on `235`, the new track playing on `291`, its first key on `307`, the side-band bank acknowledged on `345` and mode `3` on `346`. The engine's volume walks the same steps and its close reads `-6`, the door's own walk-out; its attach waits for the first frame (`+49`), since the entry's slice runs behind the hold.
+- **A door behind sub-op 6 changes no sound.** `map01`'s Genesis Tree record into `vozz` and `koin2`'s door into `kor` cross their load with the source open and playing on both sides, and neither side closes, attaches or keys.
+- **A boxed beat keeps the pager's pace.** With the pager's rest and press laws ([mes](../formats/mes.md#between-two-boxes-the-collapse-and-the-rest)) `garmel`'s pre-Zeto cue rings on retail's vsync and its commit three off, `kor5`'s late cues eight off, and a three-page town talk reaches every page wait within a vsync over three talks. What a mash still amplifies is a frame of phase ahead of a box: `nilboa`'s intro resumes its record a frame early after the hop's landing (clip change on `663` against `665`), and every cue behind the next box reads a mash period or more early.
+- **An inn stay stops and replays its track.** `retock`'s stay arms the timed release on vsync `142`: the volume walks `107 -> 16`, the sequence stops on `240`, replays on `356` and keys its first chord on `372`. The engine's stop and replay read `-6` and `-5` (retail's last five frames before the stop run four vsyncs each under the rest cue's CD seek, and the release counts the step) and its first chord `-6`, the header's lead-in.
+- **A placed emitter follows the player through a door.** Rim Elm's shore loop (cue voices `18..20`) falls silent on vsync `32` as the player walks into a house, and the engine's within a vsync of it.
+- **A rolled fight stores its start cue in the intro.** `karisto_sol_pre_encounter` leaves mode `3` on vsync `39` and stores `0x1F` on `46`; the engine's intro stores it on `43`. The film reads the engine's battle cue queue while the intro owns the frame, since that cue rides it and not the ring.
+- **A chest, a picker confirm and a shop's cancel ring on retail's vsync** (`chest_open_trace_pcsx` `0x2D` and `0x2C`, `retock_inn_stay_prompt` `0x20`, `shop_arms_root_retock_retail` `0x37`): offset `0` each. The shop's cancel is Circle; Triangle closes it in the port only.
+
 The first pass differs by construction: a state saved mid-walk has one more
 pass of the old pad queued, as `kor3_field_route_walk`'s first row does.
 
@@ -150,7 +209,16 @@ not a finding by itself; a placement off retail from the first row is.
 - A record's wait restarts when a player leg it armed lands. `tower_field_walk`'s lift glides the player, fades and waits `4A 3C`; retail moves the player `60` vsyncs after the glide lands, not after the fade begins, the landing clearing the record's `+0x54` ([script-vm](../subsystems/script-vm.md#0x37--0x41--0x47-yield-family-motion-ops)). The engine lands the move on retail's vsync: player position off `16` vsyncs, camera `101`, `rng` `52` of `150`.
 - A talk stands every deferring wanderer, as retail's does, not only the talker, so under an open box the rest neither walk nor draw; with the player engaged for the whole run ([motion-vm](../subsystems/motion-vm.md#the-0x8a-byte-is-a-suppression-mask-not-an-enable)) `retock_innkeeper_talk_open`'s `rng` agrees `150` of `150` and `retock_inn_stay_prompt`'s `150` of `151`, and over the idle set the placement rows off retail's heading read `7449` (`13452` holding the talker alone), off its seat `8607` (`15950`).
 
-- Field placements stand still under the battle intro. Its init rebuilds the actor lists and stores game mode `9` (`FUN_801CE8CC`), so no placement's driver `FUN_8003BC08` runs until the fight. `rim_elm_queen_bee_battle` (interpreter film) holds the seed `0xE49D91B4` from the intro's seeding (vsync `92`) to the battle's first draw (`234`); the engine's wanderers stand still through that window too (drawing, they would draw twenty times and open the fight on another seed), so it opens on retail's. What still parts is the opening: the engine's intro starts at the trigger, where retail spends six vsyncs in mode `8` loading the intro overlay, and its battle draws `14` at entry and one a pass after, where retail draws one before mode `21` and four some thirty vsyncs later.
+- Field placements stand still under the battle intro. Its init rebuilds the actor lists and stores game mode `9` (`FUN_801CE8CC`), so no placement's driver `FUN_8003BC08` runs until the fight. `rim_elm_queen_bee_battle` (interpreter film) holds the seed `0xE49D91B4` from the intro's seeding (vsync `92`) to the battle's first draw (`234`); the engine's wanderers stand still through that window too (drawing, they would draw twenty times and open the fight on another seed), so it opens on retail's. What still parts is the opening's clock and one seat in its order.
+  The engine's intro starts at the trigger, where retail spends six vsyncs in mode `8` loading the intro overlay, and its fight opens at once, where retail's stands on the battle load from mode `21` (vsync `235`) to its first steady pass at `363`.
+  A `--rand-callers` recording of the state lists retail's draws through that load: the species order (`ra` `0x80055CE4`, vsync `233`), four frame-driver discards (`0x80046D34`, `263..267`), the idle phases (`0x8005154C` once and `0x800518D8` four times, `277` and `318`) and the formation roll (`0x80051EF0`, `0x80051F14`, `0x80051F6C`, `361`).
+  The engine deals the same nine setup words in one tick and stands on retail's seed at its first steady pass (`0xD3638576` on both).
+  It gets there with the round's five initiative rolls already drawn, though: retail rolls them (`0x801DA7F8`) on the round-start pass at `545`, behind that pass's discard and ahead of the pick's tie draw (`0x801DAD14`), and has run four discards under the load that the engine has not.
+  The two cancel at the first steady pass and the keys are rolled off other words; the engine also runs `96` intro passes to that round start where retail runs `91` after its four. Grade `capture`.
+  The four discards are the sweep's own passes, not the load's: the frame driver draws at the head of every pass (`0x80046D2C`) and seats the fight on its first pass at entry counter `0x84` or more (`jal 0x800513f0` at `0x80046F74`), so the loader's words stand behind the discards of the passes that open at `0x80`, `0x82`, `0x83` and `0x84`.
+  The pass the engine runs over is the back attack's: state `0x0B`'s `ctx[+0x290] == 1` arm runs the sweep and the seeder on the pass its timer expires (`0x801D0E78..0x801D0E8C`), where the plain arm stores `0x14` and seeds a pass later (`0x801D0ED8`). Grade `disassembly`.
+  With the three in (the loader's words behind the discards, the seeder at the round start, the back attack on the expiry pass) the engine draws this state's stream site for site through the first round's picks.
+  Two other entries say why that is not yet a rule the engine can keep: the count of discards ahead of the loader is the first pass's step, which is whatever the transition's last frame left (`vozz_genesis_tree_songi` opens on `4` and draws two, a `noaru` random fight on `1` and draws five), and the count of sweep and name-hold passes is the fight's frame step, which retail runs at `3` for some thirty passes after the load on a party of three (`63` passes to the round start on both) where the engine runs `2` (`77`). Grade `capture`.
 - A record waiting on a player leg moves on the pass after the leg lands. The runner steps the record ahead of the walk kernel in the object's tick (`FUN_8003BC08`: runner at `0x8003BD34`, kernel at `0x8003BD50`), so on the landing pass it still finds the leg in flight. `tower_field_walk`'s lift record walks the player, lands and walks him on; resumed on the landing pass, each later leg would start a pass ahead of retail's. The engine resumes it on the next pass, and the player stands on retail's position on every vsync of the film.
 - The camera reads the locked player's let-through (`0x1F800394 & 0x10000`) as the player's tick saw it. `FUN_801D1344` tests it at `0x801D1704` and pins the focus onto the carried player before the objects' records run, so the record's `2F 10` on the pass after the last leg lands (vsync `215`, recorded on retail) still leaves the focus on the landing. Read live after the slice, the focus would stop a pass short for good: `tower_field_walk`'s camera rows off retail read `2` (`101` read live), the two the post-warp snap leaves (the record snaps on the player before the kernel steps him that pass).
 
@@ -205,12 +273,11 @@ The retail recorder writes the pacer's side of each vsync (`ring_cur`, the slot 
 | `0x801D371C`, `0x801D4600` | the move-VM extension `FUN_801D362C`: an ambient part's random operand | one an op |
 | `0x80038C74`, `0x80039080` | the scripted-motion VM `FUN_80038158`: a wanderer's stream | one a decision |
 
-Every film that parts before its end parts on one of three causes, read off that probe at the first parted pass:
+Every film that parts before its end parts on one of two causes, read off that probe at the first parted pass:
 
 | Cause | Films | Kind |
 |---|---|---|
 | A wanderer's stream on another phase than the state's: flat `21` stands under its prologue's turn `38 80 3C` at the save (`+0x54` at `39` of `60`) and its stream defers to it ([below](#a-turn-in-flight-at-the-save)) | `doman_field_card_boot` | engine (the turn) and seat |
-| A scene load the engine answers in the pass that departs: the last world-map pass, the new scene's entry draws and its first pass land on one tick, where retail reads the scene for `45` vsyncs between them | `son_arrival_from_doman` | engine (load timing) |
 | The measured step changing inside the film | `korout_field_door_hop`, `field_walled_collision_pin` | retail's frame time |
 
 `koin6_field_route_walk` and `balden_field_route_walk` parted on the tick order inside the pass: the ambient parts are walked before the placements ([field-ambient-fx](../subsystems/field-ambient-fx.md#the-part-pool-and-the-halted-part-free)), and with the parts ticked after them each wanderer drew the value retail hands a part. Both now agree to their ends (`13` to `91` of `91`, `58` to `150` of `150`), and every placement in both holds retail's heading and seat for the whole film.
@@ -222,7 +289,7 @@ Three more parted on the ambient parts. A spawner part's op `0x25` child runs it
 Two more parted on the fog pool's seat, each a history the state holds and the seed had not taken:
 
 - **The camera offset.** The fog walk takes the smoothed camera offset `_DAT_8007BCAC` off a record's height before the player-box test that ages it twice (`FUN_8003F3FC`, `0x8003F64C..0x8003F710`). The seed's short settle left the offset on the per-scene initialiser's `0x3C`, still easing down, while `teien_field_run` holds `0`; slot `79`, at height `-112` under the standing player, missed the box, aged at half retail's rate and stayed up a pass longer, so the pool was full when retail's spawner seated a point. The film seats the word (`RetailObs::fog_offset`; `LEGAIA_RC_NO_OFFSET_SEAT=1` keeps the seed's), and the film agrees from `38` to `100` of `101`.
-- **The record in flight.** The walk clears a record's alive byte `+5` at `0x8003F734`, after its age and drift are stored, and ORs each half's on-screen result back in (`0x8003F79C`, `0x8003F7DC`); a record left down goes back on the free stack at `0x8003F800`. An allocated record with the byte down is the one the walk was drawing at the save (`retail_fog_in_flight`). `son_arrival_from_doman` holds slot `52` that way, the live word at `46`, the walked survivors below it; read by its alive byte, the seat dropped it, and the engine's pool ran one short of retail's cap. The seat now lists it, walked, and the film agrees from `4` to `13` of `17`, parting on the load in the table above.
+- **The record in flight.** The walk clears a record's alive byte `+5` at `0x8003F734`, after its age and drift are stored, and ORs each half's on-screen result back in (`0x8003F79C`, `0x8003F7DC`); a record left down goes back on the free stack at `0x8003F800`. An allocated record with the byte down is the one the walk was drawing at the save (`retail_fog_in_flight`). `son_arrival_from_doman` holds slot `52` that way, the live word at `46`, the walked survivors below it; read by its alive byte, the seat dropped it, and the engine's pool ran one short of retail's cap. The seat now lists it, walked, and the film agrees from `4` to `13` of `17`, up to the scene load ([the rand ratchet](#the-rand-ratchet) counts across it).
 
 The pass clock is the cause only in the last row: with the ring seated, every other film whose emitter draws each pass opens its passes on retail's vsyncs up to the pass it parts on.
 
@@ -265,8 +332,10 @@ Each side's word column is reduced to its changes, one entry a draw burst. Up to
 three leading entries are dropped from either side, which absorbs the vsync inside its
 frame the state was saved on, and the entries are compared in order up to the first
 that differs: `agree` is that run's length, `draws` the retail film's entries. A film
-that agrees to its end reads `agree == draws`, or one short when retail's last vsync
-drew.
+that agrees to its end reads `agree == draws`. The engine film is ticks `0..frames-1`
+against retail's vsyncs `1..frames`, so a draw on retail's last vsync has no engine row
+to meet: a run that uses the engine's film up counts the retail entries past its last
+tick.
 
 A retail entry its own game frame moves on from agrees when that frame's closing entry
 matches the engine's. Its vsync read the word while the frame's pass was still drawing:
@@ -275,6 +344,19 @@ the next entry falls in the same frame (the pacer ring cursor `cursor` unchanged
 walk's one draw lands on vsync `12`. The engine runs a frame's pass on the tick that
 opens it and writes the word after it, so the entry has no engine counterpart; the
 film's words agree with retail's to its end (`146` of `146`).
+
+The entries a scene change folds together agree the same way. Retail's departing
+frame draws its pass and stores game mode `2`; the field init then draws the new
+scene's entry spawns some tens of vsyncs into its reads (`doman_arrival_from_korb2`
+at vsync `143`, `87` after the departure at `56`), with nothing else running between.
+The engine loads the destination on the tick that departs and holds the init's vsyncs
+after it, so the departing pass and the entry draws land on one tick, and only the
+init's closing word has an engine counterpart: a run of retail entries read under mode
+`2` agrees when its last matches the engine's entry. `s2_rimelm_town01` and
+`son_arrival_from_doman` agree to their ends that way (`18` of `18`, `17` of `17`),
+and so does `doman_arrival_from_korb2` (`22` of `22`), whose first pass in `doman`
+draws on the vsync the scene opens on
+([field-ambient-fx](../subsystems/field-ambient-fx.md#mechanism-4---the-ambient-particle-emitter)).
 
 A baselined film fails `--check` when its `agree` falls, or when it produces no
 engine film. A cached state the engine writes no film for (one saved inside a scene

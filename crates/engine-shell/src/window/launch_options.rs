@@ -5,6 +5,11 @@
 use super::*;
 use legaia_engine_cheats::cheats::WorldCheats;
 
+/// One `LEGAIA_SEAT_BODY_PAIRS` entry: `(slot, x, z, y)`, the body pair
+/// `+0x3C` / `+0x40` and, when the capture carries it, the display height
+/// `+0x3E`.
+pub type BodyPairSeat = (usize, i16, i16, Option<i16>);
+
 /// The launch's fidelity switches: which of the port's enhancements this
 /// session runs with. One value, so "retail-faithful" has one definition on
 /// the command line ([`Self::retail`], the `--retail` flag) instead of a
@@ -650,6 +655,17 @@ pub struct ScreenshotConfig {
     /// stood on the capture frame (`World::seed_player_clip`); `<record>` is
     /// `0` for a party-bank clip, `1` for a scene record.
     pub seat_player_clip: Option<legaia_engine_capture::field_seeds::ObjectClipSeed>,
+    /// `LEGAIA_SEAT_CARRIED_PLAYER=<x>,<y>,<z>`: where the displayed frame
+    /// stands a player a script is carrying
+    /// (`legaia_parity::retail_compare::retail_carried_player_seat`), written
+    /// over the player's position on the capture frame
+    /// (`World::seed_carried_player_seat`).
+    pub seat_carried_player: Option<(i16, i16, i16)>,
+    /// Where the engine's own run stood the player before the carried seat
+    /// moved it for the frame: put back ahead of the next tick, so the record
+    /// that carries the player, and a gate that waits on its leg, run on from
+    /// the engine's pass and not from the displayed one.
+    pub carried_player_restore: std::cell::Cell<Option<(i16, i16, i16)>>,
     /// `LEGAIA_SEAT_MORPHS=<fields>`: a retail state's live VDF morph
     /// envelopes (`legaia_parity::retail_compare::retail_morphs`), written
     /// over the engine's on the capture frame (`World::seed_field_morph`).
@@ -880,10 +896,12 @@ pub struct ScreenshotConfig {
     /// frame, which a film never reaches), a spell film's from retail's cast
     /// begin on the engine's (the replay's fresh fight idled them on its own
     /// phases). Loops only. Taken once.
-    /// `LEGAIA_SEAT_BODY_PAIRS=slot:x:z,...` (a `--physical` film): every
+    /// `LEGAIA_SEAT_BODY_PAIRS=slot:x:z[:y],...` (a `--physical` film): every
     /// body's pair `+0x3C` / `+0x40` as the state's RAM holds it, on engine
-    /// slots, seated on the gate with the clips. Taken once.
-    pub seat_body_pairs: std::cell::Cell<Option<Vec<(usize, i16, i16)>>>,
+    /// slots, seated on the gate with the clips, and its display height
+    /// `+0x3E` when the entry carries one (a body a module hid before the
+    /// state keeps the trio it last drew with). Taken once.
+    pub seat_body_pairs: std::cell::Cell<Option<Vec<BodyPairSeat>>>,
     pub cast_seq_seat_clips:
         std::cell::Cell<Option<Vec<legaia_engine_capture::clip_cursors::ClipCursorSeed>>>,
     /// `LEGAIA_CAPTURE_RETAKE_ENTRY=1`: a monster's capture-band gate under
@@ -968,6 +986,15 @@ pub struct ScreenshotConfig {
     /// taken once.
     pub seat_effect_children:
         std::cell::Cell<Option<Vec<legaia_engine_core::world::EffectChildSeed>>>,
+    /// `LEGAIA_SEAT_EFFECT_MASTERS`: a captured state's live effect-pool
+    /// masters as its RAM held them (an empty list included), stood in the
+    /// engine's pool with [`Self::seat_effect_children`] when a
+    /// `LEGAIA_DIAG_CAST_SEQ_BEGIN=gate` film lets go of its drive
+    /// (`World::install_effect_master_snapshot`); taken once. A film's seat
+    /// (`cast-sequence.py --physical`): the children a master still owes
+    /// come out of the walker on the frames after the state.
+    pub seat_effect_masters:
+        std::cell::Cell<Option<Vec<legaia_engine_core::world::EffectMasterSeed>>>,
     /// `LEGAIA_SEAT_BATTLE_CLIPS=slot:clip:cursor,...`: each body's playing
     /// clip cursor as the capture held it, landed on the capture frame
     /// ([`legaia_engine_capture::clip_cursors`]).
@@ -1816,6 +1843,13 @@ impl ScreenshotConfig {
                     .first()
                     .copied()
             }),
+            carried_player_restore: std::cell::Cell::new(None),
+            seat_carried_player: std::env::var("LEGAIA_SEAT_CARRIED_PLAYER")
+                .ok()
+                .and_then(|v| {
+                    let mut it = v.split(',').map(|n| n.trim().parse::<i16>());
+                    Some((it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?))
+                }),
             seat_object_flags: std::env::var("LEGAIA_SEAT_OBJECT_FLAGS")
                 .map(|v| {
                     v.split(',')
@@ -1900,6 +1934,7 @@ impl ScreenshotConfig {
                                 f.next()?.parse().ok()?,
                                 f.next()?.parse().ok()?,
                                 f.next()?.parse().ok()?,
+                                f.next().and_then(|y| y.parse().ok()),
                             ))
                         })
                         .collect()
@@ -2009,6 +2044,11 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_SEAT_EFFECT_CHILDREN")
                     .ok()
                     .map(|v| legaia_engine_capture::effect_children::effect_children_from_env(&v)),
+            ),
+            seat_effect_masters: std::cell::Cell::new(
+                std::env::var("LEGAIA_SEAT_EFFECT_MASTERS")
+                    .ok()
+                    .map(|v| legaia_engine_capture::effect_children::effect_masters_from_env(&v)),
             ),
             seat_ghost_ring: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_GHOST_RING")

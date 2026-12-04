@@ -76,7 +76,7 @@
   <div class="cli"><code>./asset tmd-scan extracted/PROT --out extracted/tmd_scan</code></div>
   <div class="cli"><code>./tmd dump-obj extracted/tmd_scan/&lt;entry&gt;/raw_off&lt;HEX&gt;.tmd --out mesh.obj</code></div>
   <p><code>dump-obj</code> writes exactly one file, at the path you give it - no extension is appended, so name it <code>.obj</code> yourself. Every object in the TMD becomes an <code>o object_NNN_...</code> group inside that one file, carrying vertices <em>and</em> faces decoded through the Legaia-specific primitive walker.</p>
-  <p class="hint"><code>tmd info</code> prints a <code>psx-walk: FAIL</code> line on every valid Legaia TMD - that is the diagnostic confirming the file is the Legaia variant rather than a standard PsyQ TMD, not an error.</p>
+  <p class="hint"><code>tmd info</code> prints <code>psx-walk: n/a</code> on every valid Legaia TMD: the stock PsyQ walk is expected to fail on the Legaia variant, and it is not an error (<code>tmd probe</code> shows the detail).</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/tmd.html">Legaia TMD</a>
@@ -94,7 +94,7 @@
   <p>To <em>edit</em> a monster, <code>--dump-block</code> writes one monster's whole decoded block (stat record + name + mesh + animations) to a file and <code>--write-block</code> re-packs your edited copy into the archive in place - no slot-offset or LZS math. To do the same directly against a disc image (with a shareable PPF out the other end), use <code>legaia-patcher monster-block</code> instead (<a href="modding-and-translation.html">modding + translation</a>).</p>
   <div class="notice warn">
     <div class="notice-title">Enemy stats live in 0867, not in the player-battle files</div>
-    <p>Enemy stats are <strong>not</strong> text you can spot in a hex editor, and they are <strong>not</strong> in the player-battle files <code>0865</code>/<code>0866</code>. Always read enemy data through <code>asset monster-archive</code> on entry <code>0867</code>, which starts each monster's LZS stream at the right slot base; a raw <code>lzs-decode</code> of the whole file only expands the first stream it meets. If a <code>.BIN</code> for <code>0865</code> or <code>0866</code> ends in enemy names, it was extracted by an older tool that over-read into <code>0867</code> - see <a href="#over-read">the over-read trap</a>.</p>
+    <p>Enemy stats are <strong>not</strong> text you can spot in a hex editor, and they are <strong>not</strong> in the player-battle files <code>0865</code>/<code>0866</code>. Always read enemy data through <code>asset monster-archive</code> on entry <code>0867</code>, which starts each monster's LZS stream at the right slot base; a raw <code>lzs-decode</code> of the whole file only expands the first stream it meets. If a <code>.BIN</code> for <code>0865</code> or <code>0866</code> ends in enemy names, it was extracted by a tool that over-read into <code>0867</code> - see <a href="#over-read">the over-read trap</a>.</p>
   </div>
   <div class="see-also">
     <span class="see-also-label">Reference</span>

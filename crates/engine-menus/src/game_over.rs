@@ -41,9 +41,12 @@
 //! for a destination that was, at the time it was written, unpinned. It is
 //! pinned now, so the invention is gone.
 //!
-//! What is left is the hand-off itself: a short hold on the frozen frame -
-//! retail spends it streaming the menu overlay off the disc - and then the
-//! title. Both hosts construct a [`GameOverSession`] off
+//! What is left is the hand-off itself: a hold on the black frame the
+//! battle's exit fade left - retail spends it in the field init's scene
+//! reads (mode `2`), CARD INIT's (mode `0x16`) and the title tick's `Init` -
+//! and then the title, which washes in from white on its menu
+//! (`legaia_engine_title::title::TitleSession::for_front_end_after_wipe`).
+//! Both hosts construct a [`GameOverSession`] off
 //! `legaia_engine_core::world::World::game_over` (native `BootUiState::GameOver`, the
 //! browser's post-battle overlay) and route [`GameOverOutcome::ReturnToTitle`]
 //! into the same title session their boot path uses.
@@ -55,20 +58,19 @@
 // counts occurrences - one address cannot have two port sites. This module
 // is the state those two stores put the engine into, not the store site.
 
-/// Frames the hand-off holds before the title takes over.
+/// Frames the hand-off holds before the title takes over when the port's
+/// loads are instant (`WorldToggles::skip_load_holds`): none but the frame
+/// that resolves it.
 ///
-/// Retail's own number for the transition is the title overlay's
-/// `AttractDelay` fade: sub-mode `0x11` drains the screen-fade level
-/// `_DAT_8007BAB4` by `8 * frame_scalar` per frame (`0x801DDAEC`) and the
-/// level is clamped to `0xFF` where it is consumed (`0x801DD38C` ->
-/// `FUN_80024EE4(0, 1, level * 0x10101)`), so a full-black entry needs
-/// `ceil(0xFF / 8)` = 32 drain frames before the title is at full ink.
-///
-/// It is the fade's length, not a timing claim about the whole transition:
-/// retail also spends an unmeasured disc read on the menu overlay between
-/// the wipe store and the overlay's first tick, and the port has no disc
-/// read to spend. 32 frames is the part of the window that is pinned.
-pub const TITLE_HANDOFF_FRAMES: u16 = 0xFFu16.div_ceil(8);
+/// The title's own entry is the visible part of the transition: sub-mode
+/// `0x11` `AttractDelay` drains the wash level `_DAT_8007BAB4` by
+/// `8 * frame_scalar` a frame (`0x801DDAEC`) under the tick's
+/// `FUN_80024EE4(0, 1, level * 0x10101)` (`0x801DD38C..0x801DD3E8`), and that
+/// is the title session's to run. In the retail-faithful mode the hold is the
+/// reads retail makes on the way
+/// (`legaia_engine_system::mode_entry_init::party_wipe_hold_vsyncs`), and the
+/// session hands that to [`GameOverSession::with_hold`].
+pub const TITLE_HANDOFF_FRAMES: u16 = 1;
 
 /// Phase of the hand-off.
 ///
@@ -77,8 +79,8 @@ pub const TITLE_HANDOFF_FRAMES: u16 = 0xFFu16.div_ceil(8);
 /// the invention coming back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameOverPhase {
-    /// Holding on the frozen frame. Retail spends this window loading the
-    /// menu overlay (mode 22 `CARD INIT`) off the disc.
+    /// Holding on the frozen frame. Retail spends this window in the field
+    /// init's scene reads, CARD INIT's and the title's `Init`.
     Hold { frames_remaining: u16 },
     /// Hold drained; the host owes the title screen.
     Done,
@@ -101,7 +103,7 @@ pub struct GameOverSession {
 }
 
 impl GameOverSession {
-    /// Start the hand-off with the retail-derived hold
+    /// Start the hand-off with the instant-load hold
     /// ([`TITLE_HANDOFF_FRAMES`]).
     pub fn new() -> Self {
         Self::with_hold(TITLE_HANDOFF_FRAMES)
@@ -197,13 +199,14 @@ mod tests {
         assert_eq!(s.outcome(), Some(GameOverOutcome::ReturnToTitle));
     }
 
-    /// 32, not 31: the drain runs *while* the level is `>= 1`, so a level of
-    /// `0xFF` still needs a 32nd frame to take the remainder off. Truncating
-    /// division is the easy way to be one frame short here.
+    /// With instant loads the hold is the one frame that resolves it: the
+    /// wash that follows is the title session's.
     #[test]
-    fn default_hold_is_the_traced_title_fade() {
-        assert_eq!(GameOverSession::new().frames_remaining(), 32);
-        assert_eq!(TITLE_HANDOFF_FRAMES, 32);
-        assert!(u32::from(TITLE_HANDOFF_FRAMES) * 8 >= 0xFF);
+    fn default_hold_is_the_instant_load_hand_off() {
+        assert_eq!(
+            GameOverSession::new().frames_remaining(),
+            TITLE_HANDOFF_FRAMES
+        );
+        assert_eq!(TITLE_HANDOFF_FRAMES, 1);
     }
 }

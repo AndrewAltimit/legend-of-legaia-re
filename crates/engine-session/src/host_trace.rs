@@ -391,6 +391,29 @@ fn bindings_parts(world: &legaia_engine_core::world::World) -> impl std::fmt::De
     (slots, lead, &world.npcs.clip_cursors)
 }
 
+/// What [`HostTraceFrame::fog`] folds, without the records and quads: the
+/// counts, the gates and the cameras a host feeds the pool, so a fog line that
+/// parts names the field behind it.
+fn fog_parts(world: &legaia_engine_core::world::World) -> impl std::fmt::Debug + use<'_> {
+    let f = &world.fog;
+    (
+        ("live", f.live, "cap", f.cap, "gate", f.gate),
+        ("dt", f.pending_dt, f.last_dt),
+        ("records", f.records.len(), "regions", f.regions.len()),
+        (
+            "quads",
+            f.quads.len(),
+            "margin",
+            f.margin.len(),
+            f.margin_quads.len(),
+        ),
+        ("overworld", f.overworld, f.curve_bias),
+        ("window", f.view_window),
+        ("depth_view", &f.depth_view),
+        ("quads_view", &f.quads_view),
+    )
+}
+
 /// What [`sample_text`] prints: the sample, and in the clear what its digests of
 /// the bindings and the audio record fold, so a difference between two hosts'
 /// traces names the slot or the command.
@@ -402,11 +425,18 @@ pub fn sample_text<S: AudioSink>(
         .bgm
         .as_ref()
         .map(|d| d.commands().recent().collect::<Vec<_>>());
+    let world = &session.host.world;
     format!(
-        "{:#?}\nbindings_parts: {:?}\naudio_recent: {:?}\n",
+        "{:#?}\nbindings_parts: {:?}\naudio_recent: {:?}\nfog_parts: {:?}\ncost_parts: {:?}\n",
         sample_with_overlay(session, menu),
-        bindings_parts(&session.host.world),
+        bindings_parts(world),
         log,
+        fog_parts(world),
+        world
+            .field_frame_priced_mode()
+            .then(|| world.field_frame_features())
+            .flatten()
+            .map(|f| (f, world.field_cost_hud_drawn, world.field_drawn_table_cost)),
     )
 }
 

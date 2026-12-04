@@ -27,6 +27,19 @@ pub fn title_band_state(session: &TitleSession) -> Option<TitleBandState> {
     Some(st)
 }
 
+/// The entry wash of a title a party wipe landed on, this frame: the title
+/// tick's additive white quad over the whole card
+/// (`FUN_80024EE4(0, 1, level * 0x10101)`), or `None` once the level is
+/// spent ([`TitleSession::entry_wash_level`]).
+// REF: FUN_801DD35C (`0x801DD38C..0x801DD3E8`), FUN_80024EE4
+pub fn title_entry_wash_prim(
+    session: &TitleSession,
+) -> Option<legaia_render_kernels::screen_prim::ScreenPrim> {
+    session
+        .entry_wash_level()
+        .map(|l| legaia_render_kernels::screen_prim::screen_fade_prim([l, l, l], 1, 0))
+}
+
 /// The NEW GAME / CONTINUE rows out of the menu-glyph atlas, for a host whose
 /// title TIM did not resolve (with the TIM resident its own bands carry the
 /// rows, and drawing both double-renders them - the caller makes that test).

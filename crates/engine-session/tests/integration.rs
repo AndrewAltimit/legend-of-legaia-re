@@ -31,6 +31,7 @@ mod dolk2_counter_talk_proxy_disc;
 mod dolk2_door_landing_beat_camera_disc;
 mod dolk2_throne_seat_near_bucket_disc;
 mod dolk_pens_remodel_clip_disc;
+mod door_close_ramp_disc;
 mod expansion_battle_stage_disc;
 mod expansion_boss_script_disc;
 mod expansion_map_resume_disc;

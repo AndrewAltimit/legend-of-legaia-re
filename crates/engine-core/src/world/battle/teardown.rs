@@ -156,8 +156,12 @@ impl World {
         self.battle.victory = None;
         // The fade actor dies with the battle scene: the held black of the
         // exit / escape template (`holds_at_end`) comes down here, never in
-        // the world tick.
-        self.presentation.fade = None;
+        // the world tick. A wipe to the title keeps it: the screen stays
+        // black from the exit fade to the title's first frame (a PCSX-Redux
+        // film of a wipe reads luma `0` on every frame of modes `2` and
+        // `0x16`), and the hold's frozen frame is under it until
+        // [`Self::resolve_game_over_hold`].
+        let exit_fade = self.presentation.fade.take();
         self.presentation.module_fades.clear();
         self.presentation.module_fades_next_pass.clear();
         self.battle.entry_fade = None;
@@ -200,6 +204,8 @@ impl World {
         // (`World::tick_battle_locomotion`).
         for a in self.actors.iter_mut() {
             a.battle.seat = None;
+            a.battle.seat_height = None;
+            a.battle.seat_held = false;
         }
         // The monster seats' ailments die with their combatants: retail builds
         // each battle's monster actors afresh, and the tracker is indexed by
@@ -300,6 +306,7 @@ impl World {
             // disc). `resolve_game_over_hold` performs the restore when the
             // host's `GameOverSession` resolves.
             self.game_over_hold = true;
+            self.presentation.fade = exit_fade;
             return;
         }
         // Restore the field actor table captured at the transition, then push
@@ -434,6 +441,7 @@ impl World {
             return;
         }
         self.game_over_hold = false;
+        self.presentation.fade = None;
         if let Some(active) = self.battle.battle_party_restore.take() {
             self.party.active_party = active;
         }
@@ -516,6 +524,7 @@ impl World {
         // (`FUN_8003ED04`), which is what this models.
         self.audio.battle_xa_busy_frames = 0;
         self.audio.battle_xa_load_frames = 0;
+        self.audio.battle_xa_load_short = 0;
         self.audio.battle_xa_retail_left = 0;
         self.audio.battle_xa_frame_load = false;
         self.audio.battle_xa_poll_load = false;
@@ -548,6 +557,8 @@ impl World {
         }
         for a in self.actors.iter_mut() {
             a.battle.seat = None;
+            a.battle.seat_height = None;
+            a.battle.seat_held = false;
         }
         if self.battle.return_mode == SceneMode::MuscleDome {
             // An abandoned dome leg leaves the arena with its leg undecided;

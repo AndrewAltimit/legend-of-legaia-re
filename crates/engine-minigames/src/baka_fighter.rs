@@ -73,6 +73,11 @@ pub const SECRET_TALLY_FRAME_STEP: i32 = 4;
 /// capture). The port's load is instant by default.
 pub const OPPONENT_INSTALL_LOAD_VSYNCS: i32 = 26;
 
+/// [`OPPONENT_INSTALL_LOAD_VSYNCS`] on a later rung: the same film reads
+/// `0x1E` for `30` vsyncs on its second and third rungs, the read starting
+/// from wherever the tally's announcer line left the head (capture).
+pub const NEXT_OPPONENT_INSTALL_LOAD_VSYNCS: i32 = 30;
+
 /// Vsyncs the all-clear's `0xFB -> 0xFC` edge holds the cabinet on its CD
 /// load when the host runs retail's load holds. The edge loads roster `4`'s
 /// fighter (`FUN_801D4C50(6)`, `0x801D1A84..0x801D1B3C`) synchronously inside

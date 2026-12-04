@@ -224,10 +224,11 @@ struct BattleActorRender {
     /// [`LegaiaRuntime::play_battle_actor_pose`] serves until the world's
     /// first battle tick publishes a live `pose_frame`.
     rest_pose: Vec<i32>,
-    /// The monster's TMD and its bytes, kept to rebuild the object-local
+    /// The body's TMD and its bytes, kept to rebuild the object-local
     /// positions with the playing clip's morph lanes blended in
-    /// ([`LegaiaRuntime::play_battle_actor_morph`]). `None` for party forms
-    /// and summon creatures.
+    /// ([`LegaiaRuntime::play_battle_actor_morph`]): a monster's archive TMD,
+    /// an assembled party form's. `None` for a fallback party form and
+    /// summon creatures.
     morph_src: Option<std::sync::Arc<(legaia_tmd::Tmd, Vec<u8>)>>,
     /// The body's TMD and bytes its **untextured half** is built from
     /// (`legaia_engine_world_views::battle_draws::battle_body_color_mesh`,
@@ -888,7 +889,11 @@ fn party_actor_render(
         return None;
     }
     // The untextured half poses by the same object ids, so only a rigged
-    // (assembled) form carries one.
+    // (assembled) form carries one. The textured half takes the same
+    // source for the playing clip's morph lanes: a party seat's lanes are
+    // linked out of its equipment sections at load (`FUN_80052FA0`), and
+    // `World::battle_morphed_tmd` blends them as it does a monster's, so a
+    // weapon that bends through its swing (Noa's `0x11`) bends here too.
     let color_src = (!object_ids.is_empty())
         .then(|| std::sync::Arc::new((form.tmd.clone(), form.tmd_bytes.clone())));
     Some(BattleActorRender {
@@ -896,12 +901,14 @@ fn party_actor_render(
         mesh: BattleMesh::textured(vmesh),
         object_ids,
         rest_pose,
-        morph_src: None,
+        morph_src: color_src.clone(),
         color_src,
     })
 }
 
 #[cfg(test)]
 mod battle_cam_web_tests;
+#[cfg(test)]
+mod party_morph_tests;
 #[cfg(test)]
 mod split_seat_tests;

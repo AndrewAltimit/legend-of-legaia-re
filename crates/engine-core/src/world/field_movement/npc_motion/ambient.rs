@@ -559,7 +559,12 @@ impl World {
     /// The ambient tick runs after the frame's talk teardown, so it reads the
     /// clearing on the pass it happens. The bit is one word raised and read
     /// per pass, so the port reads it once and holds the channels ahead of
-    /// the owner here for the one pass. An
+    /// the owner here for the one pass. A
+    /// placement's record that engages the player with no box up (a boss
+    /// stager's touch record) owns the release the same way:
+    /// `rim_elm_queen_bee_battle`'s flat `57` ends its record at vsync `84`,
+    /// flat `73` behind it turns on that pass and flats `43` / `45` ahead of
+    /// it on the next. An
     /// engagement with no node on the list (a helper record linked at the
     /// tail, the scene hold) clears between passes: nothing is held. A seat
     /// reading a state's list, or the spawn loop, gives the same ascending
@@ -573,11 +578,29 @@ impl World {
         use crate::world::AmbientEngageOwner as Owner;
         let was = std::mem::replace(&mut self.npcs.ambient_engaged, engaged);
         if engaged {
-            let owner = self.dialog.inline.as_ref().and_then(|id| {
-                id.prop_anchor
-                    .map(|_| Owner::Object)
-                    .or(id.npc_slot.map(Owner::Placement))
-            });
+            // A placement whose own record holds the player without a box
+            // up is an owner too: its node runs the record
+            // (`+0x10 & 0x100`) as a talker's does, whether the engine
+            // carries it as the interaction timeline (a boss stager) or
+            // only as the touch's outstanding heading save.
+            let owner = self
+                .dialog
+                .inline
+                .as_ref()
+                .and_then(|id| {
+                    id.prop_anchor
+                        .map(|_| Owner::Object)
+                        .or(id.npc_slot.map(Owner::Placement))
+                })
+                .or_else(|| {
+                    self.cutscene
+                        .timeline
+                        .as_ref()
+                        .filter(|tl| !tl.done)
+                        .and_then(|tl| tl.interaction_slot)
+                        .or(self.npcs.facing_save.map(|(slot, _)| slot))
+                        .map(Owner::Placement)
+                });
             if owner.is_some() {
                 self.npcs.ambient_engage_owner = owner;
             }
@@ -589,7 +612,21 @@ impl World {
         }
         let order = &self.npcs.ambient_order;
         let ahead = match owner {
-            Some(Owner::Placement(slot)) => order.iter().position(|&s| s == slot).unwrap_or(0),
+            // An owner with no stream of its own has no entry here: it sits
+            // where the spawn loop put it, among the channels still in spawn
+            // order, behind the ones with a lower slot.
+            Some(Owner::Placement(slot)) => {
+                order.iter().position(|&s| s == slot).unwrap_or_else(|| {
+                    let spawn_ordered = order
+                        .windows(2)
+                        .position(|w| w[1] < w[0])
+                        .map_or(order.len(), |at| at + 1);
+                    order[..spawn_ordered]
+                        .iter()
+                        .take_while(|&&s| s < slot)
+                        .count()
+                })
+            }
             Some(Owner::Object) => order
                 .windows(2)
                 .position(|w| w[1] < w[0])
@@ -1219,6 +1256,32 @@ mod release_hold_tests {
         let held = w.ambient_engage_release_held(false);
         assert_eq!(held.into_iter().collect::<Vec<_>>(), vec![1, 3]);
         assert_eq!(w.npcs.ambient_engage_owner, None, "the release is one pass");
+    }
+
+    #[test]
+    fn a_boxless_record_owner_comes_off_the_heading_save() {
+        // A touch record that holds the player with no box up: the engaged
+        // pass names its placement by the touch's heading save.
+        let mut w = world_with_order(&[1, 3, 9, 2, 5]);
+        w.npcs.facing_save = Some((9, 0));
+        assert!(w.ambient_engage_release_held(true).is_empty());
+        assert_eq!(
+            w.npcs.ambient_engage_owner,
+            Some(AmbientEngageOwner::Placement(9))
+        );
+        w.npcs.facing_save = None;
+        let held = w.ambient_engage_release_held(false);
+        assert_eq!(held.into_iter().collect::<Vec<_>>(), vec![1, 3]);
+    }
+
+    #[test]
+    fn a_streamless_owner_holds_the_lower_slots_still_in_spawn_order() {
+        // `town0c`: slot 21 runs its record and has no stream; 40 and 3 were
+        // seated to the tail.
+        let mut w = world_with_order(&[5, 9, 13, 24, 37, 40, 3]);
+        w.npcs.ambient_engage_owner = Some(AmbientEngageOwner::Placement(21));
+        let held = w.ambient_engage_release_held(false);
+        assert_eq!(held.into_iter().collect::<Vec<_>>(), vec![5, 9, 13]);
     }
 
     #[test]

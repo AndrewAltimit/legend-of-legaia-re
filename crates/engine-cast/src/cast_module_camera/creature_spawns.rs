@@ -11,8 +11,8 @@
 //! stores into them, the `lui` / `addiu` of the record), with the loops and
 //! the seat-relative points read by hand. Two kinds of point are not
 //! carried: a `rand()` spread (PROT 0931 arms 5..7, PROT 0934 arms 20..24 -
-//! the part is seated at the spread's centre), and PROT 0929 arm 17's
-//! world-anchor point and TR z scale (seated on the origin at unit scale).
+//! the part is seated at the spread's centre). PROT 0929 arm 17's five
+//! calls stand on the live camera ([`SpawnAnchor::CameraFocusTrZScaled`]).
 //! A loop that seats the same record many times over a per-part velocity
 //! write (PROT 0930 arm 6's sixteen passes) is seated once per pass, its
 //! writes carried by [`horn_ring_drift`].
@@ -1540,50 +1540,15 @@ const S929_15: [ModuleSpawn; 4] = [
 ];
 const S929_17: [ModuleSpawn; 5] = [
     // 0x801F8568
-    spawn(
-        0x801F96C0,
-        LiteralScaled {
-            pos: [0, 0, 0],
-            rot: [0, 0, 0],
-            scale: 0x1000,
-        },
-    ),
+    spawn(0x801F96C0, CameraFocusTrZScaled),
     // 0x801F8588
-    spawn(
-        0x801F9738,
-        LiteralScaled {
-            pos: [0, 0, 0],
-            rot: [0, 0, 0],
-            scale: 0x1000,
-        },
-    ),
+    spawn(0x801F9738, CameraFocusTrZScaled),
     // 0x801F85A0
-    spawn(
-        0x801F9808,
-        LiteralScaled {
-            pos: [0, 0, 0],
-            rot: [0, 0, 0],
-            scale: 0x1000,
-        },
-    ),
+    spawn(0x801F9808, CameraFocusTrZScaled),
     // 0x801F85B8
-    spawn(
-        0x801F9868,
-        LiteralScaled {
-            pos: [0, 0, 0],
-            rot: [0, 0, 0],
-            scale: 0x1000,
-        },
-    ),
+    spawn(0x801F9868, CameraFocusTrZScaled),
     // 0x801F85D0
-    spawn(
-        0x801F98AC,
-        LiteralScaled {
-            pos: [0, 0, 0],
-            rot: [0, 0, 0],
-            scale: 0x1000,
-        },
-    ),
+    spawn(0x801F98AC, CameraFocusTrZScaled),
 ];
 const S930_0: [ModuleSpawn; 1] = [
     // 0x801F6B20

@@ -342,6 +342,24 @@ fn theeder_packet_arms_draw_charge_sweep_and_retract() {
     }
     // 0x78 * scalar drained by the scalar a tick: 120 drawing ticks.
     assert_eq!(prong_ticks, 120);
+    // A prong pass takes four words: `rand() & 3` for each prong's cell and
+    // a second word the routine discards (`0x801F8304`, `0x801F8310`).
+    let mut fx = TheederFx {
+        packet: Some(TheederPacket::Prongs {
+            mouth: [0; 3],
+            tips: [[0; 3]; 2],
+            cells: [0; 2],
+        }),
+        ..Default::default()
+    };
+    let mut words = [7u32, 100, 2, 101].into_iter();
+    fx.deal_prong_cells(|| words.next().unwrap());
+    assert_eq!(words.next(), None);
+    assert_eq!(fx.prong_cells, [3, 2]);
+    assert!(matches!(
+        fx.packet,
+        Some(TheederPacket::Prongs { cells: [3, 2], .. })
+    ));
     // Arm 10 empties the trail; arm 11 charges, then samples on exit.
     ctx.phase = THEEDER_RAMP_RESET_ARM;
     theeder_tick(&mut ctx, &mut seats, WHO, geom, &mut fx, |_| None);
@@ -378,6 +396,36 @@ fn theeder_packet_arms_draw_charge_sweep_and_retract() {
     );
 }
 
+/// Arm 11's exit call is a pass of its own: its rest sample enters the ring
+/// on whatever tick of the host's pass the ramp ends, and stands under the
+/// rest of that pass's live tips until the sweep's first pass shifts it down.
+#[test]
+fn theeder_exit_sample_enters_the_ring_mid_pass() {
+    let mut trail = TheederTrail::default();
+    // The exit on a pass's last tick.
+    trail.set_pass(Some(false));
+    assert_eq!(trail.sample_pass([9, 9, 9]), 0);
+    assert_eq!(trail.n, 1);
+    // The sweep's first pass: one pair, the new tip against the rest sample.
+    trail.set_pass(Some(true));
+    assert_eq!(trail.sample([1, 0, 0]), 1);
+    trail.set_pass(Some(false));
+    assert_eq!(trail.sample([1, 1, 0]), 1);
+    assert_eq!(trail.hist[0], [1, 1, 0]);
+    assert_eq!(trail.hist[1], [9, 9, 9]);
+    // The exit on a pass's first tick: the sweep's ticks that share the pass
+    // leave the rest sample standing.
+    let mut trail = TheederTrail::default();
+    trail.set_pass(Some(true));
+    trail.sample_pass([9, 9, 9]);
+    trail.set_pass(Some(false));
+    assert_eq!(trail.sample([1, 0, 0]), 0);
+    assert_eq!(trail.hist[0], [9, 9, 9]);
+    trail.set_pass(Some(true));
+    assert_eq!(trail.sample([2, 0, 0]), 1);
+    assert_eq!(trail.hist[1], [9, 9, 9]);
+}
+
 /// On a host that marks each pass's first tick, the trail moves once a pass
 /// whatever the pass's step: a step-`3` pass shifts it on its first tick and
 /// tracks the live tip on the other two, and the retract drops one a pass.
@@ -399,7 +447,8 @@ fn theeder_trail_moves_on_the_hosts_passes() {
     for left in (0..5).rev() {
         for tick in 0..3 {
             trail.set_pass(Some(tick == 0));
-            assert_eq!(trail.retract(), left);
+            // Every tick of the pass draws the count it opened on.
+            assert_eq!(trail.retract_pass(), (left + 1, left));
         }
     }
 }

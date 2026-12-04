@@ -206,6 +206,7 @@
     <li>Under <code>scalar &lt;&lt; 5</code>: <code>z = 0x400</code>, facing <code>0x800</code> and pitch <code>+0x44 = (w &lt;&lt; 4) &amp; 0xFFF</code> (<code>0x801F7690..0x801F76A8</code>).</li>
     <li>On the pass: height and pitch <code>0</code>.</li>
   </ol>
+  <p>Arm 9 restarts the appear clip as it stages the next one. Its exit bumps the creature's staged byte with no stage bit and zeroes the node's cursor beside it (<code>0x801F782C</code>, <code>0x801F7830</code>), so clip <code>0</code> plays through once more from its first frame and clip <code>1</code> commits at that cycle's end. A recording's creature row reads cursor <code>432</code>, then <code>16</code> on the exit's frame, with the playing clip still <code>0</code> through the whole of arm 10 (<code>kemaro_direct</code>).</p>
   <p>Kemaro's landing is also an effect the module's own code spawns into the 2D effect pool (<a href="cast-module-damage.html#the-draws-a-recording-names">the draws a recording names</a>).</p>
 
   <h4 id="puera-the-creatures-clips">Puera: the creature's clips</h4>
@@ -303,7 +304,7 @@
   <p>The streaks draw over the scene rather than sorted into it.</p>
 
   <h4 id="the-calls-rate-is-the-frame-step">The call's rate is the frame step</h4>
-  <p>The call is the draw tick's, latched once a frame by <code>ctx[+0x272]</code> (<code>0x80048104..0x800481B0</code>), and its rate is the step. The arm runs at step <code>4</code>, so a call per vsync at rate <code>1</code> drops each streak a quarter as far and rolls its spawns four times as often, and the storm stands about four times as dense as retail's.</p>
+  <p>The call is the draw tick's, latched once a frame by <code>ctx[+0x272]</code> (<code>0x80048104..0x800481B0</code>), and its rate is the step. The arm runs at step <code>4</code>, so a call per vsync at rate <code>1</code> drops each streak a quarter as far and rolls its spawns four times as often, and the storm stands about four times as dense as retail's. On retail's cadence the port runs a module pass as <code>step</code> one-vsync ticks, and the rain call is the last one's: the draw tick runs behind the module's whole pass, so the routine reads the budget that pass left (arm 6's <code>2 * step</code> drain is the spawn odds), and the pass that seeds the budget already rains. A recording of <code>0x92</code> draws <code>1033</code> <code>rand()</code> words on the frame that leaves arm 5 and <code>1031</code>, <code>1025</code>, <code>1024</code> on the next three: one roll for each free record and four words for each drop seeded. With one call a pass the film holds retail's words through arm 9.</p>
   <p class="provenance">Port: <code>World::step_module_rain</code> makes the call once a battle frame through <code>legaia_render_kernels::cast_rain</code> on the world's <code>rand()</code> stream, at that frame's step; both hosts draw <code>World::module_rain_lines</code> through <code>engine-screens</code>. <code>CastFxState::slippery_rain_words</code> writes the budget and colour words around it.</p>
 
   <h4 id="arm-6-the-storm-clouds">Arm 6: the storm clouds</h4>

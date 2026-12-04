@@ -303,6 +303,43 @@ Victory timeline, measured on `rim_elm_gimard_victory` under PCSX-Redux (`script
 | `+335` | exit-fade template (kind 2, `0x40` frames, black -> white), phase halfword from 2 | `screen_fade` = the escape template, drawn by both hosts |
 | `+401` | `ctx[+0x6CE] >= 0x43`: `game_mode = 2` | `finish_battle`, windows come down |
 
+**The load is the drive's.** The `+0..+80` window is three CD waits and nothing else: the win-pose
+archive's stream (`ctx[+0x26B]`, the hold at `0x8004E5C0`), the hero's `monster.snd` clip
+(`FUN_8003E104` at `0x8004ECE4`, waited out by `FUN_8003DE7C(1)` at `0x8004ED4C`) and PROT 0889
+(`FUN_8001FC00(0x37B, 0xB, ..)` at `0x8004ED98`, waited out at `0x8004EDA8`). The cause word
+`_DAT_8007BD2C` names the wait a pass stands in (`0`, `2`, `4`), so its run lengths price each:
+
+| Recording | Cause `0` (the stream, then phase 0's pass) | Cause `2` (the voice clip) | Cause `4` (PROT 0889) | Signal to results |
+|---|---|---|---|---|
+| PCSX-Redux, two vsyncs a pass, five end films | `30` | `16` or `18` | `34` | `80` or `82` |
+| PCSX-Redux, three a pass, two end films | `33` | `18` and `21` | `33` | `84` and `87` |
+| Mednafen, `noa_levelup_fight_pre` | `44` | `28` | `45` | `117` |
+| Mednafen, `party_battle_gobu_gobu` played on by Cross taps | `44` | `28` | `45` | `117` |
+| Mednafen, `rim_elm_gimard_seru_capture_before` | `44` | `26` | `44` | `114` |
+
+PCSX-Redux answers a seek at once, and its figures are the reads; the voice wait follows the
+clip (Vahn's `0x12` reads `16`, his `0x14` and Gala's `0x11` `18`, Noa's `0x12` `21` at three a
+pass). The clip is the voice bank's own span in `monster.snd`'s index table, and `--cd-trace`
+end films read it `6`, `12`, `13` and `21` sectors for those four: each read ends `13` vsyncs past
+its pass plus two for every five sectors (`victory::victory_cd_wait_vsyncs`), the first sector a
+seek's `12` or so in and the rest at the double speed's `2.5` a vsync, and the wait ends on the
+first pass after it. PROT 0889's read is `50` sectors on all seven films and `33` vsyncs.
+Under Mednafen each wait opens on a seek of `19` to `23` vsyncs (`DriveStatus` `2`) ahead
+of its read (`scripts/mednafen/drive-timeline.py --end-out`, frame-stepped; `--tap KP_2:24` plays
+a state parked on a menu to its win). The same
+`noa_levelup_fight_pre` recording reads `119` from the `0x5A` store to the results frame's cue
+`0x50`, two vsyncs ahead of the signal and one behind the frame. The port holds
+`VICTORY_STREAM_FRAMES` to the pass that drops the request, runs phase 0 on the next and opens the
+results on PCSX-Redux's timing as retail does: the clip's wait from the pick's pass, read off
+the pose's bank in `monster.snd`'s table (`DiscTables::monster_snd_sectors`), then PROT 0889's,
+each ending on a pass, so every traced film's load hold reads retail's length to the vsync. A
+disc-free world keeps the flat `VICTORY_REST_FRAMES` (`28`, `50`), and a console's or Mednafen's
+timing the `_SEEKING` figures (`41`, `73`; `WorldToggles::battle_cd_timing`,
+`victory::victory_load_window`), so a player's results open about `37` vsyncs later than a
+film's. The seeks' length follows where the head stood and the voice clip's size is not priced on
+a seeking drive, so a player's hold can differ from a console's by a few vsyncs. Grade `disassembly` (what the hold is made of) +
+`capture` (its length).
+
 **The level-up jingle keys a vsync after the results frame.** A key-on census from
 `rim_elm_gimard_victory` with Vahn's cumulative EXP set one short of his threshold
 (`autorun_keyon_census.lua`, `LEGAIA_XP_TO_LEVEL=80084708`, `LEGAIA_TRACK=8007BD6C,8007B83C`; a RAM
@@ -324,9 +361,63 @@ The frame driver's exit gate reads the phase before the sequencer adds to it (`0
 A PCSX-Redux run of a granted flee off `battle_menu_rugi_barra_retail` (step `2`) reads TR.z `7786` after the roll's pass (`0x2000 - 64 - 342`), `406` less a pass through the wait, `0` for the four passes the yaw still walks, then `64` less a pass, `128` on the teardown's pass.
 The port takes the pull on the camera step under the escape shot (`run_band_eye_z_pull`, `escape_exit_eye_z_pull`, `BattleCamera::step_once`); the run band's and the sequencer's arms each have a retail-exec differential. The roll, the flee staging and the shot's snap are `0x64`'s own (`jal 0x801E791C` at `0x801E57C8`, `BattleActionHost::roll_escape`), three passes after the command's dispatch, and its two `rand()` draws fall there. Grade `disassembly` + `capture`.
 
+**A flee's exit waits out the teardown read.** The frame driver's exit gate has a second half: with
+the phase halfword at `0x43` or over it reads the still-loading byte `ctx[+0xB]`, and while that is
+set it stores `0x42` back and runs the frame (`0x80046DC0..0x80046DD4`), whose sequencer pass adds
+the step again. The byte is the [teardown staging](minigame-muscle-dome.md#what-arms-the-load)'s:
+the escape arm frees the enemy buffers and ticks the staged load of PROT 0978 once a pass
+(`ctx[+0xC]` `1 -> 2`, `0x8004E64C..0x8004E6E4`). A won fight runs the same read under its results
+hold (`ctx[+0xB]` set for `179` to `191` vsyncs from six vsyncs past the results frame on five
+PCSX-Redux end films), so its fade is never held. A flee has no hold over it: an end film of a
+granted flee off `battle_menu_rugi_barra_retail` reads the byte set from `2` vsyncs past the signal
+to `192` past it, the halfword pinned at `0x44` / `0x45` from `66`, and game mode `2` on the next
+pass, `195` vsyncs past the signal, the screen black from the fade's end. The port holds a flee's
+exit the same way where it keeps retail's load holds (`VictorySequence::teardown_load_left`,
+`ESCAPE_TEARDOWN_FRAMES`; `WorldToggles::skip_load_holds` leaves on the fade, as the port's instant
+loads do everywhere), and `16` vsyncs longer on a seeking drive, the surplus a Mednafen win's
+staging runs over PCSX-Redux's (not measured on a flee). A party wipe arms no staging (`ctx[+0xC]`
+stays `0`). Grade `disassembly` + `capture`.
+
+**The results take no input.** The sequencer's results arm reads no pad word: the hold `gp+0xA54`
+counts the frame step to `0x100` and the fade's gate tests the hold, `ctx[+0xB]`, the phase and
+`ctx[+0xC]` (`0x8004F770..0x8004F7B0`). Three end films of `rim_elm_gimard_victory` - no input,
+Cross tapped every twenty vsyncs from the signal, Cross held throughout - read the same length in
+every state on retail and on the port (results hold `256`, exit fade `66`, return load `424`). A
+level-up adds its window and the jingle `0x50` on the results frame and no time:
+`garmel_levelup_vahn` runs `garmel_vahn_tornado_flame_kill`'s lengths. The only pad read is phase
+0's pose select below. Grade `disassembly` + `capture`.
+
+**The pose's commit pass is a dear frame.** The pacer `FUN_80016B6C` stores every frame's cost in
+its history whichever arm the frame driver ran, so the sequencer's passes are measured like the
+fight's. The win pose's commit decodes its bank record's `"ME"` stream on its pass (`jal 0x8002B28C`
+at `0x8004BCC8`), mostly the results frame's own: every PCSX-Redux end film reads the clamp `0x2BC`
+there, step `4` on the next pass and `3` for the fifteen behind it while the clamp sits in the ring,
+so the hold runs `256` or `257` vsyncs where a flat step reads `254`. The `cpudone` stamps of the
+`--cd-trace` end films put the commit pass at `732` (`gimard_solo`, Vahn's `0x12`), `875`
+(`garmel`), `913` to `942` (Vahn's `0x14`, Gala's `0x11`) and `1079` hblanks (`ropeway`, Noa's
+`0x12`, a five-vsync frame) against `270` to `510` around it. The port stages a priced pass on each
+sequencer pass, and the commit's decode term (`frame_clock::me_decode_work`) lands in it. That term
+reads the six traced commits `13` to `29` per cent under the stamps, which leaves two of them a rung
+short: `gimard_solo` at `636` (step `3`, the hold `255`) and `ropeway` at `961` (four vsyncs).
+Grade `disassembly` + `capture`.
+
 **The pose actor** is `ctx[+0x13]`, the acting slot, so the member who finished the fight poses.
 The sequencer reads it at entry (`lbu s8,0x13(a0)` at `0x8004E5A4`, `a0 = *0x8007BD24`, the battle context), and the action SM's victory arm is its last writer: `FUN_801E295C` runs with `s5 = ctx + 0x11` (`0x801E2994`), so the arm's `sb v1,0x2(s5)` stores (`0x801E66EC`, `0x801E6740`, `0x801E6760`) land on `ctx[+0x13]` - the re-pick of a downed finisher and the Songi seats below.
 The three-member `noa_levelup_banner` capture reads `ctx[+0x13] == 0` with seat 0 carrying the staged pose: Vahn finished that fight. `battle_jou_gala_finisher_results_retail` and `battle_jou_noa_finisher_hold_retail` read `2` and `1` on wins Gala and Noa finished, each posing. The pose id comes from the SCUS table at `0x800788A0` through the HP-quarter tier, aged by the round count and forced weak by the `0x107B` status mask (`engine-battle::victory::victory_pose_tier` / `victory_pose_column`). Two overrides follow the pick and its two `rand()` draws:
+
+**The pick waits out the stream hold.** The sequencer returns from its head while the side-band request `ctx[+0x26B]` is up (`0x8004E5C0..0x8004E638`), so phase 0 - the pick and its two `rand()` draws, the voice stream, the framing depth - runs on the first pass after the win-pose archive has landed, and every pass of the hold has drawn the battle pass's own word first. A retail Muscle Dome leg enters `0x5A`, holds sixteen passes, and stores its pose at `gp+0xA4C` on the seventeenth *(capture)*. The port picks there too (`World::run_victory_phase_zero`); picking as the signal rose, it drew the pick sixteen words early and posed `0x11` where retail posed `0x14`.
+
+**The request drops behind the sequencer.** The frame driver runs the sequencer ahead of the loader
+step that lands the stream (`0x800470E4`, then `FUN_800520F0`), so the pass the archive lands in has
+already returned from the sequencer's head and phase 0 runs on the pass after it. End films read the
+request down on the pass `28` vsyncs past the signal and the pose stored at `30` at two vsyncs a
+pass, and down at `30` and stored at `33` at three: the archive lands between `27` and `28` vsyncs
+in, and the pick waits for the next pass's head. The port keeps the request as its own bit
+(`VictorySequence::stream_cleared`), dropped at the tail of the first pass the stream's length into
+the hold, and counts the two waits phase 0 starts from the pick's pass. Testing the hold's vsync
+count instead picked on the dropping pass at three vsyncs a pass, one pass and one `rand()` word
+early: the Gaza 2 film posed `0x13` on retail and `0x11` on the port. *(capture + the frame driver's
+order)*
 
 - **Held buttons** (`0x8004EAF4..0x8004EB8C`): with Start held in the per-frame mask `_DAT_8007B850`, Up / Left / Down / Right / L1 / L2 pick `0x11..=0x16`, R1 + Cross + Select together `0x17` and R2 `0x18`, the last one held winning (`victory_pose_pad_select`). The masks are packed-layout (Start is `0x0800`), and the engine's pump keeps the raw layout, so the World packs the held word before the select reads it (`pad::retail_packed`).
 - **Songi** (`0x8004EB90..0x8004EBAC`): a first monster id `gp+0x9F4` (`0x8007BD0C`) of `0xB3` or `0xB4` forces `0x17` (`victory_pose_formation_override`).
@@ -484,6 +575,12 @@ So `BattleActionHost::slot_seated` gates the end-of-action `PartyWipe` arm on `p
 
 Harnesses still seed a real party: the pad ladders seed the retail New Game roster (the `0x80078C4C` template, as `BootSession::begin_new_game` does) before scoring a fight, and a wipe is scored as a wipe, because the game-over hold means a wiped battle does not leave `SceneMode::Battle` on its own.
 
+### A wipe under a stage module never reaches the sequencer
+
+The results sequencer's first test is the stage id: `lbu v1,0x332(gp)` (`DAT_8007B64A`) and `bne v1,zero,0x8004FC98` at `0x8004E574` / `0x8004E5B8` leave for the epilogue before any phase runs. A fight under a stage module therefore ends only through the module: the Tetsu spar (stage id `1`, PROT 0967) through its close arm once the lesson index passes the last lesson (`0x801F7358`), whoever stands.
+
+So a party wipe inside the spar has no exit in retail. The `0x5A` gate raises the signal and cause `5`, the action SM stops on the signal, and every frame after it calls a sequencer that returns at once: a PCSX-Redux film of the spar with Vahn's HP poked to `1` (`battle_town01_tetsu_strike`) holds the battle frame with the phase halfword at `0` to the end of the recording. The town01 record raises the scripted-loss latch (story flag `0`) before its `3E FF`, which is the return a loss there was written for, and the port takes it: a wipe in the spar runs the loss window and goes back to the field with flag `1` clear, in both modes. Retail's hang is not ported.
+
 ### The retail wipe destination is the CARD continue screen
 
 The battle-exit mode selector `FUN_80046A20` (SCUS, `0x80046A20`) never reads `_DAT_8007BD2C`: the wipe cause is consumed only by `FUN_801D5854` (camera framing) and `FUN_8004E568`. Its three `game_mode` stores pick between `0` (debug-battle id set), `0x18` / mode 24 OTHER (arena / Muscle Dome, `_DAT_8007BAC0 & 0x100`) and `2` / MAIN INIT, back to the field. The battle always exits the same way; the wipe fork lives one mode later.
@@ -517,13 +614,28 @@ Mode numbers are decimal in these docs and hex in the dumps: `_DAT_8007B83C = 0x
 
 ### The port's hand-off
 
-`game_over::GameOverSession` (`crates/engine-menus/src/game_over.rs`) is the port of the mode-22 store pair, not of a panel. It holds for `TITLE_HANDOFF_FRAMES` - the window retail spends streaming the menu overlay, sized from the title's own `0x11` fade (the screen-fade level `_DAT_8007BAB4` is clamped to `0xFF` where it is consumed and drains `8` per frame at `0x801DDAEC`, so `0xFF / 8` = 32) - draws nothing, reads no button, and resolves to its single outcome `ReturnToTitle`. Both hosts route it into the title session their boot path uses: native pushes `BootUiState::GameOver`, the browser arms the same `GameOverSession`. There is no Continue / Retry / Quit menu, because retail has none.
+`game_over::GameOverSession` (`crates/engine-menus/src/game_over.rs`) is the port of the mode-22 store pair, not of a panel. It holds the black the exit fade left, draws nothing, reads no button, and resolves to its single outcome `ReturnToTitle`. Both hosts route it into the title session their boot path uses: native pushes `BootUiState::GameOver`, the browser arms the same `GameOverSession`. There is no Continue / Retry / Quit menu, because retail has none.
+
+**What the black is made of.** The battle exits to mode `2` like any other, so the field init runs its scene reads before the gate turns the mode. A `--cd-trace` film of a wipe on `map01` (PCSX-Redux) reads:
+
+| Vsyncs from the battle's exit | Mode | What the drive reads |
+|---|---|---|
+| `0..193` | `2` | the field overlay (`74` sectors), `51` sectors, the scene's main entry (`129`), a fixed `40`; no sound restore and no BGM poll |
+| `193..397` | `0x16` | the sound restore's `110` + `5`, then `33`, the menu overlay (`74`) and `110` |
+| `397..442` | `0x17` | the title tick's `Init`: `73` sectors |
+| `442..476` | `0x17` | the title's wash, white down to the card |
+
+Every frame up to `442` is black. `mode_entry_init::party_wipe_hold_vsyncs` builds the hold from those reads for the scene in place, in the retail-faithful mode; with the port's instant loads the hold is one frame. The exit fade's held black stays up under the hold (`World::finish_battle` keeps the fade on a wipe to the title, `resolve_game_over_hold` drops it), so the frozen battle frame never shows.
+
+**The title washes in on its menu.** The stager seeds the wash level `_DAT_8007BAB4` with `0x100` (`0x8002579C`). The title tick's head draws it each frame, clamped to `0xFF`, as one additive white quad over the whole card (`FUN_80024EE4(0, 1, level * 0x10101)`, `0x801DD38C..0x801DD3E8`), and sub-mode `0x11` `AttractDelay` takes `8 * frame_scalar` off it (`0x801DDAD8..0x801DDAEC`) and reads no button; the frame that finds it spent stores `0x10` `AttractIdle` and re-arms the attract countdown.
+
+So the NEW GAME / CONTINUE rows come up out of white over `32` frames, on the row the last title left. Port: `TitleSession::for_front_end_after_wipe` (the menu phase with the wash, no Press Start prompt in front of it), drawn by `title_screens::title_entry_wash_prim` on the native window and by the `wash` level of the page's title draws. The battle-end film `map01_gobu_wipe` reads `442` vsyncs of black and the title at `1.000` on both sides.
 
 The MAIN INIT gate folds into `World::finish_battle`. Its party-wipe arm mirrors the `FUN_8003AEB0` block:
 
 - It reads the scripted-loss latch (story-flag index 0 = system flag 0). When set, it consumes it (`andi 0x7f`, `0x8003B608`) and returns to the field like any battle end.
 - With the latch clear it clears the survived-flag bit (`andi 0xbf`, `0x8003B5A0`), raises `World::game_over`, and queues the BGM pause (`jal 0x800266E0(0x8007052C)` at `0x8003B5EC`, the primitive BGM sub-op 2 wraps) in place of the field-BGM cross-fade.
-- The field restore (actor table, scene mode) is deferred behind `World::game_over_hold`, so the scene stays parked on the final battle frame - retail's frozen wipe frame while mode 22 streams. `World::resolve_game_over_hold` completes the restore when the host's session resolves into the title.
+- The field restore (actor table, scene mode) is deferred behind `World::game_over_hold`, so the scene stays parked on the final battle frame under the exit fade's black. `World::resolve_game_over_hold` completes the restore when the host's session resolves into the title.
 - Retail's field init, which ran the MAN decode, reads the `0x16` back: it skips its BGM poll (`0x801D72DC`), keeps CARD INIT rather than storing MAIN MODE (`0x801D7474`), and closes both BGM sources with their loaded indices at `-1` (`0x801D7498..0x801D74D4`), so no field track sounds before the title. The port's hold queues no field track, and its resolve stops the battle score (`NativeSession::step_party_wipe_hold`); `field_init::the_field_initialiser_seats_what_the_port_seats` drives the arm.
 
 Regression: `crates/engine-core/tests/game_over_routes_to_title.rs`.

@@ -343,6 +343,37 @@ const MORPH_WEIGHT_COPY_CYCLES: i64 = 38;
 /// each state within `200` cycles of the three terms. The suppress and
 /// countdown arms (`214` cycles) stay in the player's tick.
 const HUD_PANEL_CYCLES: i64 = 2_501;
+
+/// The dialogue reading box, drawn by the pager's actor tick `FUN_801D84D0`
+/// on every frame a box is up. Measured on the interpreter
+/// (`retail-exec frame-cost --funcs 801D84D0,80036888,8002C69C,8002B994`)
+/// over twenty library states with a box open:
+///
+/// - the skin emitter `FUN_8002C69C` is `6304` cycles on every framed box
+///   (`36` packets);
+/// - the pager's own path is `1240..1666` cycles on a page at rest
+///   ([`BOX_PAGER_CYCLES`], their mean);
+/// - the row printer `FUN_80036888` runs once a row and links one packet a
+///   row ahead of its glyphs (`town01_npc16_dialogue_first_page`: two rows,
+///   `45` glyphs, `47` packets). Over the fourteen pages at rest its cycles
+///   fit `845` a row and `232` a packet within `1000` (rms `420`), so
+///   `1077` a row and `232` a glyph; that two-row page is `12367`;
+/// - a page still typing costs more on both: the pager's own path reads
+///   `3603..3962` and the printer `1258..1830` over the fit on the three
+///   typing states ([`BOX_TYPING_CYCLES`], the two means summed);
+/// - the page mark `FUN_8002B994` is `287..309`.
+///
+/// A whole three-row page is `26000..31000` cycles, twelve to fourteen
+/// hblanks, which a light scene's frame carries across the `263`-hblank
+/// rung. Frameless text (frame word `1`, the opening's title cards) draws no
+/// skin and is priced as a framed box all the same; the port carries no
+/// frame word on its panel.
+const BOX_SKIN_CYCLES: i64 = 6_304;
+const BOX_PAGER_CYCLES: i64 = 1_480;
+const BOX_ROW_CYCLES: i64 = 1_077;
+const BOX_GLYPH_CYCLES: i64 = 232;
+const BOX_TYPING_CYCLES: i64 = 3_830;
+const BOX_MARK_CYCLES: i64 = 290;
 const HUD_MEMBER_CYCLES: i64 = 6_565;
 const HUD_DIGIT_CYCLES: i64 = 330;
 
@@ -688,6 +719,18 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         } else {
             0
         };
+    // The dialogue box, drawn by the pager's actor tick.
+    let tick = tick
+        + if f.box_drawn > 0 {
+            BOX_SKIN_CYCLES
+                + BOX_PAGER_CYCLES
+                + n(f.box_rows) * BOX_ROW_CYCLES
+                + n(f.box_glyphs) * BOX_GLYPH_CYCLES
+                + if f.box_typing { BOX_TYPING_CYCLES } else { 0 }
+                + if f.box_mark { BOX_MARK_CYCLES } else { 0 }
+        } else {
+            0
+        };
     let cycles = decoration + ground + actors + fog + tick;
     // The cyclers' measured terms, in 1/1024 hblank.
     let ticked = n(f.cycler_calls) * COST_PER_CYCLER_CALL
@@ -726,6 +769,31 @@ mod tests {
             assert!(*n > 0 && *c > 0, "{u}");
         }
         assert_eq!(unit_cycles("decoration.cell[inbox]"), Some(99.0));
+    }
+
+    /// The dialogue box prices into the tick share: a two-row page at rest
+    /// with its mark (`town01_npc16_dialogue_first_page`'s `45` glyphs) is
+    /// `6304 + 1480 + 2 * 1077 + 45 * 232 + 290 = 20668` cycles, about
+    /// `9.6` hblanks; a page still typing adds `3830`.
+    #[test]
+    fn the_dialogue_box_prices_its_rows_and_glyphs() {
+        let tick = |f: &FieldFrameFeatures| derived_field_frame_parts(f)[4];
+        let none = FieldFrameFeatures::default();
+        let page = FieldFrameFeatures {
+            box_drawn: 1,
+            box_rows: 2,
+            box_glyphs: 45,
+            box_mark: true,
+            ..FieldFrameFeatures::default()
+        };
+        let typing = FieldFrameFeatures {
+            box_typing: true,
+            box_mark: false,
+            ..page
+        };
+        let d = tick(&page) - tick(&none);
+        assert!((9..=10).contains(&d), "{d}");
+        assert!(tick(&typing) > tick(&page), "typing costs more");
     }
 
     /// Under the sprite-VM split a sprite part's tick costs its waiting

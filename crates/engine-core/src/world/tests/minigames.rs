@@ -458,6 +458,19 @@ fn fishing_cast(world: &mut World) {
     use legaia_engine_fishing::fishing::PondPhase;
     let cast = input::PadButton::Cross.mask();
     fishing_frame(world, 0);
+    // A return to the shore fades in before it takes the pad (states `10`
+    // and `0xB`).
+    for _ in 0..64 {
+        let fading = world
+            .minigames
+            .fishing
+            .as_ref()
+            .is_some_and(|s| s.shore_fade_level().is_some());
+        if !fading {
+            break;
+        }
+        fishing_frame(world, 0);
+    }
     fishing_press(world, cast, PondPhase::Idle);
     for _ in 0..120 {
         fishing_frame(world, 0);
@@ -795,6 +808,64 @@ fn slot_machine_spins_stops_and_collects_through_the_pad() {
     let m = world.minigames.slot_machine.as_ref().unwrap();
     assert_eq!(m.phase(), SlotPhase::Idle);
     assert_eq!(m.balance(), before + result.payout);
+}
+
+/// Retail's payout state reads no pad (`0x801CF888..0x801CF940`): under the
+/// retail pin a Cross press banks nothing early, the tally moves a coin on
+/// every odd frame and the machine holds state 4 for its `0x79` frames.
+#[test]
+fn a_press_collects_nothing_from_the_tally_under_the_retail_pin() {
+    use legaia_engine_minigames::slot_machine::{PAYOUT_HOLD_FRAMES, SPIN_UP_FRAMES, SlotPhase};
+    for quick in [true, false] {
+        let mut world = World::new();
+        if !quick {
+            world.toggles.pin_retail();
+        }
+        world.enter_slot_machine(slot_test_machine(50));
+        world.set_pad(0);
+        world.set_pad(input::PadButton::Cross.mask());
+        let _ = world.tick();
+        for _ in 0..SPIN_UP_FRAMES {
+            world.set_pad(0);
+            let _ = world.tick();
+        }
+        let all = input::PadButton::Square.mask()
+            | input::PadButton::Cross.mask()
+            | input::PadButton::Circle.mask();
+        world.set_pad(all);
+        let _ = world.tick();
+        world.set_pad(0);
+        for _ in 0..64 {
+            if world.minigames.slot_machine.as_ref().unwrap().phase() != SlotPhase::Stopping {
+                break;
+            }
+            let _ = world.tick();
+        }
+        let phase = |w: &World| w.minigames.slot_machine.as_ref().unwrap().phase();
+        assert_eq!(phase(&world), SlotPhase::Payout);
+        world.set_pad(input::PadButton::Cross.mask());
+        let _ = world.tick();
+        world.set_pad(0);
+        if quick {
+            assert_eq!(phase(&world), SlotPhase::Idle, "the port's press collects");
+            continue;
+        }
+        assert_eq!(phase(&world), SlotPhase::Payout, "retail reads no pad");
+        let mut frames = 1;
+        while phase(&world) == SlotPhase::Payout {
+            let _ = world.tick();
+            frames += 1;
+            assert!(
+                frames <= PAYOUT_HOLD_FRAMES + 200,
+                "the caption never ended"
+            );
+        }
+        // A lost spin's caption starts at `0x6B`, a won one's at `0`.
+        assert!(
+            frames >= PAYOUT_HOLD_FRAMES - 0x6B - 3,
+            "held {frames} frames"
+        );
+    }
 }
 
 /// The cash-out submenu through the World pad path: Triangle opens it, Down

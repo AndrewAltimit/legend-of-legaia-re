@@ -32,6 +32,48 @@ fn world_won_by(acting: u8) -> World {
     world
 }
 
+/// [`pose_seat`], then on through the side-band stream hold at the
+/// sequencer's head to the pass that runs phase 0 (the pose pick).
+fn pose_picked(world: &mut World) -> usize {
+    let seat = pose_seat(world);
+    for _ in 0..200 {
+        if world.battle.victory.is_some_and(|s| s.phase_zero_ran) {
+            return seat;
+        }
+        world.live_battle_tick();
+    }
+    panic!("phase 0 never ran");
+}
+
+/// The pick waits out the stream hold: the sequencer returns from its head
+/// while the request is up (`0x8004E5C0..0x8004E638`), so no pose is chosen
+/// and none of the pick's `rand()` words is drawn until it lands.
+#[test]
+fn the_pose_pick_waits_out_the_stream_hold() {
+    let mut world = world_won_by(0);
+    world.tables.victory_pose_table = Some([[0x14; 6]; 4]);
+    world.battle.active_formation = Some(FormationDef::new(1, vec![FormationSlot::new(0x10)]));
+    pose_seat(&mut world);
+    let mut held = 0;
+    while world
+        .battle
+        .victory
+        .is_some_and(|s| s.side_band_request_up())
+    {
+        let seq = world.battle.victory.unwrap();
+        assert!(
+            !seq.phase_zero_ran && seq.pose_id.is_none(),
+            "picked {held} ticks in"
+        );
+        world.live_battle_tick();
+        held += 1;
+        assert!(held < 200);
+    }
+    assert!(held >= 20, "the hold ran {held} ticks");
+    pose_picked(&mut world);
+    assert_eq!(world.battle.victory.and_then(|s| s.pose_id), Some(0x14));
+}
+
 fn pose_seat(world: &mut World) -> usize {
     for _ in 0..64 {
         world.live_battle_tick();
@@ -115,7 +157,7 @@ fn the_win_pose_stages_its_voice_bank_in_slot_7() {
     }
     world.tables.victory_voice_table = Some(voice);
     world.battle.active_formation = Some(FormationDef::new(1, vec![FormationSlot::new(0x10)]));
-    pose_seat(&mut world);
+    pose_picked(&mut world);
     let seq = world.battle.victory.expect("armed");
     assert_eq!(seq.pose_id, Some(0x14));
     let char_id = world.party_roster_slot(0) as u8 + 1;
@@ -135,7 +177,7 @@ fn a_songi_win_forces_pose_0x17() {
     let mut world = world_won_by(0);
     world.tables.victory_pose_table = Some([[0x14; 6]; 4]);
     world.battle.active_formation = Some(FormationDef::new(1, vec![FormationSlot::new(0xB3)]));
-    pose_seat(&mut world);
+    pose_picked(&mut world);
     assert_eq!(world.battle.victory.and_then(|s| s.pose_id), Some(0x17));
 }
 
@@ -164,8 +206,8 @@ fn a_seeded_win_pose_stands_over_the_pick() {
     let mut drawn = build();
     let mut seeded = build();
     seeded.battle.forced_victory_pose = Some(0x14);
-    pose_seat(&mut drawn);
-    pose_seat(&mut seeded);
+    pose_picked(&mut drawn);
+    pose_picked(&mut seeded);
     assert_eq!(drawn.battle.victory.and_then(|s| s.pose_id), Some(0x12));
     assert_eq!(seeded.battle.victory.and_then(|s| s.pose_id), Some(0x14));
     assert_eq!(

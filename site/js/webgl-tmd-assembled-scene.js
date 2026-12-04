@@ -525,7 +525,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
       const o = this._mergeOrder(it.m);
       if (!o) continue;
-      orderSemiPrims(o, it.m.cpuIndices, it.m.cpuPositions, mvp);
+      orderSemiPrims(o, it.m.cpuIndices, it.m.cpuPositions, mvp, it.m.primPlan);
       /* The untextured half ranks after every placement's textured half. */
       const UNTEX = 2 ** 48;
       for (let k = 0; k < o.seq.length; k++) {
@@ -1409,12 +1409,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         }
         const o = m.semiOrder;
         if (o && m.cpuPositions && m.cpuIndices) {
-          /* The window blends every semi prim far to near by its centroid's
-           * depth, whatever its mode (psx_blend::sort_blend_list); blended
+          /* The window blends every semi prim far to near by its primitive's
+           * mean depth, whatever its mode (psx_blend::sort_blend_list); blended
            * a mode at a time, Genocidal Cannon's subtractive ground shadow
            * took its amount off the additive rings drawn first, where the
            * window subtracts it from the frame under them. */
-          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, mulMat4Into(semiMvp, vp, model));
+          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, mulMat4Into(semiMvp, vp, model), m.primPlan);
           /* The tail rewritten in that order, one draw per change of mode. */
           const src = m.cpuIndices, out = o.sorted;
           let at = 0;

@@ -101,6 +101,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
     <dt>The draw walk&rsquo;s inputs</dt><dd><p>The retail actor rows end on them, for each placement: the view depth <code>+0x34</code> the walk <code>FUN_8001ADA4</code> wrote on the last frame (the <code>MVMVA</code> of the origin at <code>0x8001AE20</code>), the near-reject exemption <code>+0x52</code>, the draw kind <code>+0x56</code> and the cull radius <code>+0x58</code>.</p><p>A model the walk drops by its near reject (depth under <code>0xA1</code> on the kind-<code>1</code> arm) therefore reads off the film.</p></dd>
     <dt>Morph envelopes</dt><dd>Each placed object&rsquo;s op-<code>0x4B</code> morph envelope: retail&rsquo;s <code>+0x62</code>, <code>+0x7C</code> and lane weights <code>+0xA0..</code> in <code>walk_film_actors.csv</code> (<code>morph_*</code>), the engine&rsquo;s lane weights in <code>engine.morphs.csv</code>, keyed by the bind record.</dd>
     <dt><code>cues</code></dt><dd>The sound cue ring (<a href="#cues">below</a>).</dd>
+    <dt>The music</dt><dd>With <code>--audio</code>: the track word, the swap walk, the source and its voices (<a href="#the-musics-columns">the music&rsquo;s columns</a>).</dd>
     <dt><code>engine.draws.csv</code></dt><dd><code>tick,flat,draws</code>: each ambient channel&rsquo;s <code>rand()</code> draws, to read against a retail breakpoint on <code>0x80056798</code>.</dd>
     <dt><code>engine.fog.csv</code></dt><dd>With <code>LEGAIA_RC_WALK_FOG=1</code>: the fog pool&rsquo;s live count and every record&rsquo;s <code>slot:age:rate:x:z:y</code>, a tick.</dd>
     <dt>Pacer columns</dt><dd>The retail recorder&rsquo;s <code>ring_cur</code>, <code>frame_cost</code> and <code>step</code>, and the engine&rsquo;s <code>engine.cost.csv</code> / <code>engine.ring.txt</code> (<a href="#phase-recorder">below</a>).</dd>
@@ -176,8 +177,9 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <p>The corpus&rsquo;s gate meets a wait once the engine&rsquo;s count reaches retail&rsquo;s, and the count climbs by the frame step, so at step <code>4</code> it stood up to three past and the wait ran out a game frame early. <code>concend_field_door_hop</code>&rsquo;s <code>P2[0]</code> <code>4A 78</code> is the case: it bound flat <code>8</code>&rsquo;s clip <code>26</code> at vsync <code>73</code> against retail&rsquo;s <code>77</code> (clip rows off retail <code>227</code> to <code>0</code>).</p>
 
   <h3 id="seat-exempt">Objects that have stopped blocking</h3>
-  <p>The film seats each placed object&rsquo;s collision-exempt bits <code>+0x10 &amp; 3</code> where the state&rsquo;s RAM holds them (<code>RetailObs::object_exempt</code>, <code>World::seed_object_prop_exempt</code>).</p>
+  <p>The film seats each placed object&rsquo;s script-owned collision-exempt bit <code>+0x10 &amp; 1</code> where the state&rsquo;s RAM holds it (<code>RetailObs::object_exempt</code>, <code>World::seed_object_prop_exempt</code>).</p>
   <p>A door the state holds open (<code>mei_house_door_pcsx</code>, <code>0x08008881</code>, its clip at the open end) stops blocking from the first step. Seated solid, the film&rsquo;s first step struck it and ran its record before retail&rsquo;s walk-on.</p>
+  <p>Bit 1 of the same word is left alone. It is the visibility cull <code>FUN_801D79E8</code> rewrites every actor tick, so in a state it says where the camera&rsquo;s window stood, not what the door is doing: <code>s4_rimelm_door_transition</code> holds the house&rsquo;s inner door (<code>town01</code> record 32) at <code>0x08008882</code> from the street, and retail&rsquo;s word reads <code>0x08008880</code> from the vsync the outer door&rsquo;s warp lands. Seated with the bit, the inner door never blocked or touched again, and the film walked the player through it to the far wall where retail takes the warp back out at vsync <code>286</code>.</p>
 
   <h3 id="seat-clips">Every drawn actor&rsquo;s clip cursor</h3>
   <p>The film seats every drawn actor&rsquo;s clip cursor where the state&rsquo;s RAM holds it (<code>RetailObs::object_clips_ram</code>, through <code>World::seed_object_prop_clip</code>), so the columns compare how each pose moves from retail&rsquo;s own phase. Kingdom maps seat too, their placements ticking through the same driver (<code>map01</code>&rsquo;s parked flats <code>15..=17</code>).</p>
@@ -321,14 +323,13 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
     </tbody>
   </table>
   </div>
-  <h3 id="four-causes">The three causes</h3>
-  <p>Every film that parts before its end parts on one of three causes, read off that probe at the first parted pass. The last column says whose it is: the harness&rsquo;s (a history not yet seated), the engine&rsquo;s, or retail&rsquo;s own frame time.</p>
+  <h3 id="four-causes">The two causes</h3>
+  <p>Every film that parts before its end parts on one of two causes, read off that probe at the first parted pass. The last column says whose it is: the harness&rsquo;s (a history not yet seated), the engine&rsquo;s, or retail&rsquo;s own frame time.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Cause</th><th>Films</th><th>Kind</th></tr></thead>
     <tbody>
       <tr><td>A wanderer&rsquo;s stream on another phase than the state&rsquo;s</td><td><code>doman_field_card_boot</code></td><td>engine (the turn) and seat</td></tr>
-      <tr><td>A scene load the engine answers in the pass that departs</td><td><code>son_arrival_from_doman</code></td><td>engine (load timing)</td></tr>
       <tr><td>The measured step changing inside the film</td><td><code>korout_field_door_hop</code>, <code>field_walled_collision_pin</code></td><td>retail&rsquo;s frame time</td></tr>
     </tbody>
   </table>
@@ -378,6 +379,60 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <p>The <code>conc</code> menu film opened on Select reads <code>0</code> camera and position rows off (<code>556</code> before), and the <code>retock</code> shop film <code>0</code> (<code>336</code>) with its seven cues paired. The pause menu&rsquo;s own blips are a host&rsquo;s; the film&rsquo;s column carries them by the hosts&rsquo; rule (<a href="#cues-menu">above</a>).</p>
 </section>
 
+<section class="doc-section" id="the-musics-columns" data-doc="the-musics-columns">
+  <h2>The music&rsquo;s columns</h2>
+  <p><code>--audio</code> scores the score. The cue ring says what a script asked for; these columns say what the sound driver did with it and with the music around it: a track swap&rsquo;s walk, a door&rsquo;s close and re-attach, the first note of the new track, a side-band bank load.</p>
+<pre><code>scripts/ci/walk-film.py korout_field_door_hop --pad 5-200:UP --frames 700 --audio
+scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/field-sound   # the committed set</code></pre>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Side</th><th>Columns</th><th>Read from</th></tr></thead>
+    <tbody>
+      <tr><td>Retail</td><td><code>scene</code>, <code>word</code>, <code>req</code>, <code>loaded</code>, <code>sflags</code>, <code>stage</code></td><td>the scene name, the track word <code>0x8007BAC8</code>, the swap poller&rsquo;s pair and stage, the sound flags <code>0x8007B750</code></td></tr>
+      <tr><td>Retail</td><td><code>f_open</code>, <code>f_flags</code>, <code>f_off</code>, <code>f_vol</code></td><td>the field-BGM source <code>0x8007052C</code> and its sequence&rsquo;s play flags, read offset and volume</td></tr>
+      <tr><td>Retail</td><td><code>mv</code>, <code>cv</code></td><td>the sounding voice records as two 24-bit masks: the score&rsquo;s and the cue slot&rsquo;s</td></tr>
+      <tr><td>Retail</td><td><code>side_req</code>, <code>side_ack</code>, <code>side_stage</code></td><td>the side-band pair <code>0x8007BABC</code> / <code>0x8007BAA0</code> and its stage</td></tr>
+      <tr><td>Engine</td><td><code>word</code>, <code>track</code>, <code>playing</code>, <code>swap</code>, <code>vol</code></td><td>the host&rsquo;s track word, the director&rsquo;s attached track and its volume, the swap walk in flight</td></tr>
+      <tr><td>Engine</td><td><code>mk</code>, <code>ck</code>, <code>mv</code>, <code>cv</code>, <code>fired</code></td><td>the tick&rsquo;s key-ons and sounding voices by bus, and the cue ids the scheduler keyed</td></tr>
+      <tr><td>Engine</td><td><code>side_req</code>, <code>side_ack</code></td><td><code>World::side_band_pair</code></td></tr>
+      <tr><td>Both</td><td><code>pager</code></td><td>the field pager's state word <code>_DAT_801F2734</code>; the engine's typing box phase as that state</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The engine side opens its session with the hosts&rsquo; audio director behind a detached output (<code>LEGAIA_RC_WALK_AUDIO</code>) and steps the audio frame once a tick, pulling one video frame of samples through the mix so the sequencer and the voices run on their own clock. Without the flag the film runs as before.</p>
+  <h3 id="music-edges">The edges it pairs</h3>
+  <p>The report pairs each retail edge with the engine&rsquo;s nearest edge of the same kind and prints the offset in vsyncs.</p>
+  <dl class="kv terms">
+    <dt><code>word</code></dt><dd>The track word changes.</dd>
+    <dt><code>swap</code></dt><dd>The poller&rsquo;s requested and loaded index part; the engine&rsquo;s swap walk opens.</dd>
+    <dt><code>close</code></dt><dd>The field source closes; the engine&rsquo;s attached track goes.</dd>
+    <dt><code>attach</code></dt><dd>The source is open with its sequence&rsquo;s play flag up; the engine&rsquo;s attached track changes. Retail opens the source on the poller&rsquo;s install pass and plays it on the next, so the open word alone reads a frame early.</dd>
+    <dt><code>key</code></dt><dd>The score&rsquo;s first key-on after an attach.</dd>
+    <dt><code>stop</code></dt><dd>The source stays open and its sequence stops (a timed release running out).</dd>
+    <dt><code>side</code> / <code>ack</code></dt><dd>The side-band pair parts and levels.</dd>
+    <dt><code>amb_on</code> / <code>amb_off</code></dt><dd>A placed emitter's loop starts and ends: any of cue voices <code>16..21</code> sounding for six vsyncs.</dd>
+    <dt><code>cuekey</code></dt><dd>A cue-slot voice newly sounding. A record that drops for a vsync and returns is one key.</dd>
+  </dl>
+  <ul class="bullets">
+    <li><strong>A load is one black hold.</strong> What the field init does inside its load (the word and the side-band request its entry slice stores, the poller&rsquo;s pairs parting and levelling) is not paired; the close, the attach and the first key are heard, and are.</li>
+    <li><strong>A film that runs on into a fight</strong> is scored up to the vsync retail leaves the field&rsquo;s modes. The battle&rsquo;s own cues ride another queue.</li>
+    <li><strong>A Cross mash reads a dialogue&rsquo;s pace too.</strong> A box the engine closes a few vsyncs sooner takes the mash&rsquo;s earlier press, so every cue behind it steps by the mash period. Read a boxed film&rsquo;s cue order and count first.</li>
+  </ul>
+  <h3 id="music-set">The film set</h3>
+  <p><code>scripts/ci/film-sets/field-sound.txt</code> names the set and <code>field-sound-films.py</code> runs it, the retail side cached under <code>captures/film-retail/field-sound/</code>. Its table is one row a film: the cue pushes, then the heard edges (<code>close</code>, <code>attach</code>, <code>key</code>) and the script-side ones (<code>word</code>, <code>swap</code>, <code>side</code>, <code>ack</code>), each as retail&rsquo;s count, paired, widest offset, retail-only and engine-only.</p>
+  <ul class="bullets">
+    <li><strong>A committed swap plays three passes after its commit.</strong> <code>kor5</code> <code>P2[5]</code> closes the old track on vsync <code>41</code>, opens the source on <code>47</code> and plays on <code>50</code> at frame step <code>3</code>; <code>garmel</code>&rsquo;s pre-Songi commit closes on <code>32</code> and plays on <code>38</code> at step <code>2</code>. The engine&rsquo;s attach reads <code>0</code> on both and its first key-on <code>-1</code>.</li>
+    <li><strong>A mid-scene side-band load is counted in game frames.</strong> <code>nilboa</code>&rsquo;s Delilas intro requests <code>2093</code> on vsync <code>313</code>: its opening passes fall on frames of <code>4</code>, <code>3</code> and <code>3</code> vsyncs, the read runs <code>323..379</code>, and the acknowledge lands on <code>383</code>. The record behind its barrier stores the track word on <code>395</code> and rings its hop cues on <code>603</code> and <code>605</code>; the engine reads <code>-1</code>, <code>0</code>, <code>0</code> and <code>0</code>.</li>
+    <li><strong>A walked door that restarts the music fades it under the load.</strong> <code>korout</code> into <code>kor</code>: mode <code>2</code> on <code>105</code>, the volume stepping <code>107 &rarr; 1</code> from <code>108</code> to <code>214</code>, the source closed on <code>235</code>, the new track playing on <code>291</code>, its first key on <code>307</code>, mode <code>3</code> on <code>346</code>. The engine&rsquo;s volume walks the same steps and its close reads <code>-6</code>, the door&rsquo;s own walk-out; its attach waits for the first frame (<code>+49</code>).</li>
+    <li><strong>A door behind sub-op 6 changes no sound.</strong> <code>map01</code>&rsquo;s Genesis Tree record into <code>vozz</code> and <code>koin2</code>&rsquo;s door into <code>kor</code> cross their load with the source playing on both sides.</li>
+    <li><strong>A boxed beat keeps the pager&rsquo;s pace.</strong> With the pager&rsquo;s rest and press laws (<a href="../formats/mes.html#between-two-boxes">between two boxes</a>) <code>garmel</code>&rsquo;s pre-Zeto cue rings on retail&rsquo;s vsync, <code>kor5</code>&rsquo;s late cues eight off, and a three-page town talk reaches every page wait within a vsync. A mash still amplifies a frame of phase ahead of a box (<code>nilboa</code>&rsquo;s intro).</li>
+    <li><strong>An inn stay stops and replays its track.</strong> The timed release fades <code>107 &rarr; 16</code>, the sequence stops, replays and keys its first chord sixteen vsyncs on, the header&rsquo;s lead-in; the engine reads <code>-6</code>, <code>-5</code> and <code>-6</code>.</li>
+    <li><strong>A placed emitter follows the player through a door.</strong> Rim Elm&rsquo;s shore loop falls silent as the player walks into a house, within a vsync on both sides.</li>
+    <li><strong>A rolled fight stores its start cue in the intro:</strong> <code>0x1F</code> on vsync <code>46</code>, the engine&rsquo;s on <code>43</code>.</li>
+    <li><strong>A chest, a picker confirm and a shop&rsquo;s cancel ring on retail&rsquo;s vsync:</strong> offset <code>0</code> each. The shop&rsquo;s cancel is Circle; Triangle closes it in the port only.</li>
+  </ul>
+</section>
+
 <section class="doc-section" id="the-rand-ratchet" data-doc="the-rand-ratchet">
   <h2>The rand ratchet</h2>
   <p>How far a film&rsquo;s <code>rng</code> column agrees with retail&rsquo;s is one number for "the field runs retail&rsquo;s draws on retail&rsquo;s clock". <code>scripts/ci/walk-film-rand.py</code> holds that number to <code>scripts/ci/walk-film-rand-baseline.json</code>, a film at a time:</p>
@@ -395,8 +450,9 @@ scripts/ci/walk-film-rand.py --propose /tmp/rand.json    # a candidate baseline<
     <li>Up to three leading entries are dropped from either side, which absorbs the vsync inside its frame the state was saved on.</li>
     <li>The entries are compared in order up to the first that differs. <code>agree</code> is that run&rsquo;s length, and <code>draws</code> the retail film&rsquo;s entries.</li>
   </ol>
-  <p>A film that agrees to its end reads <code>agree == draws</code>, or one short when retail&rsquo;s last vsync drew.</p>
+  <p>A film that agrees to its end reads <code>agree == draws</code>. The engine film is ticks <code>0..frames-1</code> against retail&rsquo;s vsyncs <code>1..frames</code>, so a draw on retail&rsquo;s last vsync has no engine row to meet: a run that uses the engine&rsquo;s film up counts the retail entries past its last tick.</p>
   <p>A retail entry its own game frame moves on from agrees when that frame&rsquo;s closing entry matches the engine&rsquo;s. Its vsync read the word while the frame&rsquo;s pass was still drawing: the next entry falls in the same frame (the pacer ring cursor <code>cursor</code> unchanged), as on <code>garmel_zeto_appears_rising</code>&rsquo;s vsync <code>11</code>, where the emitter has drawn and the part walk&rsquo;s one draw lands on vsync <code>12</code>. The engine runs a frame&rsquo;s pass on the tick that opens it and writes the word after it, so the entry has no engine counterpart; the film&rsquo;s words agree with retail&rsquo;s to its end (<code>146</code> of <code>146</code>).</p>
+  <p>The entries a scene change folds together agree the same way. Retail&rsquo;s departing frame draws its pass and stores game mode <code>2</code>; the field init then draws the new scene&rsquo;s entry spawns some tens of vsyncs into its reads, with nothing else running between. The engine loads the destination on the tick that departs and holds the init&rsquo;s vsyncs after it, so the departing pass and the entry draws land on one tick. A run of retail entries read under mode <code>2</code> agrees when its last matches the engine&rsquo;s entry: <code>s2_rimelm_town01</code>, <code>son_arrival_from_doman</code> and <code>doman_arrival_from_korb2</code> agree to their ends, the last through its first pass in <code>doman</code> (<a href="../subsystems/field-ambient-fx.html#fog">the fog pool</a>).</p>
   <h3 id="rand-check">What <code>--check</code> does with each film</h3>
   <ul class="bullets">
     <li>A baselined film <strong>fails</strong> when its <code>agree</code> falls, or when it produces no engine film.</li>
@@ -547,7 +603,7 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
   <h4 id="settled-battle-intro">Field placements stand still under the battle intro</h4>
   <p>The intro&rsquo;s init rebuilds the actor lists and stores game mode <code>9</code> (<code>FUN_801CE8CC</code>), so no placement&rsquo;s driver <code>FUN_8003BC08</code> runs until the fight.</p>
   <p><code>rim_elm_queen_bee_battle</code> (interpreter film) holds the seed <code>0xE49D91B4</code> from the intro&rsquo;s seeding (vsync <code>92</code>) to the battle&rsquo;s first draw (<code>234</code>). The engine&rsquo;s wanderers stand still through that window too, so it opens on retail&rsquo;s seed; drawing, they would draw twenty times and open the fight on another.</p>
-  <p>What still parts is the opening. The engine&rsquo;s intro starts at the trigger, where retail spends six vsyncs in mode <code>8</code> loading the intro overlay. Its battle draws <code>14</code> at entry and one a pass after, where retail draws one before mode <code>21</code> and four some thirty vsyncs later.</p>
+  <p>What still parts is the opening&rsquo;s clock and one seat in its order. The engine&rsquo;s intro starts at the trigger, where retail spends six vsyncs in mode <code>8</code> loading the intro overlay, and its fight opens at once, where retail&rsquo;s stands on the battle load from mode <code>21</code> (vsync <code>235</code>) to its first steady pass at <code>363</code>. A <code>--rand-callers</code> recording lists retail&rsquo;s draws through that load: the species order, four frame-driver discards, the idle phases and the formation roll. The engine deals the same nine setup words in one tick and stands on retail&rsquo;s seed at its first steady pass. It gets there with the round&rsquo;s five initiative rolls already drawn: retail rolls them on the round-start pass at <code>545</code>, behind that pass&rsquo;s discard and ahead of the pick&rsquo;s tie draw, and has run four discards under the load that the engine has not. The two cancel at the first steady pass, and the keys are rolled off other words. The four discards are the sweep&rsquo;s own passes: the frame driver draws at the head of every pass and seats the fight on its first pass at entry counter <code>0x84</code> or more, so the loader&rsquo;s words stand behind them. A back attack&rsquo;s round starts on the pass the intro timer expires, where a plain open seeds a pass later. With those three in, the engine draws this state&rsquo;s stream site for site through the first round&rsquo;s picks. Two other entries say why it is not yet a rule the engine can keep: the discards ahead of the loader count the first pass&rsquo;s step, which the transition&rsquo;s last frame leaves (<code>4</code>, <code>2</code> or <code>1</code> on the three entries filmed), and the sweep and name-hold passes count the fight&rsquo;s frame step, which retail runs at <code>3</code> after the load on a party of three where the engine runs <code>2</code>.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

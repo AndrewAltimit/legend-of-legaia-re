@@ -869,6 +869,24 @@ impl World {
         actor.pose_frame = Some(pose);
     }
 
+    /// Capture alignment: stand a script-carried player where the displayed
+    /// frame has it, on the frame the retail comparison's image child
+    /// captures. The record that carries it is met on the RAM's pass, and the
+    /// frame on screen is the display lag older, the player that many steps
+    /// back along its leg. Position only: the camera, the clip and the
+    /// heading have their own seats. Returns where the player stood, which
+    /// the child puts back before its next tick: the record still carries
+    /// the player from the engine's own pass.
+    pub fn seed_carried_player_seat(&mut self, x: i16, y: i16, z: i16) -> Option<(i16, i16, i16)> {
+        let actor = self
+            .player_actor_slot
+            .and_then(|slot| self.actors.get_mut(usize::from(slot)))?;
+        let m = &mut actor.move_state;
+        let was = (m.world_x, m.world_y, m.world_z);
+        (m.world_x, m.world_y, m.world_z) = (x, y, z);
+        Some(was)
+    }
+
     /// Stand the player on a state's party-bank clip words, on the frame the
     /// retail comparison's image child captures: which frame of the run a
     /// pad-driven capture stands on is walk history the seat never replayed.

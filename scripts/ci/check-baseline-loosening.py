@@ -85,6 +85,9 @@ RULES: dict[str, list[tuple[str, str]]] = {
     # (dB below the recording) lower, and a level is the engine's dB off
     # retail's, signed, best at zero.
     "scripts/ci/audio-pcm-baseline.json": [
+        # An emitter state's plain track score: where the score stands under
+        # the emitter's energy, reported and not a ratchet.
+        ("states/*/place_*", "skip"),
         ("states/*/*_corr", "up"),
         ("states/*/*_residual", "down"),
         ("states/*/*_level", "absdown"),

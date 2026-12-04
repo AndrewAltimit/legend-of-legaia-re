@@ -23,6 +23,13 @@ pub struct DiscTables {
     /// (`legaia_game_tables::victory_pose::victory_voice_bank`). `None` on a
     /// disc-free build, where the pose plays without its voice.
     pub victory_voice_table: Option<legaia_game_tables::victory_pose::VictoryVoiceTable>,
+    /// Each `monster.snd` bank's sector count, off the archive's index table
+    /// (`legaia_container_formats::vab_multi_bank::bank_sector_counts`): the
+    /// length of the voice clip's read, which sets the load hold's first wait
+    /// on PCSX-Redux's drive ([`legaia_engine_battle::victory::victory_cd_wait_vsyncs`]).
+    /// Installed by the scene host with the battle's sound inputs; `None`
+    /// disc-free, where the hold keeps its one measured span.
+    pub monster_snd_sectors: Option<Arc<[u16]>>,
     /// The inline 8-byte names the dialog's `0xC7 XX` escape splices
     /// (`0x80073F24 + XX * 8`, `FUN_80036044`): the Ra-Seru names Meta /
     /// Terra / Ozma. Indexed by `XX`; read from the disc's executable at
@@ -303,6 +310,7 @@ impl DiscTables {
             scene_toc_names: legaia_prot::cdname::IndexMap::new(),
             victory_pose_table: None,
             victory_voice_table: None,
+            monster_snd_sectors: None,
             inline_names: Vec::new(),
             rot_limb_table: None,
             rot_clut_windows: None,

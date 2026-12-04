@@ -342,6 +342,7 @@ The strip across the top of the machine reads `0 x 0 x 0` at the start of a roun
 
   State 1 clears all three with the bet charge. The `+ 1` makes "unclaimed" (`0`) distinguishable from a landed value of `0`.
 
+- **When it composes.** `FUN_801cfff0` is called at the head of the frame routine (`jal 0x801cfff0` at `0x801CF114`), ahead of the state dispatch, so it composes on the state word, the caption clock and the claims the frame before left: a payout's caption starts its drop a frame after its clock starts. The hosts draw `SlotMachine::frame_marquee`, the inputs latched as the frame opened; drawn off the live state, the caption dropped a frame early, which the [film's picture channel](../tooling/minigame-film.md#the-picture-channel) read as its one low frame.
 - **The print.** `FUN_801cfff0`, in feature modes 4..=6 and reel states 3 / 4, blits one message per reel at dot columns `reel << 5` (`0`, `0x20`, `0x40`) with the multiplication glyph between them (`0x10`, `0x30`):
 
   ```c
@@ -535,7 +536,7 @@ Each has a dump `overlay_slot_machine_<addr>.txt` unless marked SCUS.
 **Where the port differs from retail** (each marked at its site in the source):
 
 - The BIOS-`rand` stream is a deterministic LCG (`BiosRand`), so replays stay bit-identical.
-- A host press collects the rest of a payout tally at once (`SlotMachine::collect`).
+- A Cross press collects the rest of a payout tally at once (`SlotMachine::collect`), under `WorldToggles::slot_quick_collect`: on by default, off under `pin_retail` / `--retail`. Retail's state 4 reads no pad (`0x801CF888..0x801CF940`), and a retail film holds it through its `0x79` frames across the Cross presses of a train *(capture)*.
 - The submenu's cancel + confirm collision is not reproduced (see its section).
 
 **Runtime wiring.** The machine is a suspending scene mode: `SceneMode::SlotMachine`, with `World::enter_slot_machine` / `tick_slot_machine` / `exit_slot_machine`. The exit performs the state-100 bank commit into `World::minigames.casino_coins` (= `_DAT_800845A4`). `tick_slot_machine` hands the machine the packed edge word first (`SlotMachine::cash_out_input`), so Triangle / Select open the cash-out submenu on both play hosts, and a quit or an empty machine's leave runs the bank commit and the return warp when the fade completes.
@@ -544,13 +545,15 @@ Each has a dump `overlay_slot_machine_<addr>.txt` unless marked SCUS.
 
 - `play-window`'s `O` key arms the mode-24 door warp with sub-id 3 (`World::request_minigame_warp`, the call the browser page's `play_mg_debug_warp` makes), so the session is the one a cabinet installs, with its balance assigned from the coin bank. This launcher is the `0x3E` arm alone, without the door gate; a bank below three coins meets the machine's own state-1 gate.
 - Coins: `play-window --cheat-coins N` (with `--key-script 60:O` to warp in and `--pad-script` for the presses), or the play page's Cheats panel (`cheat_set_coins`). The standalone minigames page racks its own 60.
-- Controls: Square, Cross or Circle bets and spins (retail's `& 0xe0`), Cross collects; the three stops are Square / Cross / Circle for reels 0 / 1 / 2, the pad bits `0x80` / `0x40` / `0x20` retail's state-3 arms test, which is also the glyph each reel's pedestal carries.
+- Controls: Square, Cross or Circle bets and spins (retail's `& 0xe0`), Cross collects a counting win (quick collect on); the three stops are Square / Cross / Circle for reels 0 / 1 / 2, the pad bits `0x80` / `0x40` / `0x20` retail's state-3 arms test, which is also the glyph each reel's pedestal carries.
 
 Disc-gated `slot_minigame_real` drives real-table spins through the World pad path.
 
 **A retail spin, replayed.** `minigame_slot_machine_retail_spin_decided` is recorded from `minigame_slot_machine_retail_reels` by a press train: Square, Circle, Cross, Square, Circle, one every 20 vsyncs from vsync 20, each held four. The machine's animation counter `DAT_801D3C9C` moves `178` to `282` between the two states, so the machine runs a frame a vsync.
 A machine racked off the init literal stands on the at-rest LCG word (`0x5C2E0B36`) after `177` idle frames. Seated on the at-rest BIOS `rand` word (`0x80009010`, `0xBE4DCD5A`) and fed the train two frames after the script raised it, the port decides the spin on vsync `102`, the one the capture's watch fired on: reels on raw rows `9`, `11`, `3`, claims `4`, `8`, `1`, net take `6`, balance down three, no line, and both generators on the capture's words *(capture)*.
 The Circle at vsync 40 falls in the spin-up and stops nothing. Pinned disc-free by `crates/engine-minigames/tests/slot_spin_capture.rs`.
+
+**A run of spins, filmed.** The [slot machine film](../tooling/minigame-film.md#the-slot-machine-film) holds a press train on both sides for `1600` vsyncs, paid lines included: every word of the machine and both generators agree on every vsync, and each reel-stop (`0x20A`) and tally (`0x209`) store lands on retail's vsync.
 
 ## Rendering - a 3D scene
 

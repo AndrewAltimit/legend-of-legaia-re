@@ -94,6 +94,7 @@
   <h3 id="the-dance-halls-top-band">The dance hall&rsquo;s top band</h3>
   <p>The dance hall sits on the same frame driver, so <code>ot-raster.py</code> reads its tables too. On <code>minigame_dance_retail_go_out</code> the three score panels read luma <code>92.2</code> in the capture, <code>92.1</code> rasterised under the emulator&rsquo;s rule and <code>87.8</code> under the console&rsquo;s, and the engine&rsquo;s panels match the capture to the pixel. The &ldquo;top band brighter&rdquo; reading was this rule, which the child already carries.</p>
   <p>Of the still&rsquo;s <code>2465</code> pixels off by more than <code>32</code>, <code>1020</code> sit in the top <code>60</code> rows. None are in the panels; all are on the stage lamps&rsquo; beams over the sign, with a mean luma offset of <code>0.6</code>: beam edges, not light. The rest are the dancers&rsquo; outlines.</p>
+  <p>The beams&rsquo; vertices are retail&rsquo;s on the pass a table keeps. They are the <code>POLY_GT4</code> semi-transparent packets on CLUTs <code>0x7EC2..0x7EC4</code> (the hall&rsquo;s clip <code>2</code>), and the state&rsquo;s older table holds them on the clip&rsquo;s frame <code>18</code>, a pass before the RAM&rsquo;s cursor <code>312</code>. Seated on that cursor, the engine&rsquo;s beams cover the table&rsquo;s beams rasterised alone on <code>7420</code> of their <code>7807</code> pixels in the stage&rsquo;s middle, with <code>334</code> of their own outside them, all on the dither fringe. The clip does not blend (its record&rsquo;s byte <code>+1</code> bit 0 is clear in RAM), so retail floors the cursor to the frame, as <code>PropAnim::pose_key</code> does. The displayed frame is frame <code>16</code>, two passes back, and no table in the state holds it.</p>
   <h3 id="dv-redux-rule-in-child">What the image child carries on a PCSX-Redux state</h3>
   <p>The image child carries the emulator&rsquo;s rule on a PCSX-Redux state, beside the texel rule (<code>PsxTexelRule::PcsxRedux</code>, <code>psx_params.w = 2</code>). The rule has three parts, one per polygon kind.</p>
   <p><strong>A Gouraud polygon</strong> dithers on the <code>0..7</code> table (<code>psx_dither</code>).</p>
@@ -532,7 +533,7 @@
   <p>Retail ran that pass when the player arrived, before the walk that left the eye where the state holds it. So the zone camera keeps what a seat landed, with the pose its snap composed (<code>SeatHold</code>), while the player stands on the seat, and re-lands it on any later snap of the same pose there.</p>
   <div class="table-wrap">
   <table class="compact narrow">
-    <thead><tr><th>State</th><th>Before</th><th>After</th></tr></thead>
+    <thead><tr><th>State</th><th>Without the hold</th><th>With the hold</th></tr></thead>
     <tbody>
       <tr><td><code>town01_npc16_dialogue_first_page</code></td><td class="num"><code>0.939</code></td><td class="num"><code>1.000</code></td></tr>
       <tr><td><code>v0_1_pre_battle_tetsu</code></td><td class="num"><code>0.972</code></td><td class="num"><code>1.000</code></td></tr>

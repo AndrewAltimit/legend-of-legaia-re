@@ -251,3 +251,100 @@ fn camera_relative_rotation_matches_the_port() {
     );
     assert_eq!(off, 0, "{example:?}");
 }
+
+/// The `0x400` arm (`0x8001D018..0x8001D038`): the base matrix block
+/// `0x8007BF10` goes into the GTE whole (`FUN_8003D1A4`), the node's `+0x14`
+/// trio is put through it into `+0x2C` (`FUN_8003D344`, an `RT * V0 + TR`),
+/// and the node's own matrix is left-multiplied by the block's rotation. The
+/// block is `S * I` with no translation in every state of the library, so
+/// the node stands at `S * pos` in the eye frame whatever the camera does.
+/// `camera_relative_part` hands the hosts a world point and a basis instead;
+/// put back through the host's own view (`PartCameraPose::eye_point`), the
+/// point is retail's `+0x2C` and the basis is the block's rotation.
+#[test]
+fn the_saved_matrix_arm_locks_the_node_where_the_port_places_it() {
+    differential!(scus(VIEW_ROT));
+    use legaia_render_kernels::gte::{PartCameraPose, camera_relative_part};
+    const BASE: u32 = 0x8007_BF10;
+    let Some(mut cpu) = scus_cpu() else {
+        return;
+    };
+    let mut rng = Rng(0x4C4F_434B);
+    let (node, mat, out) = (0x8010_0000u32, 0x8010_0100u32, 0x8010_0200u32);
+    let (mut worst_pos, mut worst_basis) = (0f32, 0f32);
+    for i in 0..3000 {
+        // The field's, the battle's and the unit block.
+        let s = [0x6000i16, 0x4000, 0x1000][i % 3];
+        let block = [[s, 0, 0], [0, s, 0], [0, 0, s]];
+        write_matrix(&mut cpu, BASE, &block);
+        for k in 0..3 {
+            cpu.mem.wr32(BASE + 0x14 + 4 * k, 0);
+        }
+        let ang: [i16; 3] = std::array::from_fn(|_| rng.next() as i16);
+        for (k, a) in ang.iter().enumerate() {
+            cpu.mem.wr16(PITCH + 2 * k as u32, *a as u16);
+        }
+        // Any skip bit beside it changes nothing: the arm is tested first.
+        let flags = 0x400 | [0u16, 0x80, 0x100, 0x380][rng.below(4) as usize];
+        cpu.mem.wr16(node + 0x52, flags);
+        let pos: [i16; 3] = std::array::from_fn(|_| rng.below(4000) as i16 - 2000);
+        for (k, p) in pos.iter().enumerate() {
+            cpu.mem.wr16(node + 0x14 + 2 * k as u32, *p as u16);
+        }
+        for k in 0..3 {
+            cpu.mem.wr32(node + 0x2C + 4 * k, 0xDEAD_BEEF);
+        }
+        let own = rot_z_psx(rng.next() as u16);
+        write_matrix(&mut cpu, mat, &own.m);
+        assert_eq!(cpu.call(VIEW_ROT, &[node, mat, out]), Stop::Returned);
+        let what = format!("round {i}: flags {flags:#x} scale {s:#x} pos {pos:?} angles {ang:?}");
+        let placed: [i32; 3] =
+            std::array::from_fn(|k| cpu.mem.rd32(node + 0x2C + 4 * k as u32) as i32);
+        let scale = i32::from(s);
+        assert_eq!(
+            placed,
+            pos.map(|p| (i32::from(p) * scale) >> 12),
+            "{what}: the block times the position"
+        );
+        assert_eq!(
+            read_matrix(&mut cpu, out),
+            block,
+            "{what}: the block's rotation"
+        );
+        assert_eq!(
+            read_matrix(&mut cpu, mat),
+            GteMat3 { m: block }.mul(&own).m,
+            "{what}: the node's matrix under it"
+        );
+
+        // The port's placement, through a host camera standing anywhere.
+        let cam = PartCameraPose {
+            pitch: rad(ang[0]),
+            yaw: rad(ang[1]),
+            roll: rad(ang[2]),
+            focus: std::array::from_fn(|_| rng.below(8000) as f32 - 4000.0),
+            tr_unit: std::array::from_fn(|_| rng.below(6000) as f32 - 3000.0),
+            base_scale: f32::from(s) / 4096.0,
+        };
+        let part = camera_relative_part(flags, pos.map(f32::from), &cam).expect("a 0x400 node");
+        let eye = cam.eye_point(part.pos, false);
+        for k in 0..3 {
+            worst_pos = worst_pos.max((eye[k] - placed[k] as f32).abs());
+        }
+        // The basis' columns as the view carries them: unit steps from the
+        // placement, each `S` along its own eye axis.
+        for c in 0..3 {
+            let step = 1024.0;
+            let tip: [f32; 3] = std::array::from_fn(|r| part.pos[r] + part.basis[r][c] * step);
+            let e = cam.eye_point(tip, false);
+            for r in 0..3 {
+                let want = if r == c { cam.base_scale } else { 0.0 };
+                worst_basis = worst_basis.max(((e[r] - eye[r]) / step - want).abs());
+            }
+        }
+    }
+    eprintln!("saved-matrix arm: worst placement {worst_pos}, worst basis element {worst_basis}");
+    // f32 round trips through the camera's rotation and back.
+    assert!(worst_pos < 0.25, "{worst_pos}");
+    assert!(worst_basis < 0.001, "{worst_basis}");
+}

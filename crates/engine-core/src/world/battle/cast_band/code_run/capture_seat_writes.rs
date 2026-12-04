@@ -558,6 +558,24 @@ impl World {
                 self.commit_staged_battle_anim_at_boundary(i);
             }
         }
+        // A bump with no store cuts the playing clip to the byte already
+        // staged, as the stage-and-bump arm does.
+        if w.cut && w.stage.is_none() {
+            let i = usize::from(slot);
+            if let Some(a) = self.actors.get_mut(i) {
+                a.battle
+                    .flag_bits
+                    .set(legaia_engine_battle_vm::battle_action::ActorFlags::WINDUP_DONE);
+            }
+            self.commit_staged_battle_anim(i);
+            if self
+                .actors
+                .get(i)
+                .is_some_and(|a| a.battle.queued_anim != a.battle.current_anim)
+            {
+                self.commit_staged_battle_anim_at_boundary(i);
+            }
+        }
         // The seat's own `+0x1F1` staged with the bump: its knockdown cuts
         // in at once, as the damage primitive's does.
         if w.stage_knockdown

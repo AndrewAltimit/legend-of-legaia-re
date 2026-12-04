@@ -150,11 +150,17 @@ pub(super) fn add_element_badge_sprites(
 
     let mut baked = 0u8;
     for i in 0..ELEMENT_BADGE_COUNT {
-        let (tim, pal) = if i < 4 {
-            (&strip, i)
+        // The record's own rect and CLUT: the strip's block is VRAM row 498
+        // from x 896, its sibling row 499.
+        let Some(((u, v, w, h), (clut_x, clut_y))) = element_badge_record(i) else {
+            continue;
+        };
+        let pal = usize::from((clut_x - 896) / 16);
+        let tim = if clut_y == 498 {
+            &strip
         } else {
             match row499.as_ref() {
-                Some(t) => (t, i - 4),
+                Some(t) => t,
                 None => continue,
             }
         };
@@ -166,12 +172,8 @@ pub(super) fn add_element_badge_sprites(
             ATLAS_WIDTH,
             &rgba,
             strip_w,
-            (
-                ELEMENT_BADGE_SHEET_U0 + i as u32 * ELEMENT_BADGE_SHEET_PITCH,
-                0,
-                ELEMENT_BADGE_W,
-                ELEMENT_BADGE_H,
-            ),
+            // The strip is the page's rows from `v = 192`.
+            (u, v - 192, w, h),
             element_badge_atlas_rect(i),
         );
         baked |= 1 << i;

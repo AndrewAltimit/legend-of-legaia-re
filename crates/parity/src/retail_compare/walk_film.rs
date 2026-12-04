@@ -42,6 +42,16 @@ fn button(name: &str) -> Option<u16> {
 }
 
 impl WalkFilm {
+    /// `LEGAIA_RC_WALK_AUDIO=1`: the film's session carries the hosts'
+    /// director behind a detached output and steps its audio frame once a
+    /// tick, and the rows end on the music columns (the attached track, the
+    /// score's and the cue bus's key-ons and sounding voices, the cues the
+    /// scheduler keyed), against retail's `word` .. `side_stage`.
+    pub(super) fn listens() -> bool {
+        std::env::var_os("LEGAIA_RC_WALK_AUDIO").is_some()
+            && std::env::var_os("LEGAIA_RC_WALK_OUT").is_some()
+    }
+
     pub(super) fn from_env() -> Option<Self> {
         let script = std::env::var("LEGAIA_RC_WALK_FILM").unwrap_or_default();
         let pad_rows: Vec<(u64, u16)> = std::env::var_os("LEGAIA_RC_WALK_PAD")
@@ -409,7 +419,7 @@ impl WalkFilm {
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
         writeln!(
             f,
-            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues"
+            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol,pager"
         )?;
         // A placement's flat MAN index is its channel slot past the scene's
         // partition-0 count, which is the scene's own: a film that crosses a
@@ -678,6 +688,10 @@ impl WalkFilm {
                     overlay_cue = cue.or(overlay_cue);
                 }
             }
+            // The audio frame a play host runs once a sim tick, and one
+            // video frame of samples through the mix (`listens`).
+            let film_audio =
+                crate::audio_sweep::film_frame(session, run_overlay && overlay.suspends_field());
             tick_film_party_hud(session, &mut hud, &mut hud_scene);
             // A scene change binds the new scene's actors, as a play host
             // does on entry.
@@ -827,6 +841,15 @@ impl WalkFilm {
                 .map(|id| id.to_string())
                 .collect();
             let mut cues = cues;
+            // The battle-start sound (`0x1F` / `0x4D`): retail's intro stores
+            // it straight into the ring's slot 0, and the port carries it on
+            // the battle cue queue a play host drains. The tap above already
+            // holds that slot write (`World::tick_battle_intro`), so the film,
+            // which has no such host, drains the queue without counting it
+            // again: counted twice, `karisto_fight` read an engine-only push.
+            if session.host.world.battle.intro.is_some() {
+                let _ = session.host.world.drain_battle_sfx_cues();
+            }
             if let Some(cue) = overlay_cue.take() {
                 cues.push(cue.to_string());
             }
@@ -845,6 +868,49 @@ impl WalkFilm {
             } else {
                 cues.join(";")
             };
+            // The music half of the row: the track word, the attached track
+            // and whether it plays, the swap walk in flight, the tick's
+            // key-ons and the sounding voices by bus, the cues the scheduler
+            // keyed, and the side-band pair. `-1` where nothing listens.
+            let music = {
+                let word = session.host.bgm_track_word.map_or(-1, i32::from);
+                let swap = u8::from(session.host.world.audio.bgm_swap_in_flight());
+                let (side_req, side_ack) = session.host.world.side_band_pair();
+                match &film_audio {
+                    Some(a) => {
+                        let fired = if a.fired.is_empty() {
+                            "-".to_string()
+                        } else {
+                            let ids: Vec<String> = a.fired.iter().map(|i| i.to_string()).collect();
+                            ids.join(";")
+                        };
+                        format!(
+                            "{word},{},{},{swap},{},{},{:#08x},{:#08x},{fired},{side_req},{side_ack},{}",
+                            a.track.map_or(-1, i32::from),
+                            u8::from(a.playing),
+                            a.bgm_keys,
+                            a.sfx_keys,
+                            a.bgm_mask,
+                            a.sfx_mask,
+                            a.vol,
+                        )
+                    }
+                    None => format!("{word},-1,-1,{swap},-1,-1,-,-,-,{side_req},{side_ack},-1"),
+                }
+            };
+            // The field pager's state as retail's `_DAT_801F2734` names it:
+            // the script box's window phase, `1` with no box up.
+            let pager = session
+                .host
+                .world
+                .dialog
+                .inline
+                .as_ref()
+                .and_then(|i| i.panel.as_ref())
+                .or_else(|| session.host.world.script_dialog_panel())
+                .and_then(|d| d.window())
+                .map_or(1, |w| w.phase.retail_state());
+            let music = format!("{music},{pager}");
             let world = &session.host.world;
             let Some(ms) = world
                 .player_actor_slot
@@ -914,7 +980,7 @@ impl WalkFilm {
                 .unwrap_or(0);
             writeln!(
                 f,
-                "{t},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:08x},{},{},{},{}",
+                "{t},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:08x},{},{},{},{},{}",
                 ms.world_x,
                 ms.world_y,
                 ms.world_z,
@@ -944,6 +1010,7 @@ impl WalkFilm {
                 world.encounter_step_counter(),
                 menu,
                 cues,
+                music,
             )?;
         }
         session.host.world.input.set_pad(0);

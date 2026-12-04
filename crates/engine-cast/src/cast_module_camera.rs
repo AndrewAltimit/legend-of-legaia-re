@@ -245,8 +245,12 @@ pub struct ModuleCamState {
     /// arm 4 hide, `sw zero,4(s4)` / `sb 0xFF,0x21C(s4)` at
     /// `0x801F6D34..0x801F6D38`, right after `jal 0x801F19EC`). The host
     /// seats the creature after the tick, whose reset would light it again,
-    /// so the stores wait for the seat; the host takes them once.
-    pub creature_tint: Option<(u32, u8)>,
+    /// so the stores wait for the seat; the host takes them once. Each half
+    /// is carried only when the tick stored it: PROT 0904's arm 4 stores the
+    /// flag alone (`sb v0,0x21c(s4)` with `v0 = 4` at `0x801F6ED0`), and its
+    /// creature keeps the installer's colour word `-1` for the blue arm to
+    /// ease from.
+    pub creature_tint: Option<(Option<u32>, Option<u8>)>,
     /// The [`Self::creature_stage`] store came with the `+0x1DC` bump (the
     /// paired `lbu; addiu 1; sb` on both bytes), whose bit 0 cuts the
     /// playing clip at once; without it the staged byte waits for the
@@ -683,12 +687,34 @@ pub struct ArmDirection {
     /// after [`Self::shot`]: no shot moves the roll, so it holds until the
     /// next store (PROT 0928's arms 3 and 4).
     pub roll_store: Option<i32>,
+    /// Straight stores of the camera globals this pass, landed after
+    /// [`Self::shot`] and under it: the walker task the shot (or an earlier
+    /// one) armed keeps walking from the stored values on its own increments
+    /// and remaining arcs ([`ModuleGlobalsStore`]).
+    pub globals_store: Option<ModuleGlobalsStore>,
     /// `Some` when [`Self::drift`] lands a global on a stored value (a drift
     /// worked out of the live pose, `ModuleCamState::live_pitch_tr`): the
     /// rest of a pass that hands over on this tick repeats only this rate
     /// part (`World::module_pass`), since retail's pass stores the value once
     /// and drifts the rest by `k * delta`. `Some(None)` repeats nothing.
     pub rest_drift: Option<Option<CaptureDrift>>,
+}
+
+/// A module arm's straight stores into the camera globals: pitch
+/// `0x8007B790`, yaw `0x8007B792`, TR y / z `0x800840BC` / `0x800840C0` (TR z
+/// in the global's own prescaled units) and the focus pair `0x80089118` /
+/// `0x80089120` (world units, un-negated). Unlike a cut, a store arms no
+/// walker task and ends none: a tween still walking steps the stored globals
+/// on that frame's walker pass (`FUN_8002149C`), so an angle lane with arc
+/// left moves on from the stored angle, and a translation lane the store put
+/// past its endpoint lands back on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ModuleGlobalsStore {
+    pub pitch: i16,
+    pub yaw: i16,
+    pub tr_y: i32,
+    pub tr_z: i32,
+    pub focus_xz: [i16; 2],
 }
 
 /// A line of text a module arm prints through `FUN_8003541C(0, 0, str, x,
@@ -881,6 +907,13 @@ pub enum SpawnAnchor {
         rot: [i16; 3],
         scale: u16,
     },
+    /// The live camera focus turned back into a world point on the floor,
+    /// at the TR z global as the scale: `a0 = sp+0x30` holding
+    /// `-*(0x80089118)`, the prologue's zeroed height and `-*(0x80089120)`,
+    /// `a1` the zeroed angle trio, `a3 = *(0x800840C0)`. PROT 0929 arm 17's
+    /// five calls (`0x801F8548..0x801F85D4`), whose spray and its rings stand
+    /// under the shot and grow with its distance.
+    CameraFocusTrZScaled,
     /// The caster seat's position at the literal height `y`, with the zeroed
     /// angle trio the arm's prologue left on its stack: PROT 0913 arm 2 seats
     /// its two vortex records on the creature the installer `FUN_801F19EC`
@@ -995,6 +1028,11 @@ pub struct AnchorSeats {
     pub party: [Option<ModuleSeat>; 3],
     /// The framing depth `ctx[+0x6D0]`, the scale PROT 0913 passes.
     pub depth: i16,
+    /// The camera focus pair as a world point, `-*(0x80089118)` /
+    /// `-*(0x80089120)`.
+    pub camera_focus_xz: [i16; 2],
+    /// The TR z global `*(0x800840C0)`, in its own (prescaled) units.
+    pub camera_tr_z: i32,
 }
 
 /// Resolve one spawn call's `(a0, a1)` - the position trio and the angle
@@ -1075,6 +1113,10 @@ pub fn spawn_anchor_point_with(
             )
         }
         SpawnAnchor::LiteralScaled { pos, rot, .. } => (pos, rot),
+        SpawnAnchor::CameraFocusTrZScaled => (
+            [seats.camera_focus_xz[0], 0, seats.camera_focus_xz[1]],
+            [0; 3],
+        ),
         SpawnAnchor::CasterUnturned { y } => {
             let c = seats.caster?;
             ([c.x, y, c.z], [0; 3])
@@ -1221,6 +1263,7 @@ pub fn spawn_anchor_scale(
             .filter(|&z| z > 0)
             .map_or(0x1000, |z| ((i32::from(z) << 8) / 0xA0) as u16),
         SpawnAnchor::LiteralScaled { scale, .. } => scale,
+        SpawnAnchor::CameraFocusTrZScaled => seats.camera_tr_z as u16,
         SpawnAnchor::ShotFocusScaled { scale } => scale,
         SpawnAnchor::CreatureScaled { scale } => scale,
         SpawnAnchor::VictimBodyGround { scale } => scale,
@@ -1313,6 +1356,7 @@ impl ArmDirection {
         ribbons: None,
         tr_z_store: None,
         roll_store: None,
+        globals_store: None,
         rest_drift: None,
     };
     pub(super) const PASS: Self = Self {
@@ -1335,6 +1379,7 @@ impl ArmDirection {
         ribbons: None,
         tr_z_store: None,
         roll_store: None,
+        globals_store: None,
         rest_drift: None,
     };
     pub(super) fn shot(shot: ModuleShot) -> Self {

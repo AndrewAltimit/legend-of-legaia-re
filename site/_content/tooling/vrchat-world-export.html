@@ -36,7 +36,7 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
     <li><strong>Geometry.</strong> The ground heightfield, terrain tiles and placed objects at their resolved <code>.MAP</code> transforms, with clip-bound placements posed at frame 0.</li>
     <li><strong>Texture.</strong> One texture atlas derived from the scene's video memory (<a href="../reference/glossary.html#t-vram">VRAM</a>), with nearest sampling.</li>
     <li><strong>Colour.</strong> The packet colours on <code>COLOR_0</code>, linearised so a linear-colour-space importer reproduces retail's <code>texel &times; colour / 128</code>.</li>
-    <li><strong>Transparency.</strong> PSX transparency as a cutout mask. Semi-transparent primitives split into one blend material per PSX blend rate, named <code>legaia_semi_abr&lt;N&gt;</code>. Core glTF has only alpha blending, so the <em>name</em> is the contract an importer restores the real blend from, and the Unity kit maps the additive rates to an additive shader.</li>
+    <li><strong>Transparency.</strong> PSX transparency as a cutout mask. Semi-transparent primitives split into one blend material per PSX blend rate, named <code>legaia_semi_abr&lt;N&gt;</code>. Core glTF has only alpha blending, so the <em>name</em> is the contract an importer restores the real blend from, and the Unity kit maps the additive rates to an additive shader. The character, NPC, prop, party and monster <code>.glb</code>s split their semi-transparent primitives the same way, so a slime's shell exports see-through over the ball inside.</li>
   </ul>
   <h3 id="scene-extras">The files beside it</h3>
   <ul class="bullets">

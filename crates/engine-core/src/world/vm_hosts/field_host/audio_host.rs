@@ -108,8 +108,9 @@ mod tests {
                 w.take_bgm_install_due()
             })
             .unwrap();
-        // Retail's measured walk: the attach 66 vsyncs after the store.
-        assert_eq!(due, 66);
+        // Retail's measured walk: the source opens 66 vsyncs after the
+        // store and the re-attach plays it a frame on.
+        assert_eq!(due, 68);
         op35(&mut w, 2001, 1);
         assert!(!w.audio.bgm_swap_in_flight(), "the same word is no change");
     }
@@ -139,7 +140,8 @@ mod tests {
                 w.take_bgm_install_due()
             })
             .unwrap();
-        assert_eq!(due, 5);
+        // The pass that sees the commit, the install and the re-attach.
+        assert_eq!(due, 7);
     }
 
     /// The park word ends the walk: requested and loaded agree on the next

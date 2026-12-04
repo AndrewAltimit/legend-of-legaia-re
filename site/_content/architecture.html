@@ -67,7 +67,7 @@
       </div>
       <div class="layer-body">
         <div class="layer-crate">crates/container-formats + crates/disc-audit → <code>asset</code></div>
-        <div class="layer-desc">Entries carry no type label, so detectors classify each one by its bytes: LZS-compressed, TIM-pack, streaming container, scene bundle, effect bundle, sound-driver output, sound bank, or a code overlay (a block of program code the game loads into RAM only while it is needed). One pack format is read two ways (at offset 0, or four bytes in past a chunk header), beside a separate magic-prefixed effect bundle - the <a href="formats/pack.html">pack</a> pages keep their header math apart.</div>
+        <div class="layer-desc">Entries carry no type label, so detectors classify each one by its bytes: LZS-compressed, TIM-pack, streaming container, scene bundle, effect bundle, sound-driver output, sound bank, or a code overlay (a block of program code the game loads into RAM only while it is needed). There is one pack format, read two ways: at offset 0, or four bytes in past a chunk header. A scene's texture pack and the effect bundle are that same pack behind a chunk header, not formats of their own - the <a href="formats/pack.html">pack</a> pages keep the header math apart.</div>
       </div>
     </div>
 

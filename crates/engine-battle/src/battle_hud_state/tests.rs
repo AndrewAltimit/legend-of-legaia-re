@@ -852,7 +852,7 @@ fn popups_in_ring_order_walk_every_entry_from_the_cursor() {
 }
 
 #[test]
-fn a_let_go_cluster_opens_two_battle_frames_after_the_release() {
+fn a_let_go_cluster_opens_the_battle_frame_after_the_release() {
     let mut h = BattleHud::default();
     h.arm_combo(Some(ComboStyle::Damage), 3);
     h.hold_combo_at(true, 10);
@@ -863,12 +863,7 @@ fn a_let_go_cluster_opens_two_battle_frames_after_the_release() {
         "the readout pass answers next pass"
     );
     h.hold_combo_at(false, 12);
-    assert!(
-        h.combo.unwrap().hidden,
-        "the records glide from the pass after"
-    );
-    h.hold_combo_at(false, 13);
-    assert!(!h.combo.unwrap().hidden);
+    assert!(!h.combo.unwrap().hidden, "seated on the next pass");
 }
 
 #[test]

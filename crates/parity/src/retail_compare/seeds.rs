@@ -1174,6 +1174,43 @@ pub fn retail_displayed_movers(ram: &[u8]) -> Vec<WalkerSeed> {
         .collect()
 }
 
+/// A player a script is carrying, at its **displayed** seat `(X, Y, Z)`.
+///
+/// The player's node is engaged (`+0x10 & 0x80000`, a record holds it) and
+/// stands off the `+0x1C` / `+0x20` the tick iterator copied before its
+/// tick, so a move op or a glide stepped it this frame, and the screen shows
+/// it [`DISPLAY_LAG_FRAMES`] steps back ([`walker_displayed_seat`]), as it
+/// shows every other mover ([`retail_displayed_movers`]). A pad walk is not
+/// listed: its player is free, and its rewind takes the camera back with it.
+/// `rugi_p2_72_flyin_crossing` flies Vahn `32` a frame through the slab his
+/// raised `+0x42` clips him on: the RAM stands him `64` past its edge, whole,
+/// and the frame on screen has him on the edge, half through.
+pub fn retail_carried_player_seat(ram: &[u8]) -> Option<(i16, i16, i16)> {
+    let p = game_anchors::player_ptr(ram)?;
+    if game_anchors::u32_at(ram, p + 0x10) & 0x0008_0000 == 0 {
+        return None;
+    }
+    let pos = (
+        game_anchors::i16_at(ram, p + 0x14),
+        game_anchors::i16_at(ram, p + 0x18),
+    );
+    let prev = (
+        game_anchors::i16_at(ram, p + 0x1C),
+        game_anchors::i16_at(ram, p + 0x20),
+    );
+    if pos == prev {
+        return None;
+    }
+    let (x, z) = walker_displayed_seat(pos, prev, DISPLAY_LAG_FRAMES);
+    let y = game_anchors::i16_at(ram, p + 0x16);
+    let (y, _) = walker_displayed_seat(
+        (y, 0),
+        (game_anchors::i16_at(ram, p + 0x1E), 0),
+        DISPLAY_LAG_FRAMES,
+    );
+    Some((x, y, z))
+}
+
 /// One actor's ambient stream exactly as the RAM holds it on the state's
 /// newest tick: the stream state a retail-seeded run resumes, and the seat
 /// and raw heading it resumes from. [`retail_walkers`] holds the *displayed*
@@ -1613,7 +1650,10 @@ pub(super) const STAGER_BUNDLE_PTR: u32 = 0x8007_B8D0;
 /// whole; the other kind-4 parts (the default arm's rings and walls) by
 /// placement, their growing channels and their level, the last two taken
 /// back `lag` vsyncs to the displayed frame
-/// (`World::install_sprite_arm_snapshot`).
+/// (`World::install_sprite_arm_snapshot`), and their render scale `+0x72`
+/// with them, on its rate `+0x92`: `juui1_vortex_exit_flash`'s two flash
+/// discs grow `11` a vsync (`594` in the RAM, `528` on the frame six vsyncs
+/// back), and seated on the RAM's they drew a tenth wider than retail's.
 pub fn retail_sprite_arms(
     ram: &[u8],
     lag: u16,
@@ -1640,7 +1680,13 @@ pub fn retail_sprite_arms(
                     ) as i16
                 }),
                 rot: [0x24, 0x26, 0x28].map(|o| game_anchors::i16_at(ram, n + o)),
-                scale: game_anchors::u16_at(ram, n + 0x72),
+                // A sheet is seated whole; a ring or a wall's scale is taken
+                // back with its channels.
+                scale: if sheet {
+                    game_anchors::u16_at(ram, n + 0x72)
+                } else {
+                    displayed_part_scale(ram, n, lag)
+                },
                 colour: game_anchors::u32_at(ram, n + 0x74),
                 level: if sheet {
                     game_anchors::u16_at(ram, n + 0x78)
@@ -1661,6 +1707,21 @@ pub fn retail_sprite_arms(
             })
         })
         .collect()
+}
+
+/// A field part's render scale `+0x72` as the displayed frame held it, `lag`
+/// vsyncs before the RAM. The part tick's default motion block adds the rate
+/// `+0x92` scaled as its other channels are (`0x80022B18..0x80022B7C`; a
+/// vsync's worth is the rate `>> 3`) and clamps at zero
+/// (`0x80022BC0..0x80022C1C`). Under render mode `3` the word is a CLUT-cell
+/// channel and is left alone.
+fn displayed_part_scale(ram: &[u8], node: u32, lag: u16) -> u16 {
+    let h = |o: u32| i32::from(game_anchors::i16_at(ram, node + o));
+    let now = i32::from(game_anchors::u16_at(ram, node + 0x72));
+    if h(0x5A) == 3 {
+        return now as u16;
+    }
+    (now - (h(0x92) >> 3) * i32::from(lag)).clamp(0, i32::from(u16::MAX)) as u16
 }
 
 /// Every live mesh-bearing ambient part on a retail state's actor lists, in

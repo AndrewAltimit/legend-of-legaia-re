@@ -231,6 +231,19 @@ pub struct WorldToggles {
     /// timing model, so [`Self::pin_retail`] leaves it alone; the native
     /// session raises it from `LEGAIA_BATTLE_DERIVED_FRAME_COST=1`.
     pub battle_derived_frame_cost: bool,
+    /// Opt-in, off by default: a battle frame's cost priced from the
+    /// grounded table (`legaia_engine_battle_loop::grounded_cost`), every
+    /// term a cycle count of retail's own routine on the path the frame
+    /// takes through it: each primitive's leaf pass and off-screen exit, each
+    /// draw's objects, angles, clip morph and decode path, the fixed
+    /// routines by the actors they walk, the HUD's packets, and the
+    /// interrupts as a step at each vertical blank
+    /// (`docs/subsystems/battle-stage-camera.md`, "The grounded table").
+    /// Takes the census on the leaves' own rules, and stands ahead of
+    /// [`Self::battle_derived_frame_cost`] when both are raised. A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// raises it from `LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`.
+    pub battle_grounded_frame_cost: bool,
     /// On by default: the battle census decides each primitive by the
     /// dispatcher leaves' own rules on the GTE's integer corners (the winding
     /// test with its zero kept, the near floor on `OTZ`, the off-screen test
@@ -255,6 +268,40 @@ pub struct WorldToggles {
     /// (`frame_clock::leaf_party_shortfall`). On by default; the session
     /// lowers it from `LEGAIA_BATTLE_LEAF_PARTY=0`.
     pub battle_leaf_party: bool,
+    /// Under [`Self::battle_census_retail_culls`], the leaves' backdrop
+    /// share (`frame_clock::LEAF_BACKDROP_WORK`) charged only while the
+    /// ground grid draws: the share is the grid's walk of every cell
+    /// (`FUN_801D02C0`'s pass 1, `derived_cost::GRID_FIXED_CYCLES`), which
+    /// `FUN_8001D058` skips with the rest of the routine while bit 3 of
+    /// `0x1F800394` is clear, and the backdrop pair's primitives are priced
+    /// by their fates. Off, a frame that draws the pair without the grid (a
+    /// Super Art's slow-motion return) keeps the share, which read those
+    /// frames about `50` hblanks over retail's. On by default; the session
+    /// lowers it from `LEGAIA_BATTLE_LEAF_GRID_WALK=0`.
+    pub battle_leaf_grid_walk: bool,
+    /// A leaf-priced battle frame's weapon trails cost the sweep driver's
+    /// capture walk and band calls at their own cycles, in place of the
+    /// fitted price a packet (`frame_clock::leaf_trail_sweep_work`). On by
+    /// default; a native session lowers it from
+    /// `LEGAIA_BATTLE_LEAF_TRAIL_SWEEP=0`.
+    pub battle_leaf_trail_sweep: bool,
+    /// An arts shout's polls end where retail's stop watch pauses the drive:
+    /// the window runs from the read the seek opens to the `Pause`, the
+    /// clip's span at the head's pace plus the read's tail
+    /// (`frame_clock::arts_shout_window_hblanks`), and the pass the `Pause`
+    /// lands in runs the rest of its work at full speed
+    /// (`frame_clock::xa_poll_tail_cost_hblanks`), the census ratio
+    /// unchanged. Off, the window is the cue's span plus the drive word's
+    /// tail (`frame_clock::XA_READ_TAIL_VSYNCS`), two to six vsyncs past
+    /// retail's. On by default; the session lowers it from
+    /// `LEGAIA_BATTLE_ARTS_SHOUT_WINDOW=0`.
+    pub battle_arts_shout_window: bool,
+    /// What a frame an arts shout's polls load costs over the census's
+    /// priced work of the pass, in thousandths
+    /// (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI` by default). The native
+    /// session takes another from `LEGAIA_BATTLE_ARTS_SHOUT_RATIO`
+    /// (thousandths).
+    pub battle_arts_shout_ratio_milli: u32,
     /// Under [`Self::battle_census_retail_culls`], the effect pool priced by
     /// the walker's branches at the retail walker's own cycles
     /// (`frame_clock::leaf_walker_work`), retired children's overrun
@@ -279,8 +326,10 @@ pub struct WorldToggles {
     pub battle_leaf_part_walk: bool,
     /// Under [`Self::battle_census_retail_culls`], each effect node's kind-4
     /// ring build priced at the builder's own cycles
-    /// (`frame_clock::leaf_build_work`). The session sets it either way from
-    /// `LEGAIA_BATTLE_LEAF_BUILDS`.
+    /// (`frame_clock::leaf_build_work`). On by default: with the trail's
+    /// sweep it lands Frost Breath's return on retail's step and lifts the
+    /// arts' and enemy casts' step agreement, no film falling past `.01`.
+    /// The session sets it either way from `LEGAIA_BATTLE_LEAF_BUILDS`.
     pub battle_leaf_builds: bool,
     /// The battle census walks an effect part whose `+0x42` is raised
     /// through the table renderer's price (the actor render's far arm,
@@ -405,6 +454,16 @@ pub struct WorldToggles {
     /// so [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_HUD=0` / `=1` over the default.
     pub field_cost_hud: bool,
+    /// Under [`Self::derived_frame_cost`], price the dialogue reading box
+    /// into every frame the pager draws one (`FUN_801D84D0`, an actor tick:
+    /// the skin, the rows and their glyphs). A timing model like
+    /// [`Self::field_cost_hud`], so [`Self::pin_retail`] leaves it alone; the
+    /// native session takes `LEGAIA_FIELD_COST_BOX=0` / `=1` over the default.
+    /// Off: a state saved with a box up anchors its ring on the boxed price,
+    /// so the term lowers every frame after the box closes, and the boxed
+    /// field-sound films' drift is not the box's (docs/subsystems/engine.md,
+    /// "The dialogue box").
+    pub field_cost_box: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the
     /// interrupts of the vblanks its time spans, a whole vblank's or none
     /// ([`field_frame_units::frame_interrupt_x100`](super::field_frame_units::frame_interrupt_x100)),
@@ -489,6 +548,13 @@ pub struct WorldToggles {
     /// at `(2880, 2886)`), with no step left to start another hop. Off is
     /// retail's unguarded hop.
     pub hop_landing_guard: bool,
+    /// A Cross press while the slot machine counts a win in banks the rest
+    /// of the tally at once (port, on by default;
+    /// `SlotMachine::set_quick_collect`). Retail's payout state reads no pad
+    /// (`FUN_801cf0d8` state 4, `0x801CF888..0x801CF940`): the tally moves on
+    /// every odd frame and the caption holds `0x79` frames whatever is
+    /// pressed, which is what off runs and what the slot machine film pairs.
+    pub slot_quick_collect: bool,
     /// Skip the CD-wait black holds around the pause menu and behind a door
     /// (port, on by default): retail holds the screen while the menu overlay
     /// loads after the wipe (`LOAD_HOLD_OPEN_VSYNCS`) and while the field
@@ -928,13 +994,19 @@ impl WorldToggles {
             battle_effect_walk_cost: false,
             derived_frame_cost: true,
             battle_derived_frame_cost: false,
+            battle_grounded_frame_cost: false,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
+            battle_leaf_grid_walk: true,
+            battle_leaf_trail_sweep: true,
+            battle_arts_shout_window: true,
+            battle_arts_shout_ratio_milli:
+                legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI,
             battle_leaf_walker: true,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
-            battle_leaf_builds: false,
+            battle_leaf_builds: true,
             battle_far_arm_parts: false,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
@@ -947,6 +1019,7 @@ impl WorldToggles {
             field_cost_own_draw: true,
             field_cost_prim_outcomes: true,
             field_cost_hud: true,
+            field_cost_box: false,
             field_cost_irq_count: true,
             field_cost_score_notes: true,
             field_cost_sprite_near: true,
@@ -956,6 +1029,7 @@ impl WorldToggles {
             battle_poly_window_count: false,
             arts_saved_list: false,
             hop_landing_guard: true,
+            slot_quick_collect: true,
             skip_load_holds: true,
             immediate_pad: true,
             smooth_walk: true,
@@ -1015,6 +1089,7 @@ impl WorldToggles {
         self.overworld_marker_overlay = false;
         self.battle_pass_rand_draw = true;
         self.hop_landing_guard = false;
+        self.slot_quick_collect = false;
         self.skip_load_holds = false;
         self.immediate_pad = false;
         self.smooth_walk = false;
@@ -1075,6 +1150,9 @@ impl WorldToggles {
         }
         if self.hop_landing_guard {
             out.push("hop_landing_guard");
+        }
+        if self.slot_quick_collect {
+            out.push("slot_quick_collect");
         }
         if self.skip_load_holds {
             out.push("skip_load_holds");
@@ -1209,6 +1287,7 @@ mod fidelity_tests {
                 "entry_pulse_enabled",
                 "reduce_flashing",
                 "hop_landing_guard",
+                "slot_quick_collect",
                 "skip_load_holds",
                 "immediate_pad",
                 "smooth_walk",
@@ -1252,7 +1331,7 @@ mod fidelity_tests {
         t.bonus_drop = true;
         t.save_anywhere = true;
         t.action_movement = true;
-        assert_eq!(t.retail_deviations().len(), 37);
+        assert_eq!(t.retail_deviations().len(), 38);
         t.pin_retail();
         assert!(t.retail_deviations().is_empty());
     }

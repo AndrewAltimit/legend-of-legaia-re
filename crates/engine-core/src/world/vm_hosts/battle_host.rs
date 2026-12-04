@@ -769,7 +769,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         actor_slot: u8,
         spawn: legaia_engine_battle_vm::battle_cue_group::CueSpawn,
     ) {
-        use legaia_engine_battle_vm::battle_cue_group::CueSpawn;
+        use legaia_engine_battle_vm::battle_cue_group::{CUE_YAW_BIAS, CueSpawn};
         let at = self
             .world
             .actors
@@ -806,8 +806,28 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
                         },
                     );
                 }
-                if self.world.spawn_action_table_effect(effect_index, at)
-                    && let Some(word) = tint
+                // The spawn's pose is the cue actor's rotation blob
+                // `+0x44..+0x4A` with `+0x46 += 0x800` (`0x801E2338..
+                // 0x801E236C`), passed as `FUN_80050ED4`'s second argument
+                // (`addiu a1,sp,0x18` at `0x801E245C`), at scale `0x1000`.
+                // A battle body's `+0x44` / `+0x48` stand at `0`, so the trio
+                // is the walk's own `(0, facing + 0x800, 0)`. A heal's
+                // pillar pair turns `+-1872` about Y from there: spawned at
+                // yaw `0`, its rays stood a quarter turn and more off
+                // retail's.
+                let yaw = self
+                    .world
+                    .actors
+                    .get(actor_slot as usize)
+                    .map(|a| a.battle.facing_angle as i16)
+                    .unwrap_or(0);
+                let rot = [0, yaw.wrapping_add(CUE_YAW_BIAS as i16), 0];
+                if self.world.spawn_action_table_effect_posed(
+                    effect_index,
+                    at,
+                    rot,
+                    legaia_engine_effects::summon::SPAWN_RENDER_SCALE,
+                ) && let Some(word) = tint
                     && let Some(root) = self
                         .world
                         .casting

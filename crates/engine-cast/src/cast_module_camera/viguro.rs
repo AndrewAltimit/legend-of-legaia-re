@@ -36,9 +36,14 @@ pub const VIGURO_OPEN_SPAWNS: [ModuleSpawn; 2] = [
 /// PROT 0909 arm 7's spawn on the creature (`a0 = creature + 0x3C`, `a1 =
 /// creature + 0x44`; `0x801F6F6C`). Record `0x801F7F20` runs a six-pass loop
 /// and then calls the stager's arm `1`, which releases phase `8`.
+///
+/// The point is the display trio `+0x3C`, not the seat: the charge ball
+/// stands at the body's centre, where the pose puts it, and a
+/// `--retail-parts` recording holds it at `(-3, -269, 386)` over a seat at
+/// `(0, 0, 492)`.
 pub const VIGURO_CREATURE_SPAWNS: [ModuleSpawn; 1] = [ModuleSpawn {
     record: SpawnRecord::Module(0x801F_7F20),
-    anchor: SpawnAnchor::Creature,
+    anchor: SpawnAnchor::CreatureBodyFacing,
 }];
 
 /// PROT 0909's two records that call into its stager, as `(record, stager

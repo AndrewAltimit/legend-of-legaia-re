@@ -73,7 +73,10 @@ with, so the export matches the on-screen pages:
   shader, since alpha-blending an additive light shaft reads as a grey
   film instead of a glow. Rate 0 is alpha blending exactly, and the
   blended queue's depth-write skip is also what keeps retail's coincident
-  water scroll layers from z-fighting in depth-buffered engines.
+  water scroll layers from z-fighting in depth-buffered engines. The
+  character, NPC, prop, party and monster `.glb`s split their ABE prims
+  the same way (`gltf_color::semi_material`), so a slime's shell exports
+  see-through over the ball inside.
 - **NPC glbs** - `engine-scene::npc_catalog` (the MAN partition-1 placement
   walk shared with the NPC browser page) + `legaia_actor_formats::character_gltf`:
   the scene TMD with its spawn clip first and every other

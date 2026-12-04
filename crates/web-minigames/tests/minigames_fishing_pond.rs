@@ -457,3 +457,53 @@ fn the_landed_fish_is_posed_and_hung_on_the_plate() {
     assert_eq!(line["top"][0], line["tie"][0], "{line}");
     eprintln!("[ran] plate line {line}");
 }
+
+/// A wind-up given up goes back to the shore through retail's states `10` /
+/// `0xB`, and the page hands its script the fade's level to subtract from the
+/// pond and the HUD: black on the first frame, lighter each game frame, and
+/// none once the shore takes the pad.
+#[test]
+fn a_return_to_the_shore_hands_the_page_its_fade_level() {
+    let Some(mut mg) = loaded() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    assert_eq!(mg.fishing_shore_fade_level(), 0, "no pond, no fade");
+    assert!(mg.fishing_pond_start(0, 1, 2, 60, 0, 0, 0, 0, 0xBADF00D));
+    assert_eq!(mg.fishing_shore_fade_level(), 0, "a fresh shore has none");
+    let phase = |mg: &LegaiaMinigames| -> String {
+        let st: serde_json::Value =
+            serde_json::from_str(&mg.fishing_pond_state_json()).expect("state json");
+        st["phase"].as_str().unwrap_or_default().to_string()
+    };
+    // The cast press, held until the shore's game frame takes it.
+    for _ in 0..16 {
+        mg.fishing_pond_tick(0, true, 0);
+        if phase(&mg) != "idle" {
+            break;
+        }
+    }
+    assert_ne!(phase(&mg), "idle", "the press winds the cast up");
+    // Circle (the packed word's 0x20) gives the wind-up up.
+    let mut levels = Vec::new();
+    for n in 0..120 {
+        mg.fishing_pond_tick(0, false, if n < 16 { 0x20 } else { 0 });
+        let l = mg.fishing_shore_fade_level();
+        if levels.last() != Some(&l) {
+            levels.push(l);
+        }
+    }
+    assert_eq!(levels.first(), Some(&0), "{levels:?}");
+    assert_eq!(
+        levels.get(1),
+        Some(&0xFF),
+        "the fade opens on black: {levels:?}"
+    );
+    assert_eq!(levels.last(), Some(&0), "and runs out: {levels:?}");
+    assert!(
+        levels[1..levels.len() - 1].windows(2).all(|w| w[1] < w[0]),
+        "the level only falls: {levels:?}"
+    );
+    assert!(levels.len() >= 5, "over several game frames: {levels:?}");
+    assert_eq!(phase(&mg), "idle");
+}

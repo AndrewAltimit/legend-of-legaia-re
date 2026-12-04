@@ -1010,13 +1010,17 @@ impl World {
                 }
             }
             (15, true) => self.casting.module_mule_front = -0x100,
-            (18, _) => self.battle.combo_cluster_held = false,
             (16, _) => {
                 // The wave's popups go up without opening the combo cluster:
                 // each hit clears the readout flag the damage kernel raised
                 // (`sb zero,0x8007B64C` at `0x801F7E60`), as PROT 0959's
-                // wrapper hits do. The hit arm 18's own kernel call raises it
-                // again, so the hold ends there.
+                // wrapper hits do. Arm 18 (`0x801F85E0`) counts its timer
+                // `0x801F9A80` down by `step * scalar` a pass and calls the
+                // kernel on the living row only on the pass the timer runs
+                // out, the pass that steps the phase to 19
+                // (`0x801F869C..0x801F8904`): that call raises the flag
+                // again, so the hold lasts the whole arm and ends with the
+                // band's fold (`World::summon_strike`).
                 self.battle.combo_cluster_held = true;
                 // Retail walks the front and the row once a pass, by the
                 // pass's whole `step * scalar`, and strikes once after it: a

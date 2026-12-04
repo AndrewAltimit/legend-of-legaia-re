@@ -93,6 +93,23 @@ pub const CAST_POWER_MAX: i32 = 0x1000;
 /// The meter's step per frame-step (`sll v0,v0,5` at `0x801CFB44`).
 pub const CAST_POWER_STEP: i32 = 0x20;
 
+/// The cue the driver stores into ring slot 0 (`sh v0,-0x4928(v1)`,
+/// `_DAT_8007B6D8`) on a cast's two presses, read off the phase a game frame
+/// left and the one it entered: the confirm `0x20` as the shore's `& 0xC0`
+/// edge starts the wind-up (`0x801CF9DC..0x801CF9E0`, state `0xC`), and the
+/// runtime-bank swish `0x202` as the same edge locks the power meter and
+/// throws (`0x801CFBD8..0x801CFBDC`, state `0x14`).
+// PORT: FUN_801cf3bc (states 0xC / 0x14: the cast presses' ring stores)
+pub fn cast_cue(before: PondPhase, after: PondPhase) -> Option<i16> {
+    match (before, after) {
+        (PondPhase::Idle, PondPhase::WindUp) => Some(0x20),
+        // The wind-up falls through into the meter's body, so a lock edge
+        // inside it throws, and stores, from there.
+        (PondPhase::WindUp | PondPhase::Power, PondPhase::Flight) => Some(0x202),
+        _ => None,
+    }
+}
+
 /// The cast power the run-loop init seeds (`DAT_801D9274 = 0x40`, state `10`).
 pub const CAST_POWER_SEED: i32 = 0x40;
 

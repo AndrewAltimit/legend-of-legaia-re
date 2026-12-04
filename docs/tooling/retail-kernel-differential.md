@@ -1353,6 +1353,25 @@ The images the walk does not run (PROT 0903, 0904, 0906, 0909..0913, 0918,
 their host's half only Theeder's and Gizam's side-band arm runs beside retail
 (above), and the tick-body walk below walks both bodies whole.
 
+The fog spawner `FUN_801D629C`'s overworld arm (`0x1F800394 & 1`), run with the GTE holding the
+frame's camera matrix, found the depth limit measured in f32 through the host view where retail
+compares the GTE's integer `MAC3` with `0x4000`: a sheet at `0x3FFD` was refused, and a refusal
+spends two `rand()` draws where a spawn spends five. The port takes the depth from
+`FieldGteView`'s integer matrix. The arm's `0x28` lift and the empty free stack's refusal match.
+
+Four more routines gained the arms play takes and no test took, with no disagreement. The line
+renderer `FUN_80036888`'s unit cap (its third argument, the pager's reveal counter) draws the
+units `OwnedDialogPanel` shows for a typing row with colour pairs and sprite escapes in it. The
+camera-relative rotation `FUN_8001CF50`'s `0x400` arm leaves the node at the base block times its
+`+0x14`, which is where `camera_relative_part` puts it under any host camera. The interact probe
+`FUN_801CF9F4` boxes a placed object `0x50` either side of the footprint offset its record names
+(`collision_footprint_offset`), passes over an actor with a bit of `+0x10 & 3`, and reads the
+wall bit `World::field_tile_is_wall` reads; its word keeps bit `1` for any touch-class hit while
+the link it leaves is the last hit of any class, which is who the caller's touch goes to. The
+scene-entry install `FUN_8003AB2C`, its dispatcher live over marker scripts, leaves the PC where
+`World::run_entry_script_install_slice` leaves it, retires the first actor whose handler is the
+system tick, and takes the executable's fallback script for a MAN with no record past partition 0.
+
 ### The tick-body walk
 
 `cast_theeder`'s walk runs a tick body from arm 0 to its end beside the band's module half
@@ -2454,3 +2473,12 @@ the combo cluster's re-spawn (`0x801E6360`) on the pass a level-up banner's pad 
 which the HUD did not close. The sequence-volume walk's closed-bank case re-volumes through the bank
 last selected (`FUN_80068B98`'s `-1` is ignored); every such voice the save-state corpus holds sits
 in the Muscle Dome with its envelope at zero.
+
+The cue drainer `FUN_80016B6C`, run over frames whose side-band request and acknowledge words differ
+(`sfx_drain`), walks no ring slot behind its stream gate (`0x80016BD4`) while the ager runs on, so a
+cue due on such a frame is dropped; the port had acknowledged a request in the store's own call and
+never closed the gate; it runs the swap poller's second-slot walk on the vsync clock. The action
+SM's setup states (`setup_yaw`: the prologue to its first call, the wait arm whole) turn the camera
+yaw as `setup_state_yaw_step` does, and found the orbit of `0x00` / `0x0B` skipped under the Battle
+Camera option's Far, which the camera had turned regardless. The pictogram emitter's block-CLUT bit,
+run over the plain element badges, agrees with the atlas bake.

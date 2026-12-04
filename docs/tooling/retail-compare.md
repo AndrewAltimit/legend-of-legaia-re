@@ -862,7 +862,12 @@ engine verdict:
   rings, walls and crowns. They take the same seat by placement, and also
   their growing channels - the radii `+0xB4` / `+0xB6`, the heights `+0xB8` /
   `+0xBA` and the length `+0xC8` - and their level `+0x78`, each taken back
-  the lag along its own rate (`+0xC0..+0xCA`, `+0x90`). Their spawns fall on
+  the lag along its own rate (`+0xC0..+0xCA`, `+0x90`). Their render scale
+  `+0x72` is taken back on its rate `+0x92` the same way
+  (`displayed_part_scale`): `juui1_vortex_exit_flash`'s two flash discs grow
+  `11` a vsync, `594` in the RAM and `528` on the frame six vsyncs back, and
+  seated on the RAM's they drew a tenth wider than retail's (`.981` to
+  `1.000`). Their spawns fall on
   the frame clock, and retail's step on a busy frame is not the child's
   steady one: `map01`'s Genesis Tree revival grows a ring of `32` columns
   round each of four points every `81` vsyncs at a steady step, and retail's
@@ -999,7 +1004,15 @@ engine verdict:
   behind the scripted seats (`retail_displayed_movers`):
   `credits_edstati3_fullscreen_pcsx`'s departing train moves `-8` X a
   frame, and on the RAM's seats it drew a pixel left of the capture
-  (`.983` to `1.000`; `juui1_vortex_entry` `.984` to `1.000`). The headless seed stands the
+  (`.983` to `1.000`; `juui1_vortex_entry` `.984` to `1.000`). A player a
+  script is carrying takes the step too (`retail_carried_player_seat`,
+  `LEGAIA_SEAT_CARRIED_PLAYER`, `World::seed_carried_player_seat`): its
+  node is engaged (`+0x10 & 0x80000`) and off its pre-tick pair, where a pad
+  walk's player is free and has the rewind of its own.
+  `rugi_p2_72_flyin_crossing` flies Vahn `32` a frame through the slab his
+  raised `+0x42` clips him on; the RAM stands him `64` past its edge, whole,
+  and the frame on screen has him on the edge with only his head through
+  (`.977` to `.999`). The headless seed stands the
   same walkers - engaged ones too - at the resume tick, before a talk is
   engaged, because the talk snap turns a placement to the bearing from its
   own seat: `town01_npc16_dialogue_first_page`'s `P1[16]` had wandered off
@@ -2816,7 +2829,15 @@ seats prototypes `12` / `13` of `0x801F6324` (records `0x801F598C` /
 `0x801F59C8`) on each healed seat: a counter-turning pair on library mesh `3`,
 whose program (`asset move-disasm file`) turns it `+-1872` about Y, sets the
 colour word and two morph lanes, ramps the level to `0` (`+0x90 = -2048`) and
-waits `472` before fading out. A capture at the prompt after a heal holds them
+waits `472` before fading out. The pair spawns on the cue actor's rotation blob
+`+0x44..+0x4A` with `+0x46 += 0x800` (`0x801E2338..0x801E236C`, `FUN_80050ED4`'s
+`a1 = sp+0x18` at `0x801E245C`): a `--retail-parts` film of Garnet's Heal
+(`deene_garnet_pre_heal`) reads `+0x26` `4292` / `2420` on `0x40`'s first pass, the
+target's facing `1308` turned half a circle and one turn step either way, with `+0x24` /
+`+0x28` at `0`. The port spawned the pair at yaw `0`, and every ray stood off retail's
+while the round ring hid it; on the cue actor's turned facing (`BattleHostImpl::spawn_cue`)
+the heal films read `.999` (Garnet's Heal), `.997` (Topaz's Hyper Heal) and `.998` (Orb's
+Heal) on `--retail-steps`, from `.978`, `.972` and `.986`. A capture at the prompt after a heal holds them
 on that wait while the replay, which opens on the prompt, spawns none, so the
 seed carries them whole: position, banks, wait and channel block, with the
 program counter `+0x70`, scale, colour word `+0x74`, level, turn and ramp rates
@@ -6019,6 +6040,17 @@ Of the still's `2465` pixels off by more than `32`, `1020` sit in the top `60`
 rows, none in the panels, all on the stage lamps' beams over the sign, with a
 mean luma offset of `0.6`: beam edges, not light. The rest are the dancers'
 outlines.
+
+The beams' vertices are retail's on the pass a table keeps. They are the
+`POLY_GT4` semi-transparent packets on CLUTs `0x7EC2..0x7EC4` (the hall's clip
+`2`), and the state's older table holds them on the clip's frame `18`, a pass
+before the RAM's cursor `312`. Seated on that cursor, the engine's beams cover
+the table's beams rasterised alone on `7420` of their `7807` pixels in the
+stage's middle, with `334` of their own outside them, all on the dither fringe.
+The clip does not blend (its record's byte `+1` bit 0 is clear in RAM), so retail
+floors the cursor to the frame, as `PropAnim::pose_key` does. The displayed frame
+is frame `16`, two passes back, and no table in the state holds it
+([open](../reference/open-rev-eng-threads.md#the-dance-halls-988)).
 
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
 texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):

@@ -309,6 +309,9 @@ impl World {
             self.battle.frame_work = 0;
             self.battle.frame_cost_state = None;
             self.battle.cast_arm_pass = None;
+            // The last fight's closing pass (its exit's sequencer pass) left
+            // the step its cost read for a frame that never came.
+            self.battle.pending_frame_step = None;
             // No draw of this battle has measured the cast census yet: its
             // first pass measures it at its own head, as the first fight's
             // did.

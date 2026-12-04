@@ -362,6 +362,36 @@ pub(super) const ELEMENT_BADGE_SHEET_U0: u32 = 6;
 /// `4..=7` the same palettes of the row-499 sibling.
 pub(super) const ELEMENT_BADGE_ROW499_TIM_OFFSET: usize = 0x100D0;
 
+/// A rect on the system-UI page, `(u, v, w, h)`.
+pub type SheetRect = (u32, u32, u32, u32);
+
+/// Plain element badge `i`'s widget record (`0x8B + i`) as the pictogram
+/// emitter `FUN_8002C488` reads it: the rect it samples on the system-UI
+/// page, `(u, v, w, h)`, and the VRAM position of the CLUT it draws under.
+///
+/// The record's palette byte is `0x40 + i`. Bit `0x40` takes the CLUT out of
+/// a block instead of the row-511 strip (`0x8002C5E0..0x8002C604`): the low
+/// six bits walk 4-wide rows of 16-colour CLUTs from VRAM `(896, 498)`, so
+/// the low two bits pick the column and the rest the row. Badges `0..=3`
+/// land on row 498 and `4..=7` on row 499.
+///
+/// PORT: FUN_8002C488 (`0x8002C5E0..0x8002C604`, the record arm's block CLUT, for the plain element badges)
+pub fn element_badge_record(i: usize) -> Option<(SheetRect, (u16, u16))> {
+    if i >= ELEMENT_BADGE_COUNT {
+        return None;
+    }
+    let palette = i as u16;
+    Some((
+        (
+            ELEMENT_BADGE_SHEET_U0 + i as u32 * ELEMENT_BADGE_SHEET_PITCH,
+            192,
+            ELEMENT_BADGE_W,
+            ELEMENT_BADGE_H,
+        ),
+        ((0x38 + (palette & 3)) * 16, 0x1F2 + (palette >> 2)),
+    ))
+}
+
 /// Atlas placement of the 3 character portrait TIMs (16x16 each).
 /// Stacked horizontally just below the empty-frame rect; each portrait
 /// occupies a 16x16 sub-region.

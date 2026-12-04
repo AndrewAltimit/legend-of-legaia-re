@@ -303,6 +303,8 @@ impl World {
         // The BGM swap poller's clock (`FUN_800243F0`, once a game frame,
         // its settle and install counted in vsyncs).
         self.tick_bgm_swap(self.clock.display_frame_step.clamp(1, 255));
+        // Its second slot's walk, behind the BGM slot's.
+        self.tick_side_band_load(self.clock.display_frame_step.clamp(1, 255));
         // Retail's frame-begin driver services the timed sound-source
         // auto-release before anything else in the frame (`FUN_800267FC`,
         // called at `0x800169FC`). It runs once a game frame and its
@@ -469,6 +471,12 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
+        // The pager's call of this game frame, while it collapses a closed
+        // box or rests behind one: no box loads or types on such a call
+        // (`PagerRest`).
+        if self.clock.game_tick_fired || !self.clock.game_tick_live {
+            self.dialog.pager_rest_blocks = self.dialog.pager_rest.call(self.clock.frame_step);
+        }
         if actor_tick_fired {
             self.clock.actor_vsync_accum = 0;
             // The ambient move-VM effect parts (jou's CLUT-cell cyclers and
@@ -870,6 +878,7 @@ impl World {
                 // A committed battle suspends every field script context
                 // until the fight returns (`Self::field_scripts_held_for_battle`).
                 let scripts_held = self.field_scripts_held_for_battle();
+                let particle_gate_was_up = self.fog.gate;
                 // The entry script's install slice precedes a record spawned
                 // at scene entry (`Self::step_install_slice_ahead_of_records`).
                 let install_ran = !scripts_held && self.step_install_slice_ahead_of_records();
@@ -889,6 +898,23 @@ impl World {
                 // conditions and what one-op-per-tick cost.
                 if !scripts_held && !install_ran {
                     self.step_field_frame_slice();
+                }
+                // The emitter's handler runs behind the scripts in the list
+                // walk, so on the pass a script raises the particle gate
+                // `_DAT_8007B854` (`4C 30`) the emitter already draws: the
+                // installer `FUN_8003AEB0` clears the word on every entry
+                // (`0x8003B690`), and `doman`'s first pass after an arrival
+                // draws the emitter's `72` and its bursts on the vsync the
+                // scene opens on. The element pass above ran ahead of the
+                // scripts with the gate down and drew nothing, so it runs
+                // here for that one pass.
+                // REF: FUN_801D6058, FUN_8003AEB0
+                if actor_tick_fired && !particle_gate_was_up && self.fog.gate {
+                    let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
+                    let mut rng = crate::world::WorldRng::new(self.rng_state);
+                    self.tick_cutscene_elements(delta, || rng.step());
+                    self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:gate-raise");
+                    self.rng_state = rng.state();
                 }
                 // A placement the system script engaged (`B1 <id> 08`) runs
                 // its interaction once the frame is free.

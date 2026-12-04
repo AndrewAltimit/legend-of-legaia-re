@@ -2,7 +2,9 @@
 //! `FUN_80035BAC` / `FUN_80035BD0`, the aging loop of `FUN_8001698C`
 //! (`0x80016AF4..0x80016B58`) and the drainer `FUN_80016B6C`, against the port's
 //! `SfxScheduler` ring and the `SfxBank` voice choice the session keys a drained
-//! cue through.
+//! cue through. A run of frames in each seed holds the side-band pair apart, so
+//! the drainer's stream gate (`0x80016BD4`) closes over cues that are due and the
+//! ager drops them.
 //!
 //! The drainer's two libsnd calls are hooked and logged: `FUN_800653C8(voice)`
 //! (key off) and `FUN_80065034(voice, vab, program, tone, note, ...)` (key on).
@@ -240,7 +242,9 @@ fn the_ring_drains_and_keys_as_retail_does() {
     let table = legaia_game_tables::sfx_table::SfxTable::from_scus(&scus).expect("sfx table");
     let static_ids = table.entries().len() as u32;
     let vab = tagged_bank();
-    let mut reached = [0u32; 6]; // one-shot, sustained, runtime, wrapped cursor, a pass cancelled, a teardown
+    // one-shot, sustained, runtime, wrapped cursor, a pass cancelled, a
+    // teardown, a due cue lost behind the stream gate
+    let mut reached = [0u32; 7];
     for seed in 0..60u64 {
         let mut rng = Rng(seed);
         log.borrow_mut().clear();
@@ -298,6 +302,7 @@ fn the_ring_drains_and_keys_as_retail_does() {
         let mut spu = Spu::new();
         spu.note_trace = Some(legaia_engine_audio::note_trace::NoteTrace::new());
 
+        let mut gate_frames = 0u32;
         for frame in 0..40 {
             assert_eq!(call_interior(&mut cpu, AGE_LOOP), Stop::Returned);
 
@@ -340,8 +345,29 @@ fn the_ring_drains_and_keys_as_retail_does() {
                 .collect();
             assert_eq!(ring, port_ring, "seed {seed} frame {frame}: ring");
             let cursor = cpu.mem.rd32(GP + 0x4BC);
+            // The stream gate (`0x80016BC0..0x80016BD4`): while the side-band
+            // request and acknowledge words differ the drainer walks no slot,
+            // and the next frame's ager clears what was due. A load holds
+            // the pair apart for a run of frames.
+            if gate_frames == 0 && rng.below(12) == 0 {
+                gate_frames = 1 + rng.below(6);
+            }
+            let gated = gate_frames > 0;
+            gate_frames = gate_frames.saturating_sub(1);
+            cpu.mem.wr32(0x8007_BABC, u32::from(gated));
+            if gated {
+                sched.hold_ring_drain();
+                if ring.iter().any(|&(id, t)| id >= 0 && t == 0) {
+                    reached[6] += 1;
+                }
+            }
             assert_eq!(cpu.call(DRAIN, &[]), Stop::Returned);
             let batch = sched.tick_frame();
+            assert!(
+                !gated || batch.ring.is_empty(),
+                "seed {seed} frame {frame}: a gated drain fired {:?}",
+                batch.ring
+            );
             for &id in &batch.ring {
                 port_fire(&bank, &runtime, id, &mut spu, &vab);
                 if id >= 0x200 {

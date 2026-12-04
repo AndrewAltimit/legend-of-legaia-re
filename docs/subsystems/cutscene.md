@@ -1815,6 +1815,13 @@ prices a voiced field frame at `work * 263 / 96 + 263` (`FIELD_XA_CD_HBLANKS_PER
 | `garmel` `P2[12]`, Zeto's appearance | 90, mean `6.16` vsyncs | 90, `6.16` |
 | record 14, Zeto's defeat | 65, mean `5.82` | 66, `5.85` |
 
+The law holds no floor. The battle's loaded-frame floor (`XA_STREAM_FRAME_COST`, `1063`) is a
+battle measurement, and a light field frame under a clip costs less: `retock`'s inn stay (the
+rest cue's clip over `276`-hblank frames) runs every loaded frame `4` vsyncs on retail (the ring's
+clamped `700`, so past `0x2D0` and under `1052`), which `work * 263 / 96 + 263` prices at `1019`;
+held at the floor the engine ran them `5` vsyncs each (`inn_stay`'s attach and first chord one
+vsync nearer retail without it).
+
 The frame that starts the line is a loaded frame too. The one-shot `FUN_8003D53C` runs from
 the record's op `0x36` inside the frame and issues its seek and read commands there, and the
 clip's polls take the rest of it: the Zeto's-defeat trace reads the one-shot at vsync `166`, that
@@ -2239,14 +2246,45 @@ drive's `84.8` from the read command.
 
 A battle's return to the field runs the same init with the field-entry word
 at `2`, which skips the floor (`0x801D70E8..0x801D70F4`), so its length is
-its reads: the field overlay, the scene's block and the track afresh.
-PCSX-Redux battles played to their end (`autorun_story_forward.lua`) read
-mode `0x02` for `325` vsyncs back into `korb2` (209 sectors), `346` into
-`map01` (291), `363` into `garmel` (319) and `424` into `town0b` (491): a
-line of `247` vsyncs plus one for every `2.8` sectors of the block misses
-none by more than six. The retail-faithful mode arms `field_init_hold` from
-it (`mode_entry_init::battle_return_hold_vsyncs`) on the tick the battle
-hands back to the field or the overworld.
+its reads. `--cd-trace` films of eight PCSX-Redux battle ends read the same
+sequence on each (sectors, and the vsyncs the read holds the drive):
+
+| Read | Sectors | Vsyncs |
+|---|---|---|
+| the field overlay, PROT 0897 | `74` | `1..42` of the mode |
+| the scene's main entry (its block's `+3`) | `86` (`jou`) to `176` (`rikuroa`) | `47` to `83`, `17` or `18` behind the overlay |
+| a fixed read | `40` | `28` |
+| the scene's streamed pack, where it has one | `91`, `127`, `181` | `49`, `63`, `84` |
+| the sound restore | `110`, then `5` | `56`, `14` |
+| the BGM poller's track, then its side-band bank | `105` each | `54` each |
+
+The poller reads the track only when the scene's slot is not the loaded one,
+and on a return it latches the slot without a read when the battle sound set
+`_DAT_8007B880` is negative (`0x80024524..0x8002456C`): a fight that ran on
+the field's own score (a scripted boss whose theme the event started) reads
+one `105`-sector block where any other reads two. `garmel`'s boss and
+`gaza2` return in `307` and `281` vsyncs, `jou` in `324`, `map01` in `346`,
+`rugi` in `354`, and the three with a pack (`town0b`, `rikuroa`, `ropeway`) in `424` to `429`.
+
+Between the scene reads and the sound restore the drive idles while the init
+decodes the scene, `4` to `17` vsyncs by scene. The init's descriptor walk
+(`FUN_80020224`, called at `0x801D6B0C`) decodes every asset of the main entry
+through the LZS decoder `FUN_8001A55C` while the fixed read runs, and the next
+read goes out once the walk is done, so the idle is the decode less that read.
+The decoder's instructions follow off its disassembly (a literal `16`, a
+reference `18` and `14` a copied byte, a flag byte `4`; `psx_lzs::decode_steps`),
+`16` to `36` vsyncs of decode at two cycles an instruction over the traced
+scenes, and the rest of the walk reads `7.9` to `10.7` vsyncs on seven of them;
+a decode that ends inside the fixed read (`jou`) still idles `4`
+(`mode_entry_init::battle_return_decode_idle_vsyncs`). Against the films
+(retail / model): `garmel` `307` / `307`, `gaza2` (`korb3`) `281` / `283`,
+`jou` `324` / `323`, `map01` `346` / `346`, `rugi` `354` / `351`, `town0b`
+`424` / `429`, `rikuroa` `424` / `423`, `ropeway` `429` / `428`. What is left
+is the pack's own settle, one `5` for every pack where the traces read `2`
+(`town0b`'s texture list), `6` and `8`. The retail-faithful mode arms
+`field_init_hold` from it (`SceneHost::battle_return_reads`,
+`battle_return_hold_vsyncs`) on the tick the battle hands back to the field or
+the overworld.
 
 The last vignette, `edlast` `P2[1]`, ends on a press, not a timer: `4A 08 00` then `42 01 08` /
 `42 01 09` (Circle / Cross held, [op `0x42` mode 1](script-vm.md)) and a `26` back to the wait.
@@ -3100,7 +3138,10 @@ against the first vsync showing mode `8` (`T`): the field sequence stopped at `T
 at `T + 8`, the battle-start cue's voices at `T + 10`, mode `0x14` at `T + 141`; the window is
 longer than the six-vsync minimum there, the state loaded eleven vsyncs before the roll. So a
 walked roll leads the load window by two ticks (`INTRO_STORE_LEAD_TICKS`): the roll's, and the
-store's, on which the jolt starts. On the window's minimum the port then keys the field off at
+store's, on which the jolt starts. Both are game frames, so the store lands a whole frame step after
+the roll: `karisto_sol_pre_encounter`, a world-map roll at step `3` through the same reader, rolls on
+vsync `36`, reads mode `8` from `39` and stores the battle-start cue on `46`, which the port matches
+by counting the lead on fired game ticks only. On the window's minimum the port then keys the field off at
 `T + 3`, ticks the entity first at `T + 7` and attaches the battle theme at `T + 139`, the order
 of [the battle music timeline](audio.md#the-battle-music-timeline). A fight armed between ticks
 (`World::force_encounter`, a tool's direct battle) has no roll frame and opens the window at once.

@@ -370,6 +370,65 @@ fn real_disc_battle_actors_and_scene_textures() {
     let _ = psx_tim::write_png(&out.join("monster.png"), 200, 200, &img);
     let glb = legaia_explorer::actors::monster_glb(&lib, rows[0].id).expect("monster glb");
     assert_eq!(&glb[..4], b"glTF");
+
+    // Green Slime (id 7): the shell is semi-transparent (ABE, ABR 0), so
+    // the ball inside shows through it - in retail's battle render and here.
+    // The same frame with the semi bits cleared hides the ball.
+    let slime = legaia_explorer::actors::monster(&lib, 7).expect("Green Slime");
+    let semi = slime
+        .model
+        .cba_tsb
+        .iter()
+        .filter(|ct| raster::semi_mode(ct[1]) == Some(0))
+        .count();
+    assert!(semi > slime.model.positions.len() / 2, "shell is ABR 0");
+    let blended = raster::render(
+        &slime.model,
+        &slime.vram,
+        Camera::default(),
+        Shading::Textured,
+        200,
+        200,
+    );
+    let mut opaque = slime.model;
+    for ct in &mut opaque.cba_tsb {
+        ct[1] &= !legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT;
+    }
+    let solid = raster::render(
+        &opaque,
+        &slime.vram,
+        Camera::default(),
+        Shading::Textured,
+        200,
+        200,
+    );
+    let _ = psx_tim::write_png(&out.join("green_slime.png"), 200, 200, &blended);
+    let _ = psx_tim::write_png(&out.join("green_slime_opaque.png"), 200, 200, &solid);
+    // Where the ball shows, the frame turns from the shell's green toward
+    // the ball's red-yellow.
+    let redder = blended
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(solid.as_chunks::<4>().0)
+        .filter(|(b, s)| i32::from(b[0]) > i32::from(s[0]) + 24)
+        .count();
+    assert!(
+        redder > 100,
+        "the ball shows through the shell: {redder} px"
+    );
+    // The `.glb` carries the shell on a BLEND material too.
+    let glb = legaia_explorer::actors::monster_glb(&lib, 7).expect("slime glb");
+    let (root, _) = legaia_actor_formats::gltf_color::glb_probe::split(&glb).unwrap();
+    assert!(
+        root["materials"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["name"] == "legaia_semi_abr0" && m["alphaMode"] == "BLEND"),
+        "{}",
+        root["materials"]
+    );
     let glb = legaia_explorer::actors::character_glb(&lib, 0, [0; 5]).expect("character glb");
     assert_eq!(&glb[..4], b"glTF");
 

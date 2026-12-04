@@ -18,7 +18,7 @@ impl World {
     /// storm stood four times as dense as retail's.
     ///
     /// REF: FUN_801F7B88
-    pub(in crate::world::battle::cast_band) fn step_module_rain(&mut self) {
+    pub(in crate::world::battle::cast_band) fn step_module_rain(&mut self, closes_pass: bool) {
         if self.casting.module_rain.budget == 0 {
             self.casting.module_rain.frame = Default::default();
             return;
@@ -41,12 +41,22 @@ impl World {
         // its spawn rolls are one per free record per call: a frame of `step`
         // vsyncs makes one call. On retail's cadence this pass is that frame's
         // one; on the per-vsync cadence only the tick that opens a frame calls.
-        let opens_frame = self.toggles.battle_sm_frame_cadence
-            || self
-                .battle
+        // A pass there is `step` one-vsync module ticks back to back
+        // (`World::module_pass`), and the frame makes one call: made on
+        // every tick, a step-`4` pass rolled its spawns four times (about
+        // `4100` words a frame on the `0x92` film where retail draws `1031`).
+        // The draw tick runs behind the module's whole pass, so the call
+        // reads the words the pass leaves: the budget arm 6 drains `2 * step`
+        // a pass (`0x801F70CC`) is the spawn odds, and the pass that seeds
+        // it (arm 5's exit) already rains (`1033` words on its frame).
+        let opens_frame = if self.toggles.battle_sm_frame_cadence {
+            closes_pass
+        } else {
+            self.battle
                 .frame_clock
                 .ticks_into_frame(self.clock.display_frames)
-                == 0;
+                == 0
+        };
         if !opens_frame {
             return;
         }

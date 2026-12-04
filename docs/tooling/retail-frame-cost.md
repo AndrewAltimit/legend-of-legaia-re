@@ -333,7 +333,13 @@ its mark.
 
 `retail-exec battle-cost --mode parts --scenario <label>` prints a frame's
 parts; `--mode series` prints the routines of each frame beside the pool's live
-children, `--mode walker` each walker visit.
+children, `--mode walker` each walker visit, `--mode spans` every reached
+routine's calls with their clock spans (a routine's own cycles are its span
+less the spans inside it), `--mode primhist` each leaf's passes by their
+cycles, and `--mode drawctx` each body draw `FUN_80048A08` beside what its
+actor holds as the call opens: the seat `+0x5A`, the stream's object count,
+the cursor `+0x68`, the party record's `+0x16E` flags, and the lanes, records
+and vertices of the entry's [clip morphs](../formats/monster-animation.md#clip-morphs-fun_800495c8--fun_80049858).
 
 ### What each unit costs
 
@@ -400,6 +406,105 @@ instruction with its data accesses, `1162` a part-frame at `512` instructions.
 A sinking body's floor-clipped walk (`FUN_8002735C`) costs `445` cycles a
 primitive with most of the body under the floor and `740` as the sink opens,
 where the same body costs `273` a primitive through the dispatcher.
+
+### The paths through a leaf
+
+A leaf's pass is not one price a fate. `--mode primhist` over the `195` film
+states (three frames each, about `2.5` million primitives) lands every pass of
+a leaf on a handful of cycle counts, each one a path through its loop:
+
+| Leaf | Winding reject | Near reject | Off screen, less the test | Linked, less the test | Linked, no test |
+|---|---:|---:|---:|---:|---:|
+| `0x800448B0` (12) | `69` | `127` | - | - | `152` |
+| `0x80044A3C` (13) | `93` | `144` | - | - | `169` |
+| `0x80044FDC` (14) | `63` | `137` | `161` | `184` | - |
+| `0x80045194` (15) | `92` | `121` | `200` | `223` | - |
+| `0x80044C14` (16) | `68` | `140` | `164` | `187` | - |
+| `0x80044DC8` (17) | `92` | `120` | `142` | `215` | - |
+| `0x800453BC` (18, bank 1) | `68` | `152` | `176` | `199` | - |
+| `0x800457C4` (18, bank 2) | `68` | `146` | `170` | `193` | - |
+| `0x80045584` (19, bank 1) | `92` | `125` | `139` | `243` | `223` |
+| `0x80045988` (19, bank 2) | `92` | `125` | - | - | `207` |
+
+A quad whose first half fails the winding test and whose second decides runs
+three instructions more (`6` cycles: `mfc2` / `and` / the branch at
+`0x8004565C..0x80045668` on kind 19). The loop's back edge and its delay slot
+add `4` to every pass outside these counts, and the tessellating leaf
+`0x80045BB4` links a quad as sixteen `GT3` in `4890`.
+
+The off-screen test `FUN_80044798` is the rest. It tests one screen edge at a
+time over the four corners it is handed (`s3`'s corner, then `SXY0..SXY2`: a
+quad's four in the order the leaf projects them, a triangle's last corner
+ahead of its three, `mfc2 s3,0x7000` at `0x80045534`) and leaves an edge's
+test at the first corner inside it, two cycles an instruction:
+
+| Exit | Instructions | Kind 18, bank 1 |
+|---|---|---:|
+| Every `y < 0` (`0x800447C0..0x800447E4`) | `25` | `226` |
+| Every `y >= 240` (`0x800447E8..0x80044810`) | `26 + 2k` | `232..244` |
+| Every `x <= 0` (`0x80044814..0x80044860`) | `36 + 2(k + m)` | `256..280` |
+| Every `x >= 320` (`0x80044864..0x80044894`) | `39 + 2(k + m + p)` | `266..302` |
+| On screen | `30 + 2(k + m + p + q)` | `275..323` |
+
+`k`, `m`, `p` and `q` are the one-based corners that end each edge's test. A
+primitive off the top of the screen costs `50` cycles of test and one off the
+right edge `90` and up, so two stages with the same off-screen count cost
+apart by where the camera leaves their primitives: the per-fight offset a
+class mean cannot read. `legaia_engine_battle_loop::grounded_cost` holds the
+table (`LEAF_PATHS`, `off_screen_test`), and the engine's census prices each
+primitive on it as it decides the primitive's fate.
+
+### The body draw by its actor
+
+`--mode drawctx` reads `3072` calls of the per-actor draw `FUN_80048A08` over
+the film states. Outside its dispatcher calls, its pose decode and its
+shadow's build, a call costs `682` cycles, `296` an object of its stream and
+`79` more an object on a party seat (the three equipment-range tests a seat
+under `3` runs, `0x80048C0C..0x80048D64`), `173` more under the ghost walk
+and `171` for the shadow's branch, rms `82` cycles a call. It composes each
+object's matrix with one call an axis whose decoded angle is not zero
+(`FUN_800461A4` `126`, `FUN_8004629C` `122`, `FUN_8004638C` `134`, each
+behind a `beq a0,zero`).
+
+Three calls it makes carry the rest:
+
+- **The pose decode `FUN_8004998C`** costs `397 + 185` an object on a cursor
+  that stands on a keyframe (`1201` calls, rms `14` cycles) and `434 + 544`
+  an object between two (`1871` calls, rms `117`).
+- **The clip-morph pair** (`FUN_800495C8` before the draw, `FUN_80049858`
+  after) costs `228` on an entry that names no lane. On one that does it
+  costs `247`, `122` a lane, `117` a record and `173` a vertex, whatever the
+  lane's weight: the blend saves and blends every vertex and the restore
+  copies each back. A morphing body is `1` to `18` hblanks of a frame
+  (`286` morphing draws, rms `17` cycles; Noa's battle form `10.8`, Caruban
+  `3.3`, Mush Mush `2.9`, Gala `3.3`).
+- **The shadow's build** is the ring builder's shape-`0` call on `24`
+  columns, `7768` cycles on every call, made whether or not the disc is then
+  linked.
+
+### The frame's fixed routines
+
+The routines no drawn unit carries are not one base. Each one's own cycles
+(`--mode spans`, the film states' frames) by what it walks:
+
+| Routine | Cycles | Rms (hblanks) |
+|---|---|---:|
+| The tick pass `FUN_8002519C` | a fixed part by action state (`339..3324`), `2923` a seated actor, `5020` a party seat | `.9` |
+| The battle frame driver `FUN_80046A20` | a fixed part by action state (`1772..19118`), `1245` an actor, `900` a party seat | `.9` |
+| The list walks `FUN_8001ADA4` | `3299`, `2162` a move-VM part's node | `1.6` |
+| A part's tick `FUN_80021DF4` | `1074`; `2087` a part the frame's ticks spawn | `.9` |
+| The draw ticks `FUN_800480D8` and ghost walks | `2814`, `1249` a body, `42` a ghost | `.4` |
+| The template tick `FUN_8004DA00` | `1384`, `231` a packet, `78` more past `85` | `.23` |
+| The handler, the master driver, the pacer to its mark | `10500` | `1.8` |
+
+The driver's fixed part is the action state machine's arm: `1772` cycles in
+the capture band `0x70` (whose module's own tick is not in the driver),
+`6100..6900` on a strike or a cast's states, `12941` on `0x28` and `19118` on
+`0x0C`. Priced at one fixed part for every state the driver reads rms `2.1`
+hblanks. The widest term left is the handler's: `FUN_80067E9C`, the sequence
+volume walk, runs every frame of a sound fade at `9576..12396` cycles (`5.4`
+hblanks, on thirteen of the cast states), which no count the table holds
+reads.
 
 ### The table against the frames
 

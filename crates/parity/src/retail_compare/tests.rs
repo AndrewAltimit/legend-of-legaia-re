@@ -676,6 +676,39 @@ fn a_walker_is_seated_at_the_displayed_frame() {
     assert_eq!(walker_displayed_seat((10, 20), (12, 18), 0), (10, 20));
 }
 
+/// A script-carried player is seated the display lag back along its leg:
+/// `rugi` `P2[72]` flies Vahn `32` a frame, the RAM stands him at `10880` and
+/// the frame on screen at `10816`. A free player, or one standing, has none.
+#[test]
+fn a_carried_player_is_seated_at_the_displayed_frame() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let put16 = |ram: &mut Vec<u8>, va: u32, v: i16| {
+        let o = (va & 0x1F_FFFF) as usize;
+        ram[o..o + 2].copy_from_slice(&v.to_le_bytes());
+    };
+    let put32 = |ram: &mut Vec<u8>, va: u32, v: u32| {
+        let o = (va & 0x1F_FFFF) as usize;
+        ram[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    };
+    let p = 0x8008_3794u32;
+    put32(&mut ram, game_anchors::PLAYER_PTR_VA, p);
+    put32(&mut ram, p + 0x10, 0x282A_0C80);
+    for (off, v) in [(0x14, 4416), (0x16, -186), (0x18, 10880)] {
+        put16(&mut ram, p + off, v);
+    }
+    for (off, v) in [(0x1C, 4416), (0x1E, -186), (0x20, 10848)] {
+        put16(&mut ram, p + off, v);
+    }
+    assert_eq!(retail_carried_player_seat(&ram), Some((4416, -186, 10816)));
+    // Standing on the spot the tick began on.
+    put16(&mut ram, p + 0x20, 10880);
+    assert_eq!(retail_carried_player_seat(&ram), None);
+    // Moving, and free: the pad's walk, which has its own rewind.
+    put16(&mut ram, p + 0x20, 10848);
+    put32(&mut ram, p + 0x10, 0x2822_0C80);
+    assert_eq!(retail_carried_player_seat(&ram), None);
+}
+
 /// A cycler's cell is read off the older frame's packet buffer (the one
 /// `gp+0x434` does not name), first copy from its base, and not off the
 /// buffer the newest frame built.
@@ -1013,4 +1046,70 @@ fn a_pose_node_rewinds_its_cursor_by_the_lag() {
         seeds::displayed_pose_entries(&ram, node, 200),
         vec![packed(512, 256)]
     );
+}
+
+/// Two scenarios naming one backup are one corpus state under the first
+/// label, and the second label still finds it: an exact filter on the alias
+/// keeps the state. `s3_rimelm_freeroam` shares its file with
+/// `first_town_interactive`, and a walk film asked for by the second label ran
+/// no state and wrote no film.
+#[test]
+fn a_backup_two_scenarios_name_answers_to_both_labels() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let emu = dir.path().join("pcsx-redux");
+    std::fs::create_dir_all(&emu).unwrap();
+    std::fs::write(emu.join("aa11.sstate"), b"x").unwrap();
+    std::fs::write(emu.join("bb22.sstate"), b"x").unwrap();
+    let manifest = ScenarioManifest::parse_toml(
+        r#"
+[[scenarios]]
+slot = 255
+label = "first"
+backup_fingerprint = "aa11"
+phase = "field"
+description = "d"
+
+[[scenarios]]
+slot = 255
+label = "other"
+backup_fingerprint = "bb22"
+phase = "field"
+description = "d"
+
+[[scenarios]]
+slot = 255
+label = "second"
+backup_fingerprint = "aa11"
+phase = "field"
+description = "d"
+"#,
+    )
+    .expect("manifest");
+    let corpus = enumerate_corpus(&manifest, dir.path());
+    assert_eq!(corpus.len(), 2, "one state a file");
+    assert_eq!(corpus[0].label, "first");
+    assert_eq!(corpus[0].aliases, ["second"]);
+    assert!(corpus[1].aliases.is_empty());
+    let extracted = dir.path().join("extracted");
+    let kept = |filter: &str| -> Vec<String> {
+        corpus_run::filtered_corpus(&RunOptions {
+            extracted: &extracted,
+            library: dir.path(),
+            manifest: &manifest,
+            engine_exe: None,
+            out_dir: None,
+            filter: Some(filter),
+            order: SeedOrder::default(),
+            jobs: 1,
+            cache: None,
+            progress: false,
+        })
+        .into_iter()
+        .map(|e| e.label)
+        .collect()
+    };
+    assert_eq!(kept("=second"), ["first"], "the alias names the state");
+    assert_eq!(kept("=first"), ["first"]);
+    assert_eq!(kept("=other"), ["other"]);
+    assert!(kept("=sec").is_empty(), "an exact filter stays exact");
 }

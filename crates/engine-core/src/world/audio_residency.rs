@@ -94,6 +94,11 @@ impl World {
         // the load, and the install slice's own start loads the same way.
         self.audio.bgm_swap.cancel();
         self.audio.bgm_field_init_open = true;
+        // The same loop runs until the side-band pair is level too
+        // (`bne a0,v0,0x801D72D4` at `0x801D7300`).
+        if !self.audio.sound_stream.is_settled() {
+            self.land_side_band();
+        }
         if !keep {
             // The close's `FUN_800266E0` (`0x801D7154`) disarms a timed
             // release; behind sub-op 6 a release armed before the door
@@ -125,6 +130,9 @@ impl World {
     pub fn open_battle_return_field_init(&mut self) {
         self.audio.bgm_swap.cancel();
         self.audio.bgm_field_init_open = true;
+        if !self.audio.sound_stream.is_settled() {
+            self.land_side_band();
+        }
     }
 
     /// Raise sound-flag bit 2 as op-`0x35` sub-op 6 does (`0x801E01D8`), for
@@ -157,7 +165,11 @@ impl World {
 
     /// Drain the SPU voices field-VM ops asked the host to stop this tick.
     pub fn take_sfx_voice_stops(&mut self) -> Vec<u8> {
-        std::mem::take(&mut self.audio.sfx_voice_stops)
+        let stops = std::mem::take(&mut self.audio.sfx_voice_stops);
+        if let Some(tap) = self.audio.sfx_voice_tap.as_mut() {
+            tap.extend(stops.iter().map(|&v| Err(v)));
+        }
+        stops
     }
 
     /// Drain the SPU voices the field init silences this tick: each takes
@@ -173,7 +185,11 @@ impl World {
     pub fn take_sfx_voice_keys(
         &mut self,
     ) -> Vec<legaia_engine_minigames::other_game_overlay::VoiceAttrCue> {
-        std::mem::take(&mut self.audio.sfx_voice_keys)
+        let keys = std::mem::take(&mut self.audio.sfx_voice_keys);
+        if let Some(tap) = self.audio.sfx_voice_tap.as_mut() {
+            tap.extend(keys.iter().copied().map(Ok));
+        }
+        keys
     }
 
     /// Drain the positional emitters' key / volume / release calls this tick

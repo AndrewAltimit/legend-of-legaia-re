@@ -7,10 +7,14 @@ state. Rows are paired on the player's walk: each retail vsync whose player or
 camera moved is one pass, and pass N of the walk is compared with the engine's.
 Output under captures/ (retail-derived, never committed). Both sides log the cue
 ring's writes (`cues`), and each retail push is paired with the engine's
-nearest push of the same id, its offset in vsyncs printed.
+nearest push of the same id, its offset in vsyncs printed. `--audio` runs the
+engine side with the hosts' audio director and scores the music columns: the
+track word, the swap walk, the attach, the score's first key-on, the cue
+voices and the side-band load (`report_music`).
 """
 import argparse
 import csv
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -85,6 +89,9 @@ def main():
                     help="record retail on the interpreter (default: the recompiler, falling back to the interpreter when the film stalls)")
     ap.add_argument("--run", action="store_true", help="force the engine's Field Move option to Run (default: the state's own option word, as retail reads it)")
     ap.add_argument("--show", type=int, default=40, help="pass rows printed")
+    ap.add_argument("--json", help="write the cue and music pairings to this file (the sound film set's rows)")
+    ap.add_argument("--audio", action="store_true",
+                    help="run the engine side with its audio director and score the music columns")
     a = ap.parse_args()
     out = Path(a.out or REPO / "captures" / "walk-film" / a.label)
     out.mkdir(parents=True, exist_ok=True)
@@ -106,6 +113,8 @@ def main():
         )
         if a.run:
             env["LEGAIA_RC_WALK_RUN"] = "1"
+        if a.audio:
+            env["LEGAIA_RC_WALK_AUDIO"] = "1"
         exe = os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target" / "release-test" / "legaia-engine"
         subprocess.run(
             [str(exe), "retail-compare", "--out", str(out / "rc"), "--library", str(REPO / "saves/library"),
@@ -133,8 +142,180 @@ def main():
             if i < len(rows):
                 print(f"{i:4}  {side}   " + " ".join(f"{rows[i][f]:>9}" for f in fields))
     report_actors(out, a.frames)
-    report_cues(out)
+    cues = report_cues(out)
+    music = report_music(out)
+    if a.json:
+        Path(a.json).write_text(json.dumps({"state": a.label, "pad": a.pad, "frames": a.frames,
+                                            "cues": cues or [], "music": music or []}, indent=1) + "\n")
     return 0
+
+
+def field_end(rows):
+    """The first vsync retail spends outside the field's modes, or `None`."""
+    return next((r["vsync"] for r in rows if r.get("mode", 3) not in FIELD_MODES), None)
+
+
+def mask(v):
+    """A voice-mask cell (`0x..`), `0` where the side wrote none."""
+    try:
+        return int(str(v), 16)
+    except ValueError:
+        return 0
+
+
+# Game modes a field film scores: the field, its MAIN INIT (a door's load)
+# and the menu-overlay screens. A film that runs on into a fight is scored up
+# to the vsync retail leaves them.
+FIELD_MODES = (2, 3, 0x17)
+# Vsyncs past the field's end the cue column is still read: the intro's
+# battle-start cue (`0x1F` / `0x4D`) lands six or seven in.
+BATTLE_START_CUE_VSYNCS = 16
+# Vsyncs an emitter's voices must hold their new state to count as an edge.
+EMITTER_SETTLE_VSYNCS = 6
+
+
+def music_events(rows, key, retail, until=None):
+    """The music's edges off one side's rows, as `(kind, vsync, value)`.
+
+    `word`: the track word changed. `swap`: the poller's pair parted (a load
+    began). `close`: the field source closed (retail's source word `+0x8`;
+    the engine's attached track gone). `stop`: the source stays open and
+    its sequence stops (a timed release running out, a pause). `attach`: it
+    plays a track (retail's
+    source open with its sequence's play flag up, the requested index as the
+    value; the engine's attached track, the id). `key`: the score's first key-on after
+    an attach. `side` / `ack`: the side-band pair parted and levelled.
+    `amb_on` / `amb_off`: a placed emitter's loop starts and ends (any of
+    cue voices 16..21 sounding). `cuekey`: a cue voice keyed (retail: a voice record of owner `0x21` newly
+    sounding, a record that drops for a vsync and returns counted once; the
+    engine: key-ons on the cue bus). `fired` (engine only): the ids the
+    scheduler keyed.
+    """
+    ev, prev, await_key, recent = [], None, False, {}
+    # A placed emitter's loop: any of voices 16..21 sounding on the cue side
+    # (the field's one-shots roll over 22 and 23), debounced like a cue key.
+    amb, amb_run = None, 0
+    for r in rows:
+        v = r[key]
+        if until is not None and v >= until:
+            break
+        if retail:
+            # The source opens on the poller's install and plays from its
+            # re-attach a frame on (the sequence's play flag, `+0x98` bit 0).
+            cur = dict(word=r["word"], apart=r["req"] != r["loaded"], track=r["req"] if r["f_open"] else -1,
+                       open=bool(r["f_open"]), play=bool(r["f_open"]) and r["f_flags"] > 0 and bool(r["f_flags"] & 1),
+                       mv=mask(r["mv"]), cv=mask(r["cv"]),
+                       side=r["side_req"] != r["side_ack"], sreq=r["side_req"])
+        else:
+            cur = dict(word=r["word"], apart=bool(r["swap"]), track=r["track"], open=r["track"] != -1,
+                       play=r["track"] != -1 and r["playing"] == 1,
+                       mv=mask(r["mv"]), cv=mask(r["cv"]), side=r["side_req"] != r["side_ack"], sreq=r["side_req"])
+        now = bool(mask(r["cv"]) & 0x3F0000)
+        if amb is None:
+            amb = now
+        elif now != amb:
+            amb_run += 1
+            if amb_run >= EMITTER_SETTLE_VSYNCS:
+                amb, amb_run = now, 0
+                ev.append(("amb_on" if now else "amb_off", v - EMITTER_SETTLE_VSYNCS + 1, ""))
+        else:
+            amb_run = 0
+        if prev is None:
+            ev.append(("start", v, f"word {cur['word']} track {cur['track']} voices {bin(cur['mv']).count('1')}"))
+            prev = cur
+            continue
+        if cur["word"] != prev["word"]:
+            ev.append(("word", v, cur["word"]))
+        if cur["apart"] and not prev["apart"]:
+            ev.append(("swap", v, ""))
+        if prev["open"] and not cur["open"]:
+            ev.append(("close", v, ""))
+        elif prev["play"] and not cur["play"]:
+            ev.append(("stop", v, ""))
+        if cur["play"] and (not prev["play"] or (not retail and cur["track"] != prev["track"])):
+            ev.append(("attach", v, cur["track"]))
+            await_key = True
+        keyed = (r["mk"] > 0) if not retail else bool(cur["mv"] & ~prev["mv"])
+        if await_key and keyed and cur["open"]:
+            ev.append(("key", v, ""))
+            await_key = False
+        if cur["side"] and not prev["side"]:
+            ev.append(("side", v, cur["sreq"]))
+        if prev["side"] and not cur["side"]:
+            ev.append(("ack", v, cur["sreq"]))
+        if retail:
+            new = [i for i in range(24) if (cur["cv"] & ~prev["cv"]) >> i & 1 and v - recent.get(i, -99) > 3]
+            for i in range(24):
+                if cur["cv"] >> i & 1:
+                    recent[i] = v
+            if new:
+                ev.append(("cuekey", v, len(new)))
+        else:
+            if r["ck"] > 0:
+                ev.append(("cuekey", v, r["ck"]))
+            if str(r["fired"]) not in ("-", ""):
+                ev.append(("fired", v, r["fired"]))
+        prev = cur
+    # A close detaches the sequence a vsync ahead of the source: that stop
+    # is the close's own.
+    closes = [v for kind, v, _ in ev if kind == "close"]
+    return [e for e in ev if not (e[0] == "stop" and any(0 <= c - e[1] <= 3 for c in closes))]
+
+
+def report_music(out, window=90):
+    """The music columns, edge by edge: each retail edge against the engine's
+    nearest edge of the same kind, with the offset in vsyncs."""
+    film, eng = out / "walk_film.csv", out / "engine.csv"
+    if not (film.exists() and eng.exists()):
+        return
+    rr, er = read(film), read(eng)
+    if not rr or "word" not in rr[0] or not er or "mk" not in er[0] or er[0]["mk"] == -1:
+        return
+    until = field_end(rr)
+    retail, engine = music_events(rr, "vsync", True, until), music_events(er, "tick", False, until)
+    loads = [r["vsync"] for r in rr if r.get("mode", 3) == 2]
+    if loads:
+        print(f"music: retail in the field init (mode 2) on vsyncs {loads[0]}..{loads[-1]} ({len(loads)})")
+    if until is not None:
+        print(f"music: retail leaves the field at vsync {until}; scored up to it")
+    # What the field init does inside its load - the word and the side-band
+    # request its entry slice stores, the poller's pairs parting and
+    # levelling, an entry's pause of the source it is about to close - is on
+    # screen as one black hold: those edges are not paired,
+    # and neither is the word the engine's entry stores as its hold ends.
+    # The source's close, the attach and the first key are heard, and are.
+    in_load = set(loads)
+    internal = ("word", "swap", "side", "ack", "stop")
+    retail = [e for e in retail if not (e[0] in internal and e[1] in in_load)]
+    engine = [e for e in engine
+              if not (e[0] in internal and any(abs(e[1] - v) <= 12 for v in (loads[-1:] or [])))]
+    used, n_pair, n_miss, rows = set(), 0, 0, []
+    print(f"music: retail {len(retail)} edges, engine {len(engine)}")
+    for kind, v, val in retail:
+        best = None
+        for k, (ek, t, _) in enumerate(engine):
+            if k in used or ek != kind or abs(t - v) > window:
+                continue
+            if best is None or abs(t - v) < abs(engine[best][1] - v):
+                best = k
+        if best is None:
+            n_miss += 1
+            rows.append({"side": "retail", "kind": kind, "at": v, "value": str(val), "dt": None})
+            print(f"  R {v:5} {kind:7} {val!s:14} engine: none")
+        else:
+            used.add(best)
+            n_pair += 1
+            rows.append({"side": "retail", "kind": kind, "at": v, "value": str(val), "dt": engine[best][1] - v})
+            print(f"  R {v:5} {kind:7} {val!s:14} engine: {engine[best][2]!s:14} dt {engine[best][1] - v:+d}")
+    extra = [e for k, e in enumerate(engine) if k not in used and e[0] != "fired"]
+    for kind, t, val in extra:
+        rows.append({"side": "engine", "kind": kind, "at": t, "value": str(val), "dt": None})
+        print(f"  E {t:5} {kind:7} {val!s:14} engine only")
+    fired = [(t, val) for kind, t, val in engine if kind == "fired"]
+    if fired:
+        print("  engine fired: " + " ".join(f"{t}:{val}" for t, val in fired))
+    print(f"music: paired {n_pair}, retail-only {n_miss}, engine-only {len(extra)}")
+    return rows
 
 
 def cue_pushes(film):
@@ -158,16 +339,27 @@ def report_cues(out, window=60):
     film, eng = out / "walk_film.csv", out / "engine.csv"
     if not (film.exists() and eng.exists()):
         return
-    retail = cue_pushes(film)
-    engine = []
+    # The battle-start cue is stored a few vsyncs into the intro's first
+    # mode, so the cue column is read that far past the field's end.
+    until = field_end(read(film))
+    until = None if until is None else until + BATTLE_START_CUE_VSYNCS
+    retail = [(v, c) for v, c in cue_pushes(film) if until is None or v < until]
+    engine, fired = [], []
     for r in read(eng):
+        if until is not None and r["tick"] >= until:
+            break
+        # A cue that rides another queue than the ring (the battle-start
+        # sound) is on the engine's side only as a scheduler key.
+        f = str(r.get("fired", "-"))
+        if f not in ("-", ""):
+            fired.extend((int(r["tick"]), int(i)) for i in f.split(";") if i.lstrip("-").isdigit())
         c = str(r.get("cues", "-"))
         if c not in ("-", ""):
             # The engine also tags the seek-ahead's stages (`seek<n>`) and a
             # one-shot's start (`xa`) here; only the ids are cue pushes.
             engine.extend((int(r["tick"]), int(i)) for i in c.split(";") if i.lstrip("-").isdigit())
     if not retail and not engine:
-        return
+        return []
     used, rows = set(), []
     for v, cid in retail:
         best = None
@@ -177,7 +369,8 @@ def report_cues(out, window=60):
             if best is None or abs(t - v) < abs(engine[best][0] - v):
                 best = k
         if best is None:
-            rows.append((v, cid, None))
+            off_ring = next((t for t, eid in fired if eid == cid and abs(t - v) <= window), None)
+            rows.append((v, cid, None if off_ring is None else off_ring - v))
         else:
             used.add(best)
             rows.append((v, cid, engine[best][0] - v))
@@ -188,6 +381,8 @@ def report_cues(out, window=60):
         print(f"  vsync {v:5} id {cid:#05x}  " + ("missing" if dt is None else f"dt {dt:+d}"))
     for t, cid in extra:
         print(f"  tick  {t:5} id {cid:#05x}  engine only")
+    return ([{"side": "retail", "at": v, "id": cid, "dt": dt} for v, cid, dt in rows]
+            + [{"side": "engine", "at": t, "id": cid, "dt": None} for t, cid in extra])
 
 
 def report_actors(out, frames):

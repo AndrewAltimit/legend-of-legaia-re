@@ -1125,7 +1125,7 @@ not: the winding handed back with the cull, the intro readback declared ahead
 of the ticks, the screen primitives' tie nudge, the hall's ambient tree taken
 off the world on leaving a dance, the screen layers composed on a pause-menu
 tick, zeros staged for a mesh's absent ground refs, the game's dither word
-staged on the renderer every frame and read into the PSX uniform. A row is `contains` (the line is there) or `before` (the line is there,
+staged on the renderer every frame and read into the PSX uniform, the overlay canvas handed back to the DOM stack when the view stops, the title a party wipe lands on started without the logo stage, the frame the wipe quits on drawing nothing after the hand-over. A row is `contains` (the line is there) or `before` (the line is there,
 ahead of another). It is a pin on a known defect and does not generalise.
 
 ## Two JavaScript-side gates
@@ -1493,10 +1493,18 @@ differently on `wasm32` and tell two equal worlds apart.
 `--from n` pairs only the native frames from tick `n` on, so `--every 1` over a short span
 finds the frame two hosts part on without pairing the whole run.
 
+A party wipe (`wipe`) hands the page's screen to its own title loop, which paints
+the front end from `requestAnimationFrame` outside the world's `claim_tick`: from
+there a page step moves the clock a tick and lets one animation frame through, and
+the trace's `pad_pump` line is not compared, since the page pumps no world pad
+under its title and nothing reads the record there. The summary counts those frames.
+
 A pair scores the share of pixels off by more than the threshold in any channel, both
 reduced to 320x240, and diffs the two trace texts. The trace carries
 `bindings_parts` and `audio_recent` in the clear beside their digests, so a difference
-names the actor slot or the command. Pairs over `--report` land in the output as
+names the actor slot or the command, and `fog_parts` and `cost_parts` beside the `fog`
+and `cost` digests: the pool's counts, gates and the cameras a host feeds it, and the
+frame-price terms. Pairs over `--report` land in the output as
 `<tick>-page.png` and `<tick>-diff.png` beside the native PNG. All of it is Sony-derived:
 a scratch directory only.
 
@@ -1671,7 +1679,7 @@ the world was right and the picture was not:
 ### The cross-mesh blend merge
 
 The window's blend pass has no draw boundaries: every semi prim of every draw
-is keyed by its centroid's depth and the one list is blended far to near
+is keyed by its primitive's mean corner depth and the one list is blended far to near
 (`psx_blend::sort_blend_list`). The page draws mesh by mesh, and keying every
 prim of every mesh costs a draw per run (`town01` takes 550 draws a frame that way
 against 44), so the page orders only where the order can show. Inside one mesh

@@ -647,8 +647,24 @@ fn battle_live_model_table(
 // REF: FUN_80048310 (sweep capture; the cursor walk is
 // `render-kernels::battle_trail::sweep_cursors`)
 pub fn battle_weapon_trail_draws(world: &World) -> Vec<BattleWeaponTrailDraw> {
+    battle_weapon_trail_sweeps(world).0
+}
+
+/// The capture walks of this frame's weapon-trail sweeps: each triggered
+/// sweep's decoded stream size and the cursors the sweep driver decodes the
+/// playing clip at again, whether or not the sweep reaches the two steps a
+/// band needs. What the walk costs is
+/// `legaia_engine_battle_loop::derived_cost::trail_sweep_cycles`.
+// REF: FUN_80048310 (`jal 0x8004998c` at `0x8004836C`)
+pub fn battle_weapon_trail_sweep_walks(world: &World) -> Vec<(u32, Vec<i16>)> {
+    battle_weapon_trail_sweeps(world).1
+}
+
+#[allow(clippy::type_complexity)]
+fn battle_weapon_trail_sweeps(world: &World) -> (Vec<BattleWeaponTrailDraw>, Vec<(u32, Vec<i16>)>) {
     use legaia_render_kernels::battle_trail as wt;
     let mut out = Vec::new();
+    let mut walks = Vec::new();
     for (i, actor) in world.actors.iter().enumerate() {
         // Party-only: retail's trigger gates on seat < 3; the engine
         // keys party-ness on identity, not slot (monsters may sit
@@ -682,7 +698,9 @@ pub fn battle_weapon_trail_draws(world: &World) -> Vec<BattleWeaponTrailDraw> {
         // The driver's capture walk: the playing clip decoded again at each
         // rewound cursor, the live pose first.
         let mut steps = Vec::new();
-        'sweep: for c in wt::sweep_cursors(player.cursor_sixteenths() as i16, player.clip_rate()) {
+        let cursors = wt::sweep_cursors(player.cursor_sixteenths() as i16, player.clip_rate());
+        walks.push((player.part_count() as u32, cursors.clone()));
+        'sweep: for c in cursors {
             let pose = player.pose_at_sixteenths(c as u16);
             let mut pts = [[0i16; 3]; wt::TRAIL_POINTS];
             for (p, pt) in pts.iter_mut().enumerate() {
@@ -701,7 +719,7 @@ pub fn battle_weapon_trail_draws(world: &World) -> Vec<BattleWeaponTrailDraw> {
             });
         }
     }
-    out
+    (out, walks)
 }
 
 /// One ghost's re-run of the mesh-variant swap (`FUN_80049348` ->

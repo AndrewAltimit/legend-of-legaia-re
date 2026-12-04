@@ -107,6 +107,20 @@ fn disabled_alpha(p: &Palette) -> f32 {
 /// edge, so the ring reads at a glance across the room from a controller.
 pub const FOCUS_RING_WIDTH: f32 = 2.0;
 
+/// Give a menu's controls their resting edge back. egui's menu style strips
+/// every widget's edge so a menu item is a borderless row, and takes a radio
+/// button's ring and a slider handle's edge with it: an unpicked radio is
+/// then the raised fill alone, 1.2:1 on the light menu, and the choices that
+/// are not the current one all but vanish. Call it in a scope around the
+/// radios or the slider, not around the menu's buttons.
+pub fn menu_control_edges(ui: &mut egui::Ui) {
+    let p = palette(ui);
+    let w = &mut ui.visuals_mut().widgets;
+    w.inactive.bg_stroke = Stroke::new(1.0_f32, c(p.outline));
+    w.hovered.bg_stroke = Stroke::new(1.0_f32, c(p.hover_stroke));
+    w.active.bg_stroke = Stroke::new(FOCUS_RING_WIDTH, c(p.focus));
+}
+
 /// The palette for the current visuals.
 pub fn palette(ui: &egui::Ui) -> &'static Palette {
     legaia_app_theme::palette(ui.visuals().dark_mode)
@@ -236,6 +250,36 @@ mod tests {
             assert!(r >= 4.5, "{theme:?}: a disabled label is {r:.2}:1");
             // ... and still reads as off beside an enabled one.
             assert!(p.ink.contrast(p.band) > r * 1.5, "{theme:?}");
+        }
+    }
+
+    /// A radio button or a slider inside a menu keeps an edge that reads
+    /// against the menu's surface in both themes (egui's menu style drops
+    /// it, leaving the raised fill alone).
+    #[test]
+    fn a_menus_controls_keep_a_readable_edge_in_both_themes() {
+        let ctx = egui::Context::default();
+        install(&ctx);
+        let rgb = |c: Color32| Rgb(c.r(), c.g(), c.b());
+        for (theme, p) in [(egui::Theme::Dark, &DARK), (egui::Theme::Light, &LIGHT)] {
+            ctx.set_theme(theme);
+            let _ = ctx.run_ui(Default::default(), |ui| {
+                egui::containers::menu::menu_style(ui.style_mut());
+                assert_eq!(
+                    ui.visuals().widgets.inactive.bg_stroke,
+                    Stroke::NONE,
+                    "the menu style no longer strips the edge: drop the helper"
+                );
+                menu_control_edges(ui);
+                let w = &ui.visuals().widgets;
+                assert_eq!(rgb(w.inactive.bg_stroke.color), p.outline, "{theme:?}");
+                assert_eq!(rgb(w.active.bg_stroke.color), p.focus, "{theme:?}");
+                let r = p.outline.contrast(p.card);
+                assert!(
+                    r >= 3.0,
+                    "{theme:?}: a control's edge on a menu is {r:.2}:1"
+                );
+            });
         }
     }
 

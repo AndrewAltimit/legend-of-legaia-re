@@ -661,6 +661,9 @@ pub struct HudSurfaces {
     pub panels: u8,
     /// The readout bar (placement record 7) is up.
     pub readout: bool,
+    /// Digits the readout bar draws: its member's HP, HP ceiling, MP and MP
+    /// ceiling.
+    pub readout_numerals: u8,
     /// The acting plaque's name, in glyphs.
     pub plaque: Option<u8>,
     /// The target plaque's name, in glyphs.
@@ -681,9 +684,15 @@ pub const HUD_PLAQUE_PACKETS: u16 = 2;
 /// name, `LV`, `HP` and `MP` labels, separators and numerals. A full
 /// party's three link `127`.
 pub const HUD_PANEL_PACKETS: u16 = 42;
-/// Packets the readout bar adds: its plate, the member's name, the `HP` /
-/// `MP` labels, separators and numerals.
-pub const HUD_READOUT_PACKETS: u16 = 49;
+/// Packets the readout bar adds over its numerals: its plate, the member's
+/// name, the `HP` / `MP` labels and the separators.
+pub const HUD_READOUT_PACKETS: u16 = 23;
+/// Packets a digit of the readout bar's four figures links. The interpreter's
+/// count on the strike states falls `2.6` packets a digit the bar drops
+/// (fourteen digits on a late party's member, ten on Vahn's first fights):
+/// with the bar at one level, Frog's strike read `77` packets against the
+/// `69` retail links and Worm's `68` against `60`.
+pub const HUD_READOUT_DIGIT_PACKETS: u16 = 2;
 /// Packets the message bar adds over its glyphs: its plate.
 pub const HUD_MESSAGE_PACKETS: u16 = 40;
 /// The packets a census-priced frame's HUD links at the leaves' intercept
@@ -703,7 +712,11 @@ pub const fn hud_template_packets(s: &HudSurfaces) -> u16 {
     }
     HUD_PACKETS_EMPTY
         + s.panels as u16 * HUD_PANEL_PACKETS
-        + if s.readout { HUD_READOUT_PACKETS } else { 0 }
+        + if s.readout {
+            HUD_READOUT_PACKETS + HUD_READOUT_DIGIT_PACKETS * s.readout_numerals as u16
+        } else {
+            0
+        }
         + glyphs(s.plaque, HUD_PLAQUE_PACKETS)
         + glyphs(s.target, HUD_PLAQUE_PACKETS)
         + glyphs(s.move_name, 0)
@@ -822,7 +835,12 @@ pub struct LinkClasses {
 /// The intercept of [`leaf_frame_work`]: the frame's work that no counted
 /// unit carries, in hblanks.
 pub const LEAF_FRAME_BASE: u16 = 34;
-/// What the backdrop pair and the grid's fixed walk add while they draw.
+/// What the ground grid's walk of every cell adds while the grid draws
+/// (`FUN_801D02C0`'s first pass, [`crate::derived_cost::GRID_FIXED_CYCLES`]
+/// on the retail interpreter; `FUN_8001D058` skips the routine while bit 3
+/// of `0x1F800394` is clear). Fitted on a flag that also read the backdrop
+/// pair; a frame that draws the pair without the grid does not carry it
+/// (`WorldToggles::battle_leaf_grid_walk`).
 pub const LEAF_BACKDROP_WORK: u16 = 74;
 /// Thousandths of an hblank per unit, in the order of [`leaf_units`]:
 /// triangles linked, off screen, culled; quads linked, off screen, culled;
@@ -886,6 +904,28 @@ pub fn leaf_walker_work(c: &EffectWalkCounts) -> u16 {
 /// which the leaves read `60` to `100` under.
 pub fn leaf_build_work(u: &crate::derived_cost::DerivedUnits) -> u16 {
     crate::derived_cost::hblanks(u64::from(u.effect_build_cycles)).min(u64::from(u16::MAX)) as u16
+}
+
+/// What a leaf-priced frame's weapon trails cost over the swept-band unit
+/// their packets are priced at ([`LEAF_UNIT_MILLI`]), in hblanks: the sweep
+/// driver's capture walk and its band calls at their own cycles
+/// ([`crate::derived_cost::DerivedUnits::trail_sweep_cycles`],
+/// [`crate::derived_cost::TRAIL_BAND_CYCLES`] a pair of packets), less the
+/// fitted unit on the same packets. Unscaled, like [`leaf_walker_work`].
+///
+/// The fitted unit is a price a packet, and the walk is not one: the driver
+/// decodes the body's pose again at up to sixteen cursors a frame
+/// (`FUN_80048310`, `jal 0x8004998c` at `0x8004836C`), each decode on the
+/// stream's objects and on whether its cursor stands between two keyframes.
+/// Inside Tri-Somersault's slow motion the walk and its bands cost `81` to
+/// `106` hblanks a frame on the retail interpreter, where the unit prices
+/// the frame's `34` packets `43`.
+pub fn leaf_trail_sweep_work(u: &crate::derived_cost::DerivedUnits) -> i32 {
+    use crate::derived_cost as d;
+    let own = u64::from(u.trail_sweep_cycles)
+        + u64::from(u.weapon_trail_packets / 2) * u64::from(d::TRAIL_BAND_CYCLES);
+    let unit = (u64::from(u.weapon_trail_packets) * u64::from(LEAF_UNIT_MILLI[9]) + 500) / 1000;
+    d::hblanks(own) as i32 - unit as i32
 }
 
 /// The units [`leaf_frame_work`] prices, in [`LEAF_UNIT_MILLI`]'s order.
@@ -1055,6 +1095,38 @@ pub const ARTS_SHOUT_SEEK_POLL_HBLANKS: u32 = 983;
 /// drive word's later clear, counted from the cue.
 pub const ARTS_SHOUT_READ_TAIL_VSYNCS: u16 = 14;
 
+/// Hblanks from an arts shout's `CdlReadS` to the stop watch's `Pause`, past
+/// the clip's span, on PCSX-Redux, before the span's own share
+/// ([`ARTS_SHOUT_SPAN_MILLI_HBLANKS`]): `13.7` vsyncs. `--cd-trace`
+/// recordings of the party-arts film set time twenty-six shouts, spans `44`
+/// to `366` vsyncs (Sonic Javelin, Flying Knee, the Chains, Slash Kick, the
+/// Hyper Arts' lines, the Super Arts' four each): the `Pause` goes out `14`
+/// vsyncs past a `44`-vsync span, `16` past the Super Arts' `180` and `18`
+/// past Frost Breath's `366`, the same law a module line's tail reads
+/// ([`xa_read_tail_vsyncs`]).
+pub const ARTS_SHOUT_READ_TAIL_HBLANKS: u32 = 3606;
+
+/// Thousandths of an hblank an arts shout's read takes a vsync of its span:
+/// `1.012` vsyncs. The emulator defers a sector while a poll's interrupt is
+/// pending, so the head runs that far behind the double-speed clock
+/// ([`ARTS_SHOUT_READ_TAIL_HBLANKS`]).
+pub const ARTS_SHOUT_SPAN_MILLI_HBLANKS: u32 = 266_140;
+
+/// Hblanks an arts shout's polls load the frame for, counted from the
+/// opening of the cue's pass: the `wait` hblanks to the read
+/// ([`ARTS_SHOUT_PARKED_POLL_HBLANKS`], [`ARTS_SHOUT_SEEK_POLL_HBLANKS`]),
+/// the clip's `span` at the head's pace and the tail to the `Pause`
+/// ([`ARTS_SHOUT_READ_TAIL_HBLANKS`]). About `span * 1.012 + 14` vsyncs on a
+/// parked shout and `span * 1.012 + 17.5` on a seeking one, where the cue's
+/// span plus the drive word's tail ([`XA_READ_TAIL_VSYNCS`]) reads
+/// `span + 20` for both. Sonic Javelin's `44`-vsync shout pauses in the
+/// last hblanks of the vsync `61` after its commit frame opens, and the
+/// frame that opens on the next runs unloaded; Dragon Fangs' parked
+/// `180`-vsync line pauses `196` after its own.
+pub const fn arts_shout_window_hblanks(wait: u32, span: u16) -> u32 {
+    wait + ARTS_SHOUT_READ_TAIL_HBLANKS + (span as u32 * ARTS_SHOUT_SPAN_MILLI_HBLANKS + 500) / 1000
+}
+
 /// What a frame an arts shout's polls load costs over the work of the same
 /// pass unloaded, in thousandths. The same two recordings' fully polled
 /// frames run `1851..1930` hblanks (eight vsyncs) where the passes beside the
@@ -1092,7 +1164,11 @@ pub fn xa_partly_polled_cost(wait: u32, work: u16, polled: impl Fn(u16) -> u16) 
 /// `work` its own work; the share of `work` done inside the first `left`
 /// vsyncs is `left / loaded` of it.
 pub fn xa_poll_tail_cost(left: u32, work: u16, loaded: u16) -> u16 {
-    let left = left * HBLANKS_PER_VSYNC;
+    xa_poll_tail_cost_hblanks(left * HBLANKS_PER_VSYNC, work, loaded)
+}
+
+/// [`xa_poll_tail_cost`] with the read's end `left` hblanks into the frame.
+pub fn xa_poll_tail_cost_hblanks(left: u32, work: u16, loaded: u16) -> u16 {
     if loaded <= work || u32::from(loaded) <= left {
         return loaded;
     }
@@ -1423,6 +1499,9 @@ pub struct RetailStepTrack {
     /// order: the frame whose pass left the action SM in that key. The pass
     /// that arms the track ([`Self::arm`]) is that frame's.
     entry_steps: std::collections::BTreeMap<(u8, u8), u8>,
+    /// The key [`Self::next_step`] last counted a pass under, for
+    /// [`Self::rekey_last`].
+    last_key: Option<(u8, u8)>,
     /// Whether the film has begun ([`Self::arm`]). The recording's frames
     /// start at its own first vsync, while the engine runs the whole fight up
     /// to it: the rounds a drive replays and, for a state held mid-cast, the
@@ -1496,8 +1575,28 @@ impl RetailStepTrack {
         let n = self.passes.entry((state, phase)).or_default();
         let frame = frames.get(*n).or(frames.last()).copied();
         *n += 1;
+        self.last_key = Some((state, phase));
         self.last_cost = frame.and_then(|(_, c)| c);
         frame.map(|(step, _)| step)
+    }
+
+    /// The pass [`Self::next_step`] last counted left the action SM under
+    /// another key than the one it was asked on: a part's stager call stepped
+    /// the module's phase in the frame tail, after the SM half of the pass
+    /// had taken its step (PROT 0909's rendezvous). The pass is taken back
+    /// from the key it was counted under and counted under `(state, phase)`,
+    /// whose step is returned for the next pass. `None`, with nothing moved,
+    /// when no pass was counted, the key is the same one or the film never
+    /// saw it.
+    pub fn rekey_last(&mut self, state: u8, phase: u8) -> Option<u8> {
+        let last = self.last_key?;
+        if last == (state, phase) || !self.frames.contains_key(&(state, phase)) {
+            return None;
+        }
+        if let Some(n) = self.passes.get_mut(&last) {
+            *n = n.saturating_sub(1);
+        }
+        self.next_step(state, phase)
     }
 
     /// The film began on a pass the engine has just run, which left the
@@ -1701,6 +1800,36 @@ mod tests {
         assert!(module_line_polled_cost(665, 2900) > xa_polled_work_cost(665));
     }
 
+    /// An arts shout's window: the read's lead, the span at the head's pace
+    /// and the tail to the `Pause`.
+    #[test]
+    fn an_arts_shouts_window_ends_at_the_pause() {
+        let v = |wait, span| arts_shout_window_hblanks(wait, span) / HBLANKS_PER_VSYNC;
+        // Sonic Javelin: the pause lands inside vsync 61 past the commit.
+        assert_eq!(v(ARTS_SHOUT_SEEK_POLL_HBLANKS, 44), 61);
+        // A Super Art's parked line: 196 vsyncs.
+        assert_eq!(v(ARTS_SHOUT_PARKED_POLL_HBLANKS, 180), 195);
+        assert!(arts_shout_window_hblanks(ARTS_SHOUT_PARKED_POLL_HBLANKS, 180) % 263 > 250);
+        // Frost Breath's 366: 18 past the span.
+        assert_eq!(v(ARTS_SHOUT_PARKED_POLL_HBLANKS, 366), 366 + 18);
+        assert!(v(ARTS_SHOUT_SEEK_POLL_HBLANKS, 44) < 44 + u32::from(XA_READ_TAIL_VSYNCS));
+    }
+
+    /// A window that ends part way into a vsync: the tail's cost takes the
+    /// hblanks, not the whole vsync.
+    #[test]
+    fn the_poll_tail_reads_hblanks() {
+        assert_eq!(
+            xa_poll_tail_cost_hblanks(2 * HBLANKS_PER_VSYNC, 600, 1900),
+            xa_poll_tail_cost(2, 600, 1900)
+        );
+        assert!(
+            xa_poll_tail_cost_hblanks(10, 600, 1900) < 600 + 10,
+            "a pause ten hblanks in barely loads the frame"
+        );
+        assert_eq!(xa_poll_tail_cost_hblanks(0, 600, 1900), 600);
+    }
+
     /// Frost Breath on a full party: the shout from Noa's parked bank loads
     /// its own pass (retail `8` vsyncs), where a seek leaves it to its step
     /// and opens the polls part way into the next (Dragon Fangs' first line:
@@ -1736,6 +1865,22 @@ mod tests {
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(81, 0), Some(2));
+    }
+
+    /// A pass counted under the key it opened on, whose frame tail then
+    /// stepped the module's phase, is counted under the key it left instead.
+    #[test]
+    fn the_step_track_rekeys_a_pass_its_frame_tail_moved() {
+        let mut t = RetailStepTrack::parse("54 3 1\n54 3 1\n54 4 2\n54 4 3\n");
+        assert_eq!(t.arm(54, 3), Some(1));
+        assert_eq!(t.next_step(54, 3), Some(1));
+        // The third pass was asked on 54:3 (past its last frame) and left 54:4.
+        assert_eq!(t.next_step(54, 3), Some(1));
+        assert_eq!(t.rekey_last(54, 4), Some(2));
+        assert_eq!(t.next_step(54, 4), Some(3));
+        // Asked again on the same key, or on one the film never saw: nothing.
+        assert_eq!(t.rekey_last(54, 4), None);
+        assert_eq!(t.rekey_last(54, 9), None);
     }
 
     /// The frame whose pass first left the SM in a key is the line just
@@ -1849,6 +1994,30 @@ mod tests {
 mod frame_cost_tests {
     use super::*;
 
+    /// A full sweep's walk and bands over the fitted unit on its packets:
+    /// Tri-Somersault's `34` packets price `43` at the unit, where the
+    /// runner's sweep costs `81` and `106` hblanks.
+    #[test]
+    fn a_trail_sweep_costs_its_walk_over_the_unit() {
+        use crate::derived_cost::{DerivedUnits, trail_sweep_cycles};
+        let walk = |cursor: i16| -> Vec<i16> { (0..16).map(|k| cursor - 8 * k).collect() };
+        let u = |cursor: i16| DerivedUnits {
+            trail_packets: 34,
+            weapon_trail_packets: 34,
+            trail_sweep_cycles: trail_sweep_cycles(15, &walk(cursor)),
+            ..Default::default()
+        };
+        assert_eq!(leaf_trail_sweep_work(&u(168)), 78 - 43);
+        assert_eq!(leaf_trail_sweep_work(&u(180)), 99 - 43);
+        // No trail, no term; a streak's packets keep the unit.
+        assert_eq!(leaf_trail_sweep_work(&DerivedUnits::default()), 0);
+        let streaks = DerivedUnits {
+            trail_packets: 12,
+            ..Default::default()
+        };
+        assert_eq!(leaf_trail_sweep_work(&streaks), 0);
+    }
+
     /// A command surface's packets price over the HUD the census base holds:
     /// the item window's `518` against the bare HUD's `76` is the `54`
     /// hblanks `retail-exec battle-cost` reads between the template tick's
@@ -1885,11 +2054,22 @@ mod frame_cost_tests {
         assert_eq!(hud_template_packets(&wide), 13 + 126 + 14 + 10);
         let single = HudSurfaces {
             readout: true,
+            readout_numerals: 13,
             plaque: Some(6),
             move_name: Some(9),
             ..HudSurfaces::default()
         };
         assert_eq!(hud_template_packets(&single), 13 + 49 + 8 + 9);
+        // A first-fight member's bar draws four digits fewer than a late
+        // party's: Frog's strike links `69`.
+        let early = HudSurfaces {
+            readout_numerals: 10,
+            ..single
+        };
+        assert_eq!(
+            hud_template_packets(&single) - hud_template_packets(&early),
+            6
+        );
         let arts = HudSurfaces {
             plaque: Some(4),
             target: Some(10),

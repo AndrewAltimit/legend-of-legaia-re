@@ -200,7 +200,7 @@ Explorer treats its `settings.json` the same way and says so on its error
 banner.
 
 The launcher and the game's own chrome draw in the same two palettes as Legaia
-Explorer. *Menu colours* in the Display group follows the desktop's light or dark
+Explorer. *Menu colours* in the Window group follows the desktop's light or dark
 preference (GNOME's colour scheme or `GTK_THEME` on Linux, the system setting
 elsewhere), or stays light or dark; the `F12` page changes it live. It is one
 choice with Explorer's *View* > *Menu colours*: either program's change is the other's
@@ -509,7 +509,7 @@ same for port 1, the page's port-1 swap: the picked card stands in for the
 window's own `memcard1.mcr` for the session, and *Own card* puts that back.
 `LEGAIA_ENGINE_CONFIG_DIR` and
 `LEGAIA_ENGINE_DATA_DIR` override the two directories. Every subcommand below
-behaves exactly as before; the launcher only answers the no-argument case.
+behaves the same with or without the launcher, which only answers the no-argument case.
 
 ## 1. Boot the engine
 
@@ -761,7 +761,7 @@ stays hidden while the panel is up. In a multiplayer session, whose other
 players would stall on a held game, `F12` shows the Keys page alone and takes
 no pad input.
 
-The window's first seconds say so at the bottom, with the keys Cross and
+The window's first twelve seconds say so at the bottom, with the keys Cross and
 Circle are on (*Z: confirm  S: back  F12: settings  Esc twice: quit*; with a
 controller pressed last, its own buttons and the Select+Start chord), until
 the panel is opened. A `--screenshot` capture leaves
@@ -793,7 +793,7 @@ black.
 
 The view is widescreen by default: *Aspect* starts on *Match window*, so the
 picture fills the window's (or the browser window's) own shape, and a 4:3
-window looks as it always did. `4:3` is the original picture; `16:9`,
+window shows the original 4:3 picture. `4:3` is the original picture; `16:9`,
 `16:10` and `21:9` fix the shape (`--aspect`; `--no-widescreen` plays 4:3 for
 one session). The widening is horizontal-plus - the same
 height of the world, more of it at the sides - in the field, in battle, on
@@ -866,7 +866,7 @@ No window toggle sits on a key the pad table can bind, and that is not
 cosmetic: a window key arm runs **before** the pad lookup, so one parked on a
 bindable key deletes that button from the keyboard entirely. The bindable
 vocabulary is the table above plus `C`, `V`, `D` and `E`. Every window toggle
-is an F-key or `Home` / `End`, which the pad lookup never resolves, or a letter outside
+is an F-key or `Home` / `End` / `Insert`, which the pad lookup never resolves, or a letter outside
 that vocabulary (`I`, `R`, `T`, `Y`, the dev triggers, and the minigame entries below), so no
 rebinding can collide with one. With an expansion pack that has cards, `\` opens its card menu; `` ` `` opens the
 game-mode picker over the field, the pack's modes or the built-in practice set without a pack (a line under its list says what the focused
@@ -897,6 +897,7 @@ to drain, and blind pad-scripted walking rarely reaches one at all.
 `--battle` names the fight instead:
 
 ```bash
+# DISC is the path to your disc image: DISC="/path/to/disc.bin"
 # The scene's lowest formation row that carries monsters.
 ./legaia-engine play-window --disc "$DISC" --scene map03 --battle first
 
@@ -983,7 +984,7 @@ bit that crosses the Ra-Seru chip out of the command ring
     --screenshot /tmp/dome-ban.png --screenshot-tick 1060
 ```
 
-The older `LEGAIA_LEARN_SPELLS=0x81,0x9e` environment variable still works and
+The `LEGAIA_LEARN_SPELLS=0x81,0x9e` environment variable does the same and
 is applied after any `--learn-spell`.
 
 ## 2. Pick a scene
@@ -1053,7 +1054,7 @@ panel's **Cheats** page, any time in play: Up / Down pick a cheat, Left / Right
 choose its level, amount or item (the item row adds one per press, starting on
 the Healing Leaf), and Cross or `Enter` applies it; the three switches flip on
 Left / Right too. The outcome line the page shows on its status line appears
-under the rows. The flags still work at launch and apply once the scene is
+under the rows. The flags work at launch and apply once the scene is
 entered; `F6` and `F7` work any time.
 
 ```bash
@@ -1204,7 +1205,7 @@ own mono mode and leaves voices and movies in stereo) in
 card at `saves/memcard1.mcr` - the same raw card image the browser play page
 keeps, which any PSX emulator reads, created with its folder on the first
 save. The first launch that finds no card
-there writes any `slot_NN` save files an older build left into it. Run from the same
+there imports any `slot_NN` save files it finds in the folder into it. Run from the same
 directory each time - or pass explicit paths where supported
 (`--save-dir`, `config set --config-file`). A game started from the
 [launcher](#0-the-launcher) always runs from the per-user data directory, so
@@ -1378,7 +1379,7 @@ either folder (`legaia-engine packs` lists them):
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" --boot-ui \
     --expansion sample                 # New Game and Continue play with it
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
-    --expansion sample.lxpack --map genesis_1f   # straight onto a map
+    --expansion sample --map genesis_1f          # straight onto a map
 ```
 
 **Where the sample pack starts.** The sample pack is made for a late-game party: its way in is
@@ -1396,7 +1397,9 @@ or `.lxpack` and, when you stand on one of its maps, rebuilds that map with you
 where you stood; the camera keeps its framing, the screen does not fade
 through black and no name banner plays. With
 `--expansion-watch` the window does that by itself whenever a file of the pack
-changes, so a map edited in a text editor shows a moment after it is saved:
+changes, so a map edited in a text editor shows a moment after it is saved.
+The example runs from the root of a source checkout, where the sample pack is
+the folder `packs/sample`; give the path of your own pack folder in its place:
 
 ```bash
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" \

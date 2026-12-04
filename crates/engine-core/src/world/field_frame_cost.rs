@@ -622,6 +622,16 @@ pub struct FieldFrameFeatures {
     /// the panel is not built.
     pub hud_members: u32,
     pub hud_digits: u32,
+    /// The dialogue reading box the pager draws this frame (`FUN_801D84D0`,
+    /// an actor tick): `1` while a box is up. Its rows of text
+    /// (`FUN_80036888`, a call a row), the glyphs those rows link, whether
+    /// the pager is still typing the page, and whether it draws the page
+    /// mark.
+    pub box_drawn: u32,
+    pub box_rows: u32,
+    pub box_glyphs: u32,
+    pub box_typing: bool,
+    pub box_mark: bool,
     /// The morph-weight actors (`4C D8`, tick handler `FUN_8002174C`): each
     /// restores its group's rest pose and blends its deltas every frame,
     /// whatever its weight. Their count, the rest-pose vertices they copy
@@ -796,6 +806,38 @@ impl World {
                     .sum::<u32>();
         }
         (n, d)
+    }
+
+    /// The dialogue box the pager draws this frame, for
+    /// [`FieldFrameFeatures::box_drawn`]: the box both hosts draw (the
+    /// script panel first, then the inline talk's, a held box between two
+    /// pages included), its rows and the glyphs they link (a space and a
+    /// row break link nothing), whether a row is still being typed and
+    /// whether the page mark is up. `None` with no box, or with
+    /// [`WorldToggles::field_cost_box`](super::WorldToggles::field_cost_box)
+    /// down.
+    ///
+    /// REF: FUN_801D84D0, FUN_80036888
+    fn field_cost_dialog_box(&self) -> Option<(u32, u32, bool, bool)> {
+        if !self.toggles.field_cost_box {
+            return None;
+        }
+        let panel = self.script_dialog_panel().or_else(|| {
+            let inline = self.dialog.inline.as_ref()?;
+            inline
+                .panel
+                .as_ref()
+                .or(inline.held_box.as_ref().map(|h| &h.panel))
+        })?;
+        let page = panel.page_bytes();
+        let glyphs = page.iter().filter(|&&b| b != b' ' && b != b'|').count() as u32;
+        let rows = if page.is_empty() {
+            0
+        } else {
+            page.iter().filter(|&&b| b == b'|').count() as u32 + 1
+        };
+        let typing = panel.window().is_some_and(|w| w.typing_row().is_some());
+        Some((rows, glyphs, typing, panel.advance_icon().is_some()))
     }
 
     /// The model's price of what the field draws now, CD-XA load included,
@@ -991,7 +1033,7 @@ impl World {
     /// the clip's stop watch `FUN_8003D764` polls the drive from the CD
     /// interrupt for the whole read, so the frame's work runs in what the
     /// polls leave of the CPU. PCSX-Redux's polls take about seven tenths
-    /// ([`field_xa_loaded_frame_cost`], the battle's floor), a console's
+    /// ([`field_xa_loaded_frame_cost`]), a console's
     /// `.065` (`console_poll_cost`). `garmel` `P2[12]`'s voice line on
     /// PCSX-Redux: frames of `6` to `7` vsyncs at step `4` over a work of
     /// about `440` hblanks, from the clip's start to the drive word's clear.
@@ -1224,10 +1266,16 @@ impl World {
             morph_weights[1] += (m.rest_pose.len() / 8) as u32;
             morph_weights[2] += deltas.min(0xFFFF);
         }
+        let dialog_box = self.field_cost_dialog_box();
         let mut f = FieldFrameFeatures {
             event_cycles: self.field_cost_event_cycles,
             hud_members,
             hud_digits,
+            box_drawn: u32::from(dialog_box.is_some()),
+            box_rows: dialog_box.map_or(0, |b| b.0),
+            box_glyphs: dialog_box.map_or(0, |b| b.1),
+            box_typing: dialog_box.is_some_and(|b| b.2),
+            box_mark: dialog_box.is_some_and(|b| b.3),
             morph_weight_actors: morph_weights[0],
             morph_weight_rest_vertices: morph_weights[1],
             morph_weight_deltas: morph_weights[2],
@@ -1707,16 +1755,16 @@ pub const FIELD_XA_CD_FRAME_HBLANKS: u32 = 263;
 /// What a field frame of `work` hblanks costs while the clip's polls load it
 /// on PCSX-Redux: the work runs in the `263 - 167` hblanks each vsync leaves
 /// it ([`FIELD_XA_CD_HBLANKS_PER_VSYNC`]), plus
-/// [`FIELD_XA_CD_FRAME_HBLANKS`], at least the battle's floor
-/// ([`legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST`]).
+/// [`FIELD_XA_CD_FRAME_HBLANKS`]. No floor: the battle's
+/// ([`legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST`], `1063`)
+/// ran `retock`'s inn stay, whose loaded frames work `276` hblanks, at `5`
+/// vsyncs a frame where retail's run `4` (the clamped `700`); the law prices
+/// them `1019`.
 pub const fn field_xa_loaded_frame_cost(work: u16) -> u16 {
-    let floor = legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST;
     let free = 263 - FIELD_XA_CD_HBLANKS_PER_VSYNC;
     let c = (work as u32 * 263 + free / 2) / free + FIELD_XA_CD_FRAME_HBLANKS;
     if c > u16::MAX as u32 {
         u16::MAX
-    } else if c < floor as u32 {
-        floor
     } else {
         c as u16
     }

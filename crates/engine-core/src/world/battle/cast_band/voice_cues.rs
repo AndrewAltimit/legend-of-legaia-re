@@ -140,9 +140,14 @@ impl World {
     /// and not at its head. PROT 0905's arm 2 (`0x801F6DA4`) drains its
     /// countdown and waits on `ctx[+0x276]` before `jal 0x8003EAE4`, so the
     /// seek goes out on the pass that leaves the arm and arm 3's
-    /// `FUN_8003F2B8(1)` poll returns busy on its first pass.
+    /// `FUN_8003F2B8(1)` poll returns busy on its first pass. PROT 0917's
+    /// arm 1 is the same behind a longer gate: it climbs TR y to `0x800`
+    /// over some hundred and thirty passes (`slti` at `0x801F6CF8`), then
+    /// tests `ctx[+0x276]` and seeks (`jal 0x8003EAE4` at `0x801F6D5C`), and
+    /// arm 2's poll (`0x801F6D7C`) holds four frames on a `0x8F` recording.
+    /// Issued as the arm opened, the seek was long done by the poll.
     pub(in crate::world::battle::cast_band) fn module_seek_on_arm_exit(&self) -> bool {
-        self.casting.module_running_entry == Some(905)
+        matches!(self.casting.module_running_entry, Some(905 | 917))
     }
 
     /// The pass that leaves a [`Self::module_seek_on_arm_exit`] seek arm

@@ -45,7 +45,7 @@ pub const PLASMA_STRIKE_BURST_CURSOR: u16 = 0x160;
 /// | 8, `0x0A` | drain | - | - |
 /// | `0x0C` | TR x `-s`, yaw `-s/2`; drain | - | (the flurry lands, the phase port) |
 /// | `0x0D` (`0x801F80CC`) | TR x `-s`, yaw `-s/2`; drain | caster cursor `0x160` | (the `0x1C0` burst) four records on the victim's floor point; victim `+0x04 = 0x3FF00000`, rate `2`; `= s << 7` |
-/// | `0x0E` (`0x801F82FC`) | TR x `-s`, yaw `-s/2`; victim rate `2` | word | cut yaw `0x780 - caster`, TR `(-0x80, 0x200, 0x340)` on its live pair; victim hidden; `= s << 7` |
+/// | `0x0E` (`0x801F82FC`) | TR x `-s`, yaw `-s/2`; victim rate `2` | word | cut yaw `0x780 - caster`, TR `(-0x80, 0x200, 0x340)` on its live pair; victim hidden; the caster's staged clip cut in (`+0x1DC` bump); `= s << 7` |
 /// | `0x0F` (`0x801F8450`) | TR y `+s`; caster rate `2` | word | `= 0x60 s` |
 /// | `0x10` (`0x801F84E4`) | - | word | both shown, the caster's loop released and its stage cleared |
 ///
@@ -258,6 +258,12 @@ pub fn plasma_strike_camera(
                 arm.victim_write.colour = Some(0);
                 arm.victim_write.render_flag = Some(0xFF);
                 arm.caster_write.rate = Some(2);
+                // `+0x1DC += 1` on the caster with no `+0x1DA` store
+                // (`0x801F83D8..0x801F83E8`): the close clip `0x0F` the
+                // caster has staged cuts the flurry's clip on this pass
+                // rather than at its end, so arm `0x0F`'s after-images trail
+                // a clip that opened with the arm.
+                arm.caster_write.cut = true;
             }
         }
         0x0F => {

@@ -34,7 +34,7 @@ Action entry head (offsets from the entry start). The byte at `+0x00` is read tw
 | `+0x54..+0x73` | 8 x 4 | sound-cue track | `[u16 frame][u16 cue]` ([details](#sound-cue-track-entry-0x540x73)) | Confirmed |
 | `+0x74` | 1 | AGL cost | Action cost spent from the AGL gauge | Confirmed |
 | `+0x76` | 1 | event gate | `0` enables the mid-clip event commit and the hit-event side | Confirmed |
-| `+0x77` | 1 | sub-id / attach key | Read by the equipment attach scan and the weapon-trail trigger; the after-image ring id is this byte plus `0x10`. On a monster seat it is also the move-name id: the commit opens the name label on this spell-table id ([below](#a-monster-clip-names-its-move)) | Confirmed |
+| `+0x77` | 1 | sub-id / attach key | Read by the party loader's clip-morph key scan ([player battle files](battle-data-pack.md#clip-morphs-equipment-sections--entry-0x04--0x08)) and the weapon-trail trigger; the after-image ring id is this byte plus `0x10`. On a monster seat it is also the move-name id: the commit opens the name label on this spell-table id ([below](#a-monster-clip-names-its-move)) | Confirmed |
 | `+0x78` | 1 | playback rate | `1` or `2` in retail | Confirmed |
 | `+0x7A` | 1 | status / impact selector | Same enum as a move-power record's `+0x0A` | Confirmed |
 | `+0x84` | 1 | loop-hold seed | Seeds the actor's loop-hold counter | Confirmed |
@@ -587,6 +587,13 @@ two exceptions tested in order:
    `a1 = t0`); every other case blends toward itself with no Z term
    (`0x80049A7C..0x80049BD0`).
 
+A knockdown reads its get-up there. The commit ladder's tag-`4` row stores `+0x1DA` (the get-up
+`+0x1F2`, or a dead member's `7`) and clears `+0x1DC` on the commit that installs the knockdown
+(`sb zero,0x1dc`), so a bit 2 raised before the hit does not survive into the knockdown's last
+frame: the body pair of Noa's knockdown under Water Column holds `(1508, 656)` through the last
+half keyframe and the get-up's first, where a blend toward the idle stance reads `(1317, 556)`
+(`vozz_gizam_water_column`). Port: `World::battle_tween_target`.
+
 Census over the monster archive (PROT 867, every decodable action clip,
 every in-clip frame pair, every non-zero fraction, every part): 103650 of
 9448740 blended part samples take the retry, in 832 of 1811 clips, and the
@@ -662,7 +669,7 @@ Three consequences of that commit shape:
 
 ### Clip morphs (`FUN_800495C8` / `FUN_80049858`)
 
-An action entry's `+0x04` and `+0x08` are two **morph lanes**: per-vertex deltas the battle draw blends onto the monster's own mesh while the clip plays. On disc each is a 1-based index (`0` = none) into the offsets that follow the `+0x4C` entry array; `FUN_800542C8` turns it into a pointer (`0x80054750..0x800547D8`). Every resolved target on the disc is one, 313 lanes in all.
+An action entry's `+0x04` and `+0x08` are two **morph lanes**: per-vertex deltas the battle draw blends onto the monster's own mesh while the clip plays. On disc each is a 1-based index (`0` = none) into the offsets that follow the `+0x4C` entry array; `FUN_800542C8` turns it into a pointer (`0x80054750..0x800547D8`). Every resolved target on the disc is one, 313 lanes in all. A party entry's two lanes are `0` on disc and linked at load out of the equipment sections ([player battle files](battle-data-pack.md#clip-morphs-equipment-sections--entry-0x04--0x08)); the draw treats them the same.
 
 ```text
 +0x00  u8      unread

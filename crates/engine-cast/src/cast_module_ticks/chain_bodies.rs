@@ -862,6 +862,16 @@ pub struct SplitHits {
     /// (`2` the knockdown), hit 1 first. A hit that downs the victim stages
     /// the knockdown whatever its row says.
     pub reactions: [usize; 4],
+    /// Each hit's cut of the victim's playing clip steps it by that entry's
+    /// pro-rated `+0x0E`. Both bodies stage the reaction with `+0x1DC = 1`,
+    /// and Hyper Lightning's recording holds the steps
+    /// (`retona_songi_hyper_lightning`). Spore Gas's are undone a pass
+    /// later by the module's own restore of the victim's saved pair (arm 4,
+    /// `0x801F7018..0x801F703C`; `CastFxState::spore_gas_pin`): a `--watch`
+    /// recording of `rugi_berserker_2_pre_spore_gas` puts the step at the
+    /// cut's `sh v1,0x38(s2)` (`0x800479CC`, `-80` on hits 2 and 3) and the
+    /// undo at `0x801F7030..0x801F703C`.
+    pub steps_on_cut: bool,
 }
 
 impl SplitHits {
@@ -891,6 +901,7 @@ pub const HYPER_LIGHTNING_HITS: SplitHits = SplitHits {
     spares_below: 4,
     holds_cluster_below: 4,
     reactions: [0, 0, 0, 2],
+    steps_on_cut: true,
 };
 
 /// PROT 0939 `0x4F` arm 4: four hits a third of the roll each, none spared,
@@ -911,6 +922,7 @@ pub const SPORE_GAS_HITS: SplitHits = SplitHits {
         spore_gas_reaction(3),
         spore_gas_reaction(4),
     ],
+    steps_on_cut: true,
 };
 
 /// The split-hit rows ([`SplitHits`]) by PROT entry and tick body; a

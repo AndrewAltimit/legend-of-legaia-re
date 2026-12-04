@@ -120,6 +120,16 @@ and ports the static data and the routing.
 | | `FUN_80035BD0(id)` | overwrite the latched slot's cue and zero its countdown, cursor unmoved |
 | Drain | `FUN_80016B6C` (`0x80016BF8`) | a slot plays only when its timer is **exactly zero** and its id is `>= 0` |
 
+The drain sits behind a gate the age does not: `FUN_80016B6C` walks no slot
+on a frame whose side-band request and acknowledge words differ
+(`bne v1,v0,0x80016EA4` at `0x80016BD4`), which is every frame of a side-band
+bank load ([`audio.md`](../subsystems/audio.md#the-side-band-slots-walk)). The
+next frame's ager still clears a slot whose countdown reads zero, so a cue that
+comes due behind the gate is dropped, not deferred; one still counting down
+plays if the load ends first. Port: `SfxScheduler::hold_ring_drain`, raised
+through `SfxRingOp::HoldDrain` on each frame the world's pair is apart, and
+held against the drainer by `retail-exec`'s `sfx_drain`.
+
 The contract is a one-shot scheduled delay, not a queue. The countdown is in
 vsyncs (at the field cadence floor of 2, `timer = 4` plays after two game
 ticks), and with four slots a fifth pending cue replaces one.

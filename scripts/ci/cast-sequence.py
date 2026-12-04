@@ -229,6 +229,10 @@ def run_retail(a, out: Path) -> bool:
         env["LEGAIA_LEARN_LEVEL"] = str(a.learned)
     if a.monster_hp:
         env["LEGAIA_MONSTER_HP"] = str(a.monster_hp)
+    if a.party_hp:
+        env["LEGAIA_PARTY_HP"] = str(a.party_hp)
+    if a.level_up:
+        env["LEGAIA_XP_TO_LEVEL"] = a.level_up
     if a.formation:
         env["LEGAIA_FORCE_ROW"] = a.formation
     if a.party_spd:
@@ -243,6 +247,14 @@ def run_retail(a, out: Path) -> bool:
             env["LEGAIA_CAST_QUEUE"] = a.cast_queue
     if a.physical:
         env["LEGAIA_PHYSICAL"] = "1"
+    if a.run_away:
+        env["LEGAIA_RUN_AWAY"] = "1"
+    if a.battle_end:
+        env.setdefault("LEGAIA_PRESS_UNTIL", "4000")
+        env["LEGAIA_END_FILM"] = str(a.battle_end)
+        env["LEGAIA_MAX_SHOTS"] = "4000"
+        if a.end_presses:
+            env["LEGAIA_END_PRESSES"] = a.end_presses
     if a.save_inject:
         env["LEGAIA_SAVE_INJECT"] = "1"
     if a.retail_parts:
@@ -286,7 +298,9 @@ def run_retail(a, out: Path) -> bool:
         cmd.append("--headless")
     # A forced formation row and the monster-pick rewrite need the breakpoint
     # core; everything else runs on the recompiler (vsync hooks only).
-    if not (a.formation or a.monster_pick or a.sfx_callers or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
+    # An end film runs on the breakpoint core too: the recompiler runs some
+    # of the battle-end states vsyncs longer.
+    if not (a.battle_end or a.formation or a.monster_pick or a.sfx_callers or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
             or a.range_trace or a.hit_trace or a.wrapper_trace or a.ghost_trace or a.ribbon_trace or a.popup_trace or a.calc_clock or a.cd_trace):
         cmd.insert(5, "--fast")
     print(f"[retail] capturing {a.state} {'strike' if a.physical else f'spell 0x{a.spell:02X}'} (an emulator run, minutes)")
@@ -566,6 +580,33 @@ def ring_with_inflight_push(out: Path, seed: str) -> str | None:
     return ",".join(map(str, entries)) + f";{(cursor + 1) & 0xF}"
 
 
+def ring_without_gate_pass(ring: str, left: str) -> str | None:
+    """The state's cost ring (`LEGAIA_FILM_COST_RING`) with its cursor a push
+    back, for a film whose save stands on a frame boundary.
+
+    `left,step` with `left >= step` (`retail_first_pass_left`): the recording's
+    camera holds its first row's pose a whole step, so that pose was computed
+    behind the save and the save's frame had not run its pass. The engine's
+    gate pass is then the frame before it, whose push the state's ring already
+    holds as its newest entry, and the engine's own push of that pass
+    (`World::reprice_opening_pass_on_census`) put it there a second time: every
+    seeded entry aged out a pass early. `battle_garmel_zenoir_fire_claw_mid_cast`
+    prices its gate pass `420` beside the ring's newest `422` and its next
+    `457` beside the recording's first frame's `458`, and fell from step `3` to
+    `2` a pass ahead of retail. With the cursor back the engine's push lands on
+    the entry it repeats. `None` where either cannot be read or the save
+    stands inside its frame. A harness seat."""
+    try:
+        e, cur = ring.split(";")
+        l, st = (int(x) for x in left.split(","))
+        cursor = int(cur) & 0xF
+    except ValueError:
+        return None
+    if l < st:
+        return None
+    return f"{e};{(cursor - 1) & 0xF}"
+
+
 def state_creature_restage(out: Path) -> bool:
     """Whether the recording's state holds a stage bump on the bare creature
     seat (`+0x1DC` bit 0 of actor `(&DAT_801C9370)[7]`): an earlier cast of the
@@ -737,11 +778,14 @@ def state_body_pairs(out: Path) -> str | None:
             continue
         if seat < 3 and int.from_bytes(ram[a - RAM_BASE + 0x14E:a - RAM_BASE + 0x150], "little") == 0:
             continue
-        pairs[seat] = (s16(a + 0x3C), s16(a + 0x40))
+        pairs[seat] = (s16(a + 0x3C), s16(a + 0x40), s16(a + 0x3E))
     pc = max(1, sum(1 for s in pairs if s < 3))
     # A seat no pose has decoded holds a zero pair (an empty monster slot).
-    pairs = {s: p for s, p in pairs.items() if p != (0, 0)}
-    return ",".join(f"{s if s < 3 else pc + s - 3}:{x}:{z}" for s, (x, z) in sorted(pairs.items())) or None
+    pairs = {s: p for s, p in pairs.items() if p[:2] != (0, 0)}
+    # The display height `+0x3E` rides with the pair: the same decode stores
+    # it, and a body a module hid before the state holds the trio it last drew
+    # with (Water Column's victim, whose arm-2 cut frames on that height).
+    return ",".join(f"{s if s < 3 else pc + s - 3}:{x}:{z}:{y}" for s, (x, z, y) in sorted(pairs.items())) or None
 
 
 def state_rand_word(out: Path) -> int | None:
@@ -1478,6 +1522,21 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     ram_ground = env.pop("LEGAIA_BATTLE_GROUND_SNAP_RAM", None)
     if a.physical and ram_ground is not None:
         env["LEGAIA_BATTLE_GROUND_SNAP"] = ram_ground
+    # The effect pool the same way: the still seats the displayed frame's
+    # children, whose rewind drops every child born inside the display lag,
+    # and a film's walker runs on from the RAM's pool
+    # (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`). A harness seat.
+    ram_children = env.pop("LEGAIA_SEAT_EFFECT_CHILDREN_RAM", None)
+    if a.physical and ram_children is not None:
+        env["LEGAIA_SEAT_EFFECT_CHILDREN"] = ram_children
+    # ... and the masters the state caught mid-release, whose children the
+    # walker seeds after the state with no spawn call
+    # (`LEGAIA_SEAT_EFFECT_MASTERS_RAM`). The engine seats the two at the
+    # film's gate when the masters' list is set, an empty one (no master
+    # live) included, which retires the replay's own. A harness seat.
+    ram_masters = env.pop("LEGAIA_SEAT_EFFECT_MASTERS_RAM", "")
+    if a.physical and "LEGAIA_SEAT_EFFECT_CHILDREN" in env:
+        env["LEGAIA_SEAT_EFFECT_MASTERS"] = ram_masters
     # A monster strike's drive (`action,<seat>,<state>,3,...`) plays the
     # state's own queue unless the still already steered it: by its own `q`,
     # or by a gate on the first swing's clip and cursor (`k` / `u`), which
@@ -1661,6 +1720,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
             env["LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS"] = bodies
     if a.physical and (left := retail_first_pass_left(out)):
         env["LEGAIA_DIAG_CAST_SEQ_PASS_LEFT"] = left
+        if (ring := env.get("LEGAIA_FILM_COST_RING")) and (held := ring_without_gate_pass(ring, left)):
+            env["LEGAIA_FILM_COST_RING"] = held
     edir = out / "engine"
     env.update({
         "LEGAIA_DIAG_CAST_SEQ": str(edir),
@@ -1673,6 +1734,28 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # arms ran retail's length.
         "LEGAIA_DIAG_CAST_SEQ_MAX": "6000",
     })
+    if a.run_away:
+        env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "run"
+    if a.battle_end:
+        env["LEGAIA_DIAG_CAST_SEQ_END"] = str(a.battle_end)
+        if a.end_presses:
+            env["LEGAIA_DIAG_CAST_SEQ_END_PRESSES"] = a.end_presses
+        if a.level_up:
+            env["LEGAIA_DIAG_CAST_SEQ_END_XP"] = a.level_up
+        # The round counter the win-pose tier ages by, off the recording's
+        # first end.csv row (the replay's fresh fight is in its own round),
+        # and retail's rand() word on the vsync its end signal rose, which
+        # the win pose's two draws follow.
+        try:
+            with open(out / "retail" / "end.csv", newline="") as f:
+                rows = list(csv.DictReader(f))
+            if rows and rows[0].get("round") is not None:
+                env["LEGAIA_DIAG_CAST_SEQ_END_ROUND"] = rows[0]["round"]
+            signal = next((r for r in rows if int(r["state"]) >= 0xE0), None)
+            if signal and not a.no_end_rand:
+                env["LEGAIA_DIAG_CAST_SEQ_END_RAND"] = signal["rand"]
+        except OSError:
+            pass
     if guard := engine_guard(a, out, done):
         env["LEGAIA_BATTLE_GUARD"] = guard
     if a.physical and (film_guard := physical_film_guard(a, out, done)) is not None:
@@ -1702,6 +1785,14 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
                 f[1] = str(a.monster_hp)
             return ":".join(f)
         env["LEGAIA_BATTLE_BARS"] = ",".join(raised(e) for e in env["LEGAIA_BATTLE_BARS"].split(","))
+    if a.party_hp and env.get("LEGAIA_BATTLE_BARS"):
+        pc = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
+        def cut(e: str) -> str:
+            f = e.split(":")
+            if int(f[0]) < pc and int(f[1]) > 0:
+                f[1] = str(a.party_hp)
+            return ":".join(f)
+        env["LEGAIA_BATTLE_BARS"] = ",".join(cut(e) for e in env["LEGAIA_BATTLE_BARS"].split(","))
     # The state's word seats the stream at the gate, a dealt strike's too: the
     # deal re-seats it on every hit's own word, and the draws between the hits
     # (an art's spark children, a shout's clip pick) come from retail's stream
@@ -1970,6 +2061,20 @@ def main() -> int:
     ap.add_argument("--every", type=int, default=2, help="retail vsyncs between frames")
     ap.add_argument("--tail", type=int, default=60, help="vsyncs / ticks past the Done band")
     ap.add_argument("--frames", type=int, default=6000, help="retail capture cap in vsyncs")
+    ap.add_argument("--battle-end", type=int, default=0, metavar="VSYNCS", dest="battle_end",
+                    help="film through the battle's end and this many vsyncs of what follows it: both sides "
+                         "write a battle-end state in the st7 column from the end signal on (the load hold, "
+                         "the results hold, the exit fade, the loads, the field), so each is a segment of the "
+                         "report with its own length. Retail records on the breakpoint core; --tail is the cap")
+    ap.add_argument("--run-away", action="store_true", dest="run_away",
+                    help="with --physical and --battle-end, from a state on the round prompt: both sides pick Run "
+                         "until the roll is granted, and the film starts on the run band's wait 0x65")
+    ap.add_argument("--no-end-rand", action="store_true", dest="no_end_rand",
+                    help="with --battle-end: leave the engine's rand() stream its own at the end signal "
+                         "instead of standing retail's word on it (the win pose is two draws of it)")
+    ap.add_argument("--end-presses", default="", metavar="SPEC", dest="end_presses",
+                    help="with --battle-end: `<anchor>+<vsyncs>:<BUTTON>[:<hold>]` presses on both sides, "
+                         "anchored on s (the end signal), r (the results frame), x (the exit) or f (the field)")
     ap.add_argument("--window", action="store_true",
                     help="retail: run the emulator in its window instead of headless (the same frames, "
                          "slower, and it takes a display)")
@@ -2097,12 +2202,21 @@ def main() -> int:
     ap.add_argument("--monster-hp", type=int, default=0, metavar="HP",
                     help="both sides: every living monster's HP at the inject / first prompt, "
                          "so the cast's whole damage shows in the HP columns")
+    ap.add_argument("--level-up", default="", metavar="CHARS", dest="level_up",
+                    help="both sides: roster slots (0 Vahn, 1 Noa, 2 Gala, comma list) whose experience stands "
+                         "one short of the next level, so an end film's win levels them (a RAM poke on retail's side)")
+    ap.add_argument("--party-hp", type=int, default=0, metavar="HP", dest="party_hp",
+                    help="both sides: every standing party member's HP from the cast begin (1 lets a monster's "
+                         "strike wipe a lone member, for an end film of a loss)")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--camera-only", action="store_true",
                     help="score only the camera channel (camera.csv); no frame is read")
     a = ap.parse_args()
     if a.spell is None and not a.physical:
         ap.error("--spell is required without --physical")
+    if a.battle_end and a.tail == 60:
+        a.tail = 3000
+        a.frames = max(a.frames, 9000)
     # The user's rule is retail states only. A state made on a patched disc
     # keeps the patched executable resident through every later load, and a
     # state saved from it (`--save-inject`) inherits it: the manifest's

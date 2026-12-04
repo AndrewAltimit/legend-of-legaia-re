@@ -787,6 +787,8 @@ The whole count-in is 38 READY runs, 11 `GO!`-in runs and 11 `GO!`-out runs, the
 
 The pad is still read through the countdown, at the [finale tier](#the-triangle-wildcard-the-groovy-move).
 
+The seater runs each new part's program once itself (`jal 0x80023070` at `0x80021DC0`, `FUN_80021B04`), ahead of the frame's part tick, so the setup ops and the delay's `WAIT` belong to the spawn and the delay counts from the spawn frame's own tick. The `3` therefore stores its cue four game frames after the frame that spawned it; a [film](../tooling/minigame-film.md#what-the-dance-film-pins) reads `0x209` on the frame the wipe accumulator `DAT_801D515C` holds `36` *(capture)*, and the other three `16`, `17` and `17` frames apart. `FinishCountdown::new` makes that run.
+
 **Port.**
 
 - `DanceGame::advance_vsync` is the hosts' tick: one game frame every third vsync on a delta of three (`HALL_FRAME_STEP`), as the hall runs.

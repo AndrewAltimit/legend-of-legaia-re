@@ -97,6 +97,17 @@ export const SCENES = {
    * Begin on the round prompt opens the first command prompt, which the cast takes. */
   cast_cannon: { scene: 'noaru', ticks: 2400, every: 40, battle: 30, row: 4, monsterCast: [3, 0xB3], taps: [[450, 'Cross']] },
   cast_thunder: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x77, 9] },
+  /* The player Seru casts whose creature, trail ring and packets each stage their own arms:
+   * Theeder (0x82), Viguro (0x87), Nova (0x8B), Mushura (0x8D), Barra (0x8F), Kemaro (0x90),
+   * Slippery (0x92), and the Ra-Seru summon Mule (0x9B). */
+  cast_theeder: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x82, 3] },
+  cast_viguro: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x87, 3] },
+  cast_nova: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x8B, 3] },
+  cast_mushura: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x8D, 3] },
+  cast_barra: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x8F, 3] },
+  cast_kemaro: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x90, 3] },
+  cast_slippery: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x92, 3] },
+  cast_mule: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x9B, 3] },
   /* The round prompt's Begin, then the command ring's Item window (Up), its cursor,
    * back out, the Magic direction, and an item picked: engine-screens' battle windows. */
   battle_menus: { scene: 'map01', ticks: 640, every: 10, battle: 30, taps: [[380, 'Cross'], [420, 'Up'], [450, 'Down'], [470, 'Down'], [500, 'Circle'], [530, 'Right'], [560, 'Circle'], [590, 'Up'], [620, 'Cross']] },
@@ -147,6 +158,15 @@ export const SCENES = {
   door_beat: { scene: 'town01', flags: [0x226], seat: [4824, 3110], ticks: 1500, every: 30, hold: [[30, 270, 'Up']], taps: every(300, 1490, 30, 'Cross') },
   summit582: { scene: 'rikuroa', flags: [0x2FB, 0x281, 0x282, 0x283, 0x284, 0x285], seat: [7300, 9792], ticks: 1500, every: 60, hold: [[30, 55, 'Right']], taps: every(250, 1490, 20, 'Cross') },
 };
+/* A party wipe through to the title: Songi's cannon on `noaru`'s row 4 (as `cast_cannon`) with
+ * the loss window paged, the exit fade, the hold's black through the loads, then the title on
+ * its NEW GAME / CONTINUE rows under the white entry wash. The world's frame count stands still
+ * from the wipe on; `--from 3060 --every 1` pairs the wash frame for frame. No press after the
+ * hold: the first one the title reads would start a new game. */
+SCENES.wipe = { scene: 'noaru', ticks: 3400, every: 20, battle: 30, row: 4, monsterCast: [3, 0xB3], taps: [[450, 'Cross'], ...every(1240, 2600, 40, 'Cross')] };
+/* A dialogue paged a box at a time, sampled every fourth tick: the pager's rest between boxes
+ * and the press it reads in the state it entered. */
+SCENES.dialog_dense = { scene: 'town01', ticks: 600, every: 4, talk: { tick: 30, slot: 0 }, taps: every(120, 590, 40, 'Cross') };
 /* The five minigames from the picker's own entries, on a rhythm of presses. */
 const mgPad = () => {
   const t = [];
@@ -157,6 +177,10 @@ const mgPad = () => {
 for (const [name, sub, key] of [['slots', 3, 'O'], ['baka', 4, 'B'], ['dance', 6, 'K'], ['muscle', 5, 'M'], ['fishing', 0, 'L']]) {
   SCENES[name] = { scene: 'town01', ticks: 840, every: 30, warp: { tick: 20, sub, key }, coins: 300, taps: mgPad() };
 }
+/* Fishing's return to the shore: a cast pressed and its wind-up given up (Circle), which goes
+ * back through retail's states 10 / 0xB, black and then the shore fading in under the wash
+ * with its HUD; a second round further on. */
+SCENES.fishing_shore = { scene: 'town01', ticks: 420, every: 2, warp: { tick: 20, sub: 0, key: 'L' }, coins: 300, taps: [[200, 'Cross'], [230, 'Circle'], [320, 'Cross'], [350, 'Circle']] };
 
 /* A retail save off a card: the page lands it and writes the LGSF the window then resumes, so
  * every one of these also crosses a save from one host to the other. `card` is under saves/library/cards. */
@@ -358,6 +382,20 @@ async function pageRun(cfg) {
   const cx = comp.getContext('2d', { willReadFrequently: true });
   const load = (b64) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'data:image/png;base64,' + b64; });
   const out = [];
+  /* One tick of the page. A party wipe hands the screen to the page's own title loop (the view
+   * stops and `runBootTitle` paints the overlay canvas from requestAnimationFrame, a tick per
+   * sixtieth of a second of `performance.now`): from there a step is the clock moved on a tick
+   * and one animation frame let through, and the view, whose world the hold left frozen, is not
+   * stepped again. */
+  const stepPage = async () => {
+    P.vt += 1000 / 60;
+    if (typeof rt.boot_title_is_active === 'function' && rt.boot_title_is_active()) {
+      await new Promise((res) => requestAnimationFrame(res));
+      return;
+    }
+    view.step();
+    view._frame();
+  };
   const wanted = new Set(cfg.ticks.map((t) => t - 1)); /* the page's step n ends on world frame n + 1 */
   const last = Math.max(...cfg.ticks) - 1;
   for (let n = 0; n <= last; n++) {
@@ -374,9 +412,7 @@ async function pageRun(cfg) {
     holdKnobs();
     padAt(n + 1); /* the native script names the world frame the tick ends on, and step n ends on n + 1 */
     if (wanted.has(n)) {
-      P.vt += 1000 / 60;
-      view.step();
-      view._frame();
+      await stepPage();
       const o = view.menuOverlay;
       /* The page's picture: the GL canvas, what stacks on it. */
       const page = document.createElement('canvas');
@@ -414,7 +450,8 @@ async function pageRun(cfg) {
         }
       }
       const score = off / (320 * 240);
-      const r = { tick: n + 1, score, mean: sum / (320 * 240), box: x1 < 0 ? null : [x0, y0, x1, y1], native: img.width + 'x' + img.height, page: `${view.canvas.width}x${view.canvas.height}+${o ? o.width + 'x' + o.height : '-'}`, trace };
+      const titleUp = typeof rt.boot_title_is_active === 'function' && rt.boot_title_is_active();
+      const r = { tick: n + 1, titleUp, score, mean: sum / (320 * 240), box: x1 < 0 ? null : [x0, y0, x1, y1], native: img.width + 'x' + img.height, page: `${view.canvas.width}x${view.canvas.height}+${o ? o.width + 'x' + o.height : '-'}`, trace };
       if (score > cfg.report || cfg.keepAll) {
         const d = cx.createImageData(320, 240);
         for (let i = 0; i < na.length; i += 4) {
@@ -427,11 +464,10 @@ async function pageRun(cfg) {
       }
       out.push(r);
     } else {
-      P.vt += 1000 / 60;
-      view.step();
-      view._frame();
+      await stepPage();
     }
     if (n % 20 === 19) await new Promise((res) => setTimeout(res, 0));
+    if (n % 300 === 299) await window.__pairProgress(n + 1, last + 1);
   }
   return { out, stats: rt.state_json() };
 }
@@ -520,6 +556,11 @@ async function main() {
     const problems = [];
     page.on('pageerror', (e) => problems.push('page error: ' + e.message));
     await page.exposeFunction('__pairNative', (t) => fs.readFileSync(path.join(dir, 'native', `tick_${String(t).padStart(5, '0')}.png`)).toString('base64'));
+    /* The page draws every tick, paired or not (a frame can read the one before it), and the
+     * software rasteriser takes a third of a second over an enhanced battle frame: a long scene
+     * is quiet for many minutes, so it says how far it is. */
+    const pageStart = Date.now();
+    await page.exposeFunction('__pairProgress', (n, of) => console.error(`[host-pair] ${name}/${mode}: page tick ${n}/${of}, ${((Date.now() - pageStart) / 1000).toFixed(0)} s`));
     await page.exposeFunction('__pairShot', (t, kind, url) => fs.writeFileSync(path.join(dir, `${String(t).padStart(5, '0')}-${kind}.png`), Buffer.from(url.split(',')[1], 'base64')));
     await page.addInitScript((noMsaa) => {
       const P = (window.__pair = { virtual: false, vt: 0 });
@@ -554,6 +595,7 @@ async function main() {
     const r = await page.evaluate(pageRun, { lgsf, lxpack, sc, ticks, boxes: MODES[mode].boxes, unboxes: MODES[mode].unboxes || [], selects: MODES[mode].selects || {}, ssaoView: !!process.env.LEGAIA_SSAO_VIEW, key: KEY, rngSeed: CARD_RNG_SEED, size, threshold: opts.threshold, report: opts.report, keepAll: opts.keepAll });
     await context.close();
     let worst = null, sum = 0, offFrames = 0, firstTrace = null, traceOff = 0;
+    let titleFrames = 0;
     let reached = [!sc.reach, !sc.reach];
     const rows = [];
     for (const f of r.out) {
@@ -563,7 +605,13 @@ async function main() {
        * running scene first, so the audio record starts a command apart and the pad
        * pump's vsync count and repeat phase run on from that scene; those fields say
        * only that. */
-      const d = traceDiff(nt, f.trace).filter((l) => !(sc.card || sc.viaTown || sc.pack) || !/^audio_recent|^pad_pump:|^\d+,\s+\|\s+\d+,$|^\d{10,},\s+\|\s+\d{10,},$/.test(l));
+      /* Under the page's title the world's pad record stands still: the page steps its front
+       * end from its own loop, outside `BootSession::claim_tick`, where the window's boot UI is
+       * a host-held screen of it and pumps the pad on every tick. Nothing reads the record
+       * there; the line says only that, and the summary counts the frames it was dropped on. */
+      if (f.titleUp) titleFrames++;
+      const d = traceDiff(nt, f.trace).filter((l) => !(f.titleUp && /^pad_pump:/.test(l)))
+        .filter((l) => !(sc.card || sc.viaTown || sc.pack) || !/^audio_recent|^pad_pump:|^\d+,\s+\|\s+\d+,$|^\d{10,},\s+\|\s+\d{10,},$/.test(l));
       fs.writeFileSync(path.join(dir, `${String(f.tick).padStart(5, '0')}-page.trace`), f.trace);
       if (d.length) { traceOff++; if (!firstTrace) firstTrace = { tick: f.tick, d }; }
       sum += f.score;
@@ -572,7 +620,7 @@ async function main() {
       rows.push(`${f.tick}\tframe ${traceFrame(nt)}/${traceFrame(f.trace)}\tpix ${(f.score * 100).toFixed(2)}%\tmean ${f.mean.toFixed(2)}\tbox ${f.box ? f.box.join(',') : '-'}\ttrace ${d.length}`);
     }
     fs.writeFileSync(path.join(dir, 'frames.tsv'), rows.join('\n') + '\n');
-    const say = `${name}/${mode}: ${r.out.length} pairs (native ${r.out[0]?.native}, page ${r.out[0]?.page}); mean ${(100 * sum / r.out.length).toFixed(2)}% off, ${offFrames} over ${(opts.report * 100).toFixed(1)}%, worst tick ${worst?.tick} ${(100 * (worst?.score || 0)).toFixed(2)}%; trace differs on ${traceOff}${firstTrace ? `, first tick ${firstTrace.tick}: ${firstTrace.d.slice(0, 4).join(' ;; ')}` : ''}${problems.length ? '; ' + problems.join('; ') : ''}${reached[0] && reached[1] ? '' : `; VACUOUS: ${sc.reach.what} never seen ${reached[0] ? 'on the page' : reached[1] ? 'in the window' : 'on either host'}`}`;
+    const say = `${name}/${mode}: ${r.out.length} pairs (native ${r.out[0]?.native}, page ${r.out[0]?.page}); mean ${(100 * sum / r.out.length).toFixed(2)}% off, ${offFrames} over ${(opts.report * 100).toFixed(1)}%, worst tick ${worst?.tick} ${(100 * (worst?.score || 0)).toFixed(2)}%; trace differs on ${traceOff}${firstTrace ? `, first tick ${firstTrace.tick}: ${firstTrace.d.slice(0, 4).join(' ;; ')}` : ''}${titleFrames ? `; ${titleFrames} frames under the page's title (pad_pump not compared)` : ''}${problems.length ? '; ' + problems.join('; ') : ''}${reached[0] && reached[1] ? '' : `; VACUOUS: ${sc.reach.what} never seen ${reached[0] ? 'on the page' : reached[1] ? 'in the window' : 'on either host'}`}`;
     console.log(say);
     lines.push(say);
   }

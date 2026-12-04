@@ -328,16 +328,16 @@
     <div class="bm-cell bm-dim bm-var" style="--w:5"><span class="bm-off">+tmd_body_end</span><span class="bm-name">texture pool</span><span class="bm-size">[clut_x][clut_n][BGR555][4bpp]</span></div>
   </div>
   <h3 id="glance-decoded-slot-header">Decoded slot header</h3>
-  <div class="byte-map" role="img" aria-label="Slot header: frame offset, two swing record offsets, TMD body end, attach object count, upload flag, attach object offsets">
+  <div class="byte-map" role="img" aria-label="Slot header: frame offset, two swing record offsets, TMD body end, clip morph count, upload flag, clip morph offsets">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">frame_off</span><span class="bm-size">u32</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">swing_rec_a</span><span class="bm-size">u32</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x08</span><span class="bm-name">swing_rec_b</span><span class="bm-size">u32</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x0C</span><span class="bm-name">tmd_body_end</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x10</span><span class="bm-name">attach_n</span><span class="bm-size">i16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x10</span><span class="bm-name">morph_n</span><span class="bm-size">i16</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x12</span><span class="bm-name">upload</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell bm-dim bm-var" style="--w:6"><span class="bm-off">+0x14</span><span class="bm-name">attach_obj_off[]</span><span class="bm-size">4 &times; n</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:6"><span class="bm-off">+0x14</span><span class="bm-name">morph_off[]</span><span class="bm-size">4 &times; n</span></div>
   </div>
-  <p><code>frame_off = 0x14 + 4 &times; attach_obj_count</code> in every retail slot (<code>0x14</code> / <code>0x18</code> / <code>0x1C</code>), so the TMD starts at <code>0x20</code> only in a slot with no attach objects.</p>
+  <p><code>frame_off = 0x14 + 4 &times; morph_count</code> in every retail slot (<code>0x14</code> / <code>0x18</code> / <code>0x1C</code>), so the TMD starts at <code>0x20</code> only in a slot with no clip morphs.</p>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -345,9 +345,9 @@
       <tr><td><code>+0x04</code></td><td>4</td><td><code>swing_rec_a</code></td><td>Self-relative offset of the section's swing action record (sections 2..4; 0 in 0/1).</td></tr>
       <tr><td><code>+0x08</code></td><td>4</td><td><code>swing_rec_b</code></td><td>Second swing record, consumed only for section 4.</td></tr>
       <tr><td><code>+0x0C</code></td><td>4</td><td><code>tmd_body_end</code></td><td>Where the TMD ends and the texture pool begins; the decode-buffer advance to the next section.</td></tr>
-      <tr><td><code>+0x10</code></td><td>2</td><td><code>attach_obj_count</code></td><td>Signed; 0 / 1 / 2 observed.</td></tr>
+      <tr><td><code>+0x10</code></td><td>2</td><td><code>morph_count</code></td><td>Clip-morph records; signed, 0 / 1 / 2 observed.</td></tr>
       <tr><td><code>+0x12</code></td><td>2</td><td><code>upload_flag</code></td><td>Non-zero = the pool is uploaded to VRAM at battle init.</td></tr>
-      <tr><td><code>+0x14</code></td><td>4 &times; n</td><td><code>attach_obj_off[]</code></td><td>Self-relative offsets to attach-object records.</td></tr>
+      <tr><td><code>+0x14</code></td><td>4 &times; n</td><td><code>morph_off[]</code></td><td>Self-relative offsets to the <a href="battle-data-pack-animations.html#clip-morphs">clip-morph records</a>.</td></tr>
       <tr><td><code>+frame_off</code></td><td>&hellip;</td><td>loader frame</td><td><code>u8 attach_count</code>, <code>u8 bone_ids[]</code>, <code>u32 data_size</code> at <code>+0x08</code>, TMD at <code>+0x0C</code>.</td></tr>
       <tr><td><code>+tmd_body_end</code></td><td>&hellip;</td><td>texture pool</td><td>One headerless upload block - not a PSX TIM.</td></tr>
     </tbody>
@@ -366,7 +366,7 @@
     </tbody>
   </table></div>
   <p><code>FUN_800536BC</code> reads one bone-id byte per object while <code>obj_index &lt; attach_count</code>, then tags the surplus objects <code>0xFF</code> / <code>0xFE</code>: <code>0xFF</code> is the per-clip swap variant and <code>0xFE</code> an extra animated part (see <a href="battle-data-pack-animations.html#equipment-variant-track">Equipment-variant track</a> and <a href="character-mesh.html#battle-form">character mesh &sect; Battle form</a>).</p>
-  <p><code>FUN_80052FA0</code>'s section loop rebases <code>+0x04</code> (and, for section index 4 only, <code>+0x08</code> - the <code>if (1 &lt; iVar3)</code> / <code>iVar3 == 4</code> guards), splices the records into the runtime action table, and walks <code>+0x10</code>/<code>+0x14</code> as the attach-object list (<code>ghidra/scripts/funcs/80052fa0.txt</code>). Each attach-object record's <code>+0x07</code> byte is its <strong>attach key</strong>, matched against action-entry <code>+0x77</code> bytes (see <a href="battle-data-pack-animations.html#swing-swing-records-equipment-sections-slots-0xc-0xf">Swing records</a>).</p>
+  <p><code>FUN_80052FA0</code>'s section loop rebases <code>+0x04</code> (and, for section index 4 only, <code>+0x08</code> - the <code>if (1 &lt; iVar3)</code> / <code>iVar3 == 4</code> guards), splices the records into the runtime action table, and walks <code>+0x10</code>/<code>+0x14</code> as the clip-morph list (<code>ghidra/scripts/funcs/80052fa0.txt</code>). Each record's <code>+0x07</code> byte is its key, matched against action-entry <code>+0x77</code> bytes (see <a href="battle-data-pack-animations.html#clip-morphs">Clip morphs</a>).</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: <code>+0x04</code> / <code>+0x08</code> are not nested-section end offsets</p>
     <p>The words at <code>+0x04</code>/<code>+0x08</code> are the swing-record offsets, not "nested-section end offsets", and <code>u32[5..6]</code> are not texture format tags: byte runs such as <code>06 09 0a 0b | 0c 0d 0e 00</code> there are the attach count and bone ids (6 attached objects on bones 9..14 - a footwear section).</p>

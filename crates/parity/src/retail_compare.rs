@@ -226,6 +226,9 @@ impl StateClass {
 pub struct CorpusEntry {
     /// Scenario label (the first scenario naming this backup).
     pub label: String,
+    /// The later scenario labels naming the same backup: one file, several
+    /// names. An exact `=label` filter finds the state under any of them.
+    pub aliases: Vec<String>,
     /// `mednafen` or `pcsx-redux`.
     pub emulator: &'static str,
     /// The backup file.
@@ -307,6 +310,7 @@ pub fn enumerate_corpus(manifest: &ScenarioManifest, library: &Path) -> Vec<Corp
             if seen.insert(path.clone()) {
                 out.push(CorpusEntry {
                     label: sc.label.clone(),
+                    aliases: Vec::new(),
                     emulator,
                     path,
                     fingerprint: fp.to_string(),
@@ -330,6 +334,11 @@ pub fn enumerate_corpus(manifest: &ScenarioManifest, library: &Path) -> Vec<Corp
                     cast_ground_source: sc.cast_ground_source.as_deref().and_then(backup_of),
                     harvest: sc.topics.iter().any(|t| t == "harvest"),
                 });
+            } else if let Some(first) = out.iter_mut().find(|e| e.path == path)
+                && first.label != sc.label
+                && !first.aliases.contains(&sc.label)
+            {
+                first.aliases.push(sc.label.clone());
             }
         }
     }

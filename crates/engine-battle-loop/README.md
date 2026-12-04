@@ -28,6 +28,7 @@ re-export them.
 | `round_flow` | `RoundFlow`: the command / execution band split and the party's committed commands. |
 | `frame_clock` | `BattleFrameClock`: how one-vsync ticks group into retail's battle frames (`FUN_80016B6C`). |
 | `derived_cost` | A battle frame's CPU work by unit, counted off retail code in `retail-exec` on PCSX-Redux's clock. Its `DerivedUnits` feed the default leaf pricing (`frame_clock::leaf_frame_work`); its own price table prices a frame only under the opt-in `WorldToggles::battle_derived_frame_cost`. |
+| `grounded_cost` | A battle frame's CPU work as one additive table of retail's own routines, each priced on the path the frame takes through it (a primitive's leaf pass and off-screen exit, a draw's objects, angles, clip morph and decode path, the fixed routines by action state and actors, the interrupts as a step at each vertical blank). Prices a frame under the opt-in `WorldToggles::battle_grounded_frame_cost`. |
 | `clip_ladder` | The staged-anim commit's clip-tag ladder and reaction maps (`FUN_8004AD80`). |
 | `ui_cues` | The SFX cue each command-surface phase submits (`FUN_801D0748`). |
 | `cast_fx_state` | `CastFxState`: the active summon scene, the slot-B module phase bytes and carried words, the cast stager and move-FX spawns. |

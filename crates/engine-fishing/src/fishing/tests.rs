@@ -753,7 +753,9 @@ fn pond_session_full_loop_hooks_fights_and_lands() {
             break;
         }
         if p.phase() == PondPhase::Idle {
-            // Fully reeled in without a strike: cast again.
+            // Fully reeled in without a strike: cast again, once the shore
+            // has faded back in.
+            settle_shore(&mut p);
             p.tick(
                 PondInput {
                     cast_edge: true,
@@ -1344,6 +1346,7 @@ fn the_leave_edge_gives_up_a_cast_only_where_retail_opens_the_gate() {
     p.tick(press(false, true), 1, CAST_POWER_STEP);
     assert_eq!(p.phase(), PondPhase::Idle, "the wind-up gives the cast up");
     assert_eq!(p.take_events(), vec![PondEvent::Recast]);
+    settle_shore(&mut p);
 
     // A cast with the meter run up, so the lure comes down past `0x136`; a
     // shorter one is an empty line on its landing frame.
@@ -1617,4 +1620,71 @@ fn the_prize_list_draws_from_its_floor_with_the_clamped_cursor() {
     assert_eq!(l.points, (1640, 6, 0xD4, 0xB8));
     assert_eq!(ex.list_draw(false, 2_000_000, |_| true).points.0, 999_999);
     assert_eq!(ex.list_draw(false, 1640, |_| true).cursor, None);
+}
+
+/// The cast's two presses each store a cue into ring slot 0
+/// (`0x801CF9DC`, `0x801CFBD8`); no other phase change does.
+#[test]
+fn the_cast_presses_store_their_cues() {
+    use PondPhase as P;
+    assert_eq!(cast_cue(P::Idle, P::WindUp), Some(0x20));
+    assert_eq!(cast_cue(P::Power, P::Flight), Some(0x202));
+    // The wind-up falls through into the meter, so a lock edge inside it
+    // throws from there with no state `0x14` frame behind it.
+    assert_eq!(cast_cue(P::WindUp, P::Flight), Some(0x202));
+    assert_eq!(cast_cue(P::WindUp, P::Power), None);
+    assert_eq!(cast_cue(P::Flight, P::Waiting), None);
+    assert_eq!(cast_cue(P::Idle, P::Idle), None);
+}
+
+/// Run the shore's fade-in out (states `10` / `0xB`).
+fn settle_shore(p: &mut PondSession) {
+    for _ in 0..64 {
+        if p.shore_fade_level().is_none() {
+            return;
+        }
+        p.tick(PondInput::default(), 1, CAST_POWER_STEP);
+    }
+    panic!("the shore never faded in");
+}
+
+/// A return to the shore runs state `10` (the level seeded `0xFF`) and then
+/// state `0xB`, which takes `step << 4` off it a frame and hands the shore
+/// the pad on the frame it goes negative: on the shore's step of `3`, six
+/// frames, as a retail film of a line break reads them (eighteen vsyncs).
+/// A press inside the fade is not a cast.
+#[test]
+fn a_return_to_the_shore_fades_in_before_it_takes_the_pad() {
+    let cast = PondInput {
+        cast_edge: true,
+        ..Default::default()
+    };
+    let mut p = pond();
+    p.tick(cast, 1, CAST_POWER_STEP);
+    assert_eq!(p.phase(), PondPhase::WindUp);
+    // The leave edge gives the wind-up up: back to state `10`.
+    p.tick(
+        PondInput {
+            leave_edge: true,
+            ..Default::default()
+        },
+        1,
+        CAST_POWER_STEP,
+    );
+    assert_eq!(p.phase(), PondPhase::Idle);
+    assert_eq!(p.shore_fade_level(), Some(0), "state 10 has not run yet");
+    p.tick(cast, 3, CAST_POWER_STEP);
+    assert_eq!(p.shore_fade_level(), Some(0xFF), "state 10 seeds the level");
+    let mut levels = Vec::new();
+    for _ in 0..6 {
+        p.tick(cast, 3, CAST_POWER_STEP);
+        assert_eq!(p.phase(), PondPhase::Idle, "no cast inside the fade");
+        levels.push(p.shore_fade_level());
+    }
+    assert_eq!(
+        levels,
+        [Some(207), Some(159), Some(111), Some(63), Some(15), None]
+    );
+    p.tick(cast, 3, CAST_POWER_STEP);
+    assert_eq!(p.phase(), PondPhase::WindUp, "the shore takes the press");
 }

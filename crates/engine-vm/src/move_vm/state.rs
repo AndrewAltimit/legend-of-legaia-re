@@ -176,6 +176,13 @@ pub struct ActorState {
     /// its own tick (op `0x20`) is reached on the same walk exactly when
     /// this is set. The host that runs the parts keeps it current.
     pub walk_successor: bool,
+    /// Engine-side, not an actor word: an op-`0x20` stager call ran in this
+    /// part's step. The host that runs the parts clears it ahead of the
+    /// seater's own run and reads it after: what that run seated is linked
+    /// at the list's tail before the frame's walk reaches the part, so the
+    /// part is no longer the tail for its walk step
+    /// ([`Self::walk_successor`]).
+    pub hook_called: bool,
     /// Engine-side, not an actor word: the BIOS `rand()` seed word
     /// (`0x80009010`) as the frame's draw reached this part. A default-arm
     /// ring of shape `4` / `5` (`FUN_80028158`) draws its column jitter from

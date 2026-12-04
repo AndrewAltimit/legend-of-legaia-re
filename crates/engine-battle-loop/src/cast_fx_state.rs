@@ -141,6 +141,11 @@ pub struct CastFxState {
     pub pending_level_check: Option<(u8, u8, u32)>,
     /// PROT 0939 arm 4's pace, armed by arm 3's pass.
     pub spore_gas_beat: legaia_engine_cast::cast_module_ticks::SporeGasBeat,
+    /// PROT 0939's saved victim pair: arm 0 copies the victim's live
+    /// `+0x34..+0x3B` into `0x801F7B00` (`0x801F6B70..0x801F6B94`) and every
+    /// pass of arm 4 copies it back ahead of the hit (`0x801F7018..
+    /// 0x801F703C`), so each hit's knockback lasts the pass it lands on.
+    pub spore_gas_pin: Option<[i16; 3]>,
     /// The module's hit stages no reaction (PROT 0918's): the fold lands its
     /// HP and leaves the victim's clip alone.
     pub module_fold_quiet: bool,
@@ -217,6 +222,11 @@ pub struct CastFxState {
     /// tick drew (`World::theeder_draw`). Reset when a cast
     /// is armed.
     pub module_theeder: legaia_engine_cast::seru_magic_ticks::TheederFx,
+    /// The battle camera the pass's module tick ran under, as
+    /// `[pitch, yaw, tr x3, focus x3, roll]`: the view PROT 0904's packet
+    /// routines project through (`World::theeder_draw_pose`). `None` outside
+    /// the cast.
+    pub module_theeder_pose: Option<[f32; 9]>,
     /// PROT 0912's crystal turn word `0x801F92AC`: zeroed on arm 3's pass,
     /// stepped down on each held pass of arm 4
     /// ([`legaia_engine_cast::cast_module_camera::freed_crystal_corners`]).
@@ -250,6 +260,10 @@ pub struct CastFxState {
     pub module_rock_burst: Option<u8>,
     /// PROT 0964's Thunder spray records, for the frame the host opens.
     pub module_spray: Option<[u32; 2]>,
+    /// The height of the last spray round seated (`sp+0x22`, `0x801F76F4`):
+    /// the arm's `k = 5` cut hands the same stack trio to the shot builder as
+    /// its focus, so the closing shot's focus height is this draw.
+    pub module_spray_last_y: i16,
     /// PROT 0941's ring records and rot trio, for the frame the host opens.
     pub module_ring: Option<([u32; 3], [i16; 3])>,
     /// PROT 0957's arms 4 to 6 seat their scatter pairs this pass
@@ -272,6 +286,10 @@ pub struct CastFxState {
     /// The held arm's [`Self::module_debris`] is seated from the pass's last
     /// module tick (`CaptureCamArm::spawns_at_pass_end`).
     pub module_debris_at_pass_end: bool,
+    /// The held arm's [`Self::module_debris`] is one call's spawn made with
+    /// a hit (PROT 0939's burst, `0x801F70C8`), so it is seated on the tick
+    /// the hit lands, whichever tick of its pass that is.
+    pub module_debris_with_hit: bool,
     /// The caster height this pass's arm spawns stand on, where the arm
     /// moves the caster after its calls
     /// (`CaptureCamArm::spawn_caster_y`); taken by the pass's staging.
@@ -680,6 +698,7 @@ impl CastFxState {
             module_hit_xp: 0,
             pending_level_check: None,
             spore_gas_beat: Default::default(),
+            spore_gas_pin: None,
             module_fold_quiet: false,
             module_fold_unstaged: false,
             fatal_decision: None,
@@ -696,6 +715,7 @@ impl CastFxState {
             module_beam_live: false,
             module_flee: false,
             module_theeder: Default::default(),
+            module_theeder_pose: None,
             module_freed_turn: 0,
             module_saved_poses: Vec::new(),
             module_barra_drop: 0,
@@ -706,6 +726,7 @@ impl CastFxState {
             module_trail: None,
             module_rock_burst: None,
             module_spray: None,
+            module_spray_last_y: 0,
             module_ring: None,
             module_scatter_pairs: false,
             module_scatter_level: None,
@@ -714,6 +735,7 @@ impl CastFxState {
             module_storm_dealt: false,
             module_debris: Vec::new(),
             module_debris_at_pass_end: false,
+            module_debris_with_hit: false,
             module_spawn_caster_y: None,
             module_palma_sky: Default::default(),
             module_rumble_alternate: 0,

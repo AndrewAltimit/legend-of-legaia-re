@@ -299,6 +299,9 @@ impl World {
         }
         self.tick_battle_animations_walk_of(false, Some(slot));
         self.latch_battle_node_colours();
+        // The pass's draw decode reaches the new body too, and sheds the
+        // puffs of a selector its seat arm stored behind the installer.
+        self.emit_seat_pass_burn_sprites(slot);
     }
 
     /// Whether a cast of `spell_id` seats its creature where the installer
@@ -592,6 +595,7 @@ impl World {
             }
             c
         });
+        let cam = self.battle_cam_pose();
         let anchor_seats = legaia_engine_cast::cast_module_camera::AnchorSeats {
             caster,
             caster_body: self.battle_display_trio(caster_slot).and_then(|p| {
@@ -626,6 +630,11 @@ impl World {
                     .flatten()
             }),
             depth: self.battle.camera_frame_height,
+            camera_focus_xz: [
+                cam.focus[0].round() as i32 as i16,
+                cam.focus[2].round() as i32 as i16,
+            ],
+            camera_tr_z: cam.tr[2].round() as i32,
         };
         (creature, victim, anchor_seats)
     }
@@ -703,9 +712,40 @@ impl World {
                     anchor_seats,
                 ),
             };
-            let Some((mut pos, rot)) = point else {
+            let Some((mut pos, mut rot)) = point else {
                 continue;
             };
+            // The creature anchor's `a1` is the seat's whole angle trio
+            // `+0x44..+0x48`, pitch and roll with the facing: PROT 0915's
+            // arm 12 seats a trail disc a pass on the creature it has just
+            // banked into its turn (`sh v0,0x48(s4)` at `0x801F7D10`, then
+            // `addiu a1,s4,0x44` / `jal 0x80021B04` at `0x801F7D68..
+            // 0x801F7D74`), and each disc keeps that bank for its life.
+            if spawn.anchor == legaia_engine_cast::cast_module_camera::SpawnAnchor::Creature
+                && let Some(a) = self
+                    .casting
+                    .summon_actor_slot
+                    .and_then(|c| self.actors.get(usize::from(c)))
+            {
+                rot[0] = a.battle.render_pitch as i16;
+                rot[2] = a.battle.render_roll as i16;
+            }
+            // PROT 0917's arm `0xB` stands its records on `z = -2 * word`
+            // (`0x801F7998..0x801F79B8`), and the word is the seat's own `z`,
+            // which arm 6 walks back by it: a `--retail-parts` recording
+            // holds the five records, and the streak rings their caller
+            // seats, at the seat's `456` where the display pair, carried
+            // ahead by the flying clip's root, reads `503`.
+            if matches!(
+                spawn.anchor,
+                legaia_engine_cast::cast_module_camera::SpawnAnchor::CreatureDepth { .. }
+            ) && let Some(a) = self
+                .casting
+                .summon_actor_slot
+                .and_then(|c| self.actors.get(usize::from(c)))
+            {
+                pos[2] = a.move_state.world_z;
+            }
             // PROT 0934's spray: each of the three records its own point,
             // `rand() % 0x101 - 0x80` on x, then y, at a literal z
             // (`0x801F825C..0x801F82A0`).

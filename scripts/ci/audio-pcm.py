@@ -18,7 +18,10 @@ Two channels per state:
            SPU subtracted: the CD input against the channel through the port's
            rate converter and cue gain. Rate, level and waveform; not the start.
     emitter  the track channel with the state's own cue voices resumed into it:
-           a looping positional emitter holds its voices for the whole recording
+           a looping positional emitter holds its voices for the whole recording.
+           It is such a state's ratchet; its plain track score is kept as
+           `place_corr` / `place_level`, where the score stands under the
+           emitter's energy, printed by `--check` and never a drop
     cast   the track channel with the engine's own cues mixed in: the fight
            seeded into a battle state by the retail comparison corpus's child,
            its mix recorded from the seed's gate on with the music bus silent
@@ -120,11 +123,31 @@ STATES = [
     "menu_options_field",
     "door_warp_rim_elm_to_mei_house",
     "noa_levelup_banner",
+    # A dialogue box over the field, the tutorial fight's loading screen and
+    # first frame (the battle theme's opening bars, `2026` from event `29`), a
+    # fight's turn menu on the overworld, the overworld beside a scene
+    # entrance, a two-monster fight, two more credits frames (one in the black
+    # between vignettes), the capture banner and the steal banner at a fight's
+    # end, and the Equipment page in town.
+    "v0_1_tetsu_dialogue_accept",
+    "v0_1_battle_loading_tetsu",
+    "v0_1_battle_start_tetsu",
+    "overworld_battle_bg_angle_a",
+    "keikoku_chest_preload",
+    "enemy_ally_charm_gobu_slime",
+    "ending_panel_corner",
+    "ending_scene_load_gap",
+    "rim_elm_gimard_seru_capture_after",
+    "player_steal_skeleton_banner",
+    "menu_equipment_town",
 ]
 CORE_STATES = ["mei_house_inside", "keikoku_chest_pre", "title_screen_new_game"]
 # The title screen times out into the attract sequence past this; the level-up
 # banner's script leaves the victory theme seven seconds in.
-SHORT_WINDOWS = {"title_screen_new_game": 10, "noa_levelup_banner": 7}
+# The capture banner's fight ramps its score down into the field return twelve
+# seconds in.
+SHORT_WINDOWS = {"title_screen_new_game": 10, "noa_levelup_banner": 7,
+                 "rim_elm_gimard_seru_capture_after": 11}
 # A state with a CD-XA one-shot sounding: the decoded channel it reads, where in
 # that channel the state stands, and the stereo samples before the clip's stop.
 # The start is on the converter's own six-step phase: it repeats every 6 samples,
@@ -138,6 +161,7 @@ EMITTER_STATES = [
     "rimelm_npc_press_tetsu",
     "v0_1_post_battle_tetsu_town",
     "v0_1_pre_battle_tetsu",
+    "v0_1_tetsu_dialogue_accept",
 ]
 # Mid-cast battle states for the `cast` channel. The engine's recording runs from
 # the seed's gate to `CAST_DONE_TAIL` vsyncs past the action SM's Done band, where
@@ -366,6 +390,28 @@ def state_rand_seed(state: Path) -> int:
     raw = state.read_bytes()
     b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
     return struct.unpack_from("<I", b, main_ram_offset(b) + RAND_SEED_WORD)[0]
+
+
+BATTLE_ACTOR_TABLE = 0x1C_9370  # 0x801C9370, the battle actor pointers by seat
+
+
+def state_seat_hp(state: Path) -> str:
+    """Every battle seat's HP `+0x14C` at the state, `-1` for an empty seat.
+
+    A harness seat (`LEGAIA_SEAT_GATE_HP`) at the cast recording's gate: the
+    seed stands the fight on the state's HP and then replays the action the
+    state stands in, so a string the state's HP already carries comes off a
+    second time, and the hits past the gate meet another kill threshold and
+    another block gate than retail's.
+    """
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    out = []
+    for seat in range(8):
+        actor = struct.unpack_from("<I", ram, BATTLE_ACTOR_TABLE + 4 * seat)[0] & 0x1F_FFFF
+        out.append(struct.unpack_from("<H", ram, actor + 0x14C)[0] if actor else -1)
+    return ",".join(str(v) for v in out)
 
 
 def silenced_copy(state: Path, out: Path, stop_score: bool = False) -> None:
@@ -610,6 +656,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env["LEGAIA_SEAT_CAPTURE_SEEK_LEFT"] = str(int(left))
     if st := state_file(label, library, manifest):
         env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
+        env["LEGAIA_SEAT_GATE_HP"] = state_seat_hp(st)
     if (st := state_file(label, library, manifest)) and (at := gate_xa_seconds(st)) is not None:
         env["LEGAIA_SEAT_GATE_XA_SECONDS"] = f"{at:.6f}"
     if fresh:
@@ -736,6 +783,12 @@ def main() -> int:
         )
         results[label] = {"track_corr": s["corr_median"], "track_level": s["level_db"]}
         if label in EMITTER_STATES:
+            # An emitter sounds through the whole recording and the track
+            # render holds none of it, so the plain track score reads the
+            # emitter's energy as a loss: it says where the score stands
+            # (`place_*`, reported and never ratcheted), and the state's
+            # ratchet is the emitter channel.
+            results[label] = {"place_corr": s["corr_median"], "place_level": s["level_db"]}
             e = max(
                 (score(exe, ["--label", label, "--pass", p, "--cue-voices"], wav, seconds * 44100,
                        work / f"{label}.emitter.json")
@@ -848,7 +901,9 @@ def main() -> int:
         for label, chans in rounded.items():
             for c, v in chans.items():
                 was = base.get(label, {}).get(c)
-                if was is None:
+                if c.startswith("place_"):
+                    print(f"[place] {label}.{c}={v}" + ("" if was is None else f" (was {was})"))
+                elif was is None:
                     print(f"[new] {label}.{c}={v}")
                 elif c.endswith("corr") and v < was - CORR_SLACK:
                     drops.append(f"{label}.{c}: {was} -> {v}")

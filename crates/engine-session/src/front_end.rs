@@ -142,6 +142,15 @@ impl FrontEnd {
         }
     }
 
+    /// The front end on the title a party wipe lands on
+    /// ([`TitleSession::for_front_end_after_wipe`]): the menu, washing in
+    /// from white, on the seat's row counter.
+    pub fn title_after_wipe(seat: &ModeSeat) -> Self {
+        Self {
+            screen: FrontEndScreen::Title(TitleSession::for_front_end_after_wipe(seat.title_row())),
+        }
+    }
+
     /// The current screen.
     pub fn screen(&self) -> &FrontEndScreen {
         &self.screen
@@ -261,6 +270,12 @@ impl<S: legaia_engine_audio::AudioSink> crate::BootSession<S> {
     /// The title card on this session's seat ([`FrontEnd::title`]).
     pub fn front_end_title(&self) -> FrontEnd {
         FrontEnd::title(&self.mode_seat)
+    }
+
+    /// The title a party wipe lands on, on this session's seat
+    /// ([`FrontEnd::title_after_wipe`]).
+    pub fn front_end_title_after_wipe(&self) -> FrontEnd {
+        FrontEnd::title_after_wipe(&self.mode_seat)
     }
 
     /// Score the title card: the global-pool title theme
@@ -403,6 +418,32 @@ mod tests {
             |s| matches!(s, FrontEndStep::TitleOpened(_)),
         );
         assert!(opened.is_some(), "the logo sequencer ends on its own");
+    }
+
+    /// A wipe's title opens on the menu under its wash, on the seat's row,
+    /// and takes its first press once the wash is spent.
+    #[test]
+    fn a_wipes_title_opens_on_the_menu_and_washes_in() {
+        let mut seat = ModeSeat::new_at_boot();
+        seat.set_title_row(1);
+        let mut fe = FrontEnd::title_after_wipe(&seat);
+        let title = fe.title_session().expect("the title card");
+        assert_eq!(title.phase(), TitlePhase::MainMenu { cursor: 1 });
+        assert_eq!(title.entry_wash_level(), Some(0xFF));
+        // Cross held down through the wash confirms nothing under it.
+        let picked = drive(
+            &mut fe,
+            &mut seat,
+            32,
+            |_| CROSS,
+            |s| matches!(s, FrontEndStep::Picked(_)),
+        );
+        assert_eq!(picked, None, "no button is read under the wash");
+        assert_eq!(fe.title_session().unwrap().entry_wash_level(), None);
+        assert_eq!(
+            fe.step(&mut seat, CROSS, &mut NoMovieLane),
+            FrontEndStep::Picked(TitleOutcome::Continue)
+        );
     }
 
     /// Alternate Start and Cross until the title resolves: New Game is row 0.

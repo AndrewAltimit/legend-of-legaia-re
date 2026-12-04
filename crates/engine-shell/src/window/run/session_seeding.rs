@@ -325,6 +325,17 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
             world.seed_battle_map_define(Some(m));
         }
     }
+    // `LEGAIA_DIAG_BATTLE_SPECIAL_WORD=<hex>` (the retail-compare image
+    // channel, a Muscle Dome leg's state): the special-battle word
+    // `_DAT_8007BAC0` the arena session holds through a contest. The corpus
+    // starts the leg's fight as a formation, so it stamps the word the
+    // battle's spoils gates read.
+    if let Some(w) = std::env::var("LEGAIA_DIAG_BATTLE_SPECIAL_WORD")
+        .ok()
+        .and_then(|v| u32::from_str_radix(v.trim(), 16).ok())
+    {
+        world.battle.special_word |= w;
+    }
     // `LEGAIA_BATTLE_SHINY_SERU=1` (the retail-compare image channel, for a
     // state made on a shiny-Seru patched disc): the shiny roll's battle-entry
     // draw is that build's, so it runs even under `--retail`'s pin.

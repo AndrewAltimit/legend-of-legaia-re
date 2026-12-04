@@ -26,11 +26,13 @@ impl SlotMachine {
     /// edge when it owns the frame, otherwise any face-button edge latches the
     /// spin-up rarity and the phase reads its own button - Square, Cross or
     /// Circle spins at idle, Square / Cross / Circle stop reels 0 / 1 / 2 while they are
-    /// stoppable, and Cross on a resolved spin finishes its timed tally at
-    /// once ([`Self::collect`]); left alone, state 4 counts the win in by
-    /// itself and drops back to idle.
+    /// stoppable. Retail's state 4 reads no pad: it counts the win in by
+    /// itself and drops back to idle once its caption has held. With the
+    /// port's quick collect on ([`Self::set_quick_collect`], the default),
+    /// Cross on a resolved spin finishes its timed tally at once
+    /// ([`Self::collect`]).
     // PORT: FUN_801cf0d8 (the per-frame state dispatch: state 1 spin, state 3
-    //       stops, state 4 collect)
+    //       stops, state 4 the timed tally)
     pub fn frame(&mut self, packed: u32) -> SlotFrameOutcome {
         use legaia_engine_system::pad::{PACK_CIRCLE, PACK_CROSS, PACK_SQUARE, PACK_TRIANGLE};
         let on = |m: u16| packed & u32::from(m) != 0;
@@ -38,6 +40,9 @@ impl SlotMachine {
         // `0x801CF100`), so the feature roll's draws depend on the frame the
         // bet went down.
         self.rand.next_u15();
+        // ... and composes the marquee next (`jal 0x801cfff0`, `0x801CF114`),
+        // off what the frame before left.
+        self.marquee_at_open = Some(self.marquee());
         let phase = self.phase();
         // State 3 takes the frame's stops ahead of its integrator
         // (`FUN_801D2114` at `0x801CF74C..0x801CF7DC`, then `jal 0x801D0554`),
@@ -78,8 +83,12 @@ impl SlotMachine {
                     self.spin();
                 }
             }
+            // Retail's state 4 reads no pad (`0x801CF888..0x801CF940`): the
+            // tally counts itself in and the caption holds its `0x79` frames
+            // whatever is pressed. The press that banks the rest at once is
+            // the port's ([`Self::set_quick_collect`]).
             SlotPhase::Payout => {
-                if on(PACK_CROSS) {
+                if self.quick_collect && on(PACK_CROSS) {
                     self.collect();
                 }
             }

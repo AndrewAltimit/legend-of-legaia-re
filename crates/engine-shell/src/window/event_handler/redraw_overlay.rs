@@ -761,6 +761,25 @@ impl PlayWindowApp {
         if self.session.host.world.cast_frame_persists() {
             under.extend(self.session.host.world.cast_armed_wash_prim());
         }
+        // The front end owns the frame: none of the world's layers is on
+        // screen under the title or its Continue screen. A world left
+        // loaded behind them (the scene a party wipe returned from) drew
+        // its overworld sky band behind the title card. A title a wipe
+        // landed on washes in from white instead
+        // (`title_screens::title_entry_wash_prim`).
+        if matches!(
+            self.boot_ui,
+            BootUiState::FrontEnd(_) | BootUiState::Continue(_)
+        ) {
+            under.clear();
+            over.clear();
+            if let BootUiState::FrontEnd(fe) = &self.boot_ui {
+                over.extend(
+                    fe.title_session()
+                        .and_then(legaia_engine_screens::title_screens::title_entry_wash_prim),
+                );
+            }
+        }
         // The game-mode picker follows a light window chrome, as the
         // Multiplayer screen below does (`light_mode_picker`).
         if let Some(light) = self.light_mode_picker() {

@@ -898,6 +898,26 @@ pub(super) fn battle_image(
             legaia_engine_capture::effect_children::effect_children_env(children),
         ));
     }
+    // ... and as the RAM holds them, where the two part: a film's seat
+    // (`cast-sequence.py --physical`). The play window never reads it.
+    if let Some(children) = &battle.effect_children_ram
+        && battle.effect_children.as_ref() != Some(children)
+    {
+        env.push((
+            "LEGAIA_SEAT_EFFECT_CHILDREN_RAM",
+            legaia_engine_capture::effect_children::effect_children_env(children),
+        ));
+    }
+    // ... and its masters still releasing children, which only a film walks
+    // on from (`cast-sequence.py --physical`); a still draws children only.
+    if let Some(masters) = &battle.effect_masters_ram
+        && !masters.is_empty()
+    {
+        env.push((
+            "LEGAIA_SEAT_EFFECT_MASTERS_RAM",
+            legaia_engine_capture::effect_children::effect_masters_env(masters),
+        ));
+    }
     // ... and the after-image ghosts at the keyframes and ground the
     // capture's history ring held: the replay's ring runs on its own frame
     // step, so the walk's depths reach other keyframes of the swing.
@@ -940,6 +960,14 @@ pub(super) fn battle_image(
         env.push((
             "LEGAIA_SEAT_CLUT_FX",
             legaia_engine_capture::field_seeds::cell_fx_env(&retail.cell_fx),
+        ));
+    }
+    // A dome leg's special-battle word: the child starts the fight as a
+    // formation too, so the word the arena session would hold is stamped.
+    if battle.dome_leg() && battle.special_word != 0 {
+        env.push((
+            "LEGAIA_DIAG_BATTLE_SPECIAL_WORD",
+            format!("{:x}", battle.special_word),
         ));
     }
     if !battle.entry_latches.is_empty() {

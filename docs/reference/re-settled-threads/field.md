@@ -18,6 +18,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [`opdeene` runs long after its `apply 4800` camera move](#opdeene-runs-long-after-its-apply-4800-camera-move)
 - [The field follow camera's pose chain](#the-field-follow-cameras-pose-chain)
 - [Chapter-1 scene frontier](#chapter-1-scene-frontier)
+- [The press and the object behind it](#the-press-and-the-object-behind-it)
 - [The Uru Mais chain and jouine exits](#the-uru-mais-chain-and-jouine-exits)
 - [The upper-case destination fold](#the-upper-case-destination-fold)
 - [The count-5 asset tables](#the-count-5-asset-tables)
@@ -46,6 +47,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 | Thread | Status | Evidence | Answer |
 |---|---|---|---|
+| Does a placed object take a press from the person its box covers? | resolved (yes - the post lands on the last actor boxed) | `disassembly` + `capture` | The button probe `FUN_801CF9F4` overwrites the player's `+0x98` with every actor it boxes and its caller posts to that link (`0x801D085C..0x801D086C`). A walked press (pad only, from `retock_field_card_boot`) against `retock`'s shop counter at `(15086, 1708)` facing X- boxes the shopkeeper `P1[26]` and the counter, a touch-class object later in the list: `FUN_801D5B5C` posts on the counter, whose record raises the shopkeeper's touch bit through op `0x31`, so he speaks through it ([the press](#the-press-and-the-object-behind-it)). |
 | Does `uru`'s script focus pin (`4C CF`) leak through a door taken inside a bridge box? | resolved (no - both in-box doors clear it first) | `disassembly` + `capture` | `_DAT_8007B628` / `_DAT_8007B62A` have one writer disc-wide (the `4C CF` arm, `0x801E2A34`) and no scene-change reset, but `P2[29]` (to `urudre1`) and `P2[33]` (to `urudre2`) run `4C CF 00 00` before their `0x3F`. From `uru_field_run` seated in the box, the pin reads `(14272, 0)` until `P2[29]` spawns and `(0, 0)` after its op. Page: [`script-vm-menuctrl.md`](../../subsystems/script-vm-menuctrl.md#4c-cf-is-the-script-camera-focus-override). |
 | Which frame after a field load carries its clamped sample, and what does it wait on? | resolved (the first frame-driver frame; a scripted player move's camera re-centre) | `capture` | On a PCSX-Redux frame profile from `son_arrival_from_doman` the first `FUN_80016444` frame after the load costs `1002` hblanks, stores `0x2BC` and steps `4`; son's later frames cost `605..625`. Its excess is one field-VM call into the re-centre `FUN_80017EC8` (`376` hblanks), whose VM callers are the player arms of `0x23` and `4C 51`. `doman_arrival_from_korb2` runs its entry pass outside the frame driver and opens at `312`. The port's cost model prices the re-centre's window sweep by its cells' paths ([one-off work](../../subsystems/engine.md#one-off-work-a-frames-tick-runs)). |
 | What starts the hunters' return in Rim Elm, and why does stepping out after the measuring not? | resolved (Tetsu's talk after the spar) | `disassembly` + `capture` | `town01` `P2[6]` runs only once `0x227` (the measuring, `P2[5]`) and `0x20B` (the spar) are up; its one spawner is Tetsu's talk (`P1[10]` `44 5F`), and only with `0x20C`, which the spar's return raises when `0x227` was already set. `v0_1_pre_battle_tetsu` stands outside the house with `0x227` set and `0x22E` clear. Page: [`cutscene.md`](../../subsystems/cutscene.md#rim-elms-day-before-the-hunt). |
@@ -352,6 +354,34 @@ normally. That is a script, not a locomotion defect.
 
 Measured by `crates/parity/tests/chapter1_frontier_ladder.rs`; nine of the closure's scenes are
 cross-checked against the capture library's main RAM and all nine enter in-engine.
+
+### The press and the object behind it
+
+The probe `FUN_801CF9F4` stores every actor its point boxes in the player's `+0x98`, whatever the
+actor's class (`0x801CFB40`), and returns bit `1` when any boxed actor is of the touch class
+(`+0x10 & 0x40020000`); its caller posts on bit `1` to the link (`0x801D085C..0x801D086C`). The list
+(`_DAT_8007C354`) holds the placements first and the placed objects after them, so an object boxed
+with a person takes the post.
+
+A walked capture settles it. From `retock_field_card_boot`, pad only (`autorun_walk_route.lua` with
+`LEGAIA_PRESS_LOG=1`), the player walks west into the shop counter until its box stops the walk at
+`(15086, 1708)`, facing X-, and presses. The probe point `(15022, 1708)` is inside the shopkeeper
+`P1[26]`'s box (`(14976, 1728)`, `0x48` either side) and the counter's (a placed object of the
+touch class, `0x48008880`, its box `(14944, 1680)` `0x50` either side, the record's offset on
+`(14944, 1824)`). Write watches on both actors' `+0x10` / `+0x2A` (interpreter run) read the post
+at `FUN_801D5B5C` (`0x801D5BBC` / `0x801D5BCC`, `ra 0x801D0874`) landing on the counter; on the
+same frame the counter's record raises the shopkeeper's `0x100` through op `0x31`
+(`0x801DEDB0`, `ra 0x801DE8B0`), and the shopkeeper's own tick counts the touch on the next
+(`+0x2A` `0 -> 1` at `0x80039DB4`). A plain run's state read alone shows only the last step, which
+is why a snapshot of the shopkeeper's touch count looked like the person answering.
+
+The port's `World::field_interact_target` walks the one list the same way; the `retock` press is
+held by `engine-scene-host`'s `retock_counter_press_disc`.
+
+Not every reading of the rule is reachable on foot. Where the object is a door that opens on
+contact (`balden` `P0` at `(6336, 4928)` in front of `P1[19]`), walking up to it posts it by
+contact and leaves it exempt (`+0x10 & 1`), so the press passes it over; `taiku` `P1[10]` and the
+`koin3` dancers stand on walled footprints no standing spot reaches.
 
 ### The Uru Mais chain and jouine exits
 

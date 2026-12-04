@@ -47,9 +47,17 @@ impl World {
 
     /// One vsync of the swap poller's clock (`FUN_800243F0`, see
     /// [`legaia_engine_system::sound_state::BgmSwapPoller`]): stages `4..=6`
-    /// are three passes, two game frames from bit 3 to the attach.
+    /// are three passes, one a game frame, from the frame the stage word
+    /// first reads `4` to the re-attach. The source opens on the second
+    /// (stage 5's install) and plays from the third (stage 6's
+    /// `FUN_80026478`): `autorun_bgm_swap_latency.lua` reads the word at `4`
+    /// 62 vsyncs after a start, the source open at 66 with its sequence
+    /// stopped, and the play flag with the loaded index at 68 or 69. Behind
+    /// a commit the same three passes follow the commit's frame (`kor5`
+    /// `P2[5]`: the close on vsync 41, the source open on 47, playing on 50
+    /// at frame step 3).
     pub(crate) fn tick_bgm_swap(&mut self, vsyncs: u16) {
-        let install = 2 * u16::from(self.clock.frame_step.max(1));
+        let install = 3 * u16::from(self.clock.frame_step.max(1));
         let commit_owed = self.audio.start_pending_commit;
         let (was_installing, was_stalled) = (
             self.audio.bgm_swap.installing(),

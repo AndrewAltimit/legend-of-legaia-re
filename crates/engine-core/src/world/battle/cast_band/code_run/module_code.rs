@@ -75,6 +75,16 @@ impl World {
         let mut caster = self.cast_view(caster_slot);
         let mut victim = self.cast_view(victim_slot);
         let mut seat = self.cast_view(seat_slot);
+        // No creature is seated yet: the view stands on the words the
+        // installer `FUN_801F19EC` will leave (`+0x04 = -1` at `0x801F1D5C`,
+        // `+0x21C = 0` at `0x801F1E7C`), not on whatever the slot last held,
+        // so a store a seat arm makes behind its installer call reads as a
+        // change whatever it stores (PROT 0906's arm 4 hides with a colour
+        // word of `0`, which a stale slot may already hold).
+        if self.casting.summon_actor_slot.is_none() {
+            seat.present_04 = u32::MAX;
+            seat.render_flag = 0;
+        }
         let (mut caster_orig, mut victim_orig, mut seat_orig) = (caster, victim, seat);
         let mut run = CastModuleCodeRun {
             prot_entry: entry,
@@ -448,7 +458,9 @@ impl World {
         run.capture_drift_first = direction.is_some_and(|d| d.drift_first);
         run.tr_z_store = direction.and_then(|d| d.tr_z_store);
         run.roll_store = direction.and_then(|d| d.roll_store);
+        run.globals_store = direction.and_then(|d| d.globals_store);
         let mut capture_held = false;
+        let mut water_column_settle = false;
         let mut capture_arm = None;
         let mut capture_vram_move = None;
         let phase_in = ctx.phase;
@@ -863,6 +875,8 @@ impl World {
             {
                 capture_held = true;
             }
+            water_column_settle =
+                phase_in == settle_arm && entry == 945 && body == Some(ticks::WATER_COLUMN_TICK);
             if phase_in == hit_arm && self.casting.module_hit_arm != Some(hit_arm) {
                 self.casting.module_hit_arm = Some(hit_arm);
                 // PROT 0945's Water Column draws its Venom ahead of the hit:
@@ -895,6 +909,33 @@ impl World {
             }
         }
         if entry == 939 {
+            // Arm 0 saves the victim's live pair (`0x801F6B70..0x801F6B94`);
+            // arm 4 puts it back at the top of every pass, ahead of its hit
+            // (`0x801F7018..0x801F703C`). A hit's reaction steps the victim
+            // back on the pass it lands, and the next pass returns him, so
+            // each hit's flash spawns at the stepped-back seat and the
+            // knockdown ends where the last pass left him. Retail enters the
+            // module once a pass, so the restore is the pass head's: a step
+            // the hit's cut makes stands for the rest of its pass.
+            if phase_in == 0 {
+                self.casting.spore_gas_pin = self.actors.get(usize::from(victim_slot)).map(|a| {
+                    [
+                        a.move_state.world_x,
+                        a.move_state.world_y,
+                        a.move_state.world_z,
+                    ]
+                });
+            }
+            let st = &self.casting.module_cam;
+            if phase_in == 4
+                && (st.opens_pass || st.frame_step <= 1)
+                && let Some([x, y, z]) = self.casting.spore_gas_pin
+                && let Some(a) = self.actors.get_mut(usize::from(victim_slot))
+            {
+                a.move_state.world_x = x;
+                a.move_state.world_y = y;
+                a.move_state.world_z = z;
+            }
             if phase_in == 3 {
                 self.casting.spore_gas_beat = ticks::SporeGasBeat::armed();
             }
@@ -902,9 +943,12 @@ impl World {
                 && let Some(hit) = self.casting.spore_gas_beat.tick()
             {
                 self.spore_gas_hit(hit, caster_slot, victim_slot);
+                // The hit's burst (`0x801F70C8`) is the same call's: seated
+                // with the hit, the fourth included, which lands mid-pass.
                 self.casting
                     .module_debris
                     .push(legaia_engine_cast::cast_module_camera::spore_gas_hit_spawn());
+                self.casting.module_debris_with_hit = true;
             }
             caster = self.cast_view(caster_slot);
             victim = self.cast_view(victim_slot);
@@ -1037,10 +1081,20 @@ impl World {
             if arm.follow_caster {
                 let st = self.module_cam_with_yaw_base();
                 let seats = self.module_cam_seats(caster_slot, victim_slot);
+                // Steal's arm 0 halves `ctx[+0x6D0]` ahead of its case 6
+                // (`sh v0,0x6d0(a0)` at `0x801F7434`, `jal 0x801D5854` at
+                // `0x801F7450`), so the walk's first table already heads for
+                // the halved depth; the store itself lands with the arm's
+                // other writes below.
+                let depth_raw = if entry == 941 && body == Some(arms::STEAL_TICK) && phase_in == 0 {
+                    seats.depth_raw / 2
+                } else {
+                    seats.depth_raw
+                };
                 run.camera_follow = Some(legaia_engine_cast::cast_module_camera::ModuleFollow {
                     seat: seats.caster,
                     yaw_base: st.yaw_base,
-                    depth_raw: seats.depth_raw,
+                    depth_raw,
                     style: arm.follow_style,
                 });
             }
@@ -1065,6 +1119,24 @@ impl World {
             ctx.phase = direction
                 .and_then(|d| d.jump)
                 .unwrap_or(ctx.phase.wrapping_add(1));
+        }
+        // Water Column's settle shows the caster outright on the pass it
+        // leaves, and only then: the neutral colour word and a clear render
+        // selector (`sw v1,0x4(s3)` with `0x20080200`, `sb zero,0x21c(s3)` at
+        // `0x801F76C0..0x801F76C4`, `s3` the caster `ctx[+0x13]` names) sit
+        // on the one path that clears the arm's return `s6`. A pass the
+        // arm's countdown `0x801F7E5C` or its victim test holds returns `1`
+        // past them (`0x801F764C`, `0x801F7674`, `0x801F7694`), so the seat
+        // keeps the band's hide until the leaving pass.
+        if water_column_settle && !held {
+            self.apply_capture_seat_writes(
+                caster_slot,
+                legaia_engine_cast::cast_module_camera::CaptureSeatWrite {
+                    colour: Some(0x2008_0200),
+                    render_flag: Some(0),
+                    ..Default::default()
+                },
+            );
         }
         // The summon-creature modules' part spawns, read off each image by
         // arm: the calls on the pass that leaves the arm, and those that run
@@ -1841,6 +1913,20 @@ impl World {
                                     .battle_sm_frame_cadence
                                     .then_some(!self.casting.module_pass_repeat),
                             );
+                            // The packet routines project inside the module tick
+                            // (`jal 0x800195A8` in each of `FUN_801F815C`,
+                            // `FUN_801F83A4`, `FUN_801F8634` and
+                            // `FUN_801F8B84`), which the action SM runs ahead of
+                            // the frame's camera update (`0x80047048`, then the
+                            // camera): the GTE still holds the view the last
+                            // pass drew through.
+                            if !self.casting.module_pass_repeat {
+                                let p = self.battle_cam_pose();
+                                self.casting.module_theeder_pose = Some([
+                                    p.pitch, p.yaw, p.tr[0], p.tr[1], p.tr[2], p.focus[0],
+                                    p.focus[1], p.focus[2], p.roll,
+                                ]);
+                            }
                             let attack_in = ctx.phase == ticks_a::THEEDER_ATTACK_ARM;
                             let phase_in = ctx.phase;
                             let mut struck = false;
@@ -1889,6 +1975,21 @@ impl World {
                             if struck {
                                 self.effect_pool.head.sprite_scale =
                                     legaia_engine_cast::cast_module_ticks::THEEDER_HIT_SPRITE_SCALE;
+                            }
+                            // Arm 9's two prongs draw their cells on the
+                            // game's stream, once a pass (`FUN_801F815C`).
+                            if matches!(
+                                fx.packet,
+                                Some(legaia_render_kernels::cast_theeder_packet::TheederPacket::Prongs { .. })
+                            ) && self.module_tick_opens_pass()
+                                // Retail drains the pass whole and then tests
+                                // the word (`0x801F73E0..0x801F73F4`): the
+                                // pass that spends it draws no prong.
+                                && i32::from(ctx.ctx_6d8 as i16)
+                                    >= (i32::from(self.module_frame_step()) - 1)
+                                        * legaia_engine_cast::cast_module_camera::MODULE_DRAIN_PER_TICK
+                            {
+                                fx.deal_prong_cells(|| self.next_rand());
                             }
                             self.casting.module_theeder = fx;
                             // Arm 10 stores the root speed `-2` into the
@@ -2240,6 +2341,7 @@ impl World {
             run.kills_fades |= p.kills_fades;
             run.vram_move = p.vram_move.or(run.vram_move);
             run.camera_end_frame |= p.end_frame;
+            run.globals_store = p.globals_store.or(run.globals_store);
             if let Some(pd) = p.drift {
                 let mut d = run.capture_drift.unwrap_or_default();
                 d.pitch = d.pitch.wrapping_add(pd.pitch);
@@ -2333,7 +2435,10 @@ impl World {
             && (seat.present_04 != seat_orig.present_04
                 || seat.render_flag != seat_orig.render_flag)
         {
-            self.casting.module_cam.creature_tint = Some((seat.present_04, seat.render_flag));
+            self.casting.module_cam.creature_tint = Some((
+                (seat.present_04 != seat_orig.present_04).then_some(seat.present_04),
+                (seat.render_flag != seat_orig.render_flag).then_some(seat.render_flag),
+            ));
         }
         // PROT 0903's depth stores: arm 10's pass parks the walk-in's
         // `ctx[+0x6D0] = 0x800` (`0x801F7380`), and arm 11's pass - the hit -
@@ -3121,7 +3226,15 @@ impl World {
         if c >= self.actors.len() || v >= self.actors.len() {
             return;
         }
-        let (vx, vz) = self.battle_seat_of(v);
+        // Both ends are live pairs (`lh a0,0x38(s3)` / `lh a1,0x34(s3)` /
+        // `lh a2,0x38(s0)` / `lh a3,0x34(s0)` at `0x801F75F4..0x801F7600`),
+        // not the victim's body pair `+0x3C` / `+0x40`: off Vahn's pose
+        // centroid the heading read `648` where retail's Hell's Rat backs
+        // off on `737` (`retona_hells_rat_steal`).
+        let (vx, vz) = (
+            self.actors[v].move_state.world_x,
+            self.actors[v].move_state.world_z,
+        );
         let (cx, cz) = (
             self.actors[c].move_state.world_x,
             self.actors[c].move_state.world_z,
@@ -3189,13 +3302,27 @@ impl World {
             .get(usize::from(hit.saturating_sub(1)))
             .copied()
             .unwrap_or(2);
-        if let Some(clip) = self
+        // The hit stages the reaction with `+0x1DC = 1` (PROT 0937's
+        // `sb v0,0x1da(s2)` / `sb v0,0x1dc(s2)` at `0x801F775C..0x801F7764`),
+        // so the victim's own tick cuts the clip it is in and steps it by
+        // that entry's pro-rated `+0x0E`, along the heading the arm turned it
+        // onto: each bolt of Hyper Lightning slides its victim a little
+        // further back (`retona_songi_hyper_lightning`: `(+12, +6)`,
+        // `(+25, +13)`, `(+25, +13)` on hits 2 to 4).
+        let cut = hits
+            .steps_on_cut
+            .then(|| self.outgoing_clip_cut(v))
+            .flatten();
+        let staged = self
             .battle_reaction_map(v)
-            .map(|m| m[if dead { 2 } else { index }])
-        {
+            .map(|m| m[if dead { 2 } else { index }]);
+        if let Some(clip) = staged {
             self.commit_battle_reaction_entry(v, clip);
         }
         self.turn_victim_to_caster(victim_slot, caster_slot);
+        if staged.is_some() {
+            self.step_clip_cut(v, cut);
+        }
         Some(dead)
     }
 

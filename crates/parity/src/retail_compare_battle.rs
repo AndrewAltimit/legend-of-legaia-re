@@ -399,6 +399,11 @@ pub struct RetailBattle {
     /// the field under it stays `koin1`, so the stage comes from the arena
     /// data file, not the scene the state stands in.
     pub map_define: u16,
+    /// `0x8007BAC0` - the special-battle word. A Muscle Dome leg holds the
+    /// arena's word for the length of the contest, and every spoils gate of
+    /// the battle end reads it (no result window, no experience); the seed
+    /// stands a dome leg's fight on it ([`Self::dome_leg`]).
+    pub special_word: u32,
     /// `0x8007B64B != 0` - battle init kept the backdrop shell's object 1
     /// (the region reader's long-layout `+8` bit 5).
     pub keep_backdrop_object_1: bool,
@@ -428,6 +433,14 @@ pub struct RetailBattle {
     /// own pool on the capture frame (`LEGAIA_SEAT_EFFECT_CHILDREN`) -
     /// an empty pool included. `None` when the state holds no pool.
     pub effect_children: Option<Vec<legaia_engine_core::world::EffectChildSeed>>,
+    /// The same pool as the RAM holds it, with no rewind
+    /// (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`): what a film, which runs on from
+    /// the gate on the RAM's world, stands in its pool.
+    pub effect_children_ram: Option<Vec<legaia_engine_core::world::EffectChildSeed>>,
+    /// The pool's live masters as the RAM holds them
+    /// (`LEGAIA_SEAT_EFFECT_MASTERS_RAM`, a film's seat beside
+    /// [`Self::effect_children_ram`]). `None` when the state holds no pool.
+    pub effect_masters_ram: Option<Vec<legaia_engine_core::world::EffectMasterSeed>>,
     /// The after-image ghosts the displayed frame drew, as each body's
     /// history ring held them, which the image child seats over the
     /// replay's ring on the capture frame (`LEGAIA_SEAT_GHOST_RING`).

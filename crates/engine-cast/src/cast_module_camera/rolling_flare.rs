@@ -88,6 +88,13 @@ pub fn rolling_flare_camera(
             } else {
                 st.countdown.add(1 << 6);
                 arm.folds_hit = true;
+                // The hit turns the victim onto the caster
+                // (`FUN_80019B28(caster, victim) + 0x800`, `sh v0,0x46(s2)`
+                // at `0x801F7FE4..0x801F7FFC`), off the pair the arm has just
+                // pinned it to: the knockdown it stages slides along that
+                // heading.
+                arm.victim_write.facing =
+                    Some(bearing_12bit_approx(cz, cx, vz, vx).wrapping_add(0x800) & 0xFFF);
                 // The hit pass lets the caster's clip `8` off its park and
                 // stages the idle behind it (`sb zero,0x21b` /
                 // `sh zero,0x176` / `sb zero,0x1da` at

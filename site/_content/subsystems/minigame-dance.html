@@ -95,7 +95,7 @@
   </table>
   <p>So the count-in is <strong>38 READY runs, 11 GO!-in runs and 11 GO!-out runs</strong>, and the four-run lead-in follows before the beat clock moves: the clock starts four game frames after the music.</p>
   <h3>The finish countdown</h3>
-  <p>There is no <code>1 2 3</code> before the song: the digits belong to the <em>finish</em> countdown, four sprite parts spawned at once whose move programs differ only in their wait and their cue.</p>
+  <p>There is no <code>1 2 3</code> before the song: the digits belong to the <em>finish</em> countdown, four sprite parts spawned at once whose move programs differ only in their wait and their cue. The spawn runs each program once itself, so a part's wait counts from the spawn frame: the <code>3</code> sounds four game frames after it.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Part</th><th>Wait (ticks)</th><th>Cue</th></tr></thead>

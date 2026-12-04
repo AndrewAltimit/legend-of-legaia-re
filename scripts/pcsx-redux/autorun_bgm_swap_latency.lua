@@ -14,7 +14,11 @@
 --             word (0x8007BAC8), req (0x8007BAB8), loaded (0x8007BA9C),
 --             flags (0x8007B750), cdmode (0x8007B83C), cdread (0x8007B8C2),
 --             src_open / src_seq (field-BGM source 0x8007052C +0x8 / +0xA),
---             seq_flags (that libsnd sequence's +0x98, bit 0 = playing)
+--             seq_flags (that libsnd sequence's +0x98, bit 0 = playing),
+--             side_req / side_ack (0x8007BABC / 0x8007BAA0) and side_stage
+--             (gp+0x748 = 0x8007BA60), the second slot's walk (JT 0x800108E8:
+--             0 and 1 wait CD idle, 2 kick the read, 3 wait it, 4 install,
+--             10 acknowledge)
 --
 -- The stage table (JT 0x800108C8): 0 wait CD idle and arm the settle,
 -- 1 wait CD idle, 2 tear down + kick the payload read FUN_8001FC00, 3 wait
@@ -26,7 +30,9 @@
 -- Env:
 --   LEGAIA_SSTATE      state (run_probe.sh --scenario sets it)
 --   LEGAIA_TRIGGER_V   vsync of the store (default 120)
---   LEGAIA_BGM_ID      track word to store (default 2001)
+--   LEGAIA_BGM_ID      track word to store (default 2001; 0 stores none)
+--   LEGAIA_SIDE_ID     side-band request to store into 0x8007BABC at the
+--                      trigger, as op 0x36 sub 1 does (default: none)
 --   LEGAIA_FRAMES      vsyncs to run (default 400)
 --
 -- Vsync-driven, no breakpoints: run with --fast. The store is a probe poke;
@@ -39,6 +45,7 @@ local SSTATE = probe.getenv("LEGAIA_SSTATE",
 local FRAMES = probe.getenv_num("LEGAIA_FRAMES", 400)
 local TRIG_V = probe.getenv_num("LEGAIA_TRIGGER_V", 120)
 local BGM_ID = probe.getenv_num("LEGAIA_BGM_ID", 2001)
+local SIDE_ID = probe.getenv_num("LEGAIA_SIDE_ID", -1)
 
 local function u8(a) return probe.read_u8(a) or 0 end
 local function u16(a) return probe.read_u16(a) or 0 end
@@ -51,7 +58,7 @@ probe.run({
     sstate = SSTATE, capture_frames = FRAMES,
     on_arm = function()
         out = probe.csv_open(probe.out_path("swap.csv"),
-            "v,frame,step,stage,settle,word,req,loaded,flags,cdmode,cdread,src_open,src_seq,seq_flags")
+            "v,frame,step,stage,settle,word,req,loaded,flags,cdmode,cdread,src_open,src_seq,seq_flags,side_req,side_ack,side_stage")
         PCSX.log(string.format("[bgm-swap] trigger v%d id %d", TRIG_V, BGM_ID))
         return {}
     end,
@@ -60,7 +67,8 @@ probe.run({
             fired = true
             PCSX.log(string.format("[bgm-swap v%d] word %d -> %d (req %d loaded %d)",
                 elapsed, u32(0x8007BAC8), BGM_ID, u32(0x8007BAB8), u32(0x8007BA9C)))
-            probe.write_u32(0x8007BAC8, BGM_ID)
+            if BGM_ID ~= 0 then probe.write_u32(0x8007BAC8, BGM_ID) end
+            if SIDE_ID >= 0 then probe.write_u32(0x8007BABC, SIDE_ID) end
         end
         local seq = u16(0x8007052C + 0xA)
         local rec = u32(0x801CD2C0 + (seq % 32) * 4)
@@ -68,10 +76,11 @@ probe.run({
         if rec >= 0x80000000 and rec < 0x80200000 then sflags = u32(rec + 0x98) end
         local settle = u32(0x8007BA80)
         if settle >= 0x80000000 then settle = settle - 0x100000000 end
-        out:row("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+        out:row("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
             elapsed, u32(0x8007B798), probe.read_scratch_u8(0x1F800393), u32(0x8007BA5C), settle,
             u32(0x8007BAC8), u32(0x8007BAB8), u32(0x8007BA9C), u32(0x8007B750),
-            u16(0x8007B83C), u16(0x8007B8C2), u16(0x8007052C + 8), seq, sflags)
+            u16(0x8007B83C), u16(0x8007B8C2), u16(0x8007052C + 8), seq, sflags,
+            u32(0x8007BABC), u32(0x8007BAA0), u32(0x8007BA60))
     end,
     on_done = function()
         if out then out:close() end

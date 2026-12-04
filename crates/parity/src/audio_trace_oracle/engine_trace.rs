@@ -90,7 +90,9 @@ pub fn build_engine_audio_trace(
                     | SfxRingOp::PushUnlessSustained { id, .. }
                     | SfxRingOp::ReplaceLast(id) => Some(id),
                     SfxRingOp::WriteSlot(_, id) | SfxRingOp::ArmSlot(_, id, _) => Some(id),
-                    SfxRingOp::SetLastDelay(_) | SfxRingOp::ReleaseSustained => None,
+                    SfxRingOp::SetLastDelay(_)
+                    | SfxRingOp::ReleaseSustained
+                    | SfxRingOp::HoldDrain => None,
                 }
             })
             .collect();

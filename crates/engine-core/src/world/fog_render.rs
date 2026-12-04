@@ -50,9 +50,20 @@ impl World {
     /// reset's `sw zero,-0x47ac` + `sw a0,-0x4350` (`0x8003B690` /
     /// `0x8003B6E8`) leave behind on every field entry.
     ///
-    /// REF: FUN_801D6704, FUN_8003AEB0
+    ///
+    /// The live word `_DAT_8007BCA8` is not part of it. Its only writer is the
+    /// render walk (`sw zero,0x990(gp)` at `0x8003F398`, the survivors' store
+    /// at `0x8003F3C8`): neither the init nor the installer stores it, so the
+    /// arrival frame's spawner still compares the count the scene before left.
+    /// `doman_arrival_from_korb2` holds `map03`'s `30` through the whole init
+    /// against `doman`'s cap of `24`, and its first pass calls the spawner six
+    /// times and seats nothing; the walk that follows that pass zeroes it.
+    ///
+    /// REF: FUN_801D6704, FUN_8003AEB0, FUN_8003F348
     pub fn reset_fog_for_scene_entry(&mut self) {
+        let live = self.fog.live;
         self.fog.reset();
+        self.fog.live = live;
         self.fog.gate = false;
         self.fog.regions.clear();
         self.fog.cap = FOG_CAP_DEFAULT;

@@ -69,6 +69,11 @@ pub struct DialogState {
     /// mark and option hand animate on. Global in retail, so it outlives a
     /// box: the next page at the same height carries the mark's phase on.
     pub cursor_sprites: legaia_engine_dialog::cursor_sprite::CursorSprites,
+    /// The pager's collapse and rest between two boxes, stepped once a game
+    /// frame ([`legaia_engine_dialog::dialog_window::PagerRest`]).
+    pub pager_rest: legaia_engine_dialog::dialog_window::PagerRest,
+    /// The frame's pager call was the rest's: no box loads or types on it.
+    pub pager_rest_blocks: bool,
     /// A page-mark frame seated over the engine's own
     /// (`World::seat_page_mark_frame`); `None` outside the
     /// retail comparison's capture frame.
@@ -115,6 +120,8 @@ impl DialogState {
             inline: None,
             auto_press: 0,
             cursor_sprites: Default::default(),
+            pager_rest: Default::default(),
+            pager_rest_blocks: false,
             page_mark_seat: None,
             window_rows: legaia_engine_dialog::dialog_window::WINDOW_ROWS as u8,
             window_instant: false,

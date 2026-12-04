@@ -311,10 +311,18 @@ impl SummonScene {
             // 0909's arm-12 emitter seats its first ring from its own seat
             // run, and retail's ring shows its first `+0xC0` step on that
             // frame.
+            //
+            // Those seats also stand behind the part when the walk reaches
+            // it, so its walk step is not the tail's: PROT 0929's bubble
+            // emitter `0x801F9194` seats twenty-four from its seat run and
+            // twenty-four more from its first walk step, and a recording's
+            // part list holds all forty-eight one frame along on that frame.
             let behind = self.parts[i].state.walk_successor;
             self.parts[i].state.walk_successor = true;
-            self.seat_part(i, host);
-            self.parts[i].state.walk_successor = behind;
+            self.parts[i].state.hook_called = false;
+            let seated = self.seat_part(i, host);
+            let seated_behind = seated && self.parts[i].state.hook_called;
+            self.parts[i].state.walk_successor = behind || seated_behind;
             self.parts[i].walk_reached = false;
             self.tick_part(i, host, frame_delta);
         }

@@ -863,7 +863,7 @@ fn the_picker_states_step_as_retail() {
             );
             if commit {
                 assert_eq!(dr.cues.last(), Some(&0x20), "{at}: the commit cue");
-                let held = HeldBox::after_press(&port, Some(picker.continuation));
+                let held = HeldBox::after_picker_commit(&port, Some(picker.continuation));
                 let want = match (
                     picker.continuation,
                     text.get(picker.open + picker.n * 2 + 2),
@@ -875,6 +875,7 @@ fn the_picker_states_step_as_retail() {
                 };
                 assert_eq!(state, want, "{at}: the commit's state");
                 assert_eq!(held.until_next_line, state == 3, "{at}: the held box");
+                assert_eq!(held.collapses, state == 9, "{at}: the collapse");
                 *seen.entry(format!("commit {state}")).or_default() += 1;
                 break;
             }

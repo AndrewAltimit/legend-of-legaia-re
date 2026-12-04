@@ -40,6 +40,21 @@ impl World {
     /// projects from ([`legaia_engine_effects::action_effect_script::MoveFxStreak`]).
     // REF: FUN_80047430 (the retail caller this substitutes for)
     pub(in crate::world) fn step_actor_effect_script(&mut self, i: usize, frame: i16) {
+        self.step_actor_effect_script_from(i, frame, None);
+    }
+
+    /// [`Self::step_actor_effect_script`] with the actor standing on `stand`
+    /// in place of its live position: the post-commit walk reads the
+    /// position ahead of the pass's back-off and root motion (the walks at
+    /// `0x80047BF0..0x80047C34` precede `0x80047C3C..0x80047E18`), which the
+    /// engine's pass has already stepped by the time it re-walks a commit.
+    // REF: FUN_80047430 (the post-commit walk ahead of the root motion)
+    pub(in crate::world) fn step_actor_effect_script_from(
+        &mut self,
+        i: usize,
+        frame: i16,
+        stand: Option<[i16; 3]>,
+    ) {
         use legaia_engine_effects::action_effect_script as fx;
         self.reseat_effect_follow_handle(i);
         let Some(actor) = self.actors.get(i) else {
@@ -52,13 +67,18 @@ impl World {
             return;
         }
         let frame = u8::try_from(frame.max(0)).unwrap_or(u8::MAX);
+        let stand = stand.unwrap_or([
+            actor.move_state.world_x,
+            actor.move_state.world_y,
+            actor.move_state.world_z,
+        ]);
         let script_actor = fx::EffectScriptActor {
             cursor: actor.battle_effect_cursor,
             facing: actor.battle.facing_angle,
             world: (
-                i32::from(actor.move_state.world_x),
-                i32::from(actor.move_state.world_y),
-                i32::from(actor.move_state.world_z),
+                i32::from(stand[0]),
+                i32::from(stand[1]),
+                i32::from(stand[2]),
             ),
             // Retail scales offsets by the render node's scale
             // (`actor[+0x22C][+0x72]`, `BattleActor::render_scale`): unity on
@@ -82,8 +102,8 @@ impl World {
                     let (ref_x, ref_z) =
                         self.battle_seat_of(usize::from(actor.battle.active_target));
                     legaia_engine_battle_vm::battle_approach::ApproachPose {
-                        x: actor.move_state.world_x,
-                        z: actor.move_state.world_z,
+                        x: stand[0],
+                        z: stand[2],
                         ref_x,
                         ref_z,
                     }
@@ -1024,7 +1044,6 @@ impl World {
     /// PORT: FUN_8004998C (`0x8004A5FC..0x8004A8D8`, the selector emit loop)
     pub(in crate::world) fn emit_battle_burn_sprites(&mut self, add: u16) {
         use legaia_engine_battle_vm::battle_impact_fx as ifx;
-        use legaia_engine_system::rotation_lut::RotationLut;
         let acc = (self.battle.burn_emit_accum & 0xF) + add;
         self.battle.burn_emit_accum = acc;
         let emits = acc / ifx::BURN_EMIT_QUANTUM;
@@ -1034,104 +1053,136 @@ impl World {
         let pose = (self.battle.camera.is_some() || self.battle.stage_camera.is_some())
             .then(|| self.battle_cam_pose());
         for i in 0..self.actors.len() {
-            let a = &self.actors[i];
-            let selector = a.battle.impact_state;
-            if !a.active || selector == 0 {
-                continue;
-            }
-            // `rand() % *(entry + 0x88)` (`lbu v1,0x0(s4)` / `div` at
-            // `0x8004A634..0x8004A640`): the object is drawn among the
-            // playing stream's own parts, not a party clip's expanded
-            // equipment channels.
-            let Some(objects) = crate::world::battle::stream_pose(a)
-                .map(|p| p.iter().map(|(t, _)| *t).collect::<Vec<_>>())
-                .filter(|o| !o.is_empty())
-            else {
-                continue;
-            };
-            // The loop sits in the pose decode, which only the draw callback
-            // `FUN_80048A08` reaches, and the draw tick `FUN_800480D8` calls
-            // that callback only for a body it draws (`jal 0x80048A08` at
-            // `0x800482E0` / `0x800482F8`): a zero colour word past the grey
-            // gate returns at `0x800481E4` / `0x80048234` with no decode. So a
-            // body a module hid (`+0x04 = 0`, `+0x21C = 0xFF`) sheds nothing,
-            // whatever selector it still holds - Aluru's victim keeps its `2`
-            // from arm `0x12` through the Done band. Nor does a body the
-            // render dispatcher rejects for standing at the lens
-            // (`FUN_8001ADA4`'s near reject, `0x8001AE94..0x8001AEF4`): the
-            // draw tick is never reached, so PROT 0958's victim, which the
-            // arm-22 cut leaves at the eye with its `+0x21F` still `1`, sheds
-            // no fire across the close-up of the caster.
-            let Some(plan) = self
-                .battle_actor_draw_plan(
-                    i,
-                    pose.as_ref(),
-                    legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
-                    false,
-                )
-                .filter(|p| p.drawn)
-            else {
-                continue;
-            };
-            let a = &self.actors[i];
-            let base = [
-                a.move_state.world_x,
-                a.move_state.world_y,
-                a.move_state.world_z,
-            ];
-            let facing = a.battle.facing_angle;
-            let red = plan.tint.colour as u8;
-            let lut = legaia_engine_system::rotation_lut::retail_rotation_lut();
-            // The draw tick runs the after-image walk `FUN_80049348` ahead of
-            // the live draw, and each ghost it draws goes through the same
-            // draw callback (`jal 0x80048A08` at `0x8004950C`) and so through
-            // this loop, posed on its ring slot's cursor; the base stays the
-            // actor's live pair `+0x34` / `+0x38` (`0x8004A648..0x8004A650`).
-            // So a body with two ghosts sheds three times a live body's puffs
-            // (Astral Wave's charge: six a battle frame on step `4`).
-            //
-            // The fire's red test reads the node's colour word `+0x74`
-            // (`lbu v0,0x74(s6)` at `0x8004A7FC`), and the walk overwrites
-            // that word with the ghost's own flat colour before each ghost's
-            // draw (`sw v0,0x74(s1)` at `0x800493C4` / `0x800493D4`, decayed
-            // `0x101010` a ghost at `0x80049520`). Every ghost base is far
-            // under the `0xB0` floor (`0x50` a monster, `0x60` at most a party
-            // seat), so a ghost of a selector-`1` body draws its four `rand()`
-            // words and sheds no fire; only selector `2`, which tests no
-            // colour, sheds from its ghosts. Rogue Flame's caster holds two
-            // ghosts with selector `1` and sheds a lone body's two puffs a
-            // frame (`--ghost-trace` beside `fxpool.csv`).
-            let mut draws = self.battle_burn_ghost_objects(i);
-            draws.push((red, objects));
-            for (red, objects) in draws.iter().filter(|(_, o)| !o.is_empty()) {
-                let red = *red;
-                for _ in 0..emits {
-                    let idx = self.next_rand() as usize % objects.len();
-                    let rands = [
-                        self.next_rand() as i32,
-                        self.next_rand() as i32,
-                        self.next_rand() as i32,
-                    ];
-                    let p = ifx::burn_emit_point(
-                        base,
-                        facing,
-                        objects[idx],
-                        plan.radius,
-                        rands,
-                        |a| lut.b(i32::from(a)),
-                        |a| lut.a(i32::from(a)),
-                    );
-                    if p[1] <= 0
-                        && let Some(fx) = ifx::burn_effect(selector, red)
-                    {
-                        self.try_spawn_effect(fx, p, facing & 0xFFF);
-                        if selector == 2 && !self.battle_vibration_off() {
-                            let r0 = self.next_rand();
-                            let r1 = self.next_rand();
-                            self.rumble.battle_write(
-                                legaia_engine_system::rumble::burning_body_write(r0, r1),
-                            );
-                        }
+            self.emit_burn_sprites_of(i, emits, pose.as_ref());
+        }
+    }
+
+    /// The seat pass's share of [`Self::emit_battle_burn_sprites`] for a
+    /// creature the host seats after the pass's draw has shed its puffs.
+    /// Retail's installer builds the node inside the module's call, the seat
+    /// arm stores its selector behind it (PROT 0904's arm 4, `+0x21F = 2` at
+    /// `0x801F6EDC`), and the same frame's draw decode reaches the new body:
+    /// a `0x82` recording draws the first two sparks' words on the seat's
+    /// frame. The count is the pass's own, off the accumulator the pass's
+    /// emit left.
+    pub(in crate::world) fn emit_seat_pass_burn_sprites(&mut self, slot: usize) {
+        use legaia_engine_battle_vm::battle_impact_fx as ifx;
+        let emits = self.battle.burn_emit_accum / ifx::BURN_EMIT_QUANTUM;
+        if emits == 0 {
+            return;
+        }
+        let pose = (self.battle.camera.is_some() || self.battle.stage_camera.is_some())
+            .then(|| self.battle_cam_pose());
+        self.emit_burn_sprites_of(slot, emits, pose.as_ref());
+    }
+
+    /// One body's pass through the emit loop: `emits` puffs off actor `i`.
+    fn emit_burn_sprites_of(
+        &mut self,
+        i: usize,
+        emits: u16,
+        pose: Option<&legaia_engine_camera::projection::BattleCamPose>,
+    ) {
+        use legaia_engine_battle_vm::battle_impact_fx as ifx;
+        use legaia_engine_system::rotation_lut::RotationLut;
+        let Some(a) = self.actors.get(i) else {
+            return;
+        };
+        let selector = a.battle.impact_state;
+        if !a.active || selector == 0 {
+            return;
+        }
+        // `rand() % *(entry + 0x88)` (`lbu v1,0x0(s4)` / `div` at
+        // `0x8004A634..0x8004A640`): the object is drawn among the
+        // playing stream's own parts, not a party clip's expanded
+        // equipment channels.
+        let Some(objects) = crate::world::battle::stream_pose(a)
+            .map(|p| p.iter().map(|(t, _)| *t).collect::<Vec<_>>())
+            .filter(|o| !o.is_empty())
+        else {
+            return;
+        };
+        // The loop sits in the pose decode, which only the draw callback
+        // `FUN_80048A08` reaches, and the draw tick `FUN_800480D8` calls
+        // that callback only for a body it draws (`jal 0x80048A08` at
+        // `0x800482E0` / `0x800482F8`): a zero colour word past the grey
+        // gate returns at `0x800481E4` / `0x80048234` with no decode. So a
+        // body a module hid (`+0x04 = 0`, `+0x21C = 0xFF`) sheds nothing,
+        // whatever selector it still holds - Aluru's victim keeps its `2`
+        // from arm `0x12` through the Done band. Nor does a body the
+        // render dispatcher rejects for standing at the lens
+        // (`FUN_8001ADA4`'s near reject, `0x8001AE94..0x8001AEF4`): the
+        // draw tick is never reached, so PROT 0958's victim, which the
+        // arm-22 cut leaves at the eye with its `+0x21F` still `1`, sheds
+        // no fire across the close-up of the caster.
+        let Some(plan) = self
+            .battle_actor_draw_plan(
+                i,
+                pose,
+                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+                false,
+            )
+            .filter(|p| p.drawn)
+        else {
+            return;
+        };
+        let a = &self.actors[i];
+        let base = [
+            a.move_state.world_x,
+            a.move_state.world_y,
+            a.move_state.world_z,
+        ];
+        let facing = a.battle.facing_angle;
+        let red = plan.tint.colour as u8;
+        let lut = legaia_engine_system::rotation_lut::retail_rotation_lut();
+        // The draw tick runs the after-image walk `FUN_80049348` ahead of
+        // the live draw, and each ghost it draws goes through the same
+        // draw callback (`jal 0x80048A08` at `0x8004950C`) and so through
+        // this loop, posed on its ring slot's cursor; the base stays the
+        // actor's live pair `+0x34` / `+0x38` (`0x8004A648..0x8004A650`).
+        // So a body with two ghosts sheds three times a live body's puffs
+        // (Astral Wave's charge: six a battle frame on step `4`).
+        //
+        // The fire's red test reads the node's colour word `+0x74`
+        // (`lbu v0,0x74(s6)` at `0x8004A7FC`), and the walk overwrites
+        // that word with the ghost's own flat colour before each ghost's
+        // draw (`sw v0,0x74(s1)` at `0x800493C4` / `0x800493D4`, decayed
+        // `0x101010` a ghost at `0x80049520`). Every ghost base is far
+        // under the `0xB0` floor (`0x50` a monster, `0x60` at most a party
+        // seat), so a ghost of a selector-`1` body draws its four `rand()`
+        // words and sheds no fire; only selector `2`, which tests no
+        // colour, sheds from its ghosts. Rogue Flame's caster holds two
+        // ghosts with selector `1` and sheds a lone body's two puffs a
+        // frame (`--ghost-trace` beside `fxpool.csv`).
+        let mut draws = self.battle_burn_ghost_objects(i);
+        draws.push((red, objects));
+        for (red, objects) in draws.iter().filter(|(_, o)| !o.is_empty()) {
+            let red = *red;
+            for _ in 0..emits {
+                let idx = self.next_rand() as usize % objects.len();
+                let rands = [
+                    self.next_rand() as i32,
+                    self.next_rand() as i32,
+                    self.next_rand() as i32,
+                ];
+                let p = ifx::burn_emit_point(
+                    base,
+                    facing,
+                    objects[idx],
+                    plan.radius,
+                    rands,
+                    |a| lut.b(i32::from(a)),
+                    |a| lut.a(i32::from(a)),
+                );
+                if p[1] <= 0
+                    && let Some(fx) = ifx::burn_effect(selector, red)
+                {
+                    self.try_spawn_effect(fx, p, facing & 0xFFF);
+                    if selector == 2 && !self.battle_vibration_off() {
+                        let r0 = self.next_rand();
+                        let r1 = self.next_rand();
+                        self.rumble
+                            .battle_write(legaia_engine_system::rumble::burning_body_write(r0, r1));
                     }
                 }
             }
@@ -1615,12 +1666,17 @@ impl World {
         let a = self.actors.get(slot)?;
         let player = a.battle_animation.as_ref()?;
         let queued: u8 = if a.battle_reaction.is_some() {
-            if a.battle.flag_bits.has(ActorFlags::EXIT) {
+            // A knockdown whose ladder row stages a next entry also clears
+            // `+0x1DC` on the same commit (`sb zero,0x1dc`, the tag-`4` rows),
+            // so a bit 2 the engine still holds from before the knockdown is
+            // not the one retail's decoder reads: the natural end clears it
+            // ahead of its own idle test (`World::finish_battle_reaction`).
+            if let Some(next) = self.knockdown_staged_next(slot) {
+                next
+            } else if a.battle.flag_bits.has(ActorFlags::EXIT) {
                 0
             } else {
-                a.battle_reaction_next
-                    .or_else(|| self.knockdown_staged_next(slot))
-                    .unwrap_or(0)
+                a.battle_reaction_next.unwrap_or(0)
             }
         } else if let Some(id) = a.battle_staged_anim {
             if player.is_looping() || a.battle.queued_anim != id {

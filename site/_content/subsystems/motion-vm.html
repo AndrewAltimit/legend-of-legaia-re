@@ -239,6 +239,7 @@
   <h4 id="engagement-release">The engagement release lands mid-walk</h4>
   <p>A stream bound with mask bit 0 defers while the player is engaged (in a conversation, a menu or a scripted beat). The deferral gate reads the player's engaged bit on each stream's own tick, and the bit is cleared inside the list walk, on the node of the context whose script ended the engagement.</p>
   <p>So on that pass the streams ahead of the owner skip one more tick, and the owner and the streams behind it start: the owner's node runs its script before its stream. In <code>town01</code> the villager you talked to turns away on the frame the box's script ends, and the villagers behind it in the list walk off with it.</p>
+  <p>The owner need not have a box up. A placement's touch script that holds the player (a boss waiting to start its fight) runs on its own node the same way: in <code>town0c</code> the Queen Bee's script ends, the wanderer behind her in the list turns on that frame, and the two ahead of her turn on the next.</p>
   <p>The port ticks the streams after the talk's teardown for the same reason; ticked ahead of it, every villager resumes a frame late.</p>
   <details class="disclosure">
     <summary>Details: stream binding, speed encoding, op 0x17, the touch post and the flag census</summary>

@@ -1,0 +1,25 @@
+# Coverage rows from the arm-level pass over the routines play runs most: the text renderer, the scene loaders, the window helpers.
+
+[[arm]]
+entry = "0x80036888"
+range = "0x80036A70..0x80036A70"
+verdict = "unreachable"
+reason = "the numeric escape's slot test (slti v1,4 on the escape table's +3 byte): rows 0x0B..0x0E of the table at 0x80074050 hold slots 0..3 and are its only rows with a zero sprite word, so a slot of 4 or more needs an operand past the table's 0x26 rows, which no shipped string carries"
+
+[[arm]]
+entry = "0x80036888"
+range = "0x80036AA8..0x80036AD0"
+verdict = "unreachable"
+reason = "the numeric escape's pen ladder above five digits (value > 9999999, > 999999, > 99999): the value is the script counter read with lh at 0x80036A8C, at most 32767"
+
+[[arm]]
+entry = "0x801CF9F4"
+range = "0x801CFBA0..0x801CFBA0"
+verdict = "unreachable"
+reason = "PROT 0897 interact probe: the second sign test on x + 0x3F (bgez at 0x801CFBA0) sits on the arm 0x801CFB8C takes only for x >= 0, so its fall-through to the 0x7E bias never runs"
+
+[[arm]]
+entry = "0x8003AB2C"
+range = "0x8003AD34..0x8003AD34"
+verdict = "unreachable"
+reason = "scene-entry install: the text test (op & 0x7F below 0x20) on the first opcode sits behind the 0x24 / 0x25 gate at 0x8003AD20, and neither byte is below 0x20"

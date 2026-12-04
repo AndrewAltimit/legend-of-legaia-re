@@ -508,6 +508,82 @@ pub fn listen_frame<S: AudioSink>(session: &mut BootSession<S>, obs: &mut Engine
     }
 }
 
+/// One walk-film tick of the listener ([`film_frame`]).
+#[derive(Debug, Default)]
+pub(crate) struct FilmAudio {
+    /// The cue ids the scheduler keyed this tick.
+    pub fired: Vec<i16>,
+    /// Key-ons this tick on the score's bus and on the cue bus.
+    pub bgm_keys: u32,
+    pub sfx_keys: u32,
+    /// The sounding voices after the tick's mix, one bit a voice, by bus.
+    pub bgm_mask: u32,
+    pub sfx_mask: u32,
+    /// The attached track, and whether its sequence plays.
+    pub track: Option<u16>,
+    pub playing: bool,
+    /// The sequence's volume (retail's `+0x58`), `-1` with none attached.
+    pub vol: i32,
+}
+
+/// One walk-film tick of the audio a play host runs: the audio frame (or the
+/// scheduler step alone under a screen that freezes the field), one video
+/// frame of samples through the mix core, then what keyed and what sounds.
+/// `None` on a session with no director.
+pub(crate) fn film_frame<S: AudioSink>(
+    session: &mut BootSession<S>,
+    field_frozen: bool,
+) -> Option<FilmAudio> {
+    let keys = |session: &BootSession<S>| -> Option<Vec<u32>> {
+        let d = session.bgm.as_ref()?;
+        Some(
+            d.audio()
+                .with_spu(|spu| spu.voices.iter().map(|v| v.key_on_count()).collect()),
+        )
+    };
+    let before = keys(session)?;
+    let report = if field_frozen {
+        session.step_overlay_sfx()
+    } else {
+        session.step_audio_frame()
+    };
+    let d = session.bgm.as_ref()?;
+    d.audio().with_core(|core| {
+        for _ in 0..FRAMES_PER_TICK {
+            core.next_frame();
+        }
+    });
+    let mut out = FilmAudio {
+        fired: report
+            .map(|r| r.fired.iter().map(|(id, _)| *id as i16).collect())
+            .unwrap_or_default(),
+        ..FilmAudio::default()
+    };
+    d.audio().with_spu(|spu| {
+        for (i, v) in spu.voices.iter().enumerate() {
+            let keyed = v
+                .key_on_count()
+                .wrapping_sub(before.get(i).copied().unwrap_or(0));
+            let sounding = !v.is_off() && v.adsr.level > 0;
+            match v.bus {
+                VoiceBus::Bgm => {
+                    out.bgm_keys += keyed;
+                    out.bgm_mask |= u32::from(sounding) << i;
+                }
+                VoiceBus::Sfx => {
+                    out.sfx_keys += keyed;
+                    out.sfx_mask |= u32::from(sounding) << i;
+                }
+            }
+        }
+    });
+    let prog = d.audio().sequencer_progress();
+    out.vol = prog.as_ref().map_or(-1, |p| i32::from(p.master_vol));
+    out.track = prog.is_some().then_some(d.last_started).flatten();
+    out.playing = d.is_playing();
+    Some(out)
+}
+
 /// Read the director at the sample.
 pub fn finish_listen<S: AudioSink>(session: &BootSession<S>, obs: &mut EngineAudio) {
     obs.sfx_voices_peak = obs.recent.iter().map(|c| c.0).max().unwrap_or(0);

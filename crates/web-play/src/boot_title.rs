@@ -204,9 +204,16 @@ impl LegaiaRuntime {
     }
 
     /// Put the title card up through the session's one constructor
-    /// ([`FrontEnd::title`]).
+    /// ([`FrontEnd::title`]), or, for the title a party wipe lands on,
+    /// through [`FrontEnd::title_after_wipe`]: the menu washing in from
+    /// white, the native window's `reopen_title_after_wipe`.
     fn open_front_end_title(&mut self) {
-        self.boot_front_end = Some(FrontEnd::title(self.scene_host.seat()));
+        let seat = self.scene_host.seat();
+        self.boot_front_end = Some(if std::mem::take(&mut self.title_after_wipe) {
+            FrontEnd::title_after_wipe(seat)
+        } else {
+            FrontEnd::title(seat)
+        });
     }
 
     /// The title session, while the front end shows the title card.
@@ -578,7 +585,8 @@ impl LegaiaRuntime {
     /// Draw lists for the current title state, in surface pixels:
     /// `{ "active": true, "sprites": [...title-atlas quads...],
     ///    "glyphs": [...menu-glyph-atlas quads...],
-    ///    "texts": [...font quads...] }`. Rendered over black by the page.
+    ///    "texts": [...font quads...], "wash": 0..=255 }`. Rendered over
+    /// black by the page, the wash added over all of it.
     ///
     /// The three layers are mutually exclusive by design, and the split
     /// mirrors the native window exactly. With the disc's title art present
@@ -590,7 +598,7 @@ impl LegaiaRuntime {
     /// missing too does the font stand-in (`texts`) draw.
     pub fn boot_title_draws_json(&self, surface_w: u32, surface_h: u32) -> String {
         let Some(session) = self.boot_title_session() else {
-            return r#"{"active":false,"sprites":[],"glyphs":[],"texts":[]}"#.to_string();
+            return r#"{"active":false,"sprites":[],"glyphs":[],"texts":[],"wash":0}"#.to_string();
         };
         let (origin, scale) = stage_transform(surface_w.max(1), surface_h.max(1));
         let sprites = self.title_band_sprites(session, origin, scale);
@@ -640,6 +648,11 @@ impl LegaiaRuntime {
             "sprites": sprites.iter().map(quad_json).collect::<Vec<_>>(),
             "glyphs": glyphs.iter().map(quad_json).collect::<Vec<_>>(),
             "texts": texts.iter().map(quad_json).collect::<Vec<_>>(),
+            // The entry wash of a title a party wipe landed on: the white
+            // level of one additive full-screen quad over the whole card
+            // (`title_screens::title_entry_wash_prim` on the native window),
+            // `0` when none is up.
+            "wash": session.entry_wash_level().unwrap_or(0),
         })
         .to_string()
     }

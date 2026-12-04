@@ -407,6 +407,11 @@ pub struct LegaiaRuntime {
     /// same single destination (the title screen). Not a panel - retail draws
     /// nothing here and offers no choice.
     pub(crate) game_over: Option<legaia_engine_menus::game_over::GameOverSession>,
+    /// A party wipe's hand-off resolved and the title it lands on is owed:
+    /// the next title this page opens is retail's own entry, the menu
+    /// washing in from white (`FrontEnd::title_after_wipe`), as the native
+    /// window's `reopen_title_after_wipe` opens it.
+    pub(crate) title_after_wipe: bool,
     /// Live WebAudio output + its from-scratch SPU. Crate-visible so the SFX
     /// channel ([`crate::play_sfx`]) can key one-shot cues into the same SPU the
     /// BGM sequencer feeds - one mixer, as on hardware.
@@ -593,6 +598,7 @@ impl LegaiaRuntime {
             shop_opened_this_tick: false,
             sfx: Default::default(),
             game_over: None,
+            title_after_wipe: false,
             #[cfg(target_arch = "wasm32")]
             audio_out: None,
             #[cfg(target_arch = "wasm32")]

@@ -1502,3 +1502,39 @@ fn a_walked_roll_stores_mode_8_a_frame_late_and_the_window_follows() {
     assert_eq!(keyed, Some(1 + 3), "the init keys the field off at T + 3");
     assert_eq!(first, Some(1 + 7), "the entity first ticks at T + 7");
 }
+
+/// The store lead counts game frames, not vsyncs: at step `3` the roll's
+/// next frame opens three vsyncs on, so the window and the entity's first
+/// tick follow it (`karisto_sol_pre_encounter`: roll on vsync `36`, mode `8`
+/// from `39`, the battle-start cue on `46`).
+#[test]
+fn the_store_lead_waits_for_the_next_game_frame() {
+    use crate::world::encounters::INTRO_STORE_LEAD_TICKS;
+    use legaia_engine_battle::encounter::EncounterRoll;
+
+    let mut world = World::new();
+    let mut session = legaia_engine_battle::encounter::EncounterSession::new(
+        legaia_engine_battle::encounter::EncounterTracker::new(
+            legaia_engine_battle::encounter::EncounterTable::default(),
+        ),
+    );
+    session.trigger_with(EncounterRoll {
+        formation_id: 3,
+        row_index: 0,
+        roll_q8: 0,
+    });
+    world.set_encounter_session(Some(session));
+    // A world-map roll: its tick's encounter clock has already run.
+    world.encounters.intro_store_lead = INTRO_STORE_LEAD_TICKS - 1;
+    world.clock.game_tick_live = true;
+    let mut first = None;
+    for t in 1..20u32 {
+        world.clock.game_tick_fired = t % 3 == 0;
+        world.tick_encounter();
+        if first.is_none() && world.battle.intro.is_some() {
+            first = Some(t);
+        }
+    }
+    // The store's frame opens on tick 3; the entity first ticks seven on.
+    assert_eq!(first, Some(3 + 7));
+}

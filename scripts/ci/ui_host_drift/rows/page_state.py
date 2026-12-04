@@ -15,6 +15,43 @@ from ui_host_drift.roots import REPO
 # - `before`: `source` must appear in `path`, ahead of the first `then`.
 PAGE_STATE_RULES = [
     {
+        "what": "a stopped view hands the overlay canvas back to the DOM stack",
+        "path": REPO / "site/js/play-app.js",
+        "kind": "contains",
+        "source": "if (this.menuOverlay) this.menuOverlay.style.visibility = '';",
+        "why": "a frame carrying `over` screen primitives composites the 2D layer "
+        "into GL and hides its canvas, and a party wipe's held black is such a "
+        "frame: the title the wipe lands on painted a hidden canvas, black for "
+        "as long as it stood",
+    },
+    {
+        "what": "the frame a party wipe quits on draws nothing after the hand-over",
+        "path": REPO / "site/js/play-view-frame.js",
+        "kind": "contains",
+        "source": "if (handedOver) return false;",
+        "why": "the quit arrives inside the frame's ticks, and the draw that "
+        "followed composited the layers into GL once more and hid the canvas "
+        "the title was about to paint",
+    },
+    {
+        "what": "the title a party wipe lands on paints in the frame the hold resolved on",
+        "path": REPO / "site/_content/play.html",
+        "kind": "contains",
+        "source": "if (afterWipe) frame();",
+        "why": "the first paint waited for the next animation frame, so the page "
+        "showed the held black on the frame the window draws the title under "
+        "its full white wash",
+    },
+    {
+        "what": "the title a party wipe lands on starts no publisher logos",
+        "path": REPO / "site/_content/play.html",
+        "kind": "contains",
+        "source": "runBootTitle(onTitleOutcome, { afterWipe: true });",
+        "why": "the logo stage replaces the front end the engine has just opened "
+        "on its menu rows under the entry wash, so the page played the three "
+        "logos and then the boot's own Press Start title, with no wash",
+    },
+    {
         "what": "the renderer hands the winding back with the cull",
         "path": REPO / "site/js/webgl-tmd.js",
         "kind": "contains",

@@ -116,7 +116,12 @@ impl BakaFight {
             && self.cabinet.state() == crate::baka_cabinet::ST_OPPONENT_INSTALL
         {
             if self.install_wait == 0 {
-                self.install_wait = super::OPPONENT_INSTALL_LOAD_VSYNCS;
+                self.installs_held += 1;
+                self.install_wait = if self.installs_held > 1 {
+                    super::NEXT_OPPONENT_INSTALL_LOAD_VSYNCS
+                } else {
+                    super::OPPONENT_INSTALL_LOAD_VSYNCS
+                };
             }
             self.install_wait -= 1;
             if self.install_wait > 0 {
@@ -159,7 +164,7 @@ impl BakaFight {
         };
         let ran = self.cabinet.state();
         let out = self.frame_tick(edge, held, pot, step);
-        self.end_frame();
+        self.end_frame(ran);
         if self.install_load_hold
             && ran == crate::baka_cabinet::ST_CLEAR_B
             && self.cabinet.state() == crate::baka_cabinet::ST_CLEAR_C
@@ -185,8 +190,10 @@ impl BakaFight {
     /// The frame driver's pacing tail on the frame just run: a line the
     /// frame cued opens the polls' window, the frame's work is priced
     /// ([`super::pacing::frame_work`]) under it, and the law reads the step
-    /// the next frame runs on and how long this one spans.
-    fn end_frame(&mut self) {
+    /// the next frame runs on and how long this one spans. `ran` is the
+    /// cabinet state the frame opened in: the arm that did the frame's work,
+    /// whatever state it stored on its way out.
+    fn end_frame(&mut self, ran: u32) {
         if let Some(xa) = self.chrome_frame.xa {
             self.pacer.cue_xa(xa.dur);
         }
@@ -195,7 +202,7 @@ impl BakaFight {
             .iter()
             .map(|(_, f)| f.passes.len())
             .sum();
-        let work = super::pacing::frame_work(self.cabinet.state(), passes as u32);
+        let work = super::pacing::frame_work(ran, passes as u32);
         let cost = self.pacer.frame_cost(work);
         let span = self.pacer.end_frame(cost, self.step_floor);
         if let Some(p) = self.retail_pad.as_mut() {

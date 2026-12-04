@@ -591,11 +591,13 @@ impl BattleHud {
     /// [`Self::hold_combo`] on the battle-frame clock. The flag a module
     /// raises is answered by the readout pass in the **next** pass's
     /// prologue (`FUN_801E805C`, `lbu v0,-0x49B4(s0)` at `0x801E8068`, called
-    /// from the action SM's head), and the records it spawns there take their
-    /// first glide step on the pass after, so a let-go cluster opens two
-    /// battle frames after the frame that released it: on the `0x82` film's
-    /// retail frames the rows stand at `x = 284` on arm 13's fourth pass,
-    /// where an open on the release frame put them there on its second.
+    /// from the action SM's head), which seats the records at seat A; they
+    /// take their first glide step on the pass after. So a let-go cluster
+    /// opens on the battle frame after the frame that released it. On the
+    /// `0x82` film, paired on retail's frame steps, the `DAMAGE` word stands
+    /// at `x = 288` on the same pass of arm 13 on both sides; opened a frame
+    /// later, the port's stood there a pass behind retail's (`x = 287`
+    /// against retail's landed `249`) and arm 13 read `.991` for `.998`.
     pub fn hold_combo_at(&mut self, held: bool, frame: u64) {
         if held || !self.combo_held {
             self.pending_release = None;
@@ -603,7 +605,7 @@ impl BattleHud {
             return;
         }
         let released = *self.pending_release.get_or_insert(frame);
-        if frame > released + 1 {
+        if frame > released {
             self.pending_release = None;
             self.hold_combo(false);
         }

@@ -1,0 +1,814 @@
+//! A battle frame's CPU work as one additive table of retail's own routines,
+//! every term a cycle count read off the retail interpreter
+//! (`psx_retail_exec::battle_cost`, `retail-exec battle-cost`) and none fitted
+//! to a film: the dispatcher's leaves by the path each primitive takes, the
+//! off-screen test by its exit, the body draw by its objects, its pose
+//! decode by the cursor's path, its clip morph by its vertices, and the
+//! frame's fixed routines by the actors they walk. Priced under
+//! `WorldToggles::battle_grounded_frame_cost` ([`frame_terms`]); the fitted
+//! leaves ([`crate::frame_clock::leaf_frame_work`]) stay the default.
+//!
+//! Where [`crate::derived_cost`] prices a class at its mean over the library
+//! (a linked triangle, a keyframe decode, a body draw), this table follows
+//! the branch: the two differ by what a fight's mix leaves of the mean, which
+//! is the per-fight offset the fitted prices and the class means both carry.
+//!
+//! Every price is in CPU cycles on PCSX-Redux's clock (two an instruction,
+//! one a data access), interrupts out; [`with_interrupts`] adds those.
+//! `docs/subsystems/battle-stage-camera.md` ("The grounded table") has the
+//! per-term error against the interpreter.
+//!
+//! REF: FUN_80043390, FUN_80044798, FUN_80048A08, FUN_8004998C, FUN_800495C8
+//! REF: FUN_80049858, FUN_80028158, FUN_801D02C0, FUN_8002519C, FUN_80046A20
+//! REF: FUN_8001ADA4, FUN_80021DF4, FUN_800480D8, FUN_8004DA00, FUN_801E0080
+//! REF: FUN_80016B6C, FUN_80025EEC
+
+use crate::derived_cost::{self as dc, DerivedUnits};
+
+/// One leaf of the per-primitive dispatcher by the path a primitive takes
+/// through its loop pass (loop head to the `bgtz t3` back edge), the
+/// off-screen test `FUN_80044798`'s instructions left out of the two paths
+/// that run it. `0` where the leaf has no such path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeafPaths {
+    /// Dropped by the winding test (both halves, on a quad).
+    pub winding: u16,
+    /// Past the winding test, dropped under the near floor.
+    pub near: u16,
+    /// Dropped by the off-screen test, less the test's instructions.
+    pub off_screen: u16,
+    /// Linked past the off-screen test, less the test's instructions.
+    pub linked_tested: u16,
+    /// Linked on a leaf (or under a word) that runs no off-screen test.
+    pub linked: u16,
+}
+
+const fn paths(
+    winding: u16,
+    near: u16,
+    off_screen: u16,
+    linked_tested: u16,
+    linked: u16,
+) -> LeafPaths {
+    LeafPaths {
+        winding,
+        near,
+        off_screen,
+        linked_tested,
+        linked,
+    }
+}
+
+/// The leaves in [`dc::LEAF_COSTS`]' order (kinds `12..=17`, kind 18 on
+/// banks 1 and 2, kind 19 on banks 1 and 2). Each path is one cycle count:
+/// over the film states' frames (`retail-exec battle-cost --mode primhist`,
+/// `195` states, three frames each, about `2.5` million primitives) every
+/// pass of a leaf lands on its path's count plus the test's exit, to the
+/// cycle. Kind 19's bank-1 leaf runs the test under a word carrying `0x40`
+/// (the backdrop's) and links at `223` without it.
+pub const LEAF_PATHS: [LeafPaths; 10] = [
+    paths(69, 127, 0, 0, 152),
+    paths(93, 144, 0, 0, 169),
+    paths(63, 137, 161, 184, 0),
+    paths(92, 121, 200, 223, 0),
+    paths(68, 140, 164, 187, 0),
+    paths(92, 120, 142, 215, 0),
+    paths(68, 152, 176, 199, 0),
+    paths(68, 146, 170, 193, 0),
+    paths(92, 125, 139, 243, 223),
+    paths(92, 125, 0, 0, 207),
+];
+
+/// What a quad costs over its leaf's path when its first half fails the
+/// winding test and its second decides (`mfc2` / `and` / the branch at
+/// `0x8004565C..0x80045668` on kind 19, three instructions).
+pub const QUAD_SECOND_HALF_CYCLES: u32 = 6;
+/// The loop's back edge and its delay slot, which close every pass outside
+/// the leaf's own count.
+pub const PRIM_BACK_EDGE_CYCLES: u32 = 4;
+/// A linked quad of the tessellating leaf `0x80045BB4` (sixteen `GT3`),
+/// and one it drops.
+pub const SPLIT_QUAD_LINKED_CYCLES: u32 = 4890;
+/// See [`SPLIT_QUAD_LINKED_CYCLES`].
+pub const SPLIT_QUAD_DROPPED_CYCLES: u32 = 160;
+
+/// How a primitive leaves its leaf, with what decides its cycles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LeafPath {
+    Winding,
+    Near,
+    /// Dropped by the off-screen test after `test` instructions of it.
+    OffScreen {
+        test: u32,
+    },
+    /// Linked, past `test` instructions of the off-screen test if the leaf
+    /// ran it.
+    Linked {
+        test: Option<u32>,
+    },
+}
+
+/// The off-screen test `FUN_80044798` on four screen corners in the order
+/// it reads them (`s3`'s corner, then `SXY0..SXY2`): whether it rejects the
+/// primitive, and the instructions it ran. It tests one edge at a time and
+/// leaves an edge's test at the first corner inside it:
+///
+/// | Exit | Instructions |
+/// |---|---|
+/// | every `y < 0` | `25` |
+/// | every `y >= 240` | `26 + 2k` |
+/// | every `x <= 0` | `36 + 2(k + m)` |
+/// | every `x >= 320` | `39 + 2(k + m + p)` |
+/// | on screen | `30 + 2(k + m + p + q)` |
+///
+/// `k`, `m`, `p`, `q` are the one-based corners that end each edge's test.
+/// So a primitive off the top costs `50` cycles of test and one off the
+/// right edge `90` to `114`: a stage whose off-screen primitives leave by
+/// the right edge costs a third more a primitive than one whose leave by
+/// the top.
+///
+/// REF: FUN_80044798
+pub fn off_screen_test(c: [(i32, i32); 4]) -> (bool, u32) {
+    let first = |f: &dyn Fn(&(i32, i32)) -> bool| c.iter().position(f).map(|i| i as u32 + 1);
+    let Some(k) = first(&|p| p.1 >= 0) else {
+        return (true, 25);
+    };
+    let Some(m) = first(&|p| p.1 < 0xF0) else {
+        return (true, 26 + 2 * k);
+    };
+    let Some(p) = first(&|p| p.0 > 0) else {
+        return (true, 36 + 2 * (k + m));
+    };
+    let Some(q) = first(&|p| p.0 < 0x140) else {
+        return (true, 39 + 2 * (k + m + p));
+    };
+    (false, 30 + 2 * (k + m + p + q))
+}
+
+/// The instructions of the shortest pass through the test.
+const TEST_PASS_MIN: u32 = 38;
+
+/// One primitive's loop pass on leaf row `row` ([`dc::leaf_row`]), back edge
+/// in. `second_half` is a quad the second half's winding kept.
+pub fn leaf_pass_cycles(row: usize, path: LeafPath, second_half: bool) -> u32 {
+    let l = &LEAF_PATHS[row.min(LEAF_PATHS.len() - 1)];
+    let half = if second_half {
+        QUAD_SECOND_HALF_CYCLES
+    } else {
+        0
+    };
+    PRIM_BACK_EDGE_CYCLES
+        + match path {
+            LeafPath::Winding => u32::from(l.winding),
+            LeafPath::Near => u32::from(l.near),
+            LeafPath::OffScreen { test } => u32::from(l.off_screen) + 2 * test + half,
+            LeafPath::Linked { test: Some(test) } if l.linked_tested != 0 => {
+                u32::from(l.linked_tested) + 2 * test + half
+            }
+            LeafPath::Linked { .. } if l.linked != 0 => u32::from(l.linked) + half,
+            // A leaf that always tests, asked without one: its shortest pass.
+            LeafPath::Linked { .. } => u32::from(l.linked_tested) + 2 * TEST_PASS_MIN + half,
+        }
+}
+
+/// A dispatcher call (one object) and one of its primitive groups, outside
+/// the leaves' passes: the call's register save and colour set-up, the
+/// group head and the leaf's entry. `253` and `116` on every frame read, the
+/// calls and groups of a frame to within `30` cycles.
+pub const DISPATCH_CALL_CYCLES: u32 = 253;
+/// See [`DISPATCH_CALL_CYCLES`].
+pub const DISPATCH_GROUP_CYCLES: u32 = 116;
+
+/// The per-actor draw `FUN_80048A08` outside the dispatcher, its pose
+/// decode, its clip morph and its shadow's build: fixed (with the two matrix
+/// helpers it always calls), an object of the stream, and more for a party
+/// seat's object (the three equipment-range tests a seat under `3` runs,
+/// `0x80048C0C..0x80048D64`). `3072` calls over the film states read this
+/// line at rms `82` cycles.
+pub const BODY_DRAW_CYCLES: u32 = 277 + 252 + 153;
+/// See [`BODY_DRAW_CYCLES`].
+pub const BODY_DRAW_OBJECT_CYCLES: u32 = 296;
+/// See [`BODY_DRAW_CYCLES`].
+pub const BODY_DRAW_PARTY_OBJECT_CYCLES: u32 = 79;
+/// The three axis rotations the draw composes an object's matrix with, each
+/// called only for a non-zero angle of the decoded pose (`beq a0,zero` at
+/// `0x80048DEC` / `0x80048E0C` / `0x80048E2C`): `FUN_800461A4` (x),
+/// `FUN_8004629C` (y), `FUN_8004638C` (z).
+pub const BODY_ROTATE_CYCLES: [u32; 3] = [126, 122, 134];
+/// What a ghost's draw costs over a body's (the `+0x10 & 0x800000` depth
+/// bias either side of each object's call).
+pub const GHOST_DRAW_CYCLES: u32 = 173;
+/// A body's ground shadow outside its build and its links: the draw's own
+/// branch and its two matrix helpers. The build itself is the ring
+/// builder's shape-`0` call on `24` columns
+/// ([`SHADOW_BUILD_CYCLES`]), made whether or not the disc is then linked.
+pub const SHADOW_DRAW_CYCLES: u32 = 104 + 44 + 23;
+/// See [`SHADOW_DRAW_CYCLES`]: `786 + 291 * 24`, `7768` on every call read.
+pub const SHADOW_BUILD_CYCLES: u32 = 7768;
+
+/// The clip-morph pair a draw always runs (`FUN_800495C8` before it,
+/// `FUN_80049858` after) on an entry that names no lane.
+pub const MORPH_IDLE_CYCLES: u32 = 147 + 81;
+/// The pair on an entry with lanes: fixed, a lane, a record and a vertex
+/// (the blend's save and delta, the restore's copy). `286` morphing draws
+/// read the blend at rms `17` cycles and the restore exactly. A morphing
+/// body costs `1` to `18` hblanks a frame by its vertex count, whatever the
+/// lane's weight.
+pub const MORPH_CYCLES: (u32, u32, u32, u32) = (166 + 81, 94 + 28, 72 + 45, 117 + 56);
+
+/// The clip-morph pair for a draw whose entry names `lanes` lanes of
+/// `records` records and `verts` vertices in all.
+pub const fn morph_cycles(lanes: u32, records: u32, verts: u32) -> u32 {
+    if lanes == 0 {
+        return MORPH_IDLE_CYCLES;
+    }
+    MORPH_CYCLES.0 + MORPH_CYCLES.1 * lanes + MORPH_CYCLES.2 * records + MORPH_CYCLES.3 * verts
+}
+
+/// The pose decode `FUN_8004998C` on a cursor that stands on a keyframe
+/// (fixed, an object) and between two. `1201` and `1871` calls over the film
+/// states read the lines at rms `14` and `117` cycles.
+pub const DECODE_KEYFRAME_CYCLES: (u32, u32) = (397, 185);
+/// See [`DECODE_KEYFRAME_CYCLES`].
+pub const DECODE_TWEEN_CYCLES: (u32, u32) = (434, 544);
+
+/// One pose decode of a stream of `objects` at `cursor` (12.4).
+pub const fn decode_cycles(objects: u32, cursor: u16) -> u32 {
+    let (fixed, each) = if cursor & 0xF == 0 {
+        DECODE_KEYFRAME_CYCLES
+    } else {
+        DECODE_TWEEN_CYCLES
+    };
+    fixed + each * objects
+}
+
+/// One call of `FUN_80048A08` outside its dispatcher calls, its decode and
+/// its shadow's build: a body's or a ghost's.
+pub fn body_draw_cycles(
+    objects: u32,
+    party: bool,
+    rotations: [u32; 3],
+    ghost: bool,
+    morph: u32,
+) -> u32 {
+    BODY_DRAW_CYCLES
+        + objects
+            * (BODY_DRAW_OBJECT_CYCLES
+                + if party {
+                    BODY_DRAW_PARTY_OBJECT_CYCLES
+                } else {
+                    0
+                })
+        + rotations[0] * BODY_ROTATE_CYCLES[0]
+        + rotations[1] * BODY_ROTATE_CYCLES[1]
+        + rotations[2] * BODY_ROTATE_CYCLES[2]
+        + morph
+        + if ghost {
+            GHOST_DRAW_CYCLES
+        } else {
+            SHADOW_DRAW_CYCLES
+        }
+}
+
+/// The ground grid `FUN_801D02C0`: its walk of every cell and a visible
+/// cell, refit on the film states (`1528` frames, rms `1.3` hblanks), with
+/// the field render `FUN_80026CE4` that calls it (`2103` cycles on every
+/// frame that draws the grid, and `FUN_8001D058`'s `27`).
+pub const GRID_CYCLES: (u32, u32) = (151_860 + 2130, 332);
+
+/// The draw ticks `FUN_800480D8` and their ghost walks `FUN_80049348`
+/// outside the draws they make: a frame, a body drawn and a ghost drawn
+/// (rms `.4` hblanks).
+pub const DRAW_TICKS_CYCLES: (u32, u32, u32) = (2814, 1249, 42);
+
+/// The actor tick pass `FUN_8002519C` with the per-actor tick
+/// `FUN_80047430` and everything under it but the move-VM parts: a seated
+/// battle actor and a party seat (the facial animator and the mesh-variant
+/// swap a seat under `3` runs), over the action state's fixed part
+/// ([`state_fixed_cycles`]). Rms `.9` hblanks over the film states.
+pub const TICK_PASS_CYCLES: (u32, u32) = (2923, 5020);
+/// The battle frame driver `FUN_80046A20` (the menu and action state
+/// machines, the status sweeps): a seated actor and a party seat, over the
+/// action state's fixed part. Rms `.9` hblanks; priced at one fixed part for
+/// every state it read `2.1`, the action state machine's arms costing from
+/// `1800` cycles (the capture band, whose module's own tick is not in the
+/// driver) to `19000` (state `0x0C`).
+pub const DRIVER_CYCLES: (u32, u32) = (1245, 900);
+
+/// The fixed part of the tick pass and of the frame driver on action state
+/// `state` (`ctx[+7]` as the frame opens), `(tick pass, driver)`: each
+/// routine's cycles on the film states' frames less its actors' and party
+/// seats' shares, by state; the strike's return `0x20` and the Done band
+/// `0x50` / `0x51` from states written inside six films (the library's
+/// `0x51` states stand before a cast, on an idle Done band). A state no
+/// state stands on takes the strike states' parts.
+pub const fn state_fixed_cycles(state: u8) -> (u32, u32) {
+    match state {
+        0x00 => (879, 1011),
+        0x0A => (907, 3540),
+        0x0C => (1736, 19_118),
+        0x1E => (3116, 6779),
+        0x1F => (3324, 6888),
+        0x20 => (2700, 7970),
+        0x28 => (1693, 12_941),
+        0x29 => (2182, 6229),
+        0x2B => (1991, 6703),
+        0x3C => (2015, 10_299),
+        0x3D => (2030, 5786),
+        0x50 => (1612, 9126),
+        0x51 => (1900, 8100),
+        0x6E => (1733, 6096),
+        0x70 => (339, 1772),
+        _ => (3116, 6779),
+    }
+}
+/// The actor render's five list walks `FUN_8001ADA4` outside the draws they
+/// call: a frame and a move-VM part's node at the draw (rms `1.6` hblanks).
+pub const LIST_WALK_CYCLES: (u32, u32) = (3299, 2162);
+/// A live move-VM part's tick `FUN_80021DF4` with the ops it runs, at the
+/// mean, and a part the frame's ticks spawn (a hit's spawner part builds its
+/// twelve children in one tick of `28000` cycles). Rms `.9` hblanks a frame,
+/// the op mix; without the spawn term `2.5`.
+pub const PART_TICK_CYCLES: u32 = 1074;
+/// The model draw's morph stage on a part whose `+0x10 & 0x1000` gate is up
+/// (`FUN_8001ADA4` `0x8001B43C..0x8001B448`): a `FUN_8001C604` call an
+/// object of its mesh, a vertex it copies to scratch, and a vertex of every
+/// armed lane's records it blends through `FUN_8005B038`, whatever the lane
+/// weighs. `(call, copied vertex, blended vertex)`: the field frames' own
+/// reading of the same routine (`235..404` a call, `22` and `61` a vertex,
+/// `docs/tooling/retail-frame-cost.md`). Frost Breath's breath meshes run it
+/// on the strike's return frames, inside the list walk's own cycles.
+pub const MORPH_STAGE_CYCLES: (u32, u32, u32) = (320, 22, 61);
+/// See [`PART_TICK_CYCLES`].
+pub const PART_SPAWN_CYCLES: u32 = 2087;
+/// The frame handler `FUN_80025EEC` and the master driver `FUN_80016444`
+/// outside every routine above, with the pacer `FUN_80016B6C` up to the
+/// `VSync` its mark stands at: the ring entry less every part timed, on the
+/// unclamped frames.
+pub const FRAME_BASE_CYCLES: u32 = 10_500;
+/// The battle template's tick `FUN_8004DA00` by the packets it links: fixed,
+/// a packet, and more a packet past [`TEMPLATE_KNEE_PACKETS`] (a roster
+/// panel's numerals cost more than a plaque's glyphs). Rms `.23` hblanks
+/// over the film states' frames, `0..=211` packets; one price a packet read
+/// `.54`, a hblank under on an arts frame's two plaques.
+pub const TEMPLATE_CYCLES: (u32, u32, u32) = (1384, 231, 78);
+/// See [`TEMPLATE_CYCLES`].
+pub const TEMPLATE_KNEE_PACKETS: u32 = 85;
+/// The tick with nothing to link.
+pub const TEMPLATE_FLOOR_CYCLES: u32 = 735;
+
+/// The CD interrupts a frame takes while the side-band applier's stage
+/// `ctx[+0x276]` is up (the turn pick's read of the next seat's slot, which
+/// the Done band `0x51` waits out): the `--cd-trace` recordings of the arts
+/// films hold `363` such frames, `184` of them with sectors arriving (`4.6`
+/// interrupts a frame at `1.63` hblanks each, the data ready interrupt and
+/// its sector copy), the rest inside the read's seek. The mean over the
+/// stage, a frame: `2.33` interrupts, `3.8` hblanks. Recordings of two
+/// strikes with states inside their Done band read the same frames `8`
+/// hblanks over the interpreter's work plus the blanks' interrupts.
+pub const SIDE_BAND_READ_IRQ_CYCLES: u64 = 8160;
+
+/// The effect walker `FUN_801E0080`: its call, a first-pass sweep, a live
+/// child's step, its draw, a retired child's visit and each advance of its
+/// overrun, exact on every frame read.
+pub const WALKER_CYCLES: (u32, u32) = (3169, 4242);
+/// See [`WALKER_CYCLES`].
+pub const CHILD_STEP_CYCLES: u32 = 150;
+/// See [`WALKER_CYCLES`].
+pub const CHILD_DRAW_CYCLES: u32 = 665;
+/// See [`WALKER_CYCLES`].
+pub const CHILD_OVERRUN_CYCLES: (u32, u32) = (21, 149);
+
+/// What a kind-4 node's quad costs through the dispatcher: a kind-19 link
+/// with no off-screen test.
+pub const KIND4_QUAD_CYCLES: u32 = 223 + PRIM_BACK_EDGE_CYCLES;
+
+/// The interrupts a frame's ring entry holds besides its work, on
+/// PCSX-Redux: what the recording's entry runs over the interpreter's
+/// interrupt-free run of the same frame. A frame takes `9.3` hblanks of its
+/// own, `11` more once it reaches the first vertical blank of its window and
+/// `13` at each blank after it: over the library-state frames of the arts,
+/// strike and enemy films the entry runs `20.2` over the interpreter with
+/// one blank inside (`99` frames) and `33.4` with two (`253`, sd `2.7`),
+/// flat between the steps, and over every frame of those recordings (bar
+/// a handful of strays) no entry stands in `252..=262` or in `514..=526`:
+/// the two blanks land
+/// `252` and `514` hblanks into the window and their handlers take the
+/// gaps' widths. The level under the steps moves with the fight (`18.2` on
+/// the strikes' one-blank frames, `21.6` on the enemy casts'), which the
+/// table does not read: the blank's handler runs the sound driver's tick.
+pub const FRAME_IRQ_CYCLES: u64 = 19_960;
+/// See [`FRAME_IRQ_CYCLES`]: the first blank's handler, and a later one's.
+pub const VBLANK_IRQ_CYCLES: (u64, u64) = (23_609, 27_902);
+/// The hblanks into the window the first two vertical blanks land on, and
+/// the blanks' period after them.
+pub const VBLANK_HBLANKS: (u64, u64) = (252, 514);
+/// See [`VBLANK_HBLANKS`].
+pub const VBLANK_PERIOD_HBLANKS: u64 = 263;
+
+/// `hblanks` of PCSX-Redux's clock in cycles.
+const fn cycles_of(hblanks: u64) -> u64 {
+    hblanks * dc::PCSX_CYCLES_PER_HBLANK_NUM / dc::PCSX_CYCLES_PER_HBLANK_DEN
+}
+
+/// `work` cycles with the interrupts the frame takes: its own, and a blank's
+/// each time the running total reaches one.
+pub fn with_interrupts(work: u64) -> u64 {
+    let mut total = work + FRAME_IRQ_CYCLES;
+    let mut n = 0;
+    loop {
+        let (at, handler) = match n {
+            0 => (VBLANK_HBLANKS.0, VBLANK_IRQ_CYCLES.0),
+            _ => (
+                VBLANK_HBLANKS.1 + VBLANK_PERIOD_HBLANKS * (n - 1),
+                VBLANK_IRQ_CYCLES.1,
+            ),
+        };
+        if total < cycles_of(at) {
+            return total;
+        }
+        total += handler;
+        n += 1;
+    }
+}
+
+/// What the scene host's census counts for this table beside
+/// [`DerivedUnits`]' own fields, as cycles where the census holds what
+/// decides them (a draw's objects and angles, a decode's cursor).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GroundedCounts {
+    /// `FUN_80048A08` outside its dispatcher calls, decodes and shadow
+    /// builds, over every body and ghost drawn ([`body_draw_cycles`]).
+    pub draw_cycles: u32,
+    /// The draws' pose decodes ([`decode_cycles`]).
+    pub decode_cycles: u32,
+    /// Ground-shadow builds: one a body drawn outside the ghost walk.
+    pub shadow_builds: u32,
+    /// Ghosts drawn.
+    pub ghost_draws: u32,
+}
+
+/// What the world counts for this table.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GroundedWorld {
+    /// The battle's action state as the frame opens (`ctx[+7]`).
+    pub action_state: u8,
+    /// Seated battle actors (each one's tick `FUN_80047430`).
+    pub actors: u32,
+    /// Party seats among them.
+    pub party: u32,
+    /// Live move-VM parts.
+    pub parts: u32,
+    /// Of them, the parts born since the last priced pass.
+    pub spawned: u32,
+    /// The morph stage over the parts whose gate is up: its calls (an
+    /// object of each such part's mesh), the vertices it copies and the
+    /// vertices its armed lanes blend ([`MORPH_STAGE_CYCLES`]).
+    pub morph_stage: [u32; 3],
+
+    /// Packets the template tick links.
+    pub hud_packets: u32,
+    /// The side-band applier's stage is up: a data read is in flight
+    /// ([`SIDE_BAND_READ_IRQ_CYCLES`]).
+    pub side_band_read: bool,
+    /// The walker's branches since the last priced pass.
+    pub walker: crate::frame_clock::EffectWalkCounts,
+    /// Cycles the caller holds of its own: an art commit's `"ME"` decode,
+    /// the scanline wash.
+    pub extra_cycles: u64,
+}
+
+/// A frame's grounded price by term, in cycles.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GroundedTerms {
+    /// The leaves' passes.
+    pub prims: u64,
+    /// Dispatcher calls and groups.
+    pub dispatch: u64,
+    /// The body and ghost draws outside the dispatcher.
+    pub draws: u64,
+    /// Their pose decodes.
+    pub decodes: u64,
+    /// The ring builder: shadows and effect nodes, and the sprite arm.
+    pub builds: u64,
+    /// The ground grid.
+    pub grid: u64,
+    /// The weapon trails' sweeps and bands, the other swept bands' packets.
+    pub trails: u64,
+    /// A sinking body's floor-clipped walk.
+    pub floor: u64,
+    /// The tick pass and the battle frame driver.
+    pub ticks: u64,
+    /// The list walks, the draw ticks and the move-VM parts.
+    pub lists: u64,
+    /// The effect walker.
+    pub walker: u64,
+    /// The template tick.
+    pub hud: u64,
+    /// The handler and the pacer.
+    pub base: u64,
+    /// The caller's own cycles.
+    pub extra: u64,
+    /// The interrupts ([`with_interrupts`]).
+    pub irqs: u64,
+}
+
+impl GroundedTerms {
+    /// The frame's work, interrupts out.
+    pub fn work(&self) -> u64 {
+        self.prims
+            + self.dispatch
+            + self.draws
+            + self.decodes
+            + self.builds
+            + self.grid
+            + self.trails
+            + self.floor
+            + self.ticks
+            + self.lists
+            + self.walker
+            + self.hud
+            + self.base
+            + self.extra
+    }
+    /// The ring entry this price reads, in hblanks.
+    pub fn hblanks(&self) -> u16 {
+        dc::hblanks(self.work() + self.irqs).min(u64::from(u16::MAX)) as u16
+    }
+    /// The terms in the recorder's column order.
+    pub fn columns(&self) -> [u64; 15] {
+        [
+            self.prims,
+            self.dispatch,
+            self.draws,
+            self.decodes,
+            self.builds,
+            self.grid,
+            self.trails,
+            self.floor,
+            self.ticks,
+            self.lists,
+            self.walker,
+            self.hud,
+            self.base,
+            self.extra,
+            self.irqs,
+        ]
+    }
+}
+
+/// The effect walker's branches at their own cycles.
+pub fn walker_cycles(w: &crate::frame_clock::EffectWalkCounts) -> u64 {
+    let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
+    u64::from(WALKER_CYCLES.0)
+        + c(w.live_sweeps.max(1), WALKER_CYCLES.1)
+        + c(w.masters, dc::WALKER_MASTER_CYCLES)
+        + c(w.spawns, dc::WALKER_SPAWN_CYCLES)
+        + c(w.child_waits + w.advances, CHILD_STEP_CYCLES)
+        + c(w.overruns, CHILD_OVERRUN_CYCLES.1)
+        + c(w.drawn, CHILD_DRAW_CYCLES)
+}
+
+/// The template tick for `packets` linked packets.
+pub fn template_cycles(packets: u32) -> u64 {
+    if packets == 0 {
+        return u64::from(TEMPLATE_FLOOR_CYCLES);
+    }
+    u64::from(TEMPLATE_CYCLES.0)
+        + u64::from(packets) * u64::from(TEMPLATE_CYCLES.1)
+        + u64::from(packets.saturating_sub(TEMPLATE_KNEE_PACKETS)) * u64::from(TEMPLATE_CYCLES.2)
+}
+
+/// The streak ribbon `FUN_801E1D98`: `(a call, a packet it links)` in
+/// cycles, its BIOS `rand()` draws inside (seven words with the bottom
+/// segment's packet, four with each one above it, `55` cycles a draw). The
+/// interpreter reads a frame's calls at exactly `758 * calls + 472 * packets`
+/// on Thunder Blast's bolts (`battle_jou_theeder_v3_thunder_blast_mid_cast`,
+/// twelve calls over `48`, `40` and `36` packets, eight over `28`) and
+/// Thunder Burst's (`battle_jou_viguro_v3_thunder_burst_mid_cast`, sixteen
+/// over `52` and `56`, twelve over `44`). A ribbon priced as linked
+/// triangles stood at two fifths of that, `7.6` hblanks short on a
+/// twelve-bolt frame.
+pub const RIBBON_CYCLES: (u32, u32) = (758, 472);
+
+/// A census-priced battle frame on this table.
+pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
+    let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
+    let g = &u.grounded;
+    // The streak ribbon's calls and packets at its own law; the swept
+    // bands that are neither a weapon trail's nor a ribbon's (the move-FX
+    // afterimage) keep a linked triangle's price a packet.
+    let other_bands = u
+        .trail_packets
+        .saturating_sub(u.weapon_trail_packets)
+        .saturating_sub(u.ribbon_packets);
+    let mut t = GroundedTerms {
+        prims: u64::from(u.prims.path_cycles),
+        dispatch: c(u.objects, DISPATCH_CALL_CYCLES) + c(u.prims.groups, DISPATCH_GROUP_CYCLES),
+        draws: u64::from(g.draw_cycles),
+        decodes: u64::from(g.decode_cycles),
+        builds: c(g.shadow_builds, SHADOW_BUILD_CYCLES)
+            + u64::from(u.effect_build_cycles)
+            + c(u.sprite_builds, dc::SPRITE_ARM_CYCLES),
+        grid: match u.grid_cells {
+            Some(cells) => u64::from(GRID_CYCLES.0) + c(cells, GRID_CYCLES.1),
+            None => 0,
+        },
+        trails: u64::from(u.trail_sweep_cycles)
+            + c(u.weapon_trail_packets / 2, dc::TRAIL_BAND_CYCLES)
+            + c(u.ribbon_calls, RIBBON_CYCLES.0)
+            + c(u.ribbon_packets, RIBBON_CYCLES.1)
+            + c(other_bands, dc::TRI_LINKED_CYCLES),
+        floor: dc::floor_walk_cycles(u),
+        ticks: {
+            let (tick, driver) = state_fixed_cycles(w.action_state);
+            u64::from(tick + driver)
+                + c(w.actors, TICK_PASS_CYCLES.0 + DRIVER_CYCLES.0)
+                + c(w.party, TICK_PASS_CYCLES.1 + DRIVER_CYCLES.1)
+        },
+        lists: u64::from(LIST_WALK_CYCLES.0)
+            + c(w.parts, LIST_WALK_CYCLES.1)
+            + c(w.parts.saturating_sub(w.spawned), PART_TICK_CYCLES)
+            + c(w.spawned, PART_SPAWN_CYCLES)
+            + c(w.morph_stage[0], MORPH_STAGE_CYCLES.0)
+            + c(w.morph_stage[1], MORPH_STAGE_CYCLES.1)
+            + c(w.morph_stage[2], MORPH_STAGE_CYCLES.2)
+            + u64::from(DRAW_TICKS_CYCLES.0)
+            + c(u.bodies, DRAW_TICKS_CYCLES.1)
+            + c(g.ghost_draws, DRAW_TICKS_CYCLES.2),
+        walker: walker_cycles(&w.walker),
+        hud: template_cycles(w.hud_packets),
+        base: u64::from(FRAME_BASE_CYCLES),
+        extra: w.extra_cycles,
+        irqs: 0,
+    };
+    // The read's interrupts stretch the frame like its work does, so a
+    // blank can land inside them.
+    let work = t.work();
+    let read = if w.side_band_read {
+        SIDE_BAND_READ_IRQ_CYCLES
+    } else {
+        0
+    };
+    t.irqs = with_interrupts(work + read) - work;
+    t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The streak ribbon on the interpreter's own reading of Thunder
+    /// Blast's bolts: twelve calls over `36` packets cost `26088` cycles; a
+    /// swept band that is no ribbon's keeps a linked triangle's price.
+    #[test]
+    fn a_ribbon_costs_its_calls_and_packets() {
+        let mut u = DerivedUnits {
+            trail_packets: 36,
+            ribbon_calls: 12,
+            ribbon_packets: 36,
+            ..Default::default()
+        };
+        let w = GroundedWorld::default();
+        assert_eq!(frame_terms(&u, &w).trails, 26088);
+        u.trail_packets = 40;
+        assert_eq!(
+            frame_terms(&u, &w).trails,
+            26088 + 4 * u64::from(dc::TRI_LINKED_CYCLES)
+        );
+    }
+
+    /// The test's exits on the runner's own counts: kind 18's off-screen
+    /// passes run `226` (top), `232` (bottom, first corner), `256` (left)
+    /// and `266` (right) cycles, its linked ones `275`.
+    #[test]
+    fn the_off_screen_test_costs_its_exit() {
+        let top = [(10, -5); 4];
+        assert_eq!(off_screen_test(top), (true, 25));
+        let bottom = [(10, 300); 4];
+        assert_eq!(off_screen_test(bottom), (true, 28));
+        let left = [(-5, 100); 4];
+        assert_eq!(off_screen_test(left), (true, 40));
+        let right = [(400, 100); 4];
+        assert_eq!(off_screen_test(right), (true, 45));
+        let on = [(100, 100); 4];
+        assert_eq!(off_screen_test(on), (false, 38));
+        let pass = |c| {
+            leaf_pass_cycles(
+                6,
+                LeafPath::OffScreen {
+                    test: off_screen_test(c).1,
+                },
+                false,
+            )
+        };
+        assert_eq!(pass(top), 226 + 4);
+        assert_eq!(pass(bottom), 232 + 4);
+        assert_eq!(pass(left), 256 + 4);
+        assert_eq!(pass(right), 266 + 4);
+        let linked = leaf_pass_cycles(6, LeafPath::Linked { test: Some(38) }, false);
+        assert_eq!(linked, 275 + 4);
+        // A corner inside an edge later in the order runs the edge's test on.
+        let late = [(100, -5), (100, -5), (100, -5), (100, 100)];
+        assert_eq!(off_screen_test(late), (false, 30 + 2 * (4 + 1 + 1 + 1)));
+    }
+
+    /// Each leaf's shortest paths, as `--mode primhist` reads them.
+    #[test]
+    fn each_leaf_runs_its_own_paths() {
+        let c = |row, path| leaf_pass_cycles(row, path, false) - PRIM_BACK_EDGE_CYCLES;
+        let off = LeafPath::OffScreen { test: 25 };
+        let on = LeafPath::Linked { test: Some(38) };
+        let bare = LeafPath::Linked { test: None };
+        assert_eq!((c(4, LeafPath::Winding), c(4, LeafPath::Near)), (68, 140));
+        assert_eq!((c(4, off), c(4, on)), (214, 263));
+        assert_eq!((c(5, off), c(5, on)), (192, 291));
+        assert_eq!((c(7, off), c(7, on)), (220, 269));
+        assert_eq!((c(8, off), c(8, on), c(8, bare)), (189, 319, 223));
+        assert_eq!((c(9, LeafPath::Winding), c(9, bare)), (92, 207));
+        assert_eq!((c(0, bare), c(1, bare)), (152, 169));
+        assert_eq!(c(2, on), 260);
+        assert_eq!(c(3, on), 299);
+        // A quad its second half keeps.
+        assert_eq!(leaf_pass_cycles(9, bare, true), 213 + 4);
+    }
+
+    #[test]
+    fn a_decode_follows_its_cursor() {
+        assert_eq!(decode_cycles(15, 0x40), 397 + 15 * 185);
+        assert_eq!(decode_cycles(15, 0x44), 434 + 15 * 544);
+    }
+
+    /// A morphing body's pair on the runner: `7108` and `3402` cycles for a
+    /// lane of `2` records and `58` vertices.
+    #[test]
+    fn a_clip_morph_costs_its_vertices() {
+        assert_eq!(morph_cycles(0, 0, 0), 228);
+        let got = i64::from(morph_cycles(1, 2, 58));
+        assert!((got - (7108 + 3402)).abs() < 200, "{got}");
+    }
+
+    #[test]
+    fn a_blank_inside_the_frame_adds_its_step() {
+        let hb = |h: u64| cycles_of(h);
+        let own = FRAME_IRQ_CYCLES;
+        let (first, later) = VBLANK_IRQ_CYCLES;
+        assert_eq!(with_interrupts(hb(100)), hb(100) + own);
+        // Reaching the first blank with the frame's own interrupts in.
+        let near = hb(252) - own - 100;
+        assert_eq!(with_interrupts(near), near + own);
+        let over = hb(252) - own + 100;
+        assert_eq!(with_interrupts(over), over + own + first);
+        // No entry stands in the gap either blank opens.
+        for h in 200..560 {
+            let e = dc::hblanks(with_interrupts(hb(h)));
+            assert!(!(253..=261).contains(&e), "{h} -> {e}");
+            assert!(!(515..=525).contains(&e), "{h} -> {e}");
+        }
+        let two = hb(600);
+        assert_eq!(with_interrupts(two), two + own + first + later);
+    }
+
+    #[test]
+    fn an_empty_frame_costs_its_fixed_routines() {
+        let t = frame_terms(&DerivedUnits::default(), &GroundedWorld::default());
+        assert_eq!(t.prims + t.dispatch + t.draws + t.grid, 0);
+        assert_eq!(t.hud, u64::from(TEMPLATE_FLOOR_CYCLES));
+        // An arts frame's two plaques, a strike's HUD, a party-wide cast's.
+        assert_eq!(template_cycles(34), 1384 + 34 * 231);
+        assert_eq!(template_cycles(160), 1384 + 160 * 231 + 75 * 78);
+        let read = frame_terms(
+            &DerivedUnits::default(),
+            &GroundedWorld {
+                side_band_read: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(read.irqs, t.irqs + SIDE_BAND_READ_IRQ_CYCLES);
+        assert!((20..30).contains(&t.hblanks()), "{}", t.hblanks());
+    }
+
+    /// A part on the morph stage costs its calls and its vertices in the
+    /// list walk: Frost Breath's breath meshes.
+    #[test]
+    fn a_morphing_part_costs_its_stage_in_the_list_walk() {
+        let u = DerivedUnits::default();
+        let rest = frame_terms(
+            &u,
+            &GroundedWorld {
+                parts: 2,
+                ..Default::default()
+            },
+        );
+        let staged = frame_terms(
+            &u,
+            &GroundedWorld {
+                parts: 2,
+                morph_stage: [2, 60, 120],
+                ..Default::default()
+            },
+        );
+        assert_eq!(staged.lists - rest.lists, 2 * 320 + 60 * 22 + 120 * 61);
+        assert_eq!(staged.prims, rest.prims);
+    }
+}

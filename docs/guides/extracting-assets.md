@@ -162,10 +162,10 @@ and export:
 `dump-obj` writes exactly one file, at the path you give it - no extension is
 appended, so name it `.obj` yourself. Every object in the TMD becomes an `o
 object_NNN_...` group inside that one file, carrying vertices *and* faces
-decoded through the Legaia-specific primitive walker. Note: `tmd info` prints a
-`psx-walk: FAIL` line on every valid Legaia TMD - that is the diagnostic
-confirming the file is the Legaia variant rather than a standard PsyQ TMD, not
-an error.
+decoded through the Legaia-specific primitive walker. Note: `tmd info` prints
+`psx-walk: n/a` on every valid Legaia TMD: the stock PsyQ walk is expected to
+fail on the Legaia variant, and it is not an error (`tmd probe` shows the
+detail).
 
 ## Monsters → glTF (opens in Blender)
 

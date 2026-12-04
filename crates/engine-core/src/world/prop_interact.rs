@@ -215,10 +215,21 @@ impl World {
             .any(|p| p.record == usize::from(record) && p.anim.flags & (ANIM_END | ANIM_HOLD) == 0)
     }
 
-    /// Seat the collision-exempt bits `+0x10 & 3` of every prop bound to
-    /// `record` (`bits` the state's), as `FUN_801CF754` / `FUN_801CF9F4`
-    /// read them: a door a state holds open stops blocking and touching. A
-    /// harness seat standing the world on a retail capture.
+    /// Seat the script's collision-exempt bit `+0x10 & 1` of every prop
+    /// bound to `record` (`bits` the state's word), as `FUN_801CF754` /
+    /// `FUN_801CF9F4` read it: a door a state holds open stops blocking and
+    /// touching. A harness seat standing the world on a retail capture.
+    ///
+    /// Bit 1 of the state's word is not seated. It is the visibility cull
+    /// `FUN_801D79E8` rewrites on every actor tick, so it says where the
+    /// camera's window stood at the save and nothing about the door: a house's
+    /// inner door reads culled while the player stands in the street, and
+    /// retail clears the bit on the frame the door's warp lands (`town01`
+    /// record 32, `0x08008882` outside, `0x08008880` from the landing on).
+    /// The port keeps no per-tick cull on a prop's word, so a seated bit 1
+    /// would never clear and the inner door stayed open to walk through.
+    ///
+    /// REF: FUN_801CF754, FUN_801CF9F4, FUN_801D79E8
     pub fn seed_object_prop_exempt(&mut self, record: usize, bits: u32) {
         for p in self
             .props
@@ -227,13 +238,13 @@ impl World {
             .values_mut()
             .filter(|p| p.record == record)
         {
-            p.cflags = (p.cflags & !3) | (bits & 3);
+            p.cflags = (p.cflags & !1) | (bits & 1);
         }
         // And on the object's channel, the copy another script's `B1` / `B2`
         // writes through: a door a state holds open is shut by the record
         // that shuts it (`B2 <id> 00`), which moves only bits its copy has.
         for c in self.object_bind_channels_mut(record) {
-            c.ctx.flags = (c.ctx.flags & !3) | (bits & 3);
+            c.ctx.flags = (c.ctx.flags & !1) | (bits & 1);
         }
     }
 
@@ -407,19 +418,59 @@ impl World {
         true
     }
 
-    /// The interact-gated prop (cupboard class) whose contact box contains the
-    /// facing compass point 64 units ahead of the player, if any - the prop
-    /// arm of retail's button-press probe (`FUN_801CF9F4` over the same actor
-    /// list the NPC arm walks). Solid interact-class props only: an exempt
-    /// (`flags & 3`) actor is skipped, an auto-touch prop fires from movement
-    /// contact instead.
-    ///
-    /// Box classes mirror the collision arm: static ±80 around the footprint
-    /// centre (the probe's moving-arm extents widen only moving-box props:
-    /// ±(0x40 + 0x20 − 0x18) = 72 around the live position).
-    ///
-    /// PORT: FUN_801CF9F4
+    /// The placed object the action button's probe posts its touch on, if
+    /// the post lands on one ([`Self::field_interact_target`]).
     pub fn field_interact_prop_anchor(&self) -> Option<(u8, u8)> {
+        match self.field_interact_target()? {
+            FieldInteractTarget::Object(anchor) => Some(anchor),
+            _ => None,
+        }
+    }
+
+    /// What a press of the action button posts its touch on: retail's
+    /// button probe `FUN_801CF9F4` as its caller reads it.
+    ///
+    /// The probe walks one actor list and box-tests every actor that is not
+    /// touch-exempt (`+0x10 & 3`) against the compass point 64 units ahead
+    /// of the player. **Every** hit overwrites the player's `+0x98` link
+    /// (`sw t3,0x98(t6)` at `0x801CFB40`), whatever its class; the word it
+    /// returns ORs `1` for a hit of the touch class (`+0x10 & 0x40020000`)
+    /// and `4` for any other (`0x801CFB44..0x801CFB60`). The caller posts on
+    /// bit `1` alone, and posts to the link (`andi v0,v0,0x1` / `lw
+    /// a0,0x98(s2)` / `jal 0x801D5B5C` at `0x801D085C..0x801D086C`). So the
+    /// touch goes to the **last** actor the point boxed once any boxed actor
+    /// was of the touch class - which need not be that one: a placed object
+    /// standing later in the list takes the post from a person the same
+    /// point boxes, touch class or not.
+    ///
+    /// The list holds the partition-1 placements in index order and the
+    /// placed objects after them
+    /// ([`Self::field_interact_probe_hit`]), so the placements' answer
+    /// stands only when no solid object boxes the point, and among objects
+    /// the last placed answers, not the nearest. An object's box is the
+    /// collision arm's: `0x50` either side of its footprint centre, or for
+    /// the moving class the probe's `0x48` around its live position.
+    ///
+    /// PORT: FUN_801CF9F4 (`0x801CFB40..0x801CFB60`, the link every hit overwrites and the class bits of the word returned)
+    // REF: FUN_801D01B0 (`0x801D085C..0x801D086C`, the post to the link)
+    pub fn field_interact_target(&self) -> Option<FieldInteractTarget> {
+        Some(match self.field_interact_link()? {
+            FieldInteractLink::Placement { slot, at } => {
+                FieldInteractTarget::Placement { slot, at }
+            }
+            FieldInteractLink::Object(i) => match self.props.colliders.get(i)?.anchor {
+                Some(anchor) if self.props.bank.props.contains_key(&anchor) => {
+                    FieldInteractTarget::Object(anchor)
+                }
+                _ => FieldInteractTarget::Unbound,
+            },
+        })
+    }
+
+    /// [`Self::field_interact_target`]'s walk: the actor the probe's link
+    /// holds once a touch-class actor was boxed, a placed object named by
+    /// its index in [`FieldPropState::colliders`](crate::world::FieldPropState).
+    pub fn field_interact_link(&self) -> Option<FieldInteractLink> {
         let slot = self.player_actor_slot? as usize;
         let actor = self.actors.get(slot).filter(|a| a.active)?;
         let ms = &actor.move_state;
@@ -427,13 +478,14 @@ impl World {
         let (dx, dz) = FIELD_FACING_PROBES[sector];
         let px = ms.world_x.saturating_add(dx) as i32;
         let pz = ms.world_z.saturating_sub(dz) as i32;
-        let mut best: Option<(i32, (u8, u8))> = None;
-        for c in &self.props.colliders {
-            if !c.solid || !c.interact || self.prop_collider_exempt(c) {
-                continue;
-            }
-            let Some(anchor) = c.anchor else { continue };
-            if !self.props.bank.props.contains_key(&anchor) {
+        // The placements come first in the list; every one the probe
+        // answers with is of the touch class.
+        let mut last = self
+            .field_interact_probe_hit()
+            .map(|(slot, at)| FieldInteractLink::Placement { slot, at });
+        let mut touch = last.is_some();
+        for (i, c) in self.props.colliders.iter().enumerate() {
+            if !c.solid || self.prop_collider_exempt(c) {
                 continue;
             }
             let ((cx, cz), half) = if c.moving_box {
@@ -441,15 +493,12 @@ impl World {
             } else {
                 (c.center, FIELD_PROP_BOX_HALF)
             };
-            let (ex, ez) = ((px - cx).abs(), (pz - cz).abs());
-            if ex < half && ez < half {
-                let d = ex * ex + ez * ez;
-                if best.is_none_or(|(bd, _)| d < bd) {
-                    best = Some((d, anchor));
-                }
+            if (px - cx).abs() < half && (pz - cz).abs() < half {
+                touch |= c.interact;
+                last = Some(FieldInteractLink::Object(i));
             }
         }
-        best.map(|(_, a)| a)
+        last.filter(|_| touch)
     }
 
     /// Step an in-flight prop record run one frame: route the dialog panel's
@@ -551,7 +600,16 @@ impl World {
             let menu_was_open = panel.menu_active();
             // The pager runs once a game frame: a frame that outlasts its step
             // credits no pager call on the vsyncs past it (`FrameClock::frame_credited`).
-            if self.clock.frame_credited {
+            // A press over a typing page is this call's own
+            // (`OwnedDialogPanel::confirm_while_typing`).
+            // On retail's pad pipeline the press is the frame's edge word,
+            // which the pager reads inside its call; the immediate pad keeps
+            // the press for the call after, the frame the pipeline costs.
+            let frame_pad = !self.toggles.immediate_pad && self.clock.game_tick_live;
+            // A call the pager's rest returns on reads no press.
+            let confirm = confirm && !self.dialog.pager_rest_blocks;
+            let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+            if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
                 panel.tick_at_auto_drawn(
                     self.clock.frame_step,
                     &mut self.dialog.auto_press,
@@ -560,7 +618,10 @@ impl World {
             }
             // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
             // confirm the player did not make.
-            let confirm = (confirm && live) || panel.take_auto_press();
+            // A press on the call that stored the wait was the typing
+            // arm's (`OwnedDialogPanel::take_wait_entered`).
+            let entered = panel.take_wait_entered() && frame_pad;
+            let confirm = (confirm && live && !typed && !entered) || panel.take_auto_press();
             if confirm {
                 self.dialog.input_consumed = true;
                 if panel.menu_active() && (!menu_was_open || !panel.picker_takes_input()) {
@@ -577,7 +638,11 @@ impl World {
                         None => id.done = true,
                     }
                     let continuation = panel.picker().map(|pk| pk.continuation);
-                    id.held_box = Some(HeldBox::after_press(panel, continuation));
+                    let held = HeldBox::after_picker_commit(panel, continuation);
+                    if held.collapses {
+                        self.dialog.pager_rest.collapse();
+                    }
+                    id.held_box = Some(held);
                     id.panel = None;
                 } else if panel.is_done() {
                     // Dismissed: resume the record just past the segment -
@@ -587,7 +652,11 @@ impl World {
                     // pager returns to SM state 0 and the script continues -
                     // unless the byte after the box parks the talk.
                     id.pc = panel.pc;
-                    id.held_box = Some(HeldBox::after_press(panel, post_page_byte(panel)));
+                    let held = HeldBox::after_press(panel, post_page_byte(panel));
+                    if held.collapses {
+                        self.dialog.pager_rest.collapse();
+                    }
+                    id.held_box = Some(held);
                     id.panel = None;
                     end_prop_talk_at_post_box_byte(&mut id);
                     dismissed = true;
@@ -596,7 +665,11 @@ impl World {
                     panel.advance_page();
                     if panel.is_done() {
                         id.pc = panel.pc;
-                        id.held_box = Some(HeldBox::after_press(panel, post_page_byte(panel)));
+                        let held = HeldBox::after_press(panel, post_page_byte(panel));
+                        if held.collapses {
+                            self.dialog.pager_rest.collapse();
+                        }
+                        id.held_box = Some(held);
                         id.panel = None;
                         end_prop_talk_at_post_box_byte(&mut id);
                         dismissed = true;

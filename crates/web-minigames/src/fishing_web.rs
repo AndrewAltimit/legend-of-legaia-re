@@ -538,6 +538,7 @@ impl LegaiaMinigames {
             _ => {}
         }
         let casts = p.persist().casts;
+        let phase = p.phase();
         // The venue's game frame, on the step its frame cost gives, as the
         // play hosts' world tick runs it.
         p.vsync(
@@ -559,6 +560,10 @@ impl LegaiaMinigames {
         // and, on the arm that bumps the cast counter, the lure landing
         // `0x204` into slot 2 (`0x801D2950`).
         let mut ring = vec![SfxRingOp::WriteSlot(1, 0x201); p.take_rod_creaks() as usize];
+        // The cast's two presses (`fishing::cast_cue`), into slot 0.
+        if let Some(id) = fishing::cast_cue(phase, p.phase()) {
+            ring.push(SfxRingOp::WriteSlot(0, id));
+        }
         // The reel's whirr on its own voice, as `World::tick_fishing` routes it.
         let (whirr_stop, whirr_key) =
             legaia_engine_fishing::fishing_actors::reel_voice_ops(&p.take_reel_voice());
@@ -861,6 +866,19 @@ impl LegaiaMinigames {
         }
         self.fishing_hud_last = draws;
         format!("[{}]", out.join(","))
+    }
+
+    /// The shore's fade-in level on a return to it, `0` with none: the
+    /// subtractive wash `PondSession::shore_fade_level` hands every host
+    /// (`FUN_80024EE4(1, 2, level * 0x010101)` in the driver's tail). The
+    /// page takes it off the pond and its HUD both, as the two play hosts do
+    /// through `World::fishing_shore_fade_push_args`: retail links the wash
+    /// ahead of the HUD, which therefore draws under it.
+    pub fn fishing_shore_fade_level(&self) -> u32 {
+        self.fishing_pond
+            .as_ref()
+            .and_then(|p| p.shore_fade_level())
+            .map_or(0, u32::from)
     }
 
     /// Whether this page can draw the HUD's sprite half itself

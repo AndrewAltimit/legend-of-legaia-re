@@ -10,7 +10,7 @@
 //! draws it ([`retired_children`]).
 
 use super::*;
-use legaia_engine_core::world::EffectChildSeed;
+use legaia_engine_core::world::{EffectChildSeed, EffectMasterSeed};
 use psx_ram_image::extract::PSX_RAM_KSEG0;
 use psx_ram_image::prim_pool::{self, Prim};
 
@@ -20,6 +20,10 @@ const EFFECT_POOL_PTR: u32 = 0x8007_BD30;
 const EFFECT_CHILD_SLOTS: u32 = 0x80;
 /// Most pack0 batches the pointer table at head `+0x08` is searched over.
 const PACK0_SEARCH: u32 = 0x100;
+/// The pool's master slots: `0x20` of `0x1C` bytes from `+0x1010`.
+const EFFECT_MASTER_SLOTS: u32 = 0x20;
+/// Most pack1 scripts the pointer table at head `+0x0C` is searched over.
+const PACK1_SEARCH: u32 = 0x100;
 
 /// One `0x2E` effect quad as an ordering table holds it: `(clut, tpage,
 /// colour, corner UVs)`.
@@ -68,6 +72,94 @@ pub(super) fn retail_effect_children(ram: &[u8]) -> Option<Vec<EffectChildSeed>>
             .flat_map(|(_, q)| q.iter().copied())
             .collect();
         out.extend(retired_children(&pool, &live, &older, steps, back));
+    }
+    Some(out)
+}
+
+/// Every live effect-pool child as the state's RAM holds it, in slot order:
+/// no rewind to the displayed frame and no retired child. A film runs on
+/// from the gate on the RAM's world (its clip cursors, its ground), so its
+/// pool is the RAM's too (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`, which
+/// `cast-sequence.py --physical` seats in place of the displayed frame's).
+/// The rewind drops every child born inside the display lag, so the
+/// displayed frame's list is short of the pool the next frames walk:
+/// `battle_jou_cort_181_strike` holds `128` live children and its displayed
+/// frame's list `104`, and the film's walker ran `24` children under
+/// retail's on every pass. `None` when the state holds no pool.
+pub(super) fn retail_effect_children_ram(ram: &[u8]) -> Option<Vec<EffectChildSeed>> {
+    let pool = Pool::read(ram)?;
+    Some(
+        (0..EFFECT_CHILD_SLOTS)
+            .filter_map(|slot| pool.child(slot))
+            .filter(|(seed, _)| seed.frame_count != 0)
+            .map(|(seed, _)| seed)
+            .collect(),
+    )
+}
+
+/// Every live effect-pool master as the state's RAM holds it, in slot order
+/// (`LEGAIA_SEAT_EFFECT_MASTERS`, which `cast-sequence.py --physical` seats
+/// beside the RAM's children). A master the state caught mid-release spawned
+/// before it, and the walker `FUN_801E0080` seeds the children it still owes
+/// on the frames after with no call of the spawn API `FUN_801DFDF0`, so no
+/// replay from the state brings them: `battle_noaru_songi_strike` holds one
+/// such master, and retail's pool grows `27`, `31`, `35`, `39` children over
+/// the state's next frames where a replay seated with children only shed
+/// them. The slot is `+0x00` record count, `+0x01` flags, `+0x02` spawn
+/// cursor, `+0x03` 5.3 wait, `+0x04` angle, `+0x08..+0x14` the 16.8 origin
+/// and `+0x18` the next record (`pack1[id] + 4 + 14 * cursor`), which names
+/// the id; a `flags & 1` id's records carry the planar legs the spawn API
+/// scribbled (`+0x02` / `+0x06`). A master whose pointer names no script is
+/// left out. `None` when the state holds no pool.
+pub(super) fn retail_effect_masters_ram(ram: &[u8]) -> Option<Vec<EffectMasterSeed>> {
+    let base = game_anchors::u32_at(ram, EFFECT_POOL_PTR);
+    if !in_ram(base) {
+        return None;
+    }
+    let pack1 = game_anchors::u32_at(ram, base + 0x0C);
+    if !in_ram(pack1) {
+        return None;
+    }
+    let mut out = Vec::new();
+    for slot in 0..EFFECT_MASTER_SLOTS {
+        let m = base + 0x1010 + slot * 0x1C;
+        let child_count = game_anchors::u8_at(ram, m);
+        if child_count == 0 {
+            continue;
+        }
+        let cursor = game_anchors::u8_at(ram, m + 2);
+        let next = game_anchors::u32_at(ram, m + 0x18);
+        let Some(id) = (0..PACK1_SEARCH).find(|&i| {
+            game_anchors::u32_at(ram, pack1 + 4 * i).wrapping_add(4 + 14 * u32::from(cursor))
+                == next
+        }) else {
+            continue;
+        };
+        let flags = game_anchors::u8_at(ram, m + 1);
+        let records = game_anchors::u32_at(ram, pack1 + 4 * id).wrapping_add(4);
+        let legs = if flags & 1 != 0 {
+            (0..u32::from(child_count))
+                .map(|k| {
+                    let r = records + 14 * k;
+                    (
+                        game_anchors::i16_at(ram, r + 2),
+                        game_anchors::i16_at(ram, r + 6),
+                    )
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        out.push(EffectMasterSeed {
+            ui_id: id as u8,
+            child_count,
+            flags,
+            spawn_cursor: cursor,
+            wait: game_anchors::u8_at(ram, m + 3),
+            angle: game_anchors::u16_at(ram, m + 4) & 0x0FFF,
+            pos: [8, 0x0C, 0x10].map(|o| game_anchors::u32_at(ram, m + o) as i32),
+            legs,
+        });
     }
     Some(out)
 }

@@ -339,9 +339,9 @@ fn game_over_holds_then_hands_to_the_title() {
 }
 
 #[test]
-fn game_over_default_hold_matches_the_traced_title_fade() {
-    // 0xFF (the clamped screen-fade level) / 8 (the per-frame drain in title
-    // sub-mode 0x11 at 0x801DDAEC).
+fn game_over_default_hold_is_the_instant_load_hand_off() {
+    // The wash is the title session's; with instant loads the hold is the
+    // one frame that resolves it.
     assert_eq!(
         GameOverSession::new().frames_remaining(),
         legaia_engine_menus::game_over::TITLE_HANDOFF_FRAMES

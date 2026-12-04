@@ -61,7 +61,7 @@ impl LegaiaMinigames {
             0
         };
         let sounds = m.take_sounds();
-        let frame = m.marquee();
+        let frame = m.frame_marquee();
         let reach = m.anticipation();
         if let Some(c) = self.slot_cabinet.as_ref() {
             self.slot_dots = self.slot_clock.frame(&frame, reach, &c.scene.messages);

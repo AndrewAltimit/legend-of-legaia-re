@@ -51,7 +51,11 @@ impl PlayWindowApp {
     pub(super) fn capture_gate_met(&self) -> bool {
         let world = &self.session.host.world;
         self.screenshot.as_ref().is_some_and(|sc| {
-            sc.phase_gate.as_ref().is_some_and(|g| g.met(world))
+            // A carried player seated for this frame stands off the pose the
+            // gate was met on (a gate on the player's leg reads it): the
+            // seat was made on the gate's frame, which this still is.
+            sc.carried_player_restore.get().is_some()
+                || sc.phase_gate.as_ref().is_some_and(|g| g.met(world))
                 || sc.arrival_gate.is_some_and(|g| g.met(world))
                 || sc.script_gate.as_ref().is_some_and(|g| g.met(world))
                 || sc.battle_drive.as_ref().is_some_and(|d| {

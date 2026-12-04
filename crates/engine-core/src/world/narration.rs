@@ -1391,10 +1391,21 @@ impl World {
         // `0x801F2734` off `s1_newgame_field`).
         // REF: FUN_801D84D0
         let live = legaia_engine_dialog::dialog::pager_reads_pad(auto);
-        if self.clock.frame_credited {
+        // The pager reads the frame's pressed bits in the call itself: a
+        // press over a typing page is this call's (`OwnedDialogPanel::confirm_while_typing`).
+        // On retail's pad pipeline the press is the frame's edge word,
+        // which the pager reads inside its call; the immediate pad keeps
+        // the press for the call after, the frame the pipeline costs.
+        let frame_pad = !self.toggles.immediate_pad && self.clock.game_tick_live;
+        // A call the pager's rest returns on reads no press.
+        let confirm = confirm && !self.dialog.pager_rest_blocks;
+        let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+        if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
             panel.tick_at_auto(self.clock.frame_step, &mut auto);
         }
-        let pressed = panel.take_auto_press() || (confirm && live);
+        // A press on the call that stored the wait was the typing arm's.
+        let entered = panel.take_wait_entered() && frame_pad;
+        let pressed = panel.take_auto_press() || (confirm && live && !typed && !entered);
         // State `0x19` holds every page end, the last one included: a typed
         // card waits there for the press that dispatches its closing byte,
         // and the automatic press is what lands it (`uru` `P2[36]`'s cards
@@ -1412,6 +1423,9 @@ impl World {
         }
         if closed {
             let held = HeldBox::after_press(&panel, post_page_byte(&panel));
+            if held.collapses {
+                self.dialog.pager_rest.collapse();
+            }
             // The card is the pager's box: a `0x24` continuation keeps its
             // rows up for the next line (`map01`'s card, which a blank card
             // then scrolls out), and any other byte closes it on the press.
@@ -1463,7 +1477,16 @@ impl World {
         let menu_was_open = panel.menu_active();
         // The pager runs once a game frame: a frame that outlasts its step
         // credits no pager call on the vsyncs past it (`FrameClock::frame_credited`).
-        if self.clock.frame_credited {
+        // A press over a typing page is this call's own
+        // (`OwnedDialogPanel::confirm_while_typing`).
+        // On retail's pad pipeline the press is the frame's edge word,
+        // which the pager reads inside its call; the immediate pad keeps
+        // the press for the call after, the frame the pipeline costs.
+        let frame_pad = !self.toggles.immediate_pad && self.clock.game_tick_live;
+        // A call the pager's rest returns on reads no press.
+        let confirm = confirm && !self.dialog.pager_rest_blocks;
+        let typed = confirm && live && frame_pad && panel.confirm_while_typing();
+        if self.clock.frame_credited && !self.dialog.pager_rest_blocks {
             panel.tick_at_auto_drawn(
                 self.clock.frame_step,
                 &mut self.dialog.auto_press,
@@ -1472,7 +1495,10 @@ impl World {
         }
         // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
         // confirm the player did not make.
-        let confirm = (confirm && live) || panel.take_auto_press();
+        // A press on the call that stored the wait was the typing arm's
+        // (`OwnedDialogPanel::take_wait_entered`).
+        let entered = panel.take_wait_entered() && frame_pad;
+        let confirm = (confirm && live && !typed && !entered) || panel.take_auto_press();
         if confirm {
             if panel.menu_active() && (!menu_was_open || !panel.picker_takes_input()) {
                 // Opened this frame, or still sliding in (the pager reads the
@@ -1493,11 +1519,19 @@ impl World {
                     None => tl.done = true,
                 }
                 let continuation = panel.picker().map(|pk| pk.continuation);
-                tl.held_box = Some(HeldBox::after_press(panel, continuation));
+                let held = HeldBox::after_picker_commit(panel, continuation);
+                if held.collapses {
+                    self.dialog.pager_rest.collapse();
+                }
+                tl.held_box = Some(held);
                 tl.dialog = None;
             } else if panel.is_done() {
                 tl.pc = panel.pc;
-                tl.held_box = Some(HeldBox::after_press(panel, post_page_byte(panel)));
+                let held = HeldBox::after_press(panel, post_page_byte(panel));
+                if held.collapses {
+                    self.dialog.pager_rest.collapse();
+                }
+                tl.held_box = Some(held);
                 tl.dialog = None;
                 end_interaction_at_post_box_byte(tl);
             } else if panel.is_waiting_for_input() {
@@ -1507,7 +1541,11 @@ impl World {
                 panel.advance_page();
                 if panel.is_done() {
                     tl.pc = panel.pc;
-                    tl.held_box = Some(HeldBox::after_press(panel, post_page_byte(panel)));
+                    let held = HeldBox::after_press(panel, post_page_byte(panel));
+                    if held.collapses {
+                        self.dialog.pager_rest.collapse();
+                    }
+                    tl.held_box = Some(held);
                     tl.dialog = None;
                     end_interaction_at_post_box_byte(tl);
                 }

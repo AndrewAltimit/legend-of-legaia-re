@@ -481,6 +481,20 @@
 <p>The ring, the one-shot cursor, the sustained run and its latch match. The drainer goes on past the ring into the frame's vsync pacing, which rewrites the frame step, so the test stops it at <code>0x80016EA4</code>.</p>
 <p>In the port the old run kept sounding.</p>
 
+  <h3 id="fog-overworld-depth">Fog spawner <code>FUN_801D629C</code>, overworld arm: the depth limit is an integer</h3>
+<p>The fog spawner's overworld arm (<code>0x1F800394 &amp; 1</code>), run with the GTE holding the frame's camera matrix, found the depth limit measured in f32 through the host view, where retail compares the GTE's integer <code>MAC3</code> with <code>0x4000</code>. A sheet at <code>0x3FFD</code> was refused, and a refusal spends two <code>rand()</code> draws where a spawn spends five.</p>
+<p>The port takes the depth from <code>FieldGteView</code>'s integer matrix. The arm's <code>0x28</code> lift and the empty free stack's refusal match.</p>
+
+  <h3 id="play-taken-arms">Arms play takes: the text cap, the saved matrix, the object box, the install slice</h3>
+<p>Four routines gained the arms play takes and no test took, with no disagreement:</p>
+<ul class="bullets">
+  <li>the line renderer <code>FUN_80036888</code>'s unit cap (its third argument, the pager's reveal counter) draws the units <code>OwnedDialogPanel</code> shows for a typing row with colour pairs and sprite escapes in it;</li>
+  <li>the camera-relative rotation <code>FUN_8001CF50</code>'s <code>0x400</code> arm leaves the node at the base block times its <code>+0x14</code>, where <code>camera_relative_part</code> puts it under any host camera;</li>
+  <li>the interact probe <code>FUN_801CF9F4</code> boxes a placed object <code>0x50</code> either side of the footprint offset its record names, passes over an actor with a bit of <code>+0x10 &amp; 3</code>, and reads the wall bit <code>World::field_tile_is_wall</code> reads;</li>
+  <li>the scene-entry install <code>FUN_8003AB2C</code>, its dispatcher live over marker scripts, leaves the PC where <code>World::run_entry_script_install_slice</code> leaves it, retires the first actor whose handler is the system tick, and takes the executable's fallback script for a MAN with no record past partition 0.</li>
+</ul>
+<p>The probe's word keeps bit <code>1</code> for any touch-class hit while the link it leaves is the last hit of any class, which is who the caller's touch goes to.</p>
+
   <h3 id="dialog-pager">Dialog pager <code>FUN_801D84D0</code>: a page turn typed the next box a call late</h3>
 <p>The dialog pager <code>FUN_801D84D0</code>, call by call over generated pages at every frame step and window size, confirms the row window's pacing, scrolls and taps, and found a page turn on <code>0x48</code> typing the next box on the second call. Retail's state <code>9</code> puts the row count back to three, state <code>0xA</code> collapses the box over <code>0x1000</code>, and <code>0x801F273C</code> keeps it gone for <code>0x18</code> frame-steps, about two thirds of a second at the field's step.</p>
 <p>A press on a box's opening call does nothing there, where the port took it as a skip.</p>

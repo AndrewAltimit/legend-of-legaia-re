@@ -1158,6 +1158,14 @@ void main() { o_color = texture(u_layer, v_uv); }
     stop() {
       /* The boot screens paint the overlay canvas while the view is stopped. */
       this._overlayPainted = null;
+      /* And they paint it as a DOM canvas: a last frame that composited the
+       * layers into GL (one carrying `over` screen primitives - a party
+       * wipe's held black is one) left the canvas hidden, and the title the
+       * wipe lands on then drew every frame into a canvas nobody saw. */
+      if (this._layersInGl) {
+        this._layersInGl = false;
+        if (this.menuOverlay) this.menuOverlay.style.visibility = '';
+      }
       if (this.raf) cancelAnimationFrame(this.raf);
       this.raf = 0;
     }

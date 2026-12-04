@@ -744,6 +744,41 @@ window.MgFishing = (function () {
       g.restore();
     }
 
+    /* The shore's fade-in on a return to it (retail states 10 / 0xB, the
+     * driver tail's subtractive wash `FUN_80024EE4(1, 2, level * 0x010101)`):
+     * the level comes off the pond and the HUD together, since retail links
+     * the HUD after the wash and so draws it underneath. The pond is on the
+     * WebGL canvas below, so it is first copied under this canvas's pixels,
+     * as the catch white-out does; a frame with no fade leaves both alone. */
+    function drawShoreFade() {
+      if (!api.fishing_shore_fade_level) return;
+      const level = api.fishing_shore_fade_level() | 0;
+      if (level <= 0) return;
+      const W = canvas.width, H = canvas.height;
+      g.save();
+      if (scene && glCanvas) {
+        g.globalCompositeOperation = 'destination-over';
+        g.drawImage(glCanvas, 0, 0, W, H);
+      }
+      g.globalCompositeOperation = 'source-over';
+      if (level >= 255) {
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, W, H);
+      } else {
+        /* B - F, saturated: no canvas blend mode subtracts. */
+        const img = g.getImageData(0, 0, W, H);
+        const px = img.data;
+        for (let i = 0; i < px.length; i += 4) {
+          px[i] = px[i] > level ? px[i] - level : 0;
+          px[i + 1] = px[i + 1] > level ? px[i + 1] - level : 0;
+          px[i + 2] = px[i + 2] > level ? px[i + 2] - level : 0;
+          px[i + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
+      }
+      g.restore();
+    }
+
     /* One full frame: 3D pass below, HUD + overlay above. `hud` is the
      * ported draw-item list for this frame (already JSON-parsed) and `fx` the
      * effect pool's parts. */
@@ -777,6 +812,7 @@ window.MgFishing = (function () {
       drawCatchFlash();
       if (hud) for (const it of hud) drawHudItem(it, sprites);
       drawFxParts(fx);
+      drawShoreFade();
       drawHub();
     }
 
