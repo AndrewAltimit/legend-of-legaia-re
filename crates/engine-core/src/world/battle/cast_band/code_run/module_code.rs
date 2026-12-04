@@ -2348,7 +2348,10 @@ impl World {
             && (seat.present_04 != seat_orig.present_04
                 || seat.render_flag != seat_orig.render_flag)
         {
-            self.casting.module_cam.creature_tint = Some((seat.present_04, seat.render_flag));
+            self.casting.module_cam.creature_tint = Some((
+                (seat.present_04 != seat_orig.present_04).then_some(seat.present_04),
+                (seat.render_flag != seat_orig.render_flag).then_some(seat.render_flag),
+            ));
         }
         // PROT 0903's depth stores: arm 10's pass parks the walk-in's
         // `ctx[+0x6D0] = 0x800` (`0x801F7380`), and arm 11's pass - the hit -

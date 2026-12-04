@@ -245,8 +245,12 @@ pub struct ModuleCamState {
     /// arm 4 hide, `sw zero,4(s4)` / `sb 0xFF,0x21C(s4)` at
     /// `0x801F6D34..0x801F6D38`, right after `jal 0x801F19EC`). The host
     /// seats the creature after the tick, whose reset would light it again,
-    /// so the stores wait for the seat; the host takes them once.
-    pub creature_tint: Option<(u32, u8)>,
+    /// so the stores wait for the seat; the host takes them once. Each half
+    /// is carried only when the tick stored it: PROT 0904's arm 4 stores the
+    /// flag alone (`sb v0,0x21c(s4)` with `v0 = 4` at `0x801F6ED0`), and its
+    /// creature keeps the installer's colour word `-1` for the blue arm to
+    /// ease from.
+    pub creature_tint: Option<(Option<u32>, Option<u8>)>,
     /// The [`Self::creature_stage`] store came with the `+0x1DC` bump (the
     /// paired `lbu; addiu 1; sb` on both bytes), whose bit 0 cuts the
     /// playing clip at once; without it the staged byte waits for the
