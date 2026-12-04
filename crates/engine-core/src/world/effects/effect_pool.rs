@@ -598,10 +598,26 @@ impl World {
         if !self.effect_pool_live() {
             return;
         }
+        let mut master = None;
         self.with_effect_pool(|pool, host, catalog| {
-            if let Some(mi) = pool.spawn_by_ui_id(host, ui_id, world_pos, angle, catalog) {
-                pool.catch_up_master(host, catalog, mi, sweeps);
-            }
+            master = pool.spawn_by_ui_id(host, ui_id, world_pos, angle, catalog);
+        });
+        let Some(mi) = master else {
+            return;
+        };
+        // The spawner seats an id-`4` / `0x13` trigger ahead of the pool
+        // child (`0x801DFE38..0x801DFE80`), and the seat runs the trigger's
+        // program and its burst on the spot: the burst's thirty-six draws
+        // (`ra` `0x801F3154..0x801F34F0`) come ahead of the walker's draw for
+        // the new child (`ra` `0x801E01D4`), which the draw tick makes later
+        // in the pass. Caught up first, the walker took the burst's first
+        // word and every spark flew off the next one along.
+        // PORT: FUN_801DFDF0 (the trigger seat ahead of the pool spawn)
+        if !self.casting.pending_burst_triggers.is_empty() {
+            self.seat_run_hit_bursts();
+        }
+        self.with_effect_pool(|pool, host, catalog| {
+            pool.catch_up_master(host, catalog, mi, sweeps);
         });
     }
 
