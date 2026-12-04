@@ -260,6 +260,27 @@ impl Sequencer {
         self.jump_to(to);
     }
 
+    /// Put the score back on its first event as a stopped sequence starts
+    /// again: the notes keyed off, the read position at the head and the
+    /// tempo the header's. The stop rewinds the sequence whole, tempo
+    /// included, so the lead-in ahead of the first tempo event runs at the
+    /// header's placeholder tempo as it does on a first start. An inn stay
+    /// (`retock`, track `2015`) replays its track on vsync 356 and keys the
+    /// first chord on 372 on PCSX-Redux, the 16 vsyncs a fresh start takes;
+    /// left on the body's tempo the chord came 51 vsyncs in.
+    ///
+    /// REF: FUN_800266E0, FUN_800628F0
+    pub fn restart(&mut self, spu: &mut Spu) {
+        self.rewind_to(0, spu);
+        self.tempo_us_per_qn = if self.seq.header.tempo_us_per_qn == 0 {
+            DEFAULT_TEMPO_US_PER_QN
+        } else {
+            self.seq.header.tempo_us_per_qn
+        };
+        self.header_tempo = true;
+        self.reprice_tempo();
+    }
+
     /// Move the read position and nothing else: what a loop end does
     /// (`FUN_8006139C` and `FUN_80063AA8`'s restart arm reload the cursor and
     /// leave the voices alone). A note the score holds across the jump keeps
