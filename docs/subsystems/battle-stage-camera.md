@@ -1799,6 +1799,35 @@ PCSX-Redux too (`84` to `676` polls a frame from the line's arm on), but the eng
 count overshoots retail's work under them, and the Seru films read lower priced. The cast
 recorder's `meta.csv` carries each pass's `work`.
 
+<a id="words-the-pricing-passages-use"></a>
+
+**Words the pricing passages use.** The passages from here to the end of the frame-cost
+material share a small vocabulary:
+
+- **hblank**: the unit a frame's cost is counted in; `263` to a vsync.
+- **rung**: one of the three costs at which the frame step rises, `0xF1`, `0x1FF` and `0x2D1`
+  hblanks ([the frame step](#the-battle-frame-step-is-the-frames-own-cost)). A frame priced
+  a few hblanks to either side of a rung takes a different step, which is what a *knife
+  edge* is.
+- **clamp**: a frame of `0x2D0` hblanks or more is stored in retail's ring as `0x2BC`; such a
+  frame is *clamped*.
+- **census**: the port's count of what retail would link for a frame, taken from world
+  state so that every host prices a frame alike.
+- **leaves**: the dispatcher's per-primitive routines, which link a primitive, drop it off
+  screen or cull it. *The leaves' pricing*, or *the fitted prices*, is the set of per-unit
+  constants in `frame_clock::leaf_frame_work`, fitted by least squares against PCSX-Redux
+  recordings.
+- **derived pricing**: the other price table, which takes every term from the retail
+  interpreter's cycle counts and fits nothing.
+- **retail interpreter**, or **runner**: `retail-exec`, which runs a retail routine off the
+  disc from a save state and counts its cycles.
+- **polled frame**: a frame under a streamed voice clip, whose CD polls take a share of
+  the CPU and stretch the frame. A *line* is a cast module's voice clip and a *shout* an
+  Art's.
+- **plain** and **on retail's steps**: a film run on the engine's own pricing, and one run
+  on the recording's frame steps (`--retail-steps`), which takes the pricing out of the
+  score.
+
 <a id="the-census"></a>
 
 **The census.** The window's count is not retail's, and only the window has one. It
@@ -2250,7 +2279,7 @@ read per unit: `frame_clock::leaf_frame_work` prices each primitive by fate and 
 (about `.13` hblanks linked or off screen, `.03` to `.05` culled), each dispatcher object
 (`.6`), each ghost draw (`.7` over its primitives), each visible grid cell (`.29`), each
 swept-band packet (`1.26`) and ground-shadow packet (`.44`), with the effects' tick price
-at `.43` of its old weight, over a base of `34` and `74` more while the ground grid draws
+(`World::battle_frame_tick_cost`) scaled by `.43` (`LEAF_TICK_MILLI`), over a base of `34` and `74` more while the ground grid draws
 ([the share is the grid's walk](#the-backdrop-share-is-the-grids-walk)).
 The constants are a least-squares fit on the unpolled census-priced frames of the arts,
 strike and enemy film sets against their PCSX-Redux recordings. With each set held out of
@@ -2301,7 +2330,7 @@ step. Image means move `.0005` or less. The walker priced at its own cycles take
 
 <a id="the-backdrop-share-is-the-grids-walk"></a>
 
-**The backdrop share is the grid's walk.** The leaves' `74` hblanks over the base were fitted
+**The backdrop share is the grid's walk.** In short: the fitted prices add a flat amount to any frame that draws the battle backdrop, and the work that amount pays for belongs to the ground grid alone, so a frame that draws the backdrop without the grid is priced too high. The leaves' `74` hblanks over the base were fitted
 on a flag that read "the backdrop pair or the ground grid draws". What the share pays for is the
 grid: `FUN_801D02C0`'s first pass transforms every one of its `28 x 28` cells before it culls
 any, which the retail interpreter counts at `145452` cycles a frame, `68` hblanks
@@ -2474,7 +2503,7 @@ outside their arm tables to read. Grade `capture` (runner) for the cycles and co
 
 <a id="what-the-fitted-prices-trade"></a>
 
-**What the fitted prices trade.** The leaves' constants are one least-squares fit, and its
+**What the fitted prices trade.** In short: the fitted prices are right on the average fight because their errors cancel, and a fight whose mix of triangles and quads is unusual keeps the part that does not cancel. That is the per-fight offset. The leaves' constants are one least-squares fit, and its
 terms stand in for each other. Set term by term against the retail interpreter's own parts
 of the same frame (`retail-exec battle-cost --mode parts`, a film's library state or a
 state from inside it, against the census of the paired pass; hblanks, the leaves' price
@@ -2643,7 +2672,7 @@ films: `.9756` against `.9759`, one up and four down), so the class prices stand
 
 <a id="a-weapon-trails-sweep"></a>
 
-**A weapon trail's sweep.** The leaves price a weapon trail by its packets, `1.26` hblanks
+**A weapon trail's sweep.** In short: a weapon trail costs retail far more than its handful of packets suggests, because building it re-poses the swinging body up to sixteen times a frame, and the port prices that work at retail's own cycle counts. The leaves price a weapon trail by its packets, `1.26` hblanks
 each, and the trail's work is not its packets. The sweep driver `FUN_80048310` decodes the
 swinging body's pose again at every cursor of its capture walk, up to sixteen a frame
 (`jal 0x8004998c` at `0x8004836C`, the loop `0x80048348..0x80048408`), before the band
@@ -2669,7 +2698,7 @@ on one: `81` and `106` hblanks for `34` packets the unit prices `43`. The rewind
 `12`, so the two kinds of frame alternate, and retail's ring shows it: the recording's
 entries run `688`, `714`, `681`, `687`, `659`, `675` from the frame whose cursor first
 stands on a keyframe. Those are the frames retail's ring clamps, or holds near the clamp,
-that the census priced `636..701`
+that the census prices `636..701` on the packet unit
 ([the arts thread](../reference/open-rev-eng-threads.md#the-party-arts-frame-cost)): `45`
 to `95` hblanks under retail from the pass the trail reaches its second ghost. With the
 sweep priced the census reads `753`, `774`, `713`, `685`, `702`, `676` across retail's
@@ -3398,7 +3427,7 @@ frame's length near a vsync boundary is decided by the fight's offset
 
 <a id="an-arts-shouts-window"></a>
 
-**An arts shout's window.** The `--cd-trace` recordings of the arts films time twenty-six
+**An arts shout's window.** In short: while an Art's voice clip streams, the CD polls slow every frame, and this passage pins when that slowdown ends: at the drive's `Pause`, a little after the clip itself. The `--cd-trace` recordings of the arts films time twenty-six
 shouts from `CdlReadS` to the stop watch's `Pause`. The read outlasts the clip's span by `14`
 vsyncs on the `44`..`51`-vsync shouts, `15` on the `54`..`90`, `16` on the Super Arts' `180`
 and `18` on the Hyper Arts' `323`..`366`: `13.7` vsyncs and `12` a thousand of the span, the law
@@ -3409,7 +3438,7 @@ parked one (`frame_clock::arts_shout_window_hblanks`), where the default window,
 plus the drive word's tail (`XA_READ_TAIL_VSYNCS`), is `span + 20` for both. The polls stop
 part way into a pass, and that pass runs the rest of its work at full speed
 (`xa_poll_tail_cost_hblanks`): Flying Knee's last loaded `0x20` frame runs `5` vsyncs on
-both sides, where the default window ran it `9`.
+both sides, where the default window runs it `9`.
 
 Port: `WorldToggles::battle_arts_shout_window`, on (`LEGAIA_BATTLE_ARTS_SHOUT_WINDOW=0`
 restores the cue's span plus the drive word's tail). The image channel pairs frames on the game
@@ -3417,8 +3446,8 @@ clock, so a frame's length shows there only through the passes a window covers, 
 films read `.9835` against `.9834` with no film down (Super Ironhead `+.0014`). The wall clock
 is where it shows: over the arts films' `65` strike-state segments (`0x1E`..`0x20`) the port's
 ticks stand `52` vsyncs from retail's summed film by film, against `123`, and `8936` in all
-against retail's `8938`, where the default window ran `9035`. A flat tail of `13.5` vsyncs, the
-short shouts' reading, ends the long lines two to four vsyncs early: Tri-Somersault's film read
+against retail's `8938`, where the default window runs `9035`. A flat tail of `13.5` vsyncs, the
+short shouts' reading, ends the long lines two to four vsyncs early: Tri-Somersault's film reads
 `.919` on it.
 
 On retail's trajectory the same recordings put the ratio of a polled frame's cost to the
@@ -3469,7 +3498,7 @@ counts.
 
 <a id="the-ring-builds"></a>
 
-**The ring builds.** The leaves price a kind-4 effect node's links and its part's tick, not its
+**The ring builds.** In short: an effect that is a ring, wall or crown has its mesh rebuilt on the CPU every frame, which the fitted prices do not charge for; the port charges it at retail's own cycle counts. The leaves price a kind-4 effect node's links and its part's tick, not its
 mesh build. The ring builder `FUN_80028158` costs one price per mode and count, on a line per
 mode: the retail runner (`retail-exec battle-cost --mode builds`, four frames of every film state
 and of states inside Call Wave and Neo Star Slash, `3958` calls) reads every call within a few
@@ -3497,7 +3526,7 @@ segment) matches the shadow's count alone. Port: `WorldToggles::battle_leaf_buil
 skips (`+0x10 & 0xA`) building nothing.
 Grade `capture` (runner).
 
-Under a module line the builds are what the polls' share was missing. On the enemy films'
+Under a module line the builds are what the polls' share is missing without them. On the enemy films'
 fully polled frames (`6200` on the `79` line-loaded films, each paired with retail's frame by
 state and ordinal) `3.2` times the leaves' work puts the frame's span on retail's vsync count for
 `.634` of them with the builds and far-arm parts priced, against `.432` without, and the spans
