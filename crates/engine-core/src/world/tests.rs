@@ -328,6 +328,7 @@ mod battle_auto_command;
 mod battle_capture_bgm;
 mod battle_capture_class_disc;
 mod battle_dead_target;
+mod battle_escape_teardown;
 mod battle_field_pool_draws;
 mod battle_held_repeat;
 mod battle_item_refund;

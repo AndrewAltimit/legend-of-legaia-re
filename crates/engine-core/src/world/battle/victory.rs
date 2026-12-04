@@ -119,10 +119,9 @@ impl World {
         // The load hold is three CD waits, so its length is the drive's:
         // PCSX-Redux's answers a seek at once, a console's and Mednafen's
         // take the seeks' time ([`victory_load_window`]).
-        let (load, stream) = victory_load_window(
-            self.toggles.battle_cd_timing
-                != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
-        );
+        let seeking = self.toggles.battle_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux;
+        let (load, stream) = victory_load_window(seeking);
         let phase = match cause {
             BattleEndCause::MonsterWipe => VictoryPhase::Loading { frames_left: load },
             BattleEndCause::PartyWipe => VictoryPhase::Results { hold: 0 },
@@ -139,6 +138,16 @@ impl World {
             phase_zero_ran: false,
             window_opened: false,
             stream_landed_at: load - stream,
+            stream_cleared: false,
+            rest_after_pick: victory_rest_window(seeking),
+            // A flee's exit waits out the teardown staging's read; the
+            // port's instant loads skip it with the other load holds.
+            teardown_load_left: if cause == BattleEndCause::Escaped && !self.toggles.skip_load_holds
+            {
+                escape_teardown_window(seeking)
+            } else {
+                0
+            },
         };
         // The victory arm's pick is a `ctx[+0x13]` store (`sb v1,0x2(s5)`,
         // `0x801E66EC..0x801E6760`), so the acting slot names the pose seat
@@ -309,13 +318,35 @@ impl World {
         if seq.cause == BattleEndCause::PartyWipe {
             self.try_party_wipe_bark();
         }
+        // The staging's read runs on the drive's clock, a vsync a tick. The
+        // gate reads the byte the pass before stored, so the count the pass
+        // enters on is what it tests.
+        let teardown_reading = seq.teardown_load_left != 0;
+        seq.teardown_load_left = seq.teardown_load_left.saturating_sub(1);
+        if let Some(live) = self.battle.victory.as_mut() {
+            live.teardown_load_left = seq.teardown_load_left;
+        }
         match seq.phase {
             VictoryPhase::Loading { frames_left } => {
+                let pass = self.battle.pass_step() != 0;
+                let mut frames_left = frames_left;
                 if !seq.phase_zero_ran
-                    && !seq.side_band_request_up()
-                    && (self.battle.pass_step() != 0 || frames_left <= 1)
+                    && ((pass && !seq.side_band_request_up()) || frames_left <= 1)
                 {
                     self.run_victory_phase_zero(&mut seq);
+                    // The two CD waits phase 0 starts (the voice clip, PROT
+                    // 0889) run from this pass, so the results frame follows
+                    // the pick, not the signal: at three vsyncs a pass the
+                    // pick falls three vsyncs later and the results with it.
+                    if pass {
+                        frames_left = seq.rest_after_pick + 1;
+                    }
+                }
+                // The stream tick, behind the sequencer in the pass: the
+                // archive lands and the request drops, for the next pass's
+                // head to read (`VictorySequence::stream_cleared`).
+                if pass || frames_left <= 1 {
+                    seq.land_stream(frames_left.saturating_sub(1));
                 }
                 // `FUN_801D5854(seat, 8)` every load frame (`0x8004EE0C..`).
                 self.victory_frame_pose(
@@ -384,12 +415,21 @@ impl World {
                 if step == 0 {
                     return;
                 }
-                if phase >= VICTORY_EXIT_PHASE {
-                    self.battle.victory = None;
-                    self.battle.spoils_frames = 0;
-                    self.finish_battle();
-                    return;
-                }
+                // The gate's other half (`0x80046DC0..0x80046DD4`): while
+                // the teardown staging is still reading (`ctx[+0xB]`), the
+                // driver stores `0x42` back and runs the frame, whose
+                // sequencer pass adds the step again.
+                let phase = if phase >= VICTORY_EXIT_PHASE {
+                    if !teardown_reading {
+                        self.battle.victory = None;
+                        self.battle.spoils_frames = 0;
+                        self.finish_battle();
+                        return;
+                    }
+                    VICTORY_EXIT_PHASE - 1
+                } else {
+                    phase
+                };
                 seq.phase = VictoryPhase::Exit {
                     phase: phase.saturating_add(u16::from(step)),
                 };

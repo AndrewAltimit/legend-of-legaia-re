@@ -331,6 +331,9 @@ mod tests {
             phase_zero_ran: false,
             window_opened: true,
             stream_landed_at: 0,
+            stream_cleared: false,
+            rest_after_pick: 0,
+            teardown_load_left: 0,
         };
         w.battle.victory = Some(seq(BattleEndCause::MonsterWipe, 2));
         assert_eq!(battle_spoils_leader(&w), "Gala");

@@ -78,9 +78,13 @@ fn the_victory_load_hold_follows_the_drive() {
         }
         ticks
     };
-    assert_eq!(held(CdTiming::PcsxRedux), World::VICTORY_LOAD_FRAMES);
-    assert_eq!(held(CdTiming::Mednafen), 119);
-    assert_eq!(held(CdTiming::Console), 119);
+    // This world runs a pass a vsync. The archive lands on the pass the
+    // stream's length into the hold, phase 0 runs on the pass after it and
+    // the two waits it starts run from there: one vsync under the measured
+    // hold, which is two vsyncs a pass (the pick a pass of two later).
+    assert_eq!(held(CdTiming::PcsxRedux), World::VICTORY_LOAD_FRAMES - 1);
+    assert_eq!(held(CdTiming::Mednafen), 118);
+    assert_eq!(held(CdTiming::Console), 118);
 }
 
 #[test]
