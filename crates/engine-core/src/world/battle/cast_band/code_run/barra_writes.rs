@@ -26,8 +26,8 @@ impl World {
     /// | 6 (every pass) | under `w <= 0xA0` the creature on [`barra_arc`] (`y` raised by `drop`), from `w = 0x51` the victim on it too; on the pass the victim at `y = -drop`, `z = 0`, the creature at `y = 0`, `z = 0` |
     /// | 9 (every pass) | under `w <= 0x80` the pair on [`barra_circle`]; on the pass both at `y = -0x800`, the creature at `z = -2 drop`, the victim at `z = -drop` |
     /// | `0xB` (every pass, `0x801F784C..0x801F7880`) | both drop `8 p` a pass; on the pass both at `y = -0x800`, tinted green (`+0x21C = 8`) |
-    /// | `0xC` (pass) | both at `y = -0x2000`, both on the tint SM's neutral arm (`+0x21C = 0`), the creature's word shown |
-    /// | `0xD` (every pass) | the victim falls `16 p` a pass (the director's ramp), the creature on [`barra_flight`]; on the landing the victim at `y = 0` |
+    /// | `0xC` (pass) | both at `y = -0x2000`, both on the tint SM's neutral arm (`+0x21C = 0`), the creature's word shown; arm `0xB`'s four parts on the victim |
+    /// | `0xD` (every pass) | the victim falls `16 p` a pass (the director's ramp), the creature on [`barra_flight`]; on the landing the victim at `y = 0`; arm `0xB`'s four parts on the victim |
     /// | `0xE` (every pass) | the creature on [`barra_flight`] |
     /// | `0xF` (every pass, `0x801F8018..0x801F8060`; pass `0x801F81B4..0x801F8210`) | the creature climbs `8 p` and draws back `16 p` a pass; on the pass the victim's `x`, `z` and facing put back, the creature at `y = 0` |
     ///
@@ -185,6 +185,7 @@ impl World {
                     // creature's rate.
                     a.battle.anim_rate = AnimRate(a.battle.anim_rate.get().wrapping_shl(1));
                 }
+                self.barra_dive_parts_on_victim(v);
             }
             0xD | 0xE => {
                 // Arm `0xE`'s pass re-arms the word: its flight still runs
@@ -215,6 +216,9 @@ impl World {
                         self.casting.module_cam.ramp.clamp(-0x8000, 0) as i16
                     };
                     set_y_z(a, y, None);
+                }
+                if phase == 0xD {
+                    self.barra_dive_parts_on_victim(v);
                 }
             }
             0xF => {
@@ -247,6 +251,34 @@ impl World {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Arm `0xC`'s pass and every pass of arm `0xD` copy the victim's
+    /// position trio `+0x34..+0x3B` over the four parts arm `0xB` seated
+    /// through the handle block `0x801F932C` (`lwl` / `lwr` off `s3`, `swl` /
+    /// `swr` to each handle's `+0x14`, `0x801F7BA0..0x801F7C30` and
+    /// `0x801F7D34..0x801F7DC4`): the dive's cone rides down on the falling
+    /// victim and stands round it on the ground. A `--retail-parts` recording
+    /// holds the four at the victim's `(0, y, 228)` from `-8192` to `0`.
+    fn barra_dive_parts_on_victim(&mut self, victim: usize) {
+        const DIVE_RECORDS: [u32; 4] = [0x801F_8F50, 0x801F_8FA0, 0x801F_8FF0, 0x801F_9040];
+        let Some(a) = self.actors.get(victim) else {
+            return;
+        };
+        let (x, y, z) = (
+            a.move_state.world_x,
+            a.move_state.world_y,
+            a.move_state.world_z,
+        );
+        if let Some(scene) = self.casting.active_summon.as_mut() {
+            for part in &mut scene.parts {
+                if part.tag.is_some_and(|t| DIVE_RECORDS.contains(&t)) {
+                    part.state.world_x = x;
+                    part.state.world_y = y;
+                    part.state.world_z = z;
+                }
+            }
         }
     }
 }
