@@ -1006,7 +1006,7 @@ engine verdict:
   frame, and on the RAM's seats it drew a pixel left of the capture
   (`.983` to `1.000`; `juui1_vortex_entry` `.984` to `1.000`). A player a
   script is carrying takes the step too (`retail_carried_player_seat`,
-  `LEGAIA_DIAG_S5_CARRIED_PLAYER`, `World::seed_carried_player_seat`): its
+  `LEGAIA_SEAT_CARRIED_PLAYER`, `World::seed_carried_player_seat`): its
   node is engaged (`+0x10 & 0x80000`) and off its pre-tick pair, where a pad
   walk's player is free and has the rewind of its own.
   `rugi_p2_72_flyin_crossing` flies Vahn `32` a frame through the slab his

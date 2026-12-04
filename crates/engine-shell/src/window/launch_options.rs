@@ -650,7 +650,7 @@ pub struct ScreenshotConfig {
     /// stood on the capture frame (`World::seed_player_clip`); `<record>` is
     /// `0` for a party-bank clip, `1` for a scene record.
     pub seat_player_clip: Option<legaia_engine_capture::field_seeds::ObjectClipSeed>,
-    /// `LEGAIA_DIAG_S5_CARRIED_PLAYER=<x>,<y>,<z>`: where the displayed frame
+    /// `LEGAIA_SEAT_CARRIED_PLAYER=<x>,<y>,<z>`: where the displayed frame
     /// stands a player a script is carrying
     /// (`legaia_parity::retail_compare::retail_carried_player_seat`), written
     /// over the player's position on the capture frame
@@ -1828,7 +1828,7 @@ impl ScreenshotConfig {
                     .copied()
             }),
             carried_player_restore: std::cell::Cell::new(None),
-            seat_carried_player: std::env::var("LEGAIA_DIAG_S5_CARRIED_PLAYER")
+            seat_carried_player: std::env::var("LEGAIA_SEAT_CARRIED_PLAYER")
                 .ok()
                 .and_then(|v| {
                     let mut it = v.split(',').map(|n| n.trim().parse::<i16>());
