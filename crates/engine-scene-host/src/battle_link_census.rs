@@ -954,7 +954,16 @@ pub fn battle_link_count(
             cast_ribbon_prims, move_fx_streak_quads, weapon_trail_prims,
         };
         let ot = legaia_render_kernels::streak_pass::MOVE_FX_STREAK_OT;
-        out.trails = (weapon_trail_prims(world).len()
+        let weapon = weapon_trail_prims(world).len();
+        units.weapon_trail_packets = weapon as u32;
+        units.trail_sweep_cycles =
+            legaia_engine_world_views::battle_draws::battle_weapon_trail_sweep_walks(world)
+                .iter()
+                .map(|(objects, cursors)| {
+                    legaia_engine_battle_loop::derived_cost::trail_sweep_cycles(*objects, cursors)
+                })
+                .sum();
+        out.trails = (weapon
             + move_fx_streak_quads(world, &actor_cam).len()
             + cast_ribbon_prims(world, &actor_cam, ot).len()) as u32;
     }

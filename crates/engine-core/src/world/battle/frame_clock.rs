@@ -110,6 +110,7 @@ impl World {
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
         let mut diag = None;
+        let mut leaf_terms = (-1i16, 0u16, 0i16);
         let census = if window_source {
             self.battle
                 .drawn_polys
@@ -214,11 +215,37 @@ impl World {
                         };
                         // The effect nodes' kind-4 ring builds
                         // (`frame_clock::leaf_build_work`).
+                        let build_work =
+                            legaia_engine_battle_loop::frame_clock::leaf_build_work(&u);
                         let builds = if self.toggles.battle_leaf_builds {
-                            legaia_engine_battle_loop::frame_clock::leaf_build_work(&u)
+                            build_work
                         } else {
                             0
                         };
+                        // The weapon trails' capture walks and band calls
+                        // at their own cycles (`frame_clock::leaf_trail_sweep_work`).
+                        let trail_work =
+                            legaia_engine_battle_loop::frame_clock::leaf_trail_sweep_work(&u);
+                        let hud = if self.toggles.battle_leaf_trail_sweep {
+                            hud + trail_work
+                        } else {
+                            hud
+                        };
+                        leaf_terms = (
+                            match self.battle.hud_surfaces {
+                                Some(s)
+                                    if legaia_engine_battle_loop::frame_clock::surface_hud_packets(
+                                        self.battle.flow.raw(),
+                                    ) == legaia_engine_battle_loop::frame_clock::HUD_PACKETS_NO_SURFACE =>
+                                {
+                                    legaia_engine_battle_loop::frame_clock::hud_template_packets(&s)
+                                        as i16
+                                }
+                                _ => -1,
+                            },
+                            build_work,
+                            trail_work as i16,
+                        );
                         // The leaves' backdrop share is the grid's walk of
                         // every cell, which runs only while the grid draws
                         // (`WorldToggles::battle_leaf_grid_walk`).
@@ -280,6 +307,7 @@ impl World {
         if let Some((leaf, (derived, terms))) = diag {
             let n = self.battle.price_diag.map_or(0, |p| p.0) + 1;
             self.battle.price_diag = Some((n, leaf, derived, terms));
+            self.battle.leaf_terms_diag = leaf_terms;
         }
         // A command surface's frame draws the surface's own windows, rows
         // and cursors through the battle template's tick (`FUN_8004DA00`),

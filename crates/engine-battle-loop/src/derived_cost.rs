@@ -315,6 +315,44 @@ mod tests {
         assert_eq!(near.cycles(), 6 * 68 + 4 * 149 + 8 * 92 + 2 * 124);
     }
 
+    /// The runner's keyframe decodes, call for call (`retail-exec
+    /// frame-cost --funcs 8004998C --calls`): an unpack within `40` cycles
+    /// of its line, a tween's mean within `5%` of its own.
+    #[test]
+    fn a_keyframe_decode_follows_the_runner() {
+        for (objects, cycles) in [(8, 1886), (11, 2449), (14, 2989), (15, 3182), (16, 3384)] {
+            let got = keyframe_decode_cycles(objects, 0x40) as i64;
+            assert!(
+                (got - cycles).abs() <= 40,
+                "unpack {objects}: {got} vs {cycles}"
+            );
+        }
+        for (objects, cycles) in [(8, 4763), (15, 9074), (16, 9203)] {
+            let got = keyframe_decode_cycles(objects, 0x44) as i64;
+            assert!(
+                (got - cycles).abs() * 20 <= cycles,
+                "tween {objects}: {got} vs {cycles}"
+            );
+        }
+    }
+
+    /// Tri-Somersault's sixteen-step sweeps on the runner: `174481` cycles
+    /// with every other cursor on a keyframe and `226873` with none, their
+    /// seventeen band calls in.
+    #[test]
+    fn a_trail_sweep_follows_the_runner() {
+        let walk = |cursor: i16| -> Vec<i16> { (0..16).map(|k| cursor - 8 * k).collect() };
+        let bands = 17 * TRAIL_BAND_CYCLES;
+        for (cursor, cycles) in [(168, 174_481i64), (180, 226_873)] {
+            let got = i64::from(trail_sweep_cycles(15, &walk(cursor)) + bands);
+            assert!(
+                (got - cycles).abs() * 100 <= cycles * 7,
+                "cursor {cursor}: {got} vs {cycles}"
+            );
+        }
+        assert_eq!(trail_sweep_cycles(15, &[]), 0);
+    }
+
     #[test]
     fn an_empty_frame_costs_its_base() {
         let u = DerivedUnits::default();
@@ -501,6 +539,13 @@ pub struct DerivedUnits {
     pub sprite_builds: u32,
     /// Packets the swept bands link (weapon trails, streaks, ribbons).
     pub trail_packets: u32,
+    /// Of [`Self::trail_packets`], the weapon trails' own: two a call of the
+    /// band emitter `FUN_800485BC`.
+    pub weapon_trail_packets: u32,
+    /// The weapon-trail sweeps' capture walks in cycles
+    /// ([`trail_sweep_cycles`]): every pose the sweep driver `FUN_80048310`
+    /// decodes again this frame.
+    pub trail_sweep_cycles: u32,
     /// Primitives of floor-clipped bodies, walked by `FUN_8002735C`.
     pub floor_clip_prims: u32,
     /// The floor-clipped bodies' drawn objects, each through
@@ -510,6 +555,53 @@ pub struct DerivedUnits {
     /// kept side of the floor, and those the floor cuts.
     pub floor_clip_kept: u32,
     pub floor_clip_cut: u32,
+}
+
+/// The battle keyframe decode `FUN_8004998C` on a cursor that stands on a
+/// keyframe (`cursor & 0xF == 0`, `beq v0,zero,0x8004a284` at `0x80049A1C`):
+/// it unpacks one keyframe's nine bytes an object. Fixed, and an object.
+/// The retail interpreter reads `97` such calls over the arts and strike
+/// film states (objects `4..=17`) on this line within `37` cycles.
+pub const KEYFRAME_UNPACK_CYCLES: (u32, u32) = (406, 185);
+/// [`KEYFRAME_UNPACK_CYCLES`] for a cursor between two keyframes: both are
+/// unpacked and every channel is interpolated by the cursor's low nibble.
+/// `166` calls on the same states read this line at rms `445` cycles, the
+/// spread the channels' sign tests.
+pub const KEYFRAME_TWEEN_CYCLES: (u32, u32) = (310, 564);
+
+/// One call of the battle keyframe decode `FUN_8004998C` for a stream of
+/// `objects` at `cursor` (12.4): [`KEYFRAME_UNPACK_CYCLES`] on a keyframe,
+/// [`KEYFRAME_TWEEN_CYCLES`] between two.
+pub const fn keyframe_decode_cycles(objects: u32, cursor: u16) -> u32 {
+    let (fixed, each) = if cursor & 0xF == 0 {
+        KEYFRAME_UNPACK_CYCLES
+    } else {
+        KEYFRAME_TWEEN_CYCLES
+    };
+    fixed + each * objects
+}
+
+/// What the weapon-trail sweep driver `FUN_80048310` spends a captured step
+/// outside the decode it calls: the three control points copied out of the
+/// pose pool and the cursor's rewind (`0x80048374..0x80048408`). The runner's
+/// sixteen-step sweep inside Tri-Somersault
+/// (`battle_jou_party_vahn_tri_somersault_super_open`, `702` vsyncs in)
+/// costs `174481` cycles, `102006` of them its sixteen decodes and `66965`
+/// its seventeen band calls.
+pub const TRAIL_SWEEP_STEP_CYCLES: u32 = 344;
+/// One call of the trail's band emitter `FUN_800485BC`, which links two
+/// packets: `3925..3949` cycles on the same frame.
+pub const TRAIL_BAND_CYCLES: u32 = 3940;
+
+/// The capture walk of one weapon-trail sweep (`FUN_80048310`,
+/// `0x80048348..0x80048408`): the playing clip decoded again at every
+/// cursor of the walk (`legaia_render_kernels::battle_trail::sweep_cursors`),
+/// each on the path its cursor takes, over a stream of `objects`.
+pub fn trail_sweep_cycles(objects: u32, cursors: &[i16]) -> u32 {
+    cursors
+        .iter()
+        .map(|&c| keyframe_decode_cycles(objects, c as u16) + TRAIL_SWEEP_STEP_CYCLES)
+        .sum()
 }
 
 /// The cycles of what [`DerivedUnits`] counts, the frame's base included

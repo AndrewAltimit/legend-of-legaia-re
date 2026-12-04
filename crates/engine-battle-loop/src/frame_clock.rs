@@ -893,6 +893,28 @@ pub fn leaf_build_work(u: &crate::derived_cost::DerivedUnits) -> u16 {
     crate::derived_cost::hblanks(u64::from(u.effect_build_cycles)).min(u64::from(u16::MAX)) as u16
 }
 
+/// What a leaf-priced frame's weapon trails cost over the swept-band unit
+/// their packets are priced at ([`LEAF_UNIT_MILLI`]), in hblanks: the sweep
+/// driver's capture walk and its band calls at their own cycles
+/// ([`crate::derived_cost::DerivedUnits::trail_sweep_cycles`],
+/// [`crate::derived_cost::TRAIL_BAND_CYCLES`] a pair of packets), less the
+/// fitted unit on the same packets. Unscaled, like [`leaf_walker_work`].
+///
+/// The fitted unit is a price a packet, and the walk is not one: the driver
+/// decodes the body's pose again at up to sixteen cursors a frame
+/// (`FUN_80048310`, `jal 0x8004998c` at `0x8004836C`), each decode on the
+/// stream's objects and on whether its cursor stands between two keyframes.
+/// Inside Tri-Somersault's slow motion the walk and its bands cost `81` to
+/// `106` hblanks a frame on the retail interpreter, where the unit prices
+/// the frame's `34` packets `43`.
+pub fn leaf_trail_sweep_work(u: &crate::derived_cost::DerivedUnits) -> i32 {
+    use crate::derived_cost as d;
+    let own = u64::from(u.trail_sweep_cycles)
+        + u64::from(u.weapon_trail_packets / 2) * u64::from(d::TRAIL_BAND_CYCLES);
+    let unit = (u64::from(u.weapon_trail_packets) * u64::from(LEAF_UNIT_MILLI[9]) + 500) / 1000;
+    d::hblanks(own) as i32 - unit as i32
+}
+
 /// The units [`leaf_frame_work`] prices, in [`LEAF_UNIT_MILLI`]'s order.
 pub const fn leaf_units(u: &crate::derived_cost::DerivedUnits, shadows: u32) -> [u32; 11] {
     [
@@ -1958,6 +1980,30 @@ mod tests {
 #[cfg(test)]
 mod frame_cost_tests {
     use super::*;
+
+    /// A full sweep's walk and bands over the fitted unit on its packets:
+    /// Tri-Somersault's `34` packets price `43` at the unit, where the
+    /// runner's sweep costs `81` and `106` hblanks.
+    #[test]
+    fn a_trail_sweep_costs_its_walk_over_the_unit() {
+        use crate::derived_cost::{DerivedUnits, trail_sweep_cycles};
+        let walk = |cursor: i16| -> Vec<i16> { (0..16).map(|k| cursor - 8 * k).collect() };
+        let u = |cursor: i16| DerivedUnits {
+            trail_packets: 34,
+            weapon_trail_packets: 34,
+            trail_sweep_cycles: trail_sweep_cycles(15, &walk(cursor)),
+            ..Default::default()
+        };
+        assert_eq!(leaf_trail_sweep_work(&u(168)), 78 - 43);
+        assert_eq!(leaf_trail_sweep_work(&u(180)), 99 - 43);
+        // No trail, no term; a streak's packets keep the unit.
+        assert_eq!(leaf_trail_sweep_work(&DerivedUnits::default()), 0);
+        let streaks = DerivedUnits {
+            trail_packets: 12,
+            ..Default::default()
+        };
+        assert_eq!(leaf_trail_sweep_work(&streaks), 0);
+    }
 
     /// A command surface's packets price over the HUD the census base holds:
     /// the item window's `518` against the bare HUD's `76` is the `54`

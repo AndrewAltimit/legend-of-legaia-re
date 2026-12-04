@@ -1120,6 +1120,14 @@ pub struct BattleState {
     /// pricings, whichever one the push took, for the cast recorder:
     /// `(pushes, leaf work, derived work, derived terms)`. A diagnostic.
     pub price_diag: Option<(u32, u16, u16, crate::derived_cost::DerivedTerms)>,
+    /// The opt-in leaf terms of the same census, whether or not their
+    /// toggles are up, for the cast recorder: the HUD's packets
+    /// (`frame_clock::hud_template_packets`, `-1` on a command surface's
+    /// frame or before the first census) and the effect nodes' ring builds
+    /// in hblanks (`frame_clock::leaf_build_work`), and the weapon trails'
+    /// sweeps over their fitted unit (`frame_clock::leaf_trail_sweep_work`).
+    /// A diagnostic.
+    pub leaf_terms_diag: (i16, u16, i16),
     /// A pass a retail step track runs whose cost is still priced, for
     /// [`Self::price_diag`] alone: the push is undone behind it, so the
     /// track's steps stand. A harness seat's diagnostic.
@@ -2167,6 +2175,7 @@ impl BattleState {
             derived_units: None,
             hud_surfaces: None,
             price_diag: None,
+            leaf_terms_diag: (-1, 0, 0),
             shadow_price_due: false,
             shadow_cost: 0,
             push_diag: (0, 0),

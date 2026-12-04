@@ -266,6 +266,12 @@ pub struct WorldToggles {
     /// frames about `50` hblanks over retail's. On by default; the session
     /// lowers it from `LEGAIA_BATTLE_LEAF_GRID_WALK=0`.
     pub battle_leaf_grid_walk: bool,
+    /// A leaf-priced battle frame's weapon trails cost the sweep driver's
+    /// capture walk and band calls at their own cycles, in place of the
+    /// fitted price a packet (`frame_clock::leaf_trail_sweep_work`). Off by
+    /// default; a native session raises it from
+    /// `LEGAIA_BATTLE_LEAF_TRAIL_SWEEP=1`.
+    pub battle_leaf_trail_sweep: bool,
     /// An arts shout's polls end where retail's stop watch pauses the drive:
     /// the window runs from the read the seek opens to the `Pause`, the
     /// clip's span at the head's pace plus the read's tail
@@ -960,6 +966,7 @@ impl WorldToggles {
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
             battle_leaf_grid_walk: true,
+            battle_leaf_trail_sweep: false,
             battle_arts_shout_window: true,
             battle_arts_shout_ratio_milli:
                 legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI,

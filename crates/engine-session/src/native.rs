@@ -403,6 +403,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_LEAF_GRID_WALK",
             &mut toggles.battle_leaf_grid_walk,
         ),
+        (
+            "LEGAIA_BATTLE_LEAF_TRAIL_SWEEP",
+            &mut toggles.battle_leaf_trail_sweep,
+        ),
         ("LEGAIA_BATTLE_LEAF_WALKER", &mut toggles.battle_leaf_walker),
         ("LEGAIA_BATTLE_LEAF_HUD", &mut toggles.battle_leaf_hud),
         (
