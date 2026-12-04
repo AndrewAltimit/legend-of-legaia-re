@@ -118,6 +118,13 @@ word. The picture reads a mean `.998` over the film's pairs, the `rand()` word a
 on every pair and every ring cue lands inside the tolerance. The film's low pairs are
 its last: retail still draws the downed monster's name plate there.
 
+The seed starts the leg's fight as a formation, not through the arena session, so
+it stamps the capture's special-battle word `0x8007BAC0` on the battle
+(`LEGAIA_DIAG_BATTLE_SPECIAL_WORD` for the image child): with `--tail` past the
+kill the film then ends on the bare scene, as retail's does, where a seed without
+the word drew the result window and its experience line. The victory hold's camera
+is the part that stays apart ([Muscle Dome, open](../subsystems/minigame-muscle-dome.md#open)).
+
 ## The fishing replay
 
 `--set fishing --replay` records a catch from `minigame_fishing_retail_shore` with

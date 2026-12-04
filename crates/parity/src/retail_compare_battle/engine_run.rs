@@ -501,6 +501,12 @@ pub fn run_engine_battle(
         .host
         .world
         .seed_battle_map_define(Some(battle.map_define));
+    // A dome leg is a special battle: the seed starts it as a formation,
+    // not through the arena session that owns the word, so it stamps the
+    // capture's (the image child's `LEGAIA_DIAG_BATTLE_SPECIAL_WORD`).
+    if battle.dome_leg() {
+        session.host.world.battle.special_word |= battle.special_word;
+    }
     session
         .host
         .world

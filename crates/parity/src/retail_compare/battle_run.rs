@@ -942,6 +942,14 @@ pub(super) fn battle_image(
             legaia_engine_capture::field_seeds::cell_fx_env(&retail.cell_fx),
         ));
     }
+    // A dome leg's special-battle word: the child starts the fight as a
+    // formation too, so the word the arena session would hold is stamped.
+    if battle.dome_leg() && battle.special_word != 0 {
+        env.push((
+            "LEGAIA_DIAG_BATTLE_SPECIAL_WORD",
+            format!("{:x}", battle.special_word),
+        ));
+    }
     if !battle.entry_latches.is_empty() {
         env.push((
             "LEGAIA_BATTLE_LATCHES",
