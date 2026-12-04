@@ -864,6 +864,14 @@ impl World {
         }
     }
 
+    /// The side-band slot's request and acknowledge words (`_DAT_8007BABC`,
+    /// `_DAT_8007BAA0`): apart for the whole of a load. The walk film's
+    /// column against retail's pair.
+    pub fn side_band_pair(&self) -> (i32, i32) {
+        let pair = self.audio.sound_stream;
+        (pair.requested, pair.acked)
+    }
+
     /// The side-band bank the driver holds for the current request pair.
     ///
     /// The acknowledged id is what the slot holds. An idle pair in a field-family mode reads as the field
