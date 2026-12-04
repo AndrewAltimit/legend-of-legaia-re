@@ -228,7 +228,21 @@ impl World {
             .map(|p| (p.kind, p.blend, p.packed))
             .chain(self.map_display_fade_push_args())
             .chain(self.fishing_exit_fade_push_args())
+            .chain(self.fishing_shore_fade_push_args())
             .collect()
+    }
+
+    /// The fishing shore's fade-in on a return to it (states `10` / `0xB`):
+    /// `FUN_80024EE4(1, 2, level * 0x010101)` each frame the level
+    /// `DAT_801D905C` is non-zero (`0x801D02B8..0x801D02E4`).
+    ///
+    /// PORT: FUN_801cf3bc (the tail's fade push, 0x801D02B8..0x801D02E4)
+    pub fn fishing_shore_fade_push_args(&self) -> Option<(i16, i16, u32)> {
+        if self.mode != SceneMode::Fishing {
+            return None;
+        }
+        let level = self.minigames.fishing.as_ref()?.shore_fade_level()?;
+        (level != 0).then(|| (1, 2, u32::from(level) * 0x01_01_01))
     }
 
     /// The fishing venue's exit fade (state `200`): `FUN_80024EE4(0, 2,

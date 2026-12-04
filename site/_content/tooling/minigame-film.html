@@ -115,7 +115,7 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
     <li>Two harness seats stand the pond on the capture: its <code>rand()</code> stream on the state's BIOS seed, and the pad pump's free-running auto-repeat clock <code>_DAT_8007B940</code> on the capture's phase.</li>
   </ul>
   <p>Over a catch, the <code>rand()</code> word and the point total agree on every game frame through the close-up and the result plate. The state column keeps <code>0x1E</code> past the close-up, since the port holds the showcase states <code>0x20..0x22</code> in the venue camera, not the session.</p>
-  <p><code>--policy</code> runs the same closed loop on both sides, each on its own words, with the engine on its own clock: the cue column's film of a cast and a catch. The two fights part once the cadence's phase does, so it compares which cues a catch stores and in what order, not the fight.</p>
+  <p><code>--policy</code> runs the same closed loop on both sides, each on its own words, with the engine on its own clock: the cue column's film of a cast and a catch. The two fights part once the cadence's phase does, so it compares which cues a catch stores and in what order, not the fight. <code>--policy fishing_snap</code> holds Cross from the hook on instead: the line's break, its banner and the shore's fade-in behind it.</p>
   <p class="hint">The replay compares rules, not pace. The pace question is the venue's game tick, in the <a href="../subsystems/minigame-fishing.html#states">fishing state machine</a>.</p>
 </section>
 

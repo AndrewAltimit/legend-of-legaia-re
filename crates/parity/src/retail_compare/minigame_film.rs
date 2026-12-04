@@ -368,6 +368,8 @@ impl FishingCatchPolicy {
             false
         } else {
             match phase {
+                // The probe taps on state `0xC` alone.
+                P::Idle if p.shore_fade_level().is_some() => false,
                 P::Idle => {
                     self.tap = (self.tap + 1) % 40;
                     self.tap < 4
@@ -625,6 +627,9 @@ fn fishing_values(w: &legaia_engine_core::world::World) -> Vec<i64> {
     // The driver's state word for each phase: the wait and the fight are
     // both state `0x19`, the lure in the water.
     let state = match p.phase() {
+        // States `10` and `0xB`, the fade-in in front of a returned-to shore.
+        P::Idle if p.shore_fade_level() == Some(0) => 0xA,
+        P::Idle if p.shore_fade_level().is_some() => 0xB,
         P::Idle => 0xC,
         P::WindUp => 0xD,
         P::Power => 0x14,

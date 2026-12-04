@@ -458,6 +458,19 @@ fn fishing_cast(world: &mut World) {
     use legaia_engine_fishing::fishing::PondPhase;
     let cast = input::PadButton::Cross.mask();
     fishing_frame(world, 0);
+    // A return to the shore fades in before it takes the pad (states `10`
+    // and `0xB`).
+    for _ in 0..64 {
+        let fading = world
+            .minigames
+            .fishing
+            .as_ref()
+            .is_some_and(|s| s.shore_fade_level().is_some());
+        if !fading {
+            break;
+        }
+        fishing_frame(world, 0);
+    }
     fishing_press(world, cast, PondPhase::Idle);
     for _ in 0..120 {
         fishing_frame(world, 0);

@@ -187,6 +187,9 @@ holds the showcase states `0x20..0x22` in the venue camera, not the session.
 the engine on its own clock (`LEGAIA_RC_MINIGAME_FILM_POLICY`): the cue column's
 film of a cast and a catch. The two fights part once the cadence's phase does, so
 what it compares is which cues a catch stores and in what order, not the fight.
+`--policy fishing_snap` holds Cross from the hook on instead: the line's break, its
+banner (state `0x28`, `203` vsyncs on retail and `202` on the port) and the shore's
+fade-in behind it (states `10` and `0xB`).
 
 Without `--replay` the engine runs the pond on its own clock, and the pace is
 the comparison: the engine side writes `edt` (the step the next game frame runs
