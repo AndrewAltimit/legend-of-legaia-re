@@ -822,7 +822,12 @@ pub struct LinkClasses {
 /// The intercept of [`leaf_frame_work`]: the frame's work that no counted
 /// unit carries, in hblanks.
 pub const LEAF_FRAME_BASE: u16 = 34;
-/// What the backdrop pair and the grid's fixed walk add while they draw.
+/// What the ground grid's walk of every cell adds while the grid draws
+/// (`FUN_801D02C0`'s first pass, [`crate::derived_cost::GRID_FIXED_CYCLES`]
+/// on the retail interpreter; `FUN_8001D058` skips the routine while bit 3
+/// of `0x1F800394` is clear). Fitted on a flag that also read the backdrop
+/// pair; a frame that draws the pair without the grid does not carry it
+/// (`WorldToggles::battle_leaf_grid_walk`).
 pub const LEAF_BACKDROP_WORK: u16 = 74;
 /// Thousandths of an hblank per unit, in the order of [`leaf_units`]:
 /// triangles linked, off screen, culled; quads linked, off screen, culled;
