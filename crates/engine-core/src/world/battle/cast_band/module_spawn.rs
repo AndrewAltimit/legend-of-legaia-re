@@ -299,6 +299,9 @@ impl World {
         }
         self.tick_battle_animations_walk_of(false, Some(slot));
         self.latch_battle_node_colours();
+        // The pass's draw decode reaches the new body too, and sheds the
+        // puffs of a selector its seat arm stored behind the installer.
+        self.emit_seat_pass_burn_sprites(slot);
     }
 
     /// Whether a cast of `spell_id` seats its creature where the installer
