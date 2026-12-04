@@ -782,16 +782,19 @@ impl FogPool {
         // 0x801D6448..0x801D6478: the overworld arm's depth test, through
         // the camera matrix, on the halfword SVECTOR the routine builds on
         // its stack (`sh` of `tile << 7`, so the coordinates wrap as i16).
+        // The depth is the GTE's `MAC3`, an integer: a float eye-space depth
+        // lands a few units either side of it, and a sheet refused or kept
+        // on the wrong side of the limit spends two draws for five.
         if self.overworld
             && let Some(view) = self.depth_view
         {
-            let p = [
-                f32::from((tile_x << 7) as i16),
-                f32::from(y),
-                f32::from((tile_z << 7) as i16),
-            ];
-            let depth = view.eye_space(p)[2] * crate::camera::CUTSCENE_WORLD_SCALE;
-            if depth > FOG_OVERWORLD_MAX_DEPTH as f32 {
+            let gte = legaia_render_kernels::gte::FieldGteView::from_field_view(&view, 0);
+            let depth = legaia_render_kernels::gte::mvmva(
+                &gte.rot,
+                gte.tr,
+                [(tile_x << 7) as i16, y, (tile_z << 7) as i16],
+            )[2];
+            if depth > FOG_OVERWORLD_MAX_DEPTH {
                 return false;
             }
         }
