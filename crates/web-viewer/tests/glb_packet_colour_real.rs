@@ -51,12 +51,18 @@ fn loaded() -> Option<LegaiaSummons> {
 fn exported_color0(glb: &[u8]) -> Vec<[f32; 4]> {
     let (root, bin) = glb_probe::split(glb).expect("exported bytes are a .glb");
     let mut out = Vec::new();
+    // A mesh's opaque and semi-transparent primitives share its vertex
+    // attributes, so each COLOR_0 accessor is read once.
+    let mut seen = std::collections::BTreeSet::new();
     for mesh in root["meshes"].as_array().expect("meshes") {
         for prim in mesh["primitives"].as_array().expect("primitives") {
             let acc = prim["attributes"]["COLOR_0"]
                 .as_u64()
                 .unwrap_or_else(|| panic!("textured primitive without COLOR_0: {prim}"))
                 as usize;
+            if !seen.insert(acc) {
+                continue;
+            }
             for row in glb_probe::floats(&root, bin, acc).expect("COLOR_0 is a float accessor") {
                 out.push([row[0], row[1], row[2], row[3]]);
             }
