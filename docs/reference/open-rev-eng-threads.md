@@ -197,7 +197,7 @@ On the displayed frame, frame `16` two passes back, `255` of the top band's `474
 
 ### Seru arms low on retail's steps
 
-**Known.** Read arm by arm on retail's steps, three arms of the player Seru set stay low. Terra's arm-10 whirl (`.976`), whose camera matches the recording's to the unit through the arm. Ozma's bolt arms 7 to 9 (`.97`, the `rand()` stream intact); on arm 8's first pass retail draws none of the eight bolts where the port draws seven.
+**Known.** Read arm by arm on retail's steps, three arms of the player Seru set stay low. Terra's arm-10 whirl (`.976`), whose camera matches the recording's to the unit through the arm. Ozma's bolt arms 7 to 9 (`.97`, the `rand()` stream intact); on arm 8's first pass retail draws none of the eight bolts where the port draws seven. The eight bolts are arm 7's ring-builder pairs (records `0x801F9D10` / `0x801F9D70`, `+0x52 = 0x380`, `+0x9C = 8`) on a radius-`1024` circle about `(0, -64, -1280)`; a `--retail-parts` recording holds them on that pass at the port's channels (`+0xB6` `104` / `78`, `+0xB8` / `+0xBA` `0`) and at view depths `5710..9357`, clear of the draw-kind-4 near reject, so the pass's suppression is not their seated state.
 Viguro's arm-12 bolts, the same ribbon call, land stroke for stroke on retail's, pass for pass, leaving one-pixel fringes along each segment.
 Theeder's first sweep frame, where retail holds a screen-wide wedge the port's projection does not reproduce ([its notes](../subsystems/cast-module.md#prot-0904-theeder)). An arm low on the plain seat alone is the recording's pacing, not the director ([the image table](../tooling/cast-sequence-oracle.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
 
