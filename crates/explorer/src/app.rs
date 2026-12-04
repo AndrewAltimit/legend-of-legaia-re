@@ -1654,12 +1654,15 @@ impl App {
     fn view_menu(&mut self, ui: &mut egui::Ui, focus_first: bool) {
         ui.label(RichText::new("Menu colours").strong());
         let mut theme = self.explorer.settings.theme;
-        for (i, t) in crate::settings::Theme::ALL.into_iter().enumerate() {
-            let r = ui.radio_value(&mut theme, t, t.name());
-            if focus_first && i == 0 {
-                r.request_focus();
+        ui.scope(|ui| {
+            crate::theme::menu_control_edges(ui);
+            for (i, t) in crate::settings::Theme::ALL.into_iter().enumerate() {
+                let r = ui.radio_value(&mut theme, t, t.name());
+                if focus_first && i == 0 {
+                    r.request_focus();
+                }
             }
-        }
+        });
         if theme != self.explorer.settings.theme {
             self.explorer.settings.theme = theme;
             ui.ctx().set_theme(theme_preference(theme));
@@ -1713,7 +1716,11 @@ impl App {
         ui.label(RichText::new("Audio volume").strong());
         let mut vol = self.player.volume();
         let resp = ui
-            .add(egui::Slider::new(&mut vol, 0..=100).suffix("%"))
+            .scope(|ui| {
+                crate::theme::menu_control_edges(ui);
+                ui.add(egui::Slider::new(&mut vol, 0..=100).suffix("%"))
+            })
+            .inner
             .on_hover_text("Sample, music and movie previews; 100% is the full mixer output");
         if resp.changed() {
             self.player.set_volume(vol);
