@@ -99,6 +99,25 @@ const o = mixedSemiOrder(avg.tail, avg.idx, null);
 orderSemiPrims(o, avg.idx, avg.pos, MVP);
 check(Array.from(o.order).join() === '1,2,0', `an average mesh draws far to near (got ${Array.from(o.order)})`);
 
+/* A split quad keys on its four corners' mean (psx_blend::SemiPrim::depth_key), with the
+ * plan naming the quad: Mystic Shield's fan quad, centre (depth 100) at corners 0 and 2, near
+ * rim (40) at 1 and 3, behind a smoke triangle at 65. Its real triangle's centroid is 60. */
+{
+  const pos = Float32Array.from([0, 0, 100, -1, 0, 40, 0, 0, 100, 1, 0, 40, 0, 1, 65, 1, 1, 65, 0, 2, 65]);
+  const idx = Uint32Array.from([0, 1, 2, 1, 3, 2, 4, 5, 6]);
+  const ct = new Uint16Array(14);
+  for (let v = 0; v < 7; v++) ct[v * 2 + 1] = 0x8000 | ((v < 4 ? 2 : 1) << 5);
+  const tail = buildSemiTail(idx, ct);
+  const plan = Uint32Array.from([0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4,
+    4, 5, 6, 6, 3, 4, 5, 6, 6, 3, 4, 5, 6, 6, 3]);
+  const q = mixedSemiOrder(tail, idx, null);
+  orderSemiPrims(q, idx, pos, MVP, plan);
+  check(Array.from(q.key).join() === '70,70,65' && Array.from(q.order).join() === '1,0,2',
+    `a split quad keys both halves on its corner mean, behind the smoke (got ${Array.from(q.key)} / ${Array.from(q.order)})`);
+  orderSemiPrims(q, idx, pos, MVP, null);
+  check(q.key[1] === 60, `without a plan each half keys on its own corners (got ${q.key[1]})`);
+}
+
 /* The merge's overlap test on snapped corners: a shared edge or corner is no shared pixel. */
 const tri = (...c) => Float32Array.from(c);
 const quadA = tri(0, 0, 10, 0, 0, 10), quadB = tri(10, 0, 10, 10, 0, 10);

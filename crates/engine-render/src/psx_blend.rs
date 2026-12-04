@@ -256,21 +256,48 @@ pub fn pack_blend_word(abe: bool, abr: u8) -> u16 {
 /// One semi-transparent prim's blend-pass metadata, recorded once at
 /// mesh upload time by [`append_semi_tail`] /
 /// [`append_semi_tail_words`]. The PSX-faithful blend pass re-keys
-/// these per frame ([`prim_depth_key`]) to reproduce the retail
+/// these per frame ([`SemiPrim::depth_key`]) to reproduce the retail
 /// ordering table at per-primitive granularity.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SemiPrim {
-    /// Model-space centroid (average of the triangle's 3 corners).
-    /// Because the MVP is linear, this point's clip-space `w` equals
-    /// the average of the corners' clip-space `w` - the avg-Z the GTE
-    /// `RTPT` + OT-insertion path bins on.
-    pub centroid: [f32; 3],
+    /// Model-space corners of the primitive the triangle belongs to: a
+    /// quad's four when the triangle is one half of a split quad (the
+    /// grouping [`legaia_render_kernels::prim_near_reject::prim_corner_plan`]
+    /// reads), else the triangle's own three (the fourth slot repeats the
+    /// third). Retail links the whole quad at the `AVSZ4` mean of its four
+    /// corners, so both halves take that one key.
+    pub corners: [[f32; 3]; 4],
+    /// Corners in use: `4` for a quad, `3` for a triangle.
+    pub corner_count: u8,
     /// ABR blend mode 0..=3 (selects the blend pipeline).
     pub mode: u8,
     /// First index of this triangle inside the mesh's semi tail
     /// (absolute position in the extended index buffer; the triangle
     /// spans `first_index..first_index + 3`).
     pub first_index: u32,
+}
+
+impl SemiPrim {
+    /// The primitive's ordering-table depth key under `mvp`: the mean of its
+    /// corners' clip `w`, each floored at `0` first.
+    ///
+    /// Retail's quad leaf projects the four corners (`RTPT` then `RTPS`,
+    /// `0x80043CC4` / `0x80043D28` in `FUN_80043C6C`), each `SZ` saturating
+    /// at `0` on the GTE, runs `AVSZ4` (`0x80043D58`) and links the packet at
+    /// `OTZ & 0xFFFC` (`0x80043D64..0x80043D78`); a triangle leaf does the
+    /// same over three corners with `AVSZ3`. So a quad's two triangles share
+    /// one key, the four corners' mean, where each triangle's own centroid
+    /// weights its corners `1/3` apiece: on a fan quad whose first and third
+    /// corners coincide, the real triangle's centroid weights the rim `2/3`
+    /// where the mean weights it `1/2`.
+    pub fn depth_key(&self, mvp: &glam::Mat4) -> f32 {
+        let n = self.corner_count.clamp(1, 4) as usize;
+        let mut sum = 0.0f32;
+        for &c in &self.corners[..n] {
+            sum += prim_depth_key(mvp, c).max(0.0);
+        }
+        sum / n as f32
+    }
 }
 
 /// Per-prim ordering-table depth key: the clip-space `w` of the prim's
@@ -334,8 +361,8 @@ pub fn snap_depth_key(key: f32) -> f32 {
 }
 
 /// Append one draw's semi prims to the per-frame blend ordering list,
-/// keying each prim by [`prim_depth_key`] under the draw's `mvp`, snapped to
-/// a whole `SZ` ([`snap_depth_key`]).
+/// keying each prim by [`SemiPrim::depth_key`] under the draw's `mvp`,
+/// snapped to a whole `SZ` ([`snap_depth_key`]).
 /// `prims` must be in original mesh order (as recorded by
 /// [`append_semi_tail`]) so `seq` reflects submission order.
 pub fn push_draw_prims(
@@ -347,7 +374,7 @@ pub fn push_draw_prims(
 ) {
     for p in prims {
         list.push(BlendListEntry {
-            key: snap_depth_key(prim_depth_key(mvp, p.centroid)),
+            key: snap_depth_key(p.depth_key(mvp)),
             seq: list.len() as u32,
             untextured,
             draw_index,
@@ -514,8 +541,14 @@ pub fn scanout15(v: u8) -> u8 {
 /// triangle is *duplicated* into one of four contiguous tail buckets,
 /// one per ABR mode. Returns the extended index list,
 /// `[(first_index, index_count); 4]` tail ranges, and one [`SemiPrim`]
-/// per semi triangle (in original mesh order) carrying its model-space
-/// centroid + tail location for the per-frame ordering list.
+/// per semi triangle (in original mesh order) carrying its primitive's
+/// model-space corners + tail location for the per-frame ordering list.
+///
+/// `plan` is the mesh's
+/// [`legaia_render_kernels::prim_near_reject::prim_corner_plan`] over the
+/// same `indices` (one record per vertex), which names the quad a split
+/// triangle belongs to; a plan of the wrong length (an empty slice) keys
+/// every triangle on its own corners.
 ///
 /// A triangle's prim flags are read from its first vertex - the mesh
 /// builders emit fresh per-corner vertices per prim, so all corners
@@ -524,8 +557,9 @@ pub fn append_semi_tail(
     indices: &[u32],
     cba_tsb: &[[u16; 2]],
     positions: &[[f32; 3]],
+    plan: &[[u32; 5]],
 ) -> (Vec<u32>, [(u32, u32); 4], Vec<SemiPrim>) {
-    append_semi_tail_by(indices, positions, |v| cba_tsb[v][1])
+    append_semi_tail_by(indices, positions, plan, |v| cba_tsb[v][1])
 }
 
 /// [`append_semi_tail`] for the untextured colour-mesh path, whose
@@ -535,37 +569,42 @@ pub fn append_semi_tail_words(
     indices: &[u32],
     blend: &[u16],
     positions: &[[f32; 3]],
+    plan: &[[u32; 5]],
 ) -> (Vec<u32>, [(u32, u32); 4], Vec<SemiPrim>) {
-    append_semi_tail_by(indices, positions, |v| blend[v])
+    append_semi_tail_by(indices, positions, plan, |v| blend[v])
 }
 
-/// A triangle's model-space centroid, the [`SemiPrim::centroid`] it keys.
-fn tri_centroid(tri: &[u32; 3], positions: &[[f32; 3]]) -> [f32; 3] {
-    let mut c = [0.0f32; 3];
-    for &v in tri {
-        let p = positions[v as usize];
-        c[0] += p[0];
-        c[1] += p[1];
-        c[2] += p[2];
+/// A semi triangle's primitive corners: the quad's four when `plan` names
+/// one that holds every corner of `tri`, else the triangle's own three.
+fn prim_corners(tri: &[u32; 3], positions: &[[f32; 3]], plan: &[[u32; 5]]) -> ([[f32; 3]; 4], u8) {
+    let at = |v: u32| positions.get(v as usize).copied().unwrap_or([0.0; 3]);
+    if plan.len() == positions.len()
+        && let Some(rec) = plan.get(tri[0] as usize)
+        && rec[4] == 4
+        && tri.iter().all(|v| rec[..4].contains(v))
+    {
+        return ([at(rec[0]), at(rec[1]), at(rec[2]), at(rec[3])], 4);
     }
-    [c[0] / 3.0, c[1] / 3.0, c[2] / 3.0]
+    ([at(tri[0]), at(tri[1]), at(tri[2]), at(tri[2])], 3)
 }
 
 /// Re-key `prims` (an [`append_semi_tail`] / [`append_semi_tail_words`]
-/// result over the same `indices` and blend words) on moved `positions`:
-/// each semi triangle's centroid, in the order the tail recorded them. The
-/// tail's indices and ranges read no position, so they stand.
+/// result over the same `indices`, `plan` and blend words) on moved
+/// `positions`: each semi triangle's primitive corners, in the order the
+/// tail recorded them. The tail's indices and ranges read no position, so
+/// they stand.
 pub(crate) fn refresh_semi_centroids(
     prims: &mut [SemiPrim],
     indices: &[u32],
     positions: &[[f32; 3]],
+    plan: &[[u32; 5]],
     word_of: impl Fn(usize) -> u16,
 ) {
     let mut next = prims.iter_mut();
     for tri in indices.as_chunks::<3>().0 {
         if prim_semi_transparent(word_of(tri[0] as usize)) {
             let Some(p) = next.next() else { return };
-            p.centroid = tri_centroid(tri, positions);
+            (p.corners, p.corner_count) = prim_corners(tri, positions, plan);
         }
     }
 }
@@ -575,20 +614,28 @@ pub(crate) fn refresh_semi_centroids(
 fn append_semi_tail_by(
     indices: &[u32],
     positions: &[[f32; 3]],
+    plan: &[[u32; 5]],
     word_of: impl Fn(usize) -> u16,
 ) -> (Vec<u32>, [(u32, u32); 4], Vec<SemiPrim>) {
     let mut buckets: [Vec<u32>; 4] = Default::default();
-    // (mode, triangle slot within its bucket, centroid), kept in
-    // original mesh order so the per-frame blend list sees retail's
-    // prim submission order.
-    let mut prims: Vec<(u8, u32, [f32; 3])> = Vec::new();
+    // One prim per semi triangle, kept in original mesh order so the
+    // per-frame blend list sees retail's prim submission order; its
+    // `first_index` holds the triangle's slot in its bucket until the
+    // buckets are laid out.
+    let mut semi_prims: Vec<SemiPrim> = Vec::new();
     for tri in indices.as_chunks::<3>().0 {
         let word = word_of(tri[0] as usize);
         if prim_semi_transparent(word) {
             let mode = abr_mode(word);
             let slot = (buckets[mode as usize].len() / 3) as u32;
             buckets[mode as usize].extend_from_slice(tri);
-            prims.push((mode, slot, tri_centroid(tri, positions)));
+            let (corners, corner_count) = prim_corners(tri, positions, plan);
+            semi_prims.push(SemiPrim {
+                corners,
+                corner_count,
+                mode,
+                first_index: slot,
+            });
         }
     }
     let mut out = indices.to_vec();
@@ -597,13 +644,8 @@ fn append_semi_tail_by(
         ranges[mode] = (out.len() as u32, bucket.len() as u32);
         out.extend_from_slice(bucket);
     }
-    let semi_prims = prims
-        .into_iter()
-        .map(|(mode, slot, centroid)| SemiPrim {
-            centroid,
-            mode,
-            first_index: ranges[mode as usize].0 + slot * 3,
-        })
-        .collect();
+    for p in &mut semi_prims {
+        p.first_index = ranges[p.mode as usize].0 + p.first_index * 3;
+    }
     (out, ranges, semi_prims)
 }

@@ -1679,7 +1679,7 @@ the world was right and the picture was not:
 ### The cross-mesh blend merge
 
 The window's blend pass has no draw boundaries: every semi prim of every draw
-is keyed by its centroid's depth and the one list is blended far to near
+is keyed by its primitive's mean corner depth and the one list is blended far to near
 (`psx_blend::sort_blend_list`). The page draws mesh by mesh, and keying every
 prim of every mesh costs a draw per run (`town01` takes 550 draws a frame that way
 against 44), so the page orders only where the order can show. Inside one mesh

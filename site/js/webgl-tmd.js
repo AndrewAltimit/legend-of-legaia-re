@@ -182,20 +182,42 @@ function snapDepthKey(k) {
   return Number.isFinite(k) ? Math.sign(k) * Math.round(Math.abs(k)) : k;
 }
 
+/* `psx_blend::SemiPrim::depth_key`: the mean of the primitive's corners'
+ * clip w, each floored at 0 (the GTE saturates SZ), in f32 as the window
+ * computes it. A triangle that `plan` (the shared
+ * `prim_near_reject::prim_corner_plan`, five words per vertex) puts in a quad
+ * takes the quad's four corners - retail links a quad at its AVSZ4 mean -
+ * else its own three. */
+function semiPrimKey(indices, i, positions, plan, mx, my, mz, mw) {
+  const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+  let v0 = a, v1 = b, v2 = c, v3 = -1;
+  if (plan && plan.length * 3 === positions.length * 5 && plan[a * 5 + 4] === 4) {
+    const r = a * 5;
+    const has = (v) => plan[r] === v || plan[r + 1] === v || plan[r + 2] === v || plan[r + 3] === v;
+    if (has(a) && has(b) && has(c)) {
+      v0 = plan[r]; v1 = plan[r + 1]; v2 = plan[r + 2]; v3 = plan[r + 3];
+    }
+  }
+  const w = (v) => {
+    const o = v * 3;
+    const k = f32(f32(f32(f32(mx * positions[o]) + f32(my * positions[o + 1])) + f32(mz * positions[o + 2])) + mw);
+    return k > 0 ? k : 0;
+  };
+  let sum = f32(f32(w(v0) + w(v1)) + w(v2));
+  if (v3 < 0) return f32(sum / 3);
+  sum = f32(sum + w(v3));
+  return f32(sum / 4);
+}
+
 /* Key and sort a mesh's semi prims for this frame's `mvp` (column-major)
  * over `positions`, in f32 as the window keys them; `o.order` holds the
- * prim slots far to near. */
-function orderSemiPrims(o, indices, positions, mvp) {
+ * prim slots far to near. `plan` is the mesh's primitive-corner plan
+ * (`m.primPlan`), or null to key each triangle on its own corners. */
+function orderSemiPrims(o, indices, positions, mvp, plan) {
   const n = o.seq.length;
   const mx = f32(mvp[3]), my = f32(mvp[7]), mz = f32(mvp[11]), mw = f32(mvp[15]);
   for (let k = 0; k < n; k++) {
-    const i = o.prims[k * 3 + 2];
-    const a = indices[i] * 3, b = indices[i + 1] * 3, c = indices[i + 2] * 3;
-    const cx = f32(f32(f32(positions[a] + positions[b]) + positions[c]) / 3);
-    const cy = f32(f32(f32(positions[a + 1] + positions[b + 1]) + positions[c + 1]) / 3);
-    const cz = f32(f32(f32(positions[a + 2] + positions[b + 2]) + positions[c + 2]) / 3);
-    const w = f32(f32(f32(f32(mx * cx) + f32(my * cy)) + f32(mz * cz)) + mw);
-    o.key[k] = snapDepthKey(w);
+    o.key[k] = snapDepthKey(semiPrimKey(indices, o.prims[k * 3 + 2], positions, plan, mx, my, mz, mw));
     o.order[k] = k;
   }
   const key = o.key, seq = o.seq;
@@ -911,7 +933,13 @@ class TmdRenderer {
         if (o && single && single.cpuPositions && single.cpuIndices) {
           /* Far to near per prim, a run per stretch of one mode contiguous
            * in its bucket (semiPrimOrder). */
-          orderSemiPrims(o, single.cpuIndices, single.cpuPositions, mvp);
+          /* The corner plan names each split quad (semiPrimKey); one
+           * wasm call per index list, where the page has the hook. */
+          if (this.primPlanFn && single.primPlanFor !== single.cpuIndices) {
+            try { single.primPlan = this.primPlanFn((single.cpuPositions.length / 3) | 0, single.cpuIndices); } catch (_) { single.primPlan = null; }
+            single.primPlanFor = single.cpuIndices;
+          }
+          orderSemiPrims(o, single.cpuIndices, single.cpuPositions, mvp, single.primPlan);
           let bound = -1;
           for (let j = 0; j < o.order.length;) {
             const k = o.order[j];

@@ -219,7 +219,7 @@ reached through two model matrices can come out a thousandth apart in `f32`.
 `opdeene`'s caption is the case - two camera-locked sprite-arm quads at view
 depth `792`, the subtractive shadow keyed `791.999`, which drew it over the
 additive face until the keys were snapped. The per-prim metadata
-(`psx_blend::SemiPrim`: centroid + ABR mode + tail location) is recorded
+(`psx_blend::SemiPrim`: the primitive's corners + ABR mode + tail location) is recorded
 once at upload time by the tail builders; the per-frame list lives in a
 reused buffer, and contiguous same-draw, same-mode runs coalesce into
 single indexed draws (`psx_blend::coalesce_sorted`).
@@ -750,13 +750,19 @@ inside them; the retail table holds the wall in buckets `828..938` and the
 flames in `397..584`.
 
 A semi-transparent primitive writes no depth and is drawn after every opaque one,
-sorted far to near by its triangle's centroid (`psx_blend`); with every
+sorted far to near by its primitive's mean corner depth (`psx_blend`); with every
 primitive at its mean, the depth test it runs against the opaque ones is the
 link comparison.
 
-The centroid is the triangle's, where retail links a quad at the `AVSZ4` mean of
-its four corners with each `SZ` saturated at `0`. On most quads the two agree to a
-bucket; on a degenerate fan quad they do not. Mystic Shield's arm-2 pit
+The mean is the primitive's, not the triangle's: retail links a quad at the `AVSZ4`
+mean of its four corners with each `SZ` saturated at `0` (`RTPT` and `RTPS` at
+`0x80043CC4` / `0x80043D28`, `AVSZ4` at `0x80043D58`, `OTZ & 0xFFFC` at
+`0x80043D64..0x80043D78` in `FUN_80043C6C`), so a split quad's two triangles share
+one key. `SemiPrim::depth_key` keys each triangle on the corners of the primitive the
+shared `prim_corner_plan` puts it in (a quad's four, a lone triangle's three), each
+corner's `w` floored at `0` before the mean; the play page keys its own the same way
+off the plan it binds (`semiPrimKey`). On most quads a triangle's centroid and the
+quad's mean agree to a bucket; on a degenerate fan quad they do not. Mystic Shield's arm-2 pit
 (`chitei2_cort_pre_mystic_shield`, a retail table of the arm rasterised with
 `ot-raster.py`) is two fans of `GT4`s (code `0x3E`, CLUT `0x7F84`, subtractive)
 whose first and third corners are the fan's centre, under `96` additive smoke
@@ -764,9 +770,13 @@ sprites (`0x2E`, CLUT `0x76C0`, buckets `84..186`). A near fan quad reaches past
 screen's foot and links at bucket `135`, behind half the smoke; its one real
 triangle weights the near rim `2/3` where the mean weights it `1/2`, so the port
 sorts it in front of the smoke and the frame shows the pit's dark wedges over it.
-Keying each split quad's triangles on the quad's own mean is the fix the case
-calls for; it moves every semi quad's key and waits for a stills pass. Grade
-`capture` (the table) + `docs` (the key).
+Keyed on the quad's mean, the pit sorts behind the near smoke as retail's table
+draws it: `chitei2_cort_pre_mystic_shield` reads `.9889` against `.9830` on both film
+seats. Across the retail-compare stills six rise (`conc3_ceremony_mist_pillar` `.988`
+to `.992`, `battle_tunnelb_nova_scythe_wind_mid_cast` `.994` to `.996`,
+`chitei2_cort_pre_guilty_cross` and `chitei2_cort_pre_mystic_circle` to `1.000`) and one
+falls, `credits_eddoman_fullscreen_pcsx` `.9955` to `.9946`; no film of the seru, enemy
+or arts sets falls more than `.0002`. Grade `disassembly` (the leaf) + `capture` (the table).
 
 The retail table of Dohati's Chaos Breath, arm 1, shows the class
 (`ot-raster.py` on a RAM image of the recording): the rings' additive `GT4`s

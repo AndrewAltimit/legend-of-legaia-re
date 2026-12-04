@@ -260,6 +260,12 @@ fn tri_positions(zs: &[f32]) -> Vec<[f32; 3]> {
     out
 }
 
+/// The corner record [`tri_positions`] gives a lone triangle at `z`: its
+/// three corners, the third repeated.
+fn tri_corners(z: f32) -> [[f32; 3]; 4] {
+    [[0.0, 0.0, z], [1.0, 0.0, z], [2.0, 0.0, z], [2.0, 0.0, z]]
+}
+
 /// MVP whose clip-space `w` row maps `w = z + d` - a minimal
 /// perspective-like matrix that makes depth keys easy to predict.
 fn z_to_w_mvp(d: f32) -> Mat4 {
@@ -282,7 +288,7 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
     }
     let indices: Vec<u32> = (0..12).collect();
     let positions = tri_positions(&[1.0, 2.0, 3.0, 4.0]);
-    let (out, ranges, prims) = psx_blend::append_semi_tail(&indices, &cba_tsb, &positions);
+    let (out, ranges, prims) = psx_blend::append_semi_tail(&indices, &cba_tsb, &positions, &[]);
     // Original indices untouched at the front (the opaque pass range).
     assert_eq!(&out[..12], indices.as_slice());
     // Tail: 3 semi triangles bucketed per ABR mode, mode 1 empty.
@@ -300,17 +306,20 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
         prims,
         vec![
             psx_blend::SemiPrim {
-                centroid: [1.0, 0.0, 2.0],
+                corners: tri_corners(2.0),
+                corner_count: 3,
                 mode: 0,
                 first_index: 12,
             },
             psx_blend::SemiPrim {
-                centroid: [1.0, 0.0, 3.0],
+                corners: tri_corners(3.0),
+                corner_count: 3,
                 mode: 2,
                 first_index: 15,
             },
             psx_blend::SemiPrim {
-                centroid: [1.0, 0.0, 4.0],
+                corners: tri_corners(4.0),
+                corner_count: 3,
                 mode: 3,
                 first_index: 18,
             },
@@ -326,12 +335,12 @@ fn psx_blend_append_semi_tail_same_mode_prims_get_distinct_tail_slots() {
     let cba_tsb = vec![[0u16, semi]; 9];
     let indices: Vec<u32> = (0..9).collect();
     let positions = tri_positions(&[5.0, 6.0, 7.0]);
-    let (out, ranges, prims) = psx_blend::append_semi_tail(&indices, &cba_tsb, &positions);
+    let (out, ranges, prims) = psx_blend::append_semi_tail(&indices, &cba_tsb, &positions, &[]);
     assert_eq!(out.len(), 18);
     assert_eq!(ranges[0], (9, 9));
     let firsts: Vec<u32> = prims.iter().map(|p| p.first_index).collect();
     assert_eq!(firsts, vec![9, 12, 15]);
-    let zs: Vec<f32> = prims.iter().map(|p| p.centroid[2]).collect();
+    let zs: Vec<f32> = prims.iter().map(|p| p.corners[0][2]).collect();
     assert_eq!(zs, vec![5.0, 6.0, 7.0]);
     // Each prim's tail slot holds its own triangle's indices.
     assert_eq!(&out[9..12], &[0, 1, 2]);
@@ -344,7 +353,7 @@ fn psx_blend_append_semi_tail_all_opaque_is_identity() {
     let cba_tsb = vec![[0u16, 0x001Au16]; 6];
     let indices: Vec<u32> = vec![0, 1, 2, 3, 4, 5];
     let positions = tri_positions(&[1.0, 2.0]);
-    let (out, ranges, prims) = psx_blend::append_semi_tail(&indices, &cba_tsb, &positions);
+    let (out, ranges, prims) = psx_blend::append_semi_tail(&indices, &cba_tsb, &positions, &[]);
     assert_eq!(out, indices);
     assert_eq!(ranges, [(6, 0); 4]);
     assert!(prims.is_empty());
@@ -398,12 +407,13 @@ fn psx_blend_list_orders_prims_back_to_front_across_draws() {
     // Draw A (textured): two mode-0 semi prims at view depths 5 and 25.
     let cba_tsb = vec![[0u16, semi]; 6];
     let idx: Vec<u32> = (0..6).collect();
-    let (_, _, prims_a) = psx_blend::append_semi_tail(&idx, &cba_tsb, &tri_positions(&[5.0, 25.0]));
+    let (_, _, prims_a) =
+        psx_blend::append_semi_tail(&idx, &cba_tsb, &tri_positions(&[5.0, 25.0]), &[]);
     // Draw B (untextured): two mode-0 semi prims at view depths 11
     // and 19 - interleaving with A's.
     let blend = vec![psx_blend::pack_blend_word(true, 0); 6];
     let (_, _, prims_b) =
-        psx_blend::append_semi_tail_words(&idx, &blend, &tri_positions(&[11.0, 19.0]));
+        psx_blend::append_semi_tail_words(&idx, &blend, &tri_positions(&[11.0, 19.0]), &[]);
     let mvp = z_to_w_mvp(0.0);
     let mut list = Vec::new();
     psx_blend::push_draw_prims(&mut list, false, 0, &mvp, &prims_a);
@@ -451,7 +461,8 @@ fn psx_blend_list_equal_depth_bucket_is_lifo() {
     let cba_tsb = vec![[0u16, semi]; 6];
     let idx: Vec<u32> = (0..6).collect();
     // Both draws' prims all sit at the same depth (z = 8).
-    let (_, _, prims) = psx_blend::append_semi_tail(&idx, &cba_tsb, &tri_positions(&[8.0, 8.0]));
+    let (_, _, prims) =
+        psx_blend::append_semi_tail(&idx, &cba_tsb, &tri_positions(&[8.0, 8.0]), &[]);
     let mvp = z_to_w_mvp(0.0);
     let mut list = Vec::new();
     psx_blend::push_draw_prims(&mut list, false, 0, &mvp, &prims);
@@ -490,8 +501,12 @@ fn psx_blend_coalesce_merges_contiguous_tail_runs() {
     ];
     let idx: Vec<u32> = (0..12).collect();
     // Depths: 40, 30, (mode 2) 20, 10.
-    let (_, ranges, prims) =
-        psx_blend::append_semi_tail(&idx, &cba_tsb, &tri_positions(&[40.0, 30.0, 20.0, 10.0]));
+    let (_, ranges, prims) = psx_blend::append_semi_tail(
+        &idx,
+        &cba_tsb,
+        &tri_positions(&[40.0, 30.0, 20.0, 10.0]),
+        &[],
+    );
     // Mode-0 tail holds prims 0,1,3; mode-2 tail holds prim 2.
     assert_eq!(ranges[0], (12, 9));
     assert_eq!(ranges[2], (21, 3));
@@ -583,7 +598,7 @@ fn psx_blend_append_semi_tail_words_buckets_per_mode() {
     }
     let indices: Vec<u32> = (0..12).collect();
     let positions = tri_positions(&[1.0, 2.0, 3.0, 4.0]);
-    let (out, ranges, prims) = psx_blend::append_semi_tail_words(&indices, &blend, &positions);
+    let (out, ranges, prims) = psx_blend::append_semi_tail_words(&indices, &blend, &positions, &[]);
     // Original indices untouched at the front (the opaque pass range).
     assert_eq!(&out[..12], indices.as_slice());
     assert_eq!(ranges[0], (12, 3));
@@ -597,7 +612,7 @@ fn psx_blend_append_semi_tail_words_buckets_per_mode() {
     // Cross-check against the textured-path partitioner on the same data.
     let cba_tsb: Vec<[u16; 2]> = blend.iter().map(|&w| [0u16, w]).collect();
     let (out_tsb, ranges_tsb, prims_tsb) =
-        psx_blend::append_semi_tail(&indices, &cba_tsb, &positions);
+        psx_blend::append_semi_tail(&indices, &cba_tsb, &positions, &[]);
     assert_eq!(out, out_tsb);
     assert_eq!(ranges, ranges_tsb);
     assert_eq!(prims, prims_tsb);
@@ -608,7 +623,7 @@ fn psx_blend_append_semi_tail_words_all_opaque_is_identity() {
     let blend = vec![psx_blend::pack_blend_word(false, 1); 6];
     let indices: Vec<u32> = vec![0, 1, 2, 3, 4, 5];
     let positions = tri_positions(&[1.0, 2.0]);
-    let (out, ranges, prims) = psx_blend::append_semi_tail_words(&indices, &blend, &positions);
+    let (out, ranges, prims) = psx_blend::append_semi_tail_words(&indices, &blend, &positions, &[]);
     assert_eq!(out, indices);
     assert_eq!(ranges, [(6, 0); 4]);
     assert!(prims.is_empty());
@@ -994,4 +1009,64 @@ fn both_hosts_scan_out_the_15_bit_frame_alike() {
             }
         }
     }
+}
+
+/// A split quad keys both triangles on the quad's `AVSZ4` mean, not each
+/// triangle's centroid. The case is Mystic Shield's pit: a fan quad whose
+/// first and third corners are the fan's centre (depth `100`) and whose
+/// other two are the near rim (`40`). Its one real triangle's centroid is
+/// `60`, in front of a smoke sprite at `65`; the quad's mean is `70`, behind
+/// it, which is where retail links it, so the smoke blends after the pit.
+#[test]
+fn psx_blend_split_quad_keys_on_the_quad_mean() {
+    let semi = psx_blend::TSB_SEMI_TRANSPARENT_BIT | (2 << 5);
+    let positions = vec![
+        [0.0, 0.0, 100.0],
+        [-1.0, 0.0, 40.0],
+        [0.0, 0.0, 100.0],
+        [1.0, 0.0, 40.0],
+        // The smoke sprite, a lone additive triangle.
+        [0.0, 1.0, 65.0],
+        [1.0, 1.0, 65.0],
+        [0.0, 2.0, 65.0],
+    ];
+    let mut cba_tsb = vec![[0u16, semi]; 4];
+    cba_tsb.extend([[0u16, psx_blend::TSB_SEMI_TRANSPARENT_BIT | (1 << 5)]; 3]);
+    let indices = vec![0, 1, 2, 1, 3, 2, 4, 5, 6];
+    let plan = legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), &indices);
+    let (_, _, prims) = psx_blend::append_semi_tail(&indices, &cba_tsb, &positions, &plan);
+    assert_eq!(
+        prims.iter().map(|p| p.corner_count).collect::<Vec<_>>(),
+        [4, 4, 3]
+    );
+    let mvp = z_to_w_mvp(0.0);
+    let keys: Vec<f32> = prims.iter().map(|p| p.depth_key(&mvp)).collect();
+    assert_eq!(keys, [70.0, 70.0, 65.0]);
+    let mut list = Vec::new();
+    psx_blend::push_draw_prims(&mut list, false, 0, &mvp, &prims);
+    psx_blend::sort_blend_list(&mut list);
+    // Far to near: the pit's two halves, then the smoke over them.
+    assert_eq!(list.iter().map(|e| e.mode).collect::<Vec<_>>(), [2, 2, 1]);
+    // Without the plan each half keys on its own centroid: the real
+    // triangle (rim, rim, centre) at 60, in front of the smoke.
+    let (_, _, lone) = psx_blend::append_semi_tail(&indices, &cba_tsb, &positions, &[]);
+    assert_eq!(lone[1].depth_key(&mvp), 60.0);
+}
+
+/// Each corner's depth floors at `0` before the mean, as the GTE saturates
+/// `SZ`: a corner behind the eye pulls the key no nearer than the eye.
+#[test]
+fn psx_blend_semi_key_floors_each_corner_at_zero() {
+    let prim = psx_blend::SemiPrim {
+        corners: [
+            [0.0, 0.0, -60.0],
+            [1.0, 0.0, 20.0],
+            [0.0, 1.0, 40.0],
+            [1.0, 1.0, 60.0],
+        ],
+        corner_count: 4,
+        mode: 1,
+        first_index: 0,
+    };
+    assert_eq!(prim.depth_key(&z_to_w_mvp(0.0)), 30.0);
 }

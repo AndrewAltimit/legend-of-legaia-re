@@ -556,9 +556,10 @@ impl Renderer {
                     // interleaved across actors. The engine mirrors that at
                     // per-PRIMITIVE granularity - every semi prim of every
                     // semi-carrying draw (textured + untextured alike) is
-                    // keyed by its centroid's clip-space `w` under the
-                    // draw's MVP (= the average of its vertices' clip `w`,
-                    // the GTE avg-Z the OT bins on) and the whole list is
+                    // keyed by its primitive's mean corner `w` under the
+                    // draw's MVP (a split quad's two triangles on the
+                    // quad's four corners, the GTE `AVSZ4` the OT bins on;
+                    // `SemiPrim::depth_key`) and the whole list is
                     // blended far-to-near, regardless of draw boundaries.
                     // Equal keys (one OT bucket) draw later-submitted-first,
                     // the retail LIFO bucket order (`AddPrim` prepends).

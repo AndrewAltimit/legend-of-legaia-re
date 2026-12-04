@@ -376,7 +376,7 @@ impl Renderer {
         // blend pass. The opaque pass still draws `0..indices.len()`
         // (`index_count` below), so the default path is unchanged.
         let (indices_with_tail, semi_ranges, semi_prims) =
-            psx_blend::append_semi_tail(indices, cba_tsb, positions);
+            psx_blend::append_semi_tail(indices, cba_tsb, positions, &plan);
         let index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -433,8 +433,10 @@ impl Renderer {
                 positions.len()
             );
         }
+        let plan =
+            legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), indices);
         let (indices_with_tail, semi_ranges, semi_prims) =
-            psx_blend::append_semi_tail(indices, cba_tsb, positions);
+            psx_blend::append_semi_tail(indices, cba_tsb, positions, &plan);
         mesh.index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -536,7 +538,7 @@ impl Renderer {
         let (indices_with_tail, semi_ranges, semi_prims) = if blend.is_empty() {
             (indices.to_vec(), [(0u32, 0u32); 4], Vec::new())
         } else {
-            psx_blend::append_semi_tail_words(indices, blend, positions)
+            psx_blend::append_semi_tail_words(indices, blend, positions, &plan)
         };
         let index_buf = self.mesh_buffers.upload(
             &self.device,
@@ -628,9 +630,13 @@ impl Renderer {
             sc.copies.push(((*mesh.vertex_buf).clone(), at, size));
         }
         mesh.bounds = position_bounds(positions);
-        psx_blend::refresh_semi_centroids(&mut mesh.semi_prims, indices, positions, |v| {
-            cba_tsb[v][1]
-        });
+        psx_blend::refresh_semi_centroids(
+            &mut mesh.semi_prims,
+            indices,
+            positions,
+            &sc.plan,
+            |v| cba_tsb[v][1],
+        );
         if let Some(cpu) = mesh.cpu.as_mut() {
             std::sync::Arc::make_mut(cpu)
                 .positions
@@ -679,9 +685,13 @@ impl Renderer {
         }
         mesh.bounds = position_bounds(positions);
         if !blend.is_empty() {
-            psx_blend::refresh_semi_centroids(&mut mesh.semi_prims, indices, positions, |v| {
-                blend[v]
-            });
+            psx_blend::refresh_semi_centroids(
+                &mut mesh.semi_prims,
+                indices,
+                positions,
+                &sc.plan,
+                |v| blend[v],
+            );
         }
         if let Some(cpu) = mesh.cpu.as_mut() {
             std::sync::Arc::make_mut(cpu)
