@@ -86,6 +86,7 @@ impl World {
         self.casting.module_record_clocks.clear();
         self.casting.module_ring_angle = 0;
         self.casting.module_theeder = Default::default();
+        self.casting.module_theeder_pose = None;
         self.casting.module_swordie = Default::default();
         self.casting.module_rain = Default::default();
         self.casting.module_orb = Default::default();

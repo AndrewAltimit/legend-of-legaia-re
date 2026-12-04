@@ -217,6 +217,11 @@ pub struct CastFxState {
     /// tick drew (`World::theeder_draw`). Reset when a cast
     /// is armed.
     pub module_theeder: legaia_engine_cast::seru_magic_ticks::TheederFx,
+    /// The battle camera the pass's module tick ran under, as
+    /// `[pitch, yaw, tr x3, focus x3, roll]`: the view PROT 0904's packet
+    /// routines project through (`World::theeder_draw_pose`). `None` outside
+    /// the cast.
+    pub module_theeder_pose: Option<[f32; 9]>,
     /// PROT 0912's crystal turn word `0x801F92AC`: zeroed on arm 3's pass,
     /// stepped down on each held pass of arm 4
     /// ([`legaia_engine_cast::cast_module_camera::freed_crystal_corners`]).
@@ -696,6 +701,7 @@ impl CastFxState {
             module_beam_live: false,
             module_flee: false,
             module_theeder: Default::default(),
+            module_theeder_pose: None,
             module_freed_turn: 0,
             module_saved_poses: Vec::new(),
             module_barra_drop: 0,

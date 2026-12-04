@@ -37,18 +37,19 @@
 //!
 //! # Engine mapping, disclosed
 //!
-//! - The hosts project the points with their battle camera; the projector
-//!   here returns screen pixels only, so the prong's near-camera widening
-//!   `w` is taken as `0` (the battle camera keeps the beam far beyond
-//!   `z = 0x100`). [`prong_prim_widened`] carries it for a caller that has
-//!   the depth.
+//! - The hosts project the points through the billboard projector's port
+//!   under the view the module tick ran under and hand back its depth
+//!   ([`theeder_prims_depth`]), so the prong widens near the camera and
+//!   links at its ends' average. [`theeder_prims`] is the screen-point-only
+//!   form, with no widening.
 //! - A `POLY_G4` carries no texture page, so its blend is the GPU state the
 //!   ordering-table walk left active; every packet here is a black-to-colour
 //!   gradient that only reads under `B + F`, and the port pins ABR 1, as the
 //!   weapon trail and the Cross Beam do.
 //! - The overlay draws over the finished scene rather than interleaving
-//!   through the software OT; the fixed entries keep their relative order and
-//!   the depth-averaged ones sit at [`THEEDER_DEPTH_OT`].
+//!   through the software OT, except in PSX mode, where each packet is
+//!   depth-tested at its entry; [`THEEDER_DEPTH_OT`] is the screen-point-only
+//!   form's stand-in for the depth-averaged ones.
 
 use legaia_render_kernels::cast_theeder_packet::TheederPacket;
 use legaia_render_kernels::screen_prim::{FlatQuad, ScreenPrim, ScreenQuad};
@@ -167,23 +168,62 @@ pub fn theeder_prims(
     trail: &[[i16; 3]],
     project: impl Fn([i16; 3]) -> Option<Xy>,
 ) -> Vec<ScreenPrim> {
+    // A depth past the widening band, whose pair averages to the stand-in
+    // entry.
+    theeder_prims_depth(packet, trail, |p| {
+        project(p).map(|xy| (xy, THEEDER_DEPTH_OT as i16))
+    })
+}
+
+/// The entry two projector depths average to (`0x801F8340..0x801F8360`:
+/// the sign-extended halfwords summed and halved toward zero), kept inside
+/// the table.
+pub fn depth_pair_ot(za: i16, zb: i16) -> u32 {
+    ((i32::from(za) + i32::from(zb)) / 2).max(0) as u32
+}
+
+/// [`theeder_prims`] from a projector that hands back each point's depth
+/// too (`FUN_800195A8`'s return, an ordering-table entry): the prong ends
+/// widen near the camera ([`prong_widen`]) and the prong and the charge
+/// beam's far half link at their ends' average, as retail's do.
+pub fn theeder_prims_depth(
+    packet: &TheederPacket,
+    trail: &[[i16; 3]],
+    project: impl Fn([i16; 3]) -> Option<(Xy, i16)>,
+) -> Vec<ScreenPrim> {
     let mut out = Vec::new();
+    let xy = |p: [i16; 3]| project(p).map(|(xy, _)| xy);
     match *packet {
         TheederPacket::Prongs { mouth, tips, cells } => {
-            if let Some(a) = project(mouth) {
+            if let Some((a, za)) = project(mouth) {
                 for (tip, cell) in tips.iter().zip(cells) {
-                    if let Some(b) = project(*tip) {
-                        out.push(prong_prim(a, b, cell));
+                    if let Some((b, zb)) = project(*tip) {
+                        let mut prim = prong_prim_widened(
+                            a,
+                            prong_widen(za as u16 as u32),
+                            b,
+                            prong_widen(zb as u16 as u32),
+                            cell,
+                        );
+                        if let ScreenPrim::Textured(q) = &mut prim {
+                            q.ot_index = depth_pair_ot(za, zb);
+                        }
+                        out.push(prim);
                     }
                 }
             }
         }
         TheederPacket::Charge { mouth, tip, level } => {
-            if let (Some(a), Some(b)) = (project(mouth), project(tip)) {
-                out.extend(charge_prims(a, b, level));
+            if let (Some((a, za)), Some((b, zb))) = (project(mouth), project(tip)) {
+                let [near, mut far] = charge_prims(a, b, level);
+                if let ScreenPrim::Flat(q) = &mut far {
+                    q.ot_index = depth_pair_ot(za, zb);
+                }
+                out.extend([near, far]);
             }
         }
         TheederPacket::Sweep { mouth, tip, drawn } => {
+            let project = xy;
             let Some(a) = project(mouth) else {
                 return out;
             };
@@ -208,6 +248,7 @@ pub fn theeder_prims(
             }
         }
         TheederPacket::Retract { mouth, drawn } => {
+            let project = xy;
             let Some(a) = project(mouth) else {
                 return out;
             };
@@ -284,6 +325,30 @@ mod tests {
         assert_eq!(flat(&near).gouraud.unwrap()[1], [5, 5, 0xA0, 255]);
         assert_eq!(near.ot_index(), THEEDER_CHARGE_NEAR_OT);
         assert_eq!(flat(&far).xy[1], (14, 14));
+    }
+
+    /// A prong end inside the widening band grows `(0x100 - z) >> 5` pixels
+    /// each way, and the packet links at the two depths' average.
+    #[test]
+    fn a_near_prong_widens_and_links_at_its_ends_average() {
+        let pk = TheederPacket::Prongs {
+            mouth: [0, 0x40, 0],
+            tips: [[40, 0x300, 0], [80, 0x100, 0]],
+            cells: [1, 2],
+        };
+        // `(x, z)` as the screen point, `y` as the depth.
+        let prims = theeder_prims_depth(&pk, &[], |p| Some(((p[0], p[2]), p[1])));
+        let ScreenPrim::Textured(q) = &prims[0] else {
+            panic!("expected an FT4");
+        };
+        // Root at depth `0x40`: `w = 6`; tip past `0x100`: `w = 0`.
+        assert_eq!(q.xy, [(0, -7), (40, -1), (0, 7), (40, 1)]);
+        assert_eq!(q.ot_index, (0x40 + 0x300) / 2);
+        let ScreenPrim::Textured(q) = &prims[1] else {
+            panic!("expected an FT4");
+        };
+        assert_eq!(q.xy[1], (80, -1), "depth 0x100 itself widens by zero");
+        assert_eq!(q.ot_index, (0x40 + 0x100) / 2);
     }
 
     #[test]

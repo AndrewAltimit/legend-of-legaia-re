@@ -1841,6 +1841,20 @@ impl World {
                                     .battle_sm_frame_cadence
                                     .then_some(!self.casting.module_pass_repeat),
                             );
+                            // The packet routines project inside the module tick
+                            // (`jal 0x800195A8` in each of `FUN_801F815C`,
+                            // `FUN_801F83A4`, `FUN_801F8634` and
+                            // `FUN_801F8B84`), which the action SM runs ahead of
+                            // the frame's camera update (`0x80047048`, then the
+                            // camera): the GTE still holds the view the last
+                            // pass drew through.
+                            if !self.casting.module_pass_repeat {
+                                let p = self.battle_cam_pose();
+                                self.casting.module_theeder_pose = Some([
+                                    p.pitch, p.yaw, p.tr[0], p.tr[1], p.tr[2], p.focus[0],
+                                    p.focus[1], p.focus[2], p.roll,
+                                ]);
+                            }
                             let attack_in = ctx.phase == ticks_a::THEEDER_ATTACK_ARM;
                             let phase_in = ctx.phase;
                             let mut struck = false;

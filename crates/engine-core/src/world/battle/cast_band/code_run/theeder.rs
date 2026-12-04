@@ -200,6 +200,27 @@ impl World {
         self.casting.module_theeder.packet
     }
 
+    /// The camera [`Self::theeder_draw`]'s packets project through: the pose
+    /// the pass's module tick ran under, which is the one the previous pass
+    /// drew with. Retail's packet routines call the projector `FUN_800195A8`
+    /// from inside the module tick, ahead of the frame's camera update, so a
+    /// beam built while the camera turns stands a pass of that turn behind
+    /// the scene it is drawn over. `None` under the smooth camera, whose
+    /// drawn pose is not a pass's, and outside the cast.
+    pub fn theeder_draw_pose(&self) -> Option<legaia_engine_camera::projection::BattleCamPose> {
+        if self.toggles.smooth_camera {
+            return None;
+        }
+        let p = self.casting.module_theeder_pose?;
+        Some(legaia_engine_camera::projection::BattleCamPose {
+            pitch: p[0],
+            yaw: p[1],
+            tr: [p[2], p[3], p[4]],
+            focus: [p[5], p[6], p[7]],
+            roll: p[8],
+        })
+    }
+
     /// The trail ring [`Self::theeder_draw`]'s fan packets index
     /// (`hist[0]` newest).
     pub fn theeder_trail(&self) -> &[[i16; 3]] {
