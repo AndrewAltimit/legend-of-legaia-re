@@ -868,6 +868,19 @@ impl LegaiaMinigames {
         format!("[{}]", out.join(","))
     }
 
+    /// The shore's fade-in level on a return to it, `0` with none: the
+    /// subtractive wash `PondSession::shore_fade_level` hands every host
+    /// (`FUN_80024EE4(1, 2, level * 0x010101)` in the driver's tail). The
+    /// page takes it off the pond and its HUD both, as the two play hosts do
+    /// through `World::fishing_shore_fade_push_args`: retail links the wash
+    /// ahead of the HUD, which therefore draws under it.
+    pub fn fishing_shore_fade_level(&self) -> u32 {
+        self.fishing_pond
+            .as_ref()
+            .and_then(|p| p.shore_fade_level())
+            .map_or(0, u32::from)
+    }
+
     /// Whether this page can draw the HUD's sprite half itself
     /// ([`Self::fishing_hud_rgba`]): the overlay's sprite table decoded and
     /// the pond scene - whose VRAM holds the venue's HUD page - loaded. The
