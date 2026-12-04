@@ -87,7 +87,8 @@ pub const fn nova_arm_is_gated(arm: u8) -> bool {
 /// * `0x0D` - victim `+0x21C = 0`, summon `+0x04 = 0`, `+0x21C = 0xFF`;
 /// * `0x0F` - victim `+0x21C = 7`;
 /// * `0x10` - `ctx[+0x278] = 0` on the way out (`0x801F8154`);
-/// * `0x13` - once the countdown is spent, the damage step: **one** victim,
+/// * `0x13` - once the countdown is spent, the victim's `+0x21C = 0`
+///   (`0x801F83B8`) and the damage step: **one** victim,
 ///   and the only guard is `+0x16E & 4` - there is no dead-seat skip, so
 ///   retail will roll against a corpse. `FUN_801DD0AC(0x12, 7,
 ///   caster[+0x1DD])`, clamp **shape A** (`sltu` at `0x801F8470`),
@@ -182,6 +183,14 @@ pub fn nova_tick(
                     return CastArmStep::Hold;
                 }
                 settle_rest(settle, c.pass_rest);
+                // The landing takes the victim off arm `0x0F`'s red
+                // (`sb zero,0x21c(s2)` at `0x801F83B8`, ahead of the
+                // `+0x16E & 4` guard), so the tint eases home through the
+                // knockdown and the body lies in its own colours when the
+                // defeat fade takes it.
+                if let Some(v) = seats.get_mut(victim_seat as usize) {
+                    v.render_flag = 0;
+                }
                 if let Some(v) = seats.get_mut(victim_seat as usize)
                     && (v.flags & FLAG_NON_TARGETABLE) == 0
                 {
