@@ -586,6 +586,7 @@ impl World {
             party,
             parts: u32::from(parts),
             spawned: u32::from(parts.saturating_sub(self.battle.parts_priced)),
+            morph_stage: self.battle_part_morph_work(),
             hud_packets: if hud_packets >= 0 {
                 hud_packets as u32
             } else {

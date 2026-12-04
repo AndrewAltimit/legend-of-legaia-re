@@ -330,6 +330,15 @@ pub const LIST_WALK_CYCLES: (u32, u32) = (3299, 2162);
 /// twelve children in one tick of `28000` cycles). Rms `.9` hblanks a frame,
 /// the op mix; without the spawn term `2.5`.
 pub const PART_TICK_CYCLES: u32 = 1074;
+/// The model draw's morph stage on a part whose `+0x10 & 0x1000` gate is up
+/// (`FUN_8001ADA4` `0x8001B43C..0x8001B448`): a `FUN_8001C604` call an
+/// object of its mesh, a vertex it copies to scratch, and a vertex of every
+/// armed lane's records it blends through `FUN_8005B038`, whatever the lane
+/// weighs. `(call, copied vertex, blended vertex)`: the field frames' own
+/// reading of the same routine (`235..404` a call, `22` and `61` a vertex,
+/// `docs/tooling/retail-frame-cost.md`). Frost Breath's breath meshes run it
+/// on the strike's return frames, inside the list walk's own cycles.
+pub const MORPH_STAGE_CYCLES: (u32, u32, u32) = (320, 22, 61);
 /// See [`PART_TICK_CYCLES`].
 pub const PART_SPAWN_CYCLES: u32 = 2087;
 /// The frame handler `FUN_80025EEC` and the master driver `FUN_80016444`
@@ -452,6 +461,10 @@ pub struct GroundedWorld {
     pub parts: u32,
     /// Of them, the parts born since the last priced pass.
     pub spawned: u32,
+    /// The morph stage over the parts whose gate is up: its calls (an
+    /// object of each such part's mesh), the vertices it copies and the
+    /// vertices its armed lanes blend ([`MORPH_STAGE_CYCLES`]).
+    pub morph_stage: [u32; 3],
 
     /// Packets the template tick links.
     pub hud_packets: u32,
@@ -599,6 +612,9 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
             + c(w.parts, LIST_WALK_CYCLES.1)
             + c(w.parts.saturating_sub(w.spawned), PART_TICK_CYCLES)
             + c(w.spawned, PART_SPAWN_CYCLES)
+            + c(w.morph_stage[0], MORPH_STAGE_CYCLES.0)
+            + c(w.morph_stage[1], MORPH_STAGE_CYCLES.1)
+            + c(w.morph_stage[2], MORPH_STAGE_CYCLES.2)
             + u64::from(DRAW_TICKS_CYCLES.0)
             + c(u.bodies, DRAW_TICKS_CYCLES.1)
             + c(g.ghost_draws, DRAW_TICKS_CYCLES.2),
@@ -732,5 +748,29 @@ mod tests {
         );
         assert_eq!(read.irqs, t.irqs + SIDE_BAND_READ_IRQ_CYCLES);
         assert!((20..30).contains(&t.hblanks()), "{}", t.hblanks());
+    }
+
+    /// A part on the morph stage costs its calls and its vertices in the
+    /// list walk: Frost Breath's breath meshes.
+    #[test]
+    fn a_morphing_part_costs_its_stage_in_the_list_walk() {
+        let u = DerivedUnits::default();
+        let rest = frame_terms(
+            &u,
+            &GroundedWorld {
+                parts: 2,
+                ..Default::default()
+            },
+        );
+        let staged = frame_terms(
+            &u,
+            &GroundedWorld {
+                parts: 2,
+                morph_stage: [2, 60, 120],
+                ..Default::default()
+            },
+        );
+        assert_eq!(staged.lists - rest.lists, 2 * 320 + 60 * 22 + 120 * 61);
+        assert_eq!(staged.prims, rest.prims);
     }
 }

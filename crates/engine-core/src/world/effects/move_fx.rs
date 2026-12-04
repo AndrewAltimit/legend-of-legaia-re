@@ -921,6 +921,67 @@ impl World {
         Some(tmd)
     }
 
+    /// What the model draw's morph stage runs over the live battle parts
+    /// whose envelope gate is up, whatever their lanes weigh: per object of
+    /// such a part's mesh one `FUN_8001C604` call copying the object's
+    /// vertices, and per record of every armed lane's `vdf.dat` entry that
+    /// names an object of the mesh, `FUN_8005B038` over its deltas
+    /// (`0x8001C680..0x8001C730`). `[calls, copied vertices, blended
+    /// vertices]`, the battle twin of the field's `field_morph_work`; the
+    /// grounded frame cost prices it
+    /// (`legaia_engine_battle_loop::grounded_cost::MORPH_STAGE_CYCLES`).
+    // REF: FUN_8001C604, FUN_8005B038
+    pub fn battle_part_morph_work(&self) -> [u32; 3] {
+        let Some(vdf) = self.tables.battle_vdf.as_deref() else {
+            return [0; 3];
+        };
+        let word = |b: &[u8], o: usize| {
+            b.get(o..o + 4)
+                .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]) as usize)
+        };
+        let mut out = [0u32; 3];
+        let draws = self
+            .active_move_fx_part_draws()
+            .into_iter()
+            .chain(self.active_summon_part_draws());
+        for draw in draws {
+            let lanes = draw.morph.lanes();
+            if lanes.is_empty() {
+                continue;
+            }
+            let Some(rest) = self.global_tmd(draw.model_index as i16) else {
+                continue;
+            };
+            let objects = rest.tmd.objects.len();
+            out[0] += objects as u32;
+            out[1] += rest
+                .tmd
+                .objects
+                .iter()
+                .map(|o| o.vertices.len() as u32)
+                .sum::<u32>();
+            for &(idx, _) in lanes {
+                let Some(entry) = legaia_engine_scene::scene_bundle::vdf_entry(vdf, idx) else {
+                    continue;
+                };
+                let mut off = 4;
+                for _ in 0..word(entry, 0).unwrap_or(0) {
+                    let (Some(group), Some(n)) = (word(entry, off), word(entry, off + 8)) else {
+                        break;
+                    };
+                    off += 12 + n * 8;
+                    if off > entry.len() {
+                        break;
+                    }
+                    if group < objects {
+                        out[2] += n as u32;
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// The local-space mesh a summon / move-FX part draw renders: its
     /// morphed or rest mesh ([`Self::morphed_part_tmd`], else the pool
     /// TMD) with the part's render scale and colour word applied
