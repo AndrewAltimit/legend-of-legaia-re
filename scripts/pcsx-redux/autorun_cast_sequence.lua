@@ -125,9 +125,18 @@
 --                        cast begin, so a cast's whole damage shows in the HP
 --                        column (a monster's own swing scales with its HP, so
 --                        not before its turn)
+--   LEGAIA_XP_TO_LEVEL   comma list of roster slots (0 Vahn, 1 Noa, 2 Gala):
+--                        at the cast begin each one's cumulative EXP is set
+--                        one short of its next level, so a won fight levels it
+--   LEGAIA_PARTY_HP      write this HP into every standing party seat at the
+--                        cast begin (1: a monster's strike downs its target)
 --   LEGAIA_SHOT_EVERY    vsyncs between frames (2)
 --   LEGAIA_MAX_SHOTS     frame cap (1500)
 --   LEGAIA_TAIL          vsyncs to keep going past the Done band (60)
+--   LEGAIA_RUN_AWAY      1 = with LEGAIA_PHYSICAL, run from the fight: RIGHT at
+--                        the round prompt and LEFT at its confirm until the
+--                        roll is granted: the recording starts on the run
+--                        band's wait 0x65
 --   LEGAIA_END_FILM      vsyncs to film past the battle's exit (0 = off, the
 --                        default). On, the recording runs through the
 --                        battle's END: from the end signal DAT_8007BD71 =
@@ -229,6 +238,7 @@ probe.cast_cfg = {
     party_spd = probe.getenv_num("LEGAIA_PARTY_SPD", 0),
     learn_level = probe.getenv_num("LEGAIA_LEARN_LEVEL", 0),
     monster_hp = probe.getenv_num("LEGAIA_MONSTER_HP", 0),
+    party_hp = probe.getenv_num("LEGAIA_PARTY_HP", 0),
 }
 local POKE32 = {}
 for kv in string.gmatch(probe.getenv("LEGAIA_POKE32", ""), "[^,]+") do
@@ -460,6 +470,21 @@ function probe.cast_fade_back()
     return 0
 end
 
+-- LEGAIA_RUN_AWAY=1: run from the fight. At the round prompt (flow ctx[+6]
+-- 0x1E) RIGHT picks Run, at its confirm (0x32) LEFT takes it, a tap every 40
+-- vsyncs until the recording starts on the granted flee's wait, state 0x65
+-- (a refused roll plays the round out and the prompt comes back).
+probe.run_away = { on = probe.getenv_num("LEGAIA_RUN_AWAY", 0) ~= 0 }
+function probe.run_away.step(cx, elapsed, started)
+    if not probe.run_away.on then return end
+    probe.pad_release(probe.BTN.RIGHT)
+    probe.pad_release(probe.BTN.LEFT)
+    if started or elapsed % 40 >= 4 then return end
+    local flow = u8(cx + 6)
+    if flow == 0x1E then probe.pad_force(probe.BTN.RIGHT) end
+    if flow == 0x32 then probe.pad_force(probe.BTN.LEFT) end
+end
+
 -- The battle-end film (LEGAIA_END_FILM), on the probe table like the rest:
 -- the frame body has no upvalue to spare.
 probe.end_film = {
@@ -528,12 +553,17 @@ function probe.end_film.step(cx, st7, acting, elapsed)
     end
     if E.csv == nil then
         E.csv = probe.csv_open(probe.out_path("end.csv"),
-            "vsync,state,mode,signal,cause,phase,hold,pose,seat,sideband,ctx0b,ctx0c,step,rand,bgm,frame")
+            "vsync,state,mode,signal,cause,phase,hold,pose,seat,sideband,ctx0b,ctx0c,step,rand,bgm,frame,round,hp,hp_max,status")
     end
-    E.csv:row("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", elapsed, out, mode, signal, u32(0x8007BD2C),
+    -- The pose seat's HP, max HP and status word, and the round counter
+    -- ctx[+0x28A]: what the win-pose tier reads (0x8004E78C..0x8004E83C).
+    local pa = cx ~= nil and actor(math.min(u8(cx + 0x13), 7)) or nil
+    E.csv:row("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", elapsed, out, mode, signal, u32(0x8007BD2C),
         phase, u32(0x8007BD6C), u32(0x8007BD64), cx ~= nil and u8(cx + 0x13) or 0,
         cx ~= nil and u8(cx + 0x26B) or 0, cx ~= nil and u8(cx + 0xB) or 0, cx ~= nil and u8(cx + 0xC) or 0,
-        probe.read_scratch_u8(0x1F800393), u32(RAND_SEED), s32(0x8007BAC8), u32(FRAME_COUNTER))
+        probe.read_scratch_u8(0x1F800393), u32(RAND_SEED), s32(0x8007BAC8), u32(FRAME_COUNTER),
+        cx ~= nil and u8(cx + 0x28A) or 0, pa and u16(pa + 0x14C) or 0, pa and u16(pa + 0x14E) or 0,
+        pa and u16(pa + 0x16E) or 0)
     for _, b in ipairs(E.held) do probe.pad_release(b) end
     E.held = {}
     for _, p in ipairs(E.presses) do
@@ -1264,6 +1294,7 @@ probe.run({
             return
         end
         if cx == nil or cs == nil then return end
+        probe.run_away.step(cx, elapsed, cast_seen)
         if not injected and not PHYSICAL and elapsed < PRESS_UNTIL then
             local sub = elapsed % PRESS_PERIOD
             if sub >= PRESS_PERIOD / 2 and sub < PRESS_PERIOD / 2 + 4 then
@@ -1333,7 +1364,7 @@ probe.run({
         -- starts on the state's own instant, a heal's Spirit / Item flow
         -- 0x3C..0x40 among them (the harvester saves heals at 0x3E); without
         -- those the recording waited for the next actor's strike.
-        if not cast_seen and ((PHYSICAL and (st7 == 0x1E or st7 == 0x1F or st7 == 0x20 or st7 == 0x2B or st7 == 0x70 or st7 == 0x6E or (st7 >= 0x3C and st7 <= 0x40))) or (not PHYSICAL and (st7 == 0x28 or st7 == 0x3C)
+        if not cast_seen and ((PHYSICAL and probe.run_away.on and st7 == 0x65) or (PHYSICAL and not probe.run_away.on and (st7 == 0x1E or st7 == 0x1F or st7 == 0x20 or st7 == 0x2B or st7 == 0x70 or st7 == 0x6E or (st7 >= 0x3C and st7 <= 0x40))) or (not PHYSICAL and (st7 == 0x28 or st7 == 0x3C)
             and ((CASTER_SEAT == 255 and acting < 3) or acting == CASTER_SEAT))) then
             cast_seen = true
             cast_vsync = elapsed
@@ -1348,6 +1379,29 @@ probe.run({
                     if a ~= nil and u16(a + 0x14C) > 0 then
                         probe.write_u16(a + 0x14C, probe.cast_cfg.monster_hp)
                         probe.write_u16(a + 0x172, probe.cast_cfg.monster_hp)
+                    end
+                end
+            end
+            -- LEGAIA_XP_TO_LEVEL: each named roster record's cumulative EXP
+            -- (+0x0) one short of its next threshold (+0x4), so the fight's
+            -- reward levels the character on the results frame.
+            for c in string.gmatch(probe.getenv("LEGAIA_XP_TO_LEVEL", ""), "[^,]+") do
+                local rec = 0x80084708 + tonumber(c) * 0x414
+                local next_xp = u32(rec + 4)
+                if next_xp > 0 then
+                    PCSX.log(string.format("[cast t%d] char %s exp %d -> %d", elapsed, c, u32(rec), next_xp - 1))
+                    probe.write_u32(rec, next_xp - 1)
+                end
+            end
+            -- LEGAIA_PARTY_HP: the standing party's HP, its readout and no
+            -- pending delta, so a monster's hit can end the fight.
+            if probe.cast_cfg.party_hp > 0 then
+                for s = 0, 2 do
+                    local a = actor(s)
+                    if a ~= nil and u16(a + 0x14C) > 0 then
+                        probe.write_u16(a + 0x14C, probe.cast_cfg.party_hp)
+                        probe.write_u16(a + 0x172, probe.cast_cfg.party_hp)
+                        probe.write_u32(a + 0x10, 0)
                     end
                 end
             end

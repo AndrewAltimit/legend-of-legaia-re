@@ -664,6 +664,30 @@ impl PlayWindowApp {
             // An end film's presses, counted from the battle-end anchors the
             // recorder marked (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`).
             let end_pad = super::redraw_present::end_film_pad(self.tick_no);
+            if let Some(seed) = super::redraw_present::end_film_rand_seat() {
+                let world = &mut self.session.host.world;
+                eprintln!(
+                    "end film rand: {seed:#010x} (was {:#010x})",
+                    world.rng_state
+                );
+                world.rng_state = seed;
+            }
+            if let Some(chars) = super::redraw_present::end_film_xp_seat() {
+                let t = &mut self.session.host.world.party.level_up_tracker;
+                for c in chars {
+                    if let Some(next) = t.level.get(c).and_then(|&level| t.threshold_for(c, level))
+                        && let Some(xp) = t.xp.get_mut(c)
+                    {
+                        eprintln!("end film xp: char {c} {} -> {}", *xp, next - 1);
+                        *xp = next.saturating_sub(1);
+                    }
+                }
+            }
+            if let Some(round) = super::redraw_present::end_film_round_seat() {
+                let world = &mut self.session.host.world;
+                eprintln!("end film round: {round} (was {})", world.battle_mode());
+                world.battle.monster_ai_state.mode_flags = round;
+            }
             self.pad = scripted_pad | scripted_key_pad | gate_pad | end_pad;
         }
     }

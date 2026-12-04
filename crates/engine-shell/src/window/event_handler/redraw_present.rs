@@ -317,6 +317,65 @@ static END_FILM_ANCHORS: [std::sync::atomic::AtomicU64; 4] = [
     std::sync::atomic::AtomicU64::new(u64::MAX),
 ];
 
+/// Raised on the tick an end film's recorder sees its Done band.
+static END_FILM_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `LEGAIA_DIAG_CAST_SEQ_END_ROUND=<n>`: the round counter `ctx[+0x28A]`
+/// retail's recording held at its end signal, to stand on the engine's fight
+/// once, at the film's Done band. The win-pose tier ages by it
+/// (`0x8004E7EC..0x8004E824`), and the replay's fresh fight reaches its gate
+/// in its own first round whatever round the state was saved in. `Some` once.
+/// A harness seat.
+pub(super) fn end_film_round_seat() -> Option<u8> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering::Relaxed;
+    if !END_FILM_DONE.load(Relaxed) || TAKEN.load(Relaxed) {
+        return None;
+    }
+    TAKEN.store(true, Relaxed);
+    std::env::var("LEGAIA_DIAG_CAST_SEQ_END_ROUND")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+}
+
+/// `LEGAIA_DIAG_CAST_SEQ_END_RAND=<word>`: retail's `rand()` seed word on the
+/// vsync its end signal rose, to stand on the world stream on the tick after
+/// the engine's own. The win pose is two draws of that stream
+/// (`0x8004E870..0x8004EAEC`), so a film whose streams parted before the kill
+/// would otherwise compare two different poses through its whole results
+/// hold. `Some` once. A harness seat.
+pub(super) fn end_film_rand_seat() -> Option<u32> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering::Relaxed;
+    if END_FILM_ANCHORS[0].load(Relaxed) == u64::MAX || TAKEN.load(Relaxed) {
+        return None;
+    }
+    TAKEN.store(true, Relaxed);
+    std::env::var("LEGAIA_DIAG_CAST_SEQ_END_RAND")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+}
+
+/// `LEGAIA_DIAG_CAST_SEQ_END_XP=<char>[,<char>..]`: the roster slots (`0`
+/// Vahn, `1` Noa, `2` Gala) whose experience an end film stands one short of
+/// the next level at its Done band, so the fight's reward levels them on the
+/// results frame, the engine half of the probe's `LEGAIA_XP_TO_LEVEL`. `Some`
+/// once. A harness seat.
+pub(super) fn end_film_xp_seat() -> Option<Vec<usize>> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering::Relaxed;
+    if !END_FILM_DONE.load(Relaxed) || TAKEN.load(Relaxed) {
+        return None;
+    }
+    TAKEN.store(true, Relaxed);
+    let chars: Vec<usize> = std::env::var("LEGAIA_DIAG_CAST_SEQ_END_XP")
+        .ok()?
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    (!chars.is_empty()).then_some(chars)
+}
+
 /// Mark an end film's anchor (`0` signal, `1` results frame, `2` exit, `3`
 /// field) on its first tick; `true` on that tick.
 fn end_film_mark(anchor: usize, tick: u64) -> bool {
@@ -336,6 +395,21 @@ fn end_film_mark(anchor: usize, tick: u64) -> bool {
 /// battle's exit, `f` the field), the engine half of the probe's
 /// `LEGAIA_END_PRESSES`. A harness seat.
 pub(super) fn end_film_pad(tick: u64) -> u16 {
+    // `LEGAIA_DIAG_CAST_SEQ_BEGIN=run`: Right (Run at the round prompt) and
+    // Left (its confirm) by turns, a tap every 40 ticks until the film starts
+    // on a granted flee, the engine half of the probe's `LEGAIA_RUN_AWAY`.
+    static RUN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *RUN.get_or_init(|| std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("run"))
+        && !CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed)
+        && tick % 40 < 4
+    {
+        use legaia_engine_system::input::PadButton;
+        return if (tick / 40).is_multiple_of(2) {
+            PadButton::Right.mask()
+        } else {
+            PadButton::Left.mask()
+        };
+    }
     type Press = (usize, u64, u16, u64);
     static PRESSES: std::sync::OnceLock<Vec<Press>> = std::sync::OnceLock::new();
     let presses = PRESSES.get_or_init(|| {
@@ -615,6 +689,9 @@ struct CastSeqRecorder {
     /// on the same instant. The child takes its frame later
     /// (`LEGAIA_DIAG_CAPTURE_TICK`).
     begin_on_gate: bool,
+    /// `LEGAIA_DIAG_CAST_SEQ_BEGIN=run`: start on the run band's wait `0x65`,
+    /// a granted flee, as the probe's `LEGAIA_RUN_AWAY` recording does.
+    begin_on_run: bool,
     start: Option<u64>,
     done: Option<u64>,
     shots: u64,
@@ -1048,6 +1125,7 @@ impl PlayWindowApp {
                     .ok()
                     .and_then(|v| v.parse().ok()),
                 begin_on_gate: std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("gate"),
+                begin_on_run: std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("run"),
                 dir,
                 meta,
                 start: None,
@@ -1151,6 +1229,15 @@ impl PlayWindowApp {
                 CAST_SEQ_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
                 tick
             }
+            None if rec.begin_on_run => {
+                if st != 0x65 {
+                    return;
+                }
+                eprintln!("cast sequence: granted flee at tick {tick}");
+                rec.start = Some(tick);
+                CAST_SEQ_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
+                tick
+            }
             None if (st == CAST_BEGIN_STATE || st == HEAL_BEGIN_STATE)
                 && rec.seat.is_none_or(|s| s == acting) =>
             {
@@ -1165,6 +1252,9 @@ impl PlayWindowApp {
         if rec.done.is_none() && matches!(st, 0x50 | 0x51 | 0x5A | 0x65) {
             eprintln!("cast sequence: done band at tick {tick} (state 0x{st:02X})");
             rec.done = Some(tick);
+            if rec.end_film.is_some() {
+                END_FILM_DONE.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
         }
         // An end film's state and seat columns from the end signal on, and
         // its `end.csv` row.
@@ -1179,7 +1269,10 @@ impl PlayWindowApp {
                 }
                 // The return's MAIN INIT hold is still game mode `2` on
                 // retail's side: the field starts when it is spent.
-                if w.mode == SceneMode::Field && !w.game_over && w.field_init_hold == 0 {
+                if matches!(w.mode, SceneMode::Field | SceneMode::WorldMap)
+                    && !w.game_over
+                    && w.field_init_hold == 0
+                {
                     if end_film_mark(3, tick) {
                         eprintln!("cast sequence: field at tick {tick}");
                     }
@@ -1211,7 +1304,7 @@ impl PlayWindowApp {
                 use std::io::Write as _;
                 rec.end_csv = std::fs::File::create(rec.dir.join("end.csv")).ok().map(|f| {
                     let mut f = std::io::BufWriter::new(f);
-                    let _ = writeln!(f, "tick,state,mode,cause,phase,hold,pose,seat,step,rand,bgm,bgm_start,fade_kind,fade_level,fade_age");
+                    let _ = writeln!(f, "tick,state,mode,cause,phase,hold,pose,seat,step,rand,bgm,bgm_start,fade_kind,fade_level,fade_age,round");
                     f
                 });
             }
@@ -1222,7 +1315,7 @@ impl PlayWindowApp {
                 None => (-1, -1),
             };
             let row = format!(
-                "{tick},{state},{:?},{},{phase},{hold},{},{},{},{},{},{},{}",
+                "{tick},{state},{:?},{},{phase},{hold},{},{},{},{},{},{},{},{}",
                 w.mode,
                 seq.map_or_else(|| "-".to_string(), |s| format!("{:?}", s.cause)),
                 seq.and_then(|s| s.pose_id).map_or(-1, i32::from),
@@ -1246,6 +1339,7 @@ impl PlayWindowApp {
                         f.age_vsyncs()
                     )
                 ),
+                w.battle_mode(),
             );
             if let Some(f) = rec.end_csv.as_mut() {
                 use std::io::Write as _;

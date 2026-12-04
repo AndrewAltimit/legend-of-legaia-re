@@ -1,0 +1,18 @@
+# Battle-end films (scripts/ci/battle-end-films.py): each runs from one action before the fight's end through the
+# results sequencer and 180 vsyncs of what follows. See docs/tooling/cast-sequence-oracle.md, "The battle-end films".
+# A lone member's real kill (a scripted fight), its level's Seru absorbed, and a kill by a summon.
+gimard_solo --physical --state rim_elm_gimard_victory --battle-end 180
+rikuroa_absorb --physical --state battle_rikuroa_party_vahn_seru_absorb_strike --battle-end 180
+gobu_s81_kill --spell 0x81 --state party_basic_attack_vs_gobu_gobu --target 3 --monster-hp 1 --learned 1 --battle-end 180
+# A full party, each member finishing in turn; the second garmel film levels Vahn on the results frame.
+garmel_vahn_tornado_flame_kill --physical --state battle_garmel_party_vahn_tornado_flame_open --monster-hp 1 --battle-end 180
+garmel_levelup_vahn --physical --state battle_garmel_party_vahn_tornado_flame_open --monster-hp 1 --level-up 0 --battle-end 180
+jou_gala_ironhead_kill --physical --state battle_jou_party_gala_super_ironhead_super_open --monster-hp 1 --battle-end 180
+ropeway_noa_javelin_kill --physical --state battle_ropeway_party_noa_sonic_javelin_open --monster-hp 1 --battle-end 180
+# A boss whose defeat opens a cutscene, a lone member's wipe, a granted flee.
+gaza2_s81_kill --spell 0x81 --state gaza2_card_first_menu --caster 255 --target 3 --monster-hp 1 --learned 1 --battle-end 400
+map01_gobu_wipe --physical --state battle_map01_gobu_gobu_strike --party-hp 1 --battle-end 180
+rugi_flee --physical --run-away --state battle_menu_rugi_barra_retail --battle-end 180
+# The results under input: Cross tapped every twenty vsyncs from the signal, and Cross held throughout.
+gimard_solo_mash --physical --state rim_elm_gimard_victory --battle-end 180 --end-presses s+4:CROSS:4,s+24:CROSS:4,s+44:CROSS:4,s+64:CROSS:4,r+10:CROSS:4,r+30:CROSS:4,r+50:CROSS:4,r+70:CROSS:4,r+90:CROSS:4,r+110:CROSS:4,r+130:CROSS:4,r+150:CROSS:4,r+170:CROSS:4,r+190:CROSS:4,r+210:CROSS:4,r+230:CROSS:4,r+250:CROSS:4,r+270:CROSS:4,r+290:CROSS:4,r+310:CROSS:4,r+330:CROSS:4,r+350:CROSS:4,r+370:CROSS:4,r+390:CROSS:4
+gimard_solo_held --physical --state rim_elm_gimard_victory --battle-end 180 --end-presses s+2:CROSS:700

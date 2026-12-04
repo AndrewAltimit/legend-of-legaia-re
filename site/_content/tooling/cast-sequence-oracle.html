@@ -362,6 +362,20 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>The film of that strike found three port slips, all fixed: the puff came one clip early, the body faded under its get-up (so the close-up came sixty frames early), and Vahn&rsquo;s third strike against the fallen monster sounded an impact retail leaves silent. The film reads sound <code>1.000</code> and picture <code>.997</code>.</p>
 </section>
 
+<section class="doc-section" id="battle-end-films" data-doc="the-battle-end-films">
+  <h2>The battle-end films</h2>
+  <p>A film used to stop at the end of its action, so nothing filmed what follows a kill: the wait while the disc loads, the win pose under the result windows, the fade, and the way back to the field. <code>--battle-end</code> keeps both recorders running through all of it.</p>
+  <p>From the moment the fight is decided the battle&rsquo;s own state is stale, so both sides write a battle-end state instead: the stream hold, the load hold, the results hold, the exit fade, the escape exit, the return load and the field. Each becomes a row of the report with its length on retail and on the engine and its own picture score.</p>
+  <ul>
+    <li><code>--end-presses</code> scripts pad presses on both sides, counted from the end signal, the results frame, the exit or the field.</li>
+    <li><code>--run-away</code> starts the film on a granted flee; <code>--party-hp 1</code> lets a monster&rsquo;s strike end the fight in a loss; <code>--level-up</code> stands a character one experience point short of a level.</li>
+    <li>The engine&rsquo;s replay takes the recording&rsquo;s round count and its random word at the end signal, because the win pose is picked from both.</li>
+  </ul>
+  <p><code>battle-end-films.py</code> runs the committed set and prints one table. The set holds a lone member&rsquo;s kill by a strike, by a summon and with a Seru absorbed, a full party with each member finishing in turn, a level-up, the Gaza 2 fight with the cutscene behind it, a loss, a granted flee, and two films of the results with Cross mashed and held. The library has no two-member battle state, so that case is not filmed.</p>
+  <p>The films found three things. The win pose was picked one pass early whenever the battle ran at three vsyncs a pass, so those wins could show another pose. A flee left the battle about two seconds early: retail holds the black screen until a disc read behind the fade has finished. And the result windows take no input at all: mashed or held, every state runs the same length on both sides.</p>
+  <p>Its limits: the load hold follows the disc drive, so its length is read rather than matched to the vsync, and the field rows compare a freshly loaded scene with the one the recording was saved in.</p>
+</section>
+
 <section class="doc-section" id="puera-yellow-ease" data-doc="pueras-yellow-ease">
   <h2>Puera&rsquo;s yellow ease</h2>
   <p>Puera&rsquo;s Dream Illusion film reads <code>.972</code> with every sound matched. Taking out the yellow tint Puera takes as she sinks lowers the flash she sinks into, so the tint is retail&rsquo;s.</p>

@@ -77,6 +77,7 @@ def var(b: bytes, name: str, after: int = 0) -> int | None:
 
 _last_ram = [None]
 _seat_rows: list[list] = []
+_end_rows: list[list] = []
 
 
 def seat_row(ram: bytes) -> list:
@@ -127,6 +128,14 @@ def row(path: Path) -> list | None:
     actor = struct.unpack_from("<I", ram, ACTOR_TABLE + 4 * seat)[0] & 0x1FFFFF
     anims = [seat] + [ram[actor + o] if actor else -1 for o in (0x1D9, 0x1DA, 0x1DC)] + [ram[ctx + 0x15]]
     _seat_rows.append(seat_row(ram))
+    # `--end-out`: the results sequencer's words (`FUN_8004E568`) beside the
+    # drive: the end signal, its cause / load-phase word, the phase halfword
+    # `ctx[+0x6CE]`, the results hold, the side-band request `ctx[+0x26B]`.
+    _end_rows.append([struct.unpack_from("<I", ram, VCOUNT)[0], ram[0x7BD71],
+                      struct.unpack_from("<I", ram, 0x7BD2C)[0], struct.unpack_from("<H", ram, ctx + 0x6CE)[0],
+                      struct.unpack_from("<I", ram, 0x7BD6C)[0], ram[ctx + 0x26B], ram[ctx + 7],
+                      struct.unpack_from("<H", ram, 0x7B83C)[0], var(b, "DriveStatus", max(cdc, 0)),
+                      var(b, "CurSector", max(cdc, 0)), struct.unpack_from("<I", ram, 0x7BD64)[0]])
     return [struct.unpack_from("<I", ram, VCOUNT)[0], ram[ctx + 0x279], ram[ctx + 0x276],
             struct.unpack_from("<I", ram, DRIVE_STATE)[0], ram[ctx + 7],
             struct.unpack_from("<i", ram, DUCK_CELL)[0]] + anims + [var(b, v, max(cdc, 0)) for v in CDC_VARS] + \
@@ -179,11 +188,20 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--steps-out", help="also write the recording's frame steps here")
     ap.add_argument("--seats-out", help="also write the sustained-cue latch and every seat's anim bytes here")
+    ap.add_argument("--end-out", help="also write the results sequencer's words per frame here: the end "
+                                      "signal, its cause word, the phase halfword, the hold, the side-band request")
     ap.add_argument("--display", type=int, default=278)
     ap.add_argument("--settle", type=float, default=0.6,
                     help="seconds between launch and pausing; the game runs meanwhile, so a "
                          "shorter one logs the frames just after the state")
+    ap.add_argument("--tap", metavar="KEY:PERIOD",
+                    help="hold this X key (mednafen's default pad map: KP_2 is Cross) over two frames every "
+                         "PERIOD frames until the battle-end signal rises: plays a fight parked on a menu to its end")
     a = ap.parse_args()
+    tap = None
+    if a.tap:
+        k, _, per = a.tap.partition(":")
+        tap = (k, int(per or 30))
     disc = Path(os.environ["LEGAIA_DISC_BIN"])
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
     state = audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
@@ -222,9 +240,17 @@ def main() -> int:
         time.sleep(0.2)
         saved, seen = home / "mcs" / "state.mc0", None
         try:
-            for _ in range(a.frames):
+            for n in range(a.frames):
+                # `--tap`: hold the key over two frame advances every period,
+                # until the battle-end signal `DAT_8007BD71` reads `0xFE`.
+                held = tap is not None and n % tap[1] < 2 and not (_end_rows and _end_rows[-1][1] == 0xFE)
+                if held:
+                    subprocess.run(["xdotool", "keydown", tap[0]], env=env, capture_output=True)
                 key("alt+a")
                 time.sleep(0.03)
+                if held:
+                    time.sleep(0.03)
+                    subprocess.run(["xdotool", "keyup", tap[0]], env=env, capture_output=True)
                 key("F5")
                 for _ in range(100):
                     time.sleep(0.03)
@@ -249,6 +275,11 @@ def main() -> int:
         Path(a.seats_out).write_text("\n".join(",".join(str(v) for v in r)
                                                for r in [head, *_seat_rows]) + "\n")
         print(f"{a.state}: seats -> {a.seats_out}")
+    if a.end_out:
+        head = ["vsync", "signal", "cause", "phase", "hold", "sideband", "action_state", "mode",
+                "drive_status", "cur_sector", "pose"]
+        Path(a.end_out).write_text("\n".join(",".join(str(v) for v in r) for r in [head, *_end_rows]) + "\n")
+        print(f"{a.state}: end sequencer -> {a.end_out}")
     if a.steps_out:
         Path(a.steps_out).write_text(step_track(rows[1:]))
         print(f"{a.state}: frame steps -> {a.steps_out}")

@@ -229,6 +229,10 @@ def run_retail(a, out: Path) -> bool:
         env["LEGAIA_LEARN_LEVEL"] = str(a.learned)
     if a.monster_hp:
         env["LEGAIA_MONSTER_HP"] = str(a.monster_hp)
+    if a.party_hp:
+        env["LEGAIA_PARTY_HP"] = str(a.party_hp)
+    if a.level_up:
+        env["LEGAIA_XP_TO_LEVEL"] = a.level_up
     if a.formation:
         env["LEGAIA_FORCE_ROW"] = a.formation
     if a.party_spd:
@@ -243,7 +247,10 @@ def run_retail(a, out: Path) -> bool:
             env["LEGAIA_CAST_QUEUE"] = a.cast_queue
     if a.physical:
         env["LEGAIA_PHYSICAL"] = "1"
+    if a.run_away:
+        env["LEGAIA_RUN_AWAY"] = "1"
     if a.battle_end:
+        env.setdefault("LEGAIA_PRESS_UNTIL", "4000")
         env["LEGAIA_END_FILM"] = str(a.battle_end)
         env["LEGAIA_MAX_SHOTS"] = "4000"
         if a.end_presses:
@@ -1680,10 +1687,28 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # arms ran retail's length.
         "LEGAIA_DIAG_CAST_SEQ_MAX": "6000",
     })
+    if a.run_away:
+        env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "run"
     if a.battle_end:
         env["LEGAIA_DIAG_CAST_SEQ_END"] = str(a.battle_end)
         if a.end_presses:
             env["LEGAIA_DIAG_CAST_SEQ_END_PRESSES"] = a.end_presses
+        if a.level_up:
+            env["LEGAIA_DIAG_CAST_SEQ_END_XP"] = a.level_up
+        # The round counter the win-pose tier ages by, off the recording's
+        # first end.csv row (the replay's fresh fight is in its own round),
+        # and retail's rand() word on the vsync its end signal rose, which
+        # the win pose's two draws follow.
+        try:
+            with open(out / "retail" / "end.csv", newline="") as f:
+                rows = list(csv.DictReader(f))
+            if rows and rows[0].get("round") is not None:
+                env["LEGAIA_DIAG_CAST_SEQ_END_ROUND"] = rows[0]["round"]
+            signal = next((r for r in rows if int(r["state"]) >= 0xE0), None)
+            if signal and not a.no_end_rand:
+                env["LEGAIA_DIAG_CAST_SEQ_END_RAND"] = signal["rand"]
+        except OSError:
+            pass
     if guard := engine_guard(a, out, done):
         env["LEGAIA_BATTLE_GUARD"] = guard
     if a.physical and (film_guard := physical_film_guard(a, out, done)) is not None:
@@ -1713,6 +1738,14 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
                 f[1] = str(a.monster_hp)
             return ":".join(f)
         env["LEGAIA_BATTLE_BARS"] = ",".join(raised(e) for e in env["LEGAIA_BATTLE_BARS"].split(","))
+    if a.party_hp and env.get("LEGAIA_BATTLE_BARS"):
+        pc = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
+        def cut(e: str) -> str:
+            f = e.split(":")
+            if int(f[0]) < pc and int(f[1]) > 0:
+                f[1] = str(a.party_hp)
+            return ":".join(f)
+        env["LEGAIA_BATTLE_BARS"] = ",".join(cut(e) for e in env["LEGAIA_BATTLE_BARS"].split(","))
     # The state's word seats the stream at the gate, a dealt strike's too: the
     # deal re-seats it on every hit's own word, and the draws between the hits
     # (an art's spark children, a shout's clip pick) come from retail's stream
@@ -1986,6 +2019,12 @@ def main() -> int:
                          "write a battle-end state in the st7 column from the end signal on (the load hold, "
                          "the results hold, the exit fade, the loads, the field), so each is a segment of the "
                          "report with its own length. Retail records on the breakpoint core; --tail is the cap")
+    ap.add_argument("--run-away", action="store_true", dest="run_away",
+                    help="with --physical and --battle-end, from a state on the round prompt: both sides pick Run "
+                         "until the roll is granted, and the film starts on the run band's wait 0x65")
+    ap.add_argument("--no-end-rand", action="store_true", dest="no_end_rand",
+                    help="with --battle-end: leave the engine's rand() stream its own at the end signal "
+                         "instead of standing retail's word on it (the win pose is two draws of it)")
     ap.add_argument("--end-presses", default="", metavar="SPEC", dest="end_presses",
                     help="with --battle-end: `<anchor>+<vsyncs>:<BUTTON>[:<hold>]` presses on both sides, "
                          "anchored on s (the end signal), r (the results frame), x (the exit) or f (the field)")
@@ -2116,6 +2155,12 @@ def main() -> int:
     ap.add_argument("--monster-hp", type=int, default=0, metavar="HP",
                     help="both sides: every living monster's HP at the inject / first prompt, "
                          "so the cast's whole damage shows in the HP columns")
+    ap.add_argument("--level-up", default="", metavar="CHARS", dest="level_up",
+                    help="both sides: roster slots (0 Vahn, 1 Noa, 2 Gala, comma list) whose experience stands "
+                         "one short of the next level, so an end film's win levels them (a RAM poke on retail's side)")
+    ap.add_argument("--party-hp", type=int, default=0, metavar="HP", dest="party_hp",
+                    help="both sides: every standing party member's HP from the cast begin (1 lets a monster's "
+                         "strike wipe a lone member, for an end film of a loss)")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--camera-only", action="store_true",
                     help="score only the camera channel (camera.csv); no frame is read")

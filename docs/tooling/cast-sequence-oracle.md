@@ -128,6 +128,11 @@ Flags worth knowing:
 | `--caster <seat>` | Seat whose queued action is rewritten (default `0`; `255` = whichever party seat acts first). A seat `>= 3` is a monster: the engine side then seeds `LEGAIA_BATTLE_MONSTER_CAST` |
 | `--target <seat>` | Target seat (default `3`) |
 | `--every <n>` | Retail vsyncs between frames (default `2`; the engine records every tick) |
+| `--battle-end <vsyncs>` | Both sides: film through the battle's end and this many vsyncs of the field after it ([the battle-end films](#the-battle-end-films)). Retail records on the breakpoint core, and `--tail` is the cap (`3000` by default here) |
+| `--end-presses <spec>` | With `--battle-end`, both sides: `<anchor>+<vsyncs>:<BUTTON>[:<hold>]` presses, comma separated, each counted from `s` (the end signal), `r` (the results frame), `x` (the battle's exit) or `f` (the field's first vsync) |
+| `--run-away` | With `--physical --battle-end`, from a state on the round prompt: both sides pick Run until the roll is granted, and the film starts on the run band's wait `0x65` |
+| `--party-hp <hp>` / `--level-up <chars>` | Both sides, RAM pokes on retail's: every standing member's HP from the cast begin (`1` lets one strike wipe a lone member); roster slots (`0` Vahn, `1` Noa, `2` Gala) whose experience stands one short of the next level, so the win levels them on the results frame |
+| `--no-end-rand` | With `--battle-end`, engine: keep the replay's own `rand()` stream at the end signal instead of standing retail's word on it |
 | `--recapture` / `--reseed` / `--rerecord` | Re-run the retail capture / the retail-compare seed / the engine recording instead of using the cache |
 | `--retail-from DIR` | Use a finished recording (relative to the repo root) as `retail/`, symlinked; a film set line names its recording this way, and `--recapture` is ignored beside it |
 | `--formation <bytes>` | Retail only: overwrite the formation row `FUN_801DA600` returns. The engine has no seam to seat the same monsters, so a forced formation compares different fights |
@@ -3433,6 +3438,98 @@ on retail's at `0x5A` (`--rand-at 0x5A:0`; the win pose is a `rand()` pick),
 the film reads `.814` to `.916`: state `0x51` `.461` to `.980`, `0x52` `.791`
 to `.994`, `0x5A` `.797` to `.825`. The lit body also ticks a second natural
 end in the Done band, as retail's log has it.
+
+## The battle-end films
+
+A film stops `--tail` vsyncs past its Done band, and the results sequencer
+`FUN_8004E568` takes the frame from there for five to twelve seconds: the load
+hold, the win pose under the result windows, the exit fade, the way back to the
+field. `--battle-end <vsyncs>` runs both recorders through all of it and that
+many vsyncs of the field.
+
+From the end signal `DAT_8007BD71 = 0xFE` the action state is stale, so both
+sides write a battle-end state in the `st7` column instead, and each becomes a
+segment of the report with its own length on either side and its own image mean:
+
+| `st7` | Name | Retail | Engine |
+|---|---|---|---|
+| `0xE0` | stream hold | the request `ctx[+0x26B]` up | `VictorySequence::side_band_request_up` |
+| `0xE1` | load hold | `ctx[+0x6CE] == 0`, request down | the rest of `VictoryPhase::Loading` |
+| `0xE2` | results hold | `ctx[+0x6CE] == 1` | `VictoryPhase::Results` |
+| `0xE3` | exit fade | `ctx[+0x6CE] >= 2` | `VictoryPhase::Exit` |
+| `0xE4` | escape exit | the signal up in state `0x67` | an `Escaped` sequence |
+| `0xE8` | return load | game mode neither `0x15` nor `3` | out of the battle, the field init hold running |
+| `0xE9` | field | game mode `3` | `SceneMode::Field` / `WorldMap` with the hold spent |
+
+`end.csv` on each side holds a row a vsync from the Done band: the state, the
+game mode, the cause word `_DAT_8007BD2C`, the phase halfword, the results hold
+`gp+0xA54`, the pose `gp+0xA4C`, the pose seat's HP and status, the round
+counter `ctx[+0x28A]`, the teardown bytes `ctx[+0xB]` / `ctx[+0xC]`, the frame
+step, the `rand()` word and the BGM id. The acting-seat column holds the seat
+of the signal's vsync, since the win arm re-points `ctx[+0x13]` at the pose seat.
+
+Two harness seats keep the pose comparable. The win pose's tier ages by the
+round counter (`0x8004E7EC..0x8004E824`), and a replay reaches its gate in its
+own first round whatever round the state was saved in: the child stands the
+recording's counter on the fight at the Done band
+(`LEGAIA_DIAG_CAST_SEQ_END_ROUND`). The pose is two draws of the `rand()`
+stream, so the child also stands retail's word of the signal's vsync on the
+stream on the tick after its own signal (`LEGAIA_DIAG_CAST_SEQ_END_RAND`;
+`--no-end-rand` leaves the replay's). Without the first,
+`battle_garmel_party_vahn_tornado_flame_open`'s kill (round `3`, tier `1`) posed
+`0x12` on retail and `0x14` on a round-`0` replay, and its results hold read
+`.676` for `.924`.
+
+[`battle-end-films.py`](../../scripts/ci/battle-end-films.py) runs the committed
+set, [`film-sets/battle-end.txt`](../../scripts/ci/film-sets/battle-end.txt),
+and prints one table: a row a film and a battle-end state with both lengths, the
+image mean, the mean yaw and `TR` distance between the paired cameras, whether
+the two `rand()` words agree where the state opens, and on the results row the
+pose each side staged and every cue rung from the signal on as its vsyncs past
+the results frame (`80 +0/+0` is the level-up jingle on the results frame on
+both sides). The set:
+
+| Film | What it ends on |
+|---|---|
+| `gimard_solo` | Vahn alone, a strike's real kill in a scripted fight |
+| `rikuroa_absorb` | Vahn alone, the kill that absorbs a Seru |
+| `gobu_s81_kill` | Vahn alone, a kill by a summon |
+| `garmel_vahn_tornado_flame_kill`, `garmel_levelup_vahn` | three members, Vahn finishing; the second levels him on the results frame |
+| `jou_gala_ironhead_kill`, `ropeway_noa_javelin_kill` | three members, Gala and Noa finishing |
+| `gaza2_s81_kill` | the Gaza 2 fight, a summon's kill and the cutscene behind it |
+| `map01_gobu_wipe` | Vahn alone, downed by a monster's strike: the loss window and the game over |
+| `rugi_flee` | three members, a granted flee |
+| `gimard_solo_mash`, `gimard_solo_held` | `gimard_solo` with Cross tapped every twenty vsyncs, and held |
+
+No PCSX-Redux battle state in the library holds a party of two, so that case
+is not filmed.
+
+What the set reads (PCSX-Redux, lengths in vsyncs):
+
+| State | Retail | Engine | Image |
+|---|---|---|---|
+| stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.83` to `1.000` |
+| load hold | `52` to `54`, `54` and `57` at three | `52`, `54` at three | `.83` to `1.000` |
+| results hold | `255` to `257` (`266` on the wipe) | `254` / `255` (`259`) | `.906` to `.993` |
+| exit fade | `65` / `66` | `66` | `.860` to `1.000` |
+| escape exit | `195` | `195` | `.919` |
+| return load | `281` to `429` | within `9` on five scenes, `53` over on `garmel` and `korb3`, `15` under on `jou` | black |
+| field | - | - | `.905` to `.999`, lower where the child's scene is not the state's |
+
+The film's lengths are the instrument's finding on three laws
+([round loop](../subsystems/battle-round-loop.md#battle-end-retails-way---the-results-sequencer)):
+the pose pick's pass, a flee's wait on the teardown read, and the results
+windows taking no input. The mash and held films read `gimard_solo`'s lengths
+state for state on both sides.
+
+Limits. The load hold's three waits follow the drive and the clip read, so
+its length is a row to read, not to match to the vsync. The field rows compare
+the engine child's scene with the state's: the child loads the scene fresh, so
+a scene variant a story flag picks (`rugi`'s floor), the player's facing and a
+cutscene's camera can be the child's own, and the wipe film's rows past its
+exit fade set retail's continue screen against the port's title screen. A film
+that starts on a granted flee (`--run-away`) has no strike to pair its cues on,
+and its cue score is not meaningful.
 
 ## Puera's yellow ease
 
