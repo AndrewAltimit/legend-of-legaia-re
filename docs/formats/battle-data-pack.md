@@ -38,7 +38,7 @@ flowchart TD
     SL --> DS["decoded slot"]
     DS --> LF["loader frame: bone ids"]
     DS --> TMD["Legaia TMD"]
-    DS --> SW["swing / attach records"]
+    DS --> SW["swing records / clip morphs"]
     DS --> TP["texture pool upload block"]
     AB -.->|"stream_source"| ME["'ME' archive in readef.DAT"]
 ```
@@ -61,13 +61,13 @@ All offsets are file-relative.
 
 | Offset | Size | Field | Meaning | Confidence |
 |---|---|---|---|---|
-| `+0x00` | u32 | `frame_off` | Self-relative offset of the loader frame: `0x14 + 4*attach_obj_count` | Confirmed |
+| `+0x00` | u32 | `frame_off` | Self-relative offset of the loader frame: `0x14 + 4*morph_count` | Confirmed |
 | `+0x04` | u32 | `swing_rec_a` | Self-relative offset of the section's swing action record (sections 2..4; `0` in 0/1) | Confirmed |
 | `+0x08` | u32 | `swing_rec_b` | Second swing record; consumed for section 4 only | Confirmed |
 | `+0x0C` | u32 | `tmd_body_end` | Where the embedded TMD ends = where the texture pool starts = the decode-buffer advance to the next section | Confirmed |
-| `+0x10` | s16 | `attach_obj_count` | Attach-object records (0 / 1 / 2 observed) | Confirmed |
+| `+0x10` | s16 | `morph_count` | [Clip-morph](#clip-morphs-equipment-sections--entry-0x04--0x08) records (0 / 1 / 2 observed) | Confirmed |
 | `+0x12` | u16 | `upload_flag` | Non-zero = the pool is uploaded to VRAM at battle init | Confirmed |
-| `+0x14` | u32 x n | `attach_obj_off[]` | Self-relative offsets to attach-object records | Confirmed |
+| `+0x14` | u32 x n | `morph_off[]` | Self-relative offsets to the clip-morph records | Confirmed |
 | `frame_off` | var | loader frame | Attach count, bone ids, data size, then the Legaia TMD at frame `+0x0C` | Confirmed |
 | `tmd_body_end` | var | texture pool | `[u16 clut_x][u16 clut_n][CLUT][4bpp pixels]` - no TIM header | Confirmed |
 
@@ -568,10 +568,10 @@ consumed by `FUN_800536BC`:
 
 `FUN_80052FA0`'s section loop rebases `+0x04` (and, for section index 4 only, `+0x08` - the
 `if (1 < iVar3)` / `iVar3 == 4` guards), splices the records into the runtime action table, and
-walks `+0x10`/`+0x14` as the attach-object list (`ghidra/scripts/funcs/80052fa0.txt`). Each
-attach-object record's `+0x07` byte is its **attach key**, matched against action-entry `+0x77`
-bytes (see [Swing records](#swing-records-equipment-sections--slots-0xc0xf)). `frame_off` is
-`0x14 + 4 * attach_obj_count` across the whole retail corpus (`0x14` / `0x18` / `0x1C`). Not
+walks `+0x10`/`+0x14` as the clip-morph list (`ghidra/scripts/funcs/80052fa0.txt`). Each
+record's `+0x07` byte is its key, matched against action-entry `+0x77`
+bytes (see [Clip morphs](#clip-morphs-equipment-sections--entry-0x04--0x08)). `frame_off` is
+`0x14 + 4 * morph_count` across the whole retail corpus (`0x14` / `0x18` / `0x1C`). Not
 "nested-section end offsets" at `+0x04`/`+0x08`, and not texture format tags at `u32[5..6]`: byte
 runs such as `06 09 0a 0b | 0c 0d 0e 00` there are the attach count and bone ids (6 attached
 objects on bones 9..14 - a footwear section).
@@ -632,10 +632,10 @@ header is `0xAC` bytes:
 | Entry offset | Field | Meaning |
 |---|---|---|
 | `+0x00` | action tag / power run | Tag equals the slot index in `record[0]`; on swing and art entries `+0x00..+0x03` is the per-strike power run |
-| `+0x04` / `+0x08` | attach pointers | `0` on disc; written by `FUN_80052FA0`'s attach-key scan |
+| `+0x04` / `+0x08` | clip-morph lanes | `0` on disc; `FUN_80052FA0`'s key scan points them at [clip morphs](#clip-morphs-equipment-sections--entry-0x04--0x08) |
 | `+0x10..+0x13` | event-frame list | The clip's hit events ([monster-animation.md](monster-animation.md#event-frame-list-entry-0x100x13)) |
 | `+0x14..+0x53` | effect script | Per-frame visual-effect placement records `FUN_801DEA50` walks ([monster-animation.md](monster-animation.md#effect-script-records-entry-0x140x53)) |
-| `+0x77` | attach key | Matched against equipment attach records; also the runtime clip-identity byte |
+| `+0x77` | clip key | Matched against the equipment sections' clip-morph keys; also the runtime clip-identity byte |
 | `+0x78` | rate | Playback rate (`FUN_80047430` cursor) |
 | `+0x84` | loop count | Times the clip replays frames `[+0x85, +0x86]` |
 | `+0x88` | stream pointer | `0` on disc; pointed at the stream at load / commit |
@@ -748,32 +748,63 @@ Disc census (every equippable id in every file, disc-gated `swing_anim_real` tes
 
 - Sections 0/1 carry `0` in both words.
 - Every section-2/3/4 slot carries a valid record at `+0x04` (and section 4 at `+0x08`), with
-  `parts` = the character's skeleton bone count (up to +2 channels on slots with attach objects)
+  `parts` = the character's skeleton bone count (up to +2 channels on slots with surplus objects)
   and the stream end inside the section footprint.
 - The record's `+0x00` byte is **not** the runtime slot and not a class id. It sits in the entry
   head the art bank uses for the per-strike power run, and the observed band (`0x0E..0x1F`) lies
   inside that power encoding
   ([art-data.md](art-data.md#damage-power-byte---pinned-to-record0-0x24)).
 
-Sections with `attach_obj_count > 0` additionally carry attach-object records. `FUN_80052FA0`
-matches each attach record's `+0x07` attach key against the action entries' `+0x77` bytes (then
-the art bank's `+0x9B` keys) and links the attach copy into the matching entry's `+0x04`/`+0x08`
-pointer pair (copy helper `FUN_80055854`). The copy helper pins the record's shape, because its
-length is discovered by walking rather than read from a header:
-
-```text
-[word][word][u32 outer_count]
-  outer_count × ( [word][word][u32 pair_count] + pair_count × 2 words )
-```
-
-Everything is word-granular. Both counts are treated as **signed** (a negative count copies
-nothing rather than wrapping), source and destination strides are identical, and no pointer inside
-the copied bytes is relocated - it is a plain `memcpy` whose extent the two nested counts define.
-`pair_count` is doubled before the copy, so it counts **pairs**, not words. The helper returns the
-advanced destination pointer, which the caller uses as the bump allocator's new high-water mark.
-
 Parser: `legaia_actor_formats::battle_char_assembly::swing_battle_animations` (slots `0xC..=0xF` for a
 given equipped-id set).
+
+### Clip morphs (equipment sections → entry `+0x04` / `+0x08`)
+
+A section's `+0x10` count and `+0x14` offsets name its **clip morphs**: per-vertex delta records the
+battle draw blends onto the assembled mesh while the entry that names them plays. The record is the
+monster archive's [clip morph](monster-animation.md#clip-morphs-fun_800495c8--fun_80049858) byte for
+byte, with one byte the monster side leaves unread:
+
+```text
++0x00  u8      unread
++0x01  u8[4]   k1..k4 envelope keys (clip frames)
++0x05  u8[2]   unread
++0x07  u8      key, matched against an entry's +0x77
++0x08  u32     record_count
++0x0C  record[record_count]:
+         u32 object, u32 first_vertex, u32 count, count x (x, y, z, pad) i16
+```
+
+`object` indexes the **assembled** mesh's object table. `FUN_80052FA0` links the records at load
+(`0x80053394..0x80053528`), section by section and record by record:
+
+1. Every action-table slot below `section + 0xD` whose entry holds the record's key at `+0x77`
+   takes a copy of it (`FUN_80055854`): in its `+0x04` lane, or in `+0x08` when `+0x04` is already
+   linked (`lw v0,0x4(a1); bne v0,zero` at `0x8005340C`). The section's own swing is spliced before
+   its scan, so a weapon's records reach the swing that weapon brings.
+2. Only a record no slot took is offered to the art bank, by the same rule over each record's
+   embedded entry (key at record `+0x9B`, lanes at `+0x28` / `+0x2C`, `0x80053464..0x80053514`).
+
+The copy helper walks the record to find its length (the run count, then each run's count, both
+signed, `count` doubled into words) and relocates nothing inside it. The per-actor draw
+`FUN_80048A08` then runs the blend `FUN_800495C8` and the restore `FUN_80049858` over the committed
+entry's two lanes on a party seat exactly as on a monster's.
+
+Disc census: 36 records across the four files. Vahn's two are on the section-3 items `0x08` /
+`0x09`; Noa's head section carries one per item (key `0x10`, her art-bank record 0) and six of her
+weapons one or two each; Gala's are on one section-2 item, six section-3 items and his footwear
+`0x69`; Terra's ten are on her default sections, three keyed to her reaction slots `3..5`, one to
+her art records and five (keys `0x0C`, `0x0D`, `0x12`) to nothing her table holds. Retail's draw walks them: two lanes of 65
+vertices on Noa's seat through her weapon `0x11`'s left swing, one of 38 or 39 on Gala's through
+footwear `0x69`'s down and up swings (`retail-exec battle-cost --mode drawctx`, columns `mlanes` /
+`mverts`).
+
+Parser: `legaia_actor_formats::battle_char_assembly::{section_clip_morphs, party_clip_morphs}`
+(`SectionClipMorph::encode` writes a record back byte for byte). The engine stamps the lanes into
+the clips' entry heads as 1-based indices into the member's table (`PartyBattleForm::clip_morphs`,
+installed as `Actor::battle_clip_morphs`), so both play hosts blend them through
+`World::battle_morphed_tmd` as they do a monster's. Pinned by `actor-formats`'
+`party_clip_morph_real` and `engine-world-views`' `battle_party_clip_morph_disc`.
 
 ### Art-animation bank (record[0] +0x58)
 
@@ -788,8 +819,8 @@ a standard `0xAC`-byte action entry (`0x24 + 0xAC = 0xD0` exactly):
 | `+0x10` | char x 20 | `name` | Inline art name (NUL-terminated ASCII); empty on base / un-named records |
 | `+0x24` | 0xAC | action entry | The standard header - fields below are record-relative |
 | `+0x24` | u8 x n | `power[]` | Per-strike power run, indexed by `FUN_801EC3E4` with the strike cursor (actor `+0x1F4`); run length = the entry's event-frame strike count. `0x16..0x1F` on named arts is the UDF/LDF power encoding ([art-data.md](art-data.md)); `0` on base records |
-| `+0x28` / `+0x2C` | u32 | attach pointers | `0` on disc; written at runtime by the attach-key scan |
-| `+0x9B` | u8 | `attach_key` | Entry `+0x77`. Matched against equipment attach records; also the clip-identity byte per-clip effect triggers compare (`FUN_8005112C` weapon trail, `FUN_8004CE2C` impact freeze/tint arms) |
+| `+0x28` / `+0x2C` | u32 | clip-morph lanes | `0` on disc; written at load by the key scan |
+| `+0x9B` | u8 | `attach_key` | Entry `+0x77`. Matched against the equipment sections' clip-morph keys; also the clip-identity byte per-clip effect triggers compare (`FUN_8005112C` weapon trail, `FUN_8004CE2C` impact freeze/tint arms) |
 | `+0x9C` | u8 | `rate` | Entry `+0x78`. Playback rate |
 | `+0xA8` | u8 | `loop_count` | Entry `+0x84`. `FUN_8004AD80` → actor `+0x21B` and `+0x176<<4`; `FUN_80047430` does the wrap. `0xFF` marks the base-archive records. Parser field `ArtAnimRecord::rate_alt` |
 | `+0xAC` | u32 | `stream_ptr` | Entry `+0x88`. `0` on disc; pointed at the decoded scratch buffer at commit |
@@ -801,7 +832,7 @@ is what most playable art records carry.
 
 `FUN_8004AD80`'s install arithmetic pins the bank head: `q*0xD0 + bank + 4 − 0xCDC` =
 `bank + 4 + (q−0x10)*0xD0 + 0x24` (entry), name read at `−0xCF0` (record `+0x10`), stream-source
-byte at `−0xCF6` (record `+0x0A`). `FUN_80052FA0`'s attach scan reads the keys at
+byte at `−0xCF6` (record `+0x0A`). `FUN_80052FA0`'s morph scan reads the keys at
 `bank + 4 + k*0xD0 + 0x9B` (`8004ad80.txt` / `80052fa0.txt`).
 
 A staged anim id `q >= 0x10` selects record `q − 0x10`:
