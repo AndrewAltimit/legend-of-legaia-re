@@ -478,6 +478,16 @@ A `--watch 0x80009010` recording of `battle_map01_frog_strike` reads each hit's 
 
 The port seats the triggers the hit's routing queued and runs them, their bursts and the bursts' children inside the seat (`World::seat_run_hit_bursts`), each part with its part tick on that frame as the list-1 walk gives it. Queued to the next tick's move-FX step instead, a hit drew its rolls on one pass and the burst's thirty-six on the next, behind that pass's own discard. Grade `disassembly` for the seat run, `capture` for the order.
 
+The pool child the same spawner call seats after the trigger takes its walker draw behind the burst.
+The port spawns that child after the frame's walker has run and catches it up (`Pool::catch_up_master`), so the trigger's seat run comes between the spawn and the catch-up (`World::spawn_effect_caught_up`):
+Caught up first, the walker's draw took the burst's first word and all twelve sparks flew off the neighbouring words.
+A `--retail-parts` recording of `battle_tunnelb_mush_mush_strike` holds the twelve children one pass after the hit at `(-72, -139, -9)`, `(-112, -166, -19)`, `(-40, -171, 16)` and on, and the port's stand on the same points. Grade `capture`.
+
+**The ray burst stands where the struck body stood.** The reaction a hit stages commits on the victim's next node tick, and the tick walks the committed clip's frame `0` at once (`jal 0x801dea50` at `0x80047C08`), ahead of the back-off and the root motion at `0x80047C3C..0x80047E18`.
+So the reaction's frame-`0` record, the melee ray burst (`0x801F5484`), spawns off the position the body held before the reaction's first step.
+The port re-walks a commit after the pass's locomotion and hands the walk the position it saved ahead of it (`World::step_actor_effect_script_from`); read off the stepped position, each burst stood one knock-back step `(-15, -8)` past retail's `(-113, -268, -58)`, `(-146, -268, -69)`, `(-178, -268, -84)`.
+With both, the film's hit band `0x1F` reads `.995` on the recording's steps where it read `.949`. Grade `disassembly` for the order, `capture` for the points.
+
 ### The burning-body emitter at the tail of `FUN_8004998C`
 
 The per-body anim decode `FUN_8004998C` ends in a second spawn loop (`0x8004A5FC..0x8004A8D8`).
