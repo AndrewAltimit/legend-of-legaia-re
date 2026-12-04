@@ -1480,6 +1480,10 @@ The interior sits at its own elevation on the shared grid; the field host's play
 
 Disc-gated: `crates/engine-scene-host/tests/rim_elm_door_roundtrip_disc.rs` (both members of each script-door pair install with their decoded target and facing in all three Rim Elm scenes, the pairs are reciprocal and cannot re-fire, and the locomotion walks each doorway in and back out); `vahn_house_roundtrip_disc.rs` (pad-walk in through the script door and out through the map door, no story flags); `walk_on_trigger_dispatch_disc.rs`.
 
+The disc-wide audit is `crates/engine-shell/tests/door_return_audit_disc.rs`. It enumerates both door classes in every town and field scene (a map door only on a tile whose cell carries the `0x600` trigger bits), pairs a door with the door its landing faces when that one leads back to the first door's doorstep, and walks each pair in and back out on the straight pad line, once under the 8-way decode and once under the free-angle stick.
+
+A leg that reaches the door's contact with no carry and no record is a miss and fails. A leg that stops short is listed with what held it: a door prop that stays shut on a new game's flags, a confirm-gated one, a record holding the pad, or a ledge hop, whose flight crosses the tile under the movement lock and so [spends the crossing](#a-crossing-made-under-the-movement-lock-is-consumed). `LEGAIA_DIAG_DOOR_AUDIT_SCENE` narrows it to named scenes and `LEGAIA_DIAG_DOOR_AUDIT_MAP=x,z` prints the wall sub-cells, door centres and landings round a spot.
+
 ## Field-VM actor-placement + motion opcodes
 
 The field / event VM (`FUN_801DE840`, [`script-vm.md`](script-vm.md)) reaches a family of small field-overlay handlers that write the actor motion state the paths above read. Each is a leaf of the VM dispatch: it consumes inline operand bytes off the script cursor (`s6`) against the current actor (`s5`) and exits through the VM return idiom `j 0x801e3624` / `0x801e3628` (advancing `s8`). Dumps: `ghidra/scripts/funcs/overlay_0897[_xxx_dat]_<addr>.txt`.
