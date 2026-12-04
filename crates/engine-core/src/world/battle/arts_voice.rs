@@ -166,10 +166,17 @@ impl World {
             && self.toggles.battle_frame_span_law
         {
             let span = duration.min(u32::from(u16::MAX)) as u16;
-            let open = wait.div_ceil(fc::HBLANKS_PER_VSYNC) as u16;
-            let window = open
-                .saturating_add(span)
-                .saturating_add(fc::ARTS_SHOUT_READ_TAIL_VSYNCS);
+            let window = if self.toggles.battle_arts_shout_cd {
+                let open = wait.div_ceil(fc::HBLANKS_PER_VSYNC) as u16;
+                open.saturating_add(span)
+                    .saturating_add(fc::ARTS_SHOUT_READ_TAIL_VSYNCS)
+            } else {
+                // To the hblank: the window's last vsync is a partial one.
+                let h = fc::arts_shout_window_hblanks(wait, span);
+                let vsyncs = h.div_ceil(fc::HBLANKS_PER_VSYNC);
+                self.audio.battle_xa_load_short = (vsyncs * fc::HBLANKS_PER_VSYNC - h) as u16;
+                vsyncs.min(u32::from(u16::MAX)) as u16
+            };
             self.audio.battle_xa_load_frames = window;
             self.audio.battle_xa_retail_left = window;
         }

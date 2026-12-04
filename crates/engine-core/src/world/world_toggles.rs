@@ -267,14 +267,15 @@ pub struct WorldToggles {
     /// lowers it from `LEGAIA_BATTLE_LEAF_GRID_WALK=0`.
     pub battle_leaf_grid_walk: bool,
     /// An arts shout's polls end where retail's stop watch pauses the drive:
-    /// the window runs from the read the seek opens to
-    /// `frame_clock::ARTS_SHOUT_READ_TAIL_VSYNCS` past the clip's span, and
-    /// the pass the `Pause` lands in runs the rest of its work at full speed
-    /// (`frame_clock::xa_poll_tail_cost`), the census ratio unchanged. Off,
-    /// the window is the cue's span plus the drive word's tail
-    /// (`frame_clock::XA_READ_TAIL_VSYNCS`), three vsyncs past retail's on a
-    /// seeking shout and six on a parked one. Off by default; the session
-    /// sets it either way from `LEGAIA_BATTLE_ARTS_SHOUT_WINDOW`.
+    /// the window runs from the read the seek opens to the `Pause`, the
+    /// clip's span at the head's pace plus the read's tail
+    /// (`frame_clock::arts_shout_window_hblanks`), and the pass the `Pause`
+    /// lands in runs the rest of its work at full speed
+    /// (`frame_clock::xa_poll_tail_cost_hblanks`), the census ratio
+    /// unchanged. Off, the window is the cue's span plus the drive word's
+    /// tail (`frame_clock::XA_READ_TAIL_VSYNCS`), two to six vsyncs past
+    /// retail's. On by default; the session lowers it from
+    /// `LEGAIA_BATTLE_ARTS_SHOUT_WINDOW=0`.
     pub battle_arts_shout_window: bool,
     /// What a frame an arts shout's polls load costs over the census's
     /// priced work of the pass, in thousandths
@@ -959,7 +960,7 @@ impl WorldToggles {
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
             battle_leaf_grid_walk: true,
-            battle_arts_shout_window: false,
+            battle_arts_shout_window: true,
             battle_arts_shout_ratio_milli:
                 legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI,
             battle_leaf_walker: true,

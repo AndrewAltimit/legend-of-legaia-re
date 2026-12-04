@@ -360,11 +360,10 @@ impl World {
                             // way into the window's last pass
                             // (`WorldToggles::battle_arts_shout_window`).
                             if self.toggles.battle_arts_shout_window {
-                                fc::xa_poll_tail_cost(
-                                    u32::from(self.audio.battle_xa_load_frames),
-                                    work,
-                                    c,
-                                )
+                                let left = (u32::from(self.audio.battle_xa_load_frames)
+                                    * fc::HBLANKS_PER_VSYNC)
+                                    .saturating_sub(u32::from(self.audio.battle_xa_load_short));
+                                fc::xa_poll_tail_cost_hblanks(left, work, c)
                             } else {
                                 c
                             }
@@ -644,6 +643,7 @@ impl World {
             _ => 0,
         };
         self.audio.battle_xa_load_frames = self.audio.battle_xa_busy_frames.saturating_add(tail);
+        self.audio.battle_xa_load_short = 0;
         // Retail's polls run the read tail past the span whatever the law.
         self.audio.battle_xa_retail_left =
             self.audio.battle_xa_busy_frames.saturating_add(read_tail);
@@ -670,6 +670,7 @@ impl World {
     pub fn seat_battle_xa_left(&mut self, left: u16) {
         self.audio.battle_xa_load_frames = left;
         self.audio.battle_xa_retail_left = left;
+        self.audio.battle_xa_load_short = 0;
         self.audio.battle_xa_busy_frames = self.audio.battle_xa_busy_frames.max(left);
         self.audio.battle_xa_frame_load = left > 0;
         self.audio.battle_xa_poll_load = left > 0;
@@ -3873,5 +3874,41 @@ mod tests {
         w.toggles.battle_leaf_grid_walk = true;
         w.battle.ground_grid_drawn = true;
         assert_eq!(price(&mut w), bare + LEAF_BACKDROP_WORK, "the grid walks");
+    }
+
+    /// An arts shout's polls stop at the stop watch's `Pause`: the pass the
+    /// window ends in runs the rest of its work at full speed.
+    #[test]
+    fn an_arts_shouts_last_pass_runs_out_past_the_pause() {
+        use legaia_engine_battle_loop::frame_clock::{
+            CdTiming, HBLANKS_PER_VSYNC, arts_shout_census_cost, xa_poll_tail_cost_hblanks,
+        };
+        let pass = |window: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.party.party_count = 3;
+            w.battle_ctx.action_state = 0x20;
+            w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+            w.toggles.battle_poly_frame_cost = true;
+            w.toggles.battle_arts_shout_window = window;
+            // The shout's polls are open from the pass's start and the
+            // `Pause` lands 40 hblanks short of two vsyncs in.
+            w.audio.battle_xa_frame_load = true;
+            w.audio.battle_xa_poll_load = true;
+            w.audio.battle_xa_poll_wait = Some(0);
+            w.audio.battle_xa_load_frames = 2;
+            w.audio.battle_xa_load_short = 40;
+            w.note_linked_polys(2300);
+            w.push_frame_cost(None);
+            (w.battle.frame_work, w.battle.push_diag.0)
+        };
+        let (work, cost) = pass(true);
+        let full = arts_shout_census_cost(work);
+        assert_eq!(
+            cost,
+            xa_poll_tail_cost_hblanks(2 * HBLANKS_PER_VSYNC - 40, work, full)
+        );
+        assert!(work < cost && cost < full, "{work} {cost} {full}");
+        assert_eq!(pass(false).1, full, "off: polled throughout");
     }
 }

@@ -1055,6 +1055,38 @@ pub const ARTS_SHOUT_SEEK_POLL_HBLANKS: u32 = 983;
 /// drive word's later clear, counted from the cue.
 pub const ARTS_SHOUT_READ_TAIL_VSYNCS: u16 = 14;
 
+/// Hblanks from an arts shout's `CdlReadS` to the stop watch's `Pause`, past
+/// the clip's span, on PCSX-Redux, before the span's own share
+/// ([`ARTS_SHOUT_SPAN_MILLI_HBLANKS`]): `13.7` vsyncs. `--cd-trace`
+/// recordings of the party-arts film set time twenty-six shouts, spans `44`
+/// to `366` vsyncs (Sonic Javelin, Flying Knee, the Chains, Slash Kick, the
+/// Hyper Arts' lines, the Super Arts' four each): the `Pause` goes out `14`
+/// vsyncs past a `44`-vsync span, `16` past the Super Arts' `180` and `18`
+/// past Frost Breath's `366`, the same law a module line's tail reads
+/// ([`xa_read_tail_vsyncs`]).
+pub const ARTS_SHOUT_READ_TAIL_HBLANKS: u32 = 3606;
+
+/// Thousandths of an hblank an arts shout's read takes a vsync of its span:
+/// `1.012` vsyncs. The emulator defers a sector while a poll's interrupt is
+/// pending, so the head runs that far behind the double-speed clock
+/// ([`ARTS_SHOUT_READ_TAIL_HBLANKS`]).
+pub const ARTS_SHOUT_SPAN_MILLI_HBLANKS: u32 = 266_140;
+
+/// Hblanks an arts shout's polls load the frame for, counted from the
+/// opening of the cue's pass: the `wait` hblanks to the read
+/// ([`ARTS_SHOUT_PARKED_POLL_HBLANKS`], [`ARTS_SHOUT_SEEK_POLL_HBLANKS`]),
+/// the clip's `span` at the head's pace and the tail to the `Pause`
+/// ([`ARTS_SHOUT_READ_TAIL_HBLANKS`]). About `span * 1.012 + 14` vsyncs on a
+/// parked shout and `span * 1.012 + 17.5` on a seeking one, where the cue's
+/// span plus the drive word's tail ([`XA_READ_TAIL_VSYNCS`]) reads
+/// `span + 20` for both. Sonic Javelin's `44`-vsync shout pauses in the
+/// last hblanks of the vsync `61` after its commit frame opens, and the
+/// frame that opens on the next runs unloaded; Dragon Fangs' parked
+/// `180`-vsync line pauses `196` after its own.
+pub const fn arts_shout_window_hblanks(wait: u32, span: u16) -> u32 {
+    wait + ARTS_SHOUT_READ_TAIL_HBLANKS + (span as u32 * ARTS_SHOUT_SPAN_MILLI_HBLANKS + 500) / 1000
+}
+
 /// What a frame an arts shout's polls load costs over the work of the same
 /// pass unloaded, in thousandths. The same two recordings' fully polled
 /// frames run `1851..1930` hblanks (eight vsyncs) where the passes beside the
@@ -1092,7 +1124,11 @@ pub fn xa_partly_polled_cost(wait: u32, work: u16, polled: impl Fn(u16) -> u16) 
 /// `work` its own work; the share of `work` done inside the first `left`
 /// vsyncs is `left / loaded` of it.
 pub fn xa_poll_tail_cost(left: u32, work: u16, loaded: u16) -> u16 {
-    let left = left * HBLANKS_PER_VSYNC;
+    xa_poll_tail_cost_hblanks(left * HBLANKS_PER_VSYNC, work, loaded)
+}
+
+/// [`xa_poll_tail_cost`] with the read's end `left` hblanks into the frame.
+pub fn xa_poll_tail_cost_hblanks(left: u32, work: u16, loaded: u16) -> u16 {
     if loaded <= work || u32::from(loaded) <= left {
         return loaded;
     }
@@ -1722,6 +1758,36 @@ mod tests {
             );
         }
         assert!(module_line_polled_cost(665, 2900) > xa_polled_work_cost(665));
+    }
+
+    /// An arts shout's window: the read's lead, the span at the head's pace
+    /// and the tail to the `Pause`.
+    #[test]
+    fn an_arts_shouts_window_ends_at_the_pause() {
+        let v = |wait, span| arts_shout_window_hblanks(wait, span) / HBLANKS_PER_VSYNC;
+        // Sonic Javelin: the pause lands inside vsync 61 past the commit.
+        assert_eq!(v(ARTS_SHOUT_SEEK_POLL_HBLANKS, 44), 61);
+        // A Super Art's parked line: 196 vsyncs.
+        assert_eq!(v(ARTS_SHOUT_PARKED_POLL_HBLANKS, 180), 195);
+        assert!(arts_shout_window_hblanks(ARTS_SHOUT_PARKED_POLL_HBLANKS, 180) % 263 > 250);
+        // Frost Breath's 366: 18 past the span.
+        assert_eq!(v(ARTS_SHOUT_PARKED_POLL_HBLANKS, 366), 366 + 18);
+        assert!(v(ARTS_SHOUT_SEEK_POLL_HBLANKS, 44) < 44 + u32::from(XA_READ_TAIL_VSYNCS));
+    }
+
+    /// A window that ends part way into a vsync: the tail's cost takes the
+    /// hblanks, not the whole vsync.
+    #[test]
+    fn the_poll_tail_reads_hblanks() {
+        assert_eq!(
+            xa_poll_tail_cost_hblanks(2 * HBLANKS_PER_VSYNC, 600, 1900),
+            xa_poll_tail_cost(2, 600, 1900)
+        );
+        assert!(
+            xa_poll_tail_cost_hblanks(10, 600, 1900) < 600 + 10,
+            "a pause ten hblanks in barely loads the frame"
+        );
+        assert_eq!(xa_poll_tail_cost_hblanks(0, 600, 1900), 600);
     }
 
     /// Frost Breath on a full party: the shout from Noa's parked bank loads

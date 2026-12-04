@@ -144,6 +144,11 @@ pub struct AudioState {
     /// `None` for every other clip, whose passes keep the cue / onset /
     /// loaded steps of `frame_clock::xa_stream_pass_cost`.
     pub battle_xa_poll_wait: Option<u32>,
+    /// Hblanks the last vsync of [`Self::battle_xa_load_frames`] falls short
+    /// by: an arts shout's window ends at the stop watch's `Pause`, part way
+    /// into a vsync (`frame_clock::arts_shout_window_hblanks`,
+    /// `WorldToggles::battle_arts_shout_window`). Zero for every other clip.
+    pub battle_xa_load_short: u16,
     /// The battle's runtime SFX descriptor bank - `bse.dat` (PROT 888), the
     /// rows behind ring ids `>= 0x200` while a battle is on screen
     /// (`docs/formats/bse-dat.md`). A fresh copy is installed at every battle
@@ -474,6 +479,7 @@ impl AudioState {
             battle_xa_poll_load: false,
             battle_xa_cue_frame: None,
             battle_xa_poll_wait: None,
+            battle_xa_load_short: 0,
             battle_sfx_bank: None,
             field_xa_cues: Vec::new(),
             field_xa_prestage: Vec::new(),
