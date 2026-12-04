@@ -164,10 +164,13 @@ pub fn kemaro_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) 
     } else {
         kemaro_pass(phase, seats, st)
     };
-    // Arm 9's exit stages clip 1 bare (`0x801F782C`): it commits at the appear
-    // clip's end, and its cue reaches the screen on arm 17.
+    // Arm 9's exit stages clip 1 bare (`0x801F782C`) and zeroes the node's
+    // cursor beside it (`sh zero,0x68(v1)` at `0x801F7830`): the appear clip
+    // plays through once more from its first frame, the staged clip commits
+    // at its end, and its cue reaches the screen on arm 17.
     if phase == 9 && !held {
         st.creature_stage = Some(1);
+        st.creature_seek = Some(0);
     }
     // Arm `0xE`'s pass stands the first arm-9 part at four thirds of the
     // victim's display height (`0x801F7F5C..0x801F7F7C`), which the shots of
@@ -360,6 +363,23 @@ mod tests {
         let a = kemaro_direct(&mut st, 4, seats);
         assert_eq!(a.drift.unwrap().tr_y, 0);
         assert_eq!(st.kemaro_shake, 0);
+    }
+
+    /// Arm 9's exit stages clip 1 bare and zeroes the node's cursor beside
+    /// it (`0x801F7820..0x801F7830`); a held pass stores neither.
+    #[test]
+    fn kemaro_arm_9_restarts_the_appear_clip_as_it_stages_the_next() {
+        let mut st = ModuleCamState {
+            countdown: ModuleCountdown(SPEED_SCALAR * 30, 0),
+            ..Default::default()
+        };
+        let seats = ModuleCamSeats::default();
+        assert!(kemaro_direct(&mut st, 9, seats).hold);
+        assert_eq!((st.creature_stage, st.creature_seek), (None, None));
+        st.countdown = ModuleCountdown(0, 0);
+        assert!(!kemaro_direct(&mut st, 9, seats).hold);
+        assert_eq!((st.creature_stage, st.creature_seek), (Some(1), Some(0)));
+        assert!(!st.creature_restage);
     }
 
     #[test]
