@@ -1496,7 +1496,9 @@ finds the frame two hosts part on without pairing the whole run.
 A pair scores the share of pixels off by more than the threshold in any channel, both
 reduced to 320x240, and diffs the two trace texts. The trace carries
 `bindings_parts` and `audio_recent` in the clear beside their digests, so a difference
-names the actor slot or the command. Pairs over `--report` land in the output as
+names the actor slot or the command, and `fog_parts` and `cost_parts` beside the `fog`
+and `cost` digests: the pool's counts, gates and the cameras a host feeds it, and the
+frame-price terms. Pairs over `--report` land in the output as
 `<tick>-page.png` and `<tick>-diff.png` beside the native PNG. All of it is Sony-derived:
 a scratch directory only.
 
