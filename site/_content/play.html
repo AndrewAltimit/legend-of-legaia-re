@@ -2599,7 +2599,7 @@ div.play-vis-head { cursor: default; }
             /* The same title outcome the boot title takes: Continue lands
              * the loaded save, New Game takes the engine's seeded slate - a
              * party wipe must not carry the wiped run into the new game. */
-            runBootTitle(onTitleOutcome);
+            runBootTitle(onTitleOutcome, { afterWipe: true });
           },
           onError: (msg) => {
             /* A WASM trap poisons the engine instance; rebuild it from the
@@ -2668,8 +2668,9 @@ div.play-vis-head { cursor: default; }
    * page table. The title loop now shares the one table play-app.js reads out
    * of the engine (`legaia_engine_system::input::Mapping::default` via
    * `pad_bindings_json`), so a rebind reaches the title card too. */
-  function runBootTitle(then) {
+  function runBootTitle(then, how) {
     if (!runtime) { then('new_game'); return; }
+    const afterWipe = !!(how && how.afterWipe);
     /* A second title over a live one (a party wipe's, a New Game's) replaces
      * it: the old loop must not keep stepping the session or deliver its
      * outcome. The generation this title answers to is the current one; a
@@ -2694,9 +2695,18 @@ div.play-vis-head { cursor: default; }
      * `--boot-ui` chain played them, so this page used to enter the boot chain
      * one stage late. `false` when the disc has no readable init.pak, which is
      * the same fallback the native window takes. */
+    /* The title a party wipe lands on plays none: retail's wipe arm goes to
+     * CARD INIT and the title tick, not back through the boot sequencer, and
+     * the engine has just opened that title on its menu rows under the white
+     * entry wash (`FrontEnd::title_after_wipe`). Starting the logos here put
+     * them over it, and the title that followed them was the boot's own:
+     * Press Start, no wash. The native window's `reopen_title_after_wipe`
+     * opens the title alone. */
     let logos = false;
-    try { logos = (typeof runtime.boot_logos_start === 'function') && runtime.boot_logos_start(); }
-    catch (e) { console.warn('boot logos', e); logos = false; }
+    if (!afterWipe) {
+      try { logos = (typeof runtime.boot_logos_start === 'function') && runtime.boot_logos_start(); }
+      catch (e) { console.warn('boot logos', e); logos = false; }
+    }
     let logoBlit = null;
     if (logos) {
       try {
@@ -2725,7 +2735,10 @@ div.play-vis-head { cursor: default; }
         }
       } catch (e) { console.warn('title bgm', e); }
     };
-    const TITLE_PROMPT = 'Press Start (Enter). Up/Down to choose, Z to confirm.';
+    /* The post-wipe title opens on its rows, with no Press Start to give. */
+    const TITLE_PROMPT = afterWipe
+      ? 'Up/Down to choose, Z to confirm.'
+      : 'Press Start (Enter). Up/Down to choose, Z to confirm.';
     if (!logos) startTitleBgm();
     showStage();
     statusEl.textContent = logos ? 'Publisher logos - Enter or Z skips.' : TITLE_PROMPT;

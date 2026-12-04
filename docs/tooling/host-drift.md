@@ -1125,7 +1125,7 @@ not: the winding handed back with the cull, the intro readback declared ahead
 of the ticks, the screen primitives' tie nudge, the hall's ambient tree taken
 off the world on leaving a dance, the screen layers composed on a pause-menu
 tick, zeros staged for a mesh's absent ground refs, the game's dither word
-staged on the renderer every frame and read into the PSX uniform. A row is `contains` (the line is there) or `before` (the line is there,
+staged on the renderer every frame and read into the PSX uniform, the overlay canvas handed back to the DOM stack when the view stops, the title a party wipe lands on started without the logo stage. A row is `contains` (the line is there) or `before` (the line is there,
 ahead of another). It is a pin on a known defect and does not generalise.
 
 ## Two JavaScript-side gates
