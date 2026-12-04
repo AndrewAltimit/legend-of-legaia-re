@@ -203,6 +203,12 @@ pub struct RetailObs {
     /// `P2[10]` keys its rows out of `2070`'s bank until its own `2116` at
     /// its end. Seated at the resume ([`seat_side_band`]).
     pub side_band: Option<i16>,
+    /// The pair when the state was captured inside a side-band load: the
+    /// request and the acknowledge apart, both of them banks (field and
+    /// overworld classes). Seated beside [`Self::side_band`]
+    /// ([`seat_side_band`]), so the record waiting on the load waits in the
+    /// engine too.
+    pub side_band_in_flight: Option<(i32, i32)>,
     /// The live mode-3 CLUT-cell cyclers ([`retail_cell_fx`]), handed to the
     /// image child as `LEGAIA_SEAT_CLUT_FX` so the cycled palettes show the
     /// captured phase.
@@ -850,6 +856,9 @@ impl RetailObs {
                 .then(|| (rd32(ram, SIDE_BAND_REQUESTED), rd32(ram, SIDE_BAND_ACKED)))
                 .filter(|&(req, ack)| req == ack && req >= 0)
                 .and_then(|(req, _)| i16::try_from(req).ok()),
+            side_band_in_flight: matches!(class, StateClass::Field | StateClass::WorldMap)
+                .then(|| (rd32(ram, SIDE_BAND_REQUESTED), rd32(ram, SIDE_BAND_ACKED)))
+                .filter(|&(req, ack)| req != ack && req >= 0 && ack >= 0),
             timed_release: matches!(class, StateClass::Field | StateClass::WorldMap).then(|| {
                 (
                     rd32(ram, TIMED_RELEASE_ARMED) != 0,
@@ -882,6 +891,9 @@ const SIDE_BAND_ACKED: u32 = 0x8007_BAA0;
 pub(crate) fn seat_side_band(world: &mut legaia_engine_core::world::World, retail: &RetailObs) {
     if let Some(request) = retail.side_band {
         world.seat_side_band_request(request);
+    }
+    if let Some((requested, acked)) = retail.side_band_in_flight {
+        world.seat_side_band_in_flight(requested, acked);
     }
 }
 
