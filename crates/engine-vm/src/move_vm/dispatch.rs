@@ -350,6 +350,7 @@ pub fn step<H: MoveHost + ?Sized>(
         }
         // 0x20 - vtable thunk. size 3.
         0x20 => {
+            state.hook_called = true;
             host.ext_20(state, read(1) as i16, read(2) as i16);
             size = 3;
         }

@@ -623,15 +623,21 @@ impl MoveHost for CallHost {
 /// op-`0x20` call the program opens with seats a node the walk still
 /// reaches, even from the list's newest node: PROT 0909's arm-12 emitter
 /// `0x801F8158` calls its stager before its first `WAIT`, and retail's first
-/// ring shows its first `+0xC0` step on that frame. A call from the walk
-/// tick of the list's last node is past the walk's `next` (PROT 0964's rays).
+/// ring shows its first `+0xC0` step on that frame. What that run seated
+/// stands behind the part when the walk reaches it, so a call from the same
+/// frame's walk step is reached too (PROT 0929's bubble emitter seats two
+/// volleys on its first frame and a recording holds both one step along).
+/// A call from the walk tick of the list's last node on a later frame is
+/// past the walk's `next` (PROT 0964's rays).
 #[test]
 fn a_call_from_the_seat_run_seats_a_node_the_walk_reaches() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(&(-1i16).to_le_bytes());
     bytes.extend_from_slice(&0u16.to_le_bytes());
-    // SLOT_B_HOOK 2,0 ; WAIT 1 ; SLOT_B_HOOK 3,0 ; WAIT 0x7F ; HALT
-    for w in [0x20u16, 2, 0, 0x09, 1, 0x20, 3, 0, 0x09, 0x7F, 0x08] {
+    // SLOT_B_HOOK 2,0 ; WAIT 1 ; SLOT_B_HOOK 3,0 ; WAIT 1 ; SLOT_B_HOOK 4,0 ; WAIT 0x7F ; HALT
+    for w in [
+        0x20u16, 2, 0, 0x09, 1, 0x20, 3, 0, 0x09, 1, 0x20, 4, 0, 0x09, 0x7F, 0x08,
+    ] {
         bytes.extend_from_slice(&w.to_le_bytes());
     }
     let parts = vec![SummonPart {
@@ -642,13 +648,19 @@ fn a_call_from_the_seat_run_seats_a_node_the_walk_reaches() {
     }];
     let mut scene = SummonScene::spawn_parts(&parts, &bytes, 0, [0, 0, 0]);
     let mut host = CallHost::default();
-    for _ in 0..4 {
+    scene.tick(&mut host, 0x0400);
+    assert_eq!(
+        host.calls,
+        vec![true, true],
+        "the seat run's call is reached, and so is the same frame's walk-step call behind it"
+    );
+    for _ in 0..3 {
         scene.tick(&mut host, 0x0400);
     }
     assert_eq!(
         host.calls,
-        vec![true, false],
-        "the seat run's call is reached; the lone node's walk-tick call is not"
+        vec![true, true, false],
+        "a later frame's walk-tick call from the lone node is not"
     );
     assert!(
         !scene.parts[0].state.walk_successor,
