@@ -3032,7 +3032,16 @@ polls load, an arm table or a state table prices, and a frame retail's ring clam
 retail's own entry. The same row holds the leaves' opt-in terms of that census whether or
 not their toggles are up (`p_hud`, the HUD's packets; `p_builds`, the effect nodes' ring
 builds in hblanks; `p_trail`, a weapon trail's sweep over its fitted unit), so one set of
-`--retail-steps` films prices every combination of them.
+`--retail-steps` films prices every combination of them. The
+[grounded table](../subsystems/battle-stage-camera.md#the-grounded-table)'s price of the
+census rides beside them whichever pricing the push takes: `p_grounded` in hblanks,
+`g_terms` its fifteen terms in cycles (`grounded_cost::GroundedTerms::columns`) and
+`g_world` the world's counts behind them (the seated actors, party seats, live parts, HUD
+packets and walker branches), with the census's own (`g_census`: the leaves' path cycles,
+the groups, the draws' and decodes' cycles) in `units.csv`. Paired with the retail
+interpreter's parts of the same frame (`retail-exec battle-cost --mode parts` on the
+film's library state, or on a state `LEGAIA_RAM_AT` writes inside it), each term is held
+against retail's own routine.
 
 ```bash
 scripts/ci/film-step-model.py captures/films-rs/arts captures/films-rs/strike captures/films-rs/enemy

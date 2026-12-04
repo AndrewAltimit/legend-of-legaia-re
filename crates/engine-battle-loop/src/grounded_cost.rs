@@ -212,7 +212,7 @@ pub const MORPH_IDLE_CYCLES: u32 = 147 + 81;
 /// The pair on an entry with lanes: fixed, a lane, a record and a vertex
 /// (the blend's save and delta, the restore's copy). `286` morphing draws
 /// read the blend at rms `17` cycles and the restore exactly. A morphing
-/// body costs `2` to `18` hblanks a frame by its vertex count, whatever the
+/// body costs `1` to `18` hblanks a frame by its vertex count, whatever the
 /// lane's weight.
 pub const MORPH_CYCLES: (u32, u32, u32, u32) = (166 + 81, 94 + 28, 72 + 45, 117 + 56);
 
@@ -381,8 +381,9 @@ pub const KIND4_QUAD_CYCLES: u32 = 223 + PRIM_BACK_EDGE_CYCLES;
 /// `13` at each blank after it: over the library-state frames of the arts,
 /// strike and enemy films the entry runs `20.2` over the interpreter with
 /// one blank inside (`99` frames) and `33.4` with two (`253`, sd `2.7`),
-/// flat between the steps, and over every frame of those recordings no
-/// entry stands in `252..=262` or in `514..=526`: the two blanks land
+/// flat between the steps, and over every frame of those recordings (bar
+/// a handful of strays) no entry stands in `252..=262` or in `514..=526`:
+/// the two blanks land
 /// `252` and `514` hblanks into the window and their handlers take the
 /// gaps' widths. The level under the steps moves with the fight (`18.2` on
 /// the strikes' one-blank frames, `21.6` on the enemy casts'), which the
