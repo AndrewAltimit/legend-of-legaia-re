@@ -1976,12 +1976,45 @@ pub(super) static GATE_RAND_SEAT: std::sync::atomic::AtomicU64 =
 impl PlayWindowApp {
     /// Seat the world stream on the word the audio recorder's gate left
     /// pending (`LEGAIA_SEAT_GATE_RAND`), once, ahead of the tick after the
-    /// gate. A play host never sets it.
+    /// gate, and drop the seed's melee amounts with it: from here the cast's
+    /// hits are their own rolls on that stream. A play host never sets it.
     pub(super) fn seat_gate_rand(&mut self) {
         let pending = GATE_RAND_SEAT.swap(0, std::sync::atomic::Ordering::Relaxed);
         if pending >> 32 != 0 {
             self.session.host.world.rng_state = pending as u32;
             eprintln!("audio wav: gate rand seated {:#010x}", pending as u32);
+            // The seed's melee amounts are the pushes the state's damage ring
+            // held, hits retail landed before the state. Past the gate the
+            // replay has spent the ones it was going to, and what is left
+            // would price the next string: `noa_levelup_fight_pre` carries
+            // Noa's total of `19`, and Vahn's three hits after the gate took
+            // `18`, `0` and `1` of it where their own rolls, on the state's
+            // stream, are `23`, `15` and `23` and kill as retail's do.
+            let battle = &mut self.session.host.world.battle;
+            battle.forced_melee_hits.clear();
+            battle.forced_melee_total = None;
+            battle.forced_melee_own_clip = None;
+            // `LEGAIA_SEAT_GATE_HP=<hp>,<hp>,..`: each seat's HP `+0x14C` as the
+            // state holds it (`audio-pcm.py`, `-1` for no actor). The seed
+            // stands the fight on the state's HP and then replays the action
+            // the state stands in, so a string the state's HP already carries
+            // is taken off a second time: Gobu Gobu stood on `38` at
+            // `noa_levelup_fight_pre`'s gate where the state reads `57`, and
+            // the next string's third hit skipped the block roll's two draws
+            // (`target[+0x0] < hp`, `0x801EC5D0`) that retail's made.
+            if let Ok(list) = std::env::var("LEGAIA_SEAT_GATE_HP") {
+                let world = &mut self.session.host.world;
+                for (i, hp) in list.split(',').map(|v| v.trim().parse::<i32>()).enumerate() {
+                    let (Ok(hp), Some(a)) = (hp, world.actors.get_mut(i)) else {
+                        continue;
+                    };
+                    if hp > 0 && a.active && a.battle.hp > 0 && i32::from(a.battle.hp) != hp {
+                        eprintln!("audio wav: gate hp seat {i}: {} -> {hp}", a.battle.hp);
+                        a.battle.hp = hp as u16;
+                        a.battle.liveness = a.battle.hp;
+                    }
+                }
+            }
         }
     }
 }

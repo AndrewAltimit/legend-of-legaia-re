@@ -389,6 +389,28 @@ def state_rand_seed(state: Path) -> int:
     return struct.unpack_from("<I", b, main_ram_offset(b) + RAND_SEED_WORD)[0]
 
 
+BATTLE_ACTOR_TABLE = 0x1C_9370  # 0x801C9370, the battle actor pointers by seat
+
+
+def state_seat_hp(state: Path) -> str:
+    """Every battle seat's HP `+0x14C` at the state, `-1` for an empty seat.
+
+    A harness seat (`LEGAIA_SEAT_GATE_HP`) at the cast recording's gate: the
+    seed stands the fight on the state's HP and then replays the action the
+    state stands in, so a string the state's HP already carries comes off a
+    second time, and the hits past the gate meet another kill threshold and
+    another block gate than retail's.
+    """
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    ram = b[main_ram_offset(b):][:0x20_0000]
+    out = []
+    for seat in range(8):
+        actor = struct.unpack_from("<I", ram, BATTLE_ACTOR_TABLE + 4 * seat)[0] & 0x1F_FFFF
+        out.append(struct.unpack_from("<H", ram, actor + 0x14C)[0] if actor else -1)
+    return ",".join(str(v) for v in out)
+
+
 def silenced_copy(state: Path, out: Path, stop_score: bool = False) -> None:
     """A copy of a state whose game code writes no more sequence voices.
 
@@ -631,6 +653,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env["LEGAIA_SEAT_CAPTURE_SEEK_LEFT"] = str(int(left))
     if st := state_file(label, library, manifest):
         env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
+        env["LEGAIA_SEAT_GATE_HP"] = state_seat_hp(st)
     if (st := state_file(label, library, manifest)) and (at := gate_xa_seconds(st)) is not None:
         env["LEGAIA_SEAT_GATE_XA_SECONDS"] = f"{at:.6f}"
     if fresh:

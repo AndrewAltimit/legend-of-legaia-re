@@ -20,7 +20,8 @@ Steps the emulator with mednafen's advance-frame and save-state keys through xdo
 (`state phase step cost`, one line per game frame, keyed off the frame counter `gp+0x480`;
 `cost` is the frame's measured time, the pacer's sample the next frame shows): the `cast_steps` channel of `scripts/ci/audio-pcm.py` runs the engine's cast on them.
 `--seats-out` writes, per row, the drainer's sustained-cue latch `gp+0x40C` and held count
-`gp+0x5D0` beside every seat's anim bytes `+0x1D9..+0x1DC`: which commit released a sustained run.
+`gp+0x5D0` beside every seat's anim bytes `+0x1D9..+0x1DC`: which commit released a sustained run;
+then the BIOS `rand()` seed word `0x80009010` and every seat's HP `+0x14C`, which place a hit's rolls.
 """
 
 import argparse
@@ -52,6 +53,7 @@ COST_CURSOR = 0x7B758  # gp+0x440, the slot the next frame stores to
 SUSTAINED_CUE = 0x7B724  # gp+0x40C, the sustained cue the drainer last keyed (-1 after the teardown)
 SUSTAINED_HELD = 0x7B8E8  # gp+0x5D0, the voices the held sustained run keeps
 SEATS = 8
+RAND_SEED = 0x9010  # 0x80009010, the BIOS rand() seed word
 CDC_VARS = ["DriveStatus", "CurSector", "SeekTarget", "PSRCounter", "PendingCommand",
             "PendingCommandCounter", "StatusAfterSeek"]
 
@@ -87,6 +89,12 @@ def seat_row(ram: bytes) -> list:
     for seat in range(SEATS):
         actor = struct.unpack_from("<I", ram, ACTOR_TABLE + 4 * seat)[0] & 0x1FFFFF
         out += [ram[actor + o] if actor else -1 for o in (0x1D9, 0x1DA, 0x1DB, 0x1DC)]
+    # The BIOS `rand()` seed word and every seat's HP `+0x14C`: which draw a
+    # hit resolved on and what it took, beside the cue it rang.
+    out.append(struct.unpack_from("<I", ram, RAND_SEED)[0])
+    for seat in range(SEATS):
+        actor = struct.unpack_from("<I", ram, ACTOR_TABLE + 4 * seat)[0] & 0x1FFFFF
+        out.append(struct.unpack_from("<H", ram, actor + 0x14C)[0] if actor else -1)
     return out
 
 
@@ -236,7 +244,8 @@ def main() -> int:
     print(f"{a.state}: {len(rows) - 1} frames -> {a.out}")
     if a.seats_out:
         head = ["vsync", "sustained_cue", "sustained_held"] + \
-            [f"s{n}_{k}" for n in range(SEATS) for k in ("cur", "staged", "latched", "flags")]
+            [f"s{n}_{k}" for n in range(SEATS) for k in ("cur", "staged", "latched", "flags")] + \
+            ["rand_seed"] + [f"s{n}_hp" for n in range(SEATS)]
         Path(a.seats_out).write_text("\n".join(",".join(str(v) for v in r)
                                                for r in [head, *_seat_rows]) + "\n")
         print(f"{a.state}: seats -> {a.seats_out}")

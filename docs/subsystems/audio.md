@@ -1069,9 +1069,7 @@ reads `0.996` and `0.994` against the recording's over its first two half-second
 `rim_elm_gimard_seru_capture_after` reads `0.89` to `0.94` over four seconds with Rim Elm's river
 under it. Past the first second the best lag walks about `-120` samples a second: the child pulls a
 console vsync of samples a tick (`737.14`) while the sequencer flushes every `735`, so the walk is the
-harness's two clocks and not a tempo. What the pairing cannot give is the results' length: the
-replayed fight resolves its hits on its own stream past the gate, and on this state its kill comes a
-party action later than retail's.
+harness's two clocks and not a tempo.
 
 The load's length is the scene's, so the offsets move and the order does not. From
 `rim_elm_gimard_victory` (`town0b`, a scripted fight on the scene-local `1000`), with `E` the
@@ -4699,6 +4697,31 @@ read off the state by `audio-pcm.py`). On that stream the steal reads `cast` `0.
 rest of that gap is the [frame step](#the-casts-step-is-pcsx-reduxs) and the push-to-key lead
 ([Rage's string](#rages-string-sounds-retails-cues)). Every other cast row moves under `0.001` but Aluru's
 `cast_core` level (`-0.005` to `-0.08` dB) and Evil Medallion's `cast` (`+0.006`). Harness-only.
+
+<a id="past-the-gate-the-hits-are-their-own-rolls"></a>
+**Past the gate the hits are their own rolls.** Two more things of the seed outlive the gate. Its melee
+amounts are the pushes the state's damage ring held, hits retail landed before the state
+(`BattleState::forced_melee_hits`, `forced_melee_total`), and a replay that plays on prices the next
+string with what is left of them. And it stands the fight on the state's HP before it replays the
+action the state stands in, so a string that HP already carries comes off twice.
+`noa_levelup_fight_pre` stands in `0x51` behind Noa's string, total `19`, with Gobu Gobu on `57`:
+Vahn's three hits past the gate took `18`, `0` and `1` of that total against a monster on `38`, the
+second rang no reaction cue, nothing died, and Gala's turn made the kill four seconds late. The
+recorder drops the seed's melee amounts where it seats the stream and stands each seat on the state's
+HP (`LEGAIA_SEAT_GATE_HP`, the seats' `+0x14C` read off the state by `audio-pcm.py`). Harness-only.
+
+Frame-stepped beside it (`drive-timeline.py --seats-out`, the BIOS seed word and every seat's HP per
+vsync), retail and the engine then make the same fight. Counted on the generator from the state's
+word, both reach the first hit's block roll on draw `64`, `63` draws past the gate, and the hit
+frames draw `6`, `7` and `5`, the effect frames `38` each, the death's frames `37`, `5`, `5`, `5` on
+both sides. The hits roll `48 - 25`, `40 - 25` and `51 - 27` against the `57`, and the ring takes
+retail's ids in retail's order: `17`, `81`, `25`, `7` + `540`, `82`, `25`, `7` + `540`, `81`, `25`,
+`7` + `512`, `22`, `22`, `13`, each on retail's vsync through the second hit and two to four vsyncs
+early from there, where mednafen's frames run at step `3` and the engine's at `2`. The level-up
+jingle `0x50` and the pose's voice cue `573` follow, `38` vsyncs apart on both sides; the jingle
+itself comes `43` vsyncs earlier than retail's, which is the results' load
+([the results sequencer](battle-round-loop.md#battle-end-retails-way---the-results-sequencer)). The row's score does not move: its span ends at the first
+Done band.
 
 | State | `cast` | `cast_core` | `cast_core` p10 |
 |---|---|---|---|
