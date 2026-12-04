@@ -1,7 +1,7 @@
 {
   "_comment": "Committed build input for site/_gen.py: per runtime code image, how many of the functions the disc places there carry a port. Counts and labels only. Refresh with scripts/ci/update-progress-metrics.py on a machine with the disc and the dump corpus; scripts/ci/check-progress-metrics-freshness.py warns when `inputs` no longer matches the tree.",
   "inputs": {
-    "ports": "622ee783fe70925e",
+    "ports": "baf19f101764f965",
     "stems": "26d7d6ac97134de1",
     "scoped": "6e29c00b1e8a0ee0",
     "ignore": "93b3fb20e05ca465",
@@ -17,9 +17,9 @@
       "kind": "game",
       "prot": null,
       "functions": 1013,
-      "ported": 353,
+      "ported": 354,
       "replaced": 47,
-      "native": 611,
+      "native": 610,
       "no_behaviour": 49,
       "open": 0,
       "not_a_function": 45,
