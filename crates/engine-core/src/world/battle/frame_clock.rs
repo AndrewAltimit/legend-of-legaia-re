@@ -3860,7 +3860,7 @@ mod tests {
         w.seat_battle_backdrop_cue(0);
         w.battle.ground_grid_drawn = false;
         assert!(w.battle_backdrop_drawn() && !w.battle_ground_grid_drawn());
-        let mut price = |w: &mut World| {
+        let price = |w: &mut World| {
             w.note_linked_polys(1100);
             w.note_derived_units(units);
             w.note_link_classes(LinkClasses::default());
