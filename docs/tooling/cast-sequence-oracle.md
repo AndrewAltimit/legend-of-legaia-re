@@ -1211,7 +1211,7 @@ reaction clip: arm 6's pass steps the victim back a sixth of its body radius, an
 arm 7's pre-hit turns it down the lane before the reaction slides it, and with both
 the victim stands where a retail RAM image holds it, frame for frame. Over the set:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9065` | `.9079` | `0x8D` `.907` to `.922`, `0x9E` `.906` to `.926` |
 | `--retail-steps` | `.9091` | `.9133` | `0x9F` `.863` to `.960`, `0x9E` `.918` to `.937` |
@@ -1230,7 +1230,7 @@ drew over the band wash that covers them in retail
 `0x12` reads `.982` and arm `0x13` `.973` on every seat, against `.825` and `.741`, and no
 other film of the set moves:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9079` | `.9084` | `0x90` `.935` to `.950` |
 | `--retail-steps` | `.9133` | `.9138` | `0x90` `.936` to `.950` |
@@ -1244,7 +1244,7 @@ creature by its colour word as well as its flag, so it does not stand at the cas
 through the phase-5 hole ([cast module](../subsystems/cast-module.md#prot-0906-gizam));
 and Theeder prints its own captions. No other film of the set moves:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9080` | `.9100` | `0x8F` `.884` to `.921`, `0x84` `.874` to `.893`, `0x82` `.954` to `.957` |
 | `--retail-steps` | `.9183` | `.9207` | `0x8F` `.924` to `.973`, `0x84` `.880` to `.899`, `0x82` `.962` to `.964` |
@@ -1262,7 +1262,7 @@ Kemaro's arm 4 also drifted the yaw where retail drifts the pitch. With the thre
 film takes its kill verdict on retail's word ([the rand stream](#the-rand-stream)), a
 harness seat:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9108` | `.9132` | `0x90` `.950` to `.976`, `0x8E` `.835` to `.864` (seat), `0x94` `.930` to `.937`, `0x99` `.894` to `.899` |
 | `--retail-steps` | `.9216` | `.9239` | `0x90` `.951` to `.977`, `0x8E` `.819` to `.849` (seat), `0x94` `.955` to `.963`, `0x99` `.913` to `.919` |
@@ -1305,7 +1305,7 @@ in another place; a `--watch 0x80009010` recording names each draw's caller (`ra
 Over the ten films of the Gobu Gobu set that read lowest (the engine's changes, then the
 film set's Horn seat):
 
-| Seat | Before | After | With Horn's seat | Moved |
+| Seat | Without | With | With Horn's seat too | Moved |
 |---|---|---|---|---|
 | plain | `.8868` | `.8888` | `.8886` | `0x9C` `.854` to `.866`, `0x87` `.898` to `.907` |
 | `--retail-steps` | `.8948` | `.8967` | `.8963` | `0x9C` `.856` to `.867`, `0x87` `.898` to `.907` |
@@ -1321,7 +1321,7 @@ against the creature's facing (arm 8), Zenoir's rays stand on the creature's dis
 (arm `0xB`) ([cast module](../subsystems/cast-module.md#summon-creature-directors)). Over
 the 29 films, no sound cue moving:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9243` | `.9269` | `0x91` `.888` to `.954`, `0x9C` `.864` to `.875`, `0x84` `.893` to `.895` |
 | `--retail-steps` | `.9366` | `.9396` | `0x91` `.893` to `.967`, `0x9C` `.864` to `.875` |
@@ -1332,7 +1332,7 @@ on the module's next tick, where retail seats them inside the calling part's ste
 ([cast module](../subsystems/cast-module.md#summon-creature-directors)). Seated on the
 caller's frame, no cue moving:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9269` | `.9279` | `0x95` `.942` to `.960`, `0x99` `.927` to `.938` |
 | `--retail-steps` | `.9396` | `.9407` | `0x95` `.967` to `.985`, `0x99` `.925` to `.937` |
@@ -1377,7 +1377,7 @@ word draws neither, and the host, which holds a pass on its first tick and passe
 its last, had dealt a thirteenth ring there (`187` words on the first arm-10 row for
 retail's `1`).
 
-| Seat | Before | Engine | With the seek seats | Moved most |
+| Seat | Without | Engine | With the seek seats | Moved most |
 |---|---|---|---|---|
 | plain | `.9304` | `.9504` | `.9531` | `0x9C` `.873` to `.987`, `0x8C` `.936` to `.994`, `0x8F` `.921` to `.975`, `0x81` `.939` to `.985`, `0xA0` `.843` to `.891`, `0x85` `.943` to `.978`, `0x8A` `.903` to `.945` |
 | `--retail-steps` | `.9572` | `.9564` | `.9587` | `0x81` `.946` to `.985`, `0x85` `.968` to `.992`, `0x84` `.973` to `.899`, `0x83` `.952` to `.934` |
@@ -1419,7 +1419,7 @@ Three more places then parted the stream, each a pass or a deal a frame off:
   `0x80028AAC` on a `--watch` recording); dealt before the part tick, a frame's draw words would leave parts seated by the tick drawing a frame late, so a part seated behind the frame's deal draws on its own frame (`deal_late_seated_draw_rands`), and the plain
   stream holds retail's words through arm 22.
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9531` | `.9570` | `0x84` `.899` to `.965`, `0xA0` `.891` to `.917`, `0x83` `.934` to `.953` |
 | `--retail-steps` | `.9587` | `.9625` | the same three films, by the same amounts |
@@ -1568,7 +1568,7 @@ trail discs, the depth and the handle copies of Barra's dive parts, the display 
 under Viguro's charge ball and the tint arm Nova's landing clears. No film of the set
 falls on either seat, and no arm's `rand()` agreement moves:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9883` | `.9897` | `0x8F` `.930` to `.943`, `0x8D` `.987` to `.998`, `0x82` `.983` to `.994`, `0x87` `.990` to `.995` |
 | `--retail-steps` | `.9950` | `.9966` | `0x8F` `.987` to `.999`, `0x82` `.986` to `.998`, `0x8D` `.987` to `.998`, `0x87` `.990` to `.995`, `0x8B` `.994` to `.995` |
@@ -1697,7 +1697,7 @@ frame-end words, name an arm that draws a constant number short or a pass late:
 Over 107 of the set's films (all but the two Genocidal Cannon films), the three move
 and no other film does, no cue is lost:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | `--retail-steps --rand-track` (`--retail-steps` where no band) | `.9481` | `.9496` | `0x36` `.838` to `.984`, Glare `.890` to `.903` (cue `0` to `1`), `0xB1` `.907` to `.914` |
 
@@ -2123,7 +2123,7 @@ harness seat, which no play path sets; `--engine-env LEGAIA_SEAT_DRIVE_SEEK=` wi
 another value overrides it. Over the ten lowest Seru films of
 [`film-sets/seru.txt`](../../scripts/ci/film-sets/seru.txt):
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.874` | `.885` | `0x8B` `.875` to `.919`, `0x99` `.899` to `.927`, `0x87` `.883` to `.898` |
 | `--retail-steps` | `.880` | `.890` | `0x8B` `.889` to `.929`, `0x87` `.868` to `.898`, `0x8A` `.919` to `.937` |
@@ -2148,7 +2148,7 @@ count of passes that open on `0x6E` (`LEGAIA_SEAT_CAPTURE_READ`,
 `CastFxState::capture_read_seat`) where the film enters the band through `0x28`. A
 harness seat, which no play path sets. Over the enemy set:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9411` | `.9446` | Ultra Charge `.869` to `.994`, Element Change `.807` to `.941`, Gigaton Press `.859` to `.926`, Blade Breath `.945` to `.974`, Evil Seru Magic `.940` to `.950`; Big Wave (Slippery) `.956` to `.943` |
 
@@ -2821,7 +2821,7 @@ their modules ([Mule](../subsystems/move-vm.md#a-part-seated-during-the-walk),
 [Barra](../subsystems/cast-module.md#barras-sky)), no film falling on either seat and the
 cue score `1.000` throughout:
 
-| Seat | Before | After | Moved |
+| Seat | Without | With | Moved |
 |---|---|---|---|
 | plain | `.9874` | `.9883` | `0x92` `.986` to `.996`, `0x90` `.989` to `.995`, `0x9B` `.991` to `.996`, `0x8F` `.929` to `.930`, `0x82` `.982` to `.983` |
 | `--retail-steps` | `.9922` | `.9950` | the same five, `0x8F` `.983` to `.987`, and `0x87` on the track's re-key |

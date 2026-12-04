@@ -2320,9 +2320,10 @@ about `50` hblanks over. The derived pricing, which charges the grid's walk to t
 
 Port: the leaves charge the share while the grid draws
 (`WorldToggles::battle_leaf_grid_walk`, on; `LEGAIA_BATTLE_LEAF_GRID_WALK=0` restores the
-flag over both), a module's scanline wash keeping it as before. Dragon Fangs' return then runs
-its polled passes on retail's lengths (`4`, `5`, `5`, `6`, `6`, `6`, `6`, `7` vsyncs, and the
-`7`-vsync frames after them, where the old flag ran each a vsync long), and the arts films
+flag over both); a frame under a module's scanline wash carries the share either way. Dragon
+Fangs' return then runs its polled passes on retail's lengths (`4`, `5`, `5`, `6`, `6`, `6`, `6`,
+`7` vsyncs, and the `7`-vsync frames after them, where the flag over both runs each a vsync
+long), and the arts films
 read `.9834` against `.9817`: Dragon Fangs `.939` against `.923`, Heaven's Drop `.987` against
 `.973`, Super Ironhead `.995` against `.985`, none down by more than `.0005`. Grade
 `disassembly` for the gate and the walk's cycles (runner), `capture` for the ratios and the

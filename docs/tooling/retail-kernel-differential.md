@@ -1356,7 +1356,7 @@ their host's half only Theeder's and Gizam's side-band arm runs beside retail
 The fog spawner `FUN_801D629C`'s overworld arm (`0x1F800394 & 1`), run with the GTE holding the
 frame's camera matrix, found the depth limit measured in f32 through the host view where retail
 compares the GTE's integer `MAC3` with `0x4000`: a sheet at `0x3FFD` was refused, and a refusal
-spends two `rand()` draws where a spawn spends five. The port now takes the depth from
+spends two `rand()` draws where a spawn spends five. The port takes the depth from
 `FieldGteView`'s integer matrix. The arm's `0x28` lift and the empty free stack's refusal match.
 
 Four more routines gained the arms play takes and no test took, with no disagreement. The line
@@ -2477,7 +2477,7 @@ in the Muscle Dome with its envelope at zero.
 The cue drainer `FUN_80016B6C`, run over frames whose side-band request and acknowledge words differ
 (`sfx_drain`), walks no ring slot behind its stream gate (`0x80016BD4`) while the ager runs on, so a
 cue due on such a frame is dropped; the port had acknowledged a request in the store's own call and
-never closed the gate, and now runs the swap poller's second-slot walk on the vsync clock. The action
+never closed the gate; it runs the swap poller's second-slot walk on the vsync clock. The action
 SM's setup states (`setup_yaw`: the prologue to its first call, the wait arm whole) turn the camera
 yaw as `setup_state_yaw_step` does, and found the orbit of `0x00` / `0x0B` skipped under the Battle
 Camera option's Far, which the camera had turned regardless. The pictogram emitter's block-CLUT bit,
