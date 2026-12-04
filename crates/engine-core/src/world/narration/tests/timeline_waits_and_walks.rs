@@ -511,6 +511,55 @@ fn cutscene_timeline_party_bank_clip_parks_the_latch_spin_for_its_length() {
     assert_eq!(w.cutscene.timeline.as_ref().unwrap().pc, 9, "past the spin");
 }
 
+/// A spin on a latch the record lowered in the same slice costs one visit,
+/// however long ago the clip ended: `AD F8 08` reads the bit `AC F8 08` just
+/// cleared, and the player's clip tick raises it again on the next frame.
+/// `nilboa` P2[7] lands its hop on clip `7`, waits `4A 21` past the clip's
+/// end and spins this way; retail binds the next clip one game frame after
+/// the wait passes (vsync `665` on the film, `663` without the visit).
+#[test]
+fn a_latch_lowered_in_the_slice_costs_the_spin_one_visit() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    let run = |lower: bool| -> (u32, u32) {
+        let mut w = World {
+            mode: legaia_engine_mode::mode::SceneMode::Field,
+            ..World::default()
+        };
+        w.locomotion.party_clip_meta =
+            vec![(3, false, 0), (2, false, 0), (3, false, 0), (7, false, 0)];
+        // `A2 F8 04`, a wait past the clip's 14 vsyncs, then the spin with
+        // or without the clear ahead of it (`AB F8 03` is a same-width op
+        // that leaves the latch alone).
+        let clear = if lower {
+            [0xAC, 0xF8, 0x08]
+        } else {
+            [0xAB, 0xF8, 0x03]
+        };
+        let mut bc = vec![0xA2, 0xF8, 0x04, 0x4A, 0x1E, 0x00];
+        bc.extend_from_slice(&clear);
+        bc.extend_from_slice(&[0xAD, 0xF8, 0x08, 0x4A, 0xFF, 0x7F]);
+        w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
+        let (mut spin, mut ticks) = (0, 0);
+        for _ in 0..80 {
+            w.step_cutscene_timeline();
+            ticks += 1;
+            let tl = w.cutscene.timeline.as_ref().expect("installed");
+            if tl.player_clip_wait.is_some() {
+                spin += 1;
+            }
+            if tl.pc == 12 {
+                break;
+            }
+        }
+        (spin, ticks)
+    };
+    let (plain_spin, plain_ticks) = run(false);
+    let (lowered_spin, lowered_ticks) = run(true);
+    assert_eq!(plain_spin, 0, "a clip long ended holds no spin");
+    assert_eq!(lowered_spin, 1, "the lowered latch holds it one visit");
+    assert_eq!(lowered_ticks, plain_ticks + 1);
+}
+
 /// With no party bank installed the spin has no clip to time and steps past.
 #[test]
 fn cutscene_timeline_party_bank_clip_without_a_bank_runs_on() {

@@ -45,6 +45,7 @@ impl World {
         // game-tick clock runs; without it every tick is a frame.
         let grid_live = self.clock.game_tick_live;
         tl.player_clip_ticks = tl.player_clip_ticks.saturating_sub(u32::from(grid));
+        tl.player_latch_lowered = false;
         self.cutscene.in_timeline = modal;
         self.field_vm.in_spawned_record_slice = true;
         let mut channels = std::mem::take(&mut self.field_vm.channels);
@@ -1200,6 +1201,9 @@ impl World {
                         && let Some(&bit) = tl.bytecode.get(pc + 2)
                     {
                         host.world.player_clip_flag_op(op == 0x2B, bit);
+                        if bit == 8 {
+                            tl.player_latch_lowered = op == 0x2C;
+                        }
                     }
                     // Halt-acquire of the player (`CC F8 85|8E|8F`): the
                     // player turns to face the op's actor bind, and the record
@@ -1312,6 +1316,7 @@ impl World {
                                 .saturating_sub(u32::from(host.world.clock.frame_step.max(1)));
                         }
                         host.world.clear_player_clip_end_latch();
+                        tl.player_latch_lowered = false;
                         host.world.seat_player_poked_party_clip(&pick);
                         // Cue the scripted player clip: the windowed host
                         // resolves scene-ANM record `move_id - 1` and plays
@@ -1386,10 +1391,18 @@ impl World {
                         }
                     }
                     // End-latch spin on the player (`AD F8 08`): park while
-                    // the poked scene-bank clip is still playing.
+                    // the poked scene-bank clip is still playing, and for the
+                    // one visit a latch the record lowered in this same slice
+                    // costs. A record that waits past its clip's end and then
+                    // runs `AC F8 08` / `AD F8 08` reads the bit it just
+                    // cleared; the player's tick raises it again on the next
+                    // frame. `nilboa` P2[7] lands the hop on clip `7`, waits
+                    // `4A 21` and spins this way: retail binds the next clip
+                    // one game frame after the wait passes.
+                    // REF: FUN_801DE840 (ops 0x2C / 0x2D), FUN_800204F8
                     if op == 0x2D
                         && tl.bytecode.get(pc + 2) == Some(&8)
-                        && tl.player_clip_ticks > 0
+                        && (tl.player_clip_ticks > 0 || tl.player_latch_lowered)
                         && !host.world.player_clip_end_latched()
                     {
                         if pc < tl.visited.len() {
