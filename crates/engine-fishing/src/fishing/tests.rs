@@ -1618,3 +1618,18 @@ fn the_prize_list_draws_from_its_floor_with_the_clamped_cursor() {
     assert_eq!(ex.list_draw(false, 2_000_000, |_| true).points.0, 999_999);
     assert_eq!(ex.list_draw(false, 1640, |_| true).cursor, None);
 }
+
+/// The cast's two presses each store a cue into ring slot 0
+/// (`0x801CF9DC`, `0x801CFBD8`); no other phase change does.
+#[test]
+fn the_cast_presses_store_their_cues() {
+    use PondPhase as P;
+    assert_eq!(cast_cue(P::Idle, P::WindUp), Some(0x20));
+    assert_eq!(cast_cue(P::Power, P::Flight), Some(0x202));
+    // The wind-up falls through into the meter, so a lock edge inside it
+    // throws from there with no state `0x14` frame behind it.
+    assert_eq!(cast_cue(P::WindUp, P::Flight), Some(0x202));
+    assert_eq!(cast_cue(P::WindUp, P::Power), None);
+    assert_eq!(cast_cue(P::Flight, P::Waiting), None);
+    assert_eq!(cast_cue(P::Idle, P::Idle), None);
+}

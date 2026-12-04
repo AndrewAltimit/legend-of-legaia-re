@@ -409,7 +409,15 @@ impl World {
                 let casts = s.persist().casts;
                 // The venue's game frame, on the step its frame cost gives.
                 s.set_frame_cost(self.toggles.fishing_frame_cost);
+                let phase = s.phase();
                 s.vsync(pond_input, FISHING_CAST_STEP);
+                // The cast's two presses: the confirm as the wind-up starts
+                // and the swish as the meter locks, both into ring slot 0.
+                if let Some(id) = legaia_engine_fishing::fishing::cast_cue(phase, s.phase()) {
+                    self.audio.sfx_ring_ops.push(
+                        legaia_engine_system::sound_state::SfxRingOp::WriteSlot(0, id),
+                    );
+                }
                 for _ in 0..s.take_rod_creaks() {
                     // The hooked rod's creak, `0x201` into ring slot 1.
                     self.audio.sfx_ring_ops.push(

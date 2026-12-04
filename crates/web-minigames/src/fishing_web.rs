@@ -538,6 +538,7 @@ impl LegaiaMinigames {
             _ => {}
         }
         let casts = p.persist().casts;
+        let phase = p.phase();
         // The venue's game frame, on the step its frame cost gives, as the
         // play hosts' world tick runs it.
         p.vsync(
@@ -559,6 +560,10 @@ impl LegaiaMinigames {
         // and, on the arm that bumps the cast counter, the lure landing
         // `0x204` into slot 2 (`0x801D2950`).
         let mut ring = vec![SfxRingOp::WriteSlot(1, 0x201); p.take_rod_creaks() as usize];
+        // The cast's two presses (`fishing::cast_cue`), into slot 0.
+        if let Some(id) = fishing::cast_cue(phase, p.phase()) {
+            ring.push(SfxRingOp::WriteSlot(0, id));
+        }
         // The reel's whirr on its own voice, as `World::tick_fishing` routes it.
         let (whirr_stop, whirr_key) =
             legaia_engine_fishing::fishing_actors::reel_voice_ops(&p.take_reel_voice());
