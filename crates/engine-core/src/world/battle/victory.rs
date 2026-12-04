@@ -200,15 +200,6 @@ impl World {
         self.set_victory_camera_depth(depth);
     }
 
-    /// [`Self::run_victory_phase_zero`] on the armed sequence, for a
-    /// differential that calls the sequencer with the request down.
-    pub(in crate::world) fn run_battle_end_phase_zero(&mut self) {
-        if let Some(mut seq) = self.battle.victory {
-            self.run_victory_phase_zero(&mut seq);
-            self.battle.victory = Some(seq);
-        }
-    }
-
     /// The pose seat's character id, `DAT_8007BD10[seat]` (`1` Vahn, `2`
     /// Noa, `3` Gala, `4` Terra), or `0` for a seat outside the party.
     fn victory_seat_char(&self, seat: usize) -> u8 {
@@ -673,5 +664,18 @@ impl World {
     /// for the spoils differential.
     pub fn drive_refund_unacted_items(&mut self) {
         self.refund_unacted_items();
+    }
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// Phase 0 of the armed battle-end sequence at once
+    /// (`World::run_victory_phase_zero`), for a differential that calls
+    /// retail's sequencer with the side-band request down.
+    pub fn run_battle_end_phase_zero(&mut self) {
+        if let Some(mut seq) = self.battle.victory {
+            self.run_victory_phase_zero(&mut seq);
+            self.battle.victory = Some(seq);
+        }
     }
 }

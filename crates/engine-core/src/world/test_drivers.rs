@@ -37,9 +37,6 @@ pub trait BattleTestDrivers {
     /// Arm the end-of-battle sequence off `battle.end`
     /// (`World::begin_battle_end_sequence`).
     fn begin_battle_end_sequence(&mut self);
-    /// Phase 0 of the armed sequence at once, as the sequencer runs it with
-    /// the side-band request down (`World::run_battle_end_phase_zero`).
-    fn run_battle_end_phase_zero(&mut self);
     /// One frame of the end-of-battle sequence.
     fn tick_battle_end_sequence(&mut self);
     /// The battle Item window's session over the live world.
@@ -78,9 +75,6 @@ impl BattleTestDrivers for World {
     }
     fn begin_battle_end_sequence(&mut self) {
         World::begin_battle_end_sequence(self)
-    }
-    fn run_battle_end_phase_zero(&mut self) {
-        World::run_battle_end_phase_zero(self)
     }
     fn tick_battle_end_sequence(&mut self) {
         World::tick_battle_end_sequence(self)
