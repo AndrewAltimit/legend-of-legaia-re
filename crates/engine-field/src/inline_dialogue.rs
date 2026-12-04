@@ -199,8 +199,10 @@ pub struct HeldBox {
     pub until_next_line: bool,
     /// The press stored state `9`: the pager collapses the box and rests
     /// before the next one loads
-    /// ([`legaia_engine_dialog::dialog_window::PagerRest`]). Every dispatch
-    /// byte but `0x24` (state `3`) and `0x25` (state `0`).
+    /// ([`legaia_engine_dialog::dialog_window::PagerRest`]). A page's press
+    /// stores `9` for every post-page byte but `0x24` (state `3`) and `0x25`
+    /// (state `0`) ([`Self::after_press`]); a picker's commit stores `9` for
+    /// a `0x48` continuation only ([`Self::after_picker_commit`]).
     pub collapses: bool,
 }
 
@@ -228,6 +230,22 @@ impl HeldBox {
             panel: panel.held_after_press(),
             until_next_line: dispatch_byte == Some(0x24),
             collapses: !matches!(dispatch_byte, Some(0x24 | 0x25)),
+        }
+    }
+
+    /// The box a picker's commit leaves on screen, given its continuation
+    /// byte (`open + n*2 + 1`). Unlike a page's press, the commit stores the
+    /// idle `0` before it tests the byte (`sw zero,0x2734` at `0x801D9548`)
+    /// and overwrites it only for `0x24` (`3`), `0x48` (`9`) and `0x4C FF`
+    /// (`6`, whose `7` does not collapse), so a picker continued by any other
+    /// byte - a label's `0x1F`, the usual case - neither collapses nor rests:
+    /// the Disco King's `Yes` (`koin3` `P2[5]`) types its next box at once.
+    ///
+    /// PORT: FUN_801D84D0 (0x801D9538..0x801D95A4, the picker commit)
+    pub fn after_picker_commit(panel: &OwnedDialogPanel, continuation: Option<u8>) -> Self {
+        Self {
+            collapses: continuation == Some(0x48),
+            ..Self::after_press(panel, continuation)
         }
     }
 

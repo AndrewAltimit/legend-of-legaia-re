@@ -168,7 +168,7 @@ impl World {
                     // continuation keeps it up through the branch's opcodes.
                     // REF: FUN_801D84D0 (0x801D9530..0x801D95A4)
                     let continuation = panel.picker().map(|pk| pk.continuation);
-                    let held = HeldBox::after_press(panel, continuation);
+                    let held = HeldBox::after_picker_commit(panel, continuation);
                     if held.collapses {
                         self.dialog.pager_rest.collapse();
                     }

@@ -638,7 +638,7 @@ impl World {
                         None => id.done = true,
                     }
                     let continuation = panel.picker().map(|pk| pk.continuation);
-                    let held = HeldBox::after_press(panel, continuation);
+                    let held = HeldBox::after_picker_commit(panel, continuation);
                     if held.collapses {
                         self.dialog.pager_rest.collapse();
                     }
