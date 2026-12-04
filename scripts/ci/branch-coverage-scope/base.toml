@@ -2284,12 +2284,6 @@ reason = "the second rumble draw's signed `% 64` fixup, on a `rand()` result tha
 
 [[arm]]
 entry = "801E295C"
-range = "0x801E29DC..0x801E2A44"
-verdict = "unported"
-reason = "PROT 0898: the SM prologue steps the ctx[+0x6DA] clock by dt*4/3 (at least 1) unless 0x800746C0 == 2, and in states 0x00 / 0x0B steps the battle camera yaw 0x8007B792 by -2*dt; the action port keeps neither word (the seed seeds the clock, the battle camera keeps its own yaw)."
-
-[[arm]]
-entry = "801E295C"
 range = "0x801E2A90..0x801E2A90"
 verdict = "unreachable"
 reason = "PROT 0898: `sltiu v0,v1,0x100` tests the state byte the `lbu` at 0x801E2A84 loaded, which is always below 0x100, so the default exit is never taken here."
@@ -2299,12 +2293,6 @@ entry = "801E295C"
 range = "0x801E2AE4..0x801E2AE4"
 verdict = "unreachable"
 reason = "PROT 0898: state 0x00 reaches this `beq v1,zero` only with the advantage byte (an `lbu`, so >= 0) neither 1 nor >= 2, so it is always 0 and the branch always taken."
-
-[[arm]]
-entry = "801E295C"
-range = "0x801E2BA4..0x801E2BA4"
-verdict = "unported"
-reason = "PROT 0898: state 0x0A's held arm picks between two camera-yaw steps of 0x8007B792 (+dt*4/3 while 0x801F69D0 is set, else -2*dt at 0x801E5BF0); pre_action_wait writes no yaw, the battle camera keeps its own."
 
 [[arm]]
 entry = "801E295C"

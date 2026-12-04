@@ -363,10 +363,9 @@ pub struct BattleCamera {
     /// The last action framing stands through a setup state
     /// ([`BattleCamera::set_phase_on_state`]).
     pub(super) framing_held: bool,
-    /// The held setup state is the wait arm `0x0A`
-    /// ([`super::phase::WAIT_ARM_STATE`]), whose yaw follows the counter's
-    /// drift instead of the orbit.
-    pub(super) held_wait: bool,
+    /// The setup state the framing is held through, whose yaw turn is
+    /// [`super::phase::setup_state_yaw_step`]'s.
+    pub(super) held_state: u8,
     /// The last [`BattleCamInputs::active_commits`] seen; `None` until the
     /// first drive, so a camera created mid-action does not reset on its
     /// first frame.
