@@ -983,7 +983,7 @@ div.play-vis-head { cursor: default; }
                 <option value="21:9">21:9</option>
               </select> <span class="play-vis-name">Aspect</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Widescreen: more of the world shows at the sides; menus, the HUD and text keep their 4:3 shape in the middle. 4:3 is the original picture.</p>
+              <p class="play-vis-desc">Widescreen: more of the world shows at the sides; the UI layout row below says where menus, the HUD and text sit. 4:3 is the original picture.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, and the UI layout setting places the HUD, dialogue boxes and menus in the wider picture. Match window takes the browser window's own shape. Original game only pins 4:3.</p></details>
             </li>
             <li class="play-vis-row">
@@ -1382,7 +1382,7 @@ div.play-vis-head { cursor: default; }
 </section>
 
 <details class="about-data">
-  <summary>About this page - what runs here, what does not yet, VR, and how it is wired</summary>
+  <summary>About this page - what runs here, what is still rough, VR, and how it is wired</summary>
   <div class="about-body">
 
   <p>
@@ -1401,7 +1401,7 @@ div.play-vis-head { cursor: default; }
   <p><strong>Three ways in.</strong></p>
   <ul>
     <li><strong>The title card and New Game</strong> start on their own once the disc is read
-      (the expansion panel's <em>Back to title</em> returns there).</li>
+      (<em>Back to title</em>, under the picture or in the Mods panel, returns there).</li>
     <li><strong><em>Scene picker</em></strong>, in the row above the picture, opens the Scenes list and
       drops you straight into any town, field or dungeon.
       <ul>
@@ -1456,7 +1456,8 @@ div.play-vis-head { cursor: default; }
   <ul>
     <li><strong>On by default.</strong> The <em>Aspect</em> option starts on <em>Match window</em>: the
       3D view widens to the browser window's shape (or a fixed 16:9, 16:10 or 21:9), showing more of the
-      world at the sides, while menus, the HUD and text keep their 4:3 shape in the middle. Fades and
+      world at the sides; <em>UI layout</em> places the HUD, dialogue boxes and menus in the wider picture
+      (<em>Original</em> keeps them in the 4:3 middle). Fades and
       tints cover the whole picture; the title and movies sit in the middle with black beside them.
       <em>Resolution</em> picks how many pixels it is drawn with, and <em>Pillarbox cutscenes</em>
       plays scripted scenes at 4:3. Original game only draws 4:3.</li>
@@ -1520,8 +1521,8 @@ div.play-vis-head { cursor: default; }
       (a dome round is left the battle's way, by Run).</li>
     <li><strong>The port's custom game modes.</strong> Hold'em, Grid Duel, golf, racing and prop
       hunt - the port's own, experimental and not part of the original game - open from the
-      <em>Custom game mode</em> control, from the loaded pack or the built-in practice set;
-      The sample pack lays some of them out on its maps (enable it on the Expansion pack card). The
+      <em>Custom game mode</em> control, from the loaded pack or the built-in practice set.
+      The sample pack lays some of them out on its maps (enable it in the Mods panel, under Expansion pack). The
       <a href="modes.html">custom game modes page</a> plays the ones laid out in the world on their own, in 3D.</li>
   </ul>
   <h3>Still rough</h3>
@@ -1557,7 +1558,7 @@ div.play-vis-head { cursor: default; }
     flow, dialog box, shop panel - is built by one renderer-agnostic crate both hosts call; the
     page supplies a different framebuffer, not a different UI. A repository check derives the
     shared surface from the source and fails the build when a screen reaches one host and not
-    the other, so the "not here yet" list above cannot quietly go out of date.
+    the other, so the lists above cannot quietly go out of date.
   </p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
@@ -1928,8 +1929,8 @@ div.play-vis-head { cursor: default; }
        * so a consumer can read a named file - an XA voice bank, a movie -
        * without the engine holding a second copy of the image. */
       const count = await disc.loadInto(runtime);
-      prog.done(`${count} PROT entries. Starting a New Game.`);
-      statusEl.textContent = `Disc loaded (${count} PROT entries). Starting a New Game.`;
+      prog.done(`${count} PROT entries. Booting to the title screen.`);
+      statusEl.textContent = `Disc loaded (${count} PROT entries). Booting to the title screen.`;
       modesEl.style.display = 'flex';
       document.getElementById('play-back-to-title').disabled = false;
       document.getElementById('play-title-bar').disabled = false;

@@ -346,7 +346,7 @@
   </div>
   <p>The <a href="#minigames">minigame keys</a> are listed with the minigames.</p>
   <p>In the native window each press shows the toggle's new state at the bottom left for a moment (<em>Ground fog: off</em>). Holding a key toggles once, not repeatedly. A key that only acts while you walk around (<kbd>F3</kbd>, <kbd>T</kbd>, <kbd>R</kbd>, <kbd>End</kbd>) says so when pressed on the title screen or in a menu.</p>
-  <p>The window's first seconds name the essentials at the bottom, with the keys Cross and Circle are on: <em>Z: confirm  S: back  F12: settings  Esc twice: quit</em>. With a controller pressed last the line names its own buttons and the Select + Start chord. It stays until the panel is opened.</p>
+  <p>The window's first seconds name the essentials at the bottom, with the keys Cross and Circle are on: <em>Z: confirm  S: back  F12: settings  Esc twice: quit</em>. With a controller pressed last the line names its own buttons and the Select + Start chord. It shows for the window's first twelve seconds, or until the panel is opened.</p>
   <p>The browser play page answers the same keys from the same table, with the canvas focused. Each moves the matching control under the canvas, and <kbd>F1</kbd> shows or hides the diagnostics bar, the window's <kbd>F1</kbd> rows with the page's frame rate in place of the mesh count.</p>
 
   <h4 id="screenshots">Screenshots</h4>
@@ -417,7 +417,7 @@
     <dt><code>legaia-options.toml</code></dt><dd>The game's own options: the camera preset, the movement mode, the enhancement toggles, the window size and the sound levels (<a href="playing-and-viewing-options.html#launcher-options">options</a>).</dd>
     <dt><code>saves/memcard1.mcr</code></dt><dd>The save screen's port-1 memory card: the same raw card image the browser play page keeps, which any PSX emulator reads. It is created with its folder on the first save.</dd>
   </dl>
-  <p>The first launch that finds no card there writes any <code>slot_NN</code> save files an older build left into it.</p>
+  <p>The first launch that finds no card there imports any <code>slot_NN</code> save files it finds in the folder into it.</p>
   <p><strong>In the browser</strong> the card rack is browser storage. Export a save to keep it, or to carry it to the window.</p>
 
   <h3 id="memory-cards">A memory card from another emulator: card 2</h3>
@@ -510,7 +510,8 @@
 
   <h3 id="battle-on-purpose">Getting into a battle on purpose</h3>
   <p>Waiting for a step roll is fine for playing and useless for <em>checking</em> something on the battle screen: the retail counter takes several hundred steps to drain, and blind pad-scripted walking rarely reaches one at all. <code>--battle</code> names the fight instead:</p>
-<pre><code># The scene's lowest formation row that carries monsters.
+<pre><code># DISC is the path to your disc image: DISC="/path/to/disc.bin"
+# The scene's lowest formation row that carries monsters.
 ./legaia-engine play-window --disc "$DISC" --scene map03 --battle first
 
 # A specific MAN encounter-table row (rikuroa row 17 = the lone Caruban boss).
@@ -574,7 +575,7 @@
   <p>The battle Magic command validates a queued action against that list and parks on an unlearned id, so without this the cast cannot be reached at all on a fresh roster. The player Seru-magic block is <code>0x81..=0x8B</code> (<a href="../formats/spell-table.html">spell table</a>). It needs a roster to write to, so pair it with <code>--seed-party</code>:</p>
 <pre><code>./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17 \
     --seed-party --learn-spell 0x85 --learn-spell 0x88</code></pre>
-  <p>The older <code>LEGAIA_LEARN_SPELLS=0x81,0x9e</code> environment variable still works and is applied after any <code>--learn-spell</code>.</p>
+  <p>The <code>LEGAIA_LEARN_SPELLS=0x81,0x9e</code> environment variable does the same and is applied after any <code>--learn-spell</code>.</p>
   <h4 id="set-flag"><code>--set-flag &lt;N&gt;</code></h4>
   <p>Repeatable, same number formats. It raises a bit in the shared system/story-flag bank before the scene is entered, and again after <code>--seed-party</code> resets the bank. A raised bit is indistinguishable from one a script raised.</p>
   <p class="provenance">The bank is retail's <code>DAT_80085758</code>, the one the field VM's op <code>0x07</code> writes and <code>FUN_8003CE64</code> reads.</p>
@@ -703,7 +704,7 @@ legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --join 192.168.1.4:7462 --ro
 <pre><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" --boot-ui \
     --expansion sample                 # New Game and Continue play with it
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
-    --expansion sample.lxpack --map genesis_1f   # straight onto a map</code></pre>
+    --expansion sample --map genesis_1f          # straight onto a map</code></pre>
   <h3 id="pack-browser">In the browser</h3>
   <p>The sample pack is built in. Once the disc is up, the play page's <em>Mods</em> panel (its button is in the row above the picture) lists it first, and its <em>Enable</em> button loads it; <em>Back to title</em> then opens the title screen with it.</p>
   <ul class="bullets">
@@ -733,7 +734,7 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
   </dl>
   <h3 id="pack-editing">Editing a pack while you play it</h3>
   <p><kbd>End</kbd> reloads the pack from its folder or <code>.lxpack</code>. When you stand on one of its maps, it rebuilds that map with you where you stood: the camera keeps its framing, the screen does not fade through black and no name banner plays. On the play page <kbd>End</kbd> reloads the library's copy in place.</p>
-  <p>With <code>--expansion-watch</code> the window does that by itself whenever a file of the pack changes, so a map edited in a text editor shows a moment after it is saved:</p>
+  <p>With <code>--expansion-watch</code> the window does that by itself whenever a file of the pack changes, so a map edited in a text editor shows a moment after it is saved. The example runs from the root of a source checkout, where the sample pack is the folder <code>packs/sample</code>; give the path of your own pack folder in its place:</p>
 <pre><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
     --expansion packs/sample --map genesis_1f --expansion-watch</code></pre>
   <ul class="bullets">
@@ -862,7 +863,7 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
 
 <section class="doc-section" id="browser-build">
   <h2>Tools: running the browser version locally</h2>
-  <p>The same engine runs in a browser as the static site's <a href="../play.html">play page</a>, sharing the simulation kernels with the native window. That build is <strong>not in the clone</strong>: <code>site/wasm/</code> is generated output. Build it once (around nine minutes cold; needs <code>wasm-pack</code>), serve the site, and open <code>/play.html</code>:</p>
+  <p>The same engine runs in a browser as the static site's <a href="../play.html">play page</a>, sharing the simulation kernels with the native window. That build is <strong>not in the clone</strong>: <code>site/wasm/</code> is generated output. From the root of a clone of the repository, build it once (around nine minutes cold; needs <code>wasm-pack</code>), serve the site, and open <code>/play.html</code>:</p>
   <div class="cli"><code>scripts/ci/build-wasm.sh</code></div>
   <div class="cli"><code>python3 -m http.server -d site</code></div>
   <p>Nothing is uploaded: the disc image you pick stays in the tab.</p>
