@@ -102,11 +102,12 @@ def main():
         cues = [dict(r, kind="cue") for r in rep["cues"]]
         heard = ("close", "stop", "attach", "key")
         table.append((name, score(cues), score(rep["music"], heard),
-                      score(rep["music"], ("word", "swap", "side", "ack"))))
-    print(f"{'film':16} {'cues R/pair/max/R-only/E-only':32} {'close+stop+attach+key':22} {'word+swap+side+ack':22}")
-    for name, c, h, w in table:
+                      score(rep["music"], ("word", "swap", "side", "ack")),
+                      score(rep["music"], ("amb_on", "amb_off"))))
+    print(f"{'film':16} {'cues R/pair/max/R-only/E-only':32} {'close+stop+attach+key':22} {'word+swap+side+ack':22} {'emitter on+off':16}")
+    for name, c, h, w, e in table:
         fmt = lambda s: f"{s[0]}/{s[1]}/{s[2]}/{s[3]}/{s[4]}"
-        print(f"{name:16} {fmt(c):32} {fmt(h):22} {fmt(w):22}")
+        print(f"{name:16} {fmt(c):32} {fmt(h):22} {fmt(w):22} {fmt(e):16}")
     if a.json:
         Path(a.json).write_text(json.dumps(doc, indent=1) + "\n")
     return 0

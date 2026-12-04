@@ -732,7 +732,17 @@ retail's does. A film of `korout` into `kor` reads retail's volume stepping
 `107 -> 1` over vsyncs `108..214` and the engine's on the same steps, the
 close `127` vsyncs after the ramp begins on both. The new track still
 attaches with the first frame, where retail's plays from the end of its own
-read, one side-band read (`55` vsyncs) ahead of the picture.
+read, one side-band read (`55` vsyncs) ahead of the picture: the MAN
+installer runs the entry script's first slice (`FUN_8003AB2C` at
+`0x8003BAD8`) ahead of the init's poll loop, the loop reads the track and
+then the side-band bank the slice asked for (`0x801D72D4..0x801D7320`), and
+stage 6 plays the track as its own read ends. `korout` into `kor` reads the
+slice's word store on vsync `186`, the source closed on `235`, the track
+playing on `291`, the side-band acknowledge on `345` and mode `3` on `346`.
+The port's hold stands for the whole init and the slice runs behind it, so
+its attach is the first frame's. Moving it means running the slice at the
+close and holding the frame for the poll's reads alone, which re-times
+every entry script against its first frame.
 Pinned by `engine-session/tests/door_close_ramp_disc.rs`.
 
 Both kinds of scene change take retail's order. The field init's voice
@@ -826,7 +836,14 @@ does to the sequence is read off the libsnd call under it:
 | `4` | `0x801E0180`, clears bit 1 | `FUN_80026478` -> `FUN_80062880(id, 1, 1)` -> `FUN_800628F0` | **replay**: `FUN_800628F0` resets the read cursor to the sequence start for every mode, then mode `1` raises the play flag |
 
 So no script word resumes a track mid-phrase: the re-attach plays it again
-from its first event. The engine's `BgmDirector::pause` (sub-ops `2` and `3`)
+from its first event, at the header's tempo. A stopped sequence is rewound
+whole, so the lead-in ahead of the score's first tempo event runs at the
+header's placeholder tempo as it does on a first start: an inn stay's
+closing sub-op replays `retock`'s `2015` on vsync `356` and its first chord
+keys on `372`, the sixteen vsyncs a fresh start takes
+([walk film](../tooling/walk-film.md#the-musics-columns), `inn_stay`). The
+engine's `Sequencer::restart` puts the tempo back with the cursor; left on
+the body's tempo the chord came `51` vsyncs in, on both hosts. The engine's `BgmDirector::pause` (sub-ops `2` and `3`)
 closes the sequencer gate, which keys off the attached sequencer's notes and
 holds the playhead, and `BgmDirector::resume` (sub-op `4`) rewinds before it
 reopens (`AudioOut::rewind_sequencer`, and the browser twin). The held

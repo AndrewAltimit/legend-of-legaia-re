@@ -170,6 +170,8 @@ FIELD_MODES = (2, 3, 0x17)
 # Vsyncs past the field's end the cue column is still read: the intro's
 # battle-start cue (`0x1F` / `0x4D`) lands six or seven in.
 BATTLE_START_CUE_VSYNCS = 16
+# Vsyncs an emitter's voices must hold their new state to count as an edge.
+EMITTER_SETTLE_VSYNCS = 6
 
 
 def music_events(rows, key, retail, until=None):
@@ -183,12 +185,16 @@ def music_events(rows, key, retail, until=None):
     source open with its sequence's play flag up, the requested index as the
     value; the engine's attached track, the id). `key`: the score's first key-on after
     an attach. `side` / `ack`: the side-band pair parted and levelled.
-    `cuekey`: a cue voice keyed (retail: a voice record of owner `0x21` newly
+    `amb_on` / `amb_off`: a placed emitter's loop starts and ends (any of
+    cue voices 16..21 sounding). `cuekey`: a cue voice keyed (retail: a voice record of owner `0x21` newly
     sounding, a record that drops for a vsync and returns counted once; the
     engine: key-ons on the cue bus). `fired` (engine only): the ids the
     scheduler keyed.
     """
     ev, prev, await_key, recent = [], None, False, {}
+    # A placed emitter's loop: any of voices 16..21 sounding on the cue side
+    # (the field's one-shots roll over 22 and 23), debounced like a cue key.
+    amb, amb_run = None, 0
     for r in rows:
         v = r[key]
         if until is not None and v >= until:
@@ -204,6 +210,16 @@ def music_events(rows, key, retail, until=None):
             cur = dict(word=r["word"], apart=bool(r["swap"]), track=r["track"], open=r["track"] != -1,
                        play=r["track"] != -1 and r["playing"] == 1,
                        mv=mask(r["mv"]), cv=mask(r["cv"]), side=r["side_req"] != r["side_ack"], sreq=r["side_req"])
+        now = bool(mask(r["cv"]) & 0x3F0000)
+        if amb is None:
+            amb = now
+        elif now != amb:
+            amb_run += 1
+            if amb_run >= EMITTER_SETTLE_VSYNCS:
+                amb, amb_run = now, 0
+                ev.append(("amb_on" if now else "amb_off", v - EMITTER_SETTLE_VSYNCS + 1, ""))
+        else:
+            amb_run = 0
         if prev is None:
             ev.append(("start", v, f"word {cur['word']} track {cur['track']} voices {bin(cur['mv']).count('1')}"))
             prev = cur
@@ -240,7 +256,10 @@ def music_events(rows, key, retail, until=None):
             if str(r["fired"]) not in ("-", ""):
                 ev.append(("fired", v, r["fired"]))
         prev = cur
-    return ev
+    # A close detaches the sequence a vsync ahead of the source: that stop
+    # is the close's own.
+    closes = [v for kind, v, _ in ev if kind == "close"]
+    return [e for e in ev if not (e[0] == "stop" and any(0 <= c - e[1] <= 3 for c in closes))]
 
 
 def report_music(out, window=90):
@@ -261,11 +280,12 @@ def report_music(out, window=90):
         print(f"music: retail leaves the field at vsync {until}; scored up to it")
     # What the field init does inside its load - the word and the side-band
     # request its entry slice stores, the poller's pairs parting and
-    # levelling - is on screen as one black hold: those edges are not paired,
+    # levelling, an entry's pause of the source it is about to close - is on
+    # screen as one black hold: those edges are not paired,
     # and neither is the word the engine's entry stores as its hold ends.
     # The source's close, the attach and the first key are heard, and are.
     in_load = set(loads)
-    internal = ("word", "swap", "side", "ack")
+    internal = ("word", "swap", "side", "ack", "stop")
     retail = [e for e in retail if not (e[0] in internal and e[1] in in_load)]
     engine = [e for e in engine
               if not (e[0] in internal and any(abs(e[1] - v) <= 12 for v in (loads[-1:] or [])))]

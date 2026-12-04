@@ -841,6 +841,20 @@ impl WalkFilm {
                 .map(|id| id.to_string())
                 .collect();
             let mut cues = cues;
+            // The battle-start sound (`0x1F` / `0x4D`): retail's intro stores
+            // it straight into the ring's slot 0, and the port carries it on
+            // the battle cue queue a play host drains. The film has no such
+            // host, so it reads the queue while the intro owns the frame.
+            if session.host.world.battle.intro.is_some() {
+                cues.extend(
+                    session
+                        .host
+                        .world
+                        .drain_battle_sfx_cues()
+                        .into_iter()
+                        .map(|c| c.kind.to_string()),
+                );
+            }
             if let Some(cue) = overlay_cue.take() {
                 cues.push(cue.to_string());
             }

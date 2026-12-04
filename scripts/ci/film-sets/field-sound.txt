@@ -19,6 +19,12 @@
 #   inn_prompt      a picker confirm
 #   chest_open      a chest's two cues
 #   shop_leave      the shop root's cancel
+#   inn_stay        two inn stays: the timed release's fade and stop, the replay from the head
+#   house_in        Rim Elm's shore emitter falling silent as the player enters a house
+#   karisto_fight   a rolled encounter: the field score stopped, the battle-start cue
+#   s2_town01       the opening's door into town01: the old score's close inside the load,
+#                   a track loaded paused, the shore emitter keyed with the first frames
+#   npc16_talk      a three-page town talk paged three times over (the pager's pace)
 kor5_raise kor5_p2_5_pre_raise 2400 CROSS@20+8
 kor5_436 kor5_post_436_organic 400 900-901:L2
 garmel_songi chapter2_garmel_pre_songi 800 CROSS@20+8
@@ -30,3 +36,8 @@ koin2_to_kor koin2_field_door_hop 700 5-200:DOWN
 inn_prompt retock_inn_stay_prompt 400 10-14:CROSS,60-64:CROSS
 chest_open chest_open_trace_pcsx 400 CROSS@20+40
 shop_leave shop_arms_root_retock_retail 300 40-44:CIRCLE
+inn_stay retock_inn_stay_prompt 1200 CROSS@20+40
+house_in s4_rimelm_door_transition 300 5-120:UP
+karisto_fight karisto_sol_pre_encounter 200 5-200:UP
+s2_town01 s2_rimelm_town01 1500 CROSS@20+8
+npc16_talk town01_npc16_dialogue_first_page 800 CROSS@20+8
