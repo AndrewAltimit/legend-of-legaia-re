@@ -137,9 +137,10 @@ impl World {
     /// `MoveImage` onto `(224, 476)`, not a sound cue - see
     /// [`legaia_engine_battle::battle_effect_clut`].
     ///
-    /// This form seats its parts at unit scale with zeroed angles - the
-    /// cue-group arm's spawn. The effect-script walk's own spawn passes the
-    /// arm's rotation and scale: [`Self::spawn_action_table_effect_posed`].
+    /// This form seats its parts at unit scale with zeroed angles. The
+    /// effect-script walk's own spawn passes the arm's rotation and scale,
+    /// and the cue-group arm the cue actor's turned facing:
+    /// [`Self::spawn_action_table_effect_posed`].
     ///
     /// No-op (returns `false`) without an installed move-power catalog /
     /// overlay (disc-free battles), for an id outside the prototype table,
