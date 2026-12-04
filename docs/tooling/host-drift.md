@@ -1125,7 +1125,7 @@ not: the winding handed back with the cull, the intro readback declared ahead
 of the ticks, the screen primitives' tie nudge, the hall's ambient tree taken
 off the world on leaving a dance, the screen layers composed on a pause-menu
 tick, zeros staged for a mesh's absent ground refs, the game's dither word
-staged on the renderer every frame and read into the PSX uniform, the overlay canvas handed back to the DOM stack when the view stops, the title a party wipe lands on started without the logo stage. A row is `contains` (the line is there) or `before` (the line is there,
+staged on the renderer every frame and read into the PSX uniform, the overlay canvas handed back to the DOM stack when the view stops, the title a party wipe lands on started without the logo stage, the frame the wipe quits on drawing nothing after the hand-over. A row is `contains` (the line is there) or `before` (the line is there,
 ahead of another). It is a pin on a known defect and does not generalise.
 
 ## Two JavaScript-side gates
@@ -1492,6 +1492,12 @@ differently on `wasm32` and tell two equal worlds apart.
 
 `--from n` pairs only the native frames from tick `n` on, so `--every 1` over a short span
 finds the frame two hosts part on without pairing the whole run.
+
+A party wipe (`wipe`) hands the page's screen to its own title loop, which paints
+the front end from `requestAnimationFrame` outside the world's `claim_tick`: from
+there a page step moves the clock a tick and lets one animation frame through, and
+the trace's `pad_pump` line is not compared, since the page pumps no world pad
+under its title and nothing reads the record there. The summary counts those frames.
 
 A pair scores the share of pixels off by more than the threshold in any channel, both
 reduced to 320x240, and diffs the two trace texts. The trace carries
