@@ -22,9 +22,10 @@ pub const STEAL_BODY: u32 = crate::cast_arm_ticks::STEAL_TICK;
 /// | 3 (`0x801F7CB0`) | - | gate, to `0xFF` |
 ///
 /// Arm 1's way out also steps the caster back along that heading until it
-/// leaves reach (`0x801F7620..0x801F76E4`), by the stride of its clip record;
-/// not ported, the seat stays where it arrived. The phase chain and the
-/// outcome are [`crate::cast_arm_ticks::steal_tick`]'s; this director owns the
+/// leaves reach (`0x801F7620..0x801F76E4`), by the stride of its clip record:
+/// the host's `World::steal_back_off`. Arm 0 halves `ctx[+0x6D0]` ahead of
+/// its case 6 and arm 1's way out doubles it back after its own. The phase
+/// chain and the outcome are [`crate::cast_arm_ticks::steal_tick`]'s; this director owns the
 /// gates and the framing.
 ///
 /// PORT: overlay_cast_steal_0941_801f730c (PROT 0941 `0x51`; the framing, headings and gates)

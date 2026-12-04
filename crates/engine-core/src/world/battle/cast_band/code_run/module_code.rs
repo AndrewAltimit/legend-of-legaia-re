@@ -1066,10 +1066,20 @@ impl World {
             if arm.follow_caster {
                 let st = self.module_cam_with_yaw_base();
                 let seats = self.module_cam_seats(caster_slot, victim_slot);
+                // Steal's arm 0 halves `ctx[+0x6D0]` ahead of its case 6
+                // (`sh v0,0x6d0(a0)` at `0x801F7434`, `jal 0x801D5854` at
+                // `0x801F7450`), so the walk's first table already heads for
+                // the halved depth; the store itself lands with the arm's
+                // other writes below.
+                let depth_raw = if entry == 941 && body == Some(arms::STEAL_TICK) && phase_in == 0 {
+                    seats.depth_raw / 2
+                } else {
+                    seats.depth_raw
+                };
                 run.camera_follow = Some(legaia_engine_cast::cast_module_camera::ModuleFollow {
                     seat: seats.caster,
                     yaw_base: st.yaw_base,
-                    depth_raw: seats.depth_raw,
+                    depth_raw,
                     style: arm.follow_style,
                 });
             }
@@ -3182,7 +3192,15 @@ impl World {
         if c >= self.actors.len() || v >= self.actors.len() {
             return;
         }
-        let (vx, vz) = self.battle_seat_of(v);
+        // Both ends are live pairs (`lh a0,0x38(s3)` / `lh a1,0x34(s3)` /
+        // `lh a2,0x38(s0)` / `lh a3,0x34(s0)` at `0x801F75F4..0x801F7600`),
+        // not the victim's body pair `+0x3C` / `+0x40`: off Vahn's pose
+        // centroid the heading read `648` where retail's Hell's Rat backs
+        // off on `737` (`retona_hells_rat_steal`).
+        let (vx, vz) = (
+            self.actors[v].move_state.world_x,
+            self.actors[v].move_state.world_z,
+        );
         let (cx, cz) = (
             self.actors[c].move_state.world_x,
             self.actors[c].move_state.world_z,
