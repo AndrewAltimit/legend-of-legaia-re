@@ -293,7 +293,6 @@ pub fn project_point(model: &Model, cam: Camera, w: usize, h: usize, p: [f32; 3]
     ]
 }
 
-/// Render `model` into a `w * h` RGBA8 buffer.
 /// One opaque near-white line on the transparent image.
 fn draw_edge(rgba: &mut [u8], w: usize, h: usize, a: [f32; 3], b: [f32; 3]) {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
@@ -308,6 +307,41 @@ fn draw_edge(rgba: &mut [u8], w: usize, h: usize, a: [f32; 3], b: [f32; 3]) {
     }
 }
 
+/// The ABR blend mode (texpage bits 5..=6) of a semi-transparent prim, or
+/// `None` for an opaque one. The mesh builders carry the TMD group's ABE
+/// bit in bit 15 of the per-vertex TSB word
+/// (`legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT`), as the engine renderer
+/// reads it (`legaia_engine_render::psx_blend`).
+pub fn semi_mode(tsb: u16) -> Option<u8> {
+    (tsb & legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT != 0).then_some(((tsb >> 5) & 3) as u8)
+}
+
+/// The PSX GPU's semi-transparency equation `mode` (ABR) on one channel:
+/// background `b`, foreground `f`, both 0..=255.
+pub fn blend_channel(mode: u8, b: f32, f: f32) -> f32 {
+    match mode & 3 {
+        0 => 0.5 * b + 0.5 * f,
+        1 => b + f,
+        2 => b - f,
+        _ => b + 0.25 * f,
+    }
+    .clamp(0.0, 255.0)
+}
+
+/// Which of the two passes a triangle is being drawn in.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pass {
+    /// Every triangle, depth-written; a semi-transparent prim leaves out
+    /// the pixels the blend pass draws.
+    Opaque,
+    /// The semi-transparent prims alone, far to near, depth-tested but not
+    /// written, each pixel blended onto what lies under it.
+    Blend,
+}
+
+/// Render `model` into a `w * h` RGBA8 buffer, transparent where nothing
+/// is drawn; a semi-transparent pixel with nothing under it blends over
+/// black. [`render_on`] names the backdrop the frame is shown on.
 pub fn render(
     model: &Model,
     vram: &Vram,
@@ -315,6 +349,26 @@ pub fn render(
     shading: Shading,
     w: usize,
     h: usize,
+) -> Vec<u8> {
+    render_on(model, vram, cam, shading, w, h, [0; 3])
+}
+
+/// Render `model` into a `w * h` RGBA8 buffer as the PSX GPU composes it:
+/// the opaque prims first, then the semi-transparent ones (the TMD
+/// group's ABE bit) far to near, each blending by its texpage's ABR mode.
+/// A textured semi-transparent prim blends only its texels whose STP bit
+/// (bit 15) is set and draws the rest opaque; an untextured one blends
+/// whole. A blended pixel over an empty one blends over `backdrop`, the
+/// colour the frame is shown on, so the image stays transparent only where
+/// nothing at all is drawn.
+pub fn render_on(
+    model: &Model,
+    vram: &Vram,
+    cam: Camera,
+    shading: Shading,
+    w: usize,
+    h: usize,
+    backdrop: [u8; 3],
 ) -> Vec<u8> {
     // Transparent where nothing is drawn: the view paints its backdrop
     // (`Palette::stage`) under the image, so it follows the theme.
@@ -324,8 +378,6 @@ pub fn render(
     }
     let mut depth = vec![f32::INFINITY; w * h];
 
-    let (sy, cy) = cam.yaw.sin_cos();
-    let (sp, cp) = cam.pitch.sin_cos();
     let near = model.radius * 0.01;
 
     let project = |p: [f32; 3]| project_point(model, cam, w, h, p);
@@ -345,32 +397,98 @@ pub fn render(
         }
         return rgba;
     }
-    // Viewer light, from the upper left in view space.
-    let light = {
-        let l = [-0.4f32, -0.7, -0.6];
-        let n = (l[0] * l[0] + l[1] * l[1] + l[2] * l[2]).sqrt();
-        [l[0] / n, l[1] / n, l[2] / n]
+    let mut frame = Frame {
+        model,
+        vram,
+        cam,
+        shading,
+        w,
+        h,
+        near,
+        screen: &screen,
+        rgba: &mut rgba,
+        depth: &mut depth,
+        backdrop,
     };
-    let view_normal = |n: [f32; 3]| -> [f32; 3] {
-        let x1 = n[0] * cy + n[2] * sy;
-        let z1 = -n[0] * sy + n[2] * cy;
-        [x1, n[1] * cp - z1 * sp, n[1] * sp + z1 * cp]
-    };
-
+    let mut semi = Vec::new();
     for tri in model.indices.as_chunks::<3>().0 {
-        let i = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
-        if i.iter().any(|&k| k >= screen.len()) {
-            continue;
+        if frame.draw(tri, Pass::Opaque) {
+            semi.push(*tri);
         }
-        let s = [screen[i[0]], screen[i[1]], screen[i[2]]];
-        if s.iter().any(|p| p[2] < near) {
-            continue;
+    }
+    // Far to near by the triangle's mean view depth, as the engine's blend
+    // pass orders its prims; a stable sort keeps the mesh order on ties.
+    let key = |t: &[u32; 3]| -> f32 {
+        t.iter()
+            .map(|&k| screen.get(k as usize).map_or(0.0, |p| p[2]))
+            .sum()
+    };
+    semi.sort_by(|a, b| key(b).total_cmp(&key(a)));
+    for tri in &semi {
+        frame.draw(tri, Pass::Blend);
+    }
+    rgba
+}
+
+/// One frame being rasterised: the inputs and the colour and depth
+/// buffers both passes write.
+struct Frame<'a> {
+    model: &'a Model,
+    vram: &'a Vram,
+    cam: Camera,
+    shading: Shading,
+    w: usize,
+    h: usize,
+    near: f32,
+    screen: &'a [[f32; 3]],
+    rgba: &'a mut [u8],
+    depth: &'a mut [f32],
+    backdrop: [u8; 3],
+}
+
+impl Frame<'_> {
+    /// Rasterise one triangle in `pass`. Returns whether it is
+    /// semi-transparent and still has pixels for the blend pass.
+    fn draw(&mut self, tri: &[u32; 3], pass: Pass) -> bool {
+        let (model, w, h) = (self.model, self.w, self.h);
+        let shading = self.shading;
+        let i = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+        if i.iter().any(|&k| k >= self.screen.len()) {
+            return false;
+        }
+        let s = [self.screen[i[0]], self.screen[i[1]], self.screen[i[2]]];
+        if s.iter().any(|p| p[2] < self.near) {
+            return false;
         }
         let area =
             (s[1][0] - s[0][0]) * (s[2][1] - s[0][1]) - (s[2][0] - s[0][0]) * (s[1][1] - s[0][1]);
         if area.abs() < 1e-6 {
-            continue;
+            return false;
         }
+        let [cba, tsb] = model.cba_tsb.get(i[0]).copied().unwrap_or([0, 0]);
+        let textured_prim = model.textured.get(i[0]).copied().unwrap_or(0) != 0;
+        let tex = textured_prim && shading == Shading::Textured;
+        let semi = semi_mode(tsb);
+        // Lit mode samples no texels, so it has no STP bit to read: a
+        // semi-transparent prim blends whole, at half strength whatever its
+        // mode, so what it covers reads through the viewer aid too.
+        let mode = match (semi, shading) {
+            (Some(_), Shading::Lit) => Some(0),
+            (m, _) => m,
+        };
+        // A prim with no STP bit to read blends every pixel, so the opaque
+        // pass has nothing of it to draw.
+        if pass == Pass::Opaque && mode.is_some() && !tex {
+            return true;
+        }
+        let blend_mode = match pass {
+            Pass::Blend => match mode {
+                Some(m) => Some(m),
+                None => return false,
+            },
+            Pass::Opaque => None,
+        };
+
         let min_x = s
             .iter()
             .map(|p| p[0])
@@ -396,42 +514,24 @@ pub fn render(
             .ceil()
             .min(h as f32 - 1.0);
         if max_x < 0.0 || max_y < 0.0 {
-            continue;
+            return false;
         }
         let (max_x, max_y) = (max_x as usize, max_y as usize);
 
-        let tex =
-            model.textured.get(i[0]).copied().unwrap_or(0) != 0 && shading == Shading::Textured;
         let lit = if shading == Shading::Lit {
-            // Face normal of the drawn (posed) triangle, in view space.
-            let p = [
-                model.positions[i[0]],
-                model.positions[i[1]],
-                model.positions[i[2]],
-            ];
-            let a = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]];
-            let b = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
-            let n = [
-                a[1] * b[2] - a[2] * b[1],
-                a[2] * b[0] - a[0] * b[2],
-                a[0] * b[1] - a[1] * b[0],
-            ];
-            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
-            let n = view_normal([n[0] / len, n[1] / len, n[2] / len]);
-            let d = (n[0] * light[0] + n[1] * light[1] + n[2] * light[2]).abs();
-            0.35 + 0.65 * d
+            lit_factor(model, i, self.cam)
         } else {
             1.0
         };
-        let [cba, tsb] = model.cba_tsb.get(i[0]).copied().unwrap_or([0, 0]);
         // Lit mode: a textured prim has no fill of its own, so it shows its
         // modulation colour (neutral 0x80, lifted to read as mid grey).
-        let (lit_src, boost) = if model.textured.get(i[0]).copied().unwrap_or(0) != 0 {
+        let (lit_src, boost) = if textured_prim {
             (&model.modulation, 1.5)
         } else {
             (&model.fill, 1.0)
         };
 
+        let mut deferred = false;
         for y in min_y..=max_y {
             let py = y as f32 + 0.5;
             for x in min_x..=max_x {
@@ -444,7 +544,7 @@ pub fn render(
                 }
                 let z = w0 * s[0][2] + w1 * s[1][2] + w2 * s[2][2];
                 let di = y * w + x;
-                if z >= depth[di] {
+                if z >= self.depth[di] {
                     continue;
                 }
                 let lerp3 = |c: &[[u8; 3]]| -> [f32; 3] {
@@ -457,10 +557,21 @@ pub fn render(
                     let uv = |k: usize| model.uvs.get(i[k]).copied().unwrap_or([0, 0]);
                     let u = w0 * uv(0)[0] as f32 + w1 * uv(1)[0] as f32 + w2 * uv(2)[0] as f32;
                     let v = w0 * uv(0)[1] as f32 + w1 * uv(1)[1] as f32 + w2 * uv(2)[1] as f32;
-                    let t = texel(vram, cba, tsb & 0x1FF, u as usize, v as usize);
+                    let t = texel(self.vram, cba, tsb & 0x1FF, u as usize, v as usize);
                     if t == 0 {
                         // PSX transparent texel.
                         continue;
+                    }
+                    // Inside a semi-transparent prim the texel's STP bit
+                    // picks the pass: set blends, clear draws opaque.
+                    let stp = t & 0x8000 != 0;
+                    match pass {
+                        Pass::Opaque if mode.is_some() && stp => {
+                            deferred = true;
+                            continue;
+                        }
+                        Pass::Blend if !stp => continue,
+                        _ => {}
                     }
                     let c = bgr555(t);
                     let m = lerp3(&model.modulation);
@@ -471,16 +582,60 @@ pub fn render(
                 } else {
                     lerp3(&model.fill)
                 };
-                depth[di] = z;
                 let o = di * 4;
-                rgba[o] = rgb[0].clamp(0.0, 255.0) as u8;
-                rgba[o + 1] = rgb[1].clamp(0.0, 255.0) as u8;
-                rgba[o + 2] = rgb[2].clamp(0.0, 255.0) as u8;
-                rgba[o + 3] = 255;
+                let rgb = match blend_mode {
+                    Some(m) => {
+                        let under = if self.rgba[o + 3] == 0 {
+                            self.backdrop
+                        } else {
+                            [self.rgba[o], self.rgba[o + 1], self.rgba[o + 2]]
+                        };
+                        [0, 1, 2].map(|k| blend_channel(m, under[k] as f32, rgb[k]))
+                    }
+                    None => {
+                        self.depth[di] = z;
+                        rgb
+                    }
+                };
+                self.rgba[o] = rgb[0].clamp(0.0, 255.0) as u8;
+                self.rgba[o + 1] = rgb[1].clamp(0.0, 255.0) as u8;
+                self.rgba[o + 2] = rgb[2].clamp(0.0, 255.0) as u8;
+                self.rgba[o + 3] = 255;
             }
         }
+        deferred
     }
-    rgba
+}
+
+/// The viewer light's strength on triangle `i` of the drawn (posed) mesh:
+/// its face normal in view space against a light from the upper left.
+fn lit_factor(model: &Model, i: [usize; 3], cam: Camera) -> f32 {
+    let (sy, cy) = cam.yaw.sin_cos();
+    let (sp, cp) = cam.pitch.sin_cos();
+    let light = {
+        let l = [-0.4f32, -0.7, -0.6];
+        let n = (l[0] * l[0] + l[1] * l[1] + l[2] * l[2]).sqrt();
+        [l[0] / n, l[1] / n, l[2] / n]
+    };
+    let p = [
+        model.positions[i[0]],
+        model.positions[i[1]],
+        model.positions[i[2]],
+    ];
+    let a = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]];
+    let b = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
+    let n = [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ];
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
+    let n = [n[0] / len, n[1] / len, n[2] / len];
+    let x1 = n[0] * cy + n[2] * sy;
+    let z1 = -n[0] * sy + n[2] * cy;
+    let n = [x1, n[1] * cp - z1 * sp, n[1] * sp + z1 * cp];
+    let d = (n[0] * light[0] + n[1] * light[1] + n[2] * light[2]).abs();
+    0.35 + 0.65 * d
 }
 
 #[cfg(test)]
@@ -562,6 +717,111 @@ mod tests {
         let feet = project_point(&m, cam, w, h, [0.0, 100.0, 0.0]);
         assert!(head[2] < feet[2], "head nearer the eye than feet");
         assert!(head[1] < feet[1], "head draws above feet");
+    }
+
+    fn per3<T: Copy>(a: T, b: T) -> Vec<T> {
+        vec![a, a, a, b, b, b]
+    }
+
+    /// Two screen-filling triangles facing the camera, the first `far`
+    /// behind the second; `fill` and `tsb` per triangle.
+    fn stacked(fill: [[u8; 3]; 2], tsb: [u16; 2], textured: u8) -> Model {
+        let tri = |z: f32| {
+            [
+                [-2000.0, -2000.0, z],
+                [2000.0, -2000.0, z],
+                [0.0, 2000.0, z],
+            ]
+        };
+        let mut positions = tri(40.0).to_vec();
+        positions.extend(tri(-40.0));
+        Model {
+            rest: positions.clone(),
+            positions,
+            object_ids: vec![0; 6],
+            uvs: vec![[0, 0]; 6],
+            cba_tsb: per3([480 << 6, tsb[0]], [480 << 6, tsb[1]]),
+            modulation: vec![[0x80; 3]; 6],
+            fill: per3(fill[0], fill[1]),
+            textured: vec![textured; 6],
+            indices: vec![0, 1, 2, 3, 4, 5],
+            center: [0.0; 3],
+            radius: 100.0,
+        }
+    }
+
+    const FRONT: Camera = Camera {
+        yaw: 0.0,
+        pitch: 0.0,
+        zoom: 1.0,
+    };
+
+    fn centre(rgba: &[u8]) -> [u8; 4] {
+        let o = (8 * 16 + 8) * 4;
+        [rgba[o], rgba[o + 1], rgba[o + 2], rgba[o + 3]]
+    }
+
+    #[test]
+    fn a_semi_transparent_prim_blends_by_its_abr_mode() {
+        let semi = |abr: u16| legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT | (abr << 5);
+        let vram = Vram::new();
+        let draw = |tsb_front: u16| {
+            let m = stacked([[200, 40, 0], [40, 100, 200]], [0, tsb_front], 0);
+            centre(&render(&m, &vram, FRONT, Shading::Textured, 16, 16))
+        };
+        // Opaque: the near prim covers the far one.
+        assert_eq!(draw(0), [40, 100, 200, 255]);
+        // ABR 0 averages, 1 adds, 2 subtracts, 3 adds a quarter.
+        assert_eq!(draw(semi(0)), [120, 70, 100, 255]);
+        assert_eq!(draw(semi(1)), [240, 140, 200, 255]);
+        assert_eq!(draw(semi(2)), [160, 0, 0, 255]);
+        assert_eq!(draw(semi(3)), [210, 65, 50, 255]);
+        // Over nothing it blends onto the backdrop the view names.
+        let lone = stacked([[0; 3], [40, 100, 200]], [0, semi(0)], 0);
+        let lone = Model {
+            indices: vec![3, 4, 5],
+            ..lone
+        };
+        let px = centre(&render_on(
+            &lone,
+            &vram,
+            FRONT,
+            Shading::Textured,
+            16,
+            16,
+            [100, 100, 100],
+        ));
+        assert_eq!(px, [70, 100, 150, 255]);
+        // Drawn first in the mesh but nearer the eye, a semi prim still
+        // blends over the opaque prim behind it (the blend pass runs last).
+        let mut m = stacked([[200, 40, 0], [40, 100, 200]], [0, semi(0)], 0);
+        m.indices = vec![3, 4, 5, 0, 1, 2];
+        assert_eq!(
+            centre(&render(&m, &vram, FRONT, Shading::Textured, 16, 16)),
+            [120, 70, 100, 255]
+        );
+    }
+
+    /// Inside a textured semi-transparent prim only the texels with the STP
+    /// bit blend; the rest draw opaque, as the PSX GPU does.
+    #[test]
+    fn a_textured_semi_prim_blends_only_its_stp_texels() {
+        let semi0 = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT | 2 << 7 | 5;
+        let tex = |word: u16| {
+            // 15-bit page 5 (x 320): every texel the prims sample is `word`.
+            let mut vram = Vram::new();
+            vram.write_block(320, 0, 1, 1, &word.to_le_bytes());
+            let mut m = stacked([[0; 3]; 2], [5 | 2 << 7, semi0], 1);
+            // The far prim is untextured red, the near one textured.
+            m.textured[..3].fill(0);
+            m.fill[..3].fill([248, 0, 0]);
+            centre(&render(&m, &vram, FRONT, Shading::Textured, 16, 16))
+        };
+        // Blue texel without STP: opaque (the interpolated neutral colour
+        // word lands a hair under 0x80).
+        assert_eq!(tex(0x7C00), [0, 0, 254, 255]);
+        // The same texel with STP: averaged with the red behind it.
+        assert_eq!(tex(0xFC00), [123, 0, 127, 255]);
     }
 
     #[test]

@@ -9,12 +9,16 @@ use psx_tim::Vram;
 
 use crate::raster::{self, Camera, Model, Shading};
 
+/// What the cached frame was drawn for: camera, shading, pixel size, model
+/// version and the backdrop its semi-transparent pixels blend over.
+type Rendered = (Camera, Shading, [usize; 2], u64, [u8; 3]);
+
 pub(crate) struct Viewport {
     pub cam: Camera,
     pub shading: Shading,
     /// Bumped by the owner whenever the model's pose or VRAM changes.
     pub version: u64,
-    rendered: Option<(Camera, Shading, [usize; 2], u64)>,
+    rendered: Option<Rendered>,
     tex: Option<TextureHandle>,
 }
 
@@ -75,9 +79,14 @@ impl Viewport {
             ((rect.width() * ppp) as usize).clamp(16, 1600),
             ((rect.height() * ppp) as usize).clamp(16, 1200),
         ];
-        let state = (self.cam, self.shading, px, self.version);
+        // Semi-transparent prims blend over the backdrop where nothing else
+        // is under them, so the frame follows the theme's stage colour.
+        let stage = crate::theme::palette(ui).stage;
+        let backdrop = [stage.0, stage.1, stage.2];
+        let state = (self.cam, self.shading, px, self.version, backdrop);
         if self.rendered != Some(state) || self.tex.is_none() {
-            let rgba = raster::render(model, vram, self.cam, self.shading, px[0], px[1]);
+            let rgba =
+                raster::render_on(model, vram, self.cam, self.shading, px[0], px[1], backdrop);
             let img = ColorImage::from_rgba_unmultiplied(px, &rgba);
             match &mut self.tex {
                 Some(t) => t.set(img, TextureOptions::LINEAR),
@@ -87,8 +96,7 @@ impl Viewport {
             }
             self.rendered = Some(state);
         }
-        ui.painter()
-            .rect_filled(rect, 0.0, crate::theme::c(crate::theme::palette(ui).stage));
+        ui.painter().rect_filled(rect, 0.0, crate::theme::c(stage));
         if let Some(tex) = &self.tex {
             ui.painter().image(
                 tex.id(),
