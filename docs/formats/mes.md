@@ -334,7 +334,7 @@ So the pager rests after every closed box, and a box a script opens inside the r
 | the script stores the next box's `2` | 155 |
 | its first row types (`0x0B`) | 171 |
 
-A box opened with the rest run out types on its second call (state `2` on vsync 309, `0x0B` on 311 in the same film). A `0x24` continuation stores `3` and a `0x25` stores `0`: neither collapses and neither rests. A `0x48` turn inside one conversation takes the same collapse and rest with its rows cleared.
+A box opened with the rest run out types on its second call (state `2` on vsync 309, `0x0B` on 311 in the same film). A `0x24` continuation stores `3` and a `0x25` stores `0`: neither collapses and neither rests. A `0x48` turn inside one conversation takes the same collapse and rest with its rows cleared. A picker's commit is the other way round: it stores `0` before it tests its continuation byte (`0x801D9548`), so it collapses and rests on a `0x48` continuation only, and the box after a `Yes` that continues on a label's `0x1F` (the Disco King's lesson offer, `koin3` `P2[5]`) loads at once; the port's `HeldBox::after_picker_commit`.
 
 Engine side: `legaia_engine_dialog::dialog_window::PagerRest`, held at `World::dialog.pager_rest`, takes one call a game frame from the world's tick; a press that closes a box (`HeldBox::collapses`) starts it, and while its call is the frame's no panel loads, types or reads a press. The `0x48` turn's own collapse stays inside `RowWindow`.
 
