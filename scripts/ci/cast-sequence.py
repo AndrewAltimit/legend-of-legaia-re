@@ -580,6 +580,33 @@ def ring_with_inflight_push(out: Path, seed: str) -> str | None:
     return ",".join(map(str, entries)) + f";{(cursor + 1) & 0xF}"
 
 
+def ring_without_gate_pass(ring: str, left: str) -> str | None:
+    """The state's cost ring (`LEGAIA_FILM_COST_RING`) with its cursor a push
+    back, for a film whose save stands on a frame boundary.
+
+    `left,step` with `left >= step` (`retail_first_pass_left`): the recording's
+    camera holds its first row's pose a whole step, so that pose was computed
+    behind the save and the save's frame had not run its pass. The engine's
+    gate pass is then the frame before it, whose push the state's ring already
+    holds as its newest entry, and the engine's own push of that pass
+    (`World::reprice_opening_pass_on_census`) put it there a second time: every
+    seeded entry aged out a pass early. `battle_garmel_zenoir_fire_claw_mid_cast`
+    prices its gate pass `420` beside the ring's newest `422` and its next
+    `457` beside the recording's first frame's `458`, and fell from step `3` to
+    `2` a pass ahead of retail. With the cursor back the engine's push lands on
+    the entry it repeats. `None` where either cannot be read or the save
+    stands inside its frame. A harness seat."""
+    try:
+        e, cur = ring.split(";")
+        l, st = (int(x) for x in left.split(","))
+        cursor = int(cur) & 0xF
+    except ValueError:
+        return None
+    if l < st:
+        return None
+    return f"{e};{(cursor - 1) & 0xF}"
+
+
 def state_creature_restage(out: Path) -> bool:
     """Whether the recording's state holds a stage bump on the bare creature
     seat (`+0x1DC` bit 0 of actor `(&DAT_801C9370)[7]`): an earlier cast of the
@@ -1678,6 +1705,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
             env["LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS"] = bodies
     if a.physical and (left := retail_first_pass_left(out)):
         env["LEGAIA_DIAG_CAST_SEQ_PASS_LEFT"] = left
+        if (ring := env.get("LEGAIA_FILM_COST_RING")) and (held := ring_without_gate_pass(ring, left)):
+            env["LEGAIA_FILM_COST_RING"] = held
     edir = out / "engine"
     env.update({
         "LEGAIA_DIAG_CAST_SEQ": str(edir),

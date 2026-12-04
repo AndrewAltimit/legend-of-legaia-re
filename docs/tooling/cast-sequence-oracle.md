@@ -166,7 +166,7 @@ Flags worth knowing:
 | `--cast-queue <hex,..>` | Retail, with `--monster-pick`: the bytes behind the spell at `+0x1E0` (clip, shot, `ff`). A pick that was not a cast leaves no terminator there and `0x2A` parks on it; read the bytes off a capture of the same cast (`battle_korb2_aluru_cannon_mid_cast` holds `3F 09 0E FF`) |
 | `LEGAIA_BATTLE_MONSTER_CAST=seat,spell,p,t<target>` (engine child) | The driver passes `--target` as `t<seat>`, so a single-target cast lands on retail's victim; a group target (`t8` the party, `t9` the enemy row) is carried as the group code (`BattleState::forced_monster_group`) |
 | `LEGAIA_LEADIN_TABLE_COST=1` (engine child, beside `LEGAIA_BATTLE_POLY_COST=1`) | Engine: price the replay's lead-in on the action-state table, with the command surfaces' frames unpriced, and raise the polygon census and the surfaces' pricing where the film starts (the capture's gate, or the cast begin), so a census-priced film reaches its gate on the round a table-priced one does. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
-| `LEGAIA_FILM_COST_RING=e0,..,e15;cursor` (engine child) | The recording state's frame-cost ring, which the driver reads off the state for a film no `LEGAIA_BATTLE_COST_RING` seeds; under `LEGAIA_LEADIN_TABLE_COST` the film's opening pass is priced again on the census from it. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
+| `LEGAIA_FILM_COST_RING=e0,..,e15;cursor` (engine child) | The recording state's frame-cost ring, which the driver reads off the state for a film no `LEGAIA_BATTLE_COST_RING` seeds; under `LEGAIA_LEADIN_TABLE_COST` the film's opening pass is priced again on the census from it. A `--physical` film whose save stands on a frame boundary takes it with the cursor a push back ([below](#a-save-on-a-frame-boundary)). A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
 | `LEGAIA_FILM_COIN=coin@vsync,..` (engine child) | The attack camera's track coin `ctx[+0x26D]` through the recording, dealt from the gate on a film no `--strike-deal` carries; the driver sets it whenever the recording has the `coin` column ([the track coin](#the-track-coin-on-a-film)). A harness seat |
 | `LEGAIA_FILM_YAW=<counter>` (engine child) | A `--physical` film's action yaw counter `ctx[+0x6DA]`, read off the state and stood on the camera at the gate (`--no-state-yaw` leaves the replay's own) ([the yaw counter](#the-yaw-counter-on-a-physical-film)). A harness seat |
 | `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (engine child, from the still) | The state's ring, which the gate seats after its own pass has pushed; the driver adds the push of the frame the state was saved inside, read off the recording (its first frame-counter bump past the state's, `0x8007B798`, and that row's `cost`), since the seat overwrote the engine's gate push and every entry aged out a pass after retail's: Ironhead's step fell `3` to `2` a pass late and its clip cursors ran `8` short to the Super commit (`.884` to `.909`). A harness seat |
@@ -1964,6 +1964,27 @@ where the two sides' frame-driver words agree, every pass opens on retail's word
 Tail Fire, Thunder Break, Hyper Heal, Rolling Flare and Hells Rat's Steal agree on every
 frame-driver word on `--retail-steps` with the seats above; what is left in their films
 is not the stream.
+
+<a id="a-save-on-a-frame-boundary"></a>
+
+**A save on a frame boundary.** The opening pass's push presumes the save stands inside its
+frame: the pass has run, the frame end has not, and the engine's gate pass is that frame. A
+recording whose camera holds its first row's pose a whole step (`left >= step` in
+`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT`) says otherwise: the pose was computed behind the save, so the
+save's frame had not run its pass and the engine's gate pass is the frame before it, whose push
+the state's ring already holds as its newest entry. `battle_garmel_zenoir_fire_claw_mid_cast`
+prices its gate pass `420` beside the ring's newest `422`, its next `457` beside the recording's
+first frame's `458`, and every pass after it within `3` of the frame one on. Pushed on top, the
+gate pass sat in the ring twice and every seeded entry aged out a pass ahead of retail's: Fire
+Claw's step fell `3` to `2` after seven passes where retail's ran eight, and each step-`2` pass
+from there drew the frame retail drew a pass later. The driver hands such a film the ring with
+its cursor a push back (`ring_without_gate_pass`), so the engine's push lands on the entry it
+repeats. Thunder Burst reads `.991` against `.944` and Thunder Blast `.973` against `.966` on the
+default pricing; no film of the enemy sample falls. The plain run's step agreement
+(`film-step-model.py --plain`) reads `cam.csv`'s step on the push row, which trails a step change
+by a row: a pass it lists as off retail's step at a `2`-to-`3` change ran retail's length, and the
+film's own pass lengths (the push rows' tick deltas) are what to hold against the recording.
+Grade `capture`.
 
 ## The game clock
 
