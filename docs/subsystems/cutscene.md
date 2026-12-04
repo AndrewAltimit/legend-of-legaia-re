@@ -1815,6 +1815,13 @@ prices a voiced field frame at `work * 263 / 96 + 263` (`FIELD_XA_CD_HBLANKS_PER
 | `garmel` `P2[12]`, Zeto's appearance | 90, mean `6.16` vsyncs | 90, `6.16` |
 | record 14, Zeto's defeat | 65, mean `5.82` | 66, `5.85` |
 
+The law holds no floor. The battle's loaded-frame floor (`XA_STREAM_FRAME_COST`, `1063`) is a
+battle measurement, and a light field frame under a clip costs less: `retock`'s inn stay (the
+rest cue's clip over `276`-hblank frames) runs every loaded frame `4` vsyncs on retail (the ring's
+clamped `700`, so past `0x2D0` and under `1052`), which `work * 263 / 96 + 263` prices at `1019`;
+held at the floor the engine ran them `5` vsyncs each (`inn_stay`'s attach and first chord one
+vsync nearer retail without it).
+
 The frame that starts the line is a loaded frame too. The one-shot `FUN_8003D53C` runs from
 the record's op `0x36` inside the frame and issues its seek and read commands there, and the
 clip's polls take the rest of it: the Zeto's-defeat trace reads the one-shot at vsync `166`, that

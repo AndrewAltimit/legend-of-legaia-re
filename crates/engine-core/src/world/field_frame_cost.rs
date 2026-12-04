@@ -1033,7 +1033,7 @@ impl World {
     /// the clip's stop watch `FUN_8003D764` polls the drive from the CD
     /// interrupt for the whole read, so the frame's work runs in what the
     /// polls leave of the CPU. PCSX-Redux's polls take about seven tenths
-    /// ([`field_xa_loaded_frame_cost`], the battle's floor), a console's
+    /// ([`field_xa_loaded_frame_cost`]), a console's
     /// `.065` (`console_poll_cost`). `garmel` `P2[12]`'s voice line on
     /// PCSX-Redux: frames of `6` to `7` vsyncs at step `4` over a work of
     /// about `440` hblanks, from the clip's start to the drive word's clear.
@@ -1755,16 +1755,16 @@ pub const FIELD_XA_CD_FRAME_HBLANKS: u32 = 263;
 /// What a field frame of `work` hblanks costs while the clip's polls load it
 /// on PCSX-Redux: the work runs in the `263 - 167` hblanks each vsync leaves
 /// it ([`FIELD_XA_CD_HBLANKS_PER_VSYNC`]), plus
-/// [`FIELD_XA_CD_FRAME_HBLANKS`], at least the battle's floor
-/// ([`legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST`]).
+/// [`FIELD_XA_CD_FRAME_HBLANKS`]. No floor: the battle's
+/// ([`legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST`], `1063`)
+/// ran `retock`'s inn stay, whose loaded frames work `276` hblanks, at `5`
+/// vsyncs a frame where retail's run `4` (the clamped `700`); the law prices
+/// them `1019`.
 pub const fn field_xa_loaded_frame_cost(work: u16) -> u16 {
-    let floor = legaia_engine_battle_loop::frame_clock::XA_STREAM_FRAME_COST;
     let free = 263 - FIELD_XA_CD_HBLANKS_PER_VSYNC;
     let c = (work as u32 * 263 + free / 2) / free + FIELD_XA_CD_FRAME_HBLANKS;
     if c > u16::MAX as u32 {
         u16::MAX
-    } else if c < floor as u32 {
-        floor
     } else {
         c as u16
     }
