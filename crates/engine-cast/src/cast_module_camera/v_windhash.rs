@@ -43,6 +43,7 @@ const EMPTY_WRITE: CaptureSeatWrite = CaptureSeatWrite {
     rate: None,
     stage: None,
     restage: false,
+    cut: false,
     loop_release: false,
     x: None,
     z: None,

@@ -6619,6 +6619,17 @@ Lu stands in another pose through arm `0xE`. `nivora_duel_pre_plasma_strike`
 (`--retail-steps --rand-track`) reads arm `0xE` `.46` against `.36` bumped and arm `0xF` `.95`
 against `.82`. Grade `disassembly` + `capture`.
 
+Arm `0xE`'s exit pass makes the bump the close waits for: `lbu v0,0x1dc(s2)` / `addiu v0,v0,1`
+/ `sb v0,0x1dc(s2)` on Lu (`0x801F83D8..0x801F83E8`), with no `+0x1DA` store, so the `0x0F`
+arm `0xD` staged cuts `0x0D` on the pass arm `0xF` opens rather than at its end. On retail's
+steps `0x0D` stands at cursor `608` when the arm turns, so the port's natural end put the
+close two passes late and every after-image of arm `0xF` trailed a pose two passes old
+(Lu's ring of `8` and `16`: `--ghost-trace` against `LEGAIA_DIAG_CAST_GHOSTS`). With the cut
+(`CaptureSeatWrite::cut`) the close opens with the arm, and the film reads `.9893` against
+`.9798` on `--retail-steps` (arm `0xF` `.904` to `1.000`, arm `0x10` `.991` to `1.000`); the
+plain seat is unchanged (`.9293`), its `0x0D` already at its end when the arm turns. Grade
+`disassembly` + `capture`.
+
 The burst raises its numeral. Behind the wrapper call the arm pushes the popup
 `FUN_801F44A0(roll, 0)` on the raw roll (`jal` at `0x801F817C`, ahead of the clamp,
 the `+0x10` accumulate and the HP write), then clears the readout flag `0x8007B64C`

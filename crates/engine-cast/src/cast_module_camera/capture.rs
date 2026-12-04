@@ -321,6 +321,10 @@ pub struct CaptureSeatWrite {
     /// The [`Self::stage`] store came with the `+0x1DC` bump, which cuts the
     /// playing clip at once; without it the byte waits for the clip's end.
     pub restage: bool,
+    /// The `+0x1DC` bump with no `+0x1DA` store: the byte already staged
+    /// cuts the playing clip at once (PROT 0960 arm `0x0E`'s exit,
+    /// `0x801F83D8..0x801F83E8`).
+    pub cut: bool,
     /// The loop counter `+0x21B` / budget `+0x176` cleared: the playing
     /// clip's park is released.
     pub loop_release: bool,
