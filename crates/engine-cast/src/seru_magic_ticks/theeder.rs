@@ -251,7 +251,7 @@ pub fn theeder_tick(
             }
             // The exit frame draws the full beam once (`FUN_801F8634`).
             let tip = theeder_ray_rest_tip(mouth, geom.facing);
-            let drawn = fx.trail.sample(tip);
+            let drawn = fx.trail.sample_pass(tip);
             fx.packet = Some(TheederPacket::Sweep { mouth, tip, drawn });
             // The same exit lights every live monster seat with the neutral
             // word, its render flag left as the band set it
@@ -410,6 +410,9 @@ pub struct TheederTrail {
     /// battle-frame cadence ([`Self::set_pass`]); `None` keeps the fixed
     /// [`THEEDER_TRAIL_PASS_TICKS`] count.
     opens: Option<bool>,
+    /// `hist[0]` is a whole pass's sample no live tip has replaced yet
+    /// ([`Self::sample_pass`]).
+    held: bool,
 }
 
 impl TheederTrail {
@@ -417,6 +420,7 @@ impl TheederTrail {
     pub fn reset(&mut self) {
         self.n = 0;
         self.pass = 0;
+        self.held = false;
     }
 
     /// Name the coming tick's place in its pass. Retail samples and retracts
@@ -444,9 +448,30 @@ impl TheederTrail {
     /// `hist[i + 1]` for `i < drawn`.
     pub fn sample(&mut self, tip: [i16; 3]) -> usize {
         if !self.on_pass() {
-            self.hist[0] = tip;
+            if !self.held {
+                self.hist[0] = tip;
+            }
             return self.n.saturating_sub(1);
         }
+        self.shift(tip)
+    }
+
+    /// A call that is a retail pass of its own wherever it falls in the
+    /// host's pass: arm 11's exit (`jal 0x801F8634` at `0x801F792C`), which
+    /// runs once, on the pass whose ramp reaches `0x100`. The port's ramp is
+    /// a tick's, so that tick is the last of its pass, not the first; taken
+    /// as a live tip there the rest sample never entered the ring, and the
+    /// sweep's fan ran one sector short of retail's on every pass. The sample
+    /// then stands until the next pass shifts it down.
+    pub fn sample_pass(&mut self, tip: [i16; 3]) -> usize {
+        self.pass = 0;
+        let drawn = self.shift(tip);
+        self.held = true;
+        drawn
+    }
+
+    fn shift(&mut self, tip: [i16; 3]) -> usize {
+        self.held = false;
         let drawn = self.n;
         for i in (1..=self.n.min(THEEDER_TRAIL_CAP)).rev() {
             self.hist[i] = self.hist[i - 1];

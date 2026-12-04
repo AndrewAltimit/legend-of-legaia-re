@@ -396,6 +396,36 @@ fn theeder_packet_arms_draw_charge_sweep_and_retract() {
     );
 }
 
+/// Arm 11's exit call is a pass of its own: its rest sample enters the ring
+/// on whatever tick of the host's pass the ramp ends, and stands under the
+/// rest of that pass's live tips until the sweep's first pass shifts it down.
+#[test]
+fn theeder_exit_sample_enters_the_ring_mid_pass() {
+    let mut trail = TheederTrail::default();
+    // The exit on a pass's last tick.
+    trail.set_pass(Some(false));
+    assert_eq!(trail.sample_pass([9, 9, 9]), 0);
+    assert_eq!(trail.n, 1);
+    // The sweep's first pass: one pair, the new tip against the rest sample.
+    trail.set_pass(Some(true));
+    assert_eq!(trail.sample([1, 0, 0]), 1);
+    trail.set_pass(Some(false));
+    assert_eq!(trail.sample([1, 1, 0]), 1);
+    assert_eq!(trail.hist[0], [1, 1, 0]);
+    assert_eq!(trail.hist[1], [9, 9, 9]);
+    // The exit on a pass's first tick: the sweep's ticks that share the pass
+    // leave the rest sample standing.
+    let mut trail = TheederTrail::default();
+    trail.set_pass(Some(true));
+    trail.sample_pass([9, 9, 9]);
+    trail.set_pass(Some(false));
+    assert_eq!(trail.sample([1, 0, 0]), 0);
+    assert_eq!(trail.hist[0], [9, 9, 9]);
+    trail.set_pass(Some(true));
+    assert_eq!(trail.sample([2, 0, 0]), 1);
+    assert_eq!(trail.hist[1], [9, 9, 9]);
+}
+
 /// On a host that marks each pass's first tick, the trail moves once a pass
 /// whatever the pass's step: a step-`3` pass shifts it on its first tick and
 /// tracks the live tip on the other two, and the retract drops one a pass.
