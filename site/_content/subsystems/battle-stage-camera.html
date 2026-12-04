@@ -667,29 +667,28 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <ul>
     <li><strong>A primitive&rsquo;s pass through its leaf</strong> is one of a handful of exact cycle counts: the winding reject, the near reject (twice as dear), off screen, linked. The off-screen test leaves at the first screen edge that rejects the primitive, after <code>25</code> instructions off the top and <code>45</code> to <code>63</code> off the right edge, so two stages that drop the same count of primitives cost apart by where the camera leaves them. The census prices each primitive as it decides its fate.</li>
     <li><strong>A body&rsquo;s draw</strong> costs its stream&rsquo;s objects, more on a party seat, one rotation call an angle of the decoded pose that is not zero, and the pose decode on whether the cursor stands on a keyframe (<code>185</code> cycles an object) or between two (<code>544</code>).</li>
-    <li><strong>A clip morph</strong>, which neither earlier table held, costs its vertices whatever its weight: <code>1</code> to <code>18</code> hblanks a frame on a morphing body.</li>
+    <li><strong>A clip morph</strong>, which neither earlier table held, costs its vertices whatever its weight: <code>1</code> to <code>18</code> hblanks a frame on a morphing body, a monster or a party member whose equipment bends through its swing. A move-VM part on the model draw&rsquo;s morph stage costs its calls and vertices the same way.</li>
     <li><strong>The fixed routines</strong> are not one base: the tick pass and the frame driver take a fixed part by action state (the state machine&rsquo;s arms run from <code>1800</code> to <code>19000</code> cycles), a share an actor and a party seat; the HUD costs its packets; a hit&rsquo;s spawner part costs its twelve children on the frame it builds them.</li>
     <li><strong>The interrupts</strong> are a level and a step at each vertical blank the frame reaches: no recorded frame costs <code>252</code> to <code>262</code> hblanks or <code>514</code> to <code>526</code>, so the two blanks land there and their handlers take the gaps&rsquo; widths.</li>
   </ul>
   <p>Held against the interpreter on states written inside films, the table&rsquo;s work is retail&rsquo;s within a hblank or two through a strike, its return and its Done band (Medusa <code>-0.3</code> to <code>-1.4</code> hblanks, Mad Ogre <code>-0.3</code> to <code>+0.2</code>, Frog <code>+0.4</code>). On retail&rsquo;s own trajectory it reads the strike films&rsquo; frames at rms <code>7.7</code> hblanks against the fitted prices&rsquo; <code>11.2</code> and the arts&rsquo; at <code>9.0</code> against <code>13.1</code>, and the per-fight offset at <code>4.1</code> and <code>4.7</code> against <code>6.4</code> and <code>10.4</code>.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Set</th><th>Films</th><th>Fitted</th><th>Grounded</th><th>Passes off retail&rsquo;s step</th></tr></thead>
+    <thead><tr><th>Set</th><th>Films</th><th>Fitted</th><th>Grounded</th><th>Films past <code>.01</code></th></tr></thead>
     <tbody>
-      <tr><td>Party arts</td><td><code>22</code></td><td><code>.9870</code></td><td><code>.9939</code></td><td><code>45</code> / <code>34</code></td></tr>
-      <tr><td>Monster strikes</td><td><code>65</code></td><td><code>.9954</code></td><td><code>.9949</code></td><td><code>57</code> / <code>48</code></td></tr>
-      <tr><td>Enemy casts</td><td><code>28</code></td><td><code>.9807</code></td><td><code>.9801</code></td><td><code>243</code> / <code>196</code></td></tr>
-      <tr><td>Seru casts</td><td><code>10</code></td><td><code>.9966</code></td><td><code>.9966</code></td><td><code>53</code> / <code>53</code></td></tr>
+      <tr><td>Party arts</td><td><code>22</code></td><td><code>.9870</code></td><td><code>.9954</code></td><td>seven up, none down</td></tr>
+      <tr><td>Monster strikes</td><td><code>65</code></td><td><code>.9954</code></td><td><code>.9949</code></td><td>one up, three down</td></tr>
+      <tr><td>Enemy casts</td><td><code>28</code></td><td><code>.9807</code></td><td><code>.9858</code></td><td>three up, none down</td></tr>
+      <tr><td>Seru casts</td><td><code>10</code></td><td><code>.9966</code></td><td><code>.9966</code></td><td>none</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The step comes onto retail&rsquo;s on every set that prices a frame, and the arts rise (Dragon Fangs <code>.999</code> against <code>.941</code>, Flying Knee <code>.997</code> against <code>.962</code>). Six films fall past <code>.01</code>, so the table stays opt-in, and none of the six is a price:</p>
+  <p>The step comes onto retail&rsquo;s on every set that prices a frame, and the arts rise (Dragon Fangs <code>.999</code> against <code>.941</code>, Flying Knee <code>.997</code> against <code>.962</code>). Three films fall past <code>.01</code>, all strikes, so the table stays opt-in, and none of the three is a price:</p>
   <ul>
-    <li><strong>Noa&rsquo;s Chain</strong> runs a clip morph on a party member, two lanes of <code>130</code> vertices and <code>10.8</code> hblanks a frame, which the engine parses for monsters alone.</li>
-    <li><strong>Frog&rsquo;s strike</strong> sits on the second blank: its return frames&rsquo; work stands flat at <code>491</code> to <code>499</code> hblanks, and retail&rsquo;s interrupt time, <code>12</code> to <code>21</code> on those frames, decides which of them reach <code>514</code> and take the blank&rsquo;s thirteen.</li>
+    <li><strong>Frog&rsquo;s strike</strong> sits on the second blank: its return frames&rsquo; work stands flat a few hblanks under <code>514</code>, and retail&rsquo;s interrupt time, <code>12</code> to <code>21</code> on those frames, decides which of them reach it and take the blank&rsquo;s thirteen.</li>
     <li><strong>Neo Grude&rsquo;s and King Frog&rsquo;s strikes</strong> sit on the step-<code>4</code> rung, where retail&rsquo;s own ring entries straddle it frame to frame.</li>
-    <li><strong>Fire Claw and Thunder Blast</strong> part on an effect&rsquo;s first heavy frame, which the engine&rsquo;s census reaches a pass after retail: Fire Claw&rsquo;s cast frames price <code>495</code> to <code>506</code> across retail&rsquo;s <code>495</code> to <code>504</code> and one pass of <code>79</code> is off, against twelve.</li>
   </ul>
+  <p>Three more fell until their counts were held. Noa&rsquo;s Chain ran her weapon&rsquo;s two <a href="../formats/battle-data-pack-animations.html#clip-morphs">clip-morph lanes</a> unpriced; a party member&rsquo;s lanes are linked at load now and it reads <code>.998</code>. Fire Claw was a film seat: its save stands on a frame boundary, the film&rsquo;s cost ring held the gate pass twice and the step fell a pass early; seated, it reads <code>.997</code> against the fitted <code>.922</code>. Thunder Blast (<code>.960</code> against <code>.966</code>) is a count still short on the bolt&rsquo;s first frames, which retail&rsquo;s ring clamps and the census prices a few hblanks under the rung.</p>
   <p>What is left of a battle frame&rsquo;s cost is therefore the interrupt time, which moves with what the blank&rsquo;s handler runs, and three counts the census does not hold: a party member&rsquo;s clip morph, the effect pool&rsquo;s population at a film&rsquo;s gate, and a part&rsquo;s node priced at the mean.</p>
 
   <h3 id="the-frame-it-drew">A pass is priced on the frame it drew</h3>

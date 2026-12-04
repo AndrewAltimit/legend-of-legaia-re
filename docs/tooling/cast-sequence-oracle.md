@@ -2225,6 +2225,15 @@ scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --eve
   the arts films the camera's error in the first twenty game-clock units (yaw plus
   TR z over eight) falls from `23.0` to `2.5`, over the strike films from `14.4` to
   `1.5`, with the image means flat. A harness seat: it moves no rule.
+- **Effect pool.** The child stands the pool on the RAM's children
+  (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`, which the still's command carries where the two
+  part), not on the displayed frame's the still seats
+  ([retail-compare](retail-compare.md#the-effect-pools-billboards-are-stream-history)).
+  That list takes each child back the display lag's sweeps and drops every child born inside
+  the lag, so it is short of the pool the film's next passes walk:
+  `battle_jou_cort_181_strike` holds `128` live children and the displayed frame's list `104`.
+  The masters are not seated: a master the replay did not bring to the gate sheds nothing
+  after it (Songi's strike, four children a frame for three frames).
 - **Ground.** The child stands each seat on the RAM's pairs
   (`LEGAIA_BATTLE_GROUND_SNAP_RAM`, which the still's command carries where the
   two part), not on the displayed frame's ground the still stands a walker on.
