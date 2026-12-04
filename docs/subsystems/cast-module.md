@@ -1765,6 +1765,14 @@ Notes on individual arms:
   entry the root-motion term `FUN_80047430` reads) x the frame step x `+0x21D`,
   `>> 15` per axis, until the range poll reads it out of reach - a step, then
   the poll, in one pass (`0x801F7620..0x801F76E4`; `World::steal_back_off`).
+  Both ends of that heading are live pairs (`+0x34` / `+0x38`, `0x801F75F4..0x801F7600`), not
+  the victim's body pair: `retona_hells_rat_steal`'s rat backs off on `737`, to `(466, -836)`.
+- **The Steal's depth is halved before arm 0 frames.** The halving store (`0x801F7434`) sits
+  ahead of arm 0's case 6 (`jal 0x801D5854` at `0x801F7450`), so the walk's first table already
+  heads for the halved depth (TR z `4792`, `4189`, `3736` toward `2380`), and arm 1's way out
+  doubles it back after its own case 6 (`0x801F7B24`). Each case 6 call builds the table on the
+  walker's per-frame increments, as [a module's case 8](battle-stage-camera.md#a-modules-call-into-case-8)
+  does. On `--retail-steps` the film reads `.9962` against `.9773`. Grade `disassembly` + `capture`.
 - **PROT 0941 `0x51` (enemy Steal) reaches no damage wrapper.** Its ten
   distinct `jal` targets are `0x80019B28`, `0x8003CA78`, `0x8003CAC4`,
   `0x80042310`, `0x8004E2F0`, `0x8004FE5C`, `0x80050E2C`, `0x80056798`,
@@ -1978,6 +1986,15 @@ Charge have the same shape: without their tables every arm took one pass, so Cha
 landed `384` game frames early and a body that stepped off the end of its arms walked on to `0xFF`. Water Column runs its caster at half rate from arm 0 and halves the
 victim's beside the hit, so the knockdown's cues sit twice as far apart, and doubles both
 back in arm 7.
+
+Arm 7's leaving pass also shows the caster outright: beside the two rate stores it writes the
+neutral colour word and a clear render selector (`sw 0x20080200,0x4(s3)`, `sb zero,0x21c(s3)` at
+`0x801F76C0..0x801F76C4`), so Gizam stands fully lit on the first frame of `0x51` with no fade.
+The arm calls case 8 on the caster every pass ahead of that test
+([the module's end frame](battle-stage-camera.md#a-modules-call-into-case-8)), and the shot
+frames the victim's body pair through her knockdown. On `--retail-steps`
+`vozz_gizam_water_column` reads `.9935` with the three (arm 7 `.990`, `0x51` `.984`). Grade
+`disassembly` + `capture`.
 Water Crystals hides the monster row by its count, a fifth monster at seat 7 included
 (`0x801F6D98..0x801F6E04`), and its arm 5 lets a fallen victim through on clip `8` or once its
 prim word `+0x04` reads `0` (`0x801F7460..0x801F7478`, `CaptureVictimSettle::RestOrFaded`).
@@ -4936,6 +4953,15 @@ countdown test, in two rounds (`s8 = 0, 1`, `sltiu v0,s8,0x2` at `0x801F7710`): 
 retail's (`57` against `59`, `27` against `29` on `rugi_rogue_pre_rogue_thunder`) and none of its
 `48` passes ends on retail's word; with both rounds all `48` do, and the arm reads `.823` against
 `.795` on one round on `--retail-steps --rand-track` (`THUNDER_SPRAY_ROUNDS`). Grade `disassembly` + `capture`.
+
+The spray's point is the arm's stack trio `sp+0x20`, and the cut on the arm's leaving pass hands
+the same trio to the shot builder as its focus (`move a2,s1` at `0x801F77B4`, `jal 0x801D829C`
+at `0x801F87C8`). The shared tail stores the caster's negated `x` and `z` over it (`0x801F8798`,
+`0x801F87A8`) and nothing stores `sp+0x22` after the last round's `y` (`0x801F76F4`), so
+Thunder's closing shot frames a point up to `128` units above or below the floor, on that pass's
+last draw. Flame and Wind draw nothing into the trio and cut to height `0`. With the height
+`rugi_rogue_pre_rogue_thunder__B1` reads `.9911` against `.9842` on `--retail-steps --rand-track`
+(arm `0x6A` `1.000` against `.920`). Grade `disassembly` + `capture`.
 
 What held the arm there was the ring, not the spray. Arm `0x68`'s leaving pass seats eight
 `0x801F9A34` ribbons round the caster (`0x801F73C8..0x801F7460`) and stores each one's seed

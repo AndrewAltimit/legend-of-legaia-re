@@ -1392,6 +1392,20 @@ Port: `battle_cam_script::apply_live_target_reframe`; `recover_framing` /
 phases, and `post_strike_phase` runs the fork on `World::battle_on_knockdown` /
 `battle_current_anim`.
 
+<a id="a-modules-call-into-case-8"></a>
+
+**A module's call into case 8.** A cast module's settle arm calls
+`FUN_801D5854(ctx[+0x13], 8)` on every pass (Water Column's arm 7, `jal` at `0x801F7614`).
+Each call builds the table over case 8's `0xC` display frames, `ceil(|gap| / 12)` a frame,
+and the walker `FUN_8002149C` adds `increment * step` a pass: a step-`4` pass covers
+`4 * ceil(gap / 12)`, not the `ceil(gap / 3)` of a glide over three passes.
+`vozz_gizam_water_column` reads TR z increments `615`, `410`, `273` on gaps of `7373`, `4913`,
+`3273`. The action SM's prologue drifts `ctx[+0x6DA]` ahead of the state switch that calls the
+module, so the table's yaw endpoint is built on the pass's own counter (`2219` on the pass the
+counter stands at `2699`). Port: `BattleCamera::arm_module_end_frame`, on the module shots'
+walker and built again on the camera step, after the pass's drift. Grade `disassembly` +
+`capture`.
+
 ### The Done band (`0x50..=0x52`)
 
 The `0x50` arm seeds a tail timer `ctx[+0x6D8] = 0x3C` and leaves for `0x5A`

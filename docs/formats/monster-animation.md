@@ -587,6 +587,13 @@ two exceptions tested in order:
    `a1 = t0`); every other case blends toward itself with no Z term
    (`0x80049A7C..0x80049BD0`).
 
+A knockdown reads its get-up there. The commit ladder's tag-`4` row stores `+0x1DA` (the get-up
+`+0x1F2`, or a dead member's `7`) and clears `+0x1DC` on the commit that installs the knockdown
+(`sb zero,0x1dc`), so a bit 2 raised before the hit does not survive into the knockdown's last
+frame: the body pair of Noa's knockdown under Water Column holds `(1508, 656)` through the last
+half keyframe and the get-up's first, where a blend toward the idle stance reads `(1317, 556)`
+(`vozz_gizam_water_column`). Port: `World::battle_tween_target`.
+
 Census over the monster archive (PROT 867, every decodable action clip,
 every in-clip frame pair, every non-zero fraction, every part): 103650 of
 9448740 blended part samples take the retry, in 832 of 1811 clips, and the
