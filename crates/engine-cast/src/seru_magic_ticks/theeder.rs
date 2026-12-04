@@ -312,9 +312,9 @@ pub fn theeder_tick(
             }
         }
         THEEDER_RETRACT_ARM => {
-            let drawn = fx.trail.drawn();
+            let (drawn, left) = fx.trail.retract_pass();
             fx.packet = Some(TheederPacket::Retract { mouth, drawn });
-            if fx.trail.retract() != 0 {
+            if left != 0 {
                 CastArmStep::Hold
             } else {
                 CastArmStep::Advance
@@ -413,6 +413,8 @@ pub struct TheederTrail {
     /// `hist[0]` is a whole pass's sample no live tip has replaced yet
     /// ([`Self::sample_pass`]).
     held: bool,
+    /// The count the current retract pass opened on ([`Self::retract_pass`]).
+    pass_drawn: usize,
 }
 
 impl TheederTrail {
@@ -488,10 +490,19 @@ impl TheederTrail {
 
     /// `FUN_801F8B84`'s count drop, once a pass. Returns what is left.
     pub fn retract(&mut self) -> usize {
+        self.retract_pass().1
+    }
+
+    /// [`Self::retract`] with the pairs the pass draws: the routine fans the
+    /// whole count and only then drops it (`0x801F8BD4..0x801F8EA0`), so
+    /// every tick of a pass draws the count the pass opened on, not the one
+    /// it left. Returns `(drawn, left)`.
+    pub fn retract_pass(&mut self) -> (usize, usize) {
         if self.on_pass() {
+            self.pass_drawn = self.n;
             self.n = self.n.saturating_sub(1);
         }
-        self.n
+        (self.pass_drawn, self.n)
     }
 }
 

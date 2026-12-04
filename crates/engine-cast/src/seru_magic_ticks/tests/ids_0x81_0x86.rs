@@ -447,7 +447,8 @@ fn theeder_trail_moves_on_the_hosts_passes() {
     for left in (0..5).rev() {
         for tick in 0..3 {
             trail.set_pass(Some(tick == 0));
-            assert_eq!(trail.retract(), left);
+            // Every tick of the pass draws the count it opened on.
+            assert_eq!(trail.retract_pass(), (left + 1, left));
         }
     }
 }
