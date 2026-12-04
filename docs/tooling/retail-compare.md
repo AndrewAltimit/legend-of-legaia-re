@@ -6041,6 +6041,17 @@ rows, none in the panels, all on the stage lamps' beams over the sign, with a
 mean luma offset of `0.6`: beam edges, not light. The rest are the dancers'
 outlines.
 
+The beams' vertices are retail's on the pass a table keeps. They are the
+`POLY_GT4` semi-transparent packets on CLUTs `0x7EC2..0x7EC4` (the hall's clip
+`2`), and the state's older table holds them on the clip's frame `18`, a pass
+before the RAM's cursor `312`. Seated on that cursor, the engine's beams cover
+the table's beams rasterised alone on `7420` of their `7807` pixels in the
+stage's middle, with `334` of their own outside them, all on the dither fringe.
+The clip does not blend (its record's byte `+1` bit 0 is clear in RAM), so retail
+floors the cursor to the frame, as `PropAnim::pose_key` does. The displayed frame
+is frame `16`, two passes back, and no table in the state holds it
+([open](../reference/open-rev-eng-threads.md#the-dance-halls-988)).
+
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
 texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):
 
