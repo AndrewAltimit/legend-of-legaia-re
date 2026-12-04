@@ -271,8 +271,8 @@ fn the_probe_boxes_placed_objects_where_their_records_put_them() {
         mixed += u32::from(classes == 3);
         // A touch-class hit earlier in the list and another class after
         // it: the word keeps bit 1 and the link is the later actor.
-        if bits & 1 != 0 && link.is_some() {
-            let a = ACTORS + link.unwrap() * STRIDE;
+        if let Some(last) = link.filter(|_| bits & 1 != 0) {
+            let a = ACTORS + last * STRIDE;
             stolen += u32::from(cpu.mem.rd32(a + 0x10) & 0x4002_0000 == 0);
         }
     }
