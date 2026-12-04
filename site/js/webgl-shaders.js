@@ -909,8 +909,8 @@ uniform int u_fog_enable;
  * modulation, which is unconditional (retail's law) and neutral by default. */
 uniform int u_use_flat_colors;
 /* PSX semi-transparency (ABE) pass selector, mirroring the retail GPU:
- *   -1 legacy       - draw everything opaque (single-mesh inspector paths
- *                     that don't run a blend pass; the pre-blend behaviour).
+ *   -1 legacy       - draw everything opaque (a single-mesh draw that has
+ *                     turned its blend pass off: semiTwoPass = false).
  *    0 opaque pass  - draw opaque fragments only; DEFER the blending ones
  *                     (discard) for the blend pass to re-draw.
  *    1 blend pass   - draw ONLY the deferred fragments (caller has GL

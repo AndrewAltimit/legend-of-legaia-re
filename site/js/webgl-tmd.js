@@ -446,17 +446,18 @@ class TmdRenderer {
     this.cullBackfaces = false;
     this.cullFrontFace = 'ccw';
 
-    /* Opt-in two-pass semi-transparency for the single-mesh `render()`
-     * path: pass 0 draws the opaque prims, pass 1 re-draws only the ABE
-     * prims (TSB bit 15) from the per-ABR-mode index tail `uploadMesh`
-     * appends (`buildSemiTail`), each run under its own blend equation
+    /* Two-pass semi-transparency for the single-mesh `render()` path:
+     * pass 0 draws the opaque prims, pass 1 re-draws only the ABE prims
+     * (TSB bit 15) from the per-ABR-mode index tail `uploadMesh` appends
+     * (`buildSemiTail`), each run under its own blend equation
      * (`_setSemiBlend`) with the depth buffer read-only - the dance hall's
      * smoke columns and spotlight glows are ABE prims that read as opaque
-     * grey slabs without it, and the Baka duel's drop shadows are `B - F`
-     * prims that a single additive stand-in drew as pools of light. Off by
-     * default (every existing consumer keeps the one-pass draw-everything
-     * behaviour). */
-    this.semiTwoPass = false;
+     * grey slabs without it, the Baka duel's drop shadows are `B - F` prims
+     * that a single additive stand-in drew as pools of light, and a model
+     * viewer's ABE prims (a character's or summon's see-through parts, an
+     * effect's glow) draw solid. On by default; a mesh with no ABE prim
+     * draws as the one pass did. `false` draws every prim opaque. */
+    this.semiTwoPass = true;
     /* The single mesh's semi tail runs ({ mode, start, count }) and the
      * CBA/TSB stream it was bucketed from, kept for `updateIndices`. */
     this.singleSemiRanges = null;
