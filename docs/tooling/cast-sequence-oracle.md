@@ -2228,12 +2228,25 @@ scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --eve
 - **Effect pool.** The child stands the pool on the RAM's children
   (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`, which the still's command carries where the two
   part), not on the displayed frame's the still seats
-  ([retail-compare](retail-compare.md#the-effect-pools-billboards-are-stream-history)).
-  That list takes each child back the display lag's sweeps and drops every child born inside
+  ([retail-compare](retail-compare.md#the-effect-pools-billboards-are-stream-history)),
+  and on the RAM's live masters (`LEGAIA_SEAT_EFFECT_MASTERS_RAM`). The driver hands
+  both on as `LEGAIA_SEAT_EFFECT_CHILDREN` / `LEGAIA_SEAT_EFFECT_MASTERS` (an empty
+  masters' list when none is live), and the child seats them where it lets go of the
+  drive at the gate, beside the ground and the cost ring: a gate film never meets the
+  still's capture phase, so a seat taken there would never land. The displayed frame's
+  list takes each child back the display lag's sweeps and drops every child born inside
   the lag, so it is short of the pool the film's next passes walk:
   `battle_jou_cort_181_strike` holds `128` live children and the displayed frame's list `104`.
-  The masters are not seated: a master the replay did not bring to the gate sheds nothing
-  after it (Songi's strike, four children a frame for three frames).
+  A master the state caught mid-release spawned before it, and the walker `FUN_801E0080`
+  seeds the children it still owes with no call of the spawn API `FUN_801DFDF0`, so no
+  replay from the state brings them. Its slot (`+0x1010 + 0x1C` a slot) names its effect
+  by the record pointer `+0x18` (`pack1[id] + 4 + 14 * cursor`, `0x801DFF3C..0x801DFF48`,
+  `0x801E041C..0x801E0438`), and a `flags & 1` id carries the planar legs the spawn
+  scribbled into its records. `battle_noaru_songi_strike`'s replay held no master at its
+  gate and drew `22` children falling; seated, its passes draw `31`, `35`, `39`, `38`, `37`,
+  `36`, `32`, retail's own count frame for frame. The seated master's children draw their
+  mirror bits from `rand()` as retail's walker does, so such a film runs on another stream
+  after its gate.
 - **Ground.** The child stands each seat on the RAM's pairs
   (`LEGAIA_BATTLE_GROUND_SNAP_RAM`, which the still's command carries where the
   two part), not on the displayed frame's ground the still stands a walker on.

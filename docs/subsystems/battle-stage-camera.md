@@ -2578,6 +2578,7 @@ prices a class at its mean:
 | Its pose decode `FUN_8004998C` | the objects, and whether the cursor stands on a keyframe | the pose's cursor |
 | Its clip morph `FUN_800495C8` / `FUN_80049858` | the entry's lanes, records and vertices | the playing clip's lanes, a monster's or a party member's |
 | A shadow's build, an effect node's ring build | the shape and the count | one a body drawn, each kind-4 node |
+| A streak ribbon `FUN_801E1D98` | a call and a packet it links, its `rand()` words inside | a cast ring's points, a flight's bolts, the clip-tag ribbon, the streak's ribbon arm |
 | The ground grid | its walk and a visible cell | the grid's gate and cells |
 | The tick pass, the frame driver | the action state's arm, an actor, a party seat | the world |
 | The list walks, the draw ticks, the part ticks | a part's node and its morph stage's calls and vertices, a body, a ghost, a part spawned | the world |
@@ -2625,23 +2626,38 @@ kinds of count, none a price, and each is now held or named:
   and Heaven's Drop one lane of `38` or `39` vertices on his seat, Noa's Chain two of `65`.
   On `--retail-steps` Noa's Chain's `0x1F` passes read `7.7` hblanks under retail where they
   read `19.8`, Gala's Chain's `0x1E` `5.3` where `10.5`.
-- **The effect pool's population.** A film's pool is a seat, and the seat was the still's:
-  the displayed frame's children, each taken back the display lag, which drops every child
-  born inside the lag. Cort's strike holds `128` live children at the state and the
-  displayed frame's list `104`, so the walker stood `24` children under retail's on every
-  pass. A `--physical` film now stands on the RAM's pool
-  ([a monster's physical attack](../tooling/cast-sequence-oracle.md#a-monsters-physical-attack)). Songi's is the
-  other half of the seat: retail's pool grows four children a frame for three frames past
-  the state with no call of the pool's spawn API `FUN_801DFDF0` on those frames
-  (`retail-exec battle-cost --mode reached`), so a master inside the walker sheds them, and
-  the replay reaches the gate with no master live. The seat stands children only.
+- **The effect pool's population.** A film's pool is a seat, and no seat reached it: the
+  still's seat lands when the capture's phase is met, which a gate film never meets, so
+  every film walked the replay's own pool. Cort's strike holds `128` live children at the
+  state, the displayed frame's list `104`, and the replay drew `96`, `88`, `80` on its
+  first passes. Songi's held a master too: retail's pool grows `27`, `31`, `35`, `39` past
+  the state with no call of the spawn API `FUN_801DFDF0` (`retail-exec battle-cost --mode
+  series`), the walker seeding a master's remaining records, and the replay reached the
+  gate with no master live and `22` children falling. A `--physical` film now seats the
+  RAM's children and masters where it lets go of the drive
+  ([a monster's physical attack](../tooling/cast-sequence-oracle.md#a-monsters-physical-attack)):
+  Songi's passes draw `31`, `35`, `39`, `38`, `37`, `36`, `32`, retail's count frame for
+  frame, and Cort's walk on from `128`. Four of the hundred physical film states hold a
+  master.
 - **A part on the morph stage.** A move-VM part whose `+0x10 & 0x1000` gate is up is drawn
   through the model draw's morph stage (`FUN_8001C604` an object, `FUN_8005B038` over each
   armed lane's records), which both hosts run (`World::morphed_part_tmd`) and the list walk
   priced at a part's mean. `World::battle_part_morph_work` counts its calls and vertices and
   the term prices them at the field frames' reading of the routine (`320` a call, `22` a
   vertex copied, `61` a vertex blended): Frost Breath's breath meshes, and a hit's parts on
-  most arts.
+  most arts. Frost Breath's counts are retail's: one call over `72` vertices copied and
+  `72` blended through the return (the interpreter's `FUN_8001C604` `1812` cycles of its
+  own, `FUN_8005B038` `4402`, against the term's `1904` and `4392`), then one to five calls
+  through `0x20` in the interpreter's own mix (`7`, `7`, `4`, `5` frames at one to four;
+  `3` at five where the film holds `2`), each blend `61` a vertex.
+- **The streak ribbon.** A ribbon is a call of `FUN_801E1D98`, which projects its anchor,
+  draws seven `rand()` words with its bottom segment and four with each one above it, and
+  links its packets itself; the table priced its packets as linked triangles. The
+  interpreter reads a frame's calls at exactly `758` cycles a call and `472` a packet on
+  Thunder Blast's bolts (twelve calls over `48`, `40`, `36` packets, eight over `28`) and
+  Thunder Burst's (sixteen over `52` and `56`, twelve over `44`), so a twelve-bolt frame
+  stood `7.6` hblanks short (`grounded_cost::RIBBON_CYCLES`; the census counts the calls,
+  `DerivedUnits::ribbon_calls`).
 - **The readout bar's digits.** The packet count is a model, not a draw list: a plate a
   surface and a packet a glyph, the bar's plate fitted on late parties whose member draws
   thirteen or fourteen digits of HP and MP. A first fight's Vahn draws ten, and the
@@ -2737,10 +2753,13 @@ late effect: its save stands on a frame boundary, the film's ring held the gate 
 and the step fell `3` to `2` a pass early
 ([a save on a frame boundary](../tooling/cast-sequence-oracle.md#a-save-on-a-frame-boundary));
 seated, it reads `.997` where the fitted leaves, which never leave step `3` there, read
-`.922`. Thunder Burst reads `.993` by the same seat. Theeder's Thunder Blast reads `.960`
-against `.966`: the bolt's first frame costs retail `701` and the next ones clamp (`0x2D0`
-or over), where the census prices `688`, `712` and `719`, so the engine reaches step `4`
-three passes behind. That one is a count still short at the bolt's onset. Grade `capture`.
+`.922`. Thunder Burst reads `.993` by the same seat. Theeder's Thunder Blast's bolt is no late
+onset: on `--retail-steps` the census links the bolt on retail's own frame (`2253`
+primitives where the interpreter links `2268` outside the HUD, then `3138` against
+`3154`). Its first frame costs retail `701` and the next ones clamp (`0x2D0` or over),
+where the table priced `688`, `712` and `719` with the ribbons at a triangle's price, so
+the engine reached step `4` three passes behind; at the ribbon's own law they price `696`,
+`720` and `727`. Grade `capture` (interpreter and recordings).
 
 **The polls' share on the grounded work.** On the arts' `--cd-trace` recordings a fully
 polled frame costs `3.16` times the grounded price where the grid draws (`356` frames),
