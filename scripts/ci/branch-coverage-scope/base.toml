@@ -1090,7 +1090,7 @@ reason = "Kind 1's typewriter internals (the +0x20 hold, the +0x1E reveal counte
 entry = "0x80031D00"
 range = "0x80032340..0x80032340"
 verdict = "unported"
-reason = "Kind 0x11's advance: a press under the record's masks (0x80084140 + 0x590 / 0x594) turns the node to kind 0xD; text_actor_arm ports the draw only"
+reason = "Kind 0x11's advance: a press under the record's masks (0x80084140 + 0x590 / 0x594) turns the node to kind 0xD; text_actor_arm ports the draw only. No state of the execution census holds a kind-0x11 node: the branch is never reached in 483 states that run the walk"
 
 [[arm]]
 entry = "0x80031D00"
@@ -2165,7 +2165,7 @@ reason = "class 10's party-count exit `ctx[+0x00] == 0`: a battle always seats a
 entry = "0x80047430"
 range = "0x8004749C..0x800474AC"
 verdict = "unported"
-reason = "a monster seat's tick under `_DAT_8007BD60 & 0x80` (gp+0xA48) with first formation id `gp+0x9F4 != 0xB5` sets node +0x10 bit 3 and ctx[+0x0C] = 1 and returns; battle init clears that bit (`andi 0x7F` at 0x80051A14), so it is up again only once a battle-end path raises the survived bit (0x801F735C) under the fade to black, and the engine leaves the battle there without modelling the freeze"
+reason = "a monster seat's tick under `_DAT_8007BD60 & 0x80` (gp+0xA48) with first formation id `gp+0x9F4 != 0xB5` sets node +0x10 bit 3 and ctx[+0x0C] = 1 and returns; battle init clears that bit (`andi 0x7F` at 0x80051A14), so it is up again only once a battle-end path raises the survived bit under the fade to black (the sparring close at 0x801F735C, the Muscle Dome's hand-back at 0x800260AC, a scripted fight's results), and the engine leaves the battle there without modelling the freeze. An execution census takes the arm in six states, each inside that fade or a results window"
 
 [[arm]]
 entry = "0x80047430"

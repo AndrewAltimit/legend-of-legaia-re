@@ -28,7 +28,7 @@ reason = "The Up arm's copy of the chip-reset loop: ctx[+0x275] was tested non-z
 entry = "0x801D0748"
 range = "0x801D0BE4..0x801D0C04"
 verdict = "unported"
-reason = "The side-band hold over every flow state: ctx[+0x6B0] (the sparring caption or the tutorial countdown's hold), ctx[+0x6AE] (the caption timer) or ctx[+0x289] == 2 leaves the pass undispatched with the parked pad word cleared. The engine holds only the round start on the side-band (World::battle_sideband_holds_round), and its tutorial rewind reopens the command menu directly instead of holding the flow under the countdown (TutorialEmission::rewind)."
+reason = "The side-band hold over every flow state: ctx[+0x6B0] (the sparring caption or the tutorial countdown's hold), ctx[+0x6AE] (the caption timer) or ctx[+0x289] == 2 leaves the pass undispatched with the parked pad word cleared. The engine holds only the round start on the side-band (World::battle_sideband_holds_round), and its tutorial rewind reopens the command menu directly instead of holding the flow under the countdown (TutorialEmission::rewind). An execution census of 442 battle states never takes the hold: the only arm of the three play runs is the caption timer's pass-through at 0x801D0BF4, in the two sparring states."
 
 [[arm]]
 entry = "0x801D0748"
