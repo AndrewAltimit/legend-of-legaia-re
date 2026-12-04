@@ -62,7 +62,9 @@
 //! SM's `BattleComplete` used to call `finish_battle` on the spot, and
 //! [`World::tick_battle_end_sequence`] walks it one retail frame per tick
 //! while the scene stays in [`SceneMode::Battle`]. The two CD-bound waits are
-//! one constant, `VICTORY_LOAD_FRAMES` - the engine streams nothing, so the
+//! one constant per drive, `VICTORY_LOAD_FRAMES` on PCSX-Redux's timing and
+//! `VICTORY_LOAD_FRAMES_SEEKING` on a console's or Mednafen's
+//! (`WorldToggles::battle_cd_timing`) - the engine streams nothing, so the
 //! measured span is kept as a hold rather than modelled as a drive. The hero
 //! voice clip is the pose's `monster.snd` bank
 //! ([`VictorySequence::voice_bank`]), which both hosts stage over slot 7
@@ -114,10 +116,15 @@ impl World {
             return;
         }
         let cause = self.battle.end.unwrap_or(BattleEndCause::MonsterWipe);
+        // The load hold is three CD waits, so its length is the drive's:
+        // PCSX-Redux's answers a seek at once, a console's and Mednafen's
+        // take the seeks' time ([`victory_load_window`]).
+        let (load, stream) = victory_load_window(
+            self.toggles.battle_cd_timing
+                != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
+        );
         let phase = match cause {
-            BattleEndCause::MonsterWipe => VictoryPhase::Loading {
-                frames_left: VICTORY_LOAD_FRAMES,
-            },
+            BattleEndCause::MonsterWipe => VictoryPhase::Loading { frames_left: load },
             BattleEndCause::PartyWipe => VictoryPhase::Results { hold: 0 },
             // The `0x67` arm counts `ctx[+0x6CE]` from its battle-start
             // zero; only the victory / wipe fade frame seeds it at 2.
@@ -130,6 +137,7 @@ impl World {
             pose_id: None,
             voice_bank: None,
             window_opened: false,
+            stream_landed_at: load - stream,
         };
         // The victory arm's pick is a `ctx[+0x13]` store (`sb v1,0x2(s5)`,
         // `0x801E66EC..0x801E6760`), so the acting slot names the pose seat

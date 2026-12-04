@@ -47,6 +47,42 @@ fn bag_after_win(setup: impl FnOnce(&mut World)) -> u8 {
     world.party.inventory.get(&LEAF).copied().unwrap_or(0)
 }
 
+/// The load hold is three CD waits, so a drive that takes time to seek holds
+/// it longer: `119` vsyncs under Mednafen where PCSX-Redux's takes `80`.
+#[test]
+fn the_victory_load_hold_follows_the_drive() {
+    use legaia_engine_battle_loop::frame_clock::CdTiming;
+    let held = |timing: CdTiming| {
+        let mut world = World {
+            party: legaia_engine_menus::party_state::PartyState {
+                party_count: 1,
+                ..Default::default()
+            },
+            ..World::default()
+        };
+        world.mode = SceneMode::Battle;
+        world.toggles.battle_cd_timing = timing;
+        world.actors[0].battle.max_hp = 100;
+        world.actors[0].battle.hp = 40;
+        world.actors[0].battle.liveness = 1;
+        world.battle.end = Some(BattleEndCause::MonsterWipe);
+        world.begin_battle_end_sequence();
+        let mut ticks = 0u16;
+        while matches!(
+            world.battle.victory.map(|v| v.phase),
+            Some(VictoryPhase::Loading { .. })
+        ) {
+            world.tick_battle_end_sequence();
+            ticks += 1;
+            assert!(ticks < 1000);
+        }
+        ticks
+    };
+    assert_eq!(held(CdTiming::PcsxRedux), World::VICTORY_LOAD_FRAMES);
+    assert_eq!(held(CdTiming::Mednafen), 119);
+    assert_eq!(held(CdTiming::Console), 119);
+}
+
 #[test]
 fn an_item_whose_turn_never_came_goes_back_in_the_bag() {
     // Both turns taken (keys spent): nothing back.

@@ -4720,8 +4720,8 @@ both sides. The hits roll `48 - 25`, `40 - 25` and `51 - 27` against the `57`, a
 retail's ids in retail's order: `17`, `81`, `25`, `7` + `540`, `82`, `25`, `7` + `540`, `81`, `25`,
 `7` + `512`, `22`, `22`, `13`, each on retail's vsync through the second hit and two to four vsyncs
 early from there, where mednafen's frames run at step `3` and the engine's at `2`. The level-up
-jingle `0x50` and the pose's voice cue `573` follow, `38` vsyncs apart on both sides; the jingle
-itself comes `43` vsyncs earlier than retail's, which is the results' load
+jingle `0x50` and the pose's voice cue `573` follow, `38` vsyncs apart on both sides, the jingle
+on retail's results frame once the load hold is the drive's
 ([the results sequencer](battle-round-loop.md#battle-end-retails-way---the-results-sequencer)). The row's score does not move: its span ends at the first
 Done band.
 

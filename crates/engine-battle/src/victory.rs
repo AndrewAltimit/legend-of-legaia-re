@@ -25,6 +25,34 @@ pub const VICTORY_LOAD_FRAMES: u16 = 80;
 /// raised v322..v349 with the signal at v322, the phase walk from v350).
 pub const VICTORY_STREAM_FRAMES: u16 = 28;
 
+/// [`VICTORY_LOAD_FRAMES`] on a drive that takes time to seek. The hold is
+/// three CD waits and nothing else: the win-pose archive's stream
+/// (`ctx[+0x26B]`, the hold at `0x8004E5C0`), the hero's `monster.snd` clip
+/// (`FUN_8003E104` at `0x8004ECE4`, waited out by `FUN_8003DE7C(1)` at
+/// `0x8004ED4C`) and PROT 0889 (`FUN_8001FC00(0x37B, 0xB, ..)` at
+/// `0x8004ED98`, waited out at `0x8004EDA8`). Frame-stepped under Mednafen
+/// from `noa_levelup_fight_pre` (`scripts/mednafen/drive-timeline.py`), the
+/// `0x5A` store stands at vsync `368` and the results frame's cue `0x50` at
+/// `487`: three seeks of `21`, `19` and `19` vsyncs (`DriveStatus` `2`), each
+/// ahead of its read, where PCSX-Redux's drive answers a seek at once.
+pub const VICTORY_LOAD_FRAMES_SEEKING: u16 = 119;
+
+/// [`VICTORY_STREAM_FRAMES`] on a drive that takes time to seek: the same
+/// recording's first read, the archive's, lands `39` vsyncs after the `0x5A`
+/// store (the seek from vsync `372`, the read `393..407`).
+pub const VICTORY_STREAM_FRAMES_SEEKING: u16 = 39;
+
+/// The load hold and the head of it the side-band request stays raised for,
+/// `(load, stream)`, on a drive that seeks in time (`seeking`: a console's or
+/// Mednafen's) or one that does not (PCSX-Redux's).
+pub fn victory_load_window(seeking: bool) -> (u16, u16) {
+    if seeking {
+        (VICTORY_LOAD_FRAMES_SEEKING, VICTORY_STREAM_FRAMES_SEEKING)
+    } else {
+        (VICTORY_LOAD_FRAMES, VICTORY_STREAM_FRAMES)
+    }
+}
+
 /// The results hold: `gp+0xA54` counts one per vsync and the exit fade is
 /// spawned once it reaches `0x100` (`0x8004F778` / `0x8004FAF8`).
 pub const VICTORY_RESULTS_HOLD_FRAMES: u16 = 0x100;
@@ -87,18 +115,22 @@ pub struct VictorySequence {
     /// so an arena leg or a Ra-Seru-forbidden fight ends on the bare scene.
     /// `false` until the results frame runs.
     pub window_opened: bool,
+    /// The load hold's `frames_left` at which the win-pose archive has landed
+    /// and `ctx[+0x26B]` drops: the hold less its stream head
+    /// ([`victory_load_window`]).
+    pub stream_landed_at: u16,
 }
 
 impl VictorySequence {
     /// `ctx[+0x26B]` as retail holds it through this sequence: raised for the
     /// first [`VICTORY_STREAM_FRAMES`] vsyncs of a victory's load hold (the
-    /// win-pose archive streaming in), idle from then on and on every other
-    /// end.
+    /// win-pose archive streaming in; [`VICTORY_STREAM_FRAMES_SEEKING`] on a
+    /// drive that seeks in time), idle from then on and on every other end.
     pub fn side_band_request_up(&self) -> bool {
         matches!(
             (self.cause, self.phase),
             (BattleEndCause::MonsterWipe, VictoryPhase::Loading { frames_left })
-                if frames_left > VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES
+                if frames_left > self.stream_landed_at
         )
     }
 }
@@ -313,6 +345,7 @@ mod tests {
             pose_id: None,
             voice_bank: None,
             window_opened: false,
+            stream_landed_at: VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES,
         };
         let win = |frames_left| {
             seq(

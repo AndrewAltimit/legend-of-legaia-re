@@ -303,6 +303,21 @@ Victory timeline, measured on `rim_elm_gimard_victory` under PCSX-Redux (`script
 | `+335` | exit-fade template (kind 2, `0x40` frames, black -> white), phase halfword from 2 | `screen_fade` = the escape template, drawn by both hosts |
 | `+401` | `ctx[+0x6CE] >= 0x43`: `game_mode = 2` | `finish_battle`, windows come down |
 
+**The load is the drive's.** The `+0..+80` window is three CD waits and nothing else: the win-pose
+archive's stream (`ctx[+0x26B]`, the hold at `0x8004E5C0`), the hero's `monster.snd` clip
+(`FUN_8003E104` at `0x8004ECE4`, waited out by `FUN_8003DE7C(1)` at `0x8004ED4C`) and PROT 0889
+(`FUN_8001FC00(0x37B, 0xB, ..)` at `0x8004ED98`, waited out at `0x8004EDA8`). PCSX-Redux answers a
+seek at once, and its `80` vsyncs are the reads. Frame-stepped under Mednafen from
+`noa_levelup_fight_pre` (`scripts/mednafen/drive-timeline.py`), the `0x5A` store stands at vsync
+`368` and the results frame's cue `0x50` at `487`, `119` vsyncs: each wait opens on a seek of `21`,
+`19` and `19` vsyncs (`DriveStatus` `2`, from vsyncs `372`, `414` and `442`) ahead of reads of `14`,
+`5` and `21`, the archive landing at `407`. The port holds `VICTORY_LOAD_FRAMES` on PCSX-Redux's
+timing and `VICTORY_LOAD_FRAMES_SEEKING` on a console's or Mednafen's
+(`WorldToggles::battle_cd_timing`, `victory::victory_load_window`), so a player's results open `39`
+vsyncs later than a film's. One recording stands behind the seeking figure, and the seeks' length
+follows where the head stood, so another fight's can differ by a few vsyncs. Grade `disassembly`
+(what the hold is made of) + `capture` (its length, one sample a drive).
+
 **The level-up jingle keys a vsync after the results frame.** A key-on census from
 `rim_elm_gimard_victory` with Vahn's cumulative EXP set one short of his threshold
 (`autorun_keyon_census.lua`, `LEGAIA_XP_TO_LEVEL=80084708`, `LEGAIA_TRACK=8007BD6C,8007B83C`; a RAM

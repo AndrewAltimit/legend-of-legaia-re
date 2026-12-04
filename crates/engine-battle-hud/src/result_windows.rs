@@ -329,6 +329,7 @@ mod tests {
             pose_id: None,
             voice_bank: None,
             window_opened: true,
+            stream_landed_at: 0,
         };
         w.battle.victory = Some(seq(BattleEndCause::MonsterWipe, 2));
         assert_eq!(battle_spoils_leader(&w), "Gala");
