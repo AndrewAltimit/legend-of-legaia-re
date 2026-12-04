@@ -656,6 +656,41 @@ fn the_baked_pictograms_are_the_cells_retail_draws() {
     );
 }
 
+/// The emitter's block-CLUT bit over the plain element badges (records
+/// `0x8B..=0x92`, palette byte `0x40 + i`): the `SPRT` samples the badge's
+/// rect and draws under the CLUT four-wide rows from VRAM `(896, 498)` hold
+/// (`0x8002C5E0..0x8002C604`). Held to `element_badge_record`, which the menu
+/// atlas bakes the badges from.
+#[test]
+fn an_element_badge_takes_its_clut_from_the_block() {
+    differential!(scus(PICTOGRAM));
+    use legaia_engine_menus::save_menu_atlas::element_badge_record;
+    let Some(mut rig) = rig() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    rig.cpu.unhook(PICTOGRAM);
+    let mut rng = Rng(0x4241_4447);
+    for round in 0..400 {
+        let i = rng.below(8) as usize;
+        let (x, y) = (rng.below(340) as i32 - 10, rng.below(250) as i32 - 5);
+        rig.reset();
+        assert_eq!(
+            rig.cpu
+                .call(PICTOGRAM, &[x as u32, y as u32, 0x8B + i as u32]),
+            Stop::Returned
+        );
+        let prims = rig.prims.borrow().clone();
+        let (rect, (clut_x, clut_y)) = element_badge_record(i).expect("a badge");
+        let got = sprt(&mut rig, prims[0].1);
+        assert_eq!(
+            got,
+            (0x64, x, y, rect, (clut_y << 6) | (clut_x >> 4)),
+            "round {round}: badge {i} at ({x}, {y})"
+        );
+    }
+}
+
 /// The numeric `0xCE` escape (`0x0B..=0x0E`, string id `0`) through the line
 /// renderer at the dialog pad: retail reads the script counter
 /// `0x801C6460[y_offset]` with `lh`, hands it to the numeral writer

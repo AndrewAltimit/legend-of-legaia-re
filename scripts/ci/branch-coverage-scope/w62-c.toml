@@ -147,9 +147,9 @@ reason = "The pictogram emitter's arm for codes 0x86..0x8A (a scratch-pad SPRT w
 
 [[arm]]
 entry = "0x8002C488"
-range = "0x8002C5B8..0x8002C5E4"
+range = "0x8002C5B8..0x8002C5B8"
 verdict = "unported"
-reason = "The record arm's attribute bits: +3 bit 0x80 makes the sprite semi-transparent (code 0x66) and bit 0x40 takes the CLUT from the low bits instead of the 0x7FC0 row. No code the menus bake (MENU_PICTOGRAMS) carries either bit, and menu_pictogram keeps a fixed row per baked code"
+reason = "The record arm's semi-transparent bit: +3 bit 0x80 links the sprite with code 0x66. Records 0x0B, 0x2A and 0x61 carry it and no code the port bakes does (MENU_PICTOGRAMS, element_badge_record); an execution census of 452 states that run the emitter never takes it"
 
 [[arm]]
 entry = "0x80024E08"
