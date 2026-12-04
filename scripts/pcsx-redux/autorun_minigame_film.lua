@@ -22,9 +22,17 @@
 --                          hold it under tension 0xB00 and release it to
 --                          0x700); nothing once the catch state 0x1E is up.
 --
--- Output: minigame_film.csv, one row a vsync: `vsync,<name>...,cues`. `cues`
--- is the cue ring's four ids (`0x8007B6D8`, `;`-joined, `-1` empty), whose new
--- ids are the cues stored that vsync.
+--      LEGAIA_FILM_VOICES  `1`: log the voices an overlay keys or releases
+--                          directly (FUN_80065034 / FUN_800653C8 called from
+--                          `0x801C0000` up: the reel motor, the dance's
+--                          good-step sting, the reel's whirr) in a `voices`
+--                          column. Breakpoints: run WITHOUT --fast.
+--
+-- Output: minigame_film.csv, one row a vsync: `vsync,<name>...,cues,voices`.
+-- `cues` is the cue ring's four ids (`0x8007B6D8`, `;`-joined, `-1` empty),
+-- whose new ids are the cues stored that vsync. `voices` is the direct voice
+-- calls since the last row, `;`-joined (`-` none):
+-- `k<voice>:<vab>:<program>:<tone>:<note>` a key, `s<voice>` a release.
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -117,6 +125,29 @@ local fh = assert(io.open(probe.out_path("minigame_film.csv"), "w"))
 local header = { "vsync" }
 for _, w in ipairs(words) do header[#header + 1] = w.name end
 header[#header + 1] = "cues"
+header[#header + 1] = "voices"
+local VOICES = probe.getenv_num("LEGAIA_FILM_VOICES", 0) ~= 0
+local voice_calls, voices_armed = {}, false
+local function u32(v) return (tonumber(v) or 0) % 0x100000000 end
+local function arm_voices()
+    if voices_armed or not VOICES then return end
+    voices_armed = true
+    -- The explicit voice key-on: (voice, vab, program, tone, note, ...), the
+    -- fifth argument on the stack. The cue drainer in SCUS calls it for every
+    -- ring cue; an overlay's own call is a direct voice.
+    probe.arm_breakpoint(0x80065034, "Exec", 4, "voice_key", function()
+        local r = PCSX.getRegisters()
+        if u32(r.GPR.n.ra) < 0x801C0000 then return end
+        local note = probe.read_u32(u32(r.GPR.n.sp) + 0x10) or 0
+        voice_calls[#voice_calls + 1] = string.format("k%d:%d:%d:%d:%d", u32(r.GPR.n.a0),
+            u32(r.GPR.n.a1), u32(r.GPR.n.a2), u32(r.GPR.n.a3), note)
+    end)
+    probe.arm_breakpoint(0x800653C8, "Exec", 4, "voice_stop", function()
+        local r = PCSX.getRegisters()
+        if u32(r.GPR.n.ra) < 0x801C0000 then return end
+        voice_calls[#voice_calls + 1] = string.format("s%d", u32(r.GPR.n.a0))
+    end)
+end
 local CUE_RING = 0x8007B6D8 -- DAT_8007B6D8[4], the cue ring's ids (i16, -1 empty)
 fh:write(table.concat(header, ",") .. "\n")
 
@@ -145,6 +176,9 @@ probe.run({
         local ring = {}
         for i = 0, 3 do ring[#ring + 1] = string.format("%d", signed(probe.read_u16(CUE_RING + i * 2), 16)) end
         row[#row + 1] = table.concat(ring, ";")
+        arm_voices()
+        row[#row + 1] = #voice_calls > 0 and table.concat(voice_calls, ";") or "-"
+        voice_calls = {}
         fh:write(table.concat(row, ",") .. "\n")
         fh:flush()
     end,

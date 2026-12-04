@@ -809,10 +809,14 @@ probe.run({
         if probe.getenv_num("LEGAIA_SFX_CALLERS", 0) ~= 0 then
             -- Who fills the cue ring: the producer FUN_80035B50 / its
             -- replace FUN_80035BD0, the battle router FUN_8004FE5C and the
-            -- dispatcher FUN_8004FCC8, each with a0 / a1 and ra.
+            -- dispatcher FUN_8004FCC8, each with a0 / a1 and ra; and the
+            -- CD-XA clip starter FUN_8003D53C (`clip`: a0 the clip slot, a1
+            -- the channel), which an art's shout reaches from its selector
+            -- FUN_8004C140 without passing the dispatcher.
             local calls = probe.csv_open(probe.out_path("sfxcall.csv"), "vsync,fn,a0,a1,ra")
             for _, f in ipairs({ { 0x80035B50, "push" }, { 0x80035BD0, "replace" },
-                                  { 0x8004FE5C, "router" }, { 0x8004FCC8, "dispatch" } }) do
+                                  { 0x8004FE5C, "router" }, { 0x8004FCC8, "dispatch" },
+                                  { 0x8003D53C, "clip" } }) do
                 probe.arm_breakpoint(f[1], "Exec", 4, f[2], function()
                     local r = PCSX.getRegisters()
                     calls:row("%d,%s,%d,%d,0x%08X", last_elapsed, f[2], tou32(r.GPR.n.a0),

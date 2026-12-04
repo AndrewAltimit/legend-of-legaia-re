@@ -36,8 +36,26 @@ the stores only one side made and the vsync offset of each matched pair, and wri
 
 The ring holds one id a slot, so two stores of one id into one slot in one frame
 read as one cue on retail: the count the frame's drainer keys. A voice a minigame
-keys directly (`FUN_80065034`: the reel motor, the dance's good-step sting, the
-reel's whirr) never enters the ring and is outside the column.
+keys directly never enters the ring and is outside the column.
+
+## The voices column
+
+`--voices` scores those: the overlay's own calls of the explicit voice key-on
+`FUN_80065034` and the release `FUN_800653C8` (the slot machine's reel motor, the
+dance's good-step sting, the fishing reel's whirr), written as
+`k<voice>:<vab>:<program>:<tone>:<note>` and `s<voice>`. Retail's side is two
+breakpoints that keep the calls returning into an overlay (the cue drainer in
+`SCUS_942.54` keys every ring cue through the same routine), so the recording
+runs on PCSX-Redux's slower core; the engine's is a tap on the direct key and
+release queues both play hosts drain. The driver aligns the two call sequences
+as it does the cues and writes `film-voices.tsv`.
+
+Over the slot machine's spin train the motor's keys and releases agree call for
+call on retail's vsyncs. Over a pressed dance song, with the world's `rand()`
+stream seated on the capture's (the `rng` column agrees on every game frame),
+each good step's sting keys the two voices on retail's variant, the `rand() % 3`
+pick included. The fishing reel's whirr keys on the first pull and releases on
+every frame the reel is let go, on both sides.
 
 The engine side takes the seeded state's warp ([minigame states](retail-compare.md#minigame-states))
 and starts writing on the tick the session stands where the capture does (the

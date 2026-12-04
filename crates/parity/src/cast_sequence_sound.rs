@@ -167,24 +167,47 @@ pub fn compare_dirs(retail: &Side, engine: &Side, tolerance: u64) -> Result<Opti
     Ok(Some(report))
 }
 
-/// A `--sfx-callers` log's dispatcher calls that take the CD-XA arm
-/// (`FUN_8004FCC8`, `id >= 0x100`).
+/// The dispatcher's own call into the clip starter (`jal 0x8003D53C`
+/// returning to `0x8004FD7C`): a `clip` row from there is the `dispatch` row
+/// ahead of it again.
+const DISPATCHER_CLIP_RA: u32 = 0x8004_FD7C;
+
+/// A `--sfx-callers` log's CD-XA clips: the dispatcher calls that take the
+/// CD-XA arm (`FUN_8004FCC8`, `id >= 0x100`), and the clip starter's calls
+/// from anywhere else (`FUN_8003D53C`, `clip` rows: `a0` the clip slot, `a1`
+/// the channel), which is how an art's shout starts - its selector
+/// `FUN_8004C140` calls the starter itself (`ra = 0x8004C464`). A recording
+/// older than the `clip` rows carries the dispatcher's alone.
 fn read_voice_calls(path: &Path) -> Result<Vec<Cue>> {
     let text = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
-    Ok(text
-        .lines()
+    Ok(voice_calls(&text))
+}
+
+fn voice_calls(text: &str) -> Vec<Cue> {
+    text.lines()
         .skip(1)
         .filter_map(|l| {
             let f: Vec<&str> = l.split(',').map(str::trim).collect();
-            let (t, id) = (f.first()?.parse().ok()?, f.get(2)?.parse().ok()?);
-            (*f.get(1)? == "dispatch" && id >= 0x100).then_some(Cue {
+            let (t, a0): (u64, i64) = (f.first()?.parse().ok()?, f.get(2)?.parse().ok()?);
+            let id = match *f.get(1)? {
+                "dispatch" if a0 >= 0x100 => a0,
+                "clip" => {
+                    let ra = u32::from_str_radix(f.get(4)?.trim_start_matches("0x"), 16).ok()?;
+                    if ra == DISPATCHER_CLIP_RA {
+                        return None;
+                    }
+                    0x100 + a0 * 8 + f.get(3)?.parse::<i64>().ok()?
+                }
+                _ => return None,
+            };
+            Some(Cue {
                 t,
-                id,
+                id: id as i32,
                 st7: 0,
                 phase: 0,
             })
         })
-        .collect())
+        .collect()
 }
 
 /// The engine's clip requests (`tick,st7,phase,clip,channel,dur`), as the cue
@@ -523,6 +546,23 @@ pub fn markdown(s: &SoundReport) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// An art's shout starts its clip from the selector, past the
+    /// dispatcher: the log's `clip` rows carry it, and the dispatcher's own
+    /// call into the starter is not counted twice.
+    #[test]
+    fn a_shout_past_the_dispatcher_is_a_voice_call() {
+        let log = "vsync,fn,a0,a1,ra\n\
+                   4,router,8,0,0x80050B44\n\
+                   31,clip,1,3,0x8004C464\n\
+                   141,dispatch,261,107540,0x8004BB3C\n\
+                   141,clip,0,5,0x8004FD7C\n";
+        let ids: Vec<(u64, i32)> = super::voice_calls(log)
+            .iter()
+            .map(|c| (c.t, c.id))
+            .collect();
+        assert_eq!(ids, [(31, 0x10B), (141, 0x105)]);
+    }
+
     use super::*;
     use crate::cast_sequence::Row;
     use crate::retail_compare_image::{FRAME_H, FRAME_W};

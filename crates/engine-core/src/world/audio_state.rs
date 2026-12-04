@@ -368,6 +368,12 @@ pub struct AudioState {
     /// the cues a tick pushed after the session has drained them. Never
     /// read by a play path.
     pub(crate) sfx_ring_tap: Option<Vec<SfxRingOp>>,
+    /// A copy of every direct voice key and stop handed out, opened with the
+    /// ring's tap ([`crate::world::World::open_sfx_ring_tap`]): the parity
+    /// minigame film reads it for its `voices` column. `Err(voice)` is a
+    /// stop.
+    pub(crate) sfx_voice_tap:
+        Option<Vec<Result<legaia_engine_minigames::other_game_overlay::VoiceAttrCue, u8>>>,
     /// The slot the SFX enqueue last parked (`gp+0x15A`) - the index
     /// [`crate::world::AudioState::sfx_cue_delays`] is written through.
     pub(crate) sfx_parked_slot: i16,
@@ -523,6 +529,7 @@ impl AudioState {
             ),
             sfx_ring_ops: Vec::new(),
             sfx_ring_tap: None,
+            sfx_voice_tap: None,
             sfx_parked_slot: 0,
             sfx_cue_cursor: 0,
             // Retail's field init writes `(8, -1)` (`0x801D6880`) and
@@ -662,6 +669,20 @@ impl World {
     /// harness to read with [`Self::take_sfx_ring_tap`].
     pub fn open_sfx_ring_tap(&mut self) {
         self.audio.sfx_ring_tap.get_or_insert_with(Vec::new);
+        self.audio.sfx_voice_tap.get_or_insert_with(Vec::new);
+    }
+
+    /// The direct voice stops and keys handed out since the last call, in
+    /// the order the hosts apply them (a frame's stops, then its keys);
+    /// `Err(voice)` is a stop. Empty with the tap closed.
+    pub fn take_sfx_voice_tap(
+        &mut self,
+    ) -> Vec<Result<legaia_engine_minigames::other_game_overlay::VoiceAttrCue, u8>> {
+        self.audio
+            .sfx_voice_tap
+            .as_mut()
+            .map(std::mem::take)
+            .unwrap_or_default()
     }
 
     /// The ops handed out since the last call, oldest first (empty with the

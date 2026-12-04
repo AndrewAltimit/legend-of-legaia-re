@@ -105,18 +105,21 @@ impl MinigameFilm {
                         s.seat_rand(seed);
                     }
                 }
+                // The dance draws off the world's stream (the rivals' feed,
+                // the good-step sting's variant).
+                MinigameSubId::Dance => session.host.world.rng_state = seed,
                 _ => {}
             }
         }
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
-        writeln!(f, "vsync,aligned_at,{},cues", columns(sub).join(","))?;
+        writeln!(f, "vsync,aligned_at,{},cues,voices", columns(sub).join(","))?;
         let row = |session: &NativeSession| values(sub, &session.host.world);
         // The cues up to the aligned tick are the entry's, not the film's.
         session.host.world.open_sfx_ring_tap();
-        let _ = cues(session);
+        let _ = (cues(session), voices(session));
         writeln!(
             f,
-            "1,{aligned_tick},{},-",
+            "1,{aligned_tick},{},-,-",
             row(session)
                 .iter()
                 .map(i64::to_string)
@@ -153,14 +156,15 @@ impl MinigameFilm {
             let _ = session.step_dance_tail();
             writeln!(
                 f,
-                "{},{aligned_tick},{},{}",
+                "{},{aligned_tick},{},{},{}",
                 t + 1,
                 row(session)
                     .iter()
                     .map(i64::to_string)
                     .collect::<Vec<_>>()
                     .join(","),
-                cues(session)
+                cues(session),
+                voices(session)
             )?;
         }
         Ok(())
@@ -250,6 +254,34 @@ fn cues(session: &mut NativeSession) -> String {
     }
 }
 
+/// The voices the session keyed or stopped directly since the last call,
+/// `;`-joined (`-` none): the engine half of the film's `voices` column.
+/// `k<voice>:<vab>:<program>:<tone>:<note>` is a key through the explicit
+/// voice-attr door (retail's `FUN_80065034`: the slot machine's reel motor,
+/// the dance's good-step sting, the reel's whirr), `s<voice>` a release
+/// (`FUN_800653C8`). The session drains both queues inside its tick; the tap
+/// keeps what it drained.
+fn voices(session: &mut NativeSession) -> String {
+    let w = &mut session.host.world;
+    let _ = (w.take_sfx_voice_stops(), w.take_sfx_voice_keys());
+    let v: Vec<String> = w
+        .take_sfx_voice_tap()
+        .into_iter()
+        .map(|op| match op {
+            Ok(k) => {
+                let (vab, program, tone) = k.vab_program_tone;
+                format!("k{}:{vab}:{program}:{tone}:{}", k.voice, k.note_and_fine.0)
+            }
+            Err(voice) => format!("s{voice}"),
+        })
+        .collect();
+    if v.is_empty() {
+        "-".to_string()
+    } else {
+        v.join(";")
+    }
+}
+
 /// The columns a minigame's film writes, named as the retail side's words.
 pub(super) fn columns(sub: MinigameSubId) -> Vec<&'static str> {
     match sub {
@@ -257,7 +289,7 @@ pub(super) fn columns(sub: MinigameSubId) -> Vec<&'static str> {
             "state", "counter", "go", "lead", "phase", "song", "score0", "score1", "score2",
             "gauge0", "gauge1", "gauge2", "tri0", "tri1", "tri2", "chain0", "chain1", "chain2",
             "latch0", "latcht0", "miss0", "banked1", "banked2", "camkey", "camtimer", "pitch",
-            "yaw", "roll", "eye_x", "eye_y", "eye_z", "beam1", "beam2",
+            "yaw", "roll", "eye_x", "eye_y", "eye_z", "beam1", "beam2", "rng",
         ],
         MinigameSubId::MuscleDome => vec![
             "arm",
@@ -377,6 +409,7 @@ fn dance_values(w: &legaia_engine_core::world::World) -> Vec<i64> {
                 .map_or(-1, |c| i64::from(c.cursor)),
         );
     }
+    v.push(i64::from(w.rng_state));
     v
 }
 
@@ -547,13 +580,14 @@ fn replay_pond(
         let vals = values(sub, &session.host.world);
         writeln!(
             f,
-            "{},{aligned_tick},{},{}",
+            "{},{aligned_tick},{},{},{}",
             w[1][0],
             vals.iter()
                 .map(i64::to_string)
                 .collect::<Vec<_>>()
                 .join(","),
-            cues(session)
+            cues(session),
+            voices(session)
         )?;
     }
     Ok(())

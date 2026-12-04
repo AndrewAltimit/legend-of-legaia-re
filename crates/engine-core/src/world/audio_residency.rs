@@ -165,7 +165,11 @@ impl World {
 
     /// Drain the SPU voices field-VM ops asked the host to stop this tick.
     pub fn take_sfx_voice_stops(&mut self) -> Vec<u8> {
-        std::mem::take(&mut self.audio.sfx_voice_stops)
+        let stops = std::mem::take(&mut self.audio.sfx_voice_stops);
+        if let Some(tap) = self.audio.sfx_voice_tap.as_mut() {
+            tap.extend(stops.iter().map(|&v| Err(v)));
+        }
+        stops
     }
 
     /// Drain the SPU voices the field init silences this tick: each takes
@@ -181,7 +185,11 @@ impl World {
     pub fn take_sfx_voice_keys(
         &mut self,
     ) -> Vec<legaia_engine_minigames::other_game_overlay::VoiceAttrCue> {
-        std::mem::take(&mut self.audio.sfx_voice_keys)
+        let keys = std::mem::take(&mut self.audio.sfx_voice_keys);
+        if let Some(tap) = self.audio.sfx_voice_tap.as_mut() {
+            tap.extend(keys.iter().copied().map(Ok));
+        }
+        keys
     }
 
     /// Drain the positional emitters' key / volume / release calls this tick

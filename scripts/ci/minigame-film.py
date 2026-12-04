@@ -42,6 +42,7 @@ SETS = {
             # The lamp beams' clip cursors: the hall's plain actors on clips
             # 1 and 2 (the floor pass seats them at these nodes).
             ("beam1", 0x80082FFC + 0x68, "s16"), ("beam2", 0x80081E44 + 0x68, "s16"),
+            ("rng", 0x80009010, "u32"),
         ],
         # The banner counter through READY, the GO! accumulator through its
         # fade, the lead-in count, then the song's game frames.
@@ -151,7 +152,7 @@ SETS = {
 def read(path):
     with open(path) as f:
         # `cues` is a `;`-joined list; every other column is a number.
-        return [{k: v if k == "cues" else int(v) for k, v in r.items()} for r in csv.DictReader(f)]
+        return [{k: v if k in ("cues", "voices") else int(v) for k, v in r.items()} for r in csv.DictReader(f)]
 
 
 def cue_stores(rows, ring):
@@ -173,33 +174,44 @@ def cue_stores(rows, ring):
     return out
 
 
-def report_cues(retail, engine, out):
+def voice_calls(rows):
+    """`(vsync, call)` per direct voice call of the `voices` column."""
+    return [(r["vsync"], c) for r in rows for c in (r.get("voices") or "-").split(";") if c not in ("-", "")]
+
+
+def report_cues(retail, engine, out, voices=False):
     """The two sides' cue stores aligned in order (a longest common
     subsequence of the ids): matched, retail-only and engine-only stores, and
-    each match's vsync offset."""
+    each match's vsync offset. `voices`: the direct voice calls instead."""
     import difflib
-    r, e = cue_stores(retail, True), cue_stores(engine, False)
+    if voices:
+        r, e = voice_calls(retail), voice_calls(engine)
+        fmt = str
+    else:
+        r, e = cue_stores(retail, True), cue_stores(engine, False)
+        fmt = lambda cid: f"{cid:#05x}"
+    name = "voices" if voices else "cues"
     sm = difflib.SequenceMatcher(None, [i for _, i in r], [i for _, i in e], autojunk=False)
     lines, matched = [], 0
     for tag, a0, a1, b0, b1 in sm.get_opcodes():
         if tag == "equal":
             for k in range(a1 - a0):
                 (rv, cid), (ev, _) = r[a0 + k], e[b0 + k]
-                lines.append(f"{rv}\t{cid:#05x}\t{ev}\t{ev - rv:+d}")
+                lines.append(f"{rv}\t{fmt(cid)}\t{ev}\t{ev - rv:+d}")
                 matched += 1
             continue
-        lines += [f"{v}\t{cid:#05x}\t\tretail-only" for v, cid in r[a0:a1]]
-        lines += [f"\t{cid:#05x}\t{v}\tengine-only" for v, cid in e[b0:b1]]
+        lines += [f"{v}\t{fmt(cid)}\t\tretail-only" for v, cid in r[a0:a1]]
+        lines += [f"\t{fmt(cid)}\t{v}\tengine-only" for v, cid in e[b0:b1]]
     total = max(len(r), len(e))
-    print(f"cues: retail {len(r)}, engine {len(e)}, matched in order {matched}"
+    print(f"{name}: retail {len(r)}, engine {len(e)}, matched in order {matched}"
           + (f" ({matched / total:.3f})" if total else ""))
     for line in lines:
         if line.endswith("only"):
             print("  " + line.replace("\t", "  "))
     offs = [int(line.rsplit("\t", 1)[1]) for line in lines if not line.endswith("only")]
     if offs:
-        print(f"  matched cue offsets engine - retail (vsyncs): first {offs[0]}, min {min(offs)}, max {max(offs)}")
-    with open(out / "film-cues.tsv", "w") as f:
+        print(f"  matched {name} offsets engine - retail (vsyncs): first {offs[0]}, min {min(offs)}, max {max(offs)}")
+    with open(out / f"film-{name}.tsv", "w") as f:
         f.write("retail_vsync\tid\tengine_vsync\toffset\n" + "\n".join(lines) + "\n")
 
 
@@ -252,6 +264,9 @@ def main():
     ap.add_argument("--no-retail", action="store_true", help="reuse the retail film")
     ap.add_argument("--no-engine", action="store_true", help="reuse the engine film")
     ap.add_argument("--show", type=int, default=12, help="diverging frames printed per column")
+    ap.add_argument("--voices", action="store_true",
+                    help="retail: log the overlay's direct voice keys and releases (breakpoints, so the "
+                         "slower core); the film then scores a `voices` channel beside the cues")
     ap.add_argument("--policy", action="store_true",
                     help="drive the set's closed-loop pad policy on both sides, each on its own words "
                          "(fishing: a catch), with the engine on its own clock")
@@ -269,14 +284,16 @@ def main():
             LEGAIA_PAD_SCRIPT=a.pad,
             LEGAIA_FILM_WORDS=",".join(f"{n}=0x{addr:08X}:{k}" for n, addr, k in spec["words"]),
             LEGAIA_FILM_POLICY=spec.get("policy", "") if a.replay or a.policy else "",
+            LEGAIA_FILM_VOICES="1" if a.voices else "",
             LEGAIA_PCSX_PROFILE_DIR=str(out / ".pcsx-profile"),
             TMPDIR=str(out / ".tmp"),
         )
         subprocess.run(
-            ["timeout", "--kill-after=5", str(max(a.frames, 300)), "bash",
+            ["timeout", "--kill-after=5", str(max(a.frames, 300) * (6 if a.voices else 1)), "bash",
              str(REPO / "scripts/pcsx-redux/run_probe.sh"),
              # No window: a windowed probe in an agent or CI shell never quits.
-             "--fast", "--headless", "--iso", a.iso, "--scenario", a.label,
+             # Breakpoints do not fire on the fast core.
+             *([] if a.voices else ["--fast"]), "--headless", "--iso", a.iso, "--scenario", a.label,
              "--lua", str(REPO / "scripts/pcsx-redux/autorun_minigame_film.lua"),
              "--frames", str(a.frames), "--out-dir", str(out)],
             cwd=REPO, env=env, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -318,7 +335,7 @@ def main():
     paired = [(r, by_key.get(k)) for k, r in rf]
     keys = {id(r): k for k, r in rf}
     both = [(r, e) for r, e in paired if e is not None]
-    cols = [c for c in engine[0] if c in retail[0] and c not in ("vsync", "cues")]
+    cols = [c for c in engine[0] if c in retail[0] and c not in ("vsync", "cues", "voices")]
     print(f"{a.label}: retail {len(rf)} game frames, engine {len(ef)}, paired {len(both)}")
     if both:
         lag = [e["vsync"] - r["vsync"] for r, e in both]
@@ -346,6 +363,8 @@ def main():
                     f"{fr[1][c] if fr else ''}\n")
     if "cues" in retail[0] and "cues" in engine[0]:
         report_cues(retail, engine, out)
+    if "voices" in retail[0] and "voices" in engine[0] and voice_calls(retail):
+        report_cues(retail, engine, out, voices=True)
     return 0
 
 

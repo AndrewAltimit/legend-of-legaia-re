@@ -72,7 +72,13 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
 <section class="doc-section" id="the-cue-column" data-doc="the-cue-column">
   <h2>The cue column</h2>
   <p>Both films end on a <code>cues</code> column, so a film scores a minigame's sound beside its rules. Retail's is the cue ring's four ids (<code>0x8007B6D8</code>): a cue is an id that newly fills a slot. The engine's is the ids its tick stored, read off the three doors a minigame's cues leave the world by: the ring's ops, the minigame cue queue and the duel's own. The driver aligns the two id sequences in order, prints the stores only one side made and the vsync offset of each matched pair, and writes <code>film-cues.tsv</code>.</p>
-  <p class="hint">The ring holds one id a slot, so two stores of one id into one slot in one frame read as one cue on retail, which is the count the frame's drainer keys. A voice a minigame keys directly (the reel motor, the dance's good-step sting, the reel's whirr) never enters the ring and is outside the column.</p>
+  <p class="hint">The ring holds one id a slot, so two stores of one id into one slot in one frame read as one cue on retail, which is the count the frame's drainer keys. A voice a minigame keys directly never enters the ring and is outside the column.</p>
+</section>
+
+<section class="doc-section" id="the-voices-column" data-doc="the-voices-column">
+  <h2>The voices column</h2>
+  <p><code>--voices</code> scores those: the overlay's own calls of the explicit voice key-on <code>FUN_80065034</code> and the release <code>FUN_800653C8</code> (the slot machine's reel motor, the dance's good-step sting, the fishing reel's whirr). Retail's side is two breakpoints, so the recording runs on PCSX-Redux's slower core; the engine's is a tap on the queues both play hosts drain. The driver aligns the two call sequences as it does the cues and writes <code>film-voices.tsv</code>.</p>
+  <p>Over the slot machine's spin train the motor's keys and releases agree call for call on retail's vsyncs. Over a pressed dance song, with the random stream seated on the capture's, each good step's sting keys its two voices on retail's variant. The fishing reel's whirr keys on the first pull and releases on every frame the reel is let go, on both sides.</p>
 </section>
 
 <section class="doc-section" id="what-the-dance-film-pins" data-doc="what-the-dance-film-pins">
