@@ -191,29 +191,38 @@ impl SceneHost {
         }
     }
 
+    /// What the field init of a battle's return reads for the scene in
+    /// place ([`legaia_engine_system::mode_entry_init::BattleReturnReads`]):
+    /// the main entry of its PROT block (the block's `+3`, the entry ahead
+    /// of the pack's `+4`), its streamed pack, and whether the
+    /// BGM poller latches the track (the fight ran on the field's score,
+    /// battle sound set `-1`).
+    // REF: FUN_800243F0 (`0x80024524..0x8002456C`)
+    pub fn battle_return_reads(&self) -> legaia_engine_system::mode_entry_init::BattleReturnReads {
+        let block_read_vsyncs = self
+            .index
+            .block_range_extraction(&self.world.active_scene_label)
+            .and_then(|(start, _)| self.index.entries().get(start as usize + 3))
+            .map_or(0, |e| {
+                legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(e.size_sectors)
+            });
+        legaia_engine_system::mode_entry_init::BattleReturnReads {
+            block_read_vsyncs,
+            pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
+            track_latched: self.world.audio.battle_sound_set < 0,
+        }
+    }
+
     /// Arm the field MAIN INIT hold of a battle's return to the field, in the
-    /// retail-faithful mode only: the scene's block is read again, and the
-    /// hold follows its size
+    /// retail-faithful mode only: the init's reads, one after another
     /// ([`legaia_engine_system::mode_entry_init::battle_return_hold_vsyncs`]).
     ///
     /// REF: FUN_801D6704 (the return arm, `_DAT_8007B8B8 == 2`)
     fn arm_battle_return_field_init_hold(&mut self) {
-        let sectors = self
-            .index
-            .block_range_extraction(&self.world.active_scene_label)
-            .map_or(0, |(start, end)| {
-                self.index
-                    .entries()
-                    .iter()
-                    .skip(start as usize)
-                    .take(end.saturating_sub(start) as usize)
-                    .map(|e| e.size_sectors)
-                    .sum()
-            });
         self.world.field_init_hold =
             legaia_engine_system::mode_entry_init::battle_return_hold_vsyncs(
                 self.world.toggles.skip_load_holds,
-                sectors,
+                self.battle_return_reads(),
             );
         // The return's init is the door's routine on its `== 2` arm, and it
         // returns into the main loop's field frame as the door's does.

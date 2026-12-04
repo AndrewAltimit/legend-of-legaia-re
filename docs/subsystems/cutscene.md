@@ -2239,14 +2239,32 @@ drive's `84.8` from the read command.
 
 A battle's return to the field runs the same init with the field-entry word
 at `2`, which skips the floor (`0x801D70E8..0x801D70F4`), so its length is
-its reads: the field overlay, the scene's block and the track afresh.
-PCSX-Redux battles played to their end (`autorun_story_forward.lua`) read
-mode `0x02` for `325` vsyncs back into `korb2` (209 sectors), `346` into
-`map01` (291), `363` into `garmel` (319) and `424` into `town0b` (491): a
-line of `247` vsyncs plus one for every `2.8` sectors of the block misses
-none by more than six. The retail-faithful mode arms `field_init_hold` from
-it (`mode_entry_init::battle_return_hold_vsyncs`) on the tick the battle
-hands back to the field or the overworld.
+its reads. `--cd-trace` films of eight PCSX-Redux battle ends read the same
+sequence on each (sectors, and the vsyncs the read holds the drive):
+
+| Read | Sectors | Vsyncs |
+|---|---|---|
+| the field overlay, PROT 0897 | `74` | `1..42` of the mode |
+| the scene's main entry (its block's `+3`) | `86` (`jou`) to `176` (`rikuroa`) | `47` to `83`, `17` or `18` behind the overlay |
+| a fixed read | `40` | `28` |
+| the scene's streamed pack, where it has one | `91`, `127`, `181` | `49`, `63`, `84` |
+| the sound restore | `110`, then `5` | `56`, `14` |
+| the BGM poller's track, then its side-band bank | `105` each | `54` each |
+
+The poller reads the track only when the scene's slot is not the loaded one,
+and on a return it latches the slot without a read when the battle sound set
+`_DAT_8007B880` is negative (`0x80024524..0x8002456C`): a fight that ran on
+the field's own score (a scripted boss whose theme the event started) reads
+one `105`-sector block where any other reads two. `garmel`'s boss and
+`gaza2` return in `307` and `281` vsyncs, `jou` in `324`, `map01` in `346`,
+`rugi` in `354`, and the three with a pack in `424` to `429`.
+
+Between the scene reads and the sound restore the drive idles while the init
+decodes the scene, `4` to `17` vsyncs by scene; the model takes `10`
+(`mode_entry_init::battle_return_mode2_vsyncs`), which leaves it within nine
+vsyncs of each film. The retail-faithful mode arms `field_init_hold` from it
+(`SceneHost::battle_return_reads`, `battle_return_hold_vsyncs`) on the tick
+the battle hands back to the field or the overworld.
 
 The last vignette, `edlast` `P2[1]`, ends on a press, not a timer: `4A 08 00` then `42 01 08` /
 `42 01 09` (Circle / Cross held, [op `0x42` mode 1](script-vm.md)) and a `26` back to the wait.
