@@ -215,10 +215,21 @@ impl World {
             .any(|p| p.record == usize::from(record) && p.anim.flags & (ANIM_END | ANIM_HOLD) == 0)
     }
 
-    /// Seat the collision-exempt bits `+0x10 & 3` of every prop bound to
-    /// `record` (`bits` the state's), as `FUN_801CF754` / `FUN_801CF9F4`
-    /// read them: a door a state holds open stops blocking and touching. A
-    /// harness seat standing the world on a retail capture.
+    /// Seat the script's collision-exempt bit `+0x10 & 1` of every prop
+    /// bound to `record` (`bits` the state's word), as `FUN_801CF754` /
+    /// `FUN_801CF9F4` read it: a door a state holds open stops blocking and
+    /// touching. A harness seat standing the world on a retail capture.
+    ///
+    /// Bit 1 of the state's word is not seated. It is the visibility cull
+    /// `FUN_801D79E8` rewrites on every actor tick, so it says where the
+    /// camera's window stood at the save and nothing about the door: a house's
+    /// inner door reads culled while the player stands in the street, and
+    /// retail clears the bit on the frame the door's warp lands (`town01`
+    /// record 32, `0x08008882` outside, `0x08008880` from the landing on).
+    /// The port keeps no per-tick cull on a prop's word, so a seated bit 1
+    /// would never clear and the inner door stayed open to walk through.
+    ///
+    /// REF: FUN_801CF754, FUN_801CF9F4, FUN_801D79E8
     pub fn seed_object_prop_exempt(&mut self, record: usize, bits: u32) {
         for p in self
             .props
@@ -227,13 +238,13 @@ impl World {
             .values_mut()
             .filter(|p| p.record == record)
         {
-            p.cflags = (p.cflags & !3) | (bits & 3);
+            p.cflags = (p.cflags & !1) | (bits & 1);
         }
         // And on the object's channel, the copy another script's `B1` / `B2`
         // writes through: a door a state holds open is shut by the record
         // that shuts it (`B2 <id> 00`), which moves only bits its copy has.
         for c in self.object_bind_channels_mut(record) {
-            c.ctx.flags = (c.ctx.flags & !3) | (bits & 3);
+            c.ctx.flags = (c.ctx.flags & !1) | (bits & 1);
         }
     }
 
