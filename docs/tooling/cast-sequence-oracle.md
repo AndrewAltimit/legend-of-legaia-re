@@ -2769,6 +2769,33 @@ row is a measurement on that build with that film's recording and seats: a film
 re-recorded or re-seated since reads as a move with no engine change behind it, which
 is what the cue channel's recording digest is for.
 
+### A plain film's low arm can be the recording's
+
+A plain Seru film runs its arms on the arm cost rows
+([the arm step table](../subsystems/battle-stage-camera.md#what-the-arm-step-table-is)), which
+are read off one recording, and two recordings of one cast do not hold the same rows. Read
+with `cast-arm-cost-rows.py`, two recordings of the Gobu Gobu set made minutes apart part on
+every arm whose frames sit on a rung's edge:
+
+| Cast | Arm | One recording | The other |
+|---|---|---|---|
+| `0xA0` Ozma | 21 | `4x24 3x54` | `4x23 3x55` |
+| `0x8F` Barra | 7 | `3x7 4x5 3x1 4x1 3x1 4x1 3x3 4x1 ..` | `3x7 4x5 3x3 4x1 3x3 4x1 3x1 4x1 ..` |
+| `0x8F` Barra | 6 | `4x2 3x2 4x3 3x45 2x40` | `4x2 3x1 4x4 3x2 4x1 3x42 2x39` |
+| `0x8C` Gola Gola | 11 | `3x65 4x4 3x1 4x1 3x1 4x6` | `3x61 4x3 3x2 4x10 3x1` |
+| `0x9B` Mule | 12 | `4x38 3x1 4x3 3x1 4x9` | `4x37 3x1 4x1 3x1 4x12` |
+
+One frame's rung is one pass, and a pass is a `rand()` word and a step of every per-pass
+phase, so an arm that reads low on the plain seat and whole on `--retail-steps` is the
+recording's pacing and not the port's: Ozma's arm 21 (`.690` plain, `.995` on retail's
+steps), Barra's arm 7 (`.517`, `.997`), Gola Gola's arms 12 and 13 (`.740` / `.827`, `1.000`),
+Palma's arms 3, 14 and 15 (`.885` / `.818` / `.739`, `.999` or better) and Nighto's arm 7
+(`.847`, `1.000`). The rows are not refitted to a new recording: the next one parts somewhere else.
+The seat that reads the port is `--retail-steps`, and its own keying has one exception, a
+pass whose frame tail moves the module's phase (Viguro's rendezvous), which the track
+re-keys under the arm it left (`RetailStepTrack::rekey_last`; the `0x87` film read `.9355`
+on retail's steps without it and `.9897` with). Grade `capture`.
+
 ### A low part shared by many films is the step's
 
 The table's worst enemy films share their low part more often than their casts would

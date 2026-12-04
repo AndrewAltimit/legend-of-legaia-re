@@ -293,7 +293,8 @@
     </tbody>
   </table>
   </div>
-  <p class="provenance">Port: <code>seru_magic_ticks::theeder_tick</code> with <code>TheederFx</code>, sampled once per retail pass. Both hosts build the primitives with <code>engine-ui::cast_theeder</code> (<code>crates/engine-ui/src/cast_theeder.rs</code>) from <code>World::theeder_draw</code>. The prong cells come from a per-cast counter rather than the battle RNG.</p>
+  <p class="provenance">Port: <code>seru_magic_ticks::theeder_tick</code> with <code>TheederFx</code>, sampled once per retail pass. Both hosts build the primitives with <code>engine-ui::cast_theeder</code> (<code>crates/engine-ui/src/cast_theeder.rs</code>) from <code>World::theeder_draw</code>. The prong cells are drawn on the game's <code>rand()</code> stream as retail draws them: <code>FUN_801F815C</code> takes <code>rand() &amp; 3</code> for the cell and a second word it discards (<code>0x801F8304</code>, <code>0x801F8310</code>), once a prong, so a prong pass takes four words and the pass that spends arm 9's countdown takes none (<code>TheederFx::deal_prong_cells</code>).</p>
+  <p>The creature sheds sparks from the pass that seats it. Arm 4 stores the spark selector <code>+0x21F = 2</code> behind the installer (<code>0x801F6EDC</code>), and the draw's burning-body emitter reaches the new body on that same frame: a recording draws the first two sparks' words on the frame that leaves arm 4 (<code>World::emit_seat_pass_burn_sprites</code>).</p>
 
   <h4 id="arms-10-and-11-the-creature-backs-off-by-its-clip-not-its-seat">Arms 10 and 11: the creature backs off by its clip, not its seat</h4>
   <p>The creature moves once after arm 4, through arm 11, and the module moves it by editing its clip data rather than its seat.</p>

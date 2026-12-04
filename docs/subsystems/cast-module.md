@@ -2170,7 +2170,24 @@ The packet arms are drawn:
 Port: `seru_magic_ticks::theeder_tick` with `TheederFx`, sampled once per
 retail pass; both hosts build the primitives with `engine-ui::cast_theeder`
 (`crates/engine-ui/src/cast_theeder.rs`) from `World::theeder_draw`. The
-prong cells come from a per-cast counter rather than the battle RNG.
+prong cells are the game's stream's: `FUN_801F815C` draws `rand() & 3` for
+the cell and a second word it discards (`jal 0x80056798` at `0x801F8304` and
+`0x801F8310`), once a prong, behind arm 9's drain and test
+(`0x801F73E0..0x801F73F4`), so every prong pass takes four words and the pass
+that spends the word takes none (`TheederFx::deal_prong_cells`). The `0x82`
+recording draws five words a frame through arm 9, the frame driver's and
+those four; dealt off a private counter, the port left the stream `120` words
+short by arm 10 and the sweep rolled and shed on other words.
+
+The creature sheds from its seat pass. Arm 4 stores the spark selector
+`+0x21F = 2` behind the installer (`0x801F6EDC`), and the draw decode's
+burning-body emitter reaches the new body on that frame: the recording draws
+two sparks' words (`12`) on the frame that leaves arm 4. The engine's hosts
+seat a creature after the pass's draw has shed, so the seat pass runs the new
+body's share of the emit on the pass's own count
+(`World::emit_seat_pass_burn_sprites`). With both the plain `0x82` film holds
+retail's words through arm 10, where it parted in arm 5. Grade `disassembly`
++ `capture`.
 
 The arms ahead of the packets hold on `ctx[+0x6D8]` too. Arm 1 requests the
 creature stream and steps to arm 2 while the band timer is still running,
@@ -3284,7 +3301,14 @@ once a battle frame through `legaia_render_kernels::cast_rain` on the world's
 `engine-screens`. The call is the draw tick's, latched once a frame by `ctx[+0x272]`
 (`0x80048104..0x800481B0`), and its rate is the step: the arm runs at step `4`, so a
 call per vsync at rate `1` fell each drop a quarter as far and rolled its spawns four
-times as often, and the storm stood about four times as dense as retail's. Arm `3`'s exit
+times as often, and the storm stood about four times as dense as retail's. On retail's
+cadence a module pass is `step` one-vsync ticks, and the call is the last one's: the draw
+tick runs behind the module's whole pass, so the routine reads the budget the pass left
+(arm 6's `2 * step` drain is the spawn odds) and the pass that seeds it already rains. A
+`0x92` recording draws `1033` words on the frame that leaves arm 5 and `1031`, `1025`,
+`1024` on the next three, one roll a free record and four words a seeded drop; called on
+every tick the port drew about `4100`. With the one call the plain film holds retail's
+words through arm 9 (`.9964` for `.9859`, arm 6 `1.000` for `.957`). Grade `capture`. Arm `3`'s exit
 prints the spell name at the label's place and arm `5`'s exit the attack name over it
 (`0x801F6E08..0x801F6E94`, `0x801F6F70..0x801F6FC0`). Arm `8`'s exit frames the cast's target off the creature's
 target byte `+0x1DD` (the caster's, copied by the installer at
@@ -3520,6 +3544,17 @@ Kemaro's arm 8 lifts and lands the creature as its word drains: height
 (`0x801F7640..0x801F7674`), then `z = 0x400`, facing `0x800` and pitch
 `+0x44 = (w << 4) & 0xFFF` under `scalar << 5` (`0x801F7690..0x801F76A8`), height
 and pitch `0` on the pass (`World::apply_kemaro_writes`).
+
+Kemaro's arm 9 restarts the appear clip as it stages the next. Its exit bumps
+the staged byte bare and zeroes the node's cursor beside it (`sb v0,0x1da(s3)`
+at `0x801F782C`, `sh zero,0x68(v1)` at `0x801F7830`, no `+0x1DC` bump), so clip
+`0` plays through once more from its first frame and clip `1` commits at that
+cycle's end: the `0x90` recording's creature row reads cursor `432`, then `16`
+on the exit's frame with `+0x1D9` still `0` through the whole of arm 10. With
+the stage alone the appear clip ran out two frames later and clip `1` cut in
+under arm 10's shot (`.943` on the film, `.999` with the cursor store, on its
+own steps and on retail's). Port: `kemaro_direct`
+(`ModuleCamState::creature_seek`). Grade `disassembly` + `capture`.
 
 <a id="the-tr-y-shakes-are-a-frames"></a>
 
@@ -4417,7 +4452,13 @@ scroller (op `0x1E`, rect `(0x2C0, 0, 0x3F, 0xFF)`, one halfword a step):
 it rolls page `0x2B`, the swirl texture the caustic nodes sample. Through arm 15
 the replay's rect matches retail VRAM reads exactly. In arm 16, where retail's
 frames overrun their step most, it stands `9` and then `12` halfwords off,
-which is most of that arm's low score. Otherwise not carried by any of them:
+which is most of that arm's low score. Arm 4's exit seats the bubble emitter `0x801F9194`, which
+calls stager arm 1 from its seat run and from each walk step after: two volleys of twenty-four
+on its first frame, one a frame for the next two. Each bubble is a kind-`4` sprite stepping one
+of eight texture frames a pass (`+0xA8` by `0x20`), and all forty-eight of the first frame stand
+one step along at its end ([a part seated during the walk](move-vm.md#a-part-seated-during-the-walk)).
+With the second volley a frame behind, arms 5 and 6 read `.825` and `.923` on every seat; walked
+with the first they read `1.000` and `.998`. Grade `capture`. Otherwise not carried by any of them:
 the writes to the other seats (the monster row's hiding, orbits and
 restore, Mushura's walk and steering, Barra's seat swaps and arcs), the
 other modules' stage words `ctx[+0x27A..+0x286]` beyond what the
