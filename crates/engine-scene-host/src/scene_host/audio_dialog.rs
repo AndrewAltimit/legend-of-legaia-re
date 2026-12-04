@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// The slide length the field init hands its decrescendo of the field score
+/// (`li a2,0x78` ahead of `FUN_80062004` at `0x801D6AC0`).
+const FIELD_INIT_DECRESCENDO_TICKS: i32 = 0x78;
+
 impl SceneHost {
     /// The SEQ bytes at the scene block's `block_start + 6 + id` for a
     /// scene-local id (`< 2000`) - the index `FUN_800243F0` stores into
@@ -213,6 +217,22 @@ impl SceneHost {
         self.world.dialog.current = None;
     }
 
+    /// The field init's close of the field-BGM source: a track still walking
+    /// toward its install loads with the init (unless the entry's own start
+    /// replaces it), and the occupant is released unless it is the ending
+    /// theme, which sounds from source 10.
+    ///
+    /// REF: FUN_801D6704 (0x801D7154..0x801D7170)
+    fn close_field_bgm_source(&mut self, director: &mut dyn BgmDirector) {
+        self.bgm_latched = None;
+        if let Some(held) = self.pending_bgm_install.take() {
+            self.pending_bgm_swap = Some(held);
+        }
+        if !self.bgm_ending_source {
+            director.close_field_source();
+        }
+    }
+
     /// Drain the world's pending BGM events through `director`, resolving
     /// each `Bgm{text_id, sub_op}` into the right director hook. Mirrors
     /// the field-VM op `0x35` sub-op table - the arm table at `0x801CEE00`
@@ -283,6 +303,14 @@ impl SceneHost {
         // still take back - retail's poller reads the word once, after the
         // slice.
         let mut attached_this_drain = false;
+        // A door's close whose decrescendo has run to the init's close.
+        if let Some((at, true)) = self.bgm_door_close
+            && self.world.field_init_hold <= at
+        {
+            self.bgm_door_close = None;
+            self.close_field_bgm_source(director);
+            acted += 1;
+        }
         for ev in self.world.drain_field_events() {
             // An explicit restart: the slot is torn down first, so the start
             // behind it loads the track afresh even where it is the one
@@ -466,15 +494,25 @@ impl SceneHost {
                         // theme, which sounds from source 10 and outlives
                         // every vignette's init.
                         super::BGM_SUB_OP_ENGINE_FIELD_CLOSE => {
-                            self.bgm_latched = None;
-                            // The init runs the poller to completion: a track
-                            // still walking toward its install loads now,
-                            // unless the entry's own start replaces it.
-                            if let Some(held) = self.pending_bgm_install.take() {
-                                self.pending_bgm_swap = Some(held);
-                            }
-                            if !self.bgm_ending_source {
-                                director.close_field_source();
+                            // Under a door's load the close waits for the
+                            // init's own clock, behind the decrescendo the
+                            // init starts as the map reads
+                            // (`FUN_80062004(source, level, 0x78)` at
+                            // `0x801D6AC0`). The wait is the host's, not the
+                            // queue's: a play host's own drain drops what
+                            // this one puts back.
+                            if let Some((at, false)) = self.bgm_door_close
+                                && self.world.field_init_hold > at
+                                && !self.bgm_ending_source
+                            {
+                                director.decrescendo(
+                                    super::BGM_DECRESCENDO_AMOUNT,
+                                    FIELD_INIT_DECRESCENDO_TICKS,
+                                );
+                                self.bgm_door_close = Some((at, true));
+                            } else {
+                                self.bgm_door_close = None;
+                                self.close_field_bgm_source(director);
                             }
                             acted += 1;
                         }

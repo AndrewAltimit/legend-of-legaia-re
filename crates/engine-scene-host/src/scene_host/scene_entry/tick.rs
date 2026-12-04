@@ -144,6 +144,19 @@ impl SceneHost {
         );
         self.world.field_init_hold_opens_frame =
             self.world.field_init_hold > 0 && !self.world.audio.credits_latch;
+        // The init closes the field-BGM source after its floor, with the
+        // poll's reads still to come, and ramps it down until then: the old
+        // score is heard fading under the black, not cut at the door.
+        // `korout` -> `kor` on PCSX-Redux: mode `2` on vsync 105, the
+        // source's flag `0x20` up from 108 to 214, the source closed on 235
+        // and mode `3` on 346.
+        // REF: FUN_801D6704 (0x801D6AC0 the decrescendo, 0x801D7154..0x801D7170 the close)
+        let poll = legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS;
+        self.bgm_door_close = (!self.world.audio.credits_latch
+            && !departure.keeps_music
+            && departure.source_open
+            && self.world.field_init_hold > poll)
+            .then_some((poll, false));
     }
 
     /// What a door's field init is timed from, read off the outgoing scene
