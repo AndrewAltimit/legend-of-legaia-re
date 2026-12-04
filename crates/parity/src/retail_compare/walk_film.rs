@@ -419,7 +419,7 @@ impl WalkFilm {
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
         writeln!(
             f,
-            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol"
+            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol,pager"
         )?;
         // A placement's flat MAN index is its channel slot past the scene's
         // partition-0 count, which is the scene's own: a film that crosses a
@@ -889,6 +889,19 @@ impl WalkFilm {
                     None => format!("{word},-1,-1,{swap},-1,-1,-,-,-,{side_req},{side_ack},-1"),
                 }
             };
+            // The field pager's state as retail's `_DAT_801F2734` names it:
+            // the script box's window phase, `1` with no box up.
+            let pager = session
+                .host
+                .world
+                .dialog
+                .inline
+                .as_ref()
+                .and_then(|i| i.panel.as_ref())
+                .or_else(|| session.host.world.script_dialog_panel())
+                .and_then(|d| d.window())
+                .map_or(1, |w| w.phase.retail_state());
+            let music = format!("{music},{pager}");
             let world = &session.host.world;
             let Some(ms) = world
                 .player_actor_slot

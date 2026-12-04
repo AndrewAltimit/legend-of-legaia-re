@@ -100,10 +100,10 @@ def main():
         rep = json.loads(report.read_text())
         doc[name] = rep
         cues = [dict(r, kind="cue") for r in rep["cues"]]
-        heard = ("close", "attach", "key")
+        heard = ("close", "stop", "attach", "key")
         table.append((name, score(cues), score(rep["music"], heard),
                       score(rep["music"], ("word", "swap", "side", "ack"))))
-    print(f"{'film':16} {'cues R/pair/max/R-only/E-only':32} {'close+attach+key':22} {'word+swap+side+ack':22}")
+    print(f"{'film':16} {'cues R/pair/max/R-only/E-only':32} {'close+stop+attach+key':22} {'word+swap+side+ack':22}")
     for name, c, h, w in table:
         fmt = lambda s: f"{s[0]}/{s[1]}/{s[2]}/{s[3]}/{s[4]}"
         print(f"{name:16} {fmt(c):32} {fmt(h):22} {fmt(w):22}")

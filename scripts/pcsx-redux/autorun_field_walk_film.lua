@@ -39,7 +39,8 @@
 -- 24-bit masks (`0x801CDB50 + i * 0x36`, `+0x6` non-zero; `mv` the score's,
 -- `cv` the cue slot's, owner `+0x10 == 0x21`), and the side-band slot's
 -- request, acknowledge and stage (`0x8007BABC` / `0x8007BAA0` / `gp+0x748`),
--- then the sequence's volume (`+0x58`), which a decrescendo walks down.
+-- then the sequence's volume (`+0x58`), which a decrescendo walks down, and
+-- the field pager's state word (`_DAT_801F2734`).
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -107,7 +108,7 @@ local fh = assert(io.open(probe.out_path("walk_film.csv"), "w"))
 fh:write("vsync,x,y,z,prev_x,prev_z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z," ..
     "st_pitch,st_yaw,st_h,st_eye_x,st_eye_y,st_eye_z,offset_ease,cursor,rate,record,mode,rng," ..
     "ring_cur,frame_cost,step,talk,enc,cues," ..
-    "scene,word,req,loaded,sflags,stage,f_open,f_flags,f_off,mv,cv,side_req,side_ack,side_stage,f_vol\n")
+    "scene,word,req,loaded,sflags,stage,f_open,f_flags,f_off,mv,cv,side_req,side_ack,side_stage,f_vol,pager\n")
 
 local function scene_name()
     local out = {}
@@ -136,11 +137,13 @@ local function music_cols()
             if (probe.read_u16(r + 0x10) or 0) == 0x21 then cv = cv + 2 ^ i else mv = mv + 2 ^ i end
         end
     end
-    return string.format("%s,%d,%d,%d,%d,%d,%d,%d,%d,0x%06x,0x%06x,%d,%d,%d,%d",
+    return string.format("%s,%d,%d,%d,%d,%d,%d,%d,%d,0x%06x,0x%06x,%d,%d,%d,%d,%d",
         scene_name(), s32(0x8007BAC8), s32(0x8007BAB8), s32(0x8007BA9C),
         probe.read_u32(0x8007B750) or 0, probe.read_u32(0x8007BA5C) or 0,
         probe.read_u16(0x8007052C + 8) or 0, flags, off, mv, cv,
-        s32(0x8007BABC), s32(0x8007BAA0), probe.read_u32(0x8007BA60) or 0, vol)
+        s32(0x8007BABC), s32(0x8007BAA0), probe.read_u32(0x8007BA60) or 0, vol,
+        -- the field pager's state word (`_DAT_801F2734`, `FUN_801D84D0`)
+        probe.read_u32(0x801F2734) or 0)
 end
 
 local afh = assert(io.open(probe.out_path("walk_film_actors.csv"), "w"))

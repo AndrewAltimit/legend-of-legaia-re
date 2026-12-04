@@ -167,6 +167,9 @@ def mask(v):
 # and the menu-overlay screens. A film that runs on into a fight is scored up
 # to the vsync retail leaves them.
 FIELD_MODES = (2, 3, 0x17)
+# Vsyncs past the field's end the cue column is still read: the intro's
+# battle-start cue (`0x1F` / `0x4D`) lands six or seven in.
+BATTLE_START_CUE_VSYNCS = 16
 
 
 def music_events(rows, key, retail, until=None):
@@ -174,7 +177,9 @@ def music_events(rows, key, retail, until=None):
 
     `word`: the track word changed. `swap`: the poller's pair parted (a load
     began). `close`: the field source closed (retail's source word `+0x8`;
-    the engine's attached track gone). `attach`: it plays a track (retail's
+    the engine's attached track gone). `stop`: the source stays open and
+    its sequence stops (a timed release running out, a pause). `attach`: it
+    plays a track (retail's
     source open with its sequence's play flag up, the requested index as the
     value; the engine's attached track, the id). `key`: the score's first key-on after
     an attach. `side` / `ack`: the side-band pair parted and levelled.
@@ -197,7 +202,7 @@ def music_events(rows, key, retail, until=None):
                        side=r["side_req"] != r["side_ack"], sreq=r["side_req"])
         else:
             cur = dict(word=r["word"], apart=bool(r["swap"]), track=r["track"], open=r["track"] != -1,
-                       play=r["track"] != -1,
+                       play=r["track"] != -1 and r["playing"] == 1,
                        mv=mask(r["mv"]), cv=mask(r["cv"]), side=r["side_req"] != r["side_ack"], sreq=r["side_req"])
         if prev is None:
             ev.append(("start", v, f"word {cur['word']} track {cur['track']} voices {bin(cur['mv']).count('1')}"))
@@ -209,6 +214,8 @@ def music_events(rows, key, retail, until=None):
             ev.append(("swap", v, ""))
         if prev["open"] and not cur["open"]:
             ev.append(("close", v, ""))
+        elif prev["play"] and not cur["play"]:
+            ev.append(("stop", v, ""))
         if cur["play"] and (not prev["play"] or (not retail and cur["track"] != prev["track"])):
             ev.append(("attach", v, cur["track"]))
             await_key = True
@@ -312,12 +319,20 @@ def report_cues(out, window=60):
     film, eng = out / "walk_film.csv", out / "engine.csv"
     if not (film.exists() and eng.exists()):
         return
+    # The battle-start cue is stored a few vsyncs into the intro's first
+    # mode, so the cue column is read that far past the field's end.
     until = field_end(read(film))
+    until = None if until is None else until + BATTLE_START_CUE_VSYNCS
     retail = [(v, c) for v, c in cue_pushes(film) if until is None or v < until]
-    engine = []
+    engine, fired = [], []
     for r in read(eng):
         if until is not None and r["tick"] >= until:
             break
+        # A cue that rides another queue than the ring (the battle-start
+        # sound) is on the engine's side only as a scheduler key.
+        f = str(r.get("fired", "-"))
+        if f not in ("-", ""):
+            fired.extend((int(r["tick"]), int(i)) for i in f.split(";") if i.lstrip("-").isdigit())
         c = str(r.get("cues", "-"))
         if c not in ("-", ""):
             # The engine also tags the seek-ahead's stages (`seek<n>`) and a
@@ -334,7 +349,8 @@ def report_cues(out, window=60):
             if best is None or abs(t - v) < abs(engine[best][0] - v):
                 best = k
         if best is None:
-            rows.append((v, cid, None))
+            off_ring = next((t for t, eid in fired if eid == cid and abs(t - v) <= window), None)
+            rows.append((v, cid, None if off_ring is None else off_ring - v))
         else:
             used.add(best)
             rows.append((v, cid, engine[best][0] - v))
