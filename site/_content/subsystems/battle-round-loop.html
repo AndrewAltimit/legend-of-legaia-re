@@ -476,6 +476,7 @@
   <p>Each of the eight win-pose clips carries a long loop window, so the pose plays to the window&rsquo;s end and loops there through the hold and the exit fade. The port&rsquo;s player runs the same window at the same rate, and the authored loop points sit close enough that the rewind does not jump.</p>
   <h4 id="the-voice">The voice</h4>
   <p>A second table, indexed by character and pose, picks the hero&rsquo;s <code>monster.snd</code> bank, which the sequencer streams into VAB slot 7 over the formation&rsquo;s own bank.</p>
+  <p>The pick waits out the stream hold: the sequencer returns from its head while the win-pose archive is still streaming, so the pose is chosen, and its two random draws taken, on the first pass after it lands. A retail Muscle Dome leg holds sixteen passes there before it stores its pose.</p>
   <p>Nothing in the sequencer keys it: every win-pose clip&rsquo;s cue track fires the cue that plays it (<a href="audio.html#battle-voice">battle voices</a>). The port carries the bank on the victory sequence and answers it for slot 7 while the sequence runs, on both hosts.</p>
   <h4 id="the-result-window-names-the-finisher-too">The result window names the finisher too</h4>
   <p>A party&rsquo;s victory text opens with a name escape pointed at the lead, and the results frame re-points it at the pose actor before the window opens, so the window credits the finisher&rsquo;s team. A lone lead stays named.</p>

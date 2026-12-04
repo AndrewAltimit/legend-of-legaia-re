@@ -1207,7 +1207,7 @@ The HUD kernels read the hold as an action frame (`battle_hud::battle_hud_phase`
 - The pennant's 2-px offset above the bar row and the off-class widths, by placement-table read.
 - The review screen's and the Ra-Seru list window's piece decomposition.
 - Whether live `koin1` geometry is ordered over the ringside still in a re-entered hub.
-- A leg's victory camera. A retail film from `minigame_muscle_dome_retail_red_piura_vahn_strike` through the kill ([the Muscle Dome fight](../tooling/minigame-film.md#the-muscle-dome-fight)) ends on the bare scene, with no result window, as the port's special-battle gate draws it. From the results frame on retail holds pitch `-0x20` and walks `TR` toward the win pose's close-up; the port's film holds pitch `0` on another shot. The film's seed starts the leg as a formation mid-fight, so the pose pick's round and tier inputs may not be the capture's: which pose each side picked is not read yet.
+- The victory hold's first passes on the win pose: a retail film of a leg's kill ([the Muscle Dome fight](../tooling/minigame-film.md#the-muscle-dome-fight)) and the port's agree on the pose, the bare scene and the camera's walk to the close-up, and read `.86`..`.93` for about eighty vsyncs from the results frame, where the pose's first keyframes stand a pass apart.
 
 ## See also
 

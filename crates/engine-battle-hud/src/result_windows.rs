@@ -328,6 +328,7 @@ mod tests {
             pose_actor,
             pose_id: None,
             voice_bank: None,
+            phase_zero_ran: false,
             window_opened: true,
             stream_landed_at: 0,
         };

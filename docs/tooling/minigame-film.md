@@ -122,8 +122,10 @@ The seed starts the leg's fight as a formation, not through the arena session, s
 it stamps the capture's special-battle word `0x8007BAC0` on the battle
 (`LEGAIA_DIAG_BATTLE_SPECIAL_WORD` for the image child): with `--tail` past the
 kill the film then ends on the bare scene, as retail's does, where a seed without
-the word drew the result window and its experience line. The victory hold's camera
-is the part that stays apart ([Muscle Dome, open](../subsystems/minigame-muscle-dome.md#open)).
+the word drew the result window and its experience line. Filmed `400` vsyncs past
+the kill the film reads a mean `.970`: the target plate's closing glide, the win pose
+the stream hold's draws lead to and the camera's walk to the close-up are retail's
+([round loop](../subsystems/battle-round-loop.md)).
 
 ## The fishing replay
 

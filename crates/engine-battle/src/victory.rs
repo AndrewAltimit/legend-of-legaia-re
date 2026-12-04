@@ -108,6 +108,10 @@ pub struct VictorySequence {
     /// which the pose clip's cue `0xA1` keys. `None` for a wipe / escape or
     /// without the SCUS table.
     pub voice_bank: Option<u16>,
+    /// Whether the sequencer's phase 0 (the pose pick, the voice stream, the
+    /// framing depth) has run: it waits out the side-band stream hold at the
+    /// sequencer's head.
+    pub phase_zero_ran: bool,
     /// Whether the results frame opened its window - the result window
     /// `FUN_801D8DE8(0x41, 0)` on a win (`0x8004F65C`), the loss window
     /// `FUN_801D8DE8(0x42, 0)` on a wipe (`0x8004F900`). A non-zero
@@ -344,6 +348,7 @@ mod tests {
             pose_actor: 0,
             pose_id: None,
             voice_bank: None,
+            phase_zero_ran: false,
             window_opened: false,
             stream_landed_at: VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES,
         };

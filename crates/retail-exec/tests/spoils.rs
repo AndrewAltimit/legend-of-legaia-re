@@ -440,6 +440,7 @@ fn a_win_pays_what_retail_pays() {
             pose_actor: usize::from(w.pose_seat),
             pose_id: None,
             voice_bank: None,
+            phase_zero_ran: false,
             window_opened: false,
             stream_landed_at: 0,
         });

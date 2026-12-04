@@ -136,6 +136,7 @@ impl World {
             pose_actor: self.victory_pose_seat(cause),
             pose_id: None,
             voice_bank: None,
+            phase_zero_ran: false,
             window_opened: false,
             stream_landed_at: load - stream,
         };
@@ -147,22 +148,9 @@ impl World {
             self.battle_ctx.active_actor = seq.pose_actor as u8;
         }
         match cause {
-            BattleEndCause::MonsterWipe => {
-                // Phase 0: the pose pick. Retail reads the round count
-                // BEFORE the results frame bumps it.
-                seq.pose_id = self.pick_victory_pose(seq.pose_actor);
-                // ... and streams the pose's voice into VAB slot 7.
-                seq.voice_bank = self.victory_voice_bank(seq.pose_actor, seq.pose_id);
-                // ... and, under the Close camera, pulls the framing depth in
-                // (`0x8004ED04..0x8004ED48`).
-                let depth = victory_pose_camera_depth(
-                    self.battle.camera_frame_height,
-                    self.toggles.battle_camera
-                        == legaia_engine_system::option_values::BattleCameraOpt::Close,
-                    self.victory_seat_char(seq.pose_actor),
-                );
-                self.set_victory_camera_depth(depth);
-            }
+            // Phase 0 (the pose pick) waits out the side-band stream hold at
+            // the sequencer's head ([`Self::run_victory_phase_zero`]).
+            BattleEndCause::MonsterWipe => {}
             BattleEndCause::PartyWipe => {
                 self.open_battle_results_frame(&mut seq);
             }
@@ -184,6 +172,41 @@ impl World {
             }
         }
         self.battle.victory = Some(seq);
+    }
+
+    /// Phase 0 of the sequencer (`0x8004E78C..0x8004ED48`), on its first pass
+    /// past the side-band stream hold. The sequencer returns from its head
+    /// while the request `ctx[+0x26B]` is up (`0x8004E5C0..0x8004E638`), so
+    /// the pick's two `rand()` draws come after every pass of that hold has
+    /// drawn its own: a retail leg of the Muscle Dome enters state `0x5A`,
+    /// holds sixteen passes, and stores its pose on the seventeenth.
+    ///
+    /// PORT: FUN_8004E568 (phase 0, behind the `ctx[+0x26B]` early exit)
+    fn run_victory_phase_zero(&mut self, seq: &mut VictorySequence) {
+        seq.phase_zero_ran = true;
+        // The pose pick. Retail reads the round count BEFORE the results
+        // frame bumps it.
+        seq.pose_id = self.pick_victory_pose(seq.pose_actor);
+        // ... and streams the pose's voice into VAB slot 7.
+        seq.voice_bank = self.victory_voice_bank(seq.pose_actor, seq.pose_id);
+        // ... and, under the Close camera, pulls the framing depth in
+        // (`0x8004ED04..0x8004ED48`).
+        let depth = victory_pose_camera_depth(
+            self.battle.camera_frame_height,
+            self.toggles.battle_camera
+                == legaia_engine_system::option_values::BattleCameraOpt::Close,
+            self.victory_seat_char(seq.pose_actor),
+        );
+        self.set_victory_camera_depth(depth);
+    }
+
+    /// [`Self::run_victory_phase_zero`] on the armed sequence, for a
+    /// differential that calls the sequencer with the request down.
+    pub(in crate::world) fn run_battle_end_phase_zero(&mut self) {
+        if let Some(mut seq) = self.battle.victory {
+            self.run_victory_phase_zero(&mut seq);
+            self.battle.victory = Some(seq);
+        }
     }
 
     /// The pose seat's character id, `DAT_8007BD10[seat]` (`1` Vahn, `2`
@@ -297,6 +320,12 @@ impl World {
         }
         match seq.phase {
             VictoryPhase::Loading { frames_left } => {
+                if !seq.phase_zero_ran
+                    && !seq.side_band_request_up()
+                    && (self.battle.pass_step() != 0 || frames_left <= 1)
+                {
+                    self.run_victory_phase_zero(&mut seq);
+                }
                 // `FUN_801D5854(seat, 8)` every load frame (`0x8004EE0C..`).
                 self.victory_frame_pose(
                     seq.pose_actor,
