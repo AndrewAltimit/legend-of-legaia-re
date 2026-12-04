@@ -1423,6 +1423,9 @@ pub struct RetailStepTrack {
     /// order: the frame whose pass left the action SM in that key. The pass
     /// that arms the track ([`Self::arm`]) is that frame's.
     entry_steps: std::collections::BTreeMap<(u8, u8), u8>,
+    /// The key [`Self::next_step`] last counted a pass under, for
+    /// [`Self::rekey_last`].
+    last_key: Option<(u8, u8)>,
     /// Whether the film has begun ([`Self::arm`]). The recording's frames
     /// start at its own first vsync, while the engine runs the whole fight up
     /// to it: the rounds a drive replays and, for a state held mid-cast, the
@@ -1496,8 +1499,28 @@ impl RetailStepTrack {
         let n = self.passes.entry((state, phase)).or_default();
         let frame = frames.get(*n).or(frames.last()).copied();
         *n += 1;
+        self.last_key = Some((state, phase));
         self.last_cost = frame.and_then(|(_, c)| c);
         frame.map(|(step, _)| step)
+    }
+
+    /// The pass [`Self::next_step`] last counted left the action SM under
+    /// another key than the one it was asked on: a part's stager call stepped
+    /// the module's phase in the frame tail, after the SM half of the pass
+    /// had taken its step (PROT 0909's rendezvous). The pass is taken back
+    /// from the key it was counted under and counted under `(state, phase)`,
+    /// whose step is returned for the next pass. `None`, with nothing moved,
+    /// when no pass was counted, the key is the same one or the film never
+    /// saw it.
+    pub fn rekey_last(&mut self, state: u8, phase: u8) -> Option<u8> {
+        let last = self.last_key?;
+        if last == (state, phase) || !self.frames.contains_key(&(state, phase)) {
+            return None;
+        }
+        if let Some(n) = self.passes.get_mut(&last) {
+            *n = n.saturating_sub(1);
+        }
+        self.next_step(state, phase)
     }
 
     /// The film began on a pass the engine has just run, which left the
@@ -1736,6 +1759,22 @@ mod tests {
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(81, 0), Some(2));
+    }
+
+    /// A pass counted under the key it opened on, whose frame tail then
+    /// stepped the module's phase, is counted under the key it left instead.
+    #[test]
+    fn the_step_track_rekeys_a_pass_its_frame_tail_moved() {
+        let mut t = RetailStepTrack::parse("54 3 1\n54 3 1\n54 4 2\n54 4 3\n");
+        assert_eq!(t.arm(54, 3), Some(1));
+        assert_eq!(t.next_step(54, 3), Some(1));
+        // The third pass was asked on 54:3 (past its last frame) and left 54:4.
+        assert_eq!(t.next_step(54, 3), Some(1));
+        assert_eq!(t.rekey_last(54, 4), Some(2));
+        assert_eq!(t.next_step(54, 4), Some(3));
+        // Asked again on the same key, or on one the film never saw: nothing.
+        assert_eq!(t.rekey_last(54, 4), None);
+        assert_eq!(t.rekey_last(54, 9), None);
     }
 
     /// The frame whose pass first left the SM in a key is the line just

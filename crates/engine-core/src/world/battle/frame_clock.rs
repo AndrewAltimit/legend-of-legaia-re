@@ -1369,6 +1369,27 @@ impl World {
         if std::mem::take(&mut self.battle.pass_close_deferred) {
             self.close_pass_frame_cost();
         }
+        // A film on a recording's own steps took this pass's step under the
+        // arm it opened on; the recording's frame behind the call reads the
+        // new arm, so the pass is counted there instead (a harness seat).
+        if self
+            .battle
+            .retail_step_track
+            .as_ref()
+            .is_some_and(|t| t.armed())
+        {
+            let state = self.battle_ctx.action_state;
+            let phase = self.casting.module_phase;
+            if self.battle.pending_frame_step.is_some()
+                && let Some(track) = self.battle.retail_step_track.as_mut()
+                && let Some(want) = track.rekey_last(state, phase)
+            {
+                self.battle.pending_frame_step = Some(want);
+                self.battle.pending_frame_cost = track.last_cost();
+                self.battle.pending_frame_step_from = self.battle_frame_id();
+            }
+            return;
+        }
         let Some(before) = self.battle.frame_cost_ring_before else {
             return;
         };
