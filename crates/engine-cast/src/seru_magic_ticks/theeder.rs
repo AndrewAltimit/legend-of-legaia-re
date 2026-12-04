@@ -221,11 +221,10 @@ pub fn theeder_tick(
             if (c.ctx_6d8 as i16) < 0 {
                 return CastArmStep::Advance;
             }
-            fx.cell_seed = fx.cell_seed.wrapping_add(1);
             fx.packet = Some(TheederPacket::Prongs {
                 mouth,
                 tips: theeder_prong_tips(geom.x, geom.z, geom.facing),
-                cells: fx.prong_cells(),
+                cells: fx.prong_cells,
             });
             CastArmStep::Hold
         }
@@ -486,17 +485,25 @@ pub struct TheederFx {
     /// already stands where the back-off left it, off arm 4's placement, and
     /// holds for the rest of the cast with no second back-off.
     pub seat_past_backoff: bool,
-    cell_seed: u32,
+    /// The two prongs' 32-texel texture cells for the pass
+    /// ([`Self::deal_prong_cells`]).
+    pub prong_cells: [u8; 2],
 }
 
 impl TheederFx {
-    /// The two prongs' 32-texel texture cells. Retail picks each from
-    /// `rand() & 3` (`0x801F830C`, a second draw discarded); the port takes
-    /// them from a per-cast counter so a cast's visuals never move the
-    /// battle's RNG stream.
-    fn prong_cells(&self) -> [u8; 2] {
-        let h = self.cell_seed.wrapping_mul(0x9E37_79B9);
-        [((h >> 13) & 3) as u8, ((h >> 21) & 3) as u8]
+    /// Deal a pass's two prongs: `FUN_801F815C` draws `rand() & 3` for the
+    /// cell and a second word it discards (`jal 0x80056798` at `0x801F8304`
+    /// and `0x801F8310`), once a prong, so a prong pass takes four words off
+    /// the game's stream. The host calls it on the tick that opens a pass
+    /// which drew its prongs; the pass's other ticks redraw the same cells.
+    pub fn deal_prong_cells(&mut self, mut rand: impl FnMut() -> u32) {
+        for cell in &mut self.prong_cells {
+            *cell = (rand() & 3) as u8;
+            let _ = rand();
+        }
+        if let Some(TheederPacket::Prongs { cells, .. }) = self.packet.as_mut() {
+            *cells = self.prong_cells;
+        }
     }
 }
 

@@ -1890,6 +1890,21 @@ impl World {
                                 self.effect_pool.head.sprite_scale =
                                     legaia_engine_cast::cast_module_ticks::THEEDER_HIT_SPRITE_SCALE;
                             }
+                            // Arm 9's two prongs draw their cells on the
+                            // game's stream, once a pass (`FUN_801F815C`).
+                            if matches!(
+                                fx.packet,
+                                Some(legaia_render_kernels::cast_theeder_packet::TheederPacket::Prongs { .. })
+                            ) && self.module_tick_opens_pass()
+                                // Retail drains the pass whole and then tests
+                                // the word (`0x801F73E0..0x801F73F4`): the
+                                // pass that spends it draws no prong.
+                                && i32::from(ctx.ctx_6d8 as i16)
+                                    >= (i32::from(self.module_frame_step()) - 1)
+                                        * legaia_engine_cast::cast_module_camera::MODULE_DRAIN_PER_TICK
+                            {
+                                fx.deal_prong_cells(|| self.next_rand());
+                            }
                             self.casting.module_theeder = fx;
                             // Arm 10 stores the root speed `-2` into the
                             // creature record's attack entry and arm 11's pass

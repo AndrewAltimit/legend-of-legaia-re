@@ -342,6 +342,24 @@ fn theeder_packet_arms_draw_charge_sweep_and_retract() {
     }
     // 0x78 * scalar drained by the scalar a tick: 120 drawing ticks.
     assert_eq!(prong_ticks, 120);
+    // A prong pass takes four words: `rand() & 3` for each prong's cell and
+    // a second word the routine discards (`0x801F8304`, `0x801F8310`).
+    let mut fx = TheederFx {
+        packet: Some(TheederPacket::Prongs {
+            mouth: [0; 3],
+            tips: [[0; 3]; 2],
+            cells: [0; 2],
+        }),
+        ..Default::default()
+    };
+    let mut words = [7u32, 100, 2, 101].into_iter();
+    fx.deal_prong_cells(|| words.next().unwrap());
+    assert_eq!(words.next(), None);
+    assert_eq!(fx.prong_cells, [3, 2]);
+    assert!(matches!(
+        fx.packet,
+        Some(TheederPacket::Prongs { cells: [3, 2], .. })
+    ));
     // Arm 10 empties the trail; arm 11 charges, then samples on exit.
     ctx.phase = THEEDER_RAMP_RESET_ARM;
     theeder_tick(&mut ctx, &mut seats, WHO, geom, &mut fx, |_| None);
