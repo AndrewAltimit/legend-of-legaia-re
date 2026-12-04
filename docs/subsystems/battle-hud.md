@@ -1319,11 +1319,12 @@ arm 12 stores `0` (`0x801F7D58`) and the pass that leaves the arm raises it
 (`0x801F7F00`), so Theeder's rows open with arm 13 in the port as in retail, not on
 the first ray's fold (the `0x82` film's retail frames show no plate until arm 13).
 Zenoir's slam raises it on its own exit pass (`0x801F8104`), the fold's pass.
-A held cluster or row set opens two battle frames after the pass that lets it go:
+A held cluster or row set opens on the battle frame after the pass that lets it go:
 the readout pass answers the flag at the head of the next pass (`lbu v0,-0x49B4(s0)`
-at `0x801E8068`), and the records it seats there take their first glide step on the
-pass after. On the `0x82` film the rows' value record stands at `x = 284` on arm 13's
-fourth pass; released on the module's own pass the port's stood there on its second.
+at `0x801E8068`) and seats the records at seat A, and they take their first glide step
+on the pass after. On the `0x82` film, paired on retail's frame steps, the `DAMAGE`
+word stands at `x = 288` on the same pass of arm 13 on both sides. Opened a frame later,
+the port's stood there a pass behind retail's, and arm 13 read `.991` for `.998`.
 Port: `BattleHud::hold_combo_at`. Retail states: `0x8D` reads count `1`, window
 `2574` and `_DAT_8007BD14 = 0` in arm `0xC`; `0x82` and `0x86` read the same shape,
 `+0x1DD` staying `3` under `0x82`. Port: `BattleHud::multi_readout`,
