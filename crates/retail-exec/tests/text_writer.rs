@@ -765,3 +765,112 @@ fn a_numeric_escape_draws_the_counter_where_retail_draws_it() {
     }
     assert!(wide > 1000, "{wide}");
 }
+
+/// The renderer's unit cap, its third argument: the field pager hands the
+/// row it is typing with the reveal counter there (`0x801D9720..0x801D9758`,
+/// skipped while the counter is zero), and the loop stops once the units
+/// walked reach it (`0x80036908..0x80036910`) - one per glyph, space, `|`
+/// and `0xCE` pair, none for a `0xCF` pair. The port's panel keeps, for each
+/// glyph of the row, the units before it, and shows a glyph while that is
+/// below the counter (`OwnedDialogPanel`'s page). One generated row a round,
+/// typed call by call at every frame step: each call's page laid out at the
+/// dialog pad is the sprites, the escape seats and the count retail's capped
+/// draw makes.
+#[test]
+fn a_typing_row_shows_the_units_the_capped_draw_reaches() {
+    differential!(scus(WRITER));
+    use legaia_engine_dialog::dialog::OwnedDialogPanel;
+    let Some(mut rig) = rig() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let ops = sprite_ops(&mut rig);
+    let mut rng = Rng(0x4341_5021);
+    let (mut capped, mut whole, mut paired, mut cut_at_pair) = (0u32, 0u32, 0u32, 0u32);
+    for round in 0..1500 {
+        let mut row = Vec::new();
+        for _ in 0..1 + rng.below(36) {
+            match rng.below(12) {
+                0 => row.extend([0xCF, rng.below(10) as u8]),
+                1 => row.extend([0xCE, ops[rng.below(ops.len() as u32) as usize]]),
+                2 | 3 => row.push(0x20),
+                _ => row.push(match 0x21 + rng.below(0x5B) as u8 {
+                    0x5E | 0x7C => b'A',
+                    b => b,
+                }),
+            }
+        }
+        if row[0] == 0x20 {
+            row[0] = b'A';
+        }
+        let mut text = vec![0x1F];
+        text.extend(&row);
+        text.extend([0, 0x25, 0]);
+        let dt = [1u8, 2, 2, 3, 5][rng.below(5) as usize];
+        let (x, y) = (rng.below(200) as i32, rng.below(200) as i32);
+        let mut z = row.clone();
+        z.extend([0u8; 4]);
+        rig.cpu.mem.load(TEXT, &z);
+        let mut port = OwnedDialogPanel::at_segment(std::sync::Arc::new(text.clone()), 0);
+        let mut seen = std::collections::BTreeSet::new();
+        for call in 0..400 {
+            port.tick_at(dt);
+            let Some((_, units)) = port.window().and_then(|w| w.typing_row()) else {
+                if seen.is_empty() {
+                    continue;
+                }
+                break;
+            };
+            // The pager draws no typing row under a zero counter
+            // (`beq a2,zero` at `0x801D9728`).
+            if units == 0 || !seen.insert(units) {
+                continue;
+            }
+            rig.cpu.mem.wr32(PAD, 1);
+            rig.cpu.mem.wr32(INK, 7);
+            rig.reset();
+            rig.cpu.mem.wr32(STACK_TOP + 0x10, y as u32);
+            assert_eq!(
+                rig.cpu.call(WRITER, &[TEXT, 0, units, x as u32]),
+                Stop::Returned
+            );
+            let count = rig.cpu.regs.r[V0];
+            let what = format!("round {round} call {call}: {row:02x?} cap {units} dt {dt}");
+            let page = port.page_bytes();
+            let (glyphs, escapes, laid) = port_line(&rig.font, &page, 1, (x, y), 7);
+            assert_eq!(rig.glyphs(), glyphs, "{what}: glyph sprites");
+            let seats: Vec<(i32, i32)> = rig.pictos.borrow().iter().map(|p| (p.0, p.1)).collect();
+            assert_eq!(seats, escapes, "{what}: sprite escapes");
+            assert_eq!(count, laid, "{what}: the units drawn");
+            let total = port_line(&rig.font, &row, 1, (x, y), 7).2;
+            if units < total {
+                capped += 1;
+                assert_eq!(count, units, "{what}: the cap is reached");
+                // The byte the cap stops on, by the renderer's own walk.
+                let (mut i, mut n) = (0usize, 0u32);
+                while n < units {
+                    match row[i] {
+                        0xCF => i += 2,
+                        0xCE => {
+                            i += 2;
+                            n += 1;
+                        }
+                        _ => {
+                            i += 1;
+                            n += 1;
+                        }
+                    }
+                }
+                cut_at_pair += u32::from(matches!(row.get(i), Some(0xCE | 0xCF)));
+            } else {
+                whole += 1;
+            }
+            paired += u32::from(row.contains(&0xCE) && row.contains(&0xCF));
+        }
+        assert!(!seen.is_empty(), "round {round}: the row never typed");
+    }
+    assert!(
+        capped > 5000 && whole > 500 && paired > 2000 && cut_at_pair > 500,
+        "{capped} {whole} {paired} {cut_at_pair}"
+    );
+}
