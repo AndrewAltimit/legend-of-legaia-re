@@ -725,7 +725,8 @@ battle units the port draws `SZ` is `w` itself.
 | Weapon-trail bands, move-FX streak, clip-tag ribbon | over the 3D frame in their own order | depth-tested at their own link |
 | Cast-arm ribbons | depth-tested at their anchor | depth-tested at their anchor |
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
-| Other screen primitives (Theeder prongs, value readout, HUD) | over the 3D frame in their own order | unchanged |
+| Theeder prongs, charge beam's far half | over the 3D frame in their own order | depth-tested at their two ends' average entry |
+| Other screen primitives (value readout, HUD) | over the 3D frame in their own order | unchanged |
 
 A fixed entry is a depth too: entry `n` holds the leaves whose mean `SZ` is
 `16n..16n+15`, so `engine-screens::battle_fx::battle_link_depth` tests a packet
@@ -813,9 +814,8 @@ they cover what is linked behind. They still draw after the scene's semi-transpa
 primitives, so among those they keep the overlay's order. The clean frame
 composites them over the 3D frame.
 
-Not modelled: the order of opaque primitives inside one slot, the Theeder beam's
-depth-averaged packets, and a screen packet's order among the scene's
-semi-transparent primitives. Clean rendering keeps
+Not modelled: the order of opaque primitives inside one slot, and a screen
+packet's order among the scene's semi-transparent primitives. Clean rendering keeps
 per-pixel depth: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.
 

@@ -2088,6 +2088,18 @@ trio, and the module's stager `0x801F8EAC` seats `0x801F90B0` on its caller
 `theeder_stager_spawns`; the two fades fire as
 [presentation calls](#presentation-calls).
 
+The creature comes down white. Arm 4 stores the tint arm `+0x21C = 4` behind the
+installer (`sb v0,0x21c(s4)` at `0x801F6ED0`) and no colour word, so the blue arm
+eases the installer's `+0x04 = -1`: a store watch of seat 7 reads `0x3FCF3FCF` on
+the seat pass and `0x40` a lane off red and green each step-`4` pass after it,
+with the blend at `0x1000`. The body draws its own texture over-bright and
+reaches blue as arm 5 ends, whose exit stores the arm `0` back (`0x801F70A4`).
+The host carries a seat-pass store of the colour word or the flag only where the
+tick made it (`ModuleCamState::creature_tint`); with the pair carried whole, a
+flag-only store wrote the seat's stale neutral word over the installer's and the
+creature stood flat blue from its first frame (`0x82`'s arm 5 `.960` to `.999` on
+`--retail-steps`). Grade `disassembly` + `capture`.
+
 The module prints its own line: the spell name on arm 5's exit (measured at
 `0x801F7024`, printed at `0x801F707C` on centre `0xA6`), cleared on arm 6's
 (`FUN_800319A8(0)` at `0x801F7140`), the attack name on arm 7's once the
@@ -2163,9 +2175,42 @@ The packet arms are drawn:
 |---|---|---|
 | 8, 9 | `FUN_801F815C` | arm 8 seeds `ctx[+0x6D8] = scalar * 0x78`, arm 9 drains it, drawing two lightning prongs a pass: a textured `POLY_FT4` on texture page `0x27` / CLUT `0x7700`, one of four 32-texel cells by `rand() & 3`, from the beam root to points `0xA0` ahead and `0x5C` to either side |
 | 10 | - | empties the trail ring at `0x801F90FC` (count `0x801F91FC`) |
-| 11 | `FUN_801F83A4` | the charge beam: two `POLY_G4` glowing four pixels out from the line in `(L >> 5, L >> 5, L)`, `L` its ramp; the full beam once on exit |
+| 11 | `FUN_801F83A4` | the charge beam: two `POLY_G4` glowing four pixels out from the line in `(L >> 5, L >> 5, L)`, `L` its ramp; on exit one call of the fan routine `FUN_801F8634` on the rest tip (`0x801F792C`) |
 | 12 | `FUN_801F8634` | shifts the ray tip into the ring, fans a blue quad from each consecutive pair of past tips back to the root (`(16 - i) * 15`), edges it with a one-pixel line, caps the count at `0xF`, draws the core root-to-tip in `(0x40, 0x40, 0xC0)` |
 | 13 | `FUN_801F8B84` | the same fan without the core, dropping the count by one a pass until empty |
+
+The ring holds the rest tip before the sweep starts. Arm 11's exit pass calls the
+fan routine with the tip straight down the facing, which finds the count at `0`,
+draws the core alone and leaves the count at `1`; arm 12's first pass then draws
+one pair, its new tip against the rest tip, and every later pass one more. The
+port's ramp is a tick's and reaches `0x100` on the last tick of its pass, so the
+exit's sample is a pass of its own wherever it falls (`TheederTrail::sample_pass`);
+taken as a live tip it never entered the ring, and the fan ran one sector short
+of retail's through the arm. The retract fans the count its pass opens on and
+drops it after the loop (`0x801F8BD4..0x801F8EA0`), so each tick of a pass draws
+that count (`TheederTrail::retract_pass`). Grade `disassembly` + `capture`.
+
+**The packets project through the last pass's view.** All four routines call the
+billboard projector `FUN_800195A8` from inside the module tick, which the action
+SM runs ahead of the frame's camera update, so the GTE still holds the matrix
+the previous pass drew through. Arm 12 turns its camera with the sweep, and the
+fan stands a pass of that turn behind the scene it is drawn over: projected
+through the drawn camera it sat a sector's width ahead of retail's on every
+frame. `World::theeder_draw_pose` keeps the pose the pass's module tick ran
+under, and the hosts project through the projector's port
+(`battle_trail::project_trail_point`), which hands back the point's
+ordering-table entry as retail's does. The prong routine reads that depth:
+each end is `1 + w` pixels thick either way, `w = (0x100 - z) >> 5` for an entry
+at most `0x100` (`0x801F823C..0x801F8280`), and the packet links at the two
+ends' average (`0x801F8340..0x801F8384`). Arm 9's shot stands at the creature's
+mouth, where both ends are inside that band, so the prongs are thick bolts
+crossing in front of the body; at the fixed one-pixel width, composited without
+a link, they were hairlines. On `--retail-steps` the `0x82` film reads `.998`
+against `.986`: arm 9 `.961` to `1.000`, arm 12 `.927` to `.988`, arm 13 `.970`
+to `.991`. Arm 12's first frame stays at `.85`: its one pair projects through
+arm 11's close shot, which the rest tip stands behind, and retail's frame holds
+a screen-wide wedge the port's projection does not reproduce. Grade
+`disassembly` + `capture`.
 
 Port: `seru_magic_ticks::theeder_tick` with `TheederFx`, sampled once per
 retail pass; both hosts build the primitives with `engine-ui::cast_theeder`
