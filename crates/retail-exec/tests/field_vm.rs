@@ -968,6 +968,9 @@ fn a_sound_cue_or_bgm_barrier_waits_as_retail_waits() {
         let mut port_calls: Vec<String> = w
             .take_sfx_ring_ops()
             .into_iter()
+            // The drainer's stream gate rides the ops while the pair is
+            // apart; it is no producer's call (`sfx_drain` holds it).
+            .filter(|op| *op != legaia_engine_system::sound_state::SfxRingOp::HoldDrain)
             .map(|op| match op {
                 legaia_engine_system::sound_state::SfxRingOp::Push(id) => format!("push {id}"),
                 legaia_engine_system::sound_state::SfxRingOp::SetLastDelay(d) => {
