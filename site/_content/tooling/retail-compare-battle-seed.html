@@ -786,6 +786,7 @@
       <tr><td>a monster melee, approach <code>0x14</code> through the strike loop <code>0x1E</code></td><td>the target, while it idles</td><td>the hit that stages its reaction has not landed</td></tr>
       <tr><td>a party strike ahead of the first swing&rsquo;s commit</td><td>the monster target</td><td>the commit that steps the attacker to its body pair has not run</td></tr>
       <tr><td>a monster cast&rsquo;s cast band <code>0x28..=0x2F</code></td><td>the party target, idling</td><td>the band stages nothing on the victim before the hit</td></tr>
+      <tr><td>the Spirit / Item band <code>0x3C..=0x3F</code></td><td>the target, idling</td><td>the band stages only the caster&rsquo;s commit clip until the flight hit&rsquo;s reaction (<code>0x801E19D8</code>)</td></tr>
       <tr><td>the strike loop <code>0x1E</code> with the first swing staged</td><td>the acting monster, idling</td><td>the idle runs from the end of its walk or close-in</td></tr>
     </tbody>
   </table>
@@ -799,6 +800,7 @@
     <li><strong>A monster melee&rsquo;s target.</strong> Nothing else in the action touches its loop: <code>battle_korb2_warhalf_strike</code>&rsquo;s Vahn is walked onto at idle cursor <code>0</code> on the displayed frame.</li>
     <li><strong>A party strike&rsquo;s monster target.</strong> <code>battle_ropeway_party_noa_sonic_javelin_open</code>&rsquo;s Orb, whose idle bob stood it a sphere&rsquo;s height off retail&rsquo;s: <code>.794</code> to <code>.854</code>.</li>
     <li><strong>A monster cast&rsquo;s party target.</strong> <code>battle_nilboa_aluru_v2_aluru_cannon_mid_cast</code>&rsquo;s Vahn, a close-up, <code>.874</code> to <code>.964</code>; <code>battle_deene_ironman_jagged_earth_mid_cast</code> <code>.871</code> to <code>.961</code>; <code>battle_tower_guardian_windhash_mid_cast</code> <code>.930</code> to <code>.997</code>.</li>
+    <li><strong>A Spirit / Item band&rsquo;s patient.</strong> <code>battle_nilboa_amethyst_heal_mid_cast</code>&rsquo;s Amethyst A under its twin&rsquo;s Heal, <code>.984</code> to <code>1.000</code>; the Spoon Hyper Heal stills rise too.</li>
   </ul>
   <p>Two boundaries were measured the other way, and are why the rule is no wider:</p>
   <ul class="bullets">

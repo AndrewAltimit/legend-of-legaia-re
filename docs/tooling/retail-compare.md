@@ -3066,7 +3066,12 @@ and a loop re-seated after it stands the body where the step never measured
 party target idling through the cast band `0x28..=0x2F`, which stages nothing
 on the victim before the hit (`battle_nilboa_aluru_v2_aluru_cannon_mid_cast`'s
 Vahn, a close-up, `.874` to `.964`; `battle_deene_ironman_jagged_earth_mid_cast`
-`.871` to `.961`, `battle_tower_guardian_windhash_mid_cast` `.930` to `.997`). So does the acting monster
+`.871` to `.961`, `battle_tower_guardian_windhash_mid_cast` `.930` to `.997`). So does the patient
+of a Spirit / Item band action `0x3C..=0x3F` while it idles: `0x3C` stages the caster's
+commit clip alone, `0x3D` and `0x3E` wait on that clip, and the first clip the band can
+stage on the target is the flight hit's reaction (`+0x1DC |= 4`, `0x801E19D8`)
+(`battle_nilboa_amethyst_heal_mid_cast`'s Amethyst A under its twin's Heal, `.984` to
+`1.000`; the Spoon Hyper Heal stills rise too). So does the acting monster
 idling in the strike loop `0x1E` with its first swing staged: the idle runs
 from the end of its walk or close-in.
 

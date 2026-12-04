@@ -1535,6 +1535,18 @@ impl RetailBattle {
                     && self.active_actor >= 3
                     && self.queued_category == 2
                     && (0x28..=0x2F).contains(&self.action_state);
+                // ... and the target of a Spirit / Item band action
+                // (`0x3C..=0x3F`) still idling: `0x3C` stages the caster's
+                // commit clip alone, `0x3D` / `0x3E` wait on that clip, and
+                // the first clip the band can stage on the target is the
+                // flight hit's reaction (`+0x1DC |= 4`, `0x801E19D8`), so a
+                // target on clip `0` has had nothing staged since its loop
+                // began (`battle_nilboa_amethyst_heal_mid_cast`'s Amethyst A,
+                // the patient of its twin's Heal).
+                let spirit_target_idle = clip == 0
+                    && slot == self.target_code
+                    && slot != self.active_actor
+                    && (0x3C..=0x3F).contains(&self.action_state);
                 // ... and a monster on its idle in the strike loop, with the
                 // first swing staged behind it: the idle runs from the end of
                 // the walk or close-in, whose passes the replay's clock does
@@ -1550,6 +1562,7 @@ impl RetailBattle {
                     || walking
                     || melee_target_idle
                     || cast_target_idle
+                    || spirit_target_idle
                     || summon_band_idle
                     || target_reaction
                     || (slot != self.active_actor && slot != self.target_code)
