@@ -581,6 +581,7 @@ impl World {
             })
             .count() as u32;
         let gw = gc::GroundedWorld {
+            action_state: self.battle_ctx.action_state,
             actors,
             party,
             parts: u32::from(parts),
@@ -590,6 +591,9 @@ impl World {
             } else {
                 u32::from(fc::HUD_PACKETS_NO_SURFACE)
             },
+            // The side-band applier's stage (`ctx[+0x276]`) with no clip
+            // holding its read back (`tick_sideband_token`).
+            side_band_read: self.battle_ctx.menu_open != 0 && self.audio.battle_xa_busy_frames == 0,
             walker: self.effect_walk_counts(),
             extra_cycles: self.battle.me_decode_cycles + wash,
         };
@@ -3729,6 +3733,71 @@ mod tests {
             &EffectWalkCounts::default(),
             dc::me_decode_cycles(15, 13),
         );
+        assert_eq!(w.battle.frame_work, with_me);
+        assert_eq!(w.battle.me_decode_cycles, 0, "the push takes it");
+    }
+
+    /// The grounded pricing takes the census's units in place of the fitted
+    /// leaves and ahead of the derived table, an art's decode in its cycles,
+    /// and records its terms whichever pricing the push took.
+    #[test]
+    fn the_grounded_pricing_replaces_the_census_work() {
+        use legaia_engine_battle_loop::derived_cost::{self as dc, DerivedUnits, PrimTally};
+        use legaia_engine_battle_loop::grounded_cost::{self as gc, GroundedCounts};
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        w.battle_ctx.action_state = 0x1E;
+        w.toggles.battle_poly_frame_cost = true;
+        let units = DerivedUnits {
+            prims: PrimTally {
+                tris_linked: 900,
+                tris_culled: 700,
+                quads_linked: 600,
+                path_cycles: 480_000,
+                groups: 130,
+                ..Default::default()
+            },
+            objects: 70,
+            bodies: 4,
+            body_objects: 60,
+            grid_cells: Some(117),
+            grounded: GroundedCounts {
+                draw_cycles: 52_000,
+                decode_cycles: 25_000,
+                shadow_builds: 4,
+                ghost_draws: 0,
+            },
+            ..Default::default()
+        };
+        w.note_linked_polys(2600);
+        w.note_derived_units(units);
+        w.push_frame_cost(None);
+        let off = w.battle.frame_work;
+        let (g, terms, world) = w
+            .battle
+            .grounded_diag
+            .expect("recorded with the toggle off");
+        assert_eq!(g, terms.hblanks());
+        assert_eq!((world.party, world.action_state), (3, 0x1E));
+        assert_eq!(terms.prims, 480_000);
+        assert_eq!(terms.decodes, 25_000);
+        assert_eq!(terms.builds, 4 * u64::from(gc::SHADOW_BUILD_CYCLES));
+        // The interrupts over the work: the frame's own and the first
+        // blank's at least.
+        assert_eq!(terms.irqs, gc::with_interrupts(terms.work()) - terms.work());
+        assert!(terms.irqs >= gc::FRAME_IRQ_CYCLES + gc::VBLANK_IRQ_CYCLES.0);
+        w.toggles.battle_grounded_frame_cost = true;
+        w.toggles.battle_derived_frame_cost = true;
+        w.push_frame_cost(None);
+        assert_eq!(w.battle.frame_work, g, "ahead of the derived table");
+        assert_ne!(w.battle.frame_work, off);
+        assert!((300..700).contains(&g), "{g}");
+        // An art's decode lands in the grounded work at its cycles.
+        w.battle.me_decode_cycles = dc::me_decode_cycles(15, 13);
+        w.push_frame_cost(None);
+        let (with_me, t, _) = w.battle.grounded_diag.unwrap();
+        assert_eq!(t.extra, dc::me_decode_cycles(15, 13));
         assert_eq!(w.battle.frame_work, with_me);
         assert_eq!(w.battle.me_decode_cycles, 0, "the push takes it");
     }

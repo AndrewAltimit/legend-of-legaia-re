@@ -282,16 +282,46 @@ pub const GRID_CYCLES: (u32, u32) = (151_860 + 2130, 332);
 pub const DRAW_TICKS_CYCLES: (u32, u32, u32) = (2814, 1249, 42);
 
 /// The actor tick pass `FUN_8002519C` with the per-actor tick
-/// `FUN_80047430` and everything under it but the move-VM parts: a frame, a
-/// seated battle actor and a party seat (the facial animator and the
-/// mesh-variant swap a seat under `3` runs). Rms `1.0` hblanks over the
-/// film states.
-pub const TICK_PASS_CYCLES: (u32, u32, u32) = (1479, 3337, 4560);
+/// `FUN_80047430` and everything under it but the move-VM parts: a seated
+/// battle actor and a party seat (the facial animator and the mesh-variant
+/// swap a seat under `3` runs), over the action state's fixed part
+/// ([`state_fixed_cycles`]). Rms `.9` hblanks over the film states.
+pub const TICK_PASS_CYCLES: (u32, u32) = (2923, 5020);
 /// The battle frame driver `FUN_80046A20` (the menu and action state
-/// machines, the status sweeps): a frame and a seated actor. Rms `2.1`
-/// hblanks, the widest of the fixed routines: its state machines' arms are
-/// priced at their mean.
-pub const DRIVER_CYCLES: (u32, u32) = (7830, 1574);
+/// machines, the status sweeps): a seated actor and a party seat, over the
+/// action state's fixed part. Rms `.9` hblanks; priced at one fixed part for
+/// every state it read `2.1`, the action state machine's arms costing from
+/// `1800` cycles (the capture band, whose module's own tick is not in the
+/// driver) to `19000` (state `0x0C`).
+pub const DRIVER_CYCLES: (u32, u32) = (1245, 900);
+
+/// The fixed part of the tick pass and of the frame driver on action state
+/// `state` (`ctx[+7]` as the frame opens), `(tick pass, driver)`: each
+/// routine's cycles on the film states' frames less its actors' and party
+/// seats' shares, by state; the strike's return `0x20` and the Done band
+/// `0x50` / `0x51` from states written inside six films (the library's
+/// `0x51` states stand before a cast, on an idle Done band). A state no
+/// state stands on takes the strike states' parts.
+pub const fn state_fixed_cycles(state: u8) -> (u32, u32) {
+    match state {
+        0x00 => (879, 1011),
+        0x0A => (907, 3540),
+        0x0C => (1736, 19_118),
+        0x1E => (3116, 6779),
+        0x1F => (3324, 6888),
+        0x20 => (2700, 7970),
+        0x28 => (1693, 12_941),
+        0x29 => (2182, 6229),
+        0x2B => (1991, 6703),
+        0x3C => (2015, 10_299),
+        0x3D => (2030, 5786),
+        0x50 => (1612, 9126),
+        0x51 => (1900, 8100),
+        0x6E => (1733, 6096),
+        0x70 => (339, 1772),
+        _ => (3116, 6779),
+    }
+}
 /// The actor render's five list walks `FUN_8001ADA4` outside the draws they
 /// call: a frame and a move-VM part's node at the draw (rms `1.6` hblanks).
 pub const LIST_WALK_CYCLES: (u32, u32) = (3299, 2162);
@@ -307,14 +337,27 @@ pub const PART_SPAWN_CYCLES: u32 = 2087;
 /// `VSync` its mark stands at: the ring entry less every part timed, on the
 /// unclamped frames.
 pub const FRAME_BASE_CYCLES: u32 = 10_500;
-/// The battle template's tick `FUN_8004DA00`: a packet it links, over a
-/// fixed part the line's intercept reads negative (the tick's own sweeps
-/// run shorter than a packet's mean on an empty HUD). Rms `.5` hblanks.
-pub const TEMPLATE_PACKET_CYCLES: u32 = 279;
-/// See [`TEMPLATE_PACKET_CYCLES`].
-pub const TEMPLATE_FIXED_CYCLES: i32 = -1450;
+/// The battle template's tick `FUN_8004DA00` by the packets it links: fixed,
+/// a packet, and more a packet past [`TEMPLATE_KNEE_PACKETS`] (a roster
+/// panel's numerals cost more than a plaque's glyphs). Rms `.23` hblanks
+/// over the film states' frames, `0..=211` packets; one price a packet read
+/// `.54`, a hblank under on an arts frame's two plaques.
+pub const TEMPLATE_CYCLES: (u32, u32, u32) = (1384, 231, 78);
+/// See [`TEMPLATE_CYCLES`].
+pub const TEMPLATE_KNEE_PACKETS: u32 = 85;
 /// The tick with nothing to link.
-pub const TEMPLATE_FLOOR_CYCLES: u32 = 665;
+pub const TEMPLATE_FLOOR_CYCLES: u32 = 735;
+
+/// The CD interrupts a frame takes while the side-band applier's stage
+/// `ctx[+0x276]` is up (the turn pick's read of the next seat's slot, which
+/// the Done band `0x51` waits out): the `--cd-trace` recordings of the arts
+/// films hold `363` such frames, `184` of them with sectors arriving (`4.6`
+/// interrupts a frame at `1.63` hblanks each, the data ready interrupt and
+/// its sector copy), the rest inside the read's seek. The mean over the
+/// stage, a frame: `2.33` interrupts, `3.8` hblanks. Recordings of two
+/// strikes with states inside their Done band read the same frames `8`
+/// hblanks over the interpreter's work plus the blanks' interrupts.
+pub const SIDE_BAND_READ_IRQ_CYCLES: u64 = 8160;
 
 /// The effect walker `FUN_801E0080`: its call, a first-pass sweep, a live
 /// child's step, its draw, a retired child's visit and each advance of its
@@ -333,18 +376,24 @@ pub const KIND4_QUAD_CYCLES: u32 = 223 + PRIM_BACK_EDGE_CYCLES;
 
 /// The interrupts a frame's ring entry holds besides its work, on
 /// PCSX-Redux: what the recording's entry runs over the interpreter's
-/// interrupt-free run of the same frame. `7.3` hblanks a frame, and `13` for
-/// each vertical blank that lands inside it: the first `251` hblanks into
-/// the window, each next `263` on (`526` library-state frames of the arts,
-/// strike and enemy films read `20` over with one blank inside and `33.4`
-/// with two, sd `2.7`; no frame's entry stands in `514..=526`).
-pub const FRAME_IRQ_CYCLES: u64 = 15_668;
-/// See [`FRAME_IRQ_CYCLES`].
-pub const VBLANK_IRQ_CYCLES: u64 = 27_902;
-/// The hblank the window's first vertical blank lands on, and the blanks'
-/// period.
-pub const FIRST_VBLANK_HBLANK: u64 = 251;
-/// See [`FIRST_VBLANK_HBLANK`].
+/// interrupt-free run of the same frame. A frame takes `9.3` hblanks of its
+/// own, `11` more once it reaches the first vertical blank of its window and
+/// `13` at each blank after it: over the library-state frames of the arts,
+/// strike and enemy films the entry runs `20.2` over the interpreter with
+/// one blank inside (`99` frames) and `33.4` with two (`253`, sd `2.7`),
+/// flat between the steps, and over every frame of those recordings no
+/// entry stands in `252..=262` or in `514..=526`: the two blanks land
+/// `252` and `514` hblanks into the window and their handlers take the
+/// gaps' widths. The level under the steps moves with the fight (`18.2` on
+/// the strikes' one-blank frames, `21.6` on the enemy casts'), which the
+/// table does not read: the blank's handler runs the sound driver's tick.
+pub const FRAME_IRQ_CYCLES: u64 = 19_960;
+/// See [`FRAME_IRQ_CYCLES`]: the first blank's handler, and a later one's.
+pub const VBLANK_IRQ_CYCLES: (u64, u64) = (23_609, 27_902);
+/// The hblanks into the window the first two vertical blanks land on, and
+/// the blanks' period after them.
+pub const VBLANK_HBLANKS: (u64, u64) = (252, 514);
+/// See [`VBLANK_HBLANKS`].
 pub const VBLANK_PERIOD_HBLANKS: u64 = 263;
 
 /// `hblanks` of PCSX-Redux's clock in cycles.
@@ -357,11 +406,20 @@ const fn cycles_of(hblanks: u64) -> u64 {
 pub fn with_interrupts(work: u64) -> u64 {
     let mut total = work + FRAME_IRQ_CYCLES;
     let mut n = 0;
-    while total >= cycles_of(FIRST_VBLANK_HBLANK + VBLANK_PERIOD_HBLANKS * n) {
-        total += VBLANK_IRQ_CYCLES;
+    loop {
+        let (at, handler) = match n {
+            0 => (VBLANK_HBLANKS.0, VBLANK_IRQ_CYCLES.0),
+            _ => (
+                VBLANK_HBLANKS.1 + VBLANK_PERIOD_HBLANKS * (n - 1),
+                VBLANK_IRQ_CYCLES.1,
+            ),
+        };
+        if total < cycles_of(at) {
+            return total;
+        }
+        total += handler;
         n += 1;
     }
-    total
 }
 
 /// What the scene host's census counts for this table beside
@@ -383,6 +441,8 @@ pub struct GroundedCounts {
 /// What the world counts for this table.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GroundedWorld {
+    /// The battle's action state as the frame opens (`ctx[+7]`).
+    pub action_state: u8,
     /// Seated battle actors (each one's tick `FUN_80047430`).
     pub actors: u32,
     /// Party seats among them.
@@ -394,6 +454,9 @@ pub struct GroundedWorld {
 
     /// Packets the template tick links.
     pub hud_packets: u32,
+    /// The side-band applier's stage is up: a data read is in flight
+    /// ([`SIDE_BAND_READ_IRQ_CYCLES`]).
+    pub side_band_read: bool,
     /// The walker's branches since the last priced pass.
     pub walker: crate::frame_clock::EffectWalkCounts,
     /// Cycles the caller holds of its own: an art commit's `"ME"` decode,
@@ -494,9 +557,12 @@ pub fn walker_cycles(w: &crate::frame_clock::EffectWalkCounts) -> u64 {
 
 /// The template tick for `packets` linked packets.
 pub fn template_cycles(packets: u32) -> u64 {
-    let c =
-        i64::from(packets) * i64::from(TEMPLATE_PACKET_CYCLES) + i64::from(TEMPLATE_FIXED_CYCLES);
-    c.max(i64::from(TEMPLATE_FLOOR_CYCLES)) as u64
+    if packets == 0 {
+        return u64::from(TEMPLATE_FLOOR_CYCLES);
+    }
+    u64::from(TEMPLATE_CYCLES.0)
+        + u64::from(packets) * u64::from(TEMPLATE_CYCLES.1)
+        + u64::from(packets.saturating_sub(TEMPLATE_KNEE_PACKETS)) * u64::from(TEMPLATE_CYCLES.2)
 }
 
 /// A census-priced battle frame on this table.
@@ -522,11 +588,12 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
             + c(u.weapon_trail_packets / 2, dc::TRAIL_BAND_CYCLES)
             + c(other_bands, dc::TRI_LINKED_CYCLES),
         floor: dc::floor_walk_cycles(u),
-        ticks: u64::from(TICK_PASS_CYCLES.0)
-            + c(w.actors, TICK_PASS_CYCLES.1)
-            + c(w.party, TICK_PASS_CYCLES.2)
-            + u64::from(DRIVER_CYCLES.0)
-            + c(w.actors, DRIVER_CYCLES.1),
+        ticks: {
+            let (tick, driver) = state_fixed_cycles(w.action_state);
+            u64::from(tick + driver)
+                + c(w.actors, TICK_PASS_CYCLES.0 + DRIVER_CYCLES.0)
+                + c(w.party, TICK_PASS_CYCLES.1 + DRIVER_CYCLES.1)
+        },
         lists: u64::from(LIST_WALK_CYCLES.0)
             + c(w.parts, LIST_WALK_CYCLES.1)
             + c(w.parts.saturating_sub(w.spawned), PART_TICK_CYCLES)
@@ -540,8 +607,15 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
         extra: w.extra_cycles,
         irqs: 0,
     };
+    // The read's interrupts stretch the frame like its work does, so a
+    // blank can land inside them.
     let work = t.work();
-    t.irqs = with_interrupts(work) - work;
+    let read = if w.side_band_read {
+        SIDE_BAND_READ_IRQ_CYCLES
+    } else {
+        0
+    };
+    t.irqs = with_interrupts(work + read) - work;
     t
 }
 
@@ -623,19 +697,21 @@ mod tests {
     fn a_blank_inside_the_frame_adds_its_step() {
         let hb = |h: u64| cycles_of(h);
         let own = FRAME_IRQ_CYCLES;
+        let (first, later) = VBLANK_IRQ_CYCLES;
         assert_eq!(with_interrupts(hb(100)), hb(100) + own);
         // Reaching the first blank with the frame's own interrupts in.
-        let near = hb(251) - own - 100;
+        let near = hb(252) - own - 100;
         assert_eq!(with_interrupts(near), near + own);
-        let over = hb(251) - own + 100;
-        assert_eq!(with_interrupts(over), over + own + VBLANK_IRQ_CYCLES);
-        // No entry stands in the gap the second blank opens.
-        for h in 480..560 {
+        let over = hb(252) - own + 100;
+        assert_eq!(with_interrupts(over), over + own + first);
+        // No entry stands in the gap either blank opens.
+        for h in 200..560 {
             let e = dc::hblanks(with_interrupts(hb(h)));
+            assert!(!(253..=261).contains(&e), "{h} -> {e}");
             assert!(!(515..=525).contains(&e), "{h} -> {e}");
         }
         let two = hb(600);
-        assert_eq!(with_interrupts(two), two + own + 2 * VBLANK_IRQ_CYCLES);
+        assert_eq!(with_interrupts(two), two + own + first + later);
     }
 
     #[test]
@@ -643,6 +719,17 @@ mod tests {
         let t = frame_terms(&DerivedUnits::default(), &GroundedWorld::default());
         assert_eq!(t.prims + t.dispatch + t.draws + t.grid, 0);
         assert_eq!(t.hud, u64::from(TEMPLATE_FLOOR_CYCLES));
-        assert!((18..28).contains(&t.hblanks()), "{}", t.hblanks());
+        // An arts frame's two plaques, a strike's HUD, a party-wide cast's.
+        assert_eq!(template_cycles(34), 1384 + 34 * 231);
+        assert_eq!(template_cycles(160), 1384 + 160 * 231 + 75 * 78);
+        let read = frame_terms(
+            &DerivedUnits::default(),
+            &GroundedWorld {
+                side_band_read: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(read.irqs, t.irqs + SIDE_BAND_READ_IRQ_CYCLES);
+        assert!((20..30).contains(&t.hblanks()), "{}", t.hblanks());
     }
 }

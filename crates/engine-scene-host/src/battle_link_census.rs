@@ -779,7 +779,8 @@ fn floor_clip_fates(
 type Bone = ([i16; 3], [i16; 3]);
 
 /// What a draw's decoded pose decides of its cost: the stream's objects
-/// (the pose's channels, or the drawn objects of a body with no stream),
+/// (the pose's channels up to the body's drawn `objects`, or all of those
+/// for a body with no stream),
 /// the non-zero angles on each axis (the draw composes an object's matrix
 /// with one rotation call an angle that is not zero), and the 12.4 cursor's
 /// low nibble as the decode reads it (`0` on a keyframe).
@@ -787,6 +788,11 @@ fn draw_pose_units(pose: Option<(&[Bone], u8)>, objects: u32) -> (u32, [u32; 3],
     let Some((bones, factor)) = pose else {
         return (objects, [0; 3], 0);
     };
+    // The draw and its decode walk the stream's objects (`[stream][0]`): a
+    // party member's pose holds channels past them (its `15` or `16`
+    // objects decode on the retail interpreter where the pose carries `17`
+    // or `19`), which are not among the draw's.
+    let bones = &bones[..bones.len().min(objects as usize)];
     let mut rotations = [0u32; 3];
     for (_, r) in bones {
         for (n, &a) in rotations.iter_mut().zip(r) {
@@ -1542,6 +1548,60 @@ mod tests {
         let near = tri(40.0, 0.2, [0.0, 0.0]);
         let t = tally_object(&near, None, false, &EYE, Faces::Both, false, &mut retail());
         assert_eq!((t.tris_culled, t.near_culled), (1, 1));
+    }
+
+    /// On the leaves' rules each primitive adds its own pass to the grounded
+    /// table's cycles: a kind-19 quad links at `223`, and under the
+    /// backdrop's word it runs the off-screen test (`319` on screen, `229`
+    /// off the right edge), each with its back edge.
+    #[test]
+    fn the_census_prices_each_primitive_on_its_path() {
+        use legaia_engine_battle_loop::grounded_cost::PRIM_BACK_EDGE_CYCLES as EDGE;
+        let retail = || LinkScratch {
+            retail_rules: true,
+            ..Default::default()
+        };
+        let on = quad_object(1000.0, 0.2, [0.0, 0.0]);
+        let t = tally_object(&on, None, false, &EYE, Faces::Both, false, &mut retail());
+        assert_eq!((t.quads_linked, t.groups), (1, 1));
+        assert_eq!(t.path_cycles, 223 + EDGE);
+        let t = tally_object(&on, None, false, &EYE, Faces::Both, true, &mut retail());
+        assert_eq!(t.path_cycles, 319 + EDGE, "linked past the test");
+        let right = quad_object(1000.0, 0.2, [1.5, 0.0]);
+        let t = tally_object(&right, None, false, &EYE, Faces::Both, true, &mut retail());
+        assert_eq!(t.quads_off_screen, 1);
+        assert_eq!(t.path_cycles, 139 + 2 * 45 + EDGE, "off the right edge");
+        // The float rules price nothing: the table reads the leaves' own.
+        let t = tally_object(
+            &on,
+            None,
+            false,
+            &EYE,
+            Faces::Both,
+            false,
+            &mut LinkScratch::default(),
+        );
+        assert_eq!(t.path_cycles, 0);
+    }
+
+    /// A draw's pose decides its stream's objects, the rotations it calls
+    /// and the decode's path.
+    #[test]
+    fn a_draws_pose_counts_its_angles() {
+        let bones: Vec<Bone> = vec![
+            ([0; 3], [0x100, 0, 0x1000]),
+            ([0; 3], [0, 0x20, 0x30]),
+            ([0; 3], [1, 1, 1]),
+        ];
+        // Two drawn objects: the third channel is not the draw's. An angle
+        // of a whole turn is zero.
+        assert_eq!(draw_pose_units(Some((&bones, 0x48)), 2), (2, [1, 1, 1], 4));
+        assert_eq!(
+            draw_pose_units(Some((&bones, 0x04)), 3).2,
+            0,
+            "on a keyframe"
+        );
+        assert_eq!(draw_pose_units(None, 5), (5, [0; 3], 0));
     }
 
     /// A sprite-arm node counts its own build, not the ring builder's.

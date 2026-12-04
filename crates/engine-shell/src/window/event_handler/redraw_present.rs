@@ -1239,7 +1239,7 @@ impl PlayWindowApp {
                     w.battle.grounded_diag.map_or_else(
                         || "-1,,".to_string(),
                         |(g, t, gw)| format!(
-                            "{g},{},{};{};{};{};{};{};{};{};{};{};{};{}",
+                            "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{}",
                             t.columns().map(|c| c.to_string()).join(";"),
                             gw.actors,
                             gw.party,
@@ -1252,7 +1252,8 @@ impl PlayWindowApp {
                             gw.walker.advances,
                             gw.walker.overruns,
                             gw.walker.drawn,
-                            gw.spawned
+                            gw.spawned,
+                            u8::from(gw.side_band_read)
                         )
                     )
                 )
