@@ -502,28 +502,16 @@ pub fn build_scene_glb_animated(
         "alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": true
     })];
     // One BLEND material per ABR rate in use, appended at its allocated
-    // index. The name is the importer's contract (core glTF cannot express
-    // additive/subtractive blending); the alpha only approximates the rate
-    // for plain viewers - mode 0 (B/2 + F/2) IS alpha blending at 0.5,
-    // mode 3 (B + F/4) reads about right at 0.25, and modes 1/2 have no
-    // alpha-blend equivalent at all, so they keep 0.5 as the least-bad
-    // stand-in. Importers keep BLEND out of the depth-writing opaque queue,
-    // which is what retail's coincident ABE scroll layers rely on.
+    // index (`gltf_color::semi_material`: the name is the importer's
+    // contract, the alpha only approximates the rate). Importers keep BLEND
+    // out of the depth-writing opaque queue, which is what retail's
+    // coincident ABE scroll layers rely on.
     let mut semi_sorted: Vec<(usize, u8)> = semi_mat_of.iter().map(|(&a, &i)| (i, a)).collect();
     semi_sorted.sort_unstable();
     for (mat_idx, abr) in semi_sorted {
         debug_assert_eq!(mat_idx, materials.len());
-        let alpha = if abr == 3 { 0.25 } else { 0.5 };
-        materials.push(json!({
-            "name": format!("legaia_semi_abr{abr}"),
-            "pbrMetallicRoughness": {
-                "baseColorTexture": { "index": 0 },
-                "baseColorFactor": [1.0, 1.0, 1.0, alpha],
-                "metallicFactor": 0.0, "roughnessFactor": 1.0
-            },
-            "extensions": { "KHR_materials_unlit": {} },
-            "alphaMode": "BLEND", "doubleSided": true
-        }));
+        let semi = gltf_color::semi_material(&materials[0], abr);
+        materials.push(semi);
     }
 
     // --- Morph-weight animation (one channel per node of a tracked mesh). ---

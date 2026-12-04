@@ -33,7 +33,10 @@
 //! palette indexing, so the page is baked into a **vertical palette atlas**:
 //! the page rendered once per distinct palette in use, stacked top to bottom,
 //! and each vertex's `V` is remapped into its palette's band. The result is one
-//! ordinary RGBA PNG + one material, with per-part colours preserved.
+//! ordinary RGBA PNG + one material, with per-part colours preserved. The
+//! semi-transparent (ABE) prims - a slime's shell, Orb's glow - take that
+//! material's `BLEND` twin for their ABR mode
+//! ([`crate::gltf_color::semi_material`]), so what they cover shows through.
 //!
 //! ## Shading
 //!
@@ -242,6 +245,9 @@ struct ObjectGeom {
     /// ([`crate::gltf_color::modulation_color`]).
     colors: Vec<[f32; 4]>,
     indices: Vec<u32>,
+    /// Per triangle of `indices`: its prim's ABR mode when it is
+    /// semi-transparent ([`gltf_color::semi_abr`]).
+    semi: Vec<Option<u8>>,
 }
 
 /// Partition the global mesh into per-object geometry, remapping vertex indices
@@ -276,7 +282,11 @@ fn partition_objects(
             uvs: Vec::new(),
             colors: Vec::new(),
             indices: Vec::new(),
+            semi: Vec::new(),
         });
+        geom.semi.push(gltf_color::semi_abr(
+            mesh.cba_tsb.get(tri[0] as usize).map_or(0, |ct| ct[1]),
+        ));
         for &gv in tri {
             let gv = gv as usize;
             if local_of[gv] == u32::MAX {
@@ -350,7 +360,7 @@ fn build_glb(
     let bands = used_palettes.len();
 
     let (mut images, mut textures, mut samplers) = (Vec::new(), Vec::new(), Vec::new());
-    let material = if let (Some(tex), true) = (tex, bands > 0) {
+    let base_material = if let (Some(tex), true) = (tex, bands > 0) {
         let atlas = bake_palette_atlas(tex, &used_palettes);
         let png = rgba_to_png(tex.width, TEXTURE_HEIGHT * bands, &atlas);
         let view = b.push_view(&png, None);
@@ -377,6 +387,10 @@ fn build_glb(
             "doubleSided": true
         })
     };
+
+    // Opaque prims on the base material, semi-transparent ones on its
+    // BLEND twin per ABR mode (`gltf_color::semi_material`).
+    let mut materials = gltf_color::MaterialSet::new(vec![base_material]);
 
     // --- Per-object geometry -> nodes + meshes. ---
     let objects = partition_objects(
@@ -410,10 +424,21 @@ fn build_glb(
             json!({ "POSITION": pos, "NORMAL": nrm })
         };
         attrs["COLOR_0"] = json!(col);
-        let idx = b.push_indices(&geom.indices);
-        meshes.push(json!({
-            "primitives": [{ "attributes": attrs, "indices": idx, "material": 0, "mode": 4 }]
-        }));
+        let mut by_material: std::collections::BTreeMap<usize, Vec<u32>> = Default::default();
+        for (tri, semi) in geom.indices.as_chunks::<3>().0.iter().zip(&geom.semi) {
+            by_material
+                .entry(materials.index(0, *semi))
+                .or_default()
+                .extend_from_slice(tri);
+        }
+        let primitives: Vec<Value> = by_material
+            .iter()
+            .map(|(&material, indices)| {
+                let idx = b.push_indices(indices);
+                json!({ "attributes": attrs, "indices": idx, "material": material, "mode": 4 })
+            })
+            .collect();
+        meshes.push(json!({ "primitives": primitives }));
         let mesh_index = meshes.len() - 1;
 
         // Base TRS from idle frame 0 for objects the idle pose drives.
@@ -451,7 +476,7 @@ fn build_glb(
         "scenes": [{ "nodes": [root_index] }],
         "nodes": nodes,
         "meshes": meshes,
-        "materials": [material],
+        "materials": materials.materials(),
         "accessors": b.accessors,
         "bufferViews": b.buffer_views,
         "buffers": [{ "byteLength": b.bin.len() }]
@@ -648,6 +673,40 @@ mod tests {
         let json: Value = serde_json::from_slice(&glb[20..20 + json_len]).unwrap();
         assert_eq!(json["asset"]["version"], "2.0");
         assert_eq!(json["meshes"].as_array().unwrap().len(), 1);
+    }
+
+    /// A semi-transparent prim (TSB bit 15, the TMD group's ABE) lands on a
+    /// BLEND material named for its ABR mode; the opaque one stays on
+    /// material 0. A slime's shell is the case: drawn opaque it hides the
+    /// ball inside.
+    #[test]
+    fn semi_transparent_prims_take_a_blend_material_per_abr() {
+        let semi = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT;
+        let tri = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let mesh = legaia_tmd::mesh::VramMesh {
+            positions: [tri, tri, tri].concat(),
+            uvs: vec![[0, 0]; 9],
+            cba_tsb: [[[0, 0]; 3], [[0, semi]; 3], [[0, semi | 3 << 5]; 3]].concat(),
+            indices: (0..9).collect(),
+            normals: vec![[0.0, 0.0, 1.0]; 9],
+            colors: vec![[legaia_tmd::legaia_prims::MODULATION_NEUTRAL; 3]; 9],
+        };
+        let glb = build_glb("t", &mesh, &[[0, 0]; 9], &[0; 9], &[0; 9], None, &[]);
+        let (root, _) = gltf_color::glb_probe::split(&glb).unwrap();
+        let mats = root["materials"].as_array().unwrap();
+        assert_eq!(mats.len(), 3);
+        assert!(mats[0].get("name").is_none());
+        assert_eq!(mats[1]["name"], "legaia_semi_abr0");
+        assert_eq!(mats[1]["alphaMode"], "BLEND");
+        assert_eq!(mats[1]["pbrMetallicRoughness"]["baseColorFactor"][3], 0.5);
+        assert_eq!(mats[2]["name"], "legaia_semi_abr3");
+        assert_eq!(mats[2]["pbrMetallicRoughness"]["baseColorFactor"][3], 0.25);
+        let prims = root["meshes"][0]["primitives"].as_array().unwrap();
+        let used: Vec<_> = prims
+            .iter()
+            .map(|p| p["material"].as_u64().unwrap())
+            .collect();
+        assert_eq!(used, [0, 1, 2]);
     }
 
     /// A monster's shading is its packet word blending the texture page, so

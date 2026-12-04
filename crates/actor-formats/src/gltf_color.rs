@@ -120,6 +120,97 @@ pub fn fill_color(c: [u8; 3]) -> [f32; 4] {
 /// not implement it falls back to the same material's PBR fields.
 pub const UNLIT_EXTENSION: &str = "KHR_materials_unlit";
 
+/// The ABR blend mode (TSB bits 5..=6) of a semi-transparent prim, or
+/// `None` for an opaque one. The mesh builders carry the TMD group's ABE
+/// bit in bit 15 of the per-vertex TSB word
+/// (`legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT`); every corner of a prim
+/// carries the same word.
+pub fn semi_abr(tsb: u16) -> Option<u8> {
+    (tsb & legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT != 0).then_some(((tsb >> 5) & 3) as u8)
+}
+
+/// The semi-transparent twin of an exported `material`, for the prims of
+/// ABR mode `abr`: named `legaia_semi_abr<N>`, `alphaMode: BLEND`, its
+/// base-colour alpha the rate core glTF can come nearest to.
+///
+/// Core glTF has only alpha blending. Mode 0 (`B/2 + F/2`) *is* alpha
+/// blending at 0.5 and mode 3 (`B + F/4`) reads about right at 0.25; modes
+/// 1 (`B + F`) and 2 (`B - F`) have no alpha-blend equivalent, so they keep
+/// 0.5 as the least-bad stand-in, and the material name is the contract an
+/// importer restores the real blend state from (the VRChat kit maps
+/// `abr1` / `abr3` onto an additive shader). BLEND also keeps the prims out
+/// of an importer's depth-writing opaque queue, so what they cover shows
+/// through - the ball inside a slime's shell.
+pub fn semi_material(material: &serde_json::Value, abr: u8) -> serde_json::Value {
+    let alpha = if abr & 3 == 3 { 0.25 } else { 0.5 };
+    let mut m = material.clone();
+    m["name"] = serde_json::json!(format!("legaia_semi_abr{}", abr & 3));
+    let pbr = &mut m["pbrMetallicRoughness"];
+    let mut factor = pbr["baseColorFactor"]
+        .as_array()
+        .map(|f| {
+            f.iter()
+                .map(|v| v.as_f64().unwrap_or(1.0))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_else(|| vec![1.0; 4]);
+    factor.resize(4, 1.0);
+    factor[3] *= alpha;
+    pbr["baseColorFactor"] = serde_json::json!(factor);
+    m["alphaMode"] = serde_json::json!("BLEND");
+    if let Some(o) = m.as_object_mut() {
+        o.remove("alphaCutoff");
+    }
+    m
+}
+
+/// The materials of one export, each an opaque base material or its
+/// [`semi_material`] twin for one ABR mode, allocated as the prims ask for
+/// them. Base material `0` is index 0; the others follow in first-use order.
+pub struct MaterialSet {
+    bases: Vec<serde_json::Value>,
+    keys: Vec<(usize, Option<u8>)>,
+}
+
+impl MaterialSet {
+    /// `bases[0]` takes index 0 whether or not a prim uses it.
+    pub fn new(bases: Vec<serde_json::Value>) -> Self {
+        Self {
+            bases,
+            keys: vec![(0, None)],
+        }
+    }
+
+    /// The material index for a prim drawn with base `base` and blend
+    /// `semi` ([`semi_abr`]).
+    pub fn index(&mut self, base: usize, semi: Option<u8>) -> usize {
+        let key = (base, semi);
+        match self.keys.iter().position(|k| *k == key) {
+            Some(i) => i,
+            None => {
+                self.keys.push(key);
+                self.keys.len() - 1
+            }
+        }
+    }
+
+    /// The base material index `material` was allocated for.
+    pub fn base_of(&self, material: usize) -> usize {
+        self.keys.get(material).map_or(0, |k| k.0)
+    }
+
+    /// The `materials` array, in index order.
+    pub fn materials(&self) -> Vec<serde_json::Value> {
+        self.keys
+            .iter()
+            .map(|&(base, semi)| match semi {
+                Some(abr) => semi_material(&self.bases[base], abr),
+                None => self.bases[base].clone(),
+            })
+            .collect()
+    }
+}
+
 /// Read an exported `.glb` back the way a viewer would.
 ///
 /// A kernel that runs and writes nothing is indistinguishable from one that

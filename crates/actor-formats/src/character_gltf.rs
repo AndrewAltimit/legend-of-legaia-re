@@ -65,6 +65,10 @@ struct ObjectGeom {
     /// Triangles whose prim is flat / gouraud vertex-coloured (material 1).
     /// Empty on the pure-textured path.
     flat_indices: Vec<u32>,
+    /// Per triangle of `indices` / `flat_indices`: its prim's ABR mode when
+    /// it is semi-transparent ([`gltf_color::semi_abr`]).
+    semi: Vec<Option<u8>>,
+    flat_semi: Vec<Option<u8>>,
 }
 
 /// Assemble the `.glb` for an assembled character + its animation bank.
@@ -206,8 +210,16 @@ pub fn build_character_glb_named(
             colors: Vec::new(),
             indices: Vec::new(),
             flat_indices: Vec::new(),
+            semi: Vec::new(),
+            flat_semi: Vec::new(),
         });
         let tri_textured = textured_vert(tri[0] as usize);
+        let semi = gltf_color::semi_abr(mesh.cba_tsb.get(tri[0] as usize).map_or(0, |ct| ct[1]));
+        if tri_textured {
+            geom.semi.push(semi);
+        } else {
+            geom.flat_semi.push(semi);
+        }
         for &gv in tri {
             let gv = gv as usize;
             if local_of[gv] == u32::MAX {
@@ -259,33 +271,60 @@ pub fn build_character_glb_named(
     // same bone, and both must be posed (and animated) by it.
     let mut object_node_for: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
     let mut child_nodes: Vec<usize> = Vec::new();
-    let mut any_flat = false;
+    // Material bases: 0 samples the atlas, 1 is the hybrid path's vertex
+    // colour; each has a BLEND twin per ABR mode its semi-transparent prims
+    // use (`gltf_color::semi_material`).
+    let mut materials = gltf_color::MaterialSet::new(vec![
+        json!({
+            "pbrMetallicRoughness": {
+                "baseColorTexture": { "index": 0 },
+                "metallicFactor": 0.0, "roughnessFactor": 1.0
+            },
+            "extensions": { "KHR_materials_unlit": {} },
+            "alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": true
+        }),
+        // The hybrid path's untextured body prims: plain vertex colour
+        // (COLOR_0 multiplies the white base factor).
+        json!({
+            "pbrMetallicRoughness": {
+                "baseColorFactor": [1.0, 1.0, 1.0, 1.0],
+                "metallicFactor": 0.0, "roughnessFactor": 1.0
+            },
+            "extensions": { "KHR_materials_unlit": {} },
+            "doubleSided": true
+        }),
+    ]);
     for geom in &objects {
         let pos = b.push_vec3(&geom.positions, Some(TARGET_ARRAY), true);
         let uv = b.push_vec2(&geom.uvs, Some(TARGET_ARRAY));
         let color = (!geom.colors.is_empty()).then(|| b.push_vec4(&geom.colors));
-        let mut prims: Vec<Value> = Vec::new();
-        if !geom.indices.is_empty() {
-            let idx = b.push_indices(&geom.indices);
-            let mut attrs = json!({ "POSITION": pos, "TEXCOORD_0": uv });
-            if let Some(color) = color {
-                attrs["COLOR_0"] = json!(color);
+        let mut by_material: BTreeMap<usize, Vec<u32>> = BTreeMap::new();
+        for (base, indices, semi) in [
+            (0, &geom.indices, &geom.semi),
+            (1, &geom.flat_indices, &geom.flat_semi),
+        ] {
+            for (tri, semi) in indices.as_chunks::<3>().0.iter().zip(semi) {
+                by_material
+                    .entry(materials.index(base, *semi))
+                    .or_default()
+                    .extend_from_slice(tri);
             }
-            prims.push(json!({
-                "attributes": attrs,
-                "indices": idx, "material": 0, "mode": 4
-            }));
         }
-        if !geom.flat_indices.is_empty() {
-            any_flat = true;
-            let idx = b.push_indices(&geom.flat_indices);
-            let mut attrs = json!({ "POSITION": pos });
+        let mut prims: Vec<Value> = Vec::new();
+        for (material, indices) in &by_material {
+            let idx = b.push_indices(indices);
+            let textured = materials.base_of(*material) == 0;
+            let mut attrs = if textured {
+                json!({ "POSITION": pos, "TEXCOORD_0": uv })
+            } else {
+                json!({ "POSITION": pos })
+            };
             if let Some(color) = color {
                 attrs["COLOR_0"] = json!(color);
             }
             prims.push(json!({
                 "attributes": attrs,
-                "indices": idx, "material": 1, "mode": 4
+                "indices": idx, "material": material, "mode": 4
             }));
         }
         meshes.push(json!({ "primitives": prims }));
@@ -387,26 +426,7 @@ pub fn build_character_glb_named(
     }
 
     // --- Assemble the JSON. ---
-    let mut materials = vec![json!({
-        "pbrMetallicRoughness": {
-            "baseColorTexture": { "index": 0 },
-            "metallicFactor": 0.0, "roughnessFactor": 1.0
-        },
-        "extensions": { "KHR_materials_unlit": {} },
-        "alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": true
-    })];
-    if any_flat {
-        // The hybrid path's untextured body prims: plain vertex colour
-        // (COLOR_0 multiplies the white base factor).
-        materials.push(json!({
-            "pbrMetallicRoughness": {
-                "baseColorFactor": [1.0, 1.0, 1.0, 1.0],
-                "metallicFactor": 0.0, "roughnessFactor": 1.0
-            },
-            "extensions": { "KHR_materials_unlit": {} },
-            "doubleSided": true
-        }));
-    }
+    let materials = materials.materials();
     let mut root = json!({
         "asset": { "version": "2.0", "generator": "legend-of-legaia-re character exporter" },
         "extensionsUsed": [gltf_color::UNLIT_EXTENSION],

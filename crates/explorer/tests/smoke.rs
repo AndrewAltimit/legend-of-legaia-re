@@ -417,6 +417,18 @@ fn real_disc_battle_actors_and_scene_textures() {
         redder > 100,
         "the ball shows through the shell: {redder} px"
     );
+    // The `.glb` carries the shell on a BLEND material too.
+    let glb = legaia_explorer::actors::monster_glb(&lib, 7).expect("slime glb");
+    let (root, _) = legaia_actor_formats::gltf_color::glb_probe::split(&glb).unwrap();
+    assert!(
+        root["materials"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["name"] == "legaia_semi_abr0" && m["alphaMode"] == "BLEND"),
+        "{}",
+        root["materials"]
+    );
     let glb = legaia_explorer::actors::character_glb(&lib, 0, [0; 5]).expect("character glb");
     assert_eq!(&glb[..4], b"glTF");
 
