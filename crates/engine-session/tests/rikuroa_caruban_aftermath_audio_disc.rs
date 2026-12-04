@@ -53,6 +53,11 @@ fn the_shatter_cue_plays_out_after_the_track_loads_over_its_bank() {
     // A cold entry clears the story; raise the flag and replay the entry
     // script, as the field init after the fight runs it.
     s.host.world.system_flag_set(CARUBAN_FOUGHT);
+    // The field init loads the record's side-band request with the scene
+    // (its poller loop runs until the pair is level), so the replay stands
+    // on the bank already acknowledged; the track still takes the swap's
+    // walk here, which is what puts its load behind the cue.
+    s.host.world.seat_side_band_request(2012);
     assert!(s.play_scene_record(1, 0), "replay rikuroa P1[0]");
     let audio = s.audio.clone().expect("audio enabled");
     let mut cue_at = None;
