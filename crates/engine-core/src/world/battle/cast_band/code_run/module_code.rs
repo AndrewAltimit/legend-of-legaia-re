@@ -75,6 +75,16 @@ impl World {
         let mut caster = self.cast_view(caster_slot);
         let mut victim = self.cast_view(victim_slot);
         let mut seat = self.cast_view(seat_slot);
+        // No creature is seated yet: the view stands on the words the
+        // installer `FUN_801F19EC` will leave (`+0x04 = -1` at `0x801F1D5C`,
+        // `+0x21C = 0` at `0x801F1E7C`), not on whatever the slot last held,
+        // so a store a seat arm makes behind its installer call reads as a
+        // change whatever it stores (PROT 0906's arm 4 hides with a colour
+        // word of `0`, which a stale slot may already hold).
+        if self.casting.summon_actor_slot.is_none() {
+            seat.present_04 = u32::MAX;
+            seat.render_flag = 0;
+        }
         let (mut caster_orig, mut victim_orig, mut seat_orig) = (caster, victim, seat);
         let mut run = CastModuleCodeRun {
             prot_entry: entry,
