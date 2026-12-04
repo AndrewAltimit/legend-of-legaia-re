@@ -154,6 +154,10 @@ pub struct BakaFight {
     /// Vsyncs the install's load still holds the cabinet; `0` when no load is
     /// in flight.
     pub(super) install_wait: i32,
+    /// Opponent installs this cabinet has held for: the first reads from
+    /// the attract card's head position, a later one from the tally's
+    /// ([`super::NEXT_OPPONENT_INSTALL_LOAD_VSYNCS`]).
+    pub(super) installs_held: u32,
     /// Vsyncs the all-clear fighter's load still holds the cabinet
     /// ([`super::CLEAR_FIGHTER_LOAD_VSYNCS`]); `0` when none is in flight.
     pub(super) clear_load_wait: i32,
@@ -308,6 +312,7 @@ impl BakaFight {
             held_edge: 0,
             install_load_hold: false,
             install_wait: 0,
+            installs_held: 0,
             clear_load_wait: 0,
             strike: None,
             rate_divisor: STRIKE_RATE_DIVISOR,

@@ -114,7 +114,7 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
 <section class="doc-section" id="the-baka-fighter-film" data-doc="the-baka-fighter-film">
   <h2>The Baka Fighter film</h2>
   <p><code>--set baka</code> from <code>minigame_baka_fighter_retail_attract</code>, START at vsync <code>30</code> and Cross every <code>20</code> vsyncs: the cabinet's state, its clocks, both fighters' HP, wins, chosen attacks and combo counters, and the <code>rand()</code> word, the cabinet's stream seated on the capture's (a harness seat). Map each side's <code>rand()</code> words to their index in the BIOS stream to read which exchange took which draw; the two sides then agree exchange for exchange through both rounds. The cue column reads one hit <code>0x09</code> an exchange on both sides, a drawn exchange included.</p>
-  <p class="hint">The cabinet's opponent install (state <code>0x1E</code>) blocks on its CD load for <code>26</code> vsyncs in the film and costs the port one; that is drive time, not game logic.</p>
+  <p class="hint">The cabinet's opponent install (state <code>0x1E</code>) blocks on its CD load for <code>26</code> vsyncs on the film's first rung and <code>30</code> on its later ones; that is drive time, not game logic. The retail and the film's port side hold it as long. The film also carries retail's frame-cost ring and drive word, which price each frame.</p>
 </section>
 
 <section class="doc-section" id="adding-a-minigame" data-doc="adding-a-minigame">

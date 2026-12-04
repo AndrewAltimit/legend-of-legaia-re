@@ -92,6 +92,10 @@ SETS = {
             ("combo0", 0x801DBFEC, "s32"), ("combo1", 0x801DC094, "s32"), ("rng", 0x80009010, "u32"),
             ("dt", 0x1F800393, "u8"), ("gframe", 0x8007B798, "u32"), ("held", 0x8007B850, "u16"),
             ("edge", 0x8007B874, "u16"),
+            # The frame driver's cost ring and its cursor, and the drive word
+            # the announcer's polls follow: retail's price of each frame.
+            ("ringcur", 0x8007B758, "u32"), ("drive", 0x8007BC20, "u32"),
+            *[(f"ring{i}", 0x80084098 + 2 * i, "s16") for i in range(16)],
         ],
         key=lambda r: None,
         song=lambda r: True,

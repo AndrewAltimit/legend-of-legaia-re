@@ -170,6 +170,14 @@ fn a_face_button_snaps_the_tally_to_its_end_state() {
     // The retail fast-forward latch (`_DAT_8007b874 & 0xf0` → `DAT_801dbf00`)
     // moves the whole remainder in one step.
     step(&mut world, PadButton::Square.mask());
+    // A press between two game ticks is held for the next: the frame in
+    // flight may span another vsync or two.
+    for _ in 0..3 {
+        if world.minigames.winnings == PRIZE {
+            break;
+        }
+        step(&mut world, 0);
+    }
     assert_eq!(
         world.minigames.winnings, PRIZE,
         "a face button snaps the whole remainder into the accumulator"

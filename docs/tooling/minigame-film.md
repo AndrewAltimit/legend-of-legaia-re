@@ -169,10 +169,13 @@ seated on the capture's, harness). Map each side's `rand()` words to their index
 in the BIOS stream to read which exchange took which draw; the two sides then
 agree exchange for exchange through both rounds. The cue column reads one hit
 `0x09` an exchange on both sides, a drawn exchange included. The cabinet's opponent install
-(state `0x1E`) blocks on its CD load for `26` vsyncs in the film; the port's
+(state `0x1E`) blocks on its CD load for `26` vsyncs in the film (`30` on a later rung); the port's
 retail-faithful mode, which the film runs, holds it as long, and the default
 loads at once.
 
+The retail words carry the frame driver's cost ring (`0x80084098`, its cursor
+`0x8007B758`) and the drive word `0x8007BC20`, so each retail frame's price and
+whether the announcer's polls loaded it read off the film.
 The engine side also writes `dt`, the step the next game frame runs on, which
 the driver pairs with retail's step byte, and `cost`, what the last frame stored
 in the cabinet's frame ring ([frame pacing](../subsystems/minigame-baka-fighter.md#frame-pacing)).

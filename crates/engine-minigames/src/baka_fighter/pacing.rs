@@ -111,21 +111,29 @@ pub const GHOST_PASS_WORK: u32 = 80;
 /// the ring stores. The front end's and the result screens' frames, which no
 /// library state stands in, are the ring entries of a PCSX-Redux film of the
 /// cabinet with the drive idle: the attract card `7` (the runner's too), the
-/// lineup's live select `280`, the select's wipe and pose `64`, the round setup
-/// `301`, the tally `119..163`, the NEXT GAME sheet `138`.
+/// lineup's setup and live select `280`, the select's close, wipe and pose
+/// `64`, the opponent install `301`, the round setup `150`, the tally
+/// `119..163`, the NEXT GAME sheet `138` and its hand-on `101`.
+///
+/// `state` is the state the frame opened in. The ring entry a frame stores is
+/// its arm's work, and an arm that stores the next state on its way out has
+/// still done its own: the film's first frame showing banner state `0x36`
+/// costs `441..493` under the line, state `0x35`'s price, not `0x36`'s
+/// `526..540`, and the frame that shows the round setup costs the install's
+/// `301` on a first round and the duel's `157` on a second.
 pub fn frame_work(state: u32, ghost_passes: u32) -> u32 {
     let base = match state {
-        cab::ST_SELECT_SETUP => 10,
-        cab::ST_SELECT | cab::ST_SELECT_DONE => 280,
-        cab::ST_SELECT_WIPE | cab::ST_SELECT_POSE | cab::ST_OPPONENT_INSTALL => 64,
+        cab::ST_SELECT_SETUP | cab::ST_SELECT => 280,
+        cab::ST_SELECT_DONE | cab::ST_SELECT_WIPE | cab::ST_SELECT_POSE => 64,
         s if cab::front_end(s) => 7,
-        cab::ST_ROUND_SETUP => 301,
-        cab::ST_ROUND_BANNER_A | cab::ST_ROUND_BANNER_B => 150,
+        cab::ST_OPPONENT_INSTALL => 301,
+        cab::ST_ROUND_SETUP | cab::ST_ROUND_BANNER_A | cab::ST_ROUND_BANNER_B => 150,
         cab::ST_ROUND_BANNER_C => 146,
         cab::ST_PERFECT => 163,
         cab::ST_TALLY => 119,
         cab::ST_TALLY_OUT => 136,
-        cab::ST_CHOICE | cab::ST_CHOICE_SECRET | cab::ST_NEXT_RUNG => 138,
+        cab::ST_CHOICE | cab::ST_CHOICE_SECRET => 138,
+        cab::ST_NEXT_RUNG => 101,
         _ => 165,
     };
     base + ghost_passes * GHOST_PASS_WORK
@@ -405,6 +413,28 @@ mod tests {
         p.end_frame(frame_work(cab::ST_CHOICE_SECRET, 0), 4);
         assert_eq!(p.step(), 4);
         assert_eq!(p.end_frame(138, 4), 4);
+    }
+
+    /// A frame is priced on the state it opened in. Under the round banner's
+    /// line the frame that leaves `0x35` for `0x36` costs `0x35`'s work, under
+    /// the step-3 line (`0x1FF`), so the step rises a frame later than the
+    /// state does - retail's first `0x36` frame runs two vsyncs, not three -
+    /// and the opponent install's own frame is the dear one, not the round
+    /// setup's.
+    #[test]
+    fn a_frame_costs_the_arm_it_opened_in() {
+        let mut p = BakaPacer::default();
+        p.cue_xa(0x48);
+        p.skip(4);
+        let c35 = p.frame_cost(frame_work(cab::ST_ROUND_BANNER_C, 0));
+        let c36 = p.frame_cost(frame_work(cab::ST_ROUND_BANNER_D, 0));
+        assert!((441..=493).contains(&c35), "{c35}");
+        assert!((526..=540).contains(&c36), "{c36}");
+        assert_eq!(step_of_cost(c35), 2);
+        assert_eq!(step_of_cost(c36), 3);
+        assert_eq!(frame_work(cab::ST_OPPONENT_INSTALL, 0), 301);
+        assert_eq!(step_of_cost(frame_work(cab::ST_ROUND_SETUP, 0)), 1);
+        assert_eq!(frame_work(cab::ST_SELECT_SETUP, 0), 280);
     }
 
     #[test]
