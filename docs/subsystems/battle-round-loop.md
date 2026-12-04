@@ -306,17 +306,31 @@ Victory timeline, measured on `rim_elm_gimard_victory` under PCSX-Redux (`script
 **The load is the drive's.** The `+0..+80` window is three CD waits and nothing else: the win-pose
 archive's stream (`ctx[+0x26B]`, the hold at `0x8004E5C0`), the hero's `monster.snd` clip
 (`FUN_8003E104` at `0x8004ECE4`, waited out by `FUN_8003DE7C(1)` at `0x8004ED4C`) and PROT 0889
-(`FUN_8001FC00(0x37B, 0xB, ..)` at `0x8004ED98`, waited out at `0x8004EDA8`). PCSX-Redux answers a
-seek at once, and its `80` vsyncs are the reads. Frame-stepped under Mednafen from
-`noa_levelup_fight_pre` (`scripts/mednafen/drive-timeline.py`), the `0x5A` store stands at vsync
-`368` and the results frame's cue `0x50` at `487`, `119` vsyncs: each wait opens on a seek of `21`,
-`19` and `19` vsyncs (`DriveStatus` `2`, from vsyncs `372`, `414` and `442`) ahead of reads of `14`,
-`5` and `21`, the archive landing at `407`. The port holds `VICTORY_LOAD_FRAMES` on PCSX-Redux's
-timing and `VICTORY_LOAD_FRAMES_SEEKING` on a console's or Mednafen's
-(`WorldToggles::battle_cd_timing`, `victory::victory_load_window`), so a player's results open `39`
-vsyncs later than a film's. One recording stands behind the seeking figure, and the seeks' length
-follows where the head stood, so another fight's can differ by a few vsyncs. Grade `disassembly`
-(what the hold is made of) + `capture` (its length, one sample a drive).
+(`FUN_8001FC00(0x37B, 0xB, ..)` at `0x8004ED98`, waited out at `0x8004EDA8`). The cause word
+`_DAT_8007BD2C` names the wait a pass stands in (`0`, `2`, `4`), so its run lengths price each:
+
+| Recording | Cause `0` (the stream, then phase 0's pass) | Cause `2` (the voice clip) | Cause `4` (PROT 0889) | Signal to results |
+|---|---|---|---|---|
+| PCSX-Redux, two vsyncs a pass, five end films | `30` | `16` or `18` | `34` | `80` or `82` |
+| PCSX-Redux, three a pass, two end films | `33` | `18` and `21` | `33` | `84` and `87` |
+| Mednafen, `noa_levelup_fight_pre` | `44` | `28` | `45` | `117` |
+| Mednafen, `party_battle_gobu_gobu` played on by Cross taps | `44` | `28` | `45` | `117` |
+| Mednafen, `rim_elm_gimard_seru_capture_before` | `44` | `26` | `44` | `114` |
+
+PCSX-Redux answers a seek at once, and its figures are the reads; the voice wait follows the
+clip (Vahn's `0x12` reads `16`, his `0x14` and Gala's `0x11` `18`, Noa's `0x12` `21` at three a
+pass). Under Mednafen each wait opens on a seek of `19` to `23` vsyncs (`DriveStatus` `2`) ahead
+of its read (`scripts/mednafen/drive-timeline.py --end-out`, frame-stepped; `--tap KP_2:24` plays
+a state parked on a menu to its win). The same
+`noa_levelup_fight_pre` recording reads `119` from the `0x5A` store to the results frame's cue
+`0x50`, two vsyncs ahead of the signal and one behind the frame. The port holds
+`VICTORY_STREAM_FRAMES` to the pass that drops the request, runs phase 0 on the next and opens the
+results `VICTORY_REST_FRAMES` past it on PCSX-Redux's timing (`28`, `50`), and the `_SEEKING`
+figures on a console's or Mednafen's (`41`, `73`; `WorldToggles::battle_cd_timing`,
+`victory::victory_load_window`), so a player's results open `37` vsyncs later than a film's.
+The seeks' length follows where the head stood and the voice wait follows the clip, so a fight's
+hold can differ from the port's by a few vsyncs. Grade `disassembly` (what the hold is made of) +
+`capture` (its length).
 
 **The level-up jingle keys a vsync after the results frame.** A key-on census from
 `rim_elm_gimard_victory` with Vahn's cumulative EXP set one short of his threshold
@@ -339,11 +353,51 @@ The frame driver's exit gate reads the phase before the sequencer adds to it (`0
 A PCSX-Redux run of a granted flee off `battle_menu_rugi_barra_retail` (step `2`) reads TR.z `7786` after the roll's pass (`0x2000 - 64 - 342`), `406` less a pass through the wait, `0` for the four passes the yaw still walks, then `64` less a pass, `128` on the teardown's pass.
 The port takes the pull on the camera step under the escape shot (`run_band_eye_z_pull`, `escape_exit_eye_z_pull`, `BattleCamera::step_once`); the run band's and the sequencer's arms each have a retail-exec differential. The roll, the flee staging and the shot's snap are `0x64`'s own (`jal 0x801E791C` at `0x801E57C8`, `BattleActionHost::roll_escape`), three passes after the command's dispatch, and its two `rand()` draws fall there. Grade `disassembly` + `capture`.
 
+**A flee's exit waits out the teardown read.** The frame driver's exit gate has a second half: with
+the phase halfword at `0x43` or over it reads the still-loading byte `ctx[+0xB]`, and while that is
+set it stores `0x42` back and runs the frame (`0x80046DC0..0x80046DD4`), whose sequencer pass adds
+the step again. The byte is the [teardown staging](minigame-muscle-dome.md#what-arms-the-load)'s:
+the escape arm frees the enemy buffers and ticks the staged load of PROT 0978 once a pass
+(`ctx[+0xC]` `1 -> 2`, `0x8004E64C..0x8004E6E4`). A won fight runs the same read under its results
+hold (`ctx[+0xB]` set for `179` to `191` vsyncs from six vsyncs past the results frame on five
+PCSX-Redux end films), so its fade is never held. A flee has no hold over it: an end film of a
+granted flee off `battle_menu_rugi_barra_retail` reads the byte set from `2` vsyncs past the signal
+to `192` past it, the halfword pinned at `0x44` / `0x45` from `66`, and game mode `2` on the next
+pass, `195` vsyncs past the signal, the screen black from the fade's end. The port holds a flee's
+exit the same way where it keeps retail's load holds (`VictorySequence::teardown_load_left`,
+`ESCAPE_TEARDOWN_FRAMES`; `WorldToggles::skip_load_holds` leaves on the fade, as the port's instant
+loads do everywhere), and `16` vsyncs longer on a seeking drive, the surplus a Mednafen win's
+staging runs over PCSX-Redux's (not measured on a flee). A party wipe arms no staging (`ctx[+0xC]`
+stays `0`). Grade `disassembly` + `capture`.
+
+**The results take no input.** The sequencer's results arm reads no pad word: the hold `gp+0xA54`
+counts the frame step to `0x100` and the fade's gate tests the hold, `ctx[+0xB]`, the phase and
+`ctx[+0xC]` (`0x8004F770..0x8004F7B0`). Three end films of `rim_elm_gimard_victory` - no input,
+Cross tapped every twenty vsyncs from the signal, Cross held throughout - read the same length in
+every state on retail and on the port (results hold `256`, exit fade `66`, return load `424`). A
+level-up adds its window and the jingle `0x50` on the results frame and no time:
+`garmel_levelup_vahn` runs `garmel_vahn_tornado_flame_kill`'s lengths. The only pad read is phase
+0's pose select below. The hold itself runs two or three vsyncs over the port's `254`, where
+retail's passes take three and four vsyncs while the windows glide in and the port's step stays `2`.
+Grade `disassembly` + `capture`.
+
 **The pose actor** is `ctx[+0x13]`, the acting slot, so the member who finished the fight poses.
 The sequencer reads it at entry (`lbu s8,0x13(a0)` at `0x8004E5A4`, `a0 = *0x8007BD24`, the battle context), and the action SM's victory arm is its last writer: `FUN_801E295C` runs with `s5 = ctx + 0x11` (`0x801E2994`), so the arm's `sb v1,0x2(s5)` stores (`0x801E66EC`, `0x801E6740`, `0x801E6760`) land on `ctx[+0x13]` - the re-pick of a downed finisher and the Songi seats below.
 The three-member `noa_levelup_banner` capture reads `ctx[+0x13] == 0` with seat 0 carrying the staged pose: Vahn finished that fight. `battle_jou_gala_finisher_results_retail` and `battle_jou_noa_finisher_hold_retail` read `2` and `1` on wins Gala and Noa finished, each posing. The pose id comes from the SCUS table at `0x800788A0` through the HP-quarter tier, aged by the round count and forced weak by the `0x107B` status mask (`engine-battle::victory::victory_pose_tier` / `victory_pose_column`). Two overrides follow the pick and its two `rand()` draws:
 
 **The pick waits out the stream hold.** The sequencer returns from its head while the side-band request `ctx[+0x26B]` is up (`0x8004E5C0..0x8004E638`), so phase 0 - the pick and its two `rand()` draws, the voice stream, the framing depth - runs on the first pass after the win-pose archive has landed, and every pass of the hold has drawn the battle pass's own word first. A retail Muscle Dome leg enters `0x5A`, holds sixteen passes, and stores its pose at `gp+0xA4C` on the seventeenth *(capture)*. The port picks there too (`World::run_victory_phase_zero`); picking as the signal rose, it drew the pick sixteen words early and posed `0x11` where retail posed `0x14`.
+
+**The request drops behind the sequencer.** The frame driver runs the sequencer ahead of the loader
+step that lands the stream (`0x800470E4`, then `FUN_800520F0`), so the pass the archive lands in has
+already returned from the sequencer's head and phase 0 runs on the pass after it. End films read the
+request down on the pass `28` vsyncs past the signal and the pose stored at `30` at two vsyncs a
+pass, and down at `30` and stored at `33` at three: the archive lands between `27` and `28` vsyncs
+in, and the pick waits for the next pass's head. The port keeps the request as its own bit
+(`VictorySequence::stream_cleared`), dropped at the tail of the first pass the stream's length into
+the hold, and counts the two waits phase 0 starts from the pick's pass. Testing the hold's vsync
+count instead picked on the dropping pass at three vsyncs a pass, one pass and one `rand()` word
+early: the Gaza 2 film posed `0x13` on retail and `0x11` on the port. *(capture + the frame driver's
+order)*
 
 - **Held buttons** (`0x8004EAF4..0x8004EB8C`): with Start held in the per-frame mask `_DAT_8007B850`, Up / Left / Down / Right / L1 / L2 pick `0x11..=0x16`, R1 + Cross + Select together `0x17` and R2 `0x18`, the last one held winning (`victory_pose_pad_select`). The masks are packed-layout (Start is `0x0800`), and the engine's pump keeps the raw layout, so the World packs the held word before the select reads it (`pad::retail_packed`).
 - **Songi** (`0x8004EB90..0x8004EBAC`): a first monster id `gp+0x9F4` (`0x8007BD0C`) of `0xB3` or `0xB4` forces `0x17` (`victory_pose_formation_override`).

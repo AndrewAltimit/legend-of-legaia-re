@@ -31,16 +31,23 @@ pub const VICTORY_STREAM_FRAMES: u16 = 28;
 /// (`FUN_8003E104` at `0x8004ECE4`, waited out by `FUN_8003DE7C(1)` at
 /// `0x8004ED4C`) and PROT 0889 (`FUN_8001FC00(0x37B, 0xB, ..)` at
 /// `0x8004ED98`, waited out at `0x8004EDA8`). Frame-stepped under Mednafen
-/// from `noa_levelup_fight_pre` (`scripts/mednafen/drive-timeline.py`), the
-/// `0x5A` store stands at vsync `368` and the results frame's cue `0x50` at
-/// `487`: three seeks of `21`, `19` and `19` vsyncs (`DriveStatus` `2`), each
-/// ahead of its read, where PCSX-Redux's drive answers a seek at once.
-pub const VICTORY_LOAD_FRAMES_SEEKING: u16 = 119;
+/// (`scripts/mednafen/drive-timeline.py --end-out`), the results frame
+/// stands `117` vsyncs past the end signal from `noa_levelup_fight_pre` and
+/// from `party_battle_gobu_gobu` (played to its win on Cross taps), and
+/// `114` from `rim_elm_gimard_seru_capture_before`: each wait opens on a seek
+/// of `19` to `23` vsyncs (`DriveStatus` `2`), where PCSX-Redux's drive
+/// answers a seek at once. The cause word `_DAT_8007BD2C` reads `0` for
+/// `44` vsyncs on all three, `2` for `28`, `28` and `26`, `4` for `45`, `45`
+/// and `44`. This is the hold at two vsyncs a pass:
+/// [`VICTORY_STREAM_FRAMES_SEEKING`], the pass that drops the request, the
+/// pick's pass and [`VICTORY_REST_FRAMES_SEEKING`].
+pub const VICTORY_LOAD_FRAMES_SEEKING: u16 = 117;
 
-/// [`VICTORY_STREAM_FRAMES`] on a drive that takes time to seek: the same
-/// recording's first read, the archive's, lands `39` vsyncs after the `0x5A`
-/// store (the seek from vsync `372`, the read `393..407`).
-pub const VICTORY_STREAM_FRAMES_SEEKING: u16 = 39;
+/// [`VICTORY_STREAM_FRAMES`] on a drive that takes time to seek: the three
+/// Mednafen recordings read the request `ctx[+0x26B]` down `42` vsyncs past
+/// the signal, on the pass after the one `40` past it, and the pose stored
+/// on the next (`44`).
+pub const VICTORY_STREAM_FRAMES_SEEKING: u16 = 41;
 
 /// The load hold and the head of it the side-band request stays raised for,
 /// `(load, stream)`, on a drive that seeks in time (`seeking`: a console's or
@@ -64,9 +71,9 @@ pub fn victory_load_window(seeking: bool) -> (u16, u16) {
 pub const VICTORY_REST_FRAMES: u16 = VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES - 2;
 
 /// [`VICTORY_REST_FRAMES`] on a drive that takes time to seek: each wait
-/// opens on its seek.
-pub const VICTORY_REST_FRAMES_SEEKING: u16 =
-    VICTORY_LOAD_FRAMES_SEEKING - VICTORY_STREAM_FRAMES_SEEKING - 2;
+/// opens on its seek. The three Mednafen recordings run `73`, `73` and `70`
+/// vsyncs from the pose's pass to the results frame.
+pub const VICTORY_REST_FRAMES_SEEKING: u16 = 73;
 
 /// [`VICTORY_REST_FRAMES`] for the drive ([`victory_load_window`]).
 pub fn victory_rest_window(seeking: bool) -> u16 {

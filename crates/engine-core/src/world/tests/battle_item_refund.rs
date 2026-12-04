@@ -48,7 +48,8 @@ fn bag_after_win(setup: impl FnOnce(&mut World)) -> u8 {
 }
 
 /// The load hold is three CD waits, so a drive that takes time to seek holds
-/// it longer: `119` vsyncs under Mednafen where PCSX-Redux's takes `80`.
+/// it longer: `117` vsyncs under Mednafen where PCSX-Redux's takes `80`, at
+/// two vsyncs a pass.
 #[test]
 fn the_victory_load_hold_follows_the_drive() {
     use legaia_engine_battle_loop::frame_clock::CdTiming;
@@ -83,8 +84,8 @@ fn the_victory_load_hold_follows_the_drive() {
     // the two waits it starts run from there: one vsync under the measured
     // hold, which is two vsyncs a pass (the pick a pass of two later).
     assert_eq!(held(CdTiming::PcsxRedux), World::VICTORY_LOAD_FRAMES - 1);
-    assert_eq!(held(CdTiming::Mednafen), 118);
-    assert_eq!(held(CdTiming::Console), 118);
+    assert_eq!(held(CdTiming::Mednafen), 115);
+    assert_eq!(held(CdTiming::Console), 115);
 }
 
 #[test]
