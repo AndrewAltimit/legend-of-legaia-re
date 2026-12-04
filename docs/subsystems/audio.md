@@ -4410,8 +4410,10 @@ that in the render the channel reads:
 | `v0_1_tetsu_dialogue_accept` | `2016` | `0.998` | `+0.00` dB |
 
 The same track reads `0.999` in `mei_house_inside` and `menu_status_town`, where no emitter
-sounds. The plain `track` rows of these states keep the river's energy (`0.78` to `0.98`,
-`+0.2` to `+1.7` dB): they guard the score's place, not its sound.
+sounds. The plain track score of these states keeps the river's energy (`0.78` to `0.98`,
+`+0.2` to `+1.7` dB), so it says where the score stands and not how it sounds: the driver
+writes it as `place_corr` / `place_level`, prints it under `--check` and never counts it a
+drop, and the state's ratchet is its `emitter` row.
 
 The engine's own river differs from retail's only in where its loop stands. Recorded from the
 seeded `rimelm_npc_press_tetsu` (the capture child's mix from its still's tick, `LEGAIA_DIAG_AUDIO_WAV_FROM_TICK`, music bus silent) and

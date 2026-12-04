@@ -18,7 +18,10 @@ Two channels per state:
            SPU subtracted: the CD input against the channel through the port's
            rate converter and cue gain. Rate, level and waveform; not the start.
     emitter  the track channel with the state's own cue voices resumed into it:
-           a looping positional emitter holds its voices for the whole recording
+           a looping positional emitter holds its voices for the whole recording.
+           It is such a state's ratchet; its plain track score is kept as
+           `place_corr` / `place_level`, where the score stands under the
+           emitter's energy, printed by `--check` and never a drop
     cast   the track channel with the engine's own cues mixed in: the fight
            seeded into a battle state by the retail comparison corpus's child,
            its mix recorded from the seed's gate on with the music bus silent
@@ -780,6 +783,12 @@ def main() -> int:
         )
         results[label] = {"track_corr": s["corr_median"], "track_level": s["level_db"]}
         if label in EMITTER_STATES:
+            # An emitter sounds through the whole recording and the track
+            # render holds none of it, so the plain track score reads the
+            # emitter's energy as a loss: it says where the score stands
+            # (`place_*`, reported and never ratcheted), and the state's
+            # ratchet is the emitter channel.
+            results[label] = {"place_corr": s["corr_median"], "place_level": s["level_db"]}
             e = max(
                 (score(exe, ["--label", label, "--pass", p, "--cue-voices"], wav, seconds * 44100,
                        work / f"{label}.emitter.json")
@@ -892,7 +901,9 @@ def main() -> int:
         for label, chans in rounded.items():
             for c, v in chans.items():
                 was = base.get(label, {}).get(c)
-                if was is None:
+                if c.startswith("place_"):
+                    print(f"[place] {label}.{c}={v}" + ("" if was is None else f" (was {was})"))
+                elif was is None:
                     print(f"[new] {label}.{c}={v}")
                 elif c.endswith("corr") and v < was - CORR_SLACK:
                     drops.append(f"{label}.{c}: {was} -> {v}")
