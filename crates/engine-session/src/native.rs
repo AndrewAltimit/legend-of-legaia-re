@@ -423,6 +423,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             &mut toggles.battle_derived_frame_cost,
         ),
         (
+            "LEGAIA_BATTLE_GROUNDED_FRAME_COST",
+            &mut toggles.battle_grounded_frame_cost,
+        ),
+        (
             "LEGAIA_FIELD_COST_PLACED_WALK",
             &mut toggles.field_cost_placed_walk,
         ),

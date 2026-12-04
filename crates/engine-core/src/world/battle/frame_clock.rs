@@ -110,6 +110,7 @@ impl World {
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
         let mut diag = None;
+        let mut grounded_diag = None;
         let mut leaf_terms = (-1i16, 0u16, 0i16);
         let census = if window_source {
             self.battle
@@ -282,8 +283,12 @@ impl World {
                 let (w, line) = (w.saturating_add(wash_work), line.saturating_add(wash_work));
                 // Both pricings of this census for the recorder, whichever
                 // one the push takes (`BattleState::price_diag`).
+                let mut grounded = None;
                 if let Some(units) = self.battle.derived_units {
                     diag = Some((w, self.derived_battle_terms(&units, wash)));
+                    let (t, gw) = self.grounded_battle_terms(&units, wash, leaf_terms.0);
+                    grounded = Some(t.hblanks());
+                    grounded_diag = Some((t.hblanks(), t, gw));
                 }
                 // Under the derived pricing the census's units are priced
                 // from retail's instruction counts instead, the wash an
@@ -295,8 +300,12 @@ impl World {
                 match (
                     self.toggles.battle_derived_frame_cost,
                     self.battle.derived_units,
+                    grounded.filter(|_| self.toggles.battle_grounded_frame_cost),
                 ) {
-                    (true, Some(units)) => {
+                    // The grounded table, retail's own routines on the
+                    // frame's own paths, interrupts in.
+                    (_, _, Some(g)) => (g, line),
+                    (true, Some(units), _) => {
                         let d = self.derived_battle_work(&units, wash);
                         (d, line)
                     }
@@ -308,6 +317,8 @@ impl World {
             let n = self.battle.price_diag.map_or(0, |p| p.0) + 1;
             self.battle.price_diag = Some((n, leaf, derived, terms));
             self.battle.leaf_terms_diag = leaf_terms;
+            self.battle.grounded_diag = grounded_diag;
+            self.battle.parts_priced = self.battle_frame_load().0;
         }
         // A command surface's frame draws the surface's own windows, rows
         // and cursors through the battle template's tick (`FUN_8004DA00`),
@@ -336,7 +347,9 @@ impl World {
         // The art commits' `"ME"` decodes, which link nothing. The derived
         // work holds its own (`derived_battle_work`).
         let me_decode = std::mem::take(&mut self.battle.me_decode_work);
-        let derived = self.toggles.battle_derived_frame_cost && self.battle.derived_units.is_some();
+        let derived = (self.toggles.battle_derived_frame_cost
+            || self.toggles.battle_grounded_frame_cost)
+            && self.battle.derived_units.is_some();
         self.battle.me_decode_cycles = 0;
         let with_me = |w: u16| {
             if derived {
@@ -532,6 +545,55 @@ impl World {
             dc::frame_hblanks(units, u32::from(parts), &walker, extra),
             dc::frame_terms(units, u32::from(parts), &walker, extra),
         )
+    }
+
+    /// A battle frame priced on the grounded table
+    /// (`legaia_engine_battle_loop::grounded_cost`): the census's units and
+    /// path cycles, the seated actors and party seats the fixed routines
+    /// walk, the live move-VM parts, the walker's branches, the HUD's
+    /// packets (`hud_packets`, negative where the census holds no surface
+    /// count: a strike's HUD), the pass's `"ME"` decodes and the scanline
+    /// wash.
+    fn grounded_battle_terms(
+        &self,
+        units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
+        wash: bool,
+        hud_packets: i16,
+    ) -> (
+        legaia_engine_battle_loop::grounded_cost::GroundedTerms,
+        legaia_engine_battle_loop::grounded_cost::GroundedWorld,
+    ) {
+        use legaia_engine_battle_loop::frame_clock as fc;
+        use legaia_engine_battle_loop::grounded_cost as gc;
+        let (parts, _) = self.battle_frame_load();
+        let wash = if wash {
+            u64::from(fc::SCANLINE_WASH_WORK) * 2152
+        } else {
+            0
+        };
+        let party = u32::from(self.party.party_count);
+        let actors = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(i, a)| {
+                a.tmd_binding.is_some() && (a.battle_monster_id.is_some() || (*i as u32) < party)
+            })
+            .count() as u32;
+        let gw = gc::GroundedWorld {
+            actors,
+            party,
+            parts: u32::from(parts),
+            spawned: u32::from(parts.saturating_sub(self.battle.parts_priced)),
+            hud_packets: if hud_packets >= 0 {
+                hud_packets as u32
+            } else {
+                u32::from(fc::HUD_PACKETS_NO_SURFACE)
+            },
+            walker: self.effect_walk_counts(),
+            extra_cycles: self.battle.me_decode_cycles + wash,
+        };
+        (gc::frame_terms(units, &gw), gw)
     }
 
     fn derived_battle_work(

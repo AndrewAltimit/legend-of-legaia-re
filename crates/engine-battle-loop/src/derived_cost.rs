@@ -458,6 +458,12 @@ pub struct PrimTally {
     /// order, and by fate (linked, off screen, culled): what a per-leaf price
     /// reads. A kind the table lacks is left out.
     pub leaves: [[u32; 3]; 10],
+    /// Every primitive's loop pass at the path it takes through its leaf,
+    /// back edge in, in cycles ([`crate::grounded_cost::leaf_pass_cycles`]):
+    /// the grounded table's count, filled on the leaves' own rules.
+    pub path_cycles: u32,
+    /// The primitive groups the dispatcher walked.
+    pub groups: u32,
 }
 
 /// The row of [`LEAF_COSTS`] that runs a primitive of `kind` (the group flags
@@ -476,6 +482,8 @@ impl PrimTally {
     pub fn add(&mut self, o: &Self) {
         self.near_culled += o.near_culled;
         self.near_tris += o.near_tris;
+        self.path_cycles += o.path_cycles;
+        self.groups += o.groups;
         for (a, b) in self.leaves.iter_mut().zip(o.leaves.iter()) {
             for (x, y) in a.iter_mut().zip(b.iter()) {
                 *x += y;
@@ -555,6 +563,9 @@ pub struct DerivedUnits {
     /// kept side of the floor, and those the floor cuts.
     pub floor_clip_kept: u32,
     pub floor_clip_cut: u32,
+    /// What the grounded table reads beside these
+    /// ([`crate::grounded_cost::GroundedCounts`]).
+    pub grounded: crate::grounded_cost::GroundedCounts,
 }
 
 /// The battle keyframe decode `FUN_8004998C` on a cursor that stands on a

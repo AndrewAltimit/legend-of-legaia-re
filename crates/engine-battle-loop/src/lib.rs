@@ -22,6 +22,7 @@ pub mod cast_seat_map;
 pub mod clip_ladder;
 pub mod derived_cost;
 pub mod frame_clock;
+pub mod grounded_cost;
 pub mod hud_glides;
 pub mod message_banner;
 pub mod module_presentation;

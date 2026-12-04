@@ -2015,6 +2015,39 @@ impl World {
             .collect()
     }
 
+    /// What the clip-morph pair walks for battle actor `actor_idx`'s playing
+    /// clip, whatever the lanes' weights: the lanes its entry names, their
+    /// records and their vertices. `FUN_800495C8` saves and blends every
+    /// record of every lane before the draw and `FUN_80049858` copies them
+    /// back after it, so the walk costs its vertices on a frame the weight
+    /// leaves the mesh at rest
+    /// (`legaia_engine_battle_loop::grounded_cost::morph_cycles`).
+    ///
+    /// REF: FUN_800495C8, FUN_80049858
+    pub fn battle_clip_morph_walk(&self, actor_idx: usize) -> (u32, u32, u32) {
+        let Some(actor) = self.actors.get(actor_idx) else {
+            return (0, 0, 0);
+        };
+        let (Some(player), Some(table)) = (&actor.battle_animation, &actor.battle_clip_morphs)
+        else {
+            return (0, 0, 0);
+        };
+        let mut out = (0, 0, 0);
+        for ix in player.morph_lanes() {
+            let Some(m) = (ix as usize)
+                .checked_sub(1)
+                .and_then(|k| table.get(k))
+                .and_then(Option::as_ref)
+            else {
+                continue;
+            };
+            out.0 += 1;
+            out.1 += m.records.len() as u32;
+            out.2 += m.records.iter().map(|r| r.deltas.len() as u32).sum::<u32>();
+        }
+        out
+    }
+
     /// `tmd` with a ghost frame's clip morphs blended in
     /// ([`BattleGhostFrame::morphs`]): the mesh an after-image ghost of
     /// actor `actor_idx` poses and draws. The walk `FUN_80049348` swaps the

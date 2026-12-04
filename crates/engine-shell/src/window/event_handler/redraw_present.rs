@@ -941,7 +941,7 @@ impl PlayWindowApp {
             use std::io::Write as _;
             let _ = writeln!(
                 meta,
-                "tick,st7,phase,acting,frames,c6d8,cd,yaw,c87c,fade_white,fade_age,hp0,hp1,hp2,hp3,hp4,hp5,hp6,hp7,shot,rand,drive_seek_arm,drive_poll_arm,drive_busy,fade_level,guard,cost,parts,ghosts,over,work,wash,linked,lk_stage,lk_grid,lk_bodies,lk_ghosts,lk_shadows,lk_fx,lk_sprites,lk_trails,walk,pushes,p_leaf,p_derived,d_units,d_parts,d_walker,d_extra,d_irqs,p_pushed,p_raw,p_kind,p_hud,p_builds,p_trail"
+                "tick,st7,phase,acting,frames,c6d8,cd,yaw,c87c,fade_white,fade_age,hp0,hp1,hp2,hp3,hp4,hp5,hp6,hp7,shot,rand,drive_seek_arm,drive_poll_arm,drive_busy,fade_level,guard,cost,parts,ghosts,over,work,wash,linked,lk_stage,lk_grid,lk_bodies,lk_ghosts,lk_shadows,lk_fx,lk_sprites,lk_trails,walk,pushes,p_leaf,p_derived,d_units,d_parts,d_walker,d_extra,d_irqs,p_pushed,p_raw,p_kind,p_hud,p_builds,p_trail,p_grounded,g_terms,g_world"
             );
             let mut cam = std::io::BufWriter::new(std::fs::File::create(dir.join("cam.csv")).ok()?);
             let _ = writeln!(cam, "tick,st7,phase,pitch,yaw,trx,try,trz,fx,fy,fz,c6da,step");
@@ -1220,9 +1220,9 @@ impl PlayWindowApp {
             // Both pricings of the newest push's census
             // (`BattleState::price_diag`), its derived terms in cycles.
             w.battle.price_diag.map_or_else(
-                || "-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0".to_string(),
+                || "-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,-1,,".to_string(),
                 |(n, leaf, derived, t)| format!(
-                    "{n},{leaf},{derived},{},{},{},{},{},{},{},{},{},{},{}",
+                    "{n},{leaf},{derived},{},{},{},{},{},{},{},{},{},{},{},{}",
                     t.units,
                     t.parts,
                     t.walker,
@@ -1233,7 +1233,28 @@ impl PlayWindowApp {
                     w.battle.push_diag.1,
                     w.battle.leaf_terms_diag.0,
                     w.battle.leaf_terms_diag.1,
-                    w.battle.leaf_terms_diag.2
+                    w.battle.leaf_terms_diag.2,
+                    // The grounded pricing of the same census and its terms
+                    // in cycles (`grounded_cost::GroundedTerms::columns`).
+                    w.battle.grounded_diag.map_or_else(
+                        || "-1,,".to_string(),
+                        |(g, t, gw)| format!(
+                            "{g},{},{};{};{};{};{};{};{};{};{};{};{};{}",
+                            t.columns().map(|c| c.to_string()).join(";"),
+                            gw.actors,
+                            gw.party,
+                            gw.parts,
+                            gw.hud_packets,
+                            gw.walker.live_sweeps,
+                            gw.walker.masters,
+                            gw.walker.spawns,
+                            gw.walker.child_waits,
+                            gw.walker.advances,
+                            gw.walker.overruns,
+                            gw.walker.drawn,
+                            gw.spawned
+                        )
+                    )
                 )
             ),
         );
@@ -1252,7 +1273,7 @@ impl PlayWindowApp {
                 if fresh {
                     let _ = writeln!(
                         f,
-                        "tick,st7,phase,tris_linked,tris_off,tris_culled,quads_linked,quads_off,quads_culled,objects,bodies,body_objects,ghosts,ghost_objects,grid_cells,builds,segments,trails,floor_clip,stage_linked,stage_off,stage_culled,stage_near,body_linked,body_off,body_culled,body_near,fc_kept,fc_some,fc_none,leaves"
+                        "tick,st7,phase,tris_linked,tris_off,tris_culled,quads_linked,quads_off,quads_culled,objects,bodies,body_objects,ghosts,ghost_objects,grid_cells,builds,segments,trails,floor_clip,stage_linked,stage_off,stage_culled,stage_near,body_linked,body_off,body_culled,body_near,fc_kept,fc_some,fc_none,leaves,g_census"
                     );
                 }
                 let lc = &self.session.host.battle_link_last;
@@ -1269,7 +1290,7 @@ impl PlayWindowApp {
                 };
                 let _ = writeln!(
                     f,
-                    "{tick},{st},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    "{tick},{st},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                     w.casting.module_phase,
                     p.tris_linked,
                     p.tris_off_screen,
@@ -1298,6 +1319,15 @@ impl PlayWindowApp {
                         .map(u32::to_string)
                         .collect::<Vec<_>>()
                         .join(";"),
+                    format_args!(
+                        "{};{};{};{};{};{}",
+                        p.path_cycles,
+                        p.groups,
+                        u.grounded.draw_cycles,
+                        u.grounded.decode_cycles,
+                        u.grounded.shadow_builds,
+                        u.grounded.ghost_draws
+                    ),
                 );
             }
         }

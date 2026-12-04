@@ -1128,6 +1128,18 @@ pub struct BattleState {
     /// sweeps over their fitted unit (`frame_clock::leaf_trail_sweep_work`).
     /// A diagnostic.
     pub leaf_terms_diag: (i16, u16, i16),
+    /// The grounded pricing of the pass [`Self::price_diag`] holds, with its
+    /// terms (`crate::grounded_cost::GroundedTerms`), whichever pricing the
+    /// push took: a recorder holds each term against retail's own parts.
+    /// The live move-VM parts on the last census-priced pass: what the next
+    /// one's count over it reads as spawned
+    /// (`crate::grounded_cost::GroundedWorld::spawned`).
+    pub parts_priced: u16,
+    pub grounded_diag: Option<(
+        u16,
+        crate::grounded_cost::GroundedTerms,
+        crate::grounded_cost::GroundedWorld,
+    )>,
     /// A pass a retail step track runs whose cost is still priced, for
     /// [`Self::price_diag`] alone: the push is undone behind it, so the
     /// track's steps stand. A harness seat's diagnostic.
@@ -2176,6 +2188,8 @@ impl BattleState {
             hud_surfaces: None,
             price_diag: None,
             leaf_terms_diag: (-1, 0, 0),
+            grounded_diag: None,
+            parts_priced: 0,
             shadow_price_due: false,
             shadow_cost: 0,
             push_diag: (0, 0),

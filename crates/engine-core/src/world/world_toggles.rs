@@ -231,6 +231,19 @@ pub struct WorldToggles {
     /// timing model, so [`Self::pin_retail`] leaves it alone; the native
     /// session raises it from `LEGAIA_BATTLE_DERIVED_FRAME_COST=1`.
     pub battle_derived_frame_cost: bool,
+    /// Opt-in, off by default: a battle frame's cost priced from the
+    /// grounded table (`legaia_engine_battle_loop::grounded_cost`), every
+    /// term a cycle count of retail's own routine on the path the frame
+    /// takes through it: each primitive's leaf pass and off-screen exit, each
+    /// draw's objects, angles, clip morph and decode path, the fixed
+    /// routines by the actors they walk, the HUD's packets, and the
+    /// interrupts as a step at each vertical blank
+    /// (`docs/subsystems/battle-stage-camera.md`, "The grounded table").
+    /// Takes the census on the leaves' own rules, and stands ahead of
+    /// [`Self::battle_derived_frame_cost`] when both are raised. A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// raises it from `LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`.
+    pub battle_grounded_frame_cost: bool,
     /// On by default: the battle census decides each primitive by the
     /// dispatcher leaves' own rules on the GTE's integer corners (the winding
     /// test with its zero kept, the near floor on `OTZ`, the off-screen test
@@ -971,6 +984,7 @@ impl WorldToggles {
             battle_effect_walk_cost: false,
             derived_frame_cost: true,
             battle_derived_frame_cost: false,
+            battle_grounded_frame_cost: false,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_party: true,

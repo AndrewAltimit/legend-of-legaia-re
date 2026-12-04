@@ -711,6 +711,84 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
                 }
             }
         }
+        "drawctx" => {
+            // Each body draw `FUN_80048A08`: what its actor holds as the call
+            // opens (the branches its own work takes) beside its cycles.
+            let mut run = bc::BattleRunner::new(s, bc::CONTEXTS)?;
+            type Row = (u64, [i32; 13]);
+            let args = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Row>::new()));
+            let a = args.clone();
+            run.run.cpu.probe(0x8004_8A08, move |r, m, _| {
+                let s0 = r.r[4];
+                let slot = m.rd16(s0 + 0x5A) as i16;
+                let model = m.rd32(s0 + 0x4C);
+                let stream = m.rd32(model + 0x88);
+                let flags = if (0..3).contains(&slot) {
+                    let rec = m.rd32(0x801C_9370 + 4 * slot as u32);
+                    i32::from(m.rd16(rec + 0x16E))
+                } else {
+                    -1
+                };
+                // The clip-morph lanes (`model + 4`, `+ 8`): lanes, records
+                // and vertices `FUN_800495C8` blends and `FUN_80049858`
+                // restores.
+                let mut morph = [0i32; 3];
+                for lane in 1..=2u32 {
+                    let p = m.rd32(model + 4 * lane);
+                    if p == 0 {
+                        continue;
+                    }
+                    morph[0] += 1;
+                    let n = m.rd32(p + 8).min(256);
+                    let mut rec = p + 0xC;
+                    for _ in 0..n {
+                        let count = m.rd32(rec + 8).min(4096);
+                        morph[1] += 1;
+                        morph[2] += count as i32;
+                        rec += count * 8 + 0xC;
+                    }
+                }
+                a.borrow_mut().push((
+                    m.clock,
+                    [
+                        i32::from(slot),
+                        i32::from(m.rd16(s0 + 0x42) as i16),
+                        i32::from(m.rd16(s0 + 0x72)),
+                        i32::from(m.rd16(s0 + 0x6A) as i16),
+                        i32::from(m.rd16(s0 + 0x7A) as i16),
+                        i32::from(m.rd8(stream)),
+                        i32::from(m.rd16(s0 + 0x68)),
+                        flags,
+                        (m.rd32(s0 + 0x10) >> 23 & 1) as i32,
+                        i32::from(m.rd16(s0 + 0x16) as i16),
+                        morph[0],
+                        morph[1],
+                        morph[2],
+                    ],
+                ))
+            });
+            println!(
+                "frame,start,cycles,ghost,slot,f42,f72,f6a,f7a,objs,cursor,flags,f10,f16,mlanes,mrecs,mverts"
+            );
+            for f in 0..frames {
+                let bf = run.frame()?;
+                let got = std::mem::take(&mut *args.borrow_mut());
+                for sp in bf.spans_of(0x8004_8A08) {
+                    if let Some((_, v)) = got.iter().find(|g| g.0 == sp.start) {
+                        let ghost = bf
+                            .spans_of(0x8004_9348)
+                            .any(|w| w.start <= sp.start && sp.end <= w.end);
+                        println!(
+                            "{f},{},{},{},{}",
+                            sp.start,
+                            sp.spent.cycles_pcsx(),
+                            u8::from(ghost),
+                            v.iter().map(i32::to_string).collect::<Vec<_>>().join(",")
+                        );
+                    }
+                }
+            }
+        }
         "fates" => {
             // Each primitive's fate by the routine it was drawn under and the
             // call's colour-word top byte.
