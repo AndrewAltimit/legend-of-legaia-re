@@ -2503,3 +2503,30 @@ changes = [
   ["counts/native/world_map/retail/allocs_per_frame", 1715.2, 1718.1],
 ]
 
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Wave 69: the semi-transparent blend list keys a split quad's two triangles on the quad's four-corner mean (retail's AVSZ4), so each SemiPrim now carries its primitive's four model-space corners (48 bytes) where it carried a 12-byte centroid; the per-frame list is rebuilt every frame, which is the retail-mode battle and summon-cast alloc_kb rise (retail mode draws the PSX blend pass). Enhanced rows and allocation counts move under a percent with the wave's new effect-pool seat, clip morphs and party draws. The bundle grows with the wave's new code."
+changes = [
+  ["counts/bundle/gzip_bytes", 7711037, 7735179],
+  ["counts/bundle/play_gzip_bytes", 5532835, 5555220],
+  ["counts/native/battle/enhanced/alloc_kb_per_frame", 3911.5, 3917.9],
+  ["counts/native/battle/enhanced/allocs_per_frame", 1389.8, 1390.7],
+  ["counts/native/battle/retail/alloc_kb_per_frame", 3905.9, 3990.2],
+  ["counts/native/battle/retail/allocs_per_frame", 1370.8, 1372.1],
+  ["counts/native/summon_cast/enhanced/alloc_kb_per_frame", 4009.8, 4042.6],
+  ["counts/native/summon_cast/enhanced/allocs_per_frame", 1406.5, 1407.0],
+  ["counts/native/summon_cast/retail/alloc_kb_per_frame", 4010.8, 4132.3],
+  ["counts/native/summon_cast/retail/allocs_per_frame", 1392.4, 1393.3],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Wave 69: Gala Chain mid takes the party clip-morph blend (every arts film holds or rises; this still sits on a morph frame retail draws a beat apart). credits_eddoman and delilas_gi_spirit move a thousandth with the split quad's AVSZ4 sort key, which raises six battle stills. garmel_zeto_defeat_pre_line and shiny_refactor_gimard_levelup move with the results hold's priced win-pose commit: the engine prices gimard's \"ME\" decode 13-29% under the traced hblanks, so its dear-frame step run starts a vsync early (the battle-end films' results holds otherwise now match retail's length)."
+changes = [
+  ["states/battle_jou_party_gala_chain_mid/image", 0.991, 0.988],
+  ["states/credits_eddoman_fullscreen_pcsx/image", 0.996, 0.995],
+  ["states/delilas_gi_spirit_distortion_v3/image", 0.967, 0.966],
+  ["states/garmel_zeto_defeat_pre_line/image", 0.998, 0.997],
+  ["states/shiny_refactor_gimard_levelup/image", 0.833, 0.826],
+]
