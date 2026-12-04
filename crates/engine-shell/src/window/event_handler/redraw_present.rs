@@ -306,6 +306,68 @@ impl PlayWindowApp {
 pub(super) static CAST_SEQ_STARTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// An end film's anchors (`LEGAIA_DIAG_CAST_SEQ_END`), the ticks the
+/// recorder first saw the end signal, the results frame, the battle's exit
+/// and the field (`u64::MAX` until then): what a scripted press
+/// (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`, [`end_film_pad`]) counts from.
+static END_FILM_ANCHORS: [std::sync::atomic::AtomicU64; 4] = [
+    std::sync::atomic::AtomicU64::new(u64::MAX),
+    std::sync::atomic::AtomicU64::new(u64::MAX),
+    std::sync::atomic::AtomicU64::new(u64::MAX),
+    std::sync::atomic::AtomicU64::new(u64::MAX),
+];
+
+/// Mark an end film's anchor (`0` signal, `1` results frame, `2` exit, `3`
+/// field) on its first tick; `true` on that tick.
+fn end_film_mark(anchor: usize, tick: u64) -> bool {
+    END_FILM_ANCHORS[anchor]
+        .compare_exchange(
+            u64::MAX,
+            tick,
+            std::sync::atomic::Ordering::Relaxed,
+            std::sync::atomic::Ordering::Relaxed,
+        )
+        .is_ok()
+}
+
+/// `LEGAIA_DIAG_CAST_SEQ_END_PRESSES=<anchor>+<ticks>:<BUTTON>[:<hold>],..`:
+/// the pad mask an end film's scripted presses hold on `tick`, each counted
+/// from its anchor (`s` the end signal, `r` the results frame, `x` the
+/// battle's exit, `f` the field), the engine half of the probe's
+/// `LEGAIA_END_PRESSES`. A harness seat.
+pub(super) fn end_film_pad(tick: u64) -> u16 {
+    type Press = (usize, u64, u16, u64);
+    static PRESSES: std::sync::OnceLock<Vec<Press>> = std::sync::OnceLock::new();
+    let presses = PRESSES.get_or_init(|| {
+        let spec = std::env::var("LEGAIA_DIAG_CAST_SEQ_END_PRESSES").unwrap_or_default();
+        spec.split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .filter_map(|word| {
+                let parsed = (|| {
+                    let (at, rest) = word.split_once(':')?;
+                    let (anchor, off) = at.split_once('+')?;
+                    let anchor = ["s", "r", "x", "f"].iter().position(|a| *a == anchor)?;
+                    let (btn, hold) = rest.split_once(':').unwrap_or((rest, "4"));
+                    let btn = legaia_engine_system::input::PadButton::from_name(btn)?;
+                    Some((anchor, off.parse().ok()?, btn.mask(), hold.parse().ok()?))
+                })();
+                if parsed.is_none() {
+                    eprintln!("cast sequence: unreadable end press '{word}'");
+                }
+                parsed
+            })
+            .collect()
+    });
+    presses
+        .iter()
+        .filter(|&&(anchor, off, _, hold)| {
+            let t0 = END_FILM_ANCHORS[anchor].load(std::sync::atomic::Ordering::Relaxed);
+            t0 != u64::MAX && tick >= t0 + off && tick < t0 + off + hold
+        })
+        .fold(0, |m, p| m | p.2)
+}
+
 impl PlayWindowApp {
     /// `LEGAIA_DIAG_DRAWS=<path>`: write this frame's textured draws as
     /// texture families.
@@ -556,6 +618,18 @@ struct CastSeqRecorder {
     start: Option<u64>,
     done: Option<u64>,
     shots: u64,
+    /// `LEGAIA_DIAG_CAST_SEQ_END=<ticks>`: an end film. The recording runs
+    /// through the battle's end and this many ticks of the field after it,
+    /// the `st7` column carrying a battle-end state from the end signal on
+    /// (`0xE0` the stream hold, `0xE1` the rest of the load hold, `0xE2` the
+    /// results hold, `0xE3` the exit fade, `0xE4` the escape arm, `0xE8` out
+    /// of the battle and not in the field, `0xE9` the field), the probe's
+    /// `LEGAIA_END_FILM` numbering.
+    end_film: Option<u64>,
+    /// The acting seat at the end signal, held in the column from there on.
+    end_acting: Option<u8>,
+    /// `end.csv`: a row a tick from the Done band on an end film.
+    end_csv: Option<std::io::BufWriter<std::fs::File>>,
 }
 
 /// The `LEGAIA_DIAG_AUDIO_WAV` recorder's run state
@@ -979,6 +1053,12 @@ impl PlayWindowApp {
                 start: None,
                 done: None,
                 shots: 0,
+                end_film: std::env::var("LEGAIA_DIAG_CAST_SEQ_END")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .filter(|&n: &u64| n > 0),
+                end_acting: None,
+                end_csv: None,
             }))
         }) else {
             return;
@@ -992,6 +1072,7 @@ impl PlayWindowApp {
         // before the cast never lands on its first tick.
         let mut due: Vec<(i32, &'static str)> = Vec::new();
         let mut clips: Vec<(u32, u32, u32)> = Vec::new();
+        let mut bgm_starts: Vec<u16> = Vec::new();
         let mut silent: Vec<i16> = Vec::new();
         if let Some(d) = self.session.bgm.as_ref() {
             let log = d.silent_ring();
@@ -1015,12 +1096,15 @@ impl PlayWindowApp {
                     C::RingDue(id) => due.push((i32::from(id), "ring")),
                     C::SfxNow(id) => due.push((i32::from(id), "now")),
                     C::XaClip(clip, channel, dur) => clips.push((clip, channel, dur)),
+                    C::BgmStart(id) | C::BgmStartOwned(id) => bgm_starts.push(id),
                     _ => {}
                 }
             }
         }
         let w = &self.session.host.world;
-        if w.mode != SceneMode::Battle {
+        // An end film runs on past the battle, once it has its Done band.
+        let past_battle = w.mode != SceneMode::Battle;
+        if past_battle && !(rec.end_film.is_some() && rec.done.is_some()) {
             return;
         }
         let st = w.battle_ctx.action_state;
@@ -1082,6 +1166,96 @@ impl PlayWindowApp {
             eprintln!("cast sequence: done band at tick {tick} (state 0x{st:02X})");
             rec.done = Some(tick);
         }
+        // An end film's state and seat columns from the end signal on, and
+        // its `end.csv` row.
+        let (st, acting) = if rec.end_film.is_some() && rec.done.is_some() {
+            use legaia_engine_battle::victory::VictoryPhase as P;
+            use legaia_engine_battle_vm::battle_action::BattleEndCause as C;
+            let seq = w.battle.victory.as_ref();
+            let state = if past_battle {
+                end_film_mark(0, tick);
+                if end_film_mark(2, tick) {
+                    eprintln!("cast sequence: battle left at tick {tick} ({:?})", w.mode);
+                }
+                // The return's MAIN INIT hold is still game mode `2` on
+                // retail's side: the field starts when it is spent.
+                if w.mode == SceneMode::Field && !w.game_over && w.field_init_hold == 0 {
+                    if end_film_mark(3, tick) {
+                        eprintln!("cast sequence: field at tick {tick}");
+                    }
+                    0xE9
+                } else {
+                    0xE8
+                }
+            } else if let Some(seq) = seq {
+                if end_film_mark(0, tick) {
+                    eprintln!("cast sequence: end signal at tick {tick} ({:?})", seq.cause);
+                    rec.end_acting = Some(acting);
+                }
+                match (seq.cause, seq.phase) {
+                    (C::Escaped, _) => 0xE4,
+                    (_, P::Loading { .. }) if seq.side_band_request_up() => 0xE0,
+                    (_, P::Loading { .. }) => 0xE1,
+                    (_, P::Results { .. }) => {
+                        if end_film_mark(1, tick) {
+                            eprintln!("cast sequence: results frame at tick {tick}");
+                        }
+                        0xE2
+                    }
+                    (_, P::Exit { .. }) => 0xE3,
+                }
+            } else {
+                st
+            };
+            if rec.end_csv.is_none() {
+                use std::io::Write as _;
+                rec.end_csv = std::fs::File::create(rec.dir.join("end.csv")).ok().map(|f| {
+                    let mut f = std::io::BufWriter::new(f);
+                    let _ = writeln!(f, "tick,state,mode,cause,phase,hold,pose,seat,step,rand,bgm,bgm_start,fade_kind,fade_level,fade_age");
+                    f
+                });
+            }
+            let (phase, hold) = match seq.map(|s| s.phase) {
+                Some(P::Loading { frames_left }) => (0, i32::from(frames_left)),
+                Some(P::Results { hold }) => (1, i32::from(hold)),
+                Some(P::Exit { phase }) => (i32::from(phase), -1),
+                None => (-1, -1),
+            };
+            let row = format!(
+                "{tick},{state},{:?},{},{phase},{hold},{},{},{},{},{},{},{}",
+                w.mode,
+                seq.map_or_else(|| "-".to_string(), |s| format!("{:?}", s.cause)),
+                seq.and_then(|s| s.pose_id).map_or(-1, i32::from),
+                seq.map_or(-1, |s| s.pose_actor as i32),
+                w.battle.pass_step(),
+                w.rng_state,
+                w.audio.current_bgm.map_or(-1, i32::from),
+                bgm_starts
+                    .iter()
+                    .map(u16::to_string)
+                    .collect::<Vec<_>>()
+                    .join(";"),
+                // The screen fade, whatever its kind: kind, brightest
+                // channel, vsyncs since its load.
+                w.presentation.fade.as_ref().map_or_else(
+                    || "-1,-1,-1".to_string(),
+                    |f| format!(
+                        "{},{},{}",
+                        f.kind,
+                        f.rgb().into_iter().max().unwrap_or(0),
+                        f.age_vsyncs()
+                    )
+                ),
+            );
+            if let Some(f) = rec.end_csv.as_mut() {
+                use std::io::Write as _;
+                let _ = writeln!(f, "{row}");
+                let _ = f.flush();
+            }
+            (state, rec.end_acting.unwrap_or(acting))
+        } else {
+            (st, acting)
+        };
         // The shots crop and box-filter through the parity crate's compared
         // frame (`retail_compare_image`), so they need the `oracles` feature;
         // without it the recorder writes `meta.csv` / `cam.csv` only.
@@ -1901,7 +2075,17 @@ impl PlayWindowApp {
         let _ = rec.sfx.flush();
         let _ = rec.silent.flush();
         let _ = rec.xa.flush();
-        if rec.done.is_some_and(|d| tick >= d + rec.tail) || rec.shots >= rec.max {
+        // An end film stops its length past the field's first tick, or past
+        // an exit no field follows (a wipe's game over).
+        let end_over = rec.end_film.is_some_and(|n| {
+            let at = |i: usize| END_FILM_ANCHORS[i].load(std::sync::atomic::Ordering::Relaxed);
+            match (at(2), at(3)) {
+                (_, f) if f != u64::MAX => tick >= f + n,
+                (x, _) if x != u64::MAX => tick >= x + 600 + n,
+                _ => false,
+            }
+        });
+        if rec.done.is_some_and(|d| tick >= d + rec.tail) || rec.shots >= rec.max || end_over {
             let _ = rec.meta.flush();
             let _ = rec.cam.flush();
             let _ = rec.body.flush();

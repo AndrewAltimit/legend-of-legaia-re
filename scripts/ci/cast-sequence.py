@@ -243,6 +243,11 @@ def run_retail(a, out: Path) -> bool:
             env["LEGAIA_CAST_QUEUE"] = a.cast_queue
     if a.physical:
         env["LEGAIA_PHYSICAL"] = "1"
+    if a.battle_end:
+        env["LEGAIA_END_FILM"] = str(a.battle_end)
+        env["LEGAIA_MAX_SHOTS"] = "4000"
+        if a.end_presses:
+            env["LEGAIA_END_PRESSES"] = a.end_presses
     if a.save_inject:
         env["LEGAIA_SAVE_INJECT"] = "1"
     if a.retail_parts:
@@ -286,7 +291,9 @@ def run_retail(a, out: Path) -> bool:
         cmd.append("--headless")
     # A forced formation row and the monster-pick rewrite need the breakpoint
     # core; everything else runs on the recompiler (vsync hooks only).
-    if not (a.formation or a.monster_pick or a.sfx_callers or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
+    # An end film runs on the breakpoint core too: the recompiler runs some
+    # of the battle-end states vsyncs longer.
+    if not (a.battle_end or a.formation or a.monster_pick or a.sfx_callers or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
             or a.range_trace or a.hit_trace or a.wrapper_trace or a.ghost_trace or a.ribbon_trace or a.popup_trace or a.calc_clock or a.cd_trace):
         cmd.insert(5, "--fast")
     print(f"[retail] capturing {a.state} {'strike' if a.physical else f'spell 0x{a.spell:02X}'} (an emulator run, minutes)")
@@ -1673,6 +1680,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # arms ran retail's length.
         "LEGAIA_DIAG_CAST_SEQ_MAX": "6000",
     })
+    if a.battle_end:
+        env["LEGAIA_DIAG_CAST_SEQ_END"] = str(a.battle_end)
+        if a.end_presses:
+            env["LEGAIA_DIAG_CAST_SEQ_END_PRESSES"] = a.end_presses
     if guard := engine_guard(a, out, done):
         env["LEGAIA_BATTLE_GUARD"] = guard
     if a.physical and (film_guard := physical_film_guard(a, out, done)) is not None:
@@ -1970,6 +1981,14 @@ def main() -> int:
     ap.add_argument("--every", type=int, default=2, help="retail vsyncs between frames")
     ap.add_argument("--tail", type=int, default=60, help="vsyncs / ticks past the Done band")
     ap.add_argument("--frames", type=int, default=6000, help="retail capture cap in vsyncs")
+    ap.add_argument("--battle-end", type=int, default=0, metavar="VSYNCS", dest="battle_end",
+                    help="film through the battle's end and this many vsyncs of what follows it: both sides "
+                         "write a battle-end state in the st7 column from the end signal on (the load hold, "
+                         "the results hold, the exit fade, the loads, the field), so each is a segment of the "
+                         "report with its own length. Retail records on the breakpoint core; --tail is the cap")
+    ap.add_argument("--end-presses", default="", metavar="SPEC", dest="end_presses",
+                    help="with --battle-end: `<anchor>+<vsyncs>:<BUTTON>[:<hold>]` presses on both sides, "
+                         "anchored on s (the end signal), r (the results frame), x (the exit) or f (the field)")
     ap.add_argument("--window", action="store_true",
                     help="retail: run the emulator in its window instead of headless (the same frames, "
                          "slower, and it takes a display)")
@@ -2103,6 +2122,9 @@ def main() -> int:
     a = ap.parse_args()
     if a.spell is None and not a.physical:
         ap.error("--spell is required without --physical")
+    if a.battle_end and a.tail == 60:
+        a.tail = 3000
+        a.frames = max(a.frames, 9000)
     # The user's rule is retail states only. A state made on a patched disc
     # keeps the patched executable resident through every later load, and a
     # state saved from it (`--save-inject`) inherits it: the manifest's

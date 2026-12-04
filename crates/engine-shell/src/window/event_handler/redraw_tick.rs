@@ -661,7 +661,10 @@ impl PlayWindowApp {
                 }
                 None => 0,
             };
-            self.pad = scripted_pad | scripted_key_pad | gate_pad;
+            // An end film's presses, counted from the battle-end anchors the
+            // recorder marked (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`).
+            let end_pad = super::redraw_present::end_film_pad(self.tick_no);
+            self.pad = scripted_pad | scripted_key_pad | gate_pad | end_pad;
         }
     }
 

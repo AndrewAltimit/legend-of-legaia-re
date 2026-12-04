@@ -128,6 +128,26 @@
 --   LEGAIA_SHOT_EVERY    vsyncs between frames (2)
 --   LEGAIA_MAX_SHOTS     frame cap (1500)
 --   LEGAIA_TAIL          vsyncs to keep going past the Done band (60)
+--   LEGAIA_END_FILM      vsyncs to film past the battle's exit (0 = off, the
+--                        default). On, the recording runs through the
+--                        battle's END: from the end signal DAT_8007BD71 =
+--                        0xFE the st7 column carries a battle-end state in
+--                        place of the stale action state - 0xE0 the win-pose
+--                        archive's stream hold (ctx[+0x26B] up), 0xE1 the
+--                        rest of the load hold (ctx[+0x6CE] == 0), 0xE2 the
+--                        results hold (== 1), 0xE3 the exit fade (>= 2), 0xE4
+--                        the escape arm (state 0x67), 0xE8 past the battle
+--                        (game mode neither 0x15 nor the field's 3: the
+--                        loads) and 0xE9 the field - and end.csv a row a
+--                        vsync (the sequencer's words, the BGM id). The run
+--                        ends this many vsyncs after the field (or, on a
+--                        wipe, the game-over screen) first shows, or on
+--                        LEGAIA_TAIL
+--   LEGAIA_END_PRESSES   comma list of `<anchor>+<vsyncs>:<BUTTON>[:<hold>]`
+--                        presses for an end film, the anchor one of `s` (the
+--                        end signal), `r` (the results frame), `x` (the
+--                        battle's exit) or `f` (the field's first vsync):
+--                        `r+30:CROSS:4,r+60:CROSS:4`
 --   LEGAIA_RAM_AT        comma list of vsyncs past the cast begin at which the
 --                        full 2 MiB main RAM is written as ram_<vsync>.bin
 --                        (the absolute vsync, as in meta.csv), and the whole
@@ -438,6 +458,99 @@ function probe.cast_fade_back()
     if record_links_fade(cur) then return 2 end
     if record_links_fade(1 - cur) then return 1 end
     return 0
+end
+
+-- The battle-end film (LEGAIA_END_FILM), on the probe table like the rest:
+-- the frame body has no upvalue to spare.
+probe.end_film = {
+    field = probe.getenv_num("LEGAIA_END_FILM", 0),
+    presses = {},
+    at = {},          -- anchor -> vsync: s, r, x, f
+    acting = nil,
+    held = {},
+    csv = nil,
+}
+for word in string.gmatch(probe.getenv("LEGAIA_END_PRESSES", ""), "[^,]+") do
+    local anchor, off, btn, hold = string.match(word, "^%s*(%a)%+(%d+):(%a+%d?):?(%d*)%s*$")
+    if anchor ~= nil and probe.BTN[string.upper(btn)] ~= nil then
+        table.insert(probe.end_film.presses, { anchor = anchor, off = tonumber(off),
+            btn = probe.BTN[string.upper(btn)], hold = tonumber(hold) or 4 })
+    else
+        PCSX.log("[end] unreadable press: " .. word)
+    end
+end
+-- One vsync of an end film past the Done band: the battle-end state for the
+-- st7 column and the seat for the acting column (held from the signal, so a
+-- pose seat's re-pick does not cut the film's first action), with end.csv's
+-- row and the scripted presses on the way. `cx` may be nil past the exit.
+function probe.end_film.step(cx, st7, acting, elapsed)
+    local E = probe.end_film
+    local signal = u8(0x8007BD71)
+    local mode = u16(0x8007B83C)
+    if E.at.s == nil and signal == 0xFE and mode == 0x15 then
+        E.at.s = elapsed
+        E.acting = acting
+        PCSX.log(string.format("[end t%d] battle-end signal, cause %d, seat %d", elapsed, u32(0x8007BD2C), acting))
+    end
+    local out = st7
+    local phase = cx ~= nil and u16(cx + 0x6CE) or 0
+    if E.at.s ~= nil then
+        if E.at.x == nil and mode ~= 0x15 then
+            E.at.x = elapsed
+            PCSX.log(string.format("[end t%d] game mode left battle (mode 0x%X)", elapsed, mode))
+        end
+        if E.at.x ~= nil then
+            if mode == 3 then
+                if E.at.f == nil then
+                    E.at.f = elapsed
+                    PCSX.log(string.format("[end t%d] field", elapsed))
+                end
+                out = 0xE9
+            else
+                out = 0xE8
+            end
+        elseif st7 == 0x67 then
+            out = 0xE4
+        elseif phase >= 2 then
+            out = 0xE3
+        elseif phase == 1 then
+            if E.at.r == nil then
+                E.at.r = elapsed
+                PCSX.log(string.format("[end t%d] results frame", elapsed))
+            end
+            out = 0xE2
+        elseif cx ~= nil and u8(cx + 0x26B) ~= 0 then
+            out = 0xE0
+        else
+            out = 0xE1
+        end
+        acting = E.acting
+    end
+    if E.csv == nil then
+        E.csv = probe.csv_open(probe.out_path("end.csv"),
+            "vsync,state,mode,signal,cause,phase,hold,pose,seat,sideband,ctx0b,ctx0c,step,rand,bgm,frame")
+    end
+    E.csv:row("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", elapsed, out, mode, signal, u32(0x8007BD2C),
+        phase, u32(0x8007BD6C), u32(0x8007BD64), cx ~= nil and u8(cx + 0x13) or 0,
+        cx ~= nil and u8(cx + 0x26B) or 0, cx ~= nil and u8(cx + 0xB) or 0, cx ~= nil and u8(cx + 0xC) or 0,
+        probe.read_scratch_u8(0x1F800393), u32(RAND_SEED), s32(0x8007BAC8), u32(FRAME_COUNTER))
+    for _, b in ipairs(E.held) do probe.pad_release(b) end
+    E.held = {}
+    for _, p in ipairs(E.presses) do
+        local t0 = E.at[p.anchor]
+        if t0 ~= nil and elapsed >= t0 + p.off and elapsed < t0 + p.off + p.hold then
+            probe.pad_force(p.btn)
+            table.insert(E.held, p.btn)
+        end
+    end
+    return out, acting
+end
+-- Whether an end film has run its length: LEGAIA_END_FILM vsyncs past the
+-- field's first (or past the exit, where no field follows within 600).
+function probe.end_film.over(elapsed)
+    local E = probe.end_film
+    if E.at.f ~= nil then return elapsed >= E.at.f + E.field end
+    return E.at.x ~= nil and elapsed >= E.at.x + 600 + E.field
 end
 
 local meta, body, cam, pre, creature
@@ -1136,6 +1249,20 @@ probe.run({
         local cx = ctxp()
         local cs = actor(CASTER_SEAT == 255 and 0 or CASTER_SEAT)
         probe.pad_release(probe.BTN.CROSS)
+        if (cx == nil or cs == nil) and probe.end_film.at.s ~= nil then
+            -- An end film past the battle: the context is gone, the frames
+            -- and the end states go on.
+            local st7 = probe.end_film.step(nil, 0, 0, elapsed)
+            local shot, w, h, bpp = "", 0, 0, 0
+            if (elapsed - cast_vsync) % SHOT_EVERY == 0 and shots < MAX_SHOTS then
+                shot, w, h, bpp = take_shot(elapsed)
+            end
+            meta:row("%d,%d,0,%d,%d,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,%s,%d,%d,%d,%d,0,0,0,0,0,%d,%d,%d,0",
+                elapsed, st7, probe.end_film.acting or 0, probe.read_scratch_u8(0x1F800393),
+                shot, w, h, bpp, u32(FRAME_COUNTER), u32(RAND_SEED), probe.cast_fade_back(), probe.frame_cost_newest())
+            if probe.end_film.over(elapsed) or elapsed >= done_vsync + TAIL then c.request_quit = true end
+            return
+        end
         if cx == nil or cs == nil then return end
         if not injected and not PHYSICAL and elapsed < PRESS_UNTIL then
             local sub = elapsed % PRESS_PERIOD
@@ -1232,6 +1359,9 @@ probe.run({
             done_seen = true
             done_vsync = elapsed
             PCSX.log(string.format("[done t%d] st7=0x%02X", elapsed, st7))
+        end
+        if probe.end_film.field > 0 and done_seen then
+            st7, acting = probe.end_film.step(cx, st7, acting, elapsed)
         end
 
         local shot, w, h, bpp = "", 0, 0, 0
@@ -1337,6 +1467,7 @@ probe.run({
             c.request_quit = true
         end
         if done_seen and elapsed >= done_vsync + TAIL then c.request_quit = true end
+        if probe.end_film.field > 0 and probe.end_film.over(elapsed) then c.request_quit = true end
     end,
 
     on_done = function()
