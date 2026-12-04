@@ -577,6 +577,52 @@ the install and pauses it before a sample is mixed
 (`bgm_paused_install_disc.rs`); attached unpaused, the theme started at the
 install and restarted at the replay.
 
+### The side-band slot's walk
+
+The poller's second slot loads the side-band bank a script requests with op
+`0x36` sub `1` (`_DAT_8007BABC` against the acknowledge `_DAT_8007BAA0`). It
+runs only on a pass that finds the BGM slot level (`0x8002458C`) and its own
+pair apart (`0x800248B4`), through its own stage table (`0x800108E8`, stage
+word `gp+0x748`), one stage a game frame:
+
+| Stage | What the pass does |
+|---|---|
+| `0`, `1` | wait for CD idle (`FUN_8003DE7C(1)`) |
+| `2` | kick the payload read `FUN_8001FC00` into slot `3` or `6` |
+| `3` | wait for the read |
+| `4` | install the bank (`FUN_8001E54C`); a slot-3 bank leaves for stage `10`, a slot-6 one reads its second half through stages `5` and `6` |
+| `10` | copy the request onto the acknowledge, zero the stage, and for slot `6` raise the forced-channel latch (`0x80024AE0..0x80024B04`) |
+
+Ahead of the table, a request under the slot-6 latch and the park word are
+levelled with no load (`0x800244C0..0x800244F0`). The same probe as the BGM
+slot's, with `LEGAIA_SIDE_ID` storing the request:
+
+| State, request | Step | Stages 0..2 | Stage 3 (read) | Stage 4 | Stage 10 | Acknowledged |
+|---|---|---|---|---|---|---|
+| `s3_rimelm_freeroam`, `2018` | 2 | +1..+5 | +5..+60 | +61 | +63 | +65 |
+| `s3_rimelm_freeroam`, `2040` | 2 | +1..+5 | +5..+60 | +61 | +63 | +65 |
+| `s3_rimelm_freeroam`, `2018` beside BGM `2001` | 2 | +70..+74 (the BGM attaches at +68) | +74..+129 | +130 | +132 | +134 |
+| `kor5_post_436_organic`, its own `2078` | 3 | +12..+18 (the BGM attaches at +9) | +18..+74 | +75 | +78 | +81 |
+
+The read is the BGM slot's 56 vsyncs whatever the bank, so a request is
+acknowledged four game frames and the read after its first pass, a little
+over a second. For that second the pair is apart: the requesting script's own
+sub `2` barrier holds it, any other record's sub `0` cue holds too, and the
+cue drainer walks no ring slot, so a cue another producer makes due in the
+window is dropped
+([`sfx-table.md`](../formats/sfx-table.md#the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another)).
+The field init is the exception, as for the BGM slot: its loop calls the
+poller until both pairs are level (`0x801D72D4..0x801D7320`), so an entry
+script's request is part of the load.
+
+Engine side: `legaia_engine_system::sound_state::SideBandLoad` is the walk on
+the vsync clock (`4 * step + 56`, standing while `BgmSwapPoller` is in flight
+and opening a frame after it), seated at `AudioState::side_band_load`.
+`World::request_side_band` stores the request and `World::tick_side_band_load`
+lands the acknowledge, the bank the hosts stage for it
+(`World::side_band_bank`) and the slot-6 latch together. A request inside the
+field init's window is level on the store.
+
 ### A door keeps its music only behind sub-op 6
 
 Every field init decides the field BGM on bit 2 (`FUN_801D6704`, PROT 0897;

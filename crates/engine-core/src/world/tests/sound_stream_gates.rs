@@ -61,8 +61,8 @@ fn sub1_request_is_guarded_and_the_idle_sentinel_is_the_escape() {
     assert_eq!(pc, 5);
     assert_eq!(world.audio.sound_stream.requested, 0x22);
     assert!(
-        world.audio.sound_stream.is_settled(),
-        "the synchronous host settles the request in the same call"
+        !world.audio.sound_stream.is_settled() && world.audio.side_band_load.in_flight(),
+        "the acknowledge is the poller's, a read later"
     );
 
     // Idle acknowledge: the store is taken even though the pair is not
@@ -104,9 +104,11 @@ fn subs_3_and_4_are_ungated() {
     assert_eq!(world.audio.sfx_cue_delays.delay(0), Some(0x30));
     assert_eq!(
         world.take_sfx_ring_ops(),
-        vec![legaia_engine_system::sound_state::SfxRingOp::SetLastDelay(
-            0x30
-        )]
+        vec![
+            legaia_engine_system::sound_state::SfxRingOp::SetLastDelay(0x30),
+            // The pair is apart: the frame's drain walks no slot.
+            legaia_engine_system::sound_state::SfxRingOp::HoldDrain,
+        ]
     );
 }
 
@@ -317,4 +319,94 @@ fn the_timed_release_expires_on_its_deadline_in_vsyncs_at_any_frame_step() {
         }
         assert_eq!(fired_at, Some(92), "step {step}");
     }
+}
+
+/// A request outside the field init is not acknowledged by its own store:
+/// the swap poller's second slot walks four game frames and a 56-vsync read
+/// first (PCSX-Redux: 64 vsyncs at step 2). Until then the pair is apart,
+/// the sub-`2` barrier behind the request holds, and every frame's ring ops
+/// end on the drainer's stream gate.
+#[test]
+fn a_request_is_acknowledged_a_read_later_and_the_drain_holds_meanwhile() {
+    use legaia_engine_system::sound_state::SfxRingOp;
+    let mut w = World::new();
+    w.mode = SceneMode::Field;
+    w.clock.frame_step = 2;
+    // `36 01 80` request 2018, then `36 02 80` barrier, then HALT.
+    w.load_field_script(vec![
+        0x36, 0x01, 0x80, 0xE2, 0x07, 0x36, 0x02, 0x80, 0x00, 0x00, 0x00,
+    ]);
+    let mut landed = None;
+    for v in 0..200u32 {
+        let _ = w.tick();
+        let held = w.take_sfx_ring_ops().contains(&SfxRingOp::HoldDrain);
+        assert_eq!(held, !w.audio.sound_stream.is_settled(), "vsync {v}");
+        if w.audio.sound_stream.is_settled() && w.audio.sound_stream.acked == 2018 {
+            landed = Some(v);
+            break;
+        }
+        assert_eq!(w.field_pc, 5, "vsync {v}: the barrier holds its PC");
+    }
+    let landed = landed.expect("the load lands");
+    assert!((62..=66).contains(&landed), "landed after {landed} vsyncs");
+    assert_eq!(w.side_band_bank().map(|b| b.request), Some(2018));
+}
+
+/// Inside the field init the poller is looped to completion with no vsync
+/// wait (`0x801D72D4..0x801D7320`), under the slot-6 latch a request loads
+/// nothing, and the park word copies itself onto the acknowledge: all three
+/// are level on the store.
+#[test]
+fn the_init_window_the_latch_and_the_park_word_acknowledge_at_once() {
+    let mut w = World::new();
+    w.mode = SceneMode::Field;
+    w.audio.bgm_field_init_open = true;
+    assert!(w.request_side_band(2018));
+    assert!(w.audio.sound_stream.is_settled());
+
+    w.audio.bgm_field_init_open = false;
+    assert!(w.request_side_band(crate::world::SIDE_BAND_PARK));
+    assert!(w.audio.sound_stream.is_settled());
+
+    // A slot-6 load raises the latch as it lands, not as it is asked for.
+    assert!(w.request_side_band(3002));
+    assert!(!w.audio.sound_stream.is_settled());
+    assert!(w.audio.sfx_forced_bank.is_none());
+    for _ in 0..80 {
+        w.tick_side_band_load(1);
+    }
+    assert!(w.audio.sound_stream.is_settled());
+    assert_eq!(w.audio.sfx_forced_bank.map(|b| b.slot), Some(6));
+    assert!(w.request_side_band(2020));
+    assert!(w.audio.sound_stream.is_settled(), "under the latch");
+}
+
+/// The second slot's walk stands while the BGM slot is in flight and opens
+/// a frame after it settles.
+#[test]
+fn the_side_band_walk_waits_behind_a_bgm_swap() {
+    let mut w = World::new();
+    w.mode = SceneMode::Field;
+    w.clock.frame_step = 2;
+    w.audio.bgm_swap.start(10);
+    assert!(w.request_side_band(2018));
+    let mut bgm_done = None;
+    let mut landed = None;
+    for v in 0..300u32 {
+        w.tick_bgm_swap(1);
+        w.tick_side_band_load(1);
+        if bgm_done.is_none() && !w.audio.bgm_swap.in_flight() {
+            bgm_done = Some(v);
+        }
+        if w.audio.sound_stream.is_settled() {
+            landed = Some(v);
+            break;
+        }
+    }
+    let (b, l) = (bgm_done.unwrap(), landed.unwrap());
+    assert_eq!(
+        l - b,
+        66,
+        "four frames, the read and the frame after the BGM's"
+    );
 }

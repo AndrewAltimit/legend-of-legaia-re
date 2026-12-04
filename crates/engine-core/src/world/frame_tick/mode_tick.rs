@@ -303,6 +303,8 @@ impl World {
         // The BGM swap poller's clock (`FUN_800243F0`, once a game frame,
         // its settle and install counted in vsyncs).
         self.tick_bgm_swap(self.clock.display_frame_step.clamp(1, 255));
+        // Its second slot's walk, behind the BGM slot's.
+        self.tick_side_band_load(self.clock.display_frame_step.clamp(1, 255));
         // Retail's frame-begin driver services the timed sound-source
         // auto-release before anything else in the frame (`FUN_800267FC`,
         // called at `0x800169FC`). It runs once a game frame and its

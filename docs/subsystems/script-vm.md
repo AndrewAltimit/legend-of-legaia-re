@@ -1171,9 +1171,11 @@ waits on the bank.
 The port models the pair as `engine-system::scus_leaf_kernels::SoundStreamRequest` on
 `World::audio.sound_stream`, with `World::audio.dual_mode_gate` pinned at `0`; the arms live in
 the field host's op-`0x36` handler and the gates are covered by
-`engine-core::world::tests::sound_stream_gates`. Because the engine's bank loads are
-synchronous the pair is born settled and a sub-`1` settles in the same call, so no
-script parks - the same "satisfied on arrival" shape the BGM barrier has.
+`engine-core::world::tests::sound_stream_gates`. A sub-`1` stores the request only
+(`World::request_side_band`); the acknowledge is the swap poller's, a CD read later,
+and until it lands the pair reads apart, so a sub-`0` or sub-`2` behind the request
+holds its script as retail's does
+([`audio.md`](audio.md#the-side-band-slots-walk)).
 
 ### 0x37-0x42 (yield, sound, RPG state, dialog, jump)
 

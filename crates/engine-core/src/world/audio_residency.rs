@@ -94,6 +94,11 @@ impl World {
         // the load, and the install slice's own start loads the same way.
         self.audio.bgm_swap.cancel();
         self.audio.bgm_field_init_open = true;
+        // The same loop runs until the side-band pair is level too
+        // (`bne a0,v0,0x801D72D4` at `0x801D7300`).
+        if !self.audio.sound_stream.is_settled() {
+            self.land_side_band();
+        }
         if !keep {
             // The close's `FUN_800266E0` (`0x801D7154`) disarms a timed
             // release; behind sub-op 6 a release armed before the door
@@ -125,6 +130,9 @@ impl World {
     pub fn open_battle_return_field_init(&mut self) {
         self.audio.bgm_swap.cancel();
         self.audio.bgm_field_init_open = true;
+        if !self.audio.sound_stream.is_settled() {
+            self.land_side_band();
+        }
     }
 
     /// Raise sound-flag bit 2 as op-`0x35` sub-op 6 does (`0x801E01D8`), for

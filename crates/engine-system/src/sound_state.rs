@@ -276,6 +276,88 @@ impl BgmSwapPoller {
     }
 }
 
+/// Vsyncs the second streaming slot's payload read holds its stage 3: the
+/// same `56` the BGM slot's read takes, whatever the bank's length
+/// (`autorun_bgm_swap_latency.lua` with `LEGAIA_SIDE_ID`: requests `2018` and
+/// `2040` in `town01` at frame step 2, and `kor5`'s own `2078` at step 3).
+pub const SIDE_BAND_READ_VSYNCS: u16 = 56;
+
+/// The swap poller `FUN_800243F0`'s second-slot walk, from a side-band
+/// request (`_DAT_8007BABC`) to its acknowledge (`_DAT_8007BAA0`), on the
+/// vsync clock.
+///
+/// The walk runs only on a pass that finds the BGM slot settled (`bne
+/// a1,zero,0x800248B4` at `0x8002458C`) and the pair apart (`bne s0,zero` at
+/// `0x800248B4`). Its stage table (`0x800108E8`, stage word `gp+0x748`): `0`
+/// and `1` wait for CD idle, `2` kicks the payload read `FUN_8001FC00`, `3`
+/// waits for it, `4` installs the bank (`FUN_8001E54C`; a slot-3 bank leaves
+/// for stage `10` from here), `10` copies the request onto the acknowledge
+/// cell and zeroes the stage (`0x80024AE0..0x80024AF0`). One stage a call,
+/// one call a game frame, so the acknowledge lands four game frames and the
+/// read after the stage-0 pass - `64` vsyncs at frame step 2, `69` at step 3
+/// (the read rounded up to a frame). A request made while the BGM slot is in
+/// flight waits for that slot's stage 6 and starts one frame later.
+///
+/// Until the acknowledge the pair reads apart: op `0x36`'s subs `0` / `2`
+/// hold their scripts, and the cue drainer skips the ring
+/// ([`SfxRingOp::HoldDrain`]).
+///
+/// PORT: FUN_800243F0 (the second slot's request-to-acknowledge clock: 0x8002458C, 0x800248B4..0x80024B2C)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SideBandLoad {
+    /// Vsyncs to the acknowledge, while a load is in flight.
+    left: Option<u16>,
+    /// The last tick found the BGM slot in flight.
+    held: bool,
+}
+
+impl SideBandLoad {
+    /// A request parted the pair: the walk opens at stage 0 on this frame's
+    /// pass. `frame_step` is the vsyncs a game frame takes.
+    pub fn start(&mut self, frame_step: u16) {
+        self.left = Some(4 * frame_step.max(1) + SIDE_BAND_READ_VSYNCS);
+        self.held = false;
+    }
+
+    /// Drop the walk: the acknowledge was written another way (the field
+    /// init's loop, the slot-6 latch, the park word).
+    pub fn cancel(&mut self) {
+        *self = Self::default();
+    }
+
+    /// A load is between its request and its acknowledge.
+    pub fn in_flight(&self) -> bool {
+        self.left.is_some()
+    }
+
+    /// Advance `vsyncs`. `bgm_in_flight` holds the walk where it stands;
+    /// the pass after the BGM slot settles is one game frame later. Returns
+    /// `true` on the vsync the acknowledge lands.
+    pub fn tick(&mut self, vsyncs: u16, bgm_in_flight: bool, frame_step: u16) -> bool {
+        let Some(left) = self.left else {
+            return false;
+        };
+        if bgm_in_flight {
+            self.held = true;
+            return false;
+        }
+        if std::mem::take(&mut self.held) {
+            // The BGM slot's stage-6 pass was this frame's: stage 0 is the
+            // next one's.
+            self.left = Some(left + frame_step.max(1));
+            return false;
+        }
+        let left = left.saturating_sub(vsyncs);
+        if left == 0 {
+            self.left = None;
+            true
+        } else {
+            self.left = Some(left);
+            false
+        }
+    }
+}
+
 /// The master volume `FUN_8002689C` installs, on both the single-shot SPU
 /// command (`FUN_80065440(0x32, 0x32)`) and the SsAPI master
 /// (`FUN_80062AA0(0x7F, 0x7F)`).
@@ -463,6 +545,14 @@ pub enum SfxRingOp {
     /// it whenever an actor's staged clip differs from its latched one
     /// (`0x8004AE54..0x8004AE68`).
     ReleaseSustained,
+    /// The drainer's stream gate is closed on this frame: the side-band
+    /// request and acknowledge words differ (`bne v1,v0,0x80016EA4` at
+    /// `0x80016BD4`), so `FUN_80016B6C` walks no slot. The next frame's ager
+    /// still clears a slot whose countdown reads zero, so a cue that came due
+    /// behind the gate is dropped, not deferred. Not a ring write: the world
+    /// appends it to a frame's ops while its pair is apart
+    /// (`World::take_sfx_ring_ops`).
+    HoldDrain,
 }
 
 impl SfxRingOp {

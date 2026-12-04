@@ -157,9 +157,7 @@ impl World {
                     ProgramEffect::ClearFlag(id) => self.system_flag_clear(u16::from(id)),
                     ProgramEffect::Sfx(id) => self.push_sfx_cue(id as i16),
                     ProgramEffect::RequestBgm(bank) => {
-                        if self.audio.sound_stream.request(bank) {
-                            self.audio.sound_stream.settle();
-                        }
+                        self.request_side_band(bank);
                     }
                     ProgramEffect::StagePart { .. } => out.part_stages += 1,
                     ProgramEffect::XaCue { clip, chan, dur } => {

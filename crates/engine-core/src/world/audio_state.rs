@@ -381,6 +381,9 @@ pub struct AudioState {
     ///
     /// REF: FUN_800243F0
     pub(crate) sound_stream: legaia_engine_system::scus_leaf_kernels::SoundStreamRequest,
+    /// The swap poller's second-slot walk between a side-band request and
+    /// its acknowledge ([`crate::world::World::request_side_band`]).
+    pub(crate) side_band_load: legaia_engine_system::sound_state::SideBandLoad,
     /// `_DAT_8007BA88` (`gp+0x770`), the cue drainer's forced-channel
     /// latch, as the bank whose load raised it. The swap poller raises it
     /// when a side-band load into slot `6` lands (`sw v0,0x770(gp)` at
@@ -528,6 +531,7 @@ impl AudioState {
             // window - so the pair is born settled instead, the same way the
             // BGM barrier is satisfied on arrival.
             sound_stream: legaia_engine_system::scus_leaf_kernels::SoundStreamRequest::IDLE_PAIR,
+            side_band_load: legaia_engine_system::sound_state::SideBandLoad::default(),
             sfx_forced_bank: None,
             dual_mode_gate: 0,
             sound_detach: legaia_engine_system::sound_state::SoundDetachLatch::default(),
@@ -641,7 +645,13 @@ impl World {
     /// per-frame tick, which is the order retail's frame runs them in
     /// (producers inside the game-logic phase, the drainer after).
     pub fn take_sfx_ring_ops(&mut self) -> Vec<SfxRingOp> {
-        let ops = std::mem::take(&mut self.audio.sfx_ring_ops);
+        let mut ops = std::mem::take(&mut self.audio.sfx_ring_ops);
+        // The drainer's stream gate (`0x80016BC0..0x80016BD4`): while the
+        // side-band pair is apart this frame's drain walks no slot, and the
+        // cues due on it are lost to the next frame's ager.
+        if !self.audio.sound_stream.is_settled() {
+            ops.push(SfxRingOp::HoldDrain);
+        }
         if let Some(tap) = self.audio.sfx_ring_tap.as_mut() {
             tap.extend(ops.iter().copied());
         }
@@ -779,10 +789,84 @@ impl World {
         }
     }
 
+    /// Store a side-band bank request as op `0x36` sub `1` does, and start
+    /// the swap poller's walk to its acknowledge. Returns `false` (nothing
+    /// stored) while an earlier request is still in flight - retail halts the
+    /// script at its PC there.
+    ///
+    /// The acknowledge is not the store's: `FUN_800243F0` latches it at the
+    /// end of its second slot's stage walk, a CD read later
+    /// ([`legaia_engine_system::sound_state::SideBandLoad`]), and until then
+    /// the pair reads apart - subs `0` / `2` hold, and the cue drainer skips
+    /// the ring. Three requests are acknowledged with no walk: one made under
+    /// the slot-6 latch and the park word (`0x800244C0..0x800244F0`, the copy
+    /// ahead of the stage table), and one made inside the field init, whose
+    /// loop calls the poller with no vsync wait until both pairs are level
+    /// (`0x801D72D4..0x801D7320` in PROT 0897).
+    ///
+    /// PORT: FUN_800243F0 (0x800244C0..0x800244F0, the second slot's request)
+    // REF: FUN_801D6704
+    pub fn request_side_band(&mut self, id: i32) -> bool {
+        if !self.audio.sound_stream.request(id) {
+            return false;
+        }
+        if !self.audio.sound_stream.is_settled() && self.audio.bgm_field_init_open {
+            self.land_side_band();
+        }
+        self.poll_side_band();
+        true
+    }
+
+    /// The poller's test of the second slot ahead of its stage table: a
+    /// pair that is apart under the slot-6 latch, or on the park word, is
+    /// levelled with no load (`0x800244C0..0x800244F0`); any other opens the
+    /// stage walk, whoever stored the request.
+    fn poll_side_band(&mut self) {
+        let pair = self.audio.sound_stream;
+        if pair.is_settled() {
+            self.audio.side_band_load.cancel();
+        } else if self.audio.sfx_forced_bank.is_some() || pair.requested == SIDE_BAND_PARK {
+            self.land_side_band();
+        } else if !self.audio.side_band_load.in_flight() {
+            self.audio
+                .side_band_load
+                .start(u16::from(self.clock.frame_step.max(1)));
+        }
+    }
+
+    /// The poller's stage-10 pass: the acknowledge takes the request, and a
+    /// load into slot 6 raises the forced-channel latch `_DAT_8007BA88`
+    /// (`0x80024AE0..0x80024B04`). A request acknowledged under the latch
+    /// loads nothing.
+    ///
+    /// PORT: FUN_800243F0 (0x80024AE0..0x80024B04)
+    pub(crate) fn land_side_band(&mut self) {
+        self.audio.side_band_load.cancel();
+        let id = self.audio.sound_stream.requested;
+        self.audio.sound_stream.settle();
+        if self.audio.sfx_forced_bank.is_none()
+            && let Some(bank) = side_band_bank_for_request(id)
+            && bank.slot == 6
+        {
+            self.audio.sfx_forced_bank = Some(bank);
+        }
+    }
+
+    /// One tick of the second slot's walk, `vsyncs` long: it stands while
+    /// the BGM slot is in flight and lands the acknowledge when its read and
+    /// stages have run.
+    pub(crate) fn tick_side_band_load(&mut self, vsyncs: u16) {
+        self.poll_side_band();
+        let step = u16::from(self.clock.frame_step.max(1));
+        let bgm = self.audio.bgm_swap.in_flight();
+        if self.audio.side_band_load.tick(vsyncs, bgm, step) {
+            self.land_side_band();
+        }
+    }
+
     /// The side-band bank the driver holds for the current request pair.
     ///
-    /// The engine's loads are synchronous, so the acknowledged id is what the
-    /// slot holds. An idle pair in a field-family mode reads as the field
+    /// The acknowledged id is what the slot holds. An idle pair in a field-family mode reads as the field
     /// overlay's init request ([`FIELD_INIT_SIDE_BAND_REQUEST`]), which retail
     /// settles one frame after field init - the engine's scene entry does not
     /// replay that seed, so it is supplied here. A park leaves `None` (the
@@ -957,10 +1041,15 @@ mod sfx_ring_op_tests {
         // 36 01 80 E0 07 (request 2016, slot 3): no latch.
         w.load_field_script_at(vec![0x36, 0x01, 0x80, 0xE0, 0x07, 0x21], 0);
         w.step_field();
+        let land = |w: &mut World| (0..80).for_each(|_| w.tick_side_band_load(1));
+        land(&mut w);
         assert_eq!(w.sfx_forced_slot(), None);
-        // 36 01 80 1F 0C (request 3103, slot 6): the latch rises.
+        // 36 01 80 1F 0C (request 3103, slot 6): the latch rises as the
+        // load lands.
         w.load_field_script_at(vec![0x36, 0x01, 0x80, 0x1F, 0x0C, 0x21], 0);
         w.step_field();
+        assert_eq!(w.sfx_forced_slot(), None);
+        land(&mut w);
         assert_eq!(w.sfx_forced_slot(), Some(6));
         assert_eq!(w.side_band_bank().map(|b| b.request), Some(3103));
         // A request under the latch is acknowledged and loads nothing.

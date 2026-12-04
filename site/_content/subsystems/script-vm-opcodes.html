@@ -518,7 +518,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
   <dl class="rpe">
     <dt class="rpe-port">Port</dt>
     <dd>The pair is <code>engine-system::scus_leaf_kernels::SoundStreamRequest</code> on <code>World::audio.sound_stream</code>, with <code>World::audio.dual_mode_gate</code> pinned at <code>0</code>. The arms live in the field host&rsquo;s op-<code>0x36</code> handler.</dd>
-    <dd>Because the engine&rsquo;s bank loads are synchronous, the pair is born settled and a sub-<code>1</code> settles in the same call. No script parks: the same &ldquo;satisfied on arrival&rdquo; shape the BGM barrier has.</dd>
+    <dd>A sub-<code>1</code> stores the request only. The acknowledge is the swap poller&rsquo;s, a CD read later (four game frames and 56 vsyncs), and until it lands the pair reads apart: a sub-<code>0</code> or sub-<code>2</code> behind the request holds its script, and the cue drainer walks no ring slot, as in retail.</dd>
     <dt class="rpe-evidence">Evidence</dt>
     <dd>The gates are covered by <code>engine-core::world::tests::sound_stream_gates</code>.</dd>
   </dl>

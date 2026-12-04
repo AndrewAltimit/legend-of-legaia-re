@@ -164,8 +164,14 @@ impl World {
             return false;
         }
         let mut host = crate::world::vm_hosts::FieldHostImpl { world: self };
-        legaia_engine_vm::field::FieldScreenHost::scene_fade(&mut host, 0x8001, request as u16)
-            == legaia_engine_vm::field::SceneFadeResult::Done
+        let ran =
+            legaia_engine_vm::field::FieldScreenHost::scene_fade(&mut host, 0x8001, request as u16)
+                == legaia_engine_vm::field::SceneFadeResult::Done;
+        // The state was captured with the load behind it.
+        if ran && self.audio.side_band_load.in_flight() {
+            self.land_side_band();
+        }
+        ran
     }
 
     /// Age the box queue one frame. Returns `true` when a box is (still) up and

@@ -255,28 +255,11 @@ impl FieldHostImpl<'_> {
                     );
                 }
                 1 => {
-                    if !self
-                        .world
-                        .audio
-                        .sound_stream
-                        .request(i32::from(op1_word as i16))
-                    {
+                    // The store only: the acknowledge is the swap poller's,
+                    // a CD read later, and the slot-6 latch rises with it
+                    // (`World::request_side_band`).
+                    if !self.world.request_side_band(i32::from(op1_word as i16)) {
                         return SceneFadeResult::Busy;
-                    }
-                    // Synchronous host: the driver's latch lands in the same
-                    // call, so a following sub-`2` barrier is satisfied on
-                    // arrival.
-                    self.world.audio.sound_stream.settle();
-                    // A load into slot 6 raises the forced-channel latch
-                    // `_DAT_8007BA88` as it lands (`0x80024AF4..0x80024B04`);
-                    // a request made under the latch loads nothing.
-                    // PORT: FUN_800243F0 (0x80024AF4..0x80024B04)
-                    if self.world.audio.sfx_forced_bank.is_none()
-                        && let Some(bank) =
-                            crate::world::side_band_bank_for_request(i32::from(op1_word as i16))
-                        && bank.slot == 6
-                    {
-                        self.world.audio.sfx_forced_bank = Some(bank);
                     }
                 }
                 2 => {

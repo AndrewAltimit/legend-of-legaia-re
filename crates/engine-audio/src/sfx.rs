@@ -666,6 +666,9 @@ pub struct SfxScheduler {
     queue: Vec<PendingCue>,
     ring: crate::sfx_ring::SfxCueRing,
     frame_step: u8,
+    /// The next [`Self::tick_frame`] walks no ring slot
+    /// ([`Self::hold_ring_drain`]).
+    ring_drain_held: bool,
 }
 
 impl SfxScheduler {
@@ -674,6 +677,7 @@ impl SfxScheduler {
             queue: Vec::new(),
             ring: crate::sfx_ring::SfxCueRing::new(),
             frame_step: 1,
+            ring_drain_held: false,
         }
     }
 
@@ -725,6 +729,18 @@ impl SfxScheduler {
     /// ([`crate::sfx_ring::SfxCueRing::replace_last`]).
     pub fn replace_ring_cue(&mut self, id: i16) {
         self.ring.replace_last(id);
+    }
+
+    /// Close the drainer's stream gate for the next [`Self::tick_frame`]:
+    /// retail's drainer skips its whole ring walk while the side-band request
+    /// and acknowledge words differ (`0x80016BC0..0x80016BD4`), and the ager
+    /// runs regardless, so a slot due on that frame is cleared unplayed. The
+    /// hold is one frame's; a host raises it again each frame the pair is
+    /// apart.
+    ///
+    /// PORT: FUN_80016B6C (0x80016BC0..0x80016BD4, the stream gate ahead of the ring walk)
+    pub fn hold_ring_drain(&mut self) {
+        self.ring_drain_held = true;
     }
 
     /// Borrow the retail ring (inspection / tests).
@@ -794,7 +810,9 @@ impl SfxScheduler {
         // delay 0 fires on this tick, delay d fires d ticks later, and the
         // slot is cleared before it can fire twice. Ageing first would
         // clear a just-armed delay-0 cue before it ever played.
-        batch.ring.extend(self.ring.drain().map(|(_slot, id)| id));
+        if !std::mem::take(&mut self.ring_drain_held) {
+            batch.ring.extend(self.ring.drain().map(|(_slot, id)| id));
+        }
         self.ring.age(self.frame_step);
         batch
     }
@@ -1698,5 +1716,20 @@ mod tests {
         let batch = s.tick_frame();
         let ids: Vec<u16> = batch.fired.iter().map(|c| c.id).collect();
         assert_eq!(ids, vec![0x1, 0x3]);
+    }
+    /// A cue due on a frame whose drain is held is cleared by that frame's
+    /// ager unplayed; one still counting down plays once the hold is gone.
+    #[test]
+    fn a_held_drain_drops_the_cue_that_was_due() {
+        let mut s = SfxScheduler::new();
+        s.push_ring_cue(0x2E);
+        s.push_ring_cue(0x30);
+        s.set_ring_cue_delay(2);
+        s.hold_ring_drain();
+        assert!(s.tick_frame().ring.is_empty());
+        s.hold_ring_drain();
+        assert!(s.tick_frame().ring.is_empty());
+        assert_eq!(s.tick_frame().ring, vec![0x30]);
+        assert!(s.tick_frame().ring.is_empty());
     }
 }
