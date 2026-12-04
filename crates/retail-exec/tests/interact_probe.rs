@@ -132,3 +132,157 @@ fn the_interact_probe_talks_to_the_actor_retail_does() {
         "{overlapped} {hits} {misses}"
     );
 }
+
+/// The probe's other box class and its return word. An actor with neither
+/// `0x20000` nor `0x1000000` in `+0x10` is a placed object: its box is
+/// `0x40 + 0x10` either side of its position plus the footprint offset its
+/// object record names (`+0x60` indexes the records at `*0x1F8003EC`; the
+/// `+0x52 & 8` arm at `0x801CFAA4` takes the record's own offsets back out),
+/// against `collision_footprint_offset`. An actor with a bit of `+0x10 & 3`
+/// is passed over (`0x801CFA50`). Every hit overwrites the link; the word
+/// returned ORs `1` for a hit whose actor carries `0x40020000` and `4` for
+/// any other (`0x801CFB4C..0x801CFB60`), and `2` when the probe point's
+/// quarter-tile wall nibble has its quadrant's bit (`0x801CFB6C..0x801CFC34`).
+/// The caller posts a touch on bit `1` alone, to whatever the link holds
+/// (`0x801D085C..0x801D086C`).
+#[test]
+fn the_probe_boxes_placed_objects_where_their_records_put_them() {
+    differential!(prot(897, PROBE));
+    use legaia_scene_formats::field_objects::{
+        FLAG_COLLIDER_CORRECTION, ObjectRecord, collision_footprint_offset,
+    };
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &disc.read_entry(897).expect("PROT 0897"));
+    cpu.mem.wr32(MAP_PTR, MAP);
+    /// The placed-object box (`World`'s `FIELD_PROP_BOX_HALF`).
+    const OBJECT_HALF: i32 = 0x40 + 0x10;
+    let mut world = legaia_engine_core::world::World::new();
+    let mut rng = Rng(0x4F42_4A53);
+    let (mut objects, mut corrected, mut skipped, mut walls, mut mixed, mut stolen) =
+        (0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    for round in 0..40_000 {
+        // The wall grid: quarter-tile nibbles at `MAP + 0x4000`, dealt.
+        let mut grid = vec![0u8; 0x4000];
+        if rng.below(2) == 0 {
+            for b in grid.iter_mut() {
+                *b = rng.next() as u8;
+            }
+        }
+        cpu.mem.load(MAP + 0x4000, &grid);
+        let base: i32 = [2000, 4000, 9000, 300][rng.below(4) as usize];
+        let px = (base + rng.below(200) as i32 - 100) as i16;
+        let pz = (base + rng.below(200) as i32 - 100) as i16;
+        let (dx, dz) = [(0i16, 64i16), (-64, 64), (-64, 0), (64, -64)][rng.below(4) as usize];
+        cpu.mem.wr16(PLAYER + 0x14, px as u16);
+        cpu.mem.wr16(PLAYER + 0x18, pz as u16);
+        cpu.mem.wr32(PLAYER + 0x98, 0);
+        let (qx, qz) = (px.wrapping_add(dx), pz.wrapping_sub(dz));
+        let n = 1 + rng.below(5);
+        let mut records = vec![0u8; 0x20 * 8];
+        cpu.mem.wr32(HEAD, ACTORS);
+        // What the walk leaves: the link and the word's actor bits.
+        let (mut link, mut bits) = (None, 0u32);
+        let mut classes = 0u32;
+        for k in 0..n {
+            let a = ACTORS + k * STRIDE;
+            let class = [0u32, 0, 0x4000_0000, 0x0002_0000, 0x0100_0000][rng.below(5) as usize];
+            let hidden = if rng.below(8) == 0 {
+                1 + rng.below(3)
+            } else {
+                0
+            };
+            let moving = class & 0x0102_0000 != 0;
+            // The record: small offsets, the correction flag on a third.
+            let r = &mut records[k as usize * 0x20..][..0x20];
+            let x_off = rng.below(96) as i16 - 48;
+            let z_off = rng.below(96) as i16 - 48;
+            r[0..2].copy_from_slice(&x_off.to_le_bytes());
+            r[4..6].copy_from_slice(&z_off.to_le_bytes());
+            r[6] = (rng.below(3) as i8 - 1) as u8;
+            r[7] = (rng.below(3) as i8 - 1) as u8;
+            r[0xE] = (rng.below(9) as i8 - 4) as u8;
+            r[0xF] = (rng.below(9) as i8 - 4) as u8;
+            let correct = rng.below(3) == 0;
+            let flags = if correct { FLAG_COLLIDER_CORRECTION } else { 0 };
+            r[0x12..0x14].copy_from_slice(&flags.to_le_bytes());
+            let rec = ObjectRecord::parse(&records, k as usize).expect("a record");
+            let (ox, oz) = if moving {
+                (0, 0)
+            } else {
+                collision_footprint_offset(&rec)
+            };
+            let half = if moving { HALF } else { OBJECT_HALF };
+            // The box centre near the probe point, edges included.
+            let near = |rng: &mut Rng, q: i16, off: i32| {
+                let d = match rng.below(3) {
+                    0 => [half - 1, half, half + 1, -half + 1, -half, -half - 1]
+                        [rng.below(6) as usize],
+                    _ => rng.below(2 * half as u32 + 40) as i32 - half - 20,
+                };
+                (i32::from(q) + d - off) as i16
+            };
+            let (x, z) = (near(&mut rng, qx, ox), near(&mut rng, qz, oz));
+            cpu.mem.load(a, &[0u8; 0x100]);
+            cpu.mem.wr32(a, if k + 1 == n { 0 } else { a + STRIDE });
+            cpu.mem.wr32(a + 0x10, class | hidden);
+            cpu.mem.wr16(a + 0x14, x as u16);
+            cpu.mem.wr16(a + 0x18, z as u16);
+            cpu.mem.wr16(a + 0x60, k as u16);
+            // The spawner's copy of the record's flag word.
+            cpu.mem.wr16(a + 0x52, flags);
+            let (cx, cz) = (i32::from(x) + ox, i32::from(z) + oz);
+            let (qx, qz) = (i32::from(qx), i32::from(qz));
+            let inside = qx < cx + half && cx - half < qx && qz < cz + half && cz - half < qz;
+            if hidden != 0 {
+                skipped += u32::from(inside);
+                continue;
+            }
+            if inside {
+                link = Some(k);
+                bits |= if class & 0x4002_0000 != 0 { 1 } else { 4 };
+                classes |= 1 << u32::from(class & 0x4002_0000 != 0);
+                objects += u32::from(!moving);
+                corrected += u32::from(!moving && correct);
+            }
+        }
+        cpu.mem.load(MAP, &records);
+        cpu.mem.wr32(STACK + 0x10, 0x20);
+        cpu.mem.wr32(STACK + 0x14, 0x20);
+        assert_eq!(
+            cpu.call(PROBE, &[PLAYER, HEAD, dx as i32 as u32, dz as i32 as u32]),
+            Stop::Returned,
+            "round {round}"
+        );
+        let word = cpu.regs.r[V0];
+        let got = cpu.mem.rd32(PLAYER + 0x98);
+        let got = (got != 0).then(|| (got - ACTORS) / STRIDE);
+        let what = format!("round {round}: probe ({qx}, {qz})");
+        assert_eq!(got, link, "{what}: the link");
+        assert_eq!(word & 5, bits, "{what}: the actor bits");
+        // The wall bit, by the port's quarter-tile read of the same grid.
+        world.terrain.collision_grid = grid;
+        let wall = world.field_tile_is_wall(qx, qz);
+        assert_eq!(word & 2 != 0, wall, "{what}: the wall bit");
+        walls += u32::from(wall);
+        mixed += u32::from(classes == 3);
+        // A touch-class hit earlier in the list and another class after
+        // it: the word keeps bit 1 and the link is the later actor.
+        if bits & 1 != 0 && link.is_some() {
+            let a = ACTORS + link.unwrap() * STRIDE;
+            stolen += u32::from(cpu.mem.rd32(a + 0x10) & 0x4002_0000 == 0);
+        }
+    }
+    assert!(
+        objects > 5000
+            && corrected > 1500
+            && skipped > 500
+            && walls > 2000
+            && mixed > 300
+            && stolen > 100,
+        "{objects} {corrected} {skipped} {walls} {mixed} {stolen}"
+    );
+}

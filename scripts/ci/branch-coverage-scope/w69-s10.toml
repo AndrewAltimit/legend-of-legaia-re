@@ -11,3 +11,9 @@ entry = "0x80036888"
 range = "0x80036AA8..0x80036AD0"
 verdict = "unreachable"
 reason = "the numeric escape's pen ladder above five digits (value > 9999999, > 999999, > 99999): the value is the script counter read with lh at 0x80036A8C, at most 32767"
+
+[[arm]]
+entry = "0x801CF9F4"
+range = "0x801CFBA0..0x801CFBA0"
+verdict = "unreachable"
+reason = "PROT 0897 interact probe: the second sign test on x + 0x3F (bgez at 0x801CFBA0) sits on the arm 0x801CFB8C takes only for x >= 0, so its fall-through to the 0x7E bias never runs"
