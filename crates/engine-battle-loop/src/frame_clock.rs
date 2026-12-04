@@ -661,6 +661,9 @@ pub struct HudSurfaces {
     pub panels: u8,
     /// The readout bar (placement record 7) is up.
     pub readout: bool,
+    /// Digits the readout bar draws: its member's HP, HP ceiling, MP and MP
+    /// ceiling.
+    pub readout_numerals: u8,
     /// The acting plaque's name, in glyphs.
     pub plaque: Option<u8>,
     /// The target plaque's name, in glyphs.
@@ -681,9 +684,15 @@ pub const HUD_PLAQUE_PACKETS: u16 = 2;
 /// name, `LV`, `HP` and `MP` labels, separators and numerals. A full
 /// party's three link `127`.
 pub const HUD_PANEL_PACKETS: u16 = 42;
-/// Packets the readout bar adds: its plate, the member's name, the `HP` /
-/// `MP` labels, separators and numerals.
-pub const HUD_READOUT_PACKETS: u16 = 49;
+/// Packets the readout bar adds over its numerals: its plate, the member's
+/// name, the `HP` / `MP` labels and the separators.
+pub const HUD_READOUT_PACKETS: u16 = 23;
+/// Packets a digit of the readout bar's four figures links. The interpreter's
+/// count on the strike states falls `2.6` packets a digit the bar drops
+/// (fourteen digits on a late party's member, ten on Vahn's first fights):
+/// with the bar at one level, Frog's strike read `77` packets against the
+/// `69` retail links and Worm's `68` against `60`.
+pub const HUD_READOUT_DIGIT_PACKETS: u16 = 2;
 /// Packets the message bar adds over its glyphs: its plate.
 pub const HUD_MESSAGE_PACKETS: u16 = 40;
 /// The packets a census-priced frame's HUD links at the leaves' intercept
@@ -703,7 +712,11 @@ pub const fn hud_template_packets(s: &HudSurfaces) -> u16 {
     }
     HUD_PACKETS_EMPTY
         + s.panels as u16 * HUD_PANEL_PACKETS
-        + if s.readout { HUD_READOUT_PACKETS } else { 0 }
+        + if s.readout {
+            HUD_READOUT_PACKETS + HUD_READOUT_DIGIT_PACKETS * s.readout_numerals as u16
+        } else {
+            0
+        }
         + glyphs(s.plaque, HUD_PLAQUE_PACKETS)
         + glyphs(s.target, HUD_PLAQUE_PACKETS)
         + glyphs(s.move_name, 0)
@@ -2041,11 +2054,22 @@ mod frame_cost_tests {
         assert_eq!(hud_template_packets(&wide), 13 + 126 + 14 + 10);
         let single = HudSurfaces {
             readout: true,
+            readout_numerals: 13,
             plaque: Some(6),
             move_name: Some(9),
             ..HudSurfaces::default()
         };
         assert_eq!(hud_template_packets(&single), 13 + 49 + 8 + 9);
+        // A first-fight member's bar draws four digits fewer than a late
+        // party's: Frog's strike links `69`.
+        let early = HudSurfaces {
+            readout_numerals: 10,
+            ..single
+        };
+        assert_eq!(
+            hud_template_packets(&single) - hud_template_packets(&early),
+            6
+        );
         let arts = HudSurfaces {
             plaque: Some(4),
             target: Some(10),

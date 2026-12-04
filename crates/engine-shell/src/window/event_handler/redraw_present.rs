@@ -1522,23 +1522,32 @@ impl PlayWindowApp {
                     // in cycles (`grounded_cost::GroundedTerms::columns`).
                     w.battle.grounded_diag.map_or_else(
                         || "-1,,".to_string(),
-                        |(g, t, gw)| format!(
-                            "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{}",
-                            t.columns().map(|c| c.to_string()).join(";"),
-                            gw.actors,
-                            gw.party,
-                            gw.parts,
-                            gw.hud_packets,
-                            gw.walker.live_sweeps,
-                            gw.walker.masters,
-                            gw.walker.spawns,
-                            gw.walker.child_waits,
-                            gw.walker.advances,
-                            gw.walker.overruns,
-                            gw.walker.drawn,
-                            gw.spawned,
-                            u8::from(gw.side_band_read)
-                        )
+                        |(g, t, gw)| {
+                            let hs = w.battle.hud_surfaces.unwrap_or_default();
+                            format!(
+                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                                t.columns().map(|c| c.to_string()).join(";"),
+                                gw.actors,
+                                gw.party,
+                                gw.parts,
+                                gw.hud_packets,
+                                gw.walker.live_sweeps,
+                                gw.walker.masters,
+                                gw.walker.spawns,
+                                gw.walker.child_waits,
+                                gw.walker.advances,
+                                gw.walker.overruns,
+                                gw.walker.drawn,
+                                gw.spawned,
+                                u8::from(gw.side_band_read),
+                                gw.morph_stage[0],
+                                gw.morph_stage[1],
+                                gw.morph_stage[2],
+                                hs.panels,
+                                u8::from(hs.readout),
+                                hs.readout_numerals
+                            )
+                        }
                     )
                 )
             ),

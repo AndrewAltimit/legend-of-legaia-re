@@ -1435,13 +1435,27 @@ pub fn battle_hud_surfaces(
     world: &legaia_engine_core::world::World,
 ) -> legaia_engine_battle_loop::frame_clock::HudSurfaces {
     let glyphs = |s: String| s.chars().count().min(usize::from(u8::MAX)) as u8;
+    let digits = |v: u32| v.checked_ilog10().map_or(1, |d| d as u8 + 1);
+    // A member's figures as the readout bar draws them: the ramped
+    // readouts over the ceilings (`sync_battle_hud_from_world`).
+    let figures = |slot: usize| -> u8 {
+        world.actors.get(slot).map_or(0, |a| {
+            digits(u32::from(a.battle.hp_display.unwrap_or(a.battle.hp)))
+                + digits(u32::from(a.battle.max_hp))
+                + digits(u32::from(a.battle.mp_display.unwrap_or(a.battle.mp)))
+                + digits(u32::from(a.battle.mp_max))
+        })
+    };
+    let panels = if crate::battle_panels_visible(world) {
+        party_count(world) as u8
+    } else {
+        0
+    };
+    let readout = battle_readout_bar_slot(world);
     legaia_engine_battle_loop::frame_clock::HudSurfaces {
-        panels: if crate::battle_panels_visible(world) {
-            party_count(world) as u8
-        } else {
-            0
-        },
-        readout: battle_readout_bar_slot(world).is_some(),
+        panels,
+        readout: readout.is_some(),
+        readout_numerals: readout.map_or(0, |s| figures(usize::from(s))),
         plaque: crate::battle_active_actor(world).map(|(_, n)| glyphs(n)),
         target: battle_target_plaque(world).map(|(n, _)| glyphs(n)),
         move_name: battle_move_name(world).map(glyphs),
