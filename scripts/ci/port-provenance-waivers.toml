@@ -1364,18 +1364,6 @@ XP siblings are accrual arithmetic and form neither the string nor the buffer.
 """
 
 [[waiver]]
-key = "module-orphan:crates/engine-core/src/world/battle/loop_driver.rs:8004ce2c"
-reason = """
-Partial, the party walk 0x8004CE6C..0x8004D018, read against the SCUS dump: for
-each seat up to *(gp+0xA0C), record = 0x80084140 + (id-1)*0x414; a living actor
-(+0x14C != 0) with +0x6C0 & 0x400 (the record's +0xF8) gets +0x170 = 0x64, then
-a non-zero +0x16E is masked by each +0x6BC (+0xF4) bit 0x400000..0x10000000 in
-turn (andi 0xFFFE, 0xFFFC, 0xFF87, 0xEFFF, 0xFFFB, 0xFBFF, 0xE380), mirrored to
-+0x6F6. The Rust is that walk minus the mirror its doc names. The active-actor
-half from 0x8004D01C is not this module's, so its siblings share nothing.
-"""
-
-[[waiver]]
 key = "module-orphan:crates/engine-battle-vm/src/status_effects.rs:8004ce2c"
 reason = """
 Partial: GUARD_SWEEP_MASKS is the seven (bit, andi) pairs at 0x8004CEF4..

@@ -232,8 +232,14 @@ fn battle_setup_seats_and_draws_as_retail_does() {
         formation.header_flags = u8::from(scripted);
         let mut twin = World::new();
         twin.rng_state = w.rng_state;
-        let port_draws: Vec<u32> = (0..pc + mc).map(|_| twin.next_rand()).collect();
         w.enter_battle_from_formation(&formation);
+        // The port deals the loader's draws behind the discards of the sweep
+        // passes ahead of it (`BattleState::entry_load_draws`); the setup's
+        // are the first the loader draws.
+        for _ in 0..w.battle.entry_load_draws.map_or(0, |(ahead, _)| ahead) {
+            twin.next_rand();
+        }
+        let port_draws: Vec<u32> = (0..pc + mc).map(|_| twin.next_rand()).collect();
 
         let ctx = format!(
             "case {case}: pc {pc} mc {mc} scripted {scripted} map {map_id:#x} lead {lead:#x}"

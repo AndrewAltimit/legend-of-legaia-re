@@ -297,6 +297,11 @@ pub fn field_view_cells_under(
 /// crop's framing rules - retail's window at retail framing, a grown window
 /// under a pulled-back preset or a wider view, no crop for a free view -
 /// except that the far edge never grows.
+///
+/// The map display (game mode `0x0D`) frames the continent from its own
+/// overhead camera, not the walk view the latched window was computed for,
+/// and retail's display shows the ground to every edge of the frame: no
+/// crop while it is up (`world_map_display_map01_retail`).
 pub fn ground_view_cells_under(
     world: &World,
     draw_mode: SceneMode,
@@ -308,6 +313,7 @@ pub fn ground_view_cells_under(
     if !world.toggles.view_window_crop
         || draw_mode != SceneMode::WorldMap
         || !world.shows_overworld()
+        || world.world_map.map_display.is_some()
     {
         return None;
     }
@@ -776,6 +782,22 @@ mod tests {
         // A free view draws the ground whole; the crop knob off does too.
         assert!(ground_view_cells_under(&world, SceneMode::WorldMap, CropFraming::Free).is_none());
         world.toggles.view_window_crop = false;
+        assert!(
+            ground_view_cells_under(&world, SceneMode::WorldMap, CropFraming::Retail).is_none()
+        );
+    }
+
+    /// The map display frames the continent from its own camera: the walk
+    /// view's window crops nothing while it is up.
+    #[test]
+    fn the_map_display_draws_the_ground_whole() {
+        let mut world = World::new();
+        world.mode = SceneMode::WorldMap;
+        world.npcs.cull_view = Some(sebucus());
+        assert!(
+            ground_view_cells_under(&world, SceneMode::WorldMap, CropFraming::Retail).is_some()
+        );
+        world.world_map.map_display = Some(legaia_engine_field::map_display::MapDisplay::enter());
         assert!(
             ground_view_cells_under(&world, SceneMode::WorldMap, CropFraming::Retail).is_none()
         );

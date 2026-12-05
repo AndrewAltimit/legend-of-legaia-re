@@ -94,6 +94,12 @@ mod tests {
                 "the entry takes the pin"
             );
             let ids: Vec<u16> = seated.slots.iter().map(|s| s.monster_id).collect();
+            // The stage loader's words stand behind the sweep's discards
+            // (`BattleState::entry_load_draws`): deal them, so the stream is
+            // the one entry leaves once they are drawn.
+            for _ in 0..world.battle.entry_load_draws.map_or(0, |(_, n)| n) {
+                world.rng_state = legaia_engine_system::rand::world_lcg_step(world.rng_state);
+            }
             (world, ids)
         };
         let (mut rolled, _) = enter(Some(&[7, 4, 4]));
