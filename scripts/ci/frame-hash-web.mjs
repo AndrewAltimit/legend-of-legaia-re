@@ -73,20 +73,25 @@ const SCENES = {
   menu: { scene: 'town01', frames: 960, optional: true, screen: 'menu', minOverlays: 12, keys: menuKeys() },
   dialog: { scene: 'town01', frames: 1500, optional: true, screen: 'dialog', minOverlays: 6, talk: 30, tapFrom: 1000, tapEvery: 40 },
   shop: { scene: 'bylon', frames: 420, optional: true, screen: 'shop', minOverlays: 6, arm: 30, keys: [[90, 'KeyZ'], [150, 'ArrowDown'], [200, 'KeyZ'], [260, 'KeyX'], [320, 'KeyX']] },
-  results: { scene: 'map01', frames: 3600, optional: true, screen: 'results', minOverlays: 40, force: true, settle: 10, tapFrom: 300, tapEvery: 20 },
+  /* The fights' confirm is held 6 frames (`tapHold`): the retail profile reads the battle
+   * pad on game frames only, 4 vsyncs apart here, so a one-frame tap every 20 lands on the
+   * same unread phase each time, the round never commits and the fight never ends. */
+  results: { scene: 'map01', frames: 3600, optional: true, screen: 'results', minOverlays: 40, force: true, settle: 10, tapFrom: 300, tapEvery: 20, tapHold: 6 },
   /* Fights back to back until the first level-up (121 XP, 12 a fight here), hashed from the
    * fight before it on. The party is restored each time, and the frames up to there run bare. */
-  levelup: { scene: 'map01', frames: 24000, optional: true, screen: 'results', minOverlays: 40, force: true, settle: 10, tapFrom: 300, tapEvery: 20, fights: 11, hashFromFight: 9 },
+  levelup: { scene: 'map01', frames: 24000, optional: true, screen: 'results', minOverlays: 40, force: true, settle: 10, tapFrom: 300, tapEvery: 20, tapHold: 6, fights: 11, hashFromFight: 9 },
   /* By name only: walk, a movie (MV2, armed at frame 90, up for 30 frames), walk on. The frames
    * under its opaque overlay hash the world's state and not the GL view; the frames after it
    * say whether anything read what the movie's frames did or did not draw. */
   movie: { scene: 'town01', frames: 240, pad: walk, optional: true, movie: { at: 90, id: 1, frames: 30 } },
 };
-/* `[frame, key]` taps: open the pause menu, in and out of each row, close it. */
+/* `[frame, key]` taps: open the pause menu, in and out of each row, close it. The first
+ * waits out the map install's post-load pad hold (FUN_8003ADAC's 0x28 frames) and its
+ * entry fade: a press inside them is dropped, and the menu never came up. */
 function menuKeys() {
-  const keys = [[30, 'Enter']];
+  const keys = [[90, 'Enter']];
   for (let row = 0; row < 7; row++) {
-    const at = 90 + row * 120;
+    const at = 150 + row * 120;
     keys.push([at, 'KeyZ'], [at + 60, 'KeyX'], [at + 90, 'ArrowDown']);
   }
   return keys;
@@ -209,7 +214,7 @@ async function stepRun(cfg) {
     if (sc.tapEvery && n >= sc.tapFrom) {
       const at = (n - sc.tapFrom) % sc.tapEvery;
       if (at === 0) send('keydown', 'KeyZ');
-      if (at === 1) send('keyup', 'KeyZ');
+      if (at === (sc.tapHold || 1)) send('keyup', 'KeyZ');
     }
   };
   const lines = [];
