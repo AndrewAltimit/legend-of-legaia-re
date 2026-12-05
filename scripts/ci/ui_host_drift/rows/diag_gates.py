@@ -24,6 +24,16 @@ from ui_host_drift.roots import REPO
 # a devtools console flips - which is why this cannot be checked by looking for
 # the env name on both sides.
 DIAG_GATES: list[dict[str, object]] = [
+    {
+        "env": "LEGAIA_DIAG_S5_BOXLEAN",
+        "additive": False,
+        "note": "full-game ladder: prints each box-talk lean step of the pad hand; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S5_PROP",
+        "additive": False,
+        "note": "full-game ladder: prints an examined prop's colliders before the hand's approach; draws nothing",
+    },
     # --- additive: draws something retail does not -------------------------
     {
         "env": "LEGAIA_DIAG_GPU_COST",

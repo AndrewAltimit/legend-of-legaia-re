@@ -520,9 +520,6 @@ pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> Seat
 /// runs from what it meets. `taiku`'s far rooms, walked on the way to Zora,
 /// left the party to meet her after its lead-in heal and wipe twice.
 pub(super) fn far_walk_unsafe(session: &NativeSession) -> bool {
-    if std::env::var_os("LEGAIA_DIAG_S5_FAR_PLACED").is_some() {
-        return true;
-    }
     session.host.world.party.party_count <= 1
         || continuous::SAVING_FOR_BOSS.with(std::cell::Cell::get)
         || continuous::BOSS_LEAD_IN.with(std::cell::Cell::get)
@@ -533,9 +530,6 @@ pub(super) fn far_walk_unsafe(session: &NativeSession) -> bool {
 /// (`region_at_tile`, retail's first-match walk), or every cell where the
 /// scene rolls without regions.
 pub(super) fn rolling_cells(session: &NativeSession, plan: &[Cell]) -> usize {
-    if std::env::var_os("LEGAIA_DIAG_S5_FAR_PLAN").is_some() {
-        return plan.len();
-    }
     let Some(t) = session.host.world.terrain.region_tracker.as_ref() else {
         return plan.len();
     };
