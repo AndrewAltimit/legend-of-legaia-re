@@ -90,6 +90,12 @@ pub(crate) const EXACT_SLOT_FX: u32 = 0x2000_0000;
 /// The [`ExactStamps`] slot of the overlay layer's answer
 /// (`play_overlay_draws_stamp`).
 pub(crate) const EXACT_SLOT_OVERLAY: u32 = 0x3000_0000;
+/// The [`ExactStamps`] slot of the screen-primitive answer
+/// (`play_screen_prim_stamp`).
+pub(crate) const EXACT_SLOT_SCREEN: u32 = 0x3000_0001;
+/// The [`ExactStamps`] slot of the player's `f32` pose
+/// (`player_mesh_stamp`).
+pub(crate) const EXACT_SLOT_PLAYER_MESH: u32 = u32::MAX - 1;
 
 /// The player's placement inputs: the GTE place, then `(pos, angles, scale,
 /// bones)`.

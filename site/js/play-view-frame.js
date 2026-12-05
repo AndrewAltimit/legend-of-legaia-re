@@ -409,8 +409,19 @@
         } else {
           const exact = exactOn ? rt.player_exact_positions() : null;
           placed = !!(exact && exact.length);
-          const posed = placed ? exact : rt.player_mesh_positions();
-          if (posed.length) this.renderer.updateSceneMeshPositions(PLAYER_MESH_ID, posed, placed ? key : null);
+          if (placed) {
+            this.renderer.updateSceneMeshPositions(PLAYER_MESH_ID, exact, key);
+          } else {
+            /* The f32 pose's stamp, the same rule on the posed vertices. */
+            const ms = typeof rt.player_mesh_stamp === 'function' ? rt.player_mesh_stamp() : 0;
+            const mkey = ms ? 'm' + ms : null;
+            if (mkey && this.renderer.sceneMeshPositionsKey(PLAYER_MESH_ID) === mkey) {
+              this.renderer.keepSceneMeshPositions(PLAYER_MESH_ID);
+            } else {
+              const posed = rt.player_mesh_positions();
+              if (posed.length) this.renderer.updateSceneMeshPositions(PLAYER_MESH_ID, posed, mkey);
+            }
+          }
         }
         const playerDraw = {
           meshId: PLAYER_MESH_ID,
@@ -1106,6 +1117,20 @@
       try { n = rt.play_screen_prim_count() | 0; } catch (e) { return null; }
       if (n <= 0) return null;
       if (!this._screenPrims) this._screenPrims = new ScreenPrimPass(this.renderer);
+      /* The answer's stamp: while it holds, the pass keeps what it uploaded
+       * and the spans are the last frame's; nothing crosses again. */
+      const stamp = typeof rt.play_screen_prim_stamp === 'function' ? rt.play_screen_prim_stamp() : 0;
+      const psxNative = this._psxNativePrims();
+      const kept = this._screenPrimKept;
+      if (stamp && kept && kept.stamp === stamp && kept.pass === this._screenPrims
+          && kept.psxNative === psxNative && this._screenPrims.cpuIdx) {
+        this._screenPrims.psxNative = psxNative;
+        this._screenPrims.scratchAt = this._screenPrims.cpuIdx.length;
+        this._screenSpans = { back: kept.back, split: kept.split, total: kept.total, backDrawn: false,
+          sorted: kept.sorted.map((o) => Object.assign({}, o)), sortedEnd: kept.sortedEnd, sortedDrawn: false };
+        return this._screenSpans;
+      }
+      this._screenPrimKept = null;
       const runs = rt.play_screen_prim_runs();
       const total = (runs.length / 3) | 0;
       /* A cached WASM predating the split draws everything here, under
@@ -1136,6 +1161,10 @@
         }
       }
       this._screenSpans = { back, split, total, backDrawn: false, sorted, sortedEnd, sortedDrawn: false };
+      if (stamp) {
+        this._screenPrimKept = { stamp, pass: this._screenPrims, psxNative, back, split, total,
+          sorted: sorted.map((o) => Object.assign({}, o)), sortedEnd };
+      }
       return this._screenSpans;
     }
 
