@@ -602,29 +602,37 @@ pub fn group_headers_lenient(
     section_start: usize,
     section_size: usize,
 ) -> Vec<GroupHeader> {
-    let Some(section_end) = section_start.checked_add(section_size) else {
-        return Vec::new();
-    };
-    if section_end > buf.len() {
-        return Vec::new();
-    }
-    let mut out = Vec::new();
+    group_headers_lenient_iter(buf, section_start, section_size).collect()
+}
+
+/// [`group_headers_lenient`] as an iterator, for a caller that only asks a
+/// question of the headers and needs no list of them (it runs per body per
+/// frame).
+pub fn group_headers_lenient_iter(
+    buf: &[u8],
+    section_start: usize,
+    section_size: usize,
+) -> impl Iterator<Item = GroupHeader> + '_ {
+    let section_end = section_start
+        .checked_add(section_size)
+        .filter(|&end| end <= buf.len())
+        .unwrap_or(0);
     let mut pos = section_start;
-    while pos + GROUP_HEADER_SIZE <= section_end {
-        let Ok(header) = GroupHeader::parse(buf, pos) else {
-            break;
-        };
+    std::iter::from_fn(move || {
+        if pos + GROUP_HEADER_SIZE > section_end {
+            return None;
+        }
+        let header = GroupHeader::parse(buf, pos).ok()?;
         if header.is_terminator() || header.ilen == 0 {
-            break;
+            return None;
         }
         let total = header.total_bytes();
         if pos + total > section_end {
-            break;
+            return None;
         }
-        out.push(header);
         pos += total;
-    }
-    out
+        Some(header)
+    })
 }
 
 /// Stats summarizing iter_groups output.

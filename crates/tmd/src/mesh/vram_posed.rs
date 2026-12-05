@@ -150,12 +150,21 @@ fn tmd_to_vram_mesh_posed_placed(
     place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
 ) -> (super::VramMesh, Vec<Option<super::LitVertex>>) {
     const A2R: f32 = std::f32::consts::TAU / 4096.0;
-    let mut positions = Vec::new();
-    let mut uvs = Vec::new();
-    let mut cba_tsb = Vec::new();
-    let mut colors = Vec::new();
-    let mut indices = Vec::new();
-    let mut lit = Vec::new();
+    // Sized once for what a body emits (four corners and six indices a
+    // primitive at most), so a body posed every frame does not regrow six
+    // lists. The header's count is only a hint, kept within what the section's
+    // bytes can hold.
+    let prims: usize = tmd
+        .objects
+        .iter()
+        .map(|o| (o.header.n_primitive as usize).min(o.primitives_byte_size / 8))
+        .sum();
+    let mut positions = Vec::with_capacity(prims * 4);
+    let mut uvs = Vec::with_capacity(prims * 4);
+    let mut cba_tsb = Vec::with_capacity(prims * 4);
+    let mut colors = Vec::with_capacity(prims * 4);
+    let mut indices = Vec::with_capacity(prims * 6);
+    let mut lit = Vec::with_capacity(prims * 4);
 
     for (o_idx, o) in tmd.objects.iter().enumerate() {
         let (bone_pos, trig) = match bone_offsets.get(o_idx) {
