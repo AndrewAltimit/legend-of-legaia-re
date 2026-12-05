@@ -652,6 +652,9 @@ impl World {
         // Reuse the placement helper for actor spawn + seating, then overlay
         // per-slot stats.
         self.enter_battle(party_count, monster_count);
+        // The step the sweep's first pass runs on: what the intro's
+        // completion frame left (`World::seat_opening_first_step`).
+        let first_step = self.seat_opening_first_step();
         // Each seated body opens its first clip at a random phase: one
         // `rand()` a party seat, then one a monster seat, in seat order
         // (`0x80051544` / `0x800518D0`, `(rand() % frames) << 4` into the
@@ -662,6 +665,27 @@ impl World {
         } else {
             usize::from(party_count) + usize::from(monster_count.min(4))
         };
+        // The loader that draws them (and the formation roll below) runs on
+        // the frame driver's first sweep pass at entry counter `0x84` or
+        // more, behind that pass's discard (`jal 0x800513f0` at
+        // `0x80046F74`): the species order's word, one discard a pass from
+        // `0x80` (the first pass on `first_step`, the rest on `1`), then
+        // these - four discards on a first step of `2`, two on `4`, five on
+        // `1`. The port seats the fight here, so it deals them the words that
+        // far along and hands the stream back for the sweep's discards to
+        // walk up to (`BattleState::entry_load_draws`).
+        // PORT: FUN_80046A20 (`0x80046F00..0x80046F78`, the loader's pass)
+        let load_ahead =
+            if self.toggles.battle_pass_rand_draw && self.toggles.battle_opening_rand_order {
+                legaia_engine_battle_vm::battle_cam_script::entry_stage_load_pass(first_step)
+            } else {
+                0
+            };
+        let load_from = self.rng_state;
+        for _ in 0..load_ahead {
+            self.rng_state = legaia_engine_system::rand::world_lcg_step(self.rng_state);
+        }
+        let load_words_from = self.rng_state;
         for slot in 0..drawn_seats {
             let draw = self.next_rand();
             if let Some(a) = self.actors.get_mut(slot) {
@@ -859,6 +883,18 @@ impl World {
         if !scripted && !stage_set {
             self.roll_battle_formation(formation);
         }
+        // The loader's words are dealt: count them, and give the stream back
+        // to the discards that precede them.
+        if load_ahead != 0 {
+            let mut words = 0u8;
+            let mut at = load_words_from;
+            while at != self.rng_state && words < u8::MAX {
+                at = legaia_engine_system::rand::world_lcg_step(at);
+                words += 1;
+            }
+            self.rng_state = load_from;
+            self.battle.entry_load_draws = (words != 0).then_some((load_ahead, words));
+        }
 
         self.battle_ctx.queued_action = 3;
         self.battle_ctx.active_actor = 0;
@@ -870,11 +906,16 @@ impl World {
         self.battle.steal_caption = None;
         self.battle.move_label_closed = false;
         self.battle.monster_move_label = None;
-        // Seed the turn-order initiative keys for this battle. When real SPD is
-        // present the next-actor selector runs the initiative scheme from the
-        // very first turn (see the opener pick below). A no-SPD battle leaves
-        // every key at 0 and stays on the round-robin fallback.
-        self.seed_battle_initiative();
+        // The turn-order keys are not rolled here. Retail's seeder
+        // `FUN_801DA780` runs from the flow's round start (state `0x14`,
+        // `jal 0x801da780` at `0x801D0ED8`; the back-attack arm of `0x0B`,
+        // `0x801D0E8C`), behind the opening's sweep and name hold and every
+        // discard they draw, and `World::begin_battle_round` rolls them
+        // there, finding no key live. With the opening's rand order lowered
+        // they are rolled here, off the loader's words.
+        if !self.toggles.battle_opening_rand_order {
+            self.seed_battle_initiative();
+        }
         // Flow state `0x0A`'s banners off the unlatched `+0x290`. The action
         // SM's latch is not here: retail's state `0x00` runs at each round's
         // `0xFE` (`World::run_round_state_zero`), after round one's commands.

@@ -396,6 +396,16 @@ pub struct WorldToggles {
     /// [`Self::pin_retail`] leaves it alone; the retail comparison's
     /// lead-in lowers it with the other pricing it keeps out of the replay.
     pub battle_opening_frame_cost: bool,
+    /// Deal a fight's opening `rand()` words to retail's sites
+    /// (`docs/reference/open-rev-eng-threads.md`, the battle opening's rand
+    /// order): the stage loader's draws stand behind the discards of the
+    /// sweep passes ahead of it, the initiative keys are rolled at the round
+    /// start, and a back attack's round starts on the pass its intro timer
+    /// expires. On by default; off, the fight deals the loader's words and
+    /// the initiative keys at entry. A timing model, so [`Self::pin_retail`]
+    /// leaves it alone; the native session takes
+    /// `LEGAIA_BATTLE_OPENING_RAND_ORDER=0` to lower it.
+    pub battle_opening_rand_order: bool,
     /// Step each field frame by the frame time the field frame-cost model
     /// prices it at (`World::field_frame_features`, `field_frame_cost`)
     /// under retail's own law, `FUN_80016B6C`'s longest-of-sixteen against
@@ -1025,6 +1035,7 @@ impl WorldToggles {
             battle_poly_frame_cost: true,
             battle_surface_frame_cost: true,
             battle_opening_frame_cost: true,
+            battle_opening_rand_order: true,
             field_frame_cost: true,
             field_frame_span_law: true,
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,

@@ -306,6 +306,9 @@ impl World {
             use legaia_engine_battle_loop::frame_clock::DEFAULT_BATTLE_FRAME_STEP;
             self.battle.frame_cost_ring = Default::default();
             self.battle.frame_cost_step = DEFAULT_BATTLE_FRAME_STEP;
+            // The sweep's first step is the entry's to price
+            // (`World::seat_opening_first_step`).
+            self.battle.opening_first_step = None;
             self.battle.frame_work = 0;
             self.battle.frame_cost_state = None;
             self.battle.cast_arm_pass = None;

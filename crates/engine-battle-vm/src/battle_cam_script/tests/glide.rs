@@ -70,6 +70,34 @@ fn the_entry_sweep_opens_on_its_own_steps_before_the_fights() {
     assert_eq!(cam.entry_sweep_counter(), Some(0x83));
 }
 
+/// A priced first step (the intro's completion frame's) opens the sweep: on
+/// `4` the counter reads `0x80`, `0x84`, `0x85`, as `vozz_genesis_tree_songi`'s
+/// two discards ahead of the stage loader do, and on `1` it reads every
+/// counter from `0x80`, the walked random fights' five.
+#[test]
+fn a_priced_first_step_opens_the_sweep() {
+    for (first, counters, load_pass) in [
+        (4u8, vec![0x80, 0x84, 0x85], 2u8),
+        (1, vec![0x80, 0x81, 0x82, 0x83, 0x84, 0x85], 5),
+        (2, vec![0x80, 0x82, 0x83, 0x84, 0x85], 4),
+    ] {
+        let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+        cam.set_frame_step(first);
+        cam.start_entry_sweep();
+        cam.set_entry_first_step(Some(first));
+        let mut seen = vec![cam.entry_sweep_counter().unwrap()];
+        let mut step = u64::from(first);
+        while seen.len() < counters.len() {
+            cam.advance_to(cam.last_frames + step);
+            seen.push(cam.entry_sweep_counter().unwrap());
+            cam.set_frame_step(1);
+            step = 1;
+        }
+        assert_eq!(seen, counters, "first step {first}");
+        assert_eq!(entry_stage_load_pass(first), load_pass);
+    }
+}
+
 /// Retail opens no surface and runs no action under the sweep; the port's
 /// battle tick can, and the first one ends the sweep.
 #[test]

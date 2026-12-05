@@ -435,6 +435,16 @@ impl World {
             };
             let choice = select_intro_style(&self.battle_intro_style_inputs(roll.formation_id));
             let style = choice.style;
+            // Its completion frame's price rides into the fight's entry
+            // (`World::seat_opening_first_step`), with the bundle phase 2
+            // reads now: the completion arm attaches what that read loaded
+            // (`*(0x8007BAAC)`, `0x801CF91C..0x801CF924`), whatever a script
+            // stores to the sound set later.
+            self.battle.intro_completion_style = Some((
+                style.selector() as u8,
+                choice.sub_style as u8,
+                self.intro_battle_bundle(),
+            ));
             // The init's `_DAT_8007B8FC` store: the battle fades in from the
             // colour this style's tail leaves on screen.
             self.battle.entry_fade_white =

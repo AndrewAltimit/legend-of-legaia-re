@@ -1151,6 +1151,78 @@ pub const fn arts_shout_census_cost(work: u16) -> u16 {
 /// `1` until the loader's pass.
 pub const ENTRY_PRE_LOAD_PASS_COST: u16 = 96;
 
+/// PCSX-Redux cycles the sound-source loader's copy `FUN_8001A8B0` spends a
+/// byte: its loop is six instructions and two data accesses
+/// (`lbu` / `addiu` / `addiu` / `sb` / `bne` / `addiu`, `0x8001A8BC..0x8001A8D0`).
+pub const SOUND_ATTACH_COPY_CYCLES_PER_BYTE: u32 = 14;
+
+/// The bytes the battle-track attach copies out of each battle bundle
+/// `0x36F + N` (extraction `877 + N`): its VAB header chunk (type `0`) and its
+/// SEQ chunk (type `2`). The VAG bodies (type `1`) go to the SPU by DMA
+/// (`FUN_8002630C`) and cost the CPU a few hblanks whatever their size. Pinned
+/// against the disc by `engine-scene-host/tests/battle_bank_bgm_disc.rs`.
+pub const BATTLE_BUNDLE_COPY_BYTES: [u32; 10] = [
+    17964, 25720, 26728, 29804, 32172, 23844, 27808, 28576, 31464, 31068,
+];
+
+/// Hblanks of the completion arm's attach beside its copies: the bodies' SPU
+/// transfer, the source stop `FUN_800266E0` and the attach `FUN_80026478`.
+/// The retail interpreter (`crates/retail-exec`) reads `9.7` on a walked
+/// `noaru` fight's completion frame, where the whole arm costs `126.9` and the
+/// copies `117.2`.
+pub const SOUND_ATTACH_OVERHEAD_HBLANKS: u32 = 10;
+
+/// What the battle intro's completion arm adds to its frame when it attaches
+/// battle bundle `bundle` (`0` for `0x36F`): `FUN_8001E54C(5, bundle, 0)`
+/// walks the bundle's chunk chain and copies the header and the score into
+/// the sound source byte by byte (`0x801CF91C..0x801CF930`).
+pub fn battle_bundle_attach_cost(bundle: usize) -> Option<u16> {
+    let bytes = *BATTLE_BUNDLE_COPY_BYTES.get(bundle)?;
+    use crate::derived_cost::{
+        PCSX_CYCLES_PER_HBLANK_DEN as DEN, PCSX_CYCLES_PER_HBLANK_NUM as NUM,
+    };
+    let cycles = u64::from(bytes) * u64::from(SOUND_ATTACH_COPY_CYCLES_PER_BYTE);
+    let hblanks = (cycles * DEN + NUM / 2) / NUM;
+    Some(hblanks as u16 + SOUND_ATTACH_OVERHEAD_HBLANKS as u16)
+}
+
+/// The intro's own work on its completion frame, by style (`DAT_801D2460`)
+/// and sub-style (`DAT_801D2464`), beside the attach: the completion frame's
+/// measured time less the attach ([`battle_bundle_attach_cost`]) on the
+/// PCSX-Redux walk films. The tile shatter's sub-styles `0` / `1` read `106`,
+/// `110` and `112` over three walked random fights (`noaru`, `karisto`,
+/// `map01`), its sub-style `2` reads `217` over `rim_elm_queen_bee_battle`
+/// (sound set `4`), and the spin-up's at least `543` over
+/// `vozz_genesis_tree_songi` (its frame clamps; its last whole intro frame
+/// reads `575`). These are measurements of one film a class beside the
+/// shatter's three, not a price of the emitters' work: each shatter film's
+/// completion work stands within a few hblanks of its last whole intro frame,
+/// the queen bee's `39` over its `178`. The scatter, the curtain and the
+/// swirl have no filmed opening and price nothing.
+pub const fn intro_completion_work(style: u8, sub_style: u8) -> Option<u16> {
+    match (style, sub_style) {
+        (2, 0 | 1) => Some(109),
+        (2, 2) => Some(217),
+        (1, _) => Some(575),
+        _ => None,
+    }
+}
+
+/// What the battle intro's completion frame costs: the intro's own work and
+/// the attach of the battle track, when the sound set loads one. The step that
+/// frame reads is the one the battle-entry sweep's first pass runs on: the
+/// game-mode transition `FUN_80016230` zeroes the cost ring and leaves
+/// `0x1F800393` as the frame left it.
+/// REF: FUN_801CF5BC (`0x801CF8BC..0x801CF930`), FUN_8001E54C, FUN_80016230
+pub fn intro_completion_frame_cost(style: u8, sub_style: u8, bundle: Option<usize>) -> Option<u16> {
+    let work = intro_completion_work(style, sub_style)?;
+    let attach = match bundle {
+        Some(b) => battle_bundle_attach_cost(b)?,
+        None => 0,
+    };
+    Some(work.saturating_add(attach))
+}
+
 /// What the pass after a clip's cue costs over its base: Amethyst's Heal's
 /// `507` against the lone member's `0x3E` frames near `385`.
 pub const XA_STREAM_ONSET_COST: u16 = 122;
@@ -1777,6 +1849,25 @@ impl RetailRandTrack {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The intro's completion frame reads retail's first sweep step on the
+    /// three filmed openings: a walked random fight's tile shatter with the
+    /// default bundle under `0xF1` (`1`), the Queen Bee's sub-style `2` with
+    /// bundle `4` (`2`), and Songi's spin-up with bundle `0x370` past `0x2D0`
+    /// (`4`). The attach alone is the copies' `14` cycles a byte.
+    #[test]
+    fn the_intro_completion_frame_reads_the_filmed_first_steps() {
+        assert_eq!(battle_bundle_attach_cost(0), Some(127));
+        assert_eq!(battle_bundle_attach_cost(1), Some(178));
+        assert_eq!(battle_bundle_attach_cost(10), None);
+        let step =
+            |style, sub, bundle| intro_completion_frame_cost(style, sub, bundle).map(step_of_cost);
+        assert_eq!(step(2, 0, Some(0)), Some(1));
+        assert_eq!(step(2, 2, Some(4)), Some(2));
+        assert_eq!(step(1, 0, Some(1)), Some(4));
+        assert_eq!(intro_completion_frame_cost(2, 0, None), Some(109));
+        assert_eq!(intro_completion_frame_cost(4, 0, Some(0)), None);
+    }
 
     /// Work the census does not count carries its interrupts only past the
     /// vblank edges the census's own frame reaches: `gimard_solo`'s commit

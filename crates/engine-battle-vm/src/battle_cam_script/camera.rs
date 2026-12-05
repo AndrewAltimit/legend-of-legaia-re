@@ -398,6 +398,10 @@ pub struct BattleCamera {
     /// the sweep and the name hold run on retail's yaw `0`, and the hand-over
     /// to case 9 swings out to this. `None` when the fight entered on `0`.
     pub(super) entry_off_axis_yaw: Option<f32>,
+    /// The step of the sweep's first pass, when the world priced the frame
+    /// ahead of it ([`BattleCamera::set_entry_first_step`]); `None` runs it on
+    /// [`ENTRY_FIRST_PASS_STEP`].
+    pub(super) entry_first_step: Option<u8>,
     /// [`BattleCamInputs::open_held`].
     pub(super) open_held: bool,
     /// Where the last fresh case-9 arm set out from, and its duration in
@@ -608,6 +612,9 @@ pub struct BattleCamInputs {
     /// phase's framing. The live world sets it; a preview or a unit test
     /// that wants the framing at once leaves it off.
     pub entry_sweep: bool,
+    /// The step of the entry sweep's first pass, when the world priced the
+    /// frame ahead of the fight ([`BattleCamera::set_entry_first_step`]).
+    pub entry_first_step: Option<u8>,
     /// The battle open still holds the first round: flow `0x00..=0x0B` under
     /// the enemy names. Retail's far framing is armed by the `0x14` arm's
     /// `FUN_801D388C(0, 0)` (or `0x0B`'s own case 9 on a back attack,
@@ -686,6 +693,7 @@ pub fn drive_on_stream(
             BattleCamera::new_with_formation(entry, inputs.formation, inputs.entry_yaw, frames);
         if inputs.entry_sweep {
             cam.start_entry_sweep();
+            cam.set_entry_first_step(inputs.entry_first_step);
         }
         cam
     });
