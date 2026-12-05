@@ -128,6 +128,7 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 | What is left of the battle camera against retail? | open (measured) | The residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit. Grade `capture`. | The frame-cost rows above; no director is open ([write-up](#the-battle-camera-against-retail)). |
 | What holds Seru arms low on every film seat? | open (narrowed) | Three arms read low on retail's steps: Terra's arm 10, Ozma's arms 7 to 9 and Theeder's first sweep frame. Grade `capture`. | A part-for-part read of each arm against a `--retail-parts` recording ([write-up](#seru-arms-low-on-retails-steps)). |
 | What does a win pose's commit pass cost? | open (measured) | The pass that commits the pose runs past the step-`4` edge on every end film (`732` to `1079` hblanks); the port's decode term reads those passes `13` to `29` per cent under, two of six a rung short. Grade `capture`. | The decode's own cycles on these records priced against the traces ([write-up](#a-win-poses-commit-pass)). |
+| In what order does a fight's opening draw `rand()`? | open (narrowed to the first pass's step) | Three parts are laws: the stage loader's words stand behind the discards of the passes ahead of it, the initiative seeder runs at the round start, and a back attack's on the pass its intro timer expires; with them `rim_elm_queen_bee_battle` draws site for site through its first round. How many discards precede the loader is the step battle init's frame leaves (`2`, `4`, `1` on the filmed entries), which the engine does not price. Grade `disassembly` + `capture`. | A price for the battle intro's frames and battle init's one measured frame, then the opening's passes priced ([write-up](#the-battle-openings-rand-order)). |
 
 ### The frame step's per-fight offset
 
@@ -253,6 +254,37 @@ Four of the six still cross the edge and run the hold on retail's length; `gimar
 The derived pricing's own rate for the reader is `2.27` cycles an instruction (`derived_cost::ME_DECODE_CYCLES_PER_PART_FRAME`), which closes about half of the gap. Grade `capture`.
 
 **Next step.** The reader's cycles on these six records, run in the retail interpreter, against the stamps; the term is shared with the party arts' commits, so a new rate is measured on the arts films as well.
+
+### The battle opening's rand order
+
+**Known.** Three parts of the order come from the disassembly, and each is exact on `rim_elm_queen_bee_battle`'s `--rand-callers` recording ([walk film](../tooling/walk-film.md)):
+
+- the stage loader `FUN_800513F0` runs on the frame driver's first pass at entry counter `0x84` or more (`sltiu v0,a0,0x84` at `0x80046F04`, `jal 0x800513f0` at `0x80046F74`), behind that pass's discarded draw (`0x80046D2C`), so the idle phases and the formation roll take the words after every opening pass's discard;
+- the initiative seeder `FUN_801DA780` runs from the flow's round start (state `0x14`, `jal 0x801da780` at `0x801D0ED8`), behind the sweep and the name hold, not at battle entry;
+- a back attack's round starts on the pass its intro timer expires (state `0x0B`'s `ctx[+0x290] == 1` arm, `0x801D0E78..0x801D0E8C`), where a plain open stores `0x14` and seeds a pass later.
+
+Ported together, the three draw the Queen Bee's stream site for site from the species order (vsync `233`) through the round start (`545`) and its first round's picks to vsync `615`, where a later, unrelated draw parts.
+Without them the engine stands on the same words (the counts cancel at the first steady pass) but deals them to other sites: the loader's words go to the discards and the initiative keys are rolled at entry off the loader's. Grade `disassembly` + `capture`.
+
+The engine prices none of the opening's passes. The battle loop returns under `BattleState::round_open_pending` ahead of the pass pricing (`World::stage_pass_frame_cost`), so the sweep and the name hold run on the default step `2`, while retail's pacer `FUN_80016B6C` measures every frame.
+Priced through the existing census, `vozz_genesis_tree_songi`'s opening reads `590` hblanks a pass for `18` passes, one at `512`, then `331`, and the ring holds step `3` for `34` passes.
+Retail's reads `15` passes at `549..617`, one at `490`, then `306..316`, step `3` for `30` passes; a walked `noaru` fight reads the same shape (`15` at `559..617`, one at `508`, then `289..304`). The census's three surplus passes are the ones ahead of the loader, which retail measures at `95..98` (no stage is up yet) and the census prices as a full stage.
+Unpriced, the engine reaches `songi`'s round start `15` passes after retail's. Grade `capture`.
+
+What is left is the step the sweep opens on. Battle init's mode `0x14` runs one measured frame, the transition `FUN_80016230` then zeroes the ring, and the step that frame leaves in `0x1F800393` is the first pass's: it counts the discards ahead of the loader (`4`, `2` and `5` on the three entries with a `rand()` column). The walk films with a step column read:
+
+| Entry | Intro's last frame | Mode `0x14` frame | First step |
+|---|---|---|---|
+| `rim_elm_queen_bee_battle` | `178` | `437` | `2` |
+| `vozz_genesis_tree_songi` | `575` | the clamp `0x2BC` | `4` |
+| `noaru_field_card_walk` (random fight) | `110` | `233` | `1` |
+| `karisto_fight` (random fight, two recordings) | `104` | `237`, `238` | `1` |
+| a `map01` random fight | `106` | `239` | `1` |
+
+The engine prices neither the intro's frames nor battle init's, and opens every fight on `2`, which is retail's for the Queen Bee alone. The walked random fights stand `1` to `7` hblanks under the `0xF0` rung, so the price has to hold to a few hblanks there.
+The `noaru` film cannot score the engine side yet: its engine run never rolls the fight (the step counter holds the seated `794` where retail's counts down to the roll at vsync `841`). Grade `capture`.
+
+**Next step.** Price the battle intro's frames per style and battle init's measured frame, and read the first step off them on the six entries above. Then price the opening's passes (the ones ahead of the loader at their own cost, the sweep's counter advancing on the step its pass opened on) and land the three parts with them, scoring the Queen Bee, `songi` and a random fight draw for draw.
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 
