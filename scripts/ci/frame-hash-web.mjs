@@ -64,7 +64,11 @@ const overworldWalk = [[30, 110, 'ArrowUp'], [120, 200, 'ArrowLeft'], [210, 290,
 const SCENES = {
   town01: { scene: 'town01', frames: 300, pad: walk },
   world_map: { scene: 'map01', frames: 300, pad: overworldWalk },
-  battle: { scene: 'map01', frames: 600, force: true, settle: 10, tapFrom: 300, tapEvery: 40 },
+  /* The confirm is held 6 frames (`tapHold`, as `results` below), every 20 frames from the
+   * fight's start: a one-frame tap every 40 from frame 300 was never read in the retail mode,
+   * which sat the whole run in the command menu. Now the three members commit by about frame
+   * 550 and the round plays out (strikes, hits, the combo total) by frame 900. */
+  battle: { scene: 'map01', frames: 900, force: true, settle: 10, tapFrom: 160, tapEvery: 20, tapHold: 6 },
   cast: { scene: 'map01', frames: 900, force: true, settle: 10, cast: [0, 138, 3] },
   /* By name only: a scene whose morphs run every tick, for a change to them. */
   bio_castle: { scene: 'jouina', frames: 300, pad: walk, optional: true },
