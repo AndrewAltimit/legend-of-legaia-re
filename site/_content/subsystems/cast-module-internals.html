@@ -25,7 +25,8 @@
   </div>
   <h4 id="head-table-owner">Which switch owns the head table varies; read the <code>sltiu</code> immediate</h4>
   <p>PROT 0934&rsquo;s table is 26 words and its tick bounds on <code>sltiu a0, 0x1A</code>. PROT 0929&rsquo;s is 9 words and its <strong>stager</strong> bounds on <code>sltiu a1, 9</code> (0928: 7 and 7).</p>
-  <p>Over the band the head table is the tick&rsquo;s in 8 images (0921, 0922, 0925, 0930..0934) and the stager&rsquo;s in 11 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928, 0929, 0941, 0959); 25 images head with code and no table.</p>
+  <p>Over the band 39 images open on a head table and 25 on none. Of the 39, the table is the tick&rsquo;s in 17 (0918, 0921, 0922, 0925, 0930..0934, 0946..0949, 0953..0955, 0966), the stager&rsquo;s in 11 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928, 0929, 0941, 0959) and another routine&rsquo;s in 11 (0938, 0940, 0942..0945, 0950..0952, 0958, 0963): the owner is the routine holding the table&rsquo;s <code>addiu 0x69D8</code>.</p>
+  <p>Of the 25 table-less images, 21 open on code (0926 on its bare <code>jr ra</code> stub) and four on an ASCII name (0907, 0924, 0927, 0957). These 25 are not the 25 images with internal <code>jal</code>s: that is a different set.</p>
   <p>The per-image answer is on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966"><code>functions/battle.md</code></a>.</p>
   <p>The data tail is the bulk of the residue <code>disc-coverage.py</code> reports on these images.</p>
   <p>PROT 0934&rsquo;s is <code>0x801F9C08..0x801FA9D8</code>, and the <code>lui 0x8020</code> + negative-displacement operands its stager passes as <code>a2</code> resolve into exactly that span.</p>

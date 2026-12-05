@@ -263,9 +263,14 @@ to be driven from an address list rather than a call graph.
 **Which switch owns the head table varies; read the `sltiu` immediate.** PROT
 0934's table is 26 words and its tick bounds on `sltiu a0, 0x1A`. PROT 0929's
 is 9 words and its **stager** bounds on `sltiu a1, 9` (0928: 7 and 7). Over the
-band the head table is the tick's in 8 images (0921, 0922, 0925, 0930..0934)
-and the stager's in 11 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928, 0929,
-0941, 0959); 25 images head with code and no table. The per-image answer is on
+band 39 images open on a head table and 25 on none. Of the 39, the table is
+the tick's in 17 (0918, 0921, 0922, 0925, 0930..0934, 0946..0949, 0953..0955,
+0966), the stager's in 11 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928,
+0929, 0941, 0959) and another routine's in 11 (0938, 0940, 0942..0945,
+0950..0952, 0958, 0963): the owner is the routine holding the table's
+`addiu 0x69D8`. Of the 25 table-less images, 21 open on code (0926 on its
+bare `jr ra` stub) and four on an ASCII name (0907, 0924, 0927, 0957). These
+25 are not the 25 images with internal `jal`s above. The per-image answer is on
 [`functions/battle.md`](../reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966).
 
 The data tail is the bulk of the residue `disc-coverage.py` reports on these
