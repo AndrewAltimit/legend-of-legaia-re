@@ -464,7 +464,8 @@ pub(super) enum SeatReach {
     /// The hand walks there.
     Walk,
     /// The seat is in the walker's component but beyond [`PROP_WALK_REACH`]
-    /// of planned path in a scene that rolls encounters.
+    /// cells of rolling path ([`rolling_cells`]), and the walk is one the
+    /// party should not take ([`far_walk_unsafe`]).
     Far,
     /// No plan from where the player stands gets within
     /// [`DOOR_APPROACH_SLACK`] tiles of the seat: it lies in a walk
@@ -478,15 +479,11 @@ pub(super) enum SeatReach {
 /// ([`DOOR_APPROACH_SLACK`]), as [`pad_walk`] tests before it sets out: a
 /// plan to a goal outside the walker's component comes back as the route to
 /// its nearest cell ([`plan_path`]), and a short such route once read as a
-/// seat in reach. Where an encounter rolls, a seat
-/// further than [`PROP_WALK_REACH`] of planned path is placed and counted
-/// (`examine_far`), like the walk to a bed ([`pad_rest`]):
-/// the beats pass plays props the retail player left alone - `dolk`'s
-/// Lightning Gate rooms raise flags no anchor carries - and the way to them
-/// across a castle whose every region rolls wiped a lone member on twelve
-/// reloads running. A touched prop, a door or a lift, is placed so
-/// (`touch_far`) only for a lone member; a party walks to it however far it
-/// stands ([`touch_prop`]).
+/// seat in reach. A seat further than [`PROP_WALK_REACH`] cells of rolling
+/// path is placed and counted (`examine_far`) when the walk is unsafe
+/// ([`far_walk_unsafe`]), like the walk to a bed ([`pad_rest`]); a touched
+/// prop, a door or a lift, is placed so only for a lone member
+/// ([`touch_prop`]).
 pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> SeatReach {
     let (px, pz) = player_xz(session);
     // The plan [`pad_walk`] makes before it sets out, and its test of it.
