@@ -3069,12 +3069,13 @@ melee's target from the approach `0x14` through the strike loop `0x1E` while
 it idles: the hit that stages its reaction has not landed, and nothing else
 in the action touches its loop (`battle_korb2_warhalf_strike`'s Vahn, walked
 onto at idle cursor `0` on the displayed frame). So does a party strike's
-monster target ahead of the first swing's commit (`battle_ropeway_party_noa_sonic_javelin_open`'s
-Orb, whose idle bob stood it a sphere's height off retail's: `.794` to `.854`), but
-not after it: that commit steps the attacker along the range law to the target's
-body pair (`0x8004BF7C..0x8004C118`), which the replay's own idle phase decided,
-and a loop re-seated after it stands the body where the step never measured
-(`minigame_muscle_dome_retail_red_piura_vahn_strike` `.987` to `.967`). So does a monster cast's
+monster target (`battle_ropeway_party_noa_sonic_javelin_open`'s
+Orb, whose idle bob stood it a sphere's height off retail's: `.794` to `.854`), past
+the first swing's commit too: the attacker stands on its seeded ground, so the
+commit's range step onto the target's body pair (`0x8004BF7C..0x8004C118`) no
+longer decides where the body is drawn (`battle_ropeway_party_gala_flying_knee_mid`'s
+Killer Bee on idle cursor `24`, `.985` to `.992`;
+`minigame_muscle_dome_retail_red_piura_vahn_strike` `.988` to `.996`). So does a monster cast's
 party target idling through the cast band `0x28..=0x2F`, which stages nothing
 on the victim before the hit (`battle_nilboa_aluru_v2_aluru_cannon_mid_cast`'s
 Vahn, a close-up, `.874` to `.964`; `battle_deene_ironman_jagged_earth_mid_cast`
