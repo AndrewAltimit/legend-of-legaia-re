@@ -104,14 +104,14 @@ examine_far = 14
 examine_seat = 3
 restore_xz = 14
 touch_far = 0
-touch_seat = 5
+touch_seat = 1
 
 [shortcuts.walked.seed_3]
 box_face = 0
-examine_face = 16
-examine_far = 15
-examine_seat = 4
-restore_xz = 16
+examine_face = 14
+examine_far = 14
+examine_seat = 3
+restore_xz = 14
 touch_far = 0
 touch_seat = 1
 
