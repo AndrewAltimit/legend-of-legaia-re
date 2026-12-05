@@ -435,22 +435,107 @@ function boxOutsideClip(m, cx, cy, cz, ex, ey, ez) {
   return false;
 }
 
+/* The overworld curvature's drop in screen rows for a corner at clip `w`: the
+ * twin of overworldCurve / overworldCurveEntry in webgl-shaders.js (`scale` is
+ * u_curve, `bias` u_curve_bias). `slack` widens the depth word up (+1) or down
+ * (-1) by more than the shader's f32 rounding, so a box's extremes bound it:
+ * every table entry rises with depth. */
+function overworldCurveRows(w, scale, bias, slack) {
+  let t = bias || 0;
+  if (scale > 0 && scale !== 1 + 1 / 4096 && w > 0) {
+    const raw = Math.floor(w * scale * (1 + slack * 1e-5) + 0.5 + slack);
+    const sz = Math.min(Math.max(raw, 0), 0xFFFF);
+    const i = (sz >> 5) + 1;
+    if (i >= 2) {
+      const k = Math.trunc((3 * (i - 2)) / 2);
+      const y = (0x2AB980 + 20 * k * (k + 1)) >> 18;
+      t += Math.min(Math.trunc((960 * y) / 2000) + 120, 1023) - 120;
+    }
+  }
+  return t;
+}
+
+/* The rows `[lo, hi]` the overworld curvature lowers a box's corners by, for
+ * a box wholly in front of the eye between clip w `wMin` and `wMax`; `null`
+ * on a flat frame. */
+function boxCurveRows(curve, wMin, wMax) {
+  if (!curve) return null;
+  return [overworldCurveRows(wMin, curve.scale, curve.bias, -1),
+    overworldCurveRows(wMax, curve.scale, curve.bias, 1)];
+}
+
 /* Whether no corner of a box (centre, half extents) can land a fragment: all of
  * it lies past one side of the GL clip volume under column-major `m`. Only the
  * sides the vertex stage leaves alone count, because the depth planes move with
- * the page's depth writes and the overworld's curvature moves Y: `xOnly` leaves
- * top and bottom out as well. The half-space test holds for any w, so a box
- * behind the eye reads correctly. */
-function boxOffScreen(m, cx, cy, cz, ex, ey, ez, xOnly) {
+ * the page's depth writes. The overworld's curvature (`curve`, {scale, bias},
+ * null when flat) lowers each corner by its rows (2 / 240 of w a row): a box
+ * wholly in front of the eye is judged on Y past the most and the least it can
+ * move, one behind it on X alone. The half-space test holds for any w, so a
+ * box behind the eye reads correctly. */
+function boxOffScreen(m, cx, cy, cz, ex, ey, ez, curve) {
   const wc = m[3] * cx + m[7] * cy + m[11] * cz + m[15];
   const wr0 = m[3] * ex, wr1 = m[7] * ey, wr2 = m[11] * ez;
+  const wSpan = Math.abs(wr0) + Math.abs(wr1) + Math.abs(wr2);
   const slack = Math.abs(wc) * 1e-3 + 1e-3;
-  const axes = xOnly ? 1 : 2;
+  const rows = curve && wc - wSpan > 0 ? boxCurveRows(curve, wc - wSpan, wc + wSpan) : null;
+  const axes = curve && !rows ? 1 : 2;
   for (let axis = 0; axis < axes; axis++) {
     const r0 = m[axis] * ex, r1 = m[axis + 4] * ey, r2 = m[axis + 8] * ez;
     const pc = m[axis] * cx + m[axis + 4] * cy + m[axis + 8] * cz + m[axis + 12];
-    if (wc + pc + Math.abs(wr0 + r0) + Math.abs(wr1 + r1) + Math.abs(wr2 + r2) < -slack) return true;
-    if (wc - pc + Math.abs(wr0 - r0) + Math.abs(wr1 - r1) + Math.abs(wr2 - r2) < -slack) return true;
+    /* Bottom: y - t w / 120 < -w for every t the box can take, i.e. at the
+     * least; top: > w at the most. Flat, both are 1. */
+    const kb = rows && axis === 1 ? 1 - rows[0] / 120 : 1;
+    const kt = rows && axis === 1 ? 1 + rows[1] / 120 : 1;
+    if (kb * wc + pc + Math.abs(kb * wr0 + r0) + Math.abs(kb * wr1 + r1) + Math.abs(kb * wr2 + r2) < -slack) return true;
+    if (kt * wc - pc + Math.abs(kt * wr0 - r0) + Math.abs(kt * wr1 - r1) + Math.abs(kt * wr2 - r2) < -slack) return true;
+  }
+  return false;
+}
+
+/* boxOffScreen for a PSX-mode draw, whose vertex stage moves a corner after
+ * the camera: the GTE's register limits (gteSaturateClip, `sat` the staged
+ * [sz_per_w, H] word) can seat a corner behind the eye or saturate one far to
+ * the side back onto the screen, and the snap and the native centre move each
+ * corner by under a pixel. So a box counts as off screen only where none of
+ * that can happen anywhere in it: in front of the eye at an undivided depth
+ * (SZ >= H / 2 at its nearest), no IR1 / IR2 saturated on an axis it is
+ * judged by, and past that side of the clip volume by `margin` of w. Then
+ * the limits return every corner as it came or push it further out (SZ past
+ * 0xFFFF; SX / SY clamped to +-0x400, still off that side), and the snap and
+ * the centre stay inside the margin. Each bound is a linear form, whose
+ * extreme over a box is at a corner, so the box's extremes bound every
+ * vertex inside it. `curve` as for boxOffScreen. */
+function boxOffScreenGte(m, cx, cy, cz, ex, ey, ez, curve, sat, margin) {
+  const wc = m[3] * cx + m[7] * cy + m[11] * cz + m[15];
+  const wr0 = m[3] * ex, wr1 = m[7] * ey, wr2 = m[11] * ez;
+  const wSpan = Math.abs(wr0) + Math.abs(wr1) + Math.abs(wr2);
+  const wMin = wc - wSpan, wMax = wc + wSpan;
+  if (!(wMin > 0)) return false;
+  const szpw = sat ? sat[0] : 0, h = sat ? sat[1] : 0;
+  const limits = szpw > 0 && h > 0;
+  if (limits && wMin * szpw < h * 0.5) return false;
+  const rows = boxCurveRows(curve, wMin, wMax);
+  const k = 1 + margin;
+  for (let axis = 0; axis < 2; axis++) {
+    const r0 = m[axis] * ex, r1 = m[axis + 4] * ey, r2 = m[axis + 8] * ez;
+    const pc = m[axis] * cx + m[axis + 4] * cy + m[axis + 8] * cz + m[axis + 12];
+    const lo = rows && axis === 1 ? rows[0] : 0, hi = rows && axis === 1 ? rows[1] : 0;
+    if (limits) {
+      /* IR = (clip - bias * w) * half * sz_per_w / H, the shader's own
+       * (GTE_OFY_BIAS on Y), read after the curvature: unsaturated at the
+       * box's largest. */
+      const bias = axis === 0 ? 0 : 0.05;
+      const half = axis === 0 ? 160 : 120;
+      const bend = Math.max(Math.abs(lo), Math.abs(hi)) * (2 / 240) * wMax;
+      const most = Math.abs(pc - bias * wc) + Math.abs(r0 - bias * wr0)
+        + Math.abs(r1 - bias * wr1) + Math.abs(r2 - bias * wr2) + bend;
+      if (most * half * szpw / h > 32767) continue;
+    }
+    /* p - t w / 120 + k w < 0 at the box's most for the least t, or
+     * p - t w / 120 - k w > 0 at its least for the most t. */
+    const kb = k - lo / 120, kt = k + hi / 120;
+    if (pc + kb * wc + Math.abs(r0 + kb * wr0) + Math.abs(r1 + kb * wr1) + Math.abs(r2 + kb * wr2) < 0) return true;
+    if (pc - kt * wc - Math.abs(r0 - kt * wr0) - Math.abs(r1 - kt * wr1) - Math.abs(r2 - kt * wr2) > 0) return true;
   }
   return false;
 }

@@ -36,6 +36,10 @@ function mixedSemiOrder(tail, indices, flatRgba) {
  * against a subtraction does not, and nothing commutes with an average, not
  * even another average. */
 const SEMI_ADD = 1, SEMI_SUB = 2, SEMI_AVG = 4;
+/* How far past a side of the clip volume, in w, a PSX-mode box must lie to
+ * be passed over (boxOffScreenGte): the snap moves a corner by under a
+ * pixel and the native centre by half of one, 2 / 320 of w at most. */
+const PSX_CULL_MARGIN = 1 / 32;
 function semiModeBit(mode) {
   return mode === 0 ? SEMI_AVG : mode === 2 ? SEMI_SUB : SEMI_ADD;
 }
@@ -1117,13 +1121,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * read that order. A posed mesh that stays off screen keeps its normals
      * dirty for the frame it comes back.
      *
-     * PSX mode draws them all: the GTE's register limits move a far corner
-     * from off screen to on (gteSaturateClip), so no bound on the vertices
-     * bounds what its vertex stage writes. The overworld's curvature moves Y,
-     * so a curved frame judges X alone. */
+     * PSX mode judges a box by a stricter rule (boxOffScreenGte): the GTE's
+     * register limits move a corner behind the eye, too near, or saturated far
+     * to the side back onto the screen (gteSaturateClip), so only a box clear
+     * of every limit and past a side by a margin is passed over. The overworld's
+     * curvature lowers Y by its depth's rows, so a curved frame judges Y past
+     * the most and the least a box's rows move it, and X alone for a box
+     * reaching behind the eye. */
     const byMesh = new Map();
     const cullOff = !this.psxMode;
-    const xOnly = this.overworldCurve > 0 || this.overworldCurveBias !== 0;
+    const cullGte = !!this.psxMode;
+    const curved = this.overworldCurve > 0 || this.overworldCurveBias !== 0;
+    const curve = curved ? { scale: this.overworldCurve, bias: this.overworldCurveBias || 0 } : null;
     const cullMvp = this._cullMvp || (this._cullMvp = new Float32Array(16));
     let semiRank = 0;
     for (const p of placements) {
@@ -1137,7 +1146,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       const b = m.aabb;
       if (cullOff && b) {
         mulMat4Into(cullMvp, vp, this._placementModel(p, m));
-        if (boxOffScreen(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, xOnly)) continue;
+        if (boxOffScreen(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve)) continue;
+      } else if (cullGte && b) {
+        /* The model the draw takes, a coplanar lift included. */
+        mulMat4Into(cullMvp, vp, this._liftedModel(p, this._placementModel(p, m)));
+        if (boxOffScreenGte(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve,
+          this.gteSat, PSX_CULL_MARGIN)) continue;
       }
       list.push(p);
     }
