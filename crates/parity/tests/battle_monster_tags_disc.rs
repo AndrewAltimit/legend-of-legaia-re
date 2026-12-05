@@ -191,6 +191,11 @@ fn a_killing_blow_absorbs_the_monsters_seru() {
         def.hp = 1;
         cat.insert(def);
     });
+    // The fixture's rand stream: with the opening's passes priced the
+    // initiative rolls deal the monster the first turn, and its action
+    // (states `0x68..0x6B`) takes its one HP before any party blow lands. The
+    // absorb is the subject here, not the opening's pacing.
+    w.toggles.battle_opening_frame_cost = false;
     let spell = seru.wrapping_add(0x80);
     let knows = |w: &World| {
         w.party.roster.members.iter().any(|m| {
