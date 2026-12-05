@@ -180,6 +180,9 @@ pub struct WorldToggles {
     /// from `FUN_8004AD80`), the retail work of the commit pass. It carries
     /// the Super Arts' voiced commit passes over the step-`4` edge as
     /// retail's are (`battle-stage-camera.md`, an art's keyframe decode).
+    /// It also prices the results sequencer's two heavy passes, the pose
+    /// pick's and the results frame's (`frame_clock::VICTORY_PICK_PASS_WORK`),
+    /// so the win pose's commit pass crosses the step-`4` edge as retail's.
     /// The native session sets it either way from `LEGAIA_BATTLE_ME_DECODE`.
     pub battle_me_decode_cost: bool,
     /// Opt-in, off by default: an arts shout's CD read priced from its own
@@ -384,6 +387,15 @@ pub struct WorldToggles {
     /// native session takes `LEGAIA_BATTLE_SURFACE_COST=0` / `=1` over the
     /// default.
     pub battle_surface_frame_cost: bool,
+    /// Price the battle opening's passes (the entry sweep and the name hold)
+    /// as the pacer `FUN_80016B6C` measures every frame: the passes ahead of
+    /// the stage load at the frame driver's bare work, the rest on the
+    /// frame's own price, so a full party's opening runs step `3` for about
+    /// thirty passes after the load as retail's does. Off, the opening runs
+    /// on the entry's step `2`. A timing model, not a fidelity knob, so
+    /// [`Self::pin_retail`] leaves it alone; the retail comparison's
+    /// lead-in lowers it with the other pricing it keeps out of the replay.
+    pub battle_opening_frame_cost: bool,
     /// Step each field frame by the frame time the field frame-cost model
     /// prices it at (`World::field_frame_features`, `field_frame_cost`)
     /// under retail's own law, `FUN_80016B6C`'s longest-of-sixteen against
@@ -1012,6 +1024,7 @@ impl WorldToggles {
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,
             battle_surface_frame_cost: true,
+            battle_opening_frame_cost: true,
             field_frame_cost: true,
             field_frame_span_law: true,
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,

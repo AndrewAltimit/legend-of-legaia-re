@@ -335,6 +335,27 @@ fn fan_fading_through_lag(ram: &[u8], node: u32, lag: i32) -> bool {
     fan_level_ramping(ram, node) && displayed_morph_halfword(ram, node, 0x78, lag) < 0x1000
 }
 
+/// The walk's mark on a halted actor (`+0x10 |= 0x0200_0000`).
+const ACTOR_MARKED: u32 = 0x0200_0000;
+
+/// The display lag of a part node's own fields. The actor-list walk
+/// `FUN_8002519C` ticks a node only while its halt bit `8` is clear
+/// (`0x800251E8`); the first walk to find it set raises the mark
+/// `0x0200_0000` instead and skips the tick (`0x80025298..0x800252A8`), and
+/// the next tears it down (`0x80025214`). A marked node was halted inside
+/// its own tick a pass before the RAM's, so its fields are that pass's and
+/// stand one pass nearer the displayed frame. `mule_summon_mid_cast`'s fan
+/// is marked at level `0x132C` and drew `0xFFA` - black - on the frame on
+/// screen, where `meta_summon_mid_cast`'s, halted on the RAM's own pass at
+/// the same level, drew its rays at `0xCC8`.
+fn node_lag(ram: &[u8], node: u32, lag: i32) -> i32 {
+    if game_anchors::u32_at(ram, node + 0x10) & ACTOR_MARKED != 0 {
+        (lag - i32::from(frame_step(ram))).max(0)
+    } else {
+        lag
+    }
+}
+
 /// Only the ray bursts are seeded this way ([`is_ray_burst`]). Other
 /// morphing parts are left to the replay: seeded the same way, Ultra
 /// Charge's (`cort_evolved_ultra_charge_mid_cast`) lost half its frame.
@@ -417,7 +438,7 @@ pub(super) fn retail_action_fx_parts(
             let rec = game_anchors::u32_at(ram, n + 0x48);
             game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
                 && (game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
-                    || fan_fading_through_lag(ram, n, lag))
+                    || fan_fading_through_lag(ram, n, node_lag(ram, n, lag)))
                 && overlay.contains(&rec)
                 && (is_burst_child(rec)
                     || HEAL_CUE_RECORDS.contains(&rec)
@@ -429,6 +450,7 @@ pub(super) fn retail_action_fx_parts(
                         .any(|o| game_anchors::u16_at(ram, n + o) != 0))
         })
         .map(|n| {
+            let lag = node_lag(ram, n, lag);
             let tag = game_anchors::u32_at(ram, n + 0x48);
             // A heal cue pillar stands on its program's last wait: the seed
             // carries its program state with it and seats the part itself

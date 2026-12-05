@@ -5,15 +5,15 @@
       "draws": 150
     },
     "bubu2_field_door_hop": {
-      "agree": 100,
+      "agree": 101,
       "draws": 101
     },
     "bylon_mist_gala_goes_ahead": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "bylon_mist_noa_vahn": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "cave01_attached_light": {
@@ -41,15 +41,15 @@
       "draws": 150
     },
     "chitei2_field_card_boot": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "conc2_field_route_walk": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "conc_field_card_boot": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "concend_field_door_hop": {
@@ -69,7 +69,7 @@
       "draws": 150
     },
     "deroa_field_door_hop": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "dohaty_field_card_walk": {
@@ -81,7 +81,7 @@
       "draws": 82
     },
     "doman_arrival_from_korb2": {
-      "agree": 19,
+      "agree": 22,
       "draws": 22
     },
     "doman_field_card_boot": {
@@ -101,7 +101,7 @@
       "draws": 34
     },
     "garmel_field_card_boot": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "garmel_zeto_appears_rising": {
@@ -161,7 +161,7 @@
       "draws": 84
     },
     "kor4_field_route_walk": {
-      "agree": 97,
+      "agree": 98,
       "draws": 98
     },
     "kor5_post_436_organic": {
@@ -173,15 +173,15 @@
       "draws": 1
     },
     "kor_field_route_walk": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "korb2_field_card_boot": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "korb3_field_walk": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "korout_field_door_hop": {
@@ -189,7 +189,7 @@
       "draws": 142
     },
     "map01_field_door_hop": {
-      "agree": 100,
+      "agree": 101,
       "draws": 101
     },
     "map01_tree_revival_cutscene": {
@@ -205,7 +205,7 @@
       "draws": 101
     },
     "mei_house_door_pcsx": {
-      "agree": 37,
+      "agree": 38,
       "draws": 38
     },
     "mei_house_inside_pcsx": {
@@ -229,7 +229,7 @@
       "draws": 150
     },
     "retock_inn_stay_prompt": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "retock_innkeeper_talk_open": {
@@ -237,27 +237,27 @@
       "draws": 150
     },
     "retona_field_card_boot": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "rikuroa2_field_door_hop": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "rikuroa_field_card_walk": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "rikuroa_field_cave_exit_arrival": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "rim_elm_queen_bee_battle": {
-      "agree": 1,
-      "draws": 1
+      "agree": 4,
+      "draws": 10
     },
     "ropeway2_field_door_hop": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "ropeway_field_route_walk": {
@@ -273,7 +273,7 @@
       "draws": 1
     },
     "s2_rimelm_town01": {
-      "agree": 16,
+      "agree": 18,
       "draws": 18
     },
     "s4_rimelm_door_transition": {
@@ -281,7 +281,7 @@
       "draws": 32
     },
     "son_arrival_from_doman": {
-      "agree": 13,
+      "agree": 17,
       "draws": 17
     },
     "son_field_door_hop": {
@@ -289,7 +289,7 @@
       "draws": 1
     },
     "stone_field_door_hop": {
-      "agree": 100,
+      "agree": 101,
       "draws": 101
     },
     "stone_field_route_walk": {
@@ -301,7 +301,7 @@
       "draws": 150
     },
     "taiku2_field_door_hop": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "taiku_field_card_walk": {
@@ -309,7 +309,7 @@
       "draws": 150
     },
     "teien_field_run": {
-      "agree": 100,
+      "agree": 101,
       "draws": 101
     },
     "tower_field_walk": {
@@ -337,7 +337,7 @@
       "draws": 150
     },
     "uru2_field_door_hop": {
-      "agree": 100,
+      "agree": 101,
       "draws": 101
     },
     "vell_dead_genesis_tree": {
@@ -345,19 +345,19 @@
       "draws": 150
     },
     "vell_fog_field": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "vozz_field_card_boot": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "vozz_genesis_tree_gala_at_tree": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "vozz_genesis_tree_songi": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "vozz_ozma_hatching_crawl": {
@@ -365,7 +365,7 @@
       "draws": 19
     },
     "vozz_ozma_hatching_hover": {
-      "agree": 150,
+      "agree": 151,
       "draws": 151
     },
     "vozz_tree_revival_return": {

@@ -1512,18 +1512,16 @@ impl RetailBattle {
                 // A party strike's monster target is the same clock: nothing
                 // the strike loop runs touches its loop before the hit
                 // (`battle_ropeway_party_noa_sonic_javelin_open`'s Orb, whose
-                // idle bob stands it a sphere's height off retail's). Only
-                // ahead of the first swing's commit, though: that commit
-                // steps the attacker along the range law to the target's
-                // body pair (`FUN_8004AD80`, `0x8004BF7C..0x8004C118`), which
-                // the replay's own idle phase decided, and a loop re-seated
-                // after it stands the body where the step never measured
-                // (`minigame_muscle_dome_retail_red_piura_vahn_strike`
-                // `.987` to `.967`).
+                // idle bob stands it a sphere's height off retail's), past
+                // the first swing's commit as well: the attacker stands on its
+                // seeded ground, so the commit's range step no longer decides
+                // where the body is drawn (`battle_ropeway_party_gala_flying_knee_mid`'s
+                // Killer Bee on idle cursor `24`, `.985` to `.992`;
+                // `minigame_muscle_dome_retail_red_piura_vahn_strike` `.988`
+                // to `.996`).
                 let melee_target_idle = clip == 0
                     && slot == self.target_code
                     && self.queued_category == 3
-                    && (self.active_actor >= 3 || self.caster_clip == 0)
                     && (0x14..=0x1E).contains(&self.action_state);
                 // ... and a monster cast's party target still idling ahead of
                 // the hit, the same clock: the cast band stages nothing on the
@@ -1535,6 +1533,18 @@ impl RetailBattle {
                     && self.active_actor >= 3
                     && self.queued_category == 2
                     && (0x28..=0x2F).contains(&self.action_state);
+                // ... and the target of a Spirit / Item band action
+                // (`0x3C..=0x3F`) still idling: `0x3C` stages the caster's
+                // commit clip alone, `0x3D` / `0x3E` wait on that clip, and
+                // the first clip the band can stage on the target is the
+                // flight hit's reaction (`+0x1DC |= 4`, `0x801E19D8`), so a
+                // target on clip `0` has had nothing staged since its loop
+                // began (`battle_nilboa_amethyst_heal_mid_cast`'s Amethyst A,
+                // the patient of its twin's Heal).
+                let spirit_target_idle = clip == 0
+                    && slot == self.target_code
+                    && slot != self.active_actor
+                    && (0x3C..=0x3F).contains(&self.action_state);
                 // ... and a monster on its idle in the strike loop, with the
                 // first swing staged behind it: the idle runs from the end of
                 // the walk or close-in, whose passes the replay's clock does
@@ -1550,6 +1560,7 @@ impl RetailBattle {
                     || walking
                     || melee_target_idle
                     || cast_target_idle
+                    || spirit_target_idle
                     || summon_band_idle
                     || target_reaction
                     || (slot != self.active_actor && slot != self.target_code)

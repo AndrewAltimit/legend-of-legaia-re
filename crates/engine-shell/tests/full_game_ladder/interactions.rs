@@ -183,6 +183,20 @@ pub(super) fn examine_prop(
     walked: bool,
 ) -> Run {
     let pos = (at.0 as i16, at.1 as i16);
+    if std::env::var_os("LEGAIA_DIAG_S5_PROP").is_some() {
+        let w = &session.host.world;
+        let c: Vec<_> = w
+            .props
+            .colliders
+            .iter()
+            .filter(|c| c.anchor == Some(anchor))
+            .collect();
+        eprintln!(
+            "        [prop] {} anchor {anchor:?} at {at:?} player {:?} colliders {c:?}",
+            scene_name(session),
+            player_xz(session)
+        );
+    }
     interact_at(
         session,
         pos,
@@ -234,6 +248,7 @@ pub(super) fn interact_at(
     // ([`unwalkable_placement_refused`]).
     // Whether a script on the way carried some seat's walk off.
     let mut carried = false;
+    let at_start = flags_of_world(session);
     for ((sx, sz, extra), try_pad) in attempts {
         if !try_pad && pad_hand() && (pad_reached || shortcuts_refused() || !walking(session)) {
             break;
@@ -269,6 +284,14 @@ pub(super) fn interact_at(
                 Reach::Facing => {
                     pad_reached = true;
                     true
+                }
+                // A walk that pressed into the target on its way played
+                // its beat: `vell`'s Bridge Grass (16, 37) asks for the
+                // Fertilizer when the walk to (15, 37) runs into it, grows
+                // across the river and answers no lean after, so its seats
+                // were placed on all four sides for nothing.
+                Reach::Short(_) if walking(session) && flags_of_world(session) != at_start => {
+                    break;
                 }
                 Reach::Short(why) => {
                     carried |= walk_carried_off(&why);
@@ -441,7 +464,8 @@ pub(super) enum SeatReach {
     /// The hand walks there.
     Walk,
     /// The seat is in the walker's component but beyond [`PROP_WALK_REACH`]
-    /// of planned path in a scene that rolls encounters.
+    /// cells of rolling path ([`rolling_cells`]), and the walk is one the
+    /// party should not take ([`far_walk_unsafe`]).
     Far,
     /// No plan from where the player stands gets within
     /// [`DOOR_APPROACH_SLACK`] tiles of the seat: it lies in a walk
@@ -455,13 +479,11 @@ pub(super) enum SeatReach {
 /// ([`DOOR_APPROACH_SLACK`]), as [`pad_walk`] tests before it sets out: a
 /// plan to a goal outside the walker's component comes back as the route to
 /// its nearest cell ([`plan_path`]), and a short such route once read as a
-/// seat in reach. Where an encounter rolls, a seat
-/// further than [`PROP_WALK_REACH`] of planned path is placed and counted
-/// (`examine_far` / `touch_far`), like the walk to a bed ([`pad_rest`]): the
-/// beats pass plays props the retail player left alone - `dolk`'s Lightning
-/// Gate rooms raise flags no anchor carries - and the way to them across a
-/// castle whose every region rolls wiped a lone member on twelve reloads
-/// running.
+/// seat in reach. A seat further than [`PROP_WALK_REACH`] cells of rolling
+/// path is placed and counted (`examine_far`) when the walk is unsafe
+/// ([`far_walk_unsafe`]), like the walk to a bed ([`pad_rest`]); a touched
+/// prop, a door or a lift, is placed so only for a lone member
+/// ([`touch_prop`]).
 pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> SeatReach {
     let (px, pz) = player_xz(session);
     // The plan [`pad_walk`] makes before it sets out, and its test of it.
@@ -481,11 +503,45 @@ pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> Seat
     });
     if miss > DOOR_APPROACH_SLACK {
         SeatReach::Unreachable
-    } else if session.host.world.scene_can_roll_encounters() && plan.len() > PROP_WALK_REACH {
+    } else if session.host.world.scene_can_roll_encounters()
+        && rolling_cells(session, &plan) > PROP_WALK_REACH
+        && far_walk_unsafe(session)
+    {
         SeatReach::Far
     } else {
         SeatReach::Walk
     }
+}
+
+/// Whether a long walk through rolling encounters is one the party should
+/// not take for a prop: a lone member, whom such a walk across `dolk` wiped
+/// reload after reload, or a party whose HP and bag belong to a boss ahead
+/// ([`continuous::SAVING_FOR_BOSS`], [`continuous::BOSS_LEAD_IN`]), which
+/// runs from what it meets. `taiku`'s far rooms, walked on the way to Zora,
+/// left the party to meet her after its lead-in heal and wipe twice.
+pub(super) fn far_walk_unsafe(session: &NativeSession) -> bool {
+    session.host.world.party.party_count <= 1
+        || continuous::SAVING_FOR_BOSS.with(std::cell::Cell::get)
+        || continuous::BOSS_LEAD_IN.with(std::cell::Cell::get)
+}
+
+/// The cells of `plan` a walk rolls encounters on: those in a region of
+/// the scene's active encounter group with a rate and a formation range
+/// (`region_at_tile`, retail's first-match walk), or every cell where the
+/// scene rolls without regions.
+pub(super) fn rolling_cells(session: &NativeSession, plan: &[Cell]) -> usize {
+    let Some(t) = session.host.world.terrain.region_tracker.as_ref() else {
+        return plan.len();
+    };
+    let table = t.table();
+    plan.iter()
+        .filter(|&&c| {
+            let (x, z) = cell_center(c);
+            table
+                .region_at_world(x, z)
+                .is_some_and(|r| r.rate_increment > 0 && r.formation_count > 0)
+        })
+        .count()
 }
 
 /// How a pad approach to an interaction seat ended ([`pad_reach`]).

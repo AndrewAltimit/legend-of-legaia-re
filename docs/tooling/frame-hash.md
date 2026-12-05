@@ -29,7 +29,7 @@ state:
 |---|---|
 | `town01` | A dense town, walked down, up and left by the pad script |
 | `world_map` | `map01`, walked up off Rim Elm's door, then left and right across the field |
-| `battle` | `map01`, a forced fight, then the confirm button on a rhythm |
+| `battle` | `map01`, a forced fight, the confirm held on a rhythm until a round plays out |
 | `cast` | `map01`, a forced fight with a big summon seeded in flight |
 | `bio_castle` | `jouina`, the same walk: every env morph live. By name only (`--scene`), for a change to them |
 | `menu` | `town01`, the pause menu opened and each row entered and left. By name only |
@@ -42,7 +42,10 @@ The overworld pick puts the party on Rim Elm's door (`map01` `P2[0]`), so `world
 
 The last five are the overlay's own screens, where the GL column says little. Each fails its run
 if its screen never came up (`menu` up, `shop` up, a dialog's draws open, a battle over) or if it
-shows too few distinct overlays, and the run prints both figures.
+shows too few distinct overlays, and the run prints both figures. The menu opens past the map
+install's post-load pad hold (`FUN_8003ADAC`'s `0x28` frames) and its entry fade, which drop a
+press. `results` and `levelup` hold their confirm six frames (`tapHold`): under the retail mode a
+one-frame tap every 20 frames was never read, so the fight never ended.
 
 | Mode | Is |
 |---|---|
@@ -71,7 +74,9 @@ the screen-primitive pass.
 ## What makes agreeing mean something
 
 A run fails if a scene is vacuous: under a tenth of its frames distinct, over half blank, a pad
-script that did not move the player, or a battle that never came up. These were all run:
+script that did not move the player, or a battle that never came up. A `--counts` run, which reads
+no pixels, fails on the last two and on a screen that never came up, so the cost ratchet's browser
+rows cannot price a frame the scene never reached. These were all run:
 
 | Check | How | Result |
 |---|---|---|

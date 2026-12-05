@@ -96,13 +96,22 @@ impl FieldDrawLifts {
         cam: Mat4,
     ) -> (Mat4, Mat4) {
         match lifts.get(di) {
-            Some(&lift) if lift != [0.0; 3] => (
-                Mat4::from_translation(-glam::Vec3::from(lift)) * model,
-                Mat4::from_cols_array(&legaia_engine_scene::coplanar_draws::depth_lifted_camera(
-                    cam.to_cols_array(),
-                    lift,
-                )),
-            ),
+            Some(&lift) if lift != [0.0; 3] => {
+                let model = Mat4::from_translation(-glam::Vec3::from(lift)) * model;
+                // The pull is the lift's length at the depth of the draw's
+                // origin (`coplanar_draws::depth_lifted_camera`).
+                let w_origin = (cam * model).w_axis.w;
+                (
+                    model,
+                    Mat4::from_cols_array(
+                        &legaia_engine_scene::coplanar_draws::depth_lifted_camera(
+                            cam.to_cols_array(),
+                            lift,
+                            w_origin,
+                        ),
+                    ),
+                )
+            }
             _ => (model, cam),
         }
     }

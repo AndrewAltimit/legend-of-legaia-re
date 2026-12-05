@@ -13,7 +13,7 @@
   const {
     padMaskOf, azimuthUnits, PLAYER_MESH_ID, A2R, TILE_MESH_BASE,
     DYN_ACTOR_MESH_BASE, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
-    FIELD_FX_PACK_MESH_BASE, BATTLE_FX_MODEL_BASE, fxNormals,
+    FIELD_FX_PACK_MESH_BASE, BATTLE_FX_MODEL_BASE, uploadFxStream,
   } = window.LegaiaPlayShared;
   const ScreenPrimPass = window.LegaiaScreenPrimPass;
 
@@ -297,10 +297,17 @@
        * really changed (the take call clears the engine-side flag). Guarded
        * so a cached wasm bundle predating the export still runs statically. */
       if (typeof rt.field_vram_take_dirty === 'function' && rt.field_vram_take_dirty()) {
-        /* A view of the engine's own image where the bundle has one: no
-         * megabyte copied onto the JS heap per CLUT step. */
-        this.renderer.uploadVram(typeof rt.field_vram_view === 'function'
-          ? rt.field_vram_view() : rt.field_vram_bytes());
+        /* Only the rows a write touched since the last re-upload, where the
+         * texture still holds that upload; else the whole image, as a view
+         * of the engine's own where the bundle has one (no megabyte copied
+         * onto the JS heap per CLUT step). */
+        const rows = typeof rt.field_vram_take_rows === 'function' ? rt.field_vram_take_rows() : null;
+        const some = rows && rows.length === 2;
+        if (!(rows && this.renderer.uploadVramRows && this.renderer.uploadVramRows(
+          some ? rt.field_vram_rows_view(rows[0], rows[1]) : new Uint8Array(0), some ? rows[0] : 0, 'field'))) {
+          this.renderer.uploadVram(typeof rt.field_vram_view === 'function'
+            ? rt.field_vram_view() : rt.field_vram_bytes(), 'field');
+        }
       }
       /* VDF vertex morphs: env-pack meshes whose morph deltas moved this
        * tick (retail-armed ambient parts + the scene-entry pulse) get just
@@ -388,12 +395,34 @@
         /* PSX mode: the corners where the GTE puts them, world space
          * (`player_exact_positions`, the native window's placed player);
          * empty = the f32 pose. */
-        const exact = this.psxRender && !window.__psxFloatActors
-          && typeof rt.player_exact_positions === 'function'
-          ? rt.player_exact_positions() : null;
-        const placed = !!(exact && exact.length);
-        const posed = placed ? exact : rt.player_mesh_positions();
-        if (posed.length) this.renderer.updateSceneMeshPositions(PLAYER_MESH_ID, posed);
+        const exactOn = this.psxRender && !window.__psxFloatActors
+          && typeof rt.player_exact_positions === 'function';
+        /* The placement's stamp: while it holds, the mesh keeps the corners
+         * it was sent under it, and nothing is placed or sent again. */
+        const stamp = exactOn && typeof rt.player_exact_stamp === 'function'
+          ? rt.player_exact_stamp() : 0;
+        const key = stamp ? 'p' + stamp : null;
+        let placed;
+        if (key && this.renderer.sceneMeshPositionsKey(PLAYER_MESH_ID) === key) {
+          this.renderer.keepSceneMeshPositions(PLAYER_MESH_ID);
+          placed = true;
+        } else {
+          const exact = exactOn ? rt.player_exact_positions() : null;
+          placed = !!(exact && exact.length);
+          if (placed) {
+            this.renderer.updateSceneMeshPositions(PLAYER_MESH_ID, exact, key);
+          } else {
+            /* The f32 pose's stamp, the same rule on the posed vertices. */
+            const ms = typeof rt.player_mesh_stamp === 'function' ? rt.player_mesh_stamp() : 0;
+            const mkey = ms ? 'm' + ms : null;
+            if (mkey && this.renderer.sceneMeshPositionsKey(PLAYER_MESH_ID) === mkey) {
+              this.renderer.keepSceneMeshPositions(PLAYER_MESH_ID);
+            } else {
+              const posed = rt.player_mesh_positions();
+              if (posed.length) this.renderer.updateSceneMeshPositions(PLAYER_MESH_ID, posed, mkey);
+            }
+          }
+        }
         const playerDraw = {
           meshId: PLAYER_MESH_ID,
           x: pt[0], y: -pt[1], z: pt[2],
@@ -1088,6 +1117,20 @@
       try { n = rt.play_screen_prim_count() | 0; } catch (e) { return null; }
       if (n <= 0) return null;
       if (!this._screenPrims) this._screenPrims = new ScreenPrimPass(this.renderer);
+      /* The answer's stamp: while it holds, the pass keeps what it uploaded
+       * and the spans are the last frame's; nothing crosses again. */
+      const stamp = typeof rt.play_screen_prim_stamp === 'function' ? rt.play_screen_prim_stamp() : 0;
+      const psxNative = this._psxNativePrims();
+      const kept = this._screenPrimKept;
+      if (stamp && kept && kept.stamp === stamp && kept.pass === this._screenPrims
+          && kept.psxNative === psxNative && this._screenPrims.cpuIdx) {
+        this._screenPrims.psxNative = psxNative;
+        this._screenPrims.scratchAt = this._screenPrims.cpuIdx.length;
+        this._screenSpans = { back: kept.back, split: kept.split, total: kept.total, backDrawn: false,
+          sorted: kept.sorted.map((o) => Object.assign({}, o)), sortedEnd: kept.sortedEnd, sortedDrawn: false };
+        return this._screenSpans;
+      }
+      this._screenPrimKept = null;
       const runs = rt.play_screen_prim_runs();
       const total = (runs.length / 3) | 0;
       /* A cached WASM predating the split draws everything here, under
@@ -1118,6 +1161,10 @@
         }
       }
       this._screenSpans = { back, split, total, backDrawn: false, sorted, sortedEnd, sortedDrawn: false };
+      if (stamp) {
+        this._screenPrimKept = { stamp, pass: this._screenPrims, psxNative, back, split, total,
+          sorted: sorted.map((o) => Object.assign({}, o)), sortedEnd };
+      }
       return this._screenSpans;
     }
 
@@ -1595,10 +1642,7 @@
       let verts = 0;
       try { verts = rt.play_field_fx_sync(vp); } catch (e) { return; }
       if (verts > 0) {
-        this.renderer.uploadSceneMesh(BATTLE_FX_BILLBOARD_MESH,
-          rt.play_battle_fx_positions(), rt.play_battle_fx_uvs(),
-          rt.play_battle_fx_cba_tsb(), rt.play_battle_fx_indices(),
-          rt.play_battle_fx_flat_rgba(), fxNormals(rt, 'play_battle_fx_normals', this.renderer));
+        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, false);
         /* Both sides: what this mesh bakes - camera-facing billboards, the
          * draw-kind-4 nodes and the field parts with a colour word of their
          * own (opdeene's light cone) - draws under the double-sided word

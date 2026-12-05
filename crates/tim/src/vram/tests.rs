@@ -417,3 +417,30 @@ fn move_image_copies_a_rect() {
     vram.move_image(10, 20, 2, 0, 300, 300);
     assert_eq!(vram.pixel(300, 300), 0);
 }
+
+/// The touched span names every row a write reached since the last take,
+/// and nothing else: a mirror re-sending only those rows stays equal.
+#[test]
+fn touched_rows_cover_every_write_since_the_last_take() {
+    let mut vram = Vram::new();
+    // A fresh image counts as wholly touched, then the span starts over.
+    assert_eq!(vram.take_touched_rows(), Some((0, VRAM_HEIGHT)));
+    assert_eq!(vram.take_touched_rows(), None);
+    vram.write_clut_row(0, 506, &[1, 0, 2, 0]);
+    vram.write_block(64, 100, 2, 3, &[0u8; 12]);
+    assert_eq!(vram.take_touched_rows(), Some((100, 507)));
+    // A copy touches its destination rows only; a rect running off the
+    // bottom clips to the image.
+    vram.move_image(0, 0, 4, 4, 0, 510);
+    assert_eq!(vram.take_touched_rows(), Some((510, VRAM_HEIGHT)));
+    let mirror = vram.clone();
+    vram.write_block(8, 300, 1, 1, &0x7fffu16.to_le_bytes());
+    let (lo, hi) = vram.take_touched_rows().unwrap();
+    let w = VRAM_WIDTH;
+    assert_eq!(vram.as_u16()[..lo * w], mirror.as_u16()[..lo * w]);
+    assert_eq!(vram.as_u16()[hi * w..], mirror.as_u16()[hi * w..]);
+    assert_ne!(
+        vram.as_u16()[lo * w..hi * w],
+        mirror.as_u16()[lo * w..hi * w]
+    );
+}

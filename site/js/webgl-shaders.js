@@ -302,9 +302,10 @@ precision highp int;
 
 uniform mat4 u_mvp;
 uniform mat4 u_model;   /* per-draw model matrix (identity for single-mesh mode) */
-/* A coplanar-lifted draw (the play page's _stageDepthLift): the fraction of
- * its view depth nearer the draw tests at, drawn where it stands. 0 (every
- * other draw) leaves the depth alone. Twin of
+/* A coplanar-lifted draw (the play page's _stageDepthLift): how many world
+ * units nearer the draw tests at, taken at its origin's view depth (the
+ * fraction u_depth_lift / origin w of every point's own depth), drawn where it
+ * stands. 0 (every other draw) leaves the depth alone. Twin of
  * engine-scene's coplanar_draws::depth_lifted_camera. */
 uniform float u_depth_lift;
 
@@ -877,11 +878,13 @@ void main() {
     v_depth_w = gl_Position.w * dropS;
     gl_Position.z = (dab.x + dab.y / v_depth_w) * gl_Position.w;
   }
-  if (u_depth_lift > 0.0 && gl_Position.w > 0.0) {
+  float liftOriginW = (u_mvp * u_model)[3].w;
+  float liftE = liftOriginW > 0.0 ? u_depth_lift / liftOriginW : 0.0;
+  if (liftE > 0.0 && liftE < 0.5 && gl_Position.w > 0.0) {
     vec2 lab = depthAffine(u_mvp * u_model);
-    float nearW = gl_Position.w * (1.0 - u_depth_lift);
+    float nearW = gl_Position.w * (1.0 - liftE);
     gl_Position.z += lab.y * (1.0 / nearW - 1.0 / gl_Position.w) * gl_Position.w;
-    v_depth_w *= 1.0 - u_depth_lift;
+    v_depth_w *= 1.0 - liftE;
   }
   v_far_bucket = fieldFarBucket(a_ground_ref_xz) ? 1.0
     : (fieldFlatFarBucket(a_ground_ref_xz) ? 2.0 : 0.0);

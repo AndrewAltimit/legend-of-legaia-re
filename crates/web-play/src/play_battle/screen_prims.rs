@@ -261,7 +261,7 @@ impl LegaiaRuntime {
         ) {
             BattleIntroStep::Idle { dropped } => {
                 if dropped {
-                    self.field_vram_dirty = true;
+                    self.mark_field_vram_swapped();
                 }
                 self.battle_intro_geom = None;
                 None
@@ -294,7 +294,7 @@ impl LegaiaRuntime {
     /// own VRAM on entry either way).
     fn drop_battle_intro(&mut self) {
         if self.battle_intro.take().is_some() {
-            self.field_vram_dirty = true;
+            self.mark_field_vram_swapped();
         }
         self.battle_intro_geom = None;
     }
@@ -551,6 +551,38 @@ impl LegaiaRuntime {
     /// retail's text bucket (`screen_prim::TEXT_OT_BUCKET`).
     pub fn play_screen_prim_over_run_start(&self) -> u32 {
         self.screen_over_run_start
+    }
+
+    /// The stamp of this frame's screen-primitive answer (`ExactStamps`): the
+    /// same non-zero number while every export the page stages it from
+    /// (vertex bytes, indices, runs, the backdrop and over splits, the sorted
+    /// primitives and the depth affine) is word for word the last one asked
+    /// about, so the page keeps what it uploaded; `0` with no primitives.
+    pub fn play_screen_prim_stamp(&mut self) -> u32 {
+        if self.play_screen_prim_count() == 0 {
+            return 0;
+        }
+        let mut key = crate::play::exact_actors::ExactKey::default();
+        let vb = self.play_screen_prim_vertex_bytes();
+        let idx = self.play_screen_prim_indices();
+        let runs = self.play_screen_prim_runs();
+        key.bytes(&vb)
+            .words(&[idx.len() as u32])
+            .words(&idx)
+            .words(&[runs.len() as u32])
+            .words(&runs)
+            .words(&[
+                self.play_screen_prim_backdrop_run_end(),
+                self.play_screen_prim_over_run_start(),
+            ]);
+        let sorted = self.play_screen_prim_sorted();
+        let affine = self.play_fx_depth_affine();
+        key.words(&[sorted.len() as u32])
+            .floats(&sorted)
+            .words(&[affine.len() as u32])
+            .floats(&affine);
+        self.exact_stamps
+            .stamp(crate::play::exact_actors::EXACT_SLOT_SCREEN, key)
     }
 
     /// The screen-prim run table, flattened to

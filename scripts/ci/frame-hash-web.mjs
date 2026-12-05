@@ -64,29 +64,42 @@ const overworldWalk = [[30, 110, 'ArrowUp'], [120, 200, 'ArrowLeft'], [210, 290,
 const SCENES = {
   town01: { scene: 'town01', frames: 300, pad: walk },
   world_map: { scene: 'map01', frames: 300, pad: overworldWalk },
-  battle: { scene: 'map01', frames: 600, force: true, settle: 10, tapFrom: 300, tapEvery: 40 },
+  /* The confirm is held 6 frames (`tapHold`, as `results` below), every 20 frames from the
+   * fight's start: a one-frame tap every 40 from frame 300 was never read in the retail mode,
+   * which sat the whole run in the command menu. Now the three members commit by about frame
+   * 550 and the round plays out (strikes, hits, the combo total) by frame 900. */
+  battle: { scene: 'map01', frames: 900, force: true, settle: 10, tapFrom: 160, tapEvery: 20, tapHold: 6 },
   cast: { scene: 'map01', frames: 900, force: true, settle: 10, cast: [0, 138, 3] },
   /* By name only: a scene whose morphs run every tick, for a change to them. */
   bio_castle: { scene: 'jouina', frames: 300, pad: walk, optional: true },
   /* The overlay's own screens, by name only. Each has to show the screen it is named for,
    * and its overlay has to change, or the run fails: the GL column says nothing here. */
-  menu: { scene: 'town01', frames: 960, optional: true, screen: 'menu', minOverlays: 12, keys: menuKeys() },
+  menu: { scene: 'town01', frames: 1110, optional: true, screen: 'menu', minOverlays: 12, keys: menuKeys(), keyHold: 4 },
   dialog: { scene: 'town01', frames: 1500, optional: true, screen: 'dialog', minOverlays: 6, talk: 30, tapFrom: 1000, tapEvery: 40 },
   shop: { scene: 'bylon', frames: 420, optional: true, screen: 'shop', minOverlays: 6, arm: 30, keys: [[90, 'KeyZ'], [150, 'ArrowDown'], [200, 'KeyZ'], [260, 'KeyX'], [320, 'KeyX']] },
-  results: { scene: 'map01', frames: 3600, optional: true, screen: 'results', minOverlays: 40, force: true, settle: 10, tapFrom: 300, tapEvery: 20 },
+  /* The fights' confirm is held 6 frames (`tapHold`): the retail profile reads the battle
+   * pad on game frames only, 4 vsyncs apart here, so a one-frame tap every 20 lands on the
+   * same unread phase each time, the round never commits and the fight never ends. */
+  results: { scene: 'map01', frames: 3600, optional: true, screen: 'results', minOverlays: 40, force: true, settle: 10, tapFrom: 300, tapEvery: 20, tapHold: 6 },
   /* Fights back to back until the first level-up (121 XP, 12 a fight here), hashed from the
    * fight before it on. The party is restored each time, and the frames up to there run bare. */
-  levelup: { scene: 'map01', frames: 24000, optional: true, screen: 'results', minOverlays: 40, force: true, settle: 10, tapFrom: 300, tapEvery: 20, fights: 11, hashFromFight: 9 },
+  levelup: { scene: 'map01', frames: 24000, optional: true, screen: 'results', minOverlays: 40, force: true, settle: 10, tapFrom: 300, tapEvery: 20, tapHold: 6, fights: 11, hashFromFight: 9 },
   /* By name only: walk, a movie (MV2, armed at frame 90, up for 30 frames), walk on. The frames
    * under its opaque overlay hash the world's state and not the GL view; the frames after it
    * say whether anything read what the movie's frames did or did not draw. */
   movie: { scene: 'town01', frames: 240, pad: walk, optional: true, movie: { at: 90, id: 1, frames: 30 } },
 };
-/* `[frame, key]` taps: open the pause menu, in and out of each row, close it. */
+/* `[frame, key]` taps: open the pause menu, in and out of each row, close it. The first
+ * waits out the map install's post-load pad hold (FUN_8003ADAC's 0x28 frames) and its
+ * entry fade: a press inside them is dropped, and the menu never came up. Each is held 4
+ * frames (`keyHold`): the retail mode's field runs a game frame every other vsync, and a
+ * one-frame press on the frame between was never read there. The rows wait for the
+ * menu's slide-in, which the retail mode finishes near frame 180: a press before it went
+ * to the field (an X closed the menu, a Down walked the lead). */
 function menuKeys() {
-  const keys = [[30, 'Enter']];
+  const keys = [[90, 'Enter']];
   for (let row = 0; row < 7; row++) {
-    const at = 90 + row * 120;
+    const at = 270 + row * 120;
     keys.push([at, 'KeyZ'], [at + 60, 'KeyX'], [at + 90, 'ArrowDown']);
   }
   return keys;
@@ -204,12 +217,12 @@ async function stepRun(cfg) {
     }
     for (const [at, key] of sc.keys || []) {
       if (n === at) send('keydown', key);
-      if (n === at + 1) send('keyup', key);
+      if (n === at + (sc.keyHold || 1)) send('keyup', key);
     }
     if (sc.tapEvery && n >= sc.tapFrom) {
       const at = (n - sc.tapFrom) % sc.tapEvery;
       if (at === 0) send('keydown', 'KeyZ');
-      if (at === 1) send('keyup', 'KeyZ');
+      if (at === (sc.tapHold || 1)) send('keyup', 'KeyZ');
     }
   };
   const lines = [];
@@ -412,9 +425,16 @@ async function hashSite(site, opts) {
         if (sc.pad && r.positions < 10) problems.push(`${label}: VACUOUS, the pad script moved the player through ${r.positions} positions`);
         if (sc.force && r.battleFrame === null) problems.push(`${label}: VACUOUS, the battle scene never came up`);
       } else {
+        /* A count is as blind as a hash without these: a run whose fight never
+         * came up, whose walk never moved or whose screen never opened counts a
+         * frame nobody meant to price. The pixel tests need the read back the
+         * count run leaves out. */
+        if (sc.pad && r.positions < 10) problems.push(`${label}: VACUOUS, the pad script moved the player through ${r.positions} positions`);
+        if (sc.force && r.battleFrame === null) problems.push(`${label}: VACUOUS, the battle scene never came up`);
+        if (sc.screen && !r.screenFrames) problems.push(`${label}: VACUOUS, the ${sc.screen} screen never came up`);
         const bytes = Object.values(r.exports).reduce((a, e) => a + e.bytes, 0);
         counts[`${name}/${mode}`] = { frames: r.frames, gl_draws: r.draws, gl_calls: r.glCalls, wasm_bytes: bytes,
-          battle_frame: r.battleFrame };
+          battle_frame: r.battleFrame, exports: r.exports };
       }
       await context.close();
     }

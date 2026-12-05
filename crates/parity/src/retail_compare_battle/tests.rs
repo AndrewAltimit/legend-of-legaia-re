@@ -1497,6 +1497,32 @@ fn a_fading_ray_fan_is_seeded_with_its_displayed_level() {
     );
 }
 
+/// A fan the walk has already marked (`+0x10 |= 0x0200_0000`) was halted a
+/// pass before the RAM's, so it walks back one pass: `mule_summon_mid_cast`'s
+/// fan holds the same `0x132C` as Meta's, marked, and drew `0xFFA` on the
+/// screen, its banks a pass less turned.
+#[test]
+fn a_marked_ray_fan_walks_back_one_pass_less() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put32(&mut ram, frame_step::FORCED_STEP, 2);
+    let n = 0x8008_2C9C;
+    put32(&mut ram, 0x8007_C34C + 4, n);
+    put32(&mut ram, n + 0x0C, 0x8002_1DF4);
+    put32(&mut ram, n + 0x10, 0x0200_0008);
+    put32(&mut ram, n + 0x48, 0x801F_5A04);
+    put16(&mut ram, n + 0x5A, 1);
+    put16(&mut ram, n + 0x26, 144);
+    put16(&mut ram, n + 0x82, 0xFE40);
+    put16(&mut ram, n + 0x90, 0xCC8);
+    put16(&mut ram, n + 0x78, 0x132C);
+    let seeds = ram_read::retail_action_fx_parts(&ram);
+    assert_eq!(seeds.len(), 1);
+    assert_eq!(
+        seeds[0].pokes,
+        vec![(0x24, 0), (0x26, 144 + 2 * 56), (0x28, 0), (0x78, 0xFFA)]
+    );
+}
+
 /// A slot-B cast part under a depth-cue ramp is seeded with its level taken
 /// back the lag, unless it stands on the clamp its rate runs toward - Horn's
 /// sparkle (`0x801F85FC`, fading in at `-0x100` a vsync): the youngest
@@ -3989,6 +4015,47 @@ fn a_case_six_walk_back_runs_against_the_counters_drift() {
     assert_eq!(q.yaw, 3869.0);
 }
 
+/// `battle_dohaty_dohati_strike`'s words: the strike loop `0x1E` re-arms case
+/// 7 every pass on counter `592` less the heading the pass before stored
+/// (`2055`, the RAM's re-faced `2057`), style `2`, at step `3`. The RAM's
+/// endpoint alone leaves the oldest pass two exact roots and the walk takes
+/// the lower (yaw `2617`); the drifted endpoint the pass before chased has
+/// one, `2620`, where a sweep of the still's displayed yaw scores best.
+#[test]
+fn a_strike_loop_walk_back_runs_against_the_counters_drift() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let striker = 0x800E_D264u32;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x1E);
+    put8(&mut ram, ctx + 0xD, 2);
+    put8(&mut ram, ctx + 0x13, 3);
+    put16(&mut ram, ctx + 0x6DA, 592);
+    put32(&mut ram, ACTOR_TABLE + 3 * 4, striker);
+    put16(&mut ram, striker + 0x46, 2057);
+    put8(&mut ram, striker + 0x1DD, 0);
+    put8(&mut ram, RUN_STATE, 0xFF);
+    put16(&mut ram, 0x8007_B792, 1840);
+    put16(&mut ram, rec(1), 111);
+    put16(&mut ram, rec(1) + 2, 841);
+    let steps = [3, 3];
+    assert_eq!(
+        camera_align::case6_counter_yaw_drift(&ram, ctx, &steps),
+        Some(vec![0, -4])
+    );
+    let p =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &steps, false, [None; 9], [0; 9], false);
+    assert_eq!(p.yaw, 2620.0);
+    // A heading the re-face alone cannot explain names another framing.
+    put16(&mut ram, striker + 0x46, 2100);
+    assert!(camera_align::case6_counter_yaw_drift(&ram, ctx, &steps).is_none());
+    let q =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &steps, false, [None; 9], [0; 9], false);
+    assert_eq!(q.yaw, 2617.0);
+}
+
 /// `battle_tunnelc_xain_bloody_horns_2_mid_cast`'s words: one pass past
 /// Bloody Horns' arm 0 (counter `514` at step `2`), arm 1's case 6 on
 /// Xain's ring slot `1`. Arm 0 armed from slot `2` toward `0x200` less the
@@ -4081,4 +4148,43 @@ fn a_capture_fades_last_pass_reads_as_the_fade() {
     // A table walked a pass on without a re-arm is not the fade's own pass.
     put16(&mut ram, 0x8007_B792, 4134);
     assert!(!camera_align::capture_fade_exit_pass(&ram, ctx));
+}
+
+/// A spell caster close-up (`FUN_801DC0A0` case `7`) re-arms on the
+/// accumulator every pass and lands within it, so its displayed TR.z is the
+/// law over the accumulator two passes younger: Theeder's Thunderbolt holds
+/// accumulator `64` over depth `3072` (`3379` prescaled) and its screen
+/// stood on `3328`. A TR.z the law does not give, or another case, is left
+/// alone.
+#[test]
+fn a_spell_close_up_walks_its_accumulator_back() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x8010_0000;
+    let actor = 0x8011_0000;
+    put32(&mut ram, 0x8007_BD24, ctx);
+    put8(&mut ram, ctx + 7, 0x2B);
+    put8(&mut ram, ctx + 0x13, 3);
+    put8(&mut ram, ctx + 0x15, 2);
+    put32(&mut ram, ctx + 0x87C, 64);
+    put16(&mut ram, ctx + 0x6D0, 3072);
+    put32(&mut ram, 0x801C_9370 + 12, actor);
+    for (i, b) in [0x26u8, 0x06, 0x07, 0xFF].iter().enumerate() {
+        put8(&mut ram, actor + 0x1DF + i as u32, *b);
+    }
+    put32(&mut ram, 0x8008_40C0, 3379);
+    assert_eq!(
+        camera_align::spell_close_up_tr_z_back(&ram, ctx, &[2, 2]),
+        Some(3328)
+    );
+    put32(&mut ram, 0x8008_40C0, 3400);
+    assert_eq!(
+        camera_align::spell_close_up_tr_z_back(&ram, ctx, &[2, 2]),
+        None
+    );
+    put32(&mut ram, 0x8008_40C0, 3379);
+    put8(&mut ram, actor + 0x1E1, 0x08);
+    assert_eq!(
+        camera_align::spell_close_up_tr_z_back(&ram, ctx, &[2, 2]),
+        None
+    );
 }

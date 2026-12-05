@@ -788,15 +788,43 @@ pub const fn floor_clip_walk_work(prims: u32) -> u16 {
 /// `98k`, Noa's `60`-frame `481k`).
 pub const ME_DECODE_STEPS_PER_PART_FRAME: u32 = 512;
 
+/// Thousandths of a cycle the `"ME"` reader `FUN_8002B28C` spends an
+/// instruction on PCSX-Redux: two an instruction and one a data access, and
+/// the reader's codec works out of the scratchpad, about one access in seven
+/// instructions. The retail interpreter's clock reads `2.270` to `2.281`
+/// over every `readef.DAT` entry (`retail-exec`'s
+/// `the_archive_reader_costs_its_cycles`).
+pub const ME_DECODE_CYCLES_PER_STEP_MILLI: u64 = 2275;
+
+/// The reader's rate on a console's and Mednafen's timing
+/// ([`CdTiming::Console`], [`CdTiming::Mednafen`]): two cycles an
+/// instruction over `2152` an hblank, unfitted. Five decode passes of the
+/// Mednafen battle recordings (Rage's first strike, four of the steal
+/// string's) read `1.30` to `2.05` cycles an instruction off the frame-cost
+/// ring, against `2.270..2.281` on PCSX-Redux, so no one rate stands on
+/// them (`docs/reference/open-rev-eng-threads.md`, a console's decode rate).
+pub const ME_DECODE_CONSOLE_CYCLES_PER_STEP: u64 = 2;
+
 /// The hblanks a bank commit's `"ME"` decode of `steps` instructions
 /// (`legaia_actor_formats::me_archive::reader_steps`) adds to its pass on
-/// PCSX-Redux (two cycles an instruction, `2152` cycles an hblank). A `--cd-trace`
-/// recording of Dragon Fangs (`jou_noa_dragon_fangs_super_open`) puts the
-/// first art's commit pass inside the reader for its first `100` hblanks,
-/// ahead of the shout's `CdlSetloc`, and the arts films' art-commit passes
-/// read `60..120` hblanks over their census.
-pub const fn me_decode_steps_work(steps: u32) -> u16 {
-    let c = (steps as u64 * 2 + 1076) / 2152;
+/// PCSX-Redux, at the reader's cycles ([`ME_DECODE_CYCLES_PER_STEP_MILLI`]).
+/// The vblank interrupts the longer frame takes are its pass's
+/// ([`with_uncounted_work`]). Breakpoints on the reader's entry and on the
+/// commit's return from it (`0x8004BCD0`) in the battle-end films'
+/// `--cd-trace` recordings read the call at `417.6` hblanks (`gimard_solo`,
+/// Vahn's `0x12`, `386200` instructions, `409` here and one interrupt inside),
+/// `418.8` (`garmel`), `494.0` (Gala's `0x11`), `528.9` (`ropeway`, Noa's
+/// `0x12`) and `631.8` / `632.1` (Vahn's `0x14`), where two cycles an
+/// instruction read them `14` to `16` per cent under.
+pub const fn me_decode_steps_work(steps: u32, timing: CdTiming) -> u16 {
+    let c = match timing {
+        CdTiming::PcsxRedux => {
+            crate::derived_cost::hblanks(steps as u64 * ME_DECODE_CYCLES_PER_STEP_MILLI / 1000)
+        }
+        CdTiming::Console | CdTiming::Mednafen => {
+            (steps as u64 * ME_DECODE_CONSOLE_CYCLES_PER_STEP + 1076) / 2152
+        }
+    };
     if c > u16::MAX as u64 {
         u16::MAX
     } else {
@@ -804,18 +832,72 @@ pub const fn me_decode_steps_work(steps: u32) -> u16 {
     }
 }
 
+/// A pass's census-priced `work` with `added` hblanks of work the census does
+/// not count (an art commit's decode, the results sequencer's own passes) and
+/// the vblank interrupts the added work carries the frame across: one
+/// [`crate::derived_cost::VBLANK_IRQ_CYCLES`] for each vblank edge the frame
+/// reaches past the ones `work` alone reaches (the census prices the
+/// interrupts of the frame it was fitted on). The commit passes of the
+/// battle-end films read retail's `732`, `1079` and `926` at `731`, `1079`
+/// and `931`; Gala's Chain's first commit (`jou_gala_chain_open`, retail
+/// `717`) stays under the step-`4` edge, where an interrupt share charged on
+/// the decode alone tipped it over.
+///
+/// On a console's and Mednafen's timing the work adds plainly: the
+/// interrupt edges are PCSX-Redux's measurement.
+pub fn with_uncounted_work(work: u16, added: u16, timing: CdTiming) -> u16 {
+    if added == 0 {
+        return work;
+    }
+    if timing != CdTiming::PcsxRedux {
+        return work.saturating_add(added);
+    }
+    let irq = crate::derived_cost::VBLANK_IRQ_CYCLES as u64;
+    let hb = |c: u64| crate::derived_cost::hblanks(c);
+    let base = u64::from(work);
+    let edges = |w: u64| w / u64::from(HBLANKS_PER_VSYNC);
+    let mut total = base + u64::from(added);
+    loop {
+        let crossed = edges(total).saturating_sub(edges(base));
+        let next = base + u64::from(added) + hb(crossed * irq);
+        if next == total {
+            break;
+        }
+        total = next;
+    }
+    total.min(u64::from(u16::MAX)) as u16
+}
+
 /// [`me_decode_steps_work`] on the per-part-frame law
 /// ([`ME_DECODE_STEPS_PER_PART_FRAME`]), for a clip whose entry's own count
 /// is not known.
-pub const fn me_decode_work(parts: u32, frames: u32) -> u16 {
-    let c =
-        (parts as u64 * frames as u64 * ME_DECODE_STEPS_PER_PART_FRAME as u64 * 2 + 1076) / 2152;
-    if c > u16::MAX as u64 {
-        u16::MAX
-    } else {
-        c as u16
-    }
+pub const fn me_decode_work(parts: u32, frames: u32, timing: CdTiming) -> u16 {
+    let steps = parts as u64 * frames as u64 * ME_DECODE_STEPS_PER_PART_FRAME as u64;
+    me_decode_steps_work(
+        if steps > u32::MAX as u64 {
+            u32::MAX
+        } else {
+            steps as u32
+        },
+        timing,
+    )
 }
+
+/// The results sequencer `FUN_8004E568`'s own work on its two heavy passes,
+/// in hblanks over the `2` an ordinary pass spends returning from its head:
+/// phase 0's (the pose pick, its voice clip's read, the framing) and the
+/// results frame's (the spoils, the reward windows' build). Breakpoints on
+/// the sequencer's call and return in the frame driver (`jal 0x8004E568` at
+/// `0x800470E4`, then `0x800470EC`) in seven battle-end films' `--cd-trace`
+/// recordings read phase 0's pass at `33.2` to `35.0` hblanks and the
+/// results frame's at `31.8` to `34.0`, every other sequencer pass under
+/// `12`. Phase 0's pass runs under any step edge; the results frame is
+/// often the pose's commit pass (`gimard_solo`, `ropeway`, Gala's, Rikuroa's),
+/// where these hblanks belong to the frame the decode carries over the
+/// step-`4` edge.
+pub const VICTORY_PICK_PASS_WORK: u16 = 32;
+/// See [`VICTORY_PICK_PASS_WORK`].
+pub const VICTORY_RESULTS_PASS_WORK: u16 = 31;
 
 /// One battle frame's linked primitives by class, as the scene host's census
 /// counts them on the dispatcher leaves' own rules
@@ -1059,6 +1141,14 @@ pub const fn arts_shout_census_cost(work: u16) -> u16 {
         c as u16
     }
 }
+
+/// What a pass of the battle-entry sweep costs ahead of the stage load: the
+/// frame driver's own work with no stage, model or HUD up yet. The passes
+/// that open at entry counters `0x80` to `0x83` read `95..98` hblanks on
+/// every PCSX-Redux film of an opening (`rim_elm_queen_bee_battle`,
+/// `vozz_genesis_tree_songi`, a walked `noaru` fight), so they run at step
+/// `1` until the loader's pass.
+pub const ENTRY_PRE_LOAD_PASS_COST: u16 = 96;
 
 /// What the pass after a clip's cue costs over its base: Amethyst's Heal's
 /// `507` against the lone member's `0x3E` frames near `385`.
@@ -1686,6 +1776,29 @@ impl RetailRandTrack {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Work the census does not count carries its interrupts only past the
+    /// vblank edges the census's own frame reaches: `gimard_solo`'s commit
+    /// (`279` + the sequencer's `31`, Vahn's `0x12` at `386200`
+    /// instructions) reads retail's `732` within one, and Gala's Chain's
+    /// first commit (`611` + `107`) stays under the step-`4` edge as
+    /// retail's `717` does.
+    #[test]
+    fn uncounted_work_carries_the_interrupts_of_the_edges_it_crosses() {
+        let p = CdTiming::PcsxRedux;
+        assert_eq!(me_decode_steps_work(386_200, p), 409);
+        assert_eq!(with_uncounted_work(279 + 31, 409, p), 731);
+        assert_eq!(with_uncounted_work(611, 107, p), 718);
+        assert_eq!(with_uncounted_work(400, 0, p), 400);
+        assert_eq!(with_uncounted_work(500, 20, p), 520);
+        assert_eq!(with_uncounted_work(520, 20, p), 540 + 12);
+        // A console's and Mednafen's timing keep the unfitted two cycles an
+        // instruction and add the work plainly.
+        for t in [CdTiming::Console, CdTiming::Mednafen] {
+            assert_eq!(me_decode_steps_work(386_200, t), 359);
+            assert_eq!(with_uncounted_work(520, 20, t), 540);
+        }
+    }
 
     /// A full party is the leaves' fit; each empty seat comes off at the
     /// interpreter's `13825` cycles, and an empty count reads as one member.

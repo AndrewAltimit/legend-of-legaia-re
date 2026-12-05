@@ -2758,6 +2758,18 @@ PC and the level ramp stay the replay's. Seated, `freed_summon_mid_cast` reads `
 (`.939`) and `shiny_refactor_gimard_precast` (the same fan) `.928` (`.902`). The
 fan's angles are this clock, not a `rand()` draw.
 
+A halted part's fields stand a pass nearer the screen. The actor-list walk
+`FUN_8002519C` ticks a node only while its halt bit `8` is clear
+(`0x800251E8`); the first walk to find it set raises the mark `0x0200_0000`
+instead of ticking it (`0x80025298..0x800252A8`), and the next tears the node
+down. A marked node was halted inside its own tick a pass before the RAM's,
+so its walk back is one pass shorter (`ram_read::node_lag`).
+`meta_summon_mid_cast` and `mule_summon_mid_cast` hold the same fan in RAM,
+halted at level `0x132C` nine vsyncs into the flash-in's ramp; Meta's is
+unmarked and drew its rays at `0xCC8` on the screen, Mule's is marked and drew
+`0xFFA`, black. Seated on the RAM's own pass, Mule's rays stood in the frame
+(`image` `.986`; `1.000` on the marked node's lag).
+
 At the end of the invoke clip the fan fades out under a depth-cue ramp
 (`+0x90 = 0xCC8`, `0x199` a vsync toward its black far colour), and the level
 `+0x78` is then a clock too: a fan off zero under the ramp is seated with it,
@@ -3057,16 +3069,22 @@ melee's target from the approach `0x14` through the strike loop `0x1E` while
 it idles: the hit that stages its reaction has not landed, and nothing else
 in the action touches its loop (`battle_korb2_warhalf_strike`'s Vahn, walked
 onto at idle cursor `0` on the displayed frame). So does a party strike's
-monster target ahead of the first swing's commit (`battle_ropeway_party_noa_sonic_javelin_open`'s
-Orb, whose idle bob stood it a sphere's height off retail's: `.794` to `.854`), but
-not after it: that commit steps the attacker along the range law to the target's
-body pair (`0x8004BF7C..0x8004C118`), which the replay's own idle phase decided,
-and a loop re-seated after it stands the body where the step never measured
-(`minigame_muscle_dome_retail_red_piura_vahn_strike` `.987` to `.967`). So does a monster cast's
+monster target (`battle_ropeway_party_noa_sonic_javelin_open`'s
+Orb, whose idle bob stood it a sphere's height off retail's: `.794` to `.854`), past
+the first swing's commit too: the attacker stands on its seeded ground, so the
+commit's range step onto the target's body pair (`0x8004BF7C..0x8004C118`) no
+longer decides where the body is drawn (`battle_ropeway_party_gala_flying_knee_mid`'s
+Killer Bee on idle cursor `24`, `.985` to `.992`;
+`minigame_muscle_dome_retail_red_piura_vahn_strike` `.988` to `.996`). So does a monster cast's
 party target idling through the cast band `0x28..=0x2F`, which stages nothing
 on the victim before the hit (`battle_nilboa_aluru_v2_aluru_cannon_mid_cast`'s
 Vahn, a close-up, `.874` to `.964`; `battle_deene_ironman_jagged_earth_mid_cast`
-`.871` to `.961`, `battle_tower_guardian_windhash_mid_cast` `.930` to `.997`). So does the acting monster
+`.871` to `.961`, `battle_tower_guardian_windhash_mid_cast` `.930` to `.997`). So does the patient
+of a Spirit / Item band action `0x3C..=0x3F` while it idles: `0x3C` stages the caster's
+commit clip alone, `0x3D` and `0x3E` wait on that clip, and the first clip the band can
+stage on the target is the flight hit's reaction (`+0x1DC |= 4`, `0x801E19D8`)
+(`battle_nilboa_amethyst_heal_mid_cast`'s Amethyst A under its twin's Heal, `.984` to
+`1.000`; the Spoon Hyper Heal stills rise too). So does the acting monster
 idling in the strike loop `0x1E` with its first swing staged: the idle runs
 from the end of its walk or close-in.
 
@@ -5721,6 +5739,14 @@ So each pass back chased an endpoint its successor's drift short of the RAM's, a
 
 `battle_taiku_topaz_hyper_heal_mid_cast` is the knife edge it settles: the RAM arms `4042` on counter `2093` at step `4`, so the passes behind it chased `4037` and `4033`, and the ghost pose lands on yaw `3878` (`3869` on the RAM's endpoint). The near-camera test there puts Vahn `1293` from the test point against a radius of `1299`, where the RAM's endpoint left him `1300` out, one unit past it, and retail draws him as the ghost (`image` `.974` to `1.000`). Grade `disassembly`.
 
+The strike loop `0x1E` re-arms case 7 every pass (`li a1,0x7` at `0x801E36EC`) on the same counter, yaw `ctx[+0x6DA] + 0x900 - heading`, so a monster's strike walks back against the drift as well. The arm reads the heading the pass before stored and the pass then re-faces the attacker (`0x801E371C`), so the RAM's heading stands a few units off the one the endpoint subtracted (`0..=5` on the library's first swings; the law is accepted within `8`).
+
+On a first swing the sweep onto the two-shot is still fast, and the drift decides which of the oldest pass's two exact roots the frame stood on: `battle_dohaty_dohati_strike` walks back to yaw `2620` where the RAM's endpoint alone gave `2617`, and a sweep of the displayed yaw scores best on `2620` (`image` `.992` to `.997`; `battle_noaru_slippery_v2_strike` `705` to `708`, `.982` to `.984`).
+
+Over the battle states twenty stills rise and six fall by at most `.003` (`battle_korb2_kemaro_strike`, `battle_retockin_skull_knight_strike`), net `+.036`.
+
+A walker whose turn `walk_heading` reads, and a party seat (`party_strike_end_shift`), carry the drift in their own shift and are left to it. Grade `disassembly` for the law, `capture` for the roots.
+
 #### A shot that re-aims every pass
 
 The alignment takes only the components whose endpoint the replay's framing agrees
@@ -7828,6 +7854,18 @@ every pass, so it moves with the phase of both clips):
   close-ups read their framing (`freed`, `iota`, `meta`, `orb`, `swordie`
   and `gizam` exact); what the rest still show is the caster's body pair,
   which the focus and the heading are read off.
+- **A spell caster close-up walks its accumulator back.** `FUN_801DC0A0`
+  cases `7` (`0x801DC6F0`) and `0x13` (`0x801DCDA0`) re-arm the magic band's
+  shot on every pass with `TR.z = ctx[+0x87C] + ctx[+0x6D0] * 2 / 3` and a
+  one-frame tween, so the walker lands within the pass and the table holds no
+  gap for the walk back to undo. The accumulator is the clock: the prologue
+  adds `8 * step` a pass, so the displayed frame stood the lag passes' worth
+  nearer (`camera_align::spell_close_up_tr_z_back`, only where the RAM's
+  TR.z is that law over its own words). The Theeder Thunderbolt film shows the
+  dolly at `25` or `26` a step-`2` pass. `battle_cave01_theeder_thunderbolt_mid_cast`
+  holds accumulator `64` over depth `3072` (`3379`) and its screen stood on
+  `3328`, which is where the near-camera Vahn draws: `image` `.977` to `.998`
+  (`nighto_v3_eye_beam` `.996`, `pump_bat_windcutter` `.993` to `1.000`).
 - **On the battle-frame cadence the flash is aligned too.** With
   `LEGAIA_BATTLE_FRAME_CADENCE=1` the replay steps its flash with the pass, a
   frame step of vsyncs at a time, so the ages it can stop on are the spawn
@@ -7845,10 +7883,11 @@ every pass, so it moves with the phase of both clips):
   the reading its gates are matched on (`summon_fade_on`).
   The reading counts the spawn pass's step, which the engine's fade now
   takes too (the actor ticks on its spawn pass), so the gate holds one pass
-  sooner than it did while the engine's fade ran a pass late. Two states
-  read that pass against them: `zenoir_summon_mid_cast`'s camera (the
-  module's dolly `178` short, one step-`2` pass) and `mule_summon_mid_cast`'s
-  image (the invoke's ray fan still up). On the `battle_kor_spoon_strike`
+  sooner than it did while the engine's fade ran a pass late. One state
+  reads that pass against it: `zenoir_summon_mid_cast`'s camera (the
+  module's dolly `178` short, one step-`2` pass). `mule_summon_mid_cast`
+  showed the invoke's ray fan still up for a reason of its own: its fan
+  was halted a pass before the RAM's ([above](#a-turning-effect-parts-banks-are-a-clock)). On the `battle_kor_spoon_strike`
   Zenoir film the dolly against the flash-out's age matches retail exactly
   (TR z `11238` at age `24`, `10704` at `30`, `8034` at `60` on both sides),
   so the dolly keeps the fade's clock; what one instant cannot say is how

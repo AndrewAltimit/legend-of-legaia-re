@@ -2537,3 +2537,30 @@ reason = "Wave 69: a picker's commit no longer waits out the pager's collapse an
 changes = [
   ["shortcuts/walked/seed_12/examine_seat", 5, 6],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Wave 70: the strike loop's monster yaw walk-back carries the counter's drift (step*4/3 a pass), which raises twenty strike stills (net +.036 over 513 states: dohati, neo and gold bison, aluru v3, ropeway orb). These five sit on a heading turn taken between two passes that RAM does not hold, so the walk-back lands a few units off the angle retail drew; no gate tells the two apart yet."
+changes = [
+  ["states/battle_jou_cort_181_strike/image", 0.979, 0.977],
+  ["states/battle_jou_freed_v3_strike/image", 0.999, 0.998],
+  ["states/battle_korb2_kemaro_strike/image", 1.0, 0.997],
+  ["states/battle_retockin_skull_knight_strike/image", 1.0, 0.997],
+  ["states/battle_tunnelc_freed_strike/image", 1.0, 0.999],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "Wave 70: the river emitter sounds through the whole of these recordings and the track render holds none of it, so the plain track score read the emitter's energy as a loss. Each state is now scored on its emitter channel (emitter_*, ratcheted) and its track score is reported as place_* only, never ratcheted."
+changes = [
+  ["states/rimelm_npc_press_tetsu/track_corr", 0.831, "absent"],
+  ["states/rimelm_npc_press_tetsu/track_level", 1.5828, "absent"],
+  ["states/rimelm_wall_press_down/track_corr", 0.929, "absent"],
+  ["states/rimelm_wall_press_down/track_level", 0.5651, "absent"],
+  ["states/rimelm_wall_press_left/track_corr", 0.9361, "absent"],
+  ["states/rimelm_wall_press_left/track_level", 0.4878, "absent"],
+  ["states/v0_1_post_battle_tetsu_town/track_corr", 0.7771, "absent"],
+  ["states/v0_1_post_battle_tetsu_town/track_level", 1.7298, "absent"],
+  ["states/v0_1_pre_battle_tetsu/track_corr", 0.9823, "absent"],
+  ["states/v0_1_pre_battle_tetsu/track_level", 0.1691, "absent"],
+]

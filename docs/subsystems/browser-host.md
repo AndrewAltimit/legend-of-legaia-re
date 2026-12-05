@@ -464,7 +464,10 @@ pins that in both modes.
 
 | Work | Skipped when | What keeps it right |
 |---|---|---|
-| A draw in `renderAssembled`'s opaque, SSAO and blend passes (`boxOffScreen`) | The body's box lies past one side of the clip volume | Skipping leaves the others' order alone: the mesh keeps its seat in the grouping map even with no placement on screen, since depth ties and blend runs read that order. The depth planes are not tested, because depth writes move them; a curved overworld frame tests X alone, because the curvature moves Y. |
+| A draw in `renderAssembled`'s opaque, SSAO and blend passes (`boxOffScreen`, `boxOffScreenGte`) | The body's box lies past one side of the clip volume, under PSX mode by a margin and clear of the GTE's limits | Skipping leaves the others' order alone: the mesh keeps its seat in the grouping map even with no placement on screen, since depth ties and blend runs read that order. The depth planes are not tested, because depth writes move them. A curved overworld frame tests Y past the most and the least the curvature lowers the box (its rows at the box's nearest and farthest depth), and X alone for a box reaching behind the eye. |
+| Re-sending the scene VRAM (`field_vram_take_rows`, `uploadVramRows`) | Outside the rows a write touched since the field's last re-upload | Every write to a `Vram` widens its touched span. The whole image goes when the shown page swaps (the battle intro's captured page in or out) or when another upload went through the texture since. |
+| A posed body's GTE placement, its copy out of the module and its upload (`player_exact_stamp`, `play_battle_actor_exact_stamp`) | The placement's stamp, and on the battle rig the hidden objects, are the ones its corners were sent under | A stamp changes whenever any placement input does (camera, root, angles, scale, pose, rig), and a new stamp is never an old one. A morphed battle rig always places. |
+| The FX batch's streams and their upload (`play_battle_fx_stamp`, `_far_stamp`, `uploadFxStream`); the screen primitives' staging (`play_screen_prim_stamp`); the player's `f32` pose (`player_mesh_stamp`); the overlay layer's answer crossing the boundary (`play_overlay_draws_stamp`); a mesh's corner plan (`sameWords`) | The stamp is the one the mesh or string was taken under; for the plan, the fresh index list holds the same words | A stream's stamp keys on every word of all six streams and on whether normals ride along. The overlay answer is still built once a frame. The plan depends on the indices alone. |
 | A posed actor's pose, upload, normals and draw (`pendingPose`, `_settleDraws`) | A sphere round the pose reaches neither the camera nor a light | The sphere comes off the bones (`poseReach`): a bone is rigid, so a vertex stays within its object's rest radius of the translation. The actor's `lastFrame` stays put, so the first frame anything can see it poses it to its current clip frame. |
 | A VDF morph's mesh build (`_morphHeld`, `_settleMorphs`) | A sphere round each placement reaches neither the camera nor a light | `field_morph_reach` bounds the move off the live deltas and holds them, so a morph whose lanes ended unseen still lands on the last state it reached. The sphere covers the stale mesh as well as the true one, so neither can show. |
 | The overlay canvas's clear, parse and blits (`_overlayPainted`) | The pause menu's answer, or the shop and dialog answers, are the strings last painted | The canvas keeps its pixels. Every other painter on it (the other layers, the developer menu, a stopped view's boot screens) drops the key. |
@@ -475,9 +478,15 @@ pins that in both modes.
 The pose and morph decisions wait for `renderer.settleHook`, a one-shot that
 `renderAssembled` calls once `vp` and `lightFrame` are this frame's: the lights
 are picked against the camera that draws, so nothing earlier in the frame knows
-them. None of this runs in PSX mode, whose vertex stage can bring a far corner
-back on screen (`gteSaturateClip`), or for a VR session, whose eyes draw later
-with their own matrices.
+them. None of the pose and morph decisions run in PSX mode, whose vertex stage
+can bring a far corner back on screen (`gteSaturateClip`), or for a VR session,
+whose eyes draw later with their own matrices. The draw cull runs in PSX mode
+under the stricter test: a box counts as off screen only wholly in front of the
+eye at an undivided depth (`SZ` at least `H / 2` at its nearest), with no
+`IR1` / `IR2` saturated on the axis judged and past that side by a 1/32 margin
+of `w`. Then the register limits return each corner as it came or push it
+further out, and the snap and the native target's pixel centre move it by
+under the margin.
 
 ## Live battles (`play_battle`)
 

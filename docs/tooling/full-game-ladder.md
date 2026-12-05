@@ -2359,8 +2359,8 @@ the seated tier places the player by definition.
 |---|---|
 | `examine_seat`, `examine_face` | An examined prop with no seat the walk reaches: the player is placed on a seat and turned to it. |
 | `touch_seat` | A touched prop with no side the walk reaches: the player is placed beside it. |
-| `examine_far`, `touch_far` | A prop in a scene that rolls encounters whose seats all lie beyond sixteen tiles of planned path, placed as above: the beats pass plays props retail left alone (`dolk`'s Lightning Gate rooms), and walking a lone member to them across a rolling castle wiped it reload after reload. |
-| `box_face` | A placed box talk (`talk_from_box`) whose facing was set by hand. |
+| `examine_far`, `touch_far` | A prop whose seats all lie beyond sixteen tiles of rolling path (cells in an encounter region with a rate and a formation range), placed as above, for a lone member or a party saving for a boss ahead: a lone member walked across `dolk` wiped reload after reload, and `taiku`'s far rooms, walked on the way to Zora, left the party to wipe on her. Any other party walks. |
+| `box_face` | A placed box talk (`talk_from_box`) whose facing was set by hand, where no pad lean from any of the box's stands opened the talk. |
 | `restore_xz` | The player put back where it stood after a placed interaction, or after a box lean that its pad step back did not return. A give-back to where the player already stands moves nobody and is not counted. |
 | `run_switch` | The Field Move switch, where the pause menu's Options screen did not take it. |
 | `door_object_seat`, `hop_seat` | The seated tier's door placements, should the pad hand ever reach them. |
@@ -2371,12 +2371,27 @@ The pad hand plays examines, touches and box talks on the pad (walked props,
 the measured configuration; `LEGAIA_FGL_PAD_PROPS=0` places the player
 instead): the hand walks to each seat in the seated tier's order of sides, leans in
 until the probe lands, turns to an interact-class door before its tap, and
-places the player only where no seat is in reach (in a scene that rolls
-encounters, within sixteen tiles of planned path). A box talk's lean that
+places the player only where no seat is in reach (for a lone member, or a
+party saving for a boss, within sixteen tiles of rolling path, save that a
+party of two or more walks to a door or a lift however far it stands). An
+examine whose walk ran into its target has been played: the walk taps Cross
+against an interact-class object, and `vell`'s Bridge Grass, grown by the
+Fertilizer that tap asks for, answers no lean after, so its seats are not
+placed. A box talk's lean that
 leaves the box by a few units steps back on the pad toward where it stood,
 pressing on any axis it is off by at all: the walk's own lean has a 16-unit
 dead zone, and the `rayman` gate guards' and `doman` intercom's leans,
-teleported back instead, were a third of the walked run's `restore_xz`. A
+teleported back instead, were a third of the walked run's `restore_xz`.
+A box lean presses straight at the speaker unless it is a probe reach (64
+units) or more off on the other axis: the facing probe stands 64 ahead and
+the speaker answers within 72 of its centre, so the straight lean lands,
+while a diagonal one walks the player along the other axis too. `rayman`'s
+gate guard P1[46] stands at z 9536, the first unit of its box row, and the
+diagonal lean from z 9556 left the row the step before the probe reached
+the guard, from every stand. A box talk a pad lean has opened is played,
+flag or no flag: placed and faced by hand again from where the first lean
+began, `doman`'s intercom, spoken to once more after its password is
+given, only replayed the same conversation. A
 box stand reached on the step that rolls an encounter is leaned on only
 once the fight is over: the encounter session holds the player on its way
 into the fight and back out of it while the field mode stays up, so a lean

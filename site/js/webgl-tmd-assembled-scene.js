@@ -36,6 +36,10 @@ function mixedSemiOrder(tail, indices, flatRgba) {
  * against a subtraction does not, and nothing commutes with an average, not
  * even another average. */
 const SEMI_ADD = 1, SEMI_SUB = 2, SEMI_AVG = 4;
+/* How far past a side of the clip volume, in w, a PSX-mode box must lie to
+ * be passed over (boxOffScreenGte): the snap moves a corner by under a
+ * pixel and the native centre by half of one, 2 / 320 of w at most. */
+const PSX_CULL_MARGIN = 1 / 32;
 function semiModeBit(mode) {
   return mode === 0 ? SEMI_AVG : mode === 2 ? SEMI_SUB : SEMI_ADD;
 }
@@ -224,7 +228,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * draws at the raw texel.
    *
    * Idempotent: re-upload under the same meshId overwrites. */
-  uploadSceneMesh(meshId, positions, uvs, cbaTsb, indices, flatRgba, normals) {
+  uploadSceneMesh(meshId, positions, uvs, cbaTsb, indices, flatRgba, normals, key) {
     const gl = this.gl;
     let m = this.sceneMeshes.get(meshId);
     if (!m) {
@@ -300,6 +304,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * parts, `play_battle_fx_normals`) binds those instead of smoothing. */
     m.cpuNormals = (normals && normals.length === positions.length) ? normals : null;
     m.normalsDirty = true;
+    /* What the whole upload was built from (`sceneMeshKey`); any later
+     * change to one of its streams clears it. */
+    m.meshKey = key || null;
+    m.positionsKey = null;
   }
 
   /* What the cross-mesh blend merge needs of a mesh's semi tail: the tail's
@@ -552,6 +560,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const gl = this.gl;
     const m = this.sceneMeshes.get(meshId);
     if (!m || !m.baseIndices || !cbaTsb || cbaTsb.length !== m.vertexCount * 2) return;
+    m.meshKey = null;
     gl.bindVertexArray(m.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, m.ctBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, cbaTsb);
@@ -573,11 +582,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * on the play page: a character's vertices are object-local, so every frame
    * its posed positions change while the rest of the vertex stream doesn't.
    * The buffer must keep its vertex count (a pose moves vertices, it never adds
-   * them). No-op for an unknown meshId. */
-  updateSceneMeshPositions(meshId, positions) {
+   * them). No-op for an unknown meshId. `key` (optional) names what the
+   * positions were built from (an exact placement's stamp,
+   * `sceneMeshPositionsKey`); any upload without one clears it. */
+  updateSceneMeshPositions(meshId, positions, key) {
     const gl = this.gl;
     const m = this.sceneMeshes.get(meshId);
     if (!m || !positions || positions.length === 0) return;
+    m.positionsKey = key || null;
+    m.meshKey = null;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.posBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
     m.aabb = computeAabb(positions);
@@ -593,6 +606,28 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     m.normalsDirty = true;
   }
 
+  /* The `key` the mesh's positions were last uploaded under (null: none, or
+   * no such mesh): a caller holding the same key holds the same positions. */
+  sceneMeshPositionsKey(meshId) {
+    const m = this.sceneMeshes.get(meshId);
+    return m ? (m.positionsKey || null) : null;
+  }
+
+  /* The `key` the mesh's last whole upload (uploadSceneMesh) was made under,
+   * while none of its streams changed since (null: none, or no such mesh). */
+  sceneMeshKey(meshId) {
+    const m = this.sceneMeshes.get(meshId);
+    return m ? (m.meshKey || null) : null;
+  }
+
+  /* Stand for an updateSceneMeshPositions of the positions the mesh holds
+   * (the caller's key matched): nothing is sent, and the normals re-derive
+   * from the kept CPU copy as they would after an upload. */
+  keepSceneMeshPositions(meshId) {
+    const m = this.sceneMeshes.get(meshId);
+    if (m) m.normalsDirty = true;
+  }
+
   /* Re-upload just the per-vertex packet colours of an already-registered
    * scene mesh (same vertex count). The battle actors' Rot limb dimming
    * (retail FUN_80048A08's per-object colour rule) rides this: the engine
@@ -602,6 +637,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const gl = this.gl;
     const m = this.sceneMeshes.get(meshId);
     if (!m || !m.hasFlat || !m.flatBuf || !flatRgba || flatRgba.length === 0) return;
+    m.meshKey = null;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.flatBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, flatRgba);
   }
@@ -1117,13 +1153,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * read that order. A posed mesh that stays off screen keeps its normals
      * dirty for the frame it comes back.
      *
-     * PSX mode draws them all: the GTE's register limits move a far corner
-     * from off screen to on (gteSaturateClip), so no bound on the vertices
-     * bounds what its vertex stage writes. The overworld's curvature moves Y,
-     * so a curved frame judges X alone. */
+     * PSX mode judges a box by a stricter rule (boxOffScreenGte): the GTE's
+     * register limits move a corner behind the eye, too near, or saturated far
+     * to the side back onto the screen (gteSaturateClip), so only a box clear
+     * of every limit and past a side by a margin is passed over. The overworld's
+     * curvature lowers Y by its depth's rows, so a curved frame judges Y past
+     * the most and the least a box's rows move it, and X alone for a box
+     * reaching behind the eye. */
     const byMesh = new Map();
     const cullOff = !this.psxMode;
-    const xOnly = this.overworldCurve > 0 || this.overworldCurveBias !== 0;
+    const cullGte = !!this.psxMode;
+    const curved = this.overworldCurve > 0 || this.overworldCurveBias !== 0;
+    const curve = curved ? { scale: this.overworldCurve, bias: this.overworldCurveBias || 0 } : null;
     const cullMvp = this._cullMvp || (this._cullMvp = new Float32Array(16));
     let semiRank = 0;
     for (const p of placements) {
@@ -1137,7 +1178,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       const b = m.aabb;
       if (cullOff && b) {
         mulMat4Into(cullMvp, vp, this._placementModel(p, m));
-        if (boxOffScreen(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, xOnly)) continue;
+        if (boxOffScreen(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve)) continue;
+      } else if (cullGte && b) {
+        /* The model the draw takes, a coplanar lift included. */
+        mulMat4Into(cullMvp, vp, this._liftedModel(p, this._placementModel(p, m)));
+        if (boxOffScreenGte(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve,
+          this.gteSat, PSX_CULL_MARGIN)) continue;
       }
       list.push(p);
     }
@@ -1668,9 +1714,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   }
 
   /* The lift in depth (`u_depth_lift`, the twin of engine-scene's
-   * coplanar_draws::depth_lifted_camera): the draw tests depth as a point
-   * that fraction of its view depth nearer. Zero on an unlifted draw and
-   * for `p = null` (the pass's reset). Returns what is staged now. */
+   * coplanar_draws::depth_lifted_camera): the draw tests depth as if it
+   * stood that many world units nearer at its origin's depth. Zero on an
+   * unlifted draw and for `p = null` (the pass's reset). Returns what is
+   * staged now. */
   _stageDepthLift(p, cur) {
     const want = (p && p.lift) ? (p.liftDepth || 0) : 0;
     if (want !== cur && this.locDepthLift) this.gl.uniform1f(this.locDepthLift, want);

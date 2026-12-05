@@ -116,6 +116,20 @@ pub struct LegaiaRuntime {
     /// CLUT fx) changed texels; drained by [`Self::field_vram_take_dirty`]
     /// so the page re-uploads the VRAM texture only on real changes.
     pub(crate) field_vram_dirty: bool,
+    /// Rows the page's mirror must take in full on its next re-upload, past
+    /// the scene VRAM's own touched span: the whole image when the source
+    /// page swaps (the battle intro's captured clone dropping back to the
+    /// pristine page). Drained by [`Self::field_vram_take_rows`].
+    pub(crate) field_vram_full: bool,
+    /// Whether [`Self::field_vram_take_rows`] last named rows of the battle
+    /// intro's captured page (else the scene VRAM): a change of source is a
+    /// whole-image re-upload.
+    pub(crate) field_vram_rows_captured: bool,
+    /// The placed bodies' stamps (`player_exact_stamp`,
+    /// `play_battle_actor_exact_stamp`).
+    pub(crate) exact_stamps: crate::play::exact_actors::ExactStamps,
+    /// The overlay answer `play_overlay_draws_stamp` built this frame.
+    pub(crate) overlay_draws_kept: String,
     /// [`Self::field_morph_positions`]'s answers, per morph state.
     pub(crate) field_morph_memo: legaia_engine_scene::scene_assembly::HybridPositionsMemo,
     /// Each env-pack slot's last morph deltas (`field_morph_reach`), `(group,
@@ -519,6 +533,10 @@ impl LegaiaRuntime {
             locomotion_anm: None,
             field_vram_anim: None,
             field_vram_dirty: false,
+            field_vram_full: false,
+            field_vram_rows_captured: false,
+            exact_stamps: Default::default(),
+            overlay_draws_kept: String::new(),
             field_morph_memo: Default::default(),
             field_morph_last: Default::default(),
             field_object_morph: Default::default(),

@@ -257,6 +257,8 @@
             if (lx || ly || lz) {
               /* The page frame negates Y, as `draw.y` above does. */
               draw.lift = [lx, -ly, lz];
+              /* World units of depth pull, taken at the draw origin's
+               * depth in the vertex stage (`u_depth_lift`). */
               draw.liftDepth = Math.hypot(lx, ly, lz) * liftPerUnit;
             }
           }

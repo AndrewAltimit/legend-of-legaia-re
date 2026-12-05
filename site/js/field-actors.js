@@ -165,6 +165,7 @@
       shatter_states: f('shatter_states'),
       shatter: f('shatter'),
       exact_positions: f('exact_positions'),
+      exact_stamp: f('exact_stamp'),
     };
   }
 
@@ -301,9 +302,22 @@
        * truncations move with the camera. Empty = pose as below. */
       let exactPlaced = false;
       if (o.exact && a.exact_positions && !(shatterStates && shatterStates[n.i])) {
-        const ex = a.exact_positions(n.i, n.base, n.objectIds);
-        if (ex.length && ex.length === n.base.length) {
-          renderer.updateSceneMeshPositions(n.meshId, ex);
+        /* The placement's stamp: while it holds on the same rig, the mesh
+         * keeps the corners it was sent under it, and nothing is placed or
+         * sent again. */
+        const stamp = a.exact_stamp ? a.exact_stamp(n.i) : 0;
+        const key = stamp ? 'n' + stamp : null;
+        if (key && n.exactBase === n.base && renderer.sceneMeshPositionsKey(n.meshId) === key) {
+          renderer.keepSceneMeshPositions(n.meshId);
+          exactPlaced = true;
+          n.lastFrame = undefined;
+          n.lastGen = undefined;
+          n.heldBones = null;
+        }
+        const ex = exactPlaced ? null : a.exact_positions(n.i, n.base, n.objectIds);
+        if (ex && ex.length && ex.length === n.base.length) {
+          renderer.updateSceneMeshPositions(n.meshId, ex, key);
+          n.exactBase = n.base;
           exactPlaced = true;
           n.lastFrame = undefined;
           n.lastGen = undefined;

@@ -33,6 +33,11 @@ pub const ENTRY_DRIFT_TR_Z: f32 = 0x40 as f32;
 /// step, and both PCSX-Redux openings (`0x97` on a step of `3` and on a step of
 /// `2`) stand a whole number of steps past `0x85`.
 pub const ENTRY_MEASURED_FROM: u32 = 0x85;
+/// The entry counter from which the frame driver seats the fight: its first
+/// pass at this value or more calls the stage loader `FUN_800513F0`
+/// (`sltiu v0,a0,0x84` at `0x80046F04`, `jal 0x800513f0` at `0x80046F74`,
+/// once, behind `ctx[+0x11]`).
+pub const ENTRY_STAGE_LOAD_FROM: u32 = 0x84;
 /// The step of the sweep's first pass: the one the transition's last frame
 /// left in `0x1F800393`, which the pacer has not yet rebuilt from the zeroed
 /// ring. The filmed entry reads `2`.

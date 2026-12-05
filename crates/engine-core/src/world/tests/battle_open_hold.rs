@@ -204,3 +204,28 @@ fn the_lead_counts_passes_not_vsyncs() {
         );
     }
 }
+
+/// The open's passes are frames the pacer measures (`FUN_80016B6C`): the
+/// sweep passes ahead of the stage load cost the frame driver's bare work
+/// and run at step `1`, as every PCSX-Redux opening reads them (`95..98`
+/// hblanks at entry counters `0x80..0x83`).
+#[test]
+fn the_sweep_passes_ahead_of_the_load_run_at_step_one() {
+    use legaia_engine_battle_vm::battle_cam_script::{BattleCamPhase, BattleCamera};
+    let mut world = open_world();
+    world.toggles.battle_sm_frame_cadence = true;
+    let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+    cam.start_entry_sweep();
+    world.battle.camera = Some(cam);
+    assert!(world.battle.stage_registration_pending);
+    assert_eq!(world.battle.frame_cost_step, 2, "the entry's step");
+    world.battle.anim_pass_vsyncs = 2;
+    world.live_battle_tick();
+    // The frame tail closes the pass and pushes its cost.
+    world.close_pass_frame_cost();
+    assert_eq!(
+        world.battle.frame_cost_step, 1,
+        "the pass ahead of the load reads the bare frame's step"
+    );
+    assert!(world.battle.round_open_pending);
+}

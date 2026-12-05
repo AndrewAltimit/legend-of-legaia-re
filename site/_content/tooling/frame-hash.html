@@ -57,7 +57,7 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
     <tbody>
       <tr><td><code>town01</code></td><td>A dense town, walked down, up and left by the pad script</td></tr>
       <tr><td><code>world_map</code></td><td><code>map01</code>, walked up off Rim Elm&rsquo;s door, then left and right across the field</td></tr>
-      <tr><td><code>battle</code></td><td><code>map01</code>, a forced fight, then the confirm button on a rhythm</td></tr>
+      <tr><td><code>battle</code></td><td><code>map01</code>, a forced fight, the confirm held on a rhythm until a round plays out</td></tr>
       <tr><td><code>cast</code></td><td><code>map01</code>, a forced fight with a big summon seeded in flight</td></tr>
       <tr><td><code>bio_castle</code></td><td><code>jouina</code>, the same walk, every env morph live. By name only (<code>--scene</code>), for a change to them</td></tr>
       <tr><td><code>menu</code>, <code>dialog</code>, <code>shop</code></td><td>The pause menu&rsquo;s rows; a talk through its pages; a first shop. By name only, and each fails if its screen never came up or its overlay hardly changes</td></tr>
@@ -101,6 +101,7 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
     <li>a pad script that did not move the player;</li>
     <li>a battle that never came up.</li>
   </ul>
+  <p>A counting run, which reads no pixels, still fails on the last two and on an overlay screen that never opened, so the cost ratchet never prices a frame its scene did not reach.</p>
   <p>The instrument itself was then checked six ways. These were all run:</p>
   <div class="table-wrap">
   <table class="stack">

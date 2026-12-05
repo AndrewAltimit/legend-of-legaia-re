@@ -463,7 +463,19 @@ impl World {
         // enemy names and reaches no round until they have gone
         // (`BattleState::battle_open_held`), so nothing below runs either.
         // REF: FUN_801D0748 (flow states `0x0A` / `0x0B`)
+        //
+        // Its passes are frames the pacer measures like any other
+        // (`FUN_80016B6C` stores each frame's cost whatever arm the frame
+        // driver ran): the sweep's and the name hold's own cost raises the
+        // step for the passes behind them as retail's does. Unpriced, they
+        // ran on the default step `2`, where a full party's opening runs `3`
+        // for thirty passes after the load, and the fight reached its first
+        // round fifteen passes after retail's (`vozz_genesis_tree_songi`).
+        // REF: FUN_80016B6C
         if self.battle.round_open_pending {
+            if self.toggles.battle_opening_frame_cost && self.battle.pass_step() != 0 {
+                self.stage_pass_frame_cost();
+            }
             return None;
         }
 

@@ -67,8 +67,36 @@ impl LegaiaRuntime {
         out
     }
 
-    fn player_mesh_positions_unscaled(&mut self) -> Vec<f32> {
-        let pose: Option<Vec<([i16; 3], [i16; 3])>> = self.scene_host.host().and_then(|h| {
+    /// [`Self::player_mesh_positions`]' stamp (`ExactStamps`): the same
+    /// non-zero number while the drawn pose (look applied), the render scale
+    /// and the rig are word for word the last frame's that asked, so the page
+    /// keeps the vertices it sent; `0` with no rig.
+    pub fn player_mesh_stamp(&mut self) -> u32 {
+        let scale = self
+            .scene_host
+            .host()
+            .map_or(1.0, |h| h.world.player_render_scale());
+        let pose = self.player_drawn_bones();
+        let Some(p) = self.player.as_ref() else {
+            return 0;
+        };
+        let mut key = crate::play::exact_actors::ExactKey::default();
+        key.floats(&[scale]).words(&[
+            p.base.positions.as_ptr() as usize as u32,
+            p.base.positions.len() as u32,
+            pose.is_some() as u32,
+        ]);
+        if let Some(b) = &pose {
+            key.bones(b);
+        }
+        self.exact_stamps
+            .stamp(crate::play::exact_actors::EXACT_SLOT_PLAYER_MESH, key)
+    }
+
+    /// The player's drawn bones with the script's look applied, the pose
+    /// [`Self::player_mesh_positions`] composes; `None` with no live pose.
+    fn player_drawn_bones(&self) -> Option<Vec<([i16; 3], [i16; 3])>> {
+        self.scene_host.host().and_then(|h| {
             let slot = h.world.player_actor_slot? as usize;
             // The drawn pose (`World::field_draw_pose_frame`): one game
             // frame behind under the smooth field actors, as the native
@@ -89,7 +117,11 @@ impl LegaiaRuntime {
                 legaia_engine_field::actor_look::apply_look(&mut bones, l);
             }
             Some(bones)
-        });
+        })
+    }
+
+    fn player_mesh_positions_unscaled(&mut self) -> Vec<f32> {
+        let pose = self.player_drawn_bones();
         let Some(p) = self.player.as_mut() else {
             return Vec::new();
         };

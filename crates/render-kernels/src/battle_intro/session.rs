@@ -418,6 +418,13 @@ impl BattleIntro {
         self.captured.as_ref()
     }
 
+    /// The captured page's rows a write touched since the last call
+    /// (`Vram::take_touched_rows`): what a host mirroring the page re-sends.
+    /// `None` with no page or no write.
+    pub fn take_captured_touched_rows(&mut self) -> Option<(usize, usize)> {
+        self.captured.as_mut()?.take_touched_rows()
+    }
+
     /// This frame's curtain **column**-pass quads - the half that renders the
     /// intermediate rather than the display. Empty for every other style, and
     /// between the tick and the next one for a style that emitted none.

@@ -18,6 +18,9 @@ use std::collections::HashMap;
 
 use crate::play::{NpcClip, NpcRender};
 
+/// One bone's `(translation, rotation)` output.
+type PoseBone = ([i16; 3], [i16; 3]);
+
 /// A placed NPC's live look rotation (`World::actor_look`), when the host
 /// is live and the actor turns an object.
 fn look_of(
@@ -731,6 +734,22 @@ impl FieldActors {
     /// window's PSX-mode NPC placement), raw Y-down world space, flat:
     /// `base` / `object_ids` the page's object-local mesh. Empty while the
     /// entry has no live clip or is not drawn.
+    /// What [`Self::exact_positions`] places entry `i` from besides the
+    /// camera: its drawn root and its bones. `None` where it answers empty.
+    pub(crate) fn exact_inputs(
+        &self,
+        host: &SceneHost,
+        i: u32,
+    ) -> Option<(legaia_engine_core::world::NpcDrawPose, Vec<PoseBone>)> {
+        let e = self.entry(i)?;
+        let slot = e.placement.index as u8;
+        let spawn = (e.placement.world_x, e.placement.world_z);
+        Some((
+            host.world.field_npc_drawn_pose(slot, spawn)?,
+            self.live_bone_outputs(i, Some(host))?,
+        ))
+    }
+
     pub fn exact_positions(
         &self,
         host: &SceneHost,
@@ -739,15 +758,7 @@ impl FieldActors {
         base: &[f32],
         object_ids: &[u32],
     ) -> Vec<f32> {
-        let Some(e) = self.entry(i) else {
-            return Vec::new();
-        };
-        let slot = e.placement.index as u8;
-        let spawn = (e.placement.world_x, e.placement.world_z);
-        let (Some(pose), Some(bones)) = (
-            host.world.field_npc_drawn_pose(slot, spawn),
-            self.live_bone_outputs(i, Some(host)),
-        ) else {
+        let Some((pose, bones)) = self.exact_inputs(host, i) else {
             return Vec::new();
         };
         let gte = place.bones_at(
