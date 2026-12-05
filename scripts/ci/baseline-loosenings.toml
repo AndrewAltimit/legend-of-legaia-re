@@ -2585,3 +2585,33 @@ changes = [
   ["states/player_steal_skeleton_pre/cast_core_level", -0.0716, 0.2209],
   ["states/player_steal_skeleton_pre/cast_level", 0.0117, 0.2445],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The PCSX-Redux scoring mode takes a Gouraud span's colour at the span point (soft.cc), as the recordings were rendered: rogue flame .988 -> .996 and rogue thunder .986 -> .991 rise with it, and the 24 drops here are all PCSX-recorded stills, each down by at most .002, the size of the moves the rule makes over the cast states; they are not bisected one by one. Over the wave 42 stills rise (sum +.118) against these 24 drops."
+changes = [
+  ["states/battle_bubu2_sorcerer_strike/image", 1.0, 0.999],
+  ["states/battle_deene_ironman_jagged_earth_mid_cast/image", 0.983, 0.982],
+  ["states/battle_jagaroom_van_saryu_earthquake_mid_cast/image", 0.999, 0.998],
+  ["states/battle_jou_party_noa_dragon_fangs_super_open/image", 0.972, 0.97],
+  ["states/battle_korb2_aluru_cannon_mid_cast/image", 0.984, 0.983],
+  ["states/battle_noaru_barra_v2_multi_cutter_mid_cast/image", 0.995, 0.994],
+  ["states/battle_results_gimard_retail/image", 1.0, 0.999],
+  ["states/battle_ropeway_party_vahn_slash_kick_mid/image", 0.976, 0.975],
+  ["states/battle_rugi_rogue_element_change_mid_cast/image", 0.975, 0.974],
+  ["states/battle_taiku_mushura_v2_strike/image", 0.998, 0.997],
+  ["states/battle_taiku_terror_face_terror_scream_mid_cast/image", 1.0, 0.999],
+  ["states/battle_tunnelb_nova_scythe_wind_mid_cast/image", 0.996, 0.995],
+  ["states/battle_tunnelc_xain_bloody_horns_2_mid_cast/image", 1.0, 0.999],
+  ["states/battle_vahn_tri_somersault_super/image", 0.987, 0.986],
+  ["states/flute_spikefish_midcast/image", 0.997, 0.995],
+  ["states/gimard_burning_attack/image", 0.959, 0.958],
+  ["states/juui1_vortex_gala_box/image", 0.991, 0.99],
+  ["states/koru_blade_breath_mid_cast/image", 0.996, 0.994],
+  ["states/koru_gigaton_press_mid_cast/image", 0.996, 0.994],
+  ["states/koru_thunder_needle_mid_cast/image", 0.996, 0.994],
+  ["states/map01_tree_revival_cutscene/image", 0.967, 0.966],
+  ["states/minigame_baka_fighter_retail_select/image", 1.0, 0.999],
+  ["states/minigame_dance_retail_dancing/image", 0.989, 0.988],
+  ["states/rim_elm_gimard_victory_load_window/image", 0.981, 0.98],
+]
