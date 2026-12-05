@@ -183,6 +183,20 @@ pub(super) fn examine_prop(
     walked: bool,
 ) -> Run {
     let pos = (at.0 as i16, at.1 as i16);
+    if std::env::var_os("LEGAIA_DIAG_S5_PROP").is_some() {
+        let w = &session.host.world;
+        let c: Vec<_> = w
+            .props
+            .colliders
+            .iter()
+            .filter(|c| c.anchor == Some(anchor))
+            .collect();
+        eprintln!(
+            "        [prop] {} anchor {anchor:?} at {at:?} player {:?} colliders {c:?}",
+            scene_name(session),
+            player_xz(session)
+        );
+    }
     interact_at(
         session,
         pos,
@@ -483,11 +497,51 @@ pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> Seat
     });
     if miss > DOOR_APPROACH_SLACK {
         SeatReach::Unreachable
-    } else if session.host.world.scene_can_roll_encounters() && plan.len() > PROP_WALK_REACH {
+    } else if session.host.world.scene_can_roll_encounters()
+        && rolling_cells(session, &plan) > PROP_WALK_REACH
+        && far_walk_unsafe(session)
+    {
         SeatReach::Far
     } else {
         SeatReach::Walk
     }
+}
+
+/// Whether a long walk through rolling encounters is one the party should
+/// not take for a prop: a lone member, whom such a walk across `dolk` wiped
+/// reload after reload, or a party whose HP and bag belong to a boss ahead
+/// ([`continuous::SAVING_FOR_BOSS`], [`continuous::BOSS_LEAD_IN`]), which
+/// runs from what it meets. `taiku`'s far rooms, walked on the way to Zora,
+/// left the party to meet her after its lead-in heal and wipe twice.
+pub(super) fn far_walk_unsafe(session: &NativeSession) -> bool {
+    if std::env::var_os("LEGAIA_DIAG_S5_FAR_PLACED").is_some() {
+        return true;
+    }
+    session.host.world.party.party_count <= 1
+        || continuous::SAVING_FOR_BOSS.with(std::cell::Cell::get)
+        || continuous::BOSS_LEAD_IN.with(std::cell::Cell::get)
+}
+
+/// The cells of `plan` a walk rolls encounters on: those in a region of
+/// the scene's active encounter group with a rate and a formation range
+/// (`region_at_tile`, retail's first-match walk), or every cell where the
+/// scene rolls without regions.
+pub(super) fn rolling_cells(session: &NativeSession, plan: &[Cell]) -> usize {
+    if std::env::var_os("LEGAIA_DIAG_S5_FAR_PLAN").is_some() {
+        return plan.len();
+    }
+    let Some(t) = session.host.world.terrain.region_tracker.as_ref() else {
+        return plan.len();
+    };
+    let table = t.table();
+    plan.iter()
+        .filter(|&&c| {
+            let (x, z) = cell_center(c);
+            table
+                .region_at_world(x, z)
+                .is_some_and(|r| r.rate_increment > 0 && r.formation_count > 0)
+        })
+        .count()
 }
 
 /// How a pad approach to an interaction seat ended ([`pad_reach`]).
