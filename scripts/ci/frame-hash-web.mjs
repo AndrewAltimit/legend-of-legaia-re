@@ -414,7 +414,7 @@ async function hashSite(site, opts) {
       } else {
         const bytes = Object.values(r.exports).reduce((a, e) => a + e.bytes, 0);
         counts[`${name}/${mode}`] = { frames: r.frames, gl_draws: r.draws, gl_calls: r.glCalls, wasm_bytes: bytes,
-          battle_frame: r.battleFrame };
+          battle_frame: r.battleFrame, exports: r.exports };
       }
       await context.close();
     }
