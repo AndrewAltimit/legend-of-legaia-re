@@ -318,11 +318,22 @@
             if (m.length === a.base.length) src = m;
           }
           const hidden = hiddenOf(rt, i);
-          const ex = exactOn ? rt.play_battle_actor_exact_positions(i, src, a.objectIds) : null;
-          if (ex && ex.length && ex.length === src.length) {
+          /* The placement's stamp, with the hidden objects: while both hold
+           * on the rest rig, the mesh keeps the corners it was sent under
+           * them, and nothing is placed or sent again. */
+          const stamp = exactOn && src === a.base
+            && typeof rt.play_battle_actor_exact_stamp === 'function'
+            ? rt.play_battle_actor_exact_stamp(i) : 0;
+          const key = stamp ? stamp + '/' + (hidden && hidden.length ? Array.from(hidden).join(',') : '') : null;
+          const kept = !!key && this.renderer.sceneMeshPositionsKey(a.meshId) === key;
+          const ex = exactOn && !kept ? rt.play_battle_actor_exact_positions(i, src, a.objectIds) : null;
+          if (kept) {
+            this.renderer.keepSceneMeshPositions(a.meshId);
+            placed = true;
+          } else if (ex && ex.length && ex.length === src.length) {
             a.out.set(ex);
             hideObjects(a.out, a.objectIds, hidden);
-            this.renderer.updateSceneMeshPositions(a.meshId, a.out);
+            this.renderer.updateSceneMeshPositions(a.meshId, a.out, key);
             placed = true;
           } else if (pose.length) {
             poseInto(a.out, src, a.objectIds, pose, pose.length / 6, 0);
@@ -345,16 +356,22 @@
               const cm = rt.play_battle_actor_color_morph(i);
               if (cm.length === c.base.length) csrc = cm;
             }
-            const cex = placed ? rt.play_battle_actor_exact_positions(i, csrc, c.objectIds) : null;
-            if (cex && cex.length === csrc.length) {
-              c.out.set(cex);
-            } else if (pose.length) {
-              poseInto(c.out, csrc, c.objectIds, pose, pose.length / 6, 0);
+            const ckey = key && csrc === c.base ? key : null;
+            if (ckey && this.renderer.sceneMeshPositionsKey(c.meshId) === ckey) {
+              this.renderer.keepSceneMeshPositions(c.meshId);
             } else {
-              c.out.set(csrc);
+              const cex = placed ? rt.play_battle_actor_exact_positions(i, csrc, c.objectIds) : null;
+              const cplaced = !!(cex && cex.length === csrc.length);
+              if (cplaced) {
+                c.out.set(cex);
+              } else if (pose.length) {
+                poseInto(c.out, csrc, c.objectIds, pose, pose.length / 6, 0);
+              } else {
+                c.out.set(csrc);
+              }
+              hideObjects(c.out, c.objectIds, hidden);
+              this.renderer.updateSceneMeshPositions(c.meshId, c.out, cplaced ? ckey : null);
             }
-            hideObjects(c.out, c.objectIds, hidden);
-            this.renderer.updateSceneMeshPositions(c.meshId, c.out);
           }
         }
         /* Rot limb dimming (FUN_80048A08's per-object colour rule) and the

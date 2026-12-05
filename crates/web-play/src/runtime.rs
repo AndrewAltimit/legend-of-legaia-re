@@ -125,6 +125,9 @@ pub struct LegaiaRuntime {
     /// intro's captured page (else the scene VRAM): a change of source is a
     /// whole-image re-upload.
     pub(crate) field_vram_rows_captured: bool,
+    /// The placed bodies' stamps (`player_exact_stamp`,
+    /// `play_battle_actor_exact_stamp`).
+    pub(crate) exact_stamps: crate::play::exact_actors::ExactStamps,
     /// [`Self::field_morph_positions`]'s answers, per morph state.
     pub(crate) field_morph_memo: legaia_engine_scene::scene_assembly::HybridPositionsMemo,
     /// Each env-pack slot's last morph deltas (`field_morph_reach`), `(group,
@@ -530,6 +533,7 @@ impl LegaiaRuntime {
             field_vram_dirty: false,
             field_vram_full: false,
             field_vram_rows_captured: false,
+            exact_stamps: Default::default(),
             field_morph_memo: Default::default(),
             field_morph_last: Default::default(),
             field_object_morph: Default::default(),

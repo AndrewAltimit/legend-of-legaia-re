@@ -177,44 +177,33 @@ impl LegaiaRuntime {
         base: &[f32],
         object_ids: &[u32],
     ) -> Vec<f32> {
-        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+        let Some((pose, pos, angles, scale, bones)) = self.battle_actor_exact_inputs(i) else {
             return Vec::new();
         };
-        let Some(a) = br.actors.get(i as usize) else {
-            return Vec::new();
-        };
-        if host.world.mode != legaia_engine_mode::mode::SceneMode::Battle
-            || self
-                .battle_draw_plan(a.actor_idx)
-                .is_some_and(|p| p.shatter.is_some())
-        {
-            return Vec::new();
-        }
-        let Some((pos, angles, scale)) =
-            legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
-                &host.world,
-                a.actor_idx,
-            )
-        else {
-            return Vec::new();
-        };
-        let Some(pose) = host
-            .world
-            .battle_draw_pose_frame(a.actor_idx)
-            .or_else(|| {
-                host.world
-                    .actors
-                    .get(a.actor_idx)
-                    .and_then(|x| x.pose_frame.as_ref())
-            })
-            .filter(|p| !p.bone_outputs.is_empty())
-        else {
-            return Vec::new();
-        };
-        let place = legaia_render_kernels::gte::ActorGtePlace::battle(&self.battle_cam_pose());
-        let gte = place.bones_at(pos, angles, scale, &pose.bone_outputs);
+        let place = legaia_render_kernels::gte::ActorGtePlace::battle(&pose);
+        let gte = place.bones_at(pos, angles, scale, bones);
         let corners: Vec<[f32; 3]> = base.as_chunks::<3>().0.to_vec();
         place.place_vertices(&gte, &corners, object_ids)
+    }
+
+    /// [`Self::play_battle_actor_exact_positions`]' stamp for actor `i`
+    /// (`ExactStamps`): the same non-zero number on every frame whose
+    /// placement inputs (camera, root, angles, scale, pose) equal the last
+    /// frame's that asked, so the page keeps the corners it placed from the
+    /// same rig; `0` where the placement answers empty.
+    pub fn play_battle_actor_exact_stamp(&mut self, i: u32) -> u32 {
+        let mut key = crate::play::exact_actors::ExactKey::default();
+        {
+            let Some((pose, pos, angles, scale, bones)) = self.battle_actor_exact_inputs(i) else {
+                return 0;
+            };
+            key.battle_pose(&pose)
+                .floats(&pos)
+                .words(&angles.map(u32::from))
+                .floats(&[scale])
+                .bones(bones);
+        }
+        self.exact_stamps.stamp(i, key)
     }
 
     /// Battle actor `i`'s current pose: 6 `i32` per part
@@ -698,4 +687,51 @@ fn shatter_corners(
     .into_iter()
     .flatten()
     .collect()
+}
+
+/// A battle body's placement inputs: `(camera, pos, angles, scale, bones)`.
+type BattleExact<'a> = (
+    legaia_engine_camera::projection::BattleCamPose,
+    [f32; 3],
+    [u16; 3],
+    f32,
+    &'a [([i16; 3], [i16; 3])],
+);
+
+impl LegaiaRuntime {
+    /// Everything [`Self::play_battle_actor_exact_positions`] places actor
+    /// `i` from: `(camera, pos, angles, scale, bones)`; `None` where it
+    /// answers empty (no fight, a shatter, no clip, a floor clip).
+    fn battle_actor_exact_inputs(&self, i: u32) -> Option<BattleExact<'_>> {
+        let (br, host) = (self.battle_render.as_ref()?, self.scene_host.host()?);
+        let a = br.actors.get(i as usize)?;
+        if host.world.mode != legaia_engine_mode::mode::SceneMode::Battle
+            || self
+                .battle_draw_plan(a.actor_idx)
+                .is_some_and(|p| p.shatter.is_some())
+        {
+            return None;
+        }
+        let (pos, angles, scale) = legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
+            &host.world,
+            a.actor_idx,
+        )?;
+        let pose = host
+            .world
+            .battle_draw_pose_frame(a.actor_idx)
+            .or_else(|| {
+                host.world
+                    .actors
+                    .get(a.actor_idx)
+                    .and_then(|x| x.pose_frame.as_ref())
+            })
+            .filter(|p| !p.bone_outputs.is_empty())?;
+        Some((
+            self.battle_cam_pose(),
+            pos,
+            angles,
+            scale,
+            &pose.bone_outputs,
+        ))
+    }
 }

@@ -577,11 +577,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * on the play page: a character's vertices are object-local, so every frame
    * its posed positions change while the rest of the vertex stream doesn't.
    * The buffer must keep its vertex count (a pose moves vertices, it never adds
-   * them). No-op for an unknown meshId. */
-  updateSceneMeshPositions(meshId, positions) {
+   * them). No-op for an unknown meshId. `key` (optional) names what the
+   * positions were built from (an exact placement's stamp,
+   * `sceneMeshPositionsKey`); any upload without one clears it. */
+  updateSceneMeshPositions(meshId, positions, key) {
     const gl = this.gl;
     const m = this.sceneMeshes.get(meshId);
     if (!m || !positions || positions.length === 0) return;
+    m.positionsKey = key || null;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.posBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
     m.aabb = computeAabb(positions);
@@ -595,6 +598,21 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * build does - lazily, and only while dynamic lighting is on. */
     m.cpuPositions = positions;
     m.normalsDirty = true;
+  }
+
+  /* The `key` the mesh's positions were last uploaded under (null: none, or
+   * no such mesh): a caller holding the same key holds the same positions. */
+  sceneMeshPositionsKey(meshId) {
+    const m = this.sceneMeshes.get(meshId);
+    return m ? (m.positionsKey || null) : null;
+  }
+
+  /* Stand for an updateSceneMeshPositions of the positions the mesh holds
+   * (the caller's key matched): nothing is sent, and the normals re-derive
+   * from the kept CPU copy as they would after an upload. */
+  keepSceneMeshPositions(meshId) {
+    const m = this.sceneMeshes.get(meshId);
+    if (m) m.normalsDirty = true;
   }
 
   /* Re-upload just the per-vertex packet colours of an already-registered

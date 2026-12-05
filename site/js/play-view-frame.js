@@ -395,12 +395,23 @@
         /* PSX mode: the corners where the GTE puts them, world space
          * (`player_exact_positions`, the native window's placed player);
          * empty = the f32 pose. */
-        const exact = this.psxRender && !window.__psxFloatActors
-          && typeof rt.player_exact_positions === 'function'
-          ? rt.player_exact_positions() : null;
-        const placed = !!(exact && exact.length);
-        const posed = placed ? exact : rt.player_mesh_positions();
-        if (posed.length) this.renderer.updateSceneMeshPositions(PLAYER_MESH_ID, posed);
+        const exactOn = this.psxRender && !window.__psxFloatActors
+          && typeof rt.player_exact_positions === 'function';
+        /* The placement's stamp: while it holds, the mesh keeps the corners
+         * it was sent under it, and nothing is placed or sent again. */
+        const stamp = exactOn && typeof rt.player_exact_stamp === 'function'
+          ? rt.player_exact_stamp() : 0;
+        const key = stamp ? 'p' + stamp : null;
+        let placed;
+        if (key && this.renderer.sceneMeshPositionsKey(PLAYER_MESH_ID) === key) {
+          this.renderer.keepSceneMeshPositions(PLAYER_MESH_ID);
+          placed = true;
+        } else {
+          const exact = exactOn ? rt.player_exact_positions() : null;
+          placed = !!(exact && exact.length);
+          const posed = placed ? exact : rt.player_mesh_positions();
+          if (posed.length) this.renderer.updateSceneMeshPositions(PLAYER_MESH_ID, posed, placed ? key : null);
+        }
         const playerDraw = {
           meshId: PLAYER_MESH_ID,
           x: pt[0], y: -pt[1], z: pt[2],
