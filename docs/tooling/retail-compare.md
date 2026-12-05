@@ -8019,7 +8019,17 @@ every pass, so it moves with the phase of both clips):
   so the drive also waits for the victim's defeat-fade lane (`+0x04`,
   `0xF0` here - 34 vsyncs of fade) and, since the caption is the steal
   roll's outcome, for the caption on a stream whose kill rolled it. The
-  death commit itself lands where retail's does. An action drive's age is
+  death commit itself lands where retail's does. With a Seru staged the
+  lane dates nothing: the death arm raises the fade and the get-up then
+  plays on the undimmed body, so the lane holds at `0x200` the whole clip.
+  `rim_elm_gimard_seru_capture_before` is saved sixteen frames into
+  Gimard's get-up (clip `4`) with the lane at `0x200` and Vahn's idle on its
+  third cycle, and the lane gate met the first cycle after the knockdown
+  ended, a whole idle loop early. Where the capture's lane is still `0x200`
+  and the victim plays a clip other than its idle, the drive also waits for
+  the engine's victim to reach that clip's displayed cursor
+  (`ActionSteer::fading_clip`, `RetailBattle::target_fade_clip`): image
+  `.985` to `.998`. An action drive's age is
   the camera's close-up accumulator itself (`BattleCamera::close_up_accum`,
   `ctx[+0x87C]`), which every commit of the acting seat zeroes, a same-id
   re-commit included (`0x8004BF74`): the Spirit band stages its clip at

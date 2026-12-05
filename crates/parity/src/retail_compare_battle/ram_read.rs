@@ -1929,9 +1929,29 @@ impl RetailBattle {
                 (t < 8 && in_ram(tp) && game_anchors::u8_at(ram, tp + 0x21C) == DEFEAT_FADE_STATE)
                     .then(|| (game_anchors::u32_at(ram, tp + 4) & 0x3FF) as u16)
             }),
+            target_fade_clip: active.and_then(|p| {
+                let t = game_anchors::u8_at(ram, p + 0x1DD);
+                let tp = game_anchors::u32_at(ram, ACTOR_TABLE + u32::from(t.min(7)) * 4);
+                if t >= 8
+                    || !in_ram(tp)
+                    || game_anchors::u8_at(ram, tp + 0x21C) != DEFEAT_FADE_STATE
+                {
+                    return None;
+                }
+                let lane = (game_anchors::u32_at(ram, tp + 4) & 0x3FF) as u16;
+                // The displayed frame's cursor, the one the image child
+                // seats the body on.
+                let (_, clip, cursor) = displayed_clip_cursor(ram, u32::from(t))?;
+                (lane == FADE_LANE_NEUTRAL && clip != 0)
+                    .then(|| (clip, cursor.clamp(0, i32::from(u16::MAX)) as u16))
+            }),
         })
     }
 }
+
+/// A defeat-fade colour lane before its first step: the fade walks each
+/// 10-bit lane of `+0x04` down from `0x200`.
+const FADE_LANE_NEUTRAL: u16 = 0x200;
 
 /// The timed message's hold `0x801F6964` (`FUN_80046A20` counts it down).
 pub(super) const TIMED_MESSAGE_HOLD: u32 = 0x801F_6964;

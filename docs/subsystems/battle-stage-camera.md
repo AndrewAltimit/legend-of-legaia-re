@@ -172,8 +172,10 @@ pointing up.
 Retail's grid hides nothing, so engine geometry a depth-tested floor
 would cover shows. `rim_elm_gimard_seru_capture_before` showed this at the
 Gimard's feet: a bright patch was eight live effect-pool dust puffs.
-The replay reaches the capture with the Gimard still on its approach clip.
-Retail's body is fourteen keyframes into the next clip, and its pool holds no
+The replay then reached the capture with the Gimard still on its knockdown
+(the drive now waits for its get-up,
+[retail-compare](../tooling/retail-compare.md#divergence-shapes)).
+Retail's body is fourteen keyframes into the get-up, and its pool holds no
 live child (master 0 spent, all eight records). The capture harness seats
 an empty pool too
 ([retail-compare](../tooling/retail-compare.md#the-effect-pools-billboards-are-stream-history)).

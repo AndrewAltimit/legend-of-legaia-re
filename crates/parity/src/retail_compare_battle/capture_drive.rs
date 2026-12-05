@@ -2352,6 +2352,12 @@ impl RetailBattle {
                                 && matches!(self.span_gate, SpanGate::Age { .. })
                         })
                         .map(|lane| (self.target_code, lane)),
+                    fading_clip: self.target_fade_clip.filter(|_| {
+                        seat < 3
+                            && self.target_code >= 3
+                            && self.target_fade_lane.is_some()
+                            && matches!(self.span_gate, SpanGate::Age { .. })
+                    }),
                     // The caption is the steal roll's outcome, a draw: a
                     // stream whose kill rolls no steal shows another frame.
                     spoils: seat < 3 && self.spoils_caption,
