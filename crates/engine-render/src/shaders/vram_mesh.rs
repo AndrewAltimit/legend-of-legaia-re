@@ -662,8 +662,22 @@ fn psx_texel_uv(
     // the edge's own texel. A fragment with no corner record (`bary_dx`
     // finding no edge) takes the value half a pixel back, as the row's
     // average. The row itself is the console's.
+    let rows = psx_row_inset(bary, bary_dy, PSX_ROW_EDGE_MARGIN);
+    return uv - uv_dx * pcsx_span_back(bary, bary_dx, frag_x) + uv_dy * rows;
+}
+
+// How far back along its row, in stage pixels, PCSX-Redux's software GPU
+// takes a span value for the fragment at `frag_x`: its row loops start every
+// interpolant (`U` / `V` and the Gouraud `R` / `G` / `B` alike, `posX =
+// m_leftU`, `cR1 = m_leftR`) from the left edge's own value at pixel
+// `left >> 16` and step a whole pixel's worth per pixel, so pixel `j` takes
+// the value at `j + fract(left)` while the host's pixel centre stands at the
+// span point `j + 1` (`psx_native_centre_rule`). The move stops
+// `PSX_ROW_EDGE_MARGIN` inside the fragment's triangle; a fragment with no
+// corner record (`bary_dx` finding no edge) moves half a pixel, the row's
+// average.
+fn pcsx_span_back(bary: vec4<f32>, bary_dx: vec4<f32>, frag_x: f32) -> f32 {
     let margin = PSX_ROW_EDGE_MARGIN;
-    let rows = psx_row_inset(bary, bary_dy, margin);
     let t = psx_row_reach(bary, -bary_dx * PCSX_SPAN_PROBE);
     var back = 0.5 - PCSX_SPAN_EPS;
     if t < 1.0 {
@@ -672,7 +686,24 @@ fn psx_texel_uv(
     }
     let probe = back + margin;
     let reach = psx_row_reach(bary, -bary_dx * probe) * probe;
-    return uv - uv_dx * clamp(reach - margin, 0.0, back) + uv_dy * rows;
+    return clamp(reach - margin, 0.0, back);
+}
+
+// The fragment's Gouraud packet colour where PCSX-Redux's software GPU takes
+// it (`PsxTexelRule::PcsxRedux`, `psx_params.z >= 2.5`): the same span point
+// as its texel (`pcsx_span_back`). Every other mode interpolates the colour
+// at the host's pixel centre, which is the console's sample point.
+fn pcsx_span_colour(
+    colour: vec3<f32>,
+    colour_dx: vec3<f32>,
+    bary: vec4<f32>,
+    bary_dx: vec4<f32>,
+    frag_x: f32,
+) -> vec3<f32> {
+    if u.psx_params.z < 2.5 {
+        return colour;
+    }
+    return colour - colour_dx * pcsx_span_back(bary, bary_dx, frag_x);
 }
 
 // How far down (in rows) a fragment on its triangle's top edge moves to sit
@@ -959,6 +990,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     let bary_dy = dpdy(in.prim_bary);
     let uv_dx = dpdx(in.uv_affine);
     let bary_dx = dpdx(in.prim_bary);
+    let prim_dx = dpdx(in.prim_color);
     // Object-effect clip of a raised `+0x42` (see EFFECT_CLIP_WGSL).
     if effect_clipped(in.world_pos) {
         discard;
@@ -1030,7 +1062,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // In palette mode the packet colour is the gold collapse of the authored
     // word (retail grades the loaded TMD colour words alongside the CLUTs;
     // runtime-emitted neutral words stay neutral).
-    var prim = in.prim_color;
+    var prim = pcsx_span_colour(in.prim_color, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x);
     if palette_on && (tsb & 0x0800u) == 0u {
         prim = palette_collapse_prim(prim);
     }
@@ -1116,6 +1148,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     let bary_dy = dpdy(in.prim_bary);
     let uv_dx = dpdx(in.uv_affine);
     let bary_dx = dpdx(in.prim_bary);
+    let prim_dx = dpdx(in.prim_color);
     if effect_clipped(in.world_pos) {
         discard;
     }
@@ -1159,7 +1192,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // opaque ones - the modulation happens before the blend equation, so it
     // applies here too, and the opt-in dynamic light matches the opaque pass
     // (identity when disabled) so lit water/glass composites consistently.
-    var prim = in.prim_color;
+    var prim = pcsx_span_colour(in.prim_color, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x);
     if palette_on && (tsb & 0x0800u) == 0u {
         prim = palette_collapse_prim(prim);
     }

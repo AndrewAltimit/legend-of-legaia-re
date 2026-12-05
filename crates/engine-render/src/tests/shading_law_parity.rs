@@ -1919,6 +1919,7 @@ fn the_native_psx_texel_is_the_rounded_uv_on_both_hosts() {
                     Val::f(&b),
                     Val::f(&[0.0; 4]),
                     Val::f(&bdy),
+                    Val::f(&[0.5]),
                 ],
             )
             .ok()
@@ -1988,6 +1989,7 @@ fn the_clean_texel_is_past_the_tie_bias_on_both_hosts() {
                     Val::f(&b),
                     Val::f(&[0.0; 4]),
                     Val::f(&[0.0; 4]),
+                    Val::f(&[0.5]),
                 ],
             )
             .ok()
@@ -2022,6 +2024,53 @@ fn the_clean_texel_is_past_the_tie_bias_on_both_hosts() {
     }
 }
 
+/// Under PCSX-Redux's texel rule (`psx_params.z = 3`) a Gouraud packet colour
+/// is taken at the same span point as the texel: a row starts its colour from
+/// the left edge's own value and steps a whole pixel per pixel, so pixel `j`
+/// reads the value at `j + fract(left)` where the host's centre stands at the
+/// span point `j + 1` (`pcsx_span_back`). Every other mode keeps the host's
+/// interpolated colour.
+#[test]
+fn the_pcsx_redux_gouraud_colour_takes_the_span_point() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    // Corner 0's weight falls 0.1 a pixel going right and reaches zero at
+    // the left edge, 2.5 pixels back from the fragment.
+    let bary = [0.25f32, 0.25, 0.5, 0.0];
+    let bary_dx = [0.1f32, -0.05, -0.05, 0.0];
+    let colour = [100.0f32, 50.0, 0.0];
+    let colour_dx = [20.0f32, 0.0, -4.0];
+    let at = |z: f32, frag_x: f32| -> Vec<f32> {
+        let mut nm = Machine::new(&native, no_fetch());
+        nm.set_uniform("psx_params", Val::f(&[STAGE_W, STAGE_H, z, 1.0]));
+        let f = nm.function("pcsx_span_colour");
+        nm.call(
+            f,
+            vec![
+                Val::f(&colour),
+                Val::f(&colour_dx),
+                Val::f(&bary),
+                Val::f(&bary_dx),
+                Val::f(&[frag_x]),
+            ],
+        )
+        .ok()
+        .flatten()
+        .expect("span colour")
+        .floats()
+        .to_vec()
+    };
+    // The console's rule and the window-sized mode: the host's own value.
+    assert_eq!(at(2.0, 12.5), colour.to_vec());
+    assert_eq!(at(0.0, 12.5), colour.to_vec());
+    // Pixel `12`'s span point is `13`; its left edge, 2.5 pixels back, is at
+    // `10.5`, so the row reads the value at `12.5`, half a pixel back.
+    let c = at(3.0, 12.5);
+    let back = (colour[0] - c[0]) / colour_dx[0];
+    assert!((back - 0.5).abs() < 0.02, "moved back {back} pixels");
+    assert!((c[2] - (colour[2] + 4.0 * back)).abs() < 1e-3);
+}
+
 /// PSX mode on the native target under PCSX-Redux's texel rule
 /// (`psx_params.z = 3`, `PsxTexelRule::PcsxRedux`): a fragment on its
 /// triangle's top edge samples the edge's own `V`, never the texel row above
@@ -2051,6 +2100,7 @@ fn the_pcsx_redux_texel_row_stays_on_a_top_edge() {
                     Val::f(&b),
                     Val::f(&[0.0; 4]),
                     Val::f(&bdy),
+                    Val::f(&[0.5]),
                 ],
             )
             .ok()
@@ -2090,6 +2140,7 @@ fn the_pcsx_redux_texel_row_stays_on_a_top_edge() {
                 Val::f(&[1.0; 4]),
                 Val::f(&[0.0; 4]),
                 Val::f(&[0.0; 4]),
+                Val::f(&[0.5]),
             ],
         )
         .ok()
