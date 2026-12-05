@@ -1241,15 +1241,16 @@ def build_scenes_json() -> list[dict]:
     no extraction entry, and extraction 0 belongs to `gameover_data`'s second
     slot (the `0000_init_data.BIN` filename label carries the same +2 skew).
 
-    The last entry runs to PROT_MAX so the viewer always has coverage.
+    The last entry runs to PROT_LAST, the archive's last extraction index
+    (1233 entries, numbered 0..1232), so the viewer always has coverage.
     """
-    PROT_MAX = 1233
+    PROT_LAST = 1232
     entries = sorted(CDNAME_SCENES, key=lambda s: s["start"])
     starts = [max(s["start"] - RAW_TOC_INDEX_OFFSET, 0) for s in entries]
     out: list[dict] = []
     for i, s in enumerate(entries):
         start = starts[i]
-        end = starts[i + 1] - 1 if i + 1 < len(entries) else PROT_MAX
+        end = starts[i + 1] - 1 if i + 1 < len(entries) else PROT_LAST
         if end < start:
             # A block whose whole window fell inside the TOC header rows.
             continue
