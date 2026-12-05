@@ -291,7 +291,9 @@ pub fn field_view_cells_under(
 /// line along the top of `sebucus_overworld_resident`'s frame, where retail
 /// shows the sky band.
 ///
-/// The overworld's decorations keep their own draw rules. Under the field
+/// The overworld's decorations take the decoration sweep's window gate
+/// (`ViewCells::decoration_visible`, the same loop in `FUN_801F69D8`) on
+/// the same rectangle. Under the field
 /// crop's framing rules - retail's window at retail framing, a grown window
 /// under a pulled-back preset or a wider view, no crop for a free view -
 /// except that the far edge never grows.

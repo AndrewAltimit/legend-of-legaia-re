@@ -144,8 +144,7 @@ impl PlayWindowApp {
                     .map(|(&r, c)| legaia_engine_scene::field_env::placed_object_key_of(r, c.cell))
                     .collect();
             let far = l.3.iter().map(|c| c.far_corner_order).collect();
-            let radius = l.3.iter().map(|c| c.cull_radius).collect();
-            (l.0, l.4, keys, far, radius)
+            (l.0, l.4, keys, far, l.3)
         };
         let deco_start = draws.len();
         if !deco.is_empty() {
@@ -153,11 +152,12 @@ impl PlayWindowApp {
                 self.resolve_placement_draws(res, tmd_src_index, &deco, false, None, None, None);
             draws.extend(d.0);
             far.extend(d.3.iter().map(|c| c.far_corner_order));
+            radius.extend(d.3);
         }
         records.resize(draws.len(), None);
         keys.resize(draws.len(), None);
         far.resize(draws.len(), false);
-        radius.resize(draws.len(), 0);
+        radius.resize(draws.len(), Default::default());
         (draws, deco_start, records, keys, far, radius)
     }
 

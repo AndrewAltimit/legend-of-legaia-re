@@ -393,3 +393,154 @@ fn the_overworld_ground_emitter_visits_the_cells_the_gate_names() {
         "visited {visited} drew {drew} short {short}"
     );
 }
+
+/// The kingdom overworld's terrain sweep `FUN_801F69D8` (PROT 0901).
+const OVERWORLD_SWEEP: u32 = 0x801F_69D8;
+/// The sweep's first call, the sky band, answered by a hook.
+const OVERWORLD_SKY: u32 = 0x801F_73E4;
+
+/// The overworld's decoration sweep run whole off the disc over random maps,
+/// focus words, windows and region boxes, its per-cell draws (the dispatcher
+/// `FUN_80043390`) and its ground emitter answered by hooks: every cell drawn
+/// in walk order is `ViewCells::decoration_visible` over
+/// `overworld_view_cells`, and the emitter takes the clamped first cell and
+/// window.
+#[test]
+fn the_overworld_decoration_sweep_matches_the_gate() {
+    use legaia_engine_scene::field_view_window::overworld_view_cells;
+    differential!(prot(901, OVERWORLD_SWEEP));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        return;
+    };
+    cpu.mem
+        .load(SLOT_B_BASE, &disc.read_entry(901).expect("PROT 0901"));
+    cpu.mem.wr32(0x8007_B81C, 0x8007_0A2C);
+    cpu.mem.wr32(0x8007_B7F8, 0x8007_122C);
+    cpu.mem.wr32(MAP_PTR, MAP);
+    cpu.mem.wr32(MODEL_BIAS, 0);
+    for k in 0..0x400 {
+        cpu.mem.wr32(MODELS + 4 * k, DUMMY_MODEL);
+    }
+    cpu.mem.load(DUMMY_MODEL, &[0; 0x40]);
+    cpu.hook(OVERWORLD_SKY, |_, _| {});
+    // `DrawSync(1)` before the ground emitter (`0x801F7324`) polls the GPU.
+    cpu.hook(0x8005_FB84, |r, _| r.r[psx_retail_exec::V0] = 0);
+    let log = Rc::new(RefCell::new(Log::default()));
+    {
+        let log = log.clone();
+        cpu.hook(DISPATCH, move |r, m| {
+            let col = m.rd32(FIRST) as i32 + r.r[18] as i32;
+            let row = m.rd32(FIRST + 4) as i32 + r.r[19] as i32;
+            log.borrow_mut().drawn.push((col, row));
+        });
+    }
+    {
+        let log = log.clone();
+        cpu.hook(OVERWORLD_GROUND, move |r, m| {
+            let w: [i8; 4] = std::array::from_fn(|k| m.rd8(WINDOW + k as u32) as i8);
+            let args = [A0, A1, A2, A3].map(|i| r.r[i] as i32);
+            log.borrow_mut().ground.push((false, args, w));
+        });
+    }
+    let mut rng = Rng(0x4F56_4443);
+    let (mut drawn, mut clamped) = (0usize, 0usize);
+    for round in 0..1500 {
+        let mut map = vec![0u8; 0x10000];
+        for b in map.iter_mut() {
+            *b = rng.next() as u8;
+        }
+        let deco_odds = 2 + rng.below(4);
+        for cell in 0..0x4000usize {
+            let at = 0x8000 + 2 * cell;
+            let mut w = u16::from_le_bytes([map[at], map[at + 1]]) & !0x2000;
+            if rng.below(deco_odds) == 0 {
+                w |= 0x2000;
+            }
+            map[at..at + 2].copy_from_slice(&w.to_le_bytes());
+        }
+        for rec in 0..0x200usize {
+            map[rec * 0x20 + 0x1E] = rng.below(4) as u8;
+            map[rec * 0x20 + 0x11] = 0;
+            map[rec * 0x20 + 0x10] &= 0x3F;
+        }
+        cpu.mem.load(MAP, &map);
+        let region = {
+            let x0 = rng.below(0x60) as u8;
+            let z0 = rng.below(0x60) as u8;
+            [
+                x0,
+                z0,
+                x0 + 4 + rng.below(0x1C) as u8,
+                z0 + 4 + rng.below(0x1C) as u8,
+            ]
+        };
+        let window: [i8; 4] = [
+            -(rng.below(10) as i8),
+            -(rng.below(10) as i8),
+            rng.below(10) as i8,
+            rng.below(12) as i8,
+        ];
+        let spread = if round % 4 == 0 { 0x2000 } else { 0x800 };
+        let fx =
+            i32::from(region[0] + region[2]) * 64 + rng.below(2 * spread) as i32 - spread as i32;
+        let fz =
+            i32::from(region[1] + region[3]) * 64 + rng.below(2 * spread) as i32 - spread as i32;
+        let focus_stored = [-fx, -fz];
+        cpu.mem.wr32(FOCUS_X, focus_stored[0] as u32);
+        cpu.mem.wr32(FOCUS_Z, focus_stored[1] as u32);
+        for k in 0..4 {
+            cpu.mem.wr8(REGION + k as u32, region[k]);
+            cpu.mem.wr8(WINDOW + k as u32, window[k] as u8);
+        }
+        *log.borrow_mut() = Log::default();
+        assert_eq!(
+            cpu.call(OVERWORLD_SWEEP, &[]),
+            Stop::Returned,
+            "round {round}"
+        );
+        let cells = overworld_view_cells(&FieldCullView {
+            focus_stored,
+            attr_box: region,
+            window,
+        });
+        let mut want = Vec::new();
+        for j in 0..cells.span[1] {
+            for i in 0..cells.span[0] {
+                let (col, row) = (cells.first[0] - 1 + i, cells.first[1] - 3 + j);
+                if !(0..0x80).contains(&col) || !(-1..0x80).contains(&row) {
+                    continue;
+                }
+                let at = (0x8000 + row * 0x100 + col * 2) as usize;
+                let word = u16::from_le_bytes([map[at], map[at + 1]]);
+                if word & 0x2000 == 0 {
+                    continue;
+                }
+                let rec = usize::from(word & 0x1FF) * 0x20;
+                if map[rec + 0x12] & 4 != 0 {
+                    continue;
+                }
+                if cells.decoration_visible(col, row, map[rec + 0x1E]) {
+                    want.push((col, row));
+                }
+            }
+        }
+        let l = log.borrow();
+        let ctx =
+            format!("round {round} focus {focus_stored:?} window {window:?} region {region:?}");
+        assert_eq!(l.drawn, want, "decoration cells, {ctx}");
+        let ground = (
+            false,
+            [cells.first[0], cells.first[1], cells.sub[0], cells.sub[1]],
+            cells.window,
+        );
+        assert_eq!(l.ground, vec![ground], "ground emitter, {ctx}");
+        let back: [i8; 4] = std::array::from_fn(|k| cpu.mem.rd8(WINDOW + k as u32) as i8);
+        assert_eq!(back, window, "window restored, {ctx}");
+        drawn += want.len();
+        clamped += usize::from(cells.window != window);
+    }
+    assert!(
+        drawn > 5000 && clamped > 100,
+        "drawn {drawn} clamped {clamped}"
+    );
+}

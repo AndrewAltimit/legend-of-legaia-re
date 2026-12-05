@@ -2791,9 +2791,17 @@ Port: `engine-scene::field_view_window::overworld_view_cells` (the rectangle,
 `engine-world-views::field_view_window::ground_view_cells_under`, which both
 play hosts crop the ground by and run the landmark cull against
 (`placed_actor_visible`). A wider or pulled-back view grows the window's sides
-and near edge but never its far edge. The decorations keep their own draw
-rules. Pin: `crates/retail-exec/tests/view_window.rs` runs `FUN_801F89B8` off
-the disc against the gate.
+and near edge but never its far edge.
+
+The decorations are no actors, and the sweep reaches each one through the
+same window: its decoration loop (`0x801F6E28..0x801F6F38`) is the field
+pass's, one column left and three rows up of the first cell over the
+pre-clamp extents plus ten, inside the region box (`R1 - 1` above), on a
+`0x2000` cell whose record lacks the placed flag, and inside the window
+widened by the record's `+0x1E` radius. Both hosts gate them by
+`ViewCells::decoration_visible`. Pins: `crates/retail-exec/tests/view_window.rs`
+runs `FUN_801F89B8`, and the whole sweep `FUN_801F69D8` with its draws and
+emitter hooked, off the disc against the gates.
 
 #### What the port draws
 

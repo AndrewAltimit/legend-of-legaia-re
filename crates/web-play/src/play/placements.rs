@@ -350,7 +350,8 @@ impl LegaiaRuntime {
     /// On the kingdom overworld the window is the terrain sweep's
     /// (`ground_view_cells_under`, the rectangle the native window culls its
     /// landmarks by): the landmarks are actors and take the cull, the
-    /// decorations after `decoration_start` are not and never do.
+    /// decorations after `decoration_start` take the decoration sweep's own
+    /// window gate (`ViewCells::decoration_visible`).
     pub fn field_placement_culled(&self, debug_camera: bool) -> Vec<u8> {
         let (Some(f), Some(h)) = (self.field.as_ref(), self.scene_host.host()) else {
             return Vec::new();
@@ -371,16 +372,20 @@ impl LegaiaRuntime {
             .zip(per)
             .enumerate()
             .map(|(i, (d, m))| {
-                u8::from(
-                    i < actors
-                        && !legaia_engine_world_views::field_view_window::placed_actor_visible(
-                            &h.world,
-                            Some(&cells),
-                            d.world_x + m[0],
-                            d.world_z + m[2],
-                            d.cull_radius,
-                        ),
-                )
+                u8::from(if i < actors {
+                    !legaia_engine_world_views::field_view_window::placed_actor_visible(
+                        &h.world,
+                        Some(&cells),
+                        d.world_x + m[0],
+                        d.world_z + m[2],
+                        d.cull_radius,
+                    )
+                } else {
+                    !legaia_engine_scene::field_view_window::terrain_draw_visible(
+                        Some(&cells),
+                        legaia_engine_scene::field_view_window::CellKey::of_draw(d),
+                    )
+                })
             })
             .collect()
     }

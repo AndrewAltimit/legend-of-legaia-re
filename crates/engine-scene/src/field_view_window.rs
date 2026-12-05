@@ -221,6 +221,13 @@ impl ViewCells {
     /// same loop applies are properties of the draw list, not of the frame -
     /// the port's terrain list is built from exactly those cells.
     ///
+    /// The kingdom overworld's decoration sweep in `FUN_801F69D8` (PROT
+    /// 0901) runs the same loop over the same prologue: from one column left
+    /// and three rows up of the clamped first cell over the pre-clamp extents
+    /// plus ten, the region box with `R1 - 1`, the `0x2000` bit, the placed
+    /// flag and the radius-widened window (`0x801F6E28..0x801F6F38`, `s7 = 1`,
+    /// `s4 = 0`, `sp+0x10 = EA - E8 + 1`, `s8 = EB - E9 + 1`).
+    ///
     /// PORT: FUN_801F7088 (per-cell loop gates `0x801F74B4..0x801F75D8`, `0x801F78D4..0x801F7900`)
     pub fn decoration_visible(&self, col: i32, row: i32, radius: u8) -> bool {
         let i = col - (self.first[0] - 1);

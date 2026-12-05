@@ -155,14 +155,30 @@ impl<'m> DrawCtx<'_, 'm> {
                 app.view_widen(),
             ),
         );
-        let landmark_live = |radius: Option<&u8>, model: &Mat4| {
-            legaia_engine_world_views::field_view_window::placed_actor_visible(
-                world,
-                landmark_cells.as_ref(),
-                model.w_axis.x as i32,
-                model.w_axis.z as i32,
-                radius.copied().unwrap_or(0),
-            )
+        //
+        // A decoration is no actor: the sweep reaches its cell through the
+        // same window, widened by the record's `+0x1E` radius
+        // (`0x801F6E28..0x801F6F38`, the field pass's gate,
+        // `ViewCells::decoration_visible`).
+        let wm_cell_live = |i: usize,
+                            deco_start: usize,
+                            cell: Option<&legaia_engine_scene::field_view_window::CellKey>,
+                            model: &Mat4| {
+            let key = cell.copied().unwrap_or_default();
+            if i < deco_start {
+                legaia_engine_world_views::field_view_window::placed_actor_visible(
+                    world,
+                    landmark_cells.as_ref(),
+                    model.w_axis.x as i32,
+                    model.w_axis.z as i32,
+                    key.cull_radius,
+                )
+            } else {
+                legaia_engine_scene::field_view_window::terrain_draw_visible(
+                    landmark_cells.as_ref(),
+                    key,
+                )
+            }
         };
         for (i, (mesh_idx, model)) in app.world_map_terrain_draws.iter().enumerate() {
             let near = i < deco_start && landmark_near(model);
@@ -171,7 +187,7 @@ impl<'m> DrawCtx<'_, 'm> {
             } else {
                 (*model, None)
             };
-            if i < deco_start && !landmark_live(app.world_map_terrain_radius.get(i), &model) {
+            if !wm_cell_live(i, deco_start, app.world_map_terrain_cells.get(i), &model) {
                 continue;
             }
             let mesh_idx = match swap {
@@ -212,9 +228,12 @@ impl<'m> DrawCtx<'_, 'm> {
             } else {
                 (*model, None)
             };
-            if i < color_deco_start
-                && !landmark_live(app.world_map_terrain_color_radius.get(i), &model)
-            {
+            if !wm_cell_live(
+                i,
+                color_deco_start,
+                app.world_map_terrain_color_cells.get(i),
+                &model,
+            ) {
                 continue;
             }
             let mesh_idx = match swap {

@@ -23,14 +23,14 @@ pub(super) const LIT_VARIANT_TAG: usize = 1 << 30;
 /// One world-map terrain stamp list: the draws, where the decoration run
 /// starts, each draw's record and each draw's object key
 /// (`field_env::placed_object_key_of`), each draw's far-corner link and each
-/// draw's cull radius (`0` past the landmarks).
+/// draw's grid cell and cull radius.
 pub(super) type WorldMapDrawList = (
     Vec<(usize, Mat4)>,
     usize,
     Vec<Option<usize>>,
     Vec<Option<usize>>,
     Vec<bool>,
-    Vec<u8>,
+    Vec<legaia_engine_scene::field_view_window::CellKey>,
 );
 
 /// One baked placed-object draw list: the `(mesh, model)` draws, the floor
