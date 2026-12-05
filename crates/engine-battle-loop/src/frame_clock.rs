@@ -1060,6 +1060,14 @@ pub const fn arts_shout_census_cost(work: u16) -> u16 {
     }
 }
 
+/// What a pass of the battle-entry sweep costs ahead of the stage load: the
+/// frame driver's own work with no stage, model or HUD up yet. The passes
+/// that open at entry counters `0x80` to `0x83` read `95..98` hblanks on
+/// every PCSX-Redux film of an opening (`rim_elm_queen_bee_battle`,
+/// `vozz_genesis_tree_songi`, a walked `noaru` fight), so they run at step
+/// `1` until the loader's pass.
+pub const ENTRY_PRE_LOAD_PASS_COST: u16 = 96;
+
 /// What the pass after a clip's cue costs over its base: Amethyst's Heal's
 /// `507` against the lone member's `0x3E` frames near `385`.
 pub const XA_STREAM_ONSET_COST: u16 = 122;

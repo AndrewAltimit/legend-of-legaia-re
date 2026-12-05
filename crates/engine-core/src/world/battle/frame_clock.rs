@@ -474,6 +474,25 @@ impl World {
             (loaded, cost)
         };
         let (loaded, cost) = price(poly, work, work_line);
+        // A sweep pass ahead of the stage load draws nothing the census
+        // counts as retail does: no stage, no bodies and no HUD are up until
+        // the loader's pass (`World::tick_battle_ambient`). The camera has
+        // stepped by the time the pass is priced, so a pass that opened
+        // below the loader's counter reads it at `0x84` or under.
+        // REF: FUN_80046A20 (`0x80046F04`), FUN_80016B6C
+        let cost = if self.battle.stage_registration_pending
+            && self
+                .battle
+                .camera
+                .as_ref()
+                .and_then(|c| c.entry_sweep_counter())
+                .is_some_and(|c| {
+                    c <= legaia_engine_battle_vm::battle_cam_script::ENTRY_STAGE_LOAD_FROM
+                }) {
+            legaia_engine_battle_loop::frame_clock::ENTRY_PRE_LOAD_PASS_COST
+        } else {
+            cost
+        };
         self.battle.push_diag = (
             cost,
             u8::from(loaded.is_some())
