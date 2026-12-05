@@ -1004,7 +1004,8 @@ the same loaded scene.
   `[tile_x][tile_z][dest_x][dest_z]`, no object and no script. Crossing the tile seats the player at
   `(dest_x*64 + 64, (dest_z + 1)*64)` (`FUN_801D1EC4`'s kind-0 arm at `0x801d21c0` latches the record; the seat is the drain's
   `0x801D1F88..0x801D1FB0`). 2330 records across
-  73 scenes; most house *exits* are these. Vahn's house has an `ＩＮ` record and no `ＯＵＴ` because
+  73 scenes (2319 across 72 inside the `.MAP`'s own `0x12000` footprint, the ones the randomizer
+  rewrites); most house *exits* are these. Vahn's house has an `ＩＮ` record and no `ＯＵＴ` because
   its exit is the kind-0 tile `(97,9)` inside the room, ungated by any story flag.
 - **Randomizer.** `legaia_patcher::house_door` shuffles only the classified door warps,
   class-preserving (`ＩＮ` among `ＩＮ`, `ＯＵＴ` among `ＯＵＴ`), so every exit still lands outside
