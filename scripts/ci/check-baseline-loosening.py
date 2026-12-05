@@ -81,6 +81,23 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/draws", "skip"),
         ("films/*", "up"),
     ],
+    # A battle-end film: its cue, match and image figures and each state's
+    # reach, rand and image rise; a state's length gap falls. The retail
+    # lengths and cue count belong to the recording.
+    "scripts/ci/battle-end-baseline.json": [
+        ("films/*/retail_cues", "skip"),
+        ("films/*/states/*/retail", "skip"),
+        ("films/*/states/*/gap", "down"),
+        ("films/*", "up"),
+    ],
+    # A field sound film: per edge group, the paired count rises, the widest
+    # offset and the engine-only count fall; retail's count is the recording's.
+    "scripts/ci/field-sound-baseline.json": [
+        ("films/*/retail", "skip"),
+        ("films/*/paired", "up"),
+        ("films/*/widest", "down"),
+        ("films/*/engine_only", "down"),
+    ],
     # The PCM channels: a correlation is better higher, the core residual
     # (dB below the recording) lower, and a level is the engine's dB off
     # retail's, signed, best at zero.
@@ -299,6 +316,27 @@ def self_test() -> int:
         got = [k for k, _, _ in loosenings(level, base, new)[0]]
         if got != want:
             print(f"self-test: level -0.10 -> {now}: {got}, want {want}")
+            failures += 1
+    ends = "scripts/ci/battle-end-baseline.json"
+    st = {"retail": 256, "reached": 1, "gap": 2, "rand": 1, "image": 0.99}
+    base = {"films": {"f": {"recording": "x", "image": 0.97, "cue": 1.0, "matched": 4, "retail_cues": 4, "states": {"s": st}}}}
+    for change, want in (({"gap": 1, "retail": 200}, []), ({"gap": 3}, ["films/f/states/s/gap"]),
+                         ({"rand": 0}, ["films/f/states/s/rand"]), ({"image": 0.98}, ["films/f/states/s/image"])):
+        new = json.loads(json.dumps(base))
+        new["films"]["f"]["states"]["s"].update(change)
+        got = [k for k, _, _ in loosenings(ends, base, new)[0]]
+        if got != want:
+            print(f"self-test: battle-end {change} -> {got}, want {want}")
+            failures += 1
+    sound = "scripts/ci/field-sound-baseline.json"
+    grp = {"retail": 3, "paired": 2, "widest": 4, "engine_only": 1}
+    base = {"films": {"f": {"recording": "x", "cues": grp}}}
+    for change, want in (({"paired": 3, "widest": 2, "retail": 5}, []), ({"paired": 1}, ["films/f/cues/paired"]),
+                         ({"widest": 5, "engine_only": 2}, ["films/f/cues/engine_only", "films/f/cues/widest"])):
+        new = {"films": {"f": {"recording": "x", "cues": {**grp, **change}}}}
+        got = [k for k, _, _ in loosenings(sound, base, new)[0]]
+        if got != want:
+            print(f"self-test: field-sound {change} -> {got}, want {want}")
             failures += 1
     unclassified = loosenings(path, old, {**old, "extra": 1})[1]
     if unclassified != ["extra"]:

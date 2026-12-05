@@ -624,6 +624,32 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "battle-end-films",
+            "retail",
+            f"python3 scripts/ci/battle-end-films.py --gate --out \"{drop('battle-end-films')}\"",
+            # The runner takes the engine from this variable and opens a window per film.
+            env={"LEGAIA_CAST_SEQ_EXE": str(p.bin / "legaia-engine")},
+            cpu=2,
+            locks=("display",),
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:battle-end-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
+            "field-sound-films",
+            "retail",
+            f"python3 scripts/ci/field-sound-films.py --check --no-build --jobs {a.jobs} --out \"{drop('field-sound-films')}\"",
+            env=engine_env,
+            cpu=a.jobs,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:field-sound-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
             "capture-coverage",
             "retail",
             f"python3 scripts/ci/capture-coverage.py --no-build --summary --jobs {a.jobs} --out \"{drop('capture-coverage')}\"",
