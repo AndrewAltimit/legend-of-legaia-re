@@ -32,7 +32,7 @@ const MIN_QUADS: usize = 64;
 const LIVE_FIT_PX: f32 = 1.0;
 
 /// One floor `POLY_GT4`'s screen corners.
-type FloorQuad = [(i16, i16); 4];
+pub(super) type FloorQuad = [(i16, i16); 4];
 
 /// Every ordering table's floor quads, by table.
 fn ground_tables(ram: &[u8]) -> Vec<Vec<FloorQuad>> {
@@ -122,7 +122,8 @@ fn ground_error(pose: &BattleCamPose, quads: &[[(i16, i16); 4]]) -> f32 {
 /// walk-back the older table fits best. `None` without two floor tables, when
 /// no table fits the live pose (the RAM's camera is not the one the newer
 /// table drew), or when the camera did not move on that pass (every
-/// candidate is the live pose).
+/// candidate is the live pose). Each candidate is scored on its best yaw
+/// within [`OLDER_TABLE_YAW_SLACK`] of its own.
 pub(super) fn older_table_step(ram: &[u8], ctx: u32) -> Option<u8> {
     let tables = ground_tables(ram);
     if tables.len() < 2 {
@@ -153,9 +154,83 @@ pub(super) fn older_table_step(ram: &[u8], ctx: u32) -> Option<u8> {
     if poses.iter().all(|(_, p)| *p == live) {
         return None;
     }
+    pick_older_step(&poses, &tables[older])
+}
+
+/// Of the candidate one-pass walk backs, the step whose pose the older
+/// table's floor fits best, each scored on its best yaw within
+/// [`OLDER_TABLE_YAW_SLACK`] of its own.
+pub(super) fn pick_older_step(poses: &[(u8, BattleCamPose)], older: &[FloorQuad]) -> Option<u8> {
+    let fit = |p: &BattleCamPose| {
+        (-OLDER_TABLE_YAW_SLACK..=OLDER_TABLE_YAW_SLACK)
+            .map(|dy| {
+                let mut q = *p;
+                q.yaw = (q.yaw + dy as f32).rem_euclid(4096.0);
+                ground_error(&q, older)
+            })
+            .fold(f32::MAX, f32::min)
+    };
     poses
         .iter()
-        .map(|(s, p)| (*s, ground_error(p, &tables[older])))
+        .map(|(s, p)| (*s, fit(p)))
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(s, _)| s)
+}
+
+/// How far the older table's yaw may stand from a candidate's one-pass walk
+/// back and still name its step. The step is how far the walker moved the
+/// table's components; the yaw's endpoint moves between passes on its own
+/// clock (the counter's drift, the attacker's re-face:
+/// [`super::camera_align::case6_counter_yaw_drift`]), and a yaw the RAM holds
+/// landed bounds its last move without naming it. Held to the candidate's own
+/// yaw, a few units of it outweighed the focus: `battle_cave01_theeder_strike`
+/// (history step `2`, focus z `412` walking to `144` at increment `27`) has an
+/// older table that fits the step-`2` walk back (focus z `466`) at `0.73` px
+/// on a yaw `4` units short of the RAM's and `1.27` px on the RAM's, where the
+/// step-`3` walk back (`493`) read `1.21` and was taken. On the step its
+/// arrival pass walks back on two passes of `54` against the walk's endpoint
+/// shift, to focus z `520` (`image` `.974` to `1.000`; a sweep of the
+/// displayed focus z reads best on `518..=522`).
+const OLDER_TABLE_YAW_SLACK: i32 = 8;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The floor quads a table drawn at `pose` holds: the projected lattice,
+    /// rounded to the screen, four corners at a time.
+    fn table_at(pose: &BattleCamPose) -> Vec<FloorQuad> {
+        let pts: Vec<(i16, i16)> = project_lattice(pose)
+            .into_iter()
+            .filter(|&(x, y)| (0.0..320.0).contains(&x) && (0.0..240.0).contains(&y))
+            .map(|(x, y)| (x.round() as i16, y.round() as i16))
+            .collect();
+        let (quads, _) = pts.as_chunks::<4>();
+        quads.to_vec()
+    }
+
+    fn pose(yaw: f32, focus_z: f32) -> BattleCamPose {
+        BattleCamPose {
+            pitch: 128.0,
+            yaw,
+            tr: [0.0, 1024.0, 4926.0],
+            focus: [0.0, 0.0, focus_z],
+            roll: 0.0,
+        }
+    }
+
+    /// `battle_cave01_theeder_strike`'s shape: the older table stands on the
+    /// step-`2` walk back's focus with its yaw a few units off. The step is
+    /// still `2`, where the candidate's own yaw alone would lose the focus to
+    /// a turn; a yaw further off than the slack names no step of its own.
+    #[test]
+    fn the_older_tables_step_reads_through_a_yaw_drift() {
+        let older = table_at(&pose(562.0, 466.0));
+        let poses: Vec<(u8, BattleCamPose)> = (1..=4u8)
+            .map(|s| (s, pose(566.0, 412.0 + 27.0 * f32::from(s))))
+            .collect();
+        assert_eq!(pick_older_step(&poses, &older), Some(2));
+        let exact = table_at(&pose(566.0, 493.0));
+        assert_eq!(pick_older_step(&poses, &exact), Some(3));
+    }
 }

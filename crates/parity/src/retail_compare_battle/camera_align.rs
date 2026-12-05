@@ -2181,11 +2181,12 @@ pub(super) const CASE7_YAW_BASE: i32 = 0x900;
 /// frame step the history names for the RAM's pass
 /// ([`super::camera_pool::older_table_step`]). The shift walks the passes
 /// back on that step, and a floor that fits another step says the passes
-/// back did not run as the history reads them: `battle_noaru_songi_strike`
-/// (history `3`, floor `4`) reads `image` `.966` on the RAM's endpoint and
-/// `.945` on the walker's, `battle_cave01_theeder_strike` (history `2`)
-/// `.977` and `.935` with the floor's step taken instead. Without a floor
-/// fit the history stands.
+/// back did not run as the history reads them. The floor scores each step on
+/// its best yaw within a few units of the walk back's own
+/// ([`super::camera_pool::older_table_step`]): held to the walk back's yaw,
+/// `battle_cave01_theeder_strike` (history `2`) read floor `3` and refused
+/// the shift, `image` `.974`; confirmed on `2` it walks back to focus z `520`
+/// and reads `1.000`. Without a floor fit the history stands.
 pub(super) fn arrival_end_shift_confirmed(ram: &[u8], ctx: u32) -> Option<[i32; 9]> {
     let shift = arrival_end_shift(ram, ctx)?;
     match super::camera_pool::older_table_step(ram, ctx) {
