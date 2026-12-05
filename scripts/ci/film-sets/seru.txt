@@ -1,12 +1,12 @@
 # Seru casts from the gobu gobu opener: name, cast-sequence.py arguments (scripts/ci/film-cues.py)
-s81 --spell 0x81 --state party_basic_attack_vs_gobu_gobu --target 3 --retail-from captures/film-retail/_w69-seru/films/s81/retail
+s81 --spell 0x81 --state party_basic_attack_vs_gobu_gobu --target 3 --retail-from captures/film-retail/s81/retail
 s82 --spell 0x82 --state party_basic_attack_vs_gobu_gobu --target 3 --retail-from captures/film-retail/_w69-seru/films/s82/retail
 s83 --spell 0x83 --state party_basic_attack_vs_gobu_gobu --target 0 --retail-from captures/film-retail/_w69-seru/films/s83/retail
 s84 --spell 0x84 --state party_basic_attack_vs_gobu_gobu --target 9 --retail-from captures/film-retail/_w69-seru/films/s84/retail
 s85 --spell 0x85 --state party_basic_attack_vs_gobu_gobu --target 3 --retail-from captures/film-retail/_w69-seru/films/s85/retail
 s86 --spell 0x86 --state party_basic_attack_vs_gobu_gobu --target 3 --retail-from captures/film-retail/_w69-seru/films/s86/retail
 s87 --spell 0x87 --state party_basic_attack_vs_gobu_gobu --target 9 --retail-from captures/film-retail/_w69-seru/films/s87/retail
-s88 --spell 0x88 --state party_basic_attack_vs_gobu_gobu --target 3 --retail-from captures/film-retail/_w69-seru/films/s88/retail
+s88 --spell 0x88 --state party_basic_attack_vs_gobu_gobu --target 3 --retail-from captures/film-retail/s88/retail
 s89 --spell 0x89 --state party_basic_attack_vs_gobu_gobu --target 8 --retail-from captures/film-retail/_w69-seru/films/s89/retail
 s8A --spell 0x8A --state party_basic_attack_vs_gobu_gobu --target 9 --retail-from captures/film-retail/_w69-seru/films/s8A/retail
 s8B --spell 0x8B --state party_basic_attack_vs_gobu_gobu --target 3 --retail-from captures/film-retail/_w69-seru/films/s8B/retail
