@@ -70,7 +70,7 @@ const SCENES = {
   bio_castle: { scene: 'jouina', frames: 300, pad: walk, optional: true },
   /* The overlay's own screens, by name only. Each has to show the screen it is named for,
    * and its overlay has to change, or the run fails: the GL column says nothing here. */
-  menu: { scene: 'town01', frames: 960, optional: true, screen: 'menu', minOverlays: 12, keys: menuKeys() },
+  menu: { scene: 'town01', frames: 1110, optional: true, screen: 'menu', minOverlays: 12, keys: menuKeys(), keyHold: 4 },
   dialog: { scene: 'town01', frames: 1500, optional: true, screen: 'dialog', minOverlays: 6, talk: 30, tapFrom: 1000, tapEvery: 40 },
   shop: { scene: 'bylon', frames: 420, optional: true, screen: 'shop', minOverlays: 6, arm: 30, keys: [[90, 'KeyZ'], [150, 'ArrowDown'], [200, 'KeyZ'], [260, 'KeyX'], [320, 'KeyX']] },
   /* The fights' confirm is held 6 frames (`tapHold`): the retail profile reads the battle
@@ -87,11 +87,15 @@ const SCENES = {
 };
 /* `[frame, key]` taps: open the pause menu, in and out of each row, close it. The first
  * waits out the map install's post-load pad hold (FUN_8003ADAC's 0x28 frames) and its
- * entry fade: a press inside them is dropped, and the menu never came up. */
+ * entry fade: a press inside them is dropped, and the menu never came up. Each is held 4
+ * frames (`keyHold`): the retail mode's field runs a game frame every other vsync, and a
+ * one-frame press on the frame between was never read there. The rows wait for the
+ * menu's slide-in, which the retail mode finishes near frame 180: a press before it went
+ * to the field (an X closed the menu, a Down walked the lead). */
 function menuKeys() {
   const keys = [[90, 'Enter']];
   for (let row = 0; row < 7; row++) {
-    const at = 150 + row * 120;
+    const at = 270 + row * 120;
     keys.push([at, 'KeyZ'], [at + 60, 'KeyX'], [at + 90, 'ArrowDown']);
   }
   return keys;
@@ -209,7 +213,7 @@ async function stepRun(cfg) {
     }
     for (const [at, key] of sc.keys || []) {
       if (n === at) send('keydown', key);
-      if (n === at + 1) send('keyup', key);
+      if (n === at + (sc.keyHold || 1)) send('keyup', key);
     }
     if (sc.tapEvery && n >= sc.tapFrom) {
       const at = (n - sc.tapFrom) % sc.tapEvery;
@@ -417,6 +421,13 @@ async function hashSite(site, opts) {
         if (sc.pad && r.positions < 10) problems.push(`${label}: VACUOUS, the pad script moved the player through ${r.positions} positions`);
         if (sc.force && r.battleFrame === null) problems.push(`${label}: VACUOUS, the battle scene never came up`);
       } else {
+        /* A count is as blind as a hash without these: a run whose fight never
+         * came up, whose walk never moved or whose screen never opened counts a
+         * frame nobody meant to price. The pixel tests need the read back the
+         * count run leaves out. */
+        if (sc.pad && r.positions < 10) problems.push(`${label}: VACUOUS, the pad script moved the player through ${r.positions} positions`);
+        if (sc.force && r.battleFrame === null) problems.push(`${label}: VACUOUS, the battle scene never came up`);
+        if (sc.screen && !r.screenFrames) problems.push(`${label}: VACUOUS, the ${sc.screen} screen never came up`);
         const bytes = Object.values(r.exports).reduce((a, e) => a + e.bytes, 0);
         counts[`${name}/${mode}`] = { frames: r.frames, gl_draws: r.draws, gl_calls: r.glCalls, wasm_bytes: bytes,
           battle_frame: r.battleFrame, exports: r.exports };
