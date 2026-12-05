@@ -261,7 +261,7 @@ impl LegaiaRuntime {
         ) {
             BattleIntroStep::Idle { dropped } => {
                 if dropped {
-                    self.field_vram_dirty = true;
+                    self.mark_field_vram_swapped();
                 }
                 self.battle_intro_geom = None;
                 None
@@ -294,7 +294,7 @@ impl LegaiaRuntime {
     /// own VRAM on entry either way).
     fn drop_battle_intro(&mut self) {
         if self.battle_intro.take().is_some() {
-            self.field_vram_dirty = true;
+            self.mark_field_vram_swapped();
         }
         self.battle_intro_geom = None;
     }

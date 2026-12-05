@@ -45,6 +45,65 @@ impl LegaiaRuntime {
         std::mem::take(&mut self.field_vram_dirty)
     }
 
+    /// `[lo, hi)`: the rows of [`Self::field_vram_view`] that can differ from
+    /// what the page last uploaded through it, so the re-upload reads and
+    /// diffs those rows only ([`Self::field_vram_rows_view`]); empty when none
+    /// can. Every write to the shown image (the scene VRAM, or the battle
+    /// intro's captured page while it stands) widens the span
+    /// (`Vram::take_touched_rows`), and the whole image is in it when the
+    /// shown image swaps. Reading starts the span over, so the page reads it
+    /// at each re-upload, before the view.
+    pub fn field_vram_take_rows(&mut self) -> Vec<u32> {
+        let captured = self
+            .battle_intro
+            .as_ref()
+            .is_some_and(|i| i.captured_vram().is_some());
+        let swapped = std::mem::take(&mut self.field_vram_full)
+            || std::mem::replace(&mut self.field_vram_rows_captured, captured) != captured;
+        // Both spans start over on every read: the one not shown now is
+        // re-sent whole when it is shown again (a swap).
+        let page = self
+            .battle_intro
+            .as_mut()
+            .and_then(|i| i.take_captured_touched_rows());
+        let scene = self
+            .scene_host
+            .host_mut()
+            .and_then(|h| h.resources.as_mut())
+            .and_then(|r| r.vram.take_touched_rows());
+        let (lo, hi) = if swapped {
+            (0, psx_tim::VRAM_HEIGHT)
+        } else {
+            match if captured { page } else { scene } {
+                Some(span) => span,
+                None => return Vec::new(),
+            }
+        };
+        vec![lo as u32, hi as u32]
+    }
+
+    /// Rows `[lo, hi)` of [`Self::field_vram_view`], whole rows of 2048 bytes:
+    /// the span [`Self::field_vram_take_rows`] names. A view of the engine's
+    /// own image, valid until the next call into the engine.
+    pub fn field_vram_rows_view(&self, lo: u32, hi: u32) -> js_sys::Uint8Array {
+        let bytes: &[u8] = match self.battle_intro.as_ref().and_then(|i| i.captured_vram()) {
+            Some(page) => page.as_bytes(),
+            None => self.res().map(|r| r.vram.as_bytes()).unwrap_or(&[]),
+        };
+        let row = psx_tim::VRAM_WIDTH * 2;
+        let end = (hi as usize * row).min(bytes.len());
+        let start = (lo as usize * row).min(end);
+        // SAFETY: as `field_vram_view`.
+        unsafe { js_sys::Uint8Array::view(&bytes[start..end]) }
+    }
+
+    /// The battle intro's captured page came or went: the image the view
+    /// shows swapped, so the next re-upload takes every row.
+    pub(crate) fn mark_field_vram_swapped(&mut self) {
+        self.field_vram_dirty = true;
+        self.field_vram_full = true;
+    }
+
     /// `{"pack_count", "placements", "terrain", "ground_quads"}` for the status
     /// line; `null` before a scene is entered.
     pub fn field_status_json(&self) -> String {

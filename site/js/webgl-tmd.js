@@ -633,7 +633,12 @@ class TmdRenderer {
     this.indexCount = 0;
   }
 
-  uploadVram(bytes) {
+  /* `owner` names the source a later uploadVramRows may diff against: the
+   * play page's field re-upload passes 'field'; every other caller none, so
+   * a row upload after any other upload (a battle page, a minigame venue)
+   * falls back to a whole one. */
+  uploadVram(bytes, owner) {
+    this._vramOwner = owner || null;
     const gl = this.gl;
     /* bytes is a Uint8Array of 1024*512*2 = 1,048,576. View as Uint16Array. */
     if (bytes.byteLength !== VRAM_W * VRAM_H * 2) {
@@ -679,6 +684,41 @@ class TmdRenderer {
         runStart = -1;
       }
     }
+  }
+
+  /* Rows `y0..` of the VRAM image (whole 1024-word rows) from the source
+   * `owner` last sent through uploadVram: diffs those rows only against the
+   * kept contents and sends the runs that differ. The caller vouches that
+   * no other row moved since. Returns false, sending nothing, when the kept
+   * contents are not that source's: the caller then uploads the whole image. */
+  uploadVramRows(bytes, y0, owner) {
+    const shadow = this._vramShadow;
+    if (!shadow || !owner || this._vramOwner !== owner) return false;
+    const gl = this.gl;
+    const u16 = new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
+    const rows = Math.min((u16.length / VRAM_W) | 0, VRAM_H - y0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    let runStart = -1;
+    for (let r = 0; r <= rows; r++) {
+      let differs = false;
+      if (r < rows) {
+        const start = r * VRAM_W, at = (y0 + r) * VRAM_W;
+        for (let i = 0; i < VRAM_W; i++) {
+          if (u16[start + i] !== shadow[at + i]) { differs = true; break; }
+        }
+      }
+      if (differs) {
+        if (runStart < 0) runStart = r;
+      } else if (runStart >= 0) {
+        const off = runStart * VRAM_W, h = r - runStart;
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y0 + runStart, VRAM_W, h,
+          gl.RED_INTEGER, gl.UNSIGNED_SHORT, u16, off);
+        shadow.set(u16.subarray(off, off + h * VRAM_W), (y0 + runStart) * VRAM_W);
+        runStart = -1;
+      }
+    }
+    return true;
   }
 
   /* Return the AABB this renderer computed for an uploaded scene mesh.

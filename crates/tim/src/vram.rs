@@ -86,6 +86,10 @@ pub struct Vram {
     /// word of four index-0 texels, the transparent background of every
     /// caption TIM - and [`Self::underlay`] must not treat it as a hole.
     written: Vec<u64>,
+    /// The rows `[lo, hi)` a write has touched since the last
+    /// [`Self::take_touched_rows`]: a host that mirrors this VRAM on the GPU
+    /// re-sends only those rows. A fresh VRAM counts every row as touched.
+    touched: (u16, u16),
 }
 
 impl Default for Vram {
@@ -100,6 +104,25 @@ impl Vram {
         Self {
             pixels: vec![0u16; VRAM_PIXELS],
             written: vec![0u64; VRAM_PIXELS.div_ceil(64)],
+            touched: (0, VRAM_HEIGHT as u16),
+        }
+    }
+
+    /// The rows `[lo, hi)` any write has touched since the last call, which
+    /// starts the span over; `None` when nothing was written. Every write
+    /// path widens it (row-granular and conservative: a clipped or
+    /// value-preserving write still counts its rows), so a mirror holding
+    /// this VRAM as of the last call differs from it in these rows only.
+    pub fn take_touched_rows(&mut self) -> Option<(usize, usize)> {
+        let (lo, hi) = std::mem::replace(&mut self.touched, (VRAM_HEIGHT as u16, 0));
+        (lo < hi).then_some((lo as usize, hi as usize))
+    }
+
+    fn touch_rows(&mut self, y: usize, h: usize) {
+        let lo = y.min(VRAM_HEIGHT) as u16;
+        let hi = (y + h).min(VRAM_HEIGHT) as u16;
+        if lo < hi {
+            self.touched = (self.touched.0.min(lo), self.touched.1.max(hi));
         }
     }
 
@@ -258,6 +281,7 @@ impl Vram {
     /// ending scenes' credit caption TIMs (`(320, 416)` 40x32 in
     /// `edteien`), where retail's VRAM holds clean zeros.
     pub fn underlay(&mut self, base: &Vram) {
+        self.touch_rows(0, VRAM_HEIGHT);
         for (i, (dst, &src)) in self.pixels.iter_mut().zip(base.pixels.iter()).enumerate() {
             let (word, bit) = (i / 64, 1u64 << (i % 64));
             if self.written[word] & bit == 0 {
@@ -311,6 +335,7 @@ impl Vram {
     /// Write `w * h` 16-bit words into VRAM starting at `(x, y)`.
     /// Pixels falling outside `[0..VRAM_WIDTH) × [0..VRAM_HEIGHT)` are skipped.
     fn write_words(&mut self, x: u16, y: u16, w: u16, h: u16, src: &[u16]) {
+        self.touch_rows(y as usize, h as usize);
         let x0 = x as usize;
         let y0 = y as usize;
         for row in 0..h as usize {
@@ -337,6 +362,7 @@ impl Vram {
     /// scene-pack TIMs share the same CLUT row but each only populates a
     /// subset of the 16-color slots.
     fn write_words_merge_zeros(&mut self, x: u16, y: u16, w: u16, h: u16, src: &[u16]) {
+        self.touch_rows(y as usize, h as usize);
         let x0 = x as usize;
         let y0 = y as usize;
         for row in 0..h as usize {

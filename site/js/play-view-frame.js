@@ -297,10 +297,17 @@
        * really changed (the take call clears the engine-side flag). Guarded
        * so a cached wasm bundle predating the export still runs statically. */
       if (typeof rt.field_vram_take_dirty === 'function' && rt.field_vram_take_dirty()) {
-        /* A view of the engine's own image where the bundle has one: no
-         * megabyte copied onto the JS heap per CLUT step. */
-        this.renderer.uploadVram(typeof rt.field_vram_view === 'function'
-          ? rt.field_vram_view() : rt.field_vram_bytes());
+        /* Only the rows a write touched since the last re-upload, where the
+         * texture still holds that upload; else the whole image, as a view
+         * of the engine's own where the bundle has one (no megabyte copied
+         * onto the JS heap per CLUT step). */
+        const rows = typeof rt.field_vram_take_rows === 'function' ? rt.field_vram_take_rows() : null;
+        const some = rows && rows.length === 2;
+        if (!(rows && this.renderer.uploadVramRows && this.renderer.uploadVramRows(
+          some ? rt.field_vram_rows_view(rows[0], rows[1]) : new Uint8Array(0), some ? rows[0] : 0, 'field'))) {
+          this.renderer.uploadVram(typeof rt.field_vram_view === 'function'
+            ? rt.field_vram_view() : rt.field_vram_bytes(), 'field');
+        }
       }
       /* VDF vertex morphs: env-pack meshes whose morph deltas moved this
        * tick (retail-armed ambient parts + the scene-entry pulse) get just
