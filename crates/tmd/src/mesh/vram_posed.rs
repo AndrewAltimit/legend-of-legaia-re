@@ -150,21 +150,34 @@ fn tmd_to_vram_mesh_posed_placed(
     place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
 ) -> (super::VramMesh, Vec<Option<super::LitVertex>>) {
     const A2R: f32 = std::f32::consts::TAU / 4096.0;
-    // Sized once for what a body emits (four corners and six indices a
-    // primitive at most), so a body posed every frame does not regrow six
-    // lists. The header's count is only a hint, kept within what the section's
-    // bytes can hold.
-    let prims: usize = tmd
+    // Sized once for what a body emits (a textured primitive's corners, and
+    // three indices a triangle), from a walk of the group headers that
+    // allocates nothing, so a body posed every frame does not regrow six lists.
+    let (corners, tris) = tmd
         .objects
         .iter()
-        .map(|o| (o.header.n_primitive as usize).min(o.primitives_byte_size / 8))
-        .sum();
-    let mut positions = Vec::with_capacity(prims * 4);
-    let mut uvs = Vec::with_capacity(prims * 4);
-    let mut cba_tsb = Vec::with_capacity(prims * 4);
-    let mut colors = Vec::with_capacity(prims * 4);
-    let mut indices = Vec::with_capacity(prims * 6);
-    let mut lit = Vec::with_capacity(prims * 4);
+        .flat_map(|o| {
+            legaia_prims::group_headers_lenient_iter(
+                buf,
+                o.primitives_byte_offset,
+                o.primitives_byte_size,
+            )
+        })
+        .filter(|h| {
+            crate::descriptor::Descriptor::for_flags(h.flags)
+                .is_some_and(|d| d.packet_shape.is_textured())
+        })
+        .fold((0usize, 0usize), |(c, t), h| {
+            let n = h.count as usize;
+            let v = h.n_vertices();
+            (c + n * v, t + n * if v == 4 { 2 } else { 1 })
+        });
+    let mut positions = Vec::with_capacity(corners);
+    let mut uvs = Vec::with_capacity(corners);
+    let mut cba_tsb = Vec::with_capacity(corners);
+    let mut colors = Vec::with_capacity(corners);
+    let mut indices = Vec::with_capacity(tris * 3);
+    let mut lit = Vec::with_capacity(corners);
 
     for (o_idx, o) in tmd.objects.iter().enumerate() {
         let (bone_pos, trig) = match bone_offsets.get(o_idx) {
