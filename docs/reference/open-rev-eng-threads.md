@@ -127,7 +127,7 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 | What is left of Koru's Gigaton Press film? | open (narrowed to the frame span) | Every cue is in place and `0x6E` reads `1.000`; arm 4 under the module's line runs `297` engine ticks against `349` retail vsyncs. Grade `capture`. | The per-fight offset of the first row, which the line's frames carry ([write-up](#koru-gigaton-presss-arm-4)). |
 | What is left of the battle camera against retail? | open (measured) | The residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit. Grade `capture`. | The frame-cost rows above; no director is open ([write-up](#the-battle-camera-against-retail)). |
 | What holds Seru arms low on every film seat? | open (narrowed) | Three arms read low on retail's steps: Terra's arm 10, Ozma's arms 7 to 9 and Theeder's first sweep frame. Grade `capture`. | A part-for-part read of each arm against a `--retail-parts` recording ([write-up](#seru-arms-low-on-retails-steps)). |
-| In what order does a fight's opening draw `rand()`? | open (narrowed to the first pass's step) | Three parts are laws: the stage loader's words stand behind the discards of the passes ahead of it, the initiative seeder runs at the round start, and a back attack's on the pass its intro timer expires; with them `rim_elm_queen_bee_battle` draws site for site through its first round. How many discards precede the loader is the step battle init's frame leaves (`2`, `4`, `1` on the filmed entries), which the engine does not price. Grade `disassembly` + `capture`. | A price for the battle intro's frames and battle init's one measured frame, then the opening's passes priced ([write-up](#the-battle-openings-rand-order)). |
+| In what order does a fight's opening draw `rand()`? | open (narrowed to the intro's own work on its last frame) | Three parts are laws the engine runs (the loader's words behind the opening passes' discards, the initiative seeder at the round start, a back attack's round on the intro timer's expiry). The discards ahead of the loader count the first pass's step, which the intro's completion frame leaves: its track attach is priced from the disassembly, its intro work from the films, and the three filmed entries open on retail's step. Grade `disassembly` + `capture`. | A price of the intro styles' last frames from their emitters' work, and the Queen Bee's sound set read off a state inside its intro ([write-up](#the-battle-openings-rand-order)). |
 | What does the `"ME"` reader cost on a console's timing? | partial (rate modelled) | On PCSX-Redux the reader runs `2.275` cycles an instruction; on a console's and Mednafen's timing it runs out of the instruction cache at `1.165`, the retail interpreter's console clock (Mednafen's cache and load model) over every `readef.DAT` entry. Five Mednafen commit passes read `11` to `50` hblanks over that decode. Grade `capture`. | What the rest of a Mednafen commit pass spends ([write-up](#the-me-readers-rate-on-a-consoles-timing)). |
 
 ### The frame step's per-fight offset
@@ -269,34 +269,35 @@ Every pass sits over the modelled decode, by `11` to `50` hblanks, and the same 
 
 ### The battle opening's rand order
 
-**Known.** Three parts of the order come from the disassembly, and each is exact on `rim_elm_queen_bee_battle`'s `--rand-callers` recording ([walk film](../tooling/walk-film.md)):
+**Known.** Three parts of the order come from the disassembly, and the engine runs them (`WorldToggles::battle_opening_rand_order`, on):
 
 - the stage loader `FUN_800513F0` runs on the frame driver's first pass at entry counter `0x84` or more (`sltiu v0,a0,0x84` at `0x80046F04`, `jal 0x800513f0` at `0x80046F74`), behind that pass's discarded draw (`0x80046D2C`), so the idle phases and the formation roll take the words after every opening pass's discard;
 - the initiative seeder `FUN_801DA780` runs from the flow's round start (state `0x14`, `jal 0x801da780` at `0x801D0ED8`), behind the sweep and the name hold, not at battle entry;
 - a back attack's round starts on the pass its intro timer expires (state `0x0B`'s `ctx[+0x290] == 1` arm, `0x801D0E78..0x801D0E8C`), where a plain open stores `0x14` and seeds a pass later.
 
-Ported together, the three draw the Queen Bee's stream site for site from the species order (vsync `233`) through the round start (`545`) and its first round's picks to vsync `615`, where a later, unrelated draw parts.
-Without them the engine stands on the same words (the counts cancel at the first steady pass) but deals them to other sites: the loader's words go to the discards and the initiative keys are rolled at entry off the loader's. Grade `disassembly` + `capture`.
+How many discards precede the loader is the step of the sweep's first pass: `5` on a step of `1`, `4` on `2`, `2` on `4` (`entry_stage_load_pass`). That step is the one the intro's completion frame leaves in `0x1F800393`. The intro tick stores mode `0x14` on that frame and, for a sound set of `0` or more, attaches the bundle its phase 2 read (`FUN_8001E54C(5, ..)` and `FUN_80026478`, `0x801CF8FC..0x801CF930`); the game-mode transition `FUN_80016230` then zeroes the cost ring and leaves the step byte alone. The attach walks the bundle's chunk chain and copies its header and score chunks a byte at a time (`FUN_8001A8B0`, six instructions and two accesses a byte, `14` PCSX-Redux cycles), and the bodies go to the SPU by DMA.
+On the retail interpreter (`crates/retail-exec`, resumed from `noaru_field_card_walk` on its walked pad), the completion frame of the `noaru` random fight reads `224` hblanks: `126.9` in the completion arm, `117.2` of them the copies of bundle `0x36F`'s `17964` header and score bytes, and the rest the intro's own work, as its last whole frame reads `108`. PCSX-Redux reads `233` and `110`. Grade `disassembly` + `capture`.
 
-The opening's passes are frames retail's pacer `FUN_80016B6C` measures like any other, and the engine prices them (`World::stage_pass_frame_cost` under `BattleState::round_open_pending`).
-The passes ahead of the stage load cost the frame driver's bare work, `95..98` hblanks on every film (`ENTRY_PRE_LOAD_PASS_COST`), and run at step `1`; from the loader's pass the census prices them.
-Retail's full-party openings read `15` passes at `549..617` hblanks, one near `500`, then `289..316`, so the ring holds step `3` for about thirty passes after the load; the census reads `590`, one at `512`, then `331`.
-The passes from the loader to the round start then match retail's count on all three entries (`63` on `vozz_genesis_tree_songi` and the walked `noaru` fight, `91` on the Queen Bee). Unpriced, the opening ran on the default step `2` and reached `songi`'s round start `15` passes late. Grade `capture`.
+The engine prices the frame as the attach (`frame_clock::battle_bundle_attach_cost`, the copied bytes of each battle bundle pinned against the disc) plus the intro's own work by style, a capture constant (`frame_clock::intro_completion_work`), and opens the sweep on the step it reads (`World::seat_opening_first_step`):
 
-What is left is the step the sweep opens on. Battle init's mode `0x14` runs one measured frame, the transition `FUN_80016230` then zeroes the ring, and the step that frame leaves in `0x1F800393` is the first pass's: it counts the discards ahead of the loader (`4`, `2` and `5` on the three entries with a `rand()` column). The walk films with a step column read:
+| Entry | Intro style | Bundle | Retail frame | Engine price | First step |
+|---|---|---|---|---|---|
+| `rim_elm_queen_bee_battle` | tile shatter, sub-style `2` | `0x36F + 4` | `437` | `437` | `2` |
+| `vozz_genesis_tree_songi` | spin-up | `0x370` | the clamp | `753` | `4` |
+| `noaru_field_card_walk` (random fight) | tile shatter, sub-style `0` | `0x36F` | `233` | `236` | `1` |
+| `karisto_fight` (random fight) | tile shatter | `0x36F` | `237`, `238` | `236` | `1` |
+| a `map01` random fight | tile shatter | `0x36F` | `239` | `236` | `1` |
 
-| Entry | Intro's last frame | Mode `0x14` frame | First step |
-|---|---|---|---|
-| `rim_elm_queen_bee_battle` | `178` | `437` | `2` |
-| `vozz_genesis_tree_songi` | `575` | the clamp `0x2BC` | `4` |
-| `noaru_field_card_walk` (random fight) | `110` | `233` | `1` |
-| `karisto_fight` (random fight, two recordings) | `104` | `237`, `238` | `1` |
-| a `map01` random fight | `106` | `239` | `1` |
+With the step and the three parts in, the Queen Bee's `--rand-callers` recording draws site for site from the species order (vsync `233`) through the round start (`545`) and its first round's picks to vsync `615` (`167` draws, `9` with the parts lowered), where a later, unrelated draw parts; the walk film's rand ratchet reads `8` of `10` (`4`). The `noaru` fight deals its five discards, the loader's five words and the round start's three initiative rolls to retail's sites, in retail's order. The opening's passes are priced as before (`World::stage_pass_frame_cost`), and the passes from the loader to the round start match retail's count on all three. Grade `disassembly` + `capture`.
 
-The engine prices neither the intro's frames nor battle init's, and opens every fight on `2`, which is retail's for the Queen Bee alone. The walked random fights stand `1` to `7` hblanks under the `0xF0` rung, so the price has to hold to a few hblanks there.
-With the opening priced, the whole difference on `songi` and `noaru` is this step: the engine draws two discards more than retail ahead of `songi`'s loader and one fewer ahead of `noaru`'s. Grade `capture`.
+**Residuals.**
 
-**Next step.** Price the battle intro's frames per style and battle init's measured frame, and read the first step off them on the six entries above; then land the three parts, scoring the Queen Bee, `songi` and the `noaru` fight draw for draw.
+- The intro's own work on its last frame is measured, not priced: `109` for the shatter's sub-styles `0` / `1` (three films, `106..112`), `217` for its sub-style `2` (the Queen Bee alone, `39` over its last whole frame) and `575` for the spin-up (Songi alone, whose frame clamps). The scatter, the curtain and the swirl have no filmed opening, and a fight behind one opens on the old step `2`. The random fights stand `1` to `7` hblanks under the `0xF0` rung, so the shatter's price has to hold to a few hblanks there.
+- The Queen Bee's price stands on sound set `4`, which the ambush record stores ahead of the intro in the engine's walk (op `0x35` sub-op `7`); set `0` would leave the frame `310` hblanks of intro work. The library's in-battle Queen Bee state (`battle_town01_queen_bee_strike`) holds set `0`, and the walk's own recording carries no sound-set column, so which of the two retail's intro read is not pinned; it moves no step (`2` either way).
+- `vozz_genesis_tree_songi` opens on retail's step and deals its two discards ahead of the loader, but its words cannot be scored site for site: retail draws `84` words at the mode-`8` store (vsync `1854`) that the engine draws none of, so every battle word stands `84` along the stream from retail's. That is the field's last frame before the intro, not the opening.
+- The engine's fight opens at once where retail's stands on the battle load (mode `0x15`, `29` to `36` vsyncs with no pacer pass), so the opening's words land on retail's sites but not on retail's vsyncs.
+
+**Next step.** A PCSX-Redux probe of each style's completion frame with `--cd-trace` marks on the attach (`0x8001E54C`) and the style tick, to price the intro's work off its emitter's live records; and a state saved inside the Queen Bee's intro, to read its sound set.
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 

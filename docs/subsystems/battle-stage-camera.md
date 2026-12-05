@@ -963,8 +963,18 @@ vsync at a time (`autorun_battle_intro_rand.lua`) reads the counter `0x80`, `0x8
 `0x83`, `0x84`, the loader's pass, `0x85`, and from there `+3` a pass; both
 PCSX-Redux openings stand on `0x97` at `TR (0, 2384, 5696)`, a whole number of
 steps past `0x85` on a step of `2` and on a step of `3`. Port:
-`BattleCamera::entry_sweep_opening_step` (`ENTRY_FIRST_PASS_STEP`,
-`ENTRY_MEASURED_FROM`); the stage colour ramp takes the same step on those passes.
+`BattleCamera::entry_sweep_opening_step` (`ENTRY_MEASURED_FROM`); the stage colour
+ramp takes the same step on those passes.
+The first pass's step is the one the intro's completion frame left in `0x1F800393`:
+that frame carries the completion arm's attach of the battle track
+(`FUN_8001E54C(5, ..)`, `0x801CF91C..0x801CF930`), whose byte copies of the bundle's
+header and score (`FUN_8001A8B0`, `14` cycles a byte) dominate it. The port prices the
+frame from the intro's style and the bundle its phase 2 read
+(`World::seat_opening_first_step`, `frame_clock::intro_completion_frame_cost`) and
+opens the sweep on its step (`BattleCamera::set_entry_first_step`): `2` on the Queen
+Bee, `4` on `vozz_genesis_tree_songi` and `1` on the walked random fights, as retail
+does. A fight no priced intro led into opens on `ENTRY_FIRST_PASS_STEP` (`2`)
+([open thread](../reference/open-rev-eng-threads.md#the-battle-openings-rand-order)).
 The pacer prices the sweep's passes and the name hold's as it does every frame: the
 ones ahead of the loader read `95..98` hblanks on every filmed opening, and a full
 party's first fifteen after it `549..617`, so its ring holds step `3` for about thirty
