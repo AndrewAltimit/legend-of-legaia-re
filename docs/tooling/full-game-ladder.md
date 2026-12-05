@@ -2359,7 +2359,7 @@ the seated tier places the player by definition.
 |---|---|
 | `examine_seat`, `examine_face` | An examined prop with no seat the walk reaches: the player is placed on a seat and turned to it. |
 | `touch_seat` | A touched prop with no side the walk reaches: the player is placed beside it. |
-| `examine_far` | An examined prop in a scene that rolls encounters whose seats all lie beyond sixteen tiles of planned path, placed as above: the beats pass plays props retail left alone (`dolk`'s Lightning Gate rooms), and walking a lone member to them across a rolling castle wiped it reload after reload. A touched prop (a door, a lift) is walked to however far it stands. |
+| `examine_far`, `touch_far` | A prop in a scene that rolls encounters whose seats all lie beyond sixteen tiles of planned path, placed as above: the beats pass plays props retail left alone (`dolk`'s Lightning Gate rooms), and walking a lone member to them across a rolling castle wiped it reload after reload. A party of two or more walks to a touched prop (a door, a lift) however far it stands. |
 | `box_face` | A placed box talk (`talk_from_box`) whose facing was set by hand, where no pad lean from any of the box's stands opened the talk. |
 | `restore_xz` | The player put back where it stood after a placed interaction, or after a box lean that its pad step back did not return. A give-back to where the player already stands moves nobody and is not counted. |
 | `run_switch` | The Field Move switch, where the pause menu's Options screen did not take it. |
@@ -2371,9 +2371,9 @@ The pad hand plays examines, touches and box talks on the pad (walked props,
 the measured configuration; `LEGAIA_FGL_PAD_PROPS=0` places the player
 instead): the hand walks to each seat in the seated tier's order of sides, leans in
 until the probe lands, turns to an interact-class door before its tap, and
-places the player only where no seat is in reach (for an examine in a
-scene that rolls encounters, within sixteen tiles of planned path; a door
-or a lift is walked to however far it stands). A box talk's lean that
+places the player only where no seat is in reach (in a scene that rolls
+encounters, within sixteen tiles of planned path, save that a party of two
+or more walks to a door or a lift however far it stands). A box talk's lean that
 leaves the box by a few units steps back on the pad toward where it stood,
 pressing on any axis it is off by at all: the walk's own lean has a 16-unit
 dead zone, and the `rayman` gate guards' and `doman` intercom's leans,

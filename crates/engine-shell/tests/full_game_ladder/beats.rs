@@ -1599,9 +1599,11 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         sides.into_iter().map(|d| (d, false)).collect()
     };
     let mut pad_reached = false;
+    let mut far = false;
     let mut whys: Vec<String> = Vec::new();
     // A side walk that a script on the way carried off refuses the
-    // placement ([`unwalkable_placement_refused`]): `balden`'s lift at (97, 9)
+    // placement, unless some side was only far
+    // ([`unwalkable_placement_refused`]): `balden`'s lift at (97, 9)
     // carries a walker on its own side to (29, 16), and the one side that
     // does not, (96, 9), is walled off.
     // Whether a script on the way carried some seat's walk off.
@@ -1614,7 +1616,7 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         if !try_pad && pad_hand() && (pad_reached || shortcuts_refused() || !walking(session)) {
             break;
         }
-        if !try_pad && pad_hand() && carried && unwalkable_placement_refused() {
+        if !try_pad && pad_hand() && carried && !far && unwalkable_placement_refused() {
             refuse_placement(format_args!(
                 "touch in {} for {anchor:?}: {}",
                 scene_name(session),
@@ -1624,13 +1626,22 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         }
         if try_pad {
             match prop_seat_reach(session, (sx, sz)) {
+                SeatReach::Walk => {}
                 // A touched prop is a door or a lift, the way on, and a
-                // player walks to it however far it stands: `balden`'s lift
+                // party walks to it however far it stands: `balden`'s lift
                 // at (29, 19), which raises `0x52D` and rides to (97, 11),
                 // stands some ninety tiles of rolling mine from where the
                 // party comes in, and was placed (`touch_far`) on every
-                // stream.
-                SeatReach::Walk | SeatReach::Far => {}
+                // stream. A lone member still is placed: part B's
+                // `rim_elm_restored -> ravine` seeds a 221-HP Vahn in
+                // `dolk`, and walked to the doors at (97, 117) and
+                // (110, 117) he wiped on every attempt.
+                SeatReach::Far if session.host.world.party.party_count > 1 => {}
+                SeatReach::Far => {
+                    far = true;
+                    whys.push(format!("{:?} far", (sx, sz)));
+                    continue;
+                }
                 SeatReach::Unreachable => {
                     whys.push(format!("{:?} unreachable", (sx, sz)));
                     continue;
@@ -1663,7 +1674,7 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         pad_reached |= by_pad;
         if !by_pad {
             session.host.world.seat_player_at_tile(sx as u8, sz as u8);
-            shortcut("touch_seat");
+            shortcut(if far { "touch_far" } else { "touch_seat" });
             if shortcut_sites_on() {
                 eprintln!(
                     "      [placed] touch in {} for {anchor:?} on {:?} from {back:?}: {}",
