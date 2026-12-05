@@ -1488,7 +1488,7 @@ Sub-id → overlay dispatch (init VAs are entries in the loaded overlay at slot-
 | 2 | `0x801CEE80` | 0974 | 7-sector dev module `OTHER3`: a BGM sound test ([dev modules](../reference/functions/minigames-debug.md#dev-modules-other2--other3-prot-0973--0974)) |
 | 3 | `0x801CEC94` | 0975 | **Casino slot machine** (dev `other4`; the documented reel-SM overlay - `FUN_801CF0D8`/`FUN_801D13E8` land on prologues in this entry, and the `"insert 3 coins"` / `"game_coin %d"` help text sits inside the runtime slice; see [`minigame-slot-machine.md`](minigame-slot-machine.md)) |
 | 4 | `0x801CF00C` | 0976 | Baka Fighter (dev `other5`; live-confirmed - the mode-24 entry capture holds `_DAT_8007BA34 = 4`, `autorun_minigame_overlay_capture.lua`) |
-| 5 | `0x801CEA6C` | 0977 | Monster-roster minigame (dev `other6`; arena monster-name table - NOT the Muscle Dome SM, whose `FUN_801D0748` does not land in this image) |
+| 5 | `0x801CEA6C` | 0977 | Muscle Dome contest hub (dev `other6`; course ladder, monster roster and settlement - [`minigame-muscle-dome.md`](minigame-muscle-dome.md); the dome's command-screen SM `FUN_801D0748` is not in this image) |
 | 6 | `0x801CEF54` | 0980 | Noa dance rhythm minigame (Disco King) |
 
 **These VAs alias.** Every sub-id loads into the *same* slot-A base
