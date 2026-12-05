@@ -3601,6 +3601,43 @@ word, not a wrong voice. A film
 that starts on a granted flee (`--run-away`) has no strike to pair its cues on,
 and its cue score is not meaningful.
 
+### The battle-end ratchet
+
+The set is held to
+[`battle-end-baseline.json`](../../scripts/ci/battle-end-baseline.json), and the
+[full gate](build-and-test-speed.md#the-full-gate) runs it as `battle-end-films`:
+
+```bash
+scripts/ci/battle-end-films.py --gate --out target/battle-end   # engine side against the cached recordings, then the check
+scripts/ci/battle-end-films.py --out <dir> --check              # a filmed directory against the baseline
+scripts/ci/battle-end-films.py --out <dir> --propose /tmp/be.json
+scripts/ci/battle-end-films.py --self-test
+```
+
+`--gate` names each film's recording under
+`captures/film-retail/_w69-battle-end/<film>/retail` (`--cache` names another
+directory), films the engine side only and checks the result; it prints
+`[skip]` when none of the recordings is on the machine and fails when only some
+are. A film's row is its cue score, matched cues and image mean; a battle-end
+state's row is whether the engine reached it, the gap `|engine ticks - retail
+vsyncs|`, whether the two `rand()` words agree where it opens, and its image
+mean. A state a film enters twice (the wipe's end gate on either side of the
+loss window) keeps a row an entry, the second keyed `_2`. The lengths, the
+reach and the `rand()` word are the same from run to run and move only when a
+law does, so a fall fails outright; the image means are also the same from run
+to run but move a little with any engine change, so they fail only past a
+`0.002` fall.
+
+The check owes every film of the set. A film with no report, a baselined state
+it never reaches, or a report scored against another recording than the
+baseline's (a digest of the retail `end.csv`) fails rather than passing on an
+empty measurement. `--propose` writes a candidate, each row at the better of
+baseline and measurement, and `--bless` writes the same into the committed
+file; a lower value needs a
+[`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry
+([ratchet integrity](ratchet-integrity.md)). The flee film's cue row is held at
+the `0` it reads, for the reason above.
+
 ## Puera's yellow ease
 
 The `s94` film (Puera's Dream Illusion from `party_basic_attack_vs_gobu_gobu`)

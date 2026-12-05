@@ -154,7 +154,7 @@ Two stretches are left out of the pairing. What the field init does inside its l
 
 A film paged with a Cross mash reads a dialogue's pace as well as its sound: a box the engine closes a few vsyncs sooner takes the mash's earlier press, so the offset of every cue behind it steps by the mash period. Read a boxed film's cue order and count first, and its offsets against the last box.
 
-[`film-sets/field-sound.txt`](../../scripts/ci/film-sets/field-sound.txt) names the set and [`field-sound-films.py`](../../scripts/ci/field-sound-films.py) runs it, the retail side cached under `captures/film-retail/field-sound/`. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (`close`, `stop`, `attach`, `key`), the script-side ones (`word`, `swap`, `side`, `ack`) and the emitter's (`amb_on`, `amb_off`) the same way.
+[`film-sets/field-sound.txt`](../../scripts/ci/film-sets/field-sound.txt) names the set and [`field-sound-films.py`](../../scripts/ci/field-sound-films.py) runs it, the retail side cached under `captures/film-retail/_w69-field-sound/`. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (`close`, `stop`, `attach`, `key`), the script-side ones (`word`, `swap`, `side`, `ack`) and the emitter's (`amb_on`, `amb_off`) the same way.
 
 What the set shows:
 
@@ -304,6 +304,37 @@ A film seats a turn the state holds in flight as far along as retail's (`RetailO
 A film replays retail's pad, and retail's menu accept opens the menu on Select as on Triangle (`FUN_801D01B0`, `0x801D0258..0x801D0284`); the hosts leave Select to their settings chord, so the film's session takes retail's mask (`RETAIL_MENU_BUTTONS`; `LEGAIA_RC_NO_SELECT_MENU=1` keeps the hosts').
 A shop or prize-counter state opens its screen on a menu-overlay runtime the film keeps and steps as a play host does: the field frozen under a suspending screen, the pad pumped for the screen's edges, a screen the field VM opens taking its first step on no edge. A shop state's screen is settled past its fade and the menu overlay's load hold before the film's first vsync, as retail's film opens on the settled screen; its blips go to the film's `cues` column.
 Harness seats; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone. The `conc` menu film opened on Select reads `0` camera and position rows off (`556` before), the `retock` shop film `0` (`336`) with its seven cues paired. The pause menu's own blips are a host's; the film's column carries them by the hosts' rule (above).
+
+## The field sound ratchet
+
+The sound set is held to
+[`field-sound-baseline.json`](../../scripts/ci/field-sound-baseline.json), and the
+[full gate](build-and-test-speed.md#the-full-gate) runs it as `field-sound-films`:
+
+```bash
+scripts/ci/field-sound-films.py --check --out target/field-sound   # engine side against the cache, then the baseline
+scripts/ci/field-sound-films.py --propose /tmp/fs.json             # a candidate baseline
+scripts/ci/field-sound-films.py --self-test
+```
+
+A film's row has four groups, the table's columns: `cues` (the ring's pushes),
+`heard` (`close`, `stop`, `attach`, `key`), `word` (`word`, `swap`, `side`,
+`ack`) and `emitter` (`amb_on`, `amb_off`). Each holds the edges retail made,
+how many the engine paired (`paired`, which may not fall), the widest offset of
+a pair in vsyncs and the edges the engine makes alone (`widest` and
+`engine_only`, which may not rise). The films run headless, `--jobs` at once, and
+read the same from run to run.
+
+`--check` never records, and it owes every film of the set: a film with no
+cached recording or no engine film, an engine film shorter than the set's
+length, one that never reaches a scene the retail film reaches (retail's scene
+sequence must sit inside the engine's), or one scored against another recording
+than the baseline's (a digest of the retail `walk_film.csv`) fails. It prints
+`[skip]` when no recording of the set is on the machine. `--propose` writes a
+candidate, each group at the better of baseline and measurement, and `--bless`
+writes the same into the committed file; a lower value needs a
+[`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry
+([ratchet integrity](ratchet-integrity.md)).
 
 ## The rand ratchet
 

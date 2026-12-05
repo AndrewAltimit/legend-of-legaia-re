@@ -43,7 +43,7 @@
   </table>
   </div>
   <p>Both sides write headings in retail&rsquo;s space, so they compare directly (modulo <code>4096</code>: retail keeps an unwrapped word where the engine&rsquo;s is the same angle). The player&rsquo;s row once carried the engine&rsquo;s own word, half a turn round, and every film&rsquo;s player read <code>2048</code> off retail&rsquo;s while facing the same way.</p>
-  <p>The film itself is a report: it prints what differs and fails nothing. Two gates stand on its recordings, <a href="#the-rand-ratchet">the rand ratchet</a> and <a href="#the-frame-cost-gates">the frame-cost gates</a>.</p>
+  <p>The film itself is a report: it prints what differs and fails nothing. Three gates stand on its recordings, <a href="#the-field-sound-ratchet">the field sound ratchet</a>, <a href="#the-rand-ratchet">the rand ratchet</a> and <a href="#the-frame-cost-gates">the frame-cost gates</a>.</p>
 
   <h3 id="terms">Words this page uses</h3>
   <dl class="kv terms">
@@ -419,7 +419,7 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
     <li><strong>A Cross mash reads a dialogue&rsquo;s pace too.</strong> A box the engine closes a few vsyncs sooner takes the mash&rsquo;s earlier press, so every cue behind it steps by the mash period. Read a boxed film&rsquo;s cue order and count first.</li>
   </ul>
   <h3 id="music-set">The film set</h3>
-  <p><code>scripts/ci/film-sets/field-sound.txt</code> names the set and <code>field-sound-films.py</code> runs it, the retail side cached under <code>captures/film-retail/field-sound/</code>. Its table is one row a film: the cue pushes, then the heard edges (<code>close</code>, <code>attach</code>, <code>key</code>) and the script-side ones (<code>word</code>, <code>swap</code>, <code>side</code>, <code>ack</code>), each as retail&rsquo;s count, paired, widest offset, retail-only and engine-only.</p>
+  <p><code>scripts/ci/film-sets/field-sound.txt</code> names the set and <code>field-sound-films.py</code> runs it, the retail side cached under <code>captures/film-retail/_w69-field-sound/</code>. Its table is one row a film: the cue pushes, then the heard edges (<code>close</code>, <code>attach</code>, <code>key</code>) and the script-side ones (<code>word</code>, <code>swap</code>, <code>side</code>, <code>ack</code>), each as retail&rsquo;s count, paired, widest offset, retail-only and engine-only.</p>
   <ul class="bullets">
     <li><strong>A committed swap plays three passes after its commit.</strong> <code>kor5</code> <code>P2[5]</code> closes the old track on vsync <code>41</code>, opens the source on <code>47</code> and plays on <code>50</code> at frame step <code>3</code>; <code>garmel</code>&rsquo;s pre-Songi commit closes on <code>32</code> and plays on <code>38</code> at step <code>2</code>. The engine&rsquo;s attach reads <code>0</code> on both and its first key-on <code>-1</code>.</li>
     <li><strong>A mid-scene side-band load is counted in game frames.</strong> <code>nilboa</code>&rsquo;s Delilas intro requests <code>2093</code> on vsync <code>313</code>: its opening passes fall on frames of <code>4</code>, <code>3</code> and <code>3</code> vsyncs, the read runs <code>323..379</code>, and the acknowledge lands on <code>383</code>. The record behind its barrier stores the track word on <code>395</code> and rings its hop cues on <code>603</code> and <code>605</code>; the engine reads <code>-1</code>, <code>0</code>, <code>0</code> and <code>0</code>.</li>
@@ -431,6 +431,22 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
     <li><strong>A rolled fight stores its start cue in the intro:</strong> <code>0x1F</code> on vsync <code>46</code>, the engine&rsquo;s on <code>43</code>.</li>
     <li><strong>A chest, a picker confirm and a shop&rsquo;s cancel ring on retail&rsquo;s vsync:</strong> offset <code>0</code> each. The shop&rsquo;s cancel is Circle; Triangle closes it in the port only.</li>
   </ul>
+</section>
+
+<section class="doc-section" id="the-field-sound-ratchet" data-doc="the-field-sound-ratchet">
+  <h2>The field sound ratchet</h2>
+  <p>The sound set is held to <code>scripts/ci/field-sound-baseline.json</code>, and the <a href="build-and-test-speed.html#full-gate">full gate</a> runs it as <code>field-sound-films</code>:</p>
+<pre><code>scripts/ci/field-sound-films.py --check --out target/field-sound   # engine side against the cache, then the baseline
+scripts/ci/field-sound-films.py --propose /tmp/fs.json             # a candidate baseline</code></pre>
+  <p>A film's row has four groups, the table's columns: the cue pushes, the heard edges (<code>close</code>, <code>stop</code>, <code>attach</code>, <code>key</code>), the script-side ones (<code>word</code>, <code>swap</code>, <code>side</code>, <code>ack</code>) and a placed emitter's loop on and off. Each holds how many of retail's edges the engine paired, which may not fall, and the widest offset of a pair and the edges the engine makes alone, which may not rise. The films run headless and read the same from run to run.</p>
+  <h3 id="field-sound-check">What <code>--check</code> does with each film</h3>
+  <ul class="bullets">
+    <li>It never records: the retail side comes from the cache, and with no recording on the machine it prints <code>[skip]</code>.</li>
+    <li>A film with no cached recording or no engine film, or an engine film shorter than the set's length, <strong>fails</strong>.</li>
+    <li>A film that never reaches a scene the retail film reaches <strong>fails</strong>, so a film that stops short of its door cannot pass on an empty row.</li>
+    <li>A film scored against another recording than the baseline's <strong>fails</strong>.</li>
+  </ul>
+  <p>A lower baseline value needs a <code>scripts/ci/baseline-loosenings.toml</code> entry (<a href="ratchet-integrity.html">ratchet integrity</a>).</p>
 </section>
 
 <section class="doc-section" id="the-rand-ratchet" data-doc="the-rand-ratchet">
