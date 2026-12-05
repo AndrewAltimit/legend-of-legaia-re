@@ -1617,6 +1617,20 @@ impl BattleFrameClock {
 
     /// Run frames of `step` vsyncs from display tick `tick` on, the first one
     /// opening on `tick`.
+    /// Open a new frame of `step` vsyncs on `tick`, whatever the phase of
+    /// the frame `tick` would otherwise fall in: the battle-entry sweep's
+    /// first pass, whose frame starts on the tick after the entry's
+    /// whichever vsync of a field frame the entry landed on.
+    pub fn open_frame_at(&mut self, tick: u64, step: u8) {
+        let next = self.frame_of(tick) + 1;
+        *self = Self {
+            step: step.max(1),
+            span_extra: 0,
+            origin_tick: tick,
+            origin_frame: next,
+        };
+    }
+
     pub fn set_step(&mut self, tick: u64, step: u8) {
         let step = step.max(1);
         if step == self.step {

@@ -73,6 +73,13 @@ impl World {
         let step = step_of_cost(cost);
         self.battle.opening_first_step = Some(step);
         self.set_battle_frame_step(step);
+        // The first pass's frame opens on the tick after the entry, on
+        // whichever vsync of the field's frame the entry landed: a frame
+        // kept on the field's phase gave the first pass one vsync where its
+        // step names two (`rim_elm_queen_bee_battle` entered on the other
+        // vsync once its op-`3E` store took its lead frame).
+        let tick = self.clock.display_frames + 1;
+        self.battle.frame_clock.open_frame_at(tick, step);
         step
     }
 

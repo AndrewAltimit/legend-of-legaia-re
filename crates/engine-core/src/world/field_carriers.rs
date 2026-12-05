@@ -791,6 +791,12 @@ impl World {
             .session
             .as_mut()
             .is_some_and(|s| s.trigger_with(roll));
+        // An op-`3E` entry stores mode `8` a frame after its arm, as a walked
+        // roll does (`EncounterState::scripted_store_lead`); a carrier SM's
+        // own confirm stores it on this frame.
+        if std::mem::take(&mut self.encounters.scripted_store_lead) && armed {
+            self.encounters.intro_store_lead = super::encounters::INTRO_STORE_LEAD_TICKS;
+        }
         if !armed {
             // Non-Idle session (a roll already mid-transition): enter
             // directly rather than drop a scripted fight.

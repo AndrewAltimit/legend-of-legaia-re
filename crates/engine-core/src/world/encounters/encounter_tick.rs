@@ -741,10 +741,13 @@ impl World {
     /// through it, so the fight opened on another seed.
     // REF: FUN_801CE8CC, FUN_8001E1B4, FUN_8003BC08
     pub fn battle_intro_owns_frame(&self) -> bool {
+        // Until the mode-`8` store the field frame runs whole: the roll's
+        // frame and the store's walk the actor lists as any field frame does
+        // (`World::hold_intro_load`'s store lead).
         matches!(
             self.encounters.session.as_ref().map(|s| s.phase()),
             Some(legaia_engine_battle::encounter::EncounterPhase::Transition { .. })
-        )
+        ) && self.encounters.intro_store_lead == 0
     }
 
     /// `true` while a step must not roll a random encounter: retail's region

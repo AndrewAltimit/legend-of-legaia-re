@@ -127,6 +127,11 @@ pub struct EncounterState {
     /// frame's state `1` arm of `FUN_801DA51C` copies the formation and
     /// stores mode `8`.
     pub intro_store_lead: u8,
+    /// The latched battle entry came from the field VM's op `3E`: its arm
+    /// writes the SYSTEM entity's `+0x94` and advances the entity SM, whose
+    /// next frame stores mode `8`, so the entry takes the same store lead a
+    /// walked roll does ([`Self::intro_store_lead`]).
+    pub scripted_store_lead: bool,
 }
 
 impl EncounterState {
@@ -148,6 +153,7 @@ impl EncounterState {
             hud_short_idle_raises: 0,
             intro_load_hold: None,
             intro_store_lead: 0,
+            scripted_store_lead: false,
         }
     }
 }
