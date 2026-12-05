@@ -1668,9 +1668,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   }
 
   /* The lift in depth (`u_depth_lift`, the twin of engine-scene's
-   * coplanar_draws::depth_lifted_camera): the draw tests depth as a point
-   * that fraction of its view depth nearer. Zero on an unlifted draw and
-   * for `p = null` (the pass's reset). Returns what is staged now. */
+   * coplanar_draws::depth_lifted_camera): the draw tests depth as if it
+   * stood that many world units nearer at its origin's depth. Zero on an
+   * unlifted draw and for `p = null` (the pass's reset). Returns what is
+   * staged now. */
   _stageDepthLift(p, cur) {
     const want = (p && p.lift) ? (p.liftDepth || 0) : 0;
     if (want !== cur && this.locDepthLift) this.gl.uniform1f(this.locDepthLift, want);

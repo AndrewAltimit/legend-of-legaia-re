@@ -3067,16 +3067,25 @@ the space behind shows through: a dashed line along the tile seam (the ledge
 `rayman`'s collapse beat leaves the party on), which retail, with no lift and
 no depth buffer, never draws. So the native play-window keeps the lift beside
 each baked field draw (`FieldDrawLifts`), draws the tile where it stands and
-tests its depth as a point nearer the eye by `DEPTH_LIFT_PER_UNIT` of its view
-depth per unit of lift (`coplanar_draws::depth_lifted_camera`, a constant
-added to the depth row of the draw's camera; under PSX mode's per-primitive
-order the same constant moves the link depth the shader keys). The tile wins
-its coplanar tie as before and its edges stay on its neighbours'. The browser
-play page does the same: `field_terrain_lifts` / `field_placement_lifts` hand
-it each draw's lift beside the lifted positions, and the scene pass takes the
-lift back out of the model (`_liftedModel`) and stages it as `u_depth_lift`,
-which pulls the draw's clip depth and its log-depth `w` nearer by the same
-fraction (`_stageDepthLift`). Both modes, both hosts.
+tests its depth as a point nearer the eye by the lift's length, taken at the
+view depth of the draw's origin (`coplanar_draws::depth_lifted_camera`, a
+constant added to the depth row of the draw's camera; under PSX mode's
+per-primitive order the same constant moves the link depth the shader keys).
+The tile wins its coplanar tie as before and its edges stay on its
+neighbours'. The browser play page does the same: `field_terrain_lifts` /
+`field_placement_lifts` hand it each draw's lift beside the lifted positions,
+and the scene pass takes the lift back out of the model (`_liftedModel`) and
+stages its length as `u_depth_lift`, which the vertex stage divides by the
+draw origin's `w` and pulls the clip depth and the log-depth `w` nearer by
+(`_stageDepthLift`). Both modes, both hosts.
+
+The pull is a length, not a fixed fraction of view depth. A fraction small
+enough to stay inside one ordering-table bucket far from the eye pulls a near
+draw less than its coplanar partner already stands apart: `conc3`'s lab draws
+one ring tile twice, as terrain cells `241` and `245` (retail links both
+`0x3C` quads in bucket `2174` and draws cell `241`'s last), and with the lift
+at `1 / 4096` of view depth cell `245`'s copy, a tenth of a unit nearer at a
+depth of `426`, painted over the lifted one.
 
 The candidate pairs come from buckets of quantized plane (normal and
 distance). A bucket can hold thousands of planes - every ground cell of a

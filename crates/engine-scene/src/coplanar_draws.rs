@@ -370,15 +370,24 @@ fn lift_dir(vis: [f32; 3]) -> [f32; 3] {
     }
 }
 
-/// How far a frame pulls a lifted draw's depth toward the eye, as a
-/// fraction of its view depth per world unit of [`coplanar_draw_offsets`]
-/// lift. A `DRAW_NUDGE` lift tests about `0.0002` of its view depth nearer:
-/// at the field's usual eye distances, about the separation the lift gave.
-pub const DEPTH_LIFT_PER_UNIT: f32 = 1.0 / 4096.0;
+/// How far a frame pulls a lifted draw's depth toward the eye, in world
+/// units per world unit of [`coplanar_draw_offsets`] lift, taken at the
+/// view depth of the draw's origin ([`depth_lifted_camera`]): the separation
+/// the lift gave when it moved the surface in space.
+///
+/// A fixed fraction of view depth instead (`1 / 4096` per unit) pulled a
+/// close draw a tenth of a unit, under the separation real overlap pairs
+/// carry: `conc3`'s lab draws one ring tile twice (terrain cells `241` and
+/// `245`, retail's two `0x3C` quads at bucket `2174`), the lifted copy
+/// standing `426.4` deep and the other `426.3`, and the unlifted copy won the
+/// tie retail gives the lifted one (the copy linked last draws first).
+pub const DEPTH_LIFT_UNITS_PER_UNIT: f32 = 1.0;
 
-/// `cam` with a coplanar lift taken in depth instead of in space: every
-/// point tests depth as the point `|lift| * DEPTH_LIFT_PER_UNIT` of its view
-/// depth nearer the eye would, while it rasterises where it stands.
+/// `cam` with a coplanar lift taken in depth instead of in space: a draw
+/// whose origin stands at view depth `w_origin` tests depth as if every point
+/// stood `|lift| * DEPTH_LIFT_UNITS_PER_UNIT` world units nearer at that depth
+/// (the fraction `e = that / w_origin` of its own view depth), while it
+/// rasterises where it stands.
 ///
 /// A lift moves a draw's whole surface, so where the lifted draw meets a
 /// neighbour it does not overlap - most ground tiles have one - the step it
@@ -391,10 +400,15 @@ pub const DEPTH_LIFT_PER_UNIT: f32 = 1.0 / 4096.0;
 /// the w row, so a point at view depth `w * (1 - e)` tests at
 /// `z + b * e / (1 - e)`: a constant added to the depth row's translation.
 /// A camera whose w row carries no view axis (an orthographic one) comes back
-/// unchanged, as does a zero lift.
-pub fn depth_lifted_camera(cam: [f32; 16], lift: [f32; 3]) -> [f32; 16] {
+/// unchanged, as does a zero lift or an origin at or behind the eye. The
+/// browser play page takes the same pull in its vertex stage
+/// (`u_depth_lift`, the lift's length, over the draw origin's `w`).
+pub fn depth_lifted_camera(cam: [f32; 16], lift: [f32; 3], w_origin: f32) -> [f32; 16] {
     let len = (lift[0] * lift[0] + lift[1] * lift[1] + lift[2] * lift[2]).sqrt();
-    let e = len * DEPTH_LIFT_PER_UNIT;
+    if w_origin <= 0.0 {
+        return cam;
+    }
+    let e = len * DEPTH_LIFT_UNITS_PER_UNIT / w_origin;
     let row2 = [cam[2], cam[6], cam[10]];
     let row3 = [cam[3], cam[7], cam[11]];
     let w_axis = dot(row3, row3);
@@ -1142,7 +1156,8 @@ mod tests {
             3.0, 5.0, b, 0.0,
         ];
         let lift = [0.0, -DRAW_NUDGE, 0.0];
-        let lifted = depth_lifted_camera(cam, lift);
+        let w_origin = 600.0;
+        let lifted = depth_lifted_camera(cam, lift, w_origin);
         let clip = |m: &[f32; 16], p: [f32; 3]| -> [f32; 4] {
             std::array::from_fn(|r| m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r])
         };
@@ -1150,8 +1165,8 @@ mod tests {
             let (c, l) = (clip(&cam, p), clip(&lifted, p));
             assert_eq!((c[0], c[1], c[3]), (l[0], l[1], l[3]), "x, y, w untouched");
             // The lifted depth is the depth of the point `e` of its view
-            // depth nearer.
-            let e = DRAW_NUDGE * DEPTH_LIFT_PER_UNIT;
+            // depth nearer: `DRAW_NUDGE` units at the origin's depth.
+            let e = DRAW_NUDGE * DEPTH_LIFT_UNITS_PER_UNIT / w_origin;
             let nearer = [p[0], p[1], p[2] * (1.0 - e)];
             let want = clip(&cam, nearer);
             let got = l[2] / l[3];
@@ -1163,7 +1178,7 @@ mod tests {
             assert!(got < c[2] / c[3], "nearer on this camera's depth axis");
         }
         assert_eq!(
-            depth_lifted_camera(cam, [0.0; 3]),
+            depth_lifted_camera(cam, [0.0; 3], w_origin),
             cam,
             "no lift, no change"
         );
@@ -1171,9 +1186,14 @@ mod tests {
             1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.5, 1.0,
         ];
         assert_eq!(
-            depth_lifted_camera(ortho, lift),
+            depth_lifted_camera(ortho, lift, w_origin),
             ortho,
             "orthographic stays"
+        );
+        assert_eq!(
+            depth_lifted_camera(cam, lift, 0.0),
+            cam,
+            "an origin at the eye takes no pull"
         );
     }
 

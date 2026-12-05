@@ -32,11 +32,11 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
-    /// The fraction of its view depth a lifted draw tests nearer per world
-    /// unit of lift
-    /// ([`legaia_engine_scene::coplanar_draws::DEPTH_LIFT_PER_UNIT`]).
+    /// How many world units nearer a lifted draw tests per world unit of
+    /// lift, taken at the depth of the draw's origin
+    /// ([`legaia_engine_scene::coplanar_draws::DEPTH_LIFT_UNITS_PER_UNIT`]).
     pub fn coplanar_depth_lift_per_unit(&self) -> f32 {
-        legaia_engine_scene::coplanar_draws::DEPTH_LIFT_PER_UNIT
+        legaia_engine_scene::coplanar_draws::DEPTH_LIFT_UNITS_PER_UNIT
     }
 
     pub fn field_placement_rot_y(&self) -> Vec<u16> {
