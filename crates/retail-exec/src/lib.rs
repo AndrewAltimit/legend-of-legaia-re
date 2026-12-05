@@ -23,6 +23,7 @@ pub mod branch_cov;
 pub mod branch_flip;
 pub mod cdrom;
 pub mod census;
+pub mod console_clock;
 pub mod field_units;
 pub mod frame_runner;
 pub mod ledger;
@@ -620,6 +621,9 @@ pub struct Cpu {
     /// `VSync` wait spins until the clock reaches its vblank and no handler
     /// time lands in the routine that was running.
     pub vblank_counter: Option<u32>,
+    /// When set, every instruction run is also charged on a console's scale
+    /// ([`console_clock::ConsoleClock`]) beside [`Memory::clock`].
+    pub console_clock: Option<Box<console_clock::ConsoleClock>>,
 }
 
 /// One profiled call, as it closed.
@@ -977,6 +981,9 @@ impl Cpu {
             }
             let after = next.wrapping_add(4);
             after_delay = next != pc.wrapping_add(4);
+            if let Some(c) = self.console_clock.as_mut() {
+                c.charge(pc, w, &self.regs.r);
+            }
             let touched = self.accesses.total();
             let mut stepped = self.step(pc, w, next);
             if let Some(spec) = flip

@@ -548,6 +548,12 @@ pub fn run_engine_battle(
     session.host.world.toggles.battle_poly_frame_cost = false;
     session.host.world.toggles.battle_surface_frame_cost = false;
     session.host.world.toggles.battle_opening_frame_cost = false;
+    // The opening's rand order too: the stream at the entry is a searched
+    // seed, not retail's (`BATTLE_RNG_SEEDS`, `BATTLE_RNG_PINS`), and each
+    // state's pin was found on the order the entry dealt then; dealing the
+    // opening's words to other sites re-deals the rounds a pin reaches its
+    // capture on. The walk films, which enter on retail's own stream, run it.
+    session.host.world.toggles.battle_opening_rand_order = false;
     session.host.world.toggles.battle_frame_span_law = false;
     // So does an art commit's keyframe decode (`battle_me_decode_cost`), a
     // census-line term the table never priced: on, two strike stills'

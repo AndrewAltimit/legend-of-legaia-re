@@ -51,7 +51,16 @@ impl<'m> DrawCtx<'_, 'm> {
         // corner heights are already in the same frame as the
         // landmark placements' un-flipped translation (see the
         // field-branch note below).
-        if let Some(hf_mesh) = store.ground_heightfield.as_ref() {
+        //
+        // The ground draws cropped to the cells the PROT 0901 emitter
+        // `FUN_801F89B8` walks this frame (`sync_ground_crop` over
+        // `ground_view_cells_under`): the continent ends at the window's far
+        // edge, where retail's sky band shows.
+        let ground = match store.ground_crop {
+            Some((_, m)) => m.as_ref(),
+            None => store.ground_heightfield.as_ref(),
+        };
+        if let Some(hf_mesh) = ground {
             draws.push(SceneDraw {
                 mesh: hf_mesh,
                 mvp: cam,
@@ -127,6 +136,50 @@ impl<'m> DrawCtx<'_, 'm> {
                 .world
                 .landmark_near_buckets(model.w_axis.x as i32, model.w_axis.z as i32)
         };
+        // A landmark is a field actor, and its tick runs the visibility cull
+        // `FUN_801D79E8` first: outside the region box, or outside the
+        // visible tile window widened by its record's cull radius, it sets
+        // the actor's bit 1 and the draw walk `FUN_8001ADA4` skips it. On the
+        // overworld the window is the one the terrain sweep reads
+        // (`ground_view_cells_under`); drawn regardless, `map02`'s far wall
+        // and causeway stamps rose over the horizon behind Jeremi's
+        // mountains as a bright line where retail shows the sky band.
+        let world = &app.session.host.world;
+        let landmark_cells = legaia_engine_world_views::field_view_window::ground_view_cells_under(
+            world,
+            app.session.frame_draw_mode(),
+            legaia_engine_world_views::field_view_window::crop_framing_at(
+                world,
+                &app.session.camera,
+                app.field_debug_camera,
+                app.view_widen(),
+            ),
+        );
+        //
+        // A decoration is no actor: the sweep reaches its cell through the
+        // same window, widened by the record's `+0x1E` radius
+        // (`0x801F6E28..0x801F6F38`, the field pass's gate,
+        // `ViewCells::decoration_visible`).
+        let wm_cell_live = |i: usize,
+                            deco_start: usize,
+                            cell: Option<&legaia_engine_scene::field_view_window::CellKey>,
+                            model: &Mat4| {
+            let key = cell.copied().unwrap_or_default();
+            if i < deco_start {
+                legaia_engine_world_views::field_view_window::placed_actor_visible(
+                    world,
+                    landmark_cells.as_ref(),
+                    model.w_axis.x as i32,
+                    model.w_axis.z as i32,
+                    key.cull_radius,
+                )
+            } else {
+                legaia_engine_scene::field_view_window::terrain_draw_visible(
+                    landmark_cells.as_ref(),
+                    key,
+                )
+            }
+        };
         for (i, (mesh_idx, model)) in app.world_map_terrain_draws.iter().enumerate() {
             let near = i < deco_start && landmark_near(model);
             let (model, swap) = if i < deco_start {
@@ -134,6 +187,9 @@ impl<'m> DrawCtx<'_, 'm> {
             } else {
                 (*model, None)
             };
+            if !wm_cell_live(i, deco_start, app.world_map_terrain_cells.get(i), &model) {
+                continue;
+            }
             let mesh_idx = match swap {
                 Some(id) => match app.field_pack_meshes.get(id).copied().flatten() {
                     Some(m) => m,
@@ -172,6 +228,14 @@ impl<'m> DrawCtx<'_, 'm> {
             } else {
                 (*model, None)
             };
+            if !wm_cell_live(
+                i,
+                color_deco_start,
+                app.world_map_terrain_color_cells.get(i),
+                &model,
+            ) {
+                continue;
+            }
             let mesh_idx = match swap {
                 Some(id) => match app.field_pack_color_meshes.get(id).copied().flatten() {
                     Some(m) => m,

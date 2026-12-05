@@ -70,6 +70,12 @@ impl World {
         }
         log::info!("field: op-0x3E scripted battle entry -> formation row {row}");
         self.carriers.pending_battle = Some(formation_id);
+        // The arm only points the SYSTEM entity at the row and advances its
+        // SM; the SM's state-`1` arm stores mode `8` on the next frame
+        // (`0x801DA724`), and the field walks its lists in between:
+        // `vozz_genesis_tree_songi`'s ambient emitter draws a whole pass
+        // (`84` words, vsync `1852..1854`) after the arm's reroll.
+        self.encounters.scripted_store_lead = true;
         // No no-escape latch here. The arm (`0x801E070C..0x801E0788`) writes
         // the entity's `+0x8A` / `+0x94`, the step counter and the mode
         // request, nothing else: whether the fight refuses Run is the row's

@@ -490,6 +490,18 @@ states it touches it makes the frame brighter than the capture:
 `v0_1_battle_command_menu`'s exactly matching pixels fall by a hundredth,
 and no state's score rises. The colour stays the interpolated value.
 
+Where along the row it is interpolated is the PCSX-Redux rule's, as the
+texel's is. That GPU's row loops start the Gouraud `R` / `G` / `B` from the
+left edge's own values beside `U` / `V` (`cR1 = m_leftR`, `cR1 += difR`), so
+pixel `j` takes the colour at `j + fract(left)` too, and under the rule the
+fragment's packet colour moves back along its row by the texel's distance
+(`pcsx_span_colour`, `pcsx_span_back`). On a steep ramp the host's own
+centre is a whole step of colour further right. Rogue Flame's rays are the
+case: each is two `GT4`s bright on their shared edge and black on the outer
+ones, under an additive blend, and at the host's centre every ray drew one
+to two pixels off along both sides
+(`battle_rugi_rogue_rogue_flame_mid_cast` `.988` against `.996`).
+
 ### What the clean rasteriser leaves on a retail frame
 
 Off PSX mode the engine draws every vertex at its exact sub-pixel position.

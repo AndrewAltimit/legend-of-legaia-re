@@ -472,6 +472,10 @@ pub struct ScreenshotConfig {
     /// The opening's pricing the session asked for, held off through the
     /// lead-in with the census (`WorldToggles::battle_opening_frame_cost`).
     pub leadin_opening_wanted: Option<bool>,
+    /// The opening's rand order the session asked for, held off through the
+    /// lead-in with the opening's pricing
+    /// (`WorldToggles::battle_opening_rand_order`).
+    pub leadin_opening_rand_wanted: Option<bool>,
     /// What the session asked of an art commit's keyframe-decode pricing
     /// (`WorldToggles::battle_me_decode_cost`), held off with the census.
     pub leadin_me_decode_wanted: Option<bool>,
@@ -1602,6 +1606,7 @@ impl ScreenshotConfig {
             leadin_census_wanted: None,
             leadin_surface_wanted: None,
             leadin_opening_wanted: None,
+            leadin_opening_rand_wanted: None,
             leadin_me_decode_wanted: None,
             leadin_span_wanted: None,
             battle_ground_snap: std::env::var("LEGAIA_BATTLE_GROUND_SNAP")

@@ -536,7 +536,8 @@ re-pack, no overflow, so nothing is ever skipped. `apply::randomize_steals`
 reassigns the item for every stealable monster (`Shuffle` redistributes the
 existing steal-item multiset, `Random` draws from the valid item pool) and
 **preserves each monster's steal chance** - the item changes, the rate doesn't.
-On the retail disc 189 monsters are stealable. `legaia-patcher steals` lists the
+On the retail disc 189 monster ids carry a steal: the 185 with a PROT 867 record
+and ids `187..190`, which have none. `legaia-patcher steals` lists the
 current table (the audit surface).
 
 ### Fishing prize prices

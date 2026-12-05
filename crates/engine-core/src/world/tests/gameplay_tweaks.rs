@@ -10,8 +10,9 @@ use legaia_engine_battle::monster_catalog::{FormationDef, FormationSlot};
 // ---------------------------------------------------------------------------
 
 /// Retail has no shiny roll. With the toggle off battle entry takes no
-/// `rand()` for it, so the stream after entry is the one a zero-chance (no
-/// roll) entry leaves; with it on the roll's draw moves the stream.
+/// `rand()` for it, so the stream after the entry's words is the one a
+/// zero-chance (no roll) entry leaves; with it on the roll's draw moves the
+/// stream.
 #[test]
 fn shiny_toggle_off_takes_no_battle_entry_draw() {
     let formation = FormationDef::new(1, vec![FormationSlot::new(7), FormationSlot::new(9)]);
@@ -21,7 +22,14 @@ fn shiny_toggle_off_takes_no_battle_entry_draw() {
         world.set_shiny_chance_pct(pct);
         world.rng_state = 0x1234_5678;
         world.enter_battle_from_formation(&formation);
-        (world.rng_state, world.seru.shiny_enemy_slots.len())
+        // The stage loader's words, the roll among them, stand behind the
+        // sweep's discards (`BattleState::entry_load_draws`): the stream
+        // once they are dealt.
+        let mut rng = world.rng_state;
+        for _ in 0..world.battle.entry_load_draws.map_or(0, |(_, n)| n) {
+            rng = legaia_engine_system::rand::world_lcg_step(rng);
+        }
+        (rng, world.seru.shiny_enemy_slots.len())
     };
     let (no_roll, _) = entry_rng(true, 0);
     let (retail, retail_shiny) = entry_rng(false, 100);

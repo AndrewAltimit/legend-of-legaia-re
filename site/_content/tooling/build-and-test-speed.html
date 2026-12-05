@@ -72,7 +72,7 @@
 
 <section class="doc-section" id="wasm" data-doc="the-wasm-bundle">
   <h2>The wasm bundle: a fast build for iterating, the shipped build for claims</h2>
-  <p>The site's browser pages run Rust compiled to WebAssembly, in two bundles. The shipped bundles come from <code>scripts/ci/build-wasm.sh</code>: the <code>release</code> profile plus <code>wasm-opt</code> stripping, with the tool bundle written into <code>site/wasm/</code> and the play bundle into <code>site/wasm/play/</code>. They share every compiled library (rlib), so the second costs one more link and strip.</p>
+  <p>The site's browser pages run Rust compiled to WebAssembly, in two bundles. The shipped bundles come from <code>scripts/ci/build-wasm.sh</code>: the <code>release</code> profile plus a <code>wasm-opt</code> pass that strips and folds identical functions, with the tool bundle written into <code>site/wasm/</code> and the play bundle into <code>site/wasm/play/</code>. They share every compiled library (rlib), so the second costs one more link and strip.</p>
   <p>A one-line edit in <code>engine-core</code> costs three quarters of a clean build, and no one step is why: it is the chain above the edit, each crate compiled whole, then the link. So the iteration path is a separate build:</p>
   <div class="cli"><code>scripts/ci/build-wasm.sh --fast   # both bundles from the wasm-fast profile, no wasm-opt
 scripts/ci/build-wasm.sh --fast --only play   # one bundle; --strict refuses the mix

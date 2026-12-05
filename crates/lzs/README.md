@@ -67,8 +67,8 @@ decode to plausibly-sized zero-padded output. Always magic-check the
 # Decompress a raw stream whose output size you already know. There is no
 # length prefix on the wire, so --size is required; --skip starts the stream
 # partway into the file.
-lzs-decode raw extracted/PROT/0863_battle_data.BIN --size 32768 -o out.bin
-lzs-decode raw extracted/PROT/0863_battle_data.BIN --size 32768 --skip 32 -o out.bin
+lzs-decode raw extracted/PROT/0863_edstati3.BIN --size 32768 -o out.bin
+lzs-decode raw extracted/PROT/0863_edstati3.BIN --size 32768 --skip 32 -o out.bin
 
 # Parse an `.lzs` container and write one file per section
 lzs-decode container extracted/PROT/<entry>.BIN sections/

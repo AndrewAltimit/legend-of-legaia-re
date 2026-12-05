@@ -233,8 +233,9 @@ impl PlayWindowApp {
             return (baked_v, baked_c, live_v, live_c);
         };
         // The placed-object actor cull (`field_view_window::placed_actor_visible`),
-        // the same gate the static placed pass asks.
-        let view_cells = legaia_engine_world_views::field_view_window::field_view_cells_under(
+        // the same gate the static placed pass asks - on the overworld the
+        // landmarks' (`ground_view_cells_under`).
+        let view_cells = legaia_engine_world_views::field_view_window::ground_view_cells_under(
             &self.session.host.world,
             self.session.frame_draw_mode(),
             legaia_engine_world_views::field_view_window::crop_framing_at(

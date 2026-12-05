@@ -635,6 +635,12 @@ pub(super) struct PlayWindowApp {
     pub(super) world_map_terrain_far: Vec<bool>,
     /// [`Self::world_map_terrain_far`] for the colour bridge.
     pub(super) world_map_terrain_color_far: Vec<bool>,
+    /// Each world-map terrain draw's grid cell and cull radius (the
+    /// record's `+0x1E` byte): the widening a landmark's actor cull takes,
+    /// and the cell and radius the decoration sweep's window gate tests.
+    pub(super) world_map_terrain_cells: Vec<legaia_engine_scene::field_view_window::CellKey>,
+    /// [`Self::world_map_terrain_cells`] for the colour bridge.
+    pub(super) world_map_terrain_color_cells: Vec<legaia_engine_scene::field_view_window::CellKey>,
     /// [`Self::world_map_terrain_keys`] for the colour bridge.
     pub(super) world_map_terrain_color_keys: Vec<Option<usize>>,
     /// Where the decoration layer starts in `world_map_terrain_draws` /

@@ -678,6 +678,7 @@
     "asset",
     "asset-viewer",
     "disc-audit",
+    "engine-core",
     "engine-minigame-scenes",
     "engine-scene",
     "engine-scene-host",
@@ -1432,6 +1433,7 @@
     "actor-formats",
     "anm",
     "art",
+    "container-formats",
     "engine-battle",
     "engine-battle-loop",
     "engine-battle-menus",
@@ -1470,7 +1472,6 @@
     "ui-formats"
    ],
    "dev_deps": [
-    "container-formats",
     "lzs"
    ],
    "bins": [],
@@ -4410,6 +4411,7 @@
     "branch_flip",
     "cdrom",
     "census",
+    "console_clock",
     "field_units",
     "frame_runner",
     "ledger",

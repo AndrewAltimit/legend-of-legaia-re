@@ -3571,7 +3571,7 @@ What the set reads (PCSX-Redux, lengths in vsyncs):
 | results hold | `255` to `257` (`267` on the wipe) | the same on every win (`259` on the wipe) | `.917` to `1.000` |
 | exit fade | `65` / `66` | `66` | `.860` to `1.000` |
 | escape exit | `195` | `195` | `.919` |
-| return load | `281` to `429` (`442` to the wipe's title) | within `5` on every scene, `1` on six (the wipe's `441`) | black |
+| return load | `281` to `429` (`442` to the wipe's title) | within `3` on every scene, `0` or `1` on all but `gaza2` (`2`) and `rugi` (`3`) | black |
 | title | - | - | `1.000` |
 | field | - | - | `.905` to `.999`, lower where the child's scene is not the state's |
 
@@ -3584,10 +3584,13 @@ state for state on both sides.
 Limits. The results hold runs on the frame cost ring: the pass that commits the win pose
 decodes its `"ME"` stream past the step-`4` edge, and the port prices it at the reader's own cycles
 and the sequencer's work on that pass ([the commit pass](../subsystems/battle-round-loop.md#battle-end-retails-way---the-results-sequencer)).
-The return load's decode follows the scene's main entry, and each pack settles `5` vsyncs
-where the traces read `2` to `8`: the pack walk `FUN_8002541C` dispatches the pack's chunks after
-its read for `1.3` vsyncs on `town0b`'s texture list, `5.0` on `rikuroa`'s eight-chunk bundle and
-`7.2` on `ropeway`'s mesh pack, and the next read goes out half a vsync behind the walk. The load hold's three waits follow the drive and the clip read; on
+The return load's decode follows the scene's main entry, and each pack's settle follows its
+walk: the pack walk `FUN_8002541C` dispatches the pack's chunks after its read for `1.3` vsyncs
+on `town0b`'s texture list, `5.0` on `rikuroa`'s eight-chunk bundle and `7.2` on `ropeway`'s
+mesh pack, and the next read goes out half a vsync behind the walk. The port prices the walk
+off the pack's chunks: a body copied byte by byte at `14` cycles a byte (`FUN_8001A8B0`'s
+six-instruction loop), a TIM's upload at `2`, fitted on `town0b`
+(`mode_entry_init::battle_return_pack_walk_cycles`). The load hold's three waits follow the drive and the clip read; on
 PCSX-Redux the engine prices the clip's read off its sector count
 ([the load is the drive's](../subsystems/battle-round-loop.md)), which is what
 puts every film's load hold on retail's length. The field rows compare
@@ -3600,6 +3603,51 @@ so its first cue pair reads `81` + `12` against `85` + `6`: the block roll's
 word, not a wrong voice. A film
 that starts on a granted flee (`--run-away`) has no strike to pair its cues on,
 and its cue score is not meaningful.
+
+### The battle-end ratchet
+
+The set is held to
+[`battle-end-baseline.json`](../../scripts/ci/battle-end-baseline.json), and the
+[full gate](build-and-test-speed.md#the-full-gate) runs it as `battle-end-films`:
+
+```bash
+scripts/ci/battle-end-films.py --gate --out target/battle-end   # engine side against the cached recordings, then the check
+scripts/ci/battle-end-films.py --out <dir> --check              # a filmed directory against the baseline
+scripts/ci/battle-end-films.py --out <dir> --propose /tmp/be.json
+scripts/ci/battle-end-films.py --self-test
+```
+
+`--gate` names each film's recording under
+`captures/film-retail/_w69-battle-end/<film>/retail` (`--cache` names another
+directory), films the engine side only and checks the result; it prints
+`[skip]` when none of the recordings is on the machine and fails when only some
+are. A film's row is its cue score, matched cues and image mean; a battle-end
+state's row is whether the engine reached it, the gap `|engine ticks - retail
+vsyncs|`, whether the two `rand()` words agree where it opens, and its image
+mean. A state a film enters twice (the wipe's end gate on either side of the
+loss window) keeps a row an entry, the second keyed `_2`. A state counts from
+the Done band, where both sides' `end.csv` starts: a state keeps as many rows
+as the longer of the two logs enters it, counted back from the film's end.
+`gobu_s81_kill`'s capture commits a strike, so its recording plays that round
+out (`0x51`, the `0x5A` round-end gate, `0x0A`) before the summon's `0x28`,
+which the engine side opens on; that gate is not a battle end. The lengths, the
+reach and the `rand()` word are the same from run to run and move only when a
+law does, so a fall fails outright; the image means are also the same from run
+to run but move a little with any engine change, so they fail only past a
+`0.002` fall.
+
+The check owes every film of the set. A film with no report, a baselined state
+it never reaches, or a report scored against another recording than the
+baseline's (a digest of the retail `end.csv`) fails rather than passing on an
+empty measurement. `--propose` writes a candidate, each row at the better of
+baseline and measurement, and `--bless` writes the same into the committed
+file; a lower value needs a
+[`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry
+([ratchet integrity](ratchet-integrity.md)). A granted flee's film
+(`--run-away`) holds no cue row: no cue rings between the grant and the field
+on either side, so its log holds only retail's round ahead of the grant and
+each side's own field steps (`rugi_flee` read `0/13`), and `--propose` drops
+the row.
 
 ## Puera's yellow ease
 

@@ -173,7 +173,7 @@ pub fn camera_after_world_tick<W: FrameStepWorld + ?Sized>(
     // player moved.
     let mark = camera.present_mark();
     if world.take_field_camera_reseat() {
-        camera.reset_globals_for_scene_entry();
+        camera.reset_globals_for_battle_return();
     }
     camera.route_camera_events(world);
     camera.tick_on_stream(world);

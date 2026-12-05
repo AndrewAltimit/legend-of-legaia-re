@@ -154,7 +154,7 @@ Two stretches are left out of the pairing. What the field init does inside its l
 
 A film paged with a Cross mash reads a dialogue's pace as well as its sound: a box the engine closes a few vsyncs sooner takes the mash's earlier press, so the offset of every cue behind it steps by the mash period. Read a boxed film's cue order and count first, and its offsets against the last box.
 
-[`film-sets/field-sound.txt`](../../scripts/ci/film-sets/field-sound.txt) names the set and [`field-sound-films.py`](../../scripts/ci/field-sound-films.py) runs it, the retail side cached under `captures/film-retail/field-sound/`. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (`close`, `stop`, `attach`, `key`), the script-side ones (`word`, `swap`, `side`, `ack`) and the emitter's (`amb_on`, `amb_off`) the same way.
+[`film-sets/field-sound.txt`](../../scripts/ci/film-sets/field-sound.txt) names the set and [`field-sound-films.py`](../../scripts/ci/field-sound-films.py) runs it, the retail side cached under `captures/film-retail/_w69-field-sound/`. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (`close`, `stop`, `attach`, `key`), the script-side ones (`word`, `swap`, `side`, `ack`) and the emitter's (`amb_on`, `amb_off`) the same way.
 
 What the set shows:
 
@@ -209,7 +209,8 @@ not a finding by itself; a placement off retail from the first row is.
 - A record's wait restarts when a player leg it armed lands. `tower_field_walk`'s lift glides the player, fades and waits `4A 3C`; retail moves the player `60` vsyncs after the glide lands, not after the fade begins, the landing clearing the record's `+0x54` ([script-vm](../subsystems/script-vm.md#0x37--0x41--0x47-yield-family-motion-ops)). The engine lands the move on retail's vsync: player position off `16` vsyncs, camera `101`, `rng` `52` of `150`.
 - A talk stands every deferring wanderer, as retail's does, not only the talker, so under an open box the rest neither walk nor draw; with the player engaged for the whole run ([motion-vm](../subsystems/motion-vm.md#the-0x8a-byte-is-a-suppression-mask-not-an-enable)) `retock_innkeeper_talk_open`'s `rng` agrees `150` of `150` and `retock_inn_stay_prompt`'s `150` of `151`, and over the idle set the placement rows off retail's heading read `7449` (`13452` holding the talker alone), off its seat `8607` (`15950`).
 
-- Field placements stand still under the battle intro. Its init rebuilds the actor lists and stores game mode `9` (`FUN_801CE8CC`), so no placement's driver `FUN_8003BC08` runs until the fight. `rim_elm_queen_bee_battle` (interpreter film) holds the seed `0xE49D91B4` from the intro's seeding (vsync `92`) to the battle's first draw (`234`); the engine's wanderers stand still through that window too (drawing, they would draw twenty times and open the fight on another seed), so it opens on retail's. What still parts is the opening's clock and one seat in its order.
+- Field placements stand still under the battle intro. Its init rebuilds the actor lists and stores game mode `9` (`FUN_801CE8CC`), so no placement's driver `FUN_8003BC08` runs until the fight.
+  Until the mode-`8` store the field frame runs whole: a walked roll and a scripted fight's op `3E` both store it on the frame after, and `vozz_genesis_tree_songi`'s ambient emitter draws a whole pass there (`84` words, vsync `1852..1854`). `rim_elm_queen_bee_battle` (interpreter film) holds the seed `0xE49D91B4` from the intro's seeding (vsync `92`) to the battle's first draw (`234`); the engine's wanderers stand still through that window too (drawing, they would draw twenty times and open the fight on another seed), so it opens on retail's. What still parts is the opening's clock and one seat in its order.
   The engine's intro starts at the trigger, where retail spends six vsyncs in mode `8` loading the intro overlay, and its fight opens at once, where retail's stands on the battle load from mode `21` (vsync `235`) to its first steady pass at `363`.
   A `--rand-callers` recording of the state lists retail's draws through that load: the species order (`ra` `0x80055CE4`, vsync `233`), four frame-driver discards (`0x80046D34`, `263..267`), the idle phases (`0x8005154C` once and `0x800518D8` four times, `277` and `318`) and the formation roll (`0x80051EF0`, `0x80051F14`, `0x80051F6C`, `361`).
   The engine deals the same nine setup words in one tick and stands on retail's seed at its first steady pass (`0xD3638576` on both).
@@ -217,8 +218,8 @@ not a finding by itself; a placement off retail from the first row is.
   The two cancel at the first steady pass and the keys are rolled off other words; the engine also runs `96` intro passes to that round start where retail runs `91` after its four. Grade `capture`.
   The four discards are the sweep's own passes, not the load's: the frame driver draws at the head of every pass (`0x80046D2C`) and seats the fight on its first pass at entry counter `0x84` or more (`jal 0x800513f0` at `0x80046F74`), so the loader's words stand behind the discards of the passes that open at `0x80`, `0x82`, `0x83` and `0x84`.
   The pass the engine runs over is the back attack's: state `0x0B`'s `ctx[+0x290] == 1` arm runs the sweep and the seeder on the pass its timer expires (`0x801D0E78..0x801D0E8C`), where the plain arm stores `0x14` and seeds a pass later (`0x801D0ED8`). Grade `disassembly`.
-  With the three in (the loader's words behind the discards, the seeder at the round start, the back attack on the expiry pass) the engine draws this state's stream site for site through the first round's picks.
-  Two other entries say why that is not yet a rule the engine can keep ([open thread](../reference/open-rev-eng-threads.md#the-battle-openings-rand-order)): the count of discards ahead of the loader is the first pass's step, which battle init's one measured frame leaves (`vozz_genesis_tree_songi` opens on `4` and draws two, a `noaru` random fight on `1` and draws five), while the sweep and name-hold passes, which retail runs at `3` for thirty passes after the load on a party of three, are priced and match retail's `63` from the loader to the round start on both. Grade `capture`.
+  With the three in (the loader's words behind the discards, the seeder at the round start, the back attack on the expiry pass) the engine draws this state's stream site for site through the first round's picks (`WorldToggles::battle_opening_rand_order`).
+  The count of discards ahead of the loader is the first pass's step, which the intro's completion frame leaves; the engine prices that frame (the battle track's attach and the intro style's work) and opens on retail's step on all three filmed entries: `vozz_genesis_tree_songi` on `4` (two discards), a `noaru` random fight on `1` (five), the Queen Bee on `2` ([open thread](../reference/open-rev-eng-threads.md#the-battle-openings-rand-order)). The sweep and name-hold passes, which retail runs at `3` for thirty passes after the load on a party of three, are priced and match retail's `63` from the loader to the round start. Grade `disassembly` + `capture`.
 - A record waiting on a player leg moves on the pass after the leg lands. The runner steps the record ahead of the walk kernel in the object's tick (`FUN_8003BC08`: runner at `0x8003BD34`, kernel at `0x8003BD50`), so on the landing pass it still finds the leg in flight. `tower_field_walk`'s lift record walks the player, lands and walks him on; resumed on the landing pass, each later leg would start a pass ahead of retail's. The engine resumes it on the next pass, and the player stands on retail's position on every vsync of the film.
 - The camera reads the locked player's let-through (`0x1F800394 & 0x10000`) as the player's tick saw it. `FUN_801D1344` tests it at `0x801D1704` and pins the focus onto the carried player before the objects' records run, so the record's `2F 10` on the pass after the last leg lands (vsync `215`, recorded on retail) still leaves the focus on the landing. Read live after the slice, the focus would stop a pass short for good: `tower_field_walk`'s camera rows off retail read `2` (`101` read live), the two the post-warp snap leaves (the record snaps on the player before the kernel steps him that pass).
 
@@ -304,6 +305,37 @@ A film seats a turn the state holds in flight as far along as retail's (`RetailO
 A film replays retail's pad, and retail's menu accept opens the menu on Select as on Triangle (`FUN_801D01B0`, `0x801D0258..0x801D0284`); the hosts leave Select to their settings chord, so the film's session takes retail's mask (`RETAIL_MENU_BUTTONS`; `LEGAIA_RC_NO_SELECT_MENU=1` keeps the hosts').
 A shop or prize-counter state opens its screen on a menu-overlay runtime the film keeps and steps as a play host does: the field frozen under a suspending screen, the pad pumped for the screen's edges, a screen the field VM opens taking its first step on no edge. A shop state's screen is settled past its fade and the menu overlay's load hold before the film's first vsync, as retail's film opens on the settled screen; its blips go to the film's `cues` column.
 Harness seats; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone. The `conc` menu film opened on Select reads `0` camera and position rows off (`556` before), the `retock` shop film `0` (`336`) with its seven cues paired. The pause menu's own blips are a host's; the film's column carries them by the hosts' rule (above).
+
+## The field sound ratchet
+
+The sound set is held to
+[`field-sound-baseline.json`](../../scripts/ci/field-sound-baseline.json), and the
+[full gate](build-and-test-speed.md#the-full-gate) runs it as `field-sound-films`:
+
+```bash
+scripts/ci/field-sound-films.py --check --out target/field-sound   # engine side against the cache, then the baseline
+scripts/ci/field-sound-films.py --propose /tmp/fs.json             # a candidate baseline
+scripts/ci/field-sound-films.py --self-test
+```
+
+A film's row has four groups, the table's columns: `cues` (the ring's pushes),
+`heard` (`close`, `stop`, `attach`, `key`), `word` (`word`, `swap`, `side`,
+`ack`) and `emitter` (`amb_on`, `amb_off`). Each holds the edges retail made,
+how many the engine paired (`paired`, which may not fall), the widest offset of
+a pair in vsyncs and the edges the engine makes alone (`widest` and
+`engine_only`, which may not rise). The films run headless, `--jobs` at once, and
+read the same from run to run.
+
+`--check` never records, and it owes every film of the set: a film with no
+cached recording or no engine film, an engine film shorter than the set's
+length, one that never reaches a scene the retail film reaches (retail's scene
+sequence must sit inside the engine's), or one scored against another recording
+than the baseline's (a digest of the retail `walk_film.csv`) fails. It prints
+`[skip]` when no recording of the set is on the machine. `--propose` writes a
+candidate, each group at the better of baseline and measurement, and `--bless`
+writes the same into the committed file; a lower value needs a
+[`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry
+([ratchet integrity](ratchet-integrity.md)).
 
 ## The rand ratchet
 

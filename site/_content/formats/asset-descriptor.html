@@ -53,7 +53,7 @@
     <tbody><tr><td>Carriers</td><td class="num">80</td><td class="num">10</td><td class="num">8</td><td class="num">4</td><td class="num">2</td><td class="num">1</td></tr></tbody>
   </table></div>
   <p>Retail never reads the word. The walker <code>FUN_80020224</code> takes its loop count from <code>+0x00</code> (<code>80020288</code>: <code>lw s3,0x0(s4)</code>) and steps descriptor pairs from <code>+0x08</code> (<code>8002029c</code>: <code>lw a0,0xc(s0)</code> / <code>lw a1,0x8(s0)</code>, with <code>s0 += 8</code> per iteration), so <code>+0x04</code> is never addressed.</p>
-  <p>A sweep of the executable and all 83 extracted overlays for dereferences of the table-base pointer <code>_DAT_8007B85C</code> agrees. The sweep includes the <code>lui</code>+load and materialised-base forms an absolute-address scan cannot see (<code>scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b85c</code>). Of its 69 access sites it finds:</p>
+  <p>A sweep of the executable and 83 extracted overlays for dereferences of the table-base pointer <code>_DAT_8007B85C</code> agrees. The sweep includes the <code>lui</code>+load and materialised-base forms an absolute-address scan cannot see (<code>scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b85c</code>). Of its 69 access sites it finds:</p>
   <ul class="bullets">
     <li>one store that publishes the buffer base (<code>0x8001E2A0</code>, the allocator in <code>FUN_8001E1B4</code>),</li>
     <li>four sites that dereference the pointer, every one of them at displacement <code>0x0</code>,</li>

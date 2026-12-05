@@ -229,3 +229,41 @@ fn the_archive_reader_costs_its_cycles() {
     }
     assert!(entries > 50, "{entries}");
 }
+
+/// The reader's cycles on a console's scale
+/// (`psx_retail_exec::console_clock`): out of the instruction cache, with
+/// its codec's data on the scratchpad, the reader issues about one
+/// instruction a cycle, and its main-RAM loads and cold line fills are the
+/// rest.
+#[test]
+fn the_archive_reader_costs_its_console_cycles() {
+    not_a_differential!("measures the reader's cycles; the decode itself is compared above");
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.console_clock = Some(Box::default());
+    let bytes = d.read_entry(894).expect("readef");
+    let (mut lo, mut hi, mut entries) = (f64::MAX, 0f64, 0);
+    for slot in bytes.chunks(SLOT) {
+        let Ok(arc) = me_archive::parse(slot) else {
+            continue;
+        };
+        cpu.mem.load(SRC, slot);
+        for n in 0..arc.len() {
+            let c = cpu.console_clock.as_mut().unwrap();
+            c.flush();
+            let start = c.cycles;
+            assert_eq!(cpu.call(READ, &[SRC, DST, n as u32]), Stop::Returned);
+            let c = cpu.console_clock.as_ref().unwrap();
+            let cycles = c.cycles - start;
+            let cpi = cycles as f64 / cpu.steps as f64;
+            lo = lo.min(cpi);
+            hi = hi.max(cpi);
+            entries += 1;
+        }
+    }
+    eprintln!("console cpi {lo:.3}..{hi:.3} over {entries}");
+    assert!(entries > 50, "{entries}");
+    assert!(lo > 1.14 && hi < 1.20, "console cpi {lo:.3}..{hi:.3}");
+}

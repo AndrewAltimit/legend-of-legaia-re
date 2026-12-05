@@ -262,6 +262,7 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
         // A fight opens on the SCUS frame driver's entry sweep, before the
         // battle tick frames anything (`BattleCamera::start_entry_sweep`).
         entry_sweep: true,
+        entry_first_step: world.battle.opening_first_step,
         open_held: world.battle.battle_open_held(),
         // The battle-end fold below raises it while the sequencer runs.
         results_sequencer: false,

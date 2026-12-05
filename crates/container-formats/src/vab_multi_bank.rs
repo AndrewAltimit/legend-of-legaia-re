@@ -215,6 +215,45 @@ pub fn bank_sector_counts(buf: &[u8]) -> Option<Vec<u16>> {
     Some(out)
 }
 
+/// The bytes of the head the boot image keeps resident at `0x801C8980`
+/// (PROT 0895's `memcpy` of `0x400` bytes): the whole index table and the
+/// first sector's slack behind it.
+pub const RESIDENT_INDEX_LEN: usize = 0x400;
+
+/// The read `FUN_8003E104(bank, ..)` issues against the resident index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BankRead {
+    /// `bank < count` (`sltu` at `0x8003E138`). An out-of-range bank only
+    /// prints "ERR monster over": the read below still goes ahead.
+    pub in_range: bool,
+    /// `table[bank]`, the first sector relative to raw TOC entry `0x37D`'s
+    /// start, which the routine adds to the stream cursor (`0x8003E1E8`).
+    pub start_sector: u32,
+    /// `table[bank + 1] - table[bank]`, wrapping: the read's sector count.
+    pub sectors: u32,
+}
+
+/// The read `FUN_8003E104(bank, ..)` issues off `index`, the resident head
+/// ([`RESIDENT_INDEX_LEN`] bytes from the archive's start). The words are
+/// addressed as retail addresses them, `0x801C8980 + ((bank + 2) << 2)` and
+/// `+ ((bank + 3) << 2)` in 32-bit arithmetic, so a bank at or past the count
+/// reads whatever the resident block holds there. `None` when either word
+/// lies outside `index` - RAM past the block, which the port does not model.
+///
+/// PORT: FUN_8003E104 (`0x8003E130..0x8003E1DC`, the bound check and the
+/// read's start and sectors)
+pub fn bank_read(index: &[u8], bank: u32) -> Option<BankRead> {
+    let count = u32_le(index, 4)?;
+    let word = |k: u32| u32_le(index.get((bank.wrapping_add(k) << 2) as usize..)?, 0);
+    let start_sector = word(2)?;
+    let end = word(3)?;
+    Some(BankRead {
+        in_range: bank < count,
+        start_sector,
+        sectors: end.wrapping_sub(start_sector),
+    })
+}
+
 pub fn detect(buf: &[u8]) -> Option<VabMultiBank> {
     if buf.len() < 12 {
         return None;

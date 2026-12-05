@@ -1413,6 +1413,25 @@ pub struct BattleState {
     /// banner come up when it reaches `0`, and the intro timer drains from
     /// there.
     pub intro_lead_passes: u8,
+    /// The stage loader's `rand()` words still owed to the stream: `(passes,
+    /// words)`. Battle init seats the fight on the frame driver's first pass
+    /// at entry counter `0x84` or more (`jal 0x800513f0` at `0x80046F74`),
+    /// behind that pass's discard, so its idle phases and formation roll take
+    /// the words after the sweep's opening discards. The port seats the fight
+    /// at entry off those same words and steps the stream over them once the
+    /// loader's pass has drawn its discard (`World::tick_battle_pass_draw`).
+    pub entry_load_draws: Option<(u8, u8)>,
+    /// The battle intro's style and sub-style (`DAT_801D2460` /
+    /// `DAT_801D2464`) and the battle bundle its phase 2 reads (`0` for
+    /// `0x36F`, `None` for a sound set of `-1`) for the transition in flight,
+    /// recorded on its first frame so the fight's entry can price the intro's
+    /// completion frame (`World::seat_opening_first_step`).
+    pub intro_completion_style: Option<(u8, u8, Option<u8>)>,
+    /// The step the entry sweep's first pass runs on: what the intro's
+    /// completion frame left in `0x1F800393`
+    /// ([`crate::frame_clock::intro_completion_frame_cost`]). `None` when no
+    /// priced intro led into the fight.
+    pub opening_first_step: Option<u8>,
     /// The player's **Auto** attack: the per-fighter flag, the round-start
     /// pool-arm queues and their disc inputs
     /// ([`crate::auto_combo::AutoComboState`]).
@@ -2254,6 +2273,9 @@ impl BattleState {
             stage_banner: None,
             intro_names_frames: 0,
             intro_lead_passes: 0,
+            entry_load_draws: None,
+            intro_completion_style: None,
+            opening_first_step: None,
             auto_combo: Default::default(),
             camera: None,
             tutorial: None,

@@ -304,17 +304,21 @@ impl World {
     /// The voice clip's read length in sectors, on PCSX-Redux's drive with the
     /// `monster.snd` index table installed: `None` on a seeking drive, whose
     /// hold stays the one measured span ([`victory_rest_window`]), and
-    /// disc-free.
+    /// disc-free. A bank past the count reads on in retail (the bound only
+    /// prints); a span off the end of the resident block, or one too long
+    /// to be a clip, is left unpriced.
     ///
-    /// PORT: FUN_8003E104 (`subu s1,v1,s0` at `0x8003E1DC`, the read's sectors)
+    /// REF: FUN_8003E104 (`subu s1,v1,s0` at `0x8003E1DC`, the read's sectors;
+    /// the kernel is `vab_multi_bank::bank_read`)
     fn victory_clip_sectors(&self, bank: Option<u16>) -> Option<u16> {
         if self.toggles.battle_cd_timing
             != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
         {
             return None;
         }
-        let table = self.tables.monster_snd_sectors.as_ref()?;
-        table.get(usize::from(bank?)).copied()
+        let index = self.tables.monster_snd_index.as_ref()?;
+        let read = legaia_container_formats::vab_multi_bank::bank_read(index, u32::from(bank?))?;
+        u16::try_from(read.sectors).ok().filter(|&n| n <= 0x7FFF)
     }
 
     /// Phase 0's pose pick (`0x8004E78C..0x8004EAF0`) for `seat`.

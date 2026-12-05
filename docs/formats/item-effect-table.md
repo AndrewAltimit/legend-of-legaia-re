@@ -86,7 +86,7 @@ and two pairs for the summon flutes, whose class-`126` member carries
 (subtype `0x27`, `0xC4`) and the Spikefish Flute (subtype `0x28`, `0xE4`). The
 `0xC6` / `0xE6` rows (subtypes `0x23`, `0x24`) are selected by no consumable.
 
-An opcode-decoding sweep of `SCUS_942.54` plus all 80 based overlay images for a
+An opcode-decoding sweep of `SCUS_942.54` plus 80 based overlay images for a
 `+2` byte load followed within five instructions by `andi ..., 0x40` finds
 `0x801D18E0` and `0x801D1C50` and nothing else. In particular the item-info
 panel `FUN_801D0F1C` does **not** read the bit - it contains no `andi 0x40` at

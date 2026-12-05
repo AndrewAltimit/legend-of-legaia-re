@@ -325,12 +325,12 @@
       "track_level": 0.0005
     },
     "player_steal_skeleton_pre": {
-      "cast_core_corr": 0.6646,
-      "cast_core_level": -0.0716,
+      "cast_core_corr": 0.653,
+      "cast_core_level": 0.2209,
       "cast_core_steps_corr": 0.8967,
       "cast_core_steps_level": -0.098,
-      "cast_corr": 0.6942,
-      "cast_level": 0.0117,
+      "cast_corr": 0.8002,
+      "cast_level": 0.2445,
       "cast_steps_corr": 0.8367,
       "cast_steps_level": -0.0745
     },

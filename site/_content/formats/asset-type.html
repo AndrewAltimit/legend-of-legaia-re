@@ -170,7 +170,7 @@
 
 <section class="doc-section" id="where-the-dispatcher-actually-gets-called">
   <h2>Who calls the dispatcher</h2>
-  <p>Three <code>jal 0x8001F05C</code> call sites exist on the disc (1234 images, 121.4 MB), and only one is visible from the executable's static call graph. The others are reached from overlays - chunks of MIPS code the game loads into RAM on demand, where most game logic lives. Zero static callers does not mean dead.</p>
+  <p>Three <code>jal 0x8001F05C</code> call sites exist on the disc (1234 images: SCUS and the 1233 PROT entries, 121.4 MB), and only one is visible from the executable's static call graph. The others are reached from overlays - chunks of MIPS code the game loads into RAM on demand, where most game logic lives. Zero static callers does not mean dead.</p>
   <table>
     <thead><tr><th>Caller</th><th>Address</th><th>Reached from</th></tr></thead>
     <tbody>

@@ -137,6 +137,21 @@ fn the_battle_drive_round_trips_through_its_env_form() {
                 ..ActionSteer::default()
             },
         },
+        BattleDrive::Action {
+            seat: 0,
+            state: 0x20,
+            category: 3,
+            queued: 0x0F,
+            spare: false,
+            absorbed: 0,
+            end: SpanGate::Age { accum: 144 },
+            style: Some(0),
+            steer: ActionSteer {
+                fading: Some((3, 0x200)),
+                fading_clip: Some((4, 224)),
+                ..ActionSteer::default()
+            },
+        },
     ] {
         assert_eq!(BattleDrive::from_env(&d.to_env()), Some(d));
     }

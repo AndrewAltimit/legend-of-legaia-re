@@ -268,6 +268,13 @@ pub struct ActionSteer {
     /// the fade lane it reads: an [`SpanGate::Age`] phase is met only once
     /// the engine's victim has faded at least as far.
     pub fading: Option<(u8, u16)>,
+    /// Beside [`Self::fading`], a victim whose fade has not yet stepped and
+    /// which plays a clip other than its idle: that clip and its cursor
+    /// (12.4 sixteenths, the RAM's own). The lane holds at its start while a
+    /// Seru-staged body plays its get-up, so it dates nothing there; the
+    /// phase is met only once the engine's victim plays the clip at least as
+    /// far, or has left it for its idle.
+    pub fading_clip: Option<(u8, u16)>,
     /// The capture shows the death-spoils caption (HUD element `0x5B`): the
     /// phase is met only on a stream whose kill rolled the steal too.
     pub spoils: bool,
@@ -1004,6 +1011,9 @@ impl BattleDrive {
                 }
                 if let Some((f, lane)) = steer.fading {
                     s.push_str(&format!(",f{f}/{lane}"));
+                    if let Some((k, c)) = steer.fading_clip {
+                        s.push_str(&format!("/{k}/{c}"));
+                    }
                 }
                 if steer.spoils {
                     s.push_str(",s");
@@ -1159,8 +1169,13 @@ impl BattleDrive {
             } else if let Some(u) = last.strip_prefix('u') {
                 steer.cursor = Some(u.parse().ok()?);
             } else if let Some(f) = last.strip_prefix('f') {
-                let (seat, lane) = f.split_once('/')?;
-                steer.fading = Some((seat.parse().ok()?, lane.parse().ok()?));
+                let mut parts = f.split('/');
+                let seat = parts.next()?.parse().ok()?;
+                let lane = parts.next()?.parse().ok()?;
+                steer.fading = Some((seat, lane));
+                if let (Some(k), Some(c)) = (parts.next(), parts.next()) {
+                    steer.fading_clip = Some((k.parse().ok()?, c.parse().ok()?));
+                }
             } else if let Some(q) = last.strip_prefix('q') {
                 if q.len() != 32 {
                     return None;
@@ -1605,6 +1620,20 @@ impl BattleDrive {
                                     && (a.battle.render_color & 0x3FF) as u16 <= lane
                                         })
                                 })
+                                && steer.fading.zip(steer.fading_clip).is_none_or(
+                                    |((v, _), (k, cursor))| {
+                                        let i = usize::from(engine_seat(v, pc));
+                                        let playing = world.battle_current_anim(i);
+                                        playing == 0
+                                            || playing == k
+                                                && world.actors.get(i).is_some_and(|a| {
+                                                    a.battle_animation.as_ref().is_some_and(|p| {
+                                                        i32::from(p.cursor_sixteenths())
+                                                            >= i32::from(cursor)
+                                                    })
+                                                })
+                                    },
+                                )
                         }
                         _ => true,
                     }

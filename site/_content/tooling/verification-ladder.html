@@ -215,12 +215,15 @@
   <p>Recordings carry retail pixels and stay off the repository.</p>
   <h3 id="rung-5-reported">The picture is reported, not gated</h3>
   <p>A film's image score moves a little with every engine change, so it cannot be a ratchet. A fresh run is read against a committed per-film table instead (<a href="cast-sequence-oracle.html#image-table">the image table</a>).</p>
-  <h3 id="rung-5-ratcheted">Two discrete channels are ratcheted</h3>
-  <p>Two channels of a film have yes-or-no answers, so each can hold a baseline.</p>
+  <h3 id="rung-5-ratcheted">The discrete channels are ratcheted</h3>
+  <p>Some channels of a film have yes-or-no answers or whole-vsync lengths, so each can hold a baseline.</p>
   <ul class="bullets">
     <li><strong>Sound cues.</strong> A cast plays the cue retail plays, on the same clock, or it does not. <code>film-cues.py --check</code> holds the sound cues of the committed film sets to a baseline (<a href="cast-sequence-oracle.html#cue-ratchet">the cue ratchet</a>), and the end-of-work gate films a fixed dozen of them on every run. A cue that stops playing fails there while the picture's score barely moves.</li>
     <li><strong>Random draws.</strong> A walk film's <code>rand()</code> word agrees with retail's draw for draw or parts from it. <code>walk-film-rand.py --check</code> holds how far each field state's idle film agrees (<a href="walk-film.html#the-rand-ratchet">the rand ratchet</a>).</li>
+    <li><strong>The battle's end.</strong> <code>battle-end-films.py --gate</code> films the battle-end set against its cached recordings and holds each film's cues, and each battle-end state's reach, length against retail's and random word where it opens, to a baseline; the picture is held inside a small tolerance (<a href="cast-sequence-oracle.html#battle-end-ratchet">the battle-end ratchet</a>).</li>
+    <li><strong>The field's sound.</strong> <code>field-sound-films.py --check</code> holds the field sound set's paired cue and music edges, their widest offset and the edges the engine makes alone (<a href="walk-film.html#the-field-sound-ratchet">the field sound ratchet</a>).</li>
   </ul>
+  <p>Both set ratchets owe every film: a film that does not record, or never reaches the scene or battle-end state its baseline row holds, fails rather than passing on an empty measurement.</p>
   <p>A film also separates a wrong routine from a different deal of random numbers: it logs retail's <code>rand()</code> seed word on every vsync and can seat the engine's stream on it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>).</p>
   <h3 id="rung-5-seats">One film, three seats: telling pace from a wrong routine</h3>
   <p>A low score on a film has three possible causes: the engine took a different number of vsyncs over a frame than retail did, it drew different random numbers, or a routine is ported wrong. Only the last is a bug in the game's rules. So a film is read on up to three <em>seats</em>, and each seat takes one cause out of the score by handing the engine that one thing from the recording.</p>

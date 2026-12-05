@@ -1568,6 +1568,27 @@ fn prop_lowered_flags(
         .collect()
 }
 
+/// Whether the touch of the prop anchored at `anchor` moves the player: its
+/// bind record, from where it is parked, repositions the player channel
+/// (`player_moves_in_region`: a `0x23` MOVE_TO, a `4C 51` seat or a walk
+/// leg). Such a prop is a door.
+fn touch_moves_player(session: &NativeSession, anchor: (u8, u8)) -> bool {
+    session
+        .host
+        .world
+        .props
+        .bank
+        .props
+        .get(&anchor)
+        .is_some_and(|p| {
+            !legaia_engine_field::man_field_scripts::player_moves_in_region(
+                &p.record_body,
+                p.parked_pc,
+            )
+            .is_empty()
+        })
+}
+
 /// Walk into the touch-class prop anchored at `anchor` (a door: contact
 /// result bit `4`, posted by the movement probe with no button): from each
 /// tile beside it, hold the pad toward it until its record starts, then let
@@ -1608,6 +1629,8 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
     // does not, (96, 9), is walled off.
     // Whether a script on the way carried some seat's walk off.
     let mut carried = false;
+    // Sides the pad pass found in another walk component.
+    let mut unreachable = 0usize;
     for ((dx, dz), try_pad) in attempts {
         let (sx, sz) = (tx + dx, tz + dz);
         if !(0..128).contains(&sx) || !(0..128).contains(&sz) {
@@ -1619,6 +1642,34 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         if !try_pad && pad_hand() && carried && !far && unwalkable_placement_refused() {
             refuse_placement(format_args!(
                 "touch in {} for {anchor:?}: {}",
+                scene_name(session),
+                whys.join("; ")
+            ));
+            break;
+        }
+        // A prop in a walk component the party's does not join waits until
+        // the party stands in it: every side unreachable, the placement is
+        // refused (the dry-placement memo plays it again once a flag moves).
+        // A door - a touch that moves the player - waits for any party:
+        // placed, the party crossed by a teleport no player makes.
+        // `town0b`'s door object 194 at (17, 29) stands outside the house
+        // the elder's talk P1[37] leaves Vahn in, its way out shut by the
+        // villagers crowding the doorway, so it waits until he is back
+        // outside; `bylon` P0[31] at (34, 38) is the hall door back from
+        // West Voz (`A3 F8 17 73`), reached from the West Voz side, not
+        // from the hall. Any other prop waits for a full party only: a lone
+        // member is placed, as at a far seat, since `dolk`'s Lightning Gate
+        // switches are played that way (see the ladder docs). `bylon`'s
+        // (90, 70), offered while the party stands on the west side, waits
+        // too; the crossing to West Voz needs neither.
+        if !try_pad
+            && pad_hand()
+            && unwalkable_placement_refused()
+            && unreachable == sides.len()
+            && (touch_moves_player(session, anchor) || session.host.world.party.party_count > 1)
+        {
+            refuse_placement(format_args!(
+                "touch in {} for {anchor:?}: out of reach: {}",
                 scene_name(session),
                 whys.join("; ")
             ));
@@ -1644,6 +1695,7 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
                 }
                 SeatReach::Unreachable => {
                     whys.push(format!("{:?} unreachable", (sx, sz)));
+                    unreachable += 1;
                     continue;
                 }
             }

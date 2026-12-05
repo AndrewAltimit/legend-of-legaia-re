@@ -80,15 +80,26 @@ fn an_encounter_jolts_for_the_load_window_then_the_intro_zeroes() {
         pulse: 0xFF,
         level: 0xFF,
     };
-    let jolt = words.iter().take_while(|m| **m == full).count();
+    // The op-`3E` arm's entry SM stores mode `8` (and the jolt) on the
+    // next game frame, so the words rise after that lead.
+    let lead = words.iter().take_while(|m| **m != full).count();
+    assert!(
+        words[..lead].iter().all(|m| *m == RumbleMotors::default()),
+        "nothing jolts ahead of the store: {words:?}"
+    );
+    let jolt = words[lead..].iter().take_while(|m| **m == full).count();
     assert_eq!(jolt, 6, "six vsyncs at full strength, as retail: {words:?}");
     assert!(
-        words[jolt..].iter().all(|m| *m == RumbleMotors::default()),
+        words[lead + jolt..]
+            .iter()
+            .all(|m| *m == RumbleMotors::default()),
         "the intro holds both words at zero through the spin"
     );
     // The payload the host reads follows the words.
     let mut w = armed_world(false, false);
-    w.tick();
+    for _ in 0..=lead {
+        w.tick();
+    }
     assert!(w.rumble_frame().strong > 0.99);
 }
 

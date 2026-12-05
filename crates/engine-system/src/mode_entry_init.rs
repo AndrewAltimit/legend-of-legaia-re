@@ -400,6 +400,11 @@ pub struct BattleReturnReads {
     /// not known (a disc-free host): the init's decode then stands at
     /// [`BATTLE_RETURN_DECODE_VSYNCS`].
     pub decode_steps: u64,
+    /// Cycles the pack walk `FUN_8002541C` spends dispatching the streamed
+    /// pack's chunks after its read ([`battle_return_pack_walk_cycles`]), `0`
+    /// where the pack is not known: its settle then stands at
+    /// [`BATTLE_RETURN_PACK_SETTLE_VSYNCS`].
+    pub pack_walk_cycles: u64,
 }
 
 /// Vsyncs from a battle return's first mode-`2` vsync to the end of the field
@@ -422,7 +427,7 @@ pub const BATTLE_RETURN_FIXED_READ_VSYNCS: u16 = 29;
 pub const BATTLE_RETURN_DECODE_VSYNCS: u16 = 10;
 
 /// PCSX-Redux cycles an instruction of the LZS decoder (the interpreter's
-/// two, as `frame_clock::me_decode_work` charges the `"ME"` reader).
+/// two a step).
 pub const FIELD_INIT_DECODE_CYCLES_PER_STEP: u64 = 2;
 
 /// Vsyncs of the init's work from the main entry's read to the sound
@@ -466,10 +471,69 @@ pub fn battle_return_decode_idle_vsyncs(decode_steps: u64) -> u32 {
     (idle as u32).max(u32::from(BATTLE_RETURN_DECODE_FLOOR_VSYNCS))
 }
 
-/// Vsyncs the drive idles behind a streamed pack's read: the three traced
-/// returns that read one (`town0b`, `rikuroa`, `ropeway`) idle `2`, `6` and
-/// `8` there (a texture list, a scene bundle and a mesh pack).
+/// Vsyncs the drive idles behind a streamed pack's read where the pack is
+/// not known (a disc-free host): the middle of the three traced returns that
+/// read one (`town0b`, `rikuroa`, `ropeway` idle `2`, `6` and `8` there, a
+/// texture list, a scene bundle and a mesh pack).
+/// [`battle_return_pack_settle_vsyncs`] reads it off the pack.
 pub const BATTLE_RETURN_PACK_SETTLE_VSYNCS: u16 = 5;
+
+/// PCSX-Redux cycles a byte of the pack walk's raw copy `FUN_8001A8B0`: its
+/// loop is six instructions a byte (`lbu`, two `addiu`, `sb`, `bne` and the
+/// delay slot's `addiu`, `0x8001A8BC..0x8001A8D0`) with two data accesses, at
+/// the interpreter's two cycles an instruction and one an access.
+pub const PACK_WALK_COPY_CYCLES_PER_BYTE: u64 = 14;
+
+/// PCSX-Redux cycles a byte of a TIM chunk's upload: the walk hands each TIM
+/// to `FUN_800198E0` (`LoadImage`) with a `DrawSync` either side, so the
+/// transfer, not the CPU, sets its length. Fitted on `town0b`'s list, the
+/// only traced pack of TIMs: `97` TIMs, `370664` bytes, a `1.3`-vsync walk.
+pub const PACK_WALK_TIM_CYCLES_PER_BYTE: u64 = 2;
+
+/// Cycles the pack walk `FUN_8002541C` (mode `0x14`) spends on a streamed
+/// pack's chunks after its read: each `[type << 24 | size]` chunk goes to the
+/// dispatcher `FUN_8001F05C` raw (`a3 = 1`, `0x80025564..0x80025568`), which
+/// uploads a TIM (types `0` and `1`) and copies any other body byte by byte
+/// through `FUN_8001A8B0`; the walk steps `size >> 2` words past the header
+/// and stops on a zero size (`0x8002556C..0x80025588`). Breakpoints on the
+/// walk read `1.3` vsyncs on `town0b`'s TIM list, `5.0` on `rikuroa`'s bundle
+/// (`185480` bytes copied, `4.6` priced) and `7.2` on `ropeway`'s TMD pack
+/// (`259284` bytes, `6.4` priced, the `118` TMDs' set-up `FUN_80026B4C` not
+/// counted).
+///
+/// REF: FUN_8002541C, FUN_8001F05C, FUN_8001A8B0, FUN_800198E0
+pub fn battle_return_pack_walk_cycles(pack: &[u8]) -> u64 {
+    let mut at = 0usize;
+    let mut cycles = 0u64;
+    while let Some(word) = pack.get(at..at + 4) {
+        let word = u32::from_le_bytes([word[0], word[1], word[2], word[3]]);
+        let size = word & 0x00FF_FFFF;
+        if size == 0 {
+            break;
+        }
+        let per_byte = if word >> 24 <= 1 {
+            PACK_WALK_TIM_CYCLES_PER_BYTE
+        } else {
+            PACK_WALK_COPY_CYCLES_PER_BYTE
+        };
+        cycles += u64::from(size) * per_byte;
+        at += 4 + (size as usize & !3);
+    }
+    cycles
+}
+
+/// Vsyncs a streamed pack's settle adds behind its read: the walk
+/// ([`battle_return_pack_walk_cycles`]) to the nearest vsync, the next read
+/// going out about half a vsync behind it; [`BATTLE_RETURN_PACK_SETTLE_VSYNCS`]
+/// where the pack is not known. Against the films (mode `2`, retail / model):
+/// `town0b` `424` / `425`, `rikuroa` `424` / `423`, `ropeway` `429` / `429`,
+/// where the flat settle read `429`, `423` and `428`.
+pub fn battle_return_pack_settle_vsyncs(walk_cycles: u64) -> u32 {
+    if walk_cycles == 0 {
+        return u32::from(BATTLE_RETURN_PACK_SETTLE_VSYNCS);
+    }
+    ((walk_cycles + PSX_VSYNC_CYCLES / 2) / PSX_VSYNC_CYCLES) as u32
+}
 
 /// Vsyncs of the sound restore: a `110`-sector read and a `5`-sector one,
 /// from the first's command to the track read's (`72` or `73` on every
@@ -499,16 +563,16 @@ pub const BATTLE_RETURN_TRACK_READ_VSYNCS: u16 = 55;
 /// the scene's decode read off its main entry,
 /// [`battle_return_decode_idle_vsyncs`]): `garmel` `307` / `307` and `gaza2`
 /// (`korb3`) `281` / `283` (both latched), `jou` `324` / `323`, `map01` `346` /
-/// `346`, `rugi` `354` / `351`, and with a pack `town0b` `424` / `429`,
-/// `rikuroa` `424` / `423`, `ropeway` `429` / `428`. What is left is the
-/// pack's own settle ([`BATTLE_RETURN_PACK_SETTLE_VSYNCS`]).
+/// `346`, `rugi` `354` / `351`, and with a pack `town0b` `424` / `425`,
+/// `rikuroa` `424` / `423`, `ropeway` `429` / `429`, the pack's settle read
+/// off its walk ([`battle_return_pack_settle_vsyncs`]).
 ///
 /// REF: FUN_801D6704 (the return arm), FUN_800243F0 (`0x80024518..0x80024590`, the track latch)
 pub fn battle_return_mode2_vsyncs(reads: BattleReturnReads) -> u16 {
     let pack = if reads.pack_read_vsyncs > 0 {
         reads
             .pack_read_vsyncs
-            .saturating_add(u32::from(BATTLE_RETURN_PACK_SETTLE_VSYNCS))
+            .saturating_add(battle_return_pack_settle_vsyncs(reads.pack_walk_cycles))
     } else {
         0
     };
@@ -571,7 +635,7 @@ pub fn party_wipe_hold_vsyncs(skip_load_holds: bool, reads: BattleReturnReads) -
     let pack = if reads.pack_read_vsyncs > 0 {
         reads
             .pack_read_vsyncs
-            .saturating_add(u32::from(BATTLE_RETURN_PACK_SETTLE_VSYNCS))
+            .saturating_add(battle_return_pack_settle_vsyncs(reads.pack_walk_cycles))
     } else {
         0
     };
@@ -1211,6 +1275,42 @@ mod tests {
         assert_eq!(
             battle_return_hold_vsyncs(true, BattleReturnReads::default()),
             0
+        );
+    }
+
+    #[test]
+    fn a_returns_pack_settle_follows_the_packs_walk() {
+        // The three traced packs' chunk shapes: `town0b`'s TIM list,
+        // `rikuroa`'s bundle and `ropeway`'s TMD pack.
+        let pack = |chunks: &[(u32, u32)]| {
+            let mut b = Vec::new();
+            for &(kind, size) in chunks {
+                b.extend_from_slice(&(kind << 24 | size).to_le_bytes());
+                b.resize(b.len() + (size as usize & !3), 0);
+            }
+            b.extend_from_slice(&0u32.to_le_bytes());
+            b
+        };
+        let town0b = pack(&[(1, 370_664)]);
+        let rikuroa = pack(&[(3, 29_936), (4, 40), (5, 117_500), (7, 38_004)]);
+        let ropeway = pack(&[(2, 259_284)]);
+        let settle = |b: &[u8]| battle_return_pack_settle_vsyncs(battle_return_pack_walk_cycles(b));
+        assert_eq!(settle(&town0b), 1);
+        assert_eq!(settle(&rikuroa), 5);
+        assert_eq!(settle(&ropeway), 6);
+        // An unknown pack keeps the flat settle; an empty one walks nothing.
+        assert_eq!(battle_return_pack_settle_vsyncs(0), 5);
+        assert_eq!(battle_return_pack_walk_cycles(&pack(&[])), 0);
+        // On the films: the pack read and its settle, the rest as measured.
+        let reads = |pack_read_vsyncs, pack_walk_cycles| BattleReturnReads {
+            block_read_vsyncs: 58,
+            pack_read_vsyncs,
+            pack_walk_cycles,
+            ..Default::default()
+        };
+        assert_eq!(
+            battle_return_mode2_vsyncs(reads(86, battle_return_pack_walk_cycles(&town0b))) + 4,
+            battle_return_mode2_vsyncs(reads(86, 0))
         );
     }
 

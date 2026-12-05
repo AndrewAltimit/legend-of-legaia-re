@@ -38,9 +38,37 @@ pub const ENTRY_MEASURED_FROM: u32 = 0x85;
 /// (`sltiu v0,a0,0x84` at `0x80046F04`, `jal 0x800513f0` at `0x80046F74`,
 /// once, behind `ctx[+0x11]`).
 pub const ENTRY_STAGE_LOAD_FROM: u32 = 0x84;
-/// The step of the sweep's first pass: the one the transition's last frame
-/// left in `0x1F800393`, which the pacer has not yet rebuilt from the zeroed
-/// ring. The filmed entry reads `2`.
+
+/// Which sweep pass is the stage loader's, counted from `1`, when the first
+/// pass runs on `first_step`: the passes that open below
+/// [`ENTRY_STAGE_LOAD_FROM`] (the first on `first_step`, the rest on `1`) and
+/// the one after them. Each pass draws the driver's discard at its head
+/// (`0x80046D2C`), so the loader's own draws stand behind that many: `5` on a
+/// first step of `1`, `4` on `2`, `2` on `4`.
+pub const fn entry_stage_load_pass(first_step: u8) -> u8 {
+    let first = if first_step == 0 {
+        1
+    } else {
+        first_step as u32
+    };
+    let mut counter = ENTRY_COUNTER_START;
+    let mut pass = 1u8;
+    while counter < ENTRY_STAGE_LOAD_FROM {
+        counter += if counter == ENTRY_COUNTER_START {
+            first
+        } else {
+            1
+        };
+        pass += 1;
+    }
+    pass
+}
+
+/// The step of the sweep's first pass when nothing priced the frame ahead of
+/// it (a fight seated without its intro). Retail's is the one the intro's
+/// completion frame left in `0x1F800393`, which the pacer has not yet rebuilt
+/// from the zeroed ring ([`BattleCamera::set_entry_first_step`]):
+/// `rim_elm_queen_bee_battle` reads `2`.
 pub const ENTRY_FIRST_PASS_STEP: u8 = 2;
 /// Case 2's TR (`0x801D5BB0..0x801D5BD0`): `(0, 0x600, 0x700)`, raw z.
 pub const ENTRY_CASE2_TR_Y: f32 = 0x600 as f32;
@@ -89,6 +117,16 @@ impl BattleCamera {
         self.entry_sweep = Some(ENTRY_COUNTER_START);
     }
 
+    /// Run the sweep's first pass on `step`: the step the frame ahead of the
+    /// fight left in `0x1F800393` (the intro's completion frame, priced by the
+    /// world). The game-mode transition `FUN_80016230` zeroes the cost ring
+    /// (`0x80016234..0x80016274`) but not the step byte, so the first pass
+    /// runs on it, and the passes after it on the zeroed ring's `1`.
+    /// REF: FUN_80016B6C, FUN_80016230
+    pub fn set_entry_first_step(&mut self, step: Option<u8>) {
+        self.entry_first_step = step.map(|s| s.max(1));
+    }
+
     /// The entry counter `gp+0x330` while the sweep runs, `None` once the
     /// battle tick owns the camera.
     pub fn entry_sweep_counter(&self) -> Option<u32> {
@@ -105,7 +143,10 @@ impl BattleCamera {
         if counter >= ENTRY_MEASURED_FROM {
             step
         } else if counter == ENTRY_COUNTER_START {
-            step.min(ENTRY_FIRST_PASS_STEP)
+            match self.entry_first_step {
+                Some(first) => first,
+                None => step.min(ENTRY_FIRST_PASS_STEP),
+            }
         } else {
             1
         }

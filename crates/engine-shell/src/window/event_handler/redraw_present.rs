@@ -1264,8 +1264,12 @@ impl PlayWindowApp {
             let seq = w.battle.victory.as_ref();
             // A party wipe's way to the title: the hold is retail's modes
             // `2` and `0x16` (the world parked on the battle under the held
-            // black), and the title is the front end's.
-            let wipe_hold = matches!(self.boot_ui, BootUiState::GameOver(_));
+            // black), and the title is the front end's. The world leaves the
+            // battle on the exit fade's last pass (`game_over_hold`, retail's
+            // mode `2` store at `0x43`) and the host takes the hold on the
+            // next tick's poll; that tick is the return's, not the action
+            // state's.
+            let wipe_hold = matches!(self.boot_ui, BootUiState::GameOver(_)) || w.game_over_hold;
             let title_up = matches!(self.boot_ui, BootUiState::FrontEnd(_));
             let state = if wipe_hold {
                 end_film_mark(0, tick);

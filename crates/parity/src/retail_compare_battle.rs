@@ -979,6 +979,14 @@ pub struct RetailBattle {
     /// colour word `+0x04`'s first 10-bit lane, which the fade walks down
     /// from `0x200` by `dt << 3` a frame - so it dates the death commit.
     pub target_fade_lane: Option<u16>,
+    /// That target's committed clip `+0x1D9` and its anim node's cursor on the
+    /// displayed frame ([`Self::clip_cursors`]), where the fade has not yet stepped (lane still
+    /// `0x200`) and the body plays a clip other than its idle. With a Seru
+    /// staged, the death arm raises the fade and the get-up then plays on
+    /// the undimmed body (`rim_elm_gimard_seru_capture_before`: lane `0x200`,
+    /// clip `4` sixteen frames in), so the lane cannot date the death there
+    /// and the get-up's cursor does.
+    pub target_fade_clip: Option<(u8, u16)>,
     /// The death-spoils caption is up: `ctx[+0x18]` holds HUD element
     /// `0x5B`, which the steal / thief's-loot arm of `FUN_8004AD80` raises.
     pub spoils_caption: bool,

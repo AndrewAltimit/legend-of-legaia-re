@@ -2564,3 +2564,68 @@ changes = [
   ["states/v0_1_pre_battle_tetsu/track_corr", 0.9823, "absent"],
   ["states/v0_1_pre_battle_tetsu/track_level", 0.1691, "absent"],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The overworld ground is cropped to the visible-tile window on both hosts, and the browser re-uploads the cropped index list as the window moves: field_ground_indices_cropped rises 0.5k-1.5k bytes a frame on every scene that walks the overworld, and the landmark cull adds field_placement_culled (0.24k, enhanced world map). In battle and cast the opening is priced to retail time, which moves the counted window: play_battle_vram_bytes rises 2.3k while play_battle_actor_exact_positions falls 1.9k. The instanced draws leave the byte counts unchanged (draws fall, 412 -> 94 enhanced world map)."
+changes = [
+  ["counts/browser/battle/enhanced/wasm_bytes_per_frame", 48886, 50403],
+  ["counts/browser/battle/retail/wasm_bytes_per_frame", 74085, 74730],
+  ["counts/browser/cast/enhanced/wasm_bytes_per_frame", 55629, 56202],
+  ["counts/browser/cast/retail/wasm_bytes_per_frame", 60390, 61024],
+  ["counts/browser/world_map/enhanced/wasm_bytes_per_frame", 30864, 32557],
+  ["counts/browser/world_map/retail/wasm_bytes_per_frame", 27371, 28337],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The win-pose \"ME\" decode is priced at 1.165 cycles an instruction on Console and Mednafen timing (the Mednafen 1.29 CPU model: one cycle an instruction from the icache, the load interlock, a free scratchpad), where it was an unfitted 2.0. The steal cast moves with it: its whole-cast correlation rises .694 -> .800, while the core cue window loses .012 of correlation and its level sits 0.22 dB high. PCSX timing is unchanged."
+changes = [
+  ["states/player_steal_skeleton_pre/cast_core_corr", 0.6646, 0.653],
+  ["states/player_steal_skeleton_pre/cast_core_level", -0.0716, 0.2209],
+  ["states/player_steal_skeleton_pre/cast_level", 0.0117, 0.2445],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The PCSX-Redux scoring mode takes a Gouraud span's colour at the span point (soft.cc), as the recordings were rendered: rogue flame .988 -> .996 and rogue thunder .986 -> .991 rise with it, and the 24 drops here are all PCSX-recorded stills, each down by at most .002, the size of the moves the rule makes over the cast states; they are not bisected one by one. Over the wave 42 stills rise (sum +.118) against these 24 drops."
+changes = [
+  ["states/battle_bubu2_sorcerer_strike/image", 1.0, 0.999],
+  ["states/battle_deene_ironman_jagged_earth_mid_cast/image", 0.983, 0.982],
+  ["states/battle_jagaroom_van_saryu_earthquake_mid_cast/image", 0.999, 0.998],
+  ["states/battle_jou_party_noa_dragon_fangs_super_open/image", 0.972, 0.97],
+  ["states/battle_korb2_aluru_cannon_mid_cast/image", 0.984, 0.983],
+  ["states/battle_noaru_barra_v2_multi_cutter_mid_cast/image", 0.995, 0.994],
+  ["states/battle_results_gimard_retail/image", 1.0, 0.999],
+  ["states/battle_ropeway_party_vahn_slash_kick_mid/image", 0.976, 0.975],
+  ["states/battle_rugi_rogue_element_change_mid_cast/image", 0.975, 0.974],
+  ["states/battle_taiku_mushura_v2_strike/image", 0.998, 0.997],
+  ["states/battle_taiku_terror_face_terror_scream_mid_cast/image", 1.0, 0.999],
+  ["states/battle_tunnelb_nova_scythe_wind_mid_cast/image", 0.996, 0.995],
+  ["states/battle_tunnelc_xain_bloody_horns_2_mid_cast/image", 1.0, 0.999],
+  ["states/battle_vahn_tri_somersault_super/image", 0.987, 0.986],
+  ["states/flute_spikefish_midcast/image", 0.997, 0.995],
+  ["states/gimard_burning_attack/image", 0.959, 0.958],
+  ["states/juui1_vortex_gala_box/image", 0.991, 0.99],
+  ["states/koru_blade_breath_mid_cast/image", 0.996, 0.994],
+  ["states/koru_gigaton_press_mid_cast/image", 0.996, 0.994],
+  ["states/koru_thunder_needle_mid_cast/image", 0.996, 0.994],
+  ["states/map01_tree_revival_cutscene/image", 0.967, 0.966],
+  ["states/minigame_baka_fighter_retail_select/image", 1.0, 0.999],
+  ["states/minigame_dance_retail_dancing/image", 0.989, 0.988],
+  ["states/rim_elm_gimard_victory_load_window/image", 0.981, 0.98],
+]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The wave re-deals every ladder stream (the battle opening's rand order, the Console clock, the return pack pricing). Seed 6 now walks korb3's two examine props at (45, 30) and (46, 23) from a side no lean reaches (sol_tower_b2 -> usha_research 6 -> 12 uses); seed 11 loses the taiku boss on its first zora_castle attempt and walks the leg again after the reload (15 -> 30 uses). Seed 3 dealt the same korb3 walk until the hand stopped counting an encounter-cut lean as an examine's beat; reverting the field camera's window fix left its counts unchanged. touch_seat falls on every seed (the hand no longer places the party at a door it cannot walk to), and seeds 7 and 12 tighten."
+changes = [
+  ["shortcuts/walked/seed_11/examine_face", 14, 18],
+  ["shortcuts/walked/seed_11/examine_far", 14, 20],
+  ["shortcuts/walked/seed_11/examine_seat", 3, 4],
+  ["shortcuts/walked/seed_11/restore_xz", 14, 18],
+  ["shortcuts/walked/seed_6/examine_face", 14, 16],
+  ["shortcuts/walked/seed_6/examine_far", 14, 15],
+  ["shortcuts/walked/seed_6/examine_seat", 3, 4],
+  ["shortcuts/walked/seed_6/restore_xz", 14, 16],
+]

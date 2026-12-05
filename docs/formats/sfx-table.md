@@ -335,7 +335,8 @@ Evidence for the pins:
   `World::sync_sfx_residency`.
 - Slots 6 and 1 are byte-pinned: in a catalogued field state the live header
   buffers match extraction 0876 and (for that state's track) 0998 exactly over
-  all 218 disc VABs, once the runtime-written `ProgAtr +8..0xF` words are
+  all 218 stream-carried VABs (the `scene_vab_stream`
+  entries), once the runtime-written `ProgAtr +8..0xF` words are
   excluded. For a `music_01`-scene state the live slot-1 bank equals disc PROT
   1004 at offset `+4` in the same way. Across catalogued captures the slot-1
   bank is 13 distinct VABs (used-program counts `1..=16`).

@@ -36,7 +36,11 @@ not see the arm). See
 Each call also counts its data accesses by region (`Cpu::accesses`: RAM,
 scratchpad, I/O, BIOS) the way PCSX-Redux charges them, so `Cpu::cost_pcsx()`
 (`2 * instructions + accesses`) is a routine's time on the clock the
-PCSX-Redux films are measured on. `Cpu::profile` collects routines' inclusive
+PCSX-Redux films are measured on. `Cpu::console_clock` charges the same run
+on a console's scale beside it (`console_clock`: the instruction cache's line
+fills, main-RAM load overlap, free scratchpad loads and stores, after
+Mednafen's model), which is what a routine costs on a console's and Mednafen's
+timing. `Cpu::profile` collects routines' inclusive
 costs over a run, `Cpu::resume` runs on from a save state's CPU, and
 `pcsx_state` reads a PCSX-Redux `.sstate` (RAM, hardware window, BIOS, VRAM,
 register files) into a CPU. `frame_runner::FrameRunner` resumes a library

@@ -40,6 +40,14 @@ const SEMI_ADD = 1, SEMI_SUB = 2, SEMI_AVG = 4;
  * be passed over (boxOffScreenGte): the snap moves a corner by under a
  * pixel and the native centre by half of one, 2 / 320 of w at most. */
 const PSX_CULL_MARGIN = 1 / 32;
+/* The cue `renderAssembled`'s opaque pass records as staged after an
+ * instanced run: no placement's, so the next single draw stages its own. */
+const INSTANCED_CUE = Object.freeze({ instanced: true });
+/* Whether a column-major model's last row is (0, 0, 0, 1), the shape an
+ * instanced run's words carry (`_instanceRun`). */
+function affineModel(m) {
+  return m[3] === 0 && m[7] === 0 && m[11] === 0 && m[15] === 1;
+}
 function semiModeBit(mode) {
   return mode === 0 ? SEMI_AVG : mode === 2 ? SEMI_SUB : SEMI_ADD;
 }
@@ -1259,14 +1267,23 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         }
         this._ensureNormals(m);
         gl.bindVertexArray(m.vao);
-        for (const p of list) {
+        for (let i = 0; i < list.length;) {
+          const p = list[i];
           const model = this._liftedModel(p, this._placementModel(p, m));
           depthLift = this._stageDepthLift(p, depthLift);
           const wantCue = p.cue
             || (p.decoCue && overworldDecorationCue(vp, model, this.overworldCurve))
             || this.cueParams;
-          if (wantCue !== cueOn) { this._setCue(wantCue); cueOn = wantCue; }
-          gl.uniformMatrix4fv(this.locModel, false, model);
+          /* The placements after this one that draw under every uniform it
+           * stages but its model and cue word go in one instanced draw. */
+          const run = this._instanceRun(list, i, m, vp, model, wantCue);
+          if (run) {
+            this._stageCueFar(run.far);
+            cueOn = INSTANCED_CUE;
+          } else {
+            if (wantCue !== cueOn) { this._setCue(wantCue); cueOn = wantCue; }
+            gl.uniformMatrix4fv(this.locModel, false, model);
+          }
           if (p.hazeDeco || hazeOn) {
             this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
             hazeOn = !!p.hazeDeco;
@@ -1297,7 +1314,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             gl.uniform1i(this.locFarSlice, wantFar ? 1 : 0);
             farOn = wantFar;
           }
-          gl.drawElements(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0);
+          if (run) {
+            this._drawInstanceRun(m, run.count);
+            i += run.count;
+          } else {
+            gl.drawElements(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0);
+            i++;
+          }
         }
       }
       if (farOn) gl.uniform1i(this.locFarSlice, 0);
@@ -1696,6 +1719,106 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           && y - r <= f.pr[li * 4 + 1] && y + r >= f.pr[li * 4 + 1] - lfar) return false;
     }
     return true;
+  }
+
+  /* The instanced run of the opaque pass that starts at `list[i]`: the
+   * placements from it on, in list order, that stage the same uniforms but
+   * their model and their depth-cue word (`_runKey`), each model affine.
+   * Instancing changes no pixel: the instances draw in order inside the one
+   * draw, so a depth tie goes the way it went placement by placement, and
+   * each instance's model and cue word reach the shader as the uniforms
+   * did. The cue's far colour stays one uniform for the run: the cued
+   * instances share it, and an uncued one has IR0 0, which takes nothing
+   * from it. Fills the instance words and returns `{ count, far }` for two
+   * or more placements, else null (the placement draws on its own). */
+  _instanceRun(list, i, m, vp, model, cue) {
+    if (!this.locInstM || i + 1 >= list.length) return null;
+    const p = list[i];
+    const key = this._runKey(p);
+    if (key === null || !affineModel(model)) return null;
+    const curve = this.overworldCurve;
+    let far = null;
+    let words = this._instWords || (this._instWords = new Float32Array(16 * 64));
+    let n = 0;
+    for (let j = i; j < list.length; j++) {
+      const q = list[j];
+      let qModel = model, qCue = cue;
+      if (j > i) {
+        if (this._runKey(q) !== key) break;
+        qModel = this._placementModel(q, m);
+        if (!affineModel(qModel)) break;
+        qCue = q.cue || (q.decoCue && overworldDecorationCue(vp, qModel, curve)) || this.cueParams;
+      }
+      const on = !!(qCue && qCue.far && qCue.maxIr0 > 0);
+      if (on) {
+        if (far && (far[0] !== qCue.far[0] || far[1] !== qCue.far[1] || far[2] !== qCue.far[2])) break;
+        far = qCue.far;
+      }
+      if ((n + 1) * 16 > words.length) {
+        const grown = new Float32Array(words.length * 2);
+        grown.set(words);
+        words = this._instWords = grown;
+      }
+      const o = n * 16;
+      words[o] = qModel[0]; words[o + 1] = qModel[1]; words[o + 2] = qModel[2];
+      words[o + 4] = qModel[4]; words[o + 5] = qModel[5]; words[o + 6] = qModel[6];
+      words[o + 8] = qModel[8]; words[o + 9] = qModel[9]; words[o + 10] = qModel[10];
+      words[o + 12] = qModel[12]; words[o + 13] = qModel[13]; words[o + 14] = qModel[14];
+      words[o + 3] = on ? qCue.nearZ : 0;
+      words[o + 7] = on ? qCue.farZ : 0;
+      words[o + 11] = on ? qCue.maxIr0 : 0;
+      words[o + 15] = on ? 1 : 0;
+      n++;
+    }
+    return n >= 2 ? { count: n, far } : null;
+  }
+
+  /* Everything the opaque pass stages per placement but its model and cue
+   * word, as one string; null for a placement that never joins a run (a
+   * lifted draw, a haze decoration, an object-effect clip each stage a
+   * uniform of their own). */
+  _runKey(p) {
+    if (p.lift || p.hazeDeco || p.effectClip || p.model) return null;
+    const occl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
+    const nclip = (p.nclip === undefined || p.nclip === null) ? this.nclipCull : (p.nclip | 0);
+    return occl + ',' + nclip + ',' + (Number(p.meanDepth) || 0) + ','
+      + (p.forceSemi !== undefined ? 1 : 0) + ',' + (p.farBucket ? 1 : 0);
+  }
+
+  /* The depth cue's far colour for an instanced run (`_instanceRun`), kept in
+   * step with `_setCue`'s record of what the program holds. */
+  _stageCueFar(far) {
+    if (!this.locCueFar) return;
+    const s = this._cueStaged || (this._cueStaged = [NaN, NaN, NaN, NaN, NaN, NaN]);
+    const r = far ? far[0] : 0, g = far ? far[1] : 0, b = far ? far[2] : 0;
+    if (r !== s[3] || g !== s[4] || b !== s[5]) {
+      this.gl.uniform3f(this.locCueFar, r, g, b);
+      s[3] = r; s[4] = g; s[5] = b;
+    }
+  }
+
+  /* One instanced draw of `count` placements of mesh `m`, from the words
+   * `_instanceRun` filled. The instance arrays are enabled for the draw
+   * alone: every other draw reads u_model and u_cue. */
+  _drawInstanceRun(m, count) {
+    const gl = this.gl;
+    if (!this._instBuf) this._instBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this._instBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, this._instWords.subarray(0, count * 16), gl.STREAM_DRAW);
+    const locs = this.locInstM;
+    for (let k = 0; k < 4; k++) {
+      gl.enableVertexAttribArray(locs[k]);
+      gl.vertexAttribPointer(locs[k], 4, gl.FLOAT, false, 64, k * 16);
+      gl.vertexAttribDivisor(locs[k], 1);
+    }
+    gl.uniform1i(this.locInstanced, 1);
+    gl.drawElementsInstanced(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0, count);
+    gl.uniform1i(this.locInstanced, 0);
+    for (let k = 0; k < 4; k++) {
+      gl.vertexAttribDivisor(locs[k], 0);
+      gl.disableVertexAttribArray(locs[k]);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
 
   /* Model matrix for one renderAssembled placement (shared by the opaque

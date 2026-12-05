@@ -13,7 +13,7 @@ bottom, every rung assumes the ones below it.
 | 2. Port provenance | Does a `// PORT:` address name the routine the Rust implements? | The executable's and overlays' bytes at the tagged address | `check-port-provenance.py --check` |
 | 3. Retail kernel differential | Does the Rust compute what the bytes compute? | The routine itself, run off the disc in an R3000 interpreter | `differential-coverage.py --check` |
 | 4. Retail-compare stills | Does the engine stand where retail stood, at one instant? | A save state's RAM and VRAM | `retail-compare-baseline.json` ratchet |
-| 5. Films | Does it unfold the same over time? | An emulator recording, one row a vsync | `film-cues.py` ratchets the cue channel and `walk-film-rand.py` the walk films' `rand()` agreement; images are reported against `film-image-table.tsv` |
+| 5. Films | Does it unfold the same over time? | An emulator recording, one row a vsync | `film-cues.py`, `walk-film-rand.py`, `battle-end-films.py` and `field-sound-films.py` ratchet the discrete channels; images are reported against `film-image-table.tsv` |
 | 6. Full-game ladder | Does the whole game play, New Game to credits, on pad input? | Retail saves at each story milestone | `full_game_baseline.toml` ratchet |
 
 ## Contents
@@ -131,6 +131,19 @@ while the picture's score barely moves. A walk film's `rand()` word agrees with
 retail's draw for draw or parts from it, so `walk-film-rand.py --check` holds
 how far each field state's idle film agrees
 ([the rand ratchet](walk-film.md#the-rand-ratchet)).
+
+Two film sets are ratcheted whole. `battle-end-films.py --gate` films the
+battle-end set against its cached recordings and holds each film's cues and
+each battle-end state's reach, length gap and `rand()` word at open to
+`scripts/ci/battle-end-baseline.json`, with the image mean held inside a small
+tolerance ([the battle-end ratchet](cast-sequence-oracle.md#the-battle-end-ratchet)).
+`field-sound-films.py --check` holds the field sound set's paired cue and
+music edges, their widest offset and the edges the engine makes alone to
+`scripts/ci/field-sound-baseline.json`
+([the field sound ratchet](walk-film.md#the-field-sound-ratchet)). Both owe
+every film of their set: a film that does not record, or never reaches the
+scene or battle-end state its baseline row holds, fails rather than passing on
+an empty measurement.
 
 A film also separates a wrong routine from a different deal: it logs retail's
 `rand()` seed word on every vsync and can seat the engine's stream on it at a

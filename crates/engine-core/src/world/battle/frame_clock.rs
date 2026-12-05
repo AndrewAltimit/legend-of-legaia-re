@@ -35,6 +35,70 @@ impl World {
         }
     }
 
+    /// Seat the step the entry sweep's first pass runs on and return it.
+    ///
+    /// The battle intro's completion frame is the last one the pacer
+    /// measures before the fight: the intro tick stores mode `0x14` and, for a
+    /// sound set that loads a battle track, attaches it there
+    /// (`FUN_8001E54C(5, ..)`, `0x801CF91C..0x801CF930`), whose byte copies of
+    /// the bundle's header and score dominate the frame. The game-mode
+    /// transition `FUN_80016230` then zeroes the cost ring and leaves the step
+    /// byte `0x1F800393` as that frame left it, so the sweep's first pass runs
+    /// on it: `2` on `rim_elm_queen_bee_battle`, `4` on
+    /// `vozz_genesis_tree_songi` (the spin-up's long frames plus bundle
+    /// `0x370`'s copies run past `0x2D0`), `1` on the walked random fights.
+    /// The count of discards ahead of the stage loader follows from it
+    /// ([`legaia_engine_battle_vm::battle_cam_script::entry_stage_load_pass`]).
+    ///
+    /// A fight no intro led into (a seated battle state, a direct entry), a
+    /// style no film prices, or the opening's pricing lowered, keeps the
+    /// sweep's default first step.
+    /// REF: FUN_801CF5BC, FUN_8001E54C, FUN_80016230, FUN_80016B6C
+    pub(in crate::world) fn seat_opening_first_step(&mut self) -> u8 {
+        use legaia_engine_battle_loop::frame_clock::{intro_completion_frame_cost, step_of_cost};
+        use legaia_engine_battle_vm::battle_cam_script::ENTRY_FIRST_PASS_STEP;
+        let style = self.battle.intro_completion_style.take();
+        self.battle.opening_first_step = None;
+        let fallback = self.battle.frame_clock.step.clamp(1, ENTRY_FIRST_PASS_STEP);
+        if !self.toggles.battle_opening_frame_cost || !self.toggles.battle_sm_frame_cadence {
+            return fallback;
+        }
+        let Some((style, sub_style, bundle)) = style else {
+            return fallback;
+        };
+        let Some(cost) = intro_completion_frame_cost(style, sub_style, bundle.map(usize::from))
+        else {
+            return fallback;
+        };
+        let step = step_of_cost(cost);
+        self.battle.opening_first_step = Some(step);
+        self.set_battle_frame_step(step);
+        // The first pass's frame opens on the tick after the entry, on
+        // whichever vsync of the field's frame the entry landed: a frame
+        // kept on the field's phase gave the first pass one vsync where its
+        // step names two (`rim_elm_queen_bee_battle` entered on the other
+        // vsync once its op-`3E` store took its lead frame).
+        let tick = self.clock.display_frames + 1;
+        self.battle.frame_clock.open_frame_at(tick, step);
+        step
+    }
+
+    /// The battle bundle the intro's phase 2 reads, as an offset from
+    /// `0x36F`: none for a negative sound set, `N` for `N > 0`, and for `0`
+    /// `1` (`0x370`) when `DAT_8007B64B` is up (`0x801CF6EC..0x801CF724`).
+    pub(in crate::world) fn intro_battle_bundle(&self) -> Option<u8> {
+        let alt = self
+            .encounters
+            .region_setup
+            .and_then(|s| s.keep_backdrop_object_1)
+            .unwrap_or(false);
+        match self.audio.battle_sound_set {
+            s if s < 0 => None,
+            0 => Some(u8::from(alt)),
+            s => u8::try_from(s).ok(),
+        }
+    }
+
     /// The step of a battle frame nothing else names: the frame driver's law
     /// over a measured cost, read on the last pass
     /// ([`legaia_engine_battle_loop::frame_clock::FrameCostRing`]).
@@ -1868,6 +1932,17 @@ impl World {
         self.battle.pass_draw_frame = Some(frame);
         self.seat_retail_rand_word();
         let _discarded = self.next_rand();
+        // The stage loader's pass: its draws stand behind this discard, and
+        // the port dealt them at entry (`BattleState::entry_load_draws`).
+        if let Some((passes, words)) = self.battle.entry_load_draws.take() {
+            if passes > 1 {
+                self.battle.entry_load_draws = Some((passes - 1, words));
+            } else {
+                for _ in 0..words {
+                    self.rng_state = legaia_engine_system::rand::world_lcg_step(self.rng_state);
+                }
+            }
+        }
     }
 
     /// A film's retail `rand()` word for the pass opening here

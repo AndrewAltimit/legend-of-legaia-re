@@ -2362,7 +2362,9 @@ stand off retail's ring slot across the walk (`battle_nilboa_lu_delilas_strike`
 `15` units off on one axis); on the law's own arm the live focus is retail's. Placing the walk on the counter alone cost the states whose endpoint the step-back moved furthest (`battle_tunnela_mad_bird_strike` `.996` to `.981`, `battle_geremi_spikefish_strike` `.999` to `.989`); with the arm seat every arrival-pass strike in the corpus reads `camera` `1.000` (`battle_garmel_zeto_strike` `.988` to `1.000`). Case 6 frames the live pair itself, so the seat moves no body pair: seated through the body pair the replay's pose centroid put Gimard's endpoint `43` units off retail's.
 The displayed frame of such a capture stands two passes back on the walk, and each of those passes re-armed case 6 on the walker's live pair a ring stride further back: the arm of pass `k` back read ring slot `k + 1` (`arrival_end_shift`).
 Walked back against the RAM's endpoint alone, the frame stands short of a camera that was chasing the walk (`battle_map02_lip_kid_strike` draws focus `(255, 687)`, ring slot `1` its endpoint `(83, 224)`); walked back against the walker's slots it draws `(243, 657)`, and the near body that seemed a few pixels off sits on retail's. `image` rises `.890` to `.980` there, `battle_retona_lip_king_strike` `.904` to `1.000`, `battle_map02_death_wings_strike` `.888` to `.993`, `battle_deene_lapis_strike` `.897` to `.961`, `battle_garmel_zeto_strike` `.932` to `.990`; of the arrival-pass strikes only `battle_town01_queen_bee_strike` moves the other way, one block (`.998` to `.997`).
-The walk back steps those passes on the frame history's step, so it takes the shift only where the older ordering table's floor confirms that step (`arrival_end_shift_confirmed`): `battle_noaru_songi_strike` (history `3`, floor `4`) reads `.966` on the RAM's endpoint and `.945` on the walker's, and keeps the former.
+The walk back steps those passes on the frame history's step, so it takes the shift only where the older ordering table's floor confirms that step (`arrival_end_shift_confirmed`). The floor scores each candidate step on its best yaw within `8` units of the walk back's own (`OLDER_TABLE_YAW_SLACK`): the step is how far the walker moved the table, and the yaw's endpoint moves between passes on its own clock (the counter's drift, the re-face), which the one-pass walk back does not model.
+Held to the candidate's yaw, those few units outweighed the focus: `battle_cave01_theeder_strike` (history `2`) has an older table that fits the step-`2` walk back (focus z `466`) at `0.73` px on a yaw `4` units short of the RAM's, and `1.27` px on the RAM's yaw, where step `3` read `1.21` and refused the shift.
+Confirmed, its two passes walk back against a shift of `56` to focus z `520`, where a sweep of the displayed focus z reads best (`518..=522`); `image` `.974` to `1.000`, `battle_nilboa_lucifer_strike` `.990` to `.999`, `battle_noaru_songi_strike` `.957` to `.962`, and no state falls.
 The arrival pass also comes with the walk clip still running: the staged idle has not committed (all three clip-record slots on the walk, `+0x1D9` the walk), the cursor ring still steps along the walk, and the table is still case 6's on ring slot `1`, so the passes back chased the walker the same way. `battle_ropeway_curry_devil_strike` frames `(51, 276)`, slot `1`, with slot `2` at `(64, 347)`; walked back against the RAM's endpoint alone its whole floor and backdrop stand two to five pixels off retail's, the 3D scene shifted against an exact HUD (`image` `.933`), and against the walker's slots it reads `.999`. `battle_balden_verial_strike` rises `.930` to `1.000` and `battle_nilboa_gi_delilas_strike` `.829` to `.885`; no other state moves.
 What `battle_nilboa_gi_delilas_strike` parted on next was the stage's nearest stalagmite at the top right, which retail draws about a quarter brighter than the replay did and a few pixels left. It is stage geometry, not an effect part: the state's actor lists hold no live move-VM part (tick `0x80021DF4`), and the pillar's packets in RAM are opaque `GT4`s on tpage `0x0D`, CLUT `0x77C2`. Their vertex colours differ between the state's packet buffers (`0x3C3C3C` / `0x525252` in one, `0x444444` / `0x5D5D5D` in the next), so the shade is the depth cue of the pass the camera sweep stands on.
 The whole backdrop, not the pillar alone, read about a fifth darker in the engine (the far wall and the mist too, the floor and bodies equal), and the backdrop pair's `+0x78` weight said why: the state's RAM holds `1472` on both records (latch `ctx[+0x243] = 1`, step `3`), the replay held `1792` at its gate.
@@ -5747,6 +5749,13 @@ Over the battle states twenty stills rise and six fall by at most `.003` (`battl
 
 A walker whose turn `walk_heading` reads, and a party seat (`party_strike_end_shift`), carry the drift in their own shift and are left to it. Grade `disassembly` for the law, `capture` for the roots.
 
+The turn on top of the drift is left out on a monster seat, because the rings do not rebuild it. The re-face is the same store for either side: `0x801E36F0..0x801E371C` bears from the target's body pair onto the attacker's live pair, `+ 0x800`, on every pass of `0x1E`, and the approach poll's (`0x801E3568..0x801E3588`) from the target's live pair. On the library's first monster swings the rings rebuild the two headings the RAM holds (the arm's, off the table, and the stored one) to within two units on slots `2` and `1`.
+Taken one slot further for the heading the oldest pass's arm read, neither law predicts the yaw the displayed frame stands on. A sweep of that pass's endpoint shift reads best on `-16..-8` for `battle_vozz_mushrin_strike`, where the body-pair rebuild gives `+30` and the live-pair one `+62`. It reads best on `-12..-8` for `battle_stone_zenoir_v2_strike` (`+4` / `+30`), and on `0..8` for `battle_map02_wolf_strike` (`+0` / `+39`).
+Slot `3` there is the walk's record, stood up to `92` units from slot `2`, so it is not the live pair the arrival pass bore from. Applied as a party seat's turn is, the rebuild costs the strike set `.16` net (`battle_vozz_mushrin_strike` `.986` to `.901`). Grade `disassembly` for the store, `capture` for the sweeps.
+
+The strike loop re-arms case 7 on the walker's re-arm law every pass, as the magic band re-arms case `0xA`, so its oldest pass carries the second root to the image child too (`displayed_cam_live_alt`), and the child takes it only where its own forward replay lands there (`pick_displayed_roots`). A seated strike replay rarely walks retail's sweep: `battle_vozz_mushrin_strike`'s upper root is yaw `700`, where a sweep reads best, but its replay's gate stands `33` units off the RAM's and names neither root, and `battle_stone_zenoir_v2_strike`'s (`705`) lands three hundred units off both.
+`battle_nilboa_aluru_v2_strike` takes the upper pitch (`24` to `26`, `image` `.991` to `.994`), and no other state moves.
+
 #### A shot that re-aims every pass
 
 The alignment takes only the components whose endpoint the replay's framing agrees
@@ -8019,7 +8028,17 @@ every pass, so it moves with the phase of both clips):
   so the drive also waits for the victim's defeat-fade lane (`+0x04`,
   `0xF0` here - 34 vsyncs of fade) and, since the caption is the steal
   roll's outcome, for the caption on a stream whose kill rolled it. The
-  death commit itself lands where retail's does. An action drive's age is
+  death commit itself lands where retail's does. With a Seru staged the
+  lane dates nothing: the death arm raises the fade and the get-up then
+  plays on the undimmed body, so the lane holds at `0x200` the whole clip.
+  `rim_elm_gimard_seru_capture_before` is saved sixteen frames into
+  Gimard's get-up (clip `4`) with the lane at `0x200` and Vahn's idle on its
+  third cycle, and the lane gate met the first cycle after the knockdown
+  ended, a whole idle loop early. Where the capture's lane is still `0x200`
+  and the victim plays a clip other than its idle, the drive also waits for
+  the engine's victim to reach that clip's displayed cursor
+  (`ActionSteer::fading_clip`, `RetailBattle::target_fade_clip`): image
+  `.985` to `.998`. An action drive's age is
   the camera's close-up accumulator itself (`BattleCamera::close_up_accum`,
   `ctx[+0x87C]`), which every commit of the acting seat zeroes, a same-id
   re-commit included (`0x8004BF74`): the Spirit band stages its clip at

@@ -1392,7 +1392,7 @@ Walking into a town house is **not** a scene change. The scene name buffers (`0x
 | Fires on | touching the **object's** contact box | crossing onto the tile |
 | Effect | the record's script teleports the player channel | [timed warp](#the-timed-kind-0-warp) to the record's destination |
 | Story-gated | yes - the record is a script with flag branches | no |
-| Disc census | 114 `0x23` + 67 `4C 51` + 207 `0x47` player-move ops in trigger-bound MAN records | **2330 records across 73 scenes** (`nilboa2` alone carries 128) |
+| Disc census | 114 `0x23` + 67 `4C 51` + 207 `0x47` player-move ops in trigger-bound MAN records | **2330 records across 73 scenes**, 2319 across 72 inside the `.MAP`'s own `0x12000` footprint (`nilboa2` alone carries 128) |
 
 Map doors are the larger class and are where most house *exits* live. A MAN-only census cannot see them, because there is nothing in the MAN to see; an engine that dispatches only MAN doors lets the player into most interiors and never back out.
 

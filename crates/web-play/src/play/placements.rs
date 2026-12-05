@@ -346,28 +346,46 @@ impl LegaiaRuntime {
     /// the visible-tile crop does not apply (no crop = draw every placement).
     /// The same `field_view_window::placed_actor_visible` kernel the native
     /// play-window's placed-object pass asks per draw.
+    ///
+    /// On the kingdom overworld the window is the terrain sweep's
+    /// (`ground_view_cells_under`, the rectangle the native window culls its
+    /// landmarks by): the landmarks are actors and take the cull, the
+    /// decorations after `decoration_start` take the decoration sweep's own
+    /// window gate (`ViewCells::decoration_visible`).
     pub fn field_placement_culled(&self, debug_camera: bool) -> Vec<u8> {
         let (Some(f), Some(h)) = (self.field.as_ref(), self.scene_host.host()) else {
             return Vec::new();
         };
-        let Some(cells) = self.field_view_cells_now(debug_camera) else {
+        let Some(cells) = self.ground_view_cells_now(debug_camera) else {
             return Vec::new();
         };
+        let actors =
+            if cells.ground == legaia_engine_scene::field_view_window::GroundEmitter::Overworld {
+                f.decoration_start
+            } else {
+                f.placements.len()
+            };
         let moves = h.world.object_draw_displacements();
         let per = field_env::placed_draw_displacements(&f.placement_keys, &moves);
         f.placements
             .iter()
             .zip(per)
-            .map(|(d, m)| {
-                u8::from(
+            .enumerate()
+            .map(|(i, (d, m))| {
+                u8::from(if i < actors {
                     !legaia_engine_world_views::field_view_window::placed_actor_visible(
                         &h.world,
                         Some(&cells),
                         d.world_x + m[0],
                         d.world_z + m[2],
                         d.cull_radius,
-                    ),
-                )
+                    )
+                } else {
+                    !legaia_engine_scene::field_view_window::terrain_draw_visible(
+                        Some(&cells),
+                        legaia_engine_scene::field_view_window::CellKey::of_draw(d),
+                    )
+                })
             })
             .collect()
     }
@@ -377,7 +395,7 @@ impl LegaiaRuntime {
     /// stamp; `0` while no crop applies. The page re-reads the mask only when
     /// it moves.
     pub fn field_placement_cull_stamp(&self, debug_camera: bool) -> u32 {
-        let Some(cells) = self.field_view_cells_now(debug_camera) else {
+        let Some(cells) = self.ground_view_cells_now(debug_camera) else {
             return 0;
         };
         let Some(view) = self.scene_host.host().and_then(|h| h.world.npcs.cull_view) else {

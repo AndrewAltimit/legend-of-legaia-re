@@ -50,6 +50,23 @@ impl Camera {
         self.zone.arm_scene_arrival();
     }
 
+    /// The reset a battle's return to the field owes: the scene-entry reset
+    /// ([`Self::reset_globals_for_scene_entry`]), keeping the visible-tile
+    /// window. The reset re-stamps the field draw context's window ahead of
+    /// the scene's own op `0x46`; retail's return reloads the scene and runs
+    /// its system script again, which sets the window anew (`map01`'s
+    /// `46 24 EE F4 12 20`). The port keeps the script's state across the
+    /// fight instead, so it keeps the window that script already set.
+    /// Re-stamped, the overworld after a fight cropped its ground ten tiles
+    /// ahead where retail draws it to the horizon.
+    ///
+    /// REF: FUN_801D6704, FUN_801DE37C
+    pub fn reset_globals_for_battle_return(&mut self) {
+        let window = self.zone.view_window;
+        self.reset_globals_for_scene_entry();
+        self.zone.view_window = window;
+    }
+
     /// The whole camera-side reset a **direct** scene entry owes - a scene
     /// picker, a dev warp, a load from a save - as opposed to the in-world
     /// transition a `SceneEntered` tick event reports, which every host

@@ -206,7 +206,7 @@
   <p>All rows are Confirmed. <code>type_size = (type &lt;&lt; 24) | decompressed_size</code> is the packing the <a href="asset-type.html">asset-type dispatcher</a> takes directly; <code>data_offset</code> is file-relative. Each descriptor points at that asset's own LZS stream inside the entry.</p>
   <p>Facts that hold across the corpus:</p>
   <ul class="bullets">
-    <li><strong>A bundle is one entry, not a span of them.</strong> 90 CDNAME blocks each carry exactly one MAN-bearing table, always at offset 0 of its entry, and no descriptor payload reaches past the entry's end. <code>0588_juui1</code>'s <code>desc[4].data_offset</code> is 177413, inside the 186368-byte entry.</li>
+    <li><strong>A bundle is one entry, not a span of them.</strong> 90 CDNAME blocks each carry exactly one MAN-bearing table, always at offset 0 of its entry (the other 11 of the 101 scenes with a field MAN take it from a streaming variant instead), and no descriptor payload reaches past the entry's end. <code>0588_juui1</code>'s <code>desc[4].data_offset</code> is 177413, inside the 186368-byte entry.</li>
     <li><strong>The anchor is descriptor 0.</strong> Its <code>data_offset</code> equals <code>8 + count * 8</code>. That, not a count window, is the strong detection signal.</li>
     <li>Entry sizes run from about 60 KB to about 452 KB.</li>
     <li><code>Scene::load</code> fetches every entry as the entry (<code>ProtIndex::entry_bytes</code>); detection and extraction must share that one buffer.</li>

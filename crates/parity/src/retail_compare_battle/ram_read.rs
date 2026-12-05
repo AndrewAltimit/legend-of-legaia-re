@@ -1287,8 +1287,14 @@ impl RetailBattle {
                     .flatten();
                 (low, high)
             };
-            // Only the magic band's framing (`0x29..=0x2E`, case `0xA` re-armed
-            // every pass) carries the second root to the image child.
+            // The framings re-armed every pass on the walker's re-arm law carry
+            // the second root to the image child: the magic band's (`0x29..=0x2E`,
+            // case `0xA`) and the strike loop's (`0x1E`, case 7 at `0x801E36EC`).
+            // The child takes the upper root only where its own forward replay
+            // lands on it (`pick_displayed_roots`); a seated strike replay
+            // rarely walks retail's sweep, so most strikes keep the lower
+            // (`battle_nilboa_aluru_v2_strike` takes the upper pitch, `24` to
+            // `26`, `image` `.991` to `.994`).
             let plain = displayed_module_drift_live(ram, ctx, action_state, &steps).is_none()
                 && action_state != CAPTURE_FADE_STATE
                 && !capture_fade_exit_pass(ram, ctx)
@@ -1301,7 +1307,8 @@ impl RetailBattle {
                     steps.first().copied().unwrap_or(1),
                 )
                 && !module_rearms;
-            let displayed_alt = (plain && (0x29..=0x2E).contains(&action_state))
+            let displayed_alt = (plain
+                && ((0x29..=0x2E).contains(&action_state) || action_state == 0x1E))
                 .then(|| plain_walk(&steps, true).1)
                 .flatten();
             let walk = |steps: &[u8]| {
@@ -1929,9 +1936,29 @@ impl RetailBattle {
                 (t < 8 && in_ram(tp) && game_anchors::u8_at(ram, tp + 0x21C) == DEFEAT_FADE_STATE)
                     .then(|| (game_anchors::u32_at(ram, tp + 4) & 0x3FF) as u16)
             }),
+            target_fade_clip: active.and_then(|p| {
+                let t = game_anchors::u8_at(ram, p + 0x1DD);
+                let tp = game_anchors::u32_at(ram, ACTOR_TABLE + u32::from(t.min(7)) * 4);
+                if t >= 8
+                    || !in_ram(tp)
+                    || game_anchors::u8_at(ram, tp + 0x21C) != DEFEAT_FADE_STATE
+                {
+                    return None;
+                }
+                let lane = (game_anchors::u32_at(ram, tp + 4) & 0x3FF) as u16;
+                // The displayed frame's cursor, the one the image child
+                // seats the body on.
+                let (_, clip, cursor) = displayed_clip_cursor(ram, u32::from(t))?;
+                (lane == FADE_LANE_NEUTRAL && clip != 0)
+                    .then(|| (clip, cursor.clamp(0, i32::from(u16::MAX)) as u16))
+            }),
         })
     }
 }
+
+/// A defeat-fade colour lane before its first step: the fade walks each
+/// 10-bit lane of `+0x04` down from `0x200`.
+const FADE_LANE_NEUTRAL: u16 = 0x200;
 
 /// The timed message's hold `0x801F6964` (`FUN_80046A20` counts it down).
 pub(super) const TIMED_MESSAGE_HOLD: u32 = 0x801F_6964;

@@ -31,7 +31,7 @@
       <tr><td>Sound init <code>FUN_8001FA88</code></td><td>Loads <code>bse.dat</code> - the battle occupant of the <code>&gt;= 0x200</code> SFX descriptor bank - at battle-scene setup; its only caller is battle init <code>FUN_800513F0</code></td></tr>
       <tr><td>Streaming loader <code>FUN_8001FC00</code></td><td>Builds paths under <code>sound\</code>; the XA / <code>.pac</code> / <code>STR</code> consumer and the streamer every bank install goes through</td></tr>
       <tr><td>Bank installer <code>FUN_8001E54C</code></td><td>Walks the streamed chunk list: takes the header buffer and the VAB slot from the 12-byte mixer record at <code>0x80091508 + category*12</code>, opens the bank (<code>SsVabOpenHead</code> + <code>SsVabTransBody</code>), and opens a type-2 chunk as the slot's score with <code>SsSeqOpen</code></td></tr>
-      <tr><td>Monster bank loader <code>FUN_8003E104</code></td><td>Reads <code>monster.snd</code>'s per-monster TOC (<code>[start_lba, end_lba + 1]</code> pairs) and streams one bank into slot 7 or 8; also streams the victory-voice tail clips at results time</td></tr>
+      <tr><td>Monster bank loader <code>FUN_8003E104</code></td><td>Reads <code>monster.snd</code>'s resident bank index (start sectors relative to the archive, one per bank plus the closing length) and streams one bank into slot 7 or 8; also streams the victory-voice tail clips at results time</td></tr>
     </tbody>
   </table>
   </div>
@@ -455,7 +455,7 @@
       <tr><td>Streaming loader</td><td><code>FUN_8001FC00</code></td><td>The <code>sound\</code> path builder every bank install goes through</td></tr>
       <tr><td>Bank installer</td><td><code>FUN_8001E54C</code> / <code>FUN_8002630C</code></td><td>Category to mixer record to slot; open through <code>SsVabOpenHead</code></td></tr>
       <tr><td>Record initialiser / SPU bases</td><td><code>FUN_8001D424</code> / <code>FUN_800265E8</code></td><td>Twelve records, four pairs sharing a header and a base</td></tr>
-      <tr><td>Monster bank loader</td><td><code>FUN_8003E104</code></td><td><code>monster.snd</code> TOC and LBA range; slots 7 / 8</td></tr>
+      <tr><td>Monster bank loader</td><td><code>FUN_8003E104</code></td><td><code>monster.snd</code> bank index and sector span; slots 7 / 8</td></tr>
       <tr><td>Per-actor SFX helper</td><td><code>FUN_800250D4</code> / <code>FUN_80065034</code></td><td>Descriptor decode; program-change before program lookup</td></tr>
       <tr><td>BGM poller</td><td><code>FUN_800243F0</code></td><td>Resolver arithmetic, the seven-stage swap ladder, sound-flag bits</td></tr>
       <tr><td>Op <code>0x35</code></td><td><code>FUN_801DE840</code> case <code>0x35</code></td><td>Sub-op semantics 1 / 2 / 3 / 4 / 6 / 9 / <code>0xA</code> (<a href="script-vm.html">script VM</a>)</td></tr>

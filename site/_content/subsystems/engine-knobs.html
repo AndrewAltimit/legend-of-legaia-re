@@ -389,8 +389,12 @@
   <p class="provenance"><code>World::toggles.battle_surface_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_SURFACE_COST</code>, <code>0</code> lowers it, on a native session.</p>
 
   <h4 id="knob-battle-opening">Battle opening cost</h4>
-  <p>The battle opening's passes - the entry sweep and the name hold - are priced as the pacer measures every frame: the passes ahead of the stage load at the frame driver's bare work, the rest on the census, so a full party's opening runs retail's step <code>3</code> for about thirty passes after the load (<a href="battle-stage-camera.html#the-battle-entry-sweep">battle stage and camera: the battle-entry sweep</a>). Off, the opening runs on the entry's step <code>2</code>.</p>
+  <p>The battle opening's passes - the entry sweep and the name hold - are priced as the pacer measures every frame: the passes ahead of the stage load at the frame driver's bare work, the rest on the census, so a full party's opening runs retail's step <code>3</code> for about thirty passes after the load (<a href="battle-stage-camera.html#the-battle-entry-sweep">battle stage and camera: the battle-entry sweep</a>). The sweep's first pass runs on the step the intro's completion frame leaves, priced off the intro's style and the battle track it attaches. Off, the opening runs on the entry's step <code>2</code>.</p>
   <p class="provenance"><code>World::toggles.battle_opening_frame_cost</code>. <strong>On</strong> on both hosts.</p>
+
+  <h4 id="knob-battle-opening-rand">Battle opening rand order</h4>
+  <p>A fight's opening deals its <code>rand()</code> words to retail's sites: the stage loader's behind the discards of the entry sweep's passes ahead of it, the initiative keys at the round start, and a back attack's round on the pass its intro timer expires. Off, the loader's words and the initiative keys are dealt at entry, which leaves the stream on the same word at the first steady pass but deals it to other sites. The retail comparison's battle lead-in lowers it, as it lowers the opening's pricing: its entry stream is a searched seed, not retail's.</p>
+  <p class="provenance"><code>World::toggles.battle_opening_rand_order</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_OPENING_RAND_ORDER</code>, <code>0</code> lowers it, on a native session.</p>
 
   <h4 id="knob-battle-derived">Derived battle frame cost</h4>
   <p>Prices a battle frame from the derived table instead of the census lines (<a href="battle-stage-camera.html">battle stage and camera: the derived pricing</a>). It is off while it loses films the line holds (Cort's strike, Thunder Blast); each set's mean reads within <code>.0013</code> of the line's.</p>

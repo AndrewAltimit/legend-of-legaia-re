@@ -198,7 +198,7 @@ Cross-checks on the two pins:
 
 - PROT 0889 populates exactly one `ProgAtr` slot, number **10**, and the one category-`11` descriptor (`0x50`) names program 10 with 2 voices against that program's 2 tones. The function that loads it is the one that fires the cue.
 - PROT 0876 holds **30** VAGs for the 30 category-`6` descriptors, and its populated programs `1..=7` cover 29 of the 30.
-- A catalogued field state's live slot-6 and slot-1 header buffers match extraction 0876 and 0998 byte for byte - unique hits across all 218 VABs on the disc once the runtime-written `ProgAtr +8..0xF` words are excluded.
+- A catalogued field state's live slot-6 and slot-1 header buffers match extraction 0876 and 0998 byte for byte - unique hits across all 218 stream-carried VABs (the `scene_vab_stream` entries) once the runtime-written `ProgAtr +8..0xF` words are excluded.
 
 Two laws from the same read:
 

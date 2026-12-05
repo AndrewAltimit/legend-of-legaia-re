@@ -27,16 +27,20 @@ flowchart TD
 
 | Region | Contents | Recovered by |
 |---|---|---|
-| head table | 0 to 256 words of in-image VAs - the jump table of **one** of the module's two switches | leading run of words inside `[base, base + len)`, stopping at the first framed function |
+| head table | 0 to 256 words of in-image VAs - one to three jump tables, each owned by one routine | leading run of words inside `[base, base + len)`, stopping at the first framed function |
 | code | the tick's phase machine, the `0x801F6734` spawn stager, the capture-class trampolines | frame matching (below) |
 | spawn-record band | `[i16 model_sel][u16 reserved][move-VM bytecode]` records | the consumer's own pointer-forming instruction (below) |
 | inherited tail | a byte-identical, same-file-offset copy of another extracted image's bytes | out of scope here - see [cast-module.md](../subsystems/cast-module.md#a-module-image-ends-in-another-images-bytes) |
 
-Which switch owns the head table varies across the band, and the arm count
-settles it: read the `sltiu` immediate, per
-[cast-module.md](../subsystems/cast-module.md#image-anatomy-recovered-from-the-bytes).
-The parser bounds the table without deciding its owner - the two questions are
-independent, and only the extent is a byte-accounting claim.
+Which routine owns a head table varies across the band, and the routine that
+forms the table's address and bounds it with `sltiu` settles it, per
+[cast-module.md](../subsystems/cast-module.md#image-anatomy-recovered-from-the-bytes):
+39 heads hold 51 tables, eleven of them stacking two or three. The parser
+bounds the head without deciding its owners - the two questions are
+independent, and only the extent is a byte-accounting claim. Its run stops at
+the first word that is not an in-image VA, so in the six heads whose stacked
+tables are one zero word apart (0917, 0930, 0941, 0943, 0952, 0966) it bounds
+only the first table.
 
 ### The regions are not laid out head-to-tail
 

@@ -6,25 +6,60 @@
     scripts/ci/field-sound-films.py --no-retail            # engine side again, retail cached
 
 Each film's retail side is recorded once into the cache
-(`captures/film-retail/field-sound/<name>/`) and linked from the run's folder;
+(`captures/film-retail/_w69-field-sound/<name>/`) and linked from the run's folder;
 the engine side runs every time. The table is one row a film: the cue pushes
 retail made and how many the engine paired, the widest cue offset, then the
 music's edges (word, swap, close, attach, first key, side-band request and
 acknowledge) the same way, and what either side has alone. `--json` writes the
-rows, the shape a baseline proposal takes; nothing here is a gate.
-Output is retail-derived: never commit it.
+films' pairings. Output is retail-derived: never commit it.
+
+The set is also a ratchet, held to `scripts/ci/field-sound-baseline.json`:
+
+    scripts/ci/field-sound-films.py --check --out target/field-sound   # engine side, then the baseline
+    scripts/ci/field-sound-films.py --propose /tmp/fs.json             # a candidate baseline
+    scripts/ci/field-sound-films.py --bless                            # write the committed baseline
+    scripts/ci/field-sound-films.py --self-test
+
+A film's row is four groups - `cues` (the cue ring's pushes), `heard` (close,
+stop, attach, first key), `word` (track word, swap, side-band request and
+acknowledge) and `emitter` (a placed emitter's loop on and off) - each with
+the edges retail made (`retail`, a property of the recording), how many the
+engine paired (`paired`), the widest offset of a pair in vsyncs (`widest`)
+and the edges the engine has alone (`engine_only`). `paired` may not fall,
+`widest` and `engine_only` may not rise. Every film is owed, and the check
+never records: under `--check` a film with no cached recording, no engine
+film, an engine film shorter than the set's length, or one that never
+reaches a scene the retail film reaches (retail's scene sequence must sit
+inside the engine's) fails, and so does a film scored against another
+recording than the baseline's (a digest of the retail `walk_film.csv`).
+Prints `[skip]` when no recording of the set is on this machine. A lower
+value needs a `scripts/ci/baseline-loosenings.toml` entry, which
+`check-baseline-loosening.py` enforces.
+See `docs/tooling/walk-film.md`, "The music's columns".
 """
 import argparse
+import concurrent.futures
+import csv
+import hashlib
 import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SET = REPO / "scripts/ci/film-sets/field-sound.txt"
-CACHE = REPO / "captures/film-retail/field-sound"
+CACHE = REPO / "captures/film-retail/_w69-field-sound"
+BASELINE = REPO / "scripts/ci/field-sound-baseline.json"
 RETAIL_FILES = ("walk_film.csv", "walk_film_actors.csv")
+# The ratchet's groups: the music edge kinds each scores (`None`: the cue pushes).
+GROUPS = {
+    "cues": None,
+    "heard": ("close", "stop", "attach", "key"),
+    "word": ("word", "swap", "side", "ack"),
+    "emitter": ("amb_on", "amb_off"),
+}
 
 
 def films(path):
@@ -54,6 +89,145 @@ def score(rows, kinds=None):
     return len(retail), len(paired), widest, len(retail) - len(paired), len(rows) - len(retail)
 
 
+def scenes(path, clock):
+    """`(scene names in the order a film visits them, last clock value)`."""
+    seq, last = [], -1
+    with open(path, newline="") as f:
+        for r in csv.DictReader(f):
+            if not seq or seq[-1] != r["scene"]:
+                seq.append(r["scene"])
+            last = int(r[clock])
+    return seq, last
+
+
+def inside(short, long):
+    """Whether `short` is a subsequence of `long`."""
+    it = iter(long)
+    return all(s in it for s in short)
+
+
+def measure(out, frames, rep):
+    """One film's ratcheted row, or `(None, why not)`: the non-vacuity checks
+    run here, so a film that never reaches its scene has no row."""
+    if not (out / "engine.csv").is_file():
+        return None, f"no engine film (see {out / 'report.txt'})"
+    rseq, _ = scenes(out / "walk_film.csv", "vsync")
+    eseq, last = scenes(out / "engine.csv", "tick")
+    if last < frames - 1:
+        return None, f"the engine film stops at tick {last} of {frames}"
+    if not inside(rseq, eseq):
+        return None, f"the engine film never reaches retail's scenes: retail {'>'.join(rseq)}, engine {'>'.join(eseq)}"
+    row = {"recording": hashlib.sha1((out / "walk_film.csv").read_bytes()).hexdigest()[:12]}
+    for group, kinds in GROUPS.items():
+        rows = [dict(r, kind="cue") for r in rep["cues"]] if kinds is None else rep["music"]
+        n, paired, widest, _, engine_only = score(rows, kinds)
+        row[group] = {"retail": n, "paired": paired, "widest": widest, "engine_only": engine_only}
+    return row, ""
+
+
+def compare(base, got, errors, names):
+    """`(failures, rises)` of the measured films against the baseline; every film of the set is owed."""
+    failures, rises = [], []
+    for name in names:
+        g, w = got.get(name), base.get(name)
+        if g is None:
+            failures.append(f"{name}: {errors.get(name, 'not measured')}")
+            continue
+        if w is None:
+            failures.append(f"{name}: no baseline row")
+            continue
+        if w.get("recording") and g["recording"] != w["recording"]:
+            failures.append(f"{name}: scored against recording {g['recording']}, the baseline holds {w['recording']}")
+            continue
+        for group in GROUPS:
+            gw, gg = w.get(group), g[group]
+            if gw is None:
+                continue
+            for key, up in (("paired", True), ("widest", False), ("engine_only", False)):
+                worse = gg[key] < gw[key] if up else gg[key] > gw[key]
+                better = gg[key] > gw[key] if up else gg[key] < gw[key]
+                line = f"{name}/{group}: {key} {gw[key]} -> {gg[key]} (retail {gg['retail']})"
+                if worse:
+                    failures.append(line)
+                elif better:
+                    rises.append(line)
+    return failures, rises
+
+
+def propose(base, got):
+    out = json.loads(json.dumps(base))
+    for name, g in got.items():
+        w = out.get(name)
+        if w is None or w.get("recording") != g["recording"]:
+            out[name] = json.loads(json.dumps(g))
+            continue
+        for group in GROUPS:
+            gw, gg = w.setdefault(group, dict(g[group])), g[group]
+            gw["retail"] = gg["retail"]
+            gw["paired"] = max(gw["paired"], gg["paired"])
+            gw["widest"] = min(gw["widest"], gg["widest"])
+            gw["engine_only"] = min(gw["engine_only"], gg["engine_only"])
+    return dict(sorted(out.items()))
+
+
+def self_test():
+    grp = lambda paired, widest=0, engine_only=0, retail=3: {"retail": retail, "paired": paired, "widest": widest,
+                                                             "engine_only": engine_only}
+    row = lambda rec="r", **g: {"recording": rec, **{k: g.get(k, grp(3)) for k in GROUPS}}
+    base = {"a": row(), "b": row(), "c": row(), "d": row(), "e": row(cues=grp(2, 8, 1))}
+    got = {"a": row(cues=grp(2)), "b": row(heard=grp(3, 4)), "c": row("q"), "e": row(cues=grp(3, 5, 0))}
+    failures, rises = compare(base, got, {"d": "no engine film"}, ["a", "b", "c", "d", "e", "f"])
+    bad = 0
+    if [f.split(":")[0] for f in failures] != ["a/cues", "b/heard", "c", "d", "f"]:
+        print(f"self-test: failures {failures}")
+        bad += 1
+    if [r.split(":")[0] for r in rises] != ["e/cues"] * 3:
+        print(f"self-test: rises {rises}")
+        bad += 1
+    p = propose(base, got)
+    if p["a"]["cues"]["paired"] != 3 or p["e"]["cues"] != grp(3, 5, 0) or p["c"]["recording"] != "q":
+        print(f"self-test: propose {p}")
+        bad += 1
+    if not inside(["town01"], ["map01", "town01"]) or inside(["map01", "vozz"], ["map01"]):
+        print("self-test: scene subsequence")
+        bad += 1
+    print("self-test ok" if not bad else f"self-test: {bad} failures")
+    return 1 if bad else 0
+
+
+def run_film(a, name, state, frames, pad, out_root):
+    """Film one line of the set; `(name, report or None, why not)`."""
+    out, cache = out_root / name, Path(a.cache) / name
+    out.mkdir(parents=True, exist_ok=True)
+    cached = (cache / "walk_film.csv").exists()
+    if not cached and a.no_retail:
+        return name, None, "no cached retail film"
+    if cached:
+        for f in RETAIL_FILES:
+            if (cache / f).exists():
+                shutil.copyfile(cache / f, out / f)
+    report = out / "report.json"
+    # A report left by an earlier run would answer for a film that no longer records.
+    report.unlink(missing_ok=True)
+    (out / "engine.csv").unlink(missing_ok=True)
+    cmd = [sys.executable, str(REPO / "scripts/ci/walk-film.py"), state, "--pad", pad_spans(pad, frames),
+           "--frames", str(frames), "--audio", "--out", str(out), "--show", "0", "--json", str(report)]
+    if a.iso:
+        cmd += ["--iso", a.iso]
+    if cached:
+        cmd.append("--no-retail")
+    with open(out / "report.txt", "w") as log:
+        subprocess.run(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, check=False)
+    if not cached and (out / "walk_film.csv").exists():
+        cache.mkdir(parents=True, exist_ok=True)
+        for f in RETAIL_FILES:
+            if (out / f).exists():
+                shutil.copyfile(out / f, cache / f)
+    if not report.exists():
+        return name, None, f"no report (see {out / 'report.txt'})"
+    return name, json.loads(report.read_text()), ""
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--set", default=str(SET))
@@ -62,55 +236,73 @@ def main():
     ap.add_argument("--cache", default=str(CACHE), help="where the retail films are kept")
     ap.add_argument("--only", help="comma list of film names")
     ap.add_argument("--no-retail", action="store_true", help="never record: a film with no cached retail side is skipped")
-    ap.add_argument("--json", help="write every film's rows here")
+    ap.add_argument("--jobs", type=int, default=4, help="engine films at once (headless)")
+    ap.add_argument("--json", help="write every film's pairings here")
+    ap.add_argument("--check", action="store_true", help="never record; fail below the baseline or on an owed film")
+    ap.add_argument("--propose", metavar="PATH", help="write a candidate baseline (never the committed one)")
+    ap.add_argument("--bless", action="store_true", help="write the committed baseline (the better of it and the measurement)")
+    ap.add_argument("--no-build", action="store_true", help="accepted for the gate's command shape; this never builds")
+    ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
+        sys.exit("--propose writes a candidate; --bless writes the committed baseline")
+    ratchet = a.check or a.propose or a.bless
+    if ratchet:
+        a.no_retail = True
     only = set(a.only.split(",")) if a.only else None
+    todo = [f for f in films(a.set) if not only or f[0] in only]
+    names = [f[0] for f in todo]
+    if ratchet:
+        cached = [n for n in names if (Path(a.cache) / n / "walk_film.csv").is_file()]
+        if not cached:
+            print(f"[skip] none of {Path(a.set).name}'s {len(names)} recordings is on this machine ({a.cache})")
+            return 0
     out_root = Path(a.out)
-    table, doc = [], {}
-    for name, state, frames, pad in films(a.set):
-        if only and name not in only:
-            continue
-        out, cache = out_root / name, Path(a.cache) / name
-        out.mkdir(parents=True, exist_ok=True)
-        cached = (cache / "walk_film.csv").exists()
-        if not cached and a.no_retail:
-            print(f"[field-sound] {name}: no cached retail film, skipped")
-            continue
-        if cached:
-            for f in RETAIL_FILES:
-                if (cache / f).exists():
-                    shutil.copyfile(cache / f, out / f)
-        report = out / "report.json"
-        cmd = ["python3", str(REPO / "scripts/ci/walk-film.py"), state, "--pad", pad_spans(pad, frames),
-               "--frames", str(frames), "--audio", "--out", str(out), "--show", "0", "--json", str(report)]
-        if a.iso:
-            cmd += ["--iso", a.iso]
-        if cached:
-            cmd.append("--no-retail")
-        with open(out / "report.txt", "w") as log:
-            subprocess.run(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, check=False)
-        if not cached and (out / "walk_film.csv").exists():
-            cache.mkdir(parents=True, exist_ok=True)
-            for f in RETAIL_FILES:
-                if (out / f).exists():
-                    shutil.copyfile(out / f, cache / f)
-        if not report.exists():
-            print(f"[field-sound] {name}: no report (see {out / 'report.txt'})")
-            continue
-        rep = json.loads(report.read_text())
-        doc[name] = rep
-        cues = [dict(r, kind="cue") for r in rep["cues"]]
-        heard = ("close", "stop", "attach", "key")
-        table.append((name, score(cues), score(rep["music"], heard),
-                      score(rep["music"], ("word", "swap", "side", "ack")),
-                      score(rep["music"], ("amb_on", "amb_off"))))
+    doc, rows, errors = {}, {}, {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
+        jobs = [pool.submit(run_film, a, name, state, frames, pad, out_root) for name, state, frames, pad in todo]
+        for f in concurrent.futures.as_completed(jobs):
+            name, rep, why = f.result()
+            if rep is None:
+                print(f"[field-sound] {name}: {why}, skipped")
+                errors[name] = why
+                continue
+            doc[name] = rep
+            frames = next(t[2] for t in todo if t[0] == name)
+            row, why = measure(out_root / name, frames, rep)
+            if row is None:
+                errors[name] = why
+            else:
+                rows[name] = row
     print(f"{'film':16} {'cues R/pair/max/R-only/E-only':32} {'close+stop+attach+key':22} {'word+swap+side+ack':22} {'emitter on+off':16}")
-    for name, c, h, w, e in table:
+    for name in names:
+        if name not in doc:
+            continue
+        rep = doc[name]
+        cues = [dict(r, kind="cue") for r in rep["cues"]]
         fmt = lambda s: f"{s[0]}/{s[1]}/{s[2]}/{s[3]}/{s[4]}"
-        print(f"{name:16} {fmt(c):32} {fmt(h):22} {fmt(w):22} {fmt(e):16}")
+        print(f"{name:16} {fmt(score(cues)):32} {fmt(score(rep['music'], GROUPS['heard'])):22} "
+              f"{fmt(score(rep['music'], GROUPS['word'])):22} {fmt(score(rep['music'], GROUPS['emitter'])):16}")
     if a.json:
         Path(a.json).write_text(json.dumps(doc, indent=1) + "\n")
-    return 0
+    if not ratchet:
+        return 0
+    full = json.loads(BASELINE.read_text())["films"] if BASELINE.exists() else {}
+    base = {k: v for k, v in full.items() if k in names}
+    failures, rises = compare(base, rows, errors, names)
+    print(f"[field-sound-films] {len(rows)} of {len(names)} films measured, {len(base)} baselined; "
+          f"{len(failures)} below baseline or owed, {len(rises)} above")
+    for line in failures:
+        print(f"  [below] {line}")
+    for line in rises:
+        print(f"  [above] {line}")
+    if a.propose or a.bless:
+        target = BASELINE if a.bless else Path(a.propose)
+        target.write_text(json.dumps({"films": propose(full, rows)}, indent=2) + "\n")
+        print(f"[{'bless' if a.bless else 'propose'}] {target}")
+    return 1 if (a.check and failures) else 0
 
 
 if __name__ == "__main__":

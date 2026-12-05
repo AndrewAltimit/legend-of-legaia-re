@@ -1141,15 +1141,30 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             }
         }
         let foe_now = foe_hp(session);
+        // A command window opening ends the stretch the foes had.
+        let window = session.host.world.battle.command.as_ref().is_some_and(|c| {
+            matches!(
+                c.phase,
+                legaia_engine_battle_menus::battle_input::CommandPhase::RoundPrompt { .. }
+            )
+        });
+        // A foe's drop on the tick the window opens is the round top's
+        // Venom / Toxic tick (the round driver's state `0x14` runs the DoT
+        // ticker `FUN_801E752C` before the prompt), nobody's action: the
+        // seat then reads 0 and that member's last commit is still on
+        // record, so Koru's Venom tick (128) was credited to Vahn's Miracle
+        // and the race priced every later Miracle at 128.
+        let round_top_tick = window && !was_window && foe_now < foe_prev;
         // A foe's HP drop is the acting member's, summed over the action's
         // hits; a change of actor closes the sum.
         let who = session.host.world.battle_ctx.active_actor;
         if acting.is_some_and(|(a, _, _)| a != who) {
             flush(&mut acting, &act_race, &act_seq, foe_now == 0);
         }
-        if foe_now < foe_prev
-            && let Some(kind) = act_kind.get(usize::from(who)).copied().flatten()
-        {
+        // A round-top tick is credited to no member, and is not a stray hit
+        // of the round ([`unlanded_cast`]).
+        let struck = foe_now < foe_prev && !round_top_tick;
+        if struck && let Some(kind) = act_kind.get(usize::from(who)).copied().flatten() {
             landed[usize::from(who)] = true;
             match &mut acting {
                 Some((_, k, d)) if *k == kind => *d += foe_prev - foe_now,
@@ -1158,7 +1173,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
                     acting = Some((who, kind, foe_prev - foe_now));
                 }
             }
-        } else if foe_now < foe_prev {
+        } else if struck {
             stray_drop = true;
         }
         if foe_now < foe_prev {
@@ -1170,13 +1185,6 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
         }
         foe_prev = foe_now;
         let party_now = party_hp(session);
-        // A command window opening ends the stretch the foes had.
-        let window = session.host.world.battle.command.as_ref().is_some_and(|c| {
-            matches!(
-                c.phase,
-                legaia_engine_battle_menus::battle_input::CommandPhase::RoundPrompt { .. }
-            )
-        });
         let mut run = ROUND_LOSS.with(std::cell::Cell::get);
         for (i, p) in session
             .host

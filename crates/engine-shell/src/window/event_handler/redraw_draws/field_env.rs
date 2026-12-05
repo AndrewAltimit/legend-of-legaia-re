@@ -97,9 +97,10 @@ impl<'m> DrawCtx<'_, 'm> {
         // cull, so winding is immaterial.
         // Under the visible-tile crop the cropped copy draws
         // instead (`sync_ground_crop`).
-        let ground = match (view_cells, store.ground_crop) {
-            (Some(_), Some((_, m))) => m.as_ref(),
-            _ => store.ground_heightfield.as_ref(),
+        // (`sync_ground_crop` keeps it `None` while no crop applies.)
+        let ground = match store.ground_crop {
+            Some((_, m)) => m.as_ref(),
+            None => store.ground_heightfield.as_ref(),
         };
         if layer_on("hf")
             && let Some(hf_mesh) = ground

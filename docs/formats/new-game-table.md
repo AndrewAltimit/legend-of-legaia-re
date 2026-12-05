@@ -140,7 +140,7 @@ disc that touches `+0x131`: an opcode-decoding sweep for a `lb`/`lbu`/`sb` whose
 displacement is `0x131` (record-relative) or `0x6f9`/`0xb0d`/`0xf21`/`0x1335`
 (the four slots' displacements off the `0x80084140` game-state block the menu
 overlay addresses records through) finds that one store and nothing else across
-`SCUS_942.54` plus all 80 based overlay images, and no wider access covers the
+`SCUS_942.54` plus 80 based overlay images, and no wider access covers the
 byte either - every level read in the corpus is a `lbu` at the `+0x130` /
 `0x6f8` form, never a halfword or word spanning `+0x130..+0x131`. Widening the
 sweep to the whole `+0x131..+0x13B` span leaves only false positives inside

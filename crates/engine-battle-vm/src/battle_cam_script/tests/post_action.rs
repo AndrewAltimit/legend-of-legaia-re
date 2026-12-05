@@ -456,6 +456,7 @@ fn a_real_turn_films_its_done_tail_and_holds_it_for_the_next_actor() {
                     cursor: None,
                     spell_cam: None,
                     entry_sweep: false,
+                    entry_first_step: None,
                     open_held: false,
                     results_sequencer: false,
                     results_yaw_held: false,

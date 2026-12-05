@@ -50,7 +50,7 @@ sccache misses on workspace crates between checkouts by design: the checkout pat
 
 ## The wasm bundle
 
-The shipped bundles are `scripts/ci/build-wasm.sh`: `release` (one codegen unit) plus `wasm-opt` stripping. Both root crates are `cdylib` + `rlib`, and cargo runs LTO only when every crate type allows it, so the profile's `lto` does not reach them. Measured over the tool bundle with `CARGO_BUILD_JOBS=4` on the shared box, wall clock, sccache warm:
+The shipped bundles are `scripts/ci/build-wasm.sh`: `release` (one codegen unit) plus a `wasm-opt` pass that strips and folds identical functions (`--duplicate-function-elimination`: without LTO each crate instantiates the generics it uses, and the copies that compiled alike are merged). Both root crates are `cdylib` + `rlib`, and cargo runs LTO only when every crate type allows it, so the profile's `lto` does not reach them. Measured over the tool bundle with `CARGO_BUILD_JOBS=4` on the shared box, wall clock, sccache warm:
 
 | What | Shipped | `--fast` |
 |---|---|---|

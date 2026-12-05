@@ -213,6 +213,9 @@ impl SceneHost {
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
             track_latched: self.world.audio.battle_sound_set < 0,
             decode_steps: main.map_or(0, |idx| self.main_entry_decode_steps(idx)),
+            pack_walk_cycles: self.scene.as_ref().map_or(0, |scene| {
+                super::streamed_pack_walk_cycles(&self.index, scene)
+            }),
         }
     }
 

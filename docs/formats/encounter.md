@@ -605,7 +605,7 @@ The crop walks retail's window at retail framing and a widened one under a dista
 
 The box is a latch like the region-type mask ([field-locomotion](../subsystems/field-locomotion.md#the-region-type-mask-is-a-latch)): `FUN_800180EC` is its only writer, reached from the re-centres, the MAN load and `[4C 3D]`, so a walk keeps the box of the last landing and the zone query `FUN_801DBA20` tests kind-0 records against that box, not the walked-to tile's. The render passes' stores at PROT 0900 `0x801F7A34` / 0901 `0x801F737C` put back the bytes they saved on entry. The port's camera reads the world's latch (`CameraWorld::region_attributes`) and does not re-latch on a tile crossing.
 
-**The mirror words `0x801F2778 / 7C / 80 / 84`** are `i32` copies with **no reader**. All three writers (the loader, and op `0x46`'s two arms) store the byte and the word from the same register. A sweep in every reference form over `SCUS_942.54` and all 31 based overlay images returns those three store sites only.
+**The mirror words `0x801F2778 / 7C / 80 / 84`** are `i32` copies with **no reader**. All three writers (the loader, and op `0x46`'s two arms) store the byte and the word from the same register. A sweep in every reference form over `SCUS_942.54` and 31 based overlay images returns those three store sites only.
 
 **Finding the readers.** Retail forms every scratchpad access as `lui rX,0x1f80; ori rX,rX,0x314; sb/lb rY,0xd4(rX)`, so neither `0x1F8003E8` nor `0x3e8` appears in any instruction. The base-plus-displacement walk in [`find-gp-relative-refs.py`](../../scripts/ghidra-analysis/find-gp-relative-refs.py) is what sees them ([`address-reference-scan.md`](../tooling/address-reference-scan.md#the-gp-relative-and-luiload-forms)).
 

@@ -209,8 +209,8 @@ pub const VBLANK_IRQ_CYCLES: u32 = 24_900;
 pub const FRAME_IRQ_CYCLES: u32 = 22_100;
 
 /// The `"ME"` keyframe reader `FUN_8002B28C` (an art's commit pass) on
-/// PCSX-Redux: `2.27` cycles an instruction with its data accesses, where
-/// [`crate::frame_clock::me_decode_work`] charges `2`.
+/// PCSX-Redux: `2.27` cycles an instruction with its data accesses, as
+/// [`crate::frame_clock::me_decode_work`] charges it there.
 pub const ME_DECODE_CYCLES_PER_PART_FRAME: u32 = 1162;
 
 /// The floor-clipped walk (`FUN_8002735C` through `FUN_8001C204`) of a

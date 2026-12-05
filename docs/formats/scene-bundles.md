@@ -191,7 +191,7 @@ The scene bundle the field loader reads on entering a town or dungeon. Each desc
 
 Facts that hold across the corpus:
 
-- **A bundle is one entry, not a span of them.** 90 CDNAME blocks each carry exactly one MAN-bearing table, always at offset 0 of its entry, and no descriptor payload reaches past the entry's end. `0588_juui1`'s `desc[4].data_offset` is 177413, inside the 186368-byte entry.
+- **A bundle is one entry, not a span of them.** 90 CDNAME blocks each carry exactly one MAN-bearing table, always at offset 0 of its entry (the other 11 of the 101 scenes with a field MAN take it from a streaming variant instead), and no descriptor payload reaches past the entry's end. `0588_juui1`'s `desc[4].data_offset` is 177413, inside the 186368-byte entry.
 - **The anchor is descriptor 0.** Its `data_offset` equals `8 + count * 8`. That, not a count window, is the strong detection signal.
 - Entry sizes run from about 60 KB to about 452 KB.
 - `Scene::load` fetches every entry as the entry (`ProtIndex::entry_bytes`); detection and extraction must share that one buffer.

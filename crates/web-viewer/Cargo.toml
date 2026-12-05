@@ -71,12 +71,17 @@ legaia-engine-ui.workspace = true
 sha2.workspace = true
 toml.workspace = true
 
-# Strip only. The name section (function names for stack traces) is about
-# 1.5 MB of the bundle and stripping it costs seconds; a full `-O` pass takes
-# over twenty minutes on this bundle for a further ~2% gzipped, which no deploy
-# budget pays for.
+# Strip, and merge identical functions. The name section (function names for
+# stack traces) is about 1.5 MB of the bundle and stripping it costs seconds; a
+# full `-O` pass takes over twenty minutes on this bundle for a further ~2%
+# gzipped, which no deploy budget pays for. The bundle's crates are compiled
+# without LTO (the root crate is `cdylib` + `rlib`), so each one instantiates
+# the generics it uses itself - `World`'s drop glue four times over - and
+# `--duplicate-function-elimination` folds the copies that compiled to the same
+# body, about 30 KB gzipped of the tool bundle and 14 KB of the play bundle,
+# for seven seconds.
 [package.metadata.wasm-pack.profile.release]
-wasm-opt = ["--strip-debug", "--strip-producers"]
+wasm-opt = ["--strip-debug", "--strip-producers", "--duplicate-function-elimination"]
 
 [[test]]
 name = "integration"

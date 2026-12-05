@@ -8,7 +8,7 @@ PCSX-Redux is the recommended emulator (open-source, built-in debugger, Lua scri
 
 The overlay window spans `0x801C0000-0x80200000` (256 KB). Several overlays share this window - only one is loaded at any moment.
 
-The base address depends on which overlay; battle and town both load at `0x801CE818`, but smaller overlays like fishing load at different offsets. The `find-overlay` heuristic ranks PROT entries by likelihood-of-being-overlay-code via `addiu sp, sp, -X` prologue density (see [`mips_overlay`](../formats/mips-overlay.md) and [`overlay_ptr_table`](../formats/overlay-ptr-table.md)).
+The base address depends on the slot, not the game: every slot-A overlay (field, battle, menu, the minigames and the dev modules) loads at `0x801CE818`, the slot-B modules at `0x801F69D8`, and PROT 0896 alone at `0x801D4DF0` ([`static-overlays.toml`](../../crates/asset/data/static-overlays.toml)). A minigame's *entry point* sits past the base (fishing's at `0x801CF070`). The `find-overlay` heuristic ranks PROT entries by likelihood-of-being-overlay-code via `addiu sp, sp, -X` prologue density (see [`mips_overlay`](../formats/mips-overlay.md) and [`overlay_ptr_table`](../formats/overlay-ptr-table.md)).
 
 ### Capture status
 

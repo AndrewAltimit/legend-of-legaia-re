@@ -172,8 +172,10 @@ pointing up.
 Retail's grid hides nothing, so engine geometry a depth-tested floor
 would cover shows. `rim_elm_gimard_seru_capture_before` showed this at the
 Gimard's feet: a bright patch was eight live effect-pool dust puffs.
-The replay reaches the capture with the Gimard still on its approach clip.
-Retail's body is fourteen keyframes into the next clip, and its pool holds no
+The replay then reached the capture with the Gimard still on its knockdown
+(the drive now waits for its get-up,
+[retail-compare](../tooling/retail-compare.md#divergence-shapes)).
+Retail's body is fourteen keyframes into the get-up, and its pool holds no
 live child (master 0 spent, all eight records). The capture harness seats
 an empty pool too
 ([retail-compare](../tooling/retail-compare.md#the-effect-pools-billboards-are-stream-history)).
@@ -961,8 +963,18 @@ vsync at a time (`autorun_battle_intro_rand.lua`) reads the counter `0x80`, `0x8
 `0x83`, `0x84`, the loader's pass, `0x85`, and from there `+3` a pass; both
 PCSX-Redux openings stand on `0x97` at `TR (0, 2384, 5696)`, a whole number of
 steps past `0x85` on a step of `2` and on a step of `3`. Port:
-`BattleCamera::entry_sweep_opening_step` (`ENTRY_FIRST_PASS_STEP`,
-`ENTRY_MEASURED_FROM`); the stage colour ramp takes the same step on those passes.
+`BattleCamera::entry_sweep_opening_step` (`ENTRY_MEASURED_FROM`); the stage colour
+ramp takes the same step on those passes.
+The first pass's step is the one the intro's completion frame left in `0x1F800393`:
+that frame carries the completion arm's attach of the battle track
+(`FUN_8001E54C(5, ..)`, `0x801CF91C..0x801CF930`), whose byte copies of the bundle's
+header and score (`FUN_8001A8B0`, `14` cycles a byte) dominate it. The port prices the
+frame from the intro's style and the bundle its phase 2 read
+(`World::seat_opening_first_step`, `frame_clock::intro_completion_frame_cost`) and
+opens the sweep on its step (`BattleCamera::set_entry_first_step`): `2` on the Queen
+Bee, `4` on `vozz_genesis_tree_songi` and `1` on the walked random fights, as retail
+does. A fight no priced intro led into opens on `ENTRY_FIRST_PASS_STEP` (`2`)
+([open thread](../reference/open-rev-eng-threads.md#the-battle-openings-rand-order)).
 The pacer prices the sweep's passes and the name hold's as it does every frame: the
 ones ahead of the loader read `95..98` hblanks on every filmed opening, and a full
 party's first fifteen after it `549..617`, so its ring holds step `3` for about thirty
@@ -2147,8 +2159,8 @@ inference for the shortfall's owner.
 work, `95` to `122` hblanks
 on the commit passes of Noa's Frost Breath, Gala's Thunder Punch and Vahn's Slash Kick, at
 `2.27` cycles an instruction with its data accesses, which `frame_clock::me_decode_work` charges
-(`ME_DECODE_CYCLES_PER_STEP_MILLI`) on PCSX-Redux's battle timing; a console's and Mednafen's keep an
-unfitted two ([open thread](../reference/open-rev-eng-threads.md#the-me-readers-rate-on-a-consoles-timing)). `battle_effect_walk_cost` (opt-in) prices the
+(`ME_DECODE_CYCLES_PER_STEP_MILLI`) on PCSX-Redux's battle timing; a console's and Mednafen's run it
+out of the instruction cache at `1.165` ([open thread](../reference/open-rev-eng-threads.md#the-me-readers-rate-on-a-consoles-timing)). `battle_effect_walk_cost` (opt-in) prices the
 walker's branches: real, the in-frame visits read the random-walk fit within `5%` (a step
 `150` against `157` and `166`, an overrun advance `150` against `149`, a draw `665` against
 `652`, a sweep `4446` against `4243`), and the flat price it replaces runs about `.9` a child

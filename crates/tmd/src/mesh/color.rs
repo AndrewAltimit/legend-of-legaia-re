@@ -270,9 +270,12 @@ fn tmd_to_color_mesh_posed_placed(
 pub fn has_untextured_prims(tmd: &Tmd, buf: &[u8]) -> bool {
     use crate::descriptor::Descriptor;
     tmd.objects.iter().any(|o| {
-        legaia_prims::group_headers_lenient(buf, o.primitives_byte_offset, o.primitives_byte_size)
-            .iter()
-            .any(|h| Descriptor::for_flags(h.flags).is_some_and(|d| !d.packet_shape.is_textured()))
+        legaia_prims::group_headers_lenient_iter(
+            buf,
+            o.primitives_byte_offset,
+            o.primitives_byte_size,
+        )
+        .any(|h| Descriptor::for_flags(h.flags).is_some_and(|d| !d.packet_shape.is_textured()))
     })
 }
 

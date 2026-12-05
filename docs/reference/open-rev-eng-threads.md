@@ -127,8 +127,8 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 | What is left of Koru's Gigaton Press film? | open (narrowed to the frame span) | Every cue is in place and `0x6E` reads `1.000`; arm 4 under the module's line runs `297` engine ticks against `349` retail vsyncs. Grade `capture`. | The per-fight offset of the first row, which the line's frames carry ([write-up](#koru-gigaton-presss-arm-4)). |
 | What is left of the battle camera against retail? | open (measured) | The residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit. Grade `capture`. | The frame-cost rows above; no director is open ([write-up](#the-battle-camera-against-retail)). |
 | What holds Seru arms low on every film seat? | open (narrowed) | Three arms read low on retail's steps: Terra's arm 10, Ozma's arms 7 to 9 and Theeder's first sweep frame. Grade `capture`. | A part-for-part read of each arm against a `--retail-parts` recording ([write-up](#seru-arms-low-on-retails-steps)). |
-| In what order does a fight's opening draw `rand()`? | open (narrowed to the first pass's step) | Three parts are laws: the stage loader's words stand behind the discards of the passes ahead of it, the initiative seeder runs at the round start, and a back attack's on the pass its intro timer expires; with them `rim_elm_queen_bee_battle` draws site for site through its first round. How many discards precede the loader is the step battle init's frame leaves (`2`, `4`, `1` on the filmed entries), which the engine does not price. Grade `disassembly` + `capture`. | A price for the battle intro's frames and battle init's one measured frame, then the opening's passes priced ([write-up](#the-battle-openings-rand-order)). |
-| What does the `"ME"` reader cost on a console's timing? | open (measured, unfitted) | On PCSX-Redux the reader runs `2.275` cycles an instruction (interpreter and breakpoint traces); five decode passes of the Mednafen battle recordings read `1.30` to `2.05` off the frame-cost ring, so a console's and Mednafen's timing keep the unfitted `2`. Grade `capture`. | Breakpoint traces of the reader on Mednafen ([write-up](#the-me-readers-rate-on-a-consoles-timing)). |
+| In what order does a fight's opening draw `rand()`? | open (narrowed to the intro's own work on its last frame) | Three parts are laws the engine runs (the loader's words behind the opening passes' discards, the initiative seeder at the round start, a back attack's round on the intro timer's expiry). The discards ahead of the loader count the first pass's step, which the intro's completion frame leaves: its track attach is priced from the disassembly, its intro work from the films, and the three filmed entries open on retail's step. Grade `disassembly` + `capture`. | A price of the intro styles' last frames from their emitters' work ([write-up](#the-battle-openings-rand-order)). |
+| What does the `"ME"` reader cost on a console's timing? | partial (rate modelled) | On PCSX-Redux the reader runs `2.275` cycles an instruction; on a console's and Mednafen's timing it runs out of the instruction cache at `1.165`, the retail interpreter's console clock (Mednafen's cache and load model) over every `readef.DAT` entry. Five Mednafen commit passes read `11` to `50` hblanks over that decode. Grade `capture`. | What the rest of a Mednafen commit pass spends ([write-up](#the-me-readers-rate-on-a-consoles-timing)). |
 
 ### The frame step's per-fight offset
 
@@ -247,52 +247,58 @@ Tri-Somersault's cue `0x019` stands between cursors `186` and `192` of the Somer
 
 ### The ME reader's rate on a console's timing
 
-**Known.** The battle frame clock prices an art commit's `"ME"` decode (`FUN_8002B28C`) by the battle CD timing (`frame_clock::me_decode_steps_work`). On PCSX-Redux's it is `2.275` cycles an instruction, the retail interpreter's clock over every `readef.DAT` entry and within `2%` of seven breakpoint-traced calls in the battle-end films. On a console's and Mednafen's it stays at two cycles an instruction, unfitted, and the results sequencer's two heavy-pass terms are not priced there: the play hosts, which seat a console's timing, run as before.
+**Known.** The battle frame clock prices an art commit's `"ME"` decode (`FUN_8002B28C`) by the battle CD timing (`frame_clock::me_decode_steps_work`). On PCSX-Redux's it is `2.275` cycles an instruction, the retail interpreter's clock over every `readef.DAT` entry and within `2%` of seven breakpoint-traced calls in the battle-end films. On a console's and Mednafen's it is `1.165` (`ME_DECODE_CONSOLE_CYCLES_PER_STEP_MILLI`), and the results sequencer's two heavy-pass terms are not priced there.
+
+The two emulators part on the CPU, not on the CD, the DMA or the interrupts. PCSX-Redux's interpreter charges two cycles an instruction and one a data access whatever the region. Mednafen (`1.29.0`, `psx/cpu.cpp`, `psx/psx.cpp`) runs code out of the R3000's 4 KiB instruction cache at one cycle an issued instruction, charges a line fill on a miss, overlaps a main-RAM load with the instructions after it until one reads its register, and charges nothing for a scratchpad load or a store. The reader's loop fits in the cache and its codec works out of the scratchpad, so it runs near one cycle an instruction there.
+
+The retail interpreter's console clock (`psx_retail_exec::console_clock`) follows that model; over every `readef.DAT` entry it reads the reader at `1.153` to `1.186` cycles an instruction (`retail-exec`'s `the_archive_reader_costs_its_console_cycles`).
 
 The Mednafen recordings of the victory load-hold measurement (`evil_medallion_rage_battle` and `player_steal_skeleton_pre` played to the battle's end, the frame-cost ring per frame) show a decode pass as the commit frame's cost over the steady frames around it:
 
-| Recording, vsync | Stream | Instructions | Commit / around | Over | Cycles an instruction |
+| Recording, vsync | Stream | Instructions | Commit / around | Over | At `1.165` |
 |---|---|---|---|---|---|
-| Rage, `9098` | `0x22` | `171779` | `716` / `612` | `104` | `1.30` |
-| steal, `128936` | `0x19` | `115377` | `484` / `410` | `73` | `1.36` |
-| steal, `129047` | `0x19` | `115377` | `496` / `402` | `94` | `1.75` |
-| steal, `128967` | `0x27` | `111462` | `541` / `431` | `110` | `2.05` |
-| steal, `129078` | `0x27` | `111462` | `543` / `445` | `98` | `1.89` |
+| Rage, `9098` | `0x22` | `171779` | `716` / `612` | `104` | `93` |
+| steal, `128936` | `0x19` | `115377` | `484` / `410` | `73` | `62` |
+| steal, `129047` | `0x19` | `115377` | `496` / `402` | `94` | `62` |
+| steal, `128967` | `0x27` | `111462` | `541` / `431` | `110` | `60` |
+| steal, `129078` | `0x27` | `111462` | `543` / `445` | `98` | `60` |
 
-Rage's other commits sit inside step-`4` runs whose ring entries clamp at `0x2BC`, and every Mednafen win-pose commit clamps too, which bounds the rate from below only. Priced at `2.275`, the Mednafen audio cast rows fell (Rage `cast` `.659` to `.412`, the steal `.694` to `.506`); at two cycles they hold. Grade `capture`.
+Every pass sits over the modelled decode, by `11` to `50` hblanks, and the same stream's two passes part by `21`, so the spread is the rest of the commit pass, not the reader's rate. Against the old unfitted two cycles the audio rows move as follows: Rage's cast rows hold to the fourth place, the steal's `cast_corr` rises `.694` to `.800` and its `cast_core_corr` falls `.665` to `.653`. Grade `capture` for the passes, the emulator's source for the model.
 
-**Next step.** Breakpoints on the reader's entry and the commit's return (`0x8004BCD0`) on Mednafen, as the PCSX-Redux `--cd-trace` end films take them (`LEGAIA_CD_MARKS`), so the decode's span is read apart from the rest of the commit pass; then fit the console rate from those spans.
+**Next step.** What the rest of a Mednafen commit pass spends: the anim commit `FUN_8004AD80` around its reader call, and whether a console's vblank interrupts belong to the decode's frame as they do on PCSX-Redux (`frame_clock::with_uncounted_work`).
 
 ### The battle opening's rand order
 
-**Known.** Three parts of the order come from the disassembly, and each is exact on `rim_elm_queen_bee_battle`'s `--rand-callers` recording ([walk film](../tooling/walk-film.md)):
+**Known.** Three parts of the order come from the disassembly, and the engine runs them (`WorldToggles::battle_opening_rand_order`, on):
 
 - the stage loader `FUN_800513F0` runs on the frame driver's first pass at entry counter `0x84` or more (`sltiu v0,a0,0x84` at `0x80046F04`, `jal 0x800513f0` at `0x80046F74`), behind that pass's discarded draw (`0x80046D2C`), so the idle phases and the formation roll take the words after every opening pass's discard;
 - the initiative seeder `FUN_801DA780` runs from the flow's round start (state `0x14`, `jal 0x801da780` at `0x801D0ED8`), behind the sweep and the name hold, not at battle entry;
 - a back attack's round starts on the pass its intro timer expires (state `0x0B`'s `ctx[+0x290] == 1` arm, `0x801D0E78..0x801D0E8C`), where a plain open stores `0x14` and seeds a pass later.
 
-Ported together, the three draw the Queen Bee's stream site for site from the species order (vsync `233`) through the round start (`545`) and its first round's picks to vsync `615`, where a later, unrelated draw parts.
-Without them the engine stands on the same words (the counts cancel at the first steady pass) but deals them to other sites: the loader's words go to the discards and the initiative keys are rolled at entry off the loader's. Grade `disassembly` + `capture`.
+How many discards precede the loader is the step of the sweep's first pass: `5` on a step of `1`, `4` on `2`, `2` on `4` (`entry_stage_load_pass`). That step is the one the intro's completion frame leaves in `0x1F800393`. The intro tick stores mode `0x14` on that frame and, for a sound set of `0` or more, attaches the bundle its phase 2 read (`FUN_8001E54C(5, ..)` and `FUN_80026478`, `0x801CF8FC..0x801CF930`); the game-mode transition `FUN_80016230` then zeroes the cost ring and leaves the step byte alone. The attach walks the bundle's chunk chain and copies its header and score chunks a byte at a time (`FUN_8001A8B0`, six instructions and two accesses a byte, `14` PCSX-Redux cycles), and the bodies go to the SPU by DMA.
+On the retail interpreter (`crates/retail-exec`, resumed from `noaru_field_card_walk` on its walked pad), the completion frame of the `noaru` random fight reads `224` hblanks: `126.9` in the completion arm, `117.2` of them the copies of bundle `0x36F`'s `17964` header and score bytes, and the rest the intro's own work, as its last whole frame reads `108`. PCSX-Redux reads `233` and `110`. Grade `disassembly` + `capture`.
 
-The opening's passes are frames retail's pacer `FUN_80016B6C` measures like any other, and the engine prices them (`World::stage_pass_frame_cost` under `BattleState::round_open_pending`).
-The passes ahead of the stage load cost the frame driver's bare work, `95..98` hblanks on every film (`ENTRY_PRE_LOAD_PASS_COST`), and run at step `1`; from the loader's pass the census prices them.
-Retail's full-party openings read `15` passes at `549..617` hblanks, one near `500`, then `289..316`, so the ring holds step `3` for about thirty passes after the load; the census reads `590`, one at `512`, then `331`.
-The passes from the loader to the round start then match retail's count on all three entries (`63` on `vozz_genesis_tree_songi` and the walked `noaru` fight, `91` on the Queen Bee). Unpriced, the opening ran on the default step `2` and reached `songi`'s round start `15` passes late. Grade `capture`.
+The engine prices the frame as the attach (`frame_clock::battle_bundle_attach_cost`, the copied bytes of each battle bundle pinned against the disc) plus the intro's own work by style, a capture constant (`frame_clock::intro_completion_work`), and opens the sweep on the step it reads (`World::seat_opening_first_step`):
 
-What is left is the step the sweep opens on. Battle init's mode `0x14` runs one measured frame, the transition `FUN_80016230` then zeroes the ring, and the step that frame leaves in `0x1F800393` is the first pass's: it counts the discards ahead of the loader (`4`, `2` and `5` on the three entries with a `rand()` column). The walk films with a step column read:
+| Entry | Intro style | Bundle | Retail frame | Engine price | First step |
+|---|---|---|---|---|---|
+| `rim_elm_queen_bee_battle` | tile shatter, sub-style `2` | `0x36F + 4` | `437` | `437` | `2` |
+| `vozz_genesis_tree_songi` | spin-up | `0x370` | the clamp | `753` | `4` |
+| `noaru_field_card_walk` (random fight) | tile shatter, sub-style `0` | `0x36F` | `233` | `236` | `1` |
+| `karisto_fight` (random fight) | tile shatter | `0x36F` | `237`, `238` | `236` | `1` |
+| a `map01` random fight | tile shatter | `0x36F` | `239` | `236` | `1` |
 
-| Entry | Intro's last frame | Mode `0x14` frame | First step |
-|---|---|---|---|
-| `rim_elm_queen_bee_battle` | `178` | `437` | `2` |
-| `vozz_genesis_tree_songi` | `575` | the clamp `0x2BC` | `4` |
-| `noaru_field_card_walk` (random fight) | `110` | `233` | `1` |
-| `karisto_fight` (random fight, two recordings) | `104` | `237`, `238` | `1` |
-| a `map01` random fight | `106` | `239` | `1` |
+With the step and the three parts in, the Queen Bee's `--rand-callers` recording draws site for site from the species order (vsync `233`) through the round start (`545`) and its first round's picks to vsync `615` (`167` draws, `9` with the parts lowered), where a later, unrelated draw parts; the walk film's rand ratchet reads `8` of `10` (`4`). The `noaru` fight deals its five discards, the loader's five words and the round start's three initiative rolls to retail's sites, in retail's order. The opening's passes are priced as before (`World::stage_pass_frame_cost`), and the passes from the loader to the round start match retail's count on all three. Grade `disassembly` + `capture`.
 
-The engine prices neither the intro's frames nor battle init's, and opens every fight on `2`, which is retail's for the Queen Bee alone. The walked random fights stand `1` to `7` hblanks under the `0xF0` rung, so the price has to hold to a few hblanks there.
-With the opening priced, the whole difference on `songi` and `noaru` is this step: the engine draws two discards more than retail ahead of `songi`'s loader and one fewer ahead of `noaru`'s. Grade `capture`.
+**Residuals.**
 
-**Next step.** Price the battle intro's frames per style and battle init's measured frame, and read the first step off them on the six entries above; then land the three parts, scoring the Queen Bee, `songi` and the `noaru` fight draw for draw.
+- The intro's own work on its last frame is measured, not priced: `109` for the shatter's sub-styles `0` / `1` (three films, `106..112`), `217` for its sub-style `2` (the Queen Bee alone, `39` over its last whole frame) and `575` for the spin-up (Songi alone, whose frame clamps). The scatter, the curtain and the swirl have no filmed opening, and a fight behind one opens on the old step `2`. The random fights stand `1` to `7` hblanks under the `0xF0` rung, so the shatter's price has to hold to a few hblanks there.
+- The shatter's work splits into a constant and its tile renderer. On the retail interpreter (the walked `noaru` fight), every intro frame's time less the renderer `FUN_801D0E54` reads `54` hblanks (`149 - 94.6`, `130 - 75.4`, `108 - 53.9`), and the completion frame's `224` is that `54`, the renderer's `43.1` and the completion arm's `126.9`. The renderer falls about `6` hblanks a frame as tiles leave the screen, so pricing it means counting the live tiles on the completion frame, which the tile kernel (`render-kernels::battle_intro_tiles`) holds on the host's intro session, not on the world. Grade `capture`.
+- The Queen Bee's sound set is `4`: its ambush record, `town0c` `P1[21]`, runs `35 04 00 07` (op `0x35` sub-op `7`, the set's only script writer, `0x801E01DC..0x801E0208`) and then `50 00` and `3E FF 03`, and the intro's phase 2 reads the set after it. The library's in-battle `battle_town01_queen_bee_strike` holds `0` because it is another path to the same monsters: a `town01` region row the battle harvest forced (`autorun_battle_harvest.lua` `LEGAIA_WANT`), on which no record ran after the scene entry zeroed the set (`0x8003B4F8`). Grade `disassembly`.
+- `vozz_genesis_tree_songi` draws site for site from the trigger through its round start: an op-`3E` entry stores mode `8` on the frame after its arm, as a walked roll does, since the arm only points the SYSTEM entity at the row and the entity SM's state-`1` arm stores the mode (`0x801DA724`), and the field walks its lists on that frame (the Genesis tree's ambient emitter draws its `84` words at vsync `1852..1854`). The engine takes that lead for an op-`3E` entry and runs the field's lists through it (`EncounterState::scripted_store_lead`, `World::battle_intro_owns_frame`). Grade `disassembly` + `capture`.
+- The engine's fight opens at once where retail's stands on the battle load (mode `0x15`, `29` to `36` vsyncs with no pacer pass), so the opening's words land on retail's sites but not on retail's vsyncs.
+
+**Next step.** A PCSX-Redux probe of each style's completion frame with `--cd-trace` marks on the attach (`0x8001E54C`) and the style tick, to price the intro's work off its emitter's live records.
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 

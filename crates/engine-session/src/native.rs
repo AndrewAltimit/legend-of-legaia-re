@@ -309,6 +309,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     if let Some(on) = env_battle_frame_cadence() {
         toggles.battle_sm_frame_cadence = on;
     }
+    // The opening's `rand()` order (`WorldToggles::battle_opening_rand_order`).
+    if std::env::var("LEGAIA_BATTLE_OPENING_RAND_ORDER").is_ok_and(|v| v.trim() == "0") {
+        toggles.battle_opening_rand_order = false;
+    }
     if std::env::var("LEGAIA_BATTLE_PARTY_STEP").is_ok_and(|v| v.trim() == "0") {
         toggles.battle_party_cost_step = false;
     }

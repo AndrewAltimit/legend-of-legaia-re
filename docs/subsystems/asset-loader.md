@@ -71,7 +71,7 @@ indices `0x368`..`0x36B` (extraction entries 870..873 = `etim` / `etmd` / `vdf` 
 `efect`; raw index = extraction index + 2, see
 [`cdname.md`](../formats/cdname.md#numbering-space)). Case 0xE initialises the runtime [effect 2-pack wrapper](../formats/effect.md) via `FUN_801DE914`. Case 0xFF dispatches `0x801F17F8` (the side-band streaming-effect handler that streams `summon.dat` / `readef.DAT` - extraction PROT 893 / 894, see [`formats/summon-readef.md`](../formats/summon-readef.md)).
 
-Two cases call `FUN_8003E104(monster_idx, slot, dst_buf)` to populate slots 7 and 8 with the active battle's monster sound banks - the per-monster body of `h:\mpack\monster.snd`. Each monster has a `(start_lba, end_lba+1)` entry pair in the TOC at `0x801C8980 - 0x10`. See [`subsystems/audio.md`](audio.md) → "Monster sound bank" for the full loader contract.
+Two cases call `FUN_8003E104(monster_idx, slot, dst_buf)` to populate slots 7 and 8 with the active battle's monster sound banks - the per-monster body of `h:\mpack\monster.snd`. Bank `i` spans sectors `[start_sector[i], start_sector[i + 1])` of the resident index at `0x801C8980` (`[u32 reserved][u32 count][u32 start_sector[count + 1]]`, relative to the archive's start). See [`subsystems/audio.md`](audio.md) → "Monster sound bank" for the full loader contract.
 
 The asset-viewer's `--bundle battle` mode mirrors this loader's PROT 865–890 set so character meshes have the right CLUT bindings.
 

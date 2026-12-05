@@ -2767,6 +2767,51 @@ at the far plane so it lands only where the scene drew nothing.
 `engine_screens::screen_layers::compose_screen_prims` puts the band first in
 the under-text list, so the party HUD draws over it.
 
+#### The window bounds the ground and the landmarks
+
+The terrain sweep's prologue (`FUN_801F69D8`, `0x801F6B8C..0x801F6D90`)
+computes the first cell from the focus and the visible tile window
+`0x1F8003E8..EB` and clamps the window against the region box exactly as the
+field pass does, then hands the ground emitter `FUN_801F89B8` the clamped
+first cell itself (`0x801F732C..0x801F733C`; the field's emitters take the row
+before it). The emitter walks `EA - E8` columns by `EB - E9` rows of that
+window (do-`while` loops, `0x801F8E64..0x801F8E8C`) and has no far cull, so
+the window's far edge is where the continent stops. The landmarks are field
+actors, and their tick's visibility cull `FUN_801D79E8` drops one outside the
+window widened by its record's radius, as it drops a town's placed objects.
+
+On `sebucus_overworld_resident` the window is `(-18, -12, 18, 32)` around
+tile `(59, 24)`, and `map02`'s wall and causeway stamps at rows `58..84` lie
+past it. Drawn regardless, they rose over the horizon behind Jeremi's
+mountains as a bright line along the top of the frame, where retail shows the
+sky band.
+
+Port: `engine-scene::field_view_window::overworld_view_cells` (the rectangle,
+`GroundEmitter::Overworld` for the first row) and
+`engine-world-views::field_view_window::ground_view_cells_under`, which both
+play hosts crop the ground by and run the landmark cull against
+(`placed_actor_visible`). A wider or pulled-back view grows the window's sides
+and near edge but never its far edge.
+
+The window is the one `map01`'s scene system script sets (`46 24 EE F4 12 20`).
+Retail's return from a fight reloads the scene and runs that script again; the
+port keeps the script's state across the fight, so the battle-return camera
+reset keeps the window it already holds
+(`Camera::reset_globals_for_battle_return`) rather than re-stamping the field
+default, whose far edge sits ten rows ahead. The map display (game mode `0x0D`)
+frames the continent from its own overhead camera, and nothing is cropped
+while it is up.
+
+The decorations are no actors, and the sweep reaches each one through the
+same window: its decoration loop (`0x801F6E28..0x801F6F38`) is the field
+pass's, one column left and three rows up of the first cell over the
+pre-clamp extents plus ten, inside the region box (`R1 - 1` above), on a
+`0x2000` cell whose record lacks the placed flag, and inside the window
+widened by the record's `+0x1E` radius. Both hosts gate them by
+`ViewCells::decoration_visible`. Pins: `crates/retail-exec/tests/view_window.rs`
+runs `FUN_801F89B8`, and the whole sweep `FUN_801F69D8` with its draws and
+emitter hooked, off the disc against the gates.
+
 #### What the port draws
 
 - **Ground**: `Scene::walk_heightfield` ->

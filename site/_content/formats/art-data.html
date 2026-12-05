@@ -372,7 +372,7 @@
   <p>The AP bytes agree with the curated <a href="../reference/gamedata.html"><code>gamedata</code></a> arts table for every matched art, making this table the on-disc provenance for that table's <code>ap</code> column and the canonical art display order. Derivation, both call sites and the patcher that moves both: <a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge &sect; What an art costs in AP</a>.</p>
 
   <h3 id="name-table-tier">The tier halfword (<code>+4</code>) has no reader</h3>
-  <p id="name-table-4-is-authored-data-with-no-runtime-reader">The <code>+4</code> halfword is authored data the runtime never consults: it has zero readers across <code>SCUS_942.54</code> and all 80 based overlay images. Two sweeps say so:</p>
+  <p id="name-table-4-is-authored-data-with-no-runtime-reader">The <code>+4</code> halfword is authored data the runtime never consults: it has zero readers across <code>SCUS_942.54</code> and 80 based overlay images. Two sweeps say so:</p>
   <ul class="bullets">
     <li>Eight sites materialise the table base (<code>addiu rX, rY, 0x5ec4</code>). Following every load whose base register descends from one of them, with the displacement tracked through the <code>addiu</code>/<code>addu</code>/<code>sll</code> chain, reaches the record only at <code>+0</code>, <code>+1</code>, <code>+2</code> (at <code>0x801D4524</code>), <code>+8</code>, <code>+0xC</code> and <code>+0x10</code>. Nothing loads <code>+4</code> or <code>+6</code>.</li>
     <li>A five-form address sweep for <code>0x80075EC8</code> finds no word, jump, branch or materialisation pair in any image.</li>

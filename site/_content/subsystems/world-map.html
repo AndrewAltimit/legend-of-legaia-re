@@ -280,6 +280,7 @@
       </ul>
     </li>
     <li><strong>The sky band</strong> is five 128&times;128 sprites linked into the farthest bucket of the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the PlayStation's depth-sorted draw list), scrolled by the player&rsquo;s X and the camera yaw and dimmed once a story flag is set. It shows only where the coast or the visible-tile window leaves the top of the frame open.</li>
+    <li><strong>The visible-tile window bounds the ground and the landmarks.</strong> The ground emitter walks only the window's cells and has no far cull, so the window's far edge is where the continent stops; a landmark is an actor, culled outside the window widened by its radius. Drawn past it, Sebucus&rsquo;s far wall and causeway stamps rose over the horizon as a bright line where retail shows the sky. The decorations (trees, mountain groups) are no actors, but the sweep reaches each one through the same window widened by its record's radius. Both play hosts crop the ground, cull the landmarks and gate the decorations by that window, and a wider view never grows its far edge.</li>
   </ul>
 </section>
 

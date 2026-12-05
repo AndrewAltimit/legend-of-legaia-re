@@ -117,6 +117,7 @@ impl BattleCamera {
             entry_sweep: None,
             entry_hold: false,
             entry_off_axis_yaw: None,
+            entry_first_step: None,
             open_held: false,
             menu_glide_from: None,
         }

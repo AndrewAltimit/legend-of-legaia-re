@@ -435,6 +435,16 @@ impl World {
             };
             let choice = select_intro_style(&self.battle_intro_style_inputs(roll.formation_id));
             let style = choice.style;
+            // Its completion frame's price rides into the fight's entry
+            // (`World::seat_opening_first_step`), with the bundle phase 2
+            // reads now: the completion arm attaches what that read loaded
+            // (`*(0x8007BAAC)`, `0x801CF91C..0x801CF924`), whatever a script
+            // stores to the sound set later.
+            self.battle.intro_completion_style = Some((
+                style.selector() as u8,
+                choice.sub_style as u8,
+                self.intro_battle_bundle(),
+            ));
             // The init's `_DAT_8007B8FC` store: the battle fades in from the
             // colour this style's tail leaves on screen.
             self.battle.entry_fade_white =
@@ -731,10 +741,13 @@ impl World {
     /// through it, so the fight opened on another seed.
     // REF: FUN_801CE8CC, FUN_8001E1B4, FUN_8003BC08
     pub fn battle_intro_owns_frame(&self) -> bool {
+        // Until the mode-`8` store the field frame runs whole: the roll's
+        // frame and the store's walk the actor lists as any field frame does
+        // (`World::hold_intro_load`'s store lead).
         matches!(
             self.encounters.session.as_ref().map(|s| s.phase()),
             Some(legaia_engine_battle::encounter::EncounterPhase::Transition { .. })
-        )
+        ) && self.encounters.intro_store_lead == 0
     }
 
     /// `true` while a step must not roll a random encounter: retail's region

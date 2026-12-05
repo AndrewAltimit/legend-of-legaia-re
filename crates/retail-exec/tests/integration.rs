@@ -299,6 +299,7 @@ mod model_select;
 mod monster_install;
 mod monster_load;
 mod monster_pick;
+mod monster_snd;
 mod morph_envelope;
 mod morph_weights;
 mod motion_install;

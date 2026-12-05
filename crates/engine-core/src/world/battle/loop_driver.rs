@@ -441,7 +441,26 @@ impl World {
         self.battle.step_action_plate_glides();
         let first_round_opened = self.open_first_round_on_pass();
         self.battle.arm_round_open_prompt();
+        let names_before = self.battle.intro_names_frames;
         self.battle.step_battle_intro_names();
+        // A back attack's round starts on the pass the intro timer expires:
+        // `0x0B`'s `ctx[+0x290] == 1` arm stores `0xFE` and runs the sweep
+        // and the seeder there (`jal 0x801d88cc` / `jal 0x801da780` at
+        // `0x801D0E84..0x801D0E8C`), where the plain arm stores `0x14` and
+        // leaves both to the next pass.
+        // PORT: FUN_801D0748 (state `0x0B`, `0x801D0E60..0x801D0EB0`)
+        let ambush_opened = self.toggles.battle_opening_rand_order
+            && names_before > 0
+            && self.battle.intro_names_frames == 0
+            && self.battle.round_open_pending
+            && !self.battle.battle_open_held()
+            && self.battle_formation()
+                == legaia_engine_battle_vm::battle_formulas::FormationAdvantage::BackAttack;
+        if ambush_opened {
+            self.battle.round_open_pending = false;
+            self.begin_battle_round();
+        }
+        let first_round_opened = first_round_opened || ambush_opened;
         self.step_battle_intro_lead();
         // The arts-list driver `FUN_801D3444` runs at the top of every
         // command-flow frame (`0x801D0B24`, ahead of the box park): a list

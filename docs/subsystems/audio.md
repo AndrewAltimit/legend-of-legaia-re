@@ -231,7 +231,7 @@ aliased pairs, so the duplication is guarded rather than silent.
 
 ## Monster sound bank - `h:\mpack\monster.snd`
 
-Battle-time monster sound banks live in a single packed `monster.snd` file. The loader is `FUN_8003E104(monster_idx, slot, dst_buf)` - called twice from the battle scene loader `FUN_800520F0` (slots 7 and 8, for the active battle's two monster sound banks). It reads the file's per-monster TOC at `0x801C8980 - 0x10` (4-byte stride, paired entries giving `[start_lba, end_lba+1]`), computes the LBA range, and dispatches:
+Battle-time monster sound banks live in a single packed `monster.snd` file. The loader is `FUN_8003E104(monster_idx, slot, dst_buf)` - called twice from the battle scene loader `FUN_800520F0` (slots 7 and 8, for the active battle's two monster sound banks). It reads the resident bank index at `0x801C8980` (`[u32 reserved][u32 count][u32 start_sector[count + 1]]`, start sectors relative to the archive's own start), takes sectors `[start_sector[bank], start_sector[bank + 1])`, and dispatches. Its check of `bank` against the count only prints `ERR monster over` (`jal printf` at `0x8003E14C`); the read goes ahead either way. The dispatch:
 
 The gate is `beq v0,zero,0x8003E25C` at `0x8003E1FC`, so the **zero** arm is the one that jumps to the path-based open:
 
@@ -1098,7 +1098,7 @@ the fight. Phase 2 only reads the bundle: its `FUN_800567A8` is the debug print 
 `battle bgm %d`. Port: `World::silence_field_audio_for_intro` keys off the track
 (sub-op `3`, set `0` only) and voices `0x10..0x17` on the third tick of the held mode-`8`
 window, `T + 3` (the init's key-offs precede its display capture, which fills the rest of
-the window; a walked roll stores mode `8` a game frame after it rolls, so the window opens a frame step
+the window; a walked roll stores mode `8` a game frame after it rolls, as a scripted fight's op `3E` does, so the window opens a frame step
 after the roll, [cutscene](cutscene.md#the-mode-8-window)), and queues the sustained teardown of the init's own mode init `FUN_8001DCF8(0xA)`
 (`jal` at `0x801CE974`, ahead of the voice loop), and
 `World::enter_battle_from_formation` attaches, both hosts through

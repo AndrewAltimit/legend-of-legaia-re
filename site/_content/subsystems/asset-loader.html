@@ -10,7 +10,7 @@
     <dt>Source archive</dt><dd><a href="../formats/prot.html">PROT.DAT</a>, 1233 entries; names resolve through <a href="../formats/cdname.html">CDNAME.TXT</a></dd>
     <dt>Loaders</dt><dd>One per scene type - battle, field / town, sound, streams (<a href="#how-we-know">table below</a>)</dd>
     <dt>Common router</dt><dd>The asset-type dispatcher: an 8-bit type byte picks a handler (TIM, TMD, MES, ANM, &hellip;)</dd>
-    <dt>Scene change</dt><dd>Field-VM op <code>0x3F</code> carries a scene <em>name</em>; op <code>0x3E</code> door-warps reach only the seven minigames</dd>
+    <dt>Scene change</dt><dd>Field-VM op <code>0x3F</code> carries a scene <em>name</em>; op <code>0x3E</code> door-warps reach only the seven mode-24 overlays (sub-ids 0..6: fishing, the slot machine, Baka Fighter, dance, the Muscle Dome and two dev modules)</dd>
     <dt>In the port</dt><dd><code>engine-scene::SceneResources::build_targeted</code> + the format parsers (<code>legaia_scene_formats::{scene_asset_table, scene_tmd_stream}</code>, <code>legaia_actor_formats::battle_data_pack</code>)</dd>
     <dt>Confidence</dt><dd>Confirmed - disassembly + corpus round-trips (<a href="#how-we-know">how we know</a>)</dd>
   </dl>
@@ -252,7 +252,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   <ul class="bullets">
     <li>Op <code>0x3E</code> with <code>op0 &ge; 100</code> stores <code>sub_id = op0 - 100</code> in <code>_DAT_8007BA34</code> and flips the game mode to <code>0x18</code> (24, OTHER INIT), whose handler is <code>FUN_80025980</code>.</li>
     <li>The handler backs up the active scene name and id, loads the per-sub-id minigame overlay, and calls its init entry.</li>
-    <li>Only <strong>7 destinations</strong> exist (<code>sub_id</code> 0..6): fishing, slot machine, Baka Fighter, dance, plus two dev modules and the monster-roster arena.</li>
+    <li>Only <strong>7 destinations</strong> exist (<code>sub_id</code> 0..6): fishing, slot machine, Baka Fighter, dance, the Muscle Dome contest hub, plus two dev modules.</li>
     <li>The op carries <strong>no destination name</strong>: on exit the return handler restores the backed-up name, commits casino winnings, and hands off to MAIN INIT, which reloads the restored scene.</li>
   </ul>
   <details class="disclosure">
@@ -292,7 +292,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   <p>Three details of those cases:</p>
   <ul class="bullets">
     <li><strong>The effect bundle is addressed in the raw index space.</strong> The loader reads <code>befect_data</code> at raw TOC indices <code>0x368..0x36B</code>, which are extraction entries 870..873 (<code>etim</code> / <code>etmd</code> / <code>vdf</code> / <code>efect</code>): a raw index is the <a href="../reference/glossary.html#t-extraction-index">extraction index</a> plus two (<a href="../formats/cdname.html#numbering-space">CDNAME numbering</a>).</li>
-    <li><strong>The monster banks.</strong> The two sound-bank cases call <code>FUN_8003E104(monster_idx, slot, dst_buf)</code> to fill sound slots 7 and 8 with the per-monster bodies of <code>h:\mpack\monster.snd</code>. Each monster has a <code>(start_lba, end_lba + 1)</code> pair in the table at <code>0x801C8980 - 0x10</code>.</li>
+    <li><strong>The monster banks.</strong> The two sound-bank cases call <code>FUN_8003E104(monster_idx, slot, dst_buf)</code> to fill sound slots 7 and 8 with the per-monster bodies of <code>h:\mpack\monster.snd</code>. Bank <code>i</code> spans sectors <code>[start_sector[i], start_sector[i + 1])</code> of the resident index at <code>0x801C8980</code> (<code>[u32 reserved][u32 count][u32 start_sector[count + 1]]</code>, relative to the archive&rsquo;s start).</li>
     <li><strong>The effect wrapper and the side band.</strong> Case <code>0xE</code> initialises the wrapper through <code>FUN_801DE914</code>; case <code>0xFF</code> dispatches <code>0x801F17F8</code>, the handler that streams <code>summon.dat</code> / <code>readef.DAT</code> (extraction 893 / 894).</li>
   </ul>
   <p>The asset viewer's <code>--bundle battle</code> mode mirrors this loader's PROT 865-890 set, so that character meshes get the right palette bindings.</p>
