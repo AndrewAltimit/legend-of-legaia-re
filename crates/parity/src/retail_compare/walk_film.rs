@@ -144,6 +144,12 @@ impl WalkFilm {
         session.host.world.locomotion.vertical_settle = true;
         session.host.world.npcs.solid = true;
         session.host.world.npcs.animate = true;
+        // ...and the live loop, whose field tick is the one that samples
+        // the player's tile and runs the region reader: without it a walked
+        // film never counts a step down or rolls a fight, where retail's
+        // counter drains every step (`noaru_field_card_walk`'s from the
+        // seated `794` to its roll at vsync `841`).
+        session.host.world.toggles.live_gameplay_loop = true;
         // The Field Move option the state was saved under: a held pad walks
         // at its run speed when the player had picked Run (`0x800846CC`,
         // `World::field_run_active`). `LEGAIA_RC_WALK_RUN=1` forces Run,
