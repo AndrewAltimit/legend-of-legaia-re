@@ -456,12 +456,13 @@ pub(super) enum SeatReach {
 /// plan to a goal outside the walker's component comes back as the route to
 /// its nearest cell ([`plan_path`]), and a short such route once read as a
 /// seat in reach. Where an encounter rolls, a seat
-/// further than [`PROP_WALK_REACH`] of planned path is placed and counted
-/// (`examine_far` / `touch_far`), like the walk to a bed ([`pad_rest`]): the
-/// beats pass plays props the retail player left alone - `dolk`'s Lightning
-/// Gate rooms raise flags no anchor carries - and the way to them across a
-/// castle whose every region rolls wiped a lone member on twelve reloads
-/// running.
+/// further than [`PROP_WALK_REACH`] of planned path is an examine the hand
+/// places and counts (`examine_far`), like the walk to a bed ([`pad_rest`]):
+/// the beats pass plays props the retail player left alone - `dolk`'s
+/// Lightning Gate rooms raise flags no anchor carries - and the way to them
+/// across a castle whose every region rolls wiped a lone member on twelve
+/// reloads running. A touched prop, a door or a lift, is walked to however
+/// far it stands ([`touch_prop`]).
 pub(super) fn prop_seat_reach(session: &NativeSession, seat: (i16, i16)) -> SeatReach {
     let (px, pz) = player_xz(session);
     // The plan [`pad_walk`] makes before it sets out, and its test of it.

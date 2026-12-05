@@ -1599,11 +1599,9 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         sides.into_iter().map(|d| (d, false)).collect()
     };
     let mut pad_reached = false;
-    let mut far = false;
     let mut whys: Vec<String> = Vec::new();
     // A side walk that a script on the way carried off refuses the
-    // placement, unless some side was only far
-    // ([`unwalkable_placement_refused`]): `balden`'s lift at (97, 9)
+    // placement ([`unwalkable_placement_refused`]): `balden`'s lift at (97, 9)
     // carries a walker on its own side to (29, 16), and the one side that
     // does not, (96, 9), is walled off.
     // Whether a script on the way carried some seat's walk off.
@@ -1616,7 +1614,7 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         if !try_pad && pad_hand() && (pad_reached || shortcuts_refused() || !walking(session)) {
             break;
         }
-        if !try_pad && pad_hand() && carried && !far && unwalkable_placement_refused() {
+        if !try_pad && pad_hand() && carried && unwalkable_placement_refused() {
             refuse_placement(format_args!(
                 "touch in {} for {anchor:?}: {}",
                 scene_name(session),
@@ -1626,12 +1624,13 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         }
         if try_pad {
             match prop_seat_reach(session, (sx, sz)) {
-                SeatReach::Walk => {}
-                SeatReach::Far => {
-                    far = true;
-                    whys.push(format!("{:?} far", (sx, sz)));
-                    continue;
-                }
+                // A touched prop is a door or a lift, the way on, and a
+                // player walks to it however far it stands: `balden`'s lift
+                // at (29, 19), which raises `0x52D` and rides to (97, 11),
+                // stands some ninety tiles of rolling mine from where the
+                // party comes in, and was placed (`touch_far`) on every
+                // stream.
+                SeatReach::Walk | SeatReach::Far => {}
                 SeatReach::Unreachable => {
                     whys.push(format!("{:?} unreachable", (sx, sz)));
                     continue;
@@ -1664,7 +1663,7 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
         pad_reached |= by_pad;
         if !by_pad {
             session.host.world.seat_player_at_tile(sx as u8, sz as u8);
-            shortcut(if far { "touch_far" } else { "touch_seat" });
+            shortcut("touch_seat");
             if shortcut_sites_on() {
                 eprintln!(
                     "      [placed] touch in {} for {anchor:?} on {:?} from {back:?}: {}",
@@ -1905,6 +1904,17 @@ pub(super) fn talk_from_box(
     let start = player_xz(session);
     let before = flags_of_world(session);
     let r = talk_from_box_as(session, slot, t, true);
+    let opened = || BOX_TALK_OPENED.with(std::cell::Cell::get);
+    // Whether a pad lean's press has opened the talk: played on the pad.
+    let mut talked = matches!(r, Some(Run::Released)) && opened();
+    if shortcut_sites_on() {
+        eprintln!(
+            "      [box-lean] {} P1[{slot}] from {t:?} (began {start:?}, stood {:?}) -> {r:?}, opened {talked}, flags moved {}",
+            scene_name(session),
+            player_xz(session),
+            flags_of_world(session) != before
+        );
+    }
     if shortcuts_refused() || !walking(session) {
         return r;
     }
@@ -1925,7 +1935,7 @@ pub(super) fn talk_from_box(
                     return Some(r);
                 }
                 let lean = talk_from_box_as(session, slot, o, true);
-                if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
+                if std::env::var_os("LEGAIA_FGL_TRACE").is_some() || shortcut_sites_on() {
                     eprintln!(
                         "      [box-talk] P1[{slot}] pad lean from {o:?} (stood {:?}) -> {lean:?}",
                         player_xz(session)
@@ -1933,12 +1943,21 @@ pub(super) fn talk_from_box(
                 }
                 match lean {
                     Some(Run::Released) if flags_of_world(session) != before => return lean,
-                    Some(Run::Released) | None => {}
+                    Some(Run::Released) => talked |= opened(),
+                    None => {}
                     other => return other,
                 }
                 if !walking(session) {
                     return lean;
                 }
+            }
+            // A talk the pad opened and that moved no flag is played: it has
+            // nothing more to give. Placed and faced by hand from where the
+            // first lean began, it only replayed the same conversation
+            // (`doman`'s intercom, spoken to again once its password is
+            // given, two `box_face` placements a run).
+            if talked {
+                return Some(Run::Released);
             }
             restore_player_xz(session, start);
             talk_from_box_as(session, slot, t, false).or(r)
@@ -2004,6 +2023,32 @@ fn lean_after_encounter(session: &mut NativeSession, t: (u8, u8)) -> Result<(), 
     }
 }
 
+/// The pad axes a box lean presses toward an actor `(dx, dz)` away: the
+/// axis it is further off on, and the other only when it is off by a probe
+/// reach or more. The facing probe stands 64 units ahead and the actor
+/// answers it within 72 of its centre, so a straight lean lands with the
+/// other axis up to 64 off, while a diagonal one walks the player along
+/// that axis too: `rayman`'s gate guard P1[46] stands at z 9536, the first
+/// unit of the box row (107, 74), and the diagonal lean from z 9556 left
+/// the row on the step before the probe reached the guard, from every
+/// stand, so the talk was placed and faced by hand (`box_face`). A player
+/// presses straight at the guard.
+fn lean_axes(dx: i16, dz: i16) -> (i16, i16) {
+    const REACH: i16 = 64;
+    let x = dx.abs() >= REACH || dx.abs() >= dz.abs();
+    let z = dz.abs() >= REACH || dz.abs() > dx.abs();
+    (
+        if x { dx.signum() } else { 0 },
+        if z { dz.signum() } else { 0 },
+    )
+}
+
+thread_local! {
+    /// Whether the last box talk's press opened anything: a line, a held
+    /// conversation, a submode screen or a fight ([`talk_from_box`]).
+    static BOX_TALK_OPENED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn talk_from_box_as(
     session: &mut NativeSession,
     slot: u8,
@@ -2066,7 +2111,8 @@ fn talk_from_box_as(
         let &(nx, nz) = session.host.world.npcs.positions.get(&slot)?;
         let (px, pz) = player_xz(session);
         let back = player_xz(session);
-        let pad = pad_for_step(session, (nx - px).signum(), (nz - pz).signum());
+        let (sx, sz) = lean_axes(nx - px, nz - pz);
+        let pad = pad_for_step(session, sx, sz);
         // A step is held across a game frame ([`press_ticks`]): in the
         // retail-faithful mode a one-tick lean moved nobody, and `rayman`'s
         // gate guards (P1[44..47]) were never reached.
@@ -2077,6 +2123,17 @@ fn talk_from_box_as(
             }
         }
         session.host_pad(0);
+        if std::env::var_os("LEGAIA_DIAG_S5_BOXLEAN").is_some() {
+            let w = &session.host.world;
+            let slot_actor = w.player_actor_slot.unwrap_or(0) as usize;
+            eprintln!(
+                "        [lean] P1[{slot}] npc ({nx},{nz}) from {back:?} pad {pad:#06x} -> {:?} inside {} probe {:?} facing {:?}",
+                player_xz(session),
+                inside(session),
+                w.field_interact_probe_slot(),
+                w.actors.get(slot_actor).map(|a| a.move_state.render_26)
+            );
+        }
         if !inside(session) {
             if let Some(scene) = step_back(session, back) {
                 return Some(Run::Entered(scene));
@@ -2086,7 +2143,7 @@ fn talk_from_box_as(
                 break;
             }
             backoffs += 1;
-            let away = pad_for_step(session, (px - nx).signum(), (pz - nz).signum());
+            let away = pad_for_step(session, -sx, -sz);
             for _ in 0..press_ticks(session) {
                 session.host_pad(away | PadButton::R1.mask());
                 if let Ok(SceneTickEvent::SceneEntered { name }) = session.tick() {
@@ -2108,7 +2165,21 @@ fn talk_from_box_as(
     }
     if !by_pad {
         shortcut("box_face");
+        if shortcut_sites_on() {
+            eprintln!(
+                "      [placed] box talk in {} to P1[{slot}] from box tile {t:?} at {:?}",
+                scene_name(session),
+                player_xz(session)
+            );
+        }
     }
+    // The talk probe sits behind the player tick's walk gate: a press while
+    // the lean's release hold drains talks to no one ([`interact_at`] waits
+    // the same way).
+    if pad_hand() {
+        pad_field_upkeep::wait_out_pad_hold(session);
+    }
+    BOX_TALK_OPENED.with(|o| o.set(false));
     match press_edge(session, PadButton::Cross.mask()) {
         Ok(Some(name)) => return Some(Run::Entered(name)),
         Ok(None) => {}
@@ -2116,17 +2187,20 @@ fn talk_from_box_as(
     }
     for f in 0..DEEP_EXIT_TICKS {
         if session.host.world.mode == SceneMode::Battle {
+            BOX_TALK_OPENED.with(|o| o.set(true));
             if let Some(r) = drain_battle(session) {
                 return Some(r);
             }
             continue;
         }
         let w = &session.host.world;
-        if f >= 2
-            && w.dialog.inline.is_none()
-            && !w.dialogue_owns_input()
-            && !w.field_vm.submode_screen.is_open()
-        {
+        let open = w.dialog.inline.is_some()
+            || w.dialogue_owns_input()
+            || w.field_vm.submode_screen.is_open();
+        if open {
+            BOX_TALK_OPENED.with(|o| o.set(true));
+        }
+        if f >= 2 && !open {
             break;
         }
         let pad = script_pad(session, f);
