@@ -1836,7 +1836,8 @@ On disc the family is exclusive to the **ten** ending-sequence scenes
 (`edteien`, `edbylon`, `edbalden`, `edlast`, `edretoin`, `edkorout`,
 `edson`, `edstati3`, `edbubu`, `eddoman`), all but one site in partition-2
 (cutscene-timeline) records. Decoding every partition record of every MAN
-carrier of every CDNAME scene (124 scenes, 103 MAN carriers) finds 311
+carrier of every CDNAME scene (124 scene blocks, 101 of them with a MAN,
+103 carriers: 90 bundle MANs and 13 streaming variants) finds 311
 **widget** sub-op sites among 1081 decoded op-`0x43` sites. The disc-gated
 test `crates/engine-core/tests/screen_fx_widgets.rs` re-runs that census and
 **prints** it, asserting only that each spawn sub-op is carried by some scene

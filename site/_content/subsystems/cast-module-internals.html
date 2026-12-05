@@ -16,16 +16,24 @@
   <table class="compact">
     <thead><tr><th>Region</th><th>Contents</th></tr></thead>
     <tbody>
-      <tr><td>head</td><td>the jump table of one switch, 0 to 256 words; the first function&rsquo;s prologue is the first word past it</td></tr>
+      <tr><td>head</td><td>one to three jump tables, 0 to 256 words in all, each owned by one routine; the first function&rsquo;s prologue is the first word past it</td></tr>
       <tr><td>tick</td><td>the <code>ctx+0x279</code> phase machine, reached from <code>0x801CF4EC</code> / <code>0x801CF56C</code></td></tr>
       <tr><td>stager</td><td>the <code>a1</code> spawn switch, reached from <code>0x801F6734</code></td></tr>
       <tr><td>tail</td><td>data: the spawn / emitter records handed to <code>FUN_80050ED4</code> and <code>FUN_80021B04</code>, plus the module&rsquo;s scratch words</td></tr>
     </tbody>
   </table>
   </div>
-  <h4 id="head-table-owner">Which switch owns the head table varies; read the <code>sltiu</code> immediate</h4>
+  <h4 id="head-table-owner">Which routine owns a head table varies; read the address pair</h4>
   <p>PROT 0934&rsquo;s table is 26 words and its tick bounds on <code>sltiu a0, 0x1A</code>. PROT 0929&rsquo;s is 9 words and its <strong>stager</strong> bounds on <code>sltiu a1, 9</code> (0928: 7 and 7).</p>
-  <p>Over the band 39 images open on a head table and 25 on none. Of the 39, the table is the tick&rsquo;s in 17 (0918, 0921, 0922, 0925, 0930..0934, 0946..0949, 0953..0955, 0966), the stager&rsquo;s in 11 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928, 0929, 0941, 0959) and another routine&rsquo;s in 11 (0938, 0940, 0942..0945, 0950..0952, 0958, 0963): the owner is the routine holding the table&rsquo;s <code>addiu 0x69D8</code>.</p>
+  <p>The owner is the routine that forms the table&rsquo;s address (<code>lui 0x801F</code>, then <code>addiu</code> of the low half) just ahead of that <code>sltiu</code>, never the nearest function start above the table&rsquo;s words. Over the band 39 images open on a head and 25 on none, and the 39 heads hold <strong>51 tables</strong>. The base table at <code>0x801F69D8</code> belongs to:</p>
+  <ul>
+    <li>the tick PROT 0898&rsquo;s table calls directly, in 16 (0918, 0921, 0922, 0925, 0930..0934, 0946..0949, 0953, 0954, 0966);</li>
+    <li>a tick body behind a capture-class trampoline, in 12 (0938, 0940..0945, 0950..0952, 0958, 0963);</li>
+    <li>the stager, in 10 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928, 0929, 0959);</li>
+    <li>PROT 0955&rsquo;s trampoline <code>0x801F92A4</code> itself.</li>
+  </ul>
+  <p>Eleven heads stack more tables after the first, some one zero word apart. 0917 holds three, all its stager&rsquo;s. 0930, 0941, 0949 and 0966 hold a tick or body table and then the stager&rsquo;s, so 0941&rsquo;s base table is its <code>0xB9</code> body&rsquo;s (<code>sltiu 5</code> at <code>0x801F6A84</code>, phase byte <code>ctx+0x279</code>), not the stager&rsquo;s. 0943, 0944, 0950, 0951 and 0952 hold two trampoline-reached bodies&rsquo; tables, and 0954 two of its tick&rsquo;s.</p>
+  <p>PROT 0918&rsquo;s 166-word table is its tick&rsquo;s too, though the reference sits deep in the 7744-byte tick (<code>0x801F8460</code>) and the switch indexes a byte other than the phase. 0946 and 0953 enter at <code>0x801F69FC</code>, four words above the prologue, and their tick forms the table at <code>0x801F6ABC</code> / <code>0x801F6AC0</code> on <code>sltiu 9</code>. <code>slot_b_head_table_owners_real</code> in <code>overlay-images</code> pins every table, its bound and its owner off the disc.</p>
   <p>Of the 25 table-less images, 21 open on code (0926 on its bare <code>jr ra</code> stub) and four on an ASCII name (0907, 0924, 0927, 0957). These 25 are not the 25 images with internal <code>jal</code>s: that is a different set.</p>
   <p>The per-image answer is on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966"><code>functions/battle.md</code></a>.</p>
   <p>The data tail is the bulk of the residue <code>disc-coverage.py</code> reports on these images.</p>

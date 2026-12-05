@@ -255,20 +255,42 @@ to be driven from an address list rather than a call graph.
 
 | Region | Contents |
 |---|---|
-| head | the jump table of one switch, 0 to 256 words; the first function's prologue is the first word past it |
+| head | one to three jump tables, 0 to 256 words in all, each owned by one routine; the first function's prologue is the first word past it |
 | tick | the `ctx+0x279` phase machine, reached from `0x801CF4EC` / `0x801CF56C` |
 | stager | the `a1` spawn switch, reached from `0x801F6734` |
 | tail | data: the spawn / emitter records handed to `FUN_80050ED4` and `FUN_80021B04`, plus the module's scratch words |
 
-**Which switch owns the head table varies; read the `sltiu` immediate.** PROT
+**Which routine owns a head table varies; read the address pair.** PROT
 0934's table is 26 words and its tick bounds on `sltiu a0, 0x1A`. PROT 0929's
-is 9 words and its **stager** bounds on `sltiu a1, 9` (0928: 7 and 7). Over the
-band 39 images open on a head table and 25 on none. Of the 39, the table is
-the tick's in 17 (0918, 0921, 0922, 0925, 0930..0934, 0946..0949, 0953..0955,
-0966), the stager's in 11 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928,
-0929, 0941, 0959) and another routine's in 11 (0938, 0940, 0942..0945,
-0950..0952, 0958, 0963): the owner is the routine holding the table's
-`addiu 0x69D8`. Of the 25 table-less images, 21 open on code (0926 on its
+is 9 words and its **stager** bounds on `sltiu a1, 9` (0928: 7 and 7). The
+owner is the routine that forms the table's address (`lui 0x801F`, then
+`addiu` of the low half) just ahead of that `sltiu`, never the nearest function
+start above the table's words. Over the band 39 images open on a head and 25 on
+none, and the 39 heads hold **51 tables**. The base table at `0x801F69D8`
+belongs to:
+
+- the tick PROT 0898's table calls directly, in 16 (0918, 0921, 0922, 0925,
+  0930..0934, 0946..0949, 0953, 0954, 0966);
+- a tick body behind a [capture-class trampoline](#capture-class-trampolines),
+  in 12 (0938, 0940..0945, 0950..0952, 0958, 0963);
+- the stager, in 10 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928, 0929,
+  0959);
+- PROT 0955's trampoline `0x801F92A4` itself
+  ([above](#prot-0955-is-a-six-spell-cell)).
+
+Eleven heads stack more tables after the first, some one zero word apart. 0917
+holds three, all its stager's. 0930, 0941, 0949 and 0966 hold a tick or body
+table and then the stager's, so 0941's base table is its `0xB9` body's
+(`sltiu 5` at `0x801F6A84`, phase byte `ctx+0x279`), not the stager's. 0943,
+0944, 0950, 0951 and 0952 hold two trampoline-reached bodies' tables, and 0954
+two of its tick's. PROT 0918's 166-word table is its tick's too, though the
+reference sits deep in the 7744-byte tick (`0x801F8460`) and the switch indexes
+a byte other than the phase. 0946 and 0953 enter at `0x801F69FC`, four words
+above the prologue, and their tick forms the table at `0x801F6ABC` /
+`0x801F6AC0` on `sltiu 9`. `crates/overlay-images/tests/slot_b_head_table_owners_real.rs`
+pins every table, its bound and its owner off the disc.
+
+Of the 25 table-less images, 21 open on code (0926 on its
 bare `jr ra` stub) and four on an ASCII name (0907, 0924, 0927, 0957). These
 25 are not the 25 images with internal `jal`s above. The per-image answer is on
 [`functions/battle.md`](../reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966).

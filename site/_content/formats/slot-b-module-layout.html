@@ -54,13 +54,13 @@
   <div class="table-wrap"><table>
     <thead><tr><th>Region</th><th>Contents</th><th>Recovered by</th></tr></thead>
     <tbody>
-      <tr><td>head table</td><td>0 to 256 words of in-image VAs - the jump table of <strong>one</strong> of the module's two switches</td><td>leading run of words inside <code>[base, base + len)</code>, stopping at the first framed function</td></tr>
+      <tr><td>head table</td><td>0 to 256 words of in-image VAs - one to three jump tables, each owned by one routine</td><td>leading run of words inside <code>[base, base + len)</code>, stopping at the first framed function</td></tr>
       <tr><td>code</td><td>the tick's phase machine, the <code>0x801F6734</code> spawn stager, the capture-class trampolines</td><td>frame matching (below)</td></tr>
       <tr><td>spawn-record band</td><td><code>[i16 model_sel][u16 reserved][move-VM bytecode]</code> records</td><td>the consumer's own pointer-forming instruction (below)</td></tr>
       <tr><td>inherited tail</td><td>a byte-identical, same-file-offset copy of another extracted image's bytes</td><td>out of scope here - see <a href="../subsystems/cast-module.html#anatomy">cast-module</a></td></tr>
     </tbody>
   </table></div>
-  <p>Which switch owns the head table varies across the band, and the arm count settles it: read the <code>sltiu</code> immediate, per <a href="../subsystems/cast-module.html#anatomy">cast-module</a>. The parser bounds the table without deciding its owner - the two questions are independent, and only the extent is a byte-accounting claim.</p>
+  <p>Which routine owns a head table varies across the band, and the routine that forms the table's address and bounds it with <code>sltiu</code> settles it, per <a href="../subsystems/cast-module-internals.html#head-table-owner">cast-module internals</a>: 39 heads hold 51 tables, eleven of them stacking two or three. The parser bounds the head without deciding its owners - the two questions are independent, and only the extent is a byte-accounting claim. Its run stops at the first word that is not an in-image VA, so in the six heads whose stacked tables are one zero word apart (0917, 0930, 0941, 0943, 0952, 0966) it bounds only the first table.</p>
 
   <h3 id="not-head-to-tail">The regions are not laid out head-to-tail</h3>
   <aside class="callout callout-trap"><p class="callout-title">Trap: "everything above the last function is data"</p>
