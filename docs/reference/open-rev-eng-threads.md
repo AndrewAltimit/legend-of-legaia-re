@@ -127,8 +127,7 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 | What is left of Koru's Gigaton Press film? | open (narrowed to the frame span) | Every cue is in place and `0x6E` reads `1.000`; arm 4 under the module's line runs `297` engine ticks against `349` retail vsyncs. Grade `capture`. | The per-fight offset of the first row, which the line's frames carry ([write-up](#koru-gigaton-presss-arm-4)). |
 | What is left of the battle camera against retail? | open (measured) | The residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit. Grade `capture`. | The frame-cost rows above; no director is open ([write-up](#the-battle-camera-against-retail)). |
 | What holds Seru arms low on every film seat? | open (narrowed) | Three arms read low on retail's steps: Terra's arm 10, Ozma's arms 7 to 9 and Theeder's first sweep frame. Grade `capture`. | A part-for-part read of each arm against a `--retail-parts` recording ([write-up](#seru-arms-low-on-retails-steps)). |
-| What does a win pose's commit pass cost? | open (measured) | The pass that commits the pose runs past the step-`4` edge on every end film (`732` to `1079` hblanks); the port's decode term reads those passes `13` to `29` per cent under, two of six a rung short. Grade `capture`. | The decode's own cycles on these records priced against the traces ([write-up](#a-win-poses-commit-pass)). |
-| In what order does a fight's opening draw `rand()`? | open (narrowed to the first pass's step) | Three parts are laws: the stage loader's words stand behind the discards of the passes ahead of it, the initiative seeder runs at the round start, and a back attack's on the pass its intro timer expires; with them `rim_elm_queen_bee_battle` draws site for site through its first round. The opening's passes are priced and run retail's count from the loader on; how many discards precede the loader is the step battle init's frame leaves (`2`, `4`, `1` on the filmed entries), which the engine does not price. Grade `disassembly` + `capture`. | A price for the battle intro's frames and battle init's one measured frame ([write-up](#the-battle-openings-rand-order)). |
+| In what order does a fight's opening draw `rand()`? | open (narrowed to the first pass's step) | Three parts are laws: the stage loader's words stand behind the discards of the passes ahead of it, the initiative seeder runs at the round start, and a back attack's on the pass its intro timer expires; with them `rim_elm_queen_bee_battle` draws site for site through its first round. How many discards precede the loader is the step battle init's frame leaves (`2`, `4`, `1` on the filmed entries), which the engine does not price. Grade `disassembly` + `capture`. | A price for the battle intro's frames and battle init's one measured frame, then the opening's passes priced ([write-up](#the-battle-openings-rand-order)). |
 
 ### The frame step's per-fight offset
 
@@ -244,16 +243,6 @@ Counting the span in passes off the table's work (each loaded pass draining the 
 Tri-Somersault's cue `0x019` stands between cursors `186` and `192` of the Somersault clip, a `6`-tick window that retail reaches one pass after the first lone ghost because the frame after that ghost runs step `3` (cursor `+18`, not `+24`). The port runs that frame on step `3` and the film plays all `28` cues. Grade `capture`.
 
 **Next step.** The HUD an arts frame shows and the actor render's list walk are priced and opt-in, because two strike films fall with them on; what would let them on is the strikes' [per-fight offset](#the-frame-steps-per-fight-offset), not another term. The passes left after that are knife edges with no term of their own.
-
-### A win pose's commit pass
-
-**Known.** The results sequencer's passes are frames the pacer `FUN_80016B6C` measures like any other, and the pass that commits the win pose decodes its bank record's `"ME"` stream (`jal 0x8002B28C` at `0x8004BCC8`).
-The `cpudone` stamps of the `--cd-trace` end films (`scripts/ci/film-sets/battle-end.txt` recorded with `--cd-trace`) read that pass at `732` hblanks (`gimard_solo`, Vahn's `0x12`), `875` (`garmel`, Vahn's `0x12` on a full party), `913` and `942` (Vahn's `0x14`), `926` (Gala's `0x11`) and `1079` (`ropeway`, Noa's `0x12`), against `270` to `510` on the passes around it.
-The port prices the pass with its census and the decode term `frame_clock::me_decode_work` (two cycles an instruction), which reads the commit's own share at `357`, `379`, `531`, `533`, `413` and `444`: `13` to `29` per cent under the stamps.
-Four of the six still cross the edge and run the hold on retail's length; `gimard_solo` prices `636` (step `3` behind it, the hold `255` against `256`) and `ropeway` `961` (a four-vsync frame where retail's runs five, the hold `254` against `255`).
-The derived pricing's own rate for the reader is `2.27` cycles an instruction (`derived_cost::ME_DECODE_CYCLES_PER_PART_FRAME`), which closes about half of the gap. Grade `capture`.
-
-**Next step.** The reader's cycles on these six records, run in the retail interpreter, against the stamps; the term is shared with the party arts' commits, so a new rate is measured on the arts films as well.
 
 ### The battle opening's rand order
 

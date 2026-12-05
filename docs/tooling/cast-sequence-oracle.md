@@ -151,7 +151,7 @@ Flags worth knowing:
 | `--rand-callers` | Retail: a breakpoint on the `rand()` thunk `FUN_80056798`, each draw's `ra` and the seed word it steps from to `retail/randcall.csv` (breakpoint core); engine: each draw's call site to `engine-randcall.csv` (`LEGAIA_DIAG_RAND_CALLERS`). Matched by seed word, they name the consumer that took each word ([below](#rand-callers)) |
 | `--sfx-callers` | Retail: breakpoints on the cue producers `FUN_80035B50` / `FUN_80035BD0`, the battle router `FUN_8004FE5C` and the dispatcher `FUN_8004FCC8`, each call's `a0` / `a1` / `ra` to `retail/sfxcall.csv` (breakpoint core): who fired a cue |
 | `--gpu-cost` | Retail: `gpu.csv`, per vsync the frame-cost words `gp+0x3A8` / `gp+0x3AC`, the ring's newest entry, the GPU draw-time model of the table the GPU was handed last (`lib/probe/gpu_cost.lua`, draw and DMA in hblanks, polygons) and the PC and `ra` at the vsync; [`frame-cost-agreement.py`](../../scripts/ci/frame-cost-agreement.py) scores it ([a real console's frame cost](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)) |
-| `--cd-trace` | Retail: `cd.csv` (breakpoint core), each libcd command call (`FUN_8005CF80` / `FUN_8005D0B8` / `FUN_8005CCB4`, the command, its first parameter byte, `ra`), CdSync's entry and return, the response dispatcher `FUN_8005DAB0`'s entry, interrupt causes, callbacks and exit, every exception at `0x80000080`, and the frame's `VSync(n)` return and CPU-done marks, each with the CPU cycle. [`cd-poll-steps.py`](../../scripts/ci/cd-poll-steps.py) prices each frame's CD interrupt time ([the CD stop watch](../subsystems/battle-stage-camera.md#the-cd-stop-watch)) |
+| `--cd-trace` | Retail: `cd.csv` (breakpoint core), each libcd command call (`FUN_8005CF80` / `FUN_8005D0B8` / `FUN_8005CCB4`, the command, its first parameter byte, `ra`), CdSync's entry and return, the response dispatcher `FUN_8005DAB0`'s entry, interrupt causes, callbacks and exit, every exception at `0x80000080`, and the frame's `VSync(n)` return and CPU-done marks, each with the CPU cycle; `LEGAIA_CD_MARKS=hex,...` adds a `mark` row at each listed instruction, to split a frame between routines. [`cd-poll-steps.py`](../../scripts/ci/cd-poll-steps.py) prices each frame's CD interrupt time ([the CD stop watch](../subsystems/battle-stage-camera.md#the-cd-stop-watch)) |
 | `--console-cd` | Engine: price a voice clip's CD stop watch at a console's response time (`LEGAIA_BATTLE_CD_TIMING=console`, the players' timing). Without it the film runs the engine's default PCSX-Redux timing, the machine the recordings ran on ([the CD stop watch](../subsystems/battle-stage-camera.md#the-cd-stop-watch)) |
 | `--gpu-cost-step` | Engine: a battle pass's ring entry is `max(cpu, gpu)`, the GPU half priced over the frame the window drew last (`LEGAIA_BATTLE_GPU_COST=1`, `WorldToggles::battle_gpu_cost_step`, opt-in). Not a harness seat: it changes the engine's own clock ([the engine's GPU source](../subsystems/battle-stage-camera.md#the-engines-gpu-frame-step-source)) |
 | `--retail-parts` | Retail: `parts.csv`, every live move-VM part per vsync (`+0x10`, colour word, level, draw kind, `+0x5A`, `+0x9E`, packed colours, `+0xB4..+0xBA`, the position halfwords `+0x14..+0x18`, scale, `+0x52`, `+0x9C`, UV / tpage / CLUT, H / S / V adds, view depth `+0x34`, `+0x7A`, `+0x6D`, `+0x42`, the rotation banks `+0x24..+0x28`, the draw-kind-4 phase `+0xC8` and its rate `+0xCA`): the retail half of `LEGAIA_DIAG_CAST_PARTS`. Beside it `fxpool.csv`, every live child of the effect pool `_DAT_8007BD30` (slot, frame count, cursor, position `>> 8`): where the 2D sprites, a burning body's puffs among them, sit; and `tint.csv`, each pool slot's tint words (`+0x04`, `+0x0C`, `+0x21C`, `+0x21F`) and the Arts banner's `ctx[+0x28B]` / `+0x28C` |
@@ -3568,7 +3568,7 @@ What the set reads (PCSX-Redux, lengths in vsyncs):
 |---|---|---|---|
 | stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.83` to `1.000` |
 | load hold | `52` to `54`, `54` and `57` at three | the same, film for film | `.83` to `1.000` |
-| results hold | `255` to `257` (`266` on the wipe) | the same on four scenes, one short on `gimard_solo` and `ropeway` (`259`) | `.917` to `1.000` |
+| results hold | `255` to `257` (`267` on the wipe) | the same on every win (`259` on the wipe) | `.917` to `1.000` |
 | exit fade | `65` / `66` | `66` | `.860` to `1.000` |
 | escape exit | `195` | `195` | `.919` |
 | return load | `281` to `429` (`442` to the wipe's title) | within `5` on every scene, `1` on six (the wipe's `441`) | black |
@@ -3582,10 +3582,12 @@ windows taking no input. The mash and held films read `gimard_solo`'s lengths
 state for state on both sides.
 
 Limits. The results hold runs on the frame cost ring: the pass that commits the win pose
-decodes its `"ME"` stream past the step-`4` edge, and the port's decode term reads it a rung
-short on two films ([the commit pass](../subsystems/battle-round-loop.md#battle-end-retails-way---the-results-sequencer)).
+decodes its `"ME"` stream past the step-`4` edge, and the port prices it at the reader's own cycles
+and the sequencer's work on that pass ([the commit pass](../subsystems/battle-round-loop.md#battle-end-retails-way---the-results-sequencer)).
 The return load's decode follows the scene's main entry, and each pack settles `5` vsyncs
-where the traces read `2` to `8`. The load hold's three waits follow the drive and the clip read; on
+where the traces read `2` to `8`: the pack walk `FUN_8002541C` dispatches the pack's chunks after
+its read for `1.3` vsyncs on `town0b`'s texture list, `5.0` on `rikuroa`'s eight-chunk bundle and
+`7.2` on `ropeway`'s mesh pack, and the next read goes out half a vsync behind the walk. The load hold's three waits follow the drive and the clip read; on
 PCSX-Redux the engine prices the clip's read off its sector count
 ([the load is the drive's](../subsystems/battle-round-loop.md)), which is what
 puts every film's load hold on retail's length. The field rows compare

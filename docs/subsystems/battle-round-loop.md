@@ -394,11 +394,20 @@ at `0x8004BCC8`), mostly the results frame's own: every PCSX-Redux end film read
 there, step `4` on the next pass and `3` for the fifteen behind it while the clamp sits in the ring,
 so the hold runs `256` or `257` vsyncs where a flat step reads `254`. The `cpudone` stamps of the
 `--cd-trace` end films put the commit pass at `732` (`gimard_solo`, Vahn's `0x12`), `875`
-(`garmel`), `913` to `942` (Vahn's `0x14`, Gala's `0x11`) and `1079` hblanks (`ropeway`, Noa's
-`0x12`, a five-vsync frame) against `270` to `510` around it. The port stages a priced pass on each
-sequencer pass, and the commit's decode term (`frame_clock::me_decode_work`) lands in it. That term
-reads the six traced commits `13` to `29` per cent under the stamps, which leaves two of them a rung
-short: `gimard_solo` at `636` (step `3`, the hold `255`) and `ropeway` at `961` (four vsyncs).
+(`garmel`), `913` to `943` (Vahn's `0x14`, Gala's `0x11`) and `1079` hblanks (`ropeway`, Noa's
+`0x12`, a five-vsync frame) against `270` to `510` around it. Breakpoints on the reader's entry and
+the commit's return from it (`0x8004BCD0`), and on the sequencer's call and return in the frame
+driver (`0x800470E4` / `0x800470EC`), split that pass: the reader runs `417.6` to `632.1` hblanks
+(`386200` instructions for Vahn's `0x12`), and the sequencer spends `31` to `34` on the results
+frame where an ordinary pass spends `2`; phase 0's pick pass spends `33` to `35`. The port stages a
+priced pass on each sequencer pass, and the commit's decode term (`frame_clock::me_decode_work`)
+lands in it at `2.275` cycles an instruction (two an instruction and one a data access, the retail
+interpreter's clock over every `readef.DAT` entry). The sequencer's two heavy passes carry their own
+work (`frame_clock::VICTORY_PICK_PASS_WORK`, `VICTORY_RESULTS_PASS_WORK`), and the work the census
+does not count adds a vblank interrupt for each vblank edge it carries the frame past
+(`frame_clock::with_uncounted_work`). The commit passes of `gimard_solo`, `ropeway` and Gala's
+price `731`, `1079` and `931` against retail's `732`, `1079` and `926`, and every won film's results
+hold runs retail's length.
 Grade `disassembly` + `capture`.
 
 **The pose actor** is `ctx[+0x13]`, the acting slot, so the member who finished the fight poses.

@@ -70,7 +70,8 @@
 --                calls, CdSync, the CD response dispatcher and its callbacks,
 --                every exception and the frame's VSync-return / CPU-done
 --                marks, each with the CPU cycle: where a frame's CD time goes
---                (scripts/ci/cd-poll-steps.py).
+--                (scripts/ci/cd-poll-steps.py). LEGAIA_CD_MARKS=hex,hex adds a
+--                `mark` row each time one of those instructions runs.
 --   manifest.txt the run's knobs.
 -- These are retail pixels and retail RAM: never commit them.
 --

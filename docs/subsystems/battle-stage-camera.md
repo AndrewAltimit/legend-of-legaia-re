@@ -2146,8 +2146,8 @@ inference for the shortfall's owner.
 (on by default) prices an art commit's `"ME"` keyframe decode (`FUN_8002B28C`): real CPU
 work, `95` to `122` hblanks
 on the commit passes of Noa's Frost Breath, Gala's Thunder Punch and Vahn's Slash Kick, at
-`2.27` cycles an instruction with its data accesses where `frame_clock::me_decode_work`
-charges `2` over `2152` cycles an hblank, `13%` low. `battle_effect_walk_cost` (opt-in) prices the
+`2.27` cycles an instruction with its data accesses, which `frame_clock::me_decode_work` charges
+(`ME_DECODE_CYCLES_PER_STEP_MILLI`). `battle_effect_walk_cost` (opt-in) prices the
 walker's branches: real, the in-frame visits read the random-walk fit within `5%` (a step
 `150` against `157` and `166`, an overrun advance `150` against `149`, a draw `665` against
 `652`, a sweep `4446` against `4243`), and the flat price it replaces runs about `.9` a child
@@ -4095,15 +4095,17 @@ in `FUN_8004AD80`; the art constants reach it through the name label, a starter 
 SpecialStarter by the `sltiu 0x1B` branch to `0x8004BC4C`). The reader and its codec
 `FUN_8002A9CC` run `512` instructions a decoded part-frame: run in the retail interpreter
 over every `readef.DAT` entry, each sits within `4%` of that (`retail-exec`'s
-`the_archive_reader_costs_its_part_frames`), so a `13`-frame Gala art costs about `93`
-hblanks at PCSX-Redux's two cycles an instruction and a `28`-frame Vahn art `200`. Entry
+`the_archive_reader_costs_its_part_frames`), so a `13`-frame Gala art costs about `106`
+hblanks at the reader's `2.275` cycles an instruction (two an instruction and one a data access,
+the interpreter's clock over every entry, `the_archive_reader_costs_its_cycles`) and a `28`-frame
+Vahn art `228`. Entry
 by entry the count follows the codec's selector arms: a literal value costs about `75`
 instructions, a delta `82` or `95`, a lone nibble `96` or `97`, so the per-part-frame
 figure spreads `495` to `520` with each stream's mix, and a fit on the arms
 (`me_archive::reader_steps`) reads every compressed entry within `0.1%`
 (`the_archive_reader_costs_its_selector_arms`). The port prices a commit on its own
 entry's count, and on the law only for a clip that did not come from a compressed entry.
-Gala's two chain arts run `520` and `508` an instruction a part-frame, `94` and `92`
+Gala's two chain arts run `520` and `508` an instruction a part-frame, `107` and `105`
 hblanks. A
 `--cd-trace` recording of Dragon Fangs puts the first art's commit pass inside the reader
 for its first `100` hblanks, ahead of the shout's `CdlSetloc`; the SpecialStarter's voice is
@@ -4116,8 +4118,8 @@ taken by the pass's push, behind `WorldToggles::battle_me_decode_cost`
 
 The term is what keeps a Super Art's camera on retail's. Tri-Somersault's first commit
 pass (frame `1510` of `battle_jou_party_vahn_tri_somersault_super_open`'s recording) costs
-`818` where its neighbours cost `677` to `701`; the port prices it `808` with the term and
-`701` without, which runs the pass at step `3` where retail's runs `4`. A step-`3` pass
+`818` where its neighbours cost `677` to `701`; the port prices it `816` with the term and
+`682` without, which runs the pass at step `3` where retail's runs `4`. A step-`3` pass
 moves Vahn's root motion three quarters as far, so he stands `4` units short of retail's
 pair for the rest of the art. His heading tracks the bearing from his live pair to the
 target's body pair, the per-art attack camera's yaw is that heading's negation, and without the term the
