@@ -10,7 +10,7 @@
 
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_field::camera::FieldCullView;
-use legaia_engine_scene::field_view_window::{ViewCells, view_cells};
+use legaia_engine_scene::field_view_window::{GroundEmitter, ViewCells, view_cells};
 use psx_retail_exec::{A0, A1, A2, A3, Stop};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -262,6 +262,7 @@ fn the_ground_emitter_visits_the_cells_the_gate_names() {
             span: [0, 0],
             region: [0, 0, 0x80, 0x80],
             window_in: window,
+            ground: GroundEmitter::Field,
         };
         visits.borrow_mut().clear();
         let a1 = (first[1] - 1) as u32;
@@ -283,6 +284,105 @@ fn the_ground_emitter_visits_the_cells_the_gate_names() {
         let mut sorted = got.clone();
         sorted.sort_by_key(|&(c, r)| (((r - (first[1] - 1)) & 0x7F), c));
         assert_eq!(sorted, got, "the walk order, {ctx}");
+        assert_eq!(got, want, "cells visited, {ctx}");
+        visited += got.len();
+        drew += (cpu.mem.rd32(PACKET_CURSOR) - PACKETS) / 0x28;
+        short += usize::from(window[2] <= window[0] || window[3] <= window[1]);
+    }
+    assert!(
+        visited > 50_000 && drew > 1000 && short > 50,
+        "visited {visited} drew {drew} short {short}"
+    );
+}
+
+/// The kingdom overworld's ground emitter `FUN_801F89B8` (PROT 0901): the
+/// cell each pass of its inner loop reads, as the column `a0` and row `a1`
+/// stand at the record read `0x801F8B40`.
+const OVERWORLD_GROUND: u32 = 0x801F_89B8;
+const OVERWORLD_GROUND_VISIT: u32 = 0x801F_8B40;
+/// The curvature table pointer the emitter bends each corner's `SY` by.
+const CURVATURE_PTR: u32 = 0x8007_BB04;
+const CURVATURE: u32 = 0x801A_0000;
+
+#[test]
+fn the_overworld_ground_emitter_visits_the_cells_the_gate_names() {
+    differential!(prot(901, OVERWORLD_GROUND));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        return;
+    };
+    cpu.mem
+        .load(SLOT_B_BASE, &disc.read_entry(901).expect("PROT 0901"));
+    cpu.mem.wr32(MAP_PTR, MAP);
+    cpu.mem.wr32(CURVATURE_PTR, CURVATURE);
+    cpu.mem.load(CURVATURE, &vec![0u8; 0x8000]);
+    // Identity rotation, the scene well in front: most cells pass the
+    // depth gate (`SZ - 0x40 >= 0`) and write their packet.
+    for (r, v) in [
+        (0, 0x1000),
+        (2, 0x1000),
+        (4, 0x1000),
+        (7, 0x4000),
+        (26, 0x100),
+    ] {
+        cpu.gte.write_ctrl(r, v);
+    }
+    let visits = Rc::new(RefCell::new(Vec::<(i32, i32)>::new()));
+    {
+        let visits = visits.clone();
+        cpu.probe(OVERWORLD_GROUND_VISIT, move |r, _, _| {
+            visits.borrow_mut().push((r.r[A0] as i32, r.r[A1] as i32));
+        });
+    }
+    let mut rng = Rng(0x4F56_5257);
+    let (mut visited, mut drew, mut short) = (0usize, 0u32, 0usize);
+    for round in 0..3000 {
+        let mut map = vec![0u8; 0x10000];
+        for b in map.iter_mut() {
+            *b = rng.next() as u8;
+        }
+        cpu.mem.load(MAP, &map);
+        cpu.mem.wr32(PACKET_CURSOR, PACKETS);
+        cpu.mem.wr32(OT_PTR, OT);
+        cpu.mem.wr8(0x1F80_03A4, 0);
+        let window: [i8; 4] = if round % 8 == 0 {
+            std::array::from_fn(|_| rng.below(20) as i8 - 10)
+        } else {
+            let (c0, r0) = (-(rng.below(10) as i8), -(rng.below(10) as i8));
+            [c0, r0, c0 + rng.below(20) as i8, r0 + rng.below(22) as i8]
+        };
+        for (k, &w) in window.iter().enumerate() {
+            cpu.mem.wr8(WINDOW + k as u32, w as u8);
+        }
+        let first = [rng.below(0x80) as i32, rng.below(0x81) as i32];
+        let sub = [rng.below(0x80), rng.below(0x80)];
+        let cells = ViewCells {
+            first,
+            window,
+            sub: sub.map(|s| s as i32),
+            span: [0, 0],
+            region: [0, 0, 0x80, 0x80],
+            window_in: window,
+            ground: GroundEmitter::Overworld,
+        };
+        visits.borrow_mut().clear();
+        // `FUN_801F69D8` hands it the clamped first cell itself
+        // (`0x801F732C..0x801F733C`), not the row before it.
+        let stop = cpu.call(
+            OVERWORLD_GROUND,
+            &[first[0] as u32, first[1] as u32, sub[0], sub[1]],
+        );
+        assert_eq!(stop, Stop::Returned, "round {round}");
+        let got = visits.borrow().clone();
+        let mut want = Vec::new();
+        for dr in 0..0x80 {
+            let row = (first[1] + dr) & 0x7F;
+            for col in first[0] - 2..first[0] + 0x30 {
+                if cells.ground_visible(col, row) {
+                    want.push((col, row));
+                }
+            }
+        }
+        let ctx = format!("round {round} first {first:?} window {window:?}");
         assert_eq!(got, want, "cells visited, {ctx}");
         visited += got.len();
         drew += (cpu.mem.rd32(PACKET_CURSOR) - PACKETS) / 0x28;

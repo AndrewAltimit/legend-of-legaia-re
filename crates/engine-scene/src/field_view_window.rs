@@ -69,6 +69,22 @@ pub struct ViewCells {
     /// never sees [`Self::window`]. Retail's stored window at retail
     /// framing; [`widened_window`]'s under a wider distance preset.
     pub window_in: [i8; 4],
+    /// Which library's ground emitter walks the rectangle: the field's
+    /// (PROT 0900) or the kingdom overworld's (PROT 0901). The two take a
+    /// different first row ([`Self::ground_visible`]).
+    pub ground: GroundEmitter,
+}
+
+/// The ground emitter a [`ViewCells`] rectangle feeds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum GroundEmitter {
+    /// The field render library's `FUN_801F6D48` / `FUN_801F69EC`
+    /// (PROT 0900), handed the clamped first row minus one.
+    #[default]
+    Field,
+    /// The kingdom overworld's `FUN_801F89B8` (PROT 0901), handed the
+    /// clamped first cell as it stands.
+    Overworld,
 }
 
 /// `ceil(-s / 128)` exactly as `0x801F726C..0x801F72D4` computes it:
@@ -124,6 +140,24 @@ pub fn view_cells(view: &FieldCullView) -> ViewCells {
         span,
         region: view.attr_box,
         window_in: view.window,
+        ground: GroundEmitter::Field,
+    }
+}
+
+/// The kingdom overworld's cell rectangle: the prologue of the PROT 0901
+/// terrain sweep `FUN_801F69D8`, which computes the first cell and clamps the
+/// window against the region box exactly as the field pass does
+/// (`0x801F6B8C..0x801F6D6C`, the same `(0x7F - s) >> 7` rounding and the
+/// same `R1 + 2` / `R3 + 1` row bounds), and saves the clamped first cell
+/// (`0x80208EF8` / `0x80208F00`) to hand the ground emitter `FUN_801F89B8`
+/// at `0x801F732C..0x801F733C` with the window it wrote back. Only the
+/// ground gate ([`Self::ground_visible`]) reads it differently.
+///
+/// PORT: FUN_801F69D8 (prologue `0x801F6B8C..0x801F6D90`, emitter call `0x801F730C..0x801F733C`)
+pub fn overworld_view_cells(view: &FieldCullView) -> ViewCells {
+    ViewCells {
+        ground: GroundEmitter::Overworld,
+        ..view_cells(view)
     }
 }
 
@@ -214,13 +248,25 @@ impl ViewCells {
     /// so a non-positive count still runs once. The row wraps `& 0x7F`; the
     /// column does not. No region test: the clamp already confined the window.
     ///
+    /// The overworld's `FUN_801F89B8` ([`GroundEmitter::Overworld`]) walks
+    /// the same `EA - E8` by `EB - E9` do-`while` loops (`bgtz` after the
+    /// decrement, `0x801F8E70` / `0x801F8E88`) from the clamped first cell
+    /// itself, its column masked `& 0x7F` once on entry (`0x801F8A38`) and
+    /// its row on every step. It has no far cull: every cell of the
+    /// rectangle that passes the screen, near and winding tests links, and no
+    /// cell past it is drawn, which is where the continent ends at the
+    /// horizon.
+    ///
     /// PORT: FUN_801F6D48, overlay_summon_render_0900_801f6d48 (cell loop `0x801F6D6C..0x801F6DD8`, `0x801F7028..0x801F7058`)
+    /// PORT: FUN_801F89B8 (cell loop `0x801F8A38..0x801F8A48`, `0x801F8E64..0x801F8E8C`)
     // REF: FUN_801F69EC (the same loop, the `_DAT_8007BB4C != 0` emitter)
     pub fn ground_visible(&self, col: i32, row: i32) -> bool {
         let cols = (i32::from(self.window[2]) - i32::from(self.window[0])).max(1);
         let rows = (i32::from(self.window[3]) - i32::from(self.window[1])).max(1);
-        let c0 = self.first[0];
-        let r0 = (self.first[1] - 1) & 0x7F;
+        let (c0, r0) = match self.ground {
+            GroundEmitter::Field => (self.first[0], (self.first[1] - 1) & 0x7F),
+            GroundEmitter::Overworld => (self.first[0] & 0x7F, self.first[1] & 0x7F),
+        };
         (c0..c0 + cols).contains(&col) && (row - r0).rem_euclid(0x80) < rows
     }
 
@@ -241,6 +287,7 @@ impl ViewCells {
         eat(self.span[1]);
         eat(i32::from_le_bytes(self.region));
         eat(i32::from_le_bytes(self.window_in.map(|b| b as u8)));
+        eat(self.ground as i32);
         h.max(1)
     }
 }
@@ -307,6 +354,20 @@ mod tests {
             attr_box: [20, 77, 44, 108],
             window: [-8, -6, 8, 12],
         }
+    }
+
+    /// The overworld emitter `FUN_801F89B8` starts on the clamped first row,
+    /// the field's emitters one row before it; both walk the same counts.
+    #[test]
+    fn the_overworld_ground_starts_on_the_first_row() {
+        let field = view_cells(&town01());
+        let over = overworld_view_cells(&town01());
+        assert_eq!((over.first, over.window), (field.first, field.window));
+        assert_ne!(field.stamp(), over.stamp());
+        let [c, r] = over.first;
+        assert!(field.ground_visible(c, r - 1) && !over.ground_visible(c, r - 1));
+        assert!(over.ground_visible(c, r + 17) && !field.ground_visible(c, r + 17));
+        assert!(over.ground_visible(c + 15, r) && !over.ground_visible(c + 16, r));
     }
 
     #[test]

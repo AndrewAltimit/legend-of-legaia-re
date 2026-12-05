@@ -2767,6 +2767,34 @@ at the far plane so it lands only where the scene drew nothing.
 `engine_screens::screen_layers::compose_screen_prims` puts the band first in
 the under-text list, so the party HUD draws over it.
 
+#### The window bounds the ground and the landmarks
+
+The terrain sweep's prologue (`FUN_801F69D8`, `0x801F6B8C..0x801F6D90`)
+computes the first cell from the focus and the visible tile window
+`0x1F8003E8..EB` and clamps the window against the region box exactly as the
+field pass does, then hands the ground emitter `FUN_801F89B8` the clamped
+first cell itself (`0x801F732C..0x801F733C`; the field's emitters take the row
+before it). The emitter walks `EA - E8` columns by `EB - E9` rows of that
+window (do-`while` loops, `0x801F8E64..0x801F8E8C`) and has no far cull, so
+the window's far edge is where the continent stops. The landmarks are field
+actors, and their tick's visibility cull `FUN_801D79E8` drops one outside the
+window widened by its record's radius, as it drops a town's placed objects.
+
+On `sebucus_overworld_resident` the window is `(-18, -12, 18, 32)` around
+tile `(59, 24)`, and `map02`'s wall and causeway stamps at rows `58..84` lie
+past it. Drawn regardless, they rose over the horizon behind Jeremi's
+mountains as a bright line along the top of the frame, where retail shows the
+sky band.
+
+Port: `engine-scene::field_view_window::overworld_view_cells` (the rectangle,
+`GroundEmitter::Overworld` for the first row) and
+`engine-world-views::field_view_window::ground_view_cells_under`, which both
+play hosts crop the ground by and run the landmark cull against
+(`placed_actor_visible`). A wider or pulled-back view grows the window's sides
+and near edge but never its far edge. The decorations keep their own draw
+rules. Pin: `crates/retail-exec/tests/view_window.rs` runs `FUN_801F89B8` off
+the disc against the gate.
+
 #### What the port draws
 
 - **Ground**: `Scene::walk_heightfield` ->

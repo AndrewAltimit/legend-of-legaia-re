@@ -1089,18 +1089,26 @@ impl PlayWindowApp {
         // browser play page asks too). The terrain draws are gated per draw
         // below; the ground re-uploads a cropped index list whenever the
         // rectangle moves.
+        let framing = legaia_engine_world_views::field_view_window::crop_framing_at(
+            &self.session.host.world,
+            &self.session.camera,
+            self.field_debug_camera,
+            self.view_widen(),
+        );
         let view_cells = legaia_engine_world_views::field_view_window::field_view_cells_under(
             &self.session.host.world,
             self.session.frame_draw_mode(),
-            legaia_engine_world_views::field_view_window::crop_framing_at(
-                &self.session.host.world,
-                &self.session.camera,
-                self.field_debug_camera,
-                self.view_widen(),
-            ),
+            framing,
+        );
+        // The ground's own rectangle: the field's, or on the overworld the
+        // PROT 0901 emitter's (`ground_view_cells_under`).
+        let ground_cells = legaia_engine_world_views::field_view_window::ground_view_cells_under(
+            &self.session.host.world,
+            self.session.frame_draw_mode(),
+            framing,
         );
         self.sync_ground_wave();
-        self.sync_ground_crop(view_cells.as_ref());
+        self.sync_ground_crop(ground_cells.as_ref());
         // The env draws' light-source rows follow the live field light
         // (op `4C 8A` mid-scene).
         self.sync_field_lit_meshes();

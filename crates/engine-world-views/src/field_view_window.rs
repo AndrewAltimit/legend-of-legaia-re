@@ -11,7 +11,8 @@ use legaia_engine_core::world::World;
 use legaia_engine_field::camera::Camera;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::field_view_window::{
-    ViewCells, framing_is_retail, preset_only_scale, view_cells, widened_window,
+    ViewCells, framing_is_retail, overworld_view_cells, preset_only_scale, view_cells,
+    widened_window,
 };
 
 /// How this frame's camera stands against retail's, for the visible-tile
@@ -275,6 +276,64 @@ pub fn field_view_cells_under(
         window,
         ..*view
     }))
+}
+
+/// The cell rectangle this frame's **ground** is cropped to, or `None` to
+/// draw it whole: [`field_view_cells_under`] on the field, and on the kingdom
+/// overworld the rectangle the PROT 0901 ground emitter `FUN_801F89B8` walks
+/// ([`overworld_view_cells`]). Both play hosts crop their ground index list
+/// by it (`field_ground::crop_indices`), and on the overworld both run the
+/// landmarks' actor cull against it ([`placed_actor_visible`]): a landmark is
+/// a field actor whose tick culls it outside the window widened by its
+/// record's radius, exactly as a town's placed objects. Drawn regardless,
+/// `map02`'s far wall and causeway stamps (rows `58..84`, the window ending
+/// at row `57`) rose over the horizon behind Jeremi's mountains as a bright
+/// line along the top of `sebucus_overworld_resident`'s frame, where retail
+/// shows the sky band.
+///
+/// The overworld's decorations keep their own draw rules. Under the field
+/// crop's framing rules - retail's window at retail framing, a grown window
+/// under a pulled-back preset or a wider view, no crop for a free view -
+/// except that the far edge never grows.
+pub fn ground_view_cells_under(
+    world: &World,
+    draw_mode: SceneMode,
+    framing: CropFraming,
+) -> Option<ViewCells> {
+    if draw_mode == SceneMode::Field {
+        return field_view_cells_under(world, draw_mode, framing);
+    }
+    if !world.toggles.view_window_crop
+        || draw_mode != SceneMode::WorldMap
+        || !world.shows_overworld()
+    {
+        return None;
+    }
+    let view = world.npcs.cull_view.as_ref()?;
+    // A wider or pulled-back view needs more of the sides and of the
+    // foreground, not more horizon: the far edge `EB` stays retail's, so the
+    // continent still ends where retail's does.
+    let window = match framing {
+        CropFraming::Retail => view.window,
+        CropFraming::Widened(scale) => {
+            let [e8, e9, ea, _] = widened_window(view.window, scale);
+            [e8, e9, ea, view.window[3]]
+        }
+        CropFraming::Free => return None,
+    };
+    let [r0, r1, r2, r3] = view.attr_box.map(i32::from);
+    let (tx, tz) = (
+        view.focus_stored[0].wrapping_neg() >> 7,
+        view.focus_stored[1].wrapping_neg() >> 7,
+    );
+    // As on the field: a focus the latched box does not hold would clamp the
+    // whole window away, so the ground draws whole instead.
+    if tx < r0 || tx >= r2 || tz < r1 || tz >= r3 {
+        return None;
+    }
+    Some(overworld_view_cells(
+        &legaia_engine_field::camera::FieldCullView { window, ..*view },
+    ))
 }
 
 /// The placed-object gate a host applies per draw while the visible-tile
@@ -677,5 +736,59 @@ mod tests {
             CropFraming::Widened(3.0)
         );
         assert_eq!(widen_framing(CropFraming::Free, 1.5), CropFraming::Free);
+    }
+
+    /// `sebucus_overworld_resident`'s published view: focus tile
+    /// `(59, 24)`, the whole-map region, window `(-18, -12, 18, 32)`.
+    fn sebucus() -> FieldCullView {
+        FieldCullView {
+            focus_stored: [-7616, -3136],
+            attr_box: [0, 0, 127, 127],
+            window: [-18, -12, 18, 32],
+        }
+    }
+
+    /// On the overworld the ground crops to the PROT 0901 emitter's
+    /// rectangle and the landmarks' actor cull reads the same window: the
+    /// far wall stamps past row `57` are culled, the ones inside it are not.
+    #[test]
+    fn the_overworld_crops_its_ground_and_culls_its_far_landmarks() {
+        use legaia_engine_scene::field_view_window::GroundEmitter;
+        let mut world = World::new();
+        world.mode = SceneMode::WorldMap;
+        world.npcs.cull_view = Some(sebucus());
+        let c = ground_view_cells_under(&world, SceneMode::WorldMap, CropFraming::Retail)
+            .expect("an overworld rectangle");
+        assert_eq!(c.ground, GroundEmitter::Overworld);
+        assert_eq!(c.first, [42, 13]);
+        // The 0901 emitter starts on the first row itself, 44 rows deep.
+        assert!(c.ground_visible(42, 13) && c.ground_visible(77, 56));
+        assert!(!c.ground_visible(42, 12) && !c.ground_visible(42, 57));
+        assert!(!c.ground_visible(41, 20) && !c.ground_visible(78, 20));
+        // `map02`'s causeway stamp at (7872, 9152) is row 71: culled. The
+        // landmark beside Jeremi at (7616, 4800) is in the window.
+        assert!(!placed_actor_visible(&world, Some(&c), 7872, 9152, 0));
+        assert!(placed_actor_visible(&world, Some(&c), 7616, 4800, 0));
+        // The field asks the field crop, which the overworld never takes.
+        assert!(field_view_cells_under(&world, SceneMode::WorldMap, CropFraming::Retail).is_none());
+        // A free view draws the ground whole; the crop knob off does too.
+        assert!(ground_view_cells_under(&world, SceneMode::WorldMap, CropFraming::Free).is_none());
+        world.toggles.view_window_crop = false;
+        assert!(
+            ground_view_cells_under(&world, SceneMode::WorldMap, CropFraming::Retail).is_none()
+        );
+    }
+
+    /// A wider or pulled-back overworld view grows the sides and the near
+    /// edge but never the far one: the continent ends where retail's does.
+    #[test]
+    fn a_widened_overworld_window_keeps_its_far_edge() {
+        let mut world = World::new();
+        world.mode = SceneMode::WorldMap;
+        world.npcs.cull_view = Some(sebucus());
+        let c = ground_view_cells_under(&world, SceneMode::WorldMap, CropFraming::Widened(1.5))
+            .expect("an overworld rectangle");
+        assert_eq!(c.window_in[3], 32);
+        assert!(c.window_in[0] < -18 && c.window_in[1] < -12 && c.window_in[2] > 18);
     }
 }
