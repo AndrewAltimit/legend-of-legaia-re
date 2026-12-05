@@ -4149,3 +4149,42 @@ fn a_capture_fades_last_pass_reads_as_the_fade() {
     put16(&mut ram, 0x8007_B792, 4134);
     assert!(!camera_align::capture_fade_exit_pass(&ram, ctx));
 }
+
+/// A spell caster close-up (`FUN_801DC0A0` case `7`) re-arms on the
+/// accumulator every pass and lands within it, so its displayed TR.z is the
+/// law over the accumulator two passes younger: Theeder's Thunderbolt holds
+/// accumulator `64` over depth `3072` (`3379` prescaled) and its screen
+/// stood on `3328`. A TR.z the law does not give, or another case, is left
+/// alone.
+#[test]
+fn a_spell_close_up_walks_its_accumulator_back() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x8010_0000;
+    let actor = 0x8011_0000;
+    put32(&mut ram, 0x8007_BD24, ctx);
+    put8(&mut ram, ctx + 7, 0x2B);
+    put8(&mut ram, ctx + 0x13, 3);
+    put8(&mut ram, ctx + 0x15, 2);
+    put32(&mut ram, ctx + 0x87C, 64);
+    put16(&mut ram, ctx + 0x6D0, 3072);
+    put32(&mut ram, 0x801C_9370 + 12, actor);
+    for (i, b) in [0x26u8, 0x06, 0x07, 0xFF].iter().enumerate() {
+        put8(&mut ram, actor + 0x1DF + i as u32, *b);
+    }
+    put32(&mut ram, 0x8008_40C0, 3379);
+    assert_eq!(
+        camera_align::spell_close_up_tr_z_back(&ram, ctx, &[2, 2]),
+        Some(3328)
+    );
+    put32(&mut ram, 0x8008_40C0, 3400);
+    assert_eq!(
+        camera_align::spell_close_up_tr_z_back(&ram, ctx, &[2, 2]),
+        None
+    );
+    put32(&mut ram, 0x8008_40C0, 3379);
+    put8(&mut ram, actor + 0x1E1, 0x08);
+    assert_eq!(
+        camera_align::spell_close_up_tr_z_back(&ram, ctx, &[2, 2]),
+        None
+    );
+}

@@ -837,6 +837,11 @@ fn walk_back_pose(
         }
         back[k as usize] = dir * moved;
     }
+    if passes > 0
+        && let Some(z) = spell_close_up_tr_z_back(ram, ctx, steps)
+    {
+        back[5] = live.tr[2] as i32 - z;
+    }
     let ang = |v: f32, k: usize| (v - back[k] as f32).rem_euclid(4096.0);
     legaia_engine_camera::projection::BattleCamPose {
         pitch: ang(live.pitch, 0),
@@ -854,6 +859,46 @@ fn walk_back_pose(
         ],
         roll: 0.0,
     }
+}
+
+/// The TR.z a spell caster close-up stood on `steps.len()` passes back.
+///
+/// `FUN_801DC0A0` cases `7` (`0x801DC6F0`) and `0x13` (`0x801DCDA0`) re-arm
+/// the shot on every pass of the magic band with `TR.z = ctx[+0x87C] +
+/// ctx[+0x6D0] * 2 / 3` and a one-frame tween, so the walker lands on it
+/// within the pass and the table holds no gap to walk back. The accumulator
+/// is the clock: the routine's prologue adds `8 * step` to it on every pass
+/// before the case reads it, so the frame on screen stood the lag passes'
+/// `8 * step` apiece nearer. Only where the RAM's TR.z is that law over the
+/// RAM's own words (the case still current, the depth unchanged).
+/// `battle_cave01_theeder_thunderbolt_mid_cast` holds accumulator `64` over
+/// depth `3072`, `TR.z = 2112` (`3379` prescaled); its displayed frame stood
+/// on `2080` (`3328`), which is where the near-camera Vahn draws.
+pub(super) fn spell_close_up_tr_z_back(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<i32> {
+    use legaia_engine_battle_vm::battle_cam_script::prescale_tr_z;
+    if !(0x2A..=0x2E).contains(&game_anchors::u8_at(ram, ctx + 7)) {
+        return None;
+    }
+    let seat = u32::from(game_anchors::u8_at(ram, ctx + 0x13).min(7));
+    let actor = game_anchors::u32_at(ram, ACTOR_TABLE + seat * 4);
+    if !in_ram(actor) {
+        return None;
+    }
+    let cursor = u32::from(game_anchors::u8_at(ram, ctx + 0x15));
+    if !matches!(
+        game_anchors::u8_at(ram, actor + 0x1DF + cursor),
+        0x07 | 0x13
+    ) {
+        return None;
+    }
+    let accum = game_anchors::u32_at(ram, ctx + 0x87C) as i32;
+    let depth = i32::from(game_anchors::u16_at(ram, ctx + 0x6D0) as i16) * 2 / 3;
+    let raw = i32::from(accum as u16) + depth;
+    if prescale_tr_z(raw) as i32 != game_anchors::u32_at(ram, 0x8008_40C0) as i32 {
+        return None;
+    }
+    let back: i32 = steps.iter().map(|&s| 8 * i32::from(s.max(1))).sum();
+    (accum >= back).then(|| prescale_tr_z(raw - back) as i32)
 }
 
 /// The action states that arm case 6 on every pass before anything else

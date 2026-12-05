@@ -7853,6 +7853,18 @@ every pass, so it moves with the phase of both clips):
   close-ups read their framing (`freed`, `iota`, `meta`, `orb`, `swordie`
   and `gizam` exact); what the rest still show is the caster's body pair,
   which the focus and the heading are read off.
+- **A spell caster close-up walks its accumulator back.** `FUN_801DC0A0`
+  cases `7` (`0x801DC6F0`) and `0x13` (`0x801DCDA0`) re-arm the magic band's
+  shot on every pass with `TR.z = ctx[+0x87C] + ctx[+0x6D0] * 2 / 3` and a
+  one-frame tween, so the walker lands within the pass and the table holds no
+  gap for the walk back to undo. The accumulator is the clock: the prologue
+  adds `8 * step` a pass, so the displayed frame stood the lag passes' worth
+  nearer (`camera_align::spell_close_up_tr_z_back`, only where the RAM's
+  TR.z is that law over its own words). The Theeder Thunderbolt film shows the
+  dolly at `25` or `26` a step-`2` pass. `battle_cave01_theeder_thunderbolt_mid_cast`
+  holds accumulator `64` over depth `3072` (`3379`) and its screen stood on
+  `3328`, which is where the near-camera Vahn draws: `image` `.977` to `.998`
+  (`nighto_v3_eye_beam` `.996`, `pump_bat_windcutter` `.993` to `1.000`).
 - **On the battle-frame cadence the flash is aligned too.** With
   `LEGAIA_BATTLE_FRAME_CADENCE=1` the replay steps its flash with the pass, a
   frame step of vsyncs at a time, so the ages it can stop on are the spawn
