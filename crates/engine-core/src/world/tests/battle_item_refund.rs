@@ -112,7 +112,13 @@ fn the_victory_load_hold_follows_the_voice_clip_size() {
         world.tables.victory_pose_table = Some([[0x12; 6]; 4]);
         // Every pose streams bank 2.
         world.tables.victory_voice_table = Some([[3; 8]; 4]);
-        world.tables.monster_snd_sectors = sectors.map(|n| std::sync::Arc::from(vec![9, 9, n]));
+        // Bank 2 spans `n` sectors: `[reserved][count][start_sector[4]]`.
+        world.tables.monster_snd_index = sectors.map(|n: u16| {
+            [0u32, 3, 0, 9, 18, 18 + u32::from(n)]
+                .iter()
+                .flat_map(|w| w.to_le_bytes())
+                .collect::<std::sync::Arc<[u8]>>()
+        });
         world.battle.end = Some(BattleEndCause::MonsterWipe);
         world.begin_battle_end_sequence();
         let mut ticks = 0u16;

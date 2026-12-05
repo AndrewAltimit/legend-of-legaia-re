@@ -32,14 +32,16 @@ impl SceneHost {
         }
         // `monster.snd`'s index table, whose bank spans are the lengths of the
         // reads the results sequencer waits on (the hero's voice clip).
-        if self.world.tables.monster_snd_sectors.is_none() {
+        if self.world.tables.monster_snd_index.is_none() {
             use legaia_container_formats::vab_multi_bank as vmb;
-            self.world.tables.monster_snd_sectors = self
+            // The boot image's copy: the head's first `0x400` bytes, once
+            // the table reads as one.
+            self.world.tables.monster_snd_index = self
                 .index
                 .entry_bytes(vmb::MONSTER_SND_PROT_INDEX as u32)
                 .ok()
-                .and_then(|b| vmb::bank_sector_counts(&b))
-                .map(Arc::from);
+                .filter(|b| vmb::bank_sector_counts(b).is_some())
+                .map(|b| Arc::from(&b[..b.len().min(vmb::RESIDENT_INDEX_LEN)]));
         }
     }
 

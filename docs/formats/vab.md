@@ -130,9 +130,13 @@ terminator, then sector slack the builder left its previous buffer contents in
 (banks 61 and 62 carry bank 60's bytes from the same buffer offset). Nothing
 reads past `fsize`.
 
-The reader is `FUN_8003E104(bank, slot, dest)`, which bounds `bank` against the
+The reader is `FUN_8003E104(bank, slot, dest)`, which checks `bank` against the
 count word, forms `start` and `end` from `table[bank]` / `table[bank + 1]`, and
-shifts both left by 11 (`see ghidra/scripts/funcs/8003e104.txt`). Its three
+shifts both left by 11 (`see ghidra/scripts/funcs/8003e104.txt`). The check
+only prints "ERR monster over" (`0x8003E14C`) and falls through, so a bank at
+or past the count still reads, off whatever words follow the table. The port's
+kernel is `vab_multi_bank::bank_read`, run against the routine by the retail
+kernel differential (`crates/retail-exec/tests/monster_snd.rs`). Its three
 callers pass `monster_id - 1`. The table is resident at `0x801C8980` because
 the boot image stages it: PROT `0895` reads one sector of raw TOC `0x37D`
 (= extraction 891) and `memcpy`s `0x400` bytes of it there. Parser

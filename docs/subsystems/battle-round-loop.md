@@ -331,7 +331,7 @@ a state parked on a menu to its win). The same
 `0x50`, two vsyncs ahead of the signal and one behind the frame. The port holds
 `VICTORY_STREAM_FRAMES` to the pass that drops the request, runs phase 0 on the next and opens the
 results on PCSX-Redux's timing as retail does: the clip's wait from the pick's pass, read off
-the pose's bank in `monster.snd`'s table (`DiscTables::monster_snd_sectors`), then PROT 0889's,
+the pose's bank in `monster.snd`'s table (`DiscTables::monster_snd_index`, `vab_multi_bank::bank_read`), then PROT 0889's,
 each ending on a pass, so every traced film's load hold reads retail's length to the vsync. A
 disc-free world keeps the flat `VICTORY_REST_FRAMES` (`28`, `50`), and a console's or Mednafen's
 timing the `_SEEKING` figures (`41`, `73`; `WorldToggles::battle_cd_timing`,
