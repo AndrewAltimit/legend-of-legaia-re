@@ -42,13 +42,13 @@
     {
       "key": "differential",
       "label": "Retail kernel differential",
-      "pct": 99.9,
-      "covered": 1060,
+      "pct": 100.0,
+      "covered": 1061,
       "ported": 1061,
-      "routines": 1081,
-      "tests": 1039,
-      "headline": "1060 of 1061 ported routines run against retail's bytes",
-      "detail": "Of the retail addresses a PORT tag names, the share a retail kernel differential runs: the routine executes off the user's disc in an R3000 interpreter beside the Rust kernel, on generated inputs, and the regions both wrote must match. Each test declares the routines it runs and fails unless the run entered exactly those bytes. 1039 tests run 1081 retail routines in all; the rest are setup calls or helpers with no tag of their own. Counted from the declarations, so it needs no disc.",
+      "routines": 1082,
+      "tests": 1040,
+      "headline": "1061 of 1061 ported routines run against retail's bytes",
+      "detail": "Of the retail addresses a PORT tag names, the share a retail kernel differential runs: the routine executes off the user's disc in an R3000 interpreter beside the Rust kernel, on generated inputs, and the regions both wrote must match. Each test declares the routines it runs and fails unless the run entered exactly those bytes. 1040 tests run 1082 retail routines in all; the rest are setup calls or helpers with no tag of their own. Counted from the declarations, so it needs no disc.",
       "denominator": "PORT-tagged addresses",
       "href": "tooling/retail-kernel-differential.html"
     }

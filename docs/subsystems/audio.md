@@ -231,7 +231,7 @@ aliased pairs, so the duplication is guarded rather than silent.
 
 ## Monster sound bank - `h:\mpack\monster.snd`
 
-Battle-time monster sound banks live in a single packed `monster.snd` file. The loader is `FUN_8003E104(monster_idx, slot, dst_buf)` - called twice from the battle scene loader `FUN_800520F0` (slots 7 and 8, for the active battle's two monster sound banks). It reads the file's per-monster TOC at `0x801C8980 - 0x10` (4-byte stride, paired entries giving `[start_lba, end_lba+1]`), computes the LBA range, and dispatches:
+Battle-time monster sound banks live in a single packed `monster.snd` file. The loader is `FUN_8003E104(monster_idx, slot, dst_buf)` - called twice from the battle scene loader `FUN_800520F0` (slots 7 and 8, for the active battle's two monster sound banks). It reads the resident bank index at `0x801C8980` (`[u32 reserved][u32 count][u32 start_sector[count + 1]]`, start sectors relative to the archive's own start), takes sectors `[start_sector[bank], start_sector[bank + 1])`, and dispatches. Its check of `bank` against the count only prints `ERR monster over` (`jal printf` at `0x8003E14C`); the read goes ahead either way. The dispatch:
 
 The gate is `beq v0,zero,0x8003E25C` at `0x8003E1FC`, so the **zero** arm is the one that jumps to the path-based open:
 
