@@ -407,7 +407,10 @@ work (`frame_clock::VICTORY_PICK_PASS_WORK`, `VICTORY_RESULTS_PASS_WORK`), and t
 does not count adds a vblank interrupt for each vblank edge it carries the frame past
 (`frame_clock::with_uncounted_work`). The commit passes of `gimard_solo`, `ropeway` and Gala's
 price `731`, `1079` and `931` against retail's `732`, `1079` and `926`, and every won film's results
-hold runs retail's length.
+hold runs retail's length. The rate and the sequencer's terms are PCSX-Redux's measurements and price on its
+timing (`WorldToggles::battle_cd_timing`); a console's and Mednafen's timing, the play hosts' among them,
+keep two cycles an instruction and no sequencer term, unfitted
+([open thread](../reference/open-rev-eng-threads.md#the-me-readers-rate-on-a-consoles-timing)).
 Grade `disassembly` + `capture`.
 
 **The pose actor** is `ctx[+0x13]`, the acting slot, so the member who finished the fight poses.

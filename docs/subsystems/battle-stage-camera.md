@@ -2147,7 +2147,8 @@ inference for the shortfall's owner.
 work, `95` to `122` hblanks
 on the commit passes of Noa's Frost Breath, Gala's Thunder Punch and Vahn's Slash Kick, at
 `2.27` cycles an instruction with its data accesses, which `frame_clock::me_decode_work` charges
-(`ME_DECODE_CYCLES_PER_STEP_MILLI`). `battle_effect_walk_cost` (opt-in) prices the
+(`ME_DECODE_CYCLES_PER_STEP_MILLI`) on PCSX-Redux's battle timing; a console's and Mednafen's keep an
+unfitted two ([open thread](../reference/open-rev-eng-threads.md#the-me-readers-rate-on-a-consoles-timing)). `battle_effect_walk_cost` (opt-in) prices the
 walker's branches: real, the in-frame visits read the random-walk fit within `5%` (a step
 `150` against `157` and `166`, an overrun advance `150` against `149`, a draw `665` against
 `652`, a sweep `4446` against `4243`), and the flat price it replaces runs about `.9` a child

@@ -308,7 +308,7 @@
   <p>Priced that way, the edge frames run retail&rsquo;s step: Tri-Somersault&rsquo;s first lone-ghost frame, Gala&rsquo;s chain commit, Noa&rsquo;s two-ghost frames. A single price per primitive puts each of them a step high.</p>
 
   <h3>A party art pays for its own animation</h3>
-  <p>The commit of an art decodes the art&rsquo;s keyframe stream out of the side-band slot (<code>FUN_8002B28C</code> from the anim commit <code>FUN_8004AD80</code>), at about <code>510</code> instructions a decoded part-frame and <code>2.275</code> cycles an instruction. A <code>28</code>-frame Vahn art therefore adds some <code>228</code> hblanks to its commit pass, and a <code>13</code>-frame Gala art about <code>106</code>. The census links nothing for it, and the port prices it on the commit pass.</p>
+  <p>The commit of an art decodes the art&rsquo;s keyframe stream out of the side-band slot (<code>FUN_8002B28C</code> from the anim commit <code>FUN_8004AD80</code>), at about <code>510</code> instructions a decoded part-frame and <code>2.275</code> cycles an instruction on PCSX-Redux&rsquo;s timing (a console&rsquo;s timing keeps an unfitted two). A <code>28</code>-frame Vahn art therefore adds some <code>228</code> hblanks to its commit pass, and a <code>13</code>-frame Gala art about <code>106</code>. The census links nothing for it, and the port prices it on the commit pass.</p>
   <p>That decode is what keeps a Super Art&rsquo;s camera on retail&rsquo;s:</p>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>Tri-Somersault&rsquo;s first commit pass costs <code>818</code> hblanks, step <code>4</code>.</dd>
