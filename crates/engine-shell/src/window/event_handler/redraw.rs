@@ -184,6 +184,14 @@ impl PlayWindowApp {
                 .leadin_surface_wanted
                 .get_or_insert(toggles.battle_surface_frame_cost);
             toggles.battle_surface_frame_cost = met && surface;
+            // So are the opening's passes: priced through the lead-in, a
+            // full party's sweep and name hold run step `3` and draw fewer
+            // discards, and every round the replay reaches its gate on is
+            // re-dealt.
+            let opening = *sc
+                .leadin_opening_wanted
+                .get_or_insert(toggles.battle_opening_frame_cost);
+            toggles.battle_opening_frame_cost = met && opening;
             // An art commit's keyframe decode is held with it, but for the
             // capture's own actor: a party art another seat commits in the
             // lead-in moves the rounds the replay reaches its gate on

@@ -384,6 +384,15 @@ pub struct WorldToggles {
     /// native session takes `LEGAIA_BATTLE_SURFACE_COST=0` / `=1` over the
     /// default.
     pub battle_surface_frame_cost: bool,
+    /// Price the battle opening's passes (the entry sweep and the name hold)
+    /// as the pacer `FUN_80016B6C` measures every frame: the passes ahead of
+    /// the stage load at the frame driver's bare work, the rest on the
+    /// frame's own price, so a full party's opening runs step `3` for about
+    /// thirty passes after the load as retail's does. Off, the opening runs
+    /// on the entry's step `2`. A timing model, not a fidelity knob, so
+    /// [`Self::pin_retail`] leaves it alone; the retail comparison's
+    /// lead-in lowers it with the other pricing it keeps out of the replay.
+    pub battle_opening_frame_cost: bool,
     /// Step each field frame by the frame time the field frame-cost model
     /// prices it at (`World::field_frame_features`, `field_frame_cost`)
     /// under retail's own law, `FUN_80016B6C`'s longest-of-sixteen against
@@ -1012,6 +1021,7 @@ impl WorldToggles {
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,
             battle_surface_frame_cost: true,
+            battle_opening_frame_cost: true,
             field_frame_cost: true,
             field_frame_span_law: true,
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,

@@ -473,7 +473,7 @@ impl World {
         // round fifteen passes after retail's (`vozz_genesis_tree_songi`).
         // REF: FUN_80016B6C
         if self.battle.round_open_pending {
-            if self.battle.pass_step() != 0 {
+            if self.toggles.battle_opening_frame_cost && self.battle.pass_step() != 0 {
                 self.stage_pass_frame_cost();
             }
             return None;
