@@ -10,7 +10,7 @@
   const {
     poseInto, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
     BATTLE_FX_MODEL_BASE, BATTLE_MESH_BASE, BATTLE_BACKDROP_SPUN_MESH,
-    BATTLE_FX_FAR_MESH, fxNormals,
+    BATTLE_FX_FAR_MESH, uploadFxStream,
   } = window.LegaiaPlayShared;
 
   /* Collapse the vertices of the objects a battle body leaves out this frame
@@ -644,10 +644,7 @@
       let verts = 0;
       try { verts = rt.play_battle_fx_sync(aspect); } catch (e) { return; }
       if (verts > 0) {
-        this.renderer.uploadSceneMesh(BATTLE_FX_BILLBOARD_MESH,
-          rt.play_battle_fx_positions(), rt.play_battle_fx_uvs(),
-          rt.play_battle_fx_cba_tsb(), rt.play_battle_fx_indices(),
-          rt.play_battle_fx_flat_rgba(), fxNormals(rt, 'play_battle_fx_normals', this.renderer));
+        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, false);
         draws.push({ meshId: BATTLE_FX_BILLBOARD_MESH, model: IDENTITY_MODEL });
       }
       this._fxFarDraw(rt, draws, {});
@@ -684,10 +681,7 @@
     _fxFarDraw(rt, draws, extra) {
       if (typeof rt.play_battle_fx_far_vertex_count !== 'function'
           || rt.play_battle_fx_far_vertex_count() === 0) return;
-      this.renderer.uploadSceneMesh(BATTLE_FX_FAR_MESH,
-        rt.play_battle_fx_far_positions(), rt.play_battle_fx_far_uvs(),
-        rt.play_battle_fx_far_cba_tsb(), rt.play_battle_fx_far_indices(),
-        rt.play_battle_fx_far_flat_rgba(), fxNormals(rt, 'play_battle_fx_far_normals', this.renderer));
+      uploadFxStream(rt, this.renderer, BATTLE_FX_FAR_MESH, true);
       draws.push(Object.assign({ meshId: BATTLE_FX_FAR_MESH, model: IDENTITY_MODEL,
         meanDepth: 2, fxFarCorner: true }, extra));
     }

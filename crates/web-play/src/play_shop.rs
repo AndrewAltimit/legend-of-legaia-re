@@ -325,6 +325,24 @@ impl LegaiaRuntime {
     ///
     /// Like the dialog box (and unlike the pause menu) these composite over
     /// the live field - retail draws both over the running scene.
+    /// [`Self::play_overlay_draws_json`] once for this frame, kept for
+    /// [`Self::play_overlay_draws_kept`], and its stamp: the same non-zero
+    /// number while the answer is the one last asked for, word for word, so
+    /// the page keeps the string it holds and nothing crosses the boundary.
+    pub fn play_overlay_draws_stamp(&mut self, surface_w: u32, surface_h: u32) -> u32 {
+        let json = self.play_overlay_draws_json(surface_w, surface_h);
+        let mut key = crate::play::exact_actors::ExactKey::default();
+        key.words(&[surface_w, surface_h]).bytes(json.as_bytes());
+        self.overlay_draws_kept = json;
+        self.exact_stamps
+            .stamp(crate::play::exact_actors::EXACT_SLOT_OVERLAY, key)
+    }
+
+    /// The answer [`Self::play_overlay_draws_stamp`] kept this frame.
+    pub fn play_overlay_draws_kept(&self) -> String {
+        self.overlay_draws_kept.clone()
+    }
+
     pub fn play_overlay_draws_json(&mut self, surface_w: u32, surface_h: u32) -> String {
         use crate::play_menu::QuadText;
         const CLOSED: &str = r#"{"open":false,"sprites":[],"texts":[]}"#;

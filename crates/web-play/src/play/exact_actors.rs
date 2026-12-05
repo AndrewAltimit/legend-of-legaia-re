@@ -18,6 +18,12 @@ impl ExactKey {
         self
     }
 
+    pub(crate) fn bytes(&mut self, v: &[u8]) -> &mut Self {
+        self.0.push(v.len() as u32);
+        self.0.extend(v.iter().map(|b| u32::from(*b)));
+        self
+    }
+
     pub(crate) fn words(&mut self, v: &[u32]) -> &mut Self {
         self.0.extend_from_slice(v);
         self
@@ -77,6 +83,13 @@ pub(crate) const EXACT_SLOT_PLAYER: u32 = u32::MAX;
 /// The [`ExactStamps`] slots of the field's catalogued actors, by entry
 /// (battle actors take their index).
 pub(crate) const EXACT_SLOT_NPC: u32 = 0x1000_0000;
+/// The [`ExactStamps`] slots of the effect batch's two streams (the main one,
+/// then the far-corner one): the same machinery, keyed on the streams
+/// themselves.
+pub(crate) const EXACT_SLOT_FX: u32 = 0x2000_0000;
+/// The [`ExactStamps`] slot of the overlay layer's answer
+/// (`play_overlay_draws_stamp`).
+pub(crate) const EXACT_SLOT_OVERLAY: u32 = 0x3000_0000;
 
 /// The player's placement inputs: the GTE place, then `(pos, angles, scale,
 /// bones)`.
@@ -234,6 +247,33 @@ impl LegaiaRuntime {
 
 #[cfg(test)]
 mod tests {
+    use super::{ExactKey, ExactStamps};
+
+    fn key(w: &[u32]) -> ExactKey {
+        let mut k = ExactKey::default();
+        k.words(w);
+        k
+    }
+
+    /// A stamp holds while its slot's key does, and a moved key never gets a
+    /// number any slot had before: a page holding a stamp holds that answer.
+    #[test]
+    fn a_stamp_holds_with_its_key_and_is_never_reused() {
+        let mut s = ExactStamps::default();
+        let a = s.stamp(1, key(&[1, 2]));
+        assert_ne!(a, 0);
+        assert_eq!(s.stamp(1, key(&[1, 2])), a);
+        let b = s.stamp(2, key(&[1, 2]));
+        assert_ne!(b, a, "another slot's answer is another stamp");
+        let c = s.stamp(1, key(&[1, 3]));
+        assert!(c != a && c != b);
+        assert_ne!(
+            s.stamp(1, key(&[1, 2])),
+            a,
+            "back to an old key is a new stamp"
+        );
+    }
+
     /// One object, a five-corner pyramid of four textured triangles: the
     /// tmd crate's synthetic test mesh.
     fn pyramid() -> Vec<u8> {

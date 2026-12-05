@@ -146,6 +146,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (this.primPlanFn) {
         /* The corners a vertex's primitive has depend on the indices alone:
          * one wasm call per mesh, then a plain fill per pose. */
+        /* A fresh index list equal to the last one (a stream re-sent whole
+         * each frame) keeps the plan: it is the same answer. */
+        if (m.primPlanFor !== indices && m.primPlan && m.primPlan.length === n * 5
+            && sameWords(m.primPlanFor, indices)) {
+          m.primPlanFor = indices;
+        }
         if (m.primPlanFor !== indices || !m.primPlan || m.primPlan.length !== n * 5) {
           try { m.primPlan = this.primPlanFn(n, indices); } catch (_) { m.primPlan = null; }
           m.primPlanFor = indices;

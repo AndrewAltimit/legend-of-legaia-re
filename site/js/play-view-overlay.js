@@ -273,7 +273,18 @@
        * the dialog check because a merchant's box closes before the shop
        * opens, and a banner should not be hidden by one. */
       let shopJson = null;
-      if (typeof this.rt.play_overlay_draws_json === 'function') {
+      if (typeof this.rt.play_overlay_draws_stamp === 'function') {
+        /* The answer crosses only when it changed: a held stamp is the
+         * string this page already holds. */
+        try {
+          const stamp = this.rt.play_overlay_draws_stamp(ov.width, ov.height);
+          if (stamp !== this._overlayStamp || this._overlayKept === undefined) {
+            this._overlayKept = this.rt.play_overlay_draws_kept();
+            this._overlayStamp = stamp;
+          }
+          shopJson = this._overlayKept;
+        } catch (e) { shopJson = null; this._overlayKept = undefined; }
+      } else if (typeof this.rt.play_overlay_draws_json === 'function') {
         try { shopJson = this.rt.play_overlay_draws_json(ov.width, ov.height); }
         catch (e) { shopJson = null; }
       }

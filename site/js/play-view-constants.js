@@ -102,12 +102,30 @@
     return typeof rt[name] === 'function' ? rt[name]() : null;
   }
 
+  /* Upload the FX batch's billboard stream (`far` false) or its far-corner
+   * stream into `meshId`, unless the mesh already holds it: the stream's stamp
+   * (`play_battle_fx_stamp` / `_far_stamp`) is the one it was uploaded under,
+   * and the light that decides whether normals ride along is the same. */
+  function uploadFxStream(rt, renderer, meshId, far) {
+    const p = far ? 'play_battle_fx_far_' : 'play_battle_fx_';
+    const stamp = typeof rt[p + 'stamp'] === 'function' ? rt[p + 'stamp']() : 0;
+    const key = stamp ? stamp + (renderer.dynLighting ? 'n' : '') : null;
+    if (key && renderer.sceneMeshKey(meshId) === key) {
+      renderer.keepSceneMeshPositions(meshId);
+      return;
+    }
+    renderer.uploadSceneMesh(meshId,
+      rt[p + 'positions'](), rt[p + 'uvs'](),
+      rt[p + 'cba_tsb'](), rt[p + 'indices'](),
+      rt[p + 'flat_rgba'](), fxNormals(rt, p + 'normals', renderer), key);
+  }
+
   window.LegaiaPlayShared = {
     A2R, PLAYER_MESH_ID, NPC_MESH_BASE, TILE_MESH_BASE, BATTLE_MESH_BASE,
     BATTLE_FX_BILLBOARD_MESH, BATTLE_BACKDROP_SPUN_MESH, BATTLE_FX_FAR_MESH,
     BATTLE_FX_MODEL_BASE, FIELD_FX_PACK_MESH_BASE, DYN_ACTOR_MESH_BASE,
     IDENTITY_MODEL, VR_UNITS_PER_METER, VAHN_HEIGHT_M, VR_FP_EYE_HEIGHT_M,
     VR_FP_FALLBACK_MESH_HEIGHT, adoptPadBindings, padMaskOf, padTable,
-    azimuthUnits, poseInto, fxNormals,
+    azimuthUnits, poseInto, fxNormals, uploadFxStream,
   };
 })();

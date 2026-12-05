@@ -228,7 +228,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * draws at the raw texel.
    *
    * Idempotent: re-upload under the same meshId overwrites. */
-  uploadSceneMesh(meshId, positions, uvs, cbaTsb, indices, flatRgba, normals) {
+  uploadSceneMesh(meshId, positions, uvs, cbaTsb, indices, flatRgba, normals, key) {
     const gl = this.gl;
     let m = this.sceneMeshes.get(meshId);
     if (!m) {
@@ -304,6 +304,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * parts, `play_battle_fx_normals`) binds those instead of smoothing. */
     m.cpuNormals = (normals && normals.length === positions.length) ? normals : null;
     m.normalsDirty = true;
+    /* What the whole upload was built from (`sceneMeshKey`); any later
+     * change to one of its streams clears it. */
+    m.meshKey = key || null;
+    m.positionsKey = null;
   }
 
   /* What the cross-mesh blend merge needs of a mesh's semi tail: the tail's
@@ -556,6 +560,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const gl = this.gl;
     const m = this.sceneMeshes.get(meshId);
     if (!m || !m.baseIndices || !cbaTsb || cbaTsb.length !== m.vertexCount * 2) return;
+    m.meshKey = null;
     gl.bindVertexArray(m.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, m.ctBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, cbaTsb);
@@ -585,6 +590,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const m = this.sceneMeshes.get(meshId);
     if (!m || !positions || positions.length === 0) return;
     m.positionsKey = key || null;
+    m.meshKey = null;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.posBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
     m.aabb = computeAabb(positions);
@@ -607,6 +613,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     return m ? (m.positionsKey || null) : null;
   }
 
+  /* The `key` the mesh's last whole upload (uploadSceneMesh) was made under,
+   * while none of its streams changed since (null: none, or no such mesh). */
+  sceneMeshKey(meshId) {
+    const m = this.sceneMeshes.get(meshId);
+    return m ? (m.meshKey || null) : null;
+  }
+
   /* Stand for an updateSceneMeshPositions of the positions the mesh holds
    * (the caller's key matched): nothing is sent, and the normals re-derive
    * from the kept CPU copy as they would after an upload. */
@@ -624,6 +637,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const gl = this.gl;
     const m = this.sceneMeshes.get(meshId);
     if (!m || !m.hasFlat || !m.flatBuf || !flatRgba || flatRgba.length === 0) return;
+    m.meshKey = null;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.flatBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, flatRgba);
   }

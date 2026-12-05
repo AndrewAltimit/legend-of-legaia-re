@@ -128,6 +128,8 @@ pub struct LegaiaRuntime {
     /// The placed bodies' stamps (`player_exact_stamp`,
     /// `play_battle_actor_exact_stamp`).
     pub(crate) exact_stamps: crate::play::exact_actors::ExactStamps,
+    /// The overlay answer `play_overlay_draws_stamp` built this frame.
+    pub(crate) overlay_draws_kept: String,
     /// [`Self::field_morph_positions`]'s answers, per morph state.
     pub(crate) field_morph_memo: legaia_engine_scene::scene_assembly::HybridPositionsMemo,
     /// Each env-pack slot's last morph deltas (`field_morph_reach`), `(group,
@@ -534,6 +536,7 @@ impl LegaiaRuntime {
             field_vram_full: false,
             field_vram_rows_captured: false,
             exact_stamps: Default::default(),
+            overlay_draws_kept: String::new(),
             field_morph_memo: Default::default(),
             field_morph_last: Default::default(),
             field_object_morph: Default::default(),

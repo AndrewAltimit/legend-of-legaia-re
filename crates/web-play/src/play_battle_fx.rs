@@ -905,6 +905,34 @@ impl LegaiaRuntime {
     /// Billboard + outline vertex positions, `3 x f32` per vertex, already in
     /// the page's battle-VP space (the retail 4x world scale is folded in, so
     /// the page draws them under an **identity** model matrix).
+    /// The stamp of the billboard stream the last sync built
+    /// (`play_battle_fx_positions` and its siblings): the same non-zero number
+    /// while every stream (positions, UVs, CBA / TSB, indices, colours,
+    /// normals) is word for word the last one asked about, a new one when any
+    /// moves, so the page keeps the mesh it uploaded under it. `0` with no
+    /// billboards.
+    pub fn play_battle_fx_stamp(&mut self) -> u32 {
+        let key = fx_stream_key(&self.battle_fx);
+        match key {
+            Some(k) => self
+                .exact_stamps
+                .stamp(crate::play::exact_actors::EXACT_SLOT_FX, k),
+            None => 0,
+        }
+    }
+
+    /// [`Self::play_battle_fx_stamp`] for the far-corner stream
+    /// (`play_battle_fx_far_*`).
+    pub fn play_battle_fx_far_stamp(&mut self) -> u32 {
+        let key = fx_stream_key(self.battle_fx.far_stream());
+        match key {
+            Some(k) => self
+                .exact_stamps
+                .stamp(crate::play::exact_actors::EXACT_SLOT_FX + 1, k),
+            None => 0,
+        }
+    }
+
     pub fn play_battle_fx_positions(&self) -> Vec<f32> {
         self.battle_fx.positions.clone()
     }
@@ -1148,6 +1176,26 @@ impl LegaiaRuntime {
         let gtmd = host.world.global_tmd(tmd as i16)?;
         Some(legaia_tmd::mesh::tmd_to_vram_mesh(&gtmd.tmd, &gtmd.raw))
     }
+}
+
+/// Every word of one stream the page uploads as a mesh; `None` when empty.
+fn fx_stream_key(f: &BattleFxFrame) -> Option<crate::play::exact_actors::ExactKey> {
+    if f.positions.is_empty() {
+        return None;
+    }
+    let mut key = crate::play::exact_actors::ExactKey::default();
+    let ct: Vec<u32> = f.cba_tsb.iter().map(|&w| u32::from(w)).collect();
+    key.words(&[f.positions.len() as u32])
+        .floats(&f.positions)
+        .bytes(&f.uvs)
+        .words(&[ct.len() as u32])
+        .words(&ct)
+        .words(&[f.indices.len() as u32])
+        .words(&f.indices)
+        .bytes(&f.flat)
+        .words(&[f.normals.len() as u32])
+        .floats(&f.normals);
+    Some(key)
 }
 
 #[cfg(test)]

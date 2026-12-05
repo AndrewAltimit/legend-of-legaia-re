@@ -397,6 +397,13 @@ computeSmoothNormals.scratch = {
 /* `prim_near_reject::prim_corner_refs` from its plan (five words per vertex:
  * the primitive's four corner vertices and corner count, zero for a vertex with
  * no single owner): 13 floats per vertex into `out`. */
+/* Whether two index (or other word) lists hold the same words. */
+function sameWords(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 function fillPrimRefs(plan, positions, out) {
   const n = (plan.length / 5) | 0;
   for (let i = 0; i < n; i++) {
