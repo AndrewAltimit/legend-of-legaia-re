@@ -248,6 +248,7 @@ pub(super) fn interact_at(
     // ([`unwalkable_placement_refused`]).
     // Whether a script on the way carried some seat's walk off.
     let mut carried = false;
+    let at_start = flags_of_world(session);
     for ((sx, sz, extra), try_pad) in attempts {
         if !try_pad && pad_hand() && (pad_reached || shortcuts_refused() || !walking(session)) {
             break;
@@ -283,6 +284,14 @@ pub(super) fn interact_at(
                 Reach::Facing => {
                     pad_reached = true;
                     true
+                }
+                // A walk that pressed into the target on its way played
+                // its beat: `vell`'s Bridge Grass (16, 37) asks for the
+                // Fertilizer when the walk to (15, 37) runs into it, grows
+                // across the river and answers no lean after, so its seats
+                // were placed on all four sides for nothing.
+                Reach::Short(_) if walking(session) && flags_of_world(session) != at_start => {
+                    break;
                 }
                 Reach::Short(why) => {
                     carried |= walk_carried_off(&why);
