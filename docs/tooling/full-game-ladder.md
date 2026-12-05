@@ -2433,10 +2433,26 @@ beats pass does not walk the same seats again until a flag moves.
 `LEGAIA_FGL_PLACE_UNWALKABLE=1` places them again, as a probe that keeps no
 ratchet.
 
-A seat in a walk component the player's does not join is still placed:
-`bylon` (34, 38), `town0b` (17, 29), and `dolk`'s Lightning Gate switches at
-(12, 8) and (17, 12), which raise `0x276` and `0x26E`. Refusing the `dolk`
-pair is not yet possible. The castle's rooms are separate map regions joined
+A prop whose every seat lies in a walk component the player's does not join
+waits for the party to stand in it, and is refused, not placed: a door (a
+touch that moves the player) for any party, any other prop for a full party.
+Placed, the party crossed by a teleport no player makes. In both scenes that
+did it the walls are not what parts the components. `town0b`'s door
+object 194 at (17, 29) stands outside the house the elder's talk P1[37]
+leaves Vahn in, whose doorway the villagers crowd (bodies on (31..33, 84) and
+(32, 85)), so it waits until he is back outside. The house's own door, at
+(31..33, 81), is still placed from inside that room: one side's walk ends on
+a band that leaves the scene, which the rule does not count as out of
+reach. `bylon` P0[31]
+at (34, 38) is the hall door back from West Voz, which seats the player in
+the hall (`A3 F8 17 73`): it is reached from the West Voz side, not from the
+hall the beats pass offered it in. `bylon`'s (90, 70), offered while the
+party stands on the west side, is refused as well, and the crossing to West
+Voz needs neither.
+
+A lone member is still placed, as at a far seat: `dolk`'s Lightning Gate
+switches at (12, 8) and (17, 12), which raise `0x276` and `0x26E`, are
+played that way, and refusing them is not yet possible. The castle's rooms are separate map regions joined
 by kind-0 teleports, and a gate opens on a `31 00` behind its key flag,
 which the planner already follows: P0[15] at (17, 120) runs it once `0x270`
 is up, and its examine raises `0x270` (taking the key) only once the switch
