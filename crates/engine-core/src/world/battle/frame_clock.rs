@@ -357,12 +357,14 @@ impl World {
             if derived {
                 w
             } else {
-                w.saturating_add(me_decode)
+                legaia_engine_battle_loop::frame_clock::with_uncounted_work(w, me_decode)
             }
         };
         let poly = poly.map(with_me);
         let poly_line = poly_line.map(with_me);
-        let work = poly.unwrap_or(table_work.saturating_add(me_decode));
+        let work = poly.unwrap_or(legaia_engine_battle_loop::frame_clock::with_uncounted_work(
+            table_work, me_decode,
+        ));
         let work_line = poly_line.unwrap_or(work);
         self.battle.frame_work = work;
         // The walker's branches up to here are this pass's.

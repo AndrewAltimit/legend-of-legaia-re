@@ -798,27 +798,53 @@ pub const ME_DECODE_CYCLES_PER_STEP_MILLI: u64 = 2275;
 
 /// The hblanks a bank commit's `"ME"` decode of `steps` instructions
 /// (`legaia_actor_formats::me_archive::reader_steps`) adds to its pass on
-/// PCSX-Redux: the reader's cycles ([`ME_DECODE_CYCLES_PER_STEP_MILLI`]) and
-/// the vblank interrupts that land inside them, one
-/// [`crate::derived_cost::VBLANK_IRQ_CYCLES`] a
-/// [`crate::derived_cost::VBLANK_CYCLES`] of work. Breakpoints on the
-/// reader's entry and on the commit's return from it (`0x8004BCD0`) in the
-/// battle-end films' `--cd-trace` recordings read the call at `417.6`
-/// hblanks (`gimard_solo`, Vahn's `0x12`, `386200` instructions), `418.8`
-/// (`garmel`), `494.0` (Gala's `0x11`), `528.9` (`ropeway`, Noa's `0x12`)
-/// and `631.8` / `632.1` (Vahn's `0x14`): this price within `2%` of each,
-/// where two cycles an instruction read them `14` to `16` per cent under.
+/// PCSX-Redux, at the reader's cycles ([`ME_DECODE_CYCLES_PER_STEP_MILLI`]).
+/// The vblank interrupts the longer frame takes are its pass's
+/// ([`with_uncounted_work`]). Breakpoints on the reader's entry and on the
+/// commit's return from it (`0x8004BCD0`) in the battle-end films'
+/// `--cd-trace` recordings read the call at `417.6` hblanks (`gimard_solo`,
+/// Vahn's `0x12`, `386200` instructions, `409` here and one interrupt inside),
+/// `418.8` (`garmel`), `494.0` (Gala's `0x11`), `528.9` (`ropeway`, Noa's
+/// `0x12`) and `631.8` / `632.1` (Vahn's `0x14`), where two cycles an
+/// instruction read them `14` to `16` per cent under.
 pub const fn me_decode_steps_work(steps: u32) -> u16 {
     let cycles = steps as u64 * ME_DECODE_CYCLES_PER_STEP_MILLI / 1000;
-    let cycles = cycles
-        + cycles * crate::derived_cost::VBLANK_IRQ_CYCLES as u64
-            / crate::derived_cost::VBLANK_CYCLES;
     let c = crate::derived_cost::hblanks(cycles);
     if c > u16::MAX as u64 {
         u16::MAX
     } else {
         c as u16
     }
+}
+
+/// A pass's census-priced `work` with `added` hblanks of work the census does
+/// not count (an art commit's decode, the results sequencer's own passes) and
+/// the vblank interrupts the added work carries the frame across: one
+/// [`crate::derived_cost::VBLANK_IRQ_CYCLES`] for each vblank edge the frame
+/// reaches past the ones `work` alone reaches (the census prices the
+/// interrupts of the frame it was fitted on). The commit passes of the
+/// battle-end films read retail's `732`, `1079` and `926` at `731`, `1079`
+/// and `931`; Gala's Chain's first commit (`jou_gala_chain_open`, retail
+/// `717`) stays under the step-`4` edge, where an interrupt share charged on
+/// the decode alone tipped it over.
+pub fn with_uncounted_work(work: u16, added: u16) -> u16 {
+    if added == 0 {
+        return work;
+    }
+    let irq = crate::derived_cost::VBLANK_IRQ_CYCLES as u64;
+    let hb = |c: u64| crate::derived_cost::hblanks(c);
+    let base = u64::from(work);
+    let edges = |w: u64| w / u64::from(HBLANKS_PER_VSYNC);
+    let mut total = base + u64::from(added);
+    loop {
+        let crossed = edges(total).saturating_sub(edges(base));
+        let next = base + u64::from(added) + hb(crossed * irq);
+        if next == total {
+            break;
+        }
+        total = next;
+    }
+    total.min(u64::from(u16::MAX)) as u16
 }
 
 /// [`me_decode_steps_work`] on the per-part-frame law
@@ -1726,6 +1752,22 @@ impl RetailRandTrack {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Work the census does not count carries its interrupts only past the
+    /// vblank edges the census's own frame reaches: `gimard_solo`'s commit
+    /// (`279` + the sequencer's `31`, Vahn's `0x12` at `386200`
+    /// instructions) reads retail's `732` within one, and Gala's Chain's
+    /// first commit (`611` + `107`) stays under the step-`4` edge as
+    /// retail's `717` does.
+    #[test]
+    fn uncounted_work_carries_the_interrupts_of_the_edges_it_crosses() {
+        assert_eq!(me_decode_steps_work(386_200), 409);
+        assert_eq!(with_uncounted_work(279 + 31, 409), 731);
+        assert_eq!(with_uncounted_work(611, 107), 718);
+        assert_eq!(with_uncounted_work(400, 0), 400);
+        assert_eq!(with_uncounted_work(500, 20), 520);
+        assert_eq!(with_uncounted_work(520, 20), 540 + 12);
+    }
 
     /// A full party is the leaves' fit; each empty seat comes off at the
     /// interpreter's `13825` cycles, and an empty count reads as one member.
