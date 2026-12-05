@@ -963,6 +963,12 @@ PCSX-Redux openings stand on `0x97` at `TR (0, 2384, 5696)`, a whole number of
 steps past `0x85` on a step of `2` and on a step of `3`. Port:
 `BattleCamera::entry_sweep_opening_step` (`ENTRY_FIRST_PASS_STEP`,
 `ENTRY_MEASURED_FROM`); the stage colour ramp takes the same step on those passes.
+The pacer prices the sweep's passes and the name hold's as it does every frame: the
+ones ahead of the loader read `95..98` hblanks on every filmed opening, and a full
+party's first fifteen after it `549..617`, so its ring holds step `3` for about thirty
+passes. The port prices them too (`WorldToggles::battle_opening_frame_cost`,
+`ENTRY_PRE_LOAD_PASS_COST`), and the passes from the loader to the round start match
+retail's count on the Queen Bee, `vozz_genesis_tree_songi` and a walked `noaru` fight.
 
 Two captures of the sparring fight's entry pin it. `v0_1_battle_loading_tetsu`
 (counter `0x84`) reads pitch `60`, `TR (0, 1472, 6912)` - four frames of drift

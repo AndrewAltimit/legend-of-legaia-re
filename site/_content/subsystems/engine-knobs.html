@@ -388,6 +388,10 @@
   <p>Each battle frame a command surface stands on - the round prompt, the ring, a target cursor, an item or magic window - is priced once, on the census line plus the surface's packets, so a full party's prompt runs retail's step <code>3</code> (<a href="battle-command-flow.html">battle command flow: the flow reads the pad once a battle frame</a>). Off, a prompt keeps the step the last action pass left.</p>
   <p class="provenance"><code>World::toggles.battle_surface_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_SURFACE_COST</code>, <code>0</code> lowers it, on a native session.</p>
 
+  <h4 id="knob-battle-opening">Battle opening cost</h4>
+  <p>The battle opening's passes - the entry sweep and the name hold - are priced as the pacer measures every frame: the passes ahead of the stage load at the frame driver's bare work, the rest on the census, so a full party's opening runs retail's step <code>3</code> for about thirty passes after the load (<a href="battle-stage-camera.html#the-battle-entry-sweep">battle stage and camera: the battle-entry sweep</a>). Off, the opening runs on the entry's step <code>2</code>.</p>
+  <p class="provenance"><code>World::toggles.battle_opening_frame_cost</code>. <strong>On</strong> on both hosts.</p>
+
   <h4 id="knob-battle-derived">Derived battle frame cost</h4>
   <p>Prices a battle frame from the derived table instead of the census lines (<a href="battle-stage-camera.html">battle stage and camera: the derived pricing</a>). It is off while it loses films the line holds (Cort's strike, Thunder Blast); each set's mean reads within <code>.0013</code> of the line's.</p>
   <p class="provenance"><code>World::toggles.battle_derived_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_DERIVED_FRAME_COST=1</code> raises it.</p>
