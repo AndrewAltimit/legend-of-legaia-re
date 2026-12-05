@@ -1104,6 +1104,10 @@ pub struct BattleState {
     /// `"ME"` keyframe streams (`frame_clock::me_decode_work`), taken by the
     /// pass's push.
     pub me_decode_work: u16,
+    /// The hblanks the results sequencer's own work adds to the pass in
+    /// flight on its two heavy passes (`frame_clock::VICTORY_PICK_PASS_WORK`,
+    /// `frame_clock::VICTORY_RESULTS_PASS_WORK`), taken by the pass's push.
+    pub sequencer_work: u16,
     /// The same decodes in PCSX-Redux cycles
     /// (`derived_cost::me_decode_cycles`), for the derived pricing.
     pub me_decode_cycles: u64,
@@ -2194,6 +2198,7 @@ impl BattleState {
             shadow_cost: 0,
             push_diag: (0, 0),
             me_decode_work: 0,
+            sequencer_work: 0,
             cast_arm_pass: None,
             pending_frame_step: None,
             pass_frame_cost_due: None,

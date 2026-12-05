@@ -346,7 +346,9 @@ impl World {
             .saturating_add(surface);
         // The art commits' `"ME"` decodes, which link nothing. The derived
         // work holds its own (`derived_battle_work`).
-        let me_decode = std::mem::take(&mut self.battle.me_decode_work);
+        // The results sequencer's heavy passes link nothing either.
+        let me_decode = std::mem::take(&mut self.battle.me_decode_work)
+            .saturating_add(std::mem::take(&mut self.battle.sequencer_work));
         let derived = (self.toggles.battle_derived_frame_cost
             || self.toggles.battle_grounded_frame_cost)
             && self.battle.derived_units.is_some();

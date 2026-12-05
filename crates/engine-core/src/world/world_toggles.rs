@@ -180,6 +180,9 @@ pub struct WorldToggles {
     /// from `FUN_8004AD80`), the retail work of the commit pass. It carries
     /// the Super Arts' voiced commit passes over the step-`4` edge as
     /// retail's are (`battle-stage-camera.md`, an art's keyframe decode).
+    /// It also prices the results sequencer's two heavy passes, the pose
+    /// pick's and the results frame's (`frame_clock::VICTORY_PICK_PASS_WORK`),
+    /// so the win pose's commit pass crosses the step-`4` edge as retail's.
     /// The native session sets it either way from `LEGAIA_BATTLE_ME_DECODE`.
     pub battle_me_decode_cost: bool,
     /// Opt-in, off by default: an arts shout's CD read priced from its own

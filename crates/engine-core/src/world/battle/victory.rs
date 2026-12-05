@@ -215,6 +215,20 @@ impl World {
             self.victory_seat_char(seq.pose_actor),
         );
         self.set_victory_camera_depth(depth);
+        self.stage_victory_sequencer_work(
+            legaia_engine_battle_loop::frame_clock::VICTORY_PICK_PASS_WORK,
+        );
+    }
+
+    /// The results sequencer's own work on one of its heavy passes, priced
+    /// into the pass in flight beside the win pose's decode
+    /// (`frame_clock::VICTORY_PICK_PASS_WORK`), under the same toggle: both
+    /// are the commit passes' CPU work the census does not count.
+    // REF: FUN_8004E568
+    fn stage_victory_sequencer_work(&mut self, work: u16) {
+        if self.toggles.battle_me_decode_cost && self.toggles.battle_sm_frame_cadence {
+            self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(work);
+        }
     }
 
     /// The pose seat's character id, `DAT_8007BD10[seat]` (`1` Vahn, `2`
@@ -544,6 +558,11 @@ impl World {
             .then(|| legaia_engine_battle_vm::battle_commit_log::LogLaunch::new(false));
         match seq.cause {
             BattleEndCause::MonsterWipe => {
+                // The spoils and the reward windows' build: the sequencer's
+                // heaviest pass after phase 0's.
+                self.stage_victory_sequencer_work(
+                    legaia_engine_battle_loop::frame_clock::VICTORY_RESULTS_PASS_WORK,
+                );
                 // `FUN_8003CE08(0x35)` + the round bump (`0x8004EEE4`).
                 self.system_flag_set(VICTORY_STORY_FLAG);
                 self.advance_battle_mode();

@@ -194,3 +194,38 @@ fn the_archive_reader_costs_its_selector_arms() {
     }
     assert!(entries > 50, "{entries}");
 }
+
+/// The reader's cycles on PCSX-Redux's scale (two an instruction and one a
+/// data access, the interpreter's clock), which the battle frame clock prices
+/// an art commit's decode at (`frame_clock::ME_DECODE_CYCLES_PER_STEP_MILLI`):
+/// every `readef.DAT` entry within `0.5%` of the rate.
+#[test]
+fn the_archive_reader_costs_its_cycles() {
+    not_a_differential!("measures the reader's cycles; the decode itself is compared above");
+    use legaia_engine_battle_loop::frame_clock::ME_DECODE_CYCLES_PER_STEP_MILLI as RATE;
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let bytes = d.read_entry(894).expect("readef");
+    let mut entries = 0;
+    for slot in bytes.chunks(SLOT) {
+        let Ok(arc) = me_archive::parse(slot) else {
+            continue;
+        };
+        cpu.mem.load(SRC, slot);
+        for n in 0..arc.len() {
+            let start = cpu.mem.clock;
+            assert_eq!(cpu.call(READ, &[SRC, DST, n as u32]), Stop::Returned);
+            let cycles = cpu.mem.clock - start;
+            let model = cpu.steps * RATE / 1000;
+            assert!(
+                cycles.abs_diff(model) * 200 <= cycles,
+                "entry {n}: {cycles} cycles over {} instructions against {model}",
+                cpu.steps
+            );
+            entries += 1;
+        }
+    }
+    assert!(entries > 50, "{entries}");
+}

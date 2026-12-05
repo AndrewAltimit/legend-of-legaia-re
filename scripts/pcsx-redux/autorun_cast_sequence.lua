@@ -890,6 +890,15 @@ probe.run({
                 cd_row("complete", tou32(n.v0), tou32(n.a0))
             end)
             probe.arm_breakpoint(0x800174CC, "Exec", 4, "cpudone", function() cd_row("cpudone", 0, 0) end)
+            -- LEGAIA_CD_MARKS=hex,hex,...: a `mark` row (a0 the address) each
+            -- time one of these instructions runs, to split a frame's time
+            -- between routines (an entry and the instruction past its `jal`).
+            for addr in string.gmatch(probe.getenv("LEGAIA_CD_MARKS", ""), "[^,]+") do
+                local pc = tonumber(addr, 16)
+                if pc then
+                    probe.arm_breakpoint(pc, "Exec", 4, "mark", function() cd_row("mark", pc, 0) end)
+                end
+            end
             -- The frame end's VSync(n) return (0x800171C8, past `jal` at
             -- 0x800171C0), where the cost words' window opens, and every
             -- exception's entry at the vector 0x80000080 (a0 the cause).

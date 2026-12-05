@@ -788,15 +788,32 @@ pub const fn floor_clip_walk_work(prims: u32) -> u16 {
 /// `98k`, Noa's `60`-frame `481k`).
 pub const ME_DECODE_STEPS_PER_PART_FRAME: u32 = 512;
 
+/// Thousandths of a cycle the `"ME"` reader `FUN_8002B28C` spends an
+/// instruction on PCSX-Redux: two an instruction and one a data access, and
+/// the reader's codec works out of the scratchpad, about one access in seven
+/// instructions. The retail interpreter's clock reads `2.270` to `2.281`
+/// over every `readef.DAT` entry (`retail-exec`'s
+/// `the_archive_reader_costs_its_cycles`).
+pub const ME_DECODE_CYCLES_PER_STEP_MILLI: u64 = 2275;
+
 /// The hblanks a bank commit's `"ME"` decode of `steps` instructions
 /// (`legaia_actor_formats::me_archive::reader_steps`) adds to its pass on
-/// PCSX-Redux (two cycles an instruction, `2152` cycles an hblank). A `--cd-trace`
-/// recording of Dragon Fangs (`jou_noa_dragon_fangs_super_open`) puts the
-/// first art's commit pass inside the reader for its first `100` hblanks,
-/// ahead of the shout's `CdlSetloc`, and the arts films' art-commit passes
-/// read `60..120` hblanks over their census.
+/// PCSX-Redux: the reader's cycles ([`ME_DECODE_CYCLES_PER_STEP_MILLI`]) and
+/// the vblank interrupts that land inside them, one
+/// [`crate::derived_cost::VBLANK_IRQ_CYCLES`] a
+/// [`crate::derived_cost::VBLANK_CYCLES`] of work. Breakpoints on the
+/// reader's entry and on the commit's return from it (`0x8004BCD0`) in the
+/// battle-end films' `--cd-trace` recordings read the call at `417.6`
+/// hblanks (`gimard_solo`, Vahn's `0x12`, `386200` instructions), `418.8`
+/// (`garmel`), `494.0` (Gala's `0x11`), `528.9` (`ropeway`, Noa's `0x12`)
+/// and `631.8` / `632.1` (Vahn's `0x14`): this price within `2%` of each,
+/// where two cycles an instruction read them `14` to `16` per cent under.
 pub const fn me_decode_steps_work(steps: u32) -> u16 {
-    let c = (steps as u64 * 2 + 1076) / 2152;
+    let cycles = steps as u64 * ME_DECODE_CYCLES_PER_STEP_MILLI / 1000;
+    let cycles = cycles
+        + cycles * crate::derived_cost::VBLANK_IRQ_CYCLES as u64
+            / crate::derived_cost::VBLANK_CYCLES;
+    let c = crate::derived_cost::hblanks(cycles);
     if c > u16::MAX as u64 {
         u16::MAX
     } else {
@@ -808,14 +825,29 @@ pub const fn me_decode_steps_work(steps: u32) -> u16 {
 /// ([`ME_DECODE_STEPS_PER_PART_FRAME`]), for a clip whose entry's own count
 /// is not known.
 pub const fn me_decode_work(parts: u32, frames: u32) -> u16 {
-    let c =
-        (parts as u64 * frames as u64 * ME_DECODE_STEPS_PER_PART_FRAME as u64 * 2 + 1076) / 2152;
-    if c > u16::MAX as u64 {
-        u16::MAX
+    let steps = parts as u64 * frames as u64 * ME_DECODE_STEPS_PER_PART_FRAME as u64;
+    me_decode_steps_work(if steps > u32::MAX as u64 {
+        u32::MAX
     } else {
-        c as u16
-    }
+        steps as u32
+    })
 }
+
+/// The results sequencer `FUN_8004E568`'s own work on its two heavy passes,
+/// in hblanks over the `2` an ordinary pass spends returning from its head:
+/// phase 0's (the pose pick, its voice clip's read, the framing) and the
+/// results frame's (the spoils, the reward windows' build). Breakpoints on
+/// the sequencer's call and return in the frame driver (`jal 0x8004E568` at
+/// `0x800470E4`, then `0x800470EC`) in seven battle-end films' `--cd-trace`
+/// recordings read phase 0's pass at `33.2` to `35.0` hblanks and the
+/// results frame's at `31.8` to `34.0`, every other sequencer pass under
+/// `12`. Phase 0's pass runs under any step edge; the results frame is
+/// often the pose's commit pass (`gimard_solo`, `ropeway`, Gala's, Rikuroa's),
+/// where these hblanks belong to the frame the decode carries over the
+/// step-`4` edge.
+pub const VICTORY_PICK_PASS_WORK: u16 = 32;
+/// See [`VICTORY_PICK_PASS_WORK`].
+pub const VICTORY_RESULTS_PASS_WORK: u16 = 31;
 
 /// One battle frame's linked primitives by class, as the scene host's census
 /// counts them on the dispatcher leaves' own rules
