@@ -1672,6 +1672,18 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
             continue;
         }
         pad_reached |= by_pad;
+        // No player stands in a wall: a side whose tile is one is not a
+        // seat, and pressing in from it started nothing on the three walled
+        // sides of `town0b`'s (17, 29), each placed and counted before the
+        // open one.
+        if !by_pad
+            && session
+                .host
+                .world
+                .field_tile_is_wall(sx * 128 + 0x40, sz * 128 + 0x40)
+        {
+            continue;
+        }
         if !by_pad {
             session.host.world.seat_player_at_tile(sx as u8, sz as u8);
             shortcut(if far { "touch_far" } else { "touch_seat" });
