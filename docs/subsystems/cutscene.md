@@ -2279,9 +2279,17 @@ a decode that ends inside the fixed read (`jou`) still idles `4`
 (`mode_entry_init::battle_return_decode_idle_vsyncs`). Against the films
 (retail / model): `garmel` `307` / `307`, `gaza2` (`korb3`) `281` / `283`,
 `jou` `324` / `323`, `map01` `346` / `346`, `rugi` `354` / `351`, `town0b`
-`424` / `429`, `rikuroa` `424` / `423`, `ropeway` `429` / `428`. What is left
-is the pack's own settle, one `5` for every pack where the traces read `2`
-(`town0b`'s texture list), `6` and `8`. The retail-faithful mode arms
+`424` / `425`, `rikuroa` `424` / `423`, `ropeway` `429` / `429`. The pack's
+settle is its walk: `FUN_8002541C` hands each chunk to `FUN_8001F05C` raw,
+which uploads a TIM and copies any other body through the byte loop
+`FUN_8001A8B0` (six instructions a byte, `14` cycles with its two accesses),
+and the next read goes out about half a vsync behind it. Priced so, with a
+TIM's upload at `2` cycles a byte (fitted on `town0b`'s `97`-TIM list), the
+walks read `1`, `5` and `6` vsyncs against the `1.3`, `5.0` and `7.2` the
+breakpoints read (`battle_return_pack_walk_cycles`); a flat `5` read
+`town0b` `429`. `rugi`'s `3` short is the overlay's read going out a vsync
+later behind a flee's exit, a vsync more of the init's set-up and a vsync
+more of decode idle. The retail-faithful mode arms
 `field_init_hold` from it (`SceneHost::battle_return_reads`,
 `battle_return_hold_vsyncs`) on the tick the battle hands back to the field or
 the overworld.

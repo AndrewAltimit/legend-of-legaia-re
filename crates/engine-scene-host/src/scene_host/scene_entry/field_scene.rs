@@ -1561,6 +1561,27 @@ pub fn streamed_pack_read_vsyncs(index: &ProtIndex, scene: &Scene) -> u32 {
         })
 }
 
+/// Cycles the pack walk `FUN_8002541C` spends on a scene's streamed pack
+/// (the block's `+4`) after its read
+/// ([`legaia_engine_system::mode_entry_init::battle_return_pack_walk_cycles`]);
+/// `0` for a scene that streams none or a pack that does not read.
+// REF: FUN_8002541C
+pub fn streamed_pack_walk_cycles(index: &ProtIndex, scene: &Scene) -> u64 {
+    let streams = scene
+        .entries
+        .iter()
+        .any(|e| legaia_scene_formats::scene_asset_table::streams_scene_pack(&e.bytes));
+    if !streams {
+        return 0;
+    }
+    index
+        .block_range_extraction(&scene.name)
+        .and_then(|(start, _)| index.entry_bytes(start + 4).ok())
+        .map_or(0, |b| {
+            legaia_engine_system::mode_entry_init::battle_return_pack_walk_cycles(&b)
+        })
+}
+
 /// A field scene's static frame-cost inputs: each terrain decoration draw and
 /// placed object with its pack mesh's primitive and vertex counts, and the
 /// `.MAP` grid's walk-visible ground cells, or for a kingdom overworld the
