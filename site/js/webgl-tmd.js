@@ -452,6 +452,15 @@ class TmdRenderer {
      * (see primNearRejected in webgl-shaders.js); -1 where dropped. */
     this.locPrimC = ['a_prim_c0', 'a_prim_c1', 'a_prim_c2', 'a_prim_c3']
       .map(n => gl.getAttribLocation(this.program, n));
+    /* renderAssembled's instanced runs (`u_instanced`, a_inst_m0..3: each
+     * instance's model columns and cue word); null where the driver dropped
+     * any of them, and every placement then draws on its own. */
+    this.locInstanced = gl.getUniformLocation(this.program, 'u_instanced');
+    {
+      const locs = ['a_inst_m0', 'a_inst_m1', 'a_inst_m2', 'a_inst_m3']
+        .map(n => gl.getAttribLocation(this.program, n));
+      this.locInstM = this.locInstanced && locs.every(l => l >= 0) ? locs : null;
+    }
 
     /* Field-character hybrid mode: when set, draws bind the per-vertex
      * a_flat_rgba colours and the FS uses them for untextured prims. Off for

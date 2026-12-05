@@ -302,6 +302,16 @@ precision highp int;
 
 uniform mat4 u_mvp;
 uniform mat4 u_model;   /* per-draw model matrix (identity for single-mesh mode) */
+/* An instanced run of one mesh's placements (renderAssembled's opaque pass):
+ * each instance's affine model rides a_inst_m0..3 (the matrix's columns, xyz)
+ * and its depth-cue word their w lanes, in place of u_model and u_cue. 0 (the
+ * GL default, every other draw) reads the uniforms. */
+uniform int u_instanced;
+uniform vec4 u_cue;
+in vec4 a_inst_m0;
+in vec4 a_inst_m1;
+in vec4 a_inst_m2;
+in vec4 a_inst_m3;
 /* A coplanar-lifted draw (the play page's _stageDepthLift): how many world
  * units nearer the draw tests at, taken at its origin's view depth (the
  * fraction u_depth_lift / origin w of every point's own depth), drawn where it
@@ -789,6 +799,7 @@ flat out float v_far_bucket;
 out vec3 v_normal;     /* object-space smoothed normal (dynamic light only) */
 out vec3 v_obj_pos;    /* object-space position: the facet-normal fallback */
 out vec3 v_world;      /* page-frame world position (enhanced lighting's point lights) */
+flat out vec4 v_cue;   /* the draw's depth-cue word: u_cue, or the instance's */
 
 /* Which corner of its primitive record the vertex is, one-hot - the twin of
  * engine-render's prim_corner_weight. A vertex with no single owner (or an
@@ -803,10 +814,15 @@ vec4 primCornerWeight() {
 }
 
 void main() {
-  vec4 world_pos = u_model * vec4(a_position, 1.0);
+  bool inst = u_instanced != 0;
+  mat4 model = inst
+    ? mat4(vec4(a_inst_m0.xyz, 0.0), vec4(a_inst_m1.xyz, 0.0), vec4(a_inst_m2.xyz, 0.0), vec4(a_inst_m3.xyz, 1.0))
+    : u_model;
+  v_cue = inst ? vec4(a_inst_m0.w, a_inst_m1.w, a_inst_m2.w, a_inst_m3.w) : u_cue;
+  vec4 world_pos = model * vec4(a_position, 1.0);
   v_world = world_pos.xyz;
   v_cba_tsb = a_cba_tsb;
-  vec4 flat_rgba = vec4(overworldGroundCue(a_flat_rgba.rgb, u_mvp * u_model,
+  vec4 flat_rgba = vec4(overworldGroundCue(a_flat_rgba.rgb, u_mvp * model,
                                         a_ground_ref_xz, a_ground_ref_y),
                      a_flat_rgba.a);
   /* Distance haze (u_fog_enable): retail's IR0 = (SZ - 0x5000) >> 3,
@@ -822,9 +838,9 @@ void main() {
   } else {
     v_fog_t = 0.0;
   }
-  gl_Position = overworldFlatDepth(overworldCurve(u_mvp * world_pos), u_mvp * u_model,
+  gl_Position = overworldFlatDepth(overworldCurve(u_mvp * world_pos), u_mvp * model,
                                    a_ground_ref_xz, a_ground_ref_y);
-  gl_Position = fieldSortedCellDepth(gl_Position, u_mvp * u_model,
+  gl_Position = fieldSortedCellDepth(gl_Position, u_mvp * model,
                                      a_ground_ref_xz, a_ground_ref_y);
   /* After the overworld bend, as native snaps after its curve: retail bends
    * SY before the packet is written. Identity while u_psx.z is 0. */
@@ -833,7 +849,7 @@ void main() {
    * unless the draw links at its primitive's mean (primMeanW). */
   bool seatedCorner = false;
   if (u_psx.z >= 0.5) {
-    if (gl_Position.w > 0.0 || primReachesFront(u_mvp * u_model)) {
+    if (gl_Position.w > 0.0 || primReachesFront(u_mvp * model)) {
       seatedCorner = gl_Position.w <= 0.0 && u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0;
       gl_Position = gteSaturateClip(gl_Position);
     }
@@ -851,7 +867,7 @@ void main() {
   }
   /* A rejected primitive parks every corner on one point outside the clip
    * volume: no area, nothing rasterised. */
-  if (primNearRejected(u_mvp * u_model, u_psx.z < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (primNearRejected(u_mvp * model, u_psx.z < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   /* Upside down for a flipped scene pass (u_flip_y), after every rule that
    * places the corner on the screen. */
   if (u_flip_y != 0) gl_Position.y = -gl_Position.y;
@@ -863,25 +879,25 @@ void main() {
   /* The log-depth write's w (LOG_DEPTH_GLSL): the flat bucket's
    * representative w on a continent cell, the vertex's own clip w elsewhere.
    * Perspective interpolation of w is exact. */
-  float flatW = overworldFlatW(u_mvp * u_model, a_ground_ref_xz, a_ground_ref_y);
-  if (flatW <= 0.0) flatW = fieldSortedCellW(u_mvp * u_model, a_ground_ref_xz, a_ground_ref_y);
+  float flatW = overworldFlatW(u_mvp * model, a_ground_ref_xz, a_ground_ref_y);
+  if (flatW <= 0.0) flatW = fieldSortedCellW(u_mvp * model, a_ground_ref_xz, a_ground_ref_y);
   /* A ground cell carries its own bucket (above, or the far bucket). */
-  if (flatW <= 0.0 && a_ground_ref_xz == vec4(0.0)) flatW = primMeanW(u_mvp * u_model, gl_Position.w);
+  if (flatW <= 0.0 && a_ground_ref_xz == vec4(0.0)) flatW = primMeanW(u_mvp * model, gl_Position.w);
   v_depth_w = flatW > 0.0 ? flatW : gl_Position.w;
   if (seatedCorner && flatW <= 0.0) v_depth_w = 1.0;
   /* Off retail's vantage a bucketed cell is depth-tested as the level floor a
    * few units beyond it (fieldDroppedFloorScale); a plane is affine in 1/w on
    * screen, so the per-corner depth interpolates it exactly. */
-  float dropS = fieldDroppedFloorScale(u_mvp * u_model, a_ground_ref_xz, a_ground_ref_y, a_position.y);
+  float dropS = fieldDroppedFloorScale(u_mvp * model, a_ground_ref_xz, a_ground_ref_y, a_position.y);
   if (dropS > 0.0 && gl_Position.w > 0.0) {
-    vec2 dab = depthAffine(u_mvp * u_model);
+    vec2 dab = depthAffine(u_mvp * model);
     v_depth_w = gl_Position.w * dropS;
     gl_Position.z = (dab.x + dab.y / v_depth_w) * gl_Position.w;
   }
-  float liftOriginW = (u_mvp * u_model)[3].w;
+  float liftOriginW = (u_mvp * model)[3].w;
   float liftE = liftOriginW > 0.0 ? u_depth_lift / liftOriginW : 0.0;
   if (liftE > 0.0 && liftE < 0.5 && gl_Position.w > 0.0) {
-    vec2 lab = depthAffine(u_mvp * u_model);
+    vec2 lab = depthAffine(u_mvp * model);
     float nearW = gl_Position.w * (1.0 - liftE);
     gl_Position.z += lab.y * (1.0 / nearW - 1.0 / gl_Position.w) * gl_Position.w;
     v_depth_w *= 1.0 - liftE;
@@ -950,8 +966,9 @@ uniform vec4 u_grade;
  * BEFORE the texel multiply, so a textured prim's far term is
  * texel * far_colour and an untextured prim pulls to the far colour
  * directly - mirrored here with ir0(z) = clamp((z-near)/(far-near),0,1)
- * * max_ir0 over the perspective view depth. REF: FUN_8002735C */
-uniform vec4 u_cue;
+ * * max_ir0 over the perspective view depth. REF: FUN_8002735C
+ * The word itself is u_cue, declared in the vertex stage, which hands it (or
+ * an instance's) down as v_cue. */
 uniform vec3 u_cue_far;   /* DPCS far colour, linear 0..1 */
 /* Prologue PALETTE-COLLAPSE grade: rgb = the op-4C 12 global screen tint,
  * w = enable (0 = off, the GL default, so every existing draw is untouched).
@@ -1058,6 +1075,7 @@ centroid in vec4 v_flat_rgba_pw;
 centroid in float v_affine_w;
 centroid in vec4 v_prim_bary_pw;
 flat in uvec2 v_cba_tsb;
+flat in vec4 v_cue;
 in float v_fog_t;
 /* The screen-linear UV and colour, recovered from their w-premultiplied
  * varyings at the top of main() (see the vertex shader). */
@@ -1323,9 +1341,9 @@ vec4 bgr555_to_rgba(uint c) {
 
 /* Depth-cue interpolation factor for the current fragment's view depth. */
 float cue_ir0(float z) {
-  if (u_cue.w < 0.5) return 0.0;
-  float d = max(u_cue.y - u_cue.x, 1.0);
-  return clamp((z - u_cue.x) / d, 0.0, 1.0) * u_cue.z;
+  if (v_cue.w < 0.5) return 0.0;
+  float d = max(v_cue.y - v_cue.x, 1.0);
+  return clamp((z - v_cue.x) / d, 0.0, 1.0) * v_cue.z;
 }
 
 /* Prologue grade multiply on the near term (identity at strength 0). */
