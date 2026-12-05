@@ -226,7 +226,13 @@ impl World {
     /// are the commit passes' CPU work the census does not count.
     // REF: FUN_8004E568
     fn stage_victory_sequencer_work(&mut self, work: u16) {
-        if self.toggles.battle_me_decode_cost && self.toggles.battle_sm_frame_cadence {
+        // Measured on PCSX-Redux's breakpoint traces alone: a console's and
+        // Mednafen's timing price the sequencer's passes as before.
+        if self.toggles.battle_me_decode_cost
+            && self.toggles.battle_sm_frame_cadence
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+        {
             self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(work);
         }
     }

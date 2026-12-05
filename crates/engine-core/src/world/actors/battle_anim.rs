@@ -1732,8 +1732,12 @@ impl World {
                     0 => legaia_engine_battle_loop::frame_clock::me_decode_work(
                         parts,
                         c.frame_count as u32,
+                        self.toggles.battle_cd_timing,
                     ),
-                    steps => legaia_engine_battle_loop::frame_clock::me_decode_steps_work(steps),
+                    steps => legaia_engine_battle_loop::frame_clock::me_decode_steps_work(
+                        steps,
+                        self.toggles.battle_cd_timing,
+                    ),
                 };
                 self.battle.me_decode_work = self.battle.me_decode_work.saturating_add(w);
             }

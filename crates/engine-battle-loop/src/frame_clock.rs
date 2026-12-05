@@ -796,6 +796,15 @@ pub const ME_DECODE_STEPS_PER_PART_FRAME: u32 = 512;
 /// `the_archive_reader_costs_its_cycles`).
 pub const ME_DECODE_CYCLES_PER_STEP_MILLI: u64 = 2275;
 
+/// The reader's rate on a console's and Mednafen's timing
+/// ([`CdTiming::Console`], [`CdTiming::Mednafen`]): two cycles an
+/// instruction over `2152` an hblank, unfitted. Five decode passes of the
+/// Mednafen battle recordings (Rage's first strike, four of the steal
+/// string's) read `1.30` to `2.05` cycles an instruction off the frame-cost
+/// ring, against `2.270..2.281` on PCSX-Redux, so no one rate stands on
+/// them (`docs/reference/open-rev-eng-threads.md`, a console's decode rate).
+pub const ME_DECODE_CONSOLE_CYCLES_PER_STEP: u64 = 2;
+
 /// The hblanks a bank commit's `"ME"` decode of `steps` instructions
 /// (`legaia_actor_formats::me_archive::reader_steps`) adds to its pass on
 /// PCSX-Redux, at the reader's cycles ([`ME_DECODE_CYCLES_PER_STEP_MILLI`]).
@@ -807,9 +816,15 @@ pub const ME_DECODE_CYCLES_PER_STEP_MILLI: u64 = 2275;
 /// `418.8` (`garmel`), `494.0` (Gala's `0x11`), `528.9` (`ropeway`, Noa's
 /// `0x12`) and `631.8` / `632.1` (Vahn's `0x14`), where two cycles an
 /// instruction read them `14` to `16` per cent under.
-pub const fn me_decode_steps_work(steps: u32) -> u16 {
-    let cycles = steps as u64 * ME_DECODE_CYCLES_PER_STEP_MILLI / 1000;
-    let c = crate::derived_cost::hblanks(cycles);
+pub const fn me_decode_steps_work(steps: u32, timing: CdTiming) -> u16 {
+    let c = match timing {
+        CdTiming::PcsxRedux => {
+            crate::derived_cost::hblanks(steps as u64 * ME_DECODE_CYCLES_PER_STEP_MILLI / 1000)
+        }
+        CdTiming::Console | CdTiming::Mednafen => {
+            (steps as u64 * ME_DECODE_CONSOLE_CYCLES_PER_STEP + 1076) / 2152
+        }
+    };
     if c > u16::MAX as u64 {
         u16::MAX
     } else {
@@ -827,9 +842,15 @@ pub const fn me_decode_steps_work(steps: u32) -> u16 {
 /// and `931`; Gala's Chain's first commit (`jou_gala_chain_open`, retail
 /// `717`) stays under the step-`4` edge, where an interrupt share charged on
 /// the decode alone tipped it over.
-pub fn with_uncounted_work(work: u16, added: u16) -> u16 {
+///
+/// On a console's and Mednafen's timing the work adds plainly: the
+/// interrupt edges are PCSX-Redux's measurement.
+pub fn with_uncounted_work(work: u16, added: u16, timing: CdTiming) -> u16 {
     if added == 0 {
         return work;
+    }
+    if timing != CdTiming::PcsxRedux {
+        return work.saturating_add(added);
     }
     let irq = crate::derived_cost::VBLANK_IRQ_CYCLES as u64;
     let hb = |c: u64| crate::derived_cost::hblanks(c);
@@ -850,13 +871,16 @@ pub fn with_uncounted_work(work: u16, added: u16) -> u16 {
 /// [`me_decode_steps_work`] on the per-part-frame law
 /// ([`ME_DECODE_STEPS_PER_PART_FRAME`]), for a clip whose entry's own count
 /// is not known.
-pub const fn me_decode_work(parts: u32, frames: u32) -> u16 {
+pub const fn me_decode_work(parts: u32, frames: u32, timing: CdTiming) -> u16 {
     let steps = parts as u64 * frames as u64 * ME_DECODE_STEPS_PER_PART_FRAME as u64;
-    me_decode_steps_work(if steps > u32::MAX as u64 {
-        u32::MAX
-    } else {
-        steps as u32
-    })
+    me_decode_steps_work(
+        if steps > u32::MAX as u64 {
+            u32::MAX
+        } else {
+            steps as u32
+        },
+        timing,
+    )
 }
 
 /// The results sequencer `FUN_8004E568`'s own work on its two heavy passes,
@@ -1761,12 +1785,19 @@ mod tests {
     /// retail's `717` does.
     #[test]
     fn uncounted_work_carries_the_interrupts_of_the_edges_it_crosses() {
-        assert_eq!(me_decode_steps_work(386_200), 409);
-        assert_eq!(with_uncounted_work(279 + 31, 409), 731);
-        assert_eq!(with_uncounted_work(611, 107), 718);
-        assert_eq!(with_uncounted_work(400, 0), 400);
-        assert_eq!(with_uncounted_work(500, 20), 520);
-        assert_eq!(with_uncounted_work(520, 20), 540 + 12);
+        let p = CdTiming::PcsxRedux;
+        assert_eq!(me_decode_steps_work(386_200, p), 409);
+        assert_eq!(with_uncounted_work(279 + 31, 409, p), 731);
+        assert_eq!(with_uncounted_work(611, 107, p), 718);
+        assert_eq!(with_uncounted_work(400, 0, p), 400);
+        assert_eq!(with_uncounted_work(500, 20, p), 520);
+        assert_eq!(with_uncounted_work(520, 20, p), 540 + 12);
+        // A console's and Mednafen's timing keep the unfitted two cycles an
+        // instruction and add the work plainly.
+        for t in [CdTiming::Console, CdTiming::Mednafen] {
+            assert_eq!(me_decode_steps_work(386_200, t), 359);
+            assert_eq!(with_uncounted_work(520, 20, t), 540);
+        }
     }
 
     /// A full party is the leaves' fit; each empty seat comes off at the
