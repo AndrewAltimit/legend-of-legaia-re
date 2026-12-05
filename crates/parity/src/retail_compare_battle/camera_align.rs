@@ -891,6 +891,16 @@ pub(super) fn capture_fade_exit_pass(ram: &[u8], ctx: u32) -> bool {
     inc > 0 && inc == (gap + step * inc + SHOT_TWEEN_DIVISOR - 1) / SHOT_TWEEN_DIVISOR
 }
 
+/// Case 7's yaw over the counter less the heading: `+0x900`, the base's
+/// `-0x700` pre-rotation (`0x801D6700`).
+const CASE7_YAW_BIAS: i32 = 0x900;
+
+/// How far the RAM's heading may stand off the one case 7's arm subtracted:
+/// the strike loop re-faces the attacker after the arm (`0x801E371C`), by a
+/// few units a pass on a first swing (the library's monster first swings read
+/// `0..=5`).
+const CASE7_REFACE_TOLERANCE: i32 = 8;
+
 /// The camera option word (`0x800846C0`): option `2` skips the prologue's
 /// yaw-counter drift (`beq v1,2` at `0x801E29DC`).
 const CAMERA_OPTION: u32 = 0x8008_46C0;
@@ -912,20 +922,45 @@ const CAMERA_OPTION: u32 = 0x8008_46C0;
 /// (`0x801E501C`), and so does a `0x70` capture on its last pass
 /// ([`capture_fade_exit_pass`]).
 ///
+/// So does the strike loop `0x1E`, on case 7: it re-arms every pass
+/// (`li a1,0x7` at `0x801E36EC`) with the yaw `ctx[+0x6DA] + 0x900 - heading`,
+/// half a turn on for an odd style, and the same prologue has drifted the
+/// counter first. Its arm reads the heading the pass before stored and the
+/// pass then re-faces the attacker (`0x801E371C`), so the RAM's heading may
+/// stand a few units off the one the endpoint subtracted
+/// ([`CASE7_REFACE_TOLERANCE`]). On a monster's first swing the sweep onto the
+/// two-shot is still fast, and the drift alone decides which of two exact
+/// walk-back roots the displayed frame stood on:
+/// `battle_dohaty_dohati_strike`'s yaw `2617` on the RAM's endpoint against
+/// `2620` on the drifted one (`image` `.992` to `.997`), where a sweep of the
+/// displayed yaw scores best on `2620`. A walker whose turn
+/// [`walk_heading`] reads, and a party seat ([`party_strike_end_shift`]),
+/// already carry the drift in their own shift.
+///
 /// `None` off those states, under camera option `2`, on the battle-over arm
 /// (`0x8007BD71 == 0xFE` on a party seat, which aims off the heading alone),
 /// or when the RAM's yaw endpoint is not the counter less the facing of the
 /// seat or its target (another framing owns the table).
 pub(super) fn case6_counter_yaw_drift(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<Vec<i32>> {
     let state = game_anchors::u8_at(ram, ctx + 7);
+    let strike = state == STRIKE_LOOP_STATE;
     let every_pass = CASE6_EVERY_PASS.iter().any(|r| r.contains(&state))
         || state == 0x6F
-        || capture_fade_exit_pass(ram, ctx);
-    if !every_pass || game_anchors::u32_at(ram, CAMERA_OPTION) == 2 {
+        || capture_fade_exit_pass(ram, ctx)
+        || strike;
+    if !every_pass
+        || game_anchors::u32_at(ram, CAMERA_OPTION) == 2
+        || (strike && walk_heading(ram, ctx).is_some())
+    {
         return None;
     }
     let seat = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
     if seat > 7 || (game_anchors::u8_at(ram, RUN_STATE) == 0xFE && seat < 3) {
+        return None;
+    }
+    // A party seat's strike loop walks its yaw on `party_strike_end_shift`,
+    // which carries the drift with the turn.
+    if strike && seat < 3 {
         return None;
     }
     let actor = game_anchors::u32_at(ram, ACTOR_TABLE + seat * 4);
@@ -941,12 +976,21 @@ pub(super) fn case6_counter_yaw_drift(ram: &[u8], ctx: u32, steps: &[u8]) -> Opt
     let counter = i32::from(game_anchors::u16_at(ram, ctx + 0x6DA)) + half;
     let end = i32::from(game_anchors::u16_at(ram, ctx + TWEEN_TABLE + 4 + 2));
     let fits = |a: u32| {
-        in_ram(a) && (counter - i32::from(game_anchors::u16_at(ram, a + 0x46)) - end) & 0xFFF == 0
+        if !in_ram(a) {
+            return false;
+        }
+        let off = counter - i32::from(game_anchors::u16_at(ram, a + 0x46)) - end;
+        if strike {
+            ((off + CASE7_YAW_BIAS + 2048).rem_euclid(4096) - 2048).abs() <= CASE7_REFACE_TOLERANCE
+        } else {
+            off & 0xFFF == 0
+        }
     };
     let target_slot = u32::from(game_anchors::u8_at(ram, actor + 0x1DD));
     let target =
         (target_slot <= 7).then(|| game_anchors::u32_at(ram, ACTOR_TABLE + target_slot * 4));
-    if !fits(actor) && !target.is_some_and(fits) {
+    // Case 7 subtracts the attacker's heading alone.
+    if !fits(actor) && (strike || !target.is_some_and(fits)) {
         return None;
     }
     let drift = |s: u8| (i32::from(s.max(1)) * 4 / 3).max(1);
@@ -1761,8 +1805,8 @@ pub(super) fn strike_framed_body(ram: &[u8], ctx: u32) -> Option<(u32, [i16; 2])
 /// `32` units of z between them, its focus endpoint `16` off.
 ///
 /// The yaw endpoint moves too (the counter's drift, the heading the walker
-/// re-faced onto), but only by a few units, and is left on the RAM's: the
-/// image child tests its yaw on the gate tick's framing, which is the RAM's.
+/// re-faced onto) by a few units a pass: the drift is
+/// [`case6_counter_yaw_drift`]'s, a turn the rings read [`walk_heading`]'s.
 ///
 /// A party seat's strike is [`party_strike_end_shift`].
 ///

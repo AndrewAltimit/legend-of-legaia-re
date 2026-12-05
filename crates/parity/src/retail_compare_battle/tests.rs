@@ -4015,6 +4015,47 @@ fn a_case_six_walk_back_runs_against_the_counters_drift() {
     assert_eq!(q.yaw, 3869.0);
 }
 
+/// `battle_dohaty_dohati_strike`'s words: the strike loop `0x1E` re-arms case
+/// 7 every pass on counter `592` less the heading the pass before stored
+/// (`2055`, the RAM's re-faced `2057`), style `2`, at step `3`. The RAM's
+/// endpoint alone leaves the oldest pass two exact roots and the walk takes
+/// the lower (yaw `2617`); the drifted endpoint the pass before chased has
+/// one, `2620`, where a sweep of the still's displayed yaw scores best.
+#[test]
+fn a_strike_loop_walk_back_runs_against_the_counters_drift() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let striker = 0x800E_D264u32;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x1E);
+    put8(&mut ram, ctx + 0xD, 2);
+    put8(&mut ram, ctx + 0x13, 3);
+    put16(&mut ram, ctx + 0x6DA, 592);
+    put32(&mut ram, ACTOR_TABLE + 3 * 4, striker);
+    put16(&mut ram, striker + 0x46, 2057);
+    put8(&mut ram, striker + 0x1DD, 0);
+    put8(&mut ram, RUN_STATE, 0xFF);
+    put16(&mut ram, 0x8007_B792, 1840);
+    put16(&mut ram, rec(1), 111);
+    put16(&mut ram, rec(1) + 2, 841);
+    let steps = [3, 3];
+    assert_eq!(
+        camera_align::case6_counter_yaw_drift(&ram, ctx, &steps),
+        Some(vec![0, -4])
+    );
+    let p =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &steps, false, [None; 9], [0; 9], false);
+    assert_eq!(p.yaw, 2620.0);
+    // A heading the re-face alone cannot explain names another framing.
+    put16(&mut ram, striker + 0x46, 2100);
+    assert!(camera_align::case6_counter_yaw_drift(&ram, ctx, &steps).is_none());
+    let q =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &steps, false, [None; 9], [0; 9], false);
+    assert_eq!(q.yaw, 2617.0);
+}
+
 /// `battle_tunnelc_xain_bloody_horns_2_mid_cast`'s words: one pass past
 /// Bloody Horns' arm 0 (counter `514` at step `2`), arm 1's case 6 on
 /// Xain's ring slot `1`. Arm 0 armed from slot `2` toward `0x200` less the

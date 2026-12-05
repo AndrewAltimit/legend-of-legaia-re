@@ -5738,6 +5738,14 @@ So each pass back chased an endpoint its successor's drift short of the RAM's, a
 
 `battle_taiku_topaz_hyper_heal_mid_cast` is the knife edge it settles: the RAM arms `4042` on counter `2093` at step `4`, so the passes behind it chased `4037` and `4033`, and the ghost pose lands on yaw `3878` (`3869` on the RAM's endpoint). The near-camera test there puts Vahn `1293` from the test point against a radius of `1299`, where the RAM's endpoint left him `1300` out, one unit past it, and retail draws him as the ghost (`image` `.974` to `1.000`). Grade `disassembly`.
 
+The strike loop `0x1E` re-arms case 7 every pass (`li a1,0x7` at `0x801E36EC`) on the same counter, yaw `ctx[+0x6DA] + 0x900 - heading`, so a monster's strike walks back against the drift as well. The arm reads the heading the pass before stored and the pass then re-faces the attacker (`0x801E371C`), so the RAM's heading stands a few units off the one the endpoint subtracted (`0..=5` on the library's first swings; the law is accepted within `8`).
+
+On a first swing the sweep onto the two-shot is still fast, and the drift decides which of the oldest pass's two exact roots the frame stood on: `battle_dohaty_dohati_strike` walks back to yaw `2620` where the RAM's endpoint alone gave `2617`, and a sweep of the displayed yaw scores best on `2620` (`image` `.992` to `.997`; `battle_noaru_slippery_v2_strike` `705` to `708`, `.982` to `.984`).
+
+Over the battle states twenty stills rise and six fall by at most `.003` (`battle_korb2_kemaro_strike`, `battle_retockin_skull_knight_strike`), net `+.036`.
+
+A walker whose turn `walk_heading` reads, and a party seat (`party_strike_end_shift`), carry the drift in their own shift and are left to it. Grade `disassembly` for the law, `capture` for the roots.
+
 #### A shot that re-aims every pass
 
 The alignment takes only the components whose endpoint the replay's framing agrees
