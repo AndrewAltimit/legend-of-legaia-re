@@ -192,6 +192,14 @@ impl PlayWindowApp {
                 .leadin_opening_wanted
                 .get_or_insert(toggles.battle_opening_frame_cost);
             toggles.battle_opening_frame_cost = met && opening;
+            // And the opening's rand order: the lead-in's entry stream is a
+            // searched seed whose pin was found on the order the entry dealt
+            // then, so dealing the opening's words to retail's sites re-deals
+            // the rounds the replay reaches its gate on.
+            let opening_rand = *sc
+                .leadin_opening_rand_wanted
+                .get_or_insert(toggles.battle_opening_rand_order);
+            toggles.battle_opening_rand_order = met && opening_rand;
             // An art commit's keyframe decode is held with it, but for the
             // capture's own actor: a party art another seat commits in the
             // lead-in moves the rounds the replay reaches its gate on
