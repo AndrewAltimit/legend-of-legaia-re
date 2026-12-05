@@ -21,7 +21,9 @@ The films are also a ratchet, held to `scripts/ci/battle-end-baseline.json`:
     scripts/ci/battle-end-films.py --self-test
 
 A film's row holds its image mean, cue score and matched cues, and each
-battle-end state's row whether the engine reached the state, the gap between
+battle-end state's row (a state counts from the Done band, where both sides'
+`end.csv` starts: an end gate the retail recording passes in a round it plays
+out before the film's action opens is not one) whether the engine reached the state, the gap between
 its length on the two sides (`|engine ticks - retail vsyncs|`), whether the two
 `rand()` words agree where it opens, and its image mean. A cue, match, reach or
 rand that falls fails `--check`, as does a gap that grows; an image mean fails
@@ -78,6 +80,36 @@ def first_rand(rows: list[dict], state: int, clock: str) -> tuple[int, int] | No
         if int(r["state"]) == state:
             return int(r[clock]), int(r["rand"])
     return None
+
+
+def entries(rows: list[dict], state: int) -> int:
+    """How many times an `end.csv` enters `state` (its runs)."""
+    n, prev = 0, None
+    for r in rows:
+        st = int(r["state"])
+        n += st == state and prev != state
+        prev = st
+    return n
+
+
+def lead_in(segments: list[dict], rend: list[dict], eend: list[dict]) -> set[int]:
+    """The indices of the report's battle-end-state segments that fall ahead of
+    the end log: a round-loop end gate `0x5A` the retail recording passes
+    through before the film's own action opens (a capture that plays its
+    saved round out first) is not a battle end, and the engine side, which
+    records from the action's begin, never reaches it. `end.csv` on both
+    sides starts at the Done band, so a state keeps as many segments as the
+    longer of the two logs enters it, counted from the film's end."""
+    keep = {st: max(entries(rend, st), entries(eend, st)) for st in STATES}
+    skip, seen = set(), {}
+    for i in reversed(range(len(segments))):
+        st = segments[i]["key"].get("State")
+        if st not in STATES:
+            continue
+        seen[st] = seen.get(st, 0) + 1
+        if seen[st] > keep[st] and (rend or eend):
+            skip.add(i)
+    return skip
 
 
 def camera_gap(cam: list[dict], name: str) -> str:
@@ -138,9 +170,10 @@ def film_rows(name: str, d: Path) -> list[list[str]]:
                      f"{len(snd['timing'])} late, {len(snd['missing'])} missing, {len(snd['extra'])} extra)") if snd else ""]]
     rend, eend = read_csv(d / "retail" / "end.csv"), read_csv(d / "engine" / "end.csv")
     cam = read_csv(d / "camera.csv")
-    for seg in r["segments"]:
+    skip = lead_in(r["segments"], rend, eend)
+    for i, seg in enumerate(r["segments"]):
         st = seg["key"].get("State")
-        if st not in STATES:
+        if st not in STATES or i in skip:
             continue
         rr, er = first_rand(rend, st, "vsync"), first_rand(eend, st, "tick")
         rand = "-" if rr is None or er is None else ("same" if rr[1] == er[1] else "differs")
@@ -163,8 +196,24 @@ def recording_digest(d: Path) -> str:
     return hashlib.sha1(log.read_bytes()).hexdigest()[:12] if log.is_file() else ""
 
 
-def measure(d: Path) -> tuple[dict | None, str]:
-    """One film's ratcheted figures off its report, or `(None, why not)`."""
+def uncued_films(set_path: Path) -> set[str]:
+    """The films whose cue row is not held: a granted flee (`--run-away`).
+    Its film opens on the grant, so it has no strike to pair a cue on, and
+    no cue rings between the grant and the field on either side: retail's
+    cues are the round its recording plays out ahead of the grant, which the
+    engine side does not record, and both sides' field steps after the
+    return, which are the child's own walk (`rugi_flee` reads `0/13`)."""
+    out = set()
+    for line in set_path.read_text().splitlines():
+        body = shlex.split(line.split("#", 1)[0])
+        if body and "--run-away" in body[1:]:
+            out.add(body[0])
+    return out
+
+
+def measure(d: Path, cued: bool = True) -> tuple[dict | None, str]:
+    """One film's ratcheted figures off its report, or `(None, why not)`;
+    with `cued` off, no cue row ([`uncued_films`])."""
     rep = d / "report.json"
     if not rep.is_file():
         return None, "no report (the film did not record or did not score)"
@@ -173,9 +222,10 @@ def measure(d: Path) -> tuple[dict | None, str]:
         return None, f"an empty side (retail {r.get('retail_frames')} frames, engine {r.get('engine_frames')})"
     rend, eend = read_csv(d / "retail" / "end.csv"), read_csv(d / "engine" / "end.csv")
     states: dict[str, dict] = {}
-    for seg in r["segments"]:
+    skip = lead_in(r["segments"], rend, eend)
+    for i, seg in enumerate(r["segments"]):
         st = seg["key"].get("State")
-        if st not in STATES:
+        if st not in STATES or i in skip:
             continue
         rl, el = seg["retail_len"] or 0, seg["engine_len"] or 0
         row = {"retail": rl, "reached": 1 if el > 0 else 0, "gap": abs(el - rl)}
@@ -194,14 +244,14 @@ def measure(d: Path) -> tuple[dict | None, str]:
         return None, "no battle-end state on either side (the film never reached the fight's end)"
     got = {"recording": recording_digest(d), "image": round(float(r["mean_within"]), 4), "states": states}
     snd = r.get("sound") or {}
-    if snd.get("score") is not None:
+    if cued and snd.get("score") is not None:
         got |= {"cue": round(float(snd["score"]), 4), "matched": len(snd.get("matched") or []),
                 "retail_cues": int(snd.get("retail_cues") or 0)}
     return got, ""
 
 
 def compare(base: dict[str, dict], films: dict[str, dict], errors: dict[str, str],
-            names: list[str]) -> tuple[list[str], list[str]]:
+            names: list[str], uncued: set[str] = frozenset()) -> tuple[list[str], list[str]]:
     """`(failures, rises)` of the measured films against the baseline. Every
     film of the set is owed: no report, no baseline row or another recording
     than the baseline's is a failure."""
@@ -218,6 +268,8 @@ def compare(base: dict[str, dict], films: dict[str, dict], errors: dict[str, str
             failures.append(f"{name}: scored against recording {got['recording'] or '?'}, the baseline holds {want['recording']}")
             continue
         for key in ("cue", "matched"):
+            if name in uncued:
+                continue
             if key in want and got.get(key, -1) < want[key]:
                 failures.append(f"{name}: {key} {want[key]} -> {got.get(key, 'none')}")
             elif key in want and got[key] > want[key]:
@@ -245,10 +297,14 @@ def compare(base: dict[str, dict], films: dict[str, dict], errors: dict[str, str
 
 def propose(base: dict[str, dict], films: dict[str, dict]) -> dict[str, dict]:
     """Each measured film at the better of baseline and measurement; a film on
-    another recording takes its measurement whole."""
+    another recording takes its measurement whole. A film measured with no
+    cue row (an uncued film) drops the baseline's."""
     out = json.loads(json.dumps(base))
     for name, got in films.items():
         want = out.get(name)
+        if want is not None and "cue" not in got:
+            for key in ("cue", "matched", "retail_cues"):
+                want.pop(key, None)
         if want is None or want.get("recording") != got["recording"]:
             out[name] = json.loads(json.dumps(got))
             continue
@@ -338,6 +394,23 @@ def self_test() -> int:
             or p["c"]["recording"] != "q" or "f" not in p):
         print(f"self-test: propose {p}")
         bad += 1
+    # A lead-in round's end gate ahead of the end log is not a battle end; a
+    # wipe's second gate, which the engine log enters, is kept.
+    seg = lambda st: {"key": {"State": st}}
+    log = lambda *sts: [{"state": str(x)} for x in sts]
+    if lead_in([seg(0x5A), seg(0x28), seg(0x5A), seg(0xE0)], log(0x50, 0x5A, 0xE0), log(0x50, 0x5A, 0xE0)) != {0}:
+        print("self-test: the lead-in gate was kept")
+        bad += 1
+    if lead_in([seg(0x5A), seg(0xE2), seg(0x5A), seg(0xE8)], log(0x5A, 0xE2, 0xE8), log(0x5A, 0xE2, 0x5A, 0xE8)):
+        print("self-test: the wipe's second gate was dropped")
+        bad += 1
+    # An uncued film's cue row is neither held nor proposed.
+    cb = {"g": {"recording": "r", "image": 0.97, "cue": 0.0, "matched": 0, "retail_cues": 13,
+                "states": {"escape_exit": st(195, 1, 0)}}}
+    cg = {"g": {"recording": "r", "image": 0.97, "states": {"escape_exit": st(195, 1, 0)}}}
+    if compare(cb, cg, {}, ["g"], {"g"})[0] or "cue" in propose(cb, cg)["g"]:
+        print("self-test: an uncued film's cue row was held")
+        bad += 1
     print("self-test ok" if not bad else f"self-test: {bad} failures")
     return 1 if bad else 0
 
@@ -364,6 +437,7 @@ def main() -> int:
         ap.error("--out is required")
     if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
         sys.exit("--propose writes a candidate; --bless writes the committed baseline")
+    uncued = uncued_films(a.set)
     names = [shlex.split(line.split("#", 1)[0])[0] for line in a.set.read_text().splitlines()
              if line.split("#", 1)[0].strip()]
     rc = 0
@@ -398,7 +472,7 @@ def main() -> int:
         return rc
     films, errors = {}, {}
     for n in names:
-        got, why = measure(a.out / n)
+        got, why = measure(a.out / n, n not in uncued)
         if got is None:
             errors[n] = why
         else:
@@ -407,7 +481,7 @@ def main() -> int:
         print(f"[skip] no battle-end film reports under {a.out}")
         return 0
     base = json.loads(BASELINE.read_text())["films"] if BASELINE.exists() else {}
-    failures, rises = compare(base, films, errors, names)
+    failures, rises = compare(base, films, errors, names, uncued)
     gated = sum(len(v["states"]) for k, v in base.items() if k in names)
     print(f"[battle-end-films] {len(films)} of {len(names)} films measured, {len(base)} baselined "
           f"({gated} state rows); {len(failures)} below baseline or owed, {len(rises)} above")
