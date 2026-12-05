@@ -290,7 +290,17 @@ pub(super) fn interact_at(
                 // Fertilizer when the walk to (15, 37) runs into it, grows
                 // across the river and answers no lean after, so its seats
                 // were placed on all four sides for nothing.
-                Reach::Short(_) if walking(session) && flags_of_world(session) != at_start => {
+                // An encounter that rolled on the approach holds the field
+                // for its intro and cuts the lean short: the flags the walk
+                // moved are the walk's own, and the fight is fought on the
+                // next seat's walk (split-party `nilboa`: Noa's walk to the
+                // prop at (37, 68) stepped off the box that holds `0x4F2`
+                // up, rolled a fight, and the prop's `0x458` was never set).
+                Reach::Short(_)
+                    if walking(session)
+                        && !session.host.world.field_scripts_held_for_battle()
+                        && flags_of_world(session) != at_start =>
+                {
                     break;
                 }
                 Reach::Short(why) => {
