@@ -1050,6 +1050,11 @@ impl PlayWindowApp {
                 Some((upload(&vmesh, "summon/move-FX part")?, model, p.far_corner))
             })
             .collect();
+        // `LEGAIA_DIAG_KIND4_TRIS=<path>`: this frame's draw-kind-4 and
+        // ground-shadow triangles as the stage projects them, rewritten
+        // every frame so the file holds the captured one.
+        let kind4_path = std::env::var_os("LEGAIA_DIAG_KIND4_TRIS");
+        let mut kind4_tris = kind4_path.as_ref().map(|_| String::new());
         for (n, what) in lists
             .kind4
             .iter()
@@ -1057,6 +1062,9 @@ impl PlayWindowApp {
             .chain(lists.shadows.iter().map(|n| (n, "battle ground shadow")))
         {
             let model = Mat4::from_cols_array(&n.model);
+            if let Some(out) = kind4_tris.as_mut() {
+                append_kind4_tris(out, what, &(fx_cam * model), &n.mesh);
+            }
             // A single-sided node keeps retail's front faces only, the
             // faces the browser page bakes too
             // (`effect_draws::retail_front_faces`).
@@ -1075,6 +1083,9 @@ impl PlayWindowApp {
             if let Some(m) = upload(mesh, what) {
                 part_draws.push((m, model, n.far_corner));
             }
+        }
+        if let (Some(path), Some(tris)) = (kind4_path, kind4_tris) {
+            let _ = std::fs::write(path, tris);
         }
         let field_fx_draws = lists
             .field_parts
@@ -1431,4 +1442,28 @@ fn mark_exact(flags: &mut Vec<bool>, i: usize, n: usize) {
         flags.resize(n, false);
     }
     flags[i] = true;
+}
+
+/// `LEGAIA_DIAG_KIND4_TRIS`: append `mesh`'s triangles under the draw matrix
+/// `mvp` (model to clip space), one per line: `what` and each corner's
+/// `x,y,w` on the `320 x 240` stage, `w` the eye depth. Off the vertex
+/// stage's snap and GTE limits, so a corner reads where the float projection
+/// puts it, for comparing against a retail display list's packets.
+fn append_kind4_tris(out: &mut String, what: &str, mvp: &Mat4, mesh: &legaia_tmd::mesh::VramMesh) {
+    use std::fmt::Write;
+    for tri in mesh.indices.as_chunks::<3>().0 {
+        let _ = write!(out, "{}", what.replace(' ', "_"));
+        for &i in tri {
+            let p = mesh.positions[i as usize];
+            let c = *mvp * glam::Vec4::new(p[0], p[1], p[2], 1.0);
+            let _ = write!(
+                out,
+                " {:.2},{:.2},{:.1}",
+                (c.x / c.w + 1.0) * 160.0,
+                (1.0 - c.y / c.w) * 120.0,
+                c.w
+            );
+        }
+        out.push('\n');
+    }
 }
