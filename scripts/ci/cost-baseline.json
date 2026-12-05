@@ -11,22 +11,22 @@
   "browser": {
    "battle": {
     "enhanced": {
-     "gl_draws_per_frame": 98.14,
-     "wasm_bytes_per_frame": 48886
+     "gl_draws_per_frame": 39.96,
+     "wasm_bytes_per_frame": 50403
     },
     "retail": {
-     "gl_draws_per_frame": 56.21,
-     "wasm_bytes_per_frame": 74085
+     "gl_draws_per_frame": 26.98,
+     "wasm_bytes_per_frame": 74730
     }
    },
    "cast": {
     "enhanced": {
-     "gl_draws_per_frame": 91.15,
-     "wasm_bytes_per_frame": 55629
+     "gl_draws_per_frame": 33.19,
+     "wasm_bytes_per_frame": 56202
     },
     "retail": {
-     "gl_draws_per_frame": 49.93,
-     "wasm_bytes_per_frame": 60390
+     "gl_draws_per_frame": 20.99,
+     "wasm_bytes_per_frame": 61024
     }
    },
    "town01": {
@@ -35,72 +35,72 @@
      "wasm_bytes_per_frame": 54770
     },
     "retail": {
-     "gl_draws_per_frame": 44.02,
+     "gl_draws_per_frame": 42.06,
      "wasm_bytes_per_frame": 43172
     }
    },
    "world_map": {
     "enhanced": {
-     "gl_draws_per_frame": 412.74,
-     "wasm_bytes_per_frame": 30864
+     "gl_draws_per_frame": 59.53,
+     "wasm_bytes_per_frame": 32557
     },
     "retail": {
-     "gl_draws_per_frame": 207.1,
-     "wasm_bytes_per_frame": 27371
+     "gl_draws_per_frame": 31.55,
+     "wasm_bytes_per_frame": 28337
     }
    }
   },
   "bundle": {
-   "gzip_bytes": 7735179,
-   "play_gzip_bytes": 5555220
+   "gzip_bytes": 7714823,
+   "play_gzip_bytes": 5549385
   },
   "native": {
    "battle": {
     "enhanced": {
-     "alloc_kb_per_frame": 3827.4,
-     "allocs_per_frame": 1385.0,
-     "draws_per_frame": 342
+     "alloc_kb_per_frame": 3157.2,
+     "allocs_per_frame": 1098.5,
+     "draws_per_frame": 68
     },
     "retail": {
-     "alloc_kb_per_frame": 3892.4,
-     "allocs_per_frame": 1365.1,
-     "draws_per_frame": 342
+     "alloc_kb_per_frame": 3233.0,
+     "allocs_per_frame": 1078.9,
+     "draws_per_frame": 61
     }
    },
    "summon_cast": {
     "enhanced": {
-     "alloc_kb_per_frame": 3938.8,
-     "allocs_per_frame": 1401.2,
-     "draws_per_frame": 342
+     "alloc_kb_per_frame": 3273.3,
+     "allocs_per_frame": 1115.4,
+     "draws_per_frame": 68
     },
     "retail": {
-     "alloc_kb_per_frame": 4014.5,
-     "allocs_per_frame": 1385.6,
-     "draws_per_frame": 342
+     "alloc_kb_per_frame": 3355.0,
+     "allocs_per_frame": 1099.5,
+     "draws_per_frame": 61
     }
    },
    "town01": {
     "enhanced": {
-     "alloc_kb_per_frame": 1359.6,
-     "allocs_per_frame": 1067.5,
+     "alloc_kb_per_frame": 1332.3,
+     "allocs_per_frame": 983.0,
      "draws_per_frame": 68
     },
     "retail": {
-     "alloc_kb_per_frame": 968.1,
-     "allocs_per_frame": 748.2,
+     "alloc_kb_per_frame": 943.4,
+     "allocs_per_frame": 677.5,
      "draws_per_frame": 46
     }
    },
    "world_map": {
     "enhanced": {
-     "alloc_kb_per_frame": 1388.7,
-     "allocs_per_frame": 1854.0,
-     "draws_per_frame": 374
+     "alloc_kb_per_frame": 988.8,
+     "allocs_per_frame": 1807.0,
+     "draws_per_frame": 151
     },
     "retail": {
-     "alloc_kb_per_frame": 1167.7,
-     "allocs_per_frame": 1717.8,
-     "draws_per_frame": 374
+     "alloc_kb_per_frame": 889.1,
+     "allocs_per_frame": 1673.2,
+     "draws_per_frame": 145
     }
    }
   }

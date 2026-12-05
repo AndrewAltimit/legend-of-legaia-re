@@ -2564,3 +2564,15 @@ changes = [
   ["states/v0_1_pre_battle_tetsu/track_corr", 0.9823, "absent"],
   ["states/v0_1_pre_battle_tetsu/track_level", 0.1691, "absent"],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The overworld ground is cropped to the visible-tile window on both hosts, and the browser re-uploads the cropped index list as the window moves: field_ground_indices_cropped rises 0.5k-1.5k bytes a frame on every scene that walks the overworld, and the landmark cull adds field_placement_culled (0.24k, enhanced world map). In battle and cast the opening is priced to retail time, which moves the counted window: play_battle_vram_bytes rises 2.3k while play_battle_actor_exact_positions falls 1.9k. The instanced draws leave the byte counts unchanged (draws fall, 412 -> 94 enhanced world map)."
+changes = [
+  ["counts/browser/battle/enhanced/wasm_bytes_per_frame", 48886, 50403],
+  ["counts/browser/battle/retail/wasm_bytes_per_frame", 74085, 74730],
+  ["counts/browser/cast/enhanced/wasm_bytes_per_frame", 55629, 56202],
+  ["counts/browser/cast/retail/wasm_bytes_per_frame", 60390, 61024],
+  ["counts/browser/world_map/enhanced/wasm_bytes_per_frame", 30864, 32557],
+  ["counts/browser/world_map/retail/wasm_bytes_per_frame", 27371, 28337],
+]
