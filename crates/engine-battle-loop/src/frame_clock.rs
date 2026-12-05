@@ -796,14 +796,15 @@ pub const ME_DECODE_STEPS_PER_PART_FRAME: u32 = 512;
 /// `the_archive_reader_costs_its_cycles`).
 pub const ME_DECODE_CYCLES_PER_STEP_MILLI: u64 = 2275;
 
-/// The reader's rate on a console's and Mednafen's timing
-/// ([`CdTiming::Console`], [`CdTiming::Mednafen`]): two cycles an
-/// instruction over `2152` an hblank, unfitted. Five decode passes of the
-/// Mednafen battle recordings (Rage's first strike, four of the steal
-/// string's) read `1.30` to `2.05` cycles an instruction off the frame-cost
-/// ring, against `2.270..2.281` on PCSX-Redux, so no one rate stands on
-/// them (`docs/reference/open-rev-eng-threads.md`, a console's decode rate).
-pub const ME_DECODE_CONSOLE_CYCLES_PER_STEP: u64 = 2;
+/// Thousandths of a cycle the reader spends an instruction on a console's
+/// and Mednafen's timing ([`CdTiming::Console`], [`CdTiming::Mednafen`]),
+/// over `2152` cycles an hblank. There the reader runs out of the R3000's
+/// instruction cache at one cycle an issued instruction, its codec's data on
+/// the scratchpad, and the rest is main-RAM loads and cold line fills: the
+/// retail interpreter's console clock (`console_clock`, Mednafen `1.29.0`'s
+/// cache and load model) reads `1.153` to `1.186` over every `readef.DAT`
+/// entry (`retail-exec`'s `the_archive_reader_costs_its_console_cycles`).
+pub const ME_DECODE_CONSOLE_CYCLES_PER_STEP_MILLI: u64 = 1165;
 
 /// The hblanks a bank commit's `"ME"` decode of `steps` instructions
 /// (`legaia_actor_formats::me_archive::reader_steps`) adds to its pass on
@@ -822,7 +823,7 @@ pub const fn me_decode_steps_work(steps: u32, timing: CdTiming) -> u16 {
             crate::derived_cost::hblanks(steps as u64 * ME_DECODE_CYCLES_PER_STEP_MILLI / 1000)
         }
         CdTiming::Console | CdTiming::Mednafen => {
-            (steps as u64 * ME_DECODE_CONSOLE_CYCLES_PER_STEP + 1076) / 2152
+            (steps as u64 * ME_DECODE_CONSOLE_CYCLES_PER_STEP_MILLI / 1000 + 1076) / 2152
         }
     };
     if c > u16::MAX as u64 {
@@ -1792,10 +1793,10 @@ mod tests {
         assert_eq!(with_uncounted_work(400, 0, p), 400);
         assert_eq!(with_uncounted_work(500, 20, p), 520);
         assert_eq!(with_uncounted_work(520, 20, p), 540 + 12);
-        // A console's and Mednafen's timing keep the unfitted two cycles an
-        // instruction and add the work plainly.
+        // A console's and Mednafen's timing run the reader out of the
+        // instruction cache and add the work plainly.
         for t in [CdTiming::Console, CdTiming::Mednafen] {
-            assert_eq!(me_decode_steps_work(386_200, t), 359);
+            assert_eq!(me_decode_steps_work(386_200, t), 209);
             assert_eq!(with_uncounted_work(520, 20, t), 540);
         }
     }

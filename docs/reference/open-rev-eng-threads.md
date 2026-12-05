@@ -128,7 +128,7 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 | What is left of the battle camera against retail? | open (measured) | The residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit. Grade `capture`. | The frame-cost rows above; no director is open ([write-up](#the-battle-camera-against-retail)). |
 | What holds Seru arms low on every film seat? | open (narrowed) | Three arms read low on retail's steps: Terra's arm 10, Ozma's arms 7 to 9 and Theeder's first sweep frame. Grade `capture`. | A part-for-part read of each arm against a `--retail-parts` recording ([write-up](#seru-arms-low-on-retails-steps)). |
 | In what order does a fight's opening draw `rand()`? | open (narrowed to the first pass's step) | Three parts are laws: the stage loader's words stand behind the discards of the passes ahead of it, the initiative seeder runs at the round start, and a back attack's on the pass its intro timer expires; with them `rim_elm_queen_bee_battle` draws site for site through its first round. How many discards precede the loader is the step battle init's frame leaves (`2`, `4`, `1` on the filmed entries), which the engine does not price. Grade `disassembly` + `capture`. | A price for the battle intro's frames and battle init's one measured frame, then the opening's passes priced ([write-up](#the-battle-openings-rand-order)). |
-| What does the `"ME"` reader cost on a console's timing? | open (measured, unfitted) | On PCSX-Redux the reader runs `2.275` cycles an instruction (interpreter and breakpoint traces); five decode passes of the Mednafen battle recordings read `1.30` to `2.05` off the frame-cost ring, so a console's and Mednafen's timing keep the unfitted `2`. Grade `capture`. | Breakpoint traces of the reader on Mednafen ([write-up](#the-me-readers-rate-on-a-consoles-timing)). |
+| What does the `"ME"` reader cost on a console's timing? | partial (rate modelled) | On PCSX-Redux the reader runs `2.275` cycles an instruction; on a console's and Mednafen's timing it runs out of the instruction cache at `1.165`, the retail interpreter's console clock (Mednafen's cache and load model) over every `readef.DAT` entry. Five Mednafen commit passes read `11` to `50` hblanks over that decode. Grade `capture`. | What the rest of a Mednafen commit pass spends ([write-up](#the-me-readers-rate-on-a-consoles-timing)). |
 
 ### The frame step's per-fight offset
 
@@ -247,21 +247,25 @@ Tri-Somersault's cue `0x019` stands between cursors `186` and `192` of the Somer
 
 ### The ME reader's rate on a console's timing
 
-**Known.** The battle frame clock prices an art commit's `"ME"` decode (`FUN_8002B28C`) by the battle CD timing (`frame_clock::me_decode_steps_work`). On PCSX-Redux's it is `2.275` cycles an instruction, the retail interpreter's clock over every `readef.DAT` entry and within `2%` of seven breakpoint-traced calls in the battle-end films. On a console's and Mednafen's it stays at two cycles an instruction, unfitted, and the results sequencer's two heavy-pass terms are not priced there: the play hosts, which seat a console's timing, run as before.
+**Known.** The battle frame clock prices an art commit's `"ME"` decode (`FUN_8002B28C`) by the battle CD timing (`frame_clock::me_decode_steps_work`). On PCSX-Redux's it is `2.275` cycles an instruction, the retail interpreter's clock over every `readef.DAT` entry and within `2%` of seven breakpoint-traced calls in the battle-end films. On a console's and Mednafen's it is `1.165` (`ME_DECODE_CONSOLE_CYCLES_PER_STEP_MILLI`), and the results sequencer's two heavy-pass terms are not priced there.
+
+The two emulators part on the CPU, not on the CD, the DMA or the interrupts. PCSX-Redux's interpreter charges two cycles an instruction and one a data access whatever the region. Mednafen (`1.29.0`, `psx/cpu.cpp`, `psx/psx.cpp`) runs code out of the R3000's 4 KiB instruction cache at one cycle an issued instruction, charges a line fill on a miss, overlaps a main-RAM load with the instructions after it until one reads its register, and charges nothing for a scratchpad load or a store. The reader's loop fits in the cache and its codec works out of the scratchpad, so it runs near one cycle an instruction there.
+
+The retail interpreter's console clock (`psx_retail_exec::console_clock`) follows that model; over every `readef.DAT` entry it reads the reader at `1.153` to `1.186` cycles an instruction (`retail-exec`'s `the_archive_reader_costs_its_console_cycles`).
 
 The Mednafen recordings of the victory load-hold measurement (`evil_medallion_rage_battle` and `player_steal_skeleton_pre` played to the battle's end, the frame-cost ring per frame) show a decode pass as the commit frame's cost over the steady frames around it:
 
-| Recording, vsync | Stream | Instructions | Commit / around | Over | Cycles an instruction |
+| Recording, vsync | Stream | Instructions | Commit / around | Over | At `1.165` |
 |---|---|---|---|---|---|
-| Rage, `9098` | `0x22` | `171779` | `716` / `612` | `104` | `1.30` |
-| steal, `128936` | `0x19` | `115377` | `484` / `410` | `73` | `1.36` |
-| steal, `129047` | `0x19` | `115377` | `496` / `402` | `94` | `1.75` |
-| steal, `128967` | `0x27` | `111462` | `541` / `431` | `110` | `2.05` |
-| steal, `129078` | `0x27` | `111462` | `543` / `445` | `98` | `1.89` |
+| Rage, `9098` | `0x22` | `171779` | `716` / `612` | `104` | `93` |
+| steal, `128936` | `0x19` | `115377` | `484` / `410` | `73` | `62` |
+| steal, `129047` | `0x19` | `115377` | `496` / `402` | `94` | `62` |
+| steal, `128967` | `0x27` | `111462` | `541` / `431` | `110` | `60` |
+| steal, `129078` | `0x27` | `111462` | `543` / `445` | `98` | `60` |
 
-Rage's other commits sit inside step-`4` runs whose ring entries clamp at `0x2BC`, and every Mednafen win-pose commit clamps too, which bounds the rate from below only. Priced at `2.275`, the Mednafen audio cast rows fell (Rage `cast` `.659` to `.412`, the steal `.694` to `.506`); at two cycles they hold. Grade `capture`.
+Every pass sits over the modelled decode, by `11` to `50` hblanks, and the same stream's two passes part by `21`, so the spread is the rest of the commit pass, not the reader's rate. Against the old unfitted two cycles the audio rows move as follows: Rage's cast rows hold to the fourth place, the steal's `cast_corr` rises `.694` to `.800` and its `cast_core_corr` falls `.665` to `.653`. Grade `capture` for the passes, the emulator's source for the model.
 
-**Next step.** Breakpoints on the reader's entry and the commit's return (`0x8004BCD0`) on Mednafen, as the PCSX-Redux `--cd-trace` end films take them (`LEGAIA_CD_MARKS`), so the decode's span is read apart from the rest of the commit pass; then fit the console rate from those spans.
+**Next step.** What the rest of a Mednafen commit pass spends: the anim commit `FUN_8004AD80` around its reader call, and whether a console's vblank interrupts belong to the decode's frame as they do on PCSX-Redux (`frame_clock::with_uncounted_work`).
 
 ### The battle opening's rand order
 

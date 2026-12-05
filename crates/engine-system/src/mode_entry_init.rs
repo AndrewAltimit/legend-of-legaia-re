@@ -422,7 +422,7 @@ pub const BATTLE_RETURN_FIXED_READ_VSYNCS: u16 = 29;
 pub const BATTLE_RETURN_DECODE_VSYNCS: u16 = 10;
 
 /// PCSX-Redux cycles an instruction of the LZS decoder (the interpreter's
-/// two, as `frame_clock::me_decode_work` charges the `"ME"` reader).
+/// two a step).
 pub const FIELD_INIT_DECODE_CYCLES_PER_STEP: u64 = 2;
 
 /// Vsyncs of the init's work from the main entry's read to the sound
