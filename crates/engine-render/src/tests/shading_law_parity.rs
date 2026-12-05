@@ -655,7 +655,6 @@ fn run_page(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
     );
     m.set_uniform("u_grade", Val::f(&scene.grade));
     m.set_uniform("u_palette", Val::f(&scene.palette));
-    m.set_uniform("u_cue", Val::f(&cue));
     m.set_uniform("u_cue_far", Val::f(&scene.far));
     m.set_uniform("u_semi_pass", Val::I(vec![i32::from(frag.blend.is_some())]));
     m.set_uniform("u_use_flat_colors", Val::I(vec![1]));
@@ -691,6 +690,9 @@ fn run_page(m: &mut Machine<'_>, scene: &SceneState, frag: &Fragment) -> Out {
     m.set_global("v_prim_bary_pw", Val::f(&[1.0; 4]));
     m.set_global("v_cba_tsb", Val::u(&cba_tsb));
     m.set_global("v_view_z", Val::f(&[frag.view_z]));
+    // The cue word reaches the fragment stage as a flat varying: the vertex
+    // stage hands down `u_cue`, or an instanced run's own word.
+    m.set_global("v_cue", Val::f(&cue));
     m.set_global("v_depth_w", Val::f(&[frag.view_z]));
     // gl_FragCoord counts rows from the bottom.
     m.set_global(
