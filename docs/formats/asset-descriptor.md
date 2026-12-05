@@ -38,7 +38,7 @@ Retail never reads it. `FUN_80020224` takes the count from `+0x00` (`80020288`
 `lw s3,0x0(s4)`) and steps descriptor pairs from `+0x08` (`8002029c`
 `lw a0,0xc(s0)` / `lw a1,0x8(s0)` with `s0 += 8` per iteration), so `+0x04` is
 never addressed. Sweeping every image for a dereference of the table-base pointer
-`_DAT_8007B85C` - SCUS plus all 83 extracted overlays, `lui`+load pairs and
+`_DAT_8007B85C` - SCUS plus 83 extracted overlays, `lui`+load pairs and
 materialised-base+displacement walks (`scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b85c`) -
 finds 69 access sites: one store (`0x8001E2A0`, the allocator in `FUN_8001E1B4`
 publishing the buffer base) and four sites that dereference the loaded pointer,

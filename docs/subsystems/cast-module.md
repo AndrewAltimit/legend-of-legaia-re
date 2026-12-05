@@ -400,7 +400,7 @@ the six. Those spells stage nothing from the move script. PROT 0903's row
 framed functions. Two are the tick (`0x801F69F4`) and the stager
 (`0x801F7AF4`). The other three (`0x801F7948`, `0x801F7CC8`, `0x801F7D30`)
 have real prologues and clean epilogues and no reference: the five-form sweep
-over `SCUS_942.54` and all 83 mapped overlay images reports no word, `jal`,
+over `SCUS_942.54` and 83 mapped overlay images reports no word, `jal`,
 `j`, PC-relative branch or `lui`+`addiu` pair, and PROT 0909 holds no jump
 table that could reach them. The sweep's only hits are cross-image aliases,
 which its `--home` flag filters: a PC-relative branch inside PROT 0908 lands
@@ -440,7 +440,7 @@ two spawn sites sit in its inherited tail (file `+0x11E8..+0x1800`, PROT
 sixty-five of the sixty-eight slot-B rows in `static-overlays.toml` are long
 enough to hold a routine at base `+0x11B0`. The gate names it.
 `_DAT_8007BDC0` is `gp+0xAA8`, and `find-gp-relative-refs.py --va 0x8007BDC0`
-finds it in exactly two images across SCUS and all 83 mapped overlays: SCUS,
+finds it in exactly two images across SCUS and 83 mapped overlays: SCUS,
 which only stores zero (`0x80055BBC`), and **PROT 0920** (`summon_slippery`,
 the Slippery / "Deadly Rain" module).
 

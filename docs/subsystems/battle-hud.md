@@ -2215,7 +2215,7 @@ The initialised table agrees:
   arms for at `0x80010DC0`. The disc sets `13` on the framed-window and
   roster-panel rows and `0` on the plate run.
 - A taint scan for a materialised `0x80076C10` plus a runtime index, over
-  `SCUS_942.54` and all 83 mapped overlay images, finds accesses at `+0x00` /
+  `SCUS_942.54` and 83 mapped overlay images, finds accesses at `+0x00` /
   `+0x01` / `+0x02` / `+0x04` / `+0x06` / `+0x08` / `+0x0A` / `+0x0C` / `+0x0E` /
   `+0x0F` / `+0x10` / `+0x14` and none at `+0x11` / `+0x12` / `+0x13`.
 

@@ -168,7 +168,7 @@ Consumers of the staged window:
 
 ### Who writes the staged window
 
-The write surface is three routines wide. A byte-level sweep of `SCUS_942.54` plus all 83 mapped overlay images bounds it:
+The write surface is three routines wide. A byte-level sweep of `SCUS_942.54` plus 83 mapped overlay images bounds it:
 
 - **The `+0x12000` offset is materialised six times** in those 84 images (`lui r,0x1; ori r,r,0x2000`): twice in the loader's dev arm (`0x8001F8F4` host read, `0x8001F920` zero-fill), once in `FUN_8003AEB0` (`0x8003AFA8`), and three times in the two-window lookup - `FUN_801D5630` at `0x801D568C` plus that routine's private copies inside the fishing (`0x801D617C`) and dance (`0x801D3F1C`) overlays. `FUN_8003AEB0` only reads the directory; its stores all land in the `.MAP`'s `+0x8000` event-cell grid.
 - **`FUN_801D5AE0` is reached only from `FUN_801D5630`'s two arms** (`0x801D567C`, `0x801D56A0`), so the returned record pointer is the only other handle on the window.

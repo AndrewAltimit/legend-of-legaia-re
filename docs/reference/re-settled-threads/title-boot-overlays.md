@@ -430,7 +430,7 @@ id 181).
 
 `0x80010390` is a SCUS-resident global holding the slot-B overlay load address `0x801F69D8`, and
 `0x8001038C` is its slot-A twin. It is the one literal-word hit for `0x801F69D8` outside the
-overlay band (`SCUS_942.54 +0x390`) in an address-reference sweep over all 1234 images, and it
+overlay band (`SCUS_942.54 +0x390`) in an address-reference sweep over all 1234 images (SCUS and the 1233 PROT entries), and it
 says nothing about any one slot-B entry.
 
 - `FUN_8003EBE4` reads `*(0x8001038C)` at `0x8003EC24`; `FUN_8003EC70` reads `*(0x80010390)` at

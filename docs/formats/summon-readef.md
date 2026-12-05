@@ -235,7 +235,7 @@ above. `FUN_801F17F8` has two call sites, both SCUS (`0x8004E62C` inside
 ### The consumer, and why the set is closed
 
 `*0x8007BD74` has **twelve** references disc-wide (`find-gp-relative-refs.py
---va 0x8007bd74 --prot`, 1234 images): the writer + its sibling derivation in
+--va 0x8007bd74 --prot`, 1234 images: SCUS and the 1233 PROT entries): the writer + its sibling derivation in
 `FUN_800513F0`, three `FUN_80017B94` free calls, five applier-side texture /
 raw uploads in `FUN_801F12D0` + the DMA destination in `FUN_801F17F8`, the
 actor-record install at `0x801F19F8` - and exactly **one** content read outside

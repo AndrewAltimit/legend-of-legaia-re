@@ -16,7 +16,7 @@
   <p>One run takes an address through four stages:</p>
   <ol class="steps steps-vertical">
     <li><b>One address</b><span>a stalled worklist row, or a whole table via <code>--range</code></span></li>
-    <li><b>Sweep five forms</b><span>word / <code>lui</code> pair / <code>jal</code> / <code>j</code> / branch, over SCUS + 31 overlays (+ raw PROT) <code>find-address-word-refs.py</code></span></li>
+    <li><b>Sweep five forms</b><span>word / <code>lui</code> pair / <code>jal</code> / <code>j</code> / branch, over SCUS + every mapped overlay (+ raw PROT) <code>find-address-word-refs.py</code></span></li>
     <li><b>Attribute + classify</b><span>each hit named by image; word hits triaged as table / template / incidental <code>static-overlays.toml</code></span></li>
     <li><b>Outcome</b><span>a consumer to chase, a label (never work), or "no reference exists" (documented negative)</span></li>
   </ol>
@@ -26,7 +26,7 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Tool</dt><dd><code>scripts/ghidra-analysis/find-address-word-refs.py</code> - host-side, runs against <code>extracted/</code>, no Ghidra project needed</dd>
-    <dt>Corpus</dt><dd><code>SCUS_942.54</code> + all 31 recovered overlay images + (with <code>--prot</code>) the raw bytes of all 1233 archive entries</dd>
+    <dt>Corpus</dt><dd><code>SCUS_942.54</code> + every overlay image in <code>static-overlays.toml</code> + (with <code>--prot</code>) the raw bytes of all 1233 archive entries. The map grows as overlays are recovered, so a sweep figure quoted on another page (SCUS and 83 mapped overlay images, say) names the corpus that sweep covered, not the map&rsquo;s current size.</dd>
     <dt>Forms</dt><dd>Literal word, <code>lui</code> pair (completed by an <code>addiu</code>/<code>ori</code> or by a load / store's offset), <code>jal</code>, <code>j</code>, PC-relative branch - all in one pass</dd>
     <dt>Sibling</dt><dd><code>scripts/ghidra-analysis/find-gp-relative-refs.py</code> covers the two forms it cannot see; a negative counts once both agree</dd>
     <dt>Per hit</dt><dd>Image + file offset + a triage classification (<code>dispatch-table</code> / <code>template-field</code> / <code>incidental-code</code>)</dd>
@@ -37,7 +37,7 @@
 
 <section class="doc-section" id="quick-start">
   <h2>Quick start</h2>
-  <p>Give it an address in hex. It prints every reference to that address in the executable and the 31 overlay images:</p>
+  <p>Give it an address in hex. It prints every reference to that address in the executable and every mapped overlay image:</p>
   <div class="cli"><code>scripts/ghidra-analysis/find-address-word-refs.py 8005126c</code></div>
   <p>Options widen or sharpen the sweep:</p>
 <div class="table-wrap">

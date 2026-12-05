@@ -680,7 +680,7 @@ All four addresses are filed under the ignore list's `unreferenced` section
 ([`worklist-classification.md`](../../tooling/worklist-classification.md#the-reachability-claim)),
 except `8005126C`, which was ported before the sweep ran.
 
-Re-run across all 1234 images, the reference scan still finds nothing for
+Re-run across all 1234 images (SCUS and the 1233 PROT entries), the reference scan still finds nothing for
 `8005126C` in any of the five forms, which is what moves the port's row from
 the wiring worklist to `REPLACED-BY`: a worklist row names a host that should
 call the port, and here there is no caller to find. `80042FE8`

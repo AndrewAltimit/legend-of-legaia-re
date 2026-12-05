@@ -963,7 +963,7 @@ The RAM of two hands-off qualifier states reads it: Noa's 60-frame groove loop (
 
 ## Two descriptor / atlas questions that are closed as negatives
 
-**`desc+0x20` has no reader.** The spawner writes a kind-descriptor record's address into the dancer actor's `+0x48` and nowhere else. Two byte scans close the field. A materialised-base + runtime-index taint scan of the table over `SCUS_942.54` and all 83 mapped overlays touches only `+0x0C`, `+0x10` and `+0x14`, all inside `FUN_801D0190`. A pointer scan - taint every `lw rX, 0x48(rY)` and record each displacement subsequently loaded off `rX` - sees `0x00 / 0x04 / 0x10 / 0x14 / 0x18 / 0x1C` in this overlay and nothing at `0x20`.
+**`desc+0x20` has no reader.** The spawner writes a kind-descriptor record's address into the dancer actor's `+0x48` and nowhere else. Two byte scans close the field. A materialised-base + runtime-index taint scan of the table over `SCUS_942.54` and 83 mapped overlays touches only `+0x0C`, `+0x10` and `+0x14`, all inside `FUN_801D0190`. A pointer scan - taint every `lw rX, 0x48(rY)` and record each displacement subsequently loaded off `rX` - sees `0x00 / 0x04 / 0x10 / 0x14 / 0x18 / 0x1C` in this overlay and nothing at `0x20`.
 
 The sole consumer `FUN_801D1358` derives `s5 = desc + 0x28` (`0x801D140C`), and both of its indexed reads are floored at or above that (`bltz` guard at `0x801D16BC`; the other path's minimum is `s5 + 0x10`). Four of the five records repeat a neighbouring clip id at `+0x20`, and only kind 2's value names a record no other slot does. Consumer absence is graded `disassembly`; "dead data" is `inference`.
 

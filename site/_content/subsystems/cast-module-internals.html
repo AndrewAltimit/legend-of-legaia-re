@@ -114,7 +114,7 @@
   <h4 id="0x801f7948-is-reachable-from-nothing"><code>0x801F7948</code> is reachable from nothing</h4>
   <p>PROT 0909 partitions into five framed functions.</p>
   <p>Two are the tick (<code>0x801F69F4</code>) and the stager (<code>0x801F7AF4</code>).</p>
-  <p>The other three (<code>0x801F7948</code>, <code>0x801F7CC8</code>, <code>0x801F7D30</code>) have real prologues and clean epilogues and no reference: the five-form sweep over <code>SCUS_942.54</code> and all 83 mapped overlay images reports no word, <code>jal</code>, <code>j</code>, PC-relative branch or <code>lui</code>+<code>addiu</code> pair, and PROT 0909 holds no jump table that could reach them.</p>
+  <p>The other three (<code>0x801F7948</code>, <code>0x801F7CC8</code>, <code>0x801F7D30</code>) have real prologues and clean epilogues and no reference: the five-form sweep over <code>SCUS_942.54</code> and 83 mapped overlay images reports no word, <code>jal</code>, <code>j</code>, PC-relative branch or <code>lui</code>+<code>addiu</code> pair, and PROT 0909 holds no jump table that could reach them.</p>
   <p>The sweep&rsquo;s only hits are cross-image aliases, which its <code>--home</code> flag filters: a PC-relative branch inside PROT 0908 lands on <code>0x801F793C</code> and one inside PROT 0949 on <code>0x801F7CD8</code>, neither of which can leave its own image, and PROT 0958&rsquo;s head table carries <code>0x801F7D30</code> as one of its own arms.</p>
   <h4 id="prot-0949-frameless-stager">PROT 0949&rsquo;s stager is a frameless table dispatch, and its caller is a part</h4>
   <p>The part programs call it through move-VM op <code>0x20</code>: in <code>battle_jou_freed_v3_water_crystals_mid_cast</code> the victim&rsquo;s rate reads <code>7</code> from vsync <code>541</code> and then steps to <code>0</code> over vsyncs <code>622..651</code>, and the hit&rsquo;s commit leaves it on <code>4</code> through the knockdown until the clip ends.</p>
@@ -130,7 +130,7 @@
   <p><code>FUN_800480D8</code>, the per-actor battle draw tick, calls <code>jal 0x801F7B88</code> at <code>0x800481A0</code> under <code>_DAT_8007BDC0 != 0</code> (<code>lui v0,0x8008</code> / <code>lw v0,-0x4240(v0)</code> / <code>beq</code> at <code>0x8004818C..0x800481A0</code>, <code>see ghidra/scripts/funcs/800480d8.txt</code>).</p>
   <p>The <code>jal</code> alone names no image: sixty-five of the sixty-eight slot-B rows in <code>static-overlays.toml</code> are long enough to hold a routine at base <code>+0x11B0</code>.</p>
   <p>The gate names it.</p>
-  <p><code>_DAT_8007BDC0</code> is <code>gp+0xAA8</code>, and <code>find-gp-relative-refs.py --va 0x8007BDC0</code> finds it in exactly two images across SCUS and all 83 mapped overlays: SCUS, which only stores zero (<code>0x80055BBC</code>), and <strong>PROT 0920</strong> (<code>summon_slippery</code>, the Slippery / "Deadly Rain" module).</p>
+  <p><code>_DAT_8007BDC0</code> is <code>gp+0xAA8</code>, and <code>find-gp-relative-refs.py --va 0x8007BDC0</code> finds it in exactly two images across SCUS and 83 mapped overlays: SCUS, which only stores zero (<code>0x80055BBC</code>), and <strong>PROT 0920</strong> (<code>summon_slippery</code>, the Slippery / "Deadly Rain" module).</p>
   <p>The word is a drain <strong>budget</strong>, touched by five sites in PROT 0920:</p>
   <div class="table-wrap">
   <table class="compact">

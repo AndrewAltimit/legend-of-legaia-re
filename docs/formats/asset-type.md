@@ -140,7 +140,7 @@ into the empty slots at runtime.
 
 ## Where the dispatcher is called from
 
-**Three** `jal 0x8001F05C` sites exist on the disc (1234 images, 121.4 MB).
+**Three** `jal 0x8001F05C` sites exist on the disc (1234 images: SCUS and the 1233 PROT entries, 121.4 MB).
 Two are in SCUS: `FUN_8002541C` at `0x80025564`, reached only from its `0x14`
 (DATA_FIELD) branch, and `FUN_80020224` at `0x800202B4`, the descriptor-pair
 walker with zero static xrefs in SCUS, called at runtime from the town/field

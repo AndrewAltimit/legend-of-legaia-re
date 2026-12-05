@@ -494,7 +494,8 @@ nothing straddles the byte.
 
 Supporting checks:
 
-- **The held pointer stays in PROT 0898.** Over 1317 images, displacement
+- **The held pointer stays in PROT 0898.** Over 1317 images (SCUS, the 1233 PROT entries and 83 mapped overlay
+  images), displacement
   `0x1014` appears in code 27 times, all in `0898/battle_action` (one writer
   at `0x801DF284`, 26 readers), none in SCUS. The split form (`addiu rD,rS,A`
   then `B(rD)` with `A + B == 0x1014`) finds nothing over 38 785 candidate

@@ -266,7 +266,7 @@
   </table></div>
   <p><code>main()</code> writes the flag to <code>1</code> at cold boot: <code>jal 0x8003F084</code>, a two-instruction leaf whose whole body is <code>jr ra; li v0,0x1</code>, immediately followed by <code>sh v0,0x5aa(gp)</code> at <code>0x80015F08</code>. That is the flag's only writer, so the flag is <code>1</code> on every path and the loader takes the disc arm.</p>
   <details class="disclosure"><summary>The sweep behind "only writer"</summary><div class="disclosure-body">
-    <p>The sweep covers <code>SCUS_942.54</code> and all 83 extracted overlay images. It matches the <code>disp(gp)</code>, <code>lui</code>+load and materialised-base forms, and the five absolute forms (literal word, <code>lui</code>+<code>addiu</code>/<code>ori</code>, <code>jal</code>, <code>j</code>, PC-relative branch). It finds 70 access sites:</p>
+    <p>The sweep covers <code>SCUS_942.54</code> and 83 extracted overlay images. It matches the <code>disp(gp)</code>, <code>lui</code>+load and materialised-base forms, and the five absolute forms (literal word, <code>lui</code>+<code>addiu</code>/<code>ori</code>, <code>jal</code>, <code>j</code>, PC-relative branch). It finds 70 access sites:</p>
     <ul class="bullets">
       <li>44 in SCUS: one <code>sh</code> store and 43 <code>lh</code> reads.</li>
       <li>26 <code>lh</code> reads across eleven overlays (<code>0895</code>, <code>0899</code>, <code>0902</code>, <code>0970</code>, <code>0971</code>, <code>0975</code>, <code>0976</code>, <code>0977</code>, <code>0978</code>, <code>0979</code>, <code>0980</code>).</li>

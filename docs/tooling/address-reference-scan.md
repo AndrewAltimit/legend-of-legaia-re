@@ -69,6 +69,11 @@ the answer as the offset is. The bottom row is why `--prot` hits carry no VA -
 a streamed entry has no load base, and inventing one would be the phantom-VA
 defect all over again.
 
+The overlay corpus is whatever `static-overlays.toml` maps when the scan runs,
+and the map grows as overlays are recovered. A sweep figure quoted on another
+page (`SCUS_942.54` and 83 mapped overlay images, say) names the corpus that
+sweep covered, not the map's current size.
+
 ## A branch cannot cross images
 
 Of the five forms, four carry a copy of the address they reach and are

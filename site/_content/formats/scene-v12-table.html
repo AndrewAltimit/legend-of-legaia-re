@@ -216,7 +216,7 @@
 
 <section class="doc-section" id="who-writes-it">
   <h2>Who writes the window at runtime: one script arm</h2>
-  <p>The write surface is three routines wide. A byte-level sweep of <code>SCUS_942.54</code> plus all 83 mapped overlay images bounds it:</p>
+  <p>The write surface is three routines wide. A byte-level sweep of <code>SCUS_942.54</code> plus 83 mapped overlay images bounds it:</p>
   <ul class="bullets">
     <li><strong>The <code>+0x12000</code> offset is materialised six times</strong> in those 84 images (<code>lui r,0x1; ori r,r,0x2000</code>): twice in the loader's dev arm (<code>0x8001F8F4</code> host read, <code>0x8001F920</code> zero-fill), once in <code>FUN_8003AEB0</code> (<code>0x8003AFA8</code>), and three times in the two-window lookup - <code>FUN_801D5630</code> at <code>0x801D568C</code> plus that routine's private copies inside the fishing (<code>0x801D617C</code>) and dance (<code>0x801D3F1C</code>) overlays. <code>FUN_8003AEB0</code> only reads the directory; its stores all land in the <code>.MAP</code>'s <code>+0x8000</code> event-cell grid.</li>
     <li><strong><code>FUN_801D5AE0</code> is reached only from <code>FUN_801D5630</code>'s two arms</strong> (<code>0x801D567C</code>, <code>0x801D56A0</code>), so the returned record pointer is the only other handle on the window.</li>

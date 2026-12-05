@@ -317,7 +317,7 @@ it equals the level. `+0x130` is not a "Magic Rank", and the adjacent `+0x131`
 is **not** a magic-rank byte either. `+0x131` is written once on the whole disc - the new-game seed's
 `sb $v0, 0x6f9($s0)` at `0x800561C8`, sharing its `li $v0, 0x1` with the `+0x130`
 store two instructions later - and read nowhere. A displacement sweep over
-`SCUS_942.54` and all 80 based overlay images for any `lb`/`lbu`/`sb` at `0x131`
+`SCUS_942.54` and 80 based overlay images for any `lb`/`lbu`/`sb` at `0x131`
 (record-relative) or at `0x6f9`/`0xb0d`/`0xf21`/`0x1335` (the four slots'
 displacements off the `0x80084140` block the menu overlay addresses records
 through) returns that single store, and no halfword or word access spans
