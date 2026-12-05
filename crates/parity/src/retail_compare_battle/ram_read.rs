@@ -1287,8 +1287,14 @@ impl RetailBattle {
                     .flatten();
                 (low, high)
             };
-            // Only the magic band's framing (`0x29..=0x2E`, case `0xA` re-armed
-            // every pass) carries the second root to the image child.
+            // The framings re-armed every pass on the walker's re-arm law carry
+            // the second root to the image child: the magic band's (`0x29..=0x2E`,
+            // case `0xA`) and the strike loop's (`0x1E`, case 7 at `0x801E36EC`).
+            // The child takes the upper root only where its own forward replay
+            // lands on it (`pick_displayed_roots`); a seated strike replay
+            // rarely walks retail's sweep, so most strikes keep the lower
+            // (`battle_nilboa_aluru_v2_strike` takes the upper pitch, `24` to
+            // `26`, `image` `.991` to `.994`).
             let plain = displayed_module_drift_live(ram, ctx, action_state, &steps).is_none()
                 && action_state != CAPTURE_FADE_STATE
                 && !capture_fade_exit_pass(ram, ctx)
@@ -1301,7 +1307,8 @@ impl RetailBattle {
                     steps.first().copied().unwrap_or(1),
                 )
                 && !module_rearms;
-            let displayed_alt = (plain && (0x29..=0x2E).contains(&action_state))
+            let displayed_alt = (plain
+                && ((0x29..=0x2E).contains(&action_state) || action_state == 0x1E))
                 .then(|| plain_walk(&steps, true).1)
                 .flatten();
             let walk = |steps: &[u8]| {
