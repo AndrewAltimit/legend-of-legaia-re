@@ -2576,3 +2576,12 @@ changes = [
   ["counts/browser/world_map/enhanced/wasm_bytes_per_frame", 30864, 32557],
   ["counts/browser/world_map/retail/wasm_bytes_per_frame", 27371, 28337],
 ]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The win-pose \"ME\" decode is priced at 1.165 cycles an instruction on Console and Mednafen timing (the Mednafen 1.29 CPU model: one cycle an instruction from the icache, the load interlock, a free scratchpad), where it was an unfitted 2.0. The steal cast moves with it: its whole-cast correlation rises .694 -> .800, while the core cue window loses .012 of correlation and its level sits 0.22 dB high. PCSX timing is unchanged."
+changes = [
+  ["states/player_steal_skeleton_pre/cast_core_corr", 0.6646, 0.653],
+  ["states/player_steal_skeleton_pre/cast_core_level", -0.0716, 0.2209],
+  ["states/player_steal_skeleton_pre/cast_level", 0.0117, 0.2445],
+]
