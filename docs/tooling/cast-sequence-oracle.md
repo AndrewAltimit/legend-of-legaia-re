@@ -3571,7 +3571,7 @@ What the set reads (PCSX-Redux, lengths in vsyncs):
 | results hold | `255` to `257` (`267` on the wipe) | the same on every win (`259` on the wipe) | `.917` to `1.000` |
 | exit fade | `65` / `66` | `66` | `.860` to `1.000` |
 | escape exit | `195` | `195` | `.919` |
-| return load | `281` to `429` (`442` to the wipe's title) | within `3` on every scene, `1` on six | black |
+| return load | `281` to `429` (`442` to the wipe's title) | within `3` on every scene, `0` or `1` on all but `gaza2` (`2`) and `rugi` (`3`) | black |
 | title | - | - | `1.000` |
 | field | - | - | `.905` to `.999`, lower where the child's scene is not the state's |
 
