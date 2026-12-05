@@ -616,6 +616,8 @@
   </table>
   </div>
   <p>The fan&rsquo;s angles are this clock, not a <code>rand()</code> draw.</p>
+  <p>A halted part&rsquo;s fields stand a pass nearer the screen. The actor-list walk <code>FUN_8002519C</code> ticks a node only while its halt bit <code>8</code> is clear (<code>0x800251E8</code>); the first walk to find it set raises the mark <code>0x0200_0000</code> instead of ticking it (<code>0x80025298..0x800252A8</code>), and the next tears the node down. A marked node was halted inside its own tick a pass before the RAM&rsquo;s, so its walk back is one pass shorter (<code>ram_read::node_lag</code>).</p>
+  <p><code>meta_summon_mid_cast</code> and <code>mule_summon_mid_cast</code> hold the same fan in RAM, halted at level <code>0x132C</code> nine vsyncs into the flash-in&rsquo;s ramp. Meta&rsquo;s is unmarked and drew its rays at <code>0xCC8</code> on the screen; Mule&rsquo;s is marked and drew <code>0xFFA</code>, black. Seated on the RAM&rsquo;s own pass, Mule&rsquo;s rays stood in the frame (<code>image</code> <code>.986</code>; <code>1.000</code> on the marked node&rsquo;s lag).</p>
 
   <h3 id="bb-fx-fan-fade">The fan&rsquo;s fade-out level is a clock too</h3>
   <p>At the end of the invoke clip the fan fades out under a depth-cue ramp (<code>+0x90 = 0xCC8</code>, <code>0x199</code> a vsync toward its black far colour), and the level <code>+0x78</code> is then a clock too. A fan off zero under the ramp is seated with it, taken back the display lag (<code>fan_level_ramping</code>).</p>

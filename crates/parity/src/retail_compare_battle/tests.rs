@@ -1497,6 +1497,32 @@ fn a_fading_ray_fan_is_seeded_with_its_displayed_level() {
     );
 }
 
+/// A fan the walk has already marked (`+0x10 |= 0x0200_0000`) was halted a
+/// pass before the RAM's, so it walks back one pass: `mule_summon_mid_cast`'s
+/// fan holds the same `0x132C` as Meta's, marked, and drew `0xFFA` on the
+/// screen, its banks a pass less turned.
+#[test]
+fn a_marked_ray_fan_walks_back_one_pass_less() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put32(&mut ram, frame_step::FORCED_STEP, 2);
+    let n = 0x8008_2C9C;
+    put32(&mut ram, 0x8007_C34C + 4, n);
+    put32(&mut ram, n + 0x0C, 0x8002_1DF4);
+    put32(&mut ram, n + 0x10, 0x0200_0008);
+    put32(&mut ram, n + 0x48, 0x801F_5A04);
+    put16(&mut ram, n + 0x5A, 1);
+    put16(&mut ram, n + 0x26, 144);
+    put16(&mut ram, n + 0x82, 0xFE40);
+    put16(&mut ram, n + 0x90, 0xCC8);
+    put16(&mut ram, n + 0x78, 0x132C);
+    let seeds = ram_read::retail_action_fx_parts(&ram);
+    assert_eq!(seeds.len(), 1);
+    assert_eq!(
+        seeds[0].pokes,
+        vec![(0x24, 0), (0x26, 144 + 2 * 56), (0x28, 0), (0x78, 0xFFA)]
+    );
+}
+
 /// A slot-B cast part under a depth-cue ramp is seeded with its level taken
 /// back the lag, unless it stands on the clamp its rate runs toward - Horn's
 /// sparkle (`0x801F85FC`, fading in at `-0x100` a vsync): the youngest

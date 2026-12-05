@@ -2758,6 +2758,18 @@ PC and the level ramp stay the replay's. Seated, `freed_summon_mid_cast` reads `
 (`.939`) and `shiny_refactor_gimard_precast` (the same fan) `.928` (`.902`). The
 fan's angles are this clock, not a `rand()` draw.
 
+A halted part's fields stand a pass nearer the screen. The actor-list walk
+`FUN_8002519C` ticks a node only while its halt bit `8` is clear
+(`0x800251E8`); the first walk to find it set raises the mark `0x0200_0000`
+instead of ticking it (`0x80025298..0x800252A8`), and the next tears the node
+down. A marked node was halted inside its own tick a pass before the RAM's,
+so its walk back is one pass shorter (`ram_read::node_lag`).
+`meta_summon_mid_cast` and `mule_summon_mid_cast` hold the same fan in RAM,
+halted at level `0x132C` nine vsyncs into the flash-in's ramp; Meta's is
+unmarked and drew its rays at `0xCC8` on the screen, Mule's is marked and drew
+`0xFFA`, black. Seated on the RAM's own pass, Mule's rays stood in the frame
+(`image` `.986`; `1.000` on the marked node's lag).
+
 At the end of the invoke clip the fan fades out under a depth-cue ramp
 (`+0x90 = 0xCC8`, `0x199` a vsync toward its black far colour), and the level
 `+0x78` is then a clock too: a fan off zero under the ramp is seated with it,
@@ -7850,10 +7862,11 @@ every pass, so it moves with the phase of both clips):
   the reading its gates are matched on (`summon_fade_on`).
   The reading counts the spawn pass's step, which the engine's fade now
   takes too (the actor ticks on its spawn pass), so the gate holds one pass
-  sooner than it did while the engine's fade ran a pass late. Two states
-  read that pass against them: `zenoir_summon_mid_cast`'s camera (the
-  module's dolly `178` short, one step-`2` pass) and `mule_summon_mid_cast`'s
-  image (the invoke's ray fan still up). On the `battle_kor_spoon_strike`
+  sooner than it did while the engine's fade ran a pass late. One state
+  reads that pass against it: `zenoir_summon_mid_cast`'s camera (the
+  module's dolly `178` short, one step-`2` pass). `mule_summon_mid_cast`
+  showed the invoke's ray fan still up for a reason of its own: its fan
+  was halted a pass before the RAM's ([above](#a-turning-effect-parts-banks-are-a-clock)). On the `battle_kor_spoon_strike`
   Zenoir film the dolly against the flash-out's age matches retail exactly
   (TR z `11238` at age `24`, `10704` at `30`, `8034` at `60` on both sides),
   so the dolly keeps the fade's clock; what one instant cannot say is how
