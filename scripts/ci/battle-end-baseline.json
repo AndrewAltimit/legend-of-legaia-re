@@ -2,7 +2,7 @@
   "films": {
     "garmel_levelup_vahn": {
       "recording": "f354480310d9",
-      "image": 0.9828,
+      "image": 0.9829,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -59,7 +59,7 @@
     },
     "garmel_vahn_tornado_flame_kill": {
       "recording": "4448a0c4d086",
-      "image": 0.9826,
+      "image": 0.9827,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -144,7 +144,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9166
+          "image": 0.9167
         },
         "exit_fade": {
           "retail": 66,
@@ -164,7 +164,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.563
+          "image": 0.5632
         }
       },
       "cue": 1.0,
@@ -213,7 +213,7 @@
         "return_load": {
           "retail": 424,
           "reached": 1,
-          "gap": 5,
+          "gap": 1,
           "rand": 1
         },
         "field": {
@@ -270,7 +270,7 @@
         "return_load": {
           "retail": 424,
           "reached": 1,
-          "gap": 5,
+          "gap": 1,
           "rand": 1
         },
         "field": {
@@ -327,7 +327,7 @@
         "return_load": {
           "retail": 424,
           "reached": 1,
-          "gap": 5,
+          "gap": 1,
           "rand": 1
         },
         "field": {
@@ -344,15 +344,9 @@
     },
     "gobu_s81_kill": {
       "recording": "3c15001eab61",
-      "image": 0.9967,
+      "image": 0.9975,
       "states": {
         "end_gate": {
-          "retail": 2,
-          "reached": 0,
-          "gap": 2,
-          "rand": 1
-        },
-        "end_gate_2": {
           "retail": 2,
           "reached": 1,
           "gap": 0,
@@ -398,7 +392,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9854
+          "image": 0.993
         }
       },
       "cue": 1.0,
@@ -407,7 +401,7 @@
     },
     "jou_gala_ironhead_kill": {
       "recording": "abaa1e8151d4",
-      "image": 0.987,
+      "image": 0.9871,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -464,14 +458,14 @@
     },
     "map01_gobu_wipe": {
       "recording": "1af149a8e44f",
-      "image": 0.9817,
+      "image": 0.9818,
       "states": {
         "end_gate": {
           "retail": 5,
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9982
+          "image": 0.9991
         },
         "results_hold": {
           "retail": 267,
@@ -487,16 +481,10 @@
           "rand": 0,
           "image": 0.9561
         },
-        "end_gate_2": {
-          "retail": 0,
-          "reached": 1,
-          "gap": 1,
-          "rand": 0
-        },
         "return_load": {
           "retail": 442,
           "reached": 1,
-          "gap": 1,
+          "gap": 0,
           "rand": 0
         },
         "title": {
@@ -570,28 +558,28 @@
     },
     "ropeway_noa_javelin_kill": {
       "recording": "d6b9c5866ce5",
-      "image": 0.9865,
+      "image": 0.9866,
       "states": {
         "end_gate": {
           "retail": 3,
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9714
+          "image": 0.9723
         },
         "stream_hold": {
           "retail": 30,
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9851
+          "image": 0.9852
         },
         "load_hold": {
           "retail": 57,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9849
+          "image": 0.9858
         },
         "results_hold": {
           "retail": 255,
@@ -605,12 +593,12 @@
           "reached": 1,
           "gap": 1,
           "rand": 1,
-          "image": 0.9972
+          "image": 0.9973
         },
         "return_load": {
           "retail": 429,
           "reached": 1,
-          "gap": 1,
+          "gap": 0,
           "rand": 0
         },
         "field": {
@@ -627,7 +615,7 @@
     },
     "rugi_flee": {
       "recording": "f1b888374e78",
-      "image": 0.6948,
+      "image": 0.6949,
       "states": {
         "escape_exit": {
           "retail": 195,
@@ -647,12 +635,9 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.6444
+          "image": 0.6447
         }
-      },
-      "cue": 0.0,
-      "matched": 0,
-      "retail_cues": 13
+      }
     }
   }
 }

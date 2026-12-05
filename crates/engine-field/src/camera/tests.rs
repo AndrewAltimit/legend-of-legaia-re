@@ -71,6 +71,18 @@ fn scene_entry_restamps_the_field_draw_context_view_window() {
     );
 }
 
+/// A battle's return keeps the window the scene's script set: the port
+/// does not run the system script again, as retail's reloaded scene does.
+#[test]
+fn battle_return_keeps_the_scripted_view_window() {
+    let mut c = Camera::new();
+    c.zone.view_window = [-18, -12, 18, 32];
+    c.globals = RetailCamGlobals([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    c.reset_globals_for_battle_return();
+    assert_eq!(c.zone.view_window, [-18, -12, 18, 32]);
+    assert_eq!(c.globals.angles(), [0x1B8, 0x64, 0], "the rest resets");
+}
+
 /// A camera that never carried an `H` (the boot default, or a headless
 /// host) gets the field register value, never `0`: a glide beat naming
 /// slot `9` must start from the `H` retail was projecting through.

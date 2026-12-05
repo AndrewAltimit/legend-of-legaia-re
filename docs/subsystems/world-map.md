@@ -2793,6 +2793,15 @@ play hosts crop the ground by and run the landmark cull against
 (`placed_actor_visible`). A wider or pulled-back view grows the window's sides
 and near edge but never its far edge.
 
+The window is the one `map01`'s scene system script sets (`46 24 EE F4 12 20`).
+Retail's return from a fight reloads the scene and runs that script again; the
+port keeps the script's state across the fight, so the battle-return camera
+reset keeps the window it already holds
+(`Camera::reset_globals_for_battle_return`) rather than re-stamping the field
+default, whose far edge sits ten rows ahead. The map display (game mode `0x0D`)
+frames the continent from its own overhead camera, and nothing is cropped
+while it is up.
+
 The decorations are no actors, and the sweep reaches each one through the
 same window: its decoration loop (`0x801F6E28..0x801F6F38`) is the field
 pass's, one column left and three rows up of the first cell over the
