@@ -2013,9 +2013,8 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   every combatant since that frame was built, and the image child stands
   them on the ring's slot instead (`RetailBattle::engine_image_ground_snaps`;
   `super_queue_replace_*` `.938` to `.996`). Elsewhere the RAM's pair
-  stands for a body carried by its own clip's root motion, which the
-  replay poses at the displayed tick: `battle_melee_hit_spark`'s Vahn reads
-  better on it. A struck monster stood on its body pair (reaction clip
+  stands, except for the acting party seat in the strike loop
+  (below). A struck monster stood on its body pair (reaction clip
   `2..=5` / `0x0B`, not the acting seat) is the exception. The hit's push
   carries it and its pose centroid holds across the two frames, so it
   stands on the RAM's body pair moved by the ring's delta. That
@@ -2036,6 +2035,18 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   cursor `144` on `(12, -217)`, while the RAM holds the `0x0E` commit on
   `(3, -154)` (`image` `.922` to `.953`). Stood there before the alignment,
   the body moved the framing too (`.870`).
+- **A swing that moved the seat inside the lag.** The strike loop and the
+  hit move the acting party seat on one swing as well, with no commit in
+  the window: the clip-end root step (`FUN_80047430`, `0x80047950` /
+  `0x80047A68`) reads the entry's `+0xE`, `0` on the swings and arts these
+  captures play, so nothing the replay poses moves the pair. Wherever the
+  ring's displayed pair differs from the live one, the image child stands
+  the seat there the same way. `battle_ropeway_party_vahn_slash_kick_mid`'s
+  Vahn backs off his struck target `(111, -285)` -> `(119, -303)` ->
+  `(122, -310)` on one `0x0F` swing (`image` `.975` to `.999`);
+  `battle_melee_hit_spark`'s follows Gimard `+5` a frame on Somersault
+  (`.959` to `.977`), and `battle_vahn_tri_somersault_super` reads `.987`
+  to `.997`.
 - **A monster strike that moved inside the lag on the clip it showed.** A
   monster in the strike loop whose displayed clip is the RAM's (no commit
   in the window, not a walk on the clock) but whose live pair the ring
