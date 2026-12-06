@@ -867,6 +867,68 @@ mod ink_tests {
         }
     }
 
+    /// A member the hit downed keeps its readout's own tiers while the
+    /// displayed HP drains: the dead tier is the whole-gauge law's
+    /// (`gauge_colors` on the displayed `+0x172`), not the live HP's. Retail's
+    /// Neo Star Slash frame holds Noa at live `0`, displayed `1`: HP in the
+    /// low tier, her full MP in the normal ink.
+    #[test]
+    fn a_downed_member_keeps_its_tiers_while_the_readout_drains() {
+        let font = legaia_font::synthetic_for_tests();
+        let rects = crate::SaveMenuAtlasRects {
+            battle: Some(crate::BattleChromeRects {
+                panel_bg: (0, 0, 102, 48),
+                plate_cap_l: (0, 400, 8, 20),
+                plate_body: (8, 400, 16, 20),
+                plate_cap_r: (24, 400, 8, 20),
+                separator: (96, 64, 8, 16),
+                digits: Some((0, 300, 80, 12)),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let slot = HudSlotView {
+            name: "Noa",
+            is_party: true,
+            alive: false,
+            hp: 1,
+            hp_max: 1199,
+            mp: 182,
+            mp_max: 182,
+            ap_filled: 0,
+            ap_max: 0,
+            hp_fill: 9,
+            mp_fill: 7,
+            status_sprite: 0,
+            level: 2,
+            hidden_readout: false,
+        };
+        let slots = [slot];
+        let d = battle_hud_draws_for(
+            &font,
+            &BattleHudFrame {
+                surface: (320, 240),
+                slots: &slots,
+                chrome: Some(&rects),
+                ..Default::default()
+            },
+            (0, 0),
+        );
+        let inks: Vec<[f32; 4]> = d
+            .sprites
+            .iter()
+            .filter(|s| s.src.1 == 300)
+            .map(|s| s.color)
+            .collect();
+        let ink = |tier: u8| numeral_cell_tint(gauge_fill_color(tier));
+        assert!(inks.contains(&ink(9)), "HP in the low tier");
+        assert!(
+            inks.contains(&numeral_cell_tint(READOUT_NORMAL)),
+            "MP in the normal ink"
+        );
+        assert!(!inks.contains(&ink(2)), "no dead tier yet");
+    }
+
     /// Every caption the battle builder lays out - the actor plaque and the
     /// move name here - carries the tier-7 ink, not white.
     #[test]
