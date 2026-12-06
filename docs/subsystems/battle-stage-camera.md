@@ -112,7 +112,7 @@ grid's own centre line, which moves with the cells. The two load-window
 states hold the words `35` / `-63` and `0x1F80030C` reads `35, 0, 449`: one
 cell along Z. Both hosts draw the grid on that plane
 (`build_ground_grid_rgbc_retail_plane`, linked into the far bucket, so no
-coplanar ring needs the port's old one-unit push) under the shift
+coplanar ring needs a one-unit push) under the shift
 (`World::battle_ground_grid_shift`), and cull the shifted cells
 (`World::battle_ground_cell_mask`, over `cell_mask_shifted`); on
 `rim_elm_gimard_victory_load_window_late` the right half of the floor stood a
@@ -2815,8 +2815,8 @@ table stays opt-in. What each one is:
 
 <a id="the-three-strikes-against-the-runner"></a>
 
-**The three strikes against the runner.** Re-filmed on the same build, the trade stands as
-it did: the arts gain `.156` over `22` films with none down, the Seru casts do not move, and
+**The three strikes against the runner.** Re-filmed on one build, the trade stands: the
+arts gain `.156` over `22` films with none down, the Seru casts do not move, and
 the strikes lose `.033` over `65`, King Frog `.937` to `.921`, Neo Grude `.951` to `.937` and
 Frog `.995` to `.981`. On retail's own steps each pass that parts the grounded table from
 retail is a few hblanks from a rung: King Frog's `715..719` frames price `722..724`, Neo
