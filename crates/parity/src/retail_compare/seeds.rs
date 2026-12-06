@@ -1304,6 +1304,21 @@ pub fn retail_held_turns(ram: &[u8]) -> Vec<(u16, u8, u8, u16)> {
         .collect()
 }
 
+/// The scene control block's touch hold `*(0x801C6EA4) + 0x62`: what is left
+/// of the `0x20` the dialog SM stores as it walks past shown text
+/// (`FUN_80039B7C`, `0x80039C80`), which the player tick drains by the frame
+/// step and the pad controller's touch and interact probes wait out
+/// (`FUN_801D01B0`, `0x801D07EC..0x801D07FC`). A state saved in the half
+/// second after a talk's last page holds it. `0` when the block pointer does
+/// not point into RAM.
+pub fn retail_touch_hold(ram: &[u8]) -> u8 {
+    let block = game_anchors::u32_at(ram, 0x801C_6EA4);
+    if !(0x8000_0000..0x8020_0000).contains(&block) {
+        return 0;
+    }
+    game_anchors::u8_at(ram, block + 0x62)
+}
+
 /// The placement a talk holds and the heading its touch saved: the one
 /// field-actor-ticked placement whose own record runs (`+0x10 & 0x100`), and
 /// its `+0x5A`, which the touch post copies from `+0x26` before the snap

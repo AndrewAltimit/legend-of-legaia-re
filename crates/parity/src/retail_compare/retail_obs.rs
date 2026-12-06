@@ -398,6 +398,9 @@ pub struct RetailObs {
     /// saved on it ([`retail_talk_facing_save`]), which the walk film seats
     /// so the talk's end restores it.
     pub talk_facing_save: Option<(u16, u16)>,
+    /// The touch hold the state holds ([`retail_touch_hold`]), which the
+    /// walk film seats so a press in its tail talks to no one.
+    pub touch_hold: u8,
     /// Placements a finished partition-2 beat left on a script-literal tile
     /// ([`scripted_seats`]): set by the corpus run, which holds the scene's
     /// MAN; seated, position only, by the headless seed and by the image
@@ -751,6 +754,11 @@ impl RetailObs {
             } else {
                 None
             },
+            touch_hold: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_touch_hold(ram)
+            } else {
+                0
+            },
             morphs: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_morphs(ram)
             } else {
@@ -981,6 +989,11 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     }
     if let Some((flat, heading)) = retail.talk_facing_save {
         world.seed_talk_facing_save(flat, heading);
+    }
+    // The touch hold a talk's last page left, as far drained as retail's.
+    // A harness seat; `LEGAIA_RC_NO_TOUCH_HOLD_SEAT=1` keeps the seed's.
+    if std::env::var_os("LEGAIA_RC_NO_TOUCH_HOLD_SEAT").is_none() {
+        world.dialog.touch_hold = retail.touch_hold;
     }
     if let Some(seed) = retail.rand_seed {
         world.rng_state = seed;
