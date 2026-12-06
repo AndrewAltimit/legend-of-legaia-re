@@ -3151,6 +3151,34 @@ impl World {
         {
             ctx.ctx_278 = v;
         }
+        // PROT 0961's arm 5 leaves on its countdown; with no party seat
+        // standing it stores rate `0` on actor rows `0..3`
+        // (`0x801F76E4..0x801F770C`) and raises the party-wipe end itself
+        // (`DAT_8007BD71 = 0xFE`, cause `5` at `0x801F7734..0x801F7740`), so
+        // the frame driver runs the results sequencer from the next frame and
+        // the action SM, the module with it, never runs again. A seat the hit
+        // felled holds its fall where it stands, and the fall's cries never
+        // sound.
+        if entry == legaia_engine_cast::cast_module_ticks::DEAD_END_CRISIS_ENTRY
+            && body == Some(legaia_engine_cast::cast_module_ticks::DEAD_END_CRISIS_CHAIN.body)
+            && phase_in == legaia_engine_cast::cast_module_ticks::DEAD_END_CRISIS_WIPE_ARM
+            && ctx.phase != phase_in
+            && self.battle.victory.is_none()
+            && !self.dead_end_crisis_party_standing()
+        {
+            for s in 0..3 {
+                if let Some(a) = self.actors.get_mut(s) {
+                    a.battle.anim_rate = legaia_engine_battle_vm::battle_anim_rate::AnimRate(
+                        legaia_engine_battle_vm::battle_anim_rate::RATE_FROZEN,
+                    );
+                }
+            }
+            let cause = legaia_engine_battle_vm::battle_action::BattleEndCause::PartyWipe;
+            self.battle.end = Some(cause);
+            self.pending_battle_events
+                .push(legaia_engine_battle::battle_events::BattleEvent::BattleEnd { cause });
+            self.begin_battle_end_sequence();
+        }
         self.casting.module_ctx_278 = ctx.ctx_278;
         self.casting.module_ring_angle = ctx.ctx_6d8;
         self.casting.module_phase = ctx.phase;

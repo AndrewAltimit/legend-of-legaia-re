@@ -107,6 +107,35 @@ impl World {
             .map(i32::from)
     }
 
+    /// PROT 0961's arm-5 standing count (`0x801F75B0..0x801F7618`): a party
+    /// seat stands with HP, or - in the evolved Cort's formation `0xB5` only -
+    /// fallen with bit `0x80` of its character record's `+0xF8` word (the
+    /// party order byte `0x8007BD10 + seat` names the record, stride `0x104`
+    /// off `0x80084708`).
+    ///
+    /// REF: FUN_801F69D8 (PROT 0961 arm 5)
+    pub(in crate::world) fn dead_end_crisis_party_standing(&self) -> bool {
+        let b5 = self
+            .battle_monster_slots()
+            .into_iter()
+            .find(|&(_, _, slot)| slot == 0)
+            .is_some_and(|(_, id, _)| {
+                id == u16::from(
+                    legaia_engine_cast::cast_module_ticks::DEAD_END_CRISIS_ROLL_FORMATION,
+                )
+            });
+        (0..usize::from(self.party.party_count)).any(|s| {
+            self.actors.get(s).is_some_and(|a| a.battle.hp != 0)
+                || (b5
+                    && self
+                        .party
+                        .roster
+                        .members
+                        .get(self.party_roster_slot(s))
+                        .is_some_and(|r| r.ability_bits()[4] & 0x80 != 0))
+        })
+    }
+
     /// `true` when `move_id` runs PROT 0961's body (Dead End Crisis `0xA1`,
     /// Final Crisis `0xB4`) in a fight whose first formation monster is not
     /// the evolved Cort (`0x8007BD0C != 0xB5`).

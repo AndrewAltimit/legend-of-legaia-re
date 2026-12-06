@@ -1907,8 +1907,18 @@ Four need more than a descriptor:
   RNG, so every party seat goes to zero. Arm 5 then finds no one standing and
   raises the party-wipe end itself (signal `0xFE`, cause `5`), the same end
   the action SM's `0x5A` gate raises. The port lands both through the fold
-  (`World::dead_end_crisis_wipes`), and the engine's own wipe scan ends the
-  fight. The `0xB5` fork also turns the evolved Cort's after-images off: arm 2's
+  (`World::dead_end_crisis_wipes`).
+- **PROT 0961's wipe freezes the fallen.** Arm 5's count (`0x801F75B0..0x801F7618`)
+  takes a seat with HP, or, in formation `0xB5` only, a fallen seat whose
+  character record has bit `0x80` of its `+0xF8` word. With none, it stores rate
+  `0` on actor rows `0..3` (`0x801F76E4..0x801F770C`) and raises the end
+  (`0x801F7734..0x801F7740`), so the frame driver runs the results sequencer from the
+  next frame and arm 6 never ticks. The seats the hit felled hold the fall they
+  committed: a mednafen run from `cort_evolved_final_crisis_mid_cast` commits Vahn's
+  and Gala's clip `7` and keys none of its cues in the `490` vsyncs it holds, and the
+  phase stays `6`. The port raises the end on the arm's last pass with the same
+  freeze (`World::dead_end_crisis_party_standing`); run through arm 6, the Done band
+  and the `0x5A` scan instead, the fallen played their falls and cried out. The `0xB5` fork also turns the evolved Cort's after-images off: arm 2's
   pass zeroes his ring ids (`0x801F7018..0x801F7028`) and the solo byte `+0x87`
   of clip `6` in his record (`0x801C9348[0]`, `lw v0,0x64(v0)`, `sb zero,0x87(v0)`
   at `0x801F7044`), and the `0xFF` arm stores `1` back (`0x801F786C`)

@@ -57,6 +57,21 @@ fn dead_end_crisis_rolls_in_the_cort_fight() {
     assert!(!world.dead_end_crisis_wipes(0xA1));
 }
 
+/// PROT 0961's arm-5 count (`0x801F75B0..0x801F7618`): a seat with HP
+/// stands; a fallen one stands only in the evolved Cort's formation, and only
+/// with its record's `+0xF8` bit `0x80`.
+#[test]
+fn dead_end_crisis_counts_the_standing_party() {
+    let mut world = dead_end_crisis_world(0xB6);
+    assert!(world.dead_end_crisis_party_standing());
+    for seat in 0..3 {
+        world.actors[seat].battle.hp = 0;
+    }
+    assert!(!world.dead_end_crisis_party_standing());
+    world.actors[1].battle.hp = 1;
+    assert!(world.dead_end_crisis_party_standing());
+}
+
 /// A three-member party for PROT 0925's outcome arm: three living members,
 /// none of them with a turn still due.
 fn flute_world(no_escape: bool) -> World {
