@@ -296,43 +296,44 @@ impl PlayWindowApp {
         // `LEGAIA_DIAG_BATTLE_PRIMS=<path>`: this battle frame's primitives,
         // one packet a line; the screen primitives join below.
         let mut prim_census = (super::redraw_gpu_cost::battle_prims_diag_path().is_some()
-            && self.session.host.world.mode == SceneMode::Battle)
-            .then(|| {
-                use super::redraw_gpu_cost::{CensusPass, battle_prim_census_meshes};
-                let frame_word = legaia_engine_field::camera_frame::nclip_cull_mode(
-                    cutscene_cam.is_some(),
-                    self.session.frame_draw_mode(),
-                );
-                let mut out = format!("{{\"tick\":{}}}\n", self.tick_no);
-                out.push_str(&battle_prim_census_meshes(
-                    CensusPass {
-                        draws: &draws,
-                        nclip: &nclip_marks,
-                        order: &order_marks,
-                        fx_start: fx_start.0,
-                        stage: self
-                            .battle_stage_mesh
-                            .and_then(|i| self.meshes.get(i))
-                            .and_then(|m| m.cpu_copy()),
-                        cpu: |d| d.mesh.cpu_copy(),
-                        mvp: |d| d.mvp.to_cols_array(),
-                    },
-                    CensusPass {
-                        draws: &color_draws,
-                        nclip: &color_nclip_marks,
-                        order: &color_order_marks,
-                        fx_start: fx_start.1,
-                        stage: self
-                            .battle_stage_color_mesh
-                            .and_then(|i| self.color_meshes.get(i))
-                            .and_then(|m| m.cpu_copy()),
-                        cpu: |d| d.mesh.cpu_copy(),
-                        mvp: |d| d.mvp.to_cols_array(),
-                    },
-                    frame_word,
-                ));
-                out
-            });
+            && self.session.host.world.mode == SceneMode::Battle
+            && super::redraw_gpu_cost::battle_prims_diag_tick(self.tick_no))
+        .then(|| {
+            use super::redraw_gpu_cost::{CensusPass, battle_prim_census_meshes};
+            let frame_word = legaia_engine_field::camera_frame::nclip_cull_mode(
+                cutscene_cam.is_some(),
+                self.session.frame_draw_mode(),
+            );
+            let mut out = format!("{{\"tick\":{}}}\n", self.tick_no);
+            out.push_str(&battle_prim_census_meshes(
+                CensusPass {
+                    draws: &draws,
+                    nclip: &nclip_marks,
+                    order: &order_marks,
+                    fx_start: fx_start.0,
+                    stage: self
+                        .battle_stage_mesh
+                        .and_then(|i| self.meshes.get(i))
+                        .and_then(|m| m.cpu_copy()),
+                    cpu: |d| d.mesh.cpu_copy(),
+                    mvp: |d| d.mvp.to_cols_array(),
+                },
+                CensusPass {
+                    draws: &color_draws,
+                    nclip: &color_nclip_marks,
+                    order: &color_order_marks,
+                    fx_start: fx_start.1,
+                    stage: self
+                        .battle_stage_color_mesh
+                        .and_then(|i| self.color_meshes.get(i))
+                        .and_then(|m| m.cpu_copy()),
+                    cpu: |d| d.mesh.cpu_copy(),
+                    mvp: |d| d.mvp.to_cols_array(),
+                },
+                frame_word,
+            ));
+            out
+        });
         redraw_present::stage_draw_marks(
             r,
             draws.len(),
@@ -407,7 +408,10 @@ impl PlayWindowApp {
                 &mut out,
                 &[&screen_prims, &light_prims],
             );
-            let _ = std::fs::write(path, out);
+            let _ = std::fs::write(
+                super::redraw_gpu_cost::battle_prims_diag_file(path, self.tick_no),
+                out,
+            );
         }
         if let Some(c) = gpu_cost.as_mut() {
             super::redraw_gpu_cost::price_screen_prims(c, &screen_prims);

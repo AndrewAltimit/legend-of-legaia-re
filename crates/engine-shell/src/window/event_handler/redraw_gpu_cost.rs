@@ -189,6 +189,35 @@ pub(in crate::window) fn battle_prims_diag_path() -> Option<&'static std::path::
         .as_deref()
 }
 
+/// Whether this battle frame's census is written: always, unless
+/// `LEGAIA_DIAG_BATTLE_PRIMS_TICKS=<tick>,..` names the ticks to keep.
+/// Read once.
+pub(in crate::window) fn battle_prims_diag_tick(tick: u64) -> bool {
+    static TICKS: std::sync::OnceLock<Option<Vec<u64>>> = std::sync::OnceLock::new();
+    TICKS
+        .get_or_init(|| {
+            std::env::var("LEGAIA_DIAG_BATTLE_PRIMS_TICKS")
+                .ok()
+                .map(|v| v.split(',').filter_map(|t| t.trim().parse().ok()).collect())
+        })
+        .as_ref()
+        .is_none_or(|ticks| ticks.contains(&tick))
+}
+
+/// The census file of one battle frame: the path, with a `{tick}` in it
+/// replaced by the frame's tick, so a film keeps one file a frame.
+pub(in crate::window) fn battle_prims_diag_file(
+    path: &std::path::Path,
+    tick: u64,
+) -> std::path::PathBuf {
+    let s = path.to_string_lossy();
+    if s.contains("{tick}") {
+        s.replace("{tick}", &format!("{tick:05}")).into()
+    } else {
+        path.to_path_buf()
+    }
+}
+
 /// What one pass of the frame holds for the primitive census: its draws,
 /// their NCLIP and `DRAW_ORDER_*` marks, the index the effect draws start
 /// at, and the backdrop's mesh.
