@@ -1809,6 +1809,8 @@ pub enum OptionRow {
     ActionMovement,
     ReduceFlashing,
     MasterVolume,
+    /// Every sound off (`OptionsState::muted`, the play window's `F2`).
+    Mute,
     MusicVolume,
     SfxVolume,
     MonoDownmix,
@@ -1848,7 +1850,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 63] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 64] = [
     (Some("Start here"), OptionRow::Preset),
     (None, OptionRow::Picture),
     (Some("Window"), OptionRow::Fullscreen),
@@ -1906,6 +1908,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 63] = [
     (None, OptionRow::DamageAp),
     (None, OptionRow::SeruCatchRate),
     (Some("Sound"), OptionRow::MasterVolume),
+    (None, OptionRow::Mute),
     (None, OptionRow::MusicVolume),
     (None, OptionRow::SfxVolume),
     (None, OptionRow::MonoDownmix),
@@ -2058,6 +2061,7 @@ impl OptionRow {
             Self::ActionMovement => "Action movement",
             Self::ReduceFlashing => "Reduce flashing",
             Self::MasterVolume => "Master volume",
+            Self::Mute => "Mute",
             Self::MusicVolume => "Music volume",
             Self::SfxVolume => "Sound effects volume",
             Self::MonoDownmix => "Mono output",
@@ -2199,6 +2203,10 @@ impl OptionRow {
                  them exactly as the original does."
             }
             Self::MasterVolume => "Overall output level, 0 to 100%; 100% is the full mix.",
+            Self::Mute => {
+                "Silence music, effects, voices and movies; the levels are kept for \
+                 when it is off. Remembered between games. In game: F2."
+            }
             Self::MusicVolume => "Music level, 0 to 10; 8 is the original mix.",
             Self::SfxVolume => "Sound effect level, 0 to 10; 8 is the original mix.",
             Self::StickDeadZone => {
@@ -2372,6 +2380,7 @@ impl OptionRow {
                 | Self::Retail
                 | Self::PsxRender
                 | Self::MasterVolume
+                | Self::Mute
                 | Self::MusicVolume
                 | Self::SfxVolume
                 | Self::MonoDownmix
@@ -2433,6 +2442,7 @@ impl OptionRow {
             Self::PreciseMovement => on_off(opts.precise_movement),
             Self::ReduceFlashing => on_off(opts.reduce_flashing),
             Self::MasterVolume => format!("{}%", opts.master_volume),
+            Self::Mute => on_off(opts.muted),
             Self::MusicVolume => opts.bgm_volume.to_string(),
             Self::SfxVolume => opts.sfx_volume.to_string(),
             Self::MonoDownmix => on_off(opts.downmix_mono),
@@ -2499,6 +2509,7 @@ impl OptionRow {
             | Self::Theme
             | Self::TimeOfDay
             | Self::MasterVolume
+            | Self::Mute
             | Self::MusicVolume
             | Self::SfxVolume
             | Self::MonoDownmix
@@ -2528,8 +2539,8 @@ impl OptionRow {
             H::Bloom => Self::Bloom,
             H::AmbientOcclusion => Self::AmbientOcclusion,
             H::TemporalAa => Self::TemporalAa,
+            H::AudioMute => Self::Mute,
             H::DiagRows
-            | H::AudioMute
             | H::DebugCamera
             | H::CheatMaxAp
             | H::CheatEncounters
@@ -2681,6 +2692,7 @@ impl OptionRow {
             Self::PreciseMovement => opts.precise_movement = o.precise_movement,
             Self::ReduceFlashing => opts.reduce_flashing = o.reduce_flashing,
             Self::MasterVolume => opts.master_volume = o.master_volume,
+            Self::Mute => opts.muted = o.muted,
             Self::MusicVolume => opts.bgm_volume = o.bgm_volume,
             Self::SfxVolume => opts.sfx_volume = o.sfx_volume,
             Self::MonoDownmix => opts.downmix_mono = o.downmix_mono,
@@ -2811,6 +2823,7 @@ impl OptionRow {
             }
             Self::MusicVolume => opts.bgm_volume = step(opts.bgm_volume),
             Self::SfxVolume => opts.sfx_volume = step(opts.sfx_volume),
+            Self::Mute => opts.muted ^= true,
             Self::MonoDownmix => opts.downmix_mono ^= true,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
             Self::StickDeadZone => opts.step_stick_dead_zone(dir),
@@ -4158,6 +4171,9 @@ mod tests {
             PreciseMovement => "play-precise-move",
             ReduceFlashing => "play-reduce-flashing",
             MasterVolume => "play-volume",
+            // The page's mute is the site's Sound button in its header
+            // (`audio-toggle.js`), which `set_audio_muted` keeps in step.
+            Mute => return None,
             MusicVolume => "play-bgm-volume",
             SfxVolume => "play-sfx-volume",
             MonoDownmix => "play-downmix-mono",

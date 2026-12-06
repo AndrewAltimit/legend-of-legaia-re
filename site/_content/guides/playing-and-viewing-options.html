@@ -151,13 +151,14 @@
     <thead><tr><th>Option</th><th>What it does</th><th>Default</th><th>Key in <code>legaia-options.toml</code></th></tr></thead>
     <tbody>
       <tr><td>Master volume</td><td>Overall output level, 0 to 100%; 100% is the full mix.</td><td>25%, a quarter of the full mix</td><td><code>master_volume</code></td></tr>
+      <tr><td>Mute</td><td>Silence music, effects, voices and movies; the levels are kept for when it is off. In game: <kbd>F2</kbd>.</td><td>off</td><td><code>muted</code></td></tr>
       <tr><td>Music volume</td><td>Music level, 0 to 10; 8 is the original mix.</td><td>8</td><td><code>bgm_volume</code></td></tr>
       <tr><td>Sound effects volume</td><td>Sound effect level, 0 to 10; 8 is the original mix.</td><td>8</td><td><code>sfx_volume</code></td></tr>
       <tr><td>Mono output</td><td>Mix everything, voices and movies included, down to one channel for a single speaker.</td><td>off</td><td><code>downmix_mono</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p><em>Mono output</em> is separate from the in-game Monaural setting. Monaural is the original's own mono mode, and it leaves voices and movies in stereo. <kbd>F2</kbd> mutes everything (<code>--no-audio</code> starts muted).</p>
+  <p><em>Mono output</em> is separate from the in-game Monaural setting. Monaural is the original's own mono mode, and it leaves voices and movies in stereo. <kbd>F2</kbd> mutes everything, the same switch as the <em>Mute</em> row, and is remembered between games (<code>--no-audio</code> starts with no audio at all).</p>
 
   <h4 id="opt-original">Original game</h4>
   <div class="table-wrap">

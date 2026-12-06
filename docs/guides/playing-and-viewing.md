@@ -335,6 +335,7 @@ applies.
 | Battle tuning | AP from damage (`--damage-ap`: 100 is the original, negative drains) | `launcher.toml` | - | 100 |
 | Battle tuning | Seru catch rate (`--seru-catch-rate`: Original or 10..100%) | `launcher.toml` | - | Original |
 | Sound | Master volume (overall output level, 0..100%) | `legaia-options.toml` | - | 25% |
+| Sound | Mute (every sound off, the levels kept; `F2` in game) | `legaia-options.toml` | - | off |
 | Sound | Music / sound effects volume (0..10, 8 = the original mix) | `legaia-options.toml` | - | 8 |
 | Sound | Mono output | `legaia-options.toml` | - | off |
 | Original game | Original ground culling (`retail_view_window`) | `legaia-options.toml` | - | on |
