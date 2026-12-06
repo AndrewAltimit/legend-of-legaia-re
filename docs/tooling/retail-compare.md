@@ -1692,7 +1692,7 @@ for a reason that is not a port defect:
 | Step | What is taken from the capture | Engine side / knob |
 |---|---|---|
 | [Enter the fight](#seeding-the-fight) | formation cell, present party, stage variant, keep-object-1 byte | `World::force_encounter`, `LEGAIA_BATTLE_STAGE=variant,keep` |
-| Hold a rolling HP readout | a prompt capture's party readout `+0x172` and bar-step accumulator `+0x10`, where they stand off the live HP | stood on at the capture tick, `LEGAIA_BATTLE_READOUT=slot:word:acc` |
+| [Hold a rolling HP readout](#a-rolling-readout-on-the-displayed-frame) | a prompt capture's party readout `+0x172` and bar-step accumulator `+0x10`, where they stand off the live HP | walked back to the displayed frame and stood on at the capture tick, `LEGAIA_BATTLE_READOUT=slot:word:acc` |
 | [Seat the capture's order](#the-seat-order-is-the-captures) | formation cells `0x8007BD0C[0..4]` as battle init left them | `EncounterState::seat_pin`, `LEGAIA_BATTLE_SEATS` |
 | [Pin the stream](#the-stream-at-the-entry) | nothing - the capture holds the stream at the capture, not at the entry | `LEGAIA_BATTLE_RNG_SEED`, `BATTLE_RNG_SEEDS`, `EncounterState::rng_hold` |
 | [Match the image child](#the-image-child-plays-the-same-fight) | - | `LEGAIA_BATTLE_SETTLE`, `LEGAIA_BATTLE_BARS`, `BootSession::fog_render_tick` |
@@ -1708,6 +1708,21 @@ for a reason that is not a port defect:
 | [Hold the last actor's shot](#the-shot-an-earlier-actor-left) | seat `ctx[+0x13]`, its category, target, style `ctx[+0xD]`, depth `ctx[+0x6D0]` | `RetailBattle::prior_framing`, `World::seat_prior_action_framing` |
 | [Take back rewards](#rewards-already-granted) | EXP share `gp+0xA04`, stat window, banner element `ctx[+0x26]` | `ungrant_results_rewards`, `ungrant_magic_level_up` |
 | [Place the phase](#placing-the-phase) | command-flow byte `ctx[+0x06]`, cursor `ctx[+0x07]`, seat `ctx[+0x13]` | `SeedPlan` |
+
+### A rolling readout on the displayed frame
+
+The bar step `FUN_80047430` moves a quarter of the accumulator `+0x10`,
+rounded away from zero, off both the readout `+0x172` and the accumulator
+each pass, so `+0x172 - +0x10` stays fixed through a roll and the roll walks
+back exactly: each earlier accumulator is the `a` with `a - q(a)` equal to
+the later one (of two such, the smaller). The frame on screen is the
+double buffer's two passes older than the RAM, and the seat lands ahead of
+the capture tick's own pass, which steps the bar once more before the frame
+is drawn, so the image child seats the readout three steps back
+(`battle_run::displayed_readout`). `battle_menu_rugi_barra_retail` holds
+Vahn's readout at `1604` with the accumulator at `-10`; its frame draws
+`1595`, the RAM's roll two steps back (`1595, -19` -> `1600, -14` ->
+`1604, -10`), where the readout stood on the RAM's words drew `1607`.
 
 ### Seeding the fight
 
