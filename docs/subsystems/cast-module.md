@@ -288,7 +288,10 @@ reference sits deep in the 7744-byte tick (`0x801F8460`) and the switch indexes
 a byte other than the phase. 0946 and 0953 enter at `0x801F69FC`, four words
 above the prologue, and their tick forms the table at `0x801F6ABC` /
 `0x801F6AC0` on `sltiu 9`. `crates/overlay-images/tests/slot_b_head_table_owners_real.rs`
-pins every table, its bound and its owner off the disc.
+pins every table, its bound and its owner off the disc, and that the layout parser's head
+(`slot_b_module::parse`) covers the whole stack. Six stacks part on one zero word (0917, 0930,
+0941, 0943, 0952, 0966), and the parser reads past it, so the bare byte account claims their
+later tables as `toc` too (220 bytes over the six).
 
 Of the 25 table-less images, 21 open on code (0926 on its
 bare `jr ra` stub) and four on an ASCII name (0907, 0924, 0927, 0957). These

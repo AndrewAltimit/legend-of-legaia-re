@@ -196,7 +196,8 @@ impl RecordSpan {
 pub struct SlotBLayout {
     /// Link base the offsets were resolved against.
     pub link_base: u32,
-    /// Leading run of in-image VA words, if the image heads with one.
+    /// Leading run of in-image VA words, if the image heads with one: every
+    /// stacked table, and the zero word that parts two of them.
     pub head_table: Option<Range<usize>>,
     /// Frame-matched function partition, ascending.
     pub functions: Vec<FramedFn>,
@@ -283,7 +284,9 @@ pub fn framed_functions(bytes: &[u8]) -> Vec<FramedFn> {
 }
 
 /// Leading run of words that are VAs inside the image, capped at the first
-/// framed function's prologue. `None` when word 0 is not such a VA.
+/// framed function's prologue, with the lone zero word between two stacked
+/// tables inside it (`docs/subsystems/cast-module.md`, "Which routine owns a
+/// head table varies"). `None` when word 0 is not such a VA.
 fn head_table(bytes: &[u8], link_base: u32, functions: &[FramedFn]) -> Option<Range<usize>> {
     let cap = functions
         .first()
@@ -291,13 +294,22 @@ fn head_table(bytes: &[u8], link_base: u32, functions: &[FramedFn]) -> Option<Ra
         .min(MAX_HEAD_TABLE_WORDS * 4)
         .min(bytes.len());
     let hi = link_base as u64 + bytes.len() as u64;
+    let is_va = |w: u32| w & 3 == 0 && u64::from(w) >= u64::from(link_base) && u64::from(w) < hi;
     let mut k = 0usize;
     while k + 4 <= cap {
         let w = rd_u32(bytes, k);
-        if w & 3 != 0 || u64::from(w) < u64::from(link_base) || u64::from(w) >= hi {
-            break;
+        if is_va(w) {
+            k += 4;
+            continue;
         }
-        k += 4;
+        // Stacked tables sit one zero word apart (PROT 0930's tick table,
+        // then its stager's at `0x801F6A58`): a lone zero word between two
+        // runs of VAs is the gap, not the head's end.
+        if k > 0 && w == 0 && k + 8 <= cap && is_va(rd_u32(bytes, k + 4)) {
+            k += 8;
+            continue;
+        }
+        break;
     }
     (k > 0).then_some(0..k)
 }
