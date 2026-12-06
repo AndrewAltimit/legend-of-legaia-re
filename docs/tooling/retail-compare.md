@@ -7647,6 +7647,25 @@ over and one made after it lands a pass late. The drive sets
 and the seed itself; the seed stores the pin over its roll after the draws
 (the `rand()` stream is unchanged).
 
+Only a capture that stands past its seed holds a roll to pin. One captured
+ahead of it (`0x00`, `0x0A`, `0x0B`, or the seed pass `0x0C`) holds the byte
+the previous action left, and its seed has not rolled yet, so the drive pins
+nothing and the replay keeps its own roll. A frame taken at such a gate is
+drawn before the seed either way; what the pin reached is a child that plays
+on past its gate, the audio comparison's cast rows. `evil_medallion_rage_battle`
+reads `0` at `0x0A`, and a Mednafen RAM film of the state shows retail's seed
+rolling `1` (the second of its two draws, `rand() % 4`, the per-pass discard
+`0x80046D2C` the first), which the replay draws too once its stream is seated
+on the gate's `rand()` word. Pinned to `0`, its Rage string framed half a
+turn from retail's camera: the case-6 / case-7 yaw read about `2700` in
+`0x1E` against retail's `640`, a monster stood behind the lens where retail
+has Noa, and the dispatcher's near reject (`FUN_8001ADA4`, view depth under
+`0xA1`) dropped other bodies than retail's. With the roll the replay's view
+depths follow each node's `+0x34` within a few hundred units and the near
+reject agrees on `36` of `37` sampled `0x1E..0x20` passes; `0x1F`'s frame
+steps read `17` frames, `66` vsyncs, `15` at step 4 against retail's `17`,
+`65`, `14`.
+
 A monster's strike takes the pin and the stamp on the same terms as a party
 member's action; a monster cast does not (its Magic arm stores `0` over the
 roll, and stamped across the cast states `battle_map01_lippian_kiss_of_death_mid_cast`
