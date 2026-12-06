@@ -438,6 +438,10 @@ const FOCUS: Role = Role::Hover;
 const ROW_FOCUS: Role = Role::FocusFill;
 const BUTTON: Role = Role::Raised;
 const PRIMARY_FOCUS: Role = Role::AccentFillFocus;
+/// The ring round the button with keyboard or controller focus: the blue
+/// Explorer rings its focused control in, a hue no fill uses. A gold ring
+/// read the same as the *Update* button's resting one beside it.
+const FOCUS_RING: Role = Role::Focus;
 const RULE: Role = Role::Rule;
 const KEY: Role = legaia_app_theme::chrome::KEY;
 
@@ -2407,11 +2411,13 @@ impl LauncherApp {
         // Ringed in gold even unfocused, so it stands out from the plain
         // buttons; a gold fill stays the focus's alone (beside a focused
         // *Play*, two filled buttons left no telling which held it). A
-        // failure rings and letters it in the warning colour.
+        // failure rings and letters it in the warning colour. Focused, it
+        // takes the focus ring every button does.
         let (bg, ink, ring) = match (failed, focused) {
-            (false, true) => (PRIMARY_FOCUS, ON_GOLD, GOLD),
+            (false, true) => (PRIMARY_FOCUS, ON_GOLD, FOCUS_RING),
             (false, false) => (BUTTON, GOLD, GOLD),
-            (true, f) => (if f { FOCUS } else { BUTTON }, WARN, WARN),
+            (true, true) => (FOCUS, WARN, FOCUS_RING),
+            (true, false) => (BUTTON, WARN, WARN),
         };
         c.rect(r, bg);
         c.outline(r, ring);
@@ -3566,7 +3572,7 @@ impl LauncherApp {
             };
             c.rect(r, bg);
             if focused {
-                c.outline(r, GOLD);
+                c.outline(r, FOCUS_RING);
             }
             let label = match item {
                 Item::Play => "Play",

@@ -61,7 +61,9 @@ arrives in the launcher as if it were dropped on its window.
 The launcher is one screen: a disc card at the top, the actions on the left
 (*Play*, *Play online*, *Choose disc...* / *Change disc...*, *Mods...*,
 *Controls*, *Recent*, *Saves folder*, *Quit*) with a help box under them that explains whatever is
-focused, and the options on the right. The header's right side carries the
+focused, and the options on the right. The button with the keyboard or
+controller focus wears a blue ring, the focus ring Legaia Explorer draws, so it
+never reads as the gold of the primary button or of the *Update* button. The header's right side carries the
 version and, under it, the keys that work the screen (*Arrows, Enter, Tab,
 Esc*), on a line no help text can push out. Once a disc validates, the screen is
 lettered in the game's own dialog font, read from that disc. It is drawn in
