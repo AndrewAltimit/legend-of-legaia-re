@@ -41,8 +41,9 @@ const POOL_STRIDE: u32 = 0xD8;
 const POOL_SLOTS: u32 = 136;
 /// The mark the actor-list walk raises on a halted node.
 const MARKED: u32 = 0x0200_0000;
-/// The steps a pass can take (`0x2BC` and longer read `4`).
-const STEPS: std::ops::RangeInclusive<i32> = 1..=4;
+/// The longest walk one task runs between its arm and its successor's, in
+/// vsyncs: a pass and a stale pass after it, at step `4` each.
+const MAX_WALK: i32 = 8;
 
 /// One walker task out of the pool: the table it copied at `+0x80` (signed
 /// increments, endpoints) in the builder's record order - pitch, yaw, roll,
@@ -140,15 +141,20 @@ fn tasks(ram: &[u8], ctx: u32) -> Vec<Task> {
 /// cannot name it (a pass that landed it). `None` where the chain breaks:
 /// no live task, or a pass back whose predecessor is missing or ambiguous.
 ///
-/// Pass `n` back ran task `S`; the task before it is the dead one whose
-/// angles stand where `S` set out from (`angle_before`), and its step is the
-/// one that makes them meet. An angle `S` landed only bounds its predecessor
-/// (within one step of the endpoint); where that leaves several steps or
-/// tasks, the step is the frame history's and the task the one armed on the
-/// same divisor. The oldest pass back may have no predecessor left (its slot
-/// handed out again): its angles come off its own arc on the history's step,
-/// whether or not that pass re-armed it (the Done arm's pass before walks the
-/// strike band's stale increments).
+/// Task `S` walked some vsyncs since it set out; the task before it is the
+/// dead one whose angles stand where `S` set out from (`angle_before`), and
+/// the vsyncs are the ones that make them meet. They span one pass, or a pass
+/// and the stale pass after it that re-armed nothing (the `0x2A` terminator,
+/// `0x801E4774..0x801E479C`), so a walk ends on a pass boundary of the lag or
+/// runs past it, and where the displayed pass falls inside it the pose is the
+/// arm walked on by what `S` ran before the lag. An angle `S` landed only
+/// bounds its predecessor (within its walk); there the walk is the frame
+/// history's pass, and a cut (`d = 1`, every increment its whole gap) names
+/// every word it set out from. Of several predecessors the nearest walk wins,
+/// then the task armed on the same divisor. The oldest pass back may have no
+/// predecessor left (its slot handed out again): its angles come off its own
+/// arc on the history's step, whether or not that pass re-armed it (the Done
+/// arm's pass before walks the strike band's stale increments).
 pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[Option<i32>; 9]> {
     let all = tasks(ram, ctx);
     let rec = |k: u32| {
@@ -182,80 +188,136 @@ pub(super) fn displayed_raw_pose(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<[
         return None;
     }
     let dead: Vec<&Task> = all.iter().filter(|t| **t != task).collect();
-    for n in 0..steps.len() {
-        let history = i32::from(steps[n].max(1));
-        // The pose before `task`'s pass at `step`.
-        let before = |task: &Task, pose: &[Option<i32>; 9], step: i32| {
-            let mut b = [None; 9];
-            b[0] = task.angle_before(0, step);
-            b[1] = task.angle_before(1, step);
-            for k in 3..9 {
-                b[k] = pose[k].and_then(|p| {
-                    // A word on its endpoint may have landed there.
-                    (task.inc[k] == 0 || (p as i16) != (task.end[k] as i16))
-                        .then(|| p - step * task.inc[k])
-                });
+    let steps: Vec<i32> = steps.iter().map(|&s| i32::from(s.max(1))).collect();
+    // The pose before `task` walked `t` vsyncs.
+    let before = |task: &Task, pose: &[Option<i32>; 9], t: i32| {
+        let mut b = [None; 9];
+        b[0] = task.angle_before(0, t);
+        b[1] = task.angle_before(1, t);
+        for k in 3..9 {
+            b[k] = pose[k].and_then(|p| {
+                // A word on its endpoint may have landed there.
+                (task.inc[k] == 0 || (p as i16) != (task.end[k] as i16))
+                    .then(|| p - t * task.inc[k])
+            });
+        }
+        b
+    };
+    // An angle the task landed: its predecessor stood within its walk.
+    let lands_from = |task: &Task, prior: &Task, t: i32| {
+        (0..2).all(|k| {
+            if task.inc[k] == 0 || task.arc[k] != 0 {
+                return true;
             }
-            b
-        };
-        // An angle the pass landed: its predecessor stood within a step.
-        let lands_from = |task: &Task, prior: &Task, step: i32| {
-            (0..2).all(|k| {
-                if task.inc[k] == 0 || task.arc[k] != 0 {
-                    return true;
-                }
-                let gap = (task.end[k] - prior.angle_after(k) + 2048).rem_euclid(4096) - 2048;
-                gap.signum() == task.inc[k].signum() && gap.abs() <= step * task.inc[k].abs()
-            })
-        };
+            let gap = (task.end[k] - prior.angle_after(k) + 2048).rem_euclid(4096) - 2048;
+            gap.signum() == task.inc[k].signum() && gap.abs() <= t * task.inc[k].abs()
+        })
+    };
+    let mut consumed = 0;
+    while consumed < steps.len() {
+        // The vsyncs the display lag still walks back.
+        let rest: i32 = steps[consumed..].iter().sum();
+        // Every predecessor and the vsyncs `task` walked since it set out
+        // from where that predecessor left the angles: one pass, or a stale
+        // pass after it that re-armed nothing (the `0x2A` terminator).
         let mut found: Vec<(i32, &Task, [Option<i32>; 9])> = Vec::new();
-        for step in STEPS {
-            let b = before(&task, &pose, step);
-            if task.divisors(&b).is_none() {
-                continue;
-            }
+        for t in 1..=MAX_WALK {
+            let b0 = before(&task, &pose, t);
             for &prior in &dead {
                 if *prior == task {
                     continue;
                 }
-                let meets = (0..2).all(|k| b[k].is_none_or(|a| prior.angle_after(k) == a));
-                if meets && lands_from(&task, prior, step) {
-                    let mut b = b;
-                    b[0] = Some(prior.angle_after(0));
-                    b[1] = Some(prior.angle_after(1));
-                    found.push((step, prior, b));
+                let meets = (0..2).all(|k| b0[k].is_none_or(|a| prior.angle_after(k) == a));
+                if !meets || !lands_from(&task, prior, t) {
+                    continue;
                 }
+                let mut b = b0;
+                b[0] = Some(prior.angle_after(0));
+                b[1] = Some(prior.angle_after(1));
+                let Some(d) = task.divisors(&b) else { continue };
+                // A cut (`d = 1`, every increment its whole gap) names the
+                // words it landed too.
+                if d.1 == 1 {
+                    for (k, w) in b.iter_mut().enumerate().skip(3) {
+                        *w = w.or(Some(task.end[k] - task.inc[k]));
+                    }
+                }
+                found.push((t, prior, b));
             }
         }
-        // Several steps meet only where the angles landed: the history's.
-        if found.iter().any(|f| f.0 != found[0].0) {
-            found.retain(|f| f.0 == history);
+        // A task that landed its angles meets its predecessor at any walk
+        // long enough: the history's pass.
+        let landed = (0..2).any(|k| task.inc[k] != 0 && task.arc[k] == 0);
+        if landed {
+            found.retain(|f| f.0 == steps[consumed]);
         }
-        // Several tasks: the one the same arm re-armed (a shared divisor).
-        let distinct =
-            |found: &[(i32, &Task, [Option<i32>; 9])]| found.iter().any(|f| f.1 != found[0].1);
-        if distinct(&found) {
-            let older = steps.get(n + 1).map_or(history, |&s| i32::from(s.max(1)));
-            found.retain(|(step, prior, b)| {
-                let (Some(own), Some(theirs)) = (
-                    task.divisors(&before(&task, &pose, *step)),
-                    // The prior's own arm, one more pass back.
-                    prior.divisors(&before(prior, b, older)),
-                ) else {
+        // A walk ends on a pass boundary of the lag, or past it.
+        let bounds: Vec<i32> = steps[consumed..]
+            .iter()
+            .scan(0, |acc, &s| {
+                *acc += s;
+                Some(*acc)
+            })
+            .collect();
+        found.retain(|f| f.0 >= rest || bounds.contains(&f.0));
+        // The nearest predecessor: older tasks stand further back on the walk.
+        if let Some(t) = found.iter().map(|f| f.0).min() {
+            found.retain(|f| f.0 == t);
+        }
+        // Several tasks: the one the same arm armed (a shared divisor).
+        if found.iter().any(|f| f.1 != found[0].1) {
+            let older = steps.get(consumed + 1).copied().unwrap_or(steps[consumed]);
+            found.retain(|(_, prior, b)| {
+                let (Some(own), Some(theirs)) =
+                    (task.divisors(b), prior.divisors(&before(prior, b, older)))
+                else {
                     return false;
                 };
                 theirs.0.max(own.0) <= theirs.1.min(own.1)
             });
         }
-        match found.first() {
-            Some(&(_, prior, b)) if !distinct(&found) => {
-                pose = b;
-                task = *prior;
-            }
+        let Some(&(t, prior, b)) = found.first() else {
             // The oldest pass back with its predecessor gone: its own arcs.
-            None if n + 1 == steps.len() => return Some(before(&task, &pose, history)),
-            _ => return None,
+            return (consumed + 1 == steps.len()).then(|| before(&task, &pose, rest));
+        };
+        if t >= rest {
+            // The displayed pass is inside this task's walk: its arm, walked
+            // on by what it ran before the lag. Every predecessor left must
+            // agree on it.
+            let shown = |b: &[Option<i32>; 9]| {
+                let mut out = before(&task, &pose, rest);
+                for k in 0..2 {
+                    out[k] = b[k].map(|a| (a + task.inc[k] * (t - rest)).rem_euclid(4096));
+                }
+                for k in 3..9 {
+                    if out[k].is_none() && t == rest {
+                        out[k] = b[k];
+                    }
+                }
+                out
+            };
+            let out = shown(&b);
+            if !found.iter().all(|f| shown(&f.2) == out) {
+                return None;
+            }
+            return Some(out);
         }
+        if found.iter().any(|f| f.1 != prior) {
+            return None;
+        }
+        // The task's walk must end on a pass boundary of the lag.
+        let mut walked = 0;
+        let mut passes = 0;
+        while walked < t && consumed + passes < steps.len() {
+            walked += steps[consumed + passes];
+            passes += 1;
+        }
+        if walked != t {
+            return None;
+        }
+        consumed += passes;
+        pose = b;
+        task = *prior;
     }
     Some(pose)
 }

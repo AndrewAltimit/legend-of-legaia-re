@@ -470,6 +470,13 @@ impl RetailBattle {
         if self.cam_style != 0 || accum != 8 * u16::from(step) {
             return None;
         }
+        // The walker tasks name the displayed pose outright: the cut's own
+        // increments say where the terminator pass left the camera, and the
+        // case-6 task it walked names its increments and their signs
+        // (`walker_tasks`), with no root or side to choose.
+        if self.displayed_cam_chained {
+            return Some(self.displayed_cam_live);
+        }
         let [_, pass_n, pass_n1, pass_n2] = [0, 1, 2, 3].map(|i| i32::from(self.recent_steps[i]));
         let (s1, s2) = (pass_n1, pass_n2);
         let drift = |s: i32| (s * 4 / 3).max(1);

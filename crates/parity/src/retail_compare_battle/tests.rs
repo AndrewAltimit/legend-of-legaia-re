@@ -4433,3 +4433,92 @@ fn the_walker_tasks_name_the_displayed_pose() {
     );
     assert_eq!(walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]), None);
 }
+
+/// `battle_korb2_aluru_cannon_mid_cast`: the RAM's pass cut onto Aluru
+/// Cannon's shot (`d = 1`, every increment its whole gap), so it set out from
+/// yaw `3825`, pitch `3`, where the case-6 task left them. That task walked
+/// seven vsyncs from where the task before it left the yaw (`3699`): the
+/// pass that armed it and the `0x2A` terminator pass after it, which arms
+/// nothing. The frame on screen stands a step-`4` pass into that walk back:
+/// yaw `3753`, focus x `-496` (the root that reads `.999`; the ease's inverse
+/// took `3757`).
+#[test]
+fn the_walker_tasks_walk_a_cut_and_a_stale_pass() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let live: [(i16, i16); 9] = [
+        (-19, 4080),
+        (16, 3841),
+        (0, 0),
+        (0, 0),
+        (-507, 768),
+        (79, 4915),
+        (10, -474),
+        (0, 0),
+        (-96, -978),
+    ];
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B790, 4080);
+    put16(&mut ram, 0x8007_B792, 3841);
+    put32(&mut ram, 0x8008_40BC, 768);
+    put32(&mut ram, 0x8008_40C0, 4915);
+    put32(&mut ram, 0x8008_9118, (-474i32) as u32);
+    put32(&mut ram, 0x8008_9120, (-978i32) as u32);
+    put_walker_task(&mut ram, ctx, 60, false, live, [0, 0, 0]);
+    put_walker_task(
+        &mut ram,
+        ctx,
+        50,
+        true,
+        [
+            (-1, 0),
+            (18, 3909),
+            (0, 0),
+            (0, 0),
+            (3, 1280),
+            (17, 4915),
+            (3, -474),
+            (0, 0),
+            (-20, -978),
+        ],
+        [3, 84, 0],
+    );
+    put_walker_task(
+        &mut ram,
+        ctx,
+        70,
+        true,
+        [
+            (-2, 0),
+            (24, 3905),
+            (0, 0),
+            (0, 0),
+            (4, 1280),
+            (23, 4915),
+            (4, -474),
+            (0, 0),
+            (-27, -978),
+        ],
+        [10, 206, 0],
+    );
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[4, 4]).expect("a chain");
+    assert_eq!(
+        pose,
+        [
+            Some(7),
+            Some(3753),
+            None,
+            Some(0),
+            Some(1263),
+            Some(4768),
+            Some(-496),
+            Some(0),
+            Some(-802)
+        ]
+    );
+}
