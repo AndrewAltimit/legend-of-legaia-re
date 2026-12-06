@@ -65,6 +65,12 @@ impl World {
         // `12` and engages on `14` on retail.
         // REF: FUN_801D01B0, FUN_801CFE4C, FUN_801CFC40
         let probed = std::mem::take(&mut self.locomotion.walk_probe_from);
+        // The touch post sits behind the same touch hold as the interact
+        // probe (`0x801D07EC..0x801D07FC` branch past both): a door walked
+        // into in the half second after a talk's last page is not touched.
+        if self.dialog.touch_hold != 0 {
+            return;
+        }
         let mut points: Vec<(i32, i32)> = vec![(px as i32, pz as i32)];
         for dir in Self::dirs_of_bits(self.locomotion.last_move_dir_bits) {
             let (fx, fz) = probed[dir].unwrap_or((px, pz));

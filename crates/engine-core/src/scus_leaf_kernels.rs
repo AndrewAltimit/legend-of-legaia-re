@@ -44,5 +44,7 @@ impl crate::world::World {
         // script authors no op `4C 49` eases toward zero, not toward the
         // offset the last scene asked for.
         self.camera.scene_offset = 0;
+        // `sb zero,0x62(v0)` at `0x8003A0B4`: the touch hold.
+        self.dialog.touch_hold = 0;
     }
 }

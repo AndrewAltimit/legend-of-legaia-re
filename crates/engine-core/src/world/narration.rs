@@ -1423,6 +1423,7 @@ impl World {
         }
         if closed {
             let held = HeldBox::after_press(&panel, post_page_byte(&panel));
+            self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
             if held.collapses {
                 self.dialog.pager_rest.collapse();
             }
@@ -1528,6 +1529,7 @@ impl World {
             } else if panel.is_done() {
                 tl.pc = panel.pc;
                 let held = HeldBox::after_press(panel, post_page_byte(panel));
+                self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                 if held.collapses {
                     self.dialog.pager_rest.collapse();
                 }
@@ -1542,6 +1544,7 @@ impl World {
                 if panel.is_done() {
                     tl.pc = panel.pc;
                     let held = HeldBox::after_press(panel, post_page_byte(panel));
+                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                     if held.collapses {
                         self.dialog.pager_rest.collapse();
                     }

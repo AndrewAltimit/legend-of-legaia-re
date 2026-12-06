@@ -182,6 +182,7 @@ impl World {
                     id.pc = legaia_mes::dialog_box::shown_text_end(&panel.bytes, panel.pc);
                     let post = panel.bytes.get(id.pc).map(|b| b & 0x7F);
                     let held = HeldBox::after_press(panel, post);
+                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                     if held.collapses {
                         self.dialog.pager_rest.collapse();
                     }
@@ -200,6 +201,7 @@ impl World {
                         id.pc = legaia_mes::dialog_box::shown_text_end(&panel.bytes, panel.pc);
                         let post = panel.bytes.get(id.pc).map(|b| b & 0x7F);
                         let held = HeldBox::after_press(panel, post);
+                        self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                         if held.collapses {
                             self.dialog.pager_rest.collapse();
                         }

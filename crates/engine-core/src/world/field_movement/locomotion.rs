@@ -3,6 +3,16 @@
 use super::*;
 
 impl World {
+    /// Take one frame's delta off the touch hold
+    /// ([`legaia_engine_field::dialog_state::DialogState::touch_hold`]),
+    /// floored at `0`: `lbu a0,0x7f(s0)` (the frame step) and the
+    /// `sltu` / `subu` / `sb zero` arms at `0x801D1670..0x801D1690`.
+    ///
+    /// PORT: FUN_801D1344 (`0x801D1668..0x801D1690`)
+    pub(crate) fn drain_touch_hold(&mut self, delta: u8) {
+        self.dialog.touch_hold = self.dialog.touch_hold.saturating_sub(delta);
+    }
+
     /// Decode this frame's held d-pad into a camera-relative movement
     /// direction and an 8-direction heading angle. Returns
     /// `(dir_bits, heading)` where `dir_bits` uses the retail post-remap
@@ -191,6 +201,10 @@ impl World {
             &mut self.locomotion.warp,
             ratio,
         );
+        // Then the touch hold a talk's shown text left (`*(DAT_801C6EA4) +
+        // 0x62`, `0x801D1668..0x801D1690`), by the same delta and on the
+        // same frames, engaged or not.
+        self.drain_touch_hold(ratio);
         // BOTH dialogue channels, through the shared predicate. The ordinary
         // NPC talk runs the field-VM inline runner, which holds a box open
         // without a `current_dialog` whenever the record selects its segment

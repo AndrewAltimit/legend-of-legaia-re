@@ -623,6 +623,7 @@ impl World {
             &mut self.locomotion.warp,
             self.move_vm.ramp_ratio.max(1),
         );
+        self.drain_touch_hold(self.move_vm.ramp_ratio.max(1));
         if self.dialogue_owns_input() {
             return;
         }
@@ -1672,8 +1673,13 @@ impl World {
             }
             return;
         }
-        // Otherwise a confirm press next to a talkable NPC opens its dialogue.
-        if self.world_map.player_walking || !self.input.just_pressed(input::PadButton::Cross) {
+        // Otherwise a confirm press next to a talkable NPC opens its dialogue,
+        // once the touch hold a talk's last page left has drained (the
+        // overworld's controller tests it as the field's does, `0x801CAFD4`).
+        if self.world_map.player_walking
+            || self.dialog.touch_hold != 0
+            || !self.input.just_pressed(input::PadButton::Cross)
+        {
             return;
         }
         // A placement whose interaction record the field-VM dialogue runner
