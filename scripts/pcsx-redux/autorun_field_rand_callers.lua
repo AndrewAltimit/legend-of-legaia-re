@@ -13,9 +13,10 @@
 -- Env: LEGAIA_SSTATE, LEGAIA_FRAMES, LEGAIA_OUT_DIR; LEGAIA_PAD_SCRIPT holds
 -- `A-B:BTN` spans in vsyncs from the load (the walk film's spans), so a
 -- state can be read under the same pad its film replays; LEGAIA_CTX_LOG=1
--- also writes contexts.csv (`vsync,node,tick,id,flags,base,pc,wait,cursor`:
+-- also writes contexts.csv (`vsync,node,tick,id,flags,base,pc,wait,cursor,cursor8b,mailbox`:
 -- every actor-list node with its tick `+0x0C`, id `+0x50`, flags `+0x10`,
--- record base `+0x90`, PC `+0x9E`, wait `+0x54` and stream cursor `+0x84`),
+-- record base `+0x90`, PC `+0x9E`, wait `+0x54`, stream cursor `+0x84`,
+-- stream wait cursor `+0x8B` and the touch mailbox `DAT_80073F1C`),
 -- the record each context stands on a vsync at a time.
 -- Output: rand_callers.csv (`vsync,ra,draws,seed`, one row per caller per
 -- vsync that drew) and fog_pool.csv (`vsync,live,cap,recs`: the fog pool's
@@ -103,7 +104,7 @@ end
 local ctx_fh = nil
 if probe.getenv("LEGAIA_CTX_LOG", "") ~= "" then
     ctx_fh = assert(io.open(probe.out_path("contexts.csv"), "w"))
-    ctx_fh:write("vsync,node,tick,id,flags,base,pc,wait,cursor\n")
+    ctx_fh:write("vsync,node,tick,id,flags,base,pc,wait,cursor,cursor8b,mailbox\n")
 end
 local function log_contexts(el)
     if ctx_fh == nil then return end
@@ -113,10 +114,10 @@ local function log_contexts(el)
         local n = 0
         while p ~= nil and probe.in_ram(p) and n < 256 and not seen[p] do
             seen[p] = true
-            ctx_fh:write(string.format("%d,%08X,%08X,%d,%08X,%08X,%d,%d,%d\n", el, p,
+            ctx_fh:write(string.format("%d,%08X,%08X,%d,%08X,%08X,%d,%d,%d,%d,%08X\n", el, p,
                 probe.read_u32(p + 0x0C), probe.read_u16(p + 0x50), probe.read_u32(p + 0x10),
                 probe.read_u32(p + 0x90), s16(probe.read_u16(p + 0x9E)), s16(probe.read_u16(p + 0x54)),
-                probe.read_u16(p + 0x84)))
+                probe.read_u16(p + 0x84), probe.read_u8(p + 0x8B), probe.read_u32(0x80073F1C)))
             p = probe.read_u32(p)
             n = n + 1
         end

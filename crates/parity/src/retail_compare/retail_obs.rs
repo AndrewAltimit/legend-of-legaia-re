@@ -398,6 +398,12 @@ pub struct RetailObs {
     /// saved on it ([`retail_talk_facing_save`]), which the walk film seats
     /// so the talk's end restores it.
     pub talk_facing_save: Option<(u16, u16)>,
+    /// The touch mailbox `DAT_80073F1C` the state holds posted (the posted
+    /// actor's `+0x50`), which the walk film seats on that placement's
+    /// stream ([`World::seed_ambient_touch_mailbox`]).
+    ///
+    /// [`World::seed_ambient_touch_mailbox`]: legaia_engine_core::world::World::seed_ambient_touch_mailbox
+    pub touch_mailbox: Option<u16>,
     /// The touch hold the state holds ([`retail_touch_hold`]), which the
     /// walk film seats so a press in its tail talks to no one.
     pub touch_hold: u8,
@@ -754,6 +760,14 @@ impl RetailObs {
             } else {
                 None
             },
+            touch_mailbox: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                match game_anchors::u32_at(ram, 0x8007_3F1C) {
+                    0xFF => None,
+                    id => u16::try_from(id).ok(),
+                }
+            } else {
+                None
+            },
             touch_hold: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_touch_hold(ram)
             } else {
@@ -989,6 +1003,13 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     }
     if let Some((flat, heading)) = retail.talk_facing_save {
         world.seed_talk_facing_save(flat, heading);
+    }
+    // The touch mailbox a post before the state left pending. A harness
+    // seat; `LEGAIA_RC_NO_MAILBOX_SEAT=1` keeps the seed's empty slot.
+    if let Some(flat) = retail.touch_mailbox
+        && std::env::var_os("LEGAIA_RC_NO_MAILBOX_SEAT").is_none()
+    {
+        world.seed_ambient_touch_mailbox(flat);
     }
     // The touch hold a talk's last page left, as far drained as retail's.
     // A harness seat; `LEGAIA_RC_NO_TOUCH_HOLD_SEAT=1` keeps the seed's.
