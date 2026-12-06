@@ -190,6 +190,7 @@ impl MenuRuntime {
         self.shop_session = Some(session);
         self.shop_slides.reset();
         self.shop_age = 0;
+        self.shop_close_resumed = false;
         self.trade_session = None;
         self.recipient_session = None;
         self.ctx.state = MenuState::ShopMenu.as_byte();
@@ -242,7 +243,19 @@ impl MenuRuntime {
     /// neutral pad, so NPCs kept walking and scene programs kept running
     /// behind the buy list.
     pub fn suspends_field(&self) -> bool {
-        self.prize_session.is_some() || self.is_open()
+        self.prize_session.is_some() || (self.is_open() && !self.field_resumed_under_close())
+    }
+
+    /// `true` once a shop close's field-reload hold has run out while the
+    /// menu still stands on its closing beats: retail is back in mode `3`
+    /// with the screen still black ([`SHOP_LOAD_HOLD_CLOSE`]), so the field
+    /// ticks and nothing of it draws.
+    pub fn field_resumed_under_close(&self) -> bool {
+        self.shop_close_resumed
+            && matches!(
+                MenuState::from_byte(self.ctx.state),
+                Some(MenuState::Closing | MenuState::Deactivate)
+            )
     }
 
     /// `true` while the screen behind the menu is **black** rather than the
@@ -253,7 +266,8 @@ impl MenuRuntime {
     /// open, then every shop screen sits on black). Hosts skip the 3D pass
     /// and clear black while this holds.
     pub fn covers_field(&self) -> bool {
-        self.suspends_field() && self.shop_fade_level().is_none()
+        (self.suspends_field() || self.field_resumed_under_close())
+            && self.shop_fade_level().is_none()
     }
 
     /// While a shop or the prize counter is opening, how far the field has
@@ -288,6 +302,7 @@ impl MenuRuntime {
     ) {
         self.prize_session = Some(session);
         self.shop_age = 0;
+        self.shop_close_resumed = false;
     }
 
     /// Raw state byte of the underlying [`MenuCtx`].

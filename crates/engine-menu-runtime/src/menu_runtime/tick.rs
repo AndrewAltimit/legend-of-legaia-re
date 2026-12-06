@@ -72,6 +72,7 @@ impl MenuRuntime {
         }
         if self.shop_reload_left > 0 {
             self.shop_reload_left -= 1;
+            self.shop_close_resumed = self.shop_reload_left == 0;
             self.ui_cue = None;
             return MenuTickEvent::Stepped;
         }
@@ -155,6 +156,9 @@ impl MenuRuntime {
             point_card_toast: &mut self.point_card_toast,
         };
         step(&mut host, &mut self.ctx, input);
+        if MenuState::from_byte(self.ctx.state) == Some(MenuState::Closed) {
+            self.shop_close_resumed = false;
+        }
         // The shop teardown beat is over (its windows have slid out): the
         // session goes now, not on the beat's entry.
         if list_state_before == Some(MenuState::ShopExit)
