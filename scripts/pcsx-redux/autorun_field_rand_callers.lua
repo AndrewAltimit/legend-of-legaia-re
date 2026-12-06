@@ -106,24 +106,41 @@ if probe.getenv("LEGAIA_CTX_LOG", "") ~= "" then
     ctx_fh = assert(io.open(probe.out_path("contexts.csv"), "w"))
     ctx_fh:write("vsync,node,tick,id,flags,base,pc,wait,cursor,cursor8b,mailbox\n")
 end
-local function log_contexts(el)
-    if ctx_fh == nil then return end
+-- LEGAIA_CTX_PASS=1: passes.csv, the same rows taken as each game frame's
+-- actor walk starts (FUN_8002519C entered on list 0, `a0` the head node
+-- `*0x8007C34C`), keyed `vsync.pass`.
+-- A vsync sample can land inside a pass that spans the interrupt; a pass row
+-- is whole, so it dates a record's release against the mover's last step.
+local pass_fh, pass_n = nil, 0
+if probe.getenv("LEGAIA_CTX_PASS", "") ~= "" then
+    pass_fh = assert(io.open(probe.out_path("passes.csv"), "w"))
+    pass_fh:write("vsync_pass,node,tick,id,flags,base,pc,wait,cursor,cursor8b,mailbox,c9c,step\n")
+end
+
+local function log_contexts(el, fh_out)
+    local out = fh_out or ctx_fh
+    if out == nil then return end
     local seen = {}
     for k = 0, 8 do
         local p = probe.read_u32(0x8007C34C + 4 * k)
         local n = 0
         while p ~= nil and probe.in_ram(p) and n < 256 and not seen[p] do
             seen[p] = true
-            ctx_fh:write(string.format("%d,%08X,%08X,%d,%08X,%08X,%d,%d,%d,%d,%08X\n", el, p,
+            local extra = ""
+            if out == pass_fh then
+                extra = string.format(",%d,%d", s16(probe.read_u16(p + 0x9C)), probe.read_scratch_u8(0x393))
+            end
+            out:write(string.format("%s,%08X,%08X,%d,%08X,%08X,%d,%d,%d,%d,%08X%s\n", el, p,
                 probe.read_u32(p + 0x0C), probe.read_u16(p + 0x50), probe.read_u32(p + 0x10),
                 probe.read_u32(p + 0x90), s16(probe.read_u16(p + 0x9E)), s16(probe.read_u16(p + 0x54)),
-                probe.read_u16(p + 0x84), probe.read_u8(p + 0x8B), probe.read_u32(0x80073F1C)))
+                probe.read_u16(p + 0x84), probe.read_u8(p + 0x8B), probe.read_u32(0x80073F1C), extra))
             p = probe.read_u32(p)
             n = n + 1
         end
     end
-    ctx_fh:flush()
+    out:flush()
 end
+
 
 probe.run({
     sstate = SSTATE,
@@ -140,6 +157,16 @@ probe.run({
             end
             counts[ra] = counts[ra] + 1
         end)
+        if pass_fh ~= nil then
+            probe.arm_breakpoint(0x8002519C, "Exec", 4, "actor_walk", function()
+                local a0 = PCSX.getRegisters().GPR.n.a0
+                if a0 < 0 then a0 = a0 + 0x100000000 end
+                if a0 == probe.read_u32(0x8007C34C) then
+                    pass_n = pass_n + 1
+                    log_contexts(string.format("%d.%d", vsync_now, pass_n), pass_fh)
+                end
+            end)
+        end
         probe.arm_breakpoint(SPAWNER, "Exec", 4, "fog_spawner", function()
             local g = PCSX.getRegisters().GPR.n
             spawn_fh:write(string.format("%d,%d,%d,%s,%s\n", vsync_now, g.a0, g.a1, box(), view_window()))
