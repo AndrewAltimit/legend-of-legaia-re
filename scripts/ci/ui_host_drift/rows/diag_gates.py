@@ -171,6 +171,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "additive": False,
         "note": "battle frame-step experiment: a console's CPU scale over a census-priced pass on a non-PCSX-Redux timing; draws nothing",
     },
+    {
+        "env": "LEGAIA_DIAG_S17_NO_RING_SEAT",
+        "additive": False,
+        "note": "retail-compare A/B: hold the acting party seat off the ring's displayed pair unless a swing recommitted; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S17_NO_PASS_TO_COME",
+        "additive": False,
+        "note": "retail-compare A/B: count a pass-to-come history entry in the replay's step run; draws nothing",
+    },
 ]
 
 
