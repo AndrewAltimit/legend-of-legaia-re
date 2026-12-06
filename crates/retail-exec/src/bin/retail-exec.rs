@@ -148,7 +148,10 @@ enum Cmd {
         /// `parts` (every unit of each frame, its own cycles), `reached`
         /// (every routine a frame reaches, inclusive), `series` (those per
         /// frame with the pool's live children), `walker`, `prims`,
-        /// `groups`, `groupcsv`, `bodies`, `builds`, `spans`.
+        /// `groups`, `groupcsv`, `bodies`, `builds`, `spans`; `console`
+        /// (each pass's CPU window on PCSX-Redux's clock and a console's) and
+        /// `irq` (the same with the vblank interrupt taken, each interrupt's
+        /// cycles and the calls it reached).
         #[arg(long, default_value = "reached")]
         mode: String,
     },
@@ -478,6 +481,86 @@ fn main() -> Result<()> {
 fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
     use psx_retail_exec::battle_cost as bc;
     match mode {
+        "console" | "irq" => {
+            // Each pass's CPU window, from the frame end's `VSync(n)` return
+            // (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), on
+            // PCSX-Redux's clock and on a console's (`console_clock`),
+            // interrupts out. The pass ahead of the first window is run out.
+            const OPEN: u32 = 0x8001_71C8;
+            const CLOSE: u32 = 0x8001_74CC;
+            let irq = mode == "irq";
+            let mut run = FrameRunner::with_routines(s, &[]);
+            if irq {
+                run.take_interrupts();
+            }
+            let mut pc = s.pc;
+            for (halt, what) in [(CLOSE, "close"), (OPEN, "open")] {
+                if run.cpu.resume(pc, halt, 1, run.budget) != psx_retail_exec::Stop::Returned {
+                    bail!("console: no {what} window before the first pass");
+                }
+                pc = halt;
+            }
+            run.cpu.console_clock = Some(Box::default());
+            println!(
+                "pass,state,pcsx_cycles,console_cycles,instructions,ratio,pcsx_hb,console_hb,irqs,irq_hb,irq_each,ring"
+            );
+            for f in 0..frames {
+                let state = {
+                    let m = &mut run.cpu.mem;
+                    let ctx = m.rd32(0x8007_BD24);
+                    if ctx & 0x1FFF_FFFF < 0x20_0000 && ctx != 0 {
+                        m.rd8(ctx + 7)
+                    } else {
+                        0
+                    }
+                };
+                let p0 = run.cpu.mem.clock;
+                let c0 = run.cpu.console_clock.as_ref().map_or(0, |c| c.cycles);
+                run.cpu.irq_log.clear();
+                if run.cpu.resume(pc, CLOSE, 1, run.budget) != psx_retail_exec::Stop::Returned {
+                    bail!("console: pass {f} did not reach its VSync(1)");
+                }
+                let steps = run.cpu.steps;
+                let pcsx = run.cpu.mem.clock - p0;
+                let console = run.cpu.console_clock.as_ref().map_or(0, |c| c.cycles) - c0;
+                let irqs = run.cpu.irq_log.len();
+                let irq_cycles: u64 = run.cpu.irq_log.iter().map(|i| i.cycles).sum();
+                let each: Vec<String> = run
+                    .cpu
+                    .irq_log
+                    .iter()
+                    .map(|i| {
+                        let mut c = i.calls.clone();
+                        c.sort_unstable();
+                        c.dedup();
+                        let c: Vec<String> = c.iter().map(|v| format!("{v:X}")).collect();
+                        format!(
+                            "{}:{:.1}:{}",
+                            i.bits,
+                            i.cycles as f64 / PCSX_CYCLES_PER_HBLANK,
+                            c.join("/")
+                        )
+                    })
+                    .collect();
+                if run.cpu.resume(CLOSE, OPEN, 1, run.budget) != psx_retail_exec::Stop::Returned {
+                    bail!("console: pass {f} did not reach the next frame end");
+                }
+                let ring = {
+                    let m = &mut run.cpu.mem;
+                    let cursor = m.rd32(0x8007_B758);
+                    m.rd16(0x8008_4098 + (cursor.wrapping_sub(1) % 16) * 2)
+                };
+                println!(
+                    "{f},{state:#04x},{pcsx},{console},{steps},{:.4},{:.1},{:.1},{irqs},{:.1},{},{ring}",
+                    console as f64 / pcsx.max(1) as f64,
+                    pcsx as f64 / PCSX_CYCLES_PER_HBLANK,
+                    console as f64 / PCSX_CYCLES_PER_HBLANK,
+                    irq_cycles as f64 / PCSX_CYCLES_PER_HBLANK,
+                    each.join(" ")
+                );
+                pc = OPEN;
+            }
+        }
         "reached" => {
             for (f, rows) in bc::reached_routines(s, frames)?.iter().enumerate() {
                 println!("frame {f}");

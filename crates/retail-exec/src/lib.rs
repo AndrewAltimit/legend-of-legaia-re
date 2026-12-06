@@ -624,6 +624,22 @@ pub struct Cpu {
     /// When set, every instruction run is also charged on a console's scale
     /// ([`console_clock::ConsoleClock`]) beside [`Memory::clock`].
     pub console_clock: Option<Box<console_clock::ConsoleClock>>,
+    /// Each interrupt taken under [`Cpu::vblank_irq`], as its `rfe` returns:
+    pub irq_log: Vec<IrqSpan>,
+    irq_open: Option<(u64, u32, usize)>,
+}
+
+/// One interrupt taken under [`Cpu::vblank_irq`], closed at its `rfe`.
+#[derive(Debug, Clone, Default)]
+pub struct IrqSpan {
+    /// The clock at the vector `0x8000_0080`.
+    pub at: u64,
+    /// Cycles from the vector to the `rfe`.
+    pub cycles: u64,
+    /// The unmasked `I_STAT` bits it was taken on.
+    pub bits: u32,
+    /// The call targets it reached, in order.
+    pub calls: Vec<u32>,
 }
 
 /// One profiled call, as it closed.
@@ -891,6 +907,11 @@ impl Cpu {
                     pc = 0x8000_0080;
                     next = pc.wrapping_add(4);
                     self.irqs += 1;
+                    self.irq_open = Some((
+                        self.mem.clock,
+                        self.mem.i_stat & self.mem.i_mask,
+                        self.calls.len(),
+                    ));
                 }
             }
             after_delay = false;
@@ -1218,6 +1239,18 @@ impl Cpu {
                 0x10 if w & 0x3F == 0x10 => {
                     let sr = self.cop0[12];
                     self.cop0[12] = (sr & !0xF) | ((sr >> 2) & 0xF);
+                    if let Some((at, bits, from)) = self.irq_open.take() {
+                        self.irq_log.push(IrqSpan {
+                            at,
+                            cycles: self.mem.clock - at,
+                            bits,
+                            calls: self
+                                .calls
+                                .get(from..)
+                                .map(<[u32]>::to_vec)
+                                .unwrap_or_default(),
+                        });
+                    }
                 }
                 _ => return Err(unsupported),
             },

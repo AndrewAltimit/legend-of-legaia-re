@@ -23,8 +23,14 @@
 //! - **Multiply / divide.** `mfhi` / `mflo` wait for the unit: `37` cycles a
 //!   divide, `7`, `10` or `14` a multiply by the leading bits of `rs`.
 //!
+//! - **GTE.** A command runs for its own cycles (`psx/gte.cpp`'s return
+//!   values: `RTPT` `23`, `RTPS` `15`, `NCLIP` `8`, `AVSZ3` / `AVSZ4` `5`, ...)
+//!   beside the CPU, and the
+//!   next command, register move (`mfc2` / `cfc2` / `mtc2` / `ctc2`) or
+//!   `lwc2` / `swc2` waits for it to finish (Mednafen's `gte_ts_done`).
+//!
 //! I/O-port and BIOS reads are not priced (no routine measured here reaches
-//! them), and neither is the GTE's latency.
+//! them).
 
 /// No load pending in the delay slot (Mednafen's `LDWhich = 0x20`).
 const NO_LOAD: usize = 0x20;
@@ -50,6 +56,10 @@ pub struct ConsoleClock {
     muldiv_done: u64,
     /// Instruction-cache misses, for a reader of the fill share.
     pub misses: u64,
+    /// The cycle the GTE finishes its command.
+    gte_done: u64,
+    /// Cycles spent waiting on the GTE.
+    pub gte_wait: u64,
 }
 
 impl Default for ConsoleClock {
@@ -65,6 +75,8 @@ impl Default for ConsoleClock {
             read_fudge: 0,
             muldiv_done: 0,
             misses: 0,
+            gte_done: 0,
+            gte_wait: 0,
         }
     }
 }
@@ -153,6 +165,15 @@ impl ConsoleClock {
                     self.cycles += 1;
                 }
             }
+        }
+    }
+
+    /// An access to the GTE waits for its command to finish.
+    fn wait_gte(&mut self) {
+        if self.cycles < self.gte_done {
+            self.gte_wait += self.gte_done - self.cycles;
+            self.cycles = self.gte_done;
+            self.absorb[self.absorb_which] = 0;
         }
     }
 
@@ -279,18 +300,83 @@ impl ConsoleClock {
                 self.dep(rt);
                 self.do_lds();
             }
+            // COP2: a command runs beside the CPU; a register move waits.
+            0x12 => {
+                self.do_lds();
+                self.wait_gte();
+                if w & (1 << 25) != 0 {
+                    self.gte_done = self.cycles + gte_cycles(w);
+                }
+            }
             0x32 => {
                 self.do_lds();
+                self.wait_gte();
                 self.read(ea, true);
+            }
+            0x3A => {
+                self.dep(rs);
+                self.do_lds();
+                self.wait_gte();
             }
             _ => self.do_lds(),
         }
     }
 }
 
+/// A GTE command's cycles, by its function field: Mednafen's
+/// `GTE_Instruction` return values (`docs/tooling/emulator-timing.md`).
+pub fn gte_cycles(w: u32) -> u64 {
+    match w & 0x3F {
+        0x01 => 15,
+        0x06 => 8,
+        0x0C => 6,
+        0x10 => 8,
+        0x11 => 8,
+        0x12 => 8,
+        0x13 => 19,
+        0x14 => 13,
+        0x16 => 44,
+        0x1B => 17,
+        0x1C => 11,
+        0x1E => 14,
+        0x20 => 30,
+        0x28 => 5,
+        0x29 => 8,
+        0x2A => 17,
+        0x2D => 5,
+        0x2E => 5,
+        0x30 => 23,
+        0x3D => 5,
+        0x3E => 5,
+        0x3F => 39,
+        _ => 1,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_gte_read_waits_out_the_running_command() {
+        let r = [0u32; 32];
+        let mut c = ConsoleClock::new();
+        for k in 0..4 {
+            c.charge(0x8001_0000 + 4 * k, 0, &r);
+        }
+        let t0 = c.cycles;
+        // RTPT (cop2 0x0280030), then mfc2 v0, SXY0 at once: the read waits
+        // the command's 23 cycles out from its issue.
+        c.charge(0x8001_0000, 0x4A28_0030, &r);
+        c.charge(0x8001_0004, 0x4802_6000, &r);
+        assert_eq!(c.cycles - t0, 1 + 23);
+        assert_eq!(c.gte_wait, 22);
+        // A command after a finished one does not wait.
+        let t1 = c.cycles;
+        c.charge(0x8001_0008, 0, &r);
+        c.charge(0x8001_000C, 0, &r);
+        assert_eq!(c.cycles - t1, 2);
+    }
 
     #[test]
     fn a_cached_loop_runs_a_cycle_an_instruction() {
