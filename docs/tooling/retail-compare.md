@@ -820,7 +820,21 @@ engine verdict:
   integer fog kernel reproduces that table's packets corner for corner and no
   other roll-back comes close, `fog_table_passes_capture_disc`), and the frame on
   screen is the table before it. The seat had rewound three passes on both,
-  one too many on a PCSX-Redux state. And a sheet stands against the camera's eased vertical offset
+  one too many on a PCSX-Redux state saved ahead of its frame's walk. A state
+  saved after the walk holds a pass more: the pacer `FUN_80016B6C` puts the
+  display on the page the previous `DrawOTag` drew and then draws the frame's
+  table into the other (`PutDispEnv` at `0x80017230`, `DrawOTag` at
+  `0x80017288`), so the screen is the table two frame ends back whenever the
+  save fell, and the table the CPU is building (scratchpad `0x1F8003F4`,
+  `retail_frame_table`) says which case it is: holding fog sheets, the walk
+  has run and the screen stands three passes back; holding none, two
+  (`retail_fog_displayed`). `nilboa2_field_door_hop` is the first kind - its
+  RAM holds both tables, the pool rolled back one and two passes, its back
+  page rasterises the second and its displayed page is the pool three back -
+  and reads `.999` (from `.997`); `concnow_field_door_hop` reads `1.000`.
+  A sheet the newest table draws over a primitive the screen does not is
+  this lag, not a draw-order law: `nilboa2`'s sheet over the cliff triangle
+  stands one pass newer than the displayed page. And a sheet stands against the camera's eased vertical offset
   `_DAT_8007BCAC` (`FUN_8003F3FC` at `0x8003F448`), a clock of the footing the
   player walked, which the child seats beside them (`LEGAIA_SEAT_FOG_OFFSET`).
   `concnow_field_door_hop`'s word reads `163` to the engine's `233`: every sheet
@@ -6539,6 +6553,16 @@ other field state's channels move. A band arm's camera region is not held.
 The eight `nilboa` states read `flags` `1.000` (from `.997`), and so do
 `nivora_duel_mid_blazing_slash`, `chapter2_garmel_pre_zeto` and
 `cort_evolved_approach_cutscene`.
+
+A flag the loop's player box test writes as its arm is the same seat
+artefact (`hold_box_arm_flags`). `conc3`'s loop raises `0x6DE` as the
+outside arm of `CD F8 0A 0E 33 48` at `+0xAC` and nothing in the scene lowers
+it, so the settle's passes at the seat raised it under
+`conc3_ceremony_lab`, whose cutscene holds the player in the lab at tile
+`(86, 59)` with retail's system context waiting on the pass start `+0xAC`
+and the bit down. The arm is the first `Set` / `Clear` on either side of
+each `CD F8` test (`box_arm_flags`), landed back on the save's with the
+bands; `conc3_ceremony_lab` reads `flags` `1.000` (from `.999`).
 
 The same pass picks the frame's clear colour. `town01`'s entry loop sets
 `4C 13` to the cave brown `(60, 40, 20)` while the player stands in its

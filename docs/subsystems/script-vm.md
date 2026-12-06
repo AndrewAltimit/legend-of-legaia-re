@@ -2242,6 +2242,21 @@ player-seated system context, `nilboa`'s `CD 31` (the leader **or member
 the player, and the flag fell the moment the leader swapped away from the
 box. Pinned by engine-core's `system_bbox_target` integration test.
 
+A spawned record's `CD F8` reads the player the same way, not the record's
+own context. `conc3`'s ceremony record `P2[10]` clears `0x527..0x52E` at
+`+0x180C` and re-runs the system loop's plaza test inline (`CD F8 00 00 38 48`
+at `+0x181E`), raising the room bit `0x528` at `+0x184D` while the party
+stands in the plaza; the system loop runs no pass under the record, so that
+is the bit's only writer until the record ends. Stepped on the record's
+context the test read the record's words, answered "outside" and left the bit
+down (`conc3_mist_night_free`). Pinned by engine-core's
+`a_timeline_box_test_on_the_player_reads_where_the_player_stands`.
+
+Not every `CD F8` arm is a predicate. `conc3`'s own loop raises `0x6DE` on the
+outside arm of `CD F8 0A 0E 33 48` at `+0xAC` and nothing in the scene lowers
+it, so there the bit is a latch: up once the loop has run a pass with the
+party outside the plaza box.
+
 ### What arriving in a spoke writes
 
 The region story-flag families are C1/C2 gates on partition-2 records, and a
