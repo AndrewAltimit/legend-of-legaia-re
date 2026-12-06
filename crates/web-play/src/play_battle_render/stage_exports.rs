@@ -238,20 +238,20 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
-    /// Where the ground grid stands this frame, `[x, z]` in the page's
-    /// scaled battle world (the raw shift times [`BATTLE_WORLD_SCALE`]): the
-    /// camera focus rounded up to a whole cell, the translation retail's
-    /// render pass gives the grid alone (`World::battle_ground_grid_shift`,
-    /// the native window's grid model). `[0, 0]` outside a battle. The page
-    /// places the grid draw there; the cell mask is in the same cell order.
-    pub fn play_battle_ground_shift(&self) -> Vec<f32> {
-        let (x, z) = self
-            .scene_host
-            .host()
-            .filter(|_| self.play_battle_active())
-            .map(|h| h.world.battle_ground_grid_shift())
-            .unwrap_or_default();
-        vec![x as f32 * BATTLE_WORLD_SCALE, z as f32 * BATTLE_WORLD_SCALE]
+    /// Where the ground grid stands this frame along X, in the page's scaled
+    /// battle world (the raw shift times [`BATTLE_WORLD_SCALE`]): the camera
+    /// focus rounded up to a whole cell, the translation retail's render
+    /// pass gives the grid alone (`World::battle_ground_grid_shift`, the
+    /// native window's grid model). `0` outside a battle. The page places
+    /// the grid draw there; the cell mask is in the same cell order. A
+    /// scalar, so the per-frame read returns no bytes.
+    pub fn play_battle_ground_shift_x(&self) -> f32 {
+        self.battle_ground_shift().0
+    }
+
+    /// [`Self::play_battle_ground_shift_x`] along Z.
+    pub fn play_battle_ground_shift_z(&self) -> f32 {
+        self.battle_ground_shift().1
     }
 
     /// The cells of the ground grid the emitter draws this frame
@@ -267,6 +267,18 @@ impl LegaiaRuntime {
             .host()
             .map(|h| h.world.battle_ground_cell_mask(extra))
             .unwrap_or_default()
+    }
+
+    /// `World::battle_ground_grid_shift` in scaled world units, `(0, 0)`
+    /// outside a battle.
+    fn battle_ground_shift(&self) -> (f32, f32) {
+        let (x, z) = self
+            .scene_host
+            .host()
+            .filter(|_| self.play_battle_active())
+            .map(|h| h.world.battle_ground_grid_shift())
+            .unwrap_or_default();
+        (x as f32 * BATTLE_WORLD_SCALE, z as f32 * BATTLE_WORLD_SCALE)
     }
 
     /// A change key for [`Self::play_battle_ground_cull_mask`]: `0`

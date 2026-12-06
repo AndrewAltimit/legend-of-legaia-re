@@ -234,8 +234,8 @@
            * to a whole cell, the translation retail's render pass gives it
            * alone (`World::battle_ground_grid_shift`, in scaled world units).
            * Guarded against a cached WASM without the export. */
-          const shift = (typeof rt.play_battle_ground_shift === 'function')
-            ? rt.play_battle_ground_shift() : null;
+          const shift = (typeof rt.play_battle_ground_shift_x === 'function')
+            ? [rt.play_battle_ground_shift_x(), rt.play_battle_ground_shift_z()] : null;
           /* Retail links every grid quad into one far ordering-table entry
            * (`0x3FEC >> otshift`): the floor never hides what is drawn after
            * it - the native host's `pin_to_far_bucket`. */
