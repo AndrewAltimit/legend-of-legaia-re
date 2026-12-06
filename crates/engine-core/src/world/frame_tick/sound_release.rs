@@ -84,6 +84,8 @@ impl World {
         }
         if tick == legaia_engine_system::sound_state::BgmSwapTick::Install {
             self.audio.bgm_install_due = true;
+            // Stage 6 re-arms the battle pre-stage (`0x800247E4..0x800247EC`).
+            self.rearm_battle_prestage();
             // Stage 6's re-attach `FUN_80026478` (skipped under pause bit 1)
             // disarms a timed release.
             if !self.audio.bgm_script_paused {

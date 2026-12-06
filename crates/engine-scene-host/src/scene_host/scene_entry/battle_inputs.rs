@@ -404,6 +404,46 @@ impl SceneHost {
         }
     }
 
+    /// The battle pre-stage's read plan for this scene
+    /// ([`legaia_engine_core::world::BattlePrestagePlan`]): the battle effect
+    /// file's sectors (PROT 0979, `FUN_8003E360`) and, per roster id, the
+    /// sectors of the five equipment sections the loader `FUN_80052770`
+    /// selects from the member's `PLAYER<id + 1>` file (PROT 863..866) by
+    /// its equipment (case 4, [`legaia_actor_formats::battle_char_assembly::select_sections`]),
+    /// each read `FUN_800559EC(fd, buf, size)` (`size >> 11` sectors). A file
+    /// that does not parse reads nothing.
+    ///
+    /// REF: FUN_80052770, FUN_8003E360
+    pub(super) fn battle_prestage_plan(&self) -> legaia_engine_core::world::BattlePrestagePlan {
+        const EFECT_PROT: u32 = 979;
+        const PLAYER_FILE_PROT: [u32; 4] = [863, 864, 865, 866];
+        let mut plan = legaia_engine_core::world::BattlePrestagePlan {
+            efect_sectors: self
+                .index
+                .entry_bytes(EFECT_PROT)
+                .map_or(8, |b| (b.len() >> 11).min(usize::from(u16::MAX)) as u16),
+            ..Default::default()
+        };
+        for (id, &prot) in PLAYER_FILE_PROT.iter().enumerate() {
+            let s = self.world.member_look_equipment(id);
+            let equipped = [s[0], s[1], s[2], s[3], s[4]];
+            let Ok(bytes) = self.index.entry_bytes(prot) else {
+                continue;
+            };
+            let Some(pack) = legaia_actor_formats::battle_data_pack::detect(&bytes) else {
+                continue;
+            };
+            let Ok(records) =
+                legaia_actor_formats::battle_char_assembly::select_sections(&pack, &equipped)
+            else {
+                continue;
+            };
+            plan.sections[id] =
+                Some(records.map(|r| (r.size >> 11).min(u32::from(u16::MAX)) as u16));
+        }
+        plan
+    }
+
     /// Install every seated monster's archive-order action clips - the
     /// `+0x4C` entry table the battle action SM's tag lookups
     /// (`FUN_80050E2C`, `World::battle_monster_action_tags`) and the reaction

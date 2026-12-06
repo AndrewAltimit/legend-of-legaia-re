@@ -175,8 +175,13 @@ impl FieldHostImpl<'_> {
     /// dialog or when the dismiss button just fired (clears the request
     /// and unblocks the VM in one step).
     pub(super) fn op4c_n5_sub4_dialog_advance(&mut self, _ctx: &mut FieldCtx) -> bool {
-        if self.world.dialog.mode_switch.step(0) {
+        if self.world.step_mode_switch(0) {
             return true;
+        }
+        // The settled `4C 54` restarts the battle pre-stage's loader from its
+        // first file (`sb zero` to `DAT_8007B648` at `0x801E1B24`).
+        if self.world.toggles.field_battle_prestage {
+            self.world.restart_battle_prestage_loader();
         }
         // When the inline-script field-VM runner owns the box, it advances /
         // dismisses it (see `World::drive_inline_dialogue`); the simplified

@@ -413,6 +413,15 @@ pub struct WorldToggles {
     /// leaves it alone; the native session takes
     /// `LEGAIA_BATTLE_OPENING_RAND_ORDER=0` to lower it.
     pub battle_opening_rand_order: bool,
+    /// Model the field's battle pre-stage (`World::tick_battle_prestage`):
+    /// the music poller streams the party's battle files after a field entry
+    /// and after a swap or side-band load lands, and in the retail-faithful
+    /// load holds (`skip_load_holds` off) the staged mode switch and a
+    /// departing door wait out its read in flight, as retail's poll of the
+    /// drive does. On by default; a timing model, so [`Self::pin_retail`]
+    /// leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_BATTLE_PRESTAGE=0` to lower it.
+    pub field_battle_prestage: bool,
     /// The pass that commits a body's idle draws the idle's keyframe 0
     /// (`FUN_8004AD80` zeroes the node cursor on every commit path,
     /// `sh zero,0x68` at `0x8004B068`, and the draw decodes there), as the
@@ -1063,6 +1072,7 @@ impl WorldToggles {
             battle_surface_frame_cost: true,
             battle_opening_frame_cost: true,
             battle_opening_rand_order: true,
+            field_battle_prestage: true,
             battle_idle_commit_first_keyframe: true,
             battle_sideband_turn_passes: false,
             field_frame_cost: true,

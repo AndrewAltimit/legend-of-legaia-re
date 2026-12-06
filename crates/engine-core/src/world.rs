@@ -226,7 +226,9 @@ pub use field_xa::{
     FIELD_XA_SEEK_SETTLE_VSYNCS, ScriptAudioGates, scene_minigame_door_xa_prestage,
     scene_xa_prestage,
 };
+mod battle_prestage;
 mod field_loop;
+pub use battle_prestage::{BattlePrestage, BattlePrestagePlan};
 pub use field_loop::rebuild_battle_party_table;
 mod field_movement;
 pub use field_movement::{ACTION_DASH_BUTTON, ACTION_JUMP_BUTTON, AmbientPlayerProbe};

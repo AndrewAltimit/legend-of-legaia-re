@@ -105,7 +105,7 @@ impl<'a> FieldDialogMenuHost for FieldHostImpl<'a> {
     }
 
     fn op4c_n5_sub3_dialog_wait(&mut self, _ctx: &mut FieldCtx) -> bool {
-        self.world.dialog.mode_switch.step(1)
+        self.world.step_mode_switch(1)
     }
 
     fn op4c_n5_sub4_dialog_advance(&mut self, _ctx: &mut FieldCtx) -> bool {

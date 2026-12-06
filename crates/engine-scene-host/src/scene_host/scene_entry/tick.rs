@@ -56,10 +56,22 @@ impl SceneHost {
         // (`engine-core/tests/seek_ahead_departure_disc.rs`), so the park
         // cannot hold a scripted departure for good.
         let start_gate = self.world.field_xa_busy();
+        // State 0 parks the battle pre-stage's loader (`sb 0x80` to
+        // `DAT_8007B648` at `0x800219A0`), and state 1 polls the drive
+        // (`FUN_8003DE7C(1)`): a read the pre-stage left in flight holds the
+        // departure until it is done. `map02` -> `stone` stood in state 1 for
+        // six vsyncs behind a 4-sector `PLAYER` section read.
+        let prestage_left = self.world.battle_prestage_read_left();
+        if self.world.scene_transition_hold.is_some() && self.world.toggles.field_battle_prestage {
+            self.world.park_battle_prestage();
+        }
         let Some(hold) = self.world.scene_transition_hold.as_mut() else {
             return false;
         };
         hold.start_gate = start_gate;
+        if hold.actor.state <= 1 && prestage_left > 0 {
+            hold.hold_stream_at_least(prestage_left);
+        }
         if !hold.tick_vsync(frame) {
             return true;
         }

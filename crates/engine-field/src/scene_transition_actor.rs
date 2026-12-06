@@ -409,6 +409,12 @@ impl SceneTransitionHold {
         }
     }
 
+    /// Hold the drive busy for at least `vsyncs` more: a read another
+    /// caller left in flight, which state `1`'s poll waits out.
+    pub fn hold_stream_at_least(&mut self, vsyncs: u32) {
+        self.stream_left = self.stream_left.max(vsyncs);
+    }
+
     /// Seat the chunk read as still running for `vsyncs` (a harness standing
     /// the hold on a state saved while the actor waits on the CD queue).
     pub fn seat_stream_left(&mut self, vsyncs: u32) {

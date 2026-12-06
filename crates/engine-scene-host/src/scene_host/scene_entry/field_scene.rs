@@ -960,6 +960,10 @@ impl SceneHost {
         self.world.reset_field_script_actors();
         // The seek-ahead starter restarts on the first seek of the visit.
         self.world.reset_field_xa_seek();
+        // The field init zeroes the battle pre-stage's words, and the music
+        // poller streams the party's battle files from its third frame on.
+        let plan = self.battle_prestage_plan();
+        self.world.arm_battle_prestage_for_field_entry(plan);
         match self
             .scene
             .as_ref()
