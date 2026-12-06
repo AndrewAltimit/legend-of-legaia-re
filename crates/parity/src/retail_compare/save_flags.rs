@@ -124,6 +124,68 @@ pub fn hold_selector_bands(
     }
 }
 
+/// The system flags a player box test writes as its arm: the `Set` /
+/// `Clear` an entry loop's `CD F8 x0 z0 x1 z1` reaches first on either side
+/// of the test, the instruction behind it (inside) or its skip target
+/// (outside). `conc3` `P1[0]` reads `CD F8 0A 0E 33 48` at `+0xAC` and
+/// takes `56 DE` at `+0xB7` while the player stands outside tiles
+/// `10..=51` x `14..=72`; nothing in the loop lowers `0x6DE` again.
+pub fn box_arm_flags(bytecode: &[u8], pc0: usize) -> Vec<u16> {
+    use legaia_scene_formats::field_disasm::{InsnInfo, LinearWalker};
+    let insns: std::collections::BTreeMap<usize, InsnInfo> = LinearWalker::new(bytecode, pc0)
+        .flatten()
+        .map(|i| (i.pc, i.info))
+        .collect();
+    let mut out = Vec::new();
+    for (&pc, info) in &insns {
+        let InsnInfo::BBoxTest { skip_target, .. } = info else {
+            continue;
+        };
+        if bytecode.get(pc..pc + 2) != Some(&[0xCD, 0xF8]) {
+            continue;
+        }
+        let inside = insns.range(pc + 1..).next().map(|(_, i)| i);
+        for arm in [inside, insns.get(skip_target)] {
+            if let Some(InsnInfo::SystemFlag { idx, .. }) = arm
+                && !out.contains(idx)
+            {
+                out.push(*idx);
+            }
+        }
+    }
+    out
+}
+
+/// Land the save's own bits over every [`box_arm_flags`] flag.
+///
+/// The settle runs the entry loop with the player on the seat, before the
+/// record that holds the player resumes; retail's system SM ran no pass
+/// since the record took the player (`FUN_801DA51C`, `0x801DA794..0x801DA7AC`),
+/// so a box arm the settle's passes took at the seat is one retail never
+/// ran. `conc3_ceremony_lab` stands the player in the lab at tile
+/// `(86, 59)`, outside the plaza box, and retail's system context waits on
+/// the pass start `+0xAC` with `0x6DE` down. Returns the flags it moved.
+pub fn hold_box_arm_flags(
+    world: &mut legaia_engine_core::world::World,
+    bytecode: &[u8],
+    pc0: usize,
+    save: &legaia_save::SaveFile,
+) -> Vec<u16> {
+    let mut moved = Vec::new();
+    for idx in box_arm_flags(bytecode, pc0) {
+        let held = system_flag_held(save, idx);
+        if world.system_flag_test(idx) != held {
+            if held {
+                world.system_flag_set(idx);
+            } else {
+                world.system_flag_clear(idx);
+            }
+            moved.push(idx);
+        }
+    }
+    moved
+}
+
 /// The visible-tile window each selector arm applies: for every band bit a
 /// [`selector_bands`] arm raises, the long-form op `0x46` (`46 24 x0 z0 x1
 /// z1`) that follows its `Set` before the next band clear. `jouind` `P1[0]`'s
@@ -327,7 +389,7 @@ pub fn hold_undone_entry_raises(
 
 #[cfg(test)]
 mod tests {
-    use super::{entry_head_raises, selector_arm_windows, selector_bands, undoers};
+    use super::{box_arm_flags, entry_head_raises, selector_arm_windows, selector_bands, undoers};
 
     #[test]
     fn the_head_stops_at_the_first_branch() {
@@ -381,5 +443,17 @@ mod tests {
             w,
             vec![(0x19E, [-10, -6, 10, 13]), (0x19F, [-7, -7, 8, 39])]
         );
+    }
+
+    #[test]
+    fn a_player_box_test_arm_is_its_first_flag_op_either_side() {
+        // `conc3` `P1[0]`'s `+0xAC` shape: `CD F8 0A 0E 33 48 05 00`, the
+        // inside arm a `26` jump over the outside arm's `56 DE`; a box on
+        // another actor (`CD 31 ..`) is not the player's.
+        let bc = [
+            0xCD, 0xF8, 0x0A, 0x0E, 0x33, 0x48, 0x05, 0x00, 0x26, 0x04, 0x00, 0x56, 0xDE, 0xCD,
+            0x31, 0x35, 0x3E, 0x37, 0x40, 0x04, 0x00, 0x54, 0xF2, 0x21,
+        ];
+        assert_eq!(box_arm_flags(&bc, 0), vec![0x6DE]);
     }
 }

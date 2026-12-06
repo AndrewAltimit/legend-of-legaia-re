@@ -745,6 +745,14 @@ fn seed_and_settle_cut(
                         session.camera.zone.view_window = w;
                     }
                     hold_selector_bands(&mut session.host.world, save);
+                    // And so is a flag the loop's player box test writes
+                    // as its arm ([`hold_box_arm_flags`]).
+                    if let Some(scene) = session.host.scene.as_ref()
+                        && let Ok(Some((bytecode, pc0))) =
+                            scene.field_man_entry_script(&session.host.index)
+                    {
+                        hold_box_arm_flags(&mut session.host.world, &bytecode, pc0, save);
+                    }
                 }
             }
             if t == SETTLE_TICKS {
