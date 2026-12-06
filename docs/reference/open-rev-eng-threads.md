@@ -318,7 +318,7 @@ Answered questions: [settled battle / arts / level-up](re-settled-threads/battle
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| Why does Theeder's score not subtract out of its recording? | open (narrowed) | One held note of the score is keyed a vsync later in the state than a run from the top keys it; on mednafen a lost sequencer calc is the measured mechanism, and PCSX-Redux loses none over the same cast. Grade `capture`. | A mednafen state ahead of the cast, run with the flush index and that voice watched, and a console's frame cost ([write-up](#why-does-theeders-score-not-subtract-out-of-its-recording)). |
+| Why does Theeder's score not subtract out of its recording? | open (narrowed) | One held note of the score is keyed a vsync late against the notes keyed before and after it. Lost sequencer calcs cannot do that: a loss holds every later event alike, so it never shortens the gap between two notes. Grade `disassembly` + `capture`. | What holds one key-on a vsync with the score's clock unchanged: the unlocked writers of the key-on accumulator, and a mednafen state ahead of the cast ([write-up](#why-does-theeders-score-not-subtract-out-of-its-recording)). |
 
 Answered questions: [settled audio](re-settled-threads/audio.md); falsified readings: [audio / sound driver](re-do-not-re-walk.md#audio--sound-driver).
 
@@ -375,10 +375,25 @@ emulator whose cost scale the frame-cost model takes. The port's calc never skip
 that scale measures; a model of the straddle would have to place each drain inside its frame
 finer than any frame-cost model does. Grade `capture`.
 
-**Next step.** A state from the mednafen battle that leads
-into `theeder_summon_mid_cast`, run under mednafen's clock with the flush index and that voice's
-pitch and KON bits watched, to tie the late note to a measured loss; and a console's frame cost to
-say whether retail loses calcs at all. The library holds no state of that fight before the cast.
+**A lost calc is not what moved that note.** The calc flushes at its head, before any score
+event (`jal 0x80065bac` at `0x80062FDC`), and each sequence's wait moves by a fixed tick a call
+(`FUN_800639A0`, `+0x90` against `+0x54`), so a skipped calc is never made up: it holds the flush it
+skipped and every later event by one vsync alike. Losses therefore only ever lengthen the time between
+two notes of the score, whatever the render's alignment. The three notes on tone `0x8008` were keyed
+`151`, `91` and `69` vsyncs before the state by the render. In the state the gap between the first two
+reads `61` vsyncs and the gap between the last two `21`. One loss between the first two explains the
+`61`, but no loss shortens `22` to `21`. The middle note was keyed late on its own, and the score's
+clock did not move with it. The release path is not the race either: `FUN_800653C8` takes the calc's
+lock (`0x800653D4..0x800653F0`) around its key-off `FUN_80067480`, whose read-modify-write of the
+key-on accumulator (`0x80067504..0x80067544`) would otherwise put a flushed note back for the next
+flush. Grade `disassembly` for the clock, `capture` for the gaps.
+
+**Next step.** The other read-modify-writes of the key-on accumulator `0x801CDB48`
+(`FUN_80066F4C` at `0x80067324..0x80067354`, the note-on `FUN_80067550` at `0x800679BC..0x800679FC`)
+and which of their callers run outside the lock: a write-back of a value read before a flush puts a
+flushed note's bit back, so the note keys again one flush later, which is the measured shape. Then a
+state from the mednafen battle that leads into `theeder_summon_mid_cast`, run with the accumulator
+watched, to catch it. The library holds no state of that fight before the cast.
 
 ## Title / boot / overlays
 
