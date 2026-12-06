@@ -1154,7 +1154,9 @@ impl RetailBattle {
         // the clip before it, on the ring's pair
         // ([`Self::engine_image_displayed_clips`]).
         // A displayed frame that is the walk's last pass drew the walk's
-        // heading ([`RetailBattle::displayed_strike_heading`]).
+        // heading ([`RetailBattle::displayed_strike_heading`]), and one on an
+        // approach pass the approach's live-pair bearing
+        // ([`RetailBattle::displayed_walk_heading`]).
         if let Some((seed, then)) = self.displayed_strike_clip() {
             let then = then.or_else(|| {
                 self.displayed_ground
@@ -1167,7 +1169,9 @@ impl RetailBattle {
                     slot: seed.slot,
                     x: then[0],
                     z: then[1],
-                    facing: self.displayed_strike_heading,
+                    facing: self
+                        .displayed_strike_heading
+                        .or(self.displayed_walk_heading),
                     body: None,
                 }];
             }
@@ -1281,11 +1285,12 @@ impl RetailBattle {
         }
         let then = (*self.displayed_ground.get(pool)?)?;
         let live = self.captured.get(pool).copied().flatten()?.0;
-        (then != live).then(|| legaia_engine_capture::ground_snap::GroundSnap {
+        let facing = self.displayed_walk_heading;
+        (then != live || facing.is_some()).then(|| legaia_engine_capture::ground_snap::GroundSnap {
             slot: self.party_count.clamp(1, 3) + m as u8,
             x: then[0],
             z: then[1],
-            facing: None,
+            facing,
             body: None,
         })
     }

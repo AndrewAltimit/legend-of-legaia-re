@@ -904,6 +904,10 @@ pub struct RetailBattle {
     /// The attacker's heading on the displayed frame, where that frame is its
     /// walk's last pass ([`camera_align::walk_heading`]).
     pub displayed_strike_heading: Option<u16>,
+    /// The acting monster's heading on the displayed frame where that
+    /// frame's pass still ran the approach walk
+    /// ([`ram_read::displayed_walk_heading`]).
+    pub displayed_walk_heading: Option<u16>,
     /// Each pool slot's playing clip `+0x1D9` and the cursor of its anim
     /// node (`*(+0x22C) + 0x68`, 12.4 sixteenths of a keyframe) taken back
     /// to the **displayed** frame, two game frames before the RAM's: as

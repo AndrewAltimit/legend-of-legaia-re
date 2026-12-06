@@ -689,6 +689,58 @@ pub(super) fn arrival_walk_cursor(ram: &[u8], slot: u32) -> Option<u16> {
     let advance = cur(k).checked_sub(cur(k + 1)).filter(|&a| a > 0)?;
     Some(cur(k) + advance)
 }
+/// The acting monster's heading on the displayed frame when that frame's pass
+/// still ran its approach walk, in the strike loop's RAM (`0x1E`).
+///
+/// The approach re-faces the walker every pass on the bearing from the
+/// target's **live** pair onto its own (`0x801E3568..0x801E3588`: `lh` of
+/// the target's `+0x38` / `+0x34`), the arrival pass included
+/// (`0x801E34C4..` / `0x801E3518..`), where the strike loop bears from the
+/// target's **body** pair `+0x40` / `+0x3C` (`0x801E36F0..0x801E371C`). The
+/// RAM's heading is the loop's, so a frame drawn on a walk pass stood on the
+/// other law: `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's
+/// body pair `(9, -33)`, and drew `2298` off her live pair `(0, 0)`.
+///
+/// The displayed pass is the walk's while its clip-record slot holds the
+/// monster's walk entry. That pass's store read the pairs its own move had
+/// not yet stepped, position-ring slot `DISPLAYED_FRAMES_BACK + 1` (as
+/// [`camera_align::walk_heading`]). `None` off the strike loop, on a party
+/// seat, or where the displayed slot is not the walk's.
+pub(super) fn displayed_walk_heading(ram: &[u8], ctx: u32) -> Option<u16> {
+    use legaia_engine_battle_vm::battle_action::bearing_12bit_approx;
+    if game_anchors::u8_at(ram, ctx + 7) != 0x1E || game_anchors::u8_at(ram, ctx + 0x15) != 0 {
+        return None;
+    }
+    let slot = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    if !(3..8).contains(&slot) {
+        return None;
+    }
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+    let record = game_anchors::u32_at(ram, 0x801C_9348 + (slot - 3) * 4);
+    if !in_ram(p) || !in_ram(record) {
+        return None;
+    }
+    let target_slot = u32::from(game_anchors::u8_at(ram, p + 0x1DD));
+    let target = game_anchors::u32_at(ram, ACTOR_TABLE + target_slot.min(7) * 4);
+    if target_slot > 7 || !in_ram(target) {
+        return None;
+    }
+    let walk = game_anchors::u32_at(ram, record + 0x4C + MONSTER_WALK_ENTRY * 4);
+    let shown = game_anchors::u32_at(ram, p + RING_RECORD + DISPLAYED_FRAMES_BACK * 4);
+    if !in_ram(walk) || shown != walk {
+        return None;
+    }
+    let pos = |a: u32| {
+        let at = a + POSITION_RING + (DISPLAYED_FRAMES_BACK + 1) * 8;
+        [
+            game_anchors::u32_at(ram, at) as i32 as i16,
+            game_anchors::u32_at(ram, at + 4) as i32 as i16,
+        ]
+    };
+    let (a, t) = (pos(p), pos(target));
+    Some(bearing_12bit_approx(t[1], t[0], a[1], a[0]).wrapping_add(0x800) & 0xFFF)
+}
+
 /// The lowest ring id the ghost walk draws (`sltiu v0,v0,0x11` at
 /// `0x80049460`).
 const GHOST_RING_ID_MIN: u8 = 0x11;
@@ -1842,6 +1894,7 @@ impl RetailBattle {
             },
             approach_start: approach_start(ram, ctx),
             displayed_strike_heading: walk_heading(ram, ctx).map(|h| h.displayed),
+            displayed_walk_heading: displayed_walk_heading(ram, ctx),
             displayed_clips: (0..8u32)
                 .map(|slot| displayed_monster_clip(ram, slot))
                 .collect(),
