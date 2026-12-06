@@ -1552,8 +1552,8 @@ pub use doomsday::{
 };
 pub use earthquake::{EARTHQUAKE_COUNTDOWN, ROCK_RECORDS, earthquake_camera, rock_point};
 pub use element_change::{
-    ELEMENT_CHANGE_BODY, ELEMENT_CHANGE_COUNTDOWN, ELEMENT_STRIKE_BODY,
-    ELEMENT_STRIKE_FLUSH_SPARES, THUNDER_SPRAY_ROUNDS, element_change_camera,
+    ELEMENT_CHANGE_BODY, ELEMENT_CHANGE_CONE_RECORDS, ELEMENT_CHANGE_COUNTDOWN,
+    ELEMENT_STRIKE_BODY, ELEMENT_STRIKE_FLUSH_SPARES, THUNDER_SPRAY_ROUNDS, element_change_camera,
     element_strike_camera,
 };
 pub use evil_seru_magic::*;

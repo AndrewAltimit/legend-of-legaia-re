@@ -5040,6 +5040,20 @@ later one at half. Port: `BattleState::creature_seat_restage`, raised by the cha
 `0xFF` stage on the bare seat and spent by `World`'s creature spawn. Grade `disassembly`
 + `capture`.
 
+**Element Change's flame cones turn with the passes.** Arm 0 seats the emitter `0x801F8EB8` on
+the caster's `+0x34` trio and `+0x44` angles (`jal 0x80050ED4` at `0x801F8AB0`). Its program sets
+the yaw rate `+0x82 = 0x10 << 3` (op `0x04`) ahead of its loop, so the part tick's motion block
+turns it `(+0x82 * delta) >> 6` on every pass; every eleven units its op `0x20` has the stager
+`FUN_801F8BF8` seat a cone (`0x801F8EDC` / `8F38` / `8F94` by the roll) on its `+0x24` angles as
+they stand (`0x801F8C88..0x801F8E18`), and the cone keeps that yaw. A cone's yaw is a clock of every
+frame step since arm 0. On `battle_rugi_rogue_element_change_mid_cast` the battle primitive census
+(`LEGAIA_DIAG_BATTLE_PRIMS`) matches both of the state's tables packet for packet on the replay's own
+frames (the six cones' `192` additive `GT4`s, their colours and buckets), but each cone's quads lie
+up to `10` pixels off, ring by ring: the RAM's emitter and cones stand `48` units (three vsyncs)
+ahead of the replay's, the waits, radii and levels equal. The capture harness seats the cones and
+the emitter from the RAM (`ELEMENT_CHANGE_CONE_RECORDS`, the emitter only beside a live cone, since
+PROT 0958 shares its address); the still reads `1.000` against `.974`. Grade `disassembly` + `capture`.
+
 Thunder's `k = 5` arm (phase `0x69`, `0x801F75F8`) seats its spray every pass ahead of the
 countdown test, in two rounds (`s8 = 0, 1`, `sltiu v0,s8,0x2` at `0x801F7710`): each round draws
 `x = 0x80 - rand() % 257`, then `y` the same way, and seats `0x801F9AD0` and `0x801F9B20` at

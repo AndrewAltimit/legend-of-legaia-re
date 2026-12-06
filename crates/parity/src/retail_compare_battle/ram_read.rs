@@ -118,10 +118,17 @@ pub(crate) fn retail_part_ages(ram: &[u8]) -> Vec<(u32, i16)> {
 /// radii `256 / 384`, past the screen's corners; the replay's waves stood on
 /// its own passes and drew the rays into the top corners.
 ///
+/// PROT 0964's Element Change flame cones and their emitter
+/// ([`ELEMENT_CHANGE_CONE_RECORDS`](legaia_engine_cast::cast_module_camera::ELEMENT_CHANGE_CONE_RECORDS))
+/// too: the emitter turns at `+0x82` from arm 0 and every cone keeps the yaw
+/// it was seated on, so each cone's yaw is a clock of the passes since. The
+/// emitter's record `0x801F8EB8` is also PROT 0958's (Blazing Slash), so it is
+/// seated only beside a live cone.
+///
 /// The lag is [`cast_part_lag_vsyncs`]'s.
 pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon::CastPartSeed> {
     use legaia_engine_cast::cast_module_camera::{
-        ULTRA_CHARGE_SHOT_DISCS, VERA_OPEN_GLOWS, VOID_RECORDS,
+        ELEMENT_CHANGE_CONE_RECORDS, ULTRA_CHARGE_SHOT_DISCS, VERA_OPEN_GLOWS, VOID_RECORDS,
     };
     use legaia_engine_cast::cast_module_ticks::{
         CALL_WAVE_WAVE_RECORD, ROLLED_STAGER_EXTRA_OFFSETS, ROLLED_STAGER_RECORDS,
@@ -129,14 +136,22 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
     let per_pass: Vec<u32> =
         legaia_engine_cast::cast_module_camera::per_pass_spawn_records().collect();
     let lag = cast_part_lag_vsyncs(ram);
-    crate::retail_compare_script::actor_nodes(ram)
+    let nodes = crate::retail_compare_script::actor_nodes(ram);
+    let live = |n: u32| {
+        game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+            && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+    };
+    let cones = nodes.iter().any(|&n| {
+        live(n) && ELEMENT_CHANGE_CONE_RECORDS[1..].contains(&game_anchors::u32_at(ram, n + 0x48))
+    });
+    nodes
         .into_iter()
         .filter(|&n| {
             let rec = game_anchors::u32_at(ram, n + 0x48);
-            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
-                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+            live(n)
                 && SLOT_B.contains(&rec)
                 && (per_pass.contains(&rec)
+                    || (cones && ELEMENT_CHANGE_CONE_RECORDS.contains(&rec))
                     || ROLLED_STAGER_RECORDS.contains(&rec)
                     || ULTRA_CHARGE_SHOT_DISCS.contains(&rec)
                     || VERA_OPEN_GLOWS.contains(&rec)
