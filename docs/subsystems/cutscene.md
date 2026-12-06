@@ -2296,7 +2296,22 @@ cd-traced returns exit on a step-`2` pass and read the overlay a vsync in;
 the flee exits on a step-`3` pass (its teardown frames) and reads it two in.
 The model holds the step-`2` lead: priced off the engine's own exit pass, the
 lead read `rugi` `352` and moved `ropeway` to `430`, whose exit fade the
-engine runs at step `3` where retail's ring has aged to `2`. The retail-faithful mode arms
+engine runs at step `3` where retail's ring has aged to `2`.
+
+The fade's step is the ring's edge `0x1FF`. `ropeway`'s calm fade frames
+cost `496..509` hblanks on retail and the last results-hold pass `540`; that
+entry leaves the ring sixteen passes into the fade (vsync `739`), where the
+step drops to `2`. The census prices the same frames `517..521`: the calm
+victory frames of the full-party films read `15..25` hblanks over retail
+(`garmel`, `jou`, `ropeway`, `gaza2`) and the lone members' `0..20` under.
+The HUD term (`hud_template_work`) holds half of the full parties' excess:
+the victory's template tick links `18` packets against the intercept's `92`.
+Priced for the sequencer's frames alone it moved `ropeway`'s results hold
+`255` to `350`, its step change re-timing the `575` cue. On the flee the
+escape exit's passes run step `3` from `119` vsyncs past the signal, where
+retail's cost crosses the edge (`460` rising to `534`), and the port holds
+step `2` through the escape arm, so its exit pass lands a vsync early
+(`194` against `195`). The retail-faithful mode arms
 `field_init_hold` from it (`SceneHost::battle_return_reads`,
 `battle_return_hold_vsyncs`) on the tick the battle hands back to the field or
 the overworld.
