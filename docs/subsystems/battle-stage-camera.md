@@ -4956,7 +4956,10 @@ lead to. The battle draw therefore runs **one battle frame behind**:
     rises in a line rather than in stairs. A numeral on its first draw has no
     climb and stands where it spawned. The square grows on the same phase:
     its half-extent and the minimum width the timer sets both read the
-    carried timer (`battle_numerals::popup_value_cells_carried`). On the
+    carried timer (`battle_numerals::popup_value_cells_carried`), and the
+    anchor keeps the drawn trio's fraction (the halved `Y` included) and the
+    carried rise's own: rounded to whole view units, a fast-moving body's
+    numeral stepped `1`, `3`, `1` pixels where it glides at `2`. On the
     frame whose own run reaches the resting row (the renderer's clamp at
     `0x801DFADC`) the carried anchor would rise through the clamp in the
     frame's first vsyncs and stand on the row for the rest, so that frame
