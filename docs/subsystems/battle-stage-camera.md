@@ -2484,6 +2484,19 @@ stretch (`263` hblanks a field), the `--retail-steps` films read the strikes' fr
 against `13.2`, and Frog's frames go six further under the rung (`.940`). The per-fight
 offset is larger than the term. Grade `capture`.
 
+<a id="what-a-blanks-handler-adds"></a>
+
+**What a blank's handler adds.** The interrupt time inside a pass is close to fixed. Timed
+interrupt by interrupt in the retail interpreter (`retail-exec battle-cost --mode irq`,
+[a pass's window and its interrupts](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)),
+a blank's handler costs `5.9` hblanks on a sound tick that dispatches nothing and `7` to `24`
+on one where the sequencer runs events, and a fight's mean sits at `6.2` to `7.5`. Priced at a
+flat `6.0`, six of the `2600` passes of the `65` strike states change step. Against the
+PCSX-Redux recordings of the same fights the entry runs a flat level over the interpreter's
+(about ten hblanks a blank the pass spans, sd about one a fight), the pad exchange and the DMA
+interrupts the interpreter does not take. So neither the sound tick nor the level is the
+per-fight offset: the census's work is. Grade `capture`.
+
 <a id="what-the-leaves-fit-holds"></a>
 
 **What the leaves' fit holds.** Two terms retail's own leaf costs name stay out of the leaves'
@@ -3489,8 +3502,12 @@ The split between the emulators is the CPU's, not the GPU's. A GPU wait only add
 (`max`), so mednafen reading a frame below PCSX-Redux means its CPU is cheaper. It is: the
 CPU word of a full party's action reads `460` to `510` on mednafen against the table's `545`
 to `622` (about `.8`). PCSX-Redux charges every instruction two cycles (`BIAS = 2` in its
-interpreter), where mednafen models the instruction cache and memory waits. No hardware
-document gives the game's own cycles per instruction, so that half stays open
+interpreter), where mednafen models the instruction cache and memory waits. The retail interpreter's
+console clock, Mednafen's model with the GTE's latency in, runs a battle pass at `.93` of
+PCSX-Redux's cycles (sd `.02` over the strike and arts states;
+[a pass's window](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)), and a
+twelfth of a pass is the CPU waiting on the GTE. No hardware document gives the game's own
+cycles per instruction, so that half stays open
 ([open threads](../reference/open-rev-eng-threads.md)).
 
 A CD wait is a third term, and on PCSX-Redux the largest. Guilty Cross's arms 1 to 3 read

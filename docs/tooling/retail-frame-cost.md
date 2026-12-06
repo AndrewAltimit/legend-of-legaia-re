@@ -341,6 +341,37 @@ actor holds as the call opens: the seat `+0x5A`, the stream's object count,
 the cursor `+0x68`, the party record's `+0x16E` flags, and the lanes, records
 and vertices of the entry's [clip morphs](../formats/monster-animation.md#clip-morphs-fun_800495c8--fun_80049858).
 
+### A pass's window and its interrupts
+
+`retail-exec battle-cost --mode console` runs each pass from the frame end's `VSync(n)`
+return (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), the window the ring entry
+measures ([what a real console's frame costs](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)),
+and prints its cycles on PCSX-Redux's clock and on the console clock (`console_clock`,
+Mednafen's CPU model). `--mode irq` takes the vblank interrupt (`FrameRunner::take_interrupts`)
+and lists each interrupt's cycles, vector to `rfe` (`Cpu::irq_log`), with the calls it reached.
+With interrupts in, the window reads the interpreter's own stored ring entry to the hblank.
+
+The interpreter's vblank interrupt costs `5.9` hblanks (`12700` cycles) on a sound tick that
+dispatches nothing, and `7` to `24` on one where libsnd's sequencer runs events (the note
+dispatch `FUN_80066308` and the voice routines under it, `FUN_80061B24` to `FUN_80068B98`).
+Over the `65` strike film states, `40` passes each, a fight's mean interrupt reads `6.2` to
+`7.5` hblanks (`10.1` on Gobu Gobu's), sd `.5` across fights; `370` of the `2600` passes take a
+long one, and with every interrupt priced at `6.0` six passes change step.
+
+Against the same films' PCSX-Redux recordings, the recording's entry runs over the
+interpreter's (interrupts in) by a level that is nearly flat inside a fight: `18` to `23`
+hblanks on the fights whose passes span two blanks, `10` to `12` on the lone member's
+fights whose passes span one (sd about one hblank a fight, `64` fights). About ten hblanks a
+blank is what the interpreter's interrupt leaves out: the pad exchange it returns from at
+once (`FUN_8006CFC8`) and the DMA interrupts it does not raise ([what the interrupts
+cost](#what-the-interrupts-cost)). Grade `capture` (runner and recordings) for the levels,
+inference for their owner.
+
+On the console clock, with the GTE's latency in, a battle pass costs `.93` of its
+PCSX-Redux cycles (sd `.02`, `1740` passes of the strike and arts states, `.77` to `.97`);
+without the GTE's latency it read `.85`, so on Mednafen's model the CPU spends about a
+twelfth of a battle pass waiting on the GTE. Grade `capture` (runner).
+
 ### What each unit costs
 
 Measured over `36` battle states (party strikes and arts, enemy strikes and
