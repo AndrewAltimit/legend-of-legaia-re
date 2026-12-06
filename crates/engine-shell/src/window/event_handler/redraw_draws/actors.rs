@@ -299,7 +299,12 @@ impl<'m> DrawCtx<'_, 'm> {
             && let Some(gmesh) = store.meshes.get(gi)
         {
             use legaia_engine_battle_vm::battle_ground_grid as grid;
-            let flip = PlayWindowApp::battle_stage_model();
+            // The grid stands off the world origin by the camera focus
+            // rounded up to a whole cell (`grid::grid_focus_shift`, the
+            // render pass's own translation for it).
+            let (sx, sz) = grid::grid_focus_shift(app.session.host.world.battle_draw_pose().focus);
+            let flip = PlayWindowApp::battle_stage_model()
+                * Mat4::from_translation(glam::Vec3::new(sx as f32, 0.0, sz as f32));
             draws.push(SceneDraw {
                 mesh: gmesh,
                 // Retail links every grid quad into one far ordering-table
