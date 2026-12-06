@@ -1588,23 +1588,6 @@ pub(super) fn battle_image(
     }
 }
 
-#[cfg(test)]
-mod shiny_patch_tests {
-    use super::is_shiny_seru_patch;
-
-    /// The corpus's shiny states carry the build's layout in the tag; a
-    /// party-swap or unpatched state takes retail's entry with no shiny draw.
-    #[test]
-    fn shiny_seru_tag_selects_the_entry_draw() {
-        assert!(is_shiny_seru_patch(Some(
-            "shiny-seru (earlier SCUS layout)"
-        )));
-        assert!(is_shiny_seru_patch(Some("shiny-seru")));
-        assert!(!is_shiny_seru_patch(Some("party swap")));
-        assert!(!is_shiny_seru_patch(None));
-    }
-}
-
 /// A party HP readout `(+0x172, +0x10)` walked back `passes` passes of the
 /// bar step (`FUN_80047430`: `+0x172 -= q`, `+0x10 -= q`, `q` the
 /// accumulator's quarter rounded away from zero), so a prompt capture's
@@ -1633,4 +1616,21 @@ pub(crate) fn displayed_readout(word: u16, acc: i32, passes: u16) -> (u16, i32) 
         acc = prev;
     }
     (word, acc)
+}
+
+#[cfg(test)]
+mod shiny_patch_tests {
+    use super::is_shiny_seru_patch;
+
+    /// The corpus's shiny states carry the build's layout in the tag; a
+    /// party-swap or unpatched state takes retail's entry with no shiny draw.
+    #[test]
+    fn shiny_seru_tag_selects_the_entry_draw() {
+        assert!(is_shiny_seru_patch(Some(
+            "shiny-seru (earlier SCUS layout)"
+        )));
+        assert!(is_shiny_seru_patch(Some("shiny-seru")));
+        assert!(!is_shiny_seru_patch(Some("party swap")));
+        assert!(!is_shiny_seru_patch(None));
+    }
 }

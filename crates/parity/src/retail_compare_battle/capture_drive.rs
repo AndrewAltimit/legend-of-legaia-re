@@ -1144,9 +1144,18 @@ impl RetailBattle {
 
     /// The acting party seat's live pair on the displayed frame, for the
     /// image child to stand the body on **after** the camera is aligned
-    /// (`LEGAIA_BATTLE_DISPLAYED_SEAT`), when the seat committed a swing
-    /// between the displayed frame and the RAM's in the strike loop
-    /// ([`Self::displayed_recommit`]). The commit's range step
+    /// (`LEGAIA_BATTLE_DISPLAYED_SEAT`), when the seat moved between the
+    /// displayed frame and the RAM's in the strike loop: its position ring
+    /// holds another pair for the displayed frame, or it committed a swing
+    /// in that window ([`Self::displayed_recommit`]). The clip-end root step
+    /// (`FUN_80047430`, `0x80047950` / `0x80047A68`) reads the entry's
+    /// `+0xE`, which is `0` on the swings and arts these captures play, so a
+    /// pair that moved inside the lag on one clip was moved by the strike
+    /// loop and the hit, not by a clip the replay poses:
+    /// `battle_ropeway_party_vahn_slash_kick_mid`'s Vahn backs off his
+    /// struck target `(111, -285)` -> `(119, -303)` -> `(122, -310)` on one
+    /// `0x0F` swing, and drawn on the RAM's pair the frame on screen read
+    /// `.975` where the ring's reads `.999`. The commit's range step
     /// (`FUN_8004AD80`, `0x8004BF7C..0x8004C118`) moves the live pair in one
     /// pass, after the frame on screen was built, so that frame drew the
     /// body on the ring's pair. The camera stays aligned on the RAM's ground,
@@ -1196,13 +1205,17 @@ impl RetailBattle {
             || pool >= usize::from(self.party_count.clamp(1, 3))
             || !(0x1E..=0x20).contains(&self.action_state)
             || self.span_gate.is_end()
-            || !self.displayed_recommit.get(pool).copied().unwrap_or(false)
         {
             return Vec::new();
         }
         let Some(Some(then)) = self.displayed_ground.get(pool) else {
             return Vec::new();
         };
+        let moved = self.ground.get(pool).copied().flatten() != Some(*then)
+            && std::env::var_os("LEGAIA_DIAG_S17_NO_RING_SEAT").is_none();
+        if !moved && !self.displayed_recommit.get(pool).copied().unwrap_or(false) {
+            return Vec::new();
+        }
         vec![legaia_engine_capture::ground_snap::GroundSnap {
             slot: pool as u8,
             x: then[0],

@@ -2511,7 +2511,8 @@ fn an_arena_splits_into_its_numerals() {
 /// A strike-loop swing committed between the displayed frame and the RAM's:
 /// the ring ids and the cursor ring say so, and the image child stands the
 /// acting seat on the ring's displayed pair (`rim_elm_gimard_victory`'s
-/// Vahn). A swing that did not recommit keeps the RAM's ground.
+/// Vahn). A swing that did not recommit but moved inside the lag stands
+/// there too; one that neither recommitted nor moved keeps the RAM's ground.
 #[test]
 fn a_recommitted_swing_stands_on_the_displayed_pair() {
     let mut ram = vec![0u8; 0x20_0000];
@@ -2556,9 +2557,15 @@ fn a_recommitted_swing_stands_on_the_displayed_pair() {
     );
     b.action_state = 0x1E;
     b.displayed_recommit[0] = false;
+    // No commit in the window, but the pair moved on the one swing
+    // (`battle_ropeway_party_vahn_slash_kick_mid`): the ring's pair still.
+    b.ground[0] = Some([3, -154]);
+    let seats = b.engine_image_displayed_seats();
+    assert_eq!((seats[0].slot, seats[0].x, seats[0].z), (0, 12, -217));
+    b.ground[0] = Some([12, -217]);
     assert!(
         b.engine_image_displayed_seats().is_empty(),
-        "no commit in the window"
+        "no commit in the window and no move"
     );
 }
 
