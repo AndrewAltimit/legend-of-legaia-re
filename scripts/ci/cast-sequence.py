@@ -821,6 +821,31 @@ def state_yaw_counter(out: Path) -> int | None:
     return ram_u32(ram, ctx + 0x6DA) & 0xFFFF
 
 
+def state_approach_terms(out: Path) -> str | None:
+    """The block roll's two approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]` in the
+    state's own RAM, as `attack,guard`, for a `--physical` film's
+    `LEGAIA_DIAG_FILM_APPROACH`. State `0x14` stores the first from the two
+    facings and every walking pass of state `0x19` adds its step to the
+    second, so a replay that walked in on other passes carries other words, and
+    the first hit's block roll (`FUN_801EC3E4`, `0x801EC5E4..0x801EC64C`) reads
+    them: `battle_map01_gobu_gobu_strike` holds `120` / `42` where the replay
+    reached the gate on `100` / `44`, and the roll that blocks on retail's
+    words (`173` against `208`) lands on the replay's. A harness seat."""
+    manifest = read_kv(out / "retail" / "manifest.txt")
+    ram = state_ram(manifest.get("sstate", ""))
+    if ram is None:
+        return None
+    ctx = ram_u32(ram, 0x8007BD24)
+    if not RAM_BASE <= ctx < RAM_TOP - 0x800:
+        return None
+    word = ram_u32(ram, ctx + 0x6D0)
+    def i16(v: int) -> int:
+        return v - 0x10000 if v & 0x8000 else v
+    attack = i16((word >> 16) & 0xFFFF)
+    guard = i16(ram_u32(ram, ctx + 0x6D4) & 0xFFFF)
+    return f"{attack},{guard}"
+
+
 def state_strike_queue(out: Path) -> str | None:
     """The acting monster's committed queue `+0x1DF..+0x1EE` in the state's
     own RAM, as the drive's `q` field, for a `--physical` film of a monster
@@ -1808,6 +1833,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_FILM_RAND"] = str(w)
     if a.physical and not a.no_state_yaw and (y := state_yaw_counter(out)) is not None:
         env["LEGAIA_FILM_YAW"] = str(y)
+    if a.physical and not a.no_state_approach and (t := state_approach_terms(out)) is not None:
+        env["LEGAIA_DIAG_FILM_APPROACH"] = t
     # A spell film enters the cast on the replay's own stream, whose draws
     # before the cast are not retail's: seat retail's word on the cast's
     # begin key unless another rand seat or `--no-cast-rand` says otherwise.
@@ -2152,6 +2179,9 @@ def main() -> int:
     ap.add_argument("--no-state-yaw", action="store_true",
                     help="--physical: leave the action yaw counter ctx[+0x6DA] on the replay's own at the gate "
                          "(default: the state's word, LEGAIA_FILM_YAW)")
+    ap.add_argument("--no-state-approach", action="store_true",
+                    help="--physical: leave the block roll's approach terms ctx[+0x6D2] / ctx[+0x6D4] on the "
+                         "replay's own at the gate (default: the state's words, LEGAIA_DIAG_FILM_APPROACH)")
     ap.add_argument("--rand-at", metavar="ST7:PHASE",
                     help="engine: hold the world rand() stream on retail's seed word under this cast key "
                          "(its last vsync there), so the arm that leaves it draws as retail's did")

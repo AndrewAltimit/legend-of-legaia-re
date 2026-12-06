@@ -446,6 +446,13 @@ pub struct ScreenshotConfig {
     /// camera when the capture's gate (the state's instant) opens. Set by the
     /// cast-sequence oracle; `None` in play.
     pub film_yaw: Option<u16>,
+    /// `LEGAIA_DIAG_FILM_APPROACH=<attack>,<guard>` (HARNESS): the block
+    /// roll's approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]` a `--physical`
+    /// film's state held, stood on the battle when the capture's gate opens.
+    /// The replay walked in on its own passes, and the first hit's roll
+    /// (`FUN_801EC3E4`, `0x801EC5E4..0x801EC64C`) reads both. Set by the
+    /// cast-sequence oracle; `None` in play.
+    pub film_approach: Option<(i16, i16)>,
     /// `LEGAIA_LEADIN_TABLE_COST=1`: the replay's lead-in to the capture's
     /// gate prices its battle frames on the action-state table, and the
     /// polygon census takes over when the gate opens
@@ -1601,6 +1608,12 @@ impl ScreenshotConfig {
             film_yaw: std::env::var("LEGAIA_FILM_YAW")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),
+            film_approach: std::env::var("LEGAIA_DIAG_FILM_APPROACH")
+                .ok()
+                .and_then(|v| {
+                    let (a, g) = v.trim().split_once(',')?;
+                    Some((a.trim().parse().ok()?, g.trim().parse().ok()?))
+                }),
             film_rand: std::env::var("LEGAIA_FILM_RAND")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),
