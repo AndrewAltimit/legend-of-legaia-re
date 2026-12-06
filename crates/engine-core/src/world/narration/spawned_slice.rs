@@ -1281,6 +1281,37 @@ impl World {
                             continue;
                         }
                     }
+                    // The player's box test (`CD F8 x0 z0 x1 z1 ..`): the
+                    // `0x4D` arm reads `s5`'s `+0x14` / `+0x18`, and `s5` is
+                    // the player object `FUN_8003C83C(0xF8)` resolved, so the
+                    // test reads where the player stands. Stepped on the
+                    // record's own context it read the record's words and
+                    // took the outside arm wherever the party stood: `conc3`
+                    // `P2[10]` re-runs the plaza room test (`CD F8 00 00 38
+                    // 48` at `+0x181E`) after clearing `0x527..0x52E`, and
+                    // the room bit `0x528` stayed down.
+                    // REF: FUN_801DE840 (case 0x4D), FUN_8003C83C
+                    if op == 0x4D
+                        && let Some(slot) = host.world.player_actor_slot
+                        && let Some(actor) = host.world.actors.get(slot as usize)
+                    {
+                        let mut player_ctx = legaia_engine_vm::field::FieldCtx {
+                            script_id: 0xF8,
+                            flags: 0x0100_0000,
+                            world_x: actor.move_state.world_x as u16,
+                            world_z: actor.move_state.world_z as u16,
+                            ..Default::default()
+                        };
+                        if let FieldStepResult::Advance { next_pc } =
+                            vm::field::step(&mut host, &mut player_ctx, &tl.bytecode, pc)
+                        {
+                            if pc < tl.visited.len() {
+                                tl.visited[pc] = true;
+                            }
+                            tl.pc = next_pc;
+                            continue;
+                        }
+                    }
                     if op == 0x22
                         && let Some(&move_id) = tl.bytecode.get(pc + 2)
                     {
