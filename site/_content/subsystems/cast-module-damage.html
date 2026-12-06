@@ -207,6 +207,9 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
   <p>A <code>--wrapper-trace</code> recording of Doomsday enters its three rolls on seeds exactly three draws apart.</p>
   <p>The port drew the status pair for all three bodies, so the second and third victims rolled on other words: on retail&rsquo;s seed the film landed <code>2243</code>, <code>2370</code> and <code>2359</code> against the recording&rsquo;s <code>2243</code>, <code>2188</code> and <code>2308</code>, and lands all three with the two draws gone (<code>World::sweep_status_rolls</code>).</p>
   <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h4 id="each-of-the-three-raises-its-numerals">Each of the three raises its numerals</h4>
+  <p>Every seat body pushes the raw roll through the popup push <code>FUN_801F44A0(roll, seat)</code> between the wrapper and the clamp: <code>0x801F77D4</code> in Chaos Breath&rsquo;s, <code>0x801F7100</code> in Mystic Circle&rsquo;s and <code>0x801F77C8</code> in Doomsday&rsquo;s. The bodies own the HP outcome and the band&rsquo;s fold is waived, so nothing else raises them, and the port&rsquo;s three sweeps once landed their HP with no number over the party. With the pushes, Chaos Breath&rsquo;s arm 3 holds retail&rsquo;s <code>366</code>, <code>343</code> and <code>358</code> over the row.</p>
+  <p class="provenance">Port <code>World::push_sweep_popups</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
   <h3 id="one-owner-per-hit">One owner per hit</h3>
   <p>A hit is owed once, and three places could land it: the hit kernel behind a cast clip&rsquo;s hit events, the module&rsquo;s own tick, and the generic roll the port&rsquo;s band makes for a cast (the <em>fold</em>). This entry says which lands what.</p>
   <h4 id="the-flurry-lands-in-the-module">The flurry lands in the module, not in the hit kernel</h4>

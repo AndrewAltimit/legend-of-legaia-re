@@ -1329,6 +1329,16 @@ impl World {
                         ),
                     };
                     self.write_cast_seat_row(&seats);
+                    // Each rolled seat's numeral on the raw roll, between the
+                    // wrapper and the clamp: `jal 0x801F44A0` at `0x801F77D4`
+                    // (Chaos Breath, behind `0x801F77C0`), `0x801F7100`
+                    // (Mystic Circle, behind `0x801F70EC`) and PROT 0965's
+                    // `0x801F77C8` (Doomsday, behind `0x801F77B4`). These
+                    // bodies own the HP outcome and the fold is waived, so
+                    // nothing else raises them.
+                    // REF: FUN_801F44A0
+                    let numerals: Vec<(u8, i32)> = rolls.iter().map(|&(s, d, _)| (s, d)).collect();
+                    self.push_sweep_popups(numerals.iter().map(|&(s, _)| s), &numerals);
                     run.aoe_hits = self.cast_hits_to_engine(hits.iter().map(|h| ticks::AoeHit {
                         seat: h.seat,
                         applied: h.applied as i32,

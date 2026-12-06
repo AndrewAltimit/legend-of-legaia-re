@@ -1004,6 +1004,15 @@ third victims rolled on other words: on retail's seed the film landed `2243`, `2
 and `2359` against the recording's `2243`, `2188` and `2308`, and lands all three with
 the two draws gone (`World::sweep_status_rolls`). Grade `disassembly` + `capture`.
 
+**Each of the three raises its numerals.** Every seat body pushes the raw roll
+through the popup push `FUN_801F44A0(roll, seat)` between the wrapper and the clamp:
+`0x801F77D4` in Chaos Breath's, `0x801F7100` in Mystic Circle's and `0x801F77C8` in
+Doomsday's. The bodies own the HP outcome and the band's fold is waived, so nothing
+else raises them, and the port's three sweeps landed their HP with no number over the
+party. With the pushes (`World::push_sweep_popups`) `dohaty_dohati_chaos_breath`'s
+arm 3 holds retail's `366`, `343` and `358` over the row and reads `.936` against
+`.926` on `--retail-steps`. Grade `disassembly` + `capture`.
+
 ### The hit tint: colour, blend and impact selector
 
 Beside its HP write a hit arm stores the struck seat's colour word `+0x04`,
