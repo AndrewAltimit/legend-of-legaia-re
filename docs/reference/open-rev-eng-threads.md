@@ -342,7 +342,7 @@ Answered questions: [settled battle / arts / level-up](re-settled-threads/battle
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| Why does Theeder's score not subtract out of its recording? | open (narrowed) | One held note of the score is keyed a vsync late against the notes keyed before and after it. Lost sequencer calcs cannot do that: a loss holds every later event alike, so it never shortens the gap between two notes. Grade `disassembly` + `capture`. | What holds one key-on a vsync with the score's clock unchanged, since neither a lost calc nor an accumulator race can: a mednafen state ahead of the cast, run with that voice's KON and KOFF bits watched ([write-up](#why-does-theeders-score-not-subtract-out-of-its-recording)). |
+| Why does Theeder's score not subtract out of its recording? | open (narrowed) | One held note of the score is keyed a vsync late against the notes keyed before and after it. Lost sequencer calcs cannot do that: a loss holds every later event alike, so it never shortens the gap between two notes. Grade `disassembly` + `capture`. | What holds one key-on a vsync with the score's clock unchanged, since neither a lost calc nor an accumulator writer known to run off the lock can: a mednafen state ahead of the cast, run with that voice's KON and KOFF bits watched ([write-up](#why-does-theeders-score-not-subtract-out-of-its-recording)). |
 
 Answered questions: [settled audio](re-settled-threads/audio.md); falsified readings: [audio / sound driver](re-do-not-re-walk.md#audio--sound-driver).
 
