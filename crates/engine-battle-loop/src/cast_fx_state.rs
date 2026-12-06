@@ -492,6 +492,10 @@ pub struct CastFxState {
     /// step of one-vsync ticks (`World::module_pass`), and what an arm does
     /// once a pass, such as a per-pass spawn call, runs on the first alone.
     pub module_pass_repeat: bool,
+    /// What is left of the Spirit-gauge budget PROT 0938's Chaos Breath sweep
+    /// armed (`0x32` when it hit a seat, `0x801F7880`): arm 3 spends it out of
+    /// the caster's gauge as its word drains.
+    pub breath_gauge_budget: u16,
     /// The camera-global drift the newest module tick wrote (each tick's
     /// own, cleared before it runs). An arm that hands over mid-pass owes the
     /// rest of the pass's drift (`World::module_pass`).
@@ -789,6 +793,7 @@ impl CastFxState {
             capture_pass_mark: None,
             module_handover_waits: false,
             module_pass_repeat: false,
+            breath_gauge_budget: 0,
             module_tick_drift: None,
             module_tick_nudge: None,
             module_tick_rest: None,

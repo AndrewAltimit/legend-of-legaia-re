@@ -1329,6 +1329,17 @@ impl World {
                         ),
                     };
                     self.write_cast_seat_row(&seats);
+                    // Every hit seat re-arms the breath's gauge budget
+                    // (`li v0,0x32` / `sw` at `0x801F7880`).
+                    if body == ticks::CHAOS_BREATH_TICK
+                        && sweep_arm == ticks::CHAOS_BREATH_SWEEP_ARM
+                    {
+                        self.casting.breath_gauge_budget = if hits.is_empty() {
+                            0
+                        } else {
+                            ticks::CHAOS_BREATH_GAUGE_DRAIN
+                        };
+                    }
                     // Each rolled seat's numeral on the raw roll, between the
                     // wrapper and the clamp: `jal 0x801F44A0` at `0x801F77D4`
                     // (Chaos Breath, behind `0x801F77C0`), `0x801F7100`
@@ -2783,6 +2794,17 @@ impl World {
             } else {
                 1
             };
+            // PROT 0938's arm 3 spends its budget out of the caster's gauge
+            // as its word drains (`0x801F7910..0x801F7978`), which Dohati's
+            // growth arm reads back into his scale and radius every frame.
+            // Only a sweep that hit a seat armed the budget.
+            let drain = arm.caster_gauge_drain.min(self.casting.breath_gauge_budget);
+            if drain != 0
+                && let Some(a) = self.actors.get_mut(usize::from(caster_slot))
+            {
+                self.casting.breath_gauge_budget -= drain;
+                a.battle.spirit_gauge = a.battle.spirit_gauge.wrapping_sub(drain);
+            }
             if let Some(units) = arm.party_shove
                 && !self.casting.module_pass_repeat
             {

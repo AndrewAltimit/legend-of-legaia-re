@@ -48,12 +48,18 @@ pub fn chaos_breath_camera(
         arm.party_shove = Some(2);
     }
     if let Some(a) = arm_countdown(CHAOS_BREATH, phase) {
+        let before = st.countdown.0;
         let held = a.holds(&mut st.countdown);
         if phase == 3 && st.countdown.0 < 0 {
             // Arm 3 spends what is left of its budget when that is under the
             // step and stores `0` (`slt` / `sw zero` at
             // `0x801F7930..0x801F7944`): the word stops on zero, not below.
             st.countdown.0 = 0;
+        }
+        if phase == 3 {
+            // What the word lost is what the arm took out of the caster's
+            // gauge (`subu` / `sh 0x170` at `0x801F7948..0x801F7964`).
+            arm.caster_gauge_drain = (before - st.countdown.0).clamp(0, 0xFFFF) as u16;
         }
         if held {
             arm.hold = true;
@@ -175,5 +181,24 @@ mod tests {
         assert!(!a.hold);
         assert_eq!(a.shot.expect("a shot").tr, [0, 4915 / 2, 3 * 4915]);
         assert!(st.countdown.0 > 0x3F0);
+    }
+
+    /// Arm 3 spends the sweep's `0x32` budget out of the caster's gauge as
+    /// its word drains, the last pass only what is left
+    /// (`0x801F7910..0x801F7978`): the passes' drains sum to the budget.
+    #[test]
+    fn arm_three_spends_the_budget_as_the_word_drains() {
+        let mut st = ModuleCamState::default();
+        st.countdown.0 = 0x32;
+        let mut spent = 0u32;
+        for _ in 0..0x40 {
+            let a = chaos_breath_camera(&mut st, 3, seats());
+            spent += u32::from(a.caster_gauge_drain);
+            if !a.hold {
+                break;
+            }
+        }
+        assert_eq!(spent, 0x32);
+        assert_eq!(st.countdown.0, 0, "the word stops on zero");
     }
 }

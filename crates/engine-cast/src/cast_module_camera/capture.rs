@@ -199,6 +199,13 @@ pub struct CaptureCamArm {
     /// caster plus `0x800`, on every pass of the arm:
     /// PROT 0938's `0x4E` arm 1 (`0x801F74C0..0x801F7564`).
     pub party_shove: Option<i16>,
+    /// What the pass spends out of the caster's Spirit gauge `+0x170`: PROT
+    /// 0938's `0x4E` arm 3 takes its budget word `0x801F8040` out of the gauge
+    /// a frame step at a time, the rest once the word is under the step
+    /// (`0x801F7910..0x801F7978`). Dohati's body scale and radius follow the
+    /// gauge every frame (the actor pass's Dohati growth arm), so
+    /// the breath shrinks him over the arm, not on the sweep's pass.
+    pub caster_gauge_drain: u16,
     /// The pass seats [`crate::cast_module_camera::STORM_SCATTER_PAIRS`] pairs of
     /// [`crate::cast_module_camera::STORM_SCATTER_RECORDS`] on `rand()` points
     /// (PROT 0957's arms 4 to 6): `x`, `y` each `0x80 - rand() % 257`, `z = 0x100`.
