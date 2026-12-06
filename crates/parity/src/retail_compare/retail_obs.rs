@@ -265,6 +265,16 @@ pub struct RetailObs {
     /// `FUN_8003DE7C(1)` has not yet seen end; `Some(0)` for one that has
     /// delivered its last sector and waits on that poll. `None` with no read.
     pub cd_read_sectors_left: Option<u32>,
+    /// The music poller's battle pre-stage at the save
+    /// ([`legaia_engine_core::world::BattlePrestage`]): its stage
+    /// `_DAT_8007BA98`, the loader's state byte `DAT_8007B648`, the settle
+    /// counter `_DAT_8007B858`, the loader's member `gp+0xA7C` and section
+    /// `gp+0xA68`. Field and world-map states only.
+    pub battle_prestage: Option<[u8; 5]>,
+    /// Sectors the CD driver's read in flight asked for (`gp+0x97C`,
+    /// `0x8007BC94`): equal to [`Self::cd_read_sectors_left`] while none has
+    /// arrived, so the read still has its first-sector latency to run.
+    pub cd_read_sectors: u32,
     /// The BGM swap poller has a track change in flight at the save: the
     /// requested and the loaded index differ (`_DAT_8007BAB8` /
     /// `_DAT_8007BA9C`, `FUN_800243F0`).
@@ -677,6 +687,16 @@ impl RetailObs {
                 != game_anchors::u16_at(ram, 0x8007_BA9C),
             cd_read_sectors_left: (game_anchors::u32_at(ram, 0x8007_BCA0) != 0)
                 .then(|| game_anchors::u32_at(ram, 0x8007_BC80).min(0x1_0000)),
+            cd_read_sectors: game_anchors::u32_at(ram, 0x8007_BC94).min(0x1_0000),
+            battle_prestage: matches!(class, StateClass::Field | StateClass::WorldMap).then(|| {
+                [
+                    game_anchors::u32_at(ram, 0x8007_BA98).min(2) as u8,
+                    game_anchors::u8_at(ram, 0x8007_B648),
+                    game_anchors::u32_at(ram, 0x8007_B858).min(2) as u8,
+                    game_anchors::u8_at(ram, 0x8007_BD94),
+                    game_anchors::u32_at(ram, 0x8007_BD80).min(5) as u8,
+                ]
+            }),
             departure_state: crate::retail_compare_script::actor_nodes(ram)
                 .into_iter()
                 .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_1934)
@@ -997,6 +1017,38 @@ pub(super) const SLOT_TABLE_VA: u32 = 0x801C_6460;
 /// [`legaia_engine_core::world::World::retire_seated_emitter_duplicates`].
 pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) -> Vec<usize> {
     session.host.world.seat_missing_emitters(&retail.emitters)
+}
+
+/// Seat the battle pre-stage on the state's words, with the read in flight
+/// its own when the machine stands on a poll of it (stage `1`, or loader
+/// state `2`, `7` or `9`). A harness seat; `LEGAIA_RC_NO_PRESTAGE_SEAT=1`
+/// keeps the seed's, which its replayed field entry armed.
+pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
+    if std::env::var_os("LEGAIA_RC_NO_PRESTAGE_SEAT").is_some() {
+        return;
+    }
+    let Some([stage, loader, settle, member, section]) = retail.battle_prestage else {
+        return;
+    };
+    let polling = stage == 1 || (stage == 2 && matches!(loader, 2 | 7 | 9));
+    let read_left = if polling {
+        retail.cd_read_sectors_left.map_or(0, |s| {
+            // A read none of whose sectors has arrived still runs its
+            // first-sector latency: take it as just issued.
+            let v = if s > 0 && s == retail.cd_read_sectors {
+                legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(s)
+            } else {
+                legaia_engine_field::scene_transition_actor::chunk_read_left_vsyncs(s)
+            };
+            v.min(0xFFFF) as u16
+        })
+    } else {
+        0
+    };
+    session
+        .host
+        .world
+        .seat_battle_prestage(stage, loader, settle, member, section, read_left);
 }
 
 pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
