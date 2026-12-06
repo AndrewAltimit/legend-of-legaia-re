@@ -802,7 +802,9 @@ pub(super) fn battle_image(
         ),
     ];
     // HARNESS: a prompt capture's party readouts caught mid-roll, stood on
-    // at the capture tick (`LEGAIA_BATTLE_READOUT`).
+    // at the capture tick (`LEGAIA_BATTLE_READOUT`) as the displayed frame
+    // drew them: the RAM's roll walked back the passes the display lags it
+    // by ([`displayed_readout`]).
     if matches!(
         battle.seed_plan(),
         crate::retail_compare_battle::SeedPlan::Menu { .. }
@@ -816,7 +818,17 @@ pub(super) fn battle_image(
             .filter_map(|(slot, (shown, c))| {
                 let (word, acc) = (*shown)?;
                 let hp = c.as_ref()?.hp;
-                (hp != 0 && (word != hp || acc != 0)).then(|| format!("{slot}:{word}:{acc}"))
+                if hp == 0 || (word == hp && acc == 0) {
+                    return None;
+                }
+                // The seat lands ahead of the capture tick's own pass, which
+                // steps the bar once more before the frame is drawn.
+                let (word, acc) = displayed_readout(
+                    word,
+                    acc,
+                    crate::retail_compare_battle::DISPLAY_LAG_PASSES + 1,
+                );
+                Some(format!("{slot}:{word}:{acc}"))
             })
             .collect();
         if !readout.is_empty() {
@@ -1591,4 +1603,34 @@ mod shiny_patch_tests {
         assert!(!is_shiny_seru_patch(Some("party swap")));
         assert!(!is_shiny_seru_patch(None));
     }
+}
+
+/// A party HP readout `(+0x172, +0x10)` walked back `passes` passes of the
+/// bar step (`FUN_80047430`: `+0x172 -= q`, `+0x10 -= q`, `q` the
+/// accumulator's quarter rounded away from zero), so a prompt capture's
+/// rolling figure reads as the displayed frame drew it, not as the RAM holds
+/// it. The step keeps `+0x172 - +0x10` fixed, so each earlier accumulator
+/// is the `a` with `a - q(a)` equal to the later one; of two such (the step
+/// is not one-to-one) the smaller is taken. A drained accumulator stops the
+/// walk: the pass that drained it cannot be told from a rest.
+///
+/// HARNESS: the readout's displayed frame (`LEGAIA_BATTLE_READOUT`).
+pub(crate) fn displayed_readout(word: u16, acc: i32, passes: u16) -> (u16, i32) {
+    use legaia_engine_battle_vm::battle_hp_bar::quarter_step;
+    let (mut word, mut acc) = (word, acc);
+    for _ in 0..passes {
+        if acc == 0 {
+            break;
+        }
+        let guess = acc + acc / 3;
+        let Some(prev) = (guess - 4..=guess + 4)
+            .filter(|&a| a.signum() == acc.signum() && a - quarter_step(a) == acc)
+            .min_by_key(|a| a.abs())
+        else {
+            break;
+        };
+        word = word.wrapping_add(quarter_step(prev) as u16);
+        acc = prev;
+    }
+    (word, acc)
 }
