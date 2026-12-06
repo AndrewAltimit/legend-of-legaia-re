@@ -187,6 +187,11 @@ pub struct RetailObs {
     /// the one stream every `jal 0x80056798` draws from. Field and overworld
     /// classes only; a battle drive searches its own streams.
     pub rand_seed: Option<u32>,
+    /// The world seed under a `Menu`-class screen, for the walk film alone:
+    /// a shop closes onto the field's wanderers, which draw from it
+    /// ([`Self::ambient_streams`]). The still corpus keeps its menu states
+    /// on the seed's own stream.
+    pub menu_rand_seed: Option<u32>,
     /// The op-`0x35` sub-op `5` timed release as the state holds it
     /// (`FUN_800267A8`'s cells): armed (`gp+0x808`), deadline (`gp+0x814`)
     /// and elapsed vsyncs (`gp+0x81C`), and whether the field-BGM source's
@@ -745,7 +750,15 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
-            ambient_streams: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+            // A shop or inn screen (`Menu`, mode `0x17`) stands over a field
+            // frame it freezes, not one it tears down: the wanderers hold
+            // their seats and streams under it and walk on from them when it
+            // closes. The read keeps only the field driver's nodes
+            // (`FUN_8003BC08`), so a title or save screen yields none.
+            ambient_streams: if matches!(
+                class,
+                StateClass::Field | StateClass::WorldMap | StateClass::Menu
+            ) {
                 retail_ambient_streams(ram)
             } else {
                 Vec::new()
@@ -874,6 +887,8 @@ impl RetailObs {
                 StateClass::Field | StateClass::WorldMap | StateClass::Minigame
             )
             .then(|| rd32(ram, legaia_engine_system::rand::BIOS_RAND_SEED_ADDR) as u32),
+            menu_rand_seed: (class == StateClass::Menu)
+                .then(|| rd32(ram, legaia_engine_system::rand::BIOS_RAND_SEED_ADDR) as u32),
             side_band: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| (rd32(ram, SIDE_BAND_REQUESTED), rd32(ram, SIDE_BAND_ACKED)))
                 .filter(|&(req, ack)| req == ack && req >= 0)
@@ -1016,7 +1031,7 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     if std::env::var_os("LEGAIA_RC_NO_TOUCH_HOLD_SEAT").is_none() {
         world.dialog.touch_hold = retail.touch_hold;
     }
-    if let Some(seed) = retail.rand_seed {
+    if let Some(seed) = retail.rand_seed.or(retail.menu_rand_seed) {
         world.rng_state = seed;
     }
 }
