@@ -3154,6 +3154,44 @@ fn a_commit_capture_stands_two_steps_behind_the_tables_depth() {
     assert_eq!(b.displayed_commit_live().tr[2], 1945.0);
 }
 
+/// With the latch down the depth-cue pass takes `step << 6` off the backdrop
+/// weight a pass, so the displayed frame two passes back drew it higher:
+/// `koru_pre_*` holds `896` at step `3` in its Done band and shows `1280`.
+#[test]
+fn a_falling_backdrop_weight_shows_its_lagging_passes() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx, 3);
+    put8(&mut ram, ctx + 1, 2);
+    put8(&mut ram, ctx + 6, 0x1E);
+    put8(&mut ram, FORMATION_CELL, 0x4F);
+    put8(&mut ram, SEAT_CHARS, 1);
+    put32(&mut ram, ACTOR_TABLE, 0x800E_C9E8);
+    put16(&mut ram, 0x800E_C9E8 + 0x14C, 99);
+    put16(&mut ram, 0x800E_C9E8 + 0x14E, 99);
+    let mut b = RetailBattle::from_ram(&ram).expect("seedable");
+    b.flow = 0xFF;
+    b.active_actor = 0;
+    b.action_state = 0x51;
+    b.queued_category = 3;
+    assert!(matches!(b.seed_plan(), SeedPlan::Action { .. }));
+    b.display_pass_lag = 6;
+    b.backdrop_latch = 0;
+    b.backdrop_cue = Some(896);
+    assert_eq!(b.displayed_backdrop_cue(), Some(1280));
+    // Near the top it stops at the highest ceiling.
+    b.backdrop_cue = Some(0xF00);
+    assert_eq!(b.displayed_backdrop_cue(), Some(0x1000));
+    // A weight at rest says nothing.
+    b.backdrop_cue = Some(0);
+    assert_eq!(b.displayed_backdrop_cue(), None);
+    // With the latch up outside the capture bands nothing is seated.
+    b.backdrop_cue = Some(896);
+    b.backdrop_latch = 1;
+    assert_eq!(b.displayed_backdrop_cue(), None);
+}
+
 /// Case 7 re-arms `ceil(gap / 0xC)` from `0x700` under the approach's case 6,
 /// so the table's increment names the pass: the first at `150` on any step,
 /// and the ladder below it falls by the step.

@@ -2004,7 +2004,22 @@ impl RetailBattle {
     /// screen read that much less. A weight on one of the ceilings
     /// (`0x800` / `0xC00` / `0x1000`) may have sat there through the lag and
     /// stays as read.
+    ///
+    /// With the latch down the same pass takes `step << 6` back off the
+    /// weight (`0x800506C4..0x80050714`), so a weight still above `0` on an
+    /// action capture was falling through the lag: the displayed frame drew
+    /// it `64` a vsync of the two lagging passes higher, up to the highest
+    /// ceiling. `koru_pre_*` (Gala's Lightning Storm in its Done band, latch
+    /// `0`, step `3`) holds `896`; its displayed frame drew `1280`, two step-`3`
+    /// passes back (`image` `.985` to `.991`).
     pub fn displayed_backdrop_cue(&self) -> Option<u16> {
+        if self.backdrop_latch == 0
+            && self.capture_band_backdrop_cue().is_none()
+            && matches!(self.seed_plan(), SeedPlan::Action { .. })
+            && let Some(w) = self.backdrop_cue.filter(|&w| w > 0)
+        {
+            return Some(w.saturating_add(64 * self.display_pass_lag).min(0x1000));
+        }
         let w = self.capture_band_backdrop_cue()?;
         Some(if matches!(w, 0x800 | 0xC00 | 0x1000) {
             w

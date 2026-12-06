@@ -1596,6 +1596,7 @@ impl RetailBattle {
                 let rec = game_anchors::u32_at(ram, ctx + 0x106C);
                 in_ram(rec).then(|| game_anchors::u16_at(ram, rec + 0x78))
             },
+            backdrop_latch: game_anchors::u8_at(ram, ctx + 0x243),
             track_coin: game_anchors::u8_at(ram, ctx + 0x26D) & 1,
             gimard_countdown: game_anchors::u32_at(
                 ram,

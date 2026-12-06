@@ -570,6 +570,9 @@ pub struct RetailBattle {
     /// The backdrop pair's depth-cue weight, the record `ctx[+0x106C]`'s
     /// `+0x78` ([`Self::capture_band_backdrop_cue`]).
     pub backdrop_cue: Option<u16>,
+    /// The action latch `ctx[+0x243]` the depth-cue pass ramps the backdrop
+    /// weight by: up, toward a ceiling; down, back to `0`.
+    pub backdrop_latch: u8,
     /// `ctx[+0x26D]` - the per-action track coin `FUN_8004E13C` rolls on a
     /// clip commit (`rand() % 2`).
     pub track_coin: u8,
