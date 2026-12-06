@@ -2314,8 +2314,7 @@ later finds the CD idle. The engine streams it on the same clock
 ([above](#timeline-execution-engine-port), the battle pre-stage), and a
 departure's state 1 waits out its read in flight in the retail-faithful
 mode. On `korout_field_door_hop` retail's state 1 waits from vsync `9` to
-the chunk read at `17`; the engine's now spends seven vsyncs there (three
-before).
+the chunk read at `17`; the engine's spends seven vsyncs there.
 
 The retail-faithful mode ticks the actor on the vsyncs that open a game
 frame, runs the read on every vsync (`SceneTransitionHold::tick_vsync`) and
