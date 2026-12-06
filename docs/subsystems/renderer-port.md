@@ -785,6 +785,18 @@ sorted far to near by its primitive's mean corner depth (`psx_blend`); with ever
 primitive at its mean, the depth test it runs against the opaque ones is the
 link comparison.
 
+The comparison is not the table's where two primitives share an entry. Retail's
+`addPrim` prepends, so of two packets linked at one entry the later-linked draws
+first, whatever their blend; the port compares the continuous mean and draws every
+semi-transparent primitive after the opaque ones. Doomsday's arm `0x0A` (PROT 0965)
+shows it: its blue planet is an opaque disc (word `0x48000000`, radius `320`) and an
+additive disc around it (word `0xC9000000`, radius `384`) on one node point. A retail
+table of the arm links all `64` of their packets at entry `692`, the additive ones
+first in the walk, so the opaque disc covers the additive one's centre and only the
+rim glows; the port draws the additive disc over the opaque one and the planet reads
+bright blue (`cort_evolved_card_pre_doomsday__B6` arm `0x0A` `.906`). Not ported: an
+equal-entry order needs each primitive's link index beside its depth on both hosts.
+
 The mean is the primitive's, not the triangle's: retail links a quad at the `AVSZ4`
 mean of its four corners with each `SZ` saturated at `0` (`RTPT` and `RTPS` at
 `0x80043CC4` / `0x80043D28`, `AVSZ4` at `0x80043D58`, `OTZ & 0xFFFC` at
