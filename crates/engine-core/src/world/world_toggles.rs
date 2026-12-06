@@ -426,8 +426,10 @@ pub struct WorldToggles {
     /// stage `ctx[+0x276]` the Done band's `0x51` floor waits on drops on a
     /// pass boundary, one applier pass after the SM read it, and its length
     /// follows the frame step. Off, the stage stands for a fixed vsync count
-    /// fitted at step `2`. On in a bare `World` and on both play hosts; the
-    /// native session lowers it under `LEGAIA_BATTLE_SIDEBAND_PASSES=0`.
+    /// fitted at step `2`. Off by default while two measurements stand
+    /// against it (a retail-compare lead-in that re-deals, a smooth-draw
+    /// numeral step); the native session raises it under
+    /// `LEGAIA_BATTLE_SIDEBAND_PASSES=1`.
     pub battle_sideband_turn_passes: bool,
     pub battle_idle_commit_first_keyframe: bool,
     /// Step each field frame by the frame time the field frame-cost model
@@ -1062,7 +1064,7 @@ impl WorldToggles {
             battle_opening_frame_cost: true,
             battle_opening_rand_order: true,
             battle_idle_commit_first_keyframe: true,
-            battle_sideband_turn_passes: true,
+            battle_sideband_turn_passes: false,
             field_frame_cost: true,
             field_frame_span_law: true,
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,

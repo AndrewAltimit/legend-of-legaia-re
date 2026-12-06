@@ -38,6 +38,7 @@ fn in_done_fade_down(world: &World) -> bool {
 #[test]
 fn the_re_pick_at_cleanup_raises_the_stage_for_every_turn() {
     let mut world = auto_fight();
+    world.toggles.battle_sideband_turn_passes = true;
     // The opening turn's fade-down.
     tick_until(&mut world, 900, in_done_fade_down);
     tick_until(&mut world, 900, |w| !in_done_fade_down(w));

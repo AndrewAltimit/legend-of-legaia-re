@@ -320,8 +320,8 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     }
     // The turn seed's pass-cadence side-band stage
     // (`WorldToggles::battle_sideband_turn_passes`).
-    if std::env::var("LEGAIA_BATTLE_SIDEBAND_PASSES").is_ok_and(|v| v.trim() == "0") {
-        toggles.battle_sideband_turn_passes = false;
+    if let Ok(v) = std::env::var("LEGAIA_BATTLE_SIDEBAND_PASSES") {
+        toggles.battle_sideband_turn_passes = v.trim() == "1";
     }
     if std::env::var("LEGAIA_BATTLE_PARTY_STEP").is_ok_and(|v| v.trim() == "0") {
         toggles.battle_party_cost_step = false;
