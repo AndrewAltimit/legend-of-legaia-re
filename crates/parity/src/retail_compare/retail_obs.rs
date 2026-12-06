@@ -1838,6 +1838,9 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .scratch_ram()
                 .ok()
                 .and_then(|s| retail_frame_table(ram, s));
+            if !obs.fog.is_empty() {
+                obs.fog = retail_fog_displayed(ram, obs.frame_table);
+            }
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
@@ -1860,6 +1863,9 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             obs.frame_table = st
                 .scratchpad()
                 .and_then(|s| retail_frame_table(st.main_ram(), s));
+            if !obs.fog.is_empty() {
+                obs.fog = retail_fog_displayed(st.main_ram(), obs.frame_table);
+            }
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)

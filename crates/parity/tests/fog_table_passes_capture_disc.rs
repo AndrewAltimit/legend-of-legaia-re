@@ -202,3 +202,66 @@ fn the_fog_table_in_ram_is_the_pool_rolled_back_by_the_emulators_passes() {
     }
     eprintln!("[ok] {checked} states");
 }
+
+/// A state saved after its own frame's fog walk holds two fog tables: the
+/// one the CPU is building (scratchpad `0x1F8003F4`,
+/// `retail_compare::retail_frame_table`) is the pool rolled back one pass,
+/// and the one the last frame end drew, two. `nilboa2_field_door_hop`'s
+/// displayed page is the table before both (`retail_compare::retail_fog_displayed`).
+#[test]
+fn a_state_saved_after_its_walk_holds_both_tables() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (manifest, lib) = (
+        root.join("scripts/scenarios.toml"),
+        root.join("saves/library"),
+    );
+    if !manifest.exists() || !lib.exists() {
+        eprintln!("[skip] scenarios manifest / saves library missing");
+        return;
+    }
+    let manifest = ScenarioManifest::from_path(&manifest).expect("parse manifest");
+    let Some(path) = manifest
+        .scenarios
+        .iter()
+        .find(|s| s.label == "nilboa2_field_door_hop")
+        .and_then(|s| s.backup_fingerprint.as_deref())
+        .and_then(|fp| psx_ram_image::scenarios::library_backup_for("pcsx-redux", &lib, fp))
+    else {
+        eprintln!("[skip] nilboa2_field_door_hop: no library backup");
+        return;
+    };
+    let st = psx_pcsx_redux::SaveState::from_path(&path).expect("state");
+    let (ram, scratch) = (st.main_ram(), st.scratchpad().expect("scratch"));
+    let (_, fog) = crate::retail_compare::retail_frame_table(ram, scratch).expect("frame table");
+    assert!(fog > 0, "the building table holds the frame's fog sheets");
+    let mut retail = Vec::new();
+    for ot in prim_pool::find_ot_arrays(ram, 0x8000_0000, 64) {
+        for c in prim_pool::chain_walk(ram, 0x8000_0000, (ot.head & 0x1F_FFFF) as usize) {
+            if let Prim::PolyFt4 {
+                clut, tpage, verts, ..
+            } = c.prim
+                && clut == FOG_CLUT
+                && tpage == FOG_TPAGE
+            {
+                retail.push(verts);
+            }
+        }
+    }
+    let counts: Vec<usize> = (0..=3)
+        .map(|passes| {
+            let ours = kernel_table(ram, scratch, passes);
+            retail
+                .iter()
+                .filter(|v| ours.iter().any(|q| q == *v))
+                .count()
+        })
+        .collect();
+    eprintln!(
+        "[ok] nilboa2_field_door_hop: exact packets per roll-back {counts:?} of {}",
+        retail.len()
+    );
+    // Each table matches its own roll-back; packets the two share count for both.
+    assert!(counts[1] * 2 > retail.len() && counts[2] * 2 > retail.len());
+    assert!(counts[1] + counts[2] >= retail.len());
+    assert!(counts[0] * 2 < counts[1] && counts[3] * 2 < counts[2]);
+}

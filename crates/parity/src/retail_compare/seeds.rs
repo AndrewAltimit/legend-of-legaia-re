@@ -1546,6 +1546,33 @@ pub fn retail_fog(ram: &[u8]) -> Vec<legaia_engine_field::fog_particles::FogPart
     retail_fog_stepped_back(ram, back)
 }
 
+/// [`retail_fog`] where the state says whether its own frame's walk has run.
+///
+/// The pacer `FUN_80016B6C` puts the display on the page the previous
+/// `DrawOTag` drew and then draws the frame's table into the other
+/// (`PutDispEnv` at `0x80017230`, the page toggle at `0x8001727C..84`,
+/// `DrawOTag` at `0x80017288`), so the frame on screen is the table two
+/// frame ends back. Each table draws the pool as it stood before that
+/// frame's walk. The table the CPU is building ([`retail_frame_table`])
+/// says how far the frame got: holding fog sheets, its walk has run, the
+/// pool is a pass newer than the last drawn table's and the screen stands
+/// three passes back; holding none, the last drawn table is the pool's
+/// previous pass and the screen two back. `nilboa2_field_door_hop` holds
+/// two fog tables in RAM, the pool rolled back one and two passes, and its
+/// displayed page is the pool three passes back (the other page two).
+/// Without the building table the emulator's measured lag stands.
+pub fn retail_fog_displayed(
+    ram: &[u8],
+    frame_table: Option<(usize, usize)>,
+) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
+    let Some((_, fog)) = frame_table else {
+        return retail_fog(ram);
+    };
+    let passes = 2 + i32::from(fog > 0);
+    let back = passes * i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
+    retail_fog_stepped_back(ram, back)
+}
+
 /// Pool passes between a retail state's fog pool and the fog table still in
 /// its RAM, per emulator: `(emulator, passes)`. Measured on the five fog
 /// states of the corpus (`keikoku_chest_preload` on Mednafen, the three
