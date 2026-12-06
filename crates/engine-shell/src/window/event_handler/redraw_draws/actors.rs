@@ -593,26 +593,23 @@ impl<'m> DrawCtx<'_, 'm> {
                 // stage floor (its node's `+0x42`, object-effect row 0 as
                 // battle setup seeds it) - `legaia_engine_world_views::battle_draws::battle_actor_floor_clip`,
                 // the page's `play_battle_actor_floor_clips` too.
+                // A GTE-placed body's corners are world space, scaled by
+                // the battle base matrix: its clip is taken there
+                // (`battle_actor_placed_floor_clip`, the page's
+                // `play_battle_actor_placed_floor_clips`).
                 if in_battle
-                    && let Some(c) =
+                    && let Some(c) = if exact_body {
+                        legaia_engine_world_views::battle_draws::battle_actor_placed_floor_clip(
+                            &app.session.host.world,
+                            i,
+                        )
+                    } else {
                         legaia_engine_world_views::battle_draws::battle_actor_floor_clip(
                             &app.session.host.world,
                             i,
                         )
+                    }
                 {
-                    // A GTE-placed body's corners are world space, scaled
-                    // by the battle base matrix (`actor_cam` against
-                    // `cam`): the clip goes there through both.
-                    let c = if exact_body {
-                        legaia_engine_world_views::battle_draws::placed_clip(
-                            c,
-                            &(Mat4::from_scale(Vec3::splat(
-                                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
-                            )) * model),
-                        )
-                    } else {
-                        c
-                    };
                     clip_marks.push((
                         draws.len(),
                         legaia_engine_render::DrawClip {

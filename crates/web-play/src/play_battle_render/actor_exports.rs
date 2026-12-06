@@ -169,8 +169,9 @@ impl LegaiaRuntime {
     /// world-scaled Y-up render frame, flat `[x, y, z, ...]`: `base` /
     /// `object_ids` the page's object-local rig (either half). The page
     /// draws the answer under the identity model. Empty for a body the
-    /// placement leaves on the `f32` skin (no clip playing, a floor clip, a
-    /// shatter) or outside a fight.
+    /// placement leaves on the `f32` skin (no clip playing, a shatter) or
+    /// outside a fight. A floor-clipped body draws under
+    /// `play_battle_actor_placed_floor_clips`.
     pub fn play_battle_actor_exact_positions(
         &self,
         i: u32,
@@ -701,7 +702,7 @@ type BattleExact<'a> = (
 impl LegaiaRuntime {
     /// Everything [`Self::play_battle_actor_exact_positions`] places actor
     /// `i` from: `(camera, pos, angles, scale, bones)`; `None` where it
-    /// answers empty (no fight, a shatter, no clip, a floor clip).
+    /// answers empty (no fight, a shatter, no clip).
     fn battle_actor_exact_inputs(&self, i: u32) -> Option<BattleExact<'_>> {
         let (br, host) = (self.battle_render.as_ref()?, self.scene_host.host()?);
         let a = br.actors.get(i as usize)?;
@@ -712,18 +713,9 @@ impl LegaiaRuntime {
         {
             return None;
         }
-        // The page stages a floor clip in mesh space
-        // (`play_battle_actor_floor_clips`), so a clipped body stays on the
-        // `f32` skin here; the native window places it and takes the clip
-        // into world space (`battle_draws::placed_clip`).
-        if legaia_engine_world_views::battle_draws::battle_actor_floor_clip(
-            &host.world,
-            a.actor_idx,
-        )
-        .is_some()
-        {
-            return None;
-        }
+        // A floor-clipped body is placed too: the page stages its clip in
+        // the placed space (`play_battle_actor_placed_floor_clips`), as the
+        // native window does.
         let (pos, angles, scale) = legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
             &host.world,
             a.actor_idx,

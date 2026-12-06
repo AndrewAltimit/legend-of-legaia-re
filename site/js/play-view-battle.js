@@ -44,6 +44,13 @@
     } catch (e) { return null; }
   }
 
+  /* Battle mesh `i`'s floor clip out of a six-float-per-actor list
+   * (`[m0, m1, m2, lo, hi, enable]`), or undefined when it draws unclipped. */
+  function clipOf(clips, i) {
+    return (clips && clips.length >= (i + 1) * 6 && clips[i * 6 + 5] > 0.5)
+      ? clips.subarray(i * 6, i * 6 + 6) : undefined;
+  }
+
   window.LegaiaUtil.installMethods(window.PlayView, class {
 
     /* ---------- battle 3D scene ---------- */
@@ -299,6 +306,21 @@
           floorClips = rt.play_battle_actor_floor_clips();
         }
       } catch (e) { /* draw unclipped */ }
+      /* The same clips in the placed space (`battle_actor_placed_floor_clip`):
+       * a body drawn on its GTE-placed corners stages this one, as the native
+       * window does. A cached WASM without the export keeps such a body's
+       * mesh-space clip, which only matches an unplaced draw. Asked only on
+       * a frame that clips a body. */
+      let placedClips = null;
+      try {
+        let anyClip = false;
+        for (let k = 5; floorClips && k < floorClips.length; k += 6) {
+          if (floorClips[k] > 0.5) { anyClip = true; break; }
+        }
+        if (anyClip && typeof rt.play_battle_actor_placed_floor_clips === 'function') {
+          placedClips = rt.play_battle_actor_placed_floor_clips();
+        }
+      } catch (e) { /* mesh-space clips only */ }
       /* PSX mode places each body's corners where the GTE puts them
        * (`play_battle_actor_exact_positions`, the native window's battle
        * placement through the one kernel `ActorGtePlace::battle`), drawn
@@ -465,9 +487,7 @@
           rotY: -tf[o + 3],
           scale: (c >= 0) ? S * cursor[c + 5] : S,
           nclip: (nclip && i < nclip.length) ? nclip[i] : undefined,
-          effectClip: (floorClips && floorClips.length >= (i + 1) * 6
-            && floorClips[i * 6 + 5] > 0.5)
-            ? floorClips.subarray(i * 6, i * 6 + 6) : undefined,
+          effectClip: clipOf(placed && placedClips ? placedClips : floorClips, i),
           cue: (c >= 0 && cursor[c] > 0.5)
             ? {
               far: [cursor[c + 1], cursor[c + 2], cursor[c + 3]],

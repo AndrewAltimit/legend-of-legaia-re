@@ -495,6 +495,22 @@ fn a_sunk_body_is_clipped_at_the_stage_floor() {
     );
     assert!(!c.keeps([30.0, -100.0, -40.0]), "a vertex sunk under it");
     assert!(!c.keeps([0.0, 0.0, 0.0]), "the body's origin is under it");
+    // The placed-space clip both hosts stage on a GTE-placed body keeps the
+    // same corners once they stand where the body's model and the world
+    // scale put them.
+    let placed = legaia_engine_world_views::battle_draws::battle_actor_placed_floor_clip(&world, 1)
+        .expect("placed");
+    let model = glam::Mat4::from_scale(glam::Vec3::splat(
+        legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+    )) * legaia_engine_world_views::battle_draws::battle_body_model(&world, 1).unwrap();
+    for v in [
+        [30.0, -200.0, -40.0],
+        [30.0, -100.0, -40.0],
+        [0.0, 0.0, 0.0],
+    ] {
+        let p = model.transform_point3(glam::Vec3::from(v)).to_array();
+        assert_eq!(placed.keeps(p), c.keeps(v), "{v:?}");
+    }
     world.mode = SceneMode::Field;
     assert!(
         legaia_engine_world_views::battle_draws::battle_actor_floor_clip(&world, 1).is_none(),
