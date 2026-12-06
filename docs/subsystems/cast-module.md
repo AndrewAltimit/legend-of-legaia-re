@@ -3844,7 +3844,10 @@ by the frame step byte `0x1F800393`, not a vsync's: the whirl `+0x7A += step`,
 (`0x801F75D4..0x801F7790`). The port takes each on the tick that opens the pass; a
 `--retail-parts` recording of the Gobu Gobu cast holds the arm-7 whirl at the
 heights it gives (`96`, `192`, `288`, `+0x7A` `24` / `48` / `72`), and its `body.csv`
-holds the victim on the orbit's points through arms `0xA` and `0xB`. Then Ozma's blue ease
+holds the victim on the orbit's points through arms `0xA` and `0xB`. Meta's and Terra's
+re-seat halves each living monster's node radius `+0x58` beside its half scale, and the
+restore arm doubles it back, which shrinks the row's ground shadows to a quarter
+([the ground shadow](renderer.md#the-ground-shadow)). Then Ozma's blue ease
 (`+0x21C = 4`, `FUN_80050120`'s arm 4) and the loop window its arm `0x12` writes
 into clip `3`'s entry. The rate stores the Ra-Seru modules (Meta, Terra, Ozma) and Spoon make on their creature's `+0x21D` land as the module returns, ahead of the frame's anim tick, so the pass that stores a rate already advances the clip at it (`World::ra_seru_creature_rate`). Held for the next pass's seat writes, every store lands a pass late: Ozma's cursor reads `4` ahead of the recording from arm 9 and `4` behind from arm 19, which moves arm 10's clip commit and the stream words behind it; on the recording's cursors the `0xA0` film reads `.9325` against `.9164` held (arms 11..15 `.99` against `.73..97`, arm 20 `.980` against `.862`), Meta `.9506` against `.9505` and Terra `.9852` against `.9841`. Ozma's arms 5..9 also store TR y straight, a rise word with
 a shake on the low bit of a pass word, and draw eight streak ribbons on a ring,

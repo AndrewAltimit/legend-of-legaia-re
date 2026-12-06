@@ -1317,6 +1317,21 @@ the battle pitch and roll there (`engine_world_views::battle_draws::battle_groun
 
 The party's radius is `256` (`640 * 4 / 10`).
 
+The disc goes through the body's own matrix. The draw's head scales the node
+matrix by the render scale `+0x72` when it is not `0x1000` (`ScaleMatrix` at
+`0x80048AF4`), and the shadow section loads that rotation back
+(`0x80049084..0x800490AC`), replacing only its translation, so both the disc
+and its centroid offset shrink with the body. Terra's and Meta's casts seat the
+monster row at half scale and halve each monster's `+0x58` beside it
+(`0x801F6C38..0x801F6C68` in PROT 0933, `0x801F6C14..0x801F6C44` in 0932,
+doubled back on the restore arm), so the row's discs are a quarter of their
+size. Drawn at the full radius, Terra's victim cast a disc four times retail's
+through the whirl, and the `0x9F` film's arm 10 read `.976` on retail's steps
+against `.999` scaled; Mule's (`0x9B`) arms 12 and 14 and Iota's (`0x93`) arm 9, whose
+bodies a module also rescales, read `1.000` from `.987` / `.984` / `.997`. The port
+scales the disc and the offset by the body's render scale
+(`battle_draws::battle_ground_shadow`).
+
 The skip flag `+0x6A` belongs to the after-image walk. The draw tick
 `FUN_800480D8` raises it to `1` for the call to `FUN_80049348`, which draws
 each motion-trail ghost through this routine (`sh` in the `jal`'s delay slot
