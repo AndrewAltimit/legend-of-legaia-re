@@ -5476,7 +5476,8 @@ The chain lands on every value a sweep or a film pinned:
 `koru_pre_*` to the unit (pitch `4058`, yaw `3598`, TR `(-113, 1280, 5995)`,
 focus z `-402`), where the walk back's lower root missed pitch and depth by
 three. On `battle_rugi_caruban_2_fire_breath_mid_cast` it names the walk's own
-roots (yaw `3562`, pitch `22`), not the replay's pick.
+roots (yaw `3562`, pitch `22`), not the replay's pick, and reads `.960` to
+`1.000`.
 
 Over the battle states it names a pose on most re-armed framings and moves the
 image on about a hundred: `battle_bubu2_spoon_white_shield_mid_cast` `.956` to
