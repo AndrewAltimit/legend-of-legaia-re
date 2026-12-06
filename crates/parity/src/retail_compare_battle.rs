@@ -301,6 +301,8 @@ pub const BATTLE_RNG_PINS: &[(&str, u32)] = &[
     ("kor_shade_pre_fatal_decision", 0x2545_F491),
     ("delilas_gi_spirit_streaks_v2", 0x428A_2F98),
     ("noaru_songi_pre_genocidal_cannon", 0x9E37_79B9),
+    // The first reaching stream frames Vahn's last swing a few pixels off.
+    ("rim_elm_gimard_seru_capture_before", 0x9E37_79B9),
 ];
 
 /// The stream a state's search tries first, when it has one.
