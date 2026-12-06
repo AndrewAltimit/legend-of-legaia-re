@@ -568,6 +568,16 @@ pub fn cast_ribbon_prims_drawn(
     cast_ribbon_prims_at(world, mvp, ot_index, true)
 }
 
+/// The shared projection's depth (`psx_camera::psx_projection`:
+/// `z/w = a + b/w`) at battle view depth `w`, where the battle units draw
+/// `SZ` as the clip `w`.
+fn ribbon_link_depth(w: f32) -> f32 {
+    use legaia_engine_camera::projection::{PSX_NEAR, SCENE_FAR};
+    let a = SCENE_FAR / (SCENE_FAR - PSX_NEAR);
+    let b = -PSX_NEAR * SCENE_FAR / (SCENE_FAR - PSX_NEAR);
+    (a + b / w).clamp(0.0, 1.0)
+}
+
 fn cast_ribbon_prims_at(
     world: &World,
     mvp: &glam::Mat4,
@@ -600,31 +610,35 @@ fn cast_ribbon_prims_at(
             world.battle.cast_ribbons,
             world.battle.cast_ribbon_seeds,
             world.battle.cast_ribbon_quads.as_deref(),
+            world.battle.cast_ribbon_links,
         ),
         (
             true,
             world.battle.flight_ribbons,
             world.battle.flight_ribbon_seeds,
             world.battle.flight_ribbon_quads.as_deref(),
+            world.battle.flight_ribbon_links,
         ),
     ];
-    let points = rings.iter().flat_map(|(flight, ring, seeds, built)| {
-        ring.iter().flat_map(move |ring| {
-            ring.points
-                .iter()
-                .take(usize::from(ring.count))
-                .enumerate()
-                .map(move |(k, p)| {
-                    (
-                        (*flight, k),
-                        *p,
-                        ring.trail_id,
-                        seeds.map(|s| s[k]),
-                        built.and_then(|b| b.get(k)),
-                    )
-                })
-        })
-    });
+    let points = rings
+        .iter()
+        .flat_map(|(flight, ring, seeds, built, links)| {
+            ring.iter().flat_map(move |ring| {
+                ring.points
+                    .iter()
+                    .take(usize::from(ring.count))
+                    .enumerate()
+                    .map(move |(k, p)| {
+                        (
+                            (*flight, k),
+                            *p,
+                            ring.trail_id,
+                            seeds.map(|s| s[k]),
+                            built.and_then(|b| b.get(k)).map(|q| (q, links[k])),
+                        )
+                    })
+            })
+        });
     for (i, ((flight, k), mut p, trail_id, seed, built)) in points.enumerate() {
         // On the drawn frame each point stands where the drawn phase puts
         // it (`World::battle_ribbon_point_shift`), so a ribbon riding a body
@@ -640,8 +654,17 @@ fn cast_ribbon_prims_at(
         // and PROT 0934's ring at `-0xC0` stand above the ground.
         let at = [f32::from(p[0]), -f32::from(p[1]), f32::from(p[2])];
         let clip = *mvp * glam::Vec4::new(at[0], at[1], at[2], 1.0);
-        let depth = (clip.w > 1e-4).then(|| CornerDepth::new([clip.z / clip.w; 4]));
-        let quads = match (built, seed) {
+        let mut depth = (clip.w > 1e-4).then(|| CornerDepth::new([clip.z / clip.w; 4]));
+        // Built packets sort where their call linked them: the anchor's view
+        // depth through the view the building pass projected it under
+        // (`BattleState::cast_ribbon_links`). On an arm's cut that view is
+        // the pass before's: Ozma's arm 7 exit deals its last ring through
+        // arm 7's framing, deep behind the arm-8 close-up's shell, and
+        // retail's first arm-8 frame shows none of its bolts.
+        if let Some((_, w)) = built {
+            depth = (w > 1e-4).then(|| CornerDepth::new([ribbon_link_depth(w); 4]));
+        }
+        let quads = match (built.map(|(q, _)| q), seed) {
             (Some(built), _) => built.clone(),
             (None, Some(seed)) => {
                 legaia_render_kernels::streak_pass::ribbon_quads_seeded(&view, p, trail_id, seed).0
@@ -705,6 +728,40 @@ mod tests {
         };
         assert_eq!(q.xy, built.xy);
         assert_eq!((q.clut, q.tpage), (built.clut, built.tpage));
+    }
+
+    /// A built ribbon sorts at the view depth its call linked it at, not at
+    /// the anchor's depth through the drawn camera: Ozma's arm-7 exit pass
+    /// deals its ring through arm 7's framing, and the arm-8 close-up draws
+    /// those packets behind its shell.
+    #[test]
+    fn a_dealt_ribbon_sorts_at_its_building_link() {
+        use legaia_render_kernels::afterimage::AfterimageQuad;
+        use legaia_render_kernels::screen_prim::ScreenPrim;
+        let built = AfterimageQuad {
+            xy: [(11, 22), (33, 22), (11, 99), (33, 99)],
+            uv: [(0, 0), (0x1F, 0), (0, 0x3F), (0x1F, 0x3F)],
+            clut: 0x770C,
+            tpage: 0x27,
+            color: 0x2E80_8080,
+            semi_transparent: true,
+        };
+        let mut world = World::default();
+        let mut ring = world.battle.cast_ribbons.unwrap_or_default();
+        ring.points[0] = [0, 0, 0x800];
+        ring.trail_id = 0xC;
+        ring.count = 1;
+        world.battle.cast_ribbons = Some(ring);
+        world.battle.cast_ribbon_seeds = Some([1; 16]);
+        world.battle.cast_ribbon_quads = Some(vec![vec![built]]);
+        world.battle.cast_ribbon_links[0] = 5470.0;
+        let prims = cast_ribbon_prims(&world, &glam::Mat4::IDENTITY, 7);
+        let ScreenPrim::Textured(q) = &prims[0] else {
+            panic!("a ribbon packet is a textured quad");
+        };
+        let d = q.depth.expect("a linked ribbon is depth-tested").get();
+        assert_eq!(d, [ribbon_link_depth(5470.0); 4]);
+        assert!(ribbon_link_depth(5470.0) > ribbon_link_depth(2190.0));
     }
 
     #[test]

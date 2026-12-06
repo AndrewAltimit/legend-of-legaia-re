@@ -422,9 +422,10 @@ impl World {
         &mut self,
         ring: &legaia_engine_cast::cast_module_camera::CastRibbonRing,
     ) {
-        let (seeds, quads) = self.deal_ribbon_rands(ring);
+        let (seeds, quads, links) = self.deal_ribbon_rands(ring);
         self.battle.cast_ribbon_seeds = Some(seeds);
         self.battle.cast_ribbon_quads = Some(quads);
+        self.battle.cast_ribbon_links = links;
     }
 
     /// [`Self::deal_cast_ribbon_rands`] for a homing flight's bolts: the
@@ -435,9 +436,10 @@ impl World {
         &mut self,
         ring: &legaia_engine_cast::cast_module_camera::CastRibbonRing,
     ) {
-        let (seeds, quads) = self.deal_ribbon_rands(ring);
+        let (seeds, quads, links) = self.deal_ribbon_rands(ring);
         self.battle.flight_ribbon_seeds = Some(seeds);
         self.battle.flight_ribbon_quads = Some(quads);
+        self.battle.flight_ribbon_links = links;
     }
 
     /// The move-FX streak emitter of `FUN_801E09F8`'s phase-1 arm, run where
@@ -524,7 +526,7 @@ impl World {
         let view = self.battle.clip_ribbon_view.unwrap_or_else(|| {
             legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose())
         });
-        let (_, mut quads) = self.deal_ribbon_rands_through(&ring, &view);
+        let (_, mut quads, _) = self.deal_ribbon_rands_through(&ring, &view);
         self.battle.clip_ribbon_quads = quads.pop();
     }
 
@@ -536,6 +538,7 @@ impl World {
     ) -> (
         [u32; 16],
         Vec<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>,
+        [f32; 16],
     ) {
         let view =
             legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose());
@@ -550,14 +553,20 @@ impl World {
     ) -> (
         [u32; 16],
         Vec<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>,
+        [f32; 16],
     ) {
         let mut seeds = [0u32; 16];
+        let mut links = [0.0f32; 16];
         let mut quads = Vec::with_capacity(usize::from(ring.count));
-        for (seed, p) in seeds
+        for ((seed, link), p) in seeds
             .iter_mut()
+            .zip(links.iter_mut())
             .zip(ring.points.iter().take(usize::from(ring.count)))
         {
             *seed = self.rng_state;
+            // The anchor's view depth through the view the call projects it
+            // under: the entry its segments link at.
+            *link = legaia_render_kernels::gte::mvmva(&view.rot, view.tr, *p)[2] as f32;
             let (built, state) = legaia_render_kernels::streak_pass::ribbon_quads_seeded(
                 view,
                 *p,
@@ -568,7 +577,7 @@ impl World {
             self.diag_rand_span(self.rng_state, state, "effect_pool:517");
             self.rng_state = state;
         }
-        (seeds, quads)
+        (seeds, quads, links)
     }
 
     /// This frame's draw-kind-4 geometry - every live node whose model is
