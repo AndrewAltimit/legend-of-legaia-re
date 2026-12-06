@@ -1152,9 +1152,18 @@ pub fn capture_arm_flushes_pool(prot_entry: u32, phase: u8) -> bool {
 /// ninth's `0x801F7B0C` is never stored. Both run on into arm 7: the floor-wide
 /// water sheet `0x801F7B0C` (radius `4096` on the caster) holds through the
 /// party's hit and halts on its own program (`WAIT 0x19F`, a fade, `HALT`).
+///
+/// PROT 0966 (Evil Seru Magic) seats two of its body's records straight
+/// through `FUN_80021B04` rather than the pool wrapper: arm 10's
+/// `0x801F98B4` (`jal 0x80021B04` at `0x801F729C`) and arm 26's `0x801FA268`
+/// (`0x801F84D0`). Both are page scrollers, in no pool word, so the flushes
+/// of arms 26 and 27 (`0x801F8404`, `0x801F8794`) leave them running: a
+/// `--retail-parts` recording holds both live through arm 27, and the page
+/// `(576, 0)` the white burst samples rolls on a row a vsync there.
 pub fn capture_arm_flush_spares(prot_entry: u32, phase: u8) -> &'static [u32] {
     match (prot_entry, phase) {
         (946, 6) => &[0x801F_7AA8, 0x801F_7B0C],
+        (966, 26 | 27) => &[0x801F_98B4, 0x801F_A268],
         _ => &[],
     }
 }

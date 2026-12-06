@@ -1771,6 +1771,21 @@ fn big_wave_arm_six_spares_the_unkept_water_sheet() {
     assert!(capture_arm_flush_spares(938, 2).is_empty());
 }
 
+/// Evil Seru Magic's two straight-seated scrollers (`FUN_80021B04` at
+/// `0x801F729C` and `0x801F84D0`) are in no pool word: the flushes of arms 26
+/// and 27 leave them, and arm 10's flush runs before either is seated.
+#[test]
+fn evil_seru_magic_flushes_spare_the_straight_seated_scrollers() {
+    for arm in [26, 27] {
+        assert!(capture_arm_flushes_pool(966, arm));
+        assert_eq!(
+            capture_arm_flush_spares(966, arm),
+            &[0x801F_98B4, 0x801F_A268]
+        );
+    }
+    assert!(capture_arm_flush_spares(966, 10).is_empty());
+}
+
 /// A gate that opens on a tick inside a battle-frame pass drains the pass's
 /// remaining ticks as well: retail takes the whole `scalar * delta` in one
 /// `subu` before the test, so the re-arm that follows adds to the residue of
