@@ -400,6 +400,10 @@
   <p>The frame that hands a body to its idle shows the idle's first keyframe, as every other clip change shows its new clip's: a party member arriving at its target is drawn on the idle, not on the walk's next step. Off, that one frame shows the outgoing clip. Retail's frame cadence only.</p>
   <p class="provenance"><code>World::toggles.battle_idle_commit_first_keyframe</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME</code>, <code>0</code> lowers it, on a native session.</p>
 
+  <h4 id="knob-field-battle-prestage">Field battle pre-stage</h4>
+  <p>The music poller streams the party's battle files while the field still runs, on retail's CD clock, and with the load holds kept (<code>skip_load_holds</code> off) the staged mode switch and a departing door wait out that read while it is in flight (<a href="cutscene.html#timeline-execution-engine-port">cutscene: camera, actors and the engine port</a>). A timing model, so <code>pin_retail</code> leaves it alone.</p>
+  <p class="provenance"><code>World::toggles.field_battle_prestage</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_BATTLE_PRESTAGE</code>, <code>0</code> lowers it, on a native session.</p>
+
   <h4 id="knob-battle-derived">Derived battle frame cost</h4>
   <p>Prices a battle frame from the derived table instead of the census lines (<a href="battle-stage-camera.html">battle stage and camera: the derived pricing</a>). It is off while it loses films the line holds (Cort's strike, Thunder Blast); each set's mean reads within <code>.0013</code> of the line's.</p>
   <p class="provenance"><code>World::toggles.battle_derived_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_DERIVED_FRAME_COST=1</code> raises it.</p>
@@ -451,6 +455,8 @@
       <tr><td><code>gpu_cost_timing</code></td><td>Whose GPU timing rules price the drawn table</td><td>DuckStation's</td><td><code>LEGAIA_GPU_COST_TIMING=mednafen</code></td></tr>
       <tr><td><code>battle_arts_shout_cd</code></td><td>An arts shout's CD read priced from its own recordings</td><td>off</td><td><code>LEGAIA_BATTLE_ARTS_SHOUT_CD</code></td></tr>
       <tr><td><code>battle_effect_walk_cost</code></td><td>The effect pool priced on the retail walker's branches</td><td>off</td><td><code>LEGAIA_BATTLE_WALK_COST=1</code></td></tr>
+      <tr><td><code>battle_sideband_turn_passes</code></td><td>A turn pick's side-band stage drops on the applier's pass cadence (<a href="battle-action-exit-gates.html#sideband-stage">the side-band stage</a>)</td><td>off</td><td><code>LEGAIA_BATTLE_SIDEBAND_PASSES=1</code></td></tr>
+      <tr><td><code>battle_console_cpu_milli</code></td><td>Experiment: a census-priced battle frame's work in thousandths of its PCSX-Redux price, on a console's or Mednafen's timing</td><td><code>0</code> (off)</td><td><code>LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI</code></td></tr>
       <tr><td><code>battle_poly_window_count</code></td><td>Diagnostic: the polygon cost reads the window's drawn table, not the census</td><td>off</td><td><code>LEGAIA_BATTLE_POLY_SOURCE=window</code></td></tr>
       <tr><td><code>field_frame_span_law</code></td><td>A voiced field frame priced under the clip's CD stop watch</td><td>on</td><td><code>LEGAIA_FIELD_FRAME_SPAN</code></td></tr>
       <tr><td><code>field_cost_own_draw</code></td><td>A field frame priced off its own draw, re-priced once its scripts have run</td><td>on</td><td><code>LEGAIA_FIELD_COST_OWN_DRAW</code></td></tr>
