@@ -165,6 +165,11 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_BATDRAW", "additive": False, "note": "battle draw-list log"},
     {"env": "LEGAIA_DIAG_TIMELINE", "additive": False, "note": "narration-timeline log"},
     {"env": "LEGAIA_DIAG_MEI", "additive": False, "note": "test-only NPC-entry log"},
+    {
+        "env": "LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI",
+        "additive": False,
+        "note": "battle frame-step experiment: a console's CPU scale over a census-priced pass on a non-PCSX-Redux timing; draws nothing",
+    },
 ]
 
 

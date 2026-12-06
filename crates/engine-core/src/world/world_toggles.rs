@@ -165,6 +165,13 @@ pub struct WorldToggles {
     /// hardware-scale experiment. Neither touches a frame while both steps
     /// are down. The native session takes `LEGAIA_GPU_COST_TIMING=mednafen`.
     pub gpu_cost_timing: legaia_engine_system::gpu_draw_cost::GpuTiming,
+    /// Opt-in, `0` (off) by default: on a console's or Mednafen's battle
+    /// timing ([`Self::battle_cd_timing`] not PCSX-Redux), a census-priced
+    /// frame's work in thousandths of its PCSX-Redux price. The retail
+    /// interpreter's console clock (Mednafen's CPU model, the GTE's latency
+    /// in) runs a battle pass at `.93` of PCSX-Redux's cycles. The native
+    /// session takes `LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI`.
+    pub battle_console_cpu_milli: u16,
     /// Opt-in, off by default: a field or cutscene frame's cost is the larger
     /// of the field model's price ([`Self::field_frame_cost`]) and the
     /// modelled GPU wait over the table the host drew last
@@ -1016,6 +1023,7 @@ impl WorldToggles {
             battle_party_cost_step: true,
             battle_gpu_cost_step: false,
             gpu_cost_timing: legaia_engine_system::gpu_draw_cost::GpuTiming::DuckStation,
+            battle_console_cpu_milli: 0,
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
             battle_arts_shout_cd: false,

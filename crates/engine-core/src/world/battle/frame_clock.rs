@@ -429,8 +429,16 @@ impl World {
                 )
             }
         };
-        let poly = poly.map(with_me);
-        let poly_line = poly_line.map(with_me);
+        // A console's CPU runs the census's work cheaper than PCSX-Redux's
+        // two cycles an instruction (`WorldToggles::battle_console_cpu_milli`).
+        let console = |w: u16| match self.toggles.battle_console_cpu_milli {
+            m if m > 0 && self.toggles.battle_cd_timing != CdTiming::PcsxRedux => {
+                (u32::from(w) * u32::from(m) / 1000).min(u32::from(u16::MAX)) as u16
+            }
+            _ => w,
+        };
+        let poly = poly.map(with_me).map(console);
+        let poly_line = poly_line.map(with_me).map(console);
         let work = poly.unwrap_or(legaia_engine_battle_loop::frame_clock::with_uncounted_work(
             table_work,
             me_decode,

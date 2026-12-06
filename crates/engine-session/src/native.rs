@@ -333,6 +333,14 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     if std::env::var("LEGAIA_FIELD_GPU_COST").is_ok_and(|v| v.trim() == "1") {
         toggles.field_gpu_cost_step = true;
     }
+    // Opt-in: a console's CPU scale over a census-priced battle frame
+    // (`WorldToggles::battle_console_cpu_milli`).
+    if let Some(m) = std::env::var("LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI")
+        .ok()
+        .and_then(|v| v.trim().parse::<u16>().ok())
+    {
+        toggles.battle_console_cpu_milli = m;
+    }
     if std::env::var("LEGAIA_GPU_COST_TIMING").is_ok_and(|v| v.trim() == "mednafen") {
         toggles.gpu_cost_timing = legaia_engine_system::gpu_draw_cost::GpuTiming::Mednafen;
     }
