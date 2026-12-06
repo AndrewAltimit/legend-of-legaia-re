@@ -219,6 +219,7 @@ impl SceneHost {
         // focus / depth into a beat that omits those slots).
         self.world.camera.state.params.clear();
         self.world.camera.state.glide_frames = 0;
+        self.world.field_vm.glide_lands_next_walk = false;
         // The op-0x34 screen effect is scene-scoped (the opening timeline's
         // between-beat black fades); retire its tween and forget the slot.
         // Retail reaches the same state through the transition sweep, which

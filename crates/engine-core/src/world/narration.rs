@@ -1054,16 +1054,33 @@ impl World {
             let glide = &mut self.camera.state.glide_frames;
             let was = *glide;
             *glide = (*glide - 1).max(0);
+            let due = self.clock.script_slice_due();
             // Only a landing on the frame's opening vsync is the mover's
             // step of a frame whose records already ran: retail credits the
-            // whole step at once, after them in the walk. A count that runs
-            // out on a later vsync of the frame stands for a step the same
-            // walk took, and the next frame's records find the mover dead.
+            // whole step at once, after them in the walk. A re-armed mover
+            // stepped on its arming walk, so its count runs a vsync behind
+            // the mover and a count that runs out on a later vsync of the
+            // frame stands for a step the same walk took: the next frame's
+            // records find the mover dead. A fresh mover's count trails it
+            // the other way (`FieldVmState::glide_count_trails_mover`): run
+            // out on a later vsync, the mover still owes its last step to
+            // the next walk, whose records find it live (`nilboa` `P2[85]`'s
+            // `55`-frame third glide: the count runs out on vsync `828`, the
+            // camera's last step and the record's release are the passes at
+            // `829` and `831`).
             if was > 0 && *glide == 0 {
-                let due = self.clock.script_slice_due();
-                self.field_vm.glide_landed_on_frame = due;
-                self.field_vm.dead_mover_slices = if due { 2 } else { 1 };
+                if !due && self.field_vm.glide_count_trails_mover {
+                    self.field_vm.glide_lands_next_walk = true;
+                } else {
+                    self.field_vm.glide_landed_on_frame = due;
+                    self.field_vm.dead_mover_slices = if due { 2 } else { 1 };
+                }
             }
+        }
+        if self.field_vm.glide_lands_next_walk && self.clock.script_slice_due() {
+            self.field_vm.glide_lands_next_walk = false;
+            self.field_vm.glide_landed_on_frame = true;
+            self.field_vm.dead_mover_slices = 2;
         }
         self.step_cutscene_timeline();
         self.step_helper_contexts();

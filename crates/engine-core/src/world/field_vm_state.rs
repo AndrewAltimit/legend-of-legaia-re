@@ -177,6 +177,18 @@ pub struct FieldVmState {
     /// a live link, the walk reaches it, and it steps on the arming frame
     /// ([`crate::world::World::glide_armed_after_walk`]).
     pub dead_mover_slices: u8,
+    /// The live glide's mover took no step on the frame that armed it (a
+    /// fresh mover with none linked behind the records,
+    /// [`crate::world::World::armed_glide_frames`] keeping the whole count).
+    /// The count then spends each frame's step a vsync at a time from the
+    /// vsync after the mover's walk, so it agrees with the mover on each
+    /// frame's opening vsync and runs out on a later one of the frame
+    /// before the mover's last step: that step is the next walk's.
+    pub glide_count_trails_mover: bool,
+    /// A count that trails the mover ran out after its frame's opening
+    /// vsync: the mover's last step is the next frame's walk, which the
+    /// records ahead of it still find live.
+    pub glide_lands_next_walk: bool,
     /// The held pad a record's first slice reads
     /// ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::touch_pad`]),
     /// in place of the tick's.
@@ -322,6 +334,8 @@ impl FieldVmState {
             in_spawned_record_slice: false,
             glide_landed_on_frame: false,
             dead_mover_slices: 0,
+            glide_count_trails_mover: false,
+            glide_lands_next_walk: false,
             slice_pad: None,
             halted_elsewhere: Vec::new(),
             dialog_claims: 0,

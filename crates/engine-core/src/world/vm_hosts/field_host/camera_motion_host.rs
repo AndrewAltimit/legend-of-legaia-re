@@ -56,7 +56,9 @@ impl<'a> FieldCameraMotionHost for FieldHostImpl<'a> {
     // script-side glide clock a `4C CD` waits on stops with it, and the
     // host camera drops its glide when it drains the event.
     fn retire_camera_movers(&mut self) {
-        if self.world.camera.state.glide_frames > 0 {
+        if self.world.camera.state.glide_frames > 0
+            || std::mem::take(&mut self.world.field_vm.glide_lands_next_walk)
+        {
             self.world.field_vm.dead_mover_slices = 2;
         }
         self.world.camera.state.glide_frames = 0;

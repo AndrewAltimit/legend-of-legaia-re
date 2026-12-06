@@ -64,10 +64,14 @@ impl World {
     ///
     /// REF: FUN_801DE084
     pub(crate) fn arm_camera_glide(&mut self, apply: i32) {
-        if apply <= 0 && self.camera.state.glide_frames > 0 {
+        if apply <= 0 && (self.camera.state.glide_frames > 0 || self.field_vm.glide_lands_next_walk)
+        {
             self.field_vm.dead_mover_slices = 2;
         }
-        self.camera.state.glide_frames = self.armed_glide_frames(apply);
+        let frames = self.armed_glide_frames(apply);
+        self.field_vm.glide_count_trails_mover = frames > 0 && frames == apply;
+        self.field_vm.glide_lands_next_walk = false;
+        self.camera.state.glide_frames = frames;
     }
 
     pub(crate) fn glide_armed_after_walk(&self) -> bool {
@@ -692,6 +696,45 @@ mod tests {
         w.camera.state.glide_frames = 0;
         w.field_vm.dead_mover_slices = 0;
         assert_eq!(w.armed_glide_frames(530), 530, "with none behind it waits");
+    }
+
+    /// A fresh glide's count trails its mover: it agrees with the mover on
+    /// each frame's opening vsync, so a count that runs out on the frame's
+    /// second vsync leaves the last step to the next walk, whose records
+    /// still find the mover live (`nilboa` `P2[85]`'s `55`-frame glide, armed
+    /// at vsync `773`: the count runs out on `828`, the camera's last step and
+    /// the record's release are the passes at `829` and `831`). A re-armed
+    /// glide, which stepped on its arming walk, holds nothing past the same
+    /// landing.
+    #[test]
+    fn a_fresh_glide_run_out_mid_frame_holds_the_next_walk() {
+        fn vsync(w: &mut World, opens_frame: bool) {
+            w.clock.display_frame_step = 1;
+            w.clock.frame_credited = true;
+            w.clock.game_tick_live = true;
+            w.clock.game_tick_fired = opens_frame;
+            w.step_spawned_record_contexts();
+        }
+        for (rearm, holds) in [(false, true), (true, false)] {
+            let mut w = World::default();
+            w.field_vm.in_spawned_record_slice = true;
+            if rearm {
+                w.camera.state.glide_frames = 9;
+            }
+            w.arm_camera_glide(if rearm { 4 } else { 3 });
+            w.field_vm.in_spawned_record_slice = false;
+            assert_eq!(w.camera.state.glide_frames, 3);
+            vsync(&mut w, false);
+            vsync(&mut w, true);
+            vsync(&mut w, false);
+            assert_eq!(w.camera.state.glide_frames, 0, "run out mid-frame");
+            vsync(&mut w, true);
+            assert_eq!(
+                w.field_vm.dead_mover_slices > 0,
+                holds,
+                "the mover's dead link follows its last walk"
+            );
+        }
     }
 
     /// A record context walked ahead of the mover finds it live on the frame
