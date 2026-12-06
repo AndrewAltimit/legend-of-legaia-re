@@ -1671,7 +1671,7 @@ impl PlayWindowApp {
         }
         // `LEGAIA_DIAG_CAST_BODIES=1`: `bodies.csv`, every battle body a tick
         // (tick, seat, monster flag, drawn, triangles, raw position, radius,
-        // HP): what a frame-cost term reads of the shot beside `cam.csv`'s
+        // HP, view depth, near-reject verdict): what a frame-cost term reads of the shot beside `cam.csv`'s
         // pose and `LEGAIA_DIAG_GPU_COST`'s linked polygons.
         if std::env::var_os("LEGAIA_DIAG_CAST_BODIES").is_some() {
             use std::io::Write as _;
@@ -1701,9 +1701,21 @@ impl PlayWindowApp {
                                 .sum()
                         }),
                     };
+                    // Last, the node's view depth under this tick's pose and
+                    // whether the dispatcher's near reject lets it draw.
+                    let pose = w.battle_cam_pose();
+                    let view_z = legaia_engine_camera::projection::battle_view_depth(
+                        &pose,
+                        legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+                        [
+                            f32::from(a.move_state.world_x),
+                            f32::from(a.move_state.world_y),
+                            f32::from(a.move_state.world_z),
+                        ],
+                    ) as i32;
                     let _ = writeln!(
                         f,
-                        "{tick},{i},{},{},{tris},{},{},{},{},{}",
+                        "{tick},{i},{},{},{tris},{},{},{},{},{},{view_z},{}",
                         u8::from(a.battle_monster_id.is_some()),
                         u8::from(drawn),
                         a.move_state.world_x,
@@ -1711,6 +1723,7 @@ impl PlayWindowApp {
                         a.move_state.world_z,
                         a.battle.render_radius.unwrap_or(-1),
                         a.battle.hp,
+                        u8::from(w.battle_body_dispatched(i, &pose)),
                     );
                 }
             }
