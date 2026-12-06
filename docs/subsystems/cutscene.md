@@ -2147,8 +2147,8 @@ and its landing re-arms both (`0x800247E4`, `0x80024ACC`); the mode switch parks
 and restarts the loader at stage `2` on a return to `0`, as the settled `4C 54` does
 (`0x801E1B24`); a departure's state `0` parks it (`0x800219A0`). The scene host builds the read
 plan at a field entry (`select_sections` over PROT 863..866). In the retail-faithful load holds the
-switch's stage `1` and a departure's state `1` wait out the read in flight; the engine's Nivora
-switch now settles at vsync `939` against retail's `940` (`935` before). The walk film seats the
+switch's stage `1` and a departure's state `1` wait out the read in flight, and the engine's Nivora
+switch holds from vsync `930` to `940`, as retail's does. The walk film seats the
 machine and its read off the state (`seat_battle_prestage`).
 
 **The glide wait releases a pass after the mover's last step.** The camera mover `FUN_801DC0BC`
@@ -2159,8 +2159,19 @@ probe (`autorun_field_rand_callers.lua`, `LEGAIA_CTX_PASS=1`) shows it on three 
 `edson` `P2[0]`'s `320`-frame glide ends in pass `278` and the record runs on in `279`;
 `edkorout` `P2[0]`'s `530`-frame glide ends in pass `161` and the record moves on in `162`. The
 port holds the record when its count runs out on the vsync that opens a frame
-(`FieldVmState::glide_landed_on_frame`); a count that runs out later in the frame stands for a
-step the same walk took.
+(`FieldVmState::glide_landed_on_frame`).
+
+**A count that runs out inside a frame depends on how the glide was armed.** The script-side count
+spends a frame's step a vsync at a time, where the mover credits the whole step in its walk. A
+fresh mover takes no step on its arming walk, so its count agrees with the mover on each frame's
+opening vsync, and a count that runs out on a later vsync of the frame is one walk ahead of the
+mover: the last step is the next walk's, and the records in that walk still find it live
+(`FieldVmState::glide_count_trails_mover`). `nilboa`'s third glide is `55` frames long at step `2`,
+armed at vsync `773`: its count runs out on `828`, the camera takes its last step in the pass at
+`829` and the record moves on at `831`. A re-armed mover steps on its arming walk, so its count
+runs a vsync behind the mover, and a count that runs out inside a frame stands for a step that
+frame's walk already took. With both readings the port's `P2[85]` reaches each of its ops on
+retail's vsync through the box at `1612`.
 
 **A dead mover is still linked for a frame.** A mover marked dead (by its last step, or a snap's
 kill) stays in list `0` until the walk frees it a frame later, and `FUN_801DD310`'s lookup

@@ -436,6 +436,7 @@
   <ul class="bullets">
     <li><strong>A press is the entering state's.</strong> Every arm that stores the page wait leaves for the common tail, so the wait's press test first runs on the next call. A press on the frame that types or scrolls the last row in only raises the skip speed; under a held mash a page waits for the press after that one.</li>
     <li><strong>A skip acts in the call that reads it,</strong> two vsyncs after the frame whose pad builder latched it at step 2.</li>
+    <li><strong>Which call reads a press depends on the frame before's cost.</strong> The pad builder samples the pad as the frame body ends, so a press that starts on a frame's opening vsync reaches the next frame when the frame costs a vsync or more (<code>263</code> hblanks) and the frame after when it costs less. Nilboa's box at vsync <code>1612</code> in the Nivora cutscene opens on a press: retail's frames cost <code>271</code> to <code>277</code> hblanks, the box's opening call spends the press and the page types on to the next one. A frame priced under <code>263</code> reads it a frame later, over the typing page, which skips it, and the record runs on a mash period early.</li>
   </ul>
   <p>The port keeps both on retail's pad pipeline; with the immediate pad a press is delivered on its own vsync and read by the call after. A three-page town talk filmed under a Cross mash reaches every page wait within a vsync of retail's.</p>
 </section>
