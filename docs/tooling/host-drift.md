@@ -2800,6 +2800,7 @@ Three more surfaces sit outside every tier:
 | ground shadow, default draw-kind-4 arm | `engine-effects::effect_default_arm` (`FUN_80028158`), `World::active_effect_kind4_draws`, `engine-world-views::battle_draws::battle_ground_shadows` ([`effect-vm.md`](../subsystems/effect-vm.md#the-default-arms-draw)) |
 | move-FX spawn to sound | `BootSession::step_effect_scene_graphs`, over `engine-session::battle_fx::spawn_pending_move_fx` |
 | scene matrix for FX passes | `battle_scene_mvp`, at the stage's 4:3 |
+| ground grid placement and culls | `World::battle_ground_grid_shift` (the focus rounded up to a whole cell, `battle_ground_grid::grid_focus_shift`) and `World::battle_ground_cell_mask` (`cell_mask_shifted` under the draw pose), over `build_ground_grid_rgbc_retail_plane` ([`battle-stage-camera.md`](../subsystems/battle-stage-camera.md#the-grid-follows-the-focus)) |
 | labels | `engine-scene::battle_overlay_readers::battle_ui_strings_for_disc`; `SCUS_LABELS` and `OVERLAY_LABELS` share no key |
 | party wipe | `GameOverOutcome::ReturnToTitle`; the whole overlay list is empty for the hold |
 | spoils leader | `engine-battle-hud::battle_spoils_leader` |

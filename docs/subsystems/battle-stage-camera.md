@@ -94,6 +94,8 @@ mirror bits per child billboard.) These tiles are the 619 `POLY_GT4` in the
 live primitive pool of the capture set. The grid is a full plane centred on the
 actors, so it fills the ground at every orbit angle.
 
+<a id="the-grid-follows-the-focus"></a>
+
 **The grid follows the focus a cell at a time.** The frame's render pass
 `FUN_80026F50` sets the grid's matrix itself before its `jal 0x801D02C0`
 (`0x80027064..0x80027110`): the camera rotation (`FUN_80026988`) times the
@@ -108,14 +110,15 @@ focus, but the lattice words stay grid-local, so the plane's implied `VY`
 (`0` for a non-negative X word, `-1` for a negative one) splits along the
 grid's own centre line, which moves with the cells. The two load-window
 states hold the words `35` / `-63` and `0x1F80030C` reads `35, 0, 449`: one
-cell along Z. The native host draws the grid on that plane
+cell along Z. Both hosts draw the grid on that plane
 (`build_ground_grid_rgbc_retail_plane`, linked into the far bucket, so no
-coplanar ring needs the port's old one-unit push) under the shift, and culls
-the shifted cells (`cell_mask_shifted`); on
+coplanar ring needs the port's old one-unit push) under the shift
+(`World::battle_ground_grid_shift`), and cull the shifted cells
+(`World::battle_ground_cell_mask`, over `cell_mask_shifted`); on
 `rim_elm_gimard_victory_load_window_late` the right half of the floor stood a
-row low without it. The browser host still draws the unshifted grid at
-`GRID_PLANE_Y`, and the frame-cost census counts the unshifted cells
-(`visible_cell_count`).
+row low without it. The page places its grid draw at the shift
+(`play_battle_ground_shift_x` / `_z`), so a shift re-sends no vertices. The
+frame-cost census still counts the unshifted cells (`visible_cell_count`).
 
 The packets are Gouraud ones whose four corners are cued off one `RGBC`, and the
 port's built grid holds that one colour on every corner. A shader that tells a

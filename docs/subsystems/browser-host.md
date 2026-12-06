@@ -548,9 +548,11 @@ party texture bands) and the meshes the page draws while the fight runs: the
 stage **backdrop** (`legaia_scene_formats::battle_backdrop::drawn_objects_tmd`
 object-list edit, drawn twice - the second copy pre-appended under the SCUS
 `DAT_80078B50` mirror-table transform with `append_scaled`'s winding flip),
-the **ground grid** (`build_ground_grid` + the `DAT_80078C1C` depth-cue far
-colour, attached as a per-draw cue so the browser grid fogs like the native
-one),
+the **ground grid** (`build_ground_grid_rgbc_retail_plane` + the
+`DAT_80078C1C` depth-cue far colour, attached as a per-draw cue so the browser
+grid fogs like the native one, placed each frame at
+`play_battle_ground_shift_x` / `_z` and culled by the shared
+`World::battle_ground_cell_mask`),
 **monster meshes** (`monster_archive::battle_render_mesh`) and the
 **assembled party battle forms** (`legaia_actor_formats::battle_char_assembly`, real
 texture pools + battle palette; PROT 1204 mesh + PROT 1203 rest pose as the
