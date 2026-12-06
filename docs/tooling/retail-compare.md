@@ -5316,7 +5316,13 @@ a pass and the re-arm sets `ceil((gap + frame_step * increment) / 0xC)`
 ([battle-stage-camera](../subsystems/battle-stage-camera.md#the-tween-is-an-ease-out)),
 so the pass before stood one step back and each earlier one
 `gap / (0xC - frame_step)` further again (`displayed_cam_live`, the divisor
-read off the table's largest increment). The child aligns its glide to that
+read off the table's largest increment). That read is held to the divisors
+whose `ceil(before / d)` is the increment the table holds, since a rounded
+quotient can name one the walker could not have used:
+`battle_map03_speed_wolf_terror_scream_mid_cast`'s yaw stood `217` off on
+increment `19` at step `3`, only `0xC` stores `19` there, and the rounded `11`
+walked the oldest pass back `3 * 28` where retail's frame stands `3 * 25` back
+(`image` `.985` to `1.000`). The child aligns its glide to that
 pose rather than the RAM's. On `nivora_duel_mid_blazing_slash` the case-6
 yaw still has `589` to go: two passes back the camera stands some `250`
 units round, the far ice crystals swing across the screen while the two

@@ -320,6 +320,24 @@ fn the_displayed_camera_stands_two_passes_short() {
     );
 }
 
+/// `battle_map03_speed_wolf_terror_scream_mid_cast`'s table, the last one
+/// `0x6F` armed: yaw `3137` closing on `2977` by `19` at step `3`. The pass
+/// before the RAM's stood `217` off, and the only divisor whose
+/// `ceil(217 / d)` is `19` is `0xC`; the rounded quotient `11` walked the
+/// oldest pass back `3 * 28`, past the frame on screen (yaw `3270`).
+#[test]
+fn the_re_arm_divisor_keeps_the_ceiling_the_table_holds() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put16(&mut ram, 0x8007_B792, 3137);
+    put16(&mut ram, rec(1), 19);
+    put16(&mut ram, rec(1) + 2, 2977);
+    let p =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &[3, 3], false, [None; 9], [0; 9], false);
+    assert_eq!(p.yaw, (3137 + 57 + 75) as f32);
+}
+
 /// `battle_balden_devil_pump_multi_cutter_mid_cast`'s magic-band table: the
 /// pitch reads `64` on its endpoint with increment `1` still set, so it landed
 /// on the RAM's pass, while TR z still closes on `6144` by `14`. Two passes
