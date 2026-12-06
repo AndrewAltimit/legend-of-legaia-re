@@ -2289,7 +2289,14 @@ walks read `1`, `5` and `6` vsyncs against the `1.3`, `5.0` and `7.2` the
 breakpoints read (`battle_return_pack_walk_cycles`); a flat `5` read
 `town0b` `429`. `rugi`'s `3` short is the overlay's read going out a vsync
 later behind a flee's exit, a vsync more of the init's set-up and a vsync
-more of decode idle. The retail-faithful mode arms
+more of decode idle. The first is the pacer's: the read goes out when the
+exit pass's frame end returns from its `VSync` (`FUN_80016B6C`,
+`0x800171C0`), `step - 1` vsyncs after the first mode-`2` vsync. Seven
+cd-traced returns exit on a step-`2` pass and read the overlay a vsync in;
+the flee exits on a step-`3` pass (its teardown frames) and reads it two in.
+The model holds the step-`2` lead: priced off the engine's own exit pass, the
+lead read `rugi` `352` and moved `ropeway` to `430`, whose exit fade the
+engine runs at step `3` where retail's ring has aged to `2`. The retail-faithful mode arms
 `field_init_hold` from it (`SceneHost::battle_return_reads`,
 `battle_return_hold_vsyncs`) on the tick the battle hands back to the field or
 the overworld.
