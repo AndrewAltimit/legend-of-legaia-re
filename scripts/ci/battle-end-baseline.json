@@ -9,35 +9,35 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9714
+          "image": 0.9679
         },
         "stream_hold": {
           "retail": 28,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9843
+          "image": 0.9797
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9848
+          "image": 0.9775
         },
         "results_hold": {
           "retail": 257,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.957
+          "image": 0.9529
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.987
+          "image": 0.9829
         },
         "return_load": {
           "retail": 307,
@@ -66,35 +66,35 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9714
+          "image": 0.9679
         },
         "stream_hold": {
           "retail": 28,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9843
+          "image": 0.9797
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9848
+          "image": 0.9775
         },
         "results_hold": {
           "retail": 257,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.956
+          "image": 0.952
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9869
+          "image": 0.983
         },
         "return_load": {
           "retail": 307,

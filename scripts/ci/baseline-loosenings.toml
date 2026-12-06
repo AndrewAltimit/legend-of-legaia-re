@@ -2629,3 +2629,88 @@ changes = [
   ["shortcuts/walked/seed_6/examine_seat", 3, 4],
   ["shortcuts/walked/seed_6/restore_xz", 14, 16],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The browser draws the battle ground grid at the focus shift and stages a placed-space clip for a clipped body, both through shared kernels the native window also calls; the cull mask moves with the shifted cells. The bundle carries the wave's new shared kernels (grid shift, placed clip, field battle pre-stage, side-band read law). Native allocations rise by under 0.1 KB a frame."
+changes = [
+  ["counts/browser/battle/retail/gl_draws_per_frame", 26.98, 26.99],
+  ["counts/browser/battle/retail/wasm_bytes_per_frame", 74730, 74732],
+  ["counts/browser/cast/enhanced/gl_draws_per_frame", 33.19, 33.25],
+  ["counts/browser/cast/retail/gl_draws_per_frame", 20.99, 21.03],
+  ["counts/browser/cast/retail/wasm_bytes_per_frame", 61024, 61275],
+  ["counts/browser/world_map/retail/gl_draws_per_frame", 31.55, 31.58],
+  ["counts/bundle/gzip_bytes", 7714823, 7718798],
+  ["counts/bundle/play_gzip_bytes", 5549385, 5554846],
+  ["counts/native/battle/enhanced/alloc_kb_per_frame", 3157.2, 3157.3],
+  ["counts/native/battle/retail/alloc_kb_per_frame", 3233.0, 3233.1],
+  ["counts/native/town01/enhanced/alloc_kb_per_frame", 1332.3, 1332.5],
+  ["counts/native/town01/enhanced/allocs_per_frame", 983.0, 983.2],
+  ["counts/native/town01/retail/alloc_kb_per_frame", 943.4, 943.5],
+  ["counts/native/world_map/enhanced/allocs_per_frame", 1807.0, 1807.1],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Image-child seats that name the displayed frame more exactly expose residue the old seat hid. The walker tasks in the actor pool now name the displayed camera: deene_lapis and the jou/korb2/caruban/lamia strikes line their backdrops up (lapis mean error 8.6 -> 5.7) and show the body poses behind. The lead-in rolls its initiative keys only where a seed leaves one: balden's background now lines up (mean error 8.3 -> 5.2) and its body timing shows. gimard_tail_fire_b's numeral is laid out by the renderer's law (FUN_801DF6B8), 2-3 px left of retail on a knocked-down body. nilboa_aluru_v2_strike and korb2_ghost_knight_strike follow the side-band read law's re-dealt lead-in. conc3_ceremony_mist_monsters takes the fog's displayed page, whose shake pair is not in RAM. shiny_refactor_gimard_plus35 is a patched state."
+changes = [
+  ["states/battle_balden_devil_pump_multi_cutter_mid_cast/image", 0.992, 0.979],
+  ["states/battle_deene_lapis_strike/image", 0.987, 0.979],
+  ["states/battle_gimard_tail_fire_b/image", 0.99, 0.985],
+  ["states/battle_jou_lamia_forced_strike/image", 0.999, 0.998],
+  ["states/battle_korb2_ghost_knight_strike/image", 1.0, 0.997],
+  ["states/battle_nilboa_aluru_v2_strike/image", 0.994, 0.993],
+  ["states/battle_rugi_caruban_2b_fire_breath_mid_cast/image", 0.999, 0.998],
+  ["states/conc3_ceremony_mist_monsters/image", 0.955, 0.954],
+  ["states/shiny_refactor_gimard_plus35/image", 0.91, 0.909],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "cast-sequence.py now winds a turning backdrop object's angle on from the state when no RAM image stands at the cast's begin; on the two garmel films that adds the one pass the recording's first frame is behind the state (2345 -> 2346). Both values stand 6-9 units off retail's (the films peak near 2336-2339), an older constant offset in where the child releases the stamp that this exposes rather than causes."
+changes = [
+  ["films/garmel_levelup_vahn/states/end_gate/image", 0.9714, 0.9679],
+  ["films/garmel_levelup_vahn/states/exit_fade/image", 0.987, 0.9829],
+  ["films/garmel_levelup_vahn/states/load_hold/image", 0.9848, 0.9775],
+  ["films/garmel_levelup_vahn/states/results_hold/image", 0.957, 0.9529],
+  ["films/garmel_levelup_vahn/states/stream_hold/image", 0.9843, 0.9797],
+  ["films/garmel_vahn_tornado_flame_kill/states/end_gate/image", 0.9714, 0.9679],
+  ["films/garmel_vahn_tornado_flame_kill/states/exit_fade/image", 0.9869, 0.983],
+  ["films/garmel_vahn_tornado_flame_kill/states/load_hold/image", 0.9848, 0.9775],
+  ["films/garmel_vahn_tornado_flame_kill/states/results_hold/image", 0.956, 0.952],
+  ["films/garmel_vahn_tornado_flame_kill/states/stream_hold/image", 0.9843, 0.9797],
+]
+
+[[loosening]]
+file = "scripts/ci/field-sound-baseline.json"
+reason = "korout_to_kor's departure now waits in state 1 for the field battle pre-stage's in-flight read, as retail does (7 vsyncs, retail's 9 -> 17); the old missing wait hid 4 vsyncs of a later scene-load gap (the entry script runs only when the load hold ends, retail runs it inside mode 2)."
+changes = [
+  ["films/korout_to_kor/heard/widest", 49, 53],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The battle drive no longer pins a capture's stale framing style through the seed pass, so the Rage string is filmed on retail's camera (near reject agrees with retail on 36 of 37 sampled passes); cast_core rises from .3427 on this wave's tree. With retail's five bodies in view the engine prices 0x1E's art-strike frames 20-30 hblanks over retail (step 4 where retail runs 3), landing cues 4-8 vsyncs early; the earlier camera hid that by counting fewer bodies."
+changes = [
+  ["states/evil_medallion_rage_battle/cast_core_corr", 0.8285, 0.7129],
+  ["states/evil_medallion_rage_battle/cast_corr", 0.6585, 0.4228],
+]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The wave re-paces battle and field: the pass-cadence side-band stage, the field battle pre-stage, the touch hold after text, the tile-shatter completion price and the cutscene glide/arc laws all move the ladder's streams. Every seed reaches 35/35. Seeds 3, 4 and 13 walk more examine props after re-dealt encounters; the default seed, 8 and 12 place the party once more at a seat (mist_rim_elm -> hunters_spring after the re-paced Tetsu spar). Seeds 6 and 11 tighten back to their earlier counts."
+changes = [
+  ["shortcuts/walked/default/touch_seat", 1, 2],
+  ["shortcuts/walked/seed_12/touch_seat", 1, 2],
+  ["shortcuts/walked/seed_13/examine_face", 14, 15],
+  ["shortcuts/walked/seed_13/examine_far", 14, 15],
+  ["shortcuts/walked/seed_13/restore_xz", 14, 15],
+  ["shortcuts/walked/seed_3/examine_face", 14, 16],
+  ["shortcuts/walked/seed_3/examine_far", 14, 16],
+  ["shortcuts/walked/seed_3/restore_xz", 14, 16],
+  ["shortcuts/walked/seed_4/examine_face", 14, 18],
+  ["shortcuts/walked/seed_4/examine_far", 14, 20],
+  ["shortcuts/walked/seed_4/examine_seat", 3, 4],
+  ["shortcuts/walked/seed_4/restore_xz", 14, 18],
+  ["shortcuts/walked/seed_8/touch_seat", 1, 2],
+]

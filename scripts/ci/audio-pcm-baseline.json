@@ -107,11 +107,11 @@
       "track_level": 0.0002
     },
     "evil_medallion_rage_battle": {
-      "cast_core_corr": 0.8285,
+      "cast_core_corr": 0.7129,
       "cast_core_level": -0.0959,
       "cast_core_steps_corr": 0.9769,
       "cast_core_steps_level": -0.0545,
-      "cast_corr": 0.6585,
+      "cast_corr": 0.4228,
       "cast_level": 0.0282,
       "cast_steps_corr": 0.7466,
       "cast_steps_level": -0.0027
