@@ -5322,8 +5322,11 @@ quotient can name one the walker could not have used:
 `battle_map03_speed_wolf_terror_scream_mid_cast`'s yaw stood `217` off on
 increment `19` at step `3`, only `0xC` stores `19` there, and the rounded `11`
 walked the oldest pass back `3 * 28` where retail's frame stands `3 * 25` back
-(`image` `.985` to `1.000`). The child aligns its glide to that
-pose rather than the RAM's. On `nivora_duel_mid_blazing_slash` the case-6
+(`image` `.985` to `1.000`). `battle_map02_wolf_terror_scream_mid_cast`, the
+same move, is the open case: its table also stores only what `0xC` gives, yet
+its frame stands `6` yaw units further round (`.986`), as if the pass before
+chased an endpoint `10` to `22` units further than the counter's drift puts
+it. The child aligns its glide to that pose rather than the RAM's. On `nivora_duel_mid_blazing_slash` the case-6
 yaw still has `589` to go: two passes back the camera stands some `250`
 units round, the far ice crystals swing across the screen while the two
 duellists hold still, and the frame read `0.611` against retail's with the
