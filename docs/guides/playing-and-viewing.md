@@ -151,7 +151,9 @@ whose `SCUS_942.54` is damaged is called a damaged or partial dump, with the
 advice to dump the disc again. The check reads the file table and a few sectors, not the whole
 image - it is not the SHA-256 fingerprint `disc-extract verify` computes. An
 image shorter than its own file table says is called incomplete, with how much
-of the disc it holds: a copy or a download that stopped early. The disc card says what is
+of the disc it holds: a copy or a download that stopped early. A disc refused
+while another is in use leaves that one in place: the help box heads the
+reason with *Disc not changed*. The disc card says what is
 wrong in one line (the file moved, is not a disc image, is another region's
 disc) and the help box gives the reason and the fix. A file that is not a raw
 dump is named for what it is (`psx_iso::sniff`): a 2048-byte `.iso` (it

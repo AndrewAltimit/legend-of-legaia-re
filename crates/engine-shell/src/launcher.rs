@@ -497,7 +497,7 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
     if !detected.executable.eq_ignore_ascii_case(USA_EXECUTABLE) {
         return Err(wrong(
             format!(
-                "it is the {} release ({}); the engine runs the USA disc ({USA_EXECUTABLE})",
+                "it is the {} release ({}), not the USA one ({USA_EXECUTABLE})",
                 detected.region.name(),
                 detected.executable,
             ),

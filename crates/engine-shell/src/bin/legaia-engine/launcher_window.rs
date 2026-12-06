@@ -117,6 +117,8 @@ const SIZE_ENV: &str = "LEGAIA_LAUNCHER_SIZE";
 /// Skip the screen when the remembered disc is good (the older behaviour).
 const DIRECT_ENV: &str = "LEGAIA_LAUNCHER_DIRECT";
 const TITLE: &str = "Legend of Legaia";
+/// The help box's first line over a refused disc while the one in use stays.
+const KEPT_DISC_HEADLINE: &str = "Disc not changed:";
 /// The help box's last line after a failed game: both ways to the report.
 const COPY_REPORT_HINT: &str = "Click or Ctrl+C: report";
 /// The header's key reminder ([`header_right`]): the keys that work the
@@ -1224,17 +1226,11 @@ impl LauncherApp {
             }
             Err(p) => {
                 log::warn!("launcher: {p}");
-                let mut msg = problem_message(&p);
-                if self.disc.is_some() {
-                    // The good disc stays; say what was refused.
-                    msg.insert(0, (format!("{}:", problem_headline(&p)), WARN));
-                } else {
+                let kept = self.disc.is_some();
+                if !kept {
                     self.problem = Some(p.clone());
                 }
-                if msg.is_empty() {
-                    msg.push((p.to_string(), WARN));
-                }
-                self.status = Some(msg);
+                self.status = Some(refused_status(&p, kept));
             }
         }
         self.win.request_redraw();
@@ -5198,6 +5194,21 @@ fn problem_status(p: &DiscProblem, offer: Option<&DiscInfo>) -> Vec<Message> {
     msg
 }
 
+/// The help box's lines for a disc that was offered and refused. With a
+/// good disc kept (`kept`), the disc card still shows that one, so the box
+/// leads with [`KEPT_DISC_HEADLINE`]: the refusal's own headline took two
+/// lines of a box the reason and its advice already fill.
+fn refused_status(p: &DiscProblem, kept: bool) -> Vec<Message> {
+    let mut msg = problem_message(p);
+    if kept {
+        msg.insert(0, (KEPT_DISC_HEADLINE.into(), WARN));
+    }
+    if msg.is_empty() {
+        msg.push((p.to_string(), WARN));
+    }
+    msg
+}
+
 fn problem_headline(p: &DiscProblem) -> &'static str {
     match p {
         DiscProblem::NotSet => "Choose your Legend of Legaia (USA) disc image",
@@ -6299,8 +6310,7 @@ mod tests {
             DiscProblem::Moved(path.clone()),
             DiscProblem::WrongDisc {
                 path: path.clone(),
-                reason: "it is the Europe release (SCES_019.44); the engine runs the USA disc \
-                         (SCUS_942.54)"
+                reason: "it is the Europe release (SCES_019.44), not the USA one (SCUS_942.54)"
                     .into(),
                 fix: Some("A randomized or translated copy of the USA disc works too.".into()),
             },
@@ -6321,6 +6331,16 @@ mod tests {
                     .into(),
                 fix: Some(legaia_app_theme::disc_text::DAMAGED_FIX.into()),
             },
+            DiscProblem::Unreadable {
+                path: path.clone(),
+                reason: legaia_app_theme::disc_text::CUT_SHORT.into(),
+                fix: Some(legaia_app_theme::disc_text::INCOMPLETE_FIX.into()),
+            },
+            DiscProblem::Unreadable {
+                path: path.clone(),
+                reason: legaia_app_theme::disc_text::incomplete_image(1, 100).unwrap(),
+                fix: Some(legaia_app_theme::disc_text::INCOMPLETE_FIX.into()),
+            },
         ];
         // A remembered disc offered back, under each problem and in the
         // Choose disc help with a disc in use (the longest file name the
@@ -6332,6 +6352,10 @@ mod tests {
         };
         for p in problems {
             out.push((format!("{p:?}"), problem_message(&p)));
+            out.push((
+                format!("{p:?} refused, a disc kept"),
+                refused_status(&p, true),
+            ));
             out.push((
                 format!("{p:?} + recent offer"),
                 problem_status(&p, Some(&offer)),
