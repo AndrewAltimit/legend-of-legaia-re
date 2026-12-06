@@ -1967,9 +1967,18 @@ impl BattleDrive {
                 legaia_engine_cast::cast_module_camera::capture_approach_yaw_base(e, Some(b))
                     .is_some()
             });
+        // A capture that stands ahead of its own seed (`want` in `0x00` /
+        // `0x0A` / `0x0B`, or the seed pass `0x0C` itself) holds the byte the
+        // previous action left, not the roll its seed is about to make: the
+        // Rage capture (`evil_medallion_rage_battle`) reads `0` at `0x0A` and
+        // retail's seed then rolls `1`. Pinned, a replay played on past its
+        // gate frames the whole string on the stale byte, half a turn from
+        // retail's camera.
+        let want_past_seed = !PRE_SEED_STATES.contains(&want) && want != 0x0C;
         world.battle_ctx.camera_variant_pin = style.filter(|_| {
             ours && ((seat < 3 || category == 3)
                 && (PRE_SEED_STATES.contains(&state) || state == 0x0C)
+                && want_past_seed
                 && !CAPTURE_BAND.contains(&want)
                 || arm0_roll)
         });
