@@ -114,16 +114,25 @@ pub fn battle_ground_shadow(
     if !shadow.drawn {
         return None;
     }
+    // The disc and its centroid offset go through the body's own matrix,
+    // which carries the node scale `+0x72` (`ScaleMatrix` at `0x80048AF4`,
+    // skipped at `0x1000`): the shadow section loads that rotation back
+    // (`0x80049084..0x800490AC`) with only its translation replaced, so a
+    // row a module shrinks casts a shrunk disc - Terra's and Meta's
+    // half-size row (`+0x72 = 0x800`, `+0x58` halved too) a quarter of it.
+    let scale = i32::from(actor.battle.render_scale.unwrap_or(0x1000));
+    let scaled = |v: i16| ((i32::from(v) * scale) >> 12) as i16;
     let mesh = legaia_engine_effects::effect_default_arm::ground_shadow_mesh(
         shadow.inner,
         shadow.outer,
-        shadow.radius,
+        scaled(shadow.radius),
     );
     // The disc rides the drawn body: its root (`World::battle_draw_shift`)
     // and the centroid of the pose it draws (`World::battle_draw_shadow_offset`).
     let (dx, dz) = world
         .battle_draw_shadow_offset(actor_idx)
         .unwrap_or_else(|| legaia_engine_core::world::battle_shadow_offset(actor));
+    let (dx, dz) = (scaled(dx), scaled(dz));
     let shift = world.battle_draw_shift(actor_idx);
     Some(legaia_engine_effects::effect_ribbon::RibbonDraw {
         builder: legaia_engine_effects::effect_ribbon::Kind4Builder::Ring,

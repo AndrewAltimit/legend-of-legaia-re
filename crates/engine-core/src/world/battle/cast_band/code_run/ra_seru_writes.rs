@@ -99,6 +99,7 @@ impl World {
         self.casting.module_saved_poses.clear();
         for (e, i) in self.ra_seru_row(monster_count) {
             let s = legaia_engine_battle::battle_seats::monster_seat(monster_count, i, true);
+            let radius = self.battle_separation_radius(e);
             let Some(a) = self.actors.get_mut(e) else {
                 continue;
             };
@@ -110,8 +111,12 @@ impl World {
             ));
             (m.world_x, m.world_z) = seat(s.x, s.z);
             a.battle.facing_angle = 0x800;
+            // The shrink halves the node's radius `+0x58` beside the scale
+            // (`sra v1,v1,1` at `0x801F6C64` in PROT 0933, `0x801F6C40` in
+            // 0932), which the ground shadow and the tint read.
             if scale.is_some() {
                 a.battle.render_scale = scale;
+                a.battle.render_radius = Some(radius / 2);
             }
         }
     }
@@ -131,8 +136,11 @@ impl World {
                     a.move_state.world_z,
                 ] = pos;
                 a.battle.facing_angle = facing;
+                // ... and the restore doubles it back (`sll v0,v0,1` at
+                // `0x801F86E4` in PROT 0933, `0x801F8334` in 0932).
                 if rescale {
                     a.battle.render_scale = None;
+                    a.battle.render_radius = a.battle.render_radius.map(|r| r.wrapping_shl(1));
                 }
             }
         }
@@ -508,8 +516,14 @@ impl World {
     /// | `0x15` (`0x801F7FE0`, `0x801F7FEC`, `0x801F7FF4..0x801F8014`) | pass | row flag `0`, rate `2`, facing away from `(0, 0x200)` |
     /// | `0x16` (`0x801F8318`) | pass | row restored, scale `0x1000` |
     ///
-    /// Not carried: the render node's distance-fade radius `+0x58` the
-    /// arms halve and restore, and the creature's object-clip row.
+    /// The row's node radius `+0x58` is halved with the scale and restored
+    /// with it (`ra_seru_row_seat`). Not carried: the creature's object clip
+    /// (arm 4's pass raises its node's `+0x42 = 2` over object-effect row 1,
+    /// `[-0x400, 0, 0, -0x1E0, 0x7FFF]`, `0x801F6F00..0x801F6F2C`; arm 5's
+    /// drops it to the floor row, `0x801F7034`; arm 9's clears it,
+    /// `0x801F7468`) and its node scale `0x1800` (`0x801F6EF8`): carried
+    /// without the scale, the clip hid none of the creature on arm 5's last
+    /// pass and the clip path's edges cost arm 7.
     ///
     /// PORT: overlay_summon_meta_0932_801f6a34 (the row and creature rate stores)
     pub(in crate::world::battle::cast_band) fn apply_meta_writes(

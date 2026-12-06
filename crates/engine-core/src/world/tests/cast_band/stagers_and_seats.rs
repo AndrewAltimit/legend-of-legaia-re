@@ -395,6 +395,23 @@ fn terra_walks_its_whirl_and_orbit_once_a_pass() {
     assert_eq!(world.casting.module_terra_orbit, (2 * k, k + 2 * k));
 }
 
+/// PROT 0933 (Terra)'s arm 0 shrinks the row to half scale and halves each
+/// living monster's node radius `+0x58` beside it (`0x801F6C38..0x801F6C68`);
+/// arm `0x15` doubles it back with the scale (`0x801F86C8..0x801F86E8`). The
+/// ground shadow and the tint read that radius.
+#[test]
+fn terra_halves_the_rows_radius_with_its_scale() {
+    let mut world = module_code_world();
+    let e = 1usize;
+    world.actors[e].battle.render_radius = Some(0x140);
+    world.apply_terra_writes(0, true, 1, 9);
+    assert_eq!(world.actors[e].battle.render_scale, Some(0x800));
+    assert_eq!(world.actors[e].battle.render_radius, Some(0xA0));
+    world.apply_terra_writes(0x15, true, 1, 9);
+    assert_eq!(world.actors[e].battle.render_scale, None);
+    assert_eq!(world.actors[e].battle.render_radius, Some(0x140));
+}
+
 /// A Ra-Seru module's creature rate store (`sb ..,0x21D(s4)`) is on the
 /// creature as the module's tick returns, ahead of the frame's anim tick:
 /// PROT 0934's arm `0x12` pass stores `4` and the same pass's clip advance
