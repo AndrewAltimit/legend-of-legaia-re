@@ -99,6 +99,15 @@ pub fn apply_bar_seeds(world: &mut legaia_engine_core::world::World, seeds: &[Ba
     }
     // A round start that already picked did so on the engine's own keys.
     if seeds.iter().any(|s| s.init_key.is_some()) {
+        // The seeder runs at the round start, behind the opening's passes
+        // (`WorldToggles::battle_opening_rand_order`), so a seed that lands
+        // ahead of the first round's start finds no key rolled: roll them
+        // now, as the capture's round had, so the keys it stands down stay
+        // spent instead of the round start re-rolling every key (one that
+        // had already acted then acts again ahead of the capture's seat).
+        if !world.any_living_initiative_key() {
+            world.seed_battle_initiative();
+        }
         world.forget_parked_turn();
     }
     for s in seeds {

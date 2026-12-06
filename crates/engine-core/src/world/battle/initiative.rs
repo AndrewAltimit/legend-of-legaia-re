@@ -305,7 +305,7 @@ impl World {
     /// as its once-per-round boundary for status ticking. Dead actors' stale
     /// keys are ignored (only living actors count), so it agrees with the
     /// reseed condition inside the selector.
-    pub(super) fn any_living_initiative_key(&self) -> bool {
+    pub fn any_living_initiative_key(&self) -> bool {
         (0..BATTLE_SLOTS).any(|i| {
             self.actors
                 .get(i)
