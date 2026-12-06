@@ -610,11 +610,13 @@ without the world scale the other actor draws compose on. Both halves of a
 body take it (the window's posed override and `battle_body_color_mesh_placed`;
 the page's `play_battle_actor_exact_positions` over either rig); a shattering
 body, which reads its mesh space, stays on the `f32` skin, as do the
-after-image ghosts. A floor-clipped body is placed in the window, its
-mesh-space clip taken into the placed frame through the body's model and the
-world scale (`battle_draws::placed_clip`): on the `f32` skin Meta's clipped
-creature cost the `0x9E` film's arm 7 `.996` to `.991`. The page stages its
-clip in mesh space and keeps such a body on the skin. `LEGAIA_DIAG_FLOAT_BATTLE=1` /
+after-image ghosts. A floor-clipped body is placed too, its mesh-space clip
+taken into the placed frame through the body's model and the world scale
+(`battle_draws::battle_actor_placed_floor_clip` over `battle_body_model`, the
+model both hosts compose): on the `f32` skin Meta's clipped creature cost the
+`0x9E` film's arm 7 `.996` to `.991`. The window stages that clip on a placed
+body; the page asks `play_battle_actor_placed_floor_clips` on a frame that
+clips a body and stages it on a body it placed. `LEGAIA_DIAG_FLOAT_BATTLE=1` /
 `window.__psxFloatBattle = true` are the probes. Across the corpus the
 battle stills move the most where a body fills the frame
 (`battle_nilboa_rock_lizard_earthquake_mid_cast` `.979` to `1`,
