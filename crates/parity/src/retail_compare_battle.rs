@@ -304,6 +304,11 @@ pub const BATTLE_RNG_PINS: &[(&str, u32)] = &[
     ("noaru_songi_pre_genocidal_cannon", 0x9E37_79B9),
     // The first reaching stream frames Vahn's last swing a few pixels off.
     ("rim_elm_gimard_seru_capture_before", 0x9E37_79B9),
+    // On the side-band stage's pass cadence the list's first stream reaches
+    // the round with the party standing where no other stream does: the
+    // frame loses retail's ghosted party body (`.980`), while every other
+    // reaching stream frames it as the corpus held (`.993`).
+    ("battle_nilboa_aluru_v2_strike", 0x0BAD_F00D),
 ];
 
 /// The stream a state's search tries first, when it has one.
