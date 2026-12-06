@@ -21,6 +21,7 @@ more of whose packets the engine matches, since which of the two the display
 shows depends on the frame the state was saved in.
 
 Packets are grouped into families, `(CLUT, tpage & 0x1FF)` for a textured one
+(`tpage & 0x19F` when it is opaque, whose blend bits draw nothing)
 and `(kind, ABR)` for an untextured one, and paired inside a family by nearest
 corners (greedy, centroids within `--radius`; kind and colour break ties). The frame's global offset is the median
 of the pairs' centroid offsets (the engine stage is `320 x 240`, retail's draw
@@ -166,7 +167,11 @@ def engine_packets(path: Path) -> tuple[int | None, list[dict]]:
 
 def family(p: dict) -> tuple:
     if p["tex"]:
-        return ("tex", p["clut"], p["tpage"] & 0x1FF)
+        # The tpage's blend bits (5..6) only act on a semi-transparent packet:
+        # an opaque one is grouped without them, so a body the census lists
+        # under its TMD's ABR pairs with retail's packet of another ABR.
+        mask = 0x1FF if p.get("semi") else 0x19F
+        return ("tex", p["clut"], p["tpage"] & mask)
     abr = (p["tpage"] >> 5) & 3 if p.get("semi") else -1
     return ("flat", p["kind"].rstrip("s").replace("3", "").replace("4", ""), abr)
 
