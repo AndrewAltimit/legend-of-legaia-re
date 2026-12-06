@@ -3103,7 +3103,8 @@ still prices each pass under both pricings (`p_leaf`, `p_derived`, the raw push 
 what priced it, `p_kind`), so the step law can be replayed over the engine's prices on the one
 trajectory both sides ran. Only census-priced passes take the engine's price; a pass a clip's
 polls load, an arm table or a state table prices, and a frame retail's ring clamped keep
-retail's own entry. The same row holds the leaves' opt-in terms of that census whether or
+retail's own entry. Only an entry of exactly `0x2BC` is the clamp's: one of `701..0x2CF` is a raw
+frame cost and is scored, and those are the frames on the `0x2D1` rung. The same row holds the leaves' opt-in terms of that census whether or
 not their toggles are up (`p_hud`, the HUD's packets; `p_builds`, the effect nodes' ring
 builds in hblanks; `p_trail`, a weapon trail's sweep over its fitted unit), so one set of
 `--retail-steps` films prices every combination of them. The
@@ -3139,7 +3140,13 @@ retail's `497` against the engine's `647`. The same law replayed over retail's o
 (`retail_ring`) reads retail's step on `.999` of the arts, strike and enemy passes: the ceiling
 the pairing allows.
 
-On those sets (`27756` passes) the census line reads retail's step on `.995` of passes and the
+Scored with the raw entries over `0x2BC` in, the strike and arts sets (`87` films, `6135` passes)
+read retail's step on `.988` of passes on the census line, `.989` on the derived pricing and
+`.992` on the [grounded table](../subsystems/battle-stage-camera.md#the-grounded-table)
+(`p_grounded`): the line misses `40` strike and `27` arts passes, the grounded table `29` and
+`13`, most of its misses frames retail ran over `0x2D0` that it prices a few hblanks under.
+Scored with those entries left out, as the tool once did, the sets below read
+higher. On those sets (`27756` passes) the census line reads retail's step on `.995` of passes and the
 derived pricing on `.996`, the Seru set's census-priced passes `.995` on both. Of the line's
 `116` passes off retail's step, retail's own deciding entry stands within `10` hblanks of the
 edge on `60` and within `20` on `75`; of the derived pricing's `88`, on `41` and `52`. Two
