@@ -2813,6 +2813,32 @@ table stays opt-in. What each one is:
 | King Frog's strike | `.937` | `.921` | the same rung |
 | Theeder's Thunder Blast | `.973` | `.959` | the bolt's step: on its own trajectory the film steps `3`, `3`, `3`, `4` across the bolt where retail steps `2`, `3`, `4`, `4`, so its hit and its ribbons' jitter land a vsync off retail's for twenty frames |
 
+<a id="the-three-strikes-against-the-runner"></a>
+
+**The three strikes against the runner.** Re-filmed on the same build, the trade stands as
+it did: the arts gain `.156` over `22` films with none down, the Seru casts do not move, and
+the strikes lose `.033` over `65`, King Frog `.937` to `.921`, Neo Grude `.951` to `.937` and
+Frog `.995` to `.981`. On retail's own steps each pass that parts the grounded table from
+retail is a few hblanks from a rung: King Frog's `715..719` frames price `722..724`, Neo
+Grude's `717..719` price `722..727`, and Frog's spark-burst passes at `506..512`, which stop
+short of the second blank, price `529..533` because their work (`496..500` with the first
+blank's interrupt, against retail's alternating `493..497`) takes the second blank's thirteen.
+Set term by term against the retail runner's parts of the same passes (`retail-exec
+battle-cost --mode parts` on each film's state, aligned on the keyframe decode, which the
+table reads to `.1` hblanks on Neo Grude), the table's work stands `0` to `+5` over the
+runner's on the steady frames. No single term carries the miss. The primitives' leaves
+and the dispatcher's groups trade six to nine hblanks between them and cancel, and the list
+walk with the part ticks reads the burst's `13` parts within two (retail's sprite arm
+`FUN_8002A5A4`, `12` calls and `5664` cycles, runs inside the walk). One term is off on
+one pass: on a direct spawn's pass the port counts six live walker sweeps at step `3`, three
+from the spawn's catch-up (`Pool::catch_up_master`) and three from the vsyncs after it,
+where retail's walker `FUN_801E0080` sweeps `frame_skip` times once a frame. Capped at the
+pass's step, the walker prices Frog's spawn pass `527` against `533` and the burst's last
+`512` against `529`, and the three films' passes off retail's step do not change. The
+blocker is the rung itself: retail's own frames there move by the keyframe decode's
+`10..26` hblank cycle and the spark parts' ticks from pass to pass, and the table reads each
+pass to about three. Grade `capture` (runner and recordings).
+
 Three more fell before their counts were held. Noa's Chain (`.969`) read under retail by
 her weapon's two morph lanes and ran step `2` for fourteen passes retail ran on `3`; with
 the party's lanes linked it reads `.998`. Zenoir's Fire Claw (`.896`) was no price and no

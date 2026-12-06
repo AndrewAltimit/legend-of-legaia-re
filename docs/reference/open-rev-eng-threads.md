@@ -137,6 +137,8 @@ On the step's edge (Neo Grude, King Frog, Mush Mush) the residue is a per-fight 
 
 On retail's trajectory, with retail's raw `701..0x2CF` entries scored (`film-step-model.py`, which had kept retail's entry for every frame at or over `0x2BC` and read `1.0` on Neo Grude's and the Mage's strikes), the strike and arts sets read retail's step on `.988` of their census-priced passes on the line, `.989` on the derived pricing and `.992` on the grounded table: `67`, `66` and `42` passes off. The Mage's plain miss is that rung: its `0x1F` and `0x20` frames cost retail `706..715`, and the line prices two of them `721` and `727`. The interrupts are not the offset ([a battle frame's interrupt time](#a-battle-frames-interrupt-time)). Grade `capture`.
 
+Re-filmed plain, the grounded table gains `.156` over the arts and loses `.033` over the strikes; King Frog, Neo Grude and Frog fall `.014` to `.016`. Pass by pass against the retail runner on those fights it reads retail's work to about three hblanks, and each pass it misses sits within that of a rung ([the three strikes against the runner](../subsystems/battle-stage-camera.md#the-three-strikes-against-the-runner)). Grade `capture`.
+
 **Next step.** A price that holds on a fight off the average mix. Neither grounded primitive price is that on its own: priced at the interpreter's class means or leaf by leaf, the films' per-fight offsets read wider than on the fitted prices, because the fit's terms stand in for each other. The terms would have to be re-grounded together, each against the interpreter's own part of the same frame (`retail-exec battle-cost --mode parts`), and the offsets of Neo Grude, King Frog and Mush Mush read on the result.
 
 ### A battle frame's interrupt time
