@@ -1690,8 +1690,9 @@ films directory holds. The set's plain recordings are cached under
 a films directory links each film's `retail/` there and the batch driver reuses it.
 `captures/film-retail/_w72-enemy/` holds the part-for-part recordings
 (`--retail-parts`) of Evil Seru Magic, Final Crisis, Doomsday, Chaos Breath and Neo
-Star Slash, and an Evil Seru Magic recording with RAM images inside arm 27
-(`LEGAIA_RAM_AT`, the `_ram` directory) for `battle-prim-diff.py`.
+Star Slash, and three recordings with RAM images (`LEGAIA_RAM_AT`, the `_ram`
+directories) for `battle-prim-diff.py`: Evil Seru Magic's arm 27, Doomsday's arm `0x0A`
+and Chaos Breath's arm 3.
 
 ### The enemy set on the rand-track seat
 
