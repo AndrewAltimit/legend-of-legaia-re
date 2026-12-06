@@ -403,8 +403,10 @@ release `FUN_800653C8`; and the sequencer's note-on `FUN_80066308` and the key-o
 `FUN_8006688C` and `FUN_800684CC`, all called from `FUN_80062F98`. The two that take no lock from the
 main loop are `SsSeqClose` (`FUN_80061D18`, which keys off through `FUN_800684CC`) and the all-voice
 reset `FUN_80064BD0` (from the executable reload `FUN_80017714` and the field overlays' dialogue
-paths), and neither runs across a cast whose score plays on. So the flushed note cannot have been put
-back by a stale write-back either. Grade `disassembly`.
+paths), and neither runs across a cast whose score plays on. `FUN_8006688C` has two more callers that
+no static call reaches: the note callback `FUN_80061B24` (installed at `_DAT_801CD220` by
+`FUN_80026234`) and the selector-`0x21` key-off `FUN_80066AC4`; neither is shown to run off the lock.
+So the flushed note cannot have been put back by a stale write-back either. Grade `disassembly`.
 
 **Next step.** A state from the mednafen battle that leads into `theeder_summon_mid_cast`, run with
 that voice's KON and KOFF bits and its envelope watched per vsync: whether its note keyed once a vsync
