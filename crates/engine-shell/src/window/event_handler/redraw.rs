@@ -835,22 +835,41 @@ impl PlayWindowApp {
         cam: Mat4,
     ) -> Option<legaia_engine_screens::battle_value_readout::ValueReadoutLayout> {
         let world = &self.session.host.world;
-        let retail_cells = self.screenshot.as_ref().and_then(|sc| {
-            (sc.popup_cells_due.get() && !sc.seat_popup_cells.is_empty()).then(|| {
-                use legaia_engine_battle_vm::battle_value_readout as vr;
-                sc.seat_popup_cells
+        // A retail frame two passes behind its RAM: the renderer's own law
+        // under this frame's camera, from the trios and timers the capture
+        // held (`LEGAIA_SEAT_POPUP_LAW`).
+        let law_cells = self.screenshot.as_ref().and_then(|sc| {
+            (sc.popup_cells_due.get() && !sc.seat_popup_law.is_empty()).then(|| {
+                let vp = cam.to_cols_array();
+                let scale = self.battle_stage_scale();
+                sc.seat_popup_law
                     .iter()
-                    .map(|&(x, y, w, digit)| vr::ValueCell {
-                        digit,
-                        x,
-                        y,
-                        w,
-                        h: w,
-                        u: vr::digit_cell_u(digit),
-                        v: vr::DIGIT_ROW_V,
-                        cell: vr::DIGIT_CELL,
+                    .flat_map(|&(trio, value, age, step)| {
+                        legaia_engine_ui::battle_numerals::popup_value_cells_at_step(
+                            &vp, scale, trio, value, age, step,
+                        )
                     })
                     .collect::<Vec<_>>()
+            })
+        });
+        let retail_cells = law_cells.or_else(|| {
+            self.screenshot.as_ref().and_then(|sc| {
+                (sc.popup_cells_due.get() && !sc.seat_popup_cells.is_empty()).then(|| {
+                    use legaia_engine_battle_vm::battle_value_readout as vr;
+                    sc.seat_popup_cells
+                        .iter()
+                        .map(|&(x, y, w, digit)| vr::ValueCell {
+                            digit,
+                            x,
+                            y,
+                            w,
+                            h: w,
+                            u: vr::digit_cell_u(digit),
+                            v: vr::DIGIT_ROW_V,
+                            cell: vr::DIGIT_CELL,
+                        })
+                        .collect::<Vec<_>>()
+                })
             })
         });
         if let Some(cells) = retail_cells {

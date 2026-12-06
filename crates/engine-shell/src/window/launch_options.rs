@@ -602,6 +602,13 @@ pub struct ScreenshotConfig {
     /// retail capture's displayed frame drew; the captured frame draws them
     /// in place of the engine's runs.
     pub seat_popup_cells: Vec<(i32, i32, u32, u8)>,
+    /// `LEGAIA_SEAT_POPUP_LAW=x:y:z:value:age:step,...`: the numerals of a
+    /// retail frame two passes behind its RAM, as `FUN_801DF6B8` lays them
+    /// out - the struck body's display trio, the value, the ring timer's age
+    /// before the displayed pass's step and that step. The captured frame
+    /// projects them under its own camera in place of the engine's runs.
+    /// Set by the retail-compare image channel.
+    pub seat_popup_law: Vec<([f32; 3], u16, u16, u8)>,
     /// Set on the frame the capture is due, for [`Self::seat_popup_cells`].
     pub popup_cells_due: std::cell::Cell<bool>,
     /// Set once [`Self::seat_sprite_wait`] has run the sprites on.
@@ -1721,6 +1728,22 @@ impl ScreenshotConfig {
                                 f.get(1)?.parse().ok()?,
                                 f.get(2)?.parse().ok()?,
                                 f.get(3)?.parse().ok()?,
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            seat_popup_law: std::env::var("LEGAIA_SEAT_POPUP_LAW")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let f: Vec<&str> = e.trim().split(':').collect();
+                            let n = |i: usize| f.get(i).and_then(|s| s.parse::<i32>().ok());
+                            Some((
+                                [n(0)? as f32, n(1)? as f32, n(2)? as f32],
+                                u16::try_from(n(3)?).ok()?,
+                                u16::try_from(n(4)?).ok()?,
+                                u8::try_from(n(5)?).ok()?,
                             ))
                         })
                         .collect()

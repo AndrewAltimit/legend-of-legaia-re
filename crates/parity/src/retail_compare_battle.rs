@@ -723,6 +723,10 @@ pub struct RetailBattle {
     /// The numeral cells the displayed frame drew, off the packet arenas
     /// ([`displayed_popup_cells`]).
     pub popup_cells: Option<Vec<DigitQuad>>,
+    /// The numerals of a frame two passes behind the RAM's, as the renderer's
+    /// law lays them out from the struck bodies' ring trios
+    /// ([`displayed_popup_law`]); taken over [`Self::popup_cells`] where read.
+    pub popup_law: Option<Vec<PopupLawSeat>>,
     /// A Spirit turn's AP bar width and AP plate value as the displayed
     /// frame shows them (`spirit_gauge::retail_spirit_gauge`), through the
     /// pair's closing glides past the band; `None` with neither up.

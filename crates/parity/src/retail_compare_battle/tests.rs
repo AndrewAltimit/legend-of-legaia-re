@@ -2474,6 +2474,40 @@ fn a_resting_numeral_beside_a_rising_one_steps_back_cell_by_cell() {
     assert!(popup_cells::rest_row_unknown(&older, &newer));
 }
 
+/// An arena's digit quads split into numerals, units first:
+/// `battle_jou_party_vahn_chain_late`'s newer arena holds `346` resting at
+/// `x = 89 / 112 / 135` and `464` rising at `103 / 119 / 135`.
+#[test]
+fn an_arena_splits_into_its_numerals() {
+    let q = |x: i16, y: i16, w: i16, digit: u8| popup_cells::DigitQuad {
+        x,
+        y,
+        w,
+        digit,
+        addr: 0,
+    };
+    let quads = [
+        q(135, 32, 23, 6),
+        q(112, 32, 23, 4),
+        q(89, 32, 23, 3),
+        q(135, 60, 16, 4),
+        q(119, 60, 16, 6),
+        q(103, 60, 16, 4),
+    ];
+    let runs = popup_cells::numeral_runs(&quads);
+    let values: Vec<u16> = runs.iter().map(|(v, _)| *v).collect();
+    assert_eq!(values, vec![346, 464]);
+    assert_eq!(
+        popup_cells::popup_law_to_env(&[popup_cells::PopupLawSeat {
+            trio: [-60, -316, 140],
+            value: 346,
+            age: 27,
+            step: 3,
+        }]),
+        "-60:-316:140:346:27:3"
+    );
+}
+
 /// A strike-loop swing committed between the displayed frame and the RAM's:
 /// the ring ids and the cursor ring say so, and the image child stands the
 /// acting seat on the ring's displayed pair (`rim_elm_gimard_victory`'s

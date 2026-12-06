@@ -7853,13 +7853,26 @@ every pass, so it moves with the phase of both clips):
   `battle_jou_party_vahn_chain_late` draws `346` on row `32` beside `464` at
   `y = 60` / `83`, and a run-wide test read the resting `346` as the rising
   numeral's unknown, dropped both and drew `464` alone off the age seat
-  (`.938` to `.944`). What is left there is the resting `346`'s column: the
-  step back puts it at `x = 97`, four pixels right of the older pass's `93`,
-  and seated at `93` the state reads `.961`, but `battle_gimard_tail_fire_a`
-  loses `.007` the same way. A cell at the cap moves with the anchor's
-  projection alone and its width with the cut's parity
-  (`0x801DF930..0x801DF9C8` trims to `23` or `24` px), so two passes do not
-  say how it moved before them.
+  (`.938` to `.944`).
+- **Two passes back, the renderer's own law.** A cell at the cap moves with
+  the anchor's projection alone and its width with the cut's parity
+  (`0x801DF930..0x801DF9C8` trims to `23` or `24` px), so stepping corners
+  back cannot say how it moved: the resting `346` stepped to `x = 97`,
+  where retail's frame draws it at the older pass's `93`. So a frame two
+  passes behind the RAM takes `FUN_801DF6B8`'s layout instead
+  (`displayed_popup_law`, `LEGAIA_SEAT_POPUP_LAW`). Each numeral the newest
+  arena drew is matched to its ring slot (a live slot by its value, a slot
+  the newest draw retired by the leftover run), its timer stood the two
+  newest passes' steps back, and its anchor taken as the struck body's
+  display trio off the actor's ring slot behind the displayed pass (the
+  framing's slot, [above](#a-shot-armed-after-the-displayed-frame)); the
+  image child projects it under its own camera, which stands on the
+  displayed pass's walked-back pose. `battle_jou_party_vahn_chain_late`
+  reads `.967` to `.984`, `battle_garmel_party_vahn_hyper_elbow_mid` `.988`
+  to `.999`, `rim_elm_gimard_victory` `.991` to `.992`;
+  `battle_gimard_tail_fire_a` `.987` to `.984` and `_b` `.990` to `.988`,
+  their single numeral two to three pixels left of retail's on a knockdown
+  whose ring trio the projection reads off the engine's camera.
 - **A frame step the replay does not run.** `battle_melee_hit_spark`'s
   passes ran step `3` and an action plan runs the default `2`, so the
   step seed (`RetailBattle::frame_step_seed`) also covers an action in
