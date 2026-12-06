@@ -5923,11 +5923,32 @@ the pass `k - 1` back: Aluru Cannon's ring reads `4, 4, 4, 3`, and step `3` is
 the armed pass's, as the recording shows and as the pose's score peaks.
 
 The table's steps are unsigned. Pitch and TR y take the sign nearer case 6's
-endpoint. TR z comes from below and the focus from the bearing of the earlier
-actor this round that best fits the two focus steps, since case 6 walks off the
-framing of the action before; those signs are inference, measured on one
-capture. A round's first action walks off the far framing and keeps the
-yaw-only retake.
+endpoint. The focus takes the bearing of the earlier actor this round that best
+fits the two focus steps, since case 6 walks off the framing of the action
+before; that sign is inference. A round's first action walks off the far
+framing and keeps the yaw-only retake.
+
+TR z is read, not inferred. Case 6 reaches the shot's depth from whichever
+side the earlier framing left it, and the older ordering table drew the pass
+before the shot, so its floor quads say which: each sign's pass-before pose is
+scored against them (`camera_pool::older_ground_quads`, the same floor fit
+that confirms an arrival walk back's step), and the walk comes from below where no floor table names that pass
+(`RetailBattle::turning_tr_z_sign`). The two Aluru Cannon captures part on it.
+`battle_korb2_aluru_cannon_mid_cast`'s walk comes up from a party Spirit's
+depth, its older floor standing at TR z `4836` under the shot's `4915`.
+`battle_jou_aluru_v3_aluru_cannon_mid_cast`'s comes down from a far framing:
+TR z `5036`, focus `(-578, 793)`, every corner of that floor within a pixel.
+Walked back from below, its frame stood about `450` units of eye depth too
+near the caster, the floor's texture fell on other pixels everywhere, and the
+frame read `.948`; from above it reads `.993`.
+
+Two roots remain open. Walking the pass before back onto the displayed frame
+inverts `ceil(gap / 0xC)`, which a gap of `s1 + s2 = 7` vsyncs admits on two
+or three increments; the walk takes the lowest. On
+`battle_korb2_aluru_cannon_mid_cast` the next root up on every component (yaw
+`3753` for `3757`, focus x `496` for `492`) reads `.999` against `.983`; on jou
+the displayed yaw stands near `15` where either root gives `21` or `24`. One
+capture does not make a rule of the second root.
 
 A monster's capture-band gate within the lag of the band's entry retakes the
 same way (`RetailBattle::retake_across_band_entry`,

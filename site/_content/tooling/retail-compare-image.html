@@ -471,10 +471,12 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
   <p><strong>The table&rsquo;s steps are unsigned</strong>, so each component&rsquo;s sign is chosen:</p>
   <ul class="bullets">
     <li>pitch and TR y take the sign nearer case 6&rsquo;s endpoint;</li>
-    <li>TR z comes from below;</li>
-    <li>the focus comes from the bearing of the earlier actor this round that best fits the two focus steps, since case 6 walks off the framing of the action before.</li>
+    <li>the focus comes from the bearing of the earlier actor this round that best fits the two focus steps, since case 6 walks off the framing of the action before (inference);</li>
+    <li>TR z is read off the older ordering table, which drew the pass before the shot: each sign&rsquo;s pass-before pose is scored against its floor quads (<code>RetailBattle::turning_tr_z_sign</code>), and the walk comes from below where no floor table names that pass.</li>
   </ul>
-  <p>Those signs are inference, measured on one capture. A round&rsquo;s first action walks off the far framing and keeps the yaw-only retake.</p>
+  <p>A round&rsquo;s first action walks off the far framing and keeps the yaw-only retake.</p>
+  <p>The two Aluru Cannon captures part on the TR z sign. <code>battle_korb2_aluru_cannon_mid_cast</code>&rsquo;s walk comes up from a party Spirit&rsquo;s depth, its older floor at TR z <code>4836</code> under the shot&rsquo;s <code>4915</code>. <code>battle_jou_aluru_v3_aluru_cannon_mid_cast</code>&rsquo;s comes down from a far framing: TR z <code>5036</code>, focus <code>(-578, 793)</code>, every corner of that floor within a pixel. Walked back from below, its frame stood about <code>450</code> units of eye depth too near the caster and read <code>.948</code>; from above it reads <code>.993</code>.</p>
+  <p>Two roots remain open. Walking the pass before back onto the displayed frame inverts <code>ceil(gap / 0xC)</code>, which a gap of <code>s1 + s2 = 7</code> vsyncs admits on two or three increments; the walk takes the lowest. On korb2 the next root up on every component (yaw <code>3753</code> for <code>3757</code>, focus x <code>496</code> for <code>492</code>) reads <code>.999</code> against <code>.983</code>; on jou the displayed yaw stands near <code>15</code> where either root gives <code>21</code> or <code>24</code>. One capture does not make a rule of the second root.</p>
 
   <h3 id="img-drive-band-entry">A capture-band gate within the lag of the band&rsquo;s entry</h3>
   <p>A monster&rsquo;s capture-band gate within the lag of the band&rsquo;s entry retakes the same way (<code>RetailBattle::retake_across_band_entry</code>, <code>LEGAIA_CAPTURE_RETAKE_ENTRY</code>): its displayed frame is the pass before the first arm spawned its parts. <code>battle_map01_lippian_kiss_of_death_mid_cast</code>&rsquo;s gate frame draws PROT 0955&rsquo;s shell parts around the caster, and retail&rsquo;s screen holds none of them.</p>
