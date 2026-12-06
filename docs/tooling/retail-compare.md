@@ -5337,10 +5337,11 @@ quotient can name one the walker could not have used:
 increment `19` at step `3`, only `0xC` stores `19` there, and the rounded `11`
 walked the oldest pass back `3 * 28` where retail's frame stands `3 * 25` back
 (`image` `.985` to `1.000`). `battle_map02_wolf_terror_scream_mid_cast`, the
-same move, is the open case: its table also stores only what `0xC` gives, yet
-its frame stands `6` yaw units further round (`.986`), as if the pass before
-chased an endpoint `10` to `22` units further than the counter's drift puts
-it. The child aligns its glide to that pose rather than the RAM's. On `nivora_duel_mid_blazing_slash` the case-6
+same move, stands past that walk back: its frame reads best `6` yaw units
+further round, as if the pass before chased an endpoint `10` to `22` units
+further than the counter's drift puts it. The walker tasks name it (yaw
+`3464`, the eye and focus a pass further back too: `.986` to `1.000`;
+[the walker tasks](#the-walker-tasks-name-the-root)). The child aligns its glide to that pose rather than the RAM's. On `nivora_duel_mid_blazing_slash` the case-6
 yaw still has `589` to go: two passes back the camera stands some `250`
 units round, the far ice crystals swing across the screen while the two
 duellists hold still, and the frame read `0.611` against retail's with the
@@ -5405,9 +5406,11 @@ stays out.
 d)` with `step * inc` taken out of the gap, and the gap `w` the pass left admits
 every `inc` in `ceil(w / (d - step)) ..= floor((w + d - 1) / (d - step))`. On the
 oldest pass of a two-pass walk that range often holds two, each an exact
-predecessor, and nothing the state holds parts them: the older ordering table
+predecessor, and nothing the table holds parts them: the older ordering table
 fits the pose one pass back, the tween table holds only the RAM's pass, and no
-floor packet of the displayed frame survives in either primitive pool.
+floor packet of the displayed frame survives in either primitive pool. The
+actor pool does ([below](#the-walker-tasks-name-the-root)), and the pick
+here stands only where its tasks do not chain.
 `battle_rugi_caruban_2_fire_breath_mid_cast`'s yaw admits `3562` (the walk's
 lower root) or `3565`, its pitch `22` or `19`. The image child replays the cast
 forward anyway, so it picks: the parent hands it the upper root and the RAM's
@@ -5432,6 +5435,61 @@ lower on it (`.998` to `.997`, `.999` to `.998`). The one still that reads highe
 on its upper eye and focus roots, `battle_nilboa_aluru_v2_aluru_cannon_mid_cast`
 (`.982` to `.985`), has its replay land on the lower focus x exactly. Taking
 every upper root instead costs the two Caruban stills `.02` each.
+
+<a id="the-walker-tasks-name-the-root"></a>
+**The walker tasks name the root.** The pool keeps the passes the tween table
+forgets. Every arm spawns a fresh walker task and halts the last: the builder
+`FUN_801D829C` hands its table to `FUN_80021248` (`jal` at `0x801D84A8`), which
+sets the halt bit on the task `gp+0x750` names (`0x80021278..0x8002128C`),
+spawns a new one off the template at `0x8007071C` and copies the table's twenty
+halfwords to its `+0x80` and the table pointer to `+0x4C`. For the three
+angles it stores the remaining arc `|end - live|` (the short way) at `+0x24`,
+and it signs every increment by its direction (`0x80021318..0x8002144C`). The
+walker `FUN_8002149C` takes `|inc * step|` off an angle's arc each pass and
+lands the angle once the arc goes negative (`0x800214C0..0x80021534`). The
+actor-list walk `FUN_8002519C` marks a halted node `0x0200_0000` and tears it
+down the next pass, and the allocator `FUN_80020454` touches only the link
+words, so a dead task's table and arcs stay in its slot (pool base
+`0x8007C5AC`, stride `0xD8`) until the slot is handed out again.
+
+So a task's angle stood at `end - sign * arc` when it last ran, and
+`step * |inc|` further back before that pass. Chained from the live task (the
+unmarked one holding the RAM's table), the pass before ran the dead task whose
+angles stand where the live one set out from, at the step that makes them meet,
+and its increments step the eye and the focus back one more pass
+(`walker_tasks::displayed_raw_pose`). An angle a pass landed only bounds the
+task before it (within one step of the endpoint); where that leaves several
+steps the frame history's is taken, and of several tasks the one armed on the
+same divisor. The oldest pass's task may have lost its predecessor to a reused
+slot; its angles then come off its own arc on the history's step, whether or
+not that pass re-armed it, which covers the Done arm's held pass (case 7's
+stale increments). A word a pass may have landed on its endpoint is not named,
+and keeps the walk back's value. Where the chain holds it names the displayed
+pose outright: the roots, the endpoint shifts and drifts, and the image child's
+root pick stand aside. `LEGAIA_DIAG_S12_NO_WALKER_TASKS` turns it off.
+
+The chain lands on every value a sweep or a film pinned:
+`battle_kor_shade_strike` yaw `2548` (the walk back read `2539`, a sweep
+`2547..2549`), `battle_vozz_mushrin_strike` `700`, `battle_dohaty_dohati_strike`
+`2620`, `battle_noaru_slippery_v2_strike` `708`, `battle_geremi_ogre_strike`
+`189`, `battle_cave01_theeder_strike` focus z `-520`, and the filmed held pass of
+`koru_pre_*` to the unit (pitch `4058`, yaw `3598`, TR `(-113, 1280, 5995)`,
+focus z `-402`), where the walk back's lower root missed pitch and depth by
+three. On `battle_rugi_caruban_2_fire_breath_mid_cast` it names the walk's own
+roots (yaw `3562`, pitch `22`), not the replay's pick.
+
+Over the battle states it names a pose on most re-armed framings and moves the
+image on about a hundred: `battle_bubu2_spoon_white_shield_mid_cast` `.956` to
+`1.000` (TR z `410` nearer the endpoint than the capture band's walk back), `battle_kor_shade_strike` `.973` to `.998`,
+`battle_map02_wolf_terror_scream_mid_cast` `.986` to `1.000`, `koru_pre_*`
+`.991` to `1.000`, `battle_vozz_mushrin_strike` `.986` to `.992`, net about
+`+.4`. The frame's mean error falls on nearly every moved still. Two stills
+lose pixels within tolerance while their mean error falls:
+`battle_deene_ironman_jagged_earth_mid_cast` (`.999` to `.983`, mean error `8.9`
+to `8.2`) and `battle_deene_lapis_strike` (`.987` to `.978`, `8.6` to `5.7`);
+on both the backdrop lands and the residue left is on the bodies, which the
+walk back's camera had been covering. Grade `disassembly` for the tasks and
+the walker, `capture` for the sweeps and the film it meets.
 
 **Each pass on its own step.** The two passes the walk-back undoes need not
 share a step. The frame driver stores a duration of `0x2D0` hsyncs or more in
@@ -5776,7 +5834,8 @@ The turn on top of the drift is left out on a monster seat, because the rings do
 Taken one slot further for the heading the oldest pass's arm read, neither law predicts the yaw the displayed frame stands on. A sweep of that pass's endpoint shift reads best on `-16..-8` for `battle_vozz_mushrin_strike`, where the body-pair rebuild gives `+30` and the live-pair one `+62`. It reads best on `-12..-8` for `battle_stone_zenoir_v2_strike` (`+4` / `+30`), and on `0..8` for `battle_map02_wolf_strike` (`+0` / `+39`).
 Slot `3` there is the walk's record, stood up to `92` units from slot `2`, so it is not the live pair the arrival pass bore from. Applied as a party seat's turn is, the rebuild costs the strike set `.16` net (`battle_vozz_mushrin_strike` `.986` to `.901`). Grade `disassembly` for the store, `capture` for the sweeps.
 
-The two rows that read lowest disagree on which pass turned. `battle_kor_shade_strike` (a second swing, `ctx[+0x15] = 2`) walks back to yaw `2539` and a sweep reads `1.000` on `2547..2549`: on the walker's re-arm that is an endpoint `25..30` lower on the pass before the RAM's, a heading near `2190` read where the RAM's arm read `2165`. The body-pair store over every ring slot reads `2157..2165` and the live-pair one `2181..2185`, which lands on the two roots `2545` / `2548`. `battle_vozz_mushrin_strike` wants no turn on that arm: its sweep reads best on the upper root of the RAM's own heading. No single law over the rings fits both, so the heading the arm read stays a film's to name.
+The two rows that read lowest disagree on which pass turned. `battle_kor_shade_strike` (a second swing, `ctx[+0x15] = 2`) walks back to yaw `2539` and a sweep reads `1.000` on `2547..2549`: on the walker's re-arm that is an endpoint `25..30` lower on the pass before the RAM's, a heading near `2190` read where the RAM's arm read `2165`. The body-pair store over every ring slot reads `2157..2165` and the live-pair one `2181..2185`, which lands on the two roots `2545` / `2548`. `battle_vozz_mushrin_strike` wants no turn on that arm: its sweep reads best on the upper root of the RAM's own heading. No single law over the rings fits both.
+The walker tasks name both frames without the heading: `battle_kor_shade_strike`'s pass before the RAM's ran a task that left the yaw at `2098` and set out from `2548`, and `battle_vozz_mushrin_strike`'s set out from `700` ([the walker tasks](#the-walker-tasks-name-the-root); `.973` to `.998`, `.986` to `.992`).
 Grade `capture`.
 
 The body's own heading follows the same two laws. A capture on the strike loop's first passes, its stream cursor `ctx[+0x15]` still `0`, shows a frame two passes back whose clip-record slot can still hold the monster's walk entry: that pass ran the approach, which bears off the target's **live** pair, and the RAM's heading is the loop's, off its **body** pair.
@@ -5784,7 +5843,7 @@ The image child stands the attacker on the approach's bearing over position-ring
 `battle_garmel_vera_v2_strike` `.985` to `1.000`, `battle_garmel_zeto_strike` and `battle_jou_mad_golem_forced_strike` `.990` to `1.000`, `battle_map02_death_wings_strike` `.994` to `1.000`. A later swing's walk entry is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading. Grade `disassembly` for the laws, `capture` for the slot.
 
 The strike loop re-arms case 7 on the walker's re-arm law every pass, as the magic band re-arms case `0xA`, so its oldest pass carries the second root to the image child too (`displayed_cam_live_alt`), and the child takes it only where its own forward replay lands there (`pick_displayed_roots`). A seated strike replay rarely walks retail's sweep: `battle_vozz_mushrin_strike`'s upper root is yaw `700`, where a sweep reads best, but its replay's gate stands `33` units off the RAM's and names neither root, and `battle_stone_zenoir_v2_strike`'s (`705`) lands three hundred units off both.
-`battle_nilboa_aluru_v2_strike` takes the upper pitch (`24` to `26`, `image` `.991` to `.994`), and no other state moves.
+`battle_nilboa_aluru_v2_strike` takes the upper pitch (`24` to `26`, `image` `.991` to `.994`), and no other state moves. Where the walker tasks chain, they name the root and no second root goes to the child.
 
 #### A shot that re-aims every pass
 
@@ -5978,7 +6037,12 @@ or three increments; the walk takes the lowest. On
 `battle_korb2_aluru_cannon_mid_cast` the next root up on every component (yaw
 `3753` for `3757`, focus x `496` for `492`) reads `.999` against `.983`; on jou
 the displayed yaw stands near `15` where either root gives `21` or `24`. One
-capture does not make a rule of the second root.
+capture does not make a rule of the second root. The walker tasks show what
+korb2's pass was: the RAM's table is a cut (every increment the whole gap,
+`d = 1`), and the task before it left the yaw at `3825` on increment `18`, so
+one step-`4` pass of it back is the `.999` root's `3753` and a step-`3` pass
+`3771`. The retake does not read the tasks yet, and which step that pass ran
+is the open half.
 
 A monster's capture-band gate within the lag of the band's entry retakes the
 same way (`RetailBattle::retake_across_band_entry`,
@@ -6055,8 +6119,11 @@ to `4.7`), and the film's held pass (pitch `4058` on the table `{5, 0}`, depth
 `5995`) is that root, while its TR x `-113` is the lower one.
 `cort_evolved_card_pre_doomsday` reads best on the lower root of every
 component (`1.000`, mean error `3.2`, against `.996` / `6.9` on the upper). The
-held pass's gap is set by every case-7 pass before it, which the RAM does not
-keep, so neither root is a law: a capture's own film is the only witness.
+held pass's gap is set by every case-7 pass before it, which the tween table
+does not keep; the held pass's walker task does. Chained back from the Done
+arm's task, its arcs name the film's pose to the unit on `koru_pre_*` and the
+lower roots on `cort_evolved_card_pre_doomsday`, and all four read `1.000`
+([the walker tasks](#the-walker-tasks-name-the-root)).
 
 A frame near neither buffer is not cleared by this test, and a seat the child
 already took back reads closer to the displayed one by construction, so only a
