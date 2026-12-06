@@ -1084,3 +1084,29 @@ fn a_committed_fight_shuts_the_menu_and_the_host_save() {
     assert!(world.field_menu_open_allowed());
     assert!(world.host_save_allowed());
 }
+
+/// A record's `4C 53` holds on the staged mode switch `FUN_801D65D8(1)` for
+/// each of its stages (the arm's join at `0x801E28C4` restores the PC while
+/// it is in flight) and moves on once the switch settles on its target.
+#[test]
+fn a_record_holds_on_the_staged_mode_switch() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    world.install_field_player(0);
+    world
+        .field_vm
+        .helper_contexts
+        .push(CutsceneTimeline::new(vec![0x4C, 0x53, 0x4A, 0xFF, 0x7F], 0));
+    let mut held = 0;
+    for _ in 0..8 {
+        world.step_helper_contexts();
+        if world.field_vm.helper_contexts[0].pc != 0 {
+            break;
+        }
+        held += 1;
+    }
+    assert_eq!(held, 3, "three calls in flight, the fourth settles");
+    assert_eq!(world.field_vm.helper_contexts[0].pc, 2);
+    assert_eq!(world.dialog.mode_switch.target, 1);
+}

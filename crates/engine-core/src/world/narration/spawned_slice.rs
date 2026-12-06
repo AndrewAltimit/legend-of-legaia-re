@@ -1719,6 +1719,21 @@ impl World {
                 let flag_wait = op == 0x4C
                     && target.is_none()
                     && matches!(tl.bytecode.get(pc + 1), Some(&(0xC5 | 0xC6)));
+                // `4C 53` / `4C 54` poll the staged mode switch
+                // `FUN_801D65D8(1)` / `(0)`: the arm joins `0x801E28C4`, which
+                // restores the PC while the switch is in flight, and each call
+                // steps it one stage (`_DAT_8007B9C0`, the stage-`1` arm on
+                // `FUN_8003DE7C(1)`). Its clock is the switch's own, so it is
+                // a timed wait too. Stepped past by width, the record ran on a
+                // pass after the poll's first call and left the switch parked
+                // at stage `1`: `nilboa`'s `P2[85]` holds `4C 53` from vsync
+                // `930` to `940` in the retail film of
+                // `nivora_cutscene_delilas_intro`, and the port cut to the next
+                // shot `12` vsyncs ahead of it.
+                // REF: FUN_801DE840 (`0x801E28C4`), FUN_801D65D8
+                let mode_switch_wait = op == 0x4C
+                    && target.is_none()
+                    && matches!(tl.bytecode.get(pc + 1), Some(&(0x53 | 0x54)));
                 // Op `0x35` held by the BGM swap poller re-runs its own PC
                 // (`0x801DEE4C`): sub-op `0xA` until the load-settled bit 3,
                 // sub-op 9 while a walk is in flight. Its release is the
@@ -1804,7 +1819,11 @@ impl World {
                 }
                 tl.npc_clip_spin_frames = 0;
                 let is_flag_test_handshake = matches!(op, 0x2D | 0x30 | 0x33)
-                    || (op == 0x4C && target.is_none() && !glide_wait && !flag_wait);
+                    || (op == 0x4C
+                        && target.is_none()
+                        && !glide_wait
+                        && !flag_wait
+                        && !mode_switch_wait);
                 if matches!(
                     kind,
                     legaia_engine_field::cutscene_timeline::TraceResult::Halt
@@ -1813,6 +1832,7 @@ impl World {
                     && op != 0x49
                     && !glide_wait
                     && !flag_wait
+                    && !mode_switch_wait
                     && !bgm_wait
                     && !sound_wait
                     && (target.is_none() || is_flag_test_handshake)
