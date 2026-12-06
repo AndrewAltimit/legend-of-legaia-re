@@ -165,6 +165,9 @@ fn battle_party_wipe_signals_end_via_world() {
     );
     assert!(!world.game_over, "nothing resolves before the exit gate");
     assert_eq!(world.mode, SceneMode::Battle);
+    // The signal tick is the results frame, and its own pass adds its step
+    // to the hold (`0x8004F9DC..0x8004F9F8`).
+    let opened = usize::from(world.battle.pass_step());
     let mut resolved_at = None;
     for i in 1..=(0x100 + 0x43 + 8) {
         world.tick();
@@ -179,8 +182,9 @@ fn battle_party_wipe_signals_end_via_world() {
             usize::from(World::VICTORY_RESULTS_HOLD_FRAMES)
                 + usize::from(World::VICTORY_EXIT_PHASE)
                 - usize::from(World::VICTORY_FADE_PHASE_SEED)
+                - opened
         ),
-        "results hold + exit-fade phase walk, in vsyncs (retail: 321 from the results frame)"
+        "results hold + exit-fade phase walk, in vsyncs after the results frame"
     );
     // Then the cause is consumed by `finish_battle`: `battle_end` clears,
     // `game_over` latches, and the wipe hold parks the world in Battle mode

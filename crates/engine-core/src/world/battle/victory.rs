@@ -545,17 +545,14 @@ impl World {
         // `0x8004F750..0x8004F76C`; the wipe arm's add at
         // `0x8004F9DC..0x8004F9F8`), so the fade is due one pass sooner than
         // a count started on the next pass. A win reaches its results frame
-        // on a sequencer pass (the load window's last), which counts. A wipe
-        // opens its results frame here on the action SM's signal tick
-        // (`World::begin_battle_end_sequence`), a pass ahead of retail's
-        // first sequencer pass, so its count starts on the next tick and the
-        // fade lands on retail's pass.
+        // on a sequencer pass (the load window's last), which counts. So does
+        // a wipe: the annihilated arm opens on the signal's own pass
+        // (`World::begin_battle_end_sequence`), the pass whose `ctx[+0x6CE]`
+        // reads `1` with the hold already at the step in a retail recording
+        // (`map01_gobu_wipe`: hold `4` on the first vsync of the results
+        // hold, `rand()` words aligned with the engine's).
         // PORT: FUN_8004E568 (`0x8004F738..0x8004F76C`, `0x8004F9DC..0x8004F9F8`)
-        let hold = if seq.cause == BattleEndCause::MonsterWipe {
-            u16::from(self.battle.pass_step())
-        } else {
-            0
-        };
+        let hold = u16::from(self.battle.pass_step());
         seq.phase = VictoryPhase::Results { hold };
         seq.window_opened = matches!(
             seq.cause,
