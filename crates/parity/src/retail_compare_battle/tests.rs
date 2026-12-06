@@ -3056,10 +3056,12 @@ fn a_turning_shot_walks_its_yaw_back_onto_the_framing_it_replaced() {
     b.queued_shot = 0x0E;
     b.span_gate = SpanGate::Age { accum: 48 };
     b.step_run = (3, 3);
+    b.ran_step_run = b.step_run;
     b.cam_tween.0.yaw = 1321.0;
     assert_eq!(b.retake_turning_yaw(), Some(1297));
     b.span_gate = SpanGate::Age { accum: 32 };
     b.step_run = (4, 3);
+    b.ran_step_run = b.step_run;
     b.cam_tween.0.yaw = 3841.0;
     assert_eq!(b.retake_turning_yaw(), Some(3825));
     b.queued_shot = 0x07;
@@ -3067,6 +3069,7 @@ fn a_turning_shot_walks_its_yaw_back_onto_the_framing_it_replaced() {
     // The whole pose: `battle_korb2_aluru_cannon_mid_cast`'s table and steps.
     b.queued_shot = 0x0E;
     b.step_run = (4, 3);
+    b.ran_step_run = b.step_run;
     b.recent_steps[..4].copy_from_slice(&[4, 4, 4, 3]);
     b.walk_yaw_base = 2088;
     b.cam_style = 0;
@@ -3307,12 +3310,14 @@ fn a_magic_band_step_run_waits_for_the_passes_before_it() {
     let mut b = RetailBattle::from_ram(&ram).expect("seedable");
     b.span_gate = SpanGate::Age { accum: 64 };
     b.step_run = (3, 2);
+    b.ran_step_run = b.step_run;
     b.recent_steps = [3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2];
     assert_eq!(b.step_run_accum_hold(), Some(16));
     // A run over every `0x2B` pass waits for nothing (Windhash's
     // accumulator `48` over two step-`3` passes of a three-pass run).
     b.span_gate = SpanGate::Age { accum: 48 };
     b.step_run = (3, 3);
+    b.ran_step_run = b.step_run;
     b.recent_steps[..3].copy_from_slice(&[3, 3, 3]);
     assert_eq!(b.step_run_accum_hold(), None);
     // Passes before the run on another step than the replay's ordinary one
@@ -3320,11 +3325,13 @@ fn a_magic_band_step_run_waits_for_the_passes_before_it() {
     // `136` over `4`, `4`, `3`, `3`, `3`).
     b.span_gate = SpanGate::Age { accum: 136 };
     b.step_run = (4, 2);
+    b.ran_step_run = b.step_run;
     b.recent_steps[..5].copy_from_slice(&[4, 4, 3, 3, 3]);
     assert_eq!(b.step_run_accum_hold(), None);
     // A history that does not add up to the accumulator names no pass.
     b.span_gate = SpanGate::Age { accum: 60 };
     b.step_run = (3, 2);
+    b.ran_step_run = b.step_run;
     b.recent_steps[..3].copy_from_slice(&[3, 3, 2]);
     assert_eq!(b.step_run_accum_hold(), None);
 }
@@ -3584,6 +3591,7 @@ fn an_arrival_capture_places_its_walk_on_the_rams_counter() {
     b.party_count = 1;
     b.span_gate = SpanGate::Age { accum: 432 };
     b.step_run = (2, 16);
+    b.ran_step_run = b.step_run;
     b.walk_yaw_base = 568;
     b.caster_cursor = 72;
     // The case-6 table the arrival armed: the yaw has landed.
@@ -4527,5 +4535,39 @@ fn the_walker_tasks_walk_a_cut_and_a_stale_pass() {
             Some(0),
             Some(-802)
         ]
+    );
+}
+
+/// A newest history entry the pacer's disagreeing step bytes name as the pass
+/// to come is no pass of the run: `battle_ropeway_party_gala_flying_knee_late`
+/// holds a clamp over fifteen step-`3` durations under bytes `3` / `4`, and
+/// its passes ran on `3` throughout. Agreeing bytes, or none, keep the clamp
+/// as the newest pass.
+#[test]
+fn a_pass_to_come_does_not_break_the_step_run() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put16(&mut ram, STEP_MODE, 0x10);
+    let hist = [
+        0x2BCu16, 661, 645, 626, 616, 622, 623, 636, 627, 628, 627, 627, 627, 627, 626, 632,
+    ];
+    let cursor = 12u32;
+    for (k, d) in hist.into_iter().enumerate() {
+        put16(
+            &mut ram,
+            FRAME_HISTORY + ((cursor + 15 - k as u32) & 0xF) * 2,
+            d,
+        );
+    }
+    put32(&mut ram, 0x8007_B758, cursor);
+    assert_eq!(ran_step_run(&ram), (4, 1));
+    assert_eq!(with_step_bytes(Some((4, 4)), || ran_step_run(&ram)), (4, 1));
+    assert_eq!(
+        with_step_bytes(Some((3, 4)), || ran_step_run(&ram)),
+        (3, 16)
+    );
+    // The other readers keep the newest entry as a pass.
+    assert_eq!(
+        with_step_bytes(Some((3, 4)), || newest_step_run(&ram)),
+        (4, 1)
     );
 }

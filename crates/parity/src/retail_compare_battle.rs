@@ -374,6 +374,9 @@ pub struct RetailBattle {
     /// The newest passes' common step and how many passes ran at it
     /// ([`newest_step_run`]).
     pub step_run: (u8, usize),
+    /// [`Self::step_run`] over the passes that ran, a pass to come left out
+    /// ([`ran_step_run`]).
+    pub ran_step_run: (u8, usize),
     /// The frame-cost ring the capture holds ([`frame_cost_ring`]).
     pub cost_ring: Option<([u16; 16], u8)>,
     /// Where a run shorter than the history began, on the acting body: its

@@ -278,7 +278,9 @@ impl RetailBattle {
         // A history that left the step inside its sixteen passes ran the walk
         // up to the capture on a cheaper one (`FUN_80016B6C`'s ring holds the
         // frames): only a history that never left the party's step stands on it.
-        let unsteady = self.step_run.1 < 16;
+        // A newest entry for the pass to come ran no pass of that walk
+        // (`ran_step_run`).
+        let unsteady = self.ran_step_run.1 < 16;
         unsteady
             || matches!(
                 self.span_gate,
