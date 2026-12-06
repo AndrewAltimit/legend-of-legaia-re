@@ -406,6 +406,15 @@ pub struct WorldToggles {
     /// leaves it alone; the native session takes
     /// `LEGAIA_BATTLE_OPENING_RAND_ORDER=0` to lower it.
     pub battle_opening_rand_order: bool,
+    /// The pass that commits a body's idle draws the idle's keyframe 0
+    /// (`FUN_8004AD80` zeroes the node cursor on every commit path,
+    /// `sh zero,0x68` at `0x8004B068`, and the draw decodes there), as the
+    /// engine already does for every other commit
+    /// (`World::show_committed_first_keyframe`). Off, that pass draws the
+    /// outgoing clip's advanced pose. Retail's frame cadence only. On by
+    /// default; the native session takes
+    /// `LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME=0` to lower it.
+    pub battle_idle_commit_first_keyframe: bool,
     /// Step each field frame by the frame time the field frame-cost model
     /// prices it at (`World::field_frame_features`, `field_frame_cost`)
     /// under retail's own law, `FUN_80016B6C`'s longest-of-sixteen against
@@ -1036,6 +1045,7 @@ impl WorldToggles {
             battle_surface_frame_cost: true,
             battle_opening_frame_cost: true,
             battle_opening_rand_order: true,
+            battle_idle_commit_first_keyframe: true,
             field_frame_cost: true,
             field_frame_span_law: true,
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,

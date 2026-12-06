@@ -2266,7 +2266,7 @@ impl PlayWindowApp {
             .map_or(self.tick_no, |(first, _)| first);
         if let Some(want) = base
             .checked_sub(sc.display_lag)
-            .filter(|&t| t >= since + pass || sc.retake_shot_only || sc.retake_across_entry)
+            .filter(|&t| t >= since || sc.retake_shot_only || sc.retake_across_entry)
         {
             // A magic-band shot the camera armed after the retake's tick
             // framed none of the frames before it: the retake draws the

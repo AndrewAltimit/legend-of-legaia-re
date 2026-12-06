@@ -157,6 +157,7 @@
     <li>A Super Art&rsquo;s freeze lands on the monster before its own tick that frame.</li>
     <li>A hit reaction (or a clip a cast module asks for) is only queued on its target: it starts on its first keyframe the frame after.</li>
   </ul>
+  <p>Every commit lands its clip on keyframe 0 for that frame&rsquo;s draw, the idle included. A party member arriving at its target hands its walk to the idle inside the same tick, and the frame shows the idle&rsquo;s first keyframe: Noa&rsquo;s Dragon Fangs capture holds her idle at cursor <code>0</code> over the walk&rsquo;s <code>96</code>. The port draws that frame on the idle too (on by default, <code>LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME=0</code> lowers it).</p>
 </section>
 
 <section class="doc-section" id="ladder" data-doc-sub="the-commits-clip-tag-ladder">

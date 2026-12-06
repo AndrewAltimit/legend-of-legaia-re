@@ -1652,10 +1652,30 @@ impl World {
         // flight is dropped (retail: the commit replaces the playing
         // record unconditionally).
         if q == 0 {
+            let idle = legaia_engine_battle_vm::battle_action::Pose::Idle as u8;
             let a = &mut self.actors[i];
             a.battle.current_anim = 0;
             a.battle_staged_anim = None;
-            self.apply_battle_pose(i, legaia_engine_battle_vm::battle_action::Pose::Idle as u8);
+            let was_idle = a.battle_pose == Some(idle);
+            self.apply_battle_pose(i, idle);
+            // The idle install is a commit like any other: `FUN_8004AD80`
+            // zeroes the node cursor on every path (`sh zero,0x68` at
+            // `0x8004B068`) and the draw's decoder `FUN_8004998C` reads the
+            // new entry there, so the pass that commits the idle draws its
+            // keyframe 0, not the outgoing clip's pose the slice's advance
+            // decoded. `battle_jou_party_noa_dragon_fangs_super_open`'s Noa:
+            // the arrival's bit-0 cut (`0x801E35BC..0x801E35C8`) commits the
+            // idle behind the walk's advance, and her ring holds clip `0` at
+            // cursor `0` on that pass over the walk's `96`.
+            // PORT: FUN_8004AD80 (`0x8004B068`, the idle install's cursor zero)
+            // REF: FUN_8004998C (the draw's decode at the zeroed cursor)
+            if self.toggles.battle_sm_frame_cadence
+                && self.toggles.battle_idle_commit_first_keyframe
+                && !was_idle
+                && self.actors[i].battle_pose == Some(idle)
+            {
+                self.show_committed_first_keyframe(i);
+            }
             if mirrors_loop && let Some(a) = self.actors.get_mut(i) {
                 a.battle.hit_count_bound = a
                     .battle_animation

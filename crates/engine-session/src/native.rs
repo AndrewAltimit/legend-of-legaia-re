@@ -313,6 +313,11 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     if std::env::var("LEGAIA_BATTLE_OPENING_RAND_ORDER").is_ok_and(|v| v.trim() == "0") {
         toggles.battle_opening_rand_order = false;
     }
+    // The idle commit's keyframe-0 draw
+    // (`WorldToggles::battle_idle_commit_first_keyframe`).
+    if std::env::var("LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME").is_ok_and(|v| v.trim() == "0") {
+        toggles.battle_idle_commit_first_keyframe = false;
+    }
     if std::env::var("LEGAIA_BATTLE_PARTY_STEP").is_ok_and(|v| v.trim() == "0") {
         toggles.battle_party_cost_step = false;
     }

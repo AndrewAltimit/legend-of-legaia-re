@@ -211,7 +211,7 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
   <table>
     <thead><tr><th>Gate</th><th>Why it keeps the RAM&rsquo;s frame</th></tr></thead>
     <tbody>
-      <tr><td>under <code>lag</code> ticks into its state, or a retake landing on the state&rsquo;s first pass</td><td>the displayed frame belongs to the state before, which the drive reaches on its own clock</td></tr>
+      <tr><td>under <code>lag</code> ticks into its state</td><td>the displayed frame belongs to the state before, which the drive reaches on its own clock</td></tr>
       <tr><td>a monster&rsquo;s clip age, the same shot</td><td>Tail Fire&rsquo;s hit rays run on the engine&rsquo;s own clock (<a href="#the-frames-either-side-of-a-gated-capture">above</a>)</td></tr>
       <tr><td><code>Landed</code></td><td>the engine&rsquo;s gate is the tick its own glide lands, so the frames before it are mid-glide</td></tr>
       <tr><td><code>DoneHold</code></td><td>the Done band&rsquo;s captures part on where the replay left the bodies</td></tr>
@@ -220,11 +220,12 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
   </div>
   <p>What each row rests on:</p>
   <ul class="bullets">
-    <li><strong>The state&rsquo;s first pass</strong> still draws the state before it. Taken back across the entry, the <code>super_queue_*</code> captures read <code>0.327</code> against <code>0.654</code> at the gate, and a party seat&rsquo;s first strike-loop pass (<code>battle_garmel_party_noa_lizard_tail_open</code>) read <code>.615</code> on the approach&rsquo;s last frame against <code>.940</code> at the gate.</li>
+    <li><strong>Under the lag into its state.</strong> Taken back across the entry, the <code>super_queue_*</code> captures read <code>0.327</code> against <code>0.654</code> at the gate.</li>
     <li><strong>A monster&rsquo;s clip age.</strong> Retaken, both <code>battle_gimard_tail_fire_*</code> frames read lower, and the monster strikes split both ways: <code>battle_jouind_gilium_lv3_strike</code> <code>.953</code> retaken against <code>.850</code>, <code>battle_vozz_gizam_strike</code> <code>.921</code> against <code>.964</code>.</li>
     <li><strong><code>Landed</code>.</strong> Retail sat on the CD wait with its glide long landed. <code>evil_medallion_rage_battle</code> reads <code>0.395</code> retaken against <code>0.913</code>.</li>
     <li><strong><code>DoneHold</code>.</strong> <code>noa_levelup_fight_pre</code> reads lower retaken.</li>
   </ul>
+  <p>A retake that lands on the state&rsquo;s first pass is taken: the frame driver flips the state byte ahead of the node ticks, so that pass draws the state&rsquo;s own clip, on its keyframe 0 where the pass committed it. The rule that kept the gate&rsquo;s frame there came off a replay whose idle commit drew the walk&rsquo;s advanced pose (<code>battle_garmel_party_noa_lizard_tail_open</code> read <code>.615</code> retaken against <code>.940</code> at the gate). With the idle commit drawing keyframe 0 the same retake reads <code>1.000</code>, <code>battle_jou_party_noa_dragon_fangs_super_open</code> goes <code>.970</code> to <code>.999</code>, and no battle state reads lower.</p>
 
   <h3 id="img-drive-ticks">The retake is counted in the seed&rsquo;s ticks</h3>
   <p>The retake is counted in the child&rsquo;s ticks, and with the child in step with the seed (<a href="retail-compare-battle-seed.html#the-image-child-plays-the-same-fight">the image child plays the same fight</a>) those are the seed&rsquo;s ticks: the gate tick is the one the seed sampled, and the retake is <code>lag</code> ticks before it.</p>
