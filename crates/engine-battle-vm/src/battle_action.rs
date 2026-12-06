@@ -71,7 +71,8 @@ pub use summon::{
     SUMMON_FLASH_CUE, SUMMON_FLASH_IN, SUMMON_FLASH_OUT, SUMMON_INVOKE_DRIVE_VSYNCS,
     SUMMON_INVOKE_SHORT_READ_SECTORS, SUMMON_INVOKE_SHORT_READ_VSYNCS, SummonFadeTemplate,
     sideband_slot_count, sideband_token_vsyncs, sideband_token_vsyncs_on,
-    sideband_turn_seed_vsyncs, summon_fade_template, summon_invoke_drive_vsyncs,
+    sideband_turn_seed_vsyncs, sideband_turn_slot_landed, summon_fade_template,
+    summon_invoke_drive_vsyncs,
 };
 
 mod spirit;

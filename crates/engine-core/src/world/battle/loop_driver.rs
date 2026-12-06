@@ -1095,6 +1095,11 @@ impl World {
     fn tick_sideband_token(&mut self) {
         if self.battle_ctx.menu_open == 0 {
             self.casting.sideband_read_left = None;
+            self.casting.sideband_turn_passes = None;
+            return;
+        }
+        if self.casting.sideband_turn_passes.is_some() {
+            self.tick_sideband_turn_passes();
             return;
         }
         if self.audio.battle_xa_busy_frames != 0 {
@@ -1114,6 +1119,46 @@ impl World {
         if *left == 0 {
             self.battle_ctx.menu_open = 0;
             self.casting.sideband_read_left = None;
+        }
+    }
+
+    /// One applier step of a turn pick's seed, on the first tick of each
+    /// battle pass. The step stands for the applier at the end of the pass
+    /// before: retail runs `FUN_801F12D0` after the action SM, so the SM of a
+    /// pass reads the stage the previous pass's applier left, and the pass
+    /// whose applier saw the last slot land still holds the `0x51` floor. A
+    /// CD-XA clip in flight puts the slot back to its request, as the
+    /// vsync-counted token restarts.
+    ///
+    /// PORT: FUN_801F12D0 (the turn seed's stage walk, on passes)
+    fn tick_sideband_turn_passes(&mut self) {
+        let now = self.clock.display_frames;
+        let pass_start = self.battle.sm_pass_frame != Some(self.battle_frame_id());
+        let xa_busy = self.audio.battle_xa_busy_frames != 0;
+        let Some(st) = self.casting.sideband_turn_passes.as_mut() else {
+            return;
+        };
+        if pass_start && st.starts[0] != Some(now) {
+            // The applier of the pass that just ended: it finds the slot the
+            // transfer SM saw on the pass before it.
+            let older = st.starts[1];
+            st.starts = [Some(now), st.starts[0]];
+            if xa_busy {
+                st.request = now;
+            } else if older.is_some_and(|o| {
+                legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(o, st.request)
+            }) {
+                st.slots_left = st.slots_left.saturating_sub(1);
+                // The next slot's request is that applier's next pass.
+                st.request = now;
+            }
+        }
+        if st.slots_left == 0 {
+            self.battle_ctx.menu_open = 0;
+            self.casting.sideband_turn_passes = None;
+            self.casting.sideband_read_left = None;
+        } else {
+            self.casting.sideband_read_left = Some(1);
         }
     }
 

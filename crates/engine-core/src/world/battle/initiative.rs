@@ -155,6 +155,24 @@ impl World {
         }
         self.battle_ctx.menu_open = 1;
         self.stand_voice_seek_head_on_sideband();
+        self.casting.sideband_turn_passes = None;
+        if self.toggles.battle_sideband_turn_passes && self.toggles.battle_sm_frame_cadence {
+            // The applier runs after the SM on this pass and requests the
+            // first slot here; its stage walk steps on later passes' starts.
+            // PORT: FUN_801F12D0 (the turn seed's stage walk, on passes)
+            let now = self.clock.display_frames;
+            self.casting.sideband_turn_passes = Some(
+                legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
+                    slots_left: legaia_engine_battle_vm::battle_action::sideband_slot_count(
+                        self.battle_ctx.summon_frame_idx,
+                    ),
+                    request: now,
+                    starts: [Some(now), None],
+                },
+            );
+            self.casting.sideband_read_left = Some(1);
+            return;
+        }
         self.casting.sideband_read_left = Some(
             legaia_engine_battle_vm::battle_action::sideband_turn_seed_vsyncs(
                 self.battle_ctx.summon_frame_idx,

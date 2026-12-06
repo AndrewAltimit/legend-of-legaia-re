@@ -421,6 +421,14 @@ pub struct WorldToggles {
     /// outgoing clip's advanced pose. Retail's frame cadence only. On by
     /// default; the native session takes
     /// `LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME=0` to lower it.
+    /// Walk a turn pick's side-band seed on the applier's pass cadence
+    /// (`World::tick_sideband_token`, `sideband_turn_slot_polls`): the
+    /// stage `ctx[+0x276]` the Done band's `0x51` floor waits on drops on a
+    /// pass boundary, one applier pass after the SM read it, and its length
+    /// follows the frame step. Off, the stage stands for a fixed vsync count
+    /// fitted at step `2`. On in a bare `World` and on both play hosts; the
+    /// native session lowers it under `LEGAIA_BATTLE_SIDEBAND_PASSES=0`.
+    pub battle_sideband_turn_passes: bool,
     pub battle_idle_commit_first_keyframe: bool,
     /// Step each field frame by the frame time the field frame-cost model
     /// prices it at (`World::field_frame_features`, `field_frame_cost`)
@@ -1054,6 +1062,7 @@ impl WorldToggles {
             battle_opening_frame_cost: true,
             battle_opening_rand_order: true,
             battle_idle_commit_first_keyframe: true,
+            battle_sideband_turn_passes: true,
             field_frame_cost: true,
             field_frame_span_law: true,
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,

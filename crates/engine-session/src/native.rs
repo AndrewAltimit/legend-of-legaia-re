@@ -318,6 +318,11 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     if std::env::var("LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME").is_ok_and(|v| v.trim() == "0") {
         toggles.battle_idle_commit_first_keyframe = false;
     }
+    // The turn seed's pass-cadence side-band stage
+    // (`WorldToggles::battle_sideband_turn_passes`).
+    if std::env::var("LEGAIA_BATTLE_SIDEBAND_PASSES").is_ok_and(|v| v.trim() == "0") {
+        toggles.battle_sideband_turn_passes = false;
+    }
     if std::env::var("LEGAIA_BATTLE_PARTY_STEP").is_ok_and(|v| v.trim() == "0") {
         toggles.battle_party_cost_step = false;
     }

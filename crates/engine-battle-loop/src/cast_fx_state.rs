@@ -182,6 +182,11 @@ pub struct CastFxState {
     /// invoke `0x32` seeds it; `None` while no seed is being read
     /// ([`legaia_engine_battle_vm::battle_action::sideband_token_vsyncs`]).
     pub sideband_read_left: Option<u16>,
+    /// A turn pick's seed walked on the applier's pass cadence
+    /// ([`legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed`]):
+    /// `None` outside one, and for a summon invoke's seed, which keeps the
+    /// vsync count above.
+    pub sideband_turn_passes: Option<SidebandTurnPasses>,
     /// A capture harness seat: the first `summon.dat` slot's seek, in vsyncs,
     /// in place of the modelled drive's
     /// ([`legaia_engine_battle_vm::battle_action::SIDEBAND_FIRST_SLOT_SEEK_VSYNCS`]).
@@ -707,6 +712,7 @@ impl CastFxState {
             module_ring_angle: 0,
             band_word_live: None,
             sideband_read_left: None,
+            sideband_turn_passes: None,
             sideband_first_seek_seat: None,
             drive_seek_seat: None,
             capture_read_seat: None,
@@ -814,4 +820,16 @@ impl Default for CastFxState {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Where the side-band applier `FUN_801F12D0` stands in a turn pick's seed,
+/// on battle-pass start ticks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SidebandTurnPasses {
+    /// Slots still to land, this one included.
+    pub slots_left: u8,
+    /// The start tick of the pass that requested the slot being read.
+    pub request: u64,
+    /// The start ticks of the last two passes, newest first.
+    pub starts: [Option<u64>; 2],
 }

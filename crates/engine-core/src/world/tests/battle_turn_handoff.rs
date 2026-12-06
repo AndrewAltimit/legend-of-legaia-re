@@ -45,6 +45,22 @@ fn the_re_pick_at_cleanup_raises_the_stage_for_every_turn() {
     // is up as its Done band starts, and it stands for the read's time.
     tick_until(&mut world, 900, in_done_fade_down);
     assert_ne!(world.battle_ctx.menu_open, 0, "the stage is up in 0x51");
+    let st = world
+        .casting
+        .sideband_turn_passes
+        .expect("the pick seeds the applier's pass walk on the pass that ran `0x50`");
+    assert_eq!(
+        st.slots_left,
+        legaia_engine_battle_vm::battle_action::sideband_slot_count(
+            world.battle_ctx.summon_frame_idx
+        )
+    );
+    // Off, the stage stands for the fitted vsync count.
+    let mut world = auto_fight();
+    world.toggles.battle_sideband_turn_passes = false;
+    tick_until(&mut world, 900, in_done_fade_down);
+    tick_until(&mut world, 900, |w| !in_done_fade_down(w));
+    tick_until(&mut world, 900, in_done_fade_down);
     assert_eq!(
         world.casting.sideband_read_left,
         Some(sideband_turn_seed_vsyncs(world.battle_ctx.summon_frame_idx)),
