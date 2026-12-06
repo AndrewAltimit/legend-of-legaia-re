@@ -217,7 +217,10 @@ default-arm mesh's vertex count, the spawn record's address, the flag word
 `+0x90..+0x94`, its gate `+0x9C`, the in-plane scales `+0xBC` / `+0xBE`, the draw-kind-4 phase `+0xC8` and rate `+0xCA`, and the sprite
 arm's `V` words `+0xAA` / `+0xAE` - the engine half of a
 part-by-part comparison. It writes `fxpool.csv` beside it, the effect pool's live
-children (tick, slot, frame count, cursor, position, anim id). It is how Neo
+children (tick, slot, frame count, cursor, position, anim id), and
+`creature_tint.csv`, the summon creature's colour word `+0x04`, render flag
+`+0x21C`, the tint pass's `+0x74` / `+0x78`, whether the draw takes that cue,
+and its view depth: the engine half of a RAM image's node words. It is how Neo
 Star Slash's arm-6 excess was traced to one cylinder's back faces
 ([renderer](../subsystems/renderer.md#the-field-pass-culls-back-faces)).
 

@@ -1751,6 +1751,38 @@ impl PlayWindowApp {
                 );
             }
         }
+        // And `creature_tint.csv`: the summon creature's tint words each
+        // tick - its colour word `+0x04`, render flag `+0x21C`, the tint
+        // pass's `+0x74` / `+0x78` and whether the draw takes that cue - the
+        // engine half of the probe's `tint.csv` seat 7 beside a RAM image's
+        // node words.
+        if std::env::var_os("LEGAIA_DIAG_CAST_PARTS").is_some()
+            && let Some(slot) = w.casting.summon_actor_slot.map(usize::from)
+            && let Some(a) = w.actors.get(slot)
+            && let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(rec.dir.join("creature_tint.csv"))
+        {
+            let pose = w.battle_draw_pose();
+            let plan = w.battle_actor_draw_plan(
+                slot,
+                Some(&pose),
+                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+                self.battle_stage_outdoor,
+            );
+            let _ = writeln!(
+                f,
+                "{tick},{:#010x},{},{:#08x},{:#06x},{},{}",
+                a.battle.render_color,
+                a.battle.render_flag,
+                plan.as_ref().map_or(0, |p| p.tint.colour),
+                plan.as_ref().map_or(0, |p| p.tint.weight),
+                plan.as_ref()
+                    .is_some_and(|p| p.tint_cue_applies(a.battle.render_flag)),
+                plan.as_ref().map_or(0, |p| p.view_z),
+            );
+        }
         // And `pose.csv`: the summon creature's playing pose each tick - its
         // cursor, live pair, facing and every stream part's translation, the
         // engine half of the probe's `--pose-objects`. `LEGAIA_POSE_OBJECTS_SLOT`
