@@ -131,7 +131,11 @@ An ordinary action's `0x51` runs `76` vsyncs at frame step `2`, not the `62` the
 
 The floor is the same gate described above: the countdown reaches `0xC` while the read is still running, waits there, and the last twelve frames run after the stage drops. A monster or party pick with no live key (the last actor of the round) keeps the stale base and still raises the stage, so the last `0x51` of a round is the same length; a pick with a side wiped drops the seed and only the plain countdown remains.
 
-Port: `World::pick_at_action_end` runs the pick and `seed_sideband_for_pick` raises `BattleActionCtx::menu_open`, the stage byte, with the slot time of [`battle_action::sideband_turn_seed_vsyncs`](../../crates/engine-battle-vm/src/battle_action/summon.rs). The read itself does not exist in the port, because the side-band is resident, but its time stays: the band's dwell, the `0x0B` hold and the `0x35` clamp all wait on it.
+The stage's phases are whole battle passes. The applier `FUN_801F12D0` runs once a pass after the action SM: an odd stage requests a slot (`FUN_80055B4C`), and the even stage that follows polls the transfer SM `FUN_801F17F8` (`ctx[+0x26B]`) each pass and steps on once the slot has landed, so the SM of a pass reads the stage the previous pass's applier left.
+
+A PCSX-Redux film of a jou turn at frame step `3` reads the stage `2` for `33` vsyncs, `3` for `3`, `4` for `33`, and the `0x51` pass that first reads it down `72` vsyncs after the seed (the town01 measure above is the same walk at step `2`: `30`, `2`, `30`, `64`). Both fit one rule: the applier finds a slot landed when the pass before its own started `28` vsyncs or more after the request's pass. A turn whose step falls from `3` to `2` inside its second read drops the stage `67` vsyncs after the seed on the same film.
+
+Port: `World::pick_at_action_end` runs the pick and `seed_sideband_for_pick` raises `BattleActionCtx::menu_open`, the stage byte. With `WorldToggles::battle_sideband_turn_passes` (on by default, both hosts) the stage walks the applier's passes (`World::tick_sideband_turn_passes`, kernel [`battle_action::sideband_turn_slot_landed`](../../crates/engine-battle-vm/src/battle_action/summon.rs)); off, it stands for the fitted slot time of `battle_action::sideband_turn_seed_vsyncs`. The read itself does not exist in the port, because the side-band is resident, but its time stays: the band's dwell, the `0x0B` hold and the `0x35` clamp all wait on it.
 
 ### What `FUN_801E7250` measures
 
