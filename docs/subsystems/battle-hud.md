@@ -2528,7 +2528,11 @@ ramp `FUN_80047430` so damage drains over frames:
 - **Numerals** take the whole-gauge law below: `FUN_80046A20` stores the tier
   into the digit widgets `0x801C8FA0` names (`0x80046C10..0x80046CB0`), so a
   status (`+0x16E != 0`) turns both a member's HP and MP to tier `3`, CLUT
-  `(144, 510)`, at any fill (`battle_teien_berserker_strike`'s Rotted Noa).
+  `(144, 510)`, at any fill (`battle_teien_berserker_strike`'s Rotted Noa). The death arm reads the displayed HP too,
+  not the live: a member a hit downs keeps its per-bar tiers while the readout
+  drains. A retail RAM image of Neo Star Slash's arm 6 holds Noa at live HP `0`,
+  displayed `1`, `+0x16E = 0`, and the frame draws her HP in the low tier and her
+  full MP in the normal ink; both take the dead tier with the readout's last step.
   The readout pair `FUN_800349EC` / `FUN_80035EA8` (`hp_bar_color_index` /
   `mp_bar_color_index`) has no battle caller; it tints the menus and the field
   party HUD, where a status folds into the caution tier instead.

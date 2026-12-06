@@ -1830,6 +1830,19 @@ hands the child that image's angle less the two passes the display lags it by
 `0x28` `.946` (`.832`), and `.973` on `--retail-steps` (`.855`), cues unchanged. A
 harness seat.
 
+A recording with no RAM image at the cast begin has the angle wound on from the
+state's own RAM (`wound_state_backdrop_yaw`): `step >> 1` for every battle pass the
+main loop's frame counter `gp+0x480` (`0x8007B798`, the recording's `frame` column)
+counts between the state's instant and the cast begin, the passes ahead of the
+recording's first row on that row's step. A spell film injects `87` vsyncs past its
+state and begins `6` later, so the state's angle stood some thirty units of the turn
+behind retail's through the whole cast. `gaza2_card_pre_neo_star_slash` holds `563` at
+frame `507` and its inject row reads frame `536`; wound to the cast begin that is
+`594`, and a retail RAM image `1146` vsyncs on reads `883`, the `594` plus the `289`
+its passes add. On `--retail-steps` Neo Star Slash reads `.9887` (`.9666` on the
+state's angle, its pre-cast states `.92` with the arena's mist ribbon off retail's)
+and Megaton Press `.9956` (`.9856`). A harness seat.
+
 ### The enemy set on the plain seat, and what holds it
 
 On the plain seat (the engine's own steps and stream, the cast-begin seat on the spell

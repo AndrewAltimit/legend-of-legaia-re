@@ -5691,6 +5691,19 @@ close to a minute. It is ported whole.
   `0xC0` delay that arm 27's fade replaces. Port
   `EVIL_SERU_MAGIC_ARM26_SIDE_FADES` beside the seat's fade. Grade
   `disassembly` + `capture`.
+- **Two of its records are in no pool word.** Arm 10 seats `0x801F98B4` and arm 26
+  `0x801FA268` straight through `FUN_80021B04` (`0x801F729C`, `0x801F84D0`), every
+  other body record through the pool wrapper. Both are page scrollers (op `0x1E`), and
+  the pool flushes of arms 26 and 27 (`0x801F8404`, `0x801F8794`) do not reach them: a
+  `--retail-parts` recording holds both live to arm 28, and RAM images of arm 27 roll
+  the page `(576, 0)` a row a vsync. Arm 27's white burst samples that page (CLUT
+  `0x7A40`, the bank-3 split disc `0xE9000000`); flushed with the rest, the engine's
+  page stood still from arm 27's first pass, `68` rows behind by its middle, and the
+  burst drew a clean disc where retail's is torn by the page's streaks. Spared
+  (`capture_arm_flush_spares`), arm 27 reads `.9999` against `.8905` on
+  `--retail-steps`. Doomsday's arm-3 scroller `0x801F7C8C` is seated the same way
+  (`0x801F6EA8`) and still halts on arm 8's pass: a `--retail-parts` recording holds it
+  halted there. Grade `disassembly` + `capture`.
 - **The first two hits are the stager's.** Arm 10 seats record `0x801F937C`,
   whose script is `WAIT 0x7F` then op `0x20` with arm `4`, and record
   `0x801F94D0`, `WAIT 0x187` then op `0x20` with arm `3`. Op `0x20` calls
