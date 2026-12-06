@@ -139,8 +139,9 @@ The launcher and Explorer look for a newer release when they start
 ([`crates/updater`](../../crates/updater/README.md)): the GitHub API's latest
 release, compared with the version the build was made for. When it is
 newer and carries this platform's archive and `SHA256SUMS`, the launcher shows
-an *Update to x.y.z* button above *Play*, which exists only while there is
-an update (Up from *Play* reaches it, so a controller can), and Explorer's
+an *Update to x.y.z* button beside *Play online*, which exists only while
+there is an update (Down from *Play online* reaches it, so a controller can),
+and Explorer's
 top bar a button beside *Play*. One click downloads the archive, checks its SHA-256 against `SHA256SUMS`, unpacks
 it beside the release folder and moves each file over its old copy; the
 program then starts again from the same path. A running program's file is
@@ -161,7 +162,7 @@ downloads.
 The site's launcher picture (`site/img/desktop/port-launcher.jpg`) is a
 scripted capture: `LEGAIA_LAUNCHER_SCREENSHOT=<png>` writes the launcher's
 first frame and exits, and with `LEGAIA_UPDATE_AS_VERSION` set it waits for
-the check, so the *Update* row is in the frame. The program must sit in a
+the check, so the *Update* button is in the frame. The program must sit in a
 `command-line-tools/` folder for the check to run, and a build with
 `LEGAIA_RELEASE_VERSION=<x.y.z>` heads the screen with that version. Run it
 under `xvfb-run` with `HOME` (and `XDG_CONFIG_HOME` / `XDG_DATA_HOME`) on a

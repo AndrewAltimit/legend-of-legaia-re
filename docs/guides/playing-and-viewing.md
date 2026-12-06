@@ -46,9 +46,11 @@ Started with **no subcommand** - the archive's `Legend of Legaia` program
 ./legaia-engine
 ```
 
-When a newer release is out, a gold-ringed *Update to x.y.z* button stands
-above *Play* (Up from *Play* reaches it with the keyboard or a controller);
-with no update the button is not there. One click downloads it, checks it, installs it over the release
+When a newer release is out, a gold-ringed *Update to x.y.z* button shares
+*Play online*'s row (Down from *Play online* reaches it with the keyboard or a
+controller), shortened to *Update x.y.z* where the half row is too narrow;
+with no update the button is not there and *Play online* takes the whole row.
+The help box keeps its full height either way. One click downloads it, checks it, installs it over the release
 folder and opens the launcher again, keeping settings and saves
 ([releases](../tooling/releases.md#updating-in-place)).
 
