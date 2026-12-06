@@ -842,8 +842,6 @@ fn a_party_wipe_barks_taunts_and_fades_as_retail() {
         }
         world.audio.battle_xa_busy_frames = busy;
         world.battle.end = Some(BattleEndCause::PartyWipe);
-        world.begin_battle_end_sequence();
-        let opened = world.battle.victory.is_some_and(|v| v.window_opened);
 
         let label = format!(
             "round {round}: first {first:#x} pose {} busy {busy} tags {tags:?} current {current} special {:#x}",
@@ -860,8 +858,21 @@ fn a_party_wipe_barks_taunts_and_fades_as_retail() {
             cues.borrow_mut().clear();
             windows.borrow_mut().clear();
             draws.set(0);
+            // The port's pass. The annihilated arm opens on the signal's own
+            // pass (the frame driver calls the sequencer once the action SM
+            // has stored `0xFE`, `0x800470D0..0x800470E4`), which is the
+            // port's signal tick, `World::begin_battle_end_sequence`; every
+            // pass after it is a `World::tick_battle_end_sequence`.
+            let rand_before = world.rng_state;
+            let xa_before = world.audio.battle_xa_cues.len();
+            if pass == 0 {
+                world.begin_battle_end_sequence();
+            } else {
+                world.tick_battle_end_sequence();
+            }
             assert_eq!(cpu.call(SPOILS, &[]), Stop::Returned, "{label} pass {pass}");
             if pass == 0 {
+                let opened = world.battle.victory.is_some_and(|v| v.window_opened);
                 assert_eq!(
                     windows.borrow().contains(&0x42),
                     opened,
@@ -883,9 +894,6 @@ fn a_party_wipe_barks_taunts_and_fades_as_retail() {
                     assert!(!staged, "{label}: a member pose stages nothing");
                 }
             }
-            let rand_before = world.rng_state;
-            let xa_before = world.audio.battle_xa_cues.len();
-            world.tick_battle_end_sequence();
             if let Some(&id) = cues.borrow().iter().find(|&&c| c >= 0x100) {
                 assert!(retail_bark.is_none(), "{label}: one bark");
                 retail_bark = Some((pass, id, draws.get()));

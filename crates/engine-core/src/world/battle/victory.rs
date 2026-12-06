@@ -182,6 +182,14 @@ impl World {
             }
         }
         self.battle.victory = Some(seq);
+        // The annihilated arm's opening pass runs on past the hold's add to
+        // the bark gate (`0x8004F9DC..0x8004F9F8`, then `0x8004F9FC`), so a
+        // wipe whose drive word is already clear barks on its results frame,
+        // the signal's own pass.
+        // PORT: FUN_8004E568 (`0x8004F9FC..0x8004FAE8`)
+        if cause == BattleEndCause::PartyWipe {
+            self.try_party_wipe_bark();
+        }
     }
 
     /// Phase 0 of the sequencer (`0x8004E78C..0x8004ED48`), on its first pass
