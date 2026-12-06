@@ -1145,12 +1145,22 @@ impl World {
             st.starts = [Some(now), st.starts[0]];
             if xa_busy {
                 st.request = now;
-            } else if older.is_some_and(|o| {
-                legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(o, st.request)
-            }) {
-                st.slots_left = st.slots_left.saturating_sub(1);
-                // The next slot's request is that applier's next pass.
-                st.request = now;
+                st.issue = None;
+            } else {
+                // The transfer SM issues the read on the pass after the
+                // request's (phase `0` steps on behind the request, phase
+                // `1` reads).
+                if st.issue.is_none() && now > st.request {
+                    st.issue = Some(now);
+                }
+                if let (Some(o), Some(i)) = (older, st.issue)
+                    && legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(o, i)
+                {
+                    st.slots_left = st.slots_left.saturating_sub(1);
+                    // The next slot's request is that applier's next pass.
+                    st.request = now;
+                    st.issue = None;
+                }
             }
         }
         if st.slots_left == 0 {

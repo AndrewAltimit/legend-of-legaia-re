@@ -231,32 +231,41 @@ pub(super) fn summon_invoke<H: BattleActionHost + ?Sized>(
 /// cost the applier's token stands in for, not a read.
 pub const SIDEBAND_SLOT_READ_VSYNCS: u16 = 30;
 
-/// Vsyncs from a turn pick's slot request to the pass whose transfer SM
-/// `FUN_801F17F8` sees the `readef` slot landed (`ctx[+0x26B]` back to `0`).
-pub const SIDEBAND_TURN_READ_VSYNCS: u64 = 28;
+/// Sectors in one side-band slot: the transfer SM `FUN_801F17F8` reads
+/// `0x10800` bytes (`lui a2,0x1; ori a2,a2,0x800` at `0x801F1958` /
+/// `0x801F1970`), which `FUN_800559EC` hands the queue as `0x10800 >> 11`.
+pub const SIDEBAND_SLOT_SECTORS: u32 = 0x10800 >> 11;
 
-/// Whether the side-band applier `FUN_801F12D0`, running at the end of a
-/// battle pass, finds a turn pick's slot landed: the transfer SM noticed it
-/// on the pass before, the first whose start lay [`SIDEBAND_TURN_READ_VSYNCS`]
-/// or more past the request's pass. `older` is that pass's start tick,
-/// `request` the request pass's.
+/// Whether the side-band applier `FUN_801F12D0` finds a turn pick's slot
+/// landed. `older` is the start tick of the pass whose transfer SM polled it
+/// (the pass before the applier's own: `FUN_801F17F8` runs the applier first
+/// and the transfer SM after it), `issue` the start tick of the pass that
+/// issued the read.
 ///
-/// The applier runs once a pass after the action SM: an odd stage requests a
-/// slot (`FUN_80055B4C`) and steps to the even one, which polls the transfer
-/// SM each pass and steps on when the slot has landed, so every phase is a
-/// whole number of passes and the SM reads the stage the previous pass's
-/// applier left. A PCSX-Redux recording of a jou turn at step `3` holds the
-/// stage on `2` for `33` vsyncs, `3` for `3` and `4` for `33`, and the `0x51`
-/// pass that reads it down comes `72` vsyncs after the seed; the town01
-/// sparring turn at step `2` reads `30` / `2` / `30` and `64`. A pass that
-/// changes step inside a read takes the passes the elapsed vsyncs say: the
-/// jou film's second turn steps `3` to `2` inside its second slot and drops
-/// the stage `67` vsyncs after the seed.
+/// The transfer SM walks `ctx[+0x26C]` once a pass: on the request's pass the
+/// applier stores `ctx[+0x26B]` (`FUN_80055B4C`) and phase `0` steps on once
+/// no read is in flight; on the next, phase `1` opens `readef.DAT`, seeks to
+/// the slot and queues [`SIDEBAND_SLOT_SECTORS`] (`FUN_800558FC`,
+/// `FUN_80055A5C`, `FUN_800559EC` -> `FUN_8003E800`); phase `2` polls
+/// `FUN_8003DE7C(1)` each pass from then on and clears `ctx[+0x26B]` on the
+/// first that finds the drive idle (`0x801F1994..0x801F19D8`). The read is
+/// the drive's: on PCSX-Redux [`crate::battle_cd_drive::pcsx_read_cycles`] of the
+/// slot's 33 sectors, `25.6` vsyncs, so the poll on a pass `26` vsyncs or more
+/// past the issuing pass's finds it done.
 ///
-/// PORT: FUN_801F12D0 (the stage walk's pass cadence; the reads themselves
-/// are resident in the port)
-pub fn sideband_turn_slot_landed(older: u64, request: u64) -> bool {
-    older >= request && older - request >= SIDEBAND_TURN_READ_VSYNCS
+/// Every phase is a whole number of passes and the action SM reads the stage
+/// the previous pass's applier left. A PCSX-Redux recording of a jou turn at
+/// step `3` holds the stage on `2` for `33` vsyncs, `3` for `3` and `4` for
+/// `33`, and the `0x51` pass that reads it down comes `72` vsyncs after the
+/// seed; the town01 sparring turn at step `2` reads `30` / `2` / `30` and
+/// `64`. Both are this law.
+///
+/// PORT: FUN_801F12D0, FUN_801F17F8 (the stage walk's pass cadence and the
+/// slot read's time; the reads themselves are resident in the port)
+pub fn sideband_turn_slot_landed(older: u64, issue: u64) -> bool {
+    older >= issue
+        && (older - issue) * crate::battle_cd_drive::PCSX_VSYNC_CYCLES
+            >= crate::battle_cd_drive::pcsx_read_cycles(SIDEBAND_SLOT_SECTORS)
 }
 
 /// How many slots the side-band applier `FUN_801F12D0` streams from base
@@ -655,15 +664,19 @@ mod tests {
         assert_eq!(sideband_token_vsyncs_on(0x12, 5), 60);
         // The turn pick's seed adds the applier's own stage frames.
         assert_eq!(sideband_turn_seed_vsyncs(0x12), 64);
-        // Pass-quantized: the applier at the end of pass `j` finds the slot
-        // the transfer SM saw at pass `j - 1`; requested on pass `0` at
-        // step 3 that is pass 11 (`(11 - 1) * 3 = 30 >= 28`, `27` not),
-        // at step 2 pass 15.
-        assert!(sideband_turn_slot_landed(30, 0));
-        assert!(!sideband_turn_slot_landed(27, 0));
-        assert!(sideband_turn_slot_landed(28, 0));
-        assert!(!sideband_turn_slot_landed(26, 0));
+        // The slot is 33 sectors, 25.6 vsyncs on PCSX-Redux's drive, so a
+        // poll 26 vsyncs past the issuing pass finds it, 25 does not.
+        assert_eq!(SIDEBAND_SLOT_SECTORS, 33);
+        assert!(sideband_turn_slot_landed(26, 0));
+        assert!(!sideband_turn_slot_landed(25, 0));
         assert!(!sideband_turn_slot_landed(5, 9));
+        // Requested on a pass at tick `0`, issued on the next: at step 3 the
+        // poll at `30` (issue `3`, `27` past it) lands and `27` does not; at
+        // step 2 `28` (issue `2`) lands and `26` does not.
+        assert!(sideband_turn_slot_landed(30, 3));
+        assert!(!sideband_turn_slot_landed(27, 3));
+        assert!(sideband_turn_slot_landed(28, 2));
+        assert!(!sideband_turn_slot_landed(26, 2));
     }
 
     #[test]

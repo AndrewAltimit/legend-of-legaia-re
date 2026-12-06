@@ -167,6 +167,7 @@ impl World {
                         self.battle_ctx.summon_frame_idx,
                     ),
                     request: now,
+                    issue: None,
                     starts: [Some(now), None],
                 },
             );

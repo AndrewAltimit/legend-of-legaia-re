@@ -835,6 +835,9 @@ pub struct SidebandTurnPasses {
     pub slots_left: u8,
     /// The start tick of the pass that requested the slot being read.
     pub request: u64,
+    /// The start tick of the pass whose transfer SM issued that slot's read
+    /// (the pass after the request's), once it has started.
+    pub issue: Option<u64>,
     /// The start ticks of the last two passes, newest first.
     pub starts: [Option<u64>; 2],
 }
