@@ -135,6 +135,7 @@
     <dt><code>autorun_man_source.lua</code></dt><dd>Where a scene's runtime MAN (script-and-data bundle) is streamed from.</dd>
     <dt><code>autorun_town01_script_flow.lua</code></dt><dd>Which script contexts run in a parked scene; walls paint at load only.</dd>
     <dt><code>autorun_field_pack_projection.lua</code></dt><dd>The scene loader's disc-to-RAM projection, diffed slot by slot against the disc.</dd>
+    <dt><code>autorun_field_rand_callers.lua</code></dt><dd>Who draws from <code>rand()</code> on a field state, and with <code>LEGAIA_CTX_PASS=1</code> every actor context as each game frame's walk starts: when a cutscene record moves on against the camera mover's last step.</dd>
   </dl>
   <h3 id="cat-battle">Battle</h3>
   <dl class="kv terms stack">

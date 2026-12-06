@@ -2120,6 +2120,51 @@ system flag, and `4C 53` / `4C 54` on the staged mode switch `FUN_801D65D8`, who
 those passes on the stage-`1` CD-idle poll (`FUN_8003DE7C(1)`), which the port does not wait on;
 stepped past, the record cut to its next shot `12` vsyncs early and left the switch at stage `1`.
 
+**What the mode switch waits on.** Stage `0` of `FUN_801D65D8` writes `0x80` to
+`DAT_8007B648` (`0x801D663C`), the state byte of the party battle-file loader `FUN_80052770`,
+which parks it; stage `1` then polls the drive until the read the loader already issued is done,
+and a switch back to `0` (stage `2`, `0x801D66A8`) writes `0` there, which restarts the loader
+from its first file. In the Nivora film the loader is the music poller's post-swap battle
+pre-stage (`FUN_800243F0`, `0x80024BB0..0x80024C64`, [field-oddities](../reference/glitches/field-oddities.md)):
+the swap attaches at vsync `838`, an `8`-sector read follows at `840`, and `FUN_80052770` reads
+`PLAYER1`'s head (`16` sectors, `860`) and its first sections (`4`, `4` and `7` sectors at `888`,
+`904`, `920`) through `FUN_800559EC`. The switch starts at `930` with the `7`-sector read in
+flight; the poll reads it busy at `932` and `934` and done at `936`, each read lasting the
+scene-load law's `chunk_stream_vsyncs` (`12.8` vsyncs to the first sector, `0.4` a sector)
+(disc probe of `FUN_8003DE7C`, `FUN_8003E800` and `FUN_801D65D8` under the film's pad).
+The port streams no battle data in the field, so its switch never waits; the wait needs the
+loader's read plan (the head and the five equipment sections `select_sections` picks per party
+member) clocked from the swap's commit and from a scene entry.
+
+**The glide wait releases a pass after the mover's last step.** The camera mover `FUN_801DC0BC`
+links at the tail of list `0`, behind the record contexts, so on the frame it takes its last step
+a record's `4C CD` has already found it live: the record moves on the next pass. The pass-keyed
+probe (`autorun_field_rand_callers.lua`, `LEGAIA_CTX_PASS=1`) shows it on three records:
+`nilboa` `P2[85]`'s third glide ends in the pass at vsync `829` and the record moves on at `831`;
+`edson` `P2[0]`'s `320`-frame glide ends in pass `278` and the record runs on in `279`;
+`edkorout` `P2[0]`'s `530`-frame glide ends in pass `161` and the record moves on in `162`. The
+port holds the record when its count runs out on the vsync that opens a frame
+(`FieldVmState::glide_landed_on_frame`); a count that runs out later in the frame stands for a
+step the same walk took.
+
+**A dead mover is still linked for a frame.** A mover marked dead (by its last step, or a snap's
+kill) stays in list `0` until the walk frees it a frame later, and `FUN_801DD310`'s lookup
+(`FUN_8003CF04`) skips dead nodes, so a glide armed meanwhile allocates a fresh mover behind a live
+link: the walk reaches it and it steps on the arming frame. `edson`'s `148`-frame glide (armed the
+pass after the last one ended) and `edkorout`'s `530`-frame glide (armed in the slice that snapped
+the camera) both read progress `3` at the next pass, where `nilboa`'s third, armed with no mover
+behind the record, reads `0` (`FieldVmState::dead_mover_slices`).
+
+**An arc on a placement does not halt the record.** The `0x43` halt-acquire (sub `0` / `1` /
+`A` / `B`) raises `0x400` on its target (`0x801DF3D0..0x801DF3E0`) and on the caller only when the
+target is the player (`0x801DF3E4..0x801DF408`), then spawns the arc and runs on. `edson` `P2[0]`
+arcs flats `12` and `13` at `+0x1E7` / `+0x1F9` and reaches its `4A 34` in the same pass, and
+`nilboa` `P2[85]` runs on past each of its four arcs. A helper context's first slice off the
+game-frame grid also gives the face legs it arms their first frame (the targets tick behind it in
+that walk): `edson`'s flat `12` is clear of `0x400` the pass after the record's first slice and
+the arc it parked on runs. The modal timeline a scene entry installs runs its first slice in the
+load instead.
+
 **Tests.** Disc-gated: `opening_full_chain_e2e.rs` (the whole zero-input chain to `town01` name
 entry, each hand-off, the narration cadence, and the confirm-skip path);
 `opdeene_timeline_execution.rs` (installs with the skip bit clear, arms by execution, follows
