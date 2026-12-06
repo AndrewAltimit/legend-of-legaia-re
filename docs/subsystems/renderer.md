@@ -2932,6 +2932,12 @@ projection puts them, the off-screen corners nearer, and under `H = 608` with `S
 w` every corner lands within the engine's own pose error (`3` px). An
 unclamped projection mapped the floor's texture across the wrong quads.
 
+The overworld reaches the limits on its near hills. `map01_tree_revival_cutscene`
+frames the revived tree over two mountain quads whose near corners sit far
+past the screen's edge; under the limits their lower edges land where
+retail's frame draws them (`image` `.966` to `.971`, and the two overworld
+door hops `map02` / `map03` to `.999` / `1.000`).
+
 In battle the limit that shows is the divide's. The battle camera's `H` is
 `256`, so a corner nearer the eye than `SZ = 128` lands at twice its
 eye-space offset rather than `H / SZ` times it. Puera's edge glow is built on
@@ -2965,7 +2971,9 @@ The port applies the limits in the mesh vertex stage under PSX mode only
 CPU, `gte_saturate_clip` in the WGSL and `gteSaturateClip` in the play page's
 GLSL, ahead of the vertex snap, from one per-frame word
 (`camera_frame::gte_saturation`: on the field `sz_per_w = 6` and the frame's
-`H`, in battle `sz_per_w = 1` and `H = 256`, staged by
+`H`, on the overworld `sz_per_w = 1` and the frame's `H` (its walk frame
+composes the 6x as a world transform, so clip `w` is already `SZ`), in battle
+`sz_per_w = 1` and `H = 256`, staged by
 `Renderer::set_gte_saturation` and the play page's `setGteSat`). A corner
 inside every limit passes through untouched, and `w` is kept, since the
 textures interpolate affinely in screen space either way; clean rendering is

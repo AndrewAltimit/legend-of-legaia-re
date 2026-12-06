@@ -260,6 +260,7 @@
     <li>the floor's texture is laid across the six screen-sized quads those corners make.</li>
   </ul>
   <p>A corner at or behind the eye falls under the same limits. Its depth saturates at zero, the capped divide puts it at twice its eye-space offset from the screen centre, and the GPU draws the primitive to that point, where a near-plane clip would trim the primitive at the eye.</p>
+  <p>The overworld reaches the limits on its near hills. Its walk frame composes the 6x as a world transform, so a corner&rsquo;s depth in the port is already its <code>SZ</code>. <code>map01_tree_revival_cutscene</code> frames the revived tree over two mountain quads whose near corners sit far past the screen&rsquo;s edge; under the limits their lower edges land where retail&rsquo;s frame draws them.</p>
   <p>Under PSX mode both hosts apply the same limits in the vertex stage before the vertex snap, seating a corner behind the eye at that screen point. A corner inside the limits is untouched, and clean rendering is unchanged.</p>
   <p>The near reject runs at the GTE's own sixfold field depth. The near tunnel wall in <code>rikuroa</code> that the reference capture leaves out is the capturing emulator's polygon limit, <a href="#gpu-span-limit">above</a>.</p>
   <figure class="diagram">
