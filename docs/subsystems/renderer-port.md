@@ -735,7 +735,7 @@ battle units the port draws `SZ` is `w` itself.
 | Effect models, parts, draw-kind-4 nodes, ground shadows | per pixel | corner mean; farthest corner on a `0x10000000` word |
 | Effect-pool billboards | per pixel | corner mean (the quad's centre) |
 | Weapon-trail bands, move-FX streak, clip-tag ribbon | over the 3D frame in their own order | depth-tested at their own link |
-| Cast-arm ribbons | depth-tested at their anchor | depth-tested at their anchor |
+| Cast-arm ribbons | depth-tested at their link | depth-tested at their link |
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
 | Theeder prongs, charge beam's far half | over the 3D frame in their own order | depth-tested at their two ends' average entry |
 | Other screen primitives (value readout, HUD) | over the 3D frame in their own order | unchanged |
@@ -747,6 +747,19 @@ the case that needs it: retail links its pairs at entry `0x400`, ahead of the
 summon creature's panels (`0x23C..=0x2B5`) and the backdrop shell's near panels
 (down to `0x26`), so neither framebuffer of the rising frame shows any of its
 additive blue, where a fan composited over the frame paints it across them.
+
+A streak ribbon links where its call projected it, not where the drawn camera
+puts its anchor. `FUN_801E1D98` links every segment at the entry its anchor's
+billboard projection `FUN_800195A8` returned (`jal 0x8003D2C4` at `0x801E20D8` /
+`0x801E2278`), through the GTE view the calling pass held. A module arm calls it
+ahead of its exit's camera cut, so the pass that cuts to a new framing links its
+ribbons at the old one's depth. Ozma's (`0xA0`) arm-7 exit is the case: a
+`--ribbon-trace` recording projects that pass's eight calls through arm 7's view
+(TR `(0, 4936, 3092)`), and the table the first arm-8 frame draws holds those
+ribbons at entries `342..=570`, behind the close-up's shell (`174..=455`), so no
+bolt shows on it. The port keeps each built ribbon's link depth beside its packets
+(`BattleState::cast_ribbon_links`, `flight_ribbon_links`, the view depth through the
+dealing view) and both hosts test the packets there.
 
 A part or node whose colour word carries `0x10000000` links at its farthest corner,
 the field's rule for a record flag `0x800`. The dispatcher stages the word's top
