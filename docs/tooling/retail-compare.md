@@ -2926,9 +2926,16 @@ capture's pool exactly at vsync `325` and its displayed frame to an MAE of
 drew the previous pass's ten children, not those of the pass two back that
 six sweeps of rewind had approximated. Seated at the film's own pools, the
 previous pass scores `.873`, the RAM's `.805`, two passes back `.806`; the reader lands the previous pass (`.872`, against `.838` on the rewound pass). Two of that pass's
-children (slots 8 and 9) retire before the RAM's pass and are not recovered:
-an after-flip state's older table is already cleared for the next pass, so
-nothing in RAM says when a dead slot retired. They are worth `.001`. What
+children (slots 8 and 9) retire before the RAM's pass. An after-flip state's
+older table is already cleared for the next pass, so no table says when a dead
+slot retired; the batch's spawn clock does (`cadence_retired_children`). The
+walker's child tick run forward from the seed sweep (frame 0, one decrement
+into its first hold) dates every live puff: `19, 15, 11, 7, 3` sweeps, a pair
+each, one four-sweep pass apart. The dead pair is the next pass older, `23`,
+retired by the RAM's pass and on frame 6 four sweeps back, the far end of the
+cloud: seated, `image` `.958` to `.989`. The rule wants evenly stepped live
+ages (three at least), no more dead slots on the batch than the oldest live
+group, a dead age that has retired, and children that do not move. What
 remains on the frame is the creature and camera, which the image gate still
 places two passes back - correctly, since its logic words are a pass
 further on ([below](#the-double-buffers-phase-is-a-draw-tick-phase)).

@@ -71,9 +71,100 @@ pub(super) fn retail_effect_children(ram: &[u8]) -> Option<Vec<EffectChildSeed>>
             .filter(|(start, _)| *start != newest)
             .flat_map(|(_, q)| q.iter().copied())
             .collect();
-        out.extend(retired_children(&pool, &live, &older, steps, back));
+        if older.is_empty() {
+            out.extend(cadence_retired_children(&pool, &live, lag));
+        } else {
+            out.extend(retired_children(&pool, &live, &older, steps, back));
+        }
     }
     Some(out)
+}
+
+/// A dead slot the displayed frame still drew, dated by its batch's spawn
+/// cadence where no older table holds a quad to date it by.
+///
+/// An after-flip capture saved while the next pass's table is still being
+/// built holds no effect quad beside the newest table's, so
+/// [`retired_children`] has nothing to read. The children a cast spawns on a
+/// steady clock date themselves instead: each live child's age is the sweeps
+/// since its seed (the walker's child tick run forward from the seed sweep's
+/// `held(0) - 8`), and siblings on one batch stand a fixed number of sweeps
+/// apart. A dead slot of that batch, its slot not yet reseeded, is the group
+/// one step older than the oldest live one; taken back the display lag, a
+/// child that had not yet retired there is drawn on that frame.
+///
+/// `gimard_burning_attack`'s flame puffs are seeded two at a time one pass
+/// (four sweeps) apart: live ages `19, 15, 11, 7, 3`, two of each. Its dead
+/// slots 8 and 9 are the pair of age `23`, which retired on the RAM's pass and
+/// stood on frame 6 at age `19` on the displayed one, the far end of the
+/// cloud (`image` `.958` to `.989`). The rule takes the dead slots only when
+/// the live ages step evenly (three distinct ages at least) and the dead
+/// slots of the batch number no more than the oldest live group, and only a
+/// child that does not move: the overrun's motion leaves its position
+/// undated otherwise.
+fn cadence_retired_children(
+    pool: &Pool<'_>,
+    live: &[(EffectChildSeed, u32)],
+    lag: u16,
+) -> Vec<EffectChildSeed> {
+    let mut out = Vec::new();
+    let mut entries: Vec<u32> = live.iter().map(|&(_, e)| e).collect();
+    entries.sort_unstable();
+    entries.dedup();
+    for entry in entries {
+        let Some(total) = live
+            .iter()
+            .find(|&&(_, e)| e == entry)
+            .map(|(s, _)| s.frame_count)
+        else {
+            continue;
+        };
+        let ages: Option<Vec<u16>> = live
+            .iter()
+            .filter(|&&(_, e)| e == entry)
+            .map(|&(s, _)| pool.age(entry, total, s.frame_cursor, s.wait))
+            .collect();
+        let Some(mut ages) = ages else {
+            continue;
+        };
+        ages.sort_unstable_by(|a, b| b.cmp(a));
+        let oldest = ages[0];
+        let group = ages.iter().filter(|&&a| a == oldest).count();
+        ages.dedup();
+        if ages.len() < 3 {
+            continue;
+        }
+        let gap = ages[0] - ages[1];
+        if gap == 0 || ages.windows(2).any(|w| w[0] - w[1] != gap) {
+            continue;
+        }
+        let dead: Vec<EffectChildSeed> = (0..EFFECT_CHILD_SLOTS)
+            .filter_map(|slot| pool.retired(slot))
+            .filter(|&(_, e)| e == entry)
+            .map(|(s, _)| s)
+            .collect();
+        if dead.is_empty() || dead.len() > group {
+            continue;
+        }
+        let age = oldest + gap;
+        // Dead on the RAM's pass at that age, or the date is wrong.
+        if pool.state_at(entry, total, age).is_some() || age < lag {
+            continue;
+        }
+        let Some((frame_cursor, wait)) = pool.state_at(entry, total, age - lag) else {
+            continue;
+        };
+        out.extend(
+            dead.into_iter()
+                .filter(|s| s.velocity == [0; 3])
+                .map(|s| EffectChildSeed {
+                    frame_cursor,
+                    wait,
+                    ..s
+                }),
+        );
+    }
+    out
 }
 
 /// Every live effect-pool child as the state's RAM holds it, in slot order:
@@ -418,6 +509,36 @@ impl<'a> Pool<'a> {
         false
     }
 
+    /// `(frame, wait)` of a child on `entry` `age` sweeps after the sweep
+    /// that seeded it, which leaves it on frame 0 one decrement into its first
+    /// hold; `None` once it has retired.
+    fn state_at(&self, entry: u32, total: u8, age: u16) -> Option<(u8, u8)> {
+        let (mut k, mut wait) = (0u8, self.held(entry, 0).saturating_sub(8));
+        for _ in 0..age {
+            if wait >= 8 {
+                wait -= 8;
+                continue;
+            }
+            loop {
+                k += 1;
+                if k >= total {
+                    return None;
+                }
+                wait = self.held(entry, k);
+                if wait != 0 {
+                    break;
+                }
+            }
+        }
+        Some((k, wait))
+    }
+
+    /// Sweeps since the seed of a child standing on frame `k` at `wait`
+    /// ([`Self::state_at`]'s inverse); `None` where no age reaches it.
+    fn age(&self, entry: u32, total: u8, k: u8, wait: u8) -> Option<u16> {
+        (0..0x400).find(|&a| self.state_at(entry, total, a) == Some((k, wait)))
+    }
+
     fn rewind(&self, seed: EffectChildSeed, entry: u32, sweeps: u16) -> Option<EffectChildSeed> {
         rewind_effect_child(seed, sweeps, self.motion_scale, |k, b| {
             self.frame(entry, k, b)
@@ -496,4 +617,39 @@ pub(super) fn rewind_effect_child(
         }
     }
     Some(seed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `gimard_burning_attack`'s flame batch: eight frames, each held two
+    /// ticks. Its live puffs date to `19, 15, 11, 7, 3` sweeps, one pass of
+    /// four apart; the pair a pass older (`23`) has retired by the RAM's
+    /// pass and stood on frame 6 at the start of its last hold four sweeps
+    /// back.
+    #[test]
+    fn a_flame_batch_dates_its_children_by_the_seed_sweep() {
+        let mut ram = vec![0u8; 0x20_0000];
+        let entry = 0x8000_1000u32;
+        let at = (entry - PSX_RAM_KSEG0) as usize;
+        ram[at] = 8;
+        for k in 0..8 {
+            ram[at + 2 + 6 * k + 1] = 2;
+        }
+        let pool = Pool {
+            ram: &ram,
+            base: 0,
+            table: 0,
+            atlas: 0,
+            motion_scale: 0x1000,
+        };
+        let age = |k, w| pool.age(entry, 8, k, w);
+        assert_eq!(
+            [age(6, 0), age(5, 8), age(4, 16), age(2, 0), age(1, 8)],
+            [Some(19), Some(15), Some(11), Some(7), Some(3)]
+        );
+        assert_eq!(pool.state_at(entry, 8, 23), None);
+        assert_eq!(pool.state_at(entry, 8, 19), Some((6, 0)));
+    }
 }

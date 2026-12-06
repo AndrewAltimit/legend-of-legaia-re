@@ -703,7 +703,8 @@
   </table>
   </div>
   <p>The reader lands the previous pass (<code>.872</code>, against <code>.838</code> on the rewound pass).</p>
-  <p>Two of that pass&rsquo;s children (slots 8 and 9) retire before the RAM&rsquo;s pass and are not recovered: an after-flip state&rsquo;s older table is already cleared for the next pass, so nothing in RAM says when a dead slot retired. They are worth <code>.001</code>.</p>
+  <p>Two of that pass&rsquo;s children (slots 8 and 9) retire before the RAM&rsquo;s pass. An after-flip state&rsquo;s older table is already cleared for the next pass, so no table says when a dead slot retired; the batch&rsquo;s spawn clock does (<code>cadence_retired_children</code>). The walker&rsquo;s child tick run forward from the seed sweep (frame 0, one decrement into its first hold) dates every live puff: <code>19, 15, 11, 7, 3</code> sweeps, a pair each, one four-sweep pass apart. The dead pair is the next pass older, <code>23</code>, retired by the RAM&rsquo;s pass and on frame 6 four sweeps back, the far end of the cloud: seated, <code>image</code> <code>.958</code> to <code>.989</code>.</p>
+  <p>The rule wants evenly stepped live ages (three at least), no more dead slots on the batch than the oldest live group, a dead age that has retired, and children that do not move.</p>
   <p>What remains on the frame is the creature and camera, which the image gate still places two passes back - correctly, since its logic words are a pass further on (<a href="#the-double-buffers-phase-is-a-draw-tick-phase">the double buffer&rsquo;s phase is a draw-tick phase</a>).</p>
 
   <h3 id="bb-pool-retired">A child the walker retired inside the window</h3>
