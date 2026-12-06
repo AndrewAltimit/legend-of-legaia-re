@@ -4994,6 +4994,12 @@ fight on its last pass ([the wipe freezes the fallen](cast-module.md#the-fourtee
 freeze and the end in, `cast` reads `0.997` at `+0.01` dB (from `0.994` at `-0.10`) and `cast_core`
 `0.999` at `0.00` dB (from `-0.11`). Grade `disassembly` + `capture`.
 
+Viguro's `-0.13` dB is not a missing voice either: second by second its `cast_core` reads `0.00` dB
+until the band's last arm, and retail's ring takes the three monsters' `0x18`, `0x18` and `0x27A` at
+`+1186`, `+1222` and `+1264` vsyncs where the engine pushes them at `+1188`, `+1224` and `+1266`. The
+offset is those three stacked cues' onsets, which read `1` to `2` dB over retail's at a correlation of
+`0.2` to `0.35`, so it is how the three voices of one id sum, not which cues sound. Grade `capture`.
+
 <a id="rages-frame-cost-parts-art-by-art"></a>
 **Rage's frame cost parts art by art.** On the engine's own clock Rage's `cast_core` reads `0.829`
 against `0.977` on the recording's steps, so what is left is the step, not the cue. Stepped frame by
