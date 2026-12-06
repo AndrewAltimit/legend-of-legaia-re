@@ -1260,6 +1260,68 @@ fn spell_pick_label(world: &legaia_engine_core::world::World, id: u8) -> String 
 mod tests {
     use super::*;
 
+    /// The play page's control for a Tools row: the element id, and for a
+    /// row the page offers as one `<option>` of a picker, that option's
+    /// value. Exhaustive, so a new row cannot land without naming its page
+    /// twin (or saying here why it has none).
+    fn page_twin(row: ToolRow) -> (&'static str, Option<&'static str>) {
+        match row {
+            ToolRow::DevMenu => ("play-dev-menu", None),
+            ToolRow::Diagnostics => ("play-diag-rows", None),
+            ToolRow::DebugCamera => ("play-debug-camera", None),
+            ToolRow::AutoBattle => ("play-auto-battle", None),
+            ToolRow::BattleCadence => ("play-battle-frame-cadence", None),
+            ToolRow::FieldVoicePacing => ("play-field-pcsx-cd-timing", None),
+            ToolRow::BattleVoicePacing => ("play-battle-pcsx-cd-timing", None),
+            ToolRow::OverworldMarkers => ("play-world-map-markers", None),
+            ToolRow::EffectOutlines => ("play-fx-outline", None),
+            ToolRow::Party => ("play-party-apply", None),
+            ToolRow::BattleBgm => ("play-battle-bgm", None),
+            ToolRow::LearnSpell => ("play-learn-apply", None),
+            ToolRow::StoryFlag => ("play-flag-set", None),
+            // The page takes pasted codes where the window reads a file.
+            ToolRow::GameShark => ("play-cheat-codes-apply", None),
+            // Both ports are the page's card rack.
+            ToolRow::MemoryCardOne | ToolRow::MemoryCard => ("play-card-rack", None),
+            ToolRow::ExpansionPack => ("expansion-library", None),
+            ToolRow::ExportSession => ("save-export", None),
+            ToolRow::CopyReport => ("play-copy-report", None),
+            ToolRow::StartBattle => ("play-force-battle", None),
+            ToolRow::BackToTitle => ("play-back-to-title", None),
+            ToolRow::Enter(KeyCode::KeyL) => ("play-mg-warp", Some("0")),
+            ToolRow::Enter(KeyCode::KeyO) => ("play-mg-warp", Some("3")),
+            ToolRow::Enter(KeyCode::KeyB) => ("play-mg-warp", Some("4")),
+            ToolRow::Enter(KeyCode::KeyM) => ("play-mg-warp", Some("5")),
+            ToolRow::Enter(KeyCode::KeyK) => ("play-mg-warp", Some("6")),
+            ToolRow::Enter(KeyCode::KeyU) => ("play-mg-warp", Some("howto")),
+            ToolRow::Enter(KeyCode::Backquote) => ("play-pack-mode", Some("picker")),
+            ToolRow::Enter(KeyCode::Backslash) => ("play-cards", None),
+            ToolRow::Enter(other) => panic!("Tools row for {other:?} names no play page twin"),
+        }
+    }
+
+    /// Every row of the `F12` Tools page is a control on the play page, so
+    /// the window's in-game tools and the page's stay one set
+    /// (`docs/subsystems/browser-host.md`, platform drift). The launcher's
+    /// rows have the same check (`every_launcher_row_has_a_play_page_twin`).
+    #[test]
+    fn every_tool_row_has_a_play_page_twin() {
+        let page = include_str!("../../../../site/_content/play.html");
+        for (row, label, _) in TOOL_ROWS {
+            let (id, option) = page_twin(row);
+            let at = page
+                .find(&format!("id=\"{id}\""))
+                .unwrap_or_else(|| panic!("{label}: the play page has no #{id}"));
+            if let Some(value) = option {
+                let end = page[at..].find("</select>").map_or(page.len(), |n| at + n);
+                assert!(
+                    page[at..end].contains(&format!("<option value=\"{value}\"")),
+                    "{label}: #{id} offers no option {value:?}"
+                );
+            }
+        }
+    }
+
     /// The story-flag row picks over the whole bank, wrapping both ways.
     #[test]
     fn the_story_flag_pick_wraps_over_the_bank() {
