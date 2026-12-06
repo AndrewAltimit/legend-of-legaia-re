@@ -179,3 +179,119 @@ impl PlayWindowApp {
         self.session.host.world.note_drawn_polys(cost.polys);
     }
 }
+
+/// `LEGAIA_DIAG_BATTLE_PRIMS=<path>`: the battle frame's primitives, one
+/// packet per line (`legaia_engine_system::prim_census`), rewritten every
+/// battle frame so the file holds the captured one. Read once.
+pub(in crate::window) fn battle_prims_diag_path() -> Option<&'static std::path::Path> {
+    static PATH: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| std::env::var_os("LEGAIA_DIAG_BATTLE_PRIMS").map(Into::into))
+        .as_deref()
+}
+
+/// What one pass of the frame holds for the primitive census: its draws,
+/// their NCLIP and `DRAW_ORDER_*` marks, the index the effect draws start
+/// at, and the backdrop's mesh.
+pub(super) struct CensusPass<'d, 'm, D> {
+    pub draws: &'d [D],
+    pub nclip: &'d [(usize, u32)],
+    pub order: &'d [(usize, u8)],
+    pub fx_start: usize,
+    pub stage: Option<&'m legaia_engine_render::MeshCpuCopy>,
+    pub cpu: fn(&D) -> Option<&legaia_engine_render::MeshCpuCopy>,
+    pub mvp: fn(&D) -> [f32; 16],
+}
+
+impl<D> CensusPass<'_, '_, D> {
+    fn rows<'a>(
+        &'a self,
+        pass: &'static str,
+        frame_word: u32,
+    ) -> impl Iterator<Item = legaia_engine_system::prim_census::MeshDraw<'a>> + 'a {
+        self.draws.iter().enumerate().filter_map(move |(i, d)| {
+            let cpu = (self.cpu)(d)?;
+            let class = if self.stage.is_some_and(|s| std::ptr::eq(s, cpu)) {
+                "stage"
+            } else if i >= self.fx_start {
+                "fx"
+            } else {
+                "scene"
+            };
+            Some(legaia_engine_system::prim_census::MeshDraw {
+                streams: streams(cpu),
+                mvp: (self.mvp)(d),
+                faces: faces_of(self.nclip, i, frame_word),
+                pass,
+                draw: i,
+                class,
+                order: self
+                    .order
+                    .iter()
+                    .rev()
+                    .find(|(k, _)| *k == i)
+                    .map_or(0, |(_, w)| *w),
+            })
+        })
+    }
+}
+
+/// The mesh half of the census: every textured then every untextured draw.
+pub(super) fn battle_prim_census_meshes(
+    tex: CensusPass<'_, '_, SceneDraw<'_>>,
+    color: CensusPass<'_, '_, ColorSceneDraw<'_>>,
+    frame_word: u32,
+) -> String {
+    legaia_engine_system::prim_census::prims_jsonl(
+        tex.rows("tex", frame_word)
+            .chain(color.rows("color", frame_word)),
+        &[],
+        320.0,
+        240.0,
+    )
+}
+
+/// The screen half of the census, appended to `out`.
+pub(super) fn battle_prim_census_screen(
+    out: &mut String,
+    prims: &[&[legaia_render_kernels::screen_prim::ScreenPrim]],
+) {
+    use legaia_render_kernels::screen_prim::ScreenPrim;
+    let rows: Vec<_> = prims
+        .iter()
+        .flat_map(|p| p.iter())
+        .map(|p| match p {
+            ScreenPrim::Textured(q) => legaia_engine_system::prim_census::ScreenRow {
+                xy: q.xy,
+                textured: true,
+                clut: q.clut,
+                tpage: q.tpage,
+                semi: q.semi_transparent,
+                gouraud: q.gouraud.is_some(),
+                color: {
+                    let c = q.gouraud.map_or(q.color, |g| g[0]);
+                    [c as u8, (c >> 8) as u8, (c >> 16) as u8]
+                },
+                ot: q.ot_index,
+            },
+            ScreenPrim::Flat(q) => legaia_engine_system::prim_census::ScreenRow {
+                xy: q.xy,
+                textured: false,
+                clut: 0,
+                tpage: u16::from(q.abr_mode) << 5,
+                semi: q.semi_transparent,
+                gouraud: q.gouraud.is_some(),
+                color: {
+                    let c = q.gouraud.map_or(q.color, |g| g[0]);
+                    [c[0], c[1], c[2]]
+                },
+                ot: q.ot_index,
+            },
+        })
+        .collect();
+    out.push_str(&legaia_engine_system::prim_census::prims_jsonl(
+        std::iter::empty(),
+        &rows,
+        320.0,
+        240.0,
+    ));
+}

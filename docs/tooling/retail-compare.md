@@ -5232,6 +5232,42 @@ it, the child also writes that family's triangles one per line
 (`<path>.tris`: draw index, screen corners, clip `w`, mesh-space corners), the per-packet level
 to match against the display list's corners when a family's count parts.
 
+#### A battle frame primitive by primitive
+
+The draw census leaves the battle's draws out; a battle residual usually lives
+one level below a family anyway, in where one primitive lands or which bucket
+it links at. With `LEGAIA_DIAG_BATTLE_PRIMS=<path>` set, `play-window` keeps
+the CPU copy of every upload (`Renderer::set_keep_cpu_meshes`) and writes each
+battle frame as one JSON line per primitive (`legaia_engine_system::prim_census`):
+every mesh draw of the frame (the backdrop, tagged `stage`; the ground grid,
+bodies and ghosts, `scene`; effect parts and pool billboards, `fx`) through its
+own view-projection and NCLIP word, a split quad folded back into one
+four-corner packet, then every screen primitive (weapon-trail bands, ribbons,
+the Theeder fan). A line gives the packet kind (`GT4s` is a semi-transparent
+Gouraud textured quad), CLUT, tpage, screen corners, first colour, the draw and
+primitive index, and the entry it links at: `AVSZ3` / `AVSZ4` put a battle
+primitive at its corners' mean `SZ / 16`, which the census takes as clip `w`
+(each corner saturated at `0`), with the draw's `DRAW_ORDER_*` word beside it
+for a draw linked by another rule. The first line is the tick. The variable
+reaches the child from the parent's environment, so a run is
+
+```
+LEGAIA_RC_CHILD_LOG=1 LEGAIA_DIAG_BATTLE_PRIMS=/tmp/f.jsonl \
+    scripts/ci/retail-compare.py --images --filter =LABEL --jobs 1
+scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list
+```
+
+and a kept `cmd.sh` re-runs with the variable on its line. The script walks
+both double-buffer records of the state's RAM (`0x8007BF30`, the walk
+`ot-raster.py` draws) and keeps the one more of whose packets pair. Packets
+pair inside a family (`(CLUT, tpage)`, or kind and ABR for an untextured one)
+by nearest corners, after the frame's median offset; per family the report
+gives both counts, the pairs' offset and bucket difference, and the packets
+missing (retail only), extra (engine only) or moved past `--moved` pixels, each
+with its draw and primitive index. On the battle frames the census's entry
+reads about four buckets nearer than retail's on bodies and effect parts alike,
+a constant of the `w` stand-in, so a bucket difference reads against that.
+
 A battle frame's residual is read against the state the child captured, not
 the one the headless seed scored. `LEGAIA_DIAG_CAPTURE_STATE=1` in a kept
 `cmd.sh` prints it on the screenshot frame: the action state, the

@@ -150,6 +150,18 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
     <li>With <code>LEGAIA_DIAG_DRAW_TRIS=&lt;clut hex&gt;</code> beside it, the child also writes that family&rsquo;s triangles one per line (<code>&lt;path&gt;.tris</code>: draw index, screen corners, clip <code>w</code>, mesh-space corners). That is the per-packet level to match against the display list&rsquo;s corners when a family&rsquo;s count parts.</li>
   </ul>
 
+  <h3 id="img-battle-prims">A battle frame primitive by primitive</h3>
+  <p>The draw census leaves the battle&rsquo;s draws out, and a battle residual usually lives one level below a family anyway: in where one primitive lands or which bucket it links at. With <code>LEGAIA_DIAG_BATTLE_PRIMS=&lt;path&gt;</code> set, <code>play-window</code> keeps the CPU copy of every upload and writes each battle frame as one JSON line per primitive (<code>legaia_engine_system::prim_census</code>):</p>
+  <ul class="bullets">
+    <li>every mesh draw (the backdrop as <code>stage</code>; the ground grid, bodies and ghosts as <code>scene</code>; effect parts and pool billboards as <code>fx</code>) through its own view-projection and NCLIP word, a split quad folded back into one four-corner packet;</li>
+    <li>then every screen primitive (weapon-trail bands, ribbons, the Theeder fan);</li>
+    <li>per line the packet kind (<code>GT4s</code>: a semi-transparent Gouraud textured quad), CLUT, tpage, screen corners, first colour, draw and primitive index, and the entry it links at: the corners&rsquo; mean <code>SZ / 16</code>, taken as clip <code>w</code>, with the draw&rsquo;s <code>DRAW_ORDER_*</code> word beside it.</li>
+  </ul>
+<pre><code>LEGAIA_RC_CHILD_LOG=1 LEGAIA_DIAG_BATTLE_PRIMS=/tmp/f.jsonl \
+    scripts/ci/retail-compare.py --images --filter =LABEL --jobs 1
+scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
+  <p>The script walks both double-buffer records of the state&rsquo;s RAM (<code>0x8007BF30</code>, the walk <code>ot-raster.py</code> draws) and keeps the one more of whose packets pair. Packets pair inside a family by nearest corners after the frame&rsquo;s median offset; per family it reports both counts, the pairs&rsquo; offset and bucket difference, and the packets missing (retail only), extra (engine only) or moved, each with its draw and primitive index. The census&rsquo;s entry reads about four buckets nearer than retail&rsquo;s on bodies and effect parts alike, a constant of the <code>w</code> stand-in.</p>
+
   <h3 id="img-battle-diag">A battle frame is read against the state the child captured</h3>
   <p>A battle frame&rsquo;s residual is read against the state the child captured, not the one the headless seed scored. Three switches in a kept <code>cmd.sh</code> show it:</p>
   <div class="table-wrap">

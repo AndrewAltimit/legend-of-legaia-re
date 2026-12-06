@@ -80,7 +80,9 @@ code spans, since rustdoc cannot resolve a link into a dependent crate.
   unit on `World`).
 - **RAM + frame census** - `ram_map` (the registry of well-known PSX RAM
   cells the cheat applier targets) and `draw_census` (a per-draw census of a
-  host's frame keyed the way a retail display list is), and `gpu_draw_cost`
+  host's frame keyed the way a retail display list is), `prim_census` (a
+  battle frame's primitives one per packet, with the bucket each links at),
+  and `gpu_draw_cost`
   (what one frame's ordering table costs the PSX GPU to draw, in hblanks:
   the engine half of `scripts/mednafen/gpu_cost.py`). The codified
   save-state capture findings are `legaia_parity::capture_observations`.
