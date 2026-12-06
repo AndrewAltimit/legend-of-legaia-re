@@ -326,7 +326,7 @@ Answered questions: [settled battle / arts / level-up](re-settled-threads/battle
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| Why does Theeder's score not subtract out of its recording? | open (narrowed) | One held note of the score is keyed a vsync late against the notes keyed before and after it. Lost sequencer calcs cannot do that: a loss holds every later event alike, so it never shortens the gap between two notes. Grade `disassembly` + `capture`. | What holds one key-on a vsync with the score's clock unchanged: the unlocked writers of the key-on accumulator, and a mednafen state ahead of the cast ([write-up](#why-does-theeders-score-not-subtract-out-of-its-recording)). |
+| Why does Theeder's score not subtract out of its recording? | open (narrowed) | One held note of the score is keyed a vsync late against the notes keyed before and after it. Lost sequencer calcs cannot do that: a loss holds every later event alike, so it never shortens the gap between two notes. Grade `disassembly` + `capture`. | What holds one key-on a vsync with the score's clock unchanged, now that neither a lost calc nor an accumulator race can: a mednafen state ahead of the cast, run with that voice's KON and KOFF bits watched ([write-up](#why-does-theeders-score-not-subtract-out-of-its-recording)). |
 
 Answered questions: [settled audio](re-settled-threads/audio.md); falsified readings: [audio / sound driver](re-do-not-re-walk.md#audio--sound-driver).
 
@@ -396,12 +396,20 @@ lock (`0x800653D4..0x800653F0`) around its key-off `FUN_80067480`, whose read-mo
 key-on accumulator (`0x80067504..0x80067544`) would otherwise put a flushed note back for the next
 flush. Grade `disassembly` for the clock, `capture` for the gaps.
 
-**Next step.** The other read-modify-writes of the key-on accumulator `0x801CDB48`
-(`FUN_80066F4C` at `0x80067324..0x80067354`, the note-on `FUN_80067550` at `0x800679BC..0x800679FC`)
-and which of their callers run outside the lock: a write-back of a value read before a flush puts a
-flushed note's bit back, so the note keys again one flush later, which is the measured shape. Then a
-state from the mednafen battle that leads into `theeder_summon_mid_cast`, run with the accumulator
-watched, to catch it. The library holds no state of that fight before the cast.
+**No writer races the flush in a battle.** Every routine that read-modify-writes the key-on
+accumulator `0x801CDB48` runs under the calc's lock or inside the calc: the cue key-on `FUN_80065034`
+(holding it from `0x800650A4`) and its two calls, `FUN_80066F4C` and the note-on `FUN_80067550`; the
+release `FUN_800653C8`; and the sequencer's note-on `FUN_80066308` and the key-offs it reaches through
+`FUN_8006688C` and `FUN_800684CC`, all called from `FUN_80062F98`. The two that take no lock from the
+main loop are `SsSeqClose` (`FUN_80061D18`, which keys off through `FUN_800684CC`) and the all-voice
+reset `FUN_80064BD0` (from the executable reload `FUN_80017714` and the field overlays' dialogue
+paths), and neither runs across a cast whose score plays on. So the flushed note cannot have been put
+back by a stale write-back either. Grade `disassembly`.
+
+**Next step.** A state from the mednafen battle that leads into `theeder_summon_mid_cast`, run with
+that voice's KON and KOFF bits and its envelope watched per vsync: whether its note keyed once a vsync
+late or keyed on time and keyed again (a re-key looks the same at the state). The library holds no
+state of that fight before the cast.
 
 ## Title / boot / overlays
 

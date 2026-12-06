@@ -4996,9 +4996,14 @@ freeze and the end in, `cast` reads `0.997` at `+0.01` dB (from `0.994` at `-0.1
 
 Viguro's `-0.13` dB is not a missing voice either: second by second its `cast_core` reads `0.00` dB
 until the band's last arm, and retail's ring takes the three monsters' `0x18`, `0x18` and `0x27A` at
-`+1186`, `+1222` and `+1264` vsyncs where the engine pushes them at `+1188`, `+1224` and `+1266`. The
-offset is those three stacked cues' onsets, which read `1` to `2` dB over retail's at a correlation of
-`0.2` to `0.35`, so it is how the three voices of one id sum, not which cues sound. Grade `capture`.
+`+1186`, `+1222` and `+1264` vsyncs where the engine pushes them at `+1188`, `+1224` and `+1266`. Nor is
+it the voices. Cue `0x18` keys two voices (tones `4` and `5`), so three of them in one drain make six
+passes of the one-shot cursor over battle's four voices `23..=20`: the two voices the cursor visits
+twice keep their last pass ([one-shots descend from 23](../formats/sfx-table.md#voice-allocation-one-shots-descend-from-23-sustained-cues-ascend-from-7)),
+and two copies of each tone sound whatever the cursor's start. The port keys the same four
+(`SfxBank::play_entry`). Fitted at a free lag, the stacked onsets read `0.92`, `0.98` and `0.71` at the
+recording's level, all at about `1.9` vsyncs: the offset is the tail's time against the alignment the
+rest of the cast sets, not how the voices sum. Grade `capture` + `disassembly`.
 
 <a id="rages-frame-cost-parts-art-by-art"></a>
 **Rage's frame cost parts art by art.** On the engine's own clock Rage's `cast_core` reads `0.829`
