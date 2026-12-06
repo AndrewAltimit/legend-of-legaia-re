@@ -712,6 +712,18 @@ impl LegaiaRuntime {
         {
             return None;
         }
+        // The page stages a floor clip in mesh space
+        // (`play_battle_actor_floor_clips`), so a clipped body stays on the
+        // `f32` skin here; the native window places it and takes the clip
+        // into world space (`battle_draws::placed_clip`).
+        if legaia_engine_world_views::battle_draws::battle_actor_floor_clip(
+            &host.world,
+            a.actor_idx,
+        )
+        .is_some()
+        {
+            return None;
+        }
         let (pos, angles, scale) = legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
             &host.world,
             a.actor_idx,

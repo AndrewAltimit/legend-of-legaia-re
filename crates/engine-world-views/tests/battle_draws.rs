@@ -562,3 +562,27 @@ fn a_monster_ghost_draws_only_its_streams_channels() {
         Some(vec![true, false])
     );
 }
+
+/// A floor clip taken into a GTE-placed body's world space keeps the same
+/// corners: `m_e . (A v + b)` against the moved bounds is `m . v` against
+/// the mesh-space ones.
+#[test]
+fn a_placed_clip_keeps_the_mesh_space_corners() {
+    let clip = legaia_engine_effects::object_effect::MeshClip {
+        m: [0.25, -1.0, 0.5],
+        lo: -40.0,
+        hi: 12.0,
+    };
+    let model = glam::Mat4::from_scale(glam::Vec3::splat(1.0 / 16.0))
+        * glam::Mat4::from_translation(glam::Vec3::new(300.0, -20.0, -700.0))
+        * glam::Mat4::from_rotation_y(0.7)
+        * glam::Mat4::from_scale(glam::Vec3::new(1.5, -1.5, 1.5));
+    let placed = legaia_engine_world_views::battle_draws::placed_clip(clip, &model);
+    for v in [[10.0, 5.0, -3.0], [-80.0, 30.0, 12.0], [0.0, -60.0, 40.0]] {
+        let p = model.transform_point3(glam::Vec3::from(v));
+        let mesh = glam::Vec3::from(clip.m).dot(glam::Vec3::from(v));
+        let world = glam::Vec3::from(placed.m).dot(p);
+        assert!(((mesh - clip.lo) - (world - placed.lo)).abs() < 1e-3);
+        assert!(((mesh - clip.hi) - (world - placed.hi)).abs() < 1e-3);
+    }
+}

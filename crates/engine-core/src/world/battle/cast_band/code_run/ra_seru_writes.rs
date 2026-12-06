@@ -517,13 +517,13 @@ impl World {
     /// | `0x16` (`0x801F8318`) | pass | row restored, scale `0x1000` |
     ///
     /// The row's node radius `+0x58` is halved with the scale and restored
-    /// with it (`ra_seru_row_seat`). Not carried: the creature's object clip
-    /// (arm 4's pass raises its node's `+0x42 = 2` over object-effect row 1,
-    /// `[-0x400, 0, 0, -0x1E0, 0x7FFF]`, `0x801F6F00..0x801F6F2C`; arm 5's
-    /// drops it to the floor row, `0x801F7034`; arm 9's clears it,
-    /// `0x801F7468`) and its node scale `0x1800` (`0x801F6EF8`): carried
-    /// without the scale, the clip hid none of the creature on arm 5's last
-    /// pass and the clip path's edges cost arm 7.
+    /// with it (`ra_seru_row_seat`). The creature's object clip: arm 4's pass
+    /// raises its node's `+0x42 = 2` over object-effect row 1, turned `-0x400`
+    /// about `x` and kept from `-0x1E0` up (`0x801F6F00..0x801F6F2C`), in the
+    /// effect space its `0x1800` scale stretches; arm 5's drops it to the
+    /// floor row (`+0x42 = 1`, `0x801F7034`) and arm 9's clears it
+    /// (`0x801F7468`): the creature comes down through a wall it stands
+    /// behind.
     ///
     /// PORT: overlay_summon_meta_0932_801f6a34 (the row and creature rate stores)
     pub(in crate::world::battle::cast_band) fn apply_meta_writes(
@@ -539,6 +539,12 @@ impl World {
                 self.ra_seru_row_word(monster_count, 0, FLAG_PARKED);
             }
             (1, _) => self.ra_seru_row_word(monster_count, 0, FLAG_PARKED),
+            (4, true) => {
+                self.object_effect.write(1, [-0x400, 0, 0, -0x1E0, 0x7FFF]);
+                self.meta_creature_clip(creature, 2);
+            }
+            (5, true) => self.meta_creature_clip(creature, 1),
+            (9, true) => self.meta_creature_clip(creature, 0),
             (0xB, true) => self.ra_seru_row_word(monster_count, WORD_NEUTRAL, 0),
             // Arm 4 saved channels 14 and 16 of the creature's model table
             // (`0x801F6F5C..0x801F6F94`) and this pass stores the second into the
@@ -845,6 +851,16 @@ impl World {
                 a.battle.render_color = 0;
                 a.battle.render_flag = FLAG_PARKED;
             }
+        }
+    }
+
+    /// PROT 0932's store of its creature node's `+0x42`: `kind` `0` draws
+    /// it unclipped, `1` on the floor row, `2` on object-effect row 1.
+    fn meta_creature_clip(&mut self, creature: u8, kind: u16) {
+        self.casting.module_creature_clip_kind = kind;
+        self.casting.module_cam.creature_floor_clip = kind != 0;
+        if let Some(a) = self.actors.get_mut(usize::from(creature)) {
+            a.battle.floor_clip = kind != 0;
         }
     }
 

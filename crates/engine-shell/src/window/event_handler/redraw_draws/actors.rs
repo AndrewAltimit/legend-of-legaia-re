@@ -600,6 +600,19 @@ impl<'m> DrawCtx<'_, 'm> {
                             i,
                         )
                 {
+                    // A GTE-placed body's corners are world space, scaled
+                    // by the battle base matrix (`actor_cam` against
+                    // `cam`): the clip goes there through both.
+                    let c = if exact_body {
+                        legaia_engine_world_views::battle_draws::placed_clip(
+                            c,
+                            &(Mat4::from_scale(Vec3::splat(
+                                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+                            )) * model),
+                        )
+                    } else {
+                        c
+                    };
                     clip_marks.push((
                         draws.len(),
                         legaia_engine_render::DrawClip {
