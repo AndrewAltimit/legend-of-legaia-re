@@ -6031,6 +6031,26 @@ the step back is that table's last increment
 ([the Done arm's pass](#an-ease-out-camera-carries-its-history)); walked that way the
 four read `.904` / `.996` against the displayed buffer.
 
+Two things are left on the `koru_pre_*` frame, and neither is the camera's
+law. The backdrop pair's weight falls through the lag: Lightning Storm's latch
+`ctx[+0x243]` is down in the Done band, so the depth-cue pass takes `step << 6`
+off the weight each pass (`0x800506C4..0x80050714`), and the screen, two
+step-`3` passes back, drew `1280` where the RAM holds `896`. The child seats
+the weight the displayed frame drew (`RetailBattle::displayed_backdrop_cue`,
+`64` a vsync of the two lagging passes added back), and a sweep of the weight
+peaks there (`704` / `896` / `1088` / `1280` / `1472` read `.953` / `.976` /
+`.985` / `.991` / `.988`); the three stills read `.991`.
+
+The rest is which root the case-7 walk takes. Of the two increments
+`G - 6 * ceil(G / 12)` admits, the walk takes the smaller; on the upper root
+for pitch, yaw, depth and focus z the stills read `1.000` (mean error `10.3`
+to `4.7`), and the film's held pass (pitch `4058` on the table `{5, 0}`, depth
+`5995`) is that root, while its TR x `-113` is the lower one.
+`cort_evolved_card_pre_doomsday` reads best on the lower root of every
+component (`1.000`, mean error `3.2`, against `.996` / `6.9` on the upper). The
+held pass's gap is set by every case-7 pass before it, which the RAM does not
+keep, so neither root is a law: a capture's own film is the only witness.
+
 A frame near neither buffer is not cleared by this test, and a seat the child
 already took back reads closer to the displayed one by construction, so only a
 large margin in the other buffer's favour carries weight.
