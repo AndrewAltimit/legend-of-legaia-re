@@ -169,6 +169,7 @@ Flags worth knowing:
 | `LEGAIA_FILM_COST_RING=e0,..,e15;cursor` (engine child) | The recording state's frame-cost ring, which the driver reads off the state for a film no `LEGAIA_BATTLE_COST_RING` seeds; under `LEGAIA_LEADIN_TABLE_COST` the film's opening pass is priced again on the census from it. A `--physical` film whose save stands on a frame boundary takes it with the cursor a push back ([below](#a-save-on-a-frame-boundary)). A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
 | `LEGAIA_FILM_COIN=coin@vsync,..` (engine child) | The attack camera's track coin `ctx[+0x26D]` through the recording, dealt from the gate on a film no `--strike-deal` carries; the driver sets it whenever the recording has the `coin` column ([the track coin](#the-track-coin-on-a-film)). A harness seat |
 | `LEGAIA_FILM_YAW=<counter>` (engine child) | A `--physical` film's action yaw counter `ctx[+0x6DA]`, read off the state and stood on the camera at the gate (`--no-state-yaw` leaves the replay's own) ([the yaw counter](#the-yaw-counter-on-a-physical-film)). A harness seat |
+| `LEGAIA_DIAG_FILM_APPROACH=<attack>,<guard>` (engine child) | A `--physical` film's block-roll approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]`, read off the state and stood on the battle at the gate (`--no-state-approach` leaves the replay's own) ([the approach terms](#the-approach-terms-on-a-physical-film)). A harness seat |
 | `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (engine child, from the still) | The state's ring, which the gate seats after its own pass has pushed; the driver adds the push of the frame the state was saved inside, read off the recording (its first frame-counter bump past the state's, `0x8007B798`, and that row's `cost`), since the seat overwrote the engine's gate push and every entry aged out a pass after retail's: Ironhead's step fell `3` to `2` a pass late and its clip cursors ran `8` short to the Super commit (`.884` to `.909`). A harness seat |
 | `LEGAIA_LEADIN_SPAN_LAW=1` (engine child) | Engine: run the replay's lead-in on the default one-vsync overrun and raise the span law where the film starts, the same hold for the law's longer frames: under the law in the lead-in `battle_korb2_warhalf_strike`'s replay won its fight in round 3 and never met its gate, as Gilium, Slippery and Topaz did. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
 | `--rand-track` | Engine: seat every module-band pass on the `rand()` word retail's frame before it ended on (`LEGAIA_CAST_RAND_TRACK`, [below](#the-rand-stream)). A harness seat |
@@ -1768,6 +1769,23 @@ The driver reads the counter off the state's RAM and the engine stands it on the
 when the gate opens (`LEGAIA_FILM_YAW`), beside the state's `rand()` word. Scythe Wind
 reads `.953` to `.982` and V-Windhash `.933` to `.961`; of the set's other `--physical`
 films none falls by more than `.001` and none rises by more than `.004`. A harness seat.
+
+### The approach terms on a physical film
+
+The first hit's block roll (`FUN_801EC3E4`, `0x801EC5E4..0x801EC64C`) reads the two
+approach terms the action SM wrote on the way in: state `0x14` stores `ctx[+0x6D2]` from
+the attacker's and target's facings, and every walking pass of state `0x19` adds its
+step to `ctx[+0x6D4]`. A replay that walked in on other passes carries other words.
+`battle_map01_gobu_gobu_strike` holds `120` / `42` where the replay reached the gate on
+`100` / `44`; on the same seed and stat words retail's roll blocks (`173` against
+`208`) and the replay's landed. The landed hit spent Vahn's single HP, the second hit
+skipped its block pair (the roll's `damage < HP` gate at `0x801EC5D0`), and the stream
+ran a draw ahead from there: Vahn's shout drew take `0x10E` for retail's `0x10F` (the
+anim cue's coin flip), an `81`-vsync clip for a `150` one, and the results hold ran on
+lighter frames. The driver reads both words off the state's RAM and the engine stands
+them on the battle when the gate opens (`LEGAIA_DIAG_FILM_APPROACH`). `map01_gobu_wipe`
+reads `1.000` (from `.982`) with all twelve cues and both `rand()` streams agreeing from
+the end gate on; no film of the gate set falls. A harness seat.
 
 ### The body pairs and the voice line at a physical film's gate
 
@@ -3568,7 +3586,7 @@ What the set reads (PCSX-Redux, lengths in vsyncs):
 |---|---|---|---|
 | stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.83` to `1.000` |
 | load hold | `52` to `54`, `54` and `57` at three | the same, film for film | `.83` to `1.000` |
-| results hold | `255` to `257` (`267` on the wipe) | the same on every win (`259` on the wipe) | `.917` to `1.000` |
+| results hold | `255` to `257` (`267` on the wipe) | the same on every win (`268` on the wipe) | `.917` to `1.000` |
 | exit fade | `65` / `66` | `66` | `.860` to `1.000` |
 | escape exit | `195` | `195` | `.919` |
 | return load | `281` to `429` (`442` to the wipe's title) | within `3` on every scene, `0` or `1` on all but `gaza2` (`2`) and `rugi` (`3`) | black |
@@ -3598,9 +3616,10 @@ the engine child's scene with the state's: the child loads the scene fresh, so
 a scene variant a story flag picks (`rugi`'s floor), the player's facing and a
 cutscene's camera can be the child's own. The wipe film's first strike is
 blocked on retail (`blocks.csv` of a `--hit-trace` recording: `173` against
-`208`) and lands on a replay whose `rand()` stream has left retail's by then,
-so its first cue pair reads `81` + `12` against `85` + `6`: the block roll's
-word, not a wrong voice. A film
+`208`), and the replay blocks it too once the gate stands the state's
+[approach terms](#the-approach-terms-on-a-physical-film). The wipe's results
+hold reads a vsync over retail's: the shout clip's stop watch ends its heavy
+frames a vsync early. A film
 that starts on a granted flee (`--run-away`) has no strike to pair its cues on,
 and its cue score is not meaningful.
 

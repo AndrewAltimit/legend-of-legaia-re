@@ -290,6 +290,7 @@ The step byte is read again after the SM (`0x800470D0`), so the SM pass that end
 
 - **Victory** (`0`) walks the jump table at `0x800152FC` as `0 -> 2 -> 4 -> 5` while the hero's `monster.snd` voice clip (slot 7) and PROT 0889 (the level-up jingle bank, slot 11) stream in, with the pose actor framed at `FUN_801D5854(seat, 8)`.
 - **Party wipe** (`5`) lands on phase 5 at once with `DAT_8007BD60 & 0x80` clear, which selects the annihilated arm: the same `0x100` hold and fade, every seat below the party count floored at 1 HP on the fade frame, unconditionally (`0x8004FB94..0x8004FBA4`, with the roster record's HP / MP written beside it - so a scripted loss returns to the field standing). The win arm's floor (`0x8004F390`) touches only a seat at 0 HP. The arm's framing is [the wipe's own](#the-wipe-frames-the-killing-monster).
+  The arm opens on the signal's own pass and counts that pass: it zeroes the hold `gp+0xA54` (`0x8004F910`) and adds the frame step on the same pass (`0x8004F9DC..0x8004F9F8`), as the win arm does, so a recording reads the hold at the step on the results hold's first vsync (`map01_gobu_wipe`: `4`).
 - **Escape** runs the `0x67` arm: no results, the phase halfword counts up from the fade the SM's `0x66` teardown spawned, same `0x43` gate.
 
 Victory timeline, measured on `rim_elm_gimard_victory` under PCSX-Redux (`scripts/pcsx-redux/autorun_victory_timeline.lua`):
