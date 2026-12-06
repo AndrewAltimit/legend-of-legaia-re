@@ -305,14 +305,20 @@ fn pcsx_quad_rejected(a0: vec2<f32>, a1: vec2<f32>, a2: vec2<f32>, a3: vec2<f32>
     return p3.y < 0.0 && (p1.y - p3.y > Y || p2.y - p3.y > Y);
 }
 
+// The `SXY` the GPU receives (`prim_near_reject::gte_screen_offset`): `IR1`
+// / `IR2` saturate before the divide, `SZ` to `0..=0xFFFF`, then the capped
+// divide and `SX` / `SY`.
 fn prim_sxy(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32, h: f32) -> vec2<f32> {
     let cl = m * vec4<f32>(c, 1.0);
-    let d = max(max(cl.w * sz_per_w, 0.0), h * 0.5);
     let half = vec2<f32>(160.0, 120.0);
-    // `off` is Y up; `SY` saturates on the screen's own Y-down axis.
-    let off = cl.xy * half * sz_per_w / d;
-    let sx = clamp(half.x + off.x, -1024.0, 1023.0);
-    let sy = clamp(half.y - off.y, -1024.0, 1023.0);
+    let ir = clamp(
+        vec2<f32>(cl.x * half.x, -(cl.y - GTE_OFY_BIAS * cl.w) * half.y) * sz_per_w / h,
+        vec2<f32>(-32768.0),
+        vec2<f32>(32767.0),
+    );
+    let d = max(clamp(cl.w * sz_per_w, 0.0, 65535.0), h * 0.5);
+    let sx = clamp(half.x + h * ir.x / d, -1024.0, 1023.0);
+    let sy = clamp(half.y - GTE_OFY_BIAS * half.y + h * ir.y / d, -1024.0, 1023.0);
     return vec2<f32>(sx - half.x, half.y - sy);
 }
 

@@ -2835,6 +2835,21 @@ the battle camera's `H = 256`, the field camera's own `_DAT_8007B6F4`, riding
 the parameters' enable lane). A split quad is dropped only when both halves
 exceed the limit.
 
+The limit reads the corners the GTE wrote, so the span test takes them through
+the GTE's register limits first (`prim_near_reject::gte_screen_offset`): `IR1` /
+`IR2` saturated to `-0x8000..=0x7FFF` and `SZ` to `0..=0xFFFF` ahead of the
+divide, then `SX` / `SY`. A corner far above the eye is pulled down by the `IR2`
+cap, and the primitive it tops can pass a limit its unsaturated projection would
+fail. `vozz`'s backdrop trunks are the case (`POLY_GT4`, CLUT `0x77C2`, `10349`
+units tall): on `battle_vozz_viguro_thunder_break_mid_cast` the nearest trunk's
+top stands at `IR2 = -40216`, which unsaturated would put it `527` rows over its
+foot, past both the console's limit and PCSX-Redux's. The GTE writes `-0x8000`
+and the corner lands at `y = -303`, `432` rows up, and both GPUs draw it: retail's
+tables hold it at `-278` and `-280` on the RAM's two poses. Read unsaturated, the
+port dropped the trunk (`image` `.987` to `1.000`; `battle_vozz_viguro_strike`
+`.983` to `.999`). Grade `disassembly` (the GTE's limits, the GPU's) + `capture`
+(the tables).
+
 A PCSX-Redux capture runs its own limit instead, which drops both more and
 less than the console's. Its software GPU measures a corner pair only from a
 corner whose coordinate is negative (`SoftRenderer::checkCoord3` /

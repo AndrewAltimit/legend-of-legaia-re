@@ -374,14 +374,19 @@ int primSz(mat4 m, vec3 c, float szPerW) {
   return clamp(int(floor(w * szPerW + 0.015625)), 0, 0xFFFF);
 }
 
+/* The SXY the GPU receives (prim_near_reject::gte_screen_offset): IR1 / IR2
+ * saturate before the divide, SZ to 0..0xFFFF, then the capped divide and
+ * SX / SY. The polygon-size limit reads these, not the eye-space projection. */
 vec2 primSxy(mat4 m, vec3 c) {
   vec4 cl = m * vec4(c, 1.0);
-  float d = max(max(cl.w * u_prim_near.y, 0.0), u_prim_near.x * 0.5);
+  float h = u_prim_near.x;
+  float s = u_prim_near.y;
   vec2 half_ = vec2(160.0, 120.0);
-  vec2 off = cl.xy * half_ * u_prim_near.y / d;
-  /* off is Y up; SY saturates on the screen's own Y-down axis. */
-  float sx = clamp(half_.x + off.x, -1024.0, 1023.0);
-  float sy = clamp(half_.y - off.y, -1024.0, 1023.0);
+  vec2 ir = clamp(vec2(cl.x * half_.x, -(cl.y - 0.05 * cl.w) * half_.y) * s / h,
+                  vec2(-32768.0), vec2(32767.0));
+  float d = max(clamp(cl.w * s, 0.0, 65535.0), h * 0.5);
+  float sx = clamp(half_.x + h * ir.x / d, -1024.0, 1023.0);
+  float sy = clamp(half_.y - 0.05 * half_.y + h * ir.y / d, -1024.0, 1023.0);
   return vec2(sx - half_.x, half_.y - sy);
 }
 
