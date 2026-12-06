@@ -65,6 +65,7 @@ mod inflight_seeds;
 mod part_rate_history;
 mod popup_cells;
 mod spirit_gauge;
+mod walker_tasks;
 pub use inflight_seeds::UndriftActing;
 pub(crate) mod ram_read;
 mod scoring;

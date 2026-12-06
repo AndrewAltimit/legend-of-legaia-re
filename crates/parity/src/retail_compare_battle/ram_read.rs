@@ -1247,6 +1247,13 @@ impl RetailBattle {
             // The older reading keeps the largest increment's own divisor (the
             // cast-effect shot's is not case 6's `0xC`).
             let confirmed = older.is_none() && steps != [frame_step(ram); 2];
+            // The walker tasks' chain walks the whole display lag, across
+            // whatever tables its passes ran (`walker_tasks`).
+            let lag_steps: Vec<u8> = (0..usize::from(
+                results_passes_back(ram, ctx, DISPLAY_LAG_PASSES).unwrap_or(DISPLAY_LAG_PASSES),
+            ))
+                .map(|n| steps.get(n).copied().unwrap_or(frame_step(ram)))
+                .collect();
             let steps: Vec<u8> = (0..usize::from(passes))
                 .map(|n| steps.get(n).copied().unwrap_or(frame_step(ram)))
                 .collect();
@@ -1423,6 +1430,17 @@ impl RetailBattle {
                     shown.yaw = (shown.yaw - (vsyncs * rate) as f32).rem_euclid(4096.0);
                 }
             }
+            // Where the walker tasks the pool still holds chain back across
+            // the display lag, they name the pose on screen outright, and the
+            // ease law's roots and endpoint shifts stand aside.
+            let chained = std::env::var_os("LEGAIA_DIAG_S12_NO_WALKER_TASKS")
+                .is_none()
+                .then(|| walker_tasks::displayed_pose_over(ram, ctx, &lag_steps, shown))
+                .flatten();
+            if let Some(p) = chained {
+                shown = p;
+            }
+            let chained = chained.is_some();
             let mut further_steps = steps.clone();
             further_steps.push(steps.last().copied().unwrap_or(frame_step(ram)));
             let further_vsyncs = further_steps.iter().map(|&s| u32::from(s.max(1))).sum();
@@ -1436,7 +1454,7 @@ impl RetailBattle {
             );
             // The second root only where the shown pose is the plain walk's
             // own (no later rule moved it).
-            let alt = displayed_alt.filter(|_| shown == plain_walk(&steps, false).0);
+            let alt = displayed_alt.filter(|_| !chained && shown == plain_walk(&steps, false).0);
             (shown, ghost, alt, walk_entry_poses(ram, ctx, &steps))
         };
         Ok(Self {

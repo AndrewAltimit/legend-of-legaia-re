@@ -4297,3 +4297,139 @@ fn a_spell_close_up_walks_its_accumulator_back() {
         None
     );
 }
+
+/// One walker task in pool slot `slot`: the table copy at `+0x80`, the
+/// angles' arcs at `+0x24`, the tick and table pointer, the flags.
+fn put_walker_task(
+    ram: &mut [u8],
+    ctx: u32,
+    slot: u32,
+    freed: bool,
+    recs: [(i16, i16); 9],
+    arcs: [u16; 3],
+) {
+    let at = 0x8007_C5AC + slot * 0xD8;
+    put32(ram, at + 0x0C, 0x8002_149C);
+    put32(ram, at + 0x10, if freed { 0x0200_0008 } else { 0 });
+    put32(ram, at + 0x4C, ctx + camera_align::TWEEN_TABLE);
+    for (k, (inc, end)) in recs.into_iter().enumerate() {
+        put16(ram, at + 0x80 + k as u32 * 4, inc as u16);
+        put16(ram, at + 0x82 + k as u32 * 4, end as u16);
+    }
+    for (k, a) in arcs.into_iter().enumerate() {
+        put16(ram, at + 0x24 + k as u32 * 2, a);
+    }
+}
+
+/// `battle_kor_shade_strike`: the live task closes yaw `1768` on `783` by
+/// `110` (arc `985`), so it set out from `2098`; the freed task that left the
+/// yaw there chased `759` by `150` (arc `1339`) and set out from `2548`,
+/// where the task before it had landed the swing's framing. The ease law's
+/// lower root read `2539`; a sweep of the displayed yaw reads best on
+/// `2547..=2549`. A stale task of another table, and one of the same table
+/// whose yaw stands elsewhere, take no part.
+#[test]
+fn the_walker_tasks_name_the_displayed_pose() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let table = |recs: [(i16, i16); 9]| recs;
+    let live = table([
+        (0, 128),
+        (-110, 783),
+        (0, 0),
+        (0, 0),
+        (0, 1024),
+        (0, 4915),
+        (2, -9),
+        (0, 0),
+        (10, -52),
+    ]);
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B790, 128);
+    put16(&mut ram, 0x8007_B792, 1768);
+    put32(&mut ram, 0x8008_40BC, 1024);
+    put32(&mut ram, 0x8008_40C0, 4915);
+    put32(&mut ram, 0x8008_9118, (-23i32) as u32);
+    put32(&mut ram, 0x8008_9120, (-135i32) as u32);
+    put_walker_task(&mut ram, ctx, 60, false, live, [0, 985, 0]);
+    let older = |yaw: (i16, i16), fx: (i16, i16), fz: (i16, i16)| {
+        table([
+            (0, 128),
+            yaw,
+            (0, 0),
+            (0, 0),
+            (0, 1024),
+            (0, 4915),
+            fx,
+            (0, 0),
+            fz,
+        ])
+    };
+    put_walker_task(
+        &mut ram,
+        ctx,
+        50,
+        true,
+        older((-150, 759), (3, -12), (14, -45)),
+        [0, 1339, 0],
+    );
+    put_walker_task(
+        &mut ram,
+        ctx,
+        70,
+        true,
+        older((1, 2548), (-1, -38), (2, -190)),
+        [0, 0, 0],
+    );
+    put_walker_task(
+        &mut ram,
+        ctx,
+        80,
+        true,
+        older((-150, 700), (3, -12), (14, -45)),
+        [0, 1339, 0],
+    );
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]).expect("a chain");
+    assert_eq!(
+        pose,
+        [
+            Some(128),
+            Some(2548),
+            None,
+            Some(0),
+            Some(1024),
+            Some(4915),
+            Some(-38),
+            Some(0),
+            Some(-207)
+        ]
+    );
+    // One pass back stands where the freed task left it.
+    let one = walker_tasks::displayed_raw_pose(&ram, ctx, &[3]).expect("a chain");
+    assert_eq!(
+        (one[1], one[6], one[8]),
+        (Some(2098), Some(-29), Some(-165))
+    );
+    // With the older task's slot handed out, the oldest pass comes off the
+    // freed task's own arc on the history's step: the same pose.
+    put32(&mut ram, 0x8007_C5AC + 70 * 0xD8 + 0x0C, 0);
+    assert_eq!(
+        walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]),
+        Some(pose)
+    );
+    // A second task that meets the live one breaks the chain.
+    put_walker_task(
+        &mut ram,
+        ctx,
+        90,
+        true,
+        older((-149, 760), (3, -12), (14, -45)),
+        [0, 1338, 0],
+    );
+    assert_eq!(walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]), None);
+}
