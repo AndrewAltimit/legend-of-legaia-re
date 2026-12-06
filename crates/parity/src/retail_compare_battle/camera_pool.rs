@@ -77,6 +77,40 @@ pub(super) fn newest_table_by_ground(ram: &[u8], ctx: u32) -> Option<u32> {
     (fits.len() == 1).then(|| fits[0])
 }
 
+/// The older ordering table's floor quads: the table beside the one whose
+/// floor fits the RAM's live pose, when exactly one does. That table drew
+/// the pass before the RAM's, so its floor names the pose that pass stood on
+/// ([`RetailBattle::retake_turning_pose`] reads a one-frame shot's unsigned
+/// steps against it). `None` under the same conditions as
+/// [`newest_table_by_ground`].
+pub(super) fn older_ground_quads(ram: &[u8], ctx: u32) -> Option<Vec<FloorQuad>> {
+    let newest = newest_table_by_ground(ram, ctx)?;
+    let mut older = ground_tables_at(ram)
+        .into_iter()
+        .filter(|(start, _)| *start != newest);
+    let (_, quads) = older.next()?;
+    older.next().is_none().then_some(quads)
+}
+
+/// [`ground_error`] for the shot retake: how far `pose` stands from the
+/// floor a table drew.
+pub(super) fn floor_fit(pose: &BattleCamPose, quads: &[FloorQuad]) -> f32 {
+    ground_error(pose, quads)
+}
+
+/// The floor quads a table drawn at `pose` holds: the projected lattice,
+/// rounded to the screen, four corners at a time.
+#[cfg(test)]
+pub(super) fn floor_table_at(pose: &BattleCamPose) -> Vec<FloorQuad> {
+    let pts: Vec<(i16, i16)> = project_lattice(pose)
+        .into_iter()
+        .filter(|&(x, y)| (0.0..320.0).contains(&x) && (0.0..240.0).contains(&y))
+        .map(|(x, y)| (x.round() as i16, y.round() as i16))
+        .collect();
+    let (quads, _) = pts.as_chunks::<4>();
+    quads.to_vec()
+}
+
 /// The floor lattice projected under `pose`, screen pixels over 320 x 240.
 fn project_lattice(pose: &BattleCamPose) -> Vec<(f32, f32)> {
     let m = battle_vp(pose, BATTLE_WORLD_SCALE, 4.0 / 3.0);
@@ -200,13 +234,7 @@ mod tests {
     /// The floor quads a table drawn at `pose` holds: the projected lattice,
     /// rounded to the screen, four corners at a time.
     fn table_at(pose: &BattleCamPose) -> Vec<FloorQuad> {
-        let pts: Vec<(i16, i16)> = project_lattice(pose)
-            .into_iter()
-            .filter(|&(x, y)| (0.0..320.0).contains(&x) && (0.0..240.0).contains(&y))
-            .map(|(x, y)| (x.round() as i16, y.round() as i16))
-            .collect();
-        let (quads, _) = pts.as_chunks::<4>();
-        quads.to_vec()
+        floor_table_at(pose)
     }
 
     fn pose(yaw: f32, focus_z: f32) -> BattleCamPose {

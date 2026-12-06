@@ -599,6 +599,10 @@ pub struct RetailBattle {
     /// ([`retail_cam_tween`]'s order): a one-frame shot's step is the whole
     /// gap it closed, so it names the pose the pass before stood on.
     pub cam_tween_steps: [u16; 9],
+    /// The older ordering table's floor quads, the pass before the RAM's
+    /// (`camera_pool::older_ground_quads`); `None` without two floor tables
+    /// or when the live pose names neither.
+    pub older_floor: Option<Vec<camera_pool::FloorQuad>>,
     /// Retail's camera and endpoints at the cast's own `0x0A`, off the
     /// capture's pre-cast state (`RetailObs::seat_cast_start`); `None`
     /// without one.

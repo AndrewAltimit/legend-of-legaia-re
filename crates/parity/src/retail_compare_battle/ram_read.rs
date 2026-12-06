@@ -1563,6 +1563,7 @@ impl RetailBattle {
             cam_tween_steps: std::array::from_fn(|k| {
                 game_anchors::u16_at(ram, ctx + TWEEN_TABLE + k as u32 * 4)
             }),
+            older_floor: super::camera_pool::older_ground_quads(ram, ctx),
             turn_cursor: game_anchors::u8_at(ram, ctx + 0x1A),
             round: game_anchors::u8_at(ram, ctx + 0x28A),
             ambient_word: game_anchors::u8_at(ram, 0x8007_B7B0),

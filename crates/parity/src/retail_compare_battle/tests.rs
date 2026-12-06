@@ -3035,6 +3035,25 @@ fn a_turning_shot_walks_its_yaw_back_onto_the_framing_it_replaced() {
         (p.pitch, p.yaw, p.tr, p.focus),
         (7.0, 3757.0, [0.0, 1271.0, 4772.0], [492.0, 0.0, 802.0])
     );
+    // An older table drawn on the pass before, under the shot's depth,
+    // keeps the walk coming up from below.
+    let pass_before = |tr_z: f32| legaia_engine_camera::projection::BattleCamPose {
+        pitch: 3.0,
+        yaw: 3825.0,
+        tr: [0.0, 1275.0, tr_z],
+        focus: [484.0, 0.0, 882.0],
+        roll: 0.0,
+    };
+    b.older_floor = Some(super::camera_pool::floor_table_at(&pass_before(4836.0)));
+    assert_eq!(b.retake_turning_pose().expect("a pose").tr[2], 4772.0);
+    // `battle_jou_aluru_v3_aluru_cannon_mid_cast`'s shape: the older table
+    // stands past the shot's depth, so the walk came down from a far framing.
+    b.older_floor = Some(super::camera_pool::floor_table_at(&pass_before(4994.0)));
+    assert_eq!(
+        b.retake_turning_pose().expect("a pose").tr[2],
+        4915.0 + 143.0
+    );
+    b.older_floor = None;
     // A round's first action walks off the far framing: no earlier seat.
     b.turn_cursor = 0;
     assert!(b.retake_turning_pose().is_none());

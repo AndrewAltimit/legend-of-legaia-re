@@ -506,7 +506,10 @@ impl RetailBattle {
         // TR z and the focus: from the framing of the action before.
         let [fx, fz] = live_pair(live.focus);
         let (sx, sz) = self.previous_actor_bearing([fx, fz], [fx_step, fz_step])?;
-        let tr_z = end.tr[2] as i32 - stale_pass_gap(trz_step, s1, s2);
+        // TR z: the side the older table's floor stands on, below the shot
+        // where no floor names it.
+        let tr_z_sign = self.turning_tr_z_sign(yaw_n1, [fx, fz], (sx, sz));
+        let tr_z = end.tr[2] as i32 + tr_z_sign * stale_pass_gap(trz_step, s1, s2);
         Some(legaia_engine_camera::projection::BattleCamPose {
             pitch: pitch.rem_euclid(4096) as f32,
             yaw: yaw as f32,
@@ -518,6 +521,55 @@ impl RetailBattle {
             ],
             roll: 0.0,
         })
+    }
+
+    /// The sign of the TR z step a turning shot closed: which side of the
+    /// shot the pass before it (`N - 1`) stood on. The table's steps are
+    /// unsigned, and case 6 reaches the shot's depth from whichever side the
+    /// earlier actor's framing left it: `battle_korb2_aluru_cannon_mid_cast`'s
+    /// walk comes up from a party Spirit's `0x800` depth (TR z `4836` under
+    /// the shot's `4915`), `battle_jou_aluru_v3_aluru_cannon_mid_cast`'s comes
+    /// down from a far framing (`5036`). The older ordering table drew that
+    /// pass, so its floor says which ([`Self::older_floor`]): each sign's
+    /// `N - 1` pose is scored against it. Below the shot where no floor
+    /// table names the pass.
+    fn turning_tr_z_sign(&self, yaw_n1: u16, focus: [i32; 2], signs: (i32, i32)) -> i32 {
+        let Some(floor) = self.older_floor.as_deref() else {
+            return -1;
+        };
+        let (live, end) = self.cam_tween;
+        let [pitch_step, _, _, _, try_step, trz_step, fx_step, _, fz_step] =
+            self.cam_tween_steps.map(i32::from);
+        let nearer = |shot_end: i32, step: i32, end6: i32| {
+            let (a, b) = (shot_end + step, shot_end - step);
+            if (a - end6).abs() <= (b - end6).abs() {
+                a
+            } else {
+                b
+            }
+        };
+        let pitch = match end.pitch as i32 & 0xFFF {
+            a if a >= 0x800 => a - 0x1000,
+            a => a,
+        };
+        let tr_y6 = legaia_engine_battle_vm::battle_cam_script::ACTION_TR_Y as i32;
+        let pass_before = |sign: i32| legaia_engine_camera::projection::BattleCamPose {
+            pitch: nearer(pitch, pitch_step, 0).rem_euclid(4096) as f32,
+            yaw: f32::from(yaw_n1),
+            tr: [
+                0.0,
+                nearer(end.tr[1] as i32, try_step, tr_y6) as f32,
+                (end.tr[2] as i32 + sign * trz_step) as f32,
+            ],
+            focus: [
+                (focus[0] + signs.0 * fx_step) as f32,
+                live.focus[1],
+                (focus[1] + signs.1 * fz_step) as f32,
+            ],
+            roll: 0.0,
+        };
+        let fit = |sign: i32| super::camera_pool::floor_fit(&pass_before(sign), floor);
+        if fit(1) < fit(-1) { 1 } else { -1 }
     }
 
     /// The signs `(x, z)` from `focus` towards the earlier actor of this round
