@@ -212,6 +212,7 @@
     <li><strong>Everything runs on one thread.</strong> The engine, the drawing and the audio pump share the page's main thread, so a slow machine steps its quality down to hold the frame rate and a long stall can be heard. The window's audio has its own thread.</li>
     <li><strong>Saves live in this browser.</strong> The card rack is browser storage; export a save to keep it or to carry it to the window, which loads the same file.</li>
     <li><strong>It cannot host a room or watch a folder.</strong> It joins rooms a window or a relay hosts, and reloads a pack from its library rather than from a folder as it changes.</li>
+    <li><strong>No DLSS, and temporal AA does not upscale.</strong> A browser has no NVIDIA NGX, and the page draws every 3D pass at its canvas size, so the window's <em>Upscale quality</em> row has no twin; the <em>Resolution</em> row and the quality step-down cover a slow GPU instead.</li>
   </ul>
 </section>
 

@@ -1347,6 +1347,10 @@ are the differences a browser imposes, not ones that are waiting on work:
   to keep it or to carry it to the window, which loads the same file.
 - **It cannot host a room or watch a folder.** It joins rooms a window or a relay
   hosts, and reloads a pack from its library rather than from a folder as it changes.
+- **No DLSS, and temporal AA does not upscale.** A browser has no NVIDIA NGX, and
+  the page draws every 3D pass at its canvas size, so the window's *Upscale
+  quality* row has no twin; the *Resolution* row and the quality step-down cover
+  a slow GPU instead.
 
 ## 11. Playing an expansion pack
 
