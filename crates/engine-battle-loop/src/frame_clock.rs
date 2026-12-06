@@ -1186,24 +1186,59 @@ pub fn battle_bundle_attach_cost(bundle: usize) -> Option<u16> {
     Some(hblanks as u16 + SOUND_ATTACH_OVERHEAD_HBLANKS as u16)
 }
 
+/// PCSX-Redux cycles the tile shatter's per-record emitter `FUN_801D0E54`
+/// spends on a record it draws: its ten-primitive object build (`1013`) and
+/// the dispatcher `FUN_80043390` over it (`1336`). The retail interpreter
+/// (`crates/retail-exec`) reads `2343..2350` a drawn record on every step-`1`
+/// frame of a walked `noaru` fight's shatter; the early frames, whose records
+/// still face the camera flat, link more faces and read `2500..2700`.
+pub const SHATTER_TILE_DRAWN_CYCLES: u32 = 2349;
+
+/// PCSX-Redux cycles `FUN_801D0E54` spends on a retired record: the progress
+/// gate (`slti v0,v0,0x1000` at `0x801D0E84`) and the epilogue, `48` on
+/// every retired record the interpreter walked.
+pub const SHATTER_TILE_RETIRED_CYCLES: u32 = 48;
+
+/// Records the shatter walks a frame (`FUN_801D0D24`, `0x100` at `0x5C`).
+pub const SHATTER_TILE_RECORDS: u32 = 256;
+
+/// Hblanks of an intro frame beside its style's emitter on a step of `1`: the
+/// frame driver, the transition tick and the tile walk's own loop. The retail
+/// interpreter reads `53.7..54.9` over every step-`1` frame of the walked
+/// `noaru` fight's shatter (the frame's ring entry less its records).
+pub const INTRO_FRAME_BASE_HBLANKS: u32 = 54;
+
+/// The tile shatter's own work on its completion frame, from the records
+/// that frame's walk still draws (`render-kernels`
+/// `battle_intro_tiles::shatter_live_at_completion`): the frame's base, each
+/// record at its emitter's cost, and the vblank interrupt the frame's work
+/// spans ([`crate::derived_cost::VBLANK_IRQ_CYCLES`]: the interpreter takes
+/// none). The walked `noaru` fight's `35` records read `109` (PCSX-Redux's
+/// frame less its attach: `106`).
+pub fn shatter_completion_work(drawn: u16) -> u16 {
+    use crate::derived_cost::{VBLANK_IRQ_CYCLES, hblanks};
+    let drawn = u32::from(drawn).min(SHATTER_TILE_RECORDS);
+    let records = u64::from(drawn * SHATTER_TILE_DRAWN_CYCLES)
+        + u64::from((SHATTER_TILE_RECORDS - drawn) * SHATTER_TILE_RETIRED_CYCLES)
+        + u64::from(VBLANK_IRQ_CYCLES);
+    (u64::from(INTRO_FRAME_BASE_HBLANKS) + hblanks(records)) as u16
+}
+
 /// The intro's own work on its completion frame, by style (`DAT_801D2460`)
-/// and sub-style (`DAT_801D2464`), beside the attach: the completion frame's
-/// measured time less the attach ([`battle_bundle_attach_cost`]) on the
-/// PCSX-Redux walk films. The tile shatter's sub-styles `0` / `1` read `106`,
-/// `110` and `112` over three walked random fights (`noaru`, `karisto`,
-/// `map01`), its sub-style `2` reads `217` over `rim_elm_queen_bee_battle`
-/// (sound set `4`), and the spin-up's at least `543` over
-/// `vozz_genesis_tree_songi` (its frame clamps; its last whole intro frame
-/// reads `575`). These are measurements of one film a class beside the
-/// shatter's three, not a price of the emitters' work: each shatter film's
-/// completion work stands within a few hblanks of its last whole intro frame,
-/// the queen bee's `39` over its `178`. The scatter, the curtain and the
-/// swirl have no filmed opening and price nothing.
-pub const fn intro_completion_work(style: u8, sub_style: u8) -> Option<u16> {
-    match (style, sub_style) {
-        (2, 0 | 1) => Some(109),
-        (2, 2) => Some(217),
-        (1, _) => Some(575),
+/// and sub-style (`DAT_801D2464`), beside the attach. The tile shatter (style
+/// `2`) is priced from the records its walk still draws on that frame
+/// (`drawn`, [`shatter_completion_work`]); with no count it takes the films'
+/// measurements, `109` for sub-styles `0` / `1` (three walked random fights,
+/// `106..112`) and `217` for sub-style `2` (`rim_elm_queen_bee_battle`). The spin-up's is a
+/// measurement of one film: at least `543` over `vozz_genesis_tree_songi`
+/// (its frame clamps; its last whole intro frame reads `575`). The scatter,
+/// the curtain and the swirl have no filmed opening and price nothing.
+pub fn intro_completion_work(style: u8, sub_style: u8, drawn: Option<u16>) -> Option<u16> {
+    match (style, sub_style, drawn) {
+        (2, 0..=2, Some(n)) => Some(shatter_completion_work(n)),
+        (2, 0 | 1, None) => Some(109),
+        (2, 2, None) => Some(217),
+        (1, _, _) => Some(575),
         _ => None,
     }
 }
@@ -1214,8 +1249,13 @@ pub const fn intro_completion_work(style: u8, sub_style: u8) -> Option<u16> {
 /// game-mode transition `FUN_80016230` zeroes the cost ring and leaves
 /// `0x1F800393` as the frame left it.
 /// REF: FUN_801CF5BC (`0x801CF8BC..0x801CF930`), FUN_8001E54C, FUN_80016230
-pub fn intro_completion_frame_cost(style: u8, sub_style: u8, bundle: Option<usize>) -> Option<u16> {
-    let work = intro_completion_work(style, sub_style)?;
+pub fn intro_completion_frame_cost(
+    style: u8,
+    sub_style: u8,
+    bundle: Option<usize>,
+    drawn: Option<u16>,
+) -> Option<u16> {
+    let work = intro_completion_work(style, sub_style, drawn)?;
     let attach = match bundle {
         Some(b) => battle_bundle_attach_cost(b)?,
         None => 0,
@@ -1874,13 +1914,29 @@ mod tests {
         assert_eq!(battle_bundle_attach_cost(0), Some(127));
         assert_eq!(battle_bundle_attach_cost(1), Some(178));
         assert_eq!(battle_bundle_attach_cost(10), None);
-        let step =
-            |style, sub, bundle| intro_completion_frame_cost(style, sub, bundle).map(step_of_cost);
-        assert_eq!(step(2, 0, Some(0)), Some(1));
-        assert_eq!(step(2, 2, Some(4)), Some(2));
-        assert_eq!(step(1, 0, Some(1)), Some(4));
-        assert_eq!(intro_completion_frame_cost(2, 0, None), Some(109));
-        assert_eq!(intro_completion_frame_cost(4, 0, Some(0)), None);
+        let step = |style, sub, bundle, drawn| {
+            intro_completion_frame_cost(style, sub, bundle, drawn).map(step_of_cost)
+        };
+        // The walked `noaru` fight's `35` records; the Queen Bee's radial
+        // sub-style draws `96` on its completion frame.
+        assert_eq!(step(2, 0, Some(0), Some(35)), Some(1));
+        assert_eq!(step(2, 2, Some(4), Some(96)), Some(2));
+        assert_eq!(step(2, 2, Some(4), None), Some(2));
+        assert_eq!(step(1, 0, Some(1), None), Some(4));
+        assert_eq!(intro_completion_frame_cost(2, 0, None, None), Some(109));
+        assert_eq!(intro_completion_frame_cost(4, 0, Some(0), None), None);
+    }
+
+    /// The shatter's completion work from its drawn records: the walked
+    /// `noaru` fight's `35` read `109`, its PCSX-Redux frame less the attach
+    /// `106`; the retail interpreter's own frame (no interrupt) reads `97`
+    /// (`54` and the records' `43.1`).
+    #[test]
+    fn the_shatter_completion_work_follows_its_drawn_records() {
+        assert_eq!(shatter_completion_work(35), 109);
+        assert_eq!(shatter_completion_work(0), 71);
+        assert_eq!(shatter_completion_work(96), 174);
+        assert_eq!(shatter_completion_work(300), shatter_completion_work(256));
     }
 
     /// Work the census does not count carries its interrupts only past the

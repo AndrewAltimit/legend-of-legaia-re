@@ -887,6 +887,35 @@ pub fn tick_tile_grid_emit(
     out
 }
 
+/// The entity clock of the frame the intro completes on: the completion arm
+/// runs on the first frame whose `+0x1A` clock is past `DAT_801D2458`
+/// (`slt v0,v0,v1` at `0x801CF8C8`), and the shatter's tail frames run on a
+/// step of `1`, so that frame's clock is the duration plus one (`133`, the
+/// walked `noaru` fight's completion frame on the retail interpreter).
+pub const SHATTER_COMPLETION_CLOCK: i16 =
+    crate::battle_intro_styles::INTRO_DURATION_FRAMES as i16 + 1;
+
+/// How many records the shatter still draws on the frame its intro
+/// completes: seed the grid off the stream the init's seeder drew from
+/// (`env`), walk it one clock unit a frame through [`SHATTER_COMPLETION_CLOCK`],
+/// and count the records that frame's walk drew (progress under
+/// [`TILE_PROGRESS_LIMIT`]). The delays alone decide it: a record starts on
+/// the first clock past `delay / 60` and retires `0x1000 / 0x40` clock units
+/// later. The retail interpreter's walked `noaru` fight (sub-style `0`) draws
+/// `35` on that frame, and this reads `35` off its seeder's stream word.
+pub fn shatter_live_at_completion(sub_style: TileSubStyle, env: &mut dyn ParticleEnv) -> usize {
+    let TileSeedOutcome::Seeded(mut grid) =
+        seed_tile_grid(sub_style, true, [0, 1, 0x11, 0x12], env)
+    else {
+        return 0;
+    };
+    let mut clock = 0i16;
+    while clock < SHATTER_COMPLETION_CLOCK {
+        tick_tile_grid(&mut grid, &mut clock, 1);
+    }
+    tick_tile_grid(&mut grid, &mut clock, 1).drawn
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -925,6 +954,21 @@ mod tests {
             panic!("expected a grid");
         };
         *g
+    }
+
+    /// The walked `noaru` fight's seeder runs off stream word `0xF811322C`
+    /// (`noaru_field_card_walk` resumed on the retail interpreter), and its
+    /// completion frame's walk draws `35` records at clock `133`. The radial
+    /// sub-style's delays are a distance, not a draw, and retire none of the
+    /// outer records by then; the `% 4000` sub-style has retired every one.
+    #[test]
+    fn the_completion_frame_draws_the_records_retail_drew() {
+        use crate::battle_intro_particles::IntroEnv;
+        let live = |sub, seed| shatter_live_at_completion(sub, &mut IntroEnv::new(seed));
+        assert_eq!(SHATTER_COMPLETION_CLOCK, 133);
+        assert_eq!(live(TileSubStyle::NegSpinRandomDelay, 0xF811_322C), 35);
+        assert_eq!(live(TileSubStyle::RadialDelayWithTumble, 0xF811_322C), 96);
+        assert_eq!(live(TileSubStyle::PosSpinRandomDelay, 0xF811_322C), 0);
     }
 
     #[test]

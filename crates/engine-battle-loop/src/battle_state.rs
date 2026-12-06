@@ -1425,8 +1425,10 @@ pub struct BattleState {
     /// `DAT_801D2464`) and the battle bundle its phase 2 reads (`0` for
     /// `0x36F`, `None` for a sound set of `-1`) for the transition in flight,
     /// recorded on its first frame so the fight's entry can price the intro's
-    /// completion frame (`World::seat_opening_first_step`).
-    pub intro_completion_style: Option<(u8, u8, Option<u8>)>,
+    /// completion frame (`World::seat_opening_first_step`), with the records
+    /// a tile shatter's walk still draws on that frame (`None` for the other
+    /// styles).
+    pub intro_completion_style: Option<(u8, u8, Option<u8>, Option<u16>)>,
     /// The step the entry sweep's first pass runs on: what the intro's
     /// completion frame left in `0x1F800393`
     /// ([`crate::frame_clock::intro_completion_frame_cost`]). `None` when no

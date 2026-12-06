@@ -63,10 +63,11 @@ impl World {
         if !self.toggles.battle_opening_frame_cost || !self.toggles.battle_sm_frame_cadence {
             return fallback;
         }
-        let Some((style, sub_style, bundle)) = style else {
+        let Some((style, sub_style, bundle, drawn)) = style else {
             return fallback;
         };
-        let Some(cost) = intro_completion_frame_cost(style, sub_style, bundle.map(usize::from))
+        let Some(cost) =
+            intro_completion_frame_cost(style, sub_style, bundle.map(usize::from), drawn)
         else {
             return fallback;
         };
