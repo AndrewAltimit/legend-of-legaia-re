@@ -2132,9 +2132,24 @@ the swap attaches at vsync `838`, an `8`-sector read follows at `840`, and `FUN_
 flight; the poll reads it busy at `932` and `934` and done at `936`, each read lasting the
 scene-load law's `chunk_stream_vsyncs` (`12.8` vsyncs to the first sector, `0.4` a sector)
 (disc probe of `FUN_8003DE7C`, `FUN_8003E800` and `FUN_801D65D8` under the film's pad).
-The port streams no battle data in the field, so its switch never waits; the wait needs the
-loader's read plan (the head and the five equipment sections `select_sections` picks per party
-member) clocked from the swap's commit and from a scene entry.
+
+The port models the pre-stage (`World::tick_battle_prestage`, `WorldToggles::field_battle_prestage`,
+on). With no track swap or side-band load in flight, the poller's block
+`0x80024B38..0x80024C64` runs in field mode from its third frame after a field entry (the settle
+counter `_DAT_8007B858`): stage `0` reads the battle effect file (`FUN_8003E360`, PROT 0979,
+`8` sectors), stage `1` waits for the drive and stage `2` calls the loader every frame. The loader
+reads, for each of the battle party table's first three bytes, the member's `PLAYER` file head
+(`0x8000` bytes, `16` sectors) and the five sections its case 4 selects by the member's equipment,
+each read issued the frame after the last one's poll reads it done, with three frames of table walk
+between the head and the first section. Its arms: a field entry (`FUN_801D6704`) zeroes the stage,
+the settle counter and the loader; a swap or side-band walk zeroes the stage and parks the loader,
+and its landing re-arms both (`0x800247E4`, `0x80024ACC`); the mode switch parks it at stage `0`
+and restarts the loader at stage `2` on a return to `0`, as the settled `4C 54` does
+(`0x801E1B24`); a departure's state `0` parks it (`0x800219A0`). The scene host builds the read
+plan at a field entry (`select_sections` over PROT 863..866). In the retail-faithful load holds the
+switch's stage `1` and a departure's state `1` wait out the read in flight; the engine's Nivora
+switch now settles at vsync `939` against retail's `940` (`935` before). The walk film seats the
+machine and its read off the state (`seat_battle_prestage`).
 
 **The glide wait releases a pass after the mover's last step.** The camera mover `FUN_801DC0BC`
 links at the tail of list `0`, behind the record contexts, so on the frame it takes its last step
@@ -2284,8 +2299,12 @@ not the door's: breakpoints on the actor's states hold it in state 1 for
 of the battle-mesh assembly `FUN_80052770` (through `FUN_800559EC`), which
 streams the party's battle data in steps for about `190` vsyncs after a
 scene entry. The hop left `map02` inside that window; a departure taken
-later finds the CD idle. The engine does not stream the assembly, so it
-does not model the wait.
+later finds the CD idle. The engine streams it on the same clock
+([above](#timeline-execution-engine-port), the battle pre-stage), and a
+departure's state 1 waits out its read in flight in the retail-faithful
+mode. On `korout_field_door_hop` retail's state 1 waits from vsync `9` to
+the chunk read at `17`; the engine's now spends seven vsyncs there (three
+before).
 
 The retail-faithful mode ticks the actor on the vsyncs that open a game
 frame, runs the read on every vsync (`SceneTransitionHold::tick_vsync`) and
