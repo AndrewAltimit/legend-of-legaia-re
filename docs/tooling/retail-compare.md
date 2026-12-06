@@ -6091,18 +6091,20 @@ Walked back from below, its frame stood about `450` units of eye depth too
 near the caster, the floor's texture fell on other pixels everywhere, and the
 frame read `.948`; from above it reads `.993`.
 
-Two roots remain open. Walking the pass before back onto the displayed frame
-inverts `ceil(gap / 0xC)`, which a gap of `s1 + s2 = 7` vsyncs admits on two
-or three increments; the walk takes the lowest. On
-`battle_korb2_aluru_cannon_mid_cast` the next root up on every component (yaw
-`3753` for `3757`, focus x `496` for `492`) reads `.999` against `.983`; on jou
-the displayed yaw stands near `15` where either root gives `21` or `24`. One
-capture does not make a rule of the second root. The walker tasks show what
-korb2's pass was: the RAM's table is a cut (every increment the whole gap,
-`d = 1`), and the task before it left the yaw at `3825` on increment `18`, so
-one step-`4` pass of it back is the `.999` root's `3753` and a step-`3` pass
-`3771`. The retake does not read the tasks yet, and which step that pass ran
-is the open half.
+The walker tasks settle both captures without a root
+([the walker tasks](#the-walker-tasks-name-the-root)), and the retake returns
+their pose where they chain. The RAM's table is a cut (every increment the
+whole gap, `d = 1`), so it set out from where the case-6 task left the camera:
+korb2's yaw `3825` on increment `18`. That task walked seven vsyncs from where
+the task before it left the yaw (`3699`): `ceil(210 / 0xC) = 18` fits no
+other sum, so it walked the pass that armed it and the `0x2A` terminator pass
+after it, which arms nothing (`0x801E4774..0x801E479C`). Which of the two ran
+step `4` (both history entries read `0x2BC`, the clamp or a raw `700`) the
+case-6 endpoint says: the task armed on `3909`, and the counter less the
+caster's heading now reads `3919`, two drifts of `5`, so the terminator pass
+was step `4` and the displayed frame stands at yaw `3753`, focus x `496`
+(`.983` to `1.000`). On jou the same walk lands on yaw `15` (`.993` to
+`1.000`). Grade `disassembly` for the walk, `capture` for the drift.
 
 A monster's capture-band gate within the lag of the band's entry retakes the
 same way (`RetailBattle::retake_across_band_entry`,
