@@ -1484,18 +1484,29 @@ def recording_cast_backdrop_yaw(out: Path) -> int | None:
     meets the cast on another angle than the state's: Zenoir's Fire Claw from
     `battle_garmel_zenoir_strike` opens on `942` where the state held `403`.
     Read off the recording's RAM image at the cast begin (`LEGAIA_RAM_AT=0`,
-    `ram_<cast>.bin`), less the two passes the display lags it by. `None`
-    without that image or on a stage that drops the object.
+    `ram_<cast>.bin`), less the two passes the display lags it by.
+
+    A recording with no such image winds the state's own angle on to the
+    cast begin ([`wound_state_backdrop_yaw`]). `None` on a stage that drops
+    the object, or when neither can be read.
     """
     done = read_kv(out / "retail" / "done.txt")
     try:
         cast = int(done["cast"])
+    except (KeyError, ValueError):
+        return None
+    try:
         ram = (out / "retail" / f"ram_{cast:05d}.bin").read_bytes()
-    except (KeyError, ValueError, OSError):
-        return None
-    if len(ram) < 0x0020_0000 or ram[0x7B64B] == 0:
-        return None
-    yaw = int.from_bytes(ram[0x891D2:0x891D4], "little")
+    except OSError:
+        ram = b""
+    if len(ram) >= 0x0020_0000:
+        if ram[0x7B64B] == 0:
+            return None
+        yaw = int.from_bytes(ram[0x891D2:0x891D4], "little")
+    else:
+        yaw = wound_state_backdrop_yaw(out, cast)
+        if yaw is None:
+            return None
     step = 2
     try:
         with open(out / "retail" / "meta.csv", newline="") as f:
@@ -1506,6 +1517,43 @@ def recording_cast_backdrop_yaw(out: Path) -> int | None:
     except (OSError, KeyError, ValueError):
         pass
     return (yaw - 2 * (step >> 1)) & 0xFFFF
+
+
+def wound_state_backdrop_yaw(out: Path, cast: int) -> int | None:
+    """The slot-1 angle `0x800891D2` at vsync `cast`, wound on from the
+    state's RAM: `step >> 1` for every battle pass the main loop's frame
+    counter `gp+0x480` (`0x8007B798`, the recording's `frame` column) counts
+    between the state's instant and the cast begin. The passes ahead of the
+    recording's first row (the probe's inject) take that row's step.
+
+    The spell films inject `87` vsyncs past their state and begin `6` later,
+    so the state's own angle stood some thirty units behind retail's through
+    the whole cast: `gaza2_card_pre_neo_star_slash` holds `563` at frame `507`,
+    the inject row reads frame `536`, and a RAM image `1146` vsyncs on reads
+    `883`, the wound `594` plus the `289` its passes add. A harness seat.
+    """
+    manifest = read_kv(out / "retail" / "manifest.txt")
+    ram = state_ram(manifest.get("sstate", ""))
+    if ram is None or ram[0x7B64B] == 0:
+        return None
+    yaw = int.from_bytes(ram[0x891D2:0x891D4], "little")
+    frame = ram_u32(ram, 0x8007B798)
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            rows = [(int(r["vsync"]), int(r["frame"]), int(r["step"])) for r in csv.DictReader(f)]
+    except (OSError, KeyError, ValueError):
+        return None
+    if not rows or rows[0][1] < frame:
+        return None
+    yaw += (rows[0][1] - frame) * (rows[0][2] >> 1)
+    prev = rows[0][1]
+    for vsync, f, step in rows[1:]:
+        if vsync > cast:
+            break
+        if f != prev:
+            yaw += step >> 1
+            prev = f
+    return yaw & 0xFFFF
 
 
 def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
