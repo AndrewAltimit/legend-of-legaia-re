@@ -302,7 +302,7 @@ impl<'m> DrawCtx<'_, 'm> {
             // The grid stands off the world origin by the camera focus
             // rounded up to a whole cell (`grid::grid_focus_shift`, the
             // render pass's own translation for it).
-            let (sx, sz) = grid::grid_focus_shift(app.session.host.world.battle_draw_pose().focus);
+            let (sx, sz) = app.session.host.world.battle_ground_grid_shift();
             let flip = PlayWindowApp::battle_stage_model()
                 * Mat4::from_translation(glam::Vec3::new(sx as f32, 0.0, sz as f32));
             draws.push(SceneDraw {

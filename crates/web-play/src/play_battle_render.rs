@@ -560,8 +560,10 @@ impl LegaiaRuntime {
             // func_0x801d02c0), textured from the constant retail
             // page/CLUT/UV window the scene battle VRAM populates.
             // Pre-cue colour = the settled battle ambient (`0x8007B7B0` ->
-            // `RGBC`), the same one the native host draws with.
-            let grid = legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc(
+            // `RGBC`), the same one the native host draws with. On retail's
+            // own plane (the implied `VY` of each grid-local X word), linked
+            // into the far bucket like the native grid.
+            let grid = legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc_retail_plane(
                 legaia_engine_battle_vm::battle_ground_grid::GRID_RGBC_SETTLED,
             );
             if !grid.indices.is_empty() {

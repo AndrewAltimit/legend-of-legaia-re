@@ -841,6 +841,35 @@ impl World {
         self.battle.ground_grid_drawn
     }
 
+    /// Where the ground grid stands this frame, raw battle units off the
+    /// world origin along X and Z: the draw pose's focus rounded up to a
+    /// whole cell, the translation retail's render pass gives the grid alone
+    /// (`battle_ground_grid::grid_focus_shift`). Both battle hosts draw the
+    /// grid under it.
+    pub fn battle_ground_grid_shift(&self) -> (i32, i32) {
+        legaia_engine_battle_vm::battle_ground_grid::grid_focus_shift(self.battle_draw_pose().focus)
+    }
+
+    /// The cells of the `GRID_CELLS`-square ground grid the emitter draws
+    /// this frame under the draw pose: its two culls
+    /// (`battle_ground_grid::cell_mask_shifted`) over the cells standing at
+    /// [`Self::battle_ground_grid_shift`]. `extra` is the widescreen stage
+    /// widening (`widescreen::stage_extra`), `0` at 4:3. The battle hosts'
+    /// PSX-mode grid mask.
+    pub fn battle_ground_cell_mask(&self, extra: i16) -> Vec<bool> {
+        use legaia_engine_battle_vm::battle_ground_grid as grid;
+        let cells = legaia_scene_formats::battle_backdrop::GRID_CELLS as i16;
+        let pose = self.battle_draw_pose();
+        grid::cell_mask_shifted(
+            &pose,
+            legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+            cells,
+            cells,
+            extra,
+            grid::grid_focus_shift(pose.focus),
+        )
+    }
+
     /// Whether the GPU dithers this frame's draws.
     ///
     /// The dither enable is a bit of the GPU's draw mode. The frame opens on

@@ -196,8 +196,9 @@
             b.groundAmbientKey = ambientKey;
           }
         }
-        /* Retail's two cell culls (`battle_ground_grid::cell_mask`, PSX mode
-         * only): the far bracket and the screen reject. The engine hands the
+        /* Retail's two cell culls (`World::battle_ground_cell_mask`, PSX
+         * mode only): the far bracket and the screen reject, over the cells
+         * standing at the focus shift. The engine hands the
          * grid with each dropped cell collapsed when the drawn set moves - the
          * native window's masked index list. Guarded against a cached WASM
          * without the export. */
@@ -229,12 +230,18 @@
         const groundDrawn = (typeof rt.play_battle_ground_drawn !== 'function')
           || rt.play_battle_ground_drawn();
         if (groundDrawn) {
+          /* The grid stands off the origin by the camera focus rounded up
+           * to a whole cell, the translation retail's render pass gives it
+           * alone (`World::battle_ground_grid_shift`, in scaled world units).
+           * Guarded against a cached WASM without the export. */
+          const shift = (typeof rt.play_battle_ground_shift === 'function')
+            ? rt.play_battle_ground_shift() : null;
           /* Retail links every grid quad into one far ordering-table entry
            * (`0x3FEC >> otshift`): the floor never hides what is drawn after
            * it - the native host's `pin_to_far_bucket`. */
           draws.push({
-            meshId: b.ground, x: 0, y: 0, z: 0, rotY: 0, scale: 1.0, cue: b.groundCue,
-            farBucket: true,
+            meshId: b.ground, x: shift ? shift[0] : 0, y: 0, z: shift ? shift[1] : 0,
+            rotY: 0, scale: 1.0, cue: b.groundCue, farBucket: true,
           });
         }
       }

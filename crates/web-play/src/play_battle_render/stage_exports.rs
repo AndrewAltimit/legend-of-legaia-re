@@ -238,21 +238,35 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// Where the ground grid stands this frame, `[x, z]` in the page's
+    /// scaled battle world (the raw shift times [`BATTLE_WORLD_SCALE`]): the
+    /// camera focus rounded up to a whole cell, the translation retail's
+    /// render pass gives the grid alone (`World::battle_ground_grid_shift`,
+    /// the native window's grid model). `[0, 0]` outside a battle. The page
+    /// places the grid draw there; the cell mask is in the same cell order.
+    pub fn play_battle_ground_shift(&self) -> Vec<f32> {
+        let (x, z) = self
+            .scene_host
+            .host()
+            .filter(|_| self.play_battle_active())
+            .map(|h| h.world.battle_ground_grid_shift())
+            .unwrap_or_default();
+        vec![x as f32 * BATTLE_WORLD_SCALE, z as f32 * BATTLE_WORLD_SCALE]
+    }
+
     /// The cells of the ground grid the emitter draws this frame
-    /// (`battle_ground_grid::cell_mask` under the live pose), PSX mode only,
-    /// as the native window's `sync_battle_ground_ambient` takes them.
+    /// (`World::battle_ground_cell_mask`: the two culls over the cells the
+    /// focus shift stands, under the draw pose), PSX mode only, as the
+    /// native window's `sync_battle_ground_ambient` takes them.
     fn battle_ground_mask(&self, psx: bool) -> Vec<bool> {
         if !psx || !self.play_battle_active() {
             return Vec::new();
         }
-        let cells = legaia_scene_formats::battle_backdrop::GRID_CELLS as i16;
-        legaia_engine_battle_vm::battle_ground_grid::cell_mask_spanning(
-            &self.battle_cam_pose(),
-            BATTLE_WORLD_SCALE,
-            cells,
-            cells,
-            legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen),
-        )
+        let extra = legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen);
+        self.scene_host
+            .host()
+            .map(|h| h.world.battle_ground_cell_mask(extra))
+            .unwrap_or_default()
     }
 
     /// A change key for [`Self::play_battle_ground_cull_mask`]: `0`
@@ -299,7 +313,7 @@ impl LegaiaRuntime {
             return ground.flat.clone();
         }
         crate::packet_color::textured(
-            &legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc(near),
+            &legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc_retail_plane(near),
         )
     }
 
