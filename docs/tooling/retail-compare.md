@@ -5264,9 +5264,18 @@ pair inside a family (`(CLUT, tpage)`, or kind and ABR for an untextured one)
 by nearest corners, after the frame's median offset; per family the report
 gives both counts, the pairs' offset and bucket difference, and the packets
 missing (retail only), extra (engine only) or moved past `--moved` pixels, each
-with its draw and primitive index. On the battle frames the census's entry
-reads about four buckets nearer than retail's on bodies and effect parts alike,
-a constant of the `w` stand-in, so a bucket difference reads against that.
+with its draw and primitive index.
+
+The state's two tables are the RAM's frame and the one before it, not the
+frame on screen: a drive's displayed frame is `2 * step` vsyncs older
+([below](#a-drives-frame-is-the-one-the-display-showed)), and neither table
+holds it any more. So the census is read against the tables on the engine's
+own copies of those frames - the kept `cmd.sh` with `LEGAIA_DIAG_CAPTURE_TICK`
+moved `step` and `2 * step` ticks past the capture tick. On those frames the
+census's bucket is retail's to the entry. On `battle_rugi_rogue_element_change_mid_cast`
+the two frames match the two tables cone for cone, which is what put the
+still's residual in the cones' yaw clock
+([cast-module](../subsystems/cast-module.md#prot-0964-element-change-rogue-wind--thunder--flame)).
 
 A battle frame's residual is read against the state the child captured, not
 the one the headless seed scored. `LEGAIA_DIAG_CAPTURE_STATE=1` in a kept
