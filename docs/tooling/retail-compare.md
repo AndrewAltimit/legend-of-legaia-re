@@ -8074,6 +8074,22 @@ every pass, so it moves with the phase of both clips):
   the default `2` the replay's eye stood TR z `4806` against retail's `4717`
   (camera `.991` to `.998`). The seed applies to the replay's own frames; the
   image child stands on the displayed pose either way.
+- **A pass to come is no pass of the run.** A replay stands on the party's
+  step only when the capture's sixteen-entry history never left it
+  (`RetailBattle::replay_keeps_default_step`). A capture saved inside the
+  frame's `VSync` wait already holds the newest entry for the pass to come:
+  the driver stores the duration (a long frame as the clamp `0x2BC`,
+  `0x800170A8`), reads its step into `0x1F800393` and copies it to
+  `0x1F800392` only after the wait (`0x80017170..0x800171D8`). Step bytes
+  that disagree, the newer naming the newest entry's step, mark that entry
+  as no pass the walk ran, and the run is counted from the one before it
+  (`ran_step_run`). `battle_ropeway_party_gala_flying_knee_late` holds a
+  clamp under bytes `3` / `4` over fifteen step-`3` entries; its cursor
+  rings advance `24` a pass, and on the default `2` the replay crossed
+  Gala's hit keyframe a pass early, so the struck monster drew its reaction
+  at cursor `16` where retail's frame is the commit pass (`image` `.987` to
+  `1.000`). Only this test reads it: applied to every reader of the run, it
+  moved `battle_map01_lippian_kiss_of_death_mid_cast` `.999` to `.980`.
 - **A spell's damage is a draw.** `battle_gimard_tail_fire_a` / `_b` show
   Tail Fire's `16` on retail's Vahn and the engine's `7`: the
   summon-magic roll and the finisher's no-damage floor are `rand()` draws,
