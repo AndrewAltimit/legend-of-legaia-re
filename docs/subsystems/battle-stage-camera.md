@@ -117,8 +117,16 @@ coplanar ring needs the port's old one-unit push) under the shift
 (`World::battle_ground_cell_mask`, over `cell_mask_shifted`); on
 `rim_elm_gimard_victory_load_window_late` the right half of the floor stood a
 row low without it. The page places its grid draw at the shift
-(`play_battle_ground_shift_x` / `_z`), so a shift re-sends no vertices. The
-frame-cost census still counts the unshifted cells (`visible_cell_count`).
+(`play_battle_ground_shift_x` / `_z`), so a shift re-sends no vertices.
+
+The cells the grid's walk prices are the shifted ones too. `FUN_801D02C0`
+loads no matrix of its own (no `ctc2` in its body): pass 1's `MVMVA` on each
+cell's probe point (`cop2 0x480012`, `0x801D0430`) and pass 2's `RTPT` on the
+outer corners (`cop2 0x280030`, `0x801D0504`) both run under the matrix
+`FUN_80026F50` set just before the call, the one carrying the focus shift
+(between them only `VSync(1)`, `0x800270F8`). So the frame-cost census
+(`visible_cell_count`) counts the cells standing at
+`grid_focus_shift(focus)` under the live pose.
 
 The packets are Gouraud ones whose four corners are cued off one `RGBC`, and the
 port's built grid holds that one colour on every corner. A shader that tells a

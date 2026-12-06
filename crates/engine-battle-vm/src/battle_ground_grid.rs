@@ -627,14 +627,10 @@ impl GroundGrid {
 /// One grid point (`x`, `z`, with the emitter's implied `VY`) through the
 /// battle camera at retail's `320 x 240` framing: the clip position under
 /// [`legaia_engine_camera::projection::battle_vp`] composed with the stage's
-/// `(s, -s, s)` world scale, the model every battle draw class rides.
-fn grid_clip(vp: &[f32; 16], world_scale: f32, x: i32, z: i32) -> [f32; 4] {
-    grid_clip_shifted(vp, world_scale, (0, 0), x, z)
-}
-
-/// [`grid_clip`] for a grid the camera's focus moved by `shift`
-/// ([`grid_focus_shift`]): the lattice words, and so the implied `VY`, stay
-/// grid-local; the shift rides the translation.
+/// `(s, -s, s)` world scale, the model every battle draw class rides, for a
+/// grid the camera's focus moved by `shift` ([`grid_focus_shift`]): the
+/// lattice words, and so the implied `VY`, stay grid-local; the shift rides
+/// the translation.
 fn grid_clip_shifted(
     vp: &[f32; 16],
     world_scale: f32,
@@ -778,9 +774,19 @@ fn mask_cells(
     mask
 }
 
-/// How many cells [`cell_mask`] keeps, counted without building the mask:
-/// the emitter links four `POLY_GT4` a kept cell, so this is the grid's share
-/// of a battle frame's ordering table, a quarter of it.
+/// How many cells the emitter keeps this frame, counted without building the
+/// mask: the emitter links four `POLY_GT4` a kept cell, so this is the grid's
+/// share of a battle frame's ordering table, a quarter of it.
+///
+/// The cells stand where retail's emitter finds them: `FUN_801D02C0` loads
+/// no matrix of its own (no `ctc2` to the rotation or translation), so both
+/// culls - pass 1's `MVMVA` (`cop2 0x480012`, `0x801D0430`) on each probe
+/// point and pass 2's `RTPT` (`0x801D0504`) on the outer corners - run under
+/// the matrix `FUN_80026F50` set just before the call, the one carrying the
+/// focus shift ([`grid_focus_shift`] of `pose.focus`). So the walk prices
+/// the shifted cells, the ones [`cell_mask_shifted`] keeps at 4:3.
+///
+/// PORT: FUN_801D02C0 (`0x801D03A4..0x801D0558`, the two culls)
 pub fn visible_cell_count(
     pose: &legaia_engine_camera::projection::BattleCamPose,
     world_scale: f32,
@@ -788,17 +794,18 @@ pub fn visible_cell_count(
     height: i16,
 ) -> usize {
     let vp = legaia_engine_camera::projection::battle_vp(pose, world_scale, 320.0 / 240.0);
+    let shift = grid_focus_shift(pose.focus);
+    let clip = |x, z| grid_clip_shifted(&vp, world_scale, shift, x, z);
     let mut kept = 0;
     for row in 0..i32::from(height) {
         for col in 0..i32::from(width) {
             let (px, pz) = probe_point(width, height, col, row);
-            let ir3 = grid_clip(&vp, world_scale, px, pz)[3].clamp(-32768.0, 32767.0);
+            let ir3 = clip(px, pz)[3].clamp(-32768.0, 32767.0);
             if classify_cell(ir3.floor() as i32) != CellVis::Visible {
                 continue;
             }
             let l = cell_lattice(width, height, col, row);
-            let corners = [l[0][0], l[0][2], l[2][0], l[2][2]]
-                .map(|(x, z)| grid_sxy(grid_clip(&vp, world_scale, x, z)));
+            let corners = [l[0][0], l[0][2], l[2][0], l[2][2]].map(|(x, z)| grid_sxy(clip(x, z)));
             kept += usize::from(quad_on_screen(corners));
         }
     }

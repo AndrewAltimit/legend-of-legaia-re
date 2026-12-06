@@ -390,3 +390,22 @@ fn the_shifted_mask_projects_the_shifted_cells() {
         cell_mask(&pose, 4.0, 28, 28)
     );
 }
+
+/// The census walks the cells the emitter finds: it loads no matrix, so its
+/// culls run under the render pass's shifted one, and the count is the
+/// shifted mask's at 4:3, not the unshifted grid's.
+#[test]
+fn the_census_counts_the_cells_standing_at_the_focus() {
+    for focus in [[0.0, 0.0, 0.0], [-35.0, 0.0, 63.0], [600.0, 0.0, -600.0]] {
+        let pose = legaia_engine_camera::projection::BattleCamPose {
+            focus,
+            ..settled_pose(0.3)
+        };
+        let shifted = cell_mask_shifted(&pose, 4.0, 28, 28, 0, grid_focus_shift(focus));
+        assert_eq!(
+            visible_cell_count(&pose, 4.0, 28, 28),
+            shifted.iter().filter(|&&k| k).count(),
+            "focus {focus:?}"
+        );
+    }
+}
