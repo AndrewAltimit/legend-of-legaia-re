@@ -2113,6 +2113,13 @@ the rikuroa post-victory record. Two differences from the `opdeene` prologue:
 conditional waits a spawned sub-context would satisfy and the engine does not model: `0x4C`
 nibble-C `script_alloc` / globals-gate and the `0x2D` / `0x30` flag-tests.
 
+It holds the `0x4C` polls with clocks of their own: `4C CD` on the glide, `4C C5` / `4C C6` on a
+system flag, and `4C 53` / `4C 54` on the staged mode switch `FUN_801D65D8`, whose arm joins
+`0x801E28C4` and restores the PC for each of the switch's four stages. `nilboa` `P2[85]` holds its
+`4C 53` from vsync `930` to `940` in the retail film of `nivora_cutscene_delilas_intro`, two of
+those passes on the stage-`1` CD-idle poll (`FUN_8003DE7C(1)`), which the port does not wait on;
+stepped past, the record cut to its next shot `12` vsyncs early and left the switch at stage `1`.
+
 **Tests.** Disc-gated: `opening_full_chain_e2e.rs` (the whole zero-input chain to `town01` name
 entry, each hand-off, the narration cadence, and the confirm-skip path);
 `opdeene_timeline_execution.rs` (installs with the skip bit clear, arms by execution, follows

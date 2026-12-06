@@ -410,6 +410,8 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   <h3>A box opens on the frame after its line</h3>
   <p>The dialogue pager sits on list 0 ahead of the record contexts, so the frame a record reaches a line leaves the pager waiting, and the box&rsquo;s first call (one character, no press read) is the next frame&rsquo;s. A Cross on that frame is spent; the page types on.</p>
   <p>The port opened the box a vsync early and took that press as a skip: on the approach to Zeto the Meta box closed a press early and the scene ran twenty vsyncs ahead, camera rows off retail <code>276</code> to <code>112</code>.</p>
+  <h3>A record waits out the mode switch</h3>
+  <p>A record&rsquo;s <code>4C 53</code> / <code>4C 54</code> poll the staged mode switch, which steps one stage a frame through four, and the record stands on the op until it settles; one stage waits for the CD drive to go idle. In the Nivora ravine the Delilas scene holds there for ten vsyncs. The port stepped past the poll on its first call and cut to the next shot twelve vsyncs early, and every box and cue after it ran that far ahead; held, the widest cue offset in the scene&rsquo;s sound film falls from <code>26</code> vsyncs to <code>10</code>.</p>
   <h3>A cutscene&rsquo;s last shot stands</h3>
   <p>When a timeline ends with no hand-back op, the follow camera keeps the shot until Vahn moves, then eases from it. The port snapped to the zone pose and the focus clamp; at the Genesis Tree in East Voz Forest the focus jumped about 700 units for the rest of the scene. Camera rows off retail <code>364</code> to <code>16</code>.</p>
   <h3>A voice line slows the frame that starts it</h3>
