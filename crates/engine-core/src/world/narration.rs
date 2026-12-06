@@ -1052,10 +1052,27 @@ impl World {
         // the step (`FrameClock::frame_credited`).
         if self.clock.frame_credited {
             let glide = &mut self.camera.state.glide_frames;
+            let was = *glide;
             *glide = (*glide - 1).max(0);
+            // Only a landing on the frame's opening vsync is the mover's
+            // step of a frame whose records already ran: retail credits the
+            // whole step at once, after them in the walk. A count that runs
+            // out on a later vsync of the frame stands for a step the same
+            // walk took, and the next frame's records find the mover dead.
+            if was > 0 && *glide == 0 {
+                let due = self.clock.script_slice_due();
+                self.field_vm.glide_landed_on_frame = due;
+                self.field_vm.dead_mover_slices = if due { 2 } else { 1 };
+            }
         }
         self.step_cutscene_timeline();
         self.step_helper_contexts();
+        // The records have had this frame's slice: the mover's last step is
+        // behind them from the next frame on.
+        if self.clock.script_slice_due() {
+            self.field_vm.glide_landed_on_frame = false;
+            self.field_vm.dead_mover_slices = self.field_vm.dead_mover_slices.saturating_sub(1);
+        }
         self.field_vm.slice_pad = None;
     }
 

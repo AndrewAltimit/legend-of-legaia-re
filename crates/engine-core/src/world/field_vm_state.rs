@@ -164,6 +164,19 @@ pub struct FieldVmState {
     /// the retail run settles on the op target) from the live channel
     /// stepper's own-script op (glide).
     pub in_spawned_record_slice: bool,
+    /// The script-side glide count reached zero on this frame's own credit
+    /// ([`crate::world::World::step_spawned_record_contexts`]): the mover
+    /// took its last step this frame. A record context walked ahead of the
+    /// mover (list `0`'s records, the mover at its tail) tested it before
+    /// that step and still found it live.
+    pub glide_landed_on_frame: bool,
+    /// Record slices (one a game frame) that still find a dead camera mover
+    /// linked behind them on list `0`. A mover marked dead (its last step,
+    /// or a snap's kill) stays linked through the next frame's walk before
+    /// it is freed, so a fresh mover a record arms meanwhile goes in behind
+    /// a live link, the walk reaches it, and it steps on the arming frame
+    /// ([`crate::world::World::glide_armed_after_walk`]).
+    pub dead_mover_slices: u8,
     /// The held pad a record's first slice reads
     /// ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::touch_pad`]),
     /// in place of the tick's.
@@ -307,6 +320,8 @@ impl FieldVmState {
             pending_retire_ids: Vec::new(),
             party_mesh_swap_pending: false,
             in_spawned_record_slice: false,
+            glide_landed_on_frame: false,
+            dead_mover_slices: 0,
             slice_pad: None,
             halted_elsewhere: Vec::new(),
             dialog_claims: 0,

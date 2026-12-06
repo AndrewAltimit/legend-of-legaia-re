@@ -47,13 +47,27 @@ impl World {
     /// REF: FUN_801DD310, FUN_8003CF04, FUN_8002519C
     pub(crate) fn armed_glide_frames(&self, apply: i32) -> i32 {
         let rearm_on_frame = apply > 0
-            && self.camera.state.glide_frames > 0
+            && (self.camera.state.glide_frames > 0 || self.field_vm.dead_mover_slices > 0)
             && self.field_vm.in_spawned_record_slice;
         if rearm_on_frame {
             apply - 1
         } else {
             apply.max(0)
         }
+    }
+
+    /// The script-side glide count for an op-`0x45` APPLY of `apply`
+    /// frames ([`Self::armed_glide_frames`]), which a snap (`apply == 0`)
+    /// zeroes by marking the live mover dead: its node stays linked behind
+    /// the records through the next frame's walk
+    /// (`crate::world::FieldVmState::dead_mover_slices`).
+    ///
+    /// REF: FUN_801DE084
+    pub(crate) fn arm_camera_glide(&mut self, apply: i32) {
+        if apply <= 0 && self.camera.state.glide_frames > 0 {
+            self.field_vm.dead_mover_slices = 2;
+        }
+        self.camera.state.glide_frames = self.armed_glide_frames(apply);
     }
 
     pub(crate) fn glide_armed_after_walk(&self) -> bool {
@@ -70,6 +84,18 @@ impl World {
             return true;
         }
         if !self.field_vm.in_spawned_record_slice {
+            return false;
+        }
+        // A dead mover still linked behind the records does the same: the
+        // walk goes on past the record to it and reaches the fresh one.
+        // `edkorout` `P2[0]` snaps the camera (`45 07 .. 00 00`, killing the
+        // live mover) and arms a `530`-frame glide in one slice, and
+        // `edson` `P2[0]` arms a `148`-frame glide the pass after its last
+        // mover's final step: both new movers read progress `3` (the step)
+        // at the next pass in the retail films, where a mover armed with
+        // none behind the record reads `0` (`nilboa` `P2[85]`'s third).
+        // REF: FUN_801DD310, FUN_8003CF04, FUN_8002519C
+        if self.field_vm.dead_mover_slices > 0 {
             return false;
         }
         // A pool actor a record spawned (an op-`0x34` colour tween, say)
@@ -642,6 +668,59 @@ mod tests {
             w.armed_glide_frames(60),
             60,
             "a list-2 record walks after the mover"
+        );
+    }
+
+    /// A snap kills the live mover but leaves its node linked behind the
+    /// records, so a glide the same slice arms steps on the arming frame
+    /// (`edkorout` `P2[0]`'s `530`-frame glide); two record slices on, the
+    /// node is gone and a fresh arm waits a frame again.
+    #[test]
+    fn a_dead_mover_still_linked_lets_a_fresh_glide_step_at_once() {
+        let mut w = World::default();
+        w.field_vm.in_spawned_record_slice = true;
+        w.camera.state.glide_frames = 63;
+        w.arm_camera_glide(0);
+        assert_eq!(w.camera.state.glide_frames, 0);
+        assert_eq!(w.field_vm.dead_mover_slices, 2);
+        assert!(!w.glide_armed_after_walk());
+        w.arm_camera_glide(530);
+        assert_eq!(
+            w.camera.state.glide_frames, 529,
+            "it steps on the arming frame"
+        );
+        w.camera.state.glide_frames = 0;
+        w.field_vm.dead_mover_slices = 0;
+        assert_eq!(w.armed_glide_frames(530), 530, "with none behind it waits");
+    }
+
+    /// A record context walked ahead of the mover finds it live on the frame
+    /// its last step lands, so its `4C CD` moves on a frame later; a list-2
+    /// record, walked after the mover, moves on at once.
+    #[test]
+    fn a_record_ahead_of_the_mover_waits_out_its_last_step() {
+        use crate::world::vm_hosts::{FieldHostImpl, field_step_routed};
+        use legaia_engine_vm::field::FieldCtx;
+        let mut w = World::default();
+        w.camera.state.glide_frames = 0;
+        w.field_vm.glide_landed_on_frame = true;
+        w.field_vm.in_spawned_record_slice = true;
+        let mut ctx = FieldCtx::default();
+        let mut host = FieldHostImpl { world: &mut w };
+        assert!(
+            matches!(
+                field_step_routed(&mut host, &mut ctx, &[0x4C, 0xCD], 0),
+                legaia_engine_vm::field::StepResult::Halt { .. }
+            ),
+            "the record holds on the landing frame"
+        );
+        host.world.field_vm.in_spawned_record_slice = false;
+        assert!(
+            matches!(
+                field_step_routed(&mut host, &mut ctx, &[0x4C, 0xCD], 0),
+                legaia_engine_vm::field::StepResult::Advance { next_pc: 2 }
+            ),
+            "a list-2 record moves on"
         );
     }
 

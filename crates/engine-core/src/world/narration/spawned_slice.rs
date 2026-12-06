@@ -247,6 +247,24 @@ impl World {
         let mut npc_glide_hold: Vec<u8> = tl.npc_landed_hold.clone();
         // NPC face legs this slice armed, stepped once it is done.
         let mut armed_faces: Vec<u8> = Vec::new();
+        // The frame step the armed face legs' first frame spends. A helper
+        // context's first slice off the game-frame grid stands for its game
+        // frame (`due` above), and the targets tick after it in that frame's
+        // walk: `edson` `P2[0]`'s first slice turns flats `7..14`
+        // (`CC <id> 85`) and parks on its `C3 0C 0A` arc at `+0xF7`, and the
+        // retail film has flat `12` clear of `0x400` and the arc running on
+        // the next pass. Left for the next game frame, the landing held the
+        // record a pass longer. The modal timeline a scene entry installs
+        // runs its first slice in the load, with no walk after it in that
+        // frame (`s1_newgame_field`'s system flags hold only so).
+        // REF: FUN_8003BC08, FUN_8003774C
+        let arm_step = if grid != 0 {
+            grid
+        } else if first_slice && !modal {
+            u16::from(self.clock.frame_step.max(1))
+        } else {
+            0
+        };
         for mut glide in std::mem::take(&mut tl.npc_glides) {
             npc_glide_hold.push(glide.slot);
             if grid == 0 {
@@ -1182,7 +1200,7 @@ impl World {
                     tl.npc_faces.retain(|f| f.slot != slot);
                     tl.npc_facings.retain(|f| f.slot != Some(slot));
                     tl.npc_faces.push(face);
-                    if grid != 0 {
+                    if arm_step != 0 {
                         armed_faces.push(slot);
                     }
                     npc_glide_hold.push(slot);
@@ -1644,6 +1662,29 @@ impl World {
                         true,
                     ),
                 };
+                // An `0x43` halt-acquire (sub `0` / `1` / `A` / `B`) aimed at
+                // a placement halts that placement, not the record: the arm
+                // raises `0x400` on the target `s5` (`0x801DF3D0..0x801DF3E0`)
+                // and on the caller `s1` only when the target is the player
+                // (`0x801DF3E4..0x801DF408`), then spawns the arc and runs on.
+                // `edson` `P2[0]` arcs flats `12` and `13` at `+0x1E7` and
+                // `+0x1F9` and reaches its `4A 34` at `+0x216` in the same
+                // pass in the retail film; ending the slice on each cost the
+                // record two passes.
+                // REF: FUN_801DE840 (0x801DF384..0x801DF5B8)
+                if target.is_some()
+                    && opcode_byte & 0x7F == 0x43
+                    && matches!(
+                        kind,
+                        legaia_engine_field::cutscene_timeline::TraceResult::Yield
+                    )
+                    && tl
+                        .bytecode
+                        .get(pc + 2)
+                        .is_some_and(|s| matches!(s, 0 | 1 | 0xA | 0xB))
+                {
+                    stop = false;
+                }
                 // Step past the timeline's conditional-wait parks that are NOT
                 // the modelled channel handshake. Retail Halts at PC on these -
                 // a flag a spawned sub-context sets - so advancing by the op's
@@ -2042,7 +2083,7 @@ impl World {
         if !armed_faces.is_empty() {
             for mut face in std::mem::take(&mut tl.npc_faces) {
                 if armed_faces.contains(&face.slot)
-                    && self.step_npc_face_leg_by(face.slot, &mut face.ramp, grid)
+                    && self.step_npc_face_leg_by(face.slot, &mut face.ramp, arm_step)
                 {
                     tl.npc_landed_hold.push(face.slot);
                 } else {
