@@ -1230,7 +1230,11 @@ impl PlayWindowApp {
                 tick
             }
             None if rec.begin_on_run => {
-                if st != 0x65 {
+                // A run the roll refused (`0x65` with the could-not-escape
+                // outcome, `ctx + 0x189`) heads back to the round; the drive
+                // taps Run again. The roll's two `rand()` draws are the
+                // stream's, which the replay does not carry to retail's.
+                if st != 0x65 || w.battle_ctx.absorbed_seru == 0 {
                     return;
                 }
                 eprintln!("cast sequence: granted flee at tick {tick}");
