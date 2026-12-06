@@ -1541,13 +1541,26 @@ impl RetailObs {
     /// `-56` on the pass before the RAM's, where the composer's floor
     /// `-64` put the eye-Y target on `768`, and retail's walk film reads
     /// that pass's staging eye Y `768`.
-    pub fn reseat_walk_rewind_on_floors(&mut self, floors: Option<[i32; 2]>) {
-        let (Some(walk), Some(floors), Some(_), Some(_)) =
-            (self.walk, floors, self.image_seat, self.seat_eye)
-        else {
+    ///
+    /// `older` is the older pass's walk step off the engine's wall-slide
+    /// resolver ([`super::walk_rewind::WalkHistory::older_step`]).
+    pub fn reseat_walk_rewind_on_floors(
+        &mut self,
+        floors: Option<[i32; 2]>,
+        older: Option<[i16; 2]>,
+    ) {
+        let (Some(walk), Some(_), Some(_)) = (self.walk, self.image_seat, self.seat_eye) else {
             return;
         };
-        let r = walk.with_floors(floors).rewind(self.walk_attr_box);
+        if floors.is_none() && older.is_none() {
+            return;
+        }
+        let walk = walk.with_older_step(older);
+        let walk = match floors {
+            Some(f) => walk.with_floors(f),
+            None => walk,
+        };
+        let r = walk.rewind(self.walk_attr_box);
         self.image_seat = Some(r.seat);
         self.seat_eye = Some(r.eye);
         self.seat_angles = Some(r.angles);

@@ -6863,10 +6863,23 @@ on the composer's floor, not on the footing: `FUN_801DAB90` samples
 that floor is already on the `768` tier while the footing still reads `-56`.
 The rewind takes that floor from the engine's seat (`EngineObs::walk_floors`, `RetailObs::reseat_walk_rewind_on_floors`),
 which reads `.923` on the state against `.913` without and moves no other walking state. The rest is
-the seat: the player **turned** on the RAM's pass (`-18, +18` after `-24, 0`),
+the seat: the player stepped `(-18, +18)` on the RAM's pass after `(-24, 0)`,
 so a constant step stands the displayed player at `(1674, 3712)`, `18` units
-off. Nothing in RAM records the older step - no copy of `(1680, 3730)` exists
-anywhere in main RAM - so that part is history the state does not hold.
+off. No copy of `(1680, 3730)` exists anywhere in main RAM, but the step is
+not history: the pad held one way all along. The player's tick remaps the
+held word in place (`jal 0x800467E8` on `&_DAT_8007B850` at `0x801D03E4`),
+runs it through the wall-slide resolver `FUN_80046494` at the player's own
+position (`0x801D03EC`) and steps and turns along the mask it returns
+(`andi s3, s0, 0xF000` at `0x801D04B4`). The state's held word reads `0x8000`
+(Left); the stair rail widened it to Left + Up on the RAM's pass only, a
+diagonal of the cardinal `24` less its quarter. So the older step is the one
+the resolver answers at its own start (`WalkHistory::older_step`, over the
+engine's collision through `EngineObs::walk_older_step`): tried on the newest
+step's mask first, then on the held mask unwidened, at the controller's
+cardinal step, and only where the resolver reproduces the newest step at the
+previous pass's player. On `kor_field_route_walk` it answers `(-24, 0)`, the
+seat lands on the film's `(1680, 3730)` and `image` reads `.997` (`.922`); no
+other walking capture in the corpus moves.
 
 A seat is not the last snap of the settle window. The entry script runs its
 first pass on the ticks after the seat

@@ -15,6 +15,9 @@ pub struct EngineObs {
     /// under a walking capture's player now and on the previous pass
     /// ([`super::walk_rewind::WalkHistory::floors`]).
     pub walk_floors: Option<[i32; 2]>,
+    /// The older walk step of a walking capture, off the engine's wall-slide
+    /// resolver ([`super::walk_rewind::WalkHistory::older_step`]).
+    pub walk_older_step: Option<[i16; 2]>,
     pub camera: CameraObs,
     /// The engine's track-select word after the settle window
     /// ([`legaia_engine_scene_host::scene_host::SceneHost::bgm_track_word`]), else the
@@ -933,6 +936,9 @@ pub(super) fn sample_engine(
             |p: [i16; 3]| world.sample_field_floor_height_static(i32::from(p[0]), i32::from(p[2]));
         [at(w.cur), at(w.prev)]
     });
+    let walk_older_step = retail
+        .walk
+        .and_then(|w| w.older_step(|m, x, z| world.resolve_field_slide(m, x, z)));
     let g = &session.camera.globals.0;
     let camera = CameraObs {
         pitch: g[0] as i16,
@@ -1053,6 +1059,7 @@ pub(super) fn sample_engine(
         player,
         floor_at_retail,
         walk_floors,
+        walk_older_step,
         camera,
         bgm_id,
         bgm_held: director.held,

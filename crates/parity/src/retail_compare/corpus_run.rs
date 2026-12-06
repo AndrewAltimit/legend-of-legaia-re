@@ -454,7 +454,7 @@ pub(super) fn run_one(
         }
     };
     // The rewound seat on the composer's own floor under the walk.
-    retail.reseat_walk_rewind_on_floors(engine.walk_floors);
+    retail.reseat_walk_rewind_on_floors(engine.walk_floors, engine.walk_older_step);
     let mut panel: Option<f64> = None;
     let image = match (
         opts.engine_exe,

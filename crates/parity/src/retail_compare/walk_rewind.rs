@@ -16,8 +16,10 @@
 //!
 //! The rewind takes each global back two ease steps against the staging
 //! target and stands the player one more walk step back. Both are
-//! **inference**: the staging target is the newest pass's, and the walk step
-//! is assumed constant over the two passes. Neither is recorded in RAM. The
+//! **inference**: the staging target is the newest pass's, and the older walk
+//! step is the one the wall-slide resolver answers at its own start
+//! ([`WalkHistory::older_step`]), the newest step where the resolver does not
+//! settle it. Neither is recorded in RAM. The
 //! older step's target is recomposed on the composer's own floor under the
 //! previous pass's player where the engine's seat supplies it
 //! ([`WalkHistory::floors`]): `kor_field_route_walk`'s walk film shows that
@@ -114,6 +116,16 @@ pub struct WalkHistory {
     /// such sample, so the engine's seat supplies it
     /// ([`Self::with_floors`]); without it the footing stands in.
     pub floors: Option<[i32; 2]>,
+    /// The camera-remapped held direction `_DAT_8007B850 & 0xF000`, the
+    /// mask the wall-slide resolver read on both passes.
+    pub held: u16,
+    /// The controller's cardinal step for the clip the player is on
+    /// ([`cardinal_walk_speed`]).
+    pub cardinal: Option<i32>,
+    /// The walk step of the pass before the previous one, where the engine's
+    /// wall-slide resolver settles it ([`Self::older_step`]); without it the
+    /// newest step stands in.
+    pub older: Option<[i16; 2]>,
 }
 
 /// The walk step of a capture saved inside the actor pass: the iterator
@@ -126,18 +138,10 @@ pub struct WalkHistory {
 /// frame step, x0.75 on a diagonal under camera mode 4 (`FUN_801D01B0`).
 /// `None` for a player the pad is not walking.
 fn mid_pass_walk_step(ram: &[u8], p: u32, block: Option<&CameraZoneConfig>) -> Option<[i16; 2]> {
-    use legaia_engine_field::field_player_clip::{BANK_STRIDE, BASE_RUN, BASE_WALK};
     let pad = game_anchors::u32_at(ram, HELD_PAD);
     if rd16(ram, STEP_DELTA_X) == 0 && rd16(ram, STEP_DELTA_Z) == 0 {
         return None;
     }
-    let leader = game_anchors::u16_at(ram, PARTY_LEADER);
-    let base = game_anchors::u16_at(ram, p + 0x5C).checked_sub(leader * BANK_STRIDE)?;
-    let base_step = match base {
-        BASE_WALK => 8,
-        BASE_RUN => 0xC,
-        _ => return None,
-    };
     let dir = |plus: u32, minus: u32| match (pad & plus != 0, pad & minus != 0) {
         (true, false) => 1,
         (false, true) => -1,
@@ -147,13 +151,27 @@ fn mid_pass_walk_step(ram: &[u8], p: u32, block: Option<&CameraZoneConfig>) -> O
     if sx == 0 && sz == 0 {
         return None;
     }
-    let mult = i32::from(game_anchors::u16_at(ram, p + 0x72));
-    let mut speed =
-        ((base_step * mult) >> 12) * i32::from(crate::retail_compare_battle::frame_step(ram));
+    let mut speed = cardinal_walk_speed(ram, p)?;
     if sx != 0 && sz != 0 && block.is_some_and(|b| b.mode >> 4 == 4) {
         speed -= speed >> 2;
     }
     Some([(sx * speed) as i16, (sz * speed) as i16])
+}
+
+/// The controller's cardinal step for the player's walk or run clip:
+/// `(base * +0x72 >> 12)` times the frame step (`FUN_801D01B0`). `None` on
+/// any other clip.
+fn cardinal_walk_speed(ram: &[u8], p: u32) -> Option<i32> {
+    use legaia_engine_field::field_player_clip::{BANK_STRIDE, BASE_RUN, BASE_WALK};
+    let leader = game_anchors::u16_at(ram, PARTY_LEADER);
+    let base = game_anchors::u16_at(ram, p + 0x5C).checked_sub(leader * BANK_STRIDE)?;
+    let base_step = match base {
+        BASE_WALK => 8,
+        BASE_RUN => 0xC,
+        _ => return None,
+    };
+    let mult = i32::from(game_anchors::u16_at(ram, p + 0x72));
+    Some(((base_step * mult) >> 12) * i32::from(crate::retail_compare_battle::frame_step(ram)))
 }
 
 /// The staging pose at [`FOLLOW_STAGING`] as a camera observation, on `live`'s
@@ -214,6 +232,9 @@ pub(super) fn walk_history(ram: &[u8], camera: &CameraObs) -> Option<WalkHistory
         block,
         half_eye_y: game_anchors::u32_at(ram, SAVE_ALLOW) != 0,
         floors: None,
+        held: (game_anchors::u32_at(ram, HELD_PAD) & 0xF000) as u16,
+        cardinal: cardinal_walk_speed(ram, p),
+        older: None,
     })
 }
 
@@ -222,6 +243,65 @@ impl WalkHistory {
     pub fn with_floors(mut self, floors: [i32; 2]) -> Self {
         self.floors = Some(floors);
         self
+    }
+
+    /// The same history with the older pass's walk step.
+    pub fn with_older_step(mut self, older: Option<[i16; 2]>) -> Self {
+        self.older = older;
+        self
+    }
+
+    /// The walk step of the pass before the previous one. The player's tick
+    /// runs the remapped held mask through the wall-slide resolver
+    /// `FUN_80046494` at the player's own position (`jal 0x80046494` at
+    /// `0x801D03EC`) and steps along the mask it returns, so a pad held one
+    /// way can step differently on two passes: `kor_field_route_walk` holds
+    /// Left (`0x8000`), and the stair rail widened it to Left + Up on the
+    /// RAM's pass only (`(-18, 18)`, the diagonal's quarter off `24`) after a
+    /// pure `(-24, 0)`. `resolve` is that resolver over the engine's
+    /// collision. The newest step must be the resolver's answer at the
+    /// previous pass's player (else the walk is not the pad's, and `None`).
+    /// The older step is the one whose start the resolver answers with that
+    /// step's own mask, tried first on the newest step's mask, then on the
+    /// held mask unwidened; one speed carries both (the controller's
+    /// cardinal step, less a quarter on a mode-4 diagonal, `FUN_801D01B0`).
+    pub fn older_step(&self, resolve: impl Fn(u16, i16, i16) -> u16) -> Option<[i16; 2]> {
+        let d = [
+            i32::from(self.cur[0]) - i32::from(self.prev[0]),
+            i32::from(self.cur[2]) - i32::from(self.prev[2]),
+        ];
+        if d == [0, 0] || self.held == 0 {
+            return None;
+        }
+        let newest = direction_mask(d);
+        if resolve(self.held, self.prev[0], self.prev[2]) & 0xF000 != newest {
+            return None;
+        }
+        let diagonal = |m: u16| m & 0xA000 != 0 && m & 0x5000 != 0;
+        if diagonal(newest) && d[0].abs() != d[1].abs() {
+            return None;
+        }
+        let cut = self.block.is_some_and(|b| b.mode >> 4 == 4);
+        let speed = d[0].abs().max(d[1].abs());
+        let on = |m: u16, c: i32| {
+            if diagonal(m) && cut { c - (c >> 2) } else { c }
+        };
+        // The controller's speed where it lands the newest step, else the
+        // fastest that does (a diagonal's cut leaves two candidates).
+        let cardinal = self
+            .cardinal
+            .filter(|&c| on(newest, c) == speed)
+            .or_else(|| (speed..=2 * speed).rev().find(|&c| on(newest, c) == speed))?;
+        [newest, self.held].into_iter().find_map(|m| {
+            let [sx, sz] = direction_signs(m);
+            let sp = on(m, cardinal);
+            let st = [(sx * sp) as i16, (sz * sp) as i16];
+            let (x, z) = (
+                self.prev[0].wrapping_sub(st[0]),
+                self.prev[2].wrapping_sub(st[1]),
+            );
+            (resolve(self.held, x, z) & 0xF000 == m).then_some(st)
+        })
     }
 
     /// The composer's target for the player standing at `player` over
@@ -275,16 +355,42 @@ impl WalkHistory {
                 [0, 1, 2].map(|i| ease_step_back_i16(live[i], tt[i], code))
             }
         };
-        let step = |c: i16, q: i16| (2 * i32::from(q) - i32::from(c)) as i16;
+        let [ox, oz] = self.older.unwrap_or([
+            self.cur[0].wrapping_sub(self.prev[0]),
+            self.cur[2].wrapping_sub(self.prev[2]),
+        ]);
         WalkRewind {
-            seat: [
-                step(self.cur[0], self.prev[0]),
-                step(self.cur[2], self.prev[2]),
-            ],
+            seat: [self.prev[0].wrapping_sub(ox), self.prev[2].wrapping_sub(oz)],
             eye: back(back(self.eye, self.staging, true), prev_target, true),
             angles: back(back(self.angles, self.staging, false), prev_target, false),
         }
     }
+}
+
+/// The packed d-pad mask of a step's direction: `+X` Right `0x2000`, `-X`
+/// Left `0x8000`, `+Z` Up `0x1000`, `-Z` Down `0x4000`.
+fn direction_mask(d: [i32; 2]) -> u16 {
+    let x = match d[0].signum() {
+        1 => 0x2000,
+        -1 => 0x8000,
+        _ => 0,
+    };
+    let z = match d[1].signum() {
+        1 => 0x1000,
+        -1 => 0x4000,
+        _ => 0,
+    };
+    x | z
+}
+
+/// The `(X, Z)` signs of a packed d-pad mask ([`direction_mask`]'s inverse).
+fn direction_signs(m: u16) -> [i32; 2] {
+    let axis = |plus: u16, minus: u16| match (m & plus != 0, m & minus != 0) {
+        (true, false) => 1,
+        (false, true) => -1,
+        _ => 0,
+    };
+    [axis(0x2000, 0x8000), axis(0x1000, 0x4000)]
 }
 
 #[cfg(test)]
@@ -326,6 +432,9 @@ mod tests {
             block: None,
             half_eye_y: false,
             floors: None,
+            held: 0x8000,
+            cardinal: None,
+            older: None,
         }
     }
 
@@ -344,6 +453,31 @@ mod tests {
         let r = history(0, false).rewind(None);
         assert_eq!(r.seat, [9154, 6958]);
         assert_eq!(r.angles, [744, 40, 512]);
+    }
+
+    #[test]
+    fn a_slide_the_newest_pass_entered_rewinds_on_the_held_step() {
+        // `kor_field_route_walk`: Left held, the rail widening it to
+        // Left + Up from `X < 1660` on, so the RAM's pass stepped `(-18, 18)`
+        // after a pure `(-24, 0)`.
+        let mut h = history(2, false);
+        h.cur = [1638, -64, 3748];
+        h.prev = [1656, -56, 3730];
+        h.cardinal = Some(24);
+        h.block = CameraZoneConfig::from_retail_block(&[0x40; 0x28]).map(|mut b| {
+            b.mode = 0x40;
+            b
+        });
+        let rail = |m: u16, x: i16, _z: i16| if x < 1660 { m | 0x1000 } else { m };
+        assert_eq!(h.older_step(rail), Some([-24, 0]));
+        let r = h.with_older_step(h.older_step(rail)).rewind(None);
+        assert_eq!(r.seat, [1680, 3730]);
+        // A resolver that widens everywhere keeps the constant step.
+        let wide = |m: u16, _x: i16, _z: i16| m | 0x1000;
+        assert_eq!(h.older_step(wide), Some([-18, 18]));
+        // A step the resolver does not answer is not the pad's.
+        let none = |m: u16, _x: i16, _z: i16| m;
+        assert_eq!(h.older_step(none), None);
     }
 
     #[test]
