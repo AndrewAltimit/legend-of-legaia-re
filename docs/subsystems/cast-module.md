@@ -7200,7 +7200,13 @@ driver's `rand()` once. PCSX-Redux recordings of `0x9D` (step `1`, vsync `458`) 
 `0x9C` and `0xA0` (step `2`, vsync `459`) read the same law. On the battle frame cadence the port
 walks a summon's seed on passes and drops the stage at a pass's end
 (`World::close_sideband_summon_pass`); dropped inside a pass, the arm ran one pass too many and
-the stream stood a word ahead for the rest of the cast.
+the stream stood a word ahead for the rest of the cast. Run on a recording's own passes, the law
+(issue a pass after the request, `26` vsyncs to the poll that finds the slot, the drop a pass later)
+names the recorded pass on all `29` Seru films.
+
+Mule's arm 1 pushes its anchor ahead of the stage test, and arm 0's one-frame cut lands behind the
+arm's first pass, over that pass's push: the `0x9B` recording's anchor reads `0` with the band timer
+at `119` and `-4` at `118`. The pass that leaves pushes for its whole step.
 
 Off that cadence the engine's side-band is resident, so it keeps the byte up for that CD
 time alone (`SIDEBAND_SLOT_READ_VSYNCS` a slot, `World::tick_sideband_token`)
