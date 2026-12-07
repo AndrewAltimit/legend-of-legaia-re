@@ -102,13 +102,15 @@ impl PlayWindowApp {
         // the New Game rules), whose footer sits on the same rows. It waits out the
         // publisher logos and stays up on the title, where a first-time
         // player is waiting to be told which key does what; the clock starts
-        // when the title is left.
+        // when the title is left. On the title it gives its row to a timed
+        // line: a second row would sit on the copyright lines.
         let startup_line;
         if !self.hotkey_help
             && !self.multiplayer_screen_up()
             && self.session.host.world.mode != SceneMode::Expansion
             && self.boot_ui.logos_session().is_none()
             && self.startup_hint.live()
+            && (self.boot_ui.title_session().is_none() || rows.is_empty())
             && (self.boot_ui.title_session().is_some()
                 || self.startup_hint.visible(std::time::Instant::now()))
             // Last, so its clock runs on behind the rules.
