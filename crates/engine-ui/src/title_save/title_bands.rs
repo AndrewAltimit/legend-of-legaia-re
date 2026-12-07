@@ -106,14 +106,16 @@ pub fn title_band_sprites(
         let continue_selected = state.menu.is_none_or(|(cursor, _)| cursor == 1);
         return title_strip_sprites(continue_selected, brightness, alpha, stage_origin, scale);
     }
-    let lum = 1.0;
-    let color = [1.0, 1.0, 1.0, alpha];
+    // The live card's strips go out at the drawer's neutral brightness, which
+    // its `(0xFF * b) >> 8` makes `0x7F`: one 5-bit step under the art.
+    let full = f32::from(title_strip_modulation(0x80)) / 128.0;
+    let color = [full, full, full, alpha];
     let (sx0, sy0) = stage_origin;
     let tpx = TITLE_ART_POS.0;
     let tpy = TITLE_ART_POS.1;
     let mut out: Vec<SpriteDraw> = Vec::new();
     let wm = title_pak::TITLE_BAND_WORDMARK;
-    let brightness = (lum * alpha * 128.0).round().clamp(0.0, 255.0) as u8;
+    let brightness = title_strip_modulation((alpha * 128.0).round().clamp(0.0, 255.0) as u8);
     out.extend(backdrop_dim_sprites(
         wm,
         brightness,
@@ -148,7 +150,8 @@ pub fn title_band_sprites(
     // so the card and the save-screen backdrop share one layout and differ
     // only in brightness.
     let continue_selected = matches!(state.menu, Some((1, _)));
-    let row_dim = [color[0] * 0.5, color[1] * 0.5, color[2] * 0.5, color[3]];
+    let half = f32::from(title_strip_modulation(0x40)) / 128.0;
+    let row_dim = [half, half, half, alpha];
     for row in title_strip_rows(continue_selected) {
         let tint = match row.record {
             0 => continue,
@@ -401,10 +404,12 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(place(&card), place(&back));
-        // Full brightness on the card, NEW GAME halved under the cursor.
+        // The drawer's neutral brightness on the card (`0x7F7F7F` in
+        // `title_menu_idle`'s packets), NEW GAME at `0x3F` under the cursor.
         let n = card.len();
-        assert_eq!(card[n - 3].color, [1.0, 1.0, 1.0, 1.0]);
-        assert_eq!(card[n - 4].color, [0.5, 0.5, 0.5, 1.0]);
+        let [full, half] = [0x7F, 0x3F].map(|c: u8| f32::from(c) / 128.0);
+        assert_eq!(card[n - 3].color, [full, full, full, 1.0]);
+        assert_eq!(card[n - 4].color, [half, half, half, 1.0]);
     }
 
     #[test]

@@ -90,6 +90,7 @@ impl ApplicationHandler for PlayWindowApp {
             // samples that emulator's texel rule, not the console's.
             if std::env::var("LEGAIA_PSX_CAPTURE_RASTER").as_deref() == Ok("pcsx-redux") {
                 r.set_psx_texel_rule(legaia_engine_render::PsxTexelRule::PcsxRedux);
+                legaia_render_kernels::ui_tint::set_truncated_rows(true);
             }
             log::info!("play-window: PSX-faithful render mode enabled (native 320x240)");
         }

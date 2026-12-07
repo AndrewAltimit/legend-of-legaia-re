@@ -199,12 +199,42 @@ pub fn wgsl_ui_tint() -> String {
     s
 }
 
+/// Set while the window draws for a PCSX-Redux capture: that emulator's
+/// software GPU truncates the interpolated colour the console rounds. An
+/// instrument switch of the still comparison, never a player's.
+static TRUNCATED_ROWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Switch [`gouraud_row`] to the PCSX-Redux software GPU's truncation.
+pub fn set_truncated_rows(on: bool) {
+    TRUNCATED_ROWS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The colour byte the GPU reads on row `row` of a Gouraud quad `h` rows tall
+/// running from `top` to `bottom`: a 12-bit gradient truncated toward zero,
+/// stepped from the top edge's value plus one half.
+pub fn gouraud_row(top: i32, bottom: i32, row: i32, h: i32) -> i32 {
+    if TRUNCATED_ROWS.load(std::sync::atomic::Ordering::Relaxed) {
+        return top + (bottom - top) * row / h.max(1);
+    }
+    (top * 4096 + 2048 + (bottom - top) * 4096 / h.max(1) * row) >> 12
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// The window fill retail shows, from the texels and the band grey: the
     /// engine's 8-bit multiply drew each one above the 5-bit grid.
+    /// The status window's first band (`0x40 -> 0x4B` over 32 rows) steps at
+    /// the half, where a truncated ramp steps at the whole.
+    #[test]
+    fn a_gouraud_row_rounds_as_the_console_does() {
+        let rows: Vec<i32> = (0..32).map(|r| gouraud_row(64, 75, r, 32)).collect();
+        assert_eq!(&rows[..6], &[64, 64, 65, 65, 65, 66]);
+        assert_eq!(rows[31], 75);
+        assert!(rows.windows(2).all(|w| w[1] - w[0] <= 1 && w[1] >= w[0]));
+    }
+
     #[test]
     fn modulation_truncates_to_the_5_bit_grid() {
         // A grey band tint of 0x54 / 128 over the marbled patch's texels.

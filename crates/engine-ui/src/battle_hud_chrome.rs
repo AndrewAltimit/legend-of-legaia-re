@@ -294,7 +294,7 @@ pub fn class0_fill_rows_at(
         let band = &quads[first..end];
         let (bh, top, bottom) = (band[0].h, band[0].top, band[0].bottom);
         for row in 0..bh {
-            let grey = top + (bottom - top) * row / bh;
+            let grey = legaia_render_kernels::ui_tint::gouraud_row(top, bottom, row, bh);
             let tex_row = raw.1 + (row as u32 % raw.3);
             for q in band {
                 push(
