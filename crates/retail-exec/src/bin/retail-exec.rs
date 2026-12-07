@@ -151,10 +151,11 @@ enum Cmd {
         /// `groups`, `groupcsv`, `bodies`, `builds`, `spans`; `console`
         /// (each pass's CPU window on PCSX-Redux's clock and a console's) and
         /// `irq` (the same with the vblank interrupt taken, each interrupt's
-        /// cycles and the calls it reached).
+        /// cycles and the calls it reached) and `dma` (`irq` with the GPU's
+        /// DMA timed and raising its interrupt, `Memory::gpu_dma`).
         #[arg(long, default_value = "reached")]
         mode: String,
-        /// `parts`: the frame step each frame runs on, comma separated, in
+        /// `parts`, `irq`, `dma`: the frame step each frame runs on, comma separated, in
         /// place of the runner's own (a recording's steps from the state's
         /// first whole frame on).
         #[arg(long, value_delimiter = ',')]
@@ -502,18 +503,19 @@ fn main() -> Result<()> {
 fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result<()> {
     use psx_retail_exec::battle_cost as bc;
     match mode {
-        "console" | "irq" => {
+        "console" | "irq" | "dma" => {
             // Each pass's CPU window, from the frame end's `VSync(n)` return
             // (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), on
             // PCSX-Redux's clock and on a console's (`console_clock`),
             // interrupts out. The pass ahead of the first window is run out.
             const OPEN: u32 = psx_retail_exec::pcsx_state::FRAME_END_WAIT;
             const CLOSE: u32 = 0x8001_74CC;
-            let irq = mode == "irq";
+            let irq = mode != "console";
             let mut run = FrameRunner::with_routines(s, &[]);
             if irq {
                 run.take_interrupts();
             }
+            run.cpu.mem.gpu_dma = mode == "dma";
             let mut pc = s.pc;
             // A seated frame image already stands where its window opens.
             let lead: &[(u32, &str)] = if pc == OPEN {
@@ -541,6 +543,9 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result
                         0
                     }
                 };
+                if let Some(&s) = steps.get(f) {
+                    run.cpu.mem.wr8(0x1F80_0393, s);
+                }
                 let p0 = run.cpu.mem.clock;
                 let c0 = run.cpu.console_clock.as_ref().map_or(0, |c| c.cycles);
                 run.cpu.irq_log.clear();
