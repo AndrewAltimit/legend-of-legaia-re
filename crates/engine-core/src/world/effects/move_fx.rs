@@ -1035,6 +1035,21 @@ impl World {
             legaia_tmd::mesh::tmd_to_vram_mesh(&g.tmd, &g.raw)
         };
         draw.apply_render_state(&mut mesh);
+        // A raised `+0x42` draws through the table renderer, whose row clips
+        // the mesh: the lower half of Neo Star Slash's pillars (record
+        // `0x801F8CB8`, raised by move-VM op `0x10`) stands under the ground
+        // and none of it is drawn.
+        if self.mode == legaia_engine_mode::mode::SceneMode::Battle
+            && let Some(clip) =
+                self.object_effect
+                    .clip_for(draw.object_effect_kind, &self.sin_lut, &self.cos_lut)
+        {
+            let r = legaia_render_kernels::gte::part_rotation(draw.rot, false);
+            let rows = std::array::from_fn(|i| [r[i], r[4 + i], r[8 + i]]);
+            let clip =
+                clip.in_scaled_mesh_space(rows, draw.world_pos, f32::from(draw.scale) / 4096.0);
+            mesh = legaia_engine_effects::object_effect::far_arm_mesh(&mesh, Some(&clip), |_| true);
+        }
         Some(mesh)
     }
 

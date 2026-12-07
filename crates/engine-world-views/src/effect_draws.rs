@@ -568,7 +568,9 @@ fn effect_model_draws_at(
                         Some(cam) => mat4_mul(&cam.tessellated_link_nearer(battle), &model),
                         None => model,
                     },
-                    single_sided: per_word_cull && !draw.colour.double_sided,
+                    // The far arm of a raised `+0x42` has no double-sided mask.
+                    single_sided: per_word_cull
+                        && (!draw.colour.double_sided || draw.object_effect_kind != 0),
                     far_corner: draw.colour.links_at_far_corner(),
                     draw,
                 }

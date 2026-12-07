@@ -1170,7 +1170,7 @@ fn count_effects(
         // A part with its `+0x42` raised leaves the prim dispatcher for the
         // model loop's far arm (`0x8001B454`): the table renderer
         // `FUN_8002735C` walks its objects whole, as a floor-clipped body's.
-        if p.draw.far_arm && world.toggles.battle_far_arm_parts {
+        if p.draw.object_effect_kind != 0 && world.toggles.battle_far_arm_parts {
             let prims: u32 = mesh.objects.iter().map(|o| o.prims.len() as u32).sum();
             *table_walk += prims;
             units.floor_clip_objects += mesh.objects.len() as u32;

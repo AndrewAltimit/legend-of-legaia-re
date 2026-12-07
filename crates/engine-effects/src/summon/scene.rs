@@ -546,7 +546,7 @@ impl SummonScene {
                     shatter: crate::part_shatter::part_shatter_word(s),
                     shatter_row: row_of(s.face_rotation),
                     shatter_sweep: None,
-                    far_arm: s.field_42 != 0,
+                    object_effect_kind: s.field_42,
                 }
             })
             .collect()

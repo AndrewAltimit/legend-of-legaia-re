@@ -1310,7 +1310,7 @@ impl World {
                     // writes it into the shared table (`MoveVmHostImpl`).
                     shatter_row: self.shatter_row(s.face_rotation),
                     shatter_sweep: None,
-                    far_arm: s.field_42 != 0,
+                    object_effect_kind: s.field_42,
                 })
             })
             .collect()
