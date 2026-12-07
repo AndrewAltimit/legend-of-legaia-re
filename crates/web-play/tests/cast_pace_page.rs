@@ -26,12 +26,14 @@ use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_system::input::PadButton;
 use legaia_web_play::runtime::LegaiaRuntime;
 
-fn disc_bytes() -> Option<Vec<u8>> {
-    let Some(path) = std::env::var_os("LEGAIA_DISC_BIN") else {
+/// The image, read once for every part running side by side.
+fn disc_bytes() -> Option<&'static [u8]> {
+    static DISC: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
+    let disc = DISC.get_or_init(|| std::fs::read(std::env::var_os("LEGAIA_DISC_BIN")?).ok());
+    if disc.is_none() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
-        return None;
-    };
-    std::fs::read(path).ok()
+    }
+    disc.as_deref()
 }
 
 /// A cold page per run: a relaunch on a used one carries its counters, its
@@ -391,17 +393,24 @@ fn merged(black: &[(u64, u64)]) -> Vec<(u64, u64)> {
     out
 }
 
-fn sweep(casts: &[Cast]) {
+/// How many tests each sweep is dealt over, cast by cast. As one test each
+/// the two ran on for minutes after the rest of the crate's had finished.
+const PARTS: usize = 8;
+
+/// The casts of one part, every [`PARTS`]th from `part` on.
+fn sweep(part: usize, casts: &[Cast]) {
     use legaia_engine_cast::cast_skip_point::{CastPacing, cast_pacing, shown_point};
     let Some(disc) = disc_bytes() else {
         return;
     };
     let mut failures = Vec::new();
-    for (i, &c) in casts.iter().enumerate() {
-        let through = run(&disc, c, Watch::Through);
-        let doubled = run(&disc, c, Watch::Doubled);
-        let skipped = run(&disc, c, Watch::Skipped);
-        let hurried = run(&disc, c, Watch::Hurried);
+    let dealt = casts.iter().skip(part).step_by(PARTS);
+    assert!(dealt.len() > 0, "part {part} of {} is empty", casts.len());
+    for (i, &c) in dealt.enumerate() {
+        let through = run(disc, c, Watch::Through);
+        let doubled = run(disc, c, Watch::Doubled);
+        let skipped = run(disc, c, Watch::Skipped);
+        let hurried = run(disc, c, Watch::Hurried);
         eprintln!(
             "[{:#04x} by {:?} hp {}] {} ticks: watched {} steps, doubled {}, skipped {}, \
              hurried {}; after landing {} shown {} black (black {:?}, hits {:?}, falls {:?}, \
@@ -434,7 +443,7 @@ fn sweep(casts: &[Cast]) {
         }
         // Two watched runs agree, so a difference below is the pace's.
         if i == 0
-            && let Some(d) = parted(&through, &run(&disc, c, Watch::Through))
+            && let Some(d) = parted(&through, &run(disc, c, Watch::Through))
         {
             fail(format!("HARNESS, two watched runs part: {d}"));
             continue;
@@ -497,8 +506,7 @@ fn sweep(casts: &[Cast]) {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-#[test]
-fn every_player_summon_is_the_same_fight_at_any_pace() {
+fn player_summons(part: usize) {
     let casts: Vec<Cast> = (0x81u8..=0xA0)
         .filter(|&s| s != 0x98)
         .flat_map(|spell| {
@@ -509,11 +517,10 @@ fn every_player_summon_is_the_same_fight_at_any_pace() {
             })
         })
         .collect();
-    sweep(&casts);
+    sweep(part, &casts);
 }
 
-#[test]
-fn every_covered_enemy_special_is_the_same_fight_at_any_pace() {
+fn enemy_specials(part: usize) {
     let casts: Vec<Cast> = legaia_engine_cast::cast_skip_point::paced_casts()
         .filter(|s| !(0x81..=0xA0).contains(s))
         .flat_map(|spell| {
@@ -524,5 +531,28 @@ fn every_covered_enemy_special_is_the_same_fight_at_any_pace() {
             })
         })
         .collect();
-    sweep(&casts);
+    sweep(part, &casts);
+}
+
+/// One test a part, and a count of them the compiler holds to [`PARTS`].
+macro_rules! parts {
+    ($sweep:ident: $($name:ident = $part:literal),+ $(,)?) => {
+        $(#[test]
+        fn $name() {
+            $sweep($part);
+        })+
+        const _: () = assert!([$($part),+].len() == PARTS);
+    };
+}
+
+mod every_player_summon_is_the_same_fight_at_any_pace {
+    use super::*;
+    parts!(player_summons: part_0 = 0, part_1 = 1, part_2 = 2, part_3 = 3,
+        part_4 = 4, part_5 = 5, part_6 = 6, part_7 = 7);
+}
+
+mod every_covered_enemy_special_is_the_same_fight_at_any_pace {
+    use super::*;
+    parts!(enemy_specials: part_0 = 0, part_1 = 1, part_2 = 2, part_3 = 3,
+        part_4 = 4, part_5 = 5, part_6 = 6, part_7 = 7);
 }
