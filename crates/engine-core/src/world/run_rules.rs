@@ -1065,7 +1065,9 @@ impl World {
     }
 
     /// Give Vahn a random weapon and body armour he can wear, from the
-    /// disc's equipment table, keyed by the seed.
+    /// disc's equipment table, keyed by the seed. A piece a New Game+ kept
+    /// stays on him: the draw replaces what a New Game starts with, and
+    /// would otherwise lose it.
     fn randomize_starting_equipment(&mut self) {
         use legaia_game_tables::equip_stats::EquipSlot;
         let Some(r) = self.run_randomizer().cloned() else {
@@ -1076,11 +1078,19 @@ impl World {
         };
         let pools = self.run_item_pools();
         let seed = r.seed_value();
+        let keeps_gear = self
+            .run_rules
+            .rules
+            .ng_plus
+            .is_some_and(|n| n.carry.equipment);
         let Some(rec) = self.party.roster.members.first_mut() else {
             return;
         };
         let mut eq = rec.equipment();
         for (cat, byte) in [(EquipSlot::Weapon, 2usize), (EquipSlot::Body, 0)] {
+            if keeps_gear && eq.slots[byte] != 0 {
+                continue;
+            }
             let pool: Vec<u8> = (1u8..=255)
                 .filter(|&id| pools.sellable.contains(&id))
                 .filter(|&id| {

@@ -133,7 +133,7 @@ The in-engine randomizer reassigns game data from a seed string with no disc pat
 | Casino prizes | the prize counters (`run_rules_prize_block`) | every counter's prizes shuffled together, each keeping its price and its unlock flag (`--casino shuffle`) |
 | Special attacks | the battle-entry swap | the special-attack table's powers shuffled among its populated records (`--move-power shuffle`) |
 | Elements | the battle-entry swap | the 8x8 affinity matrix's cells shuffled (`--element-affinity shuffle`) |
-| Starting gear | the New Game | Vahn's weapon and body armour drawn from the gear he can wear |
+| Starting gear | the New Game | Vahn's weapon and body armour drawn from the gear he can wear; a piece a New Game+ kept stays on him |
 
 The safety rules are the patcher's, read from the shared crate: the story bosses and the tutorial enemies (`monsters::PROTECTED_MONSTER_IDS`) keep their stats and never enter a random formation, the Gimard fight (`encounters::PROTECTED_FORMATION_IDS`) is never redrawn, scripted fights never pass the roll sites, a formation never exceeds `MAX_DISTINCT_SPECIES`, and a quest or key item (`items::ItemPools::keep`) never moves and never enters a pool - which is what keeps a randomized run completable. A pack's own fights keep the pack's monsters.
 
