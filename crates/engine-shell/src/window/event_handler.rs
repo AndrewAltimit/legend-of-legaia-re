@@ -86,6 +86,7 @@ impl ApplicationHandler for PlayWindowApp {
             && let Some(r) = self.win.renderer.as_mut()
         {
             r.set_psx_mode(true);
+            legaia_render_kernels::ui_tint::set_fill_rows(true);
             legaia_engine_camera::psx_camera::set_fixed_point(true);
             // Instrument: a retail-compare child scoring a PCSX-Redux capture
             // samples that emulator's texel rule, not the console's.

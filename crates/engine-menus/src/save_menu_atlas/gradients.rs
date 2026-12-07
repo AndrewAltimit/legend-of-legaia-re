@@ -126,5 +126,9 @@ pub(super) fn bake_dialog_fill_gradient(dst: &mut [u8], rect: (u32, u32, u32, u3
             dst[off + 2] = b;
             dst[off + 3] = title_pak::OVERLAY_SYSTEM_UI_DIALOG_FILL_ALPHA;
         }
+        // The white texel of the per-row fill, one column on.
+        let off = ((y0 + row) as usize) * stride + ((x0 + w) as usize) * 4;
+        dst[off..off + 3].fill(255);
+        dst[off + 3] = title_pak::OVERLAY_SYSTEM_UI_DIALOG_FILL_ALPHA;
     }
 }

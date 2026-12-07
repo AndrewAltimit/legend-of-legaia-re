@@ -267,6 +267,23 @@ for `FS_SCREEN_PRIM`'s `opaqueOut`, the console's table under the game's dither
 word. A test evaluates both shaders over every cell of the matrix
 (`both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike`).
 
+A Gouraud quad linked with the 2D chrome sits behind the packet that lowers the
+dither bit, so it carries `screen_prim::FLAG_CHROME` and neither table reaches it.
+The slot machine's rules page is the case: its window is `POLY_GT4` marble tiles in
+bucket `1` behind `0xE100001E`.
+
+**The dialogue window's fill raises the bit again.** `FUN_8002C69C` links its own
+draw mode with dither on (`SetDrawMode(p, 0, 1, 0x1E)`, the `jal` at `0x8002FEE4`)
+ahead of two identical mode-0 `POLY_G4`s, then lowers it for the border
+(`0x8002FF44`). Two dithered halvings on 5-bit channels come to `(B + 3F) >> 2`.
+In PSX mode the native window draws the fill a row at a time
+(`ui_tint::set_fill_rows`) and the text shader's `dialog_fill` does that sum. The
+clean picture, and the play page in either mode, draw one sprite at alpha `191`,
+which is the same blend at 8 bits. The page's dialogue is on a 2D canvas over the GL
+one, which cannot read the frame it covers, so in PSX mode its box differs from the
+window's by the dither (the host-pair run's `inn` scene). The PCSX-Redux box stills read about `.88` of
+their pixels identical on the sprite and `.97` to `.99` on the rows.
+
 In the `legaia-engine play-window` binary PSX mode is opt-in
 (`--psx-render`, the launcher's PSX rendering row, or `LEGAIA_PSX_RENDER=1`),
 and turns on the native target with it; the play page's "PSX rasterisation"

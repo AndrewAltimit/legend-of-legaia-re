@@ -154,7 +154,7 @@ pub struct Renderer {
     /// Text pipeline: 2D textured quads, alpha-blended, no depth. Group 0
     /// binds a sampled font atlas. Used for HUD / debug / dialog overlays.
     /// Indexed by [`Self::ui_psx_tint`] (`[smooth, retail]`).
-    pub(super) text_pipeline: [wgpu::RenderPipeline; 2],
+    pub(super) text_pipeline: [[wgpu::RenderPipeline; 3]; 2],
     /// The text pipeline's quads through each PSX ABR equation, indexed by
     /// [`Self::ui_psx_tint`] then mode (`OverlayBlendSpan`).
     pub(super) text_blend_pipelines: [[[wgpu::RenderPipeline; 4]; 3]; 2],

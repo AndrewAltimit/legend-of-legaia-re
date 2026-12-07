@@ -209,6 +209,22 @@ pub fn set_truncated_rows(on: bool) {
     TRUNCATED_ROWS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Set while the window draws the 15-bit frame (PSX mode).
+static FILL_ROWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Draw the dialog window's gradient fill one strip a row, for a host whose
+/// sprite shader blends it at the framebuffer's 5 bits. Off, the fill is one
+/// stretched sprite: a page that tints its atlas on a canvas would hold a
+/// copy of the sheet per row colour.
+pub fn set_fill_rows(on: bool) {
+    FILL_ROWS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether [`set_fill_rows`] is on.
+pub fn fill_rows() -> bool {
+    FILL_ROWS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The colour byte the GPU reads on row `row` of a Gouraud quad `h` rows tall
 /// running from `top` to `bottom`: a 12-bit gradient truncated toward zero,
 /// stepped from the top edge's value plus one half.

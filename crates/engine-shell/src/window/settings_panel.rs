@@ -924,6 +924,7 @@ impl PlayWindowApp {
         self.psx_render = on;
         if let Some(r) = self.win.renderer.as_mut() {
             r.set_psx_mode(on);
+            legaia_render_kernels::ui_tint::set_fill_rows(on);
             legaia_engine_camera::psx_camera::set_fixed_point(on);
         }
         self.fit_frame_target();

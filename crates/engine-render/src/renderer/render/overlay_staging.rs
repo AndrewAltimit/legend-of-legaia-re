@@ -399,7 +399,9 @@ impl Renderer {
         rp.set_bind_group(0, &overlay.atlas.bind_group, &[]);
         for (start, n, abr) in OverlayBlendSpan::segments(overlay.blend, count) {
             match abr {
-                None => rp.set_pipeline(&self.text_pipeline[usize::from(self.ui_psx_tint.get())]),
+                None => rp.set_pipeline(
+                    &self.text_pipeline[usize::from(self.ui_psx_tint.get())][self.psx_blend_rule()],
+                ),
                 Some(mode) => {
                     rp.set_blend_constant(self.mode0_blend_color());
                     rp.set_pipeline(

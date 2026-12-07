@@ -275,7 +275,12 @@ pub fn menu_window_chrome_draws_for(
 ///   the two passes compose to `0.25*back + 0.75*gradient`. The
 ///   engine draws one alpha-blended sprite stretching the pre-baked
 ///   alpha-191 gradient column (`rects.dialog_fill`) over the rect,
-///   which reproduces the same arithmetic.
+///   which reproduces the same arithmetic. A host drawing the 15-bit
+///   frame takes one strip a row instead
+///   ([`legaia_render_kernels::ui_tint::set_fill_rows`]), each at the
+///   colour the GPU interpolates there, and its sprite shader blends it
+///   at 5 bits through the dither the emitter's own draw-mode packet
+///   raises (`SetDrawMode(p, 0, 1, 0x1E)`, `jal` at `0x8002FEE4`).
 /// - **Border**: the same system-UI 9-slice sprite family as the menu
 ///   windows (4 corners + tiled edges from the skin's tile records),
 ///   drawn on top of the fill exactly like retail.
@@ -302,18 +307,55 @@ pub fn dialog_window_chrome_draws_for(
     let footprint = dialog_window_footprint(dst_stage);
     let fill = dialog_window_fill_rect(dst_stage);
     let mut out = Vec::with_capacity(24);
-    out.push(SpriteDraw {
-        dst: (
-            stage_origin.0 + fill.0 * scale,
-            stage_origin.1 + fill.1 * scale,
-            (fill.2.max(0) as u32) * scale as u32,
-            (fill.3.max(0) as u32) * scale as u32,
-        ),
-        src: rects.dialog_fill,
-        color: [1.0, 1.0, 1.0, 1.0],
-    });
+    if legaia_render_kernels::ui_tint::fill_rows() {
+        dialog_fill_rows_into(&mut out, rects, fill, stage_origin, scale);
+    } else {
+        out.push(SpriteDraw {
+            dst: (
+                stage_origin.0 + fill.0 * scale,
+                stage_origin.1 + fill.1 * scale,
+                (fill.2.max(0) as u32) * scale as u32,
+                (fill.3.max(0) as u32) * scale as u32,
+            ),
+            src: rects.dialog_fill,
+            color: [1.0, 1.0, 1.0, 1.0],
+        });
+    }
     nine_slice_border_into(&mut out, rects, footprint, stage_origin, stage_scale);
     out
+}
+
+/// The dialog fill as one strip a row, off the white texel the atlas keeps
+/// beside the gradient column at the same alpha.
+fn dialog_fill_rows_into(
+    out: &mut Vec<SpriteDraw>,
+    rects: &SaveMenuAtlasRects,
+    fill: (i32, i32, i32, i32),
+    stage_origin: (i32, i32),
+    scale: i32,
+) {
+    use legaia_ui_formats::title_pak;
+    let (top, bot) = (
+        title_pak::OVERLAY_SYSTEM_UI_DIALOG_FILL_TOP_RGB,
+        title_pak::OVERLAY_SYSTEM_UI_DIALOG_FILL_BOT_RGB,
+    );
+    let (x, y, w, _) = rects.dialog_fill;
+    for row in 0..fill.3 {
+        let [r, g, b] = [(top.0, bot.0), (top.1, bot.1), (top.2, bot.2)].map(|(t, b)| {
+            let (t, b) = (i32::from(t), i32::from(b));
+            legaia_render_kernels::ui_tint::gouraud_row(t, b, row, fill.3) as f32 / 255.0
+        });
+        out.push(SpriteDraw {
+            dst: (
+                stage_origin.0 + fill.0 * scale,
+                stage_origin.1 + (fill.1 + row) * scale,
+                (fill.2.max(0) * scale) as u32,
+                scale as u32,
+            ),
+            src: (x + w, y, 1, 1),
+            color: [r, g, b, 1.0],
+        });
+    }
 }
 
 /// Whether the emitter draws the window at all: a zero-by-zero centre rect

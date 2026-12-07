@@ -50,8 +50,37 @@ fn vs_main(
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let texel = textureSample(t_atlas, s_atlas, in.uv);
+    if PSX_BLEND != 0u && abs(texel.a * 255.0 - DIALOG_FILL_ALPHA) < 0.5 {
+        return dialog_fill(texel.rgb * in.color.rgb, in.clip_pos.xy);
+    }
     let tinted = ui_tint(texel, in.color.rgb, UI_QUANTIZE);
     return vec4<f32>(tinted.rgb, in.color.a * tinted.a);
+}
+
+// The dialog window's fill in PSX mode. Retail draws one dithered mode-0
+// `POLY_G4` twice, `(((B + F) >> 1) + F) >> 1` on 5-bit channels, which is
+// `(B + 3F) >> 2` whatever the bits. `F` is the row's colour cut through the
+// console's `-4..3` table; the PCSX-Redux software GPU halves the 8-bit colour
+// and adds its `0..7` offset before each cut, which comes to the same sum over
+// `F = ((c >> 1) + d) >> 2`. Source-over then lands the result in its 8-wide
+// bin: `6F` from the source, and just under a quarter of the background so
+// its own low bits never carry.
+const DIALOG_FILL_ALPHA: f32 = 191.0;
+const DIALOG_FILL_SRC: f32 = 0.7515;
+fn dialog_fill(rgb: vec3<f32>, frag: vec2<f32>) -> vec4<f32> {
+    let c = floor(rgb * 255.0 + 0.5);
+    var dm = array<f32, 16>(
+        -4.0,  0.0, -3.0,  1.0,
+         2.0, -2.0,  3.0, -1.0,
+        -3.0,  1.0, -4.0,  0.0,
+         3.0, -1.0,  2.0, -2.0,
+    );
+    let d = dm[(u32(frag.y) & 3u) * 4u + (u32(frag.x) & 3u)];
+    var f5 = floor(clamp(c + d, vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
+    if PSX_BLEND == 2u {
+        f5 = floor((floor(c / 2.0) + psx_pcsx_dither_offset(frag)) / 4.0);
+    }
+    return vec4<f32>(f5 * (6.0 / 255.0) / DIALOG_FILL_SRC, DIALOG_FILL_SRC);
 }
 
 // PSX semi-transparent quads (`OverlayBlendSpan`): the foreground F is the

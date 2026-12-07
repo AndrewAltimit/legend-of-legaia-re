@@ -92,7 +92,8 @@ pub const ATLAS_RECT_GAUGE_100: (u32, u32, u32, u32) = (214, 200, 16, 6);
 /// per-row interpolation of the 3-row quad pair). Engines stretch it
 /// horizontally to `value/2` px.
 pub const ATLAS_RECT_GAUGE_FILL: (u32, u32, u32, u32) = (232, 200, 2, 6);
-/// Dialog-window interior fill gradient column (4x32). Not
+/// Dialog-window interior fill gradient column (3x32, with a white column
+/// of the same alpha beside it for the per-row fill). Not
 /// TIM-sourced: baked procedurally from the `FUN_8002C69C` hardcoded
 /// fill - two stacked semi-transparent (mode 0) gouraud quads, top
 /// RGB `(0x18,0x18,0x28)` fading to bottom RGB `(0x40,0x40,0xA0)`,
@@ -100,7 +101,7 @@ pub const ATLAS_RECT_GAUGE_FILL: (u32, u32, u32, u32) = (232, 200, 2, 6);
 /// (= 0.75) so a single alpha-blended sprite stretched over the box
 /// rect reproduces the retail translucency exactly. Engines stretch
 /// it to the window width and height.
-pub const ATLAS_RECT_DIALOG_FILL: (u32, u32, u32, u32) = (240, 200, 4, 32);
+pub const ATLAS_RECT_DIALOG_FILL: (u32, u32, u32, u32) = (240, 200, 3, 32);
 
 /// Atlas placement of the status-page **equipment pictograms** (12x12
 /// gold slot icons), copied from CLUT row 8 of the system-UI TIM.
