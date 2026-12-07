@@ -421,7 +421,13 @@ impl World {
             } else {
                 pc + (seed.target - MONSTER_SLOT_FIRST)
             };
-            let moved = self.redirect_dead_battle_target(engine, 2, seed.spell_id);
+            // On the injected category: an item keeps its dead target (a
+            // Phoenix is for one), save the two ids that name a monster.
+            let moved = self.redirect_dead_battle_target(
+                engine,
+                self.battle.inflight_category,
+                seed.spell_id,
+            );
             if moved != engine {
                 seed.target = if moved < pc {
                     moved
@@ -471,6 +477,12 @@ impl World {
         }
         // An item or a Spirit turn pays no MP and resolves no spell target.
         if matches!(self.battle.inflight_category, 1 | 4) {
+            self.battle_ctx.camera_variant_pin = self.battle.inflight_variant;
+            for (a, agl) in self.actors.iter_mut().zip(self.battle.inflight_agl) {
+                if agl > 0 {
+                    a.battle.agl = agl;
+                }
+            }
             // The clip the ring's commit stamps (`+0x1E7`), as the probe does.
             let action = if self.battle.inflight_category == 4 {
                 self.stamp_commit_clip(
@@ -901,9 +913,9 @@ impl World {
     /// A single-target **cast** is asked too: a Seru summon walks its
     /// creature onto the victim and its module holds on the same range poll
     /// (PROT 0903's arm 11), so a cast left on a corpse holds state `0x36`
-    /// for good. The kernel's Item arm covers only ids `0xFE` / `0x98`,
-    /// which the engine folds on its own target list at dispatch; an item
-    /// command is not asked here.
+    /// for good. So is an item, whose kernel arm re-rolls only the two ids
+    /// that name a monster, the Point Card `0xFE` and the Lippian Flute
+    /// `0x98` (`0x801DB1DC..0x801DB1F8`): a Phoenix keeps its dead member.
     ///
     /// REF: FUN_801DABA4 (party arm, `0x801DAEC4..0x801DAF1C`)
     /// REF: FUN_801DB124 (`vm::battle_action::redirect_dead_target`)
@@ -936,6 +948,19 @@ impl World {
                     sequence,
                     target_row,
                     target_slot,
+                }
+            }
+            Pending::Item {
+                item_id,
+                mut used_slots,
+            } => {
+                if let [target] = used_slots[..] {
+                    let id = self.pack_alias_as_item(item_id).unwrap_or(item_id);
+                    used_slots[0] = self.redirect_dead_battle_target(target, 1, id);
+                }
+                Pending::Item {
+                    item_id,
+                    used_slots,
                 }
             }
             // A single-target cast (category `2`, the spell id in `+0x1DF`).

@@ -832,6 +832,36 @@ def state_yaw_counter(out: Path) -> int | None:
     return ram_u32(ram, ctx + 0x6DA) & 0xFFFF
 
 
+def state_party_agl(out: Path) -> str:
+    """The seated party's live AGL `+0x154` in the state's own RAM, as
+    `agl,agl,agl`, for an `--item` / `--spirit` film. A Spirit turn the round
+    before leaves a member at the extended gauge (`288` over a base of `280`
+    in the jou states), and the AP bar the turn raises is sized on that word:
+    a replay on the base ramps it two passes longer than retail. A harness
+    seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return ""
+    actors = (ram_u32(ram, 0x801C9370 + 4 * s) for s in range(3))
+    words = [str(ram_u32(ram, p + 0x154) & 0xFFFF) for p in actors if RAM_BASE <= p < RAM_TOP - 0x200]
+    return ",".join(words)
+
+
+def retail_item_variant(out: Path) -> str:
+    """The camera variant an item's or a Spirit turn's action seed rolled,
+    `(rand % 2) * 2` (`0x801E2E3C..0x801E2E60`), read off the settled caster
+    framing: variant `2` stands at pitch `0x80` and TR y `0x400`, `0` at pitch
+    `0` and `0x500`. Empty when the pose is neither. A coin the replay's own
+    stream throws on another word. A harness seat."""
+    with open(out / "retail" / "cam.csv") as f:
+        rows = [r for r in csv.DictReader(f) if r["st7"] in ("62", "71")]
+    if not rows:
+        return ""
+    pitch, try_ = int(rows[-1]["pitch"]), int(rows[-1]["try"])
+    return next((v for v, p, y in (("2", 0x80, 0x400), ("0", 0, 0x500))
+                 if abs(pitch - p) <= 8 and abs(try_ - y) <= 8), "")
+
+
 def state_approach_terms(out: Path) -> str | None:
     """The block roll's two approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]` in the
     state's own RAM, as `attack,guard`, for a `--physical` film's
@@ -1827,7 +1857,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         ground = engine_ground(done.get("ground", "")) if not a.no_ground else ""
         env["LEGAIA_BATTLE_INFLIGHT"] = f"{caster},{a.spell},{a.target}" + (f";{ground}" if ground else "")
         if a.category != 2:
-            env["LEGAIA_DIAG_INFLIGHT_CATEGORY"] = str(a.category)
+            env["LEGAIA_DIAG_INFLIGHT_CATEGORY"] = f"{a.category}:{state_party_agl(out)}:{retail_item_variant(out)}"
     else:
         # The seam takes the engine's actor index, and the engine packs the
         # party ahead of the monsters: retail seat 3 + m is engine slot

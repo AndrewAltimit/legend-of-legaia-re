@@ -95,7 +95,7 @@ impl World {
                         );
                     }
                     if before == 0 {
-                        self.stand_revived_party_member(target as usize);
+                        self.raise_revival_fade(target as usize);
                     }
                 }
                 self.push_heal_numeral(target, hp);

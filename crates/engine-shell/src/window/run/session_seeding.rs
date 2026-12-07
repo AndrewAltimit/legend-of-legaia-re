@@ -412,14 +412,21 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
         let (x, z, f) = (it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?);
         Some((x as i16, z as i16, (f & 0xFFF) as u16))
     });
-    // `LEGAIA_DIAG_INFLIGHT_CATEGORY=1|4`: the seed below uses an item, or
-    // takes the Spirit turn, instead of casting a spell
-    // (`BattleState::inflight_category`).
-    if let Some(c) = std::env::var("LEGAIA_DIAG_INFLIGHT_CATEGORY")
-        .ok()
-        .and_then(|s| s.trim().parse().ok())
-    {
-        world.battle.inflight_category = c;
+    // `LEGAIA_DIAG_INFLIGHT_CATEGORY=1|4[:agl,agl,agl[:variant]]`: the seed below uses
+    // an item, or takes the Spirit turn, instead of casting a spell
+    // (`BattleState::inflight_category`), with the party's live AGL
+    // (`BattleState::inflight_agl`) and the recording's camera variant
+    // (`BattleState::inflight_variant`).
+    if let Ok(s) = std::env::var("LEGAIA_DIAG_INFLIGHT_CATEGORY") {
+        let mut fields = s.split(':');
+        if let Some(Ok(c)) = fields.next().map(|c| c.trim().parse()) {
+            world.battle.inflight_category = c;
+        }
+        let agl = fields.next().unwrap_or("");
+        world.battle.inflight_variant = fields.next().and_then(|v| v.trim().parse().ok());
+        for (slot, v) in world.battle.inflight_agl.iter_mut().zip(agl.split(',')) {
+            *slot = v.trim().parse().unwrap_or(0);
+        }
     }
     // `LEGAIA_BATTLE_INFLIGHT=caster,spell,target[;x:z[:facing],...[;cursor,...]]`:
     // dispatch that cast the moment the first command prompt opens - the

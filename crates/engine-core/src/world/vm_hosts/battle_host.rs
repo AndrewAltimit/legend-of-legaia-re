@@ -776,7 +776,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         actor_slot: u8,
         spawn: legaia_engine_battle_vm::battle_cue_group::CueSpawn,
     ) {
-        use legaia_engine_battle_vm::battle_cue_group::{CUE_YAW_BIAS, CueSpawn};
+        use legaia_engine_battle_vm::battle_cue_group::{CUE_TINT_BLEND, CUE_YAW_BIAS, CueSpawn};
         let at = self
             .world
             .actors
@@ -843,9 +843,17 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
                         .and_then(|scene| scene.parts.first_mut())
                 {
                     // `sh v0,0x78(a0)` / `sw v0,0x74(a0)` on the spawn's
-                    // returned node (`0x801E2484..0x801E2494`).
-                    root.state.field_78 = 0x800;
-                    root.state.field_74 = word;
+                    // returned node (`0x801E2484..0x801E2494`). The seater
+                    // has run the part's program once by then (`jal
+                    // 0x80023070` at `0x80021DC0`), so these stores win over
+                    // its own op `0x0C`: an elixir's crystals fade to the
+                    // body's red from level `0x800`, not to black from
+                    // `0x1000`.
+                    root.seat_pokes.extend([
+                        (0x78, CUE_TINT_BLEND),
+                        (0x74, word as u16),
+                        (0x76, (word >> 16) as u16),
+                    ]);
                 }
             }
         }

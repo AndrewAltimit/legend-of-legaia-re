@@ -625,6 +625,13 @@ pub struct BattleState {
     /// `1` reads the seed's id as an item, `4` takes the Spirit turn, anything
     /// else casts it. A debug seam (`LEGAIA_DIAG_INFLIGHT_CATEGORY`).
     pub inflight_category: u8,
+    /// The party's live AGL `+0x154` as the film's state holds it, seated with
+    /// the seed (`0` keeps the replay's). A Spirit turn the round before
+    /// leaves a member over its base, and the AP bar opens on this word.
+    pub inflight_agl: [u16; 3],
+    /// The camera variant the recording's action seed rolled, when the film
+    /// shows it (`BattleActionCtx::camera_variant_pin`).
+    pub inflight_variant: Option<u8>,
     /// Bit 0 of the creature seat's `+0x1DC` as the last cast left it: a
     /// stage bump made on seat 7 after its node was taken off, which no tick
     /// consumed. The seat installer `FUN_801F19EC` leaves the byte alone, so
@@ -2178,6 +2185,8 @@ impl BattleState {
             forced_monster_cast: None,
             seed_mp_unpaid: false,
             inflight_category: 2,
+            inflight_agl: [0; 3],
+            inflight_variant: None,
             creature_seat_restage: false,
             summon_seat_seed: None,
             forced_monster_target: None,

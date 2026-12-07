@@ -1388,6 +1388,7 @@ impl World {
             .as_ref()
             .and_then(|st| self.cast_module_for(st.spell_id))
             .is_some_and(|e| CREATURE_FADE_MODULES.contains(&e));
+        let mut stood = [false; 8];
         for (i, (a, (on_knockdown, cached_knockdown))) in
             self.actors.iter_mut().zip(knockdown).enumerate()
         {
@@ -1492,7 +1493,15 @@ impl World {
                 b.flag_bits = legaia_engine_battle_vm::battle_action::ActorFlags(
                     legaia_engine_battle_vm::battle_action::ActorFlags::WINDUP_DONE,
                 );
+                if let Some(s) = stood.get_mut(i) {
+                    *s = true;
+                }
             }
+        }
+        // The staged `0` cuts a revived member's kneel, which plays on the
+        // reaction channel here.
+        for slot in (0..stood.len()).filter(|&s| stood[s]) {
+            self.stand_revived_party_member(slot);
         }
     }
 

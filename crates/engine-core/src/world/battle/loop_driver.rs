@@ -307,7 +307,7 @@ impl World {
             // Retail throws no numeral: `FUN_801E6968` and the applier's
             // revive arm push nothing onto the ring, so the readout rolls up
             // to max HP alone. The heal-numeral enhancement throws one.
-            self.stand_revived_party_member(slot);
+            self.raise_revival_fade(slot);
             self.push_heal_numeral(slot as u8, max_hp);
         }
     }

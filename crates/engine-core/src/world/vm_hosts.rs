@@ -296,7 +296,10 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
                 &mut rand,
             );
             self.world.casting.module_spikefish_words = words;
-            self.world.casting.module_stager_seats.extend(seats);
+            self.world
+                .casting
+                .module_stager_seats
+                .extend(seats.into_iter().map(|s| (s, caller.walk_successor)));
             [state.world_x, state.world_y, state.world_z] = caller.pos;
             [state.render_24, state.render_26, state.render_28] = caller.rot;
             return;

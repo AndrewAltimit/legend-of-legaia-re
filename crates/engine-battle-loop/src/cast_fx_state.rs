@@ -403,8 +403,9 @@ pub struct CastFxState {
     pub module_meta_tail: u32,
     /// Seats a stager arm run inside its caller's op-`0x20` step decided
     /// (PROT 0925's, which writes into its caller), for the band to seat on
-    /// the module's next tick.
-    pub module_stager_seats: Vec<legaia_engine_cast::cast_module_ticks::StagerSpawn>,
+    /// the module's next tick, each with whether the part walk reaches it
+    /// (`SummonScene::seat_walk`).
+    pub module_stager_seats: Vec<(legaia_engine_cast::cast_module_ticks::StagerSpawn, bool)>,
     /// The clocks of PROT 0909's stager-calling records the host did not
     /// seat, as `(record, stager arm, frames left)`
     /// ([`legaia_engine_cast::cast_module_camera::VIGURO_STAGER_CALLERS`]).

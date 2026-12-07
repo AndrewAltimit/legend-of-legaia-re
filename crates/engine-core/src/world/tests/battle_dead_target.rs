@@ -185,7 +185,8 @@ fn a_monster_side_wiped_mid_round_ends_in_victory() {
 /// still kneeling in its downed chain - whose pose puts the body pair the
 /// range law measures out of an attacker's reach, so the monster's attack
 /// short step `0x19` (no timeout) held the round forever (the full-game
-/// ladder's taiku formation-169 stall).
+/// ladder's taiku formation-169 stall). The kneel holds through the revival
+/// fade, whose end stages the idle.
 #[test]
 fn a_revive_item_stands_the_downed_member_back_up() {
     // The tag-8 kneel's entry and the root latch its commit raises.
@@ -208,7 +209,36 @@ fn a_revive_item_stands_the_downed_member_back_up() {
     let a = &world.actors[0];
     assert!(a.battle.hp > 0);
     assert_ne!(a.battle.liveness, 0, "revived HP without liveness");
+    assert_eq!(a.battle.render_flag, 2);
+    assert_eq!(a.battle_reaction, Some(PARTY_DOWNED_LOOP_ENTRY));
+    let frames = (0..0x100)
+        .take_while(|_| {
+            world.tick_battle_tint_sm(None);
+            world.actors[0].battle.render_flag == 2
+        })
+        .count();
+    assert!(frames < 0x80, "the fade never ended");
+    let a = &world.actors[0];
     assert_eq!(a.battle_reaction, None, "still kneeling after the revive");
     assert!(!a.battle.flag_bits.has(ANIM_FLAG_ROOT_LATCH));
     assert!(!world.actor_effectively_defeated(0));
+}
+
+/// `FUN_801DB124`'s Item arm (`0x801DB1DC..0x801DB1F8`) re-rolls the Point
+/// Card and the Lippian Flute alone.
+#[test]
+fn an_item_re_aims_only_when_it_names_a_monster() {
+    for (item_id, want) in [(0xFE, 3), (0x98, 3), (0x80, 1)] {
+        let mut world = world_one_vs_three();
+        kill(&mut world, 1);
+        kill(&mut world, 2);
+        let moved = world.redirect_pending_off_dead_target(PendingPartyAction::Item {
+            item_id,
+            used_slots: vec![1],
+        });
+        let PendingPartyAction::Item { used_slots, .. } = moved else {
+            panic!("the redirect keeps the action's kind");
+        };
+        assert_eq!(used_slots, [want], "item {item_id:#04x}");
+    }
 }

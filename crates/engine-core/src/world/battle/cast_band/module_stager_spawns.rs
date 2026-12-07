@@ -123,8 +123,21 @@ impl World {
     pub(in crate::world) fn run_part_stager_calls(&mut self, entry: u32, walked: u8) {
         // The seats of the arms run inside their caller's step (PROT
         // 0925's), in call order.
-        for s in std::mem::take(&mut self.casting.module_stager_seats) {
+        for (s, reached) in std::mem::take(&mut self.casting.module_stager_seats) {
+            let before = self
+                .casting
+                .active_summon
+                .as_ref()
+                .map_or(0, |sc| sc.parts.len());
             self.casting.seat_stager_spawn(entry, &s);
+            // Every ring but the first is seated with an earlier one behind
+            // the emitter, so retail's walk reaches it on that frame: a
+            // recording first shows each one `0x80 * step` along.
+            if reached && let Some(sc) = self.casting.active_summon.as_mut() {
+                for p in sc.parts.iter_mut().skip(before) {
+                    p.walk_reached = true;
+                }
+            }
         }
         let calls = std::mem::take(&mut self.casting.module_stager_calls);
         // A capture cell's stager runs only for the body whose arms seat
