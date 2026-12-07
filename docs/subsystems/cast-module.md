@@ -7214,6 +7214,10 @@ step `3`: `nighto_summon_mid_cast` and `theeder_summon_mid_cast` read both, fram
 `25.6`, the stage dropped `9` to `15` vsyncs past the module's arm 1 where retail drops it `-1` to `9` past it
 (Orb, Theeder, Nighto, Swordie); on the seeking drive it drops `-1` to `5` past. What is left is the frame step under
 the flash `0x34`, which the port prices at `2` on Theeder and `3` on Nighto where the recordings run `3` and `2`.
+A state saved past the stage keeps the drop in its pacer ring, as the `700` of the pass blocked in `CdlSetloc`:
+`zenoir_summon_mid_cast` ran four passes of the band ahead of it, where the port runs two on the seeking drive and ran seven
+on PCSX-Redux's, and leaves the arm with the word at `112` (`116`, `106`). Its still's camera scores lower all the same
+(`.980`), since the seven passes had left the orbit on retail's unit by another route.
 A turn pick's two slots from a voice file take `70` vsyncs the same way (`party_battle_gobu_gobu`), and the
 port takes them so with the load pauses kept; with them skipped it keeps PCSX-Redux's `64`.
 
