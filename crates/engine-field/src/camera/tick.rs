@@ -56,6 +56,10 @@ impl Camera {
         // and, for a mode-5 block, the shot's focus is where its focus ease
         // starts from.
         self.zone.prev_scripted = false;
+        self.zone.ease_moved = false;
+        self.zone.prev_player = world
+            .active_actor_pos(self.follow_slot as usize)
+            .map(|(x, y, z)| [x, y, z]);
         self.zone.focus_held = Some([self.globals.0[6], self.globals.0[8]]);
         world.drop_staged_camera_shot();
     }
@@ -182,6 +186,14 @@ impl Camera {
         // follow step for the arc's duration. A glide in flight keeps the
         // frame: it is the shot the script is actively moving.
         let arc_follow = !gliding && world.script_arc_follow_camera();
+        // So does scratchpad bit `0x10000` (field-VM `2E 10`): the player
+        // tick of an engaged player then pins the focus on him and runs the
+        // ease whoever holds the engaged bit. A record raises it around a
+        // walk it takes the player on (`conc2` `P2[13]`: `2E 10`, `C1 F8 00
+        // 81`, `2F 10`), and the camera walks with him.
+        // REF: FUN_801D1344 (`0x801D1704..0x801D1740`)
+        let arc_follow = arc_follow
+            || !gliding && zone_camera_scene(world) && world.camera_let_through_at_player_tick();
         let scripted = scripted && !arc_follow;
         // In a zone-camera scene the focus is the follow ease's to write, and
         // only on the legs that write it (see [`Self::zone_follow_tick`]): a
@@ -224,6 +236,10 @@ impl Camera {
                 self.zone.prev_player = world
                     .active_actor_pos(self.follow_slot as usize)
                     .map(|(x, y, z)| [x, y, z]);
+                // A step still banked from before the shot is spent: retail
+                // tests this pass's move alone, and a step kept over the
+                // beat eased the last shot once as it was handed back.
+                self.zone.ease_moved = false;
             }
             self.zone.prev_scripted = scripted;
             self.zone.script_view = scripted && self.mode == CameraMode::Follow;

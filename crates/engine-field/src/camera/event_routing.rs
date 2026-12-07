@@ -147,6 +147,12 @@ impl Camera {
                     self.mover_first_step_waits = after_walk && fresh && self.mover.is_some();
                     applied += 1;
                 }
+                FieldEvent::CameraZoneArm => {
+                    if self.scripted_shot_held(world) {
+                        self.run_zone_request_under_script(world);
+                    }
+                    applied += 1;
+                }
                 // Op `4C D7`: the mover's dead bit. The globals keep the
                 // pose its last tick wrote, so the shot freezes mid-glide.
                 FieldEvent::CameraRetireMovers => {

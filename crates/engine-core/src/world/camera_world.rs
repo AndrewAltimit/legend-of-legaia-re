@@ -1327,6 +1327,35 @@ mod tests {
         }
     }
 
+    /// A zero-trigger APPLY spends its snap inside the op, and a snap zone arm
+    /// runs at its place among the frame's beats: a shot staged behind either
+    /// holds. `garmel`'s teleporters cut over their closing glide while the
+    /// snap stayed armed for the follow tick.
+    #[test]
+    fn a_shot_staged_behind_an_apply_or_a_zone_arm_holds() {
+        use legaia_engine_vm::field::CameraParam;
+        let pitch = |v| FieldEvent::CameraConfigure {
+            params: vec![CameraParam { slot: 0, value: v }],
+            apply_trigger: 0,
+            mode: 0,
+        };
+        let (mut w, mut c) = gated_zone_world();
+        w.pending_field_events.push(pitch(100));
+        w.pending_field_events.push(FieldEvent::CameraApply {
+            apply_trigger: 0,
+            mode: 0,
+        });
+        w.pending_field_events.push(pitch(200));
+        c.route_camera_events(&mut w);
+        assert!(!c.zone.snap_pending, "the snap is spent");
+        assert_eq!(c.globals.angles()[0], 200);
+        for _ in 0..4 {
+            w.tick();
+            c.tick(&w);
+            assert_eq!(c.globals.angles()[0], 200, "the later shot holds");
+        }
+    }
+
     /// A non-zero APPLY trigger glides to the composed shot over that many
     /// frames instead of snapping (`FUN_801DE084` -> `FUN_801DD310`).
     #[test]
