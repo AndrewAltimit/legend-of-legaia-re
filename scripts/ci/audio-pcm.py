@@ -53,6 +53,7 @@ Two channels per state:
     scripts/ci/audio-pcm.py --capture             # record what is missing, score
     scripts/ci/audio-pcm.py --capture --jobs 6    # the recordings side by side
     scripts/ci/audio-pcm.py --check               # fail below the baseline
+    scripts/ci/audio-pcm.py --check --jobs 8      # states side by side, same report
     scripts/ci/audio-pcm.py --propose PATH        # candidate baseline (never the committed one)
 
 Retail recordings (and the scratch states and frame steps they were recorded
@@ -62,6 +63,11 @@ may not be `--out`. `captures/` is shared between checkouts, so a check reads
 the retail folder and writes nothing into it; only `--capture` adds recordings
 there. Paths under `--work` are never resolved through symlinks, so a link to a
 retail file can not carry an engine render into the retail folder.
+
+`--jobs` is how many states are scored at once. Each state's channels write files
+named for the state, its lines are held and printed in the order the lists below
+give, and the rows are merged in that order, so the report and the proposal are
+the same bytes at any job count.
 
 Exit 0 and a `[skip]` line when the recordings or the disc are missing, matching
 the repo's disc-gated convention.
@@ -80,6 +86,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -547,6 +554,15 @@ def capture_missing(want, library: Path, manifest: dict, out: Path, disc: Path, 
                                 "--steps-out", str(steps)], check=True)
 
 
+# The report lines of the task this thread runs, held so `side_by_side` can print
+# every task's in report order.
+_task = threading.local()
+
+
+def say(line: str) -> None:
+    _task.lines.append(line)
+
+
 def score(exe: Path, args: list[str], wav: Path, samples: int, out: Path) -> dict:
     env = dict(os.environ)
     env.setdefault("RUST_LOG", "error")
@@ -555,14 +571,17 @@ def score(exe: Path, args: list[str], wav: Path, samples: int, out: Path) -> dic
     out.unlink(missing_ok=True)
     # A pass the score never gets back to (a position before its last Loop
     # Start) is no error: the caller takes the pass that exists.
-    if subprocess.run(cmd, cwd=REPO, env=env, stderr=subprocess.DEVNULL).returncode != 0:
+    run = subprocess.run(cmd, cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    for line in run.stdout.splitlines():
+        say(line)
+    if run.returncode != 0:
         return {"corr_median": -1.0, "level_db": 0.0}
     s = json.loads(out.read_text())
     # Every window of the recording under the silence floor scores nothing, and
     # the oracle's empty score reads corr `0` and level `0` dB: an unscored row
     # must not pass for a level match, so it reads as a failed score instead.
     if s.get("windows", 1) == 0:
-        print(f"[unscored] {out.name}: every window of {wav.name} is silent")
+        say(f"[unscored] {out.name}: every window of {wav.name} is silent")
         return {"corr_median": -1.0, "level_db": 0.0}
     return s
 
@@ -606,7 +625,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                         str(REPO / "scripts" / "scenarios.toml"), "--images", "--filter", f"={label}"],
                        cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not kept.exists():
-        print(f"[cast] {label}: retail-compare kept no child command")
+        say(f"[cast] {label}: retail-compare kept no child command")
         return None
     toks = shlex.split(kept.read_text())
     work, rest = Path(toks[1]), toks[3:]
@@ -674,7 +693,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         subprocess.run([str(exe), *args], cwd=work, env=env, stdout=f, stderr=subprocess.STDOUT,
                        timeout=900)
     if not wav.exists():
-        print(f"[cast] {label}: the child wrote no recording (see {log})")
+        say(f"[cast] {label}: the child wrote no recording (see {log})")
         return None
     return wav
 
@@ -707,13 +726,40 @@ def cast_core_score(exe: Path, label: str, work: Path, library: Path, disc: Path
     return run(fresh, f"{stem}.fresh.castcore.json") if fresh else None
 
 
+def side_by_side(tasks: list[tuple], jobs: int, cost=lambda t: 0):
+    """Run `(fn, *args)` tasks `jobs` at a time, costliest first; yield their
+    results in the list's order, each after printing the lines it said."""
+    def run(task: tuple) -> tuple[list[str], object]:
+        _task.lines = lines = []
+        try:
+            return lines, task[0](*task[1:])
+        except BaseException:
+            # The lines before a failure say where it was.
+            print("\n".join(lines), flush=True)
+            raise
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        futures = {i: pool.submit(run, tasks[i])
+                   for i in sorted(range(len(tasks)), key=lambda i: -cost(tasks[i]))}
+        try:
+            for i in range(len(tasks)):
+                lines, value = futures[i].result()
+                for line in lines:
+                    print(line, flush=True)
+                yield value
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--capture", action="store_true", help="record the WAVs that are missing")
     ap.add_argument("--check", action="store_true", help="assert the baseline")
     ap.add_argument("--propose", help="write a candidate baseline to this path")
     ap.add_argument("--filter", help="only labels containing this (comma = any of several)")
-    ap.add_argument("--jobs", type=int, default=4, help="--capture: recordings side by side")
+    ap.add_argument("--jobs", type=int, default=4,
+                    help="states scored, and --capture's recordings made, side by side (same report at any count)")
     ap.add_argument("--out", default=str(REPO / "captures" / "audio-pcm"),
                     help="the retail recordings (written only by --capture)")
     ap.add_argument("--work", default=str(REPO / "target" / "audio-pcm"),
@@ -762,16 +808,11 @@ def main() -> int:
     if a.capture:
         capture_missing(want, library, manifest, out, disc, a.jobs)
 
-    results: dict[str, dict] = {}
-    for label in filter(want, STATES):
+    def track_rows(label: str) -> dict:
         state = state_file(label, library, manifest)
         wav = out / f"{label}.wav"
-        if state is None:
-            continue
-        if not wav.exists():
-            if not a.capture:
-                continue
-            record(state, wav, TRACK_SECONDS, disc)
+        if state is None or not wav.exists():
+            return {}
         # A state can sit on a later pass of its score, with its own tick phase
         # against the vsync. `0` finds the pass whose wait matches the state's;
         # a state whose wait no pass reproduces takes whichever early pass fits.
@@ -781,33 +822,31 @@ def main() -> int:
              for p in ("0", "1", "2")),
             key=lambda r: r["corr_median"],
         )
-        results[label] = {"track_corr": s["corr_median"], "track_level": s["level_db"]}
+        rows = {"track_corr": s["corr_median"], "track_level": s["level_db"]}
         if label in EMITTER_STATES:
             # An emitter sounds through the whole recording and the track
             # render holds none of it, so the plain track score reads the
             # emitter's energy as a loss: it says where the score stands
             # (`place_*`, reported and never ratcheted), and the state's
             # ratchet is the emitter channel.
-            results[label] = {"place_corr": s["corr_median"], "place_level": s["level_db"]}
+            rows = {"place_corr": s["corr_median"], "place_level": s["level_db"]}
             e = max(
                 (score(exe, ["--label", label, "--pass", p, "--cue-voices"], wav, seconds * 44100,
                        work / f"{label}.emitter.json")
                  for p in ("0", "1", "2")),
                 key=lambda r: r["corr_median"],
             )
-            results[label] |= {"emitter_corr": e["corr_median"], "emitter_level": e["level_db"]}
-    for label in filter(want, CAST_STATES):
+            rows |= {"emitter_corr": e["corr_median"], "emitter_level": e["level_db"]}
+        return rows
+
+    def cast_rows(label: str) -> dict:
         state = state_file(label, library, manifest)
         wav = out / f"{label}.wav"
-        if state is None:
-            continue
-        if not wav.exists():
-            if not a.capture:
-                continue
-            record(state, wav, CAST_RECORD_SECONDS, disc)
+        if state is None or not wav.exists():
+            return {}
         cast = engine_cast_wav(exe, label, work, library, disc)
         if cast is None:
-            continue
+            return {}
         # A state seated inside a CD seek: its gate can stand a frame step and
         # the seek's rounded-up vsync off the state's instant.
         reach = ["--cast-reach-extra", "1"] if capture_read_left(state) else []
@@ -822,17 +861,16 @@ def main() -> int:
             # The voice past the cast's CD-seek wait is aligned on its own, within
             # the seek window (docs/subsystems/audio.md): reported, never silent.
             vs = 737.1365
-            print(f"[cast] {label}: CD-seek wait {d['held_ticks']} ticks; voice "
-                  f"{(d['voice_offset'] - d['offset']) / vs:+.1f} vsyncs past the cast's offset, "
-                  f"window {d['window'][0] / vs:+.1f}..{d['window'][1] / vs:+.1f} vsyncs")
-        results.setdefault(label, {})
-        results[label] |= {"cast_corr": c["corr_median"], "cast_level": c["level_db"]}
+            say(f"[cast] {label}: CD-seek wait {d['held_ticks']} ticks; voice "
+                f"{(d['voice_offset'] - d['offset']) / vs:+.1f} vsyncs past the cast's offset, "
+                f"window {d['window'][0] / vs:+.1f}..{d['window'][1] / vs:+.1f} vsyncs")
+        rows = {"cast_corr": c["corr_median"], "cast_level": c["level_db"]}
         core_wav = out / f"{label}.castcore.wav"
         if core_wav.exists():
             silent = silenced(label, "castcore", state, stop_score=True)
             k = cast_core_score(exe, label, work, library, disc, silent, core_wav, cast, None, reach)
             if k and k["corr_median"] >= 0:
-                results[label] |= {"cast_core_corr": k["corr_median"], "cast_core_level": k["level_db"]}
+                rows |= {"cast_core_corr": k["corr_median"], "cast_core_level": k["level_db"]}
         steps = out / f"{label}.steps"
         if steps.exists() and (sc := engine_cast_wav(exe, label, work, library, disc, steps)):
             samples = (sc.stat().st_size - 44) // 4
@@ -842,48 +880,53 @@ def main() -> int:
                  for p in ("0", "1", "2")),
                 key=lambda r: r["corr_median"],
             )
-            results[label] |= {"cast_steps_corr": c["corr_median"],
-                               "cast_steps_level": c["level_db"]}
+            rows |= {"cast_steps_corr": c["corr_median"],
+                     "cast_steps_level": c["level_db"]}
             if core_wav.exists():
                 silent = silenced(label, "castcore", state, stop_score=True)
                 k = cast_core_score(exe, label, work, library, disc, silent, core_wav, sc, steps, reach)
                 if k and k["corr_median"] >= 0:
-                    results[label] |= {"cast_core_steps_corr": k["corr_median"],
-                                       "cast_core_steps_level": k["level_db"]}
-    for label in filter(want, CORE_STATES):
+                    rows |= {"cast_core_steps_corr": k["corr_median"],
+                             "cast_core_steps_level": k["level_db"]}
+        return rows
+
+    def core_rows(label: str) -> dict:
         state = state_file(label, library, manifest)
         wav = out / f"{label}.core.wav"
-        if state is None:
-            continue
-        if not wav.exists():
-            if not a.capture:
-                continue
-            silenced_copy(state, out / f"{label}.core.mcr")
-            record(out / f"{label}.core.mcr", wav, CORE_SECONDS, disc)
+        if state is None or not wav.exists():
+            return {}
         silent = silenced(label, "core", state)
         s = score(exe, ["--resume-state", str(silent)], wav, CORE_SECONDS * 44100,
                   work / f"{label}.core.json")
-        results.setdefault(label, {})
-        results[label].update(core_corr=s["corr_median"], core_level=s["level_db"],
-                              core_residual=s.get("residual_db", 0.0))
-    for label, (channel, start, samples) in XA_STATES.items():
-        if not want(label):
-            continue
+        return {"core_corr": s["corr_median"], "core_level": s["level_db"],
+                "core_residual": s.get("residual_db", 0.0)}
+
+    def xa_rows(label: str) -> dict:
+        channel, start, samples = XA_STATES[label]
         state = state_file(label, library, manifest)
         wav = out / f"{label}.core.wav"
         decoded = REPO / "extracted" / "XA_WAV" / channel
-        if state is None or not decoded.exists():
-            continue
-        if not wav.exists():
-            if not a.capture:
-                continue
-            silenced_copy(state, out / f"{label}.core.mcr")
-            record(out / f"{label}.core.mcr", wav, CORE_SECONDS, disc)
+        if state is None or not wav.exists() or not decoded.exists():
+            return {}
         silent = silenced(label, "core", state)
         s = score(exe, ["--resume-state", str(silent), "--xa-wav", str(decoded),
                         "--xa-start", str(start)], wav, samples, work / f"{label}.xa.json")
-        results.setdefault(label, {})
-        results[label] |= {"xa_corr": s["corr_median"], "xa_level": s["level_db"]}
+        return {"xa_corr": s["corr_median"], "xa_level": s["level_db"]}
+
+    tasks = [(fn, label) for fn, labels in ((track_rows, STATES), (cast_rows, CAST_STATES),
+                                            (core_rows, CORE_STATES), (xa_rows, XA_STATES))
+             for label in filter(want, labels)]
+
+    def cost(task: tuple) -> int:
+        """A cast plays its child, and one with frame steps plays it again: begun
+        last, one of those would be the whole run's tail."""
+        fn, label = task
+        return 0 if fn is not cast_rows else 2 if label in CAST_STEP_STATES else 1
+
+    results: dict[str, dict] = {}
+    for (_, label), rows in zip(tasks, side_by_side(tasks, a.jobs, cost)):
+        if rows:
+            results.setdefault(label, {}).update(rows)
 
     if not results:
         print("[skip] no recordings (run with --capture)")
