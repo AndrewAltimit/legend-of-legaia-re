@@ -385,6 +385,9 @@ pub struct CastFxState {
     pub module_mushura_spin: i32,
     /// The top of PROT 0919's clip row, `0x8008401E`.
     pub module_spoon_clip: i16,
+    /// PROT 0922's height deal (`0x801FA0D0`), which arm 19 draws and arm 23
+    /// reads again.
+    pub module_puera_deal: [u8; 24],
     /// PROT 0915's chase target `0x801F8154`, an engine slot.
     pub module_mushura_target: u8,
     /// PROT 0915's chase target as retail's seat (`3..=6`), for a draw that
@@ -662,9 +665,6 @@ pub struct ModuleRain {
     pub frame: legaia_render_kernels::cast_rain::RainFrame,
 }
 
-/// PROT 0911 (Orb)'s words: the opening star swarm's per-star offsets
-/// (`0x801F8560`, eight bytes a star) and the creature seat arm 5's pass
-/// wrote, held for the tick its cut lands on. Module-image words in retail,
 /// One owed call of PROT 0920's rain routine, with what it reads as the
 /// module's pass leaves it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -675,6 +675,9 @@ pub struct RainCall {
     pub facing: u16,
 }
 
+/// PROT 0911 (Orb)'s words: the opening star swarm's per-star offsets
+/// (`0x801F8560`, eight bytes a star) and the creature seat arm 5's pass
+/// wrote, held for the tick its cut lands on. Module-image words in retail,
 /// so a fresh cast starts them empty.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ModuleOrb {
@@ -776,10 +779,10 @@ impl CastFxState {
             stager_arm_calls_run: 0,
             module_barra_counter: 0,
             module_gizam_calls: Vec::new(),
+            module_rain_due: None,
             module_esm_hits: Vec::new(),
             module_gizam_waited: 0,
             module_barra_scroll: (0, 0),
-            module_rain_due: None,
             dark_typhoon_swirl: (0, 0),
             dark_typhoon_marks: [(0, 0); 4],
             module_running_entry: None,
@@ -789,6 +792,7 @@ impl CastFxState {
             module_ozma_spray: Vec::new(),
             module_mushura_spin: 0,
             module_spoon_clip: 0,
+            module_puera_deal: [0; 24],
             module_mushura_target: 0,
             module_mushura_retail_seat: 0,
             module_mule_front: 0,
@@ -862,8 +866,8 @@ pub struct SidebandTurnPasses {
     pub issue: Option<u64>,
     /// The start ticks of the last two passes, newest first.
     pub starts: [Option<u64>; 2],
-}
     /// A summon invoke's seed (`0x32`), stepped at the end of each pass.
     pub summon: bool,
     /// Vsyncs the next slot's read spends seeking ahead of its sectors.
     pub seek: u16,
+}
