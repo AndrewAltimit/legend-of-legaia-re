@@ -175,6 +175,11 @@
        * developer menu and a stopped view's title screens leave it null. */
       const paintedLast = this._overlayPainted;
       this._overlayPainted = null;
+      /* The reading box's fill under PSX mode goes into the GL frame, every
+       * frame, below this canvas (`_drawScreenPrimsOver`): kept with the
+       * pixels that go with it. */
+      const fillLast = this._dialogFill;
+      this._dialogFill = null;
       /* PSX UI is nearest-neighbour: the native wgpu overlay samples the atlas
        * with no filtering, so the integer-scaled tiles butt edge-to-edge. Canvas
        * 2D defaults to bilinear (`imageSmoothingEnabled` true), which bleeds a
@@ -300,6 +305,7 @@
       const paintKey = [shopJson, dlgJson, this._menuFont, this._menuChrome, ov.width, ov.height, washJson];
       if (paintedLast && paintKey.every((v, i) => v === paintedLast[i])) {
         this._overlayPainted = paintedLast;
+        this._dialogFill = fillLast;
         return;
       }
       /* A fade: the same quads under another wash. The pixels read back for the
@@ -308,6 +314,7 @@
       if (paintedLast && held && held.key.every((v, i) => v === paintKey[i])
           && this._washFrom(ctx, held, washJson)) {
         this._overlayPainted = paintKey;
+        this._dialogFill = fillLast;
         return;
       }
       this._washHeld = null;
@@ -359,6 +366,13 @@
         /* Only clear when nothing has painted this frame - the shop / battle
          * layer above already cleared and its quads must survive. */
         if (!overlayDrew) ctx.clearRect(0, 0, ov.width, ov.height);
+        this._dialogFill = dlg.fill && dlg.fill.length ? dlg.fill : null;
+        if (this._dialogFill && this._dialogFillBroken) {
+          for (const [x, y, w, h, r, g, b] of this._dialogFill) {
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.75)`;
+            ctx.fillRect(x, y, w, h);
+          }
+        }
         if (this._menuChrome) this._menuChrome.blit(ctx, dlg.sprites);
         if (this._menuFont) this._menuFont.blit(ctx, dlg.texts);
         this._overlayActive = true;

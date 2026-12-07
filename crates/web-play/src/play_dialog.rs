@@ -53,6 +53,11 @@ impl LegaiaRuntime {
     /// via the `play_menu_*` atlas accessors; this call builds the shared
     /// assets on first use). `open` is `false` when nothing is up this frame.
     ///
+    /// In PSX mode a window's fill is not among `sprites` but in `fill`, one
+    /// `[x, y, w, h, r, g, b]` a row: the page blends it into the GL frame
+    /// under the canvas, by the 5-bit law of the native text shader's
+    /// `dialog_fill`.
+    ///
     /// Unlike the pause menu the field keeps running underneath - retail
     /// draws the reading box over the live scene.
     pub fn play_dialog_draws_json(&mut self, surface_w: u32, surface_h: u32) -> String {
@@ -71,6 +76,11 @@ impl LegaiaRuntime {
             return CLOSED.to_string();
         };
         let (surface_w, surface_h) = (surface_w.max(1), surface_h.max(1));
+        // In PSX mode the window's fill comes a row at a time, for the page's
+        // GL pass to blend at 5 bits under the canvas; on for this
+        // composition alone, since no other layer takes its rows apart.
+        let psx = self.page_toggles.psx_render;
+        legaia_render_kernels::ui_tint::set_fill_rows(psx);
         // The page runs with `use_vm_dialogue` armed and has no typed-out
         // panel of its own.
         let frame = fm::field_message_frame(
@@ -83,6 +93,7 @@ impl LegaiaRuntime {
             surface_w,
             surface_h,
         );
+        legaia_render_kernels::ui_tint::set_fill_rows(false);
         if frame.is_empty() {
             return CLOSED.to_string();
         }
@@ -102,7 +113,24 @@ impl LegaiaRuntime {
                 &mut [&mut sprites, &mut texts],
             );
         }
-        crate::play_menu::open_quads_json(&sprites, &texts)
+        let Some(rects) = assets.chrome_rects().filter(|_| psx) else {
+            return crate::play_menu::open_quads_json(&sprites, &texts);
+        };
+        let row_src = ui::dialog_fill_row_src(rects);
+        let (rows, sprites): (Vec<_>, Vec<_>) = sprites.into_iter().partition(|s| s.src == row_src);
+        let mut out: serde_json::Value =
+            serde_json::from_str(&crate::play_menu::open_quads_json(&sprites, &texts))
+                .unwrap_or_default();
+        out["fill"] = rows
+            .iter()
+            .map(|r| {
+                let [red, green, blue, _] = r.color.map(|c| (c * 255.0).round() as i32);
+                let (x, y, w, h) = r.dst;
+                [x, y, w as i32, h as i32, red, green, blue]
+            })
+            .collect::<Vec<_>>()
+            .into();
+        out.to_string()
     }
 }
 

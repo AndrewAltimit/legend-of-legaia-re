@@ -141,3 +141,36 @@ fn the_variety_store_opens_after_the_save_point_and_its_line_leaves_the_shop() {
         );
     }
 }
+
+/// PSX mode hands a reading box's fill over apart from the sprites, a row each,
+/// for the page's GL pass; the clean picture keeps it among them.
+#[test]
+fn a_reading_box_hands_its_fill_over_by_the_row_in_psx_mode() {
+    let Some(mut rt) = village_after_the_mist() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let (merchant, _) = slots(&rt);
+    rt.debug_talk_to_placement(merchant);
+    let mut draws = |psx: bool| -> serde_json::Value {
+        rt.page_toggles.psx_render = psx;
+        for _ in 0..120 {
+            let v: serde_json::Value =
+                serde_json::from_str(&rt.play_dialog_draws_json(320, 240)).unwrap();
+            if v["open"] == true {
+                return v;
+            }
+            rt.frame_ticks(1, 0, 0).expect("frame");
+        }
+        panic!("no reading box");
+    };
+    let (clean, psx) = (draws(false), draws(true));
+    assert!(clean["fill"].is_null());
+    let rows = psx["fill"].as_array().expect("fill rows");
+    assert!(rows.len() > 8, "{} rows", rows.len());
+    for w in rows.windows(2) {
+        assert_eq!(w[1][1].as_i64(), w[0][1].as_i64().map(|y| y + 1));
+    }
+    let sprites = |v: &serde_json::Value| v["sprites"].as_array().unwrap().len();
+    assert_eq!(sprites(&psx) + 1, sprites(&clean), "only the fill left");
+}

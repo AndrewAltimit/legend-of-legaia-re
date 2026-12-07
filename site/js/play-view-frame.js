@@ -817,7 +817,7 @@
        * presents. */
       if (presenting) this._drawOverlay();
       /* ... and the screen primitives that cover it. */
-      this._drawScreenPrimsOver();
+      this._drawScreenPrimsOver(presenting);
 
       /* Field-to-battle transition capture: every intro style textures its
        * geometry with the field frame the player was just looking at, so on
@@ -1302,12 +1302,23 @@
      * primitives the 2D layers are composited into the GL frame first
      * (`ScreenPrimPass.drawLayer`) and their DOM canvases hidden for that
      * frame. A frame without any keeps the plain DOM stack. */
-    _drawScreenPrimsOver() {
+    _drawScreenPrimsOver(presenting) {
       const span = this._screenOver;
       this._screenOver = null;
       const layers = [this.menuOverlay]
         .filter(c => c && !c.hidden && c.width > 0 && c.height > 0);
       let inGl = false;
+      /* The reading box's fill blends with the frame under it at 5 bits, which
+       * a canvas over that frame cannot: it goes in ahead of the 2D layers. */
+      if (presenting && this._dialogFill && !this._dialogFillBroken) {
+        try {
+          if (!this._screenPrims) this._screenPrims = new ScreenPrimPass(this.renderer);
+          this._screenPrims.drawDialogFill(this._dialogFill);
+        } catch (e) {
+          this._dialogFillBroken = true;
+          try { console.warn('dialogue fill pass disabled:', e); } catch (_) { /* no console */ }
+        }
+      }
       if (span && this._screenPrims && !this._screenPrimBroken) {
         try {
           for (const c of layers) this._screenPrims.drawLayer(c);

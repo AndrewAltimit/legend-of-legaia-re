@@ -276,12 +276,13 @@ bucket `1` behind `0xE100001E`.
 draw mode with dither on (`SetDrawMode(p, 0, 1, 0x1E)`, the `jal` at `0x8002FEE4`)
 ahead of two identical mode-0 `POLY_G4`s, then lowers it for the border
 (`0x8002FF44`). Two dithered halvings on 5-bit channels come to `(B + 3F) >> 2`.
-In PSX mode the native window draws the fill a row at a time
-(`ui_tint::set_fill_rows`) and the text shader's `dialog_fill` does that sum. The
-clean picture, and the play page in either mode, draw one sprite at alpha `191`,
-which is the same blend at 8 bits. The page's dialogue is on a 2D canvas over the GL
-one, which cannot read the frame it covers, so in PSX mode its box differs from the
-window's by the dither (the host-pair run's `inn` scene). The PCSX-Redux box stills read about `.88` of
+In PSX mode both hosts draw the fill a row at a time (`ui_tint::set_fill_rows`) and
+do that sum in a shader: the window in the text shader's `dialog_fill`, the page in
+`ScreenPrimPass.drawDialogFill`. The page's dialogue is on a 2D canvas over the GL one,
+which cannot read the frame it covers, so `play_dialog_draws_json` hands the rows over
+apart (`fill`) and they go into the GL frame under the canvas, which keeps the border
+and the text. The clean picture draws one sprite at alpha `191` on both, the same blend
+at 8 bits. The PCSX-Redux box stills read about `.88` of
 their pixels identical on the sprite and `.97` to `.99` on the rows.
 
 In the `legaia-engine play-window` binary PSX mode is opt-in

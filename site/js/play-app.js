@@ -290,6 +290,23 @@ out vec4 o_color;
 void main() { o_color = texture(u_layer, v_uv); }
 `;
 
+  /* One row of the dialogue window's fill: the native text shader's
+   * `dialog_fill`. Retail draws a dithered mode-0 POLY_G4 twice, which comes to
+   * (B + 3F) >> 2 on 5-bit channels; source-over lands that in its 8-wide bin. */
+  const FS_DIALOG_FILL = `#version 300 es
+precision highp float;
+uniform vec3 u_rgb;
+uniform float u_fb_h;
+out vec4 o_color;
+void main() {
+  float dm[16] = float[16](${PSX_DITHER_MATRIX.map(glslFloat).join(', ')});
+  int xi = int(gl_FragCoord.x) & 3;
+  int yi = int(u_fb_h - gl_FragCoord.y) & 3;
+  vec3 f5 = floor(clamp(u_rgb + dm[yi * 4 + xi], 0.0, 255.0) / 8.0);
+  o_color = vec4(f5 * (6.0 / 255.0), 0.7515);
+}
+`;
+
   /* Byte layout of `legaia_render_kernels::screen_prim::ScreenVertex`. Pinned on
    * the Rust side by `the_vertex_field_offsets_match_the_layout_hosts_read_as_bytes`
    * so a field reorder fails a test rather than a shader. */
@@ -633,9 +650,43 @@ void main() { o_color = texture(u_layer, v_uv); }
       if (depthWasOn) gl.enable(gl.DEPTH_TEST);
     }
 
+    /* The dialogue window's fill, `[x, y, w, h, r, g, b]` a row in surface
+     * pixels (`play_dialog_draws_json`), blended into the frame. */
+    drawDialogFill(rows) {
+      const gl = this.gl;
+      if (!this.fillProgram) {
+        this.fillProgram = compileProgramPair(gl, VS_LAYER, FS_DIALOG_FILL, 'dialog fill');
+        this.locFillRgb = gl.getUniformLocation(this.fillProgram, 'u_rgb');
+        this.locFillH = gl.getUniformLocation(this.fillProgram, 'u_fb_h');
+      }
+      const fbH = gl.drawingBufferHeight;
+      gl.bindVertexArray(null);
+      gl.useProgram(this.fillProgram);
+      gl.uniform1f(this.locFillH, fbH);
+      const depthWasOn = gl.isEnabled(gl.DEPTH_TEST);
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND);
+      gl.blendEquation(gl.FUNC_ADD);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enable(gl.SCISSOR_TEST);
+      for (const [x, y, w, h, r, g, b] of rows) {
+        if (w <= 0 || h <= 0) continue;
+        gl.scissor(x, fbH - y - h, w, h);
+        gl.uniform3f(this.locFillRgb, r, g, b);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      if (depthWasOn) gl.enable(gl.DEPTH_TEST);
+    }
+
     dispose() {
       const gl = this.gl;
       gl.deleteProgram(this.program);
+      if (this.fillProgram) gl.deleteProgram(this.fillProgram);
       if (this.layerProgram) gl.deleteProgram(this.layerProgram);
       if (this.layerTex) gl.deleteTexture(this.layerTex);
       gl.deleteVertexArray(this.vao);

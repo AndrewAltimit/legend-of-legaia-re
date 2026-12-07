@@ -325,6 +325,13 @@ pub fn dialog_window_chrome_draws_for(
     out
 }
 
+/// The white texel a row of the dialog fill samples, which names the rows to a
+/// host that draws them apart from the other sprites.
+pub fn dialog_fill_row_src(rects: &SaveMenuAtlasRects) -> (u32, u32, u32, u32) {
+    let (x, y, w, _) = rects.dialog_fill;
+    (x + w, y, 1, 1)
+}
+
 /// The dialog fill as one strip a row, off the white texel the atlas keeps
 /// beside the gradient column at the same alpha.
 fn dialog_fill_rows_into(
@@ -339,7 +346,7 @@ fn dialog_fill_rows_into(
         title_pak::OVERLAY_SYSTEM_UI_DIALOG_FILL_TOP_RGB,
         title_pak::OVERLAY_SYSTEM_UI_DIALOG_FILL_BOT_RGB,
     );
-    let (x, y, w, _) = rects.dialog_fill;
+    let src = dialog_fill_row_src(rects);
     for row in 0..fill.3 {
         let [r, g, b] = [(top.0, bot.0), (top.1, bot.1), (top.2, bot.2)].map(|(t, b)| {
             let (t, b) = (i32::from(t), i32::from(b));
@@ -352,7 +359,7 @@ fn dialog_fill_rows_into(
                 (fill.2.max(0) * scale) as u32,
                 scale as u32,
             ),
-            src: (x + w, y, 1, 1),
+            src,
             color: [r, g, b, 1.0],
         });
     }
