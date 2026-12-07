@@ -310,6 +310,7 @@ applies.
 | Play | Action movement: Square jumps (twice in the air), R2 dashes (`--action-movement`) | `launcher.toml` | - | off |
 | Play | Instant controls: a press acts on the frame it lands (off = `--no-instant-controls`) | `launcher.toml` | - | on |
 | Play | Skip loading pauses around menus, shops, doors and a battle's end (off = `--load-pauses`) | `launcher.toml` | - | on |
+| Play | [Cast speed controls](#casts): during a magic cast, Cross doubles its speed and Triangle skips to just before the hit | `legaia-options.toml` | Cross / Triangle during a cast | on |
 | Play | Smarter monsters (`--smart-monsters`) | `launcher.toml` | - | off |
 | Play | Saved-chain Arts list: in battle, Arts picks from your saved combos (`--arts-saved-list`) | `launcher.toml` | - | off |
 | Play | Heal numbers (on = `--heal-numerals`) | `launcher.toml` | - | off |
@@ -650,6 +651,20 @@ the time (`legaia-town01-1762750000.png`), and says where on the notice line;
 the browser play page downloads the same picture under the same name. A
 desktop that keeps `Print Screen` for its own screenshot tool may not pass the
 key on; the game's shot then needs that shortcut freed.
+
+<a id="casts"></a>
+
+**Long casts.** While a Seru spell, a summon or a long enemy special plays,
+`Cross` doubles its speed (press it again for normal speed) and `Triangle`
+skips to just before the hit, so you still see the blow, the numbers and a
+fall. A small line at the foot of the picture names your two keys or
+controller buttons as the cast starts; on a touch screen the on-screen pad's
+own two buttons read *2x* and *SKIP*. They are the game's `Cross` and
+`Triangle`, so a rebind moves them. Every cast starts at normal speed.
+Damage, drops, MP and spell experience come out exactly as if you had watched.
+Fatal Decision and Death Game, which you answer with the pad, always run at
+their own speed. *Cast speed controls* in the settings turns all of it off, as
+do *Original game only* / `--retail` and a multiplayer room.
 
 **Quick save.** `Page Up` writes the game to one quick-save slot and says
 where (*Quick save: Rim Elm*); `Page Down` puts you back there, from the field,

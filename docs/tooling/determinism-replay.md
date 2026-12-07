@@ -211,7 +211,10 @@ simulation effect - only the orbit reaches the compass), and replays run with
 `precise_movement` off (the retail-faithful quantised remap), matching
 the engine-core defaults. The play hosts default precise movement on, so
 `record` pins it off for the session; a session that turns it back on with
-`R` (or records a non-zero drag-orbit compass) is not replay-stable.
+`R` (or records a non-zero drag-orbit compass) is not replay-stable. The
+[cast speed controls](../subsystems/cast-module.md#cast-speed-controls) are
+safe to record under: they change how many ticks a redraw runs, and the pad
+stream is keyed on ticks.
 
 ## Determinism gate
 

@@ -8419,6 +8419,56 @@ captured. Everything else in the battle's effect state comes down with the
 actor-pool reset at the mode switch
 ([`effect-vm.md`](effect-vm.md#battle-effects-die-with-the-battle)).
 
+## Cast speed controls
+
+A port enhancement with no retail counterpart: during a module cast, `Cross`
+doubles its speed and `Triangle` skips it to just ahead of its hit
+(`OptionsState::cast_speed_controls`, default on, off under `pin_retail`).
+
+**Same ticks, shown differently.** A doubled display step runs two sim ticks;
+a skip runs ticks undrawn, under a dip to black, as many a frame as the host's
+clock allows. No tick is left out and no state is jumped, so the `rand()`
+order, damage, MP, spell experience, statuses and falls are the watched
+cast's. The controller (`engine-battle-loop::cast_pace::CastPace`) is session
+state that reads the world (`World::cast_pace_view`) and never writes to it.
+A pad recording is keyed on sim ticks, so it replays to the same state at any
+pace. Waits the drive model paces (`battle_cd_drive`) count ticks too, so a
+skip cannot hang on a clip.
+
+**Where a skip lands** is an arm of the module phase `ctx+0x279` and the
+vsyncs run in it (`engine-cast::cast_skip_point`), about 72 vsyncs ahead of
+the hit arm's damage store. The arms that lead into a hit count their own word
+down, so the point holds whoever casts and however long the walk-in ahead of
+it was.
+
+| Case | Landing |
+|---|---|
+| One hit, a heal, a status | ahead of it |
+| Several hits | ahead of the last, or of the first of a closing flurry |
+| Jedo (PROT 0931) | ahead of the body's shatter, which leads the HP store |
+| A seat falls during the skip | at once, on the blow; the rest can be skipped again |
+| The point never comes | after `SKIP_MAX_TICKS` undrawn ticks |
+
+**What is covered.** The player ids `0x81..=0xA0` and the capture-class
+specials. A special whose hit follows its opening within about two seconds
+takes the doubling only. Fatal Decision (`0x5F`) and Death Game (`0x76`) read
+the pad and take neither. A monster's magic-band cast, which pages no module,
+is short and is left alone. Retail reads no button in the covered states; in
+the closing states `0x50` / `0x51` a press is the fight's own (it cuts the
+message that is up), so the controls leave it there.
+
+**Sound.** Undrawn ticks start no effect and no voice line
+(`AudioDirector::begin_undrawn`); releases, bank residency and the duck ramp
+run on, and the score's sequencer is clocked by the mix and keeps its tempo. A
+doubled cast's line plays at its own speed and fades once the cast is over.
+
+`crates/web-play/tests/cast_pace_page.rs` runs every covered cast watched,
+doubled and skipped off one seed and compares the fight, the camera, the
+battle VRAM and the audio levels on one tick past its end;
+`crates/engine-shell/tests/cast_pace_native.rs` is the native window's half.
+`LEGAIA_DIAG_CAST_PACE=1` gives a `--screenshot` run the controls, for filming
+them off a `--pad-script`.
+
 ## Measured arm timing
 
 <a id="frame-gating-measured"></a>

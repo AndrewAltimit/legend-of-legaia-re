@@ -184,6 +184,11 @@
   <p><code>--retail</code>, the page's Original game only box and <code>pin_retail</code> force the retail decode. Headless sessions, oracles, walk films, the ladder and <code>retail-compare</code> keep the <code>World</code> default, which is off.</p>
   <p class="provenance"><code>World::locomotion.precise_movement</code>, persisted as <code>OptionsState::precise_movement</code> (file key <code>free_angle_movement</code>). <strong>On</strong> in <code>play-window</code> and on the browser play page; off in the <code>World</code> default. Key <code>R</code>; the "Free-angle movement" row and checkbox.</p>
 
+  <h4 id="knob-cast-speed">Cast speed controls</h4>
+  <p>During a Seru spell, a summon or a long enemy special, Cross doubles the cast's speed and Triangle skips to just ahead of its hit. The simulation is the same either way: a doubled display step runs two sim ticks, and a skip runs them undrawn behind a short dip to black, so damage, the random-number order, MP and spell experience match a watched cast.</p>
+  <p>A skip lands on an arm of the cast module's own phase machine about 72 vsyncs ahead of its damage store, and comes back at once if a blow fells someone (<a href="cast-module.html">cast modules</a>). The two modules that read the pad, Fatal Decision and Death Game, are left out.</p>
+  <p class="provenance"><code>OptionsState::cast_speed_controls</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page; off under <code>pin_retail</code> / <code>--retail</code>, in a multiplayer room and in every scripted, headless and scoring run. The "Cast speed controls" row and checkbox.</p>
+
   <h4 id="knob-action-movement">Action movement</h4>
   <p>The platformer field controller in place of the walk and its settle: momentum, sprint, Square to jump and double jump, R2 to dash, gravity onto floor levels (<a href="field-locomotion.html#action-movement">field locomotion: action movement</a>). Every pad lock still holds. Not retail.</p>
   <p class="provenance"><code>World::toggles.action_movement</code>. Off; off under <code>pin_retail</code>. <code>--action-movement</code>; the launcher's Action movement row; the same-named box on the browser play page; remembered on both.</p>
