@@ -899,6 +899,48 @@ fn the_commit_pass_stamps_the_ring_with_the_committed_clip() {
     assert!(!world.actors[0].battle_pose_history[0].ghost_eligible);
 }
 
+/// The pass that commits the idle draws the idle's keyframe 0: the idle
+/// install takes the same cursor zero as every other commit
+/// (`sh zero,0x68` at `0x8004B068`) and the draw decodes there, so an
+/// arrival's walk-to-idle cut does not draw the walk's advanced pose
+/// (`battle_jou_party_noa_dragon_fangs_super_open`'s Noa, clip `0` at cursor
+/// `0` in that pass's ring slot). Off, the pass keeps the walk's pose.
+#[test]
+fn the_idle_commit_pass_draws_the_idle_keyframe_zero() {
+    for on in [true, false] {
+        let mut world = pose_test_world();
+        world.toggles.battle_sm_frame_cadence = true;
+        world.toggles.battle_idle_commit_first_keyframe = on;
+        let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 22];
+        clips[0] = Some(pose_test_clip(0, 4, 0));
+        clips[1] = Some(pose_test_clip(
+            legaia_engine_battle_vm::battle_action::WALK_TAG,
+            4,
+            500,
+        ));
+        world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+        world.actors[0].battle.queued_anim = 1;
+        world.commit_staged_battle_anim(0);
+        assert_eq!(world.actors[0].battle.current_anim, 1);
+        // The walk's advanced pose, as the slice's advance left it.
+        let walk = world.actors[0]
+            .battle_animation
+            .as_ref()
+            .unwrap()
+            .pose_at_sixteenths(32);
+        world.actors[0].pose_frame = Some(walk);
+        world.actors[0].battle.queued_anim = 0;
+        world.commit_staged_battle_anim_at_boundary(0);
+        assert_eq!(world.actors[0].battle.current_anim, 0);
+        let tx = world.actors[0].pose_frame.as_ref().unwrap().bone_outputs[0].0[0];
+        if on {
+            assert_eq!(tx, 0, "the idle's keyframe 0");
+        } else {
+            assert_eq!(tx, 502, "the walk's advanced pose");
+        }
+    }
+}
+
 // --- trail-keyed test clips -------------------------------------------------
 
 /// A clip with enough parts to carry Vahn's weapon-bone chain

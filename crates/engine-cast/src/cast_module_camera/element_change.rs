@@ -18,6 +18,23 @@ pub const ELEMENT_CHANGE_COUNTDOWN: u32 = 0x801F_9B74;
 /// Arm 0's record on the caster (`0x801F8AB0`).
 const ELEMENT_CHANGE_RECORD: u32 = 0x801F_8EB8;
 
+/// The flame-cone records: arm 0's emitter [`ELEMENT_CHANGE_RECORD`] and the
+/// three cones its op `0x20` has the stager `FUN_801F8BF8` seat by the last
+/// roll (`0x801F8EDC`, `0x801F8F38`, `0x801F8F94`).
+///
+/// The emitter's program sets its yaw rate `+0x82 = 0x10 << 3` (op `0x04`)
+/// before its loop, so the part tick's motion block turns it `+0x26` by
+/// `(+0x82 * delta) >> 6` on every pass from arm 0's seat on, and every cone
+/// is seated on the emitter's `+0x24` angles as they stand at the call
+/// (`addiu a1,s1,0x24` ahead of `jal 0x80050ED4` at `0x801F8C88..0x801F8E18`)
+/// and keeps that yaw. Each cone's yaw is therefore a clock of every frame
+/// step since arm 0, which a replay does not re-deal: on
+/// `battle_rugi_rogue_element_change_mid_cast` the replay's emitter and all
+/// six cones stand `48` units (three vsyncs) behind the RAM's, while their
+/// waits, radii and levels agree. The capture harness seats them from the RAM.
+pub const ELEMENT_CHANGE_CONE_RECORDS: [u32; 4] =
+    [ELEMENT_CHANGE_RECORD, 0x801F_8EDC, 0x801F_8F38, 0x801F_8F94];
+
 /// **Element Change** (`beq v1,1` / `slti v1,2` / `beq v1,2`; caster
 /// `actor_table[ctx + 0x13]`):
 ///

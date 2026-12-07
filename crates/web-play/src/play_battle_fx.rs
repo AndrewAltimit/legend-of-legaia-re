@@ -1166,6 +1166,28 @@ impl LegaiaRuntime {
             })
             .collect()
     }
+
+    /// [`Self::play_battle_actor_floor_clips`] in the space a placed body's
+    /// corners stand in (`play_battle_actor_exact_positions`, the
+    /// world-scaled render frame drawn under the identity model): the page
+    /// stages this one on a body it placed. The native window stages the
+    /// same kernel,
+    /// `legaia_engine_world_views::battle_draws::battle_actor_placed_floor_clip`.
+    pub fn play_battle_actor_placed_floor_clips(&self) -> Vec<f32> {
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        br.actor_slots()
+            .into_iter()
+            .flat_map(|actor_idx| {
+                legaia_engine_world_views::battle_draws::battle_actor_placed_floor_clip(
+                    &host.world,
+                    actor_idx,
+                )
+                .map_or([0.0; 6], |c| c.shader_floats())
+            })
+            .collect()
+    }
 }
 
 impl LegaiaRuntime {

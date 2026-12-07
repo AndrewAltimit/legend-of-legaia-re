@@ -173,8 +173,8 @@ pub const FLAG_TOXIC: u16 = 0x0002;
 /// `rolls` supplies one wrapper result per hittable seat in seat order, and
 /// `status` one `rand()` pair per hittable seat, so the caller keeps retail's
 /// RNG cursor. Arm `3` is frame-gated, but it is not only presentation: it
-/// drains [`CHAOS_BREATH_GAUGE_DRAIN`] out of the caster's `+0x170` gauge,
-/// which the port folds at the sweep. Not ported: the packet and camera
+/// drains [`CHAOS_BREATH_GAUGE_DRAIN`] out of the caster's `+0x170` gauge a
+/// frame step a pass, which the camera director's arm-3 pass carries. Not ported: the packet and camera
 /// arms, and arm `1`'s wait.
 ///
 /// Wired: `World::run_cast_module_code`.
@@ -220,13 +220,9 @@ pub fn chaos_breath_tick(
             // Every hit seat re-arms the module timer to the drain budget
             // (`li v0,0x32; sw v0,-0x7FC0(0x8020)` at `0x801F7880`), and arm 3
             // spends that budget out of the caster's own gauge, a frame step
-            // at a time (`0x801F793C..0x801F7978`). Nothing reads the gauge
-            // before arm 3 has drained it, so the port takes the whole budget
-            // here. Without it the gauge the `0x8A` pick clamped to `0x32`
-            // stays above its `0x31` gate and the breath fires every turn.
-            if !hits.is_empty() {
-                caster.spirit_gauge = caster.spirit_gauge.wrapping_sub(CHAOS_BREATH_GAUGE_DRAIN);
-            }
+            // at a time (`0x801F793C..0x801F7978`): the director's arm-3 pass
+            // carries it (`CaptureCamArm::caster_gauge_drain`), since Dohati's
+            // body scale follows the gauge every frame.
             CastArmStep::Advance
         }
         // Arm 3 leaves for `0xFF` directly (`0x801F79FC`).

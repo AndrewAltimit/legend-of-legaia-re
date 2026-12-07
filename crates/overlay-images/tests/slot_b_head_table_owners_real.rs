@@ -198,6 +198,13 @@ fn every_head_table_is_owned_by_the_routine_that_forms_its_address() {
         if head_words == 0 {
             continue;
         }
+        // The layout parser reads the same head, the zero word between
+        // stacked tables included.
+        assert_eq!(
+            legaia_overlay_images::slot_b_module::parse(&b).head_table,
+            Some(0..4 * head_words),
+            "PROT {idx}: the parser's head table"
+        );
         let head_end = va_of(4 * head_words);
         let mut tables = Vec::new();
         for k in (0..b.len() - 3).step_by(4) {

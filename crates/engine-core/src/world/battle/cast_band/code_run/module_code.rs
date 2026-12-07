@@ -1329,6 +1329,27 @@ impl World {
                         ),
                     };
                     self.write_cast_seat_row(&seats);
+                    // Every hit seat re-arms the breath's gauge budget
+                    // (`li v0,0x32` / `sw` at `0x801F7880`).
+                    if body == ticks::CHAOS_BREATH_TICK
+                        && sweep_arm == ticks::CHAOS_BREATH_SWEEP_ARM
+                    {
+                        self.casting.breath_gauge_budget = if hits.is_empty() {
+                            0
+                        } else {
+                            ticks::CHAOS_BREATH_GAUGE_DRAIN
+                        };
+                    }
+                    // Each rolled seat's numeral on the raw roll, between the
+                    // wrapper and the clamp: `jal 0x801F44A0` at `0x801F77D4`
+                    // (Chaos Breath, behind `0x801F77C0`), `0x801F7100`
+                    // (Mystic Circle, behind `0x801F70EC`) and PROT 0965's
+                    // `0x801F77C8` (Doomsday, behind `0x801F77B4`). These
+                    // bodies own the HP outcome and the fold is waived, so
+                    // nothing else raises them.
+                    // REF: FUN_801F44A0
+                    let numerals: Vec<(u8, i32)> = rolls.iter().map(|&(s, d, _)| (s, d)).collect();
+                    self.push_sweep_popups(numerals.iter().map(|&(s, _)| s), &numerals);
                     run.aoe_hits = self.cast_hits_to_engine(hits.iter().map(|h| ticks::AoeHit {
                         seat: h.seat,
                         applied: h.applied as i32,
@@ -2773,6 +2794,17 @@ impl World {
             } else {
                 1
             };
+            // PROT 0938's arm 3 spends its budget out of the caster's gauge
+            // as its word drains (`0x801F7910..0x801F7978`), which Dohati's
+            // growth arm reads back into his scale and radius every frame.
+            // Only a sweep that hit a seat armed the budget.
+            let drain = arm.caster_gauge_drain.min(self.casting.breath_gauge_budget);
+            if drain != 0
+                && let Some(a) = self.actors.get_mut(usize::from(caster_slot))
+            {
+                self.casting.breath_gauge_budget -= drain;
+                a.battle.spirit_gauge = a.battle.spirit_gauge.wrapping_sub(drain);
+            }
             if let Some(units) = arm.party_shove
                 && !self.casting.module_pass_repeat
             {
@@ -3150,6 +3182,34 @@ impl World {
             )
         {
             ctx.ctx_278 = v;
+        }
+        // PROT 0961's arm 5 leaves on its countdown; with no party seat
+        // standing it stores rate `0` on actor rows `0..3`
+        // (`0x801F76E4..0x801F770C`) and raises the party-wipe end itself
+        // (`DAT_8007BD71 = 0xFE`, cause `5` at `0x801F7734..0x801F7740`), so
+        // the frame driver runs the results sequencer from the next frame and
+        // the action SM, the module with it, never runs again. A seat the hit
+        // felled holds its fall where it stands, and the fall's cries never
+        // sound.
+        if entry == legaia_engine_cast::cast_module_ticks::DEAD_END_CRISIS_ENTRY
+            && body == Some(legaia_engine_cast::cast_module_ticks::DEAD_END_CRISIS_CHAIN.body)
+            && phase_in == legaia_engine_cast::cast_module_ticks::DEAD_END_CRISIS_WIPE_ARM
+            && ctx.phase != phase_in
+            && self.battle.victory.is_none()
+            && !self.dead_end_crisis_party_standing()
+        {
+            for s in 0..3 {
+                if let Some(a) = self.actors.get_mut(s) {
+                    a.battle.anim_rate = legaia_engine_battle_vm::battle_anim_rate::AnimRate(
+                        legaia_engine_battle_vm::battle_anim_rate::RATE_FROZEN,
+                    );
+                }
+            }
+            let cause = legaia_engine_battle_vm::battle_action::BattleEndCause::PartyWipe;
+            self.battle.end = Some(cause);
+            self.pending_battle_events
+                .push(legaia_engine_battle::battle_events::BattleEvent::BattleEnd { cause });
+            self.begin_battle_end_sequence();
         }
         self.casting.module_ctx_278 = ctx.ctx_278;
         self.casting.module_ring_angle = ctx.ctx_6d8;

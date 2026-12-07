@@ -118,10 +118,17 @@ pub(crate) fn retail_part_ages(ram: &[u8]) -> Vec<(u32, i16)> {
 /// radii `256 / 384`, past the screen's corners; the replay's waves stood on
 /// its own passes and drew the rays into the top corners.
 ///
+/// PROT 0964's Element Change flame cones and their emitter
+/// ([`ELEMENT_CHANGE_CONE_RECORDS`](legaia_engine_cast::cast_module_camera::ELEMENT_CHANGE_CONE_RECORDS))
+/// too: the emitter turns at `+0x82` from arm 0 and every cone keeps the yaw
+/// it was seated on, so each cone's yaw is a clock of the passes since. The
+/// emitter's record `0x801F8EB8` is also PROT 0958's (Blazing Slash), so it is
+/// seated only beside a live cone.
+///
 /// The lag is [`cast_part_lag_vsyncs`]'s.
 pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon::CastPartSeed> {
     use legaia_engine_cast::cast_module_camera::{
-        ULTRA_CHARGE_SHOT_DISCS, VERA_OPEN_GLOWS, VOID_RECORDS,
+        ELEMENT_CHANGE_CONE_RECORDS, ULTRA_CHARGE_SHOT_DISCS, VERA_OPEN_GLOWS, VOID_RECORDS,
     };
     use legaia_engine_cast::cast_module_ticks::{
         CALL_WAVE_WAVE_RECORD, ROLLED_STAGER_EXTRA_OFFSETS, ROLLED_STAGER_RECORDS,
@@ -129,14 +136,22 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
     let per_pass: Vec<u32> =
         legaia_engine_cast::cast_module_camera::per_pass_spawn_records().collect();
     let lag = cast_part_lag_vsyncs(ram);
-    crate::retail_compare_script::actor_nodes(ram)
+    let nodes = crate::retail_compare_script::actor_nodes(ram);
+    let live = |n: u32| {
+        game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+            && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+    };
+    let cones = nodes.iter().any(|&n| {
+        live(n) && ELEMENT_CHANGE_CONE_RECORDS[1..].contains(&game_anchors::u32_at(ram, n + 0x48))
+    });
+    nodes
         .into_iter()
         .filter(|&n| {
             let rec = game_anchors::u32_at(ram, n + 0x48);
-            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
-                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+            live(n)
                 && SLOT_B.contains(&rec)
                 && (per_pass.contains(&rec)
+                    || (cones && ELEMENT_CHANGE_CONE_RECORDS.contains(&rec))
                     || ROLLED_STAGER_RECORDS.contains(&rec)
                     || ULTRA_CHARGE_SHOT_DISCS.contains(&rec)
                     || VERA_OPEN_GLOWS.contains(&rec)
@@ -689,6 +704,58 @@ pub(super) fn arrival_walk_cursor(ram: &[u8], slot: u32) -> Option<u16> {
     let advance = cur(k).checked_sub(cur(k + 1)).filter(|&a| a > 0)?;
     Some(cur(k) + advance)
 }
+/// The acting monster's heading on the displayed frame when that frame's pass
+/// still ran its approach walk, in the strike loop's RAM (`0x1E`).
+///
+/// The approach re-faces the walker every pass on the bearing from the
+/// target's **live** pair onto its own (`0x801E3568..0x801E3588`: `lh` of
+/// the target's `+0x38` / `+0x34`), the arrival pass included
+/// (`0x801E34C4..` / `0x801E3518..`), where the strike loop bears from the
+/// target's **body** pair `+0x40` / `+0x3C` (`0x801E36F0..0x801E371C`). The
+/// RAM's heading is the loop's, so a frame drawn on a walk pass stood on the
+/// other law: `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's
+/// body pair `(9, -33)`, and drew `2298` off her live pair `(0, 0)`.
+///
+/// The displayed pass is the walk's while its clip-record slot holds the
+/// monster's walk entry. That pass's store read the pairs its own move had
+/// not yet stepped, position-ring slot `DISPLAYED_FRAMES_BACK + 1` (as
+/// [`camera_align::walk_heading`]). `None` off the strike loop, on a party
+/// seat, or where the displayed slot is not the walk's.
+pub(super) fn displayed_walk_heading(ram: &[u8], ctx: u32) -> Option<u16> {
+    use legaia_engine_battle_vm::battle_action::bearing_12bit_approx;
+    if game_anchors::u8_at(ram, ctx + 7) != 0x1E || game_anchors::u8_at(ram, ctx + 0x15) != 0 {
+        return None;
+    }
+    let slot = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    if !(3..8).contains(&slot) {
+        return None;
+    }
+    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+    let record = game_anchors::u32_at(ram, 0x801C_9348 + (slot - 3) * 4);
+    if !in_ram(p) || !in_ram(record) {
+        return None;
+    }
+    let target_slot = u32::from(game_anchors::u8_at(ram, p + 0x1DD));
+    let target = game_anchors::u32_at(ram, ACTOR_TABLE + target_slot.min(7) * 4);
+    if target_slot > 7 || !in_ram(target) {
+        return None;
+    }
+    let walk = game_anchors::u32_at(ram, record + 0x4C + MONSTER_WALK_ENTRY * 4);
+    let shown = game_anchors::u32_at(ram, p + RING_RECORD + DISPLAYED_FRAMES_BACK * 4);
+    if !in_ram(walk) || shown != walk {
+        return None;
+    }
+    let pos = |a: u32| {
+        let at = a + POSITION_RING + (DISPLAYED_FRAMES_BACK + 1) * 8;
+        [
+            game_anchors::u32_at(ram, at) as i32 as i16,
+            game_anchors::u32_at(ram, at + 4) as i32 as i16,
+        ]
+    };
+    let (a, t) = (pos(p), pos(target));
+    Some(bearing_12bit_approx(t[1], t[0], a[1], a[0]).wrapping_add(0x800) & 0xFFF)
+}
+
 /// The lowest ring id the ghost walk draws (`sltiu v0,v0,0x11` at
 /// `0x80049460`).
 const GHOST_RING_ID_MIN: u8 = 0x11;
@@ -1162,7 +1229,13 @@ impl RetailBattle {
             ACTOR_TABLE + u32::from(active_actor.min(7)) * 4,
         ))
         .filter(|&p| in_ram(p));
-        let (displayed_cam_live, displayed_ghost_pose, displayed_cam_alt, walk_entry_poses) = {
+        let (
+            displayed_cam_live,
+            displayed_ghost_pose,
+            displayed_cam_alt,
+            walk_entry_poses,
+            displayed_cam_chained,
+        ) = {
             let passes = tween_passes_back(
                 action_state,
                 game_anchors::u16_at(ram, ctx + 0x6DA),
@@ -1195,6 +1268,13 @@ impl RetailBattle {
             // The older reading keeps the largest increment's own divisor (the
             // cast-effect shot's is not case 6's `0xC`).
             let confirmed = older.is_none() && steps != [frame_step(ram); 2];
+            // The walker tasks' chain walks the whole display lag, across
+            // whatever tables its passes ran (`walker_tasks`).
+            let lag_steps: Vec<u8> = (0..usize::from(
+                results_passes_back(ram, ctx, DISPLAY_LAG_PASSES).unwrap_or(DISPLAY_LAG_PASSES),
+            ))
+                .map(|n| steps.get(n).copied().unwrap_or(frame_step(ram)))
+                .collect();
             let steps: Vec<u8> = (0..usize::from(passes))
                 .map(|n| steps.get(n).copied().unwrap_or(frame_step(ram)))
                 .collect();
@@ -1371,6 +1451,17 @@ impl RetailBattle {
                     shown.yaw = (shown.yaw - (vsyncs * rate) as f32).rem_euclid(4096.0);
                 }
             }
+            // Where the walker tasks the pool still holds chain back across
+            // the display lag, they name the pose on screen outright, and the
+            // ease law's roots and endpoint shifts stand aside.
+            let chained = std::env::var_os("LEGAIA_DIAG_S12_NO_WALKER_TASKS")
+                .is_none()
+                .then(|| walker_tasks::displayed_pose_over(ram, ctx, &lag_steps, shown))
+                .flatten();
+            if let Some(p) = chained {
+                shown = p;
+            }
+            let chained = chained.is_some();
             let mut further_steps = steps.clone();
             further_steps.push(steps.last().copied().unwrap_or(frame_step(ram)));
             let further_vsyncs = further_steps.iter().map(|&s| u32::from(s.max(1))).sum();
@@ -1384,8 +1475,14 @@ impl RetailBattle {
             );
             // The second root only where the shown pose is the plain walk's
             // own (no later rule moved it).
-            let alt = displayed_alt.filter(|_| shown == plain_walk(&steps, false).0);
-            (shown, ghost, alt, walk_entry_poses(ram, ctx, &steps))
+            let alt = displayed_alt.filter(|_| !chained && shown == plain_walk(&steps, false).0);
+            (
+                shown,
+                ghost,
+                alt,
+                walk_entry_poses(ram, ctx, &steps),
+                chained,
+            )
         };
         Ok(Self {
             party_count,
@@ -1486,6 +1583,7 @@ impl RetailBattle {
             display_fade_lag: displayed_fade_lag_vsyncs(ram),
             frame_step: frame_step(ram),
             step_run: newest_step_run(ram),
+            ran_step_run: ran_step_run(ram),
             cost_ring: frame_cost_ring(ram),
             step_run_start: active.and_then(|p| {
                 let (_, n) = newest_step_run(ram);
@@ -1544,6 +1642,7 @@ impl RetailBattle {
                 let rec = game_anchors::u32_at(ram, ctx + 0x106C);
                 in_ram(rec).then(|| game_anchors::u16_at(ram, rec + 0x78))
             },
+            backdrop_latch: game_anchors::u8_at(ram, ctx + 0x243),
             track_coin: game_anchors::u8_at(ram, ctx + 0x26D) & 1,
             gimard_countdown: game_anchors::u32_at(
                 ram,
@@ -1563,6 +1662,7 @@ impl RetailBattle {
             cam_tween_steps: std::array::from_fn(|k| {
                 game_anchors::u16_at(ram, ctx + TWEEN_TABLE + k as u32 * 4)
             }),
+            older_floor: super::camera_pool::older_ground_quads(ram, ctx),
             turn_cursor: game_anchors::u8_at(ram, ctx + 0x1A),
             round: game_anchors::u8_at(ram, ctx + 0x28A),
             ambient_word: game_anchors::u8_at(ram, 0x8007_B7B0),
@@ -1576,6 +1676,7 @@ impl RetailBattle {
             recent_steps: recent_pass_steps(ram),
             displayed_cam_live,
             displayed_cam_alt,
+            displayed_cam_chained,
             walk_entry_poses,
             displayed_ghost_pose,
             displayed_cam_end: {
@@ -1677,6 +1778,7 @@ impl RetailBattle {
                 seats
             },
             popup_cells: displayed_popup_cells(ram),
+            popup_law: displayed_popup_law(ram),
             popup_age: popup_age_seat(ram, ctx, display_lag_vsyncs(ram), frame_step(ram)),
             spirit_gauge: retail_spirit_gauge(ram, ctx, active, display_lag_vsyncs(ram)),
             arts_list: retail_arts_list(ram, ctx),
@@ -1841,6 +1943,7 @@ impl RetailBattle {
             },
             approach_start: approach_start(ram, ctx),
             displayed_strike_heading: walk_heading(ram, ctx).map(|h| h.displayed),
+            displayed_walk_heading: displayed_walk_heading(ram, ctx),
             displayed_clips: (0..8u32)
                 .map(|slot| displayed_monster_clip(ram, slot))
                 .collect(),

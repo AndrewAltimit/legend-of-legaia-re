@@ -30,6 +30,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "full-game ladder: prints each box-talk lean step of the pad hand; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_NO_POPUP_LAW",
+        "additive": False,
+        "note": "retail-compare parent: hands the image child the stepped-back numeral cells instead of the renderer-law seat; draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_S5_PROP",
         "additive": False,
         "note": "full-game ladder: prints an examined prop's colliders before the hand's approach; draws nothing",
@@ -87,6 +92,8 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_PRES", "additive": False, "note": "print one stderr line per cast-module arm that fires presentation calls; draws nothing"},
     {"env": "LEGAIA_DIAG_DRAWS", "additive": False, "note": "write the frame's draw census + CPU VRAM to a file; draws nothing"},
     {"env": "LEGAIA_DIAG_DAMAGE", "additive": False, "note": "print each strike roll's dealt word, inputs and both rolled sides to stderr; draws nothing"},
+    {"env": "LEGAIA_DIAG_BATTLE_PRIMS", "additive": False, "note": "write the battle frame's primitives, one packet a line, to a file (keeps the meshes' CPU copies); draws nothing"},
+    {"env": "LEGAIA_DIAG_BATTLE_PRIMS_TICKS", "additive": False, "note": "beside LEGAIA_DIAG_BATTLE_PRIMS, write the census only on these ticks (a `{tick}` in the path keeps one file a tick); draws nothing"},
     {"env": "LEGAIA_DIAG_DRAW_TRIS", "additive": False, "note": "beside LEGAIA_DIAG_DRAWS, write one census family per triangle; draws nothing"},
     {"env": "LEGAIA_DIAG_CAPTURE_TICK", "additive": False, "note": "take a gated --screenshot capture at a chosen world tick instead of on its gate; draws nothing"},
     {"env": "LEGAIA_DIAG_FOLLOW_KNOBS", "additive": False, "note": "pose the follow camera's orbit / tilt / zoom knobs as a mouse drag would, for screenshot runs; draws nothing retail-foreign"},
@@ -159,6 +166,31 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_BATDRAW", "additive": False, "note": "battle draw-list log"},
     {"env": "LEGAIA_DIAG_TIMELINE", "additive": False, "note": "narration-timeline log"},
     {"env": "LEGAIA_DIAG_MEI", "additive": False, "note": "test-only NPC-entry log"},
+    {
+        "env": "LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI",
+        "additive": False,
+        "note": "battle frame-step experiment: a console's CPU scale over a census-priced pass on a non-PCSX-Redux timing; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S17_NO_RING_SEAT",
+        "additive": False,
+        "note": "retail-compare A/B: hold the acting party seat off the ring's displayed pair unless a swing recommitted; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S17_NO_PASS_TO_COME",
+        "additive": False,
+        "note": "retail-compare A/B: count a pass-to-come history entry in the replay's step run; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_FILM_APPROACH",
+        "additive": False,
+        "note": "cast-sequence oracle: stands a --physical film's block-roll approach terms ctx[+0x6D2]/[+0x6D4] on the battle at the capture's gate; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S12_NO_WALKER_TASKS",
+        "additive": False,
+        "note": "retail-compare A/B: the camera read skips the walker-task displayed-pose chain and falls back to the ease law; draws nothing",
+    },
 ]
 
 

@@ -149,6 +149,26 @@ impl World {
         self.npcs.facing_save = Some((slot, (heading as i16).wrapping_add(0x800)));
     }
 
+    /// Capture alignment: the touch mailbox `DAT_80073F1C` a state holds
+    /// posted for placement `flat` (its `+0x50`). Retail's one slot keeps a
+    /// post until the named actor's stream next reaches a `0x05` wait, whose
+    /// touch-wake head consumes it and cuts the wait short
+    /// (`0x8003882C..0x8003887C`); the post can predate the state by any
+    /// number of passes, and the seed made none.
+    /// `town01_npc16_dialogue_first_page` holds `0x34` (flat `52`) from its
+    /// first vsync to `421`, where flat `52`'s wander retires into its
+    /// `05 78` and walks on a pass later rather than `120` vsyncs later.
+    ///
+    /// REF: FUN_80038158 (`0x8003882C..0x8003887C`), FUN_8003D038
+    pub fn seed_ambient_touch_mailbox(&mut self, flat: u16) {
+        let Some(slot) = self.ambient_seat_slot(flat) else {
+            return;
+        };
+        if let Some(chan) = self.npcs.ambient.get_mut(&slot) {
+            chan.vm.pending_touch = Some(u32::from(slot));
+        }
+    }
+
     /// Capture alignment: tick the ambient channels in the actor-list order
     /// `flats` (flat MAN indices, head to tail) a capture holds, which is
     /// load history no seed replays. A channel `flats` does not name keeps

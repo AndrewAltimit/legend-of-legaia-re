@@ -56,6 +56,11 @@ impl<'a> FieldCameraMotionHost for FieldHostImpl<'a> {
     // script-side glide clock a `4C CD` waits on stops with it, and the
     // host camera drops its glide when it drains the event.
     fn retire_camera_movers(&mut self) {
+        if self.world.camera.state.glide_frames > 0
+            || std::mem::take(&mut self.world.field_vm.glide_lands_next_walk)
+        {
+            self.world.field_vm.dead_mover_slices = 2;
+        }
         self.world.camera.state.glide_frames = 0;
         self.world
             .pending_field_events
@@ -128,7 +133,20 @@ impl<'a> FieldCameraMotionHost for FieldHostImpl<'a> {
     }
 
     fn camera_glide_live(&mut self) -> bool {
+        // A record context sits ahead of the mover on list `0` (the mover
+        // links at its tail), so on the frame the mover takes its last step
+        // the record's `4C CD` still finds it live and moves on a frame
+        // later. Pass-keyed retail films (the rand-callers probe's
+        // `passes.csv`) show it on three records: `nilboa` `P2[85]`'s third
+        // glide takes its last step in the pass at vsync `829` and the
+        // record moves on in the pass at `831`; `edson` `P2[0]`'s `320`-frame
+        // glide ends in pass `278` and the record runs on in `279`;
+        // `edkorout` `P2[0]`'s `530`-frame glide ends in pass `161` and the
+        // record moves on in `162`.
+        // REF: FUN_801DC0BC, FUN_8002519C, FUN_801DE840 (`0x801E29E0`)
         self.world.camera.state.glide_frames > 0
+            || (self.world.field_vm.in_spawned_record_slice
+                && self.world.field_vm.glide_landed_on_frame)
     }
 
     /// `[4C, 0x84, amplitude]` - the screen-shake amplitude `_DAT_8007B630`.

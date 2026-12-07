@@ -138,7 +138,8 @@ impl ApplicationHandler for PlayWindowApp {
                 t.battle_gpu_cost_step
                     || t.field_gpu_cost_step
                     || (t.battle_poly_frame_cost && t.battle_poly_window_count)
-                    || redraw_gpu_cost::gpu_cost_diag_path().is_some(),
+                    || redraw_gpu_cost::gpu_cost_diag_path().is_some()
+                    || redraw_gpu_cost::battle_prims_diag_path().is_some(),
             );
         }
         self.upload_assets();

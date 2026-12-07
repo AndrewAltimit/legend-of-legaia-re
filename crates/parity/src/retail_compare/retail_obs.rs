@@ -187,6 +187,11 @@ pub struct RetailObs {
     /// the one stream every `jal 0x80056798` draws from. Field and overworld
     /// classes only; a battle drive searches its own streams.
     pub rand_seed: Option<u32>,
+    /// The world seed under a `Menu`-class screen, for the walk film alone:
+    /// a shop closes onto the field's wanderers, which draw from it
+    /// ([`Self::ambient_streams`]). The still corpus keeps its menu states
+    /// on the seed's own stream.
+    pub menu_rand_seed: Option<u32>,
     /// The op-`0x35` sub-op `5` timed release as the state holds it
     /// (`FUN_800267A8`'s cells): armed (`gp+0x808`), deadline (`gp+0x814`)
     /// and elapsed vsyncs (`gp+0x81C`), and whether the field-BGM source's
@@ -260,6 +265,16 @@ pub struct RetailObs {
     /// `FUN_8003DE7C(1)` has not yet seen end; `Some(0)` for one that has
     /// delivered its last sector and waits on that poll. `None` with no read.
     pub cd_read_sectors_left: Option<u32>,
+    /// The music poller's battle pre-stage at the save
+    /// ([`legaia_engine_core::world::BattlePrestage`]): its stage
+    /// `_DAT_8007BA98`, the loader's state byte `DAT_8007B648`, the settle
+    /// counter `_DAT_8007B858`, the loader's member `gp+0xA7C` and section
+    /// `gp+0xA68`. Field and world-map states only.
+    pub battle_prestage: Option<[u8; 5]>,
+    /// Sectors the CD driver's read in flight asked for (`gp+0x97C`,
+    /// `0x8007BC94`): equal to [`Self::cd_read_sectors_left`] while none has
+    /// arrived, so the read still has its first-sector latency to run.
+    pub cd_read_sectors: u32,
     /// The BGM swap poller has a track change in flight at the save: the
     /// requested and the loaded index differ (`_DAT_8007BAB8` /
     /// `_DAT_8007BA9C`, `FUN_800243F0`).
@@ -398,6 +413,15 @@ pub struct RetailObs {
     /// saved on it ([`retail_talk_facing_save`]), which the walk film seats
     /// so the talk's end restores it.
     pub talk_facing_save: Option<(u16, u16)>,
+    /// The touch mailbox `DAT_80073F1C` the state holds posted (the posted
+    /// actor's `+0x50`), which the walk film seats on that placement's
+    /// stream ([`World::seed_ambient_touch_mailbox`]).
+    ///
+    /// [`World::seed_ambient_touch_mailbox`]: legaia_engine_core::world::World::seed_ambient_touch_mailbox
+    pub touch_mailbox: Option<u16>,
+    /// The touch hold the state holds ([`retail_touch_hold`]), which the
+    /// walk film seats so a press in its tail talks to no one.
+    pub touch_hold: u8,
     /// Placements a finished partition-2 beat left on a script-literal tile
     /// ([`scripted_seats`]): set by the corpus run, which holds the scene's
     /// MAN; seated, position only, by the headless seed and by the image
@@ -663,6 +687,16 @@ impl RetailObs {
                 != game_anchors::u16_at(ram, 0x8007_BA9C),
             cd_read_sectors_left: (game_anchors::u32_at(ram, 0x8007_BCA0) != 0)
                 .then(|| game_anchors::u32_at(ram, 0x8007_BC80).min(0x1_0000)),
+            cd_read_sectors: game_anchors::u32_at(ram, 0x8007_BC94).min(0x1_0000),
+            battle_prestage: matches!(class, StateClass::Field | StateClass::WorldMap).then(|| {
+                [
+                    game_anchors::u32_at(ram, 0x8007_BA98).min(2) as u8,
+                    game_anchors::u8_at(ram, 0x8007_B648),
+                    game_anchors::u32_at(ram, 0x8007_B858).min(2) as u8,
+                    game_anchors::u8_at(ram, 0x8007_BD94),
+                    game_anchors::u32_at(ram, 0x8007_BD80).min(5) as u8,
+                ]
+            }),
             departure_state: crate::retail_compare_script::actor_nodes(ram)
                 .into_iter()
                 .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_1934)
@@ -736,7 +770,15 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
-            ambient_streams: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+            // A shop or inn screen (`Menu`, mode `0x17`) stands over a field
+            // frame it freezes, not one it tears down: the wanderers hold
+            // their seats and streams under it and walk on from them when it
+            // closes. The read keeps only the field driver's nodes
+            // (`FUN_8003BC08`), so a title or save screen yields none.
+            ambient_streams: if matches!(
+                class,
+                StateClass::Field | StateClass::WorldMap | StateClass::Menu
+            ) {
                 retail_ambient_streams(ram)
             } else {
                 Vec::new()
@@ -750,6 +792,19 @@ impl RetailObs {
                 retail_talk_facing_save(ram)
             } else {
                 None
+            },
+            touch_mailbox: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                match game_anchors::u32_at(ram, 0x8007_3F1C) {
+                    0xFF => None,
+                    id => u16::try_from(id).ok(),
+                }
+            } else {
+                None
+            },
+            touch_hold: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_touch_hold(ram)
+            } else {
+                0
             },
             morphs: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_morphs(ram)
@@ -852,6 +907,8 @@ impl RetailObs {
                 StateClass::Field | StateClass::WorldMap | StateClass::Minigame
             )
             .then(|| rd32(ram, legaia_engine_system::rand::BIOS_RAND_SEED_ADDR) as u32),
+            menu_rand_seed: (class == StateClass::Menu)
+                .then(|| rd32(ram, legaia_engine_system::rand::BIOS_RAND_SEED_ADDR) as u32),
             side_band: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| (rd32(ram, SIDE_BAND_REQUESTED), rd32(ram, SIDE_BAND_ACKED)))
                 .filter(|&(req, ack)| req == ack && req >= 0)
@@ -962,6 +1019,38 @@ pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) ->
     session.host.world.seat_missing_emitters(&retail.emitters)
 }
 
+/// Seat the battle pre-stage on the state's words, with the read in flight
+/// its own when the machine stands on a poll of it (stage `1`, or loader
+/// state `2`, `7` or `9`). A harness seat; `LEGAIA_RC_NO_PRESTAGE_SEAT=1`
+/// keeps the seed's, which its replayed field entry armed.
+pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
+    if std::env::var_os("LEGAIA_RC_NO_PRESTAGE_SEAT").is_some() {
+        return;
+    }
+    let Some([stage, loader, settle, member, section]) = retail.battle_prestage else {
+        return;
+    };
+    let polling = stage == 1 || (stage == 2 && matches!(loader, 2 | 7 | 9));
+    let read_left = if polling {
+        retail.cd_read_sectors_left.map_or(0, |s| {
+            // A read none of whose sectors has arrived still runs its
+            // first-sector latency: take it as just issued.
+            let v = if s > 0 && s == retail.cd_read_sectors {
+                legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(s)
+            } else {
+                legaia_engine_field::scene_transition_actor::chunk_read_left_vsyncs(s)
+            };
+            v.min(0xFFFF) as u16
+        })
+    } else {
+        0
+    };
+    session
+        .host
+        .world
+        .seat_battle_prestage(stage, loader, settle, member, section, read_left);
+}
+
 pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     let world = &mut session.host.world;
     let order: Vec<u16> = retail.ambient_streams.iter().map(|s| s.seat.flat).collect();
@@ -982,7 +1071,19 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     if let Some((flat, heading)) = retail.talk_facing_save {
         world.seed_talk_facing_save(flat, heading);
     }
-    if let Some(seed) = retail.rand_seed {
+    // The touch mailbox a post before the state left pending. A harness
+    // seat; `LEGAIA_RC_NO_MAILBOX_SEAT=1` keeps the seed's empty slot.
+    if let Some(flat) = retail.touch_mailbox
+        && std::env::var_os("LEGAIA_RC_NO_MAILBOX_SEAT").is_none()
+    {
+        world.seed_ambient_touch_mailbox(flat);
+    }
+    // The touch hold a talk's last page left, as far drained as retail's.
+    // A harness seat; `LEGAIA_RC_NO_TOUCH_HOLD_SEAT=1` keeps the seed's.
+    if std::env::var_os("LEGAIA_RC_NO_TOUCH_HOLD_SEAT").is_none() {
+        world.dialog.touch_hold = retail.touch_hold;
+    }
+    if let Some(seed) = retail.rand_seed.or(retail.menu_rand_seed) {
         world.rng_state = seed;
     }
 }
@@ -1541,13 +1642,26 @@ impl RetailObs {
     /// `-56` on the pass before the RAM's, where the composer's floor
     /// `-64` put the eye-Y target on `768`, and retail's walk film reads
     /// that pass's staging eye Y `768`.
-    pub fn reseat_walk_rewind_on_floors(&mut self, floors: Option<[i32; 2]>) {
-        let (Some(walk), Some(floors), Some(_), Some(_)) =
-            (self.walk, floors, self.image_seat, self.seat_eye)
-        else {
+    ///
+    /// `older` is the older pass's walk step off the engine's wall-slide
+    /// resolver ([`super::walk_rewind::WalkHistory::older_step`]).
+    pub fn reseat_walk_rewind_on_floors(
+        &mut self,
+        floors: Option<[i32; 2]>,
+        older: Option<[i16; 2]>,
+    ) {
+        let (Some(walk), Some(_), Some(_)) = (self.walk, self.image_seat, self.seat_eye) else {
             return;
         };
-        let r = walk.with_floors(floors).rewind(self.walk_attr_box);
+        if floors.is_none() && older.is_none() {
+            return;
+        }
+        let walk = walk.with_older_step(older);
+        let walk = match floors {
+            Some(f) => walk.with_floors(f),
+            None => walk,
+        };
+        let r = walk.rewind(self.walk_attr_box);
         self.image_seat = Some(r.seat);
         self.seat_eye = Some(r.eye);
         self.seat_angles = Some(r.angles);
@@ -1825,6 +1939,9 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .scratch_ram()
                 .ok()
                 .and_then(|s| retail_frame_table(ram, s));
+            if !obs.fog.is_empty() {
+                obs.fog = retail_fog_displayed(ram, obs.frame_table);
+            }
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
@@ -1847,6 +1964,9 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             obs.frame_table = st
                 .scratchpad()
                 .and_then(|s| retail_frame_table(st.main_ram(), s));
+            if !obs.fog.is_empty() {
+                obs.fog = retail_fog_displayed(st.main_ram(), obs.frame_table);
+            }
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)

@@ -10,7 +10,14 @@
 --     --lua scripts/pcsx-redux/autorun_field_rand_callers.lua \
 --     --scenario garmel_field_card_boot --frames 120 --out-dir <dir>
 --
--- Env: LEGAIA_SSTATE, LEGAIA_FRAMES, LEGAIA_OUT_DIR.
+-- Env: LEGAIA_SSTATE, LEGAIA_FRAMES, LEGAIA_OUT_DIR; LEGAIA_PAD_SCRIPT holds
+-- `A-B:BTN` spans in vsyncs from the load (the walk film's spans), so a
+-- state can be read under the same pad its film replays; LEGAIA_CTX_LOG=1
+-- also writes contexts.csv (`vsync,node,tick,id,flags,base,pc,wait,cursor,cursor8b,mailbox`:
+-- every actor-list node with its tick `+0x0C`, id `+0x50`, flags `+0x10`,
+-- record base `+0x90`, PC `+0x9E`, wait `+0x54`, stream cursor `+0x84`,
+-- stream wait cursor `+0x8B` and the touch mailbox `DAT_80073F1C`),
+-- the record each context stands on a vsync at a time.
 -- Output: rand_callers.csv (`vsync,ra,draws,seed`, one row per caller per
 -- vsync that drew) and fog_pool.csv (`vsync,live,cap,recs`: the fog pool's
 -- live count `_DAT_8007BCA8`, its cap `_DAT_8007BCB0` and every live record
@@ -73,6 +80,68 @@ end
 
 local counts, order = {}, {}
 
+local spans, held = {}, {}
+for item in string.gmatch(probe.getenv("LEGAIA_PAD_SCRIPT", ""), "[^,]+") do
+    local a, b, name = string.match(item, "^%s*(%d+)-(%d+):(%w+)%s*$")
+    local btn = name and probe.BTN[string.upper(name)]
+    if a and btn then
+        spans[#spans + 1] = { from = tonumber(a), to = tonumber(b), btn = btn }
+    end
+end
+local function drive_pad(el)
+    local want = {}
+    for _, sp in ipairs(spans) do
+        if el >= sp.from and el < sp.to then want[sp.btn] = true end
+    end
+    for btn, _ in pairs(held) do
+        if not want[btn] then probe.pad_release(btn); held[btn] = nil end
+    end
+    for btn, _ in pairs(want) do
+        if not held[btn] then probe.pad_force(btn); held[btn] = true end
+    end
+end
+
+local ctx_fh = nil
+if probe.getenv("LEGAIA_CTX_LOG", "") ~= "" then
+    ctx_fh = assert(io.open(probe.out_path("contexts.csv"), "w"))
+    ctx_fh:write("vsync,node,tick,id,flags,base,pc,wait,cursor,cursor8b,mailbox\n")
+end
+-- LEGAIA_CTX_PASS=1: passes.csv, the same rows taken as each game frame's
+-- actor walk starts (FUN_8002519C entered on list 0, `a0` the head node
+-- `*0x8007C34C`), keyed `vsync.pass`.
+-- A vsync sample can land inside a pass that spans the interrupt; a pass row
+-- is whole, so it dates a record's release against the mover's last step.
+local pass_fh, pass_n = nil, 0
+if probe.getenv("LEGAIA_CTX_PASS", "") ~= "" then
+    pass_fh = assert(io.open(probe.out_path("passes.csv"), "w"))
+    pass_fh:write("vsync_pass,node,tick,id,flags,base,pc,wait,cursor,cursor8b,mailbox,c9c,step\n")
+end
+
+local function log_contexts(el, fh_out)
+    local out = fh_out or ctx_fh
+    if out == nil then return end
+    local seen = {}
+    for k = 0, 8 do
+        local p = probe.read_u32(0x8007C34C + 4 * k)
+        local n = 0
+        while p ~= nil and probe.in_ram(p) and n < 256 and not seen[p] do
+            seen[p] = true
+            local extra = ""
+            if out == pass_fh then
+                extra = string.format(",%d,%d", s16(probe.read_u16(p + 0x9C)), probe.read_scratch_u8(0x393))
+            end
+            out:write(string.format("%s,%08X,%08X,%d,%08X,%08X,%d,%d,%d,%d,%08X%s\n", el, p,
+                probe.read_u32(p + 0x0C), probe.read_u16(p + 0x50), probe.read_u32(p + 0x10),
+                probe.read_u32(p + 0x90), s16(probe.read_u16(p + 0x9E)), s16(probe.read_u16(p + 0x54)),
+                probe.read_u16(p + 0x84), probe.read_u8(p + 0x8B), probe.read_u32(0x80073F1C), extra))
+            p = probe.read_u32(p)
+            n = n + 1
+        end
+    end
+    out:flush()
+end
+
+
 probe.run({
     sstate = SSTATE,
     capture_frames = FRAMES,
@@ -88,6 +157,16 @@ probe.run({
             end
             counts[ra] = counts[ra] + 1
         end)
+        if pass_fh ~= nil then
+            probe.arm_breakpoint(0x8002519C, "Exec", 4, "actor_walk", function()
+                local a0 = PCSX.getRegisters().GPR.n.a0
+                if a0 < 0 then a0 = a0 + 0x100000000 end
+                if a0 == probe.read_u32(0x8007C34C) then
+                    pass_n = pass_n + 1
+                    log_contexts(string.format("%d.%d", vsync_now, pass_n), pass_fh)
+                end
+            end)
+        end
         probe.arm_breakpoint(SPAWNER, "Exec", 4, "fog_spawner", function()
             local g = PCSX.getRegisters().GPR.n
             spawn_fh:write(string.format("%d,%d,%d,%s,%s\n", vsync_now, g.a0, g.a1, box(), view_window()))
@@ -95,6 +174,8 @@ probe.run({
         return {}
     end,
     on_capture = function(_, el)
+        drive_pad(el)
+        log_contexts(el)
         vsync_now = el + 1
         for _, ra in ipairs(order) do
             fh:write(string.format("%d,%08X,%d,%08x\n", el, ra, counts[ra],

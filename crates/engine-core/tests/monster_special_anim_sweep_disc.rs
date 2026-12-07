@@ -397,9 +397,14 @@ fn cast(
             0
         });
         w.tick();
-        // A fight the cast itself ended (the wipe gate `0x5A`, or the mode
+        // A fight the cast itself ended (the wipe gate `0x5A`, a module that
+        // raises the wipe end itself - PROT 0961's arm 5 - or the mode
         // already gone) is a cast that ended.
-        if w.mode != SceneMode::Battle || w.battle_ctx.action_state == 0x5A {
+        if w.mode != SceneMode::Battle
+            || w.battle_ctx.action_state == 0x5A
+            || w.battle.victory.is_some()
+            || w.game_over_hold
+        {
             t.finished = t.acted;
             break;
         }

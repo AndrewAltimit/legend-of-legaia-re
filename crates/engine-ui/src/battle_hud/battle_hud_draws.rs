@@ -393,22 +393,21 @@ pub fn battle_hud_draws_for(
     //   which is retail's brightest red, not a grey-out. The MP field takes it
     //   even when its own ratio would say "normal", so the death override sits
     //   above the per-bar bands.
+    //
+    // The death the tier reads is the **displayed** HP's (`+0x172`, the
+    // `FUN_80046A20` arm `gauge_colors` ports), not the live HP's: a member
+    // the hit downed keeps its per-bar tiers while the readout drains. A
+    // retail RAM image of Neo Star Slash's arm 6 holds Noa at live HP `0`,
+    // displayed `1`, status `0`, and the frame draws her HP in the low tier
+    // and her full MP in the normal colour; both turn red with the readout's
+    // last step to `0`.
     let tints = |slot: &HudSlotView<'_>| -> ([f32; 4], [f32; 4], [f32; 4]) {
-        const DEAD: u8 = 2;
         let base = READOUT_NORMAL;
         // The battle numerals' widgets take their palette from the whole-gauge
         // law (`FUN_80046A20` stores into the widgets `0x801C8FA0` names,
         // `0x80046C10..0x80046CB0`), which a status overrides to tier `3`.
-        let hp = if !slot.alive {
-            gauge_fill_color(DEAD)
-        } else {
-            tint(slot.hp_fill, READOUT_NORMAL)
-        };
-        let mp = if !slot.alive {
-            gauge_fill_color(DEAD)
-        } else {
-            tint(slot.mp_fill, READOUT_NORMAL)
-        };
+        let hp = tint(slot.hp_fill, READOUT_NORMAL);
+        let mp = tint(slot.mp_fill, READOUT_NORMAL);
         (base, hp, mp)
     };
 

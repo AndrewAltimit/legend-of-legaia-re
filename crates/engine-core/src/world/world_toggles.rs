@@ -165,6 +165,13 @@ pub struct WorldToggles {
     /// hardware-scale experiment. Neither touches a frame while both steps
     /// are down. The native session takes `LEGAIA_GPU_COST_TIMING=mednafen`.
     pub gpu_cost_timing: legaia_engine_system::gpu_draw_cost::GpuTiming,
+    /// Opt-in, `0` (off) by default: on a console's or Mednafen's battle
+    /// timing ([`Self::battle_cd_timing`] not PCSX-Redux), a census-priced
+    /// frame's work in thousandths of its PCSX-Redux price. The retail
+    /// interpreter's console clock (Mednafen's CPU model, the GTE's latency
+    /// in) runs a battle pass at `.93` of PCSX-Redux's cycles. The native
+    /// session takes `LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI`.
+    pub battle_console_cpu_milli: u16,
     /// Opt-in, off by default: a field or cutscene frame's cost is the larger
     /// of the field model's price ([`Self::field_frame_cost`]) and the
     /// modelled GPU wait over the table the host drew last
@@ -406,6 +413,35 @@ pub struct WorldToggles {
     /// leaves it alone; the native session takes
     /// `LEGAIA_BATTLE_OPENING_RAND_ORDER=0` to lower it.
     pub battle_opening_rand_order: bool,
+    /// Model the field's battle pre-stage (`World::tick_battle_prestage`):
+    /// the music poller streams the party's battle files after a field entry
+    /// and after a swap or side-band load lands, and in the retail-faithful
+    /// load holds (`skip_load_holds` off) the staged mode switch and a
+    /// departing door wait out its read in flight, as retail's poll of the
+    /// drive does. On by default; a timing model, so [`Self::pin_retail`]
+    /// leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_BATTLE_PRESTAGE=0` to lower it.
+    pub field_battle_prestage: bool,
+    /// The pass that commits a body's idle draws the idle's keyframe 0
+    /// (`FUN_8004AD80` zeroes the node cursor on every commit path,
+    /// `sh zero,0x68` at `0x8004B068`, and the draw decodes there), as the
+    /// engine already does for every other commit
+    /// (`World::show_committed_first_keyframe`). Off, that pass draws the
+    /// outgoing clip's advanced pose. Retail's frame cadence only. On by
+    /// default; the native session takes
+    /// `LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME=0` to lower it.
+    pub battle_idle_commit_first_keyframe: bool,
+    /// Walk a turn pick's side-band seed on the applier's pass cadence
+    /// (`World::tick_sideband_turn_passes`): the stage `ctx[+0x276]` the
+    /// Done band's `0x51` floor waits on steps on pass boundaries, one
+    /// applier pass after the transfer SM saw each slot's 33-sector read
+    /// land on the drive's time
+    /// (`legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed`),
+    /// so its length follows the frame step. Off, the stage stands for a
+    /// fixed vsync count fitted at step `2`. On in a bare `World` and on both
+    /// play hosts; the native session lowers it under
+    /// `LEGAIA_BATTLE_SIDEBAND_PASSES=0`.
+    pub battle_sideband_turn_passes: bool,
     /// Step each field frame by the frame time the field frame-cost model
     /// prices it at (`World::field_frame_features`, `field_frame_cost`)
     /// under retail's own law, `FUN_80016B6C`'s longest-of-sixteen against
@@ -1007,6 +1043,7 @@ impl WorldToggles {
             battle_party_cost_step: true,
             battle_gpu_cost_step: false,
             gpu_cost_timing: legaia_engine_system::gpu_draw_cost::GpuTiming::DuckStation,
+            battle_console_cpu_milli: 0,
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
             battle_arts_shout_cd: false,
@@ -1036,6 +1073,9 @@ impl WorldToggles {
             battle_surface_frame_cost: true,
             battle_opening_frame_cost: true,
             battle_opening_rand_order: true,
+            field_battle_prestage: true,
+            battle_idle_commit_first_keyframe: true,
+            battle_sideband_turn_passes: true,
             field_frame_cost: true,
             field_frame_span_law: true,
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,

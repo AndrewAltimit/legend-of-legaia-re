@@ -102,7 +102,22 @@ pub struct DialogState {
     /// tick - the edge `World::tick_script_release_hold` reads its release
     /// off.
     pub script_engaged_prev: bool,
+    /// The scene control block's touch hold `*(DAT_801C6EA4) + 0x62`. The
+    /// dialog SM `FUN_80039B7C` stores `0x20` each time it walks a talker's
+    /// cursor past text a box has shown (`0x80039C78..0x80039C88`), the
+    /// player tick takes the frame step off it before its walk gate
+    /// (`FUN_801D1344`, `0x801D1668..0x801D1690`, floored at `0`), and the pad
+    /// controller skips both its walk-touch post and its interact probe while
+    /// it is up (`FUN_801D01B0`, `0x801D07EC..0x801D07FC`). So a Cross in the
+    /// half second after a talk's last page talks to no one, and the talker's
+    /// stream resumes first. The scene reset `FUN_8003A024` zeroes it
+    /// (`0x8003A0B4`).
+    pub touch_hold: u8,
 }
+
+/// The touch hold the dialog SM stores as it walks past shown text
+/// (`li v0,0x20` / `sb v0,0x62(v1)` at `0x80039C80..0x80039C88`).
+pub const TEXT_TOUCH_HOLD: u8 = 0x20;
 
 impl DialogState {
     pub fn new() -> Self {
@@ -128,6 +143,7 @@ impl DialogState {
             picker_cursor_preset: 0,
             script_yield_latch: false,
             script_engaged_prev: false,
+            touch_hold: 0,
         }
     }
 }

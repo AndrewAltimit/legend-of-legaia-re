@@ -117,6 +117,8 @@ const SIZE_ENV: &str = "LEGAIA_LAUNCHER_SIZE";
 /// Skip the screen when the remembered disc is good (the older behaviour).
 const DIRECT_ENV: &str = "LEGAIA_LAUNCHER_DIRECT";
 const TITLE: &str = "Legend of Legaia";
+/// The help box's first line over a refused disc while the one in use stays.
+const KEPT_DISC_HEADLINE: &str = "Disc not changed:";
 /// The help box's last line after a failed game: both ways to the report.
 const COPY_REPORT_HINT: &str = "Click or Ctrl+C: report";
 /// The header's key reminder ([`header_right`]): the keys that work the
@@ -436,6 +438,10 @@ const FOCUS: Role = Role::Hover;
 const ROW_FOCUS: Role = Role::FocusFill;
 const BUTTON: Role = Role::Raised;
 const PRIMARY_FOCUS: Role = Role::AccentFillFocus;
+/// The ring round the button with keyboard or controller focus: the blue
+/// Explorer rings its focused control in, a hue no fill uses. A gold ring
+/// read the same as the *Update* button's resting one beside it.
+const FOCUS_RING: Role = Role::Focus;
 const RULE: Role = Role::Rule;
 const KEY: Role = legaia_app_theme::chrome::KEY;
 
@@ -592,9 +598,9 @@ enum Item {
     Recent,
     /// A row of the Recent page: an index into [`LauncherApp::recent`].
     RecentRow(usize),
-    /// The *Update* button above *Play*, while a newer release is on offer
-    /// ([`legaia_updater`]): Up from *Play* reaches it. It does not exist
-    /// otherwise.
+    /// The *Update* button beside *Play online*, while a newer release is
+    /// on offer ([`legaia_updater`]): Down from *Play online* reaches it. It
+    /// does not exist otherwise.
     Update,
 }
 
@@ -1224,17 +1230,11 @@ impl LauncherApp {
             }
             Err(p) => {
                 log::warn!("launcher: {p}");
-                let mut msg = problem_message(&p);
-                if self.disc.is_some() {
-                    // The good disc stays; say what was refused.
-                    msg.insert(0, (format!("{}:", problem_headline(&p)), WARN));
-                } else {
+                let kept = self.disc.is_some();
+                if !kept {
                     self.problem = Some(p.clone());
                 }
-                if msg.is_empty() {
-                    msg.push((p.to_string(), WARN));
-                }
-                self.status = Some(msg);
+                self.status = Some(refused_status(&p, kept));
             }
         }
         self.win.request_redraw();
@@ -2373,30 +2373,26 @@ impl LauncherApp {
         }
     }
 
-    /// Whether the *Update* row stands above *Play*: `1` while there is an
-    /// update (on offer, installing, failed or installed), `0` otherwise,
-    /// when the button does not exist and the column keeps its rows.
-    fn update_row(&self) -> i32 {
+    /// Whether the *Update* button shares *Play online*'s row: while there
+    /// is an update (on offer, installing, failed or installed). It takes
+    /// half a row rather than a row of its own, which the help box under
+    /// the buttons would give up: a whole row cut one help text in three
+    /// short of its end.
+    fn update_shown(&self) -> bool {
         use legaia_updater::State;
-        match self.updater.state() {
-            State::Checking | State::UpToDate => 0,
-            _ => 1,
-        }
+        !matches!(self.updater.state(), State::Checking | State::UpToDate)
     }
 
-    /// The *Update* button above *Play*: gold while a newer release is on
-    /// offer (`hits` gets it), its progress while it installs. Draws nothing
-    /// when there is no update.
+    /// The *Update* button beside *Play online*: gold while a newer release
+    /// is on offer (`hits` gets it), its progress while it installs. Draws
+    /// nothing when there is no update.
     fn update_button(&self, c: &mut Canvas, hits: &mut Vec<(Item, Rect)>) {
         use legaia_updater::State;
-        let (label, button) = match self.updater.state() {
-            State::Checking | State::UpToDate => return,
-            State::Available(u) => (format!("Update to {}", u.version), true),
-            State::Failed(..) => ("Update failed: retry".to_string(), true),
-            State::Installing(f) => (format!("Updating... {:.0}%", f * 100.0), false),
-            State::Installed(v) => (format!("Updated to {v}"), false),
+        let Some((label, button)) = update_label(&self.updater.state()) else {
+            return;
         };
         let r = update_rect(c.stage.extra_w);
+        let label = fit_update_label(c, &label, r.w);
         if let State::Installing(f) = self.updater.state() {
             c.rect(r, BUTTON);
             let done = Rect::new(r.x, r.y, (r.w as f32 * f.clamp(0.0, 1.0)) as i32, r.h);
@@ -2406,7 +2402,7 @@ impl LauncherApp {
         }
         if !button {
             c.outline(r, GOLD);
-            c.text_centered(r, &fit_button_label(c, &label, r.w), GOLD);
+            c.text_centered(r, &label, GOLD);
             return;
         }
         hits.push((Item::Update, r));
@@ -2415,15 +2411,17 @@ impl LauncherApp {
         // Ringed in gold even unfocused, so it stands out from the plain
         // buttons; a gold fill stays the focus's alone (beside a focused
         // *Play*, two filled buttons left no telling which held it). A
-        // failure rings and letters it in the warning colour.
+        // failure rings and letters it in the warning colour. Focused, it
+        // takes the focus ring every button does.
         let (bg, ink, ring) = match (failed, focused) {
-            (false, true) => (PRIMARY_FOCUS, ON_GOLD, GOLD),
+            (false, true) => (PRIMARY_FOCUS, ON_GOLD, FOCUS_RING),
             (false, false) => (BUTTON, GOLD, GOLD),
-            (true, f) => (if f { FOCUS } else { BUTTON }, WARN, WARN),
+            (true, true) => (FOCUS, WARN, FOCUS_RING),
+            (true, false) => (BUTTON, WARN, WARN),
         };
         c.rect(r, bg);
         c.outline(r, ring);
-        c.text_centered(r, &fit_button_label(c, &label, r.w), ink);
+        c.text_centered(r, &label, ink);
     }
 
     /// Follow the updater's thread: redraw while it checks or installs, and
@@ -3397,14 +3395,15 @@ impl LauncherApp {
 
     /// Every focusable control in Up / Down order.
     fn order(&self) -> Vec<Item> {
-        // The *Update* button first, above *Play*: Up from *Play* reaches it.
+        // The *Update* button after *Play online*, the row they share.
         let update = self.updater.available().is_some();
-        let mut v = if update {
-            vec![Item::Update]
-        } else {
-            Vec::new()
-        };
-        v.extend(BUTTONS);
+        let mut v = Vec::new();
+        for b in BUTTONS {
+            v.push(b);
+            if update && b == Item::Online {
+                v.push(Item::Update);
+            }
+        }
         match self.panel {
             Panel::Options => v.extend(OPTION_ROWS.iter().map(|(_, r)| Item::Opt(*r))),
             Panel::Controls => {
@@ -3532,9 +3531,9 @@ impl LauncherApp {
 
         self.disc_card(c);
 
-        // Left column: the *Update* button while there is an update, then
-        // the buttons.
-        let lead = self.update_row();
+        // Left column: the buttons, with the *Update* button beside *Play
+        // online* while there is an update.
+        let split = self.update_shown();
         self.update_button(c, hits);
         let more = self.settings.expansion_stack.len();
         let set_bad = self.set_report.as_ref().is_some_and(|r| !r.ok());
@@ -3557,7 +3556,7 @@ impl LauncherApp {
             Some(_) => "Pack: has errors".to_string(),
         };
         for (i, item) in BUTTONS.iter().enumerate() {
-            let r = button_rect(i, c.stage.extra_w, lead);
+            let r = button_rect(i, c.stage.extra_w, split);
             hits.push((*item, r));
             let focused = self.focus == *item;
             let enabled = !matches!(item, Item::Play | Item::Online) || self.can_play();
@@ -3573,7 +3572,7 @@ impl LauncherApp {
             };
             c.rect(r, bg);
             if focused {
-                c.outline(r, GOLD);
+                c.outline(r, FOCUS_RING);
             }
             let label = match item {
                 Item::Play => "Play",
@@ -3609,10 +3608,10 @@ impl LauncherApp {
         }
 
         // Left column, below the buttons: help for the focused control.
-        let help = help_rect(&c.stage, lead);
+        let help = help_rect(&c.stage);
         c.rect(help, CARD);
         let lines = self.help_lines();
-        let hl = help_layout(c, &lines, self.failure_report.is_some(), lead);
+        let hl = help_layout(c, &lines, self.failure_report.is_some());
         // The *UI layout* row pictures its presets under its help.
         let text_bottom = if self.status.is_none()
             && self.panel == Panel::Options
@@ -4188,7 +4187,7 @@ impl LauncherApp {
         };
         let st = self.stage();
         let (x, y) = st.stage_point((cx as i32, cy as i32));
-        help_rect(&st, self.update_row()).contains(x, y)
+        help_rect(&st).contains(x, y)
     }
 
     /// The control under the cursor, if any.
@@ -5198,6 +5197,21 @@ fn problem_status(p: &DiscProblem, offer: Option<&DiscInfo>) -> Vec<Message> {
     msg
 }
 
+/// The help box's lines for a disc that was offered and refused. With a
+/// good disc kept (`kept`), the disc card still shows that one, so the box
+/// leads with [`KEPT_DISC_HEADLINE`]: the refusal's own headline took two
+/// lines of a box the reason and its advice already fill.
+fn refused_status(p: &DiscProblem, kept: bool) -> Vec<Message> {
+    let mut msg = problem_message(p);
+    if kept {
+        msg.insert(0, (KEPT_DISC_HEADLINE.into(), WARN));
+    }
+    if msg.is_empty() {
+        msg.push((p.to_string(), WARN));
+    }
+    msg
+}
+
 fn problem_headline(p: &DiscProblem) -> &'static str {
     match p {
         DiscProblem::NotSet => "Choose your Legend of Legaia (USA) disc image",
@@ -5282,6 +5296,7 @@ fn fit_button_label(c: &Canvas, label: &str, w: i32) -> String {
     let short = match label {
         "Saves folder" => Some("Saves"),
         "Back to options" => Some("Options"),
+        "Play online" => Some("Online"),
         _ => None,
     };
     match short {
@@ -5290,23 +5305,71 @@ fn fit_button_label(c: &Canvas, label: &str, w: i32) -> String {
     }
 }
 
+/// The *Update* button's labels in `state`, longest first, and whether it
+/// is a button to press (`false` while it installs or once it has); `None`
+/// when there is no update. The shorter forms are for a half-row button
+/// too narrow for the version: the help box names it.
+fn update_label(state: &legaia_updater::State) -> Option<(Vec<String>, bool)> {
+    use legaia_updater::State;
+    Some(match state {
+        State::Checking | State::UpToDate => return None,
+        State::Available(u) => (
+            vec![
+                format!("Update to {}", u.version),
+                format!("Update {}", u.version),
+                "Update".into(),
+            ],
+            true,
+        ),
+        State::Failed(..) => (vec!["Retry update".into(), "Retry".into()], true),
+        State::Installing(f) => {
+            let pc = format!("{:.0}%", f * 100.0);
+            (vec![format!("Updating {pc}"), pc], false)
+        }
+        State::Installed(v) => (vec![format!("Updated to {v}"), "Updated".into()], false),
+    })
+}
+
+/// The first of `labels` that fits a button `w` stage pixels wide, else the
+/// last ellipsized.
+fn fit_update_label(c: &Canvas, labels: &[String], w: i32) -> String {
+    let room = w - 2 * BUTTON_LABEL_MARGIN;
+    labels
+        .iter()
+        .find(|l| c.width(l) <= room)
+        .cloned()
+        .unwrap_or_else(|| c.ellipsize_right(labels.last().map_or("", |l| l), room))
+}
+
 /// Stage pixels kept clear between a button's edge and its label.
 const BUTTON_LABEL_MARGIN: i32 = 3;
 
 /// Button `i`'s rect: the first [`FULL_BUTTONS`] take a full-width row
 /// each, the rest pair up two to a row.
-/// `extra_w` is the stage's added width ([`Stage::extra_w`]); `lead` is the
-/// rows above *Play* ([`LauncherApp::update_row`]).
-fn button_rect(i: usize, extra_w: i32, lead: i32) -> Rect {
+/// `extra_w` is the stage's added width ([`Stage::extra_w`]); `split`: the
+/// *Update* button shares *Play online*'s row ([`LauncherApp::update_shown`]),
+/// which then takes its left half.
+fn button_rect(i: usize, extra_w: i32, split: bool) -> Rect {
     let r = button_rect_at(i, extra_w);
-    Rect::new(r.x, r.y + lead * BUTTON_PITCH, r.w, r.h)
+    if split && BUTTONS[i] == Item::Online {
+        let u = update_rect(extra_w);
+        return Rect::new(r.x, r.y, u.x - BUTTON_GAP - r.x, r.h);
+    }
+    r
 }
 
-/// The *Update* button's rect: a full-width row where *Play* stands when
-/// there is no update.
+/// The *Update* button's rect: the right half of *Play online*'s row, the
+/// width of a paired button.
 fn update_rect(extra_w: i32) -> Rect {
-    button_rect_at(0, extra_w)
+    let row = button_rect_at(ONLINE_INDEX, extra_w);
+    let half = (row.w - BUTTON_GAP) / 2;
+    Rect::new(row.x + row.w - half, row.y, half, row.h)
 }
+
+/// *Play online*'s index in [`BUTTONS`].
+const ONLINE_INDEX: usize = 1;
+/// Stage pixels between two buttons that share a row.
+const BUTTON_GAP: i32 = 4;
 
 fn button_rect_at(i: usize, extra_w: i32) -> Rect {
     // The first four buttons take a row each; the rest pair up, two to a
@@ -5318,7 +5381,7 @@ fn button_rect_at(i: usize, extra_w: i32) -> Rect {
     }
     let paired = i - FULL_BUTTONS;
     let y = COLUMNS_Y + (FULL_BUTTONS + paired / 2) * BUTTON_PITCH;
-    let half = (left_w - 4) / 2;
+    let half = (left_w - BUTTON_GAP) / 2;
     let x = if paired % 2 == 0 {
         LEFT_X
     } else {
@@ -5407,8 +5470,8 @@ fn ui_layout_previews(
     top - 4
 }
 
-fn help_rect(st: &Stage, lead: i32) -> Rect {
-    let y = COLUMNS_Y + (BUTTON_ROWS + lead) * BUTTON_PITCH + 4;
+fn help_rect(st: &Stage) -> Rect {
+    let y = COLUMNS_Y + BUTTON_ROWS * BUTTON_PITCH + 4;
     Rect::new(
         LEFT_X,
         y,
@@ -5567,8 +5630,8 @@ struct HelpLayout {
 
 /// `report`: a failed game's report is up, whose copy hint asks for the
 /// box's last line. Every other message has the whole box.
-fn help_layout(c: &Canvas, msg: &[Message], report: bool, lead: i32) -> HelpLayout {
-    let help = help_rect(&c.stage, lead);
+fn help_layout(c: &Canvas, msg: &[Message], report: bool) -> HelpLayout {
+    let help = help_rect(&c.stage);
     let lines: Vec<(Vec<String>, Role)> = msg
         .iter()
         .map(|(text, ink)| (c.wrap(text, help.w - 12), *ink))
@@ -5767,7 +5830,7 @@ mod tests {
         // The columns end on the same row on any stage.
         for extra in [0, 70, MAX_EXTRA_H] {
             let st = grown(extra, 0);
-            let (help, panel) = (help_rect(&st, 0), panel_rect(&st));
+            let (help, panel) = (help_rect(&st), panel_rect(&st));
             assert_eq!(help.y + help.h, panel.y + panel.h);
             assert_eq!(panel.y + panel.h, STAGE_H + extra - PAD);
             let lines = visible_lines(extra) as i32;
@@ -5988,12 +6051,12 @@ mod tests {
         let wide = stage_for((1600, 720));
         assert_eq!((wide.scale, wide.extra_w), (2, MAX_EXTRA_W));
         assert_eq!(wide.origin.0, (1600 - 2 * wide.width()) / 2);
-        let (help, panel) = (help_rect(&wide, 0), panel_rect(&wide));
-        let (help0, panel0) = (help_rect(&BASE_STAGE, 0), panel_rect(&BASE_STAGE));
+        let (help, panel) = (help_rect(&wide), panel_rect(&wide));
+        let (help0, panel0) = (help_rect(&BASE_STAGE), panel_rect(&BASE_STAGE));
         assert!(help.w > help0.w && panel.w > panel0.w);
         assert_eq!(panel.x - (help.x + help.w), panel0.x - (help0.x + help0.w));
         assert_eq!(panel.x + panel.w, wide.width() - PAD);
-        assert_eq!(button_rect(0, wide.extra_w, 0).w, help.w);
+        assert_eq!(button_rect(0, wide.extra_w, false).w, help.w);
     }
 
     #[test]
@@ -6299,8 +6362,7 @@ mod tests {
             DiscProblem::Moved(path.clone()),
             DiscProblem::WrongDisc {
                 path: path.clone(),
-                reason: "it is the Europe release (SCES_019.44); the engine runs the USA disc \
-                         (SCUS_942.54)"
+                reason: "it is the Europe release (SCES_019.44), not the USA one (SCUS_942.54)"
                     .into(),
                 fix: Some("A randomized or translated copy of the USA disc works too.".into()),
             },
@@ -6321,6 +6383,16 @@ mod tests {
                     .into(),
                 fix: Some(legaia_app_theme::disc_text::DAMAGED_FIX.into()),
             },
+            DiscProblem::Unreadable {
+                path: path.clone(),
+                reason: legaia_app_theme::disc_text::CUT_SHORT.into(),
+                fix: Some(legaia_app_theme::disc_text::INCOMPLETE_FIX.into()),
+            },
+            DiscProblem::Unreadable {
+                path: path.clone(),
+                reason: legaia_app_theme::disc_text::incomplete_image(1, 100).unwrap(),
+                fix: Some(legaia_app_theme::disc_text::INCOMPLETE_FIX.into()),
+            },
         ];
         // A remembered disc offered back, under each problem and in the
         // Choose disc help with a disc in use (the longest file name the
@@ -6332,6 +6404,10 @@ mod tests {
         };
         for p in problems {
             out.push((format!("{p:?}"), problem_message(&p)));
+            out.push((
+                format!("{p:?} refused, a disc kept"),
+                refused_status(&p, true),
+            ));
             out.push((
                 format!("{p:?} + recent offer"),
                 problem_status(&p, Some(&offer)),
@@ -6464,7 +6540,7 @@ mod tests {
         for (font, condense, name) in fonts() {
             let c = canvas_for(&font, condense);
             for (what, msg) in help_messages() {
-                let l = help_layout(&c, &msg, false, 0);
+                let l = help_layout(&c, &msg, false);
                 if !l.fits {
                     let rows: Vec<_> = l.lines.iter().map(|(w, _)| w).collect();
                     cut.push(format!("{name}: {what}: {rows:?}"));
@@ -6474,16 +6550,25 @@ mod tests {
         assert!(cut.is_empty(), "the help box cuts off:\n{}", cut.join("\n"));
     }
 
-    /// The *Update* button's labels fit it in both fonts, and with its row
-    /// above *Play* the help box keeps room for the update's own messages
-    /// (a failure's reason included) on the base and the squeezed stage.
+    /// The *Update* button shares *Play online*'s row, each label (or its
+    /// short form) fits it in both fonts, and the help box keeps its full
+    /// height, with room for the update's own messages (a failure's reason
+    /// included), on the base and the squeezed stage.
     #[test]
-    fn the_update_button_fits_above_play() {
-        let labels = [
-            "Update to 10.100.10",
-            "Update failed: retry",
-            "Updating... 100%",
-            "Updated to 10.100.10",
+    fn the_update_button_shares_the_play_online_row() {
+        use legaia_updater::State;
+        let version = legaia_updater::Version(10, 100, 10);
+        let u = legaia_updater::Update {
+            version,
+            archive_url: String::new(),
+            archive_size: 0,
+            sums_url: String::new(),
+        };
+        let states = [
+            State::Available(u.clone()),
+            State::Failed(u, "x".into()),
+            State::Installing(1.0),
+            State::Installed(version),
         ];
         let messages = [
             "Version 10.100.10 is out (this is 10.100.9). Enter or click installs it and \
@@ -6501,15 +6586,36 @@ mod tests {
             for st in stages {
                 c.stage = st;
                 let r = update_rect(st.extra_w);
-                assert_eq!(r.y + BUTTON_PITCH, button_rect(0, st.extra_w, 1).y);
-                for label in labels {
-                    if c.width(label) > r.w - 2 * BUTTON_LABEL_MARGIN {
-                        bad.push(format!("{name}: {label:?} wider than the button"));
+                let online = button_rect(ONLINE_INDEX, st.extra_w, true);
+                assert_eq!(r.y, online.y, "one row");
+                assert!(online.x + online.w < r.x, "side by side");
+                assert_eq!(
+                    online.x + online.w + BUTTON_GAP,
+                    r.x,
+                    "the gap of a paired row"
+                );
+                for i in 0..BUTTONS.len() {
+                    if i != ONLINE_INDEX {
+                        assert_eq!(
+                            button_rect(i, st.extra_w, true),
+                            button_rect(i, st.extra_w, false)
+                        );
+                    }
+                }
+                let shown = fit_button_label(&c, "Play online", online.w);
+                if c.width(&shown) > online.w - 2 * BUTTON_LABEL_MARGIN || shown.contains('.') {
+                    bad.push(format!("{name}: Play online as {shown:?}"));
+                }
+                for st in &states {
+                    let (labels, _) = update_label(st).unwrap();
+                    let shown = fit_update_label(&c, &labels, r.w);
+                    if !labels.contains(&shown) {
+                        bad.push(format!("{name}: {labels:?} ellipsized to {shown:?}"));
                     }
                 }
                 for msg in messages {
                     let msg = vec![(msg.to_string(), DIM)];
-                    if !help_layout(&c, &msg, false, 1).fits {
+                    if !help_layout(&c, &msg, false).fits {
                         bad.push(format!("{name} {st:?}: {:?} cut off", &msg[0].0[..30]));
                     }
                 }
@@ -6580,7 +6686,7 @@ mod tests {
                 .into_iter()
                 .filter(|(w, _)| OPTION_ROWS.iter().any(|(_, r)| w.starts_with(r.label())))
             {
-                if !help_layout(&c, &msg, false, 0).fits {
+                if !help_layout(&c, &msg, false).fits {
                     cut.push(format!("{name}: {what}"));
                 }
             }
@@ -6594,7 +6700,7 @@ mod tests {
                 }
                 for item in BUTTONS {
                     app.focus = item;
-                    if !help_layout(&c, &app.help_lines(), false, 0).fits {
+                    if !help_layout(&c, &app.help_lines(), false).fits {
                         cut.push(format!("{name}: {item:?} (disc: {with_disc})"));
                     }
                 }
@@ -6684,7 +6790,7 @@ mod tests {
         for (font, condense, name) in fonts() {
             let c = canvas_for(&font, condense);
             for (i, _) in BUTTONS.iter().enumerate() {
-                let r = button_rect(i, 0, 0);
+                let r = button_rect(i, 0, false);
                 for label in labels {
                     let shown = fit_button_label(&c, label, r.w);
                     assert!(

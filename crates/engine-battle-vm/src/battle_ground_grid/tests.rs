@@ -357,3 +357,55 @@ fn the_backdrop_is_cued_with_the_low_bit_raised() {
     assert_eq!(backdrop_draw_ir0(0x41), 0x41);
     assert_eq!(backdrop_draw_ir0(0xC00), 0xC01);
 }
+
+/// The grid stands at the focus rounded up to a whole cell: the stored word
+/// is the focus negated, its low nine bits ride the translation
+/// (`0x800270C8..0x800270E8`). The two load-window states hold the words
+/// `35 / -63` and `38 / -64` with `0x1F80030C` at `35, 0, 449`: a cell along
+/// Z, none along X.
+#[test]
+fn the_grid_follows_the_focus_a_whole_cell_at_a_time() {
+    assert_eq!(grid_focus_shift([-35.0, 0.0, 63.0]), (0, 512));
+    assert_eq!(grid_focus_shift([-38.0, 0.0, 64.0]), (0, 512));
+    assert_eq!(grid_focus_shift([0.0, 0.0, 0.0]), (0, 0));
+    assert_eq!(grid_focus_shift([600.0, 0.0, -600.0]), (1024, -512));
+    // The stored word's low bits plus the focus are the shift exactly.
+    for f in [-1000i32, -513, -512, -1, 1, 511, 512, 1500] {
+        let (s, _) = grid_focus_shift([f as f32, 0.0, 0.0]);
+        assert_eq!(s, ((-f) & 0x1FF) + f, "focus {f}");
+    }
+}
+
+/// A zero shift is the unshifted mask, and a whole-cell shift along the
+/// view moves which cells are kept.
+#[test]
+fn the_shifted_mask_projects_the_shifted_cells() {
+    let pose = settled_pose(0.0);
+    assert_eq!(
+        cell_mask_shifted(&pose, 4.0, 28, 28, 0, (0, 0)),
+        cell_mask(&pose, 4.0, 28, 28)
+    );
+    assert_ne!(
+        cell_mask_shifted(&pose, 4.0, 28, 28, 0, (0, 2048)),
+        cell_mask(&pose, 4.0, 28, 28)
+    );
+}
+
+/// The census walks the cells the emitter finds: it loads no matrix, so its
+/// culls run under the render pass's shifted one, and the count is the
+/// shifted mask's at 4:3, not the unshifted grid's.
+#[test]
+fn the_census_counts_the_cells_standing_at_the_focus() {
+    for focus in [[0.0, 0.0, 0.0], [-35.0, 0.0, 63.0], [600.0, 0.0, -600.0]] {
+        let pose = legaia_engine_camera::projection::BattleCamPose {
+            focus,
+            ..settled_pose(0.3)
+        };
+        let shifted = cell_mask_shifted(&pose, 4.0, 28, 28, 0, grid_focus_shift(focus));
+        assert_eq!(
+            visible_cell_count(&pose, 4.0, 28, 28),
+            shifted.iter().filter(|&&k| k).count(),
+            "focus {focus:?}"
+        );
+    }
+}

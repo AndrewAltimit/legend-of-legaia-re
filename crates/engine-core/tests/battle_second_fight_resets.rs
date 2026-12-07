@@ -118,6 +118,11 @@ const MAY_DIFFER: &[(&str, &str)] = &[
     ("camera", "rand stream"),
     ("intro_rand_state", "rand stream"),
     ("intro_names_frames", "formation roll"),
+    // A tile shatter's completion frame is priced from the records its
+    // walk still draws, whose delays are the seeder's draws: the first
+    // pass's step, and the loader's place behind its discards, follow them.
+    ("opening_first_step", "rand stream"),
+    ("entry_load_draws", "rand stream"),
     // Per-pass records the next pass overwrites before anything reads them.
     ("sm_ran_state", "per pass"),
     ("sm_ran_actor", "per pass"),

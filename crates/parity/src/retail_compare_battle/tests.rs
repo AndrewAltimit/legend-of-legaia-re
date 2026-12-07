@@ -320,6 +320,24 @@ fn the_displayed_camera_stands_two_passes_short() {
     );
 }
 
+/// `battle_map03_speed_wolf_terror_scream_mid_cast`'s table, the last one
+/// `0x6F` armed: yaw `3137` closing on `2977` by `19` at step `3`. The pass
+/// before the RAM's stood `217` off, and the only divisor whose
+/// `ceil(217 / d)` is `19` is `0xC`; the rounded quotient `11` walked the
+/// oldest pass back `3 * 28`, past the frame on screen (yaw `3270`).
+#[test]
+fn the_re_arm_divisor_keeps_the_ceiling_the_table_holds() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put16(&mut ram, 0x8007_B792, 3137);
+    put16(&mut ram, rec(1), 19);
+    put16(&mut ram, rec(1) + 2, 2977);
+    let p =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &[3, 3], false, [None; 9], [0; 9], false);
+    assert_eq!(p.yaw, (3137 + 57 + 75) as f32);
+}
+
 /// `battle_balden_devil_pump_multi_cutter_mid_cast`'s magic-band table: the
 /// pitch reads `64` on its endpoint with increment `1` still set, so it landed
 /// on the RAM's pass, while TR z still closes on `6144` by `14`. Two passes
@@ -2456,10 +2474,45 @@ fn a_resting_numeral_beside_a_rising_one_steps_back_cell_by_cell() {
     assert!(popup_cells::rest_row_unknown(&older, &newer));
 }
 
+/// An arena's digit quads split into numerals, units first:
+/// `battle_jou_party_vahn_chain_late`'s newer arena holds `346` resting at
+/// `x = 89 / 112 / 135` and `464` rising at `103 / 119 / 135`.
+#[test]
+fn an_arena_splits_into_its_numerals() {
+    let q = |x: i16, y: i16, w: i16, digit: u8| popup_cells::DigitQuad {
+        x,
+        y,
+        w,
+        digit,
+        addr: 0,
+    };
+    let quads = [
+        q(135, 32, 23, 6),
+        q(112, 32, 23, 4),
+        q(89, 32, 23, 3),
+        q(135, 60, 16, 4),
+        q(119, 60, 16, 6),
+        q(103, 60, 16, 4),
+    ];
+    let runs = popup_cells::numeral_runs(&quads);
+    let values: Vec<u16> = runs.iter().map(|(v, _)| *v).collect();
+    assert_eq!(values, vec![346, 464]);
+    assert_eq!(
+        popup_cells::popup_law_to_env(&[popup_cells::PopupLawSeat {
+            trio: [-60, -316, 140],
+            value: 346,
+            age: 27,
+            step: 3,
+        }]),
+        "-60:-316:140:346:27:3"
+    );
+}
+
 /// A strike-loop swing committed between the displayed frame and the RAM's:
 /// the ring ids and the cursor ring say so, and the image child stands the
 /// acting seat on the ring's displayed pair (`rim_elm_gimard_victory`'s
-/// Vahn). A swing that did not recommit keeps the RAM's ground.
+/// Vahn). A swing that did not recommit but moved inside the lag stands
+/// there too; one that neither recommitted nor moved keeps the RAM's ground.
 #[test]
 fn a_recommitted_swing_stands_on_the_displayed_pair() {
     let mut ram = vec![0u8; 0x20_0000];
@@ -2504,9 +2557,15 @@ fn a_recommitted_swing_stands_on_the_displayed_pair() {
     );
     b.action_state = 0x1E;
     b.displayed_recommit[0] = false;
+    // No commit in the window, but the pair moved on the one swing
+    // (`battle_ropeway_party_vahn_slash_kick_mid`): the ring's pair still.
+    b.ground[0] = Some([3, -154]);
+    let seats = b.engine_image_displayed_seats();
+    assert_eq!((seats[0].slot, seats[0].x, seats[0].z), (0, 12, -217));
+    b.ground[0] = Some([12, -217]);
     assert!(
         b.engine_image_displayed_seats().is_empty(),
-        "no commit in the window"
+        "no commit in the window and no move"
     );
 }
 
@@ -2997,10 +3056,12 @@ fn a_turning_shot_walks_its_yaw_back_onto_the_framing_it_replaced() {
     b.queued_shot = 0x0E;
     b.span_gate = SpanGate::Age { accum: 48 };
     b.step_run = (3, 3);
+    b.ran_step_run = b.step_run;
     b.cam_tween.0.yaw = 1321.0;
     assert_eq!(b.retake_turning_yaw(), Some(1297));
     b.span_gate = SpanGate::Age { accum: 32 };
     b.step_run = (4, 3);
+    b.ran_step_run = b.step_run;
     b.cam_tween.0.yaw = 3841.0;
     assert_eq!(b.retake_turning_yaw(), Some(3825));
     b.queued_shot = 0x07;
@@ -3008,6 +3069,7 @@ fn a_turning_shot_walks_its_yaw_back_onto_the_framing_it_replaced() {
     // The whole pose: `battle_korb2_aluru_cannon_mid_cast`'s table and steps.
     b.queued_shot = 0x0E;
     b.step_run = (4, 3);
+    b.ran_step_run = b.step_run;
     b.recent_steps[..4].copy_from_slice(&[4, 4, 4, 3]);
     b.walk_yaw_base = 2088;
     b.cam_style = 0;
@@ -3035,6 +3097,25 @@ fn a_turning_shot_walks_its_yaw_back_onto_the_framing_it_replaced() {
         (p.pitch, p.yaw, p.tr, p.focus),
         (7.0, 3757.0, [0.0, 1271.0, 4772.0], [492.0, 0.0, 802.0])
     );
+    // An older table drawn on the pass before, under the shot's depth,
+    // keeps the walk coming up from below.
+    let pass_before = |tr_z: f32| legaia_engine_camera::projection::BattleCamPose {
+        pitch: 3.0,
+        yaw: 3825.0,
+        tr: [0.0, 1275.0, tr_z],
+        focus: [484.0, 0.0, 882.0],
+        roll: 0.0,
+    };
+    b.older_floor = Some(super::camera_pool::floor_table_at(&pass_before(4836.0)));
+    assert_eq!(b.retake_turning_pose().expect("a pose").tr[2], 4772.0);
+    // `battle_jou_aluru_v3_aluru_cannon_mid_cast`'s shape: the older table
+    // stands past the shot's depth, so the walk came down from a far framing.
+    b.older_floor = Some(super::camera_pool::floor_table_at(&pass_before(4994.0)));
+    assert_eq!(
+        b.retake_turning_pose().expect("a pose").tr[2],
+        4915.0 + 143.0
+    );
+    b.older_floor = None;
     // A round's first action walks off the far framing: no earlier seat.
     b.turn_cursor = 0;
     assert!(b.retake_turning_pose().is_none());
@@ -3117,6 +3198,44 @@ fn a_commit_capture_stands_two_steps_behind_the_tables_depth() {
     assert_eq!(b.displayed_commit_live().tr[2], 1945.0);
 }
 
+/// With the latch down the depth-cue pass takes `step << 6` off the backdrop
+/// weight a pass, so the displayed frame two passes back drew it higher:
+/// `koru_pre_*` holds `896` at step `3` in its Done band and shows `1280`.
+#[test]
+fn a_falling_backdrop_weight_shows_its_lagging_passes() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx, 3);
+    put8(&mut ram, ctx + 1, 2);
+    put8(&mut ram, ctx + 6, 0x1E);
+    put8(&mut ram, FORMATION_CELL, 0x4F);
+    put8(&mut ram, SEAT_CHARS, 1);
+    put32(&mut ram, ACTOR_TABLE, 0x800E_C9E8);
+    put16(&mut ram, 0x800E_C9E8 + 0x14C, 99);
+    put16(&mut ram, 0x800E_C9E8 + 0x14E, 99);
+    let mut b = RetailBattle::from_ram(&ram).expect("seedable");
+    b.flow = 0xFF;
+    b.active_actor = 0;
+    b.action_state = 0x51;
+    b.queued_category = 3;
+    assert!(matches!(b.seed_plan(), SeedPlan::Action { .. }));
+    b.display_pass_lag = 6;
+    b.backdrop_latch = 0;
+    b.backdrop_cue = Some(896);
+    assert_eq!(b.displayed_backdrop_cue(), Some(1280));
+    // Near the top it stops at the highest ceiling.
+    b.backdrop_cue = Some(0xF00);
+    assert_eq!(b.displayed_backdrop_cue(), Some(0x1000));
+    // A weight at rest says nothing.
+    b.backdrop_cue = Some(0);
+    assert_eq!(b.displayed_backdrop_cue(), None);
+    // With the latch up outside the capture bands nothing is seated.
+    b.backdrop_cue = Some(896);
+    b.backdrop_latch = 1;
+    assert_eq!(b.displayed_backdrop_cue(), None);
+}
+
 /// Case 7 re-arms `ceil(gap / 0xC)` from `0x700` under the approach's case 6,
 /// so the table's increment names the pass: the first at `150` on any step,
 /// and the ladder below it falls by the step.
@@ -3191,12 +3310,14 @@ fn a_magic_band_step_run_waits_for_the_passes_before_it() {
     let mut b = RetailBattle::from_ram(&ram).expect("seedable");
     b.span_gate = SpanGate::Age { accum: 64 };
     b.step_run = (3, 2);
+    b.ran_step_run = b.step_run;
     b.recent_steps = [3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2];
     assert_eq!(b.step_run_accum_hold(), Some(16));
     // A run over every `0x2B` pass waits for nothing (Windhash's
     // accumulator `48` over two step-`3` passes of a three-pass run).
     b.span_gate = SpanGate::Age { accum: 48 };
     b.step_run = (3, 3);
+    b.ran_step_run = b.step_run;
     b.recent_steps[..3].copy_from_slice(&[3, 3, 3]);
     assert_eq!(b.step_run_accum_hold(), None);
     // Passes before the run on another step than the replay's ordinary one
@@ -3204,11 +3325,13 @@ fn a_magic_band_step_run_waits_for_the_passes_before_it() {
     // `136` over `4`, `4`, `3`, `3`, `3`).
     b.span_gate = SpanGate::Age { accum: 136 };
     b.step_run = (4, 2);
+    b.ran_step_run = b.step_run;
     b.recent_steps[..5].copy_from_slice(&[4, 4, 3, 3, 3]);
     assert_eq!(b.step_run_accum_hold(), None);
     // A history that does not add up to the accumulator names no pass.
     b.span_gate = SpanGate::Age { accum: 60 };
     b.step_run = (3, 2);
+    b.ran_step_run = b.step_run;
     b.recent_steps[..3].copy_from_slice(&[3, 3, 2]);
     assert_eq!(b.step_run_accum_hold(), None);
 }
@@ -3468,6 +3591,7 @@ fn an_arrival_capture_places_its_walk_on_the_rams_counter() {
     b.party_count = 1;
     b.span_gate = SpanGate::Age { accum: 432 };
     b.step_run = (2, 16);
+    b.ran_step_run = b.step_run;
     b.walk_yaw_base = 568;
     b.caster_cursor = 72;
     // The case-6 table the arrival armed: the yaw has landed.
@@ -4186,5 +4310,264 @@ fn a_spell_close_up_walks_its_accumulator_back() {
     assert_eq!(
         camera_align::spell_close_up_tr_z_back(&ram, ctx, &[2, 2]),
         None
+    );
+}
+
+/// One walker task in pool slot `slot`: the table copy at `+0x80`, the
+/// angles' arcs at `+0x24`, the tick and table pointer, the flags.
+fn put_walker_task(
+    ram: &mut [u8],
+    ctx: u32,
+    slot: u32,
+    freed: bool,
+    recs: [(i16, i16); 9],
+    arcs: [u16; 3],
+) {
+    let at = 0x8007_C5AC + slot * 0xD8;
+    put32(ram, at + 0x0C, 0x8002_149C);
+    put32(ram, at + 0x10, if freed { 0x0200_0008 } else { 0 });
+    put32(ram, at + 0x4C, ctx + camera_align::TWEEN_TABLE);
+    for (k, (inc, end)) in recs.into_iter().enumerate() {
+        put16(ram, at + 0x80 + k as u32 * 4, inc as u16);
+        put16(ram, at + 0x82 + k as u32 * 4, end as u16);
+    }
+    for (k, a) in arcs.into_iter().enumerate() {
+        put16(ram, at + 0x24 + k as u32 * 2, a);
+    }
+}
+
+/// `battle_kor_shade_strike`: the live task closes yaw `1768` on `783` by
+/// `110` (arc `985`), so it set out from `2098`; the freed task that left the
+/// yaw there chased `759` by `150` (arc `1339`) and set out from `2548`,
+/// where the task before it had landed the swing's framing. The ease law's
+/// lower root read `2539`; a sweep of the displayed yaw reads best on
+/// `2547..=2549`. A stale task of another table, and one of the same table
+/// whose yaw stands elsewhere, take no part.
+#[test]
+fn the_walker_tasks_name_the_displayed_pose() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let table = |recs: [(i16, i16); 9]| recs;
+    let live = table([
+        (0, 128),
+        (-110, 783),
+        (0, 0),
+        (0, 0),
+        (0, 1024),
+        (0, 4915),
+        (2, -9),
+        (0, 0),
+        (10, -52),
+    ]);
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B790, 128);
+    put16(&mut ram, 0x8007_B792, 1768);
+    put32(&mut ram, 0x8008_40BC, 1024);
+    put32(&mut ram, 0x8008_40C0, 4915);
+    put32(&mut ram, 0x8008_9118, (-23i32) as u32);
+    put32(&mut ram, 0x8008_9120, (-135i32) as u32);
+    put_walker_task(&mut ram, ctx, 60, false, live, [0, 985, 0]);
+    let older = |yaw: (i16, i16), fx: (i16, i16), fz: (i16, i16)| {
+        table([
+            (0, 128),
+            yaw,
+            (0, 0),
+            (0, 0),
+            (0, 1024),
+            (0, 4915),
+            fx,
+            (0, 0),
+            fz,
+        ])
+    };
+    put_walker_task(
+        &mut ram,
+        ctx,
+        50,
+        true,
+        older((-150, 759), (3, -12), (14, -45)),
+        [0, 1339, 0],
+    );
+    put_walker_task(
+        &mut ram,
+        ctx,
+        70,
+        true,
+        older((1, 2548), (-1, -38), (2, -190)),
+        [0, 0, 0],
+    );
+    put_walker_task(
+        &mut ram,
+        ctx,
+        80,
+        true,
+        older((-150, 700), (3, -12), (14, -45)),
+        [0, 1339, 0],
+    );
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]).expect("a chain");
+    assert_eq!(
+        pose,
+        [
+            Some(128),
+            Some(2548),
+            None,
+            Some(0),
+            Some(1024),
+            Some(4915),
+            Some(-38),
+            Some(0),
+            Some(-207)
+        ]
+    );
+    // One pass back stands where the freed task left it.
+    let one = walker_tasks::displayed_raw_pose(&ram, ctx, &[3]).expect("a chain");
+    assert_eq!(
+        (one[1], one[6], one[8]),
+        (Some(2098), Some(-29), Some(-165))
+    );
+    // With the older task's slot handed out, the oldest pass comes off the
+    // freed task's own arc on the history's step: the same pose.
+    put32(&mut ram, 0x8007_C5AC + 70 * 0xD8 + 0x0C, 0);
+    assert_eq!(
+        walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]),
+        Some(pose)
+    );
+    // A second task that meets the live one breaks the chain.
+    put_walker_task(
+        &mut ram,
+        ctx,
+        90,
+        true,
+        older((-149, 760), (3, -12), (14, -45)),
+        [0, 1338, 0],
+    );
+    assert_eq!(walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]), None);
+}
+
+/// `battle_korb2_aluru_cannon_mid_cast`: the RAM's pass cut onto Aluru
+/// Cannon's shot (`d = 1`, every increment its whole gap), so it set out from
+/// yaw `3825`, pitch `3`, where the case-6 task left them. That task walked
+/// seven vsyncs from where the task before it left the yaw (`3699`): the
+/// pass that armed it and the `0x2A` terminator pass after it, which arms
+/// nothing. The frame on screen stands a step-`4` pass into that walk back:
+/// yaw `3753`, focus x `-496` (the root that reads `.999`; the ease's inverse
+/// took `3757`).
+#[test]
+fn the_walker_tasks_walk_a_cut_and_a_stale_pass() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let live: [(i16, i16); 9] = [
+        (-19, 4080),
+        (16, 3841),
+        (0, 0),
+        (0, 0),
+        (-507, 768),
+        (79, 4915),
+        (10, -474),
+        (0, 0),
+        (-96, -978),
+    ];
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B790, 4080);
+    put16(&mut ram, 0x8007_B792, 3841);
+    put32(&mut ram, 0x8008_40BC, 768);
+    put32(&mut ram, 0x8008_40C0, 4915);
+    put32(&mut ram, 0x8008_9118, (-474i32) as u32);
+    put32(&mut ram, 0x8008_9120, (-978i32) as u32);
+    put_walker_task(&mut ram, ctx, 60, false, live, [0, 0, 0]);
+    put_walker_task(
+        &mut ram,
+        ctx,
+        50,
+        true,
+        [
+            (-1, 0),
+            (18, 3909),
+            (0, 0),
+            (0, 0),
+            (3, 1280),
+            (17, 4915),
+            (3, -474),
+            (0, 0),
+            (-20, -978),
+        ],
+        [3, 84, 0],
+    );
+    put_walker_task(
+        &mut ram,
+        ctx,
+        70,
+        true,
+        [
+            (-2, 0),
+            (24, 3905),
+            (0, 0),
+            (0, 0),
+            (4, 1280),
+            (23, 4915),
+            (4, -474),
+            (0, 0),
+            (-27, -978),
+        ],
+        [10, 206, 0],
+    );
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[4, 4]).expect("a chain");
+    assert_eq!(
+        pose,
+        [
+            Some(7),
+            Some(3753),
+            None,
+            Some(0),
+            Some(1263),
+            Some(4768),
+            Some(-496),
+            Some(0),
+            Some(-802)
+        ]
+    );
+}
+
+/// A newest history entry the pacer's disagreeing step bytes name as the pass
+/// to come is no pass of the run: `battle_ropeway_party_gala_flying_knee_late`
+/// holds a clamp over fifteen step-`3` durations under bytes `3` / `4`, and
+/// its passes ran on `3` throughout. Agreeing bytes, or none, keep the clamp
+/// as the newest pass.
+#[test]
+fn a_pass_to_come_does_not_break_the_step_run() {
+    let mut ram = vec![0u8; 0x20_0000];
+    put16(&mut ram, STEP_MODE, 0x10);
+    let hist = [
+        0x2BCu16, 661, 645, 626, 616, 622, 623, 636, 627, 628, 627, 627, 627, 627, 626, 632,
+    ];
+    let cursor = 12u32;
+    for (k, d) in hist.into_iter().enumerate() {
+        put16(
+            &mut ram,
+            FRAME_HISTORY + ((cursor + 15 - k as u32) & 0xF) * 2,
+            d,
+        );
+    }
+    put32(&mut ram, 0x8007_B758, cursor);
+    assert_eq!(ran_step_run(&ram), (4, 1));
+    assert_eq!(with_step_bytes(Some((4, 4)), || ran_step_run(&ram)), (4, 1));
+    assert_eq!(
+        with_step_bytes(Some((3, 4)), || ran_step_run(&ram)),
+        (3, 16)
+    );
+    // The other readers keep the newest entry as a pass.
+    assert_eq!(
+        with_step_bytes(Some((3, 4)), || newest_step_run(&ram)),
+        (4, 1)
     );
 }

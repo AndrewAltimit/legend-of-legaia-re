@@ -491,30 +491,15 @@ impl PlayWindowApp {
         (v.focus, v.pitch, v.yaw, v.roll, v.h, v.tr_eye)
     }
 
-    /// [`Self::battle_body_model_units`] on a record's integer facing.
+    /// `legaia_engine_world_views::battle_draws::battle_body_model_units` on
+    /// a record's integer facing: `T(F pos) . Ry . F`, drawn under
+    /// `cam * scale`.
     #[cfg(test)]
     pub(super) fn battle_body_model(pos: Vec3, facing: u16) -> Mat4 {
-        Self::battle_body_model_units(pos, f32::from(facing & 0xFFF))
-    }
-
-    /// A battle body's model at retail position `pos` (Y down) turned by its
-    /// facing `+0x46`: `T(F pos) . Ry . F`, drawn under `cam * scale`.
-    ///
-    /// The translation takes the frame flip too (`T(F pos)`, as the effect
-    /// parts and ground shadows are placed): the battle camera ends in `F`,
-    /// so `F . T(pos) . R . F` puts the mesh back in retail's Y-down frame
-    /// but would draw a body's height `+0x36` upside down - a killed monster
-    /// the defeat fade sinks (`+0x36 += size * step / 4`) rose out of the
-    /// floor instead.
-    ///
-    /// The facing is in 12-bit units and may be fractional: the smooth
-    /// camera's drawn root (`World::battle_draw_root`).
-    pub(super) fn battle_body_model_units(pos: Vec3, facing: f32) -> Mat4 {
-        let rot = Mat4::from_rotation_y(facing / 4096.0 * std::f32::consts::TAU);
-        let pos = Vec3::from(legaia_engine_battle::battle_afterimage::placement_pos(
+        legaia_engine_world_views::battle_draws::battle_body_model_units(
             pos.to_array(),
-        ));
-        Mat4::from_translation(pos) * rot * Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0))
+            f32::from(facing & 0xFFF),
+        )
     }
 
     pub(super) fn actor_model(&self, slot: usize) -> Mat4 {
@@ -566,34 +551,13 @@ impl PlayWindowApp {
             //
             // The root is the drawn one (`World::battle_draw_root`): under
             // the smooth camera it rides the same phase as the camera.
-            let (pos, facing) = self
-                .session
-                .host
-                .world
-                .battle_draw_root(slot)
-                .map_or((pos, f32::from(a.battle.facing_angle & 0xFFF)), |(p, f)| {
-                    (Vec3::from(p), f)
-                });
-            let model = Self::battle_body_model_units(pos, facing);
-            // A pitched body (`+0x44`, `BattleActor::render_pitch`) turns
-            // about the X axis through its origin outside the facing: the
-            // trio's first factor, which the frame flip `F` conjugates to
-            // `Rx(-pitch)` (`F Rx(a) F = Rx(-a)`). The browser page
-            // composes the same factor from `play_battle_actor_pitches`.
-            let model = if a.battle.render_pitch & 0xFFF != 0 {
-                let t = Mat4::from_translation(Vec3::from(
-                    legaia_engine_battle::battle_afterimage::placement_pos(pos.to_array()),
-                ));
-                t * Mat4::from_rotation_x(-a.battle.render_pitch_radians()) * t.inverse() * model
-            } else {
-                model
-            };
-            let model = if a.battle.render_roll & 0xFFF != 0 {
-                model * Mat4::from_rotation_z(a.battle.render_roll_radians())
-            } else {
-                model
-            };
-            model * Mat4::from_scale(Vec3::splat(a.battle.render_scale_q12()))
+            // `legaia_engine_world_views::battle_draws::battle_body_model`,
+            // the kernel the page's placed floor clip reads too.
+            legaia_engine_world_views::battle_draws::battle_body_model(
+                &self.session.host.world,
+                slot,
+            )
+            .unwrap_or(Mat4::IDENTITY)
         } else {
             // The drawn root (`World::field_draw_root`): under the smooth
             // field actors a body a script walks once a game frame draws a

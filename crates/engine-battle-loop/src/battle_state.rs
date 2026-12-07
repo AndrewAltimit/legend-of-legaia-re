@@ -1425,8 +1425,10 @@ pub struct BattleState {
     /// `DAT_801D2464`) and the battle bundle its phase 2 reads (`0` for
     /// `0x36F`, `None` for a sound set of `-1`) for the transition in flight,
     /// recorded on its first frame so the fight's entry can price the intro's
-    /// completion frame (`World::seat_opening_first_step`).
-    pub intro_completion_style: Option<(u8, u8, Option<u8>)>,
+    /// completion frame (`World::seat_opening_first_step`), with the records
+    /// a tile shatter's walk still draws on that frame (`None` for the other
+    /// styles).
+    pub intro_completion_style: Option<(u8, u8, Option<u8>, Option<u16>)>,
     /// The step the entry sweep's first pass runs on: what the intro's
     /// completion frame left in `0x1F800393`
     /// ([`crate::frame_clock::intro_completion_frame_cost`]). `None` when no
@@ -1630,6 +1632,13 @@ pub struct BattleState {
     /// sub-pixel change moves every `rand() % (span + 1)` operand and so
     /// draws another ribbon on the same words.
     pub cast_ribbon_quads: Option<Vec<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>>,
+    /// The view depth (`SZ`, the battle clip `w`) each of
+    /// [`Self::cast_ribbon_quads`]' ribbons is linked at: `FUN_801E1D98`
+    /// links every segment at the ordering-table entry its anchor's
+    /// projection `FUN_800195A8` returned on the pass that built it
+    /// (`jal 0x8003D2C4` at `0x801E20D8` / `0x801E2278`), so the packets sort
+    /// at the building view's depth, not at the drawn camera's.
+    pub cast_ribbon_links: [f32; 16],
     /// This pass's streak ribbons from a landed move projectile: on every
     /// pass a phase-`3` homing slot's counter runs, `FUN_801E09F8` calls
     /// `FUN_801E1D98(&ctx[+0x1144 + slot * 8], record[+0x0B])` once per
@@ -1645,6 +1654,8 @@ pub struct BattleState {
     /// The packets [`Self::flight_ribbons`]' calls built, as
     /// [`Self::cast_ribbon_quads`] is for a module arm's ring.
     pub flight_ribbon_quads: Option<Vec<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>>,
+    /// [`Self::cast_ribbon_links`] for [`Self::flight_ribbon_quads`].
+    pub flight_ribbon_links: [f32; 16],
     /// The packets this pass's move-FX streak emitter built
     /// (`FUN_801E09F8` phase 1: one afterimage, or four chained ribbons, on
     /// the game's stream), dealt by `World::deal_move_fx_streak` and drawn as
@@ -2300,9 +2311,11 @@ impl BattleState {
             cast_ribbons: None,
             cast_ribbon_seeds: None,
             cast_ribbon_quads: None,
+            cast_ribbon_links: [0.0; 16],
             flight_ribbons: None,
             flight_ribbon_seeds: None,
             flight_ribbon_quads: None,
+            flight_ribbon_links: [0.0; 16],
             move_fx_streak_quads: None,
             burn_emit_accum: 0,
             ambient_stored: legaia_engine_battle_vm::battle_ground_grid::GRID_FAR_BASE_NEUTRAL,

@@ -65,6 +65,7 @@ mod inflight_seeds;
 mod part_rate_history;
 mod popup_cells;
 mod spirit_gauge;
+mod walker_tasks;
 pub use inflight_seeds::UndriftActing;
 pub(crate) mod ram_read;
 mod scoring;
@@ -301,6 +302,13 @@ pub const BATTLE_RNG_PINS: &[(&str, u32)] = &[
     ("kor_shade_pre_fatal_decision", 0x2545_F491),
     ("delilas_gi_spirit_streaks_v2", 0x428A_2F98),
     ("noaru_songi_pre_genocidal_cannon", 0x9E37_79B9),
+    // The first reaching stream frames Vahn's last swing a few pixels off.
+    ("rim_elm_gimard_seru_capture_before", 0x9E37_79B9),
+    // On the side-band stage's pass cadence the list's first stream reaches
+    // the round with the party standing where no other stream does: the
+    // frame loses retail's ghosted party body (`.980`), while every other
+    // reaching stream frames it as the corpus held (`.993`).
+    ("battle_nilboa_aluru_v2_strike", 0x0BAD_F00D),
 ];
 
 /// The stream a state's search tries first, when it has one.
@@ -371,6 +379,9 @@ pub struct RetailBattle {
     /// The newest passes' common step and how many passes ran at it
     /// ([`newest_step_run`]).
     pub step_run: (u8, usize),
+    /// [`Self::step_run`] over the passes that ran, a pass to come left out
+    /// ([`ran_step_run`]).
+    pub ran_step_run: (u8, usize),
     /// The frame-cost ring the capture holds ([`frame_cost_ring`]).
     pub cost_ring: Option<([u16; 16], u8)>,
     /// Where a run shorter than the history began, on the acting body: its
@@ -570,6 +581,9 @@ pub struct RetailBattle {
     /// The backdrop pair's depth-cue weight, the record `ctx[+0x106C]`'s
     /// `+0x78` ([`Self::capture_band_backdrop_cue`]).
     pub backdrop_cue: Option<u16>,
+    /// The action latch `ctx[+0x243]` the depth-cue pass ramps the backdrop
+    /// weight by: up, toward a ceiling; down, back to `0`.
+    pub backdrop_latch: u8,
     /// `ctx[+0x26D]` - the per-action track coin `FUN_8004E13C` rolls on a
     /// clip commit (`rand() % 2`).
     pub track_coin: u8,
@@ -599,6 +613,10 @@ pub struct RetailBattle {
     /// ([`retail_cam_tween`]'s order): a one-frame shot's step is the whole
     /// gap it closed, so it names the pose the pass before stood on.
     pub cam_tween_steps: [u16; 9],
+    /// The older ordering table's floor quads, the pass before the RAM's
+    /// (`camera_pool::older_ground_quads`); `None` without two floor tables
+    /// or when the live pose names neither.
+    pub older_floor: Option<Vec<camera_pool::FloorQuad>>,
     /// Retail's camera and endpoints at the cast's own `0x0A`, off the
     /// capture's pre-cast state (`RetailObs::seat_cast_start`); `None`
     /// without one.
@@ -633,6 +651,9 @@ pub struct RetailBattle {
     /// (`camera_align::displayed_cam_live_alt`): the image child picks between
     /// the two per component on its own forward replay.
     pub displayed_cam_alt: Option<legaia_engine_camera::projection::BattleCamPose>,
+    /// Whether the walker tasks the pool keeps named [`Self::displayed_cam_live`]
+    /// (`walker_tasks`), rather than an ease law's walk back.
+    pub displayed_cam_chained: bool,
     /// A walk-in body's displayed pose one pass past arm 0, per style arm 0
     /// may have rolled (`camera_align::walk_entry_poses`): the image child
     /// stands on the one nearest its own replay's pose.
@@ -714,6 +735,10 @@ pub struct RetailBattle {
     /// The numeral cells the displayed frame drew, off the packet arenas
     /// ([`displayed_popup_cells`]).
     pub popup_cells: Option<Vec<DigitQuad>>,
+    /// The numerals of a frame two passes behind the RAM's, as the renderer's
+    /// law lays them out from the struck bodies' ring trios
+    /// ([`displayed_popup_law`]); taken over [`Self::popup_cells`] where read.
+    pub popup_law: Option<Vec<PopupLawSeat>>,
     /// A Spirit turn's AP bar width and AP plate value as the displayed
     /// frame shows them (`spirit_gauge::retail_spirit_gauge`), through the
     /// pair's closing glides past the band; `None` with neither up.
@@ -900,6 +925,10 @@ pub struct RetailBattle {
     /// The attacker's heading on the displayed frame, where that frame is its
     /// walk's last pass ([`camera_align::walk_heading`]).
     pub displayed_strike_heading: Option<u16>,
+    /// The acting monster's heading on the displayed frame where that
+    /// frame's pass still ran the approach walk
+    /// ([`ram_read::displayed_walk_heading`]).
+    pub displayed_walk_heading: Option<u16>,
     /// Each pool slot's playing clip `+0x1D9` and the cursor of its anim
     /// node (`*(+0x22C) + 0x68`, 12.4 sixteenths of a keyframe) taken back
     /// to the **displayed** frame, two game frames before the RAM's: as

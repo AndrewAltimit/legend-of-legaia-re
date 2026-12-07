@@ -131,7 +131,17 @@ An ordinary action's `0x51` runs `76` vsyncs at frame step `2`, not the `62` the
 
 The floor is the same gate described above: the countdown reaches `0xC` while the read is still running, waits there, and the last twelve frames run after the stage drops. A monster or party pick with no live key (the last actor of the round) keeps the stale base and still raises the stage, so the last `0x51` of a round is the same length; a pick with a side wiped drops the seed and only the plain countdown remains.
 
-Port: `World::pick_at_action_end` runs the pick and `seed_sideband_for_pick` raises `BattleActionCtx::menu_open`, the stage byte, with the slot time of [`battle_action::sideband_turn_seed_vsyncs`](../../crates/engine-battle-vm/src/battle_action/summon.rs). The read itself does not exist in the port, because the side-band is resident, but its time stays: the band's dwell, the `0x0B` hold and the `0x35` clamp all wait on it.
+The stage's phases are whole battle passes. `FUN_801F17F8` runs once a pass after the action SM, the applier `FUN_801F12D0` first and the transfer SM after it, so the SM of a pass reads the stage the previous pass's applier left:
+
+1. An odd stage requests a slot (`FUN_80055B4C` stores `ctx[+0x26B]`) and steps to the even one; the same call's transfer SM, phase `0`, steps on once no read is in flight.
+2. On the next pass phase `1` opens `readef.DAT` (`FUN_800558FC`, TOC `0x380`), seeks to the slot (`FUN_80055A5C`) and queues `0x10800` bytes (`FUN_800559EC` -> `FUN_8003E800`, `0x10800 >> 11` = `33` sectors).
+3. Phase `2` polls `FUN_8003DE7C(1)` each pass and clears `ctx[+0x26B]` on the first that finds the drive idle (`0x801F1994..0x801F19D8`); the applier on the pass after steps the even stage on.
+
+So a slot's time is the drive's read of `33` sectors, quantized to passes. On PCSX-Redux a data read's first sector lands `7_229_850` cycles after its `CdlReadN` whatever the distance, the rest at double speed, and the pause after the last sector completes `16_000` cycles later: the field's chunk-stream law ([`chunk_stream_vsyncs`](cutscene.md#the-credits-hold-for-each-scene-load)), `25.6` vsyncs for a slot. The poll on the first pass `26` vsyncs or more past the issuing pass finds it done.
+
+A PCSX-Redux film of a jou turn at frame step `3` reads the stage `2` for `33` vsyncs, `3` for `3`, `4` for `33`, and the `0x51` pass that first reads it down `72` vsyncs after the seed (the town01 measure above is the same walk at step `2`: `30`, `2`, `30`, `64`). Both are that law, and so is the same film's second turn, whose step falls from `3` to `2` inside its second read: its `0x51` runs `81` vsyncs, first decrement `+69`, as retail's does.
+
+Port: `World::pick_at_action_end` runs the pick and `seed_sideband_for_pick` raises `BattleActionCtx::menu_open`, the stage byte. With `WorldToggles::battle_sideband_turn_passes` (on by default, both hosts; `LEGAIA_BATTLE_SIDEBAND_PASSES=0` lowers it natively) the stage walks the applier's passes (`World::tick_sideband_turn_passes`, kernels [`battle_action::sideband_turn_slot_landed`](../../crates/engine-battle-vm/src/battle_action/summon.rs) and `battle_cd_drive::pcsx_read_cycles`); off, it stands for the fitted slot time of `battle_action::sideband_turn_seed_vsyncs`. The read itself does not exist in the port, because the side-band is resident, but its time stays: the band's dwell, the `0x0B` hold and the `0x35` clamp all wait on it.
 
 ### What `FUN_801E7250` measures
 

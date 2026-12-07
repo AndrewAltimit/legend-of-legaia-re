@@ -802,7 +802,9 @@ pub(super) fn battle_image(
         ),
     ];
     // HARNESS: a prompt capture's party readouts caught mid-roll, stood on
-    // at the capture tick (`LEGAIA_BATTLE_READOUT`).
+    // at the capture tick (`LEGAIA_BATTLE_READOUT`) as the displayed frame
+    // drew them: the RAM's roll walked back the passes the display lags it
+    // by ([`displayed_readout`]).
     if matches!(
         battle.seed_plan(),
         crate::retail_compare_battle::SeedPlan::Menu { .. }
@@ -816,7 +818,17 @@ pub(super) fn battle_image(
             .filter_map(|(slot, (shown, c))| {
                 let (word, acc) = (*shown)?;
                 let hp = c.as_ref()?.hp;
-                (hp != 0 && (word != hp || acc != 0)).then(|| format!("{slot}:{word}:{acc}"))
+                if hp == 0 || (word == hp && acc == 0) {
+                    return None;
+                }
+                // The seat lands ahead of the capture tick's own pass, which
+                // steps the bar once more before the frame is drawn.
+                let (word, acc) = displayed_readout(
+                    word,
+                    acc,
+                    crate::retail_compare_battle::DISPLAY_LAG_PASSES + 1,
+                );
+                Some(format!("{slot}:{word}:{acc}"))
             })
             .collect();
         if !readout.is_empty() {
@@ -1330,7 +1342,20 @@ pub(super) fn battle_image(
     // (`displayed_popup_cells`); where they cannot be read, the newest
     // numeral's rise (`popup_age_seat`) on the engine seat of its struck
     // pool slot.
-    if let Some(cells) = battle.popup_cells.as_ref() {
+    // A frame two passes behind the RAM's takes the renderer's own layout
+    // instead (`displayed_popup_law`): the cells' centres are projections of
+    // the struck bodies' ring trios, which no corner step reproduces.
+    let law = battle
+        .popup_law
+        .as_ref()
+        .filter(|_| std::env::var_os("LEGAIA_DIAG_NO_POPUP_LAW").is_none());
+    if let Some(seats) = law {
+        env.push((
+            "LEGAIA_SEAT_POPUP_LAW",
+            crate::retail_compare_battle::popup_law_to_env(seats),
+        ));
+    }
+    if let Some(cells) = battle.popup_cells.as_ref().filter(|_| law.is_none()) {
         env.push((
             "LEGAIA_SEAT_POPUP_CELLS",
             crate::retail_compare_battle::popup_cells_to_env(cells),
@@ -1561,6 +1586,36 @@ pub(super) fn battle_image(
             None
         }
     }
+}
+
+/// A party HP readout `(+0x172, +0x10)` walked back `passes` passes of the
+/// bar step (`FUN_80047430`: `+0x172 -= q`, `+0x10 -= q`, `q` the
+/// accumulator's quarter rounded away from zero), so a prompt capture's
+/// rolling figure reads as the displayed frame drew it, not as the RAM holds
+/// it. The step keeps `+0x172 - +0x10` fixed, so each earlier accumulator
+/// is the `a` with `a - q(a)` equal to the later one; of two such (the step
+/// is not one-to-one) the smaller is taken. A drained accumulator stops the
+/// walk: the pass that drained it cannot be told from a rest.
+///
+/// HARNESS: the readout's displayed frame (`LEGAIA_BATTLE_READOUT`).
+pub(crate) fn displayed_readout(word: u16, acc: i32, passes: u16) -> (u16, i32) {
+    use legaia_engine_battle_vm::battle_hp_bar::quarter_step;
+    let (mut word, mut acc) = (word, acc);
+    for _ in 0..passes {
+        if acc == 0 {
+            break;
+        }
+        let guess = acc + acc / 3;
+        let Some(prev) = (guess - 4..=guess + 4)
+            .filter(|&a| a.signum() == acc.signum() && a - quarter_step(a) == acc)
+            .min_by_key(|a| a.abs())
+        else {
+            break;
+        };
+        word = word.wrapping_add(quarter_step(prev) as u16);
+        acc = prev;
+    }
+    (word, acc)
 }
 
 #[cfg(test)]

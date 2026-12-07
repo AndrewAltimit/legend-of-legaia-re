@@ -446,6 +446,13 @@ pub struct ScreenshotConfig {
     /// camera when the capture's gate (the state's instant) opens. Set by the
     /// cast-sequence oracle; `None` in play.
     pub film_yaw: Option<u16>,
+    /// `LEGAIA_DIAG_FILM_APPROACH=<attack>,<guard>` (HARNESS): the block
+    /// roll's approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]` a `--physical`
+    /// film's state held, stood on the battle when the capture's gate opens.
+    /// The replay walked in on its own passes, and the first hit's roll
+    /// (`FUN_801EC3E4`, `0x801EC5E4..0x801EC64C`) reads both. Set by the
+    /// cast-sequence oracle; `None` in play.
+    pub film_approach: Option<(i16, i16)>,
     /// `LEGAIA_LEADIN_TABLE_COST=1`: the replay's lead-in to the capture's
     /// gate prices its battle frames on the action-state table, and the
     /// polygon census takes over when the gate opens
@@ -472,10 +479,6 @@ pub struct ScreenshotConfig {
     /// The opening's pricing the session asked for, held off through the
     /// lead-in with the census (`WorldToggles::battle_opening_frame_cost`).
     pub leadin_opening_wanted: Option<bool>,
-    /// The opening's rand order the session asked for, held off through the
-    /// lead-in with the opening's pricing
-    /// (`WorldToggles::battle_opening_rand_order`).
-    pub leadin_opening_rand_wanted: Option<bool>,
     /// What the session asked of an art commit's keyframe-decode pricing
     /// (`WorldToggles::battle_me_decode_cost`), held off with the census.
     pub leadin_me_decode_wanted: Option<bool>,
@@ -606,6 +609,13 @@ pub struct ScreenshotConfig {
     /// retail capture's displayed frame drew; the captured frame draws them
     /// in place of the engine's runs.
     pub seat_popup_cells: Vec<(i32, i32, u32, u8)>,
+    /// `LEGAIA_SEAT_POPUP_LAW=x:y:z:value:age:step,...`: the numerals of a
+    /// retail frame two passes behind its RAM, as `FUN_801DF6B8` lays them
+    /// out - the struck body's display trio, the value, the ring timer's age
+    /// before the displayed pass's step and that step. The captured frame
+    /// projects them under its own camera in place of the engine's runs.
+    /// Set by the retail-compare image channel.
+    pub seat_popup_law: Vec<([f32; 3], u16, u16, u8)>,
     /// Set on the frame the capture is due, for [`Self::seat_popup_cells`].
     pub popup_cells_due: std::cell::Cell<bool>,
     /// Set once [`Self::seat_sprite_wait`] has run the sprites on.
@@ -1598,6 +1608,12 @@ impl ScreenshotConfig {
             film_yaw: std::env::var("LEGAIA_FILM_YAW")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),
+            film_approach: std::env::var("LEGAIA_DIAG_FILM_APPROACH")
+                .ok()
+                .and_then(|v| {
+                    let (a, g) = v.trim().split_once(',')?;
+                    Some((a.trim().parse().ok()?, g.trim().parse().ok()?))
+                }),
             film_rand: std::env::var("LEGAIA_FILM_RAND")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),
@@ -1606,7 +1622,6 @@ impl ScreenshotConfig {
             leadin_census_wanted: None,
             leadin_surface_wanted: None,
             leadin_opening_wanted: None,
-            leadin_opening_rand_wanted: None,
             leadin_me_decode_wanted: None,
             leadin_span_wanted: None,
             battle_ground_snap: std::env::var("LEGAIA_BATTLE_GROUND_SNAP")
@@ -1726,6 +1741,22 @@ impl ScreenshotConfig {
                                 f.get(1)?.parse().ok()?,
                                 f.get(2)?.parse().ok()?,
                                 f.get(3)?.parse().ok()?,
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            seat_popup_law: std::env::var("LEGAIA_SEAT_POPUP_LAW")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let f: Vec<&str> = e.trim().split(':').collect();
+                            let n = |i: usize| f.get(i).and_then(|s| s.parse::<i32>().ok());
+                            Some((
+                                [n(0)? as f32, n(1)? as f32, n(2)? as f32],
+                                u16::try_from(n(3)?).ok()?,
+                                u16::try_from(n(4)?).ok()?,
+                                u8::try_from(n(5)?).ok()?,
                             ))
                         })
                         .collect()

@@ -1,0 +1,412 @@
+//! The field's battle pre-stage: the music poller streams the party's battle
+//! files while the field runs, and the CD reads it leaves in flight are what a
+//! mode switch and a departing door wait out.
+//!
+//! The swap poller `FUN_800243F0`, with no track change and no side-band load
+//! in flight, runs a small machine (`_DAT_8007BA98`, `0x80024B38..0x80024C64`)
+//! in field mode (`_DAT_8007B83C == 3`) once its settle counter
+//! `_DAT_8007B858` has counted two frames: stage `0` reads the battle effect
+//! file (`FUN_8003E360`, PROT 0979, `8` sectors), stage `1` waits for the
+//! drive, and stage `2` calls the party battle-file loader `FUN_80052770`
+//! every frame until it parks. The loader (state byte `DAT_8007B648`, `0x80`
+//! parked) reads each member's `PLAYER<n>` file of the battle party table
+//! `DAT_8007BD10`: the `0x8000`-byte head (`16` sectors), then the five
+//! equipment sections its case 4 selects, one read a frame after the last
+//! one's poll reads it done.
+//!
+//! Its arms are many: a field entry (`FUN_801D6704`, `0x801D67B4` /
+//! `0x801D68E4` / `0x801D68EC`) zeroes the stage, the settle counter and the
+//! loader; a track swap or side-band load parks the loader while it runs
+//! and re-arms the whole machine as it lands (`0x800247E4`, `0x80024ACC`);
+//! the staged mode switch `FUN_801D65D8` parks it at stage `0` and restarts
+//! the loader from its first file when it switches back to `0`, as the field
+//! VM's settled `4C 54` does (`0x801E1B24`).
+//!
+//! The reads take the scene-load law's time
+//! ([`legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs`]):
+//! on the `nivora_cutscene_delilas_intro` film the effect file reads from
+//! vsync `840` to `856`, `PLAYER1`'s head from `860` to `880` and its
+//! sections `3`, `3` and `7` sectors from `888`, `904` and `920`, each
+//! polled done on the frame its time runs out (disc probe of `FUN_8003DE7C`,
+//! `FUN_8003E800` and the state words under the film's pad).
+//!
+//! PORT: FUN_800243F0 (`0x80024B38..0x80024C64`), FUN_80052770
+
+use super::*;
+use legaia_engine_mode::mode::SceneMode;
+
+/// Sectors of the loader's head read: `FUN_800559EC(fd, buf, 0x8000)`.
+pub const PLAYER_HEAD_SECTORS: u16 = 0x8000 >> 11;
+
+/// The loader's parked state byte.
+pub const LOADER_PARKED: u8 = 0x80;
+
+/// What the pre-stage reads, in sectors: the battle effect file and, per
+/// roster id (`0` Vahn .. `3` Terra, file `PLAYER<id + 1>`), the five
+/// equipment sections the member's equipment selects. The host builds it at
+/// a scene entry from the disc.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BattlePrestagePlan {
+    pub efect_sectors: u16,
+    pub sections: [Option<[u16; 5]>; 4],
+}
+
+/// The pre-stage machine's words and the drive's read in flight.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BattlePrestage {
+    /// `_DAT_8007BA98`: `0` read the effect file, `1` wait, `2` the loader.
+    pub stage: u8,
+    /// `DAT_8007B648`, the loader's state byte.
+    pub loader: u8,
+    /// `_DAT_8007B858`, the frames counted since a field entry (to `2`).
+    pub settle: u8,
+    /// `gp+0xA7C`: the battle party table index the loader is on.
+    pub member: u8,
+    /// `gp+0xA68`: the sections read of the member's five.
+    pub section: u8,
+    /// Vsyncs the pre-stage's read in flight still runs.
+    pub read_left: u16,
+    pub plan: BattlePrestagePlan,
+}
+
+impl BattlePrestage {
+    /// A fresh machine with nothing armed: the loader parked.
+    pub fn parked() -> Self {
+        Self {
+            loader: LOADER_PARKED,
+            stage: 2,
+            settle: 2,
+            ..Self::default()
+        }
+    }
+}
+
+fn read_vsyncs(sectors: u16) -> u16 {
+    legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(u32::from(sectors))
+        .min(u32::from(u16::MAX)) as u16
+}
+
+impl World {
+    /// Whether the pre-stage's reads hold the waits that poll the drive (the
+    /// mode switch's stage `1`, a departure's state `1`): the model's toggle,
+    /// and the retail-faithful load holds (a CD wait like the rest).
+    pub fn battle_prestage_waits(&self) -> bool {
+        self.toggles.field_battle_prestage && !self.toggles.skip_load_holds
+    }
+
+    /// The pre-stage's read is still in flight: `FUN_8003DE7C(1)` reads the
+    /// drive busy.
+    pub fn battle_prestage_reading(&self) -> bool {
+        self.battle_prestage_waits() && self.audio.battle_prestage.read_left > 0
+    }
+
+    /// Vsyncs left of the pre-stage's read in flight, `0` with none (or with
+    /// the model's waits off).
+    pub fn battle_prestage_read_left(&self) -> u32 {
+        if self.battle_prestage_waits() {
+            u32::from(self.audio.battle_prestage.read_left)
+        } else {
+            0
+        }
+    }
+
+    /// A field entry: `FUN_801D6704` zeroes the stage, the settle counter
+    /// and the loader, and the host hands over the scene's read plan.
+    pub fn arm_battle_prestage_for_field_entry(&mut self, plan: BattlePrestagePlan) {
+        let p = &mut self.audio.battle_prestage;
+        p.plan = plan;
+        p.stage = 0;
+        p.settle = 0;
+        p.loader = 0;
+        p.member = 0;
+        p.section = 0;
+        p.read_left = 0;
+    }
+
+    /// Park the loader (`DAT_8007B648 = 0x80`): a track swap's or side-band
+    /// load's first stage, the mode switch's stage `0`, a departure's state
+    /// `0`.
+    pub fn park_battle_prestage(&mut self) {
+        self.audio.battle_prestage.loader = LOADER_PARKED;
+    }
+
+    /// Restart the loader from its first file (`DAT_8007B648 = 0`): the mode
+    /// switch's return to `0` and the field VM's settled `4C 54`.
+    pub fn restart_battle_prestage_loader(&mut self) {
+        self.audio.battle_prestage.loader = 0;
+    }
+
+    /// Re-arm the whole machine (`_DAT_8007BA98 = 0`, `DAT_8007B648 = 0`):
+    /// a track swap or side-band load landing.
+    pub fn rearm_battle_prestage(&mut self) {
+        let p = &mut self.audio.battle_prestage;
+        p.stage = 0;
+        p.loader = 0;
+    }
+
+    /// One call of the staged mode switch `FUN_801D65D8(target)` with the
+    /// pre-stage beside it: stage `0` parks the loader (`0x801D663C`),
+    /// stage `1` polls the drive (`FUN_8003DE7C(1)` at `0x801D6650`) and
+    /// holds while the pre-stage's read is in flight, and stage `2` on a
+    /// return to `0` restarts the loader (`0x801D66B0`). `true` while the
+    /// switch is in flight.
+    ///
+    /// PORT: FUN_801D65D8
+    pub fn step_mode_switch(&mut self, target: u32) -> bool {
+        let ms = self.dialog.mode_switch;
+        if ms.target != target {
+            match ms.stage {
+                0 if self.toggles.field_battle_prestage => self.park_battle_prestage(),
+                1 if self.battle_prestage_reading() => return true,
+                2 if target == 0 && self.toggles.field_battle_prestage => {
+                    self.restart_battle_prestage_loader();
+                }
+                _ => {}
+            }
+        }
+        self.dialog.mode_switch.step(target)
+    }
+
+    /// A harness seat: the machine's words and the read in flight on a
+    /// retail state (`_DAT_8007BA98`, `DAT_8007B648`, `_DAT_8007B858`,
+    /// `gp+0xA7C`, `gp+0xA68`, and the vsyncs the read has left).
+    pub fn seat_battle_prestage(
+        &mut self,
+        stage: u8,
+        loader: u8,
+        settle: u8,
+        member: u8,
+        section: u8,
+        read_left: u16,
+    ) {
+        let p = &mut self.audio.battle_prestage;
+        p.stage = stage;
+        p.loader = loader;
+        p.settle = settle;
+        p.member = member;
+        p.section = section;
+        p.read_left = read_left;
+    }
+
+    /// The battle party table `DAT_8007BD10` as roster ids: the present
+    /// members (at most three), then Terra when system flag `0x13` is up.
+    fn battle_prestage_party(&self) -> Vec<u8> {
+        let mut ids: Vec<u8> = self.party.active_party.iter().copied().take(3).collect();
+        if self.system_flag_test(crate::world::field_loop::AI_COMPANION_SYSTEM_FLAG)
+            && !ids.contains(&crate::world::field_loop::AI_COMPANION_ROSTER_SLOT)
+        {
+            ids.push(crate::world::field_loop::AI_COMPANION_ROSTER_SLOT);
+        }
+        ids
+    }
+
+    /// The loader's next head read from table index `from` on: the member's
+    /// index and its roster id, or `None` past the last.
+    fn battle_prestage_next_member(&self, from: u8) -> Option<u8> {
+        // Both loops walk the table's first three bytes (`sltiu .. 3`).
+        let party = self.battle_prestage_party();
+        (usize::from(from) < party.len().min(3)).then_some(from)
+    }
+
+    fn battle_prestage_issue(&mut self, sectors: u16) {
+        self.audio.battle_prestage.read_left = read_vsyncs(sectors);
+    }
+
+    fn battle_prestage_section_sectors(&self, member: u8, section: u8) -> u16 {
+        let party = self.battle_prestage_party();
+        party
+            .get(usize::from(member))
+            .and_then(|&id| {
+                self.audio
+                    .battle_prestage
+                    .plan
+                    .sections
+                    .get(usize::from(id))
+            })
+            .and_then(|s| *s)
+            .map_or(0, |s| s[usize::from(section.min(4))])
+    }
+
+    /// One call of the loader `FUN_80052770`, its state byte `DAT_8007B648`.
+    ///
+    /// PORT: FUN_80052770 (the read schedule: cases `0..=10`)
+    fn step_battle_prestage_loader(&mut self) {
+        let busy = self.audio.battle_prestage.read_left > 0;
+        let state = self.audio.battle_prestage.loader;
+        match state {
+            // Wait for the drive, close the file, go on.
+            0 => {
+                if !busy {
+                    self.audio.battle_prestage.loader = 1;
+                }
+            }
+            // Open the first member's file and read its head.
+            1 | 10 => {
+                let from = if state == 1 {
+                    0
+                } else {
+                    self.audio.battle_prestage.member
+                };
+                self.audio.battle_prestage.loader = LOADER_PARKED;
+                if state == 1 {
+                    self.audio.battle_prestage.member = 0;
+                }
+                if let Some(m) = self.battle_prestage_next_member(from) {
+                    self.audio.battle_prestage.member = m;
+                    self.battle_prestage_issue(PLAYER_HEAD_SECTORS);
+                    self.audio.battle_prestage.loader = 2;
+                }
+            }
+            // A read's poll.
+            2 | 7 => {
+                if !busy {
+                    self.audio.battle_prestage.loader += 1;
+                }
+            }
+            // The head's table walk and section select, a frame each.
+            3..=5 => self.audio.battle_prestage.loader += 1,
+            // The first section's read.
+            6 => {
+                let m = self.audio.battle_prestage.member;
+                let n = self.battle_prestage_section_sectors(m, 0);
+                self.battle_prestage_issue(n);
+                self.audio.battle_prestage.section = 1;
+                self.audio.battle_prestage.loader = 7;
+            }
+            // The next section's read.
+            8 => {
+                let p = &self.audio.battle_prestage;
+                let (m, k) = (p.member, p.section);
+                let n = self.battle_prestage_section_sectors(m, k);
+                self.battle_prestage_issue(n);
+                self.audio.battle_prestage.section = k + 1;
+                self.audio.battle_prestage.loader = 9;
+            }
+            // Its poll: on to the next section, or past the member.
+            9 if !busy => {
+                let p = &mut self.audio.battle_prestage;
+                if p.section >= 5 {
+                    p.loader = 10;
+                    p.member += 1;
+                } else {
+                    p.loader = 8;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// One tick of the pre-stage: the drive's read spends `vsyncs`, and on a
+    /// game frame the poller's pre-stage block runs.
+    ///
+    /// PORT: FUN_800243F0 (`0x80024B38..0x80024C64`)
+    pub(crate) fn tick_battle_prestage(&mut self, vsyncs: u16) {
+        if !self.toggles.field_battle_prestage {
+            return;
+        }
+        let p = &mut self.audio.battle_prestage;
+        p.read_left = p.read_left.saturating_sub(vsyncs);
+        let game_frame = self.clock.game_tick_fired || !self.clock.game_tick_live;
+        // A track swap or side-band load runs its own stage walk instead:
+        // the swap's start zeroes the stage (`0x800245A0`, `0x800248D0`) and
+        // its stage `0` parks the loader (`0x80024600`, `0x8002499C`); the
+        // walk's landing re-arms both ([`Self::rearm_battle_prestage`]).
+        if self.audio.bgm_swap.in_flight() || self.audio.side_band_load.in_flight() {
+            let p = &mut self.audio.battle_prestage;
+            p.stage = 0;
+            p.loader = LOADER_PARKED;
+            return;
+        }
+        if !game_frame || !matches!(self.mode, SceneMode::Field | SceneMode::WorldMap) {
+            return;
+        }
+        let p = &mut self.audio.battle_prestage;
+        if p.settle < 2 {
+            p.settle += 1;
+            return;
+        }
+        if p.loader == LOADER_PARKED {
+            return;
+        }
+        match p.stage {
+            0 => {
+                let n = p.plan.efect_sectors;
+                self.battle_prestage_issue(n);
+                self.audio.battle_prestage.stage = 1;
+            }
+            1 => {
+                if p.read_left == 0 {
+                    p.stage = 2;
+                }
+            }
+            _ => self.step_battle_prestage_loader(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn world() -> World {
+        let mut w = World {
+            mode: SceneMode::Field,
+            ..Default::default()
+        };
+        w.party.active_party = vec![0];
+        w.clock.game_tick_live = false;
+        w.arm_battle_prestage_for_field_entry(BattlePrestagePlan {
+            efect_sectors: 8,
+            sections: [Some([3, 3, 7, 7, 7]), None, None, None],
+        });
+        w
+    }
+
+    /// Two vsyncs a frame, the Nivora film's step: the effect file, the
+    /// head and the five sections read back to back, a frame apart.
+    #[test]
+    fn the_loader_reads_head_and_sections_one_a_frame_after_the_last() {
+        let mut w = world();
+        let mut issued = Vec::new();
+        let mut v = 0u32;
+        let mut last_left = 0;
+        for frame in 0..400 {
+            w.tick_battle_prestage(if frame == 0 { 0 } else { 2 });
+            v += 2;
+            let left = w.audio.battle_prestage.read_left;
+            if left > last_left {
+                issued.push((v, left));
+            }
+            last_left = left;
+        }
+        let gaps: Vec<u32> = issued.windows(2).map(|p| p[1].0 - p[0].0).collect();
+        assert_eq!(issued.len(), 7, "effect, head and five sections");
+        // effect 16 + a frame; head 19 + frames 3..5 + ...
+        assert_eq!(gaps[0], 20, "the head a frame after the effect's poll");
+        assert_eq!(gaps[1], 28, "the head's time, then three frames of walk");
+        assert_eq!(w.audio.battle_prestage.loader, LOADER_PARKED);
+    }
+
+    /// In the retail-faithful load holds the mode switch's stage `1` waits
+    /// out the read in flight, and its stage `0` parks the loader.
+    #[test]
+    fn the_mode_switch_waits_out_the_read_in_flight() {
+        let mut w = world();
+        w.toggles.skip_load_holds = false;
+        w.seat_battle_prestage(2, 9, 2, 0, 3, 6);
+        assert!(w.step_mode_switch(1), "stage 0");
+        assert_eq!(w.audio.battle_prestage.loader, LOADER_PARKED);
+        let mut held = 0;
+        while w.dialog.mode_switch.stage == 1 && held < 20 {
+            assert!(w.step_mode_switch(1));
+            w.tick_battle_prestage(2);
+            held += 1;
+        }
+        assert_eq!(held, 4, "busy for the read's six vsyncs, then on");
+        while w.step_mode_switch(1) {}
+        assert_eq!(w.dialog.mode_switch.target, 1);
+        // Back to `0`: stage 2 restarts the loader from its first file.
+        while w.step_mode_switch(0) {}
+        assert_eq!(w.audio.battle_prestage.loader, 0);
+    }
+}

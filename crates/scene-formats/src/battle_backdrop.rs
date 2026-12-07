@@ -625,6 +625,20 @@ pub fn build_ground_grid_rgbc(rgbc: [u8; 3]) -> legaia_tmd::mesh::VramMesh {
     m
 }
 
+/// [`build_ground_grid_rgbc`] on retail's own plane: each vertex's `y` is
+/// the `VY` the emitter's packed X word implies (`0` where the grid-local X
+/// is non-negative, `-1` where it is negative - `mtc2` of a sign-extended
+/// `lh` into `VXY`, `legaia_engine_battle_vm::battle_ground_grid::implied_y`),
+/// in place of [`GRID_PLANE_Y`]'s one-unit push. For a host that links the
+/// grid into the far bucket, where no coplanar backdrop ring can fight it.
+pub fn build_ground_grid_rgbc_retail_plane(rgbc: [u8; 3]) -> legaia_tmd::mesh::VramMesh {
+    let mut m = build_ground_grid_rgbc(rgbc);
+    for p in &mut m.positions {
+        p[1] = if p[0] < 0.0 { -1.0 } else { 0.0 };
+    }
+    m
+}
+
 /// [`build_ground_grid`] for a `width x height` cell field - the two words
 /// `_DAT_1F8003F8` / `_DAT_1F8003FA` the emitter reads its loop counts from.
 ///
@@ -863,6 +877,20 @@ mod ground_grid_tests {
         assert_eq!(m.normals.len(), n);
         assert_eq!(m.colors.len(), n);
         assert!(n > 0);
+    }
+
+    /// The retail plane: `y` is the implied `VY` of the grid-local X word,
+    /// `-1` on the negative half and `0` on the rest; X, Z and the UVs stay.
+    #[test]
+    fn the_retail_plane_lifts_the_negative_half_one_unit() {
+        let plain = build_ground_grid_rgbc([0xC0; 3]);
+        let retail = build_ground_grid_rgbc_retail_plane([0xC0; 3]);
+        assert_eq!(retail.uvs, plain.uvs);
+        assert_eq!(retail.indices, plain.indices);
+        for (r, p) in retail.positions.iter().zip(&plain.positions) {
+            assert_eq!((r[0], r[2]), (p[0], p[2]));
+            assert_eq!(r[1], if p[0] < 0.0 { -1.0 } else { 0.0 });
+        }
     }
 
     /// The battle hosts' variant differs only in the pre-cue colour.

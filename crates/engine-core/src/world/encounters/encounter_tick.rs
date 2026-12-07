@@ -430,8 +430,8 @@ impl World {
                 self.silence_field_audio_for_intro();
             }
             use legaia_render_kernels::battle_intro_styles::{
-                INTRO_DURATION_FRAMES, INTRO_DURATION_FRAMES_SWIRL, intro_duration_frames,
-                select_intro_style,
+                INTRO_DURATION_FRAMES, INTRO_DURATION_FRAMES_SWIRL, IntroStyle,
+                intro_duration_frames, select_intro_style,
             };
             let choice = select_intro_style(&self.battle_intro_style_inputs(roll.formation_id));
             let style = choice.style;
@@ -440,10 +440,32 @@ impl World {
             // reads now: the completion arm attaches what that read loaded
             // (`*(0x8007BAAC)`, `0x801CF91C..0x801CF924`), whatever a script
             // stores to the sound set later.
+            // A tile shatter's completion frame is priced from the records
+            // its walk still draws there, which the seeder's delays decide
+            // (`battle_intro_tiles::shatter_live_at_completion`, replayed off
+            // the stream word the seeder draws from, as the emitter does).
+            let shatter_drawn = match (style, choice.sub_style) {
+                (IntroStyle::TileShatter, sub @ 0..=2) => {
+                    use legaia_render_kernels::battle_intro_tiles::{
+                        TileSubStyle, shatter_live_at_completion,
+                    };
+                    let sub = match sub {
+                        0 => TileSubStyle::NegSpinRandomDelay,
+                        1 => TileSubStyle::PosSpinRandomDelay,
+                        _ => TileSubStyle::RadialDelayWithTumble,
+                    };
+                    let mut env = legaia_render_kernels::battle_intro_particles::IntroEnv::new(
+                        self.rng_state,
+                    );
+                    Some(shatter_live_at_completion(sub, &mut env) as u16)
+                }
+                _ => None,
+            };
             self.battle.intro_completion_style = Some((
                 style.selector() as u8,
                 choice.sub_style as u8,
                 self.intro_battle_bundle(),
+                shatter_drawn,
             ));
             // The init's `_DAT_8007B8FC` store: the battle fades in from the
             // colour this style's tail leaves on screen.

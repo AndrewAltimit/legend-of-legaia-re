@@ -146,13 +146,13 @@ fn mystic_circle_and_doomsday_report_done_at_their_terminal_arm() {
     assert_eq!(c.phase, CHOREOGRAPHY_DONE_PHASE, "no wrap back to arm 0");
 }
 
-/// PROT 0938's breath spends the gauge that gated it: the sweep arms the
-/// `0x32` budget (`0x801F7880`) and arm 3 drains it out of the caster's
-/// `+0x170`, so the `0x8A` pick - which clamped the gauge to `0x32` as it
-/// fired - is closed again until the monster has taken fresh damage. A sweep
-/// that hit nobody arms no budget.
+/// PROT 0938's sweep leaves the caster's gauge alone: arm 3 spends the
+/// `0x32` budget the sweep arms (`0x801F7880`) a frame step a pass, which the
+/// camera director's arm-3 pass carries
+/// (`CaptureCamArm::caster_gauge_drain`), so Dohati's gauge-driven scale
+/// shrinks over the arm rather than on the sweep's pass.
 #[test]
-fn the_breath_drains_the_gauge_that_gated_it() {
+fn the_breath_sweep_leaves_the_gauge_to_arm_three() {
     let mut c = ctx(2, 3);
     let mut caster = CastActorState {
         spirit_gauge: 0x32,
@@ -161,17 +161,7 @@ fn the_breath_drains_the_gauge_that_gated_it() {
     let mut seats = vec![actor(100); 3];
     let (_, hits) = chaos_breath_tick(&mut c, &mut caster, &mut seats, |_| 5, |_| (1, 1));
     assert_eq!(hits.len(), 3);
-    assert_eq!(caster.spirit_gauge, 0, "the whole 0x32 budget is spent");
-
-    let mut c = ctx(2, 3);
-    let mut caster = CastActorState {
-        spirit_gauge: 0x32,
-        ..actor(100)
-    };
-    let mut seats = vec![actor(0); 3];
-    let (_, hits) = chaos_breath_tick(&mut c, &mut caster, &mut seats, |_| 5, |_| (1, 1));
-    assert!(hits.is_empty());
-    assert_eq!(caster.spirit_gauge, 0x32, "no hit, no budget");
+    assert_eq!(caster.spirit_gauge, 0x32, "the sweep spends nothing");
 }
 
 /// The terminal arm is the only one that reports done, and PROT 0938's also

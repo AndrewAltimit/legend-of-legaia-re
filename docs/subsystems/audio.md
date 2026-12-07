@@ -4647,7 +4647,7 @@ level tracks a frame-stepped retail one within `8` units across the ramp.
 | `gi_delilas_blazing_slash_mid_cast` | `0.995` | `-0.06` dB | | Blazing Slash from inside the capture band's seek, its offset on [the seated seek's reach](#a-seated-seek-reaches-a-step-and-a-vsync); the voice `XA20` channel `0` |
 | `che_delilas_megaton_press_mid_cast` | `0.999` | `0.00` dB | | Megaton Press, the same; channel `1` |
 | `lu_delilas_plasma_strike_mid_cast` | `0.996` | `-0.02` dB | | Plasma Strike, the same; channel `2`, [read from inside the file](#plasma-strikes-voice-starts-inside-its-file) |
-| `cort_evolved_final_crisis_mid_cast` | `0.994` | `-0.10` dB | | Final Crisis from inside its voice, `XA25`, [seated off the drive head](#a-voice-under-the-gate-stands-on-the-states-drive-head) |
+| `cort_evolved_final_crisis_mid_cast` | `0.997` | `+0.01` dB | | Final Crisis from inside its voice, `XA25`, [seated off the drive head](#a-voice-under-the-gate-stands-on-the-states-drive-head); the [wipe's freeze](#final-crisis-ends-on-a-frozen-party) |
 | `cort_evolved_ultra_charge_mid_cast` | `0.994` | `0.00` dB | | two windows; retail's arm `1` frames overrun their step ([below](#ultra-charges-gate-is-inside-a-long-arm)), and the voice is [seated off the drive head](#a-voice-under-the-gate-stands-on-the-states-drive-head) |
 
 The channel also scores the rest of the Seru the library holds mid-cast, and Evil Medallion's Rage.
@@ -4984,6 +4984,48 @@ On the tracks recorded with times the `cast_steps` / `cast_core_steps` rows read
 Zenoir, Theeder and Guilty Cross read the same either way, to `0.001`. Rounding the time to the
 nearest vsync instead reads the steal `0.823` / `0.740`. Rage's step-`4` frames store the clamp `0x2BC`,
 which names no time past it. Harness-only, as the hold is.
+
+<a id="final-crisis-ends-on-a-frozen-party"></a>
+**Final Crisis ends on a frozen party.** The state stands its party at `1` HP, so the hit fells all
+three, and the engine's recording held two sounds retail's never does: at `+17.3` s and `+18.8..19.5` s,
+each fallen member's clip-`7` cues (the thud `0x12` and a cry, `0x56` / `0x62` / `0x5C`). Retail commits
+the clip and never reaches the cue frames, because PROT 0961's arm 5 freezes the fallen and ends the
+fight on its last pass ([the wipe freezes the fallen](cast-module.md#the-fourteen-phase-chain-bodies)). With the
+freeze and the end in, `cast` reads `0.997` at `+0.01` dB (from `0.994` at `-0.10`) and `cast_core`
+`0.999` at `0.00` dB (from `-0.11`). Grade `disassembly` + `capture`.
+
+Viguro's `-0.13` dB is not a missing voice either: second by second its `cast_core` reads `0.00` dB
+until the band's last arm, and retail's ring takes the three monsters' `0x18`, `0x18` and `0x27A` at
+`+1186`, `+1222` and `+1264` vsyncs where the engine pushes them at `+1188`, `+1224` and `+1266`. Nor is
+it the voices. Cue `0x18` keys two voices (tones `4` and `5`), so three of them in one drain make six
+passes of the one-shot cursor over battle's four voices `23..=20`: the two voices the cursor visits
+twice keep their last pass ([one-shots descend from 23](../formats/sfx-table.md#voice-allocation-one-shots-descend-from-23-sustained-cues-ascend-from-7)),
+and two copies of each tone sound whatever the cursor's start. The port keys the same four
+(`SfxBank::play_entry`). Fitted at a free lag, the stacked onsets read `0.92`, `0.98` and `0.71` at the
+recording's level, all at about `1.9` vsyncs: the offset is the tail's time against the alignment the
+rest of the cast sets, not how the voices sum. Grade `capture` + `disassembly`.
+
+<a id="rages-frame-cost-parts-art-by-art"></a>
+**Rage's frame cost parts art by art.** On the engine's own clock Rage's `cast_core` reads `0.829`
+against `0.977` on the recording's steps, so what is left is the step, not the cue. Stepped frame by
+frame (`drive-timeline.py --seats-out`), retail commits the string's arts `0x22`, `0x26` and `0x25` at
+`+66`, `+131` and `+244` vsyncs from the state, and the engine at `+66`, `+130` and `+245`. Both seat
+every art on dynamic slot `0x11`, so both draw the ghosts. The engine's states span retail's to a
+vsync (`0x1E` `287` against `288`, `0x1F` `64` against `65`). Where the vsyncs go inside the string
+parts by art:
+
+| Art | Retail's frames | The engine's frames |
+|---|---|---|
+| `0x22` | step `4` (the ring's clamp) | step `4` |
+| `0x26` | step `3` (`607..700` hblanks), four at `4` | step `4` |
+| `0x25` | step `3`, then `4` for its last fifteen | step `3`; its body census falls from about `1280` to `930` polygons a frame partway in |
+
+The cues therefore drift against the frame they key on, and no single offset holds the string. A
+step-`4` frame is a raw time over `0x2D0` hblanks; the engine prices `0x26`'s frames over it and the
+end of `0x25`'s under it, so the census per art (the camera's framing of the body, the ghosts' pose)
+is where to look, not the sound. The rows this channel ledgered fell with the replay's move to retail's
+target (seat `5`, where the first measure struck seat `3`) and not with any change to the sound. Grade
+`capture`.
 
 The port runs the selector on every battle frame (`World::tick_voice_seek_selector`, over
 `legaia_engine_battle_vm::battle_voice`) and its `0x0A` waits on the seek. The seek leaves from where

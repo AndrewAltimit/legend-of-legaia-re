@@ -21,8 +21,8 @@ const DATA_SECTOR: u64 = 2048;
 pub const CUT_SHORT: &str = "This disc image is incomplete: the file ends too early.";
 
 /// What to do about an incomplete image.
-pub const INCOMPLETE_FIX: &str = "It was probably cut short while copying or downloading. \
-     Copy or dump it again, then choose the whole .bin.";
+pub const INCOMPLETE_FIX: &str =
+    "Likely cut short while copying or downloading: copy or dump it again.";
 
 /// What to do about an image whose own files are damaged or missing.
 pub const DAMAGED_FIX: &str = "The image is damaged or only part of the disc: dump it again.";

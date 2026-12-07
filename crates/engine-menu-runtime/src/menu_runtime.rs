@@ -92,6 +92,16 @@ pub const SHOP_LOAD_HOLD_OPEN: u32 = 50;
 /// `shop_items_root_retock_retail` with Circle, the windows are out at vsync
 /// `26` and the field starts to lift at `109`, `83` black vsyncs where the
 /// port's beats spend `17`. Retail-faithful mode only.
+///
+/// The field itself comes back before the lift. The reload is two reads
+/// (`FUN_8003E800` from `0x8003EC40`, then `0x8003ECE8`): `74` sectors and
+/// `5`, each issued the frame after the last one's poll reads it done, and
+/// the game is in mode `3` two vsyncs after the second. `shop_arms_root_retock_retail`
+/// under the `shop_leave` film's Circle issues them at vsyncs `59` and `103`
+/// and draws its first field frame at `123`, `16` vsyncs ahead of the lift,
+/// and `shop_items_root_retock_retail` at `29`, `73` and `93`: the field
+/// ticks under the black through the port's `Closing` / `Deactivate` beats
+/// ([`MenuRuntime::field_resumed_under_close`]).
 pub const SHOP_LOAD_HOLD_CLOSE: u32 = 66;
 
 pub struct MenuRuntime {
@@ -181,6 +191,10 @@ pub struct MenuRuntime {
     /// Ticks left of a shop close's field-reload hold
     /// ([`SHOP_LOAD_HOLD_CLOSE`]); the menu stands on `Closing` meanwhile.
     shop_reload_left: u32,
+    /// A shop close's field-reload hold has run out: the field ticks again
+    /// under the black while the menu finishes its `Closing` / `Deactivate`
+    /// beats ([`Self::field_resumed_under_close`]).
+    shop_close_resumed: bool,
     /// The world's retail-faithful load holds, latched each tick
     /// (`!WorldToggles::skip_load_holds`), for [`Self::shop_fade_level`].
     shop_load_hold: bool,
@@ -328,6 +342,7 @@ impl MenuRuntime {
             ui_frames: 0,
             shop_age: 0,
             shop_reload_left: 0,
+            shop_close_resumed: false,
             shop_load_hold: false,
             quantity_list_row: 0,
             ui_cue: None,

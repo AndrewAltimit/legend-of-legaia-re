@@ -313,6 +313,20 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     if std::env::var("LEGAIA_BATTLE_OPENING_RAND_ORDER").is_ok_and(|v| v.trim() == "0") {
         toggles.battle_opening_rand_order = false;
     }
+    // The field's battle pre-stage (`WorldToggles::field_battle_prestage`).
+    if std::env::var("LEGAIA_FIELD_BATTLE_PRESTAGE").is_ok_and(|v| v.trim() == "0") {
+        toggles.field_battle_prestage = false;
+    }
+    // The idle commit's keyframe-0 draw
+    // (`WorldToggles::battle_idle_commit_first_keyframe`).
+    if std::env::var("LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME").is_ok_and(|v| v.trim() == "0") {
+        toggles.battle_idle_commit_first_keyframe = false;
+    }
+    // The turn seed's pass-cadence side-band stage
+    // (`WorldToggles::battle_sideband_turn_passes`).
+    if let Ok(v) = std::env::var("LEGAIA_BATTLE_SIDEBAND_PASSES") {
+        toggles.battle_sideband_turn_passes = v.trim() == "1";
+    }
     if std::env::var("LEGAIA_BATTLE_PARTY_STEP").is_ok_and(|v| v.trim() == "0") {
         toggles.battle_party_cost_step = false;
     }
@@ -327,6 +341,14 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
     // (`WorldToggles::gpu_cost_timing`).
     if std::env::var("LEGAIA_FIELD_GPU_COST").is_ok_and(|v| v.trim() == "1") {
         toggles.field_gpu_cost_step = true;
+    }
+    // Opt-in: a console's CPU scale over a census-priced battle frame
+    // (`WorldToggles::battle_console_cpu_milli`).
+    if let Some(m) = std::env::var("LEGAIA_DIAG_S13_CONSOLE_CPU_MILLI")
+        .ok()
+        .and_then(|v| v.trim().parse::<u16>().ok())
+    {
+        toggles.battle_console_cpu_milli = m;
     }
     if std::env::var("LEGAIA_GPU_COST_TIMING").is_ok_and(|v| v.trim() == "mednafen") {
         toggles.gpu_cost_timing = legaia_engine_system::gpu_draw_cost::GpuTiming::Mednafen;

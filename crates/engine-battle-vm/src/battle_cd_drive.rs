@@ -121,6 +121,40 @@ pub fn party_magic_seek_clip(slot: u8, spell_class: u8) -> u8 {
 /// times the selector's seek on this.
 pub const PCSX_REDUX_SEEK_VSYNCS: u32 = 0;
 
+/// CPU cycles from a data read's `CdlReadN` to its first sector on
+/// PCSX-Redux, whatever the distance from the head: the drive answers the
+/// first sector a single-speed sector time in, then waits thirty
+/// double-speed sector times once the location has changed
+/// (`cdrom.cc`, `readInterrupt`'s `m_locationChanged`). The field's
+/// `autorun_field_cd_trace.lua` recordings read `7_229_8xx` on every chunk
+/// (`legaia_engine_field::scene_transition_actor::READ_FIRST_SECTOR_CYCLES`).
+pub const PCSX_READ_FIRST_SECTOR_CYCLES: u64 = 7_229_850;
+
+/// CPU cycles a sector takes at double speed (`150` a second): the game's
+/// driver `FUN_8003DAA8` issues `CdlSetmode` `0xA0` ahead of every read.
+pub const PCSX_READ_SECTOR_CYCLES: u64 = CPU_HZ / 150;
+
+/// CPU cycles from the last sector to the driver state `6` the poll
+/// `FUN_8003DE7C(1)` reads as idle: the `CdlPause` the last sector's
+/// interrupt issues, and its completion.
+pub const PCSX_READ_PAUSE_CYCLES: u64 = 16_000;
+
+/// CPU cycles a vsync spans on PCSX-Redux (`60` Hz).
+pub const PCSX_VSYNC_CYCLES: u64 = CPU_HZ / 60;
+
+/// CPU cycles a data read of `sectors` runs on PCSX-Redux, from the
+/// `CdlReadN` to the poll's idle: the first sector's latency
+/// ([`PCSX_READ_FIRST_SECTOR_CYCLES`]), the rest at double speed and the
+/// pause. The field's chunk stream reads the same drive on the same law.
+pub const fn pcsx_read_cycles(sectors: u32) -> u64 {
+    if sectors == 0 {
+        return 0;
+    }
+    PCSX_READ_FIRST_SECTOR_CYCLES
+        + (sectors as u64 - 1) * PCSX_READ_SECTOR_CYCLES
+        + PCSX_READ_PAUSE_CYCLES
+}
+
 /// `CdSync`'s answer for a command that has completed (`CdlComplete`).
 pub const CD_SYNC_COMPLETE: u32 = 2;
 /// `CdSync`'s answer while the command is still running (`CdlNoIntr`).

@@ -672,6 +672,17 @@ impl World {
         ) {
             return;
         }
+        // The touch hold the last shown text left: the controller skips the
+        // probe while `*(DAT_801C6EA4) + 0x62` is up (`lbu` / `bne` at
+        // `0x801D07EC..0x801D07FC`). After a talk's last page that is 32
+        // vsyncs, so a mashed Cross does not reopen the talk on the talker's
+        // first turn back (`town01_npc16_dialogue_first_page`, Cross every
+        // 8 vsyncs: retail closes at vsync `111` and reopens at `143`).
+        //
+        // REF: FUN_801D01B0 (`0x801D07EC..0x801D07FC`)
+        if self.dialog.touch_hold != 0 {
+            return;
+        }
         // Retail geometry: a single facing-indexed compass probe 64 units
         // ahead, box-tested against every actor of the list, the touch
         // posted on the last one it boxed ([`Self::field_interact_target`]).

@@ -188,7 +188,12 @@ pub(super) fn open_pause_menu(session: &mut NativeSession) {
 /// offer: Koru (`nilboa`) was met with Noa at 8 HP and a bag of Blooms.
 pub(super) fn wait_out_pad_hold(session: &mut NativeSession) {
     for _ in 0..0x40 {
-        if session.host.world.field_warp_words().1 == 0 {
+        // The touch hold the last shown text left (`*(DAT_801C6EA4) +
+        // 0x62`) keeps the talk probe off past the pad hold: a player who
+        // presses again inside it talks to no one, so the hand waits it out
+        // as well.
+        if session.host.world.field_warp_words().1 == 0 && session.host.world.dialog.touch_hold == 0
+        {
             break;
         }
         session.host_pad(0);

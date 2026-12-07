@@ -1176,7 +1176,7 @@ instrument produced them.
 | [`autorun_entrance_film.lua`](../../scripts/pcsx-redux/autorun_entrance_film.lua) | Player seat and engaged bit, scene label, game mode, the streaming actor's countdown, the colour tween's slot and the displayed frame's mean brightness once a vsync under a pad schedule; the retail side of the [overworld crossing timeline](../subsystems/world-map.md#the-crossing-frame) | `LEGAIA_PAD_SCRIPT="A-B:BTN"` |
 | [`autorun_camera_glide_film.lua`](../../scripts/pcsx-redux/autorun_camera_glide_film.lua) | The ten field camera globals, the frame step and the op-`0x45` mover's progress, duration and curve once a vsync, plus the mover node and its `(start, end)` pair block the first vsync one is live; the retail side of a [scripted glide](../subsystems/cutscene.md#the-smooth-camera-enhancement) | `LEGAIA_FRAMES` |
 | [`autorun_actor_angle_writers.lua`](../../scripts/pcsx-redux/autorun_actor_angle_writers.lua) | Every store to chosen field actors' `+0x24` / `+0x28` angle words with `pc` / `ra`, and both words once a vsync: which writer an angle draws when two share it ([`4C 43` / `4C 44`](../subsystems/script-vm-menuctrl.md)) | `LEGAIA_ACTOR_IDS` (actor `+0x50` ids) |
-| [`autorun_field_rand_callers.lua`](../../scripts/pcsx-redux/autorun_field_rand_callers.lua) | The `rand()` thunk's calls by return address and the fog pool, once a vsync on an idle field state: which consumer a [walk film](walk-film.md#where-a-film-parts) parts on. Exec breakpoint, so not for `--fast` | `LEGAIA_FRAMES` |
+| [`autorun_field_rand_callers.lua`](../../scripts/pcsx-redux/autorun_field_rand_callers.lua) | The `rand()` thunk's calls by return address and the fog pool, once a vsync on an idle field state: which consumer a [walk film](walk-film.md#where-a-film-parts) parts on. `LEGAIA_CTX_LOG=1` adds every actor context a vsync, `LEGAIA_CTX_PASS=1` the same keyed by game frame ([below](#pass-keyed-contexts)). Exec breakpoint, so not for `--fast` | `LEGAIA_FRAMES`, `LEGAIA_PAD_SCRIPT` |
 | [`autorun_field_frame_profile.lua`](../../scripts/pcsx-redux/autorun_field_frame_profile.lua) | CPU cycles inside each of a list of routines (entry to return, inclusive) beside the pacer's newest frame time, once a vsync on an idle field state: where a field frame's time goes ([engine](../subsystems/engine.md#where-a-field-frames-time-goes)). Exec breakpoint, so not for `--fast` | `LEGAIA_FRAMES`, `LEGAIA_PROFILE_FUNCS` |
 | [`autorun_field_walk_film.lua`](../../scripts/pcsx-redux/autorun_field_walk_film.lua) | Player, follow camera, staging descriptor, the frame pacer's ring cursor, newest frame time and step, and every field-ticked placement once a vsync under a pad schedule; the retail side of the [walk film](walk-film.md) | `LEGAIA_PAD_SCRIPT="A-B:BTN"` |
 | [`autorun_gate_replay.lua`](../../scripts/pcsx-redux/autorun_gate_replay.lua) | An engine run's pad replayed beat by beat, each beat resynchronised at its closing state gate; beat table, per-vsync rows and every synthetic press. Driver [`gate-replay.py`](gate-replay.md). |
@@ -2188,6 +2188,18 @@ When the probe surfaces a useful signal, commit the Lua file under
 `scripts/pcsx-redux/` and update the catalogue table above. The CSV
 output itself is gitignored - it's a per-run artifact, not a
 project state.
+
+<a id="pass-keyed-contexts"></a>
+### Pass-keyed contexts
+
+A per-vsync sample can land inside a game frame whose work spans the interrupt, so
+`contexts.csv` can show a record half-way through a slice: `edson` `P2[0]`'s release reads as
+two passes one vsync apart. `LEGAIA_CTX_PASS=1` writes `passes.csv` from an exec breakpoint on
+the actor walk `FUN_8002519C` entered with list `0`'s head node (`*0x8007C34C`): every node of
+every list as that frame's walk starts, keyed `vsync.pass`, with its `+0x9C` cursor (a camera
+mover's progress, an arc helper's) and the frame step `DAT_1F800393`. It dates a record's
+release against the camera mover's last step
+([cutscene](../subsystems/cutscene.md#timeline-execution-engine-port)).
 
 ## See also
 

@@ -180,7 +180,17 @@ filmed from `shop_items_root_retock_retail` with Circle, the windows are out
 at vsync `26` and the field starts to lift at `109`; the retail-faithful port
 stands on `Closing` for `SHOP_LOAD_HOLD_CLOSE` more ticks and lifts on the
 same vsync. The field's lifting ramp itself is not reproduced (the port's
-field returns at once). The slides are stepped on the tick after the fade ends, so the
+field returns at once). The field runs before the lift: the reload is two
+reads (`FUN_8003E800` from `0x8003EC40` and `0x8003ECE8`, `74` and `5`
+sectors, each issued the frame after the last one's poll reads it done), and
+the game is in mode `3` two vsyncs after the second with the screen still
+black. Filmed with Circle, `shop_items_root_retock_retail` issues them at
+vsyncs `29` and `73` and draws its first field frame at `93`, and
+`shop_arms_root_retock_retail` (the `shop_leave` film) at `59`, `103` and
+`123`. Once `SHOP_LOAD_HOLD_CLOSE` runs out the port's field ticks under the
+black through the menu's `Closing` / `Deactivate` beats
+(`MenuRuntime::field_resumed_under_close`, `covers_field` still up), and
+`shop_leave`'s wanderers draw from vsync `123` on both sides. The slides are stepped on the tick after the fade ends, so the
 first window frame is already one step in from the park edge; no frame shows
 the set at home before it slides.
 

@@ -130,18 +130,32 @@ pub const BATTLE_SHIFT_DEFAULT: u32 = 2;
 pub const GPU_MAX_SPAN: [f32; 2] = [1023.0, 511.0];
 
 /// One corner's GTE screen offset from the projection centre, from its clip
-/// coordinates: `RTPS` divides by `SZ` saturated to `0..` with its quotient
-/// saturated at `0x1FFFF` (`H / SZ` capped at `2`, so a corner at or behind
-/// the eye lands at twice its eye-space offset), and `SX` / `SY` saturate to
-/// `-0x400..=0x3FF` around the centre. `half` is the logical screen's half
+/// coordinates, as the `SXY` the GPU receives: `RTPS` saturates `IR1` /
+/// `IR2` to `-0x8000..=0x7FFF` and divides by `SZ` saturated to
+/// `0..=0xFFFF` with its quotient saturated at `0x1FFFF` (`H / SZ` capped at
+/// `2`, so a corner at or behind the eye lands at twice its eye-space
+/// offset), and `SX` / `SY` saturate to `-0x400..=0x3FF` around the centre
+/// ([`gte_saturated_clip`]'s limits). `half` is the logical screen's half
 /// extent (`[160, 120]`); `sz_per_w` and `h` as in [`shader_params`].
+///
+/// The polygon-size limit reads these saturated corners, not the eye-space
+/// projection: `vozz`'s backdrop trunks stand `10349` units tall, so on the
+/// Thunder Break close-up a trunk top's `IR2` reads `-40216` unsaturated and
+/// its `SY` would sit at `-398`, `527` rows over its foot. The GTE writes
+/// `-0x8000`, the corner lands at `-303`, and the GPU draws the trunk
+/// (`battle_vozz_viguro_thunder_break_mid_cast`'s older table holds it at
+/// `-280..128`).
 pub fn gte_screen_offset(clip: [f32; 4], sz_per_w: f32, h: f32, half: [f32; 2]) -> [f32; 2] {
-    let sz = (clip[3] * sz_per_w).max(0.0);
+    let bias = legaia_engine_camera::projection::GTE_OFY_NDC_BIAS;
+    let w = clip[3];
+    // GTE units: `IR1 = S * Ex`, `IR2 = S * Ey` (Y down), `SZ = S * Ez`.
+    let ir_x = (clip[0] * half[0] * sz_per_w / h).clamp(-32768.0, 32767.0);
+    let ir_y = (-(clip[1] - bias * w) * half[1] * sz_per_w / h).clamp(-32768.0, 32767.0);
+    let sz = (w * sz_per_w).clamp(0.0, 65535.0);
     let d = sz.max(h * 0.5);
-    // Clip `y` is up; `SY` saturates on the screen's own Y-down axis.
-    let off = [0, 1].map(|i| clip[i] * half[i] * sz_per_w / d);
-    let sx = (half[0] + off[0]).clamp(-1024.0, 1023.0);
-    let sy = (half[1] - off[1]).clamp(-1024.0, 1023.0);
+    let ofy = half[1] - bias * half[1];
+    let sx = (half[0] + h * ir_x / d).clamp(-1024.0, 1023.0);
+    let sy = (ofy + h * ir_y / d).clamp(-1024.0, 1023.0);
     [sx - half[0], half[1] - sy]
 }
 
@@ -655,6 +669,30 @@ mod tests {
     /// under `H = 256` on the 320 x 240 screen.
     fn clip(x: f32, y: f32, z: f32) -> [f32; 4] {
         [x * 256.0 / 160.0, y * 256.0 / 120.0, 0.0, z]
+    }
+
+    /// `vozz`'s backdrop trunk on the Thunder Break close-up: its top
+    /// corners stand `40 216` units over the eye, past `IR2`'s `-0x8000`, so
+    /// the GTE writes them `303` rows up rather than `398`, and the trunk's
+    /// `432` rows pass the GPU's limit where the unsaturated `527` did not.
+    #[test]
+    fn the_span_limit_reads_the_gte_saturated_corners() {
+        let bias = legaia_engine_camera::projection::GTE_OFY_NDC_BIAS;
+        // Eye space `(Ex, Ey)` (Y down) at depth `Ez`, battle `H = 256`.
+        let eye = |ex: f32, ey: f32, ez: f32| {
+            [ex * 256.0 / 160.0, -ey * 256.0 / 120.0 + bias * ez, 0.0, ez]
+        };
+        let top = eye(-1700.0, -40216.0, 20500.0);
+        let foot = eye(-1700.0, 1179.0, 20000.0);
+        let foot_r = eye(-1500.0, 1175.0, 20050.0);
+        let sy = |c: [f32; 4]| 120.0 - gte_screen_offset(c, 1.0, 256.0, [160.0, 120.0])[1];
+        assert!(
+            (sy(top) - (114.0 - 256.0 * 32768.0 / 20500.0)).abs() < 0.5,
+            "{}",
+            sy(top)
+        );
+        assert!((sy(foot) - (114.0 + 256.0 * 1179.0 / 20000.0)).abs() < 0.5);
+        assert!(!gpu_span_rejected([top, foot, foot_r], 1.0, 256.0));
     }
 
     #[test]

@@ -1230,7 +1230,11 @@ impl PlayWindowApp {
                 tick
             }
             None if rec.begin_on_run => {
-                if st != 0x65 {
+                // A run the roll refused (`0x65` with the could-not-escape
+                // outcome, `ctx + 0x189`) heads back to the round; the drive
+                // taps Run again. The roll's two `rand()` draws are the
+                // stream's, which the replay does not carry to retail's.
+                if st != 0x65 || w.battle_ctx.absorbed_seru == 0 {
                     return;
                 }
                 eprintln!("cast sequence: granted flee at tick {tick}");
@@ -1667,7 +1671,7 @@ impl PlayWindowApp {
         }
         // `LEGAIA_DIAG_CAST_BODIES=1`: `bodies.csv`, every battle body a tick
         // (tick, seat, monster flag, drawn, triangles, raw position, radius,
-        // HP): what a frame-cost term reads of the shot beside `cam.csv`'s
+        // HP, view depth, near-reject verdict): what a frame-cost term reads of the shot beside `cam.csv`'s
         // pose and `LEGAIA_DIAG_GPU_COST`'s linked polygons.
         if std::env::var_os("LEGAIA_DIAG_CAST_BODIES").is_some() {
             use std::io::Write as _;
@@ -1697,9 +1701,21 @@ impl PlayWindowApp {
                                 .sum()
                         }),
                     };
+                    // Last, the node's view depth under this tick's pose and
+                    // whether the dispatcher's near reject lets it draw.
+                    let pose = w.battle_cam_pose();
+                    let view_z = legaia_engine_camera::projection::battle_view_depth(
+                        &pose,
+                        legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+                        [
+                            f32::from(a.move_state.world_x),
+                            f32::from(a.move_state.world_y),
+                            f32::from(a.move_state.world_z),
+                        ],
+                    ) as i32;
                     let _ = writeln!(
                         f,
-                        "{tick},{i},{},{},{tris},{},{},{},{},{}",
+                        "{tick},{i},{},{},{tris},{},{},{},{},{},{view_z},{}",
                         u8::from(a.battle_monster_id.is_some()),
                         u8::from(drawn),
                         a.move_state.world_x,
@@ -1707,6 +1723,7 @@ impl PlayWindowApp {
                         a.move_state.world_z,
                         a.battle.render_radius.unwrap_or(-1),
                         a.battle.hp,
+                        u8::from(w.battle_body_dispatched(i, &pose)),
                     );
                 }
             }
@@ -1746,6 +1763,38 @@ impl PlayWindowApp {
                     c.anim_id,
                 );
             }
+        }
+        // And `creature_tint.csv`: the summon creature's tint words each
+        // tick - its colour word `+0x04`, render flag `+0x21C`, the tint
+        // pass's `+0x74` / `+0x78` and whether the draw takes that cue - the
+        // engine half of the probe's `tint.csv` seat 7 beside a RAM image's
+        // node words.
+        if std::env::var_os("LEGAIA_DIAG_CAST_PARTS").is_some()
+            && let Some(slot) = w.casting.summon_actor_slot.map(usize::from)
+            && let Some(a) = w.actors.get(slot)
+            && let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(rec.dir.join("creature_tint.csv"))
+        {
+            let pose = w.battle_draw_pose();
+            let plan = w.battle_actor_draw_plan(
+                slot,
+                Some(&pose),
+                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+                self.battle_stage_outdoor,
+            );
+            let _ = writeln!(
+                f,
+                "{tick},{:#010x},{},{:#08x},{:#06x},{},{}",
+                a.battle.render_color,
+                a.battle.render_flag,
+                plan.as_ref().map_or(0, |p| p.tint.colour),
+                plan.as_ref().map_or(0, |p| p.tint.weight),
+                plan.as_ref()
+                    .is_some_and(|p| p.tint_cue_applies(a.battle.render_flag)),
+                plan.as_ref().map_or(0, |p| p.view_z),
+            );
         }
         // And `pose.csv`: the summon creature's playing pose each tick - its
         // cursor, live pair, facing and every stream part's translation, the
@@ -2266,7 +2315,7 @@ impl PlayWindowApp {
             .map_or(self.tick_no, |(first, _)| first);
         if let Some(want) = base
             .checked_sub(sc.display_lag)
-            .filter(|&t| t >= since + pass || sc.retake_shot_only || sc.retake_across_entry)
+            .filter(|&t| t >= since || sc.retake_shot_only || sc.retake_across_entry)
         {
             // A magic-band shot the camera armed after the retake's tick
             // framed none of the frames before it: the retake draws the

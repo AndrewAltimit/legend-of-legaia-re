@@ -820,7 +820,21 @@ engine verdict:
   integer fog kernel reproduces that table's packets corner for corner and no
   other roll-back comes close, `fog_table_passes_capture_disc`), and the frame on
   screen is the table before it. The seat had rewound three passes on both,
-  one too many on a PCSX-Redux state. And a sheet stands against the camera's eased vertical offset
+  one too many on a PCSX-Redux state saved ahead of its frame's walk. A state
+  saved after the walk holds a pass more: the pacer `FUN_80016B6C` puts the
+  display on the page the previous `DrawOTag` drew and then draws the frame's
+  table into the other (`PutDispEnv` at `0x80017230`, `DrawOTag` at
+  `0x80017288`), so the screen is the table two frame ends back whenever the
+  save fell, and the table the CPU is building (scratchpad `0x1F8003F4`,
+  `retail_frame_table`) says which case it is: holding fog sheets, the walk
+  has run and the screen stands three passes back; holding none, two
+  (`retail_fog_displayed`). `nilboa2_field_door_hop` is the first kind - its
+  RAM holds both tables, the pool rolled back one and two passes, its back
+  page rasterises the second and its displayed page is the pool three back -
+  and reads `.999` (from `.997`); `concnow_field_door_hop` reads `1.000`.
+  A sheet the newest table draws over a primitive the screen does not is
+  this lag, not a draw-order law: `nilboa2`'s sheet over the cliff triangle
+  stands one pass newer than the displayed page. And a sheet stands against the camera's eased vertical offset
   `_DAT_8007BCAC` (`FUN_8003F3FC` at `0x8003F448`), a clock of the footing the
   player walked, which the child seats beside them (`LEGAIA_SEAT_FOG_OFFSET`).
   `concnow_field_door_hop`'s word reads `163` to the engine's `233`: every sheet
@@ -1678,7 +1692,7 @@ for a reason that is not a port defect:
 | Step | What is taken from the capture | Engine side / knob |
 |---|---|---|
 | [Enter the fight](#seeding-the-fight) | formation cell, present party, stage variant, keep-object-1 byte | `World::force_encounter`, `LEGAIA_BATTLE_STAGE=variant,keep` |
-| Hold a rolling HP readout | a prompt capture's party readout `+0x172` and bar-step accumulator `+0x10`, where they stand off the live HP | stood on at the capture tick, `LEGAIA_BATTLE_READOUT=slot:word:acc` |
+| [Hold a rolling HP readout](#a-rolling-readout-on-the-displayed-frame) | a prompt capture's party readout `+0x172` and bar-step accumulator `+0x10`, where they stand off the live HP | walked back to the displayed frame and stood on at the capture tick, `LEGAIA_BATTLE_READOUT=slot:word:acc` |
 | [Seat the capture's order](#the-seat-order-is-the-captures) | formation cells `0x8007BD0C[0..4]` as battle init left them | `EncounterState::seat_pin`, `LEGAIA_BATTLE_SEATS` |
 | [Pin the stream](#the-stream-at-the-entry) | nothing - the capture holds the stream at the capture, not at the entry | `LEGAIA_BATTLE_RNG_SEED`, `BATTLE_RNG_SEEDS`, `EncounterState::rng_hold` |
 | [Match the image child](#the-image-child-plays-the-same-fight) | - | `LEGAIA_BATTLE_SETTLE`, `LEGAIA_BATTLE_BARS`, `BootSession::fog_render_tick` |
@@ -1694,6 +1708,21 @@ for a reason that is not a port defect:
 | [Hold the last actor's shot](#the-shot-an-earlier-actor-left) | seat `ctx[+0x13]`, its category, target, style `ctx[+0xD]`, depth `ctx[+0x6D0]` | `RetailBattle::prior_framing`, `World::seat_prior_action_framing` |
 | [Take back rewards](#rewards-already-granted) | EXP share `gp+0xA04`, stat window, banner element `ctx[+0x26]` | `ungrant_results_rewards`, `ungrant_magic_level_up` |
 | [Place the phase](#placing-the-phase) | command-flow byte `ctx[+0x06]`, cursor `ctx[+0x07]`, seat `ctx[+0x13]` | `SeedPlan` |
+
+### A rolling readout on the displayed frame
+
+The bar step `FUN_80047430` moves a quarter of the accumulator `+0x10`,
+rounded away from zero, off both the readout `+0x172` and the accumulator
+each pass, so `+0x172 - +0x10` stays fixed through a roll and the roll walks
+back exactly: each earlier accumulator is the `a` with `a - q(a)` equal to
+the later one (of two such, the smaller). The frame on screen is the
+double buffer's two passes older than the RAM, and the seat lands ahead of
+the capture tick's own pass, which steps the bar once more before the frame
+is drawn, so the image child seats the readout three steps back
+(`battle_run::displayed_readout`). `battle_menu_rugi_barra_retail` holds
+Vahn's readout at `1604` with the accumulator at `-10`; its frame draws
+`1595`, the RAM's roll two steps back (`1595, -19` -> `1600, -14` ->
+`1604, -10`), where the readout stood on the RAM's words drew `1607`.
 
 ### Seeding the fight
 
@@ -1984,9 +2013,8 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   every combatant since that frame was built, and the image child stands
   them on the ring's slot instead (`RetailBattle::engine_image_ground_snaps`;
   `super_queue_replace_*` `.938` to `.996`). Elsewhere the RAM's pair
-  stands for a body carried by its own clip's root motion, which the
-  replay poses at the displayed tick: `battle_melee_hit_spark`'s Vahn reads
-  better on it. A struck monster stood on its body pair (reaction clip
+  stands, except for the acting party seat in the strike loop
+  (below). A struck monster stood on its body pair (reaction clip
   `2..=5` / `0x0B`, not the acting seat) is the exception. The hit's push
   carries it and its pose centroid holds across the two frames, so it
   stands on the RAM's body pair moved by the ring's delta. That
@@ -2007,6 +2035,18 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   cursor `144` on `(12, -217)`, while the RAM holds the `0x0E` commit on
   `(3, -154)` (`image` `.922` to `.953`). Stood there before the alignment,
   the body moved the framing too (`.870`).
+- **A swing that moved the seat inside the lag.** The strike loop and the
+  hit move the acting party seat on one swing as well, with no commit in
+  the window: the clip-end root step (`FUN_80047430`, `0x80047950` /
+  `0x80047A68`) reads the entry's `+0xE`, `0` on the swings and arts these
+  captures play, so nothing the replay poses moves the pair. Wherever the
+  ring's displayed pair differs from the live one, the image child stands
+  the seat there the same way. `battle_ropeway_party_vahn_slash_kick_mid`'s
+  Vahn backs off his struck target `(111, -285)` -> `(119, -303)` ->
+  `(122, -310)` on one `0x0F` swing (`image` `.975` to `.999`);
+  `battle_melee_hit_spark`'s follows Gimard `+5` a frame on Somersault
+  (`.959` to `.977`), and `battle_vahn_tri_somersault_super` reads `.987`
+  to `.997`.
 - **A monster strike that moved inside the lag on the clip it showed.** A
   monster in the strike loop whose displayed clip is the RAM's (no commit
   in the window, not a walk on the clock) but whose live pair the ring
@@ -2482,9 +2522,14 @@ So on a pad-driven capture of a **party** seat, every other living combatant
 whose key the capture holds spent has its engine key zeroed on the first
 battle tick (`RetailBattle::engine_init_keys` over
 `RetailBattle::engine_spent_keys`; the `:k` tail of a `LEGAIA_BATTLE_BARS`
-entry carries it to the image child, and `apply_bar_seeds` sets `init_key`). The setup seeder has drawn by then, so
-the stream is unchanged; the capture's seat keeps the key it rolled and the
-round is its own. Six captures move, none down:
+entry carries it to the image child, and `apply_bar_seeds` sets `init_key`). The seeder runs at the round start, behind the
+opening's passes ([the opening's rand order](../reference/open-rev-eng-threads.md#the-battle-openings-rand-order)), so the
+first battle tick lands ahead of it with no key rolled: `apply_bar_seeds` rolls them there
+(`World::seed_battle_initiative`) before zeroing the spent ones, and the round start then finds a key live and rolls
+none. Zeroed onto unrolled keys instead, every key read spent, the round start rolled them all, and a member that had
+already acted struck first: `battle_garmel_party_gala_flying_knee_mid` reached its gate rounds later on another target
+on every stream of the list (`camera` `.71`). The capture's seat keeps the key it rolled and the round is its own. Six
+captures move, none down:
 
 | State | `camera` | `image` |
 |---|---|---|
@@ -2926,9 +2971,16 @@ capture's pool exactly at vsync `325` and its displayed frame to an MAE of
 drew the previous pass's ten children, not those of the pass two back that
 six sweeps of rewind had approximated. Seated at the film's own pools, the
 previous pass scores `.873`, the RAM's `.805`, two passes back `.806`; the reader lands the previous pass (`.872`, against `.838` on the rewound pass). Two of that pass's
-children (slots 8 and 9) retire before the RAM's pass and are not recovered:
-an after-flip state's older table is already cleared for the next pass, so
-nothing in RAM says when a dead slot retired. They are worth `.001`. What
+children (slots 8 and 9) retire before the RAM's pass. An after-flip state's
+older table is already cleared for the next pass, so no table says when a dead
+slot retired; the batch's spawn clock does (`cadence_retired_children`). The
+walker's child tick run forward from the seed sweep (frame 0, one decrement
+into its first hold) dates every live puff: `19, 15, 11, 7, 3` sweeps, a pair
+each, one four-sweep pass apart. The dead pair is the next pass older, `23`,
+retired by the RAM's pass and on frame 6 four sweeps back, the far end of the
+cloud: seated, `image` `.958` to `.989`. The rule wants evenly stepped live
+ages (three at least), no more dead slots on the batch than the oldest live
+group, a dead age that has retired, and children that do not move. What
 remains on the frame is the creature and camera, which the image gate still
 places two passes back - correctly, since its logic words are a pass
 further on ([below](#the-double-buffers-phase-is-a-draw-tick-phase)).
@@ -5220,6 +5272,51 @@ it, the child also writes that family's triangles one per line
 (`<path>.tris`: draw index, screen corners, clip `w`, mesh-space corners), the per-packet level
 to match against the display list's corners when a family's count parts.
 
+#### A battle frame primitive by primitive
+
+The draw census leaves the battle's draws out; a battle residual usually lives
+one level below a family anyway, in where one primitive lands or which bucket
+it links at. With `LEGAIA_DIAG_BATTLE_PRIMS=<path>` set, `play-window` keeps
+the CPU copy of every upload (`Renderer::set_keep_cpu_meshes`) and writes each
+battle frame as one JSON line per primitive (`legaia_engine_system::prim_census`):
+every mesh draw of the frame (the backdrop, tagged `stage`; the ground grid,
+bodies and ghosts, `scene`; effect parts and pool billboards, `fx`) through its
+own view-projection and NCLIP word, a split quad folded back into one
+four-corner packet, then every screen primitive (weapon-trail bands, ribbons,
+the Theeder fan). A line gives the packet kind (`GT4s` is a semi-transparent
+Gouraud textured quad), CLUT, tpage, screen corners, first colour, the draw and
+primitive index, and the entry it links at: `AVSZ3` / `AVSZ4` put a battle
+primitive at its corners' mean `SZ / 16`, which the census takes as clip `w`
+(each corner saturated at `0`), with the draw's `DRAW_ORDER_*` word beside it
+for a draw linked by another rule. The first line is the tick. The variable
+reaches the child from the parent's environment, so a run is
+
+```
+LEGAIA_RC_CHILD_LOG=1 LEGAIA_DIAG_BATTLE_PRIMS=/tmp/f.jsonl \
+    scripts/ci/retail-compare.py --images --filter =LABEL --jobs 1
+scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list
+```
+
+and a kept `cmd.sh` re-runs with the variable on its line. The script walks
+both double-buffer records of the state's RAM (`0x8007BF30`, the walk
+`ot-raster.py` draws) and keeps the one more of whose packets pair. Packets
+pair inside a family (`(CLUT, tpage)`, or kind and ABR for an untextured one)
+by nearest corners, after the frame's median offset; per family the report
+gives both counts, the pairs' offset and bucket difference, and the packets
+missing (retail only), extra (engine only) or moved past `--moved` pixels, each
+with its draw and primitive index.
+
+The state's two tables are the RAM's frame and the one before it, not the
+frame on screen: a drive's displayed frame is `2 * step` vsyncs older
+([below](#a-drives-frame-is-the-one-the-display-showed)), and neither table
+holds it any more. So the census is read against the tables on the engine's
+own copies of those frames - the kept `cmd.sh` with `LEGAIA_DIAG_CAPTURE_TICK`
+moved `step` and `2 * step` ticks past the capture tick. On those frames the
+census's bucket is retail's to the entry. On `battle_rugi_rogue_element_change_mid_cast`
+the two frames match the two tables cone for cone, which is what put the
+still's residual in the cones' yaw clock
+([cast-module](../subsystems/cast-module.md#prot-0964-element-change-rogue-wind--thunder--flame)).
+
 A battle frame's residual is read against the state the child captured, not
 the one the headless seed scored. `LEGAIA_DIAG_CAPTURE_STATE=1` in a kept
 `cmd.sh` prints it on the screenshot frame: the action state, the
@@ -5292,10 +5389,12 @@ rest keep the gate's own frame:
 
 | Gate | Why it keeps the RAM's frame |
 |---|---|
-| under `lag` ticks into its state, or a retake landing on the state's first pass (which still draws the state before it) | the displayed frame belongs to the state before, which the drive reaches on its own clock; taken back across the entry the `super_queue_*` captures read `0.327` against `0.654` at the gate, and a party seat's first strike-loop pass (`battle_garmel_party_noa_lizard_tail_open`) read `.615` on the approach's last frame against `.940` at the gate |
+| under `lag` ticks into its state | the displayed frame belongs to the state before, which the drive reaches on its own clock; taken back across the entry the `super_queue_*` captures read `0.327` against `0.654` at the gate |
 | a monster's clip age, the same shot | Tail Fire's hit rays run on the engine's own clock ([above](#the-frames-either-side-of-a-gated-capture)); retaken, both `battle_gimard_tail_fire_*` frames read lower, and the monster strikes split both ways (`battle_jouind_gilium_lv3_strike` `.953` retaken against `.850`, `battle_vozz_gizam_strike` `.921` against `.964`) |
 | `Landed` | retail sat on the CD wait with its glide long landed, and the engine's gate is the tick its own glide lands: the frames before it are mid-glide (`evil_medallion_rage_battle` `0.395` retaken against `0.913`) |
 | `DoneHold` | the Done band's captures part on where the replay left the bodies (`noa_levelup_fight_pre` reads lower retaken) |
+
+A retake that lands on the state's first pass is taken. The frame driver flips the state byte ahead of the node ticks in the same pass, so that pass draws the state's own clip, its keyframe 0 where the pass committed it ([battle-actor-rendering](../subsystems/battle-actor-rendering.md#the-commits-clip-tag-ladder)). The rule that kept the gate's frame there was read off a replay whose idle commit drew the walk's advanced pose: a party seat's first strike-loop pass (`battle_garmel_party_noa_lizard_tail_open`) read `.615` retaken against `.940` at the gate. With the idle commit drawing keyframe 0 the same retake reads `1.000`, `battle_jou_party_noa_dragon_fangs_super_open` `.970` to `.999`, and no battle state reads lower.
 
 The retake is counted in the child's ticks, and with the child in step with
 the seed ([above](#the-image-child-plays-the-same-fight)) those are the
@@ -5316,8 +5415,18 @@ a pass and the re-arm sets `ceil((gap + frame_step * increment) / 0xC)`
 ([battle-stage-camera](../subsystems/battle-stage-camera.md#the-tween-is-an-ease-out)),
 so the pass before stood one step back and each earlier one
 `gap / (0xC - frame_step)` further again (`displayed_cam_live`, the divisor
-read off the table's largest increment). The child aligns its glide to that
-pose rather than the RAM's. On `nivora_duel_mid_blazing_slash` the case-6
+read off the table's largest increment). That read is held to the divisors
+whose `ceil(before / d)` is the increment the table holds, since a rounded
+quotient can name one the walker could not have used:
+`battle_map03_speed_wolf_terror_scream_mid_cast`'s yaw stood `217` off on
+increment `19` at step `3`, only `0xC` stores `19` there, and the rounded `11`
+walked the oldest pass back `3 * 28` where retail's frame stands `3 * 25` back
+(`image` `.985` to `1.000`). `battle_map02_wolf_terror_scream_mid_cast`, the
+same move, stands past that walk back: its frame reads best `6` yaw units
+further round, as if the pass before chased an endpoint `10` to `22` units
+further than the counter's drift puts it. The walker tasks name it (yaw
+`3464`, the eye and focus a pass further back too: `.986` to `1.000`;
+[the walker tasks](#the-walker-tasks-name-the-root)). The child aligns its glide to that pose rather than the RAM's. On `nivora_duel_mid_blazing_slash` the case-6
 yaw still has `589` to go: two passes back the camera stands some `250`
 units round, the far ice crystals swing across the screen while the two
 duellists hold still, and the frame read `0.611` against retail's with the
@@ -5382,9 +5491,11 @@ stays out.
 d)` with `step * inc` taken out of the gap, and the gap `w` the pass left admits
 every `inc` in `ceil(w / (d - step)) ..= floor((w + d - 1) / (d - step))`. On the
 oldest pass of a two-pass walk that range often holds two, each an exact
-predecessor, and nothing the state holds parts them: the older ordering table
+predecessor, and nothing the table holds parts them: the older ordering table
 fits the pose one pass back, the tween table holds only the RAM's pass, and no
-floor packet of the displayed frame survives in either primitive pool.
+floor packet of the displayed frame survives in either primitive pool. The
+actor pool does ([below](#the-walker-tasks-name-the-root)), and the pick
+here stands only where its tasks do not chain.
 `battle_rugi_caruban_2_fire_breath_mid_cast`'s yaw admits `3562` (the walk's
 lower root) or `3565`, its pitch `22` or `19`. The image child replays the cast
 forward anyway, so it picks: the parent hands it the upper root and the RAM's
@@ -5409,6 +5520,62 @@ lower on it (`.998` to `.997`, `.999` to `.998`). The one still that reads highe
 on its upper eye and focus roots, `battle_nilboa_aluru_v2_aluru_cannon_mid_cast`
 (`.982` to `.985`), has its replay land on the lower focus x exactly. Taking
 every upper root instead costs the two Caruban stills `.02` each.
+
+<a id="the-walker-tasks-name-the-root"></a>
+**The walker tasks name the root.** The pool keeps the passes the tween table
+forgets. Every arm spawns a fresh walker task and halts the last: the builder
+`FUN_801D829C` hands its table to `FUN_80021248` (`jal` at `0x801D84A8`), which
+sets the halt bit on the task `gp+0x750` names (`0x80021278..0x8002128C`),
+spawns a new one off the template at `0x8007071C` and copies the table's twenty
+halfwords to its `+0x80` and the table pointer to `+0x4C`. For the three
+angles it stores the remaining arc `|end - live|` (the short way) at `+0x24`,
+and it signs every increment by its direction (`0x80021318..0x8002144C`). The
+walker `FUN_8002149C` takes `|inc * step|` off an angle's arc each pass and
+lands the angle once the arc goes negative (`0x800214C0..0x80021534`). The
+actor-list walk `FUN_8002519C` marks a halted node `0x0200_0000` and tears it
+down the next pass, and the allocator `FUN_80020454` touches only the link
+words, so a dead task's table and arcs stay in its slot (pool base
+`0x8007C5AC`, stride `0xD8`) until the slot is handed out again.
+
+So a task's angle stood at `end - sign * arc` when it last ran, and
+`step * |inc|` further back before that pass. Chained from the live task (the
+unmarked one holding the RAM's table), the pass before ran the dead task whose
+angles stand where the live one set out from, at the step that makes them meet,
+and its increments step the eye and the focus back one more pass
+(`walker_tasks::displayed_raw_pose`). An angle a pass landed only bounds the
+task before it (within one step of the endpoint); where that leaves several
+steps the frame history's is taken, and of several tasks the one armed on the
+same divisor. The oldest pass's task may have lost its predecessor to a reused
+slot; its angles then come off its own arc on the history's step, whether or
+not that pass re-armed it, which covers the Done arm's held pass (case 7's
+stale increments). A word a pass may have landed on its endpoint is not named,
+and keeps the walk back's value. Where the chain holds it names the displayed
+pose outright: the roots, the endpoint shifts and drifts, and the image child's
+root pick stand aside. `LEGAIA_DIAG_S12_NO_WALKER_TASKS` turns it off.
+
+The chain lands on every value a sweep or a film pinned:
+`battle_kor_shade_strike` yaw `2548` (the walk back read `2539`, a sweep
+`2547..2549`), `battle_vozz_mushrin_strike` `700`, `battle_dohaty_dohati_strike`
+`2620`, `battle_noaru_slippery_v2_strike` `708`, `battle_geremi_ogre_strike`
+`189`, `battle_cave01_theeder_strike` focus z `-520`, and the filmed held pass of
+`koru_pre_*` to the unit (pitch `4058`, yaw `3598`, TR `(-113, 1280, 5995)`,
+focus z `-402`), where the walk back's lower root missed pitch and depth by
+three. On `battle_rugi_caruban_2_fire_breath_mid_cast` it names the walk's own
+roots (yaw `3562`, pitch `22`), not the replay's pick, and reads `.960` to
+`1.000`.
+
+Over the battle states it names a pose on most re-armed framings and moves the
+image on about a hundred: `battle_bubu2_spoon_white_shield_mid_cast` `.956` to
+`1.000` (TR z `410` nearer the endpoint than the capture band's walk back), `battle_kor_shade_strike` `.973` to `.998`,
+`battle_map02_wolf_terror_scream_mid_cast` `.986` to `1.000`, `koru_pre_*`
+`.991` to `1.000`, `battle_vozz_mushrin_strike` `.986` to `.992`, net about
+`+.4`. The frame's mean error falls on nearly every moved still. Two stills
+lose pixels within tolerance while their mean error falls:
+`battle_deene_ironman_jagged_earth_mid_cast` (`.999` to `.983`, mean error `8.9`
+to `8.2`) and `battle_deene_lapis_strike` (`.987` to `.978`, `8.6` to `5.7`);
+on both the backdrop lands and the residue left is on the bodies, which the
+walk back's camera had been covering. Grade `disassembly` for the tasks and
+the walker, `capture` for the sweeps and the film it meets.
 
 **Each pass on its own step.** The two passes the walk-back undoes need not
 share a step. The frame driver stores a duration of `0x2D0` hsyncs or more in
@@ -5753,8 +5920,16 @@ The turn on top of the drift is left out on a monster seat, because the rings do
 Taken one slot further for the heading the oldest pass's arm read, neither law predicts the yaw the displayed frame stands on. A sweep of that pass's endpoint shift reads best on `-16..-8` for `battle_vozz_mushrin_strike`, where the body-pair rebuild gives `+30` and the live-pair one `+62`. It reads best on `-12..-8` for `battle_stone_zenoir_v2_strike` (`+4` / `+30`), and on `0..8` for `battle_map02_wolf_strike` (`+0` / `+39`).
 Slot `3` there is the walk's record, stood up to `92` units from slot `2`, so it is not the live pair the arrival pass bore from. Applied as a party seat's turn is, the rebuild costs the strike set `.16` net (`battle_vozz_mushrin_strike` `.986` to `.901`). Grade `disassembly` for the store, `capture` for the sweeps.
 
+The two rows that read lowest disagree on which pass turned. `battle_kor_shade_strike` (a second swing, `ctx[+0x15] = 2`) walks back to yaw `2539` and a sweep reads `1.000` on `2547..2549`: on the walker's re-arm that is an endpoint `25..30` lower on the pass before the RAM's, a heading near `2190` read where the RAM's arm read `2165`. The body-pair store over every ring slot reads `2157..2165` and the live-pair one `2181..2185`, which lands on the two roots `2545` / `2548`. `battle_vozz_mushrin_strike` wants no turn on that arm: its sweep reads best on the upper root of the RAM's own heading. No single law over the rings fits both.
+The walker tasks name both frames without the heading: `battle_kor_shade_strike`'s pass before the RAM's ran a task that left the yaw at `2098` and set out from `2548`, and `battle_vozz_mushrin_strike`'s set out from `700` ([the walker tasks](#the-walker-tasks-name-the-root); `.973` to `.998`, `.986` to `.992`).
+Grade `capture`.
+
+The body's own heading follows the same two laws. A capture on the strike loop's first passes, its stream cursor `ctx[+0x15]` still `0`, shows a frame two passes back whose clip-record slot can still hold the monster's walk entry: that pass ran the approach, which bears off the target's **live** pair, and the RAM's heading is the loop's, off its **body** pair.
+The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off her live pair `(0, 0)` (`image` `.963` to `.997`);
+`battle_garmel_vera_v2_strike` `.985` to `1.000`, `battle_garmel_zeto_strike` and `battle_jou_mad_golem_forced_strike` `.990` to `1.000`, `battle_map02_death_wings_strike` `.994` to `1.000`. A later swing's walk entry is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading. Grade `disassembly` for the laws, `capture` for the slot.
+
 The strike loop re-arms case 7 on the walker's re-arm law every pass, as the magic band re-arms case `0xA`, so its oldest pass carries the second root to the image child too (`displayed_cam_live_alt`), and the child takes it only where its own forward replay lands there (`pick_displayed_roots`). A seated strike replay rarely walks retail's sweep: `battle_vozz_mushrin_strike`'s upper root is yaw `700`, where a sweep reads best, but its replay's gate stands `33` units off the RAM's and names neither root, and `battle_stone_zenoir_v2_strike`'s (`705`) lands three hundred units off both.
-`battle_nilboa_aluru_v2_strike` takes the upper pitch (`24` to `26`, `image` `.991` to `.994`), and no other state moves.
+`battle_nilboa_aluru_v2_strike` takes the upper pitch (`24` to `26`, `image` `.991` to `.994`), and no other state moves. Where the walker tasks chain, they name the root and no second root goes to the child.
 
 #### A shot that re-aims every pass
 
@@ -5923,11 +6098,39 @@ the pass `k - 1` back: Aluru Cannon's ring reads `4, 4, 4, 3`, and step `3` is
 the armed pass's, as the recording shows and as the pose's score peaks.
 
 The table's steps are unsigned. Pitch and TR y take the sign nearer case 6's
-endpoint. TR z comes from below and the focus from the bearing of the earlier
-actor this round that best fits the two focus steps, since case 6 walks off the
-framing of the action before; those signs are inference, measured on one
-capture. A round's first action walks off the far framing and keeps the
-yaw-only retake.
+endpoint. The focus takes the bearing of the earlier actor this round that best
+fits the two focus steps, since case 6 walks off the framing of the action
+before; that sign is inference. A round's first action walks off the far
+framing and keeps the yaw-only retake.
+
+TR z is read, not inferred. Case 6 reaches the shot's depth from whichever
+side the earlier framing left it, and the older ordering table drew the pass
+before the shot, so its floor quads say which: each sign's pass-before pose is
+scored against them (`camera_pool::older_ground_quads`, the same floor fit
+that confirms an arrival walk back's step), and the walk comes from below where no floor table names that pass
+(`RetailBattle::turning_tr_z_sign`). The two Aluru Cannon captures part on it.
+`battle_korb2_aluru_cannon_mid_cast`'s walk comes up from a party Spirit's
+depth, its older floor standing at TR z `4836` under the shot's `4915`.
+`battle_jou_aluru_v3_aluru_cannon_mid_cast`'s comes down from a far framing:
+TR z `5036`, focus `(-578, 793)`, every corner of that floor within a pixel.
+Walked back from below, its frame stood about `450` units of eye depth too
+near the caster, the floor's texture fell on other pixels everywhere, and the
+frame read `.948`; from above it reads `.993`.
+
+The walker tasks settle both captures without a root
+([the walker tasks](#the-walker-tasks-name-the-root)), and the retake returns
+their pose where they chain. The RAM's table is a cut (every increment the
+whole gap, `d = 1`), so it set out from where the case-6 task left the camera:
+korb2's yaw `3825` on increment `18`. That task walked seven vsyncs from where
+the task before it left the yaw (`3699`): `ceil(210 / 0xC) = 18` fits no
+other sum, so it walked the pass that armed it and the `0x2A` terminator pass
+after it, which arms nothing (`0x801E4774..0x801E479C`). Which of the two ran
+step `4` (both history entries read `0x2BC`, the clamp or a raw `700`) the
+case-6 endpoint says: the task armed on `3909`, and the counter less the
+caster's heading now reads `3919`, two drifts of `5`, so the terminator pass
+was step `4` and the displayed frame stands at yaw `3753`, focus x `496`
+(`.983` to `1.000`). On jou the same walk lands on yaw `15` (`.993` to
+`1.000`). Grade `disassembly` for the walk, `capture` for the drift.
 
 A monster's capture-band gate within the lag of the band's entry retakes the
 same way (`RetailBattle::retake_across_band_entry`,
@@ -5986,6 +6189,29 @@ its inputs are there, and the return state's exit pass re-arms nothing, so
 the step back is that table's last increment
 ([the Done arm's pass](#an-ease-out-camera-carries-its-history)); walked that way the
 four read `.904` / `.996` against the displayed buffer.
+
+Two things are left on the `koru_pre_*` frame, and neither is the camera's
+law. The backdrop pair's weight falls through the lag: Lightning Storm's latch
+`ctx[+0x243]` is down in the Done band, so the depth-cue pass takes `step << 6`
+off the weight each pass (`0x800506C4..0x80050714`), and the screen, two
+step-`3` passes back, drew `1280` where the RAM holds `896`. The child seats
+the weight the displayed frame drew (`RetailBattle::displayed_backdrop_cue`,
+`64` a vsync of the two lagging passes added back), and a sweep of the weight
+peaks there (`704` / `896` / `1088` / `1280` / `1472` read `.953` / `.976` /
+`.985` / `.991` / `.988`); the three stills read `.991`.
+
+The rest is which root the case-7 walk takes. Of the two increments
+`G - 6 * ceil(G / 12)` admits, the walk takes the smaller; on the upper root
+for pitch, yaw, depth and focus z the stills read `1.000` (mean error `10.3`
+to `4.7`), and the film's held pass (pitch `4058` on the table `{5, 0}`, depth
+`5995`) is that root, while its TR x `-113` is the lower one.
+`cort_evolved_card_pre_doomsday` reads best on the lower root of every
+component (`1.000`, mean error `3.2`, against `.996` / `6.9` on the upper). The
+held pass's gap is set by every case-7 pass before it, which the tween table
+does not keep; the held pass's walker task does. Chained back from the Done
+arm's task, its arcs name the film's pose to the unit on `koru_pre_*` and the
+lower roots on `cort_evolved_card_pre_doomsday`, and all four read `1.000`
+([the walker tasks](#the-walker-tasks-name-the-root)).
 
 A frame near neither buffer is not cleared by this test, and a seat the child
 already took back reads closer to the displayed one by construction, so only a
@@ -6355,6 +6581,16 @@ other field state's channels move. A band arm's camera region is not held.
 The eight `nilboa` states read `flags` `1.000` (from `.997`), and so do
 `nivora_duel_mid_blazing_slash`, `chapter2_garmel_pre_zeto` and
 `cort_evolved_approach_cutscene`.
+
+A flag the loop's player box test writes as its arm is the same seat
+artefact (`hold_box_arm_flags`). `conc3`'s loop raises `0x6DE` as the
+outside arm of `CD F8 0A 0E 33 48` at `+0xAC` and nothing in the scene lowers
+it, so the settle's passes at the seat raised it under
+`conc3_ceremony_lab`, whose cutscene holds the player in the lab at tile
+`(86, 59)` with retail's system context waiting on the pass start `+0xAC`
+and the bit down. The arm is the first `Set` / `Clear` on either side of
+each `CD F8` test (`box_arm_flags`), landed back on the save's with the
+bands; `conc3_ceremony_lab` reads `flags` `1.000` (from `.999`).
 
 The same pass picks the frame's clear colour. `town01`'s entry loop sets
 `4C 13` to the cave brown `(60, 40, 20)` while the player stands in its
@@ -6863,10 +7099,23 @@ on the composer's floor, not on the footing: `FUN_801DAB90` samples
 that floor is already on the `768` tier while the footing still reads `-56`.
 The rewind takes that floor from the engine's seat (`EngineObs::walk_floors`, `RetailObs::reseat_walk_rewind_on_floors`),
 which reads `.923` on the state against `.913` without and moves no other walking state. The rest is
-the seat: the player **turned** on the RAM's pass (`-18, +18` after `-24, 0`),
+the seat: the player stepped `(-18, +18)` on the RAM's pass after `(-24, 0)`,
 so a constant step stands the displayed player at `(1674, 3712)`, `18` units
-off. Nothing in RAM records the older step - no copy of `(1680, 3730)` exists
-anywhere in main RAM - so that part is history the state does not hold.
+off. No copy of `(1680, 3730)` exists anywhere in main RAM, but the step is
+not history: the pad held one way all along. The player's tick remaps the
+held word in place (`jal 0x800467E8` on `&_DAT_8007B850` at `0x801D03E4`),
+runs it through the wall-slide resolver `FUN_80046494` at the player's own
+position (`0x801D03EC`) and steps and turns along the mask it returns
+(`andi s3, s0, 0xF000` at `0x801D04B4`). The state's held word reads `0x8000`
+(Left); the stair rail widened it to Left + Up on the RAM's pass only, a
+diagonal of the cardinal `24` less its quarter. So the older step is the one
+the resolver answers at its own start (`WalkHistory::older_step`, over the
+engine's collision through `EngineObs::walk_older_step`): tried on the newest
+step's mask first, then on the held mask unwidened, at the controller's
+cardinal step, and only where the resolver reproduces the newest step at the
+previous pass's player. On `kor_field_route_walk` it answers `(-24, 0)`, the
+seat lands on the film's `(1680, 3730)` and `image` reads `.997` (`.922`); no
+other walking capture in the corpus moves.
 
 A seat is not the last snap of the settle window. The entry script runs its
 first pass on the ticks after the seat
@@ -7398,6 +7647,25 @@ over and one made after it lands a pass late. The drive sets
 and the seed itself; the seed stores the pin over its roll after the draws
 (the `rand()` stream is unchanged).
 
+Only a capture that stands past its seed holds a roll to pin. One captured
+ahead of it (`0x00`, `0x0A`, `0x0B`, or the seed pass `0x0C`) holds the byte
+the previous action left, and its seed has not rolled yet, so the drive pins
+nothing and the replay keeps its own roll. A frame taken at such a gate is
+drawn before the seed either way; what the pin reached is a child that plays
+on past its gate, the audio comparison's cast rows. `evil_medallion_rage_battle`
+reads `0` at `0x0A`, and a Mednafen RAM film of the state shows retail's seed
+rolling `1` (the second of its two draws, `rand() % 4`, the per-pass discard
+`0x80046D2C` the first), which the replay draws too once its stream is seated
+on the gate's `rand()` word. Pinned to `0`, its Rage string framed half a
+turn from retail's camera: the case-6 / case-7 yaw read about `2700` in
+`0x1E` against retail's `640`, a monster stood behind the lens where retail
+has Noa, and the dispatcher's near reject (`FUN_8001ADA4`, view depth under
+`0xA1`) dropped other bodies than retail's. With the roll the replay's view
+depths follow each node's `+0x34` within a few hundred units and the near
+reject agrees on `36` of `37` sampled `0x1E..0x20` passes; `0x1F`'s frame
+steps read `17` frames, `66` vsyncs, `15` at step 4 against retail's `17`,
+`65`, `14`.
+
 A monster's strike takes the pin and the stamp on the same terms as a party
 member's action; a monster cast does not (its Magic arm stores `0` over the
 roll, and stamped across the cast states `battle_map01_lippian_kiss_of_death_mid_cast`
@@ -7769,13 +8037,26 @@ every pass, so it moves with the phase of both clips):
   `battle_jou_party_vahn_chain_late` draws `346` on row `32` beside `464` at
   `y = 60` / `83`, and a run-wide test read the resting `346` as the rising
   numeral's unknown, dropped both and drew `464` alone off the age seat
-  (`.938` to `.944`). What is left there is the resting `346`'s column: the
-  step back puts it at `x = 97`, four pixels right of the older pass's `93`,
-  and seated at `93` the state reads `.961`, but `battle_gimard_tail_fire_a`
-  loses `.007` the same way. A cell at the cap moves with the anchor's
-  projection alone and its width with the cut's parity
-  (`0x801DF930..0x801DF9C8` trims to `23` or `24` px), so two passes do not
-  say how it moved before them.
+  (`.938` to `.944`).
+- **Two passes back, the renderer's own law.** A cell at the cap moves with
+  the anchor's projection alone and its width with the cut's parity
+  (`0x801DF930..0x801DF9C8` trims to `23` or `24` px), so stepping corners
+  back cannot say how it moved: the resting `346` stepped to `x = 97`,
+  where retail's frame draws it at the older pass's `93`. So a frame two
+  passes behind the RAM takes `FUN_801DF6B8`'s layout instead
+  (`displayed_popup_law`, `LEGAIA_SEAT_POPUP_LAW`). Each numeral the newest
+  arena drew is matched to its ring slot (a live slot by its value, a slot
+  the newest draw retired by the leftover run), its timer stood the two
+  newest passes' steps back, and its anchor taken as the struck body's
+  display trio off the actor's ring slot behind the displayed pass (the
+  framing's slot, [above](#a-shot-armed-after-the-displayed-frame)); the
+  image child projects it under its own camera, which stands on the
+  displayed pass's walked-back pose. `battle_jou_party_vahn_chain_late`
+  reads `.967` to `.984`, `battle_garmel_party_vahn_hyper_elbow_mid` `.988`
+  to `.999`, `rim_elm_gimard_victory` `.991` to `.992`;
+  `battle_gimard_tail_fire_a` `.987` to `.984` and `_b` `.990` to `.988`,
+  their single numeral two to three pixels left of retail's on a knockdown
+  whose ring trio the projection reads off the engine's camera.
 - **A frame step the replay does not run.** `battle_melee_hit_spark`'s
   passes ran step `3` and an action plan runs the default `2`, so the
   step seed (`RetailBattle::frame_step_seed`) also covers an action in
@@ -7812,6 +8093,22 @@ every pass, so it moves with the phase of both clips):
   the default `2` the replay's eye stood TR z `4806` against retail's `4717`
   (camera `.991` to `.998`). The seed applies to the replay's own frames; the
   image child stands on the displayed pose either way.
+- **A pass to come is no pass of the run.** A replay stands on the party's
+  step only when the capture's sixteen-entry history never left it
+  (`RetailBattle::replay_keeps_default_step`). A capture saved inside the
+  frame's `VSync` wait already holds the newest entry for the pass to come:
+  the driver stores the duration (a long frame as the clamp `0x2BC`,
+  `0x800170A8`), reads its step into `0x1F800393` and copies it to
+  `0x1F800392` only after the wait (`0x80017170..0x800171D8`). Step bytes
+  that disagree, the newer naming the newest entry's step, mark that entry
+  as no pass the walk ran, and the run is counted from the one before it
+  (`ran_step_run`). `battle_ropeway_party_gala_flying_knee_late` holds a
+  clamp under bytes `3` / `4` over fifteen step-`3` entries; its cursor
+  rings advance `24` a pass, and on the default `2` the replay crossed
+  Gala's hit keyframe a pass early, so the struck monster drew its reaction
+  at cursor `16` where retail's frame is the commit pass (`image` `.987` to
+  `1.000`). Only this test reads it: applied to every reader of the run, it
+  moved `battle_map01_lippian_kiss_of_death_mid_cast` `.999` to `.980`.
 - **A spell's damage is a draw.** `battle_gimard_tail_fire_a` / `_b` show
   Tail Fire's `16` on retail's Vahn and the engine's `7`: the
   summon-magic roll and the finisher's no-damage floor are `rand()` draws,

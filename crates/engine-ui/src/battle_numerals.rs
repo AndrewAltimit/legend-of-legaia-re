@@ -260,6 +260,17 @@ pub fn popup_square(
     anchor: [i32; 3],
     half: i32,
 ) -> Option<((i32, i32, i32, i32), i32)> {
+    popup_square_at(vp, world_scale, anchor.map(|v| v as f32), half)
+}
+
+/// [`popup_square`] on an anchor between whole view units: the smooth battle
+/// camera's carried numeral, whose anchor glides with the drawn trio.
+fn popup_square_at(
+    vp: &[f32; 16],
+    world_scale: f32,
+    anchor: [f32; 3],
+    half: i32,
+) -> Option<((i32, i32, i32, i32), i32)> {
     let depth = |p: [f32; 3]| vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
     let stage = |p: [f32; 3]| -> Option<(f32, f32)> {
         let mut clip = [0.0f32; 4];
@@ -274,9 +285,9 @@ pub fn popup_square(
         })
     };
     let c = [
-        anchor[0] as f32 * world_scale,
-        -(anchor[1] as f32) * world_scale,
-        anchor[2] as f32 * world_scale,
+        anchor[0] * world_scale,
+        -anchor[1] * world_scale,
+        anchor[2] * world_scale,
     ];
     let (cx, cy) = stage(c)?;
     let right = [vp[0], vp[4], vp[8]];
@@ -355,11 +366,20 @@ pub fn popup_value_cells_carried(
     if !vr::popup_live(age) {
         return Vec::new();
     }
-    let (mut anchor, half) = vr::popup_anchor_at_step(trio.map(|v| v as i32), age, step);
-    anchor[1] += (carry * vr::popup_rise_per_age()).round() as i32;
+    let whole = trio.map(|v| v as i32);
+    let (anchor, half) = vr::popup_anchor_at_step(whole, age, step);
+    // The drawn trio glides between two frames' whole trios, so the anchor
+    // keeps its fraction, the halved `Y`'s included, and the carried rise
+    // its own: rounded to whole view units, a fast-moving body's numeral
+    // stepped a pixel more or less on the vsyncs the truncations crossed.
+    let anchor = [
+        trio[0],
+        anchor[1] as f32 - (whole[1] / 2) as f32 + trio[1] / 2.0 + carry * vr::popup_rise_per_age(),
+        trio[2],
+    ];
     let back = (carry * vr::POPUP_TIMER_STEP as f32).round() as i32;
     let half = half - back / 2;
-    let Some((rect, sz)) = popup_square(vp, world_scale, anchor, half.max(0)) else {
+    let Some((rect, sz)) = popup_square_at(vp, world_scale, anchor, half.max(0)) else {
         return Vec::new();
     };
     let rect = vr::popup_near_square(rect, vr::popup_ot_depth(sz));

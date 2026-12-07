@@ -612,8 +612,12 @@ fn enter_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog, when: &str) {
     );
     let mut opened = false;
     let inside = |w: &HeadlessPlayWindow| player_xz(w).0 > 83 * 128;
+    // Aim at the door's own box (the point asserted solid above), not past
+    // it: the seat teleports the player, and the touch must come from the
+    // walk into the door, not from whatever the step before the seat left
+    // in the leading probes.
     for _ in 0..4 {
-        walk_toward(w, log, (4772, 3300), 200, |w| {
+        walk_toward(w, log, (4832, 3168), 200, |w| {
             vahn_door(w).cflags & 1 != 0 || inside(w)
         });
         let door = vahn_door(w);

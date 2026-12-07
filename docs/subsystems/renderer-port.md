@@ -608,9 +608,15 @@ with the body's eye-space translation as `TR`, then the Z, Y, X turns.
 world-scaled render frame, so a placed body draws through the battle camera
 without the world scale the other actor draws compose on. Both halves of a
 body take it (the window's posed override and `battle_body_color_mesh_placed`;
-the page's `play_battle_actor_exact_positions` over either rig); a body with a
-floor clip or a shatter, both of which read its mesh space, stays on the
-`f32` skin, as do the after-image ghosts. `LEGAIA_DIAG_FLOAT_BATTLE=1` /
+the page's `play_battle_actor_exact_positions` over either rig); a shattering
+body, which reads its mesh space, stays on the `f32` skin, as do the
+after-image ghosts. A floor-clipped body is placed too, its mesh-space clip
+taken into the placed frame through the body's model and the world scale
+(`battle_draws::battle_actor_placed_floor_clip` over `battle_body_model`, the
+model both hosts compose): on the `f32` skin Meta's clipped creature cost the
+`0x9E` film's arm 7 `.996` to `.991`. The window stages that clip on a placed
+body; the page asks `play_battle_actor_placed_floor_clips` on a frame that
+clips a body and stages it on a body it placed. `LEGAIA_DIAG_FLOAT_BATTLE=1` /
 `window.__psxFloatBattle = true` are the probes. Across the corpus the
 battle stills move the most where a body fills the frame
 (`battle_nilboa_rock_lizard_earthquake_mid_cast` `.979` to `1`,
@@ -735,7 +741,7 @@ battle units the port draws `SZ` is `w` itself.
 | Effect models, parts, draw-kind-4 nodes, ground shadows | per pixel | corner mean; farthest corner on a `0x10000000` word |
 | Effect-pool billboards | per pixel | corner mean (the quad's centre) |
 | Weapon-trail bands, move-FX streak, clip-tag ribbon | over the 3D frame in their own order | depth-tested at their own link |
-| Cast-arm ribbons | depth-tested at their anchor | depth-tested at their anchor |
+| Cast-arm ribbons | depth-tested at their link | depth-tested at their link |
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
 | Theeder prongs, charge beam's far half | over the 3D frame in their own order | depth-tested at their two ends' average entry |
 | Other screen primitives (value readout, HUD) | over the 3D frame in their own order | unchanged |
@@ -747,6 +753,19 @@ the case that needs it: retail links its pairs at entry `0x400`, ahead of the
 summon creature's panels (`0x23C..=0x2B5`) and the backdrop shell's near panels
 (down to `0x26`), so neither framebuffer of the rising frame shows any of its
 additive blue, where a fan composited over the frame paints it across them.
+
+A streak ribbon links where its call projected it, not where the drawn camera
+puts its anchor. `FUN_801E1D98` links every segment at the entry its anchor's
+billboard projection `FUN_800195A8` returned (`jal 0x8003D2C4` at `0x801E20D8` /
+`0x801E2278`), through the GTE view the calling pass held. A module arm calls it
+ahead of its exit's camera cut, so the pass that cuts to a new framing links its
+ribbons at the old one's depth. Ozma's (`0xA0`) arm-7 exit is the case: a
+`--ribbon-trace` recording projects that pass's eight calls through arm 7's view
+(TR `(0, 4936, 3092)`), and the table the first arm-8 frame draws holds those
+ribbons at entries `342..=570`, behind the close-up's shell (`174..=455`), so no
+bolt shows on it. The port keeps each built ribbon's link depth beside its packets
+(`BattleState::cast_ribbon_links`, `flight_ribbon_links`, the view depth through the
+dealing view) and both hosts test the packets there.
 
 A part or node whose colour word carries `0x10000000` links at its farthest corner,
 the field's rule for a record flag `0x800`. The dispatcher stages the word's top
@@ -765,6 +784,18 @@ A semi-transparent primitive writes no depth and is drawn after every opaque one
 sorted far to near by its primitive's mean corner depth (`psx_blend`); with every
 primitive at its mean, the depth test it runs against the opaque ones is the
 link comparison.
+
+The comparison is not the table's where two primitives share an entry. Retail's
+`addPrim` prepends, so of two packets linked at one entry the later-linked draws
+first, whatever their blend; the port compares the continuous mean and draws every
+semi-transparent primitive after the opaque ones. Doomsday's arm `0x0A` (PROT 0965)
+shows it: its blue planet is an opaque disc (word `0x48000000`, radius `320`) and an
+additive disc around it (word `0xC9000000`, radius `384`) on one node point. A retail
+table of the arm links all `64` of their packets at entry `692`, the additive ones
+first in the walk, so the opaque disc covers the additive one's centre and only the
+rim glows; the port draws the additive disc over the opaque one and the planet reads
+bright blue (`cort_evolved_card_pre_doomsday__B6` arm `0x0A` `.906`). Not ported: an
+equal-entry order needs each primitive's link index beside its depth on both hosts.
 
 The mean is the primitive's, not the triangle's: retail links a quad at the `AVSZ4`
 mean of its four corners with each `SZ` saturated at `0` (`RTPT` and `RTPS` at

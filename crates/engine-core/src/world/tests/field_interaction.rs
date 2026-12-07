@@ -212,6 +212,52 @@ fn interaction_probe_waits_out_the_release_pad_hold() {
     );
 }
 
+/// The touch hold the dialog SM leaves as it walks past shown text
+/// (`*(DAT_801C6EA4) + 0x62 = 0x20`, `0x80039C80`) keeps the interact probe
+/// off (`0x801D07EC..0x801D07FC`) until the player tick has drained it by the
+/// frame delta (`0x801D1668..0x801D1690`), and the scene reset zeroes it.
+#[test]
+fn interaction_probe_waits_out_the_text_touch_hold() {
+    use legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+    use legaia_engine_system::input::PadButton;
+
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    world.player_actor_slot = Some(0);
+    world.actors[0].active = true;
+    world.actors[0].move_state.world_x = 2624;
+    world.actors[0].move_state.world_z = 2624;
+    world.actors[0].move_state.render_26 = 0x400;
+    world.npcs.dialog.insert(5, vec![0x1F, b'h', b'i', 0x00]);
+    world.npcs.positions.insert(5, (2752, 2624));
+    world.dialog.touch_hold = TEXT_TOUCH_HOLD;
+
+    world.input.set_pad(PadButton::Cross.mask());
+    let _ = world.tick();
+    assert!(world.dialog.current.is_none(), "the hold refuses the talk");
+    world.input.set_pad(0);
+    let mut ticks = 1;
+    while world.dialog.touch_hold != 0 && ticks < 64 {
+        let _ = world.tick();
+        ticks += 1;
+    }
+    assert_eq!(
+        ticks,
+        usize::from(TEXT_TOUCH_HOLD),
+        "the player tick drains the hold a vsync at a time"
+    );
+    world.input.set_pad(PadButton::Cross.mask());
+    let _ = world.tick();
+    assert!(
+        world.dialog.current.is_some(),
+        "a press past the hold talks"
+    );
+
+    world.dialog.touch_hold = TEXT_TOUCH_HOLD;
+    world.reset_scene_control_block();
+    assert_eq!(world.dialog.touch_hold, 0, "the scene reset zeroes it");
+}
+
 /// A script context that engages the player refuses the talk: the field tick
 /// skips the whole pad controller - the interact probe inside it included -
 /// while the player's `+0x10 & 0x80000` is up (`FUN_801D1344`

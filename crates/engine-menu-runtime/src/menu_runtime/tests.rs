@@ -56,6 +56,50 @@ fn a_shop_suspends_the_field_and_an_inn_does_not() {
     assert!(rt.suspends_field(), "a shop freezes the field");
 }
 
+/// Retail-faithful mode: a shop's close holds black while the field overlay
+/// reloads, and once the reload is done the field ticks again under the
+/// black through the menu's closing beats ([`SHOP_LOAD_HOLD_CLOSE`]).
+#[test]
+fn a_shop_close_resumes_the_field_under_the_black_after_the_reload() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let mut rt = MenuRuntime::new(tmp.path().to_path_buf());
+    let mut world = World::default();
+    world.toggles.skip_load_holds = false;
+    rt.open_shop_menu(legaia_engine_menus::shop::ShopSession::new(
+        legaia_engine_menus::shop::ShopInventory::new(0, Vec::new()),
+    ));
+    let idle = MenuInput::default();
+    let cancel = MenuInput {
+        circle: true,
+        ..MenuInput::default()
+    };
+    for _ in 0..(SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN + 40) {
+        rt.tick(&mut world, idle);
+    }
+    rt.tick(&mut world, cancel);
+    let mut black_suspended = 0;
+    let mut black_running = 0;
+    for _ in 0..400 {
+        if !rt.is_open() {
+            break;
+        }
+        assert!(rt.covers_field() || rt.shop_fade_level().is_some());
+        if rt.suspends_field() {
+            black_suspended += 1;
+        } else {
+            black_running += 1;
+        }
+        rt.tick(&mut world, idle);
+    }
+    assert!(!rt.is_open(), "the shop closed");
+    assert!(black_suspended as u32 > SHOP_LOAD_HOLD_CLOSE);
+    assert!(
+        (16..=18).contains(&black_running),
+        "the field runs under the closing beats: {black_running}"
+    );
+    assert!(!rt.suspends_field() && !rt.covers_field());
+}
+
 #[test]
 fn menu_input_from_pad_edges_inverts_the_pad_word_fold() {
     // Every single button and a chord survive the round trip, so the two

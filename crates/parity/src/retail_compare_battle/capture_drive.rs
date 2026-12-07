@@ -470,6 +470,13 @@ impl RetailBattle {
         if self.cam_style != 0 || accum != 8 * u16::from(step) {
             return None;
         }
+        // The walker tasks name the displayed pose outright: the cut's own
+        // increments say where the terminator pass left the camera, and the
+        // case-6 task it walked names its increments and their signs
+        // (`walker_tasks`), with no root or side to choose.
+        if self.displayed_cam_chained {
+            return Some(self.displayed_cam_live);
+        }
         let [_, pass_n, pass_n1, pass_n2] = [0, 1, 2, 3].map(|i| i32::from(self.recent_steps[i]));
         let (s1, s2) = (pass_n1, pass_n2);
         let drift = |s: i32| (s * 4 / 3).max(1);
@@ -506,7 +513,10 @@ impl RetailBattle {
         // TR z and the focus: from the framing of the action before.
         let [fx, fz] = live_pair(live.focus);
         let (sx, sz) = self.previous_actor_bearing([fx, fz], [fx_step, fz_step])?;
-        let tr_z = end.tr[2] as i32 - stale_pass_gap(trz_step, s1, s2);
+        // TR z: the side the older table's floor stands on, below the shot
+        // where no floor names it.
+        let tr_z_sign = self.turning_tr_z_sign(yaw_n1, [fx, fz], (sx, sz));
+        let tr_z = end.tr[2] as i32 + tr_z_sign * stale_pass_gap(trz_step, s1, s2);
         Some(legaia_engine_camera::projection::BattleCamPose {
             pitch: pitch.rem_euclid(4096) as f32,
             yaw: yaw as f32,
@@ -518,6 +528,55 @@ impl RetailBattle {
             ],
             roll: 0.0,
         })
+    }
+
+    /// The sign of the TR z step a turning shot closed: which side of the
+    /// shot the pass before it (`N - 1`) stood on. The table's steps are
+    /// unsigned, and case 6 reaches the shot's depth from whichever side the
+    /// earlier actor's framing left it: `battle_korb2_aluru_cannon_mid_cast`'s
+    /// walk comes up from a party Spirit's `0x800` depth (TR z `4836` under
+    /// the shot's `4915`), `battle_jou_aluru_v3_aluru_cannon_mid_cast`'s comes
+    /// down from a far framing (`5036`). The older ordering table drew that
+    /// pass, so its floor says which ([`Self::older_floor`]): each sign's
+    /// `N - 1` pose is scored against it. Below the shot where no floor
+    /// table names the pass.
+    fn turning_tr_z_sign(&self, yaw_n1: u16, focus: [i32; 2], signs: (i32, i32)) -> i32 {
+        let Some(floor) = self.older_floor.as_deref() else {
+            return -1;
+        };
+        let (live, end) = self.cam_tween;
+        let [pitch_step, _, _, _, try_step, trz_step, fx_step, _, fz_step] =
+            self.cam_tween_steps.map(i32::from);
+        let nearer = |shot_end: i32, step: i32, end6: i32| {
+            let (a, b) = (shot_end + step, shot_end - step);
+            if (a - end6).abs() <= (b - end6).abs() {
+                a
+            } else {
+                b
+            }
+        };
+        let pitch = match end.pitch as i32 & 0xFFF {
+            a if a >= 0x800 => a - 0x1000,
+            a => a,
+        };
+        let tr_y6 = legaia_engine_battle_vm::battle_cam_script::ACTION_TR_Y as i32;
+        let pass_before = |sign: i32| legaia_engine_camera::projection::BattleCamPose {
+            pitch: nearer(pitch, pitch_step, 0).rem_euclid(4096) as f32,
+            yaw: f32::from(yaw_n1),
+            tr: [
+                0.0,
+                nearer(end.tr[1] as i32, try_step, tr_y6) as f32,
+                (end.tr[2] as i32 + sign * trz_step) as f32,
+            ],
+            focus: [
+                (focus[0] + signs.0 * fx_step) as f32,
+                live.focus[1],
+                (focus[1] + signs.1 * fz_step) as f32,
+            ],
+            roll: 0.0,
+        };
+        let fit = |sign: i32| super::camera_pool::floor_fit(&pass_before(sign), floor);
+        if fit(1) < fit(-1) { 1 } else { -1 }
     }
 
     /// The signs `(x, z)` from `focus` towards the earlier actor of this round
@@ -1085,9 +1144,18 @@ impl RetailBattle {
 
     /// The acting party seat's live pair on the displayed frame, for the
     /// image child to stand the body on **after** the camera is aligned
-    /// (`LEGAIA_BATTLE_DISPLAYED_SEAT`), when the seat committed a swing
-    /// between the displayed frame and the RAM's in the strike loop
-    /// ([`Self::displayed_recommit`]). The commit's range step
+    /// (`LEGAIA_BATTLE_DISPLAYED_SEAT`), when the seat moved between the
+    /// displayed frame and the RAM's in the strike loop: its position ring
+    /// holds another pair for the displayed frame, or it committed a swing
+    /// in that window ([`Self::displayed_recommit`]). The clip-end root step
+    /// (`FUN_80047430`, `0x80047950` / `0x80047A68`) reads the entry's
+    /// `+0xE`, which is `0` on the swings and arts these captures play, so a
+    /// pair that moved inside the lag on one clip was moved by the strike
+    /// loop and the hit, not by a clip the replay poses:
+    /// `battle_ropeway_party_vahn_slash_kick_mid`'s Vahn backs off his
+    /// struck target `(111, -285)` -> `(119, -303)` -> `(122, -310)` on one
+    /// `0x0F` swing, and drawn on the RAM's pair the frame on screen read
+    /// `.975` where the ring's reads `.999`. The commit's range step
     /// (`FUN_8004AD80`, `0x8004BF7C..0x8004C118`) moves the live pair in one
     /// pass, after the frame on screen was built, so that frame drew the
     /// body on the ring's pair. The camera stays aligned on the RAM's ground,
@@ -1102,7 +1170,9 @@ impl RetailBattle {
         // the clip before it, on the ring's pair
         // ([`Self::engine_image_displayed_clips`]).
         // A displayed frame that is the walk's last pass drew the walk's
-        // heading ([`RetailBattle::displayed_strike_heading`]).
+        // heading ([`RetailBattle::displayed_strike_heading`]), and one on an
+        // approach pass the approach's live-pair bearing
+        // ([`RetailBattle::displayed_walk_heading`]).
         if let Some((seed, then)) = self.displayed_strike_clip() {
             let then = then.or_else(|| {
                 self.displayed_ground
@@ -1115,7 +1185,9 @@ impl RetailBattle {
                     slot: seed.slot,
                     x: then[0],
                     z: then[1],
-                    facing: self.displayed_strike_heading,
+                    facing: self
+                        .displayed_strike_heading
+                        .or(self.displayed_walk_heading),
                     body: None,
                 }];
             }
@@ -1133,13 +1205,17 @@ impl RetailBattle {
             || pool >= usize::from(self.party_count.clamp(1, 3))
             || !(0x1E..=0x20).contains(&self.action_state)
             || self.span_gate.is_end()
-            || !self.displayed_recommit.get(pool).copied().unwrap_or(false)
         {
             return Vec::new();
         }
         let Some(Some(then)) = self.displayed_ground.get(pool) else {
             return Vec::new();
         };
+        let moved = self.ground.get(pool).copied().flatten() != Some(*then)
+            && std::env::var_os("LEGAIA_DIAG_S17_NO_RING_SEAT").is_none();
+        if !moved && !self.displayed_recommit.get(pool).copied().unwrap_or(false) {
+            return Vec::new();
+        }
         vec![legaia_engine_capture::ground_snap::GroundSnap {
             slot: pool as u8,
             x: then[0],
@@ -1229,11 +1305,12 @@ impl RetailBattle {
         }
         let then = (*self.displayed_ground.get(pool)?)?;
         let live = self.captured.get(pool).copied().flatten()?.0;
-        (then != live).then(|| legaia_engine_capture::ground_snap::GroundSnap {
+        let facing = self.displayed_walk_heading;
+        (then != live || facing.is_some()).then(|| legaia_engine_capture::ground_snap::GroundSnap {
             slot: self.party_count.clamp(1, 3) + m as u8,
             x: then[0],
             z: then[1],
-            facing: None,
+            facing,
             body: None,
         })
     }
@@ -1947,7 +2024,22 @@ impl RetailBattle {
     /// screen read that much less. A weight on one of the ceilings
     /// (`0x800` / `0xC00` / `0x1000`) may have sat there through the lag and
     /// stays as read.
+    ///
+    /// With the latch down the same pass takes `step << 6` back off the
+    /// weight (`0x800506C4..0x80050714`), so a weight still above `0` on an
+    /// action capture was falling through the lag: the displayed frame drew
+    /// it `64` a vsync of the two lagging passes higher, up to the highest
+    /// ceiling. `koru_pre_*` (Gala's Lightning Storm in its Done band, latch
+    /// `0`, step `3`) holds `896`; its displayed frame drew `1280`, two step-`3`
+    /// passes back (`image` `.985` to `.991`).
     pub fn displayed_backdrop_cue(&self) -> Option<u16> {
+        if self.backdrop_latch == 0
+            && self.capture_band_backdrop_cue().is_none()
+            && matches!(self.seed_plan(), SeedPlan::Action { .. })
+            && let Some(w) = self.backdrop_cue.filter(|&w| w > 0)
+        {
+            return Some(w.saturating_add(64 * self.display_pass_lag).min(0x1000));
+        }
         let w = self.capture_band_backdrop_cue()?;
         Some(if matches!(w, 0x800 | 0xC00 | 0x1000) {
             w

@@ -173,6 +173,8 @@ impl WalkFilm {
         // The wanderers' stream state and the world's seed, so a film's
         // `rng` column and its `rand()`-driven NPCs track retail's.
         super::seat_ambient_streams(session, retail);
+        // The music poller's battle pre-stage and its read in flight.
+        super::seat_battle_prestage(session, retail);
         // Every drawn actor's clip where the RAM holds it: a placement's
         // idle phase is the history of the passes since its clip started,
         // which the seed's scene entry does not replay, so a film left on the

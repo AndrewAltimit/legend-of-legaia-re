@@ -299,7 +299,12 @@ impl<'m> DrawCtx<'_, 'm> {
             && let Some(gmesh) = store.meshes.get(gi)
         {
             use legaia_engine_battle_vm::battle_ground_grid as grid;
-            let flip = PlayWindowApp::battle_stage_model();
+            // The grid stands off the world origin by the camera focus
+            // rounded up to a whole cell (`grid::grid_focus_shift`, the
+            // render pass's own translation for it).
+            let (sx, sz) = app.session.host.world.battle_ground_grid_shift();
+            let flip = PlayWindowApp::battle_stage_model()
+                * Mat4::from_translation(glam::Vec3::new(sx as f32, 0.0, sz as f32));
             draws.push(SceneDraw {
                 mesh: gmesh,
                 // Retail links every grid quad into one far ordering-table
@@ -588,12 +593,22 @@ impl<'m> DrawCtx<'_, 'm> {
                 // stage floor (its node's `+0x42`, object-effect row 0 as
                 // battle setup seeds it) - `legaia_engine_world_views::battle_draws::battle_actor_floor_clip`,
                 // the page's `play_battle_actor_floor_clips` too.
+                // A GTE-placed body's corners are world space, scaled by
+                // the battle base matrix: its clip is taken there
+                // (`battle_actor_placed_floor_clip`, the page's
+                // `play_battle_actor_placed_floor_clips`).
                 if in_battle
-                    && let Some(c) =
+                    && let Some(c) = if exact_body {
+                        legaia_engine_world_views::battle_draws::battle_actor_placed_floor_clip(
+                            &app.session.host.world,
+                            i,
+                        )
+                    } else {
                         legaia_engine_world_views::battle_draws::battle_actor_floor_clip(
                             &app.session.host.world,
                             i,
                         )
+                    }
                 {
                     clip_marks.push((
                         draws.len(),

@@ -15,6 +15,9 @@ pub struct EngineObs {
     /// under a walking capture's player now and on the previous pass
     /// ([`super::walk_rewind::WalkHistory::floors`]).
     pub walk_floors: Option<[i32; 2]>,
+    /// The older walk step of a walking capture, off the engine's wall-slide
+    /// resolver ([`super::walk_rewind::WalkHistory::older_step`]).
+    pub walk_older_step: Option<[i16; 2]>,
     pub camera: CameraObs,
     /// The engine's track-select word after the settle window
     /// ([`legaia_engine_scene_host::scene_host::SceneHost::bgm_track_word`]), else the
@@ -742,6 +745,14 @@ fn seed_and_settle_cut(
                         session.camera.zone.view_window = w;
                     }
                     hold_selector_bands(&mut session.host.world, save);
+                    // And so is a flag the loop's player box test writes
+                    // as its arm ([`hold_box_arm_flags`]).
+                    if let Some(scene) = session.host.scene.as_ref()
+                        && let Ok(Some((bytecode, pc0))) =
+                            scene.field_man_entry_script(&session.host.index)
+                    {
+                        hold_box_arm_flags(&mut session.host.world, &bytecode, pc0, save);
+                    }
                 }
             }
             if t == SETTLE_TICKS {
@@ -933,6 +944,9 @@ pub(super) fn sample_engine(
             |p: [i16; 3]| world.sample_field_floor_height_static(i32::from(p[0]), i32::from(p[2]));
         [at(w.cur), at(w.prev)]
     });
+    let walk_older_step = retail
+        .walk
+        .and_then(|w| w.older_step(|m, x, z| world.resolve_field_slide(m, x, z)));
     let g = &session.camera.globals.0;
     let camera = CameraObs {
         pitch: g[0] as i16,
@@ -1053,6 +1067,7 @@ pub(super) fn sample_engine(
         player,
         floor_at_retail,
         walk_floors,
+        walk_older_step,
         camera,
         bgm_id,
         bgm_held: director.held,

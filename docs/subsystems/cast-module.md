@@ -288,7 +288,10 @@ reference sits deep in the 7744-byte tick (`0x801F8460`) and the switch indexes
 a byte other than the phase. 0946 and 0953 enter at `0x801F69FC`, four words
 above the prologue, and their tick forms the table at `0x801F6ABC` /
 `0x801F6AC0` on `sltiu 9`. `crates/overlay-images/tests/slot_b_head_table_owners_real.rs`
-pins every table, its bound and its owner off the disc.
+pins every table, its bound and its owner off the disc, and that the layout parser's head
+(`slot_b_module::parse`) covers the whole stack. Six stacks part on one zero word (0917, 0930,
+0941, 0943, 0952, 0966), and the parser reads past it, so the bare byte account claims their
+later tables as `toc` too (220 bytes over the six).
 
 Of the 25 table-less images, 21 open on code (0926 on its
 bare `jr ra` stub) and four on an ASCII name (0907, 0924, 0927, 0957). These
@@ -1000,6 +1003,15 @@ draws apart. The port drew the status pair for all three bodies, so the second a
 third victims rolled on other words: on retail's seed the film landed `2243`, `2370`
 and `2359` against the recording's `2243`, `2188` and `2308`, and lands all three with
 the two draws gone (`World::sweep_status_rolls`). Grade `disassembly` + `capture`.
+
+**Each of the three raises its numerals.** Every seat body pushes the raw roll
+through the popup push `FUN_801F44A0(roll, seat)` between the wrapper and the clamp:
+`0x801F77D4` in Chaos Breath's, `0x801F7100` in Mystic Circle's and `0x801F77C8` in
+Doomsday's. The bodies own the HP outcome and the band's fold is waived, so nothing
+else raises them, and the port's three sweeps landed their HP with no number over the
+party. With the pushes (`World::push_sweep_popups`) `dohaty_dohati_chaos_breath`'s
+arm 3 holds retail's `366`, `343` and `358` over the row and reads `.936` against
+`.926` on `--retail-steps`. Grade `disassembly` + `capture`.
 
 ### The hit tint: colour, blend and impact selector
 
@@ -1729,9 +1741,18 @@ the gate: every seat the sweep hits re-arms the module timer `0x801F8040` to
 `0x32` (`0x801F7880`), and arm 3 spends that timer out of the caster's
 `+0x170` a frame step at a time (`0x801F793C..0x801F7978`). A cast leaves the
 gauge at zero, and the breath returns only after the monster takes fresh
-damage. The port folds the whole drain at the sweep. The timer stops on zero:
+damage. The timer stops on zero:
 a pass with less than its step left spends the rest and stores `0`
 (`0x801F7930..0x801F7944`), so the word the walk below tests never goes negative.
+The drain is visible: Dohati's actor-pass arm writes his node scale `+0x72` and
+radius `+0x58` off the gauge every frame
+([battle](battle.md)), so he shrinks over arm 3 as the gauge empties. RAM images
+of the arm hold the scale at `3768` and then `2949` twenty vsyncs on. Folded whole
+at the sweep, the port's Dohati dropped to half size on the sweep's pass and stood
+lower and further off than retail's through the arm; spent a step a pass off the
+director's word (`CaptureCamArm::caster_gauge_drain`, the budget armed only by a
+sweep that hit a seat), `dohaty_dohati_chaos_breath`'s arm 3 reads `.950` against
+`.936` on both seats. Grade `disassembly` + `capture`.
 
 **Chaos Breath's shove is once a pass.** Arm 1 pushes each party seat along its
 bearing from the caster by `(table * 2 * step) >> 12` on each plane lane, once a
@@ -1904,8 +1925,18 @@ Four need more than a descriptor:
   RNG, so every party seat goes to zero. Arm 5 then finds no one standing and
   raises the party-wipe end itself (signal `0xFE`, cause `5`), the same end
   the action SM's `0x5A` gate raises. The port lands both through the fold
-  (`World::dead_end_crisis_wipes`), and the engine's own wipe scan ends the
-  fight. The `0xB5` fork also turns the evolved Cort's after-images off: arm 2's
+  (`World::dead_end_crisis_wipes`).
+- **PROT 0961's wipe freezes the fallen.** Arm 5's count (`0x801F75B0..0x801F7618`)
+  takes a seat with HP, or, in formation `0xB5` only, a fallen seat whose
+  character record has bit `0x80` of its `+0xF8` word. With none, it stores rate
+  `0` on actor rows `0..3` (`0x801F76E4..0x801F770C`) and raises the end
+  (`0x801F7734..0x801F7740`), so the frame driver runs the results sequencer from the
+  next frame and arm 6 never ticks. The seats the hit felled hold the fall they
+  committed: a mednafen run from `cort_evolved_final_crisis_mid_cast` commits Vahn's
+  and Gala's clip `7` and keys none of its cues in the `490` vsyncs it holds, and the
+  phase stays `6`. The port raises the end on the arm's last pass with the same
+  freeze (`World::dead_end_crisis_party_standing`); run through arm 6, the Done band
+  and the `0x5A` scan instead, the fallen played their falls and cried out. The `0xB5` fork also turns the evolved Cort's after-images off: arm 2's
   pass zeroes his ring ids (`0x801F7018..0x801F7028`) and the solo byte `+0x87`
   of clip `6` in his record (`0x801C9348[0]`, `lw v0,0x64(v0)`, `sb zero,0x87(v0)`
   at `0x801F7044`), and the `0xFF` arm stores `1` back (`0x801F786C`)
@@ -3831,7 +3862,10 @@ by the frame step byte `0x1F800393`, not a vsync's: the whirl `+0x7A += step`,
 (`0x801F75D4..0x801F7790`). The port takes each on the tick that opens the pass; a
 `--retail-parts` recording of the Gobu Gobu cast holds the arm-7 whirl at the
 heights it gives (`96`, `192`, `288`, `+0x7A` `24` / `48` / `72`), and its `body.csv`
-holds the victim on the orbit's points through arms `0xA` and `0xB`. Then Ozma's blue ease
+holds the victim on the orbit's points through arms `0xA` and `0xB`. Meta's and Terra's
+re-seat halves each living monster's node radius `+0x58` beside its half scale, and the
+restore arm doubles it back, which shrinks the row's ground shadows to a quarter
+([the ground shadow](renderer.md#the-ground-shadow)). Then Ozma's blue ease
 (`+0x21C = 4`, `FUN_80050120`'s arm 4) and the loop window its arm `0x12` writes
 into clip `3`'s entry. The rate stores the Ra-Seru modules (Meta, Terra, Ozma) and Spoon make on their creature's `+0x21D` land as the module returns, ahead of the frame's anim tick, so the pass that stores a rate already advances the clip at it (`World::ra_seru_creature_rate`). Held for the next pass's seat writes, every store lands a pass late: Ozma's cursor reads `4` ahead of the recording from arm 9 and `4` behind from arm 19, which moves arm 10's clip commit and the stream words behind it; on the recording's cursors the `0xA0` film reads `.9325` against `.9164` held (arms 11..15 `.99` against `.73..97`, arm 20 `.980` against `.862`), Meta `.9506` against `.9505` and Terra `.9852` against `.9841`. Ozma's arms 5..9 also store TR y straight, a rise word with
 a shake on the low bit of a pass word, and draw eight streak ribbons on a ring,
@@ -3972,7 +4006,7 @@ half its reach (`World::apply_jedo_writes`). Arm 26's cut takes its TR y off the
 living row, `-4 * +0x3E` averaged (`0x801F80C8..0x801F812C`). Terra's arm `0xC` cut takes the same
 middle (`0x801F7C70..0x801F7DA4`), which is what keeps the orbiting row in the
 whirl's centre through arm `0xE`. A retail recording's
-`creature.csv` reads these directly. Jedo's arm 7 shrinks its three rings every pass, the drained word `<< 12` over `192` into each part's scale `+0x72` (`0x801F7354..0x801F73B0`), and its pass halts them (`JEDO_ARM7_RING_RECORDS`, `World::apply_jedo_writes`).
+`creature.csv` reads these directly. Jedo's arm 7 shrinks its three rings every pass, the drained word `<< 12` over `192` into each part's scale `+0x72` (`0x801F7354..0x801F73B0`), and its pass halts them (`JEDO_ARM7_RING_RECORDS`, `World::apply_jedo_writes`). Jedo's arm 4 pass raises the creature node's `+0x42 = 2` over object-effect row 1, `[-0x400, 0, 0, -0x600, 0x7FFF]` (`0x801F6E98..0x801F6EC8`), and arm 6's pass clears it as it shows the creature (`0x801F7244`): the store pair Meta makes, so both go through `World::ra_seru_creature_clip`.
 
 Kemaro's arm 16 is a dark tint on the victim, not a hide (`+0x04 = 0x401004`, `+0x21C = 0xC8`, `0x801F81E0..0x801F825C`): the reaction arm 15 staged has to tick, and its cue reaches the screen on arm 17.
 The flag is the tint pass's cursor-dim arm (colour `0x010101` at weight `0x1000`, [battle actor rendering](battle-actor-rendering.md)), so the victim draws as a dark silhouette through arms 16 to 19. Arms 16 and 17 focus on the first arm-9 part's height, which arm `0xE`'s pass sets to `trunc(victim[+0x3E] * 4 / 3)` (`0x801F7F5C..0x801F7F7C`, read back at `0x801F8280` / `0x801F83A8`):
@@ -5027,6 +5061,20 @@ later one at half. Port: `BattleState::creature_seat_restage`, raised by the cha
 `0xFF` stage on the bare seat and spent by `World`'s creature spawn. Grade `disassembly`
 + `capture`.
 
+**Element Change's flame cones turn with the passes.** Arm 0 seats the emitter `0x801F8EB8` on
+the caster's `+0x34` trio and `+0x44` angles (`jal 0x80050ED4` at `0x801F8AB0`). Its program sets
+the yaw rate `+0x82 = 0x10 << 3` (op `0x04`) ahead of its loop, so the part tick's motion block
+turns it `(+0x82 * delta) >> 6` on every pass; every eleven units its op `0x20` has the stager
+`FUN_801F8BF8` seat a cone (`0x801F8EDC` / `8F38` / `8F94` by the roll) on its `+0x24` angles as
+they stand (`0x801F8C88..0x801F8E18`), and the cone keeps that yaw. A cone's yaw is a clock of every
+frame step since arm 0. On `battle_rugi_rogue_element_change_mid_cast` the battle primitive census
+(`LEGAIA_DIAG_BATTLE_PRIMS`) matches both of the state's tables packet for packet on the replay's own
+frames (the six cones' `192` additive `GT4`s, their colours and buckets), but each cone's quads lie
+up to `10` pixels off, ring by ring: the RAM's emitter and cones stand `48` units (three vsyncs)
+ahead of the replay's, the waits, radii and levels equal. The capture harness seats the cones and
+the emitter from the RAM (`ELEMENT_CHANGE_CONE_RECORDS`, the emitter only beside a live cone, since
+PROT 0958 shares its address); the still reads `1.000` against `.974`. Grade `disassembly` + `capture`.
+
 Thunder's `k = 5` arm (phase `0x69`, `0x801F75F8`) seats its spray every pass ahead of the
 countdown test, in two rounds (`s8 = 0, 1`, `sltiu v0,s8,0x2` at `0x801F7710`): each round draws
 `x = 0x80 - rand() % 257`, then `y` the same way, and seats `0x801F9AD0` and `0x801F9B20` at
@@ -5661,6 +5709,19 @@ close to a minute. It is ported whole.
   `0xC0` delay that arm 27's fade replaces. Port
   `EVIL_SERU_MAGIC_ARM26_SIDE_FADES` beside the seat's fade. Grade
   `disassembly` + `capture`.
+- **Two of its records are in no pool word.** Arm 10 seats `0x801F98B4` and arm 26
+  `0x801FA268` straight through `FUN_80021B04` (`0x801F729C`, `0x801F84D0`), every
+  other body record through the pool wrapper. Both are page scrollers (op `0x1E`), and
+  the pool flushes of arms 26 and 27 (`0x801F8404`, `0x801F8794`) do not reach them: a
+  `--retail-parts` recording holds both live to arm 28, and RAM images of arm 27 roll
+  the page `(576, 0)` a row a vsync. Arm 27's white burst samples that page (CLUT
+  `0x7A40`, the bank-3 split disc `0xE9000000`); flushed with the rest, the engine's
+  page stood still from arm 27's first pass, `68` rows behind by its middle, and the
+  burst drew a clean disc where retail's is torn by the page's streaks. Spared
+  (`capture_arm_flush_spares`), arm 27 reads `.9999` against `.8905` on
+  `--retail-steps`. Doomsday's arm-3 scroller `0x801F7C8C` is seated the same way
+  (`0x801F6EA8`) and still halts on arm 8's pass: a `--retail-parts` recording holds it
+  halted there. Grade `disassembly` + `capture`.
 - **The first two hits are the stager's.** Arm 10 seats record `0x801F937C`,
   whose script is `WAIT 0x7F` then op `0x20` with arm `4`, and record
   `0x801F94D0`, `WAIT 0x187` then op `0x20` with arm `3`. Op `0x20` calls

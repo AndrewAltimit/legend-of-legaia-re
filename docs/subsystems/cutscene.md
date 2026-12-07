@@ -2113,6 +2113,84 @@ the rikuroa post-victory record. Two differences from the `opdeene` prologue:
 conditional waits a spawned sub-context would satisfy and the engine does not model: `0x4C`
 nibble-C `script_alloc` / globals-gate and the `0x2D` / `0x30` flag-tests.
 
+It holds the `0x4C` polls with clocks of their own: `4C CD` on the glide, `4C C5` / `4C C6` on a
+system flag, and `4C 53` / `4C 54` on the staged mode switch `FUN_801D65D8`, whose arm joins
+`0x801E28C4` and restores the PC for each of the switch's four stages. `nilboa` `P2[85]` holds its
+`4C 53` from vsync `930` to `940` in the retail film of `nivora_cutscene_delilas_intro`, two of
+those passes on the stage-`1` CD-idle poll (`FUN_8003DE7C(1)`), which the port does not wait on;
+stepped past, the record cut to its next shot `12` vsyncs early and left the switch at stage `1`.
+
+**What the mode switch waits on.** Stage `0` of `FUN_801D65D8` writes `0x80` to
+`DAT_8007B648` (`0x801D663C`), the state byte of the party battle-file loader `FUN_80052770`,
+which parks it; stage `1` then polls the drive until the read the loader already issued is done,
+and a switch back to `0` (stage `2`, `0x801D66A8`) writes `0` there, which restarts the loader
+from its first file. In the Nivora film the loader is the music poller's post-swap battle
+pre-stage (`FUN_800243F0`, `0x80024BB0..0x80024C64`, [field-oddities](../reference/glitches/field-oddities.md)):
+the swap attaches at vsync `838`, an `8`-sector read follows at `840`, and `FUN_80052770` reads
+`PLAYER1`'s head (`16` sectors, `860`) and its first sections (`4`, `4` and `7` sectors at `888`,
+`904`, `920`) through `FUN_800559EC`. The switch starts at `930` with the `7`-sector read in
+flight; the poll reads it busy at `932` and `934` and done at `936`, each read lasting the
+scene-load law's `chunk_stream_vsyncs` (`12.8` vsyncs to the first sector, `0.4` a sector)
+(disc probe of `FUN_8003DE7C`, `FUN_8003E800` and `FUN_801D65D8` under the film's pad).
+
+The port models the pre-stage (`World::tick_battle_prestage`, `WorldToggles::field_battle_prestage`,
+on). With no track swap or side-band load in flight, the poller's block
+`0x80024B38..0x80024C64` runs in field mode from its third frame after a field entry (the settle
+counter `_DAT_8007B858`): stage `0` reads the battle effect file (`FUN_8003E360`, PROT 0979,
+`8` sectors), stage `1` waits for the drive and stage `2` calls the loader every frame. The loader
+reads, for each of the battle party table's first three bytes, the member's `PLAYER` file head
+(`0x8000` bytes, `16` sectors) and the five sections its case 4 selects by the member's equipment,
+each read issued the frame after the last one's poll reads it done, with three frames of table walk
+between the head and the first section. Its arms: a field entry (`FUN_801D6704`) zeroes the stage,
+the settle counter and the loader; a swap or side-band walk zeroes the stage and parks the loader,
+and its landing re-arms both (`0x800247E4`, `0x80024ACC`); the mode switch parks it at stage `0`
+and restarts the loader at stage `2` on a return to `0`, as the settled `4C 54` does
+(`0x801E1B24`); a departure's state `0` parks it (`0x800219A0`). The scene host builds the read
+plan at a field entry (`select_sections` over PROT 863..866). In the retail-faithful load holds the
+switch's stage `1` and a departure's state `1` wait out the read in flight, and the engine's Nivora
+switch holds from vsync `930` to `940`, as retail's does. The walk film seats the
+machine and its read off the state (`seat_battle_prestage`).
+
+**The glide wait releases a pass after the mover's last step.** The camera mover `FUN_801DC0BC`
+links at the tail of list `0`, behind the record contexts, so on the frame it takes its last step
+a record's `4C CD` has already found it live: the record moves on the next pass. The pass-keyed
+probe (`autorun_field_rand_callers.lua`, `LEGAIA_CTX_PASS=1`) shows it on three records:
+`nilboa` `P2[85]`'s third glide ends in the pass at vsync `829` and the record moves on at `831`;
+`edson` `P2[0]`'s `320`-frame glide ends in pass `278` and the record runs on in `279`;
+`edkorout` `P2[0]`'s `530`-frame glide ends in pass `161` and the record moves on in `162`. The
+port holds the record when its count runs out on the vsync that opens a frame
+(`FieldVmState::glide_landed_on_frame`).
+
+**A count that runs out inside a frame depends on how the glide was armed.** The script-side count
+spends a frame's step a vsync at a time, where the mover credits the whole step in its walk. A
+fresh mover takes no step on its arming walk, so its count agrees with the mover on each frame's
+opening vsync, and a count that runs out on a later vsync of the frame is one walk ahead of the
+mover: the last step is the next walk's, and the records in that walk still find it live
+(`FieldVmState::glide_count_trails_mover`). `nilboa`'s third glide is `55` frames long at step `2`,
+armed at vsync `773`: its count runs out on `828`, the camera takes its last step in the pass at
+`829` and the record moves on at `831`. A re-armed mover steps on its arming walk, so its count
+runs a vsync behind the mover, and a count that runs out inside a frame stands for a step that
+frame's walk already took. With both readings the port's `P2[85]` reaches each of its ops on
+retail's vsync through the box at `1612`.
+
+**A dead mover is still linked for a frame.** A mover marked dead (by its last step, or a snap's
+kill) stays in list `0` until the walk frees it a frame later, and `FUN_801DD310`'s lookup
+(`FUN_8003CF04`) skips dead nodes, so a glide armed meanwhile allocates a fresh mover behind a live
+link: the walk reaches it and it steps on the arming frame. `edson`'s `148`-frame glide (armed the
+pass after the last one ended) and `edkorout`'s `530`-frame glide (armed in the slice that snapped
+the camera) both read progress `3` at the next pass, where `nilboa`'s third, armed with no mover
+behind the record, reads `0` (`FieldVmState::dead_mover_slices`).
+
+**An arc on a placement does not halt the record.** The `0x43` halt-acquire (sub `0` / `1` /
+`A` / `B`) raises `0x400` on its target (`0x801DF3D0..0x801DF3E0`) and on the caller only when the
+target is the player (`0x801DF3E4..0x801DF408`), then spawns the arc and runs on. `edson` `P2[0]`
+arcs flats `12` and `13` at `+0x1E7` / `+0x1F9` and reaches its `4A 34` in the same pass, and
+`nilboa` `P2[85]` runs on past each of its four arcs. A helper context's first slice off the
+game-frame grid also gives the face legs it arms their first frame (the targets tick behind it in
+that walk): `edson`'s flat `12` is clear of `0x400` the pass after the record's first slice and
+the arc it parked on runs. The modal timeline a scene entry installs runs its first slice in the
+load instead.
+
 **Tests.** Disc-gated: `opening_full_chain_e2e.rs` (the whole zero-input chain to `town01` name
 entry, each hand-off, the narration cadence, and the confirm-skip path);
 `opdeene_timeline_execution.rs` (installs with the skip bit clear, arms by execution, follows
@@ -2232,8 +2310,11 @@ not the door's: breakpoints on the actor's states hold it in state 1 for
 of the battle-mesh assembly `FUN_80052770` (through `FUN_800559EC`), which
 streams the party's battle data in steps for about `190` vsyncs after a
 scene entry. The hop left `map02` inside that window; a departure taken
-later finds the CD idle. The engine does not stream the assembly, so it
-does not model the wait.
+later finds the CD idle. The engine streams it on the same clock
+([above](#timeline-execution-engine-port), the battle pre-stage), and a
+departure's state 1 waits out its read in flight in the retail-faithful
+mode. On `korout_field_door_hop` retail's state 1 waits from vsync `9` to
+the chunk read at `17`; the engine's spends seven vsyncs there.
 
 The retail-faithful mode ticks the actor on the vsyncs that open a game
 frame, runs the read on every vsync (`SceneTransitionHold::tick_vsync`) and
@@ -2289,7 +2370,29 @@ walks read `1`, `5` and `6` vsyncs against the `1.3`, `5.0` and `7.2` the
 breakpoints read (`battle_return_pack_walk_cycles`); a flat `5` read
 `town0b` `429`. `rugi`'s `3` short is the overlay's read going out a vsync
 later behind a flee's exit, a vsync more of the init's set-up and a vsync
-more of decode idle. The retail-faithful mode arms
+more of decode idle. The first is the pacer's: the read goes out when the
+exit pass's frame end returns from its `VSync` (`FUN_80016B6C`,
+`0x800171C0`), `step - 1` vsyncs after the first mode-`2` vsync. Seven
+cd-traced returns exit on a step-`2` pass and read the overlay a vsync in;
+the flee exits on a step-`3` pass (its teardown frames) and reads it two in.
+The model holds the step-`2` lead: priced off the engine's own exit pass, the
+lead read `rugi` `352` and moved `ropeway` to `430`, whose exit fade the
+engine runs at step `3` where retail's ring has aged to `2`.
+
+The fade's step is the ring's edge `0x1FF`. `ropeway`'s calm fade frames
+cost `496..509` hblanks on retail and the last results-hold pass `540`; that
+entry leaves the ring sixteen passes into the fade (vsync `739`), where the
+step drops to `2`. The census prices the same frames `517..521`: the calm
+victory frames of the full-party films read `15..25` hblanks over retail
+(`garmel`, `jou`, `ropeway`, `gaza2`) and the lone members' `0..20` under.
+The HUD term (`hud_template_work`) holds half of the full parties' excess:
+the victory's template tick links `18` packets against the intercept's `92`.
+Priced for the sequencer's frames alone it moved `ropeway`'s results hold
+`255` to `350`, its step change re-timing the `575` cue. On the flee the
+escape exit's passes run step `3` from `119` vsyncs past the signal, where
+retail's cost crosses the edge (`460` rising to `534`), and the port holds
+step `2` through the escape arm, so its exit pass lands a vsync early
+(`194` against `195`). The retail-faithful mode arms
 `field_init_hold` from it (`SceneHost::battle_return_reads`,
 `battle_return_hold_vsyncs`) on the tick the battle hands back to the field or
 the overworld.

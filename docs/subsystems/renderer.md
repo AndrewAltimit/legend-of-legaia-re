@@ -1317,6 +1317,21 @@ the battle pitch and roll there (`engine_world_views::battle_draws::battle_groun
 
 The party's radius is `256` (`640 * 4 / 10`).
 
+The disc goes through the body's own matrix. The draw's head scales the node
+matrix by the render scale `+0x72` when it is not `0x1000` (`ScaleMatrix` at
+`0x80048AF4`), and the shadow section loads that rotation back
+(`0x80049084..0x800490AC`), replacing only its translation, so both the disc
+and its centroid offset shrink with the body. Terra's and Meta's casts seat the
+monster row at half scale and halve each monster's `+0x58` beside it
+(`0x801F6C38..0x801F6C68` in PROT 0933, `0x801F6C14..0x801F6C44` in 0932,
+doubled back on the restore arm), so the row's discs are a quarter of their
+size. Drawn at the full radius, Terra's victim cast a disc four times retail's
+through the whirl, and the `0x9F` film's arm 10 read `.976` on retail's steps
+against `.999` scaled; Mule's (`0x9B`) arms 12 and 14 and Iota's (`0x93`) arm 9, whose
+bodies a module also rescales, read `1.000` from `.987` / `.984` / `.997`. The port
+scales the disc and the offset by the body's render scale
+(`battle_draws::battle_ground_shadow`).
+
 The skip flag `+0x6A` belongs to the after-image walk. The draw tick
 `FUN_800480D8` raises it to `1` for the call to `FUN_80049348`, which draws
 each motion-trail ghost through this routine (`sh` in the `jal`'s delay slot
@@ -2835,6 +2850,21 @@ the battle camera's `H = 256`, the field camera's own `_DAT_8007B6F4`, riding
 the parameters' enable lane). A split quad is dropped only when both halves
 exceed the limit.
 
+The limit reads the corners the GTE wrote, so the span test takes them through
+the GTE's register limits first (`prim_near_reject::gte_screen_offset`): `IR1` /
+`IR2` saturated to `-0x8000..=0x7FFF` and `SZ` to `0..=0xFFFF` ahead of the
+divide, then `SX` / `SY`. A corner far above the eye is pulled down by the `IR2`
+cap, and the primitive it tops can pass a limit its unsaturated projection would
+fail. `vozz`'s backdrop trunks are the case (`POLY_GT4`, CLUT `0x77C2`, `10349`
+units tall): on `battle_vozz_viguro_thunder_break_mid_cast` the nearest trunk's
+top stands at `IR2 = -40216`, which unsaturated would put it `527` rows over its
+foot, past both the console's limit and PCSX-Redux's. The GTE writes `-0x8000`
+and the corner lands at `y = -303`, `432` rows up, and both GPUs draw it: retail's
+tables hold it at `-278` and `-280` on the RAM's two poses. Read unsaturated, the
+port dropped the trunk (`image` `.987` to `1.000`; `battle_vozz_viguro_strike`
+`.983` to `.999`). Grade `disassembly` (the GTE's limits, the GPU's) + `capture`
+(the tables).
+
 A PCSX-Redux capture runs its own limit instead, which drops both more and
 less than the console's. Its software GPU measures a corner pair only from a
 corner whose coordinate is negative (`SoftRenderer::checkCoord3` /
@@ -2932,6 +2962,12 @@ projection puts them, the off-screen corners nearer, and under `H = 608` with `S
 w` every corner lands within the engine's own pose error (`3` px). An
 unclamped projection mapped the floor's texture across the wrong quads.
 
+The overworld reaches the limits on its near hills. `map01_tree_revival_cutscene`
+frames the revived tree over two mountain quads whose near corners sit far
+past the screen's edge; under the limits their lower edges land where
+retail's frame draws them (`image` `.966` to `.971`, and the two overworld
+door hops `map02` / `map03` to `.999` / `1.000`).
+
 In battle the limit that shows is the divide's. The battle camera's `H` is
 `256`, so a corner nearer the eye than `SZ = 128` lands at twice its
 eye-space offset rather than `H / SZ` times it. Puera's edge glow is built on
@@ -2965,7 +3001,9 @@ The port applies the limits in the mesh vertex stage under PSX mode only
 CPU, `gte_saturate_clip` in the WGSL and `gteSaturateClip` in the play page's
 GLSL, ahead of the vertex snap, from one per-frame word
 (`camera_frame::gte_saturation`: on the field `sz_per_w = 6` and the frame's
-`H`, in battle `sz_per_w = 1` and `H = 256`, staged by
+`H`, on the overworld `sz_per_w = 1` and the frame's `H` (its walk frame
+composes the 6x as a world transform, so clip `w` is already `SZ`), in battle
+`sz_per_w = 1` and `H = 256`, staged by
 `Renderer::set_gte_saturation` and the play page's `setGteSat`). A corner
 inside every limit passes through untouched, and `w` is kept, since the
 textures interpolate affinely in screen space either way; clean rendering is

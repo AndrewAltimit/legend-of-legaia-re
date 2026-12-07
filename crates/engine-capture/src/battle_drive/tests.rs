@@ -280,6 +280,41 @@ fn a_park_steer_holds_the_walk_and_stages_idle_in_the_poll() {
     assert_eq!(queued, 1);
 }
 
+/// A capture's style byte is pinned through the seed only when the capture
+/// stands past that seed. One that stands ahead of it (the Rage capture,
+/// `0x0A`) holds the previous action's byte, so its seed keeps its own roll;
+/// a capture in its Attack poll `0x19` holds the roll its seed made.
+#[test]
+fn a_capture_ahead_of_its_seed_pins_no_style() {
+    let pin = |want: u8, state: u8| {
+        let mut w = legaia_engine_core::world::World::new();
+        w.enter_battle(1, 1);
+        w.battle_ctx.active_actor = 0;
+        w.battle_ctx.action_state = state;
+        let drive = BattleDrive::Action {
+            seat: 0,
+            state: want,
+            category: 3,
+            queued: 0x22,
+            spare: false,
+            absorbed: 0,
+            end: SpanGate::Landed,
+            style: Some(1),
+            steer: ActionSteer::default(),
+        };
+        drive.steer(&mut w);
+        w.battle_ctx.camera_variant_pin
+    };
+    assert_eq!(
+        pin(0x0A, 0x0A),
+        None,
+        "the gate's byte is the last action's"
+    );
+    assert_eq!(pin(0x0C, 0x0A), None, "the seed pass has not rolled yet");
+    assert_eq!(pin(0x19, 0x0A), Some(1), "the poll holds its seed's roll");
+    assert_eq!(pin(0x19, 0x0C), Some(1));
+}
+
 /// The yaw counter's drift rescaled to a steady retail step: `koru_pre_*`'s
 /// engine counter `874` (rung `0x200`, `362` units drifted at step `2`)
 /// reads `994` at retail's step `3`, beside the capture's `997`; the rung

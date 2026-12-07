@@ -907,3 +907,35 @@ fn a_timeline_box_test_reads_where_the_placement_walked_to() {
         "the box test read the placement where it stands"
     );
 }
+
+/// A timeline's `CD F8 ..` box test reads the **player** where it stands:
+/// `FUN_8003C83C(0xF8)` resolves the player object into `s5` and the `0x4D`
+/// arm tests its `+0x14` / `+0x18`, not the record context's own words.
+/// `conc3` `P2[10]` re-runs the system loop's room test inline after it
+/// clears the `0x527..0x52E` band (`CD F8 00 00 38 48` at `+0x181E`, then
+/// `55 28` at `+0x184D` while the player stands in the plaza).
+/// REF: FUN_801DE840 (case 0x4D), FUN_8003C83C
+#[test]
+fn a_timeline_box_test_on_the_player_reads_where_the_player_stands() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    let bc = vec![
+        0xCD, 0xF8, 0x10, 0x10, 0x12, 0x12, 0x05, 0x00, // box (16..18, 16..18)
+        0x4A, 0xFF, 0x7F, // inside: wait here (pc 8)
+        0x4A, 0xFF, 0x7F, // outside: wait here (pc 11)
+    ];
+    let mut w = World {
+        mode: legaia_engine_mode::mode::SceneMode::Field,
+        ..World::default()
+    };
+    w.spawn_actor(0);
+    w.player_actor_slot = Some(0);
+    w.actors[0].move_state.world_x = 17 * 128 + 64;
+    w.actors[0].move_state.world_z = 17 * 128 + 64;
+    w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
+    w.step_cutscene_timeline();
+    assert_eq!(
+        w.cutscene.timeline.as_ref().unwrap().pc,
+        8,
+        "the box test read the player where it stands"
+    );
+}

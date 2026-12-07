@@ -1255,6 +1255,11 @@ pub const DEAD_END_CRISIS_ROLL_FORMATION: u8 = 0xB5;
 /// (`li s0,0x270f` at `0x801F739C`), clamped to the seat's HP.
 pub const DEAD_END_CRISIS_WIPE_DAMAGE: u16 = 9999;
 
+/// PROT 0961's arm that counts the standing party on its last pass and, with
+/// no one standing, freezes actor rows `0..3` (rate `0`, `0x801F76E4..0x801F770C`)
+/// and raises the party-wipe end (`0x801F7734..0x801F7740`).
+pub const DEAD_END_CRISIS_WIPE_ARM: u8 = 5;
+
 /// PROT 0961 (`0xA1` / `0xB4`) tick body, `0x801F69D8..0x801F78A4`. The
 /// body never reads the caster's `+0x1DF`, so both ids run it identically;
 /// it forks on the formation id `0x8007BD0C == 0xB5` instead.
@@ -1273,9 +1278,10 @@ pub const DEAD_END_CRISIS_WIPE_DAMAGE: u16 = 9999;
 /// the fold lands [`DEAD_END_CRISIS_WIPE_DAMAGE`] per party seat, clamped to
 /// its HP (`World::dead_end_crisis_wipes`). Arm 5's no-one-standing branch
 /// (`0x801F76E4..0x801F774C`: seat rates `0`, the HUD actors retired, the
-/// battle-end signal `0xFE` with cause `5`) is the same party-wipe end the
-/// action SM's `0x5A` gate raises, which the engine reaches on its own once
-/// the fold has emptied the party. Rate left out under the module's rate
+/// battle-end signal `0xFE` with cause `5`) is the party-wipe end, raised on
+/// the arm's last pass ([`DEAD_END_CRISIS_WIPE_ARM`]): the frame driver runs
+/// the results sequencer from the next frame, so arm 6 never ticks and the
+/// fallen seats hold their fall, frozen. Rate left out under the module's rate
 /// rule: arm 1's caster `+0x21D = 3` (`0x801F6D5C`). The seat line-up and its
 /// restore are `cast_module_camera::dead_end_crisis_line_up` /
 /// `dead_end_crisis_restore`, run by the host ahead of the arm's camera. Not

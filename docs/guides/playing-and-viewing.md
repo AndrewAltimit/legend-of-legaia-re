@@ -46,9 +46,11 @@ Started with **no subcommand** - the archive's `Legend of Legaia` program
 ./legaia-engine
 ```
 
-When a newer release is out, a gold-ringed *Update to x.y.z* button stands
-above *Play* (Up from *Play* reaches it with the keyboard or a controller);
-with no update the button is not there. One click downloads it, checks it, installs it over the release
+When a newer release is out, a gold-ringed *Update to x.y.z* button shares
+*Play online*'s row (Down from *Play online* reaches it with the keyboard or a
+controller), shortened to *Update x.y.z* where the half row is too narrow;
+with no update the button is not there and *Play online* takes the whole row.
+The help box keeps its full height either way. One click downloads it, checks it, installs it over the release
 folder and opens the launcher again, keeping settings and saves
 ([releases](../tooling/releases.md#updating-in-place)).
 
@@ -59,7 +61,9 @@ arrives in the launcher as if it were dropped on its window.
 The launcher is one screen: a disc card at the top, the actions on the left
 (*Play*, *Play online*, *Choose disc...* / *Change disc...*, *Mods...*,
 *Controls*, *Recent*, *Saves folder*, *Quit*) with a help box under them that explains whatever is
-focused, and the options on the right. The header's right side carries the
+focused, and the options on the right. The button with the keyboard or
+controller focus wears a blue ring, the focus ring Legaia Explorer draws, so it
+never reads as the gold of the primary button or of the *Update* button. The header's right side carries the
 version and, under it, the keys that work the screen (*Arrows, Enter, Tab,
 Esc*), on a line no help text can push out. Once a disc validates, the screen is
 lettered in the game's own dialog font, read from that disc. It is drawn in
@@ -151,7 +155,9 @@ whose `SCUS_942.54` is damaged is called a damaged or partial dump, with the
 advice to dump the disc again. The check reads the file table and a few sectors, not the whole
 image - it is not the SHA-256 fingerprint `disc-extract verify` computes. An
 image shorter than its own file table says is called incomplete, with how much
-of the disc it holds: a copy or a download that stopped early. The disc card says what is
+of the disc it holds: a copy or a download that stopped early. A disc refused
+while another is in use leaves that one in place: the help box heads the
+reason with *Disc not changed*. The disc card says what is
 wrong in one line (the file moved, is not a disc image, is another region's
 disc) and the help box gives the reason and the fix. A file that is not a raw
 dump is named for what it is (`psx_iso::sniff`): a 2048-byte `.iso` (it
@@ -329,6 +335,7 @@ applies.
 | Battle tuning | AP from damage (`--damage-ap`: 100 is the original, negative drains) | `launcher.toml` | - | 100 |
 | Battle tuning | Seru catch rate (`--seru-catch-rate`: Original or 10..100%) | `launcher.toml` | - | Original |
 | Sound | Master volume (overall output level, 0..100%) | `legaia-options.toml` | - | 25% |
+| Sound | Mute (every sound off, the levels kept; `F2` in game) | `legaia-options.toml` | - | off |
 | Sound | Music / sound effects volume (0..10, 8 = the original mix) | `legaia-options.toml` | - | 8 |
 | Sound | Mono output | `legaia-options.toml` | - | off |
 | Original game | Original ground culling (`retail_view_window`) | `legaia-options.toml` | - | on |
@@ -1347,6 +1354,10 @@ are the differences a browser imposes, not ones that are waiting on work:
   to keep it or to carry it to the window, which loads the same file.
 - **It cannot host a room or watch a folder.** It joins rooms a window or a relay
   hosts, and reloads a pack from its library rather than from a folder as it changes.
+- **No DLSS, and temporal AA does not upscale.** A browser has no NVIDIA NGX, and
+  the page draws every 3D pass at its canvas size, so the window's *Upscale
+  quality* row has no twin; the *Resolution* row and the quality step-down cover
+  a slow GPU instead.
 
 ## 11. Playing an expansion pack
 

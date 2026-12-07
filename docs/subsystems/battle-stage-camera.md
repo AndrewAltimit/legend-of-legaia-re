@@ -94,6 +94,40 @@ mirror bits per child billboard.) These tiles are the 619 `POLY_GT4` in the
 live primitive pool of the capture set. The grid is a full plane centred on the
 actors, so it fills the ground at every orbit angle.
 
+<a id="the-grid-follows-the-focus"></a>
+
+**The grid follows the focus a cell at a time.** The frame's render pass
+`FUN_80026F50` sets the grid's matrix itself before its `jal 0x801D02C0`
+(`0x80027064..0x80027110`): the camera rotation (`FUN_80026988`) times the
+`4x` base `0x8007BF10` (`FUN_8005B3A8`), the eye trio `0x800840B8` as its
+translation, then the stored focus words `0x80089118` / `0x80089120` (the
+focus negated) masked to their low nine bits (`(word - 0x8000) & 0x1FF`)
+rotated into that translation (`MVMVA` with `TR`, `FUN_8003D344`, stored by
+`FUN_8005B6A8`). Every other battle draw carries the focus whole, so the grid
+stands at its cells plus the focus rounded up to a whole cell
+(`battle_ground_grid::grid_focus_shift`): the texture is the same at any
+focus, but the lattice words stay grid-local, so the plane's implied `VY`
+(`0` for a non-negative X word, `-1` for a negative one) splits along the
+grid's own centre line, which moves with the cells. The two load-window
+states hold the words `35` / `-63` and `0x1F80030C` reads `35, 0, 449`: one
+cell along Z. Both hosts draw the grid on that plane
+(`build_ground_grid_rgbc_retail_plane`, linked into the far bucket, so no
+coplanar ring needs a one-unit push) under the shift
+(`World::battle_ground_grid_shift`), and cull the shifted cells
+(`World::battle_ground_cell_mask`, over `cell_mask_shifted`); on
+`rim_elm_gimard_victory_load_window_late` the right half of the floor stood a
+row low without it. The page places its grid draw at the shift
+(`play_battle_ground_shift_x` / `_z`), so a shift re-sends no vertices.
+
+The cells the grid's walk prices are the shifted ones too. `FUN_801D02C0`
+loads no matrix of its own (no `ctc2` in its body): pass 1's `MVMVA` on each
+cell's probe point (`cop2 0x480012`, `0x801D0430`) and pass 2's `RTPT` on the
+outer corners (`cop2 0x280030`, `0x801D0504`) both run under the matrix
+`FUN_80026F50` set just before the call, the one carrying the focus shift
+(between them only `VSync(1)`, `0x800270F8`). So the frame-cost census
+(`visible_cell_count`) counts the cells standing at
+`grid_focus_shift(focus)` under the live pose.
+
 The packets are Gouraud ones whose four corners are cued off one `RGBC`, and the
 port's built grid holds that one colour on every corner. A shader that tells a
 flat-shaded draw by the colour's derivative reads such a quad as flat, and the
@@ -2484,6 +2518,19 @@ stretch (`263` hblanks a field), the `--retail-steps` films read the strikes' fr
 against `13.2`, and Frog's frames go six further under the rung (`.940`). The per-fight
 offset is larger than the term. Grade `capture`.
 
+<a id="what-a-blanks-handler-adds"></a>
+
+**What a blank's handler adds.** The interrupt time inside a pass is close to fixed. Timed
+interrupt by interrupt in the retail interpreter (`retail-exec battle-cost --mode irq`,
+[a pass's window and its interrupts](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)),
+a blank's handler costs `5.9` hblanks on a sound tick that dispatches nothing and `7` to `24`
+on one where the sequencer runs events, and a fight's mean sits at `6.2` to `7.5`. Priced at a
+flat `6.0`, six of the `2600` passes of the `65` strike states change step. Against the
+PCSX-Redux recordings of the same fights the entry runs a flat level over the interpreter's
+(about ten hblanks a blank the pass spans, sd about one a fight), the pad exchange and the DMA
+interrupts the interpreter does not take. So neither the sound tick nor the level is the
+per-fight offset: the census's work is. Grade `capture`.
+
 <a id="what-the-leaves-fit-holds"></a>
 
 **What the leaves' fit holds.** Two terms retail's own leaf costs name stay out of the leaves'
@@ -2765,6 +2812,32 @@ table stays opt-in. What each one is:
 | Neo Grude's strike | `.952` | `.937` | retail's own frames straddle `0x2D0` (ring entries `699..719` between clamped ones); the fitted price stands over the rung on all of them, the grounded among them |
 | King Frog's strike | `.937` | `.921` | the same rung |
 | Theeder's Thunder Blast | `.973` | `.959` | the bolt's step: on its own trajectory the film steps `3`, `3`, `3`, `4` across the bolt where retail steps `2`, `3`, `4`, `4`, so its hit and its ribbons' jitter land a vsync off retail's for twenty frames |
+
+<a id="the-three-strikes-against-the-runner"></a>
+
+**The three strikes against the runner.** Re-filmed on one build, the trade stands: the
+arts gain `.156` over `22` films with none down, the Seru casts do not move, and
+the strikes lose `.033` over `65`, King Frog `.937` to `.921`, Neo Grude `.951` to `.937` and
+Frog `.995` to `.981`. On retail's own steps each pass that parts the grounded table from
+retail is a few hblanks from a rung: King Frog's `715..719` frames price `722..724`, Neo
+Grude's `717..719` price `722..727`, and Frog's spark-burst passes at `506..512`, which stop
+short of the second blank, price `529..533` because their work (`496..500` with the first
+blank's interrupt, against retail's alternating `493..497`) takes the second blank's thirteen.
+Set term by term against the retail runner's parts of the same passes (`retail-exec
+battle-cost --mode parts` on each film's state, aligned on the keyframe decode, which the
+table reads to `.1` hblanks on Neo Grude), the table's work stands `0` to `+5` over the
+runner's on the steady frames. No single term carries the miss. The primitives' leaves
+and the dispatcher's groups trade six to nine hblanks between them and cancel, and the list
+walk with the part ticks reads the burst's `13` parts within two (retail's sprite arm
+`FUN_8002A5A4`, `12` calls and `5664` cycles, runs inside the walk). One term is off on
+one pass: on a direct spawn's pass the port counts six live walker sweeps at step `3`, three
+from the spawn's catch-up (`Pool::catch_up_master`) and three from the vsyncs after it,
+where retail's walker `FUN_801E0080` sweeps `frame_skip` times once a frame. Capped at the
+pass's step, the walker prices Frog's spawn pass `527` against `533` and the burst's last
+`512` against `529`, and the three films' passes off retail's step do not change. The
+blocker is the rung itself: retail's own frames there move by the keyframe decode's
+`10..26` hblank cycle and the spark parts' ticks from pass to pass, and the table reads each
+pass to about three. Grade `capture` (runner and recordings).
 
 Three more fell before their counts were held. Noa's Chain (`.969`) read under retail by
 her weapon's two morph lanes and ran step `2` for fourteen passes retail ran on `3`; with
@@ -3489,8 +3562,12 @@ The split between the emulators is the CPU's, not the GPU's. A GPU wait only add
 (`max`), so mednafen reading a frame below PCSX-Redux means its CPU is cheaper. It is: the
 CPU word of a full party's action reads `460` to `510` on mednafen against the table's `545`
 to `622` (about `.8`). PCSX-Redux charges every instruction two cycles (`BIAS = 2` in its
-interpreter), where mednafen models the instruction cache and memory waits. No hardware
-document gives the game's own cycles per instruction, so that half stays open
+interpreter), where mednafen models the instruction cache and memory waits. The retail interpreter's
+console clock, Mednafen's model with the GTE's latency in, runs a battle pass at `.93` of
+PCSX-Redux's cycles (sd `.02` over the strike and arts states;
+[a pass's window](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)), and a
+twelfth of a pass is the CPU waiting on the GTE. No hardware document gives the game's own
+cycles per instruction, so that half stays open
 ([open threads](../reference/open-rev-eng-threads.md)).
 
 A CD wait is a third term, and on PCSX-Redux the largest. Guilty Cross's arms 1 to 3 read
@@ -4879,7 +4956,10 @@ lead to. The battle draw therefore runs **one battle frame behind**:
     rises in a line rather than in stairs. A numeral on its first draw has no
     climb and stands where it spawned. The square grows on the same phase:
     its half-extent and the minimum width the timer sets both read the
-    carried timer (`battle_numerals::popup_value_cells_carried`). On the
+    carried timer (`battle_numerals::popup_value_cells_carried`), and the
+    anchor keeps the drawn trio's fraction (the halved `Y` included) and the
+    carried rise's own: rounded to whole view units, a fast-moving body's
+    numeral stepped `1`, `3`, `1` pixels where it glides at `2`. On the
     frame whose own run reaches the resting row (the renderer's clamp at
     `0x801DFADC`) the carried anchor would rise through the clamp in the
     frame's first vsyncs and stand on the row for the rest, so that frame

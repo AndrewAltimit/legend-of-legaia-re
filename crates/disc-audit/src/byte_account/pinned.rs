@@ -485,11 +485,18 @@ pub(super) fn walk_slot_b_module(buf: &[u8], sink: &mut Sink, opts: &AccountOpti
         inherited_tail_start(buf, opts),
     );
     if let Some(h) = layout.head_table.clone() {
+        // Stacked tables sit one zero word apart; the gap is no arm.
+        let arms = buf[h.clone()]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|w| **w != [0; 4])
+            .count();
         sink.claim(
             h.start,
             h.end,
             OWNER_TOC,
-            format!("head jump table, {} arms", (h.end - h.start) / 4),
+            format!("head jump table, {arms} arms"),
         );
     }
     for (i, r) in layout.records.iter().enumerate() {

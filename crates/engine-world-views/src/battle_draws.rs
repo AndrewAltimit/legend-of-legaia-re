@@ -114,16 +114,25 @@ pub fn battle_ground_shadow(
     if !shadow.drawn {
         return None;
     }
+    // The disc and its centroid offset go through the body's own matrix,
+    // which carries the node scale `+0x72` (`ScaleMatrix` at `0x80048AF4`,
+    // skipped at `0x1000`): the shadow section loads that rotation back
+    // (`0x80049084..0x800490AC`) with only its translation replaced, so a
+    // row a module shrinks casts a shrunk disc - Terra's and Meta's
+    // half-size row (`+0x72 = 0x800`, `+0x58` halved too) a quarter of it.
+    let scale = i32::from(actor.battle.render_scale.unwrap_or(0x1000));
+    let scaled = |v: i16| ((i32::from(v) * scale) >> 12) as i16;
     let mesh = legaia_engine_effects::effect_default_arm::ground_shadow_mesh(
         shadow.inner,
         shadow.outer,
-        shadow.radius,
+        scaled(shadow.radius),
     );
     // The disc rides the drawn body: its root (`World::battle_draw_shift`)
     // and the centroid of the pose it draws (`World::battle_draw_shadow_offset`).
     let (dx, dz) = world
         .battle_draw_shadow_offset(actor_idx)
         .unwrap_or_else(|| legaia_engine_core::world::battle_shadow_offset(actor));
+    let (dx, dz) = (scaled(dx), scaled(dz));
     let shift = world.battle_draw_shift(actor_idx);
     Some(legaia_engine_effects::effect_ribbon::RibbonDraw {
         builder: legaia_engine_effects::effect_ribbon::Kind4Builder::Ring,
@@ -207,11 +216,104 @@ pub fn battle_actor_floor_clip(
         [0.0, 1.0, 0.0, f32::from(m.world_y)],
         [-s, 0.0, c, f32::from(m.world_z)],
     ];
+    // The effect space carries the node scale `+0x72` (the identity at
+    // `0x1F8002F4` is scaled with the actor matrix): the battle body's render
+    // scale, which PROT 0932 raises to `0x1800` under its creature's row-1
+    // clip.
     let scale = match m.field_72 {
-        0 => 1.0,
+        0 => actor.battle.render_scale_q12(),
         v => f32::from(v) / 4096.0,
     };
     Some(clip.in_mesh_space(rows, scale))
+}
+
+/// A mesh-space clip ([`battle_actor_floor_clip`]) taken into the space a
+/// GTE-placed body's corners stand in: `model` is the body's model matrix,
+/// which maps a mesh-space corner `v` to `p = A v + b`, so `m . v` is
+/// `(A^-T m) . p - m . (A^-1 b)`.
+pub fn placed_clip(
+    clip: legaia_engine_effects::object_effect::MeshClip,
+    model: &glam::Mat4,
+) -> legaia_engine_effects::object_effect::MeshClip {
+    let a = glam::Mat3::from_mat4(*model);
+    let inv = a.inverse();
+    let m = glam::Vec3::from(clip.m);
+    let me = inv.transpose() * m;
+    let shift = m.dot(inv * model.w_axis.truncate());
+    legaia_engine_effects::object_effect::MeshClip {
+        m: me.to_array(),
+        lo: clip.lo + shift,
+        hi: clip.hi + shift,
+    }
+}
+
+/// A battle body's model at retail position `pos` (Y down) turned by its
+/// facing `+0x46` in 12-bit units (fractional under the smooth camera):
+/// `T(F pos) . Ry . F`, drawn under `cam * scale`. The translation takes the
+/// frame flip (`F`) too, as the effect parts and ground shadows are placed,
+/// so a body's height `+0x36` sinks a killed monster into the floor.
+pub fn battle_body_model_units(pos: [f32; 3], facing: f32) -> glam::Mat4 {
+    let rot = glam::Mat4::from_rotation_y(facing / 4096.0 * std::f32::consts::TAU);
+    let pos = glam::Vec3::from(legaia_engine_battle::battle_afterimage::placement_pos(pos));
+    glam::Mat4::from_translation(pos)
+        * rot
+        * glam::Mat4::from_scale(glam::Vec3::new(1.0, -1.0, 1.0))
+}
+
+/// Battle body `actor_idx`'s model in raw battle units, as both hosts
+/// compose it: the drawn root ([`World::battle_draw_root`]) through
+/// [`battle_body_model_units`], the pitch `+0x44` about the root outside
+/// the facing (`F Rx(a) F = Rx(-a)`), the roll `+0x48` nearest the
+/// vertices, and the render scale `+0x72` (`FUN_80048A08`,
+/// `0x80048ABC..0x80048AF8`). The native window's `actor_model`; the page
+/// composes the same factors from its transform, pitch, roll and cursor
+/// lanes.
+// REF: FUN_80048A08
+pub fn battle_body_model(world: &World, actor_idx: usize) -> Option<glam::Mat4> {
+    let a = world.actors.get(actor_idx)?;
+    let (pos, facing) = world.battle_draw_root(actor_idx).unwrap_or((
+        [
+            f32::from(a.move_state.world_x),
+            f32::from(a.move_state.world_y),
+            f32::from(a.move_state.world_z),
+        ],
+        f32::from(a.battle.facing_angle & 0xFFF),
+    ));
+    let model = battle_body_model_units(pos, facing);
+    let model = if a.battle.render_pitch & 0xFFF != 0 {
+        let t = glam::Mat4::from_translation(glam::Vec3::from(
+            legaia_engine_battle::battle_afterimage::placement_pos(pos),
+        ));
+        t * glam::Mat4::from_rotation_x(-a.battle.render_pitch_radians()) * t.inverse() * model
+    } else {
+        model
+    };
+    let model = if a.battle.render_roll & 0xFFF != 0 {
+        model * glam::Mat4::from_rotation_z(a.battle.render_roll_radians())
+    } else {
+        model
+    };
+    Some(model * glam::Mat4::from_scale(glam::Vec3::splat(a.battle.render_scale_q12())))
+}
+
+/// [`battle_actor_floor_clip`] in the space a GTE-placed body's corners
+/// stand in (`legaia_render_kernels::gte::ActorGtePlace::battle`, the
+/// world-scaled render frame both hosts draw under the identity model):
+/// the mesh-space clip through [`placed_clip`] over the world scale and
+/// [`battle_body_model`]. The native window and the page
+/// (`play_battle_actor_placed_floor_clips`) stage this for a placed body.
+pub fn battle_actor_placed_floor_clip(
+    world: &World,
+    actor_idx: usize,
+) -> Option<legaia_engine_effects::object_effect::MeshClip> {
+    let clip = battle_actor_floor_clip(world, actor_idx)?;
+    let model = battle_body_model(world, actor_idx)?;
+    Some(placed_clip(
+        clip,
+        &(glam::Mat4::from_scale(glam::Vec3::splat(
+            legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+        )) * model),
+    ))
 }
 
 /// Every battle body's [`battle_ground_shadow`], each judged by the
@@ -356,16 +458,15 @@ pub fn battle_body_color_mesh_placed(
 /// render scale, as both hosts' body models compose them - the inputs to
 /// `legaia_render_kernels::gte::ActorGtePlace::bones_at` under PSX mode.
 /// `None` for a body the placement leaves on the `f32` skin: no clip
-/// playing, or a floor clip ([`battle_actor_floor_clip`]) that reads its
-/// mesh space.
+/// playing. A floor-clipped body ([`battle_actor_floor_clip`]) is placed
+/// too; its clip is then taken into the placed (world) space through the
+/// body's model ([`placed_clip`]).
 pub fn battle_body_gte_inputs(
     world: &World,
     actor_idx: usize,
 ) -> Option<([f32; 3], [u16; 3], f32)> {
     let a = world.actors.get(actor_idx)?;
-    if a.battle_animation.is_none() || battle_actor_floor_clip(world, actor_idx).is_some() {
-        return None;
-    }
+    a.battle_animation.as_ref()?;
     let (pos, facing) = world.battle_draw_root(actor_idx).unwrap_or((
         [
             f32::from(a.move_state.world_x),

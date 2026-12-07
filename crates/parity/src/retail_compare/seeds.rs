@@ -1304,6 +1304,21 @@ pub fn retail_held_turns(ram: &[u8]) -> Vec<(u16, u8, u8, u16)> {
         .collect()
 }
 
+/// The scene control block's touch hold `*(0x801C6EA4) + 0x62`: what is left
+/// of the `0x20` the dialog SM stores as it walks past shown text
+/// (`FUN_80039B7C`, `0x80039C80`), which the player tick drains by the frame
+/// step and the pad controller's touch and interact probes wait out
+/// (`FUN_801D01B0`, `0x801D07EC..0x801D07FC`). A state saved in the half
+/// second after a talk's last page holds it. `0` when the block pointer does
+/// not point into RAM.
+pub fn retail_touch_hold(ram: &[u8]) -> u8 {
+    let block = game_anchors::u32_at(ram, 0x801C_6EA4);
+    if !(0x8000_0000..0x8020_0000).contains(&block) {
+        return 0;
+    }
+    game_anchors::u8_at(ram, block + 0x62)
+}
+
 /// The placement a talk holds and the heading its touch saved: the one
 /// field-actor-ticked placement whose own record runs (`+0x10 & 0x100`), and
 /// its `+0x5A`, which the touch post copies from `+0x26` before the snap
@@ -1542,6 +1557,33 @@ pub(super) const FOG_POOL_PTR: u32 = 0x8007_B7E0;
 /// is the table before it - libgpu double-buffers its ordering tables.
 pub fn retail_fog(ram: &[u8]) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
     let passes = fog_table_passes(crate::retail_compare_image::capture_emulator()) + 1;
+    let back = passes * i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
+    retail_fog_stepped_back(ram, back)
+}
+
+/// [`retail_fog`] where the state says whether its own frame's walk has run.
+///
+/// The pacer `FUN_80016B6C` puts the display on the page the previous
+/// `DrawOTag` drew and then draws the frame's table into the other
+/// (`PutDispEnv` at `0x80017230`, the page toggle at `0x8001727C..84`,
+/// `DrawOTag` at `0x80017288`), so the frame on screen is the table two
+/// frame ends back. Each table draws the pool as it stood before that
+/// frame's walk. The table the CPU is building ([`retail_frame_table`])
+/// says how far the frame got: holding fog sheets, its walk has run, the
+/// pool is a pass newer than the last drawn table's and the screen stands
+/// three passes back; holding none, the last drawn table is the pool's
+/// previous pass and the screen two back. `nilboa2_field_door_hop` holds
+/// two fog tables in RAM, the pool rolled back one and two passes, and its
+/// displayed page is the pool three passes back (the other page two).
+/// Without the building table the emulator's measured lag stands.
+pub fn retail_fog_displayed(
+    ram: &[u8],
+    frame_table: Option<(usize, usize)>,
+) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
+    let Some((_, fog)) = frame_table else {
+        return retail_fog(ram);
+    };
+    let passes = 2 + i32::from(fog > 0);
     let back = passes * i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
     retail_fog_stepped_back(ram, back)
 }

@@ -742,7 +742,22 @@ fn walk_back_pose(
             .max()
             .filter(|&(inc, _)| inc > 0)
             .map_or(SHOT_TWEEN_DIVISOR, |(inc, g)| {
-                ((g + fs * inc + inc / 2) / inc).clamp(fs + 1, 0x40)
+                // The rounded quotient, held to the divisors whose
+                // `ceil(before / d)` is the increment the table holds.
+                let before = g + fs * inc;
+                let estimate = (before + inc / 2) / inc;
+                let lo = (before + inc - 1) / inc;
+                let hi = if inc > 1 {
+                    (before + inc - 2) / (inc - 1) - 1
+                } else {
+                    0x40
+                };
+                let estimate = if lo <= hi {
+                    estimate.clamp(lo, hi)
+                } else {
+                    estimate
+                };
+                estimate.clamp(fs + 1, 0x40)
             })
     };
     // A component whose increment is set but whose gap reads `0` landed on

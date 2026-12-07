@@ -390,6 +390,9 @@ pub struct AudioState {
     /// The swap poller's second-slot walk between a side-band request and
     /// its acknowledge ([`crate::world::World::request_side_band`]).
     pub(crate) side_band_load: legaia_engine_system::sound_state::SideBandLoad,
+    /// The poller's battle pre-stage and its read in flight
+    /// ([`crate::world::BattlePrestage`]).
+    pub battle_prestage: crate::world::BattlePrestage,
     /// `_DAT_8007BA88` (`gp+0x770`), the cue drainer's forced-channel
     /// latch, as the bank whose load raised it. The swap poller raises it
     /// when a side-band load into slot `6` lands (`sw v0,0x770(gp)` at
@@ -539,6 +542,7 @@ impl AudioState {
             // BGM barrier is satisfied on arrival.
             sound_stream: legaia_engine_system::scus_leaf_kernels::SoundStreamRequest::IDLE_PAIR,
             side_band_load: legaia_engine_system::sound_state::SideBandLoad::default(),
+            battle_prestage: crate::world::BattlePrestage::parked(),
             sfx_forced_bank: None,
             dual_mode_gate: 0,
             sound_detach: legaia_engine_system::sound_state::SoundDetachLatch::default(),
@@ -881,6 +885,10 @@ impl World {
         let game_frame = self.clock.game_tick_fired || !self.clock.game_tick_live;
         let bgm = self.audio.bgm_swap.in_flight();
         if self.audio.side_band_load.tick(vsyncs, bgm, game_frame) {
+            // The walk's stage 10 re-arms the battle pre-stage
+            // (`0x80024AB0..0x80024ACC`); a pair levelled with no walk does
+            // not.
+            self.rearm_battle_prestage();
             self.land_side_band();
         }
     }

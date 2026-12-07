@@ -186,12 +186,7 @@ impl PlayWindowApp {
         // screen reject decide which cells the emitter draws this frame. PSX
         // mode only; clean rendering draws the whole plane.
         let mask = if self.psx_render {
-            let cells = legaia_scene_formats::battle_backdrop::GRID_CELLS as i16;
-            grid::cell_mask_spanning(
-                &self.session.host.world.battle_draw_pose(),
-                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
-                cells,
-                cells,
+            self.session.host.world.battle_ground_cell_mask(
                 legaia_engine_camera::widescreen::stage_extra(self.view_widen()),
             )
         } else {

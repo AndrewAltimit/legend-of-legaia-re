@@ -247,6 +247,24 @@ impl World {
         let mut npc_glide_hold: Vec<u8> = tl.npc_landed_hold.clone();
         // NPC face legs this slice armed, stepped once it is done.
         let mut armed_faces: Vec<u8> = Vec::new();
+        // The frame step the armed face legs' first frame spends. A helper
+        // context's first slice off the game-frame grid stands for its game
+        // frame (`due` above), and the targets tick after it in that frame's
+        // walk: `edson` `P2[0]`'s first slice turns flats `7..14`
+        // (`CC <id> 85`) and parks on its `C3 0C 0A` arc at `+0xF7`, and the
+        // retail film has flat `12` clear of `0x400` and the arc running on
+        // the next pass. Left for the next game frame, the landing held the
+        // record a pass longer. The modal timeline a scene entry installs
+        // runs its first slice in the load, with no walk after it in that
+        // frame (`s1_newgame_field`'s system flags hold only so).
+        // REF: FUN_8003BC08, FUN_8003774C
+        let arm_step = if grid != 0 {
+            grid
+        } else if first_slice && !modal {
+            u16::from(self.clock.frame_step.max(1))
+        } else {
+            0
+        };
         for mut glide in std::mem::take(&mut tl.npc_glides) {
             npc_glide_hold.push(glide.slot);
             if grid == 0 {
@@ -1182,7 +1200,7 @@ impl World {
                     tl.npc_faces.retain(|f| f.slot != slot);
                     tl.npc_facings.retain(|f| f.slot != Some(slot));
                     tl.npc_faces.push(face);
-                    if grid != 0 {
+                    if arm_step != 0 {
                         armed_faces.push(slot);
                     }
                     npc_glide_hold.push(slot);
@@ -1274,6 +1292,37 @@ impl World {
                                     a.move_state.world_y = y;
                                 }
                             }
+                            if pc < tl.visited.len() {
+                                tl.visited[pc] = true;
+                            }
+                            tl.pc = next_pc;
+                            continue;
+                        }
+                    }
+                    // The player's box test (`CD F8 x0 z0 x1 z1 ..`): the
+                    // `0x4D` arm reads `s5`'s `+0x14` / `+0x18`, and `s5` is
+                    // the player object `FUN_8003C83C(0xF8)` resolved, so the
+                    // test reads where the player stands. Stepped on the
+                    // record's own context it read the record's words and
+                    // took the outside arm wherever the party stood: `conc3`
+                    // `P2[10]` re-runs the plaza room test (`CD F8 00 00 38
+                    // 48` at `+0x181E`) after clearing `0x527..0x52E`, and
+                    // the room bit `0x528` stayed down.
+                    // REF: FUN_801DE840 (case 0x4D), FUN_8003C83C
+                    if op == 0x4D
+                        && let Some(slot) = host.world.player_actor_slot
+                        && let Some(actor) = host.world.actors.get(slot as usize)
+                    {
+                        let mut player_ctx = legaia_engine_vm::field::FieldCtx {
+                            script_id: 0xF8,
+                            flags: 0x0100_0000,
+                            world_x: actor.move_state.world_x as u16,
+                            world_z: actor.move_state.world_z as u16,
+                            ..Default::default()
+                        };
+                        if let FieldStepResult::Advance { next_pc } =
+                            vm::field::step(&mut host, &mut player_ctx, &tl.bytecode, pc)
+                        {
                             if pc < tl.visited.len() {
                                 tl.visited[pc] = true;
                             }
@@ -1613,6 +1662,29 @@ impl World {
                         true,
                     ),
                 };
+                // An `0x43` halt-acquire (sub `0` / `1` / `A` / `B`) aimed at
+                // a placement halts that placement, not the record: the arm
+                // raises `0x400` on the target `s5` (`0x801DF3D0..0x801DF3E0`)
+                // and on the caller `s1` only when the target is the player
+                // (`0x801DF3E4..0x801DF408`), then spawns the arc and runs on.
+                // `edson` `P2[0]` arcs flats `12` and `13` at `+0x1E7` and
+                // `+0x1F9` and reaches its `4A 34` at `+0x216` in the same
+                // pass in the retail film; ending the slice on each cost the
+                // record two passes.
+                // REF: FUN_801DE840 (0x801DF384..0x801DF5B8)
+                if target.is_some()
+                    && opcode_byte & 0x7F == 0x43
+                    && matches!(
+                        kind,
+                        legaia_engine_field::cutscene_timeline::TraceResult::Yield
+                    )
+                    && tl
+                        .bytecode
+                        .get(pc + 2)
+                        .is_some_and(|s| matches!(s, 0 | 1 | 0xA | 0xB))
+                {
+                    stop = false;
+                }
                 // Step past the timeline's conditional-wait parks that are NOT
                 // the modelled channel handshake. Retail Halts at PC on these -
                 // a flag a spawned sub-context sets - so advancing by the op's
@@ -1688,6 +1760,21 @@ impl World {
                 let flag_wait = op == 0x4C
                     && target.is_none()
                     && matches!(tl.bytecode.get(pc + 1), Some(&(0xC5 | 0xC6)));
+                // `4C 53` / `4C 54` poll the staged mode switch
+                // `FUN_801D65D8(1)` / `(0)`: the arm joins `0x801E28C4`, which
+                // restores the PC while the switch is in flight, and each call
+                // steps it one stage (`_DAT_8007B9C0`, the stage-`1` arm on
+                // `FUN_8003DE7C(1)`). Its clock is the switch's own, so it is
+                // a timed wait too. Stepped past by width, the record ran on a
+                // pass after the poll's first call and left the switch parked
+                // at stage `1`: `nilboa`'s `P2[85]` holds `4C 53` from vsync
+                // `930` to `940` in the retail film of
+                // `nivora_cutscene_delilas_intro`, and the port cut to the next
+                // shot `12` vsyncs ahead of it.
+                // REF: FUN_801DE840 (`0x801E28C4`), FUN_801D65D8
+                let mode_switch_wait = op == 0x4C
+                    && target.is_none()
+                    && matches!(tl.bytecode.get(pc + 1), Some(&(0x53 | 0x54)));
                 // Op `0x35` held by the BGM swap poller re-runs its own PC
                 // (`0x801DEE4C`): sub-op `0xA` until the load-settled bit 3,
                 // sub-op 9 while a walk is in flight. Its release is the
@@ -1773,7 +1860,11 @@ impl World {
                 }
                 tl.npc_clip_spin_frames = 0;
                 let is_flag_test_handshake = matches!(op, 0x2D | 0x30 | 0x33)
-                    || (op == 0x4C && target.is_none() && !glide_wait && !flag_wait);
+                    || (op == 0x4C
+                        && target.is_none()
+                        && !glide_wait
+                        && !flag_wait
+                        && !mode_switch_wait);
                 if matches!(
                     kind,
                     legaia_engine_field::cutscene_timeline::TraceResult::Halt
@@ -1782,6 +1873,7 @@ impl World {
                     && op != 0x49
                     && !glide_wait
                     && !flag_wait
+                    && !mode_switch_wait
                     && !bgm_wait
                     && !sound_wait
                     && (target.is_none() || is_flag_test_handshake)
@@ -1991,7 +2083,7 @@ impl World {
         if !armed_faces.is_empty() {
             for mut face in std::mem::take(&mut tl.npc_faces) {
                 if armed_faces.contains(&face.slot)
-                    && self.step_npc_face_leg_by(face.slot, &mut face.ramp, grid)
+                    && self.step_npc_face_leg_by(face.slot, &mut face.ramp, arm_step)
                 {
                     tl.npc_landed_hold.push(face.slot);
                 } else {

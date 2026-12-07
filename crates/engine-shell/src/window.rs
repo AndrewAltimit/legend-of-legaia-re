@@ -103,7 +103,7 @@ pub(crate) use geometry::{
 pub use entry_bench::cmd_entry_bench;
 pub use gamepad::{GamepadHost, GamepadPoll};
 pub use headless::HeadlessPlayWindow;
-pub(crate) use legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc as build_battle_ground_grid;
+pub(crate) use legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc_retail_plane as build_battle_ground_grid;
 pub use run::cmd_play_window;
 use run::{PlayWindowLaunch, assemble_play_window};
 // These two stay window-tree-private (their signatures reference the

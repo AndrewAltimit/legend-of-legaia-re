@@ -161,6 +161,37 @@ fn body_pair_on_facing(
     live: [i16; 2],
     facing: Option<i32>,
 ) -> Option<[i16; 2]> {
+    body_trio_on_facing(ram, actor, entry, cursor, live, facing).map(|(pair, _)| pair)
+}
+
+/// The display trio `+0x3C / +0x3E / +0x40` the pass `k` passes behind the
+/// RAM's decode left on battle actor `actor`: [`body_pair_on_ring_slot`]
+/// beside the height, the live `+0x36` raised by the pose centroid's Y at
+/// the render scale (the decode's `+0x3E` store, `0x8004A430..0x8004A458`).
+/// The ring keeps no height, so the live one stands in.
+pub(super) fn body_trio_on_ring_slot(ram: &[u8], actor: u32, k: u32) -> Option<[i16; 3]> {
+    let entry = game_anchors::u32_at(ram, actor + super::ram_read::RING_RECORD + k * 4);
+    let cursor = game_anchors::u16_at(ram, actor + RING_CURSOR + k * 2);
+    let at = actor + POSITION_RING + k * 8;
+    let live = [
+        game_anchors::u32_at(ram, at) as i32 as i16,
+        game_anchors::u32_at(ram, at + 4) as i32 as i16,
+    ];
+    let (pair, cy) = body_trio_on_facing(ram, actor, entry, cursor, live, None)?;
+    let live_y = game_anchors::i16_at(ram, actor + 0x36);
+    Some([pair[0], live_y.wrapping_add(cy), pair[1]])
+}
+
+/// [`body_pair_on_facing`] with the height offset the same decode stores:
+/// the centroid's Y at the render scale.
+fn body_trio_on_facing(
+    ram: &[u8],
+    actor: u32,
+    entry: u32,
+    cursor: u16,
+    live: [i16; 2],
+    facing: Option<i32>,
+) -> Option<([i16; 2], i16)> {
     let node = game_anchors::u32_at(ram, actor + 0x22C);
     if !in_ram(node) || !in_ram(entry) {
         return None;
@@ -203,7 +234,7 @@ fn body_pair_on_facing(
             sum[i] = sum[i].wrapping_add(v as i16);
         }
     }
-    let [cx, _, cz] = sum.map(|s| i32::from(s) / parts as i32);
+    let [cx, cy, cz] = sum.map(|s| i32::from(s) / parts as i32);
     let facing = facing.unwrap_or_else(|| i32::from(game_anchors::i16_at(ram, actor + 0x46)));
     if !(0..=0xFFF).contains(&facing) {
         return None;
@@ -219,10 +250,13 @@ fn body_pair_on_facing(
     let z = ((at(sin, 0xFFF - facing) * cx) >> 12) + ((at(cos, facing) * cz) >> 12);
     let live_x = i32::from(live[0] as u16);
     let live_z = i32::from(live[1] as u16);
-    Some([
-        (live_x + ((x * scale) >> 12)) as i16,
-        (live_z + ((z * scale) >> 12)) as i16,
-    ])
+    Some((
+        [
+            (live_x + ((x * scale) >> 12)) as i16,
+            (live_z + ((z * scale) >> 12)) as i16,
+        ],
+        ((cy * scale) >> 12) as i16,
+    ))
 }
 
 /// The body pair the displayed frame's framing read for battle actor

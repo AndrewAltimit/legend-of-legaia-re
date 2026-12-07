@@ -284,6 +284,8 @@ pub enum Role {
     AccentFill,
     AccentFillFocus,
     OnAccent,
+    /// The keyboard / controller focus ring ([`Palette::focus`]).
+    Focus,
     Good,
     Warn,
     Info,
@@ -307,6 +309,7 @@ impl Palette {
             Role::AccentFill => self.accent_fill,
             Role::AccentFillFocus => self.accent_fill_focus,
             Role::OnAccent => self.on_accent,
+            Role::Focus => self.focus,
             Role::Good => self.good,
             Role::Warn => self.warn,
             Role::Info => self.info,

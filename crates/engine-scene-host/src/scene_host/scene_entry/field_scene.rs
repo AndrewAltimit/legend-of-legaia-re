@@ -219,6 +219,7 @@ impl SceneHost {
         // focus / depth into a beat that omits those slots).
         self.world.camera.state.params.clear();
         self.world.camera.state.glide_frames = 0;
+        self.world.field_vm.glide_lands_next_walk = false;
         // The op-0x34 screen effect is scene-scoped (the opening timeline's
         // between-beat black fades); retire its tween and forget the slot.
         // Retail reaches the same state through the transition sweep, which
@@ -960,6 +961,10 @@ impl SceneHost {
         self.world.reset_field_script_actors();
         // The seek-ahead starter restarts on the first seek of the visit.
         self.world.reset_field_xa_seek();
+        // The field init zeroes the battle pre-stage's words, and the music
+        // poller streams the party's battle files from its third frame on.
+        let plan = self.battle_prestage_plan();
+        self.world.arm_battle_prestage_for_field_entry(plan);
         match self
             .scene
             .as_ref()

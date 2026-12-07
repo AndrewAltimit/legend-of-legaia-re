@@ -163,3 +163,153 @@ pub fn popup_cells_to_env(cells: &[DigitQuad]) -> String {
         .collect::<Vec<_>>()
         .join(",")
 }
+
+/// One numeral the displayed frame drew, as `FUN_801DF6B8` lays it out: the
+/// struck body's display trio the pass before it left, the value, and the
+/// ring timer before and the step of the displayed pass
+/// (`LEGAIA_SEAT_POPUP_LAW`). The image child projects it under its own
+/// camera, which stands on the displayed pass's walked-back pose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PopupLawSeat {
+    pub trio: [i16; 3],
+    pub value: u16,
+    pub age: u16,
+    pub step: u8,
+}
+
+/// An arena's digit quads split into numerals: each numeral's cells are
+/// emitted units first, right to left, on one row and one size.
+pub(super) fn numeral_runs(quads: &[DigitQuad]) -> Vec<(u16, Vec<DigitQuad>)> {
+    let mut runs: Vec<Vec<DigitQuad>> = Vec::new();
+    for q in quads {
+        match runs.last_mut() {
+            Some(r)
+                if r.last()
+                    .is_some_and(|p| p.y == q.y && p.w == q.w && q.x < p.x && r.len() < 5) =>
+            {
+                r.push(*q)
+            }
+            _ => runs.push(vec![*q]),
+        }
+    }
+    runs.into_iter()
+        .map(|r| {
+            let value = r
+                .iter()
+                .rev()
+                .fold(0u32, |v, q| v * 10 + u32::from(q.digit))
+                .min(u32::from(u16::MAX)) as u16;
+            (value, r)
+        })
+        .collect()
+}
+
+/// The numerals of a frame two passes behind the RAM's, laid out by the
+/// renderer's own law rather than stepped back corner by corner
+/// ([`step_back`]): each cell's centre is the projection of the struck
+/// body's display trio as the pass before the displayed one left it
+/// (`lhu 0x3c/0x3e/0x40` off the `ctx[+0x318 + slot]` actor at
+/// `0x801DF740..0x801DF780`, stored by the previous pass's decode
+/// `FUN_8004998C`), raised by the timer before the pass's step
+/// (`0x801DF784..0x801DF7B4`), and its size the projected square of half
+/// the stepped timer (`0x801DF7C8..0x801DF818`). The ring's timers are the
+/// newest pass's, so the displayed pass's stand the two newest passes'
+/// steps back; the trio is the actor's ring slot behind the displayed pass.
+///
+/// Each numeral the newest arena drew is matched to its ring slot: a live
+/// slot by its value, a slot the newest draw retired (value zeroed, timer
+/// past `0x240`) by the arena's leftover run, newest slot first. `None`
+/// unless the screen shows the pass two back and every run is matched, or
+/// the older arena drew a numeral the newer one did not.
+pub fn displayed_popup_law(ram: &[u8]) -> Option<Vec<PopupLawSeat>> {
+    let (a, b) = arena_runs(ram)?;
+    let phase = display_phase(ram);
+    if phase.back != 2 {
+        return None;
+    }
+    let table = phase.newest?;
+    let len = ram.len().min(0x20_0000) & !3;
+    let mut prev = std::collections::HashMap::new();
+    for off in (0..len).step_by(4) {
+        let w = u32::from_le_bytes(ram[off..off + 4].try_into().unwrap());
+        let next = w & 0x00FF_FFFF;
+        if next < 0x20_0000 && next != 0 && w >> 24 <= 0x10 {
+            prev.insert(next, off as u32);
+        }
+    }
+    let (older, newer) = match (
+        linked_into(&prev, a[0].addr, table),
+        linked_into(&prev, b[0].addr, table),
+    ) {
+        (true, false) => (b, a),
+        (false, true) => (a, b),
+        _ => return None,
+    };
+    let mut runs = numeral_runs(&newer);
+    if numeral_runs(&older).len() > runs.len() {
+        return None;
+    }
+    let ctx = game_anchors::u32_at(ram, BATTLE_CTX);
+    if !in_ram(ctx) {
+        return None;
+    }
+    let steps = recent_pass_steps(ram).map(|s| i32::from(s.max(1)));
+    let cursor = u32::from(game_anchors::u8_at(ram, ctx + 0x262));
+    let back = u32::from(phase.back);
+    let mut out = Vec::new();
+    for i in (0..8u32).rev() {
+        let slot = (cursor + i) & 7;
+        let value = game_anchors::u32_at(ram, ctx + 0x83C + 4 * slot);
+        let timer = game_anchors::u32_at(ram, ctx + 0x85C + 4 * slot) as i32;
+        if timer <= 0 {
+            continue;
+        }
+        let run = if value != 0 {
+            let k = runs.iter().position(|(v, _)| u32::from(*v) == value)?;
+            runs.remove(k)
+        } else if !runs.is_empty() && !runs.iter().all(|(v, _)| ring_holds(ram, ctx, *v)) {
+            let k = runs.iter().position(|(v, _)| !ring_holds(ram, ctx, *v))?;
+            runs.remove(k)
+        } else {
+            continue;
+        };
+        let post = timer - 0x10 * (steps[0] + steps[1]);
+        let step = steps[2];
+        let before = post - 0x10 * step;
+        if post <= 0 || before < 0 {
+            continue;
+        }
+        let actor_byte = u32::from(game_anchors::u8_at(ram, ctx + 0x318 + slot));
+        let actor = game_anchors::u32_at(ram, ACTOR_TABLE + actor_byte * 4);
+        if !in_ram(actor) {
+            return None;
+        }
+        let trio = super::framing_body::body_trio_on_ring_slot(ram, actor, back + 1)?;
+        out.push(PopupLawSeat {
+            trio,
+            value: run.0,
+            age: (before / 0x10) as u16,
+            step: step as u8,
+        });
+    }
+    (runs.is_empty() && !out.is_empty()).then_some(out)
+}
+
+/// Whether a live ring slot carries `value`.
+fn ring_holds(ram: &[u8], ctx: u32, value: u16) -> bool {
+    (0..8u32).any(|s| game_anchors::u32_at(ram, ctx + 0x83C + 4 * s) == u32::from(value))
+}
+
+/// `x:y:z:value:age:step,...` for `LEGAIA_SEAT_POPUP_LAW`.
+pub fn popup_law_to_env(seats: &[PopupLawSeat]) -> String {
+    seats
+        .iter()
+        .map(|s| {
+            format!(
+                "{}:{}:{}:{}:{}:{}",
+                s.trio[0], s.trio[1], s.trio[2], s.value, s.age, s.step
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}

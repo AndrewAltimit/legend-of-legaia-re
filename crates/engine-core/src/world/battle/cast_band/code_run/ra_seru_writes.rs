@@ -99,6 +99,7 @@ impl World {
         self.casting.module_saved_poses.clear();
         for (e, i) in self.ra_seru_row(monster_count) {
             let s = legaia_engine_battle::battle_seats::monster_seat(monster_count, i, true);
+            let radius = self.battle_separation_radius(e);
             let Some(a) = self.actors.get_mut(e) else {
                 continue;
             };
@@ -110,8 +111,12 @@ impl World {
             ));
             (m.world_x, m.world_z) = seat(s.x, s.z);
             a.battle.facing_angle = 0x800;
+            // The shrink halves the node's radius `+0x58` beside the scale
+            // (`sra v1,v1,1` at `0x801F6C64` in PROT 0933, `0x801F6C40` in
+            // 0932), which the ground shadow and the tint read.
             if scale.is_some() {
                 a.battle.render_scale = scale;
+                a.battle.render_radius = Some(radius / 2);
             }
         }
     }
@@ -131,8 +136,11 @@ impl World {
                     a.move_state.world_z,
                 ] = pos;
                 a.battle.facing_angle = facing;
+                // ... and the restore doubles it back (`sll v0,v0,1` at
+                // `0x801F86E4` in PROT 0933, `0x801F8334` in 0932).
                 if rescale {
                     a.battle.render_scale = None;
+                    a.battle.render_radius = a.battle.render_radius.map(|r| r.wrapping_shl(1));
                 }
             }
         }
@@ -322,7 +330,7 @@ impl World {
     /// PROT 0931 (Jedo)'s stores on the row and the creature, outside its
     /// director.
     ///
-    /// PORT: overlay_summon_jedo_0931_801f6a58 (arms 0, 1, 5, 6, 7, 10, 23, 26, 30, 31)
+    /// PORT: overlay_summon_jedo_0931_801f6a58 (arms 0, 1, 4, 5, 6, 7, 10, 23, 26, 30, 31)
     pub(in crate::world::battle::cast_band) fn apply_jedo_writes(
         &mut self,
         phase: u8,
@@ -348,6 +356,18 @@ impl World {
                 }
                 _ => {}
             }
+        }
+        // Arm 4's pass raises the creature node's `+0x42 = 2` over
+        // object-effect row 1, turned `-0x400` about `x` and kept from
+        // `-0x600` up (`0x801F6E98..0x801F6EC8`); arm 6's pass clears it
+        // (`sh zero,0x42` at `0x801F7244`) as it shows the creature.
+        match (phase, passed) {
+            (4, true) => {
+                self.object_effect.write(1, [-0x400, 0, 0, -0x600, 0x7FFF]);
+                self.ra_seru_creature_clip(creature, 2);
+            }
+            (6, true) => self.ra_seru_creature_clip(creature, 0),
+            _ => {}
         }
         match (phase, passed) {
             // Arm 0's re-seat onto the alternate family at half its reach,
@@ -508,8 +528,14 @@ impl World {
     /// | `0x15` (`0x801F7FE0`, `0x801F7FEC`, `0x801F7FF4..0x801F8014`) | pass | row flag `0`, rate `2`, facing away from `(0, 0x200)` |
     /// | `0x16` (`0x801F8318`) | pass | row restored, scale `0x1000` |
     ///
-    /// Not carried: the render node's distance-fade radius `+0x58` the
-    /// arms halve and restore, and the creature's object-clip row.
+    /// The row's node radius `+0x58` is halved with the scale and restored
+    /// with it (`ra_seru_row_seat`). The creature's object clip: arm 4's pass
+    /// raises its node's `+0x42 = 2` over object-effect row 1, turned `-0x400`
+    /// about `x` and kept from `-0x1E0` up (`0x801F6F00..0x801F6F2C`), in the
+    /// effect space its `0x1800` scale stretches; arm 5's drops it to the
+    /// floor row (`+0x42 = 1`, `0x801F7034`) and arm 9's clears it
+    /// (`0x801F7468`): the creature comes down through a wall it stands
+    /// behind.
     ///
     /// PORT: overlay_summon_meta_0932_801f6a34 (the row and creature rate stores)
     pub(in crate::world::battle::cast_band) fn apply_meta_writes(
@@ -525,6 +551,12 @@ impl World {
                 self.ra_seru_row_word(monster_count, 0, FLAG_PARKED);
             }
             (1, _) => self.ra_seru_row_word(monster_count, 0, FLAG_PARKED),
+            (4, true) => {
+                self.object_effect.write(1, [-0x400, 0, 0, -0x1E0, 0x7FFF]);
+                self.ra_seru_creature_clip(creature, 2);
+            }
+            (5, true) => self.ra_seru_creature_clip(creature, 1),
+            (9, true) => self.ra_seru_creature_clip(creature, 0),
             (0xB, true) => self.ra_seru_row_word(monster_count, WORD_NEUTRAL, 0),
             // Arm 4 saved channels 14 and 16 of the creature's model table
             // (`0x801F6F5C..0x801F6F94`) and this pass stores the second into the
@@ -831,6 +863,17 @@ impl World {
                 a.battle.render_color = 0;
                 a.battle.render_flag = FLAG_PARKED;
             }
+        }
+    }
+
+    /// A Seru module's store of its creature node's `+0x42` (PROT 0931,
+    /// 0932): `kind` `0` draws it unclipped, `1` on the floor row, `2` on
+    /// object-effect row 1.
+    fn ra_seru_creature_clip(&mut self, creature: u8, kind: u16) {
+        self.casting.module_creature_clip_kind = kind;
+        self.casting.module_cam.creature_floor_clip = kind != 0;
+        if let Some(a) = self.actors.get_mut(usize::from(creature)) {
+            a.battle.floor_clip = kind != 0;
         }
     }
 

@@ -465,8 +465,8 @@
   </dl>
   <h4 id="the-hold-counts-vsyncs-and-its-first-count-is-the-results-frame">The hold counts vsyncs, and its first count is the results frame</h4>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>The hold counts <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>. The results frame&rsquo;s own frame step is the hold&rsquo;s first count, so the fade comes <code>255</code> vsyncs after the results frame rather than <code>256</code>.</dd>
-    <dt class="rpe-port">Port</dt><dd>The port counts the same way, seeding the results frame&rsquo;s step and adding the frame step once a sequencer pass, and fades on retail&rsquo;s vsync. Its exit phase climbs by the step a pass too, so the battle leaves on retail&rsquo;s pass.</dd>
+    <dt class="rpe-retail">Retail</dt><dd>The hold counts <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>. The results frame&rsquo;s own frame step is the hold&rsquo;s first count, so the fade comes <code>255</code> vsyncs after the results frame rather than <code>256</code>. A party wipe counts the same way: its results frame is the end signal&rsquo;s own pass, and a recording reads the hold at the step on its first vsync.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port counts the same way, seeding the results frame&rsquo;s step and adding the frame step once a sequencer pass, and fades on retail&rsquo;s vsync, a wipe&rsquo;s included. Its exit phase climbs by the step a pass too, so the battle leaves on retail&rsquo;s pass.</dd>
   </dl>
   <h4 id="the-level-up-jingle-keys-a-vsync-after-the-results-frame">The level-up jingle keys a vsync after the results frame</h4>
   <dl class="rpe">

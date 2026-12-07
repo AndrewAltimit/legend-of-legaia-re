@@ -1113,3 +1113,20 @@ description = "d"
     assert_eq!(kept("=other"), ["other"]);
     assert!(kept("=sec").is_empty(), "an exact filter stays exact");
 }
+
+/// `battle_menu_rugi_barra_retail` holds Vahn's readout at `1604` with the
+/// accumulator at `-10` (live HP `1614`); its displayed frame draws `1595`,
+/// two bar steps earlier (`1595, -19` -> `1600, -14` -> `1604, -10`).
+#[test]
+fn displayed_readout_walks_back_the_display_lag() {
+    use super::battle_run::displayed_readout;
+    assert_eq!(displayed_readout(1604, -10, 2), (1595, -19));
+    assert_eq!(displayed_readout(1604, -10, 0), (1604, -10));
+    // A drained roll stops the walk.
+    assert_eq!(displayed_readout(1614, 0, 2), (1614, 0));
+    // A hit rolling down walks back up the same way.
+    let (w, a) = displayed_readout(500, 30, 2);
+    let s1 = legaia_engine_battle_vm::battle_hp_bar::party_bar_step(w, a);
+    let s2 = legaia_engine_battle_vm::battle_hp_bar::party_bar_step(s1.display, s1.pending);
+    assert_eq!((s2.display, s2.pending), (500, 30));
+}

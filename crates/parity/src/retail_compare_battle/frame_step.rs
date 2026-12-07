@@ -166,6 +166,32 @@ pub fn newest_step_run(ram: &[u8]) -> (u8, usize) {
     (steps[0], n)
 }
 
+/// [`newest_step_run`] over the passes that ran: the run the replay up to
+/// the capture walked, for [`RetailBattle::replay_keeps_default_step`].
+/// A capture saved inside the frame's `VSync` wait holds the newest entry
+/// for the pass to come: the driver has stored it and read its step into
+/// `0x1F800393`, and copies that to `0x1F800392` only after the wait
+/// (`0x80017170..0x800171D8`). Step bytes that disagree, the newer naming
+/// the newest entry's step, therefore say the newest entry ran no pass yet,
+/// and the run is counted from the entry before it; the pass to come counts
+/// as one of the run's, so a history that never left the step still reads
+/// `16`. `battle_ropeway_party_gala_flying_knee_late` holds a clamp
+/// `0x2BC` (a step-`4` duration, `0x800170A8`) as its newest entry under
+/// bytes `3` / `4`, with fifteen step-`3` entries before it: its passes ran
+/// on `3`, as the cursor rings' `24` a pass say.
+pub fn ran_step_run(ram: &[u8]) -> (u8, usize) {
+    let steps = recent_pass_steps(ram);
+    let pass_to_come = CAPTURE_STEP_BYTES
+        .with(|c| c.get())
+        .is_some_and(|(wait, next)| wait != next && next == steps[0])
+        && std::env::var_os("LEGAIA_DIAG_S17_NO_PASS_TO_COME").is_none();
+    if pass_to_come {
+        let n = steps[1..].iter().take_while(|&&s| s == steps[1]).count();
+        return (steps[1], n + 1);
+    }
+    newest_step_run(ram)
+}
+
 /// How many passes the displayed frame lags the RAM a capture holds: the
 /// double buffer's two ([`display_lag_vsyncs`]).
 pub const DISPLAY_LAG_PASSES: u16 = 2;

@@ -192,14 +192,9 @@ impl PlayWindowApp {
                 .leadin_opening_wanted
                 .get_or_insert(toggles.battle_opening_frame_cost);
             toggles.battle_opening_frame_cost = met && opening;
-            // And the opening's rand order: the lead-in's entry stream is a
-            // searched seed whose pin was found on the order the entry dealt
-            // then, so dealing the opening's words to retail's sites re-deals
-            // the rounds the replay reaches its gate on.
-            let opening_rand = *sc
-                .leadin_opening_rand_wanted
-                .get_or_insert(toggles.battle_opening_rand_order);
-            toggles.battle_opening_rand_order = met && opening_rand;
+            // The opening's rand order is not held: the lead-in deals the
+            // opening's words to retail's sites, as the headless seed does,
+            // and the pins (`BATTLE_RNG_PINS`) are searched on that order.
             // An art commit's keyframe decode is held with it, but for the
             // capture's own actor: a party art another seat commits in the
             // lead-in moves the rounds the replay reaches its gate on
@@ -251,14 +246,16 @@ impl PlayWindowApp {
     /// retail's) and the world stream on the state's `rand()` seed word
     /// (`LEGAIA_FILM_RAND`; the replay reached the gate on its own draws),
     /// the track coin retail drew through the recording
-    /// (`LEGAIA_FILM_COIN`) and the action yaw counter the state held
-    /// (`LEGAIA_FILM_YAW`).
+    /// (`LEGAIA_FILM_COIN`), the action yaw counter the state held
+    /// (`LEGAIA_FILM_YAW`) and the block roll's approach terms
+    /// (`LEGAIA_DIAG_FILM_APPROACH`).
     fn seat_film_guard(&mut self) {
         if self.screenshot.as_ref().is_none_or(|sc| {
             sc.film_guard.is_none()
                 && sc.film_rand.is_none()
                 && sc.film_coins.is_empty()
                 && sc.film_yaw.is_none()
+                && sc.film_approach.is_none()
         }) || !self.capture_gate_met()
         {
             return;
@@ -269,7 +266,16 @@ impl PlayWindowApp {
         let (guard, rand) = (sc.film_guard.take(), sc.film_rand.take());
         let coins = std::mem::take(&mut sc.film_coins);
         let yaw = sc.film_yaw.take();
+        let approach = sc.film_approach.take();
         let world = &mut self.session.host.world;
+        if let Some((attack, guard)) = approach {
+            eprintln!(
+                "film approach: {attack} / {guard} (was {} / {})",
+                world.battle.attack_ramp, world.battle.guard_ramp
+            );
+            world.battle.attack_ramp = attack;
+            world.battle.guard_ramp = guard;
+        }
         if let Some(yaw) = yaw
             && let Some(cam) = world.battle.camera.as_mut()
         {
@@ -840,22 +846,41 @@ impl PlayWindowApp {
         cam: Mat4,
     ) -> Option<legaia_engine_screens::battle_value_readout::ValueReadoutLayout> {
         let world = &self.session.host.world;
-        let retail_cells = self.screenshot.as_ref().and_then(|sc| {
-            (sc.popup_cells_due.get() && !sc.seat_popup_cells.is_empty()).then(|| {
-                use legaia_engine_battle_vm::battle_value_readout as vr;
-                sc.seat_popup_cells
+        // A retail frame two passes behind its RAM: the renderer's own law
+        // under this frame's camera, from the trios and timers the capture
+        // held (`LEGAIA_SEAT_POPUP_LAW`).
+        let law_cells = self.screenshot.as_ref().and_then(|sc| {
+            (sc.popup_cells_due.get() && !sc.seat_popup_law.is_empty()).then(|| {
+                let vp = cam.to_cols_array();
+                let scale = self.battle_stage_scale();
+                sc.seat_popup_law
                     .iter()
-                    .map(|&(x, y, w, digit)| vr::ValueCell {
-                        digit,
-                        x,
-                        y,
-                        w,
-                        h: w,
-                        u: vr::digit_cell_u(digit),
-                        v: vr::DIGIT_ROW_V,
-                        cell: vr::DIGIT_CELL,
+                    .flat_map(|&(trio, value, age, step)| {
+                        legaia_engine_ui::battle_numerals::popup_value_cells_at_step(
+                            &vp, scale, trio, value, age, step,
+                        )
                     })
                     .collect::<Vec<_>>()
+            })
+        });
+        let retail_cells = law_cells.or_else(|| {
+            self.screenshot.as_ref().and_then(|sc| {
+                (sc.popup_cells_due.get() && !sc.seat_popup_cells.is_empty()).then(|| {
+                    use legaia_engine_battle_vm::battle_value_readout as vr;
+                    sc.seat_popup_cells
+                        .iter()
+                        .map(|&(x, y, w, digit)| vr::ValueCell {
+                            digit,
+                            x,
+                            y,
+                            w,
+                            h: w,
+                            u: vr::digit_cell_u(digit),
+                            v: vr::DIGIT_ROW_V,
+                            cell: vr::DIGIT_CELL,
+                        })
+                        .collect::<Vec<_>>()
+                })
             })
         });
         if let Some(cells) = retail_cells {

@@ -247,8 +247,11 @@
       <text class="dg-sub" x="743" y="66">on the tick the word</text>
       <text class="dg-sub" x="743" y="80">reaches 0 (drain, then test)</text>
     </svg>
-    <figcaption>The release hold is why mashing Cross through the last page of a conversation does not re-open it. The leader swap's suppressor holds only through this window, not under the open box.</figcaption>
+    <figcaption>The pad comes back here; the touch probes wait longer (below). The leader swap's suppressor holds only through this window, not under the open box.</figcaption>
   </figure>
+  <h3 id="touch-hold">The touch hold</h3>
+  <p>The release hold is the shorter of two. Each time the dialog SM <code>FUN_80039B7C</code> walks a talker past text a box has shown, on every page and on the last, it stores <code>0x20</code> into the scene control block&rsquo;s <code>+0x62</code> (<code>0x80039C78..0x80039C88</code>). The player tick takes the frame step off it before its walk gate, engaged or not (<code>0x801D1668..0x801D1690</code>), and the pad controller skips its walk-touch post and its interact probe while it is up (<code>0x801D07EC..0x801D07FC</code>). The scene reset zeroes it. So the touch probes stay off for <code>32</code> vsyncs after a talk&rsquo;s last page, against the pad&rsquo;s <code>16</code>, and that is why mashing Cross through the last page does not reopen the talk.</p>
+  <p>A retail film of <code>town01_npc16_dialogue_first_page</code> with Cross every <code>8</code> vsyncs reads the byte at <code>32</code> on each page walk and on the close at vsync <code>111</code>, draining by <code>2</code> a pass; the talk reopens on <code>143</code>, the pass it reaches zero, though Crosses land at <code>124</code> and <code>132</code>. The talker has turned back off the player meanwhile and starts its next leg first. The port keeps the byte as <code>DialogState::touch_hold</code>.</p>
   <p><strong>In the port.</strong> <code>World::seat_map_install_tail</code> seats the post-load hold on every field scene entry and on the way back from a battle, and the overworld's pad step drains and tests it as the field's does. The two entry-fade actors run among the screen effects both hosts composite; before they were seated a scene cut straight in. <code>World::tick_script_release_hold</code> stores the release hold on the frame the engine's dialogue engagement falls; script contexts with no box (cutscene timelines, helper records) do not count, since their release has not been captured.</p>
 </section>
 
