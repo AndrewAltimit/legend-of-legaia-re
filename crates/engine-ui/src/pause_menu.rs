@@ -85,6 +85,11 @@ pub const WIN_EQUIP_COMPARE: usize = 25;
 /// 320x240 stage.
 pub const MENU_SUBWINDOW_CONTENT: (i32, i32, i32, i32) = (18, 18, 284, 200);
 
+/// Where the widest of those screens' lines start: clear of the frame's
+/// border, with as much room left of the longest one (the chain editor's
+/// naming hint) as right of it.
+const GENERIC_PEN: (i32, i32) = (24, 32);
+
 /// Windows framed while the Items screen's Use flow picks a target: the
 /// screen tab plus descriptor 14, the party target panel (`FUN_801D0520`).
 pub const TARGET_SELECT_WINDOWS: [usize; 4] = [
@@ -1735,13 +1740,13 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
             sprites.extend(ctx.generic_frame());
             texts.extend(match content {
                 GenericContent::Arts(args) => {
-                    crate::tactical_arts_editor_draws_for(ctx.font, args, (16, 32))
+                    crate::tactical_arts_editor_draws_for(ctx.font, args, GENERIC_PEN)
                 }
                 GenericContent::SpellMenu(args) => {
                     crate::spell_menu_draws_for(ctx.font, args, (32, 32))
                 }
                 GenericContent::Inventory(args) => {
-                    crate::inventory_use_draws_for(ctx.font, args, (16, 32))
+                    crate::inventory_use_draws_for(ctx.font, args, GENERIC_PEN)
                 }
                 GenericContent::ListOrder(args) => {
                     crate::list_order_draws_for(ctx.font, args, (32, 32))
