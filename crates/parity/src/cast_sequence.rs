@@ -1133,9 +1133,14 @@ pub fn compare_with(
     {
         retail_frames += 1;
         let shown = match lag {
-            Lag::Auto => retail
-                .shown_by_frame(row)
-                .or_else(|| row.t.checked_sub(2 * u64::from(row.step.max(1)))),
+            // A recording that counts frames says which pass is up, and one
+            // ahead of its first row is not in it: the grab has no pair. Two
+            // steps back instead, a slow opening frame put the image of the
+            // pass before the recording on its first rows
+            // (`battle_jou_party_vahn_chain_late`: vsync `15` keyed on row `7`
+            // and vsync `17` on row `6`).
+            Lag::Auto if row.frame.is_some() => retail.shown_by_frame(row),
+            Lag::Auto => row.t.checked_sub(2 * u64::from(row.step.max(1))),
             Lag::Fixed(n) => row.t.checked_sub(n),
         };
         let Some(job) = shown.and_then(|shown| pair_at(ix, shown)) else {
