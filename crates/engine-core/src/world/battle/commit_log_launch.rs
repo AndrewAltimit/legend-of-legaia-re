@@ -128,7 +128,7 @@ impl World {
     /// launch; a launch already under way belongs to an earlier action.
     ///
     /// PORT: FUN_801E295C (`0x801E6178..0x801E6204`, the closing half)
-    fn note_action_hud_close(&mut self, element: u8) {
+    pub(in crate::world) fn note_action_hud_close(&mut self, element: u8) {
         use legaia_engine_battle_loop::battle_state::ActionHudClose;
         use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
         use legaia_engine_battle_vm::battle_cue_group::HUD_CASTER_BANNER;

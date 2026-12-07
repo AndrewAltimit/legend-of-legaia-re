@@ -433,6 +433,18 @@ impl World {
                 legaia_engine_battle_vm::battle_action::ActionState::RunWait.as_byte();
             self.battle_ctx.frame_timer = FLUTE_FLEE_WAIT_FRAMES;
             self.battle_ctx.absorbed_seru = 1;
+            // The escape line comes up and the actor plaque leaves on the
+            // same pass (`FUN_801D8DE8(0x43, 0)` / `(0x44, 1)` at
+            // `0x801F7900..0x801F7910`), the run band's own `0x64` pair.
+            self.message_banner_ui_element(
+                legaia_engine_battle_vm::battle_action::RUN_MESSAGE_ELEMENT,
+                0,
+            );
+            self.note_action_hud_close(
+                legaia_engine_battle_vm::battle_cue_group::HUD_CASTER_BANNER,
+            );
+            self.battle_ctx.action_ui_element =
+                legaia_engine_battle_vm::battle_action::RUN_MESSAGE_ELEMENT;
         }
         // The frame driver counts the timed message's hold down straight
         // after the SM step (`FUN_80046A20`, `jal 0x801E295C` then the

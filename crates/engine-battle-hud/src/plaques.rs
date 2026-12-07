@@ -264,7 +264,7 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
                 .and_then(|c| legaia_art::tables::art_display_name(character, c))
                 .map(str::to_string)
         })
-    } else if cat == ActionCategory::Magic.as_byte() {
+    } else if runs_a_spell(&actor.battle) {
         // PROT 0954's arm 9 re-opens the label on the landed outcome's name
         // (`FUN_801D8DE8(0x4C, 0)` at `0x801F7CD4`, the string at
         // `0x801F8D50 + id * 0x28`).
@@ -393,13 +393,22 @@ fn module_caption_text(
     }
 }
 
+/// Whether the action's queue head is a spell id: a Magic action, or a summon
+/// flute's item turn, whose seed swaps the item id for the spell it casts
+/// (`sb v0,0x1df(s3)` at `0x801E2EAC`) and keeps the Item category.
+fn runs_a_spell(a: &legaia_engine_battle_vm::battle_action::BattleActor) -> bool {
+    use legaia_engine_battle_vm::battle_action::ActionCategory;
+    a.action_category == ActionCategory::Magic.as_byte()
+        || (a.action_category == ActionCategory::Item.as_byte()
+            && matches!(a.params[0], 0x96 | 0x97))
+}
+
 /// Whether [`battle_move_name`] names a module's own line - a Magic action
 /// under a module caption (a party summon's, or PROT 0966's creature name
 /// line on Cort's Evil Seru Magic), which the module prints
 /// through `FUN_8003541C` rather than through the label's placement record
 /// (`BattleHudFrame::move_name_module_line`).
 pub fn battle_move_name_is_module_line(world: &legaia_engine_core::world::World) -> bool {
-    use legaia_engine_battle_vm::battle_action::ActionCategory;
     use legaia_engine_cast::cast_module_camera::ModuleCaption;
     if battle_hud_phase(world) != BattleHudPhase::Action
         || world.mode == legaia_engine_mode::mode::SceneMode::MuscleDome
@@ -411,7 +420,7 @@ pub fn battle_move_name_is_module_line(world: &legaia_engine_core::world::World)
     let Some(actor) = world.actors.get(a as usize) else {
         return false;
     };
-    actor.battle.action_category == ActionCategory::Magic.as_byte()
+    runs_a_spell(&actor.battle)
         && !matches!(
             world.casting.module_caption,
             None | Some(ModuleCaption::Cleared)

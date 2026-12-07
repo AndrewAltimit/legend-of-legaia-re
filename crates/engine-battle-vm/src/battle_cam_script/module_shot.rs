@@ -48,6 +48,12 @@ impl BattleCamera {
     ///
     /// REF: FUN_801D829C, FUN_8002149C
     pub fn arm_module_shot(&mut self, target: BattleCamPose, raw_tr_z: i32, frames: u32) {
+        // The granted flee's tween is the last one armed: PROT 0925's arm 8
+        // calls its own shot ahead of the flee it stages (`0x801F7364`,
+        // `0x801F78C8`), and the port's director hands it in after.
+        if self.escape_shot {
+            return;
+        }
         // A shot armed after the pass's case 8 replaces its table.
         self.module_end_frame_fresh = false;
         let mut from = self.pose;

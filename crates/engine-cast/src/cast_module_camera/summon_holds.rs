@@ -603,6 +603,10 @@ pub fn gate_va(prot_entry: u32, arm: u8) -> Option<u32> {
         (930, 0x0B) => 0x801F_7CAC,
         (922, 14) => 0x801F_7AA0,
         (922, 15) => 0x801F_7CAC,
+        // Ultimate Rave's last arm: the stage byte's clear (`0x801F77E0`) sits
+        // past the countdown test. Cleared on the first tick, it lit the
+        // backdrop up behind the sinking creature for the arm's 190 vsyncs.
+        (924, 0x0B) => 0x801F_77C8,
         // The last arms of the Ra-Seru and of Jedo: the flush and fades sit past
         // the countdown test.
         (931, 0x1E) => 0x801F_87B0,
