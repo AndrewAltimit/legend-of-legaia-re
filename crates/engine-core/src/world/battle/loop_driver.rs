@@ -95,6 +95,15 @@ impl World {
     /// legitimately sits below live HP with its accumulator drained. Measured
     /// against live HP alone, the guard would count that readout back up
     /// between hits - a down / up / down roll on every multi-hit attack.
+    ///
+    /// The guard also caps the accumulator at the figure on the bar. Retail's
+    /// melee seed makes that cap (`0x801EDB70`), its cast appliers do not:
+    /// they clamp the damage against **live** HP (`0x801F77D8..0x801F7814` in
+    /// PROT 0965, Doomsday) and add the whole of it. A readout already below
+    /// live HP, on a combo still banked, then drains through zero and the
+    /// halfword reads `65529`. No monster reaches that with its own casts
+    /// (`no_monster_cast_wraps_a_party_readout`); a fight that hands a cast to
+    /// another caster does, on a clip of its that carries a hit.
     pub(in crate::world) fn tick_battle_hp_bars(&mut self) {
         let seats = self.battle_seat_map();
         let guard = self.toggles.hp_readout_guard;
@@ -103,13 +112,13 @@ impl World {
             let retail_slot = seats.retail(slot);
             if guard
                 && retail_slot.is_party()
-                && a.battle.hp_bar_pending == 0
                 && let Some(shown) = a.battle.hp_display
             {
                 let rest = readout_rest(a.battle.hp, a.battle.damage_accum);
-                if shown != rest {
+                if a.battle.hp_bar_pending == 0 && shown != rest {
                     a.battle.hp_bar_pending = i32::from(shown) - i32::from(rest);
                 }
+                a.battle.hp_bar_pending = a.battle.hp_bar_pending.min(i32::from(shown));
             }
             a.battle.tick_hp_bar(retail_slot);
             a.battle.tick_mp_bar(retail_slot);

@@ -249,6 +249,7 @@ fn setup(
     scus: &[u8],
     id: u16,
     spell: u8,
+    party_hp: u16,
 ) -> Option<(World, usize, Vec<Option<MonsterAnimation>>)> {
     let cat = catalog_from_monster_archive(entry, &[id]);
     cat.get(id)?;
@@ -276,15 +277,15 @@ fn setup(
     let mut party = w.party.roster.clone();
     for rec in party.members.iter_mut() {
         let mut hms = rec.hp_mp_sp();
-        hms.hp_cur = 9999;
-        hms.hp_max = 9999;
+        hms.hp_cur = party_hp;
+        hms.hp_max = party_hp;
         rec.set_hp_mp_sp(hms);
     }
     w.load_party(party);
     for i in 0..3 {
         w.actors[i].active = true;
-        w.actors[i].battle.hp = 9999;
-        w.actors[i].battle.max_hp = 9999;
+        w.actors[i].battle.hp = party_hp;
+        w.actors[i].battle.max_hp = party_hp;
         w.actors[i].battle.liveness = 1;
         w.battle.set_battle_attack(i as u8, 1);
         w.battle.set_battle_defense(i as u8, 20);
@@ -346,7 +347,7 @@ fn cast(
     id: u16,
     spell: u8,
 ) -> Option<(CastTrace, Vec<Option<MonsterAnimation>>)> {
-    let (mut w, seat, clips) = setup(entry, scus, id, spell)?;
+    let (mut w, seat, clips) = setup(entry, scus, id, spell, 9999)?;
     let mut t = CastTrace {
         idles_in_retail: w.cast_module_for(spell).is_some_and(|entry| {
             legaia_engine_cast::cast_module_ticks::capture_body_idles_caster(entry, spell)
@@ -619,4 +620,82 @@ fn tail_fire_lands_from_its_homing_flight() {
     assert_eq!(state, 0x2B, "the hit lands in the sustain state");
     assert_eq!(Some(clip), t.staged_clip, "under the cast clip");
     assert!(frame >= 4, "frames into it (frame {frame})");
+}
+
+/// With the HP-readout guard off, no cast a monster can make draws a party
+/// readout through zero, and each settles on live HP by the turn's end: a
+/// cast clip's own hits are landed or never credited. The two pools are one
+/// every damaging cast overkills and one most leave standing.
+#[test]
+fn no_monster_cast_wraps_a_party_readout() {
+    let Some(entry) = archive() else {
+        return;
+    };
+    let Some(scus) = scus() else {
+        eprintln!("[skip] SCUS_942.54 unreadable");
+        return;
+    };
+    let mut broken = Vec::new();
+    let (mut ran, mut felled) = (0usize, 0usize);
+    for id in 1..=monster_archive::slot_count(&entry) as u16 {
+        if !matches!(monster_archive::record(&entry, id), Ok(Some(_))) {
+            continue;
+        }
+        let cat = catalog_from_monster_archive(&entry, &[id]);
+        let Some(def) = cat.get(id) else { continue };
+        let mut spells = def.magic_attacks.clone();
+        for &(m, sp) in SCRIPTED_AI_CASTS {
+            if m == id && !spells.contains(&sp) {
+                spells.push(sp);
+            }
+        }
+        for (spell, party_hp) in spells.iter().flat_map(|&s| [(s, 120), (s, 1500)]) {
+            let Some((mut w, seat, _)) = setup(&entry, &scus, id, spell, party_hp) else {
+                continue;
+            };
+            w.toggles.hp_readout_guard = false;
+            ran += 1;
+            let what = format!("monster {id:#04x} spell {spell:#04x}, {party_hp} HP");
+            let mut acted = false;
+            for k in 0..8000u32 {
+                let tap = w.battle_ctx.action_state == 0x70 && k.is_multiple_of(2);
+                w.set_pad(if tap {
+                    legaia_engine_system::input::PadButton::Cross.mask()
+                } else {
+                    0
+                });
+                w.tick();
+                if let Some(i) = (0..3).find(|&i| {
+                    let b = &w.actors[i].battle;
+                    b.hp_display.is_some_and(|shown| shown > b.max_hp)
+                }) {
+                    let shown = w.actors[i].battle.hp_display;
+                    broken.push(format!("{what}: seat {i} shows {shown:?}"));
+                    break;
+                }
+                let now = usize::from(w.battle_ctx.active_actor) == seat
+                    && w.battle_ctx.queued_action == 2;
+                acted |= now;
+                let over = w.mode != SceneMode::Battle
+                    || w.battle_ctx.action_state == 0x5A
+                    || w.game_over_hold;
+                if over || (acted && !now) {
+                    felled += usize::from((0..3).any(|i| w.actors[i].battle.hp == 0));
+                    for i in 0..3 {
+                        let b = &w.actors[i].battle;
+                        if b.hp_display.is_some_and(|shown| shown != b.hp) {
+                            broken.push(format!(
+                                "{what}: seat {i} rests on {:?} at {} HP",
+                                b.hp_display, b.hp
+                            ));
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    eprintln!("[ran] [party-readout-sweep] {ran} casts, {felled} felled a seat");
+    assert!(felled > 0, "no cast overkilled a seat");
+    assert!(broken.is_empty(), "{}", broken.join("\n"));
 }

@@ -136,6 +136,8 @@ The resting value is live HP less the melee combo total still banked on the slot
 
 Retail re-syncs only on a poison or regen tick (`FUN_801E752C`); without one, every party-targeted action parks in `0x51` for good ([battle-action-exit-gates](battle-action-exit-gates.md#softlock-class-the-absorbing-readout)). Monster slots are untouched: their readout settles in one frame and the gate never waits on it. Measured against live HP alone, the guard would count the readout back up between a multi-hit attack's hits, so it would roll down, up and down again.
 
+The guard also caps the accumulator at the figure the readout shows. Retail's melee seed caps it there (`0x801EDB70`); its cast appliers clamp the damage against live HP and add the whole of it (Doomsday, PROT 0965: `0x801F77D8..0x801F7814`). A lethal cast on a seat whose readout already sits below live HP therefore drains the halfword through zero, and the bar reads `65529`. No monster reaches this with its own casts; a fight that hands a cast to another caster can. Live HP is floored at zero in both modes, so nothing past the readout (the menu, a save, a revive) sees the wrap.
+
 ### Stoned foes keep their size
 
 Iota's arm 9 shrinks every monster of the row, its render node scale `+0x72` falling `4 * scalar * step` a pass to zero, and arm `0xA`'s hit stands each struck seat back at `0x1000`. That hit loop skips a Stoned seat whole (`andi 4` at `0x801F7BD4` in PROT 0921), and the exit arm `0xB` restores each seat's saved trio, facing, body radius `+0x58` and size byte `+0x1F` (`0x801F7F40..0x801F7F98`) but no scale. In retail a monster that was Stoned when Iota was cast stays drawn at the scale the sweep left it on, a sliver, until something else rescales its node.

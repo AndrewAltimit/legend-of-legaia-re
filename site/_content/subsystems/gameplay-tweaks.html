@@ -175,6 +175,7 @@
   <h3 id="freeze-guard">Battle freeze guard</h3>
   <p>Before each frame of the HP-readout ramp, a party slot whose readout differs from its resting value with nothing pending gets the difference re-seeded, so state <code>0x51</code>&rsquo;s settle check opens.</p>
   <p>The resting value is live HP less the melee combo total still banked. Retail drains each hit into the readout but writes live HP once at the combo&rsquo;s end, so mid-combo the readout legitimately leads live HP (<a href="battle-action-exit-gates.html#softlock-class-the-absorbing-readout">exit gates</a>).</p>
+  <p>The guard also caps the accumulator at the figure the readout shows. Retail&rsquo;s melee seed caps it there (<code>0x801EDB70</code>); its cast appliers clamp the damage against live HP and add the whole of it (Doomsday, PROT 0965: <code>0x801F77D8..0x801F7814</code>). A lethal cast on a seat whose readout already sits below live HP therefore drains the halfword through zero, and the bar reads <code>65529</code>. No monster reaches this with its own casts; a fight that hands a cast to another caster can. Live HP is floored at zero in both modes, so nothing past the readout (the menu, a save, a revive) sees the wrap.</p>
 
   <h3 id="stone-scale-fix">Stoned foes keep their size</h3>
   <p>Iota shrinks the whole monster row and its hit stands each struck monster back at full size. But the hit skips a monster turned to stone, and the exit's restore puts back position, facing and body radius, not the scale.</p>
