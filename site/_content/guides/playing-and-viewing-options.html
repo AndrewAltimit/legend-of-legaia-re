@@ -153,8 +153,8 @@
     <tbody>
       <tr><td>Master volume</td><td>Overall output level, 0 to 100%; 100% is the full mix.</td><td>25%, a quarter of the full mix</td><td><code>master_volume</code></td></tr>
       <tr><td>Mute</td><td>Silence music, effects, voices and movies; the levels are kept for when it is off. In game: <kbd>F2</kbd>.</td><td>off</td><td><code>muted</code></td></tr>
-      <tr><td>Music volume</td><td>Music level, 0 to 10; 8 is the original mix.</td><td>8</td><td><code>bgm_volume</code></td></tr>
-      <tr><td>Sound effects volume</td><td>Sound effect level, 0 to 10; 8 is the original mix.</td><td>8</td><td><code>sfx_volume</code></td></tr>
+      <tr><td>Music volume</td><td>Music level, 0 to 100%; 80% is the original mix.</td><td>80%</td><td><code>bgm_volume</code></td></tr>
+      <tr><td>Sound effects volume</td><td>Sound effect level, 0 to 100%; 80% is the original mix.</td><td>80%</td><td><code>sfx_volume</code></td></tr>
       <tr><td>Mono output</td><td>Mix everything, voices and movies included, down to one channel for a single speaker.</td><td>off</td><td><code>downmix_mono</code></td></tr>
     </tbody>
   </table>
@@ -265,21 +265,23 @@
 <section class="doc-section" id="f12-panel">
   <h2>The in-game panel: <kbd>F12</kbd></h2>
   <p>The panel is the launcher's option list, the cheats, a scene list and a set of tools, reachable without leaving the game. <kbd>F12</kbd> opens it (or <kbd>?</kbd>, wherever your keyboard layout puts it); a controller opens it with Select + Start. The game holds still under it, and the field party readout, which the panel's plate covers, is not drawn until it closes.</p>
-  <p>It has five pages. <kbd>L1</kbd> / <kbd>R1</kbd> (or <kbd>Tab</kbd>) flip through them in this order: <strong>Settings</strong>, <strong>Cheats</strong>, <strong>Scenes</strong>, <strong>Tools</strong>, <strong>Keys</strong>. <kbd>Esc</kbd>, <kbd>F12</kbd>, Circle or Start close the panel.</p>
+  <p>It has five pages. <kbd>R1</kbd> (or <kbd>Tab</kbd>) turns to the next and <kbd>L1</kbd> (or <kbd>Shift</kbd>+<kbd>Tab</kbd>) back, in this order: <strong>Settings</strong>, <strong>Cheats</strong>, <strong>Scenes</strong>, <strong>Tools</strong>, <strong>Keys</strong>. <kbd>Esc</kbd>, <kbd>F12</kbd>, Circle or Start close the panel.</p>
   <p>The panel's chrome is the same on every page:</p>
   <ul class="bullets">
     <li>Each page names its flip key at its heading's right, in the words of the device used last (<em>Tab: cheats</em>, or the pad's own <kbd>R1</kbd> label).</li>
     <li>The focused row is marked as on the launcher: a lighter band with a gold bar down its left edge.</li>
-    <li>Each page's last line names its keys, or, while a controller was the last thing pressed, that controller's buttons by the labels its maker prints (<em>D-pad pick, change  X default  B close</em>).</li>
+    <li>Each page's last line names its keys, or, while a controller was the last thing pressed, that controller's buttons by the labels its maker prints (<em>RT section  X reset  B close</em>).</li>
     <li>The row helps and the value column's press labels follow the same device. On the keyboard they say <em>Enter</em> and <em>Esc</em> for the panel's Cross and Circle and name the key bound to any other button (<em>X on its list</em>); on a controller they use its own labels (<em>A insert</em>, <em>X: back to Enhanced</em>).</li>
     <li>A state the original game does not have is drawn green (<em>Enhanced lighting: on</em>), with the same marking and the same original values as the launcher's option list.</li>
     <li>A toggle's notice line stays hidden while the panel is up.</li>
+    <li>The mouse works every page: the wheel walks the list, and a click on the heading's right side turns the page. A click on a setting steps it (the right button, or the <code>&lt;</code> beside its value, steps it back); a click on a cheat, a scene or a tool picks it and a second one presses it.</li>
   </ul>
 
   <h3 id="panel-settings">Settings</h3>
   <p>The first page lists what the game reads live: every launcher row but the window size, in the launcher's order and words. <em>Look and feel</em> and <em>Picture</em> come first, then the window, graphics, lighting, camera and motion and play rows, the gameplay tweaks, the battle tuning, the volumes and <em>Original game only</em>.</p>
   <ul class="bullets">
     <li><strong>Moving:</strong> Up / Down pick a row. Left / Right (Cross, or <kbd>Enter</kbd>) change it. <kbd>Delete</kbd> (Square on a controller) puts it back on its default, as on the launcher. The row's help is underneath.</li>
+    <li><strong>Jumping a section:</strong> <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd> (L2 / R2) go to the section before or after. On the panel's list pages those keys never quick-save or quick-load. <kbd>Shift</kbd>+<kbd>Delete</kbd> puts the focused row's whole section back on its defaults.</li>
     <li><strong>A change takes effect behind the panel at once</strong>, and the list scrolls under the plate.</li>
     <li><strong>The panel opens on <em>Look and feel</em>,</strong> so one Right press plays the original game (<em>Original game only</em> with the PlayStation pixel look) and the next gives the mix back. <kbd>Delete</kbd> on it puts every row it speaks for back on <em>Enhanced</em>.</li>
     <li><strong>A row with a window key letters the key after its label</strong> (<em>Ground fog F9</em>, <em>Enhanced lighting I</em>), dimmed while the original game holds the row.</li>

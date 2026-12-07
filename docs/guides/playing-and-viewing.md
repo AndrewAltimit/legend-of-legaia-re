@@ -60,7 +60,8 @@ arrives in the launcher as if it were dropped on its window.
 
 The launcher is one screen: a disc card at the top, the actions on the left
 (*Play*, *Play online*, *Choose disc...* / *Change disc...*, *Mods...*,
-*Controls*, *Recent*, *Saves folder*, *Quit*) with a help box under them that explains whatever is
+*Controls*, *Recent* - which reads *Continue...* once a memory card holds a
+save - *Saves folder*, *Quit*) with a help box under them that explains whatever is
 focused, and the options on the right. The button with the keyboard or
 controller focus wears a blue ring, the focus ring Legaia Explorer draws, so it
 never reads as the gold of the primary button or of the *Update* button. The header's right side carries the
@@ -75,7 +76,10 @@ step (3/2, 4/3 or 5/4) so the launcher fills it rather than drawing at 1x in
 its middle. A window taller than a step keeps the step and lengthens the
 two columns instead, so the option list shows more rows at once (up to the
 whole list) rather than sitting in empty margins; a wider one widens both
-columns, up to a 16:9 layout, so the help text wraps less. The gold-filled
+columns, up to a 16:9 layout, so the help text wraps less. With that room the
+help box also lists the option sections (*Window*, *Graphics*, ... *Sound*),
+the focused row's marked and each with how many of its rows you changed; a
+click on one goes to it. The gold-filled
 button is the one under the cursor; *Play* letters itself in gold when it is
 not.
 
@@ -83,14 +87,17 @@ not.
 |---|---|
 | Up / Down | move between every control |
 | Tab, Right on a button | jump between the buttons and the option list, back to where you were in the other column |
-| Left / Right on an option | change it (a switch flips, a list steps, a volume moves by one) |
+| Left / Right on an option | change it (a switch flips, a list steps, a volume moves a step) |
 | Enter, Space, click | press the focused button, or step an option forward |
-| Shift+Enter, right-click | the second action: step an option back, or switch to the next remembered disc / pack / card |
+| Shift+Enter, right-click, a click on the `<` beside a value | the second action: step an option back, or switch to the next remembered disc / pack / card |
 | Page Up / Page Down, Home / End | move through the option list a page at a time, or to its ends |
+| Shift+Up / Shift+Down | the first row of the section before or after |
+| typing a word | find a setting by its name, or by a word of its help (*volume*, *flash*); the header shows what was typed, Esc clears it |
 | Delete (Backspace with nothing typed), middle-click an option | put it back on its default |
+| Shift+Delete on an option | put its whole section back on the defaults |
 | Enter, click on a *Controls* row | wait for the key that button goes on (Esc or a click calls it off) |
 | Ctrl+O | open the file dialog |
-| typing, Ctrl+V | enter or paste a disc path (Enter uses it, Esc clears it) |
+| Ctrl+V; typing a path (`/...`, `C:\...`), or anything before a disc is chosen | enter a disc path (Enter uses it, Esc clears it) |
 | Ctrl+C, a click on the help box | copy the report of a game that stopped with an error, for a bug report |
 | Esc | leave the Controls or Recent page, or quit |
 
@@ -223,7 +230,8 @@ the newest one that still passes in place of the advice to choose again.
 *Play* moves the disc it starts to the head of the list, and so does a game
 started from Legaia Explorer (`legaia-engine launch --disc`).
 
-*Recent* opens a page in place of the options, in three groups:
+*Recent* (*Continue...* with a save on a card) opens a page in place of the
+options, in three groups:
 
 | Group | Row | `Enter` | `Delete`, `Shift+Enter`, right-click |
 |---|---|---|---|
@@ -249,8 +257,9 @@ or left stick moves the focus and steps an option, Cross presses, Triangle is
 the right-click (an option a value back, the previous disc on *Choose
 disc...*), Square is `Delete` (an option back on its default, a remembered
 disc or card forgotten), Circle leaves the *Controls* or *Recent* page, Start
-plays a ready disc, L1 / R1 page the option list, and L2 / R2 move an
-enabled pack up or down the order on the *Mods* page. While the controller was
+plays a ready disc, L1 / R1 page the option list, and L2 / R2 jump to the
+section before or after in it, or move an enabled pack up or down the order
+on the *Mods* page. While the controller was
 pressed last, the help box names its buttons where the help says `Enter`,
 `Shift+Enter`, `Shift+Up`, `Shift+Down`, `Delete` or `Esc`. A held direction repeats, as a held arrow key
 does. A controller also rebinds: on the *Controls* page Cross starts a row's
@@ -337,7 +346,7 @@ applies.
 | Battle tuning | Seru catch rate (`--seru-catch-rate`: Original or 10..100%) | `launcher.toml` | - | Original |
 | Sound | Master volume (overall output level, 0..100%) | `legaia-options.toml` | - | 25% |
 | Sound | Mute (every sound off, the levels kept; `F2` in game) | `legaia-options.toml` | - | off |
-| Sound | Music / sound effects volume (0..10, 8 = the original mix) | `legaia-options.toml` | - | 8 |
+| Sound | Music / sound effects volume (0..100%, 80% = the original mix) | `legaia-options.toml` | - | 80% |
 | Sound | Mono output | `legaia-options.toml` | - | off |
 | Original game | Original ground culling (`retail_view_window`) | `legaia-options.toml` | - | on |
 | Original game | Original prop culling (`retail_static_window`) | `legaia-options.toml` | - | on |
@@ -693,7 +702,14 @@ lighting, camera and motion and play rows, the gameplay tweaks, the battle
 tuning, the volumes and *Original game only*. The panel opens on *Look and feel*, so one Right press plays the
 original game (*Original game only* with the PlayStation pixel look) and the
 next gives the mix back; `Delete` on it puts every row it speaks for back on
-*Enhanced*. A row with a window key letters the key after its label (*Ground
+*Enhanced*. `Page Up` / `Page Down` (L2 / R2) jump to the section before or
+after, so the sound rows near the end are one press from the top, and on the
+panel's list pages they never quick-save or quick-load. `Shift+Delete` puts the
+focused row's whole section back on its defaults. The mouse works the panel
+too: the wheel walks the list, a click on a setting steps it (the right
+button, or the `<` beside its value, steps it back), a click on a cheat, a
+scene or a tool picks it and a second one presses it, and a click on the
+heading's right side turns the page. A row with a window key letters the key after its label (*Ground
 fog F9*, *Enhanced lighting I*), dimmed while the original game holds the row.
 The heading names the launcher group the focused row is in (*Settings: Battle
 tuning*); the focused row is marked as on the launcher, a lighter band with a
@@ -711,9 +727,10 @@ page remembers its boxes. While *Original game only* is on, the rows it holds
 read *Original* and do not change, as on the launcher. A faint row (one
 *Original game only* holds, or one another row switches off) is faint label
 and value alike, and its help ends with the launcher's reason (*No effect
-while Temporal AA is Off.*, *Off while Original game only is on.*). `L1` / `R1` (`Tab`)
-flip to the **Cheats** page ([below](#cheats)), then to the **Scenes** page,
-then to the **Tools** page, then to the **Keys** page; each page names its
+while Temporal AA is Off.*, *Off while Original game only is on.*). `R1` (`Tab`)
+turns to the **Cheats** page ([below](#cheats)), then to the **Scenes** page,
+then to the **Tools** page, then to the **Keys** page, and `L1` (`Shift+Tab`)
+turns back; each page names its
 flip key at its heading's right in the words of the device used last (*Tab:
 cheats*, or the pad's own `R1` label). **Scenes** is the play page's scene list: every
 town, field area and overworld, grouped as on the page, opened on the scene you
@@ -768,8 +785,7 @@ button back on its default and writes `legaia-input.toml`, the way out of a
 rebind that left no way into the menu.
 `Esc`, `F12`, Circle or Start close the panel. Each page's last line names its
 keys, or, while a controller was the last thing pressed, that controller's
-buttons by the labels its maker prints (*D-pad pick, change  X default  B
-close*). The row helps and the value column's press labels follow the same
+buttons by the labels its maker prints (*RT section  X reset  B close*). The row helps and the value column's press labels follow the same
 device: on the keyboard they say *Enter* and *Esc* for the panel's Cross and
 Circle and name the key bound to any other button (*X on its list*), on a
 controller its own labels (*A insert*, *X: back to Enhanced*). The Settings

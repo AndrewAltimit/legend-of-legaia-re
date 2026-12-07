@@ -184,12 +184,17 @@
     <li>On a window too narrow for the five equipment pickers in one row, they fold under one <em>Equipment</em> line, which says how many pieces differ from the default; click it to open them.</li>
   </ul>
 
-  <h3 id="explorer-media">Movies &amp; voice</h3>
+  <h3 id="explorer-media">Music &amp; movies</h3>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-music.jpg" width="1280" height="500" alt="The Music &amp; movies view: a search field over the list of songs named for where they play, Rim Elm theme picked, and beside it the song's length, its soundtrack album title and the Play, Save as WAV and Show in Browse buttons" loading="lazy">
+    <figcaption>Every song in the game, named for where it plays.</figcaption>
+  </figure>
   <ul class="bullets">
+    <li><strong>The game's songs,</strong> named for where they play (<em>Rim Elm theme</em>, <em>Battle theme 1</em>). Pick one, press <kbd>Space</kbd> to play it, drag the slider to move through it, and <em>Save as WAV...</em> keeps it.</li>
     <li><strong>The disc's movies,</strong> each naming where in the game it plays and which place the story goes on in, play with their soundtrack, or step frame by frame with PNG export of any frame.</li>
-    <li><strong>The streamed CD-XA audio</strong> (voices, some music) is listed file by file and channel by channel, each playable and exportable as WAV. While a channel plays, drag the slider beside <em>Stop</em> to move through it.</li>
+    <li><strong>The streamed CD-XA audio</strong> (the voices) is listed file by file and channel by channel, each playable and exportable as WAV. While a channel plays, drag the slider beside <em>Stop</em> to move through it.</li>
   </ul>
-  <p>These read raw CD sectors, so they need the disc image rather than an extracted folder.</p>
+  <p>The search above the list narrows all three, and the search in Browse links matching songs, characters and monsters. Movies and voice read raw CD sectors, so they need the disc image; an extracted folder lists the songs alone.</p>
 
   <h3 id="explorer-extract">Extract the whole disc</h3>
   <figure class="screenshot">
@@ -233,7 +238,7 @@
     <tbody>
       <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a disc image</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Show the path field</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>Switch between Browse, Characters &amp; monsters, Movies &amp; voice and Extract</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>Switch between Browse, Characters &amp; monsters, Music &amp; movies and Extract</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Step through the preview tabs</td></tr>
       <tr><td>Arrow keys, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> / <kbd>End</kbd></td><td>Walk the archive, the character and monster list and the movie list</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search the archive</td></tr>
@@ -303,8 +308,8 @@
   <h4 id="port-launcher-screen">What is on the screen</h4>
   <dl class="kv terms">
     <dt>The disc card</dt><dd>At the top. It says whether the disc is ready, or what is wrong with it: moved, not a disc image, another region's disc, or a damaged or partial dump. A file that is not a raw <code>.bin</code> is named for what it is, with what to choose instead (<a href="#disc-image">the table above</a>).</dd>
-    <dt>The help box</dt><dd>Under the buttons. It explains whichever row is focused.</dd>
-    <dt><em>Recent</em></dt><dd><p>The discs and memory cards used before, with their state, and the saves on your cards: <kbd>Enter</kbd> on a save starts the game on it without the title screen.</p><p><em>Find a disc on this computer...</em> opens the same disc finder from the keyboard; <kbd>Backspace</kbd> goes up a folder. With a controller, choosing a memory card or an expansion pack past the ones used before opens the finder on those files too, with your emulators' card folders (DuckStation, Mednafen, RetroArch, ePSXe) at the top of its places.</p></dd>
+    <dt>The help box</dt><dd>Under the buttons. It explains whichever row is focused. On a larger window it also lists the option sections, with how many rows of each you changed; click one to go to it.</dd>
+    <dt><em>Continue...</em> / <em>Recent</em></dt><dd><p>The saves on your cards, and the discs and memory cards used before. The button reads <em>Continue...</em> once there is a save: <kbd>Enter</kbd> on a save starts the game on it without the title screen.</p><p><em>Find a disc on this computer...</em> opens the same disc finder from the keyboard; <kbd>Backspace</kbd> goes up a folder. With a controller, choosing a memory card or an expansion pack past the ones used before opens the finder on those files too, with your emulators' card folders (DuckStation, Mednafen, RetroArch, ePSXe) at the top of its places.</p></dd>
     <dt>The options</dt><dd>Turn the enhancements on or off before you start, in a scrolling list grouped as Window, Graphics, Lighting, Camera and motion, Play, Gameplay tweaks, Battle tuning, Sound and Original game. They are the same settings the in-game keys below change, and a row with a key of its own names it after its label (<em>Bloom F10</em>).</dd>
     <dt><em>Update to x.y.z</em></dt><dd>Beside <em>Play online</em>, only while a newer release is out (shortened to <em>Update x.y.z</em> where the half row is too narrow). One click downloads it, checks it against the release's checksums, installs it over the release folder and opens the launcher again; settings and saves are kept.</dd>
     <dt><em>Mods...</em></dt><dd>Opens the Mods page: expansion packs to turn on, off and order, and the patched disc copies (<a href="installing-mods.html#mods-page">installing mods</a>).</dd>
@@ -320,10 +325,13 @@
       <tr><td>Move between controls</td><td>Arrow keys</td><td>D-pad or left stick</td></tr>
       <tr><td>Change an option</td><td><kbd>Left</kbd> / <kbd>Right</kbd></td><td>D-pad left / right</td></tr>
       <tr><td>Press a button</td><td><kbd>Enter</kbd>, <kbd>Space</kbd> or click</td><td>Cross</td></tr>
-      <tr><td>The second action (previous disc, an option back)</td><td><kbd>Shift</kbd>+<kbd>Enter</kbd> or right-click</td><td>Triangle</td></tr>
+      <tr><td>The second action (previous disc, an option back)</td><td><kbd>Shift</kbd>+<kbd>Enter</kbd> or right-click; for an option, also a click on the <code>&lt;</code> beside its value</td><td>Triangle</td></tr>
       <tr><td>Page through the options</td><td><kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd></td><td>L1 / R1</td></tr>
+      <tr><td>Jump to the next section of options</td><td><kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Shift</kbd>+<kbd>Down</kbd></td><td>L2 / R2</td></tr>
+      <tr><td>Find a setting by name</td><td>Type a word of it (<em>volume</em>)</td><td>-</td></tr>
       <tr><td>Move a pack in the order on <em>Mods</em></td><td><kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Shift</kbd>+<kbd>Down</kbd></td><td>L2 / R2</td></tr>
       <tr><td>Put an option back on its default</td><td><kbd>Delete</kbd> or middle-click</td><td>Square</td></tr>
+      <tr><td>Put a whole section back on its defaults</td><td><kbd>Shift</kbd>+<kbd>Delete</kbd> on one of its rows</td><td>-</td></tr>
       <tr><td>Start the game</td><td><em>Play</em></td><td>Start</td></tr>
       <tr><td>Find the disc in a list of your folders</td><td><em>Find a disc on this computer...</em> on <em>Recent</em></td><td>Cross on <em>Choose disc...</em></td></tr>
       <tr><td>Leave <em>Controls</em>, <em>Recent</em> or the disc finder</td><td><kbd>Esc</kbd></td><td>Circle</td></tr>
@@ -434,11 +442,11 @@
   <div class="cli"><code>./legaia-engine play-window --disc "/path/to/Legend of Legaia (USA).bin" --boot-ui --retail</code></div>
 
   <h3 id="port-f12">The F12 panel, page by page</h3>
-  <p><kbd>F12</kbd> (or <kbd>?</kbd>, or <kbd>Select</kbd> + <kbd>Start</kbd> on a controller) opens a panel over the game, which holds still under it. <kbd>Tab</kbd>, <kbd>L1</kbd> or <kbd>R1</kbd> flips through its five pages; each page names the key at its top right (<em>Tab: cheats</em> on the keyboard, or the controller's own R1 label). Press <kbd>F12</kbd> again to close.</p>
+  <p><kbd>F12</kbd> (or <kbd>?</kbd>, or <kbd>Select</kbd> + <kbd>Start</kbd> on a controller) opens a panel over the game, which holds still under it. <kbd>Tab</kbd> or <kbd>R1</kbd> turns through its five pages, and <kbd>Shift</kbd>+<kbd>Tab</kbd> or <kbd>L1</kbd> back; each page names the key at its top right (<em>Tab: cheats</em> on the keyboard, or the controller's own R1 label). Press <kbd>F12</kbd> again to close.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The F12 panel's five pages in order. F12, the question-mark key or Select plus Start opens Settings; Tab, L1 or R1 steps to Cheats, then Scenes, then Tools, then Keys, and on round to Settings. The game is held still while the panel is open; Esc, F12, Circle or Start closes it.">
+    <svg viewBox="0 0 880 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The F12 panel's five pages in order. F12, the question-mark key or Select plus Start opens Settings; Tab or R1 steps to Cheats, then Scenes, then Tools, then Keys, and on round to Settings. The game is held still while the panel is open; Esc, F12, Circle or Start closes it.">
       <defs><marker id="da-f12-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-sub dg-start" x="20" y="22">F12 / ? / Select+Start opens; Tab, L1 or R1 steps; Esc, F12, Circle or Start closes. The game holds still.</text>
+      <text class="dg-sub dg-start" x="20" y="22">F12 / ? / Select+Start opens; Tab or R1 steps, Shift+Tab or L1 steps back; Esc, F12, Circle or Start closes. The game holds still.</text>
       <rect class="dg-node-accent" x="20" y="40" width="152" height="64" rx="5"/>
       <text class="dg-label" x="96" y="64">Settings</text><text class="dg-sub" x="96" y="82">every launcher row</text>
       <rect class="dg-node" x="190" y="40" width="152" height="64" rx="5"/>
@@ -466,6 +474,7 @@
   </figure>
   <ul class="bullets">
     <li>Up / Down pick a row, Left / Right change it, and <kbd>Delete</kbd> (Square on a controller) puts it back on its default.</li>
+    <li><kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd> (L2 / R2) jump a section, so <em>Sound</em> is a press or two away. The mouse works too: wheel to scroll, click to change, right-click to change back.</li>
     <li>The game is held still, and the change shows behind the panel at once.</li>
     <li>It writes the same <code>legaia-options.toml</code> as the launcher.</li>
     <li>It carries every launcher row but the window size, the gameplay tweaks and battle tuning among them, under a heading naming the row's group. Each row with a key of its own names the key after its label.</li>
