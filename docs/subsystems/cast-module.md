@@ -7204,8 +7204,15 @@ the stream stood a word ahead for the rest of the cast. Run on a recording's own
 (issue a pass after the request, `26` vsyncs to the poll that finds the slot, the drop a pass later)
 names the recorded pass on all `29` Seru films.
 
-Mule's arm 1 pushes its anchor ahead of the stage test, and arm 0's one-frame cut lands behind the
-arm's first pass, over that pass's push: the `0x9B` recording's anchor reads `0` with the band timer
+A pass drains by the frame before's measure and lasts as long as its own work, so one whose work runs
+over `263` hblanks on a step of `1` takes two vsyncs. A port pass spans its step, so the read's clock
+counts the difference (`BattleState::late_vsyncs`, off the census's price). Over `5378` recorded
+passes under a read every pass the rule names ran late; the `20` late ones it misses are frames whose
+cost word is saturated, and one other. Under a Seru cast's read it fires once, on `0x9C`. A turn's
+seed keeps the plain count.
+
+Mule's arm 1 pushes its anchor ahead of the stage test, and arm 0's one-frame cut lands in the camera
+walker behind the arm's first pass, over that pass's push (`ModuleCamState::land_mule_cut`): the `0x9B` recording's anchor reads `0` with the band timer
 at `119` and `-4` at `118`. The pass that leaves pushes for its whole step.
 
 Off that cadence the engine's side-band is resident, so it keeps the byte up for that CD
