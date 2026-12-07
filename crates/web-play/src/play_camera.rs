@@ -117,6 +117,16 @@ impl LegaiaRuntime {
     }
 }
 
+/// [`camera_frame::frame_vp`]'s Y-up matrix for a raw retail (Y-down) world
+/// point: the flip the native window post-multiplies. The draws carry it in
+/// their model matrices; a point projected for the HUD has none.
+pub(crate) fn y_down_vp(mut m: [f32; 16]) -> [f32; 16] {
+    for v in &mut m[4..8] {
+        *v = -*v;
+    }
+    m
+}
+
 #[wasm_bindgen]
 impl LegaiaRuntime {
     /// This frame's engine view-projection, 16 floats column-major (the
@@ -507,7 +517,8 @@ impl LegaiaRuntime {
                 ]
             });
         let frame = view.follow_frame();
-        let out = match (pos, camera_frame::frame_vp(&frame, aabb, aspect)) {
+        let vp = camera_frame::frame_vp(&frame, aabb, aspect).map(y_down_vp);
+        let out = match (pos, vp) {
             (Some(p), Some(m)) => {
                 // Column-major 4x4: row 1 is the Y row, row 3 the W row.
                 let cy = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13];

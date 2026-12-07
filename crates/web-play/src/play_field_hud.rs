@@ -149,8 +149,10 @@ impl LegaiaRuntime {
         let Some(world) = self.scene_host.host().map(|h| &h.world) else {
             return;
         };
-        self.passive_hud_icons =
-            legaia_engine_screens::field_screens::passive_hud_icons(world, &vp);
+        self.passive_hud_icons = legaia_engine_screens::field_screens::passive_hud_icons(
+            world,
+            &crate::play_camera::y_down_vp(vp),
+        );
     }
 
     /// The cached passive-ability badges as surface-pixel text draws.
