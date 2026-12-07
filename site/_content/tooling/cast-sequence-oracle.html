@@ -80,6 +80,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
       <tr><td><code>--no-cast-rand</code></td><td>Let a spell film enter the cast on the replay&rsquo;s own <code>rand()</code> stream instead of the default seat on retail&rsquo;s word at the cast&rsquo;s begin.</td></tr>
       <tr><td><code>--gte-at &lt;va,..&gt;</code></td><td>Record the GTE control registers each time retail enters one of these routines.</td></tr>
       <tr><td><code>--rand-callers</code></td><td>Record each <code>rand()</code> draw's caller on both sides, retail's <code>ra</code> and the engine's call site, matched by seed word.</td></tr>
+      <tr><td><code>--rand-force</code></td><td>Open every pass of the film on the <code>rand()</code> word retail's pass opened on, in every state (<a href="#strict-score">the strict film score</a>).</td></tr>
       <tr><td><code>--rand-track</code></td><td>Seat every module-band pass on the <code>rand()</code> word retail's frame before it ended on, for an arm that draws on every pass.</td></tr>
       <tr><td><code>--retail-parts</code></td><td>Log every live move-VM part per vsync on the retail side, to read beside the engine's <code>parts.csv</code>.</td></tr>
       <tr><td><code>--recapture</code> / <code>--reseed</code> / <code>--rerecord</code></td><td>Redo one cached stage.</td></tr>
@@ -299,6 +300,15 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>The table is blessed with the cue baseline, from one run of each set on one build. A row is a measurement with that film's recording and harness seats, so a film re-recorded or re-seated since reads as a move with no engine change behind it.</p>
   <h3 id="image-recording-noise">A plain film&rsquo;s low arm can be the recording&rsquo;s</h3>
   <p>A plain summon film paces its arms on a table of frame costs read off one recording, and two recordings of one cast do not hold the same table: wherever an arm&rsquo;s frames cost close to the edge between two frame steps, a frame or two falls on the other side in the next recording. Two recordings of Ozma made minutes apart run arm 21 for 24 slow frames and for 23. One frame is one pass, a pass is a <code>rand()</code> word and a step of every per-pass phase, so such an arm reads low on the engine&rsquo;s own steps and whole on the recording&rsquo;s (<code>--retail-steps</code>): Ozma&rsquo;s arm 21 <code>.690</code> and <code>.995</code>, Barra&rsquo;s arm 7 <code>.517</code> and <code>.997</code>. The table is not refitted to each new recording; the seat that reads the port is the recording&rsquo;s own steps.</p>
+</section>
+<section class="doc-section" id="strict-score" data-doc="the-strict-film-score">
+  <h2>The strict film score</h2>
+  <p>The block score ranks what a player would notice in a still, and a film&rsquo;s mean hides anything short: a spear missing for two passes read <code>.977</code> in a film of <code>.9997</code>. The strict score asks harder questions of the same pairs. <code>exact</code> counts the pixels identical to retail&rsquo;s and <code>step</code> those within one 5-bit step, as for stills. Weak passes in a row under one state or arm become one <em>moment</em>, ranked by how deep its worst pass is and, with diminishing weight, how long it lasted. White and dark frames stay out of the means and can still raise a moment.</p>
+  <p>A pair one pass off would look like an engine fault, so each is checked. The game draws a random number at the head of every battle pass, and two passes that ended on the same seed word are the same pass of the same fight.</p>
+  <h3 id="strict-rand">The rand ledger</h3>
+  <p>The steps between two seed words are the draws made between them, so the two streams are compared pass by pass. The first pass that draws another count is named whatever the picture looks like. <code>--rand-force</code> opens every pass on retail&rsquo;s word: what is left in the picture is drawing and timing, and the free run less the forced one is what the random stream costs.</p>
+  <h3 id="strict-config">The one configuration</h3>
+  <p>The score holds only for a recording made in PCSX-Redux on its software renderer from an unpatched disc, against an engine run with every enhancement off, in PSX mode at 320&times;240, under that emulator&rsquo;s raster rule and CD timing. The engine&rsquo;s recorder writes what it really ran with, and a score taken any other way is labelled and left out. <code>film-strict.py</code> ranks the moments of whole film sets in one list.</p>
 </section>
 <section class="doc-section" id="step-agreement" data-doc="the-step-agreement-table">
   <h2>The step agreement table</h2>
