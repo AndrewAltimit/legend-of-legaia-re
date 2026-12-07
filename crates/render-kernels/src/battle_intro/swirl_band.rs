@@ -114,6 +114,13 @@ pub fn emit_swirl_band(
     drawn
 }
 
+/// The blend bits the shatter renderer ORs into the band's texture page: the
+/// flag word's top byte `0x81` raises the packet's semi-transparency on its
+/// `0x80` (`ori v0,v1,0x2` at `0x80029A9C`) and takes the mode from its low
+/// two bits (`0x80029A14..0x80029A18`), `B + F`. The late bands add over the
+/// discs' white; drawn opaque, they cut dark rings into it.
+const LATE_BAND_ABR: u16 = 1 << 5;
+
 /// The late-phase band half through the shatter renderer: every ring and
 /// wall quad as its two triangles, each run through
 /// [`crate::shatter::ShatterObject::triangle`] in the band's local frame and
@@ -156,9 +163,9 @@ fn emit_swirl_band_shattered(
                     &[pc[0], pc[1], pc[2], pc[2]],
                     [uv[0], uv[1], uv[2], uv[2]],
                     0,
-                    draw.tpage as u16,
+                    draw.tpage as u16 | LATE_BAND_ABR,
                     rgb,
-                    false,
+                    true,
                     CullMode::DoubleSided,
                     Some(DepthCue {
                         ir0: 1,
