@@ -844,6 +844,10 @@ struct LauncherApp {
     /// [`launcher::INPUT_FILE`] when the page opens; every bound key is
     /// written straight back, the same file the game's Key Config writes.
     rebind: KeyRebindSession,
+    /// *All keys and buttons back to default* was pressed once: the next
+    /// press resets, as on the game's `F12` Keys page. Leaving the row
+    /// disarms it.
+    reset_armed: bool,
     /// A newer release on GitHub and its install ([`legaia_updater`]): the
     /// header's *Update* button.
     updater: legaia_updater::Checker,
@@ -928,6 +932,7 @@ impl LauncherApp {
             rebind: KeyRebindSession::new(Mapping::load_or_default(Path::new(
                 launcher::INPUT_FILE,
             ))),
+            reset_armed: false,
             screenshot: std::env::var_os(SCREENSHOT_ENV).map(PathBuf::from),
             // A scripted capture does not look (its screenshot must not
             // depend on GitHub) unless it is told which release to look as
@@ -2594,7 +2599,12 @@ impl LauncherApp {
                 self.option_changed(row);
             }
         }
+            Item::BindReset if !self.reset_armed => {
+                self.reset_armed = true;
+                self.status = None;
+            }
         self.win.request_redraw();
+                self.reset_armed = false;
     }
 
     /// The Controls page is waiting for the key of this rebind row.
@@ -4197,7 +4207,12 @@ impl LauncherApp {
         if self.focus == Item::BindReset {
             c.focus_row(r);
         }
-        c.text(panel.x + 10, y, "All keys and buttons back to default", INK);
+        let (label, ink) = if self.reset_armed {
+            ("Press again: every key and button to default", WARN)
+        } else {
+            ("All keys and buttons back to default", INK)
+        };
+        c.text(panel.x + 10, y, label, ink);
         y += ROW_PITCH;
         for (i, l) in controls_note_lines(c, panel).into_iter().enumerate() {
             c.text(panel.x + 10, y + 4 + i as i32 * 12, &l, DIM);
@@ -4373,7 +4388,9 @@ impl LauncherApp {
                 ),
             },
             Item::BindReset => {
-                "Put every button back on the key and controller button it starts on.".into()
+                "Put every button back on the key and controller button it starts on. Asks once \
+                 more first."
+                    .into()
             }
             Item::DataFolder => {
                 data_folder_help(self.card.as_ref(), self.settings.other_recent_cards())
@@ -4474,6 +4491,7 @@ impl LauncherApp {
             atlas,
             draws: &draws,
             blend: &[],
+        self.reset_armed &= self.focus == Item::BindReset && self.panel == Panel::Controls;
         };
         // A capture that looks for an update waits for the answer.
         if !self.updater.busy()

@@ -654,24 +654,22 @@ impl PlayWindowApp {
                 self.settings_scroll = scroll_to_cursor(to, to);
             }
             PanelPage::Scenes => self.scenes_move(dir * super::scenes_panel::PAGE_STEP),
-            PanelPage::Cheats => {
-                let to = if dir > 0 {
-                    super::cheats_panel::CHEAT_ROWS - 1
-                } else {
-                    0
-                };
-                self.panel_move(to as i32 - self.cheats_page.cursor as i32);
-            }
-            PanelPage::Tools => {
-                let to = if dir > 0 {
-                    super::tools_panel::TOOL_COUNT - 1
-                } else {
-                    0
-                };
-                self.panel_move(to as i32 - self.tools_page.cursor as i32);
-            }
+            PanelPage::Cheats | PanelPage::Tools => self.panel_to_end(dir > 0),
             PanelPage::Keys => {}
         }
+    }
+
+    /// `Home` / `End`: the first or the last row of the shown page's list.
+    pub(super) fn panel_to_end(&mut self, last: bool) {
+        let (at, rows) = match self.panel_page() {
+            PanelPage::Settings => (self.settings_cursor, SETTINGS_ROWS.len()),
+            PanelPage::Cheats => (self.cheats_page.cursor, super::cheats_panel::CHEAT_ROWS),
+            PanelPage::Scenes => (self.scenes_page.cursor, self.scenes_rows().len()),
+            PanelPage::Tools => (self.tools_page.cursor, super::tools_panel::TOOL_COUNT),
+            PanelPage::Keys => return,
+        };
+        let to = if last { rows.saturating_sub(1) } else { 0 };
+        self.panel_move(to as i32 - at as i32);
     }
 
     /// The Keys page's reset row: Cross, `Enter` or `Delete`. The first
