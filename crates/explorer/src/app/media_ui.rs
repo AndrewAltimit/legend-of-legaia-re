@@ -1,5 +1,5 @@
-//! The "Movies & voice" mode: the disc's CD-XA audio files, channel by
-//! channel, and its STR movies with their soundtrack.
+//! The "Music & movies" mode: the game's songs by name, its STR movies with
+//! their soundtrack, and the disc's CD-XA voice files, channel by channel.
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
@@ -12,16 +12,30 @@ use super::App;
 use crate::Source;
 use crate::library::IsoFile;
 use crate::media::{self, MediaKind, XaTrack};
+use crate::music::{self, Song};
 
 enum Loaded {
     Xa(Vec<XaTrack>),
     Str(Arc<StrAv>),
+    Song(XaTrack),
+}
+
+/// A row of the list: its key (an ISO path, or a song's `music:<n>`), what it
+/// is called, and the line its hover adds.
+struct Row {
+    key: String,
+    label: String,
+    note: String,
 }
 
 #[derive(Default)]
 pub(crate) struct MediaState {
-    /// The chosen file, by ISO path.
+    /// The chosen song or file, by [`Row::key`].
     sel: Option<String>,
+    /// The songs of the open disc, listed once.
+    songs: Option<Vec<Song>>,
+    /// The text the list is narrowed to.
+    filter: String,
     loading: Option<(String, Receiver<Result<Loaded, String>>)>,
     loaded: Option<(String, Result<Loaded, String>)>,
     frame: usize,
@@ -37,13 +51,22 @@ pub(crate) struct MediaState {
 }
 
 impl MediaState {
-    /// The ISO path open in the view.
+    /// The song or ISO path open in the view.
     pub(crate) fn selected(&self) -> Option<&str> {
         self.sel.as_deref()
     }
 }
 
 impl MediaState {
+    /// Another disc opened: its songs and files are read afresh.
+    pub(crate) fn forget_disc(&mut self) {
+        self.songs = None;
+        self.loading = None;
+        self.loaded = None;
+        self.tex = None;
+        self.playing = false;
+    }
+
     /// `true` while a file is being read (the scripted screenshot waits).
     pub(crate) fn busy(&self) -> bool {
         self.loading.is_some()
@@ -91,6 +114,37 @@ impl App {
         self.media.playing = false;
     }
 
+    /// Perform `song` off the UI thread.
+    fn song_start_load(&mut self, lib: &Arc<crate::Library>, song: &Song) {
+        let (tx, rx) = channel();
+        let (lib, entry) = (Arc::clone(lib), song.entry);
+        std::thread::spawn(move || {
+            let res = music::render(&lib, entry).map(Loaded::Song);
+            let _ = tx.send(res.map_err(|e| format!("{e:#}")));
+        });
+        self.media.loading = Some((song.key(), rx));
+        self.media.tex = None;
+        self.media.playing = false;
+    }
+
+    /// The songs of the open disc.
+    pub(crate) fn songs(&mut self, lib: &crate::Library) -> &[Song] {
+        self.media.songs.get_or_insert_with(|| music::songs(lib))
+    }
+
+    /// Open the view on `key` (a song from the search in Browse).
+    pub(crate) fn show_media(&mut self, key: String) {
+        self.mode = super::Mode::Media;
+        self.media.auto_done = true;
+        self.media.filter.clear();
+        self.media.reveal = true;
+        if self.media.sel.as_deref() != Some(key.as_str()) {
+            self.player.stop();
+            self.media.sel = Some(key);
+            self.media.frame = 0;
+        }
+    }
+
     pub(super) fn media_mode(&mut self, ui: &mut egui::Ui) {
         let Some(lib) = self.explorer.library.clone() else {
             egui::CentralPanel::default().show(ui, |ui| {
@@ -98,78 +152,80 @@ impl App {
             });
             return;
         };
-        let Source::Disc(bin) = lib.source.clone() else {
-            egui::CentralPanel::default().show(ui, |ui| {
-                ui.label(
-                    "CD-XA audio and STR movies are read as raw Mode 2 sectors, which only a disc \
-                     image has; an extracted folder's copies lost their Form 2 audio. Open the \
-                     disc image to preview them.",
-                );
-            });
-            return;
+        // Movies and voice are raw Mode 2 sectors, which only a disc image
+        // has; the songs are in the archive, so a folder lists them too.
+        let bin = match &lib.source {
+            Source::Disc(bin) => Some(bin.clone()),
+            Source::Extracted(_) => None,
         };
         self.media_auto();
         let mut files: Vec<IsoFile> = lib
             .iso_files
             .iter()
-            .filter(|f| media::kind_of(&f.path).is_some())
+            .filter(|f| bin.is_some() && media::kind_of(&f.path).is_some())
             .cloned()
             .collect();
         files.sort_by_key(|f| media::natural_key(&f.path));
+        let songs = self.songs(&lib).to_vec();
+        let query = self.media.filter.trim().to_lowercase();
+        let groups = media_groups(&songs, &files, &query);
+        let order: Vec<&str> = groups
+            .iter()
+            .flat_map(|(_, rows)| rows.iter().map(|r| r.key.as_str()))
+            .collect();
 
         let mut pick = None;
         // Reopen what was open last time. A disc without that file opens on
         // nothing, as a first start does.
         if self.media.sel.is_none()
             && let Some(last) = self.explorer.settings.media.take()
-            && files.iter().any(|f| f.path == last)
+            && (files.iter().any(|f| f.path == last) || songs.iter().any(|s| s.key() == last))
         {
             pick = Some(last);
             self.media.reveal = true;
         }
         // Up / Down walk the list, as the archive list does.
-        let cur = files
+        let cur = order
             .iter()
-            .position(|f| self.media.sel.as_deref() == Some(f.path.as_str()));
-        let walked = (!ui.egui_wants_keyboard_input() && !files.is_empty())
-            .then(|| super::list_step(ui, cur, files.len() - 1))
+            .position(|k| self.media.sel.as_deref() == Some(*k));
+        let walked = (!ui.egui_wants_keyboard_input() && !order.is_empty())
+            .then(|| super::list_step(ui, cur, order.len() - 1))
             .flatten();
         if let Some(i) = walked {
-            pick = Some(files[i].path.clone());
+            pick = Some(order[i].to_string());
         }
         let reveal = std::mem::take(&mut self.media.reveal);
         let side_max = super::side_panel_max(ui, 200.0);
         let panel = self
-            .left_panel("media", 260.0, 0.0, side_max)
+            .left_panel("media", 330.0, 0.0, side_max)
             .show(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.media.filter)
+                        .hint_text("song, place or file")
+                        .desired_width(f32::INFINITY),
+                );
+                if groups.is_empty() {
+                    ui.add_space(8.0);
+                    ui.label(RichText::new("Nothing matches.").strong());
+                }
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        for (title, kind) in
-                            [("Movies", MediaKind::Str), ("CD-XA audio", MediaKind::Xa)]
-                        {
-                            ui.heading(title);
-                            for f in files
-                                .iter()
-                                .filter(|f| media::kind_of(&f.path) == Some(kind))
-                            {
-                                let sel = self.media.sel.as_deref() == Some(f.path.as_str());
-                                let text = format!(
-                                    "{:<16} {:>9}",
-                                    f.path,
-                                    super::human_size(f.size as u64)
-                                );
-                                let mut row =
-                                    ui.selectable_label(sel, RichText::new(text).monospace());
-                                if let Some(note) = crate::media::movie_note(&f.path) {
-                                    row = row.on_hover_text(note);
-                                } else if let Some(note) = crate::media::xa_file_note(&f.path) {
-                                    row = row.on_hover_text(note);
-                                }
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+                        for (title, rows) in &groups {
+                            ui.heading(*title);
+                            for r in rows {
+                                let sel = self.media.sel.as_deref() == Some(r.key.as_str());
+                                let row = ui.selectable_label(sel, &r.label);
+                                let row = if r.note.is_empty() {
+                                    row
+                                } else {
+                                    row.on_hover_text(&r.note)
+                                };
                                 if row.clicked() {
-                                    pick = Some(f.path.clone());
+                                    pick = Some(r.key.clone());
                                 }
-                                let picked = pick.as_deref() == Some(f.path.as_str());
+                                let picked = pick.as_deref() == Some(r.key.as_str());
                                 if walked.is_some() && picked {
                                     row.scroll_to_me(None);
                                 } else if reveal && (sel || picked) {
@@ -177,6 +233,18 @@ impl App {
                                 }
                             }
                             ui.separator();
+                        }
+                        if bin.is_none() {
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(
+                                        "Movies and voice are not in an extracted folder. Open \
+                                         the disc image to play them.",
+                                    )
+                                    .weak(),
+                                )
+                                .wrap(),
+                            );
                         }
                     });
             });
@@ -193,8 +261,14 @@ impl App {
         if let Some(sel) = self.media.sel.clone() {
             let have = self.media.loaded.as_ref().is_some_and(|(p, _)| *p == sel)
                 || self.media.loading.as_ref().is_some_and(|(p, _)| *p == sel);
-            if !have && let Some(f) = files.iter().find(|f| f.path == sel) {
-                self.media_start_load(&bin, f);
+            if !have {
+                if let Some(song) = songs.iter().find(|s| s.key() == sel) {
+                    self.song_start_load(&lib, song);
+                } else if let Some(bin) = &bin
+                    && let Some(f) = files.iter().find(|f| f.path == sel)
+                {
+                    self.media_start_load(bin, f);
+                }
             }
         }
         if let Some((p, rx)) = &self.media.loading
@@ -209,22 +283,31 @@ impl App {
 
         egui::CentralPanel::default().show(ui, |ui| {
             let Some(sel) = self.media.sel.clone() else {
-                ui.label("Pick a movie or an XA audio file on the left.");
+                ui.label("Pick a song, a movie or a voice file on the left.");
                 ui.label(
                     RichText::new(
-                        "Movies play with their soundtrack. Each CD-XA audio file holds several \
-                         channels of voice lines or streamed music, to play or save as WAV.",
+                        "Songs are named for where they play in the game. Each voice file holds \
+                         several channels. Songs and voice save as WAV.",
                     )
                     .weak(),
                 );
                 return;
             };
-            ui.heading(&sel);
+            let song = songs.iter().find(|s| s.key() == sel);
+            ui.heading(song.map_or(sel.as_str(), |s| s.title.as_str()));
             if self.media.loading.is_some() {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Reading sectors...");
+                    ui.label(if song.is_some() {
+                        "Performing the song..."
+                    } else {
+                        "Reading sectors..."
+                    });
                 });
+                return;
+            }
+            if let (Some(song), Some((_, Ok(Loaded::Song(_))))) = (song, &self.media.loaded) {
+                self.song_view(ui, song);
                 return;
             }
             enum View {
@@ -250,6 +333,7 @@ impl App {
                         .collect(),
                 ),
                 Some((_, Ok(Loaded::Str(m)))) => View::Str(Arc::clone(m)),
+                Some((_, Ok(Loaded::Song(_)))) => return,
             };
             match view {
                 View::Failed(e) => {
@@ -259,6 +343,62 @@ impl App {
                 View::Str(m) => self.str_view(ui, &sel, &m),
             }
         });
+    }
+
+    /// A performed song: play it, move through it, save it.
+    fn song_view(&mut self, ui: &mut egui::Ui, song: &Song) {
+        let Some((_, Ok(Loaded::Song(track)))) = &self.media.loaded else {
+            return;
+        };
+        let mut about = vec![crate::player::clock(track.duration_secs())];
+        if let Some(album) = &song.album {
+            about.push(format!("on the soundtrack album as \"{album}\""));
+        }
+        about.push(format!("number {} in the game's sound test", song.index));
+        ui.label(about.join(", "));
+        let playing = self.player.now_playing.as_deref() == Some(song.title.as_str());
+        let toggle = matches!(super::transport_key(ui), Some(super::Transport::PlayPause));
+        let export_key = self.take_export_key();
+        let (mut play, mut export, mut entry) = (toggle && !playing, export_key, false);
+        ui.horizontal_wrapped(|ui| {
+            play |= ui
+                .button(if playing { "From the start" } else { "Play" })
+                .on_hover_text("Space plays and stops")
+                .clicked();
+            export |= ui
+                .button("Save as WAV...")
+                .on_hover_text("Ctrl+E")
+                .clicked();
+            entry = ui
+                .button("Show in Browse")
+                .on_hover_text("Its archive entry: the instruments one by one, and the score")
+                .clicked();
+        });
+        self.transport_row(ui);
+        if entry && let Some(lib) = self.explorer.library.clone() {
+            if let Some(pos) = lib.position_of(song.entry) {
+                self.show_entry(pos);
+            }
+            return;
+        }
+        let Some((_, Ok(Loaded::Song(track)))) = &self.media.loaded else {
+            return;
+        };
+        if toggle && playing {
+            self.player.stop();
+        } else if play {
+            let (pcm, rate, ch) = (track.pcm.clone(), track.sample_rate, track.channels);
+            if let Err(e) = self.player.play_stream(pcm, rate, ch, song.title.clone()) {
+                self.explorer.error = Some(format!("{e:#}"));
+            }
+        }
+        if export {
+            let (pcm, rate, ch) = (track.pcm.clone(), track.sample_rate, track.channels);
+            if let Some(out) = self.export_target(&format!("{}.wav", song.file_stem()), "wav") {
+                let res = media::write_wav(&out, &pcm, ch, rate);
+                self.report("WAV", res, &out);
+            }
+        }
     }
 
     fn xa_tracks(
@@ -477,4 +617,54 @@ impl App {
             }
         }
     }
+}
+
+/// The list's groups and the rows `query` (lower case) leaves in each; a
+/// group with none is left out.
+fn media_groups(songs: &[Song], files: &[IsoFile], query: &str) -> Vec<(&'static str, Vec<Row>)> {
+    let music = songs
+        .iter()
+        .filter(|s| s.matches(query))
+        .map(|s| Row {
+            key: s.key(),
+            label: s.title.clone(),
+            note: match (&s.album, &s.id) {
+                (Some(a), Some(id)) => format!("\"{a}\" on the soundtrack album ({id})"),
+                (Some(a), None) => format!("\"{a}\" on the soundtrack album"),
+                (None, Some(id)) => format!("{id} in the game's sound test"),
+                (None, None) => String::new(),
+            },
+        })
+        .collect();
+    let of_kind = |kind: MediaKind| {
+        files
+            .iter()
+            .filter(|f| media::kind_of(&f.path) == Some(kind))
+            .filter_map(|f| {
+                let what = media::movie_note(&f.path)
+                    .or_else(|| media::xa_file_note(&f.path).map(str::to_string))
+                    .unwrap_or_default();
+                let name = f.path.rsplit('/').next().unwrap_or(&f.path);
+                let name = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+                let all = format!("{} {what}", f.path).to_lowercase();
+                let size = super::human_size(f.size as u64);
+                query
+                    .split_whitespace()
+                    .all(|w| all.contains(w))
+                    .then(|| Row {
+                        key: f.path.clone(),
+                        label: format!("{name}  {}", what.trim_end_matches('.')),
+                        note: format!("{what} {}, {size}", f.path).trim().to_string(),
+                    })
+            })
+            .collect()
+    };
+    [
+        ("Music", music),
+        ("Movies", of_kind(MediaKind::Str)),
+        ("Voice", of_kind(MediaKind::Xa)),
+    ]
+    .into_iter()
+    .filter(|(_, rows): &(_, Vec<Row>)| !rows.is_empty())
+    .collect()
 }

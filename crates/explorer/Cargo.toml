@@ -37,6 +37,7 @@ legaia-container-formats.workspace = true
 legaia-disc-audit.workspace = true
 legaia-engine-audio.workspace = true
 legaia-engine-scene.workspace = true
+legaia-engine-system.workspace = true
 legaia-extract.workspace = true
 legaia-font.workspace = true
 legaia-gamedata.workspace = true

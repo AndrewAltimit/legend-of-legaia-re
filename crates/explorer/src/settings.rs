@@ -41,7 +41,8 @@ pub struct Settings {
     /// last closed: `char:<slot>` or `monster:<id>`, the
     /// `LEGAIA_EXPLORER_ACTOR` form.
     pub actor: Option<String>,
-    /// The ISO path open in *Movies & voice* when the app last closed.
+    /// The song (`music:<n>`) or ISO path open in *Music & movies* when the
+    /// app last closed.
     pub media: Option<String>,
     /// The width of each view's left panel (points), by view key, when the
     /// app last closed. A hand edit is held to the panel's limits on use.

@@ -62,6 +62,40 @@ pub(crate) struct ActorsState {
     auto_done: bool,
 }
 
+impl ActorsState {
+    /// Another disc opened: its party and monsters are read afresh.
+    pub(crate) fn forget_disc(&mut self) {
+        self.catalogs = None;
+        self.monsters = None;
+        self.view = None;
+        self.equipment = Default::default();
+    }
+
+    /// The party members and monsters of `lib` whose name holds `query`.
+    pub(crate) fn named(&mut self, lib: &crate::Library, query: &str) -> Vec<(String, Pick)> {
+        let q = query.to_lowercase();
+        let hit = |name: &str| name.to_lowercase().contains(&q);
+        let catalogs = self
+            .catalogs
+            .get_or_insert_with(|| actors::character_catalogs(lib).map_err(|e| format!("{e:#}")));
+        let party = catalogs.iter().flatten().filter(|c| hit(c.name));
+        let mut out: Vec<(String, Pick)> = party
+            .map(|c| (c.name.to_string(), Pick::Character(c.cslot)))
+            .collect();
+        let monsters = self
+            .monsters
+            .get_or_insert_with(|| actors::monster_rows(lib).map_err(|e| format!("{e:#}")));
+        out.extend(
+            monsters
+                .iter()
+                .flatten()
+                .filter(|r| hit(&r.name))
+                .map(|r| (r.name.clone(), Pick::Monster(r.id))),
+        );
+        out
+    }
+}
+
 impl App {
     fn actors_auto(&mut self) {
         if self.actors.auto_done {

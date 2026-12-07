@@ -2879,6 +2879,7 @@ dependencies = [
  "legaia-disc-audit",
  "legaia-engine-audio",
  "legaia-engine-scene",
+ "legaia-engine-system",
  "legaia-extract",
  "legaia-font",
  "legaia-game-tables",
