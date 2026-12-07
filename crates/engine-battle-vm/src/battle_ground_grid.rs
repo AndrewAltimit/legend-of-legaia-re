@@ -725,7 +725,7 @@ pub fn cell_mask(
 /// on each side: the screen reject's X edges move out by `extra`, so the
 /// widened margins draw the cells retail's 320-wide reject drops. The far
 /// bracket is unchanged; `extra = 0` is [`cell_mask`] exactly. Draw-side
-/// only - the frame-cost count ([`visible_cell_count`]) keeps the 4:3 test.
+/// only - the frame-cost count ([`grid_walk`]) keeps the 4:3 test.
 pub fn cell_mask_spanning(
     pose: &legaia_engine_camera::projection::BattleCamPose,
     world_scale: f32,
@@ -772,28 +772,6 @@ fn mask_cells(
         }
     }
     mask
-}
-
-/// How many cells the emitter keeps this frame, counted without building the
-/// mask: the emitter links four `POLY_GT4` a kept cell, so this is the grid's
-/// share of a battle frame's ordering table, a quarter of it.
-///
-/// The cells stand where retail's emitter finds them: `FUN_801D02C0` loads
-/// no matrix of its own (no `ctc2` to the rotation or translation), so both
-/// culls - pass 1's `MVMVA` (`cop2 0x480012`, `0x801D0430`) on each probe
-/// point and pass 2's `RTPT` (`0x801D0504`) on the outer corners - run under
-/// the matrix `FUN_80026F50` set just before the call, the one carrying the
-/// focus shift ([`grid_focus_shift`] of `pose.focus`). So the walk prices
-/// the shifted cells, the ones [`cell_mask_shifted`] keeps at 4:3.
-///
-/// PORT: FUN_801D02C0 (`0x801D03A4..0x801D0558`, the two culls)
-pub fn visible_cell_count(
-    pose: &legaia_engine_camera::projection::BattleCamPose,
-    world_scale: f32,
-    width: i16,
-    height: i16,
-) -> usize {
-    grid_walk(pose, world_scale, width, height).kept
 }
 
 /// What one call of the emitter did: the cells it linked and the cycles the
@@ -882,12 +860,25 @@ impl GridWalk {
     }
 }
 
-/// [`visible_cell_count`]'s walk with what it costs. Every cell pays for the
-/// class pass 1 gives it, and a cell in range for its lattice's nine
-/// transforms whether or not the screen tests keep it, so two stages that
-/// keep the same cells part by the cells their camera turns away from.
+/// How many cells the emitter keeps this frame and what its walk costs,
+/// without building the mask: the emitter links four `POLY_GT4` a kept cell,
+/// so `kept` is a quarter of the grid's share of a battle frame's ordering
+/// table.
 ///
-/// PORT: FUN_801D02C0
+/// The cells stand where retail's emitter finds them: `FUN_801D02C0` loads
+/// no matrix of its own (no `ctc2` to the rotation or translation), so both
+/// culls - pass 1's `MVMVA` (`cop2 0x480012`, `0x801D0430`) on each probe
+/// point and pass 2's `RTPT` (`0x801D0504`) on the outer corners - run under
+/// the matrix `FUN_80026F50` set just before the call, the one carrying the
+/// focus shift ([`grid_focus_shift`] of `pose.focus`). So the walk prices
+/// the shifted cells, the ones [`cell_mask_shifted`] keeps at 4:3.
+///
+/// Every cell pays for the class pass 1 gives it, and a cell in range for its
+/// lattice's nine transforms whether or not the screen tests keep it, so two
+/// stages that keep the same cells part by the cells their camera turns away
+/// from.
+///
+/// PORT: FUN_801D02C0 (`0x801D03A4..0x801D0558`, the two culls)
 pub fn grid_walk(
     pose: &legaia_engine_camera::projection::BattleCamPose,
     world_scale: f32,

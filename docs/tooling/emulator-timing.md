@@ -147,14 +147,15 @@ share alone.
 | A long seek | `0.3` s more from `2250` sectors on | `CalcSeekTime` |
 | Restart from a pause | `1237952` cycles, where the seek is shorter than that | `CalcSeekTime` |
 | Read | a sector to settle, one to find the header, then `1 / 150` s a sector at double speed | `PS_CDC::Update` |
-| Pause behind it | `1124584` cycles and `9.5` a sector of the head's distance out | `Command_Pause` |
+| Pause behind it | `1124584` cycles, `9.5` a sector of the head's distance out and a random `0` to `100000` | `Command_Pause` |
 
 PCSX-Redux answers a read's first sector `12.8` vsyncs after the command whatever the
 distance and pauses at once, so the two drives part both ways: a `33`-sector side-band slot
 behind another takes `25.6` vsyncs there and `19.0` on Mednafen, and the same slot read from a
 voice file `25.6` and `38`.
 
-`battle_cd_drive::seeking_read_cycles` is this law with `80000` cycles for the commands.
+`battle_cd_drive::seeking_read_cycles` is this law with a flat `80000` cycles for what is left:
+about `50000` are the mean of the pause's random part, and the rest is the commands.
 Frame-stepped ([`drive-timeline.py`](../../scripts/mednafen/drive-timeline.py)), it names
 every read of two battle ends and returns and of five summons within `0.35` of a vsync. The
 console timing a player's session runs on takes it, as Mednafen's does; a PCSX-Redux film

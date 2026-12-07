@@ -403,7 +403,7 @@ fn the_census_counts_the_cells_standing_at_the_focus() {
         };
         let shifted = cell_mask_shifted(&pose, 4.0, 28, 28, 0, grid_focus_shift(focus));
         assert_eq!(
-            visible_cell_count(&pose, 4.0, 28, 28),
+            grid_walk(&pose, 4.0, 28, 28).kept,
             shifted.iter().filter(|&&k| k).count(),
             "focus {focus:?}"
         );

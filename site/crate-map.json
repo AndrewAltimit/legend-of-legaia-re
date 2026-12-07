@@ -1203,6 +1203,7 @@
     "battle_ground_grid",
     "battle_hp_bar",
     "battle_impact_fx",
+    "battle_load",
     "battle_party_panel",
     "battle_pose_blend",
     "battle_record_writer",

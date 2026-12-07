@@ -125,7 +125,7 @@ cell's probe point (`cop2 0x480012`, `0x801D0430`) and pass 2's `RTPT` on the
 outer corners (`cop2 0x280030`, `0x801D0504`) both run under the matrix
 `FUN_80026F50` set just before the call, the one carrying the focus shift
 (between them only `VSync(1)`, `0x800270F8`). So the frame-cost census
-(`visible_cell_count`) counts the cells standing at
+(`grid_walk`) counts the cells standing at
 `grid_focus_shift(focus)` under the live pose.
 
 The packets are Gouraud ones whose four corners are cued off one `RGBC`, and the
@@ -1941,7 +1941,7 @@ rules are the dispatcher's:
 | Every primitive | Not under the near floor (mean corner `SZ` under `64`, `OTZ` `0x10` at shift `2`), no corner behind the eye | disassembly |
 | A single-sided draw | Front faces only; a quad is kept when either half faces the eye (`0x80045A38..0x80045A6C`) | disassembly |
 | The backdrop pair | Copy A front faces, copy B by its word, slot 1 under the frame's angle; a primitive with every corner past one screen edge is dropped | disassembly (quads), capture (triangles) |
-| The ground grid | Four `POLY_GT4` a visible cell (`visible_cell_count`) | disassembly, capture |
+| The ground grid | Four `POLY_GT4` a visible cell (`grid_walk`) | disassembly, capture |
 | A drawn body's ground shadow | `24` packets, gated as the disc is | capture |
 | The effects | Each part through its library mesh (a bank-3 quad as sixteen `GT3`), each kind-4 node's quads, one `POLY_FT4` a pool sprite, one packet a weapon-trail, streak or ribbon quad | port |
 

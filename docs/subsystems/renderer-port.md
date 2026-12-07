@@ -1710,7 +1710,7 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   screen boxes, and the Baka duel floor mask (`floor_cell_mask_spanning`).
 - **Kept at 4:3:** the published visible-tile window the NPC cull, the
   collision candidates and the height hold read (`World::field_npc_culled`),
-  `quad_off_screen` itself, the battle link census and `visible_cell_count`
+  `quad_off_screen` itself, the battle link census and `grid_walk`
   the frame-cost model prices, the field frame-cost culls, and the fog
   pool's retire rule (its live count gates `rand()` in the spawner).
 - **Fog sheets past the old edge.** The pool still frees a sheet whose

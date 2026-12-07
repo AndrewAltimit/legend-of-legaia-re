@@ -172,8 +172,10 @@ pub const READ_RESTART_CYCLES: u64 = 1_237_952;
 /// disc's inner edge; [`read_pause_cycles`] adds the head's distance out.
 pub const READ_PAUSE_BASE_CYCLES: u64 = 1_124_584;
 
-/// Cycles of a data read outside the drive's own motion: the commands'
-/// responses, the interrupt that sends the pause and the drive's settle.
+/// Cycles of a data read outside the fixed parts of the law. About `50_000`
+/// are the mean of the random `0` to `100_000` Mednafen adds to each
+/// `CdlPause`; the rest covers the commands' responses and the interrupt that
+/// sends the pause.
 /// `33` Mednafen reads ([`seeking_read_cycles`]) run this much past the rest
 /// of the law, give or take `0.15` of a vsync.
 pub const READ_COMMAND_CYCLES: u64 = 80_000;

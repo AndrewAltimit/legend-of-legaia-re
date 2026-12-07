@@ -548,7 +548,7 @@ pub const LINKED_FRAME_BASE: u16 = 75;
 /// while they draw, over the primitives of theirs it links: every backdrop
 /// primitive is transformed before the quad leaves' off-screen reject
 /// (`FUN_80044798`) or the winding test drops it, and the grid walks its
-/// cells to cull them (`battle_ground_grid::visible_cell_count`), so the
+/// cells to cull them (`battle_ground_grid::grid_walk`), so the
 /// pair costs a near-constant share of the frame the census's linked count
 /// does not see. Read off the cost-carrying PCSX-Redux recordings of the
 /// strike, arts and enemy film sets: the frames that draw neither (a black

@@ -23,7 +23,7 @@
 //! - **Winding.** A single-sided draw word drops a back-facing primitive
 //!   (`NCLIP` over corners `0..=2`), a double-sided one keeps both.
 //! - **The ground grid** links four `POLY_GT4` a visible cell
-//!   ([`legaia_engine_battle_vm::battle_ground_grid::visible_cell_count`]).
+//!   ([`legaia_engine_battle_vm::battle_ground_grid::grid_walk`]).
 //!
 //! What is not counted: the effect parts and billboards, and the 2D layers
 //! (the HUD, the menus, the readouts). Those reach the frame cost through its
