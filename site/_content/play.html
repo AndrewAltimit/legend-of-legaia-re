@@ -326,6 +326,17 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
   pointer-events: none;
 }
 .play-notice.is-hidden { display: none; }
+/* The key hint over the title, the opening and the first steps: the native
+   window's start-up line. A notice takes its place, and the on-screen pad
+   names its own buttons. */
+.play-key-hint {
+  position: absolute; left: 0; right: 0; bottom: 1.2%; text-align: center;
+  color: #ffd75e; text-shadow: 0 1px 2px #000, 0 0 3px #000;
+  font-family: var(--font-mono); font-size: clamp(0.66rem, 1.6vw, 0.86rem); white-space: pre; pointer-events: none;
+}
+.play-key-hint.is-hidden, .play-notice:not(.is-hidden) ~ .play-key-hint,
+.play-canvas-wrap:has(.touch-pad:not(.is-hidden)) .play-key-hint,
+body.xw-preview .play-key-hint, body.play-showcase .play-key-hint { display: none; }
 .play-quality-note { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--text-dim, var(--text)); }
 .play-quality-note.is-hidden { display: none; }
 .play-keys-sub {
@@ -769,6 +780,7 @@ div.play-vis-head { cursor: default; }
             <div class="play-focus-veil" id="play-veil">Click to take the controls</div>
             <div class="play-dialog is-hidden" id="play-dialog"></div>
             <div class="play-notice is-hidden" id="play-notice" role="status" aria-live="polite"></div>
+            <div class="play-key-hint is-hidden" id="play-key-hint"></div>
           </div>
           <!-- The automatic step-down's note (play-quality-ladder.js): beside the
                picture for as long as a step is in force, so a screenshot can be explained. -->
@@ -2970,6 +2982,7 @@ div.play-vis-head { cursor: default; }
       syncSeedBox(false);
       syncRulesButtons(false);
       wrapEl.classList.remove('pad-band');
+      setKeyHint('');
       wrapEl.removeEventListener('pointerdown', onRulesTap);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
@@ -3263,6 +3276,8 @@ div.play-vis-head { cursor: default; }
           ctx.restore();
         }
       }
+      /* The screen an outcome opens names its own keys. */
+      setKeyHint(outcome ? '' : `${keyFor('Start')}: start    Up / Down: choose    ${keyFor('Cross')}: confirm`);
       if (outcome === 'continue' || outcome === 'options') {
         handoff = outcome;
         statusEl.textContent = outcome === 'continue'
@@ -3360,6 +3375,40 @@ div.play-vis-head { cursor: default; }
    * one already shown, and a replaced node sends the browser through style
    * (this page's `:has()` rules included), layout and paint for the frame. A
    * readout that did not change must not cost that. */
+  /* The key hint on the picture. The status line says the same above the
+   * stage, which the page has scrolled past once the picture is in view: a
+   * first-time player on PRESS START BUTTON had no key named anywhere on
+   * screen. Keys are the bound ones, or the controller's buttons once one was
+   * pressed last. The walking line is for the first steps of a visit and goes
+   * after `WALK_HINT_MS` of showing. */
+  const keyHintEl = document.getElementById('play-key-hint');
+  const WALK_HINT_MS = 12000;
+  let walkHintLeft = WALK_HINT_MS, walkHintAt = 0;
+  const keyFor = (button) => {
+    let k = '';
+    try { k = window.legaiaPadPromptFor ? window.legaiaPadPromptFor(button) : ''; } catch (e) { k = ''; }
+    return k === 'RShift' ? 'Right Shift' : (k || button);
+  };
+  function setKeyHint(text) {
+    if (!keyHintEl) return;
+    setText(keyHintEl, text);
+    if (keyHintEl.classList.contains('is-hidden') === !!text) keyHintEl.classList.toggle('is-hidden', !text);
+  }
+  function runningKeyHint() {
+    let which = 0;
+    try { which = typeof runtime.play_key_hint === 'function' ? runtime.play_key_hint() : 0; } catch (e) { which = 0; }
+    const now = performance.now();
+    if (which === 2 && walkHintLeft > 0) {
+      if (walkHintAt) walkHintLeft -= Math.min(now - walkHintAt, 100);
+      walkHintAt = now;
+      const arrows = window.legaiaLastInputDevice && window.legaiaLastInputDevice() !== 'keyboard' ? 'D-pad' : 'Arrow keys';
+      setKeyHint(`${arrows}: walk    ${keyFor('Cross')}: talk, confirm    ${keyFor('Start')}: menu`);
+      return;
+    }
+    walkHintAt = 0;
+    setKeyHint(which === 1 ? `Hold ${keyFor('Select')} to skip the opening` : '');
+  }
+
   function setText(el, value) {
     const text = value === null || value === undefined ? '' : String(value);
     if (el.textContent !== text) el.textContent = text;
@@ -3394,6 +3443,7 @@ div.play-vis-head { cursor: default; }
   }
 
   function onState(st, fps) {
+    runningKeyHint();
     /* The game changed scene by itself (a door, the opening chain, the
      * Select skip into Rim Elm): the status line named the scene the page
      * entered, and its encounter hint was that scene's. Follow the game, but
@@ -4766,6 +4816,15 @@ div.play-vis-head { cursor: default; }
     const rt = window.__playRuntime;
     if (rt && typeof rt.play_set_focus_held === 'function') { try { rt.play_set_focus_held(false); } catch (e) {} }
     if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Resumed');
+  });
+  /* A hidden tab gets no display frames, so the game stands still whatever
+   * the option says; its music ran on over a frozen game and came back out of
+   * step with it. The output holds while the tab is hidden, and picks up on the
+   * same sample. */
+  document.addEventListener('visibilitychange', () => {
+    const rt = window.__playRuntime;
+    if (!rt || typeof rt.play_set_focus_held !== 'function') return;
+    try { rt.play_set_focus_held(document.hidden || !!(view && view.focusPaused)); } catch (e) {}
   });
   /* The stick dead zone (`OptionsState::stick_dead_zone`, the launcher's
    * row): the engine stores it and the controller fold reads it. */

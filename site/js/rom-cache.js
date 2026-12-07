@@ -234,7 +234,7 @@
     var delivered = null;
     var inFlight = null;
 
-    function keyOf(src) { return (src.name || '') + ' ' + src.size; }
+    function keyOf(src) { return (src.name || '') + '\u0000' + src.size; }
 
     function deliver(src) {
       var key = keyOf(src);
