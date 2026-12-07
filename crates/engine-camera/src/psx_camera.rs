@@ -107,9 +107,52 @@ pub fn euler_q12(angles: [i32; 3]) -> [[i32; 3]; 3] {
 /// through `f32` radians leaves a few ten-thousandths of a unit.
 const WHOLE_ANGLE_SLACK: f32 = 0.004;
 
-/// The retail camera rotation `R = Rx(pitch) * Ry(yaw) * Rz(roll)` as the GTE
-/// holds it: the q3.12 matrix [`euler_q12`] builds, over `4096`. Column-major,
-/// rotation-only.
+/// Whether [`camera_rotation`] is the GTE's fixed-point matrix.
+static FIXED_POINT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Turn every camera by the GTE's q3.12 matrix ([`camera_rotation_q12`]), for a
+/// host drawing PSX mode's 320x240 frame. Off, the camera turns by the exact
+/// angles: at a window's resolution the fixed-point matrix's rounding shows as
+/// an uneven step in a slow orbit (a tenth of a window pixel from one tick to
+/// the next), and no vertex snap is there to want it.
+pub fn set_fixed_point(on: bool) {
+    FIXED_POINT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The retail camera rotation `R = Rx(pitch) * Ry(yaw) * Rz(roll)`, the
+/// product the Euler kernel `FUN_80026988` forms when `FUN_800172C0` builds
+/// the view. Column-major, rotation-only: exact, or in PSX mode the GTE's own
+/// ([`set_fixed_point`]).
+pub fn camera_rotation(pitch_rad: f32, yaw_rad: f32, roll_rad: f32) -> [f32; 16] {
+    if FIXED_POINT.load(std::sync::atomic::Ordering::Relaxed) {
+        return camera_rotation_q12(pitch_rad, yaw_rad, roll_rad);
+    }
+    let (sp, cp) = pitch_rad.sin_cos();
+    let (sy, cy) = yaw_rad.sin_cos();
+    let (sr, cr) = roll_rad.sin_cos();
+    let rx: [f32; 16] = [
+        1.0, 0.0, 0.0, 0.0, //
+        0.0, cp, sp, 0.0, //
+        0.0, -sp, cp, 0.0, //
+        0.0, 0.0, 0.0, 1.0,
+    ];
+    let ry: [f32; 16] = [
+        cy, 0.0, -sy, 0.0, //
+        0.0, 1.0, 0.0, 0.0, //
+        sy, 0.0, cy, 0.0, //
+        0.0, 0.0, 0.0, 1.0,
+    ];
+    let rz: [f32; 16] = [
+        cr, sr, 0.0, 0.0, //
+        -sr, cr, 0.0, 0.0, //
+        0.0, 0.0, 1.0, 0.0, //
+        0.0, 0.0, 0.0, 1.0,
+    ];
+    mat4_mul(&rx, &mat4_mul(&ry, &rz))
+}
+
+/// [`camera_rotation`] as the GTE holds it: the q3.12 matrix [`euler_q12`]
+/// builds, over `4096`.
 ///
 /// The table's truncation and the floored products move an element by up to
 /// about `2.4 / 4096` against the exact sines, which is a median of a fifth of
@@ -119,7 +162,7 @@ const WHOLE_ANGLE_SLACK: f32 = 0.004;
 /// presentation frame drawn between ticks) takes the blend of the matrices
 /// either side of it, so the rotation stays continuous and lands on retail's
 /// at each whole unit.
-pub fn camera_rotation(pitch_rad: f32, yaw_rad: f32, roll_rad: f32) -> [f32; 16] {
+pub fn camera_rotation_q12(pitch_rad: f32, yaw_rad: f32, roll_rad: f32) -> [f32; 16] {
     let (mut lo, mut frac) = ([0i32; 3], [0f32; 3]);
     for (k, rad) in [pitch_rad, yaw_rad, roll_rad].into_iter().enumerate() {
         let units = rad / std::f32::consts::TAU * 4096.0;
@@ -501,7 +544,7 @@ mod tests {
             [210, -2573, 37],
             [4095, 1024, 2048],
         ] {
-            let r = camera_rotation(rad(a[0] as f32), rad(a[1] as f32), rad(a[2] as f32));
+            let r = camera_rotation_q12(rad(a[0] as f32), rad(a[1] as f32), rad(a[2] as f32));
             let e = euler_q12(a);
             for row in 0..3 {
                 for col in 0..3 {
@@ -514,10 +557,10 @@ mod tests {
             euler_q12([476, 0, 0]),
             [[4096, 0, 0], [0, 3051, -2732], [0, 2732, 3051]]
         );
-        let (mut last, mut u) = (camera_rotation(rad(440.0), rad(7.0), 0.0), 440.0f32);
+        let (mut last, mut u) = (camera_rotation_q12(rad(440.0), rad(7.0), 0.0), 440.0f32);
         while u < 442.0 {
             u += 1.0 / 64.0;
-            let r = camera_rotation(rad(u), rad(7.0), 0.0);
+            let r = camera_rotation_q12(rad(u), rad(7.0), 0.0);
             for (a, b) in r.iter().zip(&last) {
                 assert!((a - b).abs() < 1.5 / 4096.0 / 16.0, "{u}");
             }

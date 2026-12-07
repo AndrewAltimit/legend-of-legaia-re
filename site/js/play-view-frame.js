@@ -1512,6 +1512,8 @@
        * page-wide presentation choices, so every branch draws under the
        * checkbox state. Both off unless the player ticked them. */
       if (this.renderer.setPsxMode) this.renderer.setPsxMode(!!this.psxRender);
+      /* PSX mode's camera turns by the GTE's fixed-point matrix. */
+      if (typeof rt.play_set_psx_camera === 'function') rt.play_set_psx_camera(!!this.psxRender);
       /* The game's own dither word (field op `4C ED`), under the PSX box. */
       if (this.renderer.setDrawDither && typeof rt.play_draw_dither === 'function') {
         this.renderer.setDrawDither(rt.play_draw_dither());

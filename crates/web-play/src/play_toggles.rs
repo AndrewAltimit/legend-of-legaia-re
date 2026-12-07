@@ -994,6 +994,13 @@ impl LegaiaRuntime {
         self.persist_page_toggles();
     }
 
+    /// Turn the cameras by the GTE's fixed-point matrix while the page draws
+    /// PSX mode (`legaia_engine_camera::psx_camera::set_fixed_point`, which the
+    /// native window sets beside its own PSX mode).
+    pub fn play_set_psx_camera(&self, on: bool) {
+        legaia_engine_camera::psx_camera::set_fixed_point(on);
+    }
+
     /// Whether [`Self::set_psx_render`] is on - remembered from the last
     /// visit on a fresh runtime.
     pub fn psx_render(&self) -> bool {

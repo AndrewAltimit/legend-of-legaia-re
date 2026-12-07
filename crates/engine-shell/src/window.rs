@@ -253,27 +253,16 @@ mod battle_camera_tests {
     /// `114`. Writing `120` on *both* sides of this comparison is what let the
     /// six-pixel error live - the reference has to name the retail constant,
     /// so that a matrix built on the naive centre fails here.
-    ///
-    /// The reference turns by `FUN_80026988`'s own words: truncated q3.12
-    /// sines and floored products. Exact sines part from it by up to half a
-    /// pixel on these points.
     #[test]
     fn retail_battle_mvp_matches_psx_projection() {
         // Hand-rolled retail projection (the savestate-verified reference).
         fn handrolled(v: [f32; 3], yaw_u: f32) -> Option<(f32, f32)> {
-            let table = |u: f64| ((u / 4096.0 * std::f64::consts::TAU).sin() * 4096.0).trunc();
-            let trig = |u: f64| (table(u), table(u + 1024.0));
-            let ((sy, cy), (sp, cp)) = (trig(f64::from(yaw_u)), trig(32.0));
-            let q = |v: f64| (v / 4096.0).floor();
-            let rows = [
-                [cy, 0.0, sy],
-                [-q(-sy * sp), cp, q(-cy * sp)],
-                [q(-sy * cp), sp, q(cy * cp)],
-            ];
-            let e = rows.map(|r| {
-                let sum: f64 = (0..3).map(|k| r[k] * f64::from(v[k])).sum();
-                (sum / 4096.0) as f32
-            });
+            let yaw = yaw_u / 4096.0 * TAU;
+            let pitch = 32.0 / 4096.0 * TAU;
+            let (sy, cy) = yaw.sin_cos();
+            let (sp, cp) = pitch.sin_cos();
+            let ry = [cy * v[0] + sy * v[2], v[1], -sy * v[0] + cy * v[2]];
+            let e = [ry[0], cp * ry[1] - sp * ry[2], sp * ry[1] + cp * ry[2]];
             let ez = e[2] + 7680.0;
             if ez <= 1.0 {
                 return None;

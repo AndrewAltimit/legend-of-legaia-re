@@ -1565,20 +1565,24 @@ including frames where the staging trio differs from the live one;
 ### The rotation's precision: q3.12 against the port's `f32`
 
 `FUN_80026988` forms the camera rotation in q3.12 from the truncating sin
-LUT, with every product shifted down on its own; the port's retail-exact
-rendition is `render-kernels::battle_intro::euler_rot_psx`. Both play hosts build
-the camera from the shared `engine-camera::psx_camera::camera_rotation` instead -
-the same `Rx * Ry * Rz` product in `f32`. The two differ by at most about
-2.4/4096 in any element over the camera angle trios of the 98 catalogued
-mednafen states.
+LUT, with every product shifted down on its own. Both play hosts build the camera
+from the shared `engine-camera::psx_camera::camera_rotation`. In PSX mode that is
+retail's matrix (`camera_rotation_q12`, switched by `set_fixed_point`; see [whole
+units inside the limits](#whole-units-inside-the-limits)). Otherwise it is the same
+`Rx * Ry * Rz` product in `f32`. The two differ by at most about 2.4/4096 in any
+element over the camera angle trios of the 98 catalogued mednafen states.
 
 Projecting a uniform sample of the view volume through both rotations (4000
 points per state over the 320x240 screen and eye depths 1000 to 20000, each
 state's own `H` and eye trio) moves 0.8% of points by half a pixel or more.
 The median per-state worst case is 0.18 px; the worst is 3.0 px on
 `ending_vignette_fullscreen`, whose eye trio sits 25,888 units back. The
-sample bounds the effect rather than counting changed pixels. The port keeps
-the `f32` product: neither host projects through the integer GTE.
+sample bounds the effect rather than counting changed pixels.
+
+The clean picture keeps the `f32` product because the fixed-point one shows in
+motion. At a 960x720 window the battle's opening orbit moves the backdrop
+`2.04..2.09` pixels a tick under exact sines and `1.98..2.18` under the q3.12
+matrix: an unevenness the 320x240 vertex snap hides and a clean window does not.
 
 ### Camera-relative nodes: `FUN_8001CF50`
 
@@ -2952,12 +2956,15 @@ against a real-number projection it moves whole outlines a pixel up and left, an
 it was the largest share of the pixels that differed between a port frame and
 retail's.
 
-PSX mode repeats it. `psx_camera::camera_rotation` is the q3.12 matrix at every
+PSX mode repeats it. `psx_camera::camera_rotation` is then the q3.12 matrix at every
 whole angle, blended between them so that a frame drawn between two ticks does not
 step, and the mesh vertex stages floor the matrix, the translation and the sum in
 the same places (`gte_eye_point`, `gte_quotient`; `gteEyePoint`, `gteQuotient` on
 the page). The ground emitters differ in one step: they load the eye words as `TR`
 and hand over corners relative to the focus, so no translation is floored.
+The dance hall and the Baka duel go through the same stages on their own camera's
+`H` (`camera_frame::gte_saturation`, `MinigameState::stage_h`). The fishing venue does
+not: its sky stands at a depth past what `SZ` holds.
 
 The q3.12 matrix is not quite a rotation: its truncated entries shrink it by up to
 a thousandth. Code that takes a point back from eye space therefore uses its inverse
