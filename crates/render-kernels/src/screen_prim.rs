@@ -946,8 +946,14 @@ pub const FLAG_GOURAUD: u32 = 4;
 /// draw-mode packets lower the bit ahead of buckets `0` and `1`.
 pub const FLAG_BLENDED_POLY: u32 = 8;
 /// The ordering-table buckets the 2D chrome links in, behind a draw-mode
-/// packet that lowers the dither bit.
-pub const CHROME_OT_BUCKETS: u32 = 2;
+/// packet that lowers the dither bit: retail's `0` and `1`, and the one the
+/// port stands a window box in to keep it behind its own words.
+pub const CHROME_OT_BUCKETS: u32 = 3;
+/// `flags` bit set on a Gouraud quad linked with the 2D chrome: drawn behind
+/// that packet, so neither dither table reaches it (the slot machine's rules
+/// page fills its window with `POLY_GT4` tiles in bucket `1`, behind
+/// `0xE100001E`).
+pub const FLAG_CHROME: u32 = 16;
 /// `flags` bit PSX mode stamps on every vertex: the blend passes run the
 /// GPU's 5-bit arithmetic ([`psx_rule_flags`]).
 pub const FLAG_PSX_BLEND: u32 = 0x100;
@@ -988,12 +994,23 @@ pub fn psx_rule_flags(rule: PsxScreenRule, dither: bool) -> u32 {
     }
 }
 
+/// A Gouraud quad's `flags` in ordering-table bucket `ot_index`.
+fn gouraud_flags(ot_index: u32) -> u32 {
+    if ot_index < CHROME_OT_BUCKETS {
+        FLAG_GOURAUD | FLAG_CHROME
+    } else {
+        FLAG_GOURAUD
+    }
+}
+
 /// Whether a vertex's opaque write takes the ordered dither: a Gouraud quad
-/// (`POLY_G4` / `POLY_GT4`) under either dither table, and under the console's
-/// a flat textured one too ([`FLAG_BLENDED_POLY`]). The shaders on both hosts
-/// (`opaque_out` natively, `opaqueOut` on the page) test the same bits.
+/// (`POLY_G4` / `POLY_GT4`) behind the 2D chrome under either dither table,
+/// and under the console's a flat textured one too ([`FLAG_BLENDED_POLY`]).
+/// The shaders on both hosts (`opaque_out` natively, `opaqueOut` on the page)
+/// test the same bits.
 pub fn dithers_opaque_write(flags: u32) -> bool {
-    flags & FLAG_GOURAUD != 0 && flags & (FLAG_CONSOLE_DITHER | FLAG_PCSX_DITHER) != 0
+    flags & (FLAG_GOURAUD | FLAG_CHROME) == FLAG_GOURAUD
+        && flags & (FLAG_CONSOLE_DITHER | FLAG_PCSX_DITHER) != 0
         || flags & FLAG_BLENDED_POLY != 0 && flags & FLAG_CONSOLE_DITHER != 0
 }
 
@@ -1345,7 +1362,7 @@ fn push_prim(
                 None => [tex_mod_factor(q.color); 4],
             },
             if q.gouraud.is_some() {
-                FLAG_TEXTURED | FLAG_GOURAUD
+                FLAG_TEXTURED | gouraud_flags(q.ot_index)
             } else if q.ot_index >= CHROME_OT_BUCKETS {
                 FLAG_TEXTURED | FLAG_BLENDED_POLY
             } else {
@@ -1374,7 +1391,11 @@ fn push_prim(
                     Some(g) => std::array::from_fn(|i| corner(g[i])),
                     None => [flat_gpu_color(q.color); 4],
                 },
-                if q.gouraud.is_some() { FLAG_GOURAUD } else { 0 },
+                if q.gouraud.is_some() {
+                    gouraud_flags(q.ot_index)
+                } else {
+                    0
+                },
                 q.depth,
                 sw,
                 sh,
@@ -2204,9 +2225,16 @@ mod tests {
             [10, 5, 20, 255],
             [10, 5, 20, 255],
         ];
-        let geo = build_geometry(&[quad(Some(g), 1), quad(None, 0)], 320, 240);
+        let geo = build_geometry(&[quad(Some(g), 900), quad(None, 0)], 320, 240);
         assert!(geo.vertices[..4].iter().all(|v| v.flags == FLAG_GOURAUD));
         assert!(geo.vertices[4..].iter().all(|v| v.flags == 0));
+        // Among the 2D chrome the draw mode's dither is down.
+        let geo = build_geometry(&[quad(Some(g), 1)], 320, 240);
+        let on = psx_rule_flags(PsxScreenRule::Gpu, true);
+        for v in &geo.vertices {
+            assert_eq!(v.flags, FLAG_GOURAUD | FLAG_CHROME);
+            assert!(!dithers_opaque_write(v.flags | on));
+        }
     }
 
     /// The rule bits each host stamps: the dither table only with the draw

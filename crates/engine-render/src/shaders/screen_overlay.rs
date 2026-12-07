@@ -104,9 +104,9 @@ fn fetch_vram_word(uv: vec2<f32>, cba: u32, tsb: u32) -> u32 {
 // saturated at 31, so a dim packet colour drops a faint texel to zero rather
 // than adding a fraction of a step. `texel` is the decoded 0..1 texel,
 // `factor` the vertex's `/128` colour factor. Exact at the neutral 0x80.
-fn psx_texture_blend(texel: vec3<f32>, factor: vec3<f32>) -> vec3<f32> {
+fn psx_texture_blend(texel: vec3<f32>, factor: vec3<f32>, flags: u32) -> vec3<f32> {
     let t5 = vec3<u32>(round(texel * 31.0));
-    let c8 = vec3<u32>(round(clamp(factor, vec3<f32>(0.0), vec3<f32>(255.0 / 128.0)) * 128.0));
+    let c8 = vec3<u32>(packet_bytes(factor, 128.0, flags));
     return vec3<f32>(min((t5 * c8) >> vec3<u32>(7u), vec3<u32>(31u))) / 31.0;
 }
 
@@ -121,21 +121,21 @@ fn overlay_color(in: VsOut) -> vec4<f32> {
             discard;
         }
         let texel = bgr555_to_rgba(word);
-        return vec4<f32>(psx_texture_blend(texel.rgb, in.color.rgb), in.color.a * texel.a);
+        return vec4<f32>(psx_texture_blend(texel.rgb, in.color.rgb, in.flags), in.color.a * texel.a);
     }
     return in.color;
 }
 
 // Whether the fragment's polygon takes the ordered dither
 // (`screen_prim::dithers_opaque_write`): a `POLY_G4` / `POLY_GT4` (`flags` bit
-// 2) under either table, and under the console's (bit 11) a flat textured one
+// 2) behind the 2D chrome (bit 4 clear) under either table, and under the console's (bit 11) a flat textured one
 // as well (bit 3), since the console dithers every texture-blended polygon.
 // PSX mode's staging sets bit 10 for the PCSX-Redux instrument's table
 // (`applyDither`, offsets `0..7`, which that emulator applies to Gouraud
 // polygons only) and bit 11 for the console's (`-4..3`); neither is set off
 // PSX mode or with the draw mode's dither down.
 fn poly_dithered(flags: u32) -> bool {
-    return ((flags & 4u) != 0u && (flags & 0xC00u) != 0u)
+    return ((flags & 20u) == 4u && (flags & 0xC00u) != 0u)
         || ((flags & 8u) != 0u && (flags & 0x800u) != 0u);
 }
 
@@ -239,7 +239,7 @@ fn blend_out(in: VsOut, mode: u32) -> vec4<f32> {
         let word = fetch_vram_word(in.uv, in.cba_tsb.x, in.cba_tsb.y);
         let t5 = round(bgr555_to_rgba(word).rgb * 31.0);
         let c8 = packet_bytes(in.color.rgb, 128.0, in.flags);
-        if dithered && (in.flags & 4u) != 0u {
+        if dithered && (in.flags & 20u) == 4u {
             return vec4<f32>(psx_blend_term_pcsx_dithered(
                 floor(t5 * c8 / 16.0), psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);
         }

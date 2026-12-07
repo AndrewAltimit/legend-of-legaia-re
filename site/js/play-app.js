@@ -210,13 +210,13 @@ vec3 psxTextureBlend(vec3 texel, vec3 factor) {
 
 /* Whether the fragment's polygon takes the console's ordered dither - the
  * native overlay shader's poly_dithered (screen_prim::dithers_opaque_write): a
- * POLY_G4 / POLY_GT4 (flags bit 2) or a flat textured POLY_FT4 behind the 2D
+ * POLY_G4 / POLY_GT4 (flags bit 2, bit 4 clear) or a flat textured POLY_FT4 behind the 2D
  * chrome (bit 3), since the console dithers every texture-blended polygon.
  * The engine stamps the console's dither bit (screen_prim::FLAG_CONSOLE_DITHER,
  * bit 11) on the stream only under PSX mode with the draw mode's dither up
  * (screen_prim::psx_rule_flags). */
 bool polyDithered() {
-  return (v_flags & 12u) != 0u && (v_flags & 0x800u) != 0u;
+  return ((v_flags & 20u) == 4u || (v_flags & 8u) != 0u) && (v_flags & 0x800u) != 0u;
 }
 
 /* The polygon's 8-bit channel (an untextured quad's interpolated colour, a
