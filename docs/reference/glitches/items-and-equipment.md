@@ -1108,8 +1108,8 @@ screen; no item name has one.
 
 ### In the port
 
-The port draws the count and the line after the name, on both hosts. The retail seat is kept as a kernel
-(`ThrowConfirmSeat::Retail` in `engine-ui`) and is what the retail differential compares.
+The port keeps retail's seat (`throw_confirm_count_x` in `engine-ui`), which the retail differential compares. Drawn
+after the name, "You are about to" does not fit the window's 144 pixels and runs across the item list.
 
 ### Verifying it
 

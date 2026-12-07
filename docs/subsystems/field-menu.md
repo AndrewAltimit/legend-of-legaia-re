@@ -1620,11 +1620,9 @@ out?" ([the oversight](../reference/glitches/items-and-equipment.md#the-throw-ou
 A `0xF1` second byte re-seats the pen off a party member's name (`+0x2A7`); no
 item name carries one.
 
-**The port does not ship that seat.** Both hosts draw the count 8 px past the
-name's own advance and the line after it (`ThrowConfirmSeat::AfterName`), the
-sentence the window was written to show. Retail's rule is kept as a kernel
-(`ThrowConfirmSeat::Retail`, `throw_confirm_count_x`), and the differential
-`crates/retail-exec/tests/items_panels.rs` holds that kernel to the routine. The
+The port seats them the same way (`throw_confirm_count_x`), held to the routine
+by `crates/retail-exec/tests/items_panels.rs`: seated after the name, the line
+runs out of the window and across the item list. The
 strings are in the rodata pool (`@You are about to` at `0x801CEA60`, then
 `@Throw out?` at `0x801CEA74` / `@Yes` / `@No`). Port: the confirm draws them
 from `pause_screens::ThrowConfirmLabels` (installed by

@@ -1125,11 +1125,17 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
         }
         PauseScreen::Items(v) => {
             let info_pen = ctx.rects.pen(window_ids::ITEMS_INFO);
+            // The Throw Out confirm's program closes the command window and
+            // opens window 9 (`[04 13][01 9]`, `0x801D8878`).
+            let command_pen = v
+                .throw_confirm
+                .is_none()
+                .then(|| ctx.rects.pen(window_ids::ITEMS_COMMAND));
             texts.extend(crate::items_screen_draws_for_with(
                 ctx.font,
                 ctx.rects.table().map(|t| &t.labels),
                 v.view,
-                ctx.rects.pen(window_ids::ITEMS_COMMAND),
+                command_pen,
                 ctx.rects.pen(window_ids::ITEMS_LIST),
                 info_pen,
             ));
@@ -1183,12 +1189,12 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
             let list_arrows_up = v.view.arrows_blink
                 && v.view.phase == crate::PauseItemsPhase::List
                 && v.special_confirm.is_none();
-            let windows = &legaia_game_tables::menu_windows::ITEMS_SCREEN_WINDOWS;
-            sprites.extend(ctx.window_chrome(if v.hide_tab {
-                &windows[1..]
-            } else {
-                &windows[..]
-            }));
+            let windows: Vec<usize> = legaia_game_tables::menu_windows::ITEMS_SCREEN_WINDOWS
+                .into_iter()
+                .filter(|&id| !(v.hide_tab && id == window_ids::TAB_ITEMS))
+                .filter(|&id| command_pen.is_some() || id != window_ids::ITEMS_COMMAND)
+                .collect();
+            sprites.extend(ctx.window_chrome(&windows));
             sprites.extend(ctx.frame_around(crate::items_info_extra_box_rect(
                 ctx.rects.pen(window_ids::ITEMS_INFO),
             )));
@@ -1209,6 +1215,9 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     crate::PauseItemsPhase::Command => vec![live],
                     crate::PauseItemsPhase::List => vec![0, live],
                 };
+                if command_pen.is_none() {
+                    modes.remove(0);
+                }
                 if v.throw_confirm.is_some() {
                     modes.push(1);
                 }
@@ -1223,13 +1232,14 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     v.view.list_cursor,
                     (v.view.page, v.view.pages),
                     list_arrows_up && !ctx.font.has_page_arrow_cells(),
-                    ctx.rects.pen(window_ids::ITEMS_COMMAND),
+                    command_pen,
                     ctx.rects.pen(window_ids::ITEMS_LIST),
                     v.view.columns,
                     ctx.origin,
                     ctx.scale,
                 ));
                 if let Some(confirm) = v.throw_confirm {
+                    sprites.extend(ctx.frame_around(ctx.rects.rect(9)));
                     sprites.extend(crate::items_throw_confirm_sprites_for(
                         rects,
                         confirm.cursor,
@@ -1260,7 +1270,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ctx.font,
                 ctx.rects.table().map(|t| &t.labels),
                 items,
-                ctx.rects.pen(window_ids::ITEMS_COMMAND),
+                Some(ctx.rects.pen(window_ids::ITEMS_COMMAND)),
                 ctx.rects.pen(window_ids::ITEMS_LIST),
                 ctx.rects.pen(window_ids::ITEMS_INFO),
             ));
@@ -1283,7 +1293,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     0,
                     (0, 0),
                     false,
-                    ctx.rects.pen(window_ids::ITEMS_COMMAND),
+                    Some(ctx.rects.pen(window_ids::ITEMS_COMMAND)),
                     ctx.rects.pen(window_ids::ITEMS_LIST),
                     1,
                     ctx.origin,
@@ -2448,7 +2458,16 @@ mod clip_to_stage_tests {
 fn window_draw_extent(rects: &MenuRects, id: usize) -> (i32, i32, i32, i32) {
     let (_, _, w, h) = rects.home_rect(id);
     match id {
-        window_ids::ITEMS_INFO => (0, 0, w.max(0x90), 0x38 + 0x28),
+        // The shared item-info panel draws its extra box under both windows
+        // that host it ([`crate::items_info_extra_box_rect`]).
+        window_ids::ITEMS_INFO | WIN_EQUIP_ITEM_INFO => (0, 0, w.max(0x90), 0x38 + 0x28),
+        // The value popup (`crate::options_popup_frame`) stands past the
+        // settings window's right edge.
+        window_ids::OPTIONS_MAIN => {
+            let (x, _, _, _) = rects.home_rect(id);
+            let (px, _, pw, _) = rects.home_rect(window_ids::OPTIONS_POPUP);
+            (0, 0, w.max(px + pw - x), h)
+        }
         window_ids::TOP_MONEY_TIME => (0, 0, w, h + 0x0E),
         _ => (0, 0, w, h),
     }
@@ -2486,6 +2505,8 @@ pub struct PauseScreenCarry {
     /// when the frame carried nothing) and every window's frame, surface
     /// pixels, ascending id with the closing ones after.
     windows: (Vec<Option<usize>>, Vec<(usize, StageRect)>),
+    /// [`Self::staying`].
+    staying: Vec<[i32; 4]>,
 }
 
 impl PauseScreenCarry {
@@ -2509,6 +2530,7 @@ impl PauseScreenCarry {
         self.carried = 0;
         self.held = false;
         self.windows = Default::default();
+        self.staying.clear();
         let Some(origins) = origins else {
             self.last = None;
             return now;
@@ -2548,6 +2570,14 @@ impl PauseScreenCarry {
             self.last = Some((now.clone(), origins));
             return now;
         }
+        self.staying.extend(
+            (0..origins.len())
+                .filter(|&id| origins[id].is_some() && snap_origins[id].is_some())
+                .map(|id| {
+                    let (x, y, w, h) = rects.home_rect(id);
+                    [x - 8, y - 8, w + 16, h + 16]
+                }),
+        );
         let inside = |(fx, fy, fw, fh): (i32, i32, i32, i32), x: i32, y: i32| {
             x >= fx && x < fx + fw && y >= fy && y < fy + fh
         };
@@ -2590,6 +2620,13 @@ impl PauseScreenCarry {
             let h = (ay + ah).min(by + bh) - ay.max(by);
             w > 16 * s && h > 16 * s
         };
+        // A window that stays up keeps the draws whose corner a closing
+        // window over it covered: carried, a border piece of the item list
+        // hung below the Incense confirm sliding out.
+        let kept: Vec<StageRect> = (0..origins.len())
+            .filter(|&id| origins[id].is_some())
+            .filter_map(|id| Some(frame_at(id, snap_origins[id]?)))
+            .collect();
         type Moving = (usize, StageRect, (i32, i32));
         let mut prev: Option<usize> = None;
         let mut tagged: Vec<(bool, Option<usize>, TextDraw)> = snap
@@ -2612,6 +2649,7 @@ impl PauseScreenCarry {
                         .iter()
                         .rev()
                         .find(|(_, f, _)| inside(*f, d.dst.0, d.dst.1))
+                        .filter(|(_, f, _)| holds(*f, d) || !kept.iter().any(|k| holds(*k, d)))
                 };
                 prev = pick.map(|m| m.0);
                 let (id, _, (dx, dy)) = pick?;
@@ -2675,6 +2713,13 @@ impl PauseScreenCarry {
     /// windows overlap.
     pub fn carried(&self) -> usize {
         self.carried
+    }
+
+    /// The frames, at home, of the windows both the screen a press left and
+    /// the one it opened have up, while the first slides out: the UI layout
+    /// measures the leaving screen with them (`ui_layout::Measure::staying`).
+    pub fn staying(&self) -> &[[i32; 4]] {
+        &self.staying
     }
 
     /// Hold the cut where one window covers another for after the UI layout

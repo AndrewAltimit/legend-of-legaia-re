@@ -451,7 +451,7 @@ pub fn items_screen_draws_for_with(
     font: &legaia_font::Font,
     labels: Option<&legaia_game_tables::menu_pool::MenuPoolLabels>,
     view: &PauseItemsView<'_>,
-    cmd_pen: (i32, i32),
+    cmd_pen: Option<(i32, i32)>,
     list_pen: (i32, i32),
     info_pen: (i32, i32),
 ) -> Vec<TextDraw> {
@@ -460,8 +460,8 @@ pub fn items_screen_draws_for_with(
         out.extend(text_draws_for(&font.layout_ascii(s), (x, y), c));
     };
 
-    // Command window (PORT: FUN_801d0d18).
-    let (cx, cy) = cmd_pen;
+    // Command window (PORT: FUN_801d0d18), where it is open: the Throw Out
+    // confirm closes it.
     let cmd_ink = if view.bag_empty {
         MENU_TEXT_GREY
     } else {
@@ -474,7 +474,11 @@ pub fn items_screen_draws_for_with(
         crate::menu::window_painters::pool_label(labels, MenuLabel::ThrowOut, "Throw Out"),
         crate::menu::window_painters::pool_label(labels, MenuLabel::Arrange, "Arrange"),
     ];
-    for (i, label) in commands.iter().enumerate() {
+    for (i, label, (cx, cy)) in commands
+        .iter()
+        .enumerate()
+        .filter_map(|(i, l)| Some((i, l, cmd_pen?)))
+    {
         let y = cy + i as i32 * PAUSE_LIST_ROW_PITCH;
         if view.text_cursor
             && view.phase == PauseItemsPhase::Command
@@ -682,47 +686,32 @@ pub fn items_screen_sprites_for(
     list_cursor: u8,
     pages: (u16, u16),
     arrows: bool,
-    cmd_pen: (i32, i32),
+    cmd_pen: Option<(i32, i32)>,
     list_pen: (i32, i32),
     cols: u8,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
     let mut out = Vec::new();
-    match phase {
-        PauseItemsPhase::Command => {
-            push_stage_sprite(
-                &mut out,
-                rects.cursor,
-                (
-                    cmd_pen.0,
-                    cmd_pen.1 + command_cursor as i32 * PAUSE_LIST_ROW_PITCH,
-                ),
-                stage_origin,
-                stage_scale,
-            );
-        }
-        PauseItemsPhase::List => {
-            // The command window keeps its hand on the row that opened the
-            // list (`menu_use_list_conc_retail`, `menu_throw_list_conc_retail`).
-            push_stage_sprite(
-                &mut out,
-                rects.cursor,
-                (
-                    cmd_pen.0,
-                    cmd_pen.1 + command_cursor as i32 * PAUSE_LIST_ROW_PITCH,
-                ),
-                stage_origin,
-                stage_scale,
-            );
-            push_stage_sprite(
-                &mut out,
-                rects.cursor,
-                list_hand_pos(list_pen, list_cursor),
-                stage_origin,
-                stage_scale,
-            );
-        }
+    // The command window keeps its hand on the row that opened the list
+    // (`menu_use_list_conc_retail`, `menu_throw_list_conc_retail`).
+    if let Some((x, y)) = cmd_pen {
+        push_stage_sprite(
+            &mut out,
+            rects.cursor,
+            (x, y + command_cursor as i32 * PAUSE_LIST_ROW_PITCH),
+            stage_origin,
+            stage_scale,
+        );
+    }
+    if phase == PauseItemsPhase::List {
+        push_stage_sprite(
+            &mut out,
+            rects.cursor,
+            list_hand_pos(list_pen, list_cursor),
+            stage_origin,
+            stage_scale,
+        );
     }
     out.extend(page_arrow_sprites(
         rects,
@@ -748,7 +737,7 @@ pub struct PauseThrowConfirmView<'a> {
     /// Emit an ASCII `>` cursor instead of the hand sprite.
     pub text_cursor: bool,
     /// The window's two prompt lines (`0x801CEA60` after the count - which
-    /// retail seats off screen, see [`ThrowConfirmSeat`] -
+    /// retail seats off screen, see [`throw_confirm_count_x`] -
     /// and `0x801CEA74` below) and the Yes / No labels, as the menu
     /// overlay's pool holds them, `@` lead included. Empty strings draw
     /// nothing.
@@ -765,65 +754,30 @@ pub const THROW_CONFIRM_CHOICE_X: i32 = 0x3c;
 /// X offset of the Yes / No hand cursor.
 pub const THROW_CONFIRM_HAND_X: i32 = 0x28;
 
-/// Where the Throw Out confirm seats its bag count and first prompt line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ThrowConfirmSeat {
-    /// The port's layout, and what both hosts ship: the count 8 px past the
-    /// name's own advance, the line after it. A deliberate deviation - it
-    /// shows the two draws retail's seat rule loses.
-    #[default]
-    AfterName,
-    /// Retail's rule, `WX + 8 + name[0] * 0xC`: the name's first **byte**
-    /// read as a glyph count (`lbu v1,0x0(a1)` at `0x801D1BB4`, off the
-    /// pointer the string writer was just handed). On this disc a name opens
-    /// on a letter, so both draws land hundreds of pixels right of the
-    /// screen and the window reads as the name over the second line.
-    Retail,
-}
-
-/// The x the Throw Out confirm seats its bag count at under `seat`, for an
-/// item `name` drawn at `wx` whose laid-out advance is `name_advance`.
+/// The x the Throw Out confirm seats its bag count at, for an item `name`
+/// drawn at `wx`: `WX + 8 + name[0] * 0xC`, the name's first **byte** read as
+/// a glyph count (`lbu v1,0x0(a1)` at `0x801D1BB4`, off the pointer the string
+/// writer was just handed). On this disc a name opens on a letter, so the
+/// count, and the first prompt line after it, land hundreds of pixels right
+/// of the screen and the window reads as the name over the second line. Seated
+/// after the name instead, the line runs out of the window's 144 pixels and
+/// across the item list.
 ///
 /// PORT: FUN_801D1B20 (the count pen, `0x801D1BB4..0x801D1BC8`)
-pub fn throw_confirm_count_x(
-    seat: ThrowConfirmSeat,
-    wx: i32,
-    name: &str,
-    name_advance: i32,
-) -> i32 {
-    match seat {
-        ThrowConfirmSeat::AfterName => wx + 8 + name_advance,
-        // A `char` up to `U+00FF` is the dialog font's byte of that value.
-        ThrowConfirmSeat::Retail => {
-            wx + 8 + name.chars().next().map_or(0, |c| (c as u32 & 0xFF) as i32) * 0x0C
-        }
-    }
+pub fn throw_confirm_count_x(wx: i32, name: &str) -> i32 {
+    // A `char` up to `U+00FF` is the dialog font's byte of that value.
+    wx + 8 + name.chars().next().map_or(0, |c| (c as u32 & 0xFF) as i32) * 0x0C
 }
 
-/// Build [`TextDraw`]s for the Throw Out confirm window (descriptor
-/// id 9, rect [`ITEMS_THROW_CONFIRM_RECT`]) in the layout the port ships
-/// ([`ThrowConfirmSeat::AfterName`]). See
-/// [`items_throw_confirm_draws_seated`].
-pub fn items_throw_confirm_draws_for(
-    font: &legaia_font::Font,
-    view: &PauseThrowConfirmView<'_>,
-    pen: (i32, i32),
-) -> Vec<TextDraw> {
-    items_throw_confirm_draws_seated(font, view, pen, ThrowConfirmSeat::AfterName)
-}
-
-/// The Throw Out confirm window under either seat rule. Retail layout, all
-/// from the window's content origin `(WX, WY)`:
+/// Build [`TextDraw`]s for the Throw Out confirm window (descriptor id 9,
+/// rect [`ITEMS_THROW_CONFIRM_RECT`]), all from the window's content origin
+/// `(WX, WY)`:
 ///
 /// - item name (staging 7 white) at `(WX, WY)`;
 /// - the bag count (`FUN_80034B78`, one cell) at [`throw_confirm_count_x`],
 ///   and the first prompt line (`0x801CEA60`) 8 px past it (16 px for a
-///   2-digit count). Under [`ThrowConfirmSeat::Retail`] they are laid out
-///   where retail puts them and dropped the way the GPU drops them
-///   ([`gpu_seen`]) - on this disc, both. The retail differential
-///   `items_panels` drives that seat; the hosts draw
-///   [`ThrowConfirmSeat::AfterName`], which keeps the sentence the window
-///   was written to show;
+///   2-digit count), dropped the way the GPU drops them ([`gpu_seen`]) - on
+///   this disc, both;
 /// - the second prompt line (`0x801CEA74`) at `(WX+6, WY+0xE)`;
 /// - Yes / No (staging 5 teal) at `WX+0x3C` on rows `WY+0x1C` /
 ///   `WY+0x2A`, hand cursor at `WX+0x28` on the focused row.
@@ -833,27 +787,22 @@ pub fn items_throw_confirm_draws_for(
 /// modelled: no item name on the disc carries the byte.
 ///
 /// PORT: FUN_801D1B20
-pub fn items_throw_confirm_draws_seated(
+pub fn items_throw_confirm_draws_for(
     font: &legaia_font::Font,
     view: &PauseThrowConfirmView<'_>,
     pen: (i32, i32),
-    seat: ThrowConfirmSeat,
 ) -> Vec<TextDraw> {
     let (wx, wy) = pen;
     let mut out = Vec::new();
     let str_at = |out: &mut Vec<TextDraw>, s: &str, x: i32, y: i32, c: [f32; 4]| {
         out.extend(text_draws_for(&font.layout_ascii(s), (x, y), c));
     };
-    let name_layout = font.layout_ascii(view.name);
-    out.extend(text_draws_for(&name_layout, (wx, wy), MENU_TEXT_WHITE));
-    let count_x = throw_confirm_count_x(seat, wx, view.name, name_layout.advance_x as i32);
+    str_at(&mut out, view.name, wx, wy, MENU_TEXT_WHITE);
+    let count_x = throw_confirm_count_x(wx, view.name);
     let mut tail = num_field_draws(font, view.count as u64, count_x, wy, 1, MENU_TEXT_WHITE);
     let after_count = count_x + if view.count >= 10 { 0x10 } else { 0x8 };
     str_at(&mut tail, view.prompt[0], after_count, wy, MENU_TEXT_WHITE);
-    match seat {
-        ThrowConfirmSeat::AfterName => out.extend(tail),
-        ThrowConfirmSeat::Retail => out.extend(tail.iter().filter_map(gpu_seen)),
-    }
+    out.extend(tail.iter().filter_map(gpu_seen));
     str_at(&mut out, view.prompt[1], wx + 6, wy + 0x0e, MENU_TEXT_WHITE);
     let teal = super::system_menus::OPTIONS_INK_TEAL;
     for (label, y, row) in [
@@ -1476,7 +1425,7 @@ mod pause_list_tests {
             &font,
             None,
             &items_view(&rows, PauseItemsPhase::Command),
-            (32, 44),
+            Some((32, 44)),
             (174, 22),
             (14, 108),
         );
@@ -1506,7 +1455,7 @@ mod pause_list_tests {
             &font,
             None,
             &items_view(&rows, PauseItemsPhase::Command),
-            (32, 44),
+            Some((32, 44)),
             (174, 22),
             (14, 108),
         );
@@ -1552,7 +1501,7 @@ mod pause_list_tests {
             &font,
             None,
             &items_view(&rows, PauseItemsPhase::List),
-            (32, 44),
+            Some((32, 44)),
             (174, 22),
             (14, 108),
         );
@@ -1585,7 +1534,7 @@ mod pause_list_tests {
             &font,
             None,
             &items_view(&rows, PauseItemsPhase::Command),
-            (32, 44),
+            Some((32, 44)),
             (174, 22),
             (14, 108),
         );
@@ -1593,7 +1542,7 @@ mod pause_list_tests {
             &font,
             None,
             &items_view(&rows, PauseItemsPhase::List),
-            (32, 44),
+            Some((32, 44)),
             (174, 22),
             (14, 108),
         );
@@ -1616,7 +1565,8 @@ mod pause_list_tests {
         let rows = [];
         let mut view = items_view(&rows, PauseItemsPhase::Command);
         view.bag_empty = true;
-        let draws = items_screen_draws_for_with(&font, None, &view, (32, 44), (174, 22), (14, 108));
+        let draws =
+            items_screen_draws_for_with(&font, None, &view, Some((32, 44)), (174, 22), (14, 108));
         let use_ink = draws
             .iter()
             .find(|d| d.dst.0 >= 32 + 0x14 && d.dst.1 == 44)
@@ -1640,7 +1590,8 @@ mod pause_list_tests {
             desc: "Cure all status. Ally.",
             passive: Some(("Auto block", "Guards sometimes")),
         });
-        let draws = items_screen_draws_for_with(&font, None, &view, (32, 44), (174, 22), (14, 108));
+        let draws =
+            items_screen_draws_for_with(&font, None, &view, Some((32, 44)), (174, 22), (14, 108));
         assert!(draw_at(&draws, 14, 108)); // name
         assert!(draw_at(&draws, 14 + 0x7c, 108)); // count first cell
         assert!(draw_at(&draws, 14, 108 + 0x10)); // description
@@ -1899,7 +1850,7 @@ mod pause_list_tests {
     }
 
     /// Throw Out confirm window (FUN_801D1B20): name at the content
-    /// origin, count right of the name, "Throw out?" at `(X+6, Y+0xE)`,
+    /// origin, "Throw out?" at `(X+6, Y+0xE)`,
     /// Yes / No teal at `X+0x3C` on rows `Y+0x1C` / `Y+0x2A`, hand at
     /// `X+0x28` on the focused row.
     #[test]
@@ -1929,10 +1880,6 @@ mod pause_list_tests {
             .map(|d| d.color)
             .unwrap();
         assert_eq!(yes_ink, super::super::system_menus::OPTIONS_INK_TEAL);
-        // The count sits right of the proportional name advance: the
-        // port's layout, kept on purpose over retail's off-screen seat.
-        let name_w = font.layout_ascii("Medicine").advance_x as i32;
-        assert!(draw_at(&draws, wx + 8 + name_w, wy));
         // Sprite variant: hand at (X+0x28, rowY) for the focused row.
         let sprites = items_throw_confirm_sprites_for(&test_rects(), 0, (wx, wy), (0, 0), 1);
         assert!(
@@ -1959,15 +1906,10 @@ mod pause_list_tests {
         };
         let name_w = font.layout_ascii("Medicine").advance_x as i32;
         assert_eq!(
-            throw_confirm_count_x(ThrowConfirmSeat::Retail, wx, "Medicine", name_w),
+            throw_confirm_count_x(wx, "Medicine"),
             wx + 8 + i32::from(b'M') * 12
         );
-        assert_eq!(
-            throw_confirm_count_x(ThrowConfirmSeat::AfterName, wx, "Medicine", name_w),
-            wx + 8 + name_w
-        );
-        let draws =
-            items_throw_confirm_draws_seated(&font, &view, (wx, wy), ThrowConfirmSeat::Retail);
+        let draws = items_throw_confirm_draws_for(&font, &view, (wx, wy));
         assert!(
             !draws
                 .iter()
@@ -1980,8 +1922,7 @@ mod pause_list_tests {
             name: "\u{AB}x",
             ..view
         };
-        let draws =
-            items_throw_confirm_draws_seated(&font, &wrapped, (wx, wy), ThrowConfirmSeat::Retail);
+        let draws = items_throw_confirm_draws_for(&font, &wrapped, (wx, wy));
         assert!(draw_at(&draws, wx + 8 + 0xAB * 12 - 2048, wy));
     }
 
@@ -1998,7 +1939,7 @@ mod pause_list_tests {
             0,
             (1, 1),
             true,
-            (32, 44),
+            Some((32, 44)),
             (174, 22),
             1,
             (0, 0),
@@ -2016,7 +1957,7 @@ mod pause_list_tests {
             2,
             (1, 6),
             true,
-            (32, 44),
+            Some((32, 44)),
             (174, 22),
             1,
             (0, 0),

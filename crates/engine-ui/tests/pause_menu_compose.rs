@@ -1162,7 +1162,30 @@ fn the_items_hands_carry_their_modes() {
     let list = compose_items(&ctx, ItemsModal::None);
     assert_eq!(modes(&list), vec![0, 1]);
     let throw = compose_items(&ctx, ItemsModal::Throw);
-    assert_eq!(modes(&throw), vec![0, 0, 1]);
+    // The throw confirm closes the command window.
+    assert_eq!(modes(&throw), vec![0, 1]);
+    // Window 9 is framed, and its text stays inside the frame.
+    let (x, y, w, h) = legaia_engine_ui::ITEMS_THROW_CONFIRM_RECT;
+    let k = ctx.scale as i32;
+    let corner = (ctx.origin.0 + (x - 8) * k, ctx.origin.1 + (y - 8) * k);
+    assert!(
+        throw.sprites.iter().any(|q| (q.dst.0, q.dst.1) == corner),
+        "the confirm's frame"
+    );
+    let right = ctx.origin.0 + (x + w + 8) * k;
+    let list_left = ctx.origin.0 + (174 - 8) * k;
+    for q in throw
+        .texts
+        .iter()
+        .filter(|q| q.dst.1 < ctx.origin.1 + (y + h + 8) * k)
+    {
+        let end = q.dst.0 + q.dst.2 as i32;
+        assert!(
+            end <= right || q.dst.0 >= list_left,
+            "{:?} runs out of it",
+            q.dst
+        );
+    }
 
     let mut bobbed = list.clone();
     bobbed.bob_hands((2, 0), (-1, 0));

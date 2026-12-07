@@ -438,6 +438,7 @@ impl PlayWindowApp {
                     0..self.pause_sprite_carry.borrow().carried(),
                     0..text_carried,
                 ];
+                let staying = self.pause_sprite_carry.borrow().staying().to_vec();
                 self.apply_ui_layout_windows_measured(
                     UiGroup::Menu,
                     w,
@@ -446,6 +447,7 @@ impl PlayWindowApp {
                     legaia_engine_ui::ui_layout::Measure {
                         unclipped: &[&menu_chrome_whole, text_whole],
                         leaving: &leaving,
+                        staying: &staying,
                     },
                     &windows,
                 );

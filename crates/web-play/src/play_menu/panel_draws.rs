@@ -235,6 +235,7 @@ impl LegaiaRuntime {
                 );
             }
             let shift = |r: std::ops::Range<usize>, at: usize| r.start - at..r.end - at;
+            let staying = menu.sprite_carry.borrow().staying().to_vec();
             self.apply_ui_layout_windows_measured(
                 legaia_engine_ui::ui_layout::UiGroup::Menu,
                 surface_w,
@@ -249,6 +250,7 @@ impl LegaiaRuntime {
                         shift(leaving_sprites, menu_sprites_at),
                         shift(leaving_texts, menu_texts_at),
                     ],
+                    staying: &staying,
                 },
                 &windows,
             );

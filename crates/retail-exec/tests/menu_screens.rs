@@ -312,7 +312,7 @@ fn the_item_screens_command_and_info_windows_match() {
             &rig.font,
             Some(&pool),
             &view,
-            (r.x, r.y),
+            Some((r.x, r.y)),
             (0x4000, 0x4000),
             (0x4000, 0x4000),
         )

@@ -1045,6 +1045,13 @@ pub struct Measure<'a> {
     /// (`pause_menu::PauseScreenCarry::carried`); with no range for a list,
     /// a draw leaves with the window it stands in.
     pub leaving: &'a [std::ops::Range<usize>],
+    /// The homes (as [`WindowElement::home`]) of the open windows the screen
+    /// a press left had up too (`pause_menu::PauseScreenCarry::staying`): the
+    /// Equip page's tab under both of its steps. They count where the leaving
+    /// screen is measured, so it keeps the scale and the place it stood at.
+    /// Measured without the tab, the step sliding out was short enough for
+    /// the larger scale and grew by an eighth on the press.
+    pub staying: &'a [[i32; 4]],
 }
 
 /// [`apply_windows`] for lists clipped to the stage, measured whole.
@@ -1155,14 +1162,25 @@ pub fn apply_windows_spec(
             .copied()
             .filter(|w| (w.role == WindowRole::Leaving) == leaving_set)
             .collect();
-        let set_items: Vec<(usize, usize, [f32; 4])> = items
+        let mut set_items: Vec<(usize, usize, [f32; 4])> = items
             .iter()
             .copied()
             .filter(|it| leaving_draw(it) == leaving_set)
             .collect();
-        if !set_items.is_empty() {
-            place_windows(rules, fit_height, frame, layers, &set_items, &set);
+        let moved = set_items.len();
+        if moved == 0 {
+            continue;
         }
+        let mut set = set;
+        if leaving_set && !measure.staying.is_empty() {
+            let stays =
+                |w: &WindowElement| w.role == WindowRole::Open && measure.staying.contains(&w.home);
+            set_items.extend(items.iter().copied().filter(|it| {
+                !leaving_draw(it) && owner(&windows, it.2).is_some_and(|i| stays(&windows[i]))
+            }));
+            set.extend(windows.iter().copied().filter(stays));
+        }
+        place_windows(rules, fit_height, frame, layers, (&set_items, moved), &set);
     }
 }
 
@@ -1216,14 +1234,14 @@ fn stage_rect(r: [i32; 4]) -> [f32; 4] {
     [x, y, x + w, y + h]
 }
 
-/// [`apply_windows_spec`] for one screen: `items` its draws, `windows` its
-/// windows.
+/// [`apply_windows_spec`] for one screen: `items` its draws, the first
+/// `moved` of them moved and the rest only measured, `windows` its windows.
 fn place_windows(
     rules: &[LayoutRule],
     fit_height: bool,
     frame: &LayoutFrame,
     layers: &mut [&mut [TextDraw]],
-    items: &[(usize, usize, [f32; 4])],
+    (items, moved): (&[(usize, usize, [f32; 4])], usize),
     windows: &[WindowElement],
 ) {
     let rect = stage_rect;
@@ -1399,8 +1417,8 @@ fn place_windows(
         false,
         frame,
         layers,
-        items,
-        &elem_of,
+        &items[..moved],
+        &elem_of[..moved],
         &claim,
         &content,
         (&[], &[]),
@@ -2393,7 +2411,7 @@ mod tests {
             let windows = [top, window(y, WindowRole::Open)];
             let measure = Measure {
                 unclipped: &[&whole],
-                leaving: &[],
+                ..Measure::default()
             };
             let spec = LayoutSpec::builtin(UiLayoutPreset::WideLarge);
             let measure = if measured {

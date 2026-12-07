@@ -277,7 +277,7 @@
         <li><strong>Incense</strong> - confirm, applies encounter suppression, stays on the screen.</li>
       </ul>
       Everything else opens the party target panel - all-party when the effect's flag says so, single-target otherwise - and applies through the executable's item-effect applier, consuming one bag copy per use.</li>
-    <li><strong>Throw Out</strong> re-points the list and confirms (Yes/No seeded to <strong>No</strong>); Yes zeroes both bytes of the bag-slot pair - <em>the whole stack is discarded</em>, with no compaction. In retail the confirm window reads as the item name over "Throw out?": the count and the "You are about to" line are seated off the name's first byte and land off screen. The port draws both after the name and keeps retail's seat as a tested kernel.</li>
+    <li><strong>Throw Out</strong> re-points the list and confirms (Yes/No seeded to <strong>No</strong>); Yes zeroes both bytes of the bag-slot pair - <em>the whole stack is discarded</em>, with no compaction. In retail the confirm window reads as the item name over "Throw out?": the count and the "You are about to" line are seated off the name's first byte and land off screen. The port keeps retail's seat: drawn after the name, the line does not fit the window.</li>
     <li><strong>Arrange</strong> inverts the overlay's display-order table into an id &rarr; rank map and selection-sorts the bag pairs; emptied slots sink behind the occupied run. The sort moves the bag itself, so the order stands after the screen closes.</li>
   </ul>
   <p><strong>An apply screen outlives its use.</strong> Items and Magic stay on the target panel while the stack lasts (or the caster can pay) and somebody would still benefit, then hand back to the list.</p>
