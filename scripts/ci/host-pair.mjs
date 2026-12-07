@@ -252,9 +252,9 @@ const cardScenes = (key, card, block) => ({
 Object.assign(SCENES, cardScenes('late', CARD.late, 1), cardScenes('late4', CARD.late, 4), cardScenes('ladder', CARD.ladder, 3));
 
 /* A catch: Vahn with Meta (a retail card) against a Nighto of East Voz Forest, the catch tweak
- * at 100%, fought to its results. A level: a level-2 party under the EXP tweak's x5. */
+ * at 100%, fought to its results. A level: a New Game's Vahn under the EXP tweak's x5. */
 SCENES.catch = { make: { card: CARD.ladder, block: 1, scene: 'vozz' }, ticks: 3480, every: 30, battle: 30, row: 2, tweaks: { native: ['--seru-catch-rate', '100'], page: [['set_seru_catch_rate', 100]] }, taps: every(300, 3470, 20, 'Cross') };
-SCENES.level_up = { make: { scene: 'map01', rules: [], cheats: [['level', 2]] }, ticks: 2700, every: 30, battle: 30, tweaks: { native: ['--exp-rate', '5'], page: [['set_exp_rate_permille', 5000]] }, taps: every(300, 2690, 20, 'Cross') };
+SCENES.level_up = { make: { scene: 'map01', rules: [], cheats: [] }, ticks: 2850, every: 30, battle: 30, tweaks: { native: ['--exp-rate', '5'], page: [['set_exp_rate_permille', 5000]] }, taps: every(300, 2840, 20, 'Cross') };
 /* A seeded rhythm of presses over the whole pad: both hosts reach whichever screens it reaches,
  * and agreeing is the point, not where it goes. */
 const monkey = (seed, from, to, step) => {
