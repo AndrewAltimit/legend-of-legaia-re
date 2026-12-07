@@ -364,6 +364,8 @@ impl World {
         let party_hp = self.party_seat_hp();
         let latch = self.battle_ctx.gauge_rearm_latch;
         self.casting.module_solo_commit = false;
+        self.casting.module_pass_party = (self.battle_ctx.active_actor >= self.party.party_count)
+            .then(|| self.standing_party_seats());
         let run = self.run_cast_module_code(spell_id, arm);
         self.turn_swept_seats(spell_id, party_hp);
         if std::mem::take(&mut self.casting.module_solo_commit) {

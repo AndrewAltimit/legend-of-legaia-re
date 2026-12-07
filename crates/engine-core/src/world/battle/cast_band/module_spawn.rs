@@ -585,7 +585,6 @@ impl World {
                     facing: a.battle.facing_angle & 0xFFF,
                 })
         };
-        let party_count = usize::from(self.party.party_count);
         let caster_slot = usize::from(self.battle_ctx.active_actor);
         // An arm that moves the caster after its calls leaves the height
         // they read (`CaptureCamArm::spawn_caster_y`).
@@ -624,11 +623,10 @@ impl World {
                     facing: self.actors.get(usize::from(c))?.battle.facing_angle & 0xFFF,
                 })
             }),
-            party: std::array::from_fn(|n| {
-                (n < party_count && self.actors.get(n).is_some_and(|a| a.battle.hp != 0))
-                    .then(|| seat_of(n))
-                    .flatten()
-            }),
+            party: self
+                .casting
+                .module_pass_party
+                .unwrap_or_else(|| self.standing_party_seats()),
             depth: self.battle.camera_frame_height,
             camera_focus_xz: [
                 cam.focus[0].round() as i32 as i16,
@@ -637,6 +635,24 @@ impl World {
             camera_tr_z: cam.tr[2].round() as i32,
         };
         (creature, victim, anchor_seats)
+    }
+
+    /// Each party member with HP, where it stands.
+    pub(super) fn standing_party_seats(
+        &self,
+    ) -> [Option<legaia_engine_cast::cast_module_camera::ModuleSeat>; 3] {
+        std::array::from_fn(|n| {
+            let a = self
+                .actors
+                .get(n)
+                .filter(|a| n < usize::from(self.party.party_count) && a.battle.hp != 0)?;
+            Some(legaia_engine_cast::cast_module_camera::ModuleSeat {
+                x: a.move_state.world_x,
+                y: a.move_state.world_y,
+                z: a.move_state.world_z,
+                facing: a.battle.facing_angle & 0xFFF,
+            })
+        })
     }
 
     /// Spawn a module arm's `efect.dat` pool calls

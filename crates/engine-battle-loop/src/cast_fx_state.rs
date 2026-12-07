@@ -510,6 +510,12 @@ pub struct CastFxState {
     /// ([`legaia_engine_cast::cast_module_camera::ArmDirection::rest_drift`]):
     /// what the rest of a handing-over pass repeats in place of the drift.
     pub module_tick_rest: Option<Option<legaia_engine_cast::cast_module_camera::CaptureDrift>>,
+    /// The standing party seats as a monster's module pass opened, which its
+    /// per-seat spawns read: a hit loop seats its records on each member
+    /// ahead of that member's damage (Neo Star Slash,
+    /// `0x801F721C..0x801F7280`), so one the hit fells still gets them, at
+    /// the heading from before it.
+    pub module_pass_party: Option<[Option<legaia_engine_cast::cast_module_camera::ModuleSeat>; 3]>,
     /// A clip that carries the solo byte committed during this module pass.
     /// Retail commits behind the pass, so the bystander sweep reads every
     /// store the arm makes; the engine commits a bumped stage inside the
@@ -808,6 +814,7 @@ impl CastFxState {
             module_tick_rest: None,
             module_tick_after_drift: None,
             module_bump_commits: 0,
+            module_pass_party: None,
             module_solo_commit: false,
             module_bump_deferred: 0,
             module_held_moves: None,
