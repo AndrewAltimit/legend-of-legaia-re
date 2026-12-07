@@ -11,7 +11,7 @@ use crate::screen_prim::ScreenPrim;
 /// whose frames take more than one: the scatter's and the spin-up's hold step
 /// [`SCATTER_FRAME_STEP`]. A film of the swirl (a walked `map03` fight,
 /// `autorun_battle_entry_timeline.lua`) draws every `3` units while the field's
-/// dear frames stand in the pacer's ring, every `2` from its sixteenth draw, and
+/// dear frames stand in the pacer's ring, every `2` from clock `51`, and
 /// every `4` through the late phase, whose frames stand on the ring's clamp. The
 /// step is what spaces the discs' and bands' layers on the uncleared display.
 fn draw_step(style: IntroStyle, clock: i16) -> Option<i16> {

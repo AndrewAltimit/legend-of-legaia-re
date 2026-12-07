@@ -12,7 +12,7 @@
 #   menu_incense    Incense until the stack is gone
 #   menu_heal       a healing spell from the menu
 #   menu_doorlight  a Door of Light: the menu, the art, the load and the new score
-#   menu_doorwind   a Door of Wind, whose art ends 71 vsyncs early in the port
+#   menu_doorwind   a Door of Wind: the lift off the overworld, the load and the new score
 #   menu_then_door  a pause-menu visit and then a walked door (the player pack's read)
 #   quiz            Mrs. Usha's picker
 #   prize           a refused prize

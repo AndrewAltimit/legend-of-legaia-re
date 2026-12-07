@@ -318,7 +318,7 @@ applies.
 | Play | Free-angle movement | `legaia-options.toml` | `R` | on |
 | Play | Action movement: Square jumps (twice in the air), R2 dashes (`--action-movement`) | `launcher.toml` | - | off |
 | Play | Instant controls: a press acts on the frame it lands (off = `--no-instant-controls`) | `launcher.toml` | - | on |
-| Play | Skip loading pauses around menus, shops, doors and a battle's end (off = `--load-pauses`) | `launcher.toml` | - | on |
+| Play | Skip loading pauses around menus, shops, doors and battles (off = `--load-pauses`) | `launcher.toml` | - | on |
 | Play | [Cast speed controls](#casts): during a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn | `legaia-options.toml` | Cross / Triangle during a cast | on |
 | Play | Smarter monsters (`--smart-monsters`) | `launcher.toml` | - | off |
 | Play | Saved-chain Arts list: in battle, Arts picks from your saved combos (`--arts-saved-list`) | `launcher.toml` | - | off |

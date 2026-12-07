@@ -2388,6 +2388,15 @@ The model holds the step-`2` lead: priced off the engine's own exit pass, the
 lead read `rugi` `352` and moved `ropeway` to `430`, whose exit fade the
 engine runs at step `3` where retail's ring has aged to `2`.
 
+<a id="a-return-on-a-seeking-drive"></a>
+**On a seeking drive.** The eight reads come from five places in PROT tens of thousands of sectors apart,
+so a drive that takes time to seek ([the law](../tooling/emulator-timing.md#data-reads)) holds mode `2` longer:
+frame-stepped on Mednafen, `477` vsyncs on `town0b` and `405` on `map01`, against PCSX-Redux's `424` and `346`.
+The head opens on the scene's own block, where the battle's teardown read its staging chunk under the
+results hold. The init's work between the reads runs at about `.69` of PCSX-Redux's.
+`SceneHost::battle_return_reads` prices the same reads that way whenever `WorldToggles::field_cd_timing` is not
+PCSX-Redux's, which is every player's session; with the load pauses skipped there is no hold on either.
+
 The fade's step is the ring's edge `0x1FF`. `ropeway`'s calm fade frames
 cost `496..509` hblanks on retail and the last results-hold pass `540`; that
 entry leaves the ring sixteen passes into the fade (vsync `739`), where the
@@ -3205,10 +3214,11 @@ two-buffer model reproduces. Grade `capture`.
 The port draws the style on retail's cadence and blend. `BattleIntro::advance_to` steps it on
 the multiples of three its clock passes, at step `3` (`SCATTER_FRAME_STEP`), so the display
 model lands a frame's patches once every three units as retail's buffers do; stepped once a
-unit, every patch smeared a continuous trail. The capture lands with the mask bit clear for this
-style: a moved patch is a semi-transparent packet, and two pixels in three of the display at the
-field exit carry no mask bit, so retail draws them opaquely. With the bit set, every moved patch
-added itself over the model's copy of its cell and the frame washed out to yellow.
+unit, every patch smeared a continuous trail. A moved patch is a semi-transparent packet and
+adds wherever it lands: the init ORs the mask bit over every pixel of its readback
+(`0x801CEBF8..0x801CEC30`), whatever the display held. On a walked `map03` fight filmed under
+each style ([below](#one-fight-under-every-style)), the field brightens to yellow-green where its
+patches cross, on retail and in the port.
 
 The engine side of the film is the retail-compare child for `retona_field_card_boot` run with
 `--battle 11` (the row the harvester's `LEGAIA_WANT=136` rolled), `--screenshot-every 1` and
@@ -3272,8 +3282,22 @@ expanding discs (`0x801D222C`) leave filled trails that whiten the centre. The p
 on the particle styles' display model too, washed by the scatter's drain in its late phase. A
 retail film of the style (the `retona` exit state with slot-0 monster `0xB5` poked into the
 selector input) scores `.641` against the engine's at its best pairing, `.636` composed from
-scratch; the rest is the late-phase band geometry, which the port turns as whole quads where retail
-hands the band to the shatter renderer.
+scratch, with the late bands turned as whole quads.
+
+The late bands add as well: `FUN_80029888` reads the flag word's top byte `0x81`, whose `0x80`
+raises the packet's semi-transparency and whose low bits pick `B + F` (`0x80029A14..0x80029AAC`).
+The style draws every `3` clock units while the field's dear frames stand in the pacer's ring,
+every `2` from clock `51` and every `4` through the late phase, whose frames stand on the
+ring's clamp, and the port steps it there (`tick.rs`'s `draw_step`): stepped once a unit, the discs
+and bands pile up on the uncleared display until the screen is white.
+
+<a id="one-fight-under-every-style"></a>
+**One fight under every style.** `scripts/pcsx-redux/autorun_battle_entry_timeline.lua` walks a state
+into a fight, hands the intro's init another first monster for its own run and puts the
+formation's back on its return, so one encounter films every style and loads its own fight.
+From `karisto_sol_pre_encounter` the scatter's and the swirl's frames stand on the port's, patch for
+patch, and the curtain's row and column grids, its stretch and its fade match, the port a few vsyncs
+ahead where its fight is armed without a walked roll.
 
 #### The init's parts: the starburst
 

@@ -51,9 +51,14 @@
   <ul class="bullets">
     <li><strong>Spin-up.</strong> It keeps the field up behind its confetti.</li>
     <li><strong>Scatter</strong>, which three formations open with, washes the screen a little darker every frame. The field that has not peeled off yet is redrawn at rest and holds. Where a patch has flown away the field fades out over about half a second, with a fading trail behind each flying patch; a frame-by-frame recording of one of those fights shows the fade's rate.</li>
-    <li><strong>Why the trails are squares.</strong> The effect redraws only every third frame, and the patches that fly off cover their cells completely rather than adding light to them, which is why retail's trails read as separate squares rather than smears.</li>
+    <li><strong>Why the trails are squares.</strong> The effect redraws only every third frame, which is why retail&rsquo;s trails read as separate squares rather than smears. A patch that has flown off adds its light to what it passes over, so the field brightens where patches cross.</li>
+    <li><strong>Swirl.</strong> Its white discs and late bands add up on the uncleared screen. It redraws every second or third frame at first and every fourth once the bands break up, and the port redraws on the same frames.</li>
   </ul>
   <p>Both hosts keep a model of that screen for the two particle styles and the curtain, so the port shows the same fade instead of a black hole wherever a patch leaves.</p>
+
+  <h3 id="the-battle-load">The fight loads behind a black screen</h3>
+  <p>The original holds a black screen for about 2.7 seconds between the transition&rsquo;s last frame and the fight. It reads the first monster, then seats the party, reads any other monsters and the arena, and only then draws. Nothing else runs meanwhile: no camera move, no random roll, no sound cue, only the battle music.</p>
+  <p>With the loading pauses kept, the port waits as long as those reads take on the console&rsquo;s drive. With them skipped, the default, the fight opens as soon as the transition ends.</p>
 
   <h3>The styles draw from the game's one random stream</h3>
   <p>The styles&rsquo; randomness is the game&rsquo;s one <code>rand()</code> stream. The transition&rsquo;s setup seeds the tile shatter&rsquo;s spawn delays and corner jitter, and the spin-up&rsquo;s particle delays, from the same seed every other random roll in the game steps. A walked encounter on the console takes 706 draws there and none for the rest of the transition.</p>

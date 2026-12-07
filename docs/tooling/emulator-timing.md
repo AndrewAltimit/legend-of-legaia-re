@@ -139,6 +139,31 @@ at Mednafen's own `.22` on `.49`: its cheaper CPU gives back about what its larg
 takes, so `1 / .935` stands nearer Mednafen's `.93 / .78` on PCSX-Redux's scale than the
 share alone.
 
+### Data reads
+
+| Part | Rule | Where |
+|---|---|---|
+| Travel | `1 / 324000` s a sector between the head and the target, `20000` cycles at the least | `PS_CDC::CalcSeekTime` |
+| A long seek | `0.3` s more from `2250` sectors on | `CalcSeekTime` |
+| Restart from a pause | `1237952` cycles, where the seek is shorter than that | `CalcSeekTime` |
+| Read | a sector to settle, one to find the header, then `1 / 150` s a sector at double speed | `PS_CDC::Update` |
+| Pause behind it | `1124584` cycles and `9.5` a sector of the head's distance out | `Command_Pause` |
+
+PCSX-Redux answers a read's first sector `12.8` vsyncs after the command whatever the
+distance and pauses at once, so the two drives part both ways: a `33`-sector side-band slot
+behind another takes `25.6` vsyncs there and `19.0` on Mednafen, and the same slot read from a
+voice file `25.6` and `38`.
+
+`battle_cd_drive::seeking_read_cycles` is this law with `80000` cycles for the commands.
+Frame-stepped ([`drive-timeline.py`](../../scripts/mednafen/drive-timeline.py)), it names
+every read of two battle ends and returns and of five summons within `0.35` of a vsync. The
+console timing a player's session runs on takes it, as Mednafen's does; a PCSX-Redux film
+keeps the flat law. Three places read it: a battle's return
+([cutscene](../subsystems/cutscene.md#a-return-on-a-seeking-drive)), a battle's load
+([battle-stage-camera](../subsystems/battle-stage-camera.md#the-battle-load)) and the side-band
+slots ([cast-module](../subsystems/cast-module.md#the-side-band-token)). The doors' and a party
+wipe's holds are still PCSX-Redux's on either timing.
+
 ## The GPU model against these rules
 
 [`gpu_cost.py`](../../scripts/mednafen/gpu_cost.py) carries two prices of a retail table.

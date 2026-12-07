@@ -5501,6 +5501,39 @@ retail's display is double-buffered, so its per-buffer trail may interleave at
 half this rate. The second is an inference; settling it needs a retail frame
 capture of one of the three curtain formations.
 
+<a id="the-battle-load"></a>
+### The battle load
+
+The screen stays black for about `160` vsyncs between the intro's last frame and the
+fight's first picture. `autorun_battle_entry_timeline.lua` reads it in two stretches no
+pacer pass runs in:
+
+- **The opening**, `37` vsyncs on every entry: mode `0x14`'s init works for `8`, stores mode
+  `0x15` and reads the first monster species' `0x14000`-byte block (PROT 0867).
+- **The stage loader's pass.** The sweep then runs its opening passes
+  ([`entry_stage_load_pass`](#the-battle-entry-sweep)), and the last calls `FUN_800513F0`,
+  which keeps that pass for `95` to `125`: the party's assembly (`19` for Vahn alone, `43` to
+  `48` for three), a block for each further species, two sectors of the sound index (PROT 0888) and the
+  region's stage stream.
+
+| Fight | Party | Species | Stage sectors | Loader, retail / port |
+|---|---|---|---|---|
+| `map03` | 3 | 2 | 40 | `125` / `122` |
+| `town0c`'s Queen Bee | 1 | 2 | 40 | `96` / `96` |
+| `noaru` | 3 | 1 | 47 | `95` / `92` |
+| `kor` | 3 | 2 | 39 | `123` / `122` |
+| `tower` | 3 | 2 | 37 | `116` / `121` |
+| `retona` | 3 | 2 | 28 | `118` / `117` |
+
+On Mednafen, whose drive seeks, a `map01` fight with one species reads `51` from mode `0x14` to the
+first pass (the intro's last frame included) and `99` for the loader; the port prices `47` and `99`
+([the drive's law](../tooling/emulator-timing.md#data-reads)).
+
+The retail-faithful mode holds both (`legaia_engine_battle_vm::battle_load`,
+`World::arm_battle_load`): the world stands still, draws no `rand()` and drains no cue,
+and the battle theme plays on over the black as retail's does. With the load pauses
+skipped, the default, the fight opens on the tick after the intro.
+
 ### The transition owns the whole frame
 
 Retail's transition init writes game mode `9`, and the field renderer does not
@@ -5522,6 +5555,6 @@ and the fade ramp does not start until `total - 0x18`. Retail spends the gap on
 the CD: phase 5 issues the battle-data read and phases 3 and 6 sit in
 `FUN_8003DE7C`'s "READ WAIT" poll. Because the completion arm needs
 `clock > total` **and** `ready == 3`, the 132 frames are a floor rather than a
-length. The port's loads are instant, so the floor is the whole window and the
-gap draws as black. Guard: `every_transition_frame_covers_the_screen` in
+length. The intro's own reads end inside the floor on every filmed entry, so the
+floor is the whole window and the gap draws as black. Guard: `every_transition_frame_covers_the_screen` in
 `crates/engine-render/src/tests/battle_intro_emitter.rs`.

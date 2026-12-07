@@ -1168,8 +1168,10 @@ and attaches at `55`, and the port reads the same within two
 The recordings of [real retail PCM](#real-retail-pcm) hold the same return, and the
 [`mix` channel](#the-mix-channel) scores it: `noa_levelup_fight_pre` plays on with no input through its
 last blow, the results and the load, and mednafen's score ramps down from `16.7` s to silence at `19.3` s with
-the field's track opening at `19.35` s. The engine's own mix of the seeded fight ramps from `16.2` s and opens
-the track at `18.5` s, and from there every second's band levels are the recording's to `0.3` dB.
+the field's track opening at `19.35` s. The engine's own mix of the seeded fight stands within `0.1` s of it
+throughout, and `rim_elm_gimard_seru_capture_after`'s within `0.1` s as well, because the load is priced on the
+drive that recorded it ([a return on a seeking drive](cutscene.md#a-return-on-a-seeking-drive)). On PCSX-Redux's drive
+the same return runs `0.9` s short: the ramp opens half a second early and the track `0.85` s.
 
 The load's length is the scene's, so the offsets move and the order does not. From
 `rim_elm_gimard_victory` (`town0b`, a scripted fight on the scene-local `1000`), with `E` the

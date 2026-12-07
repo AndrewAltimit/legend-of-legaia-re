@@ -7207,6 +7207,16 @@ the stream stood a word ahead for the rest of the cast. Run on a recording's own
 (issue a pass after the request, `26` vsyncs to the poll that finds the slot, the drop a pass later)
 names the recorded pass on all `29` Seru films.
 
+The law's read is the drive's. On Mednafen's, and the console timing a player runs on, a slot behind
+another takes `19.0` vsyncs and the first seeks in from the cast's module
+([data reads](../tooling/emulator-timing.md#data-reads)), so a slot costs `26` vsyncs at step `2` and `30` at
+step `3`: `nighto_summon_mid_cast` and `theeder_summon_mid_cast` read both, frame-stepped. Priced on PCSX-Redux's
+`25.6`, the stage dropped `9` to `15` vsyncs past the module's arm 1 where retail drops it `-1` to `9` past it
+(Orb, Theeder, Nighto, Swordie); on the seeking drive it drops `-1` to `5` past. What is left is the frame step under
+the flash `0x34`, which the port prices at `2` on Theeder and `3` on Nighto where the recordings run `3` and `2`.
+A turn pick's two slots from a voice file take `70` vsyncs the same way (`party_battle_gobu_gobu`), and the
+port takes them so with the load pauses kept; with them skipped it keeps PCSX-Redux's `64`.
+
 A pass drains by the frame before's measure and lasts as long as its own work, so one whose work runs
 over `263` hblanks on a step of `1` takes two vsyncs. A port pass spans its step, so the read's clock
 counts the difference (`BattleState::late_vsyncs`, off the census's price). Over `5378` recorded
