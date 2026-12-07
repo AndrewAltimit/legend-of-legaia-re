@@ -265,10 +265,9 @@
        * live scene rather than blacking it. */
       if (this._drawFishingHud(ctx, ov)) return;
 
-      /* Field merchant panel + post-action banners (level-up, Seru capture).
-       * Same builders as the native window (`shop_screen_draws`,
-       * `level_up_draws_for`, `capture_banner_draws_for`). The banners
-       * composite over the live field like the dialog box; a shop asks for a
+      /* Field merchant panel + an expansion pack's quest toast, off the same
+       * frame as the native window (`engine-screens`). The toast
+       * composites over the live field like the dialog box; a shop asks for a
        * black backdrop (`backdrop`), as retail's does. Sits above
        * the dialog check because a merchant's box closes before the shop
        * opens, and a banner should not be hidden by one. */

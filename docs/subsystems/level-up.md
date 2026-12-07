@@ -408,16 +408,7 @@ A tracker with no stream lent (`jitter_rng: None`, its state outside a grant) ap
 
 ### Level-up banner
 
-Besides the two retail windows, the port raises a text banner per levelled character. `LevelUpBanner` carries `char_id`, `new_level`, `hp_gained`, `mp_gained` and a `frames_remaining` countdown (`DEFAULT_FRAMES` = 180 frames, 3 s at 60 Hz). `World::tick` decrements it each frame. `ArtLearnedBanner` uses the same tick pattern.
-
-`legaia_engine_ui::battle_hud::level_up_draws_for` returns two text draw calls. It takes the font, the four banner scalars and a pen rather than the banner struct, so it stays renderer- and world-agnostic:
-
-- Line 1 (yellow): `LEVEL UP! (char N -> Lv M)`
-- Line 2 (green): `HP +X  MP +Y`
-
-Both hosts draw it at the same anchor `(8, 60)` in the 320x240 stage, scaled with the rest of the stage text. The pen is one constant, `legaia_engine_screens::LEVEL_UP_PEN`, and the banner is one call, `legaia_engine_screens::banner_stage_draws`, that both the native `play-window` and the browser play page reach. The hosts substitute the character's roster name for the `char N` ordinal when the roster carries one (for example `LEVEL UP!  Gala -> LV 2 / HP +43  MP +8`), falling back to `P<n>` only for an unnamed slot.
-
-The banner shows HP and MP only. The other six gains are applied to the record but not displayed.
+The two retail windows announce a level-up, and the field shows nothing more once the fight is over. `World::party` also keeps a `LevelUpBanner` per levelled character (`char_id`, `new_level`, `hp_gained`, `mp_gained`, and a `frames_remaining` countdown of `DEFAULT_FRAMES` = 180 that `World::tick` steps) for a host without the system-UI chrome, which has no window frames: `legaia_engine_screens::banner_stage_draws` prints it there at `LEVEL_UP_PEN`. `ArtLearnedBanner` uses the same tick pattern.
 
 ### Key types
 

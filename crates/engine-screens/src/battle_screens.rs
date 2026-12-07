@@ -141,10 +141,9 @@ pub fn dome_battle_chrome_up(world: &World) -> bool {
 
 /// The message holding retail's top-of-screen banner this frame, if any
 /// ([`legaia_engine_battle_hud::battle_banner_message`]: the absorb /
-/// magic-level element line, then level-up, then Seru capture).
+/// magic-level element line).
 ///
-/// `None` without the system-UI atlas: there is no frame to put a message in,
-/// so a chrome-less host keeps the loose pens instead.
+/// `None` without the system-UI atlas: there is no frame to put a message in.
 pub fn battle_banner_message(world: &World, chrome: Option<&SaveMenuAtlasRects>) -> Option<String> {
     chrome?;
     bh::battle_banner_message(world)
@@ -411,10 +410,7 @@ fn battle_list_hand_bob(w: &World, call: Option<(i32, i32)>) -> (i32, i32) {
 /// chip plates + D-pad glyph when a menu is up - surface pixels, for the
 /// system-UI atlas layer.
 ///
-/// Outside battle this narrows to one surface: the frame of the **message
-/// banner** carrying a level-up / Seru-capture line, which the port raises
-/// after the fight has already handed the frame back to the field. Its text
-/// half rides [`crate::banner_stage_draws`].
+/// Empty outside battle.
 pub fn battle_chrome_sprite_draws(
     inputs: &BattleScreenInputs<'_>,
     surface_w: u32,
@@ -437,20 +433,7 @@ pub fn battle_chrome_sprite_draws_and_glides(
     }
     let (origin, scale) = legaia_engine_ui::pause_menu::stage_transform(surface_w, surface_h);
     if !matches!(w.mode, SceneMode::Battle | SceneMode::MuscleDome) {
-        let (Some(rects), Some(message)) = (inputs.chrome, battle_banner_message(w, inputs.chrome))
-        else {
-            return (Vec::new(), Vec::new());
-        };
-        use legaia_engine_ui::battle_hud_chrome as bhc;
-        return (
-            bhc::message_banner_chrome_draws_for(
-                rects,
-                bhc::message_banner_content(inputs.font, &message),
-                origin,
-                scale,
-            ),
-            Vec::new(),
-        );
+        return (Vec::new(), Vec::new());
     }
     let hud = battle_hud_frame_draws(inputs, surface_w, surface_h);
     // The glides are a battle's alone (`battle_layout_glides`).
