@@ -743,6 +743,28 @@ mod capture_landing_tests {
         assert_eq!(page.pixel(x, y + 239), red, "flipped: top row last");
     }
 
+    /// The swirl draws on its filmed steps: `3` until the field's frames
+    /// leave the pacer's ring, then `2`, then `4` through the late phase.
+    #[test]
+    fn the_swirl_draws_on_its_own_steps() {
+        let mut intro = bare_intro(IntroStyle::Swirl);
+        let mut draws = Vec::new();
+        for e in 0..=103 {
+            let _ = intro.advance_to(e);
+            let at = intro.last_frame.as_ref().map(|(at, _)| *at).unwrap();
+            if draws.last() != Some(&at) {
+                draws.push(at);
+            }
+        }
+        assert_eq!(draws[..4], [0, 3, 6, 9]);
+        assert_eq!(draws[17..20], [51, 53, 55]);
+        assert_eq!(
+            draws[draws.len() - 5..],
+            [89, 91, 95, 99, 103][..],
+            "{draws:?}"
+        );
+    }
+
     /// The scatter draws once every [`SCATTER_FRAME_STEP`] clock units:
     /// the clocks between two draws re-show the last one, and the emitter's
     /// clock lands a step past each draw.
