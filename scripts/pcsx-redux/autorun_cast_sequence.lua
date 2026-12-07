@@ -1165,6 +1165,29 @@ probe.run({
                     c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[24], c[25], c[26])
             end)
         end
+        if probe.getenv("LEGAIA_GTE_AT", "") ~= "" then
+            -- LEGAIA_GTE_AT=<va,va..> (breakpoint core): the GTE control
+            -- words at each execution of an address, for a routine that
+            -- projects through whatever the GTE holds when it is called.
+            local gte = probe.csv_open(probe.out_path("gte.csv"),
+                "vsync,st7,phase,pc,ra,r0,r1,r2,r3,r4,trx,try,trz,ofx,ofy,h")
+            for word in string.gmatch(probe.getenv("LEGAIA_GTE_AT", ""), "[^,]+") do
+                local va = tonumber(word)
+                probe.arm_breakpoint(va, "Exec", 4, "gte_" .. word, function()
+                    local r = PCSX.getRegisters()
+                    local cx = u32(CTX_PTR)
+                    local c = {}
+                    for i = 0, 26 do c[i] = -1 end
+                    pcall(function()
+                        for i = 0, 26 do c[i] = tou32(r.CP2C.r[i]) end
+                    end)
+                    gte:row("%d,%d,%d,0x%08X,0x%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                        last_elapsed, ptr_ok(cx) and u8(cx + 7) or -1,
+                        ptr_ok(cx) and u8(cx + 0x279) or -1, va, tou32(r.GPR.n.ra),
+                        c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[24], c[25], c[26])
+                end)
+            end
+        end
         if probe.getenv_num("LEGAIA_POPUP_TRACE", 0) ~= 0 then
             -- Each damage numeral FUN_801DF6B8 projects (breakpoint core),
             -- read at 0x801DF820, past its billboard projection: the ring

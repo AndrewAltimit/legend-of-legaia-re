@@ -288,6 +288,8 @@ def run_retail(a, out: Path) -> bool:
         env["LEGAIA_WRAPPER_TRACE"] = "1"
     if a.ghost_trace:
         env["LEGAIA_GHOST_TRACE"] = "1"
+    if a.gte_at:
+        env["LEGAIA_GTE_AT"] = a.gte_at
     if a.ribbon_trace:
         env["LEGAIA_RIBBON_TRACE"] = "1"
     if a.popup_trace:
@@ -308,7 +310,7 @@ def run_retail(a, out: Path) -> bool:
     # An end film runs on the breakpoint core too: the recompiler runs some
     # of the battle-end states vsyncs longer.
     if not (a.battle_end or a.formation or a.monster_pick or a.sfx_callers or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
-            or a.range_trace or a.hit_trace or a.wrapper_trace or a.ghost_trace or a.ribbon_trace or a.popup_trace or a.calc_clock or a.cd_trace):
+            or a.range_trace or a.hit_trace or a.wrapper_trace or a.ghost_trace or a.gte_at or a.ribbon_trace or a.popup_trace or a.calc_clock or a.cd_trace):
         cmd.insert(5, "--fast")
     print(f"[retail] capturing {a.state} {'strike' if a.physical else {1: 'item', 4: 'Spirit'}.get(a.category, 'spell') + f' 0x{a.spell:02X}'} (an emulator run, minutes)")
     with open(rdir / "stdout.txt", "w") as log:
