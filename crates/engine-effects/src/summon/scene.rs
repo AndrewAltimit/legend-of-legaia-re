@@ -37,6 +37,11 @@ pub struct SummonScene {
     /// The `frame_delta` the last [`Self::tick`] ran with - the drain a part
     /// [`Self::seat_run`] seats after that tick takes on its first frame.
     pub last_frame_delta: u16,
+    /// An actor that is no part of this scene was linked behind the newest
+    /// part before the coming walk - a screen fade the same arm spawned after
+    /// its records - so that part is not the walk's tail
+    /// ([`ActorState::walk_successor`]). Spent by the next [`Self::tick`].
+    pub tail_followed: bool,
     /// The homing slot whose handle this scene's first part is - the actor
     /// `FUN_801E09F8` stored at `ctx[+0x1018 + slot * 4]` when its flight
     /// spawned it, and drags along the flight while the move-power record's
@@ -113,6 +118,7 @@ impl SummonScene {
             channel_delta: RETAIL_CHANNEL_DELTA,
             retail_wait_drain: false,
             last_frame_delta: RETAIL_CHANNEL_DELTA,
+            tail_followed: false,
             homing_slot: None,
             follow_legs: None,
             diag_hidden: Vec::new(),
@@ -296,7 +302,7 @@ impl SummonScene {
         }
         // Whether each part has a node still linked behind it as the walk
         // reaches it ([`ActorState::walk_successor`]).
-        let mut behind = false;
+        let mut behind = std::mem::take(&mut self.tail_followed);
         for p in self.parts.iter_mut().rev() {
             p.state.walk_successor = behind;
             behind |= p.walk_linked();

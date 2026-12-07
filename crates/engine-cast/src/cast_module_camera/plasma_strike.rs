@@ -98,10 +98,7 @@ pub fn plasma_strike_camera(
         tr_z,
         tr_x,
     };
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     match phase {
         0 => {
             st.countdown.0 = SPEED_SCALAR * 12;
@@ -335,10 +332,7 @@ pub fn neo_star_slash_camera(
         tr_z: k,
         ..Default::default()
     };
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     match phase {
         0 => {
             st.countdown.0 = SPEED_SCALAR << 5;

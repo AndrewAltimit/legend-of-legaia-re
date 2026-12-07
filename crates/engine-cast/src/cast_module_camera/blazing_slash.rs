@@ -132,10 +132,7 @@ pub fn blazing_slash_camera(
         tr_z,
         tr_x: 0,
     };
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     match phase {
         0 => {
             st.countdown.0 = SPEED_SCALAR * 12;

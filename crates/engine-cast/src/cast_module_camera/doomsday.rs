@@ -70,10 +70,7 @@ pub fn doomsday_camera(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats
         render_flag: Some(0),
         ..Default::default()
     };
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     if phase == 0 {
         st.countdown.0 = vsyncs(0x20);
         arm.caster_write.stage = Some(7);

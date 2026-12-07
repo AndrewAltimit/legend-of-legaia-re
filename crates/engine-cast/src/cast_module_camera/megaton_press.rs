@@ -113,10 +113,7 @@ pub fn megaton_press_camera(
     // makes its builder call after it (arm `0x0A`: the stores at
     // `0x801F756C..0x801F7590`, the `jal 0x801D829C` at `0x801F7664`), so a
     // passing arm's cut lands on its own endpoint, not one pass's drift past.
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     if phase == 0 {
         st.countdown.0 = SPEED_SCALAR * 12;
         let caster_at = ModuleSeat {

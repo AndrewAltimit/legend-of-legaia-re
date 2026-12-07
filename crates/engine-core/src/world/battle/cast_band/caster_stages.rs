@@ -386,6 +386,11 @@ impl World {
                 );
                 if !spawns.is_empty() {
                     self.stage_module_arm_spawns(run.prot_entry, spawns, run.camera_shot, None);
+                    if cmc::capture_arm_fades_behind(run.prot_entry, arm)
+                        && let Some(scene) = self.casting.active_summon.as_mut()
+                    {
+                        scene.tail_followed = true;
+                    }
                 }
                 // Dark Typhoon's ring follows the arm's two calls.
                 if run.prot_entry == 942

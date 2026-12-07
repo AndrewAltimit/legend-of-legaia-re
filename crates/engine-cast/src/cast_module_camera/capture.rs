@@ -83,7 +83,11 @@ pub struct CaptureCamArm {
     pub element_stream: bool,
     /// The `FUN_801D829C` call the arm makes, if any.
     pub shot: Option<ModuleShot>,
-    /// The drift the arm adds to the globals, if any.
+    /// The drift the arm adds to the globals, if any. Every capture body
+    /// stores it ahead of its gate and calls [`Self::shot`]'s builder behind
+    /// the gate, so a pass's cut lands on its own endpoint and a tween builds
+    /// from the drifted globals. With the two the other way round each of
+    /// Final Crisis's cuts stood a vsync of drift past retail's.
     pub drift: Option<CaptureDrift>,
     /// The arm's countdown gate holds: the body's phase chain must not run
     /// this pass (retail's arm returns busy before any of its writes).
@@ -146,9 +150,6 @@ pub struct CaptureCamArm {
     /// `+0x85` / `+0x86` alone, the count `+0x84` left as it stands (PROT
     /// 0963's arms 2 and 6 move clip 8's loop through the cannon's charge).
     pub caster_clip_bounds: Option<(u8, [u8; 2])>,
-    /// The arm drifts ahead of its gate and shoots after it, so a pass's
-    /// cut lands on its own endpoint (the drift is spent before the cut).
-    pub drift_first: bool,
     /// A damage-wrapper hit the arm lands on this pass, by its site index
     /// into the module's baked powers
     /// ([`crate::cast_module_ticks::damage_shape_for`]); the module then

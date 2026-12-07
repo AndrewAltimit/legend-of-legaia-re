@@ -569,7 +569,8 @@ impl World {
                 self.write_clip_solo_flag(caster_slot, clip, flag);
             }
             run.capture_focus_z = arm.focus_z;
-            run.capture_drift_first = arm.drift_first;
+            // The arm's drift is ahead of its gate, its shot behind it.
+            run.capture_drift_first = true;
             capture_held = arm.hold;
             self.casting.module_debris.extend(
                 arm.pass_spawns
@@ -1220,6 +1221,11 @@ impl World {
                         &mut victim,
                         arrived,
                         arm0_rand,
+                        if victim_slot < self.party.party_count {
+                            self.party_roster_slot(usize::from(victim_slot)) as u8 + 1
+                        } else {
+                            0
+                        },
                     ))
                 }
                 (945, Some(ticks::WATER_COLUMN_TICK)) => Some(ticks::water_column_tick(

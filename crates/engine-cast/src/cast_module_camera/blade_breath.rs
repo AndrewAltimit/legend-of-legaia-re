@@ -123,10 +123,7 @@ pub fn blade_breath_camera(
     // `FUN_80019B28(victim+0x40, victim+0x3C, caster+0x38, caster+0x34)`.
     let h = heading(vb, c);
     let caster_facing = (h.wrapping_add(0x800)) & 0xFFF;
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     match phase {
         0 | 1 => walk_in(&mut arm, phase, caster_facing),
         2 => {
@@ -200,10 +197,7 @@ pub fn thunder_needle_camera(
         tr_z: s,
         ..Default::default()
     };
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     match phase {
         0 | 1 => walk_in(&mut arm, phase, caster_facing),
         2 => {
@@ -292,10 +286,7 @@ pub fn gigaton_press_camera(
     let vb = st.victim_body.unwrap_or(seats.victim);
     let caster_facing = (heading(vb, seats.caster).wrapping_add(0x800)) & 0xFFF;
     let [mut w, mut toggle] = st.module_words;
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     match phase {
         0 | 1 => walk_in(&mut arm, phase, caster_facing),
         2 => {

@@ -100,10 +100,7 @@ pub fn hyper_crush_camera(
 ) -> CaptureCamArm {
     let s = SPEED_SCALAR as i16;
     let c = seats.caster;
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     let tr_z = |k: i16, pitch: i16| CaptureDrift {
         tr_z: k,
         pitch,

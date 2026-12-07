@@ -94,7 +94,6 @@ pub fn jugger_power_camera(
         }
         1 | 2 => {
             arm.drift = Some(spin(if phase == 1 { 16 } else { 8 }));
-            arm.drift_first = true;
             if st.countdown.drain_above(0) {
                 arm.hold = true;
                 return arm;

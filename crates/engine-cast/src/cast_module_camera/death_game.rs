@@ -365,10 +365,7 @@ pub fn death_game_camera(
 ) -> CaptureCamArm {
     let c = seats.caster;
     let v = seats.victim;
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     // A pass is `step` one-vsync ticks; the swap's frame counter moves by the
     // pass's step once, on its opening tick.
     let opens_pass = st.opens_pass || st.frame_step <= 1;

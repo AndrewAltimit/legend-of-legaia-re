@@ -929,6 +929,17 @@ pub fn capture_arm_resets_pass_counter(prot_entry: u32, spell: u8, phase: u8) ->
     spell == MYSTIC_SHIELD_ACTION && matches!((prot_entry, phase), (940, 1 | 3))
 }
 
+/// Whether capture-class module `prot_entry`'s arm `phase` spawns a screen
+/// fade after the last of its records on its pass, which links an actor
+/// behind that record on the list the frame then walks: PROT 0961's arm 3
+/// (eleven records to `0x801F728C`, then `jal 0x80024E80` at `0x801F72D8` and
+/// `0x801F7320`). Its last record calls the stager for a ring pair from its
+/// first step, and a recording holds that pair one step along on the pass it
+/// is seated.
+pub fn capture_arm_fades_behind(prot_entry: u32, phase: u8) -> bool {
+    (prot_entry, phase) == (961, 3)
+}
+
 /// The action PROT 0940's counted body runs: Cort's Mystic Shield.
 const MYSTIC_SHIELD_ACTION: u8 = 0xAC;
 

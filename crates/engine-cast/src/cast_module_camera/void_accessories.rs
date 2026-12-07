@@ -45,10 +45,7 @@ pub fn void_accessories_camera(
 ) -> CaptureCamArm {
     let (c, v) = (seats.caster, seats.victim);
     let depth = i32::from(seats.depth_raw as i16);
-    let mut arm = CaptureCamArm {
-        drift_first: true,
-        ..Default::default()
-    };
+    let mut arm = CaptureCamArm::default();
     let pull = Some(CaptureDrift {
         tr_z: SPEED_SCALAR as i16,
         ..Default::default()

@@ -145,6 +145,9 @@ pub const ASTRAL_SLASH_WALK_CLIP: u8 = 1;
 /// cast's damage lands mid-swing, not at the band's exit.
 pub const ASTRAL_SLASH_STRIKE_PARK_ARM: u8 = 2;
 
+/// The party byte arm 3 tests before it raises the victim's rate: Noa.
+pub const ASTRAL_SLASH_RATE_CHARACTER: u8 = 2;
+
 /// PROT 0952 (Astral Slash) tick body.
 ///
 /// Five phase arms behind `sltiu v1, 5` through the head table at
@@ -172,8 +175,9 @@ pub const ASTRAL_SLASH_STRIKE_PARK_ARM: u8 = 2;
 /// * arm `2` stages clip `0x0A` with a bump, and writes `+0x21D = 1` on both
 ///   the caster and the victim - the slow-motion the move is known for;
 /// * arm `3` writes `+0x1DA = 0` **without** a `+0x1DC` bump (`0x801F6EA4`),
-///   restores the caster to `+0x21D = 8`, and drops the victim to `2` when
-///   `0x8007BD10[victim] == 2`;
+///   restores the caster to `+0x21D = 8`, and puts the victim on `2` when
+///   `0x8007BD10[victim] == 2` (`0x801F6FAC..0x801F6FC8`): Noa alone, every
+///   other member staying on arm 2's `1` until the first hit;
 /// * arm `4` is terminal - it advances nothing, and it is the arm that
 ///   **ends** the module: it drains the module countdown `0x801F7BA8` by the
 ///   scratchpad frame-step product and, once the word is `<= 0`
@@ -195,7 +199,9 @@ pub const ASTRAL_SLASH_STRIKE_PARK_ARM: u8 = 2;
 ///
 /// `arrived` is the host's answer to the range poll (`FUN_8004E2F0 == 0`),
 /// read by arms 0 and 1; `arm0_rand` is the `rand()` arm 0 draws (the host
-/// draws it only on that arm, so the shared stream moves as retail's).
+/// draws it only on that arm, so the shared stream moves as retail's);
+/// `victim_character` is the party byte `0x8007BD10[victim]`, `0` for a
+/// victim outside the party.
 ///
 /// PORT: FUN_801F6A0C (phase machine + staging; packet arms unported)
 pub fn astral_slash_tick(
@@ -204,6 +210,7 @@ pub fn astral_slash_tick(
     victim: &mut CastActorState,
     arrived: bool,
     arm0_rand: u16,
+    victim_character: u8,
 ) -> CastTickStep {
     if ctx.phase == ASTRAL_SLASH_TERMINAL_ARM {
         ctx.ctx_0d = 0;
@@ -231,7 +238,9 @@ pub fn astral_slash_tick(
                 // The unpaired `+0x1DA` store: no restage bump here.
                 caster.staged_anim = 0;
                 caster.anim_rate = ANIM_RATE_NORMAL;
-                victim.anim_rate = 2;
+                if victim_character == ASTRAL_SLASH_RATE_CHARACTER {
+                    victim.anim_rate = 2;
+                }
             }
             _ => {}
         }
