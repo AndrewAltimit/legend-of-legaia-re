@@ -444,6 +444,7 @@ impl MenuRuntime {
             }
             legaia_engine_minigames::prize_exchange::PrizeEvent::Exit => {
                 self.prize_session = None;
+                world.spawn_menu_return_fade();
                 world.finish_prize_exchange();
             }
             _ => {}

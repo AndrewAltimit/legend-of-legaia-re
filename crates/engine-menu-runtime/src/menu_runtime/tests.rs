@@ -98,6 +98,17 @@ fn a_shop_close_resumes_the_field_under_the_black_after_the_reload() {
         "the field runs under the closing beats: {black_running}"
     );
     assert!(!rt.suspends_field() && !rt.covers_field());
+    // ...and comes out of black on the ramp that took it down.
+    let mut levels = Vec::new();
+    while let Some(&(rgb, abr, _)) = world.screen_fade_draws().first() {
+        assert_eq!(abr, 2, "subtractive");
+        levels.push(rgb & 0xFF);
+        world.tick();
+        assert!(levels.len() < 40, "the lift never ends");
+    }
+    assert!((217..=220).contains(&levels[0]), "{levels:?}");
+    assert!(levels.windows(2).all(|w| w[1] <= w[0]), "{levels:?}");
+    assert!((12..=14).contains(&levels.len()), "{levels:?}");
 }
 
 #[test]

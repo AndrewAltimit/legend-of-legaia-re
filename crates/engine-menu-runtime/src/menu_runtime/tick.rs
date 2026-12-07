@@ -158,6 +158,9 @@ impl MenuRuntime {
         step(&mut host, &mut self.ctx, input);
         if MenuState::from_byte(self.ctx.state) == Some(MenuState::Closed) {
             self.shop_close_resumed = false;
+            if std::mem::take(&mut self.shop_lift_owed) {
+                host.world.spawn_menu_return_fade();
+            }
         }
         // The shop teardown beat is over (its windows have slid out): the
         // session goes now, not on the beat's entry.
@@ -165,6 +168,7 @@ impl MenuRuntime {
             && MenuState::from_byte(self.ctx.state) != Some(MenuState::ShopExit)
         {
             self.shop_session = None;
+            self.shop_lift_owed = true;
             if !world.toggles.skip_load_holds {
                 self.shop_reload_left = SHOP_LOAD_HOLD_CLOSE;
             }

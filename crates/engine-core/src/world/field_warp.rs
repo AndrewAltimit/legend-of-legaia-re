@@ -283,6 +283,32 @@ impl World {
         }
     }
 
+    /// Lift the field out of black behind a menu-overlay screen (a shop, the
+    /// prize counter): the subtractive ramp that took it down, run back.
+    ///
+    /// Filmed on PCSX-Redux from `shop_arms_root_retock_retail` (Circle at
+    /// vsync `40`), the field is black through vsync `137`, loses `219`,
+    /// `182`, `146`, `109`, `73` and `36` of `255` on the game frames from
+    /// `139` and stands clear on `151`: `255` over
+    /// [`MENU_RETURN_FADE_FRAMES`] vsyncs.
+    pub fn spawn_menu_return_fade(&mut self) {
+        let t = legaia_engine_system::fade::FadeTemplate {
+            kind: 2,
+            duration: MENU_RETURN_FADE_FRAMES,
+            start_rgb: [0xFF; 3],
+            end_rgb: [0; 3],
+            mode: [0, 0, 0],
+        };
+        let mut seat = None;
+        legaia_engine_system::fade::spawn_fade(&mut seat, &t, 0);
+        // The screen's own black stands for the ramp's first frame: the
+        // frame that uncovers the field is already one step down.
+        if let Some(f) = seat.as_mut() {
+            f.step_vsyncs(2);
+        }
+        self.presentation.module_fades.extend(seat);
+    }
+
     /// Take back what [`Self::seat_map_install_tail`] seated: its fade pair
     /// and the post-load pad hold. Retail has no such step - every MAN
     /// install is an arrival. The port's editor re-entries are not: an
@@ -400,6 +426,10 @@ impl World {
         (self.locomotion.warp.timer, self.locomotion.warp.hold)
     }
 }
+
+/// Vsyncs the field takes to lift out of black behind a shop
+/// ([`World::spawn_menu_return_fade`]), the length of the fade into it.
+pub const MENU_RETURN_FADE_FRAMES: i16 = 14;
 
 /// `FUN_8003ADAC`'s ramp length (`li v0,0x1e` at `0x8003AE28`).
 pub const MAP_INSTALL_FADE_FRAMES: i16 = 0x1E;

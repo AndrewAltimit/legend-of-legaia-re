@@ -198,6 +198,10 @@ pub struct MenuRuntime {
     /// The world's retail-faithful load holds, latched each tick
     /// (`!WorldToggles::skip_load_holds`), for [`Self::shop_fade_level`].
     shop_load_hold: bool,
+    /// A shop's windows are out and the field it blacked has not come back:
+    /// the close lifts it out of black
+    /// ([`legaia_engine_core::world::World::spawn_menu_return_fade`]).
+    shop_lift_owed: bool,
     /// The list row the hand was on when a quantity stepper opened over it.
     /// The kind-4 list keeps its selection behind the stepper, so the hand
     /// comes back to this row (clamped to the rebuilt list) when it closes.
@@ -344,6 +348,7 @@ impl MenuRuntime {
             shop_reload_left: 0,
             shop_close_resumed: false,
             shop_load_hold: false,
+            shop_lift_owed: false,
             quantity_list_row: 0,
             ui_cue: None,
             spell_level_notice: None,

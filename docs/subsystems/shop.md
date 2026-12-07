@@ -179,8 +179,12 @@ unread. Leaving holds black the same way while the field overlay reloads:
 filmed from `shop_items_root_retock_retail` with Circle, the windows are out
 at vsync `26` and the field starts to lift at `109`; the retail-faithful port
 stands on `Closing` for `SHOP_LOAD_HOLD_CLOSE` more ticks and lifts on the
-same vsync. The field's lifting ramp itself is not reproduced (the port's
-field returns at once). The field runs before the lift: the reload is two
+same vsync. The lift is the fade run back: filmed from
+`shop_arms_root_retock_retail`, a subtractive ramp of `255` over fourteen
+vsyncs, stepped a game frame at a time (`219` off on vsync `139`, then `182`,
+`146`, `109`, `73`, `36`, clear on `151`). The port spawns it as the shop or the
+prize counter closes, in every mode (`World::spawn_menu_return_fade`), and
+steps it a vsync at a time. The field runs before the lift: the reload is two
 reads (`FUN_8003E800` from `0x8003EC40` and `0x8003ECE8`, `74` and `5`
 sectors, each issued the frame after the last one's poll reads it done), and
 the game is in mode `3` two vsyncs after the second with the screen still
