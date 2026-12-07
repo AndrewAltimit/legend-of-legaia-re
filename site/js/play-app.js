@@ -208,28 +208,38 @@ vec3 psxTextureBlend(vec3 texel, vec3 factor) {
   return vec3(min((t5 * c8) >> 7u, uvec3(31u))) / 31.0;
 }
 
-/* The GPU dithers a Gouraud primitive's shading as it writes it (flags bit
- * 2, a POLY_G4 or POLY_GT4) and writes a flat one undithered: an untextured
- * quad's interpolated colour, a textured one's modulated texel (t5 * c8) >> 4,
- * each an 8-bit value, take the console's 4x4 offset before the cut to 5 bits.
+/* Whether the fragment's polygon takes the console's ordered dither - the
+ * native overlay shader's poly_dithered (screen_prim::dithers_opaque_write): a
+ * POLY_G4 / POLY_GT4 (flags bit 2) or a flat textured POLY_FT4 behind the 2D
+ * chrome (bit 3), since the console dithers every texture-blended polygon.
  * The engine stamps the console's dither bit (screen_prim::FLAG_CONSOLE_DITHER,
- * bit 11) on the stream only under PSX mode with the draw mode's dither up, so
- * the decision is the shared kernel's (screen_prim::psx_rule_flags); this is
- * the native overlay shader's opaque_out on the console's table. */
-vec4 opaqueOut(vec4 c) {
-  if ((v_flags & 4u) == 0u || (v_flags & 0x800u) == 0u) return c;
-  vec3 m = floor(clamp(c.rgb, 0.0, 1.0) * 255.0 + 0.001);
+ * bit 11) on the stream only under PSX mode with the draw mode's dither up
+ * (screen_prim::psx_rule_flags). */
+bool polyDithered() {
+  return (v_flags & 12u) != 0u && (v_flags & 0x800u) != 0u;
+}
+
+/* The polygon's 8-bit channel (an untextured quad's interpolated colour, a
+ * textured one's modulated texel (t5 * c8) >> 4) through the 4x4 offset and
+ * the cut to 5 bits. */
+vec3 dithered5() {
+  vec3 m = floor(clamp(v_color.rgb, 0.0, 1.0) * 255.0 + 0.5);
   if ((v_flags & 1u) != 0u) {
     uint word = fetch_vram_word(v_uv, v_cba_tsb.x, v_cba_tsb.y);
     vec3 t5 = round(bgr555_to_rgba(word).rgb * 31.0);
-    vec3 c8 = round(clamp(v_color.rgb, vec3(0.0), vec3(255.0 / 128.0)) * 128.0);
+    vec3 c8 = floor(clamp(v_color.rgb, vec3(0.0), vec3(255.0 / 128.0)) * 128.0 + 0.5);
     m = min(floor(t5 * c8 / 16.0), vec3(255.0));
   }
   float dm[16] = float[16](${PSX_DITHER_MATRIX.map(glslFloat).join(', ')});
   int xi = int(gl_FragCoord.x) & 3;
   /* Upside down, the row from the bottom is the stage row. */
   int yi = (u_flip_y < 0.0 ? int(gl_FragCoord.y) : int(u_fb_h - gl_FragCoord.y)) & 3;
-  vec3 c5 = floor(clamp(m + dm[yi * 4 + xi], 0.0, 255.0) / 8.0);
+  return floor(clamp(m + dm[yi * 4 + xi], 0.0, 255.0) / 8.0);
+}
+
+vec4 opaqueOut(vec4 c) {
+  if (!polyDithered()) return c;
+  vec3 c5 = dithered5();
   return vec4((c5 * 8.0 + floor(c5 / 4.0)) / 255.0, c.a);
 }
 
@@ -251,6 +261,7 @@ void main() {
    * result (engine-render's psx_blend, "The GPU's 5-bit arithmetic"). */
   if (u_stp_pass == 2 && u_semi_mode >= 0) {
     vec3 f5 = min(floor(clamp(o_color.rgb, 0.0, 1.0) * 255.0 / 8.0 + 0.001), vec3(31.0));
+    if (polyDithered()) f5 = dithered5();
     if (u_semi_mode == 0) o_color = vec4(f5 * (4.0 / 255.0), 1.0);
     else if (u_semi_mode == 3) o_color = vec4(floor(f5 / 4.0) * (8.0 / 255.0), 1.0);
     else o_color = vec4(f5 * (8.0 / 255.0), 1.0);

@@ -939,6 +939,15 @@ pub const FLAG_DEPTH_TESTED: u32 = 2;
 /// `POLY_FT4` can be walked whole, which only an emulator's texel rule tells
 /// apart (`PsxTexelRule::PcsxRedux` in `engine-render`).
 pub const FLAG_GOURAUD: u32 = 4;
+/// `flags` bit set on a flat textured quad linked behind the 2D chrome
+/// (bucket [`CHROME_OT_BUCKETS`] and up): a `POLY_FT4` drawn while the draw
+/// mode's dither is up. The console dithers every texture-blended polygon,
+/// flat or Gouraud, so PSX mode's console rule reads it; the chrome's own
+/// draw-mode packets lower the bit ahead of buckets `0` and `1`.
+pub const FLAG_BLENDED_POLY: u32 = 8;
+/// The ordering-table buckets the 2D chrome links in, behind a draw-mode
+/// packet that lowers the dither bit.
+pub const CHROME_OT_BUCKETS: u32 = 2;
 /// `flags` bit PSX mode stamps on every vertex: the blend passes run the
 /// GPU's 5-bit arithmetic ([`psx_rule_flags`]).
 pub const FLAG_PSX_BLEND: u32 = 0x100;
@@ -980,11 +989,12 @@ pub fn psx_rule_flags(rule: PsxScreenRule, dither: bool) -> u32 {
 }
 
 /// Whether a vertex's opaque write takes the ordered dither: a Gouraud quad
-/// (`POLY_G4` / `POLY_GT4`) under either dither table. The shaders on both
-/// hosts (`opaque_out` natively, `opaqueOut` on the page) test the same two
-/// bits.
+/// (`POLY_G4` / `POLY_GT4`) under either dither table, and under the console's
+/// a flat textured one too ([`FLAG_BLENDED_POLY`]). The shaders on both hosts
+/// (`opaque_out` natively, `opaqueOut` on the page) test the same bits.
 pub fn dithers_opaque_write(flags: u32) -> bool {
     flags & FLAG_GOURAUD != 0 && flags & (FLAG_CONSOLE_DITHER | FLAG_PCSX_DITHER) != 0
+        || flags & FLAG_BLENDED_POLY != 0 && flags & FLAG_CONSOLE_DITHER != 0
 }
 
 /// One contiguous run of quads sharing a [`BlendClass`], expressed as an
@@ -1336,6 +1346,8 @@ fn push_prim(
             },
             if q.gouraud.is_some() {
                 FLAG_TEXTURED | FLAG_GOURAUD
+            } else if q.ot_index >= CHROME_OT_BUCKETS {
+                FLAG_TEXTURED | FLAG_BLENDED_POLY
             } else {
                 FLAG_TEXTURED
             },
@@ -2160,7 +2172,7 @@ mod tests {
         assert_eq!(geo.runs[1].index_count, 6);
 
         let v0 = geo.vertices[0];
-        assert_eq!(v0.flags, FLAG_TEXTURED);
+        assert_eq!(v0.flags, FLAG_TEXTURED | FLAG_BLENDED_POLY);
         // Neutral 0x808080 modulation -> /128 factor of 1.0.
         assert_eq!(v0.color, [1.0, 1.0, 1.0, 1.0]);
 

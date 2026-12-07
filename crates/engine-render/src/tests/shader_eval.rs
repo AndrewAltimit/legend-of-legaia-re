@@ -1048,6 +1048,11 @@ fn math(fun: Mf, a: Val, b: Option<Val>, c: Option<Val>) -> Val {
             };
             Val::F(vec![f16_to_f32(w as u16), f16_to_f32((w >> 16) as u16)])
         }
+        Mf::CountLeadingZeros => match a {
+            Val::U(x) => Val::U(x.iter().map(|v| v.leading_zeros()).collect()),
+            Val::I(x) => Val::I(x.iter().map(|v| v.leading_zeros() as i32).collect()),
+            other => panic!("countLeadingZeros on {other:?}"),
+        },
         other => panic!("math function not modelled: {other:?}"),
     }
 }

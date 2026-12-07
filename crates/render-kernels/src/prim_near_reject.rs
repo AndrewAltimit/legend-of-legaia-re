@@ -197,7 +197,9 @@ pub fn gte_saturation_params(gte: Option<(f32, f32)>) -> [f32; 4] {
 /// word `clip.z / clip.w` when that lies in `0..=1` (the primitive's mean
 /// depth) and the nearest (`1`) otherwise.
 ///
-/// `None` when nothing saturates.
+/// `None` when nothing saturates. This is the limits alone, in real numbers;
+/// the vertex stages (`gte_place_prim` in `engine-render`, `gteSaturateClip` on
+/// the page) also take the registers' whole units inside them.
 // REF: FUN_80044DC8
 pub fn gte_saturated_clip(clip: [f32; 4], sz_per_w: f32, h: f32) -> Option<[f32; 4]> {
     let w = clip[3];

@@ -70,6 +70,19 @@ pub const TSB_RUNTIME_PACKET_BIT: u16 = 0x0800;
 /// shaders decode and the other tags above.
 pub const TSB_GOURAUD_BIT: u16 = 0x4000;
 
+/// Bit 12 of a colour mesh's per-vertex blend word marks a **Gouraud packet**
+/// (`POLY_G3` / `POLY_G4`), whatever its corner colours hold. The GPU dithers
+/// a Gouraud fill and writes a flat one (`POLY_F3` / `POLY_F4`) truncated, and
+/// a Gouraud packet of one colour looks flat to the shaders' derivative test.
+pub const BLEND_GOURAUD_BIT: u16 = 0x1000;
+
+/// The blend word of an untextured TMD group's prims: the group's ABE in bit
+/// 15 ([`pack_tsb_semi`]) and [`BLEND_GOURAUD_BIT`].
+pub(crate) fn fill_blend_word(abe: bool, desc: Option<crate::descriptor::Descriptor>) -> u16 {
+    let gouraud = desc.is_some_and(|d| d.packet_shape.is_gouraud());
+    pack_tsb_semi(0, abe) | if gouraud { BLEND_GOURAUD_BIT } else { 0 }
+}
+
 /// Pack the prim semi-transparency enable into bit 15 of a TSB word (see
 /// [`TSB_SEMI_TRANSPARENT_BIT`]). Clears the bit first so on-disc garbage
 /// in the unused high bits can't leak through as a phantom enable.

@@ -88,9 +88,9 @@ mod tests {
     use super::*;
     use legaia_render_kernels::afterimage::build_afterimage_quad;
     use legaia_render_kernels::screen_prim::BlendClass;
-    use legaia_render_kernels::screen_prim::FLAG_TEXTURED;
     use legaia_render_kernels::screen_prim::ScreenPrim;
     use legaia_render_kernels::screen_prim::build_geometry;
+    use legaia_render_kernels::screen_prim::{FLAG_BLENDED_POLY, FLAG_TEXTURED};
 
     /// A deterministic zero rng (min jitter, base band) so the afterimage
     /// corner geometry is predictable in the ordering tests.
@@ -136,7 +136,7 @@ mod tests {
         // the textured top-left corner in NDC. build_afterimage_quad applies
         // its zero-rng jitter (-2 x, -8 y) so corner (50,60) -> (48,52).
         let v0 = geo.vertices[0];
-        assert_eq!(v0.flags, FLAG_TEXTURED);
+        assert_eq!(v0.flags, FLAG_TEXTURED | FLAG_BLENDED_POLY);
         assert!((v0.pos[0] - (48.0 / 320.0 * 2.0 - 1.0)).abs() < 1e-6);
         assert!((v0.pos[1] - (1.0 - 52.0 / 240.0 * 2.0)).abs() < 1e-6);
     }

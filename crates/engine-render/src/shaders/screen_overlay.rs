@@ -126,40 +126,57 @@ fn overlay_color(in: VsOut) -> vec4<f32> {
     return in.color;
 }
 
-// The GPU dithers a Gouraud primitive's shading as it writes it (`flags` bit
-// 2, a `POLY_G4` or `POLY_GT4`): an untextured quad's interpolated colour, a
-// textured one's modulated texel `(t5 * c8) >> 4`, each an 8-bit value, take
-// the 4x4 offset before the cut to 5 bits. A flat quad, textured or not, is
-// written undithered. PSX mode's staging sets bit 10 for the PCSX-Redux
-// instrument's table (`applyDither`, offsets `0..7`, what `drawPoly3Gi` and
-// `getTextureTransColShadeXDither` write with the dither bit up) and bit 11
-// for the console's (`-4..3`); neither bit is set off PSX mode or with the
-// draw mode's dither down.
+// Whether the fragment's polygon takes the ordered dither
+// (`screen_prim::dithers_opaque_write`): a `POLY_G4` / `POLY_GT4` (`flags` bit
+// 2) under either table, and under the console's (bit 11) a flat textured one
+// as well (bit 3), since the console dithers every texture-blended polygon.
+// PSX mode's staging sets bit 10 for the PCSX-Redux instrument's table
+// (`applyDither`, offsets `0..7`, which that emulator applies to Gouraud
+// polygons only) and bit 11 for the console's (`-4..3`); neither is set off
+// PSX mode or with the draw mode's dither down.
+fn poly_dithered(flags: u32) -> bool {
+    return ((flags & 4u) != 0u && (flags & 0xC00u) != 0u)
+        || ((flags & 8u) != 0u && (flags & 0x800u) != 0u);
+}
+
+// The packet colour in whole bytes over `one`: the console's interpolators
+// round it, the PCSX-Redux software GPU's (bit 9) truncate.
+fn packet_bytes(c: vec3<f32>, one: f32, flags: u32) -> vec3<f32> {
+    let bias = select(0.5, 0.004, (flags & 0x200u) != 0u);
+    return floor(clamp(c, vec3<f32>(0.0), vec3<f32>(255.0 / one)) * one + bias);
+}
+
+// The 8-bit channel a polygon's write cuts to 5 bits: an untextured quad's
+// interpolated colour, a textured one's modulated texel `(t5 * c8) >> 4`.
+fn poly_bytes(in: VsOut) -> vec3<f32> {
+    if (in.flags & 1u) == 0u {
+        return packet_bytes(in.color.rgb, 255.0, in.flags);
+    }
+    let word = fetch_vram_word(in.uv, in.cba_tsb.x, in.cba_tsb.y);
+    let t5 = round(bgr555_to_rgba(word).rgb * 31.0);
+    return min(floor(t5 * packet_bytes(in.color.rgb, 128.0, in.flags) / 16.0), vec3<f32>(255.0));
+}
+
+fn dithered5(m: vec3<f32>, frag: vec2<f32>, flags: u32) -> vec3<f32> {
+    if (flags & 0x400u) != 0u {
+        return min(floor((m + psx_pcsx_dither_offset(frag)) / 8.0), vec3<f32>(31.0));
+    }
+    var dm = array<f32, 16>(
+        -4.0,  0.0, -3.0,  1.0,
+         2.0, -2.0,  3.0, -1.0,
+        -3.0,  1.0, -4.0,  0.0,
+         3.0, -1.0,  2.0, -2.0,
+    );
+    let d = dm[(u32(frag.y) & 3u) * 4u + (u32(frag.x) & 3u)];
+    return floor(clamp(m + d, vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
+}
+
 fn opaque_out(in: VsOut) -> vec4<f32> {
     let c = overlay_color(in);
-    if (in.flags & 4u) == 0u || (in.flags & 0xC00u) == 0u {
+    if !poly_dithered(in.flags) {
         return c;
     }
-    var m = floor(clamp(c.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0 + 0.001);
-    if (in.flags & 1u) != 0u {
-        let word = fetch_vram_word(in.uv, in.cba_tsb.x, in.cba_tsb.y);
-        let t5 = round(bgr555_to_rgba(word).rgb * 31.0);
-        let c8 = round(clamp(in.color.rgb, vec3<f32>(0.0), vec3<f32>(255.0 / 128.0)) * 128.0);
-        m = min(floor(t5 * c8 / 16.0), vec3<f32>(255.0));
-    }
-    var c5: vec3<f32>;
-    if (in.flags & 0x400u) != 0u {
-        c5 = min(floor((m + psx_pcsx_dither_offset(in.clip_pos.xy)) / 8.0), vec3<f32>(31.0));
-    } else {
-        var dm = array<f32, 16>(
-            -4.0,  0.0, -3.0,  1.0,
-             2.0, -2.0,  3.0, -1.0,
-            -3.0,  1.0, -4.0,  0.0,
-             3.0, -1.0,  2.0, -2.0,
-        );
-        let d = dm[(u32(in.clip_pos.y) & 3u) * 4u + (u32(in.clip_pos.x) & 3u)];
-        c5 = floor(clamp(m + d, vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
-    }
+    let c5 = dithered5(poly_bytes(in), in.clip_pos.xy, in.flags);
     return vec4<f32>((c5 * 8.0 + floor(c5 / 4.0)) / 255.0, c.a);
 }
 
@@ -209,13 +226,19 @@ fn blend_out(in: VsOut, mode: u32) -> vec4<f32> {
         return vec4<f32>(c.rgb * psx_blend_scale(mode), 1.0);
     }
     if (in.flags & 0x200u) == 0u {
-        return vec4<f32>(psx_blend_term_gpu(psx_bin5(c.rgb), mode), 1.0);
+        // The console cuts the polygon's 8-bit foreground to 5 bits, through
+        // the dither when the draw takes it, and blends that.
+        var f5 = psx_bin5(c.rgb);
+        if poly_dithered(in.flags) {
+            f5 = dithered5(poly_bytes(in), in.clip_pos.xy, in.flags);
+        }
+        return vec4<f32>(psx_blend_term_gpu(f5, mode), 1.0);
     }
     let dithered = (in.flags & 0x400u) != 0u;
     if textured {
         let word = fetch_vram_word(in.uv, in.cba_tsb.x, in.cba_tsb.y);
         let t5 = round(bgr555_to_rgba(word).rgb * 31.0);
-        let c8 = round(clamp(in.color.rgb, vec3<f32>(0.0), vec3<f32>(255.0 / 128.0)) * 128.0);
+        let c8 = packet_bytes(in.color.rgb, 128.0, in.flags);
         if dithered && (in.flags & 4u) != 0u {
             return vec4<f32>(psx_blend_term_pcsx_dithered(
                 floor(t5 * c8 / 16.0), psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);

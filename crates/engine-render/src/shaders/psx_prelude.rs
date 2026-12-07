@@ -31,6 +31,16 @@ fn overworld_curvature_entry(i: i32) -> i32 {
     return min((960 * y) / 2000 + 120, 1023) - 120;
 }
 
+// The rows the bend adds to a corner's `SY`, off the GTE's own floored `SZ`;
+// `0` off the overworld.
+fn overworld_curve_rows(w: f32, sz_scale: f32) -> f32 {
+    if (sz_scale <= 0.0 || sz_scale == 1.0 + 1.0 / 4096.0 || w <= 0.0) {
+        return 0.0;
+    }
+    let sz = clamp(i32(floor(w * sz_scale + 0.015625)), 0, 0xFFFF);
+    return f32(overworld_curvature_entry((sz >> 5u) + 1));
+}
+
 fn overworld_curve_clip(clip: vec4<f32>, sz_scale: f32) -> vec4<f32> {
     // `1 + 1/4096` is `overworld_curvature::FLAT_TABLE_SCALE`: the map
     // display's flat table.
@@ -81,7 +91,10 @@ fn psx_dither(rgb: vec3<f32>, frag: vec2<f32>, dither_on: f32) -> vec3<f32> {
     let d = dm[yi * 4u + xi];
     var outc = vec3<f32>(0.0, 0.0, 0.0);
     for (var i = 0u; i < 3u; i = i + 1u) {
-        let c8 = clamp(rgb[i] * 255.0 + d, 0.0, 255.0);
+        // The channel comes in as a byte over 255, which an f32 does not
+        // hold: read back plain, every other value lands a hair under itself
+        // and drops a step where the offset completes one.
+        let c8 = clamp(floor(rgb[i] * 255.0 + 0.01) + d, 0.0, 255.0);
         let c5 = floor(c8 / 8.0);            // truncate to 5 bits
         let e8 = c5 * 8.0 + floor(c5 / 4.0); // expand 5->8: (c5<<3)|(c5>>2)
         outc[i] = e8 / 255.0;
@@ -287,7 +300,7 @@ fn psx_modulate(texel: vec3<f32>, colour: vec3<f32>) -> vec3<f32> {
 // `XCOL1D(color) * m1 >> 4`) compute it this way.
 // Reference: nocash PSX-SPX "GPU - Texture Color / Blending".
 fn psx_modulate_gpu(texel: vec3<f32>, colour: vec3<f32>) -> vec3<f32> {
-    let t5 = round(clamp(texel, vec3<f32>(0.0), vec3<f32>(1.0)) * 31.0);
+    let t5 = floor(clamp(texel, vec3<f32>(0.0), vec3<f32>(1.0)) * 31.0 + 0.5);
     let c8 = clamp(colour, vec3<f32>(0.0), vec3<f32>(255.0));
     return min(floor(t5 * c8 / 16.0), vec3<f32>(255.0)) / 255.0;
 }
@@ -328,6 +341,33 @@ fn pcsx_flat_shaded(width: vec3<f32>) -> bool {
 fn psx_floor5(rgb: vec3<f32>) -> vec3<f32> {
     let c5 = floor(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0 / 8.0 + 0.001);
     return (c5 * 8.0 + floor(c5 / 4.0)) / 255.0;
+}
+
+// One framebuffer write of a shaded or texture-blended draw, `rgb` an 8-bit
+// value over 255. Off PSX mode (`z < 0.5`) it passes through; in PSX mode it
+// is cut to 5 bits, through the dither while the draw mode's dither bit is up
+// (`w`) and by plain truncation while it is down.
+fn psx_write5(rgb: vec3<f32>, frag: vec2<f32>, z: f32, w: f32) -> vec3<f32> {
+    if (z >= 0.5 && w < 0.5) {
+        return psx_floor5(rgb);
+    }
+    return psx_dither(rgb, frag, w);
+}
+
+// The packet colour a pixel's arithmetic reads, in whole bytes. The GPU's
+// colour interpolators start from the vertex value plus one half, as its UV
+// interpolators do, and the pixel takes the integer part: the interpolated
+// byte rounded. PCSX-Redux's software GPU (`z > 2.5`) starts from the vertex
+// value itself and truncates (`cR1 >> 16`). Identity off PSX mode, and on a
+// flat packet, whose colour is whole already.
+// `PSX_COLOUR_TIE` settles a value the interpolation should land on exactly.
+const PSX_COLOUR_TIE: f32 = 0.00390625;
+fn psx_packet_colour(c: vec3<f32>, z: f32) -> vec3<f32> {
+    if (z < 0.5) {
+        return c;
+    }
+    let bias = select(0.5, 0.0, z > 2.5);
+    return clamp(floor(c + vec3<f32>(bias + PSX_COLOUR_TIE)), vec3<f32>(0.0), vec3<f32>(255.0));
 }
 
 fn psx_blend_foreground_pcsx(rgb: vec3<f32>, frag: vec2<f32>) -> vec3<f32> {

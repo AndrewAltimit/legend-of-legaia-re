@@ -64,7 +64,26 @@ struct VsOut {
     // World-space position (`u.model * position`) for the per-scene
     // point-light layer.
     @location(3) world_w: vec3<f32>,
+    // The primitive's corners in whole stage pixels and how many there are
+    // (`PSX_INTERP_WGSL`); 0 off the native target.
+    @location(4) @interpolate(flat) corner_x: vec4<f32>,
+    @location(5) @interpolate(flat) corner_y: vec4<f32>,
+    @location(6) @interpolate(flat) prim_n: u32,
 };
+
+// One corner on the snapped stage; `z < 0` for one with no screen position.
+fn fill_corner_stage(c: vec3<f32>) -> vec3<f32> {
+    let clip = gte_place_clip(c, false);
+    if clip.w <= 0.0 {
+        return vec3<f32>(0.0, 0.0, -1.0);
+    }
+    let s = psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
+    return vec3<f32>(
+        round((s.x / s.w * 0.5 + 0.5) * PSX_STAGE_W),
+        round((0.5 - s.y / s.w * 0.5) * PSX_STAGE_H),
+        1.0,
+    );
+}
 
 @vertex
 fn vs_main(
@@ -84,7 +103,9 @@ fn vs_main(
     // The GTE's register limits first: a corner past them is where retail's
     // packet put it, not where an unclamped projection would.
     if u.psx_params.z >= 0.5 {
-        out.clip_pos = gte_saturate_prim(out.clip_pos, prim_c0, prim_c1, prim_c2, prim_c3);
+        out.clip_pos = gte_place_prim(
+            out.clip_pos, position, false, prim_c0, prim_c1, prim_c2, prim_c3,
+        );
         out.clip_pos = psx_snap_clip(out.clip_pos, PSX_STAGE_W, PSX_STAGE_H);
     }
     if u.psx_params.z >= 1.5 {
@@ -92,6 +113,22 @@ fn vs_main(
     }
     if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
         out.clip_pos = PRIM_REJECTED_CLIP;
+    }
+    out.prim_n = 0u;
+    if u.psx_params.z >= 1.5 && prim_c0.w > 2.5 {
+        let n = u32(prim_c0.w + 0.5);
+        let a = fill_corner_stage(prim_c0.xyz);
+        let b = fill_corner_stage(prim_c1);
+        let c = fill_corner_stage(prim_c2);
+        var d = c;
+        if n == 4u {
+            d = fill_corner_stage(prim_c3);
+        }
+        if min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
+            out.corner_x = vec4<f32>(a.x, b.x, c.x, d.x);
+            out.corner_y = vec4<f32>(a.y, b.y, c.y, d.y);
+            out.prim_n = n;
+        }
     }
     out.world_pos = position;
     out.color = color;
@@ -101,15 +138,42 @@ fn vs_main(
     return out;
 }
 
+// The draw mode's dither word as it reaches one fill (`psx_params.w`): both
+// GPUs dither a Gouraud packet and write a flat one (`F3` / `F4`) truncated.
+// The packet kind rides the blend word (bit 12,
+// `legaia_tmd::mesh::BLEND_GOURAUD_BIT`); a mesh whose builder does not tag it
+// is Gouraud where its colour changes across the fragment's quad.
+fn fill_dither(width: vec3<f32>, blend: u32) -> f32 {
+    let flat = all(width == vec3<f32>(0.0));
+    if flat && (blend & 0x1000u) == 0u {
+        return 0.0;
+    }
+    return u.psx_params.w;
+}
+
+// The fill colour a PSX-mode write reads, in whole bytes
+// (`psx_packet_colour`); a clean frame keeps its full precision.
+fn fill_bytes(rgb: vec3<f32>) -> vec3<f32> {
+    if u.psx_params.z < 0.5 {
+        return rgb;
+    }
+    return floor(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0 + 0.01) / 255.0;
+}
+
 @fragment
 fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+    // Taken ahead of any discard, in uniform control flow.
+    let color_dx = dpdx(in.color);
+    let color_dy = dpdy(in.color);
+    let color_w = fwidth(in.color);
     // Object-effect clip of a raised `+0x42` (see EFFECT_CLIP_WGSL).
     if effect_clipped(in.world_pos) {
         discard;
     }
     // Retail GTE NCLIP winding rejection (see MeshUniforms.flags).
-    if (u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
-        || (u.flags.x >= 1.5 && front_facing) {
+    if !quad_folded(in.corner_x, in.corner_y, in.prim_n)
+        && ((u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
+            || (u.flags.x >= 1.5 && front_facing)) {
         discard;
     }
     // Double-sided pair copies (blend bit 14, set by
@@ -144,6 +208,12 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // (retail grades the loaded TMD colour words at load - see the prelude).
     let palette_on = u.palette.w > 0.5;
     var base = in.color.rgb;
+    if u.psx_params.z >= 0.5 {
+        base = prim_colour(
+            in.color.rgb * 255.0, color_dx.rgb * 255.0, color_dy.rgb * 255.0,
+            in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z,
+        ) / 255.0;
+    }
     if palette_on {
         let m = max(base.r, max(base.g, base.b));
         base = prologue_sepia_word(m * 255.0) / 255.0;
@@ -170,10 +240,12 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     }
     var cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
     // A PSX-mode fill cues at the GTE's precision (`psx_fill_cue_gte`).
-    if u.psx_params.w >= 0.5 && ir0 > 0.0 && !palette_on {
+    if u.psx_params.z >= 0.5 && ir0 > 0.0 && !palette_on {
         cued = psx_fill_cue_gte(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
     }
-    let rgb = psx_dither(cued, in.clip_pos.xy, u.psx_params.w);
+    let rgb = psx_write5(
+        fill_bytes(cued), in.clip_pos.xy, u.psx_params.z, fill_dither(color_w.rgb, in.blend),
+    );
     return vec4<f32>(rgb, 1.0);
 }
 
@@ -186,6 +258,9 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
 // math - so the dither stage applies to F here, before mode 3's 0.25
 // pre-scale (retail folds that scale into the blend itself).
 fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
+    let color_dx = dpdx(in.color);
+    let color_dy = dpdy(in.color);
+    let color_w = fwidth(in.color);
     if effect_clipped(in.world_pos) {
         discard;
     }
@@ -193,8 +268,9 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // retail's prim leaves cull a semi prim's back face exactly as they cull
     // an opaque one, so without it an open translucent strand blends twice
     // wherever its far side faces the camera.
-    if (u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
-        || (u.flags.x >= 1.5 && front_facing) {
+    if !quad_folded(in.corner_x, in.corner_y, in.prim_n)
+        && ((u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
+            || (u.flags.x >= 1.5 && front_facing)) {
         discard;
     }
     // Double-sided pair copies: same facing discard as the opaque entry
@@ -212,6 +288,12 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // Prologue palette mode mirrors the opaque colour pass exactly.
     let palette_on = u.palette.w > 0.5;
     var base = in.color.rgb;
+    if u.psx_params.z >= 0.5 {
+        base = prim_colour(
+            in.color.rgb * 255.0, color_dx.rgb * 255.0, color_dy.rgb * 255.0,
+            in.corner_x, in.corner_y, in.prim_n, in.clip_pos.xy, u.psx_params.z,
+        ) / 255.0;
+    }
     if palette_on {
         let m = max(base.r, max(base.g, base.b));
         base = prologue_sepia_word(m * 255.0) / 255.0;
@@ -235,24 +317,24 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     }
     var cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
     // A PSX-mode fill cues at the GTE's precision (`psx_fill_cue_gte`).
-    if u.psx_params.w >= 0.5 && ir0 > 0.0 && !palette_on {
+    if u.psx_params.z >= 0.5 && ir0 > 0.0 && !palette_on {
         cued = psx_fill_cue_gte(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
     }
     // Off PSX mode the blend state finishes the equation with the mode's
     // factor (`psx_blend::src_shader_scale`), saturated first (see the
     // VRAM-mesh blend pass).
     if u.psx_params.z < 0.5 {
-        let rgb = psx_dither(cued, in.clip_pos.xy, u.psx_params.w);
-        return vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * psx_blend_scale(mode), 1.0);
+        return vec4<f32>(clamp(cued, vec3<f32>(0.0), vec3<f32>(1.0)) * psx_blend_scale(mode), 1.0);
     }
     // PSX mode: the foreground term of the GPU's 5-bit result (`psx_blend`).
     // The console dithers the fill to 5 bits and blends that; the PCSX-Redux
     // instrument blends a Gouraud fill in 8 bits before its dither
     // (`getShadeTransColDither`) and a flat one at `colour >> 3`, halving or
     // quartering it for mode 0 / 3 (`getShadeTransCol`).
+    let dither = fill_dither(color_w.rgb, in.blend);
     if u.psx_params.z > 2.5 {
-        if u.psx_params.w >= 1.5 && !pcsx_flat_shaded(fwidth(in.color.rgb)) {
-            let m8 = floor(clamp(cued, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0 + 0.001);
+        if dither >= 1.5 {
+            let m8 = floor(fill_bytes(cued) * 255.0 + 0.001);
             return vec4<f32>(psx_blend_term_pcsx_dithered(m8, psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);
         }
         let f5 = psx_bin5(cued);
@@ -261,7 +343,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
         }
         return vec4<f32>(psx_blend_term_gpu(f5, mode), 1.0);
     }
-    let rgb = psx_dither(cued, in.clip_pos.xy, u.psx_params.w);
+    let rgb = psx_write5(fill_bytes(cued), in.clip_pos.xy, u.psx_params.z, dither);
     return vec4<f32>(psx_blend_term_gpu(psx_bin5(rgb), mode), 1.0);
 }
 

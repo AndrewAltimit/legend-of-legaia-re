@@ -531,3 +531,27 @@ fn posed_placement_re_places_to_the_builders_bits() {
         assert!(!kept.vram.positions.is_empty() || !kept.color.positions.is_empty());
     }
 }
+
+/// An untextured group's blend word names its packet kind: the shaders dither a
+/// Gouraud fill and truncate a flat one, whatever the corner colours hold.
+#[test]
+fn a_fill_groups_blend_word_names_its_packet_kind() {
+    use crate::descriptor::Descriptor;
+    let (mut flat, mut gouraud) = (0, 0);
+    for desc in (0..0x40).filter_map(Descriptor::for_flags) {
+        if desc.packet_shape.is_textured() {
+            continue;
+        }
+        for abe in [false, true] {
+            let w = fill_blend_word(abe, Some(desc));
+            assert_eq!(w & TSB_SEMI_TRANSPARENT_BIT != 0, abe);
+            assert_eq!(w & BLEND_GOURAUD_BIT != 0, desc.packet_shape.is_gouraud());
+        }
+        if desc.packet_shape.is_gouraud() {
+            gouraud += 1;
+        } else {
+            flat += 1;
+        }
+    }
+    assert!(flat > 0 && gouraud > 0);
+}

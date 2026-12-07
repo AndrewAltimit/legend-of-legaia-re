@@ -830,3 +830,45 @@ fn a_linked_prim_keys_inside_its_entry_on_both_hosts() {
         }
     }
 }
+
+/// Both vertex stages' `H / SZ` quotient is the GTE's own divide
+/// (`legaia_render_kernels::gte::divide::gte_divide`), table, rounding and cap.
+#[test]
+fn both_hosts_divide_as_the_gte_does() {
+    use legaia_render_kernels::gte::divide::gte_divide;
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mn = Machine::new(&native, no_fetch());
+    let mut mp = Machine::new(&page, no_fetch());
+    let (fnn, fnp) = (mn.function("gte_quotient"), mp.function("gteQuotient"));
+    for h in [256u16, 321, 512, 1084] {
+        for sz in (1u32..0x10000).step_by(61).chain([1, 128, 0x7FFF, 0xFFFF]) {
+            let want = gte_divide(h, sz as u16).0;
+            let int = |v: Option<Val>| match v.expect("quotient") {
+                Val::U(v) => i64::from(v[0]),
+                Val::I(v) => i64::from(v[0]),
+                other => panic!("{other:?}"),
+            };
+            let n = mn.call(fnn, vec![Val::u(&[u32::from(h)]), Val::u(&[sz])]);
+            assert_eq!(int(n.ok().flatten()), want, "native {h} / {sz}");
+            let args = vec![Val::I(vec![i32::from(h)]), Val::I(vec![sz as i32])];
+            let p = mp.call(fnp, args);
+            assert_eq!(int(p.ok().flatten()), want, "page {h} / {sz}");
+        }
+    }
+}
+
+/// The sink both vertex stages take back out of a ground cell is the one the
+/// walk-ground mesh is built with.
+#[test]
+fn the_ground_sink_is_the_meshs_own() {
+    let want = format!("GROUND_SINK: f32 = {:?};", 0.4f32);
+    assert!(VRAM_MESH_SHADER_SRC.contains(&format!("const {want}")));
+    assert!(page_vertex_glsl().contains("const float GROUND_SINK = 0.4;"));
+    let src = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../engine-scene/src/coplanar_draws.rs"
+    );
+    let src = std::fs::read_to_string(src).expect("engine-scene source");
+    assert!(src.contains(&format!("pub const {want}")));
+}
