@@ -847,10 +847,12 @@ impl PlayWindowApp {
         // places the voice, not the word (the cast channel's seek window fits
         // the voice after it): `vera_summon_mid_cast` stands on arm 3 behind the
         // `XA7` seek, and Gilium, Gola Gola, Barra and Mushura ahead of theirs.
+        // A seek down to its logical tail places nothing: Zenoir's arm 3 drains
+        // its word behind one.
         let casting = &self.session.host.world.casting;
         let seek_ahead = casting
             .drive_arms
-            .is_some_and(|(_, issued)| !issued || casting.drive.poll_busy());
+            .is_some_and(|(_, issued)| !issued || !casting.drive.ready());
         let at_arm = seek_ahead
             || rec.arm.is_none_or(|(state, phase, word)| {
                 let w = &self.session.host.world;
@@ -2385,6 +2387,34 @@ impl PlayWindowApp {
             battle.forced_melee_hits.clear();
             battle.forced_melee_total = None;
             battle.forced_melee_own_clip = None;
+            // `LEGAIA_DIAG_GATE_SEEK_LEFT=<vsyncs>`: what the state's CD
+            // controller has left of the seek in flight under a summon whose
+            // side-band stage is down (`audio-pcm.py`). The gate stands the
+            // replay on the module's arm, and its drive is as far along as its
+            // own band brought it: `nova_summon_mid_cast` stands on its seek's
+            // last vsync where the replay has `22` to run. A replay still
+            // behind its stage (`palma_summon_mid_cast`, `12` vsyncs into the
+            // selector's seek) drops it and takes the selector's seek there.
+            let world = &mut self.session.host.world;
+            if let Some(left) = std::env::var("LEGAIA_DIAG_GATE_SEEK_LEFT")
+                .ok()
+                .and_then(|v| v.trim().parse::<u32>().ok())
+                && let Some((_, issued)) = world.casting.drive_arms
+            {
+                let was = world.casting.drive.busy;
+                if !issued && let Some(lba) = world.casting.selector_seek.take() {
+                    world.battle_ctx.menu_open = 0;
+                    world.casting.sideband_read_left = None;
+                    world.casting.drive.lba = lba;
+                    world.casting.drive.busy = left;
+                } else if issued && was > 0 {
+                    world.casting.drive.busy = left;
+                }
+                eprintln!(
+                    "audio wav: gate seek seat {was} -> {} (issued {issued})",
+                    world.casting.drive.busy
+                );
+            }
             // `LEGAIA_SEAT_GATE_HP=<hp>,<hp>,..`: each seat's HP `+0x14C` as the
             // state holds it (`audio-pcm.py`, `-1` for no actor). The seed
             // stands the fight on the state's HP and then replays the action

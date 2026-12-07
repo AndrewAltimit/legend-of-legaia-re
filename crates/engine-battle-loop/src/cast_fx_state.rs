@@ -107,9 +107,9 @@ pub struct CastFxState {
     /// issued yet: `FUN_8004DA00` sends it once the side-band applier stage
     /// `ctx[+0x276]` has dropped back to `0`, so it waits out the token.
     pub selector_seek: Option<u32>,
-    /// The world's tick has already run this vsync of the drive
-    /// (`World::tick_cast_drive`); the module's pass after it in the same
-    /// tick does not run it again.
+    /// The world's tick runs the drive's vsyncs (`World::tick_cast_drive`),
+    /// so no pass of the module runs one, however many a tick makes. Down for a
+    /// module stepped without the world's tick.
     pub drive_vsync_done: bool,
     /// Vsyncs the seek arm's `CdlSetloc` has held the frame since the last
     /// pass closed (`World::cast_drive_blocks_frame`): that pass's frame ran
