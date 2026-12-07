@@ -260,12 +260,42 @@ pub const SIDEBAND_SLOT_SECTORS: u32 = 0x10800 >> 11;
 /// seed; the town01 sparring turn at step `2` reads `30` / `2` / `30` and
 /// `64`. Both are this law.
 ///
+/// On a drive that takes time to seek (a console's, Mednafen's) the slot's read
+/// is [`crate::battle_cd_drive::seeking_read_cycles`]: `19.0` vsyncs behind
+/// another slot, so a slot costs `26` vsyncs at step `2` and `30` at step `3`
+/// where PCSX-Redux's costs `32` and `36` with its request's pass, and the
+/// first slot pays the sled's way in from the voice files.
+/// `nighto_summon_mid_cast` reads `26` and `theeder_summon_mid_cast` `30`,
+/// frame-stepped. `read_milli` is the slot's read in thousandths of a vsync
+/// ([`sideband_slot_read_milli`]).
+///
 /// PORT: FUN_801F12D0, FUN_801F17F8 (the stage walk's pass cadence and the
 /// slot read's time; the reads themselves are resident in the port)
-pub fn sideband_turn_slot_landed(older: u64, issue: u64) -> bool {
-    older >= issue
-        && (older - issue) * crate::battle_cd_drive::PCSX_VSYNC_CYCLES
-            >= crate::battle_cd_drive::pcsx_read_cycles(SIDEBAND_SLOT_SECTORS)
+pub fn sideband_turn_slot_landed(older: u64, issue: u64, read_milli: u32) -> bool {
+    older >= issue && (older - issue) * 1000 >= u64::from(read_milli)
+}
+
+/// One side-band slot's read in thousandths of a vsync: PCSX-Redux's, whatever
+/// the distance, for a drive with no `head`, else the seeking drive's from
+/// `head` to the slot at `lba`.
+pub fn sideband_slot_read_milli(head: Option<u32>, lba: u32) -> u32 {
+    use crate::battle_cd_drive as cd;
+    match head {
+        Some(from) => cd::seeking_read_vsyncs_milli(from, lba, SIDEBAND_SLOT_SECTORS),
+        None => cd::pcsx_read_vsyncs_milli(SIDEBAND_SLOT_SECTORS),
+    }
+}
+
+/// Where the first slot of a side-band group of `base` starts on the disc:
+/// `summon.dat` for a base with bit 7 set, `readef.DAT` below it.
+pub fn sideband_slot_lba(base: u8) -> u32 {
+    use crate::battle_cd_drive as cd;
+    let file = if base & 0x80 != 0 {
+        cd::SIDE_BAND_LBA
+    } else {
+        cd::READEF_LBA
+    };
+    file + u32::from(base & 0x7F) * SIDEBAND_SLOT_SECTORS
 }
 
 /// How many slots the side-band applier `FUN_801F12D0` streams from base
@@ -667,6 +697,9 @@ mod tests {
         // The slot is 33 sectors, 25.6 vsyncs on PCSX-Redux's drive, so a
         // poll 26 vsyncs past the issuing pass finds it, 25 does not.
         assert_eq!(SIDEBAND_SLOT_SECTORS, 33);
+        let sideband_turn_slot_landed = |older, issue| {
+            super::sideband_turn_slot_landed(older, issue, sideband_slot_read_milli(None, 0))
+        };
         assert!(sideband_turn_slot_landed(26, 0));
         assert!(!sideband_turn_slot_landed(25, 0));
         assert!(!sideband_turn_slot_landed(5, 9));

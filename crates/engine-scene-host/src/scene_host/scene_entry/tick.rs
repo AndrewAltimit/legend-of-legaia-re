@@ -156,6 +156,8 @@ impl SceneHost {
             door,
         );
         self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
+        self.world.field_init_side_band =
+            legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS;
         // The init closes the field-BGM source after its floor, with the
         // poll's reads still to come, and ramps it down until then: the old
         // score is heard fading under the black, not cut at the door.
@@ -240,7 +242,96 @@ impl SceneHost {
             pack_walk_cycles: self.scene.as_ref().map_or(0, |scene| {
                 super::streamed_pack_walk_cycles(&self.index, scene)
             }),
+            seeking: self.battle_return_seeks(),
         }
+    }
+
+    /// The same reads as a drive that takes time to seek runs them, one from
+    /// where the last left the head; `None` on PCSX-Redux's timing
+    /// (`WorldToggles::field_cd_timing`) and where the index places no scene.
+    ///
+    /// The head opens on the scene's own block: the battle's teardown reads the
+    /// staging chunk there under the results hold (`965` to `1075` on `town0b`,
+    /// `3517` to `3632` on `map01`).
+    // REF: FUN_801D6704 (the reads' order), FUN_800243F0 (the poller's two)
+    fn battle_return_seeks(
+        &self,
+    ) -> Option<legaia_engine_system::mode_entry_init::SeekingReturnReads> {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        use legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli;
+        use legaia_engine_system::{mode_entry_init as init, music_labels};
+        /// Where `PROT.DAT` opens on the disc.
+        const PROT_LBA: u32 = 242;
+        /// The sound restore's two entries and their reads, in sectors.
+        const RESTORE: (u32, u32) = (876, 110);
+        const RESTORE_TAIL: (u32, u32) = (900, 5);
+        /// The field overlay, PROT 0897.
+        const OVERLAY: (u32, u32) = (897, 74);
+        /// The fixed read at the block's head, and each of the poller's.
+        const FIXED_SECTORS: u32 = 40;
+        const POLLER_SECTORS: u32 = 105;
+        if self.world.toggles.field_cd_timing == CdTiming::PcsxRedux {
+            return None;
+        }
+        let (start, _) = self
+            .index
+            .block_range_extraction(&self.world.active_scene_label)?;
+        let entries = self.index.entries();
+        let place = |idx: u32| {
+            let e = entries.get(idx as usize)?;
+            Some((PROT_LBA + e.start_lba, e.size_sectors))
+        };
+        let (block, block_sectors) = place(start + 3)?;
+        let mut head = block + block_sectors;
+        let mut read = |lba: u32, sectors: u32| {
+            let t = seeking_read_vsyncs_milli(head, lba, sectors);
+            head = lba + sectors;
+            t
+        };
+        let overlay = read(place(OVERLAY.0)?.0, OVERLAY.1);
+        let main = read(block, block_sectors);
+        let fixed = read(place(start)?.0, FIXED_SECTORS);
+        let pack = if self.entered_scene_pack_vsyncs() > 0 {
+            let (lba, sectors) = place(start + 4)?;
+            read(lba, sectors)
+        } else {
+            0
+        };
+        let restore = read(place(RESTORE.0)?.0, RESTORE.1);
+        let restore_tail = read(place(RESTORE_TAIL.0)?.0, RESTORE_TAIL.1);
+        let track = if self.world.audio.battle_sound_set < 0 {
+            0
+        } else {
+            // A scene-local id streams the pool's fallback track.
+            let entry = self
+                .world
+                .audio
+                .current_bgm
+                .and_then(music_labels::prot_entry_for_bgm_id)
+                .or_else(|| {
+                    music_labels::prot_entry_for_bgm_id(super::SCENE_LOCAL_BGM_FALLBACK_ID)
+                })?;
+            read(place(entry)?.0, POLLER_SECTORS)
+        };
+        let bank = self
+            .world
+            .side_band_bank()
+            .or_else(|| {
+                legaia_engine_core::world::side_band_bank_for_request(
+                    legaia_engine_core::world::FIELD_INIT_SIDE_BAND_REQUEST,
+                )
+            })?
+            .prot_entry;
+        Some(init::SeekingReturnReads {
+            overlay,
+            block: main,
+            fixed,
+            pack,
+            restore,
+            restore_tail,
+            track,
+            side_band: read(place(bank)?.0, POLLER_SECTORS),
+        })
     }
 
     /// The LZS decoder's instructions over every asset of a scene's main
@@ -272,6 +363,10 @@ impl SceneHost {
         self.world.field_init_hold =
             legaia_engine_system::mode_entry_init::battle_return_hold_vsyncs(
                 self.world.toggles.skip_load_holds,
+                self.battle_return_reads(),
+            );
+        self.world.field_init_side_band =
+            legaia_engine_system::mode_entry_init::battle_return_side_band_vsyncs(
                 self.battle_return_reads(),
             );
         // The return's init is the door's routine on its `== 2` arm, and it
@@ -319,8 +414,10 @@ impl SceneHost {
         // fade (`BgmDirector::close_field_source`) on a score already down to
         // `1`, so it leaves that much sooner and the track attaches on time.
         const CLOSE_FRAMES: u16 = 2;
-        if init::field_init_track_settled(hold.saturating_sub(CLOSE_FRAMES))
-            && let Some(ret) = self.bgm_battle_return.take()
+        if init::field_init_track_settled(
+            hold.saturating_sub(CLOSE_FRAMES),
+            self.world.field_init_side_band,
+        ) && let Some(ret) = self.bgm_battle_return.take()
         {
             self.world.pending_field_events.extend(ret.events);
         }
@@ -488,6 +585,7 @@ impl SceneHost {
             if self.world.field_init_hold_opens_frame
                 && legaia_engine_system::mode_entry_init::field_init_track_settled(
                     self.world.field_init_hold,
+                    self.world.field_init_side_band,
                 )
                 && self.world.run_install_slice_in_load()
             {

@@ -63,6 +63,14 @@ pub const XA_FILE_LBA: [u32; 34] = [
 /// well under a vsync.
 pub const SIDE_BAND_LBA: u32 = 242 + 41006;
 
+/// `readef.DAT` (extraction PROT 0894, relative LBA `44405`): the turn picks'
+/// side-band slots, `33` sectors each from the base slot.
+pub const READEF_LBA: u32 = 242 + 44405;
+
+/// Where the head stands behind the read of a summon's module, the images PROT
+/// `0903..=0934` (relative LBA `47306..=47471`).
+pub const CAST_MODULE_LBA: u32 = 242 + 47306;
+
 /// Where the head stands when a capture-class cast's band seeks its voice
 /// file: past the cast module the band's `0x28` read paged in, the capture
 /// images PROT `0935..=0966` (relative LBA `47471..=47605`, `134` sectors, a
@@ -153,6 +161,70 @@ pub const fn pcsx_read_cycles(sectors: u32) -> u64 {
     PCSX_READ_FIRST_SECTOR_CYCLES
         + (sectors as u64 - 1) * PCSX_READ_SECTOR_CYCLES
         + PCSX_READ_PAUSE_CYCLES
+}
+
+/// Cycles a seeking drive takes to start reading again from a pause, where the
+/// head stays inside [`LONG_SEEK_SECTORS`] (a longer seek pays
+/// [`LONG_SEEK_CYCLES`] in its place).
+pub const READ_RESTART_CYCLES: u64 = 1_237_952;
+
+/// Cycles of a seeking drive's `CdlPause` behind a read's last sector, at the
+/// disc's inner edge; [`read_pause_cycles`] adds the head's distance out.
+pub const READ_PAUSE_BASE_CYCLES: u64 = 1_124_584;
+
+/// Cycles of a data read outside the drive's own motion: the commands'
+/// responses, the interrupt that sends the pause and the drive's settle.
+/// `33` Mednafen reads ([`seeking_read_cycles`]) run this much past the rest
+/// of the law, give or take `0.15` of a vsync.
+pub const READ_COMMAND_CYCLES: u64 = 80_000;
+
+/// CPU cycles a vsync spans on an NTSC console ([`VSYNC_MILLIHZ`]).
+pub const CONSOLE_VSYNC_CYCLES: u64 = CPU_HZ * 1000 / VSYNC_MILLIHZ;
+
+/// Cycles of the `CdlPause` that ends a double-speed read at `lba`: it grows
+/// with the head's distance from the disc's centre, so a read out at PROT's
+/// end pauses `2.9` vsyncs where one in the first scenes' blocks takes `2.0`.
+pub const fn read_pause_cycles(lba: u32) -> u64 {
+    READ_PAUSE_BASE_CYCLES + lba as u64 * 42_596 / (60 * 75)
+}
+
+/// CPU cycles a data read of `sectors` at `to` runs on a drive that takes time
+/// to seek, from the command to the poll's idle, with the head paused at
+/// `from`: the sled's travel ([`physical_seek_cycles`]) or the restart, a
+/// sector to settle and one to find the header, the sectors, and the pause.
+///
+/// This is Mednafen's drive, whose rules are its author's console
+/// measurements; no console has been timed here. Frame-stepped
+/// (`scripts/mednafen/drive-timeline.py`), every read of two battle ends and
+/// returns (`1` to `181` sectors, from a pause and across half of PROT) and of
+/// five summons' side-band slots lands within `0.3` of a vsync of it: a
+/// `33`-sector slot behind another `19.0` vsyncs against PCSX-Redux's `25.6`
+/// ([`pcsx_read_cycles`]), and the same slot from a voice file `38`.
+pub fn seeking_read_cycles(from: u32, to: u32, sectors: u32) -> u64 {
+    if sectors == 0 {
+        return 0;
+    }
+    let travel = physical_seek_cycles(from, to);
+    let restart = if from.abs_diff(to) < LONG_SEEK_SECTORS {
+        READ_RESTART_CYCLES
+    } else {
+        0
+    };
+    READ_COMMAND_CYCLES
+        + travel
+        + restart
+        + (2 + u64::from(sectors)) * SECTOR_CYCLES
+        + read_pause_cycles(to + sectors)
+}
+
+/// [`seeking_read_cycles`] in thousandths of a console's vsync.
+pub fn seeking_read_vsyncs_milli(from: u32, to: u32, sectors: u32) -> u32 {
+    (seeking_read_cycles(from, to, sectors) * 1000 / CONSOLE_VSYNC_CYCLES) as u32
+}
+
+/// [`pcsx_read_cycles`] in thousandths of PCSX-Redux's vsync.
+pub const fn pcsx_read_vsyncs_milli(sectors: u32) -> u32 {
+    (pcsx_read_cycles(sectors) * 1000 / PCSX_VSYNC_CYCLES) as u32
 }
 
 /// `CdSync`'s answer for a command that has completed (`CdlComplete`).
@@ -360,6 +432,37 @@ impl CdDrive {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Frame-stepped Mednafen reads, command to the pause's end:
+    /// `rim_elm_gimard_seru_capture_after`'s results and return (the first
+    /// nine), `noa_levelup_fight_pre`'s and `theeder_summon_mid_cast`'s.
+    #[test]
+    fn a_seeking_read_takes_what_mednafens_drive_takes() {
+        for (from, to, sectors, vsyncs) in [
+            (40_968, 38_200, 50, 42.0),
+            (1_075, 47_314, 74, 59.7),
+            (47_386, 973, 113, 74.5),
+            (1_084, 933, 40, 21.2),
+            (971, 1_086, 181, 77.4),
+            (1_265, 37_359, 110, 72.1),
+            (37_467, 47_543, 5, 25.5),
+            (47_546, 48_704, 105, 48.1),
+            (48_807, 57_398, 105, 65.3),
+            (59_449, 44_713, 33, 37.5),
+            (62_369, 44_713, 33, 38.1),
+            (37_258, 37_260, 16, 12.3),
+            (41_378, 41_380, 33, 19.0),
+            (41_411, 41_413, 33, 19.1),
+        ] {
+            let law = f64::from(seeking_read_vsyncs_milli(from, to, sectors)) / 1000.0;
+            assert!(
+                (law - vsyncs).abs() < 0.35,
+                "{from} -> {to} x{sectors}: {law} against {vsyncs}"
+            );
+        }
+        assert_eq!(seeking_read_cycles(0, 0, 0), 0);
+        assert_eq!(pcsx_read_vsyncs_milli(33), 25_636);
+    }
 
     /// One vsync of CPU cycles, `CPU_HZ / 59.8261`.
     const VSYNC_CYCLES: f64 = 33_868_800.0 / 59.8261;

@@ -154,6 +154,14 @@ impl World {
             };
         }
         self.battle_ctx.menu_open = 1;
+        // The read leaves from where the last voice clip or seek-ahead left the
+        // head, and on a drive that takes time to seek it pays the way in. The
+        // Done band waits the reads out, so a party with the load pauses
+        // skipped keeps PCSX-Redux's shorter pair.
+        let head = (self.toggles.battle_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && !self.toggles.skip_load_holds)
+            .then_some(self.battle.voice_seek_drive.lba);
         self.stand_voice_seek_head_on_sideband();
         self.casting.sideband_turn_passes = None;
         if self.toggles.battle_sideband_turn_passes && self.toggles.battle_sm_frame_cadence {
@@ -171,6 +179,10 @@ impl World {
                     starts: [Some(now), None],
                     summon: false,
                     seek: 0,
+                    head,
+                    lba: legaia_engine_battle_vm::battle_action::sideband_slot_lba(
+                        self.battle_ctx.summon_frame_idx,
+                    ),
                     issue_late: 0,
                 },
             );

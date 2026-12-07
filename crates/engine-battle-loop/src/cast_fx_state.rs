@@ -869,8 +869,14 @@ pub struct SidebandTurnPasses {
     pub starts: [Option<u64>; 2],
     /// A summon invoke's seed (`0x32`), stepped at the end of each pass.
     pub summon: bool,
-    /// Vsyncs the next slot's read spends seeking ahead of its sectors.
+    /// Vsyncs the next slot's read spends seeking ahead of its sectors, on a
+    /// drive that prices no distance.
     pub seek: u16,
+    /// Where the head stands as the next slot's read goes out, on a drive that
+    /// takes time to seek; `None` on PCSX-Redux's.
+    pub head: Option<u32>,
+    /// The next slot's place on the disc.
+    pub lba: u32,
     /// The late vsyncs counted as the read was issued
     /// ([`crate::battle_state::BattleState::late_vsyncs`], or a step track's).
     pub issue_late: u64,

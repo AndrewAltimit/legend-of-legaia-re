@@ -231,6 +231,10 @@ pub struct World {
     /// runs out opens a game frame at once
     /// ([`Self::open_game_frame_after_field_init`]).
     pub field_init_hold_opens_frame: bool,
+    /// Vsyncs of the [`Self::field_init_hold`] in force left once its track is
+    /// attached: the side-band bank's read, whose length is the drive's
+    /// ([`legaia_engine_system::mode_entry_init::field_init_track_settled`]).
+    pub field_init_side_band: u16,
     /// Retail's player pack is not resident: a menu-overlay screen has run
     /// since the last field init, and the next door's reads it again
     /// ([`legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS`],
@@ -588,6 +592,8 @@ impl World {
             scene_transition_hold: None,
             field_init_hold: 0,
             field_init_hold_opens_frame: false,
+            field_init_side_band:
+                legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS,
             player_pack_dropped: false,
             launch_fade: None,
             encounters: EncounterState::new(),

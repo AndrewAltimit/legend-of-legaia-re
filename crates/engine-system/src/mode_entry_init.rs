@@ -334,11 +334,12 @@ pub const DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS: u16 =
 pub const DOOR_FIELD_INIT_KEPT_POLL_VSYNCS: u16 = DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS;
 
 /// Whether a field init with `hold` vsyncs of its load left has settled its
-/// track: only the side-band bank's read is still to come
-/// ([`DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS`]), so the entry script's install
-/// slice has run and the track it named is attached.
-pub fn field_init_track_settled(hold: u16) -> bool {
-    hold < DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS
+/// track: only the side-band bank's read is still to come (`side_band`,
+/// [`DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS`] or a seeking drive's
+/// [`battle_return_side_band_vsyncs`]), so the entry script's install slice has
+/// run and the track it named is attached.
+pub fn field_init_track_settled(hold: u16, side_band: u16) -> bool {
+    hold < side_band
 }
 
 /// Vsyncs from a door's mode-`2` start to the end of the init's reads that
@@ -445,6 +446,99 @@ pub struct BattleReturnReads {
     /// where the pack is not known: its settle then stands at
     /// [`BATTLE_RETURN_PACK_SETTLE_VSYNCS`].
     pub pack_walk_cycles: u64,
+    /// The same reads on a drive that takes time to seek (a console's,
+    /// Mednafen's), or `None` for PCSX-Redux's, which answers a read's first
+    /// sector in one time whatever the distance.
+    pub seeking: Option<SeekingReturnReads>,
+}
+
+/// A battle return's reads on a drive that takes time to seek, each from its
+/// command to the end of its pause, in thousandths of a vsync
+/// (`legaia_engine_battle_vm::battle_cd_drive::seeking_read_cycles`). The
+/// init reads out of five places of PROT that lie tens of thousands of sectors
+/// apart, so five of its eight reads open on `16` to `26` vsyncs of sled
+/// travel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SeekingReturnReads {
+    /// The field overlay, PROT 0897.
+    pub overlay: u32,
+    /// The scene's main entry.
+    pub block: u32,
+    /// The fixed `40` sectors at the head of the scene's block.
+    pub fixed: u32,
+    /// The scene's streamed pack, `0` for a scene that streams none.
+    pub pack: u32,
+    /// The sound restore's `110` sectors.
+    pub restore: u32,
+    /// The sound restore's `5` sectors.
+    pub restore_tail: u32,
+    /// The poller's track, `0` where it latches.
+    pub track: u32,
+    /// The poller's side-band bank.
+    pub side_band: u32,
+}
+
+/// The init's own work between its reads on a console's clock, in thousandths
+/// of a vsync: the middle of the two frame-stepped Mednafen returns,
+/// `rim_elm_gimard_seru_capture_after` and `noa_levelup_fight_pre`
+/// (`scripts/mednafen/drive-timeline.py`), whose gaps agree within a vsync.
+mod seeking_gap {
+    /// Mode `2`'s store to the overlay's read (`2.0`, `2.3`).
+    pub const LEAD: u32 = 2_200;
+    /// The overlay to the main entry (`12.2`, `12.5`): PCSX-Redux's `17`.
+    pub const OVERLAY: u32 = 12_300;
+    /// The main entry to the fixed read (`0.8`, `0.7`).
+    pub const BLOCK: u32 = 750;
+    /// The pack to the sound restore beside the pack's walk (`3.1` in all).
+    pub const PACK: u32 = 1_800;
+    /// Between the sound restore's two reads (`4.4`, `4.8`): the bank's upload.
+    pub const RESTORE: u32 = 4_600;
+    /// The sound restore to the poller (`1.6`, `1.4`).
+    pub const POLLER: u32 = 1_500;
+    /// The track to the side-band bank (`3.4`, `4.5`).
+    pub const TRACK: u32 = 3_900;
+    /// The last read to mode `3` (`3.1`, `2.4`).
+    pub const TAIL: u32 = 2_800;
+    /// The decode's share of PCSX-Redux's price: the walk behind the main
+    /// entry's read runs `24.8` and `27.1` vsyncs where PCSX-Redux's runs `36`
+    /// and `39`.
+    pub const DECODE_PER_MILLE: u64 = 690;
+    /// The least the drive idles behind the fixed read.
+    pub const DECODE_FLOOR: u32 = 2_500;
+}
+
+impl SeekingReturnReads {
+    /// Thousandths of a vsync from the store of mode `2` to the end of the
+    /// main entry's decode, where the init ramps the battle score.
+    fn to_ramp(self, decode_steps: u64) -> u32 {
+        use seeking_gap as gap;
+        let behind = gap::BLOCK + self.fixed;
+        let work = battle_return_decode_work_milli(decode_steps) * gap::DECODE_PER_MILLE / 1000;
+        let idle = (work as u32).saturating_sub(behind).max(gap::DECODE_FLOOR);
+        gap::LEAD + self.overlay + gap::OVERLAY + self.block + behind + idle
+    }
+
+    /// Thousandths of a vsync from there to the store of mode `3`.
+    fn past_ramp(self, pack_walk_cycles: u64) -> u32 {
+        use seeking_gap as gap;
+        let pack = if self.pack > 0 {
+            self.pack + gap::PACK + (pack_walk_cycles * 1000 / PSX_VSYNC_CYCLES) as u32
+        } else {
+            0
+        };
+        let track = if self.track > 0 {
+            self.track + gap::TRACK
+        } else {
+            0
+        };
+        pack + self.restore
+            + gap::RESTORE
+            + self.restore_tail
+            + gap::POLLER
+            + track
+            + self.side_band
+            + gap::TAIL
+    }
 }
 
 /// Vsyncs from a battle return's first mode-`2` vsync to the end of the field
@@ -504,11 +598,21 @@ pub fn battle_return_decode_idle_vsyncs(decode_steps: u64) -> u32 {
     if decode_steps == 0 {
         return u32::from(BATTLE_RETURN_DECODE_VSYNCS);
     }
-    let work_milli = decode_steps * FIELD_INIT_DECODE_CYCLES_PER_STEP * 1000 / PSX_VSYNC_CYCLES
-        + BATTLE_RETURN_INIT_REST_MILLI;
+    let work_milli = battle_return_decode_work_milli(decode_steps);
     let idle =
         (work_milli.saturating_sub(u64::from(BATTLE_RETURN_FIXED_READ_VSYNCS) * 1000) + 500) / 1000;
     (idle as u32).max(u32::from(BATTLE_RETURN_DECODE_FLOOR_VSYNCS))
+}
+
+/// The init's walk over the main entry on PCSX-Redux, in thousandths of a
+/// vsync: the decode and the rest of the walk, or the fixed read and the middle
+/// idle where the entry is not known.
+fn battle_return_decode_work_milli(decode_steps: u64) -> u64 {
+    if decode_steps == 0 {
+        return u64::from(BATTLE_RETURN_FIXED_READ_VSYNCS + BATTLE_RETURN_DECODE_VSYNCS) * 1000;
+    }
+    decode_steps * FIELD_INIT_DECODE_CYCLES_PER_STEP * 1000 / PSX_VSYNC_CYCLES
+        + BATTLE_RETURN_INIT_REST_MILLI
 }
 
 /// Vsyncs the drive idles behind a streamed pack's read where the pack is
@@ -607,8 +711,16 @@ pub const BATTLE_RETURN_TRACK_READ_VSYNCS: u16 = 55;
 /// `rikuroa` `424` / `423`, `ropeway` `429` / `429`, the pack's settle read
 /// off its walk ([`battle_return_pack_settle_vsyncs`]).
 ///
+/// On a drive that takes time to seek ([`BattleReturnReads::seeking`]) the same
+/// init runs `53` and `59` vsyncs longer: frame-stepped on Mednafen, mode `2`
+/// holds `477` vsyncs on `town0b` and `405` on `map01`.
+///
 /// REF: FUN_801D6704 (the return arm), FUN_800243F0 (`0x80024518..0x80024590`, the track latch)
 pub fn battle_return_mode2_vsyncs(reads: BattleReturnReads) -> u16 {
+    if let Some(drive) = reads.seeking {
+        let milli = drive.to_ramp(reads.decode_steps) + drive.past_ramp(reads.pack_walk_cycles);
+        return u16::try_from((milli + 500) / 1000).unwrap_or(u16::MAX);
+    }
     let pack = if reads.pack_read_vsyncs > 0 {
         reads
             .pack_read_vsyncs
@@ -649,6 +761,10 @@ pub fn battle_return_hold_vsyncs(skip_load_holds: bool, reads: BattleReturnReads
 ///
 /// REF: FUN_801D6704 (`0x801D6B30..0x801D6B80`)
 pub fn battle_return_ramp_left_vsyncs(reads: BattleReturnReads) -> u16 {
+    if let Some(drive) = reads.seeking {
+        let milli = drive.past_ramp(reads.pack_walk_cycles);
+        return u16::try_from((milli + 500) / 1000).unwrap_or(u16::MAX);
+    }
     let pack = if reads.pack_read_vsyncs > 0 {
         reads
             .pack_read_vsyncs
@@ -662,6 +778,19 @@ pub fn battle_return_ramp_left_vsyncs(reads: BattleReturnReads) -> u16 {
         + tracks * u32::from(BATTLE_RETURN_TRACK_READ_VSYNCS)
         + 1;
     u16::try_from(left).unwrap_or(u16::MAX)
+}
+
+/// Vsyncs of a battle return's load left once the poller has attached the
+/// field's track: the side-band bank's read
+/// ([`field_init_track_settled`]).
+pub fn battle_return_side_band_vsyncs(reads: BattleReturnReads) -> u16 {
+    match reads.seeking {
+        Some(drive) => {
+            let milli = drive.side_band + seeking_gap::TAIL;
+            u16::try_from((milli + 500) / 1000).unwrap_or(u16::MAX)
+        }
+        None => DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS,
+    }
 }
 
 /// Ticks the battle return's field init asks the battle score's decrescendo
@@ -1336,11 +1465,11 @@ mod tests {
         }
         assert_eq!(
             field_init_hold_vsyncs(true, true, door(false, true, 3, 0)),
-            130
+            129
         );
         assert_eq!(
             field_init_hold_vsyncs(true, false, door(true, true, 3, 0)),
-            130
+            129
         );
         assert_eq!(
             field_init_hold_vsyncs(false, true, door(false, true, 2, 88)),
@@ -1403,6 +1532,48 @@ mod tests {
             battle_return_hold_vsyncs(true, BattleReturnReads::default()),
             0
         );
+    }
+
+    #[test]
+    fn a_return_on_a_seeking_drive_takes_mednafens_length() {
+        // `noa_levelup_fight_pre` on `map01` and
+        // `rim_elm_gimard_seru_capture_after` on `town0b`, frame-stepped:
+        // each read, then mode 2 in vsyncs.
+        let map01 = SeekingReturnReads {
+            overlay: 59_190,
+            block: 80_520,
+            fixed: 21_120,
+            pack: 0,
+            restore: 71_680,
+            restore_tail: 25_620,
+            track: 47_990,
+            side_band: 64_860,
+        };
+        let town0b = SeekingReturnReads {
+            overlay: 59_710,
+            block: 74_490,
+            fixed: 21_230,
+            pack: 77_410,
+            restore: 72_140,
+            restore_tail: 25_540,
+            track: 48_050,
+            side_band: 65_260,
+        };
+        for (reads, pack_walk_cycles, measured) in [
+            (map01, 0, 405u16),
+            (town0b, 1_300 * PSX_VSYNC_CYCLES / 1000, 477),
+        ] {
+            let reads = BattleReturnReads {
+                pack_walk_cycles,
+                seeking: Some(reads),
+                ..Default::default()
+            };
+            let got = battle_return_hold_vsyncs(false, reads);
+            assert!(got.abs_diff(measured) <= 3, "{got} vs {measured}");
+            assert_eq!(battle_return_hold_vsyncs(true, reads), 0);
+            // The track attaches behind its own read, the bank's still to come.
+            assert_eq!(battle_return_side_band_vsyncs(reads), 68);
+        }
     }
 
     #[test]

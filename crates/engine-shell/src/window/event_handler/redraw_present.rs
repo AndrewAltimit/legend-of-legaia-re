@@ -734,9 +734,10 @@ struct AudioWavRecorder {
     /// channel aligns the voice after within the seek window.
     drive: Vec<u8>,
     /// The band each recorded tick stood in, written beside the WAV as
-    /// `<path>.band`: `action_state phase stage read_left xa_busy seat current queued cursor params`, the action SM's
-    /// state, the module phase, the side-band stage `ctx[+0x276]`, the stand-in's read time left
-    /// and the CD-XA one-shot word, for lining the engine's cast up against a
+    /// `<path>.band`: `action_state phase stage read_left xa_busy seat current queued cursor params mode hold step end`,
+    /// the action SM's state, the module phase, the side-band stage `ctx[+0x276]`, the stand-in's read
+    /// time left and the CD-XA one-shot word, then the scene mode, the field load's vsyncs left, the
+    /// battle frame step and the results sequencer's phase, for lining the engine's cast up against a
     /// frame-stepped retail timeline (`scripts/mednafen/drive-timeline.py`).
     band: Vec<String>,
     /// The last tick pulled, so a redraw that ran no tick pulls nothing.
@@ -867,7 +868,19 @@ impl PlayWindowApp {
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
             .is_some_and(|t| tick >= t);
-        if rec.start.is_none() && at_arm && (self.capture_gate_met() || from_tick) {
+        // A state saved inside the seek arm's wait on the selector's seek
+        // (`LEGAIA_DIAG_GATE_SEEK_LEFT`, Gilium's arm 1) stands on a frame that
+        // holds still, so the replay's own wait on that arm is the state's
+        // instant: its fade's age is whatever the stage's drop froze it on, a
+        // pass or two short of the state's, and the gate on that age would open
+        // only past the whole seek.
+        let in_seek_wait = std::env::var_os("LEGAIA_DIAG_GATE_SEEK_LEFT").is_some()
+            && rec.arm.is_some_and(|(state, phase, _)| {
+                let w = &self.session.host.world;
+                w.cast_drive_blocks_frame()
+                    && (w.battle_ctx.action_state, w.casting.module_phase) == (state, phase)
+            });
+        if rec.start.is_none() && at_arm && (self.capture_gate_met() || from_tick || in_seek_wait) {
             use legaia_engine_audio::spu::VoiceBus;
             // The cue voices sounding at the gate. With
             // `LEGAIA_DIAG_AUDIO_WAV_FRESH=1` they leave the recording: they are
@@ -949,7 +962,7 @@ impl PlayWindowApp {
                 .get(usize::from(w.battle_ctx.active_actor))
                 .map(|a| &a.battle);
             rec.band.push(format!(
-                "{} {} {} {} {} {} {:02x} {:02x} {} {:02x?}",
+                "{} {} {} {} {} {} {:02x} {:02x} {} {:02x?} {:?} {} {} {:?}",
                 w.battle_ctx.action_state,
                 w.casting.module_phase,
                 w.battle_ctx.menu_open,
@@ -960,6 +973,10 @@ impl PlayWindowApp {
                 actor.map_or(0, |a| a.queued_anim),
                 actor.map_or(0, |a| a.strike_index),
                 actor.map(|a| a.params.iter().take(6).copied().collect::<Vec<u8>>()),
+                w.mode,
+                w.field_init_hold,
+                w.battle.frame_clock.step,
+                w.battle.victory.as_ref().map(|v| v.phase),
             ));
         }
         let pcm = &mut rec.pcm;

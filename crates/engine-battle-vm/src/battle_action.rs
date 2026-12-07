@@ -67,12 +67,13 @@ pub use magic::{
 mod summon;
 use summon::*;
 pub use summon::{
-    SIDEBAND_FIRST_SLOT_SEEK_VSYNCS, SIDEBAND_SLOT_READ_VSYNCS, SPELL_TRIGGER_SUMMON_MIN_ID,
-    SUMMON_CAST_EFFECT_ID, SUMMON_FADE_ID, SUMMON_FLASH_CUE, SUMMON_FLASH_IN, SUMMON_FLASH_OUT,
-    SUMMON_INVOKE_DRIVE_VSYNCS, SUMMON_INVOKE_SHORT_READ_SECTORS, SUMMON_INVOKE_SHORT_READ_VSYNCS,
-    SummonFadeTemplate, sideband_slot_count, sideband_token_vsyncs, sideband_token_vsyncs_on,
-    sideband_turn_seed_vsyncs, sideband_turn_slot_landed, summon_fade_template,
-    summon_invoke_drive_vsyncs,
+    SIDEBAND_FIRST_SLOT_SEEK_VSYNCS, SIDEBAND_SLOT_READ_VSYNCS, SIDEBAND_SLOT_SECTORS,
+    SPELL_TRIGGER_SUMMON_MIN_ID, SUMMON_CAST_EFFECT_ID, SUMMON_FADE_ID, SUMMON_FLASH_CUE,
+    SUMMON_FLASH_IN, SUMMON_FLASH_OUT, SUMMON_INVOKE_DRIVE_VSYNCS,
+    SUMMON_INVOKE_SHORT_READ_SECTORS, SUMMON_INVOKE_SHORT_READ_VSYNCS, SummonFadeTemplate,
+    sideband_slot_count, sideband_slot_lba, sideband_slot_read_milli, sideband_token_vsyncs,
+    sideband_token_vsyncs_on, sideband_turn_seed_vsyncs, sideband_turn_slot_landed,
+    summon_fade_template, summon_invoke_drive_vsyncs,
 };
 
 mod spirit;

@@ -1172,6 +1172,7 @@ impl World {
                     // the whole group streams again from its base slot.
                     st.slots_left =
                         legaia_engine_battle_vm::battle_action::sideband_slot_count(base);
+                    st.lba = legaia_engine_battle_vm::battle_action::sideband_slot_lba(base);
                 }
             } else {
                 // The transfer SM issues the read on the pass after the
@@ -1189,6 +1190,9 @@ impl World {
                             0
                         },
                         i + u64::from(st.seek),
+                        legaia_engine_battle_vm::battle_action::sideband_slot_read_milli(
+                            st.head, st.lba,
+                        ),
                     )
                 {
                     st.slots_left = st.slots_left.saturating_sub(1);
@@ -1197,6 +1201,8 @@ impl World {
                     st.issue = None;
                     // Only the first slot seeks in from the clip band.
                     st.seek = 0;
+                    st.lba += legaia_engine_battle_vm::battle_action::SIDEBAND_SLOT_SECTORS;
+                    st.head = st.head.map(|_| st.lba);
                 }
             }
         }
@@ -1224,10 +1230,15 @@ impl World {
             return;
         };
         let base = self.battle_ctx.summon_frame_idx;
-        let seek = if base & 0x80 != 0 {
-            self.casting
-                .sideband_first_seek_seat
-                .unwrap_or(ba::SIDEBAND_FIRST_SLOT_SEEK_VSYNCS)
+        // A film's own drive seat stands in for either timing's. The read
+        // `0x32` waited on was the cast's module, so the head stands there.
+        let seat = self.casting.sideband_first_seek_seat;
+        let head = (seat.is_none()
+            && self.toggles.battle_cd_timing
+                != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux)
+            .then_some(legaia_engine_battle_vm::battle_cd_drive::CAST_MODULE_LBA);
+        let seek = if base & 0x80 != 0 && head.is_none() {
+            seat.unwrap_or(ba::SIDEBAND_FIRST_SLOT_SEEK_VSYNCS)
         } else {
             0
         };
@@ -1239,6 +1250,8 @@ impl World {
                 starts: [Some(at), None],
                 summon: true,
                 seek,
+                head,
+                lba: ba::sideband_slot_lba(base),
                 issue_late: 0,
             },
         );
@@ -1595,6 +1608,8 @@ mod sideband_hold_tests {
                     starts: [Some(127), Some(125)],
                     summon,
                     seek: 0,
+                    head: None,
+                    lba: 0,
                     issue_late: 0,
                 },
             );
