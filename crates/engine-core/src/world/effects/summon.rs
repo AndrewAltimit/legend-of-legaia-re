@@ -99,7 +99,7 @@ impl World {
             self.casting.active_summon = Some(scene);
         }
         self.run_summon_part_stager_calls();
-        self.deal_late_seated_draw_rands();
+        self.deal_summon_draw_rands();
     }
 
     /// The op-`0x20` stager calls this frame's part tick queued, run on the

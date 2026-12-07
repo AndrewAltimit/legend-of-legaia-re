@@ -347,13 +347,6 @@ pub struct CastFxState {
     /// `0..=2` (the flash pair, the creature shown, the phase release), kept
     /// here from the part tick for the module's next tick, and the module
     /// ticks phase 5 has waited on the part's release.
-    /// How many of the summon scene's parts the frame's draw has dealt its
-    /// `rand()` words to (`World::deal_battle_draw_rands`): a part seated
-    /// behind the draw in the same battle frame is dealt as it is seated.
-    pub summon_parts_dealt: usize,
-    /// How many parts the summon scene held when its last part tick ended:
-    /// the parts behind it have not run their program yet.
-    pub summon_parts_ticked: usize,
     pub module_gizam_calls: Vec<u8>,
     /// The seats PROT 0966's stager sweeps hit on their caller's frame, kept
     /// for the module's next tick to report (the popups and cues come up a
@@ -770,8 +763,6 @@ impl CastFxState {
             module_stager_calls: Vec::new(),
             stager_arm_calls_run: 0,
             module_barra_counter: 0,
-            summon_parts_dealt: 0,
-            summon_parts_ticked: 0,
             module_gizam_calls: Vec::new(),
             module_esm_hits: Vec::new(),
             module_gizam_waited: 0,
