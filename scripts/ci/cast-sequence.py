@@ -1162,7 +1162,10 @@ def retail_step_track(out: Path, from_cast: bool = False) -> str:
         kept = rows_from_cast(rows, int(read_kv(out / "retail" / "done.txt").get("cast", "-1")))
         if len(kept) < len(rows):
             # The opening-frame rules below are the recording's first frame's.
-            return "".join(_step_row(f, l) for f, l, _ in row_frames(kept))
+            frames = row_frames(kept)
+            late = late_vsyncs(kept, frames)
+            return "".join(_step_row(f, l)[:-1] + (f" late={n}" if n else "") + "\n"
+                           for (f, l, _), n in zip(frames, late))
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     state_word = ram_u32(ram, RAND_SEED_VA) if ram else None
     return frame_step_rows(rows, state_word, state_key(ram) if ram else None)
@@ -1183,6 +1186,25 @@ def rows_from_cast(rows: list[dict], cast: int) -> list[dict]:
     else:
         at += 1
     return rows[at:]
+
+
+def late_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
+    """Vsyncs each frame's pass ran past its step while the side-band stage
+    (`c276`) was up, where a drive read is timed on them.
+
+    A pass starts on the row the frame driver's `rand()` moves the seed word,
+    the first such row past its frame's own first, and lasts to the next
+    pass's. Over the Seru set every pass under a read lasts its step but one:
+    `0x9C`'s at vsync `445` drains `1` and takes `2`."""
+    if not rows or "rand" not in rows[0] or "c276" not in rows[0]:
+        return [0] * len(frames)
+    moved = [int(b["vsync"]) for a, b in zip(rows, rows[1:]) if a["rand"] != b["rand"]]
+    starts = [next((v for v in moved if v > int(f["vsync"])), None) for f, _, _ in frames]
+    out = []
+    for (f, l, _), a, b in zip(frames, starts, starts[1:] + [None]):
+        timed = f["c276"] != "0" and a is not None and b is not None
+        out.append(max(0, b - a - int(l["step"])) if timed else 0)
+    return out
 
 
 # The BIOS `rand()` seed word.

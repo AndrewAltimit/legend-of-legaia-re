@@ -1148,6 +1148,8 @@ impl World {
     fn step_sideband_passes(&mut self, now: u64) {
         let xa_busy = self.audio.battle_xa_busy_frames != 0;
         let base = self.battle_ctx.summon_frame_idx;
+        let track = self.battle.retail_step_track.as_ref();
+        let late = track.map_or(0, |t| t.late_vsyncs());
         let Some(st) = self.casting.sideband_turn_passes.as_mut() else {
             return;
         };
@@ -1171,10 +1173,11 @@ impl World {
                 // `1` reads).
                 if st.issue.is_none() && now > st.request {
                     st.issue = Some(now);
+                    st.issue_late = late;
                 }
                 if let (Some(o), Some(i)) = (older, st.issue)
                     && legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(
-                        o,
+                        o + late.saturating_sub(st.issue_late),
                         i + u64::from(st.seek),
                     )
                 {
@@ -1226,6 +1229,7 @@ impl World {
                 starts: [Some(at), None],
                 summon: true,
                 seek,
+                issue_late: 0,
             },
         );
         self.casting.sideband_read_left = Some(1);

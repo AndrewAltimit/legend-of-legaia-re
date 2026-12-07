@@ -171,6 +171,7 @@ impl World {
                     starts: [Some(now), None],
                     summon: false,
                     seek: 0,
+                    issue_late: 0,
                 },
             );
             self.casting.sideband_read_left = Some(1);

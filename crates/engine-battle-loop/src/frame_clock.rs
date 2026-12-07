@@ -1733,12 +1733,20 @@ pub struct RetailStepTrack {
     /// step, so those passes neither spend the recording's frames nor run on
     /// them.
     armed: bool,
+    /// Vsyncs each frame's pass ran past its step, beside `frames`.
+    late: std::collections::BTreeMap<(u8, u8), Vec<u16>>,
+    /// The late vsyncs of every frame handed out ahead of the last one.
+    late_total: u64,
+    /// The last one's.
+    late_last: u16,
 }
 
 impl RetailStepTrack {
     /// Parse `state phase step [cost]` lines, one retail frame each, in film
     /// order. `cost` is the frame's time in hblanks as the pacer stored it
-    /// (`DAT_80084098`, `scripts/mednafen/drive-timeline.py`).
+    /// (`DAT_80084098`, `scripts/mednafen/drive-timeline.py`). A trailing
+    /// `late=n` says the frame's pass ran `n` vsyncs past its step
+    /// ([`Self::late_vsyncs`]).
     pub fn parse(text: &str) -> Self {
         let mut track = Self::default();
         let mut prev_step: Option<u8> = None;
@@ -1767,6 +1775,11 @@ impl RetailStepTrack {
                 .entry((state, phase))
                 .or_default()
                 .push((step.max(1), cost));
+            let late = line
+                .split_whitespace()
+                .find_map(|w| w.strip_prefix("late=")?.parse().ok())
+                .unwrap_or(0);
+            track.late.entry((state, phase)).or_default().push(late);
             prev_step = Some(step.max(1));
         }
         track
@@ -1798,6 +1811,13 @@ impl RetailStepTrack {
         let frames = self.frames.get(&(state, phase))?;
         let n = self.passes.entry((state, phase)).or_default();
         let frame = frames.get(*n).or(frames.last()).copied();
+        self.late_total += u64::from(self.late_last);
+        self.late_last = self
+            .late
+            .get(&(state, phase))
+            .and_then(|l| l.get(*n))
+            .copied()
+            .unwrap_or(0);
         *n += 1;
         self.last_key = Some((state, phase));
         self.last_cost = frame.and_then(|(_, c)| c);
@@ -1820,6 +1840,7 @@ impl RetailStepTrack {
         if let Some(n) = self.passes.get_mut(&last) {
             *n = n.saturating_sub(1);
         }
+        self.late_last = 0;
         self.next_step(state, phase)
     }
 
@@ -1831,6 +1852,15 @@ impl RetailStepTrack {
         self.passes.clear();
         self.armed = true;
         self.next_step(state, phase)
+    }
+
+    /// Vsyncs the recording's passes have run past their steps so far. A pass
+    /// here spans exactly its step, so a drive read that retail times on the
+    /// wall clock lands this many vsyncs sooner than the ticks say. The `0x9C`
+    /// recording has one, in the summon's last slot: a pass that drains `1`
+    /// and takes `2`.
+    pub fn late_vsyncs(&self) -> u64 {
+        self.late_total
     }
 
     /// Whether the film has begun.
@@ -1910,6 +1940,19 @@ impl RetailRandTrack {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A late pass counts once the pass behind it opens, and a rekeyed pass
+    /// hands its own back.
+    #[test]
+    fn a_step_track_counts_the_passes_that_ran_late() {
+        let mut t = RetailStepTrack::parse("53 2 1\n53 2 1 late=1\n53 2 2\n53 3 2\n");
+        assert_eq!(t.arm(53, 2), Some(1));
+        assert_eq!((t.next_step(53, 2), t.late_vsyncs()), (Some(1), 0));
+        assert_eq!((t.next_step(53, 2), t.late_vsyncs()), (Some(2), 1));
+        let mut t = RetailStepTrack::parse("53 2 1 late=1\n53 3 2\n53 3 2\n");
+        t.arm(53, 2);
+        assert_eq!((t.rekey_last(53, 3), t.late_vsyncs()), (Some(2), 0));
+    }
 
     /// The intro's completion frame reads retail's first sweep step on the
     /// three filmed openings: a walked random fight's tile shatter with the
