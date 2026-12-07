@@ -313,6 +313,7 @@ fn the_action_framings_are_retails() {
             solo: solo != 0,
             scripted: flag_287 != 0,
             results_word: staged != 0,
+            group: None,
         };
         cam.set_camera_option(option);
         cam.set_frame_step(frame_step);
@@ -630,7 +631,8 @@ fn the_prologue_and_the_quiet_cases_are_retails() {
         let (slot, case) = match pick {
             0 => (rng.below(7), 2),
             1 => (rng.below(7), 4 + rng.below(2)),
-            // Selectors `8` / `9` are case 9's group aim, which no caller hands it.
+            // Selectors `8` / `9` take the group arm, held in
+            // `the_group_framing_is_retails`.
             2 => (10 + rng.below(0xF6), 6 + rng.below(4)),
             _ => (rng.below(3), [0u32, 1, 3, 9][rng.below(4) as usize]),
         };
@@ -737,4 +739,111 @@ fn the_prologue_and_the_quiet_cases_are_retails() {
         failures[..failures.len().min(16)].join("\n")
     );
     assert!(hits.iter().all(|&h| h > 10_000), "{hits:?}");
+}
+
+/// A group code on cases 6..9: the Item band's all-target framing, with
+/// `FUN_801DCEAC` run for real over the seats.
+#[test]
+fn the_group_framing_is_retails() {
+    differential!(prot(898, FRAMING));
+    use legaia_engine_battle_vm::battle_cam_script::GroupFraming;
+    use legaia_engine_battle_vm::battle_target_group::{GroupSlot, target_group_aim};
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &disc.read_entry(898).expect("PROT 0898"));
+    cpu.mem.wr32(CTX_PTR, CTX);
+    cpu.stub(ART_TAIL, 0);
+    let shots: Rc<RefCell<Vec<Tween>>> = Rc::default();
+    {
+        let shots = shots.clone();
+        cpu.hook(TWEEN, move |r, m| {
+            let trio = |m: &mut psx_retail_exec::Memory, a: u32| {
+                [m.rd16(a) as i16, m.rd16(a + 2) as i16, m.rd16(a + 4) as i16]
+            };
+            let t = (
+                trio(m, r.r[A0]),
+                trio(m, r.r[A1]),
+                trio(m, r.r[A2]),
+                r.r[A3],
+            );
+            shots.borrow_mut().push(t);
+        });
+    }
+    for seat in 0..8 {
+        cpu.mem.wr32(ACTORS + seat * 4, actor(seat));
+        cpu.mem.wr32(actor(seat) + 0x22C, node(seat));
+    }
+    let mut rng = Rng(0x4752_4F55);
+    let mut compared = [0u32; 2];
+    for round in 0..40_000 {
+        let code = 8 + rng.below(2);
+        let case = 6 + rng.below(4);
+        let acting = rng.below(3);
+        cpu.mem.wr8(CTX + 0x13, acting as u8);
+        cpu.mem.wr8(FRAME_STEP, 1 + rng.below(4) as u8);
+        let mut facing = 0u16;
+        let mut slots = [GroupSlot {
+            live: false,
+            x: 0,
+            z: 0,
+        }; 8];
+        for s in 0..8u32 {
+            let live = rng.below(4) != 0;
+            let (x, z) = (s16(&mut rng, 0x900), s16(&mut rng, 0x900));
+            let f = rng.next() as u16;
+            let a = actor(s);
+            cpu.mem.wr16(a + 0x34, x as u16);
+            cpu.mem.wr16(a + 0x38, z as u16);
+            cpu.mem.wr16(a + 0x46, f);
+            cpu.mem.wr8(a + 0x1DD, code as u8);
+            cpu.mem.wr32(a + 4, if live { 0x2008_0200 } else { 0 });
+            if s < 3 {
+                cpu.mem.wr8(CHAR_IDS + s, u8::from(live));
+            }
+            if s == acting {
+                facing = f;
+            }
+            slots[s as usize] = GroupSlot { live, x, z };
+        }
+        // An empty row divides by its own count in retail.
+        let Some(aim) = target_group_aim(code as u8, &slots) else {
+            continue;
+        };
+        shots.borrow_mut().clear();
+        assert_eq!(cpu.call(FRAMING, &[code, case]), Stop::Returned, "{round}");
+        let (rot, tr, focus, dur) = *shots.borrow().first().expect("a shot");
+        let action = ActionFraming {
+            group: Some(GroupFraming {
+                centre: [aim.centroid_x.wrapping_neg(), aim.centroid_z.wrapping_neg()],
+                extent: aim.extent,
+            }),
+            ..ActionFraming::default()
+        };
+        let mut cam = BattleCamera::new(BattleCamPhase::Action, 0);
+        cam.set_actor(BattleCamActor {
+            facing: i32::from(facing as i16),
+            world: [0.0; 3],
+            height: None,
+        });
+        cam.set_action_framing(action);
+        let (pose, raw) = cam.framing_case_pose(6).expect("case 6");
+        let want = (
+            rot.map(|a| i32::from(a as u16 & 0xFFF)),
+            [i32::from(tr[0]), i32::from(tr[1]), i32::from(tr[2])],
+            [-i32::from(focus[0]), -i32::from(focus[2])],
+            dur,
+        );
+        let got = (
+            [pose.pitch as i32, pose.yaw as i32, pose.roll as i32],
+            [pose.tr[0] as i32, pose.tr[1] as i32, raw],
+            [pose.focus[0] as i32, pose.focus[2] as i32],
+            action.tween_frames(),
+        );
+        assert_eq!(want, got, "round {round} code {code} case {case}");
+        compared[code as usize - 8] += 1;
+    }
+    assert!(compared.iter().all(|&n| n > 10_000), "{compared:?}");
 }
