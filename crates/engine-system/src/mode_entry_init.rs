@@ -1482,7 +1482,8 @@ impl LaunchFade {
 mod tests {
     use super::*;
 
-    /// The credits chain holds in every mode; an ordinary door only with the
+    /// The credits chain holds in every mode, its committing tick the first
+    /// of the mode's 130 vsyncs; an ordinary door only with the
     /// port's load-hold skip off, longer when its init reloads the track.
     #[test]
     fn a_door_holds_for_its_field_init_only_in_the_retail_mode() {
