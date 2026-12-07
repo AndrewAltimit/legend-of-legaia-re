@@ -200,8 +200,8 @@ pub struct HeldBox {
     /// The press stored state `9`: the pager collapses the box and rests
     /// before the next one loads
     /// ([`legaia_engine_dialog::dialog_window::PagerRest`]). A page's press
-    /// stores `9` for every post-page byte but `0x24` (state `3`) and `0x25`
-    /// (state `0`) ([`Self::after_press`]); a picker's commit stores `9` for
+    /// stores `9` for every post-page byte but `0x24` (state `3`), `0x25`
+    /// (state `0`) and `0x4C FF` (state `6`) ([`Self::after_press`]); a picker's commit stores `9` for
     /// a `0x48` continuation only ([`Self::after_picker_commit`]).
     pub collapses: bool,
 }
@@ -225,11 +225,16 @@ impl HeldBox {
     /// byte (`open + n*2 + 1`). Retail compares the raw byte against `0x24`
     /// (`lbu`, `li v0,0x24`, `bne` at `0x801D9554..0x801D955C` for a picker;
     /// the post-page dispatch reads `& 0x7F`).
+    ///
+    /// A `4C FF` stores `6` (`0x801D901C..0x801D9040`), whose idle `7` clears
+    /// the rows and neither collapses nor rests: the next line types on the
+    /// second call, in the box still up (`jouind` `P2[4]`, `bubu2` `P2[2]`).
     pub fn after_press(panel: &OwnedDialogPanel, dispatch_byte: Option<u8>) -> Self {
+        let keeps_box = dispatch_byte == Some(0x4C) && panel.bytes.get(panel.pc + 1) == Some(&0xFF);
         Self {
             panel: panel.held_after_press(),
             until_next_line: dispatch_byte == Some(0x24),
-            collapses: !matches!(dispatch_byte, Some(0x24 | 0x25)),
+            collapses: !keeps_box && !matches!(dispatch_byte, Some(0x24 | 0x25)),
         }
     }
 
@@ -677,5 +682,26 @@ mod tests {
             "raw, not masked"
         );
         assert_eq!(talk_dispatch(&b, 99), TalkDispatch::EndParked(99));
+    }
+
+    /// State `0x19` stores `9` for a `0x48` and for an op byte, `6` for
+    /// `4C FF`: only the first two take the box down.
+    #[test]
+    fn a_4c_ff_behind_a_page_leaves_the_box_up() {
+        let held = |tail: &[u8]| {
+            let mut b = vec![0x1F, b'A', 0x00];
+            b.extend_from_slice(tail);
+            let mut panel = OwnedDialogPanel::at_segment(Arc::new(b), 0);
+            for _ in 0..200 {
+                panel.tick();
+            }
+            panel.pc = 3;
+            HeldBox::after_press(&panel, Some(tail[0] & 0x7F))
+        };
+        assert!(held(&[0x48, 0x21]).collapses);
+        assert!(held(&[0x4C, 0x10]).collapses);
+        assert!(!held(&[0x4C, 0xFF]).collapses);
+        assert!(!held(&[0x24, 0x21]).collapses);
+        assert!(!held(&[0x4C, 0xFF]).until_next_line, "its rows clear");
     }
 }

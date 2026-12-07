@@ -1449,7 +1449,11 @@ impl World {
             if panel.is_done() {
                 closed = true;
             } else if panel.is_waiting_for_input() {
-                panel.advance_page();
+                if frame_pad {
+                    panel.advance_page_in_call(self.clock.frame_step);
+                } else {
+                    panel.advance_page();
+                }
                 closed = panel.is_done();
             } else if !panel.opening_call_now() {
                 panel.confirm_while_typing();
@@ -1574,7 +1578,11 @@ impl World {
                 // Multi-page conversation: turn the page in place (the
                 // timeline stays parked on the segment until the last
                 // page is dismissed).
-                panel.advance_page();
+                if frame_pad {
+                    panel.advance_page_in_call(self.clock.frame_step);
+                } else {
+                    panel.advance_page();
+                }
                 if panel.is_done() {
                     tl.pc = panel.pc;
                     let held = HeldBox::after_press(panel, post_page_byte(panel));
