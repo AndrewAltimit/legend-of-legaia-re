@@ -1974,6 +1974,14 @@ div.play-vis-head { cursor: default; }
     return loadDisc(new File([patched], file.name || 'disc.bin'));
   }
 
+  /* The engine is a few megabytes of wasm, and a disc picked on a first visit
+   * waited for all of it. Reaching for the picker starts the download: it runs
+   * while the player is in the file dialog. Nobody who only reads the page
+   * pays for it. */
+  for (const type of ['pointerdown', 'focus', 'click']) {
+    fileInput.addEventListener(type, () => { if (!wasm) LegaiaWasm.load().catch(() => {}); }, { once: true });
+  }
+
   async function loadDisc(file) {
     statusEl.textContent = 'Loading the engine…';
     const prog = LoadProgress.create(statusEl);
@@ -1993,8 +2001,9 @@ div.play-vis-head { cursor: default; }
         if (problem) throw Object.assign(new Error(problem), { discProblem: true });
       };
       disc = window.__playDisc = await LegaiaPlayDisc.open(file, prog, `Reading ${file.name}`, checkFile);
-      prog.indeterminate('Starting the engine…');
+      prog.indeterminate(wasm ? 'Starting the engine…' : 'Downloading the engine (a few megabytes, the first visit only)…');
       await checkFile();
+      prog.indeterminate('Starting the engine…');
       runtime = new wasm.LegaiaRuntime();
       prog.indeterminate('Walking ISO9660 + parsing PROT.DAT…');
       await prog.paint();   /* the parse below blocks the main thread */
