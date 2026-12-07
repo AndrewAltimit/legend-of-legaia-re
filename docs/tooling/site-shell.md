@@ -11,8 +11,8 @@ later rule, and a case fold that covers one operand instead of the string.
 
 | Piece | Class | What it navigates |
 |---|---|---|
-| Top bar | `.topbar` | Brand, zone tabs (Explore / Docs), search, disc chip, theme toggle, GitHub. |
-| Icon rail | `.rail` | The five top-level areas: Home, Play, Mods, Browse, Docs. |
+| Top bar | `.topbar` | Brand, zone tabs (Explore / Guides / Technical docs), search, disc chip, theme toggle, GitHub. |
+| Icon rail | `.rail` | The six top-level areas: Home, Play, Mods, Browse, Guides, Docs. |
 | Sidebar | `.sidebar` | The page list *within* the current zone. |
 | TOC rail | `.toc-rail` | Headings of the current docs page. |
 
@@ -20,10 +20,26 @@ The rail and the sidebar are **different destination sets**. The rail crosses
 zones; the sidebar lists pages inside one. Neither is a subset of the other, so
 hiding one and keeping the other is not a safe simplification on its own.
 
+## The three zones
+
+| Zone | Holds | Landing page |
+|---|---|---|
+| Explore | The interactive pages: the port, the viewers, the patcher, the game tables. | `index.html` |
+| Guides | Using the tools, mods, expansion packs, the game's glitches and secrets, and the porting method for a general reader. | `guides/index.html` |
+| Technical docs | The reverse engineering and the port's internals: subsystems, formats, instruments, reference. | `architecture.html` |
+
+A page's zone is the `NAV` section that lists it (`READING_ZONES`), never its
+URL, so a page can change zone without its address changing. `tooling/` serves
+both reading zones: the how-to pages (extraction, the randomizer, language
+packs) and the "Beyond Legaia" method pages are guides, the instruments are
+technical docs. Place a new page by its reader: someone using a tool or curious
+about the game gets a guide; someone asking how the bytes or the code work gets
+a technical doc. Both reading zones share one page layout, `.zone-docs`.
+
 ## The sidebar's page list
 
-`NAV` in `layout.js` is the single source of truth for page order, the docs
-sidebar, prev / next and the explore sidebar's groups. A page exists for the
+`NAV` in `layout.js` is the single source of truth for page order, the reading
+zones' sidebars, prev / next and the explore sidebar's groups. A page exists for the
 shell only when it has a `NAV` entry, and exists at all only when `_gen.py`
 writes it - a new page needs both. `check-site-links.py` holds the two tables
 to each other: a `PAGES` row with no `NAV` key is an orphan (the sidebar,
@@ -33,7 +49,7 @@ HTML, so the page-link scan alone cannot see them.
 
 Three fields shape what a reader sees:
 
-- **`label` is a key, `title` is the text.** `label` keys `DOCS_SECTIONS`, the
+- **`label` is a key, `title` is the text.** `label` keys `READING_ZONES`, the
   persisted collapse state and the search index, so it never changes; `title`
   is the reader-facing name (`subsystems` reads "How the game works").
 - **`{ heading: '...' }` rows are group subheads.** They render as
@@ -45,8 +61,8 @@ Three fields shape what a reader sees:
   (`.sidebar-group-items`), so a grouped section reads as a tree.
 - **Long sections open collapsed.** `COLLAPSED_BY_DEFAULT` names the reference
   sections; one opens when it holds the current page or the reader opened it
-  before. Five of them expanded at once is a 150-row list that buries the two
-  short sections a newcomer wants.
+  before. All of them expanded at once is a list that buries the short section a
+  newcomer wants. The guides' sections are short and open.
 
 Every long section is grouped, and the groups are not the sidebar's alone: a
 section's index page (`site/_content/<section>/index.html`) presents its cards
@@ -63,7 +79,7 @@ explore counterpart of a `{ heading }` row.
 Two things the shell derives from `NAV` instead of trusting the page:
 
 - **The breadcrumb.** Each page's hand-written `.breadcrumb` is the no-JS
-  fallback; `syncBreadcrumb()` rewrites it on docs pages as Home, the section
+  fallback; `syncBreadcrumb()` rewrites it as Home, the zone, the section
   (linked to its index when it has one), any series index or indented parent
   above the page, then the page's own sidebar label. Hand-written trails had
   drifted - some linked their section, some did not, and leaves kept the
@@ -155,12 +171,10 @@ Three of these carry a rule their class name does not state:
   390px, the width the alternate exists for. A table takes the class on the
   `<table>` itself, and the rule hides the `.table-wrap` the shell puts
   around it.
-- **The breadcrumb follows the path, not the sidebar.** `syncBreadcrumb()`
-  rebuilds each docs page's trail from `NAV`. The sidebar may file a page
-  under a section other than its directory's (the method pages under
-  `tooling/` are listed with the write-ups); the section crumb is the one
-  whose index page is `<directory>/index`, so it agrees with the URL and
-  with the fragment's own no-JS breadcrumb.
+- **The breadcrumb follows the sidebar, not the path.** `syncBreadcrumb()`
+  rebuilds each reading page's trail from `NAV`. A directory can serve two
+  zones, so a trail built from the URL would lead a reader out of the zone they
+  are in; the fragment's own no-JS breadcrumb still names the directory.
 
 ### What the generator and the shell add to a doc page
 
@@ -238,17 +252,17 @@ Three widths, each dropping one piece:
 - **≤880px** - the icon rail goes and the sidebar becomes an off-canvas
   drawer. Content takes the full width. A hamburger appears in the top bar,
   `.sidebar-overlay` scrims the page, and the drawer opens on `.sidebar.open`.
-- **≤620px / ≤420px** - the top bar sheds the zone tabs and the GitHub link
-  (both live in the drawer), then collapses the disc chip to its status dot.
+- **≤800px / ≤620px / ≤420px** - the top bar sheds the zone tabs, then the
+  GitHub link (both live in the drawer), then collapses the disc chip to its status dot.
 
 ### The rail's destinations do not disappear with the rail
 
-`buildZoneShortcuts()` renders the rail's five entries a second time as
+`buildZoneShortcuts()` renders the rail's six entries a second time as
 `.sidebar-zones` at the top of the drawer. The strip is built on every page and
 hidden by CSS wherever the rail itself is visible, so exactly one of the two is
 on screen at any width. Without it, a phone on a docs page could reach Home
 only through the brand mark and could not reach Play, Mods or Browse at all -
-the docs sidebar deliberately omits them (`DOCS_SECTIONS` excludes the explore
+the reading sidebars deliberately omit them (`READING_ZONES` excludes the explore
 section, and the `home` key is skipped from the tree).
 
 The strip sits outside the drawer's scroller. Everything below it is wrapped in
@@ -304,7 +318,7 @@ drawing under a notch.
 The rail and the drawer are `position: fixed`, so nothing the page does brings
 back a part of them that falls outside the screen. Each therefore scrolls what
 it holds: the drawer through `.sidebar-list`, the rail through its own
-`overflow-y: auto`. The rail's five entries need 320px under the bar, and a
+`overflow-y: auto`. The rail's six entries need 320px under the bar, and a
 phone on its side is wide enough to get the rail (a 915px viewport is above the
 drawer breakpoint) without being that tall; a rail that does not scroll leaves
 Docs below the screen there, with no way to reach it.

@@ -2387,7 +2387,8 @@
     "engine-menu-runtime",
     "engine-screens",
     "engine-session",
-    "engine-shell"
+    "engine-shell",
+    "parity"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-run-rules/README.md"
   },
@@ -2930,6 +2931,7 @@
     "engine-shell",
     "engine-title",
     "engine-world-views",
+    "explorer",
     "mod-sdk",
     "parity",
     "render-kernels",
@@ -3246,6 +3248,7 @@
     "disc-audit",
     "engine-audio",
     "engine-scene",
+    "engine-system",
     "extract",
     "font",
     "game-tables",
@@ -3282,6 +3285,7 @@
     "launch",
     "library",
     "media",
+    "music",
     "player",
     "raster",
     "scene_vram",
@@ -3408,6 +3412,7 @@
     "sfx_table",
     "spell_anim_pairs",
     "spell_names",
+    "starting_level",
     "steal_table",
     "str_fmv_table",
     "victory_pose",
@@ -3893,6 +3898,7 @@
     "engine-minigames",
     "engine-mode",
     "engine-motion-vm",
+    "engine-run-rules",
     "engine-save-state",
     "engine-scene",
     "engine-scene-host",
@@ -4203,7 +4209,9 @@
     "items",
     "monsters",
     "rng",
-    "sites"
+    "sites",
+    "starting",
+    "tables"
    ],
    "band": "libraries",
    "track": "patcher",
