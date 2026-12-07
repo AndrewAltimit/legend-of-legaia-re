@@ -218,6 +218,22 @@ pub fn physical_seek_cycles(from: u32, to: u32) -> u64 {
     }
 }
 
+/// Where the head stands as the Muscle Dome hub raises its ROUND card: the end
+/// of the battle's pre-stage reads in `PROT.DAT` (`minigame_muscle_dome`).
+pub const DOME_PRESTAGE_LBA: u32 = 28_690;
+
+/// Cycles the drive takes to reach the ROUND card's line (clip `0x1F`) past a
+/// start on a parked head. The pre-stage's last act parks the head on `XA1`
+/// about four vsyncs ahead of the line, the line's own `CdlSetloc` waits that
+/// seek out, and the sled then runs to `XA32`. Frame-stepped,
+/// `minigame_muscle_dome` seeks `59449` on vsync `97`, raises the line on
+/// `101`, seeks `133697` on `121` and is heard on `164`.
+pub fn dome_round_line_cycles() -> u64 {
+    const AHEAD: u64 = 4 * CPU_HZ / 60;
+    let (xa1, line) = (XA_FILE_LBA[0], XA_FILE_LBA[0x1F]);
+    physical_seek_cycles(DOME_PRESTAGE_LBA, xa1) - AHEAD + physical_seek_cycles(xa1, line)
+}
+
 /// CPU cycles a sector takes at double speed.
 pub const SECTOR_CYCLES: u64 = CPU_HZ / 150;
 

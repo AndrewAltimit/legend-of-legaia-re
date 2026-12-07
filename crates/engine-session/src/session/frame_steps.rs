@@ -491,6 +491,11 @@ impl<S: AudioSink> BootSession<S> {
         };
         bgm.set_cd_reverb(cd_reverb);
         if let Some(c) = frame.xa {
+            if c.is_round_card() {
+                bgm.set_xa_start_lead(
+                    legaia_engine_battle_vm::battle_cd_drive::dome_round_line_cycles(),
+                );
+            }
             let fired = bgm
                 .play_xa_clip(
                     u32::from(c.clip),

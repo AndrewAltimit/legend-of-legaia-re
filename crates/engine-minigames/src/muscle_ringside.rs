@@ -99,6 +99,14 @@ impl From<HubXaCue> for legaia_engine_system::sound_state::XaVoiceClip {
     }
 }
 
+impl HubXaCue {
+    /// The ROUND card's line ([`ROUND_CARD_XA_CLIP`]), which the drive reaches
+    /// from the battle pre-stage's reads.
+    pub fn is_round_card(&self) -> bool {
+        self.clip == ROUND_CARD_XA_CLIP
+    }
+}
+
 /// The intro strip's announcer line: arm `0`'s first tick,
 /// `FUN_8003D53C(0x1E, 0xB, 0xA9)` (`0x801CF918..0x801CF928`).
 pub const FIRST_VISIT_INTRO_XA: HubXaCue = HubXaCue {
