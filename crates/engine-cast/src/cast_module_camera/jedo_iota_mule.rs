@@ -568,16 +568,31 @@ pub fn mule_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) ->
         st.countdown.0 += add;
         false
     };
+    /// The word is free until arm 3, so arms 0..2 keep the cut's place in it.
+    const CUT_ARMED: i32 = -1;
+    const CUT_LANDING: i32 = -2;
     let a = st.ramp;
     let at = [0, 0, a];
     let creature = st.creature.unwrap_or_default();
     match phase {
         0 => {
             st.ramp = 0;
+            st.countdown.0 = CUT_ARMED;
             cut([0, 0], [0, 0x500, 0x800], [0; 3], 1)
         }
         1 | 2 => {
-            if seats.band_timer != 0 {
+            // Arm 0's one-frame cut lands behind arm 1's first pass and
+            // stores the origin over that pass's push: the `0x9B` recording's
+            // anchor still reads `0` with the band timer at `119`, and `-4`
+            // at `118`.
+            if st.opens_pass || st.frame_step <= 1 {
+                st.countdown.0 = match st.countdown.0 {
+                    CUT_ARMED => CUT_LANDING,
+                    _ => 0,
+                };
+            }
+            let pushes = seats.band_timer != 0 && st.countdown.0 != CUT_LANDING;
+            if pushes {
                 st.ramp += P / 2;
             }
             // Arm 1 returns busy while the side-band applier stage
@@ -593,7 +608,7 @@ pub fn mule_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) ->
             // the tick that hands arm 1 over pushes it for the ticks of its
             // pass still owed. Arm 2 leaves only on a spent word, which
             // pushes nothing.
-            if phase == 1 && !hold && seats.band_timer != 0 {
+            if phase == 1 && !hold && pushes {
                 st.ramp += (P / 2) * i32::from(st.countdown.1);
             }
             anchored(st.ramp, hold)
