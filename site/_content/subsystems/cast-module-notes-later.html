@@ -47,6 +47,7 @@
 
   <h4 id="arms-0x11-to-0x13-the-beam-of-light">Arms <code>0x11</code> to <code>0x13</code>: the beam of light</h4>
   <p>The blast lands as a horizontal beam of light: four full-width <code>0x3B</code> <code>POLY_G4</code> drawn inline by the tick (<code>0x801F7E74..0x801F8548</code>). There is a white core line at <code>y = 0x70</code> with a green-tinted band above and below it and a yellow one either side. All four are under ABR 1 (a <code>SetDrawMode</code> of tpage <code>0x3F</code> linked after them at the same entry, the framing depth <code>ctx[+0x6D0] &gt;&gt; 3</code>).</p>
+  <p>That entry puts the victim in front of the light: it stands nearer than the framing depth and draws after the bands, a dark figure in the glow. The port tests the bands at the same depth.</p>
   <ol class="seq">
     <li>Arm <code>0x11</code> draws them once at rest, on the pass its <code>ctx[+0x6D8]</code> drain runs out.</li>
     <li>Arms <code>0x12</code> and <code>0x13</code> grow that word by <code>rate * speed</code> a pass and draw them every pass, spread by <code>(i16)ctx[+0x6D8] / 24</code> rows, until the word passes <code>192 * speed</code> (<code>capture</code>: arm <code>0x12</code> 35 vsyncs, <code>0x13</code> 160).</li>

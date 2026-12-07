@@ -274,9 +274,14 @@ pub fn compose_screen_prims(
             under.extend(legaia_render_kernels::cast_swordie::swordie_split_prims(&p));
         }
     }
-    // PROT 0916's light bands (additive, at the framing depth in retail).
+    // PROT 0916's light bands, additive at the framing depth's entry.
     if let Some(s) = world.aluru_band_draw() {
-        under.extend(legaia_render_kernels::cast_aluru::aluru_band_prims(s));
+        use legaia_render_kernels::cast_aluru::{aluru_band_entry, aluru_band_prims_linked};
+        under.extend(aluru_band_prims_linked(
+            s,
+            aluru_band_entry(world.battle.camera_frame_height),
+            crate::battle_fx::battle_link_depth,
+        ));
     }
     // The world's one live full-screen fade, split at the text layer by its
     // ordering-table id: the summon band's flashes (id `1`) under the HUD,
