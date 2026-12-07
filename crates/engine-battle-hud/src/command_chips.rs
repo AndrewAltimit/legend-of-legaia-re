@@ -322,7 +322,7 @@ pub fn battle_commit_log(world: &legaia_engine_core::world::World) -> Vec<Commit
                     _ => slot_target(*target_row, *target_slot),
                 };
                 (
-                    spell_log_name(world, *spell_id),
+                    crate::chrome::spell_tab_label(world, *spell_id).unwrap_or_default(),
                     log::RECORD_COMMIT_NAME,
                     target,
                 )
@@ -414,22 +414,6 @@ pub fn battle_commit_log(world: &legaia_engine_core::world::World) -> Vec<Commit
         }
     }
     rows
-}
-
-/// A spell's name as the commit log stages it into record `0x3B`: the
-/// spell table's name (`0x800754C8 + 12 * id`, `+8`), and for an id of
-/// `0x65` or more the first entry's (`slti v0,a1,0x65` at `0x801D42FC`,
-/// `lw v1,0x54d0(v1)` at `0x801D4310`).
-///
-/// PORT: FUN_801D388C (`0x801D42F0..0x801D4348`)
-fn spell_log_name(world: &legaia_engine_core::world::World, spell_id: u8) -> String {
-    let id = if spell_id >= 0x65 { 0 } else { spell_id };
-    world
-        .tables
-        .spell_catalog
-        .get(id)
-        .map(|d| d.name.clone())
-        .unwrap_or_default()
 }
 
 /// The combo cluster style the action in flight draws its hits in, or
