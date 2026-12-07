@@ -429,9 +429,13 @@ impl PauseItemsSession {
 
     /// A use just committed, with the session still holding its outcome: the
     /// host applies it and resumes on a rebuilt session
-    /// ([`Self::resume_use`]). The special routes finish on their own terms.
+    /// ([`Self::resume_use`]). An open special route finishes on its own
+    /// terms; one that went back to the list (a cancel, an Incense) stays
+    /// readable and has no say in the next use.
     pub fn use_committed(&self) -> Option<u8> {
-        if !matches!(self.inner.state, InventoryUseState::Done(_)) || self.special_use.is_some() {
+        if !matches!(self.inner.state, InventoryUseState::Done(_))
+            || self.focus == PauseItemsFocus::SpecialRoute
+        {
             return None;
         }
         self.inner.used_slot.or_else(|| {

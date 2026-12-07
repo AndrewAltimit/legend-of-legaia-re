@@ -913,6 +913,45 @@ fn a_use_leaves_the_items_screen_up() {
     assert!(items.target_select(), "Vahn is still short of HP");
 }
 
+/// The same after an Incense confirm was opened and turned down on the way:
+/// the finished route stays readable, and read as a live one it ended the
+/// screen on the next item's use.
+#[test]
+fn a_use_after_a_declined_incense_leaves_the_items_screen_up() {
+    let mut w = fresh_world();
+    w.party.inventory.clear();
+    w.party.inventory.insert(0x77, 3);
+    w.party.inventory.insert(0x8A, 3);
+    {
+        let m = &mut w.party.roster.members[0];
+        let mut h = m.hp_mp_sp();
+        h.hp_max = 1000;
+        h.hp_cur = 1;
+        m.set_hp_mp_sp(h);
+    }
+    let mut s = build(FieldMenuRow::Items, &w);
+    let (cross, circle) = (PadButton::Cross.mask(), PadButton::Circle.mask());
+    let (up, down) = (PadButton::Up.mask(), PadButton::Down.mask());
+    for pad in [cross, down, cross] {
+        let _ = tick_open_subsession(&mut s, pad, None, &mut w);
+    }
+    let FieldMenuSubsession::Items(items) = &s else {
+        panic!("Items");
+    };
+    assert!(items.special_use().is_some(), "the Incense confirm opened");
+    for pad in [circle, up, cross] {
+        let _ = tick_open_subsession(&mut s, pad, None, &mut w);
+    }
+    let FieldMenuSubsession::Items(items) = &s else {
+        panic!("Items");
+    };
+    assert!(items.target_select(), "the target panel opened");
+    let _ = tick_open_subsession(&mut s, cross, None, &mut w);
+    assert!(!s.is_done(), "the screen outlives the use");
+    assert_eq!(w.party.inventory.get(&0x77).copied(), Some(2));
+    assert_eq!(w.party.inventory.get(&0x8A).copied(), Some(3));
+}
+
 /// The target step's confirm sounds the apply screen's own cue: `0x25` as
 /// the heal lands (`FUN_801D8308`, `0x801D84B8`), `0x23` on a member the
 /// validator turns down (`0x801D8480`). Every other edge keeps the pickers'
