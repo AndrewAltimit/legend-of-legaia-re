@@ -4910,6 +4910,11 @@ best lag. `mix_within` is the share of seconds within `2.5` dB and `mix_lag` the
 A battle end is read from its score's ramp on, because a replay stands anywhere in the fight's score. What the
 two returns keep is the fight's own clock: their fields open `0.6` and `0.85` s ahead of mednafen's.
 
+The Gimard replay also plays one cue retail does not, `0x24B` on the first field frames. It is the replay's: `town0b` `P1[7]`
+calls out (`36 00 80 4B 02`), commits the fight (`3E 00 02`) and then parks its actor off the map (`23 7F 7F`), and a state
+taken inside the fight holds no such record to resume, so the Gimard still stands by the player and speaks again. A fight
+walked into plays the cue once, ahead of it (`town0b_battle_softlock.rs`, `the_gimard_is_gone_and_silent_after_its_fight`).
+
 <a id="the-round-cards-line-waits-for-the-sled"></a>
 **The ROUND card's line waits for the sled.** The Muscle Dome hub raises the line
 (`FUN_8003D53C(0x1F, round, 0x54)` at `0x801CFF6C`) as the battle's pre-stage ends, and the pre-stage's last act parks
