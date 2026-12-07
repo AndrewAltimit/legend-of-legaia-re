@@ -247,6 +247,9 @@ def run_retail(a, out: Path) -> bool:
             env["LEGAIA_CAST_QUEUE"] = a.cast_queue
     if a.physical:
         env["LEGAIA_PHYSICAL"] = "1"
+        # A Miracle Art plays its whole queue inside the strike loop 0x1E,
+        # past the probe's default bound for a parked cast.
+        env.setdefault("LEGAIA_PARK", "2400")
     if a.run_away:
         env["LEGAIA_RUN_AWAY"] = "1"
     if a.battle_end:

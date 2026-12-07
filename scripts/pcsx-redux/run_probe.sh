@@ -210,6 +210,7 @@ if [[ -n "$LEGAIA_SCENARIO" ]]; then
     # pcsx_redux_sstate path, so probes don't break when a slot is overwritten.
     # The library is gitignored, so a git worktree finds it in the main
     # checkout (the common dir's parent) when it has none of its own.
+    # LEGAIA_FILM_LIBRARY names a library of fresh captures to look in first.
     MAIN_ROOT="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
     MAIN_ROOT="${MAIN_ROOT%/.git}"
     resolved="$(python3 - "$MANIFEST" "$LEGAIA_SCENARIO" "$REPO_ROOT" "${MAIN_ROOT:-$REPO_ROOT}" <<'PY'
@@ -222,9 +223,11 @@ for s in data.get("scenarios", []):
     if s.get("label") == label:
         fp = s.get("backup_fingerprint")
         if fp:
-            for root in roots:
-                hits = sorted(glob.glob(os.path.join(
-                    root, "saves", "library", "pcsx-redux", fp + "*")))
+            libs = [os.path.join(root, "saves", "library") for root in roots]
+            if os.environ.get("LEGAIA_FILM_LIBRARY"):
+                libs.insert(0, os.environ["LEGAIA_FILM_LIBRARY"])
+            for lib in libs:
+                hits = sorted(glob.glob(os.path.join(lib, "pcsx-redux", fp + "*")))
                 if hits:
                     print(hits[0])
                     sys.exit(0)

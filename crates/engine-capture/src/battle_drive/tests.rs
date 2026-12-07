@@ -171,15 +171,33 @@ fn entered_arrows_undo_the_queue_builder() {
     q[..5].copy_from_slice(&[0x0D, 0x0F, 0x0E, 0x19, 0x27]);
     let mut want = [0u8; 16];
     want[..4].copy_from_slice(&[0x0D, 0x0F, 0x0E, 0x0F]);
-    assert_eq!(entered_arrows(&q, &[], combo), Some(want));
+    assert_eq!(
+        entered_arrows(legaia_art::Character::Vahn, &q, &[], combo),
+        Some(want)
+    );
     q[3] = 0x1A; // a newly-learned starter reads the same
-    assert_eq!(entered_arrows(&q, &[], combo), Some(want));
+    assert_eq!(
+        entered_arrows(legaia_art::Character::Vahn, &q, &[], combo),
+        Some(want)
+    );
     q[4] = 0x2B;
-    assert_eq!(entered_arrows(&q, &[], combo), None, "unknown art");
-    assert_eq!(entered_arrows(&[0u8; 16], &[], combo), None, "empty queue");
+    assert_eq!(
+        entered_arrows(legaia_art::Character::Vahn, &q, &[], combo),
+        None,
+        "unknown art"
+    );
+    assert_eq!(
+        entered_arrows(legaia_art::Character::Vahn, &[0u8; 16], &[], combo),
+        None,
+        "empty queue"
+    );
     let mut stray = [0u8; 16];
     stray[0] = 0x2B;
-    assert_eq!(entered_arrows(&stray, &[], combo), None, "bare constant");
+    assert_eq!(
+        entered_arrows(legaia_art::Character::Vahn, &stray, &[], combo),
+        None,
+        "bare constant"
+    );
 }
 
 /// A Hyper Art's collapsed pair reads back as its whole arrow string:
@@ -198,14 +216,53 @@ fn entered_arrows_expand_a_collapsed_hyper_art() {
     q[..2].copy_from_slice(&[0x1A, 0x1D]);
     let mut want = [0u8; 16];
     want[..4].copy_from_slice(&[0x0D, 0x0D, 0x0F, 0x0C]);
-    assert_eq!(entered_arrows(&q, &[0x1D], combo), Some(want));
+    assert_eq!(
+        entered_arrows(legaia_art::Character::Vahn, &q, &[0x1D], combo),
+        Some(want)
+    );
     q[2] = 0x1E;
-    assert_eq!(entered_arrows(&q, &[0x1D, 0x1E], combo), Some(want));
+    assert_eq!(
+        entered_arrows(legaia_art::Character::Vahn, &q, &[0x1D, 0x1E], combo),
+        Some(want)
+    );
     // Uncollapsed, the same pair is the art's last arrow.
     q[2] = 0;
     let mut last = [0u8; 16];
     last[0] = 0x0C;
-    assert_eq!(entered_arrows(&q, &[], combo), Some(last));
+    assert_eq!(
+        entered_arrows(legaia_art::Character::Vahn, &q, &[], combo),
+        Some(last)
+    );
+}
+
+/// A Super Art's tail goes back to the arts it was matched on, and a Miracle
+/// Art to its command string. Power Slash (`1A 2E`) is Down Right Up Down Up
+/// Down Left; its finisher record carries a command byte of its own, which
+/// is no arrow of the entry.
+#[test]
+fn entered_arrows_put_a_super_or_miracle_entry_back() {
+    use legaia_art::Command::{Down, Left, Right, Up};
+    let combo = |a: u8| match a {
+        0x28 => Some(vec![Down, Right, Up]),
+        0x27 => Some(vec![Up, Down, Up]),
+        0x26 => Some(vec![Up, Down, Left]),
+        0x2E => Some(vec![Down]),
+        _ => None,
+    };
+    let vahn = legaia_art::Character::Vahn;
+    let mut q = [0u8; 16];
+    q[..10].copy_from_slice(&[0x0E, 0x0D, 0x19, 0x28, 0x0E, 0x19, 0x27, 0x0E, 0x1A, 0x2E]);
+    let mut want = [0u8; 16];
+    want[..7].copy_from_slice(&[0x0E, 0x0D, 0x0F, 0x0E, 0x0F, 0x0E, 0x0C]);
+    assert_eq!(entered_arrows(vahn, &q, &[], combo), Some(want));
+
+    let mut q = [0u8; 16];
+    q[..11].copy_from_slice(&[
+        0x0C, 0x0D, 0x0E, 0x0F, 0x1A, 0x22, 0x28, 0x23, 0x27, 0x20, 0x2A,
+    ]);
+    let mut want = [0u8; 16];
+    want[..9].copy_from_slice(&[0x0D, 0x0E, 0x0C, 0x0F, 0x0C, 0x0F, 0x0D, 0x0E, 0x0C]);
+    assert_eq!(entered_arrows(vahn, &q, &[], combo), Some(want));
 }
 
 /// Taking an absorbed Seru back off a list undoes the Done band's
