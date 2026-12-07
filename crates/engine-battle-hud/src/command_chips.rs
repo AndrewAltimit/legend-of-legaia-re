@@ -472,6 +472,14 @@ pub fn battle_combo_style(world: &legaia_engine_core::world::World) -> Option<Co
     {
         return None;
     }
+    // The Point Card throws its numeral itself (`FUN_801F44A0` from the
+    // applier's class-`0x0E` arm) and never reaches the finisher, so its
+    // strike opens no readout either.
+    if cat == ActionCategory::Item.as_byte()
+        && actor.battle.params[0] == legaia_engine_battle_vm::battle_action::POINT_CARD_ID
+    {
+        return None;
+    }
     if cat == ActionCategory::Attack.as_byte() || cat == ActionCategory::TacticalArts.as_byte() {
         Some(ComboStyle::HitTotal)
     } else if cat == ActionCategory::Magic.as_byte()

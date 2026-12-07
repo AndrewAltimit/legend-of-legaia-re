@@ -246,8 +246,8 @@ impl PlayWindowApp {
     /// retail's) and the world stream on the state's `rand()` seed word
     /// (`LEGAIA_FILM_RAND`; the replay reached the gate on its own draws),
     /// the track coin retail drew through the recording
-    /// (`LEGAIA_FILM_COIN`), the action yaw counter the state held
-    /// (`LEGAIA_FILM_YAW`) and the block roll's approach terms
+    /// (`LEGAIA_FILM_COIN`), the action yaw counter and framing depth the
+    /// state held (`LEGAIA_FILM_YAW`) and the block roll's approach terms
     /// (`LEGAIA_DIAG_FILM_APPROACH`).
     fn seat_film_guard(&mut self) {
         if self.screenshot.as_ref().is_none_or(|sc| {
@@ -276,7 +276,15 @@ impl PlayWindowApp {
             world.battle.attack_ramp = attack;
             world.battle.guard_ramp = guard;
         }
-        if let Some(yaw) = yaw
+        if let Some((_, Some(depth))) = yaw {
+            eprintln!(
+                "film depth: {depth} (was {})",
+                world.battle.camera_frame_height
+            );
+            world.battle.camera_frame_height = depth;
+            world.battle_ctx.camera_frame_height = depth;
+        }
+        if let Some((yaw, _)) = yaw
             && let Some(cam) = world.battle.camera.as_mut()
         {
             eprintln!("film yaw: {yaw} (was {})", cam.action_yaw_base() & 0xFFFF);

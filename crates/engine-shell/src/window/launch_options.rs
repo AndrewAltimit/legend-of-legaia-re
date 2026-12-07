@@ -441,11 +441,12 @@ pub struct ScreenshotConfig {
     /// ([`legaia_engine_capture::strike_deal::deal_track_coins`]). Set by the
     /// cast-sequence oracle; empty in play.
     pub film_coins: Vec<(u8, u32)>,
-    /// `LEGAIA_FILM_YAW=<counter>` (HARNESS, lane A): the action yaw counter
-    /// `ctx[+0x6DA]` a `--physical` film's state held, stood on the battle
-    /// camera when the capture's gate (the state's instant) opens. Set by the
-    /// cast-sequence oracle; `None` in play.
-    pub film_yaw: Option<u16>,
+    /// `LEGAIA_FILM_YAW=<counter>[:<depth>]` (HARNESS, lane A): the action yaw
+    /// counter `ctx[+0x6DA]` and framing depth `ctx[+0x6D0]` a `--physical`
+    /// film's state held, stood on the battle camera when the capture's gate
+    /// (the state's instant) opens. Set by the cast-sequence oracle; `None`
+    /// in play.
+    pub film_yaw: Option<(u16, Option<i16>)>,
     /// `LEGAIA_DIAG_FILM_APPROACH=<attack>,<guard>` (HARNESS): the block
     /// roll's approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]` a `--physical`
     /// film's state held, stood on the battle when the capture's gate opens.
@@ -1608,9 +1609,11 @@ impl ScreenshotConfig {
             film_coins: std::env::var("LEGAIA_FILM_COIN")
                 .map(|v| legaia_engine_capture::strike_deal::track_coins_from_env(&v))
                 .unwrap_or_default(),
-            film_yaw: std::env::var("LEGAIA_FILM_YAW")
-                .ok()
-                .and_then(|v| v.trim().parse().ok()),
+            film_yaw: std::env::var("LEGAIA_FILM_YAW").ok().and_then(|v| {
+                let mut words = v.split(':').map(str::trim);
+                let yaw = words.next()?.parse().ok()?;
+                Some((yaw, words.next().and_then(|d| d.parse().ok())))
+            }),
             film_approach: std::env::var("LEGAIA_DIAG_FILM_APPROACH")
                 .ok()
                 .and_then(|v| {

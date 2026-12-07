@@ -1030,13 +1030,14 @@ pub fn battle_hud_draws_for(
             0,
         ));
         // A module line's pen is its module's: centred on its own constant
-        // (`0xA6` / `0xAC` for ten spell names) or typed in.
+        // (`0xA6` / `0xAC` for ten spell names) or typed in, as the Point
+        // Card's label is.
         let x = match (frame.move_name_module_line, frame.move_name_pen) {
+            (_, crate::battle_name_banner::LabelPen::At(x)) => x,
             (false, _) => centred,
             (true, crate::battle_name_banner::LabelPen::Centred(c)) => {
                 centred + c - crate::battle_name_banner::BANNER_CENTER_X
             }
-            (true, crate::battle_name_banner::LabelPen::At(x)) => x,
         };
         // A module's own line (`FUN_8003541C(.., 0x96, ..)`) puts its pen on
         // the row it is given, two rows under the label's.

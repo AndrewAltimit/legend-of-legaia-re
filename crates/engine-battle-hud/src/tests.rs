@@ -1002,6 +1002,18 @@ fn a_party_wide_cast_opens_no_combo_cluster() {
     assert!(battle_panels_visible(&w));
 }
 
+/// The Point Card's strike never reaches the finisher that opens the readout.
+#[test]
+fn a_point_card_opens_no_combo_cluster() {
+    use legaia_engine_battle_vm::battle_action::{ActionCategory, POINT_CARD_ID};
+    let mut w = battle_world(1);
+    let monster = w.party.party_count;
+    arm_action(&mut w, 0, ActionCategory::Item.as_byte(), monster);
+    assert_eq!(battle_combo_style(&w), Some(ComboStyle::Damage));
+    w.actors[0].battle.params[0] = POINT_CARD_ID;
+    assert_eq!(battle_combo_style(&w), None);
+}
+
 /// PROT 0957's arm 3 draws two lines under each card, each centred on the
 /// card's column `i * 0x4C + 0x30` by its measured width, at `y = 0x90` and
 /// `0x9C`: the victim's name or a module head string, picked by the card's

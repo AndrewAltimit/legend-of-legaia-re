@@ -813,15 +813,19 @@ def state_rand_word(out: Path) -> int | None:
     return ram_u32(ram, 0x80009010)
 
 
-def state_yaw_counter(out: Path) -> int | None:
-    """The action yaw counter `ctx[+0x6DA]` in the state's own RAM, for a
+def state_yaw_counter(out: Path) -> str | None:
+    """The action yaw counter `ctx[+0x6DA]` and the framing depth
+    `ctx[+0x6D0]` in the state's own RAM, as `counter:depth`, for a
     `--physical` film's `LEGAIA_FILM_YAW`. Case 6 and the Done band frame
     from `counter - heading`, and the counter drifts `4 * step / 3` a pass
     from whatever rung last stored it, so a replay that reached the gate on
     other passes carries another word: `battle_dohaty_nova_v2_scythe_wind`'s
     replay entered arm 4 on `579` where the state holds `647`, and its Done
     band stood `66` yaw units off retail's. Seated at the gate, the two
-    counters leave the state's instant together. A harness seat (lane A)."""
+    counters leave the state's instant together. The depth is the capture
+    band's ramp, `16 * step` off it on every pass of `0x6F`: one pass more put
+    `battle_jou_freed_v3_water_crystals_mid_cast` on `3696` for the state's
+    `3728`, and arm 1's shot `31` short. A harness seat (lane A)."""
     manifest = read_kv(out / "retail" / "manifest.txt")
     ram = state_ram(manifest.get("sstate", ""))
     if ram is None:
@@ -829,7 +833,8 @@ def state_yaw_counter(out: Path) -> int | None:
     ctx = ram_u32(ram, 0x8007BD24)
     if not RAM_BASE <= ctx < RAM_TOP - 0x800:
         return None
-    return ram_u32(ram, ctx + 0x6DA) & 0xFFFF
+    depth = ram_u32(ram, ctx + 0x6D0) & 0xFFFF
+    return f"{ram_u32(ram, ctx + 0x6DA) & 0xFFFF}:{depth - 0x10000 if depth >= 0x8000 else depth}"
 
 
 def state_party_agl(out: Path) -> str:
