@@ -198,8 +198,16 @@ impl SummonScene {
     /// heading `+0x96` (`0x80021D78`), `scale` into `+0x72` (`0x80021DAC`) -
     /// for a scene [`Self::spawn_parts`] seated at zeroed angles and unit
     /// scale.
+    ///
+    /// Such a part stands on the point it was handed and its program moves it
+    /// from there, so it runs the motion block like any seated part: Tough
+    /// Love's heart (record `0x801F626C`, op `0x02`'s `+0x98 = -16 << 3`)
+    /// flies `16` units a vsync at its target, and parked on its spawn point
+    /// it stood behind Noa for the whole art.
     pub fn pose_parts(&mut self, rot: [i16; 3], scale: u16) {
+        let origin = self.origin;
         for part in &mut self.parts {
+            part.origin = Some(origin);
             part.state.render_24 = rot[0];
             part.state.render_26 = rot[1];
             part.state.render_28 = rot[2];

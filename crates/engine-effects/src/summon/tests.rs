@@ -701,3 +701,31 @@ fn an_actor_linked_behind_the_newest_part_lets_the_walk_reach_its_seats() {
     assert_eq!(calls(false), [false, false]);
     assert_eq!(calls(true), [true, false]);
 }
+
+/// A part posed the way `FUN_80021B04` seats one flies from its spawn point
+/// on its program's speed along the seated heading: op `0x02`'s `-16 << 3`,
+/// Tough Love's heart, sixteen units a vsync away from the heading.
+#[test]
+fn a_posed_part_flies_on_its_own_speed() {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(&(-1i16).to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    // SPEED -16 ; WAIT 0x7F ; HALT
+    for w in [0x02u16, 0xFFF0, 0x09, 0x7F, 0x08] {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    let parts = vec![SummonPart {
+        record_off: 0,
+        model_sel: -1,
+        reserved: 0,
+        bytecode: 4..bytes.len(),
+    }];
+    let mut scene = SummonScene::spawn_parts(&parts, &bytes, 0, [100, -256, 40]);
+    scene.pose_parts([0, 0x400, 0], 0x1000);
+    let mut host = CallHost::default();
+    scene.channel_delta = 8 * 3;
+    scene.seat_run(&mut host);
+    scene.tick(&mut host, 8 * 3);
+    let s = &scene.parts[0].state;
+    assert_eq!([s.world_x, s.world_y, s.world_z], [100 - 2 * 48, -256, 40]);
+}
