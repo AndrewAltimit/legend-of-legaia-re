@@ -222,13 +222,13 @@ fn fade_block(f: &SummonFadeTemplate) -> [u16; 12] {
 /// carry (`enemy_cast_stager_spawns` discloses it).
 ///
 /// PROT 0957's arms 2 and 3 store the caller card's height `+0x16`
-/// (`0x801F9B64`, `0x801F9B70`), which `death_game_stager_spawns` does not
-/// carry either.
+/// (`0x801F9B64`, `0x801F9B70`), made in the card's own step
+/// (`death_game_card_height`).
 const CALLER_WRITES: [(u32, u8, u32, u16); 4] = [
     (905, 0, 0x16, t::VERA_SPARK_HEIGHT as u16),
     (941, 0, 0x42, 0),
-    (957, 2, 0x16, -0x1C_i16 as u16),
-    (957, 3, 0x16, -0x3C_i16 as u16),
+    (957, 2, 0x16, t::DEATH_GAME_CARD_HEIGHTS[0] as u16),
+    (957, 3, 0x16, t::DEATH_GAME_CARD_HEIGHTS[1] as u16),
 ];
 
 fn plain(f: fn(u8, StagerCaller) -> Vec<StagerSpawn>) -> impl Fn(&mut Env) -> Vec<StagerSpawn> {

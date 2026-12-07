@@ -98,7 +98,8 @@ pub fn swordie_stager_spawns(arm: u8, caller: StagerCaller) -> Vec<StagerSpawn> 
 /// (`0x801F9E54`, `0x801F9A30..0x801F9A84`); arm 1 turns the caller's back up by
 /// the table's value at the caller's handle (`0x801F9EB0`, `0x801F9F0C`,
 /// `0x801F9F68`, `0x801F9FC4`, `0x801F9A88..0x801F9B60`); arm 4 seats
-/// `0x801FA088` with no handle. Arms 2 and 3 store the caller's height alone.
+/// `0x801FA088` with no handle. Arms 2 and 3 store the caller's height alone
+/// ([`death_game_card_height`]).
 ///
 /// A handle is found by its pointer in retail; here by the card standing on the
 /// caller's `x`, each of the four columns being its own.
@@ -122,6 +123,24 @@ pub fn death_game_stager_spawns(
         _ => return Vec::new(),
     };
     vec![on_caller(record, caller)]
+}
+
+/// The heights arms 2 and 3 of PROT 0957's stager store on the calling card
+/// ([`death_game_card_height`]).
+pub const DEATH_GAME_CARD_HEIGHTS: [i16; 2] = [-0x1C, -0x3C];
+
+/// The height arm 2 or 3 of PROT 0957's stager stands the calling card on (`sh v0,0x16(a2)` at `0x801F9B6C` / `0x801F9B78`). A face falls in at `0x23`
+/// a step for `0xB` waits, is stood on `-0x1C`, rises at `-8` for three and is
+/// stood on `-0x3C`, its rest. The two stores take out what the fall overshot,
+/// so the cards rest on one line whatever frame step the cast runs at.
+///
+/// PORT: FUN_801F99F4 (PROT 0957's stager, arms 2 and 3)
+pub fn death_game_card_height(arm: u8) -> Option<i16> {
+    match arm {
+        2 => Some(DEATH_GAME_CARD_HEIGHTS[0]),
+        3 => Some(DEATH_GAME_CARD_HEIGHTS[1]),
+        _ => None,
+    }
 }
 
 /// PROT 0904's stager arm `0`'s record (`addiu a2,a2,-0x6F50` at
@@ -227,6 +246,20 @@ mod tests {
             rot: [0, 0x123, 0],
             scale: 0x666,
             ..Default::default()
+        }
+    }
+
+    /// Arms 2 and 3 stand the card on its two heights and seat nothing.
+    #[test]
+    fn death_game_arms_two_and_three_store_the_cards_height() {
+        assert_eq!(
+            [2, 3].map(death_game_card_height),
+            [Some(-0x1C), Some(-0x3C)]
+        );
+        assert_eq!([0, 1, 4].map(death_game_card_height), [None; 3]);
+        for arm in [2, 3] {
+            let out = death_game_stager_spawns(arm, StagerCaller::default(), [1; 4], [[0; 3]; 4]);
+            assert!(out.is_empty());
         }
     }
 

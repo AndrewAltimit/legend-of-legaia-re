@@ -5594,6 +5594,12 @@ stager `0x801F99F4` through op `0x20`. Arm 0 turns a face to its back
 `0x801FA020` on each handle's live point, so the body reads each card's point rather
 than holding its own: the script is what walks a card in.
 
+Arms 2 and 3 store the caller's height `+0x16` (`0x801F9B64..0x801F9B78`). A face falls
+at `0x23` a step for `0xB` waits, is stood on `-0x1C`, rises at `-8` for three more and
+is stood on `-0x3C`. How far the fall overshoots depends on the frame step; the two
+stores take that out, so the cards rest on one line in every fight. The port makes them
+inside the card's own step (`death_game_card_height`).
+
 **The pad.** Bits `0x2000` / `0x8000` of `0x8007B874` move the target `0x801FA2AE` by
 `+0x4C` / `-0x4C` with cue `0x22`. A step past `0x158` lands on `0x10C` and one below
 `-0x23` on `0x28`, so it stops at both ends. The cursor `0x801FA2AC` eases a third of

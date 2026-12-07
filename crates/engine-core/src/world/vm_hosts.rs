@@ -316,6 +316,16 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
             state.render_28 = z;
             return;
         }
+        // PROT 0957's arms 2 and 3 stand the calling card on a height and seat
+        // nothing: inside the caller's step, ahead of the velocity its script
+        // sets next.
+        if self.world.casting.module_running_entry == Some(957)
+            && let Some(y) =
+                legaia_engine_cast::cast_module_ticks::death_game_card_height(arg0 as u8)
+        {
+            state.world_y = y;
+            return;
+        }
         self.world
             .casting
             .module_stager_calls
