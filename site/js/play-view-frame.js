@@ -36,6 +36,17 @@
       } else if (this.debugCamera || !this.cam.vp) {
         rt.set_camera_azimuth(azimuthUnits(this.cam.yaw));
       }
+      /* While the on-screen pad is up its own Cross and Triangle read what
+       * they do to a cast, in place of the engine's hint line. */
+      const touchPad = window.__playTouchPad;
+      const touch = !!(touchPad && touchPad.shown());
+      if (touch && typeof rt.play_cast_pace_offer === 'function') {
+        touchPad.setCastOffer(rt.play_cast_pace_offer());
+      }
+      if (touch !== this._touchPrompts && typeof rt.play_set_touch_prompts === 'function') {
+        this._touchPrompts = touch;
+        rt.play_set_touch_prompts(touch);
+      }
       let r;
       try { r = JSON.parse(rt.play_frame_ticks(steps, padMaskOf(this.pulse), pad)); } catch (e) {
         this._onEngineTrap('engine tick', e);

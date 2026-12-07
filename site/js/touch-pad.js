@@ -15,7 +15,8 @@
  *
  * Global API (`window.LegaiaTouchPad`):
  *   install(wrap, opts)  build the pad inside `wrap` (positioned); returns
- *                        { setShown(bool), shown() }. `opts.onPress()` runs
+ *                        { setShown(bool), shown(), setCastOffer(text) }.
+ *                        `opts.onPress()` runs
  *                        on every first touch (the page takes focus and
  *                        unlocks audio there, as a canvas click does).
  *   wantedByDefault()    true on a device whose only pointer is coarse.
@@ -153,9 +154,11 @@
     root.appendChild(middle);
 
     const face = el('div', 'tp-face');
+    const faceButtons = {};
     for (const [name, label] of FACE) {
       const b = el('div', 'tp-btn tp-round tp-' + name.toLowerCase(), label);
       b.title = name;
+      faceButtons[name] = { node: b, label };
       releases.push(holdButton(b, name, onPress));
       face.appendChild(b);
     }
@@ -172,7 +175,21 @@
       /* Hiding the pad under a held thumb must not leave the button held. */
       if (!shown) for (const r of releases) r();
     };
-    return { setShown, shown: () => shown };
+    /* The cast speed controls (`play_cast_pace_offer`): while a cast is
+     * under them, Cross reads what it would do to the speed and Triangle
+     * SKIP, for as long as each is on offer. */
+    let offer = '';
+    const setCastOffer = (next) => {
+      if (next === offer) return;
+      offer = next;
+      const [speed, skip] = next.split(' ');
+      for (const [name, text] of [['Cross', speed], ['Triangle', skip && 'SKIP']]) {
+        const b = faceButtons[name];
+        b.node.textContent = text || b.label;
+        b.node.classList.toggle('is-word', !!text);
+      }
+    };
+    return { setShown, shown: () => shown, setCastOffer };
   }
 
   window.LegaiaTouchPad = { install, wantedByDefault };

@@ -389,7 +389,9 @@ impl LegaiaRuntime {
         // below ([`crate::play_battle`]). Empty outside battle.
         // The HUD half and the value readout's font fallback (over the struck
         // actor, so the UI layout leaves it where it is) come apart here.
-        let (mut battle, battle_readout) = self.battle_overlay_draws(assets, surface_w, surface_h);
+        let (mut battle, mut battle_readout) =
+            self.battle_overlay_draws(assets, surface_w, surface_h);
+        battle_readout.extend(self.cast_pace_hint_draws(font, surface_w, surface_h));
         // Post-battle spoils / game over / "no encounters here" hint: all
         // three are OUTSIDE battle mode, so they append here rather than
         // inside `battle_overlay_draws` (which returns early off battle).

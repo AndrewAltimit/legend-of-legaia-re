@@ -46,10 +46,11 @@ pub struct FrameTicksReport {
     pub quit: bool,
 }
 
-/// The share of a frame, in milliseconds, a skipped cast's undrawn ticks may
-/// take; the skip goes on in the next frame, still behind the black, so a
-/// slow phone keeps its picture and sound moving.
-const CAST_SKIP_FRAME_MS: f64 = 12.0;
+/// How long, in milliseconds, a frame may run a skipped cast's undrawn ticks
+/// before it draws; the skip goes on in the next frame, still behind the
+/// black. Shorter than the native window's: the page mixes its sound on this
+/// thread, and the music must not break up on a slow phone.
+const CAST_SKIP_FRAME_MS: f64 = 24.0;
 
 impl LegaiaRuntime {
     /// Run `steps` sim ticks of one display frame (see the module docs).
@@ -255,6 +256,16 @@ impl LegaiaRuntime {
                     self.run_ticks(1, 0, pad, r, None)?;
                 }
                 r.ticks = s + 1;
+                // The step moved the skip's dip after its last tick composed
+                // the screen layers; its last step clears it.
+                let curtain = self
+                    .scene_host
+                    .session()
+                    .map_or(0.0, |s| s.cast_pace().curtain());
+                if curtain != self.cast_curtain_shown {
+                    self.cast_curtain_shown = curtain;
+                    self.rebuild_screen_geom();
+                }
             }
         }
         Ok(())

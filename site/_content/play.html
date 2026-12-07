@@ -196,6 +196,7 @@ body.xw-preview .touch-pad { display: none; }
 .touch-pad .tp-face {
   position: absolute; right: 3%; bottom: 5%; width: clamp(110px, 26%, 180px); aspect-ratio: 1; }
 .touch-pad .tp-round { width: 34%; height: 34%; border-radius: 50%; font-size: clamp(14px, 3vw, 22px); }
+.touch-pad .tp-round.is-word { font-size: clamp(11px, 2.2vw, 15px); font-weight: 700; }
 .touch-pad .tp-triangle { left: 33%; top: 0; }
 .touch-pad .tp-circle { right: 0; top: 33%; }
 .touch-pad .tp-cross { left: 33%; bottom: 0; }
@@ -788,6 +789,10 @@ div.play-vis-head { cursor: default; }
           <label class="play-dev-menu"
                  title="Free-angle movement (on by default): the movement vector follows the camera azimuth at full angular resolution instead of retail's quantised 8-way remap (the native window's R toggle, persisted like its other options). Simulation knob - off keeps the retail decode, and Original game only forces it off.">
             <input type="checkbox" id="play-precise-move" checked> Free-angle movement
+          </label>
+          <label class="play-dev-menu"
+                 title="Cast speed controls (on by default): during a magic cast, Cross doubles its speed and Triangle skips to just before the hit (the native launcher's row of the same name, persisted with the other options). Damage and results are the same. Original game only forces it off.">
+            <input type="checkbox" id="play-cast-speed" checked> Cast speed controls
           </label>
           <label class="play-dev-menu"
                  title="Photosensitivity guard: slew-limit the palette light animations so scenes like the koin3 dance floor cannot strobe (the native launcher's Reduce flashing row, persisted with the other options). Off restores retail's full-swing palette steps.">
@@ -4216,6 +4221,8 @@ div.play-vis-head { cursor: default; }
           if (view && typeof view._enableAudio === 'function') view._enableAudio();
         },
       });
+    /* The frame loop hands it the cast speed controls' offer. */
+    window.__playTouchPad = touchPad || null;
     if (touchPad && touchBtn) {
       let stored = null;
       try { stored = localStorage.getItem(TOUCH_KEY); } catch (_) {}
@@ -4659,8 +4666,15 @@ div.play-vis-head { cursor: default; }
       try { rt.set_precise_movement(!!preciseEl.checked); } catch (e) {}
     }
   }
+  /* Cast speed controls: stored by the engine the same way, and mirrored
+   * wherever the movement box is (a rebuild, Original game only, a preset). */
+  const castSpeedEl = document.getElementById('play-cast-speed');
+  castSpeedEl.addEventListener('change', () => { rtCall('set_cast_speed_controls', !!castSpeedEl.checked); canvas.focus(); });
   function syncPreciseMove() {
     const rt = window.__playRuntime;
+    if (rt && typeof rt.cast_speed_controls === 'function') {
+      try { castSpeedEl.checked = !!rt.cast_speed_controls(); } catch (e) {}
+    }
     if (rt && typeof rt.precise_movement === 'function') {
       try { preciseEl.checked = !!rt.precise_movement(); } catch (e) {}
     }
@@ -5103,7 +5117,7 @@ div.play-vis-head { cursor: default; }
   /* Any other setting box moved: the preset may now read Custom. */
   document.addEventListener('change', (e) => {
     if (e.target !== lookEl && e.target.closest &&
-        e.target.closest('#play-visuals, #play-gameplay-tweaks, #play-battle-tuning, #play-battle-tools, #play-precise-move, #play-reduce-flashing')) {
+        e.target.closest('#play-visuals, #play-gameplay-tweaks, #play-battle-tuning, #play-battle-tools, #play-precise-move, #play-cast-speed, #play-reduce-flashing')) {
       setTimeout(syncLookAndFeel, 0);
       if (e.target !== pictureEl) setTimeout(syncPicture, 0);
     }

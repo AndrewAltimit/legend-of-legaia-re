@@ -785,6 +785,29 @@ impl LegaiaRuntime {
         self.options_state.cast_speed_controls
     }
 
+    /// Whether the page's on-screen pad is up: its own buttons then carry the
+    /// cast speed controls' labels, and no hint line is drawn.
+    pub fn play_set_touch_prompts(&mut self, on: bool) {
+        self.touch_prompts = on;
+    }
+
+    /// What the cast speed controls would do with a press now, for the
+    /// on-screen pad's labels: `""` with no cast under them, else `"2x"` or
+    /// `"1x"` (Cross), with `" skip"` after it while Triangle is on offer.
+    pub fn play_cast_pace_offer(&self) -> String {
+        let Some(p) = self
+            .scene_host
+            .session()
+            .map(|s| s.cast_pace())
+            .filter(|p| p.active())
+        else {
+            return String::new();
+        };
+        let speed = if p.doubled() { "1x" } else { "2x" };
+        let skip = if p.can_skip() { " skip" } else { "" };
+        format!("{speed}{skip}")
+    }
+
     /// Whether the page losing the focus holds the game now: the option, and
     /// no multiplayer room (whose peers wait on this page's ticks).
     pub fn play_focus_loss_pauses(&self) -> bool {
