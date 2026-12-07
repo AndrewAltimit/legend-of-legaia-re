@@ -277,7 +277,16 @@ pub fn gimard_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) 
             // pass; the arm then holds on the range poll.
             let mut seat = st.creature_live.or(st.creature).unwrap_or(seats.victim);
             seat.facing = heading(seats.victim, seat).wrapping_add(0x800) & 0xFFF;
-            st.yaw_base = (st.yaw_base + 6 * MODULE_DRAIN_PER_TICK) & 0xFFF;
+            // The swing sits ahead of the range poll, so the pass that
+            // arrives swings the whole of its step: the ticks it does not run
+            // (`countdown.1`) go in here.
+            let arrives = st.creature_arrived || st.creature_live.is_none();
+            let ticks = 1 + if arrives {
+                i32::from(st.countdown.1)
+            } else {
+                0
+            };
+            st.yaw_base = (st.yaw_base + 6 * MODULE_DRAIN_PER_TICK * ticks) & 0xFFF;
             let follow = Some(ModuleFollow {
                 seat,
                 yaw_base: st.yaw_base,
@@ -285,7 +294,7 @@ pub fn gimard_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) 
                 style: None,
             });
             // No creature seated (a headless host) has nothing to walk.
-            if !st.creature_arrived && st.creature_live.is_some() {
+            if !arrives {
                 return ArmDirection {
                     hold: true,
                     follow,
