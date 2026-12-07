@@ -1205,7 +1205,7 @@ impl RetailBattle {
         &self,
     ) -> Option<legaia_engine_capture::ground_snap::GroundSnap> {
         let pool = usize::from(self.target_code);
-        if !(0x1E..=0x20).contains(&self.action_state)
+        if !matches!(self.action_state, 0x1E..=0x20 | 0x2B..=0x2D)
             || self.span_gate.is_end()
             || pool == usize::from(self.active_actor)
         {

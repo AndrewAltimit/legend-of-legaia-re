@@ -833,7 +833,7 @@ Frames pair on the action-SM clock, never on wall time:
    eight: the vsync rule scored the phase-8 shots still on screen against
    the engine's phase-9 close-up. A
    capture without the frame counter falls back to `2 * step` read off the
-   grab's own row. `--retail-lag <n>` fixes it instead. The engine renders the tick it
+   grab's own row; with it, a grab of the pass ahead of the first row has no pair. `--retail-lag <n>` fixes it instead. The engine renders the tick it
    just ran and takes no lag. On a cast whose close-up the engine already
    matches, `auto` scores those segments higher than a fixed lag of `0`, `2`,
    `6` or `10`; a re-score with `--score-only --retail-lag` repeats that check.
@@ -2307,6 +2307,14 @@ scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --eve
   `36`, `32`, retail's own count frame for frame. The seated master's children draw their
   mirror bits from `rand()` as retail's walker does, so such a film runs on another stream
   after its gate.
+- **Hit effects and numerals.** A state saved inside a hit holds its ray burst, its
+  sparks and its numeral on their own ages, and the replay landed the hit on another
+  pass from another point. The child takes the RAM's effect-script parts with their
+  program words (`LEGAIA_FILM_ACTION_FX_PARTS`, `World::seat_film_action_fx_parts`) and
+  the numeral ring's timers (`LEGAIA_FILM_POPUPS`, `BattleHud::seat_popup_ring`) at the
+  gate. A state with none retires the replay's, and the gate's own pass steps neither
+  again: the RAM's have had that pass. `jou_vahn_chain_late` reads `.991` to `.998` on
+  `--retail-steps`, `garmel_vahn_hyper_elbow_mid` `.996` to `.999`. A harness seat.
 - **Ground.** The child stands each seat on the RAM's pairs
   (`LEGAIA_BATTLE_GROUND_SNAP_RAM`, which the still's command carries where the
   two part), not on the displayed frame's ground the still stands a walker on.
@@ -2855,6 +2863,12 @@ holding each film's `--pin-seed` against that detail after a run: the film score
 same on the stream it was dealt whether the pin names it or the list finds it, so a
 re-pin moves no number and only stops the next change to the earlier draws from
 re-dealing the film.
+
+The search passes over a stream whose replay lost a member the capture holds standing
+(`RetailBattle::party_fell`), as it passes over one that seated a monster too many: no
+seat stands a fallen member up again. `korb2_ghost_knight_strike`'s Noa knelt through
+the film where retail draws her ghosted beside the camera (`.939`, `1.000` on a stream
+that keeps her).
 
 Two cue drops show why. A summon kill's fade stand-in once faded the body before its
 knockdown committed, so the death arm and its defeat cue `0x0D` never ran: five Seru

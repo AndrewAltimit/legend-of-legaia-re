@@ -2074,6 +2074,14 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   the loop's passes since backed Cort off his target: `(-201, 530)`
   displayed against `(-206, 546)` live (`image` `.870` to `.957`). The
   `10`-unit yaw its child peaked on past the walk back was that body.
+- **The struck body.** A hit's push carries its target through its reaction,
+  and the ground snap stands it on the body pair, from which the child takes
+  the live pair by the centroid of its own pose. A frame of the reaction off
+  retail's puts the whole body off with it. The target therefore takes the
+  ring's displayed pair as well, after the alignment, in the strike loop and
+  in a monster special's `0x2B..=0x2D` (`RetailBattle::displayed_target_seat`).
+  `battle_melee_hit_spark` reads `.977` to `.999`, `battle_deene_lapis_strike`
+  `.979` to `1.000`, `battle_noaru_slippery_v2_strike` `.986` to `.998`.
 - **After-image ghosts on the displayed frame.** The ghost walk
   ([`FUN_80049348`](../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348))
   re-poses each ghost from the history ring's cursor `+0x17A` and live pair
@@ -2151,8 +2159,11 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   (`0x8004AA04`), and with neutral lanes that is the body's own colour, so a far
   body draws undimmed. When the flash fired is the replay's own timing, so a
   party seat in that phase (`+0x21C == 0`, `+0x04` neutral) takes its blend,
-  less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend`,
-  `World::seat_battle_tint_blend`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
+  less the display lag's drain (`LEGAIA_SEAT_TINT_BLENDS=slot:blend[:lanes]`,
+  `World::seat_battle_tint_blend`). Before that the lanes ease home by `8` a
+  vsync under the stamped blend, and a seat still easing takes them taken back
+  the same way: `battle_menu_rugi_barra_retail`'s Vahn glows yellow at
+  `743 / 743 / 280` of a stamp `1023 / 1023 / 0`. `taiku_topaz_pre_hyper_heal` holds `0x17C0`
   on all three seats and reads `.991` to `1.0`, `rugi_berserker_3_pre_spore_gas`
   `.994` to `1.0`. On `battle_taiku_topaz_hyper_heal_mid_cast` (`.988` to `.977`)
   retail draws far Vahn with the near-camera ghost's mode bits, which the
@@ -5708,13 +5719,10 @@ base). Split consumer by consumer on the clamped states, that lag is the only
 reader that moves a monster cast:
 `battle_noaru_songi_genocidal_cannon_mid_cast` `.973` to `1.000` and
 `battle_jou_aluru_v3_aluru_cannon_mid_cast` `.938` to `.950` (ambient base
-`112` to `128`) on a retake of eight vsyncs. A party action keeps six:
-`battle_jou_party_vahn_chain_late`, whose film ran its displayed passes `4, 3`,
-falls `.957` to `.939` on eight. The stored frame step, the popup, spirit and
+`112` to `128`) on a retake of eight vsyncs. The stored frame step, the popup, spirit and
 HUD-glide lags, the fade lags and the camera's own step readers move nothing
-above `.002` either way, and the party hit-spark walk-back
-(`retail_action_fx_parts`) stays on the history's lag
-(`battle_jou_cort_181_strike` `.963` to `.961` on the bytes).
+above `.002` either way. Where the bodies' rings name the passes, the lag is
+theirs ([below](#the-bodies-name-the-passes)).
 
 The battle half still keeps the history's rung in `frame_step` itself, and
 not for want of a step: everything else that reads it measured both ways.
@@ -5737,12 +5745,21 @@ and the slot-B part seeds take the history's per-pass steps unconfirmed
 (`pass_steps`): a glide record steps by its pass's own step, and
 `zeto_call_wave_mid_cast`'s message bar shows it - elapsed `11` in the RAM,
 `7` in the older table (the bar's frame top at `y = 208`), `3` on screen
-(`y = 219`), where twice the history's step-`3` word would seat `5`. The display lag in vsyncs
-(`display_lag_vsyncs`) stays two of the history's step: as the confirmed
-passes' sum it moves the part seeds it drives both ways
-(`delilas_gi_spirit_streaks_v2` `0.956` to `0.988`, its sparkles thinned to
-retail's, against `delilas_gi_spirit_distortion_v3` `0.889` to `0.864` and
-`gimard_burning_attack` `0.817` to `0.808`). An older table that fits a large
+(`y = 219`), where twice the history's step-`3` word would seat `5`.
+
+<a id="the-bodies-name-the-passes"></a>
+
+**The bodies name the passes.** The anim tick keeps each body's cursor in a ring
+of one slot a pass (`+0x17A`), and a pass moves it `(step * speed * rate) >> 1`
+(the entry's `+0x78`, the body's `+0x21D`). Slot `k` less slot `k + 1` is
+therefore the step of that pass, whatever the duration history says: it stores
+a step-`4` pass as the clamp `0x2BC`, under the `3` rung. In a battle the display lag in vsyncs
+(`display_lag_vsyncs`) is the sum of the two newest (`body_ring_steps`), and two
+of the history's step where no ring answers: a slot that changed clip, wrapped
+or stood still says nothing, and bodies that disagree leave it to the history.
+`battle_menu_rugi_barra_retail` reads `3` off the history and `4`, `4` off all
+six bodies; its heal pillars and rings stand on the screen's at eight vsyncs.
+Grade `disassembly` + `capture`. An older table that fits a large
 step is not proof of the step either: `nivora_duel_pre_plasma_strike` and
 `rim_elm_gimard_seru_capture_before` have unclamped histories of step `2`, yet
 their floor fits the one-pass walk-back best at `4`, so the table moved more
