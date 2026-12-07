@@ -1147,9 +1147,7 @@ impl World {
 
     /// The live move-VM parts the pass is priced with, off the same frame.
     fn priced_parts(&self) -> u16 {
-        // A burst seated ahead of the push is the next census's.
-        self.effect_walk_noted
-            .filter(|_| self.noted_walk().is_some() || self.toggles.battle_burst_spawn_order)
+        self.noted_walk()
             .map_or_else(|| self.battle_live_parts(), |n| n.parts)
     }
 
@@ -2543,11 +2541,16 @@ impl World {
         // the puffs follow.
         let walker_sweeps = std::mem::take(&mut self.battle.walker_sweeps_owed);
         self.battle.walker_pass_sweeps = walker_sweeps;
-        if walker_sweeps > 0 {
-            self.seat_queued_pool_spawns_ahead_of_walker();
-        }
+        let burst = walker_sweeps > 0 && self.seat_queued_pool_spawns_ahead_of_walker();
         for _ in 0..walker_sweeps {
             self.tick_effects();
+        }
+        // The fitted leaves were measured with a burst's master caught up by
+        // a walk of its own (`Pool::catch_up_master`), whose sweeps they
+        // count beside the frame's where that one found a slot live. The grounded walk counts the one retail
+        // runs ([`Self::noted_walk`]).
+        if burst && self.noted_walk().is_none() {
+            self.effect_pool.work.live_sweeps += u64::from(walker_sweeps);
         }
         if cast_tick_due {
             self.tick_battle_cast_census();

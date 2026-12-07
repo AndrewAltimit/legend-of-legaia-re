@@ -2909,11 +2909,15 @@ Noa's Chain that the early walker lifted over the `0x1FF` rung drops under it an
 falls `.998` to `.964`, so the toggle is off there and the grounded pricing always reads the
 census's frame.
 
-`WorldToggles::battle_burst_spawn_order` (`LEGAIA_BATTLE_BURST_SPAWN_ORDER=1`, off) is the
-other half of the catch-up: it seats a hit's spark burst where the anim tick does, trigger
-and burst ahead of the one walk that sweeps it, so the burst's draws come ahead of the
-walker's for the older masters. Under the grounded pricing it lifts the arts by `.004` with none down; on the fitted
-leaves it meets the same pass of Noa's Chain. It re-deals the stream, so it stays off.
+`WorldToggles::battle_burst_spawn_order` (on; `LEGAIA_BATTLE_BURST_SPAWN_ORDER=0` turns it
+off) is the other half of the catch-up: it seats a hit's spark burst where the anim tick
+does, trigger and burst ahead of the one walk that sweeps it, so the burst's draws come
+ahead of the walker's for the older masters. A pass that does both draws as many words
+either way; what moves is who takes them. A `--retail-parts` recording of Thunder Punch
+holds Gala's lightning child for child until the first hit that lands among it, and the
+children seeded on that pass then stood elsewhere. The fitted leaves count the burst's
+sweeps as they did behind the walk, so no frame step and no later word moves. Explosive
+Fist reads `.993` to `.998` on `--retail-steps`, Lightning Storm `.992` to `.995`.
 
 Three more fell before their counts were held. Noa's Chain (`.969`) read under retail by
 her weapon's two morph lanes and ran step `2` for fourteen passes retail ran on `3`; with

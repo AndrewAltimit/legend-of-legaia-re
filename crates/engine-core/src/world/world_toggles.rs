@@ -178,10 +178,11 @@ pub struct WorldToggles {
     /// tick does, trigger and burst ahead of the frame's effect-pool walker
     /// (`FUN_801DFDF0` under `FUN_80047430`, the walker `FUN_801E0080` from
     /// the draw tick behind it), so one walk sweeps the new master with the
-    /// rest and the pass that spawned it is the pass it costs. Off, the burst
-    /// is seated in the frame's tail and its master caught up there: the
-    /// walker's draws for the older masters come ahead of the burst's, and
-    /// the next pass is priced with both walks. Native sessions take
+    /// rest. On by default. Off, the burst is seated in the frame's tail and
+    /// its master caught up there: the walker's draws for the older masters
+    /// come ahead of the burst's, so an art's lightning stands elsewhere. The
+    /// fitted pricing counts the burst's walk alike either way, so the toggle
+    /// moves no frame step and the stream runs on alike. Native sessions take
     /// `LEGAIA_BATTLE_BURST_SPAWN_ORDER` (`0` / `1`).
     pub battle_burst_spawn_order: bool,
     /// On by default: on a console's or Mednafen's battle timing
@@ -1075,7 +1076,7 @@ impl WorldToggles {
             battle_gpu_cost_step: false,
             gpu_cost_timing: legaia_engine_system::gpu_draw_cost::GpuTiming::DuckStation,
             battle_walker_census_frame: false,
-            battle_burst_spawn_order: false,
+            battle_burst_spawn_order: true,
             battle_console_frame_cost: true,
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
