@@ -2225,7 +2225,8 @@ def settle_drive_seek(a, out: Path) -> bool:
     arms on the game clock (`retail_live_wait`) against the engine's hold on
     the seat it ran (`engine_frozen` + `engine_poll_hold`): `live_shift` is the
     difference. A recording whose drive held longer than the seat gets the
-    seat raised by it and the engine side re-run, once; where that moves
+    seat raised by it and the engine side re-run, then lowered once if that
+    overshot; where that moves
     nothing (the module's poll never holds on this drive) the default stays.
     The seat is kept in `drive-seek.txt` beside the recording's id. One pass more or less in the poll arm is one frame-driver `rand()`,
     which parts the stream for the rest of the cast. A harness seat. Returns
@@ -2255,11 +2256,21 @@ def settle_drive_seek(a, out: Path) -> bool:
         print(f"[engine] the recording's drive held {-shift} vsyncs past the seek seat: "
               f"re-running on LEGAIA_SEAT_DRIVE_SEEK={nxt}")
         return True
+    # The raise overshot: the poll is sampled once a pass, so the first run's
+    # shift rounds up to whole passes and the engine can now hold a pass past
+    # the recording. One pass is one frame-driver word: on `6` for `4` the
+    # 0x9C film dealt every ray of arm 4 off another word (`within` `.895`,
+    # `1.000` on `4`, where the two streams never part).
+    if step == 1 and shift > 0 and seat - shift > DRIVE_SEEK_DEFAULT:
+        keep(seat - shift, 2, False)
+        print(f"[engine] the raised seat held {shift} vsyncs past the recording's drive: "
+              f"re-running on LEGAIA_SEAT_DRIVE_SEEK={seat - shift}")
+        return True
     # A raise that moved nothing names no seat: the module's poll never held
     # on this drive (its seek was issued an arm earlier), and the default
     # stays without another run, the two recordings being the same.
     moved = step == 1 and shift != int(kv.get("shift", "0"))
-    keep(seat if step == 0 or moved else DRIVE_SEEK_DEFAULT, step, True)
+    keep(seat if step != 1 or moved else DRIVE_SEEK_DEFAULT, step, True)
     return False
 
 
