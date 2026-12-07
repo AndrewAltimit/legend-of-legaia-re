@@ -2909,6 +2909,16 @@ Scene-specific facts the route and the pad hand depend on. Each is a property of
   starts). A reach beat that clears a flag the live state holds waits while
   another missing reach flag's band is out of reach: P2[11] clears the switch
   flags the `deroa` route needs, so the junction comes first.
+
+  Three rules of the continuous hand keep the beats pass from circling here. It
+  leaves a band alone when the record only sets how actors are drawn (`4C D6`):
+  P2[0], P2[1], P2[9] and P2[10] see through the shaft's walls, and walking
+  them crosses the fortress by car and can end back in `deroa`. A talk or band
+  whose walk has stalled twice in a stretch waits for a flag neither stall had
+  seen; P1[29] at (94, 32), past the car's far end, is the case. And a flag
+  that moved after a pass replays the scene only where it stands as no earlier
+  pass saw it, since the car flips the room markers `0x19D` / `0x19F` at the
+  end of every ride.
 - The Karisto cart runs only from the side it stands on, and shuttles on a
   clock once Zora's castle has raised `0x38F`. `station` P1[15] sells the
   ride east (P2[24], which raises `0x466` and clears `0x467`) only while
