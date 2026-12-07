@@ -553,7 +553,6 @@ impl World {
             }
             return;
         };
-        let hit_fx_start = self.battle.hit_fx.len();
         // PROT 0918's hit is this fold: its arm `0x12` rolls the wrapper and,
         // when the roll reaches the victim's HP, adds one to the caster's
         // Monsters Defeated word before it clamps (`sltu` at `0x801F87C8`, the
@@ -569,6 +568,23 @@ impl World {
         } else {
             Vec::new()
         };
+        // The impact arm rolls its status ahead of the damage wrapper on the
+        // same pass (`jal 0x80056798` at `0x801E1630` / `0x801E1660` /
+        // `0x801E16FC`, then `jal 0x801DD0AC` at `0x801E188C`), so the
+        // damage rolls one draw later.
+        if pc.caster >= self.party.party_count {
+            let standing: Vec<u8> = pc
+                .targets
+                .iter()
+                .copied()
+                .filter(|&t| {
+                    self.actors
+                        .get(usize::from(t))
+                        .is_some_and(|a| a.battle.hp != 0)
+                })
+                .collect();
+            self.apply_enemy_move_status(pc.caster, def.id, &standing);
+        }
         self.cast_spell_on_slots_prepaid(pc.caster, &def, &pc.targets);
         for (t, before) in kemaro_hp {
             if before > 0
@@ -583,7 +599,6 @@ impl World {
         self.casting.module_fold_quiet = false;
         self.casting.module_fold_unstaged = false;
         if pc.caster >= self.party.party_count {
-            self.apply_enemy_move_status(pc.caster, def.id, hit_fx_start);
             self.apply_enemy_agl_status(pc.caster, def.id, &pc.targets);
         }
     }
