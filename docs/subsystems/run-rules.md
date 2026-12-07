@@ -50,8 +50,13 @@ The *Party* tab's rows are `PartyRules`, each at the original game's value until
 | Catch scale | `x0` to `x5` on each Seru's own chance | `x1` | the same |
 | Magic growth | `x0.1` to `x10` | `x1` | every spell level check, through `World::run_magic_thresholds` |
 | Accessories | `0` to `5` slots for every character | `3` | `World::accessory_slots`, see [below](#accessory-slots) |
+| Spirit AP | `-100..=100` | `32` | the Spirit turn's charge, `World::run_spirit_ap` |
+| AP when hit | `-200..=200` per full HP bar lost | `100` | both damage-to-AP fills, `World::run_damage_ap` |
+| Arts power | `x0.1` to `x5` | `x1` | a landed party hit on an art clip (`> 0x10`), `World::run_scale_art_hit` |
 
 **Seru catch** is the patcher's `--seru-catch-rate`: one percent in place of the monster record's `+0x3F`, on capturable records only. The flat chance reads over the session tweak of the same name; the scale multiplies whichever chance the tweak left (a chance above zero stays at `1%` or more, and caps at `100%`), and is greyed while a flat chance is set. The Ivory Book's `+30` still adds on top, and the roll still takes its one `rand()` draw.
+
+**Spirit AP** and **AP when hit** are the patcher's `--spirit-ap` and `--damage-ap`, in its ranges. Each reads over the session tweak of the same name, and the difficulty's *AP gain* scale multiplies the result unless it drains. **Arts power** scales the whole party's Tactical Arts after the damage roll and under the 9999 cap; the patcher's `--arts-power` edits one art's record instead.
 
 **Magic growth** scales how fast a Seru spell levels from being cast. The stored spell experience keeps retail's units and the level thresholds move instead (`threshold / scale`, rounded down, which is the same strict comparison as scaling every cast's worth, with nothing lost to rounding on a one-point heal). Battle casts, the pause menu's heals and a pack's spells all read the scaled table. A cast still raises a spell by one level at most, as `FUN_801E70BC` checks once per summon.
 
@@ -168,7 +173,7 @@ Where each [disc patcher](../tooling/randomizer.md) option stands in the port. A
 | `--encounters`, `--drops`, `--steals`, `--shops`, `--chests`, `--monster-stats` | run rule: the randomizer's parts |
 | `--enemy-stat-scale` (uniform), `--exp-scale`, `--gold-scale`, `--enemy-attack-count` | run rule: the difficulty's knobs; session tweaks too |
 | `--seru-catch-rate` | run rule: *Seru catch*; session tweak too |
-| `--spirit-ap`, `--damage-ap` | session tweaks; the *AP gain* knob scales both |
+| `--spirit-ap`, `--damage-ap` | run rules: *Spirit AP*, *AP when hit*; session tweaks too |
 | `--shiny-seru`, `--flee-exp`, `--equipment-drops` | session tweaks |
 | `--jewel-fix`, `--fortress-encounter-fix` | session tweaks |
 | `--approach-softlock-fix`, `--conkram-freeze-fix` | not applicable: the port cannot reach the defect |

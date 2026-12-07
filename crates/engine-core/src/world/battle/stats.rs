@@ -344,7 +344,7 @@ impl World {
         };
         let defender_is_party = defender_slot < self.party.party_count;
         let resist = self.defender_resist(defender_slot);
-        let damage_ap = self.run_scale_ap(self.toggles.damage_ap);
+        let damage_ap = self.run_damage_ap();
         let Some(a) = self.actors.get_mut(defender_slot as usize) else {
             return;
         };

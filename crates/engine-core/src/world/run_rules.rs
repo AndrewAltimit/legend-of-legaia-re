@@ -294,6 +294,30 @@ impl World {
             .map(|t| t.map(|v| party.magic_threshold(v)))
     }
 
+    /// The AP a Spirit turn charges: the run's own amount, else the session
+    /// tweak's, under the difficulty's AP scale.
+    pub fn run_spirit_ap(&self) -> i16 {
+        let rule = self.run_rules.rules.party.spirit_ap;
+        self.run_scale_ap(rule.unwrap_or(self.toggles.spirit_ap))
+    }
+
+    /// The AP a full bar of damage charges: the same, for the hit-taken gauge.
+    pub fn run_damage_ap(&self) -> i16 {
+        let rule = self.run_rules.rules.party.damage_ap;
+        self.run_scale_ap(rule.unwrap_or(self.toggles.damage_ap))
+    }
+
+    /// A party hit's damage under the run's arts power: `clip` is the
+    /// committed battle clip, and the roll's own art test decides.
+    pub(in crate::world) fn run_scale_art_hit(&self, clip: u8, dmg: u16) -> u16 {
+        let p = self.run_rules.rules.party.arts_power_permille;
+        use legaia_engine_battle_vm::battle_formulas::{ART_ANIM_THRESHOLD, PHYSICAL_DAMAGE_CAP};
+        if p == 1000 || dmg == 0 || clip <= ART_ANIM_THRESHOLD {
+            return dmg;
+        }
+        mul_permille(u32::from(dmg), p).clamp(1, PHYSICAL_DAMAGE_CAP) as u16
+    }
+
     /// How many accessory slots each character has: the run's rule, the
     /// original game's three without one.
     pub fn accessory_slots(&self) -> usize {

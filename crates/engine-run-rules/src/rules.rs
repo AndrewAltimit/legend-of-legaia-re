@@ -292,10 +292,28 @@ pub struct PartyRules {
     /// `0..=`[`PartyRules::MAX_ACCESSORY_SLOTS`].
     #[serde(skip_serializing_if = "is_retail_slots")]
     pub accessory_slots: u8,
+    /// The AP a Spirit turn charges (the patcher's `--spirit-ap`), negative
+    /// to drain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spirit_ap: Option<i16>,
+    /// The AP a member gains per 100% of max HP lost (`--damage-ap`),
+    /// negative to drain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage_ap: Option<i16>,
+    /// Scales what the party's Tactical Arts deal.
+    #[serde(skip_serializing_if = "is_unit")]
+    pub arts_power_permille: u16,
 }
 
 fn is_unit(v: &u16) -> bool {
     *v == 1000
+}
+
+/// Step an AP amount by `by` inside its bounds; back at the original game's
+/// value it is no rule at all.
+fn step_ap(v: &mut Option<i16>, retail: i16, (lo, hi): (i16, i16), by: i16, dir: i8) {
+    let next = v.unwrap_or(retail) + if dir < 0 { -by } else { by };
+    *v = Some(next.clamp(lo, hi)).filter(|&n| n != retail);
 }
 
 fn is_retail_slots(v: &u8) -> bool {
@@ -309,6 +327,9 @@ impl Default for PartyRules {
             seru_catch_permille: 1000,
             magic_growth_permille: 1000,
             accessory_slots: Self::RETAIL_ACCESSORY_SLOTS,
+            spirit_ap: None,
+            damage_ap: None,
+            arts_power_permille: 1000,
         }
     }
 }
@@ -320,15 +341,21 @@ pub enum PartyRow {
     CatchScale,
     MagicGrowth,
     Accessories,
+    SpiritAp,
+    DamageAp,
+    ArtsPower,
 }
 
 impl PartyRow {
     /// Every row, top to bottom.
-    pub const ALL: [PartyRow; 4] = [
+    pub const ALL: [PartyRow; 7] = [
         PartyRow::CatchPct,
         PartyRow::CatchScale,
         PartyRow::MagicGrowth,
         PartyRow::Accessories,
+        PartyRow::SpiritAp,
+        PartyRow::DamageAp,
+        PartyRow::ArtsPower,
     ];
 
     /// The row's label.
@@ -338,6 +365,9 @@ impl PartyRow {
             PartyRow::CatchScale => "Catch scale",
             PartyRow::MagicGrowth => "Magic growth",
             PartyRow::Accessories => "Accessories",
+            PartyRow::SpiritAp => "Spirit AP",
+            PartyRow::DamageAp => "AP when hit",
+            PartyRow::ArtsPower => "Arts power",
         }
     }
 
@@ -356,6 +386,13 @@ impl PartyRow {
             PartyRow::Accessories => {
                 "How many accessories each character can wear, none to five. Original: 3."
             }
+            PartyRow::SpiritAp => {
+                "The AP a Spirit turn charges; below 0 it drains. The AP gain scale applies on top. Original: 32."
+            }
+            PartyRow::DamageAp => {
+                "The AP losing a full HP bar charges; below 0 it drains. AP gain applies on top. Original: 100."
+            }
+            PartyRow::ArtsPower => "What the party's Tactical Arts deal. Original: x1.",
         }
     }
 }
@@ -367,6 +404,13 @@ impl PartyRules {
     /// The original game's accessory slots, and the most a run can open.
     pub const RETAIL_ACCESSORY_SLOTS: u8 = 3;
     pub const MAX_ACCESSORY_SLOTS: u8 = 5;
+    /// The original game's Spirit AP and AP from damage, and the patcher's
+    /// ranges for them.
+    pub const RETAIL_SPIRIT_AP: i16 = 32;
+    pub const SPIRIT_AP_BOUNDS: (i16, i16) = (-100, 100);
+    pub const RETAIL_DAMAGE_AP: i16 = 100;
+    pub const DAMAGE_AP_BOUNDS: (i16, i16) = (-200, 200);
+    pub const ARTS_POWER_BOUNDS: (u16, u16) = (100, 5000);
 
     /// `row`'s value as a player reads it.
     pub fn value(&self, row: PartyRow) -> String {
@@ -377,6 +421,9 @@ impl PartyRules {
             PartyRow::CatchScale => permille_label(self.seru_catch_permille),
             PartyRow::MagicGrowth => permille_label(self.magic_growth_permille),
             PartyRow::Accessories => self.accessory_slots.to_string(),
+            PartyRow::SpiritAp => self.spirit_ap.unwrap_or(Self::RETAIL_SPIRIT_AP).to_string(),
+            PartyRow::DamageAp => self.damage_ap.unwrap_or(Self::RETAIL_DAMAGE_AP).to_string(),
+            PartyRow::ArtsPower => permille_label(self.arts_power_permille),
         }
     }
 
@@ -415,6 +462,21 @@ impl PartyRules {
                     (self.accessory_slots + 1).min(Self::MAX_ACCESSORY_SLOTS)
                 }
             }
+            PartyRow::SpiritAp => step_ap(
+                &mut self.spirit_ap,
+                Self::RETAIL_SPIRIT_AP,
+                Self::SPIRIT_AP_BOUNDS,
+                4,
+                dir,
+            ),
+            PartyRow::DamageAp => step_ap(
+                &mut self.damage_ap,
+                Self::RETAIL_DAMAGE_AP,
+                Self::DAMAGE_AP_BOUNDS,
+                10,
+                dir,
+            ),
+            PartyRow::ArtsPower => scale(&mut self.arts_power_permille, Self::ARTS_POWER_BOUNDS),
         }
     }
 
@@ -865,6 +927,21 @@ mod tests {
                 }
             }
         }
+        // An AP amount steps through the patcher's range and is no rule at
+        // the original game's value.
+        p = PartyRules::default();
+        p.step(PartyRow::SpiritAp, 1);
+        assert_eq!(
+            (p.spirit_ap, p.value(PartyRow::SpiritAp)),
+            (Some(36), "36".into())
+        );
+        p.step(PartyRow::SpiritAp, -1);
+        assert_eq!(p, PartyRules::default());
+        for _ in 0..100 {
+            p.step(PartyRow::SpiritAp, -1);
+            p.step(PartyRow::DamageAp, 1);
+        }
+        assert_eq!((p.spirit_ap, p.damage_ap), (Some(-100), Some(200)));
         // Only what differs from the original game is written.
         let r = RunRules {
             party: PartyRules {

@@ -332,3 +332,28 @@ fn a_custom_run_at_hards_enemy_stats_raises_run_hard() {
     assert!(flag(1350), "Hard's x1.35");
     assert!(!flag(1300));
 }
+
+/// The run's AP amounts read over the session tweaks, under the difficulty's
+/// AP scale; at the original's rules the tweaks stand alone.
+#[test]
+fn the_runs_ap_amounts_read_over_the_tweaks() {
+    let mut w = one_member_world();
+    assert_eq!((w.run_spirit_ap(), w.run_damage_ap()), (32, 100));
+    w.toggles.spirit_ap = 64;
+    w.toggles.damage_ap = 50;
+    assert_eq!((w.run_spirit_ap(), w.run_damage_ap()), (64, 50));
+    w.run_rules.rules = rules(Difficulty::Nightmare);
+    w.run_rules.rules.party.spirit_ap = Some(40);
+    w.run_rules.rules.party.damage_ap = Some(-20);
+    assert_eq!(
+        (w.run_spirit_ap(), w.run_damage_ap()),
+        (30, -20),
+        "x0.75 on a gain, a drain passes through"
+    );
+    assert_eq!(w.run_scale_art_hit(0x11, 500), 500);
+    w.run_rules.rules.party.arts_power_permille = 1500;
+    assert_eq!(w.run_scale_art_hit(0x11, 500), 750);
+    assert_eq!(w.run_scale_art_hit(0x11, 9000), 9999, "the damage cap");
+    assert_eq!(w.run_scale_art_hit(0x10, 500), 500, "a plain swing");
+    assert_eq!(w.run_scale_art_hit(0x11, 0), 0);
+}

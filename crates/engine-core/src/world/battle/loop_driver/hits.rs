@@ -1022,6 +1022,7 @@ impl World {
             raw = self.forced_melee_amount(target, clip, raw, kill_check);
             // An expansion pack art's damage percent and element.
             raw = self.expansion_scale_art_hit(attacker, target, raw);
+            raw = self.run_scale_art_hit(committed, raw);
         }
         // A Stoned defender takes nothing from this routine: `0x801EDA34`
         // jumps from the status test straight to `0x801EDD5C`, past the
@@ -1639,7 +1640,7 @@ impl World {
     fn accrue_melee_spirit_gauge(&mut self, defender_slot: u8, over: u16) {
         let defender_is_party = defender_slot < self.party.party_count;
         let resist = self.defender_resist(defender_slot);
-        let damage_ap = self.run_scale_ap(self.toggles.damage_ap);
+        let damage_ap = self.run_damage_ap();
         let Some(a) = self.actors.get_mut(usize::from(defender_slot)) else {
             return;
         };
