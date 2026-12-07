@@ -374,7 +374,7 @@ pub fn art_strike_info_for_hit<H: BattleActionHost + ?Sized>(
 /// register: `lhu s0,0x158(v1)` at `0x801ECB84` loads ATK working, the arm
 /// adds the halved bonus into `s0`, and the damage body reads `s0` - no
 /// instruction of `FUN_801EC3E4` writes `+0x158` back. Adding the delta into
-/// `BattleActor::atk_working` would grow it by the weapon on every hit of a
+/// `+0x158` would grow it by the weapon on every hit of a
 /// chain. The caller adds it to the base offense it rolls with.
 ///
 /// PORT: FUN_801EC3E4 (the register fold on `s0` from `0x801ECB84`, reached

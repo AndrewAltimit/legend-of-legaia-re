@@ -440,7 +440,7 @@ pub(super) fn wanted_point_card(
     actor: u8,
 ) -> Option<(u8, u8)> {
     const STRIKE_CAP: u32 = 9999;
-    if !w.battle.no_escape || !ids.any(|id| id == POINT_CARD_ID) {
+    if !w.battle.no_escape || delilas_duel(w) || !ids.any(|id| id == POINT_CARD_ID) {
         return None;
     }
     let strike = (w.minigames.point_card.max(0) as u32).min(STRIKE_CAP);
@@ -599,7 +599,7 @@ pub(super) fn wanted_power_item(
             (StatTarget::Speed, BuffStat::Speed),
         ]
         .into_iter()
-        .filter(|&(_, b)| !has(b))
+        .filter(|&(t, b)| !has(b) && !(t == StatTarget::Defense && delilas_duel(w)))
         .map(|(t, _)| t)
         .collect();
         // Every turn spent drinking is a round of the foe's swings with no
@@ -852,6 +852,12 @@ pub(super) fn wanted_spell(
     m: &legaia_engine_battle::battle_magic::BattleSpellSession,
 ) -> Option<usize> {
     use legaia_engine_battle::spells::SpellEffect;
+    if let Some(act) = duel_choice(w, false) {
+        return match act {
+            DuelAct::Cast(id) => m.spells.iter().position(|r| r.id == id && r.affordable),
+            _ => None,
+        };
+    }
     // The finishing blow ([`going_for_the_kill`]): the strongest damage
     // spell the member can pay for, no heal and no MP kept back.
     if going_for_the_kill(w, m.actor) {
@@ -1182,7 +1188,7 @@ pub(super) fn arts_plan(
     // short of the Miracle buys next to nothing. A boss too long to finish on
     // swings is the same sum: Taiku's 22422 HP outlasts a party spending as it goes.
     let saving = CHARGING.with(std::cell::Cell::get)
-        || (racing_a_finisher(w) || long_boss(w))
+        || (racing_a_finisher(w) || long_boss(w) || delilas_duel(w))
             && armed
             && legaia_art::MIRACLE_ARTS
                 .iter()

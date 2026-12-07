@@ -332,7 +332,11 @@ fn best_plan(r: &Racer, s: &State, t: u32, mode: u32, rounds: u32) -> (u64, Opti
 /// scaled by the element matrix and the caster's magic level (`FUN_801DD864`),
 /// through the finisher (`FUN_801DDB30`) - the port's own kernels, fed the
 /// tables the cast reads.
-fn spell_prior(w: &legaia_engine_core::world::World, seat: u8, spell: u8) -> Option<u32> {
+pub(super) fn spell_prior(
+    w: &legaia_engine_core::world::World,
+    seat: u8,
+    spell: u8,
+) -> Option<u32> {
     use legaia_engine_battle_vm::battle_formulas::{
         DamageFinish, DefenderResist, SummonRollActor, damage_finish_lazy, summon_predamage_lazy,
     };

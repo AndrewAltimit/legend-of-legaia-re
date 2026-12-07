@@ -1631,6 +1631,8 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
     let mut carried = false;
     // Sides the pad pass found in another walk component.
     let mut unreachable = 0usize;
+    // Whether one of them lies past a band that leaves the scene.
+    let mut banded = false;
     for ((dx, dz), try_pad) in attempts {
         let (sx, sz) = (tx + dx, tz + dz);
         if !(0..128).contains(&sx) || !(0..128).contains(&sz) {
@@ -1666,7 +1668,9 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
             && pad_hand()
             && unwalkable_placement_refused()
             && unreachable == sides.len()
-            && (touch_moves_player(session, anchor) || session.host.world.party.party_count > 1)
+            && (banded
+                || touch_moves_player(session, anchor)
+                || session.host.world.party.party_count > 1)
         {
             refuse_placement(format_args!(
                 "touch in {} for {anchor:?}: out of reach: {}",
@@ -1708,6 +1712,14 @@ pub(super) fn touch_prop(session: &mut NativeSession, anchor: (u8, u8), at: (i32
                 Err(e) if e.contains("party wiped") => return Run::Battle(e),
                 Err(e) => {
                     carried |= walk_carried_off(&e);
+                    // A side whose only way crosses a band that leaves the
+                    // scene is out of reach too, whoever walks: the band is
+                    // the way through, not the prop. From inside the elder's
+                    // house the open sides of `town0b`'s door (31..33, 81) lie
+                    // past the crowded doorway's band, and Vahn was placed on
+                    // the door (`touch_seat`) once or twice a stream.
+                    unreachable += usize::from(e.contains("no walkable path"));
+                    banded |= e.contains("crosses a band that leaves the scene");
                     whys.push(format!(
                         "{:?} {}",
                         (sx, sz),
@@ -2055,9 +2067,31 @@ const ENCOUNTER_HOLD_TICKS: usize = 600;
 /// (`box_face`, `restore_xz`) on every stream that rolled there.
 /// `Err` when a scene change or the fight ended the beat.
 fn lean_after_encounter(session: &mut NativeSession, t: (u8, u8)) -> Result<(), Run> {
+    if !fight_rolled_encounter(session)? {
+        return Ok(());
+    }
+    if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
+        eprintln!(
+            "      [box-talk] an encounter rolled on the step into {t:?}: fought before the lean"
+        );
+    }
+    let goal = (i16::from(t.0), i16::from(t.1));
+    if let Ok(Walk::Entered(s)) = pad_walk(session, goal, &pad_avoid(session, Some(goal)), 0) {
+        return Err(Run::Entered(s));
+    }
+    match center_on_box_tile(session, t) {
+        Some(s) => Err(Run::Entered(s)),
+        None => Ok(()),
+    }
+}
+
+/// Play out an encounter that rolled on the last step, through both holds it
+/// puts on the player. Whether one had; `Err` when a scene change or the fight
+/// ended the beat.
+pub(super) fn fight_rolled_encounter(session: &mut NativeSession) -> Result<bool, Run> {
     let idle = |s: &NativeSession| encounter_roll_state(s).0;
     if !walking(session) || idle(session) {
-        return Ok(());
+        return Ok(false);
     }
     for _ in 0..ENCOUNTER_HOLD_TICKS {
         if session.host.world.mode == SceneMode::Battle || idle(session) {
@@ -2069,12 +2103,7 @@ fn lean_after_encounter(session: &mut NativeSession, t: (u8, u8)) -> Result<(), 
         }
     }
     if session.host.world.mode != SceneMode::Battle {
-        return Ok(());
-    }
-    if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
-        eprintln!(
-            "      [box-talk] an encounter rolled on the step into {t:?}: fought before the lean"
-        );
+        return Ok(false);
     }
     if let Some(r) = drain_battle(session) {
         return Err(r);
@@ -2088,14 +2117,7 @@ fn lean_after_encounter(session: &mut NativeSession, t: (u8, u8)) -> Result<(), 
             return Err(Run::Entered(name));
         }
     }
-    let goal = (i16::from(t.0), i16::from(t.1));
-    if let Ok(Walk::Entered(s)) = pad_walk(session, goal, &pad_avoid(session, Some(goal)), 0) {
-        return Err(Run::Entered(s));
-    }
-    match center_on_box_tile(session, t) {
-        Some(s) => Err(Run::Entered(s)),
-        None => Ok(()),
-    }
+    Ok(true)
 }
 
 /// The pad axes a box lean presses toward an actor `(dx, dz)` away: the

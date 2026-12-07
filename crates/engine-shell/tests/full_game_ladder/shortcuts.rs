@@ -132,9 +132,14 @@ pub(super) fn unwalkable_placement_refused() -> bool {
 }
 
 /// Whether a seat's walk ended because a script on it carried the walker
-/// off, the same way each time ([`unwalkable_placement_refused`]).
+/// off, the same way each time, or kept the way shut
+/// ([`unwalkable_placement_refused`]). `bylon`'s gate to West Voz (23, 117)
+/// stays closed until Zopu gives leave, its guard P1[33] says so at every
+/// touch, and the switch (55, 43) past it was placed from the gate on every
+/// stream; it is walked to once the gate is open.
 pub(super) fn walk_carried_off(why: &str) -> bool {
     why.contains("carried it to the same spot")
+        || why.contains("a talk on the walk changed nothing")
 }
 
 /// Count a refused prop placement as a beat played by placement for the

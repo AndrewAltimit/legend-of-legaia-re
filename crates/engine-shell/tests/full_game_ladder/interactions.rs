@@ -566,6 +566,13 @@ pub(super) enum Reach {
     Wiped(String),
 }
 
+/// Approaches [`pad_reach`] makes to one seat, each but the last cut short by a
+/// rolled encounter. `korb3`'s stone at (46, 23), reached on the step that
+/// rolled a fight, was leaned on through the lead-in from both its seats and
+/// placed (`examine_seat`, `examine_face`, `restore_xz`) on any stream that
+/// rolled there.
+const REACH_TRIES: usize = 4;
+
 /// Walk to seat tile `seat` with the pad, then lean toward `target` until
 /// `hits` holds: a press toward a solid body turns the player to face it
 /// and the collision stops the step, which is how a player lines up an
@@ -577,16 +584,28 @@ pub(super) fn pad_reach(
     target: (i16, i16),
     hits: &dyn Fn(&legaia_engine_core::world::World) -> bool,
 ) -> Reach {
-    match pad_walk(session, seat, &pad_avoid(session, Some(seat)), 0) {
-        Ok(Walk::Entered(s)) => return Reach::Entered(s),
-        Ok(Walk::Arrived) => {}
-        Err(e) if e.contains("party wiped") => return Reach::Wiped(e),
-        Err(e) => return Reach::Short(e.chars().take(160).collect()),
-    }
-    if !hits(&session.host.world)
-        && let Some(s) = pad_lean(session, |_| Some(target), 48, |s| hits(&s.host.world))
-    {
-        return Reach::Entered(s);
+    for _ in 0..REACH_TRIES {
+        match pad_walk(session, seat, &pad_avoid(session, Some(seat)), 0) {
+            Ok(Walk::Entered(s)) => return Reach::Entered(s),
+            Ok(Walk::Arrived) => {}
+            Err(e) if e.contains("party wiped") => return Reach::Wiped(e),
+            Err(e) => return Reach::Short(e.chars().take(160).collect()),
+        }
+        if !hits(&session.host.world)
+            && let Some(s) = pad_lean(session, |_| Some(target), 48, |s| hits(&s.host.world))
+        {
+            return Reach::Entered(s);
+        }
+        // An encounter that rolled on the walk's last step, or on the lean's,
+        // holds the player through its lead-in, and the lean moved nobody: the
+        // fight first, then the seat again.
+        match fight_rolled_encounter(session) {
+            Ok(true) => {}
+            Ok(false) => break,
+            Err(Run::Entered(s)) => return Reach::Entered(s),
+            Err(Run::Battle(e)) => return Reach::Wiped(e),
+            Err(r) => return Reach::Short(format!("{r:?}")),
+        }
     }
     session.host_pad(0);
     if walking(session) && hits(&session.host.world) {

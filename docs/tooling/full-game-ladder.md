@@ -2099,43 +2099,45 @@ nine plain presses for nothing, so behind the shield it takes the stance until
 the gauge pays (`wants_miracle_stance`): `+0x20` a turn where a swung action
 earns `+8`, and half of the foe's round.
 
-A lone member against a foe of several times its HP (the `nilboa` Delilas
-duels) alternates a Spirit round with an Arts round, and holds the stance
-while it sits below five eighths of its HP or within three twentieths again
-of the foe's worst unguarded round so far: a Delilas round's size follows its
-swing count, and Che's went from 716 to 903 two rounds apart.
+The three Delilas duels (`nilboa`: Che against Gala, Lu against Noa, Gi against Vahn) are one member alone against a foe of
+about six times its HP, fought out of one bag. The fight is retail's. Each sibling casts its special on every third round
+(`FUN_801E9FD4`, `0x801EB7C0..0x801EB81C`), its swings take retail's rolls, and the pick, the block, the hit, the special,
+the turn order, the items and the Spirit account all run beside the retail bytes in
+[the kernel differential](retail-kernel-differential.md). What follows from the rolls is what the hand plays on
+([`fight_duel.rs`](../../crates/engine-shell/tests/full_game_ladder/fight_duel.rs), `duel_choice`):
 
-A duel's heal is sized by the round it has to outlast. A lone member has
-nobody to swing while it heals, so a heal the foe's next round undoes buys
-no turn: Che's rounds take 300..700 from Gala (and about 100..200 on the
-third, its special), and a Healing Leaf's 200 lifts Gala over the heal line
-only until that round lands. A hand that picks the smallest heal clearing
-the line then spends two turns in three on items and never reaches the HP
-its Arts round waits for - it stays alive and deals nothing until the
-battle goes unresolved. So in a solo duel the heal must leave the member
-clear of the line after another round the size of the foe's worst so far,
-capped at full HP, and when no item does that it is the largest in the bag
-(the Healing Flower's 800). Whether the smaller-heal hand wins is a matter
-of the dealt stream, which is how a change to anything that draws before
-the fight turned this one from a win into a stall.
+- **The special is met in the stance.** Unguarded, Megaton Press takes a full Gala's whole bar; guarded, about 380.
+- **Defence buys nothing.** The siblings' swings sit under the member's defence, where the
+  [underdog rewrite](../subsystems/battle-formulas.md#underdog-rewrite-chip-floor-and-cap) sizes a hit off the swing's own
+  roll. Two more Shield Elixirs on Gala left Che's rounds at 112..428, as they were, and cost two turns. Attack is the ramp
+  worth a turn. More than one Speed ramp made the duels longer and no safer.
+- **An open turn needs HP for what comes before the next heal.** A heal can land behind the foe's own swing. So ahead of the
+  special the member keeps this round's worst, the guarded special and a mean round; behind it, two of the worst, with a
+  tenth of its bar over in both. The figures are the battle's own, over a prior until it has shown four open rounds.
+- **A heal has to gain on the round it costs**, by an eighth of the bar. Spoon goes ahead of the bag. A bag down to Healing
+  Leaves (200) is no heal: Vahn ate them at 160 a round until Gi's specials finished him, with 306 MP unspent.
+- **Spells count.** A sibling can block a whole string on its first beat and never a spell, and each duellist walks in with
+  150..350 MP. The turn goes on whichever is worth most: a Miracle, the entry, a spell, or the Point Card. A spell is priced
+  through the port's own kernels, as in a race (Zenoir read 1003 on Che and took 973..1044), an entry by the mean of what it
+  has taken, blocked strings included. A typist keeps its Spirit for the Miracle (about 1700 for 99 AP) and swings nine Low
+  for nothing (about 800) between them.
+- **The Point Card waits its turn.** Struck with on sight, ahead of the stance, the heals and the drinks, its 1200 off Lu
+  pushed the Fury Boost and the Wonder Elixir back a cycle. The hand then read three rounds without a dent as a stalled duel
+  and stopped healing: Noa fell in the seventh round on three attempts running.
 
-The three duels are won by attrition out of one bag: the retail-seeded pass
-spends about 25 Healing Flowers on Che alone. So a duellist uses everything
-the bag and its own spell list give it:
+Under `LEGAIA_FGL_TRACE` each turn prints a `[duel]` line with the choice, the costs it stood on and what each kind of turn
+has taken. Any other solo duel alternates a Spirit round with an Arts round, and holds the stance below five eighths of the
+member's HP or within three twentieths again of the foe's worst round.
+
+A duel's heal is sized by the round it has to outlast, in any solo duel: it must leave the member clear of the line after
+another round the size of the foe's worst so far, and when no item does that it is the largest in the bag. A Healing Leaf's
+200 a round into 300..700 keeps a lone member alive and never attacking.
+
+The rest is the same for every duellist:
 
 - **Every heal is a single heal.** For a lone member a party heal (a
   Healing Fruit, all-party) restores the same as a single one, and it is on
   the heal arm's list.
-- **A single-target heal spell waits for the bag.** The duellist's spell heal
-  comes ahead of the bag only when it is a group heal (Spoon); a lone Vera
-  (about 270 a cast) is cast once the bag holds no restorative. A Noa who knew
-  no Spoon, her Vera ahead of ten Healing Flowers,
-  lost Lu's duel on all twelve reloads of one run's `nivora` save: Lu's
-  rounds took more than the cast gave back, so she never rose over the heal
-  line to swing an Arts round. With the bag first she won it on the first.
-- **The stance waits on a heal that can come.** The hold below five eighths
-  lasts only while the bag holds a restorative; with none left the member
-  goes on alternating Spirit and Arts rounds.
 - **The first duellist wears the bag's best Goods.** The upkeep only fills
   an empty Goods slot, so a run keeps on whatever its first chests held: the
   continuous run met Che with Gala in a Rot Guard and AP Boost 1 while the
@@ -2155,8 +2157,8 @@ the bag and its own spell list give it:
   Goods the run chose for itself; a party that kept the dress lost Cort
   (`chitei2`) six times on two streams.
 - **Elixirs first, one turn each.** Before its first Arts round the member
-  drinks the one-battle Elixirs whose ramp it lacks - defence, attack, speed
-  - taking first the one that covers the most of them: a Wonder Elixir (all
+  drinks the one-battle Elixirs whose ramp it lacks - attack and speed, and
+  defence outside the Delilas duels - taking first the one that covers the most of them: a Wonder Elixir (all
   four stats) is the three single-stat ramps for one turn of the foe's
   swings instead of three. Each ramp is drunk once, though a repeat
   compounds as in retail ([`item-effect-table.md`](../formats/item-effect-table.md#stat-up--buff-items-class-567)):
@@ -2179,27 +2181,11 @@ the bag and its own spell list give it:
   boss: Che's duel is about thirty rounds out of one member's HP, and a Gala
   met at 1305 of 1818 (the road had spent her HP, and the bag sat at its
   boss reserve) fell with 470 of Che's 12000 left.
-- **A kill waits a round it might come second in.** The finishing blow
-  goes ahead of every heal and stance, except in a solo duel whose bag can
-  still heal, on a round whose Delilas special is due or with the member at
-  no more than the foe's worst round so far. The foe can act first, and a
-  duellist has nobody behind it: Gala met Che at 681 HP left with 1017 of her
-  own, swung into the special unguarded (797 off her, her string dealt
-  nothing), swung again at 220, and Che's plain hit came first. The empty
-  string is Che's block, retail's rule: Che carries a block entry, a granted
-  first beat leaves him holding the block pose with the reaction window up,
-  and the later beats are blocked while it holds
-  ([block roll](../subsystems/battle-formulas.md#block-roll)). Traced on the
-  same duel under `LEGAIA_DIAG_BLOCKS`, a twelve-hit string lands one beat
-  (`106`) between two granted blocks and their holds.
-- **Spells before the bag.** Under three fifths of its HP it casts the
-  healing spell it knows that restores the most and that it can pay for
-  (Spoon, 270 HP for 45 MP, for all three duellists), and opens the bag once
-  the MP runs short; with the bag dry too, it drinks the bag's largest MP
-  item. Healed from the bag first, a Vahn at 262 MP ate Healing Shrooms
-  (200) with his Spoons unspent until Gi's Spirit combos outran them: from
-  six of the runs' own `nivora` saves on eight dealt streams each, the duels
-  took thirteen attempts past the first that way and one healed spell first.
+- **A kill waits a round it might come second in.** The finishing blow goes ahead of every heal and drink, but not into a
+  special, and not with the member at the foe's worst round or under: the foe can act first, and a duellist has nobody
+  behind it. A string that deals nothing there is the sibling's block, retail's rule
+  ([block roll](../subsystems/battle-formulas.md#block-roll)): traced under `LEGAIA_DIAG_BLOCKS`, a twelve-hit string on
+  Che lands one beat (`106`) between two granted blocks and their holds.
 
 The spell heal is not only a duel's. In a party fight that forbids running,
 a caster with an affordable group heal casts it (Spoon restores ~1150 on
@@ -2440,15 +2426,25 @@ Placed, the party crossed by a teleport no player makes. In both scenes that
 did it the walls are not what parts the components. `town0b`'s door
 object 194 at (17, 29) stands outside the house the elder's talk P1[37]
 leaves Vahn in, whose doorway the villagers crowd (bodies on (31..33, 84) and
-(32, 85)), so it waits until he is back outside. The house's own door, at
-(31..33, 81), is still placed from inside that room: one side's walk ends on
-a band that leaves the scene, which the rule does not count as out of
-reach. `bylon` P0[31]
+(32, 85)), so it waits until he is back outside, and the house's own door, at
+(31..33, 81), waits with it. `bylon` P0[31]
 at (34, 38) is the hall door back from West Voz, which seats the player in
 the hall (`A3 F8 17 73`): it is reached from the West Voz side, not from the
 hall the beats pass offered it in. `bylon`'s (90, 70), offered while the
 party stands on the west side, is refused as well, and the crossing to West
 Voz needs neither.
+
+Three walks that a placement used to stand in for are played or waited out:
+
+- **An encounter on the last step.** A seat reached on the step that rolls a fight, or a lean that rolls one, is leaned on
+  again once the fight is over (`fight_rolled_encounter`, as for a box stand). `korb3`'s stone at (46, 23) was leaned on
+  through the lead-in from both its seats and placed, which is what took a stream from 14 placements to 15 or 16 with no
+  reload.
+- **A door past its own band.** A door whose every side is out of reach, one of them past a band that leaves the scene, is
+  refused for a lone member too: the band is the way through, not the door (`town0b`'s house door).
+- **A way somebody keeps shut.** A walk that stalls on a talk that changes nothing refuses the placement, and the prop is
+  walked to once the way is open: `bylon`'s guard P1[33] holds the gate to West Voz until Zopu gives leave, and the switch
+  past it at (55, 43) was placed from the gate.
 
 A lone member is still placed, as at a far seat: `dolk`'s Lightning Gate
 switches at (12, 8) and (17, 12), which raise `0x276` and `0x26E`, are

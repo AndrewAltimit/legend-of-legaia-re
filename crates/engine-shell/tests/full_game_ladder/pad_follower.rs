@@ -1593,8 +1593,15 @@ pub(super) fn pad_walk(
                 } else {
                     ""
                 };
+                // A way someone keeps shut: the walk spoke to them again and
+                // again and nothing moved ([`walk_carried_off`]).
+                let shut = if refires.values().any(|r| r.0 > WALK_SCRIPT_CYCLES) {
+                    " (a talk on the walk changed nothing)"
+                } else {
+                    ""
+                };
                 return Err(format!(
-                    "pad walk stalled at tile {:?} (world ({px},{pz})), {d} tiles short of {goal:?}; route head {next:?}; cell Z-/X-/Z+/X+ {block}{held}",
+                    "pad walk stalled at tile {:?}{shut} (world ({px},{pz})), {d} tiles short of {goal:?}; route head {next:?}; cell Z-/X-/Z+/X+ {block}{held}",
                     here(session)
                 ));
             }
