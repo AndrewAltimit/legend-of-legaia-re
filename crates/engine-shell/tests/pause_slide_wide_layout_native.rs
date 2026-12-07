@@ -214,7 +214,13 @@ fn native_items_columns_hold_under_the_windows_over_them_or_skip() {
     const DOOR_OF_WIND: u8 = 0x89;
     const FIRE_BOOK: u8 = 0x8F;
     for item in [INCENSE, DOOR_OF_WIND, FIRE_BOOK] {
-        let mut w = HeadlessPlayWindow::open(std::path::Path::new(&disc), "town01").expect("open");
+        // Rim Elm's region shuts the Door of Wind; the overworld opens it.
+        let scene = if item == DOOR_OF_WIND {
+            "map01"
+        } else {
+            "town01"
+        };
+        let mut w = HeadlessPlayWindow::open(std::path::Path::new(&disc), scene).expect("open");
         w.set_widescreen(
             legaia_engine_camera::widescreen::ViewAspect::Wide16x9,
             legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge,
