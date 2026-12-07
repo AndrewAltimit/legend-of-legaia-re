@@ -845,8 +845,8 @@ impl Default for CastFxState {
     }
 }
 
-/// Where the side-band applier `FUN_801F12D0` stands in a turn pick's seed,
-/// on battle-pass start ticks.
+/// Where the side-band applier `FUN_801F12D0` stands in a turn pick's or a
+/// summon invoke's seed, on battle-pass start ticks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SidebandTurnPasses {
     /// Slots still to land, this one included.
@@ -859,3 +859,7 @@ pub struct SidebandTurnPasses {
     /// The start ticks of the last two passes, newest first.
     pub starts: [Option<u64>; 2],
 }
+    /// A summon invoke's seed (`0x32`), stepped at the end of each pass.
+    pub summon: bool,
+    /// Vsyncs the next slot's read spends seeking ahead of its sectors.
+    pub seek: u16,
