@@ -269,6 +269,153 @@ impl Knobs {
     };
 }
 
+/// The party's own rules: how Seru are caught and their magic grows. Every
+/// field is retail's at [`PartyRules::default`], and a field at its retail
+/// value is not written, so the block stays small on a card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PartyRules {
+    /// One flat chance, in percent, that a killing blow absorbs a
+    /// capturable monster's Seru (the disc patcher's `--seru-catch-rate`);
+    /// `None` keeps each monster's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seru_catch_pct: Option<u8>,
+    /// Scales each monster's own catch chance while no flat one is set.
+    #[serde(skip_serializing_if = "is_unit")]
+    pub seru_catch_permille: u16,
+    /// How fast Seru magic levels from use: the experience a spell's casts
+    /// are worth against its level thresholds.
+    #[serde(skip_serializing_if = "is_unit")]
+    pub magic_growth_permille: u16,
+}
+
+fn is_unit(v: &u16) -> bool {
+    *v == 1000
+}
+
+impl Default for PartyRules {
+    fn default() -> Self {
+        Self {
+            seru_catch_pct: None,
+            seru_catch_permille: 1000,
+            magic_growth_permille: 1000,
+        }
+    }
+}
+
+/// One row of [`PartyRules`], in the order a rules screen lists them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartyRow {
+    CatchPct,
+    CatchScale,
+    MagicGrowth,
+}
+
+impl PartyRow {
+    /// Every row, top to bottom.
+    pub const ALL: [PartyRow; 3] = [
+        PartyRow::CatchPct,
+        PartyRow::CatchScale,
+        PartyRow::MagicGrowth,
+    ];
+
+    /// The row's label.
+    pub const fn label(self) -> &'static str {
+        match self {
+            PartyRow::CatchPct => "Seru catch",
+            PartyRow::CatchScale => "Catch scale",
+            PartyRow::MagicGrowth => "Magic growth",
+        }
+    }
+
+    /// What the row changes and the original game's value.
+    pub const fn help(self) -> &'static str {
+        match self {
+            PartyRow::CatchPct => {
+                "The chance a killing blow absorbs a Seru. Original: each Seru's own, 1 to 80%."
+            }
+            PartyRow::CatchScale => {
+                "Multiplies each Seru's own catch chance. Original: x1. Unused with one flat chance."
+            }
+            PartyRow::MagicGrowth => {
+                "How fast Seru magic levels from casting it, one level a cast at most. Original: x1."
+            }
+        }
+    }
+}
+
+impl PartyRules {
+    /// Bounds of the two scales: a catch scale of `x0` catches nothing.
+    pub const CATCH_SCALE_BOUNDS: (u16, u16) = (0, 5000);
+    pub const MAGIC_GROWTH_BOUNDS: (u16, u16) = (100, 10_000);
+
+    /// `row`'s value as a player reads it.
+    pub fn value(&self, row: PartyRow) -> String {
+        match row {
+            PartyRow::CatchPct => self
+                .seru_catch_pct
+                .map_or_else(|| "Each Seru's".into(), |p| format!("{p}%")),
+            PartyRow::CatchScale => permille_label(self.seru_catch_permille),
+            PartyRow::MagicGrowth => permille_label(self.magic_growth_permille),
+        }
+    }
+
+    /// Whether changing `row` does anything (the scale has nothing to scale
+    /// under one flat chance).
+    pub fn enabled(&self, row: PartyRow) -> bool {
+        row != PartyRow::CatchScale || self.seru_catch_pct.is_none()
+    }
+
+    /// Whether `row` is at the original game's value.
+    pub fn is_retail(&self, row: PartyRow) -> bool {
+        self.value(row) == Self::default().value(row)
+    }
+
+    /// Step `row` one notch (`dir < 0` down). The flat chance cycles
+    /// *each Seru's own*, then `0..=100` in fives.
+    pub fn step(&mut self, row: PartyRow, dir: i8) {
+        let scale = |v: &mut u16, (lo, hi): (u16, u16)| *v = permille_step(*v, dir).clamp(lo, hi);
+        match row {
+            PartyRow::CatchPct => {
+                self.seru_catch_pct = match (self.seru_catch_pct, dir < 0) {
+                    (None, false) => Some(0),
+                    (None, true) => Some(100),
+                    (Some(p), false) => (p < 100).then(|| (p + 5).min(100)),
+                    (Some(p), true) => (p > 0).then(|| p.saturating_sub(5)),
+                }
+            }
+            PartyRow::CatchScale => scale(&mut self.seru_catch_permille, Self::CATCH_SCALE_BOUNDS),
+            PartyRow::MagicGrowth => {
+                scale(&mut self.magic_growth_permille, Self::MAGIC_GROWTH_BOUNDS)
+            }
+        }
+    }
+
+    /// A capturable monster's catch chance in percent: the flat chance, else
+    /// `own` scaled (a chance above zero stays above zero unless the scale
+    /// is), at most 100.
+    pub fn catch_pct(&self, own: u8) -> u8 {
+        match self.seru_catch_pct {
+            Some(p) => p.min(100),
+            None if self.seru_catch_permille == 1000 => own,
+            None if self.seru_catch_permille == 0 || own == 0 => 0,
+            None => mul_permille(u32::from(own), self.seru_catch_permille).clamp(1, 100) as u8,
+        }
+    }
+
+    /// A spell level threshold under the growth scale. The stored experience
+    /// stays in the original game's units: a spell levels once its
+    /// experience is past `t / scale`, which is the same test as scaling
+    /// every cast's worth, with no rounding lost on a small one.
+    pub fn magic_threshold(&self, t: u16) -> u16 {
+        if self.magic_growth_permille == 1000 {
+            return t;
+        }
+        (u32::from(t) * 1000 / u32::from(self.magic_growth_permille.max(1)))
+            .min(u32::from(u16::MAX)) as u16
+    }
+}
+
 /// What a New Game+ keeps from the save it starts from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarrySet {
@@ -451,6 +598,13 @@ pub struct RunRules {
     pub custom: Option<Knobs>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub randomizer: Option<Randomizer>,
+    /// Seru catching and magic growth.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub party: PartyRules,
+}
+
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
 }
 
 /// Round-half-up permille product, the identity when `b == 1000`.
@@ -512,6 +666,9 @@ impl RunRules {
             parts.push("Boss Rush".into());
         }
         parts.push(self.difficulty.label().into());
+        if self.party != PartyRules::default() {
+            parts.push("Party rules".into());
+        }
         if let Some(n) = self.ng_plus {
             parts.push(format!("NG+{}", n.cycle));
         }
@@ -574,6 +731,7 @@ mod tests {
             ironman: Some(Ironman { hardcore: true }),
             randomizer: Some(Randomizer::all("legaia")),
             custom: None,
+            party: PartyRules::default(),
         };
         let json = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<RunRules>(&json).unwrap(), r);
@@ -653,6 +811,48 @@ mod tests {
         let rows = Difficulty::Nightmare.knobs().rows();
         assert_eq!(rows[0], ("Foe stats", "x1.8".to_string()));
         assert_eq!(rows[9], ("No escape", "Yes".to_string()));
+    }
+
+    #[test]
+    fn party_rules_scale_catches_and_growth() {
+        let mut p = PartyRules::default();
+        assert_eq!((p.catch_pct(37), p.magic_threshold(17)), (37, 17));
+        p.seru_catch_permille = 2000;
+        assert_eq!((p.catch_pct(37), p.catch_pct(80)), (74, 100));
+        p.seru_catch_permille = 100;
+        assert_eq!((p.catch_pct(1), p.catch_pct(0)), (1, 0));
+        p.seru_catch_permille = 0;
+        assert_eq!(p.catch_pct(80), 0);
+        p.step(PartyRow::CatchPct, -1);
+        assert_eq!((p.seru_catch_pct, p.catch_pct(3)), (Some(100), 100));
+        assert!(!p.enabled(PartyRow::CatchScale));
+        p.step(PartyRow::CatchPct, 1);
+        assert_eq!(p.seru_catch_pct, None, "wraps back to each Seru's own");
+        // Scaling the threshold is scaling the experience, exactly.
+        for m in [100u16, 350, 1500, 2000, 10_000] {
+            p.magic_growth_permille = m;
+            for t in [17u16, 50, 92, 536] {
+                for xp in 0..6000u32 {
+                    let scaled = xp * u32::from(m) > u32::from(t) * 1000;
+                    assert_eq!(xp > u32::from(p.magic_threshold(t)), scaled, "{m} {t} {xp}");
+                }
+            }
+        }
+        // Only what differs from the original game is written.
+        let r = RunRules {
+            party: PartyRules {
+                magic_growth_permille: 2000,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(!r.is_retail());
+        assert_eq!(
+            serde_json::to_string(&r).unwrap(),
+            r#"{"mode":"story","difficulty":"normal","party":{"magic_growth_permille":2000}}"#
+        );
+        let json = serde_json::to_string(&r).unwrap();
+        assert_eq!(serde_json::from_str::<RunRules>(&json).unwrap(), r);
     }
 
     /// A save written before the randomizer's parts or the carry set

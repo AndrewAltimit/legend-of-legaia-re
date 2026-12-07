@@ -190,6 +190,9 @@ pub fn stacking_tweaks_note(world: &World) -> Option<String> {
     if t.spirit_ap != base.spirit_ap || t.damage_ap != base.damage_ap {
         on.push("AP".to_string());
     }
+    if t.seru_catch_pct.is_some() {
+        on.push("Seru catch".to_string());
+    }
     if t.smarter_monster_targeting {
         on.push("smart foes".to_string());
     }
@@ -517,8 +520,9 @@ mod tests {
         for t in [
             "Run",
             "Difficulty",
-            "New Game+",
-            "Randomizer",
+            "Party",
+            "NG+",
+            "Random",
             "Mode",
             "Original rules",
         ] {
@@ -583,8 +587,7 @@ mod tests {
             cycle: 0,
         };
         let mut s = RulesSetup::new(vec![src], 3);
-        press(&mut s, |i| i.tab_next = true);
-        press(&mut s, |i| i.tab_next = true);
+        s.tab = SetupTab::NgPlus;
         press(&mut s, |i| i.confirm = true);
         let m = setup_menu(&s, &PromptKeys::default(), None);
         let l = m.list.as_ref().unwrap();

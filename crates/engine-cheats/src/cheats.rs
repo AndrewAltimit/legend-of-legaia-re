@@ -472,7 +472,7 @@ impl WorldCheats for World {
 
     fn cheat_grant_seru(&mut self, level: u8) -> Vec<SeruGrant> {
         let level = level.clamp(1, SERU_LEVEL_MAX);
-        let thresholds = self.tables.magic_xp_thresholds;
+        let thresholds = self.run_magic_thresholds();
         let mut out = Vec::new();
         for rslot in self.present_roster_slots() {
             if self

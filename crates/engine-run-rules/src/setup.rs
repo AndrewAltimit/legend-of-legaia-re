@@ -3,8 +3,8 @@
 //!
 //! The session is pad-driven and host-free: both play hosts feed it the same
 //! edges and draw it through the shared draw builder, so the screen is one
-//! screen on both. Its rows sit on four tabs ([`SetupTab`]): the run (mode,
-//! ironman, *Start*), the difficulty, New Game+ and the randomizer. Its first
+//! screen on both. Its rows sit on tabs ([`SetupTab`]): the run (mode, ironman,
+//! *Start*), the difficulty, the party, New Game+ and the randomizer. Its first
 //! state is the retail rules on the run tab with the cursor on *Start*, so
 //! one confirm starts the retail game.
 //!
@@ -13,7 +13,9 @@
 //! editor ([`RulesSetup::seed_editor_type`] and its siblings).
 
 use crate::boss_rush::BossRushRecord;
-use crate::rules::{Difficulty, Ironman, Knobs, NgPlus, Randomizer, RunMode, RunRules};
+use crate::rules::{
+    Difficulty, Ironman, Knobs, NgPlus, PartyRow, PartyRules, Randomizer, RunMode, RunRules,
+};
 
 /// The pad edges the screen reads.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -55,15 +57,17 @@ pub enum SetupTab {
     #[default]
     Run,
     Difficulty,
+    Party,
     NgPlus,
     Randomizer,
 }
 
 impl SetupTab {
     /// Every tab, left to right.
-    pub const ALL: [SetupTab; 4] = [
+    pub const ALL: [SetupTab; 5] = [
         SetupTab::Run,
         SetupTab::Difficulty,
+        SetupTab::Party,
         SetupTab::NgPlus,
         SetupTab::Randomizer,
     ];
@@ -73,8 +77,9 @@ impl SetupTab {
         match self {
             SetupTab::Run => "Run",
             SetupTab::Difficulty => "Difficulty",
-            SetupTab::NgPlus => "New Game+",
-            SetupTab::Randomizer => "Randomizer",
+            SetupTab::Party => "Party",
+            SetupTab::NgPlus => "NG+",
+            SetupTab::Randomizer => "Random",
         }
     }
 
@@ -109,6 +114,8 @@ pub enum SetupRow {
     Part(usize),
     /// One of [`Difficulty::Custom`]'s knobs ([`Knobs::rows`]).
     Knob(usize),
+    /// One of the party's rules ([`PartyRules`]).
+    Party(PartyRow),
 }
 
 /// A save a New Game+ can start from, as the rules screen lists it.
@@ -305,7 +312,7 @@ pub struct RulesSetup {
     /// The tab on screen.
     pub tab: SetupTab,
     /// The cursor row on each tab, by [`SetupTab::index`].
-    pub cursors: [usize; 4],
+    pub cursors: [usize; SetupTab::ALL.len()],
     /// Entropy for the next seed the *Seed* row rolls.
     pub entropy: u64,
     /// The seed's letter grid, while it is up.
@@ -358,7 +365,7 @@ impl RulesSetup {
             ng_sources,
             ng_source: None,
             tab: SetupTab::Run,
-            cursors: [0; 4],
+            cursors: [0; SetupTab::ALL.len()],
             entropy,
             seed_editor: None,
             overlay: None,
@@ -404,6 +411,7 @@ impl RulesSetup {
                 }
                 rows
             }
+            SetupTab::Party => PartyRow::ALL.map(SetupRow::Party).to_vec(),
             SetupTab::NgPlus => {
                 let mut rows = vec![SetupRow::NgPlus];
                 if self.rules.ng_plus.is_some() && !rush {
@@ -434,7 +442,11 @@ impl RulesSetup {
     /// Whether `row` does anything when changed (a New Game+ row with no
     /// save to carry from does not).
     pub fn row_enabled(&self, row: SetupRow) -> bool {
-        !(row == SetupRow::NgPlus && self.ng_sources.is_empty())
+        match row {
+            SetupRow::NgPlus => !self.ng_sources.is_empty(),
+            SetupRow::Party(p) => self.rules.party.enabled(p),
+            _ => true,
+        }
     }
 
     /// One row as `(label, value)` text.
@@ -502,6 +514,7 @@ impl RulesSetup {
                 let (label, value) = self.rules.knobs().rows()[i].clone();
                 (label.into(), value)
             }
+            SetupRow::Party(p) => (p.label().into(), self.rules.party.value(p)),
             SetupRow::Start => ("Start".into(), String::new()),
         }
     }
@@ -529,6 +542,11 @@ impl RulesSetup {
         }
         if r.difficulty != Difficulty::Normal {
             out.push(("Difficulty".into(), r.difficulty.label().into()));
+        }
+        for p in PartyRow::ALL {
+            if !r.party.is_retail(p) {
+                out.push((p.label().into(), r.party.value(p)));
+            }
         }
         if let Some(n) = r.ng_plus {
             let from = self
@@ -599,6 +617,7 @@ impl RulesSetup {
             .into(),
             SetupRow::Difficulty => self.rules.difficulty.blurb().into(),
             SetupRow::Knob(i) => Knobs::help(i).into(),
+            SetupRow::Party(p) => p.help().into(),
             SetupRow::NgPlus => match self.rules.ng_plus {
                 _ if self.ng_sources.is_empty() => "No save on a card to carry from.".into(),
                 Some(n) if self.rules.mode == RunMode::BossRush => format!(
@@ -677,6 +696,11 @@ impl RulesSetup {
             SetupRow::Knob(i) => {
                 if let Some(k) = self.rules.custom.as_mut() {
                     k.step(i, dir);
+                }
+            }
+            SetupRow::Party(p) => {
+                if self.rules.party.enabled(p) {
+                    self.rules.party.step(p, dir);
                 }
             }
             SetupRow::NgPlus => {
@@ -811,6 +835,7 @@ impl RulesSetup {
                 self.rules.custom = None;
                 self.custom_memo = None;
             }
+            SetupTab::Party => self.rules.party = PartyRules::default(),
             SetupTab::NgPlus => {
                 self.ng_source = None;
                 self.rules.ng_plus = None;
@@ -1301,7 +1326,7 @@ mod tests {
         assert_eq!(s.rules.difficulty, Difficulty::Hard);
         s.tap(SetupTap::Prev(0));
         assert_eq!(s.rules.difficulty, Difficulty::Normal);
-        s.tap(SetupTap::Tab(3));
+        s.tap(SetupTap::Tab(SetupTab::Randomizer.index()));
         // A tap on the selected row acts as Cross does.
         s.tap(SetupTap::Row(0));
         assert!(s.rules.randomizer.is_some());

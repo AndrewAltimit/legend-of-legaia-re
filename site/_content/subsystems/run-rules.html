@@ -1,14 +1,15 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; run rules</div>
   <h1>Run rules</h1>
-  <p class="lede">Run rules are the <a href="../reference/glossary.html#t-port">port</a>'s twists for a whole run, picked on the New Game rules screen: a difficulty preset, New Game+, ironman, an in-engine randomizer and a Boss Rush mode. None of them exists in the original game. The default rules are the retail game, and every reader folds a rule in as an identity at that default, so a run with no rules plays bit-identically and writes byte-identical saves.</p>
+  <p class="lede">Run rules are the <a href="../reference/glossary.html#t-port">port</a>'s twists for a whole run, picked on the New Game rules screen: a difficulty preset, rules for the party, New Game+, ironman, an in-engine randomizer and a Boss Rush mode. None of them exists in the original game. The default rules are the retail game, and every reader folds a rule in as an identity at that default, so a run with no rules plays bit-identically and writes byte-identical saves.</p>
 </header>
 
 <section class="doc-section" id="the-rules" data-doc="the-rules">
   <h2>The rules, and where they live</h2>
-  <p>A run carries one set of rules from its New Game to its last save. The set holds a mode (the story or Boss Rush), a difficulty, and three optional rules:</p>
+  <p>A run carries one set of rules from its New Game to its last save. The set holds a mode (the story or Boss Rush), a difficulty, the party's rules, and three optional rules:</p>
   <ul class="bullets">
     <li><strong><a href="#difficulty-presets">Difficulty</a></strong> scales enemies, rewards, prices and encounter rates.</li>
+    <li><strong><a href="#party-rules">Party rules</a></strong> set how Seru are caught and how fast their magic grows.</li>
     <li><strong><a href="#new-game">New Game+</a></strong> starts a new run carrying parts of a finished one.</li>
     <li><strong><a href="#ironman">Ironman</a></strong> keeps one save per run and erases it on a wipe.</li>
     <li><strong><a href="#the-randomizer">The randomizer</a></strong> reassigns encounters, stats and items from a seed.</li>
@@ -72,6 +73,23 @@
     <li>It opens on the knobs of the preset it was reached from.</li>
     <li>A custom run saves them with its rules.</li>
     <li>The difficulty tab's help names the session tweaks that stack on top.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="party-rules" data-doc="party-rules">
+  <h2>Party rules change how the party grows</h2>
+  <p>Each row of the Party tab stands at the original game's value until it is stepped, and the help line names that value.</p>
+  <table>
+    <thead><tr><th>Row</th><th>Values</th><th>Original</th></tr></thead>
+    <tbody>
+      <tr><td>Seru catch</td><td>each Seru's own chance, or one flat 0 to 100%</td><td>each Seru's own, 1 to 80%</td></tr>
+      <tr><td>Catch scale</td><td>0x to 5x on each Seru's own chance</td><td>1x</td></tr>
+      <tr><td>Magic growth</td><td>0.1x to 10x</td><td>1x</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>Seru catch</strong> is the disc patcher's catch-rate option: the odds that a killing blow absorbs a Seru's magic. With one flat chance set, the scale has nothing to scale and is greyed.</li>
+    <li><strong>Magic growth</strong> is how fast a Seru spell levels from being cast, in battle and from the pause menu alike. A cast still raises a spell by one level at most. The level thresholds move, not the stored experience, so a save keeps the original game's numbers.</li>
   </ul>
 </section>
 
@@ -157,15 +175,16 @@
 <section class="doc-section" id="the-rules-screen" data-doc="the-rules-screen">
   <h2>The rules screen sits between NEW GAME and the opening</h2>
   <p>The title's NEW GAME opens the screen on both hosts, except in retail-faithful mode. It opens on the retail rules, on the Run tab with the cursor on Start, so one confirm is the original New Game.</p>
-  <h3 id="rules-screen-tabs">Four tabs</h3>
-  <p>Its rows sit on four tabs, switched with L1 and R1:</p>
+  <h3 id="rules-screen-tabs">Tabs</h3>
+  <p>Its rows sit on tabs, switched with L1 and R1:</p>
   <table>
     <thead><tr><th>Tab</th><th>Rows</th></tr></thead>
     <tbody>
       <tr><td>Run</td><td>the mode, ironman, Start</td></tr>
       <tr><td>Difficulty</td><td>the preset, with every scale it sets listed under it, or each knob as a row under Custom</td></tr>
-      <tr><td>New Game+</td><td>the save to carry from and the seven keep switches</td></tr>
-      <tr><td>Randomizer</td><td>on or off, the seed and the seven parts</td></tr>
+      <tr><td>Party</td><td>the <a href="#party-rules">party rules</a></td></tr>
+      <tr><td>NG+</td><td>the save to carry from and the seven keep switches</td></tr>
+      <tr><td>Random</td><td>on or off, the seed and the seven parts</td></tr>
     </tbody>
   </table>
   <h3 id="rules-screen-controls">Controls</h3>
@@ -207,6 +226,24 @@
     <li><strong>A retail run</strong> writes no block.</li>
   </ul>
   <p>A <a href="../tooling/determinism-replay.html">determinism replay</a> records the rules as a <code>run_rules</code> value row.</p>
+</section>
+
+<section class="doc-section" id="patcher-options" data-doc="patcher-options-in-the-port">
+  <h2>Which patcher options the port has</h2>
+  <p>The <a href="../tooling/rom-patcher-options.html">disc patcher's options</a> sort into what a run can choose here, what a host switch does, and what is not carried over. A patched disc still plays patched in the port where the option is data.</p>
+  <table>
+    <thead><tr><th>Patcher option</th><th>In the port</th></tr></thead>
+    <tbody>
+      <tr><td>Encounters, drops, steals, shops, chests, monster stats</td><td>the randomizer's parts</td></tr>
+      <tr><td>Enemy strength, EXP, gold, attack count</td><td>the difficulty's scales, and <a href="gameplay-tweaks.html">gameplay tweaks</a></td></tr>
+      <tr><td>Seru catch rate</td><td>a party rule, and a gameplay tweak</td></tr>
+      <tr><td>Spirit AP, AP from damage, Shiny Seru, run-away EXP, equipment drops, jewel and Fortress fixes</td><td>gameplay tweaks</td></tr>
+      <tr><td>Approach and Conkram freeze fixes</td><td>not needed: the port cannot reach the defect</td></tr>
+      <tr><td>Starting level, items and warps; spell costs, affinity, move power, equipment bonuses, weapon specialty, casino, equip owners</td><td>not carried over yet</td></tr>
+      <tr><td>Arts combos, power and AP; doors; wider encounter pools; enemy HP bars, ally, Seru trading, oscillating AP</td><td>not carried over: each needs a mechanic or a whole-disc check of its own</td></tr>
+      <tr><td>Cut content, custom items, the Delilas and Super Arts packs, single-record edits</td><td>disc content: an <a href="expansion-modes.html">expansion pack</a> is the port's form</td></tr>
+    </tbody>
+  </table>
 </section>
 
 <section class="doc-section" id="tests" data-doc="tests">

@@ -108,10 +108,13 @@ pub enum MenuHit {
     Cell(usize, usize),
 }
 
-/// The tab plaques' content width and pitch: four plaques (8-px caps each
-/// side) across the stage with a 2-px gap.
-const TAB_CONTENT_W: i32 = 58;
-const TAB_PITCH: i32 = TAB_CONTENT_W + 16 + 2;
+/// A tab plaque's 8-px caps, both sides, and the gap between plaques.
+const TAB_CAPS: i32 = 16;
+const TAB_GAP: i32 = 2;
+/// The menu font's width per heading character, which shares the row out
+/// before the font is at hand (the sprites and the taps are laid without
+/// one); [`Canvas`] labels cut what would still run over.
+const TAB_CHAR_W: i32 = 6;
 /// The tab plaques' content origin row.
 const TAB_PEN_Y: i32 = 8;
 /// The rows' window, `(x, y, w, h)` with its border.
@@ -281,6 +284,30 @@ fn scroll_first(cursor: Option<usize>, n: usize, fit: usize) -> usize {
     })
 }
 
+/// Each tab plaque's content `(x, width)`: the plaques fill the main
+/// window's width, each as wide as its heading plus an equal share of what
+/// is left over, so a short heading leaves room to a long one.
+fn tab_spans(tabs: &[&str]) -> Vec<(i32, i32)> {
+    let n = tabs.len() as i32;
+    if n == 0 {
+        return Vec::new();
+    }
+    let avail = MENU_MAIN_FRAME.2 - n * TAB_CAPS - (n - 1) * TAB_GAP;
+    let want = |t: &str| t.chars().count() as i32 * TAB_CHAR_W;
+    let spare = avail - tabs.iter().map(|t| want(t)).sum::<i32>();
+    let mut x = MENU_MAIN_FRAME.0;
+    (0..n)
+        .map(|i| {
+            // The remainder goes out a pixel at a time, left to right.
+            let share = spare.div_euclid(n) + i32::from(i < spare.rem_euclid(n));
+            let w = want(tabs[i as usize]) + share;
+            let span = (x + TAB_CAPS / 2, w);
+            x += w + TAB_CAPS + TAB_GAP;
+            span
+        })
+        .collect()
+}
+
 fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> MenuCanvas {
     let white = crate::MENU_TEXT_WHITE;
     let gold = crate::MENU_TEXT_GOLD;
@@ -289,11 +316,12 @@ fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> Menu
 
     // The tabs, or one plaque the window's width for a screen's title.
     let single = v.tabs.len() == 1;
+    let spans = tab_spans(v.tabs);
     for (i, name) in v.tabs.iter().enumerate() {
         let (pen, w) = if single {
             ((MENU_MAIN_FRAME.0 + 8, TAB_PEN_Y), MENU_MAIN_FRAME.2 - 16)
         } else {
-            ((8 + i as i32 * TAB_PITCH + 8, TAB_PEN_Y), TAB_CONTENT_W)
+            ((spans[i].0, TAB_PEN_Y), spans[i].1)
         };
         let active = single || i == v.tab;
         c.tabs.push((pen, w, active));
@@ -839,6 +867,22 @@ mod tests {
     }
 
     #[test]
+    fn the_tabs_fill_the_window_without_touching() {
+        for tabs in [
+            vec!["Run", "Difficulty", "Party", "NG+", "Random"],
+            vec!["Run", "Difficulty", "Party", "Start", "NG+", "Random"],
+        ] {
+            let spans = tab_spans(&tabs);
+            assert_eq!(spans[0].0 - 8, MENU_MAIN_FRAME.0);
+            let last = spans.last().unwrap();
+            assert_eq!(last.0 + last.1 + 8, MENU_MAIN_FRAME.0 + MENU_MAIN_FRAME.2);
+            for w in spans.windows(2) {
+                assert_eq!(w[0].0 + w[0].1 + 8 + TAB_GAP, w[1].0 - 8);
+            }
+        }
+    }
+
+    #[test]
     fn hidden_rows_are_marked_with_the_list_arrows() {
         let marks = |rows: &[RulesMenuRow], cursor| {
             let v = RulesMenuView {
@@ -875,7 +919,7 @@ mod tests {
             Some(MenuHit::Next(1))
         );
         assert_eq!(
-            rules_menu_hit(&v, (8 + 3 * TAB_PITCH + 20, 10)),
+            rules_menu_hit(&v, (tab_spans(v.tabs)[3].0 + 20, 10)),
             Some(MenuHit::Tab(3))
         );
         assert_eq!(rules_menu_hit(&v, (160, 190)), None, "the help window");

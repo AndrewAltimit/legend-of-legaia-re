@@ -354,7 +354,7 @@ pub fn apply_spell_outcome(
         let (nominal, group_cast) = nominal_heal?;
         legaia_engine_battle::magic_xp::menu_heal_xp_gain(group_cast, healed == nominal)
     };
-    let thresholds = world.tables.magic_xp_thresholds;
+    let thresholds = world.run_magic_thresholds();
     let record = world.party.roster.members.get_mut(caster_slot as usize)?;
     let up = legaia_engine_battle::magic_xp::accrue_and_level(
         record,
@@ -430,7 +430,7 @@ fn apply_menu_heal_arm(
     target_slot: u8,
     group_cast: bool,
 ) -> Option<legaia_engine_battle::magic_xp::SpellLevelUp> {
-    let thresholds = world.tables.magic_xp_thresholds;
+    let thresholds = world.run_magic_thresholds();
     let caster = usize::from(caster_slot);
     let members: Vec<usize> = if group_cast {
         (0..3).collect()

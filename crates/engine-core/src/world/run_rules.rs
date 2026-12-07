@@ -251,6 +251,24 @@ impl World {
         mul_permille(ap as u32, p).min(i16::MAX as u32) as i16
     }
 
+    /// A capturable monster's catch chance under the run's catch rule:
+    /// `pct` is its own (or the session tweak's flat one).
+    pub(in crate::world) fn run_catch_pct(&self, pct: u8) -> u8 {
+        self.run_rules.rules.party.catch_pct(pct)
+    }
+
+    /// The spell level thresholds (the disc's table at `0x8007656C`) under
+    /// the run's magic-growth scale, which every accrue-then-level walk
+    /// reads. The stored spell experience stays in retail's units.
+    pub fn run_magic_thresholds(
+        &self,
+    ) -> Option<[u16; legaia_engine_battle::magic_xp::THRESHOLD_STEPS]> {
+        let party = &self.run_rules.rules.party;
+        self.tables
+            .magic_xp_thresholds
+            .map(|t| t.map(|v| party.magic_threshold(v)))
+    }
+
     /// Whether a monster's single-target attack picks the weakest member:
     /// the session switch, or the difficulty's.
     pub fn run_smart_monsters(&self) -> bool {
