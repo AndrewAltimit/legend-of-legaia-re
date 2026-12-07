@@ -546,15 +546,9 @@ fn unproject(view: &FieldCameraView, x: f32, y: f32, z: f32) -> [f32; 3] {
         e[1] - view.tr_eye[1],
         e[2] - view.tr_eye[2],
     ];
-    let r = legaia_engine_camera::psx_camera::camera_rotation(view.pitch, view.yaw, view.roll);
-    // `R^T d`; column-major `r[c*4 + row]` stores `R[row][c]`.
-    let mut out = view.focus;
-    for (i, o) in out.iter_mut().enumerate() {
-        for (j, &dj) in d.iter().enumerate() {
-            *o += r[i * 4 + j] * dj;
-        }
-    }
-    out
+    let inv =
+        legaia_engine_camera::psx_camera::camera_rotation_inverse(view.pitch, view.yaw, view.roll);
+    std::array::from_fn(|i| view.focus[i] + (0..3).map(|j| inv[i][j] * d[j]).sum::<f32>())
 }
 
 /// The backdrop as world-space geometry under `view`: the clear-colour

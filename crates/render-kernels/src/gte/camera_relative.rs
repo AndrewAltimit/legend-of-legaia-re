@@ -33,7 +33,7 @@
 
 use super::{GteMat3, camera_view_rotation, view_rot_flags};
 use legaia_engine_camera::projection::BattleCamPose;
-use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation};
+use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation, camera_rotation_inverse};
 
 /// The `+0x52` bits that route a node through `FUN_8001CF50` (`andi
 /// v0,v0,0x780` at `0x8001B374` in the render dispatcher).
@@ -126,16 +126,12 @@ impl PartCameraPose {
 pub const TESSELLATED_LINK_NEARER_SHARE: f32 = 1.0 / 256.0;
 
 impl PartCameraPose {
-    /// The eye in the draw frame: `focus - R^T * tr_unit`, the frame flip
+    /// The eye in the draw frame: `focus - R^-1 * tr_unit`, the frame flip
     /// applied.
     pub fn eye_position(&self, frame_flip: bool) -> [f32; 3] {
-        let r = camera_rotation(self.pitch, self.yaw, self.roll);
-        // Column-major `r[c * 4 + row]`.
+        let inv = camera_rotation_inverse(self.pitch, self.yaw, self.roll);
         let e: [f32; 3] = std::array::from_fn(|c| {
-            self.focus[c]
-                - (r[c * 4] * self.tr_unit[0]
-                    + r[c * 4 + 1] * self.tr_unit[1]
-                    + r[c * 4 + 2] * self.tr_unit[2])
+            self.focus[c] - (0..3).map(|k| inv[c][k] * self.tr_unit[k]).sum::<f32>()
         });
         [e[0], if frame_flip { -e[1] } else { e[1] }, e[2]]
     }
@@ -226,19 +222,11 @@ fn mul3(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> [[f32; 3]; 3] {
     out
 }
 
-/// `R^T`, the inverse of the full camera rotation the host's view applies -
-/// taken from the same f32 factor the hosts' view-projections are built with
+/// `R^-1`, the inverse of the full camera matrix the host's view applies -
+/// taken from the same factor the hosts' view-projections are built with
 /// (`psx_camera::camera_rotation`), so the undo cancels it to rounding.
-fn full_rotation_transpose(cam: &PartCameraPose) -> [[f32; 3]; 3] {
-    let r = camera_rotation(cam.pitch, cam.yaw, cam.roll);
-    // Column-major `r[c*4 + row]`; the transpose's `[row][c]` is `R[c][row]`.
-    let mut out = [[0.0f32; 3]; 3];
-    for (row, o) in out.iter_mut().enumerate() {
-        for (c, slot) in o.iter_mut().enumerate() {
-            *slot = r[row * 4 + c];
-        }
-    }
-    out
+fn full_rotation_inverse(cam: &PartCameraPose) -> [[f32; 3]; 3] {
+    camera_rotation_inverse(cam.pitch, cam.yaw, cam.roll)
 }
 
 /// Resolve a node's `+0x52` word against `cam`.
@@ -254,11 +242,11 @@ pub fn camera_relative_part(
     if flags & CAMERA_RELATIVE_MASK == 0 {
         return None;
     }
-    let rt = full_rotation_transpose(cam);
+    let rt = full_rotation_inverse(cam);
     match camera_view_rotation(flags, cam.pitch, cam.yaw, cam.roll) {
         // Saved-matrix arm: eye = S_b * (pos + N v). Under the host's
         // `S_b * (R (p - focus) + tr_unit)` that is the world point
-        // `focus + R^T (pos - tr_unit)` and the basis `R^T`.
+        // `focus + R^-1 (pos - tr_unit)` and the basis `R^-1`.
         None => {
             let d = [
                 pos[0] - cam.tr_unit[0],
@@ -375,7 +363,7 @@ pub fn wrapped_node_basis(
     }
     // K = R^T * M * (s * N)^-1 / S_b, N the host's own rotation (its
     // inverse its transpose).
-    let rt = full_rotation_transpose(cam);
+    let rt = full_rotation_inverse(cam);
     let n = glam::Mat4::from_rotation_x(rot[0])
         * glam::Mat4::from_rotation_y(rot[1])
         * glam::Mat4::from_rotation_z(rot[2]);
@@ -510,7 +498,7 @@ pub fn decoration_cell_basis(
     }
     let cam = cam?;
     let partial = camera_view_rotation(skip, cam.pitch, cam.yaw, cam.roll)?;
-    Some(mul3(&full_rotation_transpose(cam), &gte_to_f32(&partial)))
+    Some(mul3(&full_rotation_inverse(cam), &gte_to_f32(&partial)))
 }
 
 /// The model prefix both play hosts place a move-VM part with: the
@@ -697,8 +685,8 @@ mod tests {
 
     /// Row-major full camera rotation, the host's `R`.
     fn full(cam: &PartCameraPose) -> [[f32; 3]; 3] {
-        let rt = full_rotation_transpose(cam);
-        [0, 1, 2].map(|r| [0, 1, 2].map(|c| rt[c][r]))
+        let r = camera_rotation(cam.pitch, cam.yaw, cam.roll);
+        [0, 1, 2].map(|row| [0, 1, 2].map(|c| r[c * 4 + row]))
     }
 
     fn rx(a: f32) -> [[f32; 3]; 3] {

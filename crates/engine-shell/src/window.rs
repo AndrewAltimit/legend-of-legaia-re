@@ -253,6 +253,10 @@ mod battle_camera_tests {
     /// `114`. Writing `120` on *both* sides of this comparison is what let the
     /// six-pixel error live - the reference has to name the retail constant,
     /// so that a matrix built on the naive centre fails here.
+    ///
+    /// The reference turns by the exact angles and the camera by the GTE's
+    /// q3.12 matrix (`psx_camera::camera_rotation`), so the two part by that
+    /// matrix's truncation: under a fifth of a pixel on these points.
     #[test]
     fn retail_battle_mvp_matches_psx_projection() {
         // Hand-rolled retail projection (the savestate-verified reference).
@@ -294,7 +298,7 @@ mod battle_camera_tests {
                 if let Some((hx, hy)) = handrolled(v, yaw_u) {
                     let d = ((sx - hx).powi(2) + (sy - hy).powi(2)).sqrt();
                     assert!(
-                        d < 0.05,
+                        d < 0.2,
                         "yaw={yaw_u} v={v:?}: {d}px off ({sx},{sy} vs {hx},{hy})"
                     );
                 }

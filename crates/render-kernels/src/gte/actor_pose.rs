@@ -134,29 +134,11 @@ pub struct ActorGtePlace {
 impl ActorGtePlace {
     /// The placement through the frame's camera `view`.
     pub fn new(view: &legaia_engine_camera::psx_camera::FieldCameraView) -> Self {
-        use legaia_engine_camera::psx_camera::{
-            WORLD_FLIP, camera_rotation, mat4_mul, mat4_translation,
-        };
-        let r = camera_rotation(view.pitch, view.yaw, view.roll);
-        let v = mat4_mul(
-            &mat4_translation(view.tr_eye),
-            &mat4_mul(
-                &r,
-                &mat4_mul(
-                    &mat4_translation([-view.focus[0], -view.focus[1], -view.focus[2]]),
-                    &WORLD_FLIP,
-                ),
-            ),
-        );
-        Self {
-            gte: FieldGteView::from_field_view(
-                view,
-                legaia_engine_camera::projection::GTE_OFY as i32,
-            ),
-            view_inv: glam::Mat4::from_cols_array(&v).inverse(),
-            eye_scale: 4096.0 / f32::from(super::FIELD_BASE_Q12),
-            raw_out: true,
-        }
+        Self::through(
+            FieldGteView::from_field_view(view, legaia_engine_camera::projection::GTE_OFY as i32),
+            4096.0 / f32::from(super::FIELD_BASE_Q12),
+            true,
+        )
     }
 
     /// The placement through a battle frame's camera `pose`
@@ -166,22 +148,48 @@ impl ActorGtePlace {
     /// this way draws through the battle camera without the scale the
     /// other actor draws compose on.
     pub fn battle(pose: &legaia_engine_camera::projection::BattleCamPose) -> Self {
-        use legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
-        use legaia_engine_camera::psx_camera::{
-            WORLD_FLIP, camera_rotation, mat4_mul, mat4_translation,
+        Self::through(FieldGteView::from_battle_pose(pose), 1.0, false)
+    }
+
+    /// The placement through `gte`, whose eye units are `1 / eye_scale` of
+    /// the host's. The points come back through the inverse of the GTE's own
+    /// `RT` / `TR`, not of the exact camera: PSX mode's vertex stage floors
+    /// the camera's translation as `MVMVA` does, and a point taken back
+    /// through the exact one would lose its last unit there.
+    fn through(gte: FieldGteView, eye_scale: f32, raw_out: bool) -> Self {
+        use legaia_engine_camera::psx_camera::WORLD_FLIP;
+        // The battle's world scale stays folded in the points it hands back.
+        let unscale = if raw_out {
+            eye_scale
+        } else {
+            4096.0 / f32::from(super::BATTLE_BASE_Q12)
         };
-        let to_rad = |units: f32| units / 4096.0 * std::f32::consts::TAU;
-        let r = camera_rotation(to_rad(pose.pitch), to_rad(pose.yaw), to_rad(pose.roll));
-        let f = pose.focus.map(|c| -c * BATTLE_WORLD_SCALE);
-        let v = mat4_mul(
-            &mat4_translation(pose.tr),
-            &mat4_mul(&r, &mat4_mul(&mat4_translation(f), &WORLD_FLIP)),
-        );
+        let r =
+            |row: usize, col: usize| f64::from(gte.rot.m[row][col]) / 4096.0 * f64::from(unscale);
+        let t = |row: usize| f64::from(gte.tr[row]) * f64::from(eye_scale);
+        let view = glam::DMat4::from_cols_array(&[
+            r(0, 0),
+            r(1, 0),
+            r(2, 0),
+            0.0, //
+            r(0, 1),
+            r(1, 1),
+            r(2, 1),
+            0.0, //
+            r(0, 2),
+            r(1, 2),
+            r(2, 2),
+            0.0, //
+            t(0),
+            t(1),
+            t(2),
+            1.0,
+        ]) * glam::DMat4::from_cols_array(&WORLD_FLIP.map(f64::from));
         Self {
-            gte: FieldGteView::from_battle_pose(pose),
-            view_inv: glam::Mat4::from_cols_array(&v).inverse(),
-            eye_scale: 1.0,
-            raw_out: false,
+            gte,
+            view_inv: view.inverse().as_mat4(),
+            eye_scale,
+            raw_out,
         }
     }
 

@@ -46,7 +46,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation};
+use legaia_engine_camera::psx_camera::{FieldCameraView, camera_rotation, camera_rotation_inverse};
 use legaia_engine_minigames::baka_fighter::BakaFight;
 use legaia_minigame_formats::baka_opponents as bo;
 
@@ -1054,7 +1054,7 @@ impl BakaDuelScene {
                 }
             }
         }
-        self.pose_cameo(assets, fight, &view, &r);
+        self.pose_cameo(assets, fight, &view);
         self.pose_clear_fighter(assets, fight);
         for i in 0..self.walls.len() {
             let (range, (pos, yaw)) = self.walls[i].clone();
@@ -1135,13 +1135,7 @@ impl BakaDuelScene {
     /// base matrix alone (`0x8001D018`) instead of the camera rotation, so
     /// its eye position is `6 * (Ry(yaw) . pose(v) + pos)`, which this maps
     /// back into the world frame the scene's view-projection takes.
-    fn pose_cameo(
-        &mut self,
-        assets: &BakaDuelAssets,
-        fight: &BakaFight,
-        view: &FieldCameraView,
-        r: &[f32; 16],
-    ) {
+    fn pose_cameo(&mut self, assets: &BakaDuelAssets, fight: &BakaFight, view: &FieldCameraView) {
         let range = self.cameo.clone();
         let (Some(actor), Some((tmd, _)), Some(bank)) = (
             fight.cameo(),
@@ -1170,20 +1164,17 @@ impl BakaDuelScene {
         let origin = [f32::from(pose.x), f32::from(pose.y), f32::from(pose.z)];
         let yaw = i32::from(pose.yaw);
         self.pose_range(tmd, bank, record, frame, range.clone(), origin, yaw);
-        // eye/6 -> world: p = focus + R^T (q - tr/6).
+        // eye/6 -> world: p = focus + R^-1 (q - tr/6).
+        let inv = camera_rotation_inverse(view.pitch, view.yaw, view.roll);
         for p in &mut self.positions[range] {
             let d = [
                 p[0] - view.tr_eye[0],
                 p[1] - view.tr_eye[1],
                 p[2] - view.tr_eye[2],
             ];
-            let mut w = view.focus;
-            for (i, wi) in w.iter_mut().enumerate() {
-                for (j, dj) in d.iter().enumerate() {
-                    *wi += r[i * 4 + j] * dj;
-                }
-            }
-            *p = w;
+            *p = std::array::from_fn(|i| {
+                view.focus[i] + (0..3).map(|j| inv[i][j] * d[j]).sum::<f32>()
+            });
         }
     }
 
