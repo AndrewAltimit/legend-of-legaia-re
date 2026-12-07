@@ -109,6 +109,52 @@ fn a_talks_poke_of_a_party_clip_times_the_cursor_off_the_party_bundle() {
     assert_eq!(cursor.frames, 7);
 }
 
+/// [`world_with_anim`] with the leader's whole seven-record bank.
+fn world_with_bank() -> World {
+    let mut w = world_with_anim();
+    let party = synth_anm_bundle(&[(2, 6); 7]);
+    w.set_field_player_anim(FieldPlayerAnim::from_locomotion_bank(&party, 0));
+    w
+}
+
+/// An `AC F8 08` / `AD F8 08` pair with no poke between waits for the latch
+/// the cursor next reaches: the double nod's second pass.
+#[test]
+fn the_players_next_end_latch_is_counted_off_the_live_cursor() {
+    let mut w = world_with_bank();
+    let slot = usize::from(w.player_actor_slot.unwrap());
+    let anim = w.locomotion.player_anim.as_mut().unwrap();
+    anim.seat_bank_clip(3, 0, true);
+    let (_, _, _, frames) = anim.playing_clip();
+    let step = anim.playing_step().unwrap();
+    let end = frames as u32 * 16 - 1;
+    assert_eq!(w.player_clip_vsyncs_to_end(), Some(end.div_ceil(step)));
+    let anim = w.locomotion.player_anim.as_mut().unwrap();
+    anim.seat_bank_clip(3, 8, true);
+    assert_eq!(
+        w.player_clip_vsyncs_to_end(),
+        Some((end - 8).div_ceil(step))
+    );
+    // Held, the cursor never gets there.
+    w.actors[slot].move_state.local_flags |= legaia_engine_vm::actor_tick::CLIP_HOLD;
+    assert_eq!(w.player_clip_vsyncs_to_end(), None);
+}
+
+/// Op `0x22` unlatches the bound id, so a poke of the clip already playing
+/// plays it from the start (`noaru` `P2[30]`).
+#[test]
+fn a_poke_of_the_clip_already_playing_rewinds_it() {
+    let mut w = world_with_bank();
+    w.clock.game_tick_live = true;
+    let anim = w.locomotion.player_anim.as_mut().unwrap();
+    anim.seat_bank_clip(3, 24, true);
+    let pick = w.field_player_script_clip(4);
+    w.seat_player_poked_party_clip(&pick);
+    let (_, id, cursor, _) = w.locomotion.player_anim.as_ref().unwrap().playing_clip();
+    assert_eq!(id, 3);
+    assert!(cursor < 24, "rewound, got {cursor}");
+}
+
 #[test]
 fn a_running_warp_tears_down_the_text_balloon() {
     let mut w = world_with_anim();

@@ -367,8 +367,24 @@ impl World {
         if let Some(flags) = self.npc_channel_local_flags(slot) {
             cursor.flags = flags;
         }
+        // A party-bank record is not in the scene's clip table, so its gate
+        // and divisor come with the player: the advance reads `+0x6A` for
+        // either bank (`0x800205C8`, `0x800205EC`). `deroa` `P2[9]` halves
+        // flat `21`'s rate (`CC 15 41 08`) for party clip `18`.
+        let live = self
+            .npc_party_bank(slot)
+            .filter(|&party| party)
+            .and_then(|_| self.npc_channel_clip_rate(slot));
+        if let Some(rate) = live {
+            (cursor.scaled_step, cursor.step_div) = player.step_gate();
+            cursor.rate = rate;
+        }
         self.npcs.clip_cursors.insert(slot, cursor);
-        self.npcs.clip_rate_live.remove(&slot);
+        if live.is_some() {
+            self.npcs.clip_rate_live.insert(slot);
+        } else {
+            self.npcs.clip_rate_live.remove(&slot);
+        }
         self.seat_npc_phase_draw(slot);
     }
 
@@ -1014,7 +1030,9 @@ mod tests {
             8,
             "an actor on the template rate keeps the record's step"
         );
-        // A party-bank actor's ids name the locomotion bank: left alone.
+        // A party-bank actor's clip takes its gate and divisor from the
+        // player, and the actor's live rate with them (`deroa` `P2[9]`'s flat
+        // 21: rate `4`, cursor `+8` a frame of two vsyncs).
         let party = legaia_engine_field::field_player_clip::PARTY_BANK_FLAG;
         let mut ch = party_channel(7, party);
         ch.ctx.field_6a = 4;
@@ -1022,7 +1040,7 @@ mod tests {
         w.bind_npc_clip_cursor(7, 1, &player);
         let at = w.npcs.clip_cursors[&7].cursor;
         w.tick_npc_clips();
-        assert_eq!(w.npcs.clip_cursors[&7].cursor - at, 8);
+        assert_eq!(w.npcs.clip_cursors[&7].cursor - at, 4);
     }
 
     fn party_channel(slot: usize, flags: u32) -> legaia_engine_field::field_channels::FieldChannel {
