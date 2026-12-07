@@ -845,7 +845,7 @@ impl World {
         if !self.audio.sound_stream.is_settled() && self.audio.bgm_field_init_open {
             self.land_side_band();
         }
-        self.poll_side_band(true);
+        self.poll_side_band();
         true
     }
 
@@ -853,14 +853,14 @@ impl World {
     /// pair that is apart under the slot-6 latch, or on the park word, is
     /// levelled with no load (`0x800244C0..0x800244F0`); any other opens the
     /// stage walk, whoever stored the request.
-    fn poll_side_band(&mut self, from_script: bool) {
+    fn poll_side_band(&mut self) {
         let pair = self.audio.sound_stream;
         if pair.is_settled() {
             self.audio.side_band_load.cancel();
         } else if self.audio.sfx_forced_bank.is_some() || pair.requested == SIDE_BAND_PARK {
             self.land_side_band();
         } else if !self.audio.side_band_load.in_flight() {
-            self.audio.side_band_load.start(from_script);
+            self.audio.side_band_load.start();
         }
     }
 
@@ -886,9 +886,8 @@ impl World {
     /// the BGM slot is in flight and lands the acknowledge when its read and
     /// stages have run.
     pub(crate) fn tick_side_band_load(&mut self, vsyncs: u16) {
-        self.poll_side_band(false);
-        // The poller is called once a game frame: the frame the last tick
-        // fired, which this tick's call (ahead of the frame decision) reads.
+        self.poll_side_band();
+        // The poller is called once a game frame.
         let game_frame = self.clock.game_tick_fired || !self.clock.game_tick_live;
         let bgm = self.audio.bgm_swap.in_flight();
         if self.audio.side_band_load.tick(vsyncs, bgm, game_frame) {

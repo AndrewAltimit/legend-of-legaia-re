@@ -311,8 +311,6 @@ impl World {
         // The BGM swap poller's clock (`FUN_800243F0`, once a game frame,
         // its settle and install counted in vsyncs).
         self.tick_bgm_swap(self.clock.display_frame_step.clamp(1, 255));
-        // Its second slot's walk, behind the BGM slot's.
-        self.tick_side_band_load(self.clock.display_frame_step.clamp(1, 255));
         // The poller's battle pre-stage, behind both slots.
         self.tick_battle_prestage(self.clock.display_frame_step.clamp(1, 255));
         // Retail's frame-begin driver services the timed sound-source
@@ -481,6 +479,10 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
+        // The swap poller's second slot, behind the BGM slot's and ahead of
+        // the frame's scripts: a script waiting on the acknowledge runs on in
+        // the frame that writes it.
+        self.tick_side_band_load(self.clock.display_frame_step.clamp(1, 255));
         // The pager's call of this game frame, while it collapses a closed
         // box or rests behind one: no box loads or types on such a call
         // (`PagerRest`).

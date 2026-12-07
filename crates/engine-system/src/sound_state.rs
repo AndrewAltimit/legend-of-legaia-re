@@ -320,9 +320,8 @@ pub struct SideBandLoad {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SideBandStage {
-    /// Stages `0..=2`: passes left to the read's kick. `skip` is the frame
-    /// the request was stored on, whose pass ran ahead of the store.
-    Opening { passes: u8, skip: bool },
+    /// Stages `0..=2`: passes left to the read's kick.
+    Opening { passes: u8 },
     /// Stage `3`: vsyncs of the read left.
     Reading { left: u16 },
     /// The stage-3 pass that finds the read done, stage `4` and stage `10`:
@@ -331,15 +330,10 @@ enum SideBandStage {
 }
 
 impl SideBandLoad {
-    /// A request parted the pair. `from_script` is a store the field VM made
-    /// this frame, behind the frame's poller call: the walk's first pass is
-    /// the next frame's. A pair found apart by the poller itself opens on
-    /// its next pass.
-    pub fn start(&mut self, from_script: bool) {
-        self.stage = Some(SideBandStage::Opening {
-            passes: 3,
-            skip: from_script,
-        });
+    /// A request parted the pair: the walk opens on the next pass. A script's
+    /// store falls behind its own frame's poller call.
+    pub fn start(&mut self) {
+        self.stage = Some(SideBandStage::Opening { passes: 3 });
         self.held = false;
     }
 
@@ -377,24 +371,15 @@ impl SideBandLoad {
             } else {
                 SideBandStage::Reading { left }
             };
-        } else if let SideBandStage::Opening { passes, skip } = stage
+        } else if let SideBandStage::Opening { passes } = stage
             && game_frame
         {
-            stage = if skip {
-                SideBandStage::Opening {
-                    passes,
-                    skip: false,
-                }
-            } else if passes <= 1 {
-                self.stage = Some(SideBandStage::Reading {
+            stage = if passes <= 1 {
+                SideBandStage::Reading {
                     left: SIDE_BAND_READ_VSYNCS,
-                });
-                return false;
-            } else {
-                SideBandStage::Opening {
-                    passes: passes - 1,
-                    skip: false,
                 }
+            } else {
+                SideBandStage::Opening { passes: passes - 1 }
             };
         }
         if let SideBandStage::Closing { passes } = stage
@@ -686,11 +671,12 @@ mod tests {
     fn the_side_band_walk_counts_its_stages_in_game_frames() {
         let run = |frames: &[u16]| {
             let mut l = SideBandLoad::default();
-            l.start(true);
-            // The request's own frame ends on vsync 0; each later frame ends
-            // `frames[i]` vsyncs on (the last length repeating).
-            let (mut next, mut i) = (0u16, 0usize);
-            for v in 0..200u16 {
+            l.start();
+            // The request is stored in the frame that opens on vsync 0, behind
+            // its poller call; each later frame opens `frames[i]` vsyncs on
+            // (the last length repeating).
+            let (mut next, mut i) = (frames[0], 1usize);
+            for v in 1..200u16 {
                 let frame = v == next;
                 if frame {
                     next += frames[i.min(frames.len() - 1)];
@@ -714,7 +700,7 @@ mod tests {
     #[test]
     fn the_side_band_walk_stands_behind_the_bgm_slot() {
         let mut l = SideBandLoad::default();
-        l.start(false);
+        l.start();
         for _ in 0..40 {
             assert!(!l.tick(1, true, true));
         }
