@@ -15,7 +15,7 @@ use legaia_engine_run_rules::rules::{Difficulty, RunMode};
 use legaia_engine_run_rules::setup::{RulesSetup, SetupOverlay, SetupTab, SetupTap, seed_grid};
 use legaia_engine_ui::run_rules_screen::{
     InfoLine, ListWindowView, MenuHit, RulesMenuRow, RulesMenuView, SeedGridView, rules_menu_hit,
-    rules_menu_prims, rules_menu_sprites, rules_menu_strings, rules_menu_texts,
+    rules_menu_prims, rules_menu_sprites, rules_menu_strings, rules_menu_texts, run_summary_rows,
 };
 use legaia_engine_ui::{SaveMenuAtlasRects, SpriteDraw, TextDraw};
 use legaia_render_kernels::screen_prim::ScreenPrim;
@@ -478,30 +478,6 @@ pub fn setup_tap(world: &World, at: (i32, i32)) -> Option<SetupTap> {
     })
 }
 
-/// The run line in the rows `lines` leaves it: broken between its rules
-/// when it is wider than the menu's windows, the last row cut with `..` if it
-/// still is.
-fn run_summary_rows(font: &legaia_font::Font, line: &str, lines: usize) -> Vec<String> {
-    let width = |s: &str| font.layout_ascii(s).advance_x as i32;
-    let mut rows = vec![String::new()];
-    for part in line.split(" / ") {
-        let last = rows.len() - 1;
-        if rows[last].is_empty() {
-            rows[last] = part.to_string();
-            continue;
-        }
-        let joined = format!("{} / {part}", rows[last]);
-        if width(&joined) <= RUN_SUMMARY_W || rows.len() == lines {
-            rows[last] = joined;
-        } else {
-            rows.push(part.to_string());
-        }
-    }
-    rows.into_iter()
-        .map(|r| legaia_engine_ui::expansion_modes::fit_text(font, &r, RUN_SUMMARY_W))
-        .collect()
-}
-
 /// The pause menu's run line (difficulty, New Game+, seed ...), nothing
 /// under retail rules. It sits on the stage's last row, a long one on the
 /// last two - where the first is an active pack's journal hint, on one.
@@ -515,7 +491,7 @@ pub fn run_summary_draws(
         return Vec::new();
     };
     let free = if world.expansion.is_active() { 1 } else { 2 };
-    let rows = run_summary_rows(font, &line, free);
+    let rows = run_summary_rows(font, &line, RUN_SUMMARY_W, free);
     let top = RUN_SUMMARY_PEN.1 - (rows.len() as i32 - 1) * RUN_SUMMARY_PITCH;
     let mut texts = Vec::new();
     for (i, row) in rows.iter().enumerate() {
@@ -545,12 +521,12 @@ mod tests {
         let font = legaia_font::synthetic_for_tests();
         let width = |s: &str| font.layout_ascii(s).advance_x as i32;
         assert_eq!(
-            run_summary_rows(&font, "Hard / NG+1", 2),
+            run_summary_rows(&font, "Hard / NG+1", RUN_SUMMARY_W, 2),
             vec!["Hard / NG+1".to_string()]
         );
         let long = "Nightmare / Party rules / Head start / NG+1 / Hardcore / Seed GENESIS-0042";
         for lines in [1, 2] {
-            let rows = run_summary_rows(&font, long, lines);
+            let rows = run_summary_rows(&font, long, RUN_SUMMARY_W, lines);
             assert_eq!(rows.len(), lines);
             assert!(rows.iter().all(|r| width(r) <= RUN_SUMMARY_W), "{rows:?}");
             assert!(rows[0].starts_with("Nightmare / Party rules"));

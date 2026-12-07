@@ -695,8 +695,8 @@ impl RulesSetup {
             SetupRow::Randomizer => "Fights, loot, shops and stats drawn from a seed, \
                                      with no disc patch."
                 .into(),
-            SetupRow::Seed => "Confirm types a seed; Left/Right rolls one. The disc \
-                               patcher deals only the last four parts the same."
+            SetupRow::Seed => "Confirm types a seed; Left/Right rolls one. One seed \
+                               deals one game."
                 .into(),
             SetupRow::Part(i) => match i {
                 0 => "Random fights draw from the area's own monsters.",

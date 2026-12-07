@@ -85,7 +85,7 @@ pub struct RulesMenuView<'a> {
     pub info: &'a [InfoLine],
     /// The help window's text, wrapped to its two lines.
     pub help: &'a str,
-    /// The run's one-line summary under the help window.
+    /// The run's summary under the help window, on one row or two.
     pub summary: &'a str,
     /// The key hint at the foot.
     pub hint: &'a str,
@@ -150,8 +150,14 @@ pub const MENU_VISIBLE_ROWS: usize = ((MENU_MAIN_FRAME.3 - 2 * INSET_Y) / MENU_L
 const INFO_CELL_GAP: i32 = 12;
 const SUMMARY_Y: i32 = 209;
 const MENU_HINT_Y: i32 = 224;
+/// The summary on two rows, and the hint under them.
+const SUMMARY_PAIR_Y: i32 = 205;
+const SUMMARY_PITCH: i32 = 11;
+const MENU_HINT_LOW_Y: i32 = 227;
 /// A text box the width of the stage, less a margin each side.
 const STAGE_TEXT_W: i32 = STAGE_W - 16;
+/// A help line's box.
+pub const HELP_W: i32 = MENU_HELP_FRAME.2 - 2 * INSET;
 /// A help line's pitch.
 const HELP_LINE: i32 = 13;
 /// Grid cell pitch.
@@ -274,6 +280,39 @@ fn wrap(font: &legaia_font::Font, text: &str, max_w: i32, lines: usize) -> Vec<S
         out.push(cur);
     }
     out
+}
+
+/// The help window's lines for `text`; one wider than [`HELP_W`] is cut.
+pub fn help_lines(font: &legaia_font::Font, text: &str) -> Vec<String> {
+    wrap(font, text, HELP_W, 2)
+}
+
+/// A run's summary in at most `lines` rows: broken between its rules when it
+/// is wider than `max_w`, the last row cut with `..` if it still is.
+pub fn run_summary_rows(
+    font: &legaia_font::Font,
+    line: &str,
+    max_w: i32,
+    lines: usize,
+) -> Vec<String> {
+    let width = |s: &str| font.layout_ascii(s).advance_x as i32;
+    let mut rows = vec![String::new()];
+    for part in line.split(" / ") {
+        let last = rows.len() - 1;
+        if rows[last].is_empty() {
+            rows[last] = part.to_string();
+            continue;
+        }
+        let joined = format!("{} / {part}", rows[last]);
+        if width(&joined) <= max_w || rows.len() == lines {
+            rows[last] = joined;
+        } else {
+            rows.push(part.to_string());
+        }
+    }
+    rows.into_iter()
+        .map(|r| crate::expansion_modes::fit_text(font, &r, max_w))
+        .collect()
 }
 
 /// The first row a window of `fit` rows shows with the cursor on `cursor`.
@@ -459,27 +498,39 @@ fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> Menu
 
     c.windows.push(MENU_HELP_FRAME);
     let help_x = MENU_HELP_FRAME.0 + INSET;
-    let help_w = MENU_HELP_FRAME.2 - 2 * INSET;
+    let help_w = HELP_W;
     let help_lines = match font {
-        Some(f) => wrap(f, v.help, help_w, 2),
+        Some(f) => help_lines(f, v.help),
         None => vec![v.help.to_string()],
     };
     for (k, line) in help_lines.into_iter().enumerate() {
         let y = MENU_HELP_FRAME.1 + 4 + k as i32 * HELP_LINE;
         c.label(line, help_x, y, help_w, white, Align::Left);
     }
-    c.label(
-        v.summary,
-        STAGE_W / 2,
-        SUMMARY_Y,
-        STAGE_TEXT_W,
-        gold,
-        Align::Centre,
-    );
+    // A long run (a seed may be twenty characters) takes a second row, and the
+    // three lines close up under the help window.
+    let summary = match font {
+        Some(f) => run_summary_rows(f, v.summary, STAGE_TEXT_W, 2),
+        None => vec![v.summary.to_string()],
+    };
+    let (top, hint_y) = match summary.len() {
+        2 => (SUMMARY_PAIR_Y, MENU_HINT_LOW_Y),
+        _ => (SUMMARY_Y, MENU_HINT_Y),
+    };
+    for (i, row) in summary.into_iter().enumerate() {
+        c.label(
+            row,
+            STAGE_W / 2,
+            top + i as i32 * SUMMARY_PITCH,
+            STAGE_TEXT_W,
+            gold,
+            Align::Centre,
+        );
+    }
     c.label(
         v.hint,
         STAGE_W / 2,
-        MENU_HINT_Y,
+        hint_y,
         STAGE_TEXT_W,
         grey,
         Align::Centre,
@@ -901,6 +952,31 @@ mod tests {
             grey
         );
         assert_eq!(c.windows, vec![MENU_MAIN_FRAME, MENU_HELP_FRAME]);
+    }
+
+    #[test]
+    fn a_long_run_keeps_its_whole_seed() {
+        let font = legaia_font::synthetic_for_tests();
+        let rows = menu_rows(3);
+        let seed = "Seed ABCDEFGHIJKLMNOPQRST";
+        let summary = format!("Nightmare / Party rules / NG+1 / {seed}");
+        let mut v = menu_view(&rows, &[], None);
+        let lines = |v: &RulesMenuView<'_>| -> Vec<Label> {
+            let c = compose_menu(v, Some(&font));
+            let gold = |l: &&Label| v.summary.contains(&*l.text) || l.text == v.hint;
+            c.labels.iter().filter(gold).cloned().collect()
+        };
+        assert_eq!(lines(&v).len(), 2, "a short run is one row over the hint");
+        v.summary = &summary;
+        let got = lines(&v);
+        assert_eq!(got.len(), 3);
+        assert!(got[1].text.ends_with(seed), "{:?}", got[1].text);
+        for l in &got {
+            assert!(font.layout_ascii(&l.text).advance_x as i32 <= STAGE_TEXT_W);
+            assert!(l.y + 13 <= STAGE_H);
+        }
+        assert!(got.windows(2).all(|p| p[1].y - p[0].y >= SUMMARY_PITCH));
+        assert!(got[0].y + 1 >= MENU_HELP_FRAME.1 + MENU_HELP_FRAME.3);
     }
 
     #[test]
