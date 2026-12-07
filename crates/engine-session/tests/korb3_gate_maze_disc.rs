@@ -90,6 +90,9 @@ fn gate_bit(g: usize) -> usize {
     1 << (9 + g)
 }
 
+/// Whether a cell is one of a goal's.
+type Goal<'a> = Box<dyn Fn(usize) -> bool + 'a>;
+
 struct Maze {
     /// Per cell and direction: the gates that block it shut; `None` blocked
     /// whatever they do.
@@ -248,7 +251,7 @@ fn every_state_of_the_gate_maze_leads_on_and_out() {
             .bank
             .props
             .iter()
-            .find(|(_, p)| usize::from(p.record) == rec)
+            .find(|(_, p)| p.record == rec)
             .map(|(&a, _)| a)
             .unwrap_or_else(|| panic!("P0[{rec}] is not placed"))
     };
@@ -325,7 +328,7 @@ fn every_state_of_the_gate_maze_leads_on_and_out() {
             }
         });
     }
-    let goals: [(&str, Box<dyn Fn(usize) -> bool>); 4] = [
+    let goals: [(&str, Goal); 4] = [
         ("the way in", Box::new(move |c| c == way_in)),
         ("the 0x41C stone", Box::new(|c| story[c][0])),
         ("the 0x41B stone", Box::new(|c| story[c][1])),

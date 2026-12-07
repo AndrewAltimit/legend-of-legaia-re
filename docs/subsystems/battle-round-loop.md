@@ -618,6 +618,8 @@ Pinned by a write-watch on the game-mode word across live wipes (probe `scripts/
 
    The Tetsu sparring capture pair shows the block at once: the flag bank's first four bytes walk `81 02 80 00` in the fight (`v0_1_battle_start_tetsu`) to `41 00 80 00` back in town01 (`v0_1_post_battle_tetsu_town`) - flag 1 up, flag 0 consumed, flag 14 cleared - with `DAT_8007BD60 = 0x81`. That `0x80` is the sparring overlay's close arm (`0x801F7358`): in the fight itself the byte reads `0x01` and `ctx+0x287 = 0`, because town01 row 4 carries header byte `0`.
 
+   Tetsu's practice bout in late Rim Elm uses both flags: `town0d` `P1[5]` raises flag `0` before `3E FF 04`, then tests flag `1` and raises `0x3B5` for a win or `0x3B4` for a loss. Either way the party is back on the field, after a loss on 1 HP.
+
    Port: `battle_return_flags`, run by `World::finish_battle` for every ending, with the survived bit keyed on the end cause not being a party wipe.
 6. **Scripts can invoke the hand-off directly.** `FUN_8003C7EC` is a helper twin of the inline gate body (same three stores). Field-VM op `4C EA` (MENU_CTRL nibble-E sub-A, see [script-vm-menuctrl.md](script-vm-menuctrl.md#0x4c-nibble-0xe00xef---misc-scene-writes--emitter-helpers)) calls it and halts - the scripted game-over trigger.
 

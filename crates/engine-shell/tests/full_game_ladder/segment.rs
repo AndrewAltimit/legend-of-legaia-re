@@ -176,6 +176,7 @@ pub(super) fn traverse(
     TURNBACK.with(|t| t.borrow_mut().clear());
     RAN_ON_WALK.with(|t| t.borrow_mut().clear());
     reset_failed_walks();
+    reset_left_bands();
     PLAYING_BEAT.with(|b| b.set(None));
     // Each pass answers pickers from a fresh rotation: a count carried over
     // from the seated pass (or an earlier segment) made the pad hand's
@@ -312,6 +313,12 @@ pub(super) fn traverse(
                     .map_err(|b| format!("in {cur} (via), crossing to a talk: {b}"))?
                 {
                     trail.push(format!("{s}(talk crossing)"));
+                    continue;
+                }
+                if let Some(s) = pad_left_bands(session, trail)
+                    .map_err(|b| format!("in {cur} (via), going back: {b}"))?
+                {
+                    trail.push(format!("{s}(left band)"));
                     continue;
                 }
                 if let Some(s) = pad_far_bands(session, graph, &cur, trail)
@@ -488,6 +495,15 @@ pub(super) fn traverse(
                 continue;
             }
             pad_equip_best(session);
+        }
+        // Nor does it leave a band the story needs.
+        if pad
+            && continuous::PLAYS_ON.with(std::cell::Cell::get)
+            && let Some(s) =
+                pad_left_bands(session, trail).map_err(|e| format!("in {cur}, going back: {e}"))?
+        {
+            trail.push(format!("{s}(left band)"));
+            continue;
         }
         let goal = vias.get(via).unwrap_or(&target.scene).clone();
         // In the target scene with its beat unplayed, or stuck on a door:

@@ -122,41 +122,10 @@ pub(super) fn play_beats(
     // room marker is raised on the way in and cleared on the way out, and
     // crossing a dungeon for one costs fights and buys nothing.
     let story_bands: Option<BTreeSet<usize>> = PROACTIVE.with(std::cell::Cell::get).then(|| {
-        use legaia_engine_field::man_field_scripts::FlagBank;
-        let w = &session.host.world;
-        let sites: Vec<_> = (0..3)
-            .flat_map(|part| walk_partition_gflag_sites(&mf, &man, part))
-            .collect();
-        let lowered: BTreeSet<u16> = sites
-            .iter()
-            .filter(|s| s.bank == FlagBank::System && s.kind == FlagKind::Clear && s.clean)
-            .map(|s| s.flag)
-            .collect();
-        let setters: BTreeSet<usize> = walk_partition_gflag_sites(&mf, &man, 2)
-            .iter()
-            .filter(|s| {
-                s.bank == FlagBank::System
-                    && s.kind == FlagKind::Set
-                    && s.clean
-                    && !s.text_alias
-                    && !s.debug_menu
-                    && !w.system_flag_test(s.flag)
-                    && next_anchor_has(s.flag)
-                    && !lowered.contains(&s.flag)
-            })
-            .map(|s| s.record)
-            .collect();
-        let n0 = mf.partitions.first().map_or(0, Vec::len);
-        let n1 = mf.partitions.get(1).map_or(0, Vec::len);
         first_tile
             .keys()
             .map(|&r| usize::from(r))
-            .filter(|&r| {
-                setters.contains(&r)
-                    || spawned_p2(&mf, &man, 2, r, n0 + n1, 3)
-                        .iter()
-                        .any(|s| setters.contains(s))
-            })
+            .filter(|&r| band_carries_story(session, &mf, &man, r))
             .collect()
     });
     let mut idle: BTreeMap<u8, BTreeSet<u16>> = BTreeMap::new();
@@ -825,6 +794,11 @@ pub(super) fn play_beats(
             if matches!(&r, Run::Parked(e) if e.contains("no walkable path")) {
                 walked.remove(&rec);
             }
+            note_band(
+                session,
+                rec,
+                !matches!(&r, Run::Parked(e) if e.contains("no walkable path") || e.contains("pad walk stalled")),
+            );
             if pad_props() && matches!(&r, Run::Parked(e) if e.contains("pad walk stalled")) {
                 stalled_walks.insert(rec, flags_of_world(session));
                 note_failed_walk(session, ('b', rec));
@@ -2364,6 +2338,62 @@ pub(super) fn prop_wall_clears(session: &NativeSession, anchor: (u8, u8)) -> Opt
         }
     }
     (paints > 0).then_some(open)
+}
+
+/// The system flags some script of the scene lowers.
+pub(super) fn lowered_flags(
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+) -> BTreeSet<u16> {
+    use legaia_engine_field::man_field_scripts::FlagBank;
+    (0..3)
+        .flat_map(|part| walk_partition_gflag_sites(mf, man, part))
+        .filter(|s| s.bank == FlagBank::System && s.kind == FlagKind::Clear && s.clean)
+        .map(|s| s.flag)
+        .collect()
+}
+
+/// The partition-2 records that raise a still-clear flag the next anchor carries
+/// and that nothing in the scene lowers again.
+fn story_setters(
+    session: &NativeSession,
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+) -> BTreeSet<usize> {
+    use legaia_engine_field::man_field_scripts::FlagBank;
+    let w = &session.host.world;
+    let lowered = lowered_flags(mf, man);
+    walk_partition_gflag_sites(mf, man, 2)
+        .iter()
+        .filter(|s| {
+            s.bank == FlagBank::System
+                && s.kind == FlagKind::Set
+                && s.clean
+                && !s.text_alias
+                && !s.debug_menu
+                && !w.system_flag_test(s.flag)
+                && next_anchor_has(s.flag)
+                && !lowered.contains(&s.flag)
+        })
+        .map(|s| s.record)
+        .collect()
+}
+
+/// Whether walk-on record `rec`, itself or through what it spawns, is one of the
+/// scene's [`story_setters`].
+pub(super) fn band_carries_story(
+    session: &NativeSession,
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+    rec: usize,
+) -> bool {
+    let setters = story_setters(session, mf, man);
+    let n0 = mf.partitions.first().map_or(0, Vec::len);
+    let n1 = mf.partitions.get(1).map_or(0, Vec::len);
+    setters.contains(&rec)
+        || spawned_p2(mf, man, 2, rec, n0 + n1, 3)
+            .iter()
+            .any(|s| setters.contains(s))
 }
 
 /// Does walk-on record `rec` change nothing but how actors are drawn? Its every

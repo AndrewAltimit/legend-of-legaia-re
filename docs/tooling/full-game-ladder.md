@@ -2919,6 +2919,19 @@ Scene-specific facts the route and the pad hand depend on. Each is a property of
   that moved after a pass replays the scene only where it stands as no earlier
   pass saw it, since the car flips the room markers `0x19D` / `0x19F` at the
   end of every ride.
+- `korb3`'s gates open by stones and shut behind the party, so the walls as they
+  stand are not the way through: a walk to the band P2[2] crosses the bands that
+  shut them. The hand plans over its cell, the stones in use and the gates
+  together, read off the scene's scripts (`full_game_ladder/gates.rs`): a stone
+  raises a flag and clears walls (`4C 70`), a band lowers it and walls the gate
+  up (`4C 71`).
+
+  It uses that plan for a general rule: the continuous hand does not leave a
+  scene while a band the story needs stands unwalked. The band is one a beats
+  pass tried and did not get to, that is still live, and that raises a flag the
+  next anchor carries, where the flag is the band's own latch or nothing in the
+  scene lowers it. Left unwalked, P2[2] stops the run a stretch later: `koin2`
+  P1[19] never gives Dr. Usha's password, and `uru` stays shut.
 - The Karisto cart runs only from the side it stands on, and shuttles on a
   clock once Zora's castle has raised `0x38F`. `station` P1[15] sells the
   ride east (P2[24], which raises `0x466` and clears `0x467`) only while
