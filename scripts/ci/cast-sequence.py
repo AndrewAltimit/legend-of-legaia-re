@@ -48,6 +48,8 @@ MAX_GATE_FILM_SKIP = 8
 # flow's 0x3C (`--spirit` sets the Spirit band's 0x46).
 CAST_BEGIN = (0x28, 0x3C)
 EXE = Path(os.environ.get("LEGAIA_CAST_SEQ_EXE") or REPO / "target" / PROFILE / "legaia-engine")
+# The caller's own environment that names files and steers nothing.
+DRIVER_ENV = {"LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY"}
 PROBE = "scripts/pcsx-redux/autorun_cast_sequence.lua"
 # Draws in one frame that mark a melee hit (`retail_hit_words`).
 HIT_FRAME_DRAWS = 20
@@ -2105,7 +2107,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # before the cast are not retail's: seat retail's word on the cast's
     # begin key unless another rand seat or `--no-cast-rand` says otherwise.
     # A harness seat (docs/tooling/cast-sequence-oracle.md, the rand stream).
-    if (not a.physical and not (a.rand_at or a.rand_track or a.no_cast_rand)
+    if (not a.physical and not (a.rand_at or a.rand_track or a.rand_force or a.no_cast_rand)
             and (key := retail_cast_begin_key(out, done)) is not None
             and (seed := retail_rand_seed(out, key)) is not None):
         env["LEGAIA_CAST_RAND_SEED"] = seed
@@ -2115,13 +2117,24 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
             print(f"[engine] --rand-at {a.rand_at}: the retail recording has no rand seed under that key")
             return False, 0, False
         env["LEGAIA_CAST_RAND_SEED"] = seed
-    if a.rand_track:
+    if a.rand_track and not a.rand_force:
         track = out / "retail-rand.txt"
         text = retail_rand_track(out)
         if not text:
             print("[engine] --rand-track: the retail recording has no rand words inside a module band")
             return False, 0, False
         track.write_text(text)
+        env["LEGAIA_CAST_RAND_TRACK"] = str(track)
+    if a.rand_force:
+        # Every pass of the film on retail's word, the module bands' and the
+        # rest: what is left in the picture is drawing and timing. The word is
+        # read off the row a pass's wait ended on, which the scorer's pairing
+        # already finds (`cast_sequence_strict::every_pass_track`).
+        track = out / "retail-rand.txt"
+        begin = "0" if a.physical else done.get("cast", "0")
+        if subprocess.run([exe, "cast-sequence-rand-track", "--retail", str(out / "retail"),
+                           "--from", str(max(0, int(begin))), "--out", str(track)], cwd=REPO).returncode:
+            return False, 0, False
         env["LEGAIA_CAST_RAND_TRACK"] = str(track)
     if a.rand_callers:
         env["LEGAIA_DIAG_RAND_CALLERS"] = str(out / "engine-randcall.csv")
@@ -2149,6 +2162,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # timing; `--console-cd` opts in to a console's response time
     # (docs/subsystems/battle-stage-camera.md, "The CD stop watch").
     env["LEGAIA_BATTLE_CD_TIMING"] = "console" if a.console_cd else "pcsx-redux"
+    # What the shell or `--engine-env` put in the child beside the seat: the
+    # strict score holds only without either (`StrictConfig`).
+    if ambient := sorted(k for k in os.environ if k.startswith("LEGAIA_") and k not in DRIVER_ENV
+                         and env.get(k) == os.environ[k]):
+        env["LEGAIA_DIAG_CAST_SEQ_AMBIENT"] = " ".join(ambient)
+    if a.engine_env:
+        env["LEGAIA_DIAG_CAST_SEQ_OVERRIDES"] = " ".join(sorted(a.engine_env))
     env.update(dict(kv.split("=", 1) for kv in a.engine_env))
     (out / "engine-cmd.txt").write_text(
         " ".join(f"{k}={shlex.quote(v)}" for k, v in sorted(env.items()) if k.startswith("LEGAIA_"))
@@ -2465,6 +2485,9 @@ def main() -> int:
                     help="engine: seat every module-band pass on the rand() word retail's frame before it "
                          "ended on (a harness seat: an arm that draws each pass, such as Earthquake's "
                          "rocks, plays retail's draws)")
+    ap.add_argument("--rand-force", action="store_true",
+                    help="engine: open every pass of the film on the rand() word retail's pass opened on "
+                         "(supersedes --rand-track; the strict score's forced run)")
     ap.add_argument("--retail-steps", action="store_true",
                     help="engine: run on the recording's own frame steps (a harness seat: it takes the "
                          "frame's cost out of what the film scores, so a law residual reads alone)")

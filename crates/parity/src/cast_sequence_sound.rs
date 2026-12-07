@@ -589,6 +589,7 @@ mod tests {
                     fade_back: None,
                     over: false,
                     rand: None,
+                    pass: None,
                     pose: None,
                 });
                 t += 1;

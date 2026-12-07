@@ -1246,6 +1246,10 @@ pub struct BattleState {
     /// A film's retail `rand()` word per battle frame (`RetailRandTrack`): a
     /// harness seat the frame driver's pass seats ahead of its draws.
     pub retail_rand_track: Option<crate::frame_clock::RetailRandTrack>,
+    /// The `rand()` word the newest pass opened on, ahead of the frame
+    /// driver's own draw. Read by the film recorder only: with the word the
+    /// pass left it says how many draws the pass made.
+    pub pass_rand_in: u32,
     /// What the effect walker's branches cost the newest census-priced pass,
     /// in hblanks (`frame_clock::effect_walk_cost`): a diagnostic the
     /// cast-sequence recorder logs (`walk`).
@@ -2315,6 +2319,7 @@ impl BattleState {
             late_vsyncs: 0,
             retail_frame_cost: None,
             retail_rand_track: None,
+            pass_rand_in: 0,
             effect_walk_cost: 0,
             death_game_deal_seat: None,
             capture_read_until: 0,

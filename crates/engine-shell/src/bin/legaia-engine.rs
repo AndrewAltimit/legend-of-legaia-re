@@ -172,6 +172,10 @@ fn main() -> Result<()> {
         #[cfg(feature = "oracles")]
         Cmd::CastSequenceScore(args) => legaia_parity::cast_sequence::run(args),
         #[cfg(feature = "oracles")]
+        Cmd::CastSequenceRandTrack(args) => {
+            legaia_parity::cast_sequence_strict::run_rand_track(args)
+        }
+        #[cfg(feature = "oracles")]
         Cmd::AudioSweep(args) => legaia_parity::audio_sweep::run(args),
         #[cfg(feature = "oracles")]
         Cmd::PcmRetail(args) => legaia_parity::pcm_retail::run(args),

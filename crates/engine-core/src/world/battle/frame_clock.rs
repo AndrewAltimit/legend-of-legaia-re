@@ -2114,6 +2114,7 @@ impl World {
             }
         }
         self.seat_retail_rand_word();
+        self.battle.pass_rand_in = self.rng_state;
         let _discarded = self.next_rand();
         // The stage loader's pass: its draws stand behind this discard, and
         // the port dealt them at entry (`BattleState::entry_load_draws`).
@@ -2125,6 +2126,14 @@ impl World {
                     self.rng_state = legaia_engine_system::rand::world_lcg_step(self.rng_state);
                 }
             }
+        }
+    }
+
+    /// Start a film's every-pass `rand()` track on the pass just run, where
+    /// [`Self::arm_retail_step_track`] starts its steps. A harness seat.
+    pub fn arm_retail_rand_track(&mut self) {
+        if let Some(track) = self.battle.retail_rand_track.as_mut() {
+            track.arm();
         }
     }
 

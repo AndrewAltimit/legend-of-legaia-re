@@ -1926,6 +1926,11 @@ pub(crate) enum Cmd {
     #[command(display_order = 30)]
     #[cfg(feature = "oracles")]
     CastSequenceScore(legaia_parity::cast_sequence::CastSequenceArgs),
+    /// Write a retail cast recording's `rand()` word per battle pass, for a
+    /// film forced onto retail's stream (`cast-sequence.py --rand-force`).
+    #[command(display_order = 30)]
+    #[cfg(feature = "oracles")]
+    CastSequenceRandTrack(legaia_parity::cast_sequence_strict::RandTrackArgs),
     /// Music and sound state of every retail library state against the
     /// seeded engine (`docs/subsystems/audio.md`, "The audio state sweep").
     #[command(display_order = 31)]

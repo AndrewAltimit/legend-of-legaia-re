@@ -356,6 +356,31 @@ pub fn pixel_scores(retail: &Frame, engine: &Frame) -> (f64, f64) {
     (same as f64 / n, step as f64 / n)
 }
 
+/// The fraction of pixels more than one 5-bit step off whose retail colour
+/// stands, within a step, on one of the eight engine pixels around them: an
+/// edge or a texel a pixel out of place. The rest past `step` is a colour the
+/// engine does not draw there at all. A flat area has matching neighbours by
+/// chance, so the figure is an upper bound on displacement.
+pub fn moved_share(retail: &Frame, engine: &Frame) -> f64 {
+    let five = |p: [u8; 3]| p.map(|c| c >> 3);
+    let like = |a: [u8; 3], b: [u8; 3]| (0..3).all(|c| a[c].abs_diff(b[c]) <= 1);
+    let mut moved = 0usize;
+    for y in 0..FRAME_H {
+        for x in 0..FRAME_W {
+            let r = five(retail.px(x, y));
+            if like(r, five(engine.px(x, y))) {
+                continue;
+            }
+            let near = (y.saturating_sub(1)..=(y + 1).min(FRAME_H - 1)).any(|ny| {
+                (x.saturating_sub(1)..=(x + 1).min(FRAME_W - 1))
+                    .any(|nx| like(r, five(engine.px(nx, ny))))
+            });
+            moved += usize::from(near);
+        }
+    }
+    moved as f64 / (FRAME_W * FRAME_H) as f64
+}
+
 /// Mean BT.601 luma of a frame.
 pub fn luma(f: &Frame) -> f64 {
     let mut s = 0.0;

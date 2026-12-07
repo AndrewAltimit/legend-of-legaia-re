@@ -162,6 +162,10 @@ pub struct Row {
     /// whose word differs from the row before it is one a pass has started
     /// ahead of ([`Side::wait_ends`]).
     pub rand: Option<u32>,
+    /// The engine's battle pass this tick belongs to and the `rand()` word
+    /// the pass opened on (`pass` / `rand_in` columns). `None` on retail rows
+    /// and on recordings made before the columns.
+    pub pass: Option<(u64, u32)>,
     /// The live camera on this row (`cam.csv`: pitch, yaw, `TR` y, `TR` z),
     /// when the recording holds one. Every pass that turns it does so once.
     pub pose: Option<[i32; 4]>,
@@ -265,6 +269,7 @@ impl Side {
                 fade_back: field::<u8>(r, "fade_back").filter(|&b| b > 0),
                 over: field::<u8>(r, "over").is_some_and(|o| o > 0),
                 rand: field::<u32>(r, "rand"),
+                pass: field::<u64>(r, "pass").zip(field::<u32>(r, "rand_in")),
                 pose: poses.get(&t).copied(),
                 fade: match field::<i32>(r, "fade_white") {
                     Some(w) if w >= 0 => Some(field(r, "fade_level").unwrap_or(255)),
@@ -500,6 +505,17 @@ impl Side {
             out.push((w, own));
         }
         Some(out)
+    }
+
+    /// The rows each pass's `VSync` wait ended on, in order
+    /// ([`Self::wait_ends`]): the state and the `rand()` word the next pass
+    /// opens on. Empty without the `frame` column.
+    pub(crate) fn wait_end_rows(&self) -> Vec<usize> {
+        self.wait_ends()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(w, _)| w)
+            .collect()
     }
 
     /// Whether the recording's first row was read inside a pass, between two
@@ -787,12 +803,41 @@ pub struct Pair {
     pub class: FrameClass,
     pub within: f64,
     pub mae: f64,
+    /// Fraction of pixels identical to retail's, and within one 5-bit step
+    /// ([`crate::retail_compare_image::pixel_scores`]).
+    #[serde(default)]
+    pub exact: f64,
+    #[serde(default)]
+    pub step: f64,
+    /// Fraction of pixels past one step that stand a pixel away on the
+    /// engine's side ([`crate::retail_compare_image::moved_share`]).
+    #[serde(default)]
+    pub moved: f64,
+    /// The best of the engine's neighbouring passes by `exact`, as `(passes
+    /// from the paired one, tick, exact)`: the pairing check. `None` on an
+    /// identical pair and without the recorder's `pass` column.
+    #[serde(default)]
+    pub near: Option<(i64, u64, f64)>,
+    /// Whether the two passes closed on the same `rand()` word.
+    #[serde(default)]
+    pub same_word: Option<bool>,
     pub retail_luma: f64,
     pub engine_luma: f64,
     /// Paired on the screen fade's row, one game frame younger than the
     /// scene's ([`FADE_FRAMES_BACK`]).
     #[serde(default)]
     pub fade: bool,
+}
+
+impl Pair {
+    /// Passes the engine's matching frame stands from the paired one, when a
+    /// neighbour matches better by
+    /// [`SHIFT_GAIN`](crate::cast_sequence_strict::SHIFT_GAIN).
+    pub fn shift(&self) -> Option<i64> {
+        self.near
+            .filter(|n| n.2 > self.exact + crate::cast_sequence_strict::SHIFT_GAIN)
+            .map(|n| n.0)
+    }
 }
 
 /// One aligned (or unaligned) segment with its timing on both sides.
@@ -865,6 +910,10 @@ pub struct Report {
     /// carry an `sfx.csv`.
     #[serde(default)]
     pub sound: Option<crate::cast_sequence_sound::SoundReport>,
+    /// The pixel scores, worst moments and `rand()` ledger
+    /// ([`crate::cast_sequence_strict`]).
+    #[serde(default)]
+    pub strict: Option<crate::cast_sequence_strict::StrictReport>,
 }
 
 /// Pair the two recordings and score every pair, absorbing a CD-seek wait
@@ -1291,6 +1340,11 @@ pub fn compare_with(
                 },
                 within: s.within,
                 mae: s.mae,
+                exact: s.exact,
+                step: s.exact_step,
+                moved: 0.0,
+                near: None,
+                same_word: None,
                 retail_luma: s.retail_luma,
                 engine_luma: s.engine_luma,
                 fade: j.fade,
@@ -1406,7 +1460,69 @@ pub fn compare_with(
         drive_wait: wait,
         strict_mean_within,
         sound: None,
+        strict: None,
     })
+}
+
+/// Fill each pair's pairing check: its neighbouring passes' best `exact` and
+/// whether the two passes closed on one `rand()` word.
+fn check_pairing(pairs: &mut [Pair], retail: &Side, engine: &Side) -> Result<()> {
+    // Each engine pass: its last row, and its last recorded frame.
+    let mut passes: Vec<(u64, &Row, Option<&Row>)> = Vec::new();
+    for r in &engine.rows {
+        let Some((id, _)) = r.pass else { continue };
+        match passes.last_mut() {
+            Some(p) if p.0 == id => {
+                p.1 = r;
+                p.2 = r.shot.is_some().then_some(r).or(p.2);
+            }
+            _ => passes.push((id, r, r.shot.is_some().then_some(r))),
+        }
+    }
+    let at = |t: u64| {
+        let id = engine.row_at(t)?.pass?.0;
+        passes.binary_search_by_key(&id, |p| p.0).ok()
+    };
+    type Check = (f64, Option<(i64, u64, f64)>, Option<bool>);
+    let checks = crate::parallel::parallel_map(
+        &*pairs,
+        crate::parallel::default_jobs(),
+        |p| -> Result<Check> {
+            let r = retail.frame(retail.row_at(p.retail_vsync).context("retail row")?)?;
+            let e = engine.frame(engine.row_at(p.engine_tick).context("engine row")?)?;
+            let moved = crate::retail_compare_image::moved_share(&r, &e);
+            let Some(i) = at(p.engine_tick) else {
+                return Ok((moved, None, None));
+            };
+            let word = retail
+                .row_at(p.shown_vsync)
+                .and_then(|r| r.rand)
+                .zip(passes[i].1.rand)
+                .map(|(a, b)| a == b);
+            if p.exact == 1.0 {
+                return Ok((moved, None, word));
+            }
+            let mut best: Option<(i64, u64, f64)> = None;
+            let n = crate::cast_sequence_strict::NEAR_PASSES;
+            for d in (1..=n).flat_map(|d| [-d, d]) {
+                let Some(e) = i
+                    .checked_add_signed(d as isize)
+                    .and_then(|k| passes.get(k)?.2)
+                else {
+                    continue;
+                };
+                let (exact, _) = crate::retail_compare_image::pixel_scores(&r, &engine.frame(e)?);
+                if best.is_none_or(|b| exact > b.2) {
+                    best = Some((d, e.t, exact));
+                }
+            }
+            Ok((moved, best, word))
+        },
+    );
+    for (p, c) in pairs.iter_mut().zip(checks) {
+        (p.moved, p.near, p.same_word) = c?;
+    }
+    Ok(())
 }
 
 /// The report for a human reader.
@@ -1637,6 +1753,8 @@ pub fn run(a: CastSequenceArgs) -> Result<()> {
     }
     let mut report = compare_with(&a.label, &retail, &engine, a.retail_lag, !a.strict_drive)?;
     report.sound = crate::cast_sequence_sound::compare_dirs(&retail, &engine, a.sound_tolerance)?;
+    check_pairing(&mut report.pairs, &retail, &engine)?;
+    let strict = crate::cast_sequence_strict::report(&report.pairs, &retail, &engine);
     let strip = strip_pairs(&report, a.strip);
     std::fs::create_dir_all(&a.out)?;
     if !strip.is_empty() {
@@ -1648,11 +1766,46 @@ pub fn run(a: CastSequenceArgs) -> Result<()> {
         }
         write_strip(&a.out.join("strip.png"), &rows)?;
     }
+    let mut strict_md = crate::cast_sequence_strict::markdown(&strict, a.worst.max(20));
+    if !strict.moments.is_empty() {
+        strict_md.push_str("\n`moments.png`: the worst pass of each moment above, in that order, one `retail | engine | |diff|` row each.\n");
+    }
+    let rows = strict
+        .moments
+        .iter()
+        .take(a.strip)
+        .map(|m| {
+            let r = retail.row_at(m.worst_vsync).context("moment retail row")?;
+            let e = engine.row_at(m.worst_tick).context("moment engine row")?;
+            Ok((retail.frame(r)?, engine.frame(e)?))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    if !rows.is_empty() {
+        write_strip(&a.out.join("moments.png"), &rows)?;
+    }
+    println!(
+        "{}: strict exact {:.4} step {:.4} identical {}/{}; {} moments; rand {} ({} splits){}",
+        report.label,
+        strict.mean_exact,
+        strict.mean_step,
+        strict.identical,
+        strict.pairs,
+        strict.moments.len(),
+        strict.config.rand(),
+        strict.rand.splits.len(),
+        if strict.config.valid() {
+            String::new()
+        } else {
+            format!("; NOT STRICT: {}", strict.config.problems.join("; "))
+        }
+    );
+    report.strict = Some(strict);
     std::fs::write(
         a.out.join("report.json"),
         serde_json::to_string_pretty(&report)?,
     )?;
     let mut md = markdown(&report, a.worst, &strip);
+    md.push_str(&strict_md);
     if let Some(s) = &report.sound {
         md.push_str(&crate::cast_sequence_sound::markdown(s));
         println!(
@@ -1731,6 +1884,7 @@ mod tests {
             fade_back: None,
             over: false,
             rand: None,
+            pass: None,
             pose: None,
         };
         let side = Side {
@@ -1831,6 +1985,7 @@ mod tests {
                     fade_back: None,
                     over: false,
                     rand: None,
+                    pass: None,
                     pose: None,
                 });
                 t += 1;

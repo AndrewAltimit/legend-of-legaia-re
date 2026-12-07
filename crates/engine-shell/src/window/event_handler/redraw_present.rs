@@ -1086,6 +1086,69 @@ impl PlayWindowApp {
         let _ = log.0.flush();
     }
 
+    /// `config.txt`: what this child really draws and seats with, read off
+    /// the live renderer, options and world rather than off its arguments.
+    /// The strict pixel score holds under one configuration only
+    /// (`legaia_parity::cast_sequence_strict::StrictConfig`).
+    fn cast_seq_config(&self, r: &legaia_engine_render::Renderer) -> String {
+        let w = &self.session.host.world;
+        let mut pinned = self.options_state.clone();
+        pinned.pin_retail();
+        let names = |v: Vec<&str>| v.join(" ");
+        let on = |v: &[(&'static str, bool)]| {
+            names(v.iter().filter(|(_, on)| *on).map(|(n, _)| *n).collect())
+        };
+        let native = r
+            .native_resolution()
+            .map_or("none".to_string(), |(w, h)| format!("{w}x{h}"));
+        let steps = if w.battle.retail_step_track.is_some() {
+            "retail"
+        } else {
+            "engine"
+        };
+        let rand = match w.battle.retail_rand_track.as_ref() {
+            Some(t) if t.covers_every_pass() => "forced",
+            Some(_) => "band",
+            None => "free",
+        };
+        let var = |k: &str| std::env::var(k).unwrap_or_default();
+        let lines = [
+            (
+                "retail_session",
+                u8::from(self.retail_session()).to_string(),
+            ),
+            ("psx_mode", u8::from(r.psx_mode()).to_string()),
+            ("native", native),
+            ("raster", format!("{:?}", r.psx_texel_rule())),
+            ("adapter", r.adapter_name()),
+            (
+                "enhancements",
+                on(&[
+                    ("dynamic_lighting", r.dynamic_lighting()),
+                    ("dyn_shadows", r.dyn_shadows()),
+                    ("occlusion_fade", r.occlusion_fade()),
+                    ("bloom", r.bloom()),
+                    ("ssao", r.ssao()),
+                    ("options_off_retail", pinned != self.options_state),
+                ]),
+            ),
+            ("toggles_off_retail", names(w.toggles.retail_deviations())),
+            ("cd_timing", format!("{:?}", w.toggles.battle_cd_timing)),
+            ("steps", steps.to_string()),
+            ("rand", rand.to_string()),
+            (
+                "strike_deal",
+                u8::from(!var("LEGAIA_STRIKE_DEAL").is_empty()).to_string(),
+            ),
+            ("ambient_env", var("LEGAIA_DIAG_CAST_SEQ_AMBIENT")),
+            ("override_env", var("LEGAIA_DIAG_CAST_SEQ_OVERRIDES")),
+        ];
+        lines
+            .into_iter()
+            .map(|(k, v)| format!("{k}={v}\n"))
+            .collect()
+    }
+
     fn capture_cast_sequence_frame<'a>(
         &self,
         r: &legaia_engine_render::Renderer,
@@ -1111,7 +1174,7 @@ impl PlayWindowApp {
             use std::io::Write as _;
             let _ = writeln!(
                 meta,
-                "tick,st7,phase,acting,frames,c6d8,cd,yaw,c87c,fade_white,fade_age,hp0,hp1,hp2,hp3,hp4,hp5,hp6,hp7,shot,rand,drive_seek_arm,drive_poll_arm,drive_busy,fade_level,guard,cost,parts,ghosts,over,work,wash,linked,lk_stage,lk_grid,lk_bodies,lk_ghosts,lk_shadows,lk_fx,lk_sprites,lk_trails,walk,pushes,p_leaf,p_derived,d_units,d_parts,d_walker,d_extra,d_irqs,p_pushed,p_raw,p_kind,p_hud,p_builds,p_trail,p_grounded,g_terms,g_world"
+                "tick,st7,phase,acting,frames,c6d8,cd,yaw,c87c,fade_white,fade_age,hp0,hp1,hp2,hp3,hp4,hp5,hp6,hp7,shot,rand,drive_seek_arm,drive_poll_arm,drive_busy,fade_level,guard,cost,parts,ghosts,over,work,wash,linked,lk_stage,lk_grid,lk_bodies,lk_ghosts,lk_shadows,lk_fx,lk_sprites,lk_trails,walk,pushes,p_leaf,p_derived,d_units,d_parts,d_walker,d_extra,d_irqs,p_pushed,p_raw,p_kind,p_hud,p_builds,p_trail,p_grounded,g_terms,g_world,pass,rand_in"
             );
             let mut cam = std::io::BufWriter::new(std::fs::File::create(dir.join("cam.csv")).ok()?);
             let _ = writeln!(cam, "tick,st7,phase,pitch,yaw,trx,try,trz,fx,fy,fz,c6da,step");
@@ -1491,10 +1554,13 @@ impl PlayWindowApp {
             let fc = &w.battle.frame_clock;
             u8::from(fc.ticks_into_frame(w.clock.display_frames) >= u64::from(fc.step.max(1)))
         };
+        if tick == start {
+            let _ = std::fs::write(rec.dir.join("config.txt"), self.cast_seq_config(r));
+        }
         use std::io::Write as _;
         let _ = writeln!(
             rec.meta,
-            "{tick},{st},{},{acting},{},{},{},{},{accum},{fade_white},{fade_age},{},{shot},{},{seek_arm},{poll_arm},{busy},{fade_level},{guard},{},{},{},{over},{},{},{},{},{},{}",
+            "{tick},{st},{},{acting},{},{},{},{},{accum},{fade_white},{fade_age},{},{shot},{},{seek_arm},{poll_arm},{busy},{fade_level},{guard},{},{},{},{over},{},{},{},{},{},{},{},{}",
             w.casting.module_phase,
             w.clock.display_frames,
             w.battle_ctx.frame_timer,
@@ -1576,6 +1642,10 @@ impl PlayWindowApp {
                     )
                 )
             ),
+            // The battle pass this tick belongs to and the `rand()` word it
+            // opened on: the oracle's draw ledger (`cast_sequence_strict`).
+            w.battle.pass_draw_frame.map_or(-1, |f| f as i64),
+            w.battle.pass_rand_in,
         );
         // `units.csv`: the census's count of the frame by the derived
         // pricing's units (`derived_cost::DerivedUnits`), beside `meta.csv`'s

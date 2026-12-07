@@ -493,6 +493,17 @@ impl Renderer {
         self.psx_texel_rule.set(rule);
     }
 
+    /// The texel rule in force ([`Self::set_psx_texel_rule`]).
+    pub fn psx_texel_rule(&self) -> PsxTexelRule {
+        self.psx_texel_rule.get()
+    }
+
+    /// The adapter this renderer draws on: its name and backend.
+    pub fn adapter_name(&self) -> String {
+        let i = self.device.adapter_info();
+        format!("{} ({:?})", i.name, i.backend)
+    }
+
     /// `psx_params.z` / `.w` of a mesh uniform: the vertex snap (`0` off,
     /// `1` on, `2` on with the native target's pixel centre - see
     /// [`Self::set_native_resolution`]) and the dither enable.

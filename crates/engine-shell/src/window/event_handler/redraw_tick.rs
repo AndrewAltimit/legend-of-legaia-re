@@ -744,12 +744,18 @@ impl PlayWindowApp {
         // No early `return`: the frame-path drift gate splices this step
         // into the tick body, where a `return` reads as a frame arm.
         let waiting = w.mode == SceneMode::Battle
-            && w.battle
+            && (w
+                .battle
                 .retail_step_track
                 .as_ref()
-                .is_some_and(|t| !t.armed());
+                .is_some_and(|t| !t.armed())
+                || w.battle
+                    .retail_rand_track
+                    .as_ref()
+                    .is_some_and(|t| t.waiting()));
         if waiting && self.cast_step_track_begins() {
             self.session.host.world.arm_retail_step_track();
+            self.session.host.world.arm_retail_rand_track();
         }
     }
 

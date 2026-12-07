@@ -1899,13 +1899,23 @@ pub struct RetailRandTrack {
     passes: std::collections::BTreeMap<(u8, u8), usize>,
     /// Whether the last pass stood in a module band.
     in_band: bool,
+    /// The track covers every pass of the film, not the module bands alone
+    /// (a leading [`Self::EVERY_PASS`] line).
+    every_pass: bool,
+    /// Whether the film has begun ([`Self::arm`]); read by an every-pass
+    /// track only.
+    armed: bool,
 }
 
 impl RetailRandTrack {
+    /// The line that makes a track cover every pass of the film.
+    pub const EVERY_PASS: &'static str = "every-pass";
+
     /// Parse `state phase word` lines, one retail frame each, in film order.
     pub fn parse(text: &str) -> Self {
         let mut track = Self::default();
         for line in text.lines() {
+            track.every_pass |= line.trim() == Self::EVERY_PASS;
             let f: Vec<u32> = line
                 .split_whitespace()
                 .filter_map(|w| w.parse().ok())
@@ -1936,11 +1946,35 @@ impl RetailRandTrack {
         self.passes.clear();
     }
 
+    /// The film began: an every-pass track counts from the next pass.
+    pub fn arm(&mut self) {
+        if !self.armed {
+            self.passes.clear();
+            self.armed = true;
+        }
+    }
+
+    /// Whether the track still waits for its film to begin.
+    pub fn waiting(&self) -> bool {
+        self.every_pass && !self.armed
+    }
+
+    /// Whether the track covers every pass of the film.
+    pub fn covers_every_pass(&self) -> bool {
+        self.every_pass
+    }
+
     /// The word for a pass opening under `(state, phase)`, the phase counted
     /// only inside a module band. The track covers the bands alone: a drive
     /// that replays rounds passes through other states the recording never
     /// held, and a band entered afresh restarts the counts.
+    ///
+    /// An every-pass track has no bands: it counts each key's passes from the
+    /// film's begin, as the step track does, and seats nothing before it.
     pub fn pass_word(&mut self, state: u8, phase: u8, band: bool) -> Option<u32> {
+        if self.every_pass {
+            return self.armed.then(|| self.next_word(state, phase)).flatten();
+        }
         if band && !self.in_band {
             self.restart();
         }
