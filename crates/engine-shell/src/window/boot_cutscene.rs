@@ -591,7 +591,6 @@ impl PlayWindowApp {
                     FieldMenuSubsession, SubsessionHandoff, finish_subsession,
                     tick_open_subsession, tick_root_list,
                 };
-                use legaia_engine_menus::field_menu::FieldMenuOutcome;
                 // The menu session is hosted by the NativeSession (so headless
                 // drivers share it); if it vanished out from under the UI
                 // arm, drop back to the scene.
@@ -707,6 +706,9 @@ impl PlayWindowApp {
                         self.mapping = mapping;
                         self.persist_bindings();
                     }
+                    // A sub-screen whose exit closes the menu closes it on
+                    // this tick, as the page does (`play_menu_input`).
+                    self.close_finished_menu();
                     return true;
                 }
                 // Select with an expansion pack active opens its Journal
@@ -759,22 +761,7 @@ impl PlayWindowApp {
                     built.arm_key_rebind(self.mapping.clone());
                     *sub = Some(built);
                 }
-                let outcome = self.session.field_menu.as_ref().and_then(|m| m.outcome());
-                if let Some(outcome) = outcome {
-                    match outcome {
-                        FieldMenuOutcome::Closed | FieldMenuOutcome::Confirmed(_) => {
-                            // Closed = player backed out; Confirmed = a
-                            // sub-session signaled "close menu entirely" via
-                            // resume(true). Either way restore the suspended
-                            // scene mode and drop straight to the scene.
-                            self.session.close_field_menu();
-                            self.boot_ui = BootUiState::Inactive;
-                            if std::mem::take(&mut self.menu_from_title) {
-                                self.reopen_title();
-                            }
-                        }
-                    }
-                }
+                self.close_finished_menu();
                 true
             }
             BootUiState::GameOver(session) => {
@@ -883,6 +870,22 @@ impl PlayWindowApp {
         match self.decode_fmv(fmv_id, rel) {
             Some(decoded) => self.stage_windowed_cutscene(decoded),
             None => log::info!("title attract: fmv_id={fmv_id} did not decode; staying on title"),
+        }
+    }
+
+    /// Drop the pause menu once its session is over: the player backed out,
+    /// or a sub-screen asked to close the menu entirely (`resume(true)`).
+    /// Restores the suspended scene mode, or the title a menu was opened
+    /// from.
+    fn close_finished_menu(&mut self) {
+        let menu = self.session.field_menu.as_ref();
+        if menu.and_then(|m| m.outcome()).is_none() {
+            return;
+        }
+        self.session.close_field_menu();
+        self.boot_ui = BootUiState::Inactive;
+        if std::mem::take(&mut self.menu_from_title) {
+            self.reopen_title();
         }
     }
 
