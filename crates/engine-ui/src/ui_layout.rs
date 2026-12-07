@@ -1184,6 +1184,9 @@ pub fn apply_windows_spec(
     }
 }
 
+/// A draw by layer and index, with its stage rect `[x0, y0, x1, y1]`.
+type StageItem = (usize, usize, [f32; 4]);
+
 /// The window (of `drawn`, `[x0, y0, x1, y1]` each) a draw `r` belongs to:
 /// the smallest holding the whole of it, else the smallest holding its
 /// centre. Whole first, because windows overlap while one screen slides out
@@ -1241,7 +1244,7 @@ fn place_windows(
     fit_height: bool,
     frame: &LayoutFrame,
     layers: &mut [&mut [TextDraw]],
-    (items, moved): (&[(usize, usize, [f32; 4])], usize),
+    (items, moved): (&[StageItem], usize),
     windows: &[WindowElement],
 ) {
     let rect = stage_rect;
