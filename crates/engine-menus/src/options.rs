@@ -186,7 +186,7 @@ pub struct OptionsState {
     pub pause_on_focus_loss: bool,
     /// Cast speed controls (engine-only, non-retail): during a Seru cast, a
     /// summon or a long enemy special, Cross doubles its speed and Triangle
-    /// skips to just ahead of the hit
+    /// skips to the hit and, once it has been read, to the next turn
     /// (`legaia_engine_battle_loop::cast_pace`). **Default on**;
     /// `pin_retail` pins it off. Both hosts read it. The simulation is the
     /// same ticks either way, so nothing but the waiting changes.

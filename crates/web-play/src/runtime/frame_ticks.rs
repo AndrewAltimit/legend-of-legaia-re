@@ -88,7 +88,7 @@ impl LegaiaRuntime {
         for s in 0..steps {
             r.ticks = s + 1;
             if paced.is_some() {
-                self.step_cast_pace_press(edge);
+                self.step_cast_pace_press(edge, pad);
             }
             // A Boss Rush's next stage, an ironman run's card rules: the
             // native window's `poll_run_rules`, at the same point of its
@@ -234,7 +234,11 @@ impl LegaiaRuntime {
                 TickOwner::Field(neutral) => {
                     // The room frame first: its screen may hold the pad.
                     let pad = if neutral { 0 } else { pad };
-                    let pad = pad & net_pad_filter;
+                    let taken = self
+                        .scene_host
+                        .session()
+                        .map_or(0, |s| s.cast_pace().swallowed());
+                    let pad = pad & net_pad_filter & !taken;
                     self.set_pad(pad);
                 }
             }
@@ -274,12 +278,13 @@ impl LegaiaRuntime {
     /// Hand the step's fresh presses to the cast speed controls
     /// (`BootSession::cast_pace_press`), as the native window does: never in
     /// a multiplayer room, whose peers wait on one tick a step.
-    fn step_cast_pace_press(&mut self, edge: u16) {
+    fn step_cast_pace_press(&mut self, edge: u16, pad: u16) {
         let on = self.options_state.cast_speed_controls;
         let held = self.netplay.is_some();
         if let Some(session) = self.scene_host.session_mut() {
             session.set_cast_pace(on, held);
-            session.cast_pace_press(edge);
+            // What it takes is left out of every tick's pad below.
+            let _ = session.cast_pace_press(edge, pad);
         }
     }
 }

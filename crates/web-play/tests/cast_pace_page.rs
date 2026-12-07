@@ -202,7 +202,10 @@ fn digest(rt: &LegaiaRuntime) -> Vec<(&'static str, String)> {
 enum Watch {
     Through,
     Doubled,
+    /// Triangle once, and again after a fall brought the picture back.
     Skipped,
+    /// Triangle whenever it would do something.
+    Hurried,
 }
 
 #[derive(Debug, Default)]
@@ -221,6 +224,14 @@ struct Run {
     landings: Vec<u64>,
     /// The stretches run undrawn, `(last tick shown, first tick shown)`.
     black: Vec<(u64, u64)>,
+    /// Display steps with the picture up from the first landing to the cast's
+    /// end, and the black ones among them.
+    after: u32,
+    after_black: u32,
+    /// Steps each line of text was up and drawn: the top banner, the bar.
+    lines: [u32; 2],
+    /// Steps drawn since the last hit.
+    since_hit: u32,
     /// `true` once the cast was seen to end.
     ended: bool,
 }
@@ -243,13 +254,14 @@ fn run(disc: &[u8], c: Cast, watch: Watch) -> Run {
         let button = match watch {
             Watch::Through => 0,
             Watch::Doubled => PadButton::Cross.mask(),
-            Watch::Skipped => PadButton::Triangle.mask(),
+            Watch::Skipped | Watch::Hurried => PadButton::Triangle.mask(),
         };
         let pace = rt.scene_host.session().expect("session").cast_pace();
         let can = match watch {
             Watch::Through => false,
             Watch::Doubled => pace.hint().is_some_and(|h| !h.double && out.steps < 60),
-            Watch::Skipped => pace.can_skip(),
+            Watch::Skipped => pace.can_skip() && out.landings.is_empty(),
+            Watch::Hurried => pace.can_skip(),
         };
         since_press += 1;
         let edge = if began.is_some() && can && out.steps > 10 && since_press > 8 {
@@ -298,6 +310,7 @@ fn run(disc: &[u8], c: Cast, watch: Watch) -> Run {
         let n = rt.battle_hud.popup_ring.cursor;
         if h != hp || n != numerals {
             out.hits.push(at);
+            out.since_hit = 0;
         }
         if fell {
             out.falls.push(at);
@@ -305,6 +318,17 @@ fn run(disc: &[u8], c: Cast, watch: Watch) -> Run {
         (hp, numerals) = (h, n);
         // Landed: full black with nothing left to run under it.
         let pace = rt.scene_host.session().expect("session").cast_pace();
+        if !out.ended {
+            let drawn = pace.curtain() < 0.35;
+            if !out.landings.is_empty() && (pace.active() || pace.curtain() == 1.0) {
+                out.after += u32::from(pace.curtain() < 1.0);
+                out.after_black += u32::from(pace.curtain() == 1.0);
+            }
+            out.since_hit += u32::from(drawn);
+            for (bit, n) in out.lines.iter_mut().enumerate() {
+                *n += u32::from(drawn && v.lines >> bit & 1 != 0);
+            }
+        }
         if pace.curtain() == 1.0 {
             out.black.push((shown_before, at));
             if !pace.undrawn() {
@@ -351,8 +375,24 @@ fn parted(a: &Run, b: &Run) -> Option<String> {
     ))
 }
 
+/// The longest a skipped cast may be on screen past its landing, in display
+/// steps.
+const SHOWN_LIMIT: u32 = 330;
+
+/// Undrawn stretches with their frame seams joined.
+fn merged(black: &[(u64, u64)]) -> Vec<(u64, u64)> {
+    let mut out: Vec<(u64, u64)> = Vec::new();
+    for &(a, b) in black {
+        match out.last_mut() {
+            Some(l) if l.1 == a => l.1 = b,
+            _ => out.push((a, b)),
+        }
+    }
+    out
+}
+
 fn sweep(casts: &[Cast]) {
-    use legaia_engine_cast::cast_skip_point::{CastPacing, cast_pacing};
+    use legaia_engine_cast::cast_skip_point::{CastPacing, cast_pacing, shown_point};
     let Some(disc) = disc_bytes() else {
         return;
     };
@@ -361,16 +401,11 @@ fn sweep(casts: &[Cast]) {
         let through = run(&disc, c, Watch::Through);
         let doubled = run(&disc, c, Watch::Doubled);
         let skipped = run(&disc, c, Watch::Skipped);
-        // The numerals a landing has to come ahead of.
-        let last = through
-            .hits
-            .iter()
-            .copied()
-            .filter(|&h| h + 130 < through.ticks)
-            .max();
+        let hurried = run(&disc, c, Watch::Hurried);
         eprintln!(
-            "[{:#04x} by {:?} hp {}] {} ticks: watched {} steps, doubled {}, skipped {} \
-             (landed {:?}, hits {:?}, falls {:?})",
+            "[{:#04x} by {:?} hp {}] {} ticks: watched {} steps, doubled {}, skipped {}, \
+             hurried {}; after landing {} shown {} black (black {:?}, hits {:?}, falls {:?}, \
+             lines {:?} / {:?})",
             c.spell,
             c.monster,
             c.target_hp,
@@ -378,9 +413,14 @@ fn sweep(casts: &[Cast]) {
             through.steps,
             doubled.steps,
             skipped.steps,
-            skipped.landings,
+            hurried.steps,
+            skipped.after,
+            skipped.after_black,
+            merged(&skipped.black),
             through.hits,
             through.falls,
+            through.lines,
+            skipped.lines,
         );
         let mut fail = |what: String| failures.push(format!("{:#04x}: {what}", c.spell));
         // No monster casts these two: the stand-in has not the clip their
@@ -399,32 +439,59 @@ fn sweep(casts: &[Cast]) {
             fail(format!("HARNESS, two watched runs part: {d}"));
             continue;
         }
-        if let Some(d) = parted(&through, &doubled) {
-            fail(format!("doubled: {d}"));
-        }
-        if let Some(d) = parted(&through, &skipped) {
-            fail(format!("skipped: {d}"));
+        for (what, r) in [
+            ("doubled", &doubled),
+            ("skipped", &skipped),
+            ("hurried", &hurried),
+        ] {
+            if let Some(d) = parted(&through, r) {
+                fail(format!("{what}: {d}"));
+            }
         }
         if doubled.steps * 10 > through.steps * 6 {
-            fail(format!(
-                "doubled took {} of {}",
-                doubled.steps, through.steps
-            ));
+            fail(format!("doubled took {}", doubled.steps));
         }
-        if matches!(cast_pacing(c.spell), Some(CastPacing::Skippable(_))) {
-            for f in &through.falls {
-                if skipped.black.iter().any(|(a, b)| a < f && f < b) {
-                    fail(format!(
-                        "a fall on {f} went unseen, landed {:?}",
-                        skipped.landings
-                    ));
-                }
+        if !matches!(cast_pacing(c.spell), Some(CastPacing::Skippable(_))) {
+            continue;
+        }
+        let black = merged(&skipped.black);
+        let Some(&(_, landed)) = black.first() else {
+            fail("the skip never landed".into());
+            continue;
+        };
+        // A fall ahead of the landing point stops the skip first.
+        let early = through.falls.iter().any(|t| t.abs_diff(landed) <= 1);
+        let landed = if early {
+            black.get(1).map_or(landed, |b| b.1)
+        } else {
+            landed
+        };
+        // Nothing a player must see falls in the black: a fall ever, a hit
+        // past the landing. Jedo's bodies have burst before its HP store.
+        let store_is_late = shown_point(c.spell).is_some();
+        let hidden = |t: &u64| black.iter().any(|(a, b)| a < t && t < b);
+        if !store_is_late {
+            for t in through.falls.iter().filter(|t| hidden(t)) {
+                fail(format!("a fall on {t} went unseen: {black:?}"));
             }
-            match (skipped.landings.last(), last) {
-                (None, _) => fail("the skip never landed".into()),
-                (Some(l), Some(h)) if *l > h => fail(format!("landed {l} past the hit {h}")),
-                _ => {}
+            for t in through.hits.iter().filter(|t| **t > landed && hidden(t)) {
+                fail(format!("a hit on {t} went unseen: {black:?}"));
             }
+            // Dead End Crisis stands the fallen party on 1 HP as it ends the
+            // fight: the last HP store is no hit.
+            let restored = matches!(c.spell, 0xA1 | 0xB4);
+            if !through.hits.is_empty() && !restored && skipped.since_hit < 60 {
+                fail(format!("the total stood {} steps", skipped.since_hit));
+            }
+        }
+        for (w, k) in through.lines.iter().zip(&skipped.lines) {
+            // A line up as the cast hands over is read past it.
+            if *w > 60 && *k < 60 {
+                fail(format!("a line stood {k} steps of {w}"));
+            }
+        }
+        if skipped.after > SHOWN_LIMIT {
+            fail(format!("{} steps shown past the landing", skipped.after));
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -449,10 +516,12 @@ fn every_player_summon_is_the_same_fight_at_any_pace() {
 fn every_covered_enemy_special_is_the_same_fight_at_any_pace() {
     let casts: Vec<Cast> = legaia_engine_cast::cast_skip_point::paced_casts()
         .filter(|s| !(0x81..=0xA0).contains(s))
-        .map(|spell| Cast {
-            spell,
-            monster: Some(ENEMY_CASTS.iter().find(|c| c.0 == spell).map_or(0, |c| c.1)),
-            target_hp: 9999,
+        .flat_map(|spell| {
+            [9999, 30].map(|target_hp| Cast {
+                spell,
+                monster: Some(ENEMY_CASTS.iter().find(|c| c.0 == spell).map_or(0, |c| c.1)),
+                target_hp,
+            })
         })
         .collect();
     sweep(&casts);

@@ -305,16 +305,24 @@ impl PlayWindowApp {
     }
 
     /// Hand the tick's fresh presses to the cast speed controls
-    /// (`BootSession::cast_pace_press`), which are the player's: a scripted
+    /// (`BootSession::cast_pace_press`) and return the bits they took, which
+    /// the field's pad leaves out. The controls are the player's: a scripted
     /// run counts its ticks, and a multiplayer room's peers wait on one a
     /// step.
-    fn step_cast_pace_press(&mut self, edge: u16) {
+    fn step_cast_pace_press(&mut self, edge: u16) -> u16 {
         let held = (self.screenshot.is_some() && !crate::window::run::diag_cast_pace())
             || self.netplay.is_some()
             || self.boot_ui.is_active();
         self.session
             .set_cast_pace(self.options_state.cast_speed_controls, held);
-        self.session.cast_pace_press(edge);
+        let taken = self.session.cast_pace_press(edge, self.pad);
+        // A recording carries the word the world is handed.
+        if taken != 0
+            && let Some(log) = self.record_log.as_mut()
+        {
+            log.record_transition(self.session.frames, self.pad & !taken);
+        }
+        taken
     }
 
     /// The wipe has spawned the pause menu: the boot-UI arm owns the frame,
@@ -356,7 +364,7 @@ impl PlayWindowApp {
         // A Boss Rush's stage entries and screens, an ironman run's card.
         self.poll_run_rules();
         let pressed_edge = self.pad & !self.prev_pad;
-        self.step_cast_pace_press(pressed_edge);
+        let taken = self.step_cast_pace_press(pressed_edge);
         // The tick's owner, in the order both play hosts share
         // (`BootSession::claim_tick`): the window's boot UI (title, save
         // select, options, the spawned pause menu, the party-wipe hold); the
@@ -471,7 +479,7 @@ impl PlayWindowApp {
         let field_suspended = owner == TickOwner::OverlayScreen;
         self.arm_cast_step_track();
         let field_pad = self.resolve_tick_pad(field_pad);
-        let field_pad = field_pad & net_pad_filter;
+        let field_pad = field_pad & net_pad_filter & !taken;
         // A suspending screen's tick is not the field's: the tick claim has
         // pumped the pad for the screen's cursor auto-repeat, and a second
         // pump here (on a neutral word) would clear it. The published pad

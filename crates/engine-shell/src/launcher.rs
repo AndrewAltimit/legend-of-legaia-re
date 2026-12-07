@@ -2308,8 +2308,8 @@ impl OptionRow {
                  Higher ignores a worn stick's drift; lower answers a lighter push."
             }
             Self::CastSpeed => {
-                "During a magic cast, Cross doubles its speed and Triangle skips to just \
-                 before the hit. Damage and results are the same."
+                "During a magic cast, Cross doubles its speed and Triangle skips to the hit \
+                 and then to the next turn. Damage and results are the same."
             }
             Self::PauseOnFocusLoss => {
                 "Hold the game and its music still while you are in another window. Off (the \

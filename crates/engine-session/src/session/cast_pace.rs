@@ -32,10 +32,13 @@ impl<S: AudioSink> BootSession<S> {
         self.cast_pace_sound(sound, SKIP_VOICE_FADE);
     }
 
-    /// The display step's just-pressed pad bits, ahead of its tick.
-    pub fn cast_pace_press(&mut self, edge: u16) {
-        let sound = self.cast_pace.press(edge);
+    /// The tick's just-pressed and held pad bits, ahead of it. Returns the
+    /// bits the world must not see this tick
+    /// ([`CastPace::swallowed`]).
+    pub fn cast_pace_press(&mut self, edge: u16, held: u16) -> u16 {
+        let sound = self.cast_pace.press(edge, held);
         self.cast_pace_sound(sound, SKIP_VOICE_FADE);
+        self.cast_pace.swallowed()
     }
 
     /// After a sim tick: whether to run another before the frame is drawn.

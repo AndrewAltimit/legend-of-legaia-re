@@ -52,13 +52,13 @@ const SKIP_POINTS: &[(u8, u8, u16)] = &[
     (0x85, 13, 90),   // Nighto: the fatal / confuse verdict
     (0x86, 10, 36),   // Zenoir: the finisher
     (0x87, 12, 187),  // Viguro
-    (0x88, 9, 26),    // Swordie: the four slashes
+    (0x88, 9, 44),    // Swordie: the four slashes
     (0x89, 9, 186),   // Orb: the heal
     (0x8A, 17, 0),    // Freed
     (0x8B, 19, 60),   // Nova
     (0x8C, 13, 44),   // Gola Gola
-    (0x8D, 11, 50),   // Mushura: the chase's strikes
-    (0x8E, 15, 20),   // Aluru
+    (0x8D, 12, 130),  // Mushura: the end of the chase
+    (0x8E, 17, 10),   // Aluru
     (0x8F, 13, 0),    // Barra
     (0x90, 18, 58),   // Kemaro
     (0x91, 7, 58),    // Spoon: the heal
@@ -72,10 +72,10 @@ const SKIP_POINTS: &[(u8, u8, u16)] = &[
     (0x9A, 19, 26),   // Palma: the last blow
     (0x9B, 18, 56),   // Mule: the last blow
     (0x9C, 10, 249),  // Horn: the heal
-    (0x9D, 28, 0),    // Jedo: ahead of the body's shatter, which leads the HP store
+    (0x9D, 29, 0),    // Jedo: ahead of the body's shatter, which leads the HP store
     (0x9E, 21, 0),    // Meta: the last blow
     (0x9F, 18, 88),   // Terra: the last blow
-    (0xA0, 23, 85),   // Ozma: the closing four
+    (0xA0, 24, 34),   // Ozma: the last three of the closing four
     // Enemy specials, PROT 0935..0966.
     (0x36, 8, 24),
     (0x37, 3, 54),
@@ -106,8 +106,8 @@ const SKIP_POINTS: &[(u8, u8, u16)] = &[
     (0x73, 3, 56),
     (0x75, 2, 183),
     (0x77, 4, 246),
-    (0x79, 20, 24),
-    (0x7A, 12, 9),
+    (0x79, 22, 30),   // Blazing Slash: the end of its closing nine
+    (0x7A, 15, 165),  // Megaton Press: the end of its ten stamps
     (0x7B, 7, 26),
     (0xA1, 3, 311),
     (0xA6, 5, 56),
@@ -129,6 +129,34 @@ const SKIP_POINTS: &[(u8, u8, u16)] = &[
     (0xB9, 2, 54),
     (0xBA, 2, 56),
 ];
+
+/// Modules that show their victims' end ahead of the HP store, by the point it
+/// is on screen: Jedo's bodies burst on arm 30's entry, 256 vsyncs before the
+/// store, and nothing follows but shards and white.
+const SHOWN_POINTS: &[(u8, u8, u16)] = &[(0x9D, 30, 0)];
+
+/// Where `spell`'s module has shown its outcome, when that is not the HP
+/// store.
+pub fn shown_point(spell: u8) -> Option<SkipPoint> {
+    SHOWN_POINTS
+        .iter()
+        .find(|p| p.0 == spell)
+        .map(|&(_, arm, after)| SkipPoint { arm, after })
+}
+
+/// Modules whose effect covers a felled victim long past the blow, by the
+/// point the body comes into view: Aluru's beam holds for three seconds, and
+/// the body drops to the ground in the dark after it.
+const FALL_POINTS: &[(u8, u8, u16)] = &[(0x8E, 20, 85)];
+
+/// Where `spell`'s module shows a victim's fall, when that is not at the
+/// blow.
+pub fn fall_point(spell: u8) -> Option<SkipPoint> {
+    FALL_POINTS
+        .iter()
+        .find(|p| p.0 == spell)
+        .map(|&(_, arm, after)| SkipPoint { arm, after })
+}
 
 /// Capture-class casts whose hit follows the cast's opening within about two
 /// seconds, or that are over in four: Steal, Rolling Flare, Power Charge's
