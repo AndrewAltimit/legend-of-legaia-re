@@ -867,20 +867,15 @@ fn a_let_go_cluster_opens_the_battle_frame_after_the_release() {
 }
 
 #[test]
-fn a_cast_hit_opens_the_cluster_two_battle_frames_after_it_lands() {
+fn a_cast_hit_opens_the_cluster_on_the_next_battle_frame() {
     let mut h = BattleHud::default();
     h.arm_combo(Some(ComboStyle::Damage), 3);
     h.push_damage(4, 35);
     h.release_cast_open(20);
     assert!(h.combo.unwrap().hidden, "the hit's own frame");
     h.release_cast_open(21);
-    assert!(
-        h.combo.unwrap().hidden,
-        "the readout pass answers next pass"
-    );
-    h.release_cast_open(22);
     let c = h.combo.unwrap();
-    assert!(!c.hidden, "the record glides from the pass after");
+    assert!(!c.hidden, "the readout pass answers next pass");
     assert_eq!((c.age, c.total), (0, 35));
     // A second hit leaves the cluster up where it stands until its own open
     // restarts the slide.
@@ -890,7 +885,7 @@ fn a_cast_hit_opens_the_cluster_two_battle_frames_after_it_lands() {
     let c = h.combo.unwrap();
     assert!(!c.hidden);
     assert_eq!((c.age, c.total), (5, 55));
-    h.release_cast_open(25);
+    h.release_cast_open(24);
     assert_eq!(h.combo.unwrap().age, 0);
 }
 

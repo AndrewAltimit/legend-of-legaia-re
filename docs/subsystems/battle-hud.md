@@ -1218,14 +1218,11 @@ anim tick raised the flag, so the flag waits a frame. On
 vsyncs past the bank on the displayed frame, where a same-tick open put the
 engine's there in eight.
 
-**A cast's hit opens it two battle frames on.** The finisher `FUN_801DDB30` raises the
+**A cast's hit opens it on the next battle frame.** The finisher `FUN_801DDB30` raises the
 flag on the hit's own pass (below), the readout pass answers it at the head of the next
 (`0x801E8068`) by seating record 80 at seat A, and the record takes its first glide step
-on the pass after, the delay a released module cluster takes as well. On the recordings'
-own steps (`--retail-steps`) the `DAMAGE` word of Gimard's Tail Fire, Zenoir's Fire Claw,
-Nighto's Eye Beam, Orb's Jewel Beam, Zeto's Poisonous Bubbles and Aluru's Cannon reached
-each slide position two passes ahead of retail's while the port opened it on the hit's
-frame. A later hit leaves a cluster already up where it stands until its own open
+on the pass after, the delay a released module cluster takes as well. On Gigaton Press's
+film the `DAMAGE` word stands one step in (`x = 314`) two passes past the hit. A later hit leaves a cluster already up where it stands until its own open
 restarts the slide. Port: `BattleHud::release_cast_open`. Grade `disassembly` for the
 order, `capture` for the films.
 

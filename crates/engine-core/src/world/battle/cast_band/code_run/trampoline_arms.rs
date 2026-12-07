@@ -340,6 +340,11 @@ impl World {
         // record until this pass's write-back) does not carry over.
         clone.battle.render_flag = 0;
         clone.battle.render_color = SPLIT_CLONE_COLOUR;
+        // Nothing writes the fresh seat's tint weight `+0x0C`, so the white
+        // word tints nothing: Jette's clone stands in the dimmed stage light
+        // from its first frame beside a caster lit at full weight.
+        clone.battle.render_blend = 0;
+        clone.battle.impact_state = 0;
         // Only `0xAE` throws the coin, behind the branch that also cuts the
         // newcomer's name back (`bne v1,v0` at `0x801F80F4`).
         clone.battle.split_name = match split.weakened {
