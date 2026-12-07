@@ -133,19 +133,28 @@ impl StageFit {
 /// Where the publisher pass's screen wash lands on the surface: `rect`
 /// (`publisher_logos::WASH_RECT`, in the stage) through the same fit as the
 /// logo quads.
+///
+/// `wide` is the columns `(x, w)` of a widened view
+/// (`legaia_engine_camera::widescreen`), `None` at 4:3. The wash is a flat
+/// fill over the whole display, so a wide frame takes it edge to edge; on the
+/// stage alone it flashed as a box in the middle of the black.
 pub fn publisher_logo_wash_rect(
     rect: (i32, i32, u32, u32),
     stage: (u32, u32),
+    wide: Option<(u32, u32)>,
     surface_w: u32,
     surface_h: u32,
 ) -> (i32, i32, u32, u32) {
-    StageFit::new(stage, surface_w, surface_h).rect(rect)
+    match wide {
+        Some((x, w)) => (x as i32, 0, w, surface_h),
+        None => StageFit::new(stage, surface_w, surface_h).rect(rect),
+    }
 }
 
 /// The publisher pass's screen wash as one sprite over the atlas's white
 /// block (`LogosAtlas::white`), for a host that draws it through its sprite
 /// overlay under an `abr = 1` (`B + F`) blend span
-/// (`publisher_logos::WASH_ABR`).
+/// (`publisher_logos::WASH_ABR`). `wide` as [`publisher_logo_wash_rect`]'s.
 ///
 /// Retail's quad is untextured, so `F` is its grey `level` itself. The tint
 /// that reproduces it over a white texel is the grey's 5-bit value over 31:
@@ -156,6 +165,7 @@ pub fn publisher_logo_wash_draw(
     stage: (u32, u32),
     white: (u32, u32, u32, u32),
     level: u8,
+    wide: Option<(u32, u32)>,
     surface_w: u32,
     surface_h: u32,
 ) -> SpriteDraw {
@@ -164,7 +174,7 @@ pub fn publisher_logo_wash_draw(
     // The block's interior texel, so no filter reaches past it.
     let src = (wx + ww / 2 - 1, wy + wh / 2 - 1, 2, 2);
     SpriteDraw {
-        dst: publisher_logo_wash_rect(rect, stage, surface_w, surface_h),
+        dst: publisher_logo_wash_rect(rect, stage, wide, surface_w, surface_h),
         src,
         color: [g, g, g, 1.0],
     }
@@ -224,7 +234,7 @@ mod tests {
         let d = publisher_logo_sprite_draws(&scea(), (0, 0, 253, 128), STAGE, 1.0, 320, 400);
         assert_eq!(d[0].dst.1, (400 - 240) / 2 + 96);
         assert_eq!(
-            publisher_logo_wash_rect((0, 24, 640, 436), STAGE, 320, 240),
+            publisher_logo_wash_rect((0, 24, 640, 436), STAGE, None, 320, 240),
             (0, 12, 320, 218)
         );
     }
@@ -245,20 +255,25 @@ mod tests {
     #[test]
     fn the_wash_takes_the_stage_fit_and_the_5_bit_grey() {
         let rect = (0, 24, 640, 436);
-        assert_eq!(publisher_logo_wash_rect(rect, STAGE, 640, 480), rect);
+        assert_eq!(publisher_logo_wash_rect(rect, STAGE, None, 640, 480), rect);
         assert_eq!(
-            publisher_logo_wash_rect(rect, STAGE, 1280, 960),
+            publisher_logo_wash_rect(rect, STAGE, None, 1280, 960),
             (0, 48, 1280, 872)
         );
         assert_eq!(
-            publisher_logo_wash_rect(rect, STAGE, 1000, 700).1,
+            publisher_logo_wash_rect(rect, STAGE, None, 1000, 700).1,
             (700 - 480) / 2 + 24
         );
-        let d = publisher_logo_wash_draw(rect, STAGE, (0, 500, 4, 4), 0xFF, 640, 480);
+        let d = publisher_logo_wash_draw(rect, STAGE, (0, 500, 4, 4), 0xFF, None, 640, 480);
         assert_eq!(d.color, [1.0, 1.0, 1.0, 1.0]);
         assert_eq!(d.src, (1, 501, 2, 2));
-        let d = publisher_logo_wash_draw(rect, STAGE, (0, 500, 4, 4), 0x14, 640, 480);
+        let d = publisher_logo_wash_draw(rect, STAGE, (0, 500, 4, 4), 0x14, None, 640, 480);
         assert_eq!(d.color[0], 2.0 / 31.0);
+        // A widened view takes it edge to edge, its own columns only.
+        assert_eq!(
+            publisher_logo_wash_rect(rect, STAGE, Some((200, 1280)), 1680, 720),
+            (200, 0, 1280, 720)
+        );
     }
 
     /// The fade level becomes the tint alpha and is clamped, and an empty

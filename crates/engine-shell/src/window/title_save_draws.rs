@@ -50,6 +50,11 @@ impl PlayWindowApp {
         // pair's 0xA); then the tail's white stage.
         let mut blend = Vec::new();
         if let Some(wash) = session.screen_wash() {
+            use super::geometry::{scene_viewport_for, stage_viewport_for};
+            let view = scene_viewport_for(surface_w, surface_h, self.view_aspect()).0;
+            let wide = view
+                .filter(|v| Some(*v) != stage_viewport_for(surface_w, surface_h))
+                .map(|v| (v.0, v.2));
             blend.push(legaia_engine_render::OverlayBlendSpan {
                 start: draws.len() as u32,
                 count: 1,
@@ -60,6 +65,7 @@ impl PlayWindowApp {
                 STAGE,
                 assets.white,
                 wash.level,
+                wide,
                 surface_w,
                 surface_h,
             ));

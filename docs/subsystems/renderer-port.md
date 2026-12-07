@@ -1707,6 +1707,16 @@ script terms) the 3D rect eases to the stage over ten frames
 bars over the canvas's side margins instead; under horizontal-plus the
 column between them is the same 4:3 view.
 
+**Before a game starts.** The frame has the chosen shape from the first logo
+on, and a change to the Aspect or UI layout row, a resize or fullscreen shows
+on the next frame. The publisher logos, the title, the New Game rules screen
+and the movies have only 4:3 art: they stand whole in the stage, black beside
+them. PROKION's exit wash is a flat fill over the display, so a widened frame
+takes it edge to edge (`boot_logos::publisher_logo_wash_rect`). On the page
+these screens run before any `PlayView` exists; `legaiaFrontEndShape`
+(`play-app.js`) shapes the canvases for them by the view's own rule, so the
+canvas a game starts on is the one its title had.
+
 **The two hosts.** The page sizes its canvas through
 `widescreen::page_canvas` (the runtime's `view_canvas_size`), the rule the
 window's frame target follows; the host-parity test
@@ -1889,7 +1899,8 @@ the menu's windows slide out as the screen comes in, its own sprites and
 texts (the new screen's, after the carried ones) are still placed by the
 save rule, so its tab, bar and pills stand where they settle; placed by the
 menu's columns for those frames they jumped as the slide ended. The title's
-Continue screen is not placed at all: it keeps the stage. The arts chain editor,
+Continue screen is the same composition under the same rule; the title art
+behind it keeps the stage. The arts chain editor,
 one large window, keeps the centre and takes the menu's scale where it fits.
 
 **Wider list windows.** Where the frame has room, the Items and Magic list

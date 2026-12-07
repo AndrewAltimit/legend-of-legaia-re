@@ -277,10 +277,12 @@ impl PlayWindowApp {
                     &self.menu_ctx(w, h).rects,
                 );
             }
-            // The pause menu's Save / Load screen placed whole by the UI
-            // layout (`UiGroup::Save`); the title's Continue screen keeps the
-            // stage.
-            if self.pause_save_screen_up() && !hud_groups.save.is_empty() {
+            // The pause menu's Save / Load screen and the title's Continue
+            // placed whole by the UI layout (`UiGroup::Save`); the title art
+            // behind the Continue keeps the stage.
+            if (self.pause_save_screen_up() || self.title_continue_up())
+                && !hud_groups.save.is_empty()
+            {
                 let before: Vec<_> = save_sprites.iter().map(|d| d.dst).collect();
                 self.apply_ui_layout(
                     legaia_engine_ui::ui_layout::UiGroup::Save,

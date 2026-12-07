@@ -986,7 +986,7 @@ div.play-vis-head { cursor: default; }
                 <option value="21:9">21:9</option>
               </select> <span class="play-vis-name">Aspect</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Widescreen: more of the world shows at the sides; the UI layout row below says where menus, the HUD and text sit. 4:3 is the original picture.</p>
+              <p class="play-vis-desc">Widescreen: more of the world shows at the sides; the UI layout row below says where menus, the HUD and text sit. 4:3 is the original picture. The title screen and movies change shape too, with black at the sides.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, and the UI layout setting places the HUD, dialogue boxes and menus in the wider picture. Match window takes the browser window's own shape. Original game only pins 4:3.</p></details>
             </li>
             <li class="play-vis-row">
@@ -1638,6 +1638,11 @@ div.play-vis-head { cursor: default; }
   const hud = { rows: document.getElementById('hud-rows') };
 
   let wasm = null, runtime = null, view = null;
+  /* What the canvases are shaped for before a scene is entered: the logos, the
+   * title and its screens (`legaiaFrontEndShape`). The view takes over from it
+   * at the same shape. */
+  let frontShape = null;
+  const shapeHost = () => view || frontShape;
   let scenes = [];
   let active = null;
 
@@ -2616,6 +2621,7 @@ div.play-vis-head { cursor: default; }
             recoverRuntime();
           },
         });
+        frontShape = null;
         window.__playView = view;
         /* Headless-verification hook (see the `verify` skill, alongside
            `__fsState` / `__woWalkStamps`): the resolved state of the two
@@ -2757,6 +2763,10 @@ div.play-vis-head { cursor: default; }
       : 'Press Start (Enter). Up/Down to choose, Z to confirm.';
     if (!logos) startTitleBgm();
     showStage();
+    if (!view && window.legaiaFrontEndShape) {
+      frontShape = window.legaiaFrontEndShape(runtime, canvas, menuCanvas, !!psxRenderEl.checked);
+      fitPixelExact();
+    }
     statusEl.textContent = logos ? 'Publisher logos - Enter or Z skips.' : TITLE_PROMPT;
     const ctx = menuCanvas.getContext('2d');
     /* Blitters, in the engine's own fallback order: the title art carries the
@@ -4419,9 +4429,10 @@ div.play-vis-head { cursor: default; }
         rt.set_pillarbox_cutscenes(!!pillarboxEl.checked);
       } catch (e) {}
     }
-    if (!view || !view.setViewAspect) return;
-    view.setViewAspect(viewAspectEl.value);
-    view.setRenderScale(renderScaleEl.value);
+    const shape = shapeHost();
+    if (!shape || !shape.setViewAspect) return;
+    shape.setViewAspect(viewAspectEl.value);
+    shape.setRenderScale(renderScaleEl.value);
   }
   window.__playApplyViewShape = applyViewShape;
   /* The display filter (the window's Display filter row): the runtime
@@ -4462,7 +4473,10 @@ div.play-vis-head { cursor: default; }
     if (rt && typeof rt.set_psx_render === 'function') {
       try { rt.set_psx_render(!!psxRenderEl.checked); } catch (e) {}
     }
-    if (!view) return;
+    if (!view) {
+      if (frontShape) { frontShape.setPsxRender(!!psxRenderEl.checked); fitPixelExact(); }
+      return;
+    }
     view.setPsxRender(!!psxRenderEl.checked);
     view.setDynamicLighting(!!dynLightEl.checked);
     view.setDynShadows(!!dynShadowsEl.checked);
@@ -4493,15 +4507,16 @@ div.play-vis-head { cursor: default; }
   const PSX_STAGE_W = 320;
   const stageWrap = canvas.parentElement;
   function fitPixelExact() {
-    const whole = !!(view && view.psxRender) || integerScaleEl.checked;
-    const on = !!view && whole && !document.body.classList.contains('xw-preview');
+    const shape = shapeHost();
+    const whole = !!(shape && shape.psxRender) || integerScaleEl.checked;
+    const on = !!shape && whole && !document.body.classList.contains('xw-preview');
     stageWrap.classList.toggle('is-pixel-exact', on);
     stageWrap.style.width = '';
     if (!on) return;
     const dpr = window.devicePixelRatio || 1;
     const offered = stageWrap.getBoundingClientRect().width * dpr;
     /* A widened view's stage row is wider by the widening (`viewWiden`). */
-    const rowW = PSX_STAGE_W * ((view && view.viewWiden) || 1);
+    const rowW = PSX_STAGE_W * (shape.viewWiden || 1);
     const scale = Math.floor(offered / rowW + 1e-6);
     /* Narrower than the stage itself: no whole step fits, keep the stretch. */
     if (scale >= 1) stageWrap.style.width = `${(rowW * scale) / dpr}px`;
@@ -4522,8 +4537,9 @@ div.play-vis-head { cursor: default; }
   /* *Match window* follows the browser window's shape (and the screen's in
    * fullscreen): re-size the canvases when it changes. */
   window.addEventListener('resize', () => {
-    if (view && view.viewAspectLabel === 'window' && view._applyNativeResolution) {
-      view._applyNativeResolution();
+    const shape = shapeHost();
+    if (shape && shape.viewAspectLabel === 'window' && shape._applyNativeResolution) {
+      shape._applyNativeResolution();
       fitPixelExact();
     }
   });
@@ -4590,9 +4606,10 @@ div.play-vis-head { cursor: default; }
           if (typeof rt.display_filter === 'function') displayFilterEl.value = rt.display_filter();
           if (view && view.setDisplayFilter) view.setDisplayFilter(displayFilterEl.value);
           drawUiLayoutPicker();
-          if (view && view.setViewAspect) {
-            view.setViewAspect(viewAspectEl.value);
-            view.setRenderScale(renderScaleEl.value);
+          const shape = shapeHost();
+          if (shape && shape.setViewAspect) {
+            shape.setViewAspect(viewAspectEl.value);
+            shape.setRenderScale(renderScaleEl.value);
           }
         }
       } catch (e) {}

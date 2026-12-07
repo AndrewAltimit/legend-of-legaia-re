@@ -386,7 +386,9 @@ impl PlayWindowApp {
         // and just render the active panel (title screen / save-select).
         if self.boot_ui.is_active() {
             let out = self.boot_ui_draws(w, h);
-            if self.pause_menu_screen_up() {
+            if self.title_continue_up() {
+                ranges.save = 0..out.len();
+            } else if self.pause_menu_screen_up() {
                 ranges.menu = 0..out.len();
             } else if self.pause_save_screen_up() {
                 // While menu windows slide to or from the Save screen they

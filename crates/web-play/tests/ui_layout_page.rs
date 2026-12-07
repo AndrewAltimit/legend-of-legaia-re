@@ -130,3 +130,79 @@ fn presets_place_the_battle_hud_on_the_wide_canvas() {
     rt.set_ui_layout("wide");
     assert_eq!(sprites(&mut rt, WIDE), wide);
 }
+
+/// The screens before a game starts take the wide canvas too: PROKION's exit
+/// wash fills it edge to edge (the stage's own rect at 4:3), and the title's
+/// Continue screen is placed by the Save group's rule, an eighth larger about
+/// the centre under Wide Large where the surface has the rows for it.
+#[test]
+fn the_front_end_takes_the_wide_canvas_or_skip() {
+    let Some(disc) = std::env::var("LEGAIA_DISC_BIN")
+        .ok()
+        .filter(|d| !d.is_empty())
+    else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let mut rt = LegaiaRuntime::new();
+    rt.load_disc(std::fs::read(&disc).expect("read disc"), String::new())
+        .expect("load disc");
+    rt.boot_title_start();
+    assert!(rt.boot_logos_start(), "the logos open");
+    let wash = |rt: &LegaiaRuntime, w: u32, h: u32| -> Option<Vec<i64>> {
+        let v: serde_json::Value =
+            serde_json::from_str(&rt.boot_logos_draws_json(w, h)).expect("logos json");
+        let dst = v["wash"]["dst"].as_array()?;
+        Some(dst.iter().map(|n| n.as_i64().unwrap()).collect())
+    };
+    let mut washed = 0;
+    while !rt.boot_logos_step(0) {
+        rt.set_view_widen(1.0);
+        let Some(narrow) = wash(&rt, 960, 720) else {
+            continue;
+        };
+        assert_eq!((narrow[0], narrow[2]), (160, 640), "the stage at 4:3");
+        rt.set_view_widen(4.0 / 3.0);
+        assert_eq!(wash(&rt, 1280, 720).unwrap(), [0, 0, 1280, 720]);
+        washed += 1;
+    }
+    assert!(washed > 0, "PROKION washes out");
+
+    assert!(rt.open_boot_continue());
+    let quads = |rt: &LegaiaRuntime, w: u32, h: u32| -> Vec<Vec<f64>> {
+        let v: serde_json::Value =
+            serde_json::from_str(&rt.boot_continue_draws_json(w, h)).expect("continue json");
+        v["sprites"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|q| {
+                let d = q["dst"].as_array().unwrap();
+                d.iter().map(|n| n.as_f64().unwrap()).collect()
+            })
+            .collect()
+    };
+    for _ in 0..30 {
+        rt.boot_continue_step(0);
+    }
+    rt.set_ui_layout_session("original");
+    let original = quads(&rt, 1920, 1080);
+    assert!(!original.is_empty(), "the Continue screen draws");
+    rt.set_ui_layout_session("wide-large");
+    let large = quads(&rt, 1920, 1080);
+    let span = |q: &[Vec<f64>]| {
+        let x0 = q.iter().map(|d| d[0]).fold(f64::MAX, f64::min);
+        let x1 = q.iter().map(|d| d[0] + d[2]).fold(f64::MIN, f64::max);
+        x1 - x0
+    };
+    let k = span(&large) / span(&original);
+    assert!((k - 1.125).abs() < 0.02, "an eighth larger: {k}");
+    // No room on the page's 720 lines, and no widening at 4:3.
+    let stage = quads(&rt, 1280, 720);
+    rt.set_view_widen(1.0);
+    let narrow = quads(&rt, 960, 720);
+    for (a, b) in stage.iter().zip(&narrow) {
+        assert_eq!(a[0] - 160.0, b[0], "the stage, centred in the wide canvas");
+        assert_eq!(a[1..], b[1..]);
+    }
+}

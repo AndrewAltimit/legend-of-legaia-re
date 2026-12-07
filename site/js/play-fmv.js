@@ -36,7 +36,8 @@
  *
  * Retail decodes each movie into a 320x240 screen at `fb_y = 8`
  * (docs/formats/str-fmv-table.md), so a 320x224 frame sits eight lines down
- * over black; the overlay is that screen, stretched over the 4:3 view.
+ * over black; the overlay is that screen, whole and 4:3 in the middle of the
+ * view, black at the sides of a wider one.
  *
  * Call `LegaiaPlayFmv.service(rt, hostEl)` once per animation frame from every
  * loop that ticks the runtime (the field loop and the boot-title loop);
@@ -86,6 +87,7 @@
     cv.style.inset = '0';
     cv.style.width = '100%';
     cv.style.height = '100%';
+    cv.style.objectFit = 'contain';
     cv.style.pointerEvents = 'none';
     cv.style.background = '#000';
     cv.style.display = 'none';

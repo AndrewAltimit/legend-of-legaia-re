@@ -208,6 +208,12 @@ impl PlayWindowApp {
         )
     }
 
+    /// The title's Continue screen owns the frame: the same composition,
+    /// placed by the same rule.
+    pub(super) fn title_continue_up(&self) -> bool {
+        matches!(&self.boot_ui, BootUiState::Continue(_))
+    }
+
     /// The pause menu (any screen but Save, whose screen is the save
     /// select's) owns the frame: the UI layout's menu rules apply.
     pub(super) fn pause_menu_screen_up(&self) -> bool {

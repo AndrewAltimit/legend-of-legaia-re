@@ -354,3 +354,71 @@ fn boot_ui_continue_is_reachable_on_the_arrows_with_no_save() {
     );
     let _ = std::fs::remove_dir_all(&save_dir);
 }
+
+/// The title's Continue screen is placed by the UI layout as the pause menu's
+/// Load screen is: an eighth larger about the centre under Wide Large on a
+/// surface with the rows for it, the stage under Original, at 4:3 and where
+/// it does not fit. The preset is read each frame, so a change shows on the
+/// next one.
+#[test]
+fn the_continue_screen_takes_the_ui_layout() {
+    use legaia_engine_camera::widescreen::{UiLayoutPreset, ViewAspect};
+    let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let mut w = HeadlessPlayWindow::open_boot_ui(Path::new(&disc), "town01", None)
+        .expect("open the boot-UI window");
+    let (start, cross, down) = (
+        PadButton::Start.mask(),
+        PadButton::Cross.mask(),
+        PadButton::Down.mask(),
+    );
+    for frame in 0..4000 {
+        if w.continue_screen().is_some() {
+            break;
+        }
+        let pad = match w.front_end().and_then(|fe| fe.title_session()) {
+            _ if frame % 8 >= 2 => 0,
+            Some(t) => match t.phase() {
+                TitlePhase::MainMenu { cursor: 0, .. } => down,
+                TitlePhase::MainMenu { .. } => cross,
+                _ => start,
+            },
+            None => start,
+        };
+        w.display_frame(pad, 1);
+    }
+    assert!(w.continue_screen().is_some(), "Continue opens");
+    for _ in 0..30 {
+        w.display_frame(0, 1);
+    }
+    let mut span = |aspect, preset, (sw, sh): (u32, u32)| {
+        w.set_widescreen(aspect, preset);
+        let q: Vec<_> = w
+            .overlay_chrome_quads(sw, sh)
+            .into_iter()
+            .filter(|(d, _)| d[2] > 0 && (d[2] as u32) < sw / 2)
+            .collect();
+        assert!(!q.is_empty(), "the Continue screen draws its chrome");
+        let x0 = q.iter().map(|(d, _)| d[0]).min().unwrap();
+        let x1 = q.iter().map(|(d, _)| d[0] + d[2]).max().unwrap();
+        (x0, x1 - x0)
+    };
+    let hd = (1920, 1080);
+    let (x, stage) = span(ViewAspect::Wide16x9, UiLayoutPreset::Original, hd);
+    let (_, large) = span(ViewAspect::Wide16x9, UiLayoutPreset::WideLarge, hd);
+    let k = f64::from(large) / f64::from(stage);
+    assert!((k - 1.125).abs() < 0.02, "an eighth larger: {k}");
+    assert_eq!(
+        span(ViewAspect::Original, UiLayoutPreset::WideLarge, hd),
+        (x, stage),
+        "4:3 keeps the stage"
+    );
+    let low = (1280, 720);
+    assert_eq!(
+        span(ViewAspect::Wide16x9, UiLayoutPreset::WideLarge, low),
+        span(ViewAspect::Wide16x9, UiLayoutPreset::Original, low),
+        "no room at 720 lines"
+    );
+}

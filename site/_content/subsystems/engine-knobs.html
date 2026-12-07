@@ -71,6 +71,7 @@
   <p>Horizontal-plus widescreen: the 3D view widens about the 4:3 stage and shows more at the sides; the HUD, message windows, menus and shops follow the UI layout preset (<a href="renderer-port.html#enhancements">renderer port: widescreen</a>).</p>
   <ul class="bullets">
     <li>The values are <code>4:3</code> (the original), <code>16:9</code>, <code>16:10</code>, <code>21:9</code> and <code>window</code>, which fills the window at its own shape and is the default ("Match window").</li>
+    <li>It applies from the first logo on. The publisher logos, the title, the New Game rules and the movies have only 4:3 art, so they stand whole in the middle with black beside them; the title's Continue screen follows the UI layout as the pause menu's Load screen does.</li>
     <li><code>pin_retail</code> pins 4:3.</li>
     <li>Every scripted run - retail-compare, films, captures (<code>--screenshot</code>) - draws 4:3 unless <code>--aspect</code> names one.</li>
     <li>Presentation only: world traces are identical at every aspect.</li>
