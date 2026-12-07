@@ -90,6 +90,15 @@ fn press(w: &mut World, mask: u16) {
     step(w, 0);
 }
 
+/// Wait out the panel windows' slide, which takes no pad.
+fn settle(w: &mut World) {
+    assert!(tick_until(w, 64, |w| !w
+        .field_vm
+        .submode_screen
+        .slide
+        .latched()));
+}
+
 /// Tick idle until `done`, or give up.
 fn tick_until(w: &mut World, limit: usize, mut done: impl FnMut(&World) -> bool) -> bool {
     for _ in 0..limit {
@@ -274,6 +283,7 @@ fn rung3_the_installed_descriptor_selects_the_painter() {
         .actor
         .sub
         == 1));
+    settle(&mut w);
     press(&mut w, PAD_CURSOR_UP as u16);
     assert_eq!(
         w.field_vm.submode_screen.counter.entered(),
@@ -312,10 +322,12 @@ fn rung4_a_confirm_hands_back_and_the_script_resumes() {
         let parked_pc = w.field_pc;
         assert_eq!(parked_pc, 0, "the script parks on its own instruction");
 
-        // The confirm edge; then the hand-back's draw tick clears the gate.
+        // The confirm edge; then the hand-back's draw tick slides the
+        // window out and clears the gate.
+        settle(&mut w);
         press(&mut w, SUBMODE_ACCEPT_MASK as u16);
         assert!(
-            tick_until(&mut w, 16, |w| !w.field_vm.submode_screen.is_open()),
+            tick_until(&mut w, 32, |w| !w.field_vm.submode_screen.is_open()),
             "sub-op {sub_op:#x}: the screen never handed back"
         );
         assert_eq!(
@@ -354,6 +366,7 @@ fn rung5_pad_entered_digits_buy_coins_through_the_script_opened_screen() {
         .sub
         == 1));
 
+    settle(&mut w);
     // Three Up edges on the units cell: three coins.
     for _ in 0..3 {
         press(&mut w, PAD_CURSOR_UP as u16);
@@ -365,6 +378,7 @@ fn rung5_pad_entered_digits_buy_coins_through_the_script_opened_screen() {
         w.field_vm.submode_screen.actor.sub, 2,
         "the Yes/No panel is up"
     );
+    settle(&mut w);
 
     // `FUN_801E9DC8`'s return is the one value the port has no body for; the
     // host supplies it, as the module documents.
@@ -483,9 +497,10 @@ fn the_deactivate_handler_picks_its_re_arm_state_from_the_progress_flags() {
 #[test]
 fn the_back_button_also_hands_a_prompt_screen_back() {
     let mut w = script_opens(9, [0, 0, 0]);
+    settle(&mut w);
     press(&mut w, SUBMODE_BACK_MASK as u16);
     assert!(
-        tick_until(&mut w, 16, |w| !w.field_vm.submode_screen.is_open()),
+        tick_until(&mut w, 32, |w| !w.field_vm.submode_screen.is_open()),
         "Circle never handed the prompt back"
     );
     assert!(

@@ -145,6 +145,11 @@ fn buying_coins_through_the_frame_loop_moves_gold_into_the_coin_bank() {
 
     // Pick Yes and accept -> the commit state, then the commit itself.
     w.input.set_pad(0);
+    assert!(tick_until(&mut w, 32, |w| !w
+        .field_vm
+        .submode_screen
+        .slide
+        .latched()));
     w.field_vm.submode_screen.counter.yes_no = 0;
     w.field_vm.submode_screen.picker_result = PICK_ACCEPT;
     assert!(tick_until(&mut w, 16, |w| w

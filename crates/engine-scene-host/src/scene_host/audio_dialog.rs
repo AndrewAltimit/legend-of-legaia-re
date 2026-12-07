@@ -134,11 +134,27 @@ impl SceneHost {
     /// [`legaia_engine_core::field_submode_screen::ART_NOTICE_STRING_VAS`].
     pub fn art_notice_lines(&self) -> Option<[Vec<u8>; 2]> {
         self.world.art_notice_shown()?;
+        self.world.art_notice_lines(self.field_overlay_reader()?)
+    }
+
+    /// The Genesis Tree's Ra-Seru level notice while it is up (op `49 08`,
+    /// window record `8`): each line with its pen. See
+    /// [`legaia_engine_core::field_submode_screen::GenesisNotice`].
+    pub fn genesis_notice_lines(
+        &self,
+    ) -> Option<Vec<legaia_engine_core::field_submode_screen::NoticeLine>> {
+        self.world.genesis_notice()?;
+        self.world
+            .genesis_notice_lines(self.field_overlay_reader()?)
+    }
+
+    /// The field overlay's bytes (extraction entry `0897`) from a VA onward.
+    fn field_overlay_reader(&self) -> Option<impl Fn(u32) -> Vec<u8> + use<>> {
         let bytes = self
             .index
             .entry_bytes(legaia_engine_core::incense_notice::FIELD_OVERLAY_PROT_INDEX)
             .ok()?;
-        self.world.art_notice_lines(|va| {
+        Some(move |va| {
             let va = legaia_engine_field::field_overlay::resolve_va(&bytes, va);
             va.checked_sub(legaia_engine_field::field_overlay::FIELD_OVERLAY_BASE)
                 .and_then(|off| bytes.get(off as usize..))

@@ -204,12 +204,12 @@ pub fn field_message_frame(
     // The art-learned notice (op `49 09`, window record `9`, `FUN_801E733C`):
     // a framed two-line panel, drawn with the Incense notice's chrome and
     // line helpers, which are a window frame and a line at a pen.
-    if world.art_notice_shown().is_some() {
+    if let Some(off) = world.art_notice_offset() {
         use legaia_engine_core::field_submode_screen::{art_notice_frame_rect, art_notice_pens};
         if let Some(rects) = chrome {
             out.sprites.extend(ui::incense_notice_sprites_for(
                 rects,
-                art_notice_frame_rect(),
+                art_notice_frame_rect(off),
                 origin,
                 scale,
             ));
@@ -224,10 +224,36 @@ pub fn field_message_frame(
             }
         }
         if let Some(lines) = host.art_notice_lines() {
-            for (line, pen) in lines.iter().zip(art_notice_pens()) {
+            for (line, pen) in lines.iter().zip(art_notice_pens(off)) {
                 out.stage_texts
                     .extend(ui::incense_notice_text_draws_for(font, pen, line));
             }
+        }
+    }
+
+    // The Genesis Tree's Ra-Seru level notice (op `49 08`, window record
+    // `8`, `FUN_801E71D0`), in the same chrome.
+    if let Some(notice) = world.genesis_notice() {
+        if let Some(rects) = chrome {
+            out.sprites.extend(ui::incense_notice_sprites_for(
+                rects,
+                notice.frame_rect(),
+                origin,
+                scale,
+            ));
+            if let Some((pos, frame)) = world.genesis_notice_mark() {
+                out.sprites.push(ui::notice_mark_sprite(
+                    legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
+                        [usize::from(frame) & 1],
+                    pos,
+                    origin,
+                    scale,
+                ));
+            }
+        }
+        for (pen, line) in host.genesis_notice_lines().unwrap_or_default() {
+            out.stage_texts
+                .extend(ui::incense_notice_text_draws_for(font, pen, &line));
         }
     }
 

@@ -95,7 +95,7 @@ mod tests {
     fn the_right_code_sets_flag_nine_and_unparks() {
         let mut w = world_with_lock();
         w.system_flag_clear(9);
-        w.tick_submode_screen(1);
+        w.settle_submode_slide();
         enter(&mut w, &[1, 0, 2]);
         let lines = w.code_lock_lines(b"h");
         assert_eq!(lines.len(), 1 + 3, "header and three cells");
@@ -114,7 +114,7 @@ mod tests {
     fn a_wrong_code_clears_flag_nine() {
         let mut w = world_with_lock();
         w.system_flag_set(9);
-        w.tick_submode_screen(1);
+        w.settle_submode_slide();
         enter(&mut w, &[0, 0, 0, 0, 0]);
         assert!(run_out(&mut w));
         assert!(!w.system_flag_test(9));
@@ -126,7 +126,7 @@ mod tests {
         // it as an entry, not as a confirm.
         assert_eq!(SUBMODE_ACCEPT_MASK, 0x40);
         let mut w = world_with_lock();
-        w.tick_submode_screen(1);
+        w.settle_submode_slide();
         enter(&mut w, &[0]);
         assert_eq!(w.field_vm.submode_screen.code_lock.index, 1);
     }
