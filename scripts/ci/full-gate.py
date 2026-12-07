@@ -38,9 +38,12 @@ skips for want of the disc is the runner's own behaviour.
 Output lands under --out (default target/full-gate): one log per gate in `logs/`,
 `timing.md`, and `state.json` for --resume. Exit 0 only if nothing failed.
 
-Parallelism: --max-cpu is a budget (default 12 of the box's cores; it is shared)
-that each gate is weighed against, --jobs is what retail-compare, the audio sweep
-and libtest get, and --cargo-jobs is CARGO_BUILD_JOBS. --memory-max caps the
+Parallelism: the box is shared (it is also the CI runner), so the default budgets
+come from its core count. --max-cpu (three fifths) is what each gate is weighed
+against; the ladder's one-core runs have their own, --ladder-cpu (two fifths), and
+run at nice 10, so they yield to anything else that wants those cores. --jobs is what
+the audio gates and libtest get, and what retail-compare's count is derived from;
+--cargo-jobs is CARGO_BUILD_JOBS. --memory-max caps the
 engine-looping gates through `systemd-run --user --scope`. See
 docs/tooling/build-and-test-speed.md#the-full-gate.
 """
@@ -69,6 +72,10 @@ REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = Path(".github/workflows/main-ci.yml")
 SPINE_BASELINE = Path("scripts/replays/full_game_baseline.toml")
 PROFILE = "release-test"
+# The module of engine-shell's tests that `ladder-b` and `ladder-c` run between them.
+LADDER_TESTS = "full_game_ladder::"
+# The two CPU budgets a gate can draw on.
+MAIN, LADDER = "main", "ladder"
 
 # A gate here never writes a baseline and never publishes anything.
 FORBIDDEN = re.compile(
@@ -82,17 +89,18 @@ FAILURE_LINE = re.compile(r"\b(?:FAILED|problem\(s\)|error(?:\[|:)|panicked|fail
 ANSI = re.compile(r"\x1b(?:\[[0-9;]*[A-Za-z]|\([A-Z0-9])")
 SKIP_LINE = re.compile(r"^\s*\[skip\]|\bSKIPPED\b|^\[no baseline\]", re.M)
 
-# The order gates are offered to the budget, ahead of plan order. The wall clock is
-# set by the chain the display lock serialises (retail-compare, the smokes, the page
-# gates), and two six-core gates side by side fill the default budget, so that chain
-# and the cargo-rt chain under the tests each hold a slot from the start. Lints come
-# early because a lint failure is worth hearing about in the first minutes. The seeds
-# need a slot and block nothing, so they take what is left.
+# The order gates are offered to the budget, ahead of plan order. The main budget's wall
+# clock is the chain the display lock serialises, and the ladder's is two rounds of
+# seeds, so the two binaries those wait on are built first. The display chain runs its
+# widest gates first: each hands its share to the next, where a narrow gate ahead of a
+# wide one would let others take the difference and starve it. Then the tests, with the
+# lints among them, because a lint failure is worth hearing about in the first minutes.
 START_FIRST = (
-    "engine-bin", "ladder-bin", "tests-build", "tests-disc",
+    "preflight", "ladder-bin", "engine-bin",
+    "retail-compare", "smoke-clean", "smoke-enhanced", "film-cues", "battle-end-films",
     "lint-clippy", "lint-clippy-engine-shell-oracles", "lint-wasm32-type-check",
-    "retail-compare", "smoke-clean", "smoke-enhanced", "film-cues",
-    "wasm-build", "wasm-freshness", "pages", "quality-ladder", "cost-ratchet",
+    "tests-build", "tests-disc", "wasm-build", "wasm-freshness", "audio-pcm",
+    "pages", "quality-ladder", "cost-ratchet",
 )
 
 PASS, FAIL, WARN, SKIP, BLOCKED, UNRUN = "PASS", "FAIL", "WARN", "SKIP", "BLOCKED", "NOT RUN"
@@ -227,6 +235,8 @@ class Gate:
     env: dict[str, str] = dataclasses.field(default_factory=dict)
     unset: tuple[str, ...] = ()
     cpu: int = 1
+    # The budget `cpu` is weighed against: MAIN, or LADDER, which also runs niced.
+    pool: str = MAIN
     locks: tuple[str, ...] = ()
     needs: tuple[str, ...] = ()
     scope: bool = False
@@ -242,6 +252,8 @@ class Gate:
     always: bool = False
     # Called with the log path after a successful run.
     after: Callable[[Path], None] | None = None
+    # Tests this gate leaves to others in the same run (libtest `--skip` filters).
+    omits: tuple[str, ...] = ()
 
 
 class Plan:
@@ -476,7 +488,12 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "tests-disc",
             "tests",
             disc_step[0].run,
-            env={"LEGAIA_DISC_TEST_LOG": str(disc_log), "RUST_TEST_THREADS": str(a.jobs)},
+            env={
+                "LEGAIA_DISC_TEST_LOG": str(disc_log),
+                "RUST_TEST_THREADS": str(a.jobs),
+                # The retail comparison is one test, so its states need threads of their own.
+                "LEGAIA_RC_JOBS": str(max(1, a.jobs // 2)),
+            },
             cpu=a.jobs,
             locks=("cargo-rt",),
             scope=True,
@@ -505,22 +522,21 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     # -- ladder --------------------------------------------------------------
     ladder = p.bin / "ladder"
     shell_dir = root / "crates" / "engine-shell"
-    cases = (
-        ("ladder-b", "full_game_ladder:: --skip full_game_ladder::continuous::", "part_b_full_game_ladder"),
-        ("ladder-c", "full_game_ladder::continuous::", "part_c_continuous_run"),
-    )
-    for name, args, test in cases:
+    # Part C's module has a second, short test, so it takes a second thread for it.
+    for name, args, threads in (
+        ("ladder-b", f"{LADDER_TESTS} --skip {LADDER_TESTS}continuous::", 1),
+        ("ladder-c", f"{LADDER_TESTS}continuous::", 2),
+    ):
         p.add(
             Gate(
                 name,
                 "ladder",
-                f'"{ladder}" {args} --nocapture --test-threads 1',
+                f'"{ladder}" {args} --nocapture --test-threads {threads}',
                 cwd=shell_dir,
+                pool=LADDER,
                 needs=("ladder-bin",),
                 scope=True,
                 read_log=reach_detail,
-                # `cargo test --workspace` already ran this test; one run is the check.
-                reuse=lambda test=test: reuse_from_disc_log(disc_log, test),
             )
         )
     try:
@@ -536,6 +552,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
                 f'"{ladder}" full_game_ladder::continuous::part_c_continuous_run --exact --nocapture --test-threads 1',
                 cwd=shell_dir,
                 env={"LEGAIA_FGL_RNG_SEED": n},
+                pool=LADDER,
                 needs=("ladder-bin",),
                 scope=True,
                 read_log=reach_detail,
@@ -550,7 +567,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "retail-compare",
             "retail",
             "python3 scripts/ci/retail-compare.py --images --check --no-build "
-            f"--jobs {a.jobs} --out \"{drop('retail-compare')}\"",
+            f"--jobs {image_jobs(a.jobs)} --out \"{drop('retail-compare')}\"",
             env=engine_env,
             cpu=a.jobs,
             locks=("display",),
@@ -564,7 +581,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             Gate(
                 f"smoke-{mode}",
                 "retail",
-                f"python3 scripts/ci/retail-compare.py --smoke {mode} --no-build --jobs {a.jobs} "
+                f"python3 scripts/ci/retail-compare.py --smoke {mode} --no-build --jobs {image_jobs(a.jobs)} "
                 f"--smoke-reference \"{drop('retail-compare')}\" --out \"{drop(f'smoke-{mode}')}\"",
                 env=engine_env,
                 cpu=a.jobs,
@@ -591,6 +608,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "retail",
             audio_pcm_cmd(p),
             env=engine_env,
+            cpu=a.jobs,
             needs=("engine-bin",),
             scope=True,
             read_log=tail_detail(r"^\[(?:skip|no baseline)\].*$"),
@@ -812,17 +830,6 @@ echo "$exe -> {p.bin}/ladder"
 """
 
 
-def reuse_from_disc_log(disc_log: Path, test: str) -> tuple[str, str] | None:
-    if not disc_log.exists():
-        return None
-    text = disc_log.read_text(errors="replace")
-    verdict = re.search(rf"^test \S*::{test} \.\.\. (\w+)$", text, re.M)
-    if not verdict or verdict.group(1) != "ok":
-        return None  # Not run there, or failed: measure it on its own.
-    _, detail = reach_detail(text)
-    return PASS, f"in tests-disc: {detail if test == 'part_c_continuous_run' else 'ok'}"
-
-
 def audio_pcm_cmd(p: Plan) -> str:
     """`captures/` is shared between checkouts, so the scorer reads the retail
     recordings (and a cast state's frame steps, `<label>.steps`, without which
@@ -833,7 +840,7 @@ def audio_pcm_cmd(p: Plan) -> str:
     return f"""\
 rm -rf "{work}"
 mkdir -p "{work}"
-python3 scripts/ci/audio-pcm.py --check --no-build --out captures/audio-pcm --work "{work}"
+python3 scripts/ci/audio-pcm.py --check --no-build --jobs {p.a.jobs} --out captures/audio-pcm --work "{work}"
 """
 
 
@@ -906,7 +913,8 @@ def start(p: Plan, g: Gate) -> Running:
     cwd = g.cwd or p.root
     script = p.logs / f"{g.name}.sh"
     script.write_text(g.cmd)
-    argv = wrap(p, ["bash", "-e", str(script)], g.scope)
+    nice = ["nice", "-n", "10"] if g.pool == LADDER else []
+    argv = wrap(p, [*nice, "bash", "-e", str(script)], g.scope)
     log.write(f"$ (cd {cwd}) {g.cmd}\n".encode())
     log.flush()
     proc = subprocess.Popen(
@@ -970,15 +978,41 @@ def select(p: Plan) -> tuple[list[str], set[str]]:
                 queue.append(need)
     if "tree-unchanged" in p.gates and "tree-unchanged" not in skipped:
         chosen.add("tree-unchanged")
+    split_ladder(p, chosen)
     return [n for n in p.gates if n in chosen], skipped
 
 
+def split_ladder(p: Plan, chosen: set[str]) -> None:
+    """Take the ladder out of the suite where its own gates run it.
+
+    Cargo runs a workspace's test binaries one at a time, so inside `tests-disc` the
+    ladder's one long test holds everything after it. With either ladder gate not
+    chosen the suite keeps the whole module, so no selection loses a test.
+    """
+    if {"tests-disc", "ladder-b", "ladder-c"} <= chosen:
+        g = p.gates["tests-disc"]
+        g.omits = (LADDER_TESTS,)
+        g.env["LEGAIA_DISC_TEST_SKIP"] = " ".join(g.omits)
+
+
 def start_order(order: list[str]) -> list[str]:
-    """`order` as the scheduler offers it: START_FIRST, the rest, then the seeds."""
-    seed = lambda n: n.startswith("ladder-seed-")  # noqa: E731
+    """`order` as the scheduler offers it: START_FIRST, the rest, then the seeds and
+    `ladder-b`. That one is a fraction of a seed's length, so it fills the last gap."""
+    late = lambda n: n.startswith("ladder-seed-") or n == "ladder-b"  # noqa: E731
     first = [n for n in START_FIRST if n in order]
-    rest = [n for n in order if n not in first and not seed(n)]
-    return first + rest + [n for n in order if seed(n)]
+    rest = [n for n in order if n not in first and not late(n)]
+    return first + rest + sorted((n for n in order if late(n)), key=lambda n: n == "ladder-b")
+
+
+def default_budgets(cores: int | None) -> dict[str, int]:
+    ladder = (cores or 1) * 2 // 5
+    return {MAIN: max(1, (cores or 1) - ladder), LADDER: max(1, ladder)}
+
+
+def image_jobs(jobs: int) -> int:
+    """Retail-compare's `--jobs` for a gate weighing `jobs`: an image child spends
+    about half its life waiting on the Vulkan driver, not on a core."""
+    return jobs * 5 // 3
 
 
 def children_cpu() -> float:
@@ -993,7 +1027,8 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
     pending = start_order(order)
     running: list[Running] = []
     held: set[str] = set()
-    cpu = 0
+    limit = {MAIN: a.max_cpu, LADDER: a.ladder_cpu}
+    cpu = {MAIN: 0, LADDER: 0}
     p.logs.mkdir(parents=True, exist_ok=True)
     key = tree_key(p.root)
     state_path = p.out / "state.json"
@@ -1022,14 +1057,14 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
     if a.resume:
         for n in list(pending):
             r = prior.get(n)
-            if r and r["status"] in OK_STATUSES and not p.gates[n].always:
+            # A suite that left tests to gates this run does not hold has to run again.
+            left_out = set((r or {}).get("omits", ())) - set(p.gates[n].omits)
+            if r and r["status"] in OK_STATUSES and not p.gates[n].always and not left_out:
                 pending.remove(n)
                 results[n] = {**r, "resumed": True}
                 results[n].pop("start", None)  # seconds into an earlier run
                 say(f"keep   {n}: {r['status']} from the run being resumed")
 
-    # `cargo test --workspace` runs the ladder's two default parts, so they wait for
-    # the suite and read its log; on their own only if it did not get that far.
     def ready(n: str) -> bool:
         g = p.gates[n]
         for need in g.needs:
@@ -1038,8 +1073,6 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
             st = results.get(need)
             if st is None or st["status"] in (FAIL, BLOCKED):
                 return False
-        if n in ("ladder-b", "ladder-c") and "tests-disc" in order and "tests-disc" not in results:
-            return False
         if n == "tree-unchanged":
             return not running and len(pending) == 1
         return True
@@ -1064,7 +1097,8 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
                 g = p.gates[n]
                 if set(g.locks) & held or not ready(n):
                     continue
-                if running and cpu + g.cpu > a.max_cpu:
+                # A gate wider than its budget runs once nothing else draws on it.
+                if cpu[g.pool] and cpu[g.pool] + g.cpu > limit[g.pool]:
                     continue
                 pending.remove(n)
                 if g.reuse:
@@ -1100,7 +1134,7 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
                     continue
                 say(f"start  {n}")
                 running.append(start(p, g))
-                cpu += g.cpu
+                cpu[g.pool] += g.cpu
                 held |= set(g.locks)
             for r in list(running):
                 # What a reap adds to the children's total is that gate's CPU, so read
@@ -1118,11 +1152,13 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
                     continue
                 r.log.close()
                 running.remove(r)
-                cpu -= r.gate.cpu
+                cpu[r.gate.pool] -= r.gate.cpu
                 held -= set(r.gate.locks)
                 results[r.gate.name] = finish(p, r.gate, code, r.log_path, time.time() - r.started, r.gh_env)
                 results[r.gate.name]["start"] = round(r.started - t0, 1)
                 results[r.gate.name]["cpu"] = round(children_cpu() - seen_cpu, 1)
+                if r.gate.omits:
+                    results[r.gate.name]["omits"] = list(r.gate.omits)
                 res = results[r.gate.name]
                 say(f"{res['status']:<6} {r.gate.name} {res['wall']:.0f}s {res['detail']}")
                 save()
@@ -1269,18 +1305,47 @@ def selftest() -> int:
     # The real plan builds: every name unique, nothing forbidden, the seeds found.
     with tempfile.TemporaryDirectory() as td:
         a = argparse.Namespace(
-            out=Path(td), max_cpu=12, jobs=8, cargo_jobs=8, memory_max="off", only=None, skip=None,
+            out=Path(td), max_cpu=12, ladder_cpu=8, jobs=6, cargo_jobs=6, memory_max="off", only=None, skip=None,
             resume=False, keep_clean_tree=False, base="main",
         )
         plan = build_plan(a, REPO)
         for must in ("tests-disc", "ladder-b", "ladder-c", "ladder-seed-3", "retail-compare", "pages", "lint-clippy"):
             check(must in plan.gates, f"the plan has no {must}")
+        check(f"--jobs {a.jobs} " in plan.gates["audio-pcm"].cmd, "audio-pcm is not given --jobs")
+        for name, g in plan.gates.items():
+            check(g.cpu <= (a.ladder_cpu if g.pool == LADDER else a.max_cpu), f"{name} weighs {g.cpu}, over its budget")
+            check((g.pool == LADDER) == (g.group == "ladder"), f"{name} draws on the {g.pool} budget")
+            if name.startswith("ladder-") or name in ("tests-disc", "retail-compare", "audio-pcm"):
+                check(g.scope, f"{name} loops the engine outside a memory scope")
 
-    # Start order: the same gates, the chains first, the seeds last.
-    names = ["lint-clippy", "ladder-seed-3", "other", "retail-compare", "engine-bin"]
+        # The ladder leaves the suite only for both gates that run it, and those two
+        # divide the module between them: one takes what the other skips.
+        check(plan.gates["ladder-b"].cmd.split()[1:4] == [LADDER_TESTS, "--skip", f"{LADDER_TESTS}continuous::"], "ladder-b's filter")
+        check(plan.gates["ladder-c"].cmd.split()[1] == f"{LADDER_TESTS}continuous::", "ladder-c's filter")
+        for only, skip, out in (
+            (None, None, True), (None, ["ladder-seed-*"], True), (["tests", "ladder"], None, True),
+            (["tests-disc"], None, False), (None, ["ladder-c"], False), (None, ["ladder"], False),
+            (["tests-disc", "ladder-b"], None, False),
+        ):
+            a.only, a.skip = only, skip
+            plan = build_plan(a, REPO)
+            select(plan)
+            g = plan.gates["tests-disc"]
+            check(("LEGAIA_DISC_TEST_SKIP" in g.env, g.omits) == (out, (LADDER_TESTS,) if out else ()),
+                  f"--only {only} --skip {skip}: the suite omits {g.omits}")
+    check("LEGAIA_DISC_TEST_SKIP" in (REPO / "scripts/ci/run-disc-tests.sh").read_text(), "run-disc-tests.sh reads no skip list")
+    for wf in (REPO / ".github/workflows").glob("*.yml"):
+        check("LEGAIA_DISC_TEST_SKIP" not in wf.read_text(), f"{wf.name} leaves tests out of the disc suite")
+
+    for cores in (20, 8, 4):
+        check(sum(default_budgets(cores).values()) <= cores, f"the default budgets overcommit {cores} cores")
+    check(default_budgets(20) == {MAIN: 12, LADDER: 8}, "default budgets")
+
+    # Start order: the same gates, the chains first, the seeds and the short part B last.
+    names = ["lint-clippy", "ladder-b", "ladder-c", "ladder-seed-3", "other", "retail-compare", "engine-bin"]
     got = start_order(names)
     check(sorted(got) == sorted(names), f"start order lost a gate: {got}")
-    check(got == ["engine-bin", "lint-clippy", "retail-compare", "other", "ladder-seed-3"], f"start order {got}")
+    check(got == ["engine-bin", "retail-compare", "lint-clippy", "ladder-c", "other", "ladder-seed-3", "ladder-b"], f"start order {got}")
 
     # The scheduler on fakes: every failure reported, nothing after a failed need,
     # a skip marked, a forbidden command refused, locks and budget respected.
@@ -1293,7 +1358,7 @@ def selftest() -> int:
         subprocess.run(["git", "add", "f"], cwd=root, check=True)
         subprocess.run(["git", "commit", "-qm", "f"], cwd=root, check=True)
         a = argparse.Namespace(
-            out=Path(td) / "o", max_cpu=2, jobs=1, cargo_jobs=1, memory_max="off", only=None, skip=None,
+            out=Path(td) / "o", max_cpu=2, ladder_cpu=1, jobs=1, cargo_jobs=1, memory_max="off", only=None, skip=None,
             resume=False, keep_clean_tree=False, base="main",
         )
         p = Plan(a, root)
@@ -1307,6 +1372,13 @@ def selftest() -> int:
         p.add(Gate("warns", "g", "echo x", read_log=lambda t: (WARN, "look")))
         p.add(Gate("lock-a", "g", f"test ! -e {stamp}; touch {stamp}; sleep 0.3; rm {stamp}", locks=("l",)))
         p.add(Gate("lock-b", "g", f"test ! -e {stamp}; touch {stamp}; sleep 0.3; rm {stamp}", locks=("l",)))
+        # The ladder's budget: one at a time here, niced, and beside a full main budget.
+        # `wide` holds the whole of that one until a ladder gate has run.
+        lad, ran = Path(td) / "lad", Path(td) / "ran"
+        ladder = f'test "$(nice)" = 10; test ! -e {lad}; touch {lad} {ran}; sleep 0.3; rm {lad}'
+        p.add(Gate("wide", "g", f"for i in $(seq 100); do test -e {ran} && exit 0; sleep 0.1; done; exit 1", cpu=2))
+        p.add(Gate("rung-a", "g", ladder, pool=LADDER))
+        p.add(Gate("rung-b", "g", ladder, pool=LADDER))
         p.add(Gate("reused", "g", "exit 9", reuse=lambda: (PASS, "already")))
         p.add(Gate("dirties", "g", "echo y >> f"))
         p.add(Gate("tree-unchanged", "g", None, always=True))
@@ -1322,7 +1394,8 @@ def selftest() -> int:
         got = {n: res[n]["status"] for n in order}
         want = {
             "ok": PASS, "bad-one": FAIL, "bad-two": FAIL, "after-bad": BLOCKED, "skips": SKIP, "skip-ok": PASS,
-            "warns": WARN, "lock-a": PASS, "lock-b": PASS, "reused": PASS, "dirties": PASS, "tree-unchanged": FAIL,
+            "warns": WARN, "lock-a": PASS, "lock-b": PASS, "wide": PASS,
+            "rung-a": PASS, "rung-b": PASS, "reused": PASS, "dirties": PASS, "tree-unchanged": FAIL,
         }
         check(got == want, f"scheduler outcome {got}")
         check(code == 1, "a failed gate must exit 1")
@@ -1330,6 +1403,24 @@ def selftest() -> int:
         check("bad-one" in table and "bad-two" in table and "after-bad" in table, "timing table lost a failure")
         check(re.search(r"^\| bad-one \| g \| FAIL \| \d+ \| \d+ \| \d+ \|", table, re.M), "timing table lost a gate's start")
         check(re.search(r"^\| reused \| g \| PASS \|  \| 0 \|  \|", table, re.M), "a reused gate has no start in this run")
+
+        # --resume keeps a pass, but not a suite whose left-out tests this run does not hold.
+        def resumed(omits: tuple[str, ...]) -> bool:
+            q = Plan(a, root)
+            q.add(Gate("suite", "g", "echo again", omits=omits))
+            prior = {"suite": {"status": PASS, "code": 0, "wall": 1, "detail": "", "log": "", "omits": ["m::"]}}
+            real = sys.stdout
+            try:
+                sys.stdout = open(os.devnull, "w")
+                return run_all(q, ["suite"], set(), prior)["suite"].get("resumed", False)
+            finally:
+                sys.stdout.close()
+                sys.stdout = real
+
+        a.resume = True
+        check(resumed(("m::",)), "--resume reran a suite whose left-out tests are in the run")
+        check(not resumed(()), "--resume kept a suite whose left-out tests nobody runs")
+
         for line in ("--bless", "python3 x.py --update-baseline", "git push origin", "x --propose p"):
             try:
                 p.add(Gate("nope-" + line, "g", line))
@@ -1352,8 +1443,12 @@ def main() -> int:
     ap.add_argument("--resume", action="store_true", help="keep what passed in --out's last run, if the tree is the same")
     ap.add_argument("--out", type=Path, default=REPO / "target" / "full-gate")
     ap.add_argument("--base", default="main", help="the revision baselines and revert-scan compare against (default %(default)s)")
-    ap.add_argument("--max-cpu", type=int, default=12, help="the budget gates are weighed against (default %(default)s)")
-    ap.add_argument("--jobs", type=int, default=6, help="retail-compare, audio sweep, libtest threads (default %(default)s)")
+    budget = default_budgets(os.cpu_count())
+    ap.add_argument("--max-cpu", type=int, default=budget[MAIN],
+                    help="the budget gates are weighed against (default: three fifths of the cores, here %(default)s)")
+    ap.add_argument("--ladder-cpu", type=int, default=budget[LADDER],
+                    help="ladder runs at once, at nice 10, beside --max-cpu (default: two fifths of the cores, here %(default)s)")
+    ap.add_argument("--jobs", type=int, default=6, help="audio gates, libtest threads; retail-compare gets five thirds of it (default %(default)s)")
     ap.add_argument("--cargo-jobs", type=int, default=6, help="CARGO_BUILD_JOBS (default %(default)s)")
     ap.add_argument("--memory-max", default="24G", help="systemd scope cap per engine-looping gate, or 'off' (default %(default)s)")
     ap.add_argument("--keep-clean-tree", action="store_true", help="leave the clean worktree to inspect a repo gate")

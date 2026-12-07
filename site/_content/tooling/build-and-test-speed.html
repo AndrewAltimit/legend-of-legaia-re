@@ -105,7 +105,7 @@ scripts/ci/check-pages.mjs        # the same page checks run on it</code></div>
   <p>The suite&rsquo;s wall clock is set by the slowest test binary, since cargo runs binaries one at a time and the tests within one in parallel.</p>
   <ul class="bullets">
     <li><strong>Longest:</strong> with a disc, <code>engine-shell</code>&rsquo;s <code>integration</code>, whose length is part C of the <a href="full-game-ladder.html#what-the-time-goes-to">full-game ladder</a> (the single unbroken run of the whole game).</li>
-    <li><strong>Most CPU:</strong> <code>patcher</code>&rsquo;s <code>integration</code>, nearly all of it in the tests that apply a whole mod to a whole disc.</li>
+    <li><strong>Most CPU after the ladder:</strong> <code>retail-exec</code>&rsquo;s <code>integration</code>, which steps retail&rsquo;s own code through an interpreter.</li>
   </ul>
   <p>To time individual tests, libtest&rsquo;s per-test timing works on a stable compiler when <code>RUSTC_BOOTSTRAP=1</code> and <code>-Zunstable-options --report-time</code> are passed to the built binary, run from the crate directory.</p>
   <h3 id="page-faults">Page faults cost more than the tests</h3>
@@ -164,9 +164,14 @@ scripts/ci/full-gate.py --resume              # rerun what did not pass, on the 
     <li><code>timing.md</code>, with each gate&rsquo;s start, length and CPU seconds, which are what a critical path and a gate&rsquo;s real share of the budget are read from;</li>
     <li><code>state.json</code>.</li>
   </ul>
-  <p><code>--max-cpu</code>, <code>--jobs</code>, <code>--cargo-jobs</code> and <code>--memory-max</code> set the load on a shared box.</p>
-  <p>At the default budget of twelve and six jobs, two heavy gates run side by side. What sets the wall clock is the chain the <code>display</code> lock serialises: <code>retail-compare</code>, the two smokes, <code>pages</code>, <code>quality-ladder</code>, <code>cost-ratchet</code>.</p>
-  <p>The scheduler offers that chain and the <code>cargo-rt</code> chain under the tests the budget first, with the lints among them, and the seeds last: they block nothing and each takes one core.</p>
+  <p>The machine is also the CI runner, so the default load comes from its core count:</p>
+  <ul class="bullets">
+    <li><code>--max-cpu</code>, three fifths of the cores, is the budget most gates are weighed against. <code>--jobs</code> is a heavy gate&rsquo;s weight, and at the defaults two of those run side by side.</li>
+    <li><code>--ladder-cpu</code>, the other two fifths, is how many ladder runs go at once. Each is one core for twenty-odd minutes, and runs at <code>nice 10</code>, so it yields to anything else that wants the core.</li>
+    <li><code>--memory-max</code> caps each gate that loops the engine.</li>
+  </ul>
+  <p>Two things of about equal length set the wall clock: the chain the <code>display</code> lock serialises (<code>retail-compare</code>, the two smokes, the film gates, <code>pages</code>, <code>quality-ladder</code>, <code>cost-ratchet</code>), and two rounds of ladder runs. The scheduler builds what those wait on first.</p>
+  <p>The ladder runs once. When both of its own gates are in the run the disc-gated suite leaves that module to them; with either left out, the suite keeps all of it.</p>
 </section>
 
 <section class="doc-section" id="profiling" data-doc="profiling-without-perf">

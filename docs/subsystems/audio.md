@@ -4401,7 +4401,8 @@ there unless it is recording: the engine's cast renders, their logs and the scor
 JSONs go to `--work` (`target/audio-pcm` by default), whose paths it never
 resolves through a symlink, so an engine render cannot land among the retail WAVs.
 Each recording has a private home, disc stage and X server, so `--capture --jobs N`
-runs them side by side with the same bytes. `-nothrottle` changes neither the bytes
+runs them side by side with the same bytes, and `--jobs` scores that many states at
+once with the same report. `-nothrottle` changes neither the bytes
 nor the speed: the emulator is not being held back by its throttle here.
 
 **The numbers.** Each channel's `corr` is the median, over the half-second windows the
