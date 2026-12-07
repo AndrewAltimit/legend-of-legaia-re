@@ -505,6 +505,168 @@ impl PartyRules {
     }
 }
 
+/// What a New Game starts with past the original game: the patcher's
+/// starting level, its convenience items and the opened warps. All at the
+/// original's values by default, and only what differs is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StartRules {
+    /// The level each hero starts (and joins) at.
+    #[serde(skip_serializing_if = "is_one")]
+    pub level: u8,
+    /// Copies of each convenience item in the starting bag.
+    #[serde(skip_serializing_if = "is_default")]
+    pub door_of_wind: u8,
+    #[serde(skip_serializing_if = "is_default")]
+    pub incense: u8,
+    #[serde(skip_serializing_if = "is_default")]
+    pub speed_chain: u8,
+    #[serde(skip_serializing_if = "is_default")]
+    pub chicken_heart: u8,
+    #[serde(skip_serializing_if = "is_default")]
+    pub good_luck_bell: u8,
+    /// Every Door of Wind destination is open from the start.
+    #[serde(skip_serializing_if = "is_default")]
+    pub all_warps: bool,
+}
+
+fn is_one(v: &u8) -> bool {
+    *v == 1
+}
+
+impl Default for StartRules {
+    fn default() -> Self {
+        Self {
+            level: 1,
+            door_of_wind: 0,
+            incense: 0,
+            speed_chain: 0,
+            chicken_heart: 0,
+            good_luck_bell: 0,
+            all_warps: false,
+        }
+    }
+}
+
+/// One row of [`StartRules`], in the order a rules screen lists them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartRow {
+    Level,
+    DoorOfWind,
+    AllWarps,
+    Incense,
+    SpeedChain,
+    ChickenHeart,
+    GoodLuckBell,
+}
+
+impl StartRow {
+    /// Every row, top to bottom.
+    pub const ALL: [StartRow; 7] = [
+        StartRow::Level,
+        StartRow::DoorOfWind,
+        StartRow::AllWarps,
+        StartRow::Incense,
+        StartRow::SpeedChain,
+        StartRow::ChickenHeart,
+        StartRow::GoodLuckBell,
+    ];
+
+    /// The row's label.
+    pub const fn label(self) -> &'static str {
+        match self {
+            StartRow::Level => "Starting level",
+            StartRow::DoorOfWind => "Door of Wind",
+            StartRow::AllWarps => "All warps open",
+            StartRow::Incense => "Incense",
+            StartRow::SpeedChain => "Speed Chain",
+            StartRow::ChickenHeart => "Chicken Heart",
+            StartRow::GoodLuckBell => "Good Luck Bell",
+        }
+    }
+
+    /// What the row changes and the original game's value.
+    pub const fn help(self) -> &'static str {
+        match self {
+            StartRow::Level => "The level each hero starts and joins at, up to 14. Original: 1.",
+            StartRow::DoorOfWind => "Warps the party to a visited town; used up. Original: none.",
+            StartRow::AllWarps => {
+                "Door of Wind lists every town from the start, visited or not. Original: No."
+            }
+            StartRow::Incense => "Keeps random fights away for a while; used up. Original: none.",
+            StartRow::SpeedChain => "Accessory: its wearer always goes first. Original: none.",
+            StartRow::ChickenHeart => "Accessory: running away works more often. Original: none.",
+            StartRow::GoodLuckBell => "Accessory: fewer random fights. Original: none.",
+        }
+    }
+}
+
+impl StartRules {
+    /// The highest starting level (the patcher's: past it the executable's
+    /// seed code has no room for the experience words).
+    pub const MAX_LEVEL: u8 = 14;
+    /// The most of an accessory worth starting with: one a hero and slot.
+    pub const MAX_ACCESSORIES: u8 = 15;
+
+    /// `row`'s value as a player reads it.
+    pub fn value(&self, row: StartRow) -> String {
+        let count = |n: u8| if n == 0 { "None".into() } else { n.to_string() };
+        match row {
+            StartRow::Level => self.level.to_string(),
+            StartRow::DoorOfWind => count(self.door_of_wind),
+            StartRow::AllWarps => if self.all_warps { "Yes" } else { "No" }.into(),
+            StartRow::Incense => count(self.incense),
+            StartRow::SpeedChain => count(self.speed_chain),
+            StartRow::ChickenHeart => count(self.chicken_heart),
+            StartRow::GoodLuckBell => count(self.good_luck_bell),
+        }
+    }
+
+    /// Whether `row` is at the original game's value.
+    pub fn is_retail(&self, row: StartRow) -> bool {
+        self.value(row) == Self::default().value(row)
+    }
+
+    /// Step `row` one notch (`dir < 0` down): a consumable by five, an
+    /// accessory or the level by one.
+    pub fn step(&mut self, row: StartRow, dir: i8) {
+        let step = |v: &mut u8, by: u8, lo: u8, hi: u8| {
+            *v = if dir < 0 {
+                v.saturating_sub(by).max(lo)
+            } else {
+                v.saturating_add(by).min(hi)
+            }
+        };
+        match row {
+            StartRow::Level => step(&mut self.level, 1, 1, Self::MAX_LEVEL),
+            StartRow::AllWarps => self.all_warps = !self.all_warps,
+            StartRow::DoorOfWind => step(&mut self.door_of_wind, 5, 0, 95),
+            StartRow::Incense => step(&mut self.incense, 5, 0, 95),
+            StartRow::SpeedChain => step(&mut self.speed_chain, 1, 0, Self::MAX_ACCESSORIES),
+            StartRow::ChickenHeart => step(&mut self.chicken_heart, 1, 0, Self::MAX_ACCESSORIES),
+            StartRow::GoodLuckBell => step(&mut self.good_luck_bell, 1, 0, Self::MAX_ACCESSORIES),
+        }
+    }
+
+    /// The starting bag's options as the shared planner takes them, with
+    /// `random_items` random consumables.
+    pub fn seed_options(
+        &self,
+        random_items: usize,
+    ) -> legaia_randomizer::starting::StartingSeedOptions {
+        legaia_randomizer::starting::StartingSeedOptions {
+            random_items,
+            door_of_wind: self.door_of_wind,
+            incense: self.incense,
+            speed_chain: self.speed_chain,
+            chicken_heart: self.chicken_heart,
+            good_luck_bell: self.good_luck_bell,
+            all_warps: self.all_warps,
+            extra_items: Vec::new(),
+        }
+    }
+}
+
 /// What a New Game+ keeps from the save it starts from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarrySet {
@@ -626,6 +788,13 @@ impl Randomizer {
         }
     }
 
+    /// How many parts [`Self::parts`] lists.
+    pub const PARTS: usize = 11;
+
+    /// Random consumables the starting-bag part deals in place of the
+    /// Healing Leaves (the patcher's `--starting-items 5`).
+    pub const STARTING_ITEMS: usize = 5;
+
     /// Each part as `(label, on)`, in the order a host lists them.
     pub fn parts(&self) -> [(&'static str, bool); 7] {
         [
@@ -690,6 +859,9 @@ pub struct RunRules {
     /// Seru catching and magic growth.
     #[serde(default, skip_serializing_if = "is_default")]
     pub party: PartyRules,
+    /// What the New Game starts with.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub start: StartRules,
 }
 
 fn is_default<T: Default + PartialEq>(v: &T) -> bool {
@@ -758,6 +930,9 @@ impl RunRules {
         if self.party != PartyRules::default() {
             parts.push("Party rules".into());
         }
+        if self.start != StartRules::default() {
+            parts.push("Head start".into());
+        }
         if let Some(n) = self.ng_plus {
             parts.push(format!("NG+{}", n.cycle));
         }
@@ -821,6 +996,7 @@ mod tests {
             randomizer: Some(Randomizer::all("legaia")),
             custom: None,
             party: PartyRules::default(),
+            start: StartRules::default(),
         };
         let json = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<RunRules>(&json).unwrap(), r);
@@ -956,6 +1132,29 @@ mod tests {
             r#"{"mode":"story","difficulty":"normal","party":{"magic_growth_permille":2000}}"#
         );
         let json = serde_json::to_string(&r).unwrap();
+        assert_eq!(serde_json::from_str::<RunRules>(&json).unwrap(), r);
+    }
+
+    #[test]
+    fn start_rules_step_and_write_only_what_differs() {
+        let mut s = StartRules::default();
+        for row in StartRow::ALL {
+            assert!(s.is_retail(row));
+            s.step(row, -1);
+            assert_eq!(s.is_retail(row), row != StartRow::AllWarps, "{row:?}");
+        }
+        s = StartRules::default();
+        for _ in 0..200 {
+            for row in StartRow::ALL {
+                s.step(row, 1);
+            }
+        }
+        assert_eq!((s.level, s.door_of_wind, s.speed_chain), (14, 95, 15));
+        let mut r = RunRules::default();
+        r.start.level = 10;
+        assert_eq!(r.summary().unwrap(), "Normal / Head start");
+        let json = serde_json::to_string(&r).unwrap();
+        assert!(json.ends_with(r#""start":{"level":10}}"#), "{json}");
         assert_eq!(serde_json::from_str::<RunRules>(&json).unwrap(), r);
     }
 

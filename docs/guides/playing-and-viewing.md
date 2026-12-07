@@ -796,6 +796,28 @@ picture takes the largest whole multiple of 320x240 device pixels the page
 offers, and the rest of the column, or of the screen in fullscreen, stays
 black.
 
+### The New Game rules
+
+NEW GAME opens a rules screen before the opening. It stands on the original
+game's rules with the cursor on *Begin*, so one press of the confirm button is
+the original New Game. L1 / R1 (Q / W) switch its tabs, Up / Down pick a row,
+Left / Right change it, and Square (X) puts the tab back to the original game.
+The line under the rows says what the row does and what the original game has.
+
+| Tab | What you can set |
+|---|---|
+| Run | the story or a Boss Rush, ironman saves |
+| Difficulty | a preset, or your own scales under *Custom* |
+| Party | how Seru are caught, how fast their magic grows, how many accessories a character wears (none to five), AP from Spirit and from damage, the power of the Arts |
+| Start | the starting level, items in the bag, every Door of Wind town open |
+| NG+ | a save to carry over, and what to keep from it |
+| Random | a seed, and what it shuffles |
+
+The rules hold for the whole run and ride its saves
+([run rules](../subsystems/run-rules.md)). With more than three accessory
+slots, a save opened in the original game shows the extra accessories in the
+bag.
+
 ### Widescreen
 
 The view is widescreen by default: *Aspect* starts on *Match window*, so the

@@ -117,6 +117,7 @@ fn staged_rules_take_over_at_new_game_and_round_trip_the_save_block() {
         ng_plus: None,
         custom: None,
         party: Default::default(),
+        start: Default::default(),
     };
     w.stage_run(Some(crate::world::run_rules::StagedRun {
         rules: r.clone(),
@@ -356,4 +357,42 @@ fn the_runs_ap_amounts_read_over_the_tweaks() {
     assert_eq!(w.run_scale_art_hit(0x11, 9000), 9999, "the damage cap");
     assert_eq!(w.run_scale_art_hit(0x10, 500), 500, "a plain swing");
     assert_eq!(w.run_scale_art_hit(0x11, 0), 0);
+}
+
+/// The start rules add to the New Game's bag and open the warps, and a Boss
+/// Rush, which supplies its own party, ignores them.
+#[test]
+fn the_start_rules_seed_the_bag_and_the_warps() {
+    use legaia_randomizer::starting::{DOOR_OF_WIND_ID, SPEED_CHAIN_ID};
+    let inv = legaia_game_tables::new_game::StartingInventory::from_items(vec![(0x77, 5)]);
+    let start = |r: RunRules| {
+        let mut w = one_member_world();
+        w.stage_run(Some(crate::world::run_rules::StagedRun {
+            rules: r,
+            carry: None,
+        }));
+        w.begin_new_game_seeded(None, Some(&inv));
+        w
+    };
+    let mut r = RunRules::default();
+    let bag =
+        |w: &World| -> Vec<(u8, u8)> { w.party.inventory.iter().map(|(&i, &n)| (i, n)).collect() };
+    let w = start(r.clone());
+    assert_eq!(bag(&w), [(0x77, 5)]);
+    let warps = |w: &World| -> Vec<u8> {
+        let bank = w.flags.system_flags.iter().copied();
+        bank.chain([0; 8]).skip(4).take(4).collect()
+    };
+    assert_eq!(warps(&w), [0; 4]);
+    r.start.door_of_wind = 10;
+    r.start.speed_chain = 2;
+    r.start.all_warps = true;
+    let w = start(r.clone());
+    assert_eq!(
+        bag(&w),
+        [(0x77, 5), (DOOR_OF_WIND_ID, 10), (SPEED_CHAIN_ID, 2)]
+    );
+    assert_eq!(warps(&w), [0x7F, 0xF7, 0xFF, 0xF8]);
+    r.mode = RunMode::BossRush;
+    assert_eq!(bag(&start(r)), [(0x77, 5)]);
 }

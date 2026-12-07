@@ -435,8 +435,82 @@ impl World {
         {
             self.randomize_starting_equipment();
         }
+        self.seed_run_start();
         self.close_accessory_slots();
         self.sync_run_pack_flags();
+    }
+
+    /// The record template row `tpl` seeds for roster slot `slot`, at the
+    /// run's starting level: the patcher's plan (`starting_level::plan`) over
+    /// the same executable, so a member who joins later joins at it too. The
+    /// original game's level-1 record without the rule, in a Boss Rush (which
+    /// levels its own party) and for Terra, who has no growth curve.
+    pub(crate) fn run_starting_record(
+        &self,
+        tpl: &legaia_game_tables::new_game::StartingChar,
+        slot: usize,
+    ) -> legaia_save::CharacterRecord {
+        use legaia_engine_menus::new_game::starting_record;
+        use legaia_game_tables::starting_level::{is_active, plan};
+        let rules = &self.run_rules.rules;
+        let level = rules.start.level;
+        if rules.mode != legaia_engine_run_rules::rules::RunMode::Story || !is_active(level) {
+            return starting_record(tpl);
+        }
+        let Some((p, stats)) = self
+            .tables
+            .scus
+            .as_deref()
+            .and_then(|scus| plan(scus, level).ok())
+            .and_then(|p| p.party_stats.get(slot).copied().map(|s| (p, s)))
+        else {
+            return starting_record(tpl);
+        };
+        let [hp_max, mp_max, agl, atk, udf, ldf, spd, intel] = stats;
+        let mut rec = starting_record(&legaia_game_tables::new_game::StartingChar {
+            name: tpl.name.clone(),
+            hp_max,
+            mp_max,
+            agl,
+            atk,
+            udf,
+            ldf,
+            spd,
+            intel,
+        });
+        rec.set_level(p.level);
+        rec.set_cumulative_xp(u32::from(p.current_xp));
+        rec.set_next_level_xp(u32::from(p.next_threshold));
+        rec
+    }
+
+    /// The New Game's bag and warps under the run's start rules: the
+    /// convenience items on top of the disc's own starting bag, and the
+    /// visited-towns word
+    /// Door of Wind reads (`0x8008575C`) with every town marked. Ids, order
+    /// and draw are the patcher's (`legaia_randomizer::starting`).
+    fn seed_run_start(&mut self) {
+        use legaia_randomizer::starting::forced_items;
+        let rules = self.run_rules.rules.clone();
+        if rules.mode != legaia_engine_run_rules::rules::RunMode::Story {
+            return;
+        }
+        let forced = forced_items(&rules.start.seed_options(0));
+        for (id, count) in forced {
+            let _ = self.party.inventory.add(id, count);
+        }
+        if rules.start.all_warps {
+            use legaia_game_tables::new_game::{
+                STORY_FLAGS_SC_OFFSET, WARP_ALL_FLAGS_HI, WARP_ALL_FLAGS_LO, WARP_FLAGS_SC_OFFSET,
+            };
+            let at = (WARP_FLAGS_SC_OFFSET - STORY_FLAGS_SC_OFFSET) as usize;
+            let bank = &mut self.flags.system_flags;
+            if bank.len() < at + 4 {
+                bank.resize(at + 4, 0);
+            }
+            bank[at..at + 2].copy_from_slice(&WARP_ALL_FLAGS_LO.to_le_bytes());
+            bank[at + 2..at + 4].copy_from_slice(&WARP_ALL_FLAGS_HI.to_le_bytes());
+        }
     }
 
     /// What a New Game+ would keep from this world's progress: call on a
@@ -486,7 +560,7 @@ impl World {
                     .starting_party
                     .as_ref()
                     .and_then(|t| t.member(slot))
-                    .map(legaia_engine_menus::new_game::starting_record)
+                    .map(|t| self.run_starting_record(t, slot))
                     .unwrap_or_else(|| src.clone())
             } else {
                 fresh.clone()

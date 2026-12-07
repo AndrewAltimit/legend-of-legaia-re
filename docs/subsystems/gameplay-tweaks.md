@@ -52,7 +52,7 @@ Classes:
 | `--monster-stats`, `--move-power`, `--element-affinity`, `--spell-cost`, `--equip-bonus`, `--equip-mask`, `--weapon-specialty`, `--swing-cost`, `--equip-owner` | (c) | Randomized or hand-set records the engine reads. |
 | `--arts`, `--arts-power`, `--super-art-power`, `--arts-ap-grant`, `--arts-ap-cost` | (c) | Per-art record edits. |
 | `--fishing-price`, `--earth-egg-price` | (c) | Script and table literals the engine reads. |
-| `--starting-items` and the starting-bag toggles, `--start-with`, `--all-warps`, `--starting-level` | (c) | New-game template and opening-scene script edits. |
+| `--starting-items` and the starting-bag toggles, `--start-with`, `--all-warps`, `--starting-level` | (c) | New-game template and opening-scene script edits. The New Game rules screen offers them for a run ([`run-rules.md`](run-rules.md#the-start-of-the-run)). |
 | `--unused-enemies`, `--unused-items`, `--custom-items` | (c) | Content the disc carries or gains. |
 | `--super-arts-pack`, `--delilas-challenge`, `--delilas-party` and its `--delilas-*` modes | (c) | Content mods: new arts, a course, a party swap. |
 | Texture replacement, custom monster models, translation packs | (c) | Asset and text replacement. |
