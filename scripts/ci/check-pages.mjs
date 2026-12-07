@@ -547,7 +547,7 @@ async function main() {
       cooked[16 * 2048] = 1;
       cooked.write('CD001', 16 * 2048 + 1);
       const refused = [
-        ['garbage.bin', Buffer.alloc(3 << 20, 0x5a), /not a raw CD image/],
+        ['garbage.bin', Buffer.alloc(3 << 20, 0x5a), /not a copy of a CD/],
         ['empty.bin', Buffer.alloc(0), /too small/],
         ['game.cue', Buffer.from('FILE "game.bin" BINARY\n  TRACK 01 MODE2/2352\n'), /cue sheet/],
         ['cooked.iso', cooked, /2048-byte/],

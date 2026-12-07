@@ -26,7 +26,7 @@ pub const SNIFF_LEN: usize = 16 * 2048 + 8;
 /// What a picked file is, and what to pick instead.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnosis {
-    /// One sentence: what the file is ("This is a 2048-byte .iso, ...").
+    /// One sentence: what the file is ("This .iso leaves out ...").
     pub what: String,
     /// One sentence: what to do about it.
     pub fix: String,
@@ -47,7 +47,7 @@ impl std::fmt::Display for Diagnosis {
     }
 }
 
-const RAW_FIX: &str = "Choose the .bin of a raw dump (2352-byte sectors), or the .cue beside it.";
+const RAW_FIX: &str = "Choose the .bin of your disc copy, or the .cue beside it.";
 
 /// Diagnose a file from its lower-cased extension (no dot), its first
 /// [`SNIFF_LEN`] bytes (fewer when the file is shorter) and its full length.
@@ -107,8 +107,8 @@ pub fn diagnose_bytes(ext: &str, head: &[u8], len: u64) -> Option<Diagnosis> {
     let iso_pvd = 16 * 2048;
     if head.len() >= iso_pvd + 6 && &head[iso_pvd + 1..iso_pvd + 6] == b"CD001" {
         return Some(Diagnosis::new(
-            "This is a 2048-byte .iso, which leaves out the movie and voice sectors the game streams.",
-            "Use a raw .bin + .cue dump of the disc (2352-byte sectors).",
+            "This .iso leaves out the game's movies and voices, so it cannot be used.",
+            "Copy your disc again as .bin + .cue (ImgBurn: Create image file from disc).",
         ));
     }
     if len < SECTOR_SIZE as u64 {
@@ -117,7 +117,7 @@ pub fn diagnose_bytes(ext: &str, head: &[u8], len: u64) -> Option<Diagnosis> {
             RAW_FIX,
         ));
     }
-    Some(Diagnosis::new("This is not a raw CD image.", RAW_FIX))
+    Some(Diagnosis::new("This is not a copy of a CD.", RAW_FIX))
 }
 
 /// Diagnose the file at `path`. A `.cue` is followed to the file it names
@@ -223,7 +223,7 @@ mod tests {
         h[16 * 2048] = 1;
         h[16 * 2048 + 1..16 * 2048 + 6].copy_from_slice(b"CD001");
         let d = diagnose_bytes("iso", &h, 600 << 20).unwrap();
-        assert!(d.what.contains("2048-byte .iso"), "{d}");
+        assert!(d.what.contains("This .iso leaves out"), "{d}");
     }
 
     #[test]
@@ -246,7 +246,7 @@ mod tests {
     #[test]
     fn anything_else_is_not_a_raw_image() {
         let d = diagnose_bytes("bin", &[7u8; 4096], 4096).unwrap();
-        assert_eq!(d.what, "This is not a raw CD image.");
+        assert_eq!(d.what, "This is not a copy of a CD.");
         let d = diagnose_bytes("bin", &[7u8; 10], 10).unwrap();
         assert!(d.what.contains("too small"), "{d}");
     }
