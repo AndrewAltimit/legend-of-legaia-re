@@ -547,8 +547,9 @@ fn compose_list(c: &mut MenuCanvas, l: &ListWindowView<'_>) {
     c.cover(frame);
     c.windows.push(frame);
     let x = fx + INSET + 18;
-    let value_x = x + 92;
-    let value_w = fx + fw - INSET - value_x - 6;
+    // A row's own value (a save's place and time) is the longer half.
+    let value_x = x + if l.facts.is_empty() { 76 } else { 92 };
+    let value_w = fx + fw - INSET - value_x - if l.rows.len() > 3 { 6 } else { 0 };
     c.label(
         l.title,
         fx + fw / 2,

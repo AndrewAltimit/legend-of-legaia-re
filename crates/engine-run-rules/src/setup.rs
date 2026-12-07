@@ -603,7 +603,7 @@ impl RulesSetup {
                 .ng_source
                 .and_then(|i| self.ng_sources.get(i))
                 .map_or_else(String::new, NgSource::short);
-            out.push((format!("New Game+ {}", n.cycle), from));
+            out.push((format!("NG+{}", n.cycle), from));
         }
         if let Some(i) = r.ironman {
             out.push((
@@ -612,7 +612,7 @@ impl RulesSetup {
             ));
         }
         if let Some(z) = &r.randomizer {
-            out.push(("Randomizer".into(), z.seed.clone()));
+            out.push(("Seed".into(), z.seed.clone()));
         }
         out
     }
