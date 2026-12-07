@@ -1728,9 +1728,9 @@ pub const INPUT_FILE: &str = "legaia-input.toml";
 /// The log a launcher-started game writes, in [`data_dir`].
 pub const GAME_LOG: &str = "legaia-engine-game.log";
 
-/// A row *Original game only* holds: its help's last sentence on both
+/// A row *No enhancements* holds: its help's last sentence on both
 /// option lists ([`OptionRow::faint_reason`]).
-pub const RETAIL_HOLDS_ROW: &str = "Off while Original game only is on.";
+pub const RETAIL_HOLDS_ROW: &str = "Off while No enhancements is on.";
 
 /// One row of the launcher's option list: a game option (persisted in
 /// [`OPTIONS_FILE`], the same value the in-game key toggles) or a launch
@@ -2163,7 +2163,7 @@ impl OptionRow {
             Self::EnemyStats => "Enemy strength",
             Self::RetailTileCrop => "Original ground culling",
             Self::RetailObjectWindow => "Original prop culling",
-            Self::Retail => "Original game only",
+            Self::Retail => "No enhancements",
         }
     }
 
@@ -2171,7 +2171,8 @@ impl OptionRow {
     pub fn help(self) -> &'static str {
         match self {
             Self::Preset => {
-                "Enhanced: the port's choices. Original: as on a PlayStation. Delete: back to Enhanced."
+                "Enhanced: the port's choices. Original: No enhancements and PlayStation pixel \
+                 look, both on. Delete: back to Enhanced."
             }
             Self::Picture => {
                 "Every Graphics filter at once: Crisp (all off), Smooth (temporal AA, \
@@ -2401,8 +2402,8 @@ impl OptionRow {
                  every prop in the map."
             }
             Self::Retail => {
-                "Play exactly as the original looks and moves: every enhancement off for \
-                 the session. The settings above are kept for next time."
+                "Play as the original does: every enhancement off, your settings kept for \
+                 later. The picture stays sharp; PlayStation pixel look is its own row."
             }
         }
     }
@@ -2570,7 +2571,7 @@ impl OptionRow {
     /// the options under `OptionsState::pin_retail` and the launch switches
     /// under `WorldToggles::pin_retail`'s values. `None` for a row the
     /// original has no counterpart for (the window, the volumes, the
-    /// enhanced lighting's time of day, the *Original game only* switch
+    /// enhanced lighting's time of day, the *No enhancements* switch
     /// itself).
     pub fn original_value(self) -> Option<String> {
         match self {
@@ -2687,7 +2688,7 @@ impl OptionRow {
         }
     }
 
-    /// Why the row reads faint, if it does: held by *Original game only*
+    /// Why the row reads faint, if it does: held by *No enhancements*
     /// (`retail`, the row [`Self::overridden_by_retail`]), else switched off
     /// by another row ([`Self::inactive_reason`]). Both option lists put it
     /// after the row's help, in the same words.
@@ -3464,7 +3465,7 @@ mod tests {
     /// Every row with an original counterpart reads as the original under
     /// the retail pins both halves use (`OptionsState::pin_retail`, the
     /// `--retail` tweaks), so the launcher's "original" marking agrees
-    /// with what *Original game only* plays.
+    /// with what *No enhancements* plays.
     #[test]
     fn original_values_are_the_retail_pins() {
         use legaia_engine_menus::options::OptionsState;

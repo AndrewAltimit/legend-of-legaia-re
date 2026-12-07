@@ -30,7 +30,7 @@ use legaia_engine_system::input::PadButton;
 /// but the window size; and every launch switch: the PlayStation pixel look,
 /// the shared world switch set (entry pulse, action movement, smarter
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
-/// tuning) and *Original game only*, as the play page's boxes take them
+/// tuning) and *No enhancements*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
 pub(super) const SETTINGS_ROWS: [OptionRow; 64] = [
     OptionRow::Preset,
@@ -743,14 +743,14 @@ impl PlayWindowApp {
     }
 
     /// The *Look and feel* row, as the launcher's: a step flips between
-    /// *Original* (the original game only, with the PlayStation pixel look)
+    /// *Original* (*No enhancements* with the PlayStation pixel look)
     /// and the mix the rows below hold, which the session switch leaves
     /// untouched; `reset` (`Delete`) puts every row the preset speaks for
     /// back on *Enhanced*, the first-start set. Remembered for the next
     /// Play, as each row it moves is.
     fn edit_preset(&mut self, reset: bool) {
         if !reset {
-            let on = !self.retail_session();
+            let on = !(self.retail_session() && self.psx_render);
             self.set_retail(on);
             self.set_psx_render(on);
             return;
@@ -882,7 +882,7 @@ impl PlayWindowApp {
     }
 
     /// Whether this session holds to the original game (`--retail`, or the
-    /// page's *Original game only* row).
+    /// page's *No enhancements* row).
     pub(super) fn retail_session(&self) -> bool {
         self.launch_switches.is_some_and(|s| s.retail)
     }
@@ -891,7 +891,7 @@ impl PlayWindowApp {
     /// option pins (`OptionsPins::pin_retail`, what `--retail` sets at
     /// launch) and the shared launch switch set re-applied with retail
     /// flipped, which holds every port-only world switch off or gives each
-    /// back its launch value - the play page's Original game only box, through
+    /// back its launch value - the play page's No enhancements box, through
     /// the same two calls. Remembered for the launcher's next Play.
     pub(super) fn set_retail(&mut self, on: bool) {
         if on == self.retail_session() || self.launch_switches.is_none() {
@@ -1056,7 +1056,7 @@ impl PlayWindowApp {
             if focused {
                 self.push_focus_row(&mut out, (X0, y), (WIDTH, ROW_H));
             }
-            // Under *Original game only* a row it holds reads "Original",
+            // Under *No enhancements* a row it holds reads "Original",
             // faint, as on the launcher, and does not step.
             let muted = retail && row.overridden_by_retail();
             // A row another row switches off reads faint, as on the
@@ -1527,7 +1527,7 @@ mod tests {
         }
     }
 
-    /// Every reason `row` can read faint for: under *Original game only*,
+    /// Every reason `row` can read faint for: under *No enhancements*,
     /// under the PlayStation pixel look, and with temporal AA or enhanced
     /// lighting off.
     fn faint_reasons(row: OptionRow) -> Vec<&'static str> {

@@ -6765,7 +6765,7 @@ mod tests {
                 ));
             }
             if row.overridden_by_retail() {
-                let s = format!("{} Off while Original game only is on.", row.help());
+                let s = format!("{} Off while No enhancements is on.", row.help());
                 out.push((format!("{} (retail)", row.label()), one(&s)));
             }
         }
@@ -7087,8 +7087,8 @@ mod tests {
     }
 
     /// Every option row's help, with each note it can carry (the default it
-    /// differs from, *Not as in the original game*, held by *Original game
-    /// only*), and every button's help, with and without a disc, fits the
+    /// differs from, *Not as in the original game*, held by *No
+    /// enhancements*), and every button's help, with and without a disc, fits the
     /// help box whole: the regression gate for the help box giving way to
     /// the key reminder, which it used to share a line with.
     #[test]

@@ -729,7 +729,7 @@ impl PlayWindowApp {
             }
             ToolRow::OverworldMarkers => {
                 if self.retail_session() {
-                    self.tools_page.note = Some("Off while Original game only is on.".into());
+                    self.tools_page.note = Some("Off while No enhancements is on.".into());
                     return;
                 }
                 let toggles = &mut self.session.host.world.toggles;

@@ -474,7 +474,7 @@
     <figcaption>One primitive, six stages. The texel-and-colour stage is retail in every mode: that is the shading, and it is why the two renders show the same colours. <code>set_psx_mode</code> switches the other five together; the blend <em>equations</em> stay retail either way and only their arithmetic changes.</figcaption>
   </figure>
   <figure class="diagram">
-    <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two independent switches give four renders. Across: rasterisation, clean or PlayStation. Up: shading, retail or enhanced. Clean rasterisation with enhanced shading is the default. PlayStation rasterisation with enhanced shading is --psx-render. Clean rasterisation with retail shading is --retail, the launcher's Original game only. PlayStation rasterisation with retail shading is both flags, the launcher's Original look, and the picture the retail comparison scores.">
+    <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two independent switches give four renders. Across: rasterisation, clean or PlayStation. Up: shading, retail or enhanced. Clean rasterisation with enhanced shading is the default. PlayStation rasterisation with enhanced shading is --psx-render. Clean rasterisation with retail shading is --retail, the launcher's No enhancements. PlayStation rasterisation with retail shading is both flags, the launcher's Original look, and the picture the retail comparison scores.">
       <defs><marker id="re-ax-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-edge-label" x="16" y="24">shading</text>
       <text class="dg-label dg-start" x="16" y="92">enhanced</text>
@@ -493,7 +493,7 @@
       <text class="dg-sub" x="595" y="116">320x240, wobble and dither, lit</text>
       <rect class="dg-node" x="170" y="164" width="270" height="104" rx="5"/>
       <text class="dg-label" x="305" y="198">--retail</text>
-      <text class="dg-sub" x="305" y="220">launcher: Original game only</text>
+      <text class="dg-sub" x="305" y="220">launcher: No enhancements</text>
       <text class="dg-sub" x="305" y="238">the original's colours, drawn sharp</text>
       <rect class="dg-node-ok" x="460" y="164" width="270" height="104" rx="5"/>
       <text class="dg-label" x="595" y="198">--retail --psx-render</text>

@@ -14,7 +14,7 @@
 //! native window's dropped save already followed (no multiplayer room, no
 //! movie, no open menu, no fight), plus an ironman run (whose one save is
 //! the card's autosave) and the original-game mode (`--retail`, the page's
-//! *Original game only*), where no port feature reaches the game.
+//! *No enhancements*), where no port feature reaches the game.
 
 use legaia_engine_mode::mode::SceneMode;
 

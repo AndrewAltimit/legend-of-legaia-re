@@ -49,7 +49,7 @@ one-frame tap every 20 frames was never read, so the fight never ended.
 
 | Mode | Is |
 |---|---|
-| `retail` | The page's own Original game only and PlayStation pixel look boxes: a 320x240 canvas |
+| `retail` | The page's own No enhancements and PlayStation pixel look boxes: a 320x240 canvas |
 | `enhanced` | A fresh browser profile's defaults, every enhancement as a player gets it |
 
 The scene is entered and the page's animation loop stopped in one task, so no frame runs on

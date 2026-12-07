@@ -923,8 +923,8 @@ impl LegaiaRuntime {
     /// The *Look and feel* preset the stored options and remembered switches
     /// add up to - `Enhanced`, `Original` or `Custom` - through the shared
     /// `legaia_engine_session::look_and_feel`, the native launcher's and
-    /// `F12` panel's own row. Read over the options as stored, so a
-    /// Retail-faithful pin is Original rather than a Custom mix.
+    /// `F12` panel's own row. Read over the options as stored, not as *No
+    /// enhancements* pins them.
     pub fn look_and_feel(&self) -> String {
         let opts = self.options_pins.persistable(&self.options_state);
         legaia_engine_session::look_and_feel::look_and_feel(&opts, &self.page_toggles.persisted())
@@ -932,8 +932,8 @@ impl LegaiaRuntime {
             .to_string()
     }
 
-    /// Pick a preset, as the native row steps it: `Original` raises
-    /// Retail-faithful and the PlayStation rasterisation together; `Custom`
+    /// Pick a preset, as the native row steps it: `Original` raises *No
+    /// enhancements* and the PlayStation rasterisation together; `Custom`
     /// leaves Original for the mix the rows under it still hold; `Enhanced`
     /// puts every row the preset speaks for back on its first-start value
     /// (`look_and_feel::reset_to_enhanced`) - the window, the sound levels
@@ -943,7 +943,7 @@ impl LegaiaRuntime {
         use legaia_engine_session::look_and_feel::{self as laf, LookAndFeel};
         match LookAndFeel::from_label(name) {
             Some(LookAndFeel::Original) => {
-                if !self.page_toggles.retail {
+                if self.look_and_feel() != LookAndFeel::Original.label() {
                     let mut p = self.page_toggles.persisted();
                     laf::toggle_original(&mut p);
                     self.set_psx_render(p.psx_render);
@@ -951,7 +951,7 @@ impl LegaiaRuntime {
                 }
             }
             Some(LookAndFeel::Custom) => {
-                if self.page_toggles.retail {
+                if self.look_and_feel() == LookAndFeel::Original.label() {
                     let mut p = self.page_toggles.persisted();
                     laf::toggle_original(&mut p);
                     self.set_retail_mode(p.retail);

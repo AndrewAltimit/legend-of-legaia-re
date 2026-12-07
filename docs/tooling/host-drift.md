@@ -1306,7 +1306,7 @@ table; a switch with no page twin is a host difference, not a world default.
 
 | Native switch | Page twin |
 |---|---|
-| `--retail`, `--psx-render`, `--dynamic-lighting`, `--no-dynamic-lighting`, `--no-dyn-shadows`, `--no-occlusion-fade`, `--no-volumetric-fog`, `--no-ssao` | the retail box (`set_retail_mode`) and the render checkboxes. `--retail` and `--psx-render` are also live rows of the window's `F12` panel (*Original game only*, *PlayStation pixel look*), which write `launcher.toml` as the boxes write `legaia.switches`; so are the entry pulse, smarter monsters, the saved-chain Arts list and every gameplay tweak and battle-tuning switch below |
+| `--retail`, `--psx-render`, `--dynamic-lighting`, `--no-dynamic-lighting`, `--no-dyn-shadows`, `--no-occlusion-fade`, `--no-volumetric-fog`, `--no-ssao` | the retail box (`set_retail_mode`) and the render checkboxes. `--retail` and `--psx-render` are also live rows of the window's `F12` panel (*No enhancements*, *PlayStation pixel look*), which write `launcher.toml` as the boxes write `legaia.switches`; so are the entry pulse, smarter monsters, the saved-chain Arts list and every gameplay tweak and battle-tuning switch below |
 | `--learn-spell`, `--set-flag` | `learn_spell`, `set_system_flag` at runtime; both also Tools rows of the window's `F12` panel (the spell for the lead only) |
 | `--cheat-*`, `--cheat-file`, `--cheat-strict` | `cheat_*`, `cheat_apply_codes` (its `strict` argument is the Strict box); the window's Tools page re-reads `--cheat-file` or `legaia-codes.txt`, since a window has no text field |
 | `--battle-bgm` | `set_battle_bgm`, `clear_battle_bgm` (blank); both also a Tools row of the window's `F12` panel |
@@ -1385,10 +1385,10 @@ Enhanced, Original or Custom. All three answer through
 `legaia_engine_session::look_and_feel`: which rows the preset speaks for
 (every stored switch but `retail`, and the options `OptionsState::pin_retail`
 pins plus the time of day; never the window, the sound levels or the menu
-colours), what Original raises (Retail-faithful plus PSX rasterisation, the
-rows under it untouched) and what Enhanced resets. The page's selector reads
-the stored options, so a Retail-faithful pin reads Original rather than a
-Custom mix. The page's *Reset to defaults* button stays narrower: it resets
+colours), what Original raises (*No enhancements* and *PlayStation pixel
+look* together, the rows under them untouched; either alone reads Custom)
+and what Enhanced resets. The page's selector reads the stored options, not
+the ones *No enhancements* pins. The page's *Reset to defaults* button stays narrower: it resets
 the Visual enhancements panel alone. Pinned by
 `launcher::tests::preset_is_the_shared_look_and_feel` (the kernel's rows are
 exactly `OptionRow::in_preset`) and
@@ -1960,7 +1960,7 @@ reverse-engineering questions, so they are not on
 | op `0x35` sub-op `8` | Open on purpose: `FUN_80019898` replays the record at `0x8007057C` through `FUN_80026478`, which in every captured state is silent, so the default no-op is faithful ([`audio.md`](../subsystems/audio.md#sub-op-8-replays-an-empty-record)). |
 | default key layout | Two named layouts in the engine, on purpose: `Mapping::default` natively (`X` Square, `A` Triangle, `S` Circle, `W` R1) and `Mapping::web_default` on the page (`WASD` walks, `X` Circle, `C` Triangle, `V` Square, `E` R1). A map holds one button per key, so the desktop layout and `WASD` walking cannot share a table; Key Config edits either. |
 | output level | Closed: both hosts keep `OptionsState::master_volume` (`0..=100` percent, default `25`) in their options store and sound the finished mix at `pct / 100`; the page folds its site trim into the gain it parks on the output node (`play_page_gain`), and its site-wide sound switch zeroes that node over it. |
-| look-and-feel preset | Closed: the page's *Look and feel* selector is the launcher's row over the same kernel ([above](#the-look-and-feel-preset)). The page keeps Original game only and PlayStation pixel look as boxes too, which the window's `F12` panel also carries live (*Original game only*, *PlayStation pixel look*). |
+| look-and-feel preset | Closed: the page's *Look and feel* selector is the launcher's row over the same kernel ([above](#the-look-and-feel-preset)). The page keeps No enhancements and PlayStation pixel look as boxes too, which the window's `F12` panel also carries live (*No enhancements*, *PlayStation pixel look*). |
 | picture preset | Closed: the page's *Picture* selector is the launcher's second row over the same kernel ([above](#the-picture-preset)). |
 | settings panel | Native only by choice: `F12` or `Select` + `Start` is a settings page inside the frame because a window has nowhere else; the page's panel sits beside the canvas. |
 | debug spawn and entry keys | Native only: `F5`, `F`, `G`, `H`, `J` hand-spawn effects, `N` opens the naming prompt, and `K`, `U`, `L`, `O`, `M`, `B` enter a minigame. The page's minigame picker (`play_mg_debug_warp`, and `play_mg_dance_how_to` for `U`'s tutorial floor) and its debug exports are its entries; no retail flow needs a key. |

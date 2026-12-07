@@ -2060,7 +2060,7 @@ names `?ui-layout=` (`set_ui_layout_session`, not persisted). The retail
 comparison corpus runs PSX mode at 4:3, where every preset is the original.
 
 **Where it is off.** `OptionsState::pin_retail` (`--retail`, the page's
-Original game only box) pins 4:3, and a scripted run (`--screenshot`, every
+No enhancements box) pins 4:3, and a scripted run (`--screenshot`, every
 retail-compare, film and capture child) draws 4:3 unless `--aspect` names
 one; an automated browser holds the page at 4:3 unless its URL names
 `?aspect=`. The simulation never reads the view: the same pad script yields

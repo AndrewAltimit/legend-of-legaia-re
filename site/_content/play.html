@@ -787,11 +787,11 @@ div.play-vis-head { cursor: default; }
             <input type="checkbox" id="play-diag-rows"> Diagnostics
           </label>
           <label class="play-dev-menu"
-                 title="Free-angle movement (on by default): the movement vector follows the camera azimuth at full angular resolution instead of retail's quantised 8-way remap (the native window's R toggle, persisted like its other options). Simulation knob - off keeps the retail decode, and Original game only forces it off.">
+                 title="Free-angle movement (on by default): the movement vector follows the camera azimuth at full angular resolution instead of retail's quantised 8-way remap (the native window's R toggle, persisted like its other options). Simulation knob - off keeps the retail decode, and No enhancements forces it off.">
             <input type="checkbox" id="play-precise-move" checked> Free-angle movement
           </label>
           <label class="play-dev-menu"
-                 title="Cast speed controls (on by default): during a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn (the native launcher's row of the same name, persisted with the other options). Damage and results are the same. Original game only forces it off.">
+                 title="Cast speed controls (on by default): during a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn (the native launcher's row of the same name, persisted with the other options). Damage and results are the same. No enhancements forces it off.">
             <input type="checkbox" id="play-cast-speed" checked> Cast speed controls
           </label>
           <label class="play-dev-menu"
@@ -850,15 +850,15 @@ div.play-vis-head { cursor: default; }
               </select>
             </label>
             <label class="play-dev-menu">
-              <input type="checkbox" id="play-retail-mode"> Original game only (all enhancements off; your settings kept)
+              <input type="checkbox" id="play-retail-mode"> No enhancements (plays as the original; the picture stays sharp, your settings are kept)
             </label>
             <button id="play-visuals-reset" type="button">Reset to defaults</button>
           </div>
           <details class="play-vis-more play-vis-more-actions"><summary>What these four controls do</summary>
             <ul>
-              <li><strong>Look and feel.</strong> The desktop launcher's and the game window's F12 first row, over the same preset (legaia_engine_session::look_and_feel). Enhanced: every setting on this page that changes how the game looks or plays back on the port's choices (the sound levels stay yours). Original: as on a PlayStation - Original game only plus PlayStation pixel look. Custom: any other mix; picking it from Original goes back to the mix you left.</li>
+              <li><strong>Look and feel.</strong> The desktop launcher's and the game window's F12 first row, over the same preset (legaia_engine_session::look_and_feel). Enhanced: every setting on this page that changes how the game looks or plays back on the port's choices (the sound levels stay yours). Original: as on a PlayStation - No enhancements and PlayStation pixel look, both on. Custom: any other mix; picking it from Original goes back to the mix you left.</li>
               <li><strong>Picture.</strong> The desktop launcher's and the game window's F12 second row, over the same preset (legaia_engine_session::picture_preset): the picture filters below at once. Crisp: every filter off, the sharp point-sampled picture (the default). Smooth: Temporal AA, xBR textures and light sharpening. Scanlines, CRT (the CRT filter with CRT gamma) and LCD: the display filter over the crisp picture. Custom: any other mix of the filter rows; picking it changes nothing.</li>
-              <li><strong>Original game only.</strong> Original game only (the native --retail): every enhancement off - the scene-entry pulse, smart monsters, overworld markers, the saved-chain Arts list and the ledge-hop landing guard off, the battle kernels on retail's own, and every engine-only option pinned to retail (enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, 4/8-way movement, no flash slew, retail tile windows). Your own settings are not overwritten, and the box is remembered for your next visit, as the launcher remembers its Retail row; untick to get your settings back.</li>
+              <li><strong>No enhancements.</strong> Half of Original, without the PlayStation pixel look (the native --retail): every enhancement off - the scene-entry pulse, smart monsters, overworld markers, the saved-chain Arts list and the ledge-hop landing guard off, the battle kernels on retail's own, and every engine-only option pinned to retail (enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, 4/8-way movement, no flash slew, retail tile windows). Your own settings are not overwritten, and the box is remembered for your next visit, as the launcher remembers its Retail row; untick to get your settings back.</li>
               <li><strong>Reset to defaults.</strong> Put every setting in this panel back to the port's shipped defaults (stored like your other options).</li>
             </ul>
           </details>
@@ -905,7 +905,7 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Temporal AA</span> <kbd>Ins</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Smooths jagged edges, fences and shimmering foliage by blending several slightly shifted frames.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Temporal anti-aliasing (OptionsState::temporal_aa, the native window's Insert, persisted): every frame the 3D picture is drawn shifted by a fraction of a pixel and blended with the frames before it, re-projected through the camera's motion, so edges settle into smooth lines. The HUD and text draw after it and never smear. The desktop build can also use NVIDIA DLSS on an RTX card; a browser cannot, so this page offers TAA alone and runs it in place of a stored DLSS. Off under the PlayStation pixel look and Original game only. Presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Temporal anti-aliasing (OptionsState::temporal_aa, the native window's Insert, persisted): every frame the 3D picture is drawn shifted by a fraction of a pixel and blended with the frames before it, re-projected through the camera's motion, so edges settle into smooth lines. The HUD and text draw after it and never smear. The desktop build can also use NVIDIA DLSS on an RTX card; a browser cannot, so this page offers TAA alone and runs it in place of a stored DLSS. Off under the PlayStation pixel look and No enhancements. Presentation only.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-spatial-aa">
@@ -961,7 +961,7 @@ div.play-vis-head { cursor: default; }
               <label class="play-vis-head"><input type="checkbox" id="play-entry-pulse" checked> <span class="play-vis-name">Living ground pulse</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Keeps a few scenes&rsquo; living-flesh ground rolling, which retail leaves still. Applies at the next scene entry.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Scene-entry pulse: the rolling vertex-morph envelope over the morph packs retail never arms at entry (the Juggernaut's flesh ground in Rim Elm). On by default, as on the native window; untick for the native --no-entry-pulse (the desktop launcher's Living ground pulse row), which draws those scenes static as retail does. Takes effect at the next scene entry; Original game only holds it off.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Scene-entry pulse: the rolling vertex-morph envelope over the morph packs retail never arms at entry (the Juggernaut's flesh ground in Rim Elm). On by default, as on the native window; untick for the native --no-entry-pulse (the desktop launcher's Living ground pulse row), which draws those scenes static as retail does. Takes effect at the next scene entry; No enhancements holds it off.</p></details>
             </li>
             <li class="play-vis-row">
               <div class="play-vis-head"><span class="play-vis-name">Camera distance</span> <kbd>T</kbd>
@@ -992,7 +992,7 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Aspect</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Widescreen: more of the world shows at the sides; the UI layout row below says where menus, the HUD and text sit. 4:3 is the original picture. The title screen and movies change shape too, with black at the sides.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, and the UI layout setting places the HUD, dialogue boxes and menus in the wider picture. Match window takes the browser window's own shape. Original game only pins 4:3.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, and the UI layout setting places the HUD, dialogue boxes and menus in the wider picture. Match window takes the browser window's own shape. No enhancements pins 4:3.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-render-scale">
@@ -1021,7 +1021,7 @@ div.play-vis-head { cursor: default; }
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Where the HUD, dialogue boxes, menus and shops sit in widescreen: Wide moves them to the screen&rsquo;s edges, Wide Large also draws them an eighth larger, Original keeps the 4:3 layout. On a 4:3 picture every choice is the original.</p>
               <div class="play-ui-layout-picker" id="play-ui-layout-picker" role="radiogroup" aria-label="UI layout presets"></div>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows, the post-battle report, the pause menu and the shops. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large draws an eighth larger (by whole pixels where that is close, so text stays crisp) and keeps every window a safe margin in from the edges. Dialogue boxes snap to the top or bottom edge; the pause menu's and the shops' columns part toward the edges, and under Wide Large draw an eighth larger where the screen is tall enough. Original game only pins Original. The pictures are drawn from the presets' own rules.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows, the post-battle report, the pause menu and the shops. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large draws an eighth larger (by whole pixels where that is close, so text stays crisp) and keeps every window a safe margin in from the edges. Dialogue boxes snap to the top or bottom edge; the pause menu's and the shops' columns part toward the edges, and under Wide Large draw an eighth larger where the screen is tall enough. No enhancements pins Original. The pictures are drawn from the presets' own rules.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-display-filter">
@@ -1033,7 +1033,7 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Display filter</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">How the finished picture meets your screen: crisp pixels at any size (Sharp bilinear), TV scanlines, a CRT television or a handheld LCD grid. Off by default.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Display filter (OptionsState::display_filter, the native window's row of the same name, persisted with the other options): the last pass over the whole picture, the HUD and text included. Every filter keys to the PlayStation's 240 lines: under PlayStation pixel look each line is one of the frame's own; a sharper picture keeps its resolution under a 240-line grid. Sharp bilinear magnifies each pixel as a crisp block with a one-screen-pixel blend at its edge, so a picture stretched to any size neither shimmers nor shows uneven pixels. Scanlines draws a beam across each line, wider on bright lines, with the brightness kept. CRT adds an aperture-grille mask, a slight curve with rounded corners, a vignette and a soft glow. LCD draws the pixel grid as thin gaps. On a small picture the lines and the mask fade out rather than shimmer. Screenshots stay unfiltered. Original game only turns it off.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Display filter (OptionsState::display_filter, the native window's row of the same name, persisted with the other options): the last pass over the whole picture, the HUD and text included. Every filter keys to the PlayStation's 240 lines: under PlayStation pixel look each line is one of the frame's own; a sharper picture keeps its resolution under a 240-line grid. Sharp bilinear magnifies each pixel as a crisp block with a one-screen-pixel blend at its edge, so a picture stretched to any size neither shimmers nor shows uneven pixels. Scanlines draws a beam across each line, wider on bright lines, with the brightness kept. CRT adds an aperture-grille mask, a slight curve with rounded corners, a vignette and a soft glow. LCD draws the pixel grid as thin gaps. On a small picture the lines and the mask fade out rather than shimmer. Screenshots stay unfiltered. No enhancements turns it off.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-retail-view-window" checked> <span class="play-vis-name">Original ground culling</span>
@@ -1053,75 +1053,75 @@ div.play-vis-head { cursor: default; }
           <summary>Gameplay tweaks</summary>
           <div class="play-btn-row">
             <label class="play-dev-menu"
-                   title="Smooth motion: the field and battle cameras, your character's walk, the townsfolk and cutscene walkers, and the L1 map screen move every frame; the original steps them 15 to 30 times a second (the desktop launcher's Smooth motion row; play-window --no-smooth-motion turns it off). Presentation only - the game plays the same. Original game only holds it off. Remembered for your next visit.">
+                   title="Smooth motion: the field and battle cameras, your character's walk, the townsfolk and cutscene walkers, and the L1 map screen move every frame; the original steps them 15 to 30 times a second (the desktop launcher's Smooth motion row; play-window --no-smooth-motion turns it off). Presentation only - the game plays the same. No enhancements holds it off. Remembered for your next visit.">
               <input type="checkbox" id="play-smooth-motion" checked> Smooth motion
             </label>
             <label class="play-dev-menu"
-                   title="Instant controls: on the field and the world map your character answers a button on the frame you press it; the original acts on it a frame late, so a very short tap can go unread (the launcher's Instant controls row; play-window --no-instant-controls turns it off). Original game only holds it off. Remembered for your next visit.">
+                   title="Instant controls: on the field and the world map your character answers a button on the frame you press it; the original acts on it a frame late, so a very short tap can go unread (the launcher's Instant controls row; play-window --no-instant-controls turns it off). No enhancements holds it off. Remembered for your next visit.">
               <input type="checkbox" id="play-instant-controls" checked> Instant controls
             </label>
             <label class="play-dev-menu"
-                   title="Skip loading pauses: no black holds around the pause menu, shops, doors and the end of a battle, which the original waits through while the disc loads (the launcher's Skip loading pauses row; play-window --load-pauses plays them). Original game only plays them. Remembered for your next visit.">
+                   title="Skip loading pauses: no black holds around the pause menu, shops, doors and the end of a battle, which the original waits through while the disc loads (the launcher's Skip loading pauses row; play-window --load-pauses plays them). No enhancements plays them. Remembered for your next visit.">
               <input type="checkbox" id="play-skip-load-pauses" checked> Skip loading pauses
             </label>
             <label class="play-dev-menu"
-                   title="Now and then a capturable Seru spawns shiny: +35% stats, and once caught its magic deals +35% damage (the patcher's --shiny-seru; the desktop launcher's Shiny Seru row, play-window --no-shiny-seru turns it off). Not retail; Original game only holds it off. Starts on the engine's default.">
+                   title="Now and then a capturable Seru spawns shiny: +35% stats, and once caught its magic deals +35% damage (the patcher's --shiny-seru; the desktop launcher's Shiny Seru row, play-window --no-shiny-seru turns it off). Not retail; No enhancements holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-shiny-seru"> Shiny Seru
             </label>
             <label class="play-dev-menu"
-                   title="A successful escape banks 5% of the fled fight's EXP into every party member (the patcher's --flee-exp; play-window --flee-exp). Not retail; Original game only holds it off.">
+                   title="A successful escape banks 5% of the fled fight's EXP into every party member (the patcher's --flee-exp; play-window --flee-exp). Not retail; No enhancements holds it off.">
               <input type="checkbox" id="play-flee-exp"> Run-away EXP
             </label>
             <label class="play-dev-menu"
-                   title="Jette's Absolute Fortress keeps its random battles and its Door of Light on a save that left the Floating Castle with under a minute on the clock (the patcher's --fortress-encounter-fix; play-window --no-fortress-encounter-fix turns it off). A healthy save plays the same either way; Original game only holds it off. Starts on the engine's default.">
+                   title="Jette's Absolute Fortress keeps its random battles and its Door of Light on a save that left the Floating Castle with under a minute on the clock (the patcher's --fortress-encounter-fix; play-window --no-fortress-encounter-fix turns it off). A healthy save plays the same either way; No enhancements holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-fortress-fix"> Fortress battles fix
             </label>
             <label class="play-dev-menu"
-                   title="A spar with Tetsu fought before Mei measures Vahn still counts, so talking to Tetsu afterwards brings the hunters home; in the original the story cannot go on (play-window --no-tetsu-spar-fix turns it off). A game played in the original order plays the same either way; Original game only holds it off. Starts on the engine's default.">
+                   title="A spar with Tetsu fought before Mei measures Vahn still counts, so talking to Tetsu afterwards brings the hunters home; in the original the story cannot go on (play-window --no-tetsu-spar-fix turns it off). A game played in the original order plays the same either way; No enhancements holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-tetsu-spar-fix"> Tetsu spar order fix
             </label>
             <label class="play-dev-menu"
-                   title="The Point Card and the Lippian Flute can only be aimed at monsters; in the original one Left from the first monster can step onto the ally your last item targeted, and a Point Card spent there freezes the fight (play-window --no-enemy-item-cursor-fix turns it off). Original game only holds it off. Starts on the engine's default.">
+                   title="The Point Card and the Lippian Flute can only be aimed at monsters; in the original one Left from the first monster can step onto the ally your last item targeted, and a Point Card spent there freezes the fight (play-window --no-enemy-item-cursor-fix turns it off). No enhancements holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-enemy-item-cursor-fix"> Enemy items aim at enemies
             </label>
             <label class="play-dev-menu"
-                   title="Elemental jewels, guards and All Guard protect against the boss cinematic casts (Xain, Cort, the Delilas trio), which retail lets through (the patcher's --jewel-fix; play-window --jewel-fix). Not retail; Original game only holds it off.">
+                   title="Elemental jewels, guards and All Guard protect against the boss cinematic casts (Xain, Cort, the Delilas trio), which retail lets through (the patcher's --jewel-fix; play-window --jewel-fix). Not retail; No enhancements holds it off.">
               <input type="checkbox" id="play-jewel-fix"> Boss casts respect jewels
             </label>
             <label class="play-dev-menu"
-                   title="Stops the retail battle softlock where a party member's HP readout stops short of their live HP and the battle waits on it forever, the camera circling (play-window --no-hp-readout-guard turns it off). A port fix with no patcher twin; Original game only holds it off. Starts on the engine's default.">
+                   title="Stops the retail battle softlock where a party member's HP readout stops short of their live HP and the battle waits on it forever, the camera circling (play-window --no-hp-readout-guard turns it off). A port fix with no patcher twin; No enhancements holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-hp-readout-guard"> Battle freeze guard
             </label>
             <label class="play-dev-menu"
-                   title="After Iota's attack, a monster turned to stone stands back at full size; the original leaves it shrunk to a sliver (play-window --no-stone-scale-fix turns it off). A fix of an original oversight; Original game only holds it off. Starts on the engine's default.">
+                   title="After Iota's attack, a monster turned to stone stands back at full size; the original leaves it shrunk to a sliver (play-window --no-stone-scale-fix turns it off). A fix of an original oversight; No enhancements holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-stone-scale-fix"> Stoned foes keep their size
             </label>
             <label class="play-dev-menu"
-                   title="Walking into the Bio Castle on the Drake overworld from any side takes you through its door; the original opens that door from the west side only (play-window --no-bio-castle-approach turns it off). An enhancement; Original game only holds it off. Starts on the engine's default.">
+                   title="Walking into the Bio Castle on the Drake overworld from any side takes you through its door; the original opens that door from the west side only (play-window --no-bio-castle-approach turns it off). An enhancement; No enhancements holds it off. Starts on the engine's default.">
               <input type="checkbox" id="play-bio-castle-approach"> Bio Castle from any side
             </label>
             <label class="play-dev-menu"
-                   title="A character healed in battle by an item, a Grail or a healing spell shows the amount over them in green. The original throws no number for a heal and only counts the HP figure up (play-window --heal-numerals turns it on). Off by default; Original game only holds it off.">
+                   title="A character healed in battle by an item, a Grail or a healing spell shows the amount over them in green. The original throws no number for a heal and only counts the HP figure up (play-window --heal-numerals turns it on). Off by default; No enhancements holds it off.">
               <input type="checkbox" id="play-heal-numerals"> Heal numbers
             </label>
             <label class="play-dev-menu"
-                   title="Now and then a won battle also grants one random piece of equipment, on top of the normal drop (a 5% roll; the patcher's --equipment-drops; play-window --equipment-drops). Not retail; Original game only holds it off.">
+                   title="Now and then a won battle also grants one random piece of equipment, on top of the normal drop (a 5% roll; the patcher's --equipment-drops; play-window --equipment-drops). Not retail; No enhancements holds it off.">
               <input type="checkbox" id="play-bonus-drop"> Bonus equipment drops
             </label>
             <label class="play-dev-menu"
-                   title="The pause menu's Save row works in every scene, not only on the world map and at save points as in the original (play-window --save-anywhere). Not retail; Original game only holds it off.">
+                   title="The pause menu's Save row works in every scene, not only on the world map and at save points as in the original (play-window --save-anywhere). Not retail; No enhancements holds it off.">
               <input type="checkbox" id="play-save-anywhere"> Save anywhere
             </label>
             <label class="play-dev-menu"
-                   title="A faster, platformer-style walk in towns and dungeons: momentum, Square to jump (and again in mid-air), R2 to dash, the run button to sprint (play-window --action-movement). Not retail; Original game only holds it off.">
+                   title="A faster, platformer-style walk in towns and dungeons: momentum, Square to jump (and again in mid-air), R2 to dash, the run button to sprint (play-window --action-movement). Not retail; No enhancements holds it off.">
               <input type="checkbox" id="play-action-movement"> Action movement
             </label>
             <label class="play-dev-menu"
-                   title="Monsters aim single-target attacks at the weakest living party member instead of retail's uniform random pick (the desktop launcher's Smarter monsters row, play-window --smart-monsters). Not retail; the random stream is unchanged; Original game only holds it off.">
+                   title="Monsters aim single-target attacks at the weakest living party member instead of retail's uniform random pick (the desktop launcher's Smarter monsters row, play-window --smart-monsters). Not retail; the random stream is unchanged; No enhancements holds it off.">
               <input type="checkbox" id="play-smart-monsters"> Smarter monsters
             </label>
             <label class="play-dev-menu"
-                   title="The Arts command opens the port's saved-chain list instead of retail's per-press directional input (the native --arts-saved-list, the launcher's Saved-chain Arts list row). Not retail; Original game only holds it off. Remembered for your next visit.">
+                   title="The Arts command opens the port's saved-chain list instead of retail's per-press directional input (the native --arts-saved-list, the launcher's Saved-chain Arts list row). Not retail; No enhancements holds it off. Remembered for your next visit.">
               <input type="checkbox" id="play-arts-saved-list"> Saved-chain Arts list
             </label>
           </div>
@@ -1129,7 +1129,7 @@ div.play-vis-head { cursor: default; }
         <details class="play-battle-tools" id="play-battle-tuning">
           <summary>Battle tuning</summary>
           <div class="play-btn-row">
-            <label title="Multiplies every monster's EXP reward (the patcher's --exp-scale; play-window --exp-rate). 1x is retail; Original game only holds it at 1x.">
+            <label title="Multiplies every monster's EXP reward (the patcher's --exp-scale; play-window --exp-rate). 1x is retail; No enhancements holds it at 1x.">
               EXP rate
               <select id="play-exp-rate">
                 <option value="1000">1x</option>
@@ -1140,7 +1140,7 @@ div.play-vis-head { cursor: default; }
                 <option value="500">0.5x</option>
               </select>
             </label>
-            <label title="Multiplies every monster's gold reward (the patcher's --gold-scale; play-window --gold-rate). 1x is retail; Original game only holds it at 1x.">
+            <label title="Multiplies every monster's gold reward (the patcher's --gold-scale; play-window --gold-rate). 1x is retail; No enhancements holds it at 1x.">
               Gold rate
               <select id="play-gold-rate">
                 <option value="1000">1x</option>
@@ -1151,7 +1151,7 @@ div.play-vis-head { cursor: default; }
                 <option value="500">0.5x</option>
               </select>
             </label>
-            <label title="Multiplies every monster's HP / MP / ATK / UDF / LDF / INT / SPD; EXP, gold and drops stay retail (a uniform --enemy-stat-scale; play-window --enemy-stat-scale). 1x is retail; Original game only holds it at 1x.">
+            <label title="Multiplies every monster's HP / MP / ATK / UDF / LDF / INT / SPD; EXP, gold and drops stay retail (a uniform --enemy-stat-scale; play-window --enemy-stat-scale). 1x is retail; No enhancements holds it at 1x.">
               Enemy strength
               <select id="play-enemy-stats">
                 <option value="1000">1x</option>
@@ -1174,7 +1174,7 @@ div.play-vis-head { cursor: default; }
                 <option value="500">0.5x</option>
               </select>
             </label>
-            <label title="AP the Spirit command charges into the gauge; 32 is retail, negative drains it (the patcher's --spirit-ap; play-window --spirit-ap). Original game only holds 32.">
+            <label title="AP the Spirit command charges into the gauge; 32 is retail, negative drains it (the patcher's --spirit-ap; play-window --spirit-ap). No enhancements holds 32.">
               Spirit AP
               <select id="play-spirit-ap">
                 <option value="32">32</option>
@@ -1187,7 +1187,7 @@ div.play-vis-head { cursor: default; }
                 <option value="-32">-32</option>
               </select>
             </label>
-            <label title="AP a party member gains per 100% of max HP an enemy hit takes; 100 is retail, negative drains it (the patcher's --damage-ap; play-window --damage-ap). Original game only holds 100.">
+            <label title="AP a party member gains per 100% of max HP an enemy hit takes; 100 is retail, negative drains it (the patcher's --damage-ap; play-window --damage-ap). No enhancements holds 100.">
               AP from damage
               <select id="play-damage-ap">
                 <option value="100">100</option>
@@ -1199,7 +1199,7 @@ div.play-vis-head { cursor: default; }
                 <option value="-100">-100</option>
               </select>
             </label>
-            <label title="One catch chance for every capturable Seru; Original keeps each Seru's own (the patcher's --seru-catch-rate; play-window --seru-catch-rate). Original game only holds Original.">
+            <label title="One catch chance for every capturable Seru; Original keeps each Seru's own (the patcher's --seru-catch-rate; play-window --seru-catch-rate). No enhancements holds Original.">
               Seru catch rate
               <select id="play-seru-catch-rate">
                 <option value="-1">Original</option>
@@ -1468,7 +1468,7 @@ div.play-vis-head { cursor: default; }
       (<em>Original</em> keeps them in the 4:3 middle). Fades and
       tints cover the whole picture; the title and movies sit in the middle with black beside them.
       <em>Resolution</em> picks how many pixels it is drawn with, and <em>Pillarbox cutscenes</em>
-      plays scripted scenes at 4:3. Original game only draws 4:3.</li>
+      plays scripted scenes at 4:3. No enhancements draws 4:3.</li>
     <li><strong>Where it shows its 4:3 roots.</strong> The battle-entry shatter breaks up the whole
       widened picture and fog sheets drift on past the old screen edge, but some rooms end just past
       the 4:3 edge and show the darkness beyond them at the sides, and the battle entries a few fights
@@ -1954,7 +1954,7 @@ div.play-vis-head { cursor: default; }
       if (typeof window.__playListHotkeys === 'function') window.__playListHotkeys(runtime);
       if (typeof window.__playApplyDevMenu === 'function') window.__playApplyDevMenu();
       /* The option boxes reflect the engine's persisted options - after the
-       * page's session switches (Original game only pins them) are applied; the
+       * page's session switches (No enhancements pins them) are applied; the
        * battle tools are session-only and start at the engine defaults. */
       if (typeof window.__playSyncAfterRuntime === 'function') window.__playSyncAfterRuntime(false);
       setSaveUi(true);
@@ -4677,7 +4677,7 @@ div.play-vis-head { cursor: default; }
     }
   }
   /* Cast speed controls: stored by the engine the same way, and mirrored
-   * wherever the movement box is (a rebuild, Original game only, a preset). */
+   * wherever the movement box is (a rebuild, No enhancements, a preset). */
   const castSpeedEl = document.getElementById('play-cast-speed');
   castSpeedEl.addEventListener('change', () => { rtCall('set_cast_speed_controls', !!castSpeedEl.checked); canvas.focus(); });
   function syncPreciseMove() {
@@ -4787,7 +4787,7 @@ div.play-vis-head { cursor: default; }
 
   /* The native launch switches the page throws at runtime
    * (crates/web-play/src/play_toggles.rs) and the two persisted retail
-   * tile-window options. Original game only pins the engine options for the
+   * tile-window options. No enhancements pins the engine options for the
    * session without storing them, then mirrors the pinned values into the
    * boxes above and turns the page's own enhancements off. */
   const retailModeEl = document.getElementById('play-retail-mode');
@@ -5006,11 +5006,11 @@ div.play-vis-head { cursor: default; }
   window.__playApplyPageToggles = applyPageToggles;
 
   /* After a runtime is built (disc load) or rebuilt (trap recovery): the
-   * page's session switches go first, because Original game only pins the
+   * page's session switches go first, because No enhancements pins the
    * engine options - every box mirrored before that would show the stored
    * values the pin has just overridden. Then every box mirrors the engine.
    * `reapply` (recovery) first re-sends the boxes' session edits to the
-   * fresh runtime, except while Original game only holds: the boxes then show
+   * fresh runtime, except while No enhancements holds: the boxes then show
    * the pinned values, and writing them would persist retail over the
    * player's own settings. */
   function syncAfterRuntime(reapply) {
@@ -5138,7 +5138,7 @@ div.play-vis-head { cursor: default; }
   window.__playSyncLookAndFeel = syncLookAndFeel;
   window.__playSyncPicture = syncPicture;
 
-  /* Visual enhancements panel: Reset to defaults. Original game only is a
+  /* Visual enhancements panel: Reset to defaults. No enhancements is a
    * session pin over the stored options, so it is released first - the
    * reset then lands on the player's own settings
    * (`reset_visual_options` -> `OptionsState::reset_visual_enhancements`).

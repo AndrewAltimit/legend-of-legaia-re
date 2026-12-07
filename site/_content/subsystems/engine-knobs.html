@@ -170,7 +170,7 @@
 
   <h4 id="knob-entry-pulse">Living ground pulse</h4>
   <p>The scene-entry VDF pulse: a rolling vertex-morph envelope over the packs it is authored for - jou's flesh ground, Rim Elm's shoreline. Every other scene keeps retail's still geometry (<a href="field-ambient-fx.html#morphs">field ambient effects: strip cycling and vertex morphs</a>). Scenes whose morph retail itself arms are unaffected either way.</p>
-  <p class="provenance"><code>World::toggles.entry_pulse_enabled</code>. On; off under <code>--retail</code> and the page's Original game only. <code>--no-entry-pulse</code> disables; the launcher's and the browser play page's "Living ground pulse" row.</p>
+  <p class="provenance"><code>World::toggles.entry_pulse_enabled</code>. On; off under <code>--retail</code> and the page's No enhancements. <code>--no-entry-pulse</code> disables; the launcher's and the browser play page's "Living ground pulse" row.</p>
 
   <h4 id="knob-reduce-flashing">Reduce flashing: the photosensitivity guard</h4>
   <p>Slew-limits the applied luminance channels of the ambient palette cyclers - the animations that rewrite colour-table (CLUT) cells every frame (<a href="field-ambient-fx.html#guard">field ambient effects: photosensitivity guard</a>). Retail's koin3 dance floor strobes bright / black at 15 Hz, far past the 3-flashes-per-second guideline, so the safe presentation is the default; off restores the retail-exact palette steps.</p>
@@ -181,7 +181,7 @@
 
   <h4 id="knob-free-angle-movement">Free-angle movement</h4>
   <p>Free-angle locomotion instead of retail's 4 / 8-way quantisation of the d-pad (<a href="field-locomotion.html">field locomotion: movement compass and precise movement</a>).</p>
-  <p><code>--retail</code>, the page's Original game only box and <code>pin_retail</code> force the retail decode. Headless sessions, oracles, walk films, the ladder and <code>retail-compare</code> keep the <code>World</code> default, which is off.</p>
+  <p><code>--retail</code>, the page's No enhancements box and <code>pin_retail</code> force the retail decode. Headless sessions, oracles, walk films, the ladder and <code>retail-compare</code> keep the <code>World</code> default, which is off.</p>
   <p class="provenance"><code>World::locomotion.precise_movement</code>, persisted as <code>OptionsState::precise_movement</code> (file key <code>free_angle_movement</code>). <strong>On</strong> in <code>play-window</code> and on the browser play page; off in the <code>World</code> default. Key <code>R</code>; the "Free-angle movement" row and checkbox.</p>
 
   <h4 id="knob-cast-speed">Cast speed controls</h4>
@@ -510,7 +510,7 @@
   <p>One key writes the running game to a single slot and another lands it again, on both play hosts. It is a port enhancement with no retail counterpart. The slot holds an engine session save - an <a href="engine.html#the-lgsf-save-format">LGSF</a> file with its resume trailer, the file the <code>F12</code> Tools page and the play page's <em>Export session</em> write - and a load lands it the way a dropped or imported save lands. The two hosts differ only in where the slot lives: the native window's saves folder (<code>quicksave.lgsf</code>), the page's browser save store.</p>
   <p>A press is refused, with a notice saying why, in these cases (<code>quick_refusal</code>):</p>
   <ul class="bullets">
-    <li>in the original-game mode (<code>--retail</code>, the page's Original game only), where no port feature reaches the game;</li>
+    <li>in the original-game mode (<code>--retail</code>, the page's No enhancements), where no port feature reaches the game;</li>
     <li>in an ironman run, whose one save is the card's autosave;</li>
     <li>in a multiplayer room, and during a movie;</li>
     <li>with the pause menu open, or on another host screen (game over, the run-rules and Boss Rush screens, a naming prompt);</li>

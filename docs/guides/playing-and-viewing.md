@@ -267,7 +267,7 @@ wait and the next controller button takes it (see [Changing the keys](#changing-
 
 The first row, *Look and feel*, speaks for every row below it except the
 window and the sound levels. *Enhanced* is the first-start set, *Original* is
-*Original game only* with the PlayStation pixel look on, and *Custom* is what
+*No enhancements* with the PlayStation pixel look on, and *Custom* is what
 it reads once a row has moved. Stepping it to *Original* and back leaves a mix
 where it was; `Delete` on the row puts all of them back on *Enhanced*.
 
@@ -350,7 +350,7 @@ applies.
 | Sound | Mono output | `legaia-options.toml` | - | off |
 | Original game | Original ground culling (`retail_view_window`) | `legaia-options.toml` | - | on |
 | Original game | Original prop culling (`retail_static_window`) | `legaia-options.toml` | - | on |
-| Original game | Original game only (`--retail`) | `launcher.toml` | - | off |
+| Original game | No enhancements (`--retail`) | `launcher.toml` | - | off |
 
 A row with a key of its own in the game names that key after its label, in
 the key colour the `F12` page uses (*Bloom F10*). A row moved off its
@@ -369,7 +369,7 @@ row that departs from it (*Not as in the original game (Off).*), and a
 changed row's default note carries it too (*Default: On (Delete). Original:
 Off.*). The window,
 time-of-day and volume rows have no original counterpart and keep their plain
-colours; the original values are the ones *Original game only* plays with.
+colours; the original values are the ones *No enhancements* plays with.
 
 The rows stored in `legaia-options.toml` are the game's own options: the
 launcher writes the same file the in-game keys change, so a toggle made in
@@ -379,7 +379,7 @@ switches with no option behind them; the browser play page has a box for each
 takes the two rates for one visit, never stored, in the flags' grammar:
 `?exp-rate=2`, `?gold-rate=1.5x`; the selector shows the linked rate, and
 picking another drops it.
-*Original game only* starts the game retail-faithful (`play-window --retail`):
+*No enhancements* starts the game retail-faithful (`play-window --retail`):
 every enhancement off for that session, the saved options untouched; the rows
 it overrides read *Original* while it is on. It also plays the original's
 loading pauses: the screen holds on the last field frame and then black for
@@ -412,7 +412,7 @@ screen). Confirming a row plays that chain's arrows through the same arts queue
 the entry builds from typed presses, so learning an art by using it, Miracle Arts
 and Super Arts work from a row as they do from the entry. Two cases still open
 the press-by-press entry: the sparring tutorial, whose drill checks the presses
-themselves, and a character with no saved chain. *Original game only* holds it
+themselves, and a character with no saved chain. *No enhancements* holds it
 off.
 
 ### Changing the keys
@@ -677,7 +677,7 @@ own two buttons read *2x* and *SKIP*. They are the game's `Cross` and
 Damage, drops, MP and spell experience come out exactly as if you had watched.
 Fatal Decision and Death Game, which you answer with the pad, always run at
 their own speed. *Cast speed controls* in the settings turns all of it off, as
-do *Original game only* / `--retail` and a multiplayer room.
+do *No enhancements* / `--retail` and a multiplayer room.
 
 **Quick save.** `Page Up` writes the game to one quick-save slot and says
 where (*Quick save: Rim Elm*); `Page Down` puts you back there, from the field,
@@ -688,7 +688,7 @@ menu or a multiplayer room, and say why. `Page Up` also refuses while a
 scripted scene holds the game (the opening narration, a cutscene, a script
 moving Vahn): the slot keeps the game and your spot, not the script's place,
 so it would load back at the scene's start. The keys are off in an ironman
-run (its one save is the card's autosave) and under *Original game only* /
+run (its one save is the card's autosave) and under *No enhancements* /
 `--retail`.
 A quick save is not a memory-card save: the in-game Save still writes the card.
 
@@ -703,8 +703,8 @@ plate covers, is not drawn until it closes. Its first page, **Settings**, lists 
 reads live: every launcher row but the window size, in the launcher's order
 and words - *Look and feel* and *Picture* first, then the window, graphics,
 lighting, camera and motion and play rows, the gameplay tweaks, the battle
-tuning, the volumes and *Original game only*. The panel opens on *Look and feel*, so one Right press plays the
-original game (*Original game only* with the PlayStation pixel look) and the
+tuning, the volumes and *No enhancements*. The panel opens on *Look and feel*, so one Right press plays the
+original game (*No enhancements* with the PlayStation pixel look) and the
 next gives the mix back; `Delete` on it puts every row it speaks for back on
 *Enhanced*. `Page Up` / `Page Down` (L2 / R2) jump to the section before or
 after, so the sound rows near the end are one press from the top, and on the
@@ -725,13 +725,13 @@ underneath; a change takes effect behind the panel at once, and the list
 scrolls under the plate. Options go to `legaia-options.toml`; the launcher's
 own rows (the PlayStation pixel look, the living ground pulse, action
 movement, smarter monsters, the saved-chain Arts list, the tweaks and tuning,
-*Original game only*) go to `launcher.toml`, the one field a change moved and
+*No enhancements*) go to `launcher.toml`, the one field a change moved and
 nothing else, so the next Play starts the way this game ended, as the play
-page remembers its boxes. While *Original game only* is on, the rows it holds
+page remembers its boxes. While *No enhancements* is on, the rows it holds
 read *Original* and do not change, as on the launcher. A faint row (one
-*Original game only* holds, or one another row switches off) is faint label
+*No enhancements* holds, or one another row switches off) is faint label
 and value alike, and its help ends with the launcher's reason (*No effect
-while Temporal AA is Off.*, *Off while Original game only is on.*). `R1` (`Tab`)
+while Temporal AA is Off.*, *Off while No enhancements is on.*). `R1` (`Tab`)
 turns to the **Cheats** page ([below](#cheats)), then to the **Scenes** page,
 then to the **Tools** page, then to the **Keys** page, and `L1` (`Shift+Tab`)
 turns back; each page names its
@@ -906,7 +906,7 @@ entries a few fights take instead of the shatter (the curtain, the swirl
 and the two particle bursts, chosen by the battle and its first monster)
 play in the middle with black beside them.
 On a window narrower than a fixed shape the desktop window stops the view at
-its edges where the browser page letterboxes it. *Original game only*
+its edges where the browser page letterboxes it. *No enhancements*
 (`--retail`) draws 4:3 with the Original layout.
 
 The browser play page answers the same keys from the same table, with the
@@ -917,7 +917,7 @@ frame rate in place of the mesh count. Every presentation toggle sits in one
 description and whether it is a port enhancement or a piece of retail's own
 drawing; the panel opens with the same *Look and feel* choice as the
 desktop's first row (Enhanced, Original, Custom), and also carries the
-Original game only switch and a **Reset to defaults** button for the panel's
+No enhancements switch and a **Reset to defaults** button for the panel's
 settings.
 
 A handful of keys are development hand-triggers rather than player controls:

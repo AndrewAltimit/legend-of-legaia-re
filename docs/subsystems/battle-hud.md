@@ -2445,7 +2445,7 @@ The HUD is fed by `World` events:
   ([battle round loop](battle-round-loop.md)). The port throws the
   `push_heal` numeral for every one of them under the **heal numerals**
   enhancement (`WorldToggles::heal_numerals`, off by default and turned on
-  by `--heal-numerals`; always off under `pin_retail`, `--retail` and the page's Original game only), through the
+  by `--heal-numerals`; always off under `pin_retail`, `--retail` and the page's No enhancements), through the
   one gate `World::push_heal_numeral`, which the spell-catalog fold
   (`World::fold_spell_outcome`) takes too. The figure is the damage sheet's
   own digits under a green modulation word
