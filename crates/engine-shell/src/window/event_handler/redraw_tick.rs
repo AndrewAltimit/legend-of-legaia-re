@@ -865,6 +865,16 @@ impl PlayWindowApp {
                         a.battle.active_target = target;
                     }
                 }
+                // The plates and bars the capture holds landed
+                // (`LEGAIA_SEAT_HUD_GLIDES_LANDED`): the still's seat waits
+                // for the captured tick, which a film never takes, and the
+                // replay's raise began on its own clock. The first three
+                // passes of `jou_gala_lightning_storm_open` drew both name
+                // plates on their way in over retail's standing ones. A seat
+                // of the harness.
+                if sc.seat_hud_glides_landed {
+                    world.battle.land_battle_hud_glides();
+                }
                 // The capture's frame-cost ring (`LEGAIA_BATTLE_COST_RING`,
                 // `entries;cursor`): the frames after the gate run on the
                 // ring from where retail's stood, not on the step the walk
