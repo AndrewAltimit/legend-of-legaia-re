@@ -366,15 +366,8 @@ impl World {
         // did to the caster - spent MP, stat changes, the ailment word
         // `+0x16E` - reaches the newcomer. The engine keeps the caster's
         // display state (mesh, node, clips) and resets the simulation half:
-        // the stat pairs the cast views write, the flag word, the seat's
-        // tracked statuses, then the record's block through the same seat
-        // seed battle entry runs.
-        clone.battle.atk_working = 0;
-        clone.battle.atk_base = 0;
-        clone.battle.spd = 0;
-        clone.battle.spd_base = 0;
-        clone.battle.intel = 0;
-        clone.battle.intel_base = 0;
+        // the flag word, the seat's tracked statuses, then the record's block
+        // through the same seat seed battle entry runs.
         clone.battle.field_flags = 0;
         let monster_id = clone.battle_monster_id;
         self.actors[seat] = clone;
@@ -402,7 +395,7 @@ impl World {
         if split.weakened == Some(SplitWeakened::Clone) {
             a.battle.hp = 1;
             a.battle.mp = 0;
-            a.battle.atk_working = 1;
+            self.battle.attack[seat] = 1;
             a.battle.agl = SPLIT_WEAK_AGL;
             a.battle.agl_base = SPLIT_WEAK_AGL;
         }

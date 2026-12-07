@@ -294,7 +294,6 @@ fn arms_command_folds_the_equipped_weapon_without_storing_it() {
     let (ctx, mut host) = fresh(ActionCategory::Attack, 1);
     // Command 0x0C reads equipment slot 2 and folds half its ATK bonus.
     host.actors[1].current_anim = 0x0C;
-    host.actors[1].atk_working = 100;
     host.equip_atk.insert(1, [0, 0, 30, 0, 0]);
 
     let hit = swing_hit(0x0C);
@@ -302,15 +301,13 @@ fn arms_command_folds_the_equipped_weapon_without_storing_it() {
         fold_weapon_atk_on_hit(&host, 1, ctx.action_state, &hit),
         Some(15)
     );
-    // Retail's fold lives in `s0` (`0x801ECB84`); `+0x158` is never written,
-    // so a second hit of the chain folds against the same working ATK.
-    assert_eq!(host.actors[1].atk_working, 100, "the fold stores nothing");
+    // Retail's fold lives in `s0` (`0x801ECB84`): `+0x158` is never written,
+    // so a second hit of the chain folds the same bonus.
     assert_eq!(
         fold_weapon_atk_on_hit(&host, 1, ctx.action_state, &hit),
         Some(15),
         "slot 2 bonus 30 folds as 30 >> 1 = 15 on every hit"
     );
-    assert_eq!(host.actors[1].atk_working, 100);
 }
 
 #[test]
@@ -328,12 +325,11 @@ fn arms_command_0x11_folds_half_the_sum_of_every_slot() {
 }
 
 #[test]
-fn non_arms_commands_leave_atk_working_alone() {
+fn non_arms_commands_fold_nothing() {
     let (ctx, mut host) = fresh(ActionCategory::Attack, 1);
     // 0x19 is an art starter - admitted by the head gate (0x0C..=0x1F) but
     // outside the six-arm dispatch table, so it folds nothing.
     host.actors[1].current_anim = 0x19;
-    host.actors[1].atk_working = 100;
     host.equip_atk.insert(1, [10, 20, 30, 40, 50]);
 
     let hit = swing_hit(0x19);
@@ -341,14 +337,12 @@ fn non_arms_commands_leave_atk_working_alone() {
         fold_weapon_atk_on_hit(&host, 1, ctx.action_state, &hit),
         None
     );
-    assert_eq!(host.actors[1].atk_working, 100);
 }
 
 #[test]
 fn arms_fold_is_gated_by_the_input_cursor_bound() {
     let (ctx, mut host) = fresh(ActionCategory::Attack, 1);
     host.actors[1].current_anim = 0x0C;
-    host.actors[1].atk_working = 100;
     // Cursor at the bound: the resolver's head guard rejects `+0x1F4 >= 4`.
     host.actors[1].input_cursor = 4;
     host.equip_atk.insert(1, [0, 0, 30, 0, 0]);
@@ -358,7 +352,6 @@ fn arms_fold_is_gated_by_the_input_cursor_bound() {
         fold_weapon_atk_on_hit(&host, 1, ctx.action_state, &hit),
         None
     );
-    assert_eq!(host.actors[1].atk_working, 100, "cursor 4 bails");
 }
 
 #[test]
@@ -368,7 +361,6 @@ fn arms_fold_does_not_run_for_enemy_slots() {
     // the fold), so the kernel admits it and the fold answers `None`.
     let (ctx, mut host) = fresh(ActionCategory::Attack, 3);
     host.actors[3].current_anim = 0x0C;
-    host.actors[3].atk_working = 100;
     host.equip_atk.insert(3, [0, 0, 30, 0, 0]);
 
     let hit = swing_hit(0x0C);
@@ -376,7 +368,6 @@ fn arms_fold_does_not_run_for_enemy_slots() {
         fold_weapon_atk_on_hit(&host, 3, ctx.action_state, &hit),
         None
     );
-    assert_eq!(host.actors[3].atk_working, 100);
 }
 
 // ---------------------------------------------------------------------------

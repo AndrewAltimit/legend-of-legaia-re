@@ -1526,14 +1526,8 @@ impl World {
         let in_block = t.battle_reaction_entry == Some(block_entry);
         let side = |w: &Self, slot: u8| -> BlockSide {
             let i = usize::from(slot);
-            let own = w.actors.get(i).map(|a| a.battle.spd).unwrap_or(0);
-            let spd = if own != 0 {
-                own
-            } else {
-                w.battle.speed.get(i).copied().unwrap_or(0)
-            };
             BlockSide {
-                spd,
+                spd: w.battle.speed.get(i).copied().unwrap_or(0),
                 atk: w.battle.attack.get(i).copied().unwrap_or(0),
                 status: w.raw_status_word(slot),
                 ability: (slot < w.party.party_count).then(|| w.party_ability_word(i)),

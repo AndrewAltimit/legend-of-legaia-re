@@ -133,7 +133,6 @@ fn seed_port(w: &mut World, f: &Fight) {
         w.battle.attack[i] = f.atk[r];
         w.battle.accuracy[i] = f.int[r];
         let a = &mut w.actors[i];
-        a.battle.spd = f.spd[r];
         a.battle.hp = f.hp[r];
         a.battle.max_hp = f.max_hp[r];
         a.battle.liveness = u16::from(f.hp[r] != 0);

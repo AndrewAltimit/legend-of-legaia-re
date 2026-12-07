@@ -261,7 +261,7 @@ fn the_admitted_hit_fold_is_the_ports_and_stores_nothing() {
     };
     let mut w = duel();
     w.battle.equip_atk[0] = [10, 20, 30, 40, 50];
-    w.actors[0].battle.atk_working = 200;
+    w.battle.attack[0] = 200;
     for committed in 0x0C..=0x11u8 {
         w.actors[0].battle.current_anim = committed;
         w.actors[0].battle.input_cursor = 0;
@@ -282,7 +282,7 @@ fn the_admitted_hit_fold_is_the_ports_and_stores_nothing() {
             w.melee_equipment_fold(0, committed),
             "committed {committed:#04x}"
         );
-        assert_eq!(w.actors[0].battle.atk_working, 200, "nothing is stored");
+        assert_eq!(w.battle.attack[0], 200, "nothing is stored");
     }
     // A monster attacker folds nothing on either path.
     assert_eq!(w.melee_equipment_fold(1, 0x0C), None);

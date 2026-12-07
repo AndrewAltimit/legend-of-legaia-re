@@ -208,14 +208,6 @@ pub(in crate::world::battle) const EVIL_SERU_MAGIC_ARM26_SIDE_FADES:
 /// creature at 7 and up, host debug actors) are outside both.
 pub const BATTLE_TABLE_SLOTS: usize = 8;
 
-/// The actor's own halfword, or the world's per-slot mirror when the actor
-/// has not carried one yet. Used to seed the stat block the slot-B kernels
-/// debuff: `seed_party_battle_stats` fills the mirrors, not the actor, so a
-/// zero here would have Melt Spray compute on nothing.
-fn nonzero_or(own: u16, mirror: Option<u16>) -> u16 {
-    if own != 0 { own } else { mirror.unwrap_or(0) }
-}
-
 /// The walk entry a melee body stages while its caster closes in (the
 /// literal `1` of every `li v1,0x1; sb v1,0x1da(<caster>)` walk site).
 pub const CAPTURE_WALK_ENTRY: u8 = 1;
@@ -514,7 +506,7 @@ mod divide_split_tests {
         world.actors[3].battle.hp = 20000;
         world.actors[3].battle.mp = 120;
         world.actors[3].battle.field_flags = 0x0100;
-        world.actors[3].battle.atk_working = 7;
+        world.battle.attack[3] = 7;
         world.battle.status_effects.apply(3, StatusKind::Venom);
         let mut sp = split();
         sp.clone_hp = 20000;
@@ -525,7 +517,10 @@ mod divide_split_tests {
         assert_eq!(c.battle.max_hp, 34567, "maximum HP is the record's");
         assert_eq!(c.battle.mp, 1000, "MP is the record's, not the caster's");
         assert_eq!(c.battle.field_flags, 0);
-        assert_eq!(c.battle.atk_working, 0);
+        assert_ne!(
+            world.battle.attack[4], 7,
+            "the record's ATK, not the caster's"
+        );
         assert!(world.battle.status_effects.statuses(4).is_empty());
         assert_eq!(world.actors[3].battle.mp, 120, "the caster is untouched");
     }

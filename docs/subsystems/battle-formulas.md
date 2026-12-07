@@ -400,6 +400,12 @@ guard halve, because the Spirit stance is already the Defense triple;
 `--no-damage-finish` skips the ladder. The whole body runs against the retail bytes
 in [the kernel differential](../tooling/retail-kernel-differential.md).
 
+**One stat block a seat.** The rolls, the Elixirs (`FUN_800402F4` class 7) and the cast modules all load and store the
+same `+0x158..+0x16A` halfwords: Power Charge steps the caster's `+0x158` / `+0x15A` (`0x801F74BC..0x801F7508`, PROT
+0955) and Melt Spray cuts all ten of its victim's (`0x801F8348..0x801F8554`). The port keeps one copy too
+(`BattleState::attack` and its neighbours, lifted into a module's view by `World::seat_stats`). With a second copy on
+the actor, a module's ATK store never reached the damage roll, and the next special undid an Elixir's Speed ramp.
+
 **After the cap.** A Stoned defender (`+0x16E & 4`, `0x801EDA30`) jumps to
 `0x801EDD5C` and takes no accumulate, no strip, no Spirit and no rumble. A hit the
 block breaker turned (attacker ability `0x4000`) lands a quarter of its excess

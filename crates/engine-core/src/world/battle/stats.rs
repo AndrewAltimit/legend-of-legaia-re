@@ -3,6 +3,18 @@
 
 use super::*;
 
+/// A battle seat's stat block, each stat's `(working, base)` pair: ATK
+/// `+0x158`, UDF `+0x15C`, LDF `+0x160`, SPD `+0x164`, INT `+0x168`
+/// ([`World::seat_stats`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::world) struct SeatStats {
+    pub atk: (u16, u16),
+    pub udf: (u16, u16),
+    pub ldf: (u16, u16),
+    pub spd: (u16, u16),
+    pub int: (u16, u16),
+}
+
 impl World {
     /// The defender's equipment-derived resist / spirit-gain flags for an
     /// actor slot: the first two words of the occupying character's
@@ -620,6 +632,49 @@ impl World {
         match outcome {
             StagerOutcome::Staged { kind, amount, .. } => Some((kind, amount)),
             _ => None,
+        }
+    }
+
+    /// Seat `slot`'s stat block `+0x158..+0x16A`, the halfwords every roll
+    /// reads. Retail has one copy of each; so does the engine
+    /// (`BattleState::attack` and its neighbours), and a module's view of a seat
+    /// is lifted from it and stored back to it.
+    pub(in crate::world) fn seat_stats(&self, slot: u8) -> SeatStats {
+        let i = usize::from(slot);
+        let b = &self.battle;
+        let at = |v: &[u16; 8]| v.get(i).copied().unwrap_or(0);
+        let split = b.defense_split.get(i).copied().flatten().unwrap_or((0, 0));
+        let base = b.defense_base.get(i).copied().flatten().unwrap_or(split);
+        SeatStats {
+            atk: (at(&b.attack), at(&b.attack_base)),
+            udf: (split.0, base.0),
+            ldf: (split.1, base.1),
+            spd: (at(&b.speed), at(&b.speed_base)),
+            int: (at(&b.accuracy), at(&b.accuracy_base)),
+        }
+    }
+
+    /// Store `s` as seat `slot`'s stat block ([`Self::seat_stats`]).
+    pub(in crate::world) fn store_seat_stats(&mut self, slot: u8, s: SeatStats) {
+        let i = usize::from(slot);
+        let b = &mut self.battle;
+        if i >= b.attack.len() {
+            return;
+        }
+        (b.attack[i], b.attack_base[i]) = s.atk;
+        (b.speed[i], b.speed_base[i]) = s.spd;
+        if b.accuracy[i] != s.int.0 {
+            // The port's second name for the same halfword.
+            b.evasion[i] = s.int.0;
+        }
+        (b.accuracy[i], b.accuracy_base[i]) = s.int;
+        if b.defense_split[i].is_some() {
+            let now = (s.udf.0, s.ldf.0);
+            if b.defense_split[i] != Some(now) {
+                b.defense[i] = now.0.max(now.1);
+            }
+            b.defense_split[i] = Some(now);
+            b.defense_base[i] = Some((s.udf.1, s.ldf.1));
         }
     }
 
