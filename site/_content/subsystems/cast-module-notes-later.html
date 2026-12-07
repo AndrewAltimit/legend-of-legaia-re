@@ -179,6 +179,8 @@
     <li>The victim moved to <code>(0, -0x800)</code> and back, hidden and re-shown.</li>
     <li>The creature's spin as it grows (<code>facing = +0x72 * 6</code>), and its landing at <code>z = 0x400</code>.</li>
     <li><code>ctx[+0x278] = 2</code> on arm 4, <code>3</code> on arm 16.</li>
+    <li>Object-effect row 1 for the spear, stored on arm 9's pass and moved with it through arm 13; on the boot row the spear is clipped away.</li>
+    <li>Arm <code>0x13</code>'s pass halts the seven parts it holds handles on, the cliff slab among them.</li>
   </ul>
   <p><strong>PROT 0922 (Puera)</strong></p>
   <ul class="bullets">
@@ -230,6 +232,8 @@
   </ol>
   <p>Arm 20's half-step drift lands on the pitch <code>0x8007B790</code> (<code>0x801F8704..0x801F871C</code>), not the yaw.</p>
   <p class="provenance">Ports: <code>cast_module_camera::puera_crystal_seats</code> / <code>puera_crystal_fall</code>, applied by <code>World::apply_puera_writes</code>.</p>
+  <p><strong>The structure breaks up.</strong> Arm 23 (<code>0x801F8A98..0x801F8D10</code>) shatters the parts arm 13 stood as its word drains: the body's four first, then the rim's twelve. Each rim part falls outward and tumbles from its own moment, read from the height table arm 19 dealt (<code>0x801FA0D0</code>).</p>
+  <p class="provenance">Ports: <code>puera_body_shatter</code>, <code>puera_rim_step</code>, <code>World::break_puera_structure</code>.</p>
 
   <h4 id="juggernaut-the-lead-handle-and-its-riders">Juggernaut: the lead handle and its riders</h4>
   <p>0927's epilogue copies the first of arm 23's fourteen kept handles over the other thirteen on every pass, held or not (<code>+0x14..+0x1B</code>, <code>0x801F832C..0x801F8570</code>). The first record's program carries the point, and the rings and the ray fan of arms 24..26 stand on it (<code>World::juggernaut_ride_lead</code>, records <code>JUGGERNAUT_ARM23_LEAD</code> and <code>JUGGERNAUT_ARM23_RIDERS</code>).</p>
@@ -303,7 +307,8 @@
   </ol>
   <p>The <code>RTPS</code> calls run on the GTE state the battle draw tick leaves: the camera rotation scaled by the battle world scale <code>4</code> and <code>TR = tr + (R * stored_focus) &gt;&gt; 12</code> (<code>capture</code>: the control registers at the routine's entry reproduce exactly).</p>
   <p><strong>The splashes.</strong> They are default-arm rings (<code>+0x9E = 1</code>, ten columns, radius <code>16</code> and height <code>32</code> growing at <code>+0xC0</code> / <code>+0xC2</code>) in the rain colour, which the routine writes into the record before each spawn. It then stores the landing point's <code>min(IR3, 0x2000) &gt;&gt; 1</code> into the part's <code>+0x78</code>, so a splash starts on its depth cue and its <code>LEVEL_RATE</code> fades it from there. A storm holds up to <code>64</code> live at once on both sides.</p>
-  <p>The streaks draw over the scene rather than sorted into it.</p>
+  <p>Each streak is depth-tested at the entry it links at (<code>rain_line_prims</code>), so the creature covers the ones behind it. The call follows everything the module's pass does, the hit's roll included (<code>World::run_due_module_rain</code>).</p>
+  <p>PCSX-Redux's software renderer loses every streak whose head is right of its tail: its shaded-line routine overwrites one end's colour with the other's, so the line adds black. A film of arm 10 reads low for it; the port keeps those streaks.</p>
 
   <h4 id="the-calls-rate-is-the-frame-step">The call's rate is the frame step</h4>
   <p>The call is the draw tick's, latched once a frame by <code>ctx[+0x272]</code> (<code>0x80048104..0x800481B0</code>), and its rate is the step. The arm runs at step <code>4</code>, so a call per vsync at rate <code>1</code> drops each streak a quarter as far and rolls its spawns four times as often, and the storm stands about four times as dense as retail's. On retail's cadence the port runs a module pass as <code>step</code> one-vsync ticks, and the rain call is the last one's: the draw tick runs behind the module's whole pass, so the routine reads the budget that pass left (arm 6's <code>2 * step</code> drain is the spawn odds), and the pass that seeds the budget already rains. A recording of <code>0x92</code> draws <code>1033</code> <code>rand()</code> words on the frame that leaves arm 5 and <code>1031</code>, <code>1025</code>, <code>1024</code> on the next three: one roll for each free record and four words for each drop seeded. With one call a pass the film holds retail's words through arm 9.</p>

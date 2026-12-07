@@ -149,6 +149,7 @@ Flags worth knowing:
 | `--ghost-trace` | Retail: each after-image ghost the draw tick's walk `FUN_80049348` draws to `retail/ghosts.csv` (breakpoint core), a row per `jal 0x80048A08` at `0x8004950C` with the frame counter, the ring depth, the seat, the ghost's ring pose and the live ring slot 0 ([below](#the-ghost-trace)) |
 | `--range-trace` | Retail: each call of the range law `FUN_8004E2F0` to `retail/range.csv` (breakpoint core): its caller, the attacker's live pair and the target's live pair, body pair, heading, node cursor and clip, the inputs a walk-in's reach poll reads |
 | `--wrapper-trace` | Retail: each capture-class damage roll to `retail/wrappers.csv` (breakpoint core): at the entry of `FUN_801DD4B0` / `FUN_801DD6B4` the power, slots, seed word and the stat words the rolls read, then the two roll words `sp+0x18` / `sp+0x1C` before and after the finisher ([a roll against retail's](#a-capture-class-roll-against-retails)) |
+| `--gte-at <va,..>` | Retail: the GTE control registers each time one of these routines is entered, to `retail/gte.csv` (breakpoint core): the matrix a routine projects through when it loads none of its own |
 | `--rand-callers` | Retail: a breakpoint on the `rand()` thunk `FUN_80056798`, each draw's `ra` and the seed word it steps from to `retail/randcall.csv` (breakpoint core); engine: each draw's call site to `engine-randcall.csv` (`LEGAIA_DIAG_RAND_CALLERS`). Matched by seed word, they name the consumer that took each word ([below](#rand-callers)) |
 | `--sfx-callers` | Retail: breakpoints on the cue producers `FUN_80035B50` / `FUN_80035BD0`, the battle router `FUN_8004FE5C` and the dispatcher `FUN_8004FCC8`, each call's `a0` / `a1` / `ra` to `retail/sfxcall.csv` (breakpoint core): who fired a cue |
 | `--gpu-cost` | Retail: `gpu.csv`, per vsync the frame-cost words `gp+0x3A8` / `gp+0x3AC`, the ring's newest entry, the GPU draw-time model of the table the GPU was handed last (`lib/probe/gpu_cost.lua`, draw and DMA in hblanks, polygons) and the PC and `ra` at the vsync; [`frame-cost-agreement.py`](../../scripts/ci/frame-cost-agreement.py) scores it ([a real console's frame cost](../subsystems/battle-stage-camera.md#what-a-real-consoles-frame-costs)) |
@@ -174,7 +175,7 @@ Flags worth knowing:
 | `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (engine child, from the still) | The state's ring, which the gate seats after its own pass has pushed; the driver adds the push of the frame the state was saved inside, read off the recording (its first frame-counter bump past the state's, `0x8007B798`, and that row's `cost`), since the seat overwrote the engine's gate push and every entry aged out a pass after retail's: Ironhead's step fell `3` to `2` a pass late and its clip cursors ran `8` short to the Super commit (`.884` to `.909`). A harness seat |
 | `LEGAIA_LEADIN_SPAN_LAW=1` (engine child) | Engine: run the replay's lead-in on the default one-vsync overrun and raise the span law where the film starts, the same hold for the law's longer frames: under the law in the lead-in `battle_korb2_warhalf_strike`'s replay won its fight in round 3 and never met its gate, as Gilium, Slippery and Topaz did. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
 | `--rand-track` | Engine: seat every module-band pass on the `rand()` word retail's frame before it ended on (`LEGAIA_CAST_RAND_TRACK`, [below](#the-rand-stream)). A harness seat |
-| `--retail-steps` | Engine: run on the recording's own frame steps (`LEGAIA_CAST_STEP_TRACK`, `RetailStepTrack`), frame by frame under each key. A harness seat: what remains in the film is the law's, with the frame's cost taken out ([below](#the-camera-against-the-step)). Each pass is still priced and the push undone (`BattleState::shadow_cost`), so the engine's `meta.csv` holds both pricings of each pass beside the recording's steps: `pushes`, `p_leaf`, `p_derived`, the derived terms in cycles (`d_units`, `d_parts`, `d_walker`, `d_extra`, `d_irqs`) and `p_pushed` |
+| `--retail-steps` | Engine: run on the recording's own frame steps (`LEGAIA_CAST_STEP_TRACK`, `RetailStepTrack`), frame by frame under each key, counted from the cast's begin (a recording opens on the round before it, whose Done band shares keys `0x50` / `0x51`). A harness seat: what remains in the film is the law's, with the frame's cost taken out ([below](#the-camera-against-the-step)). Each pass is still priced and the push undone (`BattleState::shadow_cost`), so the engine's `meta.csv` holds both pricings of each pass beside the recording's steps: `pushes`, `p_leaf`, `p_derived`, the derived terms in cycles (`d_units`, `d_parts`, `d_walker`, `d_extra`, `d_irqs`) and `p_pushed` |
 | `--rand-at <st7>:<phase>` | Engine: hold the world `rand()` stream on retail's seed word under this cast key (`LEGAIA_CAST_RAND_SEED`, [below](#the-rand-stream)). `--rand-at 0x70:3` on Gigaton Press gives arm 3's pass retail's sixteen rock picks |
 | `--no-body-seat` | Engine: a spell film leaves the other bodies' clip cursors on the replay's own at the cast begin instead of retail's begin row ([what each side records](#what-each-side-records)) |
 | `--no-cast-rand` | Engine: a spell film enters the cast on the replay's own `rand()` stream instead of the default seat on retail's word under the cast's begin key ([below](#the-cast-begin-seat)) |
@@ -835,7 +836,10 @@ Frames pair on the action-SM clock, never on wall time:
    the grab's `fade_back` is `1` and the paired engine frame shows a fade
    (the recorder's `fade_level` above `0`), the pair is keyed one game frame
    back instead of two (`FADE_FRAMES_BACK`, the report's `fade_pairs`). A
-   recording without the column keeps the two-pass law. On the
+   recording without the column keeps the two-pass law. A run of `fade_back`
+   `1` rows that ends with no fade is the fade's end, not a younger one: the
+   table being built no longer links the quad, and the pair stays on the
+   scene's own pass (`fade_spent_at`). On the
    `battle_kor_spoon_strike` Zenoir film the summon's white rise scored `.44`
    under the law and `.80` at a fixed lag of `0`, which read like a display
    rule; the state's RAM says otherwise. Every vsync of the rise links the
@@ -1427,7 +1431,8 @@ Three more places part the stream, each a pass or a deal a frame off:
 - Vera's poll arm runs `2` passes on retail and `1` where the seek is not issued at the seek arm's way out, which is where its call sits.
 - Ozma's arm 15 seats its ring of `32` jittered columns on its passing pass and retail
   draws their `96` words on that same frame (callers `0x800289FC`, `0x80028A80`,
-  `0x80028AAC` on a `--watch` recording); dealt before the part tick, a frame's draw words would leave parts seated by the tick drawing a frame late, so a part seated behind the frame's deal draws on its own frame (`deal_late_seated_draw_rands`), and the plain
+  `0x80028AAC` on a `--watch` recording); dealt before the part tick, a frame's draw words would leave parts seated by the tick drawing a frame late, so the summon parts' words are dealt behind the part tick
+  (`deal_summon_draw_rands`; a part that halts on a pass draws none on it), and the plain
   stream holds retail's words through arm 22.
 
 | Seat | Without | With | Moved |

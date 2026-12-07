@@ -453,7 +453,7 @@ pub struct WorldToggles {
     /// `LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME=0` to lower it.
     pub battle_idle_commit_first_keyframe: bool,
     /// Walk a turn pick's side-band seed on the applier's pass cadence
-    /// (`World::tick_sideband_turn_passes`): the stage `ctx[+0x276]` the
+    /// (`World::step_sideband_passes`): the stage `ctx[+0x276]` the
     /// Done band's `0x51` floor waits on steps on pass boundaries, one
     /// applier pass after the transfer SM saw each slot's 33-sector read
     /// land on the drive's time

@@ -2148,6 +2148,8 @@ without its store throws the body along the facing battle setup gave it.
 | 0906 Gizam | 13 | `0x801F7460..0x801F7488` | the creature | `World::face_struck_seats` |
 | 0908 Zenoir | 6 | `0x801F7328..0x801F7370` | the creature, which faces the victim back | `World::face_zenoir_pair` |
 | 0908 Zenoir | 11 (splash) | `0x801F7FB4..0x801F7FDC` | the creature | `World::face_struck_seats` |
+| 0910 Swordie | each slash | `0x801F8984..0x801F89A0` | the creature | the Swordie slash hits |
+| 0912 Freed | `0x11` | `0x801F810C..0x801F8128` | the stage origin | `World::face_struck_seats_to` |
 | 0916 Aluru | `0x12` (damage path) | `0x801F8644..0x801F867C` | the creature | `World::apply_aluru_seat_writes` |
 | 0920 Slippery | 9 | `0x801F7938..0x801F7968` | the camera's focus point | `World::slippery_hit_exit` |
 | 0921 Iota | `0xA` | `0x801F7CEC..0x801F7D10` | `(0, 0x400)` | `World::apply_iota_writes` |
@@ -2889,6 +2891,8 @@ installer); the host seats after the tick, so `World::run_cast_module_code` hold
 store made while a seat is owed or pending, as a director's is, and the seat lands it
 behind the installer's resets on the same pass ([the seat pass](#the-seat-pass-ticks-the-new-node)).
 Arm 3's bare clip `0` then waits for clip `1`'s natural end (the clip-gated list).
+Arm 3 also stores the creature's cursor (`0x70`) and radius (`0x2A0`) on every pass
+(`0x801F6EC0..0x801F6EDC`), so clip `1`'s first seven frames never show. Grade `disassembly`.
 
 The cast opens on two **opaque** panels that cover the whole frame and fall
 away along a diagonal cut. Both are drawn by the module's own builders, which
@@ -3525,8 +3529,17 @@ bank-3 quads ([effect VM](effect-vm.md#the-sprite-arms-draw)). The splashes are 
 rain colour, which the routine writes into the record before each spawn; it then stores
 the landing point's `min(IR3, 0x2000) >> 1` into the part's `+0x78`, so a splash starts on
 its depth cue and its `LEVEL_RATE` fades it from there. A storm holds up to `64` live at
-once on both sides. The streaks
-draw over the scene rather than sorted into it. Slippery's seat arm stores
+once on both sides. Each streak
+is depth-tested at the entry it links at (`rain_line_prims`), so the creature covers the ones
+behind it. The call follows everything the module's pass does, the hit's roll included
+(`World::run_due_module_rain`): with the rain's draws ahead of the roll the `0x92` film hit for
+`792` where retail hits for `717`.
+
+Arm 10 of the `0x92` film stays near `.977` with the words, the damage and the camera on retail's. Its recording
+lacks every streak whose head is right of its tail. PCSX-Redux's software `drawSoftwareLineShade`
+overwrites one end's colour with the other's when `dx < 0`, so such a line takes the tail's black at
+both ends and adds nothing. The routine has no such test, so the port keeps those streaks.
+Grade `capture`, with the emulator's source for the cause. Slippery's seat arm stores
 only a height (`+0x36 = -(scalar << 8)`, `0x801F6D18..0x801F6D28`) and a clip
 bump, so the creature hangs over the caster where `FUN_801F19EC` leaves it.
 
@@ -3781,7 +3794,13 @@ read `0x90` `.976` (arm 5 `.967`), `0x94` `.937`
 (arms 14 and 15 `1.000` / `.998`), `0x99` `.899` (arm 12
 `.889`). Grade `disassembly` + `capture`.
 
-Not carried: Kemaro's arm-12 absolute pose store and the
+Kemaro's spear draws through object-effect row 1: arm 9's pass stores
+`[-0x400, 0, 0, -0x8000, 0x320]` and arm 13 moves the row with the spear; on the boot row the
+spear is clipped away. Arm `0x13`'s pass halts the seven parts it holds handles on, the cliff
+slab among them (`World::apply_kemaro_writes`). Gilium's arm 5 walks the portal's six bolts in to
+its middle as the word drains (`0x801F72F8..0x801F73F0`, `gilium_bolt_seat`).
+
+Not carried: Kemaro's arm-`0x12` quiver (`0x801F86E4..0x801F8758`), its arm-12 absolute pose store and the
 heights its arms 13..17 walk the arm-9 parts through, and 0927's second,
 kill-capable hit at arm 26: the band folds the cast once.
 
@@ -3802,7 +3821,18 @@ two further draws per part are overwritten). Arm 20 drops them `(step *
 scalar) << 7` a pass, held or not, until each lands on `y = -0x100`, and
 each landing raises the pad's rumble. Ports:
 `cast_module_camera::puera_crystal_seats` / `puera_crystal_fall`, applied by
-`World::apply_puera_writes`. Arm 20's half-step drift lands on the pitch
+`World::apply_puera_writes`. 
+
+**Puera's structure breaks up.** Arm 23 (`0x801F8A98..0x801F8D10`) drains its word by the whole
+pass and then steps the parts arm 13 stood. Under `scalar << 6` the body's four (handles `1..=4`)
+gain `2 * step` of shatter word `+0x7A`; under `56 * scalar` the rim's twelve (handles `5..=16`)
+gain `step`. Rim part `i` falls once the word is under `48` times byte `i` of arm 19's height
+table (`0x801FA0D0`): down `2 * step * scalar`, out `4 * step` on each axis, pitching by half the
+product, its sign from bit 0 of byte `i + 12`. The pass halts handles `0..=26`. Ports:
+`puera_body_shatter`, `puera_rim_step`, `World::break_puera_structure`.
+Grade `disassembly`, with the parts of a `--retail-parts` recording.
+
+Arm 20's half-step drift lands on the pitch
 `0x8007B790` (`0x801F8704..0x801F871C`), not the yaw. The monsters' half render scale under 0927 (`+0x72 = 0x800` on
 arm 0, back to `0x1000` on arm 27) is carried (`BattleActor::render_scale`).
 
@@ -7164,7 +7194,15 @@ PCSX-Redux capture of each read (the cast-sequence probe's `c276` column)
 runs about `30` vsyncs a slot: Mule's four-slot seed drops `119` vsyncs
 after `0x32` stores it, a two-slot turn seed `62`.
 
-The engine's side-band is resident, so it keeps the byte up for that CD
+The applier runs behind the action SM, so the stage it drops is down from the **next** pass on.
+That pass finds it down in a module's seek arm and blocks inside `CdlSetloc`, having made the frame
+driver's `rand()` once. PCSX-Redux recordings of `0x9D` (step `1`, vsync `458`) and of `0x9A`,
+`0x9C` and `0xA0` (step `2`, vsync `459`) read the same law. On the battle frame cadence the port
+walks a summon's seed on passes and drops the stage at a pass's end
+(`World::close_sideband_summon_pass`); dropped inside a pass, the arm ran one pass too many and
+the stream stood a word ahead for the rest of the cast.
+
+Off that cadence the engine's side-band is resident, so it keeps the byte up for that CD
 time alone (`SIDEBAND_SLOT_READ_VSYNCS` a slot, `World::tick_sideband_token`)
 and then drops it. While it is up, a module arm that polls it holds (Horn's
 arm 2, Mule's arm 1; `cast_module_camera::sideband_wait_arm`), the `0x35`
