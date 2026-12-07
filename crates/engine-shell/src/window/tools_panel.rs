@@ -188,7 +188,7 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 30] = [
     (
         ToolRow::BackToLauncher,
         "Back to launcher",
-        "Cross twice: close the game and open the launcher again. Progress since your last save is lost.",
+        "Cross twice: leave for the launcher. Progress since your last save is lost.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyL),
