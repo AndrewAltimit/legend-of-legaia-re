@@ -345,7 +345,7 @@ fn duel_door_warp_draws_baka_fighter_and_start_leaves() {
     let rows = caption_rows(&rt, "baka");
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0].0, "hint");
-    assert_eq!(rows[0].1, ["BAKA FIGHTER", "Start or Cross to begin"]);
+    assert_eq!(rows[0].1, ["BAKA FIGHTER", "Enter or Z to begin"]);
     let ov: serde_json::Value =
         serde_json::from_str(&rt.play_overlay_draws_json(960, 720)).expect("overlay json");
     assert!(
@@ -430,7 +430,7 @@ fn dance_door_warp_draws_the_hall_and_start_leaves() {
         "the dance status readout arms once the count-in clears: {rows:?}"
     );
     assert_eq!(rows[0].1[0], "DANCE");
-    assert_eq!(rows[1].1.last().map(String::as_str), Some("Start = quit"));
+    assert_eq!(rows[1].1.last().map(String::as_str), Some("Enter = quit"));
     // No row spells the beat track: that is the game's own beat bar.
     assert!(
         rows.iter()
