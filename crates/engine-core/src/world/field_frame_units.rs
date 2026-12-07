@@ -301,7 +301,17 @@ const TICK_EMITTER_PART_CYCLES: i64 = 1_023;
 const TICK_STATIC_PART_CYCLES: i64 = 1_437;
 const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
 const TICK_PLAYER_MOVING_CYCLES: i64 = 31_115;
-const TICK_SYSTEM_CYCLES: i64 = 4452 + 4245 + 3109 + 109 + 109 + 39;
+const TICK_SYSTEM_CYCLES: i64 = TICK_SYSTEM_SCRIPT_CYCLES + 4245 + 3109 + 109 + 109 + 39;
+const TICK_SYSTEM_SCRIPT_CYCLES: i64 = 4_452;
+/// The system script's tick `FUN_801DA51C` by the ops its frame runs: the
+/// tick around the runner, a field-VM op, and what an op addressed to another
+/// actor adds. Least squares over the `121` cost states that tick it
+/// (`retail-exec actor-ticks`, `472..19687` cycles, against the port's count
+/// of the same frame): `rms` `706` cycles, where the mean alone leaves
+/// `4063`.
+const SYSTEM_TICK_CYCLES: i64 = 1197;
+const SYSTEM_OP_CYCLES: i64 = 200;
+const SYSTEM_ADDRESSED_OP_CYCLES: i64 = 147;
 const TICK_SPRITE_PART_CYCLES: i64 = 1_475;
 /// A sprite part's tick split by its move-VM call, under
 /// [`WorldToggles::field_cost_sprite_vm`](super::WorldToggles::field_cost_sprite_vm):
@@ -708,6 +718,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     } + n(f.tick_actors).saturating_sub(n(f.tick_model_actors)) * TICK_ACTOR_CYCLES
         + n(f.tick_model_actors) * TICK_MODEL_ACTOR_CYCLES
         + TICK_SYSTEM_CYCLES
+        + f.system_ops.map_or(0, |(ops, addressed)| {
+            SYSTEM_TICK_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
+                + n(ops) * SYSTEM_OP_CYCLES
+                + n(addressed) * SYSTEM_ADDRESSED_OP_CYCLES
+        })
         + if f.sprite_vm_split {
             n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_WAIT_CYCLES
                 + n(f.sprite_vm_ops) * MOVE_VM_PASS_CYCLES
@@ -794,6 +809,22 @@ mod tests {
             assert!(*n > 0 && *c > 0, "{u}");
         }
         assert_eq!(unit_cycles("decoration.cell[inbox]"), Some(99.0));
+    }
+
+    /// The system script prices by its ops: `chitei2`'s `79`, `21` of them
+    /// addressed, ran `19687` cycles on retail.
+    #[test]
+    fn the_system_script_prices_by_its_ops() {
+        let tick = |ops| {
+            derived_field_frame_parts(&FieldFrameFeatures {
+                system_ops: ops,
+                ..FieldFrameFeatures::default()
+            })[4]
+        };
+        assert!(tick(Some((79, 21))) > tick(None));
+        assert!(tick(Some((0, 0))) < tick(None));
+        let cycles = SYSTEM_TICK_CYCLES + 79 * SYSTEM_OP_CYCLES + 21 * SYSTEM_ADDRESSED_OP_CYCLES;
+        assert!((cycles - 19_687).abs() < 1_000, "{cycles}");
     }
 
     /// The dialogue box prices into the tick share: a two-row page at rest

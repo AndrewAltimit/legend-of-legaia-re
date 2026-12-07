@@ -1684,6 +1684,9 @@ impl World {
         let channel_tick = self.clock.script_slice_due()
             || self.field_vm.system_install_pass
             || self.audio.bgm_field_init_open;
+        if channel_tick {
+            self.field_vm.system_slice_ops = (0, 0);
+        }
         let last = self.run_field_frame_slice();
         if channel_tick {
             legaia_engine_field::field_warp_tile::clear_landed_sentinel(&mut self.locomotion.warp);
@@ -1757,7 +1760,10 @@ impl World {
             self.field_pc,
             FIELD_FRAME_SLICE_BUDGET,
             |w, pc| w.field_bytecode.get(pc).copied(),
-            |w, _pc| {
+            |w, pc| {
+                let op = w.field_bytecode.get(pc).copied().unwrap_or(0);
+                w.field_vm.system_slice_ops.0 += 1;
+                w.field_vm.system_slice_ops.1 += u32::from(op & 0x80 != 0);
                 last = w.step_field();
                 last.as_ref()?;
                 // Retail has no fourth condition here because a scene change

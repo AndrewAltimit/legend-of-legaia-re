@@ -280,6 +280,10 @@ pub struct FieldVmState {
     /// [`crate::world::SPAWNED_CONTEXT_SLOTS`]) so a second spawn issued while another
     /// record executes is not dropped.
     pub pending_record_spawns: Vec<u8>,
+    /// The field-VM ops the system script's last game frame ran, and those
+    /// of them addressed to another actor: what the frame-cost model prices
+    /// its actor's tick by.
+    pub system_slice_ops: (u32, u32),
     /// `true` while the scene system script (ctx `0xFB`) is inside a pass:
     /// set when a slice starts, cleared when a slice ends on an executed
     /// `0x21`. A fresh install starts open (`FUN_8003AB2C` runs the first
@@ -370,6 +374,7 @@ impl FieldVmState {
             object_glide_legs: Default::default(),
             actor_tints: std::collections::HashMap::new(),
             pending_record_spawns: Vec::new(),
+            system_slice_ops: (0, 0),
             system_pass_open: true,
             system_install_pass: false,
             load_slice_queues: None,

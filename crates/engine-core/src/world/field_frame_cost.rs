@@ -615,6 +615,10 @@ pub struct FieldFrameFeatures {
     /// `FUN_801D7B50`, [`World::note_field_recentre`]) and the BGM swap
     /// poller's install (`FUN_8001E54C`, [`World::tick_bgm_swap`]).
     pub event_cycles: u32,
+    /// The ops the system script's last game frame ran and those addressed
+    /// to another actor ([`crate::world::FieldVmState::system_slice_ops`]);
+    /// `None` prices the actor at its mean.
+    pub system_ops: Option<(u32, u32)>,
     /// The player's model, when the scene's table holds it.
     pub player: Option<MeshCost>,
     /// The player's `+0x42` is raised: its model takes the clip arm.
@@ -1658,6 +1662,10 @@ impl World {
                         [m.world_x, m.world_y, m.world_z].map(f32::from),
                     )
                 });
+        f.system_ops = self
+            .toggles
+            .field_cost_exact_paths
+            .then_some(self.field_vm.system_slice_ops);
         f.fog = u32::from(self.fog.live);
         // The quads the last walk left; a closed gate runs no walk.
         f.fog_quads = if self.fog.gate {
