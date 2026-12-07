@@ -18,7 +18,7 @@
 //!
 //! # Metric
 //!
-//! Two numbers, both over the aligned `320 x 224` pair:
+//! Four numbers, all over the aligned `320 x 224` pair:
 //!
 //! - `mae` - mean absolute error per channel per pixel, in 8-bit units;
 //! - `within` - the fraction of `8 x 8` blocks whose mean colour is within
@@ -31,6 +31,18 @@
 //! block test scores whether the same thing is in the same place in roughly
 //! the same colour - wrong camera, missing geometry and wrong CLUTs all move
 //! it, rasteriser noise does not.
+//!
+//! So a `within` of `1.0` is "the same scene in the same place", never "the
+//! same picture". The strict pair says how much of the picture is the same:
+//!
+//! - `exact` - the fraction of pixels whose three 5-bit channels are all
+//!   retail's: the pixel the framebuffer would hold is the same word;
+//! - `exact_step` - the fraction whose channels are each within one 5-bit
+//!   step of retail's.
+//!
+//! A perfect packet list drawn by the capture's own rule scores `1.0` on
+//! both (`docs/tooling/retail-compare.md`, "The pixel scores"), so what is
+//! missing from them is the engine's to find, not rasteriser noise.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -274,6 +286,13 @@ impl Frame {
 pub struct ImageScore {
     pub mae: f64,
     pub within: f64,
+    /// Fraction of pixels whose three 5-bit channels equal retail's.
+    #[serde(default)]
+    pub exact: f64,
+    /// Fraction of pixels with every 5-bit channel within one step of
+    /// retail's.
+    #[serde(default)]
+    pub exact_step: f64,
     /// Retail frame's mean luma, for spotting a black / faded retail frame.
     pub retail_luma: f64,
     pub engine_luma: f64,
@@ -314,6 +333,27 @@ pub fn panel_score(retail: &Frame, engine: &Frame, rect: (usize, usize, usize, u
         }
     }
     if n == 0 { 0.0 } else { ok as f64 / n as f64 }
+}
+
+/// [`ImageScore::exact`] and [`ImageScore::exact_step`] of a pair: the
+/// fraction of pixels whose 5-bit channels are all retail's, and the fraction
+/// with each within one step. Both sides are read as the 15-bit framebuffer
+/// holds them, so an 8-bit expansion that differs in its low bits is no
+/// difference; a frame off the accuracy mode is read the same way and means
+/// less, since its box filter mixes pixels retail never mixed.
+pub fn pixel_scores(retail: &Frame, engine: &Frame) -> (f64, f64) {
+    let (mut same, mut step) = (0usize, 0usize);
+    let px = retail.rgb.as_chunks::<3>().0;
+    for (r, e) in px.iter().zip(engine.rgb.as_chunks::<3>().0) {
+        let d = (0..3)
+            .map(|c| (r[c] >> 3).abs_diff(e[c] >> 3))
+            .max()
+            .unwrap_or(0);
+        same += usize::from(d == 0);
+        step += usize::from(d <= 1);
+    }
+    let n = px.len().max(1) as f64;
+    (same as f64 / n, step as f64 / n)
 }
 
 /// Mean BT.601 luma of a frame.
@@ -361,12 +401,26 @@ pub fn score(retail: &Frame, engine: &Frame) -> ImageScore {
     } else {
         String::new()
     };
+    let (exact, exact_step) = pixel_scores(retail, engine);
     ImageScore {
         mae,
         within: ok as f64 / (bw * bh) as f64,
+        exact,
+        exact_step,
         retail_luma: rl,
         engine_luma: el,
         note,
+    }
+}
+
+impl ImageScore {
+    /// The image channel's detail line: every number of the score and the
+    /// note, in the order the report's readers parse them.
+    pub fn detail(&self) -> String {
+        format!(
+            "mae={:.1} within={:.3} exact={:.4} step={:.4} ({})",
+            self.mae, self.within, self.exact, self.exact_step, self.note
+        )
     }
 }
 
@@ -826,6 +880,25 @@ mod tests {
         let n = (rect.2 * rect.3) as f64;
         assert_eq!(panel_score(&solid(100), &e, rect), (n - 1.0) / n);
         assert_eq!(score(&solid(100), &e).within, 1.0);
+    }
+
+    /// The block score's ceiling is not an identical picture: a frame whose
+    /// every pixel is three 5-bit steps off still scores one.
+    #[test]
+    fn a_block_score_of_one_is_not_an_exact_frame() {
+        let s = score(&solid(96), &solid(120));
+        assert_eq!((s.within, s.exact, s.exact_step), (1.0, 0.0, 0.0));
+        // One 5-bit step; then the same 5-bit word under another expansion.
+        let s = score(&solid(96), &solid(104));
+        assert_eq!((s.exact, s.exact_step), (0.0, 1.0));
+        let s = score(&solid(96), &solid(99));
+        assert_eq!((s.exact, s.exact_step), (1.0, 1.0));
+        // One pixel is one pixel.
+        let mut e = solid(96);
+        e.rgb[0] = 0;
+        let n = (FRAME_W * FRAME_H) as f64;
+        let s = score(&solid(96), &e);
+        assert_eq!((s.within, s.exact), (1.0, (n - 1.0) / n));
     }
 
     #[test]

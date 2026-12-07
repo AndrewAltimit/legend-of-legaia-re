@@ -143,8 +143,9 @@ pub(super) fn run_movie(
     report.detail.insert(
         "image".into(),
         format!(
-            "{name} frame {number} (stream word {}): mae={:.1} within={:.3}",
-            movie.frame_number, score.mae, score.within
+            "{name} frame {number} (stream word {}): {}",
+            movie.frame_number,
+            score.detail()
         ),
     );
     report.image = Some(score);

@@ -1264,13 +1264,7 @@ pub(super) fn run_minigame(
                 }
                 let score = crate::retail_compare_image::score(rf, &ef);
                 ch.insert("image".into(), round3(score.within));
-                report.detail.insert(
-                    "image".into(),
-                    format!(
-                        "mae={:.1} within={:.3} ({})",
-                        score.mae, score.within, score.note
-                    ),
-                );
+                report.detail.insert("image".into(), score.detail());
                 report.image = Some(score);
             }
             Err(e) => {

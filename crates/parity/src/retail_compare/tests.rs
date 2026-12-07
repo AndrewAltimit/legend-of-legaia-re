@@ -1230,3 +1230,48 @@ fn displayed_readout_walks_back_the_display_lag() {
     let s2 = legaia_engine_battle_vm::battle_hp_bar::party_bar_step(s1.display, s1.pending);
     assert_eq!((s2.display, s2.pending), (500, 30));
 }
+
+fn pixel_still(label: &str, exact: f64) -> StateReport {
+    StateReport {
+        resident_patch: None,
+        image: Some(ImageScore {
+            mae: 0.0,
+            within: 1.0,
+            exact,
+            exact_step: 1.0,
+            retail_luma: 80.0,
+            engine_luma: 80.0,
+            note: String::new(),
+        }),
+        ..patched_report(label, 1.0, None)
+    }
+}
+
+/// The strict ratchet: a still whose block score stays at the ceiling still
+/// fails when its identical pixels fall past the margin, a fall inside it
+/// neither fails nor lowers the row, and a file without the list checks
+/// nothing.
+#[test]
+fn the_pixel_ratchet_sees_what_the_block_score_cannot() {
+    let blessed = Baseline::from_reports(&[pixel_still("a", 0.95)]);
+    assert_eq!(blessed.pixels["a"], 0.95);
+    let fell = [pixel_still("a", 0.90)];
+    assert_eq!(blessed.regressions(&fell, &[]).len(), 1);
+    let noise = [pixel_still("a", 0.9485)];
+    assert!(blessed.regressions(&noise, &[]).is_empty());
+    let merge = |run: &[StateReport]| {
+        Baseline::from_reports(run).merged_over(Some(blessed.clone()), &[], &BTreeSet::new())
+    };
+    assert_eq!(merge(&noise).pixels["a"], 0.95);
+    assert_eq!(merge(&fell).pixels["a"], 0.90);
+    assert_eq!(merge(&[pixel_still("a", 0.97)]).pixels["a"], 0.97);
+    let old = Baseline {
+        pixels: BTreeMap::new(),
+        ..blessed.clone()
+    };
+    assert!(old.regressions(&fell, &[]).is_empty());
+    // A patched-disc still is no retail picture: it is never ratcheted.
+    let mut patched = pixel_still("p", 0.5);
+    patched.resident_patch = Some("party swap".into());
+    assert!(Baseline::from_reports(&[patched]).pixels.is_empty());
+}

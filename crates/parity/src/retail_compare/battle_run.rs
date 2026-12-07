@@ -701,10 +701,7 @@ pub(super) fn run_battle(
         crate::retail_compare_battle::compare_battle(retail, battle, &engine, &unscored);
     if let Some(img) = &image {
         ch.insert("image".into(), round3(img.within));
-        det.insert(
-            "image".into(),
-            format!("mae={:.1} within={:.3} ({})", img.mae, img.within, img.note),
-        );
+        det.insert("image".into(), img.detail());
     }
     // A state made on a patched disc replays that build's executable: what
     // the patch writes into a combatant (the shiny-Seru boost's `x135/100`
