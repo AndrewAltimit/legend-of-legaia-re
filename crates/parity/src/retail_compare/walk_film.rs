@@ -343,8 +343,13 @@ impl WalkFilm {
             // change from the state's measured cost, not its own level
             // (`World::anchor_field_frame_cost`), once the camera and the
             // fog pool stand where the state's do (below). A harness seat;
-            // `LEGAIA_RC_NO_COST_ANCHOR=1` runs the model as play does.
+            // `LEGAIA_RC_NO_COST_ANCHOR=1` runs the model as play does. A
+            // state saved on a menu screen (game mode `0x17`) measured that
+            // screen, not the field the film returns to: anchored on its
+            // `49` hblanks, `menu_door_wind_map03_retail` ran the overworld at
+            // step `2` where retail and play run `3`.
             if world.toggles.field_frame_cost
+                && retail.game_mode == 0x03
                 && std::env::var_os("LEGAIA_RC_NO_COST_ANCHOR").is_none()
             {
                 anchor_cost = Some(anchor_level(
