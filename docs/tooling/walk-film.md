@@ -310,6 +310,42 @@ A film replays retail's pad, and retail's menu accept opens the menu on Select a
 A shop or prize-counter state opens its screen on a menu-overlay runtime the film keeps and steps as a play host does: the field frozen under a suspending screen, the pad pumped for the screen's edges, a screen the field VM opens taking its first step on no edge. A shop state's screen is settled past its fade and the menu overlay's load hold before the film's first vsync, as retail's film opens on the settled screen; its blips go to the film's `cues` column.
 Harness seats; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone. The `conc` menu film opened on Select reads `0` camera and position rows off (`556` before), the `retock` shop film `0` (`336`) with its seven cues paired. The pause menu's own blips are a host's; the film's column carries them by the hosts' rule (above).
 
+## Cutscene films
+
+A cutscene can be filmed from any state of its scene. `--poke V:X:Z` stands the
+player at a world position on vsync `V` on both sides (`LEGAIA_POKE`,
+`LEGAIA_RC_WALK_POKE`), so a beat opens through its own walk-on tile and its own
+flag gates with nothing else written, and `--page N` presses Cross once the
+pager has stood `N` vsyncs on a state that waits for the pad. A press on a fixed
+grid does not do: every eight vsyncs aliases with frames of four, and `korb3`
+`P2[2]` read as a softlock under it.
+
+```bash
+scripts/ci/cutscene-films.py                                  # every beat with a cached retail side
+scripts/ci/cutscene-films.py --only jiji_p2_7 --ops           # one beat, each op its lag changes on
+scripts/ci/cutscene-films.py --record --iso DISC              # record the retail sides the cache lacks
+```
+
+The set is [`film-sets/cutscene.txt`](../../scripts/ci/film-sets/cutscene.txt),
+the retail side `captures/film-retail/cutscene/<film>/`. The report is a row a
+film:
+
+| Column | Counts |
+|---|---|
+| ops | retail's stops of the record's program counter (`+0x9E`) the engine makes; a stop of one vsync inside a frame is retail's alone |
+| last, widest | the engine's lag in vsyncs on the last op both made, and the largest |
+| camera off | vsyncs on which any of the eight camera words differs, by any amount |
+| place, turn, clip | rows of the cast, at the same op, more than `32` units or `64` of `4096` off, or on another clip |
+| cues | the cue ring's pushes: retail's, paired, the engine's own |
+
+A lag that grows through a record is the [frame cost](../subsystems/engine.md#the-derived-field-frame-cost-model):
+retail runs the frame at step `3` where the model prices `2`. A lag that jumps
+on one op is that op. The report gates nothing.
+
+The beat's first vsyncs carry the poke: a player stood on another floor height
+glides to it, and retail's follow ease takes one step from the old shot before
+the record holds the camera.
+
 ## The field sound ratchet
 
 The sound set is held to

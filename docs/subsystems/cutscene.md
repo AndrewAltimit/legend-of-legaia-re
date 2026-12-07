@@ -1526,6 +1526,17 @@ over the same globals, is the per-node camera-relative variant, reached only for
   `end` from the staging struct. It then sets `actor[+0x9C] = 0` (progress),
   `actor[+0x9E] = apply` (duration) and `actor[+0x50] = curve`.
 
+**APPLY and the zone arms write in the op.** `45 C0 00 00` (`FUN_801DAB90`, `FUN_801DAA50`,
+`FUN_801DE084`) composes the follow shot for the player's position and the region box
+`0x1F800384..87` as they stand at that op, and is spent there; a shot staged behind it in the same
+slice holds. The snap arms `4C 39` and `4C 3E` (`FUN_801DB8EC`) are the same. `garmel`'s teleporters
+move the player across the map, apply, and glide on in one record.
+
+**A record can hand the camera back while it holds the player.** Scratchpad bit `0x10000` (`2E 10`,
+cleared by `2F 10`) makes an engaged player's tick pin the focus on him and run the follow ease
+(`0x801D1704..0x801D1740`). `conc2` `P2[13]` raises it around a walk, and the camera walks with the
+party.
+
 Two structural consequences:
 
 - The mover is a **separate actor**, dispatched by the per-frame actor-list walk `FUN_8002519C`.

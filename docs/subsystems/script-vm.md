@@ -1977,6 +1977,16 @@ scripts launch their prologue timelines this way (`44 23` / `44 21` / `44 32`). 
 
 The opcode is not a counter.
 
+The new record takes its first slice in the game frame that spawned it.
+`FUN_80020DE0` appends its context to the actor list, and the list walk
+`FUN_8002519C` reads each node's link before it ticks the node (`lw s1,(s1)` at
+`0x800251D8`), so the walk reaches the record behind its spawner. The one
+exception is a spawner that stands last on the list: its link was read as zero,
+and the record waits for the next frame (`uru` `P2[30]`, `[32]` and `[34]`,
+against `conc2` `P2[11]` and the credits' `edkorout`). The port keeps no list
+order and always takes the first case
+(`World::step_last_helper_in_spawn_pass`).
+
 #### `0x49` STATE_RESUME
 
 A tristate state machine on `_DAT_8007B450`, with sub-cases 0..0xD:
@@ -2968,7 +2978,7 @@ The length is the VM's own bound (op `0x49` rejects `sub_op > 0xD`,
 | `4` | `0x23` | `FUN_801EF014` |
 | `5` | `0x24` | `FUN_801EF2B0` - the **tile-board** walk SM |
 | `6` | `0x25` | `FUN_801F0ADC` - the casino coin counter |
-| `8` | `0x27` | `FUN_801F1138` - the start / confirm menu |
+| `8` | `0x27` | `FUN_801F1138` - the **Genesis Tree notice** (below) |
 | `9` | `0x28` | `FUN_801F1FDC` - the prompt; its window `9` is the **art-learned notice** (below) |
 | `0xA` | `0x31` | `FUN_801ED590` |
 | `0xB` | `0x32` | `FUN_801F1E48` - the Incense wear-off notice (below) |
@@ -3008,6 +3018,32 @@ Port: `legaia_engine_core::field_submode_screen::art_notice`
 (`World::art_notice_shown`, `World::art_notice_lines`), drawn by both hosts
 through `legaia_engine_screens::field_messages`; the disc pin is
 `crates/engine-scene-host/tests/art_notice_disc.rs`.
+
+#### Sub-op `8`: the Genesis Tree notice
+
+`49 08 <meta> <terra> <ozma>` is the panel a woken Genesis Tree raises: the
+heading, then a row for each Ra-Seru whose operand is non-zero, naming it and
+the level it reached. `FUN_801F1138` counts the rows, sizes window record `8`
+(x `0x22`, width `0xFC`) to `14` a line and centres it on `y = 0x2C`; the
+painter `FUN_801E71D0` draws the heading `0x801CF114` and the row template
+`0x801F2B3C` once a Ra-Seru, patching its ink from `0x801F2B38` and its name
+and level operands. A confirm closes it. Ten records carry it, in `vozz`,
+`rikuroa`, `teien`, `retona`, `bubu1`, `korb3` and `noaru`.
+
+Port: `legaia_engine_core::field_submode_screen::genesis_notice`, drawn by both
+hosts through `legaia_engine_screens::field_messages`.
+
+#### The panel windows slide
+
+A panel window does not appear in place. It travels from its record's park
+position to its rest over twelve display frames (`pos = rest + (park - rest) *
+left / 12`, truncating) and back out when its screen closes it, and the latch
+`_DAT_8007BB80` holds the pad off every screen of the family while one moves. A
+film of `bubu1` `P2[1]` at frame step `2` reads the confirm's cue and the
+script's next op fourteen vsyncs apart: the pass that takes the press and six
+of the slide.
+
+Port: `field_submode_screen::panel_slide`.
 
 #### Sub-op `2`: the code lock
 

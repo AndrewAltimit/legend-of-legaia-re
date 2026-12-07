@@ -433,6 +433,25 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
   </ul>
 </section>
 
+<section class="doc-section" id="cutscene-films" data-doc="cutscene-films">
+  <h2>Cutscene films</h2>
+  <p>A cutscene can be filmed from any state of its scene. <code>--poke V:X:Z</code> stands the player at a world position on vsync <code>V</code> on both sides, so a beat opens through its own walk-on tile and its own flag gates with nothing else written, and <code>--page N</code> presses Cross once the dialogue pager has waited <code>N</code> vsyncs. A press on a fixed grid aliases with long frames: one beat read as a softlock under it.</p>
+  <p><code>scripts/ci/cutscene-films.py</code> runs the set <code>film-sets/cutscene.txt</code> and prints a row a film:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Column</th><th>Counts</th></tr></thead>
+    <tbody>
+      <tr><td>ops</td><td>retail&rsquo;s stops of the record&rsquo;s program counter the engine makes</td></tr>
+      <tr><td>last, widest</td><td>the engine&rsquo;s lag in vsyncs on the last op both made, and the largest</td></tr>
+      <tr><td>camera off</td><td>vsyncs on which any of the eight camera words differs, by any amount</td></tr>
+      <tr><td>place, turn, clip</td><td>rows of the cast, at the same op, more than <code>32</code> units or <code>64</code> of <code>4096</code> off, or on another clip</td></tr>
+      <tr><td>cues</td><td>the cue ring&rsquo;s pushes: retail&rsquo;s, paired, the engine&rsquo;s own</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A lag that grows through a record is frame cost: retail runs the frame at step <code>3</code> where the model prices <code>2</code>. A lag that jumps on one op is that op. The report gates nothing.</p>
+</section>
+
 <section class="doc-section" id="the-field-sound-ratchet" data-doc="the-field-sound-ratchet">
   <h2>The field sound ratchet</h2>
   <p>The sound set is held to <code>scripts/ci/field-sound-baseline.json</code>, and the <a href="build-and-test-speed.html#full-gate">full gate</a> runs it as <code>field-sound-films</code>:</p>

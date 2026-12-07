@@ -134,6 +134,7 @@
 
   <h3 id="camera">Camera Configure (op <code>0x45</code>)</h3>
   <p>A big-endian 10-bit mask selects which of ten signed-16 parameters follow; each is written to a camera struct at <code>0x801C6EA8</code> and committed by <code>FUN_801DE084</code>, which either snaps (<code>apply == 0</code>, killing any glide in flight) or hands a mover actor ten <code>(start, end)</code> pairs plus one shared progress, duration and curve.</p>
+  <p>APPLY (<code>45 C0 00 00</code>) and the snap zone arms <code>4C 39</code> / <code>4C 3E</code> write the follow shot inside the op, for the player and the region box as they stand there; a shot staged behind one in the same slice holds. Scratchpad bit <code>0x10000</code> (<code>2E 10</code>) lets the follow camera run while a record holds the player (<code>0x801D1704..0x801D1740</code>): <code>conc2</code> <code>P2[13]</code> raises it around a walk, and the camera walks with the party.</p>
   <table>
     <thead><tr><th>Param</th><th>Global</th><th>Role</th></tr></thead>
     <tbody>

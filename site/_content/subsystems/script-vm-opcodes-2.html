@@ -413,6 +413,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
     <li>The record&rsquo;s own C1 / C2 story-flag gates still apply, so the spawn happens only if they pass.</li>
     <li>The opcode is not a counter.</li>
   </ul>
+  <p>The new record takes its first slice in the game frame that spawned it. <code>FUN_80020DE0</code> appends its context to the actor list, and the walk <code>FUN_8002519C</code> reads each node&rsquo;s link before it ticks the node (<code>0x800251D8</code>), so it reaches the record behind its spawner. A spawner that stands last on the list is the exception: the record waits for the next frame (<code>uru</code> <code>P2[30]</code>, <code>[32]</code> and <code>[34]</code>, against <code>conc2</code> <code>P2[11]</code> and the credits&rsquo; <code>edkorout</code>). The port keeps no list order and always takes the first case.</p>
   <p>Pinned by live probe: the opening chain&rsquo;s <code>opdeene</code> / <code>opstati</code> / <code>opurud</code> entry scripts launch their prologue timelines this way (<code>44 23</code> / <code>44 21</code> / <code>44 32</code>). See record-spawn mechanisms on the <a href="cutscene.html">cutscene</a> page.</p>
 
   <h3 id="op-0x46"><code>0x46</code> VIEW_WINDOW: the camera&rsquo;s visible-tile window</h3>
