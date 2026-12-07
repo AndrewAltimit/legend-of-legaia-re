@@ -141,6 +141,22 @@ pub(crate) struct MeshRewriteScratch {
     plan_scratch: legaia_render_kernels::prim_near_reject::PrimPlanScratch,
     /// The staged bytes' upload buffer, grown to the largest frame's.
     staging: Option<wgpu::Buffer>,
+    /// One fresh upload's vertex bytes: effect meshes upload every frame.
+    packed: Vec<u8>,
+}
+
+impl MeshRewriteScratch {
+    /// Fill `plan` and `ordinals` for a mesh; its primitive count.
+    fn plan_prims(&mut self, vertex_count: usize, indices: &[u32]) -> u32 {
+        use legaia_render_kernels::prim_near_reject as near;
+        near::prim_corner_plan_into(
+            vertex_count,
+            indices,
+            &mut self.plan,
+            &mut self.plan_scratch,
+        );
+        near::prim_link_ordinals_into(&self.plan, indices, &mut self.ordinals)
+    }
 }
 
 impl Renderer {
@@ -367,16 +383,16 @@ impl Renderer {
                 positions.len()
             );
         }
-        let plan =
-            legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), indices);
-        let (ordinals, prim_count) =
-            legaia_render_kernels::prim_near_reject::prim_link_ordinals(&plan, indices);
-        let mut bytes =
-            Vec::with_capacity(positions.len() * crate::renderer::VRAM_VERTEX_STRIDE as usize);
+        let mut guard = self.mesh_rewrite.borrow_mut();
+        let sc = &mut *guard;
+        let prim_count = sc.plan_prims(positions.len(), indices);
+        sc.packed.clear();
+        sc.packed
+            .reserve(positions.len() * crate::renderer::VRAM_VERTEX_STRIDE as usize);
         pack_vram_vertices(
-            &mut bytes,
-            &plan,
-            &ordinals,
+            &mut sc.packed,
+            &sc.plan,
+            &sc.ordinals,
             self.psx_texel_rule.get() == PsxTexelRule::PcsxRedux,
             VramStreams {
                 positions,
@@ -392,13 +408,13 @@ impl Renderer {
             &self.queue,
             "vram mesh vertex buffer",
             MeshBufferKind::Vertex,
-            &bytes,
+            &sc.packed,
         );
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
         // (`index_count` below), so the default path is unchanged.
         let (indices_with_tail, semi_ranges, semi_prims) =
-            psx_blend::append_semi_tail(indices, cba_tsb, positions, &plan);
+            psx_blend::append_semi_tail(indices, cba_tsb, positions, &sc.plan);
         let index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -543,19 +559,26 @@ impl Renderer {
                 positions.len()
             );
         }
-        let plan =
-            legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), indices);
-        let (ordinals, prim_count) =
-            legaia_render_kernels::prim_near_reject::prim_link_ordinals(&plan, indices);
-        let mut bytes =
-            Vec::with_capacity(positions.len() * crate::renderer::COLOR_VERTEX_STRIDE as usize);
-        pack_color_vertices(&mut bytes, &plan, &ordinals, positions, colors, blend);
+        let mut guard = self.mesh_rewrite.borrow_mut();
+        let sc = &mut *guard;
+        let prim_count = sc.plan_prims(positions.len(), indices);
+        sc.packed.clear();
+        sc.packed
+            .reserve(positions.len() * crate::renderer::COLOR_VERTEX_STRIDE as usize);
+        pack_color_vertices(
+            &mut sc.packed,
+            &sc.plan,
+            &sc.ordinals,
+            positions,
+            colors,
+            blend,
+        );
         let vertex_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
             "color mesh vertex buffer",
             MeshBufferKind::Vertex,
-            &bytes,
+            &sc.packed,
         );
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
@@ -563,7 +586,7 @@ impl Renderer {
         let (indices_with_tail, semi_ranges, semi_prims) = if blend.is_empty() {
             (indices.to_vec(), [(0u32, 0u32); 4], Vec::new())
         } else {
-            psx_blend::append_semi_tail_words(indices, blend, positions, &plan)
+            psx_blend::append_semi_tail_words(indices, blend, positions, &sc.plan)
         };
         let index_buf = self.mesh_buffers.upload(
             &self.device,
@@ -631,17 +654,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        legaia_render_kernels::prim_near_reject::prim_corner_plan_into(
-            n,
-            indices,
-            &mut sc.plan,
-            &mut sc.plan_scratch,
-        );
-        legaia_render_kernels::prim_near_reject::prim_link_ordinals_into(
-            &sc.plan,
-            indices,
-            &mut sc.ordinals,
-        );
+        sc.plan_prims(n, indices);
         let at = sc.staged.len() as u64;
         pack_vram_vertices(
             &mut sc.staged,
@@ -703,17 +716,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        legaia_render_kernels::prim_near_reject::prim_corner_plan_into(
-            n,
-            indices,
-            &mut sc.plan,
-            &mut sc.plan_scratch,
-        );
-        legaia_render_kernels::prim_near_reject::prim_link_ordinals_into(
-            &sc.plan,
-            indices,
-            &mut sc.ordinals,
-        );
+        sc.plan_prims(n, indices);
         let at = sc.staged.len() as u64;
         pack_color_vertices(
             &mut sc.staged,
