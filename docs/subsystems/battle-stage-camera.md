@@ -2731,8 +2731,13 @@ kinds of count, none a price, and each is now held or named:
   `69` against the model's `77`, Worm's `60` against `68`). The bar takes `23` packets and
   `2` a digit.
 
-The grid's law (rms `1.3` hblanks, a stage's own offset up to `3`) is the widest price
-left among the drawn units.
+The grid has no mean price either. `FUN_801D02C0` pays for every cell by the class its first
+pass stores, and a cell in depth range for its lattice's nine transforms whether or not the
+four screen tests keep it, so a fixed walk and a visible cell's price read each stage up to
+`3` hblanks off (Frog `+0.9`, King Frog `+1.2`). `battle_ground_grid::grid_walk` counts both
+passes' paths; its cycles are the interpreter's exactly over random cameras
+(`retail-exec`'s `the_ground_grid_emits_what_the_port_kernels_say`) and within `.15` of a
+hblank on the film frames.
 
 Inside a film the same holds. States written inside the films (`LEGAIA_RAM_AT`), each
 played on in the interpreter and paired with the engine's pass on the recording's step:
@@ -2815,29 +2820,53 @@ table stays opt-in. What each one is:
 
 <a id="the-three-strikes-against-the-runner"></a>
 
-**The three strikes against the runner.** Re-filmed on one build, the trade stands: the
-arts gain `.156` over `22` films with none down, the Seru casts do not move, and
-the strikes lose `.033` over `65`, King Frog `.937` to `.921`, Neo Grude `.951` to `.937` and
-Frog `.995` to `.981`. On retail's own steps each pass that parts the grounded table from
-retail is a few hblanks from a rung: King Frog's `715..719` frames price `722..724`, Neo
-Grude's `717..719` price `722..727`, and Frog's spark-burst passes at `506..512`, which stop
-short of the second blank, price `529..533` because their work (`496..500` with the first
-blank's interrupt, against retail's alternating `493..497`) takes the second blank's thirteen.
-Set term by term against the retail runner's parts of the same passes (`retail-exec
-battle-cost --mode parts` on each film's state, aligned on the keyframe decode, which the
-table reads to `.1` hblanks on Neo Grude), the table's work stands `0` to `+5` over the
-runner's on the steady frames. No single term carries the miss. The primitives' leaves
-and the dispatcher's groups trade six to nine hblanks between them and cancel, and the list
-walk with the part ticks reads the burst's `13` parts within two (retail's sprite arm
-`FUN_8002A5A4`, `12` calls and `5664` cycles, runs inside the walk). One term is off on
-one pass: on a direct spawn's pass the port counts six live walker sweeps at step `3`, three
-from the spawn's catch-up (`Pool::catch_up_master`) and three from the vsyncs after it,
-where retail's walker `FUN_801E0080` sweeps `frame_skip` times once a frame. Capped at the
-pass's step, the walker prices Frog's spawn pass `527` against `533` and the burst's last
-`512` against `529`, and the three films' passes off retail's step do not change. The
-blocker is the rung itself: retail's own frames there move by the keyframe decode's
-`10..26` hblank cycle and the spark parts' ticks from pass to pass, and the table reads each
-pass to about three. Grade `capture` (runner and recordings).
+**The three strikes against the runner.** Three strike films held the grounded table back:
+King Frog, Neo Grude and Frog. On retail's own steps each pass that parts the table from
+retail stands a few hblanks from a rung, King Frog's and Neo Grude's `715..719` frames on
+`0x2D1` and Frog's spark-burst passes, which stop short of the second blank.
+Set term by term against the retail runner's parts of the same passes on the recording's own
+steps (`retail-exec battle-cost --mode parts --steps`), the pose decodes land on the runner's
+to `.2` hblanks rms on all three films, pass for pass, so no cursor stands half a keyframe
+off. Run on its own ring, with no interrupts in it, the runner holds step `2` seven passes
+longer than Frog's recording, and from there its decodes alternate against the film's.
+
+One term stood on the wrong pass, the effect walker's. The census is taken behind a pass, so
+the price a pass pushes holds the last drawn frame's primitives, poses and parts, and the
+walker's branches were read at the push, a frame ahead of them; a spark burst caught up in
+the tail (`Pool::catch_up_master`) also counted its sweeps beside the frame's own, six where
+retail's `FUN_801E0080` sweeps `frame_skip` times once.
+`WorldToggles::battle_walker_census_frame` (`LEGAIA_BATTLE_WALKER_CENSUS_FRAME`) reads the
+walk off the census's frame at that frame's step, and the walker's rms against the runner
+falls from `2.6`, `3.9` and `2.4` hblanks to `.6`, `.1` and `.3` on Frog, Neo Grude and King
+Frog.
+
+With the walker and the grid held, the work stands within about two hblanks of the runner's
+and what is left is the interrupts' level, which is flat in a fight and differs between
+them: a quiet two-blank frame's entry runs `31` hblanks over the runner's parts on Frog, `34`
+on King Frog and `36` on Neo Grude, where the table holds one level for all three. The
+runner's own blank handler costs `5.9` hblanks on each of them, so the level is in what it
+leaves out. Grade `capture` (runner and recordings).
+
+Filmed plain with the grid's own walk and the walker on the census's frame, against the
+fitted leaves on one build:
+
+| Set | Films | Fitted | Grounded | Net | Past `.01` |
+|---|---:|---:|---:|---:|---|
+| Party arts | `22` | `.9886` | `.9953` | `+.148` | five up, none down |
+| Monster strikes | `65` | `.9942` | `.9947` | `+.030` | two up, King Frog `.937` to `.918` and Neo Grude `.951` to `.936` down |
+
+Frog's strike is up, `.995` to `.998`; every cue plays on both pricings, and a plain run's
+step agrees with retail's on `.993` of the arts' frames against `.984` and `.992` of the
+strikes' against `.988`. The table stays opt-in on the two strikes left. On the fitted leaves the walker's own frame is no gain: one pass of
+Noa's Chain that the early walker lifted over the `0x1FF` rung drops under it and the film
+falls `.998` to `.964`, so the toggle is off there and the grounded pricing always reads the
+census's frame.
+
+`WorldToggles::battle_burst_spawn_order` (`LEGAIA_BATTLE_BURST_SPAWN_ORDER=1`, off) is the
+other half of the catch-up: it seats a hit's spark burst where the anim tick does, trigger
+and burst ahead of the one walk that sweeps it, so the burst's draws come ahead of the
+walker's for the older masters. Under the grounded pricing it lifts the arts by `.004` with none down; on the fitted
+leaves it meets the same pass of Noa's Chain. It re-deals the stream, so it stays off.
 
 Three more fell before their counts were held. Noa's Chain (`.969`) read under retail by
 her weapon's two morph lanes and ran step `2` for fourteen passes retail ran on `3`; with
@@ -3574,6 +3603,47 @@ A CD wait is a third term, and on PCSX-Redux the largest. Guilty Cross's arms 1 
 `1632` to `1700` hblanks of CPU on PCSX-Redux (step `4`) and `646` to `660` on mednafen (step
 `3`), with the GPU near `540` on both. The arms play the cast's voice (`XA22`). What spends
 them is the clip's stop watch, below.
+
+<a id="the-consoles-clock"></a>
+
+**The console's clock.** `WorldToggles::battle_console_frame_cost`
+(`LEGAIA_BATTLE_CONSOLE_FRAME_COST=0` lowers it, on by default) prices a census-priced frame
+on the CPU a console's or Mednafen's timing names. The census's prices are PCSX-Redux's
+cycles, and the two machines part by routine, not by one factor
+([a Mednafen frame in the interpreter](../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)).
+`console_cost` holds each of the grounded table's terms on the console clock, with
+eighteen hblanks of interrupts a vertical blank; the pricing in force keeps its level and
+takes the frame's own ratio of the two tables (`console_cost::rescale`), and the grounded
+pricing reads the console table itself. On Mednafen's timing the clip's polls take `.22` of
+the frame and its entry is the larger of that and the drawn table's GPU wait
+(`WorldToggles::battle_mednafen_gpu_wait`). A console waits on its GPU too, but pricing the
+drawn table keeps a CPU copy of every mesh, so the play hosts leave that half off. The
+PCSX-Redux timing reads none of it.
+
+The case is the Evil Medallion's Rage string (`evil_medallion_rage_battle`), five bodies and
+two ghosts in view. Seated in the interpreter, its frames under two ghosts cost `745` to
+`757` hblanks on PCSX-Redux's clock with interrupts in, about `765` to `777` as a PCSX-Redux
+ring reads them, and the census prices them `767` to `775`: it counts retail's bodies and
+ghosts and prices them right, on the wrong machine. Mednafen's entries are `714` to `726`,
+on either side of the `0x2D1` rung. Over the string's
+`0x1E` the port runs `30` frames of `85` on step `4` to the recording's `30` of `86`, where the
+PCSX-Redux price runs `60` of `74`. On the steal (`player_steal_skeleton_pre`) the frames
+under the shouts price `469`, `443` and `437` where Mednafen reads `469`, `443` and `431`,
+and its three strikes span `248` vsyncs to Mednafen's `249`, where the PCSX-Redux price
+spans `240`.
+
+| `audio-pcm.py` row | PCSX-Redux's price | The console's clock |
+|---|---:|---:|
+| Rage, `cast_corr` / `cast_core_corr` | `.4228` / `.7129` | `.6147` / `.8132` |
+| Steal, `cast_corr` / `cast_core_corr` | `.8002` / `.6530` | `.6942` / `.6646` |
+
+Rage's entries ride the rung within two or three hblanks for a dozen passes, so its sound rows
+move with any hblank of the price: one pass on the other step reads `.97` on the second row.
+On the recordings' own steps Rage reads `.7466` / `.9769` and the steal `.8367` / `.8967`.
+The steal's whole-mix row falls with its passes nearer retail's: what parts it is its second
+shout, one vsync off the recording's and so out of phase with it, on the pass where the shout's commit
+costs Mednafen `484` to `496` hblanks and the port `430`: the polls the new clip opens
+inside its own pass, which the port charges from the pass after it. Grade `capture`.
 
 <a id="the-cd-stop-watch"></a>
 

@@ -126,14 +126,18 @@ CPU that runs a battle frame's work at `.67..1.12` of PCSX-Redux's price, arm by
 Theeder's band its steps are `3`, `1`, `1`, `2`, `2`, `3` where a console's table reads
 `2` throughout and PCSX-Redux's `4`, `3`, `3`, `4`, `4`, `4` (arms 5, 7, 8, 9, 12, 13).
 `CdTiming::Mednafen` (`LEGAIA_BATTLE_CD_TIMING=mednafen`) carries it, and a Mednafen
-capture's comparison child runs it: the summon bands a Mednafen recording covers end to
-end read that recording's steps (Theeder, Zenoir, Swordie: `MEDNAFEN_ARM_STEPS`), and every
-other frame prices as a console's, whose reading of the PCSX-Redux traces agrees with
-Mednafen's own per-arm steps on `.64` of their vsyncs against `.13` for PCSX-Redux's
-(`scripts/ci/cd-poll-steps.py --mednafen`). Mednafen's own `.22` read at PCSX-Redux's CPU
-scale agrees on `.49`: its cheaper CPU gives back about what its larger share takes, so
-the console's factor (`1 / .935`) stands nearer Mednafen's (`.86 / .78` on a heavy frame)
-than the share alone.
+capture's comparison child runs it. The summon bands a Mednafen recording covers end to
+end read that recording's steps (Theeder, Zenoir, Swordie: `MEDNAFEN_ARM_STEPS`). A frame
+priced from its own work runs on the console clock, under the polls at the `.22` share and
+behind the GPU's wait where the drawn table outlasts the CPU
+([the console's clock](../subsystems/battle-stage-camera.md#the-consoles-clock)).
+
+A frame priced off a PCSX-Redux table (an arm's step, the action-state table) keeps the
+console's factor. Read there, the tables agree with Mednafen's own per-arm steps on `.64` of
+their vsyncs against `.13` for PCSX-Redux's (`scripts/ci/cd-poll-steps.py --mednafen`), and
+at Mednafen's own `.22` on `.49`: its cheaper CPU gives back about what its larger share
+takes, so `1 / .935` stands nearer Mednafen's `.93 / .78` on PCSX-Redux's scale than the
+share alone.
 
 ## The GPU model against these rules
 
