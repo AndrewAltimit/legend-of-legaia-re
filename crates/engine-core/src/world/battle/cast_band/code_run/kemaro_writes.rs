@@ -50,6 +50,13 @@ impl World {
         let v = usize::from(victim);
         let depth = i32::from(self.battle.camera_frame_height);
         self.kemaro_spear_writes(phase, passed, victim, countdown, depth);
+        // The spear's records carry `+0x42 = 2`: object-effect row 1 clips
+        // them at a plane across `z`. Arm 9's pass stands the row as it seats
+        // them, everything up to `0x320` (`0x801F78C8..0x801F78F0`).
+        if phase == 9 && passed {
+            self.object_effect
+                .write(1, [-0x400, 0, 0, i16::MIN, SPEAR_CLIP_TOP]);
+        }
         if let Some(a) = creature.and_then(|c| self.actors.get_mut(c)) {
             match phase {
                 // The creature grows in from nothing: arm 4's seat leaves it
@@ -86,8 +93,12 @@ impl World {
                 // the leaving tick owes the rest of its pass's step.
                 13 if pass_word <= s << 5 => {
                     let ticks = 1 + if passed { rest } else { 0 };
-                    a.move_state.world_z =
-                        a.move_state.world_z.wrapping_add((s / 4 * ticks) as i16);
+                    let z = a.move_state.world_z.wrapping_add((s / 4 * ticks) as i16);
+                    a.move_state.world_z = z;
+                    // ... and the spear's clip rides ahead of it, `z - 0xE0`
+                    // (`0x801F7D74..0x801F7D78`).
+                    self.object_effect
+                        .write(1, [-0x400, 0, 0, i16::MIN, z.wrapping_sub(0xE0)]);
                 }
                 _ => {}
             }
@@ -200,6 +211,18 @@ impl World {
                 }
             }
             0x13 => {
+                // The pass halts the seven parts it kept handles on
+                // (`ori 0x8` into each of `0x801F92C4..0x801F92DC`,
+                // `0x801F8890..0x801F8938`): the cliff arm 7 stood up, the
+                // spear and arm 17's discs with the rest. None of them ends
+                // on its own program, and the Done band frames the stage.
+                if let Some(scene) = self.casting.active_summon.as_mut() {
+                    for part in &mut scene.parts {
+                        if part.tag.is_some_and(|t| HANDLE_RECORDS.contains(&t)) {
+                            part.finished = true;
+                        }
+                    }
+                }
                 let mut view = self.cast_view(victim);
                 view.staged_anim = 0;
                 view.anim_rate = 8;
@@ -254,8 +277,22 @@ impl World {
 /// (`0x801F92CC..0x801F92D4`, `sw v0` at `0x801F78A4..0x801F78C4`): the spear
 /// arms 13 to 17 walk down the victim's line.
 const SPEAR_RECORDS: [u32; 3] = [0x801F_8ED8, 0x801F_8F48, 0x801F_8FB8];
-/// The record arm 7 seats and keeps at `0x801F92C8` (`0x801F7500`).
+/// The top bound arm 9 stores on the spear's clip row (`sh 0x320,0x26`).
+const SPEAR_CLIP_TOP: i16 = 0x320;
+/// The record arm 7 seats and keeps at `0x801F92C8` (`0x801F7500`): the cliff.
 const ARM7_RECORD: u32 = 0x801F_8E88;
+/// The records behind the handle table `0x801F92C4`, in its order: stager arm
+/// 0's, arm 7's, the spear's three and arm 17's two discs (`sw v0,0x14(s0)` /
+/// `sw v0,0x18(s0)` at `0x801F8630` / `0x801F864C`).
+const HANDLE_RECORDS: [u32; 7] = [
+    0x801F_8C40,
+    ARM7_RECORD,
+    SPEAR_RECORDS[0],
+    SPEAR_RECORDS[1],
+    SPEAR_RECORDS[2],
+    0x801F_911C,
+    0x801F_9160,
+];
 
 impl World {
     /// The part writes PROT 0918's arms 13..17 make by handle, one module
