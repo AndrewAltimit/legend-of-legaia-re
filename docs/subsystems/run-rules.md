@@ -129,11 +129,18 @@ The in-engine randomizer reassigns game data from a seed string with no disc pat
 | Steals | both steal rolls (`Steal` and the spell steal) | the same, per monster |
 | Shops | `try_arm_field_shop` | each slot drawn from the sellable pool per scene, shop and slot, no repeats within a shop |
 | Chests and gifts | the field VM's give-item host | each item drawn from the sellable pool per scene and item |
+| Starting bag | the New Game | five random consumables in place of the disc's starting items (`--starting-items 5`) |
+| Casino prizes | the prize counters (`run_rules_prize_block`) | every counter's prizes shuffled together, each keeping its price and its unlock flag (`--casino shuffle`) |
+| Special attacks | the battle-entry swap | the special-attack table's powers shuffled among its populated records (`--move-power shuffle`) |
+| Elements | the battle-entry swap | the 8x8 affinity matrix's cells shuffled (`--element-affinity shuffle`) |
 | Starting gear | the New Game | Vahn's weapon and body armour drawn from the gear he can wear |
 
 The safety rules are the patcher's, read from the shared crate: the story bosses and the tutorial enemies (`monsters::PROTECTED_MONSTER_IDS`) keep their stats and never enter a random formation, the Gimard fight (`encounters::PROTECTED_FORMATION_IDS`) is never redrawn, scripted fights never pass the roll sites, a formation never exceeds `MAX_DISTINCT_SPECIES`, and a quest or key item (`items::ItemPools::keep`) never moves and never enters a pool - which is what keeps a randomized run completable. A pack's own fights keep the pack's monsters.
 
-A chest's dialogue still names the item the script names; the bag receives the randomized one. Arts commands are not randomized in the engine: the arts input is read both from the battle's art-animation bank and from the menu's arts table, and a remap has to move both (the patcher's `--arts` writes the disc records both are read from). The shuffle modes of the patcher need the whole disc at once and are not offered: each part is the patcher's `random` mode with order-independent site keys (`sites::site_rng`).
+A chest's dialogue still names the item the script names; the bag receives the randomized one. Arts commands are not randomized in the engine: the arts input is read both from the battle's art-animation bank and from the menu's arts table, and a remap has to move both (the patcher's `--arts` writes the disc records both are read from). Two kinds of part sit side by side:
+
+- **Whole tables.** The starting bag, the casino, the special attacks and the elements live in one table each, so the engine runs the patcher's own plan over it (`tables::plan_column`, `starting`). The same seed string deals the same result on a patched disc and in the port (`run_rules_patcher_parity`). These four start off when the randomizer is turned on, and a run saved before they existed plays on without them.
+- **Per site.** The other parts meet their sites one at a time, where the patcher's plans need the whole disc at once. Each is the patcher's `random` mode with order-independent site keys (`sites::site_rng`), so a seed names a different deal there.
 
 ## Boss Rush
 
@@ -156,17 +163,17 @@ Its rows sit on tabs (`setup::SetupTab`), switched with L1 / R1:
 | Party | the [party rules](#party-rules) |
 | Start | the [start rules](#the-start-of-the-run) |
 | NG+ | the save to carry from, then the seven keep switches while one is picked |
-| Random | on or off, then the seed and the seven parts (`Randomizer::parts`) while it is on |
+| Random | on or off, then the seed and the parts (`Randomizer::parts`) while it is on |
 
 Up / Down pick a row, Left / Right change it (the selected row shows the menu's gold arrows the same step either side of its value), Cross confirms, Square puts the tab on screen back to the original game's rules (`RulesSetup::reset_tab`), Start begins the run, Circle returns to the title. A list longer than the window scrolls, marked with the menu font's own list arrows (icons `0x67` / `0x68`). A help window says what the selected row does at its current value (`RulesSetup::help`), a summary line under it gives the run as the pause menu will (`Hard / NG+1 / Ironman / Seed RIM-0042`), and the key hint names the host's own bindings or the last pressed controller's buttons (`engine-screens` `run_rules::PromptKeys`, built from each host's `prompt_label`, the minigame captions' rule).
 
 Start on the original game's rules begins at once, so one confirm is still the retail New Game; any other rules open a confirm window first (*Begin with these rules?*, listing each rule that differs, `RulesSetup::confirm_lines`), sized to its content and centred over the rows as the game's choice windows are (`run_rules_screen::list_window_frame`). Cross on the New Game+ row opens the save list (`setup::SetupOverlay::Sources`): every readable save on either card port with its leader, the place it was written and its play time (the launcher's and the Continue screen's summary), and the help names the cycle it would start.
 
-A Boss Rush hides the rows it ignores: the keep switches (it seats its own party, so only the cycle's tougher foes carry) and the randomizer parts it never reads (`RulesSetup::BOSS_RUSH_PARTS`: drops and steals stay; its fights are scripted, it buys by name, opens no chest, fights the protected story bosses and re-seeds the party's gear). The run tab then lists its record (the best any save on the cards or the session holds) and its stages with their levels, the active pack's bosses after the retail eight, the stages on one three-column grid (each name left, its level right-aligned in its cell).
+A Boss Rush hides the rows it ignores: the keep switches (it seats its own party, so only the cycle's tougher foes carry) and the randomizer parts it never reads (`RulesSetup::BOSS_RUSH_PARTS`: drops, steals, special attacks and elements stay; its fights are scripted, it buys by name, opens no chest, fights the protected story bosses and re-seeds the party's gear). The run tab then lists its record (the best any save on the cards or the session holds) and its stages with their levels, the active pack's bosses after the retail eight, the stages on one three-column grid (each name left, its level right-aligned in its cell).
 
 Left / Right on the seed row rolls a readable seed; Cross opens the seed editor (`setup::SeedEditor`), a letter grid over the rows: the capitals, the dash and the digits, then *Del* and *Done*. Cross types the cell, Circle erases (and leaves an empty grid), Start takes the seed.
 
-A keyboard types into the same editor: the native window sends letters, digits and the dash to it while it is up (Backspace erases, Enter takes the seed, Escape drops the edit), and the page lays a text box over the editor's text line (`play_run_rules_seed_rect`), whose text the engine filters to the characters the font draws. An empty seed keeps the old one. The help line says what the disc patcher does not: a seed names a different shuffle there, since each engine part is drawn per site rather than over the whole disc.
+A keyboard types into the same editor: the native window sends letters, digits and the dash to it while it is up (Backspace erases, Enter takes the seed, Escape drops the edit), and the page lays a text box over the editor's text line (`play_run_rules_seed_rect`), whose text the engine filters to the characters the font draws. An empty seed keeps the old one. The help line says where the disc patcher differs: only the four whole-table parts deal the same from one seed.
 
 On the page a tap or click goes to the engine, which resolves it from the geometry it draws (`run_rules_screen::rules_menu_hit`, `engine-screens` `run_rules::setup_tap`, `play_run_rules_tap`): a tab, a row (the first tap selects it, a second acts as Cross), the left or right half of a value (a step back or forward), a window's choice, a seed cell; *Begin* and *Back* buttons sit under the canvas (`play_run_rules_button`).
 
@@ -193,10 +200,13 @@ Where each [disc patcher](../tooling/randomizer.md) option stands in the port. A
 | `--shiny-seru`, `--flee-exp`, `--equipment-drops` | session tweaks |
 | `--jewel-fix`, `--fortress-encounter-fix` | session tweaks |
 | `--approach-softlock-fix`, `--conkram-freeze-fix` | not applicable: the port cannot reach the defect |
-| `--starting-level`, `--starting-items`, the bag toggles, `--start-with`, `--all-warps` | missing, easy: New Game seeds |
-| `--spell-cost`, `--element-affinity`, `--move-power`, `--equip-bonus`, `--weapon-specialty` | missing, easy: whole-table planners with no disc layout in them |
-| `--casino`, `--equip-mask` | missing, medium: the planner is pure, its readers are spread |
-| `--arts`, `--arts-power`, `--super-art-power`, `--arts-ap-cost`, `--arts-ap-grant` | missing, hard: the command string, its menu row and the animation bank move together |
+| `--starting-level`, the bag toggles, `--all-warps` | run rules: the *Start* tab |
+| `--starting-items`, `--casino`, `--move-power`, `--element-affinity` | run rules: randomizer parts, the same deal from the same seed |
+| `--start-with` | missing: a list of any items has no row on a pad |
+| `--spell-cost` | missing, medium: the costs sit in the spell catalogue each host holds and in the menu's name table, and both have to move |
+| `--equip-bonus`, `--equip-mask` | missing, medium: the bonus table is parsed into several holders, the hosts' own among them |
+| `--weapon-specialty` | missing, medium: the arm cost sits in the compressed player battle files, read again at each battle load |
+| `--arts`, `--arts-power` (per art; *Arts power* scales them all), `--super-art-power`, `--arts-ap-cost`, `--arts-ap-grant` | missing, hard: the command string, its menu row and the animation bank move together |
 | `--doors`, `--door-coupling`, house doors | missing, hard: the safety check walks every scene's script on the disc |
 | `--encounter-scope`, the solo-strong pass | missing, hard: a foreign monster needs its battle assets and the whole disc's averages |
 | `--enemy-hp-bar`, `--enemy-ally`, `--seru-trade`, `--show-super-arts`, `--oscillating-ap` | missing, hard: each is a battle or menu mechanic of its own |
@@ -213,6 +223,7 @@ Where each [disc patcher](../tooling/randomizer.md) option stands in the port. A
 | `picks_are_stable_per_key_and_spread_across_keys`, `kept_items_and_the_empty_sentinel_never_move`, `bands_hold_and_protected_monsters_keep_their_stats`, `rerolls_keep_the_seat_count_the_species_cap_and_the_guard`, `priced_items_pool_and_named_free_ones_are_kept` | `randomizer` |
 | `the_menu_keeps_each_label_in_its_window`, `the_tabs_fill_the_window_without_touching`, `hidden_rows_are_marked_with_the_list_arrows`, `taps_land_where_the_screen_draws`, `the_seed_grid_covers_the_rows_under_it`, `one_heading_is_a_title_plaque`, `the_value_arrows_sit_the_same_step_either_side_of_the_value`, `fact_lines_share_one_grid`, `the_confirm_is_sized_to_its_content_and_centred` (`run_rules_screen`); `each_goods_count_fills_the_window_without_overlap` (`menu::screens::equipment`), `the_status_pages_hold_every_goods_count` (`status_screen`) | `engine-ui` |
 | `the_setup_screen_lists_the_rows_and_the_run`, `the_difficulty_tab_lists_its_scales_and_the_tweaks_on_top`, `a_boss_rush_fills_the_run_tab_with_its_stages_and_record`, `the_confirm_and_the_save_list_are_windows_over_the_rows`, `the_hint_names_the_hosts_keys` (`run_rules`) | `engine-screens` |
+| `the_battle_tables_and_the_casino_match_a_patched_disc`, `the_start_rules_match_a_patched_disc` (disc-gated, `tests/run_rules_patcher_parity.rs`) | `parity` |
 | `the_rules_screen_draws_nothing_until_opened` (`play_run_rules`) | `web-play` |
 | `erasing_a_save_frees_its_block` (`emu`) | `save` |
 | `ironman_keeps_one_save_and_a_wipe_erases_it` (`card_write`); `every_count_equips_saves_and_gives_back`, `a_card_block_carries_every_count`, `an_extra_accessory_follows_its_copy_in_the_bag`, `new_game_plus_between_counts_loses_nothing`, `scripts_reach_the_slots_the_run_has`, `a_full_stack_keeps_a_closed_slots_item` (`tests/accessory_slots.rs`) | `engine-menu-runtime` |

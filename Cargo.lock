@@ -3090,6 +3090,7 @@ dependencies = [
  "legaia-engine-minigames",
  "legaia-engine-mode",
  "legaia-engine-motion-vm",
+ "legaia-engine-run-rules",
  "legaia-engine-save-state",
  "legaia-engine-scene",
  "legaia-engine-scene-host",

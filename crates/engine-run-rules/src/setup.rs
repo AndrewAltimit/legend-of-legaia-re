@@ -397,11 +397,12 @@ impl RulesSetup {
         self.cursors[self.tab.index()] = c;
     }
 
-    /// The randomizer parts a Boss Rush reads: drops and steals. Its fights
+    /// The randomizer parts a Boss Rush reads: drops, steals, the special
+    /// attacks and the elements. Its fights
     /// are scripted (no encounter roll), it buys by name (no shop), opens
     /// no chest, seats the story bosses (whose stats the randomizer never
     /// moves) and re-seeds the party's gear.
-    pub const BOSS_RUSH_PARTS: [usize; 2] = [1, 2];
+    pub const BOSS_RUSH_PARTS: [usize; 4] = [1, 2, 9, 10];
 
     /// The rows of `tab`: the carry rows show while New Game+ is on, the
     /// seed and the parts while the randomizer is, the knobs under the
@@ -434,7 +435,7 @@ impl RulesSetup {
                     if rush {
                         rows.extend(Self::BOSS_RUSH_PARTS.map(SetupRow::Part));
                     } else {
-                        rows.extend((0..7).map(SetupRow::Part));
+                        rows.extend((0..Randomizer::PARTS).map(SetupRow::Part));
                     }
                 }
                 rows
@@ -671,7 +672,7 @@ impl RulesSetup {
                                      with no disc patch."
                 .into(),
             SetupRow::Seed => "Confirm types a seed; Left/Right rolls one. The disc \
-                               patcher reads seeds its own way."
+                               patcher deals only the last four parts the same."
                 .into(),
             SetupRow::Part(i) => match i {
                 0 => "Random fights draw from the area's own monsters.",
@@ -680,7 +681,11 @@ impl RulesSetup {
                 3 => "Each shop sells a different stock.",
                 4 => "Chests and gifts hold different items; key items stay.",
                 5 => "Monster stats move within 0.8x to 1.25x; bosses keep theirs.",
-                _ => "Vahn starts in different gear he can wear.",
+                6 => "Vahn starts in different gear he can wear.",
+                7 => "Five random consumables in place of the Healing Leaves.",
+                8 => "The casino counters trade their prizes; each keeps its price and unlock.",
+                9 => "Enemy specials and Seru magic trade their power; the moves look the same.",
+                _ => "Which element is strong or weak against which is reshuffled.",
             }
             .into(),
             SetupRow::Start => "Begin the run.".into(),
@@ -1322,7 +1327,7 @@ mod tests {
         assert_eq!(s.row_list().len(), 8);
         go_to(&mut s, SetupTab::Randomizer, SetupRow::Randomizer);
         press(&mut s, |i| i.right = true);
-        assert_eq!(s.row_list().len(), 9);
+        assert_eq!(s.row_list().len(), 2 + Randomizer::PARTS);
         go_to(&mut s, SetupTab::Run, SetupRow::Mode);
         press(&mut s, |i| i.right = true);
         assert_eq!(s.rules.mode, RunMode::BossRush);
@@ -1333,7 +1338,9 @@ mod tests {
                 SetupRow::Randomizer,
                 SetupRow::Seed,
                 SetupRow::Part(1),
-                SetupRow::Part(2)
+                SetupRow::Part(2),
+                SetupRow::Part(9),
+                SetupRow::Part(10),
             ]
         );
     }

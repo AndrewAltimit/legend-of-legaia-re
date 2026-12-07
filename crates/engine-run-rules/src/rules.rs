@@ -767,6 +767,16 @@ pub struct Randomizer {
     pub monster_stats: bool,
     #[serde(default = "yes")]
     pub starting_equipment: bool,
+    /// The parts below came later and start off: a run saved without them
+    /// plays on without them.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub starting_items: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub casino: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub move_power: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub element_affinity: bool,
 }
 
 fn yes() -> bool {
@@ -774,7 +784,8 @@ fn yes() -> bool {
 }
 
 impl Randomizer {
-    /// Every part on, from `seed`.
+    /// The standard parts on, from `seed`: every one but the starting bag,
+    /// the casino, the special attacks and the elements, which are opted into.
     pub fn all(seed: impl Into<String>) -> Self {
         Self {
             seed: seed.into(),
@@ -785,6 +796,10 @@ impl Randomizer {
             chests: true,
             monster_stats: true,
             starting_equipment: true,
+            starting_items: false,
+            casino: false,
+            move_power: false,
+            element_affinity: false,
         }
     }
 
@@ -796,7 +811,7 @@ impl Randomizer {
     pub const STARTING_ITEMS: usize = 5;
 
     /// Each part as `(label, on)`, in the order a host lists them.
-    pub fn parts(&self) -> [(&'static str, bool); 7] {
+    pub fn parts(&self) -> [(&'static str, bool); Self::PARTS] {
         [
             ("Encounters", self.encounters),
             ("Drops", self.drops),
@@ -805,6 +820,10 @@ impl Randomizer {
             ("Chests and gifts", self.chests),
             ("Monster stats", self.monster_stats),
             ("Starting gear", self.starting_equipment),
+            ("Starting bag", self.starting_items),
+            ("Casino prizes", self.casino),
+            ("Special attacks", self.move_power),
+            ("Elements", self.element_affinity),
         ]
     }
 
@@ -817,7 +836,11 @@ impl Randomizer {
             3 => &mut self.shops,
             4 => &mut self.chests,
             5 => &mut self.monster_stats,
-            _ => &mut self.starting_equipment,
+            6 => &mut self.starting_equipment,
+            7 => &mut self.starting_items,
+            8 => &mut self.casino,
+            9 => &mut self.move_power,
+            _ => &mut self.element_affinity,
         };
         *f = !*f;
     }
@@ -1156,6 +1179,9 @@ mod tests {
         let json = serde_json::to_string(&r).unwrap();
         assert!(json.ends_with(r#""start":{"level":10}}"#), "{json}");
         assert_eq!(serde_json::from_str::<RunRules>(&json).unwrap(), r);
+        // A run saved before the later randomizer parts keeps them off.
+        let old: Randomizer = serde_json::from_str(r#"{"seed":"x"}"#).unwrap();
+        assert!(!(old.starting_items || old.casino || old.move_power || old.element_affinity));
     }
 
     /// A save written before the randomizer's parts or the carry set

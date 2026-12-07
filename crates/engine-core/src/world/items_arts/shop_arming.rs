@@ -192,7 +192,7 @@ impl World {
             return false;
         }
         let block_idx = instr.get(2).copied().unwrap_or(0) as usize;
-        let Some(block) = self.shops.prize_blocks.get(block_idx).cloned() else {
+        let Some(block) = self.run_rules_prize_block(block_idx) else {
             return false;
         };
         // Retail state 0: `FUN_8003CE08(8)` on entry.

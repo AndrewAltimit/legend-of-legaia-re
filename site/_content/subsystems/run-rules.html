@@ -184,8 +184,14 @@
       <tr><td>Shops</td><td>Each slot drawn from the sellable pool per scene, shop and slot.</td></tr>
       <tr><td>Chests and gifts</td><td>Each item drawn from the sellable pool per scene and item.</td></tr>
       <tr><td>Starting gear</td><td>Vahn's weapon and armour drawn from what he can wear.</td></tr>
+      <tr><td>Starting bag</td><td>Five random consumables in place of the Healing Leaves.</td></tr>
+      <tr><td>Casino prizes</td><td>Every counter's prizes shuffled together, each keeping its price and its unlock.</td></tr>
+      <tr><td>Special attacks</td><td>Enemy specials and Seru magic trade their power.</td></tr>
+      <tr><td>Elements</td><td>The table of which element beats which, shuffled.</td></tr>
     </tbody>
   </table>
+  <h3 id="randomizer-same-seed">Where a seed deals the same as the patcher</h3>
+  <p>The last four parts live in one table each, so the engine runs the disc patcher's own plan over it: the same seed string deals the same result on a patched disc and in the port. They start off when the randomizer is turned on. The other parts meet their sites one at a time, so a seed names a different deal there.</p>
   <h3 id="randomizer-safety">The safety rules keep a run completable</h3>
   <p>The safety rules are the patcher's own, from the shared crate:</p>
   <ul class="bullets">
@@ -222,7 +228,7 @@
       <tr><td>Party</td><td>the <a href="#party-rules">party rules</a></td></tr>
       <tr><td>Start</td><td>the <a href="#the-start-of-the-run">start rules</a></td></tr>
       <tr><td>NG+</td><td>the save to carry from and the seven keep switches</td></tr>
-      <tr><td>Random</td><td>on or off, the seed and the seven parts</td></tr>
+      <tr><td>Random</td><td>on or off, the seed and the parts</td></tr>
     </tbody>
   </table>
   <h3 id="rules-screen-controls">Controls</h3>
@@ -238,7 +244,7 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>The seed.</strong> Left and Right on the seed roll a readable one; Cross opens a letter grid to type one, and a keyboard types into it too (on the page, through a text box laid over the grid's text line). A seed names a different shuffle on the disc patcher, and the help line says so.</li>
+    <li><strong>The seed.</strong> Left and Right on the seed roll a readable one; Cross opens a letter grid to type one, and a keyboard types into it too (on the page, through a text box laid over the grid's text line). Only the four whole-table parts deal the same as the disc patcher, and the help line says so.</li>
     <li><strong>Touch.</strong> On a touch screen a tap picks a tab, selects a row (a second tap acts on it), or steps a value through the arrows beside it, and Begin and Back buttons sit under the picture.</li>
   </ul>
   <h3 id="rules-screen-rows">What the rows tell the player</h3>
@@ -272,13 +278,13 @@
   <table>
     <thead><tr><th>Patcher option</th><th>In the port</th></tr></thead>
     <tbody>
-      <tr><td>Encounters, drops, steals, shops, chests, monster stats</td><td>the randomizer's parts</td></tr>
+      <tr><td>Encounters, drops, steals, shops, chests, monster stats, starting items, casino, move power, affinity</td><td>the randomizer's parts</td></tr>
       <tr><td>Enemy strength, EXP, gold, attack count</td><td>the difficulty's scales, and <a href="gameplay-tweaks.html">gameplay tweaks</a></td></tr>
       <tr><td>Seru catch rate, Spirit AP, AP from damage</td><td>party rules, and gameplay tweaks</td></tr>
       <tr><td>Starting level, bag items, all warps</td><td>the Start tab</td></tr>
       <tr><td>Shiny Seru, run-away EXP, equipment drops, jewel and Fortress fixes</td><td>gameplay tweaks</td></tr>
       <tr><td>Approach and Conkram freeze fixes</td><td>not needed: the port cannot reach the defect</td></tr>
-      <tr><td>Starting level, items and warps; spell costs, affinity, move power, equipment bonuses, weapon specialty, casino, equip owners</td><td>not carried over yet</td></tr>
+      <tr><td>Spell costs, equipment bonuses and owners, weapon specialty</td><td>not carried over yet</td></tr>
       <tr><td>Arts combos, power and AP; doors; wider encounter pools; enemy HP bars, ally, Seru trading, oscillating AP</td><td>not carried over: each needs a mechanic or a whole-disc check of its own</td></tr>
       <tr><td>Cut content, custom items, the Delilas and Super Arts packs, single-record edits</td><td>disc content: an <a href="expansion-modes.html">expansion pack</a> is the port's form</td></tr>
     </tbody>

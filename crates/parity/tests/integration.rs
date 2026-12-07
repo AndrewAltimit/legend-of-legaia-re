@@ -69,6 +69,7 @@ mod point_card_strike_real;
 mod prologue_sepia_retail_capture;
 mod real_saves;
 mod retail_frame_oracles;
+mod run_rules_patcher_parity;
 mod s4_warp_endstate_oracle;
 mod scene_entry_bgm;
 mod scene_prescript_consumer_census_disc;

@@ -363,7 +363,7 @@ fn the_runs_ap_amounts_read_over_the_tweaks() {
 /// Rush, which supplies its own party, ignores them.
 #[test]
 fn the_start_rules_seed_the_bag_and_the_warps() {
-    use legaia_randomizer::starting::{DOOR_OF_WIND_ID, SPEED_CHAIN_ID};
+    use legaia_randomizer::starting::{DOOR_OF_WIND_ID, SPEED_CHAIN_ID, STARTING_ITEM_POOL};
     let inv = legaia_game_tables::new_game::StartingInventory::from_items(vec![(0x77, 5)]);
     let start = |r: RunRules| {
         let mut w = one_member_world();
@@ -393,6 +393,18 @@ fn the_start_rules_seed_the_bag_and_the_warps() {
         [(0x77, 5), (DOOR_OF_WIND_ID, 10), (SPEED_CHAIN_ID, 2)]
     );
     assert_eq!(warps(&w), [0x7F, 0xF7, 0xFF, 0xF8]);
+    // The randomizer's bag stands in for the Healing Leaves, not the extras.
+    let mut z = Randomizer::all("legaia");
+    z.starting_items = true;
+    r.randomizer = Some(z);
+    let w = start(r.clone());
+    let got = bag(&w);
+    assert_eq!(got.len(), 7);
+    assert!(
+        got.iter()
+            .all(|(id, _)| { STARTING_ITEM_POOL.contains(id) || *id == SPEED_CHAIN_ID })
+    );
+    assert_eq!(got, bag(&start(r.clone())), "a function of the seed");
     r.mode = RunMode::BossRush;
     assert_eq!(bag(&start(r)), [(0x77, 5)]);
 }

@@ -93,6 +93,9 @@ pub struct RunRulesState {
     pending_carry: Option<NgPlusSnapshot>,
     /// The randomizer's item populations, built from the disc once.
     pools: Option<Arc<ItemPools>>,
+    /// The disc's battle tables while a fight plays under redealt ones.
+    disc_affinity: Option<legaia_game_tables::element_affinity::ElementAffinity>,
+    disc_move_power: Option<legaia_engine_battle::move_power::MovePowerCatalog>,
     /// Catalog entries a fight's randomized swap replaced.
     shadowed: Vec<(u16, Option<MonsterDef>)>,
     /// The fight's randomized steals.
@@ -402,6 +405,8 @@ impl World {
     /// [`World::begin_new_game`]; the New Game+ carry waits for
     /// [`Self::finish_run_new_game`].
     pub(crate) fn begin_run_new_game(&mut self) {
+        // A New Game out of a fight leaves the disc's tables behind.
+        self.run_rules_end_battle();
         let staged = self.run_rules.staged.take().unwrap_or_default();
         let record = std::mem::take(&mut self.run_rules.record);
         let pools = self.run_rules.pools.take();
@@ -485,17 +490,32 @@ impl World {
     }
 
     /// The New Game's bag and warps under the run's start rules: the
-    /// convenience items on top of the disc's own starting bag, and the
-    /// visited-towns word
+    /// convenience items on top of the disc's own starting bag, the
+    /// randomizer's consumables in place of it, and the visited-towns word
     /// Door of Wind reads (`0x8008575C`) with every town marked. Ids, order
     /// and draw are the patcher's (`legaia_randomizer::starting`).
     fn seed_run_start(&mut self) {
-        use legaia_randomizer::starting::forced_items;
+        use legaia_randomizer::starting::{
+            STARTING_ITEM_POOL, forced_items, plan_random_items_capped,
+        };
         let rules = self.run_rules.rules.clone();
         if rules.mode != legaia_engine_run_rules::rules::RunMode::Story {
             return;
         }
         let forced = forced_items(&rules.start.seed_options(0));
+        if let Some(r) = rules.randomizer.as_ref().filter(|r| r.starting_items) {
+            let taken: Vec<u8> = forced.iter().map(|&(id, _)| id).collect();
+            let n = legaia_engine_run_rules::rules::Randomizer::STARTING_ITEMS;
+            let drawn =
+                plan_random_items_capped(r.seed_value(), n, &taken, STARTING_ITEM_POOL.len());
+            // A New Game+ keeps the bag it carried.
+            if !rules.ng_plus.is_some_and(|n| n.carry.items) {
+                self.party.inventory.clear();
+            }
+            for (id, count) in drawn {
+                let _ = self.party.inventory.add(id, count);
+            }
+        }
         for (id, count) in forced {
             let _ = self.party.inventory.add(id, count);
         }
@@ -728,10 +748,18 @@ impl World {
         let Some(r) = self.run_randomizer().cloned() else {
             return;
         };
+        let seed = r.seed_value();
+        // The redealt battle tables stand in for the disc's until the fight
+        // ends ([`Self::run_rules_end_battle`]).
+        if let Some(a) = self.run_redealt_affinity() {
+            self.run_rules.disc_affinity = self.tables.element_affinity.replace(a);
+        }
+        if let Some(t) = self.run_redealt_move_power() {
+            self.run_rules.disc_move_power = self.tables.move_power.replace(t);
+        }
         if !(r.monster_stats || r.drops || r.steals) {
             return;
         }
-        let seed = r.seed_value();
         let pools = self.run_item_pools();
         let pack_swapped: Vec<u16> = self.expansion.battle.shadowed.iter().map(|s| s.0).collect();
         let mut ids: Vec<u16> = formation.slots.iter().map(|s| s.monster_id).collect();
@@ -804,8 +832,78 @@ impl World {
         }
     }
 
-    /// Put back the catalog entries the randomizer swapped for a fight.
+    /// The element matrix a fight plays under with the randomizer's elements
+    /// part on: the patcher's shuffle of the disc's cells, so one seed gives
+    /// both the same game. `None` without the part or the disc's table.
+    pub fn run_redealt_affinity(
+        &self,
+    ) -> Option<legaia_game_tables::element_affinity::ElementAffinity> {
+        let r = self.run_randomizer().filter(|r| r.element_affinity)?;
+        let mut aff = self.tables.element_affinity.clone()?;
+        let cells = aff.matrix.as_flattened_mut();
+        let plan = legaia_randomizer::tables::plan_column(
+            cells,
+            r.seed_value(),
+            legaia_randomizer::drops::DropMode::Shuffle,
+        );
+        cells.copy_from_slice(&plan);
+        Some(aff)
+    }
+
+    /// The special-attack table with its powers traded, the same way.
+    pub fn run_redealt_move_power(
+        &self,
+    ) -> Option<legaia_engine_battle::move_power::MovePowerCatalog> {
+        let r = self.run_randomizer().filter(|r| r.move_power)?;
+        let t = self.tables.move_power.clone()?;
+        let plan = legaia_randomizer::tables::plan_column(
+            &t.powers(),
+            r.seed_value(),
+            legaia_randomizer::drops::DropMode::Shuffle,
+        );
+        Some(t.with_powers(&plan))
+    }
+
+    /// Casino counter `block`'s prizes: the disc's, or under the randomizer
+    /// the patcher's shuffle of every counter's, each prize keeping its price
+    /// and its unlock and each counter its count.
+    pub fn run_rules_prize_block(
+        &self,
+        block: usize,
+    ) -> Option<Vec<legaia_engine_minigames::prize_exchange::PrizeRecord>> {
+        let blocks = &self.shops.prize_blocks;
+        let mut out = blocks.get(block)?.clone();
+        let Some(r) = self.run_randomizer().filter(|r| r.casino) else {
+            return Some(out);
+        };
+        // A counter's list is its leading run of records with an item.
+        let active = |b: &[legaia_engine_minigames::prize_exchange::PrizeRecord]| {
+            b.iter().take_while(|p| p.item_id != 0).count()
+        };
+        let pool: Vec<_> = blocks
+            .iter()
+            .flat_map(|b| b[..active(b)].iter().copied())
+            .collect();
+        let plan = legaia_randomizer::tables::plan_column(
+            &pool,
+            r.seed_value(),
+            legaia_randomizer::drops::DropMode::Shuffle,
+        );
+        let first: usize = blocks[..block].iter().map(|b| active(b)).sum();
+        let n = active(&out);
+        out[..n].copy_from_slice(&plan[first..first + n]);
+        Some(out)
+    }
+
+    /// Put back the catalog entries and battle tables the randomizer swapped
+    /// for a fight.
     pub(in crate::world) fn run_rules_end_battle(&mut self) {
+        if let Some(a) = self.run_rules.disc_affinity.take() {
+            self.tables.element_affinity = Some(a);
+        }
+        if let Some(t) = self.run_rules.disc_move_power.take() {
+            self.tables.move_power = Some(t);
+        }
         for (id, old) in std::mem::take(&mut self.run_rules.shadowed)
             .into_iter()
             .rev()
@@ -1059,6 +1157,7 @@ impl World {
     /// Restore a loaded save's run block (`None`: it carries none, so the
     /// run is retail).
     pub fn run_rules_load_block(&mut self, block: Option<&[u8]>) {
+        self.run_rules_end_battle();
         let s = block.and_then(RunSave::decode).unwrap_or_default();
         let pools = self.run_rules.pools.take();
         self.run_rules = RunRulesState {
