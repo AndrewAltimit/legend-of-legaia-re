@@ -164,6 +164,7 @@ impl World {
         self.field_ctx = FieldCtx::default();
         self.field_vm.system_pass_open = true;
         self.field_vm.system_install_pass = true;
+        self.field_vm.load_slice_queues = None;
     }
 
     /// Load one event-script record into the field VM, skipping the leading

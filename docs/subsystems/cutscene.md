@@ -1082,6 +1082,13 @@ with the install slice, ahead of the record contexts
 (`World::step_install_slice_ahead_of_records`, all three field-run arms); the tick's own system
 pass then runs as the script's second.
 
+Where the load is held (the retail-faithful mode), the slice runs inside the hold instead, and the
+first tick runs only the second pass (`World::run_install_slice_in_load`). The field init's poller
+loop (`0x801D72D4..0x801D7320`) reads the track the slice named and then the side-band bank, `55`
+vsyncs each, so the new scene's music opens `55` vsyncs ahead of its first frame, under the last of
+the black. The slice's cues, camera words and effects wait for that frame, since nothing drains
+them in game mode `2`.
+
 The order is visible in `town01`. `P1[0]` sets the walking tile window `46 24 F6 FA 08 0E`
 (`(-10, -6, 8, 14)`), and the opening record `P2[3]` then sets `46 24 EF F3 0A 1F`
 (`(-17, -13, 10, 31)`), the window the `rim_elm_zoom_intro` capture holds through the

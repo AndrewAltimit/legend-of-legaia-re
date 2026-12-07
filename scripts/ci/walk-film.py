@@ -281,14 +281,16 @@ def report_music(out, window=90):
     # What the field init does inside its load - the word and the side-band
     # request its entry slice stores, the poller's pairs parting and
     # levelling, an entry's pause of the source it is about to close - is on
-    # screen as one black hold: those edges are not paired,
-    # and neither is the word the engine's entry stores as its hold ends.
+    # screen as one black hold: those edges are not paired on either side.
+    # The engine's load can end a few vsyncs off retail's, so its side of the
+    # rule runs past retail's last load vsync.
     # The source's close, the attach and the first key are heard, and are.
     in_load = set(loads)
     internal = ("word", "swap", "side", "ack", "stop")
     retail = [e for e in retail if not (e[0] in internal and e[1] in in_load)]
     engine = [e for e in engine
-              if not (e[0] in internal and any(abs(e[1] - v) <= 12 for v in (loads[-1:] or [])))]
+              if not (e[0] in internal
+                      and (e[1] in in_load or any(abs(e[1] - v) <= 12 for v in (loads[-1:] or []))))]
     used, n_pair, n_miss, rows = set(), 0, 0, []
     print(f"music: retail {len(retail)} edges, engine {len(engine)}")
     for kind, v, val in retail:

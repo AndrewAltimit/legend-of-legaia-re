@@ -291,20 +291,42 @@ pub const DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS: u16 = 1;
 /// step, holds `242`.
 pub const DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS: u16 = 2;
 
-/// Vsyncs the init's poll loop (`0x801D72D4..0x801D731C`) runs past its
-/// floor when the door does not keep the music, the first mode-`3` vsync
-/// included: two reads of `0x34800` bytes at the drive's rate, the scene's
-/// track (stage 2's `FUN_8001FC00`, `0x80024678`) and then its side-band
-/// bank (`0x800249E4` / `0x80024A0C`), whatever the entries' own sizes. A
-/// per-vsync film of the poller's stage words (`gp+0x744`, `gp+0x748`) and
-/// the driver's sectors left (`gp+0x968`) reads `104` sectors left at the
-/// first poll and `110` vsyncs to mode `3` on `juui1` -> `rugi`.
-pub const DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS: u16 = 110;
+/// Vsyncs the init's poll loop (`0x801D72D4..0x801D731C`) spends on the
+/// scene's track when the door does not keep the music: stage 2's
+/// `FUN_8001FC00` (`0x80024678`) reads `0x34800` bytes at the drive's rate,
+/// whatever the entry's own size, and stage 6 attaches it. `korout` -> `kor`
+/// on PCSX-Redux closes the old source on vsync `235`, plays the new track on
+/// `291` and stores mode `3` on `346`.
+pub const DOOR_FIELD_INIT_TRACK_READ_VSYNCS: u16 = 55;
+
+/// Vsyncs the same loop spends on the scene's side-band bank (`0x800249E4` /
+/// `0x80024A0C`), the last read of the init, the first mode-`3` vsync
+/// included: another `0x34800` bytes. `korout` -> `kor`, `koin2` -> `kor`,
+/// `map01` -> `town01` and `map01` -> `vozz` all settle the track pair `55`
+/// vsyncs ahead of mode `3`.
+pub const DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS: u16 = 55;
+
+/// What the poll loop runs past the floor when the door does not keep the
+/// music, the first mode-`3` vsync included: the track's read, then the
+/// side-band bank's. A per-vsync film of the poller's stage words
+/// (`gp+0x744`, `gp+0x748`) and the driver's sectors left (`gp+0x968`) reads
+/// `104` sectors left at the first poll and `110` vsyncs to mode `3` on
+/// `juui1` -> `rugi`.
+pub const DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS: u16 =
+    DOOR_FIELD_INIT_TRACK_READ_VSYNCS + DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS;
 
 /// [`DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS`] for a door that keeps the music:
 /// the poller latches the track word without a read (`0x80024518..0x8002456C`)
 /// and reads only the side-band bank. `map03` -> `son` reads it in `55`.
-pub const DOOR_FIELD_INIT_KEPT_POLL_VSYNCS: u16 = 55;
+pub const DOOR_FIELD_INIT_KEPT_POLL_VSYNCS: u16 = DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS;
+
+/// Whether a field init with `hold` vsyncs of its load left has settled its
+/// track: only the side-band bank's read is still to come
+/// ([`DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS`]), so the entry script's install
+/// slice has run and the track it named is attached.
+pub fn field_init_track_settled(hold: u16) -> bool {
+    hold < DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS
+}
 
 /// Vsyncs from a door's mode-`2` start to the end of the init's reads that
 /// come before its floor test when the destination streams a pack: the

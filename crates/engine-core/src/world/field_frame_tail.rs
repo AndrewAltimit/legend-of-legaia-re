@@ -105,6 +105,11 @@ impl World {
     /// Seru-magic summon, the battle move-FX, and the field op-`0x34` sub-3
     /// effects. Each self-gates to a no-op when nothing is live.
     pub fn tick_effect_scene_graphs(&mut self) {
+        // An effect the install slice staged inside a held load takes its
+        // first step with the field's first frame.
+        if self.field_vm.load_slice_queues.is_some() {
+            return;
+        }
         self.tick_summon(EFFECT_SCENE_GRAPH_STEP);
         self.tick_move_fx(EFFECT_SCENE_GRAPH_STEP);
         self.tick_field_fx(EFFECT_SCENE_GRAPH_STEP);

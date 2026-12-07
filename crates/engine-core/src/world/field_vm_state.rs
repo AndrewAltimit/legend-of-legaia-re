@@ -3,6 +3,23 @@
 //! One subsystem's state, held as a unit on the composite [`World`].
 //! Fields keep their retail provenance notes.
 
+/// The producer queues of an install slice that ran inside a held load,
+/// parked until the first field frame: retail's field init is one blocking
+/// call, so nothing drains the cue ring, applies a camera word or starts a
+/// voice line until mode `3` runs a frame.
+#[derive(Debug, Default)]
+pub(crate) struct LoadSliceQueues {
+    /// Every field event but the BGM words, which the init's own poller loop
+    /// answers inside the load.
+    pub events: Vec<legaia_engine_field::field_events::FieldEvent>,
+    /// The cue ring's producer calls.
+    pub ring_ops: Vec<crate::world::SfxRingOp>,
+    /// CD-XA one-shots.
+    pub xa_cues: Vec<legaia_engine_system::sound_state::XaVoiceClip>,
+    /// Camera-zone requests.
+    pub zone_requests: Vec<legaia_engine_field::camera::CameraZoneRequest>,
+}
+
 /// Field-VM execution state beyond the main context: per-record channels, helper contexts, spawn requests, the op-0x49 submode block / screen, eased moves and the entry / free-roam latches.
 #[derive(Debug)]
 pub struct FieldVmState {
@@ -280,6 +297,11 @@ pub struct FieldVmState {
     /// (`World::step_field_frame_slice`). Ended by that slice or by the
     /// scene entry's own pre-run.
     pub system_install_pass: bool,
+    /// What an install slice run inside a held load queued for the first
+    /// field frame, and the mark that it ran
+    /// ([`crate::world::World::run_install_slice_in_load`]). `None` outside
+    /// such a load.
+    pub(crate) load_slice_queues: Option<Box<LoadSliceQueues>>,
     /// The script-counter **slot table** at `0x801C6460` (signed halfwords).
     ///
     /// Written by field-VM `4C CA` (set), `4C CB` (add) and `4C CC`
@@ -350,6 +372,7 @@ impl FieldVmState {
             pending_record_spawns: Vec::new(),
             system_pass_open: true,
             system_install_pass: false,
+            load_slice_queues: None,
             slot_table: [0; 256],
             player_field_42: 0,
         }

@@ -366,6 +366,17 @@ impl SceneHost {
                 .display_frame_step
                 .clamp(1, u16::from(u8::MAX));
             self.world.field_init_hold = self.world.field_init_hold.saturating_sub(dt);
+            // The entry script's install slice runs inside the init, and the
+            // track it starts is read and attached ahead of the side-band
+            // bank's read: the new scene's music plays under the last of the
+            // black. The credits chain's init polls no track.
+            if self.world.field_init_hold_opens_frame
+                && legaia_engine_system::mode_entry_init::field_init_track_settled(
+                    self.world.field_init_hold,
+                )
+            {
+                self.world.run_install_slice_in_load();
+            }
             if self.world.field_init_hold == 0
                 && std::mem::take(&mut self.world.field_init_hold_opens_frame)
             {
@@ -373,6 +384,7 @@ impl SceneHost {
             }
             return Ok(SceneTickEvent::Stepped);
         }
+        self.world.release_load_slice_queues();
         let was_battle = matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Battle);
         // The pass the previous tick opened closes on the census of the frame
         // it drew: the tick, then its frame tail, then the draw. Retail prices

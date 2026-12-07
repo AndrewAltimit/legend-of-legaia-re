@@ -1820,6 +1820,53 @@ impl World {
         true
     }
 
+    /// Run the install slice inside a held field load, where retail runs it:
+    /// `FUN_801D6704` calls the MAN loader (whose `FUN_8003AB2C` runs the
+    /// slice) ahead of its poller loop (`0x801D72D4..0x801D7320`), so a start
+    /// the slice makes is loaded and sounding while the screen is still
+    /// black. The host calls this on the hold tick the track's read ends
+    /// ([`legaia_engine_system::mode_entry_init::field_init_track_settled`]),
+    /// which is when the start is first heard; nothing the slice writes is
+    /// read by anything before that.
+    ///
+    /// Everything but the BGM words waits for the first field frame
+    /// ([`Self::release_load_slice_queues`]): the hosts step their cue ring,
+    /// camera and effects on every tick, a hold's included, and retail steps
+    /// none of them in mode `2`. Returns whether the slice ran; one that did
+    /// leaves the first tick only the script's second pass.
+    ///
+    /// PORT: FUN_801D6704 (the order of the install and the poller loop)
+    // REF: FUN_8003AEB0, FUN_8003AB2C, FUN_800243F0
+    pub fn run_install_slice_in_load(&mut self) -> bool {
+        use legaia_engine_field::field_events::FieldEvent;
+        if self.field_vm.load_slice_queues.is_some() || !self.run_entry_script_install_slice() {
+            return false;
+        }
+        let (bgm, events) = std::mem::take(&mut self.pending_field_events)
+            .into_iter()
+            .partition(|e| matches!(e, FieldEvent::Bgm { .. }));
+        self.pending_field_events = bgm;
+        self.field_vm.load_slice_queues = Some(Box::new(crate::world::LoadSliceQueues {
+            events,
+            ring_ops: std::mem::take(&mut self.audio.sfx_ring_ops),
+            xa_cues: std::mem::take(&mut self.audio.field_xa_cues),
+            zone_requests: std::mem::take(&mut self.camera.zone_requests),
+        }));
+        true
+    }
+
+    /// Hand the first field frame what [`Self::run_install_slice_in_load`]
+    /// parked, ahead of what the frame queues itself.
+    pub fn release_load_slice_queues(&mut self) {
+        let Some(parked) = self.field_vm.load_slice_queues.take() else {
+            return;
+        };
+        self.pending_field_events.splice(0..0, parked.events);
+        self.audio.sfx_ring_ops.splice(0..0, parked.ring_ops);
+        self.audio.field_xa_cues.splice(0..0, parked.xa_cues);
+        self.camera.zone_requests.splice(0..0, parked.zone_requests);
+    }
+
     /// Seat the ctx-`0xFB` system context's position anchor on the **live**
     /// player actor.
     ///
@@ -1955,6 +2002,42 @@ mod cross_context_cflag_tests {
     /// `tunnelc` `P1[0]`'s post-battle `B1 0C 08` lands on the actor whose
     /// id is `0x0C` - Xain's placement - not on the system context, and
     /// raising bit 8 queues that placement's interaction.
+    /// An install slice run inside a held load hands its music out at once
+    /// and parks every other queue for the first field frame, which then
+    /// runs the script's second pass.
+    #[test]
+    fn a_load_slice_parks_all_but_its_music() {
+        use legaia_engine_field::field_events::FieldEvent;
+        let mut w = World::new();
+        w.release_field_init_voices();
+        w.drain_field_events();
+        // The install gate's op, an op-0x35 start of 2005, the boundary.
+        w.load_field_script_at(vec![0x24, 0x35, 0xD5, 0x07, 0x01, 0x21, 0x21], 0);
+        w.push_sfx_cue(0x21);
+        w.pending_field_events.push(FieldEvent::ActorSpawned {
+            slot: 3,
+            kind: 0,
+            variant: 0,
+            record: Vec::new(),
+        });
+        assert!(w.run_install_slice_in_load());
+        assert!(
+            w.pending_field_events
+                .iter()
+                .all(|e| matches!(e, FieldEvent::Bgm { .. }))
+        );
+        assert_eq!(w.audio.current_bgm, Some(2005));
+        assert!(w.audio.sfx_ring_ops.is_empty());
+        assert!(!w.run_install_slice_in_load(), "one install a load");
+        w.release_load_slice_queues();
+        assert_eq!(w.audio.sfx_ring_ops.len(), 1);
+        assert!(matches!(
+            w.pending_field_events.first(),
+            Some(FieldEvent::ActorSpawned { slot: 3, .. })
+        ));
+        assert!(!w.run_entry_script_install_slice(), "the install is spent");
+    }
+
     #[test]
     fn system_script_bit8_engages_the_target_placement() {
         let mut w = World::default();
