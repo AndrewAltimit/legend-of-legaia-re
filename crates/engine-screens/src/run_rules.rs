@@ -650,7 +650,7 @@ mod tests {
         let m = setup_menu(&s, &PromptKeys::default(), None);
         let l = m.list.as_ref().unwrap();
         assert_eq!(l.title, "Begin with these rules?");
-        assert_eq!(l.facts[0].0, "New Game+ 1");
+        assert_eq!(l.facts[0].0, "NG+1");
         assert!(m.strings().iter().any(|t| t == "Begin"));
     }
 
