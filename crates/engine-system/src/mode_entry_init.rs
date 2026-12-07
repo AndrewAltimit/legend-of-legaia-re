@@ -272,6 +272,48 @@ pub struct DoorFieldInit {
     pub pack_read_vsyncs: u32,
     /// The player pack is not resident ([`DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS`]).
     pub player_pack_read: bool,
+    /// The drive takes time to seek (a console's, Mednafen's): the poll's
+    /// reads are [`door_poll_vsyncs`]'s. The block's own stay under the floor.
+    pub seeking: bool,
+}
+
+/// [`DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS`] on a drive that takes time to seek:
+/// of the track and the side-band bank one lies past a long seek and one does
+/// not, whichever comes first. Frame-stepped on Mednafen
+/// (`scripts/mednafen/drive-timeline.py`'s columns), `door_warp_town01_to_map01`
+/// reads them in `47.8` and `64.9` vsyncs and holds mode `2` for `250`,
+/// `keikoku_chest_preload` in `64.5` and `48.2` and for `251`.
+pub const DOOR_FIELD_INIT_SEEKING_RELOAD_POLL_VSYNCS: u16 = 119;
+
+/// The side-band bank's share of [`DOOR_FIELD_INIT_SEEKING_RELOAD_POLL_VSYNCS`],
+/// the middle of the two films (`68`, `51`).
+pub const DOOR_FIELD_INIT_SEEKING_SIDE_BAND_VSYNCS: u16 = 60;
+
+/// [`DOOR_FIELD_INIT_KEPT_POLL_VSYNCS`] on the same drive: the bank's read from
+/// the end of the sound restore, a long seek away.
+pub const DOOR_FIELD_INIT_SEEKING_KEPT_POLL_VSYNCS: u16 = 69;
+
+/// The vsyncs a door's poll loop reads for and the side-band bank's share of
+/// them, by whether the door keeps the music and the drive seeks.
+pub fn door_poll_vsyncs(keeps_music: bool, seeking: bool) -> (u16, u16) {
+    match (keeps_music, seeking) {
+        (false, false) => (
+            DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS,
+            DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS,
+        ),
+        (true, false) => (
+            DOOR_FIELD_INIT_KEPT_POLL_VSYNCS,
+            DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS,
+        ),
+        (false, true) => (
+            DOOR_FIELD_INIT_SEEKING_RELOAD_POLL_VSYNCS,
+            DOOR_FIELD_INIT_SEEKING_SIDE_BAND_VSYNCS,
+        ),
+        (true, true) => (
+            DOOR_FIELD_INIT_SEEKING_KEPT_POLL_VSYNCS,
+            DOOR_FIELD_INIT_SEEKING_KEPT_POLL_VSYNCS,
+        ),
+    }
 }
 
 /// Vsyncs a door's field init spends reading the player pack (PROT 0874, raw
@@ -395,15 +437,11 @@ pub fn door_field_init_mode2_vsyncs(door: DoorFieldInit) -> u16 {
     let zero = u16::from(door.departure_step.max(1)) + DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS;
     let floor_end = zero + FIELD_INIT_FLOOR_VSYNCS;
     let floor_end = floor_end + door_pack_overrun_vsyncs(door.pack_read_vsyncs, floor_end);
-    let (close, poll) = if door.keeps_music {
-        (0, DOOR_FIELD_INIT_KEPT_POLL_VSYNCS)
-    } else if door.source_open {
-        (
-            DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS,
-            DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS,
-        )
+    let (poll, _) = door_poll_vsyncs(door.keeps_music, door.seeking);
+    let close = if door.source_open && !door.keeps_music {
+        DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS
     } else {
-        (0, DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS)
+        0
     };
     let player_pack = if door.player_pack_read {
         DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS
@@ -1454,6 +1492,7 @@ mod tests {
             departure_step,
             pack_read_vsyncs,
             player_pack_read: false,
+            seeking: false,
         };
         // korout -> kor, straight and behind a pause-menu visit.
         for (player_pack_read, measured) in [(false, 241), (true, 286)] {
@@ -1475,6 +1514,14 @@ mod tests {
             field_init_hold_vsyncs(false, true, door(false, true, 2, 88)),
             0
         );
+        // `town01` -> `map01` and `map01` -> `keikoku` on Mednafen.
+        for (step, measured) in [(2, 250), (3, 251)] {
+            let d = DoorFieldInit {
+                seeking: true,
+                ..door(false, true, step, 0)
+            };
+            assert!(door_field_init_mode2_vsyncs(d).abs_diff(measured) <= 1);
+        }
         // The measured doors' mode-2 vsyncs (PCSX-Redux, per vsync).
         for (d, measured) in [
             (door(false, false, 3, 0), 240), // juui1 -> rugi

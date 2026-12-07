@@ -56,6 +56,7 @@ fn the_door_hold_follows_the_destinations_streamed_pack() {
             departure_step: step,
             pack_read_vsyncs: pack(scene),
             player_pack_read: false,
+            seeking: false,
         });
         assert_eq!(got, measured, "{scene}");
     }

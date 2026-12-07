@@ -2334,6 +2334,14 @@ reads by the same rule and a vsync of its call's own: town01's `180`
 sectors read `85.9` vsyncs from `FUN_8002541C`'s entry to its return, the
 drive's `84.8` from the read command.
 
+<a id="a-door-on-a-seeking-drive"></a>
+**A door on a seeking drive.** Two doors frame-stepped on Mednafen hold mode `2` for `250` vsyncs (`town01` ->
+`map01`, step `2`) and `251` (`map01` -> `keikoku`, step `3`), `9` past PCSX-Redux's: the block's reads still end
+under the floor, and of the poll's two one lies past a long seek, `47.8` and `64.9` vsyncs on the first,
+`64.5` and `48.2` on the second. The departure's chunk leaves from the party's battle files, where the field's
+pre-stage left the head, and takes `77.1` and `63.5` against `64.1` and `50.5`. Console and
+Mednafen timing take both (`door_poll_vsyncs`, `SceneHost::departure_chunk_vsyncs`), with the load pauses kept.
+
 A battle's return to the field runs the same init with the field-entry word
 at `2`, which skips the floor (`0x801D70E8..0x801D70F4`), so its length is
 its reads. `--cd-trace` films of eight PCSX-Redux battle ends read the same

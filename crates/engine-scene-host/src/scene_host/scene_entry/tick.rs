@@ -128,7 +128,22 @@ impl SceneHost {
         };
         name.and_then(|n| self.index.block_range_extraction(&n))
             .and_then(|(start, _)| self.index.entries().get(start as usize + 3))
-            .map_or(0, |e| chunk_stream_vsyncs(e.size_sectors))
+            .map_or(0, |e| {
+                if !self.field_drive_seeks() {
+                    return chunk_stream_vsyncs(e.size_sectors);
+                }
+                // The head stands in the party's battle files, where the
+                // field's pre-stage left it: `town01` -> `map01` reads its
+                // `129` sectors in `77.1` vsyncs, `map01` -> `keikoku` its
+                // `95` in `63.5`, against PCSX-Redux's `64.1` and `50.5`.
+                const PRESTAGE_LBA: u32 = 29_000;
+                legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli(
+                    PRESTAGE_LBA,
+                    242 + e.start_lba,
+                    e.size_sectors,
+                )
+                .div_ceil(1000)
+            })
     }
 
     /// Arm the field MAIN INIT hold behind a committed door
@@ -149,6 +164,7 @@ impl SceneHost {
             departure_step: departure.step,
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
             player_pack_read: std::mem::take(&mut self.world.player_pack_dropped),
+            seeking: self.field_drive_seeks(),
         };
         self.world.field_init_hold = legaia_engine_system::mode_entry_init::field_init_hold_vsyncs(
             self.world.audio.credits_latch,
@@ -156,8 +172,9 @@ impl SceneHost {
             door,
         );
         self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
-        self.world.field_init_side_band =
-            legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS;
+        let (poll, side_band) =
+            legaia_engine_system::mode_entry_init::door_poll_vsyncs(door.keeps_music, door.seeking);
+        self.world.field_init_side_band = side_band;
         // The init closes the field-BGM source after its floor, with the
         // poll's reads still to come, and ramps it down until then: the old
         // score is heard fading under the black, not cut at the door.
@@ -168,7 +185,6 @@ impl SceneHost {
         // The decrescendo follows the player pack's read where the init makes
         // one: a Door of Light's ramp starts `48` vsyncs into mode `2`.
         use legaia_engine_system::mode_entry_init as init;
-        let poll = init::DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS;
         let ahead = if door.player_pack_read {
             init::DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS
         } else {
@@ -183,6 +199,13 @@ impl SceneHost {
                 close_left: poll,
                 step: DoorBgmCloseStep::Waiting,
             });
+    }
+
+    /// Whether the field's loads run on a drive that takes time to seek: a
+    /// console's or Mednafen's timing (`WorldToggles::field_cd_timing`).
+    fn field_drive_seeks(&self) -> bool {
+        self.world.toggles.field_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
     }
 
     /// What a door's field init is timed from, read off the outgoing scene
@@ -257,7 +280,6 @@ impl SceneHost {
     fn battle_return_seeks(
         &self,
     ) -> Option<legaia_engine_system::mode_entry_init::SeekingReturnReads> {
-        use legaia_engine_battle_loop::frame_clock::CdTiming;
         use legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli;
         use legaia_engine_system::{mode_entry_init as init, music_labels};
         /// Where `PROT.DAT` opens on the disc.
@@ -270,7 +292,7 @@ impl SceneHost {
         /// The fixed read at the block's head, and each of the poller's.
         const FIXED_SECTORS: u32 = 40;
         const POLLER_SECTORS: u32 = 105;
-        if self.world.toggles.field_cd_timing == CdTiming::PcsxRedux {
+        if !self.field_drive_seeks() {
             return None;
         }
         let (start, _) = self
