@@ -1851,6 +1851,33 @@ impl World {
         }
     }
 
+    /// The first slice of the helper just installed, inside the frame that
+    /// spawned it.
+    ///
+    /// `FUN_80020DE0` appends a record's context to the actor list, and the
+    /// walk reads each node's link before it ticks the node (`lw s1,(s1)` at
+    /// `0x800251D8`), so a spawn is reached in the same walk unless its
+    /// spawner stood last on the list. Films read the record past its first
+    /// slice on the vsync it appears for a system script's spawn (`edkorout`
+    /// flat `23`) and a record's (`conc2` `P2[11]`, `nilboa` `P2[7]`). Left to
+    /// the next tick, off the game-frame grid, every wait the record opened
+    /// with ran two vsyncs long, and the slice's one-off work was dropped
+    /// from the frame's price. `uru` `P2[30]` / `[32]` / `[34]` do stand last,
+    /// and their spawn runs a frame on; the port keeps no list order to tell.
+    ///
+    /// REF: FUN_8002519C, FUN_8003BDE0, FUN_80020DE0
+    pub fn step_last_helper_in_spawn_pass(&mut self) {
+        if !self.clock.game_tick_fired {
+            return;
+        }
+        let Some(tl) = self.field_vm.helper_contexts.pop() else {
+            return;
+        };
+        let others = std::mem::replace(&mut self.field_vm.helper_contexts, vec![tl]);
+        self.step_helper_contexts();
+        self.field_vm.helper_contexts.splice(0..0, others);
+    }
+
     /// Step every concurrent helper context ([`crate::world::FieldVmState::helper_contexts`]) one
     /// frame slice - the per-frame sweep over the mid-play spawned records,
     /// running each through the shared [`Self::run_spawned_record_slice`]

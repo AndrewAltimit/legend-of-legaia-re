@@ -87,9 +87,9 @@ impl<'a> FieldActorSpawnHost for FieldHostImpl<'a> {
     fn spawn_scene_record(&mut self, global_index: u8) {
         // Record the spawn request for SceneHost::tick to resolve against the
         // current scene MAN (the partition math needs the MAN header, which
-        // the VM borrow precludes touching here). Retail spawns the record as
-        // a sibling context immediately; the one-frame deferral is invisible
-        // because a fresh context first runs on the NEXT frame slice anyway.
+        // the VM borrow precludes touching here). It is installed behind the
+        // world's tick and takes its first slice there, in the game frame
+        // that spawned it (`World::step_last_helper_in_spawn_pass`).
         // A bounded queue (not a single slot) so a second spawn issued while
         // another record executes is not dropped - retail's context table
         // holds several concurrent spawned records.

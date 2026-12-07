@@ -78,6 +78,30 @@ fn helper_record_installs_and_executes_without_modal_attributes() {
     );
 }
 
+/// The spawn's own game frame steps the new context once and the siblings
+/// not again; between game frames it waits.
+#[test]
+fn a_spawned_record_takes_its_first_slice_in_the_frame_that_spawned_it() {
+    let wait = [0x4A, 0x10, 0x00, 0x21];
+    let (mf, man) = man_with_p2_records(&[p2_record(&[], &wait), p2_record(&[], &wait)], 0, 0);
+    let mut w = World::new();
+    assert!(w.install_helper_record(&mf, &man, 0));
+    assert!(w.install_helper_record(&mf, &man, 1));
+    let stepped = |w: &World| -> Vec<bool> {
+        w.field_vm
+            .helper_contexts
+            .iter()
+            .map(|t| t.stepped)
+            .collect()
+    };
+    w.clock.game_tick_fired = false;
+    w.step_last_helper_in_spawn_pass();
+    assert_eq!(stepped(&w), [false, false], "off the game frame");
+    w.clock.game_tick_fired = true;
+    w.step_last_helper_in_spawn_pass();
+    assert_eq!(stepped(&w), [false, true]);
+}
+
 #[test]
 fn helper_record_honors_c1_one_shot_gate() {
     // C1 blocks the spawn when ANY listed flag is set (the one-shot

@@ -549,6 +549,7 @@ impl SceneHost {
                     if let Some(tl) = self.world.field_vm.helper_contexts.last_mut() {
                         tl.held_from_install = true;
                     }
+                    self.world.step_last_helper_in_spawn_pass();
                     log::info!(
                         "field: op-0x44 spawned P2 record (global index {global_index}) as a concurrent helper context",
                     );
