@@ -1217,6 +1217,18 @@ impl PlayWindowApp {
             // ... and every other body on its loop as the state's RAM holds it
             // (a gate film), or as retail's cast begin holds it (a spell film,
             // seated with the caster's cursor on the begin).
+            // The rates an earlier arm of the capture module left on them.
+            if seat_now
+                && let Some(rates) = sc.cast_seq_seat_rates.take()
+                && (0x6E..=0x71).contains(&world.battle_ctx.action_state)
+            {
+                for (slot, rate) in rates {
+                    if let Some(a) = world.actors.get_mut(usize::from(slot)) {
+                        a.battle.anim_rate =
+                            legaia_engine_battle_vm::battle_anim_rate::AnimRate(rate);
+                    }
+                }
+            }
             if seat_now && let Some(seeds) = sc.cast_seq_seat_clips.take() {
                 for s in seeds {
                     world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);

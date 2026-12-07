@@ -70,9 +70,30 @@ pub fn clip_cursors_from_env(v: &str) -> Vec<ClipCursorSeed> {
         .collect()
 }
 
+/// The animation rates `+0x21D` a cast film's body seats carry as a fourth
+/// field (`slot:clip:cursor:rate`), as `(slot, rate)`. A module slows a seat
+/// on one arm and restores it on a later one, so a film opened between the
+/// two has the rate from the state alone.
+pub fn clip_rates_from_env(v: &str) -> Vec<(u8, u8)> {
+    v.split(',')
+        .filter_map(|e| {
+            let mut f = e.trim().split(':');
+            let slot = f.next()?.parse().ok()?;
+            Some((slot, f.nth(2)?.parse().ok()?))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_body_seat_may_carry_its_rate() {
+        let v = "0:0:71:1,1:0:112";
+        assert_eq!(clip_rates_from_env(v), [(0, 1)]);
+        assert_eq!(clip_cursors_from_env(v).len(), 2);
+    }
 
     #[test]
     fn env_round_trips() {
