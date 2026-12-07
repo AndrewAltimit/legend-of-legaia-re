@@ -6097,9 +6097,8 @@ the pass and arms the shot again over it (`World::module_pass`, the capture band
 drift-first order); the film's arm `0xE` reads `.996` (`.956` without it) and its camera holds
 retail's yaw to the unit. Grade `disassembly` + `capture`.
 
-That drift goes in **ahead of** the pass's stores and shot when the director runs
-retail's drift-first order (PROT 0959, 0960, and the others that raise
-`CaptureCamArm::drift_first`): each arm drifts the globals first, tests its
+That drift goes in **ahead of** the pass's stores and shot, the order
+[every capture body runs](#capture-drift-ahead-of-the-gate): each arm drifts the globals first, tests its
 countdown, and only then makes its pass stores and its builder call `FUN_801D829C`
 (PROT 0959 arm `0x0A`: the drift at `0x801F756C..0x801F7590`, the `jal` at
 `0x801F7664`). A cut made over the whole pass's drift lands on its own endpoint, so
@@ -6109,9 +6108,9 @@ the cut instead, Plasma Strike's arms 7, 9 and `0x0B` each open a step-`2` or `3
 drift past retail's (`yaw 496`, TR z `1075` against `512` / `819` on arm 8 of the
 `--retail-steps` film), and that offset rides through arm `0x0E`, where the column
 stands off its frame: `nivora_duel_pre_plasma_strike` (`--retail-steps`) reads arms
-`8..0x0D` `.97..1.00` against `.59..81` drifted after and arm `0x0E` `.90` against `.47`. Without the
-flag, PROT 0959's arm `0x0A` cut carries three ticks of its own drift
-into arm `0x0B` (pitch `-12`, TR y `+96`); raised, `nivora_duel_pre_megaton_press`
+`8..0x0D` `.97..1.00` against `.59..81` drifted after and arm `0x0E` `.90` against `.47`. Drifted
+after, PROT 0959's arm `0x0A` cut carries three ticks of its own drift
+into arm `0x0B` (pitch `-12`, TR y `+96`); drifted first, `nivora_duel_pre_megaton_press`
 (`--retail-steps --rand-track`) reads arms `0x0B..0x11` on retail's camera to the
 unit. Of the other enemy films only the Thunder Storm, Dark Typhoon, Shadow Break,
 and Earthquake (Saryu, Rock Lizard) casts reach a pass of this shape;
@@ -6253,6 +6252,45 @@ PROT 0940's `0x50` / `0xAE` body `0x801F78B8` makes none. PROT 0962 flushes per 
 Blade Breath and Thunder Needle on arm 3, Gigaton Press on arm 3 and on arm 4's
 leaving pass (`0x801F70F8`, `0x801F745C`), Ultra Charge on arm 1's leaving pass
 (`0x801F6CB8`). Grade `disassembly`.
+
+<a id="what-a-row-sweep-turns"></a>
+
+**A row sweep turns the seats it strikes.** Nine capture modules store a heading on each
+party seat their hit loop damages, behind the same HP and Stone tests: `FUN_80019B28` from
+the source to the seat, `+ 0x800`, into `+0x46`. The source is the caster's live pair,
+except in Stone Circle (PROT 0941, `0x801F7034`) and Genocidal Cannon (PROT 0963,
+`0x801F7CDC`), which blast outward from the battle's origin. The knockdown's root motion
+runs along the heading, so the store picks where the seat lands and which way it stands
+back up. The store sites are the table on `capture_sweep_turn`; the port is
+`World::turn_swept_seats`. Grade `disassembly`, with `capture` on the Stone Circle, Shadow
+Break and Neo Star Slash films.
+
+<a id="capture-drift-ahead-of-the-gate"></a>
+
+**The drift is ahead of the gate, the shot behind it.** That order holds in every capture
+body whose arm does both, so the band runs it for all of them and no director states it. A
+cut lands on its own endpoint. Drifted after the cut, each of Final Crisis's shots stands
+one vsync of drift past retail's (pitch `+1`, TR z `+8`), which a party body close to the
+lens shows as about fifty pixels: `cort_evolved_card_pre_doomsday` `0xB4` (`--retail-steps`)
+reads arm 3 `1.000` against `.975`. Grade `disassembly` + `capture`.
+
+<a id="final-crisis-first-ring-pair"></a>
+
+**Final Crisis's first ring pair moves on the pass it is seated.** PROT 0961's arm 3 seats
+eleven records (to `0x801F728C`) and then spawns two screen fades (`jal 0x80024E80` at
+`0x801F72D8` and `0x801F7320`). The fades link behind the last record, so the ring pair
+that record seats from its first step is reached on the same walk
+(`capture_arm_fades_behind`, `SummonScene::tail_followed`). Grade `disassembly` + `capture`.
+
+<a id="split-names-and-records"></a>
+
+**The split's names.** PROT 0940's `0x50` / `0xAE` body seats no effect records. Divide
+runs the seat installer `FUN_80054CB0` with `ctx[+7]` raised, which leaves the earlier
+seat's name alone (`bne v0,zero` at `0x800550BC`): a lone slime keeps its plain name and
+the newcomer takes ` B`. Clone then cuts the newcomer's name at the caster's length
+(`0x801F80FC..0x801F8120`), so both halves read the same. Nothing writes the new seat's
+tint weight `+0x0C`, so its white colour word tints nothing. Port: `SplitName`,
+`actor_names::seat_letters`. Grade `disassembly` + `capture`.
 
 <a id="prot-0945-jugger-power"></a>
 
@@ -6844,7 +6882,8 @@ two; TR `(0, 0x400, 0x800)` for all three. From there:
 - **`0xA3` Thunder Needle** (`0x801F74A0`): TR z `+s` on arms 3 and 4; arm 3
   waits for cursor `0xF0` (three records on the victim, the hit, victim colour
   `0x3FF00000`), arm 4 for cursor `0x1C0`, then bumps the caster's `+0x1DC`.
-  It calls no case 8. Arm 4 also draws sixteen streaks (`FUN_801E1D98`,
+  It calls no case 8. The caster's node holds its floor clip through phases
+  2 to 4. Arm 4 also draws sixteen streaks (`FUN_801E1D98`,
   trail `0xC`) on every pass, ahead of its gate, while its word `0x801F89B0`
   (zeroed on arm 2, stepped by the frame step once a pass ahead of the ring,
   `0x801F796C..0x801F7978`) is under `0x41`: streak `i`

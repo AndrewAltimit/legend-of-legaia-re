@@ -4015,10 +4015,12 @@ and each followed by two ring nodes' builds (counts `6` and `12`): `13` model pa
 `+0x42` raised, which the model loop sends down its far arm (`bne s7,zero` at `0x8001B454`),
 `31k` to `45k` cycles each, `222` hblanks of the frame. PROT 0960's body writes `+0x42` only on
 the caster's node (`0x801F7044`, `0x801F74A4`), so the parts' come from their own move-VM state.
-The census walks such a part's objects as a floor-clipped body's (`SummonPartDraw::far_arm`,
+The census walks such a part's objects as a floor-clipped body's (`SummonPartDraw::object_effect_kind`,
 `WorldToggles::battle_far_arm_parts`, `LEGAIA_BATTLE_FAR_ARM_PARTS`): arm 6 reads `1267..1391`
 against the runner's `1349` and the default's `1064..1135`. The film does not move, its arms
-being table-stepped. Grade `disassembly` for the arm, `capture` (runner) for the calls.
+being table-stepped. The draw clips such a part as it clips a body
+(`World::part_draw_vram_mesh_viewed`) and draws it single-sided. Grade `disassembly` for the arm,
+`capture` (runner) for the calls.
 
 <a id="viguros-offset-is-the-hud"></a>
 
