@@ -602,6 +602,10 @@ impl World {
         let (loaded, cpu, cost) = price(poly, work, work_line);
         self.battle.frame_cpu_cost = cpu;
         self.battle.waited_table_cost = self.battle.drawn_table_cost;
+        if let Some(u) = self.battle.derived_units {
+            self.battle.waited_table_words =
+                legaia_engine_battle_loop::grounded_cost::table_words(&u);
+        }
         // A sweep pass ahead of the stage load draws nothing the census
         // counts as retail does: no stage, no bodies and no HUD are up until
         // the loader's pass (`World::tick_battle_ambient`). The camera has
@@ -742,6 +746,11 @@ impl World {
             // The side-band applier's stage (`ctx[+0x276]`) with no clip
             // holding its read back (`tick_sideband_token`).
             side_band_read: self.battle_ctx.menu_open != 0 && self.audio.battle_xa_busy_frames == 0,
+            table_words: match self.battle.waited_table_words {
+                // A fight's first priced pass stands on its own table.
+                0 => gc::table_words(units),
+                n => n,
+            },
             walker: self.effect_walk_counts(),
             extra_cycles: self.battle.me_decode_cycles + wash,
         };
@@ -3998,7 +4007,11 @@ mod tests {
         assert_eq!(terms.builds, 4 * u64::from(gc::SHADOW_BUILD_CYCLES));
         // The interrupts over the work: the frame's own and the first
         // blank's at least.
-        assert_eq!(terms.irqs, gc::with_interrupts(terms.work()) - terms.work());
+        let dma = gc::dma_irq_cycles(world.table_words, world.party);
+        assert_eq!(
+            terms.irqs,
+            gc::with_interrupts(terms.work() + dma) - terms.work()
+        );
         assert!(terms.irqs >= gc::FRAME_IRQ_CYCLES + gc::VBLANK_IRQ_CYCLES.0);
         w.toggles.battle_grounded_frame_cost = true;
         w.toggles.battle_derived_frame_cost = true;

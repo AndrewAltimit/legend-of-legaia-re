@@ -1095,6 +1095,9 @@ pub struct BattleState {
     /// the table the GPU was drawing while that frame was built is the one
     /// before it.
     pub waited_table_cost: Option<u16>,
+    /// Words of the table the last priced pass's census counted: the one the
+    /// next pass's window opens on (`grounded_cost::table_words`).
+    pub waited_table_words: u32,
     /// The last priced pass's CPU share of its cost, the GPU's wait out.
     pub frame_cpu_cost: u16,
     /// The polygons the table the host drew last links
@@ -2250,6 +2253,7 @@ impl BattleState {
             frame_cost_step: crate::frame_clock::DEFAULT_BATTLE_FRAME_STEP,
             drawn_table_cost: None,
             waited_table_cost: None,
+            waited_table_words: 0,
             frame_cpu_cost: 0,
             frame_cost_state: None,
             frame_work: 0,

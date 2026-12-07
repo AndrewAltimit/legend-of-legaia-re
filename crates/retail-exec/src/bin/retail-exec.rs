@@ -531,7 +531,7 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result
             }
             run.cpu.console_clock = Some(Box::default());
             println!(
-                "pass,state,pcsx_cycles,console_cycles,instructions,ratio,pcsx_hb,console_hb,irqs,irq_hb,irq_each,ring"
+                "pass,state,pcsx_cycles,console_cycles,instructions,ratio,pcsx_hb,console_hb,irqs,irq_hb,irq_each,ring,gpu_dma"
             );
             for f in 0..frames {
                 let state = {
@@ -549,6 +549,7 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result
                 let p0 = run.cpu.mem.clock;
                 let c0 = run.cpu.console_clock.as_ref().map_or(0, |c| c.cycles);
                 run.cpu.irq_log.clear();
+                run.cpu.mem.gpu_transfers.clear();
                 if run.cpu.resume(pc, CLOSE, 1, run.budget) != psx_retail_exec::Stop::Returned {
                     bail!("console: pass {f} did not reach its VSync(1)");
                 }
@@ -556,6 +557,11 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result
                 let pcsx = run.cpu.mem.clock - p0;
                 let console = run.cpu.console_clock.as_ref().map_or(0, |c| c.cycles) - c0;
                 let irqs = run.cpu.irq_log.len();
+                // Each GPU transfer of the window: cycles into it, and words.
+                let dma: Vec<String> = (run.cpu.mem.gpu_transfers.iter())
+                    .filter(|t| t.0 >= p0)
+                    .map(|t| format!("{}:{}", t.0 - p0, t.1))
+                    .collect();
                 let irq_cycles: u64 = run.cpu.irq_log.iter().map(|i| i.cycles).sum();
                 let each: Vec<String> = run
                     .cpu
@@ -583,12 +589,13 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str, steps: &[u8]) -> Result
                     m.rd16(0x8008_4098 + (cursor.wrapping_sub(1) % 16) * 2)
                 };
                 println!(
-                    "{f},{state:#04x},{pcsx},{console},{steps},{:.4},{:.1},{:.1},{irqs},{:.1},{},{ring}",
+                    "{f},{state:#04x},{pcsx},{console},{steps},{:.4},{:.1},{:.1},{irqs},{:.1},{},{ring},{}",
                     console as f64 / pcsx.max(1) as f64,
                     pcsx as f64 / PCSX_CYCLES_PER_HBLANK,
                     console as f64 / PCSX_CYCLES_PER_HBLANK,
                     irq_cycles as f64 / PCSX_CYCLES_PER_HBLANK,
-                    each.join(" ")
+                    each.join(" "),
+                    dma.join(" ")
                 );
                 pc = OPEN;
             }

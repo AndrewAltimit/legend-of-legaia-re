@@ -239,6 +239,8 @@ pub struct Memory {
     pub gpu_dma: bool,
     /// The clock the GPU's transfer in flight ends at.
     pub gpu_due: Option<u64>,
+    /// Every transfer the channel started, `(clock, words)`.
+    pub gpu_transfers: Vec<(u64, u64)>,
 }
 
 impl Default for Memory {
@@ -258,6 +260,7 @@ impl Default for Memory {
             dicr: 0,
             gpu_dma: false,
             gpu_due: None,
+            gpu_transfers: Vec::new(),
         }
     }
 }
@@ -528,7 +531,9 @@ impl Memory {
                                 io[(phys - IO_BASE) as usize] = v;
                             }
                             if v & 0x01 != 0 {
-                                self.gpu_due = Some(self.clock + self.gpu_dma_words());
+                                let words = self.gpu_dma_words();
+                                self.gpu_transfers.push((self.clock, words));
+                                self.gpu_due = Some(self.clock + words);
                             }
                             return;
                         }

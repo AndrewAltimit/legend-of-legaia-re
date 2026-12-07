@@ -388,28 +388,69 @@ pub const CHILD_OVERRUN_CYCLES: (u32, u32) = (21, 149);
 /// with no off-screen test.
 pub const KIND4_QUAD_CYCLES: u32 = 223 + PRIM_BACK_EDGE_CYCLES;
 
-/// The interrupts a frame's ring entry holds besides its work, on
-/// PCSX-Redux: what the recording's entry runs over the interpreter's
-/// interrupt-free run of the same frame. A frame takes `9.3` hblanks of its
-/// own, `11` more once it reaches the first vertical blank of its window and
-/// `13` at each blank after it: over the library-state frames of the arts,
-/// strike and enemy films the entry runs `20.2` over the interpreter with
-/// one blank inside (`99` frames) and `33.4` with two (`253`, sd `2.7`),
-/// flat between the steps, and over every frame of those recordings (bar
-/// a handful of strays) no entry stands in `252..=262` or in `514..=526`:
-/// the two blanks land
-/// `252` and `514` hblanks into the window and their handlers take the
-/// gaps' widths. The level under the steps moves with the fight (`18.2` on
-/// the strikes' one-blank frames, `21.6` on the enemy casts'), which the
-/// table does not read: the blank's handler runs the sound driver's tick.
-pub const FRAME_IRQ_CYCLES: u64 = 19_960;
+/// The interrupts a frame's ring entry holds besides its work and its DMA
+/// interrupts ([`dma_irq_cycles`]), on PCSX-Redux: the frame's own, the first
+/// vertical blank's and a later one's. The recordings' entries less the
+/// interpreter's run of the same pass with the DMA timed read `15.1` hblanks
+/// with one blank inside and `27.4` with two on a quiet sound tick, the
+/// blank's handler `5.9` of each and the rest the pad exchange the interpreter
+/// leaves out. The handler's mean over the strike states is `6.8`, its ticks
+/// that run the sequencer's events in, and the table prices that mean; no
+/// entry of those recordings stands in `252..=262` or `514..=526`, the first
+/// blank's handler and the second's. With the DMA interrupts left in the level read
+/// `31` to `38` hblanks by fight.
+pub const FRAME_IRQ_CYCLES: u64 = 8_800;
 /// See [`FRAME_IRQ_CYCLES`]: the first blank's handler, and a later one's.
-pub const VBLANK_IRQ_CYCLES: (u64, u64) = (23_609, 27_902);
+pub const VBLANK_IRQ_CYCLES: (u64, u64) = (25_330, 28_100);
 /// The hblanks into the window the first two vertical blanks land on, and
 /// the blanks' period after them.
 pub const VBLANK_HBLANKS: (u64, u64) = (252, 514);
 /// See [`VBLANK_HBLANKS`].
 pub const VBLANK_PERIOD_HBLANKS: u64 = 263;
+
+/// Words of an ordering table outside the dispatcher's and the grid's
+/// packets: its `4096` empty links and the HUD's (the interpreter's chains
+/// less the packets below, median over the film states).
+pub const TABLE_FIXED_WORDS: u32 = 4526;
+/// Words of a linked packet, link word in, by leaf (`dc::LEAF_COSTS`' order):
+/// handler bank 2 links flat-shaded textured packets for kinds 18 and 19.
+pub const LEAF_PACKET_WORDS: [u32; 10] = [5, 6, 7, 9, 8, 10, 10, 8, 13, 10];
+/// Words of a grid cell's four `POLY_GT4`.
+pub const GRID_CELL_WORDS: u32 = 4 * 13;
+
+/// The words the table a frame of `u` builds hands the GPU's DMA.
+pub fn table_words(u: &DerivedUnits) -> u32 {
+    TABLE_FIXED_WORDS
+        + u.prims
+            .leaves
+            .iter()
+            .zip(LEAF_PACKET_WORDS)
+            .map(|(n, w)| n[0] * w)
+            .sum::<u32>()
+        + u.grid_cells.unwrap_or(0) * GRID_CELL_WORDS
+}
+
+/// The DMA interrupts of a frame on PCSX-Redux whose window opens on a table
+/// of `words`, with `party` seats ticking. The frame end hands the GPU the
+/// table `6335` cycles into the window and the transfer takes a cycle a word.
+/// Each party seat's facial animator (`FUN_8004C7B4`) then moves two VRAM
+/// rects: libgpu queues a move behind a transfer in flight, for that
+/// transfer's one interrupt to drain, and runs it at once on an idle channel,
+/// where its own transfer raises an interrupt of its own. So the fewer words a
+/// fight links, the more interrupts its frames take. Read off `retail-exec
+/// battle-cost --mode dma` over the strike and arts states: `1.8` hblanks
+/// with every move queued and `1.27` a move run at once.
+///
+/// REF: FUN_8005A120, FUN_80058490, FUN_80058704, FUN_8004C7B4
+pub fn dma_irq_cycles(words: u32, party: u32) -> u64 {
+    // The table's transfer and its interrupt's drain.
+    let idle = 6335 + words + 2000;
+    let at_once = (0..party.min(3))
+        .flat_map(|s| [27_350 + 7_600 * s, 28_993 + 7_600 * s])
+        .filter(|&call| call > idle)
+        .count() as u64;
+    3863 + 2726 * at_once
+}
 
 /// `hblanks` of PCSX-Redux's clock in cycles.
 const fn cycles_of(hblanks: u64) -> u64 {
@@ -476,6 +517,9 @@ pub struct GroundedWorld {
     /// The side-band applier's stage is up: a data read is in flight
     /// ([`SIDE_BAND_READ_IRQ_CYCLES`]).
     pub side_band_read: bool,
+    /// The words of the table the frame's window opens on, the one built
+    /// before it ([`table_words`]).
+    pub table_words: u32,
     /// The walker's branches since the last priced pass.
     pub walker: crate::frame_clock::EffectWalkCounts,
     /// Cycles the caller holds of its own: an art commit's `"ME"` decode,
@@ -653,11 +697,12 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     // The read's interrupts stretch the frame like its work does, so a
     // blank can land inside them.
     let work = t.work();
-    let read = if w.side_band_read {
-        SIDE_BAND_READ_IRQ_CYCLES
-    } else {
-        0
-    };
+    let read = dma_irq_cycles(w.table_words, w.party)
+        + if w.side_band_read {
+            SIDE_BAND_READ_IRQ_CYCLES
+        } else {
+            0
+        };
     t.irqs = with_interrupts(work + read) - work;
     t
 }
@@ -741,6 +786,22 @@ mod tests {
         assert_eq!(leaf_pass_cycles(9, bare, true), 213 + 4);
     }
 
+    /// Songi's table outlasts every seat's moves and Aluru's none, the two
+    /// ends of the fights' interrupt level (`--mode dma`: two DMA interrupts
+    /// a frame, and six to eight).
+    #[test]
+    fn a_short_table_takes_more_dma_interrupts() {
+        let hb = |words, party| dc::hblanks(dma_irq_cycles(words, party) * 10);
+        assert_eq!(hb(36_495, 3), 18);
+        assert_eq!(hb(33_191, 3), 43, "King Frog: one seat's pair at once");
+        assert_eq!(hb(25_130, 3), 69, "Aluru: two seats'");
+        assert_eq!(hb(24_311, 1), 18, "Frog's lone member");
+        let mut u = DerivedUnits::default();
+        u.prims.leaves[8][0] = 100;
+        u.grid_cells = Some(120);
+        assert_eq!(table_words(&u), 4526 + 1300 + 120 * 52);
+    }
+
     #[test]
     fn a_decode_follows_its_cursor() {
         assert_eq!(decode_cycles(15, 0x40), 397 + 15 * 185);
@@ -793,7 +854,7 @@ mod tests {
             },
         );
         assert_eq!(read.irqs, t.irqs + SIDE_BAND_READ_IRQ_CYCLES);
-        assert!((20..30).contains(&t.hblanks()), "{}", t.hblanks());
+        assert!((15..30).contains(&t.hblanks()), "{}", t.hblanks());
     }
 
     /// A part on the morph stage costs its calls and its vertices in the
