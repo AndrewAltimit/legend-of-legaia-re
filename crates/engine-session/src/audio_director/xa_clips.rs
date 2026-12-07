@@ -139,6 +139,9 @@ impl<S: AudioSink> AudioDirector<S> {
     pub fn play_art_shout(&mut self, cslot: u8, action: u8) -> Option<u8> {
         self.commands
             .push(super::AudioCommand::Shout(cslot, action));
+        if self.undrawn {
+            return None;
+        }
         let picked = self
             .shout_bank
             .as_mut()
@@ -148,6 +151,7 @@ impl<S: AudioSink> AudioDirector<S> {
             self.xa_stats.shouts_unvoiced += 1;
             return None;
         };
+        self.xa_fade = None;
         self.audio.play_xa_shout(
             pcm,
             sample_rate,
@@ -307,6 +311,9 @@ impl<S: AudioSink> AudioDirector<S> {
             channel,
             duration_sectors,
         ));
+        if self.undrawn {
+            return None;
+        }
         self.start_xa_clip(clip_slot, channel, duration_sectors)
     }
 
@@ -351,6 +358,7 @@ impl<S: AudioSink> AudioDirector<S> {
         } else {
             psx_xa::Channels::Mono
         };
+        self.xa_fade = None;
         self.audio.play_xa_shout(
             clip.pcm,
             clip.sample_rate,

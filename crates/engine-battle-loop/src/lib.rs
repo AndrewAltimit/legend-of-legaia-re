@@ -18,6 +18,7 @@ pub mod barra_flight;
 pub mod battle_state;
 pub mod cast_band;
 pub mod cast_fx_state;
+pub mod cast_pace;
 pub mod cast_seat_map;
 pub mod clip_ladder;
 pub mod console_cost;

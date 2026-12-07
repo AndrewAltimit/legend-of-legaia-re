@@ -190,6 +190,7 @@ impl<S: AudioSink> BootSession<S> {
             audio,
             bgm,
             score_shadow: Default::default(),
+            cast_pace: Default::default(),
             frames: 0,
             field_fog_shot: None,
             starting_party,

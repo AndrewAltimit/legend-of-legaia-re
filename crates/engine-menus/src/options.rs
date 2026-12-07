@@ -184,6 +184,13 @@ pub struct OptionsState {
     /// counterpart and no effect on the simulation's rules, so `pin_retail`
     /// leaves it alone. Both hosts read it.
     pub pause_on_focus_loss: bool,
+    /// Cast speed controls (engine-only, non-retail): during a Seru cast, a
+    /// summon or a long enemy special, Cross doubles its speed and Triangle
+    /// skips to just ahead of the hit
+    /// (`legaia_engine_battle_loop::cast_pace`). **Default on**;
+    /// `pin_retail` pins it off. Both hosts read it. The simulation is the
+    /// same ticks either way, so nothing but the waiting changes.
+    pub cast_speed_controls: bool,
     /// 1..=8 (1 = slowest). Reserved: **no host reads it**. Retail's options
     /// screen has no message-speed row (the menu overlay's row descriptors at
     /// `0x801E44B8` cover camera, select attack, command, move, HP display,
@@ -445,6 +452,7 @@ impl Default for OptionsState {
             master_volume: MASTER_VOLUME_DEFAULT,
             downmix_mono: false,
             pause_on_focus_loss: false,
+            cast_speed_controls: true,
             message_speed: 5,
             muted: false,
             camera_distance: legaia_engine_camera::camera_distance::CameraDistance::Far,
@@ -491,6 +499,7 @@ impl OptionsState {
     pub fn pin_retail(&mut self) {
         self.camera_distance = legaia_engine_camera::camera_distance::CameraDistance::Retail;
         self.precise_movement = false;
+        self.cast_speed_controls = false;
         self.reduce_flashing = false;
         self.retail_static_window = true;
         self.retail_view_window = true;
@@ -566,6 +575,9 @@ impl OptionsState {
         if knobs & PRECISE_MOVEMENT != 0 {
             self.precise_movement = from.precise_movement;
         }
+        if knobs & CAST_SPEED != 0 {
+            self.cast_speed_controls = from.cast_speed_controls;
+        }
         if knobs & REDUCE_FLASHING != 0 {
             self.reduce_flashing = from.reduce_flashing;
         }
@@ -626,6 +638,9 @@ impl OptionsState {
         }
         if self.precise_movement {
             out.push("precise_movement");
+        }
+        if self.cast_speed_controls {
+            out.push("cast_speed_controls");
         }
         if self.reduce_flashing {
             out.push("reduce_flashing");
@@ -1537,6 +1552,8 @@ pub mod options_pin {
     pub const DISPLAY_FILTER: u32 = 1 << 18;
     /// `texture_filter`.
     pub const TEXTURE_FILTER: u32 = 1 << 19;
+    /// `cast_speed_controls`.
+    pub const CAST_SPEED: u32 = 1 << 20;
     /// `bloom` - clear of the retail-row bits above [`ROW_FIRST`].
     pub const BLOOM: u32 = 1 << 24;
     /// `ssao`.
@@ -1554,6 +1571,7 @@ pub mod options_pin {
     /// Every knob [`super::OptionsState::pin_retail`] writes.
     pub const RETAIL: u32 = CAMERA_DISTANCE
         | PRECISE_MOVEMENT
+        | CAST_SPEED
         | REDUCE_FLASHING
         | STATIC_WINDOW
         | VIEW_WINDOW
@@ -1781,6 +1799,7 @@ mod tests {
         let knobs = [
             CAMERA_DISTANCE,
             PRECISE_MOVEMENT,
+            CAST_SPEED,
             REDUCE_FLASHING,
             STATIC_WINDOW,
             VIEW_WINDOW,
@@ -1819,6 +1838,7 @@ mod tests {
             [
                 "camera_distance",
                 "precise_movement",
+                "cast_speed_controls",
                 "reduce_flashing",
                 "enhanced_lighting",
                 "light_shadows",
@@ -1831,20 +1851,20 @@ mod tests {
         o.retail_static_window = false;
         o.retail_view_window = false;
         o.volumetric_fog = true;
-        assert_eq!(o.retail_deviations().len(), 12);
-        o.bloom = true;
         assert_eq!(o.retail_deviations().len(), 13);
-        o.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Taa;
+        o.bloom = true;
         assert_eq!(o.retail_deviations().len(), 14);
+        o.temporal_aa = legaia_engine_camera::temporal_aa::TemporalAa::Taa;
+        assert_eq!(o.retail_deviations().len(), 15);
         // The upscale ladder is the player's machine, like the render scale.
         o.temporal_aa_quality = legaia_engine_camera::temporal_aa::UpscaleQuality::Performance;
-        assert_eq!(o.retail_deviations().len(), 14);
-        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Xbr;
         assert_eq!(o.retail_deviations().len(), 15);
+        o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Xbr;
+        assert_eq!(o.retail_deviations().len(), 16);
         o.texture_filter = legaia_engine_camera::texture_filter::TextureFilter::Nearest;
         // The render scale is the player's machine, like the window size.
         o.render_scale = legaia_engine_camera::widescreen::RenderScale::X2;
-        assert_eq!(o.retail_deviations().len(), 14);
+        assert_eq!(o.retail_deviations().len(), 15);
         let rows = (o.battle_camera, o.field_move, o.audio);
         o.pin_retail();
         assert!(o.retail_deviations().is_empty());

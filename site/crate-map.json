@@ -1076,8 +1076,10 @@
     "battle_state",
     "cast_band",
     "cast_fx_state",
+    "cast_pace",
     "cast_seat_map",
     "clip_ladder",
+    "console_cost",
     "derived_cost",
     "frame_clock",
     "grounded_cost",
@@ -1104,6 +1106,7 @@
     "engine-capture",
     "engine-core",
     "engine-scene-host",
+    "engine-session",
     "engine-shell",
     "parity",
     "web-play"
@@ -1380,6 +1383,7 @@
     "cast_module_impact",
     "cast_module_rumble",
     "cast_module_ticks",
+    "cast_skip_point",
     "seru_magic_ticks"
    ],
    "band": "kernels",
@@ -2670,6 +2674,7 @@
     "engine-audio",
     "engine-battle",
     "engine-battle-hud",
+    "engine-battle-loop",
     "engine-battle-vm",
     "engine-camera",
     "engine-core",
@@ -5078,6 +5083,7 @@
     "xa"
    ],
    "dev_deps": [
+    "engine-cast",
     "engine-effects",
     "overlay-images",
     "prot"

@@ -40,6 +40,7 @@ mod pack_audio;
 mod scene_switch;
 mod sfx_banks;
 mod sfx_fire;
+mod undrawn;
 mod xa_clips;
 
 pub use command_log::{AudioCommand, AudioCommandLog};
@@ -223,6 +224,11 @@ pub struct AudioDirector<S: AudioSink> {
     /// A direct scene entry's fade and the BGM commands it holds
     /// ([`scene_switch`]).
     switch: scene_switch::SceneSwitchHold,
+    /// The ticks go undrawn: nothing keys ([`Self::begin_undrawn`]).
+    undrawn: bool,
+    /// The sounding CD-XA line's fade, `(frames left, of)`
+    /// ([`Self::fade_out_xa`]).
+    xa_fade: Option<(u8, u8)>,
 }
 
 /// `_DAT_8007B910`'s reference value (`0xD7`, `FUN_8001FFA4`): the un-ducked
@@ -325,6 +331,8 @@ impl<S: AudioSink> AudioDirector<S> {
             silent_ring: SilentRingLog::default(),
             pack: Default::default(),
             switch: Default::default(),
+            undrawn: false,
+            xa_fade: None,
         }
     }
 

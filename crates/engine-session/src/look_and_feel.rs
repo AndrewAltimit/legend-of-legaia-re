@@ -59,6 +59,7 @@ fn look_options(
         bool,
         bool,
         bool,
+        bool,
     ),
     (
         legaia_engine_camera::widescreen::ViewAspect,
@@ -90,6 +91,7 @@ fn look_options(
             o.reduce_flashing,
             o.retail_view_window,
             o.retail_static_window,
+            o.cast_speed_controls,
         ),
         (
             o.view_aspect,
@@ -141,6 +143,7 @@ pub fn reset_to_enhanced(opts: &mut OptionsState, switches: &mut PersistedSwitch
     opts.reset_visual_enhancements();
     opts.precise_movement = d.precise_movement;
     opts.reduce_flashing = d.reduce_flashing;
+    opts.cast_speed_controls = d.cast_speed_controls;
     *switches = PersistedSwitches::default();
 }
 

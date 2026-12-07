@@ -20,4 +20,5 @@ pub mod cast_module_frame_step;
 pub mod cast_module_impact;
 pub mod cast_module_rumble;
 pub mod cast_module_ticks;
+pub mod cast_skip_point;
 pub mod seru_magic_ticks;

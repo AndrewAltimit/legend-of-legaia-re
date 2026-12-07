@@ -770,6 +770,21 @@ impl LegaiaRuntime {
         self.options_state.pause_on_focus_loss
     }
 
+    /// *Cast speed controls* (`OptionsState::cast_speed_controls`, the native
+    /// launcher's row): Cross doubles a long cast's speed, Triangle skips it
+    /// to just ahead of the hit. Persisted with the other options.
+    pub fn set_cast_speed_controls(&mut self, on: bool) {
+        if self.options_state.cast_speed_controls != on {
+            self.options_state.cast_speed_controls = on;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// Whether [`Self::set_cast_speed_controls`] is on.
+    pub fn cast_speed_controls(&self) -> bool {
+        self.options_state.cast_speed_controls
+    }
+
     /// Whether the page losing the focus holds the game now: the option, and
     /// no multiplayer room (whose peers wait on this page's ticks).
     pub fn play_focus_loss_pauses(&self) -> bool {

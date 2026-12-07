@@ -34,6 +34,7 @@ re-export them.
 | `ui_cues` | The SFX cue each command-surface phase submits (`FUN_801D0748`). |
 | `cast_fx_state` | `CastFxState`: the active summon scene, the slot-B module phase bytes and carried words, the cast stager and move-FX spawns. |
 | `cast_band` | The cast band's records: `PendingCast`, `SummonStager`, `CasterStageRun`, `CastModuleCodeRun`. |
+| `cast_pace` | The cast speed controls: how many ticks a display step runs while a cast is doubled or skipped, the dip to black and the hint. Reads the fight, writes nothing to it. |
 | `cast_seat_map` | How the slot-B modules' retail actor-table rows map onto engine battle slots. |
 | `module_stagers` | The module stager spawn seat and part-pool flush, the Puera / Orb / Juggernaut / Megaton Press calls, Slippery Rain, the Fatal Decision parts. |
 | `module_presentation` | The presentation hook's per-cast state, its fades, part parking and wash tail. |
