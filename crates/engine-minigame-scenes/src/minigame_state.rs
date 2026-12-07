@@ -361,6 +361,13 @@ pub struct MinigameState {
 }
 
 impl MinigameState {
+    /// The GTE projection distance of the minigame stage that frames through a
+    /// camera of its own: the dance hall's entry pose or the Baka duel's.
+    pub fn stage_h(&self) -> Option<f32> {
+        let duel = || Some(self.baka_fighter.as_ref()?.duel_camera().view().h);
+        self.dance_venue.as_ref().map(|v| v.camera.h).or_else(duel)
+    }
+
     /// The roster index a Muscle Dome leg seats: the host's pick
     /// ([`Self::muscle_fighter`]) or retail's Vahn, record `0` (the hub pins
     /// the party list to character `1`, `FUN_801CF870` `0x801CF884`).

@@ -481,9 +481,11 @@ pub fn sky_quads_stored(
     // same screen position.
     let e = flat.eye_space(ahead);
     let (sx, sy) = if e[2] > 0.0 {
+        // `RTPS` floors: the eye point to whole units, then the screen point.
+        let [x, y, z] = e.map(|v| (v * 6.0 + 1.0 / 64.0).floor());
         (
-            (SKY_OFX + flat.h * e[0] / e[2]).round() as i32,
-            (SKY_OFY + flat.h * e[1] / e[2]).round() as i32,
+            (SKY_OFX + flat.h * x / z).floor() as i32,
+            (SKY_OFY + flat.h * y / z).floor() as i32,
         )
     } else {
         (SKY_OFX as i32, SKY_OFY as i32)
@@ -589,7 +591,8 @@ pub fn sky_mesh(view: &FieldCameraView, lead_x: i16, yaw_units: i16) -> (VramMes
             &mut m,
             q.xy.map(|p| unproject(view, p[0], p[1], SKY_DEPTH)),
             q.uv,
-            [q.clut, q.tpage],
+            // A `POLY_FT4` (`0x2C`).
+            [q.clut, q.tpage | legaia_tmd::mesh::TSB_FLAT_QUAD_BIT],
             [n, n, n, 255],
         );
     }

@@ -685,6 +685,7 @@ impl PlayWindowApp {
             self.session.frame_draw_mode(),
             retail_camera,
             self.session.camera.globals.0[9] as f32,
+            self.session.host.world.minigames.stage_h(),
         ));
         // The field ground's ordering-table buckets hold at retail's
         // vantage under PSX mode; otherwise a flat bucketed cell is

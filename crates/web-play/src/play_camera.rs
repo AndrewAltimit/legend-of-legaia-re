@@ -262,6 +262,9 @@ impl LegaiaRuntime {
                 mode,
                 retail_camera,
                 self.scene_host.camera().globals.0[9] as f32,
+                self.scene_host
+                    .host()
+                    .and_then(|h| h.world.minigames.stage_h()),
             ),
         )
         .to_vec()

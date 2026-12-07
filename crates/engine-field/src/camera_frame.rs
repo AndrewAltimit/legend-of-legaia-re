@@ -448,8 +448,16 @@ pub fn prim_near_cut(mode: SceneMode, retail_camera: bool) -> Option<(f32, u32)>
 /// `H`. `map01_tree_revival_cutscene`'s near mountain quads reach past the
 /// screen's edge, and a corner the limits pull in moves the quads' lower
 /// edges to where retail's frame has them.
-/// Field, overworld and battle, only under a retail camera.
-pub fn gte_saturation(mode: SceneMode, retail_camera: bool, field_h: f32) -> Option<(f32, f32)> {
+///
+/// The dance hall and the Baka duel draw world-space meshes through the
+/// field's composition on a camera of their own, whose `H` is `stage_h`.
+/// Only under a retail camera.
+pub fn gte_saturation(
+    mode: SceneMode,
+    retail_camera: bool,
+    field_h: f32,
+    stage_h: Option<f32>,
+) -> Option<(f32, f32)> {
     if !retail_camera {
         return None;
     }
@@ -457,6 +465,9 @@ pub fn gte_saturation(mode: SceneMode, retail_camera: bool, field_h: f32) -> Opt
         SceneMode::Field if field_h > 0.0 => Some((CUTSCENE_WORLD_SCALE, field_h)),
         SceneMode::Battle => Some((1.0, BATTLE_GTE_H)),
         SceneMode::WorldMap if field_h > 0.0 => Some((1.0, field_h)),
+        SceneMode::Dance | SceneMode::BakaFighter => stage_h
+            .filter(|&h| h > 0.0)
+            .map(|h| (CUTSCENE_WORLD_SCALE, h)),
         _ => None,
     }
 }
@@ -584,14 +595,17 @@ mod tests {
     #[test]
     fn the_overworld_saturates_on_its_own_depth() {
         assert_eq!(
-            gte_saturation(SceneMode::WorldMap, true, 368.0),
+            gte_saturation(SceneMode::WorldMap, true, 368.0, None),
             Some((1.0, 368.0))
         );
         assert_eq!(
-            gte_saturation(SceneMode::Field, true, 256.0),
+            gte_saturation(SceneMode::Field, true, 256.0, None),
             Some((CUTSCENE_WORLD_SCALE, 256.0))
         );
-        assert_eq!(gte_saturation(SceneMode::WorldMap, false, 368.0), None);
+        assert_eq!(
+            gte_saturation(SceneMode::WorldMap, false, 368.0, None),
+            None
+        );
     }
 
     /// The zoom slides along the pinned axis: the two pins are the endpoints
