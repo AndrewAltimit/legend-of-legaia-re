@@ -565,6 +565,31 @@ fn scroll_to_reveal(lines: &[Line], scroll: usize, idx: usize, shown: usize) -> 
     s.min(max)
 }
 
+/// How long after the last letter the next one adds to the search rather
+/// than starting a new one ([`LauncherApp::find_typed`]).
+const FIND_IDLE: Duration = Duration::from_secs(2);
+
+/// The rows of help text the section index leaves free above it, in stage
+/// pixels: four lines, what an option's help and its note take in a wide box.
+const INDEX_TEXT_ROOM: i32 = 6 + 4 * 12 + 3;
+
+/// The least width a column of the section index takes: its longest name
+/// and the changed count.
+const INDEX_COLUMN_W: i32 = 130;
+
+/// What the *UI layout* row's previews take above the index as well.
+const UI_PREVIEW_ROOM: i32 = 60;
+
+/// The help box's section index as laid out ([`LauncherApp::section_index`]).
+struct SectionIndex {
+    /// The stage row its heading band starts on.
+    top: i32,
+    /// Each section's click rectangle, in list order.
+    rows: Vec<(Rect, &'static str)>,
+    /// The key hint under the rows, wrapped.
+    hints: Vec<String>,
+}
+
 /// The help box while a disc path is typed or pasted into the window.
 const TYPED_PATH_HELP: &str = "Enter checks the typed path and uses the disc there. \
      Backspace edits it, Esc clears it, Ctrl+V pastes.";
@@ -792,6 +817,19 @@ struct LauncherApp {
     modifiers: ModifiersState,
     /// Last cursor position, in surface pixels.
     cursor: Option<(f64, f64)>,
+    /// The letters typed to find a setting ([`Self::find_typed`]), and when
+    /// the last one was: after [`FIND_IDLE`] the next letter starts over.
+    find: String,
+    find_at: Instant,
+    /// The section of the help box's index under the cursor
+    /// ([`Self::section_index`]).
+    hover_section: Option<&'static str>,
+    /// The `<` beside the focused option's value, as last laid out: a click
+    /// on it steps the value back.
+    back_arrow: std::cell::Cell<Option<Rect>>,
+    /// Whether a mounted memory card holds a save: the *Recent* button then
+    /// reads *Continue...* ([`Self::refresh_saves`]).
+    has_saves: bool,
     game: Option<Running>,
     /// When the window last opened (input settles for a moment after).
     opened_at: Instant,
@@ -880,6 +918,11 @@ impl LauncherApp {
             opened: None,
             modifiers: ModifiersState::empty(),
             cursor: None,
+            find: String::new(),
+            find_at: Instant::now(),
+            hover_section: None,
+            back_arrow: Default::default(),
+            has_saves: false,
             game: None,
             opened_at: Instant::now(),
             rebind: KeyRebindSession::new(Mapping::load_or_default(Path::new(
@@ -902,6 +945,7 @@ impl LauncherApp {
         };
         app.set_disc(disc);
         app.refresh_recent_offer();
+        app.refresh_saves();
         app.recheck_pack_set();
         // The first run only: a player who already has the dump need not
         // hunt for it. A disc used before is offered instead when one is
@@ -2086,6 +2130,7 @@ impl LauncherApp {
         self.atlas = None;
         self.upload_font();
         self.opened_at = Instant::now();
+        self.refresh_saves();
         if self.pad.is_none() && self.screenshot.is_none() {
             self.pad = legaia_engine_shell::window::GamepadHost::open();
         }
@@ -2167,7 +2212,11 @@ impl LauncherApp {
                 PadNav::Activate(d) => self.activate(self.focus, d, evl),
                 PadNav::Reset => self.reset_focused(),
                 PadNav::Reorder(d) => {
-                    self.move_pack(d);
+                    if self.panel == Panel::Options {
+                        self.step_section(d);
+                    } else {
+                        self.move_pack(d);
+                    }
                 }
                 PadNav::Play => {
                     if self.can_play() {
@@ -2903,6 +2952,9 @@ impl LauncherApp {
     /// The help box's last line: the keys that work the screen, or the
     /// controller's buttons while one was used last.
     fn key_hint(&self) -> String {
+        if !self.find.is_empty() {
+            return format!("Find: {}_", self.find);
+        }
         match self.pad_last {
             None => KEY_HINT.to_string(),
             Some(g) => pad_key_hint(&self.pad_label("Cross", g), &self.pad_label("Circle", g)),
@@ -2910,6 +2962,14 @@ impl LauncherApp {
     }
 
     // --- The Recent page ------------------------------------------------
+
+    /// Look for a save to continue on the game's own card and card 2.
+    fn refresh_saves(&mut self) {
+        let own = launcher::own_card_path();
+        self.has_saves = std::iter::once(own.as_path())
+            .chain(self.settings.card.as_deref())
+            .any(|card| !launcher::list_saves(card).is_empty());
+    }
 
     /// Rebuild the Recent page's rows from the settings, the cards and the
     /// saves on them.
@@ -3592,6 +3652,7 @@ impl LauncherApp {
                 },
                 Item::Recent => match self.panel {
                     Panel::Recent => "Options",
+                    _ if self.has_saves => "Continue...",
                     _ => "Recent",
                 },
                 Item::Expansion => &expansion_label,
@@ -3612,15 +3673,18 @@ impl LauncherApp {
         c.rect(help, CARD);
         let lines = self.help_lines();
         let hl = help_layout(c, &lines, self.failure_report.is_some());
+        let index = self.section_index(c);
         // The *UI layout* row pictures its presets under its help.
-        let text_bottom = if self.status.is_none()
-            && self.panel == Panel::Options
-            && self.focus == Item::Opt(OptionRow::UiLayout)
-        {
-            ui_layout_previews(c, help, self.options.ui_layout)
+        let text_bottom = if self.shows_ui_layouts() {
+            let room = index.as_ref().map_or(help.h, |x| x.top - help.y);
+            let above = Rect::new(help.x, help.y, help.w, room);
+            ui_layout_previews(c, above, self.options.ui_layout)
         } else {
             hl.bottom
         };
+        if let Some(index) = &index {
+            self.draw_section_index(c, help, index);
+        }
         let mut y = help.y + 6;
         'outer: for (wrapped, ink) in &hl.lines {
             for l in wrapped {
@@ -3645,6 +3709,258 @@ impl LauncherApp {
             Panel::Options => self.options_panel(c, panel, hits),
             Panel::Controls => self.controls_panel(c, panel, hits),
             Panel::Recent | Panel::Mods => self.recent_panel(c, panel, hits),
+        }
+    }
+
+    /// Whether the help box pictures the *UI layout* presets.
+    fn shows_ui_layouts(&self) -> bool {
+        self.status.is_none()
+            && self.panel == Panel::Options
+            && self.focus == Item::Opt(OptionRow::UiLayout)
+    }
+
+    /// The index of the option list's sections, at the foot of a help box
+    /// with room for it under the help text: a window larger than the base
+    /// one, whose box would otherwise stand mostly empty beside a list that
+    /// still scrolls. A click on a section goes to it.
+    fn section_index(&self, c: &Canvas) -> Option<SectionIndex> {
+        if self.panel != Panel::Options || self.failure_report.is_some() {
+            return None;
+        }
+        let help = help_rect(&c.stage);
+        let hints = c.wrap(&self.index_hint(), help.w - 12);
+        let names: Vec<&'static str> = launcher::sections().collect();
+        // Two columns where the names fit side by side, so the index stays
+        // low and leaves the text its room.
+        let cols = if help.w >= 2 * INDEX_COLUMN_W { 2 } else { 1 };
+        let per_col = names.len().div_ceil(cols) as i32;
+        let h = (per_col + 1) * ROW_PITCH + 4 + hints.len() as i32 * 12 + 4;
+        let top = help.y + help.h - h;
+        // The same room above the index whatever the help says, so it does
+        // not come and go as the focus walks the list.
+        let mut above = INDEX_TEXT_ROOM;
+        if self.shows_ui_layouts() {
+            above += UI_PREVIEW_ROOM;
+        }
+        if top - help.y < above {
+            return None;
+        }
+        let msg = help_layout(c, &self.help_lines(), false);
+        let lines: i32 = msg.lines.iter().map(|(l, _)| l.len() as i32).sum();
+        if help.y + 6 + lines * 12 + 3 * msg.lines.len() as i32 > top {
+            return None;
+        }
+        let rows = names
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let w = (help.w - 8) / cols as i32;
+                let (col, row) = (i as i32 / per_col, i as i32 % per_col);
+                let (x, y) = (help.x + 4 + col * w, top + (row + 1) * ROW_PITCH);
+                (Rect::new(x, y, w, ROW_PITCH), name)
+            })
+            .collect();
+        Some(SectionIndex { top, rows, hints })
+    }
+
+    /// The keys that move round the list, under the index.
+    fn index_hint(&self) -> String {
+        match self.pad_last {
+            None => "Type a word to find a setting. Shift+Up/Down: next section. \
+                     Shift+Delete: reset it."
+                .into(),
+            Some(g) => format!(
+                "{} / {}: the section before or after.",
+                self.pad_label("L2", g),
+                self.pad_label("R2", g)
+            ),
+        }
+    }
+
+    fn draw_section_index(&self, c: &mut Canvas, help: Rect, index: &SectionIndex) {
+        c.rect(
+            Rect::new(help.x + 4, index.top, help.w - 8, ROW_PITCH - 1),
+            BAND,
+        );
+        c.text(help.x + 8, index.top, "Sections", GOLD);
+        let here = match self.focus {
+            Item::Opt(row) => launcher::group_of(row),
+            _ => "",
+        };
+        for (r, name) in &index.rows {
+            let changed = launcher::OPTION_ROWS
+                .iter()
+                .filter(|(_, row)| {
+                    launcher::group_of(*row) == *name
+                        && !row.is_default(&self.options, &self.settings)
+                })
+                .count();
+            let hovered = self.hover_section == Some(*name);
+            if hovered {
+                c.rect(*r, BUTTON);
+            }
+            let ink = if hovered || here == *name { INK } else { DIM };
+            if here == *name {
+                c.rect(Rect::new(r.x, r.y, 2, r.h), GOLD);
+            }
+            // How many of its rows are off their default, with the list's
+            // own mark for one.
+            let mut room = r.w - 12;
+            if changed > 0 {
+                let note = changed.to_string();
+                let x = r.x + r.w - 8 - c.width(&note);
+                c.text(x, r.y, &note, GOLD);
+                c.rect(Rect::new(x - 7, r.y + 4, 3, 3), GOLD);
+                room = x - 9 - (r.x + 6);
+            }
+            c.text(r.x + 6, r.y, &c.ellipsize_right(name, room), ink);
+        }
+        let foot = index.rows.iter().map(|(r, _)| r.y + r.h).max();
+        let mut y = foot.unwrap_or(index.top) + 4;
+        for l in &index.hints {
+            c.text(help.x + 6, y, l, FAINT);
+            y += 12;
+        }
+    }
+
+    /// The index section under the cursor.
+    fn section_under_cursor(&self) -> Option<&'static str> {
+        let (cx, cy) = self.cursor?;
+        let st = self.stage();
+        let (x, y) = st.stage_point((cx as i32, cy as i32));
+        let index = self.section_index(&self.canvas(st))?;
+        index
+            .rows
+            .into_iter()
+            .find(|(r, _)| r.contains(x, y))
+            .map(|(_, name)| name)
+    }
+
+    /// Put the focus on the first row of section `name`, at the top of the
+    /// list.
+    fn go_to_section(&mut self, name: &str) {
+        let Some(i) = launcher::OPTION_ROWS
+            .iter()
+            .position(|(h, _)| *h == Some(name))
+        else {
+            return;
+        };
+        self.status = None;
+        self.focus = Item::Opt(OPTION_ROWS[i].1);
+        self.scroll_to_focused_section();
+    }
+
+    /// Scroll the focused row's heading to the top of the list, so its
+    /// section's rows are the ones on show.
+    fn scroll_to_focused_section(&mut self) {
+        let Item::Opt(row) = self.focus else { return };
+        let lines = option_lines();
+        if let Some(i) = lines.iter().position(|l| *l == Line::Row(row)) {
+            let max = lines.len().saturating_sub(self.lines_shown());
+            self.opt_scroll = i.saturating_sub(1).min(max);
+        }
+    }
+
+    /// Shift+Up / Shift+Down, L2 / R2: the section before or after.
+    fn step_section(&mut self, dir: i32) {
+        if self.panel != Panel::Options {
+            return;
+        }
+        let rows: Vec<OptionRow> = OPTION_ROWS.iter().map(|(_, r)| *r).collect();
+        let cur = match self.focus {
+            Item::Opt(r) => rows.iter().position(|o| *o == r),
+            _ => None,
+        };
+        self.status = None;
+        self.focus = Item::Opt(rows[launcher::section_step(&rows, cur, dir)]);
+        self.scroll_to_focused_section();
+    }
+
+    /// Shift+Delete: every row of the focused section back on its default.
+    fn reset_section(&mut self) {
+        let Item::Opt(focused) = self.focus else {
+            return;
+        };
+        let name = launcher::group_of(focused);
+        let changed = launcher::reset_section(name, &mut self.options, &mut self.settings);
+        self.status = None;
+        for row in &changed {
+            self.option_changed(*row);
+            // A file that would not save says so; its message stays.
+            if self.status.is_some() {
+                return;
+            }
+        }
+        let n = changed.len();
+        self.status = Some(vec![match n {
+            0 => (format!("{name}: already on its defaults."), DIM),
+            1 => (format!("{name}: 1 setting back on its default."), GOOD),
+            n => (
+                format!("{name}: {n} settings back on their defaults."),
+                GOOD,
+            ),
+        }]);
+    }
+
+    /// Whether letters look for a setting: the options are on show, and the
+    /// focus is on them or a disc is already in use. Before that they start a
+    /// disc path, the way in with no file dialog.
+    fn letters_find(&self) -> bool {
+        self.panel == Panel::Options && (self.disc.is_some() || matches!(self.focus, Item::Opt(_)))
+    }
+
+    /// Letters typed at the option list: the focus goes to the setting they
+    /// name ([`launcher::find_option`]). `old` is what was typed just before.
+    /// A path's first characters (`/`, `C:`) go to the disc path instead:
+    /// `false` then, with those characters in [`Self::typed`].
+    fn find_typed(&mut self, old: String, text: &str) -> bool {
+        let path_like = |s: &str| s.starts_with(['/', '\\', '~', '"', '\'', '.']);
+        if old.is_empty() && path_like(text) {
+            return false;
+        }
+        if old.len() == 1 && text.starts_with(':') {
+            self.typed = old;
+            return false;
+        }
+        self.find = old + text;
+        self.find_at = Instant::now();
+        self.look_for_setting();
+        true
+    }
+
+    fn look_for_setting(&mut self) {
+        self.status = None;
+        if self.find.trim().is_empty() {
+            return;
+        }
+        match launcher::find_option(&self.find, 0) {
+            Some(i) => {
+                self.focus = Item::Opt(OPTION_ROWS[i].1);
+                self.reveal_focus();
+            }
+            None => {
+                self.status = Some(vec![(
+                    format!(
+                        "No setting is called \"{}\". Esc clears it.",
+                        self.find.trim()
+                    ),
+                    WARN,
+                )]);
+            }
+        }
+    }
+
+    /// The canvas the screen lays out on at stage `st`.
+    fn canvas(&self, stage: Stage) -> Canvas<'_> {
+        Canvas {
+            palette: legaia_app_theme::palette(self.dark),
+            font: &self.font,
+            solid: self.solid,
+            condense: !self.disc_font,
+            plain_dy: self.plain_dy,
+            stage,
+            draws: Vec::new(),
+            list_mark: 0,
         }
     }
 
@@ -3740,6 +4056,7 @@ impl LauncherApp {
 
     fn options_panel(&self, c: &mut Canvas, panel: Rect, hits: &mut Vec<(Item, Rect)>) {
         c.list_mark = c.draws.len();
+        self.back_arrow.set(None);
         let retail = self.settings.switches.retail;
         let lines = option_lines();
         let shown = visible_lines(c.stage.extra);
@@ -3797,6 +4114,12 @@ impl LauncherApp {
             let w = c.width(&shown);
             let vx = panel.x + panel.w - 16 - w;
             c.text(vx, y, &shown, vink);
+            if focused {
+                // Some slack round the letter for a hand.
+                let w = c.width("<") + 8;
+                self.back_arrow
+                    .set(Some(Rect::new(vx - 5, y - 1, w, ROW_PITCH)));
+            }
             // A row moved off its first-start value carries a gold dot
             // before its value, so a player can see at a glance what they
             // changed (`Delete` puts it back).
@@ -4000,8 +4323,9 @@ impl LauncherApp {
                 (None, Some(offer)) => choose_disc_help(offer),
                 (None, None) => FIRST_RUN_HELP.into(),
             },
-            Item::Online => "Start on the Multiplayer screen: host a room for your network, \
-                             or join one by its address and room code. Tab opens it in play."
+            Item::Online => "Start or continue a game, then host a room or join one by its \
+                             address and code. In a game already running, Tab opens the same \
+                             screen."
                 .into(),
             Item::Expansion if self.panel == Panel::Mods => "Back to the options.".into(),
             Item::Expansion => match (&self.expansion, &self.set_report) {
@@ -4032,8 +4356,8 @@ impl LauncherApp {
                       settings, cheats, scenes, tools and the key list."
                     .into(),
             },
-            Item::Recent => "Discs and memory cards used before, and the saves on them: \
-                             continue a save without the title screen."
+            Item::Recent => "Your saves: pick one to go straight into the game, without the \
+                             title screen. Also the discs and memory cards used before."
                 .into(),
             Item::RecentRow(i) => self
                 .recent
@@ -4139,16 +4463,7 @@ impl LauncherApp {
             return;
         };
         let stage = self.stage();
-        let mut canvas = Canvas {
-            palette: legaia_app_theme::palette(self.dark),
-            font: &self.font,
-            solid: self.solid,
-            condense: !self.disc_font,
-            plain_dy: self.plain_dy,
-            stage,
-            draws: Vec::new(),
-            list_mark: 0,
-        };
+        let mut canvas = self.canvas(stage);
         let mut hits = Vec::new();
         self.layout(&mut canvas, &mut hits);
         let draws = canvas.draws;
@@ -4190,22 +4505,22 @@ impl LauncherApp {
         help_rect(&st).contains(x, y)
     }
 
+    /// Whether the cursor is on the `<` beside the focused option's value.
+    fn on_back_arrow(&self) -> bool {
+        let (Some((cx, cy)), Some(Item::Opt(row))) = (self.cursor, self.hit()) else {
+            return false;
+        };
+        let (x, y) = self.stage().stage_point((cx as i32, cy as i32));
+        self.focus == Item::Opt(row) && self.back_arrow.get().is_some_and(|r| r.contains(x, y))
+    }
+
     /// The control under the cursor, if any.
     fn hit(&self) -> Option<Item> {
         let (cx, cy) = self.cursor?;
         let st = self.stage();
         let (x, y) = st.stage_point((cx as i32, cy as i32));
         // Re-run the layout to get the rectangles (cheap: a few hundred quads).
-        let mut canvas = Canvas {
-            palette: legaia_app_theme::palette(self.dark),
-            font: &self.font,
-            solid: self.solid,
-            condense: !self.disc_font,
-            plain_dy: self.plain_dy,
-            stage: st,
-            draws: Vec::new(),
-            list_mark: 0,
-        };
+        let mut canvas = self.canvas(st);
         let mut hits = Vec::new();
         self.layout(&mut canvas, &mut hits);
         hits.into_iter()
@@ -4283,8 +4598,18 @@ impl ApplicationHandler for LauncherApp {
                     self.focus = item;
                     self.win.request_redraw();
                 }
+                let section = self.section_under_cursor();
+                if section != self.hover_section {
+                    self.hover_section = section;
+                    self.win.request_redraw();
+                }
             }
-            WindowEvent::CursorLeft { .. } => self.cursor = None,
+            WindowEvent::CursorLeft { .. } => {
+                self.cursor = None;
+                if self.hover_section.take().is_some() {
+                    self.win.request_redraw();
+                }
+            }
             WindowEvent::MouseWheel { delta, .. } if self.panel != Panel::Controls => {
                 let lines = match delta {
                     winit::event::MouseScrollDelta::LineDelta(_, y) => -y.round() as i32,
@@ -4307,6 +4632,7 @@ impl ApplicationHandler for LauncherApp {
                 ..
             } => {
                 self.pad_last = None;
+                self.find.clear();
                 // A click while the Controls page waits for a key calls it off.
                 if self.awaiting_key().is_some() {
                     self.capture_key(PhysicalKey::Code(winit::keyboard::KeyCode::Escape));
@@ -4333,6 +4659,18 @@ impl ApplicationHandler for LauncherApp {
                     self.win.request_redraw();
                     return;
                 }
+                if dir > 0
+                    && let Some(section) = self.section_under_cursor()
+                {
+                    self.go_to_section(section);
+                    self.win.request_redraw();
+                    return;
+                }
+                let dir = if dir > 0 && self.on_back_arrow() {
+                    -1
+                } else {
+                    dir
+                };
                 if let Some(item) = self.hit()
                     && (dir > 0
                         || matches!(
@@ -4380,7 +4718,23 @@ impl ApplicationHandler for LauncherApp {
                     return;
                 }
                 let typing = !self.typed.is_empty();
+                // Any key but the next letter ends a search; a pause starts
+                // a new one.
+                let found = std::mem::take(&mut self.find);
+                let finding = !found.is_empty() && self.find_at.elapsed() < FIND_IDLE;
                 match &event.logical_key {
+                    // Shift alone: a capital letter, or a Shift+arrow, follows.
+                    Key::Named(NamedKey::Shift) => self.find = found,
+                    Key::Named(NamedKey::Escape) if !found.is_empty() => self.status = None,
+                    Key::Named(NamedKey::Backspace) if finding => {
+                        self.find = found;
+                        self.find.pop();
+                        self.find_at = Instant::now();
+                        self.look_for_setting();
+                    }
+                    Key::Named(NamedKey::Space) if finding => {
+                        self.find_typed(found, " ");
+                    }
                     Key::Named(NamedKey::Escape) => {
                         if typing {
                             self.typed.clear();
@@ -4409,7 +4763,26 @@ impl ApplicationHandler for LauncherApp {
                         self.typed.pop();
                     }
                     Key::Named(NamedKey::Backspace) if self.finder.is_some() => self.finder_up(),
+                    Key::Named(NamedKey::Delete)
+                        if self.modifiers.shift_key() && matches!(self.focus, Item::Opt(_)) =>
+                    {
+                        self.reset_section()
+                    }
                     Key::Named(NamedKey::Delete | NamedKey::Backspace) => self.reset_focused(),
+                    Key::Named(NamedKey::ArrowUp)
+                        if !typing
+                            && self.modifiers.shift_key()
+                            && self.panel == Panel::Options =>
+                    {
+                        self.step_section(-1)
+                    }
+                    Key::Named(NamedKey::ArrowDown)
+                        if !typing
+                            && self.modifiers.shift_key()
+                            && self.panel == Panel::Options =>
+                    {
+                        self.step_section(1)
+                    }
                     Key::Named(NamedKey::ArrowUp)
                         if !typing
                             && self.modifiers.shift_key()
@@ -4471,6 +4844,15 @@ impl ApplicationHandler for LauncherApp {
                         if !(self.modifiers.control_key() || self.modifiers.super_key())
                             && let Some(t) = &event.text
                         {
+                            let old = if finding { found } else { String::new() };
+                            if !typing
+                                && self.letters_find()
+                                && !t.chars().any(char::is_control)
+                                && self.find_typed(old, t)
+                            {
+                                self.win.request_redraw();
+                                return;
+                            }
                             if std::mem::take(&mut self.typed_tried) {
                                 self.typed.clear();
                             }
@@ -5048,8 +5430,9 @@ enum PadNav {
     /// Square: the keyboard's `Delete` - the option back on its default,
     /// a remembered disc or card forgotten, the pack or card cleared.
     Reset,
-    /// L2 (`-1`) / R2 (`1`): the keyboard's Shift+Up / Shift+Down - an
-    /// enabled pack moved in the order on the Mods page.
+    /// L2 (`-1`) / R2 (`1`): the keyboard's Shift+Up / Shift+Down - the
+    /// section before or after in the option list, an enabled pack moved in
+    /// the order on the Mods page.
     Reorder(i32),
 }
 
@@ -5257,7 +5640,7 @@ fn problem_message(p: &DiscProblem) -> Vec<Message> {
         DiscProblem::Unreadable { reason, fix, .. } => (
             sentence(reason),
             fix.clone().unwrap_or_else(|| {
-                "Choose the .bin of a raw dump (2352-byte sectors), or the .cue beside it.".into()
+                "Choose the .bin of your disc copy, or the .cue beside it.".into()
             }),
         ),
         DiscProblem::WrongDisc { reason, fix, .. } => (
@@ -5297,6 +5680,7 @@ fn fit_button_label(c: &Canvas, label: &str, w: i32) -> String {
         "Saves folder" => Some("Saves"),
         "Back to options" => Some("Options"),
         "Play online" => Some("Online"),
+        "Continue..." => Some("Continue"),
         _ => None,
     };
     match short {
@@ -6709,6 +7093,76 @@ mod tests {
         assert!(cut.is_empty(), "the help box cuts off:\n{}", cut.join("\n"));
     }
 
+    /// A window larger than the base one lists the option sections at the
+    /// foot of the help box, clear of the help over it and inside the box;
+    /// the base window's box has no room and keeps its text.
+    #[test]
+    fn a_large_help_box_indexes_the_sections() {
+        let mut app = LauncherApp::new(None, None, Default::default(), None);
+        app.status = None;
+        for (font, condense, name) in fonts() {
+            let mut c = canvas_for(&font, condense);
+            assert!(app.section_index(&c).is_none(), "{name}: the base window");
+            for size in [(1280, 690), (1920, 1000), (2560, 1370), (3840, 2080)] {
+                c.stage = stage_for(size);
+                let help = help_rect(&c.stage);
+                let mut shown = 0;
+                for (_, row) in OPTION_ROWS {
+                    app.focus = Item::Opt(row);
+                    let Some(index) = app.section_index(&c) else {
+                        continue;
+                    };
+                    shown += 1;
+                    assert_eq!(index.rows.len(), launcher::sections().count());
+                    let text = help_layout(&c, &app.help_lines(), false);
+                    let lines: i32 = text.lines.iter().map(|(l, _)| l.len() as i32).sum();
+                    assert!(help.y + 6 + lines * 12 <= index.top, "{name} {row:?}");
+                    let foot = index.rows.iter().map(|(r, _)| r.y + r.h).max().unwrap()
+                        + 4
+                        + index.hints.len() as i32 * 12;
+                    for (r, name) in &index.rows {
+                        let rows = OPTION_ROWS
+                            .iter()
+                            .filter(|(_, r)| launcher::group_of(*r) == *name)
+                            .count();
+                        let count = c.width(&rows.to_string()) + 8 + 7;
+                        // The wider built-in font cuts a name beside a count.
+                        let fits = 6 + c.width(name) + count <= r.w;
+                        assert!(condense || fits, "{name} {size:?}");
+                    }
+                    assert!(foot <= help.y + help.h, "{name} {size:?}");
+                }
+                // The disc's own font is the one the options are read in.
+                if !condense {
+                    assert!(
+                        shown + 3 >= OPTION_ROWS.len(),
+                        "{name} {size:?}: the index shows on {shown} rows"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Letters at the option list find a setting; a path's first characters
+    /// still start a disc path, and so does any letter before a disc is
+    /// chosen with the focus on a button.
+    #[test]
+    fn letters_find_a_setting_and_paths_stay_paths() {
+        let mut app = LauncherApp::new(None, None, Default::default(), None);
+        app.focus = Item::ChooseDisc;
+        assert!(!app.letters_find(), "no disc yet: a path");
+        app.focus = Item::Opt(OptionRow::Preset);
+        assert!(app.letters_find());
+        assert!(app.find_typed(String::new(), "m"));
+        assert!(app.find_typed("m".into(), "u"));
+        assert!(app.find_typed("mu".into(), "s"));
+        assert_eq!(app.focus, Item::Opt(OptionRow::MusicVolume));
+        assert!(!app.find_typed(String::new(), "/"));
+        assert!(app.find_typed(String::new(), "C"));
+        assert!(!app.find_typed("C".into(), ":"), "a drive letter");
+        assert_eq!(app.typed, "C");
+    }
+
     /// The disc finder lists a folder's subfolders and disc images under
     /// the way up, focuses the first of them, and Backspace goes up.
     #[test]
@@ -6784,6 +7238,8 @@ mod tests {
             "Mods: cannot play",
             "Options",
             "Pack: has errors",
+            "Recent",
+            "Continue...",
             "Saves folder",
             "Quit",
         ];
