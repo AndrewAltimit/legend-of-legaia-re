@@ -478,8 +478,33 @@ pub fn setup_tap(world: &World, at: (i32, i32)) -> Option<SetupTap> {
     })
 }
 
-/// The pause menu's run line (difficulty, New Game+, seed ...), `None`
-/// under retail rules. Drawn under the journal hint's line.
+/// The run line in the rows `lines` leaves it: broken between its rules
+/// when it is wider than the menu's windows, the last row cut with `..` if it
+/// still is.
+fn run_summary_rows(font: &legaia_font::Font, line: &str, lines: usize) -> Vec<String> {
+    let width = |s: &str| font.layout_ascii(s).advance_x as i32;
+    let mut rows = vec![String::new()];
+    for part in line.split(" / ") {
+        let last = rows.len() - 1;
+        if rows[last].is_empty() {
+            rows[last] = part.to_string();
+            continue;
+        }
+        let joined = format!("{} / {part}", rows[last]);
+        if width(&joined) <= RUN_SUMMARY_W || rows.len() == lines {
+            rows[last] = joined;
+        } else {
+            rows.push(part.to_string());
+        }
+    }
+    rows.into_iter()
+        .map(|r| legaia_engine_ui::expansion_modes::fit_text(font, &r, RUN_SUMMARY_W))
+        .collect()
+}
+
+/// The pause menu's run line (difficulty, New Game+, seed ...), nothing
+/// under retail rules. It sits on the stage's last row, a long one on the
+/// last two - where the first is an active pack's journal hint, on one.
 pub fn run_summary_draws(
     font: &legaia_font::Font,
     world: &World,
@@ -489,21 +514,48 @@ pub fn run_summary_draws(
     let Some(line) = world.run_rules_summary() else {
         return Vec::new();
     };
-    let mut texts = legaia_engine_ui::text_draws_for(
-        &font.layout_ascii(&line),
-        RUN_SUMMARY_PEN,
-        [0.93, 0.74, 0.26, 1.0],
-    );
+    let free = if world.expansion.is_active() { 1 } else { 2 };
+    let rows = run_summary_rows(font, &line, free);
+    let top = RUN_SUMMARY_PEN.1 - (rows.len() as i32 - 1) * RUN_SUMMARY_PITCH;
+    let mut texts = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        texts.extend(legaia_engine_ui::text_draws_for(
+            &font.layout_ascii(row),
+            (RUN_SUMMARY_PEN.0, top + i as i32 * RUN_SUMMARY_PITCH),
+            [0.93, 0.74, 0.26, 1.0],
+        ));
+    }
     legaia_engine_ui::scale_stage_text_draws(&mut texts, origin, scale);
     texts
 }
 
 /// Where [`run_summary_draws`] writes, in stage pixels.
 pub const RUN_SUMMARY_PEN: (i32, i32) = (24, 224);
+/// The widest a row of it may be: to the party window's right edge.
+const RUN_SUMMARY_W: i32 = 280;
+/// Its rows' pitch.
+const RUN_SUMMARY_PITCH: i32 = 12;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_run_line_breaks_between_its_rules() {
+        let font = legaia_font::synthetic_for_tests();
+        let width = |s: &str| font.layout_ascii(s).advance_x as i32;
+        assert_eq!(
+            run_summary_rows(&font, "Hard / NG+1", 2),
+            vec!["Hard / NG+1".to_string()]
+        );
+        let long = "Nightmare / Party rules / Head start / NG+1 / Hardcore / Seed GENESIS-0042";
+        for lines in [1, 2] {
+            let rows = run_summary_rows(&font, long, lines);
+            assert_eq!(rows.len(), lines);
+            assert!(rows.iter().all(|r| width(r) <= RUN_SUMMARY_W), "{rows:?}");
+            assert!(rows[0].starts_with("Nightmare / Party rules"));
+        }
+    }
     use legaia_engine_run_rules::setup::{NgSource, SetupInput};
 
     fn press(s: &mut RulesSetup, f: impl Fn(&mut SetupInput)) {
