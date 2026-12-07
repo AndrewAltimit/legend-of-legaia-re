@@ -118,11 +118,7 @@ impl World {
             tracker.select_group(|flag| self.encounter_condition_flag_test(flag));
             // The reader's battle-setup half runs on every step that lands in
             // a region, before - and regardless of - the roll.
-            if let Some(region) = tracker.table().region_at_world(wx, wz) {
-                let setup =
-                    legaia_engine_battle::region_encounter::region_battle_setup(&region.setup);
-                self.store_region_battle_setup(setup);
-            }
+            self.store_region_setup_at(tracker.table(), wx, wz);
             // The Incense window (`_DAT_8007B600`) skips the roll outright
             // while it is non-zero - `lw v0,-0x4a00(v0)` / `bne v0,zero` at
             // `0x801DA174`, after the setup half and before the rate scale,
