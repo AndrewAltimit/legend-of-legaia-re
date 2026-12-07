@@ -896,11 +896,19 @@ impl World {
     ///
     /// So a frame that arms the wash with the grid's gate closed is drawn
     /// with no dither at all: Ozma's arms 16 on, the additive fans over the
-    /// black stage. Outside a battle the game's word decides alone.
+    /// black stage.
     ///
-    /// REF: FUN_80046978, FUN_80024EE4, FUN_80026CE4, FUN_8001D058
+    /// **The overworld** draws with no dither either. Its sky band
+    /// `FUN_801F73E4` links its sprites' page in the farthest bucket through
+    /// `SetDrawMode(dfe 0, dtd 0, 0x98)` (`clear a1` / `clear a2` / `li a3,0x98`
+    /// / `jal 0x80059010` at `0x801F75BC..0x801F75E0`), and nothing sets the
+    /// bit again before the HUD: every continent frame, the walk and a
+    /// timeline shot alike. Everywhere else the game's word decides alone.
+    ///
+    /// REF: FUN_80046978, FUN_80024EE4, FUN_80026CE4, FUN_8001D058, FUN_801F73E4
     pub fn frame_dither(&self) -> bool {
         self.toggles.draw_dither
+            && !self.shows_overworld()
             && (self.mode != SceneMode::Battle
                 || self.battle.ground_grid_drawn
                 || self.cast_armed_wash().is_none())

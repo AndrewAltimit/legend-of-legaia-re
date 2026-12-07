@@ -808,6 +808,17 @@ mod tests {
         assert!(!world.frame_dither());
     }
 
+    /// The sky band's draw-mode packet clears the bit in the overworld's
+    /// farthest bucket, whatever the game's word holds.
+    #[test]
+    fn the_overworld_draws_undithered() {
+        let mut world = crate::world::World::new();
+        world.mode = SceneMode::Field;
+        assert!(world.frame_dither());
+        world.mode = SceneMode::WorldMap;
+        assert!(!world.frame_dither());
+    }
+
     /// The grid's ambient fades in from the battle-init floor, dims under a
     /// summon close-up's `ctx[+0x243]`, and climbs back once it clears.
     #[test]
