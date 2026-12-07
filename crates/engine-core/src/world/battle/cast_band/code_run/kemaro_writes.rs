@@ -323,6 +323,9 @@ impl World {
     ) {
         let s = legaia_engine_cast::cast_module_camera::SPEED_SCALAR;
         let walk = (s << 5) as i16;
+        let cam = &self.casting.module_cam;
+        let (word_in, step) = (cam.pass_word_in, i16::from(cam.frame_step.max(1)));
+        let opens = cam.opens_pass || cam.frame_step <= 1;
         // The leaving tick owes the rest of its pass's step.
         let ticks = 1 + if passed {
             i16::from(self.casting.module_cam.countdown.1)
@@ -355,9 +358,13 @@ impl World {
             }
             match phase {
                 13 if passed => p.world_z = 0x1400,
-                // The test reads the first record alone (`lw a0,0x8(a2)`).
-                13 if countdown <= s << 5 && first_z.is_some_and(|z| z >= -0x7FF) => {
-                    p.world_z = p.world_z.wrapping_sub(walk);
+                // Both tests are the pass's: the word as it stood ahead of
+                // the pass's drain (`lw v1,-0x6d1c(v0)` at `0x801F7C2C`, the
+                // drain from `0x801F7D40`) and the first record alone
+                // (`lw a0,0x8(a2)`). On the drained word the spear left a
+                // pass before retail's.
+                13 if opens && word_in <= s << 5 && first_z.is_some_and(|z| z >= -0x7FF) => {
+                    p.world_z = p.world_z.wrapping_sub(walk.wrapping_mul(step));
                 }
                 14 if passed => {
                     p.world_z = (depth / 8 + 0x800) as i16;

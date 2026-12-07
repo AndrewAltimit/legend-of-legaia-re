@@ -47,6 +47,9 @@ mode) compares against a snapshot lifted from a mednafen `.mc{slot}` save:
 - [`cast_sequence`](src/cast_sequence.rs) - one cast scored against retail
   frame by frame, behind `legaia-engine cast-sequence-score`
   ([`docs/tooling/cast-sequence-oracle.md`](../../docs/tooling/cast-sequence-oracle.md)).
+- [`cast_sequence_strict`](src/cast_sequence_strict.rs) - that oracle's strict half:
+  pixel scores, ranked worst moments, the `rand()` ledger and the one
+  configuration they hold under.
 - [`cast_sequence_camera`](src/cast_sequence_camera.rs),
   [`cast_sequence_sound`](src/cast_sequence_sound.rs) - that oracle's camera
   and sound channels: each side's camera on the pairing's own clock, and the
