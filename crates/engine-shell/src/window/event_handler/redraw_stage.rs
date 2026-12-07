@@ -637,6 +637,12 @@ impl PlayWindowApp {
             legaia_engine_field::camera_frame::prim_link_order(draw_mode)
                 && std::env::var_os("LEGAIA_DIAG_NO_PRIM_ORDER").is_none(),
         );
+        // ... and a battle draws each entry in link order
+        // (`camera_frame::prim_link_entries`).
+        r.set_link_entries(
+            legaia_engine_field::camera_frame::prim_link_entries(draw_mode)
+                && std::env::var_os("LEGAIA_DIAG_NO_LINK_ENTRIES").is_none(),
+        );
         // The overworld's per-vertex screen-Y bend (`FUN_800271A8`'s
         // table, applied by retail's overworld prim leaves), scaled for
         // this frame's camera - the same kernel the browser play page

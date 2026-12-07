@@ -34,11 +34,11 @@ struct VramStreams<'a> {
 fn pack_vram_vertices(
     bytes: &mut Vec<u8>,
     plan: &[[u32; 5]],
+    ordinals: &[u32],
     quad_walk: bool,
     streams: VramStreams<'_>,
     flat_refs: &[[f32; 8]],
 ) {
-    use legaia_render_kernels::prim_near_reject::prim_corner_ref;
     let VramStreams {
         positions,
         uvs,
@@ -79,8 +79,24 @@ fn pack_vram_vertices(
         bytes.push(0);
         let flat = flat_refs.get(i).copied().unwrap_or([0.0; 8]);
         bytes.extend_from_slice(bytemuck::cast_slice(&flat));
-        bytes.extend_from_slice(bytemuck::cast_slice(&prim_corner_ref(plan[i], positions)));
+        bytes.extend_from_slice(bytemuck::cast_slice(&linked_corner_ref(
+            i, plan, ordinals, positions,
+        )));
     }
+}
+
+/// Vertex `i`'s primitive-corner record with its primitive's link ordinal in
+/// the count lane.
+fn linked_corner_ref(
+    i: usize,
+    plan: &[[u32; 5]],
+    ordinals: &[u32],
+    positions: &[[f32; 3]],
+) -> legaia_render_kernels::prim_near_reject::PrimRef {
+    use legaia_render_kernels::prim_near_reject::{prim_corner_ref, prim_ref_count_lane};
+    let mut rec = prim_corner_ref(plan[i], positions);
+    rec[3] = prim_ref_count_lane(rec[3], ordinals[i]);
+    rec
 }
 
 /// The colour-mesh vertex bytes ([`crate::renderer::COLOR_VERTEX_STRIDE`]
@@ -89,11 +105,11 @@ fn pack_vram_vertices(
 fn pack_color_vertices(
     bytes: &mut Vec<u8>,
     plan: &[[u32; 5]],
+    ordinals: &[u32],
     positions: &[[f32; 3]],
     colors: &[[u8; 3]],
     blend: &[u16],
 ) {
-    use legaia_render_kernels::prim_near_reject::prim_corner_ref;
     for (i, (pos, c)) in positions.iter().zip(colors.iter()).enumerate() {
         bytes.extend_from_slice(bytemuck::cast_slice(pos));
         bytes.push(c[0]);
@@ -102,7 +118,9 @@ fn pack_color_vertices(
         bytes.push(0xFF); // opaque alpha (Unorm8x4)
         let word = blend.get(i).copied().unwrap_or(0) as u32;
         bytes.extend_from_slice(&word.to_le_bytes());
-        bytes.extend_from_slice(bytemuck::cast_slice(&prim_corner_ref(plan[i], positions)));
+        bytes.extend_from_slice(bytemuck::cast_slice(&linked_corner_ref(
+            i, plan, ordinals, positions,
+        )));
     }
 }
 
@@ -119,6 +137,7 @@ pub(crate) struct MeshRewriteScratch {
     /// `(target, offset into staged, size)`, in the order written.
     copies: Vec<(wgpu::Buffer, u64, u64)>,
     plan: Vec<[u32; 5]>,
+    ordinals: Vec<u32>,
     plan_scratch: legaia_render_kernels::prim_near_reject::PrimPlanScratch,
     /// The staged bytes' upload buffer, grown to the largest frame's.
     staging: Option<wgpu::Buffer>,
@@ -350,11 +369,14 @@ impl Renderer {
         }
         let plan =
             legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), indices);
+        let (ordinals, prim_count) =
+            legaia_render_kernels::prim_near_reject::prim_link_ordinals(&plan, indices);
         let mut bytes =
             Vec::with_capacity(positions.len() * crate::renderer::VRAM_VERTEX_STRIDE as usize);
         pack_vram_vertices(
             &mut bytes,
             &plan,
+            &ordinals,
             self.psx_texel_rule.get() == PsxTexelRule::PcsxRedux,
             VramStreams {
                 positions,
@@ -401,6 +423,7 @@ impl Renderer {
             bounds: position_bounds(positions),
             semi_ranges,
             semi_prims,
+            prim_count,
             cpu,
         })
     }
@@ -522,9 +545,11 @@ impl Renderer {
         }
         let plan =
             legaia_render_kernels::prim_near_reject::prim_corner_plan(positions.len(), indices);
+        let (ordinals, prim_count) =
+            legaia_render_kernels::prim_near_reject::prim_link_ordinals(&plan, indices);
         let mut bytes =
             Vec::with_capacity(positions.len() * crate::renderer::COLOR_VERTEX_STRIDE as usize);
-        pack_color_vertices(&mut bytes, &plan, positions, colors, blend);
+        pack_color_vertices(&mut bytes, &plan, &ordinals, positions, colors, blend);
         let vertex_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -566,6 +591,7 @@ impl Renderer {
             bounds: position_bounds(positions),
             semi_ranges,
             semi_prims,
+            prim_count,
             cpu,
         })
     }
@@ -611,10 +637,16 @@ impl Renderer {
             &mut sc.plan,
             &mut sc.plan_scratch,
         );
+        legaia_render_kernels::prim_near_reject::prim_link_ordinals_into(
+            &sc.plan,
+            indices,
+            &mut sc.ordinals,
+        );
         let at = sc.staged.len() as u64;
         pack_vram_vertices(
             &mut sc.staged,
             &sc.plan,
+            &sc.ordinals,
             self.psx_texel_rule.get() == PsxTexelRule::PcsxRedux,
             VramStreams {
                 positions,
@@ -677,8 +709,20 @@ impl Renderer {
             &mut sc.plan,
             &mut sc.plan_scratch,
         );
+        legaia_render_kernels::prim_near_reject::prim_link_ordinals_into(
+            &sc.plan,
+            indices,
+            &mut sc.ordinals,
+        );
         let at = sc.staged.len() as u64;
-        pack_color_vertices(&mut sc.staged, &sc.plan, positions, colors, blend);
+        pack_color_vertices(
+            &mut sc.staged,
+            &sc.plan,
+            &sc.ordinals,
+            positions,
+            colors,
+            blend,
+        );
         let size = sc.staged.len() as u64 - at;
         if size > 0 {
             sc.copies.push(((*mesh.vertex_buf).clone(), at, size));

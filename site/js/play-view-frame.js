@@ -1581,6 +1581,15 @@
         try { g = rt.play_render_gte_sat(!this.debugCamera); } catch (_) { g = null; }
         this.renderer.setGteSat(g);
       }
+      /* Each ordering-table entry in link order
+       * (camera_frame::prim_link_entries): a battle, under PSX mode only. */
+      if (this.renderer.setLinkEntries) {
+        let on = false;
+        if (typeof rt.play_render_link_entries === 'function') {
+          try { on = rt.play_render_link_entries(); } catch (_) { on = false; }
+        }
+        this.renderer.setLinkEntries(on);
+      }
       /* The field ground's depth rule (field_view_window::field_ground_drop):
        * retail's ordering-table buckets at retail's vantage, and off it a
        * flat bucketed cell depth-tested as the floor a few units lower, so a

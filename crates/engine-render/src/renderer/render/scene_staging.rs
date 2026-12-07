@@ -93,6 +93,11 @@ impl Renderer {
         u.ambient = mood.uniforms(true)[2];
         u.prim_near = self.prim_near.get();
         u.gte_sat = self.gte_sat.get();
+        // The frame's primitive count, when it draws by entry
+        // (`prim_mean_depth`).
+        u.gte_sat[2] = self
+            .link_bases(scene)
+            .map_or(0.0, |b| b.total.max(1) as f32);
         u.ground_drop = self.ground_drop.get();
         // A temporal frame's jitter: the textured entries undo it on the
         // texel lookup so a magnified texel keeps its footprint frame to
@@ -364,6 +369,7 @@ impl Renderer {
         let nclip_textured = self.draw_nclip.borrow().clone();
         let nclip_color = self.color_draw_nclip.borrow().clone();
         let (order_textured, order_color) = self.draw_order.borrow().clone();
+        let links = self.link_bases(scene);
         let field_prim_order = self.field_prim_order.get() && psx_params[2] >= 0.5;
         let grade = self.color_grade.get();
         // flags[2] is set per draw below: the occlusion word
@@ -417,7 +423,8 @@ impl Renderer {
                     occl: f32,
                     clip: Option<DrawClip>,
                     nclip: Option<u32>,
-                    order: Option<u8>| {
+                    order: Option<u8>,
+                    link_base: Option<u32>| {
             let [c0, c1, c2] = pack_draw_clip(clip);
             let tex_window = [tex_window_packed, c0, c1, c2];
             let mut flags = flags_base;
@@ -454,6 +461,12 @@ impl Renderer {
                 if mode & crate::DRAW_WORD_MEAN_DEPTH != 0 && psx_params[2] >= 0.5 {
                     flags[3] = -1.0;
                 }
+            }
+            if let Some(base) = link_base
+                && order.is_some()
+                && flags[3] < 0.0
+            {
+                flags[3] -= (crate::LINK_WORD_STRIDE * (1 + base.min(0x3_FFFE))) as f32;
             }
             let model = match inv_vp {
                 Some(inv) => model_rows(&(inv * mvp)),
@@ -519,6 +532,7 @@ impl Renderer {
                 clip,
                 nclip_textured.get(i).copied().flatten(),
                 Some(order_textured.get(i).copied().unwrap_or(0)),
+                links.as_ref().map(|l| l.textured[i]),
             );
         }
         if let Some((_, mvp)) = scene.overlay_lines {
@@ -528,6 +542,7 @@ impl Renderer {
                 mvp,
                 None,
                 crate::occlusion_fade::OCCL_WORD_ACTOR,
+                None,
                 None,
                 None,
                 None,
@@ -545,6 +560,7 @@ impl Renderer {
                 clips_color.get(i).copied().flatten(),
                 nclip_color.get(i).copied().flatten(),
                 Some(order_color.get(i).copied().unwrap_or(0)),
+                links.as_ref().map(|l| l.color[i]),
             );
         }
         let buf_borrow = self.scene_uniforms_buf.borrow();

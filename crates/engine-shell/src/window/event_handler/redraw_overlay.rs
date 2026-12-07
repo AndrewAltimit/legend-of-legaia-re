@@ -43,6 +43,9 @@ pub(super) struct FxFrame {
     /// dropped, `effect_draws::retail_front_faces`), drawn both-sided.
     /// Each with its far-corner link (`FxPartModel::far_corner`).
     pub summon_part_draws: Vec<(UploadedVramMesh, Mat4, bool)>,
+    /// How many of [`Self::summon_part_draws`]' last entries are battle
+    /// ground shadows.
+    pub shadow_draws: usize,
     /// The field move-VM parts, each with its colour word's double-sided bit
     /// (`ColourWord::double_sided`) and far-corner link.
     pub field_fx_draws: Vec<(UploadedVramMesh, Mat4, bool, bool)>,
@@ -60,6 +63,8 @@ impl FxFrame {
     /// mark in `nclip_marks`: the prim dispatcher `FUN_80043390` lowers its
     /// winding mask for that word (`0x80043520..0x80043540`), so the field
     /// pass's back-face cull never drops its packets.
+    ///
+    /// Returns the textured draws that are battle ground shadows, by index.
     pub(super) fn push_draws<'x>(
         &'x self,
         draws: &mut Vec<SceneDraw<'x>>,
@@ -68,7 +73,7 @@ impl FxFrame {
         color_nclip_marks: &mut Vec<(usize, u32)>,
         order_marks: &mut Vec<(usize, u8)>,
         color_order_marks: &mut Vec<(usize, u8)>,
-    ) {
+    ) -> std::ops::Range<usize> {
         use legaia_engine_render::DRAW_ORDER_FAR_CORNER;
         let fx_cam = self.fx_cam;
         let effect_billboard = &self.effect_billboard;
@@ -110,6 +115,7 @@ impl FxFrame {
                 cue: None,
             });
         }
+        let shadows = draws.len() - self.shadow_draws..draws.len();
         for (mesh, model, double_sided, far_corner) in field_fx_draws {
             if *double_sided {
                 nclip_marks.push((draws.len(), 0));
@@ -136,6 +142,7 @@ impl FxFrame {
                 cue: None,
             });
         }
+        shadows
     }
 }
 
@@ -659,8 +666,13 @@ impl PlayWindowApp {
         // camera-relative bits resolve against the retail camera
         // (`FUN_8001CF50`); `None` under a host vantage.
         let part_cam = self.part_camera_pose(in_world_map, cutscene_cam);
-        let (effect_model_draws, summon_part_draws, field_fx_draws, field_fx_color_draws) =
-            self.build_effect_draws(r, part_cam.as_ref(), fx_cam);
+        let (
+            effect_model_draws,
+            summon_part_draws,
+            field_fx_draws,
+            field_fx_color_draws,
+            shadow_draws,
+        ) = self.build_effect_draws(r, part_cam.as_ref(), fx_cam);
         FxFrame {
             fx_cam,
             effect_billboard,
@@ -670,6 +682,7 @@ impl PlayWindowApp {
             summon_part_draws,
             field_fx_draws,
             field_fx_color_draws,
+            shadow_draws,
         }
     }
 

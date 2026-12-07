@@ -380,6 +380,9 @@ pub struct UploadedVramMesh {
     /// PSX-faithful blend pass re-orders these per frame by projected
     /// depth, mirroring the retail ordering table.
     pub(super) semi_prims: Vec<psx_blend::SemiPrim>,
+    /// Primitives in the mesh as uploaded
+    /// ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]).
+    pub(super) prim_count: u32,
     /// The upload's CPU streams, kept while [`Renderer::set_keep_cpu_meshes`]
     /// is up (the frame-cost model prices the drawn triangles off them).
     ///
@@ -459,6 +462,9 @@ pub struct UploadedColorMesh {
     /// PSX-faithful blend pass re-orders these per frame by projected
     /// depth, mirroring the retail ordering table.
     pub(super) semi_prims: Vec<psx_blend::SemiPrim>,
+    /// Primitives in the mesh as uploaded
+    /// ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]).
+    pub(super) prim_count: u32,
     /// As [`UploadedVramMesh::cpu_copy`].
     pub(super) cpu: Option<std::sync::Arc<MeshCpuCopy>>,
 }

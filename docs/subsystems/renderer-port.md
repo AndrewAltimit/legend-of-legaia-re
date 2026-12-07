@@ -780,22 +780,42 @@ corners reach past the camera. By mean they sort in front of the flame sheet
 inside them; the retail table holds the wall in buckets `828..938` and the
 flames in `397..584`.
 
-A semi-transparent primitive writes no depth and is drawn after every opaque one,
-sorted far to near by its primitive's mean corner depth (`psx_blend`); with every
-primitive at its mean, the depth test it runs against the opaque ones is the
-link comparison.
+<a id="one-entry-draws-its-last-link-first"></a>
 
-The comparison is not the table's where two primitives share an entry. Retail's
-`addPrim` prepends, so of two packets linked at one entry the later-linked draws
-first, whatever their blend; the port compares the continuous mean and draws every
-semi-transparent primitive after the opaque ones. Doomsday's arm `0x0A` (PROT 0965)
-shows it: its blue planet is an opaque disc (word `0x48000000`, radius `320`) and an
-additive disc around it (word `0xC9000000`, radius `384`) on one node point. A retail
-table of the arm links all `64` of their packets at entry `692`, the additive ones
-first in the walk, so the opaque disc covers the additive one's centre and only the
-rim glows; the port draws the additive disc over the opaque one and the planet reads
-bright blue (`cort_evolved_card_pre_doomsday__B6` arm `0x0A` `.906`). Not ported: an
-equal-entry order needs each primitive's link index beside its depth on both hosts.
+**One entry draws its last link first.** Retail's `addPrim` prepends, so of two packets
+linked at one entry the later-linked draws first, whatever their blend, and the first
+linked paints over it. A battle frame draws that order (`Renderer::set_link_entries`,
+`camera_frame::prim_link_entries`; the page's `setLinkEntries`):
+
+- Each primitive keys at its integer entry, the leaf's own arithmetic over integer `SZ`
+  (`prim_near_reject::ot_entry`: `OTZ & 0xFFFC` as a word index, or the farthest corner's
+  `SZ >> shift`), not at its continuous mean.
+- Inside the entry it steps back by its place in the frame's link order, so the first
+  linked stands nearest. The place is the number of primitives linked ahead of its draw,
+  carried above the `DRAW_ORDER_*` bits of the draw's order word, plus the primitive's
+  ordinal in its mesh, the fraction of the corner record's count lane
+  (`prim_ref_count_lane`).
+- The opaque pass writes that depth and the blend pass tests it, so a semi-transparent
+  primitive linked after an opaque one of the same entry loses to it. The blend list keys
+  on the same entry and place (`psx_blend::push_linked_draw_prims`).
+- Draws link in retail's class order (`camera_frame::BattleLinkClass`): each body and its
+  ground shadow, the backdrop shell, then the effect nodes and billboards. A packet's
+  address in the frame's arena is its link order, and the captured tables read so.
+
+Doomsday's arm `0x0A` (PROT 0965) is the clearest case: its blue planet is an opaque disc
+(word `0x48000000`, radius `320`) and an additive disc around it (word `0xC9000000`,
+radius `384`) on one node point. A retail table of the arm links all `64` of their packets
+at entry `692`, the additive ones first in the walk, so the opaque disc covers the
+additive one's centre and only the rim glows. Sorted with every semi-transparent primitive
+after the opaque ones, the planet reads bright blue
+(`cort_evolved_card_pre_doomsday__B6` arm `0x0A` `.906` against `1.000`, arm `0x0B` `.957`
+against `1.000`). On the battle stills the order raises fourteen, the most on a backdrop
+trunk and a creature's shadow (`battle_vozz_mushrin_strike` `.992` to `1.000`,
+`battle_rikuroa2_golem_strike` `.996` to `1.000`), and drops two
+(`battle_vozz_viguro_thunder_break_mid_cast` `1.000` to `.998`,
+`battle_jou_cort_181_strike` `.989` to `.988`). Grade `disassembly` (the leaves) +
+`capture` (the table). The page bakes the ground shadows into its effect stream, so there
+they link with the effects. The host pair's `cast_doomsday` scene films the cast on both.
 
 The mean is the primitive's, not the triangle's: retail links a quad at the `AVSZ4`
 mean of its four corners with each `SZ` saturated at `0` (`RTPT` and `RTPS` at
@@ -859,13 +879,6 @@ drops none: `battle_jou_nighto_v3_eye_beam_mid_cast` `.976` to `.994`,
 `battle_deene_ironman_jagged_earth_mid_cast` `.986` to `.996`,
 `battle_vahn_tri_somersault_super` `.971` to `.977`.
 
-Inside one slot the hosts compare each primitive's exact mean, where retail draws
-every primitive whose mean falls in the slot (`16` `SZ` in battle, `32` on the
-field) last-linked first. Ties already land retail's way: the blend list draws
-equal whole-`SZ` keys later-submitted first, and the opaque pass keeps the first
-primitive drawn. Keying the blend list by slot instead moved no still of the
-battle and field corpus, so it keeps whole-`SZ` keys.
-
 The battle's screen-space packets link among the scene's. `FUN_800485BC` links
 each weapon-trail band at its four corners' projector depths averaged
 (`0x80048950..0x80048980`; an entry is `(SZ >> 2) >> 2`, sixteen `SZ`: the
@@ -881,7 +894,7 @@ they cover what is linked behind. They still draw after the scene's semi-transpa
 primitives, so among those they keep the overlay's order. The clean frame
 composites them over the 3D frame.
 
-Not modelled: the order of opaque primitives inside one slot, and a screen
+Not modelled: a screen
 packet's order among the scene's semi-transparent primitives. Clean rendering keeps
 per-pixel depth: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.

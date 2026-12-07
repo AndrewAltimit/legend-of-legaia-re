@@ -993,9 +993,10 @@ impl PlayWindowApp {
         Vec<(UploadedVramMesh, Mat4, bool)>,
         Vec<(UploadedVramMesh, Mat4, bool, bool)>,
         Vec<(UploadedColorMesh, Mat4, bool, bool)>,
+        usize,
     ) {
         if self.boot_ui.is_active() {
-            return (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+            return (Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0);
         }
         let world = &self.session.host.world;
         let lists = legaia_engine_world_views::effect_draws::effect_model_draws_drawn(
@@ -1055,12 +1056,13 @@ impl PlayWindowApp {
         // every frame so the file holds the captured one.
         let kind4_path = std::env::var_os("LEGAIA_DIAG_KIND4_TRIS");
         let mut kind4_tris = kind4_path.as_ref().map(|_| String::new());
-        for (n, what) in lists
-            .kind4
-            .iter()
-            .map(|n| (n, "draw-kind-4"))
-            .chain(lists.shadows.iter().map(|n| (n, "battle ground shadow")))
-        {
+        let mut shadow_draws = 0;
+        for (n, what, shadow) in lists.kind4.iter().map(|n| (n, "draw-kind-4", false)).chain(
+            lists
+                .shadows
+                .iter()
+                .map(|n| (n, "battle ground shadow", true)),
+        ) {
             let model = Mat4::from_cols_array(&n.model);
             if let Some(out) = kind4_tris.as_mut() {
                 append_kind4_tris(out, what, &(fx_cam * model), &n.mesh);
@@ -1082,6 +1084,7 @@ impl PlayWindowApp {
             };
             if let Some(m) = upload(mesh, what) {
                 part_draws.push((m, model, n.far_corner));
+                shadow_draws += usize::from(shadow);
             }
         }
         if let (Some(path), Some(tris)) = (kind4_path, kind4_tris) {
@@ -1152,6 +1155,7 @@ impl PlayWindowApp {
             part_draws,
             field_fx_draws,
             field_fx_color_draws,
+            shadow_draws,
         )
     }
 

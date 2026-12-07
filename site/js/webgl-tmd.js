@@ -209,13 +209,49 @@ function semiPrimKey(indices, i, positions, plan, mx, my, mz, mw) {
   return f32(sum / 4);
 }
 
+/* `psx_blend::SemiPrim::link_entry`: the entry the primitive of the triangle
+ * at `indices[i]` links at, its corners found as `semiPrimKey` finds them. */
+const linkW = new Float32Array(4);
+function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link) {
+  const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+  let n = 3, v0 = a, v1 = b, v2 = c, v3 = c;
+  if (plan && plan.length * 3 === positions.length * 5 && plan[a * 5 + 4] === 4) {
+    const r = a * 5;
+    const has = (v) => plan[r] === v || plan[r + 1] === v || plan[r + 2] === v || plan[r + 3] === v;
+    if (has(a) && has(b) && has(c)) {
+      n = 4; v0 = plan[r]; v1 = plan[r + 1]; v2 = plan[r + 2]; v3 = plan[r + 3];
+    }
+  }
+  const w = (v) => {
+    const o = v * 3;
+    return mx * positions[o] + my * positions[o + 1] + mz * positions[o + 2] + mw;
+  };
+  linkW[0] = w(v0); linkW[1] = w(v1); linkW[2] = w(v2); linkW[3] = w(v3);
+  return otEntry(linkW, n, link.farCorner, link.szPerW, link.shift) + link.deeper;
+}
+
 /* Key and sort a mesh's semi prims for this frame's `mvp` (column-major)
  * over `positions`, in f32 as the window keys them; `o.order` holds the
  * prim slots far to near. `plan` is the mesh's primitive-corner plan
- * (`m.primPlan`), or null to key each triangle on its own corners. */
-function orderSemiPrims(o, indices, positions, mvp, plan) {
+ * (`m.primPlan`), or null to key each triangle on its own corners. With
+ * `link` (`_linkDraw`, a frame drawn by entry) a prim keys at its entry and
+ * ties on its link ordinal (`psx_blend::push_linked_draw_prims`), left in
+ * `o.rank`. */
+function orderSemiPrims(o, indices, positions, mvp, plan, link) {
   const n = o.seq.length;
   const mx = f32(mvp[3]), my = f32(mvp[7]), mz = f32(mvp[11]), mw = f32(mvp[15]);
+  if (link) {
+    const rank = o.rank || (o.rank = new Uint32Array(n));
+    for (let k = 0; k < n; k++) {
+      const i = o.prims[k * 3 + 2];
+      o.key[k] = semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link);
+      rank[k] = link.ordinals ? link.ordinals[indices[i]] : 0;
+      o.order[k] = k;
+    }
+    const key = o.key;
+    o.order.sort((p, q) => (key[q] - key[p]) || (rank[q] - rank[p]) || (p - q));
+    return;
+  }
   for (let k = 0; k < n; k++) {
     o.key[k] = snapDepthKey(semiPrimKey(indices, o.prims[k * 3 + 2], positions, plan, mx, my, mz, mw));
     o.order[k] = k;
@@ -426,6 +462,8 @@ class TmdRenderer {
      * every other page. */
     this.primNear = [0, 0, 0, 0];
     this.gteSat = [0, 0, 0, 0];
+    /* Draw by ordering-table entry (setLinkEntries). */
+    this.linkEntries = false;
     /* The field ground's depth rule (setGroundDrop); 0 = retail's buckets. */
     this.groundDrop = 0;
     this.primRefsFn = null;

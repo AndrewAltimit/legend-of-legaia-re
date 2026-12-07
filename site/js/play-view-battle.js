@@ -13,6 +13,10 @@
     BATTLE_FX_FAR_MESH, uploadFxStream,
   } = window.LegaiaPlayShared;
 
+  /* `camera_frame::BattleLinkClass`: the order retail links a battle's draws
+   * in. The bodies, their ghosts and the grid are class 0, the default. */
+  const LINK_STAGE = 1, LINK_EFFECT = 2;
+
   /* Collapse the vertices of the objects a battle body leaves out this frame
    * to a point - the page's not-drawn convention. The list is the engine's:
    * the objects the per-channel model table does not name for the playing
@@ -154,7 +158,7 @@
           ? rt.play_battle_backdrop_nclip() : undefined;
         draws.push({
           meshId: b.backdrop, x: 0, y: 0, z: 0, rotY: 0, scale: 1.0, cue: backdropCue,
-          nclip: shellNclip, meanDepth: true,
+          nclip: shellNclip, meanDepth: true, linkClass: LINK_STAGE,
         });
       }
       /* The backdrop's drawn slot 1 (on a stage that keeps object 1, the
@@ -173,7 +177,7 @@
           draws.push({
             meshId: b.backdropSpun, model: models.slice(o, o + 16), cue: backdropCue,
             nclip: (spunNclip && k < spunNclip.length) ? spunNclip[k] : undefined,
-            meanDepth: true,
+            meanDepth: true, linkClass: LINK_STAGE,
           });
         }
       }
@@ -629,7 +633,9 @@
           }
         }
       }
+      const fxAt = draws.length;
       this._battleFxDraws(rt, b, draws);
+      for (let i = fxAt; i < draws.length; i++) draws[i].linkClass = LINK_EFFECT;
       /* Retail links every battle mesh primitive - bodies, ghosts, effect
        * parts, the backdrop shell - at its corners' mean in one ordering
        * table (renderer-port.md, "The battle sorts by each primitive's

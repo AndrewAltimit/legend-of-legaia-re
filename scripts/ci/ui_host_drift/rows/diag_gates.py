@@ -146,6 +146,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_NO_PRIM_NEAR", "additive": False, "note": "disarm the per-primitive near reject (A/B attribution; the browser never disarms it)"},
     {"env": "LEGAIA_DIAG_NO_GROUND_DROP", "additive": False, "note": "keep the field ground's retail buckets off retail's vantage (A/B attribution; the browser always drops)"},
     {"env": "LEGAIA_DIAG_NO_PRIM_ORDER", "additive": False, "note": "draw the field per pixel instead of at each primitive's link in PSX mode (A/B attribution; the browser always links)"},
+    {"env": "LEGAIA_DIAG_NO_LINK_ENTRIES", "additive": False, "note": "sort a battle's primitives by exact mean instead of by ordering-table entry and link order in PSX mode (A/B attribution; the browser always draws by entry)"},
     {"env": "LEGAIA_DIAG_NOSEMI", "additive": False, "note": "semi-transparent blend off"},
     {"env": "LEGAIA_DIAG_NO_LIT_ROWS", "additive": False, "note": "leave the light-source rows at the neutral texel (A/B attribution; the browser always shades them)"},
     {"env": "LEGAIA_DIAG_IMMEDIATE_PAD", "additive": False, "note": "lane W: the pad reaches the game on its tick under --retail, for one-tick harness press scripts; draws nothing"},

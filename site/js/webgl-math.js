@@ -404,7 +404,46 @@ function sameWords(a, b) {
   return true;
 }
 
-function fillPrimRefs(plan, positions, out) {
+/* `prim_near_reject::prim_link_ordinals`: each vertex's primitive's place in
+ * its mesh's link order, off the plan of the same indices, and the mesh's
+ * primitive count. */
+function primLinkOrdinals(plan, indices) {
+  const ordinals = new Uint32Array((plan.length / 5) | 0);
+  let next = 0;
+  let last = -1;
+  for (let i = 0; i + 3 <= indices.length; i += 3) {
+    const r = indices[i] * 5;
+    const n = plan[r + 4] || 0;
+    if (n === 0) { next++; last = -1; continue; }
+    /* A record names its primitive by its first corner. */
+    if (plan[r] !== last) {
+      for (let k = 0; k < n; k++) ordinals[plan[r + k]] = next;
+      next++;
+      last = plan[r];
+    }
+  }
+  return { ordinals, count: next };
+}
+
+/* `prim_near_reject::PRIM_ORDINAL_SCALE`: the count lane of a corner record
+ * holds `count + ordinal / PRIM_ORDINAL_SCALE`. */
+const PRIM_ORDINAL_SCALE = 2097152;
+
+/* `prim_near_reject::ot_entry` for one primitive's corner view depths (`n`
+ * of them in `w`): the ordering-table entry its leaf links it at. */
+function otEntry(w, n, farCorner, szPerW, shift) {
+  let sum = 0;
+  let far = 0;
+  for (let k = 0; k < n; k++) {
+    const sz = Math.min(Math.max(Math.floor(w[k] * szPerW + 1 / 64), 0), 0xFFFF);
+    sum += sz;
+    if (sz > far) far = sz;
+  }
+  if (farCorner) return far >> (shift + 2);
+  return Math.floor(((n === 4 ? 0x400 : 0x555) >> shift) * sum / 16384);
+}
+
+function fillPrimRefs(plan, positions, out, ordinals) {
   const n = (plan.length / 5) | 0;
   for (let i = 0; i < n; i++) {
     const c = i * 5, o = i * 13;
@@ -415,7 +454,7 @@ function fillPrimRefs(plan, positions, out) {
     }
     const a = plan[c] * 3, b = plan[c + 1] * 3, d = plan[c + 2] * 3, e = plan[c + 3] * 3;
     out[o] = positions[a]; out[o + 1] = positions[a + 1]; out[o + 2] = positions[a + 2];
-    out[o + 3] = count;
+    out[o + 3] = ordinals ? count + Math.min(ordinals[i], 0x7FFFF) / PRIM_ORDINAL_SCALE : count;
     out[o + 4] = positions[b]; out[o + 5] = positions[b + 1]; out[o + 6] = positions[b + 2];
     out[o + 7] = positions[d]; out[o + 8] = positions[d + 1]; out[o + 9] = positions[d + 2];
     out[o + 10] = positions[e]; out[o + 11] = positions[e + 1]; out[o + 12] = positions[e + 2];

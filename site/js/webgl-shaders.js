@@ -580,9 +580,37 @@ vec2 depthAffine(mat4 m) {
  * retail links it by, so one quad's whole area sorts as that mean. Twin of
  * engine-render's prim_mean_depth; -1 where it keeps the per-pixel depth. */
 uniform float u_prim_mean_depth;
+/* The depth of a primitive in a frame drawn by entry (setLinkEntries; twin of
+ * engine-render's prim_link_entry_w): its integer ordering-table entry, stepped
+ * back inside it by its place in the link order - base primitives linked
+ * ahead of its draw, its own ordinal the fraction of a_prim_c0.w - since
+ * AddPrim prepends and the first linked draws last. */
+float primLinkEntryW(mat4 m, bool farCorner, int base) {
+  int shift = int(u_prim_near.z);
+  int z0 = primSz(m, a_prim_c0.xyz, u_prim_near.y);
+  int z1 = primSz(m, a_prim_c1, u_prim_near.y);
+  int z2 = primSz(m, a_prim_c2, u_prim_near.y);
+  int sum = z0 + z1 + z2;
+  int far = max(max(z0, z1), z2);
+  int zsf = 0x555 >> shift;
+  if (a_prim_c0.w > 3.5) {
+    int z3 = primSz(m, a_prim_c3, u_prim_near.y);
+    sum += z3;
+    far = max(far, z3);
+    zsf = 0x400 >> shift;
+  }
+  int entry = farCorner ? far >> (shift + 2) : (zsf * sum) >> 14;
+  float ordinal = fract(a_prim_c0.w) * 2097152.0;
+  float place = clamp((float(base) + ordinal + 0.5) / u_gte_sat.z, 0.0, 1.0);
+  return (float(entry) + place) * float(4 << shift) / u_prim_near.y;
+}
 float primMeanW(mat4 m, float vw) {
   if (u_prim_mean_depth < 0.5) return -1.0;
-  int word = int(u_prim_mean_depth + 0.5) - 1;
+  int full = int(u_prim_mean_depth + 0.5);
+  /* Above the order bits, one more than the draw's link base
+   * (LINK_WORD_STRIDE, TmdRenderer._meanWord). */
+  int linked = full / 64;
+  int word = full % 64 - 1;
   /* A clean frame keeps per-pixel depth but for DRAW_ORDER_NEAR_CLEAN (bit 2,
    * engine-render's clean arm of prim_mean_depth): each vertex tests depth ten
    * buckets nearer, so a seated NPC paints over the furniture it sits in. */
@@ -608,6 +636,7 @@ float primMeanW(mat4 m, float vw) {
    * bit 3 twenty buckets deeper. */
   int order = word & 3;
   float w = (order == 1 || order == 3) ? far : sum / n;
+  if (linked > 0 && u_gte_sat.z > 0.0) w = primLinkEntryW(m, (order & 1) != 0, linked - 1);
   if (order >= 2) w = max(w - 320.0 / (u_curve > 0.0 ? u_curve : 6.0), 1.0);
   /* Bit 3, twenty buckets deeper (DRAW_ORDER_FAR_BUCKETS): a battle ghost's
    * table offset, twenty 16-SZ battle slots; staged on battle ghosts only. */

@@ -29,6 +29,13 @@ pub(super) struct ShadowScratch {
     pub(super) slots: Vec<(u32, u32)>,
 }
 
+/// [`Renderer::link_bases`]'s answer.
+pub(super) struct LinkBases {
+    pub(super) textured: Vec<u32>,
+    pub(super) color: Vec<u32>,
+    pub(super) total: u32,
+}
+
 pub struct Renderer {
     /// The volumetric ground-fog enhancement pass, built on the first frame
     /// a host stages a bank ([`Renderer::set_fog_volume`]); `None` until
@@ -352,6 +359,10 @@ pub struct Renderer {
     pub(super) field_prim_order: std::cell::Cell<bool>,
     /// [`Self::set_draw_order`]: textured, colour.
     pub(super) draw_order: std::cell::RefCell<(Vec<u8>, Vec<u8>)>,
+    /// [`Self::set_link_entries`].
+    pub(super) link_entries: std::cell::Cell<bool>,
+    /// [`Self::set_draw_link_rank`]: textured, colour.
+    pub(super) draw_link_rank: std::cell::RefCell<(Vec<u32>, Vec<u32>)>,
     /// Derived per-scene point lights (world space), staged by the host
     /// via [`Self::set_scene_lights`]. Cleared on scene change.
     pub(super) scene_lights:
@@ -783,6 +794,11 @@ impl Renderer {
         self.occl_env_counts.set((textured, color));
     }
 
+    /// The watermark [`Self::set_occlusion_env_draws`] staged.
+    pub fn occlusion_env_draws(&self) -> (usize, usize) {
+        self.occl_env_counts.get()
+    }
+
     /// Stage which **environment** draws the occlusion fade may dissolve this
     /// frame: `textured[i]` for `Scene::draws[i]`, `color[i]` for
     /// `Scene::color_draws[i]`; a missing entry is `false`. `None` (the
@@ -904,6 +920,73 @@ impl Renderer {
     /// corners' mean. Held until the next call.
     pub fn set_draw_order(&self, textured: Vec<u8>, color: Vec<u8>) {
         *self.draw_order.borrow_mut() = (textured, color);
+    }
+
+    /// Draw each ordering-table entry of the next link-ordered scene in
+    /// retail's link order: every primitive at its integer entry, and inside
+    /// one entry the later-linked first (`AddPrim` prepends), opaque and
+    /// semi-transparent alike. Off, primitives sort by their exact mean and
+    /// every semi-transparent one draws after the opaque ones of its depth.
+    /// Takes effect with [`Self::set_field_prim_order`] under PSX mode, and
+    /// needs the near reject's parameters ([`Self::set_prim_near_reject`]).
+    /// Held until the next call.
+    pub fn set_link_entries(&self, on: bool) {
+        self.link_entries.set(on);
+    }
+
+    /// Whether the next scene render draws by entry.
+    pub fn link_entries_active(&self) -> bool {
+        self.link_entries.get()
+            && self.prim_link_order_active()
+            && self.prim_near.get()[0] >= 0.5
+            && self.prim_near.get()[1] > 0.0
+    }
+
+    /// Stage each draw's place in the frame's link order for
+    /// [`Self::set_link_entries`]: draws link in ascending rank, a textured
+    /// draw ahead of a colour draw of one rank and an earlier draw ahead of a
+    /// later one. A missing entry is `0`. Held until the next call.
+    pub fn set_draw_link_rank(&self, textured: Vec<u32>, color: Vec<u32>) {
+        *self.draw_link_rank.borrow_mut() = (textured, color);
+    }
+
+    /// The number of primitives linked ahead of each draw of `scene`
+    /// (textured, colour) and the frame's total, when it draws by entry.
+    pub(super) fn link_bases(&self, scene: &crate::Scene<'_>) -> Option<LinkBases> {
+        if !self.link_entries_active() {
+            return None;
+        }
+        let ranks = self.draw_link_rank.borrow();
+        let rank = |v: &[u32], i: usize| v.get(i).copied().unwrap_or(0);
+        let mut order: Vec<(u32, bool, usize, u32)> = scene
+            .draws
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (rank(&ranks.0, i), false, i, d.mesh.prim_count))
+            .chain(
+                scene
+                    .color_draws
+                    .iter()
+                    .enumerate()
+                    .map(|(i, d)| (rank(&ranks.1, i), true, i, d.mesh.prim_count)),
+            )
+            .collect();
+        order.sort_unstable();
+        let mut out = LinkBases {
+            textured: vec![0; scene.draws.len()],
+            color: vec![0; scene.color_draws.len()],
+            total: 0,
+        };
+        for (_, color, i, n) in order {
+            let slot = if color {
+                &mut out.color[i]
+            } else {
+                &mut out.textured[i]
+            };
+            *slot = out.total;
+            out.total += n;
+        }
+        Some(out)
     }
 
     /// Keep a CPU copy of every mesh uploaded from here on

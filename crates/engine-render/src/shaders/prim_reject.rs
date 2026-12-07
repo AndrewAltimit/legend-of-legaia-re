@@ -41,11 +41,55 @@ pub(crate) const PRIM_NEAR_WGSL: &str = r#"
 // the table base less `0x28`, ten slots of `32` `SZ`, `320 / 6` port units on
 // the field's 6x scale). The depth row is `z = a * w + b` in clip space, read
 // as `depth_affine` reads it.
+//
+// In a frame that draws each ordering-table entry in link order
+// (`Renderer::set_link_entries`, `gte_sat_params().z` the frame's primitive
+// count) the word also carries `LINK_WORD_STRIDE` times one more than the
+// number of primitives linked ahead of the draw, and the primitive's own
+// ordinal is the fraction of `c0.w` (`prim_near_reject::prim_ref_count_lane`).
+// The primitive then keys at its integer entry, stepped back inside it by its
+// place in the link order: `AddPrim` prepends, so the first linked draws last
+// and stands nearest, whatever its blend.
+const LINK_WORD_STRIDE: u32 = 64u;
+
+fn prim_link_entry_w(
+    m: mat4x4<f32>,
+    c0: vec4<f32>,
+    c1: vec3<f32>,
+    c2: vec3<f32>,
+    c3: vec3<f32>,
+    far_corner: bool,
+    base: u32,
+    total: f32,
+) -> f32 {
+    let p = prim_near_params();
+    let shift = u32(p.z);
+    let z0 = prim_sz(m, c0.xyz, p.y);
+    let z1 = prim_sz(m, c1, p.y);
+    let z2 = prim_sz(m, c2, p.y);
+    var sum = z0 + z1 + z2;
+    var far = max(max(z0, z1), z2);
+    var zsf = 0x555 >> shift;
+    if (c0.w > 3.5) {
+        let z3 = prim_sz(m, c3, p.y);
+        sum = sum + z3;
+        far = max(far, z3);
+        zsf = 0x400 >> shift;
+    }
+    var entry = (zsf * sum) >> 14u;
+    if (far_corner) {
+        entry = far >> (shift + 2u);
+    }
+    let ordinal = fract(c0.w) * 2097152.0;
+    let place = clamp((f32(base) + ordinal + 0.5) / total, 0.0, 1.0);
+    return (f32(entry) + place) * f32(4u << shift) / p.y;
+}
+
 fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> vec4<f32> {
     // A clean frame's near shift (`DRAW_ORDER_NEAR_CLEAN`, staged as
     // `flags.w = -16`): each vertex tests depth ten buckets nearer than it
     // stands, so a seated actor paints over the furniture it sits in.
-    if (u.flags.w < -31.5) {
+    if (u.flags.w < -31.5 && u.psx_params.z < 0.5) {
         if (clip.w <= 0.0) {
             return clip;
         }
@@ -72,10 +116,16 @@ fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>,
         far = max(far, w3);
         n = 4.0;
     }
-    let order = select(u32(round(-u.flags.w)), z_word, u.flags.w >= 0.0) - 1u;
+    let word = select(u32(round(-u.flags.w)), z_word, u.flags.w >= 0.0);
+    let linked = word / LINK_WORD_STRIDE;
+    let order = word % LINK_WORD_STRIDE - 1u;
     var mean_w = w / n;
     if ((order & 1u) != 0u) {
         mean_w = far;
+    }
+    let total = gte_sat_params().z;
+    if (linked > 0u && total > 0.0) {
+        mean_w = prim_link_entry_w(m, c0, c1, c2, c3, (order & 1u) != 0u, linked - 1u, total);
     }
     if ((order & 2u) != 0u) {
         // Ten buckets are `320` `SZ` units: `320 / 6` port units on the field's

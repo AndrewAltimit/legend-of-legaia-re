@@ -333,6 +333,29 @@ pub fn prim_link_order(mode: SceneMode) -> bool {
     )
 }
 
+/// Whether this frame draws each ordering-table entry in link order
+/// (`Renderer::set_link_entries`, the play page's `setLinkEntries`): in
+/// battle. Of two packets on one entry the later-linked draws first
+/// (`AddPrim` prepends), opaque or not.
+pub fn prim_link_entries(mode: SceneMode) -> bool {
+    mode == SceneMode::Battle
+}
+
+/// The classes of a battle frame's draws in the order retail links them,
+/// read off the packets' arena addresses in the captured tables: each
+/// body and its ground shadow, then the backdrop shell, then the effect
+/// nodes and the pool's billboards.
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BattleLinkClass {
+    /// Party and monster bodies, their ghosts and ground shadows.
+    Body = 0,
+    /// The backdrop shell and its spun slot.
+    Stage = 1,
+    /// Effect models, parts, draw-kind-4 nodes and pool billboards.
+    Effect = 2,
+}
+
 /// The ordering-table shift byte `0x1F8003A4` on the field: `3` in every
 /// catalogued field state.
 pub const FIELD_OT_SHIFT: u32 = 3;

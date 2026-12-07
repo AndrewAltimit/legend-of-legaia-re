@@ -64,6 +64,10 @@ pub const DRAW_ORDER_NEAR_CLEAN: u8 = 4;
 /// (`legaia_render_kernels::prim_near_reject::ot_buckets_view_depth`), `320`
 /// `SZ` in battle. PSX mode only.
 pub const DRAW_ORDER_FAR_BUCKETS: u8 = 8;
+/// Multiplier of the link base a draw's order word carries above its
+/// `DRAW_ORDER_*` bits in a frame drawn by entry
+/// ([`Renderer::set_link_entries`]); the WGSL `LINK_WORD_STRIDE`.
+pub(crate) const LINK_WORD_STRIDE: u32 = 64;
 /// The `flags.w` word that stages [`DRAW_ORDER_NEAR_CLEAN`] on a clean field
 /// frame, below every PSX-mode order word (`-1 - order`, `-1..=-16`).
 pub(crate) const CLEAN_NEAR_FLAG_W: f32 = -32.0;

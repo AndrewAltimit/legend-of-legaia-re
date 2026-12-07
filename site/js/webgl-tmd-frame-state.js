@@ -126,6 +126,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       ? [+params[0], +params[1], +params[2], +params[3]] : [0, 0, 0, 0];
   }
 
+  /* Whether the assembled scene pass draws each ordering-table entry in
+   * link order under PSX mode (the native renderer's `set_link_entries`, from
+   * the shared `camera_frame::prim_link_entries` kernel): of two primitives on
+   * one entry the later-linked draws first, opaque or not. A placement links
+   * in its `linkClass` (0 when absent), then in list order. */
+  setLinkEntries(on) {
+    this.linkEntries = !!on;
+  }
+
   /* The field ground's depth rule for the assembled scene pass: the drop
    * from the shared `field_view_window::field_ground_drop` kernel (the native
    * renderer's `set_field_ground_drop`). 0 keeps retail's buckets. */
@@ -155,10 +164,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (m.primPlanFor !== indices || !m.primPlan || m.primPlan.length !== n * 5) {
           try { m.primPlan = this.primPlanFn(n, indices); } catch (_) { m.primPlan = null; }
           m.primPlanFor = indices;
+          m.primLinks = m.primPlan ? primLinkOrdinals(m.primPlan, indices) : null;
         }
         if (m.primPlan && m.primPlan.length === n * 5) {
           if (!m.primRefData || m.primRefData.length !== n * 13) m.primRefData = new Float32Array(n * 13);
-          refs = fillPrimRefs(m.primPlan, positions, m.primRefData);
+          refs = fillPrimRefs(m.primPlan, positions, m.primRefData,
+            m.primLinks && m.primLinks.ordinals);
         }
       } else if (this.primRefsFn) {
         try { refs = this.primRefsFn(positions, indices); } catch (_) { refs = null; }

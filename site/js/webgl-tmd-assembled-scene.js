@@ -541,7 +541,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
       const o = this._mergeOrder(it.m);
       if (!o) continue;
-      orderSemiPrims(o, it.m.cpuIndices, it.m.cpuPositions, mvp, it.m.primPlan);
+      const link = this._linkDraw(it.p, it.m);
+      orderSemiPrims(o, it.m.cpuIndices, it.m.cpuPositions, mvp, it.m.primPlan, link);
+      if (link) {
+        for (let k = 0; k < o.seq.length; k++) {
+          key[at] = o.key[k];
+          seq[at] = link.base + o.rank[k];
+          item[at] = gi;
+          prim[at] = k;
+          at++;
+        }
+        continue;
+      }
       /* The untextured half ranks after every placement's textured half. */
       const UNTEX = 2 ** 48;
       for (let k = 0; k < o.seq.length; k++) {
@@ -554,8 +565,53 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     const order = this._mergeOrderIdx.subarray(0, at);
     for (let e = 0; e < at; e++) order[e] = e;
-    order.sort((p, q) => (key[q] - key[p]) || (seq[q] - seq[p]));
+    /* A quad's two triangles share one link, and run in mesh order. */
+    order.sort((p, q) => (key[q] - key[p]) || (seq[q] - seq[p]) || (p - q));
     return at;
+  }
+
+  /* Number the frame's placements in link order, when it draws by entry
+   * (setLinkEntries, PSX mode, the near reject's parameters staged): each
+   * takes `_linkBase`, the primitives linked ahead of it, by its `linkClass`
+   * and then its place in the list. `Renderer::link_bases`. Returns the
+   * frame's primitive count, 0 when it keeps the exact means. */
+  _linkFrame(placements) {
+    this._linkTotal = 0;
+    if (!this.linkEntries || !this.psxMode || !(this.primNear[0] >= 0.5) || !(this.primNear[1] > 0)) return 0;
+    const list = placements.map((p, i) => [Number(p.linkClass) || 0, i, p]);
+    list.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+    let total = 0;
+    for (const [, , p] of list) {
+      const m = this.sceneMeshes.get(p.meshId);
+      p._linkBase = total;
+      if (m && m.primLinks) total += m.primLinks.count;
+    }
+    this._linkTotal = Math.max(total, 1);
+    return this._linkTotal;
+  }
+
+  /* A placement's order word for `u_prim_mean_depth`: its `meanDepth`, and in
+   * a frame drawn by entry its link base above it (LINK_WORD_STRIDE). */
+  _meanWord(p) {
+    const word = Number(p.meanDepth) || 0;
+    if (!word || !this._linkTotal) return word;
+    return word + 64 * (1 + Math.min(p._linkBase || 0, 0x3FFFE));
+  }
+
+  /* How a placement's semi prims link (`psx_blend::LinkDraw`), or null in a
+   * frame that keeps the exact means. */
+  _linkDraw(p, m) {
+    const word = Number(p.meanDepth) || 0;
+    if (!this._linkTotal || !word) return null;
+    const order = word - 1;
+    return {
+      base: p._linkBase || 0,
+      deeper: (order & 8) ? 20 : 0,
+      farCorner: !!(order & 1),
+      szPerW: this.primNear[1],
+      shift: this.primNear[2] | 0,
+      ordinals: m.primLinks && m.primLinks.ordinals,
+    };
   }
 
   /* Re-upload just the per-vertex CBA/TSB words of an already-registered
@@ -1103,7 +1159,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * page staged a drop). */
     if (this.locGroundDrop) gl.uniform1f(this.locGroundDrop, this.groundDrop || 0);
     /* The GTE's register limits (off unless the play page staged them). */
-    if (this.locGteSat) gl.uniform4fv(this.locGteSat, this.gteSat);
+    /* Its third word: the frame's primitive count when it draws by entry. */
+    const linkTotal = this._linkFrame(placements);
+    if (this.locGteSat) gl.uniform4f(this.locGteSat, this.gteSat[0], this.gteSat[1], linkTotal, 0);
     /* Temporal AA's de-jittered texel lookup: the frame's jitter in pixels
      * while the pass runs (packet [2..4]), zero - the identity - otherwise. */
     if (this.locTaaJitter) {
@@ -1294,7 +1352,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
           if (wantOccl !== occlAllow) { gl.uniform1i(this.locOcclAllow, wantOccl); occlAllow = wantOccl; }
           nclipOn = this._setPlacementNclip(p.nclip, nclipOn);
-          const wantMean = Number(p.meanDepth) || 0;
+          const wantMean = this._meanWord(p);
           if (this.locPrimMeanDepth && wantMean !== meanDepth) {
             gl.uniform1f(this.locPrimMeanDepth, wantMean);
             meanDepth = wantMean;
@@ -1401,7 +1459,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
       if (wantOccl !== blendOccl) { gl.uniform1i(this.locOcclAllow, wantOccl); blendOccl = wantOccl; }
       nclipOn = this._setPlacementNclip(p.nclip, nclipOn);
-      const wantMean = Number(p.meanDepth) || 0;
+      const wantMean = this._meanWord(p);
       if (this.locPrimMeanDepth && wantMean !== blendMean) {
         gl.uniform1f(this.locPrimMeanDepth, wantMean);
         blendMean = wantMean;
@@ -1483,7 +1541,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
            * a mode at a time, Genocidal Cannon's subtractive ground shadow
            * took its amount off the additive rings drawn first, where the
            * window subtracts it from the frame under them. */
-          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, mulMat4Into(semiMvp, vp, model), m.primPlan);
+          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, mulMat4Into(semiMvp, vp, model), m.primPlan,
+            this._linkDraw(p, m));
           /* The tail rewritten in that order, one draw per change of mode. */
           const src = m.cpuIndices, out = o.sorted;
           let at = 0;
@@ -1781,7 +1840,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (p.lift || p.hazeDeco || p.effectClip || p.model) return null;
     const occl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
     const nclip = (p.nclip === undefined || p.nclip === null) ? this.nclipCull : (p.nclip | 0);
-    return occl + ',' + nclip + ',' + (Number(p.meanDepth) || 0) + ','
+    return occl + ',' + nclip + ',' + this._meanWord(p) + ','
       + (p.forceSemi !== undefined ? 1 : 0) + ',' + (p.farBucket ? 1 : 0);
   }
 
