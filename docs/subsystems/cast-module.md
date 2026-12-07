@@ -3334,6 +3334,11 @@ Arm `0x11` draws them once at rest on the pass its `ctx[+0x6D8]` drain runs
 out; arms `0x12` and `0x13` grow that word by `rate * speed` a pass and draw
 them every pass spread by `(i16)ctx[+0x6D8] / 24` rows, until it passes
 `192 * speed` (`capture`: arm `0x12` 35 vsyncs, `0x13` 160).
+The entry puts the victim in front of the light: it stands nearer than the framing
+depth and draws after the bands, a dark figure in the glow. The port tests the bands at
+that entry's depth (`cast_aluru::aluru_band_prims_linked`); drawn over the finished
+scene they washed the victim out (arm `0x12` `.972`, arm `0x13` `.969` on the `0x8E`
+film).
 
 Arm `0` draws the module's verdict into `0x801F9010` (`0` kills): `rand() %
 (0x11 - level) < 8` kills, where `level` is the caster's level for the spell;
@@ -3908,7 +3913,14 @@ by the frame step byte `0x1F800393`, not a vsync's: the whirl `+0x7A += step`,
 (`0x801F75D4..0x801F7790`). The port takes each on the tick that opens the pass; a
 `--retail-parts` recording of the Gobu Gobu cast holds the arm-7 whirl at the
 heights it gives (`96`, `192`, `288`, `+0x7A` `24` / `48` / `72`), and its `body.csv`
-holds the victim on the orbit's points through arms `0xA` and `0xB`. Meta's and Terra's
+holds the victim on the orbit's points through arms `0xA` and `0xB`.
+
+The part stagers of Jedo, Meta and Terra seat every record through the pool wrapper
+`FUN_80050ED4` (Terra's arms share the call at `0x801F8800`), so a pool flush halts
+them too (`creature_stager_pool_records`): on arm `0xB`'s pass (`0x801F78CC`) a
+`--retail-parts` recording holds the halt bit on all six of Terra's green rays.
+
+Meta's and Terra's
 re-seat halves each living monster's node radius `+0x58` beside its half scale, and the
 restore arm doubles it back, which shrinks the row's ground shadows to a quarter
 ([the ground shadow](renderer.md#the-ground-shadow)). Then Ozma's blue ease
@@ -4469,7 +4481,10 @@ caller, and run off the same calls
   `0x801F92C4`; the module's arm 4 lifts that part `6 * scalar * step` a
   battle frame to `-0x800`, ahead of its countdown gate
   (`0x801F712C..0x801F718C`). Arm 1 seats one record, arm 2 sixteen copies
-  rolled `k << 8`.
+  rolled `k << 8`. The tick's own arm 13 seats the bite's ring and cross on the
+  creature's display trio (`addiu s1,s3,0x3c` at `0x801F7CF0`), at the jaws, and
+  arms 15 and 16 walk the spear a whole pass's step ahead of their gates, the
+  leaving pass included (`0x801F7FF4..0x801F8004`).
 - **PROT 0924 (Ultimate Rave)**: one record on the caller per arm.
 - **PROT 0925 (Spikefish)**: arm 1 turns its caller's roll to
   `rand % 1025` plus a quarter turn off the table `0x801F8008` and seats on

@@ -404,7 +404,13 @@ impl World {
                     // seated straight through `FUN_80021B04` is in no pool
                     // word and lives on (PROT 0930's arm-9 record
                     // `0x801F8F44`, parked in its own image).
-                    let pooled = pres.pool_records();
+                    // A part stager's seats are pool seats too where it goes
+                    // through the wrapper: Terra's rays outlived arm `0xB`'s
+                    // flush (`0x801F78CC`) into the sweep's shot.
+                    let mut pooled = pres.pool_records();
+                    pooled.extend(
+                        legaia_engine_cast::cast_module_ticks::creature_stager_pool_records(entry),
+                    );
                     if let Some(scene) = self.casting.active_summon.as_mut() {
                         for part in &mut scene.parts {
                             if part.tag.is_some_and(|t| pooled.contains(&t)) {

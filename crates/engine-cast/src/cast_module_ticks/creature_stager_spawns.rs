@@ -624,6 +624,19 @@ pub fn creature_stager_records(entry: u32) -> &'static [u32] {
     }
 }
 
+/// The stager records a pool flush (`FUN_80050E74`) halts: those of the
+/// stagers whose every seat goes through the pool wrapper `FUN_80050ED4`
+/// (PROT 0931 `0x801F8ADC`, PROT 0932 `0x801F84A4`, PROT 0933 `0x801F8748`).
+/// Their arms load the record and share one call (PROT 0933's at
+/// `0x801F8800`), so the image scan behind
+/// `CastPresentation::pool_records` names one record of the several.
+pub fn creature_stager_pool_records(entry: u32) -> &'static [u32] {
+    match entry {
+        931..=933 => creature_stager_records(entry),
+        _ => &[],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -758,5 +771,13 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Terra's rays are a pool seat, halted by arm `0xB`'s flush; PROT 0914's
+    /// stager seats straight through `FUN_80021B04`, out of a flush's reach.
+    #[test]
+    fn a_flush_reaches_the_pool_stagers_records_only() {
+        assert!(creature_stager_pool_records(933).contains(&0x801F_8E88));
+        assert!(creature_stager_pool_records(914).is_empty());
     }
 }

@@ -323,6 +323,12 @@ impl World {
     ) {
         let s = legaia_engine_cast::cast_module_camera::SPEED_SCALAR;
         let walk = (s << 5) as i16;
+        // The leaving tick owes the rest of its pass's step.
+        let ticks = 1 + if passed {
+            i16::from(self.casting.module_cam.countdown.1)
+        } else {
+            0
+        };
         let body_y = self.module_body_seat(victim).map(|b| i32::from(b.y));
         let monster = self
             .actors
@@ -361,7 +367,11 @@ impl World {
                 }
                 14 => p.world_z = (countdown * 32 - 0xA00) as i16,
                 16 if passed => p.world_z = -0xB00,
-                15 | 16 => p.world_z = p.world_z.wrapping_sub(walk),
+                // The whole pass's step, the leaving pass's too: the store
+                // (arm 15's `0x801F7FF4..0x801F8004`) sits ahead of the
+                // gate. A `--retail-parts` recording holds the spear at
+                // `-1664` on arm 15's way out, four ticks past `-640`.
+                15 | 16 => p.world_z = p.world_z.wrapping_sub(walk.wrapping_mul(ticks)),
                 17 => {
                     if let Some(h) = body_y {
                         p.world_y = kemaro_spear_height(h, monster);
