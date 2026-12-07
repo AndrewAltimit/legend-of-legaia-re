@@ -154,8 +154,7 @@ impl SceneHost {
             self.world.toggles.skip_load_holds,
             door,
         );
-        self.world.field_init_hold_opens_frame =
-            self.world.field_init_hold > 0 && !self.world.audio.credits_latch;
+        self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
         // The init closes the field-BGM source after its floor, with the
         // poll's reads still to come, and ramps it down until then: the old
         // score is heard fading under the black, not cut at the door.
@@ -325,6 +324,60 @@ impl SceneHost {
         }
     }
 
+    /// Field-VM op-`0x44` SPAWN_RECORD: resolve each queued request against
+    /// the current scene MAN and install the partition-2 record as a
+    /// spawned context (retail FUN_8003BDE0 runs every spawned record as
+    /// an independent field-VM context). Cutscene-class spawns - the
+    /// opening chain's opstati / opurud entry scripts launching their
+    /// prologue records - install as THE modal cutscene timeline (cutscene
+    /// camera + locomotion lock + the chain's beat sequencing); an
+    /// ordinary scene's mid-play helper spawn installs as a concurrent
+    /// helper context that leaves the camera alone but, like the timeline,
+    /// holds the pad while it runs (`World::script_context_engages_player`).
+    fn install_pending_record_spawns(&mut self) {
+        let pending_spawns = std::mem::take(&mut self.world.field_vm.pending_record_spawns);
+        if !pending_spawns.is_empty()
+            && let Some(Ok(Some(man_bytes))) = self
+                .scene
+                .as_ref()
+                .map(|s| s.field_man_payload(&self.index))
+            && let Ok(man_file) = legaia_scene_formats::man_section::parse(&man_bytes)
+        {
+            for global_index in pending_spawns {
+                if self.world.cutscene.opening_chain_active {
+                    // Opening-chain sequencing: one modal beat at a time. A
+                    // request issued while a beat still plays is dropped -
+                    // the retail opening never issues one - preserving the
+                    // chain's install-at-scene-entry cadence.
+                    if !self.world.cutscene_timeline_active()
+                        && self
+                            .world
+                            .install_spawned_record(&man_file, &man_bytes, global_index)
+                    {
+                        log::info!(
+                            "opening: op-0x44 spawned P2 record (global index {global_index}) as the cutscene timeline",
+                        );
+                    }
+                } else if self.world.install_spawned_helper_record(
+                    &man_file,
+                    &man_bytes,
+                    global_index,
+                ) {
+                    // The spawner held the player, and the spawn's share of
+                    // the runner's depth keeps it held past the spawner's
+                    // end: the record holds the player from here.
+                    // REF: FUN_8003BDE0 (0x8003C0C0..0x8003C0CC)
+                    if let Some(tl) = self.world.field_vm.helper_contexts.last_mut() {
+                        tl.held_from_install = true;
+                    }
+                    log::info!(
+                        "field: op-0x44 spawned P2 record (global index {global_index}) as a concurrent helper context",
+                    );
+                }
+            }
+        }
+    }
+
     /// One frame: tick the world, materialize any actor-spawn requests
     /// queued by the field VM's `0x4C 0x80` opcode, then process any
     /// pending `scene_transition(map_id)` request. Returns the
@@ -369,13 +422,17 @@ impl SceneHost {
             // The entry script's install slice runs inside the init, and the
             // track it starts is read and attached ahead of the side-band
             // bank's read: the new scene's music plays under the last of the
-            // black. The credits chain's init polls no track.
+            // black. The credits chain's init polls no track, and its slice
+            // names none.
             if self.world.field_init_hold_opens_frame
                 && legaia_engine_system::mode_entry_init::field_init_track_settled(
                     self.world.field_init_hold,
                 )
+                && self.world.run_install_slice_in_load()
             {
-                self.world.run_install_slice_in_load();
+                // A record the slice spawns is on the actor list when the
+                // field's first frame walks it.
+                self.install_pending_record_spawns();
             }
             if self.world.field_init_hold == 0
                 && std::mem::take(&mut self.world.field_init_hold_opens_frame)
@@ -471,57 +528,7 @@ impl SceneHost {
         }
         self.world
             .materialize_actor_spawns(legaia_engine_core::world::FIELD_SPAWN_START_SLOT);
-        // Field-VM op-0x44 SPAWN_RECORD: resolve each queued request against
-        // the current scene MAN and install the partition-2 record as a
-        // spawned context (retail FUN_8003BDE0 runs every spawned record as
-        // an independent field-VM context). Cutscene-class spawns - the
-        // opening chain's opstati / opurud entry scripts launching their
-        // prologue records - install as THE modal cutscene timeline (cutscene
-        // camera + locomotion lock + the chain's beat sequencing); an
-        // ordinary scene's mid-play helper spawn installs as a concurrent
-        // helper context that leaves the camera alone but, like the timeline,
-        // holds the pad while it runs (`World::script_context_engages_player`).
-        let pending_spawns = std::mem::take(&mut self.world.field_vm.pending_record_spawns);
-        if !pending_spawns.is_empty()
-            && let Some(Ok(Some(man_bytes))) = self
-                .scene
-                .as_ref()
-                .map(|s| s.field_man_payload(&self.index))
-            && let Ok(man_file) = legaia_scene_formats::man_section::parse(&man_bytes)
-        {
-            for global_index in pending_spawns {
-                if self.world.cutscene.opening_chain_active {
-                    // Opening-chain sequencing: one modal beat at a time. A
-                    // request issued while a beat still plays is dropped -
-                    // the retail opening never issues one - preserving the
-                    // chain's install-at-scene-entry cadence.
-                    if !self.world.cutscene_timeline_active()
-                        && self
-                            .world
-                            .install_spawned_record(&man_file, &man_bytes, global_index)
-                    {
-                        log::info!(
-                            "opening: op-0x44 spawned P2 record (global index {global_index}) as the cutscene timeline",
-                        );
-                    }
-                } else if self.world.install_spawned_helper_record(
-                    &man_file,
-                    &man_bytes,
-                    global_index,
-                ) {
-                    // The spawner held the player, and the spawn's share of
-                    // the runner's depth keeps it held past the spawner's
-                    // end: the record holds the player from here.
-                    // REF: FUN_8003BDE0 (0x8003C0C0..0x8003C0CC)
-                    if let Some(tl) = self.world.field_vm.helper_contexts.last_mut() {
-                        tl.held_from_install = true;
-                    }
-                    log::info!(
-                        "field: op-0x44 spawned P2 record (global index {global_index}) as a concurrent helper context",
-                    );
-                }
-            }
-        }
+        self.install_pending_record_spawns();
         // Walk-on tile trigger: the per-frame tile compare that spawns a
         // gate-1 trigger's partition-2 record when the player crosses onto
         // its tile - town exits + walk-on story beats. Runs after the world

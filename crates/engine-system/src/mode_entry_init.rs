@@ -683,7 +683,8 @@ pub fn field_init_hold_vsyncs(
     door: DoorFieldInit,
 ) -> u16 {
     if credits_latch {
-        CREDITS_FIELD_INIT_HOLD_VSYNCS
+        // The committing tick is the mode's first vsync, as a door's is.
+        CREDITS_FIELD_INIT_HOLD_VSYNCS - 1
     } else if skip_load_holds {
         0
     } else {

@@ -2242,8 +2242,10 @@ theme plays across every load (the credits latch `_DAT_8007B9B8`), and the
 eight skipped holds put the last vignette about 17 seconds ahead of the
 score. So under the latch (`AudioState::credits_latch`, raised by the
 theme's start) a committed scene change arms `World::field_init_hold` for
-`CREDITS_FIELD_INIT_HOLD_VSYNCS` (`130`): `SceneHost::tick` runs none of the
-scene and both hosts draw the frame black (`screen_layers`).
+`CREDITS_FIELD_INIT_HOLD_VSYNCS` (`130`, the committing tick included): `SceneHost::tick` runs none of the
+scene and both hosts draw the frame black (`screen_layers`). The tick after it is the scene's first
+game frame, as behind a door, and the `rand()` words of `edkorout`'s and `eddoman`'s first frames
+then fall on retail's vsyncs.
 
 An ordinary door holds too, and its length is what the outgoing scene left
 behind it. A per-vsync PCSX-Redux film of the init's own words (the vsync
