@@ -105,7 +105,7 @@ pub fn pause_slide_gate(
 }
 
 /// Whether the next [`pause_slide_gate`] lets the pad through: the lock has
-/// seen the screen the menu stands on and no window is moving. A driver that
+/// seen the screen the menu stands on, with no window moving or still to open. A driver that
 /// presses into the menu (a test, a scripted hand) waits on this rather than
 /// on a frame count. Always `true` without the overlay's programs, where the
 /// lock is open.
@@ -118,7 +118,8 @@ pub fn pause_slide_settled(
         return true;
     }
     let screen = menu.and_then(|m| pause_screen(m, sub));
-    world.menu.pause_slide_lock.screen() == screen && world.menu.widgets.slide_latch() == 0
+    let lock = &world.menu.pause_slide_lock;
+    lock.screen() == screen && !lock.opening_later() && world.menu.widgets.slide_latch() == 0
 }
 
 /// Where the pause menu's draw places each window this frame
