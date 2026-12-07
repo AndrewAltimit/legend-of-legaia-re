@@ -322,6 +322,33 @@ pub fn rand_ledger(retail: &[Pass], engine: &[Pass]) -> RandLedger {
             });
         }
     }
+    // A key only one side ran, between two both did: passes the other never
+    // drew for (a module's `0xFF` pass where the body returns on its last arm).
+    let pairs = align(&rr, &er);
+    for w in pairs.windows(2) {
+        let ((r0, e0), (r1, e1)) = (w[0], w[1]);
+        let (rt, et) = (retail[rr[r0].end as usize].t, engine[er[e0].end as usize].t);
+        let lone = |s: &Segment, run_passes| Split {
+            key: s.key,
+            ordinal: 0,
+            retail_vsync: rt,
+            engine_tick: et,
+            retail_draws: None,
+            engine_draws: None,
+            run_passes: Some(run_passes),
+        };
+        l.splits.extend(
+            rr[r0 + 1..r1]
+                .iter()
+                .map(|s| lone(s, (s.len() as usize, 0))),
+        );
+        l.splits.extend(
+            er[e0 + 1..e1]
+                .iter()
+                .map(|s| lone(s, (0, s.len() as usize))),
+        );
+    }
+    l.splits.sort_by_key(|s| s.engine_tick);
     l.first_split = l.splits.first().cloned();
     l
 }
@@ -759,6 +786,12 @@ mod tests {
         let e = passes(7, &[(a, &[1, 1]), (b, &[2, 2])]);
         let s = rand_ledger(&r, &e).first_split.unwrap();
         assert_eq!((s.key, s.run_passes), (a, Some((3, 2))));
+
+        // A key retail never ran, its passes drawing one word each.
+        let c = Key::Module(0xFF);
+        let e = passes(7, &[(a, &[1, 1, 5]), (c, &[1]), (b, &[2, 2])]);
+        let s = rand_ledger(&r, &e).first_split.unwrap();
+        assert_eq!((s.key, s.run_passes), (c, Some((0, 1))));
     }
 
     #[test]
