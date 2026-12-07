@@ -90,6 +90,39 @@ fn story_flags(flags: &BTreeSet<u16>) -> BTreeSet<u16> {
         .collect()
 }
 
+/// Whether what moved since a scene's last beats pass is news: some flag that
+/// differs between `ended` (the pass's end) and `now` stands as it stood at none
+/// of the scene's `earlier` passes. Both states join `earlier`.
+///
+/// A room marker is not news twice. `chitei2`'s car lowers `0x19D` and raises
+/// `0x19F` (or the reverse) when its ride ends, which can be after the pass that
+/// took it: each pass then read as a changed scene, and the hand rode the car
+/// until its hops ran out, never turning to the way round through `deroa`.
+fn news_to_passes(
+    earlier: &mut Vec<BTreeSet<u16>>,
+    ended: &BTreeSet<u16>,
+    now: &BTreeSet<u16>,
+) -> bool {
+    earlier.push(ended.clone());
+    let news = ended
+        .symmetric_difference(now)
+        .any(|f| earlier.iter().all(|e| e.contains(f) != now.contains(f)));
+    earlier.push(now.clone());
+    news
+}
+
+#[test]
+fn a_room_marker_is_news_to_a_scene_once() {
+    let set = |f: &[u16]| f.iter().copied().collect::<BTreeSet<u16>>();
+    let mut earlier = Vec::new();
+    let (near, far) = (set(&[0x19D]), set(&[0x19F]));
+    assert!(news_to_passes(&mut earlier, &near, &far));
+    assert!(!news_to_passes(&mut earlier, &far, &near));
+    assert!(!news_to_passes(&mut earlier, &near, &far));
+    // A story flag raised on the way still replays the scene.
+    assert!(news_to_passes(&mut earlier, &near, &set(&[0x19F, 0x4F0])));
+}
+
 pub(super) fn flags_of_world(session: &NativeSession) -> BTreeSet<u16> {
     let mut out = BTreeSet::new();
     for (i, b) in session.host.world.flags.system_flags.iter().enumerate() {
@@ -123,6 +156,9 @@ pub(super) fn traverse(
     // the summit scene P2[18] all come before the party can work the
     // summit's wall switches (P2[4] / P2[5]) toward the way down.
     let mut beaten_flags: BTreeMap<String, BTreeSet<u16>> = BTreeMap::new();
+    // Per scene, the story flags its passes ended and were played again
+    // under ([`news_to_passes`]).
+    let mut played_under: BTreeMap<String, Vec<BTreeSet<u16>>> = BTreeMap::new();
     // Crossing detours taken per (scene, goal). A detour that ends in a
     // third scene (`rikuroa` turns the party away and the walk out lands
     // by `cave01`) leaves the player on another side of `cur`, from which
@@ -576,6 +612,12 @@ pub(super) fn traverse(
                     && beaten_flags
                         .get(&cur)
                         .is_some_and(|f| story_flags(f) != story_flags(&flags_of_world(session)))
+                    && (!continuous::PLAYS_ON.with(std::cell::Cell::get)
+                        || news_to_passes(
+                            played_under.entry(cur.clone()).or_default(),
+                            &story_flags(&beaten_flags[&cur]),
+                            &story_flags(&flags_of_world(session)),
+                        ))
                 {
                     beaten.remove(&cur);
                 }
