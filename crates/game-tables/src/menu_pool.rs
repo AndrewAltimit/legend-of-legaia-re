@@ -65,6 +65,11 @@ pub enum MenuLabel {
     Price,
     CannotSell,
     Exchange,
+    /// The prize confirm's heading and rows (`FUN_801D603C`, `0x801D604C` /
+    /// `0x801D6090` / `0x801D6110`).
+    IsThisOk,
+    Yes,
+    No,
     /// The Options screen's rows and values (no `@`).
     DisplayOff,
     Gradual,
@@ -108,7 +113,7 @@ pub enum MenuLabel {
 
 impl MenuLabel {
     /// Every label, in pool order.
-    pub const ALL: [MenuLabel; 70] = [
+    pub const ALL: [MenuLabel; 73] = [
         Self::DisplayOff,
         Self::Gradual,
         Self::Immediate,
@@ -179,6 +184,9 @@ impl MenuLabel {
         Self::Price,
         Self::CannotSell,
         Self::Exchange,
+        Self::IsThisOk,
+        Self::Yes,
+        Self::No,
     ];
 
     /// The label's VA in the as-loaded menu overlay.
@@ -254,6 +262,9 @@ impl MenuLabel {
             Self::Price => 0x801C_EC54,
             Self::CannotSell => 0x801C_EC5C,
             Self::Exchange => 0x801C_EC6C,
+            Self::IsThisOk => 0x801C_EAC8,
+            Self::Yes => 0x801C_EA84,
+            Self::No => 0x801C_EA8C,
         }
     }
 
@@ -363,6 +374,6 @@ mod tests {
         assert!(vas.iter().all(|&v| (0x801C_E81C..0x801C_EC78).contains(&v)));
         vas.sort_unstable();
         vas.dedup();
-        assert_eq!(vas.len(), 70);
+        assert_eq!(vas.len(), 73);
     }
 }

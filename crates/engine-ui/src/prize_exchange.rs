@@ -233,11 +233,14 @@ pub fn prize_exchange_draws_for(
     if let Some(confirm) = view.confirm_cursor
         && let Some((d, _)) = painter_at(table, WIN_CONFIRM, MenuWindowPainter::ChoicePanel)
     {
+        use crate::menu::window_painters::pool_label;
+        use legaia_game_tables::menu_pool::MenuLabel;
+        let label = |l, fallback| pool_label(Some(&table.labels), l, fallback);
         let (t, s) = choice_panel_draws_for(
             font,
             painter_rect(d),
-            "Exchange for this prize?",
-            ["Yes", "No"],
+            label(MenuLabel::IsThisOk, "Is this OK?"),
+            [label(MenuLabel::Yes, "Yes"), label(MenuLabel::No, "No")],
             ChoiceFlags(u32::from(confirm)),
         );
         text.extend(t);
