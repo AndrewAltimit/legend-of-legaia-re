@@ -382,7 +382,10 @@ pub struct VoidAccessoriesOutcome {
 
 /// PROT 0955 (Void Accessories) tick body - action id `0x73`, 1840 B.
 ///
-/// Arms `0`, `1`, `2`, `3` and `4` (`0x801F6AB0..0x801F6B04`); victim
+/// Arms `0`, `1`, `2`, `3`, `4` and `0xFF` (`0x801F6AB0..0x801F6B04`): arm 4
+/// drains the countdown and stores `0xFF` (`0x801F70C8..0x801F70D0`), and the
+/// `0xFF` arm clears `ctx[+0x0D]` and the busy register a pass later
+/// (`0x801F70D4..0x801F7120`). Victim
 /// `s1 = actor_table[caster[+0x1DD]]`, and its **character** id comes from
 /// `0x8007BD10[victim_seat]`.
 ///
@@ -439,6 +442,10 @@ pub fn void_accessories_tick(
             CastArmStep::Advance
         }
         4 => {
+            c.phase = CHOREOGRAPHY_DONE_PHASE;
+            CastArmStep::Hold
+        }
+        CHOREOGRAPHY_DONE_PHASE => {
             c.ctx_0d = 0;
             CastArmStep::Finish
         }

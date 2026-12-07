@@ -328,6 +328,11 @@ pub fn blazing_slash_tick(
 /// the hit in arm 5 (`0x801F7490`), and doubles both back in arm 7
 /// (`0x801F76AC`, `0x801F76BC`), so the knockdown runs at half speed.
 ///
+/// Arm 7 is terminal: its passing path clears the busy register
+/// (`clear s6` at `0x801F769C`) and stores no phase, so the tick returns `0`
+/// on that pass. Advanced to an eighth phase instead, the band ran a pass
+/// more than retail's and the Done band framed a step off.
+///
 /// Wired: `World::run_cast_module_code`.
 ///
 /// PORT: FUN_801F6EDC (phase machine + damage/staging; packet arms unported)
@@ -338,7 +343,8 @@ pub fn water_column_tick(
     hit: Option<i32>,
     flags_set: u16,
 ) -> CastTickStep {
-    run_tick(ctx, 8, |c| {
+    let terminal = ctx.phase == WATER_COLUMN_TERMINAL_ARM;
+    let step = run_tick(ctx, 8, |c| {
         match c.phase {
             0 => caster.anim_rate >>= 1,
             5 => victim.anim_rate >>= 1,
@@ -354,9 +360,13 @@ pub fn water_column_tick(
             let knockdown = victim.knockdown_anim;
             stage_clip(victim, knockdown);
         }
-        false
-    })
+        terminal
+    });
+    if terminal { CastTickStep::Done } else { step }
 }
+
+/// PROT 0945 Water Column's last arm, which returns `0` itself.
+pub const WATER_COLUMN_TERMINAL_ARM: u8 = 7;
 
 /// PROT 0960's confirm-gated phase (`ctx+0x279 == 5`).
 pub const PLASMA_STRIKE_CONFIRM_PHASE: u8 = 5;

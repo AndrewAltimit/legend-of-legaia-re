@@ -175,6 +175,7 @@ Flags worth knowing:
 | `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (engine child, from the still) | The state's ring, which the gate seats after its own pass has pushed; the driver adds the push of the frame the state was saved inside, read off the recording (its first frame-counter bump past the state's, `0x8007B798`, and that row's `cost`), since the seat overwrote the engine's gate push and every entry aged out a pass after retail's: Ironhead's step fell `3` to `2` a pass late and its clip cursors ran `8` short to the Super commit (`.884` to `.909`). A harness seat |
 | `LEGAIA_LEADIN_SPAN_LAW=1` (engine child) | Engine: run the replay's lead-in on the default one-vsync overrun and raise the span law where the film starts, the same hold for the law's longer frames: under the law in the lead-in `battle_korb2_warhalf_strike`'s replay won its fight in round 3 and never met its gate, as Gilium, Slippery and Topaz did. A harness seat ([the film's lead-in](../subsystems/battle-stage-camera.md#the-census)) |
 | `--rand-track` | Engine: seat every module-band pass on the `rand()` word retail's frame before it ended on (`LEGAIA_CAST_RAND_TRACK`, [below](#the-rand-stream)). A harness seat |
+| `--rand-force` | Engine: open every pass of the film on the `rand()` word retail's pass opened on ([the rand ledger](#the-rand-ledger)). A harness seat |
 | `--retail-steps` | Engine: run on the recording's own frame steps (`LEGAIA_CAST_STEP_TRACK`, `RetailStepTrack`), frame by frame under each key. A harness seat: what remains in the film is the law's, with the frame's cost taken out ([below](#the-camera-against-the-step)). Each pass is still priced and the push undone (`BattleState::shadow_cost`), so the engine's `meta.csv` holds both pricings of each pass beside the recording's steps: `pushes`, `p_leaf`, `p_derived`, the derived terms in cycles (`d_units`, `d_parts`, `d_walker`, `d_extra`, `d_irqs`) and `p_pushed` |
 | `--rand-at <st7>:<phase>` | Engine: hold the world `rand()` stream on retail's seed word under this cast key (`LEGAIA_CAST_RAND_SEED`, [below](#the-rand-stream)). `--rand-at 0x70:3` on Gigaton Press gives arm 3's pass retail's sixteen rock picks |
 | `--no-body-seat` | Engine: a spell film leaves the other bodies' clip cursors on the replay's own at the cast begin instead of retail's begin row ([what each side records](#what-each-side-records)) |
@@ -3072,6 +3073,94 @@ The three kind-`5` parts retail spawns on the party at phase `12` (`0x801F5484`,
 them in its action-FX scenes on the same pass with the same level ramp. The cast-scene part
 dump (`parts.csv`) does not list those scenes; `fxparts.csv` does.
 
+## The strict film score
+
+`within` ranks what a player would notice in a still, and a film's mean of it hides
+anything short. Kemaro's spear was missing for two passes: those pairs read `.977` and
+`.988`, the film `.9997`. The strict score asks the two harder questions of the same
+pairs, and leaves `within` and its baselines alone.
+
+**Pixels.** Each pair carries `exact` (pixels identical to retail's as 15-bit words) and
+`step` (every channel within one 5-bit step), the
+[stills' pixel scores](retail-compare.md#the-pixel-scores), and `moved`: the pixels past
+one step whose retail colour stands on a neighbouring engine pixel, an edge or a texel
+out of place. Loss then splits three ways: `step - exact` is colour arithmetic, `moved`
+is placement, and the rest is a colour the engine does not draw there.
+
+**Moments.** Consecutive passes under one state or arm with `step` below `.98` (two steps
+off on more than `1433` pixels) group into one entry: the vsyncs and ticks it spans, its
+weakest pass and that pass's scores. Its `rank` is `(1 - worst step) * sqrt(vsyncs)`.
+Depth counts in full and length with diminishing return, so a short hole in the picture
+is not buried under a long faint run, and a fault held four times as long ranks twice as
+high. `moments.png` holds the weakest pass of each.
+
+**Blank frames.** White and dark pairs stay out of the means, as they do for `within`: two
+blank frames agree and say nothing. They do enter the moments, where a flash only one side
+shows is a fault, so a blank pair can add an entry and never hide one. Frames of a CD-seek
+wait the engine's drive answered sooner (`DriveHold`) enter neither. A pair inside a screen
+fade is a scene pair.
+
+### Is it the same pass?
+
+A pair one pass off looks like an engine fault, so each pair is checked two ways.
+
+- The battle frame driver draws `rand()` at the head of every pass, so two passes that
+  closed on one seed word are the same pass of the same fight (`same_word`). On a free run
+  that is proof; on a forced one the opening words agree by construction and only the
+  pass's own draws are tested.
+- The engine's two passes either side are scored too (`near`). Where one beats the pair by
+  `.02` of `exact`, the pair is marked `shift`: a clock offset, not a wrong drawing.
+
+### The rand ledger
+
+The generator is an LCG, so the steps between two words are the draws made between them.
+The ledger aligns the two sides' passes as the frames are aligned and names each **split**:
+a pass that opened on one word and closed on two, with both draw counts, or a key the sides
+ran for different pass counts. Retail's word for a pass is the one on the row its `VSync`
+wait ended on. The last row of a frame-counter value is not it: a pass longer than a vsync
+has drawn by then. On a free run the first split is the one that matters, since every later
+pass stands on another word. Each split is a fault to rank beside the moments, whatever the
+picture looks like.
+
+`--rand-force` opens every pass of a film on retail's word, in every state and not the
+module bands alone (`--rand-track`). What is left in the picture is drawing and timing; free
+less forced is what the stream costs. It does not replace the free run: forcing hides a
+wrong draw count from every later pass.
+
+### The one configuration
+
+The score holds only where both sides drew under these settings. The recorder writes what
+the child really runs with (`engine/config.txt`, off the live renderer, options and world,
+not its arguments), the recording's own logs name the emulator, and `StrictConfig` compares
+them. Any other score is printed as `NOT STRICT` with the reason, and `film-strict.py`
+leaves the film out.
+
+| Setting | Required |
+|---|---|
+| Recording | PCSX-Redux, its software renderer, an unpatched disc; the CPU core is reported, not required |
+| Session | `--retail`, every option at its retail pin, no enhancement on, no world toggle off retail |
+| Raster | PSX mode on the native `320x240` target, the PCSX-Redux rule (`PsxTexelRule::PcsxRedux`) |
+| CD timing | PCSX-Redux's |
+| Environment | no `LEGAIA_*` variable inherited from the shell, no `--engine-env` |
+
+The caller's environment reaches the child unfiltered, which is why it is listed. The
+recordings do not name the emulator's build, and the child draws on whichever GPU adapter
+the host offers (`adapter`); neither is pinned.
+
+### Ranking a set
+
+```bash
+scripts/ci/film-strict.py captures/films/enemy --forced captures/films/enemy-forced --out moments.tsv
+scripts/ci/film-strict.py captures/films/enemy-forced --check baseline.json
+```
+
+The tool prints each set's scores, one list of the worst moments over every film, and the
+splits. `--check` holds films to a baseline `--bless` wrote: a film may lose `.002` of
+`exact` or `step`, and its worst moment may not rank `.05` higher. One binary scores a film
+the same to the last digit on every run, so the margin buys no noise; it lets a change that
+moves one polygon's rounding through. A film run on other words or steps than its baseline's
+fails rather than compares.
+
 ## The step agreement table
 
 The image and cue channels say what a film looks and sounds like; neither says which
@@ -3285,8 +3374,12 @@ come:
 - **Sound.** The cue score, then the timing misses and the lone cues with
   their segment key.
 
+- **Strict score.** The pixel scores, the worst moments and the `rand()` splits
+  ([the strict film score](#the-strict-film-score)).
+
 `report.json` carries every pair (retail vsync, shown vsync, engine tick, key,
-offset, both states, class, `within`, `mae`, both lumas) for scripts.
+offset, both states, class, `within`, `mae`, the pixel scores and pairing checks,
+both lumas) for scripts.
 
 ## Limits
 
