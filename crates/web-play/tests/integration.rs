@@ -30,6 +30,7 @@ mod fishing_line_hosts;
 mod fog_page_prims;
 mod front_end_audio_parity;
 mod ghost_shatter_page;
+mod ground_shadow_link_page;
 mod jou_object_morph_page;
 mod map03_conkram_shell_page;
 mod map_display_pointer_page;

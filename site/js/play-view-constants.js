@@ -28,6 +28,7 @@
   const BATTLE_FX_BILLBOARD_MESH = BATTLE_MESH_BASE + 2;
   const BATTLE_BACKDROP_SPUN_MESH = BATTLE_MESH_BASE + 3;
   const BATTLE_FX_FAR_MESH = BATTLE_MESH_BASE + 4;
+  const BATTLE_FX_SHADOW_MESH = BATTLE_MESH_BASE + 5;
   const BATTLE_FX_MODEL_BASE = BATTLE_MESH_BASE + 256;
   /* Field-frame FX: a scene-pack stager part uploaded on demand (slot i of
    * the env pack that no placement drew), and script-spawned actor meshes
@@ -102,12 +103,12 @@
     return typeof rt[name] === 'function' ? rt[name]() : null;
   }
 
-  /* Upload the FX batch's billboard stream (`far` false) or its far-corner
-   * stream into `meshId`, unless the mesh already holds it: the stream's stamp
-   * (`play_battle_fx_stamp` / `_far_stamp`) is the one it was uploaded under,
+  /* Upload an FX batch's stream into `meshId`: the billboards', the far-corner
+   * one or the ground shadows' (`p`, the stem of its exports), unless the mesh
+   * already holds it: the stream's stamp (`play_battle_fx_stamp` and its
+   * twins) is the one it was uploaded under,
    * and the light that decides whether normals ride along is the same. */
-  function uploadFxStream(rt, renderer, meshId, far) {
-    const p = far ? 'play_battle_fx_far_' : 'play_battle_fx_';
+  function uploadFxStream(rt, renderer, meshId, p) {
     const stamp = typeof rt[p + 'stamp'] === 'function' ? rt[p + 'stamp']() : 0;
     const key = stamp ? stamp + (renderer.dynLighting ? 'n' : '') : null;
     if (key && renderer.sceneMeshKey(meshId) === key) {
@@ -123,6 +124,7 @@
   window.LegaiaPlayShared = {
     A2R, PLAYER_MESH_ID, NPC_MESH_BASE, TILE_MESH_BASE, BATTLE_MESH_BASE,
     BATTLE_FX_BILLBOARD_MESH, BATTLE_BACKDROP_SPUN_MESH, BATTLE_FX_FAR_MESH,
+    BATTLE_FX_SHADOW_MESH,
     BATTLE_FX_MODEL_BASE, FIELD_FX_PACK_MESH_BASE, DYN_ACTOR_MESH_BASE,
     IDENTITY_MODEL, VR_UNITS_PER_METER, VAHN_HEIGHT_M, VR_FP_EYE_HEIGHT_M,
     VR_FP_FALLBACK_MESH_HEIGHT, adoptPadBindings, padMaskOf, padTable,

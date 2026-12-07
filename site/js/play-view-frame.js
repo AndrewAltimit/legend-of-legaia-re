@@ -1664,7 +1664,7 @@
       let verts = 0;
       try { verts = rt.play_field_fx_sync(vp); } catch (e) { return; }
       if (verts > 0) {
-        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, false);
+        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, 'play_battle_fx_');
         /* Both sides: what this mesh bakes - camera-facing billboards, the
          * draw-kind-4 nodes and the field parts with a colour word of their
          * own (opdeene's light cone) - draws under the double-sided word

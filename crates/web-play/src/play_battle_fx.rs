@@ -164,7 +164,26 @@ pub(crate) struct BattleFxFrame {
     /// (`meanDepth` `2`), built on the first such draw. Its own `far` and
     /// `models` stay empty.
     pub far: Option<Box<BattleFxFrame>>,
+    /// The battle ground shadows, on a frame drawn in link order
+    /// (`camera_frame::prim_link_entries` under PSX mode): retail links each
+    /// with its body (`BattleLinkClass::Body`), ahead of the backdrop and the
+    /// effects this frame's other streams link as. Any other frame bakes them
+    /// into the main stream. Its own sub-streams and `models` stay empty.
+    pub shadow: Option<Box<BattleFxFrame>>,
 }
+
+static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
+    positions: Vec::new(),
+    uvs: Vec::new(),
+    cba_tsb: Vec::new(),
+    indices: Vec::new(),
+    flat: Vec::new(),
+    normals: Vec::new(),
+    page_space_quads: false,
+    models: Vec::new(),
+    far: None,
+    shadow: None,
+};
 
 impl BattleFxFrame {
     /// Where a baked draw goes: the far-corner stream or the main one.
@@ -178,18 +197,12 @@ impl BattleFxFrame {
 
     /// The far-corner stream, empty when no draw went there.
     fn far_stream(&self) -> &BattleFxFrame {
-        static EMPTY: BattleFxFrame = BattleFxFrame {
-            positions: Vec::new(),
-            uvs: Vec::new(),
-            cba_tsb: Vec::new(),
-            indices: Vec::new(),
-            flat: Vec::new(),
-            normals: Vec::new(),
-            page_space_quads: false,
-            models: Vec::new(),
-            far: None,
-        };
-        self.far.as_deref().unwrap_or(&EMPTY)
+        self.far.as_deref().unwrap_or(&EMPTY_FX_FRAME)
+    }
+
+    /// The ground shadows' stream, empty when they went elsewhere.
+    fn shadow_stream(&self) -> &BattleFxFrame {
+        self.shadow.as_deref().unwrap_or(&EMPTY_FX_FRAME)
     }
 }
 
@@ -613,7 +626,15 @@ impl LegaiaRuntime {
         let lists = effect_model_draws_drawn(world, Some(&part_cam), |i| self.battle_draw_plan(i));
         let outer = mat4_scale(s);
         push_fx_models(&mut frame, world, &lists, &outer, Some(&cam));
-        for n in lists.kind4.iter().chain(&lists.shadows) {
+        let by_link = self.page_toggles.psx_render
+            && legaia_engine_field::camera_frame::prim_link_entries(SceneMode::Battle);
+        let nodes = lists.kind4.iter().map(|n| (n, false));
+        for (n, shadow) in nodes.chain(lists.shadows.iter().map(|n| (n, by_link))) {
+            let target = if shadow && !n.far_corner {
+                frame.shadow.get_or_insert_with(Default::default)
+            } else {
+                frame.bake_target(n.far_corner)
+            };
             let model = mat4_mul(&outer, &n.model);
             // A single-sided node keeps retail's front faces only, as the
             // native pass uploads it (`effect_draws::retail_front_faces`).
@@ -625,9 +646,9 @@ impl LegaiaRuntime {
                     &mut m,
                     &mat4_mul(&cam, &n.model),
                 );
-                bake_mesh(frame.bake_target(n.far_corner), &model, &m);
+                bake_mesh(target, &model, &m);
             } else {
-                bake_mesh(frame.bake_target(n.far_corner), &model, &n.mesh);
+                bake_mesh(target, &model, &n.mesh);
             }
         }
         self.battle_fx = frame;
@@ -997,6 +1018,49 @@ impl LegaiaRuntime {
     /// [`Self::play_battle_fx_normals`]).
     pub fn play_battle_fx_far_normals(&self) -> Vec<f32> {
         self.battle_fx.far_stream().normals.clone()
+    }
+
+    /// The ground shadows' vertex count ([`BattleFxFrame::shadow`]) on a
+    /// frame drawn in link order, else `0`: the page uploads them as a mesh
+    /// of its own, linked with the bodies.
+    pub fn play_battle_fx_shadow_vertex_count(&self) -> u32 {
+        (self.battle_fx.shadow_stream().positions.len() / 3) as u32
+    }
+
+    /// [`Self::play_battle_fx_stamp`] for the ground shadows' stream
+    /// (`play_battle_fx_shadow_*`, laid out as the main stream's).
+    pub fn play_battle_fx_shadow_stamp(&mut self) -> u32 {
+        let key = fx_stream_key(self.battle_fx.shadow_stream());
+        match key {
+            Some(k) => self
+                .exact_stamps
+                .stamp(crate::play::exact_actors::EXACT_SLOT_FX + 2, k),
+            None => 0,
+        }
+    }
+
+    pub fn play_battle_fx_shadow_positions(&self) -> Vec<f32> {
+        self.battle_fx.shadow_stream().positions.clone()
+    }
+
+    pub fn play_battle_fx_shadow_uvs(&self) -> Vec<u8> {
+        self.battle_fx.shadow_stream().uvs.clone()
+    }
+
+    pub fn play_battle_fx_shadow_cba_tsb(&self) -> Vec<u16> {
+        self.battle_fx.shadow_stream().cba_tsb.clone()
+    }
+
+    pub fn play_battle_fx_shadow_indices(&self) -> Vec<u32> {
+        self.battle_fx.shadow_stream().indices.clone()
+    }
+
+    pub fn play_battle_fx_shadow_flat_rgba(&self) -> Vec<u8> {
+        self.battle_fx.shadow_stream().flat.clone()
+    }
+
+    pub fn play_battle_fx_shadow_normals(&self) -> Vec<f32> {
+        self.battle_fx.shadow_stream().normals.clone()
     }
 
     /// Whether FX model draw `i` links its primitives at their farthest

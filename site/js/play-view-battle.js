@@ -10,12 +10,13 @@
   const {
     poseInto, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
     BATTLE_FX_MODEL_BASE, BATTLE_MESH_BASE, BATTLE_BACKDROP_SPUN_MESH,
-    BATTLE_FX_FAR_MESH, uploadFxStream,
+    BATTLE_FX_FAR_MESH, BATTLE_FX_SHADOW_MESH, uploadFxStream,
   } = window.LegaiaPlayShared;
 
   /* `camera_frame::BattleLinkClass`: the order retail links a battle's draws
-   * in. The bodies, their ghosts and the grid are class 0, the default. */
-  const LINK_STAGE = 1, LINK_EFFECT = 2;
+   * in. The bodies, their ghosts and the grid take the default, class 0; the
+   * ground shadows name it. */
+  const LINK_BODY = 0, LINK_STAGE = 1, LINK_EFFECT = 2;
 
   /* Collapse the vertices of the objects a battle body leaves out this frame
    * to a point - the page's not-drawn convention. The list is the engine's:
@@ -635,7 +636,9 @@
       }
       const fxAt = draws.length;
       this._battleFxDraws(rt, b, draws);
-      for (let i = fxAt; i < draws.length; i++) draws[i].linkClass = LINK_EFFECT;
+      for (let i = fxAt; i < draws.length; i++) {
+        if (draws[i].linkClass === undefined) draws[i].linkClass = LINK_EFFECT;
+      }
       /* Retail links every battle mesh primitive - bodies, ghosts, effect
        * parts, the backdrop shell - at its corners' mean in one ordering
        * table (renderer-port.md, "The battle sorts by each primitive's
@@ -677,10 +680,17 @@
       let verts = 0;
       try { verts = rt.play_battle_fx_sync(aspect); } catch (e) { return; }
       if (verts > 0) {
-        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, false);
+        uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, 'play_battle_fx_');
         draws.push({ meshId: BATTLE_FX_BILLBOARD_MESH, model: IDENTITY_MODEL });
       }
       this._fxFarDraw(rt, draws, {});
+      /* In link order the ground shadows are a stream of their own, linked
+       * after the bodies and ahead of the backdrop. */
+      if (typeof rt.play_battle_fx_shadow_vertex_count === 'function'
+          && rt.play_battle_fx_shadow_vertex_count() > 0) {
+        uploadFxStream(rt, this.renderer, BATTLE_FX_SHADOW_MESH, 'play_battle_fx_shadow_');
+        draws.push({ meshId: BATTLE_FX_SHADOW_MESH, model: IDENTITY_MODEL, linkClass: LINK_BODY });
+      }
       const n = rt.play_battle_fx_model_count();
       if (!n) return;
       const mats = rt.play_battle_fx_model_matrices();
@@ -714,7 +724,7 @@
     _fxFarDraw(rt, draws, extra) {
       if (typeof rt.play_battle_fx_far_vertex_count !== 'function'
           || rt.play_battle_fx_far_vertex_count() === 0) return;
-      uploadFxStream(rt, this.renderer, BATTLE_FX_FAR_MESH, true);
+      uploadFxStream(rt, this.renderer, BATTLE_FX_FAR_MESH, 'play_battle_fx_far_');
       draws.push(Object.assign({ meshId: BATTLE_FX_FAR_MESH, model: IDENTITY_MODEL,
         meanDepth: 2, fxFarCorner: true }, extra));
     }
