@@ -223,19 +223,15 @@ impl World {
         self.battle.scripted_fight = false;
         self.battle.guarding = [false; 3];
         if wipe_to_title {
-            // Retail's wipe hand-off never resumes the field track: the arm
-            // pauses the sequencer (`jal 0x800266E0(0x8007052C)` at
-            // `0x8003B5EC`, the primitive BGM sub-op 2 wraps - the same call
-            // the scripted `4C EA` trigger routes) and the CARD / title flow
-            // owns audio from there. Drop the swap bookkeeping so nothing
-            // later cross-fades back to the field track.
-            self.audio.battle_bgm_active = false;
+            // Retail's wipe hand-off never resumes the field track. The score
+            // plays on into the load behind the exit: the field init ramps the
+            // battle source down, the wipe arm stops the field source
+            // (`jal 0x800266E0(0x8007052C)` at `0x8003B5EC`) and the CARD INIT
+            // closes both, each on its own vsync of the hold, which the
+            // session's hold steps (`BootSession::step_party_wipe_hold`). Drop
+            // the swap bookkeeping so nothing later starts the field track.
+            self.audio.wipe_on_battle_source = std::mem::take(&mut self.audio.battle_bgm_active);
             self.audio.field_bgm_resume = None;
-            self.pending_field_events
-                .push(legaia_engine_field::field_events::FieldEvent::Bgm {
-                    text_id: 0,
-                    sub_op: 2,
-                });
         } else {
             // Restore the field track stashed at encounter start (cross-fades
             // back from the battle music). No-op if no swap was active.

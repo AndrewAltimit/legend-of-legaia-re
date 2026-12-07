@@ -270,7 +270,20 @@ pub struct DoorFieldInit {
     /// The destination's streamed pack read ([`door_pack_overrun_vsyncs`]),
     /// `0` for a scene that streams none.
     pub pack_read_vsyncs: u32,
+    /// The player pack is not resident ([`DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS`]).
+    pub player_pack_read: bool,
 }
+
+/// Vsyncs a door's field init spends reading the player pack (PROT 0874, raw
+/// `0x36C`, `51` sectors) ahead of everything else it does. `FUN_8001E890`
+/// reads it only while its residency word `0x8007B9C4` is `0`
+/// (`0x8001E900..0x8001E944`) and leaves the word at `1`; a menu-overlay screen
+/// (game modes `0x16` / `0x17`: the pause menu, a shop) zeroes it, so the first
+/// door after one pays for the read. `korout` -> `kor` on PCSX-Redux holds
+/// mode `2` for `241` vsyncs, and for `286` with the pause menu opened and
+/// closed on the way; a Door of Light and a Door of Wind, used from the menu,
+/// hold `287`.
+pub const DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS: u16 = 45;
 
 /// Vsyncs from a door's first mode-`2` vsync to the init's counter zero
 /// (`0x801D6A64`), past the departing frame's step: the frame that stored
@@ -391,7 +404,12 @@ pub fn door_field_init_mode2_vsyncs(door: DoorFieldInit) -> u16 {
     } else {
         (0, DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS)
     };
-    floor_end + close + poll
+    let player_pack = if door.player_pack_read {
+        DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS
+    } else {
+        0
+    };
+    player_pack + floor_end + close + poll
 }
 
 /// The field MAIN INIT hold of an ordinary door: the black ticks after the
@@ -621,6 +639,35 @@ pub fn battle_return_hold_vsyncs(skip_load_holds: bool, reads: BattleReturnReads
     }
 }
 
+/// Vsyncs of a battle return's load left when its field init starts the
+/// battle score's decrescendo (`FUN_80062004(source, level, 0xB4)`): the call
+/// stands at `0x801D6B7C`, behind the descriptor walk of the scene's main
+/// entry (`FUN_80020224` at `0x801D6B0C`) and ahead of the streamed pack
+/// (`FUN_8002541C` at `0x801D6C18`), so the pack, the sound restore and the
+/// poller's reads are still to come. From mode `2`, retail / model: `teien`
+/// `121` / `122`, `town0b` `151` / `153`; a wipe on `jou` `167` / `170`.
+///
+/// REF: FUN_801D6704 (`0x801D6B30..0x801D6B80`)
+pub fn battle_return_ramp_left_vsyncs(reads: BattleReturnReads) -> u16 {
+    let pack = if reads.pack_read_vsyncs > 0 {
+        reads
+            .pack_read_vsyncs
+            .saturating_add(battle_return_pack_settle_vsyncs(reads.pack_walk_cycles))
+    } else {
+        0
+    };
+    let tracks = if reads.track_latched { 1 } else { 2 };
+    let left = pack
+        + u32::from(BATTLE_RETURN_SOUND_RESTORE_VSYNCS)
+        + tracks * u32::from(BATTLE_RETURN_TRACK_READ_VSYNCS)
+        + 1;
+    u16::try_from(left).unwrap_or(u16::MAX)
+}
+
+/// Ticks the battle return's field init asks the battle score's decrescendo
+/// to run over (`li a2,0xb4` into `FUN_80062004`).
+pub const BATTLE_RETURN_DECRESCENDO_TICKS: i32 = 0xB4;
+
 /// Vsyncs a party wipe's field init reads between the overlay and the scene's
 /// main entry, where a won fight's return idles
 /// [`BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS`]: a `51`-sector read two vsyncs
@@ -670,6 +717,45 @@ pub fn party_wipe_hold_vsyncs(skip_load_holds: bool, reads: BattleReturnReads) -
     let total =
         mode2 + u32::from(PARTY_WIPE_CARD_INIT_VSYNCS) + u32::from(PARTY_WIPE_TITLE_INIT_VSYNCS);
     u16::try_from(total).unwrap_or(u16::MAX)
+}
+
+/// What the sound does on a vsync of a party wipe's load
+/// ([`party_wipe_audio_step`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartyWipeAudio {
+    /// The field init ramps the battle source down
+    /// ([`BATTLE_RETURN_DECRESCENDO_TICKS`]).
+    Decrescendo,
+    /// MAIN INIT's wipe arm stops the field source (`FUN_800266E0(0x8007052C)`
+    /// at `0x8003B5EC`): the score of a fight that kept the field's.
+    StopFieldSource,
+    /// CARD INIT closes both sources.
+    Close,
+    /// The title theme starts from its head, with game mode `0x17`.
+    TitleTheme,
+}
+
+/// The sound of a party wipe's load with `left` vsyncs of its hold to run.
+///
+/// `battle_jou_party_wipe_results_retail` on PCSX-Redux, from the mode-`2`
+/// store: the battle score plays on at full, its `0xB4` ramp starts at `167`,
+/// mode `0x16` is stored at `169`, both sources close at `244` with the score
+/// at `31`, nothing sounds for `128` vsyncs and the title theme opens at
+/// `373` with mode `0x17`, [`PARTY_WIPE_TITLE_INIT_VSYNCS`] ahead of the
+/// title's first frame.
+///
+/// REF: FUN_801D6704 (`0x801D6B7C`), FUN_8003AEB0 (`0x8003B5EC`)
+pub fn party_wipe_audio_step(left: u16) -> Option<PartyWipeAudio> {
+    const CARD_INIT: u16 = PARTY_WIPE_CARD_INIT_VSYNCS + PARTY_WIPE_TITLE_INIT_VSYNCS;
+    const RAMP: u16 = CARD_INIT + 2;
+    const CLOSE: u16 = CARD_INIT - 75;
+    match left {
+        RAMP => Some(PartyWipeAudio::Decrescendo),
+        CARD_INIT => Some(PartyWipeAudio::StopFieldSource),
+        CLOSE => Some(PartyWipeAudio::Close),
+        PARTY_WIPE_TITLE_INIT_VSYNCS => Some(PartyWipeAudio::TitleTheme),
+        _ => None,
+    }
 }
 
 /// The field MAIN INIT hold a committed scene change arms: the credits
@@ -1238,7 +1324,16 @@ mod tests {
             source_open,
             departure_step,
             pack_read_vsyncs,
+            player_pack_read: false,
         };
+        // korout -> kor, straight and behind a pause-menu visit.
+        for (player_pack_read, measured) in [(false, 241), (true, 286)] {
+            let d = DoorFieldInit {
+                player_pack_read,
+                ..door(false, true, 2, 0)
+            };
+            assert_eq!(door_field_init_mode2_vsyncs(d), measured);
+        }
         assert_eq!(
             field_init_hold_vsyncs(true, true, door(false, true, 3, 0)),
             130
@@ -1288,6 +1383,15 @@ mod tests {
                 "{reads:?}: {got} vs {measured}"
             );
         }
+        // The battle score's ramp, from mode 2: town0b 151, behind its main
+        // entry and ahead of its pack.
+        let town0b = BattleReturnReads {
+            block_read_vsyncs: 57,
+            pack_read_vsyncs: 84,
+            ..Default::default()
+        };
+        let ramp = battle_return_mode2_vsyncs(town0b) - battle_return_ramp_left_vsyncs(town0b);
+        assert!(ramp.abs_diff(151) <= 5, "{ramp}");
         // The wipe on map01: 193 + 204 + 45.
         let map01 = BattleReturnReads {
             block_read_vsyncs: 64,

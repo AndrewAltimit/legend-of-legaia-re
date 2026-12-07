@@ -217,6 +217,32 @@ impl SceneHost {
         self.world.dialog.current = None;
     }
 
+    /// A held door's close, once routed: the decrescendo on the vsync the init
+    /// reaches it (`0x801D6AC0`), the close once the floor is out. Returns the
+    /// director calls made.
+    ///
+    /// REF: FUN_801D6704
+    fn step_door_bgm_close(&mut self, director: &mut dyn BgmDirector) -> usize {
+        use super::scene_entry::DoorBgmCloseStep as S;
+        let hold = self.world.field_init_hold;
+        let Some(door) = self.bgm_door_close.as_mut() else {
+            return 0;
+        };
+        match door.step {
+            S::Routed if hold <= door.ramp_left => {
+                door.step = S::Ramping;
+                director.decrescendo(super::BGM_DECRESCENDO_AMOUNT, FIELD_INIT_DECRESCENDO_TICKS);
+                1
+            }
+            S::Ramping if hold <= door.close_left => {
+                self.bgm_door_close = None;
+                self.close_field_bgm_source(director);
+                1
+            }
+            _ => 0,
+        }
+    }
+
     /// The field init's close of the field-BGM source: a track still walking
     /// toward its install loads with the init (unless the entry's own start
     /// replaces it), and the occupant is released unless it is the ending
@@ -303,14 +329,7 @@ impl SceneHost {
         // still take back - retail's poller reads the word once, after the
         // slice.
         let mut attached_this_drain = false;
-        // A door's close whose decrescendo has run to the init's close.
-        if let Some((at, true)) = self.bgm_door_close
-            && self.world.field_init_hold <= at
-        {
-            self.bgm_door_close = None;
-            self.close_field_bgm_source(director);
-            acted += 1;
-        }
+        acted += self.step_door_bgm_close(director);
         for ev in self.world.drain_field_events() {
             // An explicit restart: the slot is torn down first, so the start
             // behind it loads the track afresh even where it is the one
@@ -501,15 +520,13 @@ impl SceneHost {
                             // `0x801D6AC0`). The wait is the host's, not the
                             // queue's: a play host's own drain drops what
                             // this one puts back.
-                            if let Some((at, false)) = self.bgm_door_close
-                                && self.world.field_init_hold > at
+                            if let Some(door) = self.bgm_door_close.as_mut()
+                                && door.step == super::scene_entry::DoorBgmCloseStep::Waiting
+                                && self.world.field_init_hold > door.close_left
                                 && !self.bgm_ending_source
                             {
-                                director.decrescendo(
-                                    super::BGM_DECRESCENDO_AMOUNT,
-                                    FIELD_INIT_DECRESCENDO_TICKS,
-                                );
-                                self.bgm_door_close = Some((at, true));
+                                door.step = super::scene_entry::DoorBgmCloseStep::Routed;
+                                self.step_door_bgm_close(director);
                             } else {
                                 self.bgm_door_close = None;
                                 self.close_field_bgm_source(director);

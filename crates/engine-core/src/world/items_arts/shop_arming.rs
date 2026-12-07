@@ -68,6 +68,7 @@ impl World {
         self.shops.pending_shop = Some(session);
         self.shops.shop_armed = true;
         self.shops.shop_open = true;
+        self.player_pack_dropped = true;
         true
     }
 
@@ -138,6 +139,7 @@ impl World {
         self.shops.pending_shop = Some(session);
         self.shops.shop_armed = true;
         self.shops.shop_open = true;
+        self.player_pack_dropped = true;
         true
     }
 
@@ -211,6 +213,7 @@ impl World {
         self.shops.pending_prize_exchange = Some(session);
         self.shops.prize_exchange_armed = true;
         self.shops.prize_exchange_open = true;
+        self.player_pack_dropped = true;
         true
     }
 

@@ -259,6 +259,12 @@ pub struct AudioState {
     /// `World::restore_field_bgm`). Guards against double-swap / spurious
     /// restore.
     pub battle_bgm_active: bool,
+    /// The fight a party wipe ended played its own score, on the battle
+    /// source: the wipe's load ramps that source down and leaves the field
+    /// source's stop nothing to stop
+    /// ([`legaia_engine_system::mode_entry_init::party_wipe_audio_step`]).
+    /// Set by `World::finish_battle` on a wipe.
+    pub wipe_on_battle_source: bool,
     /// Field track stashed when an in-world minigame's overlay init took the
     /// score over with its own global-pool track
     /// ([`crate::world::World::swap_to_minigame_bgm`]), resumed by
@@ -510,6 +516,7 @@ impl AudioState {
             bgm_keyed_off_for_intro: false,
             intro_audio_silenced: false,
             battle_bgm_active: false,
+            wipe_on_battle_source: false,
             minigame_bgm_resume: None,
             minigame_bgm_active: false,
             sound_release: legaia_engine_system::sound_state::SoundReleaseTimer::default(),

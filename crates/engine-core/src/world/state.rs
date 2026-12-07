@@ -231,6 +231,11 @@ pub struct World {
     /// runs out opens a game frame at once
     /// ([`Self::open_game_frame_after_field_init`]).
     pub field_init_hold_opens_frame: bool,
+    /// Retail's player pack is not resident: a menu-overlay screen has run
+    /// since the last field init, and the next door's reads it again
+    /// ([`legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS`],
+    /// the word `0x8007B9C4` at `0`).
+    pub player_pack_dropped: bool,
     /// The title's `LaunchFade` / `LaunchGame` frames a New Game runs before
     /// its field MAIN INIT ([`legaia_engine_system::mode_entry_init::LaunchFade`]):
     /// the opening scene is loaded, nothing of it runs and the frame is black
@@ -583,6 +588,7 @@ impl World {
             scene_transition_hold: None,
             field_init_hold: 0,
             field_init_hold_opens_frame: false,
+            player_pack_dropped: false,
             launch_fade: None,
             encounters: EncounterState::new(),
             pending_field_events: Vec::new(),
@@ -816,6 +822,7 @@ impl World {
         self.audio.credits_latch = false;
         self.field_init_hold = 0;
         self.field_init_hold_opens_frame = false;
+        self.player_pack_dropped = false;
         self.launch_fade = None;
         // The staged run's rules take over (retail when nothing is staged).
         self.begin_run_new_game();

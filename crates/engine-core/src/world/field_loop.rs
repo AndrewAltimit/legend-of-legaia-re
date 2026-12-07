@@ -278,8 +278,9 @@ impl World {
     /// ramps that source's sequence to silence over `0xB4` ticks while the map
     /// reads (`FUN_80062004` at `0x801D6B7C`), and the init's poller loop
     /// closes it at stage 4 before the field's track loads, so nothing of the
-    /// battle score sounds under the field track's head. The engine's load is
-    /// instant, and the close is the same compressed ramp a door's takes. The
+    /// battle score sounds under the field track's head. With an instant load
+    /// the close is the same compressed ramp a door's takes; a held one takes
+    /// these commands on the init's own clock ([`Self::take_battle_return_bgm`]). The
     /// init's cue-voice mutes do not run on this word (`0x801D6BA8`).
     ///
     /// PORT: FUN_801D6704 (0x801D6B30..0x801D6B80, the battle-source ramp)
@@ -325,6 +326,27 @@ impl World {
                 });
             }
         }
+    }
+
+    /// Take the score commands [`Self::restore_field_bgm`] queued this tick
+    /// (the battle source's close and the field track's start), for a host
+    /// whose return holds the load: retail runs them inside the field init,
+    /// each on its own vsync. Empty where the fight played the field's score.
+    pub fn take_battle_return_bgm(&mut self) -> Vec<FieldEvent> {
+        let close = |e: &FieldEvent| {
+            matches!(e, FieldEvent::Bgm { sub_op, .. }
+                if *sub_op == crate::world::BGM_SUB_OP_ENGINE_FIELD_CLOSE)
+        };
+        let Some(at) = self.pending_field_events.iter().position(close) else {
+            return Vec::new();
+        };
+        let (bgm, rest) = self
+            .pending_field_events
+            .split_off(at)
+            .into_iter()
+            .partition(|e| matches!(e, FieldEvent::Bgm { .. }));
+        self.pending_field_events.extend::<Vec<_>>(rest);
+        bgm
     }
 
     /// Hand the score to an in-world minigame's own global-pool track.

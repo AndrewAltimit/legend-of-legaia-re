@@ -484,12 +484,14 @@ pub struct SceneHost {
     /// replaces the occupant.
     pub(crate) bgm_latched: Option<u16>,
     /// A door's field init holds the frame in the retail-faithful mode and
-    /// its close of the field-BGM source is still ahead: the source closes
-    /// once the hold has this many vsyncs left, the poll's reads
-    /// ([`legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS`]).
-    /// The flag says the decrescendo that runs up to it has been issued.
-    /// `None` outside such a hold, where the close is immediate.
-    pub(crate) bgm_door_close: Option<(u16, bool)>,
+    /// its close of the field-BGM source is still ahead
+    /// ([`scene_entry::DoorBgmClose`]). `None` outside such a hold, where the
+    /// close is immediate.
+    pub(crate) bgm_door_close: Option<scene_entry::DoorBgmClose>,
+    /// A battle's return holds the frame in the retail-faithful mode, and the
+    /// close of the battle score and the field track's start wait for the
+    /// init's own clock ([`scene_entry::BattleReturnBgm`]). `None` outside such a hold.
+    pub(crate) bgm_battle_return: Option<scene_entry::BattleReturnBgm>,
     /// The director's occupant is the ending theme
     /// ([`legaia_engine_system::mode_entry_init::FIELD_BGM_TWO_PART_ID`]),
     /// which retail installs on sound source 10 (`0x800705BC`), not the

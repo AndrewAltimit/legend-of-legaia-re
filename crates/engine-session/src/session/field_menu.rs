@@ -95,6 +95,7 @@ impl<S: AudioSink> BootSession<S> {
     fn enter_card_mode(&mut self) {
         let world = &mut self.host.world;
         world.mode = SceneMode::Menu;
+        world.player_pack_dropped = true;
         world.menu.suspended_mode = None;
         // Retail opens the menu by writing the mode word, not by calling the
         // menu: `CARD INIT` (22) stages the menu overlay and hands the word to

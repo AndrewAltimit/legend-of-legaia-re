@@ -42,7 +42,7 @@ fn wiped_battle_world() -> World {
 }
 
 #[test]
-fn party_wipe_pauses_bgm_and_defers_the_field_restore() {
+fn party_wipe_leaves_the_score_to_the_hold_and_defers_the_field_restore() {
     let mut world = wiped_battle_world();
     world.finish_battle();
 
@@ -60,9 +60,13 @@ fn party_wipe_pauses_bgm_and_defers_the_field_restore() {
     assert!(!world.audio.battle_bgm_active, "swap bookkeeping dropped");
     let evs = world.drain_field_events();
     assert!(
-        evs.iter()
+        !evs.iter()
             .any(|e| matches!(e, FieldEvent::Bgm { sub_op: 2, .. })),
-        "the wipe routes the retail BGM pause (0x8003B5EC), got {evs:?}"
+        "the wipe arm's stop (0x8003B5EC) is the field source's, inside the load: {evs:?}"
+    );
+    assert!(
+        world.audio.wipe_on_battle_source,
+        "the fight had its own score"
     );
     assert!(
         !evs.iter()

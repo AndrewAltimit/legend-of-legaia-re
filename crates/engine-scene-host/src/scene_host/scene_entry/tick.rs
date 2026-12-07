@@ -148,6 +148,7 @@ impl SceneHost {
             source_open: departure.source_open,
             departure_step: departure.step,
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
+            player_pack_read: std::mem::take(&mut self.world.player_pack_dropped),
         };
         self.world.field_init_hold = legaia_engine_system::mode_entry_init::field_init_hold_vsyncs(
             self.world.audio.credits_latch,
@@ -162,12 +163,24 @@ impl SceneHost {
         // source's flag `0x20` up from 108 to 214, the source closed on 235
         // and mode `3` on 346.
         // REF: FUN_801D6704 (0x801D6AC0 the decrescendo, 0x801D7154..0x801D7170 the close)
-        let poll = legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS;
+        // The decrescendo follows the player pack's read where the init makes
+        // one: a Door of Light's ramp starts `48` vsyncs into mode `2`.
+        use legaia_engine_system::mode_entry_init as init;
+        let poll = init::DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS;
+        let ahead = if door.player_pack_read {
+            init::DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS
+        } else {
+            0
+        };
         self.bgm_door_close = (!self.world.audio.credits_latch
             && !departure.keeps_music
             && departure.source_open
             && self.world.field_init_hold > poll)
-            .then_some((poll, false));
+            .then_some(DoorBgmClose {
+                ramp_left: self.world.field_init_hold.saturating_sub(ahead),
+                close_left: poll,
+                step: DoorBgmCloseStep::Waiting,
+            });
     }
 
     /// What a door's field init is timed from, read off the outgoing scene
@@ -264,6 +277,53 @@ impl SceneHost {
         // The return's init is the door's routine on its `== 2` arm, and it
         // returns into the main loop's field frame as the door's does.
         self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
+        self.bgm_battle_return = None;
+        if self.world.field_init_hold > 0 {
+            let events = self.world.take_battle_return_bgm();
+            self.bgm_battle_return = (!events.is_empty()).then(|| BattleReturnBgm {
+                ramp_left: Some(
+                    legaia_engine_system::mode_entry_init::battle_return_ramp_left_vsyncs(
+                        self.battle_return_reads(),
+                    ),
+                ),
+                events,
+            });
+        }
+    }
+
+    /// The battle score's way out of a held battle return, on the hold's
+    /// clock: it plays on at full while the scene's main entry reads, ramps
+    /// down under the rest of the load, and closes as the poller attaches the
+    /// field's track, a side-band read ahead of the first field frame.
+    ///
+    /// Vsyncs from mode `2` on PCSX-Redux: `teien` ramps from `121`, attaches
+    /// at `251` and shows the field at `306`; `town0b` `151`, `368` and `424`.
+    ///
+    // PORT: FUN_801D6704 (`0x801D6B30..0x801D6B80`, the ramp; `0x801D72D4..0x801D7320`, the poll)
+    fn step_battle_return_bgm(&mut self) {
+        use legaia_engine_system::mode_entry_init as init;
+        let hold = self.world.field_init_hold;
+        let Some(ret) = self.bgm_battle_return.as_mut() else {
+            return;
+        };
+        if ret.ramp_left.is_some_and(|at| hold <= at) {
+            ret.ramp_left = None;
+            self.world.pending_field_events.push(
+                legaia_engine_field::field_events::FieldEvent::Bgm {
+                    text_id: init::BATTLE_RETURN_DECRESCENDO_TICKS as u16,
+                    sub_op: legaia_engine_core::world::BGM_SUB_OP_ENGINE_DECRESCENDO,
+                },
+            );
+        }
+        // The close ahead of the start takes the director's two frames of
+        // fade (`BgmDirector::close_field_source`) on a score already down to
+        // `1`, so it leaves that much sooner and the track attaches on time.
+        const CLOSE_FRAMES: u16 = 2;
+        if init::field_init_track_settled(hold.saturating_sub(CLOSE_FRAMES))
+            && let Some(ret) = self.bgm_battle_return.take()
+        {
+            self.world.pending_field_events.extend(ret.events);
+        }
     }
 
     /// The exit fade of the overworld entrance at entity `slot`, on the
@@ -419,6 +479,7 @@ impl SceneHost {
                 .display_frame_step
                 .clamp(1, u16::from(u8::MAX));
             self.world.field_init_hold = self.world.field_init_hold.saturating_sub(dt);
+            self.step_battle_return_bgm();
             // The entry script's install slice runs inside the init, and the
             // track it starts is read and attached ahead of the side-band
             // bank's read: the new scene's music plays under the last of the
@@ -441,6 +502,9 @@ impl SceneHost {
             }
             return Ok(SceneTickEvent::Stepped);
         }
+        // A hold dropped from outside (a card load, a picked scene) takes the
+        // return's commands with it; one that ran out has handed them over.
+        self.bgm_battle_return = None;
         self.world.release_load_slice_queues();
         let was_battle = matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Battle);
         // The pass the previous tick opened closes on the census of the frame
@@ -830,6 +894,37 @@ impl SceneHost {
             self.world.fog_volume.field_luma = Some((self.world.active_scene_label.clone(), l));
         }
     }
+}
+
+/// A held door's close of the field-BGM source, on the init's clock.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct DoorBgmClose {
+    /// Vsyncs of the hold left when the decrescendo starts.
+    pub(crate) ramp_left: u16,
+    /// Vsyncs of the hold left when the source closes: the poll's reads.
+    pub(crate) close_left: u16,
+    pub(crate) step: DoorBgmCloseStep,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DoorBgmCloseStep {
+    /// The entry's close command has not been routed.
+    Waiting,
+    /// Routed, the decrescendo still ahead.
+    Routed,
+    /// The decrescendo runs, the close ahead.
+    Ramping,
+}
+
+/// A held battle return's score commands, waiting for the init's clock
+/// (`SceneHost::step_battle_return_bgm`).
+#[derive(Debug)]
+pub(crate) struct BattleReturnBgm {
+    /// Vsyncs of the hold left when the battle score's decrescendo starts;
+    /// `None` once it has.
+    ramp_left: Option<u16>,
+    /// The battle source's close and the field track's start, in order.
+    events: Vec<legaia_engine_field::field_events::FieldEvent>,
 }
 
 /// The outgoing scene's state a door's field init is timed from
