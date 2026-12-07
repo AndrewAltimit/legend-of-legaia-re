@@ -473,6 +473,34 @@ def ram_u32(ram: bytes, va: int) -> int:
     return int.from_bytes(ram[o:o + 4], "little") if 0 <= o <= len(ram) - 4 else 0
 
 
+def state_popup_ring(out: Path) -> str | None:
+    """The state's live damage numerals as `LEGAIA_FILM_POPUPS`
+    (`slot:value:timer`, oldest first): the ring `ctx[+0x83C]` / `+0x318` /
+    `+0x85C` from its write cursor `+0x262`, which is the draw's own order
+    (`0x801DF700..0x801DF740`). Slots are the engine's, the monsters packed
+    behind the party. Empty for a state with none live, which retires the
+    replay's."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if not ram:
+        return None
+    ctx = ram_u32(ram, 0x8007BD24)
+    if not RAM_BASE <= ctx < RAM_TOP - 0x900:
+        return None
+    o = ctx - RAM_BASE
+    party = max(1, ram[o])
+    entries = []
+    for i in range(8):
+        slot = (ram[o + 0x262] + i) & 7
+        value = ram_u32(ram, ctx + 0x83C + 4 * slot)
+        if value == 0:
+            continue
+        value -= (value >> 31) << 32
+        seat = ram[o + 0x318 + 2 * slot]
+        seat = seat if seat < 3 else party + seat - 3
+        entries.append(f"{seat}:{value}:{ram_u32(ram, ctx + 0x85C + 4 * slot)}")
+    return ",".join(entries)
+
+
 def state_guard_seats(sstate: str) -> str | None:
     """The party seats a PCSX-Redux state holds in the Spirit stance
     (`+0x1DE == 4` on actor `(&DAT_801C9370)[seat]`), as a comma list, for a
@@ -1714,6 +1742,18 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     ram_masters = env.pop("LEGAIA_SEAT_EFFECT_MASTERS_RAM", "")
     if a.physical and "LEGAIA_SEAT_EFFECT_CHILDREN" in env:
         env["LEGAIA_SEAT_EFFECT_MASTERS"] = ram_masters
+    # ... and the effect-script table's parts with their program words, the
+    # hit rays and sparks of a state saved inside a swing: the replay's burst
+    # stands where the replay's own hit landed, on its own age. A state that
+    # holds none retires the replay's. A harness seat.
+    ram_parts = env.pop("LEGAIA_SEAT_ACTION_FX_PARTS_RAM", "")
+    if a.physical:
+        env.pop("LEGAIA_SEAT_ACTION_FX_PARTS", None)
+        env["LEGAIA_FILM_ACTION_FX_PARTS"] = ram_parts
+        # ... and the numerals on the state's ring timers: the replay landed
+        # the hit on its own pass, and every draw since stood apart by it.
+        if (popups := state_popup_ring(out)) is not None:
+            env["LEGAIA_FILM_POPUPS"] = popups
     # A monster strike's drive (`action,<seat>,<state>,3,...`) plays the
     # state's own queue unless the still already steered it: by its own `q`,
     # or by a gate on the first swing's clip and cursor (`k` / `u`), which

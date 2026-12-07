@@ -70,6 +70,9 @@ pub struct EngineBattle {
     /// replayed Divide / Clone added after them: retail's `ctx[+1]`, which a
     /// capture's `monster_ids` is as long as.
     pub seated_monsters: usize,
+    /// The party slots at HP `0` when sampled, whatever [`Self::party`] holds
+    /// (it is read ahead of a driven round).
+    pub fallen_party: [bool; 3],
     pub party: Vec<Combatant>,
     pub monsters: Vec<Combatant>,
     pub flow: BattleFlowState,
@@ -1321,6 +1324,10 @@ pub fn run_engine_battle(
                 .filter(|a| a.battle_monster_id.is_some())
                 .count()
         },
+        fallen_party: std::array::from_fn(|s| {
+            s < usize::from(world.party.party_count)
+                && world.actors.get(s).is_some_and(|a| a.battle.hp == 0)
+        }),
         party: snap.party,
         monsters: snap.monsters,
         flow: world.battle.flow,

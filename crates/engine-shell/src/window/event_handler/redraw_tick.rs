@@ -881,6 +881,34 @@ impl PlayWindowApp {
                     }
                     world.install_effect_master_snapshot(&masters);
                 }
+                // ... and the effect-script table's parts, the hit rays and
+                // sparks of a state saved inside a swing
+                // (`LEGAIA_FILM_ACTION_FX_PARTS`, the RAM's): the replay's own
+                // burst stands where the replay's hit landed, on its age. A
+                // seat of the harness.
+                if let Ok(v) = std::env::var("LEGAIA_FILM_ACTION_FX_PARTS") {
+                    world.seat_film_action_fx_parts(
+                        &legaia_engine_capture::cast_parts::cast_parts_from_env(&v),
+                    );
+                }
+                // ... and the numerals on the state's ring timers
+                // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first).
+                if let Ok(v) = std::env::var("LEGAIA_FILM_POPUPS") {
+                    let entries: Vec<(u8, i16, i32)> = v
+                        .split(',')
+                        .filter_map(|e| {
+                            let mut f = e.split(':').map(str::trim);
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                            ))
+                        })
+                        .collect();
+                    let step = world.battle_frame_step();
+                    let frame = world.battle_frame_id();
+                    self.battle_hud.seat_popup_ring(&entries, step, frame);
+                }
                 // A capture inside a voice line's read (`LEGAIA_SEAT_XA_LEFT=
                 // <vsyncs>`, the recording's loaded frames from the gate):
                 // the polls run on from where retail's stood.

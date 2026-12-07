@@ -16,7 +16,7 @@ jouind_gilium_lv3_strike --physical --state battle_jouind_gilium_lv3_strike --ev
 jou_nova_v3_strike --physical --state battle_jou_nova_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x7F4A7C15
 jou_orb_v3_strike --physical --state battle_jou_orb_v3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678
 korb2_aluru_strike --physical --state battle_korb2_aluru_strike --every 8 --hit-trace --strike-deal --pin-seed 0x0BADF00D
-korb2_ghost_knight_strike --physical --state battle_korb2_ghost_knight_strike --every 8 --hit-trace --strike-deal --pin-seed 0x9B05688C
+korb2_ghost_knight_strike --physical --state battle_korb2_ghost_knight_strike --every 8 --hit-trace --strike-deal --pin-seed 0x7B54AE6C
 korb2_kemaro_strike --physical --state battle_korb2_kemaro_strike --every 8 --hit-trace --strike-deal --pin-seed 0x0BADF00D
 korb2_mage_strike --physical --state battle_korb2_mage_strike --every 8 --hit-trace --strike-deal --pin-seed 0x9B05688C
 korb2_medusa_strike --physical --state battle_korb2_medusa_strike --every 8 --hit-trace --strike-deal --pin-seed 0xBB67AE85
@@ -122,7 +122,7 @@ map02_killer_bison_strike --physical --state battle_map02_killer_bison_strike --
 map02_lip_kid_strike --physical --state battle_map02_lip_kid_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_lip_kid_strike/retail
 map02_oak_slime_strike --physical --state battle_map02_oak_slime_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_oak_slime_strike/retail
 map02_poisonous_worm_strike --physical --state battle_map02_poisonous_worm_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map02_poisonous_worm_strike/retail
-map03_acid_slime_strike --physical --state battle_map03_acid_slime_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_acid_slime_strike/retail
+map03_acid_slime_strike --physical --state battle_map03_acid_slime_strike --every 8 --hit-trace --strike-deal --pin-seed 0xB5C0FBCF --retail-from captures/film-retail/_w73-s5/enemy/map03_acid_slime_strike/retail
 map03_dark_ogre_strike --physical --state battle_map03_dark_ogre_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_dark_ogre_strike/retail
 map03_death_trigger_strike --physical --state battle_map03_death_trigger_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_death_trigger_strike/retail
 map03_giant_rat_strike --physical --state battle_map03_giant_rat_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/map03_giant_rat_strike/retail

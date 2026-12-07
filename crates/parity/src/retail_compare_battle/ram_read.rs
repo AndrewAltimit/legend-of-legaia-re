@@ -413,8 +413,31 @@ fn is_ray_burst(ram: &[u8], node: u32) -> bool {
 /// tables), so the ramp's age does not gate the seat.
 const RAY_BURST_POSITION_OFFSETS: [u16; 3] = [0x14, 0x16, 0x18];
 
+/// A ray burst's last wait: its program counter `+0x70` on it and the length
+/// the wait `+0x54` counts down from on the burst's own clock, `8` a vsync
+/// from the hit.
+const RAY_BURST_LAST_WAIT: (u16, i32) = (22, 192);
+
+/// A ray burst's lane weight `+0xA0` on the displayed frame where the RAM's
+/// has reached its `0x1000` clamp: the wait still names the burst's age. The
+/// lane grows its up rate `+0xB8` a vsync from the hit and the wait stands at
+/// `192 - 8 * age` (lanes `3069` and `4092` at waits `120` and `96`, ages `9`
+/// and `12`, the newest numeral's timer beside them).
+/// `battle_jou_party_vahn_chain_late` holds wait `56`, seventeen vsyncs, so its
+/// rays stood at nine on the screen, `3069` of `4096`.
+fn clamped_ray_burst_lane(ram: &[u8], node: u32, lag: i32) -> Option<(u16, u16)> {
+    let h = |o: u32| i32::from(game_anchors::u16_at(ram, node + o));
+    let (pc, span) = RAY_BURST_LAST_WAIT;
+    if h(0xA0) < 0x1000 || h(0x70) != i32::from(pc) {
+        return None;
+    }
+    let lane = h(0xB8) * ((span - h(0x54)) / 8 - lag).max(0);
+    (lane < 0x1000).then_some((0xA0, lane as u16))
+}
+
 /// [`MORPH_SEED_OFFSETS`] a ray burst can still be seeded on: a level or
-/// lane on its `0x1000` clamp names no age and is left to the replay.
+/// lane on its `0x1000` clamp names no age of its own
+/// ([`clamped_ray_burst_lane`]).
 fn ray_burst_morph_offsets(ram: &[u8], node: u32) -> Vec<u16> {
     MORPH_SEED_OFFSETS
         .iter()
@@ -513,6 +536,7 @@ pub(super) fn retail_action_fx_parts(
                                 .into_iter()
                                 .map(|o| (o, displayed_morph_halfword(ram, n, o, lag))),
                         )
+                        .chain(clamped_ray_burst_lane(ram, n, lag))
                         .collect(),
                 };
             } else {
@@ -544,6 +568,31 @@ pub(super) fn retail_action_fx_parts(
                     .chain(stood)
                     .collect(),
             }
+        })
+        .collect()
+}
+
+/// Every live effect-script table part as the RAM holds it, its program's
+/// words with its pose: what a film running on from the state's own instant
+/// walks on ([`retail_action_fx_parts`] takes the displayed frame's, for a
+/// still). Nothing is taken back, so every word is the part's own.
+pub(super) fn ram_action_fx_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon::CastPartSeed> {
+    let overlay = legaia_game_tables::move_power::BATTLE_OVERLAY_BASE..SLOT_B.start;
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+                && overlay.contains(&game_anchors::u32_at(ram, n + 0x48))
+        })
+        .map(|n| legaia_engine_effects::summon::CastPartSeed {
+            tag: game_anchors::u32_at(ram, n + 0x48),
+            pokes: legaia_engine_effects::summon::CAST_PART_SEED_OFFSETS
+                .iter()
+                .chain(&HEAL_CUE_PROGRAM_OFFSETS)
+                .chain(&[0x3C, 0x3E, 0x40, 0x42])
+                .map(|&o| (o, game_anchors::u16_at(ram, n + u32::from(o))))
+                .collect(),
         })
         .collect()
 }
@@ -761,10 +810,11 @@ pub(super) fn displayed_walk_heading(ram: &[u8], ctx: u32) -> Option<u16> {
 const GHOST_RING_ID_MIN: u8 = 0x11;
 
 /// Party pool slot `slot`'s tint blend `+0x0C` on the displayed frame, when
-/// its tint state machine sits in the decay arm with its lanes home
-/// (`+0x21C == 0`, `+0x04 == 0x20080200`), else `None`.
+/// its tint state machine sits in the decay arm (`+0x21C == 0`), else `None`,
+/// with the colour lanes `+0x04` beside it while they still ease home.
 ///
-/// There the blend is all that is left of a flash: the cue-group expander
+/// With the lanes home (`0x20080200`) the blend is all that is left of a
+/// flash: the cue-group expander
 /// `FUN_801E22C8` stamps `+0x0C = 0x2000` beside a non-neutral colour word
 /// (`0x801E24EC..0x801E24F0`), and the decay arm of `FUN_80050120` drains it
 /// by `0x20` a vsync once the lanes are home. Until it reaches zero the tint
@@ -774,18 +824,41 @@ const GHOST_RING_ID_MIN: u8 = 0x11;
 /// no record of when the flash fired (`taiku_topaz_pre_hyper_heal` holds
 /// `0x17C0` on all three seats, `rugi_berserker_3_pre_spore_gas` on Vahn and
 /// Gala). The displayed frame drew `lag` vsyncs of drain earlier.
-pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<u16> {
+///
+/// Before that the lanes ease to `0x200` by `8` a vsync (`FUN_80050F30` at
+/// scale `1`, `0x800501A4..0x800501BC`) under the stamped blend, so a lane off
+/// home stood `8 * lag` further off it on the displayed frame, inside the ten
+/// bits the stamp filled. `battle_menu_rugi_barra_retail` stands `35` vsyncs
+/// past the round-end regen's cue: Vahn's lanes hold `743 / 743 / 280` (his
+/// yellow `1023 / 1023 / 0`), Gala's blue `743`.
+pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u16, Option<u32>)> {
     const NEUTRAL: u32 = 0x2008_0200;
     const FLASH: u32 = 0x2000;
     let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
-    if !in_ram(p)
-        || game_anchors::u8_at(ram, p + 0x21C) != 0
-        || game_anchors::u32_at(ram, p + 0x04) != NEUTRAL
-    {
+    if !in_ram(p) || game_anchors::u8_at(ram, p + 0x21C) != 0 {
         return None;
     }
     let blend = game_anchors::u32_at(ram, p + 0x0C);
-    (blend != 0).then(|| (blend + 0x20 * u32::from(lag)).min(FLASH.max(blend)) as u16)
+    if blend == 0 {
+        return None;
+    }
+    let word = game_anchors::u32_at(ram, p + 0x04);
+    if word == NEUTRAL {
+        return Some((
+            (blend + 0x20 * u32::from(lag)).min(FLASH.max(blend)) as u16,
+            None,
+        ));
+    }
+    let lanes = (0..3).fold(0u32, |out, i| {
+        let lane = (word >> (10 * i) & 0x3FF) as i32;
+        let back = match lane.cmp(&0x200) {
+            std::cmp::Ordering::Greater => (lane + 8 * i32::from(lag)).min(0x3FF),
+            std::cmp::Ordering::Less => (lane - 8 * i32::from(lag)).max(0),
+            std::cmp::Ordering::Equal => lane,
+        };
+        out | (back as u32) << (10 * i)
+    });
+    Some((blend as u16, Some(lanes)))
 }
 
 /// Every after-image ghost the **displayed** frame drew, as the history
@@ -1559,6 +1632,7 @@ impl RetailBattle {
                     })
                 })
                 .collect(),
+            action_fx_parts_ram: ram_action_fx_parts(ram),
             party_tint_blends: (0..u32::from(party_count))
                 .map(|s| displayed_tint_blend(ram, s, display_lag_vsyncs(ram)))
                 .collect(),

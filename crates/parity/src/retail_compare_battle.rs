@@ -278,7 +278,7 @@ pub const BATTLE_RNG_PINS: &[(&str, u32)] = &[
     // The first reaching stream plays a Divide into the driven rounds, and
     // the capture's label then reads one slime of two.
     ("battle_map03_acid_slime_strike", 0xB5C0_FBCF),
-    ("battle_korb2_ghost_knight_strike", 0x9B05_688C),
+    ("battle_korb2_ghost_knight_strike", 0x7B54_AE6C),
     // The first reaching stream gives the round to the other monster, and
     // the capture's strike is then another seat's.
     ("battle_retockin_evil_shadow_strike", 0x59F1_11F1),
@@ -482,13 +482,16 @@ pub struct RetailBattle {
     /// stand off the live HP `+0x14C` while a heal or a hit rolls the figure
     /// (`FUN_80047430`). `None` for an empty seat.
     pub party_hp_shown: Vec<Option<(u16, i32)>>,
+    /// The effect-script table parts as the RAM holds them, for a film that
+    /// runs on from the state's instant (`LEGAIA_SEAT_ACTION_FX_PARTS_RAM`).
+    pub action_fx_parts_ram: Vec<legaia_engine_effects::summon::CastPartSeed>,
     /// Each party seat's tint blend `+0x0C` as the displayed frame drew it,
     /// on a seat whose tint state machine sits in its decay arm with the
     /// lanes home (`+0x21C == 0`, `+0x04` neutral): there the blend is
     /// all that is left of a flash, draining `0x20` a vsync
     /// (`ram_read::displayed_tint_blend`). `None`
     /// for any other seat.
-    pub party_tint_blends: Vec<Option<u16>>,
+    pub party_tint_blends: Vec<Option<(u16, Option<u32>)>>,
     /// Monster seats (pool slots `3..3 + monster_count`).
     pub monsters: Vec<Option<Combatant>>,
     /// `ctx[+0x13]` - the seat the action SM is running; ahead of the seed

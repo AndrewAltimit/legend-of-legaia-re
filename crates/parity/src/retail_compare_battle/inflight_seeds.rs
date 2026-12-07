@@ -596,6 +596,18 @@ impl RetailBattle {
         out
     }
 
+    /// Whether a replay that left the party slots `fallen` lost a member this
+    /// capture holds standing. Not asked of a capture past the battle's end,
+    /// whose replay runs the kill itself.
+    pub fn party_fell(&self, fallen: [bool; 3]) -> bool {
+        !self.span_gate.is_end()
+            && self
+                .party
+                .iter()
+                .zip(fallen)
+                .any(|(r, fell)| fell && r.as_ref().is_some_and(|r| r.hp > 0))
+    }
+
     /// [`Self::facing`] re-keyed to engine battle slots, placed where
     /// [`Self::seeded_ground`] places a ground pair.
     ///
@@ -728,7 +740,11 @@ impl RetailBattle {
             // Ahead of the seed pass nothing writes a heading before the
             // frame, and the replay's rounds are not the capture's: the
             // member whose turn the framing shows faces where retail's does.
-            let settled = self.prior_framing.is_some();
+            // At the round prompt and the command menus the replay has run no
+            // round at all, so every heading is one an earlier turn left
+            // (`battle_menu_rugi_barra_retail`: Vahn `3929`, Gala `419`).
+            let settled = self.prior_framing.is_some()
+                || matches!(self.seed_plan(), SeedPlan::Prompt | SeedPlan::Menu { .. });
             if ground[s].is_none() || !(end || spent[s] || downed || settled) {
                 continue;
             }

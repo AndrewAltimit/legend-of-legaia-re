@@ -85,6 +85,9 @@ pub struct BattleHud {
     /// Private: the pairing is what makes the overwrite land on the same
     /// *slot* retail's cursor names.
     popup_ring_slots: Vec<u8>,
+    /// The battle frame [`Self::seat_popup_ring`] stood the numerals on: the
+    /// seated timers have had that frame's draw.
+    pub popups_seated_on: Option<u64>,
     /// Battle event log (ring buffer, oldest first).
     pub log: Vec<LogLine>,
     /// Maximum log lines retained. Older lines fall off the front when a
@@ -274,6 +277,7 @@ impl BattleHud {
             popups: Vec::new(),
             popup_ring: DamagePopupRing::default(),
             popup_ring_slots: Vec::new(),
+            popups_seated_on: None,
             log: Vec::new(),
             log_capacity: 6,
             status_clut: Default::default(),
@@ -903,6 +907,32 @@ impl BattleHud {
             p.vsyncs = p.vsyncs.saturating_add(1);
         }
         self.popups.len()
+    }
+
+    /// Stand the numeral ring where a captured state's stood: `(slot, value,
+    /// timer)` a live entry, oldest first, each on the timer `ctx[+0x85C]` its
+    /// last draw left. A film's gate seat (a harness's alone): the entries of
+    /// the replay's own round go, and the cluster's counts stay.
+    pub fn seat_popup_ring(&mut self, entries: &[(u8, i16, i32)], step: u8, frame: u64) {
+        self.popups_seated_on = Some(frame);
+        self.popups.clear();
+        self.popup_ring_slots.clear();
+        for &(slot, value, timer) in entries {
+            let ring = self.popup_ring.cursor & 0x7;
+            self.popup_ring.push(value, slot);
+            let base = if value < 0 {
+                DamagePopup::heal(slot, value.unsigned_abs())
+            } else {
+                DamagePopup::damage(slot, value.unsigned_abs())
+            };
+            self.popups.push(DamagePopup {
+                vsyncs: (timer / 0x10).max(0) as u16,
+                timer,
+                drawn_step: if timer > 0 { step.max(1) } else { 0 },
+                ..base
+            });
+            self.popup_ring_slots.push(ring);
+        }
     }
 
     /// Number of slots currently active.

@@ -1189,6 +1189,49 @@ impl RetailBattle {
     pub fn engine_image_displayed_seats(
         &self,
     ) -> Vec<legaia_engine_capture::ground_snap::GroundSnap> {
+        let mut seats = self.displayed_attacker_seats();
+        seats.extend(self.displayed_target_seat());
+        seats
+    }
+
+    /// The struck body of an attack in its strike loop, on the displayed
+    /// frame's ring pair. The hit's push carries it through its reaction, and
+    /// its ground snap stands it on the body pair, from which the child takes
+    /// the live pair by the centroid of its own pose: a frame of the reaction
+    /// off retail's puts the whole body off with it.
+    /// `battle_melee_hit_spark`'s Gimard drew nine pixels left of retail's on
+    /// the pose retail shows; on the ring's `(-6, 383)` the two coincide.
+    pub(super) fn displayed_target_seat(
+        &self,
+    ) -> Option<legaia_engine_capture::ground_snap::GroundSnap> {
+        let pool = usize::from(self.target_code);
+        if !(0x1E..=0x20).contains(&self.action_state)
+            || self.span_gate.is_end()
+            || pool == usize::from(self.active_actor)
+        {
+            return None;
+        }
+        let pc = self.party_count.clamp(1, 3);
+        let slot = if pool < 3 {
+            (pool < usize::from(pc)).then_some(pool as u8)?
+        } else {
+            let m = pool - 3;
+            (m < usize::from(self.monster_count)).then_some(pc + m as u8)?
+        };
+        let then = (*self.displayed_ground.get(pool)?)?;
+        Some(legaia_engine_capture::ground_snap::GroundSnap {
+            slot,
+            x: then[0],
+            z: then[1],
+            facing: None,
+            body: None,
+        })
+    }
+
+    /// [`Self::engine_image_displayed_seats`]' acting seat.
+    pub(super) fn displayed_attacker_seats(
+        &self,
+    ) -> Vec<legaia_engine_capture::ground_snap::GroundSnap> {
         // A monster whose strike clip committed inside the display lag drew
         // the clip before it, on the ring's pair
         // ([`Self::engine_image_displayed_clips`]).

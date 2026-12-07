@@ -617,9 +617,10 @@ impl World {
     /// it instead of the distance fade (`0x8004AA04`). With neutral lanes
     /// that is the body's own colour, so a far body a replay has drained
     /// draws darker than retail's. When the flash fired is a replay's own
-    /// timing, which the capture names.
+    /// timing, which the capture names. `lanes` is the colour word `+0x04` of
+    /// a flash that has not eased home yet.
     // REF: FUN_8004A908, FUN_801E22C8
-    pub fn seat_battle_tint_blend(&mut self, slot: u8, blend: u32) {
+    pub fn seat_battle_tint_blend(&mut self, slot: u8, blend: u32, lanes: Option<u32>) {
         let Some(idx) = self.retail_table_actor(usize::from(slot)) else {
             return;
         };
@@ -630,6 +631,9 @@ impl World {
         );
         if b.render_flag == 0 && neutral {
             b.render_blend = blend;
+            if let Some(lanes) = lanes {
+                b.render_color = lanes;
+            }
         }
     }
 

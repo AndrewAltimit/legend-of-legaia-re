@@ -345,13 +345,60 @@ pub fn magic_band_older_steps(ram: &[u8]) -> Option<[u8; 2]> {
 /// `49`, and a block `6` vsyncs past its delay on a step-`3` frame shows no
 /// flash at all.
 ///
-/// The two passes need not share a step ([`display_pass_steps`]), but this
-/// lag stays two of [`frame_step`]: taken as the confirmed passes' sum, the
-/// part seeds it drives split the captures it reaches
-/// (`delilas_gi_spirit_streaks_v2` `0.956` to `0.988`,
-/// `delilas_gi_spirit_distortion_v3` `0.889` to `0.864`,
-/// `gimard_burning_attack` `0.817` to `0.808`). The camera walk-back, the
-/// idle clip cursors and the glide seats take the per-pass steps.
+/// The two passes need not share a step, and the duration history cannot
+/// name it: it stores a step-`4` pass as the clamp `0x2BC`, under the `3`
+/// rung. The bodies can ([`body_ring_steps`]): in a battle the lag is the sum
+/// of the two steps their cursor rings hold, and two of [`frame_step`] where
+/// no ring answers. `battle_menu_rugi_barra_retail`'s history reads step `3`
+/// and every body's ring `4`, `4`: on six vsyncs its heal pillars stood two
+/// ahead of the screen's.
 pub fn display_lag_vsyncs(ram: &[u8]) -> u16 {
+    if let Some([a, b]) = body_ring_steps(ram) {
+        return u16::from(a) + u16::from(b);
+    }
     DISPLAY_LAG_PASSES * u16::from(frame_step(ram))
+}
+
+/// The steps of the capture's last two passes as its bodies' anim-cursor
+/// rings name them, newest first: slot `k` less slot `k + 1` is one pass of
+/// the clip, `(step * speed * rate) >> 1` with the entry's speed `+0x78` and
+/// the body's rate `+0x21D` (`0x80047A08..`). A slot that changed record,
+/// wrapped or stood still says nothing; every body that says something has
+/// to say the same. `None` outside a battle or where no body plays.
+pub fn body_ring_steps(ram: &[u8]) -> Option<[u8; 2]> {
+    Some([body_ring_step(ram, 0)?, body_ring_step(ram, 1)?])
+}
+
+/// The step of the pass ring slot `k` was pushed on ([`body_ring_steps`]).
+pub fn body_ring_step(ram: &[u8], k: u32) -> Option<u8> {
+    if !matches!(game_anchors::game_mode(ram), 0x14 | 0x15) {
+        return None;
+    }
+    let mut named: Option<u8> = None;
+    for seat in 0..7u32 {
+        let p = game_anchors::u32_at(ram, ACTOR_TABLE + seat * 4);
+        if !in_ram(p) {
+            continue;
+        }
+        let entry = game_anchors::u32_at(ram, p + 0x234 + k * 4);
+        if !in_ram(entry) || entry != game_anchors::u32_at(ram, p + 0x238 + k * 4) {
+            continue;
+        }
+        let cursor = |s: u32| i32::from(game_anchors::u16_at(ram, p + 0x17A + s * 2));
+        let moved = cursor(k) - cursor(k + 1);
+        let pace = i32::from(game_anchors::u8_at(ram, entry + 0x78))
+            * i32::from(game_anchors::u8_at(ram, p + 0x21D));
+        if moved <= 0 {
+            continue;
+        }
+        let mut fits = (1..=4u8).filter(|&s| (i32::from(s) * pace) >> 1 == moved);
+        let (Some(step), None) = (fits.next(), fits.next()) else {
+            continue;
+        };
+        if named.is_some_and(|n| n != step) {
+            return None;
+        }
+        named = Some(step);
+    }
+    named
 }

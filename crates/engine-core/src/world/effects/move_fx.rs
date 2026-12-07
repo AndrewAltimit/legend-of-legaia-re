@@ -354,6 +354,82 @@ impl World {
         }
     }
 
+    /// [`Self::install_action_fx_part_snapshot`] for a film that runs on from
+    /// the captured instant: the seeds are the RAM's own parts with their
+    /// program words, so the list is the whole list. A seeded record the
+    /// replay holds too few of is seated, and a part past a record's count is
+    /// retired: it belongs to a hit of the replay's own round.
+    pub fn seat_film_action_fx_parts(
+        &mut self,
+        seeds: &[legaia_engine_effects::summon::CastPartSeed],
+    ) {
+        let live = |w: &Self, tag: u32| {
+            w.casting
+                .active_action_fx
+                .iter()
+                .flat_map(|s| s.parts.iter())
+                .filter(|p| !p.finished && p.tag == Some(tag))
+                .count()
+        };
+        let mut wanted: std::collections::BTreeMap<u32, usize> = Default::default();
+        for s in seeds {
+            *wanted.entry(s.tag).or_insert(0) += 1;
+        }
+        let diag = std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_some();
+        for (&tag, &n) in &wanted {
+            let have = live(self, tag);
+            if diag && have != n {
+                eprintln!("film parts: record {tag:#010x} retail {n} replay {have}");
+            }
+        }
+        let mut kept: std::collections::BTreeMap<u32, usize> = Default::default();
+        for part in self
+            .casting
+            .active_action_fx
+            .iter_mut()
+            .flat_map(|s| s.parts.iter_mut())
+            .filter(|p| !p.finished)
+        {
+            let Some(tag) = part.tag else { continue };
+            let k = kept.entry(tag).or_insert(0);
+            *k += 1;
+            if *k > wanted.get(&tag).copied().unwrap_or(0) {
+                part.finished = true;
+            }
+        }
+        let mut seated = false;
+        for seed in seeds {
+            let k = kept.entry(seed.tag).or_insert(0);
+            if *k > 0 {
+                *k -= 1;
+                continue;
+            }
+            let word = |o: u16| {
+                seed.pokes
+                    .iter()
+                    .find(|&&(k, _)| k == o)
+                    .map_or(0, |&(_, v)| v)
+            };
+            seated |= self.spawn_battle_record_posed(
+                seed.tag,
+                [word(0x14) as i16, word(0x16) as i16, word(0x18) as i16],
+                [word(0x24) as i16, word(0x26) as i16, word(0x28) as i16],
+                word(0x72),
+            );
+        }
+        // The seater runs a new part's program before it returns; the seed's
+        // words go over that.
+        if seated {
+            self.seat_run_battle_fx();
+        }
+        self.install_action_fx_part_snapshot(seeds);
+        // The gate opens ahead of its own pass's part tick, and the RAM's
+        // parts have had theirs: the pass is spent.
+        if self.toggles.battle_sm_frame_cadence {
+            self.battle.action_fx_pass_frame = Some(self.battle_frame_id());
+        }
+    }
+
     /// Seat one battle-overlay record by its address, as `FUN_80050ED4`
     /// does for a literal record pointer: the record's parts at `origin`,
     /// turned by `rot` and scaled by `scale` (`+0x72`), as their own scene

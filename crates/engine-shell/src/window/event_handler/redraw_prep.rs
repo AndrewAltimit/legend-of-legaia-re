@@ -232,8 +232,11 @@ impl PlayWindowApp {
                     .set_counter(n);
             }
             if due {
-                for &(slot, blend) in &sc.seat_tint_blends {
-                    self.session.host.world.seat_battle_tint_blend(slot, blend);
+                for &(slot, blend, lanes) in &sc.seat_tint_blends {
+                    self.session
+                        .host
+                        .world
+                        .seat_battle_tint_blend(slot, blend, lanes);
                 }
             }
             if due && sc.seat_hud_glides_landed {

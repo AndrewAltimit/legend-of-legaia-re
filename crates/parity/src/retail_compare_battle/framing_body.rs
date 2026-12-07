@@ -88,7 +88,22 @@ pub(super) fn body_pair_on_ring_slot_facing(
         game_anchors::u32_at(ram, at) as i32 as i16,
         game_anchors::u32_at(ram, at + 4) as i32 as i16,
     ];
-    body_pair_on_facing(ram, actor, entry, cursor, live, facing)
+    let loops = slot_loops(ram, actor, k);
+    body_trio_on_facing(ram, actor, entry, cursor, live, facing, loops).map(|(pair, _)| pair)
+}
+
+/// Whether the clip on ring slot `k` ran out into itself: the pass after it
+/// (slot `k - 1`) plays the same record from an earlier cursor, an idle's
+/// loop. The decode on the stream's last frame blends toward the first frame
+/// of the clip the staged byte `+0x1DA` names (`0x80049A98..0x80049B9C`),
+/// and that clip is the one the next pass committed.
+fn slot_loops(ram: &[u8], actor: u32, k: u32) -> bool {
+    let Some(newer) = k.checked_sub(1) else {
+        return false;
+    };
+    let record = |s: u32| game_anchors::u32_at(ram, actor + super::ram_read::RING_RECORD + s * 4);
+    let cursor = |s: u32| game_anchors::u16_at(ram, actor + RING_CURSOR + s * 2);
+    record(newer) == record(k) && cursor(newer) < cursor(k)
 }
 
 thread_local! {
@@ -161,7 +176,7 @@ fn body_pair_on_facing(
     live: [i16; 2],
     facing: Option<i32>,
 ) -> Option<[i16; 2]> {
-    body_trio_on_facing(ram, actor, entry, cursor, live, facing).map(|(pair, _)| pair)
+    body_trio_on_facing(ram, actor, entry, cursor, live, facing, false).map(|(pair, _)| pair)
 }
 
 /// The display trio `+0x3C / +0x3E / +0x40` the pass `k` passes behind the
@@ -177,7 +192,8 @@ pub(super) fn body_trio_on_ring_slot(ram: &[u8], actor: u32, k: u32) -> Option<[
         game_anchors::u32_at(ram, at) as i32 as i16,
         game_anchors::u32_at(ram, at + 4) as i32 as i16,
     ];
-    let (pair, cy) = body_trio_on_facing(ram, actor, entry, cursor, live, None)?;
+    let loops = slot_loops(ram, actor, k);
+    let (pair, cy) = body_trio_on_facing(ram, actor, entry, cursor, live, None, loops)?;
     let live_y = game_anchors::i16_at(ram, actor + 0x36);
     Some([pair[0], live_y.wrapping_add(cy), pair[1]])
 }
@@ -191,6 +207,7 @@ fn body_trio_on_facing(
     cursor: u16,
     live: [i16; 2],
     facing: Option<i32>,
+    loops: bool,
 ) -> Option<([i16; 2], i16)> {
     let node = game_anchors::u32_at(ram, actor + 0x22C);
     if !in_ram(node) || !in_ram(entry) {
@@ -209,8 +226,9 @@ fn body_trio_on_facing(
     }
     // The next-entry rule (`0x80049A28..0x80049BD0`): the loop window's
     // start on its last frame while the loop counter `+0x21B` runs, else the
-    // next frame; the stream's last frame blends toward the queued clip,
-    // which this reader leaves alone.
+    // next frame; the stream's last frame blends toward the queued clip's
+    // first frame, which only a ring slot whose clip came round again names
+    // ([`slot_loops`]).
     let next = if frac == 0 {
         f
     } else if f + 1 == u32::from(game_anchors::u8_at(ram, entry + 0x86))
@@ -219,6 +237,8 @@ fn body_trio_on_facing(
         u32::from(game_anchors::u8_at(ram, entry + 0x85))
     } else if f + 1 < frames {
         f + 1
+    } else if loops {
+        0
     } else {
         return None;
     };

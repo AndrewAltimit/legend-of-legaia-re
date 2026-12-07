@@ -531,12 +531,12 @@ pub struct ScreenshotConfig {
     /// `0x801C8FE4`, the roll PROT 0964's strike forks on. Set by the
     /// retail-compare image channel.
     pub seat_ai_counter: Option<i32>,
-    /// `LEGAIA_SEAT_TINT_BLENDS=slot:blend,...`: a party seat's tint blend
+    /// `LEGAIA_SEAT_TINT_BLENDS=slot:blend[:lanes],...`: a party seat's tint blend
     /// `+0x0C` as the capture's displayed frame drew it, on a seat whose
     /// lanes are home and whose flash is still draining
     /// (`World::seat_battle_tint_blend`). Time since the flash, which a
     /// replay does not keep. Set by the retail-compare image channel.
-    pub seat_tint_blends: Vec<(u8, u32)>,
+    pub seat_tint_blends: Vec<(u8, u32, Option<u32>)>,
     /// `LEGAIA_SEAT_COMBO_CLOSE=hits:total`: the combo cluster's values
     /// while its anchor glides back out (the glide itself rides
     /// `LEGAIA_SEAT_HUD_GLIDES`, target `(328, 168)`). Set by the
@@ -1680,8 +1680,12 @@ impl ScreenshotConfig {
                 .map(|v| {
                     v.split(',')
                         .filter_map(|e| {
-                            let (s, b) = e.split_once(':')?;
-                            Some((s.trim().parse().ok()?, b.trim().parse().ok()?))
+                            let mut f = e.split(':').map(str::trim);
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next().and_then(|l| l.parse().ok()),
+                            ))
                         })
                         .collect()
                 })

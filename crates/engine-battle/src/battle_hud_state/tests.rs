@@ -954,3 +954,24 @@ fn the_combo_cluster_slides_by_the_frame_step_once_a_pass() {
     );
     assert!(h.combo.unwrap().settled());
 }
+
+/// A film's gate stands the numerals on the captured ring: oldest first, each
+/// on its own timer, with the replay's own gone.
+#[test]
+fn a_seated_popup_ring_replaces_the_replays_numerals() {
+    let mut hud = BattleHud::new();
+    hud.push_damage(0, 9);
+    hud.seat_popup_ring(&[(3, 346, 608 - 48), (3, 464, 144)], 3, 77);
+    let drawn: Vec<_> = hud
+        .popups
+        .iter()
+        .map(|p| (p.slot, p.amount, p.timer))
+        .collect();
+    assert_eq!(drawn, [(3, 346, 560), (3, 464, 144)]);
+    assert_eq!(hud.popups_seated_on, Some(77));
+    assert_eq!(hud.popups[1].drawn_age(), Some((6, 3)));
+    hud.tick_frame(Some(3));
+    assert_eq!(hud.popups[1].timer, 192);
+    hud.tick_frame(Some(3));
+    assert_eq!(hud.popups.len(), 1, "the older one's draw retired it");
+}

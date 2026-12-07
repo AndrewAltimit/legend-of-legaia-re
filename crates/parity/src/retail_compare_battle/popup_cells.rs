@@ -208,7 +208,7 @@ pub(super) fn numeral_runs(quads: &[DigitQuad]) -> Vec<(u16, Vec<DigitQuad>)> {
 /// renderer's own law rather than stepped back corner by corner
 /// ([`step_back`]): each cell's centre is the projection of the struck
 /// body's display trio as the pass before the displayed one left it
-/// (`lhu 0x3c/0x3e/0x40` off the `ctx[+0x318 + slot]` actor at
+/// (`lhu 0x3c/0x3e/0x40` off the `ctx[+0x318 + 2 * slot]` actor at
 /// `0x801DF740..0x801DF780`, stored by the previous pass's decode
 /// `FUN_8004998C`), raised by the timer before the pass's step
 /// (`0x801DF784..0x801DF7B4`), and its size the projected square of half
@@ -253,7 +253,11 @@ pub fn displayed_popup_law(ram: &[u8]) -> Option<Vec<PopupLawSeat>> {
     if !in_ram(ctx) {
         return None;
     }
-    let steps = recent_pass_steps(ram).map(|s| i32::from(s.max(1)));
+    let history = recent_pass_steps(ram);
+    let steps: [i32; 3] = std::array::from_fn(|k| {
+        let ring = body_ring_step(ram, k as u32);
+        i32::from(ring.unwrap_or(history[k]).max(1))
+    });
     let cursor = u32::from(game_anchors::u8_at(ram, ctx + 0x262));
     let back = u32::from(phase.back);
     let mut out = Vec::new();
@@ -279,7 +283,7 @@ pub fn displayed_popup_law(ram: &[u8]) -> Option<Vec<PopupLawSeat>> {
         if post <= 0 || before < 0 {
             continue;
         }
-        let actor_byte = u32::from(game_anchors::u8_at(ram, ctx + 0x318 + slot));
+        let actor_byte = u32::from(game_anchors::u16_at(ram, ctx + 0x318 + 2 * slot)).min(7);
         let actor = game_anchors::u32_at(ram, ACTOR_TABLE + actor_byte * 4);
         if !in_ram(actor) {
             return None;
