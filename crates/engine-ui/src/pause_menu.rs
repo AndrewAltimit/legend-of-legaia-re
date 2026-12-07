@@ -182,6 +182,8 @@ pub struct MenuRects<'a> {
     /// Columns the Items and Magic list windows show (`0` / `1` = retail;
     /// [`Self::with_list_columns`]).
     list_columns: u8,
+    /// Goods slots a character has ([`Self::with_goods_slots`]).
+    goods_slots: u8,
 }
 
 impl<'a> MenuRects<'a> {
@@ -191,6 +193,7 @@ impl<'a> MenuRects<'a> {
             table,
             live: None,
             list_columns: 1,
+            goods_slots: 3,
         }
     }
 
@@ -212,6 +215,18 @@ impl<'a> MenuRects<'a> {
     pub fn with_list_columns(mut self, cols: u8) -> Self {
         self.list_columns = cols.max(1);
         self
+    }
+
+    /// Lay the Equip screen out for characters with `slots` Goods slots
+    /// ([`crate::EquipMainLayout`]): three, the default, is retail's window.
+    pub fn with_goods_slots(mut self, slots: usize) -> Self {
+        self.goods_slots = slots.min(5) as u8;
+        self
+    }
+
+    /// The Equip main window's layout for [`Self::with_goods_slots`].
+    pub fn equip_layout(&self) -> crate::EquipMainLayout {
+        crate::EquipMainLayout::for_goods(self.goods_slots)
     }
 
     /// The columns [`Self::with_list_columns`] set (1 by default).
@@ -366,7 +381,8 @@ impl<'a> MenuRects<'a> {
     }
 
     /// The window's descriptor rect, wherever the window list has it (a
-    /// widened list window's grown by its extra columns).
+    /// widened list window's grown by its extra columns, the Equip main
+    /// window's by its extra Goods rows).
     pub fn home_rect(&self, id: usize) -> (i32, i32, i32, i32) {
         let (x, y, w, h) = self.descriptor_rect(id);
         let grow = if Self::WIDENED_LISTS.contains(&id) {
@@ -374,7 +390,12 @@ impl<'a> MenuRects<'a> {
         } else {
             0
         };
-        (x, y, w + grow, h)
+        let taller = if id == window_ids::EQUIP_MAIN {
+            self.equip_layout().grow
+        } else {
+            0
+        };
+        (x, y, w + grow, h + taller)
     }
 
     fn descriptor_rect(&self, id: usize) -> (i32, i32, i32, i32) {
@@ -1423,6 +1444,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.font,
                     ctx.rects.pen(window_ids::EQUIP_MAIN),
                     info,
+                    v.view.layout,
                 );
                 texts.extend(draws);
                 for b in boxes {
@@ -1557,13 +1579,14 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 if let Some(r) = v.slot_cursor {
                     modes.extend(list_modes(
                         crate::menu::window_painters::ChoiceFlags(u32::from(r)),
-                        8,
+                        v.pictogram_rows as u32 + 1,
                     ));
                 }
                 let from = sprites.len();
                 sprites.extend(crate::equip_screen_sprites_for(
                     rects,
                     v.pictogram_rows,
+                    v.view.layout,
                     ctx.rects.pen(window_ids::EQUIP_MAIN),
                     ctx.rects.pen(window_ids::EQUIP_PARTY),
                     v.view.party_names.len(),
@@ -1584,6 +1607,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 sprites.extend(crate::equip_best_change_sprites_for(
                     rects,
                     v.best_rows,
+                    v.view.layout,
                     ctx.rects.pen(window_ids::EQUIP_MAIN),
                     ctx.origin,
                     ctx.scale,
@@ -1870,6 +1894,7 @@ pub fn equip_screen_compose(ctx: &PauseMenuCtx, input: &EquipComposeInput<'_>) -
         phase: input.phase,
         cursor: input.cursor,
         active_slot: input.active_slot,
+        layout: ctx.rects.equip_layout(),
         text_cursor: input.text_cursor,
     };
     pause_screen_draws(

@@ -49,10 +49,31 @@ The *Party* tab's rows are `PartyRules`, each at the original game's value until
 | Seru catch | each Seru's own, or one flat `0..=100%` | each Seru's own, `1..=80%` | `roll_seru_absorb`, through `World::run_catch_pct` |
 | Catch scale | `x0` to `x5` on each Seru's own chance | `x1` | the same |
 | Magic growth | `x0.1` to `x10` | `x1` | every spell level check, through `World::run_magic_thresholds` |
+| Accessories | `0` to `5` slots for every character | `3` | `World::accessory_slots`, see [below](#accessory-slots) |
 
 **Seru catch** is the patcher's `--seru-catch-rate`: one percent in place of the monster record's `+0x3F`, on capturable records only. The flat chance reads over the session tweak of the same name; the scale multiplies whichever chance the tweak left (a chance above zero stays at `1%` or more, and caps at `100%`), and is greyed while a flat chance is set. The Ivory Book's `+30` still adds on top, and the roll still takes its one `rand()` draw.
 
 **Magic growth** scales how fast a Seru spell levels from being cast. The stored spell experience keeps retail's units and the level thresholds move instead (`threshold / scale`, rounded down, which is the same strict comparison as scaling every cast's worth, with nothing lost to rounding on a one-point heal). Battle casts, the pause menu's heals and a pack's spells all read the scaled table. A cast still raises a spell by one level at most, as `FUN_801E70BC` checks once per summon.
+
+## Accessory slots
+
+A character record holds three accessories ("Goods"), equipment bytes 5 to 7 at `+0x19B..+0x19D`, and the equipment block ends there. The *Accessories* rule gives every character `0` to `5` slots. The fourth and fifth live beside the record (`legaia_save::CharacterRecord::extra_goods`), never in it, and every reader of worn gear goes through the record's shared accessors, which count them:
+
+| Accessor | Readers |
+|---|---|
+| `worn_gear` | the ability-bit and stat aggregator, the Equip and Status screens, the shop's tail rows, a pack's worn gear |
+| `accessories` | the Lost Grail revive, Void Accessories, the Skills page |
+| `wears`, `wears_accessory` | the shop's "already worn" mark, the script ops `4C DC` / `4C DE`, the Talisman summons |
+| `accessory_position`, `set_worn_slot` | the script take-item fallback (`FUN_800430AC`), every writer |
+
+- **Stacking** follows the original game's own rule: each worn item ORs its passive bit, so a second copy of one adds nothing, whichever slot holds it. A second Lost Grail is a second revive, as in retail.
+- **Void Accessories** draws its slot over the run's count (`rand() % 3` at three), with the same number of `rand()` draws; with no slot open it finds nothing.
+- **A closed slot hands back what it holds.** `World::close_accessory_slots` runs at the head of `refresh_party_ability_bits`, the pass every equipment writer ends in, and at a New Game and a load: starting gear, a script's `3B`, a New Game+ carry or a loaded save puts nothing out of reach. An item whose stack is already at 99 stays worn until the bag can take it.
+- **No story beat needs a worn accessory.** No script on the disc runs the worn-only test `4C DE`; every `4C DC` accepts the bag too; and the only `3B` writes to bytes 5 to 7 empty them, in the epilogue scene `edlast` (`asset field-op-census --only`).
+
+**In a save, the extra accessories are in the bag.** A save has no byte for them either, so the writer puts each one in the save's own bag and notes who wore it in the run block (`RunSave::worn_extra`); the load takes it out again and puts it on before any stat is read. A card with such a save opened in the original game, or in the save editor, therefore shows every accessory: three worn, the rest in the bag. One sold there stays sold. An extra accessory whose stack was full at the save is the one case the block alone holds, and the original game would not show that hundredth copy. A run at three slots writes none of this.
+
+The [Equip screen](field-menu.md#the-equip-screen-at-other-accessory-counts) and the Status page lay themselves out for the count.
 
 ## New Game+
 
@@ -60,7 +81,7 @@ A New Game+ starts a new run from any save on either card port. The rules screen
 
 The carry is lifted by loading the source save into the world (`load_full`, so it carries exactly what a Continue of that save would) and snapshotting the parts (`World::ng_plus_snapshot`); the New Game then resets the world and folds the chosen parts back in (`apply_ng_plus`):
 
-- each character record takes the carried spans over the fresh record (`carry_record`): levels are EXP, grown stats and HP / MP (`+0x000..+0x0F4`, `+0x104..+0x13C`), Seru magic `+0x13C..+0x185`, arts `+0x185..+0x196`, equipment `+0x196..+0x19E`; the ability bits are rebuilt from the gear, the name and the rest stay the fresh record's;
+- each character record takes the carried spans over the fresh record (`carry_record`): levels are EXP, grown stats and HP / MP (`+0x000..+0x0F4`, `+0x104..+0x13C`), Seru magic `+0x13C..+0x185`, arts `+0x185..+0x196`, equipment `+0x196..+0x19E` and the extra accessory slots; the ability bits are rebuilt from the gear, the name and the rest stay the fresh record's;
 - members the story has not introduced yet (Noa, Gala, Terra) are written into the roster without joining the party, so the story's join keeps the carried record (the join only seeds an empty slot);
 - the bag carries without its quest and key items (the priced-zero items), so no story gate opens early;
 - the per-character Seru capture log, learned arts and saved chains carry with their parts;
@@ -134,7 +155,7 @@ The screen sits on the world (`RunRulesState::setup`), so the shared screen laye
 
 ## Saves and replays
 
-The run's block is versioned JSON (`save::RunSave`): the rules, a Boss Rush in progress, the leaderboard and the ironman run id. An LGSF file carries it in the optional `LGXF` block after `LGXD`; a card block carries it as the engine-ext tail's fourth `u16`-length segment, after the expansion one, reserved first so the ironman id outranks a quest log. A run with retail rules, no Boss Rush and an empty leaderboard writes no block.
+The run's block is versioned JSON (`save::RunSave`): the rules, a Boss Rush in progress, the leaderboard, the ironman run id and the [extra accessories'](#accessory-slots) wearers. An LGSF file carries it in the optional `LGXF` block after `LGXD`; a card block carries it as the engine-ext tail's fourth `u16`-length segment, after the expansion one, reserved first so the ironman id outranks a quest log. A run with retail rules, no Boss Rush and an empty leaderboard writes no block.
 
 A j-replay-v1 file records the rules as a value row, `set = "run_rules"` with the rules as a `rules` table, noted whenever the world's rules change ([`determinism-replay.md`](../tooling/determinism-replay.md)). The row sets the rules; a New Game+ carry needs its source save, which a replay does not hold.
 
@@ -169,10 +190,10 @@ Where each [disc patcher](../tooling/randomizer.md) option stands in the port. A
 | `one_confirm_starts_the_retail_game`, `start_begins_the_run_from_any_row_and_tab`, `tabs_wrap_and_keep_their_cursors`, `rows_set_every_rule`, `the_seed_is_typed_on_the_grid_or_the_keyboard` (`setup`); `custom_difficulty_edits_its_knobs_and_remembers_them`, `the_save_list_picks_a_source_and_starts_its_next_cycle`, `a_boss_rush_hides_the_rows_it_ignores`, `taps_act_as_the_pad_does` (`setup`) | `engine-run-rules` |
 | `retail_rules_leave_every_reader_alone`, `difficulty_presets_apply_and_clear`, `staged_rules_take_over_at_new_game_and_round_trip_the_save_block`, `ironman_marks_the_run_on_a_wipe_and_owes_autosaves`, `ng_plus_carries_the_chosen_parts`, `the_randomizer_is_a_function_of_its_seed`, `a_custom_run_at_hards_enemy_stats_raises_run_hard` (`world::tests::run_rules`); `carry_copies_only_the_chosen_spans` (`world::run_rules`); `the_runs_catch_rule_reads_over_the_monsters_chance`, `the_growth_scale_levels_magic_faster_or_slower` (`world::tests::seru_absorb`) | `engine-core` |
 | `picks_are_stable_per_key_and_spread_across_keys`, `kept_items_and_the_empty_sentinel_never_move`, `bands_hold_and_protected_monsters_keep_their_stats`, `rerolls_keep_the_seat_count_the_species_cap_and_the_guard`, `priced_items_pool_and_named_free_ones_are_kept` | `randomizer` |
-| `the_menu_keeps_each_label_in_its_window`, `the_tabs_fill_the_window_without_touching`, `hidden_rows_are_marked_with_the_list_arrows`, `taps_land_where_the_screen_draws`, `the_seed_grid_covers_the_rows_under_it`, `one_heading_is_a_title_plaque`, `the_value_arrows_sit_the_same_step_either_side_of_the_value`, `fact_lines_share_one_grid`, `the_confirm_is_sized_to_its_content_and_centred` (`run_rules_screen`) | `engine-ui` |
+| `the_menu_keeps_each_label_in_its_window`, `the_tabs_fill_the_window_without_touching`, `hidden_rows_are_marked_with_the_list_arrows`, `taps_land_where_the_screen_draws`, `the_seed_grid_covers_the_rows_under_it`, `one_heading_is_a_title_plaque`, `the_value_arrows_sit_the_same_step_either_side_of_the_value`, `fact_lines_share_one_grid`, `the_confirm_is_sized_to_its_content_and_centred` (`run_rules_screen`); `each_goods_count_fills_the_window_without_overlap` (`menu::screens::equipment`), `the_status_pages_hold_every_goods_count` (`status_screen`) | `engine-ui` |
 | `the_setup_screen_lists_the_rows_and_the_run`, `the_difficulty_tab_lists_its_scales_and_the_tweaks_on_top`, `a_boss_rush_fills_the_run_tab_with_its_stages_and_record`, `the_confirm_and_the_save_list_are_windows_over_the_rows`, `the_hint_names_the_hosts_keys` (`run_rules`) | `engine-screens` |
 | `the_rules_screen_draws_nothing_until_opened` (`play_run_rules`) | `web-play` |
 | `erasing_a_save_frees_its_block` (`emu`) | `save` |
-| `ironman_keeps_one_save_and_a_wipe_erases_it` (`card_write`) | `engine-menu-runtime` |
+| `ironman_keeps_one_save_and_a_wipe_erases_it` (`card_write`); `every_count_equips_saves_and_gives_back`, `a_card_block_carries_every_count`, `an_extra_accessory_follows_its_copy_in_the_bag`, `new_game_plus_between_counts_loses_nothing`, `scripts_reach_the_slots_the_run_has`, `a_full_stack_keeps_a_closed_slots_item` (`tests/accessory_slots.rs`) | `engine-menu-runtime` |
 | `the_shoulders_switch_the_rules_tabs`, `the_best_boss_rush_record_wins` (`run_rules`) | `engine-session` |
 | `boss_rush_rows_seat_their_bosses`, `boss_rush_runs_its_first_stages` (disc-gated, `tests/boss_rush_disc.rs`); `switches_round_trip_in_every_shape` (`replay`); `seed_keys_type_capitals_and_digits` (`window::event_handler::keyboard`) | `engine-shell` |

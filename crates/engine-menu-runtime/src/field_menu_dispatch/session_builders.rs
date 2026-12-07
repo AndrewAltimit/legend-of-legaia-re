@@ -414,6 +414,7 @@ pub(super) fn build_equip_session(
     // fills it, so both hosts get it from the boot call they already make.
     let session = session
         .with_active_party_slot(char_slot)
+        .with_goods_slots(world.accessory_slots() as u8)
         .with_weapon_category(world.menu.item_category.clone());
     // Disc restrictions when the boot parsed them: the candidate list is
     // then the retail one - the `+6` character mask and `+7` category for

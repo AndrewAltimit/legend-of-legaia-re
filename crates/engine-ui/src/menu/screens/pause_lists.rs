@@ -567,6 +567,17 @@ pub fn item_info_body_draws(
     pen: (i32, i32),
     info: &PauseItemInfo<'_>,
 ) -> Vec<TextDraw> {
+    item_info_body_draws_at(font, pen, info, 0x38)
+}
+
+/// [`item_info_body_draws`] with the passive block `drop` rows under the
+/// name, retail's `0x38` where the two boxes keep their size.
+pub fn item_info_body_draws_at(
+    font: &legaia_font::Font,
+    pen: (i32, i32),
+    info: &PauseItemInfo<'_>,
+    drop: i32,
+) -> Vec<TextDraw> {
     let mut out = Vec::new();
     let str_at = |out: &mut Vec<TextDraw>, s: &str, x: i32, y: i32, c: [f32; 4]| {
         out.extend(text_draws_for(&font.layout_ascii(s), (x, y), c));
@@ -601,17 +612,17 @@ pub fn item_info_body_draws(
         None => out.extend(broken(font, info.desc, (ix, desc_y), MENU_TEXT_WHITE)),
     }
     if let Some((line1, line2)) = info.passive {
-        str_at(&mut out, line1, ix, iy + 0x38, MENU_TEXT_GREEN);
+        str_at(&mut out, line1, ix, iy + drop, MENU_TEXT_GREEN);
         if let Some(cell) = info.scope {
             out.extend(crate::arts_input::list_cell_draw(
                 font,
                 cell,
-                (ix + 0x84, iy + 0x38),
+                (ix + 0x84, iy + drop),
                 (0, 0),
                 1,
             ));
         }
-        out.extend(broken(font, line2, (ix, iy + 0x48), MENU_TEXT_WHITE));
+        out.extend(broken(font, line2, (ix, iy + drop + 0x10), MENU_TEXT_WHITE));
     }
     out
 }

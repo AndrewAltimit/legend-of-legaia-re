@@ -2062,6 +2062,20 @@ window 25. The Goods rows depend on the hovered item: an HP-boost accessory
 draws the MAX HP / MAX MP pair, one outside the banded ranges draws the same
 ATK / UDF / LDF triple.
 
+### The Equip screen at other accessory counts
+
+The port's [accessory-slot rule](run-rules.md#accessory-slots) gives a character `0` to `5` Goods slots. Retail's layout is the one for three, number for number; `EquipMainLayout::for_goods` (`engine-ui` `menu::screens::equipment`) holds the others, and the browse lists `1 + 4 + n` rows with the hand wrapping at the last.
+
+| Slots | Main window | Row step | Compare block |
+|---|---|---|---|
+| `0` / `1` / `2` | retail's `(14,96,292,108)` | `24` / `19` / `16` | in window 23, which the browse leaves empty |
+| `3` | retail's | `14` | retail's, `(+0xA0, +0x48)` |
+| `4` / `5` | `14` / `19` taller, downward | `14` / `13` | lower by the growth |
+
+Under three slots the window keeps its size because the item panel needs all of it, and the rows open out to fill it; the Best Equipment change list stays level with its rows, so the compare block under it moves up into the list window. Over three, the item panel's two boxes share the growth and still end with the window. The candidate step (windows 23, 24 and 25) does not depend on the count. Each UI layout preset places the resized window as it does retail's.
+
+On the Status page a fourth accessory takes the free row of the equipment grid's right column and five stand at a step of `11`. The Skills page gives up to three passives retail's four lines each; with four or five the effect's name moves onto the item's line.
+
 ### Best Equipment: how the candidates are picked
 
 `FUN_801CF88C` seeds `DAT_801EF0C0` with the four items the character wears,

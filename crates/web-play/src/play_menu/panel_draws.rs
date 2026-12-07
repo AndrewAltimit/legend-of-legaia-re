@@ -53,7 +53,11 @@ impl LegaiaRuntime {
         );
         let menu_ctx = || {
             let mut c = assets.menu_ctx(origin, scale);
-            c.rects = c.rects.with_live_origins(live).with_list_columns(cols);
+            c.rects = c
+                .rects
+                .with_live_origins(live)
+                .with_list_columns(cols)
+                .with_goods_slots(world.map_or(3, |w| w.accessory_slots()));
             c
         };
         let ctx = menu_ctx();

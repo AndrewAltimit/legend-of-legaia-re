@@ -467,7 +467,7 @@ fn void_accessories_strips_one_slot_at_most() {
     // slot 1 picked, keep roll even -> voided.
     let mut c = ctx(3, 7);
     let mut v = actor(500);
-    let (_, out) = void_accessories_tick(&mut c, &mut v, [0x10, 0x11, 0x12], Some((4, 2)));
+    let (_, out) = void_accessories_tick(&mut c, &mut v, &[0x10, 0x11, 0x12], Some((4, 2)));
     assert_eq!(
         out,
         Some(VoidAccessoriesOutcome {
@@ -480,14 +480,26 @@ fn void_accessories_strips_one_slot_at_most() {
     // Same slot, odd keep roll -> refused.
     let mut c = ctx(3, 7);
     let mut v = actor(500);
-    let (_, out) = void_accessories_tick(&mut c, &mut v, [0x10, 0x11, 0x12], Some((4, 3)));
+    let (_, out) = void_accessories_tick(&mut c, &mut v, &[0x10, 0x11, 0x12], Some((4, 3)));
     assert_eq!(out.unwrap().voided, None);
 
     // Empty slot -> nothing to void even on an even roll.
     let mut c = ctx(3, 7);
     let mut v = actor(500);
-    let (_, out) = void_accessories_tick(&mut c, &mut v, [0, 0, 0], Some((0, 0)));
+    let (_, out) = void_accessories_tick(&mut c, &mut v, &[0, 0, 0], Some((0, 0)));
     assert_eq!(out.unwrap().voided, None);
+
+    // A run with no accessory slot has nothing to void, whatever the rolls;
+    // one with five picks over all five.
+    for roll in 0..7 {
+        let (mut c, mut v) = (ctx(3, 7), actor(500));
+        let (_, out) = void_accessories_tick(&mut c, &mut v, &[], Some((roll, 0)));
+        assert_eq!(out.unwrap().voided, None);
+        let (mut c, mut v) = (ctx(3, 7), actor(500));
+        let worn = [0x10, 0x11, 0x12, 0x13, 0x14];
+        let (_, out) = void_accessories_tick(&mut c, &mut v, &worn, Some((roll, 0)));
+        assert_eq!(out.unwrap().voided, Some(0x10 + (roll % 5) as u8));
+    }
 }
 
 // ---------------------------------------------------------------------------

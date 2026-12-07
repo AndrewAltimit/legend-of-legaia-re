@@ -81,6 +81,10 @@ pub trait ItemScreenHost {
     /// The name of what roster slot `roster` wears in byte `index` (a retail
     /// or a pack item), empty for nothing.
     fn worn_name(&self, roster: u8, index: u8) -> String;
+    /// How many accessory slots each hero has (three in the original game).
+    fn accessory_slots(&self) -> usize {
+        3
+    }
     /// Spend `cost` gold and add `qty` of `item`. `false` changes nothing.
     fn buy(&mut self, item: &ItemKey, qty: u8, cost: u32) -> bool;
     /// Take `qty` pack `key` and add `gain` gold.
@@ -537,7 +541,7 @@ impl ItemScreen {
             return;
         }
         let progress = host.progress();
-        let indices = equip_indices(it.def.kind, m.roster);
+        let indices = equip_indices(it.def.kind, m.roster, host.accessory_slots());
         if let Some(&i) = indices
             .iter()
             .find(|&&i| progress.worn_at(m.roster, i) == Some(key))
@@ -736,11 +740,11 @@ impl ItemScreen {
 
 /// The byte a wear of `key` by `roster` lands in: the byte it already
 /// occupies, else the first empty Goods slot for an accessory (the first
-/// Goods slot when all three are full), else the kind's own slot.
+/// Goods slot when all are full; none at all when the run has no Goods slot), else the kind's own slot.
 fn target_index(host: &dyn ItemScreenHost, key: &str, roster: u8) -> Option<u8> {
     let c = host.compiled()?;
     let it = c.get(key)?;
-    let indices = equip_indices(it.def.kind, roster);
+    let indices = equip_indices(it.def.kind, roster, host.accessory_slots());
     let progress = host.progress();
     if let Some(&i) = indices
         .iter()

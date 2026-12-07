@@ -156,6 +156,40 @@ pub fn label_lines_draws(
     out
 }
 
+/// The Skills page's rows for `rows` worn passives, as `(top, step, line)`:
+/// the first row's offset, the step between rows and, past retail's three,
+/// the step between the lines of a row. Retail gives each row four lines (the
+/// item, the effect, two of description) at `0x3B`; a fourth and fifth
+/// accessory, which a run rule can add, put the effect on the item's own line
+/// so five rows still stand in the window.
+fn skills_rows(rows: usize) -> (i32, i32, Option<i32>) {
+    match rows {
+        0..=3 => (0x13, 0x0E + 0x0E + 0x1F, None),
+        4 => (0x13, 42, Some(14)),
+        _ => (0x12, 34, Some(11)),
+    }
+}
+
+/// Where a compact Skills row puts its effect, off the window's pen.
+const SKILLS_COMPACT_EFFECT_X: i32 = 0x7C;
+
+/// Where the Condition page's equipment grid draws slot row `slot` of `rows`
+/// (four armaments, then the Goods), off the window's pen: the armaments
+/// stack on the left, retail's three Goods beside the lower three. A fourth
+/// takes the free row above them; five close up to stand in the same band.
+fn equip_grid_cell(slot: usize, rows: usize) -> (i32, i32) {
+    if slot < 4 {
+        return (0, 0x6d + slot as i32 * 0x0d);
+    }
+    let k = slot as i32 - 4;
+    let y = match rows {
+        0..=7 => 0x7a + k * 0x0d,
+        8 => 0x6d + k * 0x0d,
+        _ => 0x6c + k * 11,
+    };
+    (0x6a, y)
+}
+
 /// The Skills page (`0x801D3E64..0x801D4098`): per Goods slot with a passive,
 /// the item's name, the effect's name and its description; every slot takes
 /// the same pitch.
@@ -181,7 +215,29 @@ fn status_skills_draws(
         ));
         return out;
     }
-    let mut y = wy + 0x13;
+    let (top, step, compact) = skills_rows(panel.skills.len());
+    if let Some(line) = compact {
+        for (i, row) in panel.skills.iter().enumerate() {
+            let y = wy + top + i as i32 * step;
+            let mut put = |text: &str, x: i32, y: i32, ink: u8| {
+                out.extend(text_draws_for(
+                    &font.layout_ascii(text),
+                    (x, y),
+                    crate::menu_ink_color(ink),
+                ));
+            };
+            put(row.item_name, x + 0x10, y, 6);
+            // A name wider than its column pushes its effect along.
+            let name_end = x + 0x10 + font.layout_ascii(row.item_name).advance_x as i32;
+            let effect_x = (wx + SKILLS_COMPACT_EFFECT_X).max(name_end + 4);
+            put(row.effect_name, effect_x, y, 4);
+            for (k, l) in row.description.split(['|', '\n']).enumerate() {
+                put(l, x + 0x18, y + (k as i32 + 1) * line, 7);
+            }
+        }
+        return out;
+    }
+    let mut y = wy + top;
     for row in panel.skills {
         out.extend(text_draws_for(
             &font.layout_ascii(row.item_name),
@@ -202,7 +258,7 @@ fn status_skills_draws(
             (x + 0x28, y),
             crate::menu_ink_color(7),
         ));
-        y += 0x1F;
+        y += step - 2 * 0x0E;
     }
     out
 }
@@ -696,12 +752,10 @@ pub fn status_screen_draws_for_with(
     // offset (+0x10 past the icon); empty slots stay icon-only, matching
     // retail. Without icons, the item tag text stands in at the icon
     // position.
-    for (slot, (label, item)) in panel.equip_rows.iter().take(7).enumerate() {
-        let (icon_x, y) = if slot < 4 {
-            (wx, wy + 0x6d + slot as i32 * 0x0d)
-        } else {
-            (wx + 0x6a, wy + 0x7a + (slot as i32 - 4) * 0x0d)
-        };
+    let rows = panel.equip_rows.len();
+    for (slot, (label, item)) in panel.equip_rows.iter().enumerate() {
+        let (dx, dy) = equip_grid_cell(slot, rows);
+        let (icon_x, y) = (wx + dx, wy + dy);
         let _ = label;
         if label_icons {
             if !item.is_empty() {
@@ -817,19 +871,20 @@ pub fn status_icon_sprites_for(
     // +0x87/+0x94; slots 4..6 (the Goods ring) sit in a right column at
     // +0x6a on the last three rows. Icon-per-slot is fixed (the menu
     // overlay's DAT_801e43f4 code array), independent of what's equipped.
-    for (i, src) in [
+    let rows = page_view.equip_rows;
+    for (slot, src) in [
         rects.icon_weapon,
         rects.icon_helmet,
         rects.icon_armor,
         rects.icon_boot,
     ]
     .into_iter()
+    .chain(std::iter::repeat(rects.icon_goods))
+    .take(rows)
     .enumerate()
     {
-        push(src, wx, wy + 0x6d + 0x0d * i as i32);
-    }
-    for k in 0..3 {
-        push(rects.icon_goods, wx + 0x6a, wy + 0x7a + 0x0d * k);
+        let (dx, dy) = equip_grid_cell(slot, rows);
+        push(src, wx + dx, wy + dy);
     }
 
     // AP gauge at the retail bar anchor (+0x40, +0x2d): frame pieces,
@@ -846,10 +901,13 @@ pub fn status_icon_sprites_for(
 }
 
 /// What of the panel [`status_icon_sprites_for`] draws around the page text.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StatusIconPage {
     pub page: u8,
     pub seru: bool,
+    /// Slot rows of the equipment grid: the four armaments and the Goods,
+    /// retail's seven with three of them.
+    pub equip_rows: usize,
     /// Rows the Skills page lists, one Goods icon each.
     pub skills: usize,
     /// The list hand's row within the window (`0x801D4190` / `0x801D4564`).
@@ -857,6 +915,19 @@ pub struct StatusIconPage {
     /// The Magic list's latched row within the window, marked by a second
     /// hand three pixels up (`0x801D42BC`).
     pub latched_row: Option<usize>,
+}
+
+impl Default for StatusIconPage {
+    fn default() -> Self {
+        Self {
+            page: 0,
+            seru: false,
+            equip_rows: 7,
+            skills: 0,
+            hand_row: None,
+            latched_row: None,
+        }
+    }
 }
 
 /// The page sprites past the header: the Skills page's Goods icons, and on
@@ -886,12 +957,9 @@ fn status_page_sprites(
     };
     match view.page {
         1 => {
-            for i in 0..view.skills {
-                push(
-                    rects.icon_goods,
-                    x,
-                    wy + 0x13 + i as i32 * (0x0E + 0x0E + 0x1F),
-                );
+            let (top, step, _) = skills_rows(view.skills);
+            for i in 0..view.skills as i32 {
+                push(rects.icon_goods, x, wy + top + i * step);
             }
             out
         }
@@ -1221,4 +1289,41 @@ pub fn status_satellite_icon_sprites_for(
         push(*src, summary_pen.0 + 0x20, summary_pen.1 + 0x1a);
     }
     out
+}
+
+#[cfg(test)]
+mod goods_rows_tests {
+    use super::*;
+
+    /// The Condition page's grid and the Skills page hold any Goods count in
+    /// the window: the grid above the Experience line, the skills above the
+    /// window's foot. Retail's three keep retail's cells.
+    #[test]
+    fn the_status_pages_hold_every_goods_count() {
+        const INK: i32 = 11;
+        for goods in 0..=5usize {
+            let rows = 4 + goods;
+            let cells: Vec<_> = (0..rows).map(|s| equip_grid_cell(s, rows)).collect();
+            for c in &cells {
+                assert!(c.1 >= 0x5c + INK && c.1 + INK <= 0xa5, "{goods}: {c:?}");
+            }
+            for w in cells[4..].windows(2) {
+                assert!(w[1].1 - w[0].1 >= INK, "{goods}: rows apart");
+            }
+            let (top, step, line) = skills_rows(goods);
+            let lines = line.map_or(0x0E * 3, |l| 2 * l);
+            if line.is_some() {
+                assert!(step >= lines + INK, "{goods}: rows apart");
+            }
+            if goods > 0 {
+                let end = top + (goods as i32 - 1) * step + lines + INK;
+                assert!(end <= panel_window_h() + 4, "{goods}: {end}");
+            }
+        }
+        assert_eq!(
+            (4..7).map(|s| equip_grid_cell(s, 7)).collect::<Vec<_>>(),
+            [(0x6a, 0x7a), (0x6a, 0x87), (0x6a, 0x94)]
+        );
+        assert_eq!(skills_rows(3), (0x13, 0x3B, None));
+    }
 }

@@ -33,6 +33,30 @@ pub struct RunSave {
     /// carrying it.
     #[serde(default, skip_serializing_if = "is_default")]
     pub run_id: u64,
+    /// What the accessory slots past the record's three hold. The save's own
+    /// bag holds these items too ([`WornExtra`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub worn_extra: Vec<WornExtra>,
+}
+
+/// One accessory worn in a slot the character record has no byte for.
+///
+/// The save puts the item in its bag, where the original game and the save
+/// editor find it, and notes here who wore it; a load takes it back out of
+/// the bag and onto the character. An item that has left the bag since stays
+/// gone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WornExtra {
+    /// Roster slot of the wearer.
+    pub who: u8,
+    /// The extra slot, from `0`.
+    pub slot: u8,
+    pub item: u8,
+    /// The bag slot the save put it in; `None` when the bag could not take it
+    /// (a full stack), so this entry is the only copy and a load takes none
+    /// from the bag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bag: Option<u8>,
 }
 
 impl RunSave {
@@ -42,6 +66,7 @@ impl RunSave {
             && self.boss_rush.is_none()
             && self.record == BossRushRecord::default()
             && self.run_id == 0
+            && self.worn_extra.is_empty()
     }
 
     /// The block body, `None` when there is nothing to keep.

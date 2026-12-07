@@ -280,7 +280,7 @@ pub enum SlotBrowseOutcome {
 /// REF: FUN_801cf88c (the best-candidate computer filling `DAT_801EF0C0` -
 /// ported as [`best_equipment_candidates`])
 pub fn apply_best_equipment(
-    equips: &mut [u8; 8],
+    equips: &mut [u8],
     candidates: [u8; 4],
     armament_slots: [usize; 4],
     inventory: &mut crate::item_bag::ItemBag,

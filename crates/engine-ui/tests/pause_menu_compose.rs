@@ -947,6 +947,7 @@ fn the_slot_browse_draws_the_worn_items_panel() {
             detail: None,
             scope: None,
         },
+        legaia_engine_ui::EquipMainLayout::RETAIL,
     );
     assert_eq!((boxes[0].0, boxes[0].1), (pen.0 + 0x94, pen.1 + 0xC));
     assert_eq!(boxes[1].1 - boxes[0].1, 0x38);
@@ -1058,7 +1059,7 @@ fn the_equip_party_hand_bobs_only_in_the_character_picker() {
                 char_slot: 1,
                 slot_cursor,
                 hand_bob: bob,
-                pictogram_rows: 0,
+                pictogram_rows: 7,
                 text_cursor: false,
                 info: None,
                 browse_info: None,

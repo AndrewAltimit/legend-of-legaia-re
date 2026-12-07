@@ -9,7 +9,7 @@
   <p>A run carries one set of rules from its New Game to its last save. The set holds a mode (the story or Boss Rush), a difficulty, the party's rules, and three optional rules:</p>
   <ul class="bullets">
     <li><strong><a href="#difficulty-presets">Difficulty</a></strong> scales enemies, rewards, prices and encounter rates.</li>
-    <li><strong><a href="#party-rules">Party rules</a></strong> set how Seru are caught and how fast their magic grows.</li>
+    <li><strong><a href="#party-rules">Party rules</a></strong> set how Seru are caught, how fast their magic grows and how many accessories a character wears.</li>
     <li><strong><a href="#new-game">New Game+</a></strong> starts a new run carrying parts of a finished one.</li>
     <li><strong><a href="#ironman">Ironman</a></strong> keeps one save per run and erases it on a wipe.</li>
     <li><strong><a href="#the-randomizer">The randomizer</a></strong> reassigns encounters, stats and items from a seed.</li>
@@ -85,12 +85,26 @@
       <tr><td>Seru catch</td><td>each Seru's own chance, or one flat 0 to 100%</td><td>each Seru's own, 1 to 80%</td></tr>
       <tr><td>Catch scale</td><td>0x to 5x on each Seru's own chance</td><td>1x</td></tr>
       <tr><td>Magic growth</td><td>0.1x to 10x</td><td>1x</td></tr>
+      <tr><td>Accessories</td><td>0 to 5 <a href="#accessory-slots">slots</a> for every character</td><td>3</td></tr>
     </tbody>
   </table>
   <ul class="bullets">
     <li><strong>Seru catch</strong> is the disc patcher's catch-rate option: the odds that a killing blow absorbs a Seru's magic. With one flat chance set, the scale has nothing to scale and is greyed.</li>
     <li><strong>Magic growth</strong> is how fast a Seru spell levels from being cast, in battle and from the pause menu alike. A cast still raises a spell by one level at most. The level thresholds move, not the stored experience, so a save keeps the original game's numbers.</li>
   </ul>
+</section>
+
+<section class="doc-section" id="accessory-slots" data-doc="accessory-slots">
+  <h2>Accessory slots run from none to five</h2>
+  <p>The original game gives each character three accessory slots, and its character record has room for no more. The fourth and fifth live beside the record, and every part of the engine that asks what a character wears counts them.</p>
+  <ul class="bullets">
+    <li><strong>Stacking</strong> follows the original game's rule: two copies of one accessory do what one does, except the Lost Grail, where each is a revive.</li>
+    <li><strong>A closed slot loses nothing.</strong> Whatever starting gear, a script, a New Game+ or a loaded save puts in a slot the run does not have goes back to the bag.</li>
+    <li><strong>The story never needs one worn.</strong> Every script that asks for an accessory also accepts it from the bag.</li>
+    <li><strong>The Equip and Status screens</strong> lay themselves out for the count; at three they are the original game's.</li>
+  </ul>
+  <h3 id="accessory-slots-saves">In a save, the extra ones are in the bag</h3>
+  <p>The save puts the fourth and fifth accessories in its bag and notes who wore them. Loading it here puts them back on. Opened in the original game or in the save editor, the same card shows three worn and the rest in the bag, so nothing is missing; one sold there stays sold.</p>
 </section>
 
 <section class="doc-section" id="new-game" data-doc="new-game">

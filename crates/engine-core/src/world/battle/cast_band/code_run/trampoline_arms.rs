@@ -416,30 +416,17 @@ impl World {
         true
     }
 
-    /// The three accessory ids PROT 0955's Void Accessories rolls between -
-    /// `record[+0x19B + slot]` for the character seated at `slot`.
-    pub(in crate::world::battle::cast_band) fn cast_victim_accessories(&self, slot: u8) -> [u8; 3] {
-        let mut out = [0u8; 3];
-        let Some(rec) = self
-            .party
+    /// The accessory ids PROT 0955's Void Accessories rolls between -
+    /// `record[+0x19B + slot]` for the character seated at `slot`, over the
+    /// run's open slots (three in the original game).
+    pub(in crate::world::battle::cast_band) fn cast_victim_accessories(&self, slot: u8) -> Vec<u8> {
+        self.party
             .roster
             .members
             .get(self.party_roster_slot(slot as usize))
-        else {
-            return out;
-        };
-        // `+0x196` is equipment slot 0, so `+0x19B` - the module's
-        // `+ 0x75E + 5` - is index 5, and the three accessory slots are
-        // 5, 6, 7 (`legaia_save::character::EquipmentSlots`).
-        let eq = rec.equipment();
-        for (i, o) in out.iter_mut().enumerate() {
-            *o = eq
-                .slots
-                .get(ACCESSORY_EQUIP_SLOT_0 + i)
-                .copied()
-                .unwrap_or(0);
-        }
-        out
+            .map_or([0; legaia_save::MAX_ACCESSORY_SLOTS], |r| r.accessories())
+            [..self.accessory_slots()]
+            .to_vec()
     }
 
     /// Apply one enemy-cast hit through retail's **safe** applier - the hit

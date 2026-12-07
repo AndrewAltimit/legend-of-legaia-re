@@ -576,6 +576,7 @@ pub fn status_draws(
     let icon_page = ui::StatusIconPage {
         page: s.page(),
         seru: seru.is_some(),
+        equip_rows: snap.equip.len(),
         skills: snap.skills.len(),
         hand_row: list.and_then(|l| window_row(l.cursor, l.scroll)),
         latched_row: list.and_then(|l| l.latched.and_then(|r| window_row(r, l.scroll))),
@@ -1127,7 +1128,7 @@ pub fn equip_draws(
     // A slot an expansion pack's gear fills reads empty on the record (its
     // byte stays `0`); the row names the pack item instead.
     if let Some(w) = world {
-        let order = legaia_engine_menus::equip_session::BROWSE_SLOT_ORDER;
+        let order = legaia_engine_menus::equip_session::browse_slot_order(session.goods_slots());
         for (row, &slot) in model.slot_items.iter_mut().zip(order.iter()) {
             if row.is_empty() {
                 let index = legaia_engine_menus::equip_session::record_byte_for_engine_slot(

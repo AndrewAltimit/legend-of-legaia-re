@@ -797,7 +797,11 @@ mod tests {
             assert_eq!(w.minigames.dance_free_play_song, 2, "{tag}: song counter");
             assert_eq!(w.minigames.dance_best, 568, "{tag}: dance best");
             assert_eq!(w.run_rules.run_id, RUN_ID, "{tag}: run id");
-            assert_eq!(&w.run_rules_save_block(), rules, "{tag}: run rules");
+            assert_eq!(
+                &w.run_rules_save_block(Vec::new()),
+                rules,
+                "{tag}: run rules"
+            );
             assert_eq!(
                 w.expansion_save_block().as_deref(),
                 Some(DORMANT),
@@ -806,7 +810,7 @@ mod tests {
         }
         let mut native = World::new();
         stage(&mut native);
-        let rules = native.run_rules_save_block();
+        let rules = native.run_rules_save_block(Vec::new());
         assert!(rules.is_some(), "a run id is a run block");
 
         // Page -> native, card.

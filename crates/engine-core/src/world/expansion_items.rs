@@ -266,7 +266,7 @@ impl World {
             return;
         }
         let roster = &self.party.roster.members;
-        let slots = |r: u8| roster.get(usize::from(r)).map(|m| m.equipment().slots);
+        let slots = |r: u8| roster.get(usize::from(r)).map(|m| m.worn_gear());
         let back = self.expansion.quests.progress.items.reconcile(slots);
         if !back.is_empty() {
             log::info!("expansion: pack gear {back:?} returned to the bag under retail gear");
@@ -311,7 +311,7 @@ impl World {
             return false;
         };
         if !item.wearable_by(roster)
-            || !xi::equip_indices(item.def.kind, roster).contains(&index)
+            || !xi::equip_indices(item.def.kind, roster, self.accessory_slots()).contains(&index)
             || self.pack_item_progress().count(key) == 0
         {
             return false;
@@ -319,16 +319,12 @@ impl World {
         let Some(member) = self.party.roster.members.get_mut(usize::from(roster)) else {
             return false;
         };
-        let mut eq = member.equipment();
-        let old = eq.slots[usize::from(index)];
+        let old = member.worn_gear()[usize::from(index)];
         if old != 0 {
             if !self.party.inventory.add(old, 1) {
                 return false;
             }
-            eq.slots[usize::from(index)] = 0;
-            if let Some(m) = self.party.roster.members.get_mut(usize::from(roster)) {
-                m.set_equipment(eq);
-            }
+            member.set_worn_slot(usize::from(index), 0);
         }
         if !self
             .expansion
@@ -374,7 +370,7 @@ impl World {
             } else {
                 (live.atk, live.udf, live.ldf, live.spd, live.int)
             };
-        let mut equip = rec.equipment().slots;
+        let mut equip = rec.worn_gear();
         if let Some((i, _)) = preview
             && let Some(s) = equip.get_mut(usize::from(i))
         {
@@ -759,7 +755,8 @@ fn worn_name(w: &World, roster: u8, index: u8) -> String {
         .roster
         .members
         .get(usize::from(roster))
-        .map_or(0, |m| m.equipment().slots[usize::from(index.min(7))]);
+        .and_then(|m| m.worn_gear().get(usize::from(index)).copied())
+        .unwrap_or(0);
     if id == 0 {
         String::new()
     } else {
@@ -811,6 +808,9 @@ macro_rules! read_half {
         }
         fn worn_name(&self, roster: u8, index: u8) -> String {
             worn_name(self.w(), roster, index)
+        }
+        fn accessory_slots(&self) -> usize {
+            self.w().accessory_slots()
         }
     };
 }

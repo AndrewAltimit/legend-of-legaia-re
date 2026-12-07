@@ -56,13 +56,19 @@ pub trait WorldSaveState {
 
 impl WorldSaveState for World {
     fn save_full(&mut self) -> legaia_save::SaveFile {
-        let party = self.save_party();
+        let mut party = self.save_party();
         // Both views of the bag. `item_slots` is retail's physical array -
         // slot order, holes intact - and is what a reload restores from;
         // `inventory` is the id-sorted compact list the v1 prelude carries,
         // so a file written here still reads on a consumer that only knows
         // the list.
-        let item_slots: Vec<(u8, u8)> = self.party.inventory.slots().to_vec();
+        // The accessory slots the record has no byte for ride in the bag.
+        let mut bag = self.party.inventory.clone();
+        let worn_extra = self.bank_extra_accessories(&mut bag);
+        for m in &mut party.members {
+            m.extra_goods = Default::default();
+        }
+        let item_slots: Vec<(u8, u8)> = bag.slots().to_vec();
         // The whole array, as `item_slots`: the window a lone character has
         // installed bounds the bag helpers, never what a save holds.
         let mut inventory: Vec<(u8, u8)> = item_slots
@@ -210,7 +216,7 @@ impl WorldSaveState for World {
                 },
                 // The run rules; `None` under retail rules, so such a save is
                 // byte-identical to a pre-block file.
-                run_rules: self.run_rules_save_block(),
+                run_rules: self.run_rules_save_block(worn_extra),
                 // The records screen's battle / escape tallies; `None` while
                 // both are zero, so such a save is byte-identical to a
                 // pre-block file.
@@ -222,7 +228,8 @@ impl WorldSaveState for World {
         }
     }
 
-    fn load_full(&mut self, sf: legaia_save::SaveFile) {
+    fn load_full(&mut self, mut sf: legaia_save::SaveFile) {
+        World::wear_saved_accessories(&mut sf);
         self.load_party(sf.party.clone());
         // Restore the present-party composition. The full-roster identity
         // order (what `save_full` writes when no composition is installed)
@@ -258,6 +265,9 @@ impl WorldSaveState for World {
         // (body armour on a weapon byte, a weapon on the body byte) loads
         // with the piece put back. A retail record never matches.
         self.repair_misfiled_equipment();
+        // A record with something in an accessory slot these rules close
+        // hands it to the bag.
+        self.close_accessory_slots();
     }
 
     fn load_story_flags(&mut self, sf: &legaia_save::SaveFile) {

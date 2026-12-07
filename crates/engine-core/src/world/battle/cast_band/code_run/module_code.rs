@@ -1448,13 +1448,14 @@ impl World {
                     // only behind a filled slot.
                     let rolls = (ctx.phase == 3).then(|| {
                         let slot = self.next_rand();
-                        let id = self.cast_victim_accessories(victim_slot)
-                            [(slot % u32::from(ticks::ACCESSORY_SLOTS)) as usize];
+                        let worn = self.cast_victim_accessories(victim_slot);
+                        let pick = ticks::void_accessory_slot(slot, worn.len());
+                        let id = worn.get(usize::from(pick)).copied().unwrap_or(0);
                         (slot, if id != 0 { self.next_rand() } else { 1 })
                     });
                     let accessories = self.cast_victim_accessories(victim_slot);
                     let (step, outcome) =
-                        ticks::void_accessories_tick(&mut ctx, &mut victim, accessories, rolls);
+                        ticks::void_accessories_tick(&mut ctx, &mut victim, &accessories, rolls);
                     run.voided_accessory = outcome;
                     Some(step)
                 }
@@ -3247,11 +3248,7 @@ impl World {
         {
             let rslot = self.party_roster_slot(victim_slot as usize);
             if let Some(rec) = self.party.roster.members.get_mut(rslot) {
-                let mut eq = rec.equipment();
-                if let Some(slot) = eq.slots.get_mut(ACCESSORY_EQUIP_SLOT_0 + out.slot as usize) {
-                    *slot = 0;
-                }
-                rec.set_equipment(eq);
+                rec.set_worn_slot(legaia_save::ACCESSORY_SLOT_0 + usize::from(out.slot), 0);
             }
             let _ = self.party.inventory.add(id, 1);
             self.refresh_party_ability_bits();

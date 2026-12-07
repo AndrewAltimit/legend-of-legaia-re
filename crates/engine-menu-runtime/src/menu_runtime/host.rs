@@ -139,12 +139,7 @@ impl MenuRuntimeHost<'_> {
         let idx = *self.selected_char;
         let mut removed = 0u8;
         if let Some(record) = self.world.party.roster.members.get_mut(idx) {
-            let mut equip = record.equipment();
-            if (slot as usize) < equip.slots.len() {
-                removed = equip.slots[slot as usize];
-                equip.slots[slot as usize] = 0;
-                record.set_equipment(equip);
-            }
+            removed = record.set_worn_slot(usize::from(slot), 0).unwrap_or(0);
         }
         // Return the unequipped item to the bag (retail puts it back);
         // zeroing the slot without crediting it destroyed the item.

@@ -261,19 +261,19 @@ impl World {
                 continue;
             };
             let mut bits = record.ability_bits();
-            let mut eq = record.equipment();
             let mut m = FinalHealMember {
                 hp: 0,
                 ability_word1: u32::from_le_bytes([bits[4], bits[5], bits[6], bits[7]]),
-                accessories: [eq.slots[5], eq.slots[6], eq.slots[7]],
+                accessories: record.accessories(),
             };
             // The bit spends the first equipped Lost Grail (accessory slots
             // 5..8) and stays while another is equipped.
             if !final_heal_member(&mut m) {
                 continue;
             }
-            eq.slots[5..8].copy_from_slice(&m.accessories);
-            record.set_equipment(eq);
+            for (i, &id) in m.accessories.iter().enumerate() {
+                record.set_worn_slot(legaia_save::ACCESSORY_SLOT_0 + i, id);
+            }
             bits[4..8].copy_from_slice(&m.ability_word1.to_le_bytes());
             record.set_ability_bits(bits);
             // Full revive (FUN_800402F4 class 4, tier 1): max HP + statuses

@@ -17,6 +17,71 @@ use crate::*;
 /// Retail row pitch inside the equip party + main windows (the `+0xe`
 /// row step of `FUN_801D2094` / `FUN_801D21C0`).
 pub const EQUIP_ROW_PITCH: i32 = 0x0e;
+/// How the Equip screen's main window is laid out for a character's Goods
+/// slot count. Three is retail's layout exactly; a run rule can set `0..=5`.
+///
+/// - Past three the window grows downward, its top staying against the party
+///   window's: a fourth row at retail's pitch, the fifth with every row one
+///   pixel closer. The item panel's two boxes share the growth, so they still
+///   end with the window.
+/// - Under three the window keeps its size, which the item panel fills to
+///   the last row, and the slot rows open out evenly down it. The Best
+///   Equipment change list stays beside its rows, so the stat-compare block
+///   below it moves up into the list window, which the browse leaves empty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EquipMainLayout {
+    /// The slot column's row step, Best Equipment on row 0.
+    pub row_pitch: i32,
+    /// What the window adds to its descriptor's height.
+    pub grow: i32,
+    /// The stat-compare block stands in the list window, not under the change
+    /// list.
+    pub stats_in_list: bool,
+}
+
+impl EquipMainLayout {
+    /// Retail's, with three Goods slots.
+    pub const RETAIL: Self = Self {
+        row_pitch: EQUIP_ROW_PITCH,
+        grow: 0,
+        stats_in_list: false,
+    };
+
+    /// The layout for `goods` Goods slots (more than five read as five).
+    pub const fn for_goods(goods: u8) -> Self {
+        let (row_pitch, grow) = match goods {
+            0 => (24, 0),
+            1 => (19, 0),
+            2 => (16, 0),
+            3 => return Self::RETAIL,
+            4 => (EQUIP_ROW_PITCH, 14),
+            _ => (13, 19),
+        };
+        Self {
+            row_pitch,
+            grow,
+            stats_in_list: goods < 3,
+        }
+    }
+
+    /// The stat-compare block's pen: retail's `(+0xA0, +0x48)` in the main
+    /// window, lower in a taller one.
+    const fn stat_pen(self, main_pen: (i32, i32), list_pen: (i32, i32)) -> (i32, i32) {
+        if self.stats_in_list {
+            (list_pen.0 + 0x10, list_pen.1 + 0x0c)
+        } else {
+            (main_pen.0 + 0xa0, main_pen.1 + 0x48 + self.grow)
+        }
+    }
+
+    /// The item panel's upper box height, and the drop from its text to the
+    /// passive block's in the lower box.
+    const fn panel(self) -> (i32, i32) {
+        let upper = self.grow / 2;
+        (0x28 + upper, 0x38 + upper)
+    }
+}
+
 /// Retail list pitch used for the item-list window rows (the shared
 /// `0x0d` step of the menu-overlay list pages).
 const LIST_PITCH: i32 = 0x0d;
@@ -97,6 +162,8 @@ pub struct EquipScreenView<'a> {
     pub cursor: u16,
     /// Active slot index when in `ItemPicker`.
     pub active_slot: u8,
+    /// The main window's layout for the character's Goods slots.
+    pub layout: EquipMainLayout,
     /// Emit ASCII `>` cursors. `false` when the caller draws the retail
     /// pointing-hand sprite instead ([`equip_screen_sprites_for`]).
     pub text_cursor: bool,
@@ -188,7 +255,7 @@ pub fn equip_screen_draws_for_with(
             },
         );
         for (i, slot) in view.slots.iter().enumerate() {
-            let y = my + (i as i32 + 1) * EQUIP_ROW_PITCH;
+            let y = my + (i as i32 + 1) * view.layout.row_pitch;
             let cursor_here =
                 view.phase == EquipDrawPhase::SlotPicker && i as u16 + 1 == view.cursor;
             let row_active =
@@ -218,7 +285,7 @@ pub fn equip_screen_draws_for_with(
         // CLUT 7. ASCII stand-in for the arrow glyph, like the rise/fall arrows.
         let grey: [f32; 4] = [0.6, 0.6, 0.6, 1.0];
         for &(row, name) in view.best_changes.iter().take(4) {
-            let y = my + (i32::from(row) + 1) * EQUIP_ROW_PITCH;
+            let y = my + (i32::from(row) + 1) * view.layout.row_pitch;
             // The right arrow under ink 0's CLUT (`li a0,0x2` / `sw zero`
             // ahead of `jal 0x8003C310`, `0x801D248C..0x801D249C`); the
             // ASCII pair stands in for a font without the arrow cells.
@@ -237,13 +304,14 @@ pub fn equip_screen_draws_for_with(
 
         // Stat-compare block (PORT: FUN_801d21c0, Best-Equipment pass):
         // rows Y+0x48/+0x55/+0x62.
+        let (sx, sy) = view.layout.stat_pen(main_pen, list_pen);
         for (i, sr) in view.stat_compare.iter().take(3).enumerate() {
-            let y = my + 0x48 + i as i32 * LIST_PITCH;
-            str_at(&mut out, sr.label, mx + 0xa0, y, white);
+            let y = sy + i as i32 * LIST_PITCH;
+            str_at(&mut out, sr.label, sx, y, white);
             out.extend(num_field_draws(
                 font,
                 sr.current.min(999) as u64,
-                mx + 0xc8,
+                sx + 0x28,
                 y,
                 3,
                 white,
@@ -259,13 +327,13 @@ pub fn equip_screen_draws_for_with(
                 out.extend(crate::menu::equip_stat_compare::compare_arrow_draws(
                     font,
                     glyph,
-                    (mx + 0xe4, y),
+                    (sx + 0x44, y),
                     ink,
                 ));
                 out.extend(num_field_draws(
                     font,
                     sr.preview.min(999) as u64,
-                    mx + 0xf0,
+                    sx + 0x50,
                     y,
                     3,
                     // Retail re-stages ink 7 before the value (`0x801D262C`).
@@ -332,21 +400,26 @@ pub const EQUIP_BROWSE_INFO_PEN: (i32, i32) = (0x94, 0x0C);
 /// something, window 22's renderer moves its own rect by `(+0x94, +0xC)`,
 /// runs the shared item panel `FUN_801D0F1C` there on the worn id and frames
 /// two `0x90 x 0x28` boxes under skin `3`, at the panel's origin and `0x38`
-/// below it. Returns the panel's text and the two boxes' content rects.
+/// below it (`layout` grows both with a taller window). Returns the panel's text and the two boxes' content rects.
 ///
 /// PORT: FUN_801d21c0 (`0x801D2800..0x801D28DC`)
 pub fn equip_browse_info_draws(
     font: &legaia_font::Font,
     main_pen: (i32, i32),
     info: &crate::PauseItemInfo<'_>,
+    layout: EquipMainLayout,
 ) -> (Vec<TextDraw>, EquipBrowseBoxes) {
     let (x, y) = (
         main_pen.0 + EQUIP_BROWSE_INFO_PEN.0,
         main_pen.1 + EQUIP_BROWSE_INFO_PEN.1,
     );
+    let (upper, drop) = layout.panel();
     (
-        crate::item_info_body_draws(font, (x, y), info),
-        [(x, y, 0x90, 0x28), (x, y + 0x38, 0x90, 0x28)],
+        crate::item_info_body_draws_at(font, (x, y), info, drop),
+        [
+            (x, y, 0x90, upper),
+            (x, y + drop, 0x90, 0x28 + layout.grow - (upper - 0x28)),
+        ],
     )
 }
 
@@ -448,6 +521,7 @@ pub fn equip_candidate_sprites_for(
 pub fn equip_screen_sprites_for(
     rects: &SaveMenuAtlasRects,
     n_slot_rows: usize,
+    layout: EquipMainLayout,
     main_pen: (i32, i32),
     party_pen: (i32, i32),
     party_rows: usize,
@@ -480,13 +554,11 @@ pub fn equip_screen_sprites_for(
         rects.icon_helmet,
         rects.icon_armor,
         rects.icon_boot,
-        rects.icon_goods,
-        rects.icon_goods,
-        rects.icon_goods,
     ];
+    let goods = std::iter::repeat(rects.icon_goods);
     let (mx, my) = main_pen;
-    for (i, src) in icons.into_iter().take(n_slot_rows).enumerate() {
-        push(src, mx + 0x10, my + EQUIP_ROW_PITCH * (i as i32 + 1));
+    for (i, src) in icons.into_iter().chain(goods).take(n_slot_rows).enumerate() {
+        push(src, mx + 0x10, my + layout.row_pitch * (i as i32 + 1));
     }
 
     // Party-window hand cursor at X-0xC on the active member's row, in the
@@ -510,9 +582,12 @@ pub fn equip_screen_sprites_for(
     // static under bit `0x1000`, every row under `0x2000`
     // (`0x801D2230..0x801D2278`, `0x801D22C0..0x801D2318`).
     if let Some(flags) = slot_cursor {
-        for (x, y, variant) in
-            crate::menu::window_painters::list_hand_marks(flags, 8, (mx, my), EQUIP_ROW_PITCH)
-        {
+        for (x, y, variant) in crate::menu::window_painters::list_hand_marks(
+            flags,
+            n_slot_rows as u32 + 1,
+            (mx, my),
+            layout.row_pitch,
+        ) {
             let (dx, dy) = bob.offset(variant);
             push(rects.cursor, x + dx, y + dy);
         }
@@ -532,6 +607,7 @@ pub fn equip_screen_sprites_for(
 pub fn equip_best_change_sprites_for(
     rects: &SaveMenuAtlasRects,
     best_rows: &[u8],
+    layout: EquipMainLayout,
     main_pen: (i32, i32),
     stage_origin: (i32, i32),
     stage_scale: u32,
@@ -550,7 +626,7 @@ pub fn equip_best_change_sprites_for(
             let src = *icons.get(usize::from(row))?;
             let (_, _, w, h) = src;
             let sx = mx + 0xa8;
-            let sy = my + EQUIP_ROW_PITCH * (i32::from(row) + 1);
+            let sy = my + layout.row_pitch * (i32::from(row) + 1);
             Some(SpriteDraw {
                 dst: (
                     stage_origin.0 + sx * scale,
@@ -590,6 +666,7 @@ mod tests {
             phase,
             cursor,
             active_slot,
+            layout: EquipMainLayout::RETAIL,
             text_cursor: true,
         }
     }
@@ -757,5 +834,55 @@ mod tests {
             on(1).map(|d| d.dst.0).filter(|&x| x > lx).min(),
             Some(lx + EQUIP_ROW_ICON_NAME_X)
         );
+    }
+
+    /// Every Goods count's layout stands inside its window: the slot rows
+    /// end in the content, no closer than a row's ink, filling it but for
+    /// less than one row; the item panel's boxes end with the window; and the
+    /// window stays on the stage. Three is retail's, number for number.
+    #[test]
+    fn each_goods_count_fills_the_window_without_overlap() {
+        /// Inked rows of a menu glyph, and what the frame adds past it.
+        const INK: i32 = 12;
+        const BORDER: i32 = 8;
+        let rects = |n: usize| crate::pause_menu::MenuRects::new(None).with_goods_slots(n);
+        let main = legaia_game_tables::menu_windows::window_ids::EQUIP_MAIN;
+        assert_eq!(rects(3).rect(main), (14, 96, 292, 108));
+        assert_eq!(EquipMainLayout::for_goods(3), EquipMainLayout::RETAIL);
+        let font = legaia_font::synthetic_for_tests();
+        let info = crate::PauseItemInfo {
+            name: "Ring",
+            count: 0,
+            desc: "",
+            passive: Some(("Up", "More")),
+            detail: None,
+            scope: None,
+        };
+        for n in 0..=5usize {
+            let l = EquipMainLayout::for_goods(n as u8);
+            let (x, y, _, h) = rects(n).rect(main);
+            assert_eq!((x, y), (14, 96), "the top stays on the party window's");
+            assert!(y + h + BORDER <= 240, "{n}: on the stage");
+            assert!(l.row_pitch >= INK, "{n}: rows apart");
+            let last = (4 + n as i32) * l.row_pitch + INK;
+            assert!(last <= h + 4, "{n}: the last row clears the border");
+            assert!(h - last < l.row_pitch, "{n}: no empty row below");
+            let (texts, [a, b]) = equip_browse_info_draws(&font, (x, y), &info, l);
+            assert_eq!(b.1 + b.3, y + h, "{n}: the panel ends with the window");
+            assert_eq!(b.1 - (a.1 + a.3), 2 * BORDER, "{n}: the boxes abut");
+            let top =
+                |r: (i32, i32, i32, i32)| texts.iter().any(|t| (t.dst.0, t.dst.1) == (r.0, r.1));
+            assert!(top(a) && top(b), "{n}: each box's text starts in it");
+            // The compare block clears the change list, or leaves for the
+            // list window's open part above the main one.
+            let (_, ly, _, _) = rects(n).rect(main + 1);
+            let (_, sy) = l.stat_pen((x, y), (174, ly));
+            let end = sy + 2 * LIST_PITCH + INK;
+            if l.stats_in_list {
+                assert!(end <= y - 2 * BORDER + 4, "{n}: above the main window");
+            } else {
+                assert!(sy >= y + 4 * l.row_pitch + INK && end <= y + h + 4, "{n}");
+            }
+        }
     }
 }

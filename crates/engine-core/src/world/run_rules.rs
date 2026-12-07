@@ -19,7 +19,7 @@ use legaia_engine_battle::encounter::EncounterRoll;
 use legaia_engine_battle::monster_catalog::{FormationDef, MonsterDef};
 use legaia_engine_run_rules::boss_rush::{BossRushRecord, BossRushRun, Intermission};
 use legaia_engine_run_rules::rules::{CarrySet, Knobs, RunRules, mul_permille};
-use legaia_engine_run_rules::save::RunSave;
+use legaia_engine_run_rules::save::{RunSave, WornExtra};
 use legaia_randomizer::items::ItemPools;
 
 use super::World;
@@ -133,6 +133,31 @@ pub fn carry_record(fresh: &[u8], src: &[u8], carry: &CarrySet) -> Vec<u8> {
         copy(EQUIP_SPAN);
     }
     out
+}
+
+/// Take one of `w`'s item out of a save's bag, from the slot the save put it
+/// in when that still holds it: the physical array a load restores from, and
+/// the id-sorted list beside it. `false` when the bag holds none.
+fn take_saved_item(ext: &mut legaia_save::SaveExt, w: &WornExtra) -> bool {
+    let held = |&(id, n): &(u8, u8)| id == w.item && n != 0;
+    let mut took = false;
+    for (bag, first) in [
+        (&mut ext.item_slots, w.bag.map(usize::from)),
+        (&mut ext.inventory, None),
+    ] {
+        let at = first
+            .filter(|&i| bag.get(i).is_some_and(held))
+            .or_else(|| bag.iter().position(held));
+        if let Some(i) = at {
+            took = true;
+            bag[i].1 -= 1;
+            if bag[i].1 == 0 {
+                bag[i].0 = 0;
+            }
+        }
+    }
+    ext.inventory.retain(|&(id, _)| id != 0);
+    took
 }
 
 impl World {
@@ -269,6 +294,66 @@ impl World {
             .map(|t| t.map(|v| party.magic_threshold(v)))
     }
 
+    /// How many accessory slots each character has: the run's rule, the
+    /// original game's three without one.
+    pub fn accessory_slots(&self) -> usize {
+        usize::from(self.run_rules.rules.party.accessory_slots)
+            .min(legaia_save::MAX_ACCESSORY_SLOTS)
+    }
+
+    /// Put whatever sits in an accessory slot the run has closed back in the
+    /// bag (a pack item in the pack's), so starting gear, a script's equip
+    /// op, a New Game+ carry or a loaded save loses nothing to the rule. An
+    /// item the bag cannot take (a full stack) stays worn until it can.
+    /// Nothing to do at the original game's three, whose extra slots nothing
+    /// fills. Runs at the head of [`Self::refresh_party_ability_bits`], which
+    /// every equipment writer ends in.
+    pub fn close_accessory_slots(&mut self) {
+        use legaia_save::{ACCESSORY_SLOT_0, WORN_SLOTS};
+        let first = ACCESSORY_SLOT_0 + self.accessory_slots();
+        for member in &mut self.party.roster.members {
+            let worn = member.worn_gear();
+            for (slot, &id) in worn.iter().enumerate().skip(first) {
+                if id != 0 && self.party.inventory.add_kept(id).is_some() {
+                    member.set_worn_slot(slot, 0);
+                }
+            }
+        }
+        let items = &mut self.expansion.quests.progress.items;
+        let closed: Vec<(u8, u8)> = items
+            .worn
+            .keys()
+            .copied()
+            .filter(|&(_, i)| (first..WORN_SLOTS).contains(&usize::from(i)))
+            .collect();
+        for (roster, index) in closed {
+            let _ = items.unequip(roster, index);
+        }
+    }
+
+    /// The extra accessories as a save carries them ([`WornExtra`]): each put
+    /// in `bag`, the save's own copy, and noted with its wearer.
+    pub fn bank_extra_accessories(
+        &self,
+        bag: &mut legaia_engine_menus::item_bag::ItemBag,
+    ) -> Vec<WornExtra> {
+        let mut out = Vec::new();
+        for (who, member) in self.party.roster.members.iter().enumerate() {
+            for (slot, &item) in member.extra_goods.iter().enumerate() {
+                if item == 0 {
+                    continue;
+                }
+                out.push(WornExtra {
+                    who: who as u8,
+                    slot: slot as u8,
+                    item,
+                    bag: bag.add_kept(item).map(|i| i as u8),
+                });
+            }
+        }
+        out
+    }
+
     /// Whether a monster's single-target attack picks the weakest member:
     /// the session switch, or the difficulty's.
     pub fn run_smart_monsters(&self) -> bool {
@@ -326,6 +411,7 @@ impl World {
         {
             self.randomize_starting_equipment();
         }
+        self.close_accessory_slots();
         self.sync_run_pack_flags();
     }
 
@@ -383,6 +469,11 @@ impl World {
             };
             let raw = carry_record(&base.raw, &src.raw, carry);
             self.party.roster.members[slot].raw = raw;
+            self.party.roster.members[slot].extra_goods = if carry.equipment {
+                src.extra_goods
+            } else {
+                Default::default()
+            };
             let rec = &self.party.roster.members[slot];
             if slot < self.party.level_up_tracker.level.len() {
                 self.party.level_up_tracker.xp[slot] = rec.cumulative_xp();
@@ -853,13 +944,16 @@ impl World {
 
     /// The run block a save of this world carries, `None` for a retail run
     /// with no Boss Rush record - so such saves are byte-identical.
-    pub fn run_rules_save_block(&self) -> Option<Vec<u8>> {
+    /// `worn_extra` is what [`Self::bank_extra_accessories`] put in the save's
+    /// bag.
+    pub fn run_rules_save_block(&self, worn_extra: Vec<WornExtra>) -> Option<Vec<u8>> {
         RunSave {
             v: 0,
             rules: self.run_rules.rules.clone(),
             boss_rush: self.run_rules.boss_rush.clone(),
             record: self.run_rules.record.clone(),
             run_id: self.run_rules.run_id,
+            worn_extra,
         }
         .encode()
     }
@@ -877,6 +971,31 @@ impl World {
             pools,
             ..Default::default()
         };
+    }
+
+    /// Put a loaded save's extra accessories back on ([`WornExtra`]): each
+    /// taken out of `sf`'s bag and onto its wearer in `sf`'s party. Runs on
+    /// the save before any of it is loaded, so the first stat pass already
+    /// counts them. An item no longer in the bag (sold or moved in the
+    /// original game or an editor) stays where it went.
+    pub fn wear_saved_accessories(sf: &mut legaia_save::SaveFile) {
+        let Some(run) = sf.ext_v2.run_rules.as_deref().and_then(RunSave::decode) else {
+            return;
+        };
+        for w in &run.worn_extra {
+            let Some(slot) = sf
+                .party
+                .members
+                .get_mut(usize::from(w.who))
+                .and_then(|m| m.extra_goods.get_mut(usize::from(w.slot)))
+            else {
+                continue;
+            };
+            if w.item == 0 || (w.bag.is_some() && !take_saved_item(&mut sf.ext, w)) {
+                continue;
+            }
+            *slot = w.item;
+        }
     }
 
     /// The one line the pause menu shows for the run, `None` under retail

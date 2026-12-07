@@ -269,7 +269,8 @@ impl Knobs {
     };
 }
 
-/// The party's own rules: how Seru are caught and their magic grows. Every
+/// The party's own rules: how Seru are caught, how their magic grows, how
+/// many accessories each character wears. Every
 /// field is retail's at [`PartyRules::default`], and a field at its retail
 /// value is not written, so the block stays small on a card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -287,10 +288,18 @@ pub struct PartyRules {
     /// are worth against its level thresholds.
     #[serde(skip_serializing_if = "is_unit")]
     pub magic_growth_permille: u16,
+    /// Accessory ("Goods") slots every character has,
+    /// `0..=`[`PartyRules::MAX_ACCESSORY_SLOTS`].
+    #[serde(skip_serializing_if = "is_retail_slots")]
+    pub accessory_slots: u8,
 }
 
 fn is_unit(v: &u16) -> bool {
     *v == 1000
+}
+
+fn is_retail_slots(v: &u8) -> bool {
+    *v == PartyRules::RETAIL_ACCESSORY_SLOTS
 }
 
 impl Default for PartyRules {
@@ -299,6 +308,7 @@ impl Default for PartyRules {
             seru_catch_pct: None,
             seru_catch_permille: 1000,
             magic_growth_permille: 1000,
+            accessory_slots: Self::RETAIL_ACCESSORY_SLOTS,
         }
     }
 }
@@ -309,14 +319,16 @@ pub enum PartyRow {
     CatchPct,
     CatchScale,
     MagicGrowth,
+    Accessories,
 }
 
 impl PartyRow {
     /// Every row, top to bottom.
-    pub const ALL: [PartyRow; 3] = [
+    pub const ALL: [PartyRow; 4] = [
         PartyRow::CatchPct,
         PartyRow::CatchScale,
         PartyRow::MagicGrowth,
+        PartyRow::Accessories,
     ];
 
     /// The row's label.
@@ -325,6 +337,7 @@ impl PartyRow {
             PartyRow::CatchPct => "Seru catch",
             PartyRow::CatchScale => "Catch scale",
             PartyRow::MagicGrowth => "Magic growth",
+            PartyRow::Accessories => "Accessories",
         }
     }
 
@@ -340,6 +353,9 @@ impl PartyRow {
             PartyRow::MagicGrowth => {
                 "How fast Seru magic levels from casting it, one level a cast at most. Original: x1."
             }
+            PartyRow::Accessories => {
+                "How many accessories each character can wear, none to five. Original: 3."
+            }
         }
     }
 }
@@ -348,6 +364,9 @@ impl PartyRules {
     /// Bounds of the two scales: a catch scale of `x0` catches nothing.
     pub const CATCH_SCALE_BOUNDS: (u16, u16) = (0, 5000);
     pub const MAGIC_GROWTH_BOUNDS: (u16, u16) = (100, 10_000);
+    /// The original game's accessory slots, and the most a run can open.
+    pub const RETAIL_ACCESSORY_SLOTS: u8 = 3;
+    pub const MAX_ACCESSORY_SLOTS: u8 = 5;
 
     /// `row`'s value as a player reads it.
     pub fn value(&self, row: PartyRow) -> String {
@@ -357,6 +376,7 @@ impl PartyRules {
                 .map_or_else(|| "Each Seru's".into(), |p| format!("{p}%")),
             PartyRow::CatchScale => permille_label(self.seru_catch_permille),
             PartyRow::MagicGrowth => permille_label(self.magic_growth_permille),
+            PartyRow::Accessories => self.accessory_slots.to_string(),
         }
     }
 
@@ -387,6 +407,13 @@ impl PartyRules {
             PartyRow::CatchScale => scale(&mut self.seru_catch_permille, Self::CATCH_SCALE_BOUNDS),
             PartyRow::MagicGrowth => {
                 scale(&mut self.magic_growth_permille, Self::MAGIC_GROWTH_BOUNDS)
+            }
+            PartyRow::Accessories => {
+                self.accessory_slots = if dir < 0 {
+                    self.accessory_slots.saturating_sub(1)
+                } else {
+                    (self.accessory_slots + 1).min(Self::MAX_ACCESSORY_SLOTS)
+                }
             }
         }
     }

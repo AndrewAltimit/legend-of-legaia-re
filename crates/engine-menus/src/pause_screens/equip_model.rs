@@ -69,7 +69,8 @@ pub struct EquipScreenModel {
     /// Slot-picker cursor row, or `None` past the slot picker - what the
     /// sprite pass puts the second hand on.
     pub slot_cursor: Option<u16>,
-    /// Pictogram rows the sprite pass draws - retail's seven browse rows.
+    /// Pictogram rows the sprite pass draws - the browse rows below Best
+    /// Equipment, retail's seven with three Goods slots.
     pub pictogram_rows: usize,
     /// Window 24's item-info panel content for the hovered candidate, or
     /// `None` outside the candidate step.
@@ -191,18 +192,17 @@ pub struct EquipCompareCtx<'a> {
 /// REF: FUN_801D4C28 (`0x801D4ED4..0x801D515C`, the same dance per member)
 pub fn aggregated_menu_block(
     character: &legaia_save::CharacterRecord,
-    equip: &[u8; 8],
+    equip: &[u8; legaia_save::WORN_SLOTS],
     party_slot: u8,
     passives: &legaia_engine_battle::accessory_passives::AccessoryPassives,
     table: &legaia_engine_battle::battle_stats::EquipmentTable,
 ) -> [i32; 8] {
     let mut rec = character.clone();
-    let mut slots = rec.equipment();
     for (slot, &id) in equip.iter().enumerate() {
-        slots.slots[crate::equip_session::record_byte_for_engine_slot(slot as u8, party_slot)] = id;
+        let byte = crate::equip_session::record_byte_for_engine_slot(slot as u8, party_slot);
+        rec.set_worn_slot(byte, id);
     }
-    rec.set_equipment(slots);
-    let words = passives.bits_for_equipment(&slots.slots);
+    let words = passives.bits_for_equipment(&rec.worn_gear());
     let mut bytes = [0u8; legaia_save::ABILITY_BITS_LEN];
     for (w, word) in words.iter().enumerate() {
         bytes[w * 4..w * 4 + 4].copy_from_slice(&word.to_le_bytes());
@@ -329,13 +329,13 @@ pub fn equip_screen_model(
     };
     // Rows in retail's browse order (weapon, helmet, body, footwear, Goods
     // x3); the engine's Hand Guard slot (the Ra-Seru byte) has no row.
-    let order = crate::equip_session::BROWSE_SLOT_ORDER;
+    let order = crate::equip_session::browse_slot_order(session.goods_slots());
     let slot_labels: Vec<String> = order
         .iter()
         .map(|&i| {
             EquipSlot::from_index(i)
                 .map(|s| s.label().to_string())
-                .unwrap_or_else(|| format!("Slot {i}"))
+                .unwrap_or_else(|| format!("Accessory {}", i.saturating_sub(4)))
         })
         .collect();
     let slot_items: Vec<String> = order
@@ -591,6 +591,6 @@ pub fn equip_screen_model(
             EquipState::SlotPicker { cursor } => Some(cursor as u16),
             _ => None,
         },
-        pictogram_rows: crate::equip_session::BROWSE_SLOT_ROWS,
+        pictogram_rows: order.len(),
     }
 }

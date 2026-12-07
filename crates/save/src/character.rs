@@ -60,6 +60,26 @@ pub const EQUIPMENT_SUMMON_GRANTS: [(u8, u8, usize); 8] = [
 /// Equipment slot count at `+0x196..0x19D`.
 const EQUIPMENT_SLOT_COUNT: usize = 8;
 
+/// The first accessory ("Goods") slot: equipment byte `5`, record `+0x19B`.
+pub const ACCESSORY_SLOT_0: usize = 5;
+
+/// How many accessories the record itself holds (`+0x19B..+0x19E`), the
+/// original game's count.
+pub const RECORD_ACCESSORY_SLOTS: usize = 3;
+
+/// The accessory slots past the record's three. The equipment block ends at
+/// `+0x19D`, so these live beside the record ([`CharacterRecord::extra_goods`]),
+/// never in it.
+pub const EXTRA_ACCESSORY_SLOTS: usize = 2;
+
+/// The most accessory slots a character can have.
+pub const MAX_ACCESSORY_SLOTS: usize = RECORD_ACCESSORY_SLOTS + EXTRA_ACCESSORY_SLOTS;
+
+/// Every slot something can be worn in: the record's eight equipment bytes,
+/// then the extra accessory slots. Index `i < 8` is record byte `+0x196 + i`,
+/// and accessory `n` is slot [`ACCESSORY_SLOT_0`]` + n` throughout.
+pub const WORN_SLOTS: usize = EQUIPMENT_SLOT_COUNT + EXTRA_ACCESSORY_SLOTS;
+
 /// Length of one auto command string (`FUN_801DA34C`'s `sltiu a0,0x10` copy
 /// bound at `0x801DA408`).
 pub const AUTO_COMMAND_STRING_LEN: usize = 16;
@@ -407,6 +427,11 @@ pub struct CharacterRecord {
     /// Full 0x414-byte buffer. Typed accessors read/write through here.
     /// Round-trip preserves every byte not touched by typed setters.
     pub raw: Vec<u8>,
+    /// What the accessory slots past the record's three hold, under a run
+    /// rule that opens them; `[0, 0]` otherwise. Engine state: [`Self::write`]
+    /// and every save container carry the record's own bytes only, so a
+    /// writer puts these in the bag first.
+    pub extra_goods: [u8; EXTRA_ACCESSORY_SLOTS],
 }
 
 impl CharacterRecord {
@@ -415,6 +440,7 @@ impl CharacterRecord {
     pub fn zeroed() -> Self {
         Self {
             raw: vec![0u8; CHARACTER_RECORD_SIZE],
+            extra_goods: [0; EXTRA_ACCESSORY_SLOTS],
         }
     }
 
@@ -427,7 +453,10 @@ impl CharacterRecord {
                 buf.len()
             );
         }
-        Ok(Self { raw: buf.to_vec() })
+        Ok(Self {
+            raw: buf.to_vec(),
+            extra_goods: [0; EXTRA_ACCESSORY_SLOTS],
+        })
     }
 
     /// Serialise the record back to its 0x414-byte representation.
@@ -561,6 +590,53 @@ impl CharacterRecord {
     /// Replace the equipment-slot bytes.
     pub fn set_equipment(&mut self, eq: EquipmentSlots) {
         self.raw[0x196..0x196 + EQUIPMENT_SLOT_COUNT].copy_from_slice(&eq.slots);
+    }
+
+    /// Everything the character wears: the eight equipment bytes, then the
+    /// extra accessory slots ([`WORN_SLOTS`]). A reader that asks what is
+    /// worn, or what worn gear grants, reads this; [`Self::equipment`] is the
+    /// record's own block, for the armaments and for byte-exact work.
+    pub fn worn_gear(&self) -> [u8; WORN_SLOTS] {
+        let mut out = [0u8; WORN_SLOTS];
+        out[..EQUIPMENT_SLOT_COUNT].copy_from_slice(&self.equipment().slots);
+        out[EQUIPMENT_SLOT_COUNT..].copy_from_slice(&self.extra_goods);
+        out
+    }
+
+    /// Put `item` (`0` empties it) in worn slot `slot` ([`WORN_SLOTS`]) and
+    /// return what it held; `None` past the last slot.
+    pub fn set_worn_slot(&mut self, slot: usize, item: u8) -> Option<u8> {
+        let byte = if slot < EQUIPMENT_SLOT_COUNT {
+            &mut self.raw[0x196 + slot]
+        } else {
+            self.extra_goods.get_mut(slot - EQUIPMENT_SLOT_COUNT)?
+        };
+        Some(std::mem::replace(byte, item))
+    }
+
+    /// The worn accessories, the record's three then the extra slots.
+    pub fn accessories(&self) -> [u8; MAX_ACCESSORY_SLOTS] {
+        let mut out = [0u8; MAX_ACCESSORY_SLOTS];
+        out.copy_from_slice(&self.worn_gear()[ACCESSORY_SLOT_0..]);
+        out
+    }
+
+    /// The first accessory holding `item`. Id `0` matches an empty slot, as
+    /// retail's raw byte compare does, among the record's three only: an
+    /// extra slot is empty in every retail game.
+    pub fn accessory_position(&self, item: u8) -> Option<usize> {
+        let n = if item == 0 {
+            RECORD_ACCESSORY_SLOTS
+        } else {
+            MAX_ACCESSORY_SLOTS
+        };
+        self.accessories()[..n].iter().position(|&a| a == item)
+    }
+
+    /// Whether `item` is worn in any slot; id `0` asks the record's eight
+    /// bytes for an empty one, as retail's scans do.
+    pub fn wears(&self, item: u8) -> bool {
+        self.equipment().slots.contains(&item) || (item != 0 && self.extra_goods.contains(&item))
     }
 
     /// Empty both Auto command strings by clearing their first byte, which is
@@ -791,7 +867,8 @@ impl CharacterRecord {
     /// The grant and revoke scans of the stat aggregator: make the spell list
     /// agree with what the record wears.
     ///
-    /// The grant scan walks all eight equipment bytes against a literal list
+    /// The grant scan walks all eight equipment bytes (and the extra accessory
+    /// slots) against a literal list
     /// ([`EQUIPMENT_SUMMON_GRANTS`]) and inserts a missing spell at the head of
     /// the list. The revoke scan then walks the list and takes each summon
     /// `0x99..=0x9D` whose Talisman is in none of the three accessory bytes.
@@ -803,8 +880,7 @@ impl CharacterRecord {
     /// PORT: FUN_80042558 (the grant scan `0x80042714..0x80042890`, the revoke
     /// scan `0x80042894..0x80042990`)
     pub fn sync_equipment_summons(&mut self) {
-        for slot in 0..EQUIPMENT_SLOT_COUNT {
-            let item = self.raw[0x196 + slot];
+        for item in self.worn_gear() {
             let Some(&(_, spell, stash)) =
                 EQUIPMENT_SUMMON_GRANTS.iter().find(|(i, _, _)| *i == item)
             else {
@@ -835,11 +911,12 @@ impl CharacterRecord {
         }
     }
 
-    /// Whether one of the three accessory bytes `+0x19B..+0x19E` holds `item`.
+    /// Whether one of the accessory slots (`+0x19B..+0x19E`, then the extra
+    /// ones) holds `item`.
     ///
     /// PORT: FUN_80043264
     pub fn wears_accessory(&self, item: u8) -> bool {
-        self.raw[0x19B..0x19E].contains(&item)
+        self.accessory_position(item).is_some()
     }
 
     /// Whether the spell list carries `spell`.

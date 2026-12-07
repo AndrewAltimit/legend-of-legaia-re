@@ -155,7 +155,7 @@ impl World {
                 .roster
                 .members
                 .get(self.party_roster_slot(m))
-                .map(|r| r.equipment().slots)
+                .map(|r| r.worn_gear())
         });
         legaia_engine_menus::menu_list_rows::shop_tail_rows_allowed(held, equipment)
     }

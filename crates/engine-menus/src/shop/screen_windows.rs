@@ -271,7 +271,7 @@ pub fn party_compare_members_of(
             PartyCompareMember {
                 member: ch,
                 name: rec.name(),
-                already_equipped: item_id != 0 && rec.equipment().slots.contains(&item_id),
+                already_equipped: item_id != 0 && rec.wears(item_id),
                 equippable: match entry {
                     None => true,
                     Some(e) => ch > 2 || e.mask & (1 << ch) != 0,

@@ -60,7 +60,7 @@ fn retail_rules_leave_every_reader_alone() {
     assert!(!w.run_smart_monsters() && !w.run_no_escape() && w.run_battle_items_allowed());
     assert_eq!(w.run_encounter_rate_permille(), 1000);
     assert_eq!(
-        w.run_rules_save_block(),
+        w.run_rules_save_block(Vec::new()),
         None,
         "a retail run writes no block"
     );
@@ -130,7 +130,7 @@ fn staged_rules_take_over_at_new_game_and_round_trip_the_save_block() {
         "hardcore refuses battle items"
     );
     let block = w
-        .run_rules_save_block()
+        .run_rules_save_block(Vec::new())
         .expect("a ruled run writes a block");
     let id = w.ironman_run_id();
     let mut back = one_member_world();

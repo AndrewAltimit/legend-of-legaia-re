@@ -5,6 +5,7 @@
 //! one per file. Run a single file's tests with
 //! `cargo test -p legaia-engine-menu-runtime --test integration <name>::`.
 
+mod accessory_slots;
 mod bag_row_payload_is_a_slot;
 mod bag_use_list_rows;
 mod field_menu_subsession_e2e;

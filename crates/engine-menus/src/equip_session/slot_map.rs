@@ -5,6 +5,35 @@
 /// Hand Guard slot) is carried but never browsed, as in retail.
 pub const EQUIP_SLOTS: u8 = 8;
 
+/// Accessory ("Goods") slots the original game gives a character.
+pub const RETAIL_GOODS_SLOTS: u8 = legaia_save::RECORD_ACCESSORY_SLOTS as u8;
+
+/// The most Goods slots a run rule can open.
+pub const MAX_GOODS_SLOTS: u8 = legaia_save::MAX_ACCESSORY_SLOTS as u8;
+
+/// Whether engine slot `slot` is a Goods slot: `5..=7`, the same index on the
+/// record, then the extra ones `8..=9` that live beside it.
+pub fn is_goods_slot(slot: u8) -> bool {
+    (5..5 + MAX_GOODS_SLOTS).contains(&slot)
+}
+
+/// Engine slot of each browse row below Best Equipment with every Goods slot
+/// open; a run with `goods` of them lists the first `4 + goods`
+/// ([`browse_slot_order`]).
+const BROWSE_SLOT_ORDER_FULL: [u8; 9] = [0, 1, 2, 4, 5, 6, 7, 8, 9];
+
+/// The browse rows' engine slots for a character with `goods` Goods slots:
+/// the four armaments, then the Goods. Three is retail's
+/// [`BROWSE_SLOT_ORDER`].
+pub fn browse_slot_order(goods: u8) -> &'static [u8] {
+    &BROWSE_SLOT_ORDER_FULL[..4 + usize::from(goods.min(MAX_GOODS_SLOTS))]
+}
+
+/// Rows of the slot browse with `goods` Goods slots, Best Equipment included.
+pub fn slot_browse_rows(goods: u8) -> u8 {
+    browse_slot_order(goods).len() as u8 + 1
+}
+
 /// Slot rows below Best Equipment in the slot-browse step: retail's seven
 /// (`DAT_801E43E8` / `DAT_801E43F4` are seven entries each).
 pub const BROWSE_SLOT_ROWS: usize = 7;
@@ -30,13 +59,14 @@ pub const BROWSE_SLOT_ORDER: [u8; BROWSE_SLOT_ROWS] = [0, 1, 2, 4, 5, 6, 7];
 
 /// The engine slot browse row `row` (`1..`) opens.
 pub fn slot_for_browse_row(row: u8) -> u8 {
-    BROWSE_SLOT_ORDER[usize::from(row.saturating_sub(1)).min(BROWSE_SLOT_ROWS - 1)]
+    let last = BROWSE_SLOT_ORDER_FULL.len() - 1;
+    BROWSE_SLOT_ORDER_FULL[usize::from(row.saturating_sub(1)).min(last)]
 }
 
 /// The browse row (`1..`) showing engine slot `slot`. The unbrowsed Hand
 /// Guard slot answers row `1`.
 pub fn browse_row_for_slot(slot: u8) -> u8 {
-    BROWSE_SLOT_ORDER
+    BROWSE_SLOT_ORDER_FULL
         .iter()
         .position(|&s| s == slot)
         .map_or(1, |i| i as u8 + 1)
@@ -57,9 +87,10 @@ pub fn record_byte_for_engine_slot(slot: u8, party_slot: u8) -> usize {
     }
 }
 
-/// A record's `+0x196` equip bytes in the engine's slot order.
-pub fn engine_equip_from_record(bytes: [u8; 8], party_slot: u8) -> [u8; 8] {
-    let mut out = [0u8; 8];
+/// A record's `+0x196` equip bytes in the engine's slot order; the extra
+/// Goods slots past the eighth, when `bytes` carries them, stay in place.
+pub fn engine_equip_from_record<const N: usize>(bytes: [u8; N], party_slot: u8) -> [u8; N] {
+    let mut out = [0u8; N];
     for (slot, o) in out.iter_mut().enumerate() {
         *o = bytes[record_byte_for_engine_slot(slot as u8, party_slot)];
     }
@@ -161,7 +192,7 @@ pub fn retail_slot_row_for_engine_slot(engine_slot: u8) -> Option<i32> {
         1 => Some(1), // helmet
         2 => Some(2), // body armour
         4 => Some(3), // footwear
-        5..=7 => Some(engine_slot as i32 - 1),
+        s if is_goods_slot(s) => Some(i32::from(s) - 1),
         _ => None, // Hand Guard - engine-only row
     }
 }

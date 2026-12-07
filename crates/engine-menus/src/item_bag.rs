@@ -192,6 +192,16 @@ impl ItemBag {
         !matches!(self.inv.add(id, qty), AddOutcome::OobIdWrite { .. })
     }
 
+    /// Put one `id` back in the bag only if it keeps it, and say which slot
+    /// holds it: `None`, with nothing changed, for a stack already at the cap
+    /// (which [`Self::add`] would clip the copy off) or a full window.
+    pub fn add_kept(&mut self, id: u8) -> Option<usize> {
+        if self.get(&id).is_some_and(|&n| n >= legaia_save::STACK_CAP) {
+            return None;
+        }
+        self.add(id, 1).then(|| self.find_slot(id)).flatten()
+    }
+
     // ------------------------------------------------------------------
     // Map-shaped adapter
     // ------------------------------------------------------------------

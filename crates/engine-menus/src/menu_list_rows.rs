@@ -1121,12 +1121,13 @@ pub const SHOP_TAIL_CARD_ID: u8 = 0xFF;
 /// PORT: FUN_80030628 (case `0x0B` tail probes, `0x80030D54..0x80030DE8`)
 pub fn shop_tail_rows_allowed<I>(card_held: bool, equipment: I) -> bool
 where
-    I: IntoIterator<Item = [u8; 8]>,
+    I: IntoIterator,
+    I::Item: AsRef<[u8]>,
 {
     card_held
         || equipment
             .into_iter()
-            .any(|slots| slots.contains(&SHOP_TAIL_CARD_ID))
+            .any(|slots| slots.as_ref().contains(&SHOP_TAIL_CARD_ID))
 }
 
 /// One live menu window of the SCUS window list (retail: a 0x34-byte
@@ -1738,7 +1739,10 @@ mod shop_tail_tests {
         assert!(shop_tail_rows_allowed(true, none));
         let worn = [[0x4B, 0x38, 0x1B, 0x09, 0x5F, 0xFF, 0x74, 0x72]];
         assert!(shop_tail_rows_allowed(false, worn));
-        assert!(!shop_tail_rows_allowed(false, std::iter::empty()));
+        assert!(!shop_tail_rows_allowed(
+            false,
+            std::iter::empty::<[u8; 8]>()
+        ));
     }
 
     /// Retail capture (`scripts/pcsx-redux/autorun_shop_buy_list.lua`, state

@@ -28,7 +28,7 @@ fn session() -> EquipSession {
         base_evasion: 10,
         base_spd: 10,
         base_int: 10,
-        equip: [0; 8],
+        equip: [0; 10],
     };
     let mut inv = legaia_engine_menus::item_bag::ItemBag::new();
     // The legacy placeholder slot rule is `id >> 5`, so 0x20 / 0x21 are

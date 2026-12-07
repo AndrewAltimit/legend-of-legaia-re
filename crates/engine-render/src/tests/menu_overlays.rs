@@ -605,6 +605,7 @@ fn equip_view<'a>(
         phase,
         cursor: 0,
         active_slot: 0,
+        layout: legaia_engine_ui::EquipMainLayout::RETAIL,
         text_cursor: true,
     }
 }
@@ -776,7 +777,8 @@ fn equip_screen_sprites_pin_pictogram_and_cursor_positions() {
     let rects = super::title_save_screen::pinned_save_menu_rects();
     let draws = equip_screen_sprites_for(
         &rects,
-        8,
+        7,
+        legaia_engine_ui::EquipMainLayout::RETAIL,
         EQUIP_MAIN_PEN,
         EQUIP_PARTY_PEN,
         3,
@@ -794,8 +796,8 @@ fn equip_screen_sprites_pin_pictogram_and_cursor_positions() {
             .unwrap_or_else(|| panic!("no sprite at ({x},{y})"))
     };
     // Pictogram column in retail's `DAT_801E43F4` order: weapon fist /
-    // helmet / armor / boot / 3x Goods ring, rows my+0xE onward - seven
-    // rows even when asked for more: the Hand Guard slot has no row.
+    // helmet / armor / boot / 3x Goods ring, rows my+0xE onward: the Hand
+    // Guard slot has no row.
     assert_eq!(at(mx + 0x10, my + 0x0e).src, rects.icon_weapon);
     assert_eq!(at(mx + 0x10, my + 0x1c).src, rects.icon_helmet);
     assert_eq!(at(mx + 0x10, my + 0x2a).src, rects.icon_armor);
@@ -819,7 +821,8 @@ fn equip_screen_sprites_pin_pictogram_and_cursor_positions() {
     // Outside the slot picker no main-window hand is drawn.
     let no_slot_hand = equip_screen_sprites_for(
         &rects,
-        8,
+        7,
+        legaia_engine_ui::EquipMainLayout::RETAIL,
         EQUIP_MAIN_PEN,
         EQUIP_PARTY_PEN,
         3,
@@ -835,7 +838,8 @@ fn equip_screen_sprites_pin_pictogram_and_cursor_positions() {
     // origin, not on a slot row.
     let best_row = equip_screen_sprites_for(
         &rects,
-        8,
+        7,
+        legaia_engine_ui::EquipMainLayout::RETAIL,
         EQUIP_MAIN_PEN,
         EQUIP_PARTY_PEN,
         3,

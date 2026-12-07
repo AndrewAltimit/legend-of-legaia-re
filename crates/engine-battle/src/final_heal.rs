@@ -29,8 +29,9 @@ pub struct FinalHealMember {
     pub hp: u16,
     /// The character record's ability word `+0xF8`.
     pub ability_word1: u32,
-    /// The record's three accessory slots `+0x19B..=+0x19D`.
-    pub accessories: [u8; 3],
+    /// The worn accessories: the record's slots `+0x19B..=+0x19D`, then the
+    /// extra ones (empty in a retail game).
+    pub accessories: [u8; legaia_save::MAX_ACCESSORY_SLOTS],
 }
 
 /// One seat's arm. `true` when it revives: the caller stands the seat up at
@@ -75,7 +76,9 @@ pub fn final_heal_sweep(target: u8, party_count: u8, seats: &mut [FinalHealMembe
 mod tests {
     use super::*;
 
-    fn down(word1: u32, accessories: [u8; 3]) -> FinalHealMember {
+    fn down(word1: u32, worn: [u8; 3]) -> FinalHealMember {
+        let mut accessories = [0; legaia_save::MAX_ACCESSORY_SLOTS];
+        accessories[..3].copy_from_slice(&worn);
         FinalHealMember {
             hp: 0,
             ability_word1: word1,
@@ -87,10 +90,24 @@ mod tests {
     fn the_first_grail_is_spent_and_a_second_keeps_the_bit() {
         let mut m = down(0x80, [0, LOST_GRAIL, LOST_GRAIL]);
         assert!(final_heal_member(&mut m));
-        assert_eq!((m.accessories, m.ability_word1), ([0, 0, LOST_GRAIL], 0x80));
+        assert_eq!(
+            (m.accessories, m.ability_word1),
+            ([0, 0, LOST_GRAIL, 0, 0], 0x80)
+        );
         assert!(final_heal_member(&mut m));
-        assert_eq!((m.accessories, m.ability_word1), ([0, 0, 0], 0));
+        assert_eq!((m.accessories, m.ability_word1), ([0; 5], 0));
         assert!(!final_heal_member(&mut m), "the bit is gone");
+    }
+
+    /// The extra accessory slots follow the record's three in the scan.
+    #[test]
+    fn a_grail_in_an_extra_slot_is_spent_last() {
+        let mut m = down(0x80, [0, LOST_GRAIL, 0]);
+        m.accessories[4] = LOST_GRAIL;
+        assert!(final_heal_member(&mut m));
+        assert_eq!(m.accessories, [0, 0, 0, 0, LOST_GRAIL]);
+        assert!(final_heal_member(&mut m));
+        assert_eq!((m.accessories, m.ability_word1), ([0; 5], 0));
     }
 
     #[test]

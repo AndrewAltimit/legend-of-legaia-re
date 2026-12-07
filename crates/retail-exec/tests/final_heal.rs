@@ -88,7 +88,7 @@ fn the_final_heal_sweep_revives_as_retail() {
             cpu.mem.load(RECORDS + (u32::from(id) - 1) * 0x414, &rec);
             records.push((id, rec));
             m.ability_word1 = word;
-            m.accessories = acc;
+            m.accessories[..3].copy_from_slice(&acc);
             m.hp = if rng.below(2) == 0 {
                 0
             } else {
@@ -157,7 +157,7 @@ fn the_final_heal_sweep_revives_as_retail() {
         for (s, (id, rec)) in records.iter().enumerate() {
             let mut want = rec.clone();
             want[0xF8..0xFC].copy_from_slice(&seats[s].ability_word1.to_le_bytes());
-            want[0x19B..0x19E].copy_from_slice(&seats[s].accessories);
+            want[0x19B..0x19E].copy_from_slice(&seats[s].accessories[..3]);
             let got = cpu
                 .mem
                 .read(RECORDS + (u32::from(*id) - 1) * 0x414, RECORD_LEN);

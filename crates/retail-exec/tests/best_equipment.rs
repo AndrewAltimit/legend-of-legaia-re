@@ -104,7 +104,9 @@ fn the_best_equipment_row_picks_and_applies_what_retail_does() {
         }
 
         let record = legaia_engine_battle::battle_stats::StatRecord {
-            equip: engine_equip_from_record(worn, ch as u8),
+            equip: legaia_engine_battle::battle_stats::worn_from_record(engine_equip_from_record(
+                worn, ch as u8,
+            )),
             ..Default::default()
         };
         let mut session = EquipSession::new(
@@ -143,7 +145,9 @@ fn the_best_equipment_row_picks_and_applies_what_retail_does() {
         let mut raw = [0u8; 8];
         raw.copy_from_slice(&after);
         assert_eq!(
-            engine_equip_from_record(raw, ch as u8),
+            legaia_engine_battle::battle_stats::worn_from_record(engine_equip_from_record(
+                raw, ch as u8
+            )),
             session.record().equip,
             "worn: round {round}: char {ch} worn {worn:02x?} picks {picked:02x?}"
         );
@@ -224,7 +228,9 @@ fn the_slot_browse_steps_as_retail_steps() {
             cpu.mem.wr8(rec + EQUIP + i as u32, *b);
         }
         let record = legaia_engine_battle::battle_stats::StatRecord {
-            equip: engine_equip_from_record(worn, ch as u8),
+            equip: legaia_engine_battle::battle_stats::worn_from_record(engine_equip_from_record(
+                worn, ch as u8,
+            )),
             ..Default::default()
         };
         let mut session = EquipSession::new(
@@ -310,7 +316,9 @@ fn the_slot_browse_steps_as_retail_steps() {
                     let mut raw = [0u8; 8];
                     raw.copy_from_slice(&after);
                     assert_eq!(
-                        engine_equip_from_record(raw, ch as u8),
+                        legaia_engine_battle::battle_stats::worn_from_record(
+                            engine_equip_from_record(raw, ch as u8)
+                        ),
                         session.record().equip,
                         "{what}: worn"
                     );

@@ -258,11 +258,6 @@ enum CasterStageGate {
 // The band's PORT half: the slot-B module code kernels
 // ---------------------------------------------------------------------------
 
-/// The equipment-slot index the first accessory occupies: record `+0x196` is
-/// slot 0 and `+0x19B` - the byte PROT 0955's Void Accessories arm forms as
-/// `0x80084140 + (char - 1) * 0x414 + 0x75E + 5 + slot` - is slot 5.
-const ACCESSORY_EQUIP_SLOT_0: usize = 5;
-
 // --- the fourteen trampoline arms ---
 /// The clip PROT 0941's Steal stages on its caster in arm `0`.
 ///

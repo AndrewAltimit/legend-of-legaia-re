@@ -10,14 +10,11 @@ fn write_equip_swap(world: &mut World, char_slot: u8, slot: u8, added: u8, remov
     let Some(member) = world.party.roster.members.get_mut(char_slot as usize) else {
         return;
     };
-    let mut eq = member.equipment();
     // The swap names an engine slot; the record byte is retail's.
     let byte = legaia_engine_menus::equip_session::record_byte_for_engine_slot(slot, char_slot);
-    if byte >= eq.slots.len() {
+    if member.set_worn_slot(byte, added).is_none() {
         return;
     }
-    eq.slots[byte] = added;
-    member.set_equipment(eq);
     // Reconcile the bag with the swap the session computed on its own
     // (cloned) copy: the newly-equipped item leaves inventory, the
     // swapped-out item (if any) returns to it. Without this the equipped

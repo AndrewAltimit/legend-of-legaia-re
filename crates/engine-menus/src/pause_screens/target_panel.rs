@@ -94,7 +94,7 @@ pub fn staged_use_item_id(s: &PauseItemsSession) -> Option<u8> {
 pub fn stat_record_from_character(
     c: &legaia_save::CharacterRecord,
 ) -> legaia_engine_battle::battle_stats::StatRecord {
-    let eq_bytes = c.equipment().slots;
+    let eq_bytes = c.worn_gear();
     let live = c.live_stats();
     legaia_engine_battle::battle_stats::StatRecord {
         base_attack: live.atk,

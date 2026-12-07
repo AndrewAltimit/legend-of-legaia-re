@@ -5,10 +5,11 @@ use legaia_engine_system::input::PadButton;
 use legaia_engine_system::menu_input::{CursorNav, NavButtons, menu_cursor_nav};
 
 /// The row the candidate confirm's tail leaves the hand on: the next row below
-/// `slot`'s own, wrapping at 8 (`0x801DA1E8..0x801DA1F8`).
-fn next_browse_row(slot: u8) -> u8 {
+/// `slot`'s own, wrapping at the browse's `rows` (8 in retail,
+/// `0x801DA1E8..0x801DA1F8`).
+fn next_browse_row(slot: u8, rows: u8) -> u8 {
     let next = browse_row_for_slot(slot) + 1;
-    if next < SLOT_BROWSE_ROWS { next } else { 0 }
+    if next < rows { next } else { 0 }
 }
 
 impl EquipSession {
@@ -90,12 +91,12 @@ impl EquipSession {
         match self.state {
             EquipState::SlotPicker { cursor } => {
                 // Retail's slot browse is the list kernel `FUN_801D688C`
-                // over the eight rows with wrap (`0x801D9B00`): confirm and
+                // over the rows (eight in retail) with wrap (`0x801D9B00`): confirm and
                 // cancel are read before any move, Up / Down wrap.
                 let mut cell = u32::from(cursor);
                 let nav = menu_cursor_nav(
                     &mut cell,
-                    u32::from(SLOT_BROWSE_ROWS),
+                    u32::from(slot_browse_rows(self.goods_slots)),
                     true,
                     NavButtons::new(input.cross, input.circle, input.up, input.down),
                 );
@@ -195,7 +196,7 @@ impl EquipSession {
                         }
                     }
                     self.state = EquipState::SlotPicker {
-                        cursor: next_browse_row(slot),
+                        cursor: next_browse_row(slot, slot_browse_rows(self.goods_slots)),
                     };
                 } else if input.circle {
                     // Retail's cancel returns to sub-screen 0x13 with the hand
