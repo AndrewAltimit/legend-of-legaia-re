@@ -208,6 +208,27 @@ body.xw-preview .touch-pad { display: none; }
   border-radius: 6px; font-size: 0.75rem; }
 .touch-pad .tp-l2 { left: 3%; } .touch-pad .tp-l1 { left: calc(4% + clamp(44px, 10%, 72px)); }
 .touch-pad .tp-r2 { right: 3%; } .touch-pad .tp-r1 { right: calc(4% + clamp(44px, 10%, 72px)); }
+/* Over the picture the shoulders sit on top of the D-pad and the face buttons,
+   not in the picture's top corners: there they covered the party's names on the
+   field and the pause menu's and the battle's top row. Where the pad has a band
+   of its own (below) they keep its top corners. */
+@supports (width: 1cqw) {
+  .touch-pad { container-type: size; }
+  .play-canvas-wrap:not(.pad-band) > .touch-pad .tp-shoulder { top: auto; }
+  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-l1, .tp-l2) { bottom: calc(5% + clamp(96px, 24cqw, 170px) + 8px); }
+  .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-r1, .tp-r2) { bottom: calc(5% + clamp(110px, 26cqw, 180px) + 8px); }
+}
+/* A phone on its side leaves room beside the picture; the pad reaches out into
+   it, off the scene. */
+@media (max-width: 980px) and (orientation: landscape) {
+  .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad {
+    --ls-side: max(0px, calc((100vw - (100dvh - var(--topbar-h) - 0.5rem) * var(--play-aspect, 4 / 3)) / 2 - 4px));
+    left: calc(-1 * var(--ls-side)); right: calc(-1 * var(--ls-side)); }
+  .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-dpad, .tp-l2) { left: 6px; }
+  .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad :is(.tp-face, .tp-r2) { right: 6px; }
+  .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad .tp-l1 { left: calc(12px + clamp(44px, 10%, 72px)); }
+  .play-screen:not(:fullscreen) .play-canvas-wrap:not(.pad-band) > .touch-pad .tp-r1 { right: calc(12px + clamp(44px, 10%, 72px)); }
+}
 /* A phone held upright: the picture is too small to share with the pad, whose
    shoulder buttons covered the party's HP readout and whose D-pad and face
    buttons covered a third of the scene. The pad moves into a band under the
@@ -216,6 +237,7 @@ body.xw-preview .touch-pad { display: none; }
 @media (orientation: portrait) and (max-width: 620px) {
   .play-screen:not(:fullscreen) .play-canvas-wrap:has(> .touch-pad:not(.is-hidden)) { margin-bottom: 212px; }
   .play-screen:not(:fullscreen) .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
+  .play-screen:not(:fullscreen) .play-canvas-wrap > .touch-pad .tp-btn.tp-shoulder { top: 3%; bottom: auto; }
   .play-screen:not(:fullscreen) .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
   .play-screen:not(:fullscreen) .touch-pad .tp-face { width: 152px; bottom: 3%; }
   .play-screen:not(:fullscreen) .touch-pad .tp-middle { bottom: auto; top: 3%; }
