@@ -1040,15 +1040,19 @@ impl World {
     }
 
     /// The walk of the frame the census counted, while the price reads it
-    /// there (`WorldToggles::battle_walker_census_frame`).
+    /// there: under `WorldToggles::battle_walker_census_frame`, and always
+    /// under the grounded pricing, whose every other term is that frame's.
     fn noted_walk(&self) -> Option<crate::world::NotedWalk> {
-        self.effect_walk_noted
-            .filter(|_| self.toggles.battle_walker_census_frame)
+        self.effect_walk_noted.filter(|_| {
+            self.toggles.battle_walker_census_frame || self.toggles.battle_grounded_frame_cost
+        })
     }
 
     /// The live move-VM parts the pass is priced with, off the same frame.
     fn priced_parts(&self) -> u16 {
-        self.noted_walk()
+        // A burst seated ahead of the push is the next census's.
+        self.effect_walk_noted
+            .filter(|_| self.noted_walk().is_some() || self.toggles.battle_burst_spawn_order)
             .map_or_else(|| self.battle_live_parts(), |n| n.parts)
     }
 
