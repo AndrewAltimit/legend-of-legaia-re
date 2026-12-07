@@ -22,5 +22,10 @@ disc edits, the engine applies its picks at the readers
   (named items priced zero - the quest and key items that never move).
 - `sites` - order-independent picks keyed by the seed and a site (`site_rng`,
   `pick`, `reassign_item`), for a reader that meets its sites one at a time.
+- `starting` - the New Game's bag: the convenience items' ids and default
+  counts, the consumable pool and its seeded draw (`StartingSeedOptions`,
+  `forced_items`, `plan_random_items_capped`).
+- `tables` - `plan_column`: one column of a whole table shuffled or redrawn
+  (spell costs, special-attack powers, affinity cells, casino prizes).
 - `bands` - `band_stats`: a record's stats each moved inside a permille band,
   seeded per record, protected monsters untouched.

@@ -16,8 +16,6 @@
 //! its own animation and effects; only how hard it hits changes. PROT 0898 is
 //! stored raw (no LZS), so the write is strictly same-size and in place.
 
-use legaia_randomizer::rng::SplitMix64;
-
 /// An alias of [`legaia_randomizer::drops::DropMode`] so the move-power pass shares the
 /// CLI's `shuffle` / `random` vocabulary.
 pub type StatMode = legaia_randomizer::drops::DropMode;
@@ -30,20 +28,7 @@ pub type StatMode = legaia_randomizer::drops::DropMode;
 /// multiset of powers is preserved); [`StatMode::Random`] draws each cell from
 /// the column pool with replacement.
 pub fn plan_powers(current: &[i16], seed: u64, mode: StatMode) -> Vec<i16> {
-    if current.is_empty() {
-        return Vec::new();
-    }
-    let mut rng = SplitMix64::new(seed);
-    match mode {
-        StatMode::Shuffle => {
-            let mut bag = current.to_vec();
-            rng.shuffle(&mut bag);
-            bag
-        }
-        StatMode::Random => (0..current.len())
-            .map(|_| current[rng.below(current.len())])
-            .collect(),
-    }
+    legaia_randomizer::tables::plan_column(current, seed, mode)
 }
 
 #[cfg(test)]

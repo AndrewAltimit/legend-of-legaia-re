@@ -17,7 +17,6 @@
 //! stored raw (no LZS), so the write is strictly same-size and in place.
 
 use legaia_game_tables::element_affinity::ELEMENT_COUNT;
-use legaia_randomizer::rng::SplitMix64;
 
 /// An alias of [`legaia_randomizer::drops::DropMode`] so the affinity pass shares the CLI's
 /// `shuffle` / `random` vocabulary.
@@ -33,18 +32,8 @@ pub const MATRIX_CELLS: usize = ELEMENT_COUNT * ELEMENT_COUNT;
 /// of scale percentages is preserved); [`StatMode::Random`] draws each cell from
 /// the pool with replacement.
 pub fn plan_matrix(current: &[u8; MATRIX_CELLS], seed: u64, mode: StatMode) -> [u8; MATRIX_CELLS] {
-    let mut rng = SplitMix64::new(seed);
     let mut out = *current;
-    match mode {
-        StatMode::Shuffle => {
-            rng.shuffle(&mut out);
-        }
-        StatMode::Random => {
-            for cell in out.iter_mut() {
-                *cell = current[rng.below(MATRIX_CELLS)];
-            }
-        }
-    }
+    out.copy_from_slice(&legaia_randomizer::tables::plan_column(current, seed, mode));
     out
 }
 

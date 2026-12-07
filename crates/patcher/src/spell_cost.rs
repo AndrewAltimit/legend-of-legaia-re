@@ -15,8 +15,6 @@
 //! internal-tier entry never gains a cost. The table lives in `SCUS_942.54`, so
 //! the edit is a same-size in-place SCUS patch (like the steal randomizer).
 
-use legaia_randomizer::rng::SplitMix64;
-
 /// An alias of [`legaia_randomizer::drops::DropMode`] so the MP-cost pass shares the CLI's
 /// `shuffle` / `random` vocabulary.
 pub type StatMode = legaia_randomizer::drops::DropMode;
@@ -27,20 +25,7 @@ pub type StatMode = legaia_randomizer::drops::DropMode;
 /// [`StatMode::Shuffle`] permutes the column (a 1:1 reassignment, so the cost
 /// multiset is preserved); [`StatMode::Random`] draws each cost from the pool.
 pub fn plan_costs(current: &[u8], seed: u64, mode: StatMode) -> Vec<u8> {
-    if current.is_empty() {
-        return Vec::new();
-    }
-    let mut rng = SplitMix64::new(seed);
-    match mode {
-        StatMode::Shuffle => {
-            let mut bag = current.to_vec();
-            rng.shuffle(&mut bag);
-            bag
-        }
-        StatMode::Random => (0..current.len())
-            .map(|_| current[rng.below(current.len())])
-            .collect(),
-    }
+    legaia_randomizer::tables::plan_column(current, seed, mode)
 }
 
 #[cfg(test)]

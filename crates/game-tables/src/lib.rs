@@ -41,6 +41,7 @@ pub mod seru_trade;
 pub mod sfx_table;
 pub mod spell_anim_pairs;
 pub mod spell_names;
+pub mod starting_level;
 pub mod steal_table;
 pub mod str_fmv_table;
 pub mod victory_pose;
