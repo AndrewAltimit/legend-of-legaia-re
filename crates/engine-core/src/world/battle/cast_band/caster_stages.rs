@@ -109,7 +109,7 @@ impl World {
                 });
             self.spawn_cast_module_stager_records(spell_id, origin);
         }
-        let Some(mut run) = self.run_cast_module_code(spell_id, arm) else {
+        let Some(mut run) = self.run_module_pass_code(spell_id, arm) else {
             if self.close_caster_stages() {
                 return true;
             }
@@ -885,7 +885,18 @@ impl World {
                 // turns both seats at `0x801F7250..0x801F7270`, polls at
                 // `0x801F7278`, and reaches the case 6 at `0x801F72E4` from
                 // either side of the poll.
+                let on_arm_0 = self.casting.module_phase == 0;
                 let walk_in = self.open_capture_walk_pass(run.slot, victim);
+                // Arm 1 frames the caster ahead of its poll and the push
+                // behind it, in all nine bodies (PROT 0951 `0x5B`: case 6 at
+                // `0x801F7A58`, the poll at `0x801F7A6C`, the push at
+                // `0x801F7A90`), so the arrival pass aims at the pair the
+                // walk brought the caster to. Arm 0 makes the same calls the
+                // other way round (`0x801F7948`, `0x801F796C`, then case 6
+                // at `0x801F79B4`) and aims at the pushed-off pair.
+                if let Some(style) = walk_in.filter(|_| !on_arm_0) {
+                    self.follow_capture_walk(run.slot, victim, style);
+                }
                 if self.battle_range_metric(run.slot, victim) == 0 {
                     // Arrived. A body whose port stages its own strike takes
                     // the band from here; the rest go on to their stages.
@@ -900,8 +911,7 @@ impl World {
                             a.battle.queued_anim = 0;
                         }
                     }
-                    // The arrival pass frames the pushed-off seat.
-                    if let Some(style) = walk_in {
+                    if let Some(style) = walk_in.filter(|_| on_arm_0) {
                         self.follow_capture_walk(run.slot, victim, style);
                     }
                     if run.clips.is_empty() || !run.at_arms.is_empty() {
@@ -919,7 +929,7 @@ impl World {
                 // The walk stage (`li v1,0x1; sb v1,0x1da(<caster>)`, e.g.
                 // `0x801F72C8` in PROT 0952).
                 self.actors[usize::from(run.slot)].battle.queued_anim = CAPTURE_WALK_ENTRY;
-                if let Some(style) = walk_in {
+                if let Some(style) = walk_in.filter(|_| on_arm_0) {
                     self.follow_capture_walk(run.slot, victim, style);
                 }
                 CasterStageGate::Hold

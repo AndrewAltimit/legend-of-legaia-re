@@ -2043,6 +2043,50 @@ pub fn terio_punch_camera(
     }
 }
 
+/// What a capture-class body's row sweep turns each seat it strikes away from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SweepTurn {
+    /// The caster's live pair `+0x34` / `+0x38`.
+    Caster,
+    /// The battle's origin: the blast stands there.
+    Origin,
+}
+
+/// The heading store a body's hit loop makes on each party seat it strikes:
+/// `FUN_80019B28(source z, source x, seat[+0x38], seat[+0x34]) + 0x800` into
+/// `+0x46`, behind the same HP and Stone tests as the damage. The knockdown's
+/// root motion runs along the heading, so it picks where the seat lands and
+/// which way it stands back up.
+///
+/// | PROT | Body | Store | Source |
+/// |---|---|---|---|
+/// | 0935 | Earthquake | `0x801F7BA8`, `0x801F7D34` | caster |
+/// | 0936 | Hyper Crush | `0x801F7A28` | caster |
+/// | 0938 | Mystic Circle, Chaos Breath | `0x801F71B4`, `0x801F7874` | caster |
+/// | 0941 | Stone Circle | `0x801F7034` | origin |
+/// | 0950 | Shadow Break | `0x801F7798` | caster |
+/// | 0956 | Water Hazard | `0x801F7980`, `0x801F7B28` | caster |
+/// | 0960 | Neo Star Slash | `0x801F732C` | caster |
+/// | 0963 | Genocidal Cannon | `0x801F7CDC` | origin |
+/// | 0964 | the three Rogue casts | `0x801F7558`, `0x801F7DB4`, `0x801F85C8` | caster |
+///
+/// PROT 0942's Dark Typhoon and PROT 0957's Thunder Storm make the same store
+/// beside their own arms; the single-target bodies turn their victim through
+/// [`CaptureCamArm::victim_write`].
+pub fn capture_sweep_turn(entry: u32, body: Option<u32>) -> Option<SweepTurn> {
+    match (entry, body) {
+        (935 | 936, _) => Some(SweepTurn::Caster),
+        (938, Some(0x801F_69EC | super::CHAOS_BREATH_BODY)) => Some(SweepTurn::Caster),
+        (941, Some(super::STONE_CIRCLE_BODY)) => Some(SweepTurn::Origin),
+        (950, Some(super::SHADOW_BREAK_BODY)) => Some(SweepTurn::Caster),
+        (956, Some(crate::cast_arm_ticks::WATER_HAZARD_TICK)) => Some(SweepTurn::Caster),
+        (960, Some(super::NEO_STAR_SLASH_BODY)) => Some(SweepTurn::Caster),
+        (963, Some(super::GENOCIDAL_CANNON_BODY)) => Some(SweepTurn::Origin),
+        (964, Some(0x801F_69D8)) => Some(SweepTurn::Caster),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod slime_divide_tests {
     use super::*;

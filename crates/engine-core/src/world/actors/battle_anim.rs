@@ -1374,6 +1374,7 @@ impl World {
             return;
         }
         self.sweep_solo_bystanders();
+        self.casting.module_solo_commit = true;
         if v == 2
             && self.battle_ctx.gauge_rearm_latch != 2
             && self.battle_ctx.active_actor < self.party.party_count

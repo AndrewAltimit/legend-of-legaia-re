@@ -1690,6 +1690,13 @@ pub struct BattleState {
     /// `World::tick_battle_ambient`; hosts read it through
     /// `World::battle_ambient_base`.
     pub ambient_stored: [u8; 3],
+    /// The close-up latch `ctx[+0x243]` the next ambient pass reads, where a
+    /// clip committed inside the module pass ahead of it. Retail's frame runs
+    /// the module, then the ambient pass, then the node ticks that commit
+    /// (`0x801F7678`, `0x8005059C`, `0x8004E240` in a store trace of Curse
+    /// All's arm 0), so the pass a stage is made on still reads the latch the
+    /// clip before it left.
+    pub ambient_latch_hold: Option<u8>,
     /// The backdrop pair's depth-cue weight `+0x78` (`ctx + 0x106C` /
     /// `+0x1070`, driven in lockstep), `0x1000` = full: ramped by
     /// `World::tick_battle_ambient` through
@@ -2343,6 +2350,7 @@ impl BattleState {
             flight_ribbon_links: [0.0; 16],
             move_fx_streak_quads: None,
             burn_emit_accum: 0,
+            ambient_latch_hold: None,
             ambient_stored: legaia_engine_battle_vm::battle_ground_grid::GRID_FAR_BASE_NEUTRAL,
             backdrop_cue: 0,
             ground_grid_drawn: true,

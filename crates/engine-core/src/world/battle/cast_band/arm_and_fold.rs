@@ -316,21 +316,104 @@ impl World {
     /// `FUN_80019B28(caster[+0x38], caster[+0x34], seat[+0x38], seat[+0x34]) +
     /// 0x800` into `+0x46` (PROT 0957's sweep, `0x801F75A4..0x801F75CC`).
     pub(in crate::world::battle) fn face_seat_away_from_caster(&mut self, seat: u8, caster: u8) {
-        let (Some(s), Some(c)) = (
-            self.actors.get(usize::from(seat)),
-            self.actors.get(usize::from(caster)),
-        ) else {
+        let Some(c) = self.actors.get(usize::from(caster)) else {
             return;
         };
-        let facing = legaia_engine_battle_vm::battle_action::bearing_12bit_approx(
-            c.move_state.world_z,
-            c.move_state.world_x,
+        self.face_seat_away_from(seat, (c.move_state.world_x, c.move_state.world_z));
+    }
+
+    /// [`Self::face_seat_away_from_caster`] off the ground pair `(x, z)`.
+    fn face_seat_away_from(&mut self, seat: u8, (x, z): (i16, i16)) {
+        let Some(s) = self.actors.get_mut(usize::from(seat)) else {
+            return;
+        };
+        s.battle.facing_angle = legaia_engine_battle_vm::battle_action::bearing_12bit_approx(
+            z,
+            x,
             s.move_state.world_z,
             s.move_state.world_x,
         )
         .wrapping_add(0x800)
             & 0xFFF;
-        self.actors[usize::from(seat)].battle.facing_angle = facing;
+    }
+
+    /// [`Self::run_cast_module_code`] with what retail's frame does behind
+    /// the module's pass and the engine would otherwise do inside it or not
+    /// at all: the sweep's heading store ([`Self::turn_swept_seats`]) and the
+    /// order of a solo clip's commit.
+    ///
+    /// Retail's frame runs the module, then the tint and ambient pass
+    /// `FUN_80050120`, then the node ticks, which commit what the module
+    /// staged. A stage made with the `+0x1DC` bump commits inside the pass
+    /// here, so when that clip carries the solo byte:
+    ///
+    /// - the bystander sweep runs again, over the stores the arm made after
+    ///   the stage. Curse All's arm 0 stages its clip
+    ///   (`0x801F758C..0x801F75A0`) and then hides both rows
+    ///   (`0x801F7650..0x801F770C`); the commit zeroes `+0x21C` on the side
+    ///   the cast targets (`0x8004E240`), and the party stands lit beside
+    ///   the caster;
+    /// - the ambient pass still reads the latch from before the commit
+    ///   (`BattleState::ambient_latch_hold`): Astral Slash's floor draws for
+    ///   one more frame.
+    pub(super) fn run_module_pass_code(
+        &mut self,
+        spell_id: u8,
+        arm: u8,
+    ) -> Option<crate::world::CastModuleCodeRun> {
+        let party_hp = self.party_seat_hp();
+        let latch = self.battle_ctx.gauge_rearm_latch;
+        self.casting.module_solo_commit = false;
+        let run = self.run_cast_module_code(spell_id, arm);
+        self.turn_swept_seats(spell_id, party_hp);
+        if std::mem::take(&mut self.casting.module_solo_commit) {
+            self.sweep_solo_bystanders();
+            self.battle.ambient_latch_hold = Some(latch);
+        }
+        run
+    }
+
+    /// Each party seat's live HP, for [`Self::turn_swept_seats`].
+    fn party_seat_hp(&self) -> [u16; 3] {
+        std::array::from_fn(|s| {
+            if s < usize::from(self.party.party_count) {
+                self.actors.get(s).map_or(0, |a| a.battle.hp)
+            } else {
+                0
+            }
+        })
+    }
+
+    /// The heading a monster's row sweep stores on every seat this module
+    /// pass struck
+    /// ([`legaia_engine_cast::cast_module_camera::capture_sweep_turn`]). The
+    /// sweeps land through several routes - the band's fold, the body's own
+    /// per-seat store - so the pass reads them off the HP it took, `before`
+    /// being each seat's as the pass opened.
+    fn turn_swept_seats(&mut self, spell_id: u8, before: [u16; 3]) {
+        use legaia_engine_cast::cast_module_camera::{SweepTurn, capture_sweep_turn};
+        let caster = self.battle_ctx.active_actor;
+        if caster < self.party.party_count || self.party_seat_hp() == before {
+            return;
+        }
+        let Some(entry) = self.cast_module_for(spell_id) else {
+            return;
+        };
+        let body = legaia_engine_cast::cast_module_ticks::capture_tick_body(entry, spell_id);
+        let from = match capture_sweep_turn(entry, body) {
+            Some(SweepTurn::Origin) => (0, 0),
+            Some(SweepTurn::Caster) => match self.actors.get(usize::from(caster)) {
+                Some(c) => (c.move_state.world_x, c.move_state.world_z),
+                None => return,
+            },
+            None => return,
+        };
+        let after = self.party_seat_hp();
+        for s in 0..before.len() {
+            if after[s] < before[s] {
+                self.face_seat_away_from(s as u8, from);
+            }
+        }
     }
 
     /// Whether the owed cast's outcome is its homing flight's to land: a

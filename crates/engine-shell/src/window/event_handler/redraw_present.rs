@@ -1663,7 +1663,7 @@ impl PlayWindowApp {
         }
         // `LEGAIA_DIAG_CAST_BODIES=1`: `bodies.csv`, every battle body a tick
         // (tick, seat, monster flag, drawn, triangles, raw position, radius,
-        // HP, view depth, near-reject verdict): what a frame-cost term reads of the shot beside `cam.csv`'s
+        // HP, view depth, near-reject verdict, heading, body pair): what a frame-cost term reads of the shot beside `cam.csv`'s
         // pose and `LEGAIA_DIAG_GPU_COST`'s linked polygons.
         if std::env::var_os("LEGAIA_DIAG_CAST_BODIES").is_some() {
             use std::io::Write as _;
@@ -1707,7 +1707,7 @@ impl PlayWindowApp {
                     ) as i32;
                     let _ = writeln!(
                         f,
-                        "{tick},{i},{},{},{tris},{},{},{},{},{},{view_z},{}",
+                        "{tick},{i},{},{},{tris},{},{},{},{},{},{view_z},{},{},{},{}",
                         u8::from(a.battle_monster_id.is_some()),
                         u8::from(drawn),
                         a.move_state.world_x,
@@ -1716,6 +1716,9 @@ impl PlayWindowApp {
                         a.battle.render_radius.unwrap_or(-1),
                         a.battle.hp,
                         u8::from(w.battle_body_dispatched(i, &pose)),
+                        a.battle.facing_angle,
+                        a.battle.seat.map_or(0, |s| s.0),
+                        a.battle.seat.map_or(0, |s| s.1),
                     );
                 }
             }

@@ -534,7 +534,7 @@ impl World {
         let placed_before = self.casting.module_cam.creature.is_some();
         self.draw_ozma_spray(spell_id, module_arm);
         let phase_in = self.casting.module_phase;
-        let run = self.run_cast_module_code(spell_id, module_arm);
+        let run = self.run_module_pass_code(spell_id, module_arm);
         // PROT 0920's rain routine, which the draw tick calls after the
         // module's pass while the module's budget word is set. A pass here
         // is `step` one-vsync ticks, cut short by the one that leaves its

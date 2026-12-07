@@ -510,6 +510,11 @@ pub struct CastFxState {
     /// ([`legaia_engine_cast::cast_module_camera::ArmDirection::rest_drift`]):
     /// what the rest of a handing-over pass repeats in place of the drift.
     pub module_tick_rest: Option<Option<legaia_engine_cast::cast_module_camera::CaptureDrift>>,
+    /// A clip that carries the solo byte committed during this module pass.
+    /// Retail commits behind the pass, so the bystander sweep reads every
+    /// store the arm makes; the engine commits a bumped stage inside the
+    /// pass and runs the sweep again at its end.
+    pub module_solo_commit: bool,
     /// The newest module tick's pose stores and shot when its director runs
     /// retail's drift-first order (drift, stores, shot): the rest of a
     /// handing-over pass's drift lands ahead of them, so `World::module_pass`
@@ -803,6 +808,7 @@ impl CastFxState {
             module_tick_rest: None,
             module_tick_after_drift: None,
             module_bump_commits: 0,
+            module_solo_commit: false,
             module_bump_deferred: 0,
             module_held_moves: None,
             caster_stages: None,

@@ -722,8 +722,12 @@ impl World {
             }
         }
         let ctx = &mut self.battle_ctx;
-        ctx.ambient_base =
-            grid::ambient_base_step(ctx.ambient_base, ctx.gauge_rearm_latch != 0, dt);
+        let latch = self
+            .battle
+            .ambient_latch_hold
+            .take()
+            .unwrap_or(ctx.gauge_rearm_latch);
+        ctx.ambient_base = grid::ambient_base_step(ctx.ambient_base, latch != 0, dt);
         let rgb = grid::ambient_base_rgb(ctx.ambient_base);
         // `ctx[+0x278]` is one retail byte the port carries in two places:
         // the summon band's own `summon_staging_a` (set at `0x32 -> 0x33`,
@@ -735,12 +739,12 @@ impl World {
         // same pass (`0x80050600..0x80050714`), on the same two bytes.
         self.battle.backdrop_cue = grid::backdrop_cue_step(
             self.battle.backdrop_cue,
-            ctx.gauge_rearm_latch,
+            latch,
             ctx_278,
             self.battle.stage_outdoor,
             dt,
         );
-        let skipped = grid::ambient_store_skipped(rgb, ctx.gauge_rearm_latch, ctx_278);
+        let skipped = grid::ambient_store_skipped(rgb, latch, ctx_278);
         if !skipped {
             self.battle.ambient_stored = rgb;
         }
@@ -755,7 +759,7 @@ impl World {
         // flares the frame before drew stay on screen, fading.
         self.battle.art_wash_armed = self.battle.backdrop_cue == grid::BACKDROP_CUE_FULL
             && skipped
-            && self.battle_ctx.gauge_rearm_latch == 2
+            && latch == 2
             && !Self::art_wash_probe_off();
     }
 

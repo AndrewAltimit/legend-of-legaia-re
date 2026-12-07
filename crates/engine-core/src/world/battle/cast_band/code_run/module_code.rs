@@ -496,6 +496,16 @@ impl World {
             {
                 a.battle.floor_clip = matches!(ctx.phase, 5 | 6);
             }
+            // PROT 0962's Thunder Needle raises it on arm 2, with clip `6`
+            // staged (`sh s8,0x42(v1)` at `0x801F7760`), and drops it in its
+            // `0xFF` arm (`0x801F7AAC`): Koru drives his claws into the
+            // ground and nothing of them draws below it.
+            if entry == 962
+                && body == Some(legaia_engine_cast::cast_module_camera::THUNDER_NEEDLE_BODY)
+                && let Some(a) = self.actors.get_mut(usize::from(caster_slot))
+            {
+                a.battle.floor_clip = matches!(ctx.phase, 2..=4);
+            }
             let seats = self.module_cam_seats(caster_slot, victim_slot);
             let mut st = self.module_cam_with_yaw_base();
             self.feed_capture_cam(caster_slot, victim_slot, &mut st);
