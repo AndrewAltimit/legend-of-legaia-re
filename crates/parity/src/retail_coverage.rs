@@ -28,6 +28,9 @@ use legaia_art::{ActionConstant, Character, Command, MIRACLE_ARTS};
 
 use crate::retail_compare::{StateClass, enumerate_corpus, read_retail};
 
+mod scene_lists;
+pub use scene_lists::{CensusRecord, CensusSceneParts, scene_lists};
+
 /// The battle-action state bands in which an action is on screen
 /// (`docs/subsystems/battle-action.md`, outer dispatch): the attack chain
 /// `0x14..=0x20`, the magic / item flow `0x28..=0x2E`, the summon flow
@@ -45,6 +48,9 @@ pub fn action_band(action_state: u8) -> Option<&'static str> {
         _ => None,
     }
 }
+
+/// The system flags a script's 12-bit operand can name.
+const SYSTEM_FLAGS: u16 = 0x1000;
 
 /// What a battle state shows.
 #[derive(Debug, Clone, Serialize)]
@@ -96,6 +102,12 @@ pub struct CensusState {
     /// Why a battle / menu state is not one the seed drives to, when it is not.
     pub not_seedable: Option<String>,
     pub battle: Option<CensusBattle>,
+    /// A field state's contexts the script runner steps (`+0x10 & 0x100`,
+    /// `FUN_80039B7C`), by flat MAN index: the records on screen.
+    pub running: Vec<u16>,
+    /// Every system flag the state holds raised (the `0x80085758` bank): which
+    /// records' gates stand open, and which variant of its scene it shows.
+    pub flags: Vec<u16>,
     /// Why the state did not read.
     pub error: Option<String>,
 }
@@ -156,6 +168,9 @@ pub struct CensusScene {
     pub define: u32,
     /// Each rollable row's monster ids.
     pub formations: Vec<Vec<u16>>,
+    /// The talk and beat records of partitions 1 and 2.
+    pub records: Vec<CensusRecord>,
+    pub parts: CensusSceneParts,
 }
 
 /// The disc's lists.
@@ -247,6 +262,8 @@ fn read_state(
         menu_subscreen: None,
         not_seedable: None,
         battle: None,
+        running: Vec::new(),
+        flags: Vec::new(),
         error: None,
     };
     let mut obs = match read_retail(entry, scus) {
@@ -263,6 +280,17 @@ fn read_state(
     st.game_mode = obs.game_mode;
     st.has_frame = obs.frame.is_some();
     st.menu_subscreen = obs.menu_word;
+    st.running = obs
+        .actor_facings
+        .iter()
+        .filter(|a| a.flags & 0x100 != 0)
+        .map(|a| a.flat)
+        .collect();
+    if let Some(save) = &obs.save {
+        st.flags = (0..SYSTEM_FLAGS)
+            .filter(|&f| crate::retail_compare::system_flag_held(save, f))
+            .collect();
+    }
     if let Some(Err(why)) = &obs.menu {
         st.not_seedable = Some(why.clone());
     }
@@ -396,10 +424,15 @@ fn disc_lists(
             .into_iter()
             .map(|f| f.slots.iter().map(|s| s.monster_id).collect())
             .collect();
+        let (mut triggers, fallback) = scene.field_tile_triggers(&index).unwrap_or_default();
+        triggers.extend(fallback);
+        let (records, parts) = scene_lists(&man, &triggers).unwrap_or_default();
         scenes.push(CensusScene {
             label: label.clone(),
             define,
             formations,
+            records,
+            parts,
         });
     }
     Ok(CensusDisc {

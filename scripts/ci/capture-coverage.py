@@ -16,6 +16,11 @@ retail-disc corpus state covers it:
     battle items    every item the battle window offers, attack items first
     cast modules    every slot-B cast / summon image (PROT 0903..0966)
     mode classes    every corpus class, and the pause-menu screens
+    cutscenes       every partition-2 record that stages the camera over a text
+                    or two or more actors, by the record a state is running
+    scene parts     per field scene: placements with a motion stream, tracks,
+                    palette fades, morphs, lights and tints, and how many values
+                    the corpus holds of the story flags its spawn sections read
 
 "Covered" has these tiers: `held` (a retail-disc state shows it) and `scored`
 (that state is in the committed baseline with an image score). States made on a
@@ -23,7 +28,9 @@ patched disc (`resident_patch`) never cover anything.
 
 The battle dimensions carry a third tier, `filmed`: a film of the committed sets
 (`scripts/ci/film-sets/*.txt`) plays the item, so its motion, pacing and sound
-are measured and not only one instant of it.
+are measured and not only one instant of it. The cutscenes carry it too, off
+`film-sets/cutscene.txt` (`scripts/ci/cutscene-films.py`), which also scores
+their cues.
 
 The per-state facts come from `legaia-engine retail-compare --census`
 (`crates/parity/src/retail_coverage.rs`), which reads each state's RAM with no
@@ -118,6 +125,9 @@ PLAYER_CASTS = range(0x81, 0xA1)
 FLUTE_CASTS = {0x96: 0x98, 0x97: 0x99}
 CAST_MODULES = range(903, 967)
 PHYSICAL = "physical"
+# System flag 7 stands raised in every played state, so a record it blocks
+# never spawns.
+NEVER_CLEAR = 7
 
 
 def _load_retail_compare_driver():
@@ -169,6 +179,7 @@ class Coverage:
         self.scored: dict = defaultdict(list)
         self.filmed: dict = defaultdict(list)
         self.has_films = False
+        self.film_covers = False  # a film takes an item off the worklist
         self.rank: dict = {}  # key -> sort weight (higher = more valuable)
         self.hint: dict = {}  # key -> where to capture it
 
@@ -198,7 +209,7 @@ class Coverage:
         return n, held, scored
 
     def uncovered(self):
-        keys = [k for k in self.items if not self.held[k]]
+        keys = [k for k in self.items if not self.held[k] and not (self.film_covers and self.filmed[k])]
         return sorted(keys, key=lambda k: (-self.rank[k], list(self.items).index(k)))
 
 
@@ -220,6 +231,66 @@ def read_films():
             if line:
                 name, *args = shlex.split(line)
                 yield name, ap.parse_known_args(args)[0]
+
+
+def cutscene_films():
+    """The `(scene, flat)` each film of the cutscene set opens, with its name."""
+    path = FILM_SETS / "cutscene.txt"
+    for line in path.read_text().splitlines() if path.exists() else []:
+        line = line.split("#", 1)[0].split()
+        if line:
+            yield (line[0].split("_p2_")[0], int(line[5])), line[0]
+
+
+def is_cutscene(r):
+    """A beat: a partition-2 record that stages a shot over a line or a cast,
+    and that a play can open."""
+    return (r["partition"] == 2 and r["camera"] and (r["texts"] or r["actors"] >= 2)
+            and NEVER_CLEAR not in r["blocked_by"])
+
+
+def openers(r, states):
+    """The scene's field states whose story flags let the record spawn."""
+    return [s for s in states if s["class"] == "field"
+            and not set(r["blocked_by"]) & set(s["flags"]) and set(r["needs"]) <= set(s["flags"])]
+
+
+def cutscenes(disc, retail, scored):
+    """The cutscene dimension, and the per-scene table of everything else."""
+    dim = Coverage("cutscenes (camera-staged records)")
+    dim.has_films = dim.film_covers = True
+    here = defaultdict(list)
+    for s in retail:
+        here[s["scene"]].append(s)
+    table = []
+    for sc in disc["scenes"]:
+        states, recs = here[sc["label"]], sc.get("records") or []
+        for r in recs:
+            if not is_cutscene(r):
+                continue
+            src = openers(r, states)
+            hint = f'from {src[0]["label"]}' if src else "no state's flags open it"
+            if r["tiles"]:
+                x, z = r["tiles"][len(r["tiles"]) // 2]
+                hint += f", walk-on tile ({x}, {z}) = world ({x * 128 + 64}, {z * 128 + 64})"
+            # Length on screen: what it waits, and about a second a line.
+            dim.add((sc["label"], r["flat"]),
+                    f'{sc["label"]} P2[{r["index"]}]: {r["texts"]} lines, {r["camera"]} shots, {r["actors"]} actors'
+                    + (f', to {"/".join(r["changes"])}' if r["changes"] else ""),
+                    rank=r["waits"] + 60 * r["texts"], hint=hint)
+        p = sc.get("parts")
+        if p:
+            flags = p["entry_flags"]
+            table.append({
+                "scene": sc["label"], "stills": len(states), "scored": sum(scored(s["label"]) for s in states),
+                "parts": p, "variants": len({tuple(f in set(s["flags"]) for f in flags) for s in states}),
+            })
+    for s in retail:
+        for flat in s.get("running") or []:
+            dim.cover((s["scene"], flat), s["label"], scored(s["label"]))
+    for key, name in cutscene_films():
+        dim.cover(key, None, False, film=name)
+    return dim, table
 
 
 def build(census: dict, baseline: dict) -> dict:
@@ -412,7 +483,9 @@ def build(census: dict, baseline: dict) -> dict:
     for d in (ea, es, pc, pa, ps, it, cm):
         d.has_films = True
 
-    return {"dims": dims, "unread_films": unread, "retail_states": len(retail), "states": len(census["states"])}
+    dims["cutscenes"], table = cutscenes(disc, retail, scored)
+
+    return {"scene_parts": table, "dims": dims, "unread_films": unread, "retail_states": len(retail), "states": len(census["states"])}
 
 
 def render(result: dict, worklist_rows: int) -> str:
@@ -429,7 +502,7 @@ def render(result: dict, worklist_rows: int) -> str:
                    else f"| {d.name} | 0 | - | - | - |")
     if result["unread_films"]:
         out += ["", "Films whose state the census holds no battle for: " + ", ".join(result["unread_films"])]
-    for key in ("enemy_attacks", "monsters", "enemy_spells", "scene_walk", "cast_modules",
+    for key in ("cutscenes", "enemy_attacks", "monsters", "enemy_spells", "scene_walk", "cast_modules",
                 "player_casts", "party_arts", "battle_items", "party_strikes", "menu_screens", "battle_surfaces", "mode_classes"):
         d = dims[key]
         un = d.uncovered()
@@ -448,6 +521,15 @@ def render(result: dict, worklist_rows: int) -> str:
         un = d.unfilmed()
         out += ["", f"## No film: {d.name} ({len(un)})", ""]
         out += [f"- {d.items[k]}" + ("" if d.held[k] else " [no still either]") for k in un] or ["none"]
+    out += ["", "## Scene parts", "",
+            "`Variants` is how many settings of the spawn sections' story flags the corpus holds.", "",
+            "| Scene | Stills | Scored | Placements | Moving | Tracks | CLUT | Morphs | Lights | Tints | Entry flags | Variants |",
+            "|" + "---|" * 12]
+    for t in result["scene_parts"]:
+        p = t["parts"]
+        out.append(f'| {t["scene"]} | {t["stills"]} | {t["scored"]} | {p["placements"]} | {len(p["moving"])} '
+                   f'| {len(p["tracks"])} | {p["clut_fx"]} | {p["morphs"]} | {p["lights"]} | {p["tints"]} '
+                   f'| {len(p["entry_flags"])} | {t["variants"]} |')
     out += ["", "## Held items and their states", ""]
     for d in dims.values():
         held = [k for k in d.items if d.held[k]]
