@@ -88,6 +88,8 @@ features = [
 ]
 
 [dev-dependencies]
+# The randomizer's element part is set on the world by the fight that tests it.
+legaia-engine-run-rules.workspace = true
 # The party pass the page runs in the party module (`legaia-web-party`): the
 # party page test runs it as the page does, between the two pack loads.
 legaia-engine-session = { workspace = true, features = ["party-override"] }

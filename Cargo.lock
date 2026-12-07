@@ -3472,6 +3472,7 @@ dependencies = [
  "legaia-engine-mode",
  "legaia-engine-modes",
  "legaia-engine-netplay",
+ "legaia-engine-run-rules",
  "legaia-engine-save-state",
  "legaia-engine-scene",
  "legaia-engine-scene-host",

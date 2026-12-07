@@ -22,6 +22,7 @@ mod dev_menu_equip_ladder;
 mod door_entry_vram_page;
 mod dream_mother_light_page_prims;
 mod dream_yaw_part_page_ladder;
+mod element_rule_page;
 mod expansion_map_over_scene;
 mod expansion_map_page;
 mod expansion_party_page;
