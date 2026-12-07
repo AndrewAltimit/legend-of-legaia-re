@@ -38,6 +38,40 @@ pub struct SetupInput {
     pub reset: bool,
 }
 
+/// A direction held down on the rules screen: past [`Self::DELAY`] ticks it
+/// steps again every [`Self::EVERY`], and past [`Self::FAST`] every tick, so
+/// a value with fifty notches (*Magic growth*) takes two seconds, not fifty
+/// presses.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HeldRepeat {
+    dir: [bool; 4],
+    ticks: u32,
+}
+
+impl HeldRepeat {
+    /// Ticks a direction is held before it repeats.
+    pub const DELAY: u32 = 24;
+    /// Ticks between two repeats.
+    pub const EVERY: u32 = 4;
+    /// Ticks held until it repeats on every one.
+    pub const FAST: u32 = 90;
+
+    /// One tick with the directions `[up, down, left, right]` held; whether
+    /// this tick repeats them.
+    fn tick(&mut self, held: [bool; 4]) -> bool {
+        if held != self.dir || !held.contains(&true) {
+            *self = Self {
+                dir: held,
+                ticks: 0,
+            };
+            return false;
+        }
+        self.ticks += 1;
+        self.ticks >= Self::FAST
+            || (self.ticks >= Self::DELAY && (self.ticks - Self::DELAY).is_multiple_of(Self::EVERY))
+    }
+}
+
 /// What a step of the screen came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SetupOutcome {
@@ -145,15 +179,6 @@ impl NgSource {
             self.label.clone()
         } else {
             self.lead.clone()
-        }
-    }
-
-    /// The source as the save list names it: where it is and its lead.
-    pub fn full(&self) -> String {
-        if self.lead.is_empty() {
-            self.label.clone()
-        } else {
-            format!("{}  {}", self.label, self.lead)
         }
     }
 }
@@ -333,6 +358,8 @@ pub struct RulesSetup {
     /// record any save on the cards (or the session) holds.
     pub boss_rush_stages: Vec<(String, u8)>,
     pub boss_rush_record: BossRushRecord,
+    /// The direction held ([`Self::step_held`]).
+    pub repeat: HeldRepeat,
 }
 
 const SEED_WORDS: &[&str] = &[
@@ -379,6 +406,7 @@ impl RulesSetup {
             custom_memo: None,
             boss_rush_stages: Vec::new(),
             boss_rush_record: BossRushRecord::default(),
+            repeat: HeldRepeat::default(),
         };
         s.cursors[0] = s
             .row_list()
@@ -536,11 +564,16 @@ impl RulesSetup {
         row != SetupRow::Start && self.row_enabled(row)
     }
 
-    /// The save list's rows as `(label, value)`: *Off*, then each source
-    /// with its place and play time.
+    /// The save list's rows as `(label, value)`: *Off*, then each source's
+    /// leader with its place and play time. Which card it is on is the help
+    /// window's ([`Self::help`]): both do not fit a row.
     pub fn source_rows(&self) -> Vec<(String, String)> {
         std::iter::once(("Off".to_string(), "A fresh game".to_string()))
-            .chain(self.ng_sources.iter().map(|s| (s.full(), s.detail.clone())))
+            .chain(
+                self.ng_sources
+                    .iter()
+                    .map(|s| (s.short(), s.detail.clone())),
+            )
             .collect()
     }
 
@@ -608,13 +641,11 @@ impl RulesSetup {
                 return "Start a fresh game, with nothing carried.".into();
             }
             Some(SetupOverlay::Sources { cursor }) => {
-                let cycle = self
+                let (at, cycle) = self
                     .ng_sources
                     .get(cursor - 1)
-                    .map_or(1, |s| s.cycle.saturating_add(1));
-                return format!(
-                    "Starts New Game+ cycle {cycle} from this save: foes grow with the cycle."
-                );
+                    .map_or(("", 1), |s| (s.label.as_str(), s.cycle.saturating_add(1)));
+                return format!("{at}: starts New Game+ cycle {cycle}. Foes grow with the cycle.");
             }
             Some(SetupOverlay::Confirm { .. }) => {
                 return "These rules hold for the whole run and ride its saves.".into();
@@ -648,16 +679,9 @@ impl RulesSetup {
                 None => "Replay a save's party; foes scale up. Confirm lists the saves.".into(),
                 Some(n) => {
                     let from = self.ng_source.and_then(|i| self.ng_sources.get(i));
-                    let at = from.map_or_else(String::new, |s| {
-                        if s.detail.is_empty() {
-                            format!(" from {}", s.label)
-                        } else {
-                            format!(" from {} ({})", s.label, s.detail)
-                        }
-                    });
+                    let at = from.map_or_else(String::new, |s| format!(" from {}", s.label));
                     format!(
-                        "Cycle {}{at}: foes grow with the cycle and your levels. Confirm lists \
-                         the saves.",
+                        "Cycle {}{at}: foes grow with the cycle and your levels.",
                         n.cycle
                     )
                 }
@@ -917,6 +941,46 @@ impl RulesSetup {
     }
 
     /// One frame of input.
+    /// [`Self::step`] on this tick's presses, with a direction in `held`
+    /// repeating while it is down ([`HeldRepeat`]). Left and Right repeat
+    /// only where they walk a range ([`Self::row_walks`]): a switch or a
+    /// preset takes one press a change.
+    pub fn step_held(&mut self, mut input: SetupInput, held: SetupInput) -> SetupOutcome {
+        let dirs = [held.up, held.down, held.left, held.right];
+        if self.repeat.tick(dirs) && input == SetupInput::default() {
+            input.up = held.up;
+            input.down = held.down;
+            let on_rows = self.seed_editor.is_none() && self.overlay.is_none();
+            if !on_rows || self.row_walks(self.selected(), if held.left { -1 } else { 1 }) {
+                input.left = held.left;
+                input.right = held.right;
+            }
+        }
+        self.step(input)
+    }
+
+    /// Whether a held `dir` may walk `row`'s value on: the scales, amounts
+    /// and counts, and the flat catch chance up to its ends (past them it is
+    /// *each Seru's own* again, a choice of its own).
+    fn row_walks(&self, row: SetupRow, dir: i8) -> bool {
+        match row {
+            SetupRow::Knob(i) => i < Knobs::BOUNDS.len(),
+            SetupRow::Party(PartyRow::CatchPct) => match self.rules.party.seru_catch_pct {
+                None => false,
+                Some(p) => {
+                    if dir < 0 {
+                        p > 0
+                    } else {
+                        p < 100
+                    }
+                }
+            },
+            SetupRow::Party(_) => true,
+            SetupRow::Head(r) => r != StartRow::AllWarps,
+            _ => false,
+        }
+    }
+
     pub fn step(&mut self, input: SetupInput) -> SetupOutcome {
         if let Some(e) = self.seed_editor.as_mut() {
             if let Some(take) = e.step(input) {
@@ -1156,6 +1220,43 @@ mod tests {
         press(&mut s, |i| i.tab_next = true);
         assert_eq!(s.tab, SetupTab::Run);
         assert_eq!(s.selected(), SetupRow::Ironman, "the run tab kept its row");
+    }
+
+    #[test]
+    fn a_held_direction_walks_a_value_and_leaves_a_switch_alone() {
+        let right = SetupInput {
+            right: true,
+            ..SetupInput::default()
+        };
+        // Press, then hold for `ticks`.
+        let hold = |s: &mut RulesSetup, ticks: u32| {
+            s.step_held(right, right);
+            for _ in 0..ticks {
+                s.step_held(SetupInput::default(), right);
+            }
+            s.step_held(SetupInput::default(), SetupInput::default());
+        };
+        let mut s = RulesSetup::new(Vec::new(), 1);
+        go_to(
+            &mut s,
+            SetupTab::Party,
+            SetupRow::Party(PartyRow::MagicGrowth),
+        );
+        hold(&mut s, HeldRepeat::DELAY - 1);
+        assert_eq!(s.rules.party.magic_growth_permille, 1050, "one press");
+        hold(&mut s, 180);
+        assert_eq!(
+            s.rules.party.magic_growth_permille,
+            PartyRules::MAGIC_GROWTH_BOUNDS.1
+        );
+        go_to(&mut s, SetupTab::Party, SetupRow::Party(PartyRow::CatchPct));
+        hold(&mut s, 300);
+        assert_eq!(s.rules.party.seru_catch_pct, Some(100), "stops at the end");
+        hold(&mut s, 300);
+        assert_eq!(s.rules.party.seru_catch_pct, None, "its own is a stop too");
+        go_to(&mut s, SetupTab::Start, SetupRow::Head(StartRow::AllWarps));
+        hold(&mut s, 101);
+        assert!(s.rules.start.all_warps, "a switch flips once");
     }
 
     #[test]

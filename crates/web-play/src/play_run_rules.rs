@@ -39,15 +39,16 @@ impl LegaiaRuntime {
         true
     }
 
-    /// Step the rules screen on an edge-triggered pad word. `""` while it
+    /// Step the rules screen on an edge-triggered pad word and the held one
+    /// (a held direction repeats). `""` while it
     /// runs, `"back"` when the player backed out (the page reopens the
     /// title), `"start"` when the run is staged: the page then calls
     /// [`Self::play_new_game`], which starts it (story or Boss Rush).
-    pub fn play_run_rules_step(&mut self, edge: u16) -> String {
+    pub fn play_run_rules_step(&mut self, edge: u16, held: u16) -> String {
         let Some(session) = self.scene_host.session_mut() else {
             return String::new();
         };
-        match step_run_rules_screen(&mut session.host.world, edge) {
+        match step_run_rules_screen(&mut session.host.world, edge, held) {
             RunRulesStep::Running => String::new(),
             RunRulesStep::Cancelled => "back".to_string(),
             RunRulesStep::Start { rules, source } => {

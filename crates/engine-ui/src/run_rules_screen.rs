@@ -494,13 +494,19 @@ fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> Menu
     c
 }
 
-/// The list window over the rows: its title, its facts, then its choices
-/// with the hand on the cursor's, scrolling past the window.
-/// The most facts a choice window lists; more are summed up on one line.
-const LIST_FACTS_MAX: usize = 5;
+/// The fact rows a choice window has; past them the facts go two to a row.
+const FACT_ROWS: usize = 5;
+/// The most facts a choice window lists; more are summed up in the last
+/// cell.
+const LIST_FACTS_MAX: usize = 2 * FACT_ROWS;
 /// A choice window's width (the confirm): sized to its content, centred
 /// over the rows.
 const CHOICE_W: i32 = 232;
+
+/// How many facts share a row of a choice window.
+fn fact_columns(l: &ListWindowView<'_>) -> usize {
+    if l.facts.len() > FACT_ROWS { 2 } else { 1 }
+}
 
 /// The list window's frame: a list with many rows (the save list) takes the
 /// fixed list frame and scrolls; a choice window (two or three choices
@@ -510,7 +516,15 @@ pub fn list_window_frame(l: &ListWindowView<'_>) -> (i32, i32, i32, i32) {
     if l.rows.len() > 3 {
         return MENU_LIST_FRAME;
     }
-    let facts = l.facts.len().min(LIST_FACTS_MAX) as i32;
+    let columns = fact_columns(l);
+    let facts = l.facts.len().min(LIST_FACTS_MAX).div_ceil(columns) as i32;
+    // Two columns of facts, or rows with a value of their own (the save
+    // list's place and time), take the list frame's width.
+    let w = if columns > 1 || l.rows.iter().any(|r| !r.value.is_empty()) {
+        MENU_LIST_FRAME.2
+    } else {
+        CHOICE_W
+    };
     let h = INSET_Y
         + MENU_LINE
         + 4
@@ -520,9 +534,11 @@ pub fn list_window_frame(l: &ListWindowView<'_>) -> (i32, i32, i32, i32) {
         + INSET_Y
         + 2;
     let (mx, my, mw, mh) = MENU_MAIN_FRAME;
-    (mx + (mw - CHOICE_W) / 2, my + (mh - h) / 2, CHOICE_W, h)
+    (mx + (mw - w) / 2, my + (mh - h) / 2, w, h)
 }
 
+/// The list window over the rows: its title, its facts, then its choices
+/// with the hand on the cursor's, scrolling past the window.
 fn compose_list(c: &mut MenuCanvas, l: &ListWindowView<'_>) {
     let white = crate::MENU_TEXT_WHITE;
     let gold = crate::MENU_TEXT_GOLD;
@@ -531,8 +547,7 @@ fn compose_list(c: &mut MenuCanvas, l: &ListWindowView<'_>) {
     c.cover(frame);
     c.windows.push(frame);
     let x = fx + INSET + 18;
-    let compact = frame != MENU_LIST_FRAME;
-    let value_x = if compact { x + 92 } else { x + 128 };
+    let value_x = x + 92;
     let value_w = fx + fw - INSET - value_x - 6;
     c.label(
         l.title,
@@ -550,15 +565,36 @@ fn compose_list(c: &mut MenuCanvas, l: &ListWindowView<'_>) {
     } else {
         l.facts.len()
     };
-    for (label, value) in l.facts.iter().take(shown_facts) {
-        c.label(label.clone(), x, y, value_x - x - 4, white, Align::Left);
-        c.label(value.clone(), value_x, y, value_w, gold, Align::Left);
-        y += MENU_LINE;
-    }
-    if over {
-        let more = l.facts.len() - shown_facts;
-        c.label(format!("+{more} more"), x, y, fw - 44, white, Align::Left);
-        y += MENU_LINE;
+    if fact_columns(l) == 1 {
+        for (label, value) in l.facts {
+            c.label(label.clone(), x, y, value_x - x - 4, white, Align::Left);
+            c.label(value.clone(), value_x, y, value_w, gold, Align::Left);
+            y += MENU_LINE;
+        }
+    } else {
+        // Down the left column, then the right; a cell's value sits on its
+        // right edge.
+        let left = fx + INSET + 4;
+        let pitch = (fx + fw - INSET - 4 - left) / 2;
+        let cell_w = pitch - 8;
+        let rows = l.facts.len().min(LIST_FACTS_MAX).div_ceil(2);
+        let cell = |i: usize| {
+            (
+                left + (i / rows) as i32 * (pitch + 4),
+                y + (i % rows) as i32 * MENU_LINE,
+            )
+        };
+        for (i, (label, value)) in l.facts.iter().take(shown_facts).enumerate() {
+            let (cx, cy) = cell(i);
+            c.label(label.clone(), cx, cy, cell_w, white, Align::Left);
+            c.label(value.clone(), cx + cell_w, cy, cell_w, gold, Align::Right);
+        }
+        if over {
+            let more = l.facts.len() - shown_facts;
+            let (cx, cy) = cell(shown_facts);
+            c.label(format!("+{more} more"), cx, cy, cell_w, white, Align::Left);
+        }
+        y += rows as i32 * MENU_LINE;
     }
     if !l.facts.is_empty() {
         y += 4;
@@ -1040,7 +1076,7 @@ mod tests {
     fn the_confirm_is_sized_to_its_content_and_centred() {
         let rows = menu_rows(3);
         let choices = [RulesMenuRow::action("Begin"), RulesMenuRow::action("Back")];
-        for n in [1usize, 5, 9] {
+        for n in [1usize, 5, 9, 14] {
             let facts: Vec<(String, String)> = (0..n)
                 .map(|i| (format!("Rule {i}"), "On".to_string()))
                 .collect();
@@ -1064,7 +1100,16 @@ mod tests {
                 let lab = c.labels.iter().find(|x| x.text == t).unwrap();
                 assert!(inside(lab, f), "{t} inside with {n} facts");
             }
-            assert_eq!(c.labels.iter().any(|x| x.text == "+5 more"), n == 9);
+            assert_eq!(c.labels.iter().any(|x| x.text == "+5 more"), n == 14);
+            // Every fact listed is inside the window, above the choices.
+            let begin = c.labels.iter().find(|x| x.text == "Begin").unwrap().y;
+            let listed: Vec<_> = c
+                .labels
+                .iter()
+                .filter(|x| x.text.starts_with("Rule ") && !rows.iter().any(|r| r.label == x.text))
+                .collect();
+            assert_eq!(listed.len(), if n == 14 { 9 } else { n });
+            assert!(listed.iter().all(|x| inside(x, f) && x.y < begin));
         }
     }
 }

@@ -111,6 +111,8 @@ impl PlayWindowApp {
             let key = |b| {
                 self.mapping
                     .prompt_label(b, self.last_pad)
+            // Last, so its clock runs on behind the rules.
+            && self.session.host.world.run_rules.setup.is_none()
                     .unwrap_or_else(|| "-".into())
             };
             startup_line = match self.last_pad {

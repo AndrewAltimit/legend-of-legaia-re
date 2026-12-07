@@ -2807,9 +2807,18 @@ div.play-vis-head { cursor: default; }
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       e.preventDefault();
+      titleHeld.add(e.code);
+      /* The rules screen repeats a held direction itself, on the values a
+       * hold may walk; the browser's own repeat would flip its switches. */
+      if (e.repeat && handoff === 'rules') return;
       pulse.add(e.code);
     };
+    const titleHeld = new Set();
+    const onKeyUp = (e) => { titleHeld.delete(e.code); };
+    const onBlur = () => { titleHeld.clear(); };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     canvas.focus();
     let torn = false;
     /* The rules screen's seed text box: an HTML input laid over the seed
@@ -2941,6 +2950,8 @@ div.play-vis-head { cursor: default; }
       wrapEl.classList.remove('pad-band');
       wrapEl.removeEventListener('pointerdown', onRulesTap);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
       ctx.clearRect(0, 0, menuCanvas.width, menuCanvas.height);
       if (cancelBootTitle === cancelThis) cancelBootTitle = null;
     };
@@ -2990,7 +3001,6 @@ div.play-vis-head { cursor: default; }
      * finishes with 'loaded' and the engine lands it (`play_resume_save`). */
     let handoff = '';
     let loaded = false;
-    const titleHeld = new Set();
     /* Ticks this display frame runs, from the engine's one frame stepper
      * (`play_drain_sim_steps`, the `SimStepper` the in-game loop and the
      * native window drain): at most four, and none on a frame that carried
@@ -3099,7 +3109,7 @@ div.play-vis-head { cursor: default; }
          * 'start' stages the run; `play_new_game` then starts it. */
         let step = '';
         for (let i = 0; i < ticks && !step; i++) {
-          try { step = runtime.play_run_rules_step(i === 0 ? edge : 0); } catch (e) { return finish('new_game'); }
+          try { step = runtime.play_run_rules_step(i === 0 ? edge : 0, padMaskOf(titleHeld)); } catch (e) { return finish('new_game'); }
         }
         /* Taps and the Begin / Back buttons, queued by their handlers. */
         while (!step && rulesTaps.length) {

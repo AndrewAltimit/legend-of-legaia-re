@@ -420,11 +420,23 @@ impl PlayWindowApp {
                         // `play_run_rules_open`); its retail rules with the
                         // cursor on Start make one confirm the original New
                         // Game.
+                        // The suggested seed comes off the clock, as the
+                        // page's does: the frame count is the same at every
+                        // title, and dealt every player one seed. A scripted
+                        // run keeps a fixed one.
+                        let entropy = if self.scripted_run() {
+                            0x5EED
+                        } else {
+                            std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map_or(0, |d| d.as_millis() as u64)
+                                ^ 0x5EED
+                        };
                         let ports = [self.port1_card.as_ref(), self.card.as_ref()];
                         legaia_engine_session::run_rules::open_run_rules_screen(
                             &mut self.session.host.world,
                             ports,
-                            self.session.frames ^ 0x5EED,
+                            entropy,
                         );
                         self.boot_ui = BootUiState::RunRules;
                     }
@@ -487,7 +499,7 @@ impl PlayWindowApp {
             }
             BootUiState::RunRules => {
                 use legaia_engine_session::run_rules::{RunRulesStep, step_run_rules_screen};
-                match step_run_rules_screen(&mut self.session.host.world, raw_pressed) {
+                match step_run_rules_screen(&mut self.session.host.world, raw_pressed, self.pad) {
                     RunRulesStep::Running => {}
                     RunRulesStep::Cancelled => self.reopen_title(),
                     RunRulesStep::Start { rules, source } => {

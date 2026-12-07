@@ -181,15 +181,16 @@ pub fn run_rules_screen_open(world: &legaia_engine_core::world::World) -> bool {
 }
 
 /// Step the rules screen one frame on `edge`, the frame's just-pressed pad
-/// bits. A finished screen (started or backed out) is closed.
+/// bits, and `held`, the ones down (a held direction repeats). A finished screen (started or backed out) is closed.
 pub fn step_run_rules_screen(
     world: &mut legaia_engine_core::world::World,
     edge: u16,
+    held: u16,
 ) -> RunRulesStep {
     let Some(seat) = world.run_rules.setup.as_mut() else {
         return RunRulesStep::Running;
     };
-    let step = match seat.setup.step(setup_input(edge)) {
+    let step = match seat.setup.step_held(setup_input(edge), setup_input(held)) {
         SetupOutcome::Open => return RunRulesStep::Running,
         SetupOutcome::Cancelled => RunRulesStep::Cancelled,
         SetupOutcome::Start { rules, ng_source } => RunRulesStep::Start {
