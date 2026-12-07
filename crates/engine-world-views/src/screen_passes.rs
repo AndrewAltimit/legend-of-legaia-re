@@ -571,7 +571,7 @@ pub fn cast_ribbon_prims_drawn(
 /// The shared projection's depth (`psx_camera::psx_projection`:
 /// `z/w = a + b/w`) at battle view depth `w`, where the battle units draw
 /// `SZ` as the clip `w`.
-fn ribbon_link_depth(w: f32) -> f32 {
+pub fn ribbon_link_depth(w: f32) -> f32 {
     use legaia_engine_camera::projection::{PSX_NEAR, SCENE_FAR};
     let a = SCENE_FAR / (SCENE_FAR - PSX_NEAR);
     let b = -PSX_NEAR * SCENE_FAR / (SCENE_FAR - PSX_NEAR);

@@ -2502,6 +2502,8 @@ impl World {
         // REF: FUN_800480D8
         self.battle.arts_banner_drawn_level = Some(self.battle_ctx.arts_banner_level);
         self.tick_arts_banner(self.battle.anim_pass_vsyncs);
+        // ... and Slippery's rain behind it (`jal 0x801F7B88` at `0x800481A0`).
+        self.run_due_module_rain();
         // The draw: every drawn body's pair from the pose the pass left, for
         // the next pass's SM and camera to read - a seat the root-motion pass
         // has not seeded yet included; a body the frame does not draw keeps

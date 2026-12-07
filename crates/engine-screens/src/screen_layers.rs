@@ -255,9 +255,10 @@ pub fn compose_screen_prims(
     // that bucket and so runs before the scene in retail; a host whose target
     // keeps its frames adds it (`World::cast_armed_wash_prim`).
     under.extend(world.cast_wash_prims());
-    // PROT 0920's Deadly Rain streaks (additive, depth-sorted in retail).
+    // PROT 0920's Deadly Rain streaks, additive at their own links.
     under.extend(legaia_render_kernels::cast_rain::rain_line_prims(
         world.module_rain_lines(),
+        legaia_engine_world_views::screen_passes::ribbon_link_depth,
     ));
     // PROT 0910's Swordie packets: the opaque split panels (entry `3`) and
     // the slash streak over them (entry `2`), both under the HUD text.

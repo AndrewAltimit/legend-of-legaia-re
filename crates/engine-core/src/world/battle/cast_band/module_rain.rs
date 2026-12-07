@@ -3,6 +3,7 @@
 //! non-zero, and the streaks both hosts draw.
 
 use super::*;
+use legaia_engine_battle_loop::cast_fx_state::RainCall;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_render_kernels::cast_rain::{RainCamera, RainLine};
 
@@ -28,14 +29,6 @@ impl World {
             .summon_actor_slot
             .and_then(|s| self.actors.get(usize::from(s)))
             .map_or(0, |a| a.battle.facing_angle & 0xFFF);
-        let pose = self.battle_cam_pose();
-        let i = |v: f32| v.round() as i32;
-        let cam = RainCamera::battle(
-            i(pose.pitch) as i16,
-            i(pose.yaw) as i16,
-            pose.tr.map(i),
-            pose.focus.map(i),
-        );
         // The call's rate is the frame step `*(0x1F800393)` the routine reads
         // (`lbu` of `0x1F800393` scaling the drift and the `r << 6` drop), and
         // its spawn rolls are one per free record per call: a frame of `step`
@@ -61,6 +54,38 @@ impl World {
             return;
         }
         let rate = self.battle_frame_step().max(1);
+        self.casting.module_rain_due = Some(RainCall { rate, facing });
+        // On retail's cadence the call waits for its place in the pass, the
+        // draw tick (`World::run_due_module_rain`).
+        if !self.toggles.battle_sm_frame_cadence {
+            self.run_due_module_rain();
+        }
+    }
+
+    /// The rain call the pass owes, made where retail's is: in the battle
+    /// draw tick behind the Arts banner (`jal 0x801F7B88` at `0x800481A0`),
+    /// past the whole of the module's pass. Its thousand-odd `rand()` words
+    /// follow the hit's two on arm 9's leaving pass (a `--rand-callers`
+    /// recording of `0x92` reads `0x801DD114`, `0x801DD268`, then the rain's);
+    /// made ahead of the band's roll it dealt the hit other words, and every
+    /// later drop with them.
+    ///
+    /// REF: FUN_800480D8, FUN_801F7B88
+    pub(in crate::world) fn run_due_module_rain(&mut self) {
+        let Some(RainCall { rate, facing }) = self.casting.module_rain_due.take() else {
+            return;
+        };
+        // The view is this pass's, the camera tick behind it: read at the
+        // module's pass it stood a pass back, and a panning arm (`0x92`'s arm
+        // 7, TR x `-8` a vsync) drew every streak a few pixels along.
+        let pose = self.battle_cam_pose();
+        let i = |v: f32| v.round() as i32;
+        let cam = RainCamera::battle(
+            i(pose.pitch) as i16,
+            i(pose.yaw) as i16,
+            pose.tr.map(i),
+            pose.focus.map(i),
+        );
         let mut rain = std::mem::take(&mut self.casting.module_rain);
         rain.frame = rain
             .drops

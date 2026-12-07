@@ -348,6 +348,8 @@ pub struct CastFxState {
     /// here from the part tick for the module's next tick, and the module
     /// ticks phase 5 has waited on the part's release.
     pub module_gizam_calls: Vec<u8>,
+    /// The rain call this pass's draw tick owes ([`RainCall`]).
+    pub module_rain_due: Option<RainCall>,
     /// The seats PROT 0966's stager sweeps hit on their caller's frame, kept
     /// for the module's next tick to report (the popups and cues come up a
     /// battle frame behind the HP write, as retail's do).
@@ -663,6 +665,16 @@ pub struct ModuleRain {
 /// PROT 0911 (Orb)'s words: the opening star swarm's per-star offsets
 /// (`0x801F8560`, eight bytes a star) and the creature seat arm 5's pass
 /// wrote, held for the tick its cut lands on. Module-image words in retail,
+/// One owed call of PROT 0920's rain routine, with what it reads as the
+/// module's pass leaves it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RainCall {
+    /// The frame step `*(0x1F800393)`.
+    pub rate: u8,
+    /// The creature's heading.
+    pub facing: u16,
+}
+
 /// so a fresh cast starts them empty.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ModuleOrb {
@@ -767,6 +779,7 @@ impl CastFxState {
             module_esm_hits: Vec::new(),
             module_gizam_waited: 0,
             module_barra_scroll: (0, 0),
+            module_rain_due: None,
             dark_typhoon_swirl: (0, 0),
             dark_typhoon_marks: [(0, 0); 4],
             module_running_entry: None,
