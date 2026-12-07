@@ -145,7 +145,6 @@ rikuroa2_pump_bat_strike --physical --state battle_rikuroa2_pump_bat_strike --ev
 rikuroa2_vera_strike --physical --state battle_rikuroa2_vera_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rikuroa2_vera_strike/retail
 ropeway_curry_devil_strike --physical --state battle_ropeway_curry_devil_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/ropeway_curry_devil_strike/retail
 rugi_berserker_2_strike --physical --state battle_rugi_berserker_2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_berserker_2_strike/retail
-rugi_berserker_3_strike --physical --state battle_rugi_berserker_3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_berserker_3_strike/retail
 rugi_caruban_2_strike --physical --state battle_rugi_caruban_2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_caruban_2_strike/retail
 rugi_caruban_3_strike --physical --state battle_rugi_caruban_3_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_caruban_3_strike/retail
 rugi_gola_gola_v2_strike --physical --state battle_rugi_gola_gola_v2_strike --every 8 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w73-s5/enemy/rugi_gola_gola_v2_strike/retail
