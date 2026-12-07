@@ -1064,6 +1064,12 @@ window `[01 46]` and its close `[0A 44][04 46]`; the Throw Out confirm's
 `0x19` close every window in phase 0 and start the card screen only once the
 latch drops (`0x801DAE94..0x801DAEA8`).
 
+The Door of Wind screen `0x0C` waits twice. Phase 0 closes the tab and the
+item list (`0x801E4CC4`, `[05][06 13][06 17]`); phase 1 opens window 11
+(`0x801E4CD4`) once the latch reads zero (`0x801D8C04`). A cancel closes
+window 11 on the press (`0x801E4CDC`), and phase 5 requests the Use list once
+that motion is over (`0x801D8D44..0x801D8D58`).
+
 The phase-0 program of each sub-screen, read off the `a0` each handler
 materialises ahead of its `jal 0x801D6628`:
 
@@ -1078,7 +1084,7 @@ materialises ahead of its `jal 0x801D6628`:
 | `0x09` | `0x801E4C30` | `0x14` | `0x801E4DC8` |
 | `0x0A` | `0x801E4C48` | `0x15` | `0x801E4DEC` |
 | `0x0B` | `0x801E4CBC` | `0x17` | `0x801E4E08` |
-| `0x0C` | `0x801E4CD4` | `0x18` / `0x19` | `0x801E4E28` / `0x801E4E30` |
+| `0x0C` | `0x801E4CC4` | `0x18` / `0x19` | `0x801E4E28` / `0x801E4E30` |
 | `0x0D` | `0x801E4CE4` | `0x20` | `0x801E4F18` |
 
 **Port.** `MenuWidgetState::step_motion` is the motion pass and keeps the
@@ -1551,7 +1557,8 @@ consumes one `0x88` (`FUN_80042310(0x88, 1)`, `801d8b20`) and exits the menu:
 
 **Door of Wind `FUN_801D8B90`** (sub-screen 0xC, class `0x81`). Phase 0 parks
 the kernel and saves the Use-list scroll (`_DAT_8007BB98/90 ->
-DAT_801EF070/74`, `801d8bd8..801d8bf8`); phase 1 zeroes the scroll and opens
+DAT_801EF070/74`, `801d8bd8..801d8bf8`) and closes the tab and the item list;
+phase 1 waits for them to leave, zeroes the scroll and opens
 **window 11**, the destination list (same rect as list 15, content id
 `0x19`); phase 2 re-arms the kernel; phase 3 on a pick reads the 6-byte
 quick-travel record `0x80073A98 + slot*6` (`legaia_game_tables::worldmap_menu`) and

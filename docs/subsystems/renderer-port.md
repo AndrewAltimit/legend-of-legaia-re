@@ -1840,6 +1840,16 @@ its rect overlaps, and a draw inside it its own. Left off the shop's window
 list, the toast's pieces inside the party window rode the left column and
 the rest the right, the toast in two halves.
 
+The pause menu's windows over a screen are modal too
+(`pause_menu::is_modal_window`): the Door of Light and Incense confirms and
+the spell-level and art-learned notices. A modal window stands about the
+frame's centre and the columns under it hold still. No rect tells its draws
+from the fill tiles of the window under it, so the composition names them
+(`PauseMenuDraws::modal`, `Measure::modals`), and the text under it is cut
+where the layout puts the window (`occlude_placed`). The Door of Wind's list
+closes the Items tab; the layout still measures the screen with it
+(`WindowRole::Reserved`), so the screen keeps its scale.
+
 A cursor a window's renderer draws past the window's frame belongs to that
 window wherever its bob takes it (`WindowElement::reach`). The Status pager's
 triangles stand beside "Condition" (`FUN_801D30A4`: kinds 2 / 3 at `WX-0x10`

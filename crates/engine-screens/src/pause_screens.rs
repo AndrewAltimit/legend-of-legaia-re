@@ -169,7 +169,7 @@ pub fn save_refusal_draws(ctx: &PauseMenuCtx<'_>, message: &str) -> PauseMenuDra
             .map(|rects| ui::save_refusal_panel_draws_for(rects, ctx.origin, ctx.scale))
             .unwrap_or_default(),
         texts: ui::save_refusal_text_draws_for(ctx.font, message, ctx.origin, ctx.scale),
-        hands: Vec::new(),
+        ..Default::default()
     }
 }
 

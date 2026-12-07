@@ -169,20 +169,23 @@ impl PlayWindowApp {
         w: u32,
         h: u32,
     ) -> Vec<legaia_engine_ui::ui_layout::WindowElement> {
-        let (pending, closing) = match &self.boot_ui {
+        use legaia_engine_menu_runtime::field_menu_dispatch as dispatch;
+        let (parked, closing) = match &self.boot_ui {
             BootUiState::FieldMenu { sub } => {
-                legaia_engine_menu_runtime::field_menu_dispatch::pause_screen_carry(
-                    &self.session.host.world,
-                    self.session.field_menu.as_ref(),
-                    sub.as_ref(),
+                let world = &self.session.host.world;
+                let menu = self.session.field_menu.as_ref();
+                let (_, closing) =
+                    dispatch::pause_screen_carry(world, menu, sub.as_ref()).unwrap_or_default();
+                (
+                    dispatch::pause_windows_parked(world, menu, sub.as_ref()),
+                    closing,
                 )
-                .unwrap_or_default()
             }
             _ => Default::default(),
         };
         self.menu_ctx(w, h)
             .rects
-            .pause_windows_closing(&closing, pending)
+            .pause_windows_closing(&closing, parked)
     }
 
     /// Whether the UI layout moves the pause menu's windows this frame

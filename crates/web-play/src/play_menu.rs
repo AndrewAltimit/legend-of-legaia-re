@@ -86,9 +86,7 @@ use legaia_engine_screens::pause_screens;
 /// fill the play surface, centred. Shared with the native window rather than
 /// mirrored: `legaia_engine_ui::pause_menu::stage_transform`.
 pub(crate) use legaia_engine_ui::pause_menu::stage_transform;
-use legaia_engine_ui::pause_menu::{
-    MenuRects, PauseMenuCtx, PauseMenuDraws, art_learned_notice_draws, spell_level_notice_draws,
-};
+use legaia_engine_ui::pause_menu::{MenuRects, PauseMenuCtx, PauseMenuDraws};
 
 mod assets;
 mod card_io;

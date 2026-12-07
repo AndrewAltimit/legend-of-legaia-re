@@ -91,8 +91,9 @@ pub const SUBSCREEN_ENTRY_PROGRAMS: &[(u8, &[u32])] = &[
     (0x0A, &[0x801E_4C48]),
     // FUN_801D8A58 Door of Light, 0x801D8AB0.
     (0x0B, &[0x801E_4CBC]),
-    // FUN_801D8B90 Door of Wind, 0x801D8C24.
-    (0x0C, &[0x801E_4CD4]),
+    // FUN_801D8B90 Door of Wind, 0x801D8BC8 (`[05][06 13][06 17]`): the tab
+    // and the list go first (SUBSCREEN_FOLLOW_PROGRAMS).
+    (0x0C, &[0x801E_4CC4]),
     // FUN_801D8D94 Incense, 0x801D8DE4 (the call at 0x801D8EBC).
     (0x0D, &[0x801E_4CE4]),
     // FUN_801D8F10 Magic caster, 0x801D8F44..0x801D8FB4: two programs.
@@ -122,6 +123,22 @@ pub const SUBSCREEN_ENTRY_PROGRAMS: &[(u8, &[u32])] = &[
     (0x20, &[0x801E_4F18]),
 ];
 
+/// The program a sub-screen's phase 1 runs once the latch its phase 0 raised
+/// is back at zero, ahead of its input phase.
+pub const SUBSCREEN_FOLLOW_PROGRAMS: &[(u8, u32)] = &[
+    // FUN_801D8B90 phase 1 (0x801D8BFC..0x801D8C24): the destination list,
+    // window 11, slides in after the item list has slid out.
+    (0x0C, 0x801E_4CD4),
+];
+
+/// The program the press that cancels a sub-screen runs, whose motion the
+/// sub-screen waits out before it requests the next one.
+pub const SUBSCREEN_CANCEL_PROGRAMS: &[(u8, u32)] = &[
+    // FUN_801D8B90 (0x801D8CF4..0x801D8D0C `[04 11]`, then phase 5 reads the
+    // latch at 0x801D8D44 ahead of the request at 0x801D8D58).
+    (0x0C, 0x801E_4CDC),
+];
+
 /// Steps inside a sub-screen that run a program on the press that enters
 /// them, and the program the press that leaves them back to the base step
 /// runs: `(sub-screen, step, enter, leave)`.
@@ -137,7 +154,7 @@ pub const SUBSCREEN_STEP_PROGRAMS: &[(u8, u8, u32, u32)] = &[
 ];
 
 /// The sub-screen program addresses [`MenuWidgetScripts`] resolves for the
-/// lock: every entry and step program above.
+/// lock: every program above.
 pub fn lock_program_vas() -> impl Iterator<Item = u32> {
     SUBSCREEN_ENTRY_PROGRAMS
         .iter()
@@ -147,12 +164,29 @@ pub fn lock_program_vas() -> impl Iterator<Item = u32> {
                 .iter()
                 .flat_map(|&(_, _, a, b)| [a, b]),
         )
+        .chain(SUBSCREEN_FOLLOW_PROGRAMS.iter().map(|&(_, va)| va))
+        .chain(SUBSCREEN_CANCEL_PROGRAMS.iter().map(|&(_, va)| va))
 }
 
 /// The window-slide input lock over one menu front end (module docs).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MenuSlideLock {
     seen: Option<MenuScreen>,
+    /// What the sub-screen runs once the latch is back at zero.
+    next: Option<Queued>,
+}
+
+/// A wait on the latch [`MenuSlideLock`] stands in, and what ends it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Queued {
+    /// [`SUBSCREEN_FOLLOW_PROGRAMS`]: the program, on the frame that reads
+    /// the latch clear.
+    Follow(u32),
+    /// [`SUBSCREEN_CANCEL_PROGRAMS`]: the request, which the master tick
+    /// dispatches the frame after.
+    Request,
+    /// The requested screen's phase 0.
+    Enter,
 }
 
 impl MenuSlideLock {
@@ -165,6 +199,13 @@ impl MenuSlideLock {
     /// fresh open.
     pub fn reset(&mut self) {
         self.seen = None;
+        self.next = None;
+    }
+
+    /// Whether the screen has windows still to open: none of them is on the
+    /// window list yet.
+    pub fn opening_later(&self) -> bool {
+        self.next.is_some()
     }
 
     /// One menu frame, called before the screen ticks with the screen the
@@ -191,6 +232,7 @@ impl MenuSlideLock {
             return true;
         };
         let Some(now) = screen else {
+            self.next = None;
             if self.seen.take().is_some() {
                 widgets.reset();
             }
@@ -198,10 +240,19 @@ impl MenuSlideLock {
         };
         let before = self.seen.replace(now);
         if before == Some(now) {
-            let open = widgets.slide_latch() == 0;
+            let mut open = widgets.slide_latch() == 0;
+            if open && let Some(next) = self.next.take() {
+                open = false;
+                match next {
+                    Queued::Follow(va) => run(widgets, scripts, va),
+                    Queued::Request => self.next = Some(Queued::Enter),
+                    Queued::Enter => self.enter(widgets, scripts, now.subscreen),
+                }
+            }
             widgets.step_motion(frame_delta);
             return open;
         }
+        self.next = None;
         match before {
             Some(b) if b.subscreen == now.subscreen => {
                 // A step inside the screen: the press ran its program last
@@ -223,22 +274,49 @@ impl MenuSlideLock {
                 if before.is_none() {
                     widgets.reset();
                 }
-                let programs = entry_programs(now.subscreen);
-                if programs.is_empty() {
+                // A cancel's own program ran on the press, last frame.
+                if now.subscreen == CANCEL_TO
+                    && let Some(va) =
+                        before.and_then(|b| by_screen(SUBSCREEN_CANCEL_PROGRAMS, b.subscreen))
+                {
+                    run(widgets, scripts, va);
+                    widgets.step_motion(frame_delta);
+                    self.next = Some(Queued::Request);
+                    widgets.step_motion(frame_delta);
+                    return false;
+                }
+                if entry_programs(now.subscreen).is_empty() {
                     // A screen with no retail program (a port-only screen)
                     // has no phase 0 to wait out.
                     let open = widgets.slide_latch() == 0;
                     widgets.step_motion(frame_delta);
                     return open;
                 }
-                for &va in programs {
-                    run(widgets, scripts, va);
-                }
+                self.enter(widgets, scripts, now.subscreen);
                 widgets.step_motion(frame_delta);
                 false
             }
         }
     }
+
+    /// `subscreen`'s phase 0.
+    fn enter(&mut self, widgets: &mut MenuWidgetState, scripts: &MenuWidgetScripts, subscreen: u8) {
+        for &va in entry_programs(subscreen) {
+            run(widgets, scripts, va);
+        }
+        self.next = by_screen(SUBSCREEN_FOLLOW_PROGRAMS, subscreen).map(Queued::Follow);
+    }
+}
+
+/// The sub-screen every [`SUBSCREEN_CANCEL_PROGRAMS`] cancel requests: the
+/// Use list.
+const CANCEL_TO: u8 = 0x06;
+
+fn by_screen(table: &[(u8, u32)], subscreen: u8) -> Option<u32> {
+    table
+        .iter()
+        .find(|(id, _)| *id == subscreen)
+        .map(|&(_, va)| va)
 }
 
 fn entry_programs(subscreen: u8) -> &'static [u32] {
@@ -280,6 +358,10 @@ mod tests {
                 (0x801E_4F18, open(43)),
                 (0x801E_4F2C, vec![0x01, 46, 0, 0, 0, 0, 0, 0]),
                 (0x801E_4F34, vec![0x04, 46, 0, 0, 0, 0, 0, 0]),
+                (0x801E_4C14, open(15)),
+                (0x801E_4CC4, vec![0x05, 0, 0, 0, 0, 0, 0, 0]),
+                (0x801E_4CD4, vec![0x01, 11, 0, 0, 0, 0, 0, 0]),
+                (0x801E_4CDC, vec![0x04, 11, 0, 0, 0, 0, 0, 0]),
             ],
         }
     }
@@ -329,6 +411,34 @@ mod tests {
         // Leaving the step closes window 46: the same wait.
         let open = frames(&mut lock, &mut w, &s, MenuScreen::at(0x20), 13);
         assert_eq!(open.iter().position(|&o| o), Some(11), "{open:?}");
+    }
+
+    /// The Door of Wind's list slides in once the item list has slid out, and
+    /// the item list comes back once it has.
+    #[test]
+    fn the_destination_list_waits_for_the_item_list_to_leave() {
+        let (mut lock, mut w, s) = (MenuSlideLock::default(), widgets(), scripts());
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x06), 20);
+        let mut run = |sub: u8, n: usize| -> Vec<(bool, bool, bool)> {
+            (0..n)
+                .map(|_| {
+                    let pad = lock.frame(&mut w, Some(&s), Some(MenuScreen::at(sub)), 1);
+                    let o = w.live_origins(&[false; 64], false).expect("descriptors");
+                    (pad, o[15].is_some(), o[11].is_some())
+                })
+                .collect()
+        };
+        for (sub, leaving) in [(0x0C, 15), (0x06, 11)] {
+            let f = run(sub, 40);
+            let opened = f
+                .iter()
+                .position(|&(_, items, wind)| if leaving == 15 { wind } else { items })
+                .expect("the new list opens");
+            let pad = f.iter().position(|&(p, _, _)| p).expect("the pad returns");
+            assert!((12..=14).contains(&opened), "{leaving}: {f:?}");
+            assert_eq!(pad, opened + 12, "{f:?}");
+            assert!(f.iter().all(|&(_, items, wind)| !(items && wind)));
+        }
     }
 
     #[test]

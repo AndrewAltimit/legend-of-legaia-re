@@ -1005,8 +1005,29 @@ pub enum WindowRole {
     /// and a draw inside it is its own before any window's under it. Joined
     /// by overlap, the toast took the windows of both columns into one
     /// element; left unlisted, its pieces inside the party window rode that
-    /// window's column and the rest the other column, the toast in two.
+    /// window's column and the rest the other column, the toast in two. It
+    /// stands over both columns, so it is placed as a stage-wide window is,
+    /// about the centre.
     Modal,
+    /// A [`WindowRole::Modal`] window the list is closing.
+    LeavingModal,
+    /// A window closed over a screen that otherwise stands (the Items tab
+    /// under the Door of Wind's list): nothing is drawn in it, and the
+    /// screen is measured with it. `leaving` while that screen closes.
+    Reserved { leaving: bool },
+}
+
+impl WindowRole {
+    fn is_leaving(self) -> bool {
+        matches!(
+            self,
+            Self::Leaving | Self::LeavingModal | Self::Reserved { leaving: true }
+        )
+    }
+
+    fn is_modal(self) -> bool {
+        matches!(self, Self::Modal | Self::LeavingModal)
+    }
 }
 
 /// How far outside every window a draw may sit and still belong to the
@@ -1052,6 +1073,43 @@ pub struct Measure<'a> {
     /// Measured without the tab, the step sliding out was short enough for
     /// the larger scale and grew by an eighth on the press.
     pub staying: &'a [[i32; 4]],
+    /// Per list, the draws that are a modal window's
+    /// (`pause_menu::PauseScreenCarry::modals`). A fill tile of the window
+    /// under a modal one lies inside its rect just as its own do: taken by
+    /// rect, it moved with the modal window and left a hole in the window
+    /// under it. With no entry for a list, a draw wholly inside a modal
+    /// window is that window's.
+    pub modals: &'a [&'a [std::ops::Range<usize>]],
+}
+
+/// The window (of `windows`) a draw belongs to.
+fn owner_of_draw(
+    windows: &[WindowElement],
+    modals: &[&[std::ops::Range<usize>]],
+    &(li, di, r): &StageItem,
+) -> Option<usize> {
+    let named = modals.get(li);
+    if named.is_some_and(|m| m.iter().any(|range| range.contains(&di))) {
+        // The last: a notice stands over a confirm still sliding out.
+        return windows.iter().rposition(|w| w.role.is_modal());
+    }
+    reach_of(windows, r)
+        .or_else(|| named.is_none().then(|| modal_of(windows, r)).flatten())
+        .or_else(|| window_of(&drawn_rects(windows, named.is_some()), r))
+}
+
+/// Each window's drawn rect `[x0, y0, x1, y1]`; with `solid` one nothing
+/// lies in for a window no unnamed draw belongs to.
+fn drawn_rects(windows: &[WindowElement], solid: bool) -> Vec<[f32; 4]> {
+    const NOWHERE: [f32; 4] = [-1.0e6; 4];
+    windows
+        .iter()
+        .map(|w| match w.role {
+            WindowRole::Reserved { .. } => NOWHERE,
+            role if solid && role.is_modal() => NOWHERE,
+            _ => stage_rect(w.drawn),
+        })
+        .collect()
 }
 
 /// [`apply_windows`] for lists clipped to the stage, measured whole.
@@ -1124,15 +1182,11 @@ pub fn apply_windows_spec(
     // one stage-sized composition that kept the stage's scale, so the first
     // window in slid from the wrong place and jumped.
     // The window a draw belongs to.
-    let owner = |ws: &[WindowElement], r: [f32; 4]| {
-        let drawn: Vec<[f32; 4]> = ws.iter().map(|w| stage_rect(w.drawn)).collect();
-        reach_of(ws, r)
-            .or_else(|| modal_of(ws, r))
-            .or_else(|| window_of(&drawn, r))
-    };
+    let modals = measure.modals;
+    let owner = |ws: &[WindowElement], it: &StageItem| owner_of_draw(ws, modals, it);
     let mut holds = vec![false; windows.len()];
     for it in &shown {
-        if let Some(i) = owner(windows, it.2) {
+        if let Some(i) = owner(windows, it) {
             holds[i] = true;
         }
     }
@@ -1143,24 +1197,23 @@ pub fn apply_windows_spec(
         .map(|(w, _)| w)
         .map(|w| WindowElement {
             role: match w.role {
-                WindowRole::Leaving => WindowRole::Leaving,
-                WindowRole::Modal => WindowRole::Modal,
-                _ => WindowRole::Open,
+                WindowRole::Parked => WindowRole::Open,
+                role => role,
             },
             ..*w
         })
         .collect();
     // Each draw to the screen of its window: the leaving screen's, or the
     // new one's (with every draw in no window).
-    let leaving_draw = |&(li, di, r): &(usize, usize, [f32; 4])| match leaving.get(li) {
-        Some(range) => range.contains(&di),
-        None => owner(&windows, r).is_some_and(|i| windows[i].role == WindowRole::Leaving),
+    let leaving_draw = |it: &StageItem| match leaving.get(it.0) {
+        Some(range) => range.contains(&it.1),
+        None => owner(&windows, it).is_some_and(|i| windows[i].role.is_leaving()),
     };
     for leaving_set in [false, true] {
         let set: Vec<WindowElement> = windows
             .iter()
             .copied()
-            .filter(|w| (w.role == WindowRole::Leaving) == leaving_set)
+            .filter(|w| w.role.is_leaving() == leaving_set)
             .collect();
         let mut set_items: Vec<(usize, usize, [f32; 4])> = items
             .iter()
@@ -1176,11 +1229,19 @@ pub fn apply_windows_spec(
             let stays =
                 |w: &WindowElement| w.role == WindowRole::Open && measure.staying.contains(&w.home);
             set_items.extend(items.iter().copied().filter(|it| {
-                !leaving_draw(it) && owner(&windows, it.2).is_some_and(|i| stays(&windows[i]))
+                !leaving_draw(it) && owner(&windows, it).is_some_and(|i| stays(&windows[i]))
             }));
-            set.extend(windows.iter().copied().filter(stays));
+            let reserved = |w: &WindowElement| w.role == WindowRole::Reserved { leaving: false };
+            set.extend(windows.iter().copied().filter(|w| stays(w) || reserved(w)));
         }
-        place_windows(rules, fit_height, frame, layers, (&set_items, moved), &set);
+        place_windows(
+            (rules, fit_height),
+            frame,
+            layers,
+            (&set_items, moved),
+            &set,
+            modals,
+        );
     }
 }
 
@@ -1227,7 +1288,7 @@ fn reach_of(windows: &[WindowElement], r: [f32; 4]) -> Option<usize> {
 fn modal_of(windows: &[WindowElement], r: [f32; 4]) -> Option<usize> {
     windows.iter().position(|w| {
         let d = stage_rect(w.drawn);
-        w.role == WindowRole::Modal && r[0] >= d[0] && r[1] >= d[1] && r[2] <= d[2] && r[3] <= d[3]
+        w.role.is_modal() && r[0] >= d[0] && r[1] >= d[1] && r[2] <= d[2] && r[3] <= d[3]
     })
 }
 
@@ -1240,12 +1301,12 @@ fn stage_rect(r: [i32; 4]) -> [f32; 4] {
 /// [`apply_windows_spec`] for one screen: `items` its draws, the first
 /// `moved` of them moved and the rest only measured, `windows` its windows.
 fn place_windows(
-    rules: &[LayoutRule],
-    fit_height: bool,
+    (rules, fit_height): (&[LayoutRule], bool),
     frame: &LayoutFrame,
     layers: &mut [&mut [TextDraw]],
     (items, moved): (&[StageItem], usize),
     windows: &[WindowElement],
+    modals: &[&[std::ops::Range<usize>]],
 ) {
     let rect = stage_rect;
     let drawn: Vec<[f32; 4]> = windows.iter().map(|w| rect(w.drawn)).collect();
@@ -1256,7 +1317,7 @@ fn place_windows(
     let mut group: Vec<usize> = (0..windows.len()).collect();
     for a in 0..homes.len() {
         for b in a + 1..homes.len() {
-            if windows[a].role == WindowRole::Modal || windows[b].role == WindowRole::Modal {
+            if windows[a].role.is_modal() || windows[b].role.is_modal() {
                 continue;
             }
             let (ra, rb) = (homes[a], homes[b]);
@@ -1271,17 +1332,17 @@ fn place_windows(
     let window_elem: Vec<usize> = (0..windows.len()).map(|i| root(&mut group, i)).collect();
     let mut claim: Vec<Option<[f32; 4]>> = vec![None; windows.len()];
     for (i, h) in homes.iter().enumerate() {
-        claim[window_elem[i]] = Some(union(claim[window_elem[i]], *h));
+        let mut h = *h;
+        if windows[i].role.is_modal() {
+            (h[0], h[2]) = (h[0].min(0.0), h[2].max(STAGE_W));
+        }
+        claim[window_elem[i]] = Some(union(claim[window_elem[i]], h));
     }
     let centre = |r: [f32; 4]| ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
     let area = |d: &[f32; 4]| (d[2] - d[0]) * (d[3] - d[1]);
     let owner_of: Vec<Option<usize>> = items
         .iter()
-        .map(|it| {
-            reach_of(windows, it.2)
-                .or_else(|| modal_of(windows, it.2))
-                .or_else(|| window_of(&drawn, it.2))
-        })
+        .map(|it| owner_of_draw(windows, modals, it))
         .collect();
     let mut elem_of: Vec<Option<usize>> =
         owner_of.iter().map(|o| o.map(|i| window_elem[i])).collect();
@@ -1308,13 +1369,14 @@ fn place_windows(
         let r = root(&mut parent, a);
         cluster_box[r] = Some(union(cluster_box[r], items[rest[a]].2));
     }
+    let near_rects = drawn_rects(windows, !modals.is_empty());
     let mut cluster_elem: Vec<Option<usize>> = vec![None; rest.len()];
     let mut cluster_rides = vec![false; rest.len()];
     for (r, b) in cluster_box.iter().enumerate() {
         let Some(b) = *b else { continue };
         let small = b[2] - b[0] <= WINDOW_REACH && b[3] - b[1] <= WINDOW_REACH;
         let (cx, cy) = centre(b);
-        let near = drawn
+        let near = near_rects
             .iter()
             .enumerate()
             .map(|(i, d)| {
@@ -1400,6 +1462,12 @@ fn place_windows(
             content[e],
             [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy],
         ));
+    }
+    for (i, w) in windows.iter().enumerate() {
+        if matches!(w.role, WindowRole::Reserved { .. }) {
+            let e = window_elem[i];
+            content[e] = Some(union(content[e], homes[i]));
+        }
     }
     // A window's reach counts whole where it rests, so the frame keeps the
     // cursors it draws past its edge on screen at every step of their bob:

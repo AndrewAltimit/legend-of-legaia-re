@@ -1046,6 +1046,11 @@ impl PlayWindowApp {
                 // then opens their own one, so the command rows are not on
                 // screen while either is up.
                 let context_screen = self.context_locked_screen_draws(surface_w, surface_h);
+                let mut modal = None;
+                let mut texts_of = |d: legaia_engine_ui::pause_menu::PauseMenuDraws| {
+                    modal = d.modal.map(|m| (m.window, m.texts));
+                    d.texts
+                };
                 let draws = if !context_screen.is_empty() {
                     context_screen.texts
                 } else if let Some(FieldMenuSubsession::Save(s)) = sub {
@@ -1054,8 +1059,7 @@ impl PlayWindowApp {
                     // which pre-scales to surface coords.
                     self.field_save_sub_draws(s, surface_w, surface_h)
                 } else if let Some(active_sub) = sub {
-                    self.field_menu_sub_draws(active_sub, surface_w, surface_h)
-                        .texts
+                    texts_of(self.field_menu_sub_draws(active_sub, surface_w, surface_h))
                 } else {
                     // Command rows fill the id-50 list window,
                     // money/play-time the id-49 corner box, and the party
@@ -1065,19 +1069,8 @@ impl PlayWindowApp {
                 };
                 // The screen a press leaves stays up on the press frame and
                 // slides its windows out under the new one.
-                let mut draws = self.carry_pause_draws(draws, true, surface_w, surface_h);
-                // Window 7 - the spell level-up notice - overlays whichever
-                // menu screen is current while `MenuRuntime` holds the beat.
-                // Its window covers the screen's text under it; the text
-                // pass runs after every sprite, so the covered glyphs go.
-                legaia_engine_ui::pause_menu::occlude_under_menu_notices(
-                    &self.menu_ctx(surface_w, surface_h),
-                    self.menu_runtime.spell_level_notice().is_some(),
-                    self.menu_runtime.art_learned_notice().is_some(),
-                    &mut draws,
-                );
-                draws.extend(self.magic_level_notice_draws(surface_w, surface_h));
-                draws.extend(self.art_learned_notice_window_draws(surface_w, surface_h));
+                let mut draws = self.carry_pause_draws(draws, modal, true, surface_w, surface_h);
+                self.add_menu_notice_texts(surface_w, surface_h, &mut draws);
                 // Unclipped: the overlay clips it to the stage
                 // (`clip_pause_menu_to_stage`) once the UI layout has
                 // measured the windows whole.

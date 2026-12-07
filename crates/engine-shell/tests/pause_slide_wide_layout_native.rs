@@ -192,3 +192,90 @@ fn native_wide_layout_menu_windows_slide_whole_or_skip() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// A window over the Items screen leaves the screen under it where it is:
+/// the Incense confirm and the Hyper-Art book's notice open over both
+/// columns, and the Door of Wind's list closes the tab. Placed with them, the
+/// confirm pulled both columns inward, the notice was torn in two between the
+/// columns, and the list without its tab drew everything an eighth larger.
+#[test]
+fn native_items_columns_hold_under_the_windows_over_them_or_skip() {
+    let Some(disc) = std::env::var("LEGAIA_DISC_BIN")
+        .ok()
+        .filter(|d| std::path::Path::new(d).is_file())
+    else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    const SURFACE: (u32, u32) = (1280, 720);
+    // The command window's frame on that surface: up through all three.
+    const COMMAND: [i32; 4] = [160, 108, 448, 270];
+    const INCENSE: u8 = 0x8A;
+    const DOOR_OF_WIND: u8 = 0x89;
+    const FIRE_BOOK: u8 = 0x8F;
+    for item in [INCENSE, DOOR_OF_WIND, FIRE_BOOK] {
+        let mut w = HeadlessPlayWindow::open(std::path::Path::new(&disc), "town01").expect("open");
+        w.set_widescreen(
+            legaia_engine_camera::widescreen::ViewAspect::Wide16x9,
+            legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge,
+        );
+        let world = &mut w.session_mut().host.world;
+        world.party.inventory.clear();
+        world.grant_item_id(item, 1);
+        let press = |w: &mut HeadlessPlayWindow, pad: u16, settle: usize| -> Vec<Vec<Quad>> {
+            (0..4 + settle)
+                .map(|f| {
+                    w.display_frame(if f < 4 { pad } else { 0 }, 1);
+                    chrome(w, SURFACE)
+                })
+                .collect()
+        };
+        press(&mut w, 0, 0x80);
+        press(&mut w, TRIANGLE, 90);
+        press(&mut w, CROSS, 40);
+        let list = press(&mut w, CROSS, 40).pop().expect("a frame");
+        let command: Vec<Quad> = list
+            .iter()
+            .copied()
+            .filter(|(d, _)| {
+                d[0] >= COMMAND[0]
+                    && d[1] >= COMMAND[1]
+                    && d[0] + d[2] <= COMMAND[2]
+                    && d[1] + d[3] <= COMMAND[3]
+            })
+            .collect();
+        assert!(command.len() > 8, "the command window draws: {command:?}");
+        let mut presses = vec![press(&mut w, CROSS, 60)];
+        if item == FIRE_BOOK {
+            presses.push(press(&mut w, CROSS, 60));
+        }
+        let open = presses.last().and_then(|f| f.last()).cloned().unwrap();
+        assert_ne!(open, list, "item {item:#x}: a window opens");
+        presses.push(press(&mut w, CIRCLE, 60));
+        for (p, frames) in presses.iter().enumerate() {
+            for (f, frame) in frames.iter().enumerate() {
+                let gone = command.iter().filter(|q| !frame.contains(q)).count();
+                assert_eq!(
+                    gone, 0,
+                    "item {item:#x} press {p} frame {f}: the command window moved"
+                );
+            }
+        }
+        if item != DOOR_OF_WIND {
+            // The window itself is one piece about the middle of the frame.
+            let mut spans: Vec<(i32, i32)> = open
+                .iter()
+                .filter(|q| !list.contains(q) && q.0[3] > 0)
+                .filter(|(d, _)| d[0] < 760 && d[0] + d[2] > 500)
+                .map(|(d, _)| (d[0], d[0] + d[2]))
+                .collect();
+            spans.sort_unstable();
+            let mut end = 500;
+            for (x0, x1) in spans {
+                assert!(x0 <= end, "item {item:#x}: a gap from {end} to {x0}");
+                end = end.max(x1);
+            }
+            assert!(end >= 760, "item {item:#x}: the window ends at {end}");
+        }
+    }
+}

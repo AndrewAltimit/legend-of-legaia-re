@@ -50,6 +50,8 @@ use legaia_game_tables::menu_windows::{MenuWindowTable, window_ids};
 pub const WIN_MAGIC_LEVEL_NOTICE: usize = 7;
 /// The notify window - the art-learned notice a Hyper-Art book raises.
 pub const WIN_ART_LEARNED_NOTICE: usize = 8;
+/// The Door of Wind's destination list.
+pub const WIN_WARP_LIST: usize = 11;
 /// Descriptor id of the kind-`0x0D` **notice panel** (`FUN_801D6360`, the
 /// [`MenuWindowPainter::LabelList`] painter), opened by menu sub-screen `4`'s
 /// script `0x801E4BE0`.
@@ -124,7 +126,7 @@ pub const MAGIC_TARGET_WINDOWS: [usize; 4] = [
 /// the two Use confirms and the party target panel at the near-fullscreen
 /// origin instead of at their own pinned rects.
 #[rustfmt::skip]
-pub const MENU_WINDOW_FALLBACK: [(usize, (i32, i32, i32, i32)); 29] = [
+pub const MENU_WINDOW_FALLBACK: [(usize, (i32, i32, i32, i32)); 30] = [
     (window_ids::TAB_ITEMS, (16, 12, 60, 12)),
     (window_ids::TAB_MAGIC, (16, 12, 60, 12)),
     (window_ids::ITEMS_COMMAND, (32, 44, 80, 38)),
@@ -153,6 +155,7 @@ pub const MENU_WINDOW_FALLBACK: [(usize, (i32, i32, i32, i32)); 29] = [
     (9, crate::ITEMS_THROW_CONFIRM_RECT),
     (10, crate::ITEMS_USE_CONFIRM_1LINE_RECT),
     (12, crate::ITEMS_USE_CONFIRM_2LINE_RECT),
+    (WIN_WARP_LIST, (174, 22, 132, 182)),
     (14, crate::TARGET_PANEL_RECT),
     // Window 24 - the Equip screen's item-info panel. Byte-identical to
     // window 17's rect on the disc, because both renderers call the same
@@ -184,6 +187,10 @@ pub struct MenuRects<'a> {
     list_columns: u8,
     /// Goods slots a character has ([`Self::with_goods_slots`]).
     goods_slots: u8,
+    /// [`Self::with_layout_placed`].
+    placed: bool,
+    /// [`Self::with_notice`].
+    notice: Option<usize>,
 }
 
 impl<'a> MenuRects<'a> {
@@ -194,6 +201,8 @@ impl<'a> MenuRects<'a> {
             live: None,
             list_columns: 1,
             goods_slots: 3,
+            placed: false,
+            notice: None,
         }
     }
 
@@ -204,6 +213,28 @@ impl<'a> MenuRects<'a> {
     /// descriptor's home. A window off the list keeps its descriptor rect.
     pub fn with_live_origins(mut self, live: Option<LiveWindowOrigins>) -> Self {
         self.live = live;
+        self
+    }
+
+    /// Tell the composition the UI layout moves these windows
+    /// (`ui_layout::places_windows` for the menu). A window over the screen
+    /// then stands apart from the windows under it, so the text under it is
+    /// left whole and cut where the layout puts it ([`occlude_placed`]).
+    pub fn with_layout_placed(mut self, placed: bool) -> Self {
+        self.placed = placed;
+        self
+    }
+
+    /// Whether the layout moves the windows and the window list has them.
+    pub fn layout_placed(&self) -> bool {
+        self.placed && self.live.is_some()
+    }
+
+    /// The notice the menu runtime holds over the screen this frame
+    /// ([`WIN_MAGIC_LEVEL_NOTICE`], [`WIN_ART_LEARNED_NOTICE`]), which is not
+    /// on the window list.
+    pub fn with_notice(mut self, notice: Option<usize>) -> Self {
+        self.notice = notice;
         self
     }
 
@@ -280,8 +311,13 @@ impl<'a> MenuRects<'a> {
             .unwrap_or(1)
     }
 
-    /// The window ids a widened list grows: the Items and Magic lists.
-    pub const WIDENED_LISTS: [usize; 2] = [window_ids::ITEMS_LIST, window_ids::MAGIC_LIST];
+    /// The window ids a widened list grows: the Items and Magic lists, and the
+    /// destination list on the Items list's rect.
+    pub const WIDENED_LISTS: [usize; 3] = [
+        window_ids::ITEMS_LIST,
+        window_ids::MAGIC_LIST,
+        WIN_WARP_LIST,
+    ];
 
     /// The parsed table, when the host had one. The retail **painter** family
     /// dispatches on each descriptor's `renderer_va`, which no fallback can
@@ -344,12 +380,18 @@ impl<'a> MenuRects<'a> {
             // window its centre crosses into.
             let reach = (id == window_ids::STATUS_CONDITION)
                 .then(|| [lx - 0x10 - 4, ly - 3, 0x3A + 0x10 + 0x10 + 8, 18]);
+            let role = match role {
+                WindowRole::Open if is_modal_window(id) => WindowRole::Modal,
+                WindowRole::Leaving if is_modal_window(id) => WindowRole::LeavingModal,
+                role => role,
+            };
             crate::ui_layout::WindowElement {
                 drawn,
                 home,
                 // On a pending frame a window off its home stands on its
                 // park: not on the list, or not yet moved.
-                role: if pending && role == WindowRole::Open && !at_home {
+                role: if pending && matches!(role, WindowRole::Open | WindowRole::Modal) && !at_home
+                {
                     WindowRole::Parked
                 } else {
                     role
@@ -357,6 +399,28 @@ impl<'a> MenuRects<'a> {
                 reach,
             }
         };
+        // The Door of Wind's list closes the Items tab and keeps the rest of
+        // the Items screen up. Measured without the tab, the screen was short
+        // enough for the larger scale and grew by an eighth on the press.
+        let up = |id: usize| {
+            let (x, y, _, _) = self.home_rect(id);
+            live[id].is_some_and(|at| !pending || at == (x, y))
+        };
+        let going = |id: usize| closing.iter().any(|c| c.0 == id);
+        let (tab, command) = (window_ids::TAB_ITEMS, window_ids::ITEMS_COMMAND);
+        let tab = (!up(tab) && (up(command) || going(command) && !going(tab))).then(|| {
+            let (x, y, _, _) = self.home_rect(window_ids::TAB_ITEMS);
+            crate::ui_layout::WindowElement {
+                role: WindowRole::Reserved {
+                    leaving: !up(command),
+                },
+                ..element(window_ids::TAB_ITEMS, (x, y), WindowRole::Open)
+            }
+        });
+        let notice = self.notice.filter(|&id| live[id].is_none()).map(|id| {
+            let (x, y, _, _) = self.home_rect(id);
+            element(id, (x, y), WindowRole::Open)
+        });
         live.iter()
             .enumerate()
             .filter_map(|(id, o)| Some(element(id, (*o)?, WindowRole::Open)))
@@ -365,6 +429,8 @@ impl<'a> MenuRects<'a> {
                     .iter()
                     .map(|&(id, at)| element(id, at, WindowRole::Leaving)),
             )
+            .chain(tab)
+            .chain(notice)
             .collect()
     }
 
@@ -459,6 +525,30 @@ pub struct PauseMenuDraws {
     /// them, each with its kind and mode. Drawn unbobbed; the host's world
     /// adds the bob ([`Self::bob_marks`]).
     pub hands: Vec<HandMark>,
+    /// The window drawn over the screen, when one is up.
+    pub modal: Option<ModalTail>,
+}
+
+/// A window drawn over a pause screen ([`is_modal_window`]) and where its
+/// draws start: they end both lists. Named because no rect tells them from
+/// the draws of the windows under it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModalTail {
+    pub window: usize,
+    pub texts: usize,
+    pub sprites: usize,
+}
+
+/// Whether window `id` opens over the screen's two columns, which stay where
+/// they are under it: the Use confirms and the two notices.
+pub fn is_modal_window(id: usize) -> bool {
+    [
+        crate::use_confirm_window(1).0,
+        crate::use_confirm_window(2).0,
+        WIN_MAGIC_LEVEL_NOTICE,
+        WIN_ART_LEARNED_NOTICE,
+    ]
+    .contains(&id)
 }
 
 /// One cursor sprite a pause screen drew through the cursor primitive
@@ -513,6 +603,11 @@ impl PauseMenuDraws {
             if let Some(&i) = map.get(h.sprite) {
                 h.sprite = i;
             }
+        }
+        if let Some(m) = &mut self.modal
+            && let Some(&i) = map.get(m.sprites)
+        {
+            m.sprites = i;
         }
     }
 
@@ -937,6 +1032,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
     let mut texts: Vec<TextDraw> = Vec::new();
     let mut sprites: Vec<SpriteDraw> = Vec::new();
     let mut hands: Vec<HandMark> = Vec::new();
+    let mut modal_tail: Option<ModalTail> = None;
     match screen {
         PauseScreen::TopLevel(v) => {
             // The rewrite pins the box's rows; a slide moves it as a whole.
@@ -1145,6 +1241,13 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
             }
         }
         PauseScreen::Items(v) => {
+            // The destination list is a window of its own (id 11), on the
+            // item list's rect.
+            let list_window = if v.hide_tab {
+                WIN_WARP_LIST
+            } else {
+                window_ids::ITEMS_LIST
+            };
             let info_pen = ctx.rects.pen(window_ids::ITEMS_INFO);
             // The Throw Out confirm's program closes the command window and
             // opens window 9 (`[04 13][01 9]`, `0x801D8878`).
@@ -1157,7 +1260,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ctx.rects.table().map(|t| &t.labels),
                 v.view,
                 command_pen,
-                ctx.rects.pen(window_ids::ITEMS_LIST),
+                ctx.rects.pen(list_window),
                 info_pen,
             ));
             if let Some(points) = v.point_card {
@@ -1186,7 +1289,14 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 (win_id, ctx.rects.pen(win_id))
             });
             if let (Some(sc), Some((win_id, pen))) = (v.special_confirm.as_ref(), special_pen) {
-                clip_text_under_window(&mut texts, ctx.rects.rect(win_id));
+                if !ctx.rects.layout_placed() {
+                    clip_text_under_window(&mut texts, ctx.rects.rect(win_id));
+                }
+                modal_tail = Some(ModalTail {
+                    window: win_id,
+                    texts: texts.len(),
+                    sprites: usize::MAX,
+                });
                 texts.extend(crate::confirm_prompt_draws(
                     ctx.font,
                     sc.lines,
@@ -1212,6 +1322,10 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 && v.special_confirm.is_none();
             let windows: Vec<usize> = legaia_game_tables::menu_windows::ITEMS_SCREEN_WINDOWS
                 .into_iter()
+                .map(|id| match id {
+                    window_ids::ITEMS_LIST => list_window,
+                    id => id,
+                })
                 .filter(|&id| !(v.hide_tab && id == window_ids::TAB_ITEMS))
                 .filter(|&id| command_pen.is_some() || id != window_ids::ITEMS_COMMAND)
                 .collect();
@@ -1223,7 +1337,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ctx.font,
                 (v.view.page, v.view.pages),
                 list_arrows_up,
-                ctx.rects.pen(window_ids::ITEMS_LIST),
+                ctx.rects.pen(list_window),
                 v.view.columns,
             ));
             if let Some(rects) = ctx.chrome {
@@ -1254,7 +1368,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     (v.view.page, v.view.pages),
                     list_arrows_up && !ctx.font.has_page_arrow_cells(),
                     command_pen,
-                    ctx.rects.pen(window_ids::ITEMS_LIST),
+                    ctx.rects.pen(list_window),
                     v.view.columns,
                     ctx.origin,
                     ctx.scale,
@@ -1270,6 +1384,9 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ));
                 }
                 if let (Some(sc), Some((win_id, pen))) = (v.special_confirm.as_ref(), special_pen) {
+                    if let Some(m) = &mut modal_tail {
+                        m.sprites = sprites.len();
+                    }
                     sprites.extend(ctx.frame_around(ctx.rects.rect(win_id)));
                     let hand = crate::confirm_prompt_hand_pos(pen, sc.lines.len(), sc.cursor);
                     // Retail's per-record quad drawer `FUN_801E3FF0` at the
@@ -1679,6 +1796,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
         texts,
         sprites,
         hands,
+        modal: modal_tail,
     }
 }
 
@@ -1961,6 +2079,54 @@ pub fn menu_notice_chrome(ctx: &PauseMenuCtx, spell: bool, art: bool) -> Vec<Spr
         ids.push(WIN_ART_LEARNED_NOTICE);
     }
     ctx.window_chrome(&ids)
+}
+
+/// The notice the menu runtime holds, as [`MenuRects::with_notice`] takes it.
+pub fn held_notice(spell: bool, art: bool) -> Option<usize> {
+    match (spell, art) {
+        (_, true) => Some(WIN_ART_LEARNED_NOTICE),
+        (true, false) => Some(WIN_MAGIC_LEVEL_NOTICE),
+        _ => None,
+    }
+}
+
+/// Add the held notices' text to the menu's text list: `spell` the spell
+/// level-up line, `art` the art-learned lines. The text under a notice's
+/// window goes ([`occlude_under_menu_notices`]), or is cut where the UI
+/// layout puts the window ([`PauseScreenCarry::push_modal`]).
+pub fn add_notice_texts(
+    ctx: &PauseMenuCtx,
+    spell: Option<&[u8]>,
+    art: Option<&[String]>,
+    carry: &mut PauseScreenCarry,
+    texts: &mut Vec<TextDraw>,
+) {
+    if !carry.defer {
+        occlude_under_menu_notices(ctx, spell.is_some(), art.is_some(), texts);
+    }
+    if let Some(line) = spell {
+        let draws = spell_level_notice_draws(ctx, line);
+        carry.push_modal(ctx, WIN_MAGIC_LEVEL_NOTICE, draws, texts);
+    }
+    if let Some(lines) = art {
+        let draws = art_learned_notice_draws(ctx, lines);
+        carry.push_modal(ctx, WIN_ART_LEARNED_NOTICE, draws, texts);
+    }
+}
+
+/// Add the held notices' frames to the menu's sprite list
+/// ([`menu_notice_chrome`]).
+pub fn add_notice_sprites(
+    ctx: &PauseMenuCtx,
+    spell: bool,
+    art: bool,
+    carry: &mut PauseScreenCarry,
+    sprites: &mut Vec<SpriteDraw>,
+) {
+    let draws = menu_notice_chrome(ctx, spell, false);
+    carry.push_modal(ctx, WIN_MAGIC_LEVEL_NOTICE, draws, sprites);
+    let draws = menu_notice_chrome(ctx, false, art);
+    carry.push_modal(ctx, WIN_ART_LEARNED_NOTICE, draws, sprites);
 }
 
 /// Drop the glyphs of the screen below that a notice window covers. A host
@@ -2518,8 +2684,16 @@ type StageRect = (i32, i32, i32, i32);
 /// how far that window has travelled, under the new screen.
 #[derive(Debug, Clone, Default)]
 pub struct PauseScreenCarry {
-    last: Option<(Vec<TextDraw>, LiveWindowOrigins)>,
+    last: Option<Snapshot>,
     carried: usize,
+    /// The next [`Self::frame`]'s modal window and where its draws start
+    /// ([`Self::set_modal`]).
+    modal: Option<(usize, usize)>,
+    /// The last [`Self::frame`]'s modal windows' draws ([`Self::modals`]).
+    modals: Vec<std::ops::Range<usize>>,
+    /// The windows the last [`Self::frame`]'s list stands on, for a notice
+    /// added after it ([`Self::push_modal`]).
+    listed: Vec<(usize, StageRect)>,
     /// The last [`Self::frame`] handed the snapshot back whole (a press
     /// frame): every draw of it is the screen the press left.
     held: bool,
@@ -2534,7 +2708,80 @@ pub struct PauseScreenCarry {
     staying: Vec<[i32; 4]>,
 }
 
+/// What a [`PauseScreenCarry`] keeps of a settled frame: its draws, where
+/// its windows stood, and its modal window with where that one's draws start.
+type Snapshot = (Vec<TextDraw>, LiveWindowOrigins, Option<(usize, usize)>);
+
+/// Each draw's window: the lowest of `frames` its corner stands in, the
+/// `modal` one (its id and where its draws start) apart. Draws under a modal
+/// window are inside its frame and not its own.
+fn tag_windows(
+    draws: &[TextDraw],
+    frames: &[(usize, StageRect)],
+    modal: Option<(usize, usize)>,
+) -> Vec<Option<usize>> {
+    let (mid, from) = modal.unzip();
+    let from = from.unwrap_or(usize::MAX);
+    draws
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            if i >= from {
+                return mid;
+            }
+            let (x, y) = (d.dst.0, d.dst.1);
+            frames
+                .iter()
+                .filter(|(id, _)| Some(*id) != mid)
+                .find(|(_, (fx, fy, fw, fh))| x >= *fx && x < fx + fw && y >= *fy && y < fy + fh)
+                .map(|&(id, _)| id)
+        })
+        .collect()
+}
+
 impl PauseScreenCarry {
+    /// Name the modal window of the list the next [`Self::frame`] is handed
+    /// ([`PauseMenuDraws::modal`]) and where its draws start in it.
+    pub fn set_modal(&mut self, modal: Option<(usize, usize)>) {
+        self.modal = modal;
+    }
+
+    /// The last [`Self::frame`]'s draws that are a modal window's, one range
+    /// for the screen a press left and one for the new one
+    /// (`ui_layout::Measure::modals`).
+    pub fn modals(&self) -> &[std::ops::Range<usize>] {
+        &self.modals
+    }
+
+    /// Add a window the menu runtime holds over the screen (a notice, which
+    /// is not on the window list) to `list`, the last [`Self::frame`]'s.
+    pub fn push_modal(
+        &mut self,
+        ctx: &PauseMenuCtx,
+        id: usize,
+        draws: Vec<TextDraw>,
+        list: &mut Vec<TextDraw>,
+    ) {
+        if draws.is_empty() {
+            return;
+        }
+        if self.defer {
+            if self.windows.0.is_empty() {
+                self.windows = (tag_windows(list, &self.listed, None), self.listed.clone());
+            }
+            self.windows.0.resize(list.len(), None);
+            self.windows.0.extend(draws.iter().map(|_| Some(id)));
+            let s = ctx.scale.max(1) as i32;
+            let (x, y, w, h) = ctx.rects.frame_rect(id);
+            self.windows.1.push((
+                id,
+                (ctx.origin.0 + x * s, ctx.origin.1 + y * s, w * s, h * s),
+            ));
+            self.modals.push(list.len()..list.len() + draws.len());
+        }
+        list.extend(draws);
+    }
+
     /// This frame's list. `now` is the current screen's composition (surface
     /// pixels at `origin` / `scale`), `origins` the live origins it was laid
     /// at (`None` outside the pause menu: the carry empties), `pending` and
@@ -2556,20 +2803,16 @@ impl PauseScreenCarry {
         self.held = false;
         self.windows = Default::default();
         self.staying.clear();
+        self.modals.clear();
+        self.listed.clear();
+        let modal = self
+            .modal
+            .take()
+            .map(|(id, from)| (id, from.min(now.len())));
         let Some(origins) = origins else {
             self.last = None;
             return now;
         };
-        let Some((snap, snap_origins)) = self.last.as_ref() else {
-            if !pending && closing.is_empty() {
-                self.last = Some((now.clone(), origins));
-            }
-            return now;
-        };
-        if pending {
-            self.held = true;
-            return snap.clone();
-        }
         // Closing windows that stood somewhere in the snapshot: their frame
         // there (surface pixels) and how far they have moved since.
         let s = scale.max(1) as i32;
@@ -2584,6 +2827,39 @@ impl PauseScreenCarry {
                 (h + 16) * s,
             )
         };
+        let list_frames = |at: &LiveWindowOrigins| -> Vec<(usize, StageRect)> {
+            at.iter()
+                .enumerate()
+                .filter_map(|(id, o)| o.map(|p| (id, frame_at(id, p))))
+                .collect()
+        };
+        // A list handed back as it is: its windows are named where one
+        // stands over the others, for the cut the composition left to the
+        // layout (`MenuRects::layout_placed`).
+        let defer = self.defer;
+        let whole = |list: &[TextDraw], frames: &[(usize, StageRect)], modal| match modal {
+            Some((_, from)) if defer => (
+                (tag_windows(list, frames, modal), frames.to_vec()),
+                std::iter::once(from..list.len()).collect(),
+            ),
+            _ => Default::default(),
+        };
+        let Some((snap, snap_origins, snap_modal)) = self.last.as_ref() else {
+            let listed = list_frames(&origins);
+            (self.windows, self.modals) = whole(&now, &listed, modal);
+            self.listed = listed;
+            if !pending && closing.is_empty() {
+                self.last = Some((now.clone(), origins, modal));
+            }
+            return now;
+        };
+        if pending {
+            self.held = true;
+            let listed = list_frames(snap_origins);
+            (self.windows, self.modals) = whole(snap, &listed, *snap_modal);
+            self.listed = listed;
+            return snap.clone();
+        }
         let moving: Vec<(usize, StageRect, (i32, i32))> = closing
             .iter()
             .filter_map(|&(id, (x, y))| {
@@ -2591,8 +2867,11 @@ impl PauseScreenCarry {
                 Some((id, frame_at(id, (sx, sy)), ((x - sx) * s, (y - sy) * s)))
             })
             .collect();
+        let open = list_frames(&origins);
         if moving.is_empty() {
-            self.last = Some((now.clone(), origins));
+            (self.windows, self.modals) = whole(&now, &open, modal);
+            self.listed = open;
+            self.last = Some((now.clone(), origins, modal));
             return now;
         }
         self.staying.extend(
@@ -2609,11 +2888,6 @@ impl PauseScreenCarry {
         // Every window on the list this frame, ascending id: the open ones
         // where the walker stands them and the closing ones where it has
         // carried them.
-        let open: Vec<(usize, StageRect)> = origins
-            .iter()
-            .enumerate()
-            .filter_map(|(id, o)| o.map(|p| (id, frame_at(id, p))))
-            .collect();
         let mut frames: Vec<(usize, StageRect)> = open.clone();
         frames.extend(closing.iter().map(|&(id, p)| (id, frame_at(id, p))));
         // Each draw with the window it belongs to: a carried draw rides its
@@ -2654,11 +2928,29 @@ impl PauseScreenCarry {
             .collect();
         type Moving = (usize, StageRect, (i32, i32));
         let mut prev: Option<usize> = None;
+        // Placed by the layout, a modal window's draws are the ones named:
+        // the text under it was left whole in the snapshot.
+        let snap_modal = snap_modal.filter(|_| defer);
+        let mut modal_carried = 0;
         let mut tagged: Vec<(bool, Option<usize>, TextDraw)> = snap
             .iter()
-            .filter_map(|d| {
+            .enumerate()
+            .filter_map(|(i, d)| {
+                if let Some((mid, _)) = snap_modal.filter(|&(_, from)| i >= from) {
+                    let (id, _, (dx, dy)) = moving.iter().find(|m| m.0 == mid)?;
+                    modal_carried += 1;
+                    let mut d = *d;
+                    d.dst.0 += dx;
+                    d.dst.1 += dy;
+                    return Some((true, Some(*id), d));
+                }
+                let moving: Vec<&Moving> = moving
+                    .iter()
+                    .filter(|m| snap_modal.is_none_or(|(mid, _)| mid != m.0))
+                    .collect();
+                let moving = moving.iter().copied();
                 let holding: Vec<&Moving> =
-                    moving.iter().filter(|(_, f, _)| holds(*f, d)).collect();
+                    moving.clone().filter(|(_, f, _)| holds(*f, d)).collect();
                 let stacked = holding.len() >= 2
                     && holding
                         .iter()
@@ -2671,7 +2963,6 @@ impl PauseScreenCarry {
                         .copied()
                 } else {
                     moving
-                        .iter()
                         .rev()
                         .find(|(_, f, _)| inside(*f, d.dst.0, d.dst.1))
                         .filter(|(_, f, _)| holds(*f, d) || !kept.iter().any(|k| holds(*k, d)))
@@ -2684,13 +2975,8 @@ impl PauseScreenCarry {
                 Some((true, Some(*id), d))
             })
             .collect();
-        tagged.extend(now.into_iter().map(|d| {
-            let id = open
-                .iter()
-                .find(|(_, f)| inside(*f, d.dst.0, d.dst.1))
-                .map(|&(id, _)| id);
-            (false, id, d)
-        }));
+        let ids = tag_windows(&now, &open, modal.filter(|_| defer));
+        tagged.extend(now.into_iter().zip(ids).map(|(d, id)| (false, id, d)));
         // Retail's draw walker `FUN_80031D00` walks the list in order, and
         // the create `FUN_80032434` keeps it sorted by ascending id
         // (`0x80032528..0x8003255C` inserts before the first node whose id is
@@ -2706,6 +2992,13 @@ impl PauseScreenCarry {
             // The UI layout places the two screens apart: their overlap is
             // where they land, cut there ([`occlude_placed`]).
             self.carried = tagged.iter().filter(|t| t.0).count();
+            if modal_carried > 0 {
+                self.modals.push(self.carried - modal_carried..self.carried);
+            }
+            if let Some((_, from)) = modal {
+                self.modals.push(self.carried + from..tagged.len());
+            }
+            self.listed = frames.clone();
             self.windows = (tagged.iter().map(|t| t.1).collect(), frames);
             out.extend(tagged.into_iter().map(|t| t.2));
             return out;

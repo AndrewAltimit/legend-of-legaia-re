@@ -220,25 +220,29 @@ impl PlayWindowApp {
         {
             return Vec::new();
         }
+        let mut modal = None;
         let sprites = match sub {
             // The Save screen's own chrome is the save-select stage's; this
             // list still carries the screen a press into it leaves (the
             // root's windows sliding out), as the page's does.
             Some(FieldMenuSubsession::Save(_)) => Vec::new(),
             Some(active) => {
-                self.field_menu_sub_draws(active, surface_w, surface_h)
-                    .sprites
+                let d = self.field_menu_sub_draws(active, surface_w, surface_h);
+                modal = d.modal.map(|m| (m.window, m.sprites));
+                d.sprites
             }
             None => self.field_menu_root_draws(surface_w, surface_h).sprites,
         };
-        let mut sprites = self.carry_pause_draws(sprites, false, surface_w, surface_h);
+        let mut sprites = self.carry_pause_draws(sprites, modal, false, surface_w, surface_h);
         // Windows 7 / 8 - the spell level-up and art-learned notices - are
         // framed over the screen below while the runtime holds their beat.
-        sprites.extend(legaia_engine_ui::pause_menu::menu_notice_chrome(
+        legaia_engine_ui::pause_menu::add_notice_sprites(
             &self.menu_ctx(surface_w, surface_h),
             self.menu_runtime.spell_level_notice().is_some(),
             self.menu_runtime.art_learned_notice().is_some(),
-        ));
+            &mut self.pause_sprite_carry.borrow_mut(),
+            &mut sprites,
+        );
         // Unclipped: the overlay clips it to the stage
         // (`Self::clip_pause_menu_to_stage`) once the UI layout has
         // measured the windows whole.

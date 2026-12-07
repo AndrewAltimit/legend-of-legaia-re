@@ -165,6 +165,7 @@
     <li>Every handler ends in <code>FUN_80031D00</code>, so the latch the next frame reads is the one this frame's motion pass left.</li>
   </ul>
   <p>Every phase-0 program closes the open set (<code>[05]</code>) or creates a window, so every one starts a twelve-frame motion. After a press that changes the screen, the pad is next read thirteen frames on: the request frame, the phase-0 frame, eleven frames reading a raised latch. A step inside a screen that runs its program on the press itself (the prize counter's Yes / No window <code>[01 46]</code> and its close <code>[0A 44][04 46]</code>; the Throw Out confirm's <code>[04 13][01 9]</code>) is read again twelve frames on. The card drivers <code>0x18</code> / <code>0x19</code> close every window in phase 0 and start the card screen only once the latch drops (<code>0x801DAE94..0x801DAEA8</code>).</p>
+  <p>The Door of Wind screen <code>0x0C</code> waits twice: phase 0 closes the tab and the item list (<code>0x801E4CC4</code>), phase 1 opens window 11 (<code>0x801E4CD4</code>) once the latch reads zero, and a cancel closes window 11 (<code>0x801E4CDC</code>) and requests the Use list once that motion is over.</p>
   <p>The phase-0 program of each sub-screen, read off the <code>a0</code> each handler materialises ahead of its <code>jal 0x801D6628</code>:</p>
   <div class="table-wrap">
   <table class="data-table">
@@ -179,7 +180,7 @@
       <tr><td><code>0x09</code></td><td><code>0x801E4C30</code></td><td><code>0x14</code></td><td><code>0x801E4DC8</code></td></tr>
       <tr><td><code>0x0A</code></td><td><code>0x801E4C48</code></td><td><code>0x15</code></td><td><code>0x801E4DEC</code></td></tr>
       <tr><td><code>0x0B</code></td><td><code>0x801E4CBC</code></td><td><code>0x17</code></td><td><code>0x801E4E08</code></td></tr>
-      <tr><td><code>0x0C</code></td><td><code>0x801E4CD4</code></td><td><code>0x18</code> / <code>0x19</code></td><td><code>0x801E4E28</code> / <code>0x801E4E30</code></td></tr>
+      <tr><td><code>0x0C</code></td><td><code>0x801E4CC4</code></td><td><code>0x18</code> / <code>0x19</code></td><td><code>0x801E4E28</code> / <code>0x801E4E30</code></td></tr>
       <tr><td><code>0x0D</code></td><td><code>0x801E4CE4</code></td><td><code>0x20</code></td><td><code>0x801E4F18</code></td></tr>
     </tbody>
   </table>
